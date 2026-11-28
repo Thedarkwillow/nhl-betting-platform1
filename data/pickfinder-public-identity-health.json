@@ -1,7 +1,7 @@
 {
   "kind": "public_pickfinder_identity_health_v1",
-  "generatedAt": "2026-11-28T13:01:46.384Z",
-  "archiveRevision": "92dc2b6760c143c68b36d5cb98d8a23e6eeaab42",
+  "generatedAt": "2026-11-28T20:58:20.076Z",
+  "archiveRevision": "c517a2a8fa061d4326cea19d5d95fd8a85c3b41a",
   "sourceEvents": 170,
   "sources": {
     "nba": {
@@ -22,11 +22,11 @@
       "source": "espn:nfl",
       "events": 11,
       "upcoming": 11,
-      "rosterPlayers": 1770,
+      "rosterPlayers": 1768,
       "failedTeams": 0,
       "sourceEvents": 11,
       "uniqueEventCandidates": 11,
-      "uniquePlayerCandidates": 487,
+      "uniquePlayerCandidates": 486,
       "sourceContextCorroborated": 0,
       "independentReviewVerified": 0
     },
@@ -35,11 +35,11 @@
       "source": "nhl:official",
       "events": 49,
       "upcoming": 49,
-      "rosterPlayers": 779,
+      "rosterPlayers": 781,
       "failedTeams": 0,
       "sourceEvents": 13,
-      "uniqueEventCandidates": 12,
-      "uniquePlayerCandidates": 478,
+      "uniqueEventCandidates": 11,
+      "uniquePlayerCandidates": 477,
       "sourceContextCorroborated": 0,
       "independentReviewVerified": 0
     },
@@ -53,12 +53,12 @@
       "state": "observed",
       "source": "espn:college-football",
       "events": 53,
-      "upcoming": 53,
-      "rosterPlayers": 4000,
+      "upcoming": 17,
+      "rosterPlayers": 3400,
       "failedTeams": 0,
       "sourceEvents": 51,
-      "uniqueEventCandidates": 19,
-      "uniquePlayerCandidates": 382,
+      "uniqueEventCandidates": 15,
+      "uniquePlayerCandidates": 370,
       "sourceContextCorroborated": 0,
       "independentReviewVerified": 0
     },
@@ -92,7 +92,7 @@
       "state": "observed",
       "source": "espn:soccer",
       "events": 10,
-      "upcoming": 10,
+      "upcoming": 7,
       "rosterPlayers": 0,
       "failedTeams": 0,
       "sourceEvents": 75,
@@ -129,8 +129,8 @@
   },
   "nativeHistory": {
     "nhl": {
-      "finalGames": 7,
-      "playerAppearances": 183,
+      "finalGames": 0,
+      "playerAppearances": 0,
       "completeHistoricalSeasons": false
     },
     "dota2": {
@@ -141,7 +141,7 @@
   },
   "independentlyReviewedCrosswalks": 0,
   "paidRequests": 0,
-  "publicRequests": 178,
+  "publicRequests": 165,
   "privateRepoUsed": false,
   "modelApproved": false
 }

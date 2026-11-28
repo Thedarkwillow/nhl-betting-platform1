@@ -1,6 +1,6 @@
 {
   "kind": "public_pickfinder_activity_readiness_v1",
-  "generatedAt": "2026-11-28T21:41:20.676Z",
+  "generatedAt": "2026-11-28T21:53:22.299Z",
   "archiveInvalid": 0,
   "events": [
     {
@@ -1307,7 +1307,7 @@
   "readiness": {
     "nba/prizepicks": {
       "observedAt": "2026-11-28T07:42:25.421Z",
-      "ageMs": 50335255,
+      "ageMs": 51056878,
       "boardState": "partial",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1319,7 +1319,7 @@
     },
     "nba/underdog": {
       "observedAt": "2026-11-28T07:42:59.821Z",
-      "ageMs": 50300855,
+      "ageMs": 51022478,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1331,7 +1331,7 @@
     },
     "nhl/prizepicks": {
       "observedAt": "2026-11-28T07:44:00.914Z",
-      "ageMs": 50239762,
+      "ageMs": 50961385,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1343,7 +1343,7 @@
     },
     "nhl/underdog": {
       "observedAt": "2026-11-28T07:44:45.154Z",
-      "ageMs": 50195522,
+      "ageMs": 50917145,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1355,7 +1355,7 @@
     },
     "nfl/prizepicks": {
       "observedAt": "2026-11-28T07:47:11.439Z",
-      "ageMs": 50049237,
+      "ageMs": 50770860,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1367,7 +1367,7 @@
     },
     "nfl/underdog": {
       "observedAt": "2026-11-28T07:48:52.928Z",
-      "ageMs": 49947748,
+      "ageMs": 50669371,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1379,7 +1379,7 @@
     },
     "cs2/prizepicks": {
       "observedAt": "2026-11-28T07:53:49.062Z",
-      "ageMs": 49651614,
+      "ageMs": 50373237,
       "boardState": "partial",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1391,7 +1391,7 @@
     },
     "cs2/underdog": {
       "observedAt": "2026-11-28T07:53:57.226Z",
-      "ageMs": 49643450,
+      "ageMs": 50365073,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1403,7 +1403,7 @@
     },
     "dota2/prizepicks": {
       "observedAt": "2026-11-28T02:58:57.325Z",
-      "ageMs": 67343351,
+      "ageMs": 68064974,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1415,7 +1415,7 @@
     },
     "dota2/underdog": {
       "observedAt": "2026-11-28T07:59:12.849Z",
-      "ageMs": 49327827,
+      "ageMs": 50049450,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1427,7 +1427,7 @@
     },
     "valorant/prizepicks": {
       "observedAt": "2026-11-28T07:59:20.781Z",
-      "ageMs": 49319895,
+      "ageMs": 50041518,
       "boardState": "empty",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1439,7 +1439,7 @@
     },
     "valorant/underdog": {
       "observedAt": "2026-11-28T07:59:23.413Z",
-      "ageMs": 49317263,
+      "ageMs": 50038886,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1451,7 +1451,7 @@
     },
     "lol/prizepicks": {
       "observedAt": "2026-11-28T07:59:30.983Z",
-      "ageMs": 49309693,
+      "ageMs": 50031316,
       "boardState": "empty",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1463,7 +1463,7 @@
     },
     "lol/underdog": {
       "observedAt": "2026-11-28T07:59:34.197Z",
-      "ageMs": 49306479,
+      "ageMs": 50028102,
       "boardState": "empty",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1475,7 +1475,7 @@
     },
     "cod/prizepicks": {
       "observedAt": "2026-11-28T07:59:37.631Z",
-      "ageMs": 49303045,
+      "ageMs": 50024668,
       "boardState": "empty",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1487,7 +1487,7 @@
     },
     "cod/underdog": {
       "observedAt": "2026-11-28T07:59:41.010Z",
-      "ageMs": 49299666,
+      "ageMs": 50021289,
       "boardState": "empty",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1499,7 +1499,7 @@
     },
     "mlb/prizepicks": {
       "observedAt": "2026-11-28T07:59:43.019Z",
-      "ageMs": 49297657,
+      "ageMs": 50019280,
       "boardState": "disabled",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1511,7 +1511,7 @@
     },
     "mlb/underdog": {
       "observedAt": "2026-11-28T07:59:45.017Z",
-      "ageMs": 49295659,
+      "ageMs": 50017282,
       "boardState": "disabled",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1523,7 +1523,7 @@
     },
     "wnba/prizepicks": {
       "observedAt": "2026-11-28T07:59:47.018Z",
-      "ageMs": 49293658,
+      "ageMs": 50015281,
       "boardState": "disabled",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1535,7 +1535,7 @@
     },
     "wnba/underdog": {
       "observedAt": "2026-11-28T07:59:49.007Z",
-      "ageMs": 49291669,
+      "ageMs": 50013292,
       "boardState": "disabled",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1547,7 +1547,7 @@
     },
     "college-football/prizepicks": {
       "observedAt": "2026-11-28T07:51:22.132Z",
-      "ageMs": 49798544,
+      "ageMs": 50520167,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1559,7 +1559,7 @@
     },
     "college-football/underdog": {
       "observedAt": "2026-11-28T07:52:53.038Z",
-      "ageMs": 49707638,
+      "ageMs": 50429261,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1571,7 +1571,7 @@
     },
     "college-basketball/prizepicks": {
       "observedAt": "2026-11-28T07:53:16.795Z",
-      "ageMs": 49683881,
+      "ageMs": 50405504,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1583,7 +1583,7 @@
     },
     "college-basketball/underdog": {
       "observedAt": "2026-11-28T07:53:26.274Z",
-      "ageMs": 49674402,
+      "ageMs": 50396025,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1595,7 +1595,7 @@
     },
     "tennis/prizepicks": {
       "observedAt": "2026-11-28T07:59:52.083Z",
-      "ageMs": 49288593,
+      "ageMs": 50010216,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1607,7 +1607,7 @@
     },
     "tennis/underdog": {
       "observedAt": "2026-11-28T08:00:00.791Z",
-      "ageMs": 49279885,
+      "ageMs": 50001508,
       "boardState": "partial",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1619,7 +1619,7 @@
     },
     "soccer/prizepicks": {
       "observedAt": "2026-11-28T07:57:02.560Z",
-      "ageMs": 49458116,
+      "ageMs": 50179739,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1631,7 +1631,7 @@
     },
     "soccer/underdog": {
       "observedAt": "2026-11-28T07:58:44.948Z",
-      "ageMs": 49355728,
+      "ageMs": 50077351,
       "boardState": "populated",
       "freshCompleteBoard": false,
       "freshTraversal": false,
@@ -1644,7 +1644,7 @@
   },
   "cache": {
     "state": "historical_cache_shadow_audit",
-    "generatedAt": "2026-11-28T21:41:20.676Z",
+    "generatedAt": "2026-11-28T21:53:22.299Z",
     "profiles": 2967,
     "fields": 1557678,
     "candidates": 0,
@@ -1694,7 +1694,7 @@
   "originalPlatformVerified": false,
   "modelApproved": false,
   "historicalRecovery": {
-    "generatedAt": "2026-11-28T21:41:20.676Z",
+    "generatedAt": "2026-11-28T21:53:22.299Z",
     "fields": 1557678,
     "candidates": 32536,
     "cacheRecords": 3069,
@@ -2030,7 +2030,7 @@
   },
   "valorantRetrospective": {
     "kind": "pickfinder_valorant_matched_retrospective_v1",
-    "generatedAt": "2026-11-28T21:41:20.676Z",
+    "generatedAt": "2026-11-28T21:53:22.299Z",
     "examples": 10,
     "series": 2,
     "even": {

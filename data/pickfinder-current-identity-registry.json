@@ -1,7 +1,7 @@
 {
   "kind": "pickfinder_current_identity_registry_v1",
-  "generatedAt": "2026-11-28T12:59:40.278Z",
-  "archiveRevision": "92dc2b6760c143c68b36d5cb98d8a23e6eeaab42",
+  "generatedAt": "2026-11-28T20:56:07.643Z",
+  "archiveRevision": "c517a2a8fa061d4326cea19d5d95fd8a85c3b41a",
   "profiles": 800,
   "scopesWithReusedPlayerId": 139,
   "players": 753,
@@ -1486,7 +1486,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 1,
+          "points": 1,
+          "sog": 1,
+          "hits": 0,
+          "blockedShots": 0
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "soccer",
@@ -3865,7 +3879,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 2,
+          "assists": 0,
+          "points": 2,
+          "sog": 2,
+          "hits": 0,
+          "blockedShots": 0
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "college-football",
@@ -6526,7 +6554,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 0,
+          "points": 0,
+          "sog": 0,
+          "hits": 0,
+          "blockedShots": 0
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "nhl",
@@ -6831,7 +6873,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 0,
+          "points": 0,
+          "sog": 1,
+          "hits": 2,
+          "blockedShots": 1
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "cs2",
@@ -8274,7 +8330,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 0,
+          "points": 0,
+          "sog": 2,
+          "hits": 0,
+          "blockedShots": 2
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "cs2",
@@ -8341,7 +8411,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 0,
+          "points": 0,
+          "sog": 1,
+          "hits": 2,
+          "blockedShots": 0
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "nhl",
@@ -8469,7 +8553,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 1,
+          "assists": 0,
+          "points": 1,
+          "sog": 3,
+          "hits": 1,
+          "blockedShots": 1
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "nhl",
@@ -8780,7 +8878,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 1,
+          "points": 1,
+          "sog": 0,
+          "hits": 0,
+          "blockedShots": 2
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "soccer",
@@ -9419,7 +9531,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 1,
+          "assists": 0,
+          "points": 1,
+          "sog": 2,
+          "hits": 0,
+          "blockedShots": 0
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "cs2",
@@ -10371,7 +10497,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 0,
+          "points": 0,
+          "sog": 0,
+          "hits": 6,
+          "blockedShots": 2
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "nhl",
@@ -10498,7 +10638,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 0,
+          "points": 0,
+          "sog": 1,
+          "hits": 0,
+          "blockedShots": 0
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "nhl",
@@ -12004,7 +12158,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 0,
+          "points": 0,
+          "sog": 1,
+          "hits": 6,
+          "blockedShots": 0
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "college-football",
@@ -12805,7 +12973,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 0,
+          "points": 0,
+          "sog": 2,
+          "hits": 0,
+          "blockedShots": 2
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "soccer",
@@ -12927,7 +13109,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 2,
+          "points": 2,
+          "sog": 5,
+          "hits": 0,
+          "blockedShots": 1
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "soccer",
@@ -13406,7 +13602,21 @@
       "operatorOfferVerified": false,
       "settlementVerified": false,
       "statisticalModelEligible": false,
-      "officialStatistics": null
+      "officialStatistics": {
+        "stats": {
+          "goals": 0,
+          "assists": 0,
+          "points": 0,
+          "sog": 0,
+          "hits": 0,
+          "blockedShots": 0
+        },
+        "finalReceiptDigests": [
+          "c4c7ef6300b4059a45109619e6409712aeecd5f37099182bbd3b78f6e116f9bb"
+        ],
+        "officialStatEvidenceVerified": true,
+        "prospectiveUseApproved": false
+      }
     },
     {
       "sport": "nfl",
@@ -174716,7 +174926,7 @@
     },
     "nativeCoverage": {
       "nhl": {
-        "playerGameRows": 10146
+        "playerGameRows": 10329
       },
       "nfl": {
         "playerGameRows": 48234
@@ -174782,7 +174992,7 @@
     "requiresOriginalOperatorOfferId": false,
     "reviewedResearchFacts": 0,
     "newlyQualifiedShadowInputs": 7573,
-    "officialFinalMetricsForMatchedEvents": 222,
+    "officialFinalMetricsForMatchedEvents": 312,
     "newlyQualifiedProductionInputs": 0
   }
 }

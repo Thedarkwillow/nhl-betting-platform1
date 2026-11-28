@@ -1,6 +1,6 @@
 {
   "kind": "public_nfl_native_history_health_v1",
-  "generatedAt": "2026-11-27T22:22:57.899879Z",
+  "generatedAt": "2026-11-28T21:25:08.162593Z",
   "seasons": {
     "2024": {
       "status": "cached",
@@ -17,13 +17,13 @@
     "2026": {
       "status": "observed",
       "games": 272,
-      "playerRows": 11600,
-      "rosterIds": 21999,
+      "playerRows": 11672,
+      "rosterIds": 22000,
       "completeHistoricalSeason": false,
-      "archiveDigest": "82e95cb581586d3bc0c3cb73171c1629d53035717477984929e82b054b3f09fd"
+      "archiveDigest": "0026b5503334d22d9e314bd047b02fbc127f57cdb1721c247cc65d592070e626"
     }
   },
-  "espnGsisCandidateRows": 3576,
+  "espnGsisCandidateRows": 7436,
   "paidRequests": 0,
   "privateRepoUsed": false,
   "modelApproved": false

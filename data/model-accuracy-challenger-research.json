@@ -1,6 +1,6 @@
 {
   "kind": "public_model_accuracy_challenger_research_v1",
-  "generatedAt": "2026-11-28T21:51:40.622Z",
+  "generatedAt": "2026-11-28T22:42:37.653Z",
   "nhl": {
     "kind": "nhl_fixed_half_shrink_all_tier_research_v1",
     "policyFirstGitAt": "2026-11-26T15:39:41-08:00",
@@ -9,11 +9,11 @@
     "historicalDescriptive": {
       "Standard": {
         "overall": {
-          "registered": 1642,
+          "registered": 1686,
           "resolved": 1585,
           "decided": 1582,
           "pushes": 3,
-          "pending": 57,
+          "pending": 101,
           "distinctGames": 134,
           "distinctSlates": 20,
           "meanOriginal": 0.6127510283911672,
@@ -56,11 +56,11 @@
             "alwaysLower": 0.4805194805194805
           },
           "blockedShots": {
-            "registered": 207,
+            "registered": 223,
             "resolved": 205,
             "decided": 205,
             "pushes": 0,
-            "pending": 2,
+            "pending": 18,
             "distinctGames": 98,
             "distinctSlates": 19,
             "meanOriginal": 0.6124474146341464,
@@ -102,11 +102,11 @@
             "alwaysLower": 0.35714285714285715
           },
           "points": {
-            "registered": 451,
+            "registered": 452,
             "resolved": 428,
             "decided": 428,
             "pushes": 0,
-            "pending": 23,
+            "pending": 24,
             "distinctGames": 118,
             "distinctSlates": 19,
             "meanOriginal": 0.6144321495327102,
@@ -125,11 +125,11 @@
             "alwaysLower": 0.5327102803738317
           },
           "shotsOnGoal": {
-            "registered": 727,
+            "registered": 754,
             "resolved": 707,
             "decided": 704,
             "pushes": 3,
-            "pending": 20,
+            "pending": 47,
             "distinctGames": 133,
             "distinctSlates": 20,
             "meanOriginal": 0.6094053182461093,
@@ -151,11 +151,11 @@
       },
       "Goblin": {
         "overall": {
-          "registered": 3141,
+          "registered": 3235,
           "resolved": 2941,
           "decided": 2941,
           "pushes": 0,
-          "pending": 200,
+          "pending": 294,
           "distinctGames": 138,
           "distinctSlates": 20,
           "meanOriginal": 0.7119708568514127,
@@ -198,11 +198,11 @@
             "alwaysLower": 0.4
           },
           "blockedShots": {
-            "registered": 259,
+            "registered": 268,
             "resolved": 257,
             "decided": 257,
             "pushes": 0,
-            "pending": 2,
+            "pending": 11,
             "distinctGames": 96,
             "distinctSlates": 19,
             "meanOriginal": 0.733384474708171,
@@ -221,11 +221,11 @@
             "alwaysLower": 0.29571984435797666
           },
           "points": {
-            "registered": 656,
+            "registered": 661,
             "resolved": 594,
             "decided": 594,
             "pushes": 0,
-            "pending": 62,
+            "pending": 67,
             "distinctGames": 133,
             "distinctSlates": 20,
             "meanOriginal": 0.6720702188552192,
@@ -244,11 +244,11 @@
             "alwaysLower": 0.36363636363636365
           },
           "shotsOnGoal": {
-            "registered": 2106,
+            "registered": 2186,
             "resolved": 1980,
             "decided": 1980,
             "pushes": 0,
-            "pending": 126,
+            "pending": 206,
             "distinctGames": 138,
             "distinctSlates": 20,
             "meanOriginal": 0.7245760151515177,
@@ -270,11 +270,11 @@
       },
       "Demon": {
         "overall": {
-          "registered": 973,
+          "registered": 1004,
           "resolved": 896,
           "decided": 896,
           "pushes": 0,
-          "pending": 77,
+          "pending": 108,
           "distinctGames": 135,
           "distinctSlates": 20,
           "meanOriginal": 0.5739373772321418,
@@ -294,11 +294,11 @@
         },
         "byMarket": {
           "assists": {
-            "registered": 253,
+            "registered": 255,
             "resolved": 227,
             "decided": 227,
             "pushes": 0,
-            "pending": 26,
+            "pending": 28,
             "distinctGames": 108,
             "distinctSlates": 20,
             "meanOriginal": 0.5774609251101321,
@@ -340,11 +340,11 @@
             "alwaysLower": 0.8095238095238095
           },
           "goals": {
-            "registered": 89,
+            "registered": 92,
             "resolved": 82,
             "decided": 82,
             "pushes": 0,
-            "pending": 7,
+            "pending": 10,
             "distinctGames": 61,
             "distinctSlates": 18,
             "meanOriginal": 0.5799124390243904,
@@ -386,11 +386,11 @@
             "alwaysLower": 0.5551181102362205
           },
           "shotsOnGoal": {
-            "registered": 330,
+            "registered": 356,
             "resolved": 312,
             "decided": 312,
             "pushes": 0,
-            "pending": 18,
+            "pending": 44,
             "distinctGames": 117,
             "distinctSlates": 20,
             "meanOriginal": 0.5721691666666666,
@@ -414,11 +414,11 @@
     "postPolicyOriginalsOnly": {
       "Standard": {
         "overall": {
-          "registered": 80,
+          "registered": 124,
           "resolved": 44,
           "decided": 44,
           "pushes": 0,
-          "pending": 36,
+          "pending": 80,
           "distinctGames": 9,
           "distinctSlates": 1,
           "meanOriginal": 0.6184854545454547,
@@ -461,11 +461,11 @@
             "alwaysLower": 0.3
           },
           "blockedShots": {
-            "registered": 3,
+            "registered": 19,
             "resolved": 3,
             "decided": 3,
             "pushes": 0,
-            "pending": 0,
+            "pending": 16,
             "distinctGames": 2,
             "distinctSlates": 1,
             "meanOriginal": 0.5556033333333333,
@@ -507,11 +507,11 @@
             "alwaysLower": 0
           },
           "points": {
-            "registered": 26,
+            "registered": 27,
             "resolved": 13,
             "decided": 13,
             "pushes": 0,
-            "pending": 13,
+            "pending": 14,
             "distinctGames": 3,
             "distinctSlates": 1,
             "meanOriginal": 0.6035161538461539,
@@ -530,11 +530,11 @@
             "alwaysLower": 0.38461538461538464
           },
           "shotsOnGoal": {
-            "registered": 28,
+            "registered": 55,
             "resolved": 17,
             "decided": 17,
             "pushes": 0,
-            "pending": 11,
+            "pending": 38,
             "distinctGames": 4,
             "distinctSlates": 1,
             "meanOriginal": 0.6308005882352942,
@@ -556,11 +556,11 @@
       },
       "Goblin": {
         "overall": {
-          "registered": 247,
+          "registered": 341,
           "resolved": 88,
           "decided": 88,
           "pushes": 0,
-          "pending": 159,
+          "pending": 253,
           "distinctGames": 13,
           "distinctSlates": 1,
           "meanOriginal": 0.6887406818181817,
@@ -603,11 +603,11 @@
             "alwaysLower": 0.4
           },
           "blockedShots": {
-            "registered": 2,
+            "registered": 11,
             "resolved": 2,
             "decided": 2,
             "pushes": 0,
-            "pending": 0,
+            "pending": 9,
             "distinctGames": 1,
             "distinctSlates": 1,
             "meanOriginal": 0.770945,
@@ -626,11 +626,11 @@
             "alwaysLower": 0
           },
           "points": {
-            "registered": 92,
+            "registered": 97,
             "resolved": 41,
             "decided": 41,
             "pushes": 0,
-            "pending": 51,
+            "pending": 56,
             "distinctGames": 11,
             "distinctSlates": 1,
             "meanOriginal": 0.6757521951219512,
@@ -649,11 +649,11 @@
             "alwaysLower": 0.36585365853658536
           },
           "shotsOnGoal": {
-            "registered": 140,
+            "registered": 220,
             "resolved": 40,
             "decided": 40,
             "pushes": 0,
-            "pending": 100,
+            "pending": 180,
             "distinctGames": 5,
             "distinctSlates": 1,
             "meanOriginal": 0.70108675,
@@ -675,11 +675,11 @@
       },
       "Demon": {
         "overall": {
-          "registered": 111,
+          "registered": 142,
           "resolved": 45,
           "decided": 45,
           "pushes": 0,
-          "pending": 66,
+          "pending": 97,
           "distinctGames": 14,
           "distinctSlates": 1,
           "meanOriginal": 0.5810284444444446,
@@ -699,11 +699,11 @@
         },
         "byMarket": {
           "assists": {
-            "registered": 37,
+            "registered": 39,
             "resolved": 15,
             "decided": 15,
             "pushes": 0,
-            "pending": 22,
+            "pending": 24,
             "distinctGames": 10,
             "distinctSlates": 1,
             "meanOriginal": 0.5800059999999999,
@@ -745,11 +745,11 @@
             "alwaysLower": 1
           },
           "goals": {
-            "registered": 4,
+            "registered": 7,
             "resolved": 0,
             "decided": 0,
             "pushes": 0,
-            "pending": 4,
+            "pending": 7,
             "distinctGames": 0,
             "distinctSlates": 0,
             "meanOriginal": null,
@@ -791,11 +791,11 @@
             "alwaysLower": 0.4090909090909091
           },
           "shotsOnGoal": {
-            "registered": 23,
+            "registered": 49,
             "resolved": 7,
             "decided": 7,
             "pushes": 0,
-            "pending": 16,
+            "pending": 42,
             "distinctGames": 4,
             "distinctSlates": 1,
             "meanOriginal": 0.5687414285714286,

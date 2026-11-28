@@ -4,7 +4,7 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2026-11-28",
   "pacificDate": "2026-11-28",
-  "observedAtUTC": "2026-11-28T21:40:46.999Z",
+  "observedAtUTC": "2026-11-28T22:45:01.737Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
@@ -14,12 +14,12 @@
       "away": "MTL",
       "home": "VGK",
       "awayScore": 1,
-      "homeScore": 1
+      "homeScore": 3
     },
     {
       "gameId": 2026020416,
       "startTimeUTC": "2026-11-28T23:00:00Z",
-      "state": "FUT",
+      "state": "PRE",
       "away": "TBL",
       "home": "FLA"
     },

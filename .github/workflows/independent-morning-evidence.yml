@@ -1,0 +1,49 @@
+name: Independent morning PrizePicks evidence
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/independent-morning-evidence.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  read-public-receipts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check morning public run, job and artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          from datetime import datetime, timedelta, timezone
+          from zoneinfo import ZoneInfo
+          from urllib.parse import urlencode
+          pacific = ZoneInfo("America/Los_Angeles")
+          now = datetime.now(pacific)
+          day = now.date() if now.hour >= 10 else now.date() - timedelta(days=1)
+          root = "repos/" + os.environ["GITHUB_REPOSITORY"] + "/actions"
+          def pages(endpoint, key):
+              raw = subprocess.check_output(["gh", "api", "--paginate", "--slurp", endpoint])
+              return [item for page in json.loads(raw) for item in page[key]]
+          for hour in (6, 9):
+              start = datetime(day.year, day.month, day.day, hour, tzinfo=pacific).astimezone(timezone.utc)
+              last = start + timedelta(hours=1, seconds=-1)
+              iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
+              query = urlencode({"branch":"main", "per_page":100, "created":iso(start)+".."+iso(last)})
+              runs = pages(root+"/runs?"+query, "workflow_runs")
+              candidates = []
+              for r in runs:
+                  workflow = r["path"].split("/")[-1].lower()
+                  if "pickfinder" in workflow or r["event"] not in ("schedule","workflow_dispatch","repository_dispatch"):
+                      continue
+                  if not any(k in workflow for k in ("prizepicks","morning","capture","partner","compact")):
+                      continue
+                  jobs = pages(root+"/runs/"+str(r["id"])+"/jobs?per_page=100", "jobs")
+                  artifacts = pages(root+"/runs/"+str(r["id"])+"/artifacts?per_page=100", "artifacts")
+                  candidates.append({"workflow":workflow,"id":r["id"],"created":r["created_at"],"event":r["event"],
+                      "jobs":[[j["name"],j["conclusion"]] for j in jobs],
+                      "artifacts":[[a["name"],a.get("digest"),a["expired"]] for a in artifacts]})
+              print(json.dumps({"pacificDate":str(day),"hour":hour,"publicMainRunCount":len(runs),"candidates":candidates}))
+          PY

@@ -1,5 +1,20 @@
 # Master Roadmap — Multi-Sport Player Prop Research Platform
 
+## Independent Premium and Pro research product parity
+
+[Feature-by-feature acceptance register](INDEPENDENT_RESEARCH_PRODUCT_PARITY.md). Add our own equivalent capabilities without restoring PickFinder access, copying its member data, changing existing direct PrizePicks feeds, or weakening evidence gates.
+
+- [ ] **[RP-01]** Multi-book props, advanced filters and immutable morning captures.
+- [ ] **[RP-02]** Opening and closing evidence, line history and lifecycle tracking.
+- [ ] **[RP-03]** Native player profiles, splits and matchup research.
+- [ ] **[RP-04]** Games, discrepancies, line shopping and project trends.
+- [ ] **[RP-05]** Mobile research workspace, favorites and 2–6-pick paper builder.
+- [ ] **[RP-06]** Pro-equivalent EV+, arbitrage and middles research boards.
+- [ ] **[RP-07]** Source-aware activity and project-owned alerts.
+- [ ] **[RP-08]** Sport- and esports-specific coverage and season status.
+- [ ] **[RP-09]** Projections, independent grading and model performance.
+- [ ] **[RP-10]** Standalone odds and payout calculators.
+
 ## PickFinder shutdown and source replacement
 
 - **Shutdown deployed (2026-11-29 UTC).** [PR #485](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/485) merged at `f0279cd2` after 21 successful hosted checks and four skips. The [Cloudflare deployment](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46219780236) passed the shutdown and existing-dispatch regressions and redeployed the shared Worker with no PickFinder target. Post-merge diagnostics and directory/preview collection were skipped by their hard guards. The roadmap automation is paused. No independent PrizePicks workflow file changed, and no provider request was made to check replacement availability.

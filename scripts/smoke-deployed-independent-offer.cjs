@@ -1,13 +1,13 @@
 'use strict';
 // Exercise the deployed viewer with an in-memory synthetic offer and public native data.
 const {spawn} = require('node:child_process');
-const {mkdtempSync, rmSync} = require('node:fs');
+const {mkdtempSync} = require('node:fs');
 const {tmpdir} = require('node:os');
 const {join} = require('node:path');
 const assert = require('node:assert/strict');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function run() {
-  const profile = mkdtempSync(join(tmpdir(),'offer-smoke-'));
+  const profile = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(),'offer-smoke-'));
   const browser = spawn('google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=9333','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
   let ws;
   try {
@@ -52,7 +52,7 @@ async function run() {
     const exited=new Promise(resolve=>browser.once('exit',resolve));
     browser.kill();
     await Promise.race([exited,delay(2000)]);
-    rmSync(profile,{recursive:true,force:true,maxRetries:4,retryDelay:200});
+    // The hosted runner removes RUNNER_TEMP after all Chrome subprocesses exit.
   }
 }
 async function browserCheck(){

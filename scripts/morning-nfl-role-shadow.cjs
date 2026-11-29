@@ -1,10 +1,11 @@
 "use strict";
 const fs=require("node:fs"),path=require("node:path"),{createHash}=require("node:crypto");
 const {state,update,candidate}=require("../src/nfl-position-opportunity-matchup.cjs");
+const {scaleMass}=require("../src/morning-prop-market-history.cjs");
 const {SPEC}=require("../src/nfl-dedicated-core-market-lab.cjs");
 const sha=x=>createHash("sha256").update(x).digest("hex");
 const dt=Date.parse,key=(...x)=>JSON.stringify(x),mean=a=>a.reduce((s,r)=>s+r,0)/a.length;
-const roles=new Set(["QB","RB","FB","WR","TE"]),markets=["rushing_yards","receiving_yards"];
+const roles=new Set(["QB","RB","FB","WR","TE"]),markets=Object.keys(SPEC).filter(m=>m!=="completion_pct");
 const date=x=>typeof x==="string"&&Number.isFinite(dt(x));
 function makeRoleShadow(root,at,events){
  const pbytes=fs.readFileSync(path.join(root,"research/independent-native/nfl-weekly-positions-2026.json"));
@@ -30,7 +31,9 @@ function makeRoleShadow(root,at,events){
    !roles.has(position)||r.team===r.opponent||![[g.home,g.away],[g.away,g.home]].some(([t,o])=>t===r.team&&o===r.opponent))continue;
   const batch=pre.get(g.week)??[];
   for(const market of markets){
-   const s=SPEC[market],value=r.stats?.[s.target],opportunity=r.stats?.[s.roleExposure??s.exposure],rateExposure=r.stats?.[s.exposure];
+   const s=SPEC[market],value=r.stats?.[s.target],opp=s.roleExposure??s.exposure;
+   const opportunity=r.stats?.[opp],rateExposure=r.stats?.[market==="receiving_touchdowns"?"targets":s.exposure];
+   if(s.role&&s.role!==position)continue;
    if(!Number.isSafeInteger(value)||!Number.isSafeInteger(opportunity)||opportunity<=0||
       !Number.isSafeInteger(rateExposure)||rateExposure<0||rateExposure===0&&value!==0)continue;
    batch.push({market,value,opportunity,rateExposure,rawStat:value,position,season:d.season,gameId:g.gameId,
@@ -68,8 +71,10 @@ function makeRoleShadow(root,at,events){
    knownThrough:at,gameSnapshotSha256:p.nativeDigest,weeklyPositionsSha256:sha(pbytes),
    opponentAllowances:m.defense,teamOffense:m.offense,reference:m.reference,referenceUnits:m.referenceUnits,
    defenseFactor:m.defenseFactor,offenseFactor:m.offenseFactor,priorAppearances:own.length,
+   opportunityField:SPEC[o.market].roleExposure??SPEC[o.market].exposure,
+   allowanceDenominator:m.referenceUnits==="perAppearance"?"qualified_appearance":o.market==="receiving_touchdowns"?"targets":SPEC[o.market].exposure,
    averageRecentOpportunities:mean(own.slice(0,5).map(r=>r.opportunity)),headToHeadAppearances:own.filter(r=>r.opponent===o.opponent).length,
-   probability:Object.fromEntries(Object.entries(counts).map(([k,v])=>[k,v/n]))};
+   probability:["rushing_yards","receiving_yards"].includes(o.market)?Object.fromEntries(Object.entries(counts).map(([k,v])=>[k,v/n])):scaleMass(own,o.line,f)};
  };
 }
 module.exports={makeRoleShadow};

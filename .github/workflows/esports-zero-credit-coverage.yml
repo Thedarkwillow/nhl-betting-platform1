@@ -6,6 +6,8 @@ on:
       - 'test/esports-zero-credit-coverage.test.cjs'
       - 'scripts/independent-morning-quota-plan.cjs'
       - 'scripts/public-morning-readiness.cjs'
+      - 'scripts/morning-board-identity-join.cjs'
+      - 'test/morning-board-identity-join.test.cjs'
       - 'test/public-morning-readiness.test.cjs'
       - 'test/current-prop-morning-coverage.test.cjs'
       - 'src/current-prop-morning-coverage.cjs'
@@ -44,7 +46,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/esports-zero-credit-coverage.test.cjs test/independent-morning-quota-plan.test.cjs test/export-local-court-ice-history.test.cjs test/public-morning-readiness.test.cjs test/capture-public-morning-boards.test.cjs test/public-morning-board-proof.test.cjs test/current-prop-morning-coverage.test.cjs test/current-prop-research.test.cjs
+      - run: node --test test/esports-zero-credit-coverage.test.cjs test/independent-morning-quota-plan.test.cjs test/export-local-court-ice-history.test.cjs test/public-morning-readiness.test.cjs test/capture-public-morning-boards.test.cjs test/public-morning-board-proof.test.cjs test/current-prop-morning-coverage.test.cjs test/current-prop-research.test.cjs test/morning-board-identity-join.test.cjs
   coverage:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -68,6 +70,15 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
         run: node scripts/public-morning-readiness.cjs "$RUNNER_TEMP/public-morning-readiness.json"
+      - name: Attach research identities after the capture completes
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/morning-board-identity-join.cjs "$RUNNER_TEMP/public-morning-readiness.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

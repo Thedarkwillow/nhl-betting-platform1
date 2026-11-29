@@ -6,6 +6,7 @@ on:
   workflow_run:
     workflows:
       - 'Non-Cito esports authenticated coverage metadata'
+      - 'Native Underdog morning roster research'
       - 'Publish sanitized NHL NFL frozen model scorecards'
       - 'Publish sanitized NHL NFL model and history research progress'
       - 'Publish honest NHL NFL six nine AM board health'
@@ -29,6 +30,7 @@ on:
       - 'scripts/build-current-prop-nfl-*.cjs'
       - 'scripts/build-current-prop-identity-context.cjs'
       - 'scripts/stage-current-prop-morning-coverage.cjs'
+      - 'scripts/stage-underdog-native-coverage.cjs'
       - 'scripts/build-public-nfl-passing-research.cjs'
       - 'scripts/build-nfl-prop-detail.py'
       - 'scripts/fetch-public-nfl-prop-detail.sh'
@@ -104,6 +106,21 @@ jobs:
             gh run download "$run" --repo "$GITHUB_REPOSITORY" --name public-morning-readiness --dir "$inbox/$run" || true
           done < "$inbox/run-ids"
           node scripts/stage-current-prop-morning-coverage.cjs "$inbox" "$RUNNER_TEMP/site/data/current-prop-morning-coverage.json"
+      - name: Stage counts-only native Underdog verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          inbox="$RUNNER_TEMP/native-underdog-surveys"
+          mkdir -p "$inbox"
+          if ! gh api "repos/$GITHUB_REPOSITORY/actions/workflows/native-underdog-morning-identity.yml/runs?branch=main&status=success&per_page=12" --jq '.workflow_runs[].id' > "$inbox/run-ids"; then
+            echo '::warning::Underdog verification receipt list unavailable.'
+          fi
+          while IFS= read -r run; do
+            [[ "$run" =~ ^[0-9]+$ ]] || continue
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name native-underdog-morning --dir "$inbox/$run" || true
+          done < "$inbox/run-ids"
+          node scripts/stage-underdog-native-coverage.cjs "$inbox" "$RUNNER_TEMP/site/data/underdog-native-coverage.json"
       - name: Stage historical NFL receptions detail without provider credits
         run: |
           set -euo pipefail

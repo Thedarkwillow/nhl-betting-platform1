@@ -11,3 +11,7 @@
 .rp-scroll{overflow-x:auto}
 .rp-scroll table{width:100%;border-collapse:collapse;min-width:630px}
 .rp-scroll th,.rp-scroll td{padding:.55rem .7rem;border-bottom:1px solid var(--line);text-align:left}
+
+#rp-player-history select{display:block;width:100%;min-height:2.6rem;margin-top:.25rem;padding:.45rem;color:var(--ink);background:var(--panel);border:1px solid var(--line-strong);border-radius:6px}
+#rp-player-history form:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));align-items:end;gap:.65rem}
+#rp-player-history .rp-scroll{margin-top:1rem}

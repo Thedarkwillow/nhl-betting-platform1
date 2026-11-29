@@ -44,6 +44,9 @@ async function main(){
  for(const form of ["ev","paired","middle","payout"])assert.ok(html.includes('data-research-calc="'+form+'"'),"Missing manual calculator "+form);
  const research=await (await get(ROOT+"assets/independent-research.js?smoke="+Date.now())).text();
  assert.ok(research.includes("function fairEstimate(")&&research.includes("originalOffersFromPartnerSourceNotVerifiedPrizePicksApp"),"Missing independent research safeguards");
+ assert.ok(html.includes('id="rp-player-history"')&&html.includes('src="./assets/independent-player-history.js"'),"Missing local player history tool");
+ const history=await (await get(ROOT+"assets/independent-player-history.js?smoke="+Date.now())).text();
+ assert.ok(history.includes("function summarize(")&&history.includes("finalAt"),"Missing player history scope safeguards");
  const css=await (await get(ROOT+"assets/dashboard.css?smoke="+Date.now())).text();
  for(const pattern of [".featured-grid",".props-data-table",".board-mode",".lineup-row-actions","#lineupFeedback","@media(max-width:680px)"])
   assert.ok(css.includes(pattern),"Missing mobile NHL stylesheet: "+pattern);

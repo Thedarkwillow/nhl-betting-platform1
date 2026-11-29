@@ -7,7 +7,7 @@ on:
       - 'test/audit-nov29-partner-finals.test.cjs'
   push:
     branches: [main]
-    paths: ['.github/workflows/nov29-partner-final-audit.yml']
+    paths: ['.github/workflows/nov29-partner-final-audit.yml', 'scripts/audit-nov29-partner-finals.cjs']
   workflow_dispatch:
 permissions:
   contents: read

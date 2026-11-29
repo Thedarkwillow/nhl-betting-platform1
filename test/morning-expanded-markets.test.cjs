@@ -38,7 +38,7 @@ test("archived NFL position challenger uses separately scoped receptions, target
 });
 test("goalie saves needs a confirmed source-timed starter, true prior starts and opponent shots",()=>{
  const o={sport:"NHL",market:"saves",period:"full_game",eventId:"2026020099",playerId:"1234",team:"BUF",opponent:"NYR",startAt:tip,line:25.5};
- const starts=[{...o,official:true,status:"confirmed",sourceSha256:h,observedAt:"2026-11-29T17:00:00Z"}];
+ const starts=[{...o,official:true,status:"confirmed",sourceSha256:h,sourceUrl:"https://www.nhl.com/sabres/news/starting-goalie",observedAt:"2026-11-29T17:00:00Z"}];
  const events=[{sport:"NHL",eventId:o.eventId,startAt:tip,observedAt:starts[0].observedAt,
   teams:[{code:"BUF"},{code:"NYR"}],roster:[{playerId:o.playerId,team:"BUF",position:"G"}]}];
  const old=Array.from({length:8},(_,i)=>({eventId:"202602000"+(i+1),startAt:new Date(Date.UTC(2026,10,i+4,17)).toISOString(),

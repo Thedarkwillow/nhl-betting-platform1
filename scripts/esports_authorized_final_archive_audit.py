@@ -3,7 +3,7 @@ All five sports use the strict existing result contract. Missing files remain pe
 import json,sys
 from collections import Counter,defaultdict
 from pathlib import Path
-from esports_result_contract import result,RULES
+from esports_result_contract import exact_result,RULES
 def audit(root):
     base=Path(root)/"outputs/esports/authorized-final-results";counts={s:Counter() for s in RULES};files=0
     for p in sorted(base.glob("*.json"))[-200:]:
@@ -18,7 +18,7 @@ def audit(root):
                 if s not in counts:continue
                 a=finals[s,o.get("matchEvidenceId")]
                 if len(a)!=1:counts[s]["missing_or_duplicate_final"]+=1;continue
-                g=result(o,a[0]);counts[s][g["status"]]+=1
+                g=exact_result(o,a[0]);counts[s][g["status"]]+=1
         except (OSError,ValueError,TypeError,KeyError):continue
     return {"kind":"esports_authorized_final_archive_audit_v1","files":files,"sports":{s:dict(c) for s,c in counts.items()},"automatedCollectionVerified":False,"sourceClaimsRequireIndependentReview":True,"platformSettlementVerified":False,"paidRequests":0,"rawRowsPublished":0}
 if __name__=="__main__":print(json.dumps(audit(sys.argv[1])))

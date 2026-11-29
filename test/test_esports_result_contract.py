@@ -1,6 +1,6 @@
 import unittest,pathlib,sys
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"scripts"))
-from esports_result_contract import result,threshold_replay,RULES
+from esports_result_contract import exact_result,result,threshold_replay,RULES
 class Test(unittest.TestCase):
  def fixture(self,sport):
   offer=dict(sport=sport,stat="kills",maps=[1,2],matchEvidenceId="m",verifiedPlayerId="p",identityVerified=True,scoringVerified=True,line=20.5)
@@ -26,3 +26,35 @@ class Test(unittest.TestCase):
  def test_replay_counts_are_not_calibrated(self):
   self.assertIsNone(threshold_replay([20]*9,20))
   r=threshold_replay([19,20,21]*5,20);self.assertEqual(r["historicalHigherCount"],5);self.assertEqual(r["historicalTieCount"],5);self.assertIsNone(r["calibratedProbability"])
+ def test_exact_original_scope_rejects_same_ordinal_wrong_native_map_or_mode(self):
+  for sport in RULES:
+   o,f=self.fixture(sport)
+   start="2026-11-29T19:00:00Z"
+   o.update(operator="Underdog",originalOfferId="offer-1",originalSideId="side-1",originalSide="Lower",
+            scheduledStartAt=start,observedAt="2026-11-29T17:55:00Z")
+   f.update(providerSeriesId="native-series",tournamentId="tour-1",edition=sport+"-2026",
+            bestOf=3,providerTeamIds=["home","away"],scheduledStartAt=start,
+            startedAt=start,finalizedAt="2026-11-29T20:00:00Z")
+   for r in f["maps"]:
+    r.update(nativeMapId="native-map-"+str(r["index"]),mode="Hardpoint")
+    r["players"][0]["providerTeamId"]="home"
+   b={k:o[k] for k in ("operator","originalOfferId","originalSideId","originalSide","line",
+                       "verifiedPlayerId","stat","maps","matchEvidenceId")}
+   b.update(independentlyVerified=True,originalOperatorOfferVerified=True,evidenceRef="review",
+            originalOfferEvidenceRef="original-app-evidence",providerSeriesId=f["providerSeriesId"],
+            tournamentId=f["tournamentId"],edition=f["edition"],providerTeamId="home",providerOpponentId="away",
+            scheduledStartAt=start,reviewedAt="2026-11-29T20:01:00Z",bestOf=f["bestOf"],
+            units=[dict(index=r["index"],nativeMapId=r["nativeMapId"],mode=r["mode"],orderIndependentlyVerified=True)
+                   for r in f["maps"][:2]])
+   o["exactResultBinding"]=b
+   if sport=="COD":
+    o.update(edition=f["edition"],originalModesByOrdinal={"1":"Hardpoint","2":"Hardpoint"})
+   g=exact_result(o,f)
+   self.assertEqual(g.get("statisticalOutcome"),"miss",g)
+   self.assertFalse(g["platformSettlementVerified"])
+   self.assertEqual(exact_result({**o,"originalSideId":"wrong"},f)["status"],"pending")
+   self.assertEqual(exact_result({**o,"observedAt":start},f)["status"],"pending")
+   if sport=="COD":
+    self.assertEqual(exact_result({**o,"originalModesByOrdinal":{"1":"Control","2":"Hardpoint"}},f)["status"],"pending")
+   f["maps"][0]["nativeMapId"]="wrong"
+   self.assertEqual(exact_result(o,f)["status"],"pending")

@@ -1,0 +1,34 @@
+name: Validate original event evidence
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/validate-original-event-evidence.yml'
+      - 'src/official-lineup-confirmation.cjs'
+      - 'src/exact-offer-payout-settlement-proof-v1.cjs'
+      - 'scripts/esports*final*audit.py'
+      - 'scripts/esports_result_contract.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/validate-original-event-evidence.yml'
+      - 'src/official-lineup-confirmation.cjs'
+      - 'src/exact-offer-payout-settlement-proof-v1.cjs'
+      - 'scripts/esports*final*audit.py'
+      - 'scripts/esports_result_contract.py'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          python3 -m unittest discover -s test -p 'test_esports*.py'
+          node --test test/official-lineup-confirmation.test.cjs test/exact-offer-payout-settlement-proof.test.cjs test/morning-expanded-markets.test.cjs test/retain-official-goalie-paper.test.cjs test/nba-context-calibration-v2.test.cjs test/nfl-point-in-time-readiness-v1.test.cjs test/underdog-bounded-capture-reconcile.test.cjs
+          node scripts/validate-master-roadmap.cjs

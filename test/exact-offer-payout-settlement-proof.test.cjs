@@ -225,3 +225,26 @@ test("Dated PrizePicks two-pick Flex reference does not replace a quote or exten
  assert.equal(p.exactOffer(o,{...witness,observedAt:early}).verified,true);
  assert.equal(p.payout(o,{...witness,observedAt:early},{...two,observedAt:early}).verified,false);
 });
+
+test("Underdog alternate verifies the exact native one-sided multiplier, then quote and resolution separately",()=>{
+ const nativeAlternate={lineType:"native_variant_A",explicitAlternateVerified:true,
+  sideId:"native-selection-103",multiplier:1.2,settlementRulesId:"rules-revision-5",expiresAt:"2026-11-21T18:00:00Z"};
+ const o={...original,platform:"Underdog",tier:"Alternate",nativeAlternate};
+ const a={...witness,platform:o.platform,tier:o.tier,nativeAlternate,originalSide:o.originalSide,
+  availableSides:["Lower"],nativeAvailableSelections:[{id:nativeAlternate.sideId,side:"Lower",multiplier:1.2}]};
+ const q={...quote,platform:o.platform,tier:o.tier,nativeAlternate,originalSide:o.originalSide,
+  availableSides:["Lower"],alternatePayoutRulesVerified:true,entryType:"standard"};
+ const f={...q,receiptId:"settled-alternate-1",status:"final",resolution:"push",netPayout:0,
+  settledAt:"2026-11-22T02:00:00Z"};
+ assert.equal(p.exactOffer(o,a).verified,true);
+ assert.equal(p.exactOffer(o,{...a,availableSides:["Lower","Higher"]}).verified,false);
+ assert.equal(p.exactOffer(o,{...a,nativeAlternate:{...nativeAlternate,multiplier:1.3}}).verified,false);
+ const balanced={...nativeAlternate,lineType:"balanced"};
+ assert.equal(p.exactOffer({...o,nativeAlternate:balanced},{...a,nativeAlternate:balanced}).verified,false);
+ assert.equal(p.payout(o,a,{...q,alternatePayoutRulesVerified:false}).verified,false);
+ assert.equal(p.payout(o,a,{...q,observedAt:nativeAlternate.expiresAt}).verified,false);
+ assert.equal(p.payout(o,a,q).entrySpecificPayoutVerified,true);
+ assert.equal(p.settlement(o,a,q,{...f,resolution:null}).platformSettlementVerified,false);
+ assert.equal(p.settlement(o,a,q,{...f,originalSide:"Higher"}).platformSettlementVerified,false);
+ assert.equal(p.settlement(o,a,q,f).platformSettlementVerified,true);
+});

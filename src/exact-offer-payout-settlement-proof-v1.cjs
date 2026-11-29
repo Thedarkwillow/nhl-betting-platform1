@@ -33,13 +33,24 @@ function fail(reason){
   entrySpecificPayoutVerified:false,platformSettlementVerified:false,
   payoutAdjustedExpectedValue:null,automaticWagersAuthorized:false};
 }
+const text=x=>typeof x==="string"&&x.trim()===x&&x.length>0;
+const isAlt=o=>o?.platform==="Underdog"&&o?.tier==="Alternate";
+function alternateSide(o,r){
+ const x=o.nativeAlternate,y=r?.nativeAlternate;
+ return !!x&&!!y&&text(x.lineType)&&!["balanced","standard","normal","unknown"].includes(x.lineType.toLowerCase())&&
+  x.explicitAlternateVerified===true&&y.explicitAlternateVerified===true&&
+  text(x.sideId)&&text(x.settlementRulesId)&&n(x.multiplier)&&x.multiplier>0&&
+  ["lineType","sideId","settlementRulesId","multiplier"].every(k=>x[k]===y[k])&&
+  r.originalSide===o.originalSide&&Object.hasOwn(x,"expiresAt")&&x.expiresAt===y.expiresAt&&
+  (x.expiresAt===null||(n(at(x.expiresAt))&&at(x.expiresAt)>at(o.capturedAt)));
+}
 function originalValid(o){
  return !!o&&PLATFORMS.has(o.platform)&&["NHL","NFL","NBA","MLB","Esports"].includes(o.sport)&&
   typeof o.period==="string"&&!!o.period&&!!o.originalSourceOfferId&&
   !!o.originalModelSelectionId&&identityValid(o)&&
   !!o.market&&!!o.team&&!!o.opponent&&
   ["Higher","Lower"].includes(o.originalSide)&&
-  ["Standard","Goblin","Demon"].includes(o.tier)&&n(o.line)&&o.line>=0&&
+  (["Standard","Goblin","Demon"].includes(o.tier)||(isAlt(o)&&alternateSide(o,o)))&&n(o.line)&&o.line>=0&&
   [at(o.capturedAt),at(o.firstGitCommittedAt),at(o.gameStartAt)].every(Number.isFinite)&&
   at(o.capturedAt)<=at(o.firstGitCommittedAt)&&
   at(o.firstGitCommittedAt)<=at(o.gameStartAt)-900000;
@@ -61,8 +72,18 @@ function exactOffer(original,app){
  }
  if(!Array.isArray(app.availableSides)||!app.availableSides.includes(original.originalSide))
   return fail("original_side_not_proven_available_in_app");
+ if(isAlt(original)&&(!alternateSide(original,app)||!Array.isArray(app.nativeAvailableSelections)||
+    app.nativeAvailableSelections.length!==app.availableSides.length||app.availableSides.length>2||
+    new Set(app.availableSides).size!==app.availableSides.length||
+    new Set(app.nativeAvailableSelections.map(s=>s?.id)).size!==app.availableSides.length||
+    new Set(app.nativeAvailableSelections.map(s=>s?.side)).size!==app.availableSides.length||
+    app.nativeAvailableSelections.some(s=>!text(s?.id)||!["Higher","Lower"].includes(s.side)||
+      !app.availableSides.includes(s.side)||!n(s.multiplier)||s.multiplier<=0)||
+    !app.nativeAvailableSelections.some(s=>s.id===original.nativeAlternate.sideId&&s.side===original.originalSide&&s.multiplier===original.nativeAlternate.multiplier)))
+  return fail("missing_verified_native_alternate_side_and_multiplier");
  const observed=at(app.observedAt),start=at(original.gameStartAt),git=at(original.firstGitCommittedAt);
  if(!Number.isFinite(observed)||observed>start-900000||
+    (isAlt(original)&&original.nativeAlternate.expiresAt!==null&&observed>=at(original.nativeAlternate.expiresAt))||
     observed>git+300000||observed<at(original.capturedAt)-24*3600000)
   return fail("app_offer_timestamp_not_point_in_time_precommit");
  return {kind:KIND,verified:true,originalAppOfferVerified:true,
@@ -82,6 +103,8 @@ function payout(original,app,quote){
  if(!e.verified)return e;
  if(!authentic(quote)||quote.platform!==original.platform||
   !sameOriginalReceiptFields(original,quote)||
+  (isAlt(original)&&(!alternateSide(original,quote)||quote.alternatePayoutRulesVerified!==true||
+    (original.nativeAlternate.expiresAt!==null&&at(quote.observedAt)>=at(original.nativeAlternate.expiresAt))))||
   !Array.isArray(quote.availableSides)||
   !quote.availableSides.includes(original.originalSide)||
   !supportsExactReceiptFormat(quote.platform,quote.entryType,quote.pickCount,quote.observedAt)||
@@ -106,6 +129,7 @@ function settlement(original,app,quote,settled){
  if(!authentic(settled)||settled.entryId!==quote.entryId||
     settled.platform!==original.platform||
     !sameOriginalReceiptFields(original,settled)||
+    (isAlt(original)&&(!alternateSide(original,settled)||!["hit","miss","push","void","reboot"].includes(settled.resolution)))||
     settled.payoutTableId!==quote.payoutTableId||
     settled.status!=="final"||
     !n(settled.netPayout)||settled.netPayout<0||
@@ -171,7 +195,7 @@ function exactLineupReceipt(legs,finalReceipt=null){
  const finalLegs=new Map(finalReceipt.legs.map(l=>[l.originalModelSelectionId,l]));
  if(legs.some(({original:o})=>{
    const l=finalLegs.get(o.originalModelSelectionId);
-   return !sameOriginalReceiptFields(o,l)||l.originalSide!==o.originalSide||!validStat.has(l.resolution);
+   return !sameOriginalReceiptFields(o,l)||(isAlt(o)&&!alternateSide(o,l))||l.originalSide!==o.originalSide||!validStat.has(l.resolution);
  }))
   return reject("final_settlement_changed_exact_leg");
  return {...result,verified:true,platformSettlementVerified:true,

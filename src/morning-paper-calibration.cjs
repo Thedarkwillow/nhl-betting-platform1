@@ -165,7 +165,23 @@ function evaluate(rows,prior){
  const wx=o=>conditional(o.weatherShadow.probability);
  const weatherShadow=weather.length?{againstIncumbent:weatherCompare(weather,o=>o.originalHigher,wx),againstHitRate:weatherCompare(weather,o=>o.benchmark,wx),
   withWorkloadAgainstWorkload:extra.length?weatherCompare(extra,o=>conditional(o.teamMatchupShadow.probability),o=>conditional(o.weatherShadow.combinedProbability)):null,approved:false}:null;
- if(!prior)return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,status:"collecting_decided_training_sample"};
+ const rr=rows.filter(r=>{
+  const x=r.rushEfficiencyShadow;
+  return r.sport==="NFL"&&["rushing_yards","rushing_attempts"].includes(r.market)&&
+    x?.revision==="nfl_rush_efficiency_forward_shadow_v1"&&dt(x.knownThrough)<=dt(r.asOf)&&
+    Array.isArray(x.receipts)&&x.receipts.length===2&&x.receipts.every(y=>/^[a-f0-9]{64}$/.test(y))&&hasSides(x.probability)&&hasSides(x.base);
+ });
+ const rDecided=trials(rr),wxTrial=o=>hasSides(o.rushEfficiencyShadow.weather?.probability)&&
+  /^[a-f0-9]{64}$/.test(o.rushEfficiencyShadow.weather?.packet??"")&&dt(o.rushEfficiencyShadow.weather.knownThrough)<=dt(o.asOf);
+ const rWx=rDecided.filter(wxTrial),rSevere=rWx.filter(r=>r.rushEfficiencyShadow.weather.severe===true);
+ const rYpc=rDecided.filter(r=>r.market==="rushing_yards"),candidate=r=>conditional(r.rushEfficiencyShadow.probability);
+ const weatherPair=a=>a.length?weatherCompare(a,candidate,o=>conditional(o.rushEfficiencyShadow.weather.probability)):null;
+ const rushEfficiencyShadow=rr.length?{approved:false,observations:rr.length,ties:rr.filter(o=>o.outcome==="tie").length,
+  severeForecastRows:rr.filter(o=>wxTrial(o)&&o.rushEfficiencyShadow.weather.severe===true).length,
+  againstIncumbent:rDecided.length?weatherCompare(rDecided,o=>o.originalHigher,candidate):null,
+  ypcAgainstHistoryOnly:rYpc.length?weatherCompare(rYpc,o=>conditional(o.rushEfficiencyShadow.base),candidate):null,
+  weatherVolumeAgainstNoWeather:weatherPair(rWx),severeAgainstNoWeather:weatherPair(rSevere)}:null;
+ if(!prior)return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,status:"collecting_decided_training_sample"};
  const after=dt(prior.effectiveAt??prior.fitAt),pastGames=new Set(rows.filter(r=>dt(r.startAt)<=after).map(r=>r.eventId));
  const hold=trials(rows).filter(r=>dt(r.asOf)>after&&!pastGames.has(r.eventId)),dates=new Set(hold.map(r=>r.slate)).size;
  const predictions=hold.map(r=>({...r,corrected:applyPlatt(r.originalHigher,prior.coefficients)}));
@@ -196,7 +212,7 @@ function evaluate(rows,prior){
   tieProbabilityCorrected:false};
  const ample=hold.length>=100&&raw.distinctGames>=30&&dates>=10;
  const improvements=[raw,baseline].every(r=>r.delta.brier<0&&r.delta.logLoss<0&&r.uncertainty.brier?.[1]<0);
- return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,status:ample?(improvements?"independent_review_required":"holdout_gate_not_met"):"collecting_later_holdout",
+ return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,status:ample?(improvements?"independent_review_required":"holdout_gate_not_met"):"collecting_later_holdout",
   fitAt:prior.fitAt,training:{decisions:prior.decisions,games:prior.games,slates:prior.slates},holdout:{decisions:hold.length,
    distinctGames:raw.distinctGames,dates,againstRaw:raw,againstHitRate:baseline,reliability,allOutcomes}};
 }

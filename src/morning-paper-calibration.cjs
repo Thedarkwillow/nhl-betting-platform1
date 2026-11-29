@@ -120,7 +120,7 @@ function fit(rows,now){
 }
 function evaluate(rows,prior){
  const states=Object.fromEntries(["higher","lower","tie","void","pending"].map(k=>[k,rows.filter(r=>r.outcome===k).length]));
- const shadow=trials(rows).filter(r=>r.positionShadow?.revision==="nfl_verified_position_workload_shadow_v1"&&
+ const shadow=trials(rows).filter(r=>r.positionShadow?.revision===({NFL:"nfl_verified_position_workload_shadow_v1",NBA:"nba_exact_starter_position_shadow_v1",NHL:"nhl_exact_skater_position_shadow_v1"}[r.sport])&&
   dt(r.positionShadow.knownThrough)<=dt(r.asOf)&&prob(r.positionShadow.probability?.higher)&&
   prob(r.positionShadow.probability?.lower)&&r.positionShadow.probability.higher+r.positionShadow.probability.lower>0);
  const paired=k=>compareByGame(shadow.map(r=>({gameId:r.gameId,outcome:r.higherOutcome,benchmark:r[k],

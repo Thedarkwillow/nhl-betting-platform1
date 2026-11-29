@@ -6,7 +6,7 @@ const {inspectTool}=require('./pickfinder-tool-schema.cjs');
 const {observeNamedControl,observePropsPager}=require('./pickfinder-dashboard-controls.cjs');
 const currentIdentity=require('./pickfinder-current-identity.cjs');
 const gameContext=require('./pickfinder-public-nba-context.cjs'),{load}=require('./pickfinder-public-evidence-audit.cjs');
-const {backupPreflight,isBackup,protectedMorningClock}=require('./pickfinder-public-morning-preflight.cjs');
+const {backupPreflight,isBackup,independent,protectedMorningClock}=require('./pickfinder-public-morning-preflight.cjs');
 const CORE=['NBA','NHL','NFL','CS2','DOTA2','VAL','LOL','COD','MLB','WNBA','CFB','CBB','TENNIS','SOCCER'],BOOKS=['prizepicks','underdog'];
 function recoveryPartitions(raw){
  if(typeof raw!=='string'||raw.length>100)throw Error('invalid partition recovery scope');
@@ -40,7 +40,7 @@ function captureOrigin(env,policy){
  const cron=event==='schedule'?String(env.GITHUB_EVENT_SCHEDULE||''):null;
  if(event==='schedule'&&(!/^[0-9]{1,2} (6|9|12|16) \* \* \*$/.test(cron)||policy.expected!=='manual'&&Number(cron.split(' ')[1])!==Number(policy.expected.slice(0,2))))return null;
  if(!['schedule','workflow_dispatch','push'].includes(event))return null;
- return {event,runId,attempt,revision,cron};
+ return {event,runId,attempt,revision,cron,...(independent(env)?{dispatchDay:env.INDEPENDENT_CAPTURE_DAY}:{})};
 }
 function cleanBoard(batch){
  const n=normalize(batch);return safe({...n,sourceDigest:sha(JSON.stringify(batch)),schema:'pickfinder-public-normalized-v1',authenticated:batch.authenticated===true,explicitEmpty:batch.explicitEmpty===true,disabledConfirmed:batch.disabledConfirmed===true,displayedPageCount:batch.displayedPageCount??null,lastPageReached:batch.lastPageReached===true,...(batch.traversalAudit&&{recoveryTraversal:{...batch.traversalAudit,stopReason:batch.failure??null,pageFailure:batch.pageFailureDiagnostics??null}}),rawHtmlPublished:false,accountDataPublished:false});

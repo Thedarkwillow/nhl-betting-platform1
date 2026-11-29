@@ -79,21 +79,35 @@ function scheduledRunMatches(origin,run,day,slot,first){
 }
 async function verifyScheduled(root,report,env=process.env,client=fetch,evidence=slotEvidence){
  if(report.state!=='public_pickfinder_morning_audit')return report;
- const results={},cache=new Map(),receipts=[],{boards,parts,revision}=evidence(root,report.day,report.slot,report.archiveRevision);
+ const results={},cache=new Map(),receipts=[],independentDispatchReceipts=[],{boards,parts,revision}=evidence(root,report.day,report.slot,report.archiveRevision);
  if(!validRevision(revision)||revision!==report.archiveRevision)throw Error('invalid_archive_revision');
  for(const {doc,first,digest,firstCommit} of boards){
   const archiveState=assess({manifest:doc,first,parts,day:report.day,slot:report.slot});
   if(doc.localDay!==report.day||doc.slot!==report.slot||archiveState==='pending')continue;
   const key=doc.sport+'/'+doc.book,r=results[key]??={scheduledVerified:0,manual:0,originUnknown:0,scheduledUnverified:0};
   const o=doc.captureOrigin;
-  if(o?.event==='workflow_dispatch'||o?.event==='push'){r.manual++;continue;}
-  if(o?.event!=='schedule'||!/^[1-9][0-9]{0,19}$/.test(o.runId)||!/^[1-9][0-9]{0,5}$/.test(o.attempt)){r.originUnknown++;continue;}
+  if(o?.event==='workflow_dispatch'||o?.event==='push'){
+   r.manual++;
+   if(o.event==='push'||o.dispatchDay!==report.day)continue;
+  }
+  if(!['schedule','workflow_dispatch'].includes(o?.event)||!/^[1-9][0-9]{0,19}$/.test(o.runId)||!/^[1-9][0-9]{0,5}$/.test(o.attempt)){r.originUnknown++;continue;}
   const k=o.runId+'/'+o.attempt;
   if(!cache.has(k)){let data=null;try{
     const res=await client('https://api.github.com/repos/'+REPOSITORY+'/actions/runs/'+o.runId+'/attempts/'+o.attempt,requestOptions(env));
     if(res.ok)data=await res.json();
    }catch{}cache.set(k,data);}
   const attempt=cache.get(k);
+  if(o.event==='workflow_dispatch'){
+   const hour=Number(report.slot.slice(0,2));
+   if(attempt&&String(attempt.id)===o.runId&&String(attempt.run_attempt)===o.attempt&&attempt.event==='workflow_dispatch'&&
+      attempt.head_sha===o.revision&&attempt.head_branch==='main'&&attempt.repository?.full_name===REPOSITORY&&attempt.path===CAPTURE_PATH&&
+      attempt.status==='completed'&&attempt.conclusion==='success'&&inHour(attempt.created_at,report.day,hour)&&
+      inHour(attempt.run_started_at,report.day,hour)&&Date.parse(attempt.run_started_at)<=Date.parse(first)){
+    independentDispatchReceipts.push({partition:key,manifestDigest:digest,firstCommit,firstCommitAt:first,runId:o.runId,
+     runAttempt:o.attempt,archiveState,originalCronVerified:false,schedulerIdentityVerified:false});
+   }
+   continue;
+  }
   if(scheduledRunMatches(o,attempt,report.day,report.slot,first)){
    r.scheduledVerified++;
    receipts.push({partition:key,manifestDigest:digest,firstCommit,firstCommitAt:first,runId:o.runId,runAttempt:o.attempt,cron:o.cron,
@@ -103,7 +117,7 @@ async function verifyScheduled(root,report,env=process.env,client=fetch,evidence
   }else r.scheduledUnverified++;
  }
  const scheduledMissingCorePartitions=CORE_PARTITIONS.filter(key=>!(results[key]?.scheduledVerified>0));
- return {...report,scheduledPartitions:results,scheduledReceipts:receipts,scheduledMissingCorePartitions,scheduledCorePartitionsVerified:scheduledMissingCorePartitions.length===0,scheduledFullCoverageCertified:false};
+ return {...report,scheduledPartitions:results,scheduledReceipts:receipts,independentDispatchReceipts,scheduledMissingCorePartitions,scheduledCorePartitionsVerified:scheduledMissingCorePartitions.length===0,scheduledFullCoverageCertified:false};
 }
 async function dispatchReadback(report,env=process.env,client=fetch){
  const {day,slot}=report,hour=Number(slot?.slice(0,2));

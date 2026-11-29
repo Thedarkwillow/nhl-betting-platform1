@@ -32,8 +32,9 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
    if(!r.ok)throw Error("r2_write_denied");
    return true;
   },
-  async read(key){
+  async read(key,{missingOk=false}={}){
    const r=await request("GET",key);
+   if(missingOk&&r.status===404)return null;
    if(!r.ok)throw Error("r2_read_denied");
    if(Number(r.headers.get("content-length"))>40_000_000)throw Error("r2_object_too_large");
    const b=Buffer.from(await r.arrayBuffer());if(b.length>40_000_000)throw Error("r2_object_too_large");

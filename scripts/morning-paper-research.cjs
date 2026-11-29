@@ -1,0 +1,222 @@
+"use strict";
+const fs=require("node:fs");
+const {archiveFrom,immutable,rosterJoin,providerRow}=require("./morning-board-identity-join.cjs");
+const {sameSlot}=require("../src/public-morning-board-proof.cjs");
+const {dayClock}=require("./public-morning-readiness.cjs");
+const {ROOT,readDocs}=require("./build-current-prop-nfl-rush-context.cjs");
+const {archive}=require("./report-native-workload-matchup.cjs");
+const {build}=require("./build-current-prop-identity-context.cjs");
+const {LEAGUES,fetchLeague}=require("./collect-live-partner-nhl-nfl.cjs");
+const {COLUMNS,offeredSides}=require("../src/partner-prizepicks-board.cjs");
+const {classify}=require("../src/operator-prop-research-scope.cjs");
+const {hash,dt,MODEL,categories,isSport,frame,grade,organize,fit,evaluate}=require("../src/morning-paper-calibration.cjs");
+const sports=["NFL","NHL","NBA"],iso=x=>new Date(dt(x)).toISOString(),now=()=>new Date().toISOString();
+const safeRowList=x=>Array.isArray(x)&&x.length<=25000;
+const archBase="morning/paper-cal-v1";
+const mapping=m=>m==="shotsOnGoal"?"sog":m;
+const cutoffDate=(t,days)=>dayClock(dt(t)-days*86400000).date;
+function history(root,at){
+ const out=[];
+ const add=(sport,market,playerId,eventId,startAt,availableAt,value)=>{
+  if(Number.isSafeInteger(value)&&Number.isFinite(dt(startAt))&&dt(startAt)<dt(availableAt)&&dt(availableAt)<=dt(at))
+   out.push({sport,market,playerId:String(playerId),eventId:String(eventId),startAt:iso(startAt),availableAt:iso(availableAt),value,officialFinal:true});
+ };
+ const active=Number(dayClock(dt(at)).date.slice(0,4));
+ for(const {doc:d} of readDocs(root,[active-3,active-2,active-1,active],{notAfter:at,allowMissing:true})){
+  const games=new Map(d.games.filter(g=>g.completedScoreObserved===true).map(g=>[g.gameId,g]));
+  for(const p of d.playerRows){
+   const g=games.get(p.gameId);
+   if(!g||p.gameStartAt!==g.startAt||p.team===p.opponent||![[g.home,g.away],[g.away,g.home]].some(([a,b])=>a===p.team&&b===p.opponent))continue;
+   // A recorded on-field opportunity establishes participation. A missing or
+   // all-zero stat-only row is not proof of a graded zero or a void.
+   if(!["attempts","carries","targets","receptions","fg_att","pat_att"].some(k=>p.stats?.[k]>0))continue;
+   for(const m of categories.NFL)add("NFL",m,p.playerId,g.gameId,g.startAt,d.observedAt,p.stats[m]);
+  }
+ }
+ for(const d of archive(root,"NBA")){
+  if(d.kind!=="nba_official_web_final_history_v1"||d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||
+    !String(d.gameId).padStart(10,"0").startsWith("002")||!/^[a-f0-9]{64}$/.test(d.sourceResponseSha256??""))continue;
+  for(const p of d.rows??[])if(p.gameId===d.gameId&&p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true)
+   add("NBA","points",p.playerId,d.gameId,d.startAt,d.capturedAt,p.points);
+ }
+ for(const d of archive(root,"NHL")){
+  if(d.kind!=="nhl_official_recent_final_stats_v1"||dt(d.observedAt)>dt(at))continue;
+  for(const g of d.games??[]){
+   const e=g.event;
+   if(e?.namespace!=="nhl:official"||e.status!=="post"||e.completed!==true||!/^\d{4}02\d{4}$/.test(String(e.eventId))||
+    !/^[a-f0-9]{64}$/.test(g.sourceDigest??"")||dt(g.observedAt)>dt(d.observedAt))continue;
+   for(const p of g.rows??[])if(p.appeared===true&&e.teams?.some(t=>t.abbr===p.team))
+    add("NHL","sog",p.playerId,e.eventId,e.startAt,g.observedAt,p.stats?.sog);
+  }
+ }
+ return out;
+}
+function fromPartner(sport,rows,at){
+ return rows.map(tuple=>{
+  if(!Array.isArray(tuple)||tuple.length!==COLUMNS.length)return {};
+  const r=Object.fromEntries(COLUMNS.map((k,i)=>[k,tuple[i]]));
+  const c=classify({sport,platform:"PrizePicks",market:r.market,period:r.period,participantCount:r.combo===true?2:1});
+  if(c.status!=="mapped_scope"||c.segment!=="full_game"||!isSport(sport,mapping(c.market))||
+   r.tier!=="standard"||r.status!=="pre_game"||r.inGame===true||r.isLive===true||
+   ![r.projectionId,r.providerPlayerId,r.providerGameId].every(x=>typeof x==="string"&&x)||!Number.isFinite(dt(r.eventStartsAt))||!Number.isFinite(dt(r.lineUpdatedAt))||dt(r.lineUpdatedAt)>dt(at))return {};
+  return {offerId:r.projectionId,providerPlayerId:r.providerPlayerId,providerEventId:r.providerGameId,
+   identity:{sport,player:r.player,team:r.team,opponent:r.opponent,position:r.position??undefined,startAt:iso(r.eventStartsAt),observedAt:at},
+   market:mapping(c.market),period:c.segment,line:r.line,tier:r.tier,sides:offeredSides(r.tier,r.offeredWagerTypes)};
+ });
+}
+function fromArchive(sport,rows,at){
+ return rows.map(r=>{
+  const q=providerRow("PrizePicks",sport,r,at),c=q.scope;
+  if(!q.identity||!c||c.period!=="full_game"||!isSport(sport,mapping(c.market)))return {};
+  const sides=(r.selections??[]).filter(s=>s.available===true&&s.tier==="standard").map(s=>s.side==="more"?"Higher":s.side==="less"?"Lower":null);
+  return {...q,market:mapping(c.market),period:c.period,line:r.line,tier:"standard",sides};
+ });
+}
+function exactOffers(offers,sport,identities,at,platform="PrizePicks"){
+ const eligible=offers.filter(x=>x.identity&&isSport(sport,x.market));
+ const nativeOffers=new Map(eligible.map(x=>[x.offerId,x]));
+ if(nativeOffers.size!==eligible.length)throw Error("duplicate_original_offer_id");
+ return rosterJoin(sport,eligible,identities,at).resolved.map(m=>{
+  const r=nativeOffers.get(m.offerId);
+  return {offerId:m.offerId,providerPlayerId:m.providerPlayerId,providerEventId:m.providerEventId,platform,sport,
+   playerId:m.playerId,eventId:m.eventId,team:m.team,opponent:m.opponent,startAt:r.identity.startAt,market:r.market,
+   period:r.period,line:r.line,tier:r.tier,sides:r.sides};
+ });
+}
+const decode=b=>b?JSON.parse(b):null;
+const bytes=d=>Buffer.from(JSON.stringify(d)+"\n");
+const get=async(a,k)=>a.read(k,{missingOk:true});
+function freezeKey(date,slot,sport,lane){return [archBase,date,slot,sport,lane].join("/");}
+async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeague}){
+ const prefix=["morning",date,slot].join("/");
+ const normal=await get(a,prefix+"/prizepicks/"+sport+".json");
+ if(normal){
+  const d=decode(normal);
+  if(d.kind!=="public_morning_restricted_board_v1"||d.platform!=="PrizePicks"||d.league!==sport||d.date!==date||d.slot!==slot||
+   !safeRowList(d.rows)||![d.firstReadAt,d.lastReadAt].every(t=>sameSlot(t,date,slot)))throw Error("invalid_archived_board");
+  return {obs:d.sourceObservedAt,sourceDigest:hash(normal),source:"scheduled_provider_archive",rows:fromArchive(sport,d.rows,d.sourceObservedAt),requests:0};
+ }
+ const raw=await get(a,prefix+"/partner-prizepicks/"+sport+".json");
+ if(raw){
+  const d=decode(raw);
+  if(d.kind!=="original_partner_projection_snapshot_v1"||d.sport!==sport||d.source!=="partner-api.prizepicks.com"||
+   !safeRowList(d.rows)||JSON.stringify(d.columns)!==JSON.stringify(COLUMNS)||!sameSlot(d.observedAt,date,slot))throw Error("invalid_partner_archive");
+  return {obs:d.observedAt,sourceDigest:hash(raw),source:"existing_partner_archive",rows:fromPartner(sport,d.rows,d.observedAt),requests:0};
+ }
+ if(!manual&&!sameSlot(clock(),date,slot))throw Error("closed_slot");
+ const le=LEAGUES.find(x=>x.sport===sport)??{sport:"NBA",leagueId:7,minimumRows:1};
+ const remote=await fetcher(le,{maxAttempts:1});
+ if(!sameSlot(remote.receivedAt,date,slot))throw Error("late_partner_source");
+ const data=bytes({kind:"restricted_direct_prizepicks_paper_source_v1",sport,receivedAt:remote.receivedAt,date,slot,
+  source:"partner-api.prizepicks.com",rows:remote.rows,columns:COLUMNS});
+ await immutable(a,prefix+"/paper-prizepicks-source/"+sport+"-"+hash(data)+".json",data);
+ return {obs:remote.receivedAt,sourceDigest:hash(data),source:"zero_credit_direct_prizepicks_partner",rows:fromPartner(sport,remote.rows,remote.receivedAt),requests:1};
+}
+async function storeFrame(a,base,f,clock){
+ if(!f.rows.length)return {status:"no_eligible_forecasts",frozenRows:0,excluded:f.states};
+ const b=bytes(f),digest=hash(b);
+ await immutable(a,base+"/frames/"+digest+".json",b);
+ const readbackAt=clock();
+ if(!sameSlot(readbackAt,f.date,f.slot)||!f.rows.every(r=>dt(readbackAt)<dt(r.startAt)-900000))
+  return {status:"pregame_readback_not_verified",frozenRows:0};
+ await immutable(a,base+"/receipt.json",bytes({kind:"morning_paper_freeze_receipt_v1",digest,readbackAt,rows:f.rows.length}));
+ return {status:"immutable_pregame_freeze_verified",frozenRows:f.rows.length,readbackAt,digest,excluded:f.states};
+}
+function verifyRead(f,r){
+ return f?.kind==="restricted_morning_paper_freeze_v1"&&r?.kind==="morning_paper_freeze_receipt_v1"&&
+  f.model===MODEL&&r.rows===f.rows?.length&&f.rows.length>0&&dt(f.obs)<=dt(f.clock)&&dt(f.clock)<=dt(r.readbackAt)&&
+  sameSlot(r.readbackAt,f.date,f.slot)&&f.rows.every(o=>o.asOf===f.clock&&dt(r.readbackAt)<dt(o.startAt)-900000);
+}
+async function makeFreeze(a,env,clock=now){
+ const t=clock(),{date,hour}=dayClock(dt(t)),trigger=env.GITHUB_EVENT_NAME;
+ const planned=/^19 (6|9) \* \* \*$/.exec(env.GITHUB_EVENT_SCHEDULE??"")?.[1].padStart(2,"0");
+ const slot=trigger==="schedule"?planned:hour;
+ const deployment=trigger==="push"||trigger==="workflow_dispatch";
+ if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||(!deployment&&trigger!=="schedule")||
+    !sameSlot(t,date,slot))return {status:"not_in_authorized_capture_window",date,slot,trigger,results:[]};
+ const lane=deployment?"deployment":"scheduled", revision=env.GITHUB_SHA;
+ const hist=history(ROOT,t);
+ const results=await Promise.all(sports.map(async sport=>{
+  const base=freezeKey(date,slot,sport,lane);
+  try{
+   if(await get(a,base+"/receipt.json"))return {sport,status:"immutable_freeze_already_exists"};
+   // Claim this slot before the optional direct network read. Never pull twice on replay.
+   if(!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,status:"capture_already_claimed"};
+   const s=await pullOrRead(a,date,slot,sport,{manual:deployment,clock});
+   const asOf=clock();
+   const identities=build(ROOT,s.obs).events;
+   const f=frame(exactOffers(s.rows,sport,identities,s.obs),hist,{clock:asOf,obs:s.obs,sourceDigest:s.sourceDigest,source:s.source,slot,date,trigger,revision});
+   return {sport,source:s.source,sourceRequests:s.requests,...await storeFrame(a,base,f,clock)};
+  }catch(e){return {sport,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
+ }));
+ return {status:"pregame_freeze_evaluated",date,slot,trigger,results};
+}
+async function readFrozen(a,base){
+ const r=decode(await get(a,base+"/receipt.json"));
+ if(!r)return null;
+ if(!/^[a-f0-9]{64}$/.test(r.digest??""))throw Error("invalid_freeze_receipt");
+ const b=await get(a,base+"/frames/"+r.digest+".json");
+ if(!b||hash(b)!==r.digest)throw Error("invalid_freeze_digest");
+ const f=decode(b);
+ if(!verifyRead(f,r))throw Error("invalid_pregame_readback");
+ return f;
+}
+async function settle(a,clock=now){
+ const t=clock(),today=dayClock(dt(t)).date,latest=history(ROOT,t),grades=[],states=[];
+ // Keep the accumulated evidence append-only. Retry any missing result for
+ // up to a week, but never silently change a published first official grade.
+ const prior=decode(await get(a,archBase+"/assessments/"+cutoffDate(t,1)+".json"));
+ const saved=new Map((prior?.grades??[]).map(r=>[JSON.stringify([r.slot,r.platform,r.offerId,r.asOf]),r]));
+ // Recover across gaps in the daily grader without hitting prop feeds.
+ if(!prior)for(let i=2;i<=14;i++){
+  const older=decode(await get(a,archBase+"/assessments/"+cutoffDate(t,i)+".json"));
+  if(older){for(const r of older.grades??[])saved.set(JSON.stringify([r.slot,r.platform,r.offerId,r.asOf]),r);break;}
+ }
+ for(let day=1;day<=14;day++){
+  const date=cutoffDate(t,day),scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>["scheduled","deployment"].map(lane=>({slot,sport,lane}))));
+  const x=await Promise.all(scopes.map(async ({slot,sport,lane})=>{
+   try{return await readFrozen(a,freezeKey(date,slot,sport,lane));}
+   catch{states.push({date,slot,sport,lane,status:"invalid_archive"});return null;}
+  }));
+  for(const f of x.filter(Boolean))for(const r of grade(f,latest,t)){
+   const k=JSON.stringify([r.slot,r.platform,r.offerId,r.asOf]),old=saved.get(k);
+   if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);
+  }
+ }
+ grades.push(...saved.values());
+ const counts=[];
+ for(const [k,rows] of organize(grades)){
+  const key=archBase+"/fits/"+hash(k)+".json";
+  let c=decode(await get(a,key));
+  if(!c){
+   const proposed=fit(rows,t);
+   if(proposed){
+    const record={...proposed,kind:"restricted_morning_platt_fit_v1",cohort:k,effectiveAt:new Date(dt(t)+15*60000).toISOString()};
+    await immutable(a,key,bytes(record));
+    if(dt(clock())>=dt(record.effectiveAt))throw Error("fit_readback_outside_effective_time");
+    c=record;
+   }
+  }
+  if(c&&(c.kind!=="restricted_morning_platt_fit_v1"||c.cohort!==k||!Array.isArray(c.coefficients)||
+      c.coefficients.length!==2||!c.coefficients.every(Number.isFinite)||dt(c.fitAt)>=dt(c.effectiveAt)))throw Error("invalid_fit_archive");
+  counts.push({cohort:JSON.parse(k),...evaluate(rows,c)});
+ }
+ const target=archBase+"/assessments/"+today+".json";
+ // The daily assessment is immutable and not returned to the public artifact.
+ // A repeat can inspect its existing counts but cannot replace it.
+ const report={status:"paper_grading_and_calibration_evaluated",date:today,cohorts:counts,invalidArchives:states.length};
+ const old=decode(await get(a,target));
+ if(old)return old.report;
+ await immutable(a,target,bytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));
+ return report;
+}
+if(require.main===module)(async()=>{
+ const cmd=process.argv[2],target=process.argv[3];
+ const a=archiveFrom(process.env);
+ const result=cmd==="freeze"?await makeFreeze(a,process.env):cmd==="grade"?await settle(a):null;
+ if(!result)throw Error("unknown operation");
+ const out={kind:"public_morning_paper_calibration_receipt_v1",generatedAt:now(),model:MODEL,
+  ...result,paidCredits:0,rawRowsPublished:0,calibrationApproved:false};
+ fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
+})().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
+module.exports={history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle};

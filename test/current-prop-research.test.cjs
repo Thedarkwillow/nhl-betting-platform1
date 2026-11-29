@@ -85,3 +85,76 @@ test("native NFL category packets preserve distinct field-goal, PAT and kicking-
   a.equal(r.rows[0].profile.defense.allowedPerOpportunity,line/op);
  }
 });
+
+const rosterEvent=(sport,x={})=>({sport,source:"Independent event roster test",eventId:"game-now",startAt:base.startAt,
+ observedAt:when(2026,29,13),teams:[{code:"BUF",aliases:["Buffalo"]},{code:"NE",aliases:["New England"]}],
+ roster:[{playerId:"1",name:"Test Player",team:"BUF",position:"RB",jersey:"30",matchRoster:true}],...x});
+test("name-and-team identities attach one research history card across all eight scopes",()=>{
+ const offers=sports.map((sport,i)=>({...base,sport,playerId:undefined,eventId:undefined,offerId:sport,
+  player:i<3?"Tést Player":"Test Player",team:"Buffalo",opponent:"New England",position:"RB",jersey:30,
+  ...(i>=3?{segment:{id:"map-now",kind:"map",ordinalScope:"map1",mode:sport==="COD"?"HP":undefined}}:{})}));
+ const history=offers.map(o=>hist({sport:o.sport,segment:o.segment?{...o.segment,id:"map-then"}:null}));
+ const input={offers,identityEvents:sports.map(sport=>rosterEvent(sport)),history};
+ const result=run(input);
+ a.equal(result.rows.length,8);
+ a.ok(result.rows.every(r=>r.profile.records===1&&r.identityEvidence.researchOnly&&!r.identityEvidence.operatorIdVerified));
+ a.equal(result.rows[0].identityEvidence.method,"name_team_jersey_position_roster");
+ a.equal(result.rows.at(-1).identityEvidence.method,"exact_handle_match_roster");
+ const same={...offers[0],platform:"Underdog",offerId:"second-book"};
+ a.equal(run({...input,offers:[offers[0],same]}).crossApp.length,0);
+});
+test("roster lookup fails closed on same-name, wrong jersey, wrong game, future roster and supplied-ID conflicts",()=>{
+ const lookup={...base,playerId:undefined,eventId:undefined};
+ const same={playerId:"2",name:"Test Player",team:"BUF",position:"WR",jersey:"2"};
+ const ev=rosterEvent("NFL");const row=x=>run({offers:[lookup],identityEvents:[ev],...x}).rows[0];
+ a.equal(row({identityEvents:[{...ev,roster:[...ev.roster,same]}]}).status,"identity_player_ambiguous");
+ a.equal(row({offers:[{...lookup,jersey:2}],identityEvents:[{...ev,roster:[...ev.roster,same]}],history:[hist({playerId:"2"})]}).profile.records,1);
+ a.equal(row({offers:[{...lookup,jersey:99}]}).status,"identity_roster_fields_conflict");
+ a.equal(row({offers:[{...lookup,opponent:"NYJ"}]}).status,"identity_event_not_matched");
+ a.equal(row({identityEvents:[ev,{...ev,eventId:"different"}]}).status,"identity_event_ambiguous");
+ a.equal(row({identityEvents:[ev,{...ev,roster:[same]}]}).status,"identity_roster_evidence_conflict");
+ a.equal(row({identityEvents:[{...ev,observedAt:when(2026,29,15)}]}).status,"identity_event_not_matched");
+ a.equal(row({offers:[{...lookup,playerId:"bogus",identityMatch:"name_team"}]}).status,"identity_supplied_player_conflict");
+ a.equal(row({offers:[{...lookup,eventId:"bogus"}]}).status,"identity_supplied_event_conflict");
+});
+test("esports reject team-only rosters, wrong titles, and fuzzy handles",()=>{
+ const offer={...base,sport:"CS2",player:"test.player",playerId:undefined,eventId:undefined,
+  segment:{id:"map-now",kind:"map",ordinalScope:"map1"}};
+ const player={playerId:"1",name:"Test.Player",team:"BUF",matchRoster:true};
+ const source=rosterEvent("CS2",{roster:[player]});
+ const row=(o,ev)=>run({offers:[o],identityEvents:[ev]}).rows[0];
+ a.equal(row(offer,source).identityEvidence.method,"exact_handle_match_roster");
+ a.equal(row({...offer,player:"TestPlayer"},source).status,"identity_player_not_matched");
+ a.equal(row(offer,{...source,sport:"DOTA2"}).status,"identity_event_not_matched");
+ a.equal(row(offer,{...source,roster:[{...player,matchRoster:false}]}).status,"identity_player_not_matched");
+});
+test("existing independent archives produce official NBA, NHL and GSIS research identities",()=>{
+ const {build:identityContext}=require("../scripts/build-current-prop-identity-context.cjs");
+ const {ROOT}=require("../scripts/build-current-prop-nfl-rush-context.cjs");
+ const {prepareIdentities}=require("../assets/current-prop-research.js");
+ const nba="2026-11-28T21:25:00Z", nfl="2026-11-29T14:28:25.737Z";
+ for(const [sport,at,player,expected] of [["NBA",nba,"Grayson Allen","1628960"],
+  ["NHL",nfl,"Connor Bedard","8484144"],["NFL",nfl,"Chase Brown","00-0038597"]]){
+  const d=identityContext(ROOT,at);
+  const e=d.events.find(x=>x.sport===sport&&x.roster.some(p=>p.name===player));
+  a.ok(e,sport+" lacks archived independent roster evidence");
+  const team=e.roster.find(p=>p.name===player).team;
+  const r=prepareIdentities({identityEvents:d.events,offers:[{sport,player,team,
+   opponent:e.teams.find(x=>x.code!==team).code,startAt:e.startAt,observedAt:at}]},at)[0];
+  a.equal(r.offer?.playerId,expected);
+  a.equal(r.evidence.operatorIdVerified,false);
+ }
+});
+test("archive replay exposes only counts and rejects different source IDs for the same player and event",()=>{
+ const {summarize}=require("../scripts/replay-current-prop-name-team.cjs");
+ const original={providerPlayerId:"private-id",player:"Test Player",team:"BUF",opponent:"NE",position:"RB",
+  status:"pre_game",eventStartsAt:base.startAt,line:30,tier:"standard",offeredWagerTypes:"under_or_over"};
+ const at=when(2026,29,15),ev=rosterEvent("NFL");
+ const r=summarize("NFL",[original,{...original,status:"in_game"}],at,[ev]);
+ a.equal(r.counts.research_roster_match,1);
+ a.equal(r.counts.not_pregame,1);
+ a.equal(JSON.stringify(r).includes("private-id"),false);
+ const conflict=summarize("NFL",[original,{...original,providerPlayerId:"another"}],at,[ev]);
+ a.equal(conflict.counts.conflicting_source_player_identity,2);
+ a.equal(conflict.matchedPlayers,0);
+});

@@ -99,6 +99,94 @@ function defenseIndex(rows,t){
  for(const r of index.values())group(byDefense,key(scope(r),r.defense,r.role),r);
  return {byDefense,rejected,conflicts};
 }
+// Research-only identity resolution. Exact normalized name/handle, paired
+// teams, event clock and the event-scoped independent roster must all agree.
+const identityKey=(sport,x,team=false)=>{
+ if(!id(x))return "";
+ if(ESP.has(sport)&&!team)return x.normalize("NFC").toLowerCase();
+ return x.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+};
+const jersey=x=>/^(?:0|00|[1-9][0-9]?)$/.test(String(x))?String(x):null;
+const position=(sport,x)=>{
+ const n=identityKey(sport,x,true);
+ return ({NFL:{hb:"rb"},NHL:{leftwing:"lw",rightwing:"rw",center:"c",goalie:"g",defense:"d"}})[sport]?.[n]??n;
+};
+const wantsIdentity=o=>o?.identityMatch==="name_team"||!id(o?.playerId)||!id(o?.eventId);
+function identityIndex(inputs,at){
+ if(inputs==null)return new Map();
+ if(!Array.isArray(inputs)||inputs.length>2000)throw Error("Invalid research identity inputs.");
+ const index=new Map();
+ let rosterRows=0;
+ for(const ev of inputs){
+  if(!SPORTS.has(ev?.sport)||!id(ev.eventId)||!approvedSource(ev.source)||!Array.isArray(ev.teams)||ev.teams.length!==2||
+    !Array.isArray(ev.roster)||ev.roster.length>250||!(time(ev.observedAt)<=at&&at<time(ev.startAt)))continue;
+  rosterRows+=ev.roster.length;
+  if(rosterRows>70000)throw Error("Too many research roster rows.");
+  const bt=t=>id(t?.code)&&[t.code,...list(t.aliases)].slice(0,16).map(x=>identityKey(ev.sport,x,true)).filter(Boolean);
+  const [a,b]=ev.teams.map(bt);
+  if(!a?.length||!b?.length||a.some(x=>b.includes(x)))continue;
+  const roster=new Map();
+  for(const p of ev.roster){
+   if(!id(p?.playerId)||!id(p.name)||!ev.teams.some(t=>t.code===p.team))continue;
+   if(ESP.has(ev.sport)&&p.matchRoster!==true)continue;
+   group(roster,key(p.team,identityKey(ev.sport,p.name)),p);
+  }
+  group(index,ev.sport,{ev,a,b,roster});
+ }
+ return index;
+}
+function resolveIdentity(o,index){
+ if(!wantsIdentity(o))return {offer:o};
+ if(!id(o?.player)||!id(o.team)||!id(o.opponent)||
+   !Number.isFinite(time(o.startAt))||!Number.isFinite(time(o.observedAt)))
+  return {status:"identity_offer_context_missing"};
+ const t=identityKey(o.sport,o.team,true),v=identityKey(o.sport,o.opponent,true), seen=time(o.observedAt);
+ const events=list(index.get(o.sport)).filter(({ev,a,b})=>
+   time(ev.observedAt)<=seen&&seen-time(ev.observedAt)<=36*3600000&&
+   time(ev.startAt)===time(o.startAt)&&((a.includes(t)&&b.includes(v))||(a.includes(v)&&b.includes(t))));
+ const byEvent=new Map();
+ for(const e of events)group(byEvent,e.ev.eventId,e);
+ if(!events.length)return {status:"identity_event_not_matched"};
+ if(byEvent.size!==1)return {status:"identity_event_ambiguous"};
+ if(id(o.eventId)&&o.eventId!==events[0].ev.eventId)
+  return {status:"identity_supplied_event_conflict"};
+ const freshest=Math.max(...events.map(x=>time(x.ev.observedAt)));
+ const found=new Map();
+ for(const {ev,a,roster} of events.filter(x=>time(x.ev.observedAt)===freshest)){
+  const [own,opp]=a.includes(t)?ev.teams:[ev.teams[1],ev.teams[0]];
+  const name=identityKey(o.sport,o.player);
+  const rows=list(roster.get(key(own.code,name)));
+  const candidates=rows.filter(p=>
+    (o.jersey==null||jersey(o.jersey)!==null&&(p.jersey==null||jersey(o.jersey)===jersey(p.jersey)))&&
+    (o.position==null||position(o.sport,o.position)!==""&&(!p.position||position(o.sport,o.position)===position(o.sport,p.position))));
+  // Do not use a supplied canonical ID or an expected position to resolve
+  // conflicting current roster claims from two different snapshots.
+  const sig=key(own.code,opp.code,rows.map(p=>key(p.playerId,jersey(p.jersey),position(o.sport,p.position))).sort());
+  if(!found.has(sig))found.set(sig,{ev,own,opp,rows,candidates});
+ }
+ if(found.size!==1)return {status:"identity_roster_evidence_conflict"};
+ const {ev,own,opp,rows,candidates}=found.values().next().value;
+ if(!rows.length)return {status:"identity_player_not_matched"};
+ if(!candidates.length)return {status:"identity_roster_fields_conflict"};
+ const ids=new Set(candidates.map(p=>p.playerId));
+ if(ids.size!==1)return {status:"identity_player_ambiguous"};
+ const playerId=ids.values().next().value;
+ const playerRows=rows.filter(p=>p.playerId===playerId);
+ if(new Set(playerRows.map(p=>key(jersey(p.jersey),position(o.sport,p.position)))).size!==1)
+  return {status:"identity_roster_evidence_conflict"};
+ const player=playerRows[0];
+ const jerseyMatched=o.jersey!=null&&jersey(o.jersey)===jersey(player.jersey);
+ const positionMatched=o.position!=null&&position(o.sport,o.position)===position(o.sport,player.position);
+ if(id(o.playerId)&&o.playerId!==playerId)return {status:"identity_supplied_player_conflict"};
+ return {offer:{...o,playerId,eventId:ev.eventId,team:own.code,opponent:opp.code},
+  evidence:{method:ESP.has(o.sport)?"exact_handle_match_roster":jerseyMatched&&positionMatched?
+    "name_team_jersey_position_roster":"name_team_roster",source:ev.source,observedAt:ev.observedAt,
+    jerseyMatched,positionMatched,researchOnly:true,operatorIdVerified:false,activeStatusVerified:false}};
+}
+function prepareIdentities(packet,at){
+ const index=identityIndex(packet?.identityEvents,time(at));
+ return list(packet?.offers).map(o=>resolveIdentity(o,index));
+}
 function validOffer(r,t){
  return scope(r)&&hasSegId(r)&&BOOKS.has(r.platform)&&approvedSource(r.source)&&
   ["operator_native","operator_partner","local_observation"].includes(r.sourceClass)&&
@@ -155,9 +243,10 @@ function build(packet,at=new Date().toISOString()){
    (packet.defense!=null&&(!Array.isArray(packet.defense)||packet.defense.length>75000)))throw Error("Invalid current prop research packet.");
  const h=histories(packet.history,t),d=defenseIndex(packet.defense,t);
  const profileCache=new Map(), rows=[],bookGroups=new Map();
- for(const r of packet.offers){
-  if(!validOffer(r,t)){rows.push({platform:BOOKS.has(r?.platform)?r.platform:null,
-    player:id(r?.player)?r.player:null,offerId:id(r?.offerId)?r.offerId:null,status:"offer_scope_clock_or_availability_unverified"});continue;}
+ for(const [i,match] of prepareIdentities(packet,at).entries()){
+  const r=match.offer??packet.offers[i];
+  if(!match.offer||!validOffer(r,t)){rows.push({platform:BOOKS.has(r?.platform)?r.platform:null,
+    player:id(r?.player)?r.player:null,offerId:id(r?.offerId)?r.offerId:null,status:match.status??"offer_scope_clock_or_availability_unverified"});continue;}
   const sc=scope(r),s=seasonLists(packet.seasons,r.sport),cutoff=t;
   const sameEvent=key(sc,r.playerId,r.eventId,r.team,r.opponent,time(r.startAt),r.segment?.id??null);
   const pk=key(sameEvent,r.line,cutoff,r.role??null);
@@ -184,8 +273,8 @@ function build(packet,at=new Date().toISOString()){
   const p=profileCache.get(pk);
   const row={platform:r.platform,source:r.source,sourceClass:r.sourceClass,offerId:r.offerId,sport:r.sport,player:r.player,
     side:r.side,market:r.market,period:r.period,tier:r.tier,line:r.line,opponent:r.opponent,role:r.role??null,
-    observedAt:r.observedAt,profile:p,status:p.records?"historical_context_only":"awaiting_exact_history"};
-  rows.push(row);group(bookGroups,key(sameEvent,r.side,r.tier),row);
+    observedAt:r.observedAt,profile:p,...(match.evidence?{identityEvidence:match.evidence}:{}),status:p.records?"historical_context_only":"awaiting_exact_history"};
+  rows.push(row);if(!match.evidence)group(bookGroups,key(sameEvent,r.side,r.tier),row);
  }
  const crossApp=[];
  for(const a of bookGroups.values()){
@@ -200,7 +289,7 @@ function build(packet,at=new Date().toISOString()){
    diagnostics:{historyRejected:h.rejected,historyConflicts:h.conflicts,defenseRejected:d.rejected,defenseConflicts:d.conflicts},
    historicalProbabilityClaimed:false,paidRequests:0};
 }
-const api={scope,aggregate,build,NFL_STATS,nflScope,usesNativeNFL,nflTerms};
+const api={scope,aggregate,build,NFL_STATS,nflScope,usesNativeNFL,nflTerms,prepareIdentities};
 if(typeof module==="object"&&module.exports)module.exports=api;
 const doc=root?.document, panel=doc?.getElementById("rp-current-line-research");
 if(!panel)return;
@@ -247,8 +336,8 @@ if(morning&&morningState){
 function selected(){
  const r=result?.rows[Number(picker.value)],p=r?.profile;
  if(!r){detail.textContent="";render(output,[]);return;}
- if(!p){detail.textContent="This offer failed the scope, evidence clock, or availability check.";render(output,[]);return;}
- detail.textContent=[r.sourceClass.replaceAll("_"," "),r.source,"Defense: "+(p.defense?
+ if(!p){detail.textContent=r.status.startsWith("identity_")?r.status.replaceAll("_"," ")+". No history was attached.":"This offer failed the scope, evidence clock, or availability check.";render(output,[]);return;}
+ detail.textContent=[r.sourceClass.replaceAll("_"," "),r.source,...(r.identityEvidence?["Research-only roster match ("+r.identityEvidence.method.replaceAll("_"," ")+") · "+r.identityEvidence.source]:[]),"Defense: "+(p.defense?
   p.defense.role.replaceAll("_"," ")+" · "+p.defense.sample+" scope-matched samples, "+fmt(p.defense.allowedPerSample)+" allowed per sample"+(p.defense.opportunityUnit?
    " and "+fmt(p.defense.allowedPerOpportunity)+" per "+p.defense.opportunityUnit:""):"unavailable"),
   "Workload: "+(p.workload?p.workload.sample+" records, "+fmt(p.workload.mean)+" "+p.workload.unit+" ("+p.workload.metric+")":"unavailable"),
@@ -266,8 +355,19 @@ file.addEventListener("change",async()=>{
   const f=file.files[0];if(!f||f.size>32e6)throw Error("Choose a research JSON file under 32 MB.");
   const parsed=JSON.parse(await f.text());
   if(ticket!==revision)return;
-  const nativeOffers=q("[data-current-nfl]").checked&&parsed.kind==="current_prop_research_inputs_v1"?
-    list(parsed.offers).filter(usesNativeNFL):[];
+  const asOf=new Date().toISOString();
+  let identityContextUnavailable=false;
+  if(parsed.kind==="current_prop_research_inputs_v1"&&list(parsed.offers).some(o=>wantsIdentity(o)&&!ESP.has(o?.sport))){
+   try{
+    const r=await root.fetch("./data/current-prop-identity-events.json",{cache:"no-cache"});
+    const d=r.ok&&await r.json();
+    if(d?.kind!=="current_prop_identity_events_v1"||!Array.isArray(d.events))throw Error();
+    if(parsed.identityEvents==null||Array.isArray(parsed.identityEvents))parsed.identityEvents=[...list(parsed.identityEvents),...d.events];
+   }catch{identityContextUnavailable=true;}
+  }
+  if(ticket!==revision)return;
+  const includeNFL=q("[data-current-nfl]").checked&&parsed.kind==="current_prop_research_inputs_v1";
+  const nativeOffers=includeNFL?prepareIdentities(parsed,asOf).map(r=>r.offer).filter(usesNativeNFL):[];
   const markets=[...new Set(nativeOffers.map(o=>o.market))], missingNFL=[];
   await Promise.all(markets.map(async market=>{
    try{
@@ -282,7 +382,7 @@ file.addEventListener("change",async()=>{
    }catch{missingNFL.push(market);}
   }));
   if(ticket!==revision)return;
-  result=build(parsed); if(ticket!==revision)return;
+  result=build(parsed,asOf); if(ticket!==revision)return;
   result.rows.forEach((r,i)=>{
    const o=doc.createElement("option");o.value=String(i);
    o.textContent=[r.platform,r.player,r.market,r.period,r.tier,r.side,r.line].filter(x=>x!=null).join(" · ")||"Unverified offer";
@@ -290,7 +390,7 @@ file.addEventListener("change",async()=>{
   });
   picker.disabled=!result.rows.length;
   state.textContent=result.rows.length+" supplied offers · "+result.rows.filter(r=>r.status==="historical_context_only").length+
-   " with exact history · "+result.crossApp.length+" comparable app pairs. Local inputs are not independently authenticated by this page. "+(markets.length?"Published NFL history is opportunity-conditioned. Opponent fallback pools the market cohort, not the player position. ":"")+(missingNFL.length?"Native data unavailable for "+missingNFL.sort().join(", ")+".":"");
+   " with exact history · "+result.rows.filter(r=>r.identityEvidence).length+" research-only roster matches · "+result.crossApp.length+" comparable app pairs. Local inputs are not independently authenticated by this page. "+(markets.length?"Published NFL history is opportunity-conditioned. Opponent fallback pools the market cohort, not the player position. ":"")+(missingNFL.length?"Native data unavailable for "+missingNFL.sort().join(", ")+". ":"")+(identityContextUnavailable?"Published roster evidence could not be loaded.":"");
   render(compare,result.crossApp.map(r=>[r.player,r.market,r.period,r.side,r.prizePicks,r.underdog]));
   selected();
  }catch(e){if(ticket===revision)state.textContent=e instanceof SyntaxError?"The file is not valid JSON.":e.message;}

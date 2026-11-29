@@ -53,3 +53,42 @@ class Inputs(unittest.TestCase):
 
     def test_freeze_requires_cutoff_and_refuses_other_period(self):
         self.assertIsNone(MODEL["frozen_features"]({"start":4_000_000,"period":"half_1"},[],{}, {},0))
+
+class ProfileFeatures(unittest.TestCase):
+    def test_two_point_makes_are_derived_only_from_reconciled_shooting_totals(self):
+        f=MODEL["PROFILE"]["box_markets"]
+        support=dict(fgm=9,fga=16,tpm=2,tpa=4,ftm=4,fta=6,fouls=3)
+        self.assertEqual(f(support),dict(twoPointersMade=7,twoPointersAttempted=12,fieldGoalsMade=9,
+                        fieldGoalsAttempted=16,threePointersAttempted=4,freeThrowsMade=4,
+                        freeThrowsAttempted=6,personalFouls=3))
+        self.assertEqual(f(None),{})
+        self.assertEqual(f(dict(support,tpa=11)),{})
+
+    def test_whole_line_retrospective_counts_and_venue_use_only_known_full_games(self):
+        m="twoPointersMade"
+        start=90_000_000
+        target=dict(sport="NBA",eventId="target",playerId="p",team="ORL",opponent="DET",
+                    period="full_game",market=m,line=7,season=2026,home=True,start=start)
+        rows=[dict(sport="NBA",id="p",event=f"g{i}",team="ORL",opp="DET" if i<2 else "BOS",
+                   season=2026,start=i+1,known=i+10,zone=None,volume=None,fga=None,fta=None,home=i%2==0,
+                   values={m:v}) for i,v in enumerate([7,8,7,6,8,5,7,9])]
+        f=MODEL["frozen_features"](target,rows+[{**rows[-1],"event":"future","known":start}],{}, {},start-900_000)
+        split=f["retrospectiveLineSplits"]
+        self.assertEqual(split["season"],dict(over=3,under=2,equal=3,games=8,overRateAmongDecided=.6))
+        self.assertEqual(split["headToHead"]["games"],2)
+        self.assertEqual(split["venueSeason"]["games"],4)
+        self.assertIsNone(MODEL["frozen_features"](dict(target,period="first_half"),rows,{}, {},start-900_000))
+
+    def test_position_defense_retains_season_and_recent_windows(self):
+        m="twoPointersMade"
+        target=dict(id="p",start=100,event="current",opp="DET")
+        rows=[dict(id="other",start=i,event=f"{team}{i}",opp=team,season=2026,
+                   values={m:8 if team=="DET" and i>5 else 4})
+              for team in ("DET","BOS","NYK","ATL","DAL","SEA") for i in range(1,11)]
+        excluded=[dict(rows[0],id="p",values={m:100}),dict(rows[0],start=101,values={m:100}),
+                  dict(rows[0],season=2025,values={m:100}),dict(rows[0],event="current",values={m:100})]
+        index={("exact","PF"):rows+excluded}
+        f=MODEL["PROFILE"]["exact_defense_windows"]
+        self.assertEqual(f(target,m,2026,"PF",index),
+                         dict(profileDefenseSeasonGap=2,profileDefenseLast10Gap=2,profileDefenseLast5Gap=4))
+        self.assertEqual(f(target,m,2026,"F",index),{})

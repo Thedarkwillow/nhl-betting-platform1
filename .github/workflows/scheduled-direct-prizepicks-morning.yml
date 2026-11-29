@@ -1,0 +1,50 @@
+name: Scheduled direct PrizePicks partner morning receipts
+on:
+  pull_request:
+    paths: ['.github/workflows/scheduled-direct-prizepicks-morning.yml','scripts/scheduled-direct-prizepicks-morning.cjs','test/workflow-failure-repair.test.cjs']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/scheduled-direct-prizepicks-morning.yml','scripts/scheduled-direct-prizepicks-morning.cjs','test/workflow-failure-repair.test.cjs']
+  schedule:
+    - cron: '3 6 * * *'
+      timezone: America/Los_Angeles
+    - cron: '13 6 * * *'
+      timezone: America/Los_Angeles
+    - cron: '3 9 * * *'
+      timezone: America/Los_Angeles
+    - cron: '13 9 * * *'
+      timezone: America/Los_Angeles
+permissions:
+  contents: read
+concurrency:
+  group: direct-partner-morning-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/workflow-failure-repair.test.cjs
+      - name: Retain original direct partner rows privately, no metered backup
+        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/scheduled-direct-prizepicks-morning.cjs 2>&1 | tee "$RUNNER_TEMP/direct-partner-morning.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: direct-partner-morning-receipt
+          path: ${{ runner.temp }}/direct-partner-morning.json
+          if-no-files-found: error

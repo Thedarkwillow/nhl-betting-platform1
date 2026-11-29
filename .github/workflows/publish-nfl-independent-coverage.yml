@@ -1,9 +1,6 @@
 name: Publish safe NFL independent research coverage
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/publish-nfl-independent-coverage.yml']
   workflow_run:
     workflows: ['Independent NFL Standard scoped private preview', 'Independent NFL alternate tier scoped private previews', 'Private current NFL injury and official NHL roster evidence']
     types: [completed]
@@ -73,10 +70,4 @@ jobs:
           git add data/nfl-independent-coverage.json data/nfl-research-cards.json data/nfl-goblin-research-cards.json data/nfl-demon-research-cards.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m 'status: independently captured NFL scope and limited derived product cards' >/dev/null
-          for attempt in 1 2 3; do
-            git fetch -q origin main
-            git rebase -q origin/main || { git rebase --abort; exit 1; }
-            if git push -q origin HEAD:main; then echo 'PASS: NFL aggregate only saved.'; exit 0; fi
-            sleep "$attempt"
-          done
-          exit 1
+          bash scripts/push-safe-nfl-cards.sh

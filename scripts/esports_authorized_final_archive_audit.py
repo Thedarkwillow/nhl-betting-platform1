@@ -20,5 +20,8 @@ def audit(root):
                 if len(a)!=1:counts[s]["missing_or_duplicate_final"]+=1;continue
                 g=exact_result(o,a[0]);counts[s][g["status"]]+=1
         except (OSError,ValueError,TypeError,KeyError):continue
-    return {"kind":"esports_authorized_final_archive_audit_v1","files":files,"sports":{s:dict(c) for s,c in counts.items()},"automatedCollectionVerified":False,"sourceClaimsRequireIndependentReview":True,"platformSettlementVerified":False,"paidRequests":0,"rawRowsPublished":0}
+    verified=sum(c["statistical_result"] for c in counts.values())
+    return {"kind":"esports_authorized_final_archive_audit_v1",
+        "status":"verified_exact_statistical_results" if verified else "inputs_present_exact_results_pending" if files else "no_authorized_final_batches",
+        "exactStatisticalResults":verified,"files":files,"sports":{s:dict(c) for s,c in counts.items()},"automatedCollectionVerified":False,"sourceClaimsRequireIndependentReview":True,"platformSettlementVerified":False,"paidRequests":0,"rawRowsPublished":0}
 if __name__=="__main__":print(json.dumps(audit(sys.argv[1])))

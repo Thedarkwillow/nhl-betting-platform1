@@ -33,10 +33,33 @@ function espnProof(raw,m,g){
  return [[g.homeTeam,"home","WSH"],[g.awayTeam,"away","ORL"]].every(([t,h,abbr])=>
   c.competitors.some(x=>x.homeAway===h&&x.team.abbreviation===abbr&&Number(x.score)===t.score));
 }
+function cdnGame(box,play){
+ const g=JSON.parse(box).game,p=JSON.parse(play).game;
+ if(!g||!p||p.gameId!==g.gameId||!Array.isArray(p.actions))throw Error("invalid_official_chart_scope");
+ const adapt=t=>({...t,players:t.players.map(r=>{
+  const s=r.statistics,minutes=/^PT(\d{1,2})M([0-5]?\d)(?:\.\d+)?S$/.exec(s?.minutes??"");
+  return {...r,statistics:minutes?{...s,minutes:minutes[1].padStart(2,"0")+":"+minutes[2].padStart(2,"0")}:s};
+ })});
+ const actions=p.actions.map(a=>{
+  if(a.isFieldGoal!==1)return a;
+  const expected={"2pt":2,"3pt":3}[a.actionType],actual=a.shotValue??a.value??expected;
+  if(!expected||actual!==expected)throw Error("invalid_or_duplicate_shot");
+  return {...a,shotValue:actual};
+ });
+ return {game:{...g,homeTeam:adapt(g.homeTeam),awayTeam:adapt(g.awayTeam)},
+  playByPlay:{...p,actions},officialDigest:sha(Buffer.concat([box,Buffer.from("\n"),play]))};
+}
 function reconcile(raw,expected,independent,at){
- const {game:g,playByPlay:p}=parseOfficial(raw),clubs=pair(g);
+ return reconcileProof(parseOfficial(raw),sha(raw),expected,independent,at,true);
+}
+function reconcileCdn(box,play,expected,independent,at){
+ const proof=cdnGame(box,play);
+ return reconcileProof(proof,proof.officialDigest,expected,independent,at,false);
+}
+function reconcileProof({game:g,playByPlay:p},officialDigest,expected,independent,at,html){
+ const clubs=pair(g);
  if(!g||!p||g.gameId!==expected.id||p.gameId!==expected.id||!id(g.gameId)||g.gameStatus!==3||
-   p.source!=="hanaV3"||!Array.isArray(p.actions)||p.actions.length<50||p.actions.length>2500||
+   (html&&p.source!=="hanaV3")||!Array.isArray(p.actions)||p.actions.length<50||p.actions.length>2500||
    !clubs||clubs[0]!==expected.home||clubs[1]!==expected.away||!(dt(g.gameTimeUTC)<dt(at)))throw Error("invalid_official_chart_scope");
  if(expected.espnId){if(!espnProof(independent,expected,g))throw Error("independent_final_disagrees");}
  else{
@@ -74,7 +97,7 @@ function reconcile(raw,expected,independent,at){
    points!==r.ft+r.zones.reduce((s,z,i)=>s+z[1]*zVal[i],0))throw Error("play_by_play_box_totals_disagree");
   delete r.expected;
  }
- return {eventId:g.gameId,startAt:new Date(dt(g.gameTimeUTC)).toISOString(),home:clubs[0],away:clubs[1],officialDigest:sha(raw),
+ return {eventId:g.gameId,startAt:new Date(dt(g.gameTimeUTC)).toISOString(),home:clubs[0],away:clubs[1],officialDigest,
   independentDigest:sha(independent),rows:[...rows.values()]};
 }
 function sumPoints(players){return players.reduce((s,p)=>s+(p.statistics?.points??0),0);}
@@ -167,7 +190,7 @@ function prepare(packets,at){
 }
 async function fetchBytes(url){
  const {execFile}=require("node:child_process"),{promisify}=require("node:util");
- const u=new URL(url);if(u.protocol!=="https:"||!["www.nba.com","site.api.espn.com"].includes(u.hostname))throw Error("source_host");
+ const u=new URL(url);if(u.protocol!=="https:"||!["www.nba.com","cdn.nba.com","site.api.espn.com"].includes(u.hostname))throw Error("source_host");
  const accept=u.hostname==="www.nba.com"?"text/html":"application/json";
  let stdout;
  try{({stdout}=await promisify(execFile)("curl",["-fsS","-H","Accept: "+accept,"--max-time","20","--max-filesize","6500000",url],
@@ -202,9 +225,21 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT}={}){
   targets.unshift({...pilot,raw});
  }catch(e){failed(e);}
  const games=[];
+ const get=async url=>{sourceRequests++;return fetcher(url);};
+ const nbaBase="https://cdn.nba.com/static/json/liveData/";
+ async function check(m){
+  try{return reconcile(await get(m.url),m,m.raw,now());}
+  catch(e){
+   if(!/^(official_transport_(?:[0-9]+|unavailable)|missing_official_box_payload)$/.test(e.message))throw e;
+   const [box,plays]=await Promise.all([
+    get(nbaBase+"boxscore/boxscore_"+m.id+".json"),
+    get(nbaBase+"playbyplay/playbyplay_"+m.id+".json")
+   ]);
+   return reconcileCdn(box,plays,m,m.raw,now());
+  }
+ }
  for(let i=0;i<targets.length;i+=3){
-  const batch=targets.slice(i,i+3);sourceRequests+=batch.length;
-  for(const result of await Promise.allSettled(batch.map(async m=>reconcile(await fetcher(m.url),m,m.raw,now()))))
+  for(const result of await Promise.allSettled(targets.slice(i,i+3).map(check)))
    if(result.status==="fulfilled")games.push(result.value);else failed(result.reason);
  }
  if(!games.length)return {status:sourceRequests?"no_independent_box_reconciled_games":"no_new_verified_games",sourceRequests,
@@ -220,4 +255,4 @@ if(require.main===module)(async()=>{
  const message=/^(no_independent_box_reconciled_games|r2_[a-z_]+|invalid_shot_[a-z_]+)$/.test(e.message)?e.message:"shot_intake_unverified";
  console.error(JSON.stringify({status:message,rawRowsPublished:0,paidRequests:0}));process.exitCode=1;
 });
-module.exports={REV,Z,zone,reconcile,validate,persist,readPackets,prepare,collect};
+module.exports={REV,Z,zone,reconcile,reconcileCdn,validate,persist,readPackets,prepare,collect};

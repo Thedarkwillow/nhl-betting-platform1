@@ -1,0 +1,11 @@
+{
+  "kind": "independent_private_trial_commitment_v1",
+  "frozenAt": "2026-11-29T05:21:49.593Z",
+  "sha256": "c4e0bb9a77d2ad466e1ef68a67e4b08f744cc6924c8285d7016f42d687b20232",
+  "input": "User-observed NFL discounts. Operator availability and settlement unverified.",
+  "cases": 22,
+  "paired": 4,
+  "arm": "native-workload-matchup-shadow-v1 workloadDefense versus frozen empirical incumbent",
+  "grade": "Independent final receiving yards with a recorded target, paired game-weighted Brier and log loss",
+  "modelApproved": false
+}

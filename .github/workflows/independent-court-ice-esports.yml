@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths: &inputs
       - 'scripts/independent-court-ice-research.cjs'
+      - 'scripts/export-local-court-ice-history.cjs'
+      - 'test/export-local-court-ice-history.test.cjs'
       - 'scripts/independent-esports-context.py'
       - 'scripts/independent-dota-player-context.py'
       - 'src/native-workload-matchup-challenger.cjs'
@@ -26,6 +28,28 @@ jobs:
           persist-credentials: false
       - name: Exercise existing workload model regressions
         run: node --test test/*native-workload*.test.cjs
+      - name: Round-trip official NBA and NHL history into the browser contract
+        run: |
+          node --test test/export-local-court-ice-history.test.cjs test/independent-player-history.test.cjs
+          node - <<'JS'
+          const assert=require('node:assert/strict');
+          const {archive,statRows}=require('./scripts/report-native-workload-matchup.cjs');
+          const {regularSeason}=require('./scripts/independent-court-ice-research.cjs');
+          const {packet}=require('./scripts/export-local-court-ice-history.cjs');
+          const {parse}=require('./assets/independent-player-history.js');
+          const clock=new Date().toISOString(),root=process.cwd();
+          for(const [sport,metric] of [['NBA','points'],['NHL','sog']]){
+           const {rows}=statRows(sport,regularSeason(sport,archive(root,sport,Date.parse(clock))),metric);
+           assert.ok(rows.length>0);
+           const counts=new Map();
+           for(const row of rows) counts.set(row.id,(counts.get(row.id)||0)+1);
+           const [player,n]=[...counts].sort((a,b)=>b[1]-a[1])[0];
+           const parsed=parse(packet({sport,metric,player,rows,clock}));
+           assert.equal(parsed.rows.length,n);
+           assert.ok(n>1);
+           console.log(JSON.stringify({sport,metric,records:n,rawRowsPublished:0}));
+          }
+          JS
       - name: Replay independent model inputs
         run: |
           set -eu

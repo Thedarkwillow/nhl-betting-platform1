@@ -1,0 +1,40 @@
+name: Independent NFL and esports source joins
+on:
+  pull_request:
+    paths: &inputs
+      - '.github/workflows/independent-exact-source-joins.yml'
+      - 'scripts/verify-independent-source-joins.py'
+      - 'test/test_verify_independent_source_joins.py'
+  push:
+    branches: [main]
+    paths: *inputs
+permissions:
+  contents: read
+concurrency:
+  group: independent-source-joins-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s test -p test_verify_independent_source_joins.py
+      - name: Verify retained OpenDota provider series
+        run: python3 scripts/verify-independent-source-joins.py dota
+      - name: Validate NFL.com inactive report parser with an official retained game scope
+        if: github.event_name == 'push' && github.run_attempt == 1
+        run: python3 scripts/verify-independent-source-joins.py nfl
+      - name: One bounded CS2 player map check on existing free endpoints
+        if: github.event_name == 'push' && github.run_attempt == 1
+        env:
+          DATASPORTSAPI_API_KEY: ${{ secrets.DATASPORTSAPI || secrets.DATASPORTSAPI_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          from datetime import datetime,timezone
+          if not '2026-11-29' <= datetime.now(timezone.utc).date().isoformat() <= '2026-11-30':
+              raise SystemExit('One-time source probe window closed.')
+          PY
+          python3 scripts/verify-independent-source-joins.py cs2

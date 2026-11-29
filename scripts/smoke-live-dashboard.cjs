@@ -47,6 +47,9 @@ async function main(){
  assert.ok(html.includes('id="rp-player-history"')&&html.includes('src="./assets/independent-player-history.js"'),"Missing local player history tool");
  const history=await (await get(ROOT+"assets/independent-player-history.js?smoke="+Date.now())).text();
  assert.ok(history.includes("function summarize(")&&history.includes("finalAt"),"Missing player history scope safeguards");
+ const passing=await (await get(ROOT+"data/independent-nfl-passing-history.json?smoke="+Date.now())).json();
+ assert.equal(passing.source,"nflverse · 2026 archived games");
+ assert.ok(passing.rows.length>100&&passing.rows.every(r=>r.sport==="NFL"&&r.market==="Passing yards"&&r.availableAt===passing.observedAt),"Missing scoped archived passing evidence");
  const css=await (await get(ROOT+"assets/dashboard.css?smoke="+Date.now())).text();
  for(const pattern of [".featured-grid",".props-data-table",".board-mode",".lineup-row-actions","#lineupFeedback","@media(max-width:680px)"])
   assert.ok(css.includes(pattern),"Missing mobile NHL stylesheet: "+pattern);

@@ -208,12 +208,14 @@
 <section id="rp-player-history" aria-labelledby="rp-history-heading" class="rp-card">
 <h3 id="rp-history-heading">Player game-log research</h3>
 <p>Open a game-log file you’re allowed to use. The file stays in this browser tab and is not uploaded or saved. No live profile or source validation is implied.</p>
+<button type="button" data-history-nfl>Open built-in NFL passing history</button>
+<p>Built-in data covers archived games with recorded pass attempts, not every possible appearance. Archive observation time is used as evidence it was available, not the exact final whistle. Source: <a href="https://github.com/nflverse/nflverse-data">nflverse</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 <label>Independent player history (.json)<input type="file" accept=".json,application/json"></label>
 <p><a href="https://github.com/Thedarkwillow/nhl-betting-platform1/blob/main/docs/INDEPENDENT_PLAYER_HISTORY_FORMAT.md" rel="noopener">See the game-log file format</a></p>
 <p data-history-status aria-live="polite">No local file selected.</p>
 <form hidden>
 <label>Player, statistic and period<select name="scope"></select></label>
-<label>Threshold<input name="line" type="number" value="0.5" step="any" min="0" required></label>
+<label>Threshold<input name="line" type="number" value="0.5" step="any" required></label>
 <label>Side<select name="side"><option value="higher">Higher</option><option value="lower">Lower</option></select></label>
 <label>Season<select name="season"></select></label><label>Opponent<select name="opponent"></select></label>
 <label>Venue<select name="venue"></select></label><button type="submit">Calculate historical splits</button>

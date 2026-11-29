@@ -1,8 +1,9 @@
 name: Verify independent NFL position inputs
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
+  push:
+    branches: [main]
+    paths: &model_paths
       - 'scripts/build-independent-nfl-positions.py'
       - 'scripts/build-independent-nfl-team-yards.py'
       - 'scripts/independent-nfl-prop-trial.cjs'
@@ -10,6 +11,10 @@ on:
       - 'research/independent-native/nfl-weekly-positions-2026.json'
       - 'test/independent-nfl-position-input.test.cjs'
       - '.github/workflows/independent-nfl-position-input.yml'
+      - 'src/independent-nfl-team-rank.cjs'
+      - 'research/independent-native/nfl-team-yards-2026.json'
+  pull_request:
+    paths: *model_paths
 permissions:
   contents: read
 jobs:
@@ -18,7 +23,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Run retained data, forecast and grading regressions
+        run: node --test test/independent-nfl-position-input.test.cjs test/independent-nfl-prop-trial.test.cjs
       - name: Reconcile public weekly positions
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -eu
           curl -fLsS --retry 2 --max-time 60 https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2026.csv -o "$RUNNER_TEMP/weekly.csv"
@@ -29,15 +37,8 @@ jobs:
           if test -f research/independent-native/nfl-weekly-positions-2026.json; then
             cmp "$out" research/independent-native/nfl-weekly-positions-2026.json
           fi
-          python3 - "$out" <<'PY'
-          import base64, gzip, json, sys
-          from pathlib import Path
-          raw = Path(sys.argv[1]).read_bytes()
-          p = json.loads(raw)
-          print("Matched weekly positions:", sum(len(g[3]) for g in p["groups"]), "Excluded:", p["excluded"])
-          
-          PY
       - name: Verify reconciled team totals
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -eu
           curl -fLsS --retry 2 --max-time 60 https://github.com/nflverse/nflverse-data/releases/download/stats_team/stats_team_week_2026.csv -o "$RUNNER_TEMP/teams.csv"
@@ -45,11 +46,4 @@ jobs:
           out="$RUNNER_TEMP/team-yards.json"
           python3 scripts/build-independent-nfl-team-yards.py "$RUNNER_TEMP/teams.csv" "research/pickfinder-public-nfl-v1/season/$archive.json" "$out"
           sha256sum "$out"
-          python3 - "$out" <<'PY'
-          import base64, gzip, json, sys
-          from pathlib import Path
-          raw = Path(sys.argv[1]).read_bytes()
-          rows = json.loads(raw)["rows"]
-          print("Reconciled team rows:", len(rows), [sum(r[i] is not None for r in rows) for i in (3,4,5)])
-          print("TEAM_PACKET=" + base64.b64encode(gzip.compress(raw,mtime=0)).decode())
-          PY
+          cmp "$out" research/independent-native/nfl-team-yards-2026.json

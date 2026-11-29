@@ -1,0 +1,24 @@
+name: Independent player form and matchup model replay
+on:
+  pull_request:
+    paths: &scope
+      - 'src/independent-form-context-challenger.cjs'
+      - 'scripts/replay-independent-form-parity.cjs'
+      - 'test/independent-form-context-challenger.test.cjs'
+      - '.github/workflows/independent-form-model-replay.yml'
+  push:
+    branches: [main]
+    paths: *scope
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/independent-form-context-challenger.test.cjs
+      - name: Compare the model arms on the same historical decisions
+        run: node scripts/replay-independent-form-parity.cjs

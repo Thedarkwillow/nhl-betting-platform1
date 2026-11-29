@@ -4,10 +4,11 @@ on:
     paths:
       - '.github/workflows/nfl-partner-history-replay.yml'
       - 'scripts/replay-nfl-partner-history.cjs'
+      - 'scripts/replay-current-prop-name-team.cjs'
       - 'test/replay-nfl-partner-history.test.cjs'
   push:
     branches: [main]
-    paths: ['.github/workflows/nfl-partner-history-replay.yml', 'scripts/replay-nfl-partner-history.cjs']
+    paths: ['.github/workflows/nfl-partner-history-replay.yml', 'scripts/replay-nfl-partner-history.cjs', 'scripts/replay-current-prop-name-team.cjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,9 +34,13 @@ jobs:
         run: |
           node scripts/replay-nfl-partner-history.cjs > "$RUNNER_TEMP/nfl-partner-history-replay.json"
           cat "$RUNNER_TEMP/nfl-partner-history-replay.json"
+          node scripts/replay-current-prop-name-team.cjs > "$RUNNER_TEMP/current-prop-name-team-replay.json"
+          cat "$RUNNER_TEMP/current-prop-name-team-replay.json"
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           name: nfl-partner-history-replay-counts
-          path: ${{ runner.temp }}/nfl-partner-history-replay.json
+          path: |
+            ${{ runner.temp }}/nfl-partner-history-replay.json
+            ${{ runner.temp }}/current-prop-name-team-replay.json
           if-no-files-found: error

@@ -21,7 +21,7 @@ function verify(bytes,proof=receipt){
  if(sha(bytes)!==proof.digest)throw Error("archive_digest_mismatch");
  const d=JSON.parse(bytes);
  if(d?.kind!=="original_partner_projection_snapshot_v1"||d?.source!==SOURCE||
-   d.sport!=="NFL"||d.observedAt!==proof.observedAt||!Number.isFinite(stamp(d.observedAt))||
+   d.sport!==(proof.sport??"NFL")||d.observedAt!==proof.observedAt||!Number.isFinite(stamp(d.observedAt))||
    d.nativeAppEntitlementVerified!==false||JSON.stringify(d.columns)!==JSON.stringify(COLUMNS)||
    !Array.isArray(d.rows)||d.rows.length!==proof.count)throw Error("archive_receipt_mismatch");
  const seen=new Set();

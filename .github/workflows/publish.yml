@@ -27,6 +27,7 @@ on:
       - 'index.html'
       - 'assets/**'
       - 'scripts/build-current-prop-nfl-*.cjs'
+      - 'scripts/build-current-prop-identity-context.cjs'
       - 'scripts/stage-current-prop-morning-coverage.cjs'
       - 'scripts/build-public-nfl-passing-research.cjs'
       - 'scripts/build-nfl-prop-detail.py'
@@ -73,6 +74,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site"
           cp index.html data.json nhl-games.json "$RUNNER_TEMP/site/"
           cp -R assets data "$RUNNER_TEMP/site/"
+          if ! node scripts/build-current-prop-identity-context.cjs "$RUNNER_TEMP/site/data/current-prop-identity-events.json"; then
+            echo '::warning::Independent roster evidence could not be staged. Identity candidates stay unmatched.'
+          fi
           if ! node scripts/build-current-prop-nfl-market-context.cjs "$RUNNER_TEMP/site/data"; then
             echo '::warning::One or more native NFL market files could not be generated. Unavailable markets stay unverified.'
           fi

@@ -60,10 +60,50 @@ function observeSubmit(page,finish){
  };
 }
 
+function routeCategory(value){
+ try{
+  const u=new URL(value);
+  if(u.protocol!=='https:')return 'other';
+  if(u.hostname==='accounts.google.com')return 'google_accounts';
+  if(u.origin==='https://www.pickfinder.app')return u.pathname==='/sign-in'?'pickfinder_sign_in':'pickfinder_other';
+ }catch{}
+ return 'other';
+}
+
+async function googleButton(chromium){
+ const browser=await chromium.launch({headless:true});
+ let result='page_not_verified',clicked=false;
+ try{
+  const context=await browser.newContext();
+  const page=await context.newPage();
+  await page.goto('https://www.pickfinder.app/sign-in',{timeout:15000});
+  if(routeCategory(page.url())!=='pickfinder_sign_in')return {diagnostic:result,clicked};
+  result='google_button_not_verified';
+  const label=/^(?:continue with |sign in with )?google$/i;
+  const button=page.getByRole('button',{name:label}).or(page.getByRole('link',{name:label})).filter({visible:true});
+  await button.first().waitFor({state:'visible',timeout:8000});
+  if(await button.count()!==1||routeCategory(page.url())!=='pickfinder_sign_in')return {diagnostic:result,clicked};
+  result='google_click_not_completed';
+  await button.click({timeout:8000,noWaitAfter:true});
+  clicked=true;
+  result='google_accounts_not_observed';
+  for(let i=0;i<20;i++){
+   if(context.pages().some(p=>routeCategory(p.url())==='google_accounts'))return {diagnostic:'google_accounts_opened',clicked};
+   await new Promise(r=>setTimeout(r,350));
+  }
+  return {diagnostic:result,clicked,finalRoute:routeCategory(page.url())};
+ }catch{return {diagnostic:result,clicked};}
+ finally{await browser.close();}
+}
+
 async function main(env=process.env){
  if(env.GITHUB_REF!=='refs/heads/main'||!['push','workflow_dispatch'].includes(env.GITHUB_EVENT_NAME)||
     env.PICKFINDER_AUTOMATION_AUTHORIZED!=='1')throw Error('diagnostic_invocation_refused');
  if(!preflight(env).proceed){console.log(JSON.stringify({diagnostic:'protected_morning_hour',providerRequests:0}));return;}
+ if(env.DIAGNOSTIC_MODE==='google_button_only'){
+  const {chromium}=require('playwright');
+  console.log(JSON.stringify({...await googleButton(chromium),accountSelected:false,collectionStarted:false,rawContentLogged:false}));return;
+ }
  let observed,submitNetwork;
  try{
   const {chromium}=require('playwright');
@@ -76,5 +116,5 @@ async function main(env=process.env){
    signals:observed??null,submitNetwork:submitNetwork??null,collectionStarted:false,paidApiRequests:0,rawContentLogged:false}));
  }
 }
-module.exports={readSignals,interpret,observeSubmit};
+module.exports={readSignals,interpret,observeSubmit,routeCategory};
 if(require.main===module)main().catch(()=>{console.error('PickFinder diagnostic refused');process.exitCode=1;});

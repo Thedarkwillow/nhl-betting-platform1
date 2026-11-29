@@ -1,0 +1,13 @@
+#independent-research{margin-block:2rem;padding:clamp(1rem,3vw,2rem);border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+#independent-research h2,#independent-research h3{margin:0 0 .5rem}
+#independent-research p{color:var(--muted2);margin:.45rem 0 1rem}
+.rp-links{display:flex;flex-wrap:wrap;gap:.7rem 1.2rem;margin-block:1rem}
+.rp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:.85rem;margin-block:1.5rem}
+.rp-card{padding:1rem;border:1px solid var(--line);border-radius:12px;background:var(--bg);min-width:0}
+.rp-card label{display:block;margin:.55rem 0;font-size:.9rem}
+.rp-card input{display:block;width:100%;min-height:2.6rem;margin-top:.25rem;padding:.45rem .55rem;color:var(--ink);background:var(--panel);border:1px solid var(--line-strong);border-radius:6px}
+.rp-card button{min-height:2.6rem;padding:.35rem .8rem;margin-top:.4rem;border:1px solid var(--mint);border-radius:6px;background:transparent;color:var(--mint);cursor:pointer}
+.rp-card output{display:block;margin-top:.7rem;overflow-wrap:anywhere;color:var(--mint)}
+.rp-scroll{overflow-x:auto}
+.rp-scroll table{width:100%;border-collapse:collapse;min-width:630px}
+.rp-scroll th,.rp-scroll td{padding:.55rem .7rem;border-bottom:1px solid var(--line);text-align:left}

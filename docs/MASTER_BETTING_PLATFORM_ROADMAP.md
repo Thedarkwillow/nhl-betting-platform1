@@ -15,6 +15,8 @@
 - [ ] **[RP-09]** Projections, independent grading and model performance.
 - [ ] **[RP-10]** Standalone odds and payout calculators.
 
+- **RP-02/04/06/10 partial.** Add the mobile Independent Research Desk to the existing dashboard. Show source-labelled counts only from the existing published NHL/NFL movement archive. Add manual no-vig, EV, paired-price, middles and payout calculations with explicit research assumptions. No provider calls, raw offer details, live cross-book scanner, verified operator payout, or model promotion. Record deployed evidence separately.
+
 ## PickFinder shutdown and source replacement
 
 - **Shutdown deployed (2026-11-29 UTC).** [PR #485](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/485) merged at `f0279cd2` after 21 successful hosted checks and four skips. The [Cloudflare deployment](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46219780236) passed the shutdown and existing-dispatch regressions and redeployed the shared Worker with no PickFinder target. Post-merge diagnostics and directory/preview collection were skipped by their hard guards. The roadmap automation is paused. No independent PrizePicks workflow file changed, and no provider request was made to check replacement availability.

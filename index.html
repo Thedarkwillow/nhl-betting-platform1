@@ -6,6 +6,7 @@
 <meta name="description" content="NHL player prop research, side-by-side offer comparisons, 2–6 pick research lineups, and transparent performance reporting.">
 <title>NHL Research Desk | Player Props & Lineups</title>
 <link rel="stylesheet" href="./assets/dashboard.css">
+<link rel="stylesheet" href="./assets/independent-research.css">
 <link rel="stylesheet" href="./assets/six-priority-desk.css">
 <link rel="stylesheet" href="./assets/multi-sport-roadmap.css">
 <link rel="stylesheet" href="./assets/accuracy-platform-evidence.css">
@@ -13,7 +14,7 @@
 <body>
 <header class="app-header"><div class="topbar">
 <a href="#top" class="brand" aria-label="NHL Research Desk"><span class="brand-mark">N</span><span class="brand-copy"><strong>NHL Research Desk</strong><small>Player props & lineups</small></span></a>
-<nav class="top-links" aria-label="Main sections"><a href="#today">Top props</a><a href="#slips">Lineup builder</a><a href="#results">Results</a><a class="top-cta" href="#today">Browse props</a></nav>
+<nav class="top-links" aria-label="Main sections"><a href="#today">Top props</a><a href="#slips">Lineup builder</a><a href="#results">Results</a><a href="#independent-research">Research tools</a><a class="top-cta" href="#today">Browse props</a></nav>
 </div></header>
 <main>
 <div id="top" class="hero">
@@ -191,6 +192,19 @@
 <p>Research and education only. Sports betting carries financial risk and no pick is guaranteed. Set personal time and financial limits; stop if the activity becomes stressful or compulsive. This website does not submit wagers.</p>
 <p class="minor">Original PrizePicks/Underdog app availability and settlement must be checked independently. No automated bet placement or urgent wagering notifications.</p>
 </section>
+<section id="independent-research" aria-labelledby="rp-heading">
+<h2 id="rp-heading">Independent Research Desk</h2>
+<p>PickFinder is retired. The board, paper workspace and published results remain separate from these manual tools. Live Underdog and multi-book scanner coverage are not verified here.</p>
+<nav class="rp-links" aria-label="Research shortcuts"><a href="#today">Browse the existing board</a><a href="#slips">Open paper lineup builder</a><a href="#results">See tracked results</a></nav>
+<h3>Archived line activity</h3>
+<p data-rp-movement-state aria-live="polite">Checking published historical evidence…</p>
+<div class="rp-scroll"><table hidden><caption>Partner-source movement counts</caption><thead><tr><th scope="col">Sport</th><th scope="col">Earlier</th><th scope="col">Later</th><th scope="col">New source IDs</th><th scope="col">Line changed</th><th scope="col">IDs not seen again</th></tr></thead><tbody data-rp-movement-rows></tbody></table></div>
+<div class="rp-grid">
+<form class="rp-card" data-research-calc="ev"><h3>No-vig and EV estimate</h3><p>Enter matching opposite reference sides and a proposed price for the first side. Assumes no pushes or voids. Not a calibrated prediction.</p><label>Reference first side<input name="a" value="-110" required></label><label>Reference opposite side<input name="b" value="-110" required></label><label>Proposed first-side odds<input name="offer" value="+105" required></label><button type="submit">Calculate</button><output aria-live="polite"></output></form>
+<form class="rp-card" data-research-calc="paired"><h3>Two-side price comparison</h3><p>Use exact opposite sides with identical settlement. Displays hypothetical net returns before fees, limits or voids. Not a verified arbitrage opportunity.</p><label>Side A odds<input name="a" value="+105" required></label><label>Side B odds<input name="b" value="-105" required></label><label>Total stake<input name="stake" value="100" required></label><button type="submit">Calculate</button><output aria-live="polite"></output></form>
+<form class="rp-card" data-research-calc="middle"><h3>Middle scenario</h3><p>Use one integer stat with half-point lines and identical settlement. Pushes are excluded by design. Fees, limits and voids are not included.</p><label>Over threshold<input name="lo" value="24.5" required></label><label>Under threshold<input name="hi" value="26.5" required></label><label>Side A odds<input name="a" value="+105" required></label><label>Side B odds<input name="b" value="-105" required></label><label>Total stake<input name="stake" value="100" required></label><button type="submit">Calculate</button><output aria-live="polite"></output></form>
+<form class="rp-card" data-research-calc="payout"><h3>Payout calculator</h3><p>Enter your own gross multiplier for the outcome. Use 0 for a loss or 1 for a full return. No operator quote assumed.</p><label>Entry stake<input name="stake" value="10" required></label><label>Gross-return multiplier<input name="multiplier" value="3" required></label><button type="submit">Calculate</button><output aria-live="polite"></output></form>
+</div></section>
 <footer class="notice">NHL Research Desk provides informational research, not personalized financial advice or a wagering service. Independent data may be delayed or incomplete; verify any displayed line with the original platform. *All probabilities are estimates, not promises.</footer>
 </main>
 <script src="./assets/lineup-workspace.js"></script>
@@ -941,10 +955,11 @@ setInterval(()=>{
  render();renderLineup();renderFeatured();renderUnderdogResearch();renderCollectionCoverage();
 },60000);
 </script>
-<section aria-labelledby="pickfinderPublicHeading" style="margin:1rem 0"><h2 id="pickfinderPublicHeading">Public PickFinder research coverage</h2><div id="pickfinderPublicEvidence" aria-live="polite">Loading public evidence validation…</div></section>
+<section aria-labelledby="pickfinderPublicHeading" style="margin:1rem 0"><h2 id="pickfinderPublicHeading">Historical PickFinder evidence (retired source)</h2><div id="pickfinderPublicEvidence" aria-live="polite">Loading public evidence validation…</div></section>
 <script defer src="./assets/pickfinder-public-evidence.js"></script>
 <script defer src="./assets/public-multi-sport-sprint.js"></script>
 <script defer src="./assets/six-priority-desk.js"></script>
 <script defer src="./assets/accuracy-platform-evidence.js"></script>
 <script src="assets/nfl-independent-coverage.js" defer></script>
+<script defer src="./assets/independent-research.js"></script>
 </body></html>

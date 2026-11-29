@@ -1,10 +1,10 @@
 name: Free esports results and CS2 dataset metadata
 on:
   pull_request:
-    paths: ['scripts/free_dota_completed_games.py','scripts/free_cs2_kaggle_metadata.py','test/test_free_dota_completed_games.py','.github/workflows/free-dota-completed-games.yml']
+    paths: ['scripts/free_dota_completed_games.py','scripts/free_cs2_kaggle_metadata.py','scripts/archive-dota-kills-shadow.cjs','test/test_free_dota_completed_games.py','test/archive-dota-kills-shadow.test.cjs','.github/workflows/free-dota-completed-games.yml']
   push:
     branches: [main]
-    paths: ['scripts/free_dota_completed_games.py','.github/workflows/free-dota-completed-games.yml']
+    paths: ['scripts/free_dota_completed_games.py','scripts/archive-dota-kills-shadow.cjs','.github/workflows/free-dota-completed-games.yml']
   schedule:
     - cron: '20 16 * * *'
   workflow_dispatch:
@@ -19,16 +19,29 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s test -p test_free_dota_completed_games.py
+      - run: node --test test/archive-dota-kills-shadow.test.cjs
   sample:
     needs: validate
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 scripts/free_dota_completed_games.py
+      - name: Collect bounded no-key sample and retain only on main
+        run: python3 scripts/free_dota_completed_games.py --restricted-output "$RUNNER_TEMP/dota-kills-private.json"
+      - name: Verify restricted archive digest (counts only)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.run_attempt == 1
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          f="$RUNNER_TEMP/dota-kills-private.json"
+          trap 'rm -f "$f"' EXIT
+          node scripts/archive-dota-kills-shadow.cjs "$f"
       - name: Check public CS2 dataset metadata (no dataset downloads)
         if: github.event_name != 'schedule'
         run: python3 scripts/free_cs2_kaggle_metadata.py

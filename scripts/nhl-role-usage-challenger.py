@@ -202,10 +202,10 @@ def write_position_packet(target, defense, hashes, observed):
         for p in sorted(side["players"],key=lambda a:a["id"]):
             rows.append(dict(eventId=str(p["game"]),playerId=str(p["id"]),team=p["team"],opponent=p["opp"],
                              startAt=datetime.fromtimestamp(p["start"]/1000,timezone.utc).isoformat().replace("+00:00","Z"),
-                             position={"L":"LW","R":"RW"}.get(p["role"],p["role"]),minutes=p["toi"]/60,value=p["shotsOnGoal"]))
+                             position={"L":"LW","R":"RW"}.get(p["role"],p["role"]),minutes=p["toi"]/60,stats={key:p[src] for key,src in (("sog","shotsOnGoal"),("goals","goals"),("assists","assists"),("points","points"),("blockedShots","blocks"),("hits","hits"))}))
     if not rows:raise ValueError("no complete NHL cohorts to retain")
     with os.fdopen(os.open(target,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),"w") as f:
-        json.dump(dict(kind="independent_court_ice_position_packet_v1",sport="NHL",observedAt=observed,sourceDigests=hashes,rows=rows),f)
+        json.dump(dict(kind="independent_court_ice_position_packet_v2",sport="NHL",observedAt=observed,sourceDigests=hashes,rows=rows),f)
 
 def main():
     p=argparse.ArgumentParser()

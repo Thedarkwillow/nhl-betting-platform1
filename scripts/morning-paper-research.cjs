@@ -10,8 +10,10 @@ const {LEAGUES,fetchLeague}=require("./collect-live-partner-nhl-nfl.cjs");
 const {COLUMNS,offeredSides}=require("../src/partner-prizepicks-board.cjs");
 const {classify}=require("../src/operator-prop-research-scope.cjs");
 const {hash,dt,MODEL,categories,isSport,frame,grade,organize,fit,evaluate}=require("../src/morning-paper-calibration.cjs");
+const {values:marketValues,operatorLabel}=require("../src/morning-prop-market-history.cjs");
 const {makeRoleShadow}=require("./morning-nfl-role-shadow.cjs");
 const courtIce=require("./morning-court-ice-role-shadow.cjs");
+const goaliePaper=require("./morning-goalie-saves-shadow.cjs");
 const sports=["NFL","NHL","NBA"],iso=x=>new Date(dt(x)).toISOString(),now=()=>new Date().toISOString();
 const safeRowList=x=>Array.isArray(x)&&x.length<=25000;
 const archBase="morning/paper-cal-v1";
@@ -31,15 +33,14 @@ function history(root,at){
    if(!g||p.gameStartAt!==g.startAt||p.team===p.opponent||![[g.home,g.away],[g.away,g.home]].some(([a,b])=>a===p.team&&b===p.opponent))continue;
    // A recorded on-field opportunity establishes participation. A missing or
    // all-zero stat-only row is not proof of a graded zero or a void.
-   if(!["attempts","carries","targets","receptions","fg_att","pat_att"].some(k=>p.stats?.[k]>0))continue;
-   for(const m of categories.NFL)add("NFL",m,p.playerId,g.gameId,g.startAt,d.observedAt,p.stats[m]);
+   for(const [m,v] of Object.entries(marketValues("NFL",p)))add("NFL",m,p.playerId,g.gameId,g.startAt,d.observedAt,v);
   }
  }
  for(const d of archive(root,"NBA")){
   if(d.kind!=="nba_official_web_final_history_v1"||d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||
     !String(d.gameId).padStart(10,"0").startsWith("002")||!/^[a-f0-9]{64}$/.test(d.sourceResponseSha256??""))continue;
   for(const p of d.rows??[])if(p.gameId===d.gameId&&p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true)
-   add("NBA","points",p.playerId,d.gameId,d.startAt,d.capturedAt,p.points);
+   for(const [m,v] of Object.entries(marketValues("NBA",p)))add("NBA",m,p.playerId,d.gameId,d.startAt,d.capturedAt,v);
  }
  for(const d of archive(root,"NHL")){
   if(d.kind!=="nhl_official_recent_final_stats_v1"||dt(d.observedAt)>dt(at))continue;
@@ -48,7 +49,7 @@ function history(root,at){
    if(e?.namespace!=="nhl:official"||e.status!=="post"||e.completed!==true||!/^\d{4}02\d{4}$/.test(String(e.eventId))||
     !/^[a-f0-9]{64}$/.test(g.sourceDigest??"")||dt(g.observedAt)>dt(d.observedAt))continue;
    for(const p of g.rows??[])if(p.appeared===true&&e.teams?.some(t=>t.abbr===p.team))
-    add("NHL","sog",p.playerId,e.eventId,e.startAt,g.observedAt,p.stats?.sog);
+    for(const [m,v] of Object.entries(marketValues("NHL",p)))add("NHL",m,p.playerId,e.eventId,e.startAt,g.observedAt,v);
   }
  }
  return out;
@@ -57,7 +58,7 @@ function fromPartner(sport,rows,at){
  return rows.map(tuple=>{
   if(!Array.isArray(tuple)||tuple.length!==COLUMNS.length)return {};
   const r=Object.fromEntries(COLUMNS.map((k,i)=>[k,tuple[i]]));
-  const c=classify({sport,platform:"PrizePicks",market:r.market,period:r.period,participantCount:r.combo===true?2:1});
+  const c=classify({sport,platform:"PrizePicks",market:operatorLabel(sport,r.market),period:r.period,participantCount:r.combo===true?2:1});
   if(c.status!=="mapped_scope"||c.segment!=="full_game"||!isSport(sport,mapping(c.market))||
    r.tier!=="standard"||r.status!=="pre_game"||r.inGame===true||r.isLive===true||
    ![r.projectionId,r.providerPlayerId,r.providerGameId].every(x=>typeof x==="string"&&x)||!Number.isFinite(dt(r.eventStartsAt))||!Number.isFinite(dt(r.lineUpdatedAt))||dt(r.lineUpdatedAt)>dt(at))return {};
@@ -68,7 +69,8 @@ function fromPartner(sport,rows,at){
 }
 function fromArchive(sport,rows,at){
  return rows.map(r=>{
-  const q=providerRow("PrizePicks",sport,r,at),c=q.scope;
+  const z=r?.market?{...r,market:{...r.market,stat:operatorLabel(sport,r.market.stat)}}:r;
+  const q=providerRow("PrizePicks",sport,z,at),c=q.scope;
   if(!q.identity||!c||c.period!=="full_game"||!isSport(sport,mapping(c.market)))return {};
   const sides=(r.selections??[]).filter(s=>s.available===true&&s.tier==="standard").map(s=>s.side==="more"?"Higher":s.side==="less"?"Lower":null);
   return {...q,market:mapping(c.market),period:c.period,line:r.line,tier:"standard",sides};
@@ -122,7 +124,13 @@ async function storeFrame(a,base,f,clock){
  if(!sameSlot(readbackAt,f.date,f.slot)||!f.rows.every(r=>dt(readbackAt)<dt(r.startAt)-900000))
   return {status:"pregame_readback_not_verified",frozenRows:0};
  await immutable(a,base+"/receipt.json",bytes({kind:"morning_paper_freeze_receipt_v1",digest,readbackAt,rows:f.rows.length}));
- return {status:"immutable_pregame_freeze_verified",frozenRows:f.rows.length,positionShadowRows:f.rows.filter(r=>r.positionShadow).length,readbackAt,digest,excluded:f.states};
+ const byMarket={};
+ for(const row of f.rows){
+  const m=byMarket[row.market]??={frozen:0,positionShadow:0};
+  m.frozen++;if(row.positionShadow)m.positionShadow++;
+ }
+ return {status:"immutable_pregame_freeze_verified",frozenRows:f.rows.length,positionShadowRows:f.rows.filter(r=>r.positionShadow).length,
+  byMarket,readbackAt,digest,excluded:f.states};
 }
 function verifyRead(f,r){
  return f?.kind==="restricted_morning_paper_freeze_v1"&&r?.kind==="morning_paper_freeze_receipt_v1"&&
@@ -147,7 +155,14 @@ async function makeFreeze(a,env,clock=now){
    const s=await pullOrRead(a,date,slot,sport,{manual:deployment,clock});
    const asOf=clock();
    const identities=build(ROOT,s.obs).events;
-   const f=frame(exactOffers(s.rows,sport,identities,s.obs),hist,{clock:asOf,obs:s.obs,sourceDigest:s.sourceDigest,source:s.source,slot,date,trigger,revision});
+   const pregame=exactOffers(s.rows,sport,identities,s.obs);
+   let goalie=null;
+   if(sport==="NHL"&&pregame.some(o=>o.market==="saves"))try{goalie=await goaliePaper.readGoalie(a,s.obs,identities);}catch{}
+   const goalieRows=new Map();
+   if(goalie)for(const o of pregame){const g=goalie.prediction(o);if(g)goalieRows.set(o.offerId,g);}
+   const selected=pregame.filter(o=>o.market!=="saves"||goalieRows.has(o.offerId));
+   const f=frame(selected,[...hist.filter(h=>h.sport===sport),...(goalie?.history??[])],{clock:asOf,obs:s.obs,sourceDigest:s.sourceDigest,source:s.source,slot,date,trigger,revision});
+   const goalieOffersWithheld=pregame.filter(o=>o.market==="saves").length-goalieRows.size;
    let positionStatus="no_eligible_position_samples";
    try{
     const packet=sport==="NFL"?null:await courtIce.readPacket(a,sport,s.obs);
@@ -158,7 +173,8 @@ async function makeFreeze(a,env,clock=now){
      if(f.rows.some(r=>r.positionShadow))positionStatus="position_shadow_attached";
     }
    }catch{for(const row of f.rows)delete row.positionShadow;positionStatus="position_archive_or_evidence_unverified";}
-   return {sport,source:s.source,sourceRequests:s.requests,positionStatus,...await storeFrame(a,base,f,clock)};
+   for(const row of f.rows)if(goalieRows.has(row.offerId)&&row.market==="saves")row.positionShadow=goalieRows.get(row.offerId);
+   return {sport,source:s.source,sourceRequests:s.requests,positionStatus,...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));
  return {status:"pregame_freeze_evaluated",date,slot,trigger,results};
@@ -175,6 +191,7 @@ async function readFrozen(a,base){
 }
 async function settle(a,clock=now){
  const t=clock(),today=dayClock(dt(t)).date,latest=history(ROOT,t),grades=[],states=[];
+ try{latest.push(...(await goaliePaper.readGoalie(a,t,[])).history);}catch{}
  // Keep the accumulated evidence append-only. Retry any missing result for
  // up to a week, but never silently change a published first official grade.
  const prior=decode(await get(a,archBase+"/assessments/"+cutoffDate(t,1)+".json"));

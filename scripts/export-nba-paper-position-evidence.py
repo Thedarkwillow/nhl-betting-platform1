@@ -28,14 +28,18 @@ def packet(rows, source_digests, observed):
             continue
         if r["start"] >= observed.timestamp()*1000 or r.get("exactAfter",0) > observed.timestamp()*1000:
             continue
+        fields=("points","rebounds","assists","threePointersMade","steals","blocks","turnovers")
+        stats={m:r["values"][m] for m in fields if type(r["values"].get(m)) is int and r["values"][m]>=0}
+        for name,parts in dict(pra=("points","rebounds","assists"),pr=("points","rebounds"),pa=("points","assists"),ra=("rebounds","assists")).items():
+            if all(k in stats for k in parts):stats[name]=sum(stats[k] for k in parts)
         sides[(event, r["team"])].append(dict(eventId=event,playerId=str(r["id"]),team=r["team"],opponent=r["opp"],
           startAt=datetime.fromtimestamp(r["start"]/1000,timezone.utc).isoformat().replace("+00:00","Z"),
-          position=r["exact"],value=points,minutes=minutes))
+          position=r["exact"],stats=stats,minutes=minutes))
     qualified=[]
     for a in sides.values():
         if len(a)==5 and {r["position"] for r in a}==ROLES and len({r["playerId"] for r in a})==5 and len({(r["opponent"],r["startAt"]) for r in a})==1:
             qualified.extend(a)
-    return dict(kind="independent_court_ice_position_packet_v1",sport="NBA",
+    return dict(kind="independent_court_ice_position_packet_v2",sport="NBA",
         observedAt=observed.isoformat().replace("+00:00","Z"),sourceDigests=sorted(set(source_digests)),rows=qualified)
 
 def main():

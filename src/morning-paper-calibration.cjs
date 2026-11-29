@@ -5,7 +5,7 @@ const {pacificDay}=require("./forward-calibration-evidence.cjs");
 const {createHash}=require("node:crypto");
 const hash=x=>createHash("sha256").update(typeof x==="string"||Buffer.isBuffer(x)?x:JSON.stringify(x)).digest("hex");
 const dt=x=>typeof x==="string"?Date.parse(x):NaN;
-const categories={NFL:new Set(["rushing_yards","receiving_yards"]),NHL:new Set(["sog"]),NBA:new Set(["points"])};
+const {categories}=require("./morning-prop-market-history.cjs");
 const finite=x=>typeof x==="number"&&Number.isFinite(x);
 const integer=x=>Number.isSafeInteger(x);
 const key=x=>JSON.stringify(x);
@@ -120,7 +120,8 @@ function fit(rows,now){
 }
 function evaluate(rows,prior){
  const states=Object.fromEntries(["higher","lower","tie","void","pending"].map(k=>[k,rows.filter(r=>r.outcome===k).length]));
- const shadow=trials(rows).filter(r=>r.positionShadow?.revision===({NFL:"nfl_verified_position_workload_shadow_v1",NBA:"nba_exact_starter_position_shadow_v1",NHL:"nhl_exact_skater_position_shadow_v1"}[r.sport])&&
+ const shadow=trials(rows).filter(r=>r.positionShadow?.revision===(r.market==="saves"&&r.sport==="NHL"?"nhl_confirmed_starter_saves_shadow_v1":
+  ({NFL:"nfl_verified_position_workload_shadow_v1",NBA:"nba_exact_starter_position_shadow_v1",NHL:"nhl_exact_skater_position_shadow_v1"}[r.sport]))&&
   dt(r.positionShadow.knownThrough)<=dt(r.asOf)&&prob(r.positionShadow.probability?.higher)&&
   prob(r.positionShadow.probability?.lower)&&r.positionShadow.probability.higher+r.positionShadow.probability.lower>0);
  const paired=k=>compareByGame(shadow.map(r=>({gameId:r.gameId,outcome:r.higherOutcome,benchmark:r[k],

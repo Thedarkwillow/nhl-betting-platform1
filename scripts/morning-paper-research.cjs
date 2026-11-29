@@ -14,6 +14,7 @@ const {values:marketValues,operatorLabel}=require("../src/morning-prop-market-hi
 const {makeRoleShadow}=require("./morning-nfl-role-shadow.cjs");
 const courtIce=require("./morning-court-ice-role-shadow.cjs");
 const shotPaper=require("./nba-shot-zone-paper.cjs");
+const weatherPaper=require("./morning-nfl-weather-paper.cjs");
 const teamPaper=require("./morning-team-matchup-paper.cjs");
 const goaliePaper=require("./morning-goalie-saves-shadow.cjs");
 const sports=["NFL","NHL","NBA"],iso=x=>new Date(dt(x)).toISOString(),now=()=>new Date().toISOString();
@@ -128,11 +129,13 @@ async function storeFrame(a,base,f,clock){
  await immutable(a,base+"/receipt.json",bytes({kind:"morning_paper_freeze_receipt_v1",digest,readbackAt,rows:f.rows.length}));
  const byMarket={};
  for(const row of f.rows){
-  const m=byMarket[row.market]??={frozen:0,positionShadow:0,shotZoneShadow:0,teamMatchupShadow:0};
+  const m=byMarket[row.market]??={frozen:0,positionShadow:0,shotZoneShadow:0,teamMatchupShadow:0,weatherShadow:0,weatherAdjusted:0};
   m.frozen++;if(row.positionShadow)m.positionShadow++;if(row.shotZoneShadow)m.shotZoneShadow++;if(row.teamMatchupShadow)m.teamMatchupShadow++;
+  if(row.weatherShadow){m.weatherShadow++;if(row.weatherShadow.adjustment<1)m.weatherAdjusted++;}
  }
  return {status:"immutable_pregame_freeze_verified",frozenRows:f.rows.length,positionShadowRows:f.rows.filter(r=>r.positionShadow).length,
-  teamMatchupShadowRows:f.rows.filter(r=>r.teamMatchupShadow).length,byMarket,readbackAt,digest,excluded:f.states};
+  teamMatchupShadowRows:f.rows.filter(r=>r.teamMatchupShadow).length,weatherShadowRows:f.rows.filter(r=>r.weatherShadow).length,
+  weatherAdjustedRows:f.rows.filter(r=>r.weatherShadow?.adjustment<1).length,byMarket,readbackAt,digest,excluded:f.states};
 }
 function verifyRead(f,r){
  return f?.kind==="restricted_morning_paper_freeze_v1"&&r?.kind==="morning_paper_freeze_receipt_v1"&&
@@ -191,7 +194,13 @@ async function makeFreeze(a,env,clock=now){
     teamMatchupStatus=!packet?"verified_matchup_packet_unavailable_as_of_board":
       f.rows.some(r=>r.teamMatchupShadow)?"team_matchup_forecast_attached":"insufficient_team_or_player_matchup_sample";
    }catch{for(const row of f.rows)delete row.teamMatchupShadow;teamMatchupStatus="team_matchup_packet_unverified";}
-   return {sport,source:s.source,sourceRequests:s.requests,positionStatus,teamMatchupStatus,...(shotZoneStatus?{shotZoneStatus}:{}),
+   let weatherStatus;
+   if(sport==="NFL"&&f.rows.length)try{
+    const packets=await weatherPaper.readPackets(a,s.obs),prediction=weatherPaper.prepare(packets,s.obs,hist);
+    for(const row of f.rows){const x=prediction(row);if(x)row.weatherShadow=x;}
+    weatherStatus=!packets.length?"no_verified_pregame_weather_packet":f.rows.some(r=>r.weatherShadow)?"nfl_weather_forecast_attached":"no_eligible_exact_game_weather_match";
+   }catch{for(const row of f.rows)delete row.weatherShadow;weatherStatus="weather_packet_unverified";}
+   return {sport,source:s.source,sourceRequests:s.requests,positionStatus,teamMatchupStatus,...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
     ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));

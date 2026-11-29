@@ -6,6 +6,11 @@ on:
       - 'scripts/nba-nfl-expanded-market-models.py'
       - 'scripts/nba-shot-position-features.py'
       - 'scripts/nba-profile-research-features.py'
+      - 'scripts/nba-reconciled-starter-roles.py'
+      - 'research/independent-native/nba-*-official-starter-roles-*.json'
+      - 'src/operator-prop-research-scope.cjs'
+      - 'scripts/audit-operator-prop-research-scopes.cjs'
+      - 'test/operator-prop-research-scope.test.cjs'
       - 'scripts/verified-auxiliary-prop-features.py'
       - 'scripts/backfill-independent-positions.py'
       - 'test/test_expanded_prop_markets.py'
@@ -30,24 +35,34 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s test -p test_expanded_prop_markets.py
+      - if: matrix.sport == 'nba'
+        run: node --test test/operator-prop-research-scope.test.cjs
       - name: Fit and test full-game feature groups
         if: github.event_name != 'pull_request' || matrix.sport == 'nba'
         env:
           SPORT: ${{ matrix.sport }}
+          RUN_EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/model"
           "$RUNNER_TEMP/model/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5 pyarrow==26.0.1
-          "$RUNNER_TEMP/model/bin/python" scripts/nba-nfl-expanded-market-models.py "$SPORT" | tee "$RUNNER_TEMP/aggregate.json"
-          "$RUNNER_TEMP/model/bin/python" - "$RUNNER_TEMP/aggregate.json" "$SPORT" <<'PY'
+          args=()
+          if [[ "$RUN_EVENT" == pull_request && "$SPORT" == nba ]]; then args=(--only-market twoPointersMade); fi
+          "$RUNNER_TEMP/model/bin/python" scripts/nba-nfl-expanded-market-models.py "$SPORT" "${args[@]}" | tee "$RUNNER_TEMP/aggregate.json"
+          "$RUNNER_TEMP/model/bin/python" - "$RUNNER_TEMP/aggregate.json" "$SPORT" "$RUN_EVENT" <<'PY'
           import json,sys
           x=json.load(open(sys.argv[1]))
           assert x["productionApproved"] is False and x["paidRequests"]==0
-          assert sum(m["status"]=="research" for m in x["markets"].values())>=8
+          focused=sys.argv[3]=="pull_request" and sys.argv[2]=="nba"
+          assert sum(m["status"]=="research" for m in x["markets"].values())>=(1 if focused else 8)
           if sys.argv[2]=="nba":
               assert x["chartMatchedAppearances"]>0
-              for m in ("twoPointersMade","twoPointersAttempted","fieldGoalsMade","fieldGoalsAttempted",
-                        "threePointersAttempted","freeThrowsMade","freeThrowsAttempted","personalFouls"):
+              assert x["exactLabelsFromTeamNotes"]>=150
+              m2=x["markets"]["twoPointersMade"]["profileFeatureCoverage"]
+              assert m2["profileBroadDefenseLast10Gap"]>m2["profileDefenseLast10Gap"]
+              markets=("twoPointersMade",) if focused else ("twoPointersMade","twoPointersAttempted","fieldGoalsMade","fieldGoalsAttempted",
+                        "threePointersAttempted","freeThrowsMade","freeThrowsAttempted","personalFouls")
+              for m in markets:
                   row=x["markets"][m]
                   assert row["status"]=="research" and "profile_context" in row["scores"]
                   assert row["profileFeatureCoverage"]["profileTwoAttempts"]>0

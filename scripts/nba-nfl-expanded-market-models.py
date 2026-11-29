@@ -12,26 +12,36 @@ LOC=runpy.run_path(str(S/"nba-shot-position-features.py"))
 AUX=runpy.run_path(str(S/"verified-auxiliary-prop-features.py"))
 GRID=runpy.run_path(str(S/"backfill-independent-positions.py"))
 PROFILE=runpy.run_path(str(S/"nba-profile-research-features.py"))
+ROLES=runpy.run_path(str(S/"nba-reconciled-starter-roles.py"))
 DAY=86400000
 ZONES=LOC["ZONES"]
 BASE=("last5","last10","lineGap")
+NFL_NATIVE_METRICS={"receiving_targets":"targets","passing_attempts":"attempts",
+    "passing_completions":"completions","passing_touchdowns":"passing_tds",
+    "rushing_attempts":"carries","rushing_touchdowns":"rushing_tds",
+    "receiving_touchdowns":"receiving_tds","fg_attempts":"fg_att","pat_attempts":"pat_att",
+    "rush_receive_yards":"rush_plus_receiving_yards"}
 CORE=("volume","fga","fta","h2hGap","roleGap")
 SPEC=("preciseGap",)+tuple("own_"+z for z in ZONES)+tuple("opposition_"+z for z in ZONES)
 
-def nba(directory,known):
+def nba(directory,known,*,team_notes=True):
     ds=HOOPS["SOURCE"]
     assets={k:ds["table"](k,directory) for k in ds["ARCHIVES"]}
     chart=LOC["shots"](directory)
     out=[]
+    assignments=ROLES["roles"]() if team_notes else {}
     def collect(event,ident,scope,start,known,role,vals,n,e,s):
         pts=vals.get("points")
         volume=HOOPS["supporting"](n,e,pts) if pts is not None else None
         extra=PROFILE["box_markets"](volume)
         vals={**vals,**extra}
         exact=LOC["explicit_position"](n,e)
+        note=ROLES["match"](assignments.get((event,scope[0])),ident,scope,n,e,s,exact) if exact is None else None
+        if note:exact=note[0]
         zone=LOC["reconciled_chart"](chart[(str(e["game_id"]),str(e["athlete_id"]),str(e["team_id"]))],n) if volume else None
         out.append(dict(sport="NBA",id=ident,event=event,team=scope[0],opp=scope[1],start=start,known=known,role=role,exact=exact,season=n["season"],
                         home=scope[0]==s["home_team_abbreviation"],support=volume,
+                        exactLabelSource="nba_team_notes" if note else ("matched_box" if exact else None),exactAfter=note[1] if note else 0,
                         volume=volume["minutes"] if volume else None,fga=volume["fga"] if volume else None,fta=volume["fta"] if volume else None,
                         zone=zone,values=vals))
     ds["build"](assets,known,collect,emit_market_rows=False)
@@ -55,15 +65,17 @@ def nfl(root,ref,directory,players_file,known):
                             volume=r["specialTeamsSnaps"] if r["role"]=="K" else r["offenseSnaps"],fga=None,fta=None,values=v))
     return out
 
-def stable(prior,key):
-    a=[r[key] for r in prior[-10:] if r.get(key)]
+def stable(prior,key,as_of):
+    a=[r[key] for r in prior[-10:] if r.get(key) and (key!="exact" or r.get("exactAfter",0)<as_of)]
     return a[-1] if len(a)>=3 and len(set(a[-3:]))==1 else None
 
 def group_gap(target,market,prior,key,index):
-    selected=stable(prior,key)
+    as_of=target.get("featureAt",target["start"])
+    selected=stable(prior,key,as_of)
     if not selected:return None
     group=index.get((key,selected),[])
-    other=[r for r in group if r["id"]!=target["id"] and r["start"]>=target["start"]-100*DAY]
+    other=[r for r in group if r["id"]!=target["id"] and r["start"]>=target["start"]-100*DAY and
+           (key!="exact" or r.get("exactAfter",0)<as_of)]
     matchup=[r for r in other if r["opp"]==target["opp"]]
     rest=[r for r in other if r["opp"]!=target["opp"]]
     if len({r["event"] for r in matchup})<5 or len({r["event"] for r in rest})<20:return None
@@ -102,7 +114,8 @@ def sample(r,market,prior,roles,zone_opp,line=None,*,profile=False):
     f.update(zone_stats(own[-10:]))
     f.update(zone_stats([x for x in zone_opp if x["id"]!=r["id"] and r["start"]-x["start"]<=45*DAY],as_defense=True))
     if profile:
-        f.update(PROFILE["profile_features"](r,market,line,own,prior,roles,f,stable(own,"exact"),ZONES))
+        f.update(PROFILE["profile_features"](r,market,line,own,prior,roles,f,stable(own,"exact",r.get("featureAt",r["start"])),ZONES,
+                     stable(own,"role",r.get("featureAt",r["start"]))))
     return f,line
 
 def frozen_auxiliary(target,market,aux,known_receipts,as_of,qualified_history):
@@ -132,21 +145,21 @@ def frozen_features(target,archive,aux,verified_receipts,as_of):
     if not all(isinstance(target.get(k),str) and target[k] for k in names):return None
     line=target.get("line")
     if type(line) not in (int,float) or not math.isfinite(line):return None
-    if target["sport"]=="NFL" and line%1!=.5:return None
-    m=target["market"]
+    requested=target["market"]
+    m=NFL_NATIVE_METRICS.get(requested,requested) if target["sport"]=="NFL" else requested
     prior=sorted((h for h in archive if h.get("sport")==target["sport"] and h["event"]!=target["eventId"] and m in h["values"] and h["start"]<h["known"]<as_of),
                  key=lambda h:h["start"])
     by=defaultdict(list)
     for h in prior:
         for key in ("role","exact"):
             if h.get(key):by[(key,h[key])].append(h)
-    scope=dict(id=target["playerId"],team=target["team"],opp=target["opponent"],start=target["start"],event=target["eventId"],season=target.get("season"),home=target.get("home"))
+    scope=dict(id=target["playerId"],team=target["team"],opp=target["opponent"],start=target["start"],featureAt=as_of,event=target["eventId"],season=target.get("season"),home=target.get("home"))
     player_prior=[r for r in prior if r["id"]==scope["id"]][-85:]
     features=sample(scope,m,player_prior,
                     by,[h for h in prior if h["opp"]==scope["opp"] and h["zone"] is not None],line,profile=target["sport"]=="NBA")
     if features is None:return None
     history={}
-    if target["sport"]=="NBA":
+    if target["sport"] in ("NBA","NFL"):
         summarize=PROFILE["threshold_summary"]
         own=[h for h in player_prior if h["team"]==scope["team"]]
         history={"last5":summarize([r["values"][m] for r in own[-5:]],line),
@@ -158,7 +171,7 @@ def frozen_features(target,archive,aux,verified_receipts,as_of):
         if scope["season"] is not None:
             history["season"]=summarize([r["values"][m] for r in own if r.get("season")==scope["season"]],line)
     return dict(statFeatures=features[0],**({"retrospectiveLineSplits":history} if history else {}),
-                **frozen_auxiliary(target,m,aux,verified_receipts,as_of,prior))
+                **frozen_auxiliary(target,requested,aux,verified_receipts,as_of,prior))
 
 def collect(rows,sport,market):
     days=defaultdict(list)
@@ -180,7 +193,7 @@ def collect(rows,sport,market):
                 if r[k]:roles[(k,r[k])].append(r)
             if r["zone"] is not None:zones[r["opp"]].append(r)
         oldest=max(r["start"] for r in group)-105*DAY
-        for v in [*(v for (kind,_),v in roles.items() if kind!="exact" or sport!="NBA"),*zones.values()]:
+        for v in [*(v for (kind,_),v in roles.items() if sport!="NBA"),*zones.values()]:
             while v and v[0]["start"]<oldest:v.pop(0)
 
 def scores(train,hold,keys):
@@ -200,8 +213,11 @@ def scores(train,hold,keys):
     p=sigmoid(b@w)
     return dict(brier=float(np.mean((p-z)**2)),logLoss=float(-np.mean(np.log(np.where(z==1,p,1-p)))))
 
-def report(rows,sport):
+def report(rows,sport,only_market=None):
     markets=sorted({m for r in rows for m in r["values"]})
+    if only_market is not None:
+        if only_market not in markets:raise ValueError("market not present in reconciled archive")
+        markets=[only_market]
     reports={}
     for m in markets:
         dev=[];hold=[]
@@ -210,18 +226,19 @@ def report(rows,sport):
         if min(len(dev),len(hold))<100:
             reports[m]=dict(status="thin",development=len(dev),holdout=len(hold));continue
         arms={"form":BASE,"context":BASE+CORE}
-        if sport=="NBA":arms.update(exact_position=BASE+CORE+("preciseGap",),shot_zones=BASE+CORE+SPEC[1:],all_features=BASE+CORE+SPEC,profile_context=BASE+CORE+SPEC+PROFILE["PROFILE_KEYS"])
+        if sport=="NBA":arms.update(exact_position=BASE+CORE+("preciseGap",),shot_zones=BASE+CORE+SPEC[1:],all_features=BASE+CORE+SPEC,profile_context=BASE+CORE+SPEC+PROFILE["PROFILE_KEYS"],
+                                   profile_role_fallback=BASE+CORE+SPEC+PROFILE["PROFILE_KEYS"]+PROFILE["BROAD_KEYS"])
         reports[m]=dict(status="research",development=len(dev),holdout=len(hold),holdoutGames=len({r["event"] for _,r,_,_ in hold}),
             holdoutPlayers=len({r["id"] for _,r,_,_ in hold}),
             exactPositionUsable=sum(f["preciseGap"] is not None for _,_,f,_ in hold),
             shotZoneUsable=sum(any(k.startswith("own_") for k in f) for _,_,f,_ in hold),
             opponentZonesUsable=sum(any(k.startswith("opposition_") for k in f) for _,_,f,_ in hold),
-            profileFeatureCoverage={k:sum(f.get(k) is not None for _,_,f,_ in hold) for k in PROFILE["PROFILE_KEYS"]} if sport=="NBA" else {},
+            profileFeatureCoverage={k:sum(f.get(k) is not None for _,_,f,_ in hold) for k in PROFILE["PROFILE_KEYS"]+PROFILE["BROAD_KEYS"]} if sport=="NBA" else {},
             scores={k:scores(dev,hold,v) for k,v in arms.items()})
     return dict(sport=sport,period="full_game",distinctPlayers=len({r["id"] for r in rows}),teams=len({r["team"] for r in rows}),
                 actualHistoricalOffers=False,verifiedRouteRows=0,verifiedQuoteRows=0,productionApproved=False,paidRequests=0,
                 chartMatchedAppearances=sum(r["zone"] is not None for r in rows),explicitSourcePositions=dict(Counter(r["exact"] for r in rows if r["exact"])),
-                markets=reports)
+                exactLabelsFromTeamNotes=sum(r.get("exactLabelSource")=="nba_team_notes" for r in rows),markets=reports)
 
 def main():
     p=argparse.ArgumentParser()
@@ -230,9 +247,11 @@ def main():
     p.add_argument("--git-dir",type=Path,default=S.parent)
     p.add_argument("--git-ref",default="HEAD")
     p.add_argument("--players-file",type=Path)
+    p.add_argument("--only-market")
+    p.add_argument("--no-nba-team-notes",action="store_true")
     a=p.parse_args()
     known=int(datetime.now(timezone.utc).timestamp()*1000)
-    rows=nba(a.input_dir,known) if a.sport=="nba" else nfl(a.git_dir,a.git_ref,a.input_dir,a.players_file,known)
-    print(json.dumps(report(rows,a.sport.upper()),indent=2))
+    rows=nba(a.input_dir,known,team_notes=not a.no_nba_team_notes) if a.sport=="nba" else nfl(a.git_dir,a.git_ref,a.input_dir,a.players_file,known)
+    print(json.dumps(report(rows,a.sport.upper(),a.only_market),indent=2))
 
 if __name__=="__main__":main()

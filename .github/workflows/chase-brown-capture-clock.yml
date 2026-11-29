@@ -1,0 +1,27 @@
+name: Chase Brown archived offer history link
+on:
+  pull_request:
+    paths: ['scripts/replay-chase-brown-board.cjs','test/replay-chase-brown-board.test.cjs','.github/workflows/chase-brown-capture-clock.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/replay-chase-brown-board.cjs','.github/workflows/chase-brown-capture-clock.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/replay-chase-brown-board.test.cjs test/replay-nfl-partner-history.test.cjs test/current-prop-research.test.cjs
+      - name: Link immutable board captures to as-of history
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/replay-chase-brown-board.cjs

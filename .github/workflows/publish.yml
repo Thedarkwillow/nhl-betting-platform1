@@ -30,6 +30,8 @@ on:
       - 'scripts/build-current-prop-nfl-*.cjs'
       - 'scripts/build-current-prop-identity-context.cjs'
       - 'scripts/build-current-prop-native-history.cjs'
+      - 'scripts/stage-esports-card-history.cjs'
+      - 'config/esports/current-card-history.json'
       - 'scripts/stage-current-prop-morning-coverage.cjs'
       - 'scripts/stage-underdog-native-coverage.cjs'
       - 'scripts/build-public-nfl-passing-research.cjs'
@@ -93,6 +95,13 @@ jobs:
           done
           test -f "$RUNNER_TEMP/site/data/accuracy-platform-evidence.json"
           test -z "$(find "$RUNNER_TEMP/site" -type l -print -quit)"
+      - name: Stage reviewed esports history packets only
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/stage-esports-card-history.cjs "$RUNNER_TEMP/site/data"
       - name: Stage both scheduled Pacific board category surveys
         env:
           GH_TOKEN: ${{ github.token }}

@@ -216,7 +216,7 @@ test("native minutes and ice time attach automatically only to matching exact fu
 test("authorized local esports histories attach by title, exact market, maps/mode and compatible rules",()=>{
  const {terms}=require("../assets/current-prop-native-history.js");
  for(const sport of ["CS2","VALORANT","DOTA2","LOL","COD"]){
-  const segment={id:"offer-map1",kind:"map",ordinalScope:"map1",...(sport==="COD"?{mode:"hardpoint"}:{})};
+  const segment={id:"offer-map1",kind:"map",ordinalScope:"map1",...(sport==="COD"?{mode:"hardpoint",edition:"BO7"}:{})};
   const o={...base,sport,market:"kills",period:"map",rulesId:"kills-v1",segment};
   const h={...hist({...o,eventAt:when(2025),availableAt:when(2025,11)}),source:"Authorized result archive",eventId:"prior-1",value:31,
    finalVerified:true,evidenceSha256:"a".repeat(64),segment:{...segment,id:"prior-map1"}};

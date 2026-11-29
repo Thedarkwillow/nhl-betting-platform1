@@ -6,15 +6,23 @@ const {LEAGUES,fetchLeague}=require("./collect-live-partner-nhl-nfl.cjs");
 const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
 const {run}=require("./probe-dfs-backup-fields.cjs");
 const DAY="2026-11-29";
+const CRON_SLOTS=new Map([
+ ["3 14 29 11 *","06"],["17 14 29 11 *","06"],
+ ["3 17 29 11 *","09"],["17 17 29 11 *","09"],["37 17 29 11 *","09"],
+ // Preserve the intended hour if a trigger from the previous workflow revision arrives late.
+ ["3,17 14 29 11 *","06"],["3,17 17 29 11 *","09"],
+]);
 function eligible(env,at){
  const slot=env.GITHUB_EVENT_NAME==="schedule"?
-  ({"3,17 14 29 11 *":"06","3,17 17 29 11 *":"09"})[env.GITHUB_EVENT_SCHEDULE]:
+  CRON_SLOTS.get(env.GITHUB_EVENT_SCHEDULE):
   env.GITHUB_EVENT_NAME==="workflow_dispatch"?env.MORNING_RESEARCH_SLOT:null;
  return env.GITHUB_REF==="refs/heads/main"&&env.GITHUB_RUN_ATTEMPT==="1"&&sameSlot(at,DAY,slot)?slot:null;
 }
 async function execute(env,{clock=()=>new Date().toISOString(),make=makeArchive,partner=fetchLeague,odds=run}={}){
  const startedAt=clock(),slot=eligible(env,startedAt);
  const out={kind:"nov29_live_morning_research_v1",requestedDate:DAY,slot,startedAt,rawRowsPublished:0,
+  trigger:env.GITHUB_EVENT_NAME==="schedule"?"schedule":env.GITHUB_EVENT_NAME==="workflow_dispatch"?"workflow_dispatch":null,
+  scheduledCron:CRON_SLOTS.has(env.GITHUB_EVENT_SCHEDULE)?env.GITHUB_EVENT_SCHEDULE:null,
   partner:[],oddsBackup:null,completePlatformsVerified:false,exactAppPayoutsVerified:false};
  if(!slot)return {...out,status:"not_first_attempt_in_original_pacific_window"};
  const within=()=>sameSlot(clock(),DAY,slot);

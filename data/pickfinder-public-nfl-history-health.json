@@ -1,24 +1,22 @@
 {
   "kind": "public_nfl_native_history_health_v1",
-  "generatedAt": "2026-11-29T15:32:41.011253Z",
+  "generatedAt": "2026-11-29T21:29:44.699172Z",
   "seasons": {
     "2022": {
-      "status": "observed",
+      "status": "cached",
       "games": 271,
-      "finalGames": 271,
       "playerRows": 17963,
       "rosterIds": 29914,
-      "completeHistoricalSeason": true,
-      "archiveDigest": "2c0dc892166c2e4fae9d15fb72b985f144f4d8bf77ee61c1449b9fb1cb04d736"
+      "finalGames": 271,
+      "completeHistoricalSeason": true
     },
     "2023": {
-      "status": "observed",
+      "status": "cached",
       "games": 272,
-      "finalGames": 272,
       "playerRows": 17788,
       "rosterIds": 25975,
-      "completeHistoricalSeason": true,
-      "archiveDigest": "3209e805105f66f72fa9d8cf10b144b30be90bdbcce1ecd8828be6a0d90548ab"
+      "finalGames": 272,
+      "completeHistoricalSeason": true
     },
     "2024": {
       "status": "cached",
@@ -39,11 +37,11 @@
     "2026": {
       "status": "observed",
       "games": 272,
-      "finalGames": 168,
+      "finalGames": 173,
       "playerRows": 11672,
       "rosterIds": 22000,
       "completeHistoricalSeason": false,
-      "archiveDigest": "b8770bf6baa0db3a5a5000447b86971806047c41243090bafecc2ca014cc2a31"
+      "archiveDigest": "04943d9ddf5d006e7fe45e73d51149efdd47ca65ffa6453c93206d9d642bdf7f"
     }
   },
   "gameOddsFieldCoverage": {
@@ -80,15 +78,15 @@
       "originalPlayerProps": 0
     },
     "2026": {
-      "finalGames": 168,
-      "twoSidedMoneyline": 168,
-      "spreadLineWithBothPrices": 168,
-      "totalLineWithBothPrices": 168,
+      "finalGames": 173,
+      "twoSidedMoneyline": 173,
+      "spreadLineWithBothPrices": 173,
+      "totalLineWithBothPrices": 173,
       "namedBookAndQuoteTimeVerified": 0,
       "originalPlayerProps": 0
     }
   },
-  "espnGsisCandidateRows": 8757,
+  "espnGsisCandidateRows": 1108,
   "paidRequests": 0,
   "privateRepoUsed": false,
   "modelApproved": false

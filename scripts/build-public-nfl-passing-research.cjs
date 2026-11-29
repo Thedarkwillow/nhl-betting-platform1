@@ -22,14 +22,19 @@ function project(doc,digest,market='passing'){
  }
  for(const x of doc.playerRows){
   const g=games.get(x?.gameId);
+  const stats=x?.stats;
+  const value=market==='kicking'
+   ? (['fg_att','fg_made','pat_att','pat_made'].every(k=>Number.isSafeInteger(stats?.[k])&&stats[k]>=0)&&
+      stats.fg_made<=stats.fg_att&&stats.pat_made<=stats.pat_att?3*stats.fg_made+stats.pat_made:null)
+   : stats?.[stat];
   if(!g||x.gameStartAt!==g.startAt||x.week!==g.week||!opportunity.some(field=>Number.isSafeInteger(x.stats?.[field])&&x.stats[field]>0)||
-   !Number.isSafeInteger(x.stats?.[stat])||typeof x.playerId!=='string'||!/^[0-9]{2}-[0-9]{7}$/.test(x.playerId)||
+   !Number.isSafeInteger(value)||typeof x.playerId!=='string'||!/^[0-9]{2}-[0-9]{7}$/.test(x.playerId)||
    typeof x.name!=='string'||!x.name.trim())continue;
   const venue=x.team===g.home&&x.opponent===g.away?'home':x.team===g.away&&x.opponent===g.home?'away':null;
   if(!venue)continue;
   rows.push({sport:'NFL',playerId:x.playerId,player:x.name.trim(),market:label,period:'Full game',
    eventId:g.gameId,season:String(doc.season),opponent:x.opponent,venue,eventAt:g.startAt,availableAt:doc.observedAt,
-   status:'played',value:x.stats[stat]});
+   status:'played',value});
  }
  rows.sort((a,b)=>a.player.localeCompare(b.player)||a.playerId.localeCompare(b.playerId)||a.eventAt.localeCompare(b.eventAt));
  const result={kind:'independent_local_player_game_log_v1',source:'nflverse · 2026 archived games',sourceDigest:digest,

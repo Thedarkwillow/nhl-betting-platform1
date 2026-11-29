@@ -4,11 +4,12 @@ on:
     paths:
       - '.github/workflows/native-underdog-morning-identity.yml'
       - 'scripts/underdog-native-morning.cjs'
+      - 'src/underdog-original-market-scope.cjs'
       - 'scripts/morning-board-identity-join.cjs'
       - 'test/morning-board-identity-join.test.cjs'
   push:
     branches: [main]
-    paths: ['.github/workflows/native-underdog-morning-identity.yml','scripts/underdog-native-morning.cjs']
+    paths: ['.github/workflows/native-underdog-morning-identity.yml','scripts/underdog-native-morning.cjs','src/underdog-original-market-scope.cjs']
   workflow_dispatch:
   schedule:
     - cron: '7 6 * * *'

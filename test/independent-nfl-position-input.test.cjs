@@ -29,3 +29,14 @@ test('future trial uses pinned prior-game position and preserves the source-time
   assert.equal(missing.pending,1);
   assert.equal(missing.observations,0);
 });
+
+test('team opponent rank requires full reconciliation and a pregame receipt',()=>{
+  const {teamRankInputs} = require('../src/independent-nfl-team-rank.cjs');
+  assert.equal(teamRankInputs(doc,clock),null);
+  const t = Date.parse('2026-11-29T06:10:00Z');
+  const rank = teamRankInputs(doc,t)({market:'passing',opponent:'TEN'},game);
+  assert.equal(rank.qualifiedTeams,32);
+  assert.ok(rank.rankMostAllowed>=1 && rank.rankMostAllowed<=32);
+  assert.ok(rank.games>=5);
+  assert.equal(teamRankInputs(doc,t)({market:'kicking',opponent:'TEN'},game),null);
+});

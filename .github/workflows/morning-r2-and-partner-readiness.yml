@@ -1,0 +1,50 @@
+name: Read-only morning R2 and partner readiness
+on:
+  pull_request:
+    paths: ['.github/workflows/morning-r2-and-partner-readiness.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/morning-r2-and-partner-readiness.yml']
+permissions:
+  contents: read
+jobs:
+  read-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Evaluate the existing public partner probe without source access
+        run: node --test scripts/test-public-nhl-nfl-prop-health.cjs
+      - name: Check existing Cloudflare R2 inventory and the separate zero-credit partner source
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          R2_BUCKET_SET: ${{ vars.MORNING_R2_BUCKET != '' }}
+          R2_KEY_ID_SET: ${{ secrets.MORNING_R2_ACCESS_KEY_ID != '' }}
+          R2_SECRET_SET: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY != '' }}
+        run: |
+          node <<'JS'
+          const {main}=require("./scripts/probe-nhl-nfl-prop-feed.cjs");
+          async function inventory(){
+            const id=process.env.CLOUDFLARE_ACCOUNT_ID, token=process.env.CLOUDFLARE_API_TOKEN;
+            const config={bucketNameConfigured:process.env.R2_BUCKET_SET==="true",keyIdConfigured:process.env.R2_KEY_ID_SET==="true",secretConfigured:process.env.R2_SECRET_SET==="true"};
+            if(!/^[a-f0-9]{32}$/.test(id??"")||!token)return {...config,status:"cloudflare_inventory_credentials_unavailable"};
+            try{
+              const r=await fetch("https://api.cloudflare.com/client/v4/accounts/"+id+"/r2/buckets?per_page=100",{headers:{authorization:"Bearer "+token,accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(15000)});
+              if(!r.ok)return {...config,status:"cloudflare_inventory_unavailable",http:r.status};
+              const j=await r.json();
+              if(j.success!==true||!Array.isArray(j.result?.buckets))return {...config,status:"cloudflare_inventory_contract_unverified"};
+              return {...config,status:"cloudflare_inventory_read_only",bucketsOnFirstPage:j.result.buckets.length,hasNextPage:Boolean(j.result_info?.cursor)};
+            }catch{return {...config,status:"cloudflare_inventory_transport_unavailable"};}
+          }
+          (async()=>{
+            const [cloudflare,partner]=await Promise.all([inventory(),main().then(x=>({status:"aggregate_source_reachable",sports:x.sports.map(s=>({sport:s.sport,count:s.projectionCount}))})).catch(()=>({status:"aggregate_source_unavailable_or_incomplete"}))]);
+            console.log(JSON.stringify({kind:"morning_recovery_readiness_v1",cloudflare,partner,meteredProjectionRequests:0,underdogProjectionRequests:0,originalOffersArchived:0,rawRowsPublished:0,cloudflareWrites:0}));
+          })().catch(()=>{console.error("Read-only readiness check failed");process.exitCode=1;});
+          JS

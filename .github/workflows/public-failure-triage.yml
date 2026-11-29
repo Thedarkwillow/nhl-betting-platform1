@@ -1,0 +1,40 @@
+name: Inspect recent public workflow failures
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/public-failure-triage.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: List failed runs and steps without collecting request logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import datetime, json, os, subprocess, time, urllib.parse
+          def api(path):
+              for attempt in range(3):
+                  reply=subprocess.run(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/"+path],capture_output=True,text=True)
+                  if reply.returncode==0: return json.loads(reply.stdout)
+                  transient=any(x in reply.stderr.lower() for x in ("http 502","http 503","http 504","timed out","connection reset","http 500"))
+                  if not transient or attempt==2: raise RuntimeError("GitHub metadata lookup failed: "+path)
+                  time.sleep(2**attempt)
+          since=datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=2)
+          query=urllib.parse.urlencode({"status":"failure","created":">="+since.strftime("%Y-%m-%dT%H:%M:%SZ"),"per_page":100})
+          runs=api("runs?"+query)
+          print("GitHub failure search total:",runs["total_count"],"examining",len(runs["workflow_runs"]),"most recent entries")
+          seen=set()
+          for r in runs["workflow_runs"]:
+              if datetime.datetime.fromisoformat(r["created_at"].replace("Z","+00:00")) < since: continue
+              scope=(r["path"],r["head_branch"])
+              if scope in seen: continue
+              seen.add(scope)
+              jobs=api("runs/"+str(r["id"])+"/jobs?per_page=100")["jobs"]
+              latest=api("workflows/"+str(r["workflow_id"])+"/runs?"+urllib.parse.urlencode({"branch":r["head_branch"],"per_page":1}))["workflow_runs"]
+              print(json.dumps([r["path"],[(s["id"],s["conclusion"]) for s in latest],r["name"],r["id"],r["head_branch"],r["created_at"],[[j["id"],j["name"],[s["name"] for s in j.get("steps",[]) if s["conclusion"]=="failure"]] for j in jobs if j["conclusion"]=="failure"]]))
+          PY

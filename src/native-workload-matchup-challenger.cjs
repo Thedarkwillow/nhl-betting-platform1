@@ -7,6 +7,7 @@ const settings={
  NFL:{markets:['receiving_yards','receptions'],minimum:15,minWorkload:10,role:2,lookback:460,embargo:48},
  NBA:{markets:['points','rebounds','assists','threePointersMade'],minimum:12,minWorkload:8,role:8,lookback:45,embargo:24},
 };
+const supplementalMarkets={NBA:['steals','blocks','turnovers','pointsReboundsAssists','pointsRebounds','pointsAssists','reboundsAssists'],NHL:['goals','assists','hits','blockedShots']};
 const revision='native-workload-matchup-shadow-v1';
 const finite=Number.isFinite, mean=a=>a.reduce((s,n)=>s+n,0)/a.length;
 const clamp=(x,l,u)=>Math.max(l,Math.min(u,x));
@@ -24,7 +25,7 @@ const sideKey=(t,r)=>JSON.stringify([t.sport,r.event,r.team]);
 
 function forecast({target,playerRows,leagueSides,metric,line,incumbentHigher,asOf=null}){
  const c=settings[target?.sport];
- if(!c?.markets.includes(metric)||!finite(target.start)||
+ if(!c||!(c.markets.includes(metric)||supplementalMarkets[target.sport]?.includes(metric))||!finite(target.start)||
   asOf!==null&&(!finite(asOf)||target.start-asOf<=900000)||!target.opponent||target.team===target.opponent||
   !finite(line)||line<0||line%1!==.5||!finite(incumbentHigher)||incumbentHigher<0||incumbentHigher>1)return null;
  const p=priorOf(playerRows,target,asOf).filter(r=>r.id===target.id&&r.team===target.team&&valid(r,metric)).slice(-30);
@@ -56,4 +57,4 @@ function forecast({target,playerRows,leagueSides,metric,line,incumbentHigher,asO
    latestArchiveKnownAt:new Date(Math.max(...p.map(r=>r.knownAt),...(adjustment!==null?league.map(r=>r.knownAt):[]))).toISOString()}),
   modelApproved:false};
 }
-module.exports={forecast,settings,revision,priorOf,estimated};
+module.exports={supplementalMarkets,forecast,settings,revision,priorOf,estimated};

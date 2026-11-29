@@ -1,0 +1,26 @@
+[
+  {
+    "title": "CS2",
+    "source": "https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/45600614339/job/139158361334",
+    "verifiedResultRows": 102900,
+    "cohortSha256": "02fd2eb78c50a9c2fa819ceaf8281f9db030f69f32f4e0cba34a1f64867131ee",
+    "scope": "player-map",
+    "historicalOnly": true
+  },
+  {
+    "title": "LOL",
+    "source": "https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/45600614339/job/139158361256",
+    "verifiedResultRows": 199990,
+    "cohortSha256": null,
+    "scope": "player-game",
+    "historicalOnly": true
+  },
+  {
+    "title": "COD",
+    "source": "https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/45602299386/job/139164088600",
+    "verifiedResultRows": 1496,
+    "cohortSha256": "ee9db379666ef298fc53d0a4ec590b130b026543a072caf8a5d4fd458ed0fefa",
+    "scope": "player-map",
+    "historicalOnly": true
+  }
+]

@@ -1,5 +1,11 @@
 # Betting platform repository instructions
 
+## Current source policy — PickFinder retired (November 28, 2026 Pacific)
+
+The owner received a ban for automated PickFinder requests. This section supersedes earlier PickFinder Premium collection and authentication instructions below. Keep its jobs and Cloudflare backup disabled. Earlier PF checklist entries and historical snapshots remain as provenance. A legacy directory name is insufficient evidence of source identity: inspect each receipt's original publisher, scope, rights and digest before using it.
+
+Use independently authorized data for NBA, NHL, NFL and esports. Use Outlier's public documentation for feature comparison only while data-use permission is pending. Preserve the independent PrizePicks feeds and the public-only, zero-paid-use constraints. Track replacement inputs in [the independent research register](docs/INDEPENDENT_RESEARCH_PRODUCT_PARITY.md).
+
 - This public repository (`Thedarkwillow/nhl-betting-platform1`) is the default target for new development, testing, automation and the website. Keep the legacy private repository and the existing MLB repository intact.
 - Never publish credentials, private/restricted raw data, or licensed feeds without verified redistribution rights. Use repository secrets for authorized credentials. Never print secret values.
 - Preserve the zero-paid-credit restriction unless the owner explicitly changes it. Keep genuinely prospective results separate from historical replay, with independent validation and abstention when evidence is incomplete.

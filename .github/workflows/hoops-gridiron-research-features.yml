@@ -1,0 +1,40 @@
+name: NBA and NFL model feature challengers
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &paths
+      - 'scripts/backfill-nba-opponent-history.py'
+      - 'scripts/nba-points-feature-challenger.py'
+      - 'scripts/nfl-receptions-feature-challenger.py'
+      - 'test/test_hoops_gridiron_model_inputs.py'
+      - '.github/workflows/hoops-gridiron-research-features.yml'
+  push:
+    branches: [main]
+    paths: *paths
+permissions:
+  contents: read
+jobs:
+  matched-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s test -p test_hoops_gridiron_model_inputs.py
+      - name: Score NBA full-game points and NFL exact-period receptions
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/scores"
+          python3 -m venv "$RUNNER_TEMP/nba-venv"
+          "$RUNNER_TEMP/nba-venv/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: pyarrow==26.0.1
+          "$RUNNER_TEMP/nba-venv/bin/python" scripts/nba-points-feature-challenger.py | tee "$RUNNER_TEMP/scores/nba.json"
+          bash scripts/fetch-public-nfl-prop-detail.sh "$RUNNER_TEMP/nfl-source.json"
+          python3 scripts/nfl-receptions-feature-challenger.py "$RUNNER_TEMP/nfl-source.json" | tee "$RUNNER_TEMP/scores/nfl.json"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: nba-nfl-research-feature-ablation
+          path: ${{ runner.temp }}/scores/
+          if-no-files-found: error

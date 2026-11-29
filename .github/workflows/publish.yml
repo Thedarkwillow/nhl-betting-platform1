@@ -72,6 +72,9 @@ jobs:
             rm -f "$RUNNER_TEMP/site/data/independent-nfl-passing-history.json"
             echo '::warning::Independent archived NFL history unavailable; existing dashboard remains publishable.'
           fi
+          for market in receiving rushing kicking; do
+            node scripts/build-public-nfl-passing-research.cjs "$RUNNER_TEMP/site/data/independent-nfl-${market}-history.json" "$market"
+          done
           test -f "$RUNNER_TEMP/site/data/accuracy-platform-evidence.json"
           test -z "$(find "$RUNNER_TEMP/site" -type l -print -quit)"
       - uses: actions/upload-pages-artifact@v4

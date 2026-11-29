@@ -80,7 +80,7 @@ function render(){
    ...Object.fromEntries(filters.map(k=>[k,form.elements[k].value]))});
   setRows(windows,[...r.windows.map(x=>['L'+x.n,x]),['All matching',r.all]].map(([n,x])=>[n,x.records,x.hit,x.miss,x.push,x.dnp,x.missing,x.rate===null?'—':(x.rate*100).toFixed(1)+'%']));
   setRows(games,r.rows.slice(0,30).map(x=>[when.format(new Date(x.eventAt)),x.opponent,x.venue,x.value??'—',x.result]));
-  notice.textContent=(doc.source==='nflverse · 2026 archived games'?'Historical source · ':'Local file · ')+doc.source+' · '+r.all.records+' matching records'+(r.streak?' · '+r.streak.count+' consecutive '+r.streak.kind+(r.streak.count===1?'':'s'):'')+'. Historical counts, not a projection.';
+  notice.textContent=(doc.source==='nflverse · 2026 archived games'?'Historical source · ':'Local file · ')+doc.source+' · '+r.all.records+' matching records'+(r.streak?' · '+r.streak.count+' consecutive '+r.streak.kind+(r.streak.count===1?'':'s'):'')+'. '+(doc.scopeNote||'Historical counts, not a projection.');
  }catch(e){setRows(windows,[]);setRows(games,[]);notice.textContent=e.message;}
 }
 let selection=0;
@@ -88,19 +88,23 @@ function openPacket(packet,step){
  const result=parse(packet);
  if(step!==selection)return;
  doc=result;
+ doc.scopeNote=packet.sourceDigest&&typeof packet.scope==='string'?packet.scope:'';
  const labels=new Map(doc.rows.map(x=>[scopeKey(x),x.sport+' · '+x.player+' ('+x.playerId+') · '+x.market+' · '+x.period]));
  options(select,[...labels]);available();form.hidden=false;render();
 }
-get('[data-history-nfl]').addEventListener('click',async()=>{
+const nflMarkets={passing:'Passing yards',receiving:'Receiving yards',rushing:'Rushing yards',kicking:'Kicking points'};
+for(const button of box.querySelectorAll('[data-history-nfl]'))button.addEventListener('click',async()=>{
+ const market=button.dataset.historyNfl||'passing';
+ if(!Object.hasOwn(nflMarkets,market))return;
  const step=++selection;
  doc=null;form.hidden=true;setRows(windows,[]);setRows(games,[]);
  notice.textContent='Loading the published NFL history…';
  try{
-  const r=await root.fetch('./data/independent-nfl-passing-history.json',{cache:'no-cache'});
+  const r=await root.fetch('./data/independent-nfl-'+market+'-history.json',{cache:'no-cache'});
   if(!r.ok)throw Error('Published NFL history unavailable.');
   const packet=await r.json();
   if(packet?.source!=='nflverse · 2026 archived games'||!/^[a-f0-9]{64}$/.test(packet.sourceDigest)||!Number.isFinite(at(packet.observedAt))||
-   !Array.isArray(packet.rows)||!packet.rows.every(x=>x?.sport==='NFL'&&x.market==='Passing yards'&&x.period==='Full game'&&x.availableAt===packet.observedAt))
+   !Array.isArray(packet.rows)||!packet.rows.every(x=>x?.sport==='NFL'&&x.market===nflMarkets[market]&&x.period==='Full game'&&x.availableAt===packet.observedAt))
    throw Error('Published NFL history failed source validation.');
   openPacket(packet,step);
  }catch(e){if(step===selection)notice.textContent=e.message;}

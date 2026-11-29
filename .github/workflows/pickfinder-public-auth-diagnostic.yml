@@ -1,0 +1,50 @@
+name: Public PickFinder sign-in diagnostic
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pickfinder-public-auth-diagnostic.yml'
+      - 'scripts/pickfinder-public-auth-diagnostic.cjs'
+      - 'test/pickfinder-public-auth-diagnostic.test.cjs'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pickfinder-public-auth-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/pickfinder-public-auth-diagnostic.test.cjs test/pickfinder-unattended-runner.test.cjs
+  diagnose:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PICKFINDER_AUTOMATION_AUTHORIZED == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    concurrency:
+      group: pickfinder-hosted-capture
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the protected morning clock
+        id: clock
+        run: node scripts/pickfinder-public-morning-preflight.cjs
+      - name: Install pinned browser
+        if: steps.clock.outputs.proceed == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pickfinder-deps" --ignore-scripts --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/pickfinder-deps/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Read sanitized sign-in outcome without starting collection
+        if: steps.clock.outputs.proceed == 'true'
+        env:
+          PICKFINDER_AUTOMATION_AUTHORIZED: ${{ vars.PICKFINDER_AUTOMATION_AUTHORIZED }}
+          PICKFINDER_EMAIL: ${{ secrets.PICKFINDER_EMAIL }}
+          PICKFINDER_PASSWORD: ${{ secrets.PICKFINDER_PASSWORD }}
+          PICKFINDER_STORAGE_STATE: ${{ secrets.PICKFINDER_STORAGE_STATE }}
+          NODE_PATH: ${{ runner.temp }}/pickfinder-deps/node_modules
+        run: node scripts/pickfinder-public-auth-diagnostic.cjs

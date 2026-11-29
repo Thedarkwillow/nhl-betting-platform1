@@ -1,5 +1,9 @@
 # Master Roadmap — Multi-Sport Player Prop Research Platform
 
+## 2026-11-29 UTC — PF-07/PF-11 hosted sign-in diagnostic
+
+- Run one authorized public hosted sign-in observation after [NBA context run #75](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46215939985) stopped waiting for the account menu. Emit limited route and visible-state categories, without raw text, URLs, credentials, session changes or collection. A genuine live result is required before diagnosing a provider or selector failure. No checkbox change.
+
 ## 2026-11-29 UTC — PF-28 LEONES–Contra final-map readback (Nov 28 Pacific)
 
 - **Exact fixture verified final.** [VLR series 794180](https://www.vlr.gg/794180/leones-vs-contra-vct-2027-america-kickoff-latam-north-qualifier-playoffs-ubsf) records LEONES 2–1 Contra in the VCT 2027 Americas Kickoff LATAM North Qualifier Playoffs upper semifinal, listed for Nov 28, 2026 at 14:00 Pacific (22:00 UTC), not the Nov 22 Swiss-stage rematch or the original Nov 26 listing. [Riot's official LATAM calendar](https://valorantesports.com/es-MX/valorantesports/news/2027-vct-americas-kickoff-latam-qualifiers) lists the Nov 28 North bracket day and identifies the official broadcast channel. The [Nov 28 VALORANT Esports LA broadcast](https://www.youtube.com/watch?v=kYZK_hhev4s) began its preshow at 21:30:59 UTC and identifies the exact LEON vs BBBC playoff pairing. The official map sequence and post-map scoreboards agreed with VLR. The listed fixture time is not a claim about the first server round's exact start.

@@ -1,18 +1,18 @@
 {
   "kind": "public_pickfinder_identity_health_v1",
-  "generatedAt": "2026-11-28T20:58:20.076Z",
-  "archiveRevision": "c517a2a8fa061d4326cea19d5d95fd8a85c3b41a",
+  "generatedAt": "2026-11-29T03:06:05.445Z",
+  "archiveRevision": "942dc4abb408241c61103d1ae773263e9b8abfcd",
   "sourceEvents": 170,
   "sources": {
     "nba": {
       "state": "observed",
       "source": "espn:nba",
-      "events": 30,
-      "upcoming": 30,
+      "events": 36,
+      "upcoming": 36,
       "rosterPlayers": 531,
       "failedTeams": 0,
       "sourceEvents": 5,
-      "uniqueEventCandidates": 5,
+      "uniqueEventCandidates": 0,
       "uniquePlayerCandidates": 61,
       "sourceContextCorroborated": 0,
       "independentReviewVerified": 0
@@ -22,24 +22,24 @@
       "source": "espn:nfl",
       "events": 11,
       "upcoming": 11,
-      "rosterPlayers": 1768,
+      "rosterPlayers": 1766,
       "failedTeams": 0,
       "sourceEvents": 11,
       "uniqueEventCandidates": 11,
-      "uniquePlayerCandidates": 486,
+      "uniquePlayerCandidates": 485,
       "sourceContextCorroborated": 0,
       "independentReviewVerified": 0
     },
     "nhl": {
       "state": "observed",
       "source": "nhl:official",
-      "events": 49,
-      "upcoming": 49,
-      "rosterPlayers": 781,
+      "events": 48,
+      "upcoming": 48,
+      "rosterPlayers": 757,
       "failedTeams": 0,
       "sourceEvents": 13,
-      "uniqueEventCandidates": 11,
-      "uniquePlayerCandidates": 477,
+      "uniqueEventCandidates": 1,
+      "uniquePlayerCandidates": 440,
       "sourceContextCorroborated": 0,
       "independentReviewVerified": 0
     },
@@ -52,22 +52,22 @@
     "college-football": {
       "state": "observed",
       "source": "espn:college-football",
-      "events": 53,
-      "upcoming": 17,
-      "rosterPlayers": 3400,
+      "events": 0,
+      "upcoming": 0,
+      "rosterPlayers": 0,
       "failedTeams": 0,
       "sourceEvents": 51,
-      "uniqueEventCandidates": 15,
-      "uniquePlayerCandidates": 370,
+      "uniqueEventCandidates": 0,
+      "uniquePlayerCandidates": 0,
       "sourceContextCorroborated": 0,
       "independentReviewVerified": 0
     },
     "college-basketball": {
       "state": "observed",
       "source": "espn:college-basketball",
-      "events": 13,
-      "upcoming": 13,
-      "rosterPlayers": 122,
+      "events": 21,
+      "upcoming": 21,
+      "rosterPlayers": 377,
       "failedTeams": 0,
       "sourceEvents": 2,
       "uniqueEventCandidates": 0,
@@ -91,8 +91,8 @@
     "soccer": {
       "state": "observed",
       "source": "espn:soccer",
-      "events": 10,
-      "upcoming": 7,
+      "events": 15,
+      "upcoming": 15,
       "rosterPlayers": 0,
       "failedTeams": 0,
       "sourceEvents": 75,
@@ -129,8 +129,8 @@
   },
   "nativeHistory": {
     "nhl": {
-      "finalGames": 0,
-      "playerAppearances": 0,
+      "finalGames": 8,
+      "playerAppearances": 208,
       "completeHistoricalSeasons": false
     },
     "dota2": {
@@ -141,7 +141,7 @@
   },
   "independentlyReviewedCrosswalks": 0,
   "paidRequests": 0,
-  "publicRequests": 165,
+  "publicRequests": 154,
   "privateRepoUsed": false,
   "modelApproved": false
 }

@@ -1,0 +1,31 @@
+name: Independent prop trial verification
+on:
+  pull_request:
+    paths:
+      - scripts/independent-nfl-prop-trial.cjs
+      - test/independent-nfl-prop-trial.test.cjs
+      - .github/workflows/independent-prop-trial-check.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test test/independent-nfl-prop-trial.test.cjs test/public-nfl-passing-research.test.cjs
+      - name: Read deployed independent history packets
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const base='https://thedarkwillow.github.io/nhl-betting-platform1/';
+          for(const market of ['passing','receiving','rushing','kicking']){
+            const response=await fetch(new URL('data/independent-nfl-'+market+'-history.json',base));
+            assert.equal(response.status,200);
+            const packet=await response.json();
+            assert.equal(packet.attribution.url,'https://github.com/nflverse/nflverse-data');
+            assert.ok(packet.rows.length>0);
+            console.log(market,packet.rows.length,packet.sourceDigest);
+          }
+          JS

@@ -15,3 +15,14 @@ t("missing official report remains unknown while later same-day games may be que
  const r=await run(mem,{clock:()=>at,sources:()=>({events:[evt],docs:[receipt]}),get:async()=>{calls++;return {ok:true,body:[Buffer.from("no reports")]};}});
  a.equal(calls,1);a.equal(r.status,"no_recent_official_report");a.equal(r.verifiedEvents,1);
 });
+t("static official proof only exposes successfully fetched PDF bytes and never redownloads",async()=>{
+ const {sourceClient,recentPdfUrls}=require("../scripts/collect-independent-nba-injury-morning.cjs");
+ const at="2026-11-29T21:59:00Z",urls=recentPdfUrls(at);
+ a.match(urls[0],/2026-11-29_04_45PM\.pdf$/);
+ let reads=0;const client=sourceClient(at,async url=>{reads++;return url===urls[1]?Buffer.from("%PDF-1.4 verified-test") : Buffer.from("not a PDF");});
+ const h=await client.get("https://www.nba.com/players/injury-report"),body=[];
+ for await(const chunk of h.body)body.push(chunk);
+ a.ok(Buffer.concat(body).toString().includes(urls[1]));
+ await client.get(urls[1]);a.equal(reads,2);a.equal(client.requests(),2);
+ await a.rejects(client.get(urls[0]),/no_observed_pdf/);
+});

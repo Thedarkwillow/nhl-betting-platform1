@@ -230,7 +230,7 @@ def nfl_roles(weekly, season, native_digest):
     if not groups:raise ValueError("empty_weekly_roster")
     return {"nativeDigest":native_digest,"groups":[(*k,sorted(v)) for k,v in groups.items()]}
 
-def nfl(native, positions, snap_bytes, player_bytes, *, season=2026, native_digest=NATIVE, role_digest=ROLES, expanded=False):
+def nfl(native, positions, snap_bytes, player_bytes, *, season=2026, native_digest=NATIVE, role_digest=ROLES, expanded=False, allow_signed_yards=False):
     if native.get("kind")!="nflverse_public_native_history_v1" or native.get("season")!=season or positions.get("nativeDigest")!=native_digest:
         raise ValueError("wrong NFL evidence")
     if season<2026 and (native.get("completeHistoricalSeason") is not True or len(native["games"])!=272):
@@ -276,7 +276,7 @@ def nfl(native, positions, snap_bytes, player_bytes, *, season=2026, native_dige
             counts["no_eligible_phase_appearance"]+=1;continue
         if key in out:bad.add(key);continue
         markets=NFL_MARKETS[role] if expanded else ("receiving_yards","receptions","rushing_yards","passing_yards")
-        values={m:p["stats"][m] for m in markets if type(p["stats"].get(m)) is int and p["stats"][m]>=0}
+        values={m:p["stats"][m] for m in markets if type(p["stats"].get(m)) is int and (p["stats"][m]>=0 or (allow_signed_yards and m in ("passing_yards","rushing_yards","receiving_yards")))}
         if expanded and role=="K" and {"fg_att","fg_made","pat_att","pat_made"}<=values.keys():
             if values["fg_made"]>values["fg_att"] or values["pat_made"]>values["pat_att"]:continue
             values["kicking_points"]=3*values["fg_made"]+values["pat_made"]

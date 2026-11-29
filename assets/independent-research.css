@@ -15,3 +15,5 @@
 #rp-player-history select{display:block;width:100%;min-height:2.6rem;margin-top:.25rem;padding:.45rem;color:var(--ink);background:var(--panel);border:1px solid var(--line-strong);border-radius:6px}
 #rp-player-history form:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));align-items:end;gap:.65rem}
 #rp-player-history .rp-scroll{margin-top:1rem}
+
+.rp-prop-chart{display:grid;gap:.35rem;list-style:none;padding:0;margin:1rem 0}.rp-prop-chart:empty{display:none}.rp-prop-chart li{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}.rp-prop-chart meter{width:8rem;max-width:32vw}.rp-prop-chart span{font-size:.9em}

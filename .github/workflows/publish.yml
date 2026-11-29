@@ -26,6 +26,8 @@ on:
       - 'index.html'
       - 'assets/**'
       - 'scripts/build-public-nfl-passing-research.cjs'
+      - 'scripts/build-nfl-prop-detail.py'
+      - 'scripts/fetch-public-nfl-prop-detail.sh'
       - 'data.json'
       - 'data/nhl-nfl-freeze-status.json'
       - 'data/collection-health.json'
@@ -77,6 +79,13 @@ jobs:
           done
           test -f "$RUNNER_TEMP/site/data/accuracy-platform-evidence.json"
           test -z "$(find "$RUNNER_TEMP/site" -type l -print -quit)"
+      - name: Stage historical NFL receptions detail without provider credits
+        run: |
+          set -euo pipefail
+          if ! bash scripts/fetch-public-nfl-prop-detail.sh "$RUNNER_TEMP/site/data/independent-nfl-receptions-detail.json"; then
+            rm -f "$RUNNER_TEMP/site/data/independent-nfl-receptions-detail.json"
+            echo '::warning::Historical NFL receptions detail unavailable; the rest of the dashboard can still deploy.'
+          fi
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/site

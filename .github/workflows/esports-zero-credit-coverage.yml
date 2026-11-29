@@ -5,6 +5,8 @@ on:
       - 'scripts/esports-zero-credit-coverage.cjs'
       - 'test/esports-zero-credit-coverage.test.cjs'
       - 'scripts/independent-morning-quota-plan.cjs'
+      - 'scripts/public-morning-readiness.cjs'
+      - 'test/public-morning-readiness.test.cjs'
       - 'test/independent-morning-quota-plan.test.cjs'
       - 'scripts/export-local-court-ice-history.cjs'
       - 'test/export-local-court-ice-history.test.cjs'
@@ -15,7 +17,9 @@ on:
     # Only documented metadata endpoints; no individual metered prop calls.
   workflow_dispatch:
   schedule:
-    - cron: '40 6,9 * * *'
+    - cron: '7 6 * * *'
+      timezone: America/Los_Angeles
+    - cron: '7 9 * * *'
       timezone: America/Los_Angeles
 permissions:
   contents: read
@@ -30,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/esports-zero-credit-coverage.test.cjs test/independent-morning-quota-plan.test.cjs test/export-local-court-ice-history.test.cjs
+      - run: node --test test/esports-zero-credit-coverage.test.cjs test/independent-morning-quota-plan.test.cjs test/export-local-court-ice-history.test.cjs test/public-morning-readiness.test.cjs
   coverage:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -47,4 +51,13 @@ jobs:
         env:
           PRIZEPICKSAPI_KEY: ${{ secrets.PRIZEPICKSAPI_KEY }}
           UNDERDOG_API_KEY: ${{ secrets.UNDERDOG_API_KEY }}
-        run: node scripts/esports-zero-credit-coverage.cjs
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
+        run: node scripts/public-morning-readiness.cjs "$RUNNER_TEMP/public-morning-readiness.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-morning-readiness
+          path: ${{ runner.temp }}/public-morning-readiness.json
+          if-no-files-found: error
+          retention-days: 30

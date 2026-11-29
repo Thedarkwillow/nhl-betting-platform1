@@ -8,7 +8,7 @@ const at=x=>{
  const ms=Date.parse(x);
  return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,19)===x.slice(0,19)?ms:NaN;
 };
-const safeNumber=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1e6;
+const safeNumber=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1e6;
 function parse(doc){
  if(doc?.kind!=='independent_local_player_game_log_v1'||!TEXT(doc.source)||/pick\s*finder/i.test(doc.source)||!Array.isArray(doc.rows)||!doc.rows.length||doc.rows.length>LIMIT)
   throw Error('Use an independent player history JSON file in the documented format.');
@@ -16,20 +16,21 @@ function parse(doc){
  const rows=doc.rows.map(x=>{
   if(!x||!['NBA','NHL','NFL'].includes(x.sport)||!ID.test(x.playerId??'')||typeof x.playerId!=='string'||!TEXT(x.player)||!TEXT(x.market)||!TEXT(x.period)||
     typeof x.eventId!=='string'||!ID.test(x.eventId)||!TEXT(x.season)||!TEXT(x.opponent)||!['home','away','neutral','unknown'].includes(x.venue)||
-    !['played','dnp','missing'].includes(x.status)||!Number.isFinite(at(x.eventAt))||!Number.isFinite(at(x.finalAt))||at(x.finalAt)<at(x.eventAt)||
+    !['played','dnp','missing'].includes(x.status)||!Number.isFinite(at(x.eventAt))||!Number.isFinite(at(x.finalAt??x.availableAt))||at(x.finalAt??x.availableAt)<at(x.eventAt)||
+    (x.finalAt!=null&&x.availableAt!=null)||
     (x.status==='played'?!safeNumber(x.value):x.value!==null))throw Error('A game row has an invalid scope, clock, result or participation state.');
   const key=JSON.stringify([x.sport,x.playerId,x.market,x.period,x.eventId]);
   if(seen.has(key))throw Error('Duplicate event in the same player, market and period scope.');
   seen.add(key);
   return {sport:x.sport,playerId:x.playerId,player:x.player,market:x.market,period:x.period,eventId:x.eventId,season:x.season,
-   opponent:x.opponent,venue:x.venue,eventAt:x.eventAt,finalAt:x.finalAt,status:x.status,value:x.value};
+   opponent:x.opponent,venue:x.venue,eventAt:x.eventAt,finalAt:x.finalAt??null,availableAt:x.availableAt??null,status:x.status,value:x.value};
  });
  return {source:doc.source,rows};
 }
 function scopeKey(x){return JSON.stringify([x.sport,x.playerId,x.market,x.period]);}
 function summarize(rows,{scope,line,side,season='',opponent='',venue='',before=new Date().toISOString()}){
- if(!safeNumber(line)||!['higher','lower'].includes(side)||!Number.isFinite(at(before)))throw Error('Enter a valid nonnegative line, side and research clock.');
- const sorted=rows.filter(x=>scopeKey(x)===scope&&at(x.finalAt)<=at(before)&&(!season||x.season===season)&&
+ if(!safeNumber(line)||!['higher','lower'].includes(side)||!Number.isFinite(at(before)))throw Error('Enter a valid line, side and research clock.');
+ const sorted=rows.filter(x=>scopeKey(x)===scope&&at(x.finalAt??x.availableAt)<=at(before)&&(!season||x.season===season)&&
    (!opponent||x.opponent===opponent)&&(!venue||x.venue===venue)).sort((a,b)=>at(b.eventAt)-at(a.eventAt)||a.eventId.localeCompare(b.eventId));
  const labels=sorted.map(x=>x.status!=='played'?x.status:x.value===line?'push':(side==='higher'?x.value>line:x.value<line)?'hit':'miss');
  const aggregate=a=>{const box={hit:0,miss:0,push:0,dnp:0,missing:0};
@@ -79,21 +80,38 @@ function render(){
    ...Object.fromEntries(filters.map(k=>[k,form.elements[k].value]))});
   setRows(windows,[...r.windows.map(x=>['L'+x.n,x]),['All matching',r.all]].map(([n,x])=>[n,x.records,x.hit,x.miss,x.push,x.dnp,x.missing,x.rate===null?'—':(x.rate*100).toFixed(1)+'%']));
   setRows(games,r.rows.slice(0,30).map(x=>[when.format(new Date(x.eventAt)),x.opponent,x.venue,x.value??'—',x.result]));
-  notice.textContent='Local file · '+doc.source+' · '+r.all.records+' matching records'+(r.streak?' · '+r.streak.count+' consecutive '+r.streak.kind+(r.streak.count===1?'':'s'):'')+'. Historical counts, not a projection.';
+  notice.textContent=(doc.source==='nflverse · 2026 archived games'?'Historical source · ':'Local file · ')+doc.source+' · '+r.all.records+' matching records'+(r.streak?' · '+r.streak.count+' consecutive '+r.streak.kind+(r.streak.count===1?'':'s'):'')+'. Historical counts, not a projection.';
  }catch(e){setRows(windows,[]);setRows(games,[]);notice.textContent=e.message;}
 }
 let selection=0;
+function openPacket(packet,step){
+ const result=parse(packet);
+ if(step!==selection)return;
+ doc=result;
+ const labels=new Map(doc.rows.map(x=>[scopeKey(x),x.sport+' · '+x.player+' ('+x.playerId+') · '+x.market+' · '+x.period]));
+ options(select,[...labels]);available();form.hidden=false;render();
+}
+get('[data-history-nfl]').addEventListener('click',async()=>{
+ const step=++selection;
+ doc=null;form.hidden=true;setRows(windows,[]);setRows(games,[]);
+ notice.textContent='Loading the published NFL history…';
+ try{
+  const r=await root.fetch('./data/independent-nfl-passing-history.json',{cache:'no-cache'});
+  if(!r.ok)throw Error('Published NFL history unavailable.');
+  const packet=await r.json();
+  if(packet?.source!=='nflverse · 2026 archived games'||!/^[a-f0-9]{64}$/.test(packet.sourceDigest)||!Number.isFinite(at(packet.observedAt))||
+   !Array.isArray(packet.rows)||!packet.rows.every(x=>x?.sport==='NFL'&&x.market==='Passing yards'&&x.period==='Full game'&&x.availableAt===packet.observedAt))
+   throw Error('Published NFL history failed source validation.');
+  openPacket(packet,step);
+ }catch(e){if(step===selection)notice.textContent=e.message;}
+});
 file.addEventListener('change',async()=>{
  const step=++selection;
  doc=null;form.hidden=true;setRows(windows,[]);setRows(games,[]);
  try{
   const f=file.files[0];
   if(!f||f.size>MAX_BYTES)throw Error('Choose a JSON file under 2 MB.');
-  const result=parse(JSON.parse(await f.text()));
-  if(step!==selection)return;
-  doc=result;
-  const labels=new Map(doc.rows.map(x=>[scopeKey(x),x.sport+' · '+x.player+' ('+x.playerId+') · '+x.market+' · '+x.period]));
-  options(select,[...labels]);available();form.hidden=false;render();
+  openPacket(JSON.parse(await f.text()),step);
  }catch(e){if(step===selection)notice.textContent=e instanceof SyntaxError?'The selected file is not valid JSON.':e.message;}
 });
 select.addEventListener('change',()=>{available();render();});

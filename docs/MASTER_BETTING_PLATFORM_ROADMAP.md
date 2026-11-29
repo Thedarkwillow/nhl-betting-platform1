@@ -19,6 +19,8 @@
 
 - **RP-03 partial.** The Independent Research Desk accepts explicitly scoped, independent NBA/NHL/NFL game-log JSON in the browser and computes L5/L10/L15, season, H2H/opponent and venue splits at the selected threshold. It separates pushes, DNP and missing results and rejects duplicate scope/clock errors. No files are uploaded, no new feed is connected, and user input is not a verified source or model estimate. Native automated ingestion, player/event joins and live context remain open. See [local file contract](INDEPENDENT_PLAYER_HISTORY_FORMAT.md).
 
+- **RP-03/RP-08 partial.** Stage a built-in 2026 NFL passing-yards dataset from the independently sourced nflverse archive already committed in public Git. Verify the pinned SHA-256, attribution, completed-game score status, exact team/opponent/week/game clocks, and recorded pass attempts. Do not invent final timestamps or absence/DNPs. No upstream calls, live offers, NFL kicking in this view, model promotion or new rights assumptions. NBA/NHL built-in detailed logs and other markets remain open.
+
 ## PickFinder shutdown and source replacement
 
 - **Shutdown deployed (2026-11-29 UTC).** [PR #485](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/485) merged at `f0279cd2` after 21 successful hosted checks and four skips. The [Cloudflare deployment](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46219780236) passed the shutdown and existing-dispatch regressions and redeployed the shared Worker with no PickFinder target. Post-merge diagnostics and directory/preview collection were skipped by their hard guards. The roadmap automation is paused. No independent PrizePicks workflow file changed, and no provider request was made to check replacement availability.

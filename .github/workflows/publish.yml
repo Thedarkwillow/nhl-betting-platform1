@@ -25,6 +25,7 @@ on:
     paths:
       - 'index.html'
       - 'assets/**'
+      - 'scripts/build-public-nfl-passing-research.cjs'
       - 'data.json'
       - 'data/nhl-nfl-freeze-status.json'
       - 'data/collection-health.json'
@@ -67,6 +68,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site"
           cp index.html data.json nhl-games.json "$RUNNER_TEMP/site/"
           cp -R assets data "$RUNNER_TEMP/site/"
+          if ! node scripts/build-public-nfl-passing-research.cjs "$RUNNER_TEMP/site/data/independent-nfl-passing-history.json"; then
+            rm -f "$RUNNER_TEMP/site/data/independent-nfl-passing-history.json"
+            echo '::warning::Independent archived NFL history unavailable; existing dashboard remains publishable.'
+          fi
           test -f "$RUNNER_TEMP/site/data/accuracy-platform-evidence.json"
           test -z "$(find "$RUNNER_TEMP/site" -type l -print -quit)"
       - uses: actions/upload-pages-artifact@v4

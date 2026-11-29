@@ -2,7 +2,7 @@
 'use strict';
 const LIMIT=5000,MAX_BYTES=2e6;
 const ID=/^[A-Za-z0-9._:-]{1,100}$/,TEXT=x=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=100;
-const TS=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/;
+const TS=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$/;
 const at=x=>{
  if(typeof x!=='string'||!TS.test(x))return NaN;
  const ms=Date.parse(x);

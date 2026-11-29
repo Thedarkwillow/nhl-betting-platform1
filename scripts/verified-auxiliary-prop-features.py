@@ -41,7 +41,7 @@ def route_count(target,rows,as_of,verified_receipts):
     return dict(routes=routes,teamDropbacks=dropbacks,rate=routes/dropbacks if dropbacks else None)
 
 def odds_movement(target,rows,as_of,verified_receipts):
-    if target.get("sport") not in ("NBA","NFL") or type(target.get("line")) not in (int,float) or not math.isfinite(target["line"]):return None
+    if target.get("sport") not in ("NBA","NFL","NHL") or type(target.get("line")) not in (int,float) or not math.isfinite(target["line"]):return None
     fields=("sport","playerId","eventId","team","opponent","market","period","eventAt","source","book","variant")
     by=defaultdict(set);conflict=set()
     for r in rows:

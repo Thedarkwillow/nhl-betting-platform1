@@ -1,9 +1,11 @@
 name: Private key-free NHL NFL source tables
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/private-keyfree-sports-tables.yml']
+    inputs:
+      retry_schema:
+        description: Recheck only providers with unverified schemas
+        type: boolean
+        default: false
   schedule:
     - cron: '45 5 * * *'
       timezone: America/Los_Angeles
@@ -39,7 +41,8 @@ jobs:
       - name: Collect bounded approved public tables
         run: |
           umask 077
-          if test "${{ github.event_name }}" = push && test -f outputs/keyfree-source-tables/status-latest.json; then
+          export PYTHONDONTWRITEBYTECODE=1
+          if test "${{ inputs.retry_schema }}" = true && test -f outputs/keyfree-source-tables/status-latest.json; then
             python scripts/collect-keyfree-sports-tables.py --retry-schema
           else
             python scripts/collect-keyfree-sports-tables.py
@@ -54,10 +57,20 @@ jobs:
           git add -f outputs/keyfree-source-tables/*.json
           git diff --cached --quiet && exit 0
           git commit -qm 'data: private key-free NHL NFL public table observations'
+          # Fallback and parser steps can leave unrelated tracked edits. Move
+          # only the committed archive to a clean worktree for synchronization.
+          sync_root="$(mktemp -d)"
+          sync_tree="$sync_root/archive"
+          cleanup() {
+            git worktree remove --force "$sync_tree" >/dev/null 2>&1 || true
+            rmdir "$sync_root" || true
+          }
+          trap cleanup EXIT
+          git worktree add --quiet --detach "$sync_tree" HEAD
           for attempt in 1 2 3; do
-            git fetch -q origin main
-            git rebase -q origin/main || { git rebase --abort; exit 1; }
-            if git push -q origin HEAD:main; then exit 0; fi
+            git -C "$sync_tree" fetch -q origin main
+            git -C "$sync_tree" rebase -q FETCH_HEAD || { git -C "$sync_tree" rebase --abort; exit 1; }
+            if git -C "$sync_tree" push -q origin HEAD:main; then exit 0; fi
             sleep "$attempt"
           done
           exit 1

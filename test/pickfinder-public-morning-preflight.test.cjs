@@ -179,3 +179,10 @@ test('dispatch readback differentiates no recorded dispatch, late start, missing
  assert.equal(scheduledRunMatches(origin,row,report.day,report.slot,'2026-11-27T14:43:10Z'),true);
  assert.equal(scheduledRunMatches(origin,{...row,run_started_at:'2026-11-27T14:40:00Z'},report.day,report.slot,'2026-11-27T14:43:10Z'),false);
 });
+
+test('scheduled capture does not queue behind repeat CI on an already merged revision',()=>{
+ const workflow=fs.readFileSync(new URL('../.github/workflows/pickfinder-premium-hosted.yml','file://'+__filename),'utf8');
+ assert.match(workflow,/  test:\n    if: github.event_name == 'pull_request'/);
+ assert.doesNotMatch(workflow,/  run:\n    needs: test/);
+ assert.match(workflow,/  run:\n[\s\S]*?concurrency:\n      group: pickfinder-hosted-capture\n      cancel-in-progress: false/);
+});

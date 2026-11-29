@@ -16,11 +16,9 @@ on:
       timezone: America/Los_Angeles
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pickfinder-nba-context-ci-{0}',github.event.pull_request.number) || 'pickfinder-hosted-capture' }}
-  cancel-in-progress: false
 jobs:
   test:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,10 +26,12 @@ jobs:
           persist-credentials: false
       - run: node --test test/pickfinder-public-nba-context.test.cjs test/pickfinder-public-runner.test.cjs test/pickfinder-controlled-clock.test.cjs
   collect:
-    needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PICKFINDER_AUTOMATION_AUTHORIZED == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    concurrency:
+      group: pickfinder-hosted-capture
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -39,19 +39,26 @@ jobs:
         with:
           path: public-source
           persist-credentials: false
+      - name: Defer context collection before browser setup in protected hours
+        id: context_clock
+        run: node public-source/scripts/pickfinder-public-morning-preflight.cjs
       - uses: actions/checkout@v4
+        if: steps.context_clock.outputs.proceed == 'true'
         with:
           path: public-archive
           ref: main
           fetch-depth: 0
       - uses: actions/setup-node@v4
+        if: steps.context_clock.outputs.proceed == 'true'
         with:
           node-version: '22'
       - name: Install pinned browser
+        if: steps.context_clock.outputs.proceed == 'true'
         run: |
           npm install --prefix "$RUNNER_TEMP/pickfinder-deps" --ignore-scripts --no-audit --no-fund playwright@1.58.2
           "$RUNNER_TEMP/pickfinder-deps/node_modules/.bin/playwright" install --with-deps chromium
       - name: Capture targeted source context
+        if: steps.context_clock.outputs.proceed == 'true'
         env:
           REQUESTED_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'nba_context_only' }}
           PICKFINDER_PUBLIC_DATA_AUTHORIZED: '1'

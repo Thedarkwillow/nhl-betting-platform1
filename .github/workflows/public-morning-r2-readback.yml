@@ -1,0 +1,50 @@
+name: Cloudflare R2 archive readback only
+on:
+  pull_request:
+    paths: ['.github/workflows/public-morning-r2-readback.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/public-morning-r2-readback.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/capture-public-morning-boards.test.cjs
+      - name: Write and read a synthetic object (no provider calls)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          node <<'JS'
+          const {makeArchive}=require("./src/morning-r2-archive.cjs");
+          const {randomUUID}=require("node:crypto");
+          const config={account:process.env.MORNING_R2_ACCOUNT_ID,bucket:process.env.MORNING_R2_BUCKET,
+            access:process.env.MORNING_R2_ACCESS_KEY_ID,secret:process.env.MORNING_R2_SECRET_ACCESS_KEY};
+          const configured=Object.fromEntries(Object.entries(config).map(([k,v])=>[k,Boolean(v)]));
+          const allowed=new Set(["r2_configuration_missing","r2_transport_failed","r2_write_denied","r2_read_denied","r2_object_too_large","r2_readback_mismatch","r2_create_conflict"]);
+          (async()=>{
+            let status="verified_r2_write_and_read";
+            try{
+              const a=makeArchive(config), key="morning-probes/"+randomUUID()+".json",
+                bytes=Buffer.from('{"kind":"synthetic_archive_check"}\n');
+              if(!await a.putIfAbsent(key,bytes))throw Error("r2_create_conflict");
+              if(!(await a.read(key)).equals(bytes))throw Error("r2_readback_mismatch");
+            }catch(e){status=allowed.has(e.message)?e.message:"r2_unverified";}
+            console.log(JSON.stringify({kind:"public_r2_readback_only_v1",status,configured,
+              rawOffersArchived:0,providerRequests:0}));
+            if(status!=="verified_r2_write_and_read")process.exitCode=1;
+          })();
+          JS

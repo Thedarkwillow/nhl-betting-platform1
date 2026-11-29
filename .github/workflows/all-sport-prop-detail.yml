@@ -1,0 +1,31 @@
+name: All-sport prop detail safeguards
+on:
+  pull_request:
+    paths: &scope
+      - 'index.html'
+      - 'assets/prop-research-detail.js'
+      - 'assets/independent-player-history.js'
+      - 'scripts/build-nfl-prop-detail.py'
+      - 'scripts/fetch-public-nfl-prop-detail.sh'
+      - 'test/prop-research-detail.test.cjs'
+      - 'test/test_nfl_prop_detail.py'
+      - '.github/workflows/publish.yml'
+      - '.github/workflows/all-sport-prop-detail.yml'
+  push:
+    branches: [main]
+    paths: *scope
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          node --check assets/independent-player-history.js
+          node --test test/prop-research-detail.test.cjs test/independent-player-history.test.cjs
+          python3 -m unittest discover -s test -p test_nfl_prop_detail.py
+          bash -n scripts/fetch-public-nfl-prop-detail.sh

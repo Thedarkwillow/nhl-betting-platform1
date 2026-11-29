@@ -225,7 +225,12 @@
 <div class="rp-scroll"><table hidden data-lines-table><caption>Local line observations</caption><thead><tr><th scope="col">Observed Pacific</th><th scope="col">Threshold</th><th scope="col">Change</th></tr></thead><tbody></tbody></table></div>
 </section>
 <section id="rp-player-history" aria-labelledby="rp-history-heading" class="rp-card">
-<h3 id="rp-history-heading">Player game-log research</h3>
+<h3 id="rp-history-heading">Player and prop research</h3>
+<p>Separate each offered threshold and period. Review the player’s form, the opponent’s defense, workload and matched prices before treating a line as comparable.</p>
+<div class="rp-card">
+<label>NFL receptions period<select data-prop-period><option>Full game</option><option>1st half</option><option>2nd half</option><option>1st quarter</option><option>2nd quarter</option><option>3rd quarter</option><option>4th quarter</option></select></label>
+<button type="button" data-prop-load-nfl>Open NFL receptions and defense</button>
+</div>
 <p>Open a game-log file for NBA, NHL, NFL, CS2, Valorant, Dota 2, League of Legends or Call of Duty. Esports comparisons keep maps, modes and series separate. The file stays in this browser tab and is not uploaded or saved. No live profile or source validation is implied.</p>
 <button type="button" data-history-nfl>Open built-in NFL passing history</button>
 <button type="button" data-history-nfl="receiving">Receiving yards</button>
@@ -254,6 +259,18 @@
 <div class="rp-scroll"><table hidden data-rp-opponent-table><caption>Historical results at the chosen line</caption><thead><tr><th scope="col">Opponent group</th><th scope="col">Records</th><th scope="col">Played</th><th scope="col">Hits</th><th scope="col">Misses</th><th scope="col">Average</th><th scope="col">Hit rate</th></tr></thead><tbody></tbody></table></div>
 <div class="rp-scroll"><table hidden data-rp-context-table><caption>Pregame fields and source clocks</caption><thead><tr><th scope="col">Field</th><th scope="col">Evidence status</th><th scope="col">Reported value</th><th scope="col">Source label</th><th scope="col">Observed UTC</th></tr></thead><tbody></tbody></table></div>
 </details>
+<details class="rp-card" data-prop-detail open><summary>Prop detail and opponent defense</summary>
+<p data-prop-detail-caption aria-live="polite"></p>
+<div class="rp-scroll"><table hidden data-prop-history-splits><caption>Historical splits at the selected line</caption><thead><tr><th scope="col">Split</th><th scope="col">Played</th><th scope="col">Hits</th><th scope="col">Decided</th><th scope="col">Hit rate</th></tr></thead><tbody></tbody></table></div>
+<ol class="rp-prop-chart" data-prop-chart aria-label="Latest ten results at the selected line"></ol>
+<p data-prop-defense-status aria-live="polite"></p>
+<label>Opponent defense<select data-prop-defense-team></select></label>
+<label>Opponent results by position<select data-prop-defense-role><option>All</option><option>QB</option><option>RB</option><option>FB</option><option>WR</option><option>TE</option></select></label><div class="rp-scroll"><table hidden data-prop-defense><caption>Overall and by position · historical defensive allowance</caption><thead><tr><th scope="col">Position</th><th scope="col">Period</th><th scope="col">Games</th><th scope="col">Average</th><th scope="col">Rank</th><th scope="col">Coverage or reference</th></tr></thead><tbody></tbody></table></div><div class="rp-scroll"><table hidden data-prop-allowed><caption>Recent results allowed by the selected defense</caption><thead><tr><th scope="col">Player</th><th scope="col">Role</th><th scope="col">Team</th><th scope="col">Game date</th><th scope="col">Receptions</th><th scope="col">Targets</th><th scope="col">Verified old line</th><th scope="col">Verified old odds</th></tr></thead><tbody></tbody></table></div><h4>Supporting stats</h4><p data-prop-support></p><div class="rp-scroll"><table hidden data-prop-distribution><caption>Overall and red-zone team target share</caption><thead><tr><th scope="col">Player</th><th scope="col">Targets</th><th scope="col">Target share</th><th scope="col">Red-zone targets</th><th scope="col">Red-zone share</th></tr></thead><tbody></tbody></table></div><div class="rp-scroll"><table hidden data-prop-zones><caption>Receiving zones · pass depth and direction (not routes)</caption><thead><tr><th scope="col">Zone</th><th scope="col">Player targets</th><th scope="col">Share of all targets</th><th scope="col">Player catch rate</th><th scope="col">Defense targets faced</th><th scope="col">Defense catch rate allowed</th></tr></thead><tbody></tbody></table></div><h4>Closing lines and price movement</h4><p>Local archives stay in this tab. Exact scope is required, including sport, market, period and esports map or mode when applicable.</p>
+<label>Local quote archive (.json)<input type="file" data-prop-book-file accept=".json,application/json"></label>
+<p data-prop-book-status></p>
+<label>Book<input data-prop-book></label> <label>Variant<input data-prop-variant value="standard"></label>
+<label>Current event ID<input data-prop-book-event></label> <label>Current map/mode segment ID (esports)<input data-prop-book-segment></label>
+<p data-prop-fair></p><div class="rp-scroll"><table hidden data-prop-movement><caption>Observed changes and quotes for the selected side</caption><thead><tr><th scope="col">Observed UTC</th><th scope="col">Book</th><th scope="col">Line</th><th scope="col">Odds</th></tr></thead><tbody></tbody></table></div></details>
 <div class="rp-scroll"><table hidden data-history-windows><caption>Window summary (hit rate excludes pushes, DNP and missing results)</caption><thead><tr><th scope="col">Window</th><th scope="col">Records</th><th scope="col">Hits</th><th scope="col">Misses</th><th scope="col">Pushes</th><th scope="col">DNP</th><th scope="col">Missing</th><th scope="col">Hit rate</th><th scope="col">Mean (played)</th><th scope="col">Mean minus line</th></tr></thead><tbody></tbody></table></div>
 <div class="rp-scroll"><table hidden data-history-games><caption>Latest 30 matching records, Pacific dates</caption><thead><tr><th scope="col">Game date</th><th scope="col">Opponent</th><th scope="col">Venue</th><th scope="col">Map / mode</th><th scope="col">Value</th><th scope="col">Result</th></tr></thead><tbody></tbody></table></div>
 </section>
@@ -1016,6 +1033,7 @@ setInterval(()=>{
 <script src="assets/nfl-independent-coverage.js" defer></script>
 <script defer src="./assets/independent-research.js"></script>
 <script defer src="./assets/independent-live-desk.js"></script>
+<script defer src="./assets/prop-research-detail.js"></script>
 <script defer src="./assets/independent-player-history.js"></script>
 </body></html>
 

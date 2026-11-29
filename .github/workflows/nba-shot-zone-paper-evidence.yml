@@ -1,0 +1,30 @@
+name: NBA shot-zone paper evidence intake
+on:
+  pull_request:
+    paths: ['scripts/nba-shot-zone-paper.cjs','test/nba-shot-zone-paper.test.cjs','.github/workflows/nba-shot-zone-paper-evidence.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/nba-shot-zone-paper.cjs','.github/workflows/nba-shot-zone-paper-evidence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nba-shot-zone-evidence
+  cancel-in-progress: false
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/nba-shot-zone-paper.test.cjs
+      - name: Reconcile official NBA shot logs and retain restricted packet
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/nba-shot-zone-paper.cjs

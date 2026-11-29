@@ -13,6 +13,7 @@ const {hash,dt,MODEL,categories,isSport,frame,grade,organize,fit,evaluate}=requi
 const {values:marketValues,operatorLabel}=require("../src/morning-prop-market-history.cjs");
 const {makeRoleShadow}=require("./morning-nfl-role-shadow.cjs");
 const courtIce=require("./morning-court-ice-role-shadow.cjs");
+const shotPaper=require("./nba-shot-zone-paper.cjs");
 const goaliePaper=require("./morning-goalie-saves-shadow.cjs");
 const sports=["NFL","NHL","NBA"],iso=x=>new Date(dt(x)).toISOString(),now=()=>new Date().toISOString();
 const safeRowList=x=>Array.isArray(x)&&x.length<=25000;
@@ -126,8 +127,8 @@ async function storeFrame(a,base,f,clock){
  await immutable(a,base+"/receipt.json",bytes({kind:"morning_paper_freeze_receipt_v1",digest,readbackAt,rows:f.rows.length}));
  const byMarket={};
  for(const row of f.rows){
-  const m=byMarket[row.market]??={frozen:0,positionShadow:0};
-  m.frozen++;if(row.positionShadow)m.positionShadow++;
+  const m=byMarket[row.market]??={frozen:0,positionShadow:0,shotZoneShadow:0};
+  m.frozen++;if(row.positionShadow)m.positionShadow++;if(row.shotZoneShadow)m.shotZoneShadow++;
  }
  return {status:"immutable_pregame_freeze_verified",frozenRows:f.rows.length,positionShadowRows:f.rows.filter(r=>r.positionShadow).length,
   byMarket,readbackAt,digest,excluded:f.states};
@@ -174,7 +175,15 @@ async function makeFreeze(a,env,clock=now){
     }
    }catch{for(const row of f.rows)delete row.positionShadow;positionStatus="position_archive_or_evidence_unverified";}
    for(const row of f.rows)if(goalieRows.has(row.offerId)&&row.market==="saves")row.positionShadow=goalieRows.get(row.offerId);
-   return {sport,source:s.source,sourceRequests:s.requests,positionStatus,...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
+   let shotZoneStatus;
+   if(sport==="NBA"&&f.rows.some(r=>["points","threePointersMade"].includes(r.market)))try{
+    const packets=await shotPaper.readPackets(a,s.obs),shot=shotPaper.prepare(packets,s.obs);
+    for(const r of f.rows){const x=shot(r);if(x)r.shotZoneShadow=x;}
+    shotZoneStatus=!packets.length?"verified_shot_packet_unavailable_as_of_board":f.rows.some(r=>r.shotZoneShadow)?
+      "shot_zone_shadow_attached":"insufficient_reconciled_shot_matchup_sample";
+   }catch{for(const row of f.rows)delete row.shotZoneShadow;shotZoneStatus="shot_evidence_unverified";}
+   return {sport,source:s.source,sourceRequests:s.requests,positionStatus,...(shotZoneStatus?{shotZoneStatus}:{}),
+    ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));
  return {status:"pregame_freeze_evaluated",date,slot,trigger,results};

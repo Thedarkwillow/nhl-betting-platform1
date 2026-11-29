@@ -127,7 +127,14 @@ function evaluate(rows,prior){
  const paired=k=>compareByGame(shadow.map(r=>({gameId:r.gameId,outcome:r.higherOutcome,benchmark:r[k],
   candidate:r.positionShadow.probability.higher/(r.positionShadow.probability.higher+r.positionShadow.probability.lower)})));
  const positionShadow=shadow.length?{againstIncumbent:paired("originalHigher"),againstHitRate:paired("benchmark"),approved:false}:null;
- if(!prior)return {states,positionShadow,status:"collecting_decided_training_sample"};
+ const shot=trials(rows).filter(r=>r.sport==="NBA"&&["points","threePointersMade"].includes(r.market)&&
+  r.shotZoneShadow?.revision==="nba_box_reconciled_shot_zone_shadow_v1"&&dt(r.shotZoneShadow.knownThrough)<=dt(r.asOf)&&
+  prob(r.shotZoneShadow.probability?.higher)&&prob(r.shotZoneShadow.probability?.lower)&&
+  r.shotZoneShadow.probability.higher+r.shotZoneShadow.probability.lower>0);
+ const shotCompare=k=>compareByGame(shot.map(r=>({gameId:r.gameId,outcome:r.higherOutcome,benchmark:r[k],
+  candidate:r.shotZoneShadow.probability.higher/(r.shotZoneShadow.probability.higher+r.shotZoneShadow.probability.lower)})));
+ const shotZoneShadow=shot.length?{againstIncumbent:shotCompare("originalHigher"),againstHitRate:shotCompare("benchmark"),approved:false}:null;
+ if(!prior)return {states,positionShadow,shotZoneShadow,status:"collecting_decided_training_sample"};
  const after=dt(prior.effectiveAt??prior.fitAt),pastGames=new Set(rows.filter(r=>dt(r.startAt)<=after).map(r=>r.eventId));
  const hold=trials(rows).filter(r=>dt(r.asOf)>after&&!pastGames.has(r.eventId)),dates=new Set(hold.map(r=>r.slate)).size;
  const predictions=hold.map(r=>({...r,corrected:applyPlatt(r.originalHigher,prior.coefficients)}));
@@ -158,7 +165,7 @@ function evaluate(rows,prior){
   tieProbabilityCorrected:false};
  const ample=hold.length>=100&&raw.distinctGames>=30&&dates>=10;
  const improvements=[raw,baseline].every(r=>r.delta.brier<0&&r.delta.logLoss<0&&r.uncertainty.brier?.[1]<0);
- return {states,positionShadow,status:ample?(improvements?"independent_review_required":"holdout_gate_not_met"):"collecting_later_holdout",
+ return {states,positionShadow,shotZoneShadow,status:ample?(improvements?"independent_review_required":"holdout_gate_not_met"):"collecting_later_holdout",
   fitAt:prior.fitAt,training:{decisions:prior.decisions,games:prior.games,slates:prior.slates},holdout:{decisions:hold.length,
    distinctGames:raw.distinctGames,dates,againstRaw:raw,againstHitRate:baseline,reliability,allOutcomes}};
 }

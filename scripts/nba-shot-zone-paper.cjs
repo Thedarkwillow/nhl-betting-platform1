@@ -1,0 +1,202 @@
+"use strict";
+const fs=require("node:fs"),path=require("node:path");
+const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
+const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
+const {scaleMass}=require("../src/morning-prop-market-history.cjs");
+const REV="nba_box_reconciled_shot_zone_shadow_v1";
+const Z=["rim","paint","midrange","corner3","other3"],zVal=[2,2,2,3,3],
+ pilot={id:"0022600297",espnId:"401910046",home:"WAS",away:"ORL",url:"https://www.nba.com/game/orl-vs-was-0022600297/box-score"};
+const dt=Date.parse,clock=()=>new Date().toISOString(),time=x=>typeof x==="string"&&Number.isFinite(dt(x)),
+ digest=x=>/^[a-f0-9]{64}$/.test(x??""),n=x=>Number.isSafeInteger(x)&&x>=0,
+ id=x=>typeof x==="string"&&/^002\d{7}$/.test(x),
+ team=x=>typeof x==="string"&&/^[A-Z]{3}$/.test(x),key=(...x)=>JSON.stringify(x);
+const indexed=(a,f)=>{const m=new Map();for(const x of a){const k=f(x);if(m.has(k))throw Error("duplicate_source_row");m.set(k,x);}return m;};
+function zone(x){
+ if(![x.xLegacy,x.yLegacy,x.shotDistance].every(Number.isFinite)||Math.abs(x.xLegacy)>265||
+  x.yLegacy< -60||x.yLegacy>950||x.shotDistance<0||x.shotDistance>95||![2,3].includes(x.shotValue))return null;
+ if(x.shotValue===3)return Math.abs(x.xLegacy)>=210&&x.yLegacy<=140?"corner3":"other3";
+ return x.shotDistance<=4?"rim":Math.abs(x.xLegacy)<=85&&x.yLegacy<=145?"paint":"midrange";
+}
+const blank=()=>Z.map(()=>[0,0]);
+function parseOfficial(raw){
+ const m=/<script id="__NEXT_DATA__"[^>]*>([^<]+)<\/script>/.exec(raw.toString());
+ if(!m)throw Error("missing_official_box_payload");
+ return JSON.parse(m[1]).props.pageProps;
+}
+function pair(v){
+ if(!v||!team(v.homeTeam?.teamTricode)||!team(v.awayTeam?.teamTricode)||v.homeTeam.teamTricode===v.awayTeam.teamTricode)return null;
+ return [v.homeTeam.teamTricode,v.awayTeam.teamTricode];
+}
+function espnProof(raw,m,g){
+ const d=JSON.parse(raw),c=d.header?.competitions?.[0];
+ if(String(d.header?.id)!==m.espnId||c?.status?.type?.completed!==true||dt(c.date)!==dt(g.gameTimeUTC)||c.competitors?.length!==2)return false;
+ return [[g.homeTeam,"home","WSH"],[g.awayTeam,"away","ORL"]].every(([t,h,abbr])=>
+  c.competitors.some(x=>x.homeAway===h&&x.team.abbreviation===abbr&&Number(x.score)===t.score));
+}
+function reconcile(raw,expected,independent,at){
+ const {game:g,playByPlay:p}=parseOfficial(raw),clubs=pair(g);
+ if(!g||!p||g.gameId!==expected.id||p.gameId!==expected.id||!id(g.gameId)||g.gameStatus!==3||
+   p.source!=="hanaV3"||!Array.isArray(p.actions)||p.actions.length<50||p.actions.length>2500||
+   !clubs||clubs[0]!==expected.home||clubs[1]!==expected.away||!(dt(g.gameTimeUTC)<dt(at)))throw Error("invalid_official_chart_scope");
+ if(expected.espnId){if(!espnProof(independent,expected,g))throw Error("independent_final_disagrees");}
+ else{
+  const d=expected.doc;
+  if(dt(d.startAt)!==dt(g.gameTimeUTC)||!d.rows.every(r=>{
+   const t=r.home?g.homeTeam:g.awayTeam,other=r.home?g.awayTeam:g.homeTeam,
+    b=t.players.find(x=>x.personId===r.playerId);
+   return r.appeared===true&&r.identityVerified===true&&r.officialGameFinalVerified===true&&r.team===t.teamTricode&&
+    r.opponent===other.teamTricode&&r.points===b?.statistics?.points&&r.threePointersMade===b.statistics.threePointersMade;
+  }))throw Error("retained_final_disagrees");
+ }
+ const rows=new Map();
+ for(const [t,v] of [[g.homeTeam,g.awayTeam],[g.awayTeam,g.homeTeam]]){
+  if(!Array.isArray(t.players)||sumPoints(t.players)!==t.score)throw Error("invalid_official_box_totals");
+  for(const a of t.players){
+   const s=a.statistics,minutes=s?.minutes;
+   if(!s||!/^\d{1,2}:[0-5]\d$/.test(minutes)||minutes==="00:00")continue;
+   const stats=[s.fieldGoalsAttempted,s.fieldGoalsMade,s.threePointersAttempted,s.threePointersMade,s.freeThrowsMade,s.points];
+   if(!stats.every(n)||rows.has(a.personId)||!n(a.personId)||a.personId===0)throw Error("invalid_official_player_box");
+   rows.set(a.personId,{playerId:String(a.personId),team:t.teamTricode,opponent:v.teamTricode,
+    zones:blank(),ft:s.freeThrowsMade,points:s.points,threes:s.threePointersMade,expected:stats});
+  }
+ }
+ const actions=new Set();
+ for(const s of p.actions)if(s.isFieldGoal===1){
+  const r=rows.get(s.personId),z=Z.indexOf(zone(s));
+  if(!r||s.teamTricode!==r.team||z<0||!["Made","Missed"].includes(s.shotResult)||!n(s.actionNumber)||actions.has(s.actionNumber))
+   throw Error("invalid_or_duplicate_shot");
+  actions.add(s.actionNumber);r.zones[z][0]++;r.zones[z][1]+=Number(s.shotResult==="Made");
+ }
+ for(const r of rows.values()){
+  const [attempts,made,tpa,tpm,,points]=r.expected;
+  const sum=(start,field)=>r.zones.slice(start).reduce((s,z)=>s+z[field],0);
+  if(sum(0,0)!==attempts||sum(0,1)!==made||sum(3,0)!==tpa||sum(3,1)!==tpm||
+   points!==r.ft+r.zones.reduce((s,z,i)=>s+z[1]*zVal[i],0))throw Error("play_by_play_box_totals_disagree");
+  delete r.expected;
+ }
+ return {eventId:g.gameId,startAt:new Date(dt(g.gameTimeUTC)).toISOString(),home:clubs[0],away:clubs[1],officialDigest:sha(raw),
+  independentDigest:sha(independent),rows:[...rows.values()]};
+}
+function sumPoints(players){return players.reduce((s,p)=>s+(p.statistics?.points??0),0);}
+function validate(p){
+ if(p?.kind!=="nba_box_reconciled_shot_zone_packet_v1"||!time(p.observedAt)||!Array.isArray(p.games)||!p.games.length||p.games.length>200)
+  throw Error("invalid_shot_packet");
+ indexed(p.games,x=>x.eventId);
+ for(const g of p.games){
+  if(!id(g.eventId)||!(dt(g.startAt)<dt(p.observedAt))||!team(g.home)||!team(g.away)||g.home===g.away||
+   !digest(g.officialDigest)||!digest(g.independentDigest)||!Array.isArray(g.rows)||g.rows.length>40||
+   ![g.home,g.away].every(t=>g.rows.filter(r=>r.team===t).length>=5))throw Error("invalid_shot_game");
+  indexed(g.rows,r=>r.playerId);
+  for(const r of g.rows)if(!/^\d{1,12}$/.test(r.playerId)||![[g.home,g.away],[g.away,g.home]].some(([t,o])=>r.team===t&&r.opponent===o)||
+   !n(r.ft)||!n(r.points)||!n(r.threes)||!Array.isArray(r.zones)||r.zones.length!==Z.length||
+   !r.zones.every(a=>a.length===2&&a.every(n)&&a[1]<=a[0])||
+   r.points!==r.ft+r.zones.reduce((s,z,i)=>s+z[1]*zVal[i],0)||r.threes!==r.zones[3][1]+r.zones[4][1])
+   throw Error("invalid_shot_zone_totals");
+ }
+ return p;
+}
+const base=at=>"morning/nba-shot-zone-paper-v1/"+at.slice(0,10);
+async function persist(archive,d,now=clock){
+ validate(d);
+ const b=Buffer.from(JSON.stringify(d)+"\n"),k=base(d.observedAt),digest=sha(b);
+ if(await archive.read(k+"/receipt.json",{missingOk:true}))return {status:"existing_shot_packet_no_overwrite",rawRowsPublished:0,paidRequests:0};
+ await immutable(archive,k+"/"+digest+".json",b);
+ const readbackAt=now();
+ if(!(dt(readbackAt)>=dt(d.observedAt)))throw Error("invalid_shot_readback_clock");
+ await immutable(archive,k+"/receipt.json",Buffer.from(JSON.stringify({kind:"nba_shot_zone_paper_receipt_v1",readbackAt,sha256:digest})+"\n"));
+ return {status:"restricted_shot_packet_readback_verified",games:d.games.length,playerCharts:d.games.reduce((s,g)=>s+g.rows.length,0),
+  attempts:d.games.reduce((s,g)=>s+g.rows.reduce((t,r)=>t+r.zones.reduce((u,z)=>u+z[0],0),0),0),readbackAt,packetSha256:digest,
+  rawRowsPublished:0,paidRequests:0};
+}
+async function readPackets(archive,at){
+ const packets=[];
+ for(let i=0;i<7;i++){
+  const day=new Date(dt(at)-i*86400000).toISOString(),k=base(day),b=await archive.read(k+"/receipt.json",{missingOk:true});
+  if(!b)continue;
+  const r=JSON.parse(b);
+  if(r.kind!=="nba_shot_zone_paper_receipt_v1"||!time(r.readbackAt)||!digest(r.sha256))throw Error("invalid_shot_receipt");
+  if(dt(r.readbackAt)>dt(at))continue;
+  const raw=await archive.read(k+"/"+r.sha256+".json");
+  if(sha(raw)!==r.sha256)throw Error("shot_packet_digest_mismatch");
+  const p=validate(JSON.parse(raw));
+  if(p.observedAt.slice(0,10)!==day.slice(0,10)||dt(p.observedAt)>dt(r.readbackAt))throw Error("shot_packet_receipt_disagrees");
+  packets.push({...p,sha256:r.sha256,readbackAt:r.readbackAt});
+ }
+ return packets;
+}
+function prepare(packets,at){
+ const season=String(Number(at.slice(0,4))-(Number(at.slice(5,7))<8?1:0)).slice(-2);
+ const games=new Map(),conflicts=new Set();
+ for(const p of packets){
+  if(!digest(p.sha256)||!(dt(p.observedAt)<=dt(p.readbackAt)&&dt(p.readbackAt)<=dt(at)))continue;
+  for(const g of p.games){
+   if(g.eventId.slice(3,5)!==season||!(dt(g.startAt)<dt(at))||dt(at)-dt(g.startAt)>60*86400000)continue;
+   const v=games.get(g.eventId);
+   if(v&&key(v.home,v.away,v.startAt,v.rows)!==key(g.home,g.away,g.startAt,g.rows))conflicts.add(g.eventId);
+   else if(!v)games.set(g.eventId,{...g,packet:p.sha256});
+  }
+ }
+ const verified=[...games.values()].filter(g=>!conflicts.has(g.eventId)).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
+ const total=(a,i)=>a.reduce((s,r)=>[s[0]+r.zones[i][0],s[1]+r.zones[i][1]],[0,0]);
+ return o=>{
+  if(o.sport!=="NBA"||o.period!=="full_game"||!["points","threePointersMade"].includes(o.market)||
+   !Number.isFinite(o.line)||!(dt(o.startAt)>dt(at)))return null;
+  const past=verified.filter(g=>Number(g.eventId)!==Number(o.eventId));
+  const own=past.flatMap(g=>g.rows.filter(r=>r.team===o.team&&r.playerId===o.playerId)).slice(0,20);
+  const opp=past.filter(g=>[g.home,g.away].includes(o.opponent)).slice(0,15);
+  const other=past.filter(g=>![g.home,g.away].includes(o.opponent));
+  if(own.length<8||opp.length<5||other.length<20)return null;
+  const seen=opp.flatMap(g=>g.rows.filter(r=>r.opponent===o.opponent&&r.playerId!==o.playerId));
+  const ref=other.flatMap(g=>g.rows.filter(r=>r.playerId!==o.playerId));
+  const chosen=o.market==="points"?[0,1,2,3,4]:[3,4],contexts=[];
+  for(const i of chosen){
+   const [pa,pm]=total(own,i),[oa,om]=total(seen,i),[ra,rm]=total(ref,i);
+   if(pa<10||oa<24||ra<80||rm===0)continue;
+   const rate=rm/ra,allowed=(om+40*rate)/(oa+40),factor=Math.max(.85,Math.min(1.15,allowed/rate));
+   contexts.push({zone:Z[i],i,playerAttempts:pa,playerMakes:pm,opponentAttempts:oa,opponentMakes:om,opponentAllowed:om/oa,
+    referenceAttempts:ra,referenceRate:rate,factor});
+  }
+  if(!contexts.length)return null;
+  const weights=o.market==="points"?zVal:[0,0,0,1,1],origin=own.map(r=>({
+    value:r.zones.reduce((s,z,i)=>s+z[1]*weights[i]*(contexts.find(x=>x.i===i)?.factor??1),o.market==="points"?r.ft:0)
+  }));
+  return {revision:REV,researchOnly:true,approved:false,knownThrough:at,playerGames:own.length,opponentGames:opp.length,
+   referenceGames:other.length,packets:[...new Set(past.map(g=>g.packet))],zones:contexts.map(({i,...x})=>x),
+   probability:scaleMass(origin,o.line,1)};
+ };
+}
+async function fetchBytes(url){
+ const {execFile}=require("node:child_process"),{promisify}=require("node:util");
+ const u=new URL(url);if(u.protocol!=="https:"||!["www.nba.com","site.api.espn.com"].includes(u.hostname))throw Error("source_host");
+ const {stdout}=await promisify(execFile)("curl",["-fsS","--max-time","20","--max-filesize","6500000",url],{encoding:"buffer",maxBuffer:6600000});
+ return stdout;
+}
+function retained(root,at){
+ const dir=path.join(root,"research/pickfinder-public-validation-v1/nba-final-history"),seen=new Set();
+ return fs.readdirSync(dir).filter(x=>/^[a-f0-9]{64}\.json$/.test(x)).flatMap(x=>{
+  const raw=fs.readFileSync(path.join(dir,x));if(sha(raw)!==x.slice(0,-5))return [];
+  const d=JSON.parse(raw),url=d.sourceUrl;
+  const m=/^https:\/\/www\.nba\.com\/game\/([a-z]{3})-vs-([a-z]{3})-(002\d{7})\/box-score$/.exec(url??"");
+  if(!m||d.kind!=="nba_official_web_final_history_v1"||!d.officialFinalClockVerified||dt(d.capturedAt)>dt(at)||
+    !digest(d.scheduleEvidence?.independentResponseSha256)||Number(m[3])!==d.gameId)return [];
+  return [{id:m[3],away:m[1].toUpperCase(),home:m[2].toUpperCase(),url,doc:d,raw}];
+ }).sort((a,b)=>dt(b.doc.startAt)-dt(a.doc.startAt)).filter(x=>!seen.has(x.id)&&seen.add(x.id)).slice(0,8);
+}
+async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT}={}){
+ const t=now();
+ if(await archive.read(base(t)+"/receipt.json",{missingOk:true}))return {status:"existing_shot_packet_no_refetch",sourceRequests:0,paidRequests:0,rawRowsPublished:0};
+ const proof=await fetcher("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event="+pilot.espnId);
+ const targets=[{...pilot,raw:proof},...retained(root,t).filter(x=>x.id!==pilot.id)],games=[];
+ for(let i=0;i<targets.length;i+=3){
+  for(const x of await Promise.allSettled(targets.slice(i,i+3).map(async m=>reconcile(await fetcher(m.url),m,m.raw,now()))))
+   if(x.status==="fulfilled")games.push(x.value);
+ }
+ if(!games.length)throw Error("no_independent_box_reconciled_games");
+ return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games},now),
+  sourceRequests:targets.length+1,gamesRejected:targets.length-games.length};
+}
+if(require.main===module)(async()=>console.log(JSON.stringify(await collect(archiveFrom(process.env)))))().catch(e=>{
+ const message=/^(no_independent_box_reconciled_games|r2_[a-z_]+|invalid_shot_[a-z_]+)$/.test(e.message)?e.message:"shot_intake_unverified";
+ console.error(JSON.stringify({status:message,rawRowsPublished:0,paidRequests:0}));process.exitCode=1;
+});
+module.exports={REV,Z,zone,reconcile,validate,persist,readPackets,prepare,collect};

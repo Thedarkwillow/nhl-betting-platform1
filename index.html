@@ -212,9 +212,12 @@
 <button type="button" data-history-nfl="receiving">Receiving yards</button>
 <button type="button" data-history-nfl="rushing">Rushing yards</button>
 <button type="button" data-history-nfl="kicking">Kicking points</button>
-<p>Built-in data covers archived games with recorded pass attempts, not every possible appearance. Archive observation time is used as evidence it was available, not the exact final whistle. Source: <a href="https://github.com/nflverse/nflverse-data">nflverse</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+<p>Each market includes archived games with a recorded opportunity for that statistic. Archive observation time is used as evidence it was available, not the exact final whistle. Source: <a href="https://github.com/nflverse/nflverse-data">nflverse</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 <label>Independent player history (.json)<input type="file" accept=".json,application/json"></label>
 <p><a href="https://github.com/Thedarkwillow/nhl-betting-platform1/blob/main/docs/INDEPENDENT_PLAYER_HISTORY_FORMAT.md" rel="noopener">See the game-log file format</a></p>
+<label>Open a frozen NFL prop file (.json)<input type="file" data-frozen-file accept=".json,application/json"></label>
+<label hidden data-frozen-picker>Frozen prop<select data-frozen-select></select></label>
+<p data-frozen-status aria-live="polite"></p>
 <p data-history-status aria-live="polite">No local file selected.</p>
 <form hidden>
 <label>Player, statistic and period<select name="scope"></select></label>
@@ -986,3 +989,4 @@ setInterval(()=>{
 <script defer src="./assets/independent-research.js"></script>
 <script defer src="./assets/independent-player-history.js"></script>
 </body></html>
+

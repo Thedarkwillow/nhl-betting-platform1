@@ -6,9 +6,10 @@ on:
       - 'scripts/replay-nfl-partner-history.cjs'
       - 'scripts/replay-current-prop-name-team.cjs'
       - 'test/replay-nfl-partner-history.test.cjs'
+      - 'assets/current-prop-research.js'
   push:
     branches: [main]
-    paths: ['.github/workflows/nfl-partner-history-replay.yml', 'scripts/replay-nfl-partner-history.cjs', 'scripts/replay-current-prop-name-team.cjs']
+    paths: ['.github/workflows/nfl-partner-history-replay.yml', 'scripts/replay-nfl-partner-history.cjs', 'scripts/replay-current-prop-name-team.cjs', 'assets/current-prop-research.js']
   workflow_dispatch:
 permissions:
   contents: read

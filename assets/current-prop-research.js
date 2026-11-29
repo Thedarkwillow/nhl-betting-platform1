@@ -109,8 +109,16 @@ const identityKey=(sport,x,team=false)=>{
 const jersey=x=>/^(?:0|00|[1-9][0-9]?)$/.test(String(x))?String(x):null;
 const position=(sport,x)=>{
  const n=identityKey(sport,x,true);
- return ({NFL:{hb:"rb"},NHL:{leftwing:"lw",rightwing:"rw",center:"c",goalie:"g",defense:"d"}})[sport]?.[n]??n;
+ return ({NFL:{hb:"rb"},NHL:{leftwing:"lw",rightwing:"rw",center:"c",goalie:"g",defense:"d",l:"lw",r:"rw",forward:"f"}})[sport]?.[n]??n;
 };
+function matchingPosition(sport,a,b){
+ const one=position(sport,a),two=position(sport,b);
+ if(!one||!two)return false;
+ // The league roster records C/L/R while the partner may say only F.
+ // This confirms a compatible category, not an exact line or ice-time role.
+ const forwards=new Set(["c","lw","rw"]);
+ return one===two||sport==="NHL"&&(one==="f"&&forwards.has(two)||two==="f"&&forwards.has(one));
+}
 const wantsIdentity=o=>o?.identityMatch==="name_team"||!id(o?.playerId)||!id(o?.eventId);
 function identityIndex(inputs,at){
  if(inputs==null)return new Map();
@@ -158,7 +166,7 @@ function resolveIdentity(o,index){
   const rows=list(roster.get(key(own.code,name)));
   const candidates=rows.filter(p=>
     (o.jersey==null||jersey(o.jersey)!==null&&(p.jersey==null||jersey(o.jersey)===jersey(p.jersey)))&&
-    (o.position==null||position(o.sport,o.position)!==""&&(!p.position||position(o.sport,o.position)===position(o.sport,p.position))));
+    (o.position==null||position(o.sport,o.position)!==""&&(!p.position||matchingPosition(o.sport,o.position,p.position))));
   // Do not use a supplied canonical ID or an expected position to resolve
   // conflicting current roster claims from two different snapshots.
   const sig=key(own.code,opp.code,rows.map(p=>key(p.playerId,jersey(p.jersey),position(o.sport,p.position))).sort());
@@ -176,7 +184,7 @@ function resolveIdentity(o,index){
   return {status:"identity_roster_evidence_conflict"};
  const player=playerRows[0];
  const jerseyMatched=o.jersey!=null&&jersey(o.jersey)===jersey(player.jersey);
- const positionMatched=o.position!=null&&position(o.sport,o.position)===position(o.sport,player.position);
+ const positionMatched=o.position!=null&&matchingPosition(o.sport,o.position,player.position);
  if(id(o.playerId)&&o.playerId!==playerId)return {status:"identity_supplied_player_conflict"};
  return {offer:{...o,playerId,eventId:ev.eventId,team:own.code,opponent:opp.code},
   evidence:{method:ESP.has(o.sport)?"exact_handle_match_roster":jerseyMatched&&positionMatched?

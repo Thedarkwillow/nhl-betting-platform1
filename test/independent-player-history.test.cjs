@@ -54,3 +54,33 @@ test('twenty-game mean uses only played results and the frozen cutoff excludes t
  a.equal(calc([input[2]]).averages.at(-1).mean,null);
  a.throws(()=>parse({...packet([input[0]]),source:'Outlier.bet'}));
 });
+const {matchup,parseContext,contextAt}=require('../assets/independent-player-history.js');
+test('opponent comparison uses the same threshold and excludes unknown and late observations',()=>{
+ const h=parse(packet([row(1,{value:26}),row(2,{opponent:'BBB',value:21}),row(3,{opponent:'unknown'}),
+  row(6,{value:30}),row(4,{value:24}),row(5,{opponent:'BBB',status:'dnp',value:null})]));
+ const r=matchup(h.rows,{scope:scopeKey(row(1)),line:24,side:'higher',before:'2026-11-06T23:00:00Z',strictBefore:true},'AAA');
+ a.deepEqual(r.map(x=>[x.records,x.played,x.hit,x.miss,x.average]),[[2,2,1,0,25],[2,1,0,1,21]]);
+ a.equal(r[0].rate,1);
+});
+const fact=(o={})=>({key:'minutes',value:'31',source:'Local team report',observedAt:'2026-11-28T14:00:00Z',availableAt:'2026-11-28T14:10:00Z',...o});
+const event=(o={})=>({sport:'NBA',market:'Points',period:'Full game',playerId:'1',eventId:'nba-1',team:'BBB',opponent:'AAA',
+ startAt:'2026-11-29T01:00:00Z',facts:[fact()],...o});
+const context=(...rows)=>parseContext({kind:'independent_local_pregame_context_v1',rows});
+test('pregame context does not display stale or late values or claim imported source verification',()=>{
+ const [x]=context(event());
+ for(const [t,opts,status] of [
+  ['2026-11-28T14:10:00Z',{frozen:true},'Not available at cutoff'],
+  ['2026-11-28T14:10:01Z',{frozen:true},'Current at cutoff · unverified import'],
+  ['2026-11-28T20:01:00Z',{},'Stale'],['2026-11-29T01:00:00Z',{},'Event started']]){
+  const v=contextAt(x,'NBA',t,opts).find(x=>x.label==='Expected minutes');
+  a.equal(v.status,status);a.equal(v.value,status.startsWith('Current')?'31':null);
+ }
+ a.equal(contextAt(x,'NBA','2026-11-28T14:11:00Z')[0].status,'Missing');
+});
+test('pregame intake refuses duplicated, wrong-title, and impossible scopes',()=>{
+ a.throws(()=>context(event(),event()),/Duplicate/);
+ for(const bad of [event({facts:[fact({key:'goalie'})]}),event({facts:[fact({source:'Outlier.bet'})]}),
+  event({facts:[fact({availableAt:'2026-11-29T01:00:00Z'})]}),event({sport:'COD'})])a.throws(()=>context(bad));
+ const cod=event({sport:'COD',facts:[fact({key:'mapMode',value:'Raid / Hardpoint'})],segment:seg('map','map-1','Raid','Hardpoint')});
+ a.notEqual(context(cod)[0].scope,context({...cod,segment:seg('map','map-1','Raid','Search and Destroy')})[0].scope);
+});

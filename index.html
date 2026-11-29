@@ -226,6 +226,15 @@
 <label>Season<select name="season"></select></label><label>Opponent<select name="opponent"></select></label>
 <label>Venue<select name="venue"></select></label><button type="submit">Calculate historical splits</button>
 </form>
+<details class="rp-card" open><summary>Player matchup and pregame context</summary>
+<p>Choose an opponent above to compare the player against that opponent and all other known opponents. This is player history, not an opponent defense ranking. Pregame facts can be opened locally and are not uploaded, saved, or verified by this page.</p>
+<p><a href="https://github.com/Thedarkwillow/nhl-betting-platform1/blob/main/docs/INDEPENDENT_PREGAME_CONTEXT_FORMAT.md" rel="noopener">See the pregame file format</a></p>
+<label>Pregame context file (.json)<input type="file" data-rp-context-file accept=".json,application/json"></label>
+<label>Matchup event<select data-rp-context-event disabled></select></label>
+<p data-rp-context-status aria-live="polite">No pregame context file loaded. Automated availability is not connected to this view.</p>
+<div class="rp-scroll"><table hidden data-rp-opponent-table><caption>Historical results at the chosen line</caption><thead><tr><th scope="col">Opponent group</th><th scope="col">Records</th><th scope="col">Played</th><th scope="col">Hits</th><th scope="col">Misses</th><th scope="col">Average</th><th scope="col">Hit rate</th></tr></thead><tbody></tbody></table></div>
+<div class="rp-scroll"><table hidden data-rp-context-table><caption>Pregame fields and source clocks</caption><thead><tr><th scope="col">Field</th><th scope="col">Evidence status</th><th scope="col">Reported value</th><th scope="col">Source label</th><th scope="col">Observed UTC</th></tr></thead><tbody></tbody></table></div>
+</details>
 <div class="rp-scroll"><table hidden data-history-windows><caption>Window summary (hit rate excludes pushes, DNP and missing results)</caption><thead><tr><th scope="col">Window</th><th scope="col">Records</th><th scope="col">Hits</th><th scope="col">Misses</th><th scope="col">Pushes</th><th scope="col">DNP</th><th scope="col">Missing</th><th scope="col">Hit rate</th><th scope="col">Mean (played)</th><th scope="col">Mean minus line</th></tr></thead><tbody></tbody></table></div>
 <div class="rp-scroll"><table hidden data-history-games><caption>Latest 30 matching records, Pacific dates</caption><thead><tr><th scope="col">Game date</th><th scope="col">Opponent</th><th scope="col">Venue</th><th scope="col">Map / mode</th><th scope="col">Value</th><th scope="col">Result</th></tr></thead><tbody></tbody></table></div>
 </section>

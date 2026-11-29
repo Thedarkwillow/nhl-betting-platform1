@@ -70,13 +70,66 @@ function summarize(rows,{scope,line,side,season='',opponent='',venue='',before=n
  return {windows:[5,10,15,20].map(n=>({n,...aggregate(labels.slice(0,n))})),all:aggregate(labels),averages,
   streak:streak?{kind:labels[0],count:streak}:null,rows:sorted.map((x,i)=>({...x,result:labels[i]}))};
 }
-const api={parse,scopeKey,summarize};
+const contextFields={
+ NBA:{availability:['Availability',6],minutes:['Expected minutes',6],rotation:['Rotation or lineup role',6],defense:['Defensive matchup',24]},
+ NHL:{availability:['Availability',6],line:['Line or linemates',6],powerPlay:['Power-play role',6],goalie:['Opposing starter',6],shotOpportunity:['Shot opportunity',24]},
+ NFL:{availability:['Availability or inactives',6],routes:['Route workload',24],snaps:['Snap workload',24],targets:['Target workload',24],kicking:['Kicking workload',24],opponentTendency:['Opponent tendency',24]},
+ esports:{roster:['Roster status',6],mapMode:['Map or mode evidence',6],role:['Role or assignment',24]}
+};
+const fieldsFor=sport=>contextFields[TRADITIONAL.includes(sport)?sport:'esports'];
+function parseContext(doc){
+ if(doc?.kind!=='independent_local_pregame_context_v1'||!Array.isArray(doc.rows)||!doc.rows.length||doc.rows.length>500)
+  throw Error('Use a pregame context file in the documented format.');
+ const seen=new Set();
+ return doc.rows.map(x=>{
+  if(!x||![...TRADITIONAL,...ESPORTS].includes(x.sport)||typeof x.playerId!=='string'||!ID.test(x.playerId)||
+   typeof x.eventId!=='string'||!ID.test(x.eventId)||!TEXT(x.market)||!TEXT(x.period)||!TEXT(x.team)||!TEXT(x.opponent)||x.team===x.opponent||
+   !Number.isFinite(at(x.startAt))||!Array.isArray(x.facts)||!x.facts.length||x.facts.length>20)throw Error('Invalid exact event or player scope.');
+  const segment=parseSegment(x),scope=scopeKey({...x,segment}),key=JSON.stringify([scope,x.eventId,segment?.id]);
+  if(seen.has(key))throw Error('Duplicate pregame event and player scope.');seen.add(key);
+  const fields=fieldsFor(x.sport),factKeys=new Set();
+  const facts=x.facts.map(f=>{
+   if(!f||typeof f.key!=='string'||!Object.hasOwn(fields,f.key)||factKeys.has(f.key)||!TEXT(f.source)||
+    /pick\s*finder|\boutlier(?:\.bet)?\b/i.test(f.source)||!TEXT(f.value)||!Number.isFinite(at(f.observedAt))||
+    !Number.isFinite(at(f.availableAt))||at(f.observedAt)>at(f.availableAt)||at(f.availableAt)>=at(x.startAt))
+    throw Error('Invalid pregame context field, source or evidence clock.');
+   if(f.key==='minutes'&&(!/^\d{1,2}(?:\.\d{1,2})?$/.test(f.value)||Number(f.value)>70))
+    throw Error('Expected minutes must be a numeric estimate between 0 and 70.');
+   factKeys.add(f.key);return {key:f.key,source:f.source,value:f.value,observedAt:f.observedAt,availableAt:f.availableAt};
+  });
+  return {sport:x.sport,scope,eventId:x.eventId,segment,team:x.team,opponent:x.opponent,startAt:x.startAt,facts};
+ });
+}
+function contextAt(event,sport,before,{frozen=false}={}){
+ const asOf=at(before);
+ const byKey=new Map((event?.facts??[]).map(f=>[f.key,f]));
+ return Object.entries(fieldsFor(sport)).map(([key,[label,hours]])=>{
+  const f=byKey.get(key),missing={label,status:'Missing',value:null};
+  if(!f)return missing;
+  if(!Number.isFinite(asOf))return {...missing,status:'Unknown cutoff'};
+  if(asOf>=at(event.startAt))return {...missing,status:'Event started'};
+  if(at(f.availableAt)>asOf||(frozen&&at(f.availableAt)===asOf))return {...missing,status:'Not available at cutoff'};
+  if(asOf-at(f.observedAt)>hours*3600000)return {...missing,status:'Stale'};
+  return {label,status:'Current at cutoff · unverified import',value:f.value,source:f.source,observedAt:f.observedAt};
+ });
+}
+function matchup(rows,config,opponent){
+ if(!opponent)return [];
+ const sample=summarize(rows,{...config,opponent:'',venue:config.venue??''}).rows;
+ const aggregate=(label,a)=>{
+  const played=a.filter(x=>x.status==='played'),hit=a.filter(x=>x.result==='hit').length,miss=a.filter(x=>x.result==='miss').length;
+  return {label,records:a.length,played:played.length,hit,miss,rate:hit+miss?hit/(hit+miss):null,
+   average:played.length?played.reduce((n,x)=>n+x.value,0)/played.length:null};
+ };
+ return [aggregate('Against '+opponent,sample.filter(x=>x.opponent===opponent)),aggregate('Other known opponents',sample.filter(x=>x.opponent!==opponent&&!/^unknown$|^n\/a$|^—$/i.test(x.opponent)))];
+}
+const api={parse,scopeKey,summarize,matchup,parseContext,contextAt};
 if(typeof module==='object'&&module.exports)module.exports=api;
 const d=root?.document,box=d?.getElementById('rp-player-history');
 if(!box)return;
 const get=x=>box.querySelector(x),notice=get('[data-history-status]'),form=get('form'),file=get('input[type=file]'),select=form.elements.scope;
 const filters=['season','opponent','venue'];
-let doc=null,frozenCutoff=null;
+let doc=null,frozenCutoff=null,contextRows=[],contextRequest=0;
 function options(element,entries,first){
  const opt=(value,label)=>{const x=d.createElement('option');x.value=value;x.textContent=label;return x;};
  element.replaceChildren(...(first?[opt('',first)]:[]),...entries.map(([v,l])=>opt(v,l)));
@@ -95,28 +148,63 @@ const setRows=(table,values)=>{
  }
  table.hidden=values.length===0;
 };
+const contextFile=get('[data-rp-context-file]'),contextStatus=get('[data-rp-context-status]'),contextPick=get('[data-rp-context-event]'),
+ contextTable=get('[data-rp-context-table]'),matchupTable=get('[data-rp-opponent-table]');
+function clearTables(){for(const table of [windows,games,contextTable,matchupTable])setRows(table,[]);}
+function matchupUI(config){
+ const [sport]=JSON.parse(select.value),old=contextPick.value;
+ const frozenOffer=frozenCutoff?trial?.rows[Number(offers.value)]:null;
+ const found=contextRows.filter(x=>x.scope===select.value&&(!frozenOffer||
+  (x.team===frozenOffer.team&&x.opponent===frozenOffer.opponent&&at(x.startAt)===at(frozenOffer.startAt))));
+ const eligible=frozenOffer&&found.length!==1?[]:found;
+ const key=x=>JSON.stringify([x.eventId,x.segment?.id??null]);
+ options(contextPick,eligible.map(x=>[key(x),x.team+' vs '+x.opponent+' · '+x.startAt]),'No context event selected');
+ if(eligible.some(x=>key(x)===old))contextPick.value=old;
+ else if(eligible.length===1)contextPick.value=key(eligible[0]);
+ contextPick.disabled=eligible.length===0;
+ const ev=eligible.find(x=>key(x)===contextPick.value);
+ const opp=frozenOffer?.opponent||ev?.opponent||config.opponent;
+ setRows(matchupTable,matchup(doc.rows,config,opp).map(x=>[x.label,x.records,x.played,x.hit,x.miss,
+  x.average==null?'—':x.average.toFixed(2),x.rate==null?'—':(100*x.rate).toFixed(1)+'%']));
+ setRows(contextTable,contextAt(ev,sport,config.before,{frozen:config.strictBefore}).map(x=>[x.label,x.status,x.value??'—',x.source??'—',x.observedAt??'—']));
+}
+contextFile.addEventListener('change',async()=>{
+ const token=++contextRequest;contextRows=[];
+ try{
+  const f=contextFile.files[0];if(!f||f.size>MAX_BYTES)throw Error('Choose a pregame context JSON file under 2 MB.');
+  const data=parseContext(JSON.parse(await f.text()));
+  if(token!==contextRequest)return;
+  contextRows=data;contextStatus.textContent=data.length+' local event/player scopes loaded. Source labels are not independently verified.';
+ }catch(e){if(token!==contextRequest)return;contextStatus.textContent=e.message;}
+ render();
+});
+contextPick.addEventListener('change',render);
 const when=new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'America/Los_Angeles'});
 function render(){
  if(!doc)return;
  try{
   const line=form.elements.line.value.trim();
   if(!line)throw Error('Enter a threshold.');
-  const r=summarize(doc.rows,{scope:select.value,line:Number(line),side:form.elements.side.value,
-   ...(frozenCutoff?{before:frozenCutoff,strictBefore:true}:{}),
-   ...Object.fromEntries(filters.map(k=>[k,form.elements[k].value]))});
+  const config={scope:select.value,line:Number(line),side:form.elements.side.value,
+   before:frozenCutoff||new Date().toISOString(),strictBefore:!!frozenCutoff,
+   ...Object.fromEntries(filters.map(k=>[k,form.elements[k].value]))};
+  const r=summarize(doc.rows,config);
+  matchupUI(config);
   setRows(windows,[...r.windows.map(x=>['L'+x.n,x,r.averages.find(a=>a.n===x.n)]),['All matching',r.all]].map(([n,x,avg])=>[n,x.records,x.hit,x.miss,x.push,x.dnp,x.missing,x.rate===null?'—':(x.rate*100).toFixed(1)+'%',avg?.mean==null?'—':avg.mean.toFixed(2)+' ('+avg.played+')',avg?.difference==null?'—':avg.difference.toFixed(2)]));
   setRows(games,r.rows.slice(0,30).map(x=>[when.format(new Date(x.eventAt)),x.opponent,x.venue,x.segment?.kind==='series'?'Series':x.segment?.mode?x.segment.name+' / '+x.segment.mode:x.segment?.name??'—',x.value??'—',x.result]));
   notice.textContent=(doc.source==='nflverse · 2026 archived games'?'Historical source · ':'Local file · ')+doc.source+' · '+r.all.records+' matching records'+(r.streak?' · '+r.streak.count+' consecutive '+r.streak.kind+(r.streak.count===1?'':'s'):'')+(frozenCutoff?' · available before '+frozenCutoff:'')+'. '+(doc.scopeNote||'Historical counts, not a projection.');
- }catch(e){setRows(windows,[]);setRows(games,[]);notice.textContent=e.message;}
+ }catch(e){clearTables();notice.textContent=e.message;}
 }
 let selection=0;
-function openPacket(packet,step){
+function openPacket(packet,step,initialScope=null){
  const result=parse(packet);
  if(step!==selection)return;
  doc=result;
  doc.scopeNote=packet.sourceDigest&&typeof packet.scope==='string'?packet.scope:'';
  const labels=new Map(doc.rows.map(x=>[scopeKey(x),x.sport+' · '+x.player+' ('+x.playerId+') · '+x.market+' · '+x.period+(x.segment?' · '+x.segment.kind+(x.segment.name?' '+x.segment.name:'')+(x.segment.mode?' / '+x.segment.mode:''):'')]));
- options(select,[...labels]);available();form.hidden=false;render();
+ options(select,[...labels]);
+ if(initialScope)select.value=initialScope;
+ select.disabled=!!initialScope;available();form.hidden=false;render();
 }
 const nflMarkets={passing:'Passing yards',receiving:'Receiving yards',rushing:'Rushing yards',kicking:'Kicking points'};
 const frozenFile=get('[data-frozen-file]'),picker=get('[data-frozen-picker]'),offers=get('[data-frozen-select]'),detail=get('[data-frozen-status]');
@@ -126,7 +214,7 @@ async function openMarket(market,offer=null){
  if(!Object.hasOwn(nflMarkets,market))return;
  const step=++selection;
  frozenCutoff=offer?trial.clock:null;
- doc=null;form.hidden=true;setRows(windows,[]);setRows(games,[]);
+ doc=null;form.hidden=true;clearTables();
  notice.textContent='Loading the published NFL history…';
  try{
   const r=await root.fetch('./data/independent-nfl-'+market+'-history.json',{cache:'no-cache'});
@@ -141,7 +229,7 @@ async function openMarket(market,offer=null){
    const key=scopeKey({sport:'NFL',playerId:offer.playerId,market:nflMarkets[market],period:'Full game'});
    if(!packet.rows.some(x=>scopeKey(x)===key))throw Error('No qualifying game history for this player.');
    form.elements.line.value=String(offer.line);form.elements.side.value=offer.side.toLowerCase();
-   openPacket(packet,step);select.value=key;available();render();
+   openPacket(packet,step,key);
   }else openPacket(packet,step);
  }catch(e){if(step===selection)notice.textContent=e.message;}
 }
@@ -157,7 +245,7 @@ offers.addEventListener('change',showOffer);
 frozenFile.addEventListener('change',async()=>{
  const step=++selection;
  const chosen=frozenFile.files[0];picker.hidden=true;trial=null;frozenCutoff=null;detail.textContent='';
- doc=null;form.hidden=true;setRows(windows,[]);setRows(games,[]);notice.textContent='';
+ doc=null;form.hidden=true;clearTables();notice.textContent='';
  try{
   if(!chosen||chosen.size>MAX_BYTES)throw Error('Choose a frozen file under 2 MB.');
   const x=JSON.parse(await chosen.text());
@@ -174,7 +262,7 @@ frozenFile.addEventListener('change',async()=>{
 file.addEventListener('change',async()=>{
  clearTrial();
  const step=++selection;
- doc=null;form.hidden=true;setRows(windows,[]);setRows(games,[]);
+ doc=null;form.hidden=true;clearTables();
  try{
   const f=file.files[0];
   if(!f||f.size>MAX_BYTES)throw Error('Choose a JSON file under 2 MB.');

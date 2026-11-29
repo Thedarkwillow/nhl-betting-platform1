@@ -416,6 +416,7 @@ function selected(){
   ...p.bySeason.map(x=>summarize(x.season,x))]);
 }
 picker.addEventListener("change",selected);
+q("[data-current-esports-history]")?.addEventListener("change",()=>{if(file.files.length)file.dispatchEvent(new Event("change"));});
 file.addEventListener("change",async()=>{
  const ticket=++revision;result=null;picker.replaceChildren();picker.disabled=true;selected();render(compare,[]);
  try{
@@ -436,6 +437,42 @@ file.addEventListener("change",async()=>{
   const includeNFL=q("[data-current-nfl]").checked&&parsed.kind==="current_prop_research_inputs_v1";
   const nativeOffers=includeNFL?prepareIdentities(parsed,asOf).map(r=>r.offer).filter(usesNativeNFL):[];
   const markets=[...new Set(nativeOffers.map(o=>o.market))], missingNFL=[];
+  const native=root.CurrentPropNativeHistory, missingHistory=[];
+  if(native&&parsed.kind==="current_prop_research_inputs_v1"){
+   const offers=prepareIdentities(parsed,asOf).map(r=>r.offer).filter(Boolean);
+   const sports=[...new Set(offers.map(o=>o.sport))].filter(s=>s==="NBA"||s==="NHL"||native.esports.has(s));
+   const esFile=q("[data-current-esports-history]")?.files?.[0];
+   const pack=esFile?(async()=>{
+    if(esFile.size>32e6)throw Error("Esports history file exceeds 32 MB.");
+    const d=JSON.parse(await esFile.text());
+    if(d?.kind!=="current_prop_esports_history_bundle_v1"||!Array.isArray(d.packets)||d.packets.length>5||
+      new Set(d.packets.map(p=>p?.sport)).size!==d.packets.length||!d.packets.every(p=>native.esports.has(p?.sport)))
+     throw Error("Invalid esports history bundle.");
+    return d.packets;
+   })():Promise.resolve([]);
+   // Attach public official archives plus optional authorized local packets.
+   // The uploaded offer and esports files never leave this browser.
+   await Promise.all(sports.map(async sport=>{
+    try{
+     let d;
+     if(native.esports.has(sport)){
+      d=(await pack).find(p=>p.sport===sport);
+      if(!d){missingHistory.push(sport+" exact map/mode history");return;}
+     }else{
+      const r=await root.fetch("./data/current-prop-native-"+sport.toLowerCase()+".json",{cache:"no-cache"});
+      if(!r.ok)throw Error();
+      d=await r.json();
+     }
+     const attached=native.terms(d,sport,offers);
+     if(attached.length)parsed.history=[...list(parsed.history),...attached];
+     else missingHistory.push(sport+" exact native history");
+    }catch{missingHistory.push(sport+" history");}
+   }));
+   // A malformed unused bundle must neither cause an unhandled rejection nor
+   // affect the exact-scope results from other data files.
+   await pack.catch(()=>{});
+  }
+  if(ticket!==revision)return;
   await Promise.all(markets.map(async market=>{
    try{
     const response=await root.fetch("./data/current-prop-nfl-"+market+".json",{cache:"no-cache"});
@@ -457,7 +494,7 @@ file.addEventListener("change",async()=>{
   });
   picker.disabled=!result.rows.length;
   state.textContent=result.rows.length+" supplied offers · "+result.rows.filter(r=>r.status==="historical_context_only").length+
-   " with exact history · "+result.rows.filter(r=>r.identityEvidence).length+" research-only roster matches · "+result.crossApp.length+" comparable app pairs. Local inputs are not independently authenticated by this page. "+(markets.length?"Published NFL history is opportunity-conditioned. Opponent fallback pools the market cohort, not the player position. ":"")+(missingNFL.length?"Native data unavailable for "+missingNFL.sort().join(", ")+". ":"")+(identityContextUnavailable?"Published roster evidence could not be loaded.":"");
+   " with exact history · "+result.rows.filter(r=>r.identityEvidence).length+" research-only roster matches · "+result.crossApp.length+" comparable app pairs. Local inputs are not independently authenticated by this page. "+(markets.length?"Published NFL history is opportunity-conditioned. Opponent fallback pools the market cohort, not the player position. ":"")+(missingNFL.length?"Native data unavailable for "+missingNFL.sort().join(", ")+". ":"")+(missingHistory.length?"Native or local history unavailable for "+missingHistory.sort().join(", ")+". ":"")+(identityContextUnavailable?"Published roster evidence could not be loaded.":"");
   render(compare,result.crossApp.map(r=>[r.player,r.market,r.period,r.side,r.prizePicks,r.underdog]));
   selected();
  }catch(e){if(ticket===revision)state.textContent=e instanceof SyntaxError?"The file is not valid JSON.":e.message;}

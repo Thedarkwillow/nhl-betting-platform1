@@ -8,8 +8,8 @@ Target the four fully completed league seasons as of November 29, 2026. NBA and 
 | --- | --- | ---: | ---: |
 | NBA | 2022–23 | 1,230 | 25,818 |
 | NBA | 2023–24 | 1,230 | 26,283 |
-| NBA | 2024–25 | 1,225 | 26,088 |
-| NBA | 2025–26 | 1,225 | 26,467 |
+| NBA | 2024–25 | 1,230 | 26,206 |
+| NBA | 2025–26 | 1,230 | 26,568 |
 | NHL | 2022–23 | 1,312 | 49,993 |
 | NHL | 2023–24 | 1,312 | 50,018 |
 | NHL | 2024–25 | 1,312 | 49,988 |
@@ -19,7 +19,7 @@ Target the four fully completed league seasons as of November 29, 2026. NBA and 
 | NFL | 2024 | 272 | 18,112 |
 | NFL | 2025 | 272 | 18,522 |
 
-NBA and NHL [mirror evidence](../data/four-completed-season-stat-mirrors.json) lists source URLs, observed SHA-256 and per-stat fields. It is a structured mirror validation, not a primary-source final or blanket redistribution grant. NBA validates native team/opponent, date and player-game IDs, explicit playing time and standard per-game statistics. Ten NBA games did not qualify in the 2024–25 and 2025–26 slices. NHL validates positive ice time, game-type IDs, two teams and native player IDs, with separate skater and goalie fields. An unused backup or missing field is not zero. The reproducible importer can keep fetched source files in a local cache using `--cache`; row-level mirror files are not republished. Verify the reviewed digest before reusing a downloaded file. Add NHL period/line/PP features and NBA lineup or shot detail only from separately verified sources.
+NBA and NHL [mirror evidence](../data/four-completed-season-stat-mirrors.json) lists source URLs, observed SHA-256 and per-stat fields. It is a structured mirror validation, not a primary-source final or blanket redistribution grant. NBA validates native team/opponent, date and player-game IDs, explicit playing time and standard per-game statistics. The original audit excluded ten NBA neutral-site games. The [neutral-site supplement](../data/four-season-nba-neutral-evidence.json) recovered all ten and 219 appearances using ESPN's explicit neutral-site flag, final status and exact team point totals. Those games never enter a home/away split. NHL validates positive ice time, game-type IDs, two teams and native player IDs, with separate skater and goalie fields. An unused backup or missing field is not zero. The reproducible importer can keep fetched source files in a local cache using `--cache`; row-level mirror files are not republished. Verify the reviewed digest before reusing a downloaded file. Add NHL period/line/PP features and NBA lineup or shot detail only from separately verified sources.
 
 NFL archives the 17 explicitly mapped player-stat fields and weekly GSIS/ESPN identities from the existing attributed nflverse-backed collector. The four completed seasons also have archived game-level moneyline, spread and total fields with both sides for 1,087 finals. These fields do not establish which book quoted them, their quote time, closing status, or any player prop. The project does not publish those odds rows in this change. No original native fantasy lines are reconstructed from box scores, game-odds fields, screenshots, or retrospective thresholds.
 

@@ -1,0 +1,67 @@
+{
+  "kind": "four_season_nba_neutral_game_supplement_v1",
+  "years": {
+    "2023": {
+      "baseGames": 1230,
+      "basePlayerAppearances": 25818,
+      "verifiedNeutralGames": 0,
+      "verifiedNeutralPlayerAppearances": 0
+    },
+    "2024": {
+      "baseGames": 1230,
+      "basePlayerAppearances": 26283,
+      "verifiedNeutralGames": 0,
+      "verifiedNeutralPlayerAppearances": 0
+    },
+    "2025": {
+      "baseGames": 1225,
+      "basePlayerAppearances": 26088,
+      "verifiedNeutralGames": 5,
+      "verifiedNeutralPlayerAppearances": 118
+    },
+    "2026": {
+      "baseGames": 1225,
+      "basePlayerAppearances": 26467,
+      "verifiedNeutralGames": 5,
+      "verifiedNeutralPlayerAppearances": 101
+    }
+  },
+  "scoreboards": {
+    "2024-11-02": {
+      "status": "read",
+      "sha256": "3cca67778cc074a5b1c053dcd2f28452043fda14ac4d5a3c5a88e17c9bf12ecb"
+    },
+    "2024-12-14": {
+      "status": "read",
+      "sha256": "b5f0016437b187f43dd9554e976bfbe9225924972a5f3c3232db0e8d4c8d171a"
+    },
+    "2025-01-23": {
+      "status": "read",
+      "sha256": "e351210e08d50033aa32e4a038c4831f3d41252e28814eaa8c99ba1ffc1f1957"
+    },
+    "2025-01-25": {
+      "status": "read",
+      "sha256": "ae689419fc59456ebecc836b2ea57a43d2cb89892fb15751bf98354c1fb36f16"
+    },
+    "2025-11-01": {
+      "status": "read",
+      "sha256": "42cc7e75be0139b3a6db785bda36c5b4cc9dae2e8f4b463eba59f4b3e2787af2"
+    },
+    "2025-12-13": {
+      "status": "read",
+      "sha256": "18542bed80e4c9b83c98192a1bf968399084be883a53106f3f8a1ae41542826a"
+    },
+    "2026-01-15": {
+      "status": "read",
+      "sha256": "21e76fb75df72a559928f6bbd89b812a9fc649d1bcc6b011edb0c310d971f9d0"
+    },
+    "2026-01-18": {
+      "status": "read",
+      "sha256": "0e7893241236c7429c3ae26413b0d4e5c450e860bf0c90ec9802ac85661f3a17"
+    }
+  },
+  "candidateGames": 10,
+  "rawRowsPublished": 0,
+  "paidRequests": 0,
+  "nativeOffersVerified": 0
+}

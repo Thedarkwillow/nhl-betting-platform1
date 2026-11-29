@@ -1,0 +1,20 @@
+name: NFL form pregame trial safeguards
+on:
+  pull_request:
+    paths: &paths
+      - 'src/nfl-form-pregame-trial.cjs'
+      - 'test/nfl-form-pregame-trial.test.cjs'
+      - '.github/workflows/nfl-form-pregame-trial.yml'
+  push:
+    branches: [main]
+    paths: *paths
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/nfl-form-pregame-trial.test.cjs test/independent-form-context-challenger.test.cjs

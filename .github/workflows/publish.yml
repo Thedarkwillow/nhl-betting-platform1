@@ -70,6 +70,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site"
           cp index.html data.json nhl-games.json "$RUNNER_TEMP/site/"
           cp -R assets data "$RUNNER_TEMP/site/"
+          if ! node scripts/build-current-prop-nfl-rush-context.cjs "$RUNNER_TEMP/site/data/current-prop-nfl-rush-context.json"; then
+            rm -f "$RUNNER_TEMP/site/data/current-prop-nfl-rush-context.json"
+            echo '::warning::Three-season NFL rushing context unavailable; exact local imports remain available.'
+          fi
           if ! node scripts/build-public-nfl-passing-research.cjs "$RUNNER_TEMP/site/data/independent-nfl-passing-history.json"; then
             rm -f "$RUNNER_TEMP/site/data/independent-nfl-passing-history.json"
             echo '::warning::Independent archived NFL history unavailable; existing dashboard remains publishable.'

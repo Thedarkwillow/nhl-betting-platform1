@@ -1,0 +1,38 @@
+name: NHL verified workload and position model
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &paths
+      - 'scripts/nhl-role-usage-challenger.py'
+      - 'scripts/verified-auxiliary-prop-features.py'
+      - 'test/test_nhl_role_usage_challenger.py'
+      - '.github/workflows/nhl-role-usage-model.yml'
+  push:
+    branches: [main]
+    paths: *paths
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      OPENBLAS_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s test -p test_nhl_role_usage_challenger.py
+      - name: Reconcile public reports and score all supported markets
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/nhl-model"
+          "$RUNNER_TEMP/nhl-model/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5
+          "$RUNNER_TEMP/nhl-model/bin/python" scripts/nhl-role-usage-challenger.py | tee "$RUNNER_TEMP/summary.json"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: nhl-workload-position-market-results
+          path: ${{ runner.temp }}/summary.json
+          if-no-files-found: error

@@ -5,6 +5,8 @@ const crypto = require('node:crypto');
 const {project} = require('./build-public-nfl-passing-research.cjs');
 const {statRows, incumbent} = require('./report-native-workload-matchup.cjs');
 const {priorOf, forecast} = require('../src/native-workload-matchup-challenger.cjs');
+const {audit: compareProjectionErrors} = require('../src/paired-historical-game-projection.cjs');
+const {positionInputs} = require('../src/independent-nfl-position-input.cjs');
 const {compareByGame} = require('./prospective-game-comparison.cjs');
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 
@@ -21,6 +23,7 @@ function freeze(input, docs, clock) {
   if (!Number.isFinite(at) || !docs.length || docs.some(d => !(d.__archiveKnownAt <= at))) throw Error('Invalid freeze clock.');
   const doc = docs.find(d => d.season === input.season);
   if (!doc || !Array.isArray(input.offers) || !input.offers.length) throw Error('Missing season or offers.');
+  const positional = positionInputs(doc,at);
   const data = statRows('NFL', docs);
   const packets = new Map(), seen = new Set();
   const rows = input.offers.map(o => {
@@ -44,6 +47,7 @@ function freeze(input, docs, clock) {
       source:input.source,operatorVerified:false,historyGames:samples.length,
       hits:samples.filter(v=>side==='Higher'?v>line:v<line).length,sampleScope:packets.get(market).scope,
       injuryStatus:null,expectedPlayingTime:null,exactTwoSidedPrice:null};
+    if (positional) row.positionMatchup = positional(row,g);
     if (market!=='receiving') return {...row,abstention:'no_registered_arm_for_market'};
     const target = {sport:'NFL',season:g.season,week:g.week,event:gameId,id:playerId,team,opponent,start:Date.parse(g.startAt)};
     const playerRows = data.rows.filter(r=>r.id===playerId);
@@ -67,18 +71,40 @@ function grade(bytes, commitment, later) {
       later.attribution?.licenseUrl !== 'https://creativecommons.org/licenses/by/4.0/' || !(later.__archiveKnownAt >= Date.parse(later.observedAt))) throw Error('Unverified independent final-stat source.');
   const trial=JSON.parse(bytes), rows=[], pending=[];
   if(trial.kind!=='independent_nfl_screenshot_trial_v1' || trial.sourceDigests.includes(later.__archiveDigest)) throw Error('Require a later result archive.');
-  for (const p of trial.rows.filter(r=>Number.isFinite(r.baseline)&&Number.isFinite(r.challenger))) {
+  const positions = new Map();
+  const marketFields = {passing:['passing_yards','attempts'],rushing:['rushing_yards','carries'],receiving:['receiving_yards','targets']};
+  for (const p of trial.rows) {
+    const paired = Number.isFinite(p.baseline) && Number.isFinite(p.challenger);
+    if (!paired && !p.positionMatchup) continue;
     if (!(Date.parse(trial.clock)+900000<Date.parse(p.startAt))) throw Error('Invalid pregame freeze.');
     const games=later.games.filter(g=>g.gameId===p.gameId && g.completedScoreObserved===true &&
       g.startAt===p.startAt && [g.home,g.away].includes(p.team) && [g.home,g.away].includes(p.opponent));
     const facts=later.playerRows.filter(x=>x.gameId===p.gameId&&x.playerId===p.playerId&&x.team===p.team&&
       x.opponent===p.opponent&&x.gameStartAt===p.startAt);
-    const value=facts[0]?.stats?.receiving_yards;
-    if (games.length!==1||facts.length!==1||!Number.isSafeInteger(value)||!(facts[0].stats.targets>0)||
-        !(Date.parse(later.observedAt)>Date.parse(p.startAt))) {pending.push(p.gameId);continue;}
+    const [field,opportunity] = marketFields[p.market] || [];
+    const stats = facts[0]?.stats;
+    const value = stats?.[field];
+    const resolved = games.length===1 && facts.length===1 && Number.isSafeInteger(value) &&
+      stats[opportunity]>0 && Date.parse(later.observedAt)>Date.parse(p.startAt);
+    if (p.positionMatchup) {
+      // A player's yardage forecast is shared across alternate offer thresholds.
+      const id = JSON.stringify([p.gameId,p.playerId,p.market]);
+      if (!positions.has(id)) positions.set(id,{market:p.market,decision:resolved ? {
+        season:games[0].season,week:games[0].week,gameId:p.gameId,playerId:p.playerId,market:p.market,
+        observed:value,baseline:p.positionMatchup.baseline,challenger:p.positionMatchup.offenseDefense
+      } : null});
+    }
+    if (!paired) continue;
+    if (!resolved) {pending.push(p.gameId);continue;}
     rows.push({gameId:p.gameId,benchmark:p.baseline,candidate:p.challenger,outcome:Number(p.side==='Higher'?value>p.line:value<p.line)});
   }
-  return {pending:pending.length,scope:'Independent stat comparison conditional on a recorded target',...compareByGame(rows)};
+  const unique = [...positions.values()];
+  const positional = Object.fromEntries([...new Set(unique.map(r=>r.market))].map(m=>{
+    const cohort = unique.filter(r=>r.market===m);
+    const decided = cohort.map(r=>r.decision).filter(Boolean);
+    return [m,{pending:cohort.length-decided.length,...compareProjectionErrors(decided)}];
+  }));
+  return {...(unique.length && {positionProjectionByMarket:positional}),pending:pending.length,scope:'Independent stat comparison conditional on a recorded target',...compareByGame(rows)};
 }
 module.exports={archive,freeze,grade,sha};
 if(require.main===module){

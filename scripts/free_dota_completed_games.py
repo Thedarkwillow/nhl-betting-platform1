@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bounded no-key OpenDota result sample; not a platform settlement adapter."""
-import json, time, urllib.error, urllib.request
+import json, os, sys, time, urllib.error, urllib.request
 from datetime import datetime,timezone
 from collections import Counter
 BASE="https://api.opendota.com/api"
@@ -14,7 +14,7 @@ def valid_id(x):return type(x) is int and x>0
 def normalized(index,m,now):
     if not valid_id(index.get("match_id")) or m.get("match_id")!=index["match_id"]:return None
     if not all(valid_id(m.get(k)) and m[k]==index.get(k) for k in ("leagueid","radiant_team_id","dire_team_id","start_time","duration")):return None
-    if m["radiant_team_id"]==m["dire_team_id"] or type(m.get("radiant_win")) is not bool or m["radiant_win"]!=index.get("radiant_win"):return None
+    if m["radiant_team_id"]==m["dire_team_id"] or type(m.get("radiant_win")) is not bool or type(index.get("radiant_win")) is not bool or m["radiant_win"]!=index["radiant_win"]:return None
     if m["start_time"]+m["duration"]>now or m["duration"]<600:return None
     players=m.get("players")
     if not isinstance(players,list) or len(players)!=10:return None
@@ -24,8 +24,8 @@ def normalized(index,m,now):
     markets=("kills","deaths","assists","last_hits")
     if not all(type(p.get(k))is int and p[k]>=0 for p in players for k in markets):return None
     # API supplies a single Dota game. No inferred best-of, ordinal, or full-series ID.
-    return {"sourceGameId":str(m["match_id"]),"sport":"DOTA2","startsAt":m["start_time"],"endsAt":m["start_time"]+m["duration"],"playerRows":[{"playerId":str(p["account_id"]),**{k:p[k] for k in markets}} for p in players],"seriesScopeVerified":False,"platformSettlementVerified":False}
-def audit(client=download,now=None,sleep=time.sleep):
+    return {"sourceGameId":str(m["match_id"]),"sport":"DOTA2","startsAt":m["start_time"],"endsAt":m["start_time"]+m["duration"],"competitionId":str(m["leagueid"]),"teamIds":[str(m["radiant_team_id"]),str(m["dire_team_id"])],"playerRows":[{"playerId":str(p["account_id"]),"teamId":str(m["radiant_team_id"] if p["player_slot"]<128 else m["dire_team_id"]),**{k:p[k] for k in markets}} for p in players],"seriesScopeVerified":False,"platformSettlementVerified":False}
+def audit(client=download,now=None,sleep=time.sleep,retain=None):
     now=int(time.time()) if now is None else now;requests=0;out=[];reasons=Counter()
     try:
         requests+=1;index=client("/proMatches",2_000_000)
@@ -46,6 +46,14 @@ def audit(client=download,now=None,sleep=time.sleep):
                 if e.code in (403,429):break
             except Exception:reasons["response_unavailable"]+=1
     except Exception:reasons["index_unavailable"]+=1
+    if retain is not None and out:retain({"kind":"restricted_opendota_kills_sample_v1","source":"https://api.opendota.com/api","observedAt":now,"games":[{**{k:g[k] for k in ("sourceGameId","competitionId","teamIds","startsAt","endsAt")},"players":[{k:p[k] for k in ("playerId","teamId","kills")} for p in g["playerRows"]]} for g in out]})
     latest=max((r["endsAt"] for r in out),default=None)
     return {"kind":"free_dota_completed_game_audit_v1","freeRequests":requests,"completedGameStatRecords":len(out),"playerGameRows":sum(len(r["playerRows"]) for r in out),"latestCompletedAt":datetime.fromtimestamp(latest,timezone.utc).isoformat() if latest else None,"freshWithin24h":latest is not None and 0<=now-latest<=86400,"excluded":dict(reasons),"seriesScopeVerified":False,"originalOffersMatched":0,"officialSettlementVerified":False,"rawRowsPublished":0,"paidRequests":0}
-if __name__=="__main__":print(json.dumps(audit()))
+def save_restricted(path,packet):
+    fd=os.open(path,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+    with os.fdopen(fd,"w") as f:json.dump(packet,f,separators=(",",":"))
+
+if __name__=="__main__":
+    if len(sys.argv) not in (1,3) or len(sys.argv)==3 and sys.argv[1]!="--restricted-output":
+        raise SystemExit("Invalid archive arguments")
+    print(json.dumps(audit(retain=(lambda doc:save_restricted(sys.argv[2],doc)) if len(sys.argv)==3 else None)))

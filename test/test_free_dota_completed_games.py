@@ -16,3 +16,10 @@ class Test(unittest.TestCase):
  def test_audit_is_bounded_and_deduplicates(self):
   i,m=self.fixture();x=audit(lambda path,limit:[i,i] if path=="/proMatches" else m,now=2500,sleep=lambda _:None)
   self.assertEqual(x["freeRequests"],2);self.assertEqual(x["playerGameRows"],10);self.assertEqual(x["paidRequests"],0);self.assertEqual(x["originalOffersMatched"],0)
+
+ def test_retention_only_saves_kills_identity_and_match_context(self):
+  i,m=self.fixture();saved=[]
+  audit(lambda path,limit:[i] if path=="/proMatches" else m,now=2500,sleep=lambda _:None,retain=saved.append)
+  self.assertEqual(len(saved),1);game=saved[0]["games"][0]
+  self.assertEqual(game["teamIds"],["3","4"])
+  self.assertEqual(game["players"][5],{"playerId":"6","teamId":"4","kills":3})

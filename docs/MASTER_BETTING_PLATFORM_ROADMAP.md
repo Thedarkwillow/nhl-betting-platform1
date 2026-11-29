@@ -2,7 +2,7 @@
 
 ## 2026-11-29 UTC — PF-07/PF-11 hosted sign-in diagnostic
 
-- Run one authorized public hosted sign-in observation after [NBA context run #75](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46215939985) stopped waiting for the account menu. Emit limited route and visible-state categories, without raw text, URLs, credentials, session changes or collection. A genuine live result is required before diagnosing a provider or selector failure. No checkbox change.
+- Run one authorized public hosted sign-in observation after [NBA context run #75](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46215939985) stopped waiting for the account menu. Emit limited route and visible-state categories, without raw text, URLs, credentials, session changes or collection. [PR #482](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/482) merged at `4ed3ed00` with eight passing hosted workflows and one expected skip. The [live diagnostic](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46216932672) reproduced `login_completion_not_verified`: the password form remained on the PickFinder sign-in route, with no account menu, visible error, verification prompt or rate-limit notice recognized by the probe. The diagnostic completed, not the sign-in. No archive, paid request, session configuration change or checkbox change. Root cause remains unconfirmed. Next evidence is whether the normal submit emits an authentication request and its status class, without logging a URL, headers, or body.
 
 ## 2026-11-29 UTC — PF-28 LEONES–Contra final-map readback (Nov 28 Pacific)
 

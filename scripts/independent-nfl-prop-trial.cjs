@@ -6,6 +6,7 @@ const {project} = require('./build-public-nfl-passing-research.cjs');
 const {statRows, incumbent} = require('./report-native-workload-matchup.cjs');
 const {priorOf, forecast} = require('../src/native-workload-matchup-challenger.cjs');
 const {audit: compareProjectionErrors} = require('../src/paired-historical-game-projection.cjs');
+const {teamRankInputs} = require('../src/independent-nfl-team-rank.cjs');
 const {positionInputs} = require('../src/independent-nfl-position-input.cjs');
 const {compareByGame} = require('./prospective-game-comparison.cjs');
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -24,6 +25,7 @@ function freeze(input, docs, clock) {
   const doc = docs.find(d => d.season === input.season);
   if (!doc || !Array.isArray(input.offers) || !input.offers.length) throw Error('Missing season or offers.');
   const positional = positionInputs(doc,at);
+  const rank = teamRankInputs(doc,at);
   const data = statRows('NFL', docs);
   const packets = new Map(), seen = new Set();
   const rows = input.offers.map(o => {
@@ -47,6 +49,7 @@ function freeze(input, docs, clock) {
       source:input.source,operatorVerified:false,historyGames:samples.length,
       hits:samples.filter(v=>side==='Higher'?v>line:v<line).length,sampleScope:packets.get(market).scope,
       injuryStatus:null,expectedPlayingTime:null,exactTwoSidedPrice:null};
+    if (rank) row.opponentTeamYardage = rank(row,g);
     if (positional) row.positionMatchup = positional(row,g);
     if (market!=='receiving') return {...row,abstention:'no_registered_arm_for_market'};
     const target = {sport:'NFL',season:g.season,week:g.week,event:gameId,id:playerId,team,opponent,start:Date.parse(g.startAt)};

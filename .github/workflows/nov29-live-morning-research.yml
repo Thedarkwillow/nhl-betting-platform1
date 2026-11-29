@@ -14,8 +14,12 @@ on:
         type: choice
         options: ['06','09']
   schedule:
-    - cron: '3,17 14 29 11 *'
-    - cron: '3,17 17 29 11 *'
+    # November 29 Pacific is UTC-8. These still share the same R2 claim per hour.
+    - cron: '3 14 29 11 *'
+    - cron: '17 14 29 11 *'
+    - cron: '3 17 29 11 *'
+    - cron: '17 17 29 11 *'
+    - cron: '37 17 29 11 *'
 permissions:
   contents: read
 concurrency:

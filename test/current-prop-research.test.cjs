@@ -158,3 +158,19 @@ test("archive replay exposes only counts and rejects different source IDs for th
  a.equal(conflict.counts.conflicting_source_player_identity,2);
  a.equal(conflict.matchedPlayers,0);
 });
+test("NHL partner forward class is compatible with official C, L and R, but not defense or goalie",()=>{
+ const p={...base,sport:"NHL",position:"F",playerId:undefined,eventId:undefined};
+ const row=position=>run({offers:[p],identityEvents:[rosterEvent("NHL",{
+  roster:[{playerId:"1",name:"Test Player",team:"BUF",position}]} )]}).rows[0];
+ for(const position of ["C","L","R","LW","RW"])a.equal(row(position).identityEvidence.positionMatched,true);
+ for(const position of ["D","G"])a.equal(row(position).status,"identity_roster_fields_conflict");
+});
+test("NBA multi-position tags can corroborate a named roster role without merging incompatible roles",()=>{
+ const p={...base,sport:"NBA",playerId:undefined,eventId:undefined};
+ const row=(op,rp)=>run({offers:[{...p,position:op}],identityEvents:[rosterEvent("NBA",{
+  roster:[{playerId:"1",name:"Test Player",team:"BUF",position:rp}]} )]}).rows[0];
+ for(const [one,two] of [["F-C","F"],["C-F","C"],["G-F","G"],["F-G","F"],["F-C","C/F"]])
+  a.equal(row(one,two).identityEvidence.positionMatched,true);
+ for(const [one,two] of [["F","C"],["G","F"],["F-C","F-G"]])
+  a.equal(row(one,two).status,"identity_roster_fields_conflict");
+});

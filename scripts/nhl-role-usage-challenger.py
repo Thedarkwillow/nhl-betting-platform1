@@ -199,14 +199,15 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--git-dir",type=Path,default=S.parent)
     p.add_argument("--ref",default="HEAD")
-    p.add_argument("--limit",type=int,default=144,choices=range(1,145))
+    p.add_argument("--limit",type=int,default=192,choices=range(1,193))
     a=p.parse_args()
     rows,defense,receipt=load(a.git_dir,a.ref,a.limit)
     result=evaluate(rows,defense)
-    if len({r["team"] for r in rows})!=32 or len(result["markets"])!=len(MARKETS):raise ValueError("league or evaluation coverage insufficient")
     print(json.dumps(dict(kind="nhl_role_usage_challenger_v1",**receipt,appearances=len(rows),
            players=len({r["id"] for r in rows}),teams=len({r["team"] for r in rows}),
            byRole=dict(Counter(r["role"] for r in rows)),**result,
            actualHistoricalOffers=False,paidRequests=0,verifiedQuotes=0,productionApproved=False),indent=2))
+    if len({r["team"] for r in rows})!=32 or len(result["markets"])!=len(MARKETS):
+        raise ValueError("league or evaluation coverage insufficient")
 
 if __name__=="__main__":main()

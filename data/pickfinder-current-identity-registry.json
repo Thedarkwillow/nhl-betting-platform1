@@ -1,7 +1,7 @@
 {
   "kind": "pickfinder_current_identity_registry_v1",
-  "generatedAt": "2026-11-28T20:56:07.643Z",
-  "archiveRevision": "c517a2a8fa061d4326cea19d5d95fd8a85c3b41a",
+  "generatedAt": "2026-11-29T03:03:58.795Z",
+  "archiveRevision": "942dc4abb408241c61103d1ae773263e9b8abfcd",
   "profiles": 800,
   "scopesWithReusedPlayerId": 139,
   "players": 753,
@@ -174929,7 +174929,7 @@
         "playerGameRows": 10329
       },
       "nfl": {
-        "playerGameRows": 48234
+        "playerGameRows": 48306
       },
       "nba": {
         "playerGameRows": 1625

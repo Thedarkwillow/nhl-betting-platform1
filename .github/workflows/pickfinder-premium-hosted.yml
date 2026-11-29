@@ -34,12 +34,9 @@ on:
       timezone: America/Los_Angeles
 permissions:
   contents: read
-concurrency:
-  # PR tests must not queue behind live captures. Owner-authorized main cutover cancels old run.
-  group: ${{ github.event_name == 'pull_request' && format('pickfinder-public-ci-{0}', github.event.pull_request.number) || 'pickfinder-hosted-capture' }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   test:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,10 +44,12 @@ jobs:
           persist-credentials: false
       - run: node --test test/pickfinder-public-runner.test.cjs test/pickfinder-public-morning-preflight.test.cjs test/pickfinder-checkpoint-buffer.test.cjs test/pickfinder-combinations.test.cjs test/pickfinder-browser.test.cjs test/pickfinder-premium-archive.test.cjs test/pickfinder-profile-market-evidence.test.cjs test/pickfinder-unattended-runner.test.cjs
   run:
-    needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PICKFINDER_AUTOMATION_AUTHORIZED == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
+    concurrency:
+      group: pickfinder-hosted-capture
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:

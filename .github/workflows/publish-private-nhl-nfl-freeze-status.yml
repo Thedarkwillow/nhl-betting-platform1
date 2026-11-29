@@ -18,7 +18,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify-and-publish:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    # The paired producer is paused under public-only operation. Do not read
+    # private history or republish a stale pair as a current freeze.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

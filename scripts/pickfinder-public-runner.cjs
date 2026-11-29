@@ -1,6 +1,6 @@
 'use strict';
 const {performance}=require('node:perf_hooks');
-const fs=require('node:fs'),path=require('node:path'),{normalize}=require('./pickfinder-premium-archive.cjs'),{collect,ORIGIN,readCompactBoardClocks}=require('./pickfinder-browser.cjs'),{enrich}=require('./pickfinder-player-research.cjs'),{VERSION}=require('./pickfinder-research-coverage.cjs'),{checkpointBuffer}=require('./pickfinder-checkpoint-buffer.cjs'),{pacific,decide}=require('./pacific-morning-capture-gate.cjs'),{prioritySports,registry}=require('./season-aware-collection.cjs'),{discover}=require('./season-aware-discovery.cjs'),{openHostedBoard}=require('./pickfinder-unattended-runner.cjs'),{persist,read,iterate,archiveRevision,safe,sha,assertDestination}=require('./pickfinder-public-archive.cjs');
+const fs=require('node:fs'),path=require('node:path'),{normalize}=require('./pickfinder-premium-archive.cjs'),{collect,ORIGIN,readCompactBoardClocks}=require('./pickfinder-browser.cjs'),{enrich}=require('./pickfinder-player-research.cjs'),{VERSION}=require('./pickfinder-research-coverage.cjs'),{checkpointBuffer}=require('./pickfinder-checkpoint-buffer.cjs'),{pacific,decide}=require('./pacific-morning-capture-gate.cjs'),{prioritySports,registry}=require('./season-aware-collection.cjs'),{discover}=require('./season-aware-discovery.cjs'),{openHostedBoard,RunnerStageError,stage}=require('./pickfinder-unattended-runner.cjs'),{persist,read,iterate,archiveRevision,safe,sha,assertDestination}=require('./pickfinder-public-archive.cjs');
 const {dashboardRoutes,captureGameDialogs,verifiedNavigation,traverseDashboardFilters,dashboardControlDiagnostics,inspectCapabilities}=require('./pickfinder-dashboard-research.cjs');
 const {inspectTool}=require('./pickfinder-tool-schema.cjs');
 const {observeNamedControl,observePropsPager}=require('./pickfinder-dashboard-controls.cjs');
@@ -283,7 +283,7 @@ async function dispatchNhlSogShadow(digest,env,client=fetch){
  }catch{return 'not_queued';}
 }
 async function main(root,env=process.env){
- assertDestination(root);const p=invocation(env);if(!p.allowed){console.log(JSON.stringify(p));return;}
+ await stage('public_archive_destination',()=>assertDestination(root));const p=await stage('public_invocation',()=>invocation(env));if(!p.allowed){console.log(JSON.stringify(p));return;}
  const fallback=isBackup(env)?backupPreflight(root,env):null;
  if(fallback){console.log(JSON.stringify(fallback));if(!fallback.proceed)return;}
  const current=p.currentProfiles?currentProfileQueue(load(root,null,{latestOnly:true}),iterate(root,'profiles')):null;
@@ -386,10 +386,10 @@ async function main(root,env=process.env){
   }
   if(!p.historyRepair&&!p.currentProfiles&&alive()&&!p.featuresOnly){
    const until=Date.now()+(p.contextOnly?25:5)*60000,contextAlive=()=>alive()&&Date.now()<until;
-   const q=gameContext.queue(load(root),read(root,'directory'),new Date().toISOString());
-   const detail=await context.newPage();detail.setDefaultTimeout(5000);
+   const q=await stage('public_nba_context_queue',()=>gameContext.queue(load(root),read(root,'directory'),new Date().toISOString()));
+   const detail=await stage('public_nba_context_tab',()=>context.newPage());detail.setDefaultTimeout(5000);
    let observed=0,complete=0;
-   const buffer=checkpointBuffer({write:records=>write('directory',{schema:'pickfinder-public-nba-context-v1',observedAt:new Date().toISOString(),records,modelInputsApproved:false}),onVerified:r=>{observed++;if(r.state==='explicit_context_observed')complete++;}});
+   const buffer=checkpointBuffer({write:records=>stage('public_nba_context_archive',()=>write('directory',{schema:'pickfinder-public-nba-context-v1',observedAt:new Date().toISOString(),records,modelInputsApproved:false})),onVerified:r=>{observed++;if(r.state==='explicit_context_observed')complete++;}});
    try{
     for(const item of q.pending){
      if(!contextAlive())break;
@@ -500,5 +500,9 @@ async function main(root,env=process.env){
   await context.close();console.log(JSON.stringify({state:'public_pickfinder_throughput',boards,profiles,profileMs,archiveMs,transactions,errors,elapsedMs:Date.now()-started,privateRepoUsed:false,modelInputsApproved:false}));
  }
 }
-module.exports={invocation,recoveryPartitions,clockAuditTargets,queue,cleanBoard,publicProfile,splitBoard,captureOrigin,profileWorkers,waitPremium,boardTargets,currentProfileQueue,compactCurrentProfile,profileBenchmarkScope};
-if(require.main===module)main(fs.realpathSync(process.argv[2])).catch(()=>{console.error(JSON.stringify({state:'public_pickfinder_failed_closed',privateRepoUsed:false,accountDataLogged:false}));process.exitCode=1;});
+function publicFailure(error){
+ const label=error instanceof RunnerStageError&&/^[a-z_]{1,90}$/.test(error.stage)?error.stage:'unclassified';
+ return {state:'public_pickfinder_failed_closed',stage:label,privateRepoUsed:false,accountDataLogged:false};
+}
+module.exports={publicFailure,invocation,recoveryPartitions,clockAuditTargets,queue,cleanBoard,publicProfile,splitBoard,captureOrigin,profileWorkers,waitPremium,boardTargets,currentProfileQueue,compactCurrentProfile,profileBenchmarkScope};
+if(require.main===module)Promise.resolve().then(()=>stage('public_archive_path',()=>fs.realpathSync(process.argv[2]))).then(root=>main(root)).catch(error=>{console.error(JSON.stringify(publicFailure(error)));process.exitCode=1;});

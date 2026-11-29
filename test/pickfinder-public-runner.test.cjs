@@ -444,3 +444,12 @@ test('explicit partition recovery only targets validated manual scopes and prote
  assert.throws(()=>invocation({...env,GITHUB_EVENT_NAME:'schedule'},stamp));
  for(const x of ['','nhl/prizepicks,','mlb/bad','nhl/prizepicks,nhl/prizepicks','nhl/prizepicks,nfl/underdog,nba/prizepicks,cs2/underdog,tennis/prizepicks'])assert.throws(()=>recoveryPartitions(x));
 });
+
+test('public collector reports only a safe failure stage',()=>{
+ const {publicFailure}=require('../scripts/pickfinder-public-runner.cjs');
+ const {RunnerStageError}=require('../scripts/pickfinder-unattended-runner.cjs');
+ assert.deepEqual(publicFailure(new RunnerStageError('premium_board_navigation')),{
+  state:'public_pickfinder_failed_closed',stage:'premium_board_navigation',privateRepoUsed:false,accountDataLogged:false});
+ assert.equal(publicFailure(new RunnerStageError('credential@example.invalid')).stage,'unclassified');
+ assert.equal(publicFailure(Error('raw provider detail')).stage,'unclassified');
+});

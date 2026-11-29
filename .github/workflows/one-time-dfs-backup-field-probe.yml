@@ -1,0 +1,31 @@
+name: One-time DFS backup field probe
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/one-time-dfs-backup-field-probe.yml'
+      - 'scripts/probe-dfs-backup-fields.cjs'
+      - 'test/probe-dfs-backup-fields.test.cjs'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/one-time-dfs-backup-field-probe.yml']
+permissions:
+  contents: read
+concurrency:
+  group: dfs-backup-pilot-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/probe-dfs-backup-fields.test.cjs
+      - name: One requested live check, main push only
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: |
+          node -e 'if(Date.now()<Date.parse("2026-11-29T06:00:00Z")||Date.now()>=Date.parse("2026-11-30T08:00:00Z"))process.exit(1)'
+          node scripts/probe-dfs-backup-fields.cjs

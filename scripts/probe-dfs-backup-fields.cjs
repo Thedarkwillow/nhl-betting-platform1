@@ -37,7 +37,7 @@ function inspect(data,event,markets,now){
  }
  return {status:'sampled_provider_event',books:result};
 }
-async function run(key,{client=fetch,now=()=>Date.now()}={}){
+async function run(key,{client=fetch,now=()=>Date.now(),canRequest=()=>true,archiveSample=null}={}){
  const out={kind:'dfs_backup_field_probe_v1',creditsCharged:0,oddsCalls:0,maxCredits:MAX,scopes:[],
   rawOffersPublished:0,originalPlatformVerification:false,failoverEnabled:false};
  if(!key)return {...out,status:'missing_ODDS_API_KEY'};
@@ -62,6 +62,7 @@ async function run(key,{client=fetch,now=()=>Date.now()}={}){
   if(!event){out.scopes.push({sport,status:'no_upcoming_event_within_72h'});continue;}
   remaining=list.remaining;
   if(remaining===null||remaining<RESERVE+2||out.creditsCharged+2>MAX)return {...out,status:'quota_guard_blocked'};
+  if(!canRequest())return {...out,status:"outside_authorized_slot"};
   const markets=[market,market+'_alternate'];
   out.oddsCalls++;
   const r=await get('/sports/'+sportKey+'/events/'+event.id+'/odds',{bookmakers:BOOKS.join(','),markets:markets.join(','),oddsFormat:'american',includeSids:'true'});
@@ -70,8 +71,13 @@ async function run(key,{client=fetch,now=()=>Date.now()}={}){
    out.scopes.push({sport,status:'unknown_or_unexpected_charge',http:r.http});return {...out,status:'stopped_on_quota_anomaly'};
   }
   remaining=r.remaining;
-  out.scopes.push({sport,eventStartAt:event.commence_time,checkedAt:new Date(now()).toISOString(),
-   ...(r.ok?inspect(r.data,event,markets,now()):{status:'odds_unavailable',http:r.http})});
+  const evidence=r.ok?inspect(r.data,event,markets,now()):{status:'odds_unavailable',http:r.http};
+  const scope={sport,eventStartAt:event.commence_time,checkedAt:new Date(now()).toISOString(),...evidence};
+  if(archiveSample&&evidence.status==='sampled_provider_event'){
+   try{scope.researchArchive=await archiveSample({sport,scope,response:r.data});}
+   catch{scope.researchArchive={status:'archive_unverified'};}
+  }
+  out.scopes.push(scope);
  }
  return {...out,status:out.oddsCalls?'bounded_probe_completed':'no_sampled_events',remainingAfter:remaining};
 }

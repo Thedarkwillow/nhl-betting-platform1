@@ -1,0 +1,55 @@
+name: Nov 29 live morning coverage and research backup
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/nov29-live-morning-research.yml'
+      - 'scripts/nov29-live-morning-research.cjs'
+      - 'scripts/probe-dfs-backup-fields.cjs'
+      - 'test/nov29-live-morning-research.test.cjs'
+  workflow_dispatch:
+    inputs:
+      slot:
+        required: true
+        description: Original Pacific slot (must match actual time)
+        type: choice
+        options: ['06','09']
+  schedule:
+    - cron: '3,17 14 29 11 *'
+    - cron: '3,17 17 29 11 *'
+permissions:
+  contents: read
+concurrency:
+  group: nov29-live-morning-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify-and-capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/nov29-live-morning-research.test.cjs test/probe-dfs-backup-fields.test.cjs
+      - name: Save eligible live lines to restricted R2
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
+          MORNING_RESEARCH_SLOT: ${{ inputs.slot }}
+        run: |
+          node scripts/nov29-live-morning-research.cjs > "$RUNNER_TEMP/nov29-live-morning-research.json"
+          cat "$RUNNER_TEMP/nov29-live-morning-research.json"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: nov29-live-morning-research
+          path: ${{ runner.temp }}/nov29-live-morning-research.json
+          if-no-files-found: error
+          retention-days: 30

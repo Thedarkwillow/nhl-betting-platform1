@@ -1,0 +1,204 @@
+{
+  "kind": "four_completed_season_public_stat_mirrors_v1",
+  "yearsEnding": [
+    2023,
+    2024,
+    2025,
+    2026
+  ],
+  "sources": "SportsDataverse hoopR and fastRhockey mirrors of league statistics",
+  "sports": {
+    "NBA": {
+      "2023": {
+        "status": "observed_mirror",
+        "sourceUrl": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_game_logs/player_game_logs_2023.parquet",
+        "sha256": "bb3dcb90e87f197b1e12a17e69307771ba8582726ab136ad88ab5fb00a457038",
+        "sourceRows": 27623,
+        "reportedRegularSeasonGamesExpected": 1230,
+        "regularGames": 1230,
+        "playerAppearances": 25818,
+        "players": 539,
+        "invalidOrConflictRows": 77,
+        "fieldsByAppearance": {
+          "minutes": 25818,
+          "pts": 25818,
+          "reb": 25818,
+          "ast": 25818,
+          "fg3m": 25818,
+          "stl": 25818,
+          "blk": 25818,
+          "tov": 25818
+        }
+      },
+      "2024": {
+        "status": "observed_mirror",
+        "sourceUrl": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_game_logs/player_game_logs_2024.parquet",
+        "sha256": "dc2d5f339c7d95c7f5bd69de70aaf122d670df6459e28f02e4fb71967c24dea7",
+        "sourceRows": 28086,
+        "reportedRegularSeasonGamesExpected": 1230,
+        "regularGames": 1230,
+        "playerAppearances": 26283,
+        "players": 571,
+        "invalidOrConflictRows": 118,
+        "fieldsByAppearance": {
+          "minutes": 26283,
+          "pts": 26283,
+          "reb": 26283,
+          "ast": 26283,
+          "fg3m": 26283,
+          "stl": 26283,
+          "blk": 26283,
+          "tov": 26283
+        }
+      },
+      "2025": {
+        "status": "observed_mirror",
+        "sourceUrl": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_game_logs/player_game_logs_2025.parquet",
+        "sha256": "09358c6f028bfdeea25dca4932aae7322e47f431644e334e61e8f3210f60a6a2",
+        "sourceRows": 28110,
+        "reportedRegularSeasonGamesExpected": 1230,
+        "regularGames": 1225,
+        "playerAppearances": 26088,
+        "players": 569,
+        "invalidOrConflictRows": 218,
+        "fieldsByAppearance": {
+          "minutes": 26088,
+          "pts": 26088,
+          "reb": 26088,
+          "ast": 26088,
+          "fg3m": 26088,
+          "stl": 26088,
+          "blk": 26088,
+          "tov": 26088
+        }
+      },
+      "2026": {
+        "status": "observed_mirror",
+        "sourceUrl": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_game_logs/player_game_logs_2026.parquet",
+        "sha256": "54b69b0e1cd4b4d69f65b7273f4cc9370a42e9b36361baf04b2df272d5490289",
+        "sourceRows": 28572,
+        "reportedRegularSeasonGamesExpected": 1230,
+        "regularGames": 1225,
+        "playerAppearances": 26467,
+        "players": 582,
+        "invalidOrConflictRows": 184,
+        "fieldsByAppearance": {
+          "minutes": 26467,
+          "pts": 26467,
+          "reb": 26467,
+          "ast": 26467,
+          "fg3m": 26467,
+          "stl": 26467,
+          "blk": 26467,
+          "tov": 26467
+        }
+      }
+    },
+    "NHL": {
+      "2023": {
+        "status": "observed_mirror",
+        "sourceUrl": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nhl_player_boxscores/player_box_2023.parquet",
+        "sha256": "a192c3bef1fd1bfa4339cfca1f030548abb9833f0886126ffe98531543a9c3d5",
+        "sourceRows": 55980,
+        "reportedRegularSeasonGamesExpected": 1312,
+        "regularGames": 1312,
+        "playerAppearances": 49993,
+        "players": 1058,
+        "invalidOrConflictRows": 0,
+        "zeroToiNotAppearances": 2467,
+        "fieldsByAppearance": {
+          "positive_toi": 49993,
+          "goals": 47208,
+          "assists": 47208,
+          "points": 47208,
+          "shots_on_goal": 47208,
+          "blocked_shots": 47208,
+          "hits": 47208,
+          "plus_minus": 47208,
+          "saves": 2785,
+          "goals_against": 2785,
+          "explicit_goalie_starter_flag_in_appearance": 2785
+        }
+      },
+      "2024": {
+        "status": "observed_mirror",
+        "sourceUrl": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nhl_player_boxscores/player_box_2024.parquet",
+        "sha256": "2fb975fa63467b703ecdc7209ea1cdc35cee0e50eb467fddaea045a79e6f55a3",
+        "sourceRows": 55988,
+        "reportedRegularSeasonGamesExpected": 1312,
+        "regularGames": 1312,
+        "playerAppearances": 50018,
+        "players": 1022,
+        "invalidOrConflictRows": 0,
+        "zeroToiNotAppearances": 2450,
+        "fieldsByAppearance": {
+          "positive_toi": 50018,
+          "goals": 47221,
+          "assists": 47221,
+          "points": 47221,
+          "shots_on_goal": 47221,
+          "blocked_shots": 47221,
+          "hits": 47221,
+          "plus_minus": 47221,
+          "saves": 2797,
+          "goals_against": 2797,
+          "explicit_goalie_starter_flag_in_appearance": 2797
+        }
+      },
+      "2025": {
+        "status": "observed_mirror",
+        "sourceUrl": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nhl_player_boxscores/player_box_2025.parquet",
+        "sha256": "61ee949554194c3fa04894d01657565a27528cdbe7643271fa58a866dba3dd6f",
+        "sourceRows": 55913,
+        "reportedRegularSeasonGamesExpected": 1312,
+        "regularGames": 1312,
+        "playerAppearances": 49988,
+        "players": 1023,
+        "invalidOrConflictRows": 0,
+        "zeroToiNotAppearances": 2485,
+        "fieldsByAppearance": {
+          "positive_toi": 49988,
+          "goals": 47224,
+          "assists": 47224,
+          "points": 47224,
+          "shots_on_goal": 47224,
+          "blocked_shots": 47224,
+          "hits": 47224,
+          "plus_minus": 47224,
+          "saves": 2764,
+          "goals_against": 2764,
+          "explicit_goalie_starter_flag_in_appearance": 2764
+        }
+      },
+      "2026": {
+        "status": "observed_mirror",
+        "sourceUrl": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nhl_player_boxscores/player_box_2026.parquet",
+        "sha256": "4557c0e2050ca26993e86de955d258183c35bd4420ca70546260a1d7b9810e83",
+        "sourceRows": 55758,
+        "reportedRegularSeasonGamesExpected": 1312,
+        "regularGames": 1312,
+        "playerAppearances": 49998,
+        "players": 1038,
+        "invalidOrConflictRows": 0,
+        "zeroToiNotAppearances": 2480,
+        "fieldsByAppearance": {
+          "positive_toi": 49998,
+          "goals": 47230,
+          "assists": 47230,
+          "points": 47230,
+          "shots_on_goal": 47230,
+          "blocked_shots": 47230,
+          "hits": 47230,
+          "plus_minus": 47230,
+          "saves": 2768,
+          "goals_against": 2768,
+          "explicit_goalie_starter_flag_in_appearance": 2768
+        }
+      }
+    }
+  },
+  "rawRowsPublished": 0,
+  "paidRequests": 0,
+  "originalPlayerPropLinesVerified": 0,
+  "modelPromoted": false
+}

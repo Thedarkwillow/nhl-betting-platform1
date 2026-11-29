@@ -9,7 +9,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/"research/pickfinder-public-nfl-v1"
-SEASONS=(2024,2025,2026)
+SEASONS=(2022,2023,2024,2025,2026)
+CANCELLED_REGULAR_GAMES={2022:{"2022_17_BUF_CIN"}}
 METRICS=("completions","attempts","passing_yards","passing_tds","passing_interceptions","carries","rushing_yards","rushing_tds","receptions","targets","receiving_yards","receiving_tds","fg_made","fg_att","pat_made","pat_att","kicking_points")
 ATTRIBUTION={"source":"nflverse contributors, nflverse-data via nflreadpy","url":"https://github.com/nflverse/nflverse-data","license":"CC BY 4.0 (nflverse general license; excludes separately licensed datasets)","licenseUrl":"https://creativecommons.org/licenses/by/4.0/","changes":"Selected regular-season schedule, weekly GSIS/ESPN roster IDs, and player-game statistics; validated and normalized."}
 def now():return datetime.now(timezone.utc).isoformat().replace("+00:00","Z")
@@ -60,6 +61,22 @@ def history(rows,games,season,at):
         if not stats:continue
         out[k]={"gameId":g["gameId"],"playerId":r["player_id"],"name":r.get("player_display_name"),"team":t,"opponent":o,"week":g["week"],"gameStartAt":g["startAt"],"stats":stats}
     return [x for k,x in out.items() if k not in bad]
+def complete_regular_history(games,rows,season,as_of_year):
+    if season>=as_of_year:return False
+    cancelled=CANCELLED_REGULAR_GAMES.get(season,set())
+    actual={k for k,v in games.items() if v["completedScoreObserved"]}
+    # A known cancellation may be listed without scores or omitted. No other absence is accepted.
+    return len(actual)==272-len(cancelled) and not (actual&cancelled) and (
+        set(games)-actual)<=cancelled and {r["gameId"] for r in rows}==actual
+def schedule_quote_availability(raw,games,season):
+    rows={r.get("game_id"):r for r in raw if r.get("season")==season and r.get("game_type")=="REG"}
+    finals={k for k,g in games.items() if g["completedScoreObserved"]}
+    def present(*keys):
+        return sum(all(num(rows[k].get(x)) for x in keys) for k in finals if k in rows)
+    return {"finalGames":len(finals),"twoSidedMoneyline":present("home_moneyline","away_moneyline"),
+        "spreadLineWithBothPrices":present("spread_line","home_spread_odds","away_spread_odds"),
+        "totalLineWithBothPrices":present("total_line","over_odds","under_odds"),
+        "namedBookAndQuoteTimeVerified":0,"originalPlayerProps":0}
 def save(kind,doc):
     raw=(json.dumps(doc,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False)+"\n").encode()
     d=hashlib.sha256(raw).hexdigest();p=OUT/kind/(d+".json");p.parent.mkdir(parents=True,exist_ok=True)
@@ -80,18 +97,26 @@ def main():
     import nflreadpy as nfl
     import importlib.metadata
     report={}
+    quote_counts={}
+    # One schedule load serves the four completed years and the separate active year.
+    all_schedule=nfl.load_schedules(seasons=list(SEASONS)).to_dicts()
+    as_of_year=datetime.now(timezone.utc).year
     for season in SEASONS:
         old=prior(season)
-        if old and season<2026 and old.get("completeHistoricalSeason") is True:
-            report[str(season)]={"status":"cached","games":len(old["games"]),"playerRows":len(old["playerRows"]),"rosterIds":len(old["rosters"])};continue
+        if old and season<as_of_year and old.get("completeHistoricalSeason") is True:
+            report[str(season)]={"status":"cached","games":len(old["games"]),"playerRows":len(old["playerRows"]),"rosterIds":len(old["rosters"]),
+                "finalGames":sum(g["completedScoreObserved"] for g in old["games"]),"completeHistoricalSeason":True}
+            quote_counts[str(season)]=schedule_quote_availability(all_schedule,{g["gameId"]:g for g in old["games"]},season)
+            continue
         try:
-            at=now();g=schedule(nfl.load_schedules(seasons=season).to_dicts(),season)
+            at=now();g=schedule(all_schedule,season)
+            quote_counts[str(season)]=schedule_quote_availability(all_schedule,g,season)
             r=roster(nfl.load_rosters_weekly(seasons=season).to_dicts(),season)
             s=history(nfl.load_player_stats(seasons=season,summary_level="week").to_dicts(),g,season,at)
             if not s or not r:raise ValueError("missing native evidence")
-            complete=season<2026 and len(g)==272 and all(x["completedScoreObserved"] for x in g.values()) and len({x["gameId"] for x in s})==272
+            complete=complete_regular_history(g,s,season,as_of_year)
             doc={"kind":"nflverse_public_native_history_v1","season":season,"observedAt":now(),"attribution":ATTRIBUTION,"loaderVersion":importlib.metadata.version("nflreadpy"),"games":list(g.values()),"rosters":r,"playerRows":s,"completeHistoricalSeason":complete,"pregameRosterStatusVerified":False,"originalPlatformSettlementVerified":False}
-            digest=save("season",doc);report[str(season)]={"status":"observed","games":len(g),"playerRows":len(s),"rosterIds":len(r),"completeHistoricalSeason":complete,"archiveDigest":digest}
+            digest=save("season",doc);report[str(season)]={"status":"observed","games":len(g),"finalGames":sum(v["completedScoreObserved"] for v in g.values()),"playerRows":len(s),"rosterIds":len(r),"completeHistoricalSeason":complete,"archiveDigest":digest}
         except Exception as e:report[str(season)]={"status":"pending","reason":type(e).__name__}
     # Same explicit provider ESPN ID from two sources, same team, same upcoming kickoff; never use names as IDs.
     matches=[]
@@ -116,6 +141,6 @@ def main():
             except (ValueError,KeyError,OSError,TypeError):continue
     matches=list({json.dumps(x,sort_keys=True):x for x in matches}.values())
     if matches:save("native-crosswalks",{"kind":"nfl_espn_gsis_crosswalk_v1","observedAt":now(),"rows":matches,"attribution":ATTRIBUTION,"pickfinderIdentityVerified":False})
-    out={"kind":"public_nfl_native_history_health_v1","generatedAt":now(),"seasons":report,"espnGsisCandidateRows":len(matches),"paidRequests":0,"privateRepoUsed":False,"modelApproved":False}
+    out={"kind":"public_nfl_native_history_health_v1","generatedAt":now(),"seasons":report,"gameOddsFieldCoverage":quote_counts,"espnGsisCandidateRows":len(matches),"paidRequests":0,"privateRepoUsed":False,"modelApproved":False}
     p=ROOT/"data/pickfinder-public-nfl-history-health.json";p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(out,indent=2)+"\n");print(json.dumps(out))
 if __name__=="__main__":main()

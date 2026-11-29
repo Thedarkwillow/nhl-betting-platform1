@@ -13,4 +13,22 @@ class NativeTest(unittest.TestCase):
         r=dict(season=2026,week=1,gsis_id="00-0000001",espn_id="123",team="DAL",full_name="Example Player")
         self.assertEqual(len(m.roster([r],2026)),1)
         self.assertEqual(m.roster([r,dict(r,espn_id="456")],2026),[])
+    def test_cancelled_game_is_never_treated_as_played(self):
+        finals={str(i):{"completedScoreObserved":True} for i in range(271)}
+        rows=[{"gameId":k} for k in finals]
+        g={**finals,"2022_17_BUF_CIN":{"completedScoreObserved":False}}
+        self.assertTrue(m.complete_regular_history(g,rows,2022,2026))
+        self.assertTrue(m.complete_regular_history(finals,rows,2022,2026))
+        self.assertFalse(m.complete_regular_history(g,rows[:-1],2022,2026))
+        self.assertFalse(m.complete_regular_history({**finals,"unexpected":{"completedScoreObserved":False}},rows,2022,2026))
+        self.assertFalse(m.complete_regular_history({**finals,"2022_17_BUF_CIN":{"completedScoreObserved":True}},rows,2022,2026))
+    def test_archive_quote_fields_not_verified_timestamps_or_player_props(self):
+        g={"actual":{"completedScoreObserved":True},"upcoming":{"completedScoreObserved":False}}
+        raw=[dict(season=2023,game_type="REG",game_id=k,home_moneyline=-110,away_moneyline=100,spread_line=1.5)
+             for k in g]
+        o=m.schedule_quote_availability(raw,g,2023)
+        self.assertEqual(o["twoSidedMoneyline"],1)
+        self.assertEqual(o["spreadLineWithBothPrices"],0)
+        self.assertEqual(o["namedBookAndQuoteTimeVerified"],0)
+        self.assertEqual(o["originalPlayerProps"],0)
 if __name__=="__main__":unittest.main()

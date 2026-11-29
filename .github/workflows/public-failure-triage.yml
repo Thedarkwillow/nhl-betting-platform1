@@ -1,0 +1,33 @@
+name: Inspect recent public workflow failures
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/public-failure-triage.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: List failed runs and steps without collecting request logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import datetime, json, os, subprocess, urllib.parse
+          def api(path):
+              return json.loads(subprocess.check_output(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/"+path]))
+          since=datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=2)
+          query=urllib.parse.urlencode({"status":"failure","created":">="+since.strftime("%Y-%m-%dT%H:%M:%SZ"),"per_page":100})
+          runs=api("runs?"+query)
+          print("Total recent failures:",runs["total_count"])
+          seen=set()
+          for r in runs["workflow_runs"]:
+              scope=(r["path"],r["head_branch"])
+              if scope in seen: continue
+              seen.add(scope)
+              jobs=api("runs/"+str(r["id"])+"/jobs?per_page=100")["jobs"]
+              print(json.dumps([r["name"],r["id"],r["head_branch"],r["created_at"],[[j["id"],j["name"],[s["name"] for s in j.get("steps",[]) if s["conclusion"]=="failure"]] for j in jobs if j["conclusion"]=="failure"]]))
+          PY

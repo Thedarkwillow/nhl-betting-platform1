@@ -1,0 +1,41 @@
+name: Independent NBA official pregame availability
+on:
+  pull_request:
+    paths: &scope
+      - '.github/workflows/independent-nba-official-availability.yml'
+      - 'scripts/collect-independent-nba-injury-morning.cjs'
+      - 'scripts/pickfinder-nba-official-availability.cjs'
+      - 'test/independent-nba-official-availability.test.cjs'
+  push:
+    branches: [main]
+    paths: *scope
+  schedule:
+    - cron: '55 5 * * *'
+      timezone: America/Los_Angeles
+    - cron: '55 8 * * *'
+      timezone: America/Los_Angeles
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: independent-nba-official-availability
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node --test test/independent-nba-official-availability.test.cjs test/nba-official-injury-preflight.test.cjs
+      - name: Archive only official pregame statuses in restricted storage
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/collect-independent-nba-injury-morning.cjs

@@ -155,6 +155,16 @@ def nhl_extended(entry, box, summary, realtime):
                                 roleNamespace="nhl:gamecenter-listed-position",identityNamespace="nhl:official",values=stats))
     return out
 
+def retained_nhl_metrics(entries):
+    known=defaultdict(set)
+    for entry,_ in entries:
+        for r in entry["rows"]:
+            if r.get("appeared") is True:
+                for m,v in r["stats"].items():
+                    if type(v) is int:
+                        known[(str(r["playerId"]),r["team"],m)].add(v)
+    return known
+
 def nhl(root, ref, limit, fetch=get, *, expanded=False, focus=None):
     paths=subprocess.check_output(["git","ls-tree","-r","--name-only",ref,NHL_ARCHIVE],cwd=root,text=True).splitlines()
     lookup=defaultdict(list)
@@ -186,6 +196,7 @@ def nhl(root, ref, limit, fetch=get, *, expanded=False, focus=None):
                 matches=(nhl_extended(entry,box,reports["summary"],reports["realtime"]) if expanded else nhl_game(entry,box))
                 for p in matches:
                     roles[p["id"]].append((p,archive))
+            retained=retained_nhl_metrics(lookup[eid]) if expanded else {}
             out=[]
             for matches in roles.values():
                 p=matches[0][0]
@@ -195,7 +206,7 @@ def nhl(root, ref, limit, fetch=get, *, expanded=False, focus=None):
                 for row,_ in matches:
                     for metric,value in row["values"].items():merged[metric].add(value)
                 for metric,values in merged.items():
-                    if len(values)!=1:continue
+                    if len(values)!=1 or retained.get((p["id"],p["team"],metric),set())-values:continue
                     out.append({**{k:v for k,v in p.items() if k!="values"},"metric":metric,"value":next(iter(values)),
                                 "retainedArchiveDigests":sources,"roleDigest":digest(raw),"archiveDigest":digest(raw),
                                 **({"corroborationDigest":proofs["realtime" if metric in ("hits","blockedShots") else "summary"]} if expanded else {})})

@@ -38,3 +38,23 @@ test("exact-line NBA shadow needs read-back, box agreement and enough recent mat
   baseline:{higher:.45,lower:.55},shotZoneShadow:r};
  a.equal(evaluate([done],null).shotZoneShadow.againstHitRate.decisionCount,1);
 });
+test("official NBA CDN fallback preserves exact box, independent result, game and shot-zone gates",()=>{
+ const {reconcileCdn}=require("../scripts/nba-shot-zone-paper.cjs");
+ const gameId="0022600297",startAt="2026-11-28T22:00:00Z",f=x=>Buffer.from(JSON.stringify(x));
+ const team=(teamTricode,personId)=>({teamTricode,score:3,players:[{personId,statistics:{
+  minutes:"PT24M00.00S",points:3,fieldGoalsMade:1,fieldGoalsAttempted:1,threePointersMade:1,threePointersAttempted:1,freeThrowsMade:0}}]});
+ const g={gameId,gameStatus:3,gameTimeUTC:startAt,homeTeam:team("WAS",11),awayTeam:team("ORL",12)};
+ const action=(personId,teamTricode)=>({actionNumber:personId,isFieldGoal:1,actionType:"3pt",shotResult:"Made",
+  xLegacy:220,yLegacy:9,shotDistance:22,personId,teamTricode});
+ const plays={gameId,actions:[action(11,"WAS"),action(12,"ORL"),...Array.from({length:50},()=>({isFieldGoal:0}))]};
+ const m={id:gameId,home:"WAS",away:"ORL",espnId:"fixture"};
+ const external=f({header:{id:"fixture",competitions:[{date:startAt,status:{type:{completed:true}},competitors:[
+  {homeAway:"home",team:{abbreviation:"WSH"},score:"3"},{homeAway:"away",team:{abbreviation:"ORL"},score:"3"}
+ ]}]}});
+ const run=(p=plays,box=g,proof=external)=>reconcileCdn(f({game:box}),f({game:p}),m,proof,at);
+ a.equal(run().rows[0].zones[3][1],1);
+ a.throws(()=>run({...plays,gameId:"0022600298"}),/scope/);
+ a.throws(()=>run(plays,{...g,gameStatus:2}),/scope/);
+ a.throws(()=>run(plays,g,f({})),/independent_final_disagrees/);
+ a.throws(()=>run({...plays,actions:plays.actions.map((x,i)=>i===0?{...x,shotResult:"Missed"}:x)}),/totals/);
+});

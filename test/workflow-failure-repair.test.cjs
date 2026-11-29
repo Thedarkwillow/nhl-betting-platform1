@@ -1,0 +1,62 @@
+"use strict";
+const t=require("node:test"),a=require("node:assert/strict");
+const {run}=require("../scripts/scheduled-direct-prizepicks-morning.cjs");
+const {build}=require("../scripts/report-nfl-live-prop-readiness.cjs");
+const fixed="2026-11-30T17:05:00Z",env={GITHUB_EVENT_NAME:"schedule",GITHUB_EVENT_SCHEDULE:"3 9 * * *",
+ GITHUB_RUN_ATTEMPT:"1",GITHUB_REF:"refs/heads/main",GITHUB_RUN_ID:"12345"};
+const vault=(m=new Map())=>({putIfAbsent:async(k,v)=>{if(m.has(k))return false;m.set(k,v);return true;},read:async k=>m.get(k)??null});
+t("NFL no-source reports retain all strict negative release fields",()=>{
+ const x=build({now:fixed});
+ for(const [k,v] of Object.entries({rowsAudited:0,researchOnly:true,probabilitiesNotCalibrated:true,
+  automaticWagersPlaced:0,payoutExpectedValue:null,bookableApproved:0,bettingEligible:false}))a.equal(x[k],v,k);
+});
+t("scheduled zero-paid direct capture records an in-hour digest and fallback verifies without another pull",async()=>{
+ const a0=vault();let calls=0;
+ const opts={clock:()=>fixed,make:()=>a0,pull:async l=>{calls++;return {rows:Array(l.minimumRows).fill(["restricted"]),receivedAt:fixed};}};
+ const r=await run(env,opts);a.equal(r.status,"scheduled_partner_scopes_verified");a.equal(calls,3);
+ a.equal(r.paidRequests,0);a.equal(r.scopes.length,3);a.ok(!JSON.stringify(r).includes('["restricted"]'));
+ const s=await run({...env,GITHUB_RUN_ID:"54321",GITHUB_EVENT_SCHEDULE:"13 9 * * *"},opts);
+ a.equal(s.status,"scheduled_partner_scopes_verified");a.equal(calls,3);
+ for(const override of [{GITHUB_EVENT_NAME:"workflow_dispatch"},{GITHUB_EVENT_SCHEDULE:"3 6 * * *"},{GITHUB_RUN_ATTEMPT:"2"}])
+  a.equal((await run({...env,...override},opts)).status,"outside_original_scheduled_window");
+});
+t("a manual archive cannot satisfy the scheduled receipt",async()=>{
+ const v=vault(new Map([["morning/2026-11-30/09/partner-prizepicks/NBA.json",Buffer.from("{}")]]));
+ const r=await run(env,{clock:()=>fixed,make:()=>v,pull:async()=>{throw Error("unavailable");}});
+ a.equal(r.status,"scheduled_partner_scopes_incomplete");a.equal(r.scopes.find(x=>x.sport==="NBA").status,"existing_board_without_scheduled_receipt");
+});
+t("esports archive absence is reported distinctly and a tampered batch cannot enter the exact join audit",async()=>{
+ const {load}=require("../scripts/materialize-esports-authorized-finals.cjs"),{sha}=require("../scripts/morning-board-identity-join.cjs");
+ const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"esports-finals-"));
+ try{
+  const m=new Map(),v=vault(m),base="esports/authorized-finals/v1/";
+  a.deepEqual(await load(v,dir),{status:"no_authorized_final_batches",batches:0});
+  const doc=Buffer.from(JSON.stringify({kind:"authorized_esports_final_result_batch_v1",sourceAuthorized:true,offers:[],finals:[]}));
+  const digest=sha(doc);
+  m.set(base+"latest.json",Buffer.from(JSON.stringify({kind:"restricted_esports_authorized_final_index_v1",sha256:[digest]})));
+  m.set(base+"batches/"+digest+".json",Buffer.from("{}"));
+  await a.rejects(load(v,dir),/batch_readback_unverified/);
+  m.set(base+"batches/"+digest+".json",doc);
+  a.equal((await load(v,dir)).batches,1);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+t("concurrent NFL card writes keep the remote winner instead of forcing stale data",()=>{
+ const fs=require("node:fs"),path=require("node:path"),os=require("node:os"),cp=require("node:child_process");
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"nfl-publish-race-"));
+ const git=(cwd,...args)=>cp.execFileSync("git",args,{cwd,stdio:["ignore","pipe","pipe"]}).toString();
+ try{
+  git(tmp,"init","--bare","remote");
+  git(tmp,"clone","remote","a"); const one=path.join(tmp,"a");
+  git(one,"switch","-c","main"); git(one,"config","user.name","test"); git(one,"config","user.email","test@example.test");
+  const f="data/nfl-research-cards.json";
+  const write=(root,v)=>{fs.mkdirSync(path.join(root,"data"),{recursive:true});fs.writeFileSync(path.join(root,f),v+"\n");git(root,"add",f);git(root,"commit","-m",v);};
+  write(one,"base");git(one,"push","origin","HEAD:main");
+  git(tmp,"clone","-b","main","remote","b"); const two=path.join(tmp,"b");
+  git(two,"config","user.name","test");git(two,"config","user.email","test@example.test");
+  write(one,"new winner");git(one,"push","origin","HEAD:main");write(two,"stale");
+  const result=cp.execFileSync("bash",[path.resolve(__dirname,"../scripts/push-safe-nfl-cards.sh")],{cwd:two,stdio:["ignore","pipe","pipe"]}).toString();
+  a.match(result,/superseded_by_concurrent_card_publish/);
+  a.equal(git(two,"show","origin/main:"+f).trim(),"new winner");
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});

@@ -136,6 +136,7 @@ function build({preview,official,practice,comparison,now=new Date().toISOString(
   positiveNews=null,positiveNewsFirstGitAt=null}={}){
  const fail=reason=>({kind:KIND,generatedAt:now,status:"no_eligible_fresh_source",
   reason,rowsAudited:0,bookableApproved:0,bettingEligible:false,
+  researchOnly:true,probabilitiesNotCalibrated:true,payoutExpectedValue:null,automaticWagersPlaced:0,
   expectedValue:null,providerRequests:0});
  if(preview?.kind!=="nfl_independent_standard_research_preview_v1"||
   preview.calibrated!==false||preview.originalPlatformSettlementVerified!==false||

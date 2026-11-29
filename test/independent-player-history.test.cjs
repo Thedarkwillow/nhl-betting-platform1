@@ -22,3 +22,35 @@ test('refuses duplicates, contradictory availability, ambiguous clocks and retir
  a.throws(()=>parse({...packet([row(1)]),source:'PickFinder'}));
  a.throws(()=>calc([row(1)],{line:NaN}));
 });
+const seg=(kind,id,name,mode)=>({kind,id,...(name?{name}:{}),...(mode?{mode}:{})});
+test('opens all eight sports or titles and refuses ambiguous esports scopes',()=>{
+ for(const sport of ['NBA','NHL','NFL','CS2','VALORANT','DOTA2','LOL','COD']){
+  const esports=!['NBA','NHL','NFL'].includes(sport);
+  const input=row(1,{sport,...(esports?{segment:seg('series','series-1')}:{})});
+  a.equal(parse(packet([input])).rows[0].sport,sport);
+ }
+ for(const invalid of [
+  row(1,{sport:'CS2'}),row(1,{sport:'VALORANT',segment:seg('map','map-1')}),
+  row(1,{sport:'COD',segment:seg('map','map-1','Raid')}),
+  row(1,{sport:'DOTA2',segment:seg('series','series-1','invented map')}),
+  row(1,{segment:seg('map','map-1','Mirage')})
+ ])a.throws(()=>parse(packet([invalid])),/segment/);
+});
+test('map names, COD modes, series and source segment identities do not mix',()=>{
+ const x=row(1,{sport:'COD',market:'Kills',period:'Match selection',segment:seg('map','map-1','Raid','Hardpoint')});
+ const valid=[x,{...x,segment:seg('map','map-2','Raid','Search and Destroy')},
+  {...x,segment:seg('map','map-3','Skyline','Hardpoint')},{...x,segment:seg('series','series-1')},
+  {...x,segment:seg('mode','mode-1','Hardpoint')}];
+ a.equal(new Set(parse(packet(valid)).rows.map(scopeKey)).size,5);
+ a.equal(calc(valid,{scope:scopeKey(x)}).all.records,1);
+ a.throws(()=>parse(packet([x,{...x,segment:seg('map','map-1','Raid','Search and Destroy')}])) ,/Duplicate/);
+});
+test('twenty-game mean uses only played results and the frozen cutoff excludes ties',()=>{
+ const input=[row(1,{value:25}),row(2,{value:21}),row(3,{status:'dnp',value:null}),row(4,{value:200}),row(5,{value:100})];
+ const summary=calc(input,{before:'2026-11-04T23:00:00Z',strictBefore:true});
+ a.deepEqual(summary.averages.at(-1),{n:20,played:2,mean:23,difference:-1});
+ a.equal(summary.windows.at(-1).records,3);
+ a.equal(calc(input,{before:'2026-11-04T23:00:00Z'}).all.records,4);
+ a.equal(calc([input[2]]).averages.at(-1).mean,null);
+ a.throws(()=>parse({...packet([input[0]]),source:'Outlier.bet'}));
+});

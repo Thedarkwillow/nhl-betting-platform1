@@ -1605,6 +1605,10 @@ Expansion order after existing rollout: related sport families (WNBA, CBB, WCBB,
 | PF-42 | 2026-11-27 | [Four channel receipts](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46004652863/attempts/5) · [Automatic production send](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46062682348) · [Delivery ledger](https://github.com/Thedarkwillow/nhl-betting-platform1/commit/15b140023b8f2e2fa94c8dd61bca7e5025a92fb5) | All four configured routes verified, and actual automatic prop delivery on both book routes matched all 72 receipts. Standalone scheduling and broader categories remain PF-16/PF-32. Genuine suggestions remain PF-43. |
 | PF-47 | 2026-11-27 | [PR #442](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/442) · [Hosted archive replay](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46016722056) | 1,508 depth-slot display observations and 1,585 defense rows, preserving exact observed labels without confirming lineup, model, or provider clock. Live movement selector corroborated the supported two-sided quote structure; all existing independent gates preserved. |
 
+| RP-03-COMPAT-01 | 2026-11-29 UTC | [Public NHL/NFL coverage receipt](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46249763869) and [NHL quarantine rerun](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46250494425) verified. |
+| RP-03-COMPAT-03 | 2026-11-29 UTC | [Hosted NBA prior position and box-score history](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46250293200/artifacts/15305408209) verified. |
+| RP-03-COMPAT-04 | 2026-11-29 UTC | [Hosted prior NHL exact-pair receipt](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46250293200/artifacts/15304944706) verified. |
+
 ## Roadmap change history
 
 | Date | Change | Proof |

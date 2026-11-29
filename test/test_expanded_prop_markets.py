@@ -1,0 +1,55 @@
+import unittest,runpy
+from pathlib import Path
+S=Path(__file__).resolve().parents[1]/"scripts"
+LOC=runpy.run_path(str(S/"nba-shot-position-features.py"))
+AUX=runpy.run_path(str(S/"verified-auxiliary-prop-features.py"))
+MODEL=runpy.run_path(str(S/"nba-nfl-expanded-market-models.py"))
+
+class Inputs(unittest.TestCase):
+    def test_exact_role_requires_explicit_designation_and_independent_broad_agreement(self):
+        f=LOC["explicit_position"]
+        self.assertEqual(f({"position":"G"},{"starter":True,"athlete_position_abbreviation":"SG"}),"SG")
+        self.assertIsNone(f({"position":"G"},{"starter":True,"athlete_position_abbreviation":"G"}))
+        self.assertIsNone(f({"position":"G"},{"starter":True,"athlete_position_abbreviation":"PF"}))
+        self.assertIsNone(f({"position":"C"},{"starter":False,"athlete_position_abbreviation":"C"}))
+
+    def test_shot_chart_requires_exact_full_box_identity_and_accounting(self):
+        raw=dict(period_number=1,clock_display_value="10:15",type_id=6,coordinate_x=42,coordinate_y=0,score_value=2,scoring_play=True)
+        total=dict(field_goals_attempted=1,field_goals_made=1,three_pointers_made=0,points=2,free_throws_made=0)
+        self.assertEqual(LOC["reconciled_chart"]([raw],total),dict(rimAttempts=1,rimMakes=1))
+        self.assertIsNone(LOC["reconciled_chart"]([raw],{**total,"field_goals_attempted":2}))
+        self.assertIsNone(LOC["reconciled_chart"]([{**raw,"coordinate_x":-100}],total))
+        self.assertIsNone(LOC["reconciled_chart"]([raw,raw],{**total,"field_goals_attempted":2}))
+
+    def test_snap_counts_cannot_be_routes(self):
+        s=dict(sport="NFL",playerId="00-0000001",eventId="2026_05_CHI_LAR",team="CHI",opponent="LAR",period="full_game",eventAt="2026-10-01T19:00:00Z")
+        r=dict(**s,metric="observed_routes_run",coverage="complete_exact_period",routes=25,teamDropbacks=30,receipt="a"*64,
+               sourceAt="2026-10-02T01:00:00Z",capturedAt="2026-10-02T01:01:00Z",firstCommittedAt="2026-10-02T02:00:00Z")
+        t=AUX["timestamp"](r["firstCommittedAt"])
+        verified={r["receipt"]:t}
+        check=lambda x:AUX["route_count"](s,[x],t+1,verified)
+        self.assertEqual(check(r)["routes"],25)
+        self.assertIsNone(check({**r,"metric":"on_field_dropbacks"}))
+        self.assertIsNone(check({**r,"period":"first_half"}))
+        self.assertIsNone(check({**r,"routes":31}))
+        self.assertIsNone(AUX["route_count"](s,[r],t+1,{}))
+
+    def test_quote_price_delta_only_at_same_threshold_and_receipt_not_self_attested(self):
+        target=dict(sport="NBA",playerId="p",eventId="g",team="SAS",opponent="ATL",period="full_game",source="site",book="book",
+                    market="rebounds",variant="standard",eventAt="2026-11-29T21:00:00Z",line=6.5)
+        r=dict(**target,sourceAt="2026-11-29T19:00:00Z",capturedAt="2026-11-29T19:01:00Z",firstCommittedAt="2026-11-29T19:02:00Z",
+               receipt="a"*64,overOdds=-105,underOdds=-115,twoSidedExactThreshold=True)
+        second={**r,"sourceAt":"2026-11-29T20:00:00Z","capturedAt":"2026-11-29T20:01:00Z","firstCommittedAt":"2026-11-29T20:02:00Z","receipt":"b"*64,"overOdds":-125}
+        a={x["receipt"]:AUX["timestamp"](x["firstCommittedAt"]) for x in (r,second)}
+        c=AUX["timestamp"]("2026-11-29T20:15:00Z")
+        run=lambda x,y:AUX["odds_movement"](target,[x,y],c,a)
+        self.assertIsNone(run({**r,"receipt":"c"*64},second))
+        self.assertIsNone(run(r,{**second,"book":"elsewhere"}))
+        self.assertIsNone(run(r,{**second,"twoSidedExactThreshold":False}))
+        self.assertGreater(run(r,second)["sameLineNoVigHigherDelta"],0)
+        step=run({**r,"line":5.5},second)
+        self.assertEqual(step["lineDelta"],1)
+        self.assertIsNone(step["sameLineNoVigHigherDelta"])
+
+    def test_freeze_requires_cutoff_and_refuses_other_period(self):
+        self.assertIsNone(MODEL["frozen_features"]({"start":4_000_000,"period":"half_1"},[],{}, {},0))

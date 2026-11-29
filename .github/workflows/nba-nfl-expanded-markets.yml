@@ -1,0 +1,53 @@
+name: NBA and NFL expanded full-game model inputs
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &paths
+      - 'scripts/nba-nfl-expanded-market-models.py'
+      - 'scripts/nba-shot-position-features.py'
+      - 'scripts/verified-auxiliary-prop-features.py'
+      - 'scripts/backfill-independent-positions.py'
+      - 'test/test_expanded_prop_markets.py'
+      - '.github/workflows/nba-nfl-expanded-markets.yml'
+  push:
+    branches: [main]
+    paths: *paths
+permissions:
+  contents: read
+jobs:
+  research:
+    strategy:
+      matrix:
+        sport: [nba, nfl]
+      fail-fast: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      OPENBLAS_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s test -p test_expanded_prop_markets.py
+      - name: Fit and test full-game feature groups
+        if: github.event_name != 'pull_request'
+        env:
+          SPORT: ${{ matrix.sport }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/model"
+          "$RUNNER_TEMP/model/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5 pyarrow==26.0.1
+          "$RUNNER_TEMP/model/bin/python" scripts/nba-nfl-expanded-market-models.py "$SPORT" | tee "$RUNNER_TEMP/aggregate.json"
+          "$RUNNER_TEMP/model/bin/python" - "$RUNNER_TEMP/aggregate.json" "$SPORT" <<'PY'
+          import json,sys
+          x=json.load(open(sys.argv[1]))
+          assert x["productionApproved"] is False and x["paidRequests"]==0
+          assert sum(m["status"]=="research" for m in x["markets"].values())>=8
+          if sys.argv[2]=="nba":assert x["chartMatchedAppearances"]>0
+          PY
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: expanded-feature-model-${{ matrix.sport }}
+          path: ${{ runner.temp }}/aggregate.json
+          if-no-files-found: error

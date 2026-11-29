@@ -40,15 +40,17 @@ test("each title rejects neighboring markets, incompatible scoring, wrong maps a
  a.equal(run({offers:[{...base,available:false}]}).rows.length,1);
 });
 test("requires unambiguous results, does not let a role or per-attempt metric substitute",()=>{
- const h=hist({workload:{metric:"recorded_carries",value:7,unit:"carry"}});
- const context={sport:"NFL",source:"nflverse",market:base.market,period:base.period,rulesId:base.rulesId,
+ const rulesId="nfl_full_rush_yards_v1";
+ const h=hist({rulesId,workload:{metric:"recorded_carries",value:7,unit:"carry"}});
+ const context={sport:"NFL",source:"nflverse",market:base.market,period:base.period,rulesId,
   season:"2026",defense:"NE",role:"all_rushers",eventId:"prior",eventAt:when(2026,1),availableAt:when(2026,2),
   allowed:100,opportunities:20,opportunityUnit:"carry"};
- const r=run({history:[h,hist({value:77}),hist({eventId:"valid",workload:h.workload})],defense:[context]});
+ const r=run({offers:[{...base,rulesId}],history:[h,{...h,value:77},{...h,eventId:"valid"}],defense:[context]});
  a.equal(r.diagnostics.historyConflicts,1);
  a.equal(r.rows[0].profile.defense.role,"all_rushers");
  a.equal(r.rows[0].profile.defense.allowedPerOpportunity,5);
  a.equal(r.rows[0].profile.workload.mean,7);
+ a.equal(run({defense:[{...context,rulesId:base.rulesId}]}).rows[0].profile.defense,null);
 });
 test("NFL native packet does not turn zero opportunity into a historical miss",()=>{
  const eventAt=when(2025,1), availableAt=when(2025,2);
@@ -61,4 +63,25 @@ test("NFL native packet does not turn zero opportunity into a historical miss",(
  a.equal(p.history.length,2);a.equal(p.defense.length,2);
  a.equal(p.defense.find(x=>x.defense==="NE").allowed,31);
  a.equal(p.defense.find(x=>x.defense==="NE").opportunities,7);
+});
+test("native NFL category packets preserve distinct field-goal, PAT and kicking-point denominators",()=>{
+ const {nflTerms,NFL_STATS,nflScope}=require("../assets/current-prop-research.js");
+ const {compact}=require("../scripts/build-current-prop-nfl-market-context.cjs");
+ a.equal(Object.keys(NFL_STATS).length,17);
+ const eventAt=when(2025,1),availableAt=when(2025,2);
+ const games=[{gameId:"g",home:"BUF",away:"NE",startAt:eventAt,completedScoreObserved:true,season:2025}];
+ const rows=["BUF","NE"].map((team,i)=>({playerId:"00-000000"+(i+1),gameId:"g",gameStartAt:eventAt,
+  team,opponent:i?"BUF":"NE",stats:{fg_made:2,fg_att:3,pat_made:1,pat_att:2}}));
+ const doc={kind:"nflverse_public_native_history_v1",season:2025,observedAt:availableAt,games,playerRows:rows,
+  attribution:{url:"https://github.com/nflverse/nflverse-data",licenseUrl:"https://creativecommons.org/licenses/by/4.0/"}};
+ const item={doc,digest:"a".repeat(64)};
+ for(const [market,line,op] of [["fg_made",2,3],["pat_made",1,2],["kicking_points",7,5]]){
+  const offer={...base,...nflScope({sport:"NFL",market,period:"full_game"}),playerId:rows[0].playerId,line};
+  const packet=compact(project([item],[2023,2024,2025,2026],market,true));
+  const data=nflTerms(packet,[offer]);
+  a.equal(data.history.length,1);a.equal(data.history[0].workload.value,op);
+  const r=run({offers:[offer],history:data.history,defense:data.defense});
+  a.equal(r.rows[0].profile.completedSeasons.tie,1);
+  a.equal(r.rows[0].profile.defense.allowedPerOpportunity,line/op);
+ }
 });

@@ -7,6 +7,35 @@ const SIDES=new Set(["higher","lower"]);
 const id=x=>typeof x==="string"&&x.trim()===x&&x.length>0&&x.length<=160;
 const num=Number.isFinite;
 const time=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(x)?Date.parse(x):NaN;
+// [native statistic, workload statistic(s), unit, opponent cohort]
+const NFL_STATS=Object.freeze({
+ passing_attempts:["attempts","attempts","pass attempt","all_passers"],
+ passing_completions:["completions","attempts","pass attempt","all_passers"],
+ passing_yards:["passing_yards","attempts","pass attempt","all_passers"],
+ passing_touchdowns:["passing_tds","attempts","pass attempt","all_passers"],
+ interceptions_thrown:["passing_interceptions","attempts","pass attempt","all_passers"],
+ rushing_attempts:["carries","carries","carry","all_rushers"],
+ rushing_yards:["rushing_yards","carries","carry","all_rushers"],
+ rushing_touchdowns:["rushing_tds","carries","carry","all_rushers"],
+ receptions:["receptions","targets","target","all_targeted_receivers"],
+ receiving_targets:["targets","targets","target","all_targeted_receivers"],
+ receiving_yards:["receiving_yards","targets","target","all_targeted_receivers"],
+ receiving_touchdowns:["receiving_tds","targets","target","all_targeted_receivers"],
+ fg_attempts:["fg_att","fg_att","field-goal attempt","all_field_goal_kickers"],
+ fg_made:["fg_made","fg_att","field-goal attempt","all_field_goal_kickers"],
+ pat_attempts:["pat_att","pat_att","extra-point kick attempt","all_extra_point_kickers"],
+ pat_made:["pat_made","pat_att","extra-point kick attempt","all_extra_point_kickers"],
+ kicking_points:["kicking_points","fg_att+pat_att","placekick attempt","all_placekickers"]
+});
+function nflScope(r){
+ if(r?.sport!=="NFL"||r.period!=="full_game"||!Object.hasOwn(NFL_STATS,r.market))return null;
+ const rulesId=r.market==="rushing_yards"?"nfl_full_rush_yards_v1":"nfl_full_stat_"+r.market+"_v1";
+ return {sport:"NFL",market:r.market,period:"full_game",rulesId};
+}
+function usesNativeNFL(r){
+ const sc=nflScope(r);
+ return sc&&r.rulesId===sc.rulesId&&r.segment==null;
+}
 const approvedSource=s=>id(s)&&!/pick\s*finder|\boutlier(?:\.bet)?\b/i.test(s);
 const key=(...a)=>JSON.stringify(a);
 const list=x=>Array.isArray(x)?x:[];
@@ -83,6 +112,22 @@ function seasonLists(doc,sport){
   ![...v.completed,v.active].every(id)||v.completed.includes(v.active))return null;
  return v;
 }
+function nflTerms(nfl,offers){
+ const scope=nflScope({sport:"NFL",market:nfl?.market,period:"full_game"});
+ const seasons=seasonLists({NFL:nfl?.seasons},"NFL");
+ if(!scope||!seasons||nfl.kind!=="current_prop_nfl_market_context_v1"||nfl.encoding!=="market_tuples_v1"||
+    !Array.isArray(nfl.history)||!Array.isArray(nfl.defense)||nfl.history.length>40000||nfl.defense.length>5000||!Array.isArray(nfl.sources))
+  throw Error("Invalid native NFL market data.");
+ const [,metric,unit,role]=NFL_STATS[nfl.market], source="nflverse public NFL player game stats (CC BY 4.0)";
+ const clocks=new Map(nfl.sources.map(x=>[String(x.season),x.availableAt]));
+ const ids=new Set(offers.map(o=>o.playerId)), opponents=new Set(offers.map(o=>o.opponent));
+ const history=nfl.history.filter(x=>ids.has(x[0])).map(([playerId,season,eventId,opponent,eventAt,value,opportunities])=>({
+  ...scope,source,playerId,season,eventId,opponent,eventAt,availableAt:clocks.get(season),status:"played",value,
+  workload:{metric:"recorded_"+metric.replaceAll("+","_plus_"),value:opportunities,unit}}));
+ const defense=nfl.defense.filter(x=>opponents.has(x[0])).map(([defense,season,eventId,eventAt,allowed,opportunities])=>({
+  ...scope,source,defense,role,season,eventId,eventAt,availableAt:clocks.get(season),allowed,opportunities,opportunityUnit:unit}));
+ return {history,defense,seasons};
+}
 function describeDefense(rows,cutoff,seasons){
  const prior=list(rows).filter(r=>time(r.availableAt)<=cutoff&&(!seasons||[...seasons.completed,seasons.active].includes(r.season)));
  const a=prior.filter(r=>r.season===seasons?.active);
@@ -124,9 +169,9 @@ function build(packet,at=new Date().toISOString()){
    const bySeason=tags.map(season=>({season,active:season===s.active,
      ...aggregate(history.filter(x=>x.season===season),r.line)}));
    const exactDefense=id(r.role)?describeDefense(d.byDefense.get(key(sc,r.opponent,r.role)),cutoff,s):null;
-   const fallback=r.sport==="NFL"&&r.market==="rushing_yards"&&r.period==="full_game"
-    ?describeDefense(d.byDefense.get(key(sc,r.opponent,"all_rushers")),cutoff,s):null;
-   const defense=exactDefense?{...exactDefense,role:r.role}:fallback?{...fallback,role:"all_rushers"}:null;
+   const nativeRole=usesNativeNFL(r)?NFL_STATS[r.market][3]:null;
+   const fallback=nativeRole?describeDefense(d.byDefense.get(key(sc,r.opponent,nativeRole)),cutoff,s):null;
+   const defense=exactDefense?{...exactDefense,role:r.role}:fallback?{...fallback,role:nativeRole,marketCohortOnly:true}:null;
    const workload=describeWorkload(history);
    profileCache.set(pk,{completedSeasons:s?aggregate(history.filter(x=>s.completed.includes(x.season)),r.line):null,
     activeSeason:s?aggregate(history.filter(x=>x.season===s.active),r.line):null,
@@ -155,7 +200,7 @@ function build(packet,at=new Date().toISOString()){
    diagnostics:{historyRejected:h.rejected,historyConflicts:h.conflicts,defenseRejected:d.rejected,defenseConflicts:d.conflicts},
    historicalProbabilityClaimed:false,paidRequests:0};
 }
-const api={scope,aggregate,build};
+const api={scope,aggregate,build,NFL_STATS,nflScope,usesNativeNFL,nflTerms};
 if(typeof module==="object"&&module.exports)module.exports=api;
 const doc=root?.document, panel=doc?.getElementById("rp-current-line-research");
 if(!panel)return;
@@ -171,6 +216,33 @@ function render(table,data){
   body.append(tr);
  }
  table.hidden=!data.length;
+}
+const morning=q("[data-current-morning]"), morningState=q("[data-current-morning-status]");
+if(morning&&morningState){
+ const date=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"})
+  .formatToParts(new Date()).filter(x=>x.type!=="literal").reduce((a,x)=>({...a,[x.type]:x.value}),{});
+ const today=date.year+"-"+date.month+"-"+date.day, verified=new Map();
+ for(const slot of ["06","09"]){
+  const opt=doc.createElement("option");opt.value=slot;opt.textContent=slot==="06"?"6 AM Pacific":"9 AM Pacific";morning.append(opt);
+ }
+ function showMorning(){
+  const slot=verified.get(morning.value);
+  morningState.textContent=slot?"Scheduled run "+slot.runId+" · "+today+" Pacific. Category evidence is not a player-level join or app entitlement check.":
+   "No verified scheduled report for this slot on "+today+" Pacific. This does not indicate an empty board.";
+  render(q("[data-current-morning-counts]"),list(slot?.results).flatMap(r=>{
+   const rows=list(r.categories), make=(market,period,offers,sides,status)=>[r.platform,r.sport,market,period,offers,sides,status.replaceAll("_"," ")];
+   if(!rows.length)return [make("—","—",r.offers??"—","—",r.status)];
+   return rows.map(m=>make(m.market??"Unresolved",m.period??"—",m.offers,m.sides,m.hasNativeNFLContext?
+    "native NFL history available; identity join unverified":m.status==="mapped_scope"?"scope mapped; native history/matchup join unverified":m.status));
+  }));
+ }
+ morning.addEventListener("change",showMorning);showMorning();
+ root.fetch("./data/current-prop-morning-coverage.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(d=>{
+  if(d?.kind!=="current_prop_morning_category_coverage_v1")return;
+  for(const slot of list(d.slots))if(slot.date===today&&["06","09"].includes(slot.slot))verified.set(slot.slot,slot);
+  if(verified.has("09"))morning.value="09";
+  showMorning();
+ }).catch(()=>{morningState.textContent="Scheduled reports could not be loaded.";});
 }
 function selected(){
  const r=result?.rows[Number(picker.value)],p=r?.profile;
@@ -194,15 +266,22 @@ file.addEventListener("change",async()=>{
   const f=file.files[0];if(!f||f.size>32e6)throw Error("Choose a research JSON file under 32 MB.");
   const parsed=JSON.parse(await f.text());
   if(ticket!==revision)return;
-  const useNFL=q("[data-current-nfl]").checked&&parsed.kind==="current_prop_research_inputs_v1"&&
-    parsed.offers?.some(o=>o?.sport==="NFL"&&o.market==="rushing_yards"&&o.period==="full_game"&&o.rulesId==="nfl_full_rush_yards_v1");
-  if(useNFL){
-   const response=await root.fetch("./data/current-prop-nfl-rush-context.json",{cache:"no-cache"});
-   if(!response.ok)throw Error("Published NFL rushing context unavailable. Uncheck the NFL context option to use only the supplied file.");
-   const nfl=await response.json();if(ticket!==revision)return;
-   if(nfl.kind!=="current_prop_nfl_rush_context_v1"||!Array.isArray(nfl.history)||!Array.isArray(nfl.defense))throw Error("Invalid NFL rushing context.");
-   parsed.history=[...list(parsed.history),...nfl.history];parsed.defense=[...list(parsed.defense),...nfl.defense];parsed.seasons={...parsed.seasons,NFL:nfl.seasons};
-  }
+  const nativeOffers=q("[data-current-nfl]").checked&&parsed.kind==="current_prop_research_inputs_v1"?
+    list(parsed.offers).filter(usesNativeNFL):[];
+  const markets=[...new Set(nativeOffers.map(o=>o.market))], missingNFL=[];
+  await Promise.all(markets.map(async market=>{
+   try{
+    const response=await root.fetch("./data/current-prop-nfl-"+market+".json",{cache:"no-cache"});
+    if(!response.ok)throw Error();
+    const nfl=await response.json();
+    if(nfl.market!==market)throw Error();
+    const native=nflTerms(nfl,nativeOffers.filter(o=>o.market===market));
+    parsed.history=[...list(parsed.history),...native.history];
+    parsed.defense=[...list(parsed.defense),...native.defense];
+    parsed.seasons={...parsed.seasons,NFL:native.seasons};
+   }catch{missingNFL.push(market);}
+  }));
+  if(ticket!==revision)return;
   result=build(parsed); if(ticket!==revision)return;
   result.rows.forEach((r,i)=>{
    const o=doc.createElement("option");o.value=String(i);
@@ -211,7 +290,7 @@ file.addEventListener("change",async()=>{
   });
   picker.disabled=!result.rows.length;
   state.textContent=result.rows.length+" supplied offers · "+result.rows.filter(r=>r.status==="historical_context_only").length+
-   " with exact history · "+result.crossApp.length+" comparable app pairs. Local inputs are not independently authenticated by this page. "+(useNFL?"Published NFL rushing form only counts games with a recorded carry. Opponent context is all rushers.":"");
+   " with exact history · "+result.crossApp.length+" comparable app pairs. Local inputs are not independently authenticated by this page. "+(markets.length?"Published NFL history is opportunity-conditioned. Opponent fallback pools the market cohort, not the player position. ":"")+(missingNFL.length?"Native data unavailable for "+missingNFL.sort().join(", ")+".":"");
   render(compare,result.crossApp.map(r=>[r.player,r.market,r.period,r.side,r.prizePicks,r.underdog]));
   selected();
  }catch(e){if(ticket===revision)state.textContent=e instanceof SyntaxError?"The file is not valid JSON.":e.message;}

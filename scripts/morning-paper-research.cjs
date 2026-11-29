@@ -1,6 +1,7 @@
 "use strict";
 const fs=require("node:fs");
 const {archiveFrom,immutable,rosterJoin,providerRow}=require("./morning-board-identity-join.cjs");
+const {readUnderdogPaper}=require("./morning-underdog-paper-input.cjs");
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const {ROOT,readDocs}=require("./build-current-prop-nfl-rush-context.cjs");
@@ -88,12 +89,20 @@ function exactOffers(offers,sport,identities,at,platform="PrizePicks"){
   const r=nativeOffers.get(m.offerId);
   return {offerId:m.offerId,providerPlayerId:m.providerPlayerId,providerEventId:m.providerEventId,platform,sport,
    playerId:m.playerId,eventId:m.eventId,team:m.team,opponent:m.opponent,startAt:r.identity.startAt,market:r.market,
-   period:r.period,line:r.line,tier:r.tier,sides:r.sides};
+   period:r.period,line:r.line,tier:r.tier,sides:r.sides,...(r.nativeOffer?{nativeOffer:r.nativeOffer}:{})};
  });
 }
 const decode=b=>b?JSON.parse(b):null;
 const bytes=d=>Buffer.from(JSON.stringify(d)+"\n");
 const get=async(a,k)=>a.read(k,{missingOk:true});
+function nativeOfferValid(row,at){
+ if(row.platform!=="Underdog")return true;
+ const v=row.nativeOffer;
+ return v?.lineType==="balanced"&&(v.expiresAt===null||dt(v.expiresAt)>dt(at))&&
+  Array.isArray(v.selections)&&v.selections.length===2&&new Set(v.selections.map(x=>x.id)).size===2&&
+  new Set(v.selections.map(x=>x.side)).size===2&&v.selections.every(x=>typeof x.id==="string"&&x.id&&
+   x.payoutMultiplier===1&&["higher","lower"].includes(x.side));
+}
 function freezeKey(date,slot,sport,lane){return [archBase,date,slot,sport,lane].join("/");}
 async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeague}){
  const prefix=["morning",date,slot].join("/");
@@ -125,7 +134,7 @@ async function storeFrame(a,base,f,clock){
  const b=bytes(f),digest=hash(b);
  await immutable(a,base+"/frames/"+digest+".json",b);
  const readbackAt=clock();
- if(!sameSlot(readbackAt,f.date,f.slot)||!f.rows.every(r=>dt(readbackAt)<dt(r.startAt)-900000))
+ if(!sameSlot(readbackAt,f.date,f.slot)||!f.rows.every(r=>dt(readbackAt)<dt(r.startAt)-900000&&nativeOfferValid(r,readbackAt)))
   return {status:"pregame_readback_not_verified",frozenRows:0};
  await immutable(a,base+"/receipt.json",bytes({kind:"morning_paper_freeze_receipt_v1",digest,readbackAt,rows:f.rows.length}));
  const byMarket={};
@@ -143,7 +152,7 @@ async function storeFrame(a,base,f,clock){
 function verifyRead(f,r){
  return f?.kind==="restricted_morning_paper_freeze_v1"&&r?.kind==="morning_paper_freeze_receipt_v1"&&
   f.model===MODEL&&r.rows===f.rows?.length&&f.rows.length>0&&dt(f.obs)<=dt(f.clock)&&dt(f.clock)<=dt(r.readbackAt)&&
-  sameSlot(r.readbackAt,f.date,f.slot)&&f.rows.every(o=>o.asOf===f.clock&&dt(r.readbackAt)<dt(o.startAt)-900000);
+  sameSlot(r.readbackAt,f.date,f.slot)&&f.rows.every(o=>o.asOf===f.clock&&dt(r.readbackAt)<dt(o.startAt)-900000&&nativeOfferValid(o,r.readbackAt));
 }
 async function makeFreeze(a,env,clock=now){
  const t=clock(),{date,hour}=dayClock(dt(t)),trigger=env.GITHUB_EVENT_NAME;
@@ -154,16 +163,20 @@ async function makeFreeze(a,env,clock=now){
     !sameSlot(t,date,slot))return {status:"not_in_authorized_capture_window",date,slot,trigger,results:[]};
  const lane=deployment?"deployment":"scheduled", revision=env.GITHUB_SHA;
  const hist=history(ROOT,t);
- const results=await Promise.all(sports.map(async sport=>{
-  const base=freezeKey(date,slot,sport,lane);
+ const scopes=sports.map(sport=>({sport,platform:"PrizePicks",targetLane:lane}));
+ if(trigger==="schedule")scopes.push({sport:"NFL",platform:"Underdog",targetLane:"underdog-scheduled"});
+ const results=await Promise.all(scopes.map(async ({sport,platform,targetLane})=>{
+  const base=freezeKey(date,slot,sport,targetLane);
   try{
-   if(await get(a,base+"/receipt.json"))return {sport,status:"immutable_freeze_already_exists"};
+   if(await get(a,base+"/receipt.json"))return {sport,platform,status:"immutable_freeze_already_exists"};
+   const separate=platform==="Underdog"?await readUnderdogPaper(a,date,slot,clock()):null;
+   if(platform==="Underdog"&&!separate)return {sport,platform,status:"no_scheduled_native_underdog_receipt",sourceRequests:0};
    // Claim this slot before the optional direct network read. Never pull twice on replay.
-   if(!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,status:"capture_already_claimed"};
-   const s=await pullOrRead(a,date,slot,sport,{manual:deployment,clock});
+   if(!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
+   const s=separate??await pullOrRead(a,date,slot,sport,{manual:deployment,clock});
    const asOf=clock();
    const identities=build(ROOT,s.obs).events;
-   const pregame=exactOffers(s.rows,sport,identities,s.obs);
+   const pregame=exactOffers(s.rows,sport,identities,s.obs,platform);
    let goalie=null;
    if(sport==="NHL"&&pregame.some(o=>o.market==="saves"))try{goalie=await goaliePaper.readGoalie(a,s.obs,identities);}catch{}
    const goalieRows=new Map();
@@ -210,9 +223,9 @@ async function makeFreeze(a,env,clock=now){
     for(const r of f.rows){const candidate=test(r);if(candidate)r.rushEfficiencyShadow=candidate;}
     rushStatus=!teamPacket||!script?"rush_pregame_input_missing":f.rows.some(r=>r.rushEfficiencyShadow)?"rush_forward_trial_attached":"insufficient_exact_rb_sample";
    }catch{for(const r of f.rows)delete r.rushEfficiencyShadow;rushStatus="rush_forward_evidence_unverified";}
-   return {sport,source:s.source,sourceRequests:s.requests,positionStatus,teamMatchupStatus,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
+   return {sport,platform,source:s.source,sourceRequests:s.requests,positionStatus,teamMatchupStatus,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
     ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
-  }catch(e){return {sport,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
+  }catch(e){return {sport,platform,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));
  return {status:"pregame_freeze_evaluated",date,slot,trigger,results};
 }
@@ -239,9 +252,13 @@ async function settle(a,clock=now){
   if(older){for(const r of older.grades??[])saved.set(JSON.stringify([r.slot,r.platform,r.offerId,r.asOf]),r);break;}
  }
  for(let day=1;day<=14;day++){
-  const date=cutoffDate(t,day),scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>["scheduled","deployment"].map(lane=>({slot,sport,lane}))));
+  const date=cutoffDate(t,day),scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>(sport==="NFL"?["scheduled","deployment","underdog-scheduled"]:["scheduled","deployment"]).map(lane=>({slot,sport,lane}))));
   const x=await Promise.all(scopes.map(async ({slot,sport,lane})=>{
-   try{return await readFrozen(a,freezeKey(date,slot,sport,lane));}
+   try{
+    const f=await readFrozen(a,freezeKey(date,slot,sport,lane));
+    if(f&&f.rows.some(r=>r.platform!==(lane==="underdog-scheduled"?"Underdog":"PrizePicks")||r.sport!==sport))throw Error("invalid_platform_lane");
+    return f;
+   }
    catch{states.push({date,slot,sport,lane,status:"invalid_archive"});return null;}
   }));
   for(const f of x.filter(Boolean))for(const r of grade(f,latest,t)){

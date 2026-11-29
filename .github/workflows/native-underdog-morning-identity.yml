@@ -33,7 +33,7 @@ jobs:
           node-version: '22'
       - run: node --test test/morning-board-identity-join.test.cjs test/current-prop-research.test.cjs
       - name: Read original free public source and archive research where eligible
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -42,7 +42,7 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: node scripts/underdog-native-morning.cjs "$RUNNER_TEMP/native-underdog-morning.json"
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         with:
           name: native-underdog-morning
           path: ${{ runner.temp }}/native-underdog-morning.json

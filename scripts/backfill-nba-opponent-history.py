@@ -69,7 +69,7 @@ def verified_side(native, other, schedule, cross):
         return None
     return (schedule[f"{side}_team_abbreviation"],schedule[f"{rev}_team_abbreviation"])
 
-def build(assets, known):
+def build(assets, known, on_appearance=None, *, emit_market_rows=True):
     sched=index(assets["native-schedules"],"game_id")
     games=[r for r in assets["schedule-cross"] if r.get("match_method")=="both" and r.get("season_type")=="Regular Season"]
     game_ids=cross_index(games,"nba_game_id","espn_game_id")
@@ -100,6 +100,9 @@ def build(assets, known):
         role=(pos if pos in ("G","F","C") and e.get("starter") is True and
               e.get("athlete_position_abbreviation")==pos else None)
         appearances[role or "unverified_position"]+=1
+        if on_appearance:
+            on_appearance(event, ident, sides, start, known, role, vals, n, e, s)
+        if not emit_market_rows:continue
         for metric,value in vals.items():
             out.append(dict(sport="NBA",event=event,id=ident,team=sides[0],opponent=sides[1],metric=metric,value=value,period="full_game",
                 identityNamespace="nba:official",start=start,knownAt=known,archiveDigest=box_digest,corroborationDigest=role_digest,appeared=True,

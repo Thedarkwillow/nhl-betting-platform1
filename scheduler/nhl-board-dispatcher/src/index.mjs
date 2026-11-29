@@ -6,7 +6,6 @@
  */
 export const REPO="Thedarkwillow/nhl-betting-platform1";
 export const WORKFLOW="public-private-nhl-nfl-0900.yml";
-export const PICKFINDER_WORKFLOW="pickfinder-premium-hosted.yml";
 export const TIMEZONE="America/Los_Angeles";
 export const API="https://api.github.com";
 export const API_VERSION="2022-11-28";
@@ -55,10 +54,9 @@ export function chooseDispatch(runs,{at,slot,day}={}){
  return {decision:"dispatch",externalAttempts:external.length};
 }
 export async function dispatchTick({env,now=new Date(),client=fetch,workflow=WORKFLOW}={}){
- if(![WORKFLOW,PICKFINDER_WORKFLOW].includes(workflow))throw Error("Unsupported workflow");
- const pickfinder=workflow===PICKFINDER_WORKFLOW;
+ if(workflow!==WORKFLOW)throw Error("Unsupported workflow");
  const clock=pacificClock(now),slot=clock.slot;
- if(!slot||clock.minute>(pickfinder?45:54))
+ if(!slot||clock.minute>54)
   return {decision:"outside_original_morning_hour",day:clock.day,
    providerRequests:0,originalBoardClaim:false};
  const token=env?.GITHUB_DISPATCH_TOKEN;
@@ -81,7 +79,7 @@ export async function dispatchTick({env,now=new Date(),client=fetch,workflow=WOR
  const response=await client(base+"/dispatches",{
   method:"POST",headers:{...headers,"Content-Type":"application/json"},
   body:JSON.stringify({ref:"main",inputs:{
-   mode:slot==="06:00"?"capture_0600":"capture_0900",...(pickfinder?{independent_day:clock.day}:{})}})
+   mode:slot==="06:00"?"capture_0600":"capture_0900"}})
  });
  if(response?.status!==204&&response?.status!==200)
   throw Error("Public Github NHL/NFL capture dispatch failed HTTP "+Number(response?.status||0));
@@ -93,9 +91,9 @@ export default {
  async scheduled(_controller,env,ctx){
   ctx.waitUntil((async()=>{
    const now=new Date();
-   const results=await Promise.allSettled([WORKFLOW,PICKFINDER_WORKFLOW].map(workflow=>dispatchTick({env,now,workflow})));
+   const results=await Promise.allSettled([WORKFLOW].map(workflow=>dispatchTick({env,now,workflow})));
    results.forEach((r,i)=>{
-    const workflow=[WORKFLOW,PICKFINDER_WORKFLOW][i];
+    const workflow=[WORKFLOW][i];
     if(r.status==="fulfilled")console.log(JSON.stringify({workflow,...r.value}));
     else console.error(JSON.stringify({workflow,decision:"dispatch_failed"}));
    });

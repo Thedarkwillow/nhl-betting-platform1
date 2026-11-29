@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {pacificClock,chooseDispatch,dispatchTick,REPO,WORKFLOW,PICKFINDER_WORKFLOW} from "../src/index.mjs";
+import {pacificClock,chooseDispatch,dispatchTick,REPO,WORKFLOW} from "../src/index.mjs";
 const token={GITHUB_DISPATCH_TOKEN:"fixture-do-not-log"};
 const run=(at,{status="completed",conclusion="success",event="schedule"}={})=>({
  created_at:at,status,conclusion,event});
@@ -72,15 +72,8 @@ test("missing Cloudflare secret, API failure, truncated run pagination, and 403 
  await assert.rejects(()=>dispatchTick({env:token,now:at,client:client([],[],{postStatus:403})}),/HTTP 403/);
 });
 
-test("public PickFinder target uses real Pacific slot and day without replacing the legacy target",async()=>{
- for(const [now,mode] of [["2026-07-08T13:05:00Z","capture_0600"],["2026-11-28T17:15:00Z","capture_0900"]]){
-  const calls=[],d=await dispatchTick({env:token,now,workflow:PICKFINDER_WORKFLOW,client:client([],calls,{postStatus:200})});
-  assert.equal(d.decision,"dispatched");
-  assert.match(calls[1].url,/pickfinder-premium-hosted\.yml\/dispatches$/);
-  assert.deepEqual(JSON.parse(calls[1].body),{ref:"main",inputs:{mode,independent_day:pacificClock(now).day}});
- }
+test("PickFinder is refused before any GitHub read or dispatch",async()=>{
  const calls=[];
- assert.equal((await dispatchTick({env:token,now:"2026-11-28T17:46:00Z",workflow:PICKFINDER_WORKFLOW,client:client([],calls)})).decision,"outside_original_morning_hour");
- assert.equal(calls.length,0);
- await assert.rejects(()=>dispatchTick({env:token,workflow:"unexpected.yml",client:client([],calls)}),/Unsupported workflow/);
+ await assert.rejects(()=>dispatchTick({env:token,now:"2026-11-29T14:05:00Z",workflow:"pickfinder-premium-hosted.yml",client:client([],calls)}),/Unsupported workflow/);
+ assert.deepEqual(calls,[]);
 });

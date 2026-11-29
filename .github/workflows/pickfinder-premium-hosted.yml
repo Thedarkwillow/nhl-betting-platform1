@@ -17,25 +17,6 @@ on:
         description: "Only for recover_partitions. Comma-separated sport/book selectors (1-4)"
         type: string
         required: false
-  schedule:
-    - cron: '7 6 * * *'
-      timezone: America/Los_Angeles
-    - cron: '7 9 * * *'
-      timezone: America/Los_Angeles
-    # Two in-window fallback opportunities in the same serialized run group.
-    # Reuse verified archive evidence before any provider/browser access.
-    - cron: '29 6 * * *'
-      timezone: America/Los_Angeles
-    - cron: '29 9 * * *'
-      timezone: America/Los_Angeles
-    - cron: '41 6 * * *'
-      timezone: America/Los_Angeles
-    - cron: '41 9 * * *'
-      timezone: America/Los_Angeles
-    - cron: '7 12 * * *'
-      timezone: America/Los_Angeles
-    - cron: '7 16 * * *'
-      timezone: America/Los_Angeles
 permissions:
   contents: read
 jobs:
@@ -48,7 +29,8 @@ jobs:
           persist-credentials: false
       - run: node --test test/pickfinder-public-runner.test.cjs test/pickfinder-public-morning-preflight.test.cjs test/pickfinder-checkpoint-buffer.test.cjs test/pickfinder-combinations.test.cjs test/pickfinder-browser.test.cjs test/pickfinder-premium-archive.test.cjs test/pickfinder-profile-market-evidence.test.cjs test/pickfinder-unattended-runner.test.cjs
   run:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PICKFINDER_AUTOMATION_AUTHORIZED == '1'
+    # PickFinder access revoked. Keep live and operational lanes off.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     concurrency:

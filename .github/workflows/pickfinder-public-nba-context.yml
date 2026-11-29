@@ -9,11 +9,6 @@ on:
         type: choice
         options: [timezone_validation, nba_context_only]
         default: timezone_validation
-  schedule:
-    - cron: '5 7 * * *'
-      timezone: America/Los_Angeles
-    - cron: '5 10 * * *'
-      timezone: America/Los_Angeles
 permissions:
   contents: read
 jobs:
@@ -26,7 +21,8 @@ jobs:
           persist-credentials: false
       - run: node --test test/pickfinder-public-nba-context.test.cjs test/pickfinder-public-runner.test.cjs test/pickfinder-controlled-clock.test.cjs
   collect:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PICKFINDER_AUTOMATION_AUTHORIZED == '1'
+    # PickFinder access revoked. Keep live and operational lanes off.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     concurrency:

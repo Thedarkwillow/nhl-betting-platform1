@@ -1,5 +1,5 @@
 # Explicit user-provided secrets readiness check and safe Cloudflare activation attempt; report secret NAMES only.
-name: Test and activate independent public NHL NFL and PickFinder morning scheduler
+name: Test and activate independent public NHL NFL morning scheduler
 on:
   pull_request:
     paths: ['scheduler/nhl-board-dispatcher/**','.github/workflows/deploy-nhl-nfl-cloudflare-backup.yml']
@@ -27,7 +27,7 @@ jobs:
       - name: Simulate actual 6AM/9AM Pacific UTC timezone and old native queue failures
         run: |
           set -euo pipefail
-          node --test scheduler/nhl-board-dispatcher/test/dispatcher.test.mjs
+          node --test scheduler/nhl-board-dispatcher/test/dispatcher.test.mjs test/pickfinder-shutdown.test.cjs
           node --test scripts/test-pacific-morning-capture-gate.cjs scripts/test-public-capture-schedule.cjs
       - name: Identify available deployment credentials without printing values
         if: github.event_name != 'pull_request'

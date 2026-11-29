@@ -1,5 +1,10 @@
 # Master Roadmap — Multi-Sport Player Prop Research Platform
 
+## PickFinder shutdown and source replacement
+
+- PickFinder notified the account owner that access was revoked for automated requests. Retire PickFinder network collection, authentication diagnostics, and its Cloudflare dispatch lane. Leave independent PrizePicks collectors and the pre-existing independent morning dispatcher target unchanged. Do not attempt alternate accounts, sign-ins, or automated PickFinder access. Retain historical files for provenance without treating them as a live source or assuming rights to new publication or reuse.
+- [ ] **[SRC-PF-01]** Replace PickFinder-derived functionality without querying PickFinder. Keep the direct authorized PrizePicks feed independent. Inventory existing source rights for Underdog, sportsbook prices, and native NBA/NHL/NFL and esports results. Rebuild time-stamped movements from permitted future snapshots and compare exact event, player, market, period, tier, and side. Retain missing feeds as unavailable until coverage and permitted downstream use are verified. No new paid usage without approval, no inferred historical movements, and no model promotion from a source change.
+
 ## 2026-11-29 UTC — PF-07/PF-11 hosted sign-in diagnostic
 
 - [PR #484](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/484) merged at `942dc4ab` after six hosted checks passed and one expected skip. The [hosted Google-button check](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46218577058/job/141208279745) clicked the visible PickFinder Google sign-in control and verified that Google Accounts opened. No account selected, consent granted, session changed or collection started. This verifies the redirect, not authentication or Premium access.

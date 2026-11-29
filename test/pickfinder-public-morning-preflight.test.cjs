@@ -39,7 +39,7 @@ test('all unrelated hosted jobs defer before checkout and credentials in protect
 });
 test('the hosted workflow serializes both actual-time gates and the archive-checked fallback',()=>{
  const workflow=fs.readFileSync(new URL('../.github/workflows/pickfinder-premium-hosted.yml','file://'+__filename),'utf8');
- assert.deepEqual([...workflow.matchAll(/cron: '([^']+)'/g)].map(m=>m[1]),['7 6 * * *','7 9 * * *','29 6 * * *','29 9 * * *','41 6 * * *','41 9 * * *','7 12 * * *','7 16 * * *']);
+ assert.doesNotMatch(workflow,/^  schedule:/m);
  assert.match(workflow,/id: opening_clock[\s\S]*?if: steps\.opening_clock\.outputs\.proceed == 'true'[\s\S]*?path: public-archive/);
  assert.match(workflow,/id: backup_archive[\s\S]*?Install pinned browser\n\s+if: steps\.backup_archive\.outputs\.proceed == 'true'/);
  assert.match(workflow,/id: closing_clock[\s\S]*?Authorized public-only sporting evidence collection\n\s+if: steps\.closing_clock\.outputs\.proceed == 'true'/);
@@ -109,7 +109,7 @@ test('morning watchdog uploads the audit result even when source verification fa
  const workflow=fs.readFileSync(new URL('../.github/workflows/morning-private-archive-health.yml','file://'+__filename),'utf8');
  assert.match(workflow,/AUDIT_OUTPUT: .*runner\.temp.*\/pickfinder-morning-audit\.json/);
  assert.match(workflow,/Preserve read-only morning evidence[^\n]*\n\s*if: \$\{\{ always\(\) \}\}\n\s*uses: actions\/upload-artifact@v4/);
- assert.deepEqual([...workflow.matchAll(/cron: '([^']+)'/g)].map(m=>m[1]),['20 7 * * *','47 7 * * *','20 10 * * *','47 10 * * *']);
+ assert.doesNotMatch(workflow,/^  schedule:/m);
 });
 test('audit pins one archive revision and emits exact scheduled immutable receipt',async t=>{
  const os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process');

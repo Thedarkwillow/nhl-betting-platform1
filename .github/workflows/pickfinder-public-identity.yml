@@ -5,9 +5,6 @@ on:
   push:
     branches: [main]
     paths: ['scripts/pickfinder-public-identity.cjs','scripts/pickfinder-current-identity.cjs','scripts/pickfinder-nfl-stat-profile-identity.cjs','scripts/publish-pickfinder-derived.cjs','scripts/pickfinder-native-history-reconciliation.cjs','scripts/pickfinder-durable-identities.cjs','scripts/pickfinder-clock-reconciliation.cjs','.github/workflows/pickfinder-public-identity.yml']
-  schedule:
-    - cron: '18 5,7,10,14,20 * * *'
-      timezone: America/Los_Angeles
   workflow_run:
     workflows: ['PickFinder Premium public orchestration']
     types: [completed]
@@ -26,8 +23,9 @@ jobs:
           persist-credentials: false
       - run: node --test test/pickfinder-public-identity.test.cjs test/pickfinder-current-identity.test.cjs test/pickfinder-clock-reconciliation.test.cjs test/pickfinder-archived-model-inputs.test.cjs test/pickfinder-goalie-overview.test.cjs test/pickfinder-nfl-stat-profile-identity.test.cjs test/publish-pickfinder-derived.test.cjs
   reconcile:
+    # PickFinder access revoked. Keep live and operational lanes off.
     needs: test
-    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -90,8 +88,9 @@ jobs:
           exit 1
 
   current-registry:
+    # PickFinder access revoked. Keep live and operational lanes off.
     needs: test
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch'))
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

@@ -56,7 +56,8 @@ jobs:
           node-version: '22'
       - run: node public/scripts/pickfinder-archive-comparison-history.cjs archive
   public-page-probe:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.PICKFINDER_AUTOMATION_AUTHORIZED == '1'
+    # PickFinder access revoked. Keep live and operational lanes off.
+    if: ${{ false }}
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 5

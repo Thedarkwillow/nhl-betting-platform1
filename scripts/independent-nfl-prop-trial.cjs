@@ -63,6 +63,8 @@ function freeze(input, docs, clock) {
 
 function grade(bytes, commitment, later) {
   if (sha(bytes)!==commitment) throw Error('Frozen bytes differ from commitment.');
+  if (later.kind !== 'nflverse_public_native_history_v1' || later.attribution?.url !== 'https://github.com/nflverse/nflverse-data' ||
+      later.attribution?.licenseUrl !== 'https://creativecommons.org/licenses/by/4.0/' || !(later.__archiveKnownAt >= Date.parse(later.observedAt))) throw Error('Unverified independent final-stat source.');
   const trial=JSON.parse(bytes), rows=[], pending=[];
   if(trial.kind!=='independent_nfl_screenshot_trial_v1' || trial.sourceDigests.includes(later.__archiveDigest)) throw Error('Require a later result archive.');
   for (const p of trial.rows.filter(r=>Number.isFinite(r.baseline)&&Number.isFinite(r.challenger))) {

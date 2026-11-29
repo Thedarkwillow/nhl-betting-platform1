@@ -1636,6 +1636,8 @@ Expansion order after existing rollout: related sport families (WNBA, CBB, WCBB,
 
 | RP-CURRENT-01-ESPORTS-ARCHIVE-AUDIT-01 | 2026-11-29 | [Five-title original-archive audit and digest readbacks](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46298428223) |
 
+| RP-DATA-HISTORY-01-BASELINE-01 | 2026-11-29 | [Hosted four-season NBA/NHL/NFL statistical baseline verification](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46278646067) |
+
 ## Roadmap change history
 
 | Date | Change | Proof |
@@ -3014,3 +3016,8 @@ No new paid requests, private runs, live model promotion, or capture claims were
 - **New independent Valorant result evidence:** [VLR](https://www.vlr.gg/794180/leones-vs-contra-vct-2027-america-kickoff-latam-north-qualifier-playoffs-ubsf) and [THESPIKE](https://www.thespike.gg/match/leones-contra/154715) now agree the November 28 relisted LEONES–Contra fixture finished 2–1, with Sunset 4–13 and Lotus 13–8 as Maps 1 and 2. This resolves the prior no-final result condition. Do not rekey the eight postponed offer scopes to this fixture without an original operator receipt. No new grades.
 - **Other live blockers:** No new Dota pull. The last observed 20 Dota numbered-map offers still lack reconciled operator clocks and exact scope. A bounded direct PrizePicks attempt for each of CS2 and LoL returned HTTP 429, with no retries. The COD direct returned zero rows in that check. No paid credits were used. The seven-day check now monitors all five titles, while preserving the Dota scheduled archive requirement.
 - [ ] **[RP-CURRENT-01-ESPORTS-FIRST-JOIN-01]** In each of CS2, Valorant, Dota 2, LoL, and COD, link one verified original offer to the independently verified player, event and completed map or mode using exact source clocks and scope. Keep raw evidence restricted and do not publish or claim settlement from a research join.
+
+**November 29 Pacific — supported-sport data readiness review.**
+- [x] **[RP-DATA-HISTORY-01-BASELINE-01]** Verify the scoped four-season independent player-stat baseline for NBA, NHL and NFL. [PR #532](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/532) merged at `e82ee627` and the [hosted baseline run](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46278646067) passed every job. Verified scope: NBA 104,875 appearances (including the independently corroborated neutral-site supplement), NHL 199,997 appearances, and NFL 72,385 appearances. This does not certify every market, period, role, live offer, or two-sided price. Keep `RP-DATA-HISTORY-01` and `RP-CURRENT-01` open. Historical original player lines are not required for the current-threshold statistics card.
+- League of Legends and Call of Duty: owner-reported offseason for the current live-matching sprint. Treat current live pulls/matches as deferred, not collection failures, until an upcoming qualifying slate is independently verified. Keep historical source permission, identity and exact game/edition/mode work open; this note does not certify automated season detection.
+- The [live esports card status](https://thedarkwillow.github.io/nhl-betting-platform1/data/esports-card-history-status.json) still shows zero released history rows in all five titles. Keep `RP-CURRENT-01-ESPORTS-FIRST-JOIN-01` open. No new board pulls or paid requests in this readiness review.

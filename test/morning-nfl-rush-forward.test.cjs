@@ -7,7 +7,7 @@ const game={sport:"NFL",eventId,startAt,observedAt:known,teams:[{code:"CLE"},{co
 const wx={gameId:eventId,eventStartsAt:startAt,team:"CLE",opponent:"LV",roofExposure:"outdoor",isForecast:true,venueVerified:true,forecastDigest:digest,
  observedAt:known,issuedAt,hourStart:"2026-11-30T01:00:00Z",hourEnd:"2026-11-30T02:00:00Z",windMinMph:21,windMaxMph:25,
  temperatureF:29,precipitationProbabilityPct:80,precipitationType:"rain"};
-const o={sport:"NFL",team:"CLE",opponent:"LV",eventId,startAt,playerId,period:"full_game",market:"rushing_yards",line:54.5};
+const o={sport:"NFL",team:"CLE",opponent:"LV",eventId,startAt,playerId,period:"full_game",market:"rushing_yards",line:65.5};
 const script={receipt:digest,readbackAt:known,rows:[{eventId,startAt,teamA:"CLE",teamB:"LV",sampleA:8,sampleB:8,priorMargin:4}]};
 function fixture(){
  const teamGames=[],players=[],hist=[];
@@ -25,10 +25,10 @@ t("same carry volume isolates YPC, while weather changes volume only",()=>{
  const [team,hist]=fixture(),p={hash:digest,readbackAt:known,rows:[wx]};
  const q=r.prepare(team,script,[p],hist,[game],at);
  const y=q(o),n=q({...o,market:"rushing_attempts",line:14.5});
- a.ok(y&&n);a.notDeepEqual(y.base,y.probability);a.deepEqual(n.base,n.probability);
+ a.ok(y&&n);a.ok(y.context.scriptYpc>y.context.playerYpc);a.ok(y.probability.higher>y.base.higher+.02);a.deepEqual(n.base,n.probability);
  a.equal(y.context.expectedCarries,n.context.expectedCarries);a.equal(y.context.scriptYpc,n.context.scriptYpc);
  a.equal(y.weather.severe,true);a.ok(y.weather.expectedCarries>y.context.expectedCarries);
- a.notDeepEqual(n.weather.probability,n.probability);
+ a.ok(n.weather.probability.higher>n.probability.higher+.02);
  a.equal(q({...o,eventId:"other"}),null);
  a.equal(r.prepare(team,script,[p],hist,[{...game,roster:[{...game.roster[0],position:"QB"}]}],at)(o),null);
 });

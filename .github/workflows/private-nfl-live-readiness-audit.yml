@@ -1,11 +1,16 @@
-# Owner-requested 2026-11-22: rerun immutable official NFL active-roster/GSIS and exact-offer release gates after PR #246.
-name: Private NFL live active exact app and EV readiness audit via public runner
+# Replaces the legacy private-checkout audit in place so it does not keep firing.
+name: Public NFL live readiness evidence audit
 on:
   workflow_dispatch:
+  pull_request:
+    paths: &scope
+      - '.github/workflows/private-nfl-live-readiness-audit.yml'
+      - 'scripts/report-public-nfl-live-readiness.cjs'
+      - 'scripts/report-nfl-live-prop-readiness.cjs'
+      - 'test/public-nfl-live-readiness.test.cjs'
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/private-nfl-live-readiness-audit.yml'
+    paths: *scope
   schedule:
     # Typical ~90-minute pre-kickoff inactive publication.
     # Existing positive-source capture is separate; this never infers
@@ -21,81 +26,34 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nfl-private-live-readiness-after-inactives
+  group: public-nfl-live-readiness
   cancel-in-progress: false
 jobs:
-  audit-private:
+  audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 7
     steps:
-      - name: Require private GitHub authorization
-        env:
-          TOKEN: ${{ secrets.PRIVATE_RESEARCH_REPO_TOKEN }}
-        run: test -n "$TOKEN"
       - uses: actions/checkout@v4
         with:
-          repository: Thedarkwillow/nhl-betting-platform
-          ref: main
-          fetch-depth: 0
-          token: ${{ secrets.PRIVATE_RESEARCH_REPO_TOKEN }}
-          persist-credentials: true
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test live active quote and correlated payout safeguards without provider calls
+      - name: Test readiness safeguards offline
+        run: node --test test/public-nfl-live-readiness.test.cjs test/nfl-point-in-time-readiness-v1.test.cjs test/nfl-authenticated-entry-ev-v1.test.cjs test/nfl-independent-source-preview.test.cjs
+      - name: Read existing restricted proof and publish aggregate status only
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: |
-          set -euo pipefail
-          umask 077
-          log="$(mktemp)"; trap 'rm -f "$log"' EXIT
-          node --check scripts/report-nfl-live-prop-readiness.cjs
-          if ! node --test \
-            test/nfl-point-in-time-readiness-v1.test.cjs \
-            test/nfl-authenticated-entry-ev-v1.test.cjs \
-            test/nfl-independent-source-preview.test.cjs >"$log" 2>&1; then
-            echo "::error::No NFL readiness report permitted; regression failed."
-            exit 1
-          fi
-          echo "PASS: official active, exact quoted line, calibrated probability and entry EV guards"
-      - name: Audit ALL NFL Standard preview rows with focused Rice and Pollard checks
-        run: |
-          set -euo pipefail
-          umask 077
-          node scripts/report-nfl-live-prop-readiness.cjs > /tmp/nfl-readiness-safe-counts.json
-          node - <<'NODE'
-          const fs=require('node:fs'),x=JSON.parse(
-            fs.readFileSync('outputs/health/nfl-live-prop-readiness-latest.json','utf8'));
-          if(x.researchOnly!==true||x.probabilitiesNotCalibrated!==true||
-             x.automaticWagersPlaced!==0||x.payoutExpectedValue!==null||
-             x.bookableApproved!==0||x.kind!=='nfl_point_in_time_prop_release_audit_v1')
-            throw Error('NFL source readiness must not convert research into wagers');
-          if(x.rowsAudited>0&&x.firstGitSource?.firstGitVerified!==true)
-            throw Error('Original NFL independent board/forward snapshot first-Git proof unavailable');
-          console.log(JSON.stringify({status:x.status,rowsAudited:x.rowsAudited,
-            clubPracticeRows:x.officialClubPracticeReportsFound||0,
-            exactAppQuotes:x.authenticatedExactAppOffers||0,
-            confirmedGamedayActive:x.independentlyConfirmedGameDayActive||0,
-            calibrated:x.independentlyProspectivelyCalibrated||0,
-            approved:x.bookableApproved,paidProviderRequests:0}));
-          NODE
-      - name: Archive private research-only readiness (no public player props)
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f -- outputs/health/nfl-live-prop-readiness-latest.json
-          if git diff --cached --quiet; then
-            echo "No changed NFL private readiness"; exit 0
-          fi
-          git commit -qm "audit(nfl): exact active, app quote and entry payout proof gaps"
-          for attempt in 1 2 3 4; do
-            git fetch -q origin main
-            git -c rebase.autoStash=true rebase -q -X theirs origin/main ||
-              { git rebase --abort; exit 1; }
-            if git push -q origin HEAD:main; then
-              echo "PASS: private NFL readiness archived; no app authentication asserted"
-              exit 0
-            fi
-            sleep "$attempt"
-          done
-          echo "::error::Private NFL readiness archive not saved"; exit 1
+          set -o pipefail
+          node scripts/report-public-nfl-live-readiness.cjs 2>&1 | tee "$RUNNER_TEMP/public-nfl-live-readiness.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: public-nfl-live-readiness-counts
+          path: ${{ runner.temp }}/public-nfl-live-readiness.json
+          if-no-files-found: error

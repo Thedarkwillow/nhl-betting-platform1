@@ -14,7 +14,9 @@ const sourceVersion={NFL:'nflverse_public_native_history_v1',NHL:'nhl_official_r
  NBA:'nba_official_web_final_history_v1'};
 const authorizations={NFL:'nflverse contributors (CC BY 4.0 regular-season stats and schedule)',NHL:'NHL official game finals',NBA:'NBA official final box scores'};
 const parseNN=x=>typeof x==='string'&&/^\d{1,2}:[0-5]\d$/.test(x)?+x.split(':')[0]+(+x.split(':')[1])/60:null;
-function statRows(sport,docs){
+function statRows(sport,docs,metric=null){
+ const supported=require('../src/native-workload-matchup-challenger.cjs').supplementalMarkets[sport]||[];
+ if(metric!==null && !settings[sport].markets.includes(metric) && !supported.includes(metric)) throw Error('Unsupported native metric');
  const nflDocs=sport==='NFL'?[...group(docs,r=>r.season).values()].map(a=>a.sort((x,y)=>dt(y.observedAt)-dt(x.observedAt))[0]):[];
  const games=[];
  for(const doc of sport==='NFL'?nflDocs:docs){
@@ -52,7 +54,7 @@ function statRows(sport,docs){
  }
  const byGame=group(games,g=>String(g.event)),rows=[],sides=[];let conflicts=0,invalid=0;
  for(const list of byGame.values()){
-  const g=list.sort((a,b)=>(a.knownAt??0)-(b.knownAt??0))[0],fields=settings[sport].markets;
+  const g=list.sort((a,b)=>(a.knownAt??0)-(b.knownAt??0))[0],fields=metric===null?settings[sport].markets:[metric];
   const sig=d=>key(dt(d.start),[...d.teams].sort(),d.players.map(p=>key(String(p.id),p.team,p.opp??null,p.exposure,
    fields.map(m=>p.values?.[m]))).sort());
   if(list.length>1&&new Set(list.map(sig)).size!==1){conflicts++;continue;}

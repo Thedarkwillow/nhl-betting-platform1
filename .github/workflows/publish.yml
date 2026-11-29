@@ -36,6 +36,7 @@ on:
       - 'scripts/stage-underdog-native-coverage.cjs'
       - 'scripts/build-public-nfl-passing-research.cjs'
       - 'scripts/build-nfl-prop-detail.py'
+      - 'scripts/build-team-matchup-desk.cjs'
       - 'scripts/fetch-public-nfl-prop-detail.sh'
       - 'data.json'
       - 'data/nhl-nfl-freeze-status.json'
@@ -80,6 +81,7 @@ jobs:
           cp index.html data.json nhl-games.json "$RUNNER_TEMP/site/"
           cp -R assets data "$RUNNER_TEMP/site/"
           node scripts/build-current-prop-native-history.cjs "$RUNNER_TEMP/site/data"
+          node scripts/build-team-matchup-desk.cjs "$RUNNER_TEMP/site/data/team-matchup-desk.json"
           if ! node scripts/build-current-prop-identity-context.cjs "$RUNNER_TEMP/site/data/current-prop-identity-events.json"; then
             echo '::warning::Independent roster evidence could not be staged. Identity candidates stay unmatched.'
           fi

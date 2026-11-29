@@ -4,6 +4,9 @@ on:
     paths: &scope
       - 'index.html'
       - 'assets/prop-research-detail.js'
+      - 'assets/team-matchup-desk.js'
+      - 'scripts/build-team-matchup-desk.cjs'
+      - 'test/team-matchup-desk.test.cjs'
       - 'assets/independent-player-history.js'
       - 'scripts/build-nfl-prop-detail.py'
       - 'scripts/fetch-public-nfl-prop-detail.sh'
@@ -26,6 +29,7 @@ jobs:
           persist-credentials: false
       - run: |
           node --check assets/independent-player-history.js
-          node --test test/prop-research-detail.test.cjs test/independent-player-history.test.cjs
+          node --test test/prop-research-detail.test.cjs test/independent-player-history.test.cjs test/team-matchup-desk.test.cjs
           python3 -m unittest discover -s test -p test_nfl_prop_detail.py
+          node scripts/build-team-matchup-desk.cjs "$RUNNER_TEMP/team-matchup-test.json"
           bash -n scripts/fetch-public-nfl-prop-detail.sh

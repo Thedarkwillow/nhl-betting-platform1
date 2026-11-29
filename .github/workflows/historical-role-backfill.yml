@@ -1,0 +1,28 @@
+name: Historical NHL positions and NFL snaps
+on:
+  pull_request:
+    paths: &paths
+      - 'scripts/backfill-independent-positions.py'
+      - 'test/test_backfill_independent_positions.py'
+      - '.github/workflows/historical-role-backfill.yml'
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s test -p test_backfill_independent_positions.py
+      - name: Reconcile historical NFL weekly positions and snap counts
+        if: github.event_name != 'pull_request'
+        run: python3 scripts/backfill-independent-positions.py nfl
+      - name: Reconcile actual NHL box scores without publishing rows
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        run: python3 scripts/backfill-independent-positions.py nhl

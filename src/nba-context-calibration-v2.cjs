@@ -1,5 +1,6 @@
 "use strict";
 // Pure research features. No network calls, current-game outcome input, or wager selection.
+const {confirm}=require("./official-lineup-confirmation.cjs");
 const finite=Number.isFinite,mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&finite(Date.parse(d))&&new Date(Date.parse(d)).toISOString().slice(0,10)===d;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -33,6 +34,11 @@ function availabilityAt(snapshot,cut,team,ids){
   if(x==="out")out.out.push(id);else if(["doubtful","questionable","day-to-day"].includes(x))out.uncertain.push(id);else if(x==="available")out.available.push(id);else out.unknown.push(id);
  }
  return out;
+}
+function eventAvailability(target,injurySnapshot,confirmations,asOf){
+ const injury=availabilityAt(injurySnapshot,asOf,target.team,[target.playerId]);
+ const starter=confirm({...target,sport:"NBA"},confirmations,asOf);
+ return {injury,starter,rotationWorkloadConfirmed:false};
 }
 function features(past,target,line,market,snapshots=[]){
  const m=markets[market];if(!m||!validDate(target.date)||!finite(line)||line<0||line%1!==.5)return null;
@@ -135,4 +141,4 @@ function archiveMarketAudit(histories){
  const byMarket={};for(const m of Object.keys(markets))byMarket[m]=scores(rows.filter(r=>r.market===m),"marketP");
  return {series:histories.length,archiveRows:seen.size,scoredRows:rows.length,excluded,byMarket,marketOnly:true,independentOfficialActualsVerified:false,playerModelCalibrationApproved:false,prospectiveApproval:false};
 }
-module.exports={teamSnapshot,contextFor,availabilityAt,features,buildRows,scores,trainCalibration,audit,archiveMarketAudit};
+module.exports={teamSnapshot,contextFor,availabilityAt,eventAvailability,features,buildRows,scores,trainCalibration,audit,archiveMarketAudit};

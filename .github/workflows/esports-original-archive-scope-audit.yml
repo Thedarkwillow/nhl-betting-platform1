@@ -1,0 +1,27 @@
+name: Esports original archive scope audit
+on:
+  pull_request:
+    paths: ['scripts/audit-esports-archived-offers.cjs','test/audit-esports-archived-offers.test.cjs','.github/workflows/esports-original-archive-scope-audit.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/audit-esports-archived-offers.cjs','.github/workflows/esports-original-archive-scope-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/audit-esports-archived-offers.test.cjs test/archive-dota-kills-shadow.test.cjs test/esports-research-v1.test.cjs
+      - name: Read original archives without provider calls
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/audit-esports-archived-offers.cjs

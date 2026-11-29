@@ -1,0 +1,31 @@
+name: Official goalie paper evidence intake
+on:
+  pull_request:
+    paths: ['scripts/retain-official-goalie-paper.cjs','test/retain-official-goalie-paper.test.cjs','scripts/audit-nba-gamebook-roles.py','test/test_audit_nba_gamebook_roles.py','.github/workflows/official-goalie-paper-evidence.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/retain-official-goalie-paper.cjs','.github/workflows/official-goalie-paper-evidence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reviewed-official-goalie-evidence
+  cancel-in-progress: false
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/retain-official-goalie-paper.test.cjs test/morning-expanded-markets.test.cjs
+      - run: python3 -m unittest discover -s test -p test_audit_nba_gamebook_roles.py
+      - name: Retain reviewed club confirmation and official prior results
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/retain-official-goalie-paper.cjs

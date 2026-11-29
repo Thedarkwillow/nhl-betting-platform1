@@ -1,0 +1,37 @@
+name: Verified NFL kickoff weather evidence
+on:
+  pull_request:
+    paths: &scope
+      - 'scripts/morning-nfl-weather-paper.cjs'
+      - 'src/nfl-nws-pregame-weather-v1.cjs'
+      - 'test/morning-nfl-weather-paper.test.cjs'
+      - '.github/workflows/morning-nfl-weather-evidence.yml'
+  push:
+    branches: [main]
+    paths: *scope
+  workflow_dispatch:
+  schedule:
+    - cron: '30 5 * * *'
+      timezone: America/Los_Angeles
+permissions:
+  contents: read
+concurrency:
+  group: morning-nfl-weather-evidence
+  cancel-in-progress: false
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/morning-nfl-weather-paper.test.cjs test/matchup-factor-ablation-v1.test.cjs
+      - name: Collect zero-credit NWS forecasts, verify restricted readback and publish counts only
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/morning-nfl-weather-paper.cjs

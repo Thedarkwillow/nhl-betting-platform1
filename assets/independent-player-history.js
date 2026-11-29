@@ -93,8 +93,10 @@ function openPacket(packet,step){
  options(select,[...labels]);available();form.hidden=false;render();
 }
 const nflMarkets={passing:'Passing yards',receiving:'Receiving yards',rushing:'Rushing yards',kicking:'Kicking points'};
-for(const button of box.querySelectorAll('[data-history-nfl]'))button.addEventListener('click',async()=>{
- const market=button.dataset.historyNfl||'passing';
+const frozenFile=get('[data-frozen-file]'),picker=get('[data-frozen-picker]'),offers=get('[data-frozen-select]'),detail=get('[data-frozen-status]');
+let trial=null;
+function clearTrial(){trial=null;picker.hidden=true;detail.textContent='';frozenFile.value='';}
+async function openMarket(market,offer=null){
  if(!Object.hasOwn(nflMarkets,market))return;
  const step=++selection;
  doc=null;form.hidden=true;setRows(windows,[]);setRows(games,[]);
@@ -106,10 +108,44 @@ for(const button of box.querySelectorAll('[data-history-nfl]'))button.addEventLi
   if(packet?.source!=='nflverse · 2026 archived games'||!/^[a-f0-9]{64}$/.test(packet.sourceDigest)||!Number.isFinite(at(packet.observedAt))||
    !Array.isArray(packet.rows)||!packet.rows.every(x=>x?.sport==='NFL'&&x.market===nflMarkets[market]&&x.period==='Full game'&&x.availableAt===packet.observedAt))
    throw Error('Published NFL history failed source validation.');
-  openPacket(packet,step);
+  if(step!==selection)return;
+  if(offer){
+   if(!trial.sourceDigests.includes(packet.sourceDigest)||at(packet.observedAt)>at(trial.clock))throw Error('Matching pregame archive unavailable.');
+   const key=scopeKey({sport:'NFL',playerId:offer.playerId,market:nflMarkets[market],period:'Full game'});
+   if(!packet.rows.some(x=>scopeKey(x)===key))throw Error('No qualifying game history for this player.');
+   form.elements.line.value=String(offer.line);form.elements.side.value=offer.side.toLowerCase();
+   openPacket(packet,step);select.value=key;available();render();
+  }else openPacket(packet,step);
+ }catch(e){if(step===selection)notice.textContent=e.message;}
+}
+for(const button of box.querySelectorAll('[data-history-nfl]'))button.addEventListener('click',()=>{
+ clearTrial();openMarket(button.dataset.historyNfl||'passing');
+});
+function showOffer(){
+ const offer=trial.rows[Number(offers.value)];
+ detail.textContent='User-observed offer frozen '+trial.clock+' · '+offer.team+' vs '+offer.opponent+' · kickoff '+offer.startAt+'. Injury, expected playing time and exact two-sided price are unverified.';
+ openMarket(offer.market,offer);
+}
+offers.addEventListener('change',showOffer);
+frozenFile.addEventListener('change',async()=>{
+ const step=++selection;
+ const chosen=frozenFile.files[0];picker.hidden=true;trial=null;detail.textContent='';
+ doc=null;form.hidden=true;setRows(windows,[]);setRows(games,[]);notice.textContent='';
+ try{
+  if(!chosen||chosen.size>MAX_BYTES)throw Error('Choose a frozen file under 2 MB.');
+  const x=JSON.parse(await chosen.text());
+  if(step!==selection)return;
+  if(x.kind!=='independent_nfl_screenshot_trial_v1'||!Number.isFinite(at(x.clock))||
+   !Array.isArray(x.sourceDigests)||!x.sourceDigests.every(v=>/^[a-f0-9]{64}$/.test(v))||
+   !Array.isArray(x.rows)||!x.rows.length||x.rows.length>500||
+   !x.rows.every(o=>o&&Object.hasOwn(nflMarkets,o.market)&&TEXT(o.name)&&TEXT(o.team)&&TEXT(o.opponent)&&
+   typeof o.playerId==='string'&&ID.test(o.playerId)&&at(o.startAt)>at(x.clock)&&safeNumber(o.line)&&['Higher','Lower'].includes(o.side)))throw Error('Invalid frozen NFL prop file.');
+  trial=x;options(offers,x.rows.map((o,i)=>[String(i),o.name+' · '+o.side+' '+o.line+' '+nflMarkets[o.market]]));
+  picker.hidden=false;showOffer();
  }catch(e){if(step===selection)notice.textContent=e.message;}
 });
 file.addEventListener('change',async()=>{
+ clearTrial();
  const step=++selection;
  doc=null;form.hidden=true;setRows(windows,[]);setRows(games,[]);
  try{
@@ -121,3 +157,4 @@ file.addEventListener('change',async()=>{
 select.addEventListener('change',()=>{available();render();});
 form.addEventListener('submit',e=>{e.preventDefault();render();});
 })(typeof window==='object'?window:null);
+

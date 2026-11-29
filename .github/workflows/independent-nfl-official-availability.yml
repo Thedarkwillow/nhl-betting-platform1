@@ -1,0 +1,41 @@
+name: Independent NFL official pregame availability
+on:
+  pull_request:
+    paths: &scope
+      - '.github/workflows/independent-nfl-official-availability.yml'
+      - 'scripts/collect-independent-nfl-status.cjs'
+      - 'scripts/collect-nfl-official-game-status.py'
+      - 'test/independent-nfl-official-availability.test.cjs'
+  push:
+    branches: [main]
+    paths: *scope
+  schedule:
+    - cron: '50 5 * * *'
+      timezone: America/Los_Angeles
+    - cron: '50 8 * * *'
+      timezone: America/Los_Angeles
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: independent-nfl-official-availability
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/independent-nfl-official-availability.test.cjs
+      - run: python3 -m unittest discover -s test -p test_nfl_week11_first_party_injury_source.py
+      - name: Archive only matched official NFL injury statuses
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/collect-independent-nfl-status.cjs

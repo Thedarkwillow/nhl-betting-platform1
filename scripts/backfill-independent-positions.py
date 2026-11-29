@@ -17,6 +17,17 @@ NATIVE = "0026b5503334d22d9e314bd047b02fbc127f57cdb1721c247cc65d592070e626"
 ROLES = "0b86e42e5b90e3cf264c920b23a908928195a00124040bea3214ca4a4ae01aa4"
 NHL_ARCHIVE = "research/pickfinder-public-identity-v1/nhl-final-stat-facts"
 SNAPS = "https://github.com/nflverse/nflverse-data/releases/download/snap_counts/snap_counts_2026.csv"
+NFL_SEASON_ARCHIVES = {
+    2024: "4e468af29f7eb1c35ce6f38d79900d499f02e4716386af686def51e0347bc3a1",
+    2025: "93024c47c1e6b6227f5ebfa3a3f40418bc18b0de352567071133f3daaa1be23a",
+    2026: NATIVE,
+}
+NFL_ROSTERS = "https://github.com/nflverse/nflverse-data/releases/download/weekly_rosters/roster_weekly_{}.csv"
+NFL_PASS = ("attempts","completions","passing_yards","passing_tds","passing_interceptions")
+NFL_RUSH = ("carries","rushing_yards","rushing_tds")
+NFL_RECEIVE = ("targets","receptions","receiving_yards","receiving_tds")
+NFL_MARKETS = {"QB":NFL_PASS+NFL_RUSH,"RB":NFL_RUSH+NFL_RECEIVE,"FB":NFL_RUSH+NFL_RECEIVE,
+               "WR":NFL_RUSH+NFL_RECEIVE,"TE":NFL_RECEIVE,"K":("fg_made","fg_att","pat_made","pat_att","kicking_points")}
 PLAYERS = "https://github.com/nflverse/nflverse-data/releases/download/players/players.csv"
 
 def digest(b):
@@ -29,11 +40,11 @@ def stamp(t):
     except (ValueError, AttributeError):
         return None
 
-def get(url):
+def get(url, maximum=8_000_000):
     request = urllib.request.Request(url, headers={"User-Agent":"Mozilla/5.0","Accept":"*/*"})
     with urllib.request.urlopen(request, timeout=15) as response:
-        raw = response.read(8_000_001)
-    if len(raw)>8_000_000:
+        raw = response.read(maximum+1)
+    if len(raw)>maximum:
         raise ValueError("oversized_source")
     return raw
 
@@ -74,7 +85,77 @@ def nhl_game(entry, box):
                                 roleNamespace="nhl:gamecenter-listed-position",identityNamespace="nhl:official",values=values)
     return list(out.values())
 
-def nhl(root, ref, limit, fetch=get):
+def balanced_nhl_ids(lookup, limit, focus=None):
+    candidates={}
+    for eid,entries in lookup.items():
+        scopes={tuple(sorted({t["abbr"] for t in g["event"]["teams"]})) for g,_ in entries}
+        if len(scopes)==1:
+            teams=next(iter(scopes))
+            if len(teams)==2:candidates[eid]=teams
+    if focus and not any(focus in t for t in candidates.values()):
+        raise ValueError("opponent_not_in_archive")
+    used=Counter(); ids=[]
+    while candidates and len(ids)<limit:
+        def rank(eid):
+            teams=candidates[eid]
+            return (bool(focus in teams and used[focus]<8),sum(max(0,8-used[t]) for t in teams),
+                    -max(used[t] for t in teams),eid)
+        best=max(candidates,key=rank)
+        used.update(candidates.pop(best))
+        ids.append(best)
+    return ids
+
+def nhl_stat_report(doc, eid, metrics):
+    data=doc.get("data")
+    if not isinstance(data,list) or doc.get("total")!=len(data) or not data:
+        raise ValueError("incomplete_skater_report")
+    out={}
+    for r in data:
+        ident=str(r.get("playerId"))
+        if (ident in out or not ident.isdigit() or str(r.get("gameId"))!=eid or
+                r.get("gamesPlayed")!=1):
+            raise ValueError("ambiguous_skater_report")
+        out[ident]=(r,{name:r[field] for name,field in metrics.items()
+                       if type(r.get(field)) is int and r[field]>=0})
+    return out
+
+def nhl_extended(entry, box, summary, realtime):
+    # Archive establishes exact event and independent, previously retained game scope.
+    nhl_game(entry,box)
+    event=entry["event"]; eid=str(event["eventId"])
+    if box.get("gameType")!=2 or not box.get("gameDate"):
+        raise ValueError("invalid_regular_season_scope")
+    retained=defaultdict(list)
+    for r in entry["rows"]:
+        if r.get("appeared") is True:retained[(str(r["playerId"]),r["team"])].append(r["stats"])
+    out=[]
+    seen=set()
+    for home,away,loc in (("homeTeam","awayTeam","H"),("awayTeam","homeTeam","R")):
+        club,opp=box[home]["abbrev"],box[away]["abbrev"]
+        for group,roles in (("forwards",{"C","L","R"}),("defense",{"D"})):
+            for p in box["playerByGameStats"][home][group]:
+                ident=str(p["playerId"]); role=p.get("position")
+                if ident in seen:raise ValueError("duplicate_source_player")
+                seen.add(ident)
+                if role not in roles or not re.fullmatch(r"\d{1,3}:[0-5]\d",str(p.get("toi"))) or p["toi"]=="00:00":continue
+                def matches(proof):
+                    rec=proof[0]
+                    return (rec.get("gameDate")==box["gameDate"] and rec.get("teamAbbrev")==club and
+                            rec.get("opponentTeamAbbrev")==opp and rec.get("homeRoad")==loc and rec.get("positionCode")==role)
+                stats={}
+                for report in (summary,realtime):
+                    proof=report.get(ident)
+                    if proof and matches(proof):
+                        stats.update({m:v for m,v in proof[1].items() if type(p.get(m)) is int and p[m]==v})
+                older=retained[(ident,club)]
+                stats={k:v for k,v in stats.items() if all(x.get(k,v)==v for x in older)}
+                if not stats:continue
+                out.append(dict(sport="NHL",event=eid,id=ident,team=club,opponent=opp,
+                                start=int(stamp(event["startAt"])*1000),role=role,
+                                roleNamespace="nhl:gamecenter-listed-position",identityNamespace="nhl:official",values=stats))
+    return out
+
+def nhl(root, ref, limit, fetch=get, *, expanded=False, focus=None):
     paths=subprocess.check_output(["git","ls-tree","-r","--name-only",ref,NHL_ARCHIVE],cwd=root,text=True).splitlines()
     lookup=defaultdict(list)
     for path in paths:
@@ -85,14 +166,25 @@ def nhl(root, ref, limit, fetch=get):
         for g in doc["games"]:
             if re.fullmatch(r"\d{4}02\d{4}",str(g["event"]["eventId"])) and stamp(g.get("observedAt")):
                 lookup[str(g["event"]["eventId"])].append((g,h))
-    ids=sorted(lookup,key=lambda k:max(len(g[0]["rows"]) for g in lookup[k]),reverse=True)[:limit]
+    ids=(balanced_nhl_ids(lookup,limit,focus) if expanded else
+         sorted(lookup,key=lambda k:max(len(g[0]["rows"]) for g in lookup[k]),reverse=True)[:limit])
     def one(eid):
         try:
             raw=fetch(f"https://api-web.nhle.com/v1/gamecenter/{eid}/boxscore")
             box=json.loads(raw)
             roles=defaultdict(list)
+            proofs={}
+            if expanded:
+                reports={}
+                for slug,metrics in (("summary",{"sog":"shots","points":"points","goals":"goals","assists":"assists"}),
+                                     ("realtime",{"hits":"hits","blockedShots":"blockedShots"})):
+                    url=f"https://api.nhle.com/stats/rest/en/skater/{slug}?isAggregate=false&isGame=true&limit=50&cayenneExp=gameId%3D{eid}"
+                    source=fetch(url)
+                    proofs[slug]=digest(source)
+                    reports[slug]=nhl_stat_report(json.loads(source),eid,metrics)
             for entry,archive in lookup[eid]:
-                for p in nhl_game(entry,box):
+                matches=(nhl_extended(entry,box,reports["summary"],reports["realtime"]) if expanded else nhl_game(entry,box))
+                for p in matches:
                     roles[p["id"]].append((p,archive))
             out=[]
             for matches in roles.values():
@@ -105,11 +197,12 @@ def nhl(root, ref, limit, fetch=get):
                 for metric,values in merged.items():
                     if len(values)!=1:continue
                     out.append({**{k:v for k,v in p.items() if k!="values"},"metric":metric,"value":next(iter(values)),
-                                "retainedArchiveDigests":sources,"roleDigest":digest(raw),"archiveDigest":digest(raw)})
+                                "retainedArchiveDigests":sources,"roleDigest":digest(raw),"archiveDigest":digest(raw),
+                                **({"corroborationDigest":proofs["realtime" if metric in ("hits","blockedShots") else "summary"]} if expanded else {})})
             return out,None
         except Exception as e:
             return [],"http_"+str(e.code) if getattr(e,"code",None) else type(e).__name__
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=5 if expanded else 3) as pool:
         samples=list(pool.map(one,ids))
     out=[r for rs,_ in samples for r in rs]
     appearances={(r["event"],r["id"]):r["role"] for r in out}
@@ -117,9 +210,20 @@ def nhl(root, ref, limit, fetch=get):
                 "byPosition":dict(Counter(appearances.values())),"fieldMatches":dict(Counter(r["metric"] for r in out)),
                 "errors":dict(Counter(e for _,e in samples if e))}
 
-def nfl(native, positions, snap_bytes, player_bytes):
-    if native.get("kind")!="nflverse_public_native_history_v1" or native.get("season")!=2026 or positions.get("nativeDigest")!=NATIVE:
+def nfl_roles(weekly, season, native_digest):
+    groups=defaultdict(set)
+    for r in csv.DictReader(io.StringIO(weekly.decode("utf-8-sig"))):
+        if (r["season"]==str(season) and r["game_type"]=="REG" and re.fullmatch(r"\d{2}-\d{7}",r["gsis_id"]) and
+            re.fullmatch("[A-Z]{2,3}",r["team"]) and  r["week"].isdigit() and r["position"] in NFL_MARKETS):
+            groups[(r["gsis_id"],r["team"],r["position"])].add(int(r["week"]))
+    if not groups:raise ValueError("empty_weekly_roster")
+    return {"nativeDigest":native_digest,"groups":[(*k,sorted(v)) for k,v in groups.items()]}
+
+def nfl(native, positions, snap_bytes, player_bytes, *, season=2026, native_digest=NATIVE, role_digest=ROLES, expanded=False):
+    if native.get("kind")!="nflverse_public_native_history_v1" or native.get("season")!=season or positions.get("nativeDigest")!=native_digest:
         raise ValueError("wrong NFL evidence")
+    if season<2026 and (native.get("completeHistoricalSeason") is not True or len(native["games"])!=272):
+        raise ValueError("incomplete_prior_regular_season")
     aliases={"LA":"LAR","JAC":"JAX","WSH":"WAS","AZ":"ARI"}
     team=lambda t:aliases.get(t,t)
     ids=defaultdict(set)
@@ -141,7 +245,7 @@ def nfl(native, positions, snap_bytes, player_bytes):
     for s in csv.DictReader(io.StringIO(snap_bytes.decode("utf-8-sig"))):
         eid=s["game_id"]
         lookup=games[eid]
-        if s["season"]!="2026" or s["game_type"]!="REG" or len(lookup)!=1:continue
+        if s["season"]!=str(season) or s["game_type"]!="REG" or len(lookup)!=1:continue
         g=lookup[0]
         matches=ids[s["pfr_player_id"]]
         if len(matches)!=1: counts["no_unique_crosswalk"]+=1;continue
@@ -156,12 +260,19 @@ def nfl(native, positions, snap_bytes, player_bytes):
         if roles[(ident,club,g["week"])]!={role}:counts["no_pinned_role" if not roles[(ident,club,g["week"])] else "position_disagrees"]+=1;continue
         if not s["offense_snaps"].isdigit() or not s["st_snaps"].isdigit() or int(s["offense_snaps"])>150 or int(s["st_snaps"])>100:
             counts["invalid_snap_count"]+=1;continue
+        slots=int(s["offense_snaps"]); special=int(s["st_snaps"])
+        if expanded and (role not in NFL_MARKETS or (special if role=="K" else slots)==0):
+            counts["no_eligible_phase_appearance"]+=1;continue
         if key in out:bad.add(key);continue
+        markets=NFL_MARKETS[role] if expanded else ("receiving_yards","receptions","rushing_yards","passing_yards")
+        values={m:p["stats"][m] for m in markets if type(p["stats"].get(m)) is int and p["stats"][m]>=0}
+        if expanded and role=="K" and {"fg_att","fg_made","pat_att","pat_made"}<=values.keys():
+            if values["fg_made"]>values["fg_att"] or values["pat_made"]>values["pat_att"]:continue
+            values["kicking_points"]=3*values["fg_made"]+values["pat_made"]
         out[key]=dict(sport="NFL",event=eid,id=ident,team=club,opponent=opp,start=int(stamp(g["startAt"])*1000),
-                      season=2026,week=g["week"],role=role,roleNamespace="nflverse:weekly-position",identityNamespace="nfl:gsis",
-                      roleDigest=ROLES,archiveDigest=NATIVE,snapDigest=sd,crosswalkDigest=pd,
-                      offenseSnaps=int(s["offense_snaps"]),specialTeamsSnaps=int(s["st_snaps"]),
-                      values={m:p["stats"][m] for m in ("receiving_yards","receptions","rushing_yards","passing_yards") if type(p["stats"].get(m)) is int and p["stats"][m]>=0})
+                      season=season,week=g["week"],role=role,roleNamespace="nflverse:weekly-position",identityNamespace="nfl:gsis",
+                      roleDigest=role_digest,archiveDigest=native_digest,snapDigest=sd,crosswalkDigest=pd,
+                      offenseSnaps=slots,specialTeamsSnaps=special,values=values)
     rows=[r for k,r in out.items() if k not in bad]
     return rows,{"matchedGames":len({r["event"] for r in rows}),"matchedAppearances":len(rows),"players":len({r["id"] for r in rows}),
                  "byPosition":dict(Counter(r["role"] for r in rows)),"duplicateKeysExcluded":len(bad),"exclusions":dict(counts),
@@ -171,13 +282,40 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("sport",choices=["nhl","nfl"])
     p.add_argument("--ref",default="HEAD")
-    p.add_argument("--limit",type=int,default=16,choices=range(1,25))
+    p.add_argument("--limit",type=int,default=16)
+    p.add_argument("--expanded",action="store_true",help="cross-check all NHL skater roles with two league stats reports")
+    p.add_argument("--multi-season",action="store_true",help="join three independent NFL regular seasons")
+    p.add_argument("--nfl-input-dir",type=Path,help="optional cached roster-YEAR.csv and snap-YEAR.csv files")
+    p.add_argument("--opponent",help="exact NHL abbreviation to prioritize")
     p.add_argument("--output",type=Path)
     p.add_argument("--snap-file",type=Path)
     p.add_argument("--players-file",type=Path)
     a=p.parse_args(); root=Path(__file__).resolve().parents[1]
+    if not 1<=a.limit<=(96 if a.expanded else 24):p.error("limit outside the bounded batch size")
+    if a.expanded and a.sport!="nhl":p.error("expanded reports are NHL-only")
+    if a.multi_season and a.sport!="nfl":p.error("multi-season is NFL-only")
+    if a.nfl_input_dir and not a.multi_season:p.error("NFL input directory requires multi-season")
+    if a.opponent and (not a.expanded or not re.fullmatch(r"[A-Z]{2,3}",a.opponent)):p.error("opponent requires expanded NHL and an exact abbreviation")
     if a.output and a.output.resolve().is_relative_to(root):p.error("keep row-level evidence outside the checkout")
-    if a.sport=="nhl":rows,receipt=nhl(root,a.ref,a.limit)
+    if a.sport=="nhl":rows,receipt=nhl(root,a.ref,a.limit,expanded=a.expanded,focus=a.opponent)
+    elif a.multi_season:
+        rows=[];by_season={}
+        players=a.players_file.read_bytes() if a.players_file else get(PLAYERS)
+        for year,archive in NFL_SEASON_ARCHIVES.items():
+            path=f"research/pickfinder-public-nfl-v1/season/{archive}.json"
+            doc=pinned(root,path,a.ref,archive)
+            weekly=((a.nfl_input_dir/f"roster-{year}.csv").read_bytes() if a.nfl_input_dir
+                    else get(NFL_ROSTERS.format(year),24_000_000))
+            snapshots=(a.snap_file.read_bytes() if year==2026 and a.snap_file else
+                       (a.nfl_input_dir/f"snap-{year}.csv").read_bytes() if a.nfl_input_dir else get(SNAPS.replace("2026",str(year))))
+            r,meta=nfl(doc,nfl_roles(weekly,year,archive),snapshots,players,season=year,
+                       native_digest=archive,role_digest=digest(weekly),expanded=True)
+            if not r:raise ValueError(f"no_exact_nfl_join_{year}")
+            rows.extend(r)
+            by_season[str(year)]=meta
+        receipt={"bySeason":by_season,"matchedGames":len({r["event"] for r in rows}),
+                 "matchedAppearances":len(rows),"players":len({r["id"] for r in rows}),
+                 "byPosition":dict(Counter(r["role"] for r in rows)),"routesRunVerified":False}
     else:
         doc=pinned(root,f"research/pickfinder-public-nfl-v1/season/{NATIVE}.json",a.ref,NATIVE)
         positions=pinned(root,"research/independent-native/nfl-weekly-positions-2026.json",a.ref,ROLES)

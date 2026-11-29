@@ -3,7 +3,12 @@ on:
   pull_request:
     paths: &paths
       - 'scripts/backfill-independent-positions.py'
+      - 'scripts/report-compatible-opponent-history.py'
+      - 'scripts/independent-matchup-inputs.cjs'
+      - 'src/independent-matchup-inputs.cjs'
       - 'test/test_backfill_independent_positions.py'
+      - 'test/test_compatible_opponent_history.py'
+      - 'test/independent-matchup-inputs.test.cjs'
       - '.github/workflows/historical-role-backfill.yml'
   push:
     branches: [main]
@@ -14,15 +19,51 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -s test -p test_backfill_independent_positions.py
-      - name: Reconcile historical NFL weekly positions and snap counts
-        if: github.event_name != 'pull_request'
-        run: python3 scripts/backfill-independent-positions.py nfl
-      - name: Reconcile actual NHL box scores without publishing rows
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-        run: python3 scripts/backfill-independent-positions.py nhl
+      - run: |
+          python3 -m unittest discover -s test -p test_backfill_independent_positions.py
+          python3 -m unittest discover -s test -p test_compatible_opponent_history.py
+          node --test test/independent-matchup-inputs.test.cjs
+  coverage:
+    needs: check
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sport: nhl
+            args: '--expanded --limit 96'
+          - sport: nfl
+            args: '--multi-season'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconcile exact historical roles and audit opponent sample coverage
+        shell: bash
+        env:
+          SPORT: ${{ matrix.sport }}
+          ARGS: ${{ matrix.args }}
+        run: |
+          set -euo pipefail
+          read -r -a extra <<< "$ARGS"
+          python3 scripts/backfill-independent-positions.py "$SPORT" "${extra[@]}" --output "$RUNNER_TEMP/history.json"
+          python3 scripts/report-compatible-opponent-history.py "$RUNNER_TEMP/history.json" --output "$RUNNER_TEMP/compatible-opponent-history.json"
+          python3 - "$RUNNER_TEMP/compatible-opponent-history.json" "$SPORT" <<'PY'
+          import json,sys
+          with open(sys.argv[1]) as source:
+              report=json.load(source)
+          if not report.get("sports",{}).get(sys.argv[2].upper(),{}).get("eligibleOpponents"):
+              raise SystemExit("No compatible opponent history verified")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compatible-opponent-history-${{ matrix.sport }}
+          path: ${{ runner.temp }}/compatible-opponent-history.json
+          if-no-files-found: error

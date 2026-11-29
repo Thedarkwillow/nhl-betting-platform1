@@ -205,6 +205,25 @@
 <form class="rp-card" data-research-calc="middle"><h3>Middle scenario</h3><p>Use one integer stat with half-point lines and identical settlement. Pushes are excluded by design. Fees, limits and voids are not included.</p><label>Over threshold<input name="lo" value="24.5" required></label><label>Under threshold<input name="hi" value="26.5" required></label><label>Side A odds<input name="a" value="+105" required></label><label>Side B odds<input name="b" value="-105" required></label><label>Total stake<input name="stake" value="100" required></label><button type="submit">Calculate</button><output aria-live="polite"></output></form>
 <form class="rp-card" data-research-calc="payout"><h3>Payout calculator</h3><p>Enter your own gross multiplier for the outcome. Use 0 for a loss or 1 for a full return. No operator quote assumed.</p><label>Entry stake<input name="stake" value="10" required></label><label>Gross-return multiplier<input name="multiplier" value="3" required></label><button type="submit">Calculate</button><output aria-live="polite"></output></form>
 </div>
+<section class="rp-card" id="rp-live-desk" aria-labelledby="rp-live-heading">
+<h3 id="rp-live-heading">Game day and line timeline</h3>
+<p>Schedule and event state update from the public ESPN scoreboard when opened. This does not establish a player's availability, minutes, or starter role.</p>
+<label>Game-day sport<select data-event-sport><option>NBA</option><option>NHL</option><option>NFL</option></select></label>
+<label>Pacific slate date<select data-event-day><option value="today">Today</option><option value="next">Tomorrow</option></select></label>
+<button type="button" data-event-refresh>Refresh scoreboard</button>
+<p data-event-status aria-live="polite">Checking the public scoreboard…</p>
+<div class="rp-scroll"><table hidden data-event-table><caption>Pacific game-day slate</caption><thead><tr><th scope="col">Matchup</th><th scope="col">Scheduled Pacific</th><th scope="col">Event state</th></tr></thead><tbody></tbody></table></div>
+<label>Matchup injury report<select data-context-game disabled></select></label>
+<p data-event-injury-status aria-live="polite">Select a scheduled game to check reported injuries.</p>
+<div class="rp-scroll"><table hidden data-event-injury-table><caption>ESPN-reported injuries, not official active status</caption><thead><tr><th scope="col">Team</th><th scope="col">Player</th><th scope="col">Reported status</th><th scope="col">Reported Pacific</th><th scope="col">Report age</th></tr></thead><tbody></tbody></table></div>
+<h4>Exact-offer line timeline</h4>
+<p>Open permitted, timestamped observations to see changes for the same source and offer. No file is uploaded or saved. Automated live line archival is not connected.</p>
+<p><a href="https://github.com/Thedarkwillow/nhl-betting-platform1/blob/main/docs/INDEPENDENT_LINE_TIMELINE_FORMAT.md" rel="noopener">See the line-history file format</a></p>
+<label>Line history (.json)<input type="file" data-lines-file accept=".json,application/json"></label>
+<label>Exact offer scope<select data-lines-offer disabled></select></label>
+<p data-lines-status aria-live="polite">No line-history file loaded.</p>
+<div class="rp-scroll"><table hidden data-lines-table><caption>Local line observations</caption><thead><tr><th scope="col">Observed Pacific</th><th scope="col">Threshold</th><th scope="col">Change</th></tr></thead><tbody></tbody></table></div>
+</section>
 <section id="rp-player-history" aria-labelledby="rp-history-heading" class="rp-card">
 <h3 id="rp-history-heading">Player game-log research</h3>
 <p>Open a game-log file for NBA, NHL, NFL, CS2, Valorant, Dota 2, League of Legends or Call of Duty. Esports comparisons keep maps, modes and series separate. The file stays in this browser tab and is not uploaded or saved. No live profile or source validation is implied.</p>
@@ -996,6 +1015,7 @@ setInterval(()=>{
 <script defer src="./assets/accuracy-platform-evidence.js"></script>
 <script src="assets/nfl-independent-coverage.js" defer></script>
 <script defer src="./assets/independent-research.js"></script>
+<script defer src="./assets/independent-live-desk.js"></script>
 <script defer src="./assets/independent-player-history.js"></script>
 </body></html>
 

@@ -72,3 +72,9 @@ class Roles(unittest.TestCase):
         self.assertEqual(run(5)[0]["values"]["kicking_points"],9)
         self.assertNotIn("passing_yards",run(5)[0]["values"])
         self.assertFalse(run(0))
+
+    def test_nhl_archive_versions_preserve_all_known_metric_values(self):
+        def version(value):
+            return {"rows":[{"playerId":1,"team":"BOS","appeared":True,"stats":{"sog":value}}]}
+        known=f["retained_nhl_metrics"]([(version(2),"a"),(version(3),"b")])
+        self.assertEqual(known[("1","BOS","sog")]-{3},{2})

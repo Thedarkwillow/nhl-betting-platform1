@@ -1,0 +1,41 @@
+name: NFL archived partner history replay
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/nfl-partner-history-replay.yml'
+      - 'scripts/replay-nfl-partner-history.cjs'
+      - 'test/replay-nfl-partner-history.test.cjs'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nfl-partner-history-replay.yml', 'scripts/replay-nfl-partner-history.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/replay-nfl-partner-history.test.cjs test/current-prop-research.test.cjs
+      - name: Replay immutable R2 object and emit counts only
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          node scripts/replay-nfl-partner-history.cjs > "$RUNNER_TEMP/nfl-partner-history-replay.json"
+          cat "$RUNNER_TEMP/nfl-partner-history-replay.json"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: nfl-partner-history-replay-counts
+          path: ${{ runner.temp }}/nfl-partner-history-replay.json
+          if-no-files-found: error

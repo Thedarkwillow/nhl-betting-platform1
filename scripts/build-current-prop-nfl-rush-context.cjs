@@ -15,19 +15,20 @@ function accept(d,y){
  d.attribution?.licenseUrl==="https://creativecommons.org/licenses/by/4.0/"&&
  iso(d.observedAt)&&Array.isArray(d.games)&&Array.isArray(d.playerRows);
 }
-function readDocs(root,years){
+function readDocs(root,years,{notAfter=null,allowMissing=false}={}){
+ if(notAfter!==null&&!iso(notAfter))throw Error("Invalid archive cutoff.");
  const dir=path.join(root,DIR),m=new Map();
  for(const item of fs.readdirSync(dir)){
   if(!/^[a-f0-9]{64}\.json$/.test(item))continue;
   const b=fs.readFileSync(path.join(dir,item));if(hash(b)!==item.slice(0,64))continue;
-  const d=JSON.parse(b);if(!years.includes(d.season)||!accept(d,d.season))continue;
+  const d=JSON.parse(b);if(!years.includes(d.season)||!accept(d,d.season)||(notAfter!==null&&Date.parse(d.observedAt)>Date.parse(notAfter)))continue;
   const older=d.season!==years.at(-1);
   if(older&&d.completeHistoricalSeason!==true)continue;
   if(!m.has(d.season)||Date.parse(d.observedAt)>Date.parse(m.get(d.season).doc.observedAt))
    m.set(d.season,{doc:d,digest:item.slice(0,64)});
  }
- if(years.some(y=>!m.has(y)))throw Error("One or more NFL archive seasons are unavailable.");
- return years.map(y=>m.get(y));
+ if(!allowMissing&&years.some(y=>!m.has(y)))throw Error("One or more NFL archive seasons are unavailable.");
+ return years.flatMap(y=>m.has(y)?[m.get(y)]:[]);
 }
 function project(items,seasons,market="rushing_yards",marketFormat=false){
  const scope=nflScope({sport:"NFL",market,period:"full_game"});

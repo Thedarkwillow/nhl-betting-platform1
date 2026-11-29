@@ -82,3 +82,19 @@ test("explicit offsets and numeric epochs normalize without guessing a timezone"
  a.equal(r.reason.invalid_event_clock,1);
  a.deepEqual(r.captureFieldFormats.eventStart,{explicit_offset:1,no_timezone:1});
 });
+
+test("uses exact game references only with anchors on both teams and the same player; combos stay ungraded",async()=>{
+ const p=makeOffer({gameExternalId:"game-A"});
+ const visitor=makeOffer({projectionId:"2",providerPlayerId:"vis",player:"Visiting Player",team:"DET",opponent:"CHI",gameExternalId:"game-A"});
+ const missed=makeOffer({projectionId:"3",opponent:null,gameExternalId:"game-A"});
+ const combo=makeOffer({projectionId:"4",team:null,opponent:null,player:"Sample Player + Visiting Player",combo:true,gameExternalId:"game-A"});
+ const collision=makeOffer({projectionId:"5",opponent:null,gameExternalId:"game-A",player:"Other Player"});
+ const rows=[p,visitor,missed,combo,collision];
+ const r=await auditSport("NFL",{capturedAt,rows},{now:end,get:async u=>u.includes("scoreboard")?scoreboard:summary});
+ a.deepEqual(r.nflUnmatchedCrosswalk,{recovered_same_player_and_exact_event:1,combo_shared_event_only_components_unverified:1,archived_team_or_name_conflict:1});
+ a.equal(r.eventMatchMethods.exact_start_with_corroborated_archive_references,1);
+ a.equal(r.exactStatMatches,2);
+ const oneSide=await auditSport("NFL",{capturedAt,rows:[p,missed,combo]},{now:end,get:async u=>u.includes("scoreboard")?scoreboard:summary});
+ a.equal(oneSide.eventMatched,1);
+ a.equal(oneSide.nflUnmatchedCrosswalk.combo_no_time_corroborated_reference,1);
+});

@@ -8,8 +8,9 @@ const clock=v=>typeof v==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$
 const header=(r,name)=>{const s=r.headers.get(name);return s&&/^\d{1,10}$/.test(s)?Number(s):null;};
 function parse(body,event,requested){
  const t=clock(body?.timestamp), start=clock(event.commence_time), limit=clock(requested);
+ const pregameCutoff=Math.min(start,clock(START));
  const d=body?.data;
- if(!(t<=limit&&limit-t<=5*60000&&t<start)||d?.id!==event.id||
+ if(!(t<=limit&&limit-t<=5*60000&&t<pregameCutoff)||d?.id!==event.id||
     clock(d.commence_time)!==start||d.home_team!==event.home_team||d.away_team!==event.away_team||
     !Array.isArray(d.bookmakers))return null;
  const groups=new Map(), books=new Set(), duplicateBooks=new Set();
@@ -76,15 +77,24 @@ async function run(key,{client=fetch}={}){
  const pre=await call("/sports",{},0);
  if(pre.stop||!Array.isArray(pre.data)||balance<RESERVE+CAP)return {...out,status:pre.stop||"quota_preflight_blocked",http:pre.http};
  const base="/historical/sports/"+SPORT+"/events";
- const list=await call(base,{date:REQUESTS[0]},1);
+ const lookupAt="2026-11-28T20:30:00Z";
+ const list=await call(base,{date:lookupAt,
+  commenceTimeFrom:"2026-11-28T20:45:00Z",commenceTimeTo:"2026-11-28T21:15:00Z"},1);
  if(list.stop)return {...out,status:list.stop,http:list.http};
- const t=clock(list.data?.timestamp), requested=clock(REQUESTS[0]);
- const matches=t<=requested&&requested-t<=5*60000&&Array.isArray(list.data?.data)?
-  list.data.data.filter(e=>e?.home_team==="Vegas Golden Knights"&&e.away_team==="Montreal Canadiens"&&
-   clock(e.commence_time)===clock(START)&&/^[a-f0-9]{32}$/.test(e.id)):[];
+ const t=clock(list.data?.timestamp), requested=clock(lookupAt);
+ const events=Array.isArray(list.data?.data)?list.data.data:[];
+ const named=events.filter(e=>e?.home_team==="Vegas Golden Knights"&&e.away_team==="Montreal Canadiens");
+ const current=t<=requested&&requested-t<=5*60000;
+ out.discovery={snapshotAt:current?list.data.timestamp:null,eventRows:events.length,
+  exactTeamRows:named.length};
+ const matches=current?named.filter(e=>Math.abs(clock(e.commence_time)-clock(START))<=15*60000&&
+   typeof e.id==="string"&&/^[a-f0-9]{32}$/i.test(e.id)):[];
  if(matches.length!==1)return {...out,status:"event_not_uniquely_verified"};
  const event=matches[0], pairs=[];
- for(const date of REQUESTS){
+ out.providerEventStartsAt=event.commence_time;
+ const safeCutoff=Math.min(clock(START),clock(event.commence_time));
+ const laterRequest=safeCutoff===clock(START)?REQUESTS[1]:new Date(safeCutoff-60000).toISOString();
+ for(const date of [REQUESTS[0],laterRequest]){
   const s=await call(base+"/"+event.id+"/odds",{date,regions:"us",markets:MARKET,oddsFormat:"american"},10);
   if(s.stop)return {...out,status:s.stop,http:s.http};
   const p=parse(s.data,event,date);

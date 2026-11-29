@@ -121,6 +121,6 @@ class TeamNotes(unittest.TestCase):
         target=dict(sport="NFL",eventId="target",playerId="p",team="IND",opponent="NYG",season=2026,
                     period="full_game",market=market,line=3,start=8_000_000)
         rows=[dict(sport="NFL",id="p",event=str(i),team="IND",opp="NYG",season=2026,start=i,known=i+10,
-                   zone=None,volume=20,fga=None,fta=None,values={market:v}) for i,v in enumerate([2,3,4,3,2,3,5,1])]
+                   zone=None,volume=20,fga=None,fta=None,values={"targets":v}) for i,v in enumerate([2,3,4,3,2,3,5,1])]
         result=MODEL["frozen_features"](target,rows,{}, {},7_000_000)["retrospectiveLineSplits"]["season"]
         self.assertEqual(result,dict(over=2,under=3,equal=3,games=8,overRateAmongDecided=.4))

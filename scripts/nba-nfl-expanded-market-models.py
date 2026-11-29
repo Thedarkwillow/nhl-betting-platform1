@@ -16,6 +16,11 @@ ROLES=runpy.run_path(str(S/"nba-reconciled-starter-roles.py"))
 DAY=86400000
 ZONES=LOC["ZONES"]
 BASE=("last5","last10","lineGap")
+NFL_NATIVE_METRICS={"receiving_targets":"targets","passing_attempts":"attempts",
+    "passing_completions":"completions","passing_touchdowns":"passing_tds",
+    "rushing_attempts":"carries","rushing_touchdowns":"rushing_tds",
+    "receiving_touchdowns":"receiving_tds","fg_attempts":"fg_att","pat_attempts":"pat_att",
+    "rush_receive_yards":"rush_plus_receiving_yards"}
 CORE=("volume","fga","fta","h2hGap","roleGap")
 SPEC=("preciseGap",)+tuple("own_"+z for z in ZONES)+tuple("opposition_"+z for z in ZONES)
 
@@ -140,7 +145,8 @@ def frozen_features(target,archive,aux,verified_receipts,as_of):
     if not all(isinstance(target.get(k),str) and target[k] for k in names):return None
     line=target.get("line")
     if type(line) not in (int,float) or not math.isfinite(line):return None
-    m=target["market"]
+    requested=target["market"]
+    m=NFL_NATIVE_METRICS.get(requested,requested) if target["sport"]=="NFL" else requested
     prior=sorted((h for h in archive if h.get("sport")==target["sport"] and h["event"]!=target["eventId"] and m in h["values"] and h["start"]<h["known"]<as_of),
                  key=lambda h:h["start"])
     by=defaultdict(list)
@@ -165,7 +171,7 @@ def frozen_features(target,archive,aux,verified_receipts,as_of):
         if scope["season"] is not None:
             history["season"]=summarize([r["values"][m] for r in own if r.get("season")==scope["season"]],line)
     return dict(statFeatures=features[0],**({"retrospectiveLineSplits":history} if history else {}),
-                **frozen_auxiliary(target,m,aux,verified_receipts,as_of,prior))
+                **frozen_auxiliary(target,requested,aux,verified_receipts,as_of,prior))
 
 def collect(rows,sport,market):
     days=defaultdict(list)

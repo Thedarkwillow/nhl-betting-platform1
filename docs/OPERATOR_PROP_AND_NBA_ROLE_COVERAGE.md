@@ -13,7 +13,7 @@ python scripts/nba-nfl-expanded-market-models.py nba --only-market twoPointersMa
 python scripts/nba-nfl-expanded-market-models.py nba --only-market twoPointersMade
 ```
 
-The NFL exact full-game line interface now accepts whole-number targets, including receiving targets at 3. Higher, Lower and equal outcomes use separate counts. Equality does not certify any operator push, void or payout. This is not a new live line or a route count.
+The NFL exact full-game line interface now accepts whole-number targets, including receiving targets at 3. The canonical receiving-target label is mapped to the archive’s native target count, while odds evidence retains the original market key. Higher, Lower and equal outcomes use separate counts. Equality does not certify any operator push, void or payout. This is not a new live line or a route count.
 
 ## Every offer must be counted, including unsupported offers
 

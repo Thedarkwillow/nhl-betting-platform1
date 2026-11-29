@@ -204,7 +204,24 @@
 <form class="rp-card" data-research-calc="paired"><h3>Two-side price comparison</h3><p>Use exact opposite sides with identical settlement. Displays hypothetical net returns before fees, limits or voids. Not a verified arbitrage opportunity.</p><label>Side A odds<input name="a" value="+105" required></label><label>Side B odds<input name="b" value="-105" required></label><label>Total stake<input name="stake" value="100" required></label><button type="submit">Calculate</button><output aria-live="polite"></output></form>
 <form class="rp-card" data-research-calc="middle"><h3>Middle scenario</h3><p>Use one integer stat with half-point lines and identical settlement. Pushes are excluded by design. Fees, limits and voids are not included.</p><label>Over threshold<input name="lo" value="24.5" required></label><label>Under threshold<input name="hi" value="26.5" required></label><label>Side A odds<input name="a" value="+105" required></label><label>Side B odds<input name="b" value="-105" required></label><label>Total stake<input name="stake" value="100" required></label><button type="submit">Calculate</button><output aria-live="polite"></output></form>
 <form class="rp-card" data-research-calc="payout"><h3>Payout calculator</h3><p>Enter your own gross multiplier for the outcome. Use 0 for a loss or 1 for a full return. No operator quote assumed.</p><label>Entry stake<input name="stake" value="10" required></label><label>Gross-return multiplier<input name="multiplier" value="3" required></label><button type="submit">Calculate</button><output aria-live="polite"></output></form>
-</div></section>
+</div>
+<section id="rp-player-history" aria-labelledby="rp-history-heading" class="rp-card">
+<h3 id="rp-history-heading">Player game-log research</h3>
+<p>Open a game-log file you’re allowed to use. The file stays in this browser tab and is not uploaded or saved. No live profile or source validation is implied.</p>
+<label>Independent player history (.json)<input type="file" accept=".json,application/json"></label>
+<p><a href="https://github.com/Thedarkwillow/nhl-betting-platform1/blob/main/docs/INDEPENDENT_PLAYER_HISTORY_FORMAT.md" rel="noopener">See the game-log file format</a></p>
+<p data-history-status aria-live="polite">No local file selected.</p>
+<form hidden>
+<label>Player, statistic and period<select name="scope"></select></label>
+<label>Threshold<input name="line" type="number" value="0.5" step="any" min="0" required></label>
+<label>Side<select name="side"><option value="higher">Higher</option><option value="lower">Lower</option></select></label>
+<label>Season<select name="season"></select></label><label>Opponent<select name="opponent"></select></label>
+<label>Venue<select name="venue"></select></label><button type="submit">Calculate historical splits</button>
+</form>
+<div class="rp-scroll"><table hidden data-history-windows><caption>Window summary (hit rate excludes pushes, DNP and missing results)</caption><thead><tr><th scope="col">Window</th><th scope="col">Records</th><th scope="col">Hits</th><th scope="col">Misses</th><th scope="col">Pushes</th><th scope="col">DNP</th><th scope="col">Missing</th><th scope="col">Hit rate</th></tr></thead><tbody></tbody></table></div>
+<div class="rp-scroll"><table hidden data-history-games><caption>Latest 30 matching records, Pacific dates</caption><thead><tr><th scope="col">Game date</th><th scope="col">Opponent</th><th scope="col">Venue</th><th scope="col">Value</th><th scope="col">Result</th></tr></thead><tbody></tbody></table></div>
+</section>
+</section>
 <footer class="notice">NHL Research Desk provides informational research, not personalized financial advice or a wagering service. Independent data may be delayed or incomplete; verify any displayed line with the original platform. *All probabilities are estimates, not promises.</footer>
 </main>
 <script src="./assets/lineup-workspace.js"></script>
@@ -962,4 +979,5 @@ setInterval(()=>{
 <script defer src="./assets/accuracy-platform-evidence.js"></script>
 <script src="assets/nfl-independent-coverage.js" defer></script>
 <script defer src="./assets/independent-research.js"></script>
+<script defer src="./assets/independent-player-history.js"></script>
 </body></html>

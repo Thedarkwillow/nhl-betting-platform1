@@ -40,6 +40,10 @@ async function main(){
  for(const required of ["function eligible(","function build(","function swapOptions(",
   "function addSelection(","function createDraft(","function restoreDraft("])
   assert.ok(editor.includes(required),"Deployed research editor missing safeguard: "+required);
+ assert.ok(html.includes('id="independent-research"')&&html.includes('src="./assets/independent-research.js"'),"Missing Independent Research Desk");
+ for(const form of ["ev","paired","middle","payout"])assert.ok(html.includes('data-research-calc="'+form+'"'),"Missing manual calculator "+form);
+ const research=await (await get(ROOT+"assets/independent-research.js?smoke="+Date.now())).text();
+ assert.ok(research.includes("function fairEstimate(")&&research.includes("originalOffersFromPartnerSourceNotVerifiedPrizePicksApp"),"Missing independent research safeguards");
  const css=await (await get(ROOT+"assets/dashboard.css?smoke="+Date.now())).text();
  for(const pattern of [".featured-grid",".props-data-table",".board-mode",".lineup-row-actions","#lineupFeedback","@media(max-width:680px)"])
   assert.ok(css.includes(pattern),"Missing mobile NHL stylesheet: "+pattern);

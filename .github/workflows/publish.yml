@@ -37,6 +37,7 @@ on:
       - 'scripts/build-public-nfl-passing-research.cjs'
       - 'scripts/build-nfl-prop-detail.py'
       - 'scripts/build-team-matchup-desk.cjs'
+      - 'scripts/build-nba-matchup-scoring.cjs'
       - 'scripts/fetch-public-nfl-prop-detail.sh'
       - 'data.json'
       - 'data/nhl-nfl-freeze-status.json'
@@ -140,6 +141,16 @@ jobs:
           if ! bash scripts/fetch-public-nfl-prop-detail.sh "$RUNNER_TEMP/site/data/independent-nfl-receptions-detail.json"; then
             rm -f "$RUNNER_TEMP/site/data/independent-nfl-receptions-detail.json"
             echo '::warning::Historical NFL receptions detail unavailable; the rest of the dashboard can still deploy.'
+          fi
+      - name: Stage NBA standings points comparison
+        run: |
+          set -euo pipefail
+          raw="$RUNNER_TEMP/nba-matchup-scoring-source.json"
+          if curl -fsS --max-time 15 --max-filesize 1000000 'https://site.api.espn.com/apis/v2/sports/basketball/nba/standings?season=2027' -o "$raw" && \
+            node scripts/build-nba-matchup-scoring.cjs "$raw" "$RUNNER_TEMP/site/data/nba-matchup-scoring.json"; then
+            echo 'NBA standings scoring reconciled'
+          else
+            echo '::warning::NBA scoring ranks unavailable from standings. Public archive metrics remain available.'
           fi
       - uses: actions/upload-pages-artifact@v4
         with:

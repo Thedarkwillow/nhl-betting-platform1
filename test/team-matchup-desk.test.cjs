@@ -26,3 +26,16 @@ t('NFL shares use different denominators and leave unknown depth uncharted',()=>
  a.equal(football(p,{team:'BAL',opponent:'HOU',id:'w',at}).charted,4);
  a.equal(football(p,{team:'BAL',at:start}),null);
 });
+t('NBA scoring rank uses only a current complete standings snapshot',()=>{
+ const {parse}=require('../scripts/build-nba-matchup-scoring.cjs');
+ const names='ATL BOS BKN CHA CHI CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL MIN NOP NYK OKC ORL PHI PHX POR SAC SAS TOR UTA WAS'.split(' ');
+ const source={season:{year:2027},children:[{standings:{entries:names.map((abbreviation,i)=>({team:{abbreviation},
+ stats:Object.entries({wins:5,losses:5,pointsFor:1000+i*10,pointsAgainst:1290-i*10,avgPointsFor:100+i,avgPointsAgainst:129-i}).map(([name,value])=>({name,value}))}))}}]};
+ const p=parse(JSON.stringify(source),'2026-11-29T18:00:00Z');
+ const d={kind:'team_matchup_desk_v1',sports:{NBA:{season:'2026–27',n:30,metrics:{points:'Points'},
+ events:[['g',start,[['ATL',[80]],['BOS',[79]]],observed]]}}};
+ a.equal(compare(d,'NBA','ATL','BOS',at,p).rows[0].a.rank,30);
+ a.equal(compare(d,'NBA','ATL','BOS',at,p).rows[0].b.rank,29);
+ a.equal(compare(d,'NBA','ATL','BOS','2026-12-02T20:00:00Z',p).rows[0].a.rank,null);
+ source.children[0].standings.entries.pop();a.throws(()=>parse(JSON.stringify(source),at),/Incomplete/);
+});

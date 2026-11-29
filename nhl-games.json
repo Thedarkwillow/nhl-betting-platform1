@@ -4,13 +4,13 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2026-11-29",
   "pacificDate": "2026-11-29",
-  "observedAtUTC": "2026-11-29T21:40:22.771Z",
+  "observedAtUTC": "2026-11-29T23:06:00.745Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
       "gameId": 2026020428,
       "startTimeUTC": "2026-11-29T19:00:00Z",
-      "state": "FINAL",
+      "state": "OFF",
       "away": "MIN",
       "home": "CHI",
       "awayScore": 2,
@@ -19,9 +19,11 @@
     {
       "gameId": 2026020429,
       "startTimeUTC": "2026-11-29T22:00:00Z",
-      "state": "PRE",
+      "state": "LIVE",
       "away": "VAN",
-      "home": "BOS"
+      "home": "BOS",
+      "awayScore": 0,
+      "homeScore": 2
     }
   ]
 }

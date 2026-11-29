@@ -1,0 +1,43 @@
+name: NFL rushing weather historical holdout
+on:
+  pull_request:
+    paths: &scope
+      - 'scripts/research-nfl-rushing-weather.py'
+      - 'test/test_nfl_rushing_weather.py'
+      - 'research/independent-native/nfl-rushing-weather-replay-2025.json'
+      - '.github/workflows/nfl-rushing-weather-replay.yml'
+  push:
+    branches: [main]
+    paths: *scope
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s test -p test_nfl_rushing_weather.py
+      - name: Replay pinned past seasons with aggregate-only output
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --only-binary=:all: pyarrow==26.0.1
+          for y in 2022 2023 2024 2025; do
+            curl -fsSL --max-time 90 "https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_${y}.parquet" -o "$RUNNER_TEMP/nfl-${y}.parquet"
+          done
+          dest="$RUNNER_TEMP/nfl-rushing-weather-aggregate.json"
+          python scripts/research-nfl-rushing-weather.py "$RUNNER_TEMP"/nfl-{2022,2023,2024,2025}.parquet "$dest"
+          cmp "$dest" research/independent-native/nfl-rushing-weather-replay-2025.json
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: nfl-rushing-weather-aggregate
+          path: ${{ runner.temp }}/nfl-rushing-weather-aggregate.json
+          if-no-files-found: error

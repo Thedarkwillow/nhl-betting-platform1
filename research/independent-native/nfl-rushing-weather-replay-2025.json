@@ -1,0 +1,186 @@
+{
+  "kind": "nfl_rushing_weather_chronological_replay_v1",
+  "source": "nflverse play-by-play including opening-weather observations and recorded closing spreads",
+  "data": {
+    "2022": {
+      "sha256": "4c5cb1a1659ee858fcef2fbe33f5cbf5de6c9a3e4d2cd9ed89209092ff0b4d63",
+      "regularGameIds": 271,
+      "acceptedGames": 271,
+      "excludedIncompleteOrConflicting": 0,
+      "outdoorEligibleTeamGames": 192
+    },
+    "2023": {
+      "sha256": "110cff7521eb00d6c93b9b9fce34676687158b069e917b93943518fd8b0db053",
+      "regularGameIds": 272,
+      "acceptedGames": 272,
+      "excludedIncompleteOrConflicting": 0,
+      "outdoorEligibleTeamGames": 260
+    },
+    "2024": {
+      "sha256": "01c6467c21672ef192dcd1cff42604be378dcda4fa7476f3d0f7c0e509775a3f",
+      "regularGameIds": 272,
+      "acceptedGames": 271,
+      "excludedIncompleteOrConflicting": 1,
+      "outdoorEligibleTeamGames": 268
+    },
+    "2025": {
+      "sha256": "4137176d4fd558c95a9d857509452ac22c1b3d043a963471aff5fb66c666c7ce",
+      "regularGameIds": 272,
+      "acceptedGames": 271,
+      "excludedIncompleteOrConflicting": 1,
+      "outdoorEligibleTeamGames": 266
+    }
+  },
+  "trained": [
+    2022,
+    2023,
+    2024
+  ],
+  "heldOut": 2025,
+  "retrospective": true,
+  "productionPromoted": false,
+  "paidRequests": 0,
+  "limitations": [
+    "Actual kickoff weather is not a pregame forecast. The historical closing spread is a game-script proxy, not a timestamped morning quote.",
+    "Designed rushes exclude quarterback scrambles, kneels and spikes. Prior-usage cohort includes scheduled players with no carries in a test game; zero carries is not prop settlement or proof of availability.",
+    "For efficiency metrics the paired delta compares a fitted prior-YPC-only baseline against the fitted prior YPC plus opponent rushing allowance and spread; neither efficiency arm sees weather.",
+    "No original prop lines, odds, or live forecast promotion."
+  ],
+  "trainingTeamGames": 720,
+  "holdoutTeamGames": 266,
+  "wetHoldoutCoverage": {
+    "dry": 216,
+    "unknown": 28,
+    "rain": 16,
+    "wintry": 6
+  },
+  "trainOnlyWeatherCoefficients": [
+    0.00469,
+    0.011426,
+    0.028972,
+    0.002644
+  ],
+  "weatherContribution": {
+    "teamRunRatePercentagePoints": {
+      "rows": 266,
+      "games": 133,
+      "noWeatherMAE": 7.98989333642151,
+      "weatherMAE": 7.965823464673644,
+      "noWeatherRMSE": 10.036561813865315,
+      "weatherRMSE": 10.033058018567562,
+      "gameWeightedMAEDelta": -0.024069871747865738,
+      "approx95GameClusterInterval": [
+        -0.11219409666219221,
+        0.06405435316646074
+      ]
+    },
+    "teamDesignedCarries": {
+      "rows": 266,
+      "games": 133,
+      "noWeatherMAE": 5.697806926564756,
+      "weatherMAE": 5.700122661303439,
+      "noWeatherRMSE": 7.219263481340014,
+      "weatherRMSE": 7.219813813137339,
+      "gameWeightedMAEDelta": 0.002315734738682996,
+      "approx95GameClusterInterval": [
+        -0.04247728296974024,
+        0.04710875244710623
+      ]
+    },
+    "playerDesignedCarries": {
+      "rows": 482,
+      "games": 133,
+      "noWeatherMAE": 4.6040222376504305,
+      "weatherMAE": 4.608775530705894,
+      "noWeatherRMSE": 6.043541052078996,
+      "weatherRMSE": 6.0420379227004934,
+      "gameWeightedMAEDelta": 0.007382509842395848,
+      "approx95GameClusterInterval": [
+        -0.015415254686114708,
+        0.030180274370906403
+      ]
+    },
+    "playerDesignedRushYards": {
+      "rows": 482,
+      "games": 133,
+      "noWeatherMAE": 26.827815175480563,
+      "weatherMAE": 26.84097370485665,
+      "noWeatherRMSE": 36.42912298309494,
+      "weatherRMSE": 36.451626334522516,
+      "gameWeightedMAEDelta": 0.01675125781445019,
+      "approx95GameClusterInterval": [
+        -0.10522832581491852,
+        0.1387308414438189
+      ]
+    }
+  },
+  "prespecifiedWeatherSubgroups": {
+    "wind15Plus": {
+      "rows": 36,
+      "games": 18,
+      "noWeatherMAE": 8.206302906361302,
+      "weatherMAE": 8.149707539170771,
+      "noWeatherRMSE": 10.733987410173357,
+      "weatherRMSE": 10.677931736192669,
+      "gameWeightedMAEDelta": -0.056595367190528774,
+      "approx95GameClusterInterval": [
+        -0.15510743263935486,
+        0.04191669825829732
+      ]
+    },
+    "reportedRainOrWintry": {
+      "rows": 22,
+      "games": 11,
+      "noWeatherMAE": 6.934870105882087,
+      "weatherMAE": 7.1786496856172946,
+      "noWeatherRMSE": 8.757158755510904,
+      "weatherRMSE": 9.037221709391202,
+      "gameWeightedMAEDelta": 0.24377957973520703,
+      "approx95GameClusterInterval": [
+        -0.714555163622821,
+        1.2021143230932352
+      ]
+    },
+    "wind20Plus": {
+      "rows": 10,
+      "games": 5,
+      "noWeatherMAE": 8.204710616168386,
+      "weatherMAE": 8.15818763561573,
+      "noWeatherRMSE": 10.550264050144568,
+      "weatherRMSE": 10.410746747684907,
+      "gameWeightedMAEDelta": -0.04652298055265476,
+      "approx95GameClusterInterval": [
+        -0.1335450918489538,
+        0.040499130743644265
+      ]
+    }
+  },
+  "efficiencyContextNotWeather": {
+    "yardsWithVersusWithoutDefenseAndScript": {
+      "rows": 482,
+      "games": 133,
+      "historyOnlyMAE": 26.939202896083238,
+      "defenseScriptMAE": 26.827815175480563,
+      "historyOnlyRMSE": 36.400889359597606,
+      "defenseScriptRMSE": 36.42912298309494,
+      "gameWeightedMAEDelta": -0.10452334169735529,
+      "approx95GameClusterInterval": [
+        -0.4016385658985805,
+        0.19259188250386994
+      ]
+    },
+    "yardsPerCarryOnFourPlusActualAttempts": {
+      "rows": 381,
+      "games": 132,
+      "historyOnlyMAE": 1.5823343172578428,
+      "defenseScriptMAE": 1.5749044263630831,
+      "historyOnlyRMSE": 2.272132444760157,
+      "defenseScriptRMSE": 2.2689147666670206,
+      "gameWeightedMAEDelta": -0.012034309928624493,
+      "approx95GameClusterInterval": [
+        -0.03714980969900715,
+        0.01308118984175816
+      ]
+    }
+  }
+}

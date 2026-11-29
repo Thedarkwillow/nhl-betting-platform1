@@ -224,6 +224,17 @@
 <p data-lines-status aria-live="polite">No line-history file loaded.</p>
 <div class="rp-scroll"><table hidden data-lines-table><caption>Local line observations</caption><thead><tr><th scope="col">Observed Pacific</th><th scope="col">Threshold</th><th scope="col">Change</th></tr></thead><tbody></tbody></table></div>
 </section>
+<section id="rp-current-line-research" aria-labelledby="rp-current-heading" class="rp-card">
+<h3 id="rp-current-heading">Research any current PrizePicks or Underdog line</h3>
+<p>Compare the exact line with prior appearances, then check opponent and workload context. No historical board lines are required. Imported data stays in this browser.</p>
+<label><input type="checkbox" data-current-nfl checked> Include published NFL full-game rushing context</label>
+<label>Exact research inputs JSON <input type="file" data-current-file accept=".json,application/json"></label>
+<p class="rp-note" data-current-status role="status" aria-live="polite">Load an authorized offer and history file. Missing data is not a miss.</p>
+<label>Offer <select data-current-card disabled></select></label>
+<p class="rp-note" data-current-detail></p>
+<div class="rp-table-scroll"><table data-current-counts hidden><caption>Past results at the selected offer threshold</caption><thead><tr><th>Sample</th><th>Higher</th><th>Tie</th><th>Lower</th><th>Played</th><th>DNP</th><th>Missing</th></tr></thead><tbody></tbody></table></div>
+<div class="rp-table-scroll"><table data-current-cross hidden><caption>Matching offer scopes, not payout comparisons</caption><thead><tr><th>Player</th><th>Market</th><th>Period</th><th>Side</th><th>PrizePicks</th><th>Underdog</th></tr></thead><tbody></tbody></table></div>
+</section>
 <section id="rp-player-history" aria-labelledby="rp-history-heading" class="rp-card">
 <h3 id="rp-history-heading">Player and prop research</h3>
 <p>Separate each offered threshold and period. Review the player’s form, the opponent’s defense, workload and matched prices before treating a line as comparable.</p>
@@ -1033,6 +1044,7 @@ setInterval(()=>{
 <script src="assets/nfl-independent-coverage.js" defer></script>
 <script defer src="./assets/independent-research.js"></script>
 <script defer src="./assets/independent-live-desk.js"></script>
+<script defer src="./assets/current-prop-research.js"></script>
 <script defer src="./assets/prop-research-detail.js"></script>
 <script defer src="./assets/independent-player-history.js"></script>
 </body></html>

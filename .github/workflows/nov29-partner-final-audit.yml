@@ -1,0 +1,48 @@
+name: Nov 29 restricted partner archive to independent finals
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/nov29-partner-final-audit.yml'
+      - 'scripts/audit-nov29-partner-finals.cjs'
+      - 'test/audit-nov29-partner-finals.test.cjs'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nov29-partner-final-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nov29-partner-final-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  read-and-count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/audit-nov29-partner-finals.test.cjs
+      - name: Read approved R2 objects and match independent finals without collecting offers
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.run_attempt == 1
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set +e
+          node scripts/audit-nov29-partner-finals.cjs > "$RUNNER_TEMP/nov29-partner-final-audit.json"
+          result=$?
+          cat "$RUNNER_TEMP/nov29-partner-final-audit.json"
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.run_attempt == 1
+        with:
+          name: nov29-partner-final-audit
+          path: ${{ runner.temp }}/nov29-partner-final-audit.json
+          if-no-files-found: error
+          retention-days: 30

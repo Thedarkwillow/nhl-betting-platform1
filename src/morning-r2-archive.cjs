@@ -1,0 +1,44 @@
+"use strict";
+const {createHash,createHmac}=require("node:crypto");
+const hash=x=>createHash("sha256").update(x).digest("hex");
+const hmac=(k,x)=>createHmac("sha256",k).update(x).digest();
+const cleanKey=key=>typeof key==="string"&&/^(morning|morning-claims|morning-probes)\/[A-Za-z0-9/._-]+$/.test(key)&&
+ !key.split("/").some(p=>!p||p==="."||p==="..");
+function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
+ const {account,bucket,access,secret}=config;
+ if(!/^[a-f0-9]{32}$/.test(account??"")||!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket??"")||
+  !/^[A-Za-z0-9]{12,128}$/.test(access??"")||typeof secret!=="string"||secret.length<16)throw Error("r2_configuration_missing");
+ const host=account+".r2.cloudflarestorage.com";
+ async function request(method,key,bytes){
+  if(!cleanKey(key))throw Error("r2_invalid_key");
+  const path="/"+bucket+"/"+key;
+  const stamp=clock().toISOString().replace(/[:-]|\.\d{3}/g,"");
+  const date=stamp.slice(0,8), scope=date+"/auto/s3/aws4_request";
+  const content=hash(bytes??"");
+  const headers={host,"x-amz-content-sha256":content,"x-amz-date":stamp};
+  if(method==="PUT"){headers["if-none-match"]="*";headers["content-type"]="application/json";}
+  const names=Object.keys(headers).sort(), signed=names.join(";");
+  const canonical=[method,path,"",names.map(n=>n+":"+headers[n]+"\n").join(""),signed,content].join("\n");
+  const key1=hmac("AWS4"+secret,date), key2=hmac(key1,"auto"), key3=hmac(key2,"s3"), key4=hmac(key3,"aws4_request");
+  const sig=hmac(key4,["AWS4-HMAC-SHA256",stamp,scope,hash(canonical)].join("\n")).toString("hex");
+  headers.authorization="AWS4-HMAC-SHA256 Credential="+access+"/"+scope+", SignedHeaders="+signed+", Signature="+sig;
+  try{return await client("https://"+host+path,{method,headers,body:bytes,redirect:"error",signal:AbortSignal.timeout(25000)});}
+  catch{throw Error("r2_transport_failed");}
+ }
+ return {
+  async putIfAbsent(key,bytes){
+   const r=await request("PUT",key,bytes);
+   if(r.status===412||r.status===409)return false;
+   if(!r.ok)throw Error("r2_write_denied");
+   return true;
+  },
+  async read(key){
+   const r=await request("GET",key);
+   if(!r.ok)throw Error("r2_read_denied");
+   if(Number(r.headers.get("content-length"))>40_000_000)throw Error("r2_object_too_large");
+   const b=Buffer.from(await r.arrayBuffer());if(b.length>40_000_000)throw Error("r2_object_too_large");
+   return b;
+  }
+ };
+}
+module.exports={makeArchive};

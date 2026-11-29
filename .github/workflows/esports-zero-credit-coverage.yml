@@ -7,6 +7,9 @@ on:
       - 'scripts/independent-morning-quota-plan.cjs'
       - 'scripts/public-morning-readiness.cjs'
       - 'test/public-morning-readiness.test.cjs'
+      - 'scripts/capture-public-morning-boards.cjs'
+      - 'src/morning-r2-archive.cjs'
+      - 'test/capture-public-morning-boards.test.cjs'
       - 'test/independent-morning-quota-plan.test.cjs'
       - 'scripts/export-local-court-ice-history.cjs'
       - 'test/export-local-court-ice-history.test.cjs'
@@ -14,13 +17,16 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/esports-zero-credit-coverage.yml', 'scripts/esports-zero-credit-coverage.cjs', 'scripts/independent-morning-quota-plan.cjs']
-    # Only documented metadata endpoints; no individual metered prop calls.
+    # Push and manual dispatch preflight only. Metered board calls run solely in scheduled Pacific windows after reset.
   workflow_dispatch:
   schedule:
     - cron: '7 6 * * *'
       timezone: America/Los_Angeles
     - cron: '7 9 * * *'
       timezone: America/Los_Angeles
+concurrency:
+  group: public-morning-boards-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -34,12 +40,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/esports-zero-credit-coverage.test.cjs test/independent-morning-quota-plan.test.cjs test/export-local-court-ice-history.test.cjs test/public-morning-readiness.test.cjs
+      - run: node --test test/esports-zero-credit-coverage.test.cjs test/independent-morning-quota-plan.test.cjs test/export-local-court-ice-history.test.cjs test/public-morning-readiness.test.cjs test/capture-public-morning-boards.test.cjs test/public-morning-board-proof.test.cjs
   coverage:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,11 +53,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Read only documented zero-credit coverage metadata
+      - name: Check source coverage and capture qualified scheduled boards
         env:
           PRIZEPICKSAPI_KEY: ${{ secrets.PRIZEPICKSAPI_KEY }}
           UNDERDOG_API_KEY: ${{ secrets.UNDERDOG_API_KEY }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
         run: node scripts/public-morning-readiness.cjs "$RUNNER_TEMP/public-morning-readiness.json"
       - uses: actions/upload-artifact@v4

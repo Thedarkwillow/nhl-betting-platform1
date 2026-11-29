@@ -47,7 +47,7 @@ async function discovery(key,{client=fetch,clock=()=>Date.now()}={}){
   return {...safe,...j,checkedAt:new Date(at).toISOString(),oddsCredits:0,status:j.matched.length?"verified_upcoming_event_ids":"no_verified_events"};
  }catch{return {...safe,status:"source_unavailable"};}
 }
-function boardReadiness(results,now){
+function boardReadiness(results,now,{r2Readback=false}={}){
  const leagues=["NBA","NHL","NFL"];
  const {RESET_AT_UTC}=require("../src/prizepicksapi-november-quota-lock.cjs");
  return results.map(x=>{
@@ -67,7 +67,8 @@ function boardReadiness(results,now){
   if(pp&&now<time(RESET_AT_UTC))blockers.push("november_metered_lock");
   if(!pp)blockers.push("underdog_full_pagination_and_original_id_contract_not_verified");
   if(Object.values(sportStatus).some(v=>v.status==="not_verified"))blockers.push("one_or_more_sports_missing_fresh_metadata");
-  blockers.push("no_authorized_non_repo_archive_readback","recurring_capture_not_enabled");
+  if(!r2Readback)blockers.push("restricted_r2_archive_readback_not_verified");
+  blockers.push("metadata_cannot_verify_original_offers");
   return {platform:x.platform,quotaVerified,quotaUnit:unit,remaining:quotaVerified?balance:null,
    reserve,resetAt:quotaVerified?x.quota.resetAt:null,sportStatus,blockers,originalOffersArchived:0,ready:false};
  });
@@ -81,10 +82,11 @@ async function main(){
  const fs=require("node:fs");
  const env=process.env,start=boardClock(Date.now(),{event:env.GITHUB_EVENT_NAME,cron:env.GITHUB_EVENT_SCHEDULE});
  const jobs=await Promise.all([check("PrizePicks",env.PRIZEPICKSAPI_KEY),check("Underdog",env.UNDERDOG_API_KEY),discovery(env.ODDS_API_KEY)]);
+ const capture=await require("./capture-public-morning-boards.cjs").runCapture(jobs.slice(0,2),start,env);
  const finish=dayClock(Date.now());
  const r={kind:"public_morning_readiness_v1",timing:{...start,finishedInSlot:start.sameWindow&&finish.date===start.date&&finish.hour===start.slot},
-  metadataOnly:true,rawRowsPublished:0,boardProjectionsRequested:0,
-  board:boardReadiness(jobs.slice(0,2),Date.now()),esportsMetadata:jobs.slice(0,2).map(j=>({platform:j.platform,rows:j.rows??[]})),nhl:jobs[2]};
+  metadataOnly:capture.projectionRequests===0,rawRowsPublished:0,boardProjectionsRequested:capture.projectionRequests,capture,
+  boardPreflight:boardReadiness(jobs.slice(0,2),Date.now(),capture),esportsMetadata:jobs.slice(0,2).map(j=>({platform:j.platform,rows:j.rows??[]})),nhl:jobs[2]};
  fs.writeFileSync(process.argv[2],JSON.stringify(r,null,2)+"\n",{flag:"wx",mode:0o600});
  const results=jobs.slice(0,2), clock=new Date().toISOString();
  const {quotaEvidence}=require("./independent-morning-quota-plan.cjs");

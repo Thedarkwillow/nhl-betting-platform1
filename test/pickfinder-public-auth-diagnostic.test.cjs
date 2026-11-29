@@ -31,3 +31,11 @@ test('passes through only classifications and status codes for POSTs observed ar
  assert.doesNotMatch(JSON.stringify(report),/example|secret|opaque|first_factor/);
  assert.equal(page.listenerCount('request'),0);
 });
+
+test('only the exact HTTPS Google Accounts destination counts',()=>{
+ const {routeCategory}=require('../scripts/pickfinder-public-auth-diagnostic.cjs');
+ assert.equal(routeCategory('https://accounts.google.com/o/oauth2/auth?fixture=yes'),'google_accounts');
+ assert.equal(routeCategory('https://accounts.google.com.example.test/sign-in'),'other');
+ assert.equal(routeCategory('http://accounts.google.com/sign-in'),'other');
+ assert.equal(routeCategory('https://www.pickfinder.app/sign-in'),'pickfinder_sign_in');
+});

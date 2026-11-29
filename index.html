@@ -278,6 +278,25 @@
 <div class="rp-scroll"><table hidden data-rp-opponent-table><caption>Historical results at the chosen line</caption><thead><tr><th scope="col">Opponent group</th><th scope="col">Records</th><th scope="col">Played</th><th scope="col">Hits</th><th scope="col">Misses</th><th scope="col">Average</th><th scope="col">Hit rate</th></tr></thead><tbody></tbody></table></div>
 <div class="rp-scroll"><table hidden data-rp-context-table><caption>Pregame fields and source clocks</caption><thead><tr><th scope="col">Field</th><th scope="col">Evidence status</th><th scope="col">Reported value</th><th scope="col">Source label</th><th scope="col">Observed UTC</th></tr></thead><tbody></tbody></table></div>
 </details>
+<details class="rp-card" data-team-matchup-desk id="rp-team-matchups"><summary>Team matchup rankings and NFL passing charts</summary>
+<p>Compare offense on the left against defense on the right. Averages use verified games in the archive, which may not cover the full season.</p>
+<label>Sport<select name="team-sport"><option>NFL</option><option>NBA</option><option>NHL</option></select></label>
+<label>Offense<select name="team-left"></select></label>
+<button type="button" data-team-swap>Swap offense and defense</button>
+<label>Defense<select name="team-right"></select></label>
+<p data-matchup-note aria-live="polite">Open to load the available matchup data.</p>
+<div class="rp-scroll"><table hidden data-team-ranks><caption>Per-game averages and league ranks</caption><thead><tr><th>Stat</th><th>Off. avg</th><th>Off. rank</th><th>Off. games</th><th>Def. avg allowed</th><th>Def. rank</th><th>Def. games</th><th>Teams eligible</th></tr></thead><tbody></tbody></table></div>
+<div class="rp-scroll"><table hidden data-team-common><caption data-common-heading>Common opponents</caption><thead><tr><th>Opponent</th><th>Offense team</th><th>Defense team</th></tr></thead><tbody></tbody></table></div>
+<div data-nfl-workload hidden><h4>NFL passing, receiving and workload</h4>
+<label>Chart<select name="team-chart"><option value="QB">QB passing</option><option value="receiver">WR / TE receiving</option></select></label>
+<label>Player<select name="team-player"></select></label>
+<p data-team-nfl-note aria-live="polite"></p>
+<div class="rp-scroll"><table hidden data-team-zone-grid><caption>Field chart · share of player attempts or targets and defense rank by depth</caption><thead><tr><th>Air yards</th><th>Left</th><th>Middle</th><th>Right</th></tr></thead><tbody></tbody></table></div>
+<div class="rp-scroll"><table hidden data-team-zones><caption>Behind the line, 0–9, 10–19 and 20+ air yards · left, middle and right. Defense blends all positions.</caption><thead><tr><th>Pass zone</th><th>Attempts or targets</th><th>Share</th><th>Completion rate</th><th>Defense faced</th><th>Defense allowed</th><th>Defense rank</th></tr></thead><tbody></tbody></table></div>
+<label>Workload split<select name="team-shares"><option value="targets">Targets</option><option value="redTargets">Red-zone targets</option><option value="rush">Rush attempts</option><option value="redRush">Red-zone rush attempts</option></select></label>
+<div class="rp-scroll"><table hidden data-team-share><caption>Team share · red zone is the opponent 20-yard line or closer</caption><thead><tr><th>Player</th><th>Opportunities</th><th>Share</th></tr></thead><tbody></tbody></table></div>
+</div></details>
+<script defer src="./assets/team-matchup-desk.js"></script>
 <details class="rp-card" data-prop-detail open><summary>Prop detail and opponent defense</summary>
 <p data-prop-detail-caption aria-live="polite"></p>
 <div class="rp-scroll"><table hidden data-prop-history-splits><caption>Historical splits at the selected line</caption><thead><tr><th scope="col">Split</th><th scope="col">Played</th><th scope="col">Hits</th><th scope="col">Decided</th><th scope="col">Hit rate</th></tr></thead><tbody></tbody></table></div>

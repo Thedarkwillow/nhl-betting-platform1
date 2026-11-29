@@ -16,7 +16,7 @@ NATIVE="0026b5503334d22d9e314bd047b02fbc127f57cdb1721c247cc65d592070e626"
 PERIODS={"Full game":(1,2,3,4,5),"1st half":(1,2),"2nd half":(3,4),
          "1st quarter":(1,),"2nd quarter":(2,),"3rd quarter":(3,),"4th quarter":(4,)}
 ROLES={"WR","TE","RB","FB","QB"}
-FIELDS="game_id play_id season_type week qtr posteam defteam play_type pass_attempt rush_attempt sack qb_scramble complete_pass receiver_player_id air_yards pass_location yardline_100 game_date".split()
+FIELDS="game_id play_id season_type week qtr posteam defteam play_type pass_attempt rush_attempt sack qb_scramble complete_pass receiver_player_id passer_player_id rusher_player_id air_yards pass_location yardline_100 game_date".split()
 ALIASES={"LA":"LAR","JAC":"JAX","WSH":"WAS","AZ":"ARI"}
 def club(x):return ALIASES.get(x,x)
 def zone(depth,direction):
@@ -41,6 +41,7 @@ def build(native,plays,participation,observed):
     pass_plays=defaultdict(Counter);rush=defaultdict(Counter);totals=defaultdict(Counter);redzones=defaultdict(Counter)
     players=defaultdict(lambda:defaultdict(lambda:defaultdict(Counter)))
     segments=defaultdict(lambda:defaultdict(lambda:defaultdict(Counter)))
+    qb=defaultdict(lambda:defaultdict(Counter));carries=defaultdict(lambda:defaultdict(Counter))
     quarters=defaultdict(set); seen=set(); quarantine=set()
     for p in plays:
         eid=p["game_id"];g=games.get(eid);q=p["qtr"]
@@ -56,7 +57,14 @@ def build(native,plays,participation,observed):
             pass_plays[k][q]+=1
         elif p["rush_attempt"]==1:
             rush[k][q]+=1
+        if p["rush_attempt"]==1 and p.get("rusher_player_id"):
+            run=carries[k][p["rusher_player_id"]];run["n"]+=1;run["rz"]+=int(red(p["yardline_100"]))
         if p["pass_attempt"]!=1 or p["sack"]==1:continue
+        if p.get("passer_player_id") and p["complete_pass"] in (0,1):
+            a=qb[k][p["passer_player_id"]];a["n"]+=1;a["c"]+=int(p["complete_pass"])
+            cell=zone(p["air_yards"],p["pass_location"])
+            if cell:
+                a[cell+"t"]+=1;a[cell+"r"]+=int(p["complete_pass"])
         pid=p["receiver_player_id"]
         if not isinstance(pid,str) or not re.fullmatch(r"\d{2}-\d{7}",pid):
             if p["complete_pass"]==1:quarantine.add(eid)
@@ -91,6 +99,14 @@ def build(native,plays,participation,observed):
         if evidence_failed or not exact or not sum(totals[k].values()):continue
         o=club(g["away"] if t==club(g["home"]) else g["home"])
         start=g["startAt"]
+        def matched(source,fields,keys):
+            for pid in set(pmap)|set(source):
+                counts=source.get(pid,Counter())
+                stats=pmap.get(pid,{}).get("stats",{})
+                if any(stats.get(f,0)!=counts[k] for f,k in zip(fields,keys)):return None
+            return [[pid,pmap[pid]["name"],dict(a)] for pid,a in sorted(source.items()) if pid in pmap and pmap[pid].get("name")]
+        passers=matched(qb[k],("attempts","completions"),("n","c"))
+        rushers=matched(carries[k],("carries",),("n",))
         for period,qs in PERIODS.items():
             role_tot=Counter({r:0 for r in sorted(ROLES)})
             rec=0;classified=True;teamzones=Counter();athletes=[]
@@ -111,7 +127,8 @@ def build(native,plays,participation,observed):
                 athletes.append([pid,name,role,data["t"],data["r"],data["rz"],dict(z)])
             defense.append([eid,o,period,rec,dict(role_tot) if classified else None,dict(teamzones)])
             side_rows.append([eid,t,o,start,period,compact(pass_plays[k],qs),compact(rush[k],qs),
-                              compact(totals[k],qs),compact(redzones[k],qs),athletes])
+                              compact(totals[k],qs),compact(redzones[k],qs),athletes,
+                              {"passers":passers,"rushers":rushers} if period=="Full game" else None])
     return log_rows,side_rows,defense
 
 def main():

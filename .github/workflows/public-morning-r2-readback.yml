@@ -36,14 +36,23 @@ jobs:
           const configured=Object.fromEntries(Object.entries(config).map(([k,v])=>[k,Boolean(v)]));
           const allowed=new Set(["r2_configuration_missing","r2_transport_failed","r2_write_denied","r2_read_denied","r2_object_too_large","r2_readback_mismatch","r2_create_conflict"]);
           (async()=>{
-            let status="verified_r2_write_and_read";
+            let status="verified_r2_write_and_read", rejection=null;
             try{
-              const a=makeArchive(config), key="morning-probes/"+randomUUID()+".json",
+              const a=makeArchive(config,{client:async (url,options)=>{
+                const response=await fetch(url,options);
+                if(!response.ok){
+                  const body=(await response.clone().text()).slice(0,2048);
+                  const candidate=/<Code>([A-Za-z0-9]+)<\/Code>/.exec(body)?.[1];
+                  const codes=new Set(["AccessDenied","Unauthorized","InvalidAccessKeyId","SignatureDoesNotMatch","NoSuchBucket","InvalidArgument","InvalidRequest","AuthorizationHeaderMalformed","RequestTimeTooSkewed","InvalidToken","PermanentRedirect","NotImplemented","BadRequest"]);
+                  rejection={http:response.status,code:codes.has(candidate)?candidate:null};
+                }
+                return response;
+              }}), key="morning-probes/"+randomUUID()+".json",
                 bytes=Buffer.from('{"kind":"synthetic_archive_check"}\n');
               if(!await a.putIfAbsent(key,bytes))throw Error("r2_create_conflict");
               if(!(await a.read(key)).equals(bytes))throw Error("r2_readback_mismatch");
             }catch(e){status=allowed.has(e.message)?e.message:"r2_unverified";}
-            console.log(JSON.stringify({kind:"public_r2_readback_only_v1",status,configured,
+            console.log(JSON.stringify({kind:"public_r2_readback_only_v1",status,configured,rejection,
               rawOffersArchived:0,providerRequests:0}));
             if(status!=="verified_r2_write_and_read")process.exitCode=1;
           })();

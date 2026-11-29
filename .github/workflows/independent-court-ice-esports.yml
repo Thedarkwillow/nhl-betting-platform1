@@ -6,6 +6,7 @@ on:
     paths: &inputs
       - 'scripts/independent-court-ice-research.cjs'
       - 'scripts/independent-esports-context.py'
+      - 'scripts/independent-dota-player-context.py'
       - 'src/native-workload-matchup-challenger.cjs'
       - 'scripts/report-native-workload-matchup.cjs'
       - 'research/independent-native/esports-hosted-replays.json'
@@ -45,10 +46,21 @@ jobs:
               else:
                   print(title,t['status'],t['hostedHistoricalEvaluation']['verifiedResultRows'])
           PY
+      - name: Verify source-native Dota player detail on integrated changes
+        if: github.event_name != 'pull_request'
+        run: |
+          python scripts/independent-dota-player-context.py > "$RUNNER_TEMP/dota-players.json"
+          python - "$RUNNER_TEMP/dota-players.json" <<'PY'
+          import json,sys
+          d=json.load(open(sys.argv[1]))
+          print("Dota player receipt",json.dumps({k:v for k,v in d.items() if k!='historical'}))
+          if not d['playerGameRows']: print("::warning::OpenDota player inputs unavailable; see receipt for cause.")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: independent-model-inputs
           path: |
             ${{ runner.temp }}/court-ice.json
             ${{ runner.temp }}/esports.json
+            ${{ runner.temp }}/dota-players.json
           retention-days: 30

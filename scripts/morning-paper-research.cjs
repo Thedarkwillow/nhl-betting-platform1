@@ -10,6 +10,7 @@ const {LEAGUES,fetchLeague}=require("./collect-live-partner-nhl-nfl.cjs");
 const {COLUMNS,offeredSides}=require("../src/partner-prizepicks-board.cjs");
 const {classify}=require("../src/operator-prop-research-scope.cjs");
 const {hash,dt,MODEL,categories,isSport,frame,grade,organize,fit,evaluate}=require("../src/morning-paper-calibration.cjs");
+const {makeRoleShadow}=require("./morning-nfl-role-shadow.cjs");
 const sports=["NFL","NHL","NBA"],iso=x=>new Date(dt(x)).toISOString(),now=()=>new Date().toISOString();
 const safeRowList=x=>Array.isArray(x)&&x.length<=25000;
 const archBase="morning/paper-cal-v1";
@@ -120,7 +121,7 @@ async function storeFrame(a,base,f,clock){
  if(!sameSlot(readbackAt,f.date,f.slot)||!f.rows.every(r=>dt(readbackAt)<dt(r.startAt)-900000))
   return {status:"pregame_readback_not_verified",frozenRows:0};
  await immutable(a,base+"/receipt.json",bytes({kind:"morning_paper_freeze_receipt_v1",digest,readbackAt,rows:f.rows.length}));
- return {status:"immutable_pregame_freeze_verified",frozenRows:f.rows.length,readbackAt,digest,excluded:f.states};
+ return {status:"immutable_pregame_freeze_verified",frozenRows:f.rows.length,positionShadowRows:f.rows.filter(r=>r.positionShadow).length,readbackAt,digest,excluded:f.states};
 }
 function verifyRead(f,r){
  return f?.kind==="restricted_morning_paper_freeze_v1"&&r?.kind==="morning_paper_freeze_receipt_v1"&&
@@ -146,6 +147,10 @@ async function makeFreeze(a,env,clock=now){
    const asOf=clock();
    const identities=build(ROOT,s.obs).events;
    const f=frame(exactOffers(s.rows,sport,identities,s.obs),hist,{clock:asOf,obs:s.obs,sourceDigest:s.sourceDigest,source:s.source,slot,date,trigger,revision});
+   if(sport==="NFL")try{
+    const matchup=makeRoleShadow(ROOT,s.obs,identities);
+    for(const row of f.rows){const context=matchup(row);if(context)row.positionShadow=context;}
+   }catch{for(const row of f.rows)delete row.positionShadow;}
    return {sport,source:s.source,sourceRequests:s.requests,...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));

@@ -1,0 +1,75 @@
+"use strict";
+const fs=require("node:fs"),path=require("node:path"),{createHash}=require("node:crypto");
+const {state,update,candidate}=require("../src/nfl-position-opportunity-matchup.cjs");
+const {SPEC}=require("../src/nfl-dedicated-core-market-lab.cjs");
+const sha=x=>createHash("sha256").update(x).digest("hex");
+const dt=Date.parse,key=(...x)=>JSON.stringify(x),mean=a=>a.reduce((s,r)=>s+r,0)/a.length;
+const roles=new Set(["QB","RB","FB","WR","TE"]),markets=["rushing_yards","receiving_yards"];
+const date=x=>typeof x==="string"&&Number.isFinite(dt(x));
+function makeRoleShadow(root,at,events){
+ const pbytes=fs.readFileSync(path.join(root,"research/independent-native/nfl-weekly-positions-2026.json"));
+ const p=JSON.parse(pbytes);
+ if(p.kind!=="independent_nfl_weekly_positions_v1"||p.season!==2026||!date(at)||!date(p.upstreamPublishedAt)||
+    dt(p.upstreamPublishedAt)>dt(at)||!/^[a-f0-9]{64}$/.test(p.nativeDigest)||!Array.isArray(p.groups))return ()=>null;
+ const bytes=fs.readFileSync(path.join(root,"research/pickfinder-public-nfl-v1/season",p.nativeDigest+".json"));
+ if(sha(bytes)!==p.nativeDigest)throw Error("nfl_role_archive_digest_mismatch");
+ const d=JSON.parse(bytes);
+ if(d.kind!=="nflverse_public_native_history_v1"||d.season!==p.season||!date(d.observedAt)||(dt(d.observedAt)>dt(at)||dt(at)-dt(d.observedAt)>8*86400000))return ()=>null;
+ const games=new Map(), positions=new Map(),stats=new Map(),pre=new Map();
+ for(const g of d.games){if(games.has(g.gameId))throw Error("nfl_role_duplicate_game");games.set(g.gameId,g);}
+ for(const [id,team,role,weeks] of p.groups)if(roles.has(role)&&Array.isArray(weeks))for(const w of weeks){
+  const k=key(id,team,w);positions.set(k,positions.has(k)&&positions.get(k)!==role?null:role);
+ }
+ for(const r of d.playerRows){
+  const k=key(r.playerId,r.gameId);stats.set(k,stats.has(k)?null:r);
+ }
+ for(const r of stats.values()){
+  if(!r)continue;
+  const g=games.get(r.gameId),position=positions.get(key(r.playerId,r.team,r.week));
+  if(!g||g.completedScoreObserved!==true||g.week!==r.week||g.startAt!==r.gameStartAt||!(dt(g.startAt)<dt(d.observedAt))||
+   !roles.has(position)||r.team===r.opponent||![[g.home,g.away],[g.away,g.home]].some(([t,o])=>t===r.team&&o===r.opponent))continue;
+  const batch=pre.get(g.week)??[];
+  for(const market of markets){
+   const s=SPEC[market],value=r.stats?.[s.target],opportunity=r.stats?.[s.roleExposure??s.exposure],rateExposure=r.stats?.[s.exposure];
+   if(!Number.isSafeInteger(value)||!Number.isSafeInteger(opportunity)||opportunity<=0||
+      !Number.isSafeInteger(rateExposure)||rateExposure<0||rateExposure===0&&value!==0)continue;
+   batch.push({market,value,opportunity,rateExposure,rawStat:value,position,season:d.season,gameId:g.gameId,
+    startAt:g.startAt,playerId:r.playerId,team:r.team,opponent:r.opponent});
+  }
+  pre.set(g.week,batch);
+ }
+ const cache=new Map();
+ return o=>{
+  if(o.sport!=="NFL"||!markets.includes(o.market)||o.period!=="full_game"||!Number.isFinite(o.line))return null;
+  const g=games.get(o.eventId);
+  if(!g||g.completedScoreObserved!==false||!(dt(g.startAt)>dt(at))||dt(g.startAt)!==dt(o.startAt)||
+   ![[g.home,g.away],[g.away,g.home]].some(([t,u])=>t===o.team&&u===o.opponent))return null;
+  const rosters=events.filter(e=>e.sport==="NFL"&&e.eventId===o.eventId&&dt(e.startAt)===dt(g.startAt)&&dt(e.observedAt)<=dt(at));
+  const roster=rosters.length===1?rosters[0].roster.filter(r=>r.playerId===o.playerId&&r.team===o.team):[];
+  if(roster.length!==1||!roles.has(roster[0].position))return null;
+  if(!cache.has(g.week)){
+   const c=state(),rows=[...pre].filter(([w])=>w<g.week).flatMap(([,a])=>a)
+    .sort((a,b)=>dt(a.startAt)-dt(b.startAt)||a.gameId.localeCompare(b.gameId));
+   update(c,rows);cache.set(g.week,{c,rows});
+  }
+  const {c,rows}=cache.get(g.week);
+  const m=candidate(c,{...o,historicalPlayerId:o.playerId,season:d.season});
+  if(!m||m.position!==roster[0].position)return null;
+  const own=rows.filter(x=>x.playerId===o.playerId&&x.team===o.team&&x.market===o.market&&x.position===m.position).slice(-20).reverse();
+  if(own.length<8)return null;
+  const f=1+.65*(m.defenseFactor-1)+.35*(m.offenseFactor-1);
+  const counts={higher:1,lower:1,tie:Number.isInteger(o.line)?.25:0};
+  for(const [i,r] of own.entries()){
+   const value=Math.round(r.value*f);
+   counts[value>o.line?"higher":value<o.line?"lower":"tie"]+=2**(-i/8);
+  }
+  const n=counts.higher+counts.lower+counts.tie;
+  return {revision:"nfl_verified_position_workload_shadow_v1",researchOnly:true,approved:false,position:m.position,
+   knownThrough:at,gameSnapshotSha256:p.nativeDigest,weeklyPositionsSha256:sha(pbytes),
+   opponentAllowances:m.defense,teamOffense:m.offense,reference:m.reference,referenceUnits:m.referenceUnits,
+   defenseFactor:m.defenseFactor,offenseFactor:m.offenseFactor,priorAppearances:own.length,
+   averageRecentOpportunities:mean(own.slice(0,5).map(r=>r.opportunity)),headToHeadAppearances:own.filter(r=>r.opponent===o.opponent).length,
+   probability:Object.fromEntries(Object.entries(counts).map(([k,v])=>[k,v/n]))};
+ };
+}
+module.exports={makeRoleShadow};

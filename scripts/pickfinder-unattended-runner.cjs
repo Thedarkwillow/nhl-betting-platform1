@@ -88,7 +88,7 @@ async function checkpoint(root,prefix,batches,attempt,p){
 
  return sha;
 }
-async function submitLoginStep(page,field,phase){
+async function submitLoginStep(page,field,phase,beforeClick){
  // Only use the normal visible submit control associated with this credential field.
  const form=field.locator('xpath=ancestor::form[1]');
  // The observed PickFinder flow has a header Sign in button and a form Continue button.
@@ -112,9 +112,9 @@ async function submitLoginStep(page,field,phase){
  await stage(phase+'_control_visible',()=>button.waitFor({state:'visible',timeout:10000}));
  if(new URL(page.url()).origin!==ORIGIN)throw new RunnerStageError('login_origin_not_supported');
  // Do not force click, bypass disabled controls, or solve verification challenges.
- await stage(phase+'_control_click',()=>button.click({timeout:15000}));
+ await stage(phase+'_control_click',()=>{beforeClick?.();return button.click({timeout:15000});});
 }
-async function passwordLogin(page,env){
+async function passwordLogin(page,env,{observePasswordSubmit}={}){
  if(!env.PICKFINDER_EMAIL||!env.PICKFINDER_PASSWORD)throw new RunnerStageError('login_secrets_missing');
  await stage('login_page_navigation',()=>page.goto(ORIGIN+'/sign-in',{timeout:20000}));
  const sameOrigin=()=>new URL(page.url()).origin===ORIGIN;
@@ -130,18 +130,21 @@ async function passwordLogin(page,env){
  }
  if(!sameOrigin())throw new RunnerStageError('login_origin_not_supported');
  await stage('password_field_fill',()=>password.fill(env.PICKFINDER_PASSWORD));
- await submitLoginStep(page,password,'password_submit');
- // No retry or alternate verification path. The provider may require an interactive challenge.
- await stage('login_completion_not_verified',()=>page.getByRole('button',{name:'Open user menu'}).waitFor({timeout:25000}));
+ let stopObserving;
+ try{
+  await submitLoginStep(page,password,'password_submit',()=>{stopObserving=observePasswordSubmit?.(page);});
+  // No retry or alternate verification path. The provider may require an interactive challenge.
+  await stage('login_completion_not_verified',()=>page.getByRole('button',{name:'Open user menu'}).waitFor({timeout:25000}));
+ }finally{stopObserving?.();}
 }
-async function openHostedBoard(chromium,env,timezoneId,{diagnose}={}){
+async function openHostedBoard(chromium,env,timezoneId,{diagnose,observePasswordSubmit}={}){
  const browser=await stage('browser_launch',()=>chromium.launch({headless:true}));
  let diagnosticPage;
  try{
   const state=env.PICKFINDER_STORAGE_STATE;
   const context=await stage('browser_context_creation',()=>browser.newContext({...state?{storageState:JSON.parse(state)}:{},...timezoneId?{timezoneId}:{}}));
   const page=await stage('browser_page_creation',()=>context.newPage());diagnosticPage=page;page.setDefaultTimeout(8000);
-  if(!state)await passwordLogin(page,env);
+  if(!state)await passwordLogin(page,env,{observePasswordSubmit});
   await stage('premium_board_navigation',()=>page.goto(ORIGIN+'/props',{timeout:20000}));
   await stage('premium_user_menu_unavailable',()=>page.getByRole('button',{name:'Open user menu'}).waitFor({timeout:15000}));
   await stage('premium_badge_unavailable',()=>page.waitForFunction(()=>document.body.innerText.split('\n').some(l=>l.trim()==='Premium'),null,{timeout:15000}));

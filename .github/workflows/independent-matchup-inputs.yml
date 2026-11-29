@@ -1,0 +1,21 @@
+name: All-sport independent matchup inputs
+on:
+  pull_request:
+    paths: &paths
+      - 'src/independent-matchup-inputs.cjs'
+      - 'scripts/independent-matchup-inputs.cjs'
+      - 'test/independent-matchup-inputs.test.cjs'
+      - '.github/workflows/independent-matchup-inputs.yml'
+  push:
+    branches: [main]
+    paths: *paths
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/independent-matchup-inputs.test.cjs

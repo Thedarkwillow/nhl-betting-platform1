@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('node:fs');
+const {matchupInputs,nativeRows}=require('../src/independent-matchup-inputs.cjs');
 const {archive,statRows} = require('./report-native-workload-matchup.cjs');
 const {settings,supplementalMarkets,forecast,priorOf,estimated} = require('../src/native-workload-matchup-challenger.cjs');
 
@@ -35,9 +36,12 @@ function research(root, offers=[], clock=new Date().toISOString()) {
     const higher=estimated(prior.map(r=>r.values[o.metric]),o.line);
     const p=forecast({target,playerRows:rows,leagueSides:data.sides,metric:o.metric,line:o.line,incumbentHigher:higher,asOf});
     if(p?.workloadDefense==null)return {status:'insufficient_workload_or_opponent_history'};
+    const identityNamespace=o.sport==='NBA'?'nba:official':'nhl:official';
+    const matchup=matchupInputs({target:{...target,metric:o.metric,period:o.period,line:o.line,identityNamespace},
+      rows:nativeRows(rows,o.metric,identityNamespace),asOf});
     const orient=v=>o.side==='Higher'?v:1-v;
     return {status:'research_only',scope:o,empiricalBaseline:orient(higher),workloadDefense:orient(p.workloadDefense),
-      priorGames:p.priorGames,opponentGames:p.defensiveGames,sourceDigests:p.sourceDigests,latestArchiveKnownAt:p.latestArchiveKnownAt};
+      matchup,priorGames:p.priorGames,opponentGames:p.defensiveGames,sourceDigests:p.sourceDigests,latestArchiveKnownAt:p.latestArchiveKnownAt};
   });
   return {kind:'independent_court_ice_context_v1',clock,coverage,projections,
     inputScope:'User-supplied full-game regular-season scenarios; current availability and original offer identity unverified',modelApproved:false};

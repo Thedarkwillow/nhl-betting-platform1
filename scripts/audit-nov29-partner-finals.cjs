@@ -235,7 +235,32 @@ function nflBox(g,doc){
  return [...players.values()];
 }
 
-const emptyStats=()=>({rawRows:0,acceptedPregameRows:0,recognizedMarketRows:0,fullGameSupportedRows:0,
+function classifyArchivedLine(r,sc,event,observed){
+ const eventAt=clock(r.eventStartsAt),updated=clock(r.lineUpdatedAt);
+ if(!(Number.isFinite(eventAt)&&Number.isFinite(observed)&&eventAt>observed&&
+    (!event.g||event.g.start>observed)&&r.status==="pre_game"&&r.isLive===false&&r.inGame===false))
+  return {reason:"not_observed_pregame"};
+ if(isCombo(r,sc))return {reason:"components_unverified"};
+ if(!event.g)return {reason:"no_independent_event_match"};
+ if(!id(r.providerPlayerId)||!name(r.player)||!isNumber(r.line)||!id(r.market)||
+    !id(r.period))return {reason:"missing_original_scope_or_line"};
+ if(!(Number.isFinite(updated)&&updated<=observed))return {reason:"invalid_line_update_clock"};
+ const sides=offeredSides(r.tier,r.offeredWagerTypes);
+ if(!sides.length)return {reason:"offered_side_or_tier_unverified"};
+ return {tier:r.tier.toLowerCase(),sides:sides.length};
+}
+const emptyLines=()=>({timestampedIndividualPartnerLines:0,supportedStatScope:0,byTier:{},
+ sourceOfferedSides:0,twoSidedRows:0,excluded:{},authenticatedNativeAppLinesVerified:0,
+ observedOpenOrCloseVerified:0});
+function recordLine(out,r,sc,event,observed){
+ const x=classifyArchivedLine(r,sc,event,observed);
+ if(x.reason){inc(out.excluded,x.reason);return;}
+ out.timestampedIndividualPartnerLines++;inc(out.byTier,x.tier);out.sourceOfferedSides+=x.sides;
+ if(x.sides===2)out.twoSidedRows++;
+ if(sc.supported)out.supportedStatScope++;
+}
+
+const emptyStats=()=>({rawRows:0,archivedLines:emptyLines(),acceptedPregameRows:0,recognizedMarketRows:0,fullGameSupportedRows:0,
  eventMatched:0,eventMatchMethods:{},archivedRowsWithKnownFinal:0,finalEventRows:0,pendingRows:0,eventMatchedGames:0,matchedFinalGames:0,
  boxscoresRead:0,eligiblePlayerMatches:0,exactStatMatches:0,outcome:{higher:0,equal:0,lower:0},
  offeredSideResults:{higher_won:0,lower_won:0,side_equal:0,higher_lost:0,lower_lost:0},
@@ -286,6 +311,7 @@ async function auditSport(sport,doc,{get,now}){
   }
   if(event.g){out.eventMatched++;eventIDs.add(event.g.gameId);inc(out.eventMatchMethods,event.startMatch);
    if(event.g.final&&event.g.start<asOf)out.archivedRowsWithKnownFinal++;}
+  recordLine(out.archivedLines,r,sc,event,u);
   const ts=clock(r.eventStartsAt),day=Number.isFinite(ts)?dateFor(ts,zon):null;
   const eligible=r.status==="pre_game"&&r.isLive===false&&r.inGame===false&&u<ts&&(!event.g||u<event.g.start);
   if(!eligible){
@@ -345,6 +371,7 @@ async function auditSport(sport,doc,{get,now}){
   }
  }
  if(Object.values(out.reason).reduce((a,b)=>a+b,0)+out.exactStatMatches!==out.rawRows)throw Error("audit_row_accounting_mismatch");
+ if(Object.values(out.archivedLines.excluded).reduce((a,b)=>a+b,0)+out.archivedLines.timestampedIndividualPartnerLines!==out.rawRows)throw Error("line_row_accounting_mismatch");
  return out;
 }
 
@@ -377,4 +404,4 @@ if(require.main===module)run(process.env).then(r=>{
  process.stdout.write(JSON.stringify(r,null,2)+"\n");
  if(Object.values(r.sports).some(x=>x.status!=="restricted_snapshot_audited"))process.exitCode=1;
 }).catch(()=>{console.error("Count-only partner archive audit failed closed.");process.exitCode=1;});
-module.exports={decode,clock,schedule,scope,matchGame,nhlBox,nflBox,nflAnchors,unmatchedNfl,auditSport,run};
+module.exports={decode,clock,schedule,scope,matchGame,nhlBox,nflBox,nflAnchors,unmatchedNfl,classifyArchivedLine,auditSport,run};

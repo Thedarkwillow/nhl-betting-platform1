@@ -98,3 +98,15 @@ test("uses exact game references only with anchors on both teams and the same pl
  a.equal(oneSide.eventMatched,1);
  a.equal(oneSide.nflUnmatchedCrosswalk.combo_no_time_corroborated_reference,1);
 });
+
+test("counts prior original partner lines without confusing app entitlement or a closing line",async()=>{
+ const rows=[makeOffer(),makeOffer({projectionId:"2",tier:"demon",offeredWagerTypes:"over"}),
+  makeOffer({projectionId:"3",combo:true}),makeOffer({projectionId:"4",lineUpdatedAt:end}),
+  makeOffer({projectionId:"5",tier:"mystery"}),makeOffer({projectionId:"6",opponent:"NYJ"})];
+ const r=await auditSport("NFL",{capturedAt,rows},{now:"2026-11-29T16:00:00Z",get:async()=>({
+  events:[{id:"100",competitions:[ev({status:{type:{name:"STATUS_SCHEDULED",completed:false}}})]}]})});
+ a.deepEqual(r.archivedLines,{timestampedIndividualPartnerLines:2,supportedStatScope:2,byTier:{standard:1,demon:1},
+  sourceOfferedSides:3,twoSidedRows:1,excluded:{components_unverified:1,invalid_line_update_clock:1,
+  offered_side_or_tier_unverified:1,no_independent_event_match:1},authenticatedNativeAppLinesVerified:0,observedOpenOrCloseVerified:0});
+ a.equal(r.exactStatMatches,0);
+});

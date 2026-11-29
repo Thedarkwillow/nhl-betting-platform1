@@ -1,6 +1,6 @@
 {
   "kind": "public_native_model_scope_validation_v1",
-  "generatedAt": "2026-11-28T22:16:36.935854+00:00",
+  "generatedAt": "2026-11-29T11:04:52.715503+00:00",
   "nfl": {
     "inputPlayerGames": 48306,
     "conflictingPlayerGames": 0,
@@ -351,44 +351,44 @@
   },
   "identity": {
     "nba": {
-      "eventCandidates": 5,
+      "eventCandidates": 0,
       "playerCandidates": 61,
       "sourceContextCorroborated": 0,
       "missingSourceEventClock": 62,
       "missingTeam": 0,
       "missingOpponent": 0,
-      "ambiguousEvent": 0,
+      "ambiguousEvent": 62,
       "ambiguousPlayer": 1
     },
     "nfl": {
       "eventCandidates": 11,
-      "playerCandidates": 486,
+      "playerCandidates": 485,
       "sourceContextCorroborated": 0,
       "missingSourceEventClock": 512,
       "missingTeam": 0,
       "missingOpponent": 0,
       "ambiguousEvent": 0,
-      "ambiguousPlayer": 26
+      "ambiguousPlayer": 27
     },
     "nhl": {
-      "eventCandidates": 11,
-      "playerCandidates": 477,
+      "eventCandidates": 1,
+      "playerCandidates": 440,
       "sourceContextCorroborated": 0,
       "missingSourceEventClock": 492,
       "missingTeam": 0,
       "missingOpponent": 0,
-      "ambiguousEvent": 78,
-      "ambiguousPlayer": 15
+      "ambiguousEvent": 453,
+      "ambiguousPlayer": 52
     },
     "college-football": {
-      "eventCandidates": 15,
-      "playerCandidates": 370,
+      "eventCandidates": 0,
+      "playerCandidates": 0,
       "sourceContextCorroborated": 0,
       "missingSourceEventClock": 1233,
       "missingTeam": 0,
       "missingOpponent": 0,
-      "ambiguousEvent": 853,
-      "ambiguousPlayer": 863
+      "ambiguousEvent": 1233,
+      "ambiguousPlayer": 1233
     },
     "college-basketball": {
       "eventCandidates": 0,

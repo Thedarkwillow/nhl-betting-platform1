@@ -29,6 +29,7 @@ on:
       - 'assets/**'
       - 'scripts/build-current-prop-nfl-*.cjs'
       - 'scripts/build-current-prop-identity-context.cjs'
+      - 'scripts/build-current-prop-native-history.cjs'
       - 'scripts/stage-current-prop-morning-coverage.cjs'
       - 'scripts/stage-underdog-native-coverage.cjs'
       - 'scripts/build-public-nfl-passing-research.cjs'
@@ -76,6 +77,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site"
           cp index.html data.json nhl-games.json "$RUNNER_TEMP/site/"
           cp -R assets data "$RUNNER_TEMP/site/"
+          node scripts/build-current-prop-native-history.cjs "$RUNNER_TEMP/site/data"
           if ! node scripts/build-current-prop-identity-context.cjs "$RUNNER_TEMP/site/data/current-prop-identity-events.json"; then
             echo '::warning::Independent roster evidence could not be staged. Identity candidates stay unmatched.'
           fi

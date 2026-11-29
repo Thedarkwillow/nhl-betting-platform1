@@ -198,3 +198,42 @@ test("profile parity shows exact-line recent windows, streaks, named venues and 
  a.equal(run({history:[missing,...coherent]}).rows[0].profile.streak,null);
  a.equal(run({history:[{...coherent[0],venue:"guessed"}]}).diagnostics.historyRejected,1);
 });
+test("native minutes and ice time attach automatically only to matching exact full-game stat rules",()=>{
+ const {terms,rules,fields}=require("../assets/current-prop-native-history.js");
+ for(const sport of ["NBA","NHL"]){
+  const market=sport==="NBA"?"points":"shotsOnGoal",markets=Object.keys(fields[sport]),rulesId=rules(sport,market);
+  const offer={...base,sport,market,rulesId};
+  const doc={kind:"current_prop_native_history_v1",sport,markets,rows:[["1","prior","NE","2025",when(2025),when(2025,11),"unknown",22.5,
+   markets.map(m=>m===market?35:null)]]};
+  const history=terms(doc,sport,[offer]);
+  a.equal(history.length,1);
+  a.equal(run({offers:[offer],history}).rows[0].profile.workload.mean,22.5);
+  a.equal(terms(doc,sport,[{...offer,period:"quarter_1"}]).length,0);
+  a.equal(terms(doc,sport,[{...offer,rulesId:"other"}]).length,0);
+  a.equal(terms(doc,sport,[{...offer,observedAt:when(2025,10,14)}]).length,0);
+ }
+});
+test("authorized local esports histories attach by title, exact market, maps/mode and compatible rules",()=>{
+ const {terms}=require("../assets/current-prop-native-history.js");
+ for(const sport of ["CS2","VALORANT","DOTA2","LOL","COD"]){
+  const segment={id:"offer-map1",kind:"map",ordinalScope:"map1",...(sport==="COD"?{mode:"hardpoint"}:{})};
+  const o={...base,sport,market:"kills",period:"map",rulesId:"kills-v1",segment};
+  const h={...hist({...o,eventAt:when(2025),availableAt:when(2025,11)}),source:"Authorized result archive",eventId:"prior-1",value:31,
+   finalVerified:true,evidenceSha256:"a".repeat(64),segment:{...segment,id:"prior-map1"}};
+  const doc={kind:"current_prop_native_history_v1",sport,rows:[h,{...h,finalVerified:false},{...h,segment:{...h.segment,ordinalScope:"map2"}}]};
+  const history=terms(doc,sport,[o]);
+  a.equal(history.length,1);a.equal(run({offers:[o],history}).rows[0].profile.records,1);
+  if(sport==="COD")a.equal(terms(doc,sport,[{...o,segment:{...segment,mode:"control"}}]).length,0);
+ }
+});
+test("native published projections come from content-addressed NBA and NHL final archives",()=>{
+ const {archive}=require("../scripts/report-native-workload-matchup.cjs");
+ const {project}=require("../scripts/build-current-prop-native-history.cjs");
+ const {ROOT}=require("../scripts/build-current-prop-nfl-rush-context.cjs");
+ for(const sport of ["NBA","NHL"]){
+  const p=project(sport,archive(ROOT,sport),"2026-11-29T17:00:00Z");
+  a.ok(new Set(p.rows.map(r=>r[0])).size>100);
+  a.ok(p.rows.every(r=>r[7]>0&&Date.parse(r[4])<Date.parse(r[5])));
+  a.equal(new Set(p.rows.map(r=>JSON.stringify(r.slice(0,2)))).size,p.rows.length);
+ }
+});

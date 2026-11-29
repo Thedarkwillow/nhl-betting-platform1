@@ -15,7 +15,7 @@ test('rejects unverifiable lineage and duplicate rows',()=>{
 });
 
 test('market samples require positive recorded opportunities and an explicit result',()=>{
- const stats={targets:4,receiving_yards:0,carries:1,rushing_yards:-1,pat_att:1,kicking_points:0};
+ const stats={targets:4,receiving_yards:0,carries:1,rushing_yards:-1,fg_att:0,fg_made:0,pat_att:1,pat_made:0};
  for(const [market,value] of [['receiving',0],['rushing',-1],['kicking',0]]){
   const record={...r,stats};
   const ignored={...r,playerId:'00-0000002',stats:{targets:0,carries:0,pat_att:0,receiving_yards:0,rushing_yards:0,kicking_points:0}};

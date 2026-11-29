@@ -75,12 +75,13 @@ function histories(rows,t){
  for(const r of list(rows)){
   if(!(scope(r)&&hasSegId(r)&&approvedSource(r.source)&&[r.playerId,r.eventId,r.opponent,r.season].every(id)&&
    time(r.eventAt)<time(r.availableAt)&&time(r.availableAt)<=t&&["played","dnp","missing"].includes(r.status)&&
-   (r.status==="played"?num(r.value):r.value==null))){
+   (r.status==="played"?num(r.value):r.value==null)&&
+   (r.venue==null||["home","away","neutral","unknown"].includes(r.venue)))){
    rejected++;continue;
   }
   group(groups,key(scope(r),r.playerId,r.eventId,r.segment?.id??null),r);
  }
- const {index,conflicts}=unique(groups,r=>key(r.status,r.value,r.season,r.opponent,time(r.eventAt),
+ const {index,conflicts}=unique(groups,r=>key(r.status,r.value,r.season,r.opponent,r.venue??"unknown",time(r.eventAt),
    r.workload?.metric??null,r.workload?.value??null,r.workload?.unit??null));
  const perPlayer=new Map();
  for(const r of index.values())group(perPlayer,key(scope(r),r.playerId),r);
@@ -230,8 +231,8 @@ function nflTerms(nfl,offers){
  const [,metric,unit,role]=NFL_STATS[nfl.market], source="nflverse public NFL player game stats (CC BY 4.0)";
  const clocks=new Map(nfl.sources.map(x=>[String(x.season),x.availableAt]));
  const ids=new Set(offers.map(o=>o.playerId)), opponents=new Set(offers.map(o=>o.opponent));
- const history=nfl.history.filter(x=>ids.has(x[0])).map(([playerId,season,eventId,opponent,eventAt,value,opportunities])=>({
-  ...scope,source,playerId,season,eventId,opponent,eventAt,availableAt:clocks.get(season),status:"played",value,
+ const history=nfl.history.filter(x=>ids.has(x[0])).map(([playerId,season,eventId,opponent,eventAt,value,opportunities,venue])=>({
+  ...scope,source,playerId,season,eventId,opponent,eventAt,availableAt:clocks.get(season),status:"played",value,venue:venue??"unknown",
   workload:{metric:"recorded_"+metric.replaceAll("+","_plus_"),value:opportunities,unit}}));
  const defense=nfl.defense.filter(x=>opponents.has(x[0])).map(([defense,season,eventId,eventAt,allowed,opportunities])=>({
   ...scope,source,defense,role,season,eventId,eventAt,availableAt:clocks.get(season),allowed,opportunities,opportunityUnit:unit}));
@@ -256,6 +257,28 @@ function describeWorkload(rows){
  if(!recent.length||new Set(recent.map(r=>key(r.workload.metric,r.workload.unit))).size!==1)return null;
  return {sample:recent.length,mean:recent.reduce((n,r)=>n+r.workload.value,0)/recent.length,
    metric:recent[0].workload.metric,unit:recent[0].workload.unit};
+}
+function currentStreak(rows,line){
+ const first=rows[0];
+ if(first?.status!=="played")return null;
+ const side=r=>r.value>line?"higher":r.value<line?"lower":"tie";
+ const outcome=side(first);
+ let n=0;
+ for(const r of rows){
+  if(r.status!=="played"||side(r)!==outcome)break;
+  n++;
+ }
+ return {outcome,n};
+}
+function workloadSplits(history,summary,line){
+ if(!summary)return null;
+ const same=r=>r.status==="played"&&r.workload?.unit===summary.unit&&r.workload?.metric===summary.metric&&
+  num(r.workload.value)&&r.workload.value>=0;
+ const known=history.filter(same),recent=history.slice(0,10).filter(same).map(r=>r.workload.value).sort((a,b)=>a-b);
+ if(recent.length<4)return null;
+ const mid=Math.floor(recent.length/2),at=recent.length%2?recent[mid]:(recent[mid-1]+recent[mid])/2;
+ return {at,unit:summary.unit,known:known.length,below:aggregate(known.filter(r=>r.workload.value<at),line),
+  atOrAbove:aggregate(known.filter(r=>r.workload.value>=at),line)};
 }
 function build(packet,at=new Date().toISOString()){
  const t=time(at);
@@ -285,8 +308,11 @@ function build(packet,at=new Date().toISOString()){
    const workload=describeWorkload(history);
    profileCache.set(pk,{completedSeasons:s?aggregate(history.filter(x=>s.completed.includes(x.season)),r.line):null,
     activeSeason:s?aggregate(history.filter(x=>x.season===s.active),r.line):null,
-    bySeason,recent:[5,10].map(n=>({n,...aggregate(history.slice(0,n),r.line)})),
-    headToHead:aggregate(history.filter(x=>x.opponent===r.opponent),r.line),defense,workload,
+    bySeason,recent:[5,10,15,20].map(n=>({n,...aggregate(history.slice(0,n),r.line)})),
+    headToHead:aggregate(history.filter(x=>x.opponent===r.opponent),r.line),
+    venueSplits:Object.fromEntries(["home","away","neutral"].map(v=>[v,aggregate(history.filter(x=>x.venue===v),r.line)])),
+    venueUnknown:history.filter(x=>!x.venue||x.venue==="unknown").length,
+    streak:currentStreak(history,r.line),workloadSplits:workloadSplits(history,workload,r.line),defense,workload,
     missing:[!s?"three_completed_seasons_not_verified":null,!history.length?"no_exact_prior_history":null,
      !defense?"exact_opponent_role_context_missing":null,!workload?"historical_workload_missing":null].filter(Boolean),
     records:history.length,descriptionOnly:true});
@@ -375,11 +401,18 @@ function selected(){
   p.defense.role.replaceAll("_"," ")+" · "+p.defense.sample+" scope-matched samples, "+fmt(p.defense.allowedPerSample)+" allowed per sample"+(p.defense.opportunityUnit?
    " and "+fmt(p.defense.allowedPerOpportunity)+" per "+p.defense.opportunityUnit:""):"unavailable"),
   "Workload: "+(p.workload?p.workload.sample+" records, "+fmt(p.workload.mean)+" "+p.workload.unit+" ("+p.workload.metric+")":"unavailable"),
+  "Current streak: "+(p.streak?p.streak.n+" "+p.streak.outcome:"unavailable"),
+  "Venue unknown: "+p.venueUnknown,
   ...(p.missing.length?p.missing.map(x=>x.replaceAll("_"," ")):[])].join(" · ");
- const summarize=(label,x)=>[label,x.higher,x.tie,x.lower,x.played,x.dnp,x.missing];
+ const summarize=(label,x)=>[label,x.higher,x.tie,x.lower,x.played,x.dnp,x.missing,
+  fmt(x.mean),x.mean==null?"—":fmt(x.mean-r.line)];
+ const w=p.workloadSplits;
  render(output,[...(p.completedSeasons?[summarize("3 completed seasons",p.completedSeasons)]:[]),
   ...(p.activeSeason?[summarize("Active season",p.activeSeason)]:[]),
   ...p.recent.map(x=>summarize("Last "+x.n,x)),summarize("Same opponent",p.headToHead),
+  ...Object.entries(p.venueSplits).filter(([,x])=>x.observed).map(([v,x])=>summarize(v[0].toUpperCase()+v.slice(1),x)),
+  ...(w?[summarize("Recorded workload < "+fmt(w.at)+" "+w.unit,w.below),
+    summarize("Recorded workload ≥ "+fmt(w.at)+" "+w.unit,w.atOrAbove)]:[]),
   ...p.bySeason.map(x=>summarize(x.season,x))]);
 }
 picker.addEventListener("change",selected);

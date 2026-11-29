@@ -4,6 +4,7 @@ on:
   pull_request:
     paths: &paths
       - 'scripts/nhl-role-usage-challenger.py'
+      - 'scripts/morning-court-ice-role-shadow.cjs'
       - 'scripts/verified-auxiliary-prop-features.py'
       - 'test/test_nhl_role_usage_challenger.py'
       - '.github/workflows/nhl-role-usage-model.yml'
@@ -29,7 +30,18 @@ jobs:
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/nhl-model"
           "$RUNNER_TEMP/nhl-model/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5
-          "$RUNNER_TEMP/nhl-model/bin/python" scripts/nhl-role-usage-challenger.py | tee "$RUNNER_TEMP/summary.json"
+          "$RUNNER_TEMP/nhl-model/bin/python" scripts/nhl-role-usage-challenger.py --position-packet "$RUNNER_TEMP/nhl-position-restricted.json" | tee "$RUNNER_TEMP/summary.json"
+      - name: Retain verified positions in restricted storage
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          f="$RUNNER_TEMP/nhl-position-restricted.json"
+          trap 'rm -f "$f"' EXIT
+          node scripts/morning-court-ice-role-shadow.cjs "$f"
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:

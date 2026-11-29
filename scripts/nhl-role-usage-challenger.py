@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Full-game skater context from public NHL reports and committed official final event scopes."""
-import argparse, json, math, re, runpy, subprocess
+import argparse, json, math, os, re, runpy, subprocess
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -121,7 +121,7 @@ def reconciled_game(eid,scope,reports):
                                 attempts=sum(p["shotAttempts"] for p in players))
     return out,defense
 
-def load(root,ref,limit,fetch=H["get"]):
+def load(root,ref,limit,fetch=H["get"], *, evidence_digests=None):
     from concurrent.futures import as_completed
     scopes=retained(root,ref,limit)
     eids=list(scopes)
@@ -140,6 +140,7 @@ def load(root,ref,limit,fetch=H["get"]):
             for p,d in games:
                 rows.extend(p);defense.extend((opp,v) for opp,v in d.items())
             digests.update(hs.values())
+    if evidence_digests is not None:evidence_digests.extend(sorted(digests))
     return rows,defense,dict(requestedGames=len(eids),completedGames=len({r["game"] for r in rows}),
                             reportDigests=len(digests),failedReportBatches=dict(errors),completeDefensiveTeamGames=len(defense))
 
@@ -195,13 +196,28 @@ def evaluate(rows,defense):
                        scores={k:FIT(train,hold,v) for k,v in arms.items()})
     return dict(holdoutBegins=datetime.fromtimestamp(cut*86400,timezone.utc).date().isoformat(),qualifiedMarkets=list(result),markets=result)
 
+def write_position_packet(target, defense, hashes, observed):
+    rows=[]
+    for _,side in sorted(defense,key=lambda a:(a[1]["start"],a[0],a[1]["game"])):
+        for p in sorted(side["players"],key=lambda a:a["id"]):
+            rows.append(dict(eventId=str(p["game"]),playerId=str(p["id"]),team=p["team"],opponent=p["opp"],
+                             startAt=datetime.fromtimestamp(p["start"]/1000,timezone.utc).isoformat().replace("+00:00","Z"),
+                             position={"L":"LW","R":"RW"}.get(p["role"],p["role"]),minutes=p["toi"]/60,value=p["shotsOnGoal"]))
+    if not rows:raise ValueError("no complete NHL cohorts to retain")
+    with os.fdopen(os.open(target,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),"w") as f:
+        json.dump(dict(kind="independent_court_ice_position_packet_v1",sport="NHL",observedAt=observed,sourceDigests=hashes,rows=rows),f)
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--git-dir",type=Path,default=S.parent)
     p.add_argument("--ref",default="HEAD")
     p.add_argument("--limit",type=int,default=192,choices=range(1,193))
+    p.add_argument("--position-packet",type=Path)
     a=p.parse_args()
-    rows,defense,receipt=load(a.git_dir,a.ref,a.limit)
+    if a.position_packet and a.position_packet.resolve().is_relative_to(a.git_dir.resolve()):p.error("keep row evidence outside checkout")
+    hashes=[]
+    rows,defense,receipt=load(a.git_dir,a.ref,a.limit,evidence_digests=hashes)
+    observed=datetime.now(timezone.utc).isoformat().replace("+00:00","Z")
     result=evaluate(rows,defense)
     print(json.dumps(dict(kind="nhl_role_usage_challenger_v1",**receipt,appearances=len(rows),
            players=len({r["id"] for r in rows}),teams=len({r["team"] for r in rows}),
@@ -209,5 +225,6 @@ def main():
            actualHistoricalOffers=False,paidRequests=0,verifiedQuotes=0,productionApproved=False),indent=2))
     if len({r["team"] for r in rows})!=32 or len(result["markets"])!=len(MARKETS):
         raise ValueError("league or evaluation coverage insufficient")
+    if a.position_packet:write_position_packet(a.position_packet,defense,hashes,observed)
 
 if __name__=="__main__":main()

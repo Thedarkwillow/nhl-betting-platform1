@@ -1,6 +1,6 @@
 {
   "kind": "public_nba_alternate_history_audit_v1",
-  "generatedAt": "2026-11-28T21:28:42.074128+00:00",
+  "generatedAt": "2026-11-29T09:32:33.565015+00:00",
   "seasons": {
     "2024": {
       "url": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_game_logs/player_game_logs_2024.parquet",
@@ -67,7 +67,7 @@
   },
   "nflNativeCrosswalk": {
     "matchedEvents": 11,
-    "candidateRows": 1323,
+    "candidateRows": 1321,
     "pickfinderIdentityVerified": false
   },
   "modelEvaluation": {
@@ -2360,14 +2360,14 @@
   },
   "prospectiveBridge": {
     "kind": "nba_mirror_prospective_bridge_v1",
-    "generatedAt": "2026-11-28T21:27:35.167Z",
+    "generatedAt": "2026-11-29T09:31:36.609Z",
     "reviewedCrosswalkRows": 0,
     "explicitCrosswalkRows": 0,
     "reviewedReceiptScopes": 0,
     "immutableGameReviewReceipts": 1,
     "newForecastRows": 0,
     "reviewedHistoryShadowRows": 0,
-    "reason": "no_independently_reviewed_crosswalk",
+    "reason": "no_fresh_committed_official_schedule",
     "forecastDigest": null,
     "earliestGameStartAt": null,
     "rawHistoryRowsPublished": 0,
@@ -2379,30 +2379,18 @@
     "status": "observed",
     "archiveInvalidManifests": 0,
     "totalOffers": 1757,
-    "historyCandidates": 1233,
+    "historyCandidates": 0,
     "independentlyReviewedOfferMatches": 0,
-    "unresolvedHistoryCandidates": 1233,
+    "unresolvedHistoryCandidates": 0,
     "sourceContextCorroborated": 0,
     "boardNativeClockCorroborated": 0,
     "reviewedOrBoardContext": 0,
     "reviewedProfileContextKeys": 0,
-    "missingReviewedAndBoardContext": 1233,
+    "missingReviewedAndBoardContext": 0,
     "modelResearch": {
-      "evaluated": 1205,
-      "abstained": 28,
-      "byMarket": {
-        "threePointersMade": 125,
-        "rebounds": 136,
-        "points": 201,
-        "pointsRebounds": 136,
-        "steals": 60,
-        "pointsReboundsAssists": 204,
-        "assists": 86,
-        "reboundsAssists": 101,
-        "pointsAssists": 124,
-        "blocks": 12,
-        "turnovers": 20
-      },
+      "evaluated": 0,
+      "abstained": 0,
+      "byMarket": {},
       "modelApproved": false,
       "qualifiedForecasts": 0
     },
@@ -2412,149 +2400,23 @@
     "byBook": {
       "underdog": {
         "offers": 875,
-        "historyCandidates": 629,
+        "historyCandidates": 0,
         "sourceContextCorroborated": 0,
         "excluded": {
-          "missing_or_unverified_offer_context": 629,
-          "unsupported_market_scope": 152,
-          "insufficient_prior_history": 81,
-          "ambiguous_player_or_event": 13
+          "ambiguous_player_or_event": 723,
+          "unsupported_market_scope": 152
         },
-        "byMarket": {
-          "threePointersMade": {
-            "historyCandidates": 91,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "rebounds": {
-            "historyCandidates": 94,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "points": {
-            "historyCandidates": 98,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "pointsRebounds": {
-            "historyCandidates": 48,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "steals": {
-            "historyCandidates": 48,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "pointsReboundsAssists": {
-            "historyCandidates": 98,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "assists": {
-            "historyCandidates": 56,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "reboundsAssists": {
-            "historyCandidates": 58,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "pointsAssists": {
-            "historyCandidates": 38,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          }
-        }
+        "byMarket": {}
       },
       "prizepicks": {
         "offers": 882,
-        "historyCandidates": 604,
+        "historyCandidates": 0,
         "sourceContextCorroborated": 0,
         "excluded": {
           "unsupported_market_scope": 196,
-          "missing_or_unverified_offer_context": 604,
-          "insufficient_prior_history": 70,
-          "ambiguous_player_or_event": 12
+          "ambiguous_player_or_event": 686
         },
-        "byMarket": {
-          "rebounds": {
-            "historyCandidates": 54,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "points": {
-            "historyCandidates": 103,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "blocks": {
-            "historyCandidates": 12,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "pointsRebounds": {
-            "historyCandidates": 94,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "assists": {
-            "historyCandidates": 36,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "pointsReboundsAssists": {
-            "historyCandidates": 106,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "threePointersMade": {
-            "historyCandidates": 34,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "reboundsAssists": {
-            "historyCandidates": 47,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "pointsAssists": {
-            "historyCandidates": 86,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "turnovers": {
-            "historyCandidates": 20,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          },
-          "steals": {
-            "historyCandidates": 12,
-            "sourceContextCorroborated": 0,
-            "independentlyReviewedOfferMatches": 0,
-            "reviewedOrBoardContext": 0
-          }
-        }
+        "byMarket": {}
       }
     },
     "independentlyReviewedPickfinderCrosswalks": 0,

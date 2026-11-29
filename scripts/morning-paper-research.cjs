@@ -14,6 +14,7 @@ const {values:marketValues,operatorLabel}=require("../src/morning-prop-market-hi
 const {makeRoleShadow}=require("./morning-nfl-role-shadow.cjs");
 const courtIce=require("./morning-court-ice-role-shadow.cjs");
 const shotPaper=require("./nba-shot-zone-paper.cjs");
+const rushPaper=require("./morning-nfl-rush-forward.cjs");
 const weatherPaper=require("./morning-nfl-weather-paper.cjs");
 const teamPaper=require("./morning-team-matchup-paper.cjs");
 const goaliePaper=require("./morning-goalie-saves-shadow.cjs");
@@ -129,12 +130,14 @@ async function storeFrame(a,base,f,clock){
  await immutable(a,base+"/receipt.json",bytes({kind:"morning_paper_freeze_receipt_v1",digest,readbackAt,rows:f.rows.length}));
  const byMarket={};
  for(const row of f.rows){
-  const m=byMarket[row.market]??={frozen:0,positionShadow:0,shotZoneShadow:0,teamMatchupShadow:0,weatherShadow:0,weatherAdjusted:0};
+  const m=byMarket[row.market]??={frozen:0,positionShadow:0,shotZoneShadow:0,teamMatchupShadow:0,weatherShadow:0,weatherAdjusted:0,rushEfficiencyShadow:0,rushSevereWeather:0};
   m.frozen++;if(row.positionShadow)m.positionShadow++;if(row.shotZoneShadow)m.shotZoneShadow++;if(row.teamMatchupShadow)m.teamMatchupShadow++;
   if(row.weatherShadow){m.weatherShadow++;if(row.weatherShadow.adjustment<1)m.weatherAdjusted++;}
+  if(row.rushEfficiencyShadow){m.rushEfficiencyShadow++;if(row.rushEfficiencyShadow.weather?.severe)m.rushSevereWeather++;}
  }
  return {status:"immutable_pregame_freeze_verified",frozenRows:f.rows.length,positionShadowRows:f.rows.filter(r=>r.positionShadow).length,
   teamMatchupShadowRows:f.rows.filter(r=>r.teamMatchupShadow).length,weatherShadowRows:f.rows.filter(r=>r.weatherShadow).length,
+  rushEfficiencyRows:f.rows.filter(r=>r.rushEfficiencyShadow).length,rushSevereWeatherRows:f.rows.filter(r=>r.rushEfficiencyShadow?.weather?.severe).length,
   weatherAdjustedRows:f.rows.filter(r=>r.weatherShadow?.adjustment<1).length,byMarket,readbackAt,digest,excluded:f.states};
 }
 function verifyRead(f,r){
@@ -186,21 +189,28 @@ async function makeFreeze(a,env,clock=now){
     shotZoneStatus=!packets.length?"verified_shot_packet_unavailable_as_of_board":f.rows.some(r=>r.shotZoneShadow)?
       "shot_zone_shadow_attached":"insufficient_reconciled_shot_matchup_sample";
    }catch{for(const row of f.rows)delete row.shotZoneShadow;shotZoneStatus="shot_evidence_unverified";}
+   let teamPacket=null;
    let teamMatchupStatus="no_eligible_frozen_offers";
    if(f.rows.length)try{
-    const packet=await teamPaper.readPacket(a,sport,s.obs);
+    const packet=await teamPaper.readPacket(a,sport,s.obs);teamPacket=packet;
     const forecast=teamPaper.prepare(packet,s.obs,[...hist.filter(h=>h.sport===sport),...(goalie?.history??[])]);
     for(const row of f.rows){const x=forecast(row);if(x)row.teamMatchupShadow=x;}
     teamMatchupStatus=!packet?"verified_matchup_packet_unavailable_as_of_board":
       f.rows.some(r=>r.teamMatchupShadow)?"team_matchup_forecast_attached":"insufficient_team_or_player_matchup_sample";
    }catch{for(const row of f.rows)delete row.teamMatchupShadow;teamMatchupStatus="team_matchup_packet_unverified";}
-   let weatherStatus;
+   let weatherStatus,weatherPackets=[];
    if(sport==="NFL"&&f.rows.length)try{
-    const packets=await weatherPaper.readPackets(a,s.obs),prediction=weatherPaper.prepare(packets,s.obs,hist);
+    const packets=await weatherPaper.readPackets(a,s.obs),prediction=weatherPaper.prepare(packets,s.obs,hist);weatherPackets=packets;
     for(const row of f.rows){const x=prediction(row);if(x)row.weatherShadow=x;}
     weatherStatus=!packets.length?"no_verified_pregame_weather_packet":f.rows.some(r=>r.weatherShadow)?"nfl_weather_forecast_attached":"no_eligible_exact_game_weather_match";
    }catch{for(const row of f.rows)delete row.weatherShadow;weatherStatus="weather_packet_unverified";}
-   return {sport,source:s.source,sourceRequests:s.requests,positionStatus,teamMatchupStatus,...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
+   let rushStatus;
+   if(sport==="NFL"&&f.rows.some(r=>["rushing_yards","rushing_attempts"].includes(r.market)))try{
+    const script=await rushPaper.readScript(a,s.obs),test=rushPaper.prepare(teamPacket,script,weatherPackets,hist,identities,s.obs);
+    for(const r of f.rows){const candidate=test(r);if(candidate)r.rushEfficiencyShadow=candidate;}
+    rushStatus=!teamPacket||!script?"rush_pregame_input_missing":f.rows.some(r=>r.rushEfficiencyShadow)?"rush_forward_trial_attached":"insufficient_exact_rb_sample";
+   }catch{for(const r of f.rows)delete r.rushEfficiencyShadow;rushStatus="rush_forward_evidence_unverified";}
+   return {sport,source:s.source,sourceRequests:s.requests,positionStatus,teamMatchupStatus,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
     ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));

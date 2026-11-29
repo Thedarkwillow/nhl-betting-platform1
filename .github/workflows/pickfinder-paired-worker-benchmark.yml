@@ -23,8 +23,9 @@ jobs:
           persist-credentials: false
       - run: node --test test/pickfinder-paired-worker-benchmark.test.cjs test/pickfinder-public-runner.test.cjs
   benchmark:
+    # PickFinder access revoked. Keep live and operational lanes off.
     needs: test
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.PICKFINDER_AUTOMATION_AUTHORIZED == '1'
+    if: ${{ false }}
     permissions:
       contents: write
     runs-on: ubuntu-24.04

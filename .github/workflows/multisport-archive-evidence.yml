@@ -2,9 +2,6 @@ name: Multisport archive reconnection and evidence
 on:
   pull_request:
     paths: ['scripts/esports-native-cache-replay.py','scripts/multisport-archive-evidence.cjs','scripts/pickfinder-free-research.py','.github/workflows/multisport-archive-evidence.yml']
-  push:
-    branches: [main]
-    paths: ['.github/workflows/multisport-archive-evidence.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -93,7 +90,8 @@ jobs:
       - if: matrix.mode == 'nba-low-count'
         run: node public/scripts/nba-low-count-accuracy-research.cjs archive
   free-research:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'Thedarkwillow/nhl-betting-platform1' && vars.PICKFINDER_AUTOMATION_AUTHORIZED == '1'
+    # PickFinder access revoked. Keep live and operational lanes off.
+    if: ${{ false }}
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 25

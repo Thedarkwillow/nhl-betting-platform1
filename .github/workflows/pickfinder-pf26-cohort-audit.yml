@@ -7,6 +7,8 @@ permissions:
   contents: read
 jobs:
   replay:
+    # PickFinder access revoked. Keep live and operational lanes off.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

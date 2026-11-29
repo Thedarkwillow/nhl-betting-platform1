@@ -20,7 +20,8 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/pickfinder_public_preview.py --test
   collect:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PICKFINDER_AUTOMATED_ACCESS_AUTHORIZED != '0'
+    # PickFinder access revoked. Keep live and operational lanes off.
+    if: ${{ false }}
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 12

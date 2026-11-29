@@ -5,9 +5,6 @@ on:
   push:
     branches: [main]
     paths: ['src/native-workload-matchup-challenger.cjs','scripts/native-context-prospective-pairs.cjs','scripts/prospective-game-comparison.cjs','scripts/publish-pickfinder-derived.cjs','test/publish-pickfinder-derived.test.cjs','scripts/report-native-workload-matchup.cjs','test/native-workload-matchup-challenger.test.cjs','assets/native-context-performance.js','scripts/pickfinder-forecast-archive-gate.cjs','test/pickfinder-forecast-archive-gate.test.cjs','scripts/nba-official-web-boxscore.cjs','scripts/pickfinder-nba-official-availability.cjs','scripts/nba-bounded-official-final.cjs','test/nba-bounded-official-final.test.cjs','scripts/pickfinder-public-evidence-audit.cjs','scripts/pickfinder-public-model-validation.cjs','scripts/rolling-probability-performance.cjs','test/rolling-probability-performance.test.cjs','.github/workflows/pickfinder-public-model-validation.yml']
-  schedule:
-    - cron: '35 5,7,10,13,17,23 * * *'
-      timezone: America/Los_Angeles
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,8 +20,9 @@ jobs:
           persist-credentials: false
       - run: node --test test/publish-pickfinder-derived.test.cjs test/native-workload-matchup-challenger.test.cjs test/pickfinder-forecast-archive-gate.test.cjs test/nba-bounded-official-final.test.cjs test/rolling-probability-performance.test.cjs test/pickfinder-public-model-validation.test.cjs test/nba-research-pipeline-v1.test.cjs test/pickfinder-quote-features.test.cjs
   validate:
+    # PickFinder access revoked. Keep live and operational lanes off.
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: ${{ false }}
     permissions:
       contents: write
     runs-on: ubuntu-latest

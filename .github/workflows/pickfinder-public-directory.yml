@@ -6,9 +6,6 @@ on:
     branches: [main]
     paths: ['scripts/pickfinder-public-directory.py','.github/workflows/pickfinder-public-directory.yml']
   workflow_dispatch:
-  schedule:
-    - cron: '22 5,8,11,14,17,20 * * *'
-      timezone: America/Los_Angeles
 permissions:
   contents: read
 concurrency:
@@ -23,8 +20,9 @@ jobs:
           persist-credentials: false
       - run: python scripts/pickfinder-public-directory.py --test
   collect:
+    # PickFinder access revoked. Keep live and operational lanes off.
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PICKFINDER_AUTOMATION_AUTHORIZED == '1'
+    if: ${{ false }}
     permissions:
       contents: write
     runs-on: ubuntu-latest

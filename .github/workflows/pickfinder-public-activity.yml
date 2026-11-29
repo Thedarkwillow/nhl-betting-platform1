@@ -25,8 +25,9 @@ jobs:
           ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
       - run: node --check assets/pickfinder-public-evidence.js && node --test test/publish-pickfinder-derived.test.cjs test/pickfinder-public-activity.test.cjs test/pickfinder-esports-original-offer-readiness.test.cjs test/pickfinder-valorant-retrospective.test.cjs test/pickfinder-dota-map-finals.test.cjs test/pickfinder-cs2-map-finals.test.cjs test/pickfinder-public-runner.test.cjs test/pickfinder-public-model-validation.test.cjs
   report:
+    # PickFinder access revoked. Keep live and operational lanes off.
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

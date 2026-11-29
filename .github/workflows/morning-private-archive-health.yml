@@ -15,15 +15,6 @@ on:
         description: 'Pacific date to audit (YYYY-MM-DD). Blank uses the current Pacific date.'
         type: string
         required: false
-  schedule:
-    - cron: '20 7 * * *'
-      timezone: America/Los_Angeles
-    - cron: '47 7 * * *'
-      timezone: America/Los_Angeles
-    - cron: '20 10 * * *'
-      timezone: America/Los_Angeles
-    - cron: '47 10 * * *'
-      timezone: America/Los_Angeles
 permissions:
   contents: read
   actions: read
@@ -36,8 +27,9 @@ jobs:
           persist-credentials: false
       - run: node --test test/pickfinder-public-runner.test.cjs test/pickfinder-public-morning-preflight.test.cjs test/morning-private-archive-health.test.cjs test/nba-esports-prepull-candidate-lock.test.cjs test/pickfinder-morning-archive-audit.test.cjs
   audit:
+    # PickFinder access revoked. Keep live and operational lanes off.
     needs: test
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -25,8 +25,9 @@ jobs:
           persist-credentials: false
       - run: node --test test/pickfinder-public-auth-diagnostic.test.cjs test/pickfinder-unattended-runner.test.cjs
   diagnose:
+    # PickFinder access revoked. Keep live and operational lanes off.
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PICKFINDER_AUTOMATION_AUTHORIZED == '1'
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     concurrency:

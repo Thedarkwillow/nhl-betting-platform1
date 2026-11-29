@@ -10,7 +10,8 @@ permissions:
   contents: read
 jobs:
   audit:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    # PickFinder access revoked. Keep live and operational lanes off.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

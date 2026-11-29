@@ -1,0 +1,50 @@
+name: One-time Odds API player movement evidence
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/one-time-odds-api-player-movement.yml'
+      - 'scripts/odds-api-player-movement-pilot.cjs'
+      - 'test/odds-api-player-movement-pilot.test.cjs'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/one-time-odds-api-player-movement.yml']
+permissions:
+  contents: read
+concurrency:
+  group: odds-api-player-movement-pilot
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/odds-api-player-movement-pilot.test.cjs
+      - name: Run one historical sample and publish counters only
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          test "$(TZ=America/Los_Angeles date +%F)" = 2026-11-29
+          git cat-file -e "$BEFORE^{commit}"
+          if git log -1 --format=%H "$BEFORE" -- .github/workflows/one-time-odds-api-player-movement.yml | grep -q .; then
+            echo "First-add-only pilot already armed"
+            exit 1
+          fi
+          node scripts/odds-api-player-movement-pilot.cjs > "$RUNNER_TEMP/odds-api-player-movement.json"
+          cat "$RUNNER_TEMP/odds-api-player-movement.json"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: odds-api-player-movement-receipt
+          path: ${{ runner.temp }}/odds-api-player-movement.json
+          if-no-files-found: error
+          retention-days: 7

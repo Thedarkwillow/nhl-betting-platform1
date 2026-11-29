@@ -4,13 +4,13 @@ const {compare,football}=require('../assets/team-matchup-desk.js');
 const at='2026-11-29T20:00:00Z',start='2026-11-19T20:00:00Z',observed='2026-11-20T20:00:00Z';
 t('opposite allowances, immutable cutoff, tied rank and common opponents',()=>{
  const series=Array.from({length:5},(_,i)=>['g'+i,start,[['AAA',[6]],['CCC',[1]]],observed]);
- const doc={kind:'team_matchup_desk_v1',sports:{NHL:{season:'2026–27',n:3,metrics:{goals:'Skater goals'},
+ const doc={kind:'team_matchup_desk_v1',sports:{NFL:{season:'2026–27',n:3,metrics:{goals:'Skater goals'},
   events:[...series,...series.map(([id,...v])=>[id+'x',v[0],[['BBB',[4]],['CCC',[2]]],v[2]]),
    ['future-receipt',start,[['AAA',[999]],['BBB',[999]]],'2026-11-30T20:00:00Z']]}}};
- const r=compare(doc,'NHL','AAA','BBB',at);
+ const r=compare(doc,'NFL','AAA','BBB',at);
  a.equal(r.rows[0].a.average,6);a.equal(r.rows[0].b.average,2);a.equal(r.rows[0].b.rank,2);a.equal(r.events,10);
- a.equal(r.common[0].opponent,'CCC');a.equal(compare(doc,'NHL','AAA','AAA',at),null);
- doc.sports.NHL.n=32;a.equal(compare(doc,'NHL','AAA','BBB',at).rows[0].a.rank,null);
+ a.equal(r.common[0].opponent,'CCC');a.equal(compare(doc,'NFL','AAA','AAA',at),null);
+ doc.sports.NFL.n=32;a.equal(compare(doc,'NFL','AAA','BBB',at).rows[0].a.rank,null);
 });
 t('NFL shares use different denominators and leave unknown depth uncharted',()=>{
  const p={kind:'independent_nfl_receptions_detail_v1',sourceDigest:'a'.repeat(64),observedAt:observed,season:'2026',
@@ -38,4 +38,16 @@ t('NBA scoring rank uses only a current complete standings snapshot',()=>{
  a.equal(compare(d,'NBA','ATL','BOS',at,p).rows[0].b.rank,29);
  a.equal(compare(d,'NBA','ATL','BOS','2026-12-02T20:00:00Z',p).rows[0].a.rank,null);
  source.children[0].standings.entries.pop();a.throws(()=>parse(JSON.stringify(source),at),/Incomplete/);
+});
+t('NHL refuses partial skater totals and uses league-balanced full-team data',()=>{
+ const {parse}=require('../scripts/build-nhl-matchup-summary.cjs');
+ const ids=[1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,28,29,30,52,54,55,68];
+ const d={total:32,data:ids.map((teamId,i)=>({teamId,seasonId:20262027,gamesPlayed:10,
+  goalsFor:30,goalsAgainst:30,goalsForPerGame:3,goalsAgainstPerGame:3,
+  shotsForPerGame:20+i,shotsAgainstPerGame:51-i,powerPlayPct:.2,penaltyKillPct:.8}))};
+ const p=parse(JSON.stringify(d),'2026-11-29T18:00:00Z');
+ const m=compare({},'NHL','NJD','NYI',at,null,p);
+ a.equal(m.rows[1].a.average,20);a.equal(m.rows[1].b.average,50);a.equal(m.rows[1].b.rank,31);
+ a.equal(compare({},'NHL','NJD','NYI',at),null);
+ d.data[0].shotsForPerGame=1;a.throws(()=>parse(JSON.stringify(d),observed),/balance/);
 });

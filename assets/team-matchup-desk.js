@@ -4,7 +4,21 @@ const dt=Date.parse,arr=x=>Array.isArray(x)?x:[];
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),rate=(a,b)=>b>0?a/b:null;
 const bins=['behind','short','intermediate','deep'].flatMap(d=>['left','middle','right'].map(w=>d+'_'+w));
 const past=(a,t)=>dt(t[1])<dt(t[3])&&dt(t[3])<=dt(a);
-function compare(doc,sport,a,b,at,scoring){
+function nhlSummary(d,a,b,at){
+ if(d?.kind!=='nhl_official_matchup_summary_v1'||!/^[a-f0-9]{64}$/.test(d.digest??'')||
+    !(dt(d.observedAt)<=dt(at)&&dt(at)-dt(d.observedAt)<48*3600000)||d.rows?.length!==32||a===b)return null;
+ const selected=[a,b].map(t=>d.rows.find(r=>r[0]===t));if(selected.some(r=>!r))return null;
+ const metrics=[['Goals',2,true],['Shots on goal',4,true],['Power play % / opponent PP % allowed',6,false]];
+ const rows=metrics.map(([label,i,total])=>{
+  const avg=(r,j)=>total?r[j]/r[1]:r[j];
+  const cell=(r,j,def)=>{const x=avg(r,j);return {games:r[1],average:x,
+   rank:1+d.rows.filter(q=>def?avg(q,j)<x:avg(q,j)>x).length};};
+  return {label,eligible:32,a:cell(selected[0],i,false),b:cell(selected[1],i+1,true)};
+ });
+ return {otherSource:d.source,season:d.season,events:d.rows.reduce((a,r)=>a+r[1],0)/2,n:32,rows,common:[]};
+}
+function compare(doc,sport,a,b,at,scoring,nhl){
+ if(sport==='NHL')return nhlSummary(nhl,a,b,at);
  const d=doc?.kind==='team_matchup_desk_v1'&&doc.sports?.[sport];
  if(!d||a===b)return null;
  const events=arr(d.events).filter(e=>past(at,e));
@@ -82,13 +96,13 @@ function table(q,rows){const t=$(q);t.hidden=!rows.length;t.tBodies[0].replaceCh
  const tr=root.document.createElement('tr');for(const v of values){const td=root.document.createElement('td');td.textContent=String(v??'—');tr.append(td);}return tr;
 }));}
 const load=async name=>{const r=await root.fetch('./data/'+name+'.json',{cache:'no-cache'});if(!r.ok)throw Error();return r.json();};
-let doc,pbp,scoring,busy=false;
+let doc,pbp,scoring,nhl,busy=false;
 function render(){
- const a=lhs.value,b=rhs.value,s=sport.value,at=new Date().toISOString(),d=compare(doc,s,a,b,at,scoring);
- note.textContent=d?d.season+' regular season · reviewed archives only · '+d.events+' finals across the league. Rank 1 means highest offense or lowest allowance. Ranks require five games for every team.':'No verified team comparison for this selection.';
+ const a=lhs.value,b=rhs.value,s=sport.value,at=new Date().toISOString(),d=compare(doc,s,a,b,at,scoring,nhl);
+ note.textContent=d?d.season+' regular season · '+(d.otherSource??'reviewed archives only')+' · '+d.events+' finals across the league. Rank 1 means highest offense or lowest allowance. Ranks require five games for every team.':'No verified team comparison for this selection.';
  table('[data-team-ranks]',d?.rows.map(r=>[r.label,f(r.a.average),r.a.rank,r.a.games,f(r.b.average),r.b.rank,r.b.games,r.eligible+'/'+d.n])??[]);
  const listing=a=>a.map(g=>g.start.slice(0,10)+' · '+g.own+'–'+g.against).join(' / ');
- $('[data-common-heading]').textContent=d?'Common opponents · '+d.commonMetric:'Common opponents';
+ $('[data-common-heading]').textContent=d?.commonMetric?'Common opponents · '+d.commonMetric:'Common opponents';
  table('[data-team-common]',d?.common.map(r=>[r.opponent,listing(r.a),listing(r.b)])??[]);
  const nfl=$('[data-nfl-workload]');nfl.hidden=s!=='NFL';if(nfl.hidden)return;
  const people=new Map();
@@ -108,7 +122,8 @@ function render(){
  table('[data-team-zones]',u?.playerGames?u.zones.map(z=>[z.zone.replaceAll('_',' '),z.t,pct(z.share),pct(rate(z.c,z.t)),z.d[0],pct(z.dRate),z.rank]):[]);
 }
 function choose(){
- const teams=[...new Set(arr(doc?.sports?.[sport.value]?.events).flatMap(e=>e[2].map(x=>x[0])))].sort().map(t=>[t,t]);
+ const available=sport.value==='NHL'?arr(nhl?.rows).map(r=>r[0]):arr(doc?.sports?.[sport.value]?.events).flatMap(e=>e[2].map(x=>x[0]));
+ const teams=[...new Set(available)].sort().map(t=>[t,t]);
  options(lhs,teams,lhs.value);options(rhs,teams,rhs.value);if(lhs.value===rhs.value&&teams.length>1)rhs.selectedIndex=1;
  render();
 }
@@ -116,7 +131,7 @@ sport.addEventListener('change',choose);for(const el of [lhs,rhs,mode,person,sha
 $('[data-team-swap]').addEventListener('click',()=>{const a=lhs.value;lhs.value=rhs.value;rhs.value=a;render();});
 box.addEventListener('toggle',async()=>{if(!box.open||doc||busy)return;
  busy=true;
- const [r,p,n]=await Promise.allSettled([load('team-matchup-desk'),load('independent-nfl-receptions-detail'),load('nba-matchup-scoring')]);
- doc=r.status==='fulfilled'?r.value:null;pbp=p.status==='fulfilled'?p.value:null;scoring=n.status==='fulfilled'?n.value:null;busy=false;choose();
+ const [r,p,n,h]=await Promise.allSettled([load('team-matchup-desk'),load('independent-nfl-receptions-detail'),load('nba-matchup-scoring'),load('nhl-matchup-summary')]);
+ doc=r.status==='fulfilled'?r.value:null;pbp=p.status==='fulfilled'?p.value:null;scoring=n.status==='fulfilled'?n.value:null;nhl=h.status==='fulfilled'?h.value:null;busy=false;choose();
 });
 })(typeof window==='object'?window:null);

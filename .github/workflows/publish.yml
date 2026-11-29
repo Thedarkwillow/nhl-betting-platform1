@@ -38,6 +38,7 @@ on:
       - 'scripts/build-nfl-prop-detail.py'
       - 'scripts/build-team-matchup-desk.cjs'
       - 'scripts/build-nba-matchup-scoring.cjs'
+      - 'scripts/build-nhl-matchup-summary.cjs'
       - 'scripts/fetch-public-nfl-prop-detail.sh'
       - 'data.json'
       - 'data/nhl-nfl-freeze-status.json'
@@ -151,6 +152,16 @@ jobs:
             echo 'NBA standings scoring reconciled'
           else
             echo '::warning::NBA scoring ranks unavailable from standings. Public archive metrics remain available.'
+          fi
+      - name: Stage complete NHL team statistics
+        run: |
+          set -euo pipefail
+          raw="$RUNNER_TEMP/nhl-matchup-source.json"
+          if curl -fsS --max-time 15 --max-filesize 1000000 'https://api.nhle.com/stats/rest/en/team/summary?limit=100&cayenneExp=seasonId%3D20262027%20and%20gameTypeId%3D2' -o "$raw" && \
+            node scripts/build-nhl-matchup-summary.cjs "$raw" "$RUNNER_TEMP/site/data/nhl-matchup-summary.json"; then
+            echo 'NHL full-team statistics reconciled'
+          else
+            echo '::warning::NHL team summary unavailable. Partial skater aggregates are not used for team rankings.'
           fi
       - uses: actions/upload-pages-artifact@v4
         with:

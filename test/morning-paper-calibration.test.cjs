@@ -18,6 +18,30 @@ test("freeze exact original scope before start, keep baseline and zero-opportuni
  a.equal(frame([{...o,line:4.5}],h,options).rows[0].probability.tie,0);
  a.equal(frame([o],h,{...options,clock:"2026-11-29T17:46:00Z",obs:"2026-11-29T17:40:00Z"}).rows.length,0);
 });
+test("persist raw current-line counts and keep the count baseline distinct from the forecast",()=>{
+ const h=historic(),r=frame([o],h,options).rows[0];
+ a.deepEqual(r.lineHistory.allAvailable,{n:9,higher:4,lower:4,tie:1});
+ a.deepEqual(r.lineHistory.last5,{n:5,higher:4,lower:0,tie:1});
+ a.deepEqual(r.lineHistory.last10,r.lineHistory.modelLast20);
+ a.deepEqual(r.baseline,{higher:5/11.25,lower:5/11.25,tie:1.25/11.25});
+ a.ok(r.probability.higher>r.baseline.higher);
+ const v=frame([{...o,line:4.5}],h,options).rows[0];
+ a.deepEqual(v.lineHistory.modelLast20,{n:9,higher:4,lower:5,tie:0});
+});
+test("do not count duplicates, explicit voids, missing, conflicts or current/future games",()=>{
+ const h=historic();
+ const extras=[h[0],{...h[1],value:999},{...h[2],eventId:"void",value:0,disposition:"verified_void"},
+  {...h[2],eventId:"unverified",value:0,officialFinal:false},{...h[2],eventId:"missing",value:null},
+  {...h[2],eventId:o.eventId},{...h[2],eventId:"future-result",availableAt:"2026-11-30T18:00:00Z"}];
+ a.deepEqual(frame([o],[...h,...extras],options).rows[0].lineHistory.allAvailable,{n:8,higher:4,lower:3,tie:1});
+});
+test("all available history is visible but the v1 model window never exceeds 20",()=>{
+ const h=Array.from({length:26},(_,i)=>({...o,eventId:"extra-"+i,value:i,startAt:new Date(Date.UTC(2026,9,i+1)).toISOString(),
+  availableAt:"2026-11-16T18:00:00Z"}));
+ const r=frame([o],h,options).rows[0];
+ a.equal(r.lineHistory.allAvailable.n,26);a.equal(r.lineHistory.modelLast20.n,20);
+ a.equal(r.priorAppearances,20);
+});
 test("create-only frame has an actual in-window pregame readback; not publishable across kickoff",async()=>{
  const f=frame([o],historic(),options),map=new Map(),a0={putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;},read:async k=>map.get(k)};
  const a1=await storeFrame(a0,"restricted",f,()=>clock);

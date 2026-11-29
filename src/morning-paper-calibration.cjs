@@ -13,10 +13,27 @@ const prob=x=>finite(x)&&x>=0&&x<=1;
 const MODEL="recent-weighted-appearance-v1";
 const isSport=(s,m)=>Object.hasOwn(categories,s)&&categories[s].has(m);
 const out=(x,l)=>x>l?"higher":x<l?"lower":"tie";
-function mass(rows,line,recent){
+function lineCounts(rows,line){
+ const counts={n:rows.length,higher:0,lower:0,tie:0};
+ for(const r of rows)counts[out(r.value,line)]++;
+ return counts;
+}
+function lineHistoryFeatures(ordered,line){
+ return {kind:"pregame_current_threshold_history_v1",allAvailable:lineCounts(ordered,line),
+  last5:lineCounts(ordered.slice(0,5),line),last10:lineCounts(ordered.slice(0,10),line),
+  modelLast20:lineCounts(ordered.slice(0,20),line)};
+}
+function mass(counts,weighted=null,line){
  const q={higher:1,lower:1,tie:Number.isInteger(line)?.25:0};
  let w=q.higher+q.lower+q.tie;
- for(const [i,r] of rows.entries()){const n=recent?2**(-i/8):1;q[out(r.value,line)]+=n;w+=n;}
+ // The historical benchmark consumes the literal H/L/T feature counts.
+ // The incumbent evaluates the same outcomes with unchanged recency weights.
+ if(weighted===null){
+  for(const k of ["higher","lower","tie"])q[k]+=counts[k];
+  w+=counts.n;
+ }else for(const [i,r] of weighted.entries()){
+  const n=2**(-i/8);q[out(r.value,line)]+=n;w+=n;
+ }
  return Object.fromEntries(Object.entries(q).map(([k,v])=>[k,v/w]));
 }
 function frame(offers,history,{clock,obs,sourceDigest,source,slot,date,trigger,revision}){
@@ -25,7 +42,7 @@ function frame(offers,history,{clock,obs,sourceDigest,source,slot,date,trigger,r
   !["06","09"].includes(slot)||!/^[a-f0-9]{64}$/.test(sourceDigest)||!/^[a-f0-9]{40}$/.test(revision))throw Error("invalid_freeze_provenance");
  const byPlayer=new Map();
  for(const h of history){
-  if(!isSport(h.sport,h.market)||!integer(h.value)||(h.value<0&&h.sport!=="NFL")||
+  if(!isSport(h.sport,h.market)||(h.officialFinal!==undefined&&h.officialFinal!==true)||h.disposition==="verified_void"||!integer(h.value)||(h.value<0&&h.sport!=="NFL")||
     !(dt(h.startAt)<dt(h.availableAt)&&dt(h.availableAt)<=t))continue;
   const k=key([h.sport,h.market,h.playerId]),m=byPlayer.get(k)??new Map(),old=m.get(h.eventId);
   if(old===undefined)m.set(h.eventId,h);else if(old===null||old.value!==h.value||old.startAt!==h.startAt)m.set(h.eventId,null);
@@ -43,9 +60,12 @@ function frame(offers,history,{clock,obs,sourceDigest,source,slot,date,trigger,r
   const k=key([r.platform,r.sport,r.market,r.playerId,r.eventId,r.line]);
   if(seen.has(k)){skip("duplicate_threshold");continue;}seen.add(k);
   const h=[...(byPlayer.get(key([r.sport,r.market,r.playerId]))?.values()??[])].filter(x=>x&&x.eventId!==r.eventId&&dt(x.startAt)<t)
-   .sort((a,b)=>dt(b.startAt)-dt(a.startAt)).slice(0,20);
-  if(h.length<7){skip("insufficient_prior_appearances");continue;}
-  rows.push({...r,asOf:clock,slot,model:MODEL,probability:mass(h,r.line,true),baseline:mass(h,r.line,false),priorAppearances:h.length});
+   .sort((a,b)=>dt(b.startAt)-dt(a.startAt));
+  const h20=h.slice(0,20);
+  if(h20.length<7){skip("insufficient_prior_appearances");continue;}
+  const lineHistory=lineHistoryFeatures(h,r.line);
+  rows.push({...r,asOf:clock,slot,model:MODEL,probability:mass(lineHistory.modelLast20,h20,r.line),
+   baseline:mass(lineHistory.modelLast20,null,r.line),priorAppearances:h20.length,lineHistory});
  }
  return {kind:"restricted_morning_paper_freeze_v1",clock,obs,sourceDigest,source,slot,date,trigger,revision,model:MODEL,
   rows,states,modelCalibrated:false,appSettlementVerified:false};

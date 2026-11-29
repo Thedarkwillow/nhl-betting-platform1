@@ -5,6 +5,7 @@ on:
   # Completed trusted publishers explicitly redeploy the counts-only website.
   workflow_run:
     workflows:
+      - 'Non-Cito esports authenticated coverage metadata'
       - 'Publish sanitized NHL NFL frozen model scorecards'
       - 'Publish sanitized NHL NFL model and history research progress'
       - 'Publish honest NHL NFL six nine AM board health'
@@ -25,6 +26,8 @@ on:
     paths:
       - 'index.html'
       - 'assets/**'
+      - 'scripts/build-current-prop-nfl-*.cjs'
+      - 'scripts/stage-current-prop-morning-coverage.cjs'
       - 'scripts/build-public-nfl-passing-research.cjs'
       - 'scripts/build-nfl-prop-detail.py'
       - 'scripts/fetch-public-nfl-prop-detail.sh'
@@ -55,7 +58,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.name != 'Non-Cito esports authenticated coverage metadata' || github.event.workflow_run.event == 'schedule'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -70,9 +73,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site"
           cp index.html data.json nhl-games.json "$RUNNER_TEMP/site/"
           cp -R assets data "$RUNNER_TEMP/site/"
-          if ! node scripts/build-current-prop-nfl-rush-context.cjs "$RUNNER_TEMP/site/data/current-prop-nfl-rush-context.json"; then
-            rm -f "$RUNNER_TEMP/site/data/current-prop-nfl-rush-context.json"
-            echo '::warning::Three-season NFL rushing context unavailable; exact local imports remain available.'
+          if ! node scripts/build-current-prop-nfl-market-context.cjs "$RUNNER_TEMP/site/data"; then
+            echo '::warning::One or more native NFL market files could not be generated. Unavailable markets stay unverified.'
           fi
           if ! node scripts/build-public-nfl-passing-research.cjs "$RUNNER_TEMP/site/data/independent-nfl-passing-history.json"; then
             rm -f "$RUNNER_TEMP/site/data/independent-nfl-passing-history.json"
@@ -83,6 +85,21 @@ jobs:
           done
           test -f "$RUNNER_TEMP/site/data/accuracy-platform-evidence.json"
           test -z "$(find "$RUNNER_TEMP/site" -type l -print -quit)"
+      - name: Stage both scheduled Pacific board category surveys
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          inbox="$RUNNER_TEMP/current-board-surveys"
+          mkdir -p "$inbox"
+          if ! gh api "repos/$GITHUB_REPOSITORY/actions/workflows/esports-zero-credit-coverage.yml/runs?branch=main&event=schedule&status=success&per_page=12" --jq '.workflow_runs[].id' > "$inbox/run-ids"; then
+            echo '::warning::Scheduled receipt list unavailable.'
+          fi
+          while IFS= read -r run; do
+            [[ "$run" =~ ^[0-9]+$ ]] || continue
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name public-morning-readiness --dir "$inbox/$run" || true
+          done < "$inbox/run-ids"
+          node scripts/stage-current-prop-morning-coverage.cjs "$inbox" "$RUNNER_TEMP/site/data/current-prop-morning-coverage.json"
       - name: Stage historical NFL receptions detail without provider credits
         run: |
           set -euo pipefail

@@ -7,6 +7,10 @@ on:
       - 'scripts/independent-morning-quota-plan.cjs'
       - 'scripts/public-morning-readiness.cjs'
       - 'test/public-morning-readiness.test.cjs'
+      - 'test/current-prop-morning-coverage.test.cjs'
+      - 'src/current-prop-morning-coverage.cjs'
+      - 'scripts/stage-current-prop-morning-coverage.cjs'
+      - 'assets/current-prop-research.js'
       - 'scripts/capture-public-morning-boards.cjs'
       - 'src/morning-r2-archive.cjs'
       - 'test/capture-public-morning-boards.test.cjs'
@@ -40,7 +44,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/esports-zero-credit-coverage.test.cjs test/independent-morning-quota-plan.test.cjs test/export-local-court-ice-history.test.cjs test/public-morning-readiness.test.cjs test/capture-public-morning-boards.test.cjs test/public-morning-board-proof.test.cjs
+      - run: node --test test/esports-zero-credit-coverage.test.cjs test/independent-morning-quota-plan.test.cjs test/export-local-court-ice-history.test.cjs test/public-morning-readiness.test.cjs test/capture-public-morning-boards.test.cjs test/public-morning-board-proof.test.cjs test/current-prop-morning-coverage.test.cjs test/current-prop-research.test.cjs
   coverage:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

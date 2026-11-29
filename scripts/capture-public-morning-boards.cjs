@@ -54,7 +54,7 @@ async function parsed(response){
 async function platformCapture(input,{key,archive,timing,client=fetch,clock=()=>new Date().toISOString(),pause=(ms)=>new Promise(r=>setTimeout(r,ms))}){
  const platform=input.platform, pp=platform==="PrizePicks";
  const at=clock(), plan=allocate(input,at);
- const out={platform,status:plan.status,requests:0,quotaUsed:0,archiveReceipts:[],reservedRemaining:plan.reserve??null,scopes:[]};
+ const out={platform,status:plan.status,requests:0,quotaUsed:0,archiveReceipts:[],scopeCoverage:[],reservedRemaining:plan.reserve??null,scopes:[]};
  if(plan.status!=="plan_ready")return out;
  out.slotAllowance=plan.cap;
  if(!key)return {...out,status:"missing_provider_key"};
@@ -110,8 +110,14 @@ async function platformCapture(input,{key,archive,timing,client=fetch,clock=()=>
     if(meta.next_cursor!==null&&count<p.count){cursor=meta.next_cursor;continue;}
     const scope={...timing,platform,league:p.league,pages,coverage:{count:p.count,observedAt:p.observedAt}};
     try{
-     check(scope);
-     out.archiveReceipts.push(await persist(scope,archive,{clock}));
+     const board=check(scope);
+     const receipt=await persist(scope,archive,{clock});
+     out.archiveReceipts.push(receipt);
+     // Counts only, derived after the restricted archive passes byte-for-byte readback.
+     try {
+      const markets=require("../src/current-prop-morning-coverage.cjs").summarize(board);
+      out.scopeCoverage.push({league:p.league,sha256:receipt.sha256,markets});
+     }catch{} // A category parser failure does not invalidate a genuine archive receipt.
      report.status=count?"archived_complete_provider_league":"archived_verified_empty_provider_league";
     }catch(e){report.status=/^archive_/.test(e.message)?"archive_not_verified":"exact_board_not_verified";}
     break;

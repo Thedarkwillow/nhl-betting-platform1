@@ -3,7 +3,7 @@ const fs=require("node:fs"), path=require("node:path"),{createHash}=require("nod
 const ROOT=path.resolve(__dirname,"..");
 const DIR="research/pickfinder-public-nfl-v1/season";
 const hash=x=>createHash("sha256").update(x).digest("hex");
-const scope={sport:"NFL",market:"rushing_yards",period:"full_game",rulesId:"nfl_full_rush_yards_v1"};
+const {NFL_STATS,nflScope}=require("../assets/current-prop-research.js");
 const number=Number.isSafeInteger;
 const iso=t=>typeof t==="string"&&t.endsWith("Z")&&Number.isFinite(Date.parse(t));
 const code=t=>typeof t==="string"&&/^[A-Z]{2,3}$/.test(t);
@@ -29,7 +29,15 @@ function readDocs(root,years){
  if(years.some(y=>!m.has(y)))throw Error("One or more NFL archive seasons are unavailable.");
  return years.map(y=>m.get(y));
 }
-function project(items,seasons){
+function project(items,seasons,market="rushing_yards",marketFormat=false){
+ const scope=nflScope({sport:"NFL",market,period:"full_game"});
+ if(!scope)throw Error("Unsupported NFL source market.");
+ const [field,work,unit,role]=NFL_STATS[market], fields=work.split("+");
+ const nn=x=>number(x)&&x>=0;
+ const opportunities=s=>fields.every(k=>nn(s?.[k]))?fields.reduce((n,k)=>n+s[k],0):null;
+ const value=s=>field==="kicking_points"?
+   (nn(s?.fg_made)&&nn(s?.pat_made)?3*s.fg_made+s.pat_made:null):s?.[field];
+ const workloadMetric="recorded_"+work.replaceAll("+","_plus_");
  const history=[],defense=[],sources=[];
  for(const item of items){
   const d=item.doc,y=d?.season,at=d?.observedAt;
@@ -54,32 +62,34 @@ function project(items,seasons){
   for(const [gameId,rr] of byGame){
    const scheduled=g.get(gameId),twoSides=new Set(rr.map(x=>x.row.team)), blocked=new Set();
    for(const {row:x,key:k} of rr){
-    const s=x.stats;
-    if(duplicates.has(k)||!number(s?.carries)||s.carries<0||
-     !number(s?.rushing_yards)||(s.carries===0&&s.rushing_yards!==0)){blocked.add(x.team);continue;}
-    if(s.carries===0)continue;
+    const s=x.stats, op=opportunities(s), v0=value(s);
+    const bounded=["completions","receptions","fg_made","pat_made","passing_interceptions","passing_tds","receiving_tds","rushing_tds"].includes(field);
+    if(duplicates.has(k)||op===null||!number(v0)||(!field.endsWith("_yards")&&v0<0)||
+        (op===0&&v0!==0)||(bounded&&v0>op)||
+        (field==="kicking_points"&&(s.fg_made>s.fg_att||s.pat_made>s.pat_att))){blocked.add(x.team);continue;}
+    if(op===0)continue;
     const event={...scope,source,playerId:x.playerId,season:String(y),eventId:gameId,opponent:x.opponent,eventAt:x.gameStartAt,
-     availableAt:at,status:"played",value:s.rushing_yards,workload:{metric:"recorded_carries",value:s.carries,unit:"carry"}};
+     availableAt:at,status:"played",value:v0,workload:{metric:workloadMetric,value:op,unit}};
     history.push(event);
     const k2=JSON.stringify([gameId,x.team]),v=totals.get(k2)??{team:x.team,event,carries:0,yards:0};
-    v.carries+=s.carries;v.yards+=s.rushing_yards;totals.set(k2,v);
+    v.carries+=op;v.yards+=v0;totals.set(k2,v);
    }
    if(twoSides.size!==2)continue;
    for(const t of [scheduled.home,scheduled.away]){
     const v=totals.get(JSON.stringify([gameId,t]));
     if(!v||blocked.has(t)||v.carries<=0)continue;
     const x=v.event;
-    defense.push({...scope,source,defense:x.opponent,role:"all_rushers",season:x.season,eventId:x.eventId,
-     eventAt:x.eventAt,availableAt:at,allowed:v.yards,opportunities:v.carries,opportunityUnit:"carry"});
+    defense.push({...scope,source,defense:x.opponent,role,season:x.season,eventId:x.eventId,
+     eventAt:x.eventAt,availableAt:at,allowed:v.yards,opportunities:v.carries,opportunityUnit:unit});
    }
   }
   sources.push({season:y,digest:item.digest,availableAt:at});
  }
- return {kind:"current_prop_nfl_rush_context_v1",seasons:{completed:seasons.slice(0,3).map(String),active:String(seasons[3])},
-   history,defense,sources,historyDenominator:"Player-game rows with positive recorded carries only. DNP and zero-carry games not certified.",
-   defenseDenominator:"Recorded team-game rushing yards and carries from present player rows; all rushers including QBs, not RB-specific or official team rush totals.",
+ return {kind:marketFormat?"current_prop_nfl_market_context_v1":"current_prop_nfl_rush_context_v1",...(marketFormat?{market}:{}),seasons:{completed:seasons.slice(0,3).map(String),active:String(seasons[3])},
+   history,defense,sources,historyDenominator:"Positive recorded "+unit+" player-games only. Zero-opportunity appearances and DNP are not certified.",
+   defenseDenominator:"Opposing team game aggregates from present player rows in "+role+" only. Not position-specific and not official team totals.",
    attribution:{publisher:"nflverse contributors",sourceUrl:"https://github.com/nflverse/nflverse-data",license:"CC BY 4.0",
-    licenseUrl:"https://creativecommons.org/licenses/by/4.0/",changes:"Selected regular-season NFL rushing yard and carry facts, derived game and opponent aggregates"}};
+    licenseUrl:"https://creativecommons.org/licenses/by/4.0/",changes:"Selected NFL regular-season player game facts and derived market cohort opponent aggregates"}};
 }
 function main(target){
  if(!target)throw Error("Provide an output path.");
@@ -90,4 +100,4 @@ function main(target){
   paidRequests:0,originalOfferVerification:false}));
 }
 if(require.main===module)main(process.argv[2]);
-module.exports={readDocs,project};
+module.exports={readDocs,project,ROOT};

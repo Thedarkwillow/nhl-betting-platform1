@@ -50,6 +50,11 @@ async function main(){
  const passing=await (await get(ROOT+"data/independent-nfl-passing-history.json?smoke="+Date.now())).json();
  assert.equal(passing.source,"nflverse · 2026 archived games");
  assert.ok(passing.rows.length>100&&passing.rows.every(r=>r.sport==="NFL"&&r.market==="Passing yards"&&r.availableAt===passing.observedAt),"Missing scoped archived passing evidence");
+ for(const [market,label] of Object.entries({receiving:'Receiving yards',rushing:'Rushing yards',kicking:'Kicking points'})){
+  const packet=await (await get(ROOT+'data/independent-nfl-'+market+'-history.json?smoke='+Date.now())).json();
+  assert.equal(packet.sourceDigest,passing.sourceDigest);
+  assert.ok(packet.rows.length>0&&packet.rows.every(r=>r.market===label&&r.availableAt===packet.observedAt),'Invalid NFL '+market+' history');
+ }
  const css=await (await get(ROOT+"assets/dashboard.css?smoke="+Date.now())).text();
  for(const pattern of [".featured-grid",".props-data-table",".board-mode",".lineup-row-actions","#lineupFeedback","@media(max-width:680px)"])
   assert.ok(css.includes(pattern),"Missing mobile NHL stylesheet: "+pattern);

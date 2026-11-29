@@ -80,3 +80,32 @@ test("specific public NBA and NFL position labels can match their generic roster
  for(const [sport,x,y] of [["NBA","SF","G"],["NFL","DE","LB"],["NFL","CB","S"]])
   a.equal(pair(sport,x,y).status,"identity_roster_fields_conflict");
 });
+test("Underdog exact-line paper handoff needs its own immutable scheduled receipt, two neutral sides and cutoff",async()=>{
+ const {readUnderdogPaper,offers}=require("../scripts/morning-underdog-paper-input.cjs");
+ const {exactOffers,storeFrame,verifyRead}=require("../scripts/morning-paper-research.cjs");
+ const {frame,MODEL}=require("../src/morning-paper-calibration.cjs");
+ const s=store(),env={GITHUB_EVENT_NAME:"schedule",GITHUB_EVENT_SCHEDULE:"7 6 * * *",GITHUB_REF:"refs/heads/main",GITHUB_RUN_ATTEMPT:"1"};
+ const f=feed(),x=f.over_under_lines[0];x.options.push({...x.options[0],id:"side-2",choice:"lower"});x.line_type="balanced";
+ const args={clock:()=>at,client:async()=>response(f),archiveFactory:()=>s,context:()=>ctx};
+ await run({...env,GITHUB_EVENT_NAME:"workflow_dispatch"},args);
+ a.equal(await readUnderdogPaper(s,date,"06",at),null);
+ await run(env,args);
+ const b=await readUnderdogPaper(s,date,"06",at);
+ a.equal(b.requests,0);a.equal(b.rows.length,1);a.equal(b.rows[0].line,41.5);
+ const [o]=exactOffers(b.rows,"NFL",ctx,at,"Underdog");
+ a.equal(o.platform,"Underdog");a.equal(o.nativeOffer.selections[1].id,"side-2");
+ const past=Array.from({length:7},(_,i)=>({sport:"NFL",market:o.market,eventId:"prior"+i,officialFinal:true,
+  playerId:o.playerId,startAt:new Date(Date.parse(at)-(i+2)*86400000).toISOString(),
+  availableAt:new Date(Date.parse(at)-(i+1)*86400000).toISOString(),value:42+i}));
+ const frozen=frame([o],past,{clock:at,obs:at,sourceDigest:b.sourceDigest,source:b.source,slot:"06",date,trigger:"schedule",revision:"a".repeat(40)});
+ a.equal((await storeFrame(s,"test/ud",frozen,()=>at)).frozenRows,1);
+ a.ok(verifyRead(frozen,{kind:"morning_paper_freeze_receipt_v1",rows:1,readbackAt:at}));
+ a.equal(verifyRead({...frozen,model:MODEL,rows:[{...frozen.rows[0],nativeOffer:{...o.nativeOffer,expiresAt:at}}]},
+  {kind:"morning_paper_freeze_receipt_v1",rows:1,readbackAt:at}),false);
+ const d=decode(f,at).groups.NFL[0];
+ for(const native of [{...d.native,lineType:"alternate"},{...d.native,expiresAt:at},{...d.native,sides:[{...d.native.sides[0],payoutMultiplier:1.1},d.native.sides[1]]}]){
+  a.equal(offers({at,rows:[{...d,native}]},at).length,0);
+ }
+ const body=[...s.cache.keys()].find(k=>k.endsWith(b.sourceDigest+".json"));s.cache.set(body,Buffer.from("{}"));
+ await a.rejects(readUnderdogPaper(s,date,"06",at),/digest/);
+});

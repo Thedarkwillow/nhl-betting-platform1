@@ -58,7 +58,7 @@ function decode(doc,at){
   const entry={offerId,providerPlayerId:id(player.id),providerEventId:id(game.id),identity,
    scope:scope?.status==="mapped_scope"?{market:scope.market,period:scope.segment}:null,
    native:{sourceMarket:stat.stat,displayMarket:stat.display_stat,player:display||null,eventLabel:usable(game.title)?game.title:null,
-    startAt,threshold:scalar(row.stat_value),lineType:row.line_type,updatedAt:row.updated_at,
+    startAt,threshold:scalar(row.stat_value),lineType:row.line_type,updatedAt:row.updated_at,expiresAt:row.expires_at??null,
     sides:nativeSides.map(x=>({id:x.id,side:x.choice,payoutMultiplier:scalar(x.payout_multiplier)}))}};
   (grouped[sport]??=[]).push(entry);
  }
@@ -104,8 +104,14 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
    rows,identityResearch:resolved};
   const b=Buffer.from(JSON.stringify(doc)+"\n");
   const key=["morning",date,slot,"underdog-native",isScheduled?"scheduled":"manual",sport+"-"+sha(b)+".json"].join("/");
-  try{const archiveDigest=await immutable(archive,key,b);
-   groups.push({...base,archiveDigest,archiveReadbackVerified:sameSlot(clock(),date,slot)});
+  try{const archiveDigest=await immutable(archive,key,b),readbackAt=clock();
+   const inTime=sameSlot(readbackAt,date,slot);
+   if(isScheduled&&inTime&&sport==="NFL"){
+    const receipt=Buffer.from(JSON.stringify({kind:"underdog_scheduled_paper_input_v1",date,slot,sport,
+     at,readbackAt,archiveDigest,sourceDigest,rows:rows.length})+"\n");
+    await immutable(archive,key.replace(/\/[^/]+$/,"/NFL-receipt.json"),receipt);
+   }
+   groups.push({...base,archiveDigest,archiveReadbackVerified:inTime});
   }catch{groups.push({...base,archiveReadbackVerified:false});}
  }
  return {...result,status:groups.length?"live_original_source_lines_observed":"no_accepted_lines",

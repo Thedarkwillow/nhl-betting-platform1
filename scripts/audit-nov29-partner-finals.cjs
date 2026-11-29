@@ -12,7 +12,21 @@ const RECEIPTS={
 };
 const nhlApi="https://api-web.nhle.com/v1/";
 const espnApi="https://site.api.espn.com/apis/site/v2/sports/football/nfl/";
-const clock=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z$/.test(v)?Date.parse(v):NaN;
+const TIMED=/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})$/;
+const unix=v=>typeof v==="number"&&Number.isSafeInteger(v)&&((v>=946684800&&v<=4102444800)||(v>=946684800000&&v<=4102444800000));
+const clock=v=>{
+ if(unix(v))return v<1e11?v*1000:v;
+ if(typeof v!=="string"||!TIMED.test(v))return NaN;
+ return Date.parse(v.replace(" ","T"));
+};
+function clockKind(v){
+ if(v==null||v==="")return "missing";
+ if(typeof v==="number")return unix(v)?"unix_numeric":"unusable_numeric";
+ if(typeof v!=="string")return "non_string_non_numeric";
+ if(TIMED.test(v))return v.endsWith("Z")?"zoned_z":"explicit_offset";
+ if(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$/.test(v))return "no_timezone";
+ return /^\d+$/.test(v)?"numeric_string":"unknown_string_format";
+}
 const dateFor=(t,zone)=>new Intl.DateTimeFormat("en-CA",{timeZone:zone,dateStyle:"short"}).format(new Date(t));
 const team=(sport,x)=>{
  if(typeof x!=="string"||!/^[A-Z]{2,4}$/.test(x))return null;
@@ -172,7 +186,7 @@ const emptyStats=()=>({rawRows:0,acceptedPregameRows:0,recognizedMarketRows:0,fu
  eventMatched:0,eventMatchMethods:{},archivedRowsWithKnownFinal:0,finalEventRows:0,pendingRows:0,eventMatchedGames:0,matchedFinalGames:0,
  boxscoresRead:0,eligiblePlayerMatches:0,exactStatMatches:0,outcome:{higher:0,equal:0,lower:0},
  offeredSideResults:{higher_won:0,lower_won:0,side_equal:0,higher_lost:0,lower_lost:0},
- reason:{},byPeriod:{},byMarket:{},statMatchesByMarket:{},capturedEventDays:{},requests:{schedules:0,boxes:0,identityReports:0},sourceFailures:0});
+ reason:{},byPeriod:{},byMarket:{},statMatchesByMarket:{},captureFieldFormats:{eventStart:{},lineUpdated:{},displayBoardTime:{}},capturedEventDays:{},requests:{schedules:0,boxes:0,identityReports:0},sourceFailures:0});
 async function auditSport(sport,doc,{get,now}){
  const out=emptyStats(),u=clock(doc.capturedAt),asOf=clock(now),games=new Map(),missingDays=new Set(),groups=new Map();
  const days=new Set();
@@ -200,6 +214,9 @@ async function auditSport(sport,doc,{get,now}){
  const eventIDs=new Set(),finalIDs=new Set(),records=[];
  for(const r of doc.rows){
   out.rawRows++;
+  inc(out.captureFieldFormats.eventStart,clockKind(r.eventStartsAt));
+  inc(out.captureFieldFormats.lineUpdated,clockKind(r.lineUpdatedAt));
+  inc(out.captureFieldFormats.displayBoardTime,clockKind(r.boardTime));
   const sc=scope(sport,r);
   inc(out.byPeriod,sc.period);inc(out.byMarket,sc.market);
   if(sc.market!=="unknown")out.recognizedMarketRows++;
@@ -298,4 +315,4 @@ if(require.main===module)run(process.env).then(r=>{
  process.stdout.write(JSON.stringify(r,null,2)+"\n");
  if(Object.values(r.sports).some(x=>x.status!=="restricted_snapshot_audited"))process.exitCode=1;
 }).catch(()=>{console.error("Count-only partner archive audit failed closed.");process.exitCode=1;});
-module.exports={decode,schedule,scope,matchGame,nhlBox,nflBox,auditSport,run};
+module.exports={decode,clock,schedule,scope,matchGame,nhlBox,nflBox,auditSport,run};

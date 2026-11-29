@@ -68,3 +68,17 @@ test("read failures stay distinct from zero matches and never write R2",async()=
  a.equal(r.sports.NHL.status,"restricted_r2_read_failed");a.equal(r.sports.NFL.status,"restricted_r2_read_failed");
  a.equal(paths.length,2);a.equal(r.r2Writes,0);a.equal(r.newPartnerRequests,0);
 });
+
+test("explicit offsets and numeric epochs normalize without guessing a timezone",async()=>{
+ const {clock}=require("../scripts/audit-nov29-partner-finals.cjs");
+ const epoch=Date.parse(start);
+ for(const v of ["2026-11-29T18:00:00.000000+00:00","2026-11-29 13:00:00-0500","2026-11-29T18:00:00+0000",epoch,epoch/1000])
+  a.equal(clock(v),epoch);
+ a.ok(Number.isNaN(clock("2026-11-29 18:00:00")));
+ const r=await auditSport("NFL",{capturedAt,rows:[makeOffer({eventStartsAt:"2026-11-29T13:00:00-05:00",
+  lineUpdatedAt:"2026-11-29T14:10:00.000000+0000"}),makeOffer({projectionId:"2",eventStartsAt:"2026-11-29T18:00:00"})]},
+ {now:end,get:async u=>u.includes("scoreboard")?scoreboard:summary});
+ a.equal(r.exactStatMatches,1);
+ a.equal(r.reason.invalid_event_clock,1);
+ a.deepEqual(r.captureFieldFormats.eventStart,{explicit_offset:1,no_timezone:1});
+});

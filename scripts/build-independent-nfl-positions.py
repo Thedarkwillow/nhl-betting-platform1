@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import sys
+import runpy
 from pathlib import Path
 
 NATIVE = "0026b5503334d22d9e314bd047b02fbc127f57cdb1721c247cc65d592070e626"
@@ -20,6 +21,7 @@ def pinned(path, digest):
 
 
 def build(raw, doc):
+    team = runpy.run_path(str(Path(__file__).with_name('public-nfl-native-history.py')))['team']
     index = collections.defaultdict(list)
     for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
         if row["season"] == "2026" and row["season_type"] == "REG":
@@ -40,7 +42,7 @@ def build(raw, doc):
         row = index[k][0]
         if (g["season"] != 2026 or g["week"] != p["week"] or g["startAt"] != p["gameStartAt"]
             or {g["home"], g["away"]} != {p["team"], p["opponent"]}
-            or row["team"] != p["team"] or row["opponent_team"] != p["opponent"]
+            or team(row["team"]) != p["team"] or team(row["opponent_team"]) != p["opponent"]
             or (row.get("game_id") and row["game_id"] != g["gameId"])):
             missing["game_or_team_conflict"] += 1
             continue

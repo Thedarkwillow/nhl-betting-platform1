@@ -11,6 +11,8 @@ on:
       - 'assets/independent-player-history.js'
       - 'assets/independent-live-desk.js'
       - 'assets/current-prop-research.js'
+      - 'scripts/stage-esports-card-history.cjs'
+      - 'test/stage-esports-card-history.test.cjs'
       - 'scripts/build-current-prop-nfl-rush-context.cjs'
       - 'scripts/build-public-nfl-passing-research.cjs'
       - 'src/**'
@@ -63,7 +65,7 @@ jobs:
           node --test test/independent-research.test.cjs test/independent-player-history.test.cjs test/independent-live-desk.test.cjs test/public-nfl-passing-research.test.cjs
           node scripts/build-public-nfl-passing-research.cjs "$RUNNER_TEMP/verified-passing.json"
       - name: Test exact independent prop research joins without source calls
-        run: node --test test/independent-prop-data.test.cjs test/current-prop-research.test.cjs
+        run: node --test test/independent-prop-data.test.cjs test/current-prop-research.test.cjs test/stage-esports-card-history.test.cjs
       - name: Exercise historical esports and NBA identity diagnostics
         run: |
           python3 -m unittest discover -s test -p test_cs2_restricted_history_join.py

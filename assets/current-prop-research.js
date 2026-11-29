@@ -44,10 +44,10 @@ function scope(r){
  const a=[r.sport,r.market,r.period,r.rulesId],s=r.segment;
  if(!ESP.has(r.sport))return s==null?key(...a):null;
  if(!s||!["map","map_span","mode","series"].includes(s.kind)||!id(s.ordinalScope)||
-  (s.map!=null&&!id(s.map))||(s.mode!=null&&!id(s.mode)))return null;
+  (s.map!=null&&!id(s.map))||(s.mode!=null&&!id(s.mode))||(s.edition!=null&&!id(s.edition)))return null;
  if(r.sport==="COD"&&["map","mode"].includes(s.kind)&&!id(s.mode))return null;
  if(s.kind==="mode"&&!id(s.mode))return null;
- return key(...a,s.kind,s.ordinalScope,s.map??null,s.mode??null);
+ return key(...a,s.kind,s.ordinalScope,s.map??null,s.mode??null,s.edition??null);
 }
 function aggregate(rows,line){
  const d={higher:0,tie:0,lower:0,dnp:0,missing:0,played:0,observed:rows.length};
@@ -416,6 +416,17 @@ function selected(){
   ...p.bySeason.map(x=>summarize(x.season,x))]);
 }
 picker.addEventListener("change",selected);
+const esportsStatus=q("[data-esports-history-status]");
+if(esportsStatus){
+ root.fetch("./data/esports-card-history-status.json",{cache:"no-cache"}).then(async r=>r.ok?await r.json():null).then(d=>{
+  if(d?.kind!=="esports_card_history_status_v1"){
+   esportsStatus.textContent="Esports history status unavailable.";return;
+  }
+  const rows=list(d.results).filter(r=>ESP.has(r.sport));
+  esportsStatus.textContent=rows.map(r=>r.sport+" "+(r.status==="published"?r.publicRows+" automatic history rows":
+   r.status==="restricted_research_only"?"restricted research only":"no reviewed feed for cards")).join(" · ");
+ }).catch(()=>{esportsStatus.textContent="Esports history status unavailable.";});
+}
 q("[data-current-esports-history]")?.addEventListener("change",()=>{if(file.files.length)file.dispatchEvent(new Event("change"));});
 file.addEventListener("change",async()=>{
  const ticket=++revision;result=null;picker.replaceChildren();picker.disabled=true;selected();render(compare,[]);
@@ -456,8 +467,12 @@ file.addEventListener("change",async()=>{
     try{
      let d;
      if(native.esports.has(sport)){
-      d=(await pack).find(p=>p.sport===sport);
-      if(!d){missingHistory.push(sport+" exact map/mode history");return;}
+      d=(await pack.catch(()=>[])).find(p=>p.sport===sport);
+      if(!d){
+       const r=await root.fetch("./data/current-prop-native-"+sport.toLowerCase()+".json",{cache:"no-cache"});
+       if(!r.ok){missingHistory.push(sport+" exact map/mode history");return;}
+       d=await r.json();
+      }
      }else{
       const r=await root.fetch("./data/current-prop-native-"+sport.toLowerCase()+".json",{cache:"no-cache"});
       if(!r.ok)throw Error();

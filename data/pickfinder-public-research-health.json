@@ -1,6 +1,6 @@
 {
   "schema": "pickfinder_public_research_health_v1",
-  "generatedAt": "2026-11-28T21:14:35.737Z",
+  "generatedAt": "2026-11-29T02:32:33.033Z",
   "archiveManifests": 325,
   "invalidManifests": 0,
   "latestPartitions": 28,
@@ -575,9 +575,9 @@
       "2025-26": "pending",
       "2026-27": "pending"
     },
-    "schedule": true,
-    "scheduleSource": "NBA public preview plus ESPN explicit pregame",
-    "requests": 13
+    "schedule": false,
+    "scheduleSource": null,
+    "requests": 7
   },
   "nbaFinalHistoryRecovery": {
     "calls": 1,
@@ -589,8 +589,8 @@
     "scheduleFailedDates": []
   },
   "nbaOfficialAvailability": {
-    "state": "official_report_unavailable",
-    "requests": 2,
+    "state": "no_verified_game_within_six_hours",
+    "requests": 0,
     "newlyObservedStatuses": 0,
     "existingCommittedReceipts": 0,
     "nominationsUseOnlyPreexistingReceipts": true,
@@ -1387,9 +1387,9 @@
     "NBA": {
       "status": "ok",
       "source": "espn:basketball/nba",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
-      "upcoming": 15,
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
+      "upcoming": 16,
       "complete": false,
       "daysSucceeded": 3,
       "daysFailed": 0,
@@ -1398,9 +1398,9 @@
     "NHL": {
       "status": "ok",
       "source": "espn:hockey/nhl",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
-      "upcoming": 15,
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
+      "upcoming": 8,
       "complete": false,
       "daysSucceeded": 3,
       "daysFailed": 0,
@@ -1409,9 +1409,9 @@
     "NFL": {
       "status": "ok",
       "source": "espn:football/nfl",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
-      "upcoming": 10,
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
+      "upcoming": 11,
       "complete": false,
       "daysSucceeded": 3,
       "daysFailed": 0,
@@ -1420,48 +1420,48 @@
     "CS2": {
       "status": "unavailable",
       "source": "not_configured",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
       "upcoming": 0,
       "complete": false
     },
     "DOTA2": {
       "status": "unavailable",
       "source": "not_configured",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
       "upcoming": 0,
       "complete": false
     },
     "VAL": {
       "status": "unavailable",
       "source": "not_configured",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
       "upcoming": 0,
       "complete": false
     },
     "LOL": {
       "status": "unavailable",
       "source": "not_configured",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
       "upcoming": 0,
       "complete": false
     },
     "COD": {
       "status": "unavailable",
       "source": "not_configured",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
       "upcoming": 0,
       "complete": false
     },
     "MLB": {
       "status": "ok",
       "source": "espn:baseball/mlb",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
       "upcoming": 0,
       "complete": false,
       "daysSucceeded": 3,
@@ -1471,8 +1471,8 @@
     "WNBA": {
       "status": "ok",
       "source": "espn:basketball/wnba",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
       "upcoming": 0,
       "complete": false,
       "daysSucceeded": 3,
@@ -1482,9 +1482,9 @@
     "CFB": {
       "status": "ok",
       "source": "espn:football/college-football",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
-      "upcoming": 14,
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
+      "upcoming": 0,
       "complete": false,
       "daysSucceeded": 3,
       "daysFailed": 0,
@@ -1493,8 +1493,8 @@
     "CBB": {
       "status": "ok",
       "source": "espn:basketball/mens-college-basketball",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
       "upcoming": 3,
       "complete": false,
       "daysSucceeded": 3,
@@ -1504,8 +1504,8 @@
     "TENNIS": {
       "status": "ok",
       "source": "espn:tennis/atp",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
       "upcoming": 0,
       "complete": false,
       "daysSucceeded": 3,
@@ -1515,8 +1515,8 @@
     "SOCCER": {
       "status": "ok",
       "source": "espn:soccer/eng.1",
-      "observedAt": "2026-11-28T21:17:33.440Z",
-      "coverageUntil": "2026-11-30T21:17:33.440Z",
+      "observedAt": "2026-11-29T02:35:45.690Z",
+      "coverageUntil": "2026-12-01T02:35:45.690Z",
       "upcoming": 6,
       "complete": false,
       "daysSucceeded": 3,

@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths: ['scripts/nba-shot-zone-paper.cjs','.github/workflows/nba-shot-zone-paper-evidence.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '35 4 * * *'
+      timezone: America/Los_Angeles
 permissions:
   contents: read
 concurrency:

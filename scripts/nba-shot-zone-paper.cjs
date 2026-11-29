@@ -19,9 +19,9 @@ function zone(x){
 }
 const blank=()=>Z.map(()=>[0,0]);
 function parseOfficial(raw){
- const m=/<script id="__NEXT_DATA__"[^>]*>([^<]+)<\/script>/.exec(raw.toString());
- if(!m)throw Error("missing_official_box_payload");
- return JSON.parse(m[1]).props.pageProps;
+ const matches=[...raw.toString().matchAll(/<script\b[^>]*\bid=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/gi)];
+ if(matches.length!==1)throw Error("missing_official_box_payload");
+ return JSON.parse(matches[0][1]).props.pageProps;
 }
 function pair(v){
  if(!v||!team(v.homeTeam?.teamTricode)||!team(v.awayTeam?.teamTricode)||v.homeTeam.teamTricode===v.awayTeam.teamTricode)return null;
@@ -168,7 +168,11 @@ function prepare(packets,at){
 async function fetchBytes(url){
  const {execFile}=require("node:child_process"),{promisify}=require("node:util");
  const u=new URL(url);if(u.protocol!=="https:"||!["www.nba.com","site.api.espn.com"].includes(u.hostname))throw Error("source_host");
- const {stdout}=await promisify(execFile)("curl",["-fsS","--max-time","20","--max-filesize","6500000",url],{encoding:"buffer",maxBuffer:6600000});
+ const accept=u.hostname==="www.nba.com"?"text/html":"application/json";
+ let stdout;
+ try{({stdout}=await promisify(execFile)("curl",["-fsS","-H","Accept: "+accept,"--max-time","20","--max-filesize","6500000",url],
+  {encoding:"buffer",maxBuffer:6600000}));}
+ catch(e){throw Error("official_transport_"+(Number.isSafeInteger(e.code)?e.code:"unavailable"));}
  return stdout;
 }
 function retained(root,at){
@@ -180,22 +184,39 @@ function retained(root,at){
   if(!m||d.kind!=="nba_official_web_final_history_v1"||!d.officialFinalClockVerified||dt(d.capturedAt)>dt(at)||
     !digest(d.scheduleEvidence?.independentResponseSha256)||Number(m[3])!==d.gameId)return [];
   return [{id:m[3],away:m[1].toUpperCase(),home:m[2].toUpperCase(),url,doc:d,raw}];
- }).sort((a,b)=>dt(b.doc.startAt)-dt(a.doc.startAt)).filter(x=>!seen.has(x.id)&&seen.add(x.id)).slice(0,8);
+ }).sort((a,b)=>dt(b.doc.startAt)-dt(a.doc.startAt)).filter(x=>!seen.has(x.id)&&seen.add(x.id));
 }
 async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT}={}){
  const t=now();
  if(await archive.read(base(t)+"/receipt.json",{missingOk:true}))return {status:"existing_shot_packet_no_refetch",sourceRequests:0,paidRequests:0,rawRowsPublished:0};
- const proof=await fetcher("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event="+pilot.espnId);
- const targets=[{...pilot,raw:proof},...retained(root,t).filter(x=>x.id!==pilot.id)],games=[];
+ const previous=new Set((await readPackets(archive,t)).flatMap(p=>p.games.map(g=>g.eventId)));
+ const targets=retained(root,t).filter(x=>!previous.has(x.id)&&x.id!==pilot.id&&dt(t)-dt(x.doc.startAt)<=60*86400000).slice(0,8);
+ const failures={};let sourceRequests=0;
+ const failed=e=>{
+  const reason=/^(official_transport_(?:[0-9]+|unavailable)|missing_official_box_payload|invalid_official_chart_scope|independent_final_disagrees|retained_final_disagrees|invalid_official_box_totals|invalid_official_player_box|invalid_or_duplicate_shot|play_by_play_box_totals_disagree)$/.test(e?.message)?e.message:"unverified_source_payload";
+  failures[reason]=(failures[reason]??0)+1;
+ };
+ if(!previous.has(pilot.id)&&dt(t)-Date.parse("2026-11-28T22:00:00Z")<7*86400000)try{
+  sourceRequests++;
+  const raw=await fetcher("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event="+pilot.espnId);
+  targets.unshift({...pilot,raw});
+ }catch(e){failed(e);}
+ const games=[];
  for(let i=0;i<targets.length;i+=3){
-  for(const x of await Promise.allSettled(targets.slice(i,i+3).map(async m=>reconcile(await fetcher(m.url),m,m.raw,now()))))
-   if(x.status==="fulfilled")games.push(x.value);
+  const batch=targets.slice(i,i+3);sourceRequests+=batch.length;
+  for(const result of await Promise.allSettled(batch.map(async m=>reconcile(await fetcher(m.url),m,m.raw,now()))))
+   if(result.status==="fulfilled")games.push(result.value);else failed(result.reason);
  }
- if(!games.length)throw Error("no_independent_box_reconciled_games");
+ if(!games.length)return {status:sourceRequests?"no_independent_box_reconciled_games":"no_new_verified_games",sourceRequests,
+  failures,rawRowsPublished:0,paidRequests:0};
  return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games},now),
-  sourceRequests:targets.length+1,gamesRejected:targets.length-games.length};
+  sourceRequests,gamesRejected:targets.length-games.length,failures};
 }
-if(require.main===module)(async()=>console.log(JSON.stringify(await collect(archiveFrom(process.env)))))().catch(e=>{
+if(require.main===module)(async()=>{
+ const r=await collect(archiveFrom(process.env));
+ console.log(JSON.stringify(r));
+ if(r.status==="no_independent_box_reconciled_games")process.exitCode=1;
+})().catch(e=>{
  const message=/^(no_independent_box_reconciled_games|r2_[a-z_]+|invalid_shot_[a-z_]+)$/.test(e.message)?e.message:"shot_intake_unverified";
  console.error(JSON.stringify({status:message,rawRowsPublished:0,paidRequests:0}));process.exitCode=1;
 });

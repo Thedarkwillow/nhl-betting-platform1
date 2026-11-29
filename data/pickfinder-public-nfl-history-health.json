@@ -1,29 +1,94 @@
 {
   "kind": "public_nfl_native_history_health_v1",
-  "generatedAt": "2026-11-28T21:25:08.162593Z",
+  "generatedAt": "2026-11-29T15:32:41.011253Z",
   "seasons": {
+    "2022": {
+      "status": "observed",
+      "games": 271,
+      "finalGames": 271,
+      "playerRows": 17963,
+      "rosterIds": 29914,
+      "completeHistoricalSeason": true,
+      "archiveDigest": "2c0dc892166c2e4fae9d15fb72b985f144f4d8bf77ee61c1449b9fb1cb04d736"
+    },
+    "2023": {
+      "status": "observed",
+      "games": 272,
+      "finalGames": 272,
+      "playerRows": 17788,
+      "rosterIds": 25975,
+      "completeHistoricalSeason": true,
+      "archiveDigest": "3209e805105f66f72fa9d8cf10b144b30be90bdbcce1ecd8828be6a0d90548ab"
+    },
     "2024": {
       "status": "cached",
       "games": 272,
       "playerRows": 18112,
-      "rosterIds": 32641
+      "rosterIds": 32641,
+      "finalGames": 272,
+      "completeHistoricalSeason": true
     },
     "2025": {
       "status": "cached",
       "games": 272,
       "playerRows": 18522,
-      "rosterIds": 35291
+      "rosterIds": 35291,
+      "finalGames": 272,
+      "completeHistoricalSeason": true
     },
     "2026": {
       "status": "observed",
       "games": 272,
+      "finalGames": 168,
       "playerRows": 11672,
       "rosterIds": 22000,
       "completeHistoricalSeason": false,
-      "archiveDigest": "0026b5503334d22d9e314bd047b02fbc127f57cdb1721c247cc65d592070e626"
+      "archiveDigest": "b8770bf6baa0db3a5a5000447b86971806047c41243090bafecc2ca014cc2a31"
     }
   },
-  "espnGsisCandidateRows": 7436,
+  "gameOddsFieldCoverage": {
+    "2022": {
+      "finalGames": 271,
+      "twoSidedMoneyline": 271,
+      "spreadLineWithBothPrices": 271,
+      "totalLineWithBothPrices": 271,
+      "namedBookAndQuoteTimeVerified": 0,
+      "originalPlayerProps": 0
+    },
+    "2023": {
+      "finalGames": 272,
+      "twoSidedMoneyline": 272,
+      "spreadLineWithBothPrices": 272,
+      "totalLineWithBothPrices": 272,
+      "namedBookAndQuoteTimeVerified": 0,
+      "originalPlayerProps": 0
+    },
+    "2024": {
+      "finalGames": 272,
+      "twoSidedMoneyline": 272,
+      "spreadLineWithBothPrices": 272,
+      "totalLineWithBothPrices": 272,
+      "namedBookAndQuoteTimeVerified": 0,
+      "originalPlayerProps": 0
+    },
+    "2025": {
+      "finalGames": 272,
+      "twoSidedMoneyline": 272,
+      "spreadLineWithBothPrices": 272,
+      "totalLineWithBothPrices": 272,
+      "namedBookAndQuoteTimeVerified": 0,
+      "originalPlayerProps": 0
+    },
+    "2026": {
+      "finalGames": 168,
+      "twoSidedMoneyline": 168,
+      "spreadLineWithBothPrices": 168,
+      "totalLineWithBothPrices": 168,
+      "namedBookAndQuoteTimeVerified": 0,
+      "originalPlayerProps": 0
+    }
+  },
+  "espnGsisCandidateRows": 8757,
   "paidRequests": 0,
   "privateRepoUsed": false,
   "modelApproved": false

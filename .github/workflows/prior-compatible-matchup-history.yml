@@ -1,0 +1,52 @@
+name: Prior-season compatible NBA and NHL matchups
+on:
+  pull_request:
+    paths: &paths
+      - 'scripts/backfill-nba-opponent-history.py'
+      - 'scripts/backfill-nhl-prior-matchups.py'
+      - 'test/test_prior_compatible_matchups.py'
+      - '.github/workflows/prior-compatible-matchup-history.yml'
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s test -p test_prior_compatible_matchups.py
+  history:
+    needs: check
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        sport: [nba, nhl]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconcile independent NBA historical boxes and roles
+        if: matrix.sport == 'nba'
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/parquet"
+          "$RUNNER_TEMP/parquet/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: pyarrow==26.0.1
+          "$RUNNER_TEMP/parquet/bin/python" scripts/backfill-nba-opponent-history.py --output "$RUNNER_TEMP/rows.json"
+      - name: Reconcile past NHL finals for two exact matchups
+        if: matrix.sport == 'nhl'
+        run: python3 scripts/backfill-nhl-prior-matchups.py --pair CBJ:NJD --pair NYI:WPG --output "$RUNNER_TEMP/rows.json"
+      - name: Generate aggregate historical evidence
+        run: python3 scripts/report-compatible-opponent-history.py "$RUNNER_TEMP/rows.json" --output "$RUNNER_TEMP/coverage.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prior-compatible-history-${{ matrix.sport }}
+          path: ${{ runner.temp }}/coverage.json
+          if-no-files-found: error

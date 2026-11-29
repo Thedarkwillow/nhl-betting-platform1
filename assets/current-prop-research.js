@@ -114,6 +114,13 @@ const position=(sport,x)=>{
 function matchingPosition(sport,a,b){
  const one=position(sport,a),two=position(sport,b);
  if(!one||!two)return false;
+ if(sport==="NBA"){
+  const groups={g:["g"],f:["f"],c:["c"],gf:["g","f"],fg:["g","f"],fc:["f","c"],cf:["f","c"]};
+  if(Object.hasOwn(groups,one)&&Object.hasOwn(groups,two)){
+   const [x,y]=[groups[one],groups[two]].sort((a,b)=>a.length-b.length);
+   return x.every(pos=>y.includes(pos));
+  }
+ }
  // The league roster records C/L/R while the partner may say only F.
  // This confirms a compatible category, not an exact line or ice-time role.
  const forwards=new Set(["c","lw","rw"]);

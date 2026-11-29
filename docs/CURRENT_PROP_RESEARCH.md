@@ -32,3 +32,9 @@ Authorized local packets may also include `identityEvents`, an array of `{sport,
 CS2, Valorant, Dota 2, League of Legends, and Call of Duty use exact case-insensitive handles on a supplied independent **match roster** (`matchRoster: true`). A standing team roster or a handle from a different title will not attach. The existing exact map, period, mode and scoring-rule requirements still apply to results. Missing or changed lineups need new evidence.
 
 Name-and-team results are marked **research only** and excluded from the app-pair comparison. They are not shared-provider ID proof, active status, a model probability, or an automated scheduled board join. NBA, NHL, and esports history and matchup facts can be provided in the authorized local packet; missing exact scope data stays unavailable.
+
+### Unattended morning archives and native Underdog
+
+After an eligible 6 AM or 9 AM capture passes the existing immutable restricted-archive receipt checks, a separate step reads the bytes again, proves the source digest, matches the original player/event using independent roster evidence available at the capture clock, and saves a restricted create-only research mapping. The dashboard receives only counts. This is not a live ranking, a shared platform ID, bettor-specific availability, or a guarantee of market-history coverage.
+
+Underdog also has a no-key, read-only [native public source](https://api.underdogfantasy.com/v1/over_under_lines) kept separate from the metered connector. It checks the HTTP evidence clock, original line and option IDs, active fantasy sides, exact threshold, and a future scheduled event. A slot claim requires in-hour archive readback on an actual scheduled attempt. A push or manual read can verify the native source but never counts as a scheduled capture. The public feed does not prove region or account entitlement, a complete board for a particular app user, or lineup payout.

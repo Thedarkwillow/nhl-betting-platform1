@@ -35,10 +35,15 @@ function sanitize(report,runId){
   const valid=Array.isArray(groups)&&groups.length<=500&&groups.every(x=>
    (x.market===null||token(x.market))&&(x.period===null||token(x.period))&&token(x.status)&&count(x.offers)&&x.offers>0&&
     count(x.sides)&&x.sides>=x.offers&&x.sides<=2*x.offers)&&groups.reduce((n,x)=>n+x.offers,0)===a?.offers;
+  const joins=(report.researchJoins?.results??[]).filter(j=>j.platform===platform&&j.sport===sport&&j.sourceDigest===a?.sha256);
+  const j=joins.length===1?joins[0]:null;
+  const join=proof&&j?.status==="verified_research_join_archive"&&j.researchOnly===true&&
+   j.appAvailabilityVerified===false&&j.sourceRows===a.offers&&count(j.matchedRows)&&j.matchedRows<=j.sourceRows&&
+   /^[a-f0-9]{64}$/.test(j.derivativeDigest)?{matchedRows:j.matchedRows,sourceRows:j.sourceRows}:null;
   const reason=(p?.scopes??[]).find(x=>x.league===sport)?.status??p?.status??capture?.status;
   results.push({platform,sport,status:proof?(valid?"verified_category_counts":"verified_board_category_counts_unavailable"):
    receipts.length?"receipt_unverified":token(reason)&&!reason.startsWith("archived_")?reason:"no_verified_receipt",
-   offers:proof?a.offers:null,readbackAt:proof?a.archiveReadbackAt:null,
+   offers:proof?a.offers:null,readbackAt:proof?a.archiveReadbackAt:null,...(join?{researchJoin:join}:{}),
    categories:proof&&valid?groups.map(x=>({market:x.market,period:x.period,status:x.status,offers:x.offers,sides:x.sides,
     hasNativeNFLContext:x.status==="mapped_scope"&&!!nflScope({sport,period:x.period,market:x.market})})):[]});
  }

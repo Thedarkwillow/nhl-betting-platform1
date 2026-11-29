@@ -1,0 +1,124 @@
+"use strict";
+const fs=require("node:fs");
+const {sameSlot}=require("../src/public-morning-board-proof.cjs");
+const {dayClock,boardClock}=require("./public-morning-readiness.cjs");
+const {archiveFrom,immutable,rosterJoin,stamp,token,sha}=require("./morning-board-identity-join.cjs");
+const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
+const {build}=require("./build-current-prop-identity-context.cjs");
+const {classify}=require("../src/operator-prop-research-scope.cjs");
+const URL="https://api.underdogfantasy.com/v1/over_under_lines";
+const sports={NBA:"NBA",NHL:"NHL",NFL:"NFL",CS:"CS2",VAL:"VALORANT",DOTA:"DOTA2",DOTA2:"DOTA2",LOL:"LOL",COD:"COD",CDL:"COD"};
+const claimAt=(r,a)=>typeof r==="string"&&Number.isFinite(stamp(r))&&stamp(r)<=stamp(a)+2000;
+const scalar=x=>typeof x==="string"&&/^-?\d{1,6}(?:\.\d{1,6})?$/.test(x)?Number(x):null;
+const id=x=>Number.isSafeInteger(x)&&x>0?String(x):token(x)?x:null;
+const usable=x=>typeof x==="string"&&x.trim()===x&&x.length>0&&x.length<=160;
+function index(a){
+ if(!Array.isArray(a)||a.length>30000)throw Error("native_schema_invalid");
+ const out=new Map();
+ for(const r of a){
+  const k=id(r?.id);
+  if(!k||out.has(k))throw Error("native_duplicate_id");
+  out.set(k,r);
+ }
+ return out;
+}
+function decode(doc,at){
+ const g=index(doc?.games),a=index(doc?.appearances),p=index(doc?.players),offers=index(doc?.over_under_lines);
+ const grouped={}, skipped={}, selections=new Set();
+ const skip=k=>skipped[k]=(skipped[k]??0)+1;
+ for(const [offerId,row] of offers){
+  const stat=row.over_under?.appearance_stat, app=a.get(id(stat?.appearance_id)), player=p.get(id(app?.player_id)),
+   game=g.get(id(app?.match_id)), sport=Object.hasOwn(sports,game?.sport_id)?sports[game.sport_id]:null;
+  if(!sport){skip("unsupported_sport_or_listing");continue;}
+  if(row.status!=="active"||row.live_event!==false||game.status!=="scheduled"||!(stamp(game.scheduled_at)>stamp(at))||
+    (row.expires_at!=null&&!(stamp(row.expires_at)>stamp(at)))){skip("not_active_pregame");continue;}
+  if(!app||app.type!=="Player"||stat.match_type!=="Game"||app.match_type!=="Game"||game.type!=="Game"||
+   id(stat.match_id)!==id(game.id)||player?.sport_id!==game.sport_id||!usable(stat.stat)||!usable(stat.display_stat)||
+   !id(row.over_under_id)||id(row.over_under.id)!==id(row.over_under_id)||
+   !claimAt(row.updated_at,at)||scalar(row.stat_value)===null||!usable(row.line_type)){
+   skip("incomplete_original_offer_fields");continue;
+  }
+  const nativeSides=Array.isArray(row.options)&&row.options.length<=8?row.options.filter(x=>x?.status==="active"):[];
+  if(nativeSides.length<1||nativeSides.length>2||new Set(nativeSides.map(x=>x.choice)).size!==nativeSides.length||
+   nativeSides.some(x=>!id(x.id)||id(x.over_under_line_id)!==offerId||!["higher","lower"].includes(x.choice)||
+    !claimAt(x.updated_at,at)||!x.odds?.fantasy||selections.has(x.id))){
+    skip("unverified_fantasy_side");continue;
+  }
+  for(const n of nativeSides)selections.add(n.id);
+  const display=[player.first_name,player.last_name].filter(usable).join(" ");
+  const pair=typeof game.title==="string"?game.title.split(" @ "):[];
+  const own=id(app.team_id),home=id(game.home_team_id),away=id(game.away_team_id);
+  const startAt=new Date(stamp(game.scheduled_at)).toISOString();
+  const identity=display&&pair.length===2&&pair.every(t=>/^[A-Z]{2,4}$/.test(t))&&home&&away&&home!==away&&[home,away].includes(own)?
+   {sport,player:display,team:own===home?pair[1]:pair[0],opponent:own===home?pair[0]:pair[1],startAt,
+    observedAt:at,position:player.position_name??undefined,jersey:player.jersey_number??undefined}:null;
+  // Native stat codes encode periods in separate namespaces. Only explicit NFL
+  // full-game labels are classified here; retain other native codes separately.
+  const scope=sport==="NFL"&&!/^period_/.test(stat.stat)?classify({platform:"Underdog",sport,market:stat.display_stat,period:"full_game"}):null;
+  const entry={offerId,providerPlayerId:id(player.id),providerEventId:id(game.id),identity,
+   scope:scope?.status==="mapped_scope"?{market:scope.market,period:scope.segment}:null,
+   native:{sourceMarket:stat.stat,displayMarket:stat.display_stat,player:display||null,eventLabel:usable(game.title)?game.title:null,
+    startAt,threshold:scalar(row.stat_value),lineType:row.line_type,updatedAt:row.updated_at,
+    sides:nativeSides.map(x=>({id:x.id,side:x.choice,payoutMultiplier:scalar(x.payout_multiplier)}))}};
+  (grouped[sport]??=[]).push(entry);
+ }
+ return {sourceRows:offers.size,groups:grouped,skipped};
+}
+async function readSource(client=fetch,clock=()=>new Date().toISOString()){
+ const r=await client(URL,{redirect:"error",headers:{Accept:"application/json"},signal:AbortSignal.timeout(35000)});
+ if(!r.ok||!/application\/json/i.test(r.headers.get("content-type")??""))throw Error("native_source_unavailable");
+ const server=Date.parse(r.headers.get("date")),age=r.headers.get("age");
+ if(!r.body||!Number.isFinite(server)||(age!==null&&(!/^\d+$/.test(age)||Number(age)>120)))throw Error("native_source_clock_unverified");
+ const rd=r.body.getReader(),parts=[];
+ let n=0;
+ try{for(;;){const x=await rd.read();if(x.done)break;n+=x.value.length;if(n>38e6){await rd.cancel();throw Error("native_response_too_large");}parts.push(Buffer.from(x.value));}}
+ finally{rd.releaseLock();}
+ const at=clock();
+ if(!Number.isFinite(stamp(at))||Math.abs(stamp(at)-server)>120000)throw Error("native_source_clock_unverified");
+ const b=Buffer.concat(parts);
+ return {decoded:decode(JSON.parse(b),at),at,httpDate:new Date(server).toISOString(),sourceDigest:sha(b)};
+}
+async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveFactory=archiveFrom,
+ context=at=>build(ROOT,at).events}={}){
+ const started=clock(), trigger=env.GITHUB_EVENT_NAME, schedule=boardClock(stamp(started),{event:trigger,cron:env.GITHUB_EVENT_SCHEDULE});
+ const isScheduled=trigger==="schedule", isManual=trigger==="push"||trigger==="workflow_dispatch";
+ const result={kind:"underdog_native_morning_verification_v1",source:URL,trigger,requestedSlot:isScheduled?schedule.slot:null,
+  sourceRequests:0,paidRequests:0,rawRowsPublished:0,completeAppBoardVerified:false,appAvailabilityVerified:false};
+ if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||
+   (isScheduled&&!schedule.sameWindow)||(!isScheduled&&!isManual))return {...result,status:"outside_original_trigger"};
+ const snapshot=await readSource(client,clock);
+ const {at,sourceDigest,httpDate,decoded}=snapshot;
+ const {hour,date}=dayClock(stamp(started)),slot=schedule.slot??hour;
+ const inSlot=["06","09"].includes(slot)&&sameSlot(at,date,slot);
+ let identity=[];try{identity=context(at);}catch{}
+ const groups=[];
+ let archive=null;
+ if(inSlot)try{archive=archiveFactory(env);}catch{}
+ for(const [sport,rows] of Object.entries(decoded.groups)){
+  const {resolved,...summary}=rosterJoin(sport,rows,identity,at);
+  const base={...summary,activePregameNativeLines:rows.length,activeFantasySides:rows.reduce((n,r)=>n+r.native.sides.length,0),
+   appAvailabilityVerified:false};
+  if(!archive||!sameSlot(clock(),date,slot)){groups.push({...base,archiveReadbackVerified:false});continue;}
+  const doc={kind:"restricted_underdog_native_research_v1",source:URL,at,httpDate,sourceDigest,
+   platform:"Underdog",date,slot,trigger,sport,researchOnly:true,appAvailabilityVerified:false,
+   rows,identityResearch:resolved};
+  const b=Buffer.from(JSON.stringify(doc)+"\n");
+  const key=["morning",date,slot,"underdog-native",isScheduled?"scheduled":"manual",sport+"-"+sha(b)+".json"].join("/");
+  try{const archiveDigest=await immutable(archive,key,b);
+   groups.push({...base,archiveDigest,archiveReadbackVerified:sameSlot(clock(),date,slot)});
+  }catch{groups.push({...base,archiveReadbackVerified:false});}
+ }
+ return {...result,status:groups.length?"live_original_source_lines_observed":"no_accepted_lines",
+  sourceRequests:1,at,httpDate,sourceDigest,date,slot:inSlot?slot:null,
+  scheduledCaptureVerified:isScheduled&&inSlot&&groups.length>0&&groups.every(g=>g.archiveReadbackVerified),
+  sourceRows:decoded.sourceRows,excluded:decoded.skipped,groups};
+}
+if(require.main===module)(async()=>{
+ let result;
+ try{result=await run(process.env);}catch(e){result={kind:"underdog_native_morning_verification_v1",
+  status:/^native_[a-z_]+$/.test(e.message)?e.message:"native_verification_unavailable",
+  paidRequests:0,rawRowsPublished:0,appAvailabilityVerified:false};}
+ fs.writeFileSync(process.argv[2],JSON.stringify(result)+"\n",{flag:"wx",mode:0o600});
+ console.log(JSON.stringify(result));
+})().catch(()=>{console.error("Underdog native receipt failed");process.exitCode=1;});
+module.exports={decode,run,readSource};

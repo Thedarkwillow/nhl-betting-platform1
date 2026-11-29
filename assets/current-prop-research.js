@@ -109,12 +109,18 @@ const identityKey=(sport,x,team=false)=>{
 const jersey=x=>/^(?:0|00|[1-9][0-9]?)$/.test(String(x))?String(x):null;
 const position=(sport,x)=>{
  const n=identityKey(sport,x,true);
- return ({NFL:{hb:"rb"},NHL:{leftwing:"lw",rightwing:"rw",center:"c",goalie:"g",defense:"d",l:"lw",r:"rw",forward:"f"}})[sport]?.[n]??n;
+ return ({NFL:{hb:"rb",saf:"s",pk:"k"},NHL:{leftwing:"lw",rightwing:"rw",center:"c",goalie:"g",defense:"d",l:"lw",r:"rw",forward:"f"}})[sport]?.[n]??n;
 };
 function matchingPosition(sport,a,b){
  const one=position(sport,a),two=position(sport,b);
  if(!one||!two)return false;
+ if(sport==="NFL"){
+  const families={dl:["de","dt","nt"],lb:["olb","ilb","mlb"],db:["cb","s","fs","ss"]};
+  if((Object.hasOwn(families,one)&&families[one].includes(two))||(Object.hasOwn(families,two)&&families[two].includes(one)))return true;
+ }
  if(sport==="NBA"){
+  const family={pg:"g",sg:"g",sf:"f",pf:"f"};
+  if((Object.hasOwn(family,one)&&family[one]===two)||(Object.hasOwn(family,two)&&family[two]===one))return true;
   const groups={g:["g"],f:["f"],c:["c"],gf:["g","f"],fg:["g","f"],fc:["f","c"],cf:["f","c"]};
   if(Object.hasOwn(groups,one)&&Object.hasOwn(groups,two)){
    const [x,y]=[groups[one],groups[two]].sort((a,b)=>a.length-b.length);
@@ -331,7 +337,8 @@ if(morning&&morningState){
  }
  function showMorning(){
   const slot=verified.get(morning.value);
-  morningState.textContent=slot?"Scheduled run "+slot.runId+" · "+today+" Pacific. Category evidence is not a player-level join or app entitlement check.":
+  const joined=list(slot?.results).filter(r=>r.researchJoin).map(r=>r.platform+" "+r.sport+" "+r.researchJoin.matchedRows+"/"+r.researchJoin.sourceRows);
+  morningState.textContent=slot?"Scheduled run "+slot.runId+" · "+today+" Pacific. "+(joined.length?"Research identity matches: "+joined.join(", ")+". ":"No verified player-level join reported. ")+"App availability is not verified.":
    "No verified scheduled report for this slot on "+today+" Pacific. This does not indicate an empty board.";
   render(q("[data-current-morning-counts]"),list(slot?.results).flatMap(r=>{
    const rows=list(r.categories), make=(market,period,offers,sides,status)=>[r.platform,r.sport,market,period,offers,sides,status.replaceAll("_"," ")];
@@ -347,6 +354,18 @@ if(morning&&morningState){
   if(verified.has("09"))morning.value="09";
   showMorning();
  }).catch(()=>{morningState.textContent="Scheduled reports could not be loaded.";});
+}
+const nativeStatus=q("[data-native-underdog-status]");
+if(nativeStatus){
+ root.fetch("./data/underdog-native-coverage.json",{cache:"no-cache"}).then(async r=>r.ok?await r.json():null).then(d=>{
+  const clock=Date.now(),latest=d?.kind==="public_underdog_native_coverage_v1"?list(d.runs)[0]:null;
+  if(!latest){nativeStatus.textContent="No verified Underdog public-source read has been published.";return;}
+  const fresh=time(latest.observedAt)<=clock&&clock-time(latest.observedAt)<=30*60000;
+  const date=new Date(time(latest.observedAt)).toLocaleString("en-US",{timeZone:"America/Los_Angeles"});
+  nativeStatus.textContent=(fresh?"Underdog public-source snapshot":"Last verified Underdog snapshot (older than 30 minutes)")+
+   " · "+date+" Pacific · "+list(latest.groups).map(g=>g.sport+" "+g.lines+" lines, "+g.rosterMatches+" research identity matches").join(" · ")+
+   (latest.scheduledArchive?" · Scheduled archive verified.":" · Not a verified scheduled archive.")+" Account availability not checked.";
+ }).catch(()=>{nativeStatus.textContent="Underdog public-source verification could not be loaded.";});
 }
 function selected(){
  const r=result?.rows[Number(picker.value)],p=r?.profile;

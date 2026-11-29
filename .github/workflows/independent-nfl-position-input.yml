@@ -1,0 +1,38 @@
+name: Verify independent NFL position inputs
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/build-independent-nfl-positions.py'
+      - 'scripts/independent-nfl-prop-trial.cjs'
+      - 'src/independent-nfl-position-input.cjs'
+      - 'research/independent-native/nfl-weekly-positions-2026.json'
+      - 'test/independent-nfl-position-input.test.cjs'
+      - '.github/workflows/independent-nfl-position-input.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconcile public weekly positions
+        run: |
+          set -eu
+          curl -fLsS --retry 2 --max-time 60 https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2026.csv -o "$RUNNER_TEMP/weekly.csv"
+          archive=0026b5503334d22d9e314bd047b02fbc127f57cdb1721c247cc65d592070e626
+          out="$RUNNER_TEMP/positions.json"
+          python3 scripts/build-independent-nfl-positions.py "$RUNNER_TEMP/weekly.csv" "research/pickfinder-public-nfl-v1/season/$archive.json" "$out"
+          sha256sum "$out"
+          if test -f research/independent-native/nfl-weekly-positions-2026.json; then
+            cmp "$out" research/independent-native/nfl-weekly-positions-2026.json
+          fi
+          python3 - "$out" <<'PY'
+          import base64, gzip, json, sys
+          from pathlib import Path
+          raw = Path(sys.argv[1]).read_bytes()
+          p = json.loads(raw)
+          print("Matched weekly positions:", sum(len(g[3]) for g in p["groups"]), "Excluded:", p["excluded"])
+          print("POSITION_PACKET=" + base64.b64encode(gzip.compress(raw, mtime=0)).decode())
+          PY

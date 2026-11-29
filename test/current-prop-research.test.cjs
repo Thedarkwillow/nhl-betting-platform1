@@ -174,3 +174,27 @@ test("NBA multi-position tags can corroborate a named roster role without mergin
  for(const [one,two] of [["F","C"],["G","F"],["F-C","F-G"]])
   a.equal(row(one,two).status,"identity_roster_fields_conflict");
 });
+test("profile parity shows exact-line recent windows, streaks, named venues and comparable workload splits",()=>{
+ const rows=[
+  {value:37,venue:"home",c:11},{value:34,venue:"away",c:8},{value:30,venue:"neutral",c:6},
+  {value:22,venue:"home",c:4},{value:31,c:5},{value:44,venue:"away",c:3,unit:"minute"},
+  {value:33,c:10},{value:40,c:12}
+ ].map((r,i)=>hist({eventId:"prior-"+i,eventAt:when(2025,20-i),availableAt:when(2025,21-i),
+  value:r.value,venue:r.venue,workload:{metric:"recorded",unit:r.unit??"carry",value:r.c}}));
+ const o=run({history:rows}).rows[0].profile;
+ a.deepEqual(o.recent.map(r=>r.n),[5,10,15,20]);
+ a.deepEqual(o.streak,{outcome:"higher",n:2});
+ a.equal(o.venueSplits.home.mean,29.5);
+ a.equal(o.venueSplits.neutral.tie,1);
+ a.equal(o.venueUnknown,3);
+ a.equal(o.workloadSplits,null);
+ const coherent=rows.filter(r=>r.workload.unit==="carry");
+ const p=run({history:coherent}).rows[0].profile;
+ a.equal(p.workloadSplits.at,8);
+ a.equal(p.workloadSplits.below.lower,1);
+ a.equal(p.workloadSplits.atOrAbove.higher,4);
+ a.equal(run({history:coherent,offers:[{...base,line:40}]}).rows[0].profile.streak.outcome,"lower");
+ const missing=hist({eventId:"latest",eventAt:when(2025,27),availableAt:when(2025,28),status:"missing",value:null});
+ a.equal(run({history:[missing,...coherent]}).rows[0].profile.streak,null);
+ a.equal(run({history:[{...coherent[0],venue:"guessed"}]}).diagnostics.historyRejected,1);
+});

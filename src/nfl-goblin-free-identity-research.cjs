@@ -13,9 +13,10 @@ const normalize=s=>String(s??"").normalize("NFKD")
 const gsis=s=>typeof s==="string"&&/^00-\d{7}$/.test(s);
 const pos=s=>String(s??"").toUpperCase().replace(/[^A-Z]/g,"");
 const allowed=new Set(["QB","RB","FB","WR","TE","K","P","OT","G","C","T","OL","DL","DE","DT","LB","CB","S"]);
-function build(offers,weeklyRows,gameCrosswalk,{sourceCapturedAt,rosterFirstGitAt,now}={}){
+function build(offers,weeklyRows,gameCrosswalk,{sourceCapturedAt,rosterFirstGitAt,archiveObservedAt,now}={}){
  const stamp=s=>typeof s==="string"?Date.parse(s):NaN;
- const capture=stamp(sourceCapturedAt),rosterGit=stamp(rosterFirstGitAt),asOf=stamp(now);
+ const archiveReplay=archiveObservedAt!==undefined;
+ const capture=stamp(sourceCapturedAt),rosterGit=stamp(archiveReplay?archiveObservedAt:rosterFirstGitAt),asOf=stamp(now);
  const report={kind:"nfl_original_provider_to_gsis_candidate_research_v1",
   originalProviderPlayers:0,candidateMatches:0,ambiguousPlayers:0,
   insufficientPriorWeeks:0,noRosterMatch:0,conflictingSourceIdentity:0,
@@ -31,9 +32,9 @@ function build(offers,weeklyRows,gameCrosswalk,{sourceCapturedAt,rosterFirstGitA
  }
  report.rosterProvenanceVerified=true;
  const futureGames=new Map(gameCrosswalk.filter(g=>
-  g?.source==="pregame_nflverse_schedule_git_verified"&&
+  g?.source===(archiveReplay?"pregame_nflverse_content_addressed_schedule":"pregame_nflverse_schedule_git_verified")&&
   g.verifiedBeforeKickoff===true&&
-  stamp(g.firstGitAt)<=capture&&stamp(g.officialKickoffAt)>asOf+15*60000)
+  stamp(archiveReplay?g.archiveObservedAt:g.firstGitAt)<=capture&&stamp(g.officialKickoffAt)>asOf+15*60000)
   .map(x=>[x.providerGameId,x]));
  const src=new Map(),conflicted=new Set();
  for(const o of offers){
@@ -79,7 +80,7 @@ function build(offers,weeklyRows,gameCrosswalk,{sourceCapturedAt,rosterFirstGitA
    officialGameId:game.officialGameId,
    originalProviderGameId:game.providerGameId,
    originalProviderPlayerIdFirstSeenAt:sourceCapturedAt,
-   rosterFirstGitAt,priorWeeksUsed:earlier[0].weeks,
+   ...(archiveReplay?{archiveObservedAt}:{rosterFirstGitAt}),priorWeeksUsed:earlier[0].weeks,
    source:"conditional_unique_name_team_position_prior_roster",
    independentlyVerifiedProviderGSIS:false,gameDayActiveVerified:false,
    researchOnly:true};

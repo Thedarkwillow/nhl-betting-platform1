@@ -11,6 +11,7 @@ HOOPS=runpy.run_path(str(S/"nba-points-feature-challenger.py"))
 LOC=runpy.run_path(str(S/"nba-shot-position-features.py"))
 AUX=runpy.run_path(str(S/"verified-auxiliary-prop-features.py"))
 GRID=runpy.run_path(str(S/"backfill-independent-positions.py"))
+PROFILE=runpy.run_path(str(S/"nba-profile-research-features.py"))
 DAY=86400000
 ZONES=LOC["ZONES"]
 BASE=("last5","last10","lineGap")
@@ -25,9 +26,12 @@ def nba(directory,known):
     def collect(event,ident,scope,start,known,role,vals,n,e,s):
         pts=vals.get("points")
         volume=HOOPS["supporting"](n,e,pts) if pts is not None else None
+        extra=PROFILE["box_markets"](volume)
+        vals={**vals,**extra}
         exact=LOC["explicit_position"](n,e)
         zone=LOC["reconciled_chart"](chart[(str(e["game_id"]),str(e["athlete_id"]),str(e["team_id"]))],n) if volume else None
-        out.append(dict(sport="NBA",id=ident,event=event,team=scope[0],opp=scope[1],start=start,known=known,role=role,exact=exact,
+        out.append(dict(sport="NBA",id=ident,event=event,team=scope[0],opp=scope[1],start=start,known=known,role=role,exact=exact,season=n["season"],
+                        home=scope[0]==s["home_team_abbreviation"],support=volume,
                         volume=volume["minutes"] if volume else None,fga=volume["fga"] if volume else None,fta=volume["fta"] if volume else None,
                         zone=zone,values=vals))
     ds["build"](assets,known,collect,emit_market_rows=False)
@@ -78,15 +82,16 @@ def zone_stats(prior,as_defense=False):
         elif n:result[prefix+z]=attempts/n
     return result
 
-def sample(r,market,prior,roles,zone_opp,line=None):
+def sample(r,market,prior,roles,zone_opp,line=None,*,profile=False):
     own=[x for x in prior if x["team"]==r["team"]][-20:]
     if len(own)<8:return None
     vals=[x["values"][market] for x in own]
     line=max(0,math.floor(mean(vals[-5:])))+.5 if line is None else line
-    if not math.isfinite(line) or line<0 or line%1!=.5:return None
+    if not math.isfinite(line) or line<0 or line%1 not in (0,.5):return None
     def recent(n):
         a=vals[-n:]
-        return (sum(v>line for v in a)+1)/(len(a)+2)
+        decided=[v for v in a if v!=line]
+        return (sum(v>line for v in decided)+1)/(len(decided)+2)
     def avg(k):
         valid=[x[k] for x in own[-10:] if x[k] is not None]
         return mean(valid) if len(valid)>=5 else None
@@ -96,6 +101,8 @@ def sample(r,market,prior,roles,zone_opp,line=None):
            roleGap=group_gap(r,market,own,"role",roles),preciseGap=group_gap(r,market,own,"exact",roles))
     f.update(zone_stats(own[-10:]))
     f.update(zone_stats([x for x in zone_opp if x["id"]!=r["id"] and r["start"]-x["start"]<=45*DAY],as_defense=True))
+    if profile:
+        f.update(PROFILE["profile_features"](r,market,line,own,prior,roles,f,stable(own,"exact"),ZONES))
     return f,line
 
 def frozen_auxiliary(target,market,aux,known_receipts,as_of,qualified_history):
@@ -124,7 +131,8 @@ def frozen_features(target,archive,aux,verified_receipts,as_of):
     names=("eventId","playerId","team","opponent","market")
     if not all(isinstance(target.get(k),str) and target[k] for k in names):return None
     line=target.get("line")
-    if type(line) not in (int,float):return None
+    if type(line) not in (int,float) or not math.isfinite(line):return None
+    if target["sport"]=="NFL" and line%1!=.5:return None
     m=target["market"]
     prior=sorted((h for h in archive if h.get("sport")==target["sport"] and h["event"]!=target["eventId"] and m in h["values"] and h["start"]<h["known"]<as_of),
                  key=lambda h:h["start"])
@@ -132,11 +140,25 @@ def frozen_features(target,archive,aux,verified_receipts,as_of):
     for h in prior:
         for key in ("role","exact"):
             if h.get(key):by[(key,h[key])].append(h)
-    scope=dict(id=target["playerId"],team=target["team"],opp=target["opponent"],start=target["start"])
-    features=sample(scope,m,[r for r in prior if r["id"]==scope["id"]][-85:],
-                    by,[h for h in prior if h["opp"]==scope["opp"] and h["zone"] is not None],line)
+    scope=dict(id=target["playerId"],team=target["team"],opp=target["opponent"],start=target["start"],event=target["eventId"],season=target.get("season"),home=target.get("home"))
+    player_prior=[r for r in prior if r["id"]==scope["id"]][-85:]
+    features=sample(scope,m,player_prior,
+                    by,[h for h in prior if h["opp"]==scope["opp"] and h["zone"] is not None],line,profile=target["sport"]=="NBA")
     if features is None:return None
-    return dict(statFeatures=features[0],**frozen_auxiliary(target,m,aux,verified_receipts,as_of,prior))
+    history={}
+    if target["sport"]=="NBA":
+        summarize=PROFILE["threshold_summary"]
+        own=[h for h in player_prior if h["team"]==scope["team"]]
+        history={"last5":summarize([r["values"][m] for r in own[-5:]],line),
+                 "last10":summarize([r["values"][m] for r in own[-10:]],line),
+                 "last15":summarize([r["values"][m] for r in own[-15:]],line),
+                 "headToHead":summarize([r["values"][m] for r in player_prior if r["opp"]==scope["opp"]],line)}
+        if type(scope["home"]) is bool and scope["season"] is not None:
+            history["venueSeason"]=summarize([r["values"][m] for r in own if r.get("home") is scope["home"] and r.get("season")==scope["season"]],line)
+        if scope["season"] is not None:
+            history["season"]=summarize([r["values"][m] for r in own if r.get("season")==scope["season"]],line)
+    return dict(statFeatures=features[0],**({"retrospectiveLineSplits":history} if history else {}),
+                **frozen_auxiliary(target,m,aux,verified_receipts,as_of,prior))
 
 def collect(rows,sport,market):
     days=defaultdict(list)
@@ -148,7 +170,7 @@ def collect(rows,sport,market):
     for period,group in sorted(days.items()):
         late=(datetime.fromtimestamp(period*DAY/1000,timezone.utc).date().isoformat()>="2026-02-15") if sport=="NBA" else period>=202601
         for r in group:
-            x=sample(r,market,history[r["id"]][-85:],roles,zones[r["opp"]])
+            x=sample(r,market,history[r["id"]][-85:],roles,zones[r["opp"]],profile=sport=="NBA")
             if x:
                 f,line=x
                 yield late,r,f,int(r["values"][market]>line)
@@ -158,7 +180,7 @@ def collect(rows,sport,market):
                 if r[k]:roles[(k,r[k])].append(r)
             if r["zone"] is not None:zones[r["opp"]].append(r)
         oldest=max(r["start"] for r in group)-105*DAY
-        for v in [*roles.values(),*zones.values()]:
+        for v in [*(v for (kind,_),v in roles.items() if kind!="exact" or sport!="NBA"),*zones.values()]:
             while v and v[0]["start"]<oldest:v.pop(0)
 
 def scores(train,hold,keys):
@@ -188,12 +210,13 @@ def report(rows,sport):
         if min(len(dev),len(hold))<100:
             reports[m]=dict(status="thin",development=len(dev),holdout=len(hold));continue
         arms={"form":BASE,"context":BASE+CORE}
-        if sport=="NBA":arms.update(exact_position=BASE+CORE+("preciseGap",),shot_zones=BASE+CORE+SPEC[1:],all_features=BASE+CORE+SPEC)
+        if sport=="NBA":arms.update(exact_position=BASE+CORE+("preciseGap",),shot_zones=BASE+CORE+SPEC[1:],all_features=BASE+CORE+SPEC,profile_context=BASE+CORE+SPEC+PROFILE["PROFILE_KEYS"])
         reports[m]=dict(status="research",development=len(dev),holdout=len(hold),holdoutGames=len({r["event"] for _,r,_,_ in hold}),
             holdoutPlayers=len({r["id"] for _,r,_,_ in hold}),
             exactPositionUsable=sum(f["preciseGap"] is not None for _,_,f,_ in hold),
             shotZoneUsable=sum(any(k.startswith("own_") for k in f) for _,_,f,_ in hold),
             opponentZonesUsable=sum(any(k.startswith("opposition_") for k in f) for _,_,f,_ in hold),
+            profileFeatureCoverage={k:sum(f.get(k) is not None for _,_,f,_ in hold) for k in PROFILE["PROFILE_KEYS"]} if sport=="NBA" else {},
             scores={k:scores(dev,hold,v) for k,v in arms.items()})
     return dict(sport=sport,period="full_game",distinctPlayers=len({r["id"] for r in rows}),teams=len({r["team"] for r in rows}),
                 actualHistoricalOffers=False,verifiedRouteRows=0,verifiedQuoteRows=0,productionApproved=False,paidRequests=0,

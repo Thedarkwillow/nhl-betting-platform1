@@ -5,6 +5,7 @@ on:
     paths: &paths
       - 'scripts/nba-nfl-expanded-market-models.py'
       - 'scripts/nba-shot-position-features.py'
+      - 'scripts/nba-profile-research-features.py'
       - 'scripts/verified-auxiliary-prop-features.py'
       - 'scripts/backfill-independent-positions.py'
       - 'test/test_expanded_prop_markets.py'
@@ -30,7 +31,7 @@ jobs:
           persist-credentials: false
       - run: python3 -m unittest discover -s test -p test_expanded_prop_markets.py
       - name: Fit and test full-game feature groups
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' || matrix.sport == 'nba'
         env:
           SPORT: ${{ matrix.sport }}
         run: |
@@ -43,10 +44,16 @@ jobs:
           x=json.load(open(sys.argv[1]))
           assert x["productionApproved"] is False and x["paidRequests"]==0
           assert sum(m["status"]=="research" for m in x["markets"].values())>=8
-          if sys.argv[2]=="nba":assert x["chartMatchedAppearances"]>0
+          if sys.argv[2]=="nba":
+              assert x["chartMatchedAppearances"]>0
+              for m in ("twoPointersMade","twoPointersAttempted","fieldGoalsMade","fieldGoalsAttempted",
+                        "threePointersAttempted","freeThrowsMade","freeThrowsAttempted","personalFouls"):
+                  row=x["markets"][m]
+                  assert row["status"]=="research" and "profile_context" in row["scores"]
+                  assert row["profileFeatureCoverage"]["profileTwoAttempts"]>0
           PY
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' || matrix.sport == 'nba'
         with:
           name: expanded-feature-model-${{ matrix.sport }}
           path: ${{ runner.temp }}/aggregate.json

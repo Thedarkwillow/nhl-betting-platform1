@@ -2,10 +2,11 @@
  * Independent Cloudflare Cron dispatch for the PUBLIC free GitHub runner.
  * Replaces the old private-minutes-exhausted NHL-only dispatcher when deployed
  * under the EXISTING Cloudflare Worker name "nhl-board-dispatcher".
- * Never fetches NHL/NFL props; only checks GitHub Actions and dispatches.
+ * Never fetches props; only checks public GitHub Actions and dispatches.
  */
 export const REPO="Thedarkwillow/nhl-betting-platform1";
 export const WORKFLOW="public-private-nhl-nfl-0900.yml";
+export const PICKFINDER_WORKFLOW="pickfinder-premium-hosted.yml";
 export const TIMEZONE="America/Los_Angeles";
 export const API="https://api.github.com";
 export const API_VERSION="2022-11-28";
@@ -53,9 +54,11 @@ export function chooseDispatch(runs,{at,slot,day}={}){
  // Dispatch a bounded next check until private duplicate guard sees a source.
  return {decision:"dispatch",externalAttempts:external.length};
 }
-export async function dispatchTick({env,now=new Date(),client=fetch}={}){
+export async function dispatchTick({env,now=new Date(),client=fetch,workflow=WORKFLOW}={}){
+ if(![WORKFLOW,PICKFINDER_WORKFLOW].includes(workflow))throw Error("Unsupported workflow");
+ const pickfinder=workflow===PICKFINDER_WORKFLOW;
  const clock=pacificClock(now),slot=clock.slot;
- if(!slot||clock.minute>54)
+ if(!slot||clock.minute>(pickfinder?45:54))
   return {decision:"outside_original_morning_hour",day:clock.day,
    providerRequests:0,originalBoardClaim:false};
  const token=env?.GITHUB_DISPATCH_TOKEN;
@@ -64,7 +67,7 @@ export async function dispatchTick({env,now=new Date(),client=fetch}={}){
  const headers={Authorization:"Bearer "+token,Accept:"application/vnd.github+json",
   "X-GitHub-Api-Version":API_VERSION,
   "User-Agent":"public-nhl-nfl-independent-morning-cron/1.0"};
- const base=API+"/repos/"+REPO+"/actions/workflows/"+WORKFLOW;
+ const base=API+"/repos/"+REPO+"/actions/workflows/"+workflow;
  const utcDay=(now instanceof Date?now:new Date(now)).toISOString().slice(0,10);
  const list=await client(base+"/runs?per_page=100&created="+utcDay,{headers});
  if(!list?.ok)throw Error("GitHub runs audit failed HTTP "+Number(list?.status||0));
@@ -78,9 +81,9 @@ export async function dispatchTick({env,now=new Date(),client=fetch}={}){
  const response=await client(base+"/dispatches",{
   method:"POST",headers:{...headers,"Content-Type":"application/json"},
   body:JSON.stringify({ref:"main",inputs:{
-   mode:slot==="06:00"?"capture_0600":"capture_0900"}})
+   mode:slot==="06:00"?"capture_0600":"capture_0900",...(pickfinder?{independent_day:clock.day}:{})}})
  });
- if(response?.status!==204)
+ if(response?.status!==204&&response?.status!==200)
   throw Error("Public Github NHL/NFL capture dispatch failed HTTP "+Number(response?.status||0));
  return {decision:"dispatched",day:clock.day,slot,
   previousExternalAttempts:result.externalAttempts,
@@ -89,8 +92,14 @@ export async function dispatchTick({env,now=new Date(),client=fetch}={}){
 export default {
  async scheduled(_controller,env,ctx){
   ctx.waitUntil((async()=>{
-   try{console.log(JSON.stringify(await dispatchTick({env})))}
-   catch(e){console.error("Independent NHL/NFL public scheduler: "+e.message);throw e}
+   const now=new Date();
+   const results=await Promise.allSettled([WORKFLOW,PICKFINDER_WORKFLOW].map(workflow=>dispatchTick({env,now,workflow})));
+   results.forEach((r,i)=>{
+    const workflow=[WORKFLOW,PICKFINDER_WORKFLOW][i];
+    if(r.status==="fulfilled")console.log(JSON.stringify({workflow,...r.value}));
+    else console.error(JSON.stringify({workflow,decision:"dispatch_failed"}));
+   });
+   if(results.some(r=>r.status==="rejected"))throw Error("Independent public workflow dispatch failed");
   })());
  }
 };

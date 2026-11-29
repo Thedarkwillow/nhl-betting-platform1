@@ -3,7 +3,8 @@ const fs=require('node:fs');
 const {decide,pacific}=require('./pacific-morning-capture-gate.cjs');
 const PUBLIC_MORNING_MINUTES=Object.freeze([7,29,41]);
 const backupMinute=env=>env.GITHUB_EVENT_NAME==='schedule'?Number(/^(29|41) [69] \* \* \*$/.exec(env.GITHUB_EVENT_SCHEDULE||'')?.[1])||null:null;
-const isBackup=env=>backupMinute(env)!==null;
+const independent=env=>env.GITHUB_EVENT_NAME==='workflow_dispatch'&&Boolean(env.INDEPENDENT_CAPTURE_DAY);
+const isBackup=env=>backupMinute(env)!==null||independent(env);
 const protectedMorningClock=clock=>[5,6,8,9].includes(clock.hour);
 
 function preflight(env=process.env,now=new Date()){
@@ -12,13 +13,15 @@ function preflight(env=process.env,now=new Date()){
   eventName==='workflow_dispatch'&&['capture_0600','capture_0900'].includes(mode);
  if(!morning){
   const clock=pacific(now);
+  if(independent(env))return {proceed:false,state:'invalid_independent_capture_mode',clock,providerRequests:0};
   if(protectedMorningClock(clock))return {proceed:false,state:'protect_morning_hour',clock,providerRequests:0};
   return {proceed:true,state:'not_a_morning_capture'};
  }
  const gate=decide({eventName,mode,schedule,now});
- const earlyBackup=isBackup(env)&&gate.clock.minute<backupMinute(env);
- const proceed=gate.allowed&&!earlyBackup&&gate.clock.minute<55; // The existing board loop stops before :55.
- return {proceed,state:gate.allowed&&!proceed?(earlyBackup?'before_backup_minute':'board_collection_cutoff'):gate.state,
+ const sameDay=!independent(env)||env.INDEPENDENT_CAPTURE_DAY===gate.clock.day;
+ const earlyBackup=backupMinute(env)!==null&&gate.clock.minute<backupMinute(env);
+ const proceed=gate.allowed&&sameDay&&!earlyBackup&&gate.clock.minute<55; // The existing board loop stops before :55.
+ return {proceed,state:gate.allowed&&!proceed?(!sameDay?'independent_dispatch_wrong_day':earlyBackup?'before_backup_minute':'board_collection_cutoff'):gate.state,
   expected:gate.expected,clock:gate.clock,providerRequests:0,originalSixToNineCaptureClaim:false};
 }
 function backupPreflight(root,env=process.env,now=new Date(),missingCore=require('./pickfinder-public-morning-audit.cjs').missingCoreSlotPartitions){
@@ -38,4 +41,4 @@ if(require.main===module){
   :`No ${response.expected} Pacific capture from this attempt. The actual clock was ${response.clock.day} ${response.clock.hour}:${String(response.clock.minute).padStart(2,'0')} Pacific. No provider requests.\n`);
  console.log(JSON.stringify(response));
 }
-module.exports={preflight,backupPreflight,isBackup,protectedMorningClock,PUBLIC_MORNING_MINUTES};
+module.exports={independent,preflight,backupPreflight,isBackup,protectedMorningClock,PUBLIC_MORNING_MINUTES};

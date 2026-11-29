@@ -186,3 +186,14 @@ test('scheduled capture does not queue behind repeat CI on an already merged rev
  assert.doesNotMatch(workflow,/  run:\n    needs: test/);
  assert.match(workflow,/  run:\n[\s\S]*?concurrency:\n      group: pickfinder-hosted-capture\n      cancel-in-progress: false/);
 });
+
+test('external morning backup rejects stale same-hour requests and skips verified core archives',()=>{
+ const env={GITHUB_EVENT_NAME:'workflow_dispatch',REQUESTED_MODE:'capture_0900',INDEPENDENT_CAPTURE_DAY:'2026-11-28'};
+ const at='2026-11-28T17:05:00Z';
+ assert.equal(preflight(env,at).proceed,true);
+ assert.equal(preflight(env,'2026-11-29T17:05:00Z').state,'independent_dispatch_wrong_day');
+ assert.equal(preflight(env,'2026-11-28T18:05:00Z').proceed,false);
+ assert.equal(preflight({...env,REQUESTED_MODE:'boards_only'},at).state,'invalid_independent_capture_mode');
+ assert.deepEqual(backupPreflight('archive',env,at,()=>['nba/prizepicks']).missingPartitions,['nba/prizepicks']);
+ assert.equal(backupPreflight('archive',env,at,()=>[]).proceed,false);
+});

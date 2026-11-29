@@ -1,5 +1,10 @@
 # Master Roadmap — Multi-Sport Player Prop Research Platform
 
+## 2026-11-28 Pacific — Independent PickFinder morning dispatch
+
+- **PF-06/PF-16 partial.** Extend the existing public-repository Cloudflare scheduler with a separate, bounded PickFinder dispatch. Preserve its legacy target and native GitHub schedules. Bind the external request to a Pacific day and slot. The existing immutable archive preflight skips completed partitions before any browser or provider access and restricts recovery to missing core partitions. The auditor reports backed-up receipts separately from GitHub-native cron receipts and does not infer the scheduler identity from a dispatch input. Actual Cloudflare deployment and same-slot archive readbacks for both morning windows are still required.
+- **PF-07/PF-11 partial.** [Live NBA-only context run](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46215939985) dispatched on public main using the existing hosted authorization. A start alone does not establish successful collection, independent game-context validation, or forecast eligibility.
+
 ## 2026-11-28 Pacific — Workflow incident follow-through
 
 - **PF-06/PF-16 partial:** Move repeat hosted regression runs out of the live board and NBA-context queues, run regressions in PR CI and retain the existing core-board priority. The existing real-time guard and immutable archive verification are unchanged. The [late 09:00 dispatch](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46199062433) confirms scheduler delay before collection, so shorter runner setup alone cannot repair a missed dispatch. Next acceptance requires on-time GitHub dispatches and verified immutable archives in both windows. An independent scheduler is still needed if hosted dispatch continues to arrive hours late.

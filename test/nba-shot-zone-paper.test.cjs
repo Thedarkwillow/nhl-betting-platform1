@@ -58,3 +58,17 @@ test("official NBA CDN fallback preserves exact box, independent result, game an
  a.throws(()=>run(plays,g,f({})),/independent_final_disagrees/);
  a.throws(()=>run({...plays,actions:plays.actions.map((x,i)=>i===0?{...x,shotResult:"Missed"}:x)}),/totals/);
 });
+test("host-wide NBA CDN denial is recorded and does not fan out across the slate",async()=>{
+ const {collect}=require("../scripts/nba-shot-zone-paper.cjs");
+ const calls=[];
+ const r=await collect({read:async()=>null},{now:()=>at,fetcher:async url=>{
+  calls.push(new URL(url).hostname);
+  if(url.startsWith("https://site.api.espn.com"))return Buffer.from("{}");
+  throw Error("source_http_403");
+ }});
+ a.equal(r.status,"no_independent_box_reconciled_games");
+ a.equal(r.cdnUnavailable,true);
+ a.equal(calls.filter(h=>h==="cdn.nba.com").length,2);
+ a.ok(r.failures.source_http_403>=2);
+ a.equal(r.paidRequests,0);
+});

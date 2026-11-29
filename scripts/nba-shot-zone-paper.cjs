@@ -193,10 +193,13 @@ async function fetchBytes(url){
  const u=new URL(url);if(u.protocol!=="https:"||!["www.nba.com","cdn.nba.com","site.api.espn.com"].includes(u.hostname))throw Error("source_host");
  const accept=u.hostname==="www.nba.com"?"text/html":"application/json";
  let stdout;
- try{({stdout}=await promisify(execFile)("curl",["-fsS","-H","Accept: "+accept,"--max-time","20","--max-filesize","6500000",url],
+ try{({stdout}=await promisify(execFile)("curl",["-sS","-H","Accept: "+accept,"--max-time","20","--max-filesize","6500000","--write-out","\n%{http_code}",url],
   {encoding:"buffer",maxBuffer:6600000}));}
  catch(e){throw Error("official_transport_"+(Number.isSafeInteger(e.code)?e.code:"unavailable"));}
- return stdout;
+ const tail=stdout.subarray(-4).toString("ascii");
+ if(!/^\n[1-5]\d\d$/.test(tail))throw Error("official_transport_unavailable");
+ if(tail!=="\n200")throw Error("source_http_"+tail.slice(1));
+ return stdout.subarray(0,-4);
 }
 function retained(root,at){
  const dir=path.join(root,"research/pickfinder-public-validation-v1/nba-final-history"),seen=new Set();
@@ -216,7 +219,7 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT}={}){
  const targets=retained(root,t).filter(x=>!previous.has(x.id)&&x.id!==pilot.id&&dt(t)-dt(x.doc.startAt)<=60*86400000).slice(0,8);
  const failures={};let sourceRequests=0;
  const failed=e=>{
-  const reason=/^(official_transport_(?:[0-9]+|unavailable)|missing_official_box_payload|invalid_official_chart_scope|independent_final_disagrees|retained_final_disagrees|invalid_official_box_totals|invalid_official_player_box|invalid_or_duplicate_shot|play_by_play_box_totals_disagree)$/.test(e?.message)?e.message:"unverified_source_payload";
+  const reason=/^(official_transport_(?:[0-9]+|unavailable)|source_http_[1-5]\d\d|missing_official_box_payload|invalid_official_chart_scope|independent_final_disagrees|retained_final_disagrees|invalid_official_box_totals|invalid_official_player_box|invalid_or_duplicate_shot|play_by_play_box_totals_disagree)$/.test(e?.message)?e.message:"unverified_source_payload";
   failures[reason]=(failures[reason]??0)+1;
  };
  if(!previous.has(pilot.id)&&dt(t)-Date.parse("2026-11-28T22:00:00Z")<7*86400000)try{
@@ -227,23 +230,34 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT}={}){
  const games=[];
  const get=async url=>{sourceRequests++;return fetcher(url);};
  const nbaBase="https://cdn.nba.com/static/json/liveData/";
+ let cdnUnavailable=false;
  async function check(m){
   try{return reconcile(await get(m.url),m,m.raw,now());}
   catch(e){
-   if(!/^(official_transport_(?:[0-9]+|unavailable)|missing_official_box_payload)$/.test(e.message))throw e;
-   const [box,plays]=await Promise.all([
+   if(cdnUnavailable)throw e;
+   if(!/^(official_transport_(?:[0-9]+|unavailable)|source_http_[1-5]\d\d|missing_official_box_payload)$/.test(e.message))throw e;
+   const responses=await Promise.allSettled([
     get(nbaBase+"boxscore/boxscore_"+m.id+".json"),
     get(nbaBase+"playbyplay/playbyplay_"+m.id+".json")
    ]);
-   return reconcileCdn(box,plays,m,m.raw,now());
+   const errors=responses.filter(x=>x.status==="rejected");
+   if(errors.length){
+    for(const x of errors)failed(x.reason);
+    if(errors.some(x=>/^source_http_(401|403|429)$/.test(x.reason?.message??"")))cdnUnavailable=true;
+    throw e;
+   }
+   return reconcileCdn(responses[0].value,responses[1].value,m,m.raw,now());
   }
  }
- for(let i=0;i<targets.length;i+=3){
+ // Probe one match first so a host-wide access/rate-limit denial cannot
+ // multiply requests for the rest of the batch.
+ if(targets.length)try{games.push(await check(targets[0]));}catch(e){failed(e);}
+ for(let i=1;i<targets.length;i+=3){
   for(const result of await Promise.allSettled(targets.slice(i,i+3).map(check)))
    if(result.status==="fulfilled")games.push(result.value);else failed(result.reason);
  }
  if(!games.length)return {status:sourceRequests?"no_independent_box_reconciled_games":"no_new_verified_games",sourceRequests,
-  failures,rawRowsPublished:0,paidRequests:0};
+  failures,cdnUnavailable,rawRowsPublished:0,paidRequests:0};
  return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games},now),
   sourceRequests,gamesRejected:targets.length-games.length,failures};
 }

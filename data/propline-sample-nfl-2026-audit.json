@@ -1,0 +1,43 @@
+{
+  "kind": "propline_sample_nfl_vs_independent_finals_v1",
+  "attribution": {
+    "publisher": "PropLine",
+    "dataset": "graded-player-props-sample",
+    "ref": "f37857b",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://huggingface.co/datasets/propline/graded-player-props-sample",
+    "changes": "Counts, stat comparison and quote deduplication only"
+  },
+  "historicalFourCompletedSeasonsCovered": false,
+  "paidRequests": 0,
+  "sampleDateRangeUTC": [
+    "2026-09-18",
+    "2026-09-29"
+  ],
+  "byBook": {
+    "prizepicks": {
+      "sampleRows": 20202,
+      "gameMatchRows": 7745,
+      "exactStatMatches": 6727,
+      "reportedStatMissing": 337,
+      "matchedGames": 16,
+      "distinctVendorOpeningObservations": 6683,
+      "distinctVendorClosingObservations": 6683
+    },
+    "underdog": {
+      "sampleRows": 2420,
+      "gameMatchRows": 1200,
+      "exactStatMatches": 988,
+      "reportedStatMissing": 72,
+      "matchedGames": 16,
+      "distinctVendorOpeningObservations": 964,
+      "distinctVendorClosingObservations": 964
+    }
+  },
+  "nativeIdsVerified": 0,
+  "trueMarketOpenCloseVerified": false,
+  "rawRowsPublished": 0,
+  "sampleSHA256": "053f6a5ef9b68ee4eb9f4f9bb71fe6daf9e3759d092c414bd1df28ea0b2a7b5c",
+  "independentFactsSHA256": "b8770bf6baa0db3a5a5000447b86971806047c41243090bafecc2ca014cc2a31"
+}

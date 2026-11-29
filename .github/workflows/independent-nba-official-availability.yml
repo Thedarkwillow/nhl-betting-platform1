@@ -30,6 +30,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: node --test test/independent-nba-official-availability.test.cjs test/nba-official-injury-preflight.test.cjs
+      - name: Ensure the official PDF parser is present
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: command -v pdftotext || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
       - name: Archive only official pregame statuses in restricted storage
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:

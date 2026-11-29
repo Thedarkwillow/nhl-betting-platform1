@@ -13,3 +13,14 @@ test('rejects unverifiable lineage and duplicate rows',()=>{
  a.throws(()=>project({...doc,attribution:{}},'a'.repeat(64)));
  a.throws(()=>project({...doc,playerRows:[r,r]},'a'.repeat(64)));
 });
+
+test('market samples require positive recorded opportunities and an explicit result',()=>{
+ const stats={targets:4,receiving_yards:0,carries:1,rushing_yards:-1,pat_att:1,kicking_points:0};
+ for(const [market,value] of [['receiving',0],['rushing',-1],['kicking',0]]){
+  const record={...r,stats};
+  const ignored={...r,playerId:'00-0000002',stats:{targets:0,carries:0,pat_att:0,receiving_yards:0,rushing_yards:0,kicking_points:0}};
+  const packet=project({...doc,playerRows:[record,ignored,{...r,stats:{targets:1}}]},'a'.repeat(64),market);
+  a.equal(packet.rows.length,1);
+  a.equal(packet.rows[0].value,value);
+ }
+});

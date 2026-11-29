@@ -9,6 +9,7 @@ PROFILE_KEYS=("profileMinutesTrend","profileFouls","profileTwoAttempts","profile
     "profileTwoPct","profileThreePct","profileFreeThrowPct","profileLast15","profileSeasonGap",
     "profileVenueGap","profileDefenseSeasonGap","profileDefenseLast10Gap","profileDefenseLast5Gap",
     "profileInsideArcMakeShare","profileWeightedZoneDefense","profileRimMakeShare","profilePaintMakeShare")
+BROAD_KEYS=("profileBroadDefenseSeasonGap","profileBroadDefenseLast10Gap","profileBroadDefenseLast5Gap")
 def box_markets(support):
     if support is None:return {}
     two_made=support["fgm"]-support["tpm"]
@@ -23,13 +24,14 @@ def threshold_summary(values,line):
     result["overRateAmongDecided"]=result["over"]/(result["over"]+result["under"]) if result["over"]+result["under"] else None
     return result
 
-def exact_defense_windows(target,market,season,position,index):
+def exact_defense_windows(target,market,season,position,index,*,broad=False):
     # Compare the target team's game averages to other teams, using only
     # explicit, reconciled appearances. This is not a full-league ranking.
     if season is None or not position:return {}
     by=defaultdict(lambda:defaultdict(list))
-    for r in index.get(("exact",position),()):
+    for r in index.get(("role" if broad else "exact",position),()):
         if (r["season"]==season and r["id"]!=target["id"] and r["start"]<target["start"] and
+            (broad or r.get("exactAfter",0)<target.get("featureAt",target["start"])) and
             r["event"]!=target.get("event") and market in r["values"]):
             by[r["opp"]][(r["start"],r["event"])].append(r["values"][market])
     samples={team:[sum(game) for _,game in sorted(games.items())] for team,games in by.items()}
@@ -39,10 +41,10 @@ def exact_defense_windows(target,market,season,position,index):
         a=own[-n:] if n else own
         if len(a)<(n or 8):continue
         other=[mean(rows[-n:] if n else rows) for rows in samples.values() if len(rows)>=(n or 8)]
-        if len(other)>=5:out["profileDefense"+label+"Gap"]=mean(a)-mean(other)
+        if len(other)>=5:out[("profileBroadDefense" if broad else "profileDefense")+label+"Gap"]=mean(a)-mean(other)
     return out
 
-def profile_features(target,market,line,own,prior,positions,features,exact,zones):
+def profile_features(target,market,line,own,prior,positions,features,exact,zones,broad_role):
     support=[r["support"] for r in own[-10:] if r.get("support")]
     f={}
     if len(support)>=5:
@@ -65,6 +67,8 @@ def profile_features(target,market,line,own,prior,positions,features,exact,zones
         venue=[r["values"][market] for r in same if r.get("home") is target["home"]]
         if len(venue)>=5:f["profileVenueGap"]=mean(venue)-line
     f.update(exact_defense_windows(target,market,target.get("season"),exact,positions))
+    if not f.keys() & {"profileDefenseSeasonGap","profileDefenseLast10Gap","profileDefenseLast5Gap"}:
+        f.update(exact_defense_windows(target,market,target.get("season"),broad_role,positions,broad=True))
     charts=[r["zone"] for r in own[-10:] if r.get("zone") is not None]
     if len(charts)>=5:
         made=sum(c.get(z+"Makes",0) for c in charts for z in zones)

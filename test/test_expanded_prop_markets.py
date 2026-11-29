@@ -92,3 +92,35 @@ class ProfileFeatures(unittest.TestCase):
         self.assertEqual(f(target,m,2026,"PF",index),
                          dict(profileDefenseSeasonGap=2,profileDefenseLast10Gap=2,profileDefenseLast5Gap=4))
         self.assertEqual(f(target,m,2026,"F",index),{})
+
+class TeamNotes(unittest.TestCase):
+    def test_evidence_requires_exact_event_schedule_staff_starter_and_no_role_conflict(self):
+        m=MODEL["ROLES"]
+        games=m["roles"]()
+        self.assertEqual(len(games),39)
+        g=next(iter(games.values()))
+        team,opp=g["team"],g["opponent"]
+        side="home" if g["home"] else "away"
+        other="away" if g["home"] else "home"
+        n=dict(side=side,position="G"); e=dict(starter=True)
+        s={"game_date":g["date"],side+"_pts":g["score"],other+"_pts":g["opponentScore"]}
+        check=lambda n,e,s,previous=None:m["match"](g,g["positions"]["SG"],(team,opp),n,e,s,previous)
+        self.assertEqual(check(n,e,s),("SG",g["after"]))
+        self.assertIsNone(check(n,dict(starter=False),s))
+        self.assertIsNone(check(dict(n,position="F"),e,s))
+        self.assertIsNone(check(n,e,dict(s,game_date="2025-12-31")))
+        self.assertIsNone(check(n,e,s,"PG"))
+
+    def test_stable_role_never_uses_notes_not_yet_available(self):
+        rows=[dict(exact="SG",exactAfter=100)]*3
+        self.assertIsNone(MODEL["stable"](rows,"exact",100))
+        self.assertEqual(MODEL["stable"](rows,"exact",101),"SG")
+
+    def test_nfl_integer_target_line_counts_exact_equality_not_a_loss(self):
+        market="receiving_targets"
+        target=dict(sport="NFL",eventId="target",playerId="p",team="IND",opponent="NYG",season=2026,
+                    period="full_game",market=market,line=3,start=8_000_000)
+        rows=[dict(sport="NFL",id="p",event=str(i),team="IND",opp="NYG",season=2026,start=i,known=i+10,
+                   zone=None,volume=20,fga=None,fta=None,values={market:v}) for i,v in enumerate([2,3,4,3,2,3,5,1])]
+        result=MODEL["frozen_features"](target,rows,{}, {},7_000_000)["retrospectiveLineSplits"]["season"]
+        self.assertEqual(result,dict(over=2,under=3,equal=3,games=8,overRateAmongDecided=.4))

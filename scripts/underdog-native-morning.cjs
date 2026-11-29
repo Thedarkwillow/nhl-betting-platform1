@@ -5,7 +5,7 @@ const {dayClock,boardClock}=require("./public-morning-readiness.cjs");
 const {archiveFrom,immutable,rosterJoin,stamp,token,sha}=require("./morning-board-identity-join.cjs");
 const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
 const {build}=require("./build-current-prop-identity-context.cjs");
-const {classify}=require("../src/operator-prop-research-scope.cjs");
+const {originalScope,approvedSports,variantStatus}=require("../src/underdog-original-market-scope.cjs");
 const URL="https://api.underdogfantasy.com/v1/over_under_lines";
 const sports={NBA:"NBA",NHL:"NHL",NFL:"NFL",CS:"CS2",VAL:"VALORANT",DOTA:"DOTA2",DOTA2:"DOTA2",LOL:"LOL",COD:"COD",CDL:"COD"};
 const claimAt=(r,a)=>typeof r==="string"&&Number.isFinite(stamp(r))&&stamp(r)<=stamp(a)+2000;
@@ -52,11 +52,9 @@ function decode(doc,at){
   const identity=display&&pair.length===2&&pair.every(t=>/^[A-Z]{2,4}$/.test(t))&&home&&away&&home!==away&&[home,away].includes(own)?
    {sport,player:display,team:own===home?pair[1]:pair[0],opponent:own===home?pair[0]:pair[1],startAt,
     observedAt:at,position:player.position_name??undefined,jersey:player.jersey_number??undefined}:null;
-  // Native stat codes encode periods in separate namespaces. Only explicit NFL
-  // full-game labels are classified here; retain other native codes separately.
-  const scope=sport==="NFL"&&!/^period_/.test(stat.stat)?classify({platform:"Underdog",sport,market:stat.display_stat,period:"full_game"}):null;
+  const scope=originalScope(sport,stat.stat,stat.display_stat);
   const entry={offerId,providerPlayerId:id(player.id),providerEventId:id(game.id),identity,
-   scope:scope?.status==="mapped_scope"?{market:scope.market,period:scope.segment}:null,
+   scope,
    native:{sourceMarket:stat.stat,displayMarket:stat.display_stat,player:display||null,eventLabel:usable(game.title)?game.title:null,
     startAt,threshold:scalar(row.stat_value),lineType:row.line_type,updatedAt:row.updated_at,expiresAt:row.expires_at??null,
     sides:nativeSides.map(x=>({id:x.id,side:x.choice,payoutMultiplier:scalar(x.payout_multiplier)}))}};
@@ -96,7 +94,10 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
  if(inSlot)try{archive=archiveFactory(env);}catch{}
  for(const [sport,rows] of Object.entries(decoded.groups)){
   const {resolved,...summary}=rosterJoin(sport,rows,identity,at);
-  const base={...summary,activePregameNativeLines:rows.length,activeFantasySides:rows.reduce((n,r)=>n+r.native.sides.length,0),
+  const nativeOfferShapes={};
+  for(const r of rows){const k=variantStatus(r.native);nativeOfferShapes[k]=(nativeOfferShapes[k]??0)+1;}
+  const base={...summary,nativeOfferShapes,exactOfferScopes:rows.filter(r=>r.scope).length,
+   esportsMapLabels:rows.filter(r=>r.scope?.offerScopeOnly).length,activePregameNativeLines:rows.length,activeFantasySides:rows.reduce((n,r)=>n+r.native.sides.length,0),
    appAvailabilityVerified:false};
   if(!archive||!sameSlot(clock(),date,slot)){groups.push({...base,archiveReadbackVerified:false});continue;}
   const doc={kind:"restricted_underdog_native_research_v1",source:URL,at,httpDate,sourceDigest,
@@ -106,10 +107,10 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
   const key=["morning",date,slot,"underdog-native",isScheduled?"scheduled":"manual",sport+"-"+sha(b)+".json"].join("/");
   try{const archiveDigest=await immutable(archive,key,b),readbackAt=clock();
    const inTime=sameSlot(readbackAt,date,slot);
-   if(isScheduled&&inTime&&sport==="NFL"){
+   if(isScheduled&&inTime&&approvedSports.has(sport)){
     const receipt=Buffer.from(JSON.stringify({kind:"underdog_scheduled_paper_input_v1",date,slot,sport,
      at,readbackAt,archiveDigest,sourceDigest,rows:rows.length})+"\n");
-    await immutable(archive,key.replace(/\/[^/]+$/,"/NFL-receipt.json"),receipt);
+    await immutable(archive,key.replace(/\/[^/]+$/,"/"+sport+"-receipt.json"),receipt);
    }
    groups.push({...base,archiveDigest,archiveReadbackVerified:inTime});
   }catch{groups.push({...base,archiveReadbackVerified:false});}

@@ -109,3 +109,36 @@ test("Underdog exact-line paper handoff needs its own immutable scheduled receip
  const body=[...s.cache.keys()].find(k=>k.endsWith(b.sourceDigest+".json"));s.cache.set(body,Buffer.from("{}"));
  await a.rejects(readUnderdogPaper(s,date,"06",at),/digest/);
 });
+test("pin NBA/NHL source code and label, retain esports map scope without joining results, isolate variants",()=>{
+ const {originalScope,variantStatus}=require("../src/underdog-original-market-scope.cjs");
+ a.deepEqual(originalScope("NBA","pts_rebs_asts","Pts + Rebs + Asts"),{market:"pra",period:"full_game"});
+ a.deepEqual(originalScope("NHL","shots","Shots on Goal"),{market:"sog",period:"full_game"});
+ a.equal(originalScope("NBA","period_1_points","Points"),null);
+ a.equal(originalScope("NBA","points","1Q Points"),null);
+ a.equal(originalScope("NHL","goals","Anytime Goalscorer"),null);
+ a.equal(originalScope("NHL","shots","1st Period Shots on Goal"),null);
+ a.deepEqual(originalScope("CS2","kills_on_maps_1_2","Kills on Maps 1+2"),{market:"kills",period:"1+2",maps:[1,2],offerScopeOnly:true});
+ a.equal(originalScope("CS2","kills_on_maps_1_2","Kills on Maps 1+3"),null);
+ a.equal(originalScope("COD","kills_on_maps_1_2","Kills on Maps 1+2"),null);
+ const n={lineType:"balanced",sides:[{payoutMultiplier:1},{payoutMultiplier:1}]};
+ a.equal(variantStatus(n),"neutral_two_sided");
+ a.equal(variantStatus({...n,lineType:"alternate"}),"unqualified_native_line_type");
+ a.equal(variantStatus({...n,sides:[{payoutMultiplier:1.25}]}),"non_neutral_or_one_sided");
+});
+test("NBA and NHL use separate scheduled input receipts and reject cross-sport reads",async()=>{
+ const {readUnderdogPaper}=require("../scripts/morning-underdog-paper-input.cjs");
+ const s=store(),env={GITHUB_EVENT_NAME:"schedule",GITHUB_EVENT_SCHEDULE:"7 6 * * *",GITHUB_REF:"refs/heads/main",GITHUB_RUN_ATTEMPT:"1"};
+ for(const [sport,code,display,market] of [["NBA","points","Points","points"],["NHL","shots","Shots on Goal","sog"]]){
+  const f=feed();f.games[0].sport_id=sport;f.players[0].sport_id=sport;
+  const x=f.over_under_lines[0];x.over_under={...x.over_under,appearance_stat:{...x.over_under.appearance_stat,stat:code,display_stat:display}};
+  x.options=[x.options[0],{...x.options[0],id:"side-2",choice:"lower"}];x.line_type="balanced";
+  const res=await run(env,{clock:()=>at,client:async()=>response(f),archiveFactory:()=>s,context:()=>[]});
+  a.equal(res.scheduledCaptureVerified,true);a.equal(res.groups[0].exactOfferScopes,1);
+  const got=await readUnderdogPaper(s,date,"06",at,sport);
+  a.equal(got.rows[0].market,market);
+ }
+ a.equal(await readUnderdogPaper(s,date,"06",at,"NFL"),null);
+ const base="morning/"+date+"/06/underdog-native/scheduled/";
+ s.cache.set(base+"NBA-receipt.json",s.cache.get(base+"NHL-receipt.json"));
+ await a.rejects(readUnderdogPaper(s,date,"06",at,"NBA"),/receipt/);
+});

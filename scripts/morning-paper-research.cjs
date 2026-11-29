@@ -164,12 +164,12 @@ async function makeFreeze(a,env,clock=now){
  const lane=deployment?"deployment":"scheduled", revision=env.GITHUB_SHA;
  const hist=history(ROOT,t);
  const scopes=sports.map(sport=>({sport,platform:"PrizePicks",targetLane:lane}));
- if(trigger==="schedule")scopes.push({sport:"NFL",platform:"Underdog",targetLane:"underdog-scheduled"});
+ if(trigger==="schedule")scopes.push(...sports.map(sport=>({sport,platform:"Underdog",targetLane:"underdog-scheduled"})));
  const results=await Promise.all(scopes.map(async ({sport,platform,targetLane})=>{
   const base=freezeKey(date,slot,sport,targetLane);
   try{
    if(await get(a,base+"/receipt.json"))return {sport,platform,status:"immutable_freeze_already_exists"};
-   const separate=platform==="Underdog"?await readUnderdogPaper(a,date,slot,clock()):null;
+   const separate=platform==="Underdog"?await readUnderdogPaper(a,date,slot,clock(),sport):null;
    if(platform==="Underdog"&&!separate)return {sport,platform,status:"no_scheduled_native_underdog_receipt",sourceRequests:0};
    // Claim this slot before the optional direct network read. Never pull twice on replay.
    if(!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
@@ -252,7 +252,7 @@ async function settle(a,clock=now){
   if(older){for(const r of older.grades??[])saved.set(JSON.stringify([r.slot,r.platform,r.offerId,r.asOf]),r);break;}
  }
  for(let day=1;day<=14;day++){
-  const date=cutoffDate(t,day),scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>(sport==="NFL"?["scheduled","deployment","underdog-scheduled"]:["scheduled","deployment"]).map(lane=>({slot,sport,lane}))));
+  const date=cutoffDate(t,day),scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>["scheduled","deployment","underdog-scheduled"].map(lane=>({slot,sport,lane}))));
   const x=await Promise.all(scopes.map(async ({slot,sport,lane})=>{
    try{
     const f=await readFrozen(a,freezeKey(date,slot,sport,lane));

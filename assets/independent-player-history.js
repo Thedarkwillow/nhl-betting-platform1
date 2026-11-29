@@ -198,7 +198,7 @@ function render(){
   if(dossier&&detailPanel)renderPropDetail(config,r);
   setRows(windows,[...r.windows.map(x=>['L'+x.n,x,r.averages.find(a=>a.n===x.n)]),['All matching',r.all]].map(([n,x,avg])=>[n,x.records,x.hit,x.miss,x.push,x.dnp,x.missing,x.rate===null?'—':(x.rate*100).toFixed(1)+'%',avg?.mean==null?'—':avg.mean.toFixed(2)+' ('+avg.played+')',avg?.difference==null?'—':avg.difference.toFixed(2)]));
   setRows(games,r.rows.slice(0,30).map(x=>[when.format(new Date(x.eventAt)),x.opponent,x.venue,x.segment?.kind==='series'?'Series':x.segment?.mode?x.segment.name+' / '+x.segment.mode:x.segment?.name??'—',x.value??'—',x.result]));
-  notice.textContent=(doc.source==='nflverse · 2026 archived games'?'Historical source · ':'Local file · ')+doc.source+' · '+r.all.records+' matching records'+(r.streak?' · '+r.streak.count+' consecutive '+r.streak.kind+(r.streak.count===1?'':'s'):'')+(frozenCutoff?' · available before '+frozenCutoff:'')+'. '+(doc.scopeNote||'Historical counts, not a projection.');
+  notice.textContent=((doc.hostedNflReceptions||doc.source==='nflverse · 2026 archived games')?'Historical source · ':'Local file · ')+doc.source+' · '+r.all.records+' matching records'+(r.streak?' · '+r.streak.count+' consecutive '+r.streak.kind+(r.streak.count===1?'':'s'):'')+(frozenCutoff?' · available before '+frozenCutoff:'')+'. '+(doc.scopeNote||'Historical counts, not a projection.');
  }catch(e){clearTables();notice.textContent=e.message;}
 }
 let nflPacket=null,nflBookRows=[],bookSequence=0;
@@ -240,7 +240,7 @@ function renderPropDetail(config,r){
  fair.textContent=b.fair?'Local paired exact-line quote · proportional no-vig Higher '+percent(b.fair.higher)+
   ' · vig '+percent(b.fair.overround)+'. Not a model probability or pick’em payout.':'Fair price unavailable unless both sides share the exact scope, threshold, fresh clock and receipt. No public bet %, payout or Kelly estimate is inferred.';
  const note=get('[data-prop-defense-status]');
- const eligible=sport==='NFL'&&market==='Receptions'&&doc.sourceDigest===nflPacket?.sourceDigest;
+ const eligible=sport==='NFL'&&market==='Receptions'&&doc.hostedNflReceptions===true;
  const filters={opponent:opp,period,before:config.before,role:defRole.value};
  const refs=eligible&&opp?dossier.roles.map(role=>dossier.defense(nflPacket,{...filters,role})).filter(Boolean):[];
  const generic=!eligible&&opp?dossier.localRoleDefense(doc.rows,scope,{...filters,season:config.season}):[];
@@ -274,7 +274,7 @@ async function openNflDetail(){
    nflPacket=JSON.parse(raw);
   }
   if(step!==selection)return;
-  openPacket(dossier.nflRows(nflPacket,period),step);
+  openPacket(dossier.nflRows(nflPacket,period),step,null,true);
  }catch(e){if(step===selection)notice.textContent=e.message;}
 }
 if(dossier&&detailPanel){
@@ -293,17 +293,17 @@ if(dossier&&detailPanel){
  });
 }
 let selection=0;
-function openPacket(packet,step,initialScope=null){
+function openPacket(packet,step,initialScope=null,hostedNflReceptions=false){
  const result=parse(packet);
  if(step!==selection)return;
- doc=result;
+ doc={...result,hostedNflReceptions};
  doc.scopeNote=packet.sourceDigest&&typeof packet.scope==='string'?packet.scope:'';
  const labels=new Map(doc.rows.map(x=>[scopeKey(x),x.sport+' · '+x.player+' ('+x.playerId+') · '+x.market+' · '+x.period+(x.segment?' · '+x.segment.kind+(x.segment.name?' '+x.segment.name:'')+(x.segment.mode?' / '+x.segment.mode:''):'')]));
  options(select,[...labels]);
  if(initialScope)select.value=initialScope;
  const defensePick=get('[data-prop-defense-team]');
  if(defensePick){
-  const teams=(nflPacket?.sourceDigest&&packet.sourceDigest===nflPacket.sourceDigest?
+  const teams=(hostedNflReceptions?
    [...new Set(nflPacket.defenseRows.map(x=>x[1]))]:[...new Set(result.rows.map(x=>x.opponent))]).sort();
   const prev=defensePick.value;options(defensePick,teams.map(x=>[x,x]),'Use game filter or select a defense');
   if(prev&&teams.includes(prev))defensePick.value=prev;

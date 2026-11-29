@@ -134,7 +134,27 @@ function evaluate(rows,prior){
  const shotCompare=k=>compareByGame(shot.map(r=>({gameId:r.gameId,outcome:r.higherOutcome,benchmark:r[k],
   candidate:r.shotZoneShadow.probability.higher/(r.shotZoneShadow.probability.higher+r.shotZoneShadow.probability.lower)})));
  const shotZoneShadow=shot.length?{againstIncumbent:shotCompare("originalHigher"),againstHitRate:shotCompare("benchmark"),approved:false}:null;
- if(!prior)return {states,positionShadow,shotZoneShadow,status:"collecting_decided_training_sample"};
+ const matchTrial=r=>r.teamMatchupShadow?.revision==="verified_team_workload_matchup_shadow_v1"&&
+  dt(r.teamMatchupShadow.knownThrough)<=dt(r.asOf)&&/^[a-f0-9]{64}$/.test(r.teamMatchupShadow.packet??"")&&
+  ["higher","tie","lower"].every(k=>prob(r.teamMatchupShadow.probability?.[k]))&&
+  Math.abs(["higher","tie","lower"].reduce((a,k)=>a+r.teamMatchupShadow.probability[k],0)-1)<1e-9;
+ const match=trials(rows).filter(r=>matchTrial(r)&&r.teamMatchupShadow.probability.higher+r.teamMatchupShadow.probability.lower>0);
+ const matchCompare=k=>compareByGame(match.map(r=>({gameId:r.gameId,outcome:r.higherOutcome,benchmark:r[k],
+  candidate:r.teamMatchupShadow.probability.higher/(r.teamMatchupShadow.probability.higher+r.teamMatchupShadow.probability.lower)})));
+ const classes=["higher","tie","lower"], allMatch=rows.filter(r=>matchTrial(r)&&classes.includes(r.outcome)&&
+  r.probability&&r.baseline&&classes.every(k=>prob(r.probability[k])&&prob(r.baseline[k]))&&
+  dt(r.asOf)<dt(r.startAt)&&dt(r.startAt)<dt(r.officialFinalAt)),gameMatch=new Map();
+ for(const r of allMatch){
+  const rec=gameMatch.get(r.eventId)??{n:0,incumbent:0,benchmark:0,challenger:0};rec.n++;
+  for(const [k,p] of [["incumbent",r.probability],["benchmark",r.baseline],["challenger",r.teamMatchupShadow.probability]])
+   rec[k]+=classes.reduce((a,k)=>a+(p[k]-Number(k===r.outcome))**2,0);
+  gameMatch.set(r.eventId,rec);
+ }
+ const matchOutcomes=allMatch.length?{rows:allMatch.length,games:gameMatch.size,ties:allMatch.filter(r=>r.outcome==="tie").length,
+  eventWeightedBrier:Object.fromEntries(["incumbent","benchmark","challenger"].map(k=>[k,[...gameMatch.values()].reduce((a,g)=>a+g[k]/g.n,0)/gameMatch.size]))}:null;
+ const teamMatchupShadow=match.length||allMatch.length?{againstIncumbent:match.length?matchCompare("originalHigher"):null,
+  againstHitRate:match.length?matchCompare("benchmark"):null,allOutcomes:matchOutcomes,approved:false}:null;
+ if(!prior)return {states,positionShadow,shotZoneShadow,teamMatchupShadow,status:"collecting_decided_training_sample"};
  const after=dt(prior.effectiveAt??prior.fitAt),pastGames=new Set(rows.filter(r=>dt(r.startAt)<=after).map(r=>r.eventId));
  const hold=trials(rows).filter(r=>dt(r.asOf)>after&&!pastGames.has(r.eventId)),dates=new Set(hold.map(r=>r.slate)).size;
  const predictions=hold.map(r=>({...r,corrected:applyPlatt(r.originalHigher,prior.coefficients)}));
@@ -165,7 +185,7 @@ function evaluate(rows,prior){
   tieProbabilityCorrected:false};
  const ample=hold.length>=100&&raw.distinctGames>=30&&dates>=10;
  const improvements=[raw,baseline].every(r=>r.delta.brier<0&&r.delta.logLoss<0&&r.uncertainty.brier?.[1]<0);
- return {states,positionShadow,shotZoneShadow,status:ample?(improvements?"independent_review_required":"holdout_gate_not_met"):"collecting_later_holdout",
+ return {states,positionShadow,shotZoneShadow,teamMatchupShadow,status:ample?(improvements?"independent_review_required":"holdout_gate_not_met"):"collecting_later_holdout",
   fitAt:prior.fitAt,training:{decisions:prior.decisions,games:prior.games,slates:prior.slates},holdout:{decisions:hold.length,
    distinctGames:raw.distinctGames,dates,againstRaw:raw,againstHitRate:baseline,reliability,allOutcomes}};
 }

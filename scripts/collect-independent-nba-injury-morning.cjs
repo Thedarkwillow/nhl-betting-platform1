@@ -1,0 +1,58 @@
+"use strict";
+// The upstream parser reads only official NBA public injury reports.
+const {execFile}=require("node:child_process"),{promisify}=require("node:util"),{Readable}=require("node:stream");
+const {build}=require("./build-current-prop-identity-context.cjs");
+const {history}=require("./pickfinder-public-model-validation.cjs");
+const {collect}=require("./pickfinder-nba-official-availability.cjs");
+const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
+const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
+const {dayClock}=require("./public-morning-readiness.cjs");
+const dt=Date.parse, now=()=>new Date().toISOString(),digest=x=>/^[0-9a-f]{64}$/.test(x??"");
+const bytes=x=>Buffer.from(JSON.stringify(x)+"\n");
+const index="https://www.nba.com/players/injury-report";
+const pdf=/^https:\/\/(?:ak-static\.cms\.nba\.com|official\.nba\.com)\/referee\/injury\/Injury-Report_\d{4}-\d\d-\d\d_\d\d_\d\d(?:AM|PM)\.pdf$/;
+async function client(url){
+ if(url!==index&&!pdf.test(url))throw Error("unexpected_official_url");
+ // No redirect or fallback to another host. Requests are bounded.
+ const r=await promisify(execFile)("curl",["-fsS","--max-time","15","--max-filesize","8000000",url],{encoding:"buffer",maxBuffer:8100000});
+ return {ok:true,body:Readable.from([r.stdout])};
+}
+function verifiedSchedule(events,docs,at){
+ const roster=events.filter(e=>e.sport==="NBA"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000);
+ const games=[];
+ for(const e of roster){
+  const pair=JSON.stringify(e.teams.map(t=>t.code).sort());
+  const fits=docs.filter(d=>d.doc.kind==="nba_official_schedule_v1"&&digest(d.digest)&&dt(d.first)<=dt(at)&&
+   dt(d.doc.capturedAt??d.doc.observedAt)<=dt(at)).flatMap(d=>d.doc.games.filter(g=>g.status===1&&
+   String(g.gameId)===e.eventId&&dt(g.startAt)===dt(e.startAt)&&digest(g.sourceResponseSha256)&&
+   JSON.stringify([g.home,g.away].sort())===pair));
+  if(fits.length&&new Set(fits.map(g=>g.home+"|"+g.away)).size===1){
+   const {status,startAt,home,away}=fits[0];games.push({status,startAt,home,away,eventId:e.eventId});
+  }
+ }
+ return {games:games.filter(x=>games.filter(g=>g.eventId===x.eventId).length===1)};
+}
+async function run(a,{clock=now,get=client,sources=at=>({events:build(ROOT,at).events,docs:history(ROOT,"nba-schedule")}),slot="manual"}={}){
+ const at=clock(),{date}=dayClock(dt(at)),base="morning/nba-official-availability-v1/"+date+"/"+slot;
+ if(await a.read(base+"/receipt.json",{missingOk:true}))return {status:"already_archived",paidRequests:0};
+ const {events,docs}=sources(at),schedule=verifiedSchedule(events,docs,at);
+ const r=await collect(schedule,[],at,get,clock,{gameHorizonMs:18*3600000});
+ if(!r.receipt)return {status:r.state,verifiedEvents:schedule.games.length,sourceRequests:r.calls,paidRequests:0};
+ const p=bytes(r.receipt),h=sha(p);
+ await immutable(a,base+"/"+h+".json",p);
+ const readbackAt=clock();
+ if(!(dt(r.receipt.capturedAt)<=dt(readbackAt)))throw Error("invalid_source_clock");
+ await immutable(a,base+"/receipt.json",bytes({kind:"nba_official_availability_archive_receipt_v1",sha256:h,readbackAt,
+  officialSourceObservedAt:r.receipt.capturedAt,positiveParticipationVerified:false}));
+ return {status:"official_availability_readback_verified",verifiedEvents:schedule.games.length,
+  reportedStatuses:r.receipt.rows.length,notSubmitted:r.receipt.notSubmitted.length,readbackAt,sha256:h,
+  sourceRequests:r.calls,paidRequests:0,rawRowsPublished:0,positiveParticipationVerified:false,
+  lineupsConfirmed:false};
+}
+if(require.main===module)(async()=>{
+ const cron=process.env.GITHUB_EVENT_SCHEDULE??"";
+ const slot=process.env.GITHUB_EVENT_NAME==="schedule"?(/^55 (5|8) \* \* \*$/.exec(cron)?.[1]??null):"manual";
+ if(!slot)throw Error("unknown_schedule");
+ const r=await run(archiveFrom(process.env),{slot});console.log(JSON.stringify(r));
+})().catch(()=>{console.error("Official NBA availability archive unavailable");process.exitCode=1;});
+module.exports={verifiedSchedule,run};

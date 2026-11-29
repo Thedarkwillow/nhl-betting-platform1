@@ -9,7 +9,7 @@ const dayAt=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year
 const dt=Date.parse,maxAge=6*3600000;
 const statuses=new Set(['out','doubtful','questionable','probable','available','game-time decision']);
 const kind='nba_public_official_pregame_availability_v1';
-const upcoming=(schedule,at)=>(schedule?.games||[]).filter(g=>g.status===1&&dt(g.startAt)>dt(at)+900000&&dt(g.startAt)-dt(at)<=maxAge);
+const upcoming=(schedule,at,horizon=maxAge)=>(schedule?.games||[]).filter(g=>g.status===1&&dt(g.startAt)>dt(at)+900000&&dt(g.startAt)-dt(at)<=horizon);
 const scope=g=>JSON.stringify([dayAt(g.startAt),g.away+'@'+g.home]);
 
 async function bounded(url,client,limit,accept) {
@@ -24,8 +24,8 @@ async function bounded(url,client,limit,accept) {
  return Buffer.concat(chunks);
 }
 
-async function collect(schedule,receipts,at,client=fetch,clock=()=>new Date().toISOString()){
- const games=upcoming(schedule,at);
+async function collect(schedule,receipts,at,client=fetch,clock=()=>new Date().toISOString(),{gameHorizonMs=maxAge}={}){
+ const games=upcoming(schedule,at,gameHorizonMs);
  if(!games.length)return {state:'no_verified_game_within_six_hours',calls:0};
  const {reportClock,parseInjuryLayout}=require('./run-nba-private-research-v1.cjs');
  let calls=0;
@@ -49,7 +49,7 @@ async function collect(schedule,receipts,at,client=fetch,clock=()=>new Date().to
   const raw=await bounded(source.url,client,4e6,'application/pdf');
   if(raw.subarray(0,4).toString()!=='%PDF')throw Error('invalid PDF');
   const layout=execFileSync('pdftotext',['-layout','-','-'],{input:raw,encoding:'utf8',timeout:10000,maxBuffer:4e6});
-  const parsed=parseInjuryLayout(layout),capturedAt=clock(),eligible=new Set(upcoming(schedule,capturedAt).map(scope));
+  const parsed=parseInjuryLayout(layout),capturedAt=clock(),eligible=new Set(upcoming(schedule,capturedAt,gameHorizonMs).map(scope));
   const rows=parsed.rows.filter(r=>eligible.has(JSON.stringify([r.date,r.match]))&&statuses.has(r.status));
   const notSubmitted=parsed.notSubmitted.filter(r=>eligible.has(JSON.stringify([r.date,r.match])));
   if(!rows.length&&!notSubmitted.length)return {state:'no_exact_upcoming_matchup_rows',calls};

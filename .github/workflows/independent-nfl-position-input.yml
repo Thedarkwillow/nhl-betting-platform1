@@ -1,0 +1,49 @@
+name: Verify independent NFL position inputs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &model_paths
+      - 'scripts/build-independent-nfl-positions.py'
+      - 'scripts/build-independent-nfl-team-yards.py'
+      - 'scripts/independent-nfl-prop-trial.cjs'
+      - 'src/independent-nfl-position-input.cjs'
+      - 'research/independent-native/nfl-weekly-positions-2026.json'
+      - 'test/independent-nfl-position-input.test.cjs'
+      - '.github/workflows/independent-nfl-position-input.yml'
+      - 'src/independent-nfl-team-rank.cjs'
+      - 'research/independent-native/nfl-team-yards-2026.json'
+  pull_request:
+    paths: *model_paths
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run retained data, forecast and grading regressions
+        run: node --test test/independent-nfl-position-input.test.cjs test/independent-nfl-prop-trial.test.cjs
+      - name: Reconcile public weekly positions
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -eu
+          curl -fLsS --retry 2 --max-time 60 https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2026.csv -o "$RUNNER_TEMP/weekly.csv"
+          archive=0026b5503334d22d9e314bd047b02fbc127f57cdb1721c247cc65d592070e626
+          out="$RUNNER_TEMP/positions.json"
+          python3 scripts/build-independent-nfl-positions.py "$RUNNER_TEMP/weekly.csv" "research/pickfinder-public-nfl-v1/season/$archive.json" "$out"
+          sha256sum "$out"
+          if test -f research/independent-native/nfl-weekly-positions-2026.json; then
+            cmp "$out" research/independent-native/nfl-weekly-positions-2026.json
+          fi
+      - name: Verify reconciled team totals
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -eu
+          curl -fLsS --retry 2 --max-time 60 https://github.com/nflverse/nflverse-data/releases/download/stats_team/stats_team_week_2026.csv -o "$RUNNER_TEMP/teams.csv"
+          archive=0026b5503334d22d9e314bd047b02fbc127f57cdb1721c247cc65d592070e626
+          out="$RUNNER_TEMP/team-yards.json"
+          python3 scripts/build-independent-nfl-team-yards.py "$RUNNER_TEMP/teams.csv" "research/pickfinder-public-nfl-v1/season/$archive.json" "$out"
+          sha256sum "$out"
+          cmp "$out" research/independent-native/nfl-team-yards-2026.json

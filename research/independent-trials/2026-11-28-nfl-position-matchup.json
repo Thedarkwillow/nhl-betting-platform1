@@ -1,0 +1,16 @@
+{
+  "revision": "nfl_position_opportunity_matchup_v1",
+  "clock": "2026-11-29T06:05:10.017Z",
+  "sha256": "ebe99c09c3fa9a773904c502775a5ae078d455882faeba5acb5d8edc10b20f16",
+  "source": "user_observed_independent_supplement",
+  "offers": 22,
+  "projections": 15,
+  "games": 9,
+  "positionGroups": {
+    "passing": 6,
+    "rushing": 5,
+    "receiving": 4
+  },
+  "metric": "Paired absolute yardage error, by market; deduplicate alternate thresholds per player/game/market. Recorded opportunities only.",
+  "modelApproved": false
+}

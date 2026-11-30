@@ -1,6 +1,6 @@
 {
   "kind": "public_nba_alternate_history_audit_v1",
-  "generatedAt": "2026-11-29T21:31:16.154987+00:00",
+  "generatedAt": "2026-11-30T10:42:38.889556+00:00",
   "seasons": {
     "2024": {
       "url": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_game_logs/player_game_logs_2024.parquet",
@@ -66,8 +66,8 @@
     "pickfinderIdentityVerified": false
   },
   "nflNativeCrosswalk": {
-    "matchedEvents": 2,
-    "candidateRows": 230,
+    "matchedEvents": 1,
+    "candidateRows": 114,
     "pickfinderIdentityVerified": false
   },
   "modelEvaluation": {
@@ -2360,7 +2360,7 @@
   },
   "prospectiveBridge": {
     "kind": "nba_mirror_prospective_bridge_v1",
-    "generatedAt": "2026-11-29T21:30:20.772Z",
+    "generatedAt": "2026-11-30T10:41:43.126Z",
     "reviewedCrosswalkRows": 0,
     "explicitCrosswalkRows": 0,
     "reviewedReceiptScopes": 0,

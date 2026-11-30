@@ -84,14 +84,27 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
   sourceRequests:0,paidRequests:0,rawRowsPublished:0,completeAppBoardVerified:false,appAvailabilityVerified:false};
  if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||
    (isScheduled&&!schedule.sameWindow)||(!isScheduled&&!isManual))return {...result,status:"outside_original_trigger"};
+ const {hour,date}=dayClock(stamp(started)),slot=schedule.slot??hour;
+ const done=["morning",date,slot,"underdog-native","scheduled","complete-counts.json"].join("/");
+ let scheduledArchive=null;
+ if(isScheduled){
+  scheduledArchive=archiveFactory(env);
+  const saved=await scheduledArchive.read(done,{missingOk:true});
+  if(saved&&env.GITHUB_EVENT_SCHEDULE?.startsWith("27 ")){
+   const x=JSON.parse(saved);
+   if(x.kind==="underdog_scheduled_slot_complete_v1"&&x.date===date&&x.slot===slot&&
+      sameSlot(x.at,date,slot)&&Number.isSafeInteger(x.groups)&&x.groups>0)
+    return {...result,date,slot,status:"scheduled_slot_already_archived",previouslyArchivedGroups:x.groups,scheduledCaptureVerified:false};
+   throw Error("native_completion_marker_unverified");
+  }
+ }
  const snapshot=await readSource(client,clock);
  const {at,sourceDigest,httpDate,decoded}=snapshot;
- const {hour,date}=dayClock(stamp(started)),slot=schedule.slot??hour;
  const inSlot=["06","09"].includes(slot)&&sameSlot(at,date,slot);
  let identity=[];try{identity=context(at);}catch{}
  const groups=[];
- let archive=null;
- if(inSlot)try{archive=archiveFactory(env);}catch{}
+ let archive=scheduledArchive;
+ if(inSlot&&!archive)try{archive=archiveFactory(env);}catch{}
  for(const [sport,rows] of Object.entries(decoded.groups)){
   const {resolved,...summary}=rosterJoin(sport,rows,identity,at);
   const nativeOfferShapes={};
@@ -115,9 +128,13 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
    groups.push({...base,archiveDigest,archiveReadbackVerified:inTime});
   }catch{groups.push({...base,archiveReadbackVerified:false});}
  }
+ const complete=isScheduled&&inSlot&&sameSlot(clock(),date,slot)&&groups.length>0&&groups.every(g=>g.archiveReadbackVerified);
+ if(complete&&!await archive.read(done,{missingOk:true}))await immutable(archive,done,Buffer.from(JSON.stringify({
+  kind:"underdog_scheduled_slot_complete_v1",date,slot,at,groups:groups.length
+ })+"\n"));
  return {...result,status:groups.length?"live_original_source_lines_observed":"no_accepted_lines",
   sourceRequests:1,at,httpDate,sourceDigest,date,slot:inSlot?slot:null,
-  scheduledCaptureVerified:isScheduled&&inSlot&&groups.length>0&&groups.every(g=>g.archiveReadbackVerified),
+  scheduledCaptureVerified:complete,
   sourceRows:decoded.sourceRows,excluded:decoded.skipped,groups};
 }
 if(require.main===module)(async()=>{

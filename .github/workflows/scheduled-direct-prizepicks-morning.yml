@@ -6,14 +6,19 @@ on:
     branches: [main]
     paths: ['.github/workflows/scheduled-direct-prizepicks-morning.yml','scripts/scheduled-direct-prizepicks-morning.cjs','test/workflow-failure-repair.test.cjs']
   schedule:
-    - cron: '3 6 * * *'
-      timezone: America/Los_Angeles
-    - cron: '13 6 * * *'
-      timezone: America/Los_Angeles
-    - cron: '3 9 * * *'
-      timezone: America/Los_Angeles
-    - cron: '13 9 * * *'
-      timezone: America/Los_Angeles
+    # UTC triggers for both Pacific offsets. The collector ignores the inactive offset.
+    - cron: '3 13 * * *'
+    - cron: '3 14 * * *'
+    - cron: '3 16 * * *'
+    - cron: '3 17 * * *'
+    - cron: '13 13 * * *'
+    - cron: '13 14 * * *'
+    - cron: '13 16 * * *'
+    - cron: '13 17 * * *'
+    - cron: '33 13 * * *'
+    - cron: '33 14 * * *'
+    - cron: '33 16 * * *'
+    - cron: '33 17 * * *'
 permissions:
   contents: read
 concurrency:

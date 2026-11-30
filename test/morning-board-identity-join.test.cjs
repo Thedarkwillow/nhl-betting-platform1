@@ -65,6 +65,7 @@ test("manual source and scheduled archived source stay separate and no rows leak
  a.equal(pm.scheduledCaptureVerified,false);
  a.equal(pm.groups[0].archiveReadbackVerified,true);
  a.equal((await run({...env,GITHUB_EVENT_SCHEDULE:"7 9 * * *"},args)).status,"outside_original_trigger");
+ a.equal((await run({...env,GITHUB_EVENT_SCHEDULE:"27 6 * * *"},args)).status,"scheduled_slot_already_archived");
  a.equal(calls,2);
  const data=stage([{id:"40",data:ran},{id:"41",data:pm}]);
  a.equal(data.runs[0].scheduledArchive,true);a.equal(data.runs[1].scheduledArchive,false);

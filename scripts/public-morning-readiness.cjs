@@ -6,7 +6,18 @@ function dayClock(now){
  const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"}).formatToParts(new Date(now)).map(x=>[x.type,x.value]));
  return {date:p.year+"-"+p.month+"-"+p.day,hour:p.hour};
 }
-const cronHour=s=>/^7 (6|9) \* \* \*$/.exec(s)?.[1].padStart(2,"0")??null;
+// Each UTC entry has a winter and summer counterpart. Compare the actual
+// Pacific hour of the scheduled UTC instant, not just the runner start hour.
+function morningCronSlot(cron,now,minutes){
+ const m=/^(\d{1,2}) (6|9|13|14|16|17) \* \* \*$/.exec(cron??"");
+ if(!m||!minutes.includes(Number(m[1]))||!Number.isFinite(now))return null;
+ const hour=Number(m[2]);
+ if(hour===6||hour===9)return m[2].padStart(2,"0"); // Historical receipts.
+ const then=new Date(now);then.setUTCHours(hour,Number(m[1]),0,0);
+ if(then.getTime()>now)return null;
+ const slot=dayClock(then.getTime()),actual=dayClock(now);
+ return ["06","09"].includes(slot.hour)&&slot.date===actual.date?slot.hour:null;
+}
 function crosswalk(schedule,events,now){
  const out={nhlUpcoming:0,providerEvents:events.length,matched:[],noProviderMatch:0,ambiguous:0};
  const games=schedule.gameWeek.flatMap(d=>d.games??[]).filter(g=>Number.isSafeInteger(g.id)&&time(g.startTimeUTC)>now&&time(g.startTimeUTC)<=now+7*86400000);
@@ -73,7 +84,7 @@ function boardReadiness(results,now,{r2Readback=false}={}){
    reserve,resetAt:quotaVerified?x.quota.resetAt:null,sportStatus,blockers,originalOffersArchived:0,ready:false};
  });
 }
-function boardClock(now,{event,cron}){ const p=dayClock(now);const slot=event==="schedule"?cronHour(cron):null;
+function boardClock(now,{event,cron}){ const p=dayClock(now);const slot=event==="schedule"?morningCronSlot(cron,now,[7,27]):null;
  return {...p,slot,sameWindow:slot!==null&&slot===p.hour,
   status:event!=="schedule"?"preflight_not_a_slot":slot===p.hour?"started_in_slot":"late_or_unknown_slot"};
 }
@@ -96,4 +107,4 @@ async function main(){
  if(jobs.slice(0,2).some(x=>x.status==="unexpected_nonzero_charge"))process.exitCode=1;
 }
 if(require.main===module)main().catch(()=>{console.error("Public morning preflight failed");process.exitCode=1;});
-module.exports={crosswalk,discovery,boardReadiness,boardClock,dayClock};
+module.exports={crosswalk,discovery,boardReadiness,boardClock,dayClock,morningCronSlot};

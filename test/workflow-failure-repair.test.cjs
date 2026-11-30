@@ -60,3 +60,13 @@ t("concurrent NFL card writes keep the remote winner instead of forcing stale da
   a.equal(git(two,"show","origin/main:"+f).trim(),"new winner");
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
+t("UTC schedules handle both Pacific offsets, reject the inactive offset and cannot borrow another slot",async()=>{
+ const {morningCronSlot}=require("../scripts/public-morning-readiness.cjs"),clock=s=>Date.parse(s);
+ a.equal(morningCronSlot("3 17 * * *",clock("2026-11-30T17:04:00Z"),[3]),"09");
+ a.equal(morningCronSlot("3 16 * * *",clock("2026-11-30T17:04:00Z"),[3]),null);
+ a.equal(morningCronSlot("3 16 * * *",clock("2026-07-01T16:04:00Z"),[3]),"09");
+ a.equal(morningCronSlot("3 17 * * *",clock("2026-07-01T17:04:00Z"),[3]),null);
+ const r=await run({...env,GITHUB_EVENT_SCHEDULE:"3 16 * * *"},{clock:()=>fixed,
+  make:()=>{throw Error("should not open storage for the inactive offset");}});
+ a.equal(r.status,"outside_original_scheduled_window");
+});

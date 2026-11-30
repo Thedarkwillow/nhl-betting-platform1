@@ -1,6 +1,6 @@
 "use strict";
 const {archiveFrom,sha}=require("./morning-board-identity-join.cjs");
-const {dayClock}=require("./public-morning-readiness.cjs");
+const {dayClock,morningCronSlot}=require("./public-morning-readiness.cjs");
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
 const {build}=require("./report-nfl-live-prop-readiness.cjs");
 const {KIND}=require("../src/nfl-point-in-time-readiness-v1.cjs");
@@ -24,7 +24,7 @@ async function audit(a,now=new Date().toISOString()){
   const d=JSON.parse(raw);
   if(r.kind!=="scheduled_direct_partner_scope_receipt_v1"||r.date!==date||r.slot!==slot||r.sport!=="NFL"||
     d.kind!=="original_partner_projection_snapshot_v1"||d.sport!=="NFL"||d.source!=="partner-api.prizepicks.com"||
-    !/^\d+$/.test(r.runId??"")||d.schedule?.runId!==r.runId||d.schedule?.cron!==r.cron||!new RegExp("^(3|13) "+Number(slot)+" \\* \\* \\*$").test(r.cron??"")||
+    !/^\d+$/.test(r.runId??"")||d.schedule?.runId!==r.runId||d.schedule?.cron!==r.cron||morningCronSlot(r.cron,dt(r.observedAt),[3,13,33])!==slot||
     d.observedAt!==r.observedAt||!sameSlot(r.observedAt,date,slot)||!sameSlot(r.readbackAt,date,slot)||
     !(dt(r.observedAt)<=dt(r.readbackAt)&&dt(r.readbackAt)<=cut)||
     !Array.isArray(d.rows)||d.rows.length!==r.count||r.count<1000)return {slot,status:"receipt_unverified"};

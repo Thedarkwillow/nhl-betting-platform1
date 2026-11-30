@@ -122,7 +122,7 @@ async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeagu
  }
  if(!manual){
   if(!sameSlot(clock(),date,slot))throw Error("closed_slot");
-  const claims=await Promise.all([3,13].map(min=>get(a,prefix+"/partner-prizepicks/"+sport+"-"+min+"-claim.json")));
+  const claims=await Promise.all([3,13,33].map(min=>get(a,prefix+"/partner-prizepicks/"+sport+"-"+min+"-claim.json")));
   if(claims.some(Boolean))throw Error("scheduled_partner_archive_pending");
  }
  const le=LEAGUES.find(x=>x.sport===sport)??{sport:"NBA",leagueId:7,minimumRows:1};

@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/native-underdog-morning-identity.yml'
       - 'scripts/underdog-native-morning.cjs'
+      - 'scripts/public-morning-readiness.cjs'
       - 'src/underdog-original-market-scope.cjs'
       - 'scripts/morning-board-identity-join.cjs'
       - 'test/morning-board-identity-join.test.cjs'
@@ -12,10 +13,15 @@ on:
     paths: ['.github/workflows/native-underdog-morning-identity.yml','scripts/underdog-native-morning.cjs','src/underdog-original-market-scope.cjs']
   workflow_dispatch:
   schedule:
-    - cron: '7 6 * * *'
-      timezone: America/Los_Angeles
-    - cron: '7 9 * * *'
-      timezone: America/Los_Angeles
+    # UTC triggers for both Pacific offsets. The collector ignores the inactive offset.
+    - cron: '7 13 * * *'
+    - cron: '7 14 * * *'
+    - cron: '7 16 * * *'
+    - cron: '7 17 * * *'
+    - cron: '27 13 * * *'
+    - cron: '27 14 * * *'
+    - cron: '27 16 * * *'
+    - cron: '27 17 * * *'
 permissions:
   contents: read
 concurrency:

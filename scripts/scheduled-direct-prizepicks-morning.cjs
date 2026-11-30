@@ -1,6 +1,6 @@
 "use strict";
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
-const {dayClock}=require("./public-morning-readiness.cjs");
+const {dayClock,morningCronSlot}=require("./public-morning-readiness.cjs");
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const {LEAGUES,fetchLeague}=require("./collect-live-partner-nhl-nfl.cjs");
 const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
@@ -8,7 +8,7 @@ const encode=x=>Buffer.from(JSON.stringify(x)+"\n");
 const leagues=[...LEAGUES,{sport:"NBA",leagueId:7,minimumRows:1}];
 async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull=fetchLeague}={}){
  const at=clock(),{date}=dayClock(Date.parse(at)),cron=env.GITHUB_EVENT_SCHEDULE,
-  slot=/^(3|13) (6|9) \* \* \*$/.exec(cron??"")?.[2].padStart(2,"0");
+  slot=morningCronSlot(cron,Date.parse(at),[3,13,33]);
  const within=()=>sameSlot(clock(),date,slot);
  const summary={kind:"scheduled_direct_prizepicks_partner_morning_v1",date,slot:slot??null,cron:slot?cron:null,
   startedAt:at,trigger:env.GITHUB_EVENT_NAME,paidRequests:0,rawRowsPublished:0,completeAppBoardVerified:false,scopes:[]};
@@ -47,13 +47,13 @@ async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull
     observedAt:x.receivedAt,readbackAt,count:x.rows.length,sha256};
    await immutable(a,receiptKey,encode(r));
    return {...r,status:"verified_scheduled_partner_readback",scheduledCaptureVerified:true};
-  }catch{return fail("source_or_archive_unverified");}
+  }catch(e){return fail(/partner endpoint HTTP 429/.test(e?.message??"")?"direct_partner_rate_limited":"source_or_archive_unverified");}
  };
- const scopes=await Promise.all(leagues.map(scope));
+ const scopes=[];for(const l of leagues)scopes.push(await scope(l));
  return {...summary,scopes,status:scopes.every(x=>x.scheduledCaptureVerified)?"scheduled_partner_scopes_verified":"scheduled_partner_scopes_incomplete"};
 }
 if(require.main===module)run(process.env).then(x=>{
  console.log(JSON.stringify(x));
- if(x.status!=="scheduled_partner_scopes_verified")process.exitCode=1;
+ if(x.status==="scheduled_partner_scopes_incomplete")process.exitCode=1;
 }).catch(()=>{console.error(JSON.stringify({status:"archive_unavailable",paidRequests:0,rawRowsPublished:0}));process.exitCode=1;});
 module.exports={run};

@@ -7,20 +7,41 @@ on:
   schedule:
     - cron: '5 7,10,16 * * *'
       timezone: America/Los_Angeles
+  pull_request:
+    paths: &date_scope
+      - '.github/workflows/private-cached-roadmap-audit.yml'
+      - 'test/cached-roadmap-slate-date.test.cjs'
   push:
     branches: [main]
-    paths: ['.github/workflows/private-cached-roadmap-audit.yml']
+    paths: *date_scope
 permissions:
   contents: read
 concurrency:
   group: private-cached-roadmap-audit
   cancel-in-progress: false
 jobs:
+  slate-date-check:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test test/cached-roadmap-slate-date.test.cjs
   cached-audit:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - name: Pin the Pacific slate date for this run
+        id: slate
+        shell: bash
+        run: |
+          set -euo pipefail
+          day="$(TZ=America/Los_Angeles date -d yesterday +%F)"
+          [[ "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          printf 'day=%s\n' "$day" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: Thedarkwillow/nhl-betting-platform
@@ -32,6 +53,8 @@ jobs:
           node-version: '22'
       - name: Generate private historical research comparisons without provider calls
         shell: bash
+        env:
+          SLATE_DATE: ${{ steps.slate.outputs.day }}
         run: |
           set -euo pipefail
           umask 077
@@ -40,8 +63,7 @@ jobs:
           export AUDITED_COMMIT="$(git rev-parse HEAD)"
           if ! node --test test/nfl-unresolved-appearances.test.cjs test/nfl-market-specific-matchup-v2.test.cjs test/lineup-reference-payout-bounds.test.cjs test/nhl-lineup-format-grading.test.cjs test/roadmap-calibration-format-coverage.test.cjs >"$log" 2>&1; then grep -E "^not ok|^# (tests|pass|fail)" "$log"; exit 1; fi
           grep -E "^# (tests|pass|fail)" "$log"
-          day="$(TZ=America/Los_Angeles date -d yesterday +%F)"
-          if ! node scripts/audit-nfl-unresolved-appearances.cjs "$day" >"$log" 2>&1; then echo "::error::Unresolved appearance audit failed; no new claim."; exit 1; fi
+          if ! node scripts/audit-nfl-unresolved-appearances.cjs "$SLATE_DATE" >"$log" 2>&1; then echo "::error::Unresolved appearance audit failed; no new claim."; exit 1; fi
           cat "$log"
           if ! node scripts/backtest-nfl-market-specific-matchup-v2.cjs >"$log" 2>&1; then echo "::error::NFL combo model research failed."; exit 1; fi
           for report in scripts/report-nhl-standard-forward-improvement.cjs scripts/report-nfl-independent-forward.cjs scripts/report-nhl-pregame-close-research.cjs; do
@@ -69,13 +91,14 @@ jobs:
           echo 'PASS: private comparison report built from cached official histories.'
       - name: Archive aggregate comparison privately; do not overwrite grading outputs
         shell: bash
+        env:
+          SLATE_DATE: ${{ steps.slate.outputs.day }}
         run: |
           set -euo pipefail
           log="$(mktemp)"; trap 'rm -f "$log"' EXIT
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          day="$(TZ=America/Los_Angeles date -d yesterday +%F)"
-          git add -f outputs/health/cached-roadmap-comparison-latest.json "outputs/nfl/backtests/unresolved-appearance-$day.json" outputs/nfl/backtests/market-specific-matchup-v2-latest.json
+          git add -f outputs/health/cached-roadmap-comparison-latest.json "outputs/nfl/backtests/unresolved-appearance-$SLATE_DATE.json" outputs/nfl/backtests/market-specific-matchup-v2-latest.json
           git diff --cached --quiet && exit 0
           git commit -m 'audit: archive cached NHL NFL roadmap comparisons privately' >"$log" 2>&1
           # Restore other modified generated files before rebasing, preserve unrelated source work.
@@ -88,7 +111,7 @@ jobs:
           done
           exit 1
   source-status:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'main'
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     permissions:

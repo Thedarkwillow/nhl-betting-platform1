@@ -1,0 +1,303 @@
+{
+  "kind": "public_original_daily_grade_v1",
+  "slateDate": "2026-11-29",
+  "generatedAt": "2026-11-30T23:33:20.848Z",
+  "nhl": {
+    "status": "official_final_slate_graded",
+    "scheduledGames": 2,
+    "finalGames": 2,
+    "officialPlayerRows": 80,
+    "statsFetchedAt": "2026-11-30T23:22:45.166Z",
+    "ledgerBuiltAt": "2026-11-30T23:25:01.603Z",
+    "all": {
+      "registered": 38,
+      "correct": 20,
+      "incorrect": 18,
+      "push": 0,
+      "pending": 0,
+      "decided": 38,
+      "hitRate": 0.5263157894736842,
+      "alwaysHigher": 0.5263157894736842,
+      "alwaysLower": 0.47368421052631576,
+      "distinctGradedGames": 2
+    },
+    "byTier": {
+      "Standard": {
+        "registered": 4,
+        "correct": 3,
+        "incorrect": 1,
+        "push": 0,
+        "pending": 0,
+        "decided": 4,
+        "hitRate": 0.75,
+        "alwaysHigher": 0.75,
+        "alwaysLower": 0.25,
+        "distinctGradedGames": 2
+      },
+      "Goblin": {
+        "registered": 24,
+        "correct": 12,
+        "incorrect": 12,
+        "push": 0,
+        "pending": 0,
+        "decided": 24,
+        "hitRate": 0.5,
+        "alwaysHigher": 0.5,
+        "alwaysLower": 0.5,
+        "distinctGradedGames": 2
+      },
+      "Demon": {
+        "registered": 10,
+        "correct": 5,
+        "incorrect": 5,
+        "push": 0,
+        "pending": 0,
+        "decided": 10,
+        "hitRate": 0.5,
+        "alwaysHigher": 0.5,
+        "alwaysLower": 0.5,
+        "distinctGradedGames": 2
+      }
+    },
+    "standardByMarket": {
+      "assists": {
+        "registered": 3,
+        "correct": 2,
+        "incorrect": 1,
+        "push": 0,
+        "pending": 0,
+        "decided": 3,
+        "hitRate": 0.6666666666666666,
+        "alwaysHigher": 0.6666666666666666,
+        "alwaysLower": 0.3333333333333333,
+        "distinctGradedGames": 2
+      },
+      "points": {
+        "registered": 1,
+        "correct": 1,
+        "incorrect": 0,
+        "push": 0,
+        "pending": 0,
+        "decided": 1,
+        "hitRate": 1,
+        "alwaysHigher": 1,
+        "alwaysLower": 0,
+        "distinctGradedGames": 1
+      }
+    },
+    "gamesWithOriginalSelections": 2,
+    "officialBoxscoreAppearanceAudit": {
+      "originallyPending": 0,
+      "absentFromOfficialFinalPlayerRows": 0,
+      "playerPresentButMarketUnresolved": 0,
+      "source": "Same-game NHL final official player ID, never same-name guess",
+      "confirmedDnp": 0,
+      "confirmedPlatformVoids": 0,
+      "automaticGradeChanges": 0,
+      "playerIdentityExposed": false,
+      "originalSelectionsImmutable": true,
+      "absentRowNotProofOfPlatformVoid": true,
+      "requiresIndependentRosterAndSettlementProof": true
+    }
+  },
+  "nfl": {
+    "status": "archived_official_stat_outcomes_only",
+    "scheduledGames": 10,
+    "finalGames": 0,
+    "registered": 257,
+    "decided": 0,
+    "correct": 0,
+    "incorrect": 0,
+    "push": 0,
+    "unresolvedPerSlate": 257,
+    "unresolvedByReason": {
+      "pending_official_final": 257
+    },
+    "hitRate": null,
+    "alwaysHigher": null,
+    "alwaysLower": null,
+    "firstDistinctThreshold": {
+      "registered": 168,
+      "decided": 0,
+      "correct": 0,
+      "incorrect": 0,
+      "push": 0,
+      "unresolvedPerSlate": 168,
+      "unresolvedByReason": {
+        "pending_official_final": 168
+      },
+      "hitRate": null,
+      "alwaysHigher": null,
+      "alwaysLower": null
+    },
+    "firstPlayerGameMarket": {
+      "registered": 146,
+      "decided": 0,
+      "correct": 0,
+      "incorrect": 0,
+      "push": 0,
+      "unresolvedPerSlate": 146,
+      "unresolvedByReason": {
+        "pending_official_final": 146
+      },
+      "hitRate": null,
+      "alwaysHigher": null,
+      "alwaysLower": null
+    },
+    "distinctByMarket": {
+      "pass_rush_yards": {
+        "registered": 14,
+        "decided": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "push": 0,
+        "unresolvedPerSlate": 14,
+        "unresolvedByReason": {
+          "pending_official_final": 14
+        },
+        "hitRate": null,
+        "alwaysHigher": null,
+        "alwaysLower": null
+      },
+      "passing_attempts": {
+        "registered": 12,
+        "decided": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "push": 0,
+        "unresolvedPerSlate": 12,
+        "unresolvedByReason": {
+          "pending_official_final": 12
+        },
+        "hitRate": null,
+        "alwaysHigher": null,
+        "alwaysLower": null
+      },
+      "passing_completions": {
+        "registered": 8,
+        "decided": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "push": 0,
+        "unresolvedPerSlate": 8,
+        "unresolvedByReason": {
+          "pending_official_final": 8
+        },
+        "hitRate": null,
+        "alwaysHigher": null,
+        "alwaysLower": null
+      },
+      "passing_touchdowns": {
+        "registered": 2,
+        "decided": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "push": 0,
+        "unresolvedPerSlate": 2,
+        "unresolvedByReason": {
+          "pending_official_final": 2
+        },
+        "hitRate": null,
+        "alwaysHigher": null,
+        "alwaysLower": null
+      },
+      "passing_yards": {
+        "registered": 5,
+        "decided": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "push": 0,
+        "unresolvedPerSlate": 5,
+        "unresolvedByReason": {
+          "pending_official_final": 5
+        },
+        "hitRate": null,
+        "alwaysHigher": null,
+        "alwaysLower": null
+      },
+      "receiving_yards": {
+        "registered": 66,
+        "decided": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "push": 0,
+        "unresolvedPerSlate": 66,
+        "unresolvedByReason": {
+          "pending_official_final": 66
+        },
+        "hitRate": null,
+        "alwaysHigher": null,
+        "alwaysLower": null
+      },
+      "receptions": {
+        "registered": 15,
+        "decided": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "push": 0,
+        "unresolvedPerSlate": 15,
+        "unresolvedByReason": {
+          "pending_official_final": 15
+        },
+        "hitRate": null,
+        "alwaysHigher": null,
+        "alwaysLower": null
+      },
+      "rush_receive_yards": {
+        "registered": 6,
+        "decided": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "push": 0,
+        "unresolvedPerSlate": 6,
+        "unresolvedByReason": {
+          "pending_official_final": 6
+        },
+        "hitRate": null,
+        "alwaysHigher": null,
+        "alwaysLower": null
+      },
+      "rushing_attempts": {
+        "registered": 17,
+        "decided": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "push": 0,
+        "unresolvedPerSlate": 17,
+        "unresolvedByReason": {
+          "pending_official_final": 17
+        },
+        "hitRate": null,
+        "alwaysHigher": null,
+        "alwaysLower": null
+      },
+      "rushing_yards": {
+        "registered": 23,
+        "decided": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "push": 0,
+        "unresolvedPerSlate": 23,
+        "unresolvedByReason": {
+          "pending_official_final": 23
+        },
+        "hitRate": null,
+        "alwaysHigher": null,
+        "alwaysLower": null
+      }
+    },
+    "originalIdsReconciled": true,
+    "sourceReportGeneratedAt": "2026-11-29T19:35:28.539Z",
+    "appearanceReconciliation": {
+      "status": "awaiting_exact_id_evidence",
+      "sourceGradeReconciled": false,
+      "originalUnresolved": 257,
+      "gradeChanged": 0,
+      "platformVoidsAuthenticated": false
+    }
+  },
+  "platformSettlementVerified": false,
+  "payoutROI": null,
+  "modelPromoted": false,
+  "rawPropRowsExposed": 0
+}

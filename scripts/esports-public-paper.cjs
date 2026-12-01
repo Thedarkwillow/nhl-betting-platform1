@@ -146,7 +146,10 @@ function priorDate(date,i){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.ge
 const slots=["06","09","12","16"];
 async function run(a,{clock=now,env=process.env,mode="grade"}={}){
  const t=clock(),{date,hour}=dayClock(dt(t)),offers=await inputs(a,"offers",clock),history=await inputs(a,"maps",clock);
- const bridge=await require("./esports-paper-input-bridge.cjs").bridge(a,{clock,env,date,slot:hour,mode});
+ const minuteNow=Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",minute:"2-digit"}).format(new Date(t)));
+ const bridgeMode=mode==="freeze"&&slots.includes(hour)&&minuteNow>=35&&minuteNow<=49&&env.GITHUB_EVENT_NAME==="schedule"&&
+   env.GITHUB_RUN_ATTEMPT==="1"&&env.GITHUB_REF==="refs/heads/main"?"freeze":"grade";
+ const bridge=await require("./esports-paper-input-bridge.cjs").bridge(a,{clock,env,date,slot:hour,mode:bridgeMode});
  const maps=mapRows([...history.packets,...bridge.mapPackets]),originals=offerRows([...offers.packets,...bridge.packets]),frames=[],invalid=[],previous=[];
  for(let i=0;i<14;i++)for(const slot of slots){
   const d=priorDate(date,i);

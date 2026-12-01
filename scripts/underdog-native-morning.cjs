@@ -120,8 +120,8 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
   const key=["morning",date,slot,"underdog-native",isScheduled?"scheduled":"manual",sport+"-"+sha(b)+".json"].join("/");
   try{const archiveDigest=await immutable(archive,key,b),readbackAt=clock();
    const inTime=sameSlot(readbackAt,date,slot);
-   if(isScheduled&&inTime&&approvedSports.has(sport)){
-    const receipt=Buffer.from(JSON.stringify({kind:"underdog_scheduled_paper_input_v1",date,slot,sport,
+   if(isScheduled&&inTime&&(approvedSports.has(sport)||["CS2","VALORANT","DOTA2","LOL","COD"].includes(sport))){
+    const receipt=Buffer.from(JSON.stringify({kind:approvedSports.has(sport)?"underdog_scheduled_paper_input_v1":"underdog_scheduled_esports_observation_v1",date,slot,sport,
      at,readbackAt,archiveDigest,sourceDigest,rows:rows.length})+"\n");
     await immutable(archive,key.replace(/\/[^/]+$/,"/"+sport+"-receipt.json"),receipt);
    }

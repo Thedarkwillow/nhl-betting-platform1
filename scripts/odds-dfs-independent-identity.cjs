@@ -30,43 +30,58 @@ function nbaHistoryIndex(root,at){
  }return m;
 }
 async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().toISOString()}={}){
- const result={events:[],requests:0,failures:0,sourceProofs:[]},cache=new Map(),MAX=100;
- async function get(url){if(cache.has(url))return cache.get(url);if(result.requests>=MAX)return null;result.requests++;let out=null;try{const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{accept:"application/json"}});if(!r.ok)throw Error("http");const b=Buffer.from(await r.arrayBuffer());if(b.length>20e6)throw Error("size");out={data:JSON.parse(b),at:clock(),sha256:sha(b),url};result.sourceProofs.push({at:out.at,sha256:out.sha256,url});}catch{result.failures++;}cache.set(url,out);return out;}
+ const result={events:[],requests:0,failures:0,sourceProofs:[],failureKinds:{},byStage:{}},cache=new Map(),MAX=100,denied=new Set();
+ const tally=(key)=>result.byStage[key]=(result.byStage[key]??0)+1;
+ async function get(url){if(cache.has(url))return cache.get(url);const host=new URL(url).hostname;if(result.requests>=MAX||denied.has(host))return null;result.requests++;let out=null;try{const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{accept:"application/json"}});if(!r.ok){if([401,403,429].includes(r.status))denied.add(host);throw Error("http_"+r.status);}const b=Buffer.from(await r.arrayBuffer());if(b.length>20e6)throw Error("size");out={data:JSON.parse(b),at:clock(),sha256:sha(b),url};result.sourceProofs.push({at:out.at,sha256:out.sha256,url});}catch(e){result.failures++;const k=host+":"+(/^http_\d+$/.test(e.message)?e.message:e.name==="TimeoutError"?"timeout":"transport_or_schema");result.failureKinds[k]=(result.failureKinds[k]??0)+1;}cache.set(url,out);return out;}
  const now=clock(),future=documents.filter(d=>dt(d.event.commence_time)>dt(now)+900000);
- const schedule=await get("https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json");
- const nbaGames=officialNBA(schedule?.data);
+ const schedule=await get("https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json");
+ const nbaGames=officialNBA(schedule?.data).map(g=>({...g,proof:schedule.sha256}));
  const eastern=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
  const days=[...new Set(future.flatMap(d=>[new Date(dt(d.event.commence_time)).toISOString().slice(0,10),eastern.format(new Date(dt(d.event.commence_time)))]))];
  const nhlGames=new Map(),espn=new Map();
+ // Reuse only digest-verified independent official NHL native-fact packets. Their historic directory name is not source authority.
+ const nhlArchived=[];const dir=path.join(root,"research/pickfinder-public-identity-v1/native-facts");
+ try{for(const file of fs.readdirSync(dir)){if(!/^[a-f0-9]{64}\.json$/.test(file))continue;const bytes=fs.readFileSync(path.join(dir,file));if(sha(bytes)!==file.slice(0,64))continue;const d=JSON.parse(bytes);if(d.kind!=="independent_public_sport_identity_facts_v1"||d.source!=="nhl:official"||d.sport!=="nhl"||!(dt(d.observedAt)<=dt(now)&&dt(now)-dt(d.observedAt)<=7*86400000))continue;for(const g of d.events??[])if(g.namespace==="nhl:official"&&g.status==="pre"&&!g.completed&&dt(g.startAt)>dt(now)+900000&&d.proofs?.some(p=>p.url?.startsWith("https://api-web.nhle.com/v1/schedule/")&&/^[a-f0-9]{64}$/.test(p.digest)&&dt(p.observedAt)<=dt(d.observedAt)))nhlArchived.push({g,d,digest:sha(bytes)});}}catch{tally("nhl_archive_unavailable");}
  for(const day of days){
   if(future.some(d=>d.sport==="NHL")){const q=await get("https://api-web.nhle.com/v1/schedule/"+day);if(q)try{for(const g of nhlEvents(q.data))if(g.status==="pre"&&!g.completed)nhlGames.set(g.eventId,{g,proof:q});}catch{}}
-  for(const [s,league] of [["NBA","basketball/nba"],["NFL","football/nfl"]])if(future.some(d=>d.sport===s)){const q=await get("https://site.api.espn.com/apis/site/v2/sports/"+league+"/scoreboard?dates="+day.replace(/-/g,"")+"&limit=100");if(q)try{for(const g of espnEvents(q.data,s.toLowerCase()))if(g.status==="pre"&&!g.completed)espn.set(s+":"+g.eventId,{g,proof:q});}catch{}}
+  for(const [s,league] of [["NBA","basketball/nba"],["NFL","football/nfl"],["NHL","hockey/nhl"]])if(future.some(d=>d.sport===s)){const q=await get("https://site.api.espn.com/apis/site/v2/sports/"+league+"/scoreboard?dates="+day.replace(/-/g,"")+"&limit=100");if(q)try{for(const g of espnEvents(q.data,s.toLowerCase()))if(g.status==="pre"&&!g.completed)espn.set(s+":"+g.eventId,{g,proof:q});}catch{}}
+ }
+ if(!nbaGames.length&&!denied.has("www.nba.com")&&future.some(d=>d.sport==="NBA")){
+  const day=eastern.format(new Date(dt(now)));try{const source=await require("./nba-official-preview-schedule.cjs").collect(day,now,client,clock);for(const g of source.games)nbaGames.push({id:String(g.gameId),startAt:g.startAt,teams:[{abbr:g.home,homeAway:"home"},{abbr:g.away,homeAway:"away"}],proof:g.sourceResponseSha256});tally("nba_preview_games_"+source.games.length);}catch{tally("nba_preview_unavailable");}
  }
  const year=new Date(dt(now)).getUTCFullYear();let nflDoc=null,nflDigest=null;try{const p=readDocs(root,[year],{allowMissing:true,notAfter:now}).at(-1);nflDoc=p?.doc??null;nflDigest=p?.digest??null;}catch{}
  let nbaIdx=new Map();try{nbaIdx=nbaHistoryIndex(root,now);}catch{result.failures++;}
  const relevant=(s,g)=>future.some(d=>d.sport===s&&close(d.event.commence_time,g.startAt)&&clubs(s,g.teams).some(t=>t.homeAway==="home"&&t.aliases.some(a=>norm(a)===norm(d.event.home_team)))&&clubs(s,g.teams).some(t=>t.homeAway==="away"&&t.aliases.some(a=>norm(a)===norm(d.event.away_team))));
- async function roster(s,g){
+ async function roster(s,g,week=null){
   const rows=[],proofs=[];
   for(const t of g.teams){
-   const league=s==="NBA"?"basketball/nba":"football/nfl",url=s==="NHL"?"https://api-web.nhle.com/v1/roster/"+t.abbr+"/current":"https://site.api.espn.com/apis/site/v2/sports/"+league+"/teams/"+t.id+"/roster";
+   const league=s==="NBA"?"basketball/nba":"football/nfl",url=s==="NHL"?"https://api-web.nhle.com/v1/roster/"+t.abbr+"/"+year+(year+1):"https://site.api.espn.com/apis/site/v2/sports/"+league+"/teams/"+t.id+"/roster";
    const q=await get(url);if(!q)continue;let rr;try{rr=s==="NHL"?nhlRoster(q.data,t):espnRoster(q.data,t);}catch{continue;}
    proofs.push(q.sha256);
    for(const p of rr){const team=code(s,p.team);let playerId=p.playerId;
     if(s==="NBA"){const ids=nbaIdx.get(JSON.stringify([norm(p.name),team]));if(ids?.size!==1)continue;const [id,games]=[...ids.entries()][0];if(games.size<2)continue;playerId=id;}
-    if(s==="NFL"){const rs=(nflDoc?.rosters??[]).filter(x=>String(x.espnId)===String(p.playerId)&&code(s,x.team)===team&&norm(x.name)===norm(p.name)&&/^00-\d{7}$/.test(x.gsisId??""));const ids=new Set(rs.map(x=>x.gsisId));if(ids.size!==1)continue;playerId=[...ids][0];}
+    if(s==="NFL"){const rs=(nflDoc?.rosters??[]).filter(x=>String(x.espnId)===String(p.playerId)&&x.week===week&&code(s,x.team)===team&&norm(x.name)===norm(p.name)&&/^00-\d{7}$/.test(x.gsisId??""));const ids=new Set(rs.map(x=>x.gsisId));if(ids.size!==1)continue;playerId=[...ids][0];}
     rows.push({playerId:String(playerId),name:p.name,team,position:p.position??null});
    }
   }
   return {rows:uniqueRoster(rows),proofs};
  }
- for(const {g,proof} of nhlGames.values())if(relevant("NHL",g)){
+ for(const {g,proof} of nhlGames.values())if(relevant("NHL",g)){tally("nhl_schedule_matches");
   const r=await roster("NHL",g),at=clock();if(r.rows.length&&dt(at)<dt(g.startAt)-900000)result.events.push({sport:"NHL",eventId:g.eventId,startAt:g.startAt,observedAt:at,teams:clubs("NHL",g.teams),roster:r.rows,identityProofs:[proof.sha256,...r.proofs]});
  }
  for(const [k,{g,proof}] of espn){
-  const s=k.split(":")[0];if(!relevant(s,g))continue;const pair=gamePair(s,g);let id,extra=[];
-  if(s==="NBA"){const candidates=nbaGames.filter(x=>samePair(gamePair(s,x),pair)&&close(x.startAt,g.startAt));if(candidates.length!==1)continue;id=candidates[0].id;extra=[schedule.sha256];}
-  else{const candidates=(nflDoc?.games??[]).filter(x=>x.completedScoreObserved===false&&samePair({home:code(s,x.home),away:code(s,x.away)},pair)&&close(x.startAt,g.startAt)&&String(x.espnEventId)===g.eventId);if(candidates.length!==1)continue;id=candidates[0].gameId;extra=nflDigest?[nflDigest]:[];}
-  const r=await roster(s,g),at=clock();if(r.rows.length&&dt(at)<dt(g.startAt)-900000)result.events.push({sport:s,eventId:String(id),startAt:g.startAt,observedAt:at,teams:clubs(s,g.teams),roster:r.rows,identityProofs:[proof.sha256,...extra,...r.proofs]});
+  const s=k.split(":")[0];if(s==="NHL"||!relevant(s,g))continue;const pair=gamePair(s,g);let id,extra=[],week=null;tally(s.toLowerCase()+"_espn_schedule_matches");
+  if(s==="NBA"){const candidates=nbaGames.filter(x=>samePair(gamePair(s,x),pair)&&close(x.startAt,g.startAt));if(candidates.length!==1){tally("nba_official_schedule_unmatched");continue;}id=candidates[0].id;extra=[candidates[0].proof];}
+  else{const candidates=(nflDoc?.games??[]).filter(x=>x.completedScoreObserved===false&&samePair({home:code(s,x.home),away:code(s,x.away)},pair)&&close(x.startAt,g.startAt)&&String(x.espnEventId)===g.eventId);if(candidates.length!==1){tally("nfl_schedule_unmatched");continue;}id=candidates[0].gameId;week=candidates[0].week;extra=nflDigest?[nflDigest]:[];}
+  const r=await roster(s,g,week),at=clock();if(s==="NFL"&&nflDigest){const rr=(nflDoc?.rosters??[]).filter(x=>x.week===week&&[pair.home,pair.away].includes(code(s,x.team))&&/^00-\d{7}$/.test(x.gsisId??"")&&x.name).map(x=>({playerId:x.gsisId,team:code(s,x.team),name:x.name,position:x.position??null}));r.rows=uniqueRoster([...r.rows,...rr]);}if(r.rows.length&&dt(at)<dt(g.startAt)-900000)result.events.push({sport:s,eventId:String(id),startAt:g.startAt,observedAt:at,teams:clubs(s,g.teams),roster:r.rows,identityProofs:[proof.sha256,...extra,...r.proofs]});
+ }
+ // For NHL use independently observed ESPN pregame schedule plus digest-verified earlier official schedule/roster facts.
+ for(const {g,proof} of espn.values())if(g.sport==="nhl"&&relevant("NHL",g)){
+  const pair=gamePair("NHL",g);
+  const matches=nhlArchived.filter(x=>samePair(gamePair("NHL",x.g),pair)&&close(x.g.startAt,g.startAt)).sort((a,b)=>dt(b.d.observedAt)-dt(a.d.observedAt));
+  if(new Set(matches.map(x=>x.g.eventId)).size!==1||result.events.some(x=>x.sport==="NHL"&&x.eventId===matches[0]?.g.eventId))continue;
+  const x=matches[0],r=x.d.roster.filter(p=>x.g.teams.some(t=>t.id===p.teamId&&t.abbr===p.team)&&x.d.proofs.some(q=>q.teamId===p.teamId&&q.url?.startsWith("https://api-web.nhle.com/v1/roster/"+p.teamId+"/")&&/^[a-f0-9]{64}$/.test(q.digest)&&dt(q.observedAt)<=dt(x.d.observedAt))).map(p=>({playerId:String(p.playerId),name:p.name,team:p.team,position:p.position}));
+  const at=clock();if(r.length&&dt(at)<Math.min(dt(g.startAt),dt(x.g.startAt))-900000){result.events.push({sport:"NHL",eventId:x.g.eventId,startAt:x.g.startAt,observedAt:at,teams:clubs("NHL",x.g.teams),roster:uniqueRoster(r),identityProofs:[proof.sha256,x.digest],rosterEvidenceAt:x.d.observedAt,positiveParticipationVerified:false});tally("nhl_archived_schedule_matches");}
  }
  return result;
 }

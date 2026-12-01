@@ -1,0 +1,89 @@
+"use strict";
+// Fixed, retrospective diagnostic on independently verified native final appearances.
+// Synthetic half-lines are generated from prior games, not historical sportsbook lines.
+// Archive-clock replay is reported separately; no claim of an untouched holdout.
+const {load,season}=require("./dfs-research-history.cjs");
+const {withSums}=require("./odds-dfs-model-input.cjs");
+const {mass,lineHistoryFeatures}=require("../src/morning-paper-calibration.cjs");
+const {scaleMass}=require("../src/morning-prop-market-history.cjs");
+const dt=Date.parse,key=(...x)=>JSON.stringify(x),mean=a=>a.reduce((n,v)=>n+v,0)/a.length;
+const clip=x=>Math.min(.9999,Math.max(.0001,x)),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const stages=["development","validation","evaluation"];
+function clean(rows,at){
+ const m=new Map(),bad=new Set();
+ for(const r of rows){
+  if(!["NBA","NHL","NFL"].includes(r.sport)||typeof r.market!=="string"||!r.playerId||!r.eventId||r.officialFinal!==true||!Number.isSafeInteger(r.value)||!(dt(r.startAt)<dt(r.availableAt)&&dt(r.availableAt)<=dt(at)))continue;
+  const k=key(r.sport,r.market,String(r.playerId),String(r.eventId)),old=m.get(k);
+  if(old&&(old.value!==r.value||dt(old.startAt)!==dt(r.startAt)||old.opponent&&r.opponent&&old.opponent!==r.opponent)){bad.add(k);continue;}
+  if(!old||dt(r.availableAt)<dt(old.availableAt))m.set(k,r);
+ }
+ return {rows:[...m].filter(([k])=>!bad.has(k)).map(([,r])=>r),conflicts:bad.size};
+}
+function batch(r){if(r.sport==="NFL"){const m=/^(\d{4})_(\d{1,2})_/.exec(String(r.eventId));if(!m)return null;return m[1]+"-W"+m[2].padStart(2,"0");}return new Date(dt(r.startAt)).toISOString().slice(0,10);}
+function bucket(r,active){const s=r.season??season(r.sport,r.startAt,r.eventId);return s>=active?"evaluation":s===active-1?"validation":"development";}
+function blank(){return {n:0,brier:0,loss:0,wins:0,bins:Array.from({length:10},()=>({n:0,p:0,y:0}))};}
+function score(a,p,y){p=clip(p);a.n++;a.brier+=(p-y)**2;a.loss-=Math.log(y?p:1-p);a.wins+=Number((p>=.5?1:0)===y);const b=a.bins[Math.floor(p*10)];b.n++;b.p+=p;b.y+=y;}
+function reportScore(a){return {n:a.n,brier:a.brier/a.n,logLoss:a.loss/a.n,hitRate:a.wins/a.n,ece:a.bins.reduce((n,b)=>n+Math.abs(b.p-b.y),0)/a.n,reliability:a.bins.map(b=>({n:b.n,meanProbability:b.n?b.p/b.n:null,observedFraction:b.n?b.y/b.n:null}))};}
+function addArm(groups,stage,arm,target,p,baseline,y){
+ if(!Number.isFinite(p))return;const k=key(stage,arm),g=groups.get(k)??{base:blank(),candidate:blank(),events:new Map(),days:new Set(),higher:0};
+ score(g.base,baseline,y);score(g.candidate,p,y);g.higher+=y;g.days.add(new Date(dt(target.startAt)).toISOString().slice(0,10));const e=g.events.get(target.eventId)??{n:0,delta:0};e.n++;e.delta+=(clip(baseline)-y)**2-(clip(p)-y)**2;g.events.set(target.eventId,e);groups.set(k,g);
+}
+function projection(prior,line){
+ const last=prior.slice(0,20),features=lineHistoryFeatures(last,line);return {incumbent:mass(features.modelLast20,last,line).higher,empirical:mass(features.modelLast20,null,line).higher};
+}
+function compareMarket(rows,active,strict){
+ const batches=new Map(),players=new Map(),league=new Map(),groups=new Map(),coverage={};
+ for(const r of rows){
+  const s=r.season??season(r.sport,r.startAt,r.eventId),c=coverage[s]??={rows:0,events:new Set(),players:new Set(),opponent:0,recordedWorkload:0};
+  c.rows++;c.events.add(r.eventId);c.players.add(r.playerId);c.opponent+=Number(!!r.opponent);c.recordedWorkload+=Number(Number.isFinite(r.workload?.value)&&r.workload.value>0&&!!r.workload.unit);
+  const b=batch(r);if(!b)continue;const a=batches.get(b)??[];a.push(r);batches.set(b,a);
+ }
+ for(const [_,a] of [...batches].sort(([x],[y])=>x.localeCompare(y))){
+  for(const target of a){
+   const cutoff=dt(target.startAt)-(target.sport==="NFL"?48:24)*3600000;
+   const prior=(players.get(String(target.playerId))??[]).filter(r=>dt(r.startAt)<=cutoff&&(!strict||dt(r.availableAt)<=dt(target.startAt))&&String(r.eventId)!==String(target.eventId)).sort((x,y)=>dt(y.startAt)-dt(x.startAt)).slice(0,30);
+   if(prior.length<7)continue;
+   const last20=prior.slice(0,20),line=Math.floor(mean(last20.map(r=>r.value)))+.5,{incumbent,empirical}=projection(prior,line),y=Number(target.value>line),stage=bucket(target,active);
+   addArm(groups,stage,"empirical",target,empirical,incumbent,y);addArm(groups,stage,"neutral",target,.5,incumbent,y);
+   const h2h=target.opponent?prior.filter(r=>r.opponent===target.opponent):[];
+   if(h2h.length>=3)addArm(groups,stage,"sameOpponent",target,(20*incumbent+h2h.filter(r=>r.value>line).length)/(20+h2h.length),incumbent,y);
+   const units=new Set(last20.map(r=>r.workload?.unit)),work=last20.filter(r=>Number.isFinite(r.workload?.value)&&r.workload.value>0);
+   let factor=null,defense=null;
+   if(units.size===1&&!units.has(undefined)&&work.length===last20.length&&last20.length>=7){
+    const long=mean(work.map(r=>r.workload.value)),recent=mean(work.slice(0,5).map(r=>r.workload.value));factor=clamp(recent/long,.8,1.2);
+    addArm(groups,stage,"historicalWorkload",target,scaleMass(last20,line,factor).higher,incumbent,y);
+    const unit=work[0].workload.unit,reference=(league.get(unit)??[]).filter(r=>r.start<=cutoff&&r.start>=dt(target.startAt)-(target.sport==="NFL"?460:60)*86400000&&(!strict||r.known<=dt(target.startAt)));
+    const own=reference.filter(r=>r.opponent===target.opponent),others=reference.filter(r=>r.opponent!==target.opponent);
+    const rate=rr=>rr.reduce((n,r)=>n+r.value,0)/rr.reduce((n,r)=>n+r.work,0);
+    if(own.length>=5&&others.length>=30&&rate(others)>0&&rate(own)>=0){
+     defense=clamp(1+.3*(rate(own)/rate(others)-1),.8,1.2);
+     addArm(groups,stage,"opponentSampleRate",target,scaleMass(last20,line,defense).higher,incumbent,y);
+     addArm(groups,stage,"workloadOpponentSampleRate",target,scaleMass(last20,line,clamp(factor*defense,.8,1.2)).higher,incumbent,y);
+    }
+   }
+  }
+  // Only insert the date/week after every prediction in that block has been scored.
+  const samples=new Map();
+  for(const r of a){
+   const p=players.get(String(r.playerId))??[];p.push(r);players.set(String(r.playerId),p);
+   if(!r.opponent||!r.workload?.unit||!(Number.isFinite(r.workload.value)&&r.workload.value>0))continue;
+   const k=key(r.workload.unit,r.eventId,r.opponent),v=samples.get(k)??{unit:r.workload.unit,event:r.eventId,opponent:r.opponent,start:dt(r.startAt),known:dt(r.availableAt),value:0,work:0};v.value+=r.value;v.work+=r.workload.value;v.known=Math.max(v.known,dt(r.availableAt));samples.set(k,v);
+  }
+  for(const v of samples.values()){const l=league.get(v.unit)??[];l.push(v);league.set(v.unit,l);}
+ }
+ const metrics={};
+ for(const [k,g] of groups){
+  const [stage,arm]=JSON.parse(k),n=g.base.n,events=g.events.size,delta=(g.base.brier-g.candidate.brier)/n;
+  const se=events>=30&&g.days.size>=10?Math.sqrt(events/(events-1)*[...g.events.values()].reduce((a,b)=>a+(b.delta-delta*b.n)**2,0)/(n*n)):null;
+  (metrics[stage]??={})[arm]={decisions:n,events,days:g.days.size,incumbent:reportScore(g.base),candidate:reportScore(g.candidate),alwaysHigher:g.higher/n,alwaysLower:1-g.higher/n,brierImprovement:delta,eventCluster95:se===null?null:[delta-1.96*se,delta+1.96*se],minimumEvidenceMet:n>=100&&events>=30&&g.days.size>=10,approved:false};
+ }
+ return {coverage:Object.fromEntries(Object.entries(coverage).map(([k,c])=>[k,{...c,events:c.events.size,players:c.players.size}])),metrics};
+}
+function validate(root,at=new Date().toISOString()){
+ const active=new Date(dt(at)).getUTCFullYear()-(new Date(dt(at)).getUTCMonth()<6?1:0),all=clean(withSums(load(root,at)),at),groups=new Map();
+ for(const r of all.rows){if(![active-3,active-2,active-1,active].includes(r.season??season(r.sport,r.startAt,r.eventId)))continue;const k=key(r.sport,r.market),g=groups.get(k)??[];g.push(r);groups.set(k,g);}
+ const sports={};for(const [k,rows] of groups){const [sport,market]=JSON.parse(k);const retrospective=compareMarket(rows,active,false),asOf=compareMarket(rows,active,true);(sports[sport]??={})[market]={...retrospective,archiveClockMetrics:asOf.metrics};}
+ return {kind:"independent_dfs_history_model_validation_v1",at,activeSeason:active,completedSeasons:[active-3,active-2,active-1],conflictingFactsExcluded:all.conflicts,sports,policy:"Fixed candidates, earlier date/week blocks and 24h/48h embargo; synthetic thresholds; archive-clock comparisons separate from reconstructed history; appearance conditional. No target-game workload. Opponent sample rate is NOT complete defense-v-position.",missingFeatureValidation:["confirmedGameDayAvailability","exactPositionDefense","shotZoneDefense"],untouchedHoldout:false,modelApproved:false,rawRowsPublished:0,paidRequests:0};
+}
+if(require.main===module){const r=validate(process.cwd());const raw=JSON.stringify(r);if(process.argv[2])require("node:fs").writeFileSync(process.argv[2],raw+"\n",{flag:"wx"});console.log(JSON.stringify({kind:r.kind,at:r.at,activeSeason:r.activeSeason,conflictingFactsExcluded:r.conflictingFactsExcluded,sports:Object.fromEntries(Object.entries(r.sports).map(([s,mm])=>[s,Object.fromEntries(Object.entries(mm).map(([m,v])=>[m,{coverage:v.coverage,evaluation:Object.fromEntries(Object.entries(v.metrics.evaluation??{}).map(([a,x])=>[a,{n:x.decisions,events:x.events,baseBrier:x.incumbent.brier,candidateBrier:x.candidate.brier,baseLogLoss:x.incumbent.logLoss,candidateLogLoss:x.candidate.logLoss,minimumEvidenceMet:x.minimumEvidenceMet,eventCluster95:x.eventCluster95}])),archiveClockEvaluated:Object.keys(v.archiveClockMetrics.evaluation??{}).length}]))])),modelApproved:false,paidRequests:0,rawRowsPublished:0}));}
+module.exports={clean,batch,compareMarket,validate};

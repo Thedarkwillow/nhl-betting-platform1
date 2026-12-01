@@ -255,31 +255,53 @@ async function readFrozen(a,base){
  if(!verifyRead(f,r))throw Error("invalid_pregame_readback");
  return f;
 }
-async function settle(a,clock=now){
- const t=clock(),today=dayClock(dt(t)).date,latest=history(ROOT,t),grades=[],states=[];
- try{latest.push(...(await goaliePaper.readGoalie(a,t,[])).history);}catch{}
- // Keep the accumulated evidence append-only. Retry any missing result for
- // up to a week, but never silently change a published first official grade.
- const prior=decode(await get(a,archBase+"/assessments/"+cutoffDate(t,1)+".json"));
- const saved=new Map((prior?.grades??[]).map(r=>[JSON.stringify([r.slot,r.platform,r.offerId,r.asOf]),r]));
- // Recover across gaps in the daily grader without hitting prop feeds.
- if(!prior)for(let i=2;i<=14;i++){
-  const older=decode(await get(a,archBase+"/assessments/"+cutoffDate(t,i)+".json"));
-  if(older){for(const r of older.grades??[])saved.set(JSON.stringify([r.slot,r.platform,r.offerId,r.asOf]),r);break;}
+const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
+function gradeCoverage(scope,rows){
+ const counts={higher:0,lower:0,tie:0,void:0,pending:0};
+ for(const r of rows){
+  if(!Object.hasOwn(counts,r.outcome))throw Error("unknown_grade_outcome");
+  counts[r.outcome]++;
  }
+ return {...scope,status:rows.length?(counts.pending?"pending_official_results":"official_stat_outcomes_reconciled"):"no_verified_freeze_receipt",
+  frozenRows:rows.length||null,officialStatResolved:rows.length?rows.length-counts.pending:null,
+  outcomes:rows.length?counts:null,platformSettlementVerified:false};
+}
+async function settle(a,clock=now,{loadHistory=history}={}){
+ const t=clock(),today=dayClock(dt(t)).date,grades=[],states=[];
+ const base=archBase+"/assessments/";
+ const primary=decode(await get(a,base+today+".json"));
+ const recovery=decode(await get(a,base+today+"-recovery.json"));
+ // One immutable primary assessment and one independent same-day recovery.
+ // Never overwrite either; future dates retain their first verified outcomes.
+ if(recovery)return recovery.report;
+ const latest=loadHistory(ROOT,t);
+ try{latest.push(...(await goaliePaper.readGoalie(a,t,[])).history);}catch{}
+ // Read the last available daily assessment and its recovery, then today's
+ // primary assessment if present. Never replace an already-resolved grade.
+ const saved=new Map();
+ const retain=r=>{const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);};
+ for(let i=1;i<=14;i++){
+  const d=cutoffDate(t,i);
+  const [older,retry]=await Promise.all([get(a,base+d+".json"),get(a,base+d+"-recovery.json")]);
+  if(older||retry){for(const record of [decode(older),decode(retry)])for(const r of record?.grades??[])retain(r);break;}
+ }
+ for(const r of primary?.grades??[])retain(r);
  for(let day=1;day<=14;day++){
   const date=cutoffDate(t,day),scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>["scheduled","deployment","underdog-scheduled"].map(lane=>({slot,sport,lane}))));
   const x=await Promise.all(scopes.map(async ({slot,sport,lane})=>{
+   const scope={date,slot,sport,lane,platform:lane==="underdog-scheduled"?"Underdog":"PrizePicks"};
    try{
     const f=await readFrozen(a,freezeKey(date,slot,sport,lane));
-    if(f&&f.rows.some(r=>r.platform!==(lane==="underdog-scheduled"?"Underdog":"PrizePicks")||r.sport!==sport))throw Error("invalid_platform_lane");
-    return f;
+    if(f&&(f.date!==date||f.slot!==slot||f.rows.some(r=>r.platform!==scope.platform||r.sport!==sport)))throw Error("invalid_platform_lane");
+    return {scope,f};
    }
-   catch{states.push({date,slot,sport,lane,status:"invalid_archive"});return null;}
+   catch{return {scope,invalid:true};}
   }));
-  for(const f of x.filter(Boolean))for(const r of grade(f,latest,t)){
-   const k=JSON.stringify([r.slot,r.platform,r.offerId,r.asOf]),old=saved.get(k);
-   if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);
+  for(const {scope,f,invalid} of x){
+   if(invalid){states.push({...scope,status:"invalid_archive",frozenRows:null,officialStatResolved:null,outcomes:null,platformSettlementVerified:false});continue;}
+   const rows=f?grade(f,latest,t):[];
+   for(const r of rows)retain(r);
+   states.push(gradeCoverage(scope,rows.map(r=>saved.get(gradeKey(r)))));
   }
  }
  grades.push(...saved.values());
@@ -300,12 +322,14 @@ async function settle(a,clock=now){
       c.coefficients.length!==2||!c.coefficients.every(Number.isFinite)||dt(c.fitAt)>=dt(c.effectiveAt)))throw Error("invalid_fit_archive");
   counts.push({cohort:JSON.parse(k),...evaluate(rows,c)});
  }
- const target=archBase+"/assessments/"+today+".json";
- // The daily assessment is immutable and not returned to the public artifact.
- // A repeat can inspect its existing counts but cannot replace it.
- const report={status:"paper_grading_and_calibration_evaluated",date:today,cohorts:counts,invalidArchives:states.length};
- const old=decode(await get(a,target));
- if(old)return old.report;
+ const target=base+today+(primary?"-recovery":"")+".json";
+ // Count-only reconciliation preserves capture date, slot and lane. A missing
+ // receipt is unknown, never proof of zero forecasts or no games.
+ const report={status:"paper_grading_and_calibration_evaluated",date:today,assessment:primary?"recovery":"primary",
+  cohorts:counts,invalidArchives:states.filter(s=>s.status==="invalid_archive").length,
+  dailyCoverage:{dateBasis:"Pacific freeze date, not official game slate date",lookbackDays:14,scopes:states,
+   unsupportedSports:["CS2","Valorant","Dota 2","League of Legends","Call of Duty","MLB","WNBA","College basketball","College football","Soccer","Tennis"].map(sport=>({sport,status:"not_covered_by_this_paper_grader",frozenRows:null})),
+   originalDirectionalLedgerIncluded:false,operatorSettlementVerified:false}};
  await immutable(a,target,bytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));
  return report;
 }
@@ -318,4 +342,4 @@ if(require.main===module)(async()=>{
   ...result,paidCredits:0,rawRowsPublished:0,calibrationApproved:false};
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
 })().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
-module.exports={history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle};
+module.exports={history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage};

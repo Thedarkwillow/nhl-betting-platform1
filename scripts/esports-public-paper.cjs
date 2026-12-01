@@ -47,13 +47,16 @@ function mapRows(packets){
  }
  return [...out].filter(([k])=>!bad.has(k)).map(([,r])=>r);
 }
+const verifiedOriginal=o=>o.originalPlatformOfferVerified===true&&(o.authorizedExportVerified===true||(o.nativeOriginalVerified===true&&o.platform==="Underdog"&&digest(o.independentBindingDigest)&&Array.isArray(o.originalSideIds)&&o.originalSideIds.length===2&&new Set(o.originalSideIds).size===2));
 function offerRows(packets){
  const out=[];
  for(const p of packets){
   const d=p.doc;
-  if(d?.kind!=="authorized_esports_original_offer_export_v1"||d.authenticatedExportTransport!==true||d.isDemo!==false||
+  const exported=d?.kind==="authorized_esports_original_offer_export_v1"&&d.authenticatedExportTransport===true&&d.isDemo===false;
+  const native=d?.kind==="reviewed_native_esports_offer_packet_v1"&&d.platform==="Underdog"&&digest(d.archiveDigest);
+  if((!exported&&!native)||
      !digest(d.sourceResponseSha256)||!Array.isArray(d.rows)||d.rows.length>5000)continue;
-  for(const o of d.rows)if(model.validOffer(o)&&o.originalPlatformOfferVerified===true&&o.authorizedExportVerified===true&&
+  for(const o of d.rows)if(model.validOffer(o)&&verifiedOriginal(o)&&(exported?o.authorizedExportVerified===true:o.nativeOriginalVerified===true)&&
    o.platform===d.platform&&dt(o.capturedAt)<=dt(d.capturedAt)&&dt(d.capturedAt)<=dt(d.receivedAt)&&
    dt(d.receivedAt)<=dt(p.knownAt)&&dt(p.knownAt)+900000<=dt(o.seriesStartAt))
    out.push({offer:o,digest:p.digest,knownAt:p.knownAt});
@@ -93,7 +96,7 @@ function validFrame(f,r,date,slot){
  return f?.kind==="restricted_esports_paper_frame_v1"&&r?.kind==="esports_paper_freeze_receipt_v1"&&r.date===date&&r.slot===slot&&
   /^[a-f0-9]{40}$/.test(f.revision)&&Array.isArray(f.rows)&&f.rows.length===r.rows&&f.rows.length>0&&
   new Set(f.rows.map(x=>x.key)).size===f.rows.length&&dt(f.generatedAt)<=dt(r.readbackAt)&&
-  f.rows.every(x=>model.validOffer(x.offer)&&x.offer.originalPlatformOfferVerified===true&&x.offer.authorizedExportVerified===true&&
+  f.rows.every(x=>model.validOffer(x.offer)&&verifiedOriginal(x.offer)&&
    x.key===identity(x.offer)&&digest(x.offerDigest)&&x.mapDigests?.length&&x.mapDigests.every(digest)&&
    dt(x.offerKnownAt)<=dt(f.generatedAt)&&dt(r.readbackAt)+900000<=dt(x.offer.seriesStartAt)&&
    x.forecast?.status==="research_only"&&x.forecast?.baseline&&["Higher","Lower"].includes(x.frozenDirection)&&
@@ -143,7 +146,11 @@ function priorDate(date,i){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.ge
 const slots=["06","09","12","16"];
 async function run(a,{clock=now,env=process.env,mode="grade"}={}){
  const t=clock(),{date,hour}=dayClock(dt(t)),offers=await inputs(a,"offers",clock),history=await inputs(a,"maps",clock);
- const maps=mapRows(history.packets),originals=offerRows(offers.packets),frames=[],invalid=[],previous=[];
+ const minuteNow=Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",minute:"2-digit"}).format(new Date(t)));
+ const bridgeMode=mode==="freeze"&&slots.includes(hour)&&minuteNow>=35&&minuteNow<=49&&env.GITHUB_EVENT_NAME==="schedule"&&
+   env.GITHUB_RUN_ATTEMPT==="1"&&env.GITHUB_REF==="refs/heads/main"?"freeze":"grade";
+ const bridge=await require("./esports-paper-input-bridge.cjs").bridge(a,{clock,env,date,slot:hour,mode:bridgeMode});
+ const maps=mapRows([...history.packets,...bridge.mapPackets]),originals=offerRows([...offers.packets,...bridge.packets]),frames=[],invalid=[],previous=[];
  for(let i=0;i<14;i++)for(const slot of slots){
   const d=priorDate(date,i);
   try{const f=await readFrame(a,d,slot);if(f){frames.push({date:d,slot,...f});previous.push(...f.frame.rows);}}
@@ -181,7 +188,7 @@ async function run(a,{clock=now,env=process.env,mode="grade"}={}){
   daily.push({date:f.date,slot:f.slot,scopes:summarize(stable)});
  }
  return {kind:"public_esports_paper_receipt_v1",date,mode,offerInput:offers.status,mapInput:history.status,authorizedOffers:originals.length,
-  verifiedMapRows:maps.length,capture,daily,invalidArchives:invalid,expectedTitles:titles,expectedPlatforms:platforms,
+  verifiedMapRows:maps.length,inputBridge:bridge.report,capture,daily,invalidArchives:invalid,expectedTitles:titles,expectedPlatforms:platforms,
   slotCoverage:Array.from({length:14},(_,i)=>priorDate(date,i)).flatMap(d=>slots.map(slot=>({date:d,slot,
     status:invalid.some(x=>x.date===d&&x.slot===slot)?"invalid_archive":
      frames.some(x=>x.date===d&&x.slot===slot)?"verified_freeze_receipt":"no_verified_freeze_receipt"}))),

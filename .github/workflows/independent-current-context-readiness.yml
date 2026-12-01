@@ -1,0 +1,45 @@
+name: Independent traditional context readiness
+on:
+  pull_request:
+    paths: ['scripts/independent-current-context-readiness.cjs','test/independent-current-context-readiness.test.cjs','.github/workflows/independent-current-context-readiness.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/independent-current-context-readiness.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: independent-context-readiness
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/independent-current-context-readiness.test.cjs test/dfs-history-model-validation.test.cjs test/nba-shot-zone-paper.test.cjs test/morning-team-matchup-paper.test.cjs
+      - name: Read existing context and recover missing free-source packets
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          h=$(TZ=America/Los_Angeles date +%H)
+          if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo '{"status":"protected_morning_window"}' > "$RUNNER_TEMP/context-readiness.json"; else
+            command -v pdftotext || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
+            node scripts/independent-current-context-readiness.cjs | tee "$RUNNER_TEMP/context-readiness.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: counts-only-context-readiness
+          path: ${{ runner.temp }}/context-readiness.json
+          if-no-files-found: error

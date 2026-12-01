@@ -19,6 +19,7 @@ const rushPaper=require("./morning-nfl-rush-forward.cjs");
 const weatherPaper=require("./morning-nfl-weather-paper.cjs");
 const teamPaper=require("./morning-team-matchup-paper.cjs");
 const goaliePaper=require("./morning-goalie-saves-shadow.cjs");
+const parity=require("../src/model-parity-context.cjs");
 const sports=["NFL","NHL","NBA"],iso=x=>new Date(dt(x)).toISOString(),now=()=>new Date().toISOString();
 const safeRowList=x=>Array.isArray(x)&&x.length<=25000;
 const archBase="morning/paper-cal-v1";
@@ -178,7 +179,7 @@ async function makeFreeze(a,env,clock=now){
  if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||(!deployment&&trigger!=="schedule")||
     !sameSlot(t,date,slot))return {status:"not_in_authorized_capture_window",date,slot,trigger,results:[]};
  const lane=deployment?"deployment":"scheduled", revision=env.GITHUB_SHA;
- const hist=history(ROOT,t);
+ const hist=history(ROOT,t,{context:true});
  const scopes=sports.map(sport=>({sport,platform:"PrizePicks",targetLane:lane}));
  if(trigger==="schedule")scopes.push(...sports.map(sport=>({sport,platform:"Underdog",targetLane:"underdog-scheduled"})));
  const results=await Promise.all(scopes.map(async ({sport,platform,targetLane})=>{
@@ -239,7 +240,31 @@ async function makeFreeze(a,env,clock=now){
     for(const r of f.rows){const candidate=test(r);if(candidate)r.rushEfficiencyShadow=candidate;}
     rushStatus=!teamPacket||!script?"rush_pregame_input_missing":f.rows.some(r=>r.rushEfficiencyShadow)?"rush_forward_trial_attached":"insufficient_exact_rb_sample";
    }catch{for(const r of f.rows)delete r.rushEfficiencyShadow;rushStatus="rush_forward_evidence_unverified";}
-   return {sport,platform,source:s.source,sourceRequests:s.requests,positionStatus,teamMatchupStatus,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
+   const parityCounts={eligible:0,withheld:0,missing:{},signatures:{}};
+   let availability=()=>null;
+   try{
+    const {readStatuses,statusLookup}=require("./morning-prop-evidence-audit.cjs");
+    const board={sport,date,observedAt:s.obs};
+    const receipts=await readStatuses(a,board);
+    let schedule={games:[]};
+    if(sport==="NBA"&&receipts.length){
+     const {verifiedSchedule}=require("./collect-independent-nba-injury-morning.cjs");
+     const {history:readSchedule}=require("./pickfinder-public-model-validation.cjs");
+     schedule=verifiedSchedule(identities,readSchedule(ROOT,"nba-schedule"),s.obs);
+    }
+    availability=r=>{const x=statusLookup(board,receipts,identities,schedule)(r);return x?{...x,reportedAt:x.reportedAt??x.reportPublishedAt}:null;};
+   }catch{}
+   const parityIndex=parity.historyIndex([...hist.filter(h=>h.sport===sport),...(goalie?.history??[])],s.obs);
+   for(const row of f.rows){
+    const x=parity.candidate(row,parityIndex,s.obs,availability(row));
+    if(!x)continue;
+    row.parityContextShadow=x;
+    if(x.status==="withheld_official_status"){parityCounts.withheld++;continue;}
+    parityCounts.eligible++;
+    parityCounts.signatures[x.signature]=(parityCounts.signatures[x.signature]??0)+1;
+    for(const reason of x.missing)parityCounts.missing[reason]=(parityCounts.missing[reason]??0)+1;
+   }
+   return {sport,platform,source:s.source,sourceRequests:s.requests,positionStatus,teamMatchupStatus,parityCounts,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
     ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,platform,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));

@@ -6,6 +6,7 @@ const {createHash}=require("node:crypto");
 const hash=x=>createHash("sha256").update(typeof x==="string"||Buffer.isBuffer(x)?x:JSON.stringify(x)).digest("hex");
 const dt=x=>typeof x==="string"?Date.parse(x):NaN;
 const {categories}=require("./morning-prop-market-history.cjs");
+const parityContext=require("./model-parity-context.cjs");
 const finite=x=>typeof x==="number"&&Number.isFinite(x);
 const integer=x=>Number.isSafeInteger(x);
 const key=x=>JSON.stringify(x);
@@ -119,6 +120,7 @@ function fit(rows,now){
  return fit?{...fit,fitAt:now,trainingDigest:hash(train.map(r=>[r.eventId,r.playerId,r.line,r.originalHigher,r.higherOutcome,r.officialFinalAt]))}:null;
 }
 function evaluate(rows,prior){
+ const parityContextShadow=parityContext.evaluate(rows);
  const states=Object.fromEntries(["higher","lower","tie","void","pending"].map(k=>[k,rows.filter(r=>r.outcome===k).length]));
  const shadow=trials(rows).filter(r=>r.positionShadow?.revision===(r.market==="saves"&&r.sport==="NHL"?"nhl_confirmed_starter_saves_shadow_v1":
   ({NFL:"nfl_verified_position_workload_shadow_v1",NBA:"nba_exact_starter_position_shadow_v1",NHL:"nhl_exact_skater_position_shadow_v1"}[r.sport]))&&
@@ -181,7 +183,7 @@ function evaluate(rows,prior){
   againstIncumbent:rDecided.length?weatherCompare(rDecided,o=>o.originalHigher,candidate):null,
   ypcAgainstHistoryOnly:rYpc.length?weatherCompare(rYpc,o=>conditional(o.rushEfficiencyShadow.base),candidate):null,
   weatherVolumeAgainstNoWeather:weatherPair(rWx),severeAgainstNoWeather:weatherPair(rSevere)}:null;
- if(!prior)return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,status:"collecting_decided_training_sample"};
+ if(!prior)return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,parityContextShadow,status:"collecting_decided_training_sample"};
  const after=dt(prior.effectiveAt??prior.fitAt),pastGames=new Set(rows.filter(r=>dt(r.startAt)<=after).map(r=>r.eventId));
  const hold=trials(rows).filter(r=>dt(r.asOf)>after&&!pastGames.has(r.eventId)),dates=new Set(hold.map(r=>r.slate)).size;
  const predictions=hold.map(r=>({...r,corrected:applyPlatt(r.originalHigher,prior.coefficients)}));
@@ -212,7 +214,7 @@ function evaluate(rows,prior){
   tieProbabilityCorrected:false};
  const ample=hold.length>=100&&raw.distinctGames>=30&&dates>=10;
  const improvements=[raw,baseline].every(r=>r.delta.brier<0&&r.delta.logLoss<0&&r.uncertainty.brier?.[1]<0);
- return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,status:ample?(improvements?"independent_review_required":"holdout_gate_not_met"):"collecting_later_holdout",
+ return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,parityContextShadow,status:ample?(improvements?"independent_review_required":"holdout_gate_not_met"):"collecting_later_holdout",
   fitAt:prior.fitAt,training:{decisions:prior.decisions,games:prior.games,slates:prior.slates},holdout:{decisions:hold.length,
    distinctGames:raw.distinctGames,dates,againstRaw:raw,againstHitRate:baseline,reliability,allOutcomes}};
 }

@@ -442,4 +442,4 @@ if (require.main === module) (async () => {
   process.exitCode = 1;
 });
 
-module.exports = {readScheduledBoard, normalize, evaluate, movement, audit};
+module.exports = {readScheduledBoard, normalize, evaluate, movement, audit, readStatuses, statusLookup};

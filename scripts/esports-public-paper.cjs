@@ -152,7 +152,8 @@ async function run(a,{clock=now,env=process.env,mode="grade"}={}){
  const bridgeMode=mode==="freeze"&&slots.includes(hour)&&minuteNow>=35&&minuteNow<=49&&env.GITHUB_EVENT_NAME==="schedule"&&
    env.GITHUB_RUN_ATTEMPT==="1"&&env.GITHUB_REF==="refs/heads/main"?"freeze":"grade";
  const bridge=await require("./esports-paper-input-bridge.cjs").bridge(a,{clock,env,date,slot:hour,mode:bridgeMode});
- const maps=mapRows([...history.packets,...bridge.mapPackets]),originals=offerRows([...offers.packets,...bridge.packets]),frames=[],invalid=[],previous=[];
+ const providerHistory=await require("./datasportsapi-r2-intake.cjs").reviewed(a,clock);
+ const maps=mapRows([...history.packets,...bridge.mapPackets,...providerHistory.packets]),originals=offerRows([...offers.packets,...bridge.packets]),frames=[],invalid=[],previous=[];
  for(let i=0;i<14;i++)for(const slot of slots){
   const d=priorDate(date,i);
   try{const f=await readFrame(a,d,slot);if(f){frames.push({date:d,slot,...f});previous.push(...f.frame.rows);}}
@@ -190,7 +191,7 @@ async function run(a,{clock=now,env=process.env,mode="grade"}={}){
   daily.push({date:f.date,slot:f.slot,scopes:summarize(stable),parityContextShadow:parityContext.evaluate(f.frame,stable)});
  }
  return {kind:"public_esports_paper_receipt_v1",date,mode,offerInput:offers.status,mapInput:history.status,authorizedOffers:originals.length,
-  verifiedMapRows:maps.length,inputBridge:bridge.report,capture,daily,invalidArchives:invalid,expectedTitles:titles,expectedPlatforms:platforms,
+  verifiedMapRows:maps.length,inputBridge:bridge.report,dataSportsHistory:providerHistory.report,capture,daily,invalidArchives:invalid,expectedTitles:titles,expectedPlatforms:platforms,
   slotCoverage:Array.from({length:14},(_,i)=>priorDate(date,i)).flatMap(d=>slots.map(slot=>({date:d,slot,
     status:invalid.some(x=>x.date===d&&x.slot===slot)?"invalid_archive":
      frames.some(x=>x.date===d&&x.slot===slot)?"verified_freeze_receipt":"no_verified_freeze_receipt"}))),

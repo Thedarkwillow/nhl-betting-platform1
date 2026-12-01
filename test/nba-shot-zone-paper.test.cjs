@@ -76,3 +76,16 @@ test("host-wide NBA CDN denial is recorded and does not fan out across the slate
  a.ok(r.failures.source_http_403>=2);
  a.equal(r.paidRequests,0);
 });
+
+test("alternate reconciled archive feeds same model with first-readback cutoff",async()=>{
+ const m=new Map(),aStore={putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;},read:async k=>m.get(k)??null};
+ const p=packet(),sourceDigests={shots:digest,players:digest,games:digest,boxes:digest};
+ p.source="SportsDataverse ESPN shots + NBA box logs";p.sourceDigests=sourceDigests;
+ p.games=p.games.map(g=>({...g,source:"SportsDataverse ESPN shots",sourceDigests}));
+ await persist(aStore,p,()=>seen,{alternate:true});
+ const got=await readPackets(aStore,at);a.equal(got.length,1);
+ const offer={sport:"NBA",period:"full_game",market:"points",team:"ORL",opponent:"WAS",playerId:"111",eventId:"22600052",startAt:tip,line:14.5};
+ a.ok(prepare(got,at)(offer)?.probability);
+ a.equal((await readPackets(aStore,"2026-11-29T15:59:00Z")).length,0);
+ await a.rejects(()=>persist(aStore,{...p,source:"unapproved source"},()=>seen,{alternate:true}),/invalid_alternate_source/);
+});

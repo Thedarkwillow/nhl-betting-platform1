@@ -118,10 +118,11 @@ function validate(p){
  }
  return p;
 }
-const base=at=>"morning/nba-shot-zone-paper-v1/"+at.slice(0,10);
-async function persist(archive,d,now=clock){
+const base=(at,alternate=false)=>"morning/"+(alternate?"nba-shot-zone-alternate-v1":"nba-shot-zone-paper-v1")+"/"+at.slice(0,10);
+async function persist(archive,d,now=clock,{alternate=false}={}){
+ if(alternate&&(d.source!=="SportsDataverse ESPN shots + NBA box logs"||!["shots","players","games","boxes"].every(k=>digest(d.sourceDigests?.[k]))||d.games?.some(g=>g.source!=="SportsDataverse ESPN shots"||g.officialDigest!==d.sourceDigests.shots||JSON.stringify(g.sourceDigests)!==JSON.stringify(d.sourceDigests))))throw Error("invalid_alternate_source");
  validate(d);
- const b=Buffer.from(JSON.stringify(d)+"\n"),k=base(d.observedAt),digest=sha(b);
+ const b=Buffer.from(JSON.stringify(d)+"\n"),k=base(d.observedAt,alternate),digest=sha(b);
  if(await archive.read(k+"/receipt.json",{missingOk:true}))return {status:"existing_shot_packet_no_overwrite",rawRowsPublished:0,paidRequests:0};
  await immutable(archive,k+"/"+digest+".json",b);
  const readbackAt=now();
@@ -133,8 +134,8 @@ async function persist(archive,d,now=clock){
 }
 async function readPackets(archive,at){
  const packets=[];
- for(let i=0;i<7;i++){
-  const day=new Date(dt(at)-i*86400000).toISOString(),k=base(day),b=await archive.read(k+"/receipt.json",{missingOk:true});
+ for(const alternate of [false,true])for(let i=0;i<7;i++){
+  const day=new Date(dt(at)-i*86400000).toISOString(),k=base(day,alternate),b=await archive.read(k+"/receipt.json",{missingOk:true});
   if(!b)continue;
   const r=JSON.parse(b);
   if(r.kind!=="nba_shot_zone_paper_receipt_v1"||!time(r.readbackAt)||!digest(r.sha256))throw Error("invalid_shot_receipt");
@@ -142,6 +143,7 @@ async function readPackets(archive,at){
   const raw=await archive.read(k+"/"+r.sha256+".json");
   if(sha(raw)!==r.sha256)throw Error("shot_packet_digest_mismatch");
   const p=validate(JSON.parse(raw));
+  if(alternate&&(p.source!=="SportsDataverse ESPN shots + NBA box logs"||!["shots","players","games","boxes"].every(k=>digest(p.sourceDigests?.[k]))||p.games.some(g=>g.source!=="SportsDataverse ESPN shots"||g.officialDigest!==p.sourceDigests.shots||JSON.stringify(g.sourceDigests)!==JSON.stringify(p.sourceDigests))))throw Error("invalid_alternate_source");
   if(p.observedAt.slice(0,10)!==day.slice(0,10)||dt(p.observedAt)>dt(r.readbackAt))throw Error("shot_packet_receipt_disagrees");
   packets.push({...p,sha256:r.sha256,readbackAt:r.readbackAt});
  }

@@ -38,7 +38,8 @@ async function integrate(report,a,{identities=at=>build(ROOT,at).events,prior=at
  const out={status:"source_research_evaluated",modelApproved:false,prospectiveFreeze:false,rawRowsPublished:0,events:[]},cache=new Map();
  for(const e of report.events??[]){
   if(!e.archiveReadbackVerified)continue;
-  const root=["morning",report.date,report.targetSlot,"odds-dfs",e.sport,e.eventId].join("/");
+  const lane=report.archiveLane??"odds-dfs";if(!["odds-dfs","odds-dfs-scheduled"].includes(lane))throw Error("unknown_archive_lane");
+  const root=["morning",report.date,report.targetSlot,lane,e.sport,e.eventId].join("/");
   try{
    const b=await a.read(root+".json"),p=JSON.parse(await a.read(root+"-receipt.json")),d=JSON.parse(b);
    if(sha(b)!==p.sha256||p.sha256!==e.sha256||p.eventId!==e.eventId||d.kind!=="restricted_odds_dfs_event_v1"||d.source!=="The Odds API"||d.event?.id!==e.eventId||d.date!==report.date||d.targetSlot!==report.targetSlot||d.rows?.length!==p.rows||d.observedAt!==p.observedAt||!(dt(d.observedAt)<=dt(p.readbackAt)&&dt(p.readbackAt)<dt(d.event.commence_time)))throw Error("archive_contract");

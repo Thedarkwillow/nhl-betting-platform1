@@ -86,6 +86,10 @@ function plan(offers,maps,previous,clock,revision){
  return {kind:"restricted_esports_paper_frame_v1",generatedAt:clock,revision,rows,scopes};
 }
 function validFrame(f,r,date,slot){
+ const t=dt(r?.readbackAt);
+ if(!Number.isFinite(t))return false;
+ const actual=dayClock(t),minute=Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",minute:"2-digit"}).format(new Date(t)));
+ if(actual.date!==date||actual.hour!==slot||minute<35||minute>49)return false;
  return f?.kind==="restricted_esports_paper_frame_v1"&&r?.kind==="esports_paper_freeze_receipt_v1"&&r.date===date&&r.slot===slot&&
   /^[a-f0-9]{40}$/.test(f.revision)&&Array.isArray(f.rows)&&f.rows.length===r.rows&&f.rows.length>0&&
   new Set(f.rows.map(x=>x.key)).size===f.rows.length&&dt(f.generatedAt)<=dt(r.readbackAt)&&
@@ -178,6 +182,9 @@ async function run(a,{clock=now,env=process.env,mode="grade"}={}){
  }
  return {kind:"public_esports_paper_receipt_v1",date,mode,offerInput:offers.status,mapInput:history.status,authorizedOffers:originals.length,
   verifiedMapRows:maps.length,capture,daily,invalidArchives:invalid,expectedTitles:titles,expectedPlatforms:platforms,
+  slotCoverage:Array.from({length:14},(_,i)=>priorDate(date,i)).flatMap(d=>slots.map(slot=>({date:d,slot,
+    status:invalid.some(x=>x.date===d&&x.slot===slot)?"invalid_archive":
+     frames.some(x=>x.date===d&&x.slot===slot)?"verified_freeze_receipt":"no_verified_freeze_receipt"}))),
   noVerifiedFreezeScopesAreNotEmptyBoards:true,paidRequests:0,rawRowsPublished:0,platformSettlementVerified:false,modelPromoted:false};
 }
 if(require.main===module)run(archiveFrom(process.env),{mode:process.argv[2]}).then(x=>{

@@ -59,7 +59,7 @@ function offerRows(packets){
   for(const o of d.rows)if(model.validOffer(o)&&verifiedOriginal(o)&&(exported?o.authorizedExportVerified===true:o.nativeOriginalVerified===true)&&
    o.platform===d.platform&&dt(o.capturedAt)<=dt(d.capturedAt)&&dt(d.capturedAt)<=dt(d.receivedAt)&&
    dt(d.receivedAt)<=dt(p.knownAt)&&dt(p.knownAt)+900000<=dt(o.seriesStartAt))
-   out.push({offer:o,digest:p.digest,knownAt:p.knownAt});
+   out.push({offer:o,digest:p.digest,knownAt:p.knownAt,sourceResponseSha256:d.sourceResponseSha256});
  }
  return out;
 }
@@ -84,7 +84,7 @@ function plan(offers,maps,previous,clock,revision){
   const direction=p.baseline.higher>p.baseline.lower?"Higher":p.baseline.lower>p.baseline.higher?"Lower":null;
   if(!direction){s.insufficientHistory++;continue;}
   seen.add(key);s.frozen++;
-  const context=parityContext.candidate(o,p,x.digest);
+  const context=parityContext.candidate(o,p,x.sourceResponseSha256,x.digest);
   rows.push({key,offer:o,forecast:p,frozenDirection:direction,offerDigest:x.digest,offerKnownAt:x.knownAt,...(context?{parityContextShadow:context}:{}),
     mapDigests:[...new Set(prior.filter(m=>m.row.title===o.title&&m.row.playerId===o.playerId&&p.priorSeriesIds.includes(m.row.seriesId)).map(m=>m.digest))].sort()});
  }

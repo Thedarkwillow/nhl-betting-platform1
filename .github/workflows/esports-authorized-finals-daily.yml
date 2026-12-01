@@ -1,13 +1,17 @@
 name: Esports authorized final evidence daily audit
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/esports-authorized-finals-daily.yml','scripts/materialize-esports-authorized-finals.cjs','src/morning-r2-archive.cjs']
+  pull_request:
+    paths: ['.github/workflows/esports-authorized-finals-daily.yml','scripts/materialize-esports-authorized-finals.cjs','src/morning-r2-archive.cjs']
   schedule:
     - cron: '50 16 * * *'
 permissions:
   contents: read
 jobs:
   audit:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -17,7 +21,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --test test/esports-public-paper.test.cjs
       - name: Read authorized result batches from restricted storage and audit exact joins
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -35,6 +41,7 @@ jobs:
             echo "::warning::No exact esports offer-to-result joins verified; inspect the count-only audit."
           fi
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           name: esports-final-audit-counts
           path: ${{ runner.temp }}/esports-final-audit.json

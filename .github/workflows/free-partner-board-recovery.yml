@@ -1,0 +1,41 @@
+name: Free PrizePicks manual board recovery
+on:
+  pull_request:
+    paths: ['.github/workflows/free-partner-board-recovery.yml','scripts/recover-free-partner-board.cjs','test/recover-free-partner-board.test.cjs']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/free-partner-board-recovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: direct-partner-morning-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/recover-free-partner-board.test.cjs test/workflow-failure-repair.test.cjs
+      - name: Recover missing partner scopes without paid requests
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/recover-free-partner-board.cjs | tee "$RUNNER_TEMP/free-partner-recovery.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: free-partner-recovery-counts
+          path: ${{ runner.temp }}/free-partner-recovery.json
+          if-no-files-found: error

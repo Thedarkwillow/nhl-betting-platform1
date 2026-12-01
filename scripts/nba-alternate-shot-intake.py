@@ -17,6 +17,20 @@ def name(x):
  return re.sub(r"[^a-z0-9]","",unicodedata.normalize("NFKD",str(x or "")).encode("ascii","ignore").decode().lower())
 def team(x):return {"WSH":"WAS","GS":"GSW","NY":"NYK","NO":"NOP","SA":"SAS","PHO":"PHX","UTAH":"UTA","BRK":"BKN"}.get(str(x),str(x))
 def count(x):return type(x) in (int,float) and math.isfinite(x) and x>=0 and x==int(x)
+def refresh_assets():
+ # Release URLs are mutable: verify the issuer's current digest before each fetch.
+ tags={}
+ for k,(suffix,_) in ASSETS.items():
+  tag,filename=suffix.split("/")
+  if tag not in tags:
+   req=urllib.request.Request("https://api.github.com/repos/sportsdataverse/sportsdataverse-data/releases/tags/"+tag,headers={"Accept":"application/vnd.github+json","User-Agent":"independent-shot-research"})
+   with urllib.request.urlopen(req,timeout=20) as res:raw=res.read(4_000_001)
+   if len(raw)>4_000_000:raise ValueError("release_metadata_bound")
+   tags[tag]=json.loads(raw)
+  a=[x for x in tags[tag]["assets"] if x.get("name")==filename and x.get("browser_download_url")==RELEASE+suffix]
+  if len(a)!=1 or not re.fullmatch("sha256:[a-f0-9]{64}",a[0].get("digest") or "") or not 0<a[0]["size"]<=12_000_000:raise ValueError("release_asset_contract")
+  ASSETS[k]=(suffix,a[0]["digest"][7:])
+ return len(tags)
 def load(asset):
  import pyarrow.parquet as pq
  suffix,want=ASSETS[asset]
@@ -105,7 +119,7 @@ def reconcile(shots,players,games,boxes,docs,at):
 def main():
  if os.getenv("SDV_ESPN_SHOT_RESEARCH_AUTHORIZED")!="1":
   print(json.dumps({"status":"shot_source_permission_not_confirmed","requests":0,"rawRowsPublished":0,"paidRequests":0}));return
- data={k:load(k) for k in ASSETS};at=clock()
+ metadata_requests=refresh_assets();data={k:load(k) for k in ASSETS};at=clock()
  rows,excluded=reconcile(data["shots"],data["players"],data["games"],data["boxes"],final_docs(ROOT,at),at)
  # Existing model expects exact unique game packets, recent samples only.
  rows=sorted(rows,key=lambda x:x["startAt"],reverse=True)[:200]
@@ -114,5 +128,5 @@ def main():
   if dest.parent!=pathlib.Path(os.environ["RUNNER_TEMP"]).resolve():raise ValueError("restricted_output")
   with os.fdopen(os.open(dest,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w") as f:
    json.dump({"kind":"nba_box_reconciled_shot_zone_packet_v1","observedAt":at,"games":rows,"source":"SportsDataverse ESPN shots + NBA box logs","sourceDigests":{k:v[1] for k,v in ASSETS.items()}},f,allow_nan=False)
- print(json.dumps({"status":"reconciled_alternate_shots" if rows else "no_independently_reconciled_shots","games":len(rows),"playerCharts":sum(len(r["rows"]) for r in rows),"excluded":excluded,"requests":4,"rawRowsPublished":0,"paidRequests":0}))
+ print(json.dumps({"status":"reconciled_alternate_shots" if rows else "no_independently_reconciled_shots","games":len(rows),"playerCharts":sum(len(r["rows"]) for r in rows),"excluded":excluded,"requests":metadata_requests+4,"rawRowsPublished":0,"paidRequests":0}))
 if __name__=="__main__":main()

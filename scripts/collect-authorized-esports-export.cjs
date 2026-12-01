@@ -22,20 +22,26 @@ function validate(doc,platform,now){
  }
  return {accepted,excluded};
 }
-async function collect(platform,url,key,archive,client=fetch){
+async function fetchPacket(platform,url,key,client=fetch,clock=()=>new Date().toISOString()){
  if(!official(platform,url)||!key)throw Error("approved HTTPS export URL and credential required");
  const res=await client(url,{headers:{Accept:"application/json",Authorization:"Bearer "+key},redirect:"error",signal:AbortSignal.timeout(25000)});
  if(!res.ok||!res.body||!(res.headers.get("content-type")||"").includes("json"))throw Error("export source unavailable");
  const chunks=[];let n=0;const reader=res.body.getReader();
  try{for(;;){const x=await reader.read();if(x.done)break;n+=x.value.length;if(n>8_000_000){await reader.cancel();throw Error("response bound");}chunks.push(Buffer.from(x.value));}}finally{reader.releaseLock();}
- const bytes=Buffer.concat(chunks),doc=JSON.parse(bytes.toString("utf8")),now=new Date().toISOString();
+ const bytes=Buffer.concat(chunks),doc=JSON.parse(bytes.toString("utf8")),now=clock();
  const out=validate(doc,platform,now);
- if(!out.accepted.length)return {platform,status:"no_eligible_rows",excluded:out.excluded,accepted:0};
+ const report={platform,status:out.accepted.length?"captured_authenticated_export_transport":"no_eligible_rows",accepted:out.accepted.length,excluded:out.excluded,originalAppAvailabilityIndependentlyVerified:false};
+ return {report,packet:out.accepted.length?{kind:doc.kind,platform:doc.platform,isDemo:doc.isDemo,exportId:doc.exportId,sourceUrl:doc.sourceUrl,capturedAt:doc.capturedAt,rows:out.accepted,sourceResponseSha256:createHash("sha256").update(bytes).digest("hex"),authenticatedExportTransport:true,originalAppAvailabilityIndependentlyVerified:false,receivedAt:now}:null};
+}
+async function collect(platform,url,key,archive,client=fetch){
+ const {report,packet}=await fetchPacket(platform,url,key,client);
+ if(!packet)return report;
+ const now=packet.receivedAt;
  const dir=path.join(archive,"outputs/esports/authorized-original-offers");fs.mkdirSync(dir,{recursive:true,mode:0o700});
  // Retain the eligible source rows plus hash of the response; raw response body is not stored.
  const name=now.replace(/[-:.]/g,"")+".json";
- fs.writeFileSync(path.join(dir,name),JSON.stringify({kind:doc.kind,platform:doc.platform,isDemo:doc.isDemo,exportId:doc.exportId,sourceUrl:doc.sourceUrl,capturedAt:doc.capturedAt,rows:out.accepted,sourceResponseSha256:createHash("sha256").update(bytes).digest("hex"),authenticatedExportTransport:true,originalAppAvailabilityIndependentlyVerified:false,receivedAt:now})+"\n",{flag:"wx",mode:0o600});
- return {platform,status:"captured_authenticated_export_transport",accepted:out.accepted.length,excluded:out.excluded,originalAppAvailabilityIndependentlyVerified:false};
+ fs.writeFileSync(path.join(dir,name),JSON.stringify(packet)+"\n",{flag:"wx",mode:0o600});
+ return report;
 }
 async function main(){
  const a=fs.realpathSync(process.argv[2]||".");
@@ -50,4 +56,4 @@ async function main(){
  console.log(JSON.stringify({kind:"esports_authenticated_export_transport_v1",results,existingIndependentKeys:{PrizePicks:!!process.env.PRIZEPICKSAPI_KEY,Underdog:!!process.env.UNDERDOG_API_KEY},meteredProviderCalls:0,rawRowsPublished:0,originalAppAvailabilityIndependentlyVerified:false}));
 }
 if(require.main===module)main().catch(()=>{console.error("Export intake failed closed");process.exitCode=1;});
-module.exports={official,validate};
+module.exports={official,validate,fetchPacket};

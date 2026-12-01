@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'scripts/stage-unified-parity-status.cjs'
+      - 'test/stage-unified-parity-status.test.cjs'
+      - 'assets/unified-parity-status.js'
       - 'assets/daily-ranking-readiness.js'
       - 'scripts/test-daily-ranking-readiness.cjs'
       - 'index.html'
@@ -68,6 +71,8 @@ jobs:
           node-version: '22'
       - name: Test public game-status normalization and provenance guards
         run: node --test scripts/test-public-nhl-games.cjs
+      - name: Validate unified parity aggregate staging
+        run: node --test test/stage-unified-parity-status.test.cjs
       - name: Verify public NHL page JavaScript and research provenance
         run: node scripts/validate-dashboard.cjs
       - name: Test interactive NHL research lineup editor

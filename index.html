@@ -152,6 +152,13 @@
 </section>
 <section class="desk-section" id="results">
 <div class="section-head"><div><div class="section-kicker">03 / Results</div><h2>Tracked prediction performance</h2><p class="section-sub">Only directions saved before puck drop and graded against completed official game results count toward our prospective track record.</p></div></div>
+<section class="board-panel" id="unifiedParityDashboard" aria-label="Daily verified board coverage and separate original forecast results">
+<h3>Daily coverage and grading across sports</h3>
+<p class="minor">Independent original directional ledgers, paper probability outcomes and esports directions are separate cohorts. Do not add them together. Platform settlement and live EV are not established.</p>
+<label for="unifiedParityDate">Report date</label> <select id="unifiedParityDate"></select>
+<p class="minor" id="unifiedParityStatus" role="status" aria-live="polite">Checking verified counts…</p>
+<div id="unifiedParityContent"></div>
+</section>
 <section class="ape-panel" id="accuracyProofDashboard" aria-label="Verified archived NHL NFL performance and platform payout evidence">
 <div class="ape-heading"><h3>Accuracy and platform verification</h3>
 <button type="button" class="secondary-button" id="refreshAccuracyEvidence">Refresh evidence</button></div>
@@ -1070,6 +1077,7 @@ setInterval(()=>{
 <script defer src="./assets/accuracy-platform-evidence.js"></script>
 <script src="assets/nfl-independent-coverage.js" defer></script>
 <script defer src="./assets/independent-research.js"></script>
+<script defer src="./assets/unified-parity-status.js"></script>
 <script defer src="./assets/independent-live-desk.js"></script>
 <script defer src="./assets/current-prop-native-history.js"></script>
 <script defer src="./assets/current-prop-research.js"></script>

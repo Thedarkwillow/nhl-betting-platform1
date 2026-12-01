@@ -66,6 +66,7 @@ function offerRows(packets){
 const scopeKey=(title,platform)=>title+"/"+platform;
 function counts(){return Object.fromEntries(titles.flatMap(title=>platforms.map(platform=>[scopeKey(title,platform),
  {title,platform,eligibleOffers:0,frozen:0,staleOrLate:0,insufficientHistory:0,unsupportedTier:0,duplicates:0}])));}
+const parityContext=require("../src/esports-parity-context.cjs");
 function plan(offers,maps,previous,clock,revision){
  const scopes=counts(),rows=[],seen=new Set(previous.map(r=>r.key));
  for(const x of offers){
@@ -83,7 +84,8 @@ function plan(offers,maps,previous,clock,revision){
   const direction=p.baseline.higher>p.baseline.lower?"Higher":p.baseline.lower>p.baseline.higher?"Lower":null;
   if(!direction){s.insufficientHistory++;continue;}
   seen.add(key);s.frozen++;
-  rows.push({key,offer:o,forecast:p,frozenDirection:direction,offerDigest:x.digest,offerKnownAt:x.knownAt,
+  const context=parityContext.candidate(o,p,x.digest);
+  rows.push({key,offer:o,forecast:p,frozenDirection:direction,offerDigest:x.digest,offerKnownAt:x.knownAt,...(context?{parityContextShadow:context}:{}),
     mapDigests:[...new Set(prior.filter(m=>m.row.title===o.title&&m.row.playerId===o.playerId&&p.priorSeriesIds.includes(m.row.seriesId)).map(m=>m.digest))].sort()});
  }
  return {kind:"restricted_esports_paper_frame_v1",generatedAt:clock,revision,rows,scopes};
@@ -185,7 +187,7 @@ async function run(a,{clock=now,env=process.env,mode="grade"}={}){
      !["correct","incorrect","push"].includes(old.outcome)))throw Error("invalid_grade_receipt");
    stable.push(old??r);
   }
-  daily.push({date:f.date,slot:f.slot,scopes:summarize(stable)});
+  daily.push({date:f.date,slot:f.slot,scopes:summarize(stable),parityContextShadow:parityContext.evaluate(f.frame,stable)});
  }
  return {kind:"public_esports_paper_receipt_v1",date,mode,offerInput:offers.status,mapInput:history.status,authorizedOffers:originals.length,
   verifiedMapRows:maps.length,inputBridge:bridge.report,capture,daily,invalidArchives:invalid,expectedTitles:titles,expectedPlatforms:platforms,

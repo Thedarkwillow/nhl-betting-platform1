@@ -154,7 +154,16 @@ jobs:
               echo '::warning::Verified aggregate report list unavailable.'
               continue
             fi
-            while IFS= without provider credits
+            while read -r run stamp; do
+              [[ "$run" =~ ^[0-9]+$ ]] || continue
+              mkdir -p "$inbox/$scope/$run"
+              gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$artifact" --dir "$inbox/$scope/$run" || continue
+              printf "%s\n" "$stamp" > "$inbox/$scope/$run/run-time.txt"
+            done < "$inbox/$scope/runs"
+          done
+          node --test test/stage-unified-parity-status.test.cjs
+          node scripts/stage-unified-parity-status.cjs "$inbox" "$RUNNER_TEMP/site/data/unified-parity-status.json"
+      - name: Stage historical NFL receptions detail without provider credits
         run: |
           set -euo pipefail
           if ! bash scripts/fetch-public-nfl-prop-detail.sh "$RUNNER_TEMP/site/data/independent-nfl-receptions-detail.json"; then

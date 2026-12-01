@@ -1,7 +1,7 @@
 "use strict";
 
 const fs = require("node:fs");
-const {archiveFrom, immutable, rosterJoin, sha} = require("./morning-board-identity-join.cjs");
+const {immutable, rosterJoin, sha} = require("./morning-board-identity-join.cjs");
 const {build} = require("./build-current-prop-identity-context.cjs");
 const {ROOT} = require("./build-current-prop-nfl-rush-context.cjs");
 const {dayClock, morningCronSlot} = require("./public-morning-readiness.cjs");
@@ -9,6 +9,7 @@ const {history} = require("./morning-paper-research.cjs");
 const {statusFor} = require("./pickfinder-nba-official-availability.cjs");
 const {classify} = require("../src/operator-prop-research-scope.cjs");
 const {sameSlot} = require("../src/public-morning-board-proof.cjs");
+const {makeArchive} = require("../src/morning-r2-archive.cjs");
 const {COLUMNS, offeredSides} = require("../src/partner-prizepicks-board.cjs");
 const {operatorLabel} = require("../src/morning-prop-market-history.cjs");
 const teamContext = require("./morning-team-matchup-paper.cjs");
@@ -27,6 +28,32 @@ const read = (archive, key) => archive.read(key, {missingOk: true});
 const json = raw => raw ? JSON.parse(raw) : null;
 const iso = value => Number.isFinite(dt(value)) ? new Date(dt(value)).toISOString() : null;
 const count = (obj, name) => { obj[name] = (obj[name] ?? 0) + 1; };
+
+const auditFailures = new Set([
+  "bad_board_receipt", "bad_board_digest", "bad_board_scope", "bad_native_board", "bad_partner_board",
+  "r2_read_denied", "r2_write_denied", "r2_transport_failed", "r2_object_too_large", "immutable_readback_mismatch"
+]);
+
+function diagnosedArchive(env) {
+  const rejections = new Map();
+  const known = new Set(["NoSuchBucket", "AccessDenied", "InvalidAccessKeyId", "SignatureDoesNotMatch",
+    "InvalidArgument", "AuthorizationHeaderMalformed", "RequestTimeTooSkewed", "InvalidToken", "NoSuchKey"]);
+  const archive = makeArchive({account: env.MORNING_R2_ACCOUNT_ID, bucket: env.MORNING_R2_BUCKET,
+    access: env.MORNING_R2_ACCESS_KEY_ID, secret: env.MORNING_R2_SECRET_ACCESS_KEY}, {
+    client: async (url, options) => {
+      const response = await fetch(url, options);
+      if (!response.ok && response.status !== 404) {
+        const text = (await response.clone().text()).slice(0, 2048);
+        const code = /<Code>([A-Za-z0-9]+)<\/Code>/.exec(text)?.[1];
+        const summary = {method: options.method, http: response.status, code: known.has(code) ? code : null};
+        const key = JSON.stringify(summary);
+        rejections.set(key, {...summary, requests: (rejections.get(key)?.requests ?? 0) + 1});
+      }
+      return response;
+    }
+  });
+  return {archive, rejections};
+}
 
 async function readScheduledBoard(archive, platform, sport, date, slot, auditAt) {
   const prefix = ["morning", date, slot].join("/");
@@ -374,8 +401,9 @@ async function audit(archive, auditAt, {
         slots.push({...scope, status: "restricted_audit_readback_verified", observedAt: board.observedAt,
           sourceDigest: board.sourceDigest, derivativeDigest, offers: rows.length, categories: summarize(rows)});
         packets.set(slot, proof);
-      } catch {
-        slots.push({...scope, status: "board_or_evidence_readback_unverified"});
+      } catch (error) {
+        slots.push({...scope, status: "board_or_evidence_readback_unverified",
+          reason: auditFailures.has(error?.message) ? error.message : "context_or_archive_unverified"});
       }
     }
     let lineHistory = {status: "missing_comparable_slot"};
@@ -399,11 +427,13 @@ async function audit(archive, auditAt, {
 }
 
 if (require.main === module) (async () => {
-  const report = await audit(archiveFrom(process.env), new Date().toISOString());
+  const {archive, rejections} = diagnosedArchive(process.env);
+  const report = await audit(archive, new Date().toISOString());
+  report.storageRejections = [...rejections.values()];
   fs.writeFileSync(process.argv[2], JSON.stringify(report) + "\n", {flag: "wx", mode: 0o600});
   console.log(JSON.stringify({kind: report.kind, date: report.date, rawRowsPublished: 0, paidRequests: 0,
-    scopes: report.results.map(({sport, platform, slots, lineHistory}) => ({
-      sport, platform, slots: slots.map(({slot, status, offers}) => ({slot, status, offers})), lineHistory: lineHistory.status
+    storageRejections: report.storageRejections, scopes: report.results.map(({sport, platform, slots, lineHistory}) => ({
+      sport, platform, slots: slots.map(({slot, status, offers, reason}) => ({slot, status, offers, reason})), lineHistory: lineHistory.status
     }))}));
   if (report.results.some(scope => scope.slots.some(slot => slot.status === "board_or_evidence_readback_unverified") ||
       scope.lineHistory.status === "line_history_readback_unverified")) process.exitCode = 1;

@@ -3,14 +3,14 @@ const fs=require("node:fs"),path=require("node:path");
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const {integrate}=require("./odds-dfs-model-input.cjs");
 const {collect}=require("./odds-dfs-independent-identity.cjs");
-const {history}=require("./morning-paper-research.cjs");
+const {load:history}=require("./dfs-research-history.cjs");
 const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
 const {build}=require("./build-current-prop-identity-context.cjs");
 const manifest=require("../research/odds-dfs-replay/2026-12-01-09.json");
 const dt=Date.parse;
 const pinnedIdentities=["29db9dfb31362e0df0f588e2292cd81234275486b08b08d67616cab4e304fa21","7ddacc32f297e094cd1895740a5fe85fd5a620c08f9f109c885576df8f41186a"];
 async function cachedIdentities(a,m){const events=[],proofs=[];for(const digest of pinnedIdentities){const b=await a.read("morning/"+m.date+"/"+m.targetSlot+"/odds-dfs/replay-identity-"+digest+".json");if(sha(b)!==digest)throw Error("identity_digest_mismatch");const d=JSON.parse(b);if(d.kind!=="independent_dfs_identity_replay_context_v1"||d.sourceRun!==m.sourceRun||!Array.isArray(d.events)||!Array.isArray(d.sourceProofs)||!Number.isFinite(dt(d.computedAt)))throw Error("identity_contract");for(const e of d.events){if(!(dt(e.observedAt)<=dt(d.computedAt)&&dt(e.observedAt)<dt(e.startAt)-900000)||!Array.isArray(e.identityProofs)||e.identityProofs.length<2||!e.identityProofs.every(x=>/^[a-f0-9]{64}$/.test(x)))continue;events.push(e);}proofs.push(...d.sourceProofs);}return {events,sourceProofs:proofs,requests:0,failures:0,reusedIdentityDigests:pinnedIdentities};}
-async function replay(m,a,{identity=docs=>cachedIdentities(a,m),prior=at=>history(ROOT,at,{context:true}),original=at=>build(ROOT,at).events,clock=()=>new Date().toISOString()}={}){
+async function replay(m,a,{identity=docs=>cachedIdentities(a,m),prior=at=>history(ROOT,at),original=at=>build(ROOT,at).events,clock=()=>new Date().toISOString()}={}){
  if(m.kind!=="odds_dfs_replay_manifest_v1"||m.date!=="2026-12-01"||m.targetSlot!=="09"||m.archiveLane!=="odds-dfs"||m.sourceRun!==46724091869||m.events.length!==31||m.events.reduce((n,e)=>n+e.rows,0)!==19924)throw Error("unexpected manifest");
  const docs=[],verified=[],failures=[];
  for(const e of m.events){

@@ -56,13 +56,13 @@ function boardScopes(audit,day){
  }));
 }
 function stage({papers=[],esports=[],audits=[],originals=[],at}){
- const p=newest(papers,"public_morning_paper_calibration_receipt_v1","generatedAt");
+ const p=newest(papers.filter(x=>Array.isArray(x?.dailyCoverage?.scopes)),"public_morning_paper_calibration_receipt_v1","generatedAt");
  // Older esports receipts carry a date only; require workflow wrapper timestamp supplied by trusted build.
  const e=newest(esports,"public_esports_paper_receipt_v1","generatedAt");
  const a=newest(audits,"public_morning_prop_evidence_audit_v1","auditAt");
- const days=new Set([p?.date,e?.date,a?.date,...originals.map(x=>x.slateDate),...(p?.dailyCoverage?.scopes??[]).map(x=>x.date),...(e?.slotCoverage??[]).map(x=>x.date)].filter(date));
+ const days=new Set([p?.date,e?.date,a?.date,...originals.map(x=>x.slateDate),...audits.map(x=>x.date),...(p?.dailyCoverage?.scopes??[]).map(x=>x.date),...(e?.slotCoverage??[]).map(x=>x.date)].filter(date));
  return {kind:"public_unified_parity_status_v1",generatedAt:at,sourceTimes:{paper:p?.generatedAt??null,esports:e?.generatedAt??null,board:a?.auditAt??null},
-  days:[...days].sort().reverse().slice(0,15).map(day=>({date:day,directional:directional(originals.find(x=>x.slateDate===day),day),paper:paperScopes(p,day),esports:esportsScopes(e,day),boards:boardScopes(a,day)})),
+  days:[...days].sort().reverse().slice(0,15).map(day=>({date:day,directional:directional(originals.find(x=>x.slateDate===day),day),paper:paperScopes(p,day),esports:esportsScopes(e,day),boards:boardScopes(newest(audits.filter(x=>x.date===day),"public_morning_prop_evidence_audit_v1","auditAt"),day)})),
   separateCohorts:true,platformSettlementVerified:false,rawRowsPublished:0,paidRequests:0};
 }
 function load(dir,filename){

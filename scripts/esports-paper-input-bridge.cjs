@@ -1,0 +1,98 @@
+"use strict";
+// Reuse original source captures; review packets are never manufactured from labels.
+const {immutable,sha}=require("./morning-board-identity-join.cjs");
+const {fetchPacket}=require("./collect-authorized-esports-export.cjs");
+const {originalScope,variantStatus}=require("../src/underdog-original-market-scope.cjs");
+const {sameSlot}=require("../src/public-morning-board-proof.cjs");
+const model=require("../src/esports-research-v1.cjs");
+const root="morning/esports-paper/v1",titles=Object.keys(model.TITLES);
+const dt=Date.parse,bytes=x=>Buffer.from(JSON.stringify(x)+"\n"),digest=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+const read=async(a,k)=>{const b=await a.read(k,{missingOk:true});return b?JSON.parse(b):null;};
+async function retain(a,kind,doc,clock){
+ const b=bytes(doc),k=sha(b);
+ await immutable(a,root+"/inputs/"+kind+"/"+k+".json",b);
+ const key=root+"/input-receipts/"+kind+"/"+k+".json";
+ if(!await read(a,key))await immutable(a,key,bytes({kind:"esports_paper_input_readback_v1",type:kind,digest:k,observedAt:clock()}));
+ const r=await read(a,key);
+ if(r?.kind!=="esports_paper_input_readback_v1"||r.type!==kind||r.digest!==k||!(dt(r.observedAt)<=dt(clock())))throw Error("invalid_bridge_receipt");
+ return {doc,digest:k,knownAt:r.observedAt};
+}
+async function reviewedBindings(a,clock){
+ const m=await read(a,root+"/native-bindings/latest.json");
+ if(!m)return {status:"missing_independent_binding_manifest",rows:[]};
+ if(m.kind!=="esports_native_independent_binding_index_v1"||!Array.isArray(m.sha256)||m.sha256.length>30||
+  !m.sha256.every(digest)||new Set(m.sha256).size!==m.sha256.length)throw Error("invalid_binding_manifest");
+ const rows=[];
+ for(const k of m.sha256){
+  const b=await a.read(root+"/native-bindings/"+k+".json");
+  if(!Buffer.isBuffer(b)||b.length>4e6||sha(b)!==k)throw Error("binding_digest_mismatch");
+  const d=JSON.parse(b);
+  if(d.kind!=="esports_native_independent_binding_v1"||d.independentReviewVerified!==true||d.sourceAuthorized!==true||
+     !Array.isArray(d.rows)||d.rows.length>5000||!(dt(d.reviewedAt)<=dt(clock())))throw Error("invalid_binding_packet");
+  for(const row of d.rows)rows.push({...row,bindingDigest:k,reviewedAt:d.reviewedAt});
+ }
+ return {status:"reviewed_binding_readback",rows};
+}
+function bindNative(doc,archiveDigest,bindings,clock){
+ const out=[],excluded={};const reject=k=>excluded[k]=(excluded[k]??0)+1;
+ for(const r of doc.rows){
+  const n=r.native,scope=n&&originalScope(doc.sport,n.sourceMarket,n.displayMarket);
+  if(!scope?.offerScopeOnly||variantStatus(n)!=="neutral_two_sided"||
+   !Number.isFinite(n.threshold)||!(dt(n.updatedAt)<=dt(doc.at)+2000)||
+   (n.expiresAt!==null&&!(dt(n.expiresAt)>dt(clock)+120000))){reject("unsupported_or_unverified_scope");continue;}
+  const matches=bindings.filter(b=>b.platform==="Underdog"&&b.title===doc.sport&&b.offerId===r.offerId&&
+   b.operatorPlayerId===r.providerPlayerId&&b.operatorEventId===r.providerEventId&&b.offerArchiveDigest===archiveDigest&&
+   b.line===n.threshold&&dt(b.startAt)===dt(n.startAt)&&JSON.stringify(b.maps)===JSON.stringify(scope.maps)&&
+   b.market===scope.market&&JSON.stringify(b.sideIds?.slice().sort())===JSON.stringify(n.sides.map(x=>x.id).sort())&&
+   [b.bindingDigest,b.rosterEvidenceSha256,b.eventEvidenceSha256,b.scopeEvidenceSha256,b.rulesEvidenceSha256].every(digest)&&
+   [b.rosterEvidenceSha256,b.eventEvidenceSha256,b.scopeEvidenceSha256,b.rulesEvidenceSha256].every(x=>x!==archiveDigest&&x!==doc.sourceDigest)&&
+   b.independentIdentityVerified===true&&b.independentScopeVerified===true&&b.rulesVerified===true&&
+   dt(b.reviewedAt)<=dt(clock)&&dt(clock)+900000<=dt(n.startAt));
+  if(matches.length!==1){reject("missing_or_ambiguous_independent_binding");continue;}
+  const b=matches[0],market=scope.market==="headshots"?"headshotKills":scope.market;
+  const o={platform:"Underdog",title:doc.sport,offerId:r.offerId,playerId:b.playerId,teamId:b.teamId,opponentId:b.opponentId,
+   seriesId:b.seriesId,market,maps:scope.maps,line:n.threshold,tier:"Standard",ruleset:b.ruleset,ruleVersion:b.ruleVersion,
+   sourceId:r.offerId,sourceUrl:doc.source,capturedAt:doc.at,seriesStartAt:n.startAt,sides:["Higher","Lower"],
+   identityVerified:true,scopeVerified:true,originalPlatformOfferVerified:true,authorizedExportVerified:false,
+   nativeOriginalVerified:true,independentBindingDigest:b.bindingDigest,originalSideIds:n.sides.map(x=>x.id)};
+  if(!model.validOffer(o)){reject("canonical_contract_invalid");continue;}out.push(o);
+ }
+ return {rows:out,excluded};
+}
+async function nativePacket(a,date,slot,title,bindings,clock){
+ const base="morning/"+date+"/"+slot+"/underdog-native/scheduled/",r=await read(a,base+title+"-receipt.json");
+ if(!r)return {report:{title,status:"no_scheduled_native_receipt"},packet:null};
+ if(r.kind!=="underdog_scheduled_esports_observation_v1"||r.sport!==title||r.date!==date||r.slot!==slot||
+    !digest(r.archiveDigest)||!digest(r.sourceDigest)||!Number.isSafeInteger(r.rows)||r.rows<=0||r.rows>25000||
+    ![r.at,r.readbackAt].every(t=>sameSlot(t,date,slot))||!(dt(r.at)<=dt(r.readbackAt)&&dt(r.readbackAt)<=dt(clock())))throw Error("native_receipt_invalid");
+ const b=await a.read(base+title+"-"+r.archiveDigest+".json");
+ if(!Buffer.isBuffer(b)||sha(b)!==r.archiveDigest)throw Error("native_board_digest");
+ const d=JSON.parse(b);
+ if(d.kind!=="restricted_underdog_native_research_v1"||d.source!=="https://api.underdogfantasy.com/v1/over_under_lines"||
+   d.platform!=="Underdog"||d.sport!==title||d.date!==date||d.slot!==slot||d.trigger!=="schedule"||
+   d.at!==r.at||d.sourceDigest!==r.sourceDigest||!Number.isFinite(dt(d.httpDate))||Math.abs(dt(d.httpDate)-dt(d.at))>120000||
+   !Array.isArray(d.rows)||d.rows.length!==r.rows)throw Error("native_board_contract");
+ const x=bindNative(d,r.archiveDigest,bindings,clock());
+ return {report:{title,status:x.rows.length?"independently_bound_native_offers":"native_offers_unqualified",originalRows:r.rows,accepted:x.rows.length,excluded:x.excluded},
+  packet:x.rows.length?{kind:"reviewed_native_esports_offer_packet_v1",platform:"Underdog",sourceResponseSha256:r.sourceDigest,
+    archiveDigest:r.archiveDigest,capturedAt:d.at,receivedAt:clock(),rows:x.rows}:null};
+}
+async function bridge(a,{clock,env,date,slot,mode,fetcher=fetchPacket}){
+ const report={native:[],exports:[],paidRequests:0,rawRowsPublished:0},packets=[];
+ // Read-only audit on push/grade; never request provider data unless the explicit no-charge approval is configured.
+ const b=await reviewedBindings(a,clock);report.bindings=b.status;
+ if(["06","09"].includes(slot))for(const title of titles){
+  try{const x=await nativePacket(a,date,slot,title,b.rows,clock);report.native.push(x.report);
+   if(x.packet&&mode==="freeze")packets.push(await retain(a,"offers",x.packet,clock));
+  }catch{report.native.push({title,status:"native_receipt_or_binding_invalid"});}
+ }
+ for(const [platform,u,k] of [["PrizePicks","PP_ESPORTS_EXPORT_URL","PP_ESPORTS_EXPORT_TOKEN"],["Underdog","UD_ESPORTS_EXPORT_URL","UD_ESPORTS_EXPORT_TOKEN"]]){
+  const configured=!!(env[u]&&env[k]),approved=env.ESPORTS_NO_METERED_EXPORT_APPROVED==="1";
+  if(mode!=="freeze"||!configured||!approved){report.exports.push({platform,configured,approved,status:"not_called"});continue;}
+  try{const x=await fetcher(platform,env[u],env[k],undefined,clock);report.exports.push(x.report);
+   if(x.packet)packets.push(await retain(a,"offers",x.packet,clock));
+  }catch{report.exports.push({platform,status:"source_or_contract_failed"});}
+ }
+ return {report,packets};
+}
+module.exports={retain,reviewedBindings,bindNative,nativePacket,bridge};

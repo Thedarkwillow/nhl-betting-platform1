@@ -24,11 +24,11 @@ const safeRowList=x=>Array.isArray(x)&&x.length<=25000;
 const archBase="morning/paper-cal-v1";
 const mapping=m=>m==="shotsOnGoal"?"sog":m;
 const cutoffDate=(t,days)=>dayClock(dt(t)-days*86400000).date;
-function history(root,at){
+function history(root,at,{context=false}={}){
  const out=[];
- const add=(sport,market,playerId,eventId,startAt,availableAt,value)=>{
+ const add=(sport,market,playerId,eventId,startAt,availableAt,value,details)=>{
   if(Number.isSafeInteger(value)&&Number.isFinite(dt(startAt))&&dt(startAt)<dt(availableAt)&&dt(availableAt)<=dt(at))
-   out.push({sport,market,playerId:String(playerId),eventId:String(eventId),startAt:iso(startAt),availableAt:iso(availableAt),value,officialFinal:true});
+   out.push({sport,market,playerId:String(playerId),eventId:String(eventId),startAt:iso(startAt),availableAt:iso(availableAt),value,officialFinal:true,...(context?details:{})});
  };
  const active=Number(dayClock(dt(at)).date.slice(0,4));
  for(const {doc:d} of readDocs(root,[active-3,active-2,active-1,active],{notAfter:at,allowMissing:true})){
@@ -38,14 +38,22 @@ function history(root,at){
    if(!g||p.gameStartAt!==g.startAt||p.team===p.opponent||![[g.home,g.away],[g.away,g.home]].some(([a,b])=>a===p.team&&b===p.opponent))continue;
    // A recorded on-field opportunity establishes participation. A missing or
    // all-zero stat-only row is not proof of a graded zero or a void.
-   for(const [m,v] of Object.entries(marketValues("NFL",p)))add("NFL",m,p.playerId,g.gameId,g.startAt,d.observedAt,v);
+   for(const [m,v] of Object.entries(marketValues("NFL",p))){
+    const unit=m.startsWith("passing_")?"attempts":m.startsWith("rushing_")?"carries":
+      m.startsWith("receiving_")||m==="receptions"?"targets":m.startsWith("fg_")?"fg_att":m.startsWith("pat_")?"pat_att":null;
+    const n=unit&&p.stats?.[unit];
+    add("NFL",m,p.playerId,g.gameId,g.startAt,d.observedAt,v,context?{opponent:p.opponent,
+      venue:p.team===g.home?"home":p.team===g.away?"away":null,season:d.season,
+      workload:Number.isSafeInteger(n)&&n>=0?{unit,value:n}:null}:null);
+   }
   }
  }
  for(const d of archive(root,"NBA")){
   if(d.kind!=="nba_official_web_final_history_v1"||d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||
     !String(d.gameId).padStart(10,"0").startsWith("002")||!/^[a-f0-9]{64}$/.test(d.sourceResponseSha256??""))continue;
   for(const p of d.rows??[])if(p.gameId===d.gameId&&p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true)
-   for(const [m,v] of Object.entries(marketValues("NBA",p)))add("NBA",m,p.playerId,d.gameId,d.startAt,d.capturedAt,v);
+   for(const [m,v] of Object.entries(marketValues("NBA",p)))add("NBA",m,p.playerId,d.gameId,d.startAt,d.capturedAt,v,context?{opponent:p.opponent,
+    workload:Number.isFinite(p.minutes)&&p.minutes>0?{unit:"minutes",value:p.minutes}:null}:null);
  }
  for(const d of archive(root,"NHL")){
   if(d.kind!=="nhl_official_recent_final_stats_v1"||dt(d.observedAt)>dt(at))continue;
@@ -54,7 +62,11 @@ function history(root,at){
    if(e?.namespace!=="nhl:official"||e.status!=="post"||e.completed!==true||!/^\d{4}02\d{4}$/.test(String(e.eventId))||
     !/^[a-f0-9]{64}$/.test(g.sourceDigest??"")||dt(g.observedAt)>dt(d.observedAt))continue;
    for(const p of g.rows??[])if(p.appeared===true&&e.teams?.some(t=>t.abbr===p.team))
-    for(const [m,v] of Object.entries(marketValues("NHL",p)))add("NHL",m,p.playerId,e.eventId,e.startAt,g.observedAt,v);
+    for(const [m,v] of Object.entries(marketValues("NHL",p))){
+     const time=context?/^(\d{1,2}):([0-5]\d)$/.exec(p.toi??""):null;
+     add("NHL",m,p.playerId,e.eventId,e.startAt,g.observedAt,v,context?{opponent:e.teams.find(t=>t.abbr!==p.team)?.abbr,
+      workload:time?{unit:"ice_minutes",value:Number(time[1])+Number(time[2])/60}:null}:null);
+    }
   }
  }
  return out;

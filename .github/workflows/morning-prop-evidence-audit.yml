@@ -1,0 +1,47 @@
+name: Audit retained morning prop evidence
+on:
+  pull_request:
+    paths: &scope
+      - '.github/workflows/morning-prop-evidence-audit.yml'
+      - 'scripts/morning-prop-evidence-audit.cjs'
+      - 'scripts/morning-paper-research.cjs'
+      - 'test/morning-prop-evidence-audit.test.cjs'
+  push:
+    branches: [main]
+    paths: *scope
+  workflow_dispatch:
+  schedule:
+    - cron: '45 6,9 * * *'
+      timezone: America/Los_Angeles
+permissions:
+  contents: read
+concurrency:
+  group: morning-prop-evidence-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/morning-prop-evidence-audit.test.cjs test/morning-paper-calibration.test.cjs test/current-prop-research.test.cjs
+      - name: Review existing receipts and retain exact rows in restricted storage
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/morning-prop-evidence-audit.cjs "$RUNNER_TEMP/morning-prop-evidence-audit.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: morning-prop-evidence-audit
+          path: ${{ runner.temp }}/morning-prop-evidence-audit.json
+          if-no-files-found: warn

@@ -42,3 +42,14 @@ test("original authorized export and exact map contract remain mandatory",()=>{
  a.equal(offerRows([{doc:{...doc,authenticatedExportTransport:false},digest:h,knownAt:clock}]).length,0);
  a.equal(mapRows([packet([{...row("CS2",0),participationThresholdVerified:false}])]).length,0);
 });
+
+test("authorized esports final manifest is read-only and exact-path scoped",async()=>{
+ const {makeArchive}=require("../src/morning-r2-archive.cjs");
+ const calls=[],client=async(url,opts)=>{calls.push([url,opts.method]);return new Response(null,{status:404});};
+ const s=makeArchive({account:"a".repeat(32),bucket:"sample-bucket",access:"a".repeat(16),secret:"b".repeat(32)},{client});
+ a.equal(await s.read("esports/authorized-finals/v1/latest.json",{missingOk:true}),null);
+ a.equal(await s.read("esports/authorized-finals/v1/batches/"+h+".json",{missingOk:true}),null);
+ await a.rejects(()=>s.putIfAbsent("esports/authorized-finals/v1/latest.json",Buffer.from("{}")),/r2_invalid_key/);
+ await a.rejects(()=>s.read("esports/authorized-finals/v1/other.json"),/r2_invalid_key/);
+ a.equal(calls.length,2);
+});

@@ -19,3 +19,13 @@ test("board coverage distinguishes verified counts from missing receipts and kee
  const x=stage({audits:[audit],at}),b=x.days[0].boards.find(r=>r.sport==="NBA"&&r.platform==="PrizePicks");
  a.equal(b.slots[0].offers,3);a.equal(b.slots[0].categories[0].missing.shot_zone_defense,2);a.equal(b.slots[1].offers,null);a.ok(!JSON.stringify(x).includes("SENTINEL"));
 });
+
+test("Pages artifact staging is syntactically complete",()=>{
+ const fs=require("node:fs"),cp=require("node:child_process");
+ const yaml=fs.readFileSync(require("node:path").resolve(__dirname,"../.github/workflows/publish.yml"),"utf8");
+ const stage=yaml.split("      - name: Stage unified counts-only coverage and grading\n")[1]?.split("\n      - name:")[0];
+ a.ok(stage);
+ const shell=stage.split("        run: |\n")[1].split("\n").map(l=>l.slice(10)).join("\n");
+ a.match(shell,/stage-unified-parity-status\.cjs/);
+ a.equal(cp.spawnSync("bash",["-n"],{input:shell,encoding:"utf8"}).status,0);
+});

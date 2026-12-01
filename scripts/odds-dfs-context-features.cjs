@@ -1,0 +1,33 @@
+"use strict";
+// Only attach archived, independently verified evidence known by the board clock.
+// Identity recovered later does not certify player activity or workload.
+const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
+const team=require("./morning-team-matchup-paper.cjs"),position=require("./morning-court-ice-role-shadow.cjs"),shot=require("./nba-shot-zone-paper.cjs");
+const {makeRoleShadow}=require("./morning-nfl-role-shadow.cjs");
+const {readStatuses,statusLookup}=require("./morning-prop-evidence-audit.cjs");
+const dt=Date.parse;
+async function attach(a,board,rows,identities,hist){
+ const counts={rows:rows.length,headToHead:0,seasonSplits:0,recordedWorkload:0,teamMatchup:0,positionMatchup:0,shotZone:0,officialInjury:0,positiveParticipation:0};
+ if(!rows.length)return counts;
+ const at=board.observedAt,s=board.sport,safe=async f=>{try{return await f();}catch{return null;}};
+ const [teamPacket,positionPacket,shots,statuses]=await Promise.all([safe(()=>team.readPacket(a,s,at)),s==="NFL"?null:safe(()=>position.readPacket(a,s,at)),s==="NBA"?safe(()=>shot.readPackets(a,at)):null,safe(()=>readStatuses(a,board))]);
+ const known=identities.filter(x=>dt(x.observedAt)<=dt(at));
+ const teamFn=await safe(()=>team.prepare(teamPacket,at,hist));
+ const roleFn=await safe(()=>s==="NFL"?makeRoleShadow(ROOT,at,known):position.prepare(positionPacket,at,known));
+ const shotFn=await safe(()=>s==="NBA"&&shots?.length?shot.prepare(shots,at):null);
+ const schedule={games:known.filter(e=>e.sport===s&&e.teams?.length===2&&e.teams.some(t=>t.homeAway==="home")&&e.teams.some(t=>t.homeAway==="away")).map(e=>({eventId:e.eventId,startAt:e.startAt,home:e.teams.find(t=>t.homeAway==="home").code,away:e.teams.find(t=>t.homeAway==="away").code,status:1}))};
+ const statusFn=await safe(()=>statusLookup(board,statuses??[],known,schedule));
+ for(const r of rows){
+  if(r.historyContext?.headToHead?.n)counts.headToHead++;if(Object.keys(r.historyContext?.seasons??{}).length)counts.seasonSplits++;if(r.historyContext?.recentRecordedWorkload)counts.recordedWorkload++;
+  const offer={...r,eventId:String(r.nativeEventId),playerId:String(r.nativePlayerId),sport:s};
+  const context={teamMatchup:null,positionMatchup:null,shotZone:null,officialInjury:null,confirmedPregameWorkload:false,positiveParticipationVerified:false};
+  // Never promote post-observation roster identity into a contemporaneous context.
+  if(!r.identityEvidenceAfterCapture){
+   for(const [k,fn] of [["teamMatchup",teamFn],["positionMatchup",roleFn],["officialInjury",statusFn]])if(typeof fn==="function"){const v=await safe(()=>fn(offer));if(v){context[k]=v;counts[k]++;}}
+   if(typeof shotFn==="function"&&/^(points|pra|pr|pa|threePointersMade)$/.test(r.market)){const v=await safe(()=>shotFn({...offer,market:r.market==="threePointersMade"?r.market:"points",line:r.market==="points"||r.market==="threePointersMade"?r.line:0}));if(v){const {probability,...details}=v;context.shotZone={...details,contextOnly:!["points","threePointersMade"].includes(r.market),...(r.market==="points"||r.market==="threePointersMade"?{probability}:{})};counts.shotZone++;}}
+  }
+  r.independentContext=context;
+ }
+ return counts;
+}
+module.exports={attach};

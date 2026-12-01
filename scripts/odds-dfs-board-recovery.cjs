@@ -1,0 +1,98 @@
+"use strict";
+const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
+const {dayClock}=require("./public-morning-readiness.cjs");
+const API="https://api.the-odds-api.com/v4",CAP=600,RESERVE=350;
+const sports={NBA:"basketball_nba",NHL:"icehockey_nhl",NFL:"americanfootball_nfl"};
+const books=new Set(["prizepicks","underdog"]);
+const validId=x=>typeof x==="string"&&/^[a-f0-9]{32}$/i.test(x);
+const market=x=>typeof x==="string"&&/^player_[a-z0-9_]{1,90}$/.test(x);
+const enc=x=>Buffer.from(JSON.stringify(x)+"\n");
+const integer=(h,k)=>{const x=h.get(k);return x!==null&&/^\d{1,10}$/.test(x)?Number(x):null;};
+function discover(d){return [...new Set((d?.bookmakers??[]).filter(b=>books.has(b.key)).flatMap(b=>(b.markets??[]).map(m=>m.key)).filter(market))].sort();}
+function normalize(d,e,keys,at){
+ if(d?.id!==e.id||d.home_team!==e.home_team||d.away_team!==e.away_team||Date.parse(d.commence_time)!==Date.parse(e.commence_time)||!(Date.parse(at)<Date.parse(e.commence_time))||!Array.isArray(d.bookmakers))throw Error("event_contract");
+ const rows=[],seen=new Set();
+ for(const b of d.bookmakers){
+  if(!books.has(b.key)||!Array.isArray(b.markets))continue;
+  for(const m of b.markets){
+   const t=Date.parse(m.last_update);
+   if(!keys.includes(m.key)||!Array.isArray(m.outcomes)||!(t<=Date.parse(at)&&Date.parse(at)-t<=1800000))continue;
+   for(const o of m.outcomes){
+    if(typeof o.description!=="string"||!o.description.trim()||!["Over","Under"].includes(o.name)||!Number.isFinite(o.point)||!Number.isFinite(o.price))continue;
+    const r={book:b.key,market:m.key,player:o.description,side:o.name,line:o.point,price:o.price,multiplier:Number.isFinite(o.multiplier)?o.multiplier:null,sourceUpdatedAt:m.last_update};
+    const k=JSON.stringify([r.book,r.market,r.player,r.side,r.line]);
+    if(seen.has(k))throw Error("duplicate_selection");seen.add(k);rows.push(r);
+   }
+  }
+ }
+ return rows;
+}
+async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISOString()}={}){
+ const at=clock(),{date,hour}=dayClock(Date.parse(at)),slot=Number(hour)<9?"06":"09";
+ const out={kind:"odds_api_dfs_manual_capture_v1",date,targetSlot:slot,startedAt:at,scheduledCaptureVerified:false,originalOfferIdsVerified:false,completeAppBoardVerified:false,rawRowsPublished:0,requests:0,creditsUsed:0,cap:CAP,reserve:RESERVE,events:[],sports:{}};
+ if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||!/^\d+$/.test(env.GITHUB_RUN_ID??"")||!(env.GITHUB_EVENT_NAME==="workflow_dispatch"||env.GITHUB_EVENT_NAME==="push"&&date==="2026-12-01"))return {...out,status:"outside_authorized_run"};
+ if(!env.ODDS_API_KEY)return {...out,status:"missing_key"};
+ const a=make(env),prefix="morning/"+date+"/"+slot+"/odds-dfs",probe=prefix+"/probe-"+env.GITHUB_RUN_ID+".json";
+ await immutable(a,probe,enc({kind:"synthetic_archive_probe",at}));
+ let balance=null,halt=false;
+ async function call(path,params,bound){
+  if(halt||bound&&(balance===null||balance-bound<RESERVE||out.creditsUsed+bound>CAP))throw Error("quota_bound");
+  const u=new URL(API+path);for(const [k,v] of Object.entries({...params,apiKey:env.ODDS_API_KEY}))u.searchParams.set(k,v);
+  out.requests++;
+  let r;try{r=await client(u,{redirect:"error",signal:AbortSignal.timeout(20000)});}catch{halt=true;throw Error("transport_charge_unknown");}
+  const cost=integer(r.headers,"x-requests-last"),left=integer(r.headers,"x-requests-remaining");
+  if(cost!==null)out.creditsUsed+=cost;
+  if(cost===null||left===null||cost>bound||left<0||(balance!==null&&left!==balance-cost)){halt=true;throw Error("quota_unverified");}
+  balance=left;out.remainingCredits=balance;
+  if(!r.ok){halt=true;throw Error("provider_http_"+r.status);}
+  return r.json();
+ }
+ const list=await call("/sports",{},0);
+ if(!Array.isArray(list))throw Error("sports_contract");
+ const queue=[];
+ for(const [sport,key] of Object.entries(sports)){
+  out.sports[sport]={eventsDiscovered:0,eventsCaptured:0,prizepicks:0,underdog:0};
+  if(!list.some(x=>x.key===key&&x.active===true))continue;
+  const d=await call("/sports/"+key+"/events",{},0);
+  if(!Array.isArray(d))throw Error("events_contract");
+  const horizon=Date.parse(at)+(sport==="NFL"?7:2)*86400000;
+  const es=d.filter(e=>validId(e.id)&&e.sport_key===key&&Date.parse(e.commence_time)>Date.parse(at)&&Date.parse(e.commence_time)<=horizon);
+  out.sports[sport].eventsDiscovered=es.length;
+  for(const e of es)queue.push({sport,key,e});
+ }
+ queue.sort((x,y)=>Date.parse(x.e.commence_time)-Date.parse(y.e.commence_time));
+ for(const {sport,key,e} of queue){
+  const b={sport,eventId:e.id,eventStartsAt:e.commence_time};out.events.push(b);
+  const root=prefix+"/"+sport+"/"+e.id,rawKey=root+".json",receiptKey=root+"-receipt.json";
+  try{
+   const previous=await a.read(receiptKey,{missingOk:true}),raw=await a.read(rawKey,{missingOk:true});
+   if(previous&&raw){
+    const p=JSON.parse(previous),d=JSON.parse(raw);
+    if(p.kind!=="odds_dfs_event_receipt_v1"||p.sha256!==sha(raw)||p.eventId!==e.id||p.date!==date||p.targetSlot!==slot||d.event?.id!==e.id||!Array.isArray(d.rows)||d.rows.length!==p.rows)throw Error("archive_receipt_unverified");
+    Object.assign(b,p,{status:"reused_verified_archive",archiveReadbackVerified:true}); 
+   }else{
+    if(previous||raw)throw Error("incomplete_archive");
+    if(halt||balance<=RESERVE||out.creditsUsed>=CAP){b.status="quota_or_provider_stop";continue;}
+    if(Date.parse(clock())>=Date.parse(e.commence_time)){b.status="event_started";continue;}
+    const claim=root+"-claim-"+env.GITHUB_RUN_ID+".json";
+    if(!await a.putIfAbsent(claim,enc({at:clock(),runId:env.GITHUB_RUN_ID})))throw Error("claim_exists");
+    const base="/sports/"+key+"/events/"+e.id;
+    const markets=discover(await call(base+"/markets",{regions:"us_dfs"},1));
+    b.marketsDiscovered=markets.length;
+    if(!markets.length){b.status="no_dfs_player_markets_seen";continue;}
+    if(markets.length>CAP-out.creditsUsed||balance-markets.length<RESERVE){b.status="complete_event_exceeds_budget";continue;}
+    const d=await call(base+"/odds",{regions:"us_dfs",markets:markets.join(","),oddsFormat:"decimal",includeMultipliers:"true"},markets.length),observedAt=clock();
+    const rows=normalize(d,e,markets,observedAt);
+    if(!rows.length){b.status="no_verified_fresh_selections";continue;}
+    const data=enc({kind:"restricted_odds_dfs_event_v1",date,targetSlot:slot,event:e,observedAt,requestedMarkets:markets,source:"The Odds API",originalOfferIdsVerified:false,rows});
+    const digest=await immutable(a,rawKey,data);
+    const p={kind:"odds_dfs_event_receipt_v1",date,targetSlot:slot,eventId:e.id,observedAt,readbackAt:clock(),sha256:digest,rows:rows.length,prizepicks:rows.filter(r=>r.book==="prizepicks").length,underdog:rows.filter(r=>r.book==="underdog").length};
+    await immutable(a,receiptKey,enc(p));Object.assign(b,p,{status:"captured",archiveReadbackVerified:true});
+   }
+   out.sports[sport].eventsCaptured++;out.sports[sport].prizepicks+=b.prizepicks;out.sports[sport].underdog+=b.underdog;
+  }catch(err){b.status=/^(quota_|provider_http_|transport_|event_contract|duplicate_selection|archive_|incomplete_archive|claim_exists)/.test(err.message)?err.message:"capture_unverified";}
+ }
+ return {...out,status:out.events.some(e=>e.archiveReadbackVerified)?"dfs_source_observations_archived":"no_dfs_archive_verified",finishedAt:clock()};
+}
+if(require.main===module)run(process.env).then(r=>{console.log(JSON.stringify(r));if(r.status!=="dfs_source_observations_archived")process.exitCode=1;}).catch(()=>{console.error(JSON.stringify({status:"preflight_or_archive_failed",rawRowsPublished:0}));process.exitCode=1;});
+module.exports={run,discover,normalize};

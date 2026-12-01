@@ -1,7 +1,7 @@
 "use strict";
 const {test}=require("node:test"),a=require("node:assert/strict");
 const {frame,grade,fit,evaluate,organize,hash}=require("../src/morning-paper-calibration.cjs");
-const {storeFrame,verifyRead,settle,gradeCoverage}=require("../scripts/morning-paper-research.cjs");
+const {storeFrame,verifyRead,settle,gradeCoverage,nbaFinalRows,recoverNbaFinals}=require("../scripts/morning-paper-research.cjs");
 const obs="2026-11-29T17:07:00.000Z",clock="2026-11-29T17:09:00.000Z",tip="2026-11-29T18:00:00.000Z";
 const o={platform:"PrizePicks",sport:"NFL",market:"rushing_yards",offerId:"private",playerId:"player",
  eventId:"event",team:"BUF",opponent:"NYJ",startAt:tip,period:"full_game",line:4,tier:"standard",sides:["Higher","Lower"]};
@@ -104,4 +104,24 @@ test("missed grading day recovers prior freeze, preserves primary, and retries p
  a.equal(map.get("morning/paper-cal-v1/assessments/2026-12-01.json"),primary);
  const third=await settle(archive,()=>"2026-12-02T19:00:00Z",{loadHistory:()=>[{...final,value:1}]});
  a.equal(scope(third).outcomes.higher,1);
+});
+
+test("bounded NBA final recovery uses exact event, official clock and teams and preserves source readback",async()=>{
+ const startAt="2026-11-29T23:00:00Z",observedAt="2026-11-30T03:00:00Z",clock=()=>"2026-11-30T19:00:00Z";
+ const player=(personId,points)=>({personId,played:true,statistics:{points,reboundsTotal:3,assists:2,threePointersMade:1,steals:0,blocks:0,turnovers:1}});
+ const team=(teamTricode,n)=>({teamTricode,players:Array.from({length:5},(_,i)=>player(n+i,i+10))});
+ const payload=JSON.stringify({game:{gameId:"0022600041",gameStatus:3,gameTimeUTC:startAt,homeTeam:team("BOS",100),awayTeam:team("SAS",200)}});
+ const packet={kind:"restricted_nba_paper_official_final_v1",source:"nba_web",observedAt,payload,payloadDigest:hash(payload),responseDigest:hash("official html")};
+ const row={sport:"NBA",market:"points",eventId:"0022600041",startAt,team:"BOS",opponent:"SAS",playerId:"100",outcome:"pending"};
+ a.equal(nbaFinalRows(packet,row,clock()).find(r=>r.playerId==="100"&&r.market==="points").value,10);
+ for(const wrong of [{...row,startAt:"2026-11-29T23:01:00Z"},{...row,opponent:"NYK"},{...row,eventId:"0022600042"}])a.equal(nbaFinalRows(packet,wrong,clock()).length,0);
+ a.equal(nbaFinalRows({...packet,payloadDigest:"0".repeat(64)},row,clock()).length,0);
+ a.equal(nbaFinalRows(packet,row,"2026-11-29T23:30:00Z").length,0);
+ const m=new Map(),archive={putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;},read:async k=>m.get(k)};
+ const latest=[],stats={eventsAttempted:0,eventsVerified:0,unavailable:0},seen=new Set();let calls=0;
+ await recoverNbaFinals(archive,[row,{...row,playerId:"101"}],latest,seen,stats,clock,async()=>{calls++;return packet;});
+ a.equal(calls,1);a.deepEqual(stats,{eventsAttempted:1,eventsVerified:1,unavailable:0});
+ a.ok(latest.some(r=>r.market==="points"&&r.playerId==="100"));
+ const again=[];await recoverNbaFinals(archive,[row],again,new Set(),{eventsAttempted:0,eventsVerified:0,unavailable:0},clock,async()=>{throw Error("unexpected re-pull");});
+ a.deepEqual(again,latest);
 });

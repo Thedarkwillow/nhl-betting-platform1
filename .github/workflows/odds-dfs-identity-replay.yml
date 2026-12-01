@@ -1,0 +1,41 @@
+name: Zero-credit DFS archive identity replay
+on:
+  pull_request:
+    paths: ['.github/workflows/odds-dfs-identity-replay.yml','scripts/odds-dfs-independent-identity.cjs','scripts/replay-odds-dfs-identities.cjs','scripts/odds-dfs-model-input.cjs','test/odds-dfs-board-recovery.test.cjs','research/odds-dfs-replay/**']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/odds-dfs-identity-replay.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: odds-dfs-zero-credit-replay
+  cancel-in-progress: false
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/odds-dfs-board-recovery.test.cjs
+      - name: Verify archives and replay against independent public identities
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/replay-odds-dfs-identities.cjs | tee "$RUNNER_TEMP/dfs-replay-receipt.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: dfs-identity-replay-counts
+          path: ${{ runner.temp }}/dfs-replay-receipt.json
+          if-no-files-found: error

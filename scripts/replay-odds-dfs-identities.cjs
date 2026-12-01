@@ -1,0 +1,31 @@
+"use strict";
+const fs=require("node:fs"),path=require("node:path");
+const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
+const {integrate}=require("./odds-dfs-model-input.cjs");
+const {collect}=require("./odds-dfs-independent-identity.cjs");
+const {history}=require("./morning-paper-research.cjs");
+const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
+const {build}=require("./build-current-prop-identity-context.cjs");
+const manifest=require("../research/odds-dfs-replay/2026-12-01-09.json");
+const dt=Date.parse;
+async function replay(m,a,{identity=collect,prior=at=>history(ROOT,at),original=at=>build(ROOT,at).events,clock=()=>new Date().toISOString()}={}){
+ if(m.kind!=="odds_dfs_replay_manifest_v1"||m.date!=="2026-12-01"||m.targetSlot!=="09"||m.archiveLane!=="odds-dfs"||m.sourceRun!==46724091869||m.events.length!==31||m.events.reduce((n,e)=>n+e.rows,0)!==19924)throw Error("unexpected manifest");
+ const docs=[],verified=[],failures=[];
+ for(const e of m.events){
+  if(!["NBA","NHL","NFL"].includes(e.sport)||!/^[a-f0-9]{32}$/.test(e.eventId)||!/^[a-f0-9]{64}$/.test(e.sha256)||!Number.isSafeInteger(e.rows))throw Error("manifest contract");
+  try{
+   const root=["morning",m.date,m.targetSlot,m.archiveLane,e.sport,e.eventId].join("/"),b=await a.read(root+".json"),p=JSON.parse(await a.read(root+"-receipt.json")),d=JSON.parse(b);
+   if(sha(b)!==e.sha256||p.sha256!==e.sha256||p.eventId!==e.eventId||p.rows!==e.rows||d.rows?.length!==e.rows||d.kind!=="restricted_odds_dfs_event_v1"||d.source!=="The Odds API"||d.event?.id!==e.eventId||d.date!==m.date||d.targetSlot!==m.targetSlot||d.observedAt!==p.observedAt||!(dt(d.observedAt)<=dt(p.readbackAt)&&dt(p.readbackAt)<dt(d.event.commence_time)))throw Error("archive contract");
+   docs.push({...d,sport:e.sport});verified.push(e);
+  }catch{failures.push({sport:e.sport,status:"archive_not_verified"});}
+ }
+ const context=await identity(docs),identityCutoff=clock(),bytes=Buffer.from(JSON.stringify({kind:"independent_dfs_identity_replay_context_v1",computedAt:identityCutoff,events:context.events,sourceProofs:context.sourceProofs,sourceRun:m.sourceRun})+"\n"),digest=sha(bytes);
+ await immutable(a,"morning/"+m.date+"/"+m.targetSlot+"/odds-dfs/replay-identity-"+digest+".json",bytes);
+ // Cache history through the latest original observation; evaluator retains only facts available by each original clock.
+ const last=docs.map(d=>d.observedAt).sort().at(-1);let hist=[];try{if(last)hist=prior(last);}catch{}
+ const r=await integrate({...m,events:verified},a,{identities:at=>{try{return original(at);}catch{return [];}},prior:()=>hist,laterEvents:context.events,identityCutoff});
+ const bySport={};for(const e of r.events){const s=bySport[e.sport]??={events:0,matchedEvents:0,researchRows:0,sourceRows:0,excluded:{}};s.events++;s.matchedEvents+=Number(e.eventMatched===true);s.researchRows+=e.researchRows??0;s.sourceRows+=e.sourceRows??0;for(const [k,n] of Object.entries(e.excluded??{}))s.excluded[k]=(s.excluded[k]??0)+n;}
+ return {kind:"odds_dfs_zero_credit_identity_replay_v1",sourceRun:m.sourceRun,sourceRows:m.sourceRows,verifiedSourceRows:verified.reduce((n,e)=>n+e.rows,0),verifiedArchives:verified.length,archiveFailures:failures,independentIdentityEvents:context.events.length,identityDigest:digest,identityArchiveReadbackVerified:true,freeSourceRequests:context.requests,freeSourceFailures:context.failures,paidCredits:0,operatorBoardRequests:0,prospectiveFreeze:false,modelApproved:false,rawRowsPublished:0,researchRows:r.researchRows,bySport,events:r.events,status:r.researchRows>0?"restricted_research_rows_verified":"no_research_rows_verified"};
+}
+if(require.main===module){replay(manifest,archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.status!=="restricted_research_rows_verified")process.exitCode=1;}).catch(()=>{console.error(JSON.stringify({status:"zero_credit_replay_failed",paidCredits:0,rawRowsPublished:0}));process.exitCode=1;});}
+module.exports={replay};

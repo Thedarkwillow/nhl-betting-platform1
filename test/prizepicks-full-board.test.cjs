@@ -4,12 +4,12 @@ const assert = require('node:assert/strict');
 const { capture, approvedOneTimeContext, approvedUncappedContext, approvedPinContext, planPinned } = require('../scripts/prizepicks-full-board.cjs');
 const AT = '2026-12-02T14:00:00.000Z', SOURCE = '2026-12-02T13:59:00.000Z';
 const makeRow = (league, id, tier) => ({ league, id, tier, status: 'active', source: 'prizepicks', private: 'never_public' });
-function fixture({ change, counts = [2, 1, 0], balance = 180, unit = 'requests', locked = false, approve = true, once = false, allowanceOnly = false, pinned = false, at = AT, source = SOURCE } = {}) {
+function fixture({ change, counts = [2, 1, 0], balance = 180, unit = 'requests', creditBalance = null, locked = false, approve = true, once = false, allowanceOnly = false, pinned = false, at = AT, source = SOURCE } = {}) {
   const calls = [];
   return { calls, async run() { return capture({
     key: 'test-secret', approveRequests: approve, oneTimeApproved: once, providerAllowanceOnly: allowanceOnly, pinnedReplay: pinned, clock: () => at, unlocked: () => !locked, pause: async () => {},
     coverage: async () => ({ status: 'authenticated_independent_metadata', chargedCredits: null,
-      quota: { remainingRequests: balance, usageUnit: unit, resetAt: '2027-01-01T00:00:00Z' },
+      quota: { remainingRequests: balance, remainingCredits: creditBalance, usageUnit: unit, resetAt: '2027-01-01T00:00:00Z' },
       traditionalSportRows: ['NBA','NHL','NFL'].map((code, i) =>
         ({ code, freshnessVerified: true, offers: counts[i], sourceStatus: 'fresh', observedAt: source })) }),
     client: async (path, options) => {
@@ -21,6 +21,12 @@ function fixture({ change, counts = [2, 1, 0], balance = 180, unit = 'requests',
       if (league === 'NBA' && cursor === null) doc.meta.next_cursor = 'next';
       const headers = { 'X-Usage-Unit': 'requests', 'X-Requests-Remaining': String(balance - calls.length), 'X-Credits-Cost': '0' };
       if (pinned) { doc.meta.as_of = url.searchParams.get('as_of'); for (const row of doc.data) row.observed_at = source; }
+      if (creditBalance!==null && unit==='credits') {
+        const cost=Math.ceil(Number(url.searchParams.get('limit'))/100);
+        headers['X-Usage-Unit']='credits';
+        headers['X-Credits-Cost']=String(cost);
+        headers['X-Credits-Remaining']=String(creditBalance-calls.reduce((n,x)=>n+Math.ceil(Number(x.url.searchParams.get('limit'))/100),0));
+      }
       change?.({ doc, league, cursor, headers });
       return new Response(JSON.stringify(doc), { headers });
     }
@@ -186,4 +192,35 @@ test('pinned mode favors complete league coverage within provider quota and reje
   const {receipt,boards}=await f.run();
   assert.equal(receipt.boards[0].status,'source_not_fresh_or_invalid');
   assert.equal(boards.NBA,undefined);
+});
+
+test('credit plan uses remaining credits, explicit compact charges and reduced final page limits', async()=>{
+ const f=fixture({unit:'credits',creditBalance:4});
+ const {receipt,boards}=await f.run();
+ assert.equal(receipt.status,'complete_provider_boards');
+ assert.equal(receipt.creditsCharged,4);
+ assert.equal(receipt.remainingCreditsAfter,0);
+ assert.equal(receipt.remainingRequestsBefore,null);
+ assert.deepEqual(f.calls.map(x=>x.url.searchParams.get('limit')),['100','100','100','100']);
+ assert.equal(boards.NBA.length,2);
+});
+test('credit plan defers whole scopes that cannot fit the authenticated allowance', async()=>{
+ const f=fixture({unit:'credits',creditBalance:2,counts:[6000,1,0]});
+ const {receipt,boards}=await f.run();
+ assert.equal(receipt.boards[0].status,'credit_budget_scope_deferred');
+ assert.deepEqual(Object.keys(boards),['NHL','NFL']);
+ assert.equal(receipt.creditsCharged,2);
+ assert.equal(receipt.status,'incomplete_provider_boards');
+});
+test('credit accounting mismatch stops immediately without publishing offers', async()=>{
+ const f=fixture({unit:'credits',creditBalance:5,change:({headers})=>{headers['X-Credits-Cost']='2';}});
+ const {receipt,boards}=await f.run();
+ assert.equal(receipt.boards[0].status,'projection_credit_quota_unverified');
+ assert.equal(f.calls.length,1);
+ assert.deepEqual(boards,{});
+});
+test('credit mode never starts projections without approval or verified spendable credit', async()=>{
+ for(const input of [{approve:false,creditBalance:100},{creditBalance:0},{creditBalance:null}]){
+  const f=fixture({unit:'credits',...input}); await f.run(); assert.equal(f.calls.length,0);
+ }
 });

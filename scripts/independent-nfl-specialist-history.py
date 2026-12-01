@@ -44,9 +44,35 @@ def save(doc):
         with p.open("xb") as f:f.write(b)
     if hashlib.sha256(p.read_bytes()).hexdigest()!=d:raise ValueError("archive digest")
     return d
+def refresh_active(nfl,year):
+    old=NATIVE.prior(year);at=now()
+    if old and (NATIVE.iso(at)-NATIVE.iso(old["observedAt"])).total_seconds()<6*3600:return {"status":"recent_archive_reused"}
+    stage="schedule"
+    try:
+        g=NATIVE.schedule(nfl.load_schedules(seasons=year).to_dicts(),year)
+        stage="weekly_roster"
+        r=NATIVE.roster(nfl.load_rosters_weekly(seasons=year).to_dicts(),year)
+        stage="weekly_stats"
+        rows=NATIVE.history(nfl.load_player_stats(seasons=year,summary_level="week").to_dicts(),g,year,at)
+        if not rows or not r:raise ValueError("missing native evidence")
+        if old:
+            previous={(p["gameId"],p["playerId"]):p for p in old["playerRows"]}
+            current={(p["gameId"],p["playerId"]):p for p in rows}
+            if not set(previous)<=set(current):raise ValueError("prior_player_games_missing")
+            if any(previous[k]!=current[k] for k in previous):raise ValueError("prior_stat_conflict")
+            earlier={x["gameId"] for x in old["games"] if x["completedScoreObserved"]}
+            if not earlier<={x["gameId"] for x in g.values() if x["completedScoreObserved"]}:raise ValueError("prior_finals_missing")
+        stage="archive"
+        d={"kind":"nflverse_public_native_history_v1","season":year,"observedAt":now(),"attribution":NATIVE.ATTRIBUTION,"games":list(g.values()),"rosters":r,"playerRows":rows,"completeHistoricalSeason":False,"pregameRosterStatusVerified":False,"originalPlatformSettlementVerified":False}
+        digest=NATIVE.save("season",d)
+        return {"status":"verified_append","digest":digest,"games":len(g),"finals":sum(x["completedScoreObserved"] for x in g.values()),"rows":len(rows),"rosters":len(r)}
+    except Exception as e:
+        safe=("no native games","duplicate game","missing native evidence","prior_player_games_missing","prior_stat_conflict","prior_finals_missing")
+        return {"status":"preserved_existing_archive","stage":stage,"reason":str(e) if str(e) in safe else type(e).__name__}
 def main():
     import nflreadpy as nfl
     current=datetime.now(timezone.utc).year;years=range(current-3,current+1);result={}
+    refresh=refresh_active(nfl,current)
     for y in years:
         doc=NATIVE.prior(y)
         if not doc:result[y]={"status":"weekly_archive_missing"};continue
@@ -70,5 +96,5 @@ def main():
             record={"kind":"independent_nfl_longest_history_v1","season":y,"observedAt":now(),"weeklyDigest":weekly_hash,"source":"nflverse play-by-play (CC BY 4.0, derived)","sourceUrl":"https://github.com/nflverse/nflverse-data","licenseUrl":"https://creativecommons.org/licenses/by/4.0/","rows":rows,"unreconciledGroups":rejected,"conflictingGames":bad,"originalOfferVerified":False,"modelApproved":False}
             digest=save(record);result[y]={"status":"archived","rows":len(rows),"digest":digest,"excluded":rejected,"conflictingGames":bad}
         except Exception as e:result[y]={"status":"source_unverified","reason":str(e) if str(e) in ("pbp_schema","no_reconciled_rows","duplicate weekly") else type(e).__name__}
-    print(json.dumps({"kind":"independent_nfl_longest_history_report_v1","seasons":result,"paidRequests":0,"rawSourceRowsPublished":0,"modelApproved":False}))
+    print(json.dumps({"kind":"independent_nfl_longest_history_report_v1","seasons":result,"activeSeasonRefresh":refresh,"paidRequests":0,"rawSourceRowsPublished":0,"modelApproved":False}))
 if __name__=="__main__":main()

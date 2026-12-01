@@ -6,12 +6,21 @@ on:
     branches: [main]
     paths: ['.github/workflows/morning-paper-calibration.yml','scripts/morning-paper-research.cjs','scripts/morning-underdog-paper-input.cjs','src/underdog-original-market-scope.cjs','test/morning-board-identity-join.test.cjs','scripts/morning-team-matchup-paper.cjs','scripts/morning-nfl-weather-paper.cjs','scripts/morning-nfl-rush-forward.cjs','test/morning-nfl-rush-forward.test.cjs','src/nfl-nws-pregame-weather-v1.cjs','test/morning-nfl-weather-paper.test.cjs','test/morning-team-matchup-paper.test.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/morning-court-ice-role-shadow.cjs','scripts/morning-goalie-saves-shadow.cjs','src/morning-prop-market-history.cjs','test/morning-expanded-markets.test.cjs','scripts/export-nba-paper-position-evidence.py','test/morning-court-ice-role-shadow.test.cjs','test/test_export_nba_paper_position_evidence.py','src/morning-paper-calibration.cjs']
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Grade archived forecasts (default) or freeze only in the authorized morning window'
+        type: choice
+        options: [grade, freeze]
+        default: grade
+        required: true
   schedule:
     - cron: '19 6 * * *'
       timezone: America/Los_Angeles
     - cron: '19 9 * * *'
       timezone: America/Los_Angeles
     - cron: '50 10 * * *'
+      timezone: America/Los_Angeles
+    - cron: '50 18 * * *'
       timezone: America/Los_Angeles
 permissions:
   contents: read
@@ -35,6 +44,7 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
+          PAPER_MANUAL_MODE: ${{ inputs.mode }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
@@ -42,7 +52,12 @@ jobs:
         run: |
           set -euo pipefail
           mode=freeze
-          if [[ "$GITHUB_EVENT_NAME" == schedule && "$GITHUB_EVENT_SCHEDULE" == '50 10 * * *' ]]; then mode=grade; fi
+          if [[ "$GITHUB_EVENT_NAME" == schedule && ( "$GITHUB_EVENT_SCHEDULE" == '50 10 * * *' || "$GITHUB_EVENT_SCHEDULE" == '50 18 * * *' ) ]]; then mode=grade; fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then mode="${PAPER_MANUAL_MODE:-grade}"; fi
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            hour="$(TZ=America/Los_Angeles date +%H)"
+            if [[ "$hour" != 06 && "$hour" != 09 ]]; then mode=grade; fi
+          fi
           node scripts/morning-paper-research.cjs "$mode" "$RUNNER_TEMP/morning-paper-calibration-receipt.json"
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

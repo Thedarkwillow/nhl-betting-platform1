@@ -22,7 +22,7 @@ const integer=(h,k)=>{const x=h.get(k);return x!==null&&/^\d{1,10}$/.test(x)?Num
 function discover(d){return [...new Set((d?.bookmakers??[]).filter(b=>books.has(b.key)).flatMap(b=>(b.markets??[]).map(m=>m.key)).filter(market))].sort();}
 function normalize(d,e,keys,at){
  if(d?.id!==e.id||d.home_team!==e.home_team||d.away_team!==e.away_team||Date.parse(d.commence_time)!==Date.parse(e.commence_time)||!(Date.parse(at)<Date.parse(e.commence_time))||!Array.isArray(d.bookmakers))throw Error("event_contract");
- const rows=[],seen=new Set();
+ const seen=new Map(),conflicts=new Set();let identicalDuplicates=0;
  for(const b of d.bookmakers){
   if(!books.has(b.key)||!Array.isArray(b.markets))continue;
   for(const m of b.markets){
@@ -32,10 +32,14 @@ function normalize(d,e,keys,at){
     if(typeof o.description!=="string"||!o.description.trim()||!["Over","Under"].includes(o.name)||!Number.isFinite(o.point)||!Number.isFinite(o.price))continue;
     const r={book:b.key,market:m.key,player:o.description,side:o.name,line:o.point,price:o.price,multiplier:Number.isFinite(o.multiplier)?o.multiplier:null,sourceUpdatedAt:m.last_update};
     const k=JSON.stringify([r.book,r.market,r.player,r.side,r.line]);
-    if(seen.has(k))throw Error("duplicate_selection");seen.add(k);rows.push(r);
+    const old=seen.get(k);
+    if(old){if(JSON.stringify(old)===JSON.stringify(r))identicalDuplicates++;else conflicts.add(k);continue;}
+    seen.set(k,r);
    }
   }
  }
+ const rows=[...seen].filter(([k])=>!conflicts.has(k)).map(([,r])=>r);
+ Object.defineProperty(rows,'quality',{value:{identicalDuplicates,conflictingSelections:conflicts.size}});
  return rows;
 }
 async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISOString()}={}){
@@ -96,11 +100,11 @@ async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISO
     if(!markets.length){b.status="no_dfs_player_markets_seen";continue;}
     if(markets.length>CAP-out.creditsUsed||balance-markets.length<RESERVE){b.status="complete_event_exceeds_budget";continue;}
     const d=await call(base+"/odds",{regions:"us_dfs",markets:markets.join(","),oddsFormat:"decimal",includeMultipliers:"true"},markets.length),observedAt=clock();
-    const rows=normalize(d,e,markets,observedAt);
+    const rows=normalize(d,e,markets,observedAt);b.quality=rows.quality;
     if(!rows.length){b.status="no_verified_fresh_selections";continue;}
-    const data=enc({kind:"restricted_odds_dfs_event_v1",date,targetSlot:slot,event:e,observedAt,requestedMarkets:markets,source:"The Odds API",originalOfferIdsVerified:false,rows});
+    const data=enc({kind:"restricted_odds_dfs_event_v1",date,targetSlot:slot,event:e,observedAt,requestedMarkets:markets,quality:rows.quality,source:"The Odds API",originalOfferIdsVerified:false,rows});
     const digest=await immutable(a,rawKey,data);
-    const p={kind:"odds_dfs_event_receipt_v1",date,targetSlot:slot,eventId:e.id,observedAt,readbackAt:clock(),sha256:digest,rows:rows.length,prizepicks:rows.filter(r=>r.book==="prizepicks").length,underdog:rows.filter(r=>r.book==="underdog").length};
+    const p={kind:"odds_dfs_event_receipt_v1",date,targetSlot:slot,eventId:e.id,observedAt,readbackAt:clock(),sha256:digest,quality:rows.quality,rows:rows.length,prizepicks:rows.filter(r=>r.book==="prizepicks").length,underdog:rows.filter(r=>r.book==="underdog").length};
     await immutable(a,receiptKey,enc(p));Object.assign(b,p,{status:"captured",archiveReadbackVerified:true});
    }
    out.sports[sport].eventsCaptured++;out.sports[sport].prizepicks+=b.prizepicks;out.sports[sport].underdog+=b.underdog;
@@ -108,5 +112,5 @@ async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISO
  }
  return {...out,status:out.events.some(e=>e.archiveReadbackVerified)?"dfs_source_observations_archived":"no_dfs_archive_verified",finishedAt:clock()};
 }
-if(require.main===module)run(process.env).then(r=>{console.log(JSON.stringify(r));if(r.status!=="dfs_source_observations_archived")process.exitCode=1;}).catch(()=>{console.error(JSON.stringify({status:"preflight_or_archive_failed",rawRowsPublished:0}));process.exitCode=1;});
+if(require.main===module)run(process.env).then(async r=>{try{r.modelResearch=await require("./odds-dfs-model-input.cjs").integrate(r,archiveFrom(process.env));}catch{r.modelResearch={status:"research_integration_failed",rawRowsPublished:0};}console.log(JSON.stringify(r));if(r.status!=="dfs_source_observations_archived")process.exitCode=1;}).catch(()=>{console.error(JSON.stringify({status:"preflight_or_archive_failed",rawRowsPublished:0}));process.exitCode=1;});
 module.exports={run,discover,normalize,esportsDiscovery};

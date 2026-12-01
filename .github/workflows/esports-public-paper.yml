@@ -1,10 +1,10 @@
 name: Esports restricted paper freeze and daily grading
 on:
   pull_request:
-    paths: ['scripts/esports-public-paper.cjs','test/esports-public-paper.test.cjs','src/esports-research-v1.cjs','scripts/esports-prospective-archive.cjs','.github/workflows/esports-public-paper.yml']
+    paths: ['scripts/esports-public-paper.cjs','scripts/esports-paper-input-bridge.cjs','scripts/collect-authorized-esports-export.cjs','test/esports-paper-input-bridge.test.cjs','test/esports-public-paper.test.cjs','src/esports-research-v1.cjs','scripts/esports-prospective-archive.cjs','.github/workflows/esports-public-paper.yml']
   push:
     branches: [main]
-    paths: ['scripts/esports-public-paper.cjs','test/esports-public-paper.test.cjs','src/esports-research-v1.cjs','scripts/esports-prospective-archive.cjs','.github/workflows/esports-public-paper.yml']
+    paths: ['scripts/esports-public-paper.cjs','scripts/esports-paper-input-bridge.cjs','scripts/collect-authorized-esports-export.cjs','test/esports-paper-input-bridge.test.cjs','test/esports-public-paper.test.cjs','src/esports-research-v1.cjs','scripts/esports-prospective-archive.cjs','.github/workflows/esports-public-paper.yml']
   workflow_dispatch:
   schedule:
     - cron: '35 6,9,12,16 * * *'
@@ -27,10 +27,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/esports-public-paper.test.cjs test/esports-prospective-archive.test.cjs test/esports-research-v1.test.cjs
+      - run: node --test test/esports-public-paper.test.cjs test/esports-paper-input-bridge.test.cjs test/esports-prospective-archive.test.cjs test/esports-research-v1.test.cjs
       - name: Verify restricted inputs and recover original paper grades
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
+          ESPORTS_NO_METERED_EXPORT_APPROVED: ${{ vars.ESPORTS_NO_METERED_EXPORT_APPROVED }}
+          PP_ESPORTS_EXPORT_URL: ${{ secrets.PP_ESPORTS_EXPORT_URL }}
+          PP_ESPORTS_EXPORT_TOKEN: ${{ secrets.PP_ESPORTS_EXPORT_TOKEN }}
+          UD_ESPORTS_EXPORT_URL: ${{ secrets.UD_ESPORTS_EXPORT_URL }}
+          UD_ESPORTS_EXPORT_TOKEN: ${{ secrets.UD_ESPORTS_EXPORT_TOKEN }}
           SOURCE_SCHEDULE: ${{ github.event.schedule }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}

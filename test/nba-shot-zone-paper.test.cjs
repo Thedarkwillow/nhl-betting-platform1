@@ -69,6 +69,10 @@ test("host-wide NBA CDN denial is recorded and does not fan out across the slate
  a.equal(r.status,"no_independent_box_reconciled_games");
  a.equal(r.cdnUnavailable,true);
  a.equal(calls.filter(h=>h==="cdn.nba.com").length,2);
+ a.equal(calls.filter(h=>h==="www.nba.com").length,1);
+ a.equal(r.webUnavailable,true);
+ a.ok(r.skippedAfterDenial>=0);
+ a.ok(r.sourceRequests<=4);
  a.ok(r.failures.source_http_403>=2);
  a.equal(r.paidRequests,0);
 });

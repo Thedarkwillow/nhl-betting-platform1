@@ -1703,6 +1703,8 @@ Expansion order after existing rollout: related sport families (WNBA, CBB, WCBB,
 | RP-LIVE-NBA-INJURY-INTAKE-01 | 2026-11-29 | [Hosted official NBA availability readback](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46315334432) |
 
 | RP-LIVE-NFL-INJURY-INTAKE-01 | 2026-11-29 | [Official NFL report archive and readback](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46316610713) |
+| RP-CURRENT-01-ODDS-DFS-RECONCILE-03 | 2026-12-01 UTC | [PR #592](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/592), merged 792bb4fb13593ecb19db746ad72fb97f4ec355a4; [verified main replay](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/46772148423): 31 archives, 19,924 selections, 30 matched events, 8,722 restricted research selections across all three sports; both identity digests reused, zero paid or new provider requests. Scoped regression closure only. |
+
 
 ## Roadmap change history
 

@@ -4,10 +4,10 @@ const dt=x=>typeof x==="string"&&/(Z|[+-]\d\d:\d\d)$/.test(x)?Date.parse(x):NaN;
 const hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const keys=["higher","lower","push"];
 const valid=p=>p&&keys.every(k=>Number.isFinite(p[k])&&p[k]>=0&&p[k]<=1)&&Math.abs(keys.reduce((s,k)=>s+p[k],0)-1)<1e-8;
-function candidate(o,p,sourceDigest){
+function candidate(o,p,sourceDigest,packetDigest=sourceDigest){
  if(!valid(p?.baseline)||!Number.isSafeInteger(p.priorSeries)||p.priorSeries<12)return null;
  const c=o.context??{},independent=c.independentEvidenceVerified===true&&hash(c.sourceDocumentSha256)&&
-  hash(sourceDigest)&&c.sourceDocumentSha256!==sourceDigest&&c.sourceDocumentSha256!==o.sourceDocumentSha256&&
+  hash(sourceDigest)&&c.sourceDocumentSha256!==sourceDigest&&c.sourceDocumentSha256!==packetDigest&&c.sourceDocumentSha256!==o.sourceDocumentSha256&&
   typeof c.sourceUrl==="string"&&/^https:\/\/[^\s/?#@]+(?:\/[^\s?#]*)?$/.test(c.sourceUrl)&&dt(c.knownAt)<=dt(o.capturedAt);
  const parts=[{name:"baseline",probability:p.baseline}],missing=[];
  const add=(name,x,ok)=>{if(ok&&Number.isSafeInteger(x?.n)&&x.n>=12&&valid(x.probabilities))parts.push({name,probability:x.probabilities,n:x.n});else missing.push(name);};

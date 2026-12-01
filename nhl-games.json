@@ -4,7 +4,7 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2026-11-30",
   "pacificDate": "2026-11-30",
-  "observedAtUTC": "2026-12-01T04:37:32.054Z",
+  "observedAtUTC": "2026-12-01T07:41:46.707Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
@@ -55,11 +55,11 @@
     {
       "gameId": 2026020435,
       "startTimeUTC": "2026-12-01T02:30:00Z",
-      "state": "LIVE",
+      "state": "OFF",
       "away": "MTL",
       "home": "UTA",
       "awayScore": 0,
-      "homeScore": 0
+      "homeScore": 1
     }
   ]
 }

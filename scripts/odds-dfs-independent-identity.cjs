@@ -10,7 +10,7 @@ const dt=Date.parse,norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,""
 const nhl=Object.fromEntries("ANA=Anaheim Ducks|BOS=Boston Bruins|BUF=Buffalo Sabres|CAR=Carolina Hurricanes|CBJ=Columbus Blue Jackets|CGY=Calgary Flames|CHI=Chicago Blackhawks|COL=Colorado Avalanche|DAL=Dallas Stars|DET=Detroit Red Wings|EDM=Edmonton Oilers|FLA=Florida Panthers|LAK=Los Angeles Kings|MIN=Minnesota Wild|MTL=Montreal Canadiens|NJD=New Jersey Devils|NSH=Nashville Predators|NYI=New York Islanders|NYR=New York Rangers|OTT=Ottawa Senators|PHI=Philadelphia Flyers|PIT=Pittsburgh Penguins|SEA=Seattle Kraken|SJS=San Jose Sharks|STL=St Louis Blues|TBL=Tampa Bay Lightning|TOR=Toronto Maple Leafs|UTA=Utah Mammoth|VAN=Vancouver Canucks|VGK=Vegas Golden Knights|WPG=Winnipeg Jets|WSH=Washington Capitals".split("|").map(x=>x.split("=")));
 const nfl=Object.fromEntries("ARI=Arizona Cardinals|ATL=Atlanta Falcons|BAL=Baltimore Ravens|BUF=Buffalo Bills|CAR=Carolina Panthers|CHI=Chicago Bears|CIN=Cincinnati Bengals|CLE=Cleveland Browns|DAL=Dallas Cowboys|DEN=Denver Broncos|DET=Detroit Lions|GB=Green Bay Packers|HOU=Houston Texans|IND=Indianapolis Colts|JAX=Jacksonville Jaguars|KC=Kansas City Chiefs|LV=Las Vegas Raiders|LAC=Los Angeles Chargers|LAR=Los Angeles Rams|MIA=Miami Dolphins|MIN=Minnesota Vikings|NE=New England Patriots|NO=New Orleans Saints|NYG=New York Giants|NYJ=New York Jets|PHI=Philadelphia Eagles|PIT=Pittsburgh Steelers|SEA=Seattle Seahawks|SF=San Francisco 49ers|TB=Tampa Bay Buccaneers|TEN=Tennessee Titans|WAS=Washington Commanders".split("|").map(x=>x.split("=")));
 const code=(s,x)=>(s==="NFL"?{JAC:"JAX",LA:"LAR",WSH:"WAS",AZ:"ARI"}:s==="NBA"?{NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",UTAH:"UTA"}:{})[x]??x;
-const clubs=(s,teams)=>teams.map(t=>({code:code(s,t.abbr),homeAway:t.homeAway,aliases:[t.name,t.abbr,(s==="NHL"?nhl:s==="NFL"?nfl:{})[code(s,t.abbr)]].filter(Boolean)}));
+const clubs=(s,teams)=>teams.map(t=>({code:code(s,t.abbr),homeAway:t.homeAway,aliases:[t.name,t.abbr,(s==="NHL"?nhl:s==="NFL"?nfl:{LAC:"Los Angeles Clippers",LAL:"Los Angeles Lakers"})[code(s,t.abbr)],...(s==="NBA"&&t.abbr==="LAC"?["LA Clippers"]:s==="NBA"&&t.abbr==="LAL"?["LA Lakers"]:[])].filter(Boolean)}));
 const close=(a,b)=>Number.isFinite(dt(a))&&Number.isFinite(dt(b))&&Math.abs(dt(a)-dt(b))<=30*60000;
 const samePair=(a,b)=>a.home===b.home&&a.away===b.away;
 const gamePair=(s,g)=>({home:code(s,g.teams.find(t=>t.homeAway==="home")?.abbr),away:code(s,g.teams.find(t=>t.homeAway==="away")?.abbr)});
@@ -35,14 +35,15 @@ async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().to
  const now=clock(),future=documents.filter(d=>dt(d.event.commence_time)>dt(now)+900000);
  const schedule=await get("https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json");
  const nbaGames=officialNBA(schedule?.data);
- const days=[...new Set(future.map(d=>new Date(dt(d.event.commence_time)).toISOString().slice(0,10)))];
+ const eastern=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
+ const days=[...new Set(future.flatMap(d=>[new Date(dt(d.event.commence_time)).toISOString().slice(0,10),eastern.format(new Date(dt(d.event.commence_time)))]))];
  const nhlGames=new Map(),espn=new Map();
  for(const day of days){
   if(future.some(d=>d.sport==="NHL")){const q=await get("https://api-web.nhle.com/v1/schedule/"+day);if(q)try{for(const g of nhlEvents(q.data))if(g.status==="pre"&&!g.completed)nhlGames.set(g.eventId,{g,proof:q});}catch{}}
   for(const [s,league] of [["NBA","basketball/nba"],["NFL","football/nfl"]])if(future.some(d=>d.sport===s)){const q=await get("https://site.api.espn.com/apis/site/v2/sports/"+league+"/scoreboard?dates="+day.replace(/-/g,"")+"&limit=100");if(q)try{for(const g of espnEvents(q.data,s.toLowerCase()))if(g.status==="pre"&&!g.completed)espn.set(s+":"+g.eventId,{g,proof:q});}catch{}}
  }
- const year=new Date(dt(now)).getUTCFullYear();let nflDoc=null;try{nflDoc=readDocs(root,[year],{allowMissing:true,notAfter:now}).at(-1)?.doc??null;}catch{}
- const nbaIdx=nbaHistoryIndex(root,now);
+ const year=new Date(dt(now)).getUTCFullYear();let nflDoc=null,nflDigest=null;try{const p=readDocs(root,[year],{allowMissing:true,notAfter:now}).at(-1);nflDoc=p?.doc??null;nflDigest=p?.digest??null;}catch{}
+ let nbaIdx=new Map();try{nbaIdx=nbaHistoryIndex(root,now);}catch{result.failures++;}
  const relevant=(s,g)=>future.some(d=>d.sport===s&&close(d.event.commence_time,g.startAt)&&clubs(s,g.teams).some(t=>t.homeAway==="home"&&t.aliases.some(a=>norm(a)===norm(d.event.home_team)))&&clubs(s,g.teams).some(t=>t.homeAway==="away"&&t.aliases.some(a=>norm(a)===norm(d.event.away_team))));
  async function roster(s,g){
   const rows=[],proofs=[];
@@ -64,7 +65,7 @@ async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().to
  for(const [k,{g,proof}] of espn){
   const s=k.split(":")[0];if(!relevant(s,g))continue;const pair=gamePair(s,g);let id,extra=[];
   if(s==="NBA"){const candidates=nbaGames.filter(x=>samePair(gamePair(s,x),pair)&&close(x.startAt,g.startAt));if(candidates.length!==1)continue;id=candidates[0].id;extra=[schedule.sha256];}
-  else{const candidates=(nflDoc?.games??[]).filter(x=>x.completedScoreObserved===false&&samePair({home:code(s,x.home),away:code(s,x.away)},pair)&&close(x.startAt,g.startAt)&&String(x.espnEventId)===g.eventId);if(candidates.length!==1)continue;id=candidates[0].gameId;}
+  else{const candidates=(nflDoc?.games??[]).filter(x=>x.completedScoreObserved===false&&samePair({home:code(s,x.home),away:code(s,x.away)},pair)&&close(x.startAt,g.startAt)&&String(x.espnEventId)===g.eventId);if(candidates.length!==1)continue;id=candidates[0].gameId;extra=nflDigest?[nflDigest]:[];}
   const r=await roster(s,g),at=clock();if(r.rows.length&&dt(at)<dt(g.startAt)-900000)result.events.push({sport:s,eventId:String(id),startAt:g.startAt,observedAt:at,teams:clubs(s,g.teams),roster:r.rows,identityProofs:[proof.sha256,...extra,...r.proofs]});
  }
  return result;

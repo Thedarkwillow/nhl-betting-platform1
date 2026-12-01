@@ -41,6 +41,13 @@ function approvedOneTimeContext(env, now) {
 }
 const countable = x => Number.isSafeInteger(x) && x >= 0;
 const requestUnit = q => ['request', 'requests'].includes(q?.usageUnit);
+const creditUnit = q => ['credit', 'credits'].includes(q?.usageUnit);
+const compactCost = limit => Math.ceil(limit / 100);
+function chooseCreditScopes(ready,balance){
+  const subsets=[[]]; for(const b of ready) subsets.push(...subsets.map(x=>[...x,b]));
+  const cost=x=>x.reduce((n,b)=>n+b.estimatedCredits,0), rows=x=>x.reduce((n,b)=>n+b.coverageCount,0);
+  return subsets.filter(x=>cost(x)<=balance).sort((a,b)=>b.length-a.length||rows(b)-rows(a)||cost(a)-cost(b))[0];
+}
 const date = () => new Date().toISOString();
 const time = x => typeof x === 'string' ? exactOffsetTime(x) : NaN;
 const validClock = (t, now) => Number.isFinite(t) && t <= now && now - t <= 900000;
@@ -81,7 +88,10 @@ async function capture({ key, approveRequests = false, clock = date, client = fe
   const c = await coverage('PrizePicks', key, client);
   if (c?.status !== 'authenticated_independent_metadata' || ![0, null].includes(c.chargedCredits))
     return finish('coverage_unverified');
-  let balance = c.quota?.remainingRequests;
+  // Credit mode is available only on the explicitly approved current manual path.
+  // Preserve the dated legacy request-only exceptions and coverage-only behavior.
+  const credits = !exception && creditUnit(c.quota);
+  let balance = credits ? c.quota?.remainingCredits : c.quota?.remainingRequests;
   const reset = time(c.quota?.resetAt);
   for (const board of receipt.boards) {
     const rows = c.traditionalSportRows?.filter(r => r.code === board.league) ?? [];
@@ -94,14 +104,24 @@ async function capture({ key, approveRequests = false, clock = date, client = fe
   const ready = receipt.boards.filter(b => b.estimatedPages !== null && b.estimatedPages <= leagueLimit);
   receipt.estimatedProjectionRequests = ready.reduce((sum, b) => sum + b.estimatedPages, 0);
   receipt.quotaUnit = c.quota?.usageUnit ?? null;
-  receipt.remainingRequestsBefore = countable(balance) ? balance : null;
+  receipt.remainingRequestsBefore = !credits && countable(balance) ? balance : null;
+  if (credits) {
+    receipt.protectedRequestReserve = null;
+    receipt.protectedCreditReserve = 0;
+    receipt.remainingCreditsBefore = countable(balance) ? balance : null;
+    for (const b of ready) b.estimatedCredits = Math.max(1,Math.ceil(b.coverageCount/100));
+    receipt.estimatedCredits = ready.reduce((n,b)=>n+b.estimatedCredits,0);
+    receipt.creditsCharged = 0;
+  }
   if (!approveRequests) return finish('coverage_only');
   if ((oneTimeApproved || providerAllowanceOnly) && !exception) return finish('one_time_authorization_expired');
   if (!exception && !unlocked(clock())) return finish('november_quota_lock');
-  if (!requestUnit(c.quota) || !countable(balance) || !(reset > time(clock())))
+  if (!(credits || requestUnit(c.quota)) || !countable(balance) || !(reset > time(clock())))
     return finish('request_quota_unverified');
   if (receipt.estimatedProjectionRequests > maxPages) return finish('estimated_requests_above_cap');
-  if (!uncapped && balance < reserve + receipt.estimatedProjectionRequests) return finish('protected_reserve');
+  if (!credits && !uncapped && balance < reserve + receipt.estimatedProjectionRequests) return finish('protected_reserve');
+  const selected = credits ? chooseCreditScopes(ready,balance) : ready;
+  if (credits && !selected.length) return finish('credit_budget_insufficient_for_complete_scope');
   // In this owner-approved run the authenticated allowance is the only page budget.
   // If a live board refreshes during paging, finish the other leagues and restart
   // the affected league from page one if enough of that allowance remains.
@@ -113,6 +133,8 @@ async function capture({ key, approveRequests = false, clock = date, client = fe
   for (const b of queue) {
     if (halt) { b.status = 'stopped_after_provider_error'; continue; }
     if (!ready.includes(b)) { b.status = 'coverage_unverified_or_above_cap'; continue; }
+    if (credits && !selected.includes(b)) { b.status = 'credit_budget_scope_deferred'; continue; }
+    if (credits && b.estimatedCredits > balance) { b.status = 'credit_budget_scope_deferred'; continue; }
     if (pinned && b.estimatedPages > Math.min(balance, budget - receipt.projectionAttempts)) {
       b.status = 'estimated_board_exceeds_remaining_provider_allowance'; continue;
     }
@@ -122,16 +144,22 @@ async function capture({ key, approveRequests = false, clock = date, client = fe
     let status = uncapped ? 'provider_allowance_exhausted' : 'pagination_cap';
     b.rowsReceived = 0;
     while (b.attempts < leagueLimit && receipt.projectionAttempts < budget) {
-      if (balance <= reserve || !(reset > time(clock()))) { status = 'protected_reserve_or_reset'; halt = true; break; }
-      if (receipt.projectionAttempts > 0) await pause(1100);
+      if (balance <= (credits ? 0 : reserve) || !(reset > time(clock()))) { status = 'protected_reserve_or_reset'; halt = true; break; }
+      if (receipt.projectionAttempts > 0) await pause(credits ? 3200 : 1100);
       if (exception && pacific(clock()).day !== NOV_27) { status = 'one_time_authorization_expired'; halt = true; break; }
       if (!(reset > time(clock()))) { status = 'protected_reserve_or_reset'; halt = true; break; }
+      // Compact cost is based on requested rows, not the response count.
+      const limit = credits ? Math.min(pageLimit,Math.max(100,Math.ceil(Math.max(0,b.coverageCount-rows.length)/100)*100)) : pageLimit;
+      const expectedCost = credits ? compactCost(limit) : 0;
+      // Reserve enough for other selected scopes before paying for unexpected extra pages.
+      const laterCost = credits ? selected.filter(x=>x!==b && x.status==='not_attempted').reduce((n,x)=>n+x.estimatedCredits,0) : 0;
+      if (credits && expectedCost+laterCost>balance) { status='credit_budget_page_deferred'; break; }
       const url = new URL(pinned ? 'https://prizepicksapi.com/api/v1/board' : 'https://prizepicksapi.com/api/v1/projections');
       url.search = new URLSearchParams({ league: b.league, limit: String(pageLimit) });
       if (pinned) url.searchParams.set('as_of', pin);
       else {
         // Preserve the existing compact parameter order as well as the scope.
-        url.search = new URLSearchParams({ league: b.league, view: 'compact', limit: String(pageLimit), status: 'active' });
+        url.search = new URLSearchParams({ league: b.league, view: 'compact', limit: String(limit), status: 'active' });
       }
       if (cursor !== null) url.searchParams.set('cursor', cursor);
       b.attempts++; receipt.projectionAttempts++;
@@ -144,12 +172,22 @@ async function capture({ key, approveRequests = false, clock = date, client = fe
         }
         const usage = quota(response.headers);
         const costs = ['X-Credits-Cost', 'X-Credits-Charged'].map(h => response.headers.get(h)).filter(v => v !== null);
-        if (!requestUnit(usage) || !countable(usage.remainingRequests) || usage.remainingRequests < reserve ||
-            ![balance - 1, balance].includes(usage.remainingRequests) || costs.some(v => v !== '0')) {
-          status = 'projection_quota_unverified'; halt = true; break;
+        if (credits) {
+          if (!creditUnit(usage) || !countable(usage.remainingCredits) || costs.length===0 ||
+              costs.some(v=>v!==String(expectedCost)) || usage.remainingCredits!==balance-expectedCost) {
+            status='projection_credit_quota_unverified'; halt=true; break;
+          }
+          balance=usage.remainingCredits;
+          receipt.creditsCharged+=expectedCost;
+          receipt.remainingCreditsAfter=balance;
+        } else {
+          if (!requestUnit(usage) || !countable(usage.remainingRequests) || usage.remainingRequests < reserve ||
+              ![balance - 1, balance].includes(usage.remainingRequests) || costs.some(v => v !== '0')) {
+            status = 'projection_quota_unverified'; halt = true; break;
+          }
+          balance = usage.remainingRequests;
+          receipt.remainingRequestsAfter = balance;
         }
-        balance = usage.remainingRequests;
-        receipt.remainingRequestsAfter = balance;
         const doc = await readPage(response), m = doc?.meta;
         const source = time(m?.observed_at), snapshot = pinned ? time(m?.as_of) : source;
         const fresh = pinned ? snapshot === time(pin) && m.plan_limit == null &&
@@ -157,7 +195,7 @@ async function capture({ key, approveRequests = false, clock = date, client = fe
           (m.observed_at == null || validClock(source,time(clock()))) :
           m?.source_status === 'fresh' && validClock(source,time(clock()));
         if (m?.mode !== 'live' || m.is_demo === true || !fresh ||
-            !Array.isArray(doc.data) || doc.data.length > pageLimit) {
+            !Array.isArray(doc.data) || doc.data.length > limit) {
           status = 'source_not_fresh_or_invalid'; break;
         }
         if (sourceAt !== null && sourceAt !== snapshot) { status = 'provider_refresh_during_pagination'; break; }

@@ -1,7 +1,7 @@
 name: Odds API DFS board recovery
 on:
   pull_request:
-    paths: ['.github/workflows/odds-dfs-board-recovery.yml','scripts/odds-dfs-board-recovery.cjs','test/odds-dfs-board-recovery.test.cjs']
+    paths: ['.github/workflows/odds-dfs-board-recovery.yml','scripts/odds-dfs-board-recovery.cjs','test/odds-dfs-board-recovery.test.cjs','scripts/odds-dfs-model-input.cjs','src/morning-paper-calibration.cjs']
   push:
     branches: [main]
     paths: ['.github/workflows/odds-dfs-board-recovery.yml']
@@ -14,7 +14,7 @@ concurrency:
 jobs:
   capture:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test test/odds-dfs-board-recovery.test.cjs
-      - name: Capture authorized DFS source with restricted readback
+      - name: Recover missing DFS events and integrate restricted model research
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}

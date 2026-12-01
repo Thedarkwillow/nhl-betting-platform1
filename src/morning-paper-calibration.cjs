@@ -218,4 +218,4 @@ function evaluate(rows,prior){
   fitAt:prior.fitAt,training:{decisions:prior.decisions,games:prior.games,slates:prior.slates},holdout:{decisions:hold.length,
    distinctGames:raw.distinctGames,dates,againstRaw:raw,againstHitRate:baseline,reliability,allOutcomes}};
 }
-module.exports={hash,dt,MODEL,categories,isSport,frame,grade,organize,fit,evaluate};
+module.exports={hash,dt,MODEL,categories,isSport,frame,grade,organize,fit,evaluate,lineHistoryFeatures,mass};

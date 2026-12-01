@@ -4,6 +4,17 @@ const {dayClock}=require("./public-morning-readiness.cjs");
 const API="https://api.the-odds-api.com/v4",CAP=600,RESERVE=350;
 const sports={NBA:"basketball_nba",NHL:"icehockey_nhl",NFL:"americanfootball_nfl"};
 const books=new Set(["prizepicks","underdog"]);
+const titles={CS2:/^(?:counterstrike(?:2|globaloffensive|csgo)?|cs2|csgo)$/,VALORANT:/^valorant$/,DOTA2:/^dota2$/,LOL:/^(?:leagueoflegends|lol)$/,COD:/^(?:callofduty|cod|callofdutyleague|cdl)$/};
+const norm=x=>String(x??"").toLowerCase().replace(/[^a-z0-9]/g,"");
+function esportsDiscovery(list){
+ const result={};
+ for(const [title,pattern] of Object.entries(titles)){
+  const found=list.filter(x=>/^(esports|electronic sports)$/i.test(String(x.group??""))&&typeof x.key==="string"&&/^[a-z0-9_]+$/.test(x.key)&&pattern.test(norm(x.title)));
+  const active=found.filter(x=>x.active===true);
+  result[title]={status:!found.length?"not_listed_by_provider":active.length?"active_provider_listing":"listed_not_active",keys:[...new Set(active.map(x=>x.key))]};
+ }
+ return result;
+}
 const validId=x=>typeof x==="string"&&/^[a-f0-9]{32}$/i.test(x);
 const market=x=>typeof x==="string"&&/^player_[a-z0-9_]{1,90}$/.test(x);
 const enc=x=>Buffer.from(JSON.stringify(x)+"\n");
@@ -47,17 +58,20 @@ async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISO
   if(!r.ok){halt=true;throw Error("provider_http_"+r.status);}
   return r.json();
  }
- const list=await call("/sports",{},0);
+ const list=await call("/sports",{all:"true"},0);
  if(!Array.isArray(list))throw Error("sports_contract");
  const queue=[];
- for(const [sport,key] of Object.entries(sports)){
-  out.sports[sport]={eventsDiscovered:0,eventsCaptured:0,prizepicks:0,underdog:0};
+ out.esportsDiscovery=esportsDiscovery(list);
+ const scopes=[...Object.entries(sports),...Object.entries(out.esportsDiscovery).flatMap(([title,d])=>d.keys.map(key=>[title,key]))];
+ for(const title of Object.keys(titles))out.sports[title]={eventsDiscovered:0,eventsCaptured:0,prizepicks:0,underdog:0};
+ for(const [sport,key] of scopes){
+  out.sports[sport]??={eventsDiscovered:0,eventsCaptured:0,prizepicks:0,underdog:0};
   if(!list.some(x=>x.key===key&&x.active===true))continue;
   const d=await call("/sports/"+key+"/events",{},0);
   if(!Array.isArray(d))throw Error("events_contract");
   const horizon=Date.parse(at)+(sport==="NFL"?7:2)*86400000;
   const es=d.filter(e=>validId(e.id)&&e.sport_key===key&&Date.parse(e.commence_time)>Date.parse(at)&&Date.parse(e.commence_time)<=horizon);
-  out.sports[sport].eventsDiscovered=es.length;
+  out.sports[sport].eventsDiscovered+=es.length;
   for(const e of es)queue.push({sport,key,e});
  }
  queue.sort((x,y)=>Date.parse(x.e.commence_time)-Date.parse(y.e.commence_time));
@@ -95,4 +109,4 @@ async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISO
  return {...out,status:out.events.some(e=>e.archiveReadbackVerified)?"dfs_source_observations_archived":"no_dfs_archive_verified",finishedAt:clock()};
 }
 if(require.main===module)run(process.env).then(r=>{console.log(JSON.stringify(r));if(r.status!=="dfs_source_observations_archived")process.exitCode=1;}).catch(()=>{console.error(JSON.stringify({status:"preflight_or_archive_failed",rawRowsPublished:0}));process.exitCode=1;});
-module.exports={run,discover,normalize};
+module.exports={run,discover,normalize,esportsDiscovery};

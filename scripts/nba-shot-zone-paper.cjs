@@ -230,12 +230,17 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT}={}){
  const games=[];
  const get=async url=>{sourceRequests++;return fetcher(url);};
  const nbaBase="https://cdn.nba.com/static/json/liveData/";
- let cdnUnavailable=false;
+ let cdnUnavailable=false,webUnavailable=false;
+ const denied=e=>/^source_http_(401|403|429)$/.test(e?.message??"");
  async function check(m){
-  try{return reconcile(await get(m.url),m,m.raw,now());}
+  try{
+   if(webUnavailable)throw Error("official_web_access_unavailable");
+   return reconcile(await get(m.url),m,m.raw,now());
+  }
   catch(e){
+   if(denied(e))webUnavailable=true;
    if(cdnUnavailable)throw e;
-   if(!/^(official_transport_(?:[0-9]+|unavailable)|source_http_[1-5]\d\d|missing_official_box_payload)$/.test(e.message))throw e;
+   if(!/^(official_transport_(?:[0-9]+|unavailable)|source_http_[1-5]\d\d|missing_official_box_payload|official_web_access_unavailable)$/.test(e.message))throw e;
    const responses=await Promise.allSettled([
     get(nbaBase+"boxscore/boxscore_"+m.id+".json"),
     get(nbaBase+"playbyplay/playbyplay_"+m.id+".json")
@@ -243,7 +248,7 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT}={}){
    const errors=responses.filter(x=>x.status==="rejected");
    if(errors.length){
     for(const x of errors)failed(x.reason);
-    if(errors.some(x=>/^source_http_(401|403|429)$/.test(x.reason?.message??"")))cdnUnavailable=true;
+    if(errors.some(x=>denied(x.reason)))cdnUnavailable=true;
     throw e;
    }
    return reconcileCdn(responses[0].value,responses[1].value,m,m.raw,now());
@@ -252,14 +257,15 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT}={}){
  // Probe one match first so a host-wide access/rate-limit denial cannot
  // multiply requests for the rest of the batch.
  if(targets.length)try{games.push(await check(targets[0]));}catch(e){failed(e);}
- for(let i=1;i<targets.length;i+=3){
-  for(const result of await Promise.allSettled(targets.slice(i,i+3).map(check)))
-   if(result.status==="fulfilled")games.push(result.value);else failed(result.reason);
+ let skippedAfterDenial=0;
+ for(let i=1;i<targets.length;i++){
+  if(webUnavailable&&cdnUnavailable){skippedAfterDenial=targets.length-i;break;}
+  try{games.push(await check(targets[i]));}catch(e){failed(e);}
  }
  if(!games.length)return {status:sourceRequests?"no_independent_box_reconciled_games":"no_new_verified_games",sourceRequests,
-  failures,cdnUnavailable,rawRowsPublished:0,paidRequests:0};
+  failures,cdnUnavailable,webUnavailable,skippedAfterDenial,rawRowsPublished:0,paidRequests:0};
  return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games},now),
-  sourceRequests,gamesRejected:targets.length-games.length,failures};
+  sourceRequests,gamesRejected:targets.length-games.length,failures,cdnUnavailable,webUnavailable,skippedAfterDenial};
 }
 if(require.main===module)(async()=>{
  const r=await collect(archiveFrom(process.env));

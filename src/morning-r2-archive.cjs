@@ -10,7 +10,10 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
   !/^[A-Za-z0-9]{12,128}$/.test(access??"")||typeof secret!=="string"||secret.length<16)throw Error("r2_configuration_missing");
  const host=account+".r2.cloudflarestorage.com";
  async function request(method,key,bytes){
-  if(!cleanKey(key))throw Error("r2_invalid_key");
+  // Existing authorized esports final manifest is outside the morning namespace.
+  // Permit the exact read-only keys; do not broaden write access.
+  const esportsFinalRead=method==="GET"&&typeof key==="string"&&/^esports\/authorized-finals\/v1\/(?:latest\.json|batches\/[a-f0-9]{64}\.json)$/.test(key);
+  if(!cleanKey(key)&&!esportsFinalRead)throw Error("r2_invalid_key");
   const path="/"+bucket+"/"+key;
   const stamp=clock().toISOString().replace(/[:-]|\.\d{3}/g,"");
   const date=stamp.slice(0,8), scope=date+"/auto/s3/aws4_request";

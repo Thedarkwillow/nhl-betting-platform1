@@ -1,6 +1,6 @@
 {
   "kind": "public_model_accuracy_challenger_research_v1",
-  "generatedAt": "2026-11-30T23:38:29.191Z",
+  "generatedAt": "2026-12-01T00:27:03.486Z",
   "nhl": {
     "kind": "nhl_fixed_half_shrink_all_tier_research_v1",
     "policyFirstGitAt": "2026-11-26T15:39:41-08:00",
@@ -829,29 +829,29 @@
       "minimumModelAdvantage": 0.02
     },
     "all": {
-      "decided": 2650,
-      "modelCorrect": 1304,
-      "alwaysHigherCorrect": 1245,
-      "alwaysLowerCorrect": 1405,
-      "slates": 7,
+      "decided": 2801,
+      "modelCorrect": 1388,
+      "alwaysHigherCorrect": 1323,
+      "alwaysLowerCorrect": 1478,
+      "slates": 8,
       "markets": 12
     },
     "eligiblePriorEvidence": {
-      "decided": 1296,
-      "modelCorrect": 665,
-      "alwaysHigherCorrect": 630,
-      "alwaysLowerCorrect": 666,
-      "slates": 4,
+      "decided": 1446,
+      "modelCorrect": 749,
+      "alwaysHigherCorrect": 708,
+      "alwaysLowerCorrect": 738,
+      "slates": 5,
       "markets": 9
     },
     "priorDirectionBenchmark": {
-      "decided": 397,
-      "modelCorrect": 196,
-      "alwaysHigherCorrect": 185,
-      "alwaysLowerCorrect": 212,
-      "slates": 4,
+      "decided": 445,
+      "modelCorrect": 222,
+      "alwaysHigherCorrect": 208,
+      "alwaysLowerCorrect": 237,
+      "slates": 5,
       "markets": 7,
-      "priorMarketDirectionCorrect": 208
+      "priorMarketDirectionCorrect": 233
     },
     "retainOriginalWhenPriorModelBeatsBoth": {
       "decided": 0,
@@ -861,7 +861,7 @@
       "slates": 0,
       "markets": 0
     },
-    "abstainedEligibleDecisions": 1296,
+    "abstainedEligibleDecisions": 1446,
     "bySlate": [
       {
         "date": "2026-11-15",
@@ -1114,10 +1114,46 @@
           "markets": 5,
           "correct": 7
         }
+      },
+      {
+        "date": "2026-11-29",
+        "all": {
+          "decided": 151,
+          "modelCorrect": 84,
+          "alwaysHigherCorrect": 78,
+          "alwaysLowerCorrect": 73,
+          "slates": 1,
+          "markets": 10
+        },
+        "eligible": {
+          "decided": 150,
+          "modelCorrect": 84,
+          "alwaysHigherCorrect": 78,
+          "alwaysLowerCorrect": 72,
+          "slates": 1,
+          "markets": 9
+        },
+        "retained": {
+          "decided": 0,
+          "modelCorrect": 0,
+          "alwaysHigherCorrect": 0,
+          "alwaysLowerCorrect": 0,
+          "slates": 0,
+          "markets": 0
+        },
+        "priorDirectionBenchmark": {
+          "decided": 48,
+          "modelCorrect": 26,
+          "alwaysHigherCorrect": 23,
+          "alwaysLowerCorrect": 25,
+          "slates": 1,
+          "markets": 4,
+          "correct": 25
+        }
       }
     ],
     "exclusions": {
-      "ineligibleSlate": 8
+      "ineligibleSlate": 7
     },
     "retrospectiveOnly": true,
     "originalOutcomeAvailabilityBeforeHistoricalKickoffVerified": false,

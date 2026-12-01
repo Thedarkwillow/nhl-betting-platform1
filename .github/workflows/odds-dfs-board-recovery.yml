@@ -1,0 +1,42 @@
+name: Odds API DFS board recovery
+on:
+  pull_request:
+    paths: ['.github/workflows/odds-dfs-board-recovery.yml','scripts/odds-dfs-board-recovery.cjs','test/odds-dfs-board-recovery.test.cjs']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/odds-dfs-board-recovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: odds-dfs-board-recovery
+  cancel-in-progress: false
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/odds-dfs-board-recovery.test.cjs
+      - name: Capture authorized DFS source with restricted readback
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/odds-dfs-board-recovery.cjs | tee "$RUNNER_TEMP/odds-dfs-receipt.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: odds-dfs-counts-only
+          path: ${{ runner.temp }}/odds-dfs-receipt.json
+          if-no-files-found: error

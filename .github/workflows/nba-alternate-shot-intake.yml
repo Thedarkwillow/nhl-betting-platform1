@@ -1,0 +1,44 @@
+name: Independent alternate NBA shot model intake
+on:
+  pull_request:
+    paths: ['scripts/nba-alternate-shot-intake.py','scripts/archive-nba-alternate-shot.cjs','scripts/nba-shot-zone-paper.cjs','test/test_nba_alternate_shot_intake.py','test/nba-shot-zone-paper.test.cjs','.github/workflows/nba-alternate-shot-intake.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/nba-alternate-shot-intake.py','scripts/archive-nba-alternate-shot.cjs','.github/workflows/nba-alternate-shot-intake.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '15 4 * * *'
+      timezone: America/Los_Angeles
+permissions:
+  contents: read
+concurrency:
+  group: nba-alternate-shot-intake
+  cancel-in-progress: false
+jobs:
+  test-and-intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s test -p test_nba_alternate_shot_intake.py
+      - run: node --test test/nba-shot-zone-paper.test.cjs
+      - name: Authorized free archive import
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          SDV_ESPN_SHOT_RESEARCH_AUTHORIZED: ${{ vars.SDV_ESPN_SHOT_RESEARCH_AUTHORIZED }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          file="$RUNNER_TEMP/nba-alternate-shots.json"
+          trap 'rm -f "$file"' EXIT
+          if [ "${SDV_ESPN_SHOT_RESEARCH_AUTHORIZED:-}" = 1 ]; then
+            python3 -m pip install --quiet 'pyarrow==23.0.1'
+          fi
+          python3 scripts/nba-alternate-shot-intake.py "$file"
+          node scripts/archive-nba-alternate-shot.cjs "$file"

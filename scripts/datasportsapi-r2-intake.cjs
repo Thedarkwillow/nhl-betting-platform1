@@ -75,6 +75,8 @@ async function run(a,env,clock=now){
  const t=clock(),old=await recent(a,t);
  if(env.GITHUB_EVENT_NAME!=="schedule"||env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1")
   return {status:"readback_only",nativeArchives:old.length,requests:0,paidRequests:0,rawRowsPublished:0};
+ const hour=Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hourCycle:"h23"}).format(new Date(t)));
+ if([6,9].includes(hour))return {status:"protected_morning_window",requests:0,paidRequests:0,rawRowsPublished:0};
  const k=root+"/"+date(t);
  if(old.some(x=>date(x.doc.observedAt)===date(t))||await read(a,k+"/claim.json"))
   return {status:"already_claimed_or_archived",requests:0,paidRequests:0,rawRowsPublished:0};

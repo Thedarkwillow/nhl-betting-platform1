@@ -77,6 +77,29 @@ async function nativePacket(a,date,slot,title,bindings,clock){
   packet:x.rows.length?{kind:"reviewed_native_esports_offer_packet_v1",platform:"Underdog",sourceResponseSha256:r.sourceDigest,
     archiveDigest:r.archiveDigest,capturedAt:d.at,receivedAt:clock(),rows:x.rows}:null};
 }
+async function historicalPackets(a,clock){
+ const base="esports/authorized-finals/v1",m=await read(a,base+"/latest.json");
+ if(!m)return {status:"no_authorized_final_batches",packets:[],batches:0};
+ if(m.kind!=="restricted_esports_authorized_final_index_v1"||!Array.isArray(m.sha256)||m.sha256.length>30||
+    new Set(m.sha256).size!==m.sha256.length||!m.sha256.every(digest))throw Error("final_manifest_invalid");
+ const packets=[];let mapEnvelopes=0;
+ for(const k of m.sha256){
+  const b=await a.read(base+"/batches/"+k+".json");
+  if(!Buffer.isBuffer(b)||b.length>4e6||sha(b)!==k)throw Error("final_batch_digest");
+  const d=JSON.parse(b);
+  if(d.kind!=="authorized_esports_final_result_batch_v1"||d.sourceAuthorized!==true||
+    !Array.isArray(d.offers)||!Array.isArray(d.finals))throw Error("final_batch_invalid");
+  // Only full independently reviewed normalized map envelopes may cross this
+  // boundary. Legacy offer-result records lack the model's history contract.
+  for(const doc of Array.isArray(d.mapStatistics)?d.mapStatistics:[]){
+   if(doc.kind!=="authorized_esports_map_statistics_v1"||doc.sourceAuthorized!==true||
+     doc.independentReviewVerified!==true||!digest(doc.sourceDocumentSha256)||
+     !Array.isArray(doc.rows)||doc.rows.length>50000)continue;
+   mapEnvelopes++;packets.push(await retain(a,"maps",doc,clock));
+  }
+ }
+ return {status:packets.length?"reviewed_history_connected":"final_batches_without_reviewed_history",packets,batches:m.sha256.length,mapEnvelopes};
+}
 async function bridge(a,{clock,env,date,slot,mode,fetcher=fetchPacket}){
  const report={native:[],exports:[],paidRequests:0,rawRowsPublished:0},packets=[];
  // Read-only audit on push/grade; never request provider data unless the explicit no-charge approval is configured.
@@ -93,6 +116,8 @@ async function bridge(a,{clock,env,date,slot,mode,fetcher=fetchPacket}){
    if(x.packet)packets.push(await retain(a,"offers",x.packet,clock));
   }catch{report.exports.push({platform,status:"source_or_contract_failed"});}
  }
- return {report,packets};
+ const history=await historicalPackets(a,clock);
+ report.history={status:history.status,batches:history.batches,mapEnvelopes:history.mapEnvelopes??0};
+ return {report,packets,mapPackets:history.packets};
 }
-module.exports={retain,reviewedBindings,bindNative,nativePacket,bridge};
+module.exports={retain,reviewedBindings,bindNative,nativePacket,historicalPackets,bridge};

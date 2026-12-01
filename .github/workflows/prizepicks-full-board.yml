@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       approve_requests:
-        description: 'Use up to 36 existing request-plan units, preserve a reserve of 100, and honor the November lock. Default is free coverage only.'
+        description: 'Authorize compact board reads within verified credit allowance (or legacy request reserve). Default is free coverage only.'
         required: true
         default: false
         type: boolean
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Inspect coverage or run manually approved request-plan capture
+      - name: Inspect coverage or run explicitly approved quota-aware capture
         env:
           APPROVE_PRIZEPICKS_REQUESTS: ${{ inputs.approve_requests }}
           PRIZEPICKSAPI_KEY: ${{ secrets.PRIZEPICKSAPI_KEY }}

@@ -1,0 +1,120 @@
+name: Independent traditional history coverage and model validation
+on:
+  pull_request:
+    paths: &scope
+      - 'scripts/dfs-research-history.cjs'
+      - 'scripts/dfs-history-model-validation.cjs'
+      - 'scripts/independent-traditional-history-recovery.cjs'
+      - 'scripts/independent-nfl-specialist-history.py'
+      - 'scripts/odds-dfs-model-input.cjs'
+      - 'test/dfs-history-model-validation.test.cjs'
+      - 'test/test_independent_nfl_specialist_history.py'
+      - '.github/workflows/independent-traditional-history-validation.yml'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/independent-traditional-history-validation.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '42 12 * * *'
+      timezone: America/Los_Angeles
+permissions:
+  contents: read
+concurrency:
+  group: independent-traditional-history-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/dfs-history-model-validation.test.cjs test/odds-dfs-board-recovery.test.cjs
+      - run: python -m unittest discover -s test -p test_independent_nfl_specialist_history.py
+  archive-validation:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Score existing public independent archive, no provider calls
+        run: node scripts/dfs-history-model-validation.cjs "$RUNNER_TEMP/dfs-history-model-validation.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: historical-coverage-and-model-comparison
+          path: ${{ runner.temp }}/dfs-history-model-validation.json
+          if-no-files-found: error
+  recovery:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Protect the morning collection windows
+        id: gate
+        run: |
+          h=$(TZ=America/Los_Angeles date +%H)
+          if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo "eligible=false" >> "$GITHUB_OUTPUT"; else echo "eligible=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Bounded official NBA and NHL historical backfill
+        if: steps.gate.outputs.eligible == 'true'
+        continue-on-error: true
+        run: node scripts/independent-traditional-history-recovery.cjs
+      - name: Refresh NFL native history and derive reconciled longest-play facts
+        if: steps.gate.outputs.eligible == 'true'
+        continue-on-error: true
+        run: |
+          python -m pip install 'nflreadpy>=0.1,<2'
+          python scripts/independent-nfl-specialist-history.py
+      - name: Publish append-only attributed native historical facts
+        if: steps.gate.outputs.eligible == 'true'
+        run: |
+          set -euo pipefail
+          for d in research/pickfinder-public-validation-v1/nba-final-history research/pickfinder-public-identity-v1/nhl-final-stat-facts research/independent-traditional-history/day-receipts research/pickfinder-public-nfl-v1/season research/independent-nfl-specialist-v1; do
+            if test -d "$d"; then git add -f "$d"; fi
+          done
+          git diff --cached --quiet && exit 0
+          test -z "$(git diff --cached --name-only --diff-filter=CDMRTUXB)"
+          git config user.name 'Independent native history'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm 'Archive append-only independent traditional-sport history'
+          for i in 1 2 3 4 5 6; do
+            git fetch --quiet origin main
+            git rebase --quiet FETCH_HEAD || { git rebase --abort; exit 1; }
+            if git push --quiet origin HEAD:main; then
+              git fetch --quiet origin main
+              git merge-base --is-ancestor HEAD FETCH_HEAD
+              exit 0
+            fi
+            sleep "$((2*i))"
+          done
+          exit 1
+      - name: Revalidate actual recovered historical data
+        if: steps.gate.outputs.eligible == 'true'
+        run: node scripts/dfs-history-model-validation.cjs "$RUNNER_TEMP/dfs-history-after-recovery.json"
+      - uses: actions/upload-artifact@v4
+        if: steps.gate.outputs.eligible == 'true'
+        with:
+          name: historical-coverage-after-recovery
+          path: ${{ runner.temp }}/dfs-history-after-recovery.json
+          if-no-files-found: error

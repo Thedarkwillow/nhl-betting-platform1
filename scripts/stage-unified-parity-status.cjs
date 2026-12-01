@@ -50,7 +50,7 @@ function boardScopes(audit,day){
    return {slot,status,offers:status==="restricted_audit_readback_verified"?num(r.offers):null,
     categories:status==="restricted_audit_readback_verified"?(r.categories??[]).filter(x=>typeof x.market==="string"&&/^[a-zA-Z0-9_ +()-]{1,80}$/.test(x.market)&&typeof x.period==="string"&&/^[a-zA-Z0-9_ +()-]{1,80}$/.test(x.period)).map(x=>({
       market:x.market,period:x.period,...sum(x,["offers","sides","officialStatusRows","positiveGoalieRows","roleMatchupRows","shotZoneRows"]),
-      missing:sum(x.missing,["canonical_identity","historical_results","workload_history","opponent_by_position","team_matchup","shot_zone_defense","positive_pregame_confirmation"])
+      missing:sum(x.missing,["supported_market_period","source_offer_scope","exact_stat_history","observed_workload_history","opponent_by_position","team_matchup","shot_zone_defense","positive_pregame_confirmation"])
     })):[]};
   }),lineHistory:safeStatus(v?.lineHistory?.status,["missing_comparable_slot","observed_morning_movement_readback_verified","line_history_readback_unverified"])};
  }));

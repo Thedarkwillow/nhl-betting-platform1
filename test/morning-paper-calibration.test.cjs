@@ -1,7 +1,7 @@
 "use strict";
 const {test}=require("node:test"),a=require("node:assert/strict");
 const {frame,grade,fit,evaluate,organize,hash}=require("../src/morning-paper-calibration.cjs");
-const {storeFrame,verifyRead}=require("../scripts/morning-paper-research.cjs");
+const {storeFrame,verifyRead,settle,gradeCoverage}=require("../scripts/morning-paper-research.cjs");
 const obs="2026-11-29T17:07:00.000Z",clock="2026-11-29T17:09:00.000Z",tip="2026-11-29T18:00:00.000Z";
 const o={platform:"PrizePicks",sport:"NFL",market:"rushing_yards",offerId:"private",playerId:"player",
  eventId:"event",team:"BUF",opponent:"NYJ",startAt:tip,period:"full_game",line:4,tier:"standard",sides:["Higher","Lower"]};
@@ -74,4 +74,34 @@ test("test only later untouched games and compare raw and historical hit-rate ba
  a.equal(ev.holdout.againstRaw.decisionCount,ev.holdout.againstHitRate.decisionCount);
  a.ok(correction.decisions+ev.holdout.decisions<=organized.length);
  a.ok(ev.holdout.reliability.corrected.length);
+});
+
+test("daily scope totals reconcile original rows and keep missing freezes unknown",()=>{
+ const scope={date:"2026-11-29",slot:"09",sport:"NBA",platform:"PrizePicks",lane:"scheduled"};
+ const rows=Array.from({length:23},(_,i)=>({outcome:i<10?"higher":i<20?"lower":i===20?"tie":"pending"}));
+ const result=gradeCoverage(scope,rows);
+ a.equal(result.frozenRows,23);a.equal(result.officialStatResolved,21);
+ a.deepEqual(result.outcomes,{higher:10,lower:10,tie:1,void:0,pending:2});
+ a.equal(result.status,"pending_official_results");a.equal(result.platformSettlementVerified,false);
+ a.equal(gradeCoverage(scope,[]).frozenRows,null);
+ a.equal(gradeCoverage(scope,[]).status,"no_verified_freeze_receipt");
+ a.throws(()=>gradeCoverage(scope,[{outcome:"invented"}]));
+});
+test("missed grading day recovers prior freeze, preserves primary, and retries pending results",async()=>{
+ const map=new Map(),archive={putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;},read:async k=>map.get(k)};
+ const f=frame([o],historic(),options);
+ await storeFrame(archive,"morning/paper-cal-v1/2026-11-29/09/NFL/scheduled",f,()=>clock);
+ const day="2026-12-01T19:00:00Z",late="2026-12-01T23:00:00Z";
+ const first=await settle(archive,()=>day,{loadHistory:()=>[]});
+ const scope=r=>r.dailyCoverage.scopes.find(s=>s.date==="2026-11-29"&&s.slot==="09"&&s.sport==="NFL"&&s.lane==="scheduled");
+ a.equal(scope(first).frozenRows,1);a.equal(scope(first).outcomes.pending,1);
+ a.equal(first.dailyCoverage.scopes.length,14*2*3*3);
+ a.ok(first.dailyCoverage.unsupportedSports.some(s=>s.sport==="CS2"&&s.frozenRows===null));
+ const primary=map.get("morning/paper-cal-v1/assessments/2026-12-01.json");
+ const final={...o,value:5,availableAt:"2026-11-29T22:00Z",officialFinal:true};
+ const second=await settle(archive,()=>late,{loadHistory:()=>[final]});
+ a.equal(second.assessment,"recovery");a.equal(scope(second).outcomes.higher,1);
+ a.equal(map.get("morning/paper-cal-v1/assessments/2026-12-01.json"),primary);
+ const third=await settle(archive,()=>"2026-12-02T19:00:00Z",{loadHistory:()=>[{...final,value:1}]});
+ a.equal(scope(third).outcomes.higher,1);
 });

@@ -255,6 +255,73 @@ async function readFrozen(a,base){
  if(!verifyRead(f,r))throw Error("invalid_pregame_readback");
  return f;
 }
+// Recover due official NBA final stats only for already-frozen original events.
+const nbaBounded=require("./nba-bounded-official-final.cjs");
+const nbaWeb=require("./nba-official-web-boxscore.cjs");
+const nbaOfficial=require("./grade-nba-frozen-research-v1.cjs").official;
+function nbaFinalRows(packet,scope,at){
+ if(packet?.kind!=="restricted_nba_paper_official_final_v1"||!["cdn","stats_v3","nba_web"].includes(packet.source)||
+    typeof packet.payload!=="string"||hash(packet.payload)!==packet.payloadDigest||
+    !/^[a-f0-9]{64}$/.test(packet.responseDigest??"")||!(dt(scope.startAt)<dt(packet.observedAt)&&dt(packet.observedAt)<=dt(at)))return [];
+ try{
+  const id=Number(scope.eventId),d=JSON.parse(packet.payload);
+  const g=packet.source==="stats_v3"?JSON.parse(d.summaryRaw).boxScoreSummary:d.game;
+  const actualTeams=[g?.homeTeam?.teamTricode,g?.awayTeam?.teamTricode].sort().join("|");
+  if(Number(g?.gameId)!==id||g?.gameStatus!==3||dt(g.gameTimeUTC)!==dt(scope.startAt)||
+     actualTeams!==[scope.team,scope.opponent].sort().join("|"))return [];
+  const final=packet.source==="nba_web"?nbaOfficial(d,id,scope.startAt,packet.observedAt):
+    nbaBounded.parse(Buffer.from(packet.payload),id,scope.startAt,packet.observedAt);
+  if(!final)return [];
+  return [...final.values()].flatMap(p=>p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true&&
+    [scope.team,scope.opponent].includes(p.team)?Object.entries(marketValues("NBA",p)).map(([market,value])=>({
+     sport:"NBA",market,playerId:String(p.playerId),eventId:scope.eventId,startAt:scope.startAt,
+     availableAt:packet.observedAt,value,officialFinal:true,team:p.team,sourceDigest:packet.responseDigest})):[]);
+ }catch{return [];}
+}
+async function retrieveNbaFinal(scope,clock){
+ const id=Number(scope.eventId),start=scope.startAt;
+ const fetched=await nbaBounded.fetchFinal(id,start,clock());
+ if(fetched.final){
+  const payload=fetched.final.bytes.toString("utf8"),digest=hash(payload);
+  const p={kind:"restricted_nba_paper_official_final_v1",source:fetched.final.source,observedAt:fetched.final.observedAt,
+   payload,payloadDigest:digest,responseDigest:digest};
+  if(nbaFinalRows(p,scope,clock()).length)return p;
+ }
+ // The existing NBA.com web parser additionally reconciles team point totals.
+ for(const [home,away] of [[scope.team,scope.opponent],[scope.opponent,scope.team]]){
+  try{
+   const x=await nbaWeb.read({gameId:id,home,away});
+   if(!x.doc?.game)continue;
+   const payload=JSON.stringify({game:x.doc.game});
+   const p={kind:"restricted_nba_paper_official_final_v1",source:"nba_web",observedAt:clock(),payload,payloadDigest:hash(payload),responseDigest:x.digest};
+   if(nbaFinalRows(p,scope,clock()).length)return p;
+  }catch{}
+ }
+ return null;
+}
+async function recoverNbaFinals(a,rows,latest,seen,stats,clock,fetcher=retrieveNbaFinal){
+ for(const r of rows){
+  if(r.sport!=="NBA"||r.outcome!=="pending"||!/^0*226\d{5}$/.test(r.eventId)||
+    ![r.team,r.opponent].every(t=>/^[A-Z]{3}$/.test(t))||r.team===r.opponent||
+    !(dt(clock())-dt(r.startAt)>=3*3600000))continue;
+  const k=JSON.stringify([r.eventId,r.startAt,[r.team,r.opponent].sort()]);
+  if(seen.has(k)||seen.size>=12)continue;
+  seen.add(k);stats.eventsAttempted++;
+  const target=archBase+"/official-nba-finals/"+hash(k)+".json";
+  try{
+   let p=decode(await get(a,target));
+   if(!p){
+    p=await fetcher(r,clock);
+    if(!p||!nbaFinalRows(p,r,clock()).length){stats.unavailable++;continue;}
+    await immutable(a,target,bytes(p));
+    p=decode(await get(a,target));
+   }
+   const finals=nbaFinalRows(p,r,clock());
+   if(!finals.length){stats.unavailable++;continue;}
+   latest.push(...finals);stats.eventsVerified++;
+  }catch{stats.unavailable++;}
+ }
+}
 const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 function gradeCoverage(scope,rows){
  const counts={higher:0,lower:0,tie:0,void:0,pending:0};
@@ -266,7 +333,7 @@ function gradeCoverage(scope,rows){
   frozenRows:rows.length||null,officialStatResolved:rows.length?rows.length-counts.pending:null,
   outcomes:rows.length?counts:null,platformSettlementVerified:false};
 }
-async function settle(a,clock=now,{loadHistory=history}={}){
+async function settle(a,clock=now,{loadHistory=history,nbaFetcher=retrieveNbaFinal}={}){
  const t=clock(),today=dayClock(dt(t)).date,grades=[],states=[];
  const base=archBase+"/assessments/";
  const primary=decode(await get(a,base+today+".json"));
@@ -274,7 +341,7 @@ async function settle(a,clock=now,{loadHistory=history}={}){
  // One immutable primary assessment and one independent same-day recovery.
  // Never overwrite either; future dates retain their first verified outcomes.
  if(recovery)return recovery.report;
- const latest=loadHistory(ROOT,t);
+ const latest=loadHistory(ROOT,t),nbaSeen=new Set(),nbaRecovery={eventsAttempted:0,eventsVerified:0,unavailable:0};
  try{latest.push(...(await goaliePaper.readGoalie(a,t,[])).history);}catch{}
  // Read the last available daily assessment and its recovery, then today's
  // primary assessment if present. Never replace an already-resolved grade.
@@ -299,7 +366,11 @@ async function settle(a,clock=now,{loadHistory=history}={}){
   }));
   for(const {scope,f,invalid} of x){
    if(invalid){states.push({...scope,status:"invalid_archive",frozenRows:null,officialStatResolved:null,outcomes:null,platformSettlementVerified:false});continue;}
-   const rows=f?grade(f,latest,t):[];
+   let rows=f?grade(f,latest,clock()):[];
+   if(f&&scope.sport==="NBA"){
+    await recoverNbaFinals(a,rows.filter(r=>!saved.has(gradeKey(r))||saved.get(gradeKey(r)).outcome==="pending"),latest,nbaSeen,nbaRecovery,clock,nbaFetcher);
+    rows=grade(f,latest.filter(v=>v.sport!=="NBA"||!v.team||f.rows.some(r=>r.eventId===v.eventId&&r.playerId===v.playerId&&r.team===v.team)),clock());
+   }
    for(const r of rows)retain(r);
    states.push(gradeCoverage(scope,rows.map(r=>saved.get(gradeKey(r)))));
   }
@@ -326,7 +397,7 @@ async function settle(a,clock=now,{loadHistory=history}={}){
  // Count-only reconciliation preserves capture date, slot and lane. A missing
  // receipt is unknown, never proof of zero forecasts or no games.
  const report={status:"paper_grading_and_calibration_evaluated",date:today,assessment:primary?"recovery":"primary",
-  cohorts:counts,invalidArchives:states.filter(s=>s.status==="invalid_archive").length,
+  cohorts:counts,nbaOfficialFinalRecovery:nbaRecovery,invalidArchives:states.filter(s=>s.status==="invalid_archive").length,
   dailyCoverage:{dateBasis:"Pacific freeze date, not official game slate date",lookbackDays:14,scopes:states,
    unsupportedSports:["CS2","Valorant","Dota 2","League of Legends","Call of Duty","MLB","WNBA","College basketball","College football","Soccer","Tennis"].map(sport=>({sport,status:"not_covered_by_this_paper_grader",frozenRows:null})),
    originalDirectionalLedgerIncluded:false,operatorSettlementVerified:false}};
@@ -342,4 +413,4 @@ if(require.main===module)(async()=>{
   ...result,paidCredits:0,rawRowsPublished:0,calibrationApproved:false};
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
 })().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
-module.exports={history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage};
+module.exports={history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,nbaFinalRows,recoverNbaFinals};

@@ -7,6 +7,9 @@ on:
     workflows:
       - 'Non-Cito esports authenticated coverage metadata'
       - 'Native Underdog morning roster research'
+      - 'Verified morning paper calibration'
+      - 'Esports restricted paper freeze and daily grading'
+      - 'Audit retained morning prop evidence'
       - 'Publish sanitized NHL NFL frozen model scorecards'
       - 'Publish sanitized NHL NFL model and history research progress'
       - 'Publish honest NHL NFL six nine AM board health'
@@ -31,6 +34,8 @@ on:
       - 'scripts/build-current-prop-identity-context.cjs'
       - 'scripts/build-current-prop-native-history.cjs'
       - 'scripts/stage-esports-card-history.cjs'
+      - 'scripts/stage-unified-parity-status.cjs'
+      - 'data/daily-grade-*.json'
       - 'config/esports/current-card-history.json'
       - 'scripts/stage-current-prop-morning-coverage.cjs'
       - 'scripts/stage-underdog-native-coverage.cjs'
@@ -136,6 +141,84 @@ jobs:
             gh run download "$run" --repo "$GITHUB_REPOSITORY" --name native-underdog-morning --dir "$inbox/$run" || true
           done < "$inbox/run-ids"
           node scripts/stage-underdog-native-coverage.cjs "$inbox" "$RUNNER_TEMP/site/data/underdog-native-coverage.json"
+      - name: Stage unified counts-only coverage and grading
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          inbox="$RUNNER_TEMP/parity-status"
+          for pair in 'paper morning-paper-calibration.yml morning-paper-calibration-receipt' 'esports esports-public-paper.yml esports-paper-counts' 'audit morning-prop-evidence-audit.yml morning-prop-evidence-audit'; do
+            read -r scope workflow artifact <<< "$pair"
+            mkdir -p "$inbox/$scope"
+            if ! gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&status=success&per_page=6" --jq '.workflow_runs[] | [.id,.created_at] | @tsv' > "$inbox/$scope/runs"; then
+              echo '::warning::Verified aggregate report list unavailable.'
+              continue
+            fi
+            while IFS= without provider credits
+        run: |
+          set -euo pipefail
+          if ! bash scripts/fetch-public-nfl-prop-detail.sh "$RUNNER_TEMP/site/data/independent-nfl-receptions-detail.json"; then
+            rm -f "$RUNNER_TEMP/site/data/independent-nfl-receptions-detail.json"
+            echo '::warning::Historical NFL receptions detail unavailable; the rest of the dashboard can still deploy.'
+          fi
+      - name: Stage NBA standings points comparison
+        run: |
+          set -euo pipefail
+          raw="$RUNNER_TEMP/nba-matchup-scoring-source.json"
+          if curl -fsS --max-time 15 --max-filesize 1000000 'https://site.api.espn.com/apis/v2/sports/basketball/nba/standings?season=2027' -o "$raw" && \
+            node scripts/build-nba-matchup-scoring.cjs "$raw" "$RUNNER_TEMP/site/data/nba-matchup-scoring.json"; then
+            echo 'NBA standings scoring reconciled'
+          else
+            echo '::warning::NBA scoring ranks unavailable from standings. Public archive metrics remain available.'
+          fi
+      - name: Stage complete NHL team statistics
+        run: |
+          set -euo pipefail
+          raw="$RUNNER_TEMP/nhl-matchup-source.json"
+          if curl -fsS --max-time 15 --max-filesize 1000000 'https://api.nhle.com/stats/rest/en/team/summary?limit=100&cayenneExp=seasonId%3D20262027%20and%20gameTypeId%3D2' -o "$raw" && \
+            node scripts/build-nhl-matchup-summary.cjs "$raw" "$RUNNER_TEMP/site/data/nhl-matchup-summary.json"; then
+            echo 'NHL full-team statistics reconciled'
+          else
+            echo '::warning::NHL team summary unavailable. Partial skater aggregates are not used for team rankings.'
+          fi
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/site
+          name: github-pages
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Confirm artifact visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for delay in 2 4 8 16 32; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.artifacts | map(select(.name == "github-pages" and .expired == false)) | length' | grep -qx 1; then
+              exit 0
+            fi
+            sleep "$delay"
+          done
+          echo "::error::Pages artifact not visible after bounded checks"
+          exit 1
+      - id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
+\t' read -r run stamp; do
+              [[ "$run" =~ ^[0-9]+$ ]] || continue
+              mkdir -p "$inbox/$scope/$run"
+              gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$artifact" --dir "$inbox/$scope/$run" || continue
+              printf '%s\n' "$stamp" > "$inbox/$scope/$run/run-time.txt"
+            done < "$inbox/$scope/runs"
+          done
+          node --test test/stage-unified-parity-status.test.cjs
+          node scripts/stage-unified-parity-status.cjs "$inbox" "$RUNNER_TEMP/site/data/unified-parity-status.json"
       - name: Stage historical NFL receptions detail without provider credits
         run: |
           set -euo pipefail

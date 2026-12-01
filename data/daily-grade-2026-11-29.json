@@ -1,7 +1,7 @@
 {
   "kind": "public_original_daily_grade_v1",
   "slateDate": "2026-11-29",
-  "generatedAt": "2026-11-30T23:38:26.468Z",
+  "generatedAt": "2026-12-01T00:27:01.476Z",
   "nhl": {
     "status": "official_final_slate_graded",
     "scheduledGames": 2,
@@ -103,195 +103,196 @@
   "nfl": {
     "status": "archived_official_stat_outcomes_only",
     "scheduledGames": 10,
-    "finalGames": 0,
+    "finalGames": 10,
     "registered": 257,
-    "decided": 0,
-    "correct": 0,
-    "incorrect": 0,
+    "decided": 229,
+    "correct": 131,
+    "incorrect": 98,
     "push": 0,
-    "unresolvedPerSlate": 257,
+    "unresolvedPerSlate": 28,
     "unresolvedByReason": {
-      "pending_official_final": 257
+      "unresolved_player_appearance": 28
     },
-    "hitRate": null,
-    "alwaysHigher": null,
-    "alwaysLower": null,
+    "hitRate": 0.5720524017467249,
+    "alwaysHigher": 0.4978165938864629,
+    "alwaysLower": 0.5021834061135371,
     "firstDistinctThreshold": {
       "registered": 168,
-      "decided": 0,
-      "correct": 0,
-      "incorrect": 0,
+      "decided": 151,
+      "correct": 84,
+      "incorrect": 67,
       "push": 0,
-      "unresolvedPerSlate": 168,
+      "unresolvedPerSlate": 17,
       "unresolvedByReason": {
-        "pending_official_final": 168
+        "unresolved_player_appearance": 17
       },
-      "hitRate": null,
-      "alwaysHigher": null,
-      "alwaysLower": null
+      "hitRate": 0.5562913907284768,
+      "alwaysHigher": 0.5165562913907285,
+      "alwaysLower": 0.48344370860927155
     },
     "firstPlayerGameMarket": {
       "registered": 146,
-      "decided": 0,
-      "correct": 0,
-      "incorrect": 0,
+      "decided": 131,
+      "correct": 74,
+      "incorrect": 57,
       "push": 0,
-      "unresolvedPerSlate": 146,
+      "unresolvedPerSlate": 15,
       "unresolvedByReason": {
-        "pending_official_final": 146
+        "unresolved_player_appearance": 15
       },
-      "hitRate": null,
-      "alwaysHigher": null,
-      "alwaysLower": null
+      "hitRate": 0.5648854961832062,
+      "alwaysHigher": 0.48854961832061067,
+      "alwaysLower": 0.5114503816793893
     },
     "distinctByMarket": {
       "pass_rush_yards": {
         "registered": 14,
-        "decided": 0,
-        "correct": 0,
-        "incorrect": 0,
+        "decided": 13,
+        "correct": 6,
+        "incorrect": 7,
         "push": 0,
-        "unresolvedPerSlate": 14,
+        "unresolvedPerSlate": 1,
         "unresolvedByReason": {
-          "pending_official_final": 14
+          "unresolved_player_appearance": 1
         },
-        "hitRate": null,
-        "alwaysHigher": null,
-        "alwaysLower": null
+        "hitRate": 0.46153846153846156,
+        "alwaysHigher": 0.6153846153846154,
+        "alwaysLower": 0.38461538461538464
       },
       "passing_attempts": {
         "registered": 12,
-        "decided": 0,
-        "correct": 0,
-        "incorrect": 0,
+        "decided": 11,
+        "correct": 7,
+        "incorrect": 4,
         "push": 0,
-        "unresolvedPerSlate": 12,
+        "unresolvedPerSlate": 1,
         "unresolvedByReason": {
-          "pending_official_final": 12
+          "unresolved_player_appearance": 1
         },
-        "hitRate": null,
-        "alwaysHigher": null,
-        "alwaysLower": null
+        "hitRate": 0.6363636363636364,
+        "alwaysHigher": 0.36363636363636365,
+        "alwaysLower": 0.6363636363636364
       },
       "passing_completions": {
         "registered": 8,
-        "decided": 0,
-        "correct": 0,
-        "incorrect": 0,
+        "decided": 7,
+        "correct": 3,
+        "incorrect": 4,
         "push": 0,
-        "unresolvedPerSlate": 8,
+        "unresolvedPerSlate": 1,
         "unresolvedByReason": {
-          "pending_official_final": 8
+          "unresolved_player_appearance": 1
         },
-        "hitRate": null,
-        "alwaysHigher": null,
-        "alwaysLower": null
+        "hitRate": 0.42857142857142855,
+        "alwaysHigher": 0.42857142857142855,
+        "alwaysLower": 0.5714285714285714
       },
       "passing_touchdowns": {
         "registered": 2,
-        "decided": 0,
+        "decided": 1,
         "correct": 0,
-        "incorrect": 0,
+        "incorrect": 1,
         "push": 0,
-        "unresolvedPerSlate": 2,
+        "unresolvedPerSlate": 1,
         "unresolvedByReason": {
-          "pending_official_final": 2
+          "unresolved_player_appearance": 1
         },
-        "hitRate": null,
-        "alwaysHigher": null,
-        "alwaysLower": null
+        "hitRate": 0,
+        "alwaysHigher": 0,
+        "alwaysLower": 1
       },
       "passing_yards": {
         "registered": 5,
-        "decided": 0,
-        "correct": 0,
-        "incorrect": 0,
+        "decided": 4,
+        "correct": 1,
+        "incorrect": 3,
         "push": 0,
-        "unresolvedPerSlate": 5,
+        "unresolvedPerSlate": 1,
         "unresolvedByReason": {
-          "pending_official_final": 5
+          "unresolved_player_appearance": 1
         },
-        "hitRate": null,
-        "alwaysHigher": null,
-        "alwaysLower": null
+        "hitRate": 0.25,
+        "alwaysHigher": 0.75,
+        "alwaysLower": 0.25
       },
       "receiving_yards": {
         "registered": 66,
-        "decided": 0,
-        "correct": 0,
-        "incorrect": 0,
+        "decided": 55,
+        "correct": 32,
+        "incorrect": 23,
         "push": 0,
-        "unresolvedPerSlate": 66,
+        "unresolvedPerSlate": 11,
         "unresolvedByReason": {
-          "pending_official_final": 66
+          "unresolved_player_appearance": 11
         },
-        "hitRate": null,
-        "alwaysHigher": null,
-        "alwaysLower": null
+        "hitRate": 0.5818181818181818,
+        "alwaysHigher": 0.5818181818181818,
+        "alwaysLower": 0.41818181818181815
       },
       "receptions": {
         "registered": 15,
-        "decided": 0,
-        "correct": 0,
-        "incorrect": 0,
+        "decided": 15,
+        "correct": 10,
+        "incorrect": 5,
         "push": 0,
-        "unresolvedPerSlate": 15,
-        "unresolvedByReason": {
-          "pending_official_final": 15
-        },
-        "hitRate": null,
-        "alwaysHigher": null,
-        "alwaysLower": null
+        "unresolvedPerSlate": 0,
+        "unresolvedByReason": {},
+        "hitRate": 0.6666666666666666,
+        "alwaysHigher": 0.4666666666666667,
+        "alwaysLower": 0.5333333333333333
       },
       "rush_receive_yards": {
         "registered": 6,
-        "decided": 0,
-        "correct": 0,
-        "incorrect": 0,
+        "decided": 6,
+        "correct": 3,
+        "incorrect": 3,
         "push": 0,
-        "unresolvedPerSlate": 6,
-        "unresolvedByReason": {
-          "pending_official_final": 6
-        },
-        "hitRate": null,
-        "alwaysHigher": null,
-        "alwaysLower": null
+        "unresolvedPerSlate": 0,
+        "unresolvedByReason": {},
+        "hitRate": 0.5,
+        "alwaysHigher": 0.5,
+        "alwaysLower": 0.5
       },
       "rushing_attempts": {
         "registered": 17,
-        "decided": 0,
-        "correct": 0,
-        "incorrect": 0,
+        "decided": 17,
+        "correct": 10,
+        "incorrect": 7,
         "push": 0,
-        "unresolvedPerSlate": 17,
-        "unresolvedByReason": {
-          "pending_official_final": 17
-        },
-        "hitRate": null,
-        "alwaysHigher": null,
-        "alwaysLower": null
+        "unresolvedPerSlate": 0,
+        "unresolvedByReason": {},
+        "hitRate": 0.5882352941176471,
+        "alwaysHigher": 0.47058823529411764,
+        "alwaysLower": 0.5294117647058824
       },
       "rushing_yards": {
         "registered": 23,
-        "decided": 0,
-        "correct": 0,
-        "incorrect": 0,
+        "decided": 22,
+        "correct": 12,
+        "incorrect": 10,
         "push": 0,
-        "unresolvedPerSlate": 23,
+        "unresolvedPerSlate": 1,
         "unresolvedByReason": {
-          "pending_official_final": 23
+          "unresolved_player_appearance": 1
         },
-        "hitRate": null,
-        "alwaysHigher": null,
-        "alwaysLower": null
+        "hitRate": 0.5454545454545454,
+        "alwaysHigher": 0.45454545454545453,
+        "alwaysLower": 0.5454545454545454
       }
     },
     "originalIdsReconciled": true,
-    "sourceReportGeneratedAt": "2026-11-29T19:35:28.539Z",
+    "sourceReportGeneratedAt": "2026-12-01T00:22:26.419Z",
     "appearanceReconciliation": {
-      "status": "awaiting_exact_id_evidence",
-      "sourceGradeReconciled": false,
-      "originalUnresolved": 257,
+      "status": "identity_diagnostic_archived",
+      "sourceGradeReconciled": true,
+      "originalUnresolved": 28,
+      "distinctThresholds": 17,
+      "distinctPlayerGames": 10,
+      "genericReasonCounts": {
+        "snap_record_missing_not_dnp_proof": 19,
+        "positive_snaps_weekly_stats_missing": 9
+      },
+      "otherUnclassifiedCount": 0,
       "gradeChanged": 0,
       "platformVoidsAuthenticated": false
     }

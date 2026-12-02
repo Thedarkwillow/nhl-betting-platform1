@@ -28,7 +28,7 @@ jobs:
       - name: Bounded archive checkpoint
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:
-          BDL_SCHEDULED: ${{ github.event_name == 'schedule' }}
+          BDL_SCHEDULED: ${{ github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
           BALLDONTLIE: ${{ secrets.BALLDONTLIE }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}

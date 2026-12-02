@@ -303,4 +303,4 @@ if(require.main===module)(async()=>{
  const message=/^(no_independent_box_reconciled_games|r2_[a-z_]+|invalid_shot_[a-z_]+)$/.test(e.message)?e.message:"shot_intake_unverified";
  console.error(JSON.stringify({status:message,rawRowsPublished:0,paidRequests:0}));process.exitCode=1;
 });
-module.exports={REV,Z,zone,reconcile,reconcileCdn,validate,persist,readPackets,prepare,collect,prioritize};
+module.exports={REV,Z,zone,reconcile,reconcileCdn,validate,persist,readPackets,prepare,collect,prioritize,retained,fetchBytes};

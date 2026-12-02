@@ -1,10 +1,12 @@
 name: BALLDONTLIE private archive backup
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '27 1,7,19 * * *'
 permissions:
   contents: read
 concurrency:
-  group: bdl-trial-access-probe
+  group: bdl-private-archive-backup
   cancel-in-progress: false
 jobs:
   backup:
@@ -29,5 +31,5 @@ jobs:
         run: |
           h=$(TZ=America/Los_Angeles date +%H)
           if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo "Protected morning window"; else
-            node scripts/bdl-private-backup.cjs
+            if [[ -z "$BDL_PRIVATE_ARCHIVE_TOKEN" ]]; then echo "::warning::Private backup not configured; restricted R2 remains primary"; else node scripts/bdl-private-backup.cjs; fi
           fi

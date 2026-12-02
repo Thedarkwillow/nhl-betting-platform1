@@ -1,8 +1,14 @@
 "use strict";
 // Secondary copy of already verified R2 pages. Never access a public or legacy repo.
 const {scan,plan,pageKey,partition,seasons}=require("./bdl-history-archive.cjs");
+const multi=require("../src/bdl-multisport-history.cjs"),aux=require("../src/bdl-auxiliary-history.cjs");
 const {archiveFrom}=require("./morning-board-identity-join.cjs");
 const REPO="Thedarkwillow/bdl-historical-archive";
+async function backupPlan(a){
+ const parts=[...seasons.map(y=>partition("games",y)),...(await plan(a)).filter(p=>p.kind!=="games")];
+ for(const sport of ["NHL","NFL",...multi.esports])await multi.planSport(sport,async(p,o)=>{parts.push(p);return scan(a,p,o);});
+ parts.push(...(await aux.plan(a,scan)).all);return [...new Map(parts.map(p=>[p.id,p])).values()];
+}
 async function mirror(archive,parts,{token,client=fetch,cap=12}={}){
  if(!token)return {status:"private_backup_credentials_missing",mirrored:0,verified:0,providerRequests:0};
  if(!Number.isInteger(cap)||cap<1||cap>40)throw Error("mirror_cap");
@@ -25,5 +31,5 @@ async function mirror(archive,parts,{token,client=fetch,cap=12}={}){
  }
  return {status:"private_backup_verified",mirrored,verified,providerRequests:0,rawRowsPublished:0};
 }
-if(require.main===module)(async()=>{const token=process.env.BDL_PRIVATE_ARCHIVE_TOKEN;if(!token){console.log(JSON.stringify({status:"private_backup_credentials_missing",mirrored:0,providerRequests:0}));process.exitCode=1;return;}const a=archiveFrom(process.env),parts=[...seasons.map(y=>partition("games",y)),...(await plan(a)).filter(p=>p.kind!=="games")];const r=await mirror(a,parts,{token});console.log(JSON.stringify(r));})().catch(()=>{console.error("Private backup stopped safely");process.exitCode=1;});
-module.exports={mirror,REPO};
+if(require.main===module)(async()=>{const token=process.env.BDL_PRIVATE_ARCHIVE_TOKEN;if(!token){console.log(JSON.stringify({status:"private_backup_credentials_missing",mirrored:0,providerRequests:0}));process.exitCode=1;return;}const a=archiveFrom(process.env),parts=await backupPlan(a);const r=await mirror(a,parts,{token});console.log(JSON.stringify(r));})().catch(()=>{console.error("Private backup stopped safely");process.exitCode=1;});
+module.exports={mirror,REPO,backupPlan};

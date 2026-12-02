@@ -23,8 +23,9 @@ async function verifyHealth(origin,{accepting=false,client=fetch,wait=pause}={})
  }
  throw Error(reason);
 }
-async function main(env=process.env){
- if(Date.now()+120000>=STOP||protectedWindow(Date.now()))return {status:"outside_trial_window"};
+async function main(env=process.env,{clock=Date.now}={}){
+ if(clock()+120000>=STOP)return {status:"trial_deadline",calls:0,receiverDeployed:false,signedProviderTestVerified:false};
+ if(protectedWindow(clock())||protectedWindow(clock()+20000))return {status:"protected_morning_window",calls:0,receiverDeployed:false,signedProviderTestVerified:false};
  if(!env.CLOUDFLARE_API_TOKEN||!env.CLOUDFLARE_ACCOUNT_ID||!env.BALLDONTLIE||!env.MORNING_R2_BUCKET)return {status:"deployment_credentials_missing"};
  const a=archiveFrom(env),read=async k=>{const b=await a.read(BASE+k,{missingOk:true});return b?JSON.parse(b):null;},save=(k,v)=>immutable(a,BASE+k,Buffer.from(JSON.stringify(v)+"\n"));
  const prior=await read("registration-verified.json");if(prior)return {status:"provider_test_already_verified",...prior};
@@ -63,5 +64,5 @@ async function main(env=process.env){
   await save("registration-verified.json",result);return {status:"provider_test_verified",...result,calls};
  }finally{unlinkSync(cfg);}
 }
-if(require.main===module)main().then(v=>{console.log(JSON.stringify(v));if(!["provider_test_verified","provider_test_already_verified"].includes(v.status))process.exitCode=1;}).catch(e=>{console.log(JSON.stringify({status:/^(provider_http_\d+|worker_[a-z_0-9]+|trial_deadline|bucket_scope|endpoint_schema|endpoint_list_schema|registration_uncertain|provider_test_failed|provider_receipt_missing|provider_receipt_digest)$/.test(e.message)?e.message:"webhook_setup_stopped"}));process.exitCode=1;});
+if(require.main===module)main().then(v=>{console.log(JSON.stringify(v));if(!["provider_test_verified","provider_test_already_verified","protected_morning_window","trial_deadline"].includes(v.status))process.exitCode=1;}).catch(e=>{console.log(JSON.stringify({status:/^(provider_http_\d+|worker_[a-z_0-9]+|trial_deadline|bucket_scope|endpoint_schema|endpoint_list_schema|registration_uncertain|provider_test_failed|provider_receipt_missing|provider_receipt_digest)$/.test(e.message)?e.message:"webhook_setup_stopped"}));process.exitCode=1;});
 module.exports={main,verifyHealth};

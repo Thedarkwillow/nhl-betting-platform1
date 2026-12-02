@@ -76,29 +76,40 @@ jobs:
           done
           # Evening only: save current date after completion, never label
           # partial in-progress slate as fully graded or settled.
-          if test "$(TZ=America/Los_Angeles date +%H)" -ge 20; then
+          if test "$(TZ=America/Los_Angeles date +%H)" -ge 23; then
             DATE="$(TZ=America/Los_Angeles date +%F)"
             if ! node scripts/collect-player-stats.cjs "$DATE" >"$log" 2>&1; then
               echo "::error::Current evening official final collection had errors."
               exit 1
             fi
             # Do not treat scheduled or LIVE games as official final statistics.
-            node - "$DATE" <<'NODE'
+            result=0
+            node - "$DATE" <<'NODE' || result=$?
           const fs=require('node:fs');
           const date=process.argv[2];
-          const r=JSON.parse(fs.readFileSync('outputs/player-stats/'+date+'.json','utf8'));
+          const file='outputs/player-stats/'+date+'.json';
+          const r=JSON.parse(fs.readFileSync(file,'utf8'));
           if(r.requestedDate!==date||r.sourceSchemaVersion!==5||
-             !Number.isInteger(r.scheduledGames)||r.scheduledGames<1||
-             r.scheduledGames!==r.completedGames||
+             !Number.isInteger(r.scheduledGames)||r.scheduledGames<0||
+             !Number.isInteger(r.completedGames)||r.completedGames<0||
+             r.completedGames>r.scheduledGames||
              r.completedGames!==r.collectedGames||
-             r.errors?.length){
-            console.error('::error::Official NHL schedule is not yet completely FINAL and collected.');
+             !Array.isArray(r.errors)||r.errors.length){
+            console.error('::error::Official NHL collection evidence invalid.');
             process.exit(1);
+          }
+          if(r.scheduledGames!==r.completedGames){
+            console.log('::notice::Current NHL slate still in progress; withholding partial archive and retaining prior days.');
+            process.exit(42);
           }
           console.log('PASS: official NHL FINAL games and boxscores collected for '+date+
             ', scheduled='+r.scheduledGames+', final='+r.completedGames+
             ', collected='+r.collectedGames+', errors=0.');
           NODE
+            if test "$result" = 42; then
+              FILE="outputs/player-stats/$DATE.json"
+              if git ls-files --error-unmatch "$FILE" >/dev/null 2>&1; then git restore -- "$FILE"; else rm -f -- "$FILE"; fi
+            elif test "$result" != 0; then exit "$result"; fi
           fi
       - name: Rebuild past-only NHL history and champion projections privately
         working-directory: private

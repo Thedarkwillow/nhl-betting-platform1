@@ -103,7 +103,11 @@ jobs:
           set -euo pipefail
           day="$(TZ=America/Los_Angeles date -d 'yesterday' '+%Y-%m-%d')"
           node public/scripts/publish-safe-daily-grade.cjs "$GITHUB_WORKSPACE/private" "$GITHUB_WORKSPACE/public" "$day"
-          node public/scripts/build-daily-grade-quality-gates.cjs "$GITHUB_WORKSPACE/public/data/daily-grade-$day.json" "$GITHUB_WORKSPACE/public/data/daily-grade-quality-$day.json"
+          if test -s "$GITHUB_WORKSPACE/public/data/daily-grade-$day.json"; then
+            node public/scripts/build-daily-grade-quality-gates.cjs "$GITHUB_WORKSPACE/public/data/daily-grade-$day.json" "$GITHUB_WORKSPACE/public/data/daily-grade-quality-$day.json"
+          else
+            echo "::notice::Daily grade awaiting complete official evidence; quality report deferred, aggregate publication continues."
+          fi
       - name: Export allowlisted research progress from dated private evidence
         run: |
           set -euo pipefail

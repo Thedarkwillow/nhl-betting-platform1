@@ -41,7 +41,7 @@ function evaluate(doc,sport,events,hist,options={}){
   }
   const ordered=[...by.values()].filter(Boolean).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
   if(ordered.length<7){skip("insufficient_prior_appearances");continue;}
-  const scale=market==="sacksHalfUnits"?2:market==="fantasyTenths"?10:1,statLine=Math.round(r.line*scale);
+  const scale=market==="sacksHalfUnits"?2:market==="fantasyTenths"?10:1,statLine=market==="fantasyTenths"?Math.round(r.line*scale):r.line*scale;
   const lineHistory=lineHistoryFeatures(ordered,statLine),weighted=mass(lineHistory.modelLast20,ordered.slice(0,20),statLine);
   rows.push({providerEventId:doc.event.id,nativeEventId:event.eventId,nativePlayerId:p.playerId,team:p.team,opponent,sport,startAt:event.startAt,position:p.position??null,book:r.book,sourceMarket:r.market,market,period:market.endsWith("_q1")?"q1":"full_game",line:r.line,statLine,statScale:scale,side:r.side,indicativePrice:r.price,providerMultiplier:r.multiplier,sourceUpdatedAt:r.sourceUpdatedAt,observedAt:doc.observedAt,identityEvidenceAt:event.observedAt,identityEvidenceAfterCapture:dt(event.observedAt)>at,identityProofs:event.identityProofs??[],model:MODEL,lineHistory,historyContext:historyContext(ordered,statLine,opponent),shadowProbability:weighted,originalOfferId:null,tierVerified:false,modelApproved:false,prospectiveFreeze:false});
  }

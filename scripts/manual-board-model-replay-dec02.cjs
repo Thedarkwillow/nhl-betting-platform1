@@ -1,0 +1,91 @@
+"use strict";
+const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
+const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
+const {build}=require("./build-current-prop-identity-context.cjs");
+const {history,fromPartner,exactOffers}=require("./morning-paper-research.cjs");
+const {offers:underOffers}=require("./morning-underdog-paper-input.cjs");
+const {frame}=require("../src/morning-paper-calibration.cjs");
+const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
+const {reviewedBindings,bindNative}=require("./esports-paper-input-bridge.cjs");
+const {sameSlot}=require("../src/public-morning-board-proof.cjs");
+const date="2026-12-02",base="morning/manual-recovery/"+date+"/v2",out=base+"/retrospective-model-v1";
+const dt=Date.parse,encode=x=>Buffer.from(JSON.stringify(x)+"\n"),digest=x=>/^[a-f0-9]{64}$/.test(x??"");
+const pinned=[
+ ["PrizePicks","NHL",991,"8b199b0b8724f0c970819308f8168d49f761377363ff8a1a245b487e39831ad8"],
+ ["PrizePicks","NFL",4845,"ac09e5f7b4716a2b3ab816f43169a2381f9fe40fb79ab7daa7207f3e0e247b97"],
+ ["Underdog","NFL",2715,"fd6487bd32675bdeb2b239a82852f5f40fa4d7101606e431acbfb559ef12f7f6"],
+ ["Underdog","NBA",1322,"9ffa3ee78055aa9800677303fea4f7659e57d4f2ef643a0b56b554e240975d06"],
+ ["Underdog","NHL",424,"6382cd5406a48794270e7a5459b649af8a65824d45f6104f556ee34eee891526"],
+ ["Underdog","CS2",191,"be58c113f575e2d58d06ed41018c685de7c6bc2333b89ac73d471cea8c5e071d"],
+ ["Underdog","VALORANT",10,"31e6a556e447cfb8021d1b59769046af30bd9009a85af456372ed13c434f825e"],
+ ["Underdog","DOTA2",38,"9ee5c6aec250ea721ca8eef477b846fa4712fe21d9c23d6a5ff4d949fcc13561"]
+];
+const parse=b=>JSON.parse(b.toString());
+async function readScope(a,s,summary){
+ const [platform,sport,count,hash]=s,raw=await a.read(base+"/"+platform+"/"+sport+"-receipt.json"),r=parse(raw);
+ const logged=summary.scopes.find(x=>x.platform===platform&&x.sport===sport);
+ if(JSON.stringify(logged)!==JSON.stringify(r)||r.count!==count||r.sha256!==hash||r.status!=="manual_archive_readback_verified"||
+ !sameSlot(r.observedAt,date,"09")||!sameSlot(r.readbackAt,date,"09")||!(dt(summary.startedAt)<=dt(r.observedAt)&&dt(r.observedAt)<=dt(r.readbackAt)))throw Error("invalid_manual_scope_receipt");
+ const b=await a.read(base+"/"+platform+"/"+sport+"-"+hash+".json");
+ if(!Buffer.isBuffer(b)||sha(b)!==hash)throw Error("invalid_manual_scope_digest");
+ const d=parse(b);
+ if(d.sport!==sport||d.observedAt!==r.observedAt||d.originalAppVerified!==false||!Array.isArray(d.rows)||d.rows.length!==count)throw Error("invalid_manual_scope_contract");
+ if(platform==="PrizePicks"){
+  if(d.kind!=="manual_direct_partner_observation_v1"||d.source!=="partner-api.prizepicks.com"||JSON.stringify(d.columns)!==JSON.stringify(COLUMNS)||
+  !d.rows.every(x=>Array.isArray(x)&&x.length===COLUMNS.length))throw Error("invalid_partner_contract");
+ }else if(d.kind!=="manual_native_underdog_observation_v1"||d.source!=="https://api.underdogfantasy.com/v1/over_under_lines"||!digest(d.sourceDigest)||
+ !Number.isFinite(dt(d.httpDate))||Math.abs(dt(d.httpDate)-dt(d.observedAt))>120000||new Set(d.rows.map(x=>x.offerId)).size!==count)throw Error("invalid_native_contract");
+ return {r,d};
+}
+async function nbaExisting(a){
+ const results=[];
+ for(const slot of ["06","09"]){
+  const prefix="morning/"+date+"/"+slot+"/partner-prizepicks/NBA",raw=await a.read(prefix+"-scheduled-receipt.json",{missingOk:true});
+  if(!raw){results.push({slot,status:"no_verified_partner_receipt"});continue;}
+  const r=parse(raw),b=await a.read(prefix+".json",{missingOk:true});
+  if(!b||r.kind!=="scheduled_direct_partner_scope_receipt_v1"||r.date!==date||r.slot!==slot||r.sport!=="NBA"||
+   !digest(r.sha256)||sha(b)!==r.sha256||!sameSlot(r.observedAt,date,slot)||!sameSlot(r.readbackAt,date,slot)||
+   dt(r.observedAt)>dt(r.readbackAt)||!Number.isSafeInteger(r.count)||r.count<=0)throw Error("invalid_nba_partner_receipt");
+  const d=parse(b);
+  if(d.kind!=="original_partner_projection_snapshot_v1"||d.source!=="partner-api.prizepicks.com"||d.sport!=="NBA"||d.observedAt!==r.observedAt||
+   d.schedule?.runId!==r.runId||JSON.stringify(d.columns)!==JSON.stringify(COLUMNS)||!Array.isArray(d.rows)||d.rows.length!==r.count)throw Error("invalid_nba_partner_board");
+  results.push({slot,status:"existing_scheduled_partner_archive_verified",count:r.count,archiveDigest:r.sha256,observedAt:r.observedAt});
+ }
+ return results;
+}
+async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GITHUB_SHA,loadHistory=history,loadIdentities=(at)=>build(ROOT,at).events,loadBindings=reviewedBindings,expected=pinned}={}){
+ const evaluatedAt=clock(),summary=parse(await a.read(base+"/summary.json")),claim=parse(await a.read(base+"/claim.json"));
+ if(summary.kind!=="manual_board_recovery_receipt_v1"||summary.trigger!=="push"||summary.originalSlot!==null||summary.scheduledCaptureVerified!==false||summary.paidRequests!==0||summary.rawRowsPublished!==0||
+  summary.status!=="manual_recovery_evaluated"||!Array.isArray(summary.scopes)||claim.runId!=="46932211195"||claim.at!==summary.startedAt||
+  !sameSlot(summary.startedAt,date,"09")||!(dt(summary.startedAt)<dt(evaluatedAt))||!/^[a-f0-9]{40}$/.test(revision??""))throw Error("invalid_manual_summary");
+ const results=[];
+ for(const s of expected){
+  const [platform,sport,count]=s;
+  try{
+   const {r,d}=await readScope(a,s,summary),at=r.observedAt;
+   if(["NBA","NFL","NHL"].includes(sport)){
+    const source=platform==="PrizePicks"?fromPartner(sport,d.rows,at):underOffers({...d,at},at,sport);
+    const matched=exactOffers(source,sport,loadIdentities(at),at,platform);
+    // Reuse the existing baseline algorithm at historical observation time. Never write a normal freeze frame or prospective cohort.
+    const f=frame(matched,loadHistory(ROOT,at,{context:true}),{clock:at,obs:at,sourceDigest:r.sha256,source:"manual_archive_retrospective",slot:"09",date,trigger:"retrospective_manual_replay",revision});
+    const rows=f.rows.map(({asOf,slot,...x})=>({...x,replayAsOf:asOf}));
+    const packet={kind:"restricted_manual_board_retrospective_model_v1",platform,sport,observedAt:at,evaluatedAt,revision,sourceDigest:r.sha256,
+     retrospectiveOnly:true,prospectiveFreeze:false,calibrationApproved:false,rows};
+    const digest=await immutable(a,out+"/"+platform+"/"+sport+"/"+sha(encode(packet))+".json",encode(packet));
+    results.push({platform,sport,archivedRows:count,eligibleOfferScopes:source.filter(x=>x.identity).length,matchedOffers:matched.length,retrospectiveModelRows:rows.length,excluded:f.states,packetDigest:digest,status:"retrospective_model_evaluated"});
+   }else{
+    const bindings=await loadBindings(a,()=>at);
+    const x=bindNative({...d,at},r.sha256,bindings.rows,at);
+    // No forward esports frame or calibration promotion. Archive only reviewed, as-of identity/scope bindings.
+    const packet={kind:"restricted_manual_esports_retrospective_bindings_v1",platform,sport,observedAt:at,evaluatedAt,revision,sourceDigest:r.sha256,retrospectiveOnly:true,prospectiveFreeze:false,rows:x.rows};
+    const digest=await immutable(a,out+"/"+platform+"/"+sport+"/"+sha(encode(packet))+".json",encode(packet));
+    results.push({platform,sport,archivedRows:count,independentlyBoundOffers:x.rows.length,bindingStatus:bindings.status,excluded:x.excluded,packetDigest:digest,status:"retrospective_binding_evaluated"});
+   }
+  }catch(e){results.push({platform,sport,archivedRows:count,status:"archive_or_model_evidence_unverified",reason:/^(invalid_|r2_|immutable_)[a-z_]+$/.test(e.message)?e.message:"context_or_model_unverified"});}
+ }
+ let nba;
+ try{nba=await nbaExisting(a);}catch{nba=[{status:"existing_nba_archive_unverified"}];}
+ return {kind:"manual_board_model_replay_receipt_v1",evaluatedAt,revision,retrospectiveOnly:true,scheduledCaptureVerified:false,prospectiveForecasts:0,modelApproved:false,providerRequests:0,paidRequests:0,rawRowsPublished:0,results,nbaRecovery:{originalManualStatus:"provider_refused",retry:"held_unknown_401_403_or_429",existingPartnerArchives:nba}};
+}
+if(require.main===module)run(archiveFrom(process.env)).then(x=>{console.log(JSON.stringify(x));if(x.results.some(r=>r.status==="archive_or_model_evidence_unverified"))process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"manual_replay_failed",reason:/^(invalid_|r2_|immutable_)[a-z_]+$/.test(e.message)?e.message:"unverified",providerRequests:0,paidRequests:0,rawRowsPublished:0}));process.exitCode=1;});
+module.exports={readScope,nbaExisting,run,pinned};

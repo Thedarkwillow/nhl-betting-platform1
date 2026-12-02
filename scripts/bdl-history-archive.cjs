@@ -103,7 +103,14 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
   for(const p of partitions){
    const lane=p.aux?(p.kind==="lab_factors"?"LAB":"STORIES"):p.sport??"NBA";
    if(laneCaps&&(laneUsed[lane]??0)>=(laneCaps[lane]??0))continue;
-   const holdKey=p.aux?BASE+"/aux-holds/"+p.id+".json":BASE+"/history-holds/"+lane+"/"+p.kind+"/"+(p.type??"all")+".json";if(!held.has(holdKey))held.set(holdKey,!!await archive.read(holdKey,{missingOk:true}));if(held.get(holdKey))continue;
+   let holdKey=p.aux?BASE+"/aux-holds/"+p.id+".json":BASE+"/history-holds/"+lane+"/"+p.kind+"/"+(p.type??"all")+".json";
+// Only the documented NFL missing-row-ID schema defect may be re-evaluated once.
+// Preserve the original immutable hold and keep all HTTP/other schema denials blocked.
+   if(p.sport==="NFL"&&p.kind==="stats"){
+    const old=await archive.read(holdKey,{missingOk:true});
+    if(old&&JSON.parse(old).status==="row_id")holdKey=holdKey.replace(/\.json$/,"-native-game-player-v2.json");
+   }
+   if(!held.has(holdKey))held.set(holdKey,!!await archive.read(holdKey,{missingOk:true}));if(held.get(holdKey))continue;
    const s=await scan(archive,p);const record={partition:p.id,previousPages:s.i,newPages:0,rows:s.rows,complete:s.complete,lastDigest:s.prior};results.push(record);
    if(s.complete)continue;
    while(requests<maxRequests&&(!laneCaps||(laneUsed[lane]??0)<(laneCaps[lane]??0))){

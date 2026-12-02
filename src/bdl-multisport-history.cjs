@@ -16,7 +16,7 @@ function scope(sport,kind,season,values=[]){
  return {sport,kind,season,values:v,id:["multi",sport,season,kind,hash(v)].join("/")};
 }
 const nonpaged=p=>p.kind==="maps"||(p.sport==="CS2"&&p.kind==="map_stats");
-function rowIdentity(p,x){if(p.kind==="boxes")return pos(x.game?.id)&&pos(x.player?.id)?JSON.stringify([x.game.id,x.player.id]):null;return p.sport==="CS2"&&p.kind==="map_stats"?x.player?.id??x.player_id:x.id;}
+function rowIdentity(p,x){if(p.kind==="boxes"||(p.sport==="NFL"&&p.kind==="stats"))return pos(x.game?.id)&&pos(x.player?.id)?JSON.stringify([x.game.id,x.player.id]):null;return p.sport==="CS2"&&p.kind==="map_stats"?x.player?.id??x.player_id:x.id;}
 function urlFor(p,cursor){
  const {sport,kind,season,values}=p,u=new URL("/"+routes[sport]+"/v1/"+({games:"games",boxes:"box_scores",periods:"player_period_stats",stats:"stats",snaps:"snap_counts",matches:"matches",maps:"match_maps",map_stats:"player_match_map_stats"}[kind]),"https://api.balldontlie.io");
  if(!nonpaged(p)){u.searchParams.set("per_page","100");if(cursor!==null)u.searchParams.set("cursor",String(cursor));}
@@ -34,9 +34,10 @@ function validate(p,doc,cursor){
  if(next!==null&&(nonpaged(p)||!pos(next)||next===cursor||!doc.data.length))throw Error("cursor_invalid");
  const seen=new Set();
  for(const x of doc.data){
-  const id=rowIdentity(p,x);if(!(p.kind==="boxes"?typeof id==="string":pos(id))||seen.has(id))throw Error("row_id");seen.add(id);
+  const id=rowIdentity(p,x);if(!((p.kind==="boxes"||(p.sport==="NFL"&&p.kind==="stats"))?typeof id==="string":pos(id))||seen.has(id))throw Error("row_id");seen.add(id);
   if(p.kind==="games"&&(x.season!==p.season||(p.sport==="NFL"&&x.postseason!==false)))throw Error("season_mismatch");
   if(["boxes","periods","stats","snaps"].includes(p.kind)&&(!p.values.includes(x.game_id??x.game?.id)||!pos(x.player?.id??x.player_id)))throw Error("game_scope_mismatch");
+  if(p.sport==="NFL"&&p.kind==="stats"&&(!finalGame("NFL",x.game??{})||x.game.season!==p.season||!pos(x.team?.id)||![x.game.home_team?.id,x.game.visitor_team?.id].includes(x.team.id)||(x.game_id!==undefined&&x.game_id!==x.game.id)||(x.player_id!==undefined&&x.player_id!==x.player.id)))throw Error("game_scope_mismatch");
   if(p.kind==="boxes"&&(x.game?.season!==p.season||x.game?.status_state!=="final"||x.game?.postseason!==false||!pos(x.team?.id)||![x.game?.home_team?.id,x.game?.away_team?.id].includes(x.team.id)))throw Error("game_scope_mismatch");
   if(p.kind==="matches"){
    const t=x.start_time??x.start_date??x.start_at;if(typeof t!=="string"||!Number.isFinite(Date.parse(t))||!p.values.includes(new Date(t).toISOString().slice(0,10)))throw Error("match_date_scope");

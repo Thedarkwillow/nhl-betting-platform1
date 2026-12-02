@@ -62,8 +62,9 @@ function boardReadiness(results,now,{r2Readback=false}={}){
  const leagues=["NBA","NHL","NFL"];
  const {RESET_AT_UTC}=require("../src/prizepicksapi-november-quota-lock.cjs");
  return results.map(x=>{
-  const pp=x.platform==="PrizePicks",unit=pp?"requests":"credits", reserve=pp?100:30;
-  const balance=pp?x.quota?.remainingRequests:x.quota?.remainingCredits;
+  const pp=x.platform==="PrizePicks",creditMode=pp&&["credit","credits"].includes(x.quota?.usageUnit);
+  const unit=pp&&!creditMode?"requests":"credits", reserve=pp?(creditMode?null:100):30;
+  const balance=unit==="requests"?x.quota?.remainingRequests:x.quota?.remainingCredits;
   const quotaVerified=[unit,unit.slice(0,-1)].includes(x.quota?.usageUnit)&&Number.isSafeInteger(balance)&&time(x.quota?.resetAt)>now;
   const sportStatus=Object.fromEntries(leagues.map(l=>{
    const rows=x.traditionalSportRows?.filter(r=>r.code===l)??[];
@@ -74,7 +75,8 @@ function boardReadiness(results,now,{r2Readback=false}={}){
   const blockers=[];
   if(x.status!=="authenticated_independent_metadata")blockers.push(x.status);
   if(!quotaVerified)blockers.push("quota_unverified");
-  if(quotaVerified&&balance<=reserve)blockers.push("protected_reserve");
+  if(quotaVerified&&reserve!==null&&balance<=reserve)blockers.push("protected_reserve");
+  if(creditMode)blockers.push("credit_mode_automatic_capture_not_authorized");
   if(pp&&now<time(RESET_AT_UTC))blockers.push("november_metered_lock");
   if(!pp)blockers.push("underdog_full_pagination_and_original_id_contract_not_verified");
   if(Object.values(sportStatus).some(v=>v.status==="not_verified"))blockers.push("one_or_more_sports_missing_fresh_metadata");

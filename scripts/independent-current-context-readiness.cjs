@@ -13,6 +13,7 @@ const team=require("./morning-team-matchup-paper.cjs"),position=require("./morni
 const {readStatuses}=require("./morning-prop-evidence-audit.cjs");
 const nhlPreview=require("./collect-independent-nhl-preview.cjs");
 const identity=require("./current-independent-identity.cjs");
+const nbaPosition=require("./collect-independent-nba-position.cjs");
 const {run:nbaStatus}=require("./collect-independent-nba-injury-morning.cjs"),{run:nflStatus}=require("./collect-independent-nfl-status.cjs");
 const dt=Date.parse,clock=()=>new Date().toISOString(),digest="b2eb1f2a5e02b9c34890312f8a446acbd0605e79fc1c4b31f359c0d3325b4ae7";
 const sports=["NBA","NHL","NFL"],maxPerSport=150;
@@ -53,6 +54,7 @@ async function run(a,{now=clock,recover=true,slot="manual"}={}){
   // Existing collectors have immutable daily claims; no duplicate board or paid source requests.
   if(missing.some(x=>!x))recovery.team=await safe("team_recovery",()=>team.collect(a));
   if(current().some(e=>e.sport==="NBA")&&!(await safe("shot_read",()=>shot.readPackets(a,start)))?.length)recovery.shot=await safe("shot_recovery",()=>shot.collect(a));
+  if(current().some(e=>e.sport==="NBA"))recovery.NBAPosition=await safe("NBA_position_recovery",()=>nbaPosition.collect(a,{clock:now,events:current()}));
   if(current().some(e=>e.sport==="NHL")&&!(await safe("NHL_preview_read",()=>nhlPreview.read(a,now())))?.length)recovery.NHL=await safe("NHL_preview_recovery",()=>nhlPreview.run(a,{slot:"manual",events:()=>current()}));
   for(const [s,fn] of [["NBA",nbaStatus],["NFL",nflStatus]])if(current().some(e=>e.sport===s)&&!(await safe(s+"_status_read",()=>readStatuses(a,{sport:s,date,observedAt:now()})))?.length){
    recovery[s]=await safe(s+"_status_recovery",()=>s==="NFL"?fn(a,{slot:"manual",events:()=>current()}):fn(a,{slot:"manual"}));

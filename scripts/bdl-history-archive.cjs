@@ -51,18 +51,21 @@ async function scan(archive,p,{visit=()=>{}}={}){
   if(cursors.has(cursor))throw Error("cursor_cycle");cursors.add(cursor);
  }throw Error("partition_page_cap");
 }
+function accountEvidence(d,clock){
+ const entries=Array.isArray(d?.data)?d.data:[];
+ const known=(x,values)=>values.includes(x)?x:x==null?null:"unrecognized";
+ const details=entries.slice(0,50).map(x=>({product:known(x?.sport,["nba","all_access_v3","nfl","nhl","cs2","valorant","dota2","lol"]),tier:known(x?.tier,["free","paid","paid_plus"]),status:known(x?.status,["active","trialing","past_due","canceled","incomplete","unpaid"]),conversion:known(x?.trial_conversion_status,["active","cancel_scheduled","converting","payment_pending","converted","cancelled","failed"]),cancelAtPeriodEnd:typeof x?.cancel_at_period_end==="boolean"?x.cancel_at_period_end:null,trialEndValid:typeof x?.trial_end==="string"&&Number.isFinite(Date.parse(x.trial_end)),trialFuture:typeof x?.trial_end==="string"&&Date.parse(x.trial_end)>clock()+120000}));
+ const candidates=entries.filter(x=>["nba","all_access_v3"].includes(x?.sport)&&x.tier==="paid_plus"&&["trialing","active"].includes(x.status)&&["active","cancel_scheduled"].includes(x.trial_conversion_status)&&typeof x.trial_end==="string"&&Date.parse(x.trial_end)>clock()+120000);
+ const valid=candidates.filter(x=>x.trial_conversion_status==="cancel_scheduled"&&x.cancel_at_period_end!==false);
+ const t=valid.length===1?valid[0]:null;
+ return {trial:t?{product:t.sport,tier:t.tier,endsAt:t.trial_end,cancelScheduled:true}:null,diagnostic:{arrayPresent:Array.isArray(d?.data),count:entries.length,entries:details,eligibleCount:valid.length,reason:t?"verified":valid.length>1?"ambiguous_trials":candidates.length?"cancellation_unverified":"no_eligible_trial"}};
+}
 async function readTrial(key,request,clock){
- const d=await request(new URL("https://api.balldontlie.io/account/v1/subscriptions"),true);
- const entries=Array.isArray(d.data)?d.data:[];
- const candidate=entries.filter(x=>["nba","all_access_v3"].includes(x.sport)&&["paid_plus","all_access_v3"].includes(x.tier)&&["trialing","active"].includes(x.status)&&["active","cancel_scheduled"].includes(x.trial_conversion_status));
- const valid=candidate.filter(x=>Number.isFinite(Date.parse(x.trial_end))&&Date.parse(x.trial_end)>clock()+120000);
- if(!valid.length)return null;
- const t=valid[0];
- return {product:t.sport,tier:t.tier,endsAt:t.trial_end,cancelScheduled:t.trial_conversion_status==="cancel_scheduled"};
+ return accountEvidence(await request(new URL("https://api.balldontlie.io/account/v1/subscriptions"),true),clock);
 }
 async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRequests=8,partitions=seasons.map(y=>partition("games",y))}){
  if(!key)throw Error("missing_secret");if(!Number.isInteger(maxRequests)||maxRequests<2||maxRequests>80)throw Error("request_cap");
- let requests=0,trial=null;const results=[];
+ let requests=0,trial=null,accountDiagnostic=null;const results=[];
  const request=async(u,bearer=false)=>{if(requests>=maxRequests)throw Error("request_cap");
   if(requests)await wait(16000);if(trial&&clock()+120000>=Date.parse(trial.endsAt))throw Error("trial_deadline");
   requests++;const resp=await client(u,{headers:{Authorization:bearer?"Bearer "+key:key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
@@ -70,11 +73,11 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
   if(Number(resp.headers.get("content-length"))>4000000)throw Error("page_size");
   const raw=Buffer.from(await resp.arrayBuffer());if(raw.length>4000000)throw Error("page_size");return bearer?JSON.parse(raw):raw;
  };
- const summary=(status)=>({kind:"bdl_historical_archive_receipt_v1",status,requests,trial,results,rawRowsPublished:0,modelApproved:false});
+ const summary=(status)=>({kind:"bdl_historical_archive_receipt_v1",status,requests,trial,accountDiagnostic,results,rawRowsPublished:0,modelApproved:false});
  try{
   // Verify destination access before requesting provider data.
-  await archive.read(BASE+"/destination-probe.json",{missingOk:true});
-  trial=await readTrial(key,request,clock);
+  await immutable(archive,BASE+"/destination-probe-v2.json",Buffer.from(JSON.stringify({kind:"bdl_archive_destination_fixture_v2",synthetic:true})+"\n"));
+  const evidence=await readTrial(key,request,clock);trial=evidence.trial;accountDiagnostic=evidence.diagnostic;
   if(!trial||!trial.cancelScheduled)return summary("trial_or_cancellation_unverified");
   for(const p of partitions){
    const s=await scan(archive,p);const record={partition:p.id,previousPages:s.i,newPages:0,rows:s.rows,complete:s.complete,lastDigest:s.prior};results.push(record);
@@ -109,4 +112,4 @@ async function plan(archive){
  return out.sort((a,b)=>priority[a.kind]-priority[b.kind]);
 }
 if(require.main===module)(async()=>{const a=archiveFrom(process.env),parts=await plan(a);const r=await collect({key:process.env.BALLDONTLIE,archive:a,partitions:parts,maxRequests:8});console.log(JSON.stringify(r));if(r.status!=="archive_checkpoint_verified")process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
-module.exports={partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons};
+module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons};

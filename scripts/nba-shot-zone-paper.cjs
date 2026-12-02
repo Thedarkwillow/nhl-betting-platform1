@@ -229,6 +229,9 @@ function prioritize(targets,packets,events,at){
  }return out;
 }
 async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT,slot="daily"}={}){
+ // Do not probe denied NBA hosts or assume public ESPN visibility confers
+ // betting-model retention rights. Offline injected fixture fetchers are unchanged.
+ if(fetcher===fetchBytes)return {status:"source_rights_review_required",sourceRequests:0,paidRequests:0,rawRowsPublished:0,blockedSources:["www.nba.com","cdn.nba.com","site.api.espn.com"]};
  const t=now();
  if(await archive.read(base(t,slot)+"/receipt.json",{missingOk:true}))return {status:"existing_shot_packet_no_refetch",sourceRequests:0,paidRequests:0,rawRowsPublished:0};
  const past=await readPackets(archive,t),previous=new Set(past.flatMap(p=>p.games.map(g=>g.eventId)));
@@ -298,7 +301,7 @@ if(require.main===module)(async()=>{
  const cron=process.env.GITHUB_EVENT_SCHEDULE??"",slot=cron.startsWith("55 12 ")?"midday":cron.startsWith("55 20 ")?"evening":process.env.GITHUB_EVENT_NAME==="schedule"?"daily":"midday";
  const r=await collect(archiveFrom(process.env),{slot});
  console.log(JSON.stringify(r));
- if(r.status==="no_independent_box_reconciled_games")process.exitCode=1;
+ if(["no_independent_box_reconciled_games","source_rights_review_required"].includes(r.status))process.exitCode=1;
 })().catch(e=>{
  const message=/^(no_independent_box_reconciled_games|r2_[a-z_]+|invalid_shot_[a-z_]+)$/.test(e.message)?e.message:"shot_intake_unverified";
  console.error(JSON.stringify({status:message,rawRowsPublished:0,paidRequests:0}));process.exitCode=1;

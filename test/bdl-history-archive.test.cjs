@@ -1,6 +1,6 @@
 "use strict";
 const {test}=require("node:test"),a=require("node:assert/strict"),{partition,collect,scan,urlFor}=require("../scripts/bdl-history-archive.cjs");
-const trial={data:[{sport:"nba",tier:"paid_plus",status:"trialing",trial_conversion_status:"cancel_scheduled",current_period_end:"2026-12-08T00:00:00Z"}]};
+const trial={data:[{sport:"nba",tier:"paid_plus",status:"trialing",trial_conversion_status:"cancel_scheduled",trial_end:"2026-12-08T00:00:00Z"}]};
 const clock=()=>Date.parse("2026-12-02T04:00:00Z");
 function store(){const m=new Map();return {m,read:async(k)=>m.get(k)??null,putIfAbsent:async(k,v)=>{if(m.has(k))return false;m.set(k,Buffer.from(v));return true;}};}
 test("partition scope and historical lineup boundary",()=>{a.throws(()=>partition("lineups",2024,[1]));a.throws(()=>partition("shots",2026,[]));a.equal(urlFor(partition("shots",2026,[123]),null).searchParams.get("game_ids[]"),"123");});
@@ -11,3 +11,5 @@ test("resume from immutable cursor without fetching first page again",async()=>{
 test("unconfirmed cancellation blocks data requests",async()=>{const archive=store();let calls=0;const r=await collect({key:"x",archive,clock,client:async()=>{calls++;return Response.json({data:[]});},wait:async()=>{}});a.equal(calls,1);a.equal(r.status,"trial_or_cancellation_unverified");a.equal(archive.m.size,0);});
 test("denial stops and no row is retained",async()=>{const archive=store();let calls=0;const r=await collect({key:"x",archive,clock,client:async()=>++calls===1?Response.json(trial):new Response("",{status:403}),wait:async()=>{}});a.equal(r.status,"source_http_403");a.equal(calls,2);a.equal(archive.m.size,0);});
 test("tampered page refuses restore",async()=>{const archive=store(),p=partition("games",2026);await collect({key:"x",archive,clock,client:async u=>u.pathname.includes("account")?Response.json(trial):Response.json({data:[{id:1,season:2026}],meta:{}}),wait:async()=>{},partitions:[p],maxRequests:2});const k=[...archive.m.keys()][0];const e=JSON.parse(archive.m.get(k));e.rawSha256="0".repeat(64);archive.m.set(k,Buffer.from(JSON.stringify(e)));await a.rejects(scan(archive,p),/archive_digest/);});
+
+test("all-access scheduled cancellation uses actual trial_end, not billing period",async()=>{const r=await collect({key:"x",archive:store(),clock,wait:async()=>{},maxRequests:2,partitions:[partition("games",2026)],client:async u=>u.pathname.includes("account")?Response.json({data:[{sport:"all_access_v3",tier:"paid_plus",status:"active",trial_conversion_status:"cancel_scheduled",trial_end:"2026-12-08T00:00:00Z",current_period_end:"2027-01-08T00:00:00Z"}]}):Response.json({data:[],meta:{}})});a.equal(r.trial.endsAt,"2026-12-08T00:00:00Z");a.equal(r.status,"archive_checkpoint_verified");});

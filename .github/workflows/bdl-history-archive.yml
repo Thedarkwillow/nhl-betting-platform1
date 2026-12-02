@@ -7,11 +7,11 @@ on:
     paths: ['scripts/bdl-history-archive.cjs','src/bdl-multisport-history.cjs','src/bdl-auxiliary-history.cjs','src/bdl-lab-research-benchmark.cjs','test/bdl-lab-research-benchmark.test.cjs','src/bdl-research-request-contracts.cjs','test/bdl-auxiliary-history.test.cjs','test/bdl-multisport-history.test.cjs','test/bdl-history-archive.test.cjs','scripts/bdl-private-backup.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-history-archive.yml']
   workflow_dispatch:
   schedule:
-    - cron: '13,43 0-12,19-23 2-7 12 *'
+    - cron: '17,47 0-12,19-23 2-7 12 *'
 permissions:
   contents: read
 concurrency:
-  group: bdl-trial-access-probe
+  group: ${{ github.event_name == 'pull_request' && format('bdl-offline-ci-{0}', github.run_id) || 'bdl-trial-access-probe' }}
   cancel-in-progress: false
 jobs:
   archive:

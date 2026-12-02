@@ -35,3 +35,15 @@ test("NFL regular-season selection and CS2 native row identity follow documented
 });
 
 test("NHL full-game boxes have native composite identity and must match final regular-season scope",()=>{const p=scope("NHL","boxes",2025,[1]);const row={player:{id:3},team:{id:5},game:{id:1,season:2025,status_state:"final",postseason:false,home_team:{id:5},away_team:{id:6}},time_on_ice:"16:00",shots_on_goal:4};a.equal(urlFor(p,null).pathname,"/nhl/v1/box_scores");a.equal(validate(p,{data:[row],meta:{}},null),null);a.throws(()=>validate(p,{data:[row,row],meta:{}},null),/row_id/);a.throws(()=>validate(p,{data:[{...row,game:{...row.game,status_state:"in_progress"}}],meta:{}},null),/game_scope_mismatch/);});
+
+
+test("NFL stats documented id-less game/player identity, scope and duplicate validation",()=>{
+ const p=scope("NFL","stats",2024,[7001,7002]);
+ const row={player:{id:33},team:{id:6},game:{id:7001,season:2024,postseason:false,status_state:"final",home_team:{id:14},visitor_team:{id:6}},passing_yards:273};
+ a.equal(validate(p,{data:[row,{...row,game:{...row.game,id:7002}}],meta:{}},null),null);
+ a.throws(()=>validate(p,{data:[row,{...row,id:55}] ,meta:{}},null),/row_id/);
+ a.throws(()=>validate(p,{data:[{...row,game:{...row.game,season:2025}}],meta:{}},null),/game_scope/);
+ a.throws(()=>validate(p,{data:[{...row,game:{...row.game,status_state:"in_progress"}}],meta:{}},null),/game_scope/);
+ a.throws(()=>validate(p,{data:[{...row,team:{id:77}}],meta:{}},null),/game_scope/);
+ a.throws(()=>validate(p,{data:[{...row,player_id:77}],meta:{}},null),/game_scope/);
+});

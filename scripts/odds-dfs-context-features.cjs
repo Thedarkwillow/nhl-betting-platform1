@@ -15,7 +15,9 @@ async function attach(a,board,rows,identities,hist){
  const [teamPacket,positionPacket,shots,statuses,preview]=await Promise.all([safe(()=>team.readPacket(a,s,at)),s==="NFL"?null:safe(()=>position.readPacket(a,s,at)),s==="NBA"?safe(()=>shot.readPackets(a,at)):null,safe(()=>readStatuses(a,board)),s==="NHL"?safe(()=>nhlPreview.read(a,at)):null]);
  const known=identities.filter(x=>dt(x.observedAt)<=dt(at));
  const teamFn=await safe(()=>team.prepare(teamPacket,at,hist));
- const roleFn=await safe(()=>s==="NFL"?makeRoleShadow(ROOT,at,known):position.prepare(positionPacket,at,known));
+ const roleDiagnostics={};
+ const roleFn=await safe(()=>s==="NFL"?makeRoleShadow(ROOT,at,known,roleDiagnostics):position.prepare(positionPacket,at,known));
+ if(s==="NFL"){counts.positionDiagnostics=roleDiagnostics;if(!roleFn)roleDiagnostics.sourceUnavailable=1;}
  const shotFn=await safe(()=>s==="NBA"&&shots?.length?shot.prepare(shots,at):null);
  const schedule={games:known.filter(e=>e.sport===s&&e.teams?.length===2&&e.teams.some(t=>t.homeAway==="home")&&e.teams.some(t=>t.homeAway==="away")).map(e=>({eventId:e.eventId,startAt:e.startAt,home:e.teams.find(t=>t.homeAway==="home").code,away:e.teams.find(t=>t.homeAway==="away").code,status:1}))};
  const statusFn=await safe(()=>statusLookup(board,statuses??[],known,schedule));

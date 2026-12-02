@@ -29,8 +29,8 @@ function scopes(events,hist,at,sport){
   if(conflicts.has(k))continue;
   for(const p of e.roster??[]){const opponent=e.teams.find(t=>t.code!==p.team)?.code;if(!opponent||!e.teams.some(t=>t.code===p.team))continue;
    for(const [market,h] of by.get(String(p.playerId))??[]){const old=h.filter(x=>String(x.eventId)!==k).sort((a,b)=>dt(b.startAt)-dt(a.startAt));if(old.length<7)continue;
-    const recent=old.slice(0,20),statLine=Math.floor(recent.reduce((n,r)=>n+r.value,0)/recent.length)+.5,scale=market==="sacksHalfUnits"?2:market==="fantasyTenths"?10:1;
-    const row={sport,market,period:market.endsWith("_q1")?"q1":"full_game",nativePlayerId:String(p.playerId),nativeEventId:k,team:p.team,opponent,startAt:e.startAt,line:statLine/scale,statLine,statScale:scale,identityEvidenceAfterCapture:false,historyContext:historyContext(old,statLine,opponent),position:p.position??null};
+    const recent=old.slice(0,20),statLine=Math.floor(recent.reduce((n,r)=>n+r.value,0)/recent.length)+.5,scale=market==="sacksHalfUnits"?2:market==="fantasyTenths"?10:market==="regulationToiHundredths"?100:1;
+    const row={sport,market,period:market==="regulationToiHundredths"?"regulation":market.endsWith("_q1")?"q1":"full_game",nativePlayerId:String(p.playerId),nativeEventId:k,team:p.team,opponent,startAt:e.startAt,line:statLine/scale,statLine,statScale:scale,identityEvidenceAfterCapture:false,historyContext:historyContext(old,statLine,opponent),position:p.position??null};
     const m=buckets.get(market)??new Map(),q=m.get(k)??[];q.push(row);m.set(k,q);buckets.set(market,m);
    }
   }

@@ -22,3 +22,19 @@ test("official schedule parser rejects non-pregame and team aliases preserve lea
 test("NFL combined categories require same-player same-game observed components; missing is not zero",()=>{const {withSums,mapMarket,historyContext}=require("../scripts/odds-dfs-model-input.cjs");const base={sport:"NFL",playerId:"p",eventId:"g",startAt:"2026-11-20T20:00:00Z",availableAt:"2026-11-21T01:00:00Z",officialFinal:true,season:2026,opponent:"DAL"};const h=[{...base,market:"rushing_yards",value:40,workload:{unit:"carries",value:10}},{...base,market:"receiving_yards",value:12}];a.equal(mapMarket("NFL","player_rush_reception_yds_alternate"),"rush_receive_yards");a.equal(mapMarket("NFL","player_pats"),"pat_made");a.equal(mapMarket("NFL","player_pass_yds_q1"),"passing_yards_q1");a.equal(withSums(h).find(x=>x.market==="rush_receive_yards").value,52);a.equal(withSums(h).some(x=>x.market==="pass_rush_receive_yards"),false);a.equal(withSums([h[0],{...h[1],eventId:"different"}]).some(x=>x.market==="rush_receive_yards"),false);a.equal(historyContext([h[0]],30,"DAL").headToHead.higher,1);a.equal(historyContext([h[0]],30,"DAL").recentRecordedWorkload.average,10);});
 test("morning movement compares exact variant and price without inventing original offer ID or alternate line moves",()=>{const {comparison}=require("../scripts/odds-dfs-morning-movement.cjs");const r={book:"prizepicks",player:"Player A",market:"player_points",side:"Over",line:20.5,price:1.8,multiplier:1};const alt={...r,market:"player_points_alternate",line:15.5};const first={rows:[r,alt,{...alt,line:16.5}]};const second={rows:[{...r,line:21.5},{...alt,price:1.7,multiplier:.8},{...alt,line:17.5}]};const d=comparison(first,second);a.equal(d.counts.observedLineChanges,1);a.equal(d.counts.multiplierChanges,1);a.equal(d.counts.priceChanges,1);a.equal(d.counts.ambiguousVariantGroups,1);a.equal(d.counts.laterOnlyThresholds,2);a.equal(d.counts.earlierOnlyThresholds,2);});
 test("morning comparison cannot substitute an absent opening archive",async()=>{const {compare}=require("../scripts/odds-dfs-morning-movement.cjs");const result=await compare({read:async()=>null},"2026-12-01");a.equal(result.status,"missing_verified_slot");a.equal(result.paidCredits,0);});
+
+test("reuse only uniquely matched pregame current identity receipts, retaining original observation clocks",()=>{
+ const assert=require("node:assert/strict"),{reuseCurrent}=require("../scripts/replay-odds-dfs-identities.cjs");
+ const at="2026-12-02T02:00:00Z",observedAt="2026-12-01T17:00:00Z",startAt="2026-12-04T01:00:00Z";
+ const d={sport:"NFL",observedAt,event:{home_team:"CIN",away_team:"NO",commence_time:startAt}};
+ const e={sport:"NFL",eventId:"2026_13_NO_CIN",observedAt:at,startAt,teams:[{code:"CIN",homeAway:"home"},{code:"NO",homeAway:"away"}],identityProofs:["a".repeat(64),"b".repeat(64)],roster:[]};
+ const cached={events:[],sourceProofs:[],requests:0};
+ const p={events:[e],digests:["c".repeat(64)]};
+ const r=reuseCurrent(cached,[d],p,at);assert.equal(r.events.length,1);assert.equal(r.events[0].observedAt,at);assert.equal(r.reusedCurrentIdentityEvents,1);
+ assert.deepEqual(r.reusedCurrentIdentityDigests,p.digests);
+ assert.equal(reuseCurrent(r,[d],p,at).events.length,1);
+ assert.equal(reuseCurrent(cached,[d],{...p,events:[e,{...e,eventId:"conflict"}]},at).events.length,0);
+ assert.equal(reuseCurrent(cached,[d],p,startAt).events.length,0);
+ assert.equal(reuseCurrent(cached,[d],{...p,events:[{...e,observedAt:"2026-12-02T03:00:00Z"}]},at).events.length,0);
+ assert.equal(d.observedAt,observedAt);
+});

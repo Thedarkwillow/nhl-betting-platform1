@@ -12,3 +12,17 @@ test("quarter and defensive markets use exact scope; fantasy and unspecified TOI
 test("independent shot source requires exact final clock and both team point totals",()=>{const {matchHeader}=require("../scripts/nba-independent-shot-fallback.cjs");const d={startAt:"2026-12-01T01:00:00Z",rows:[{team:"WAS",home:true,points:111},{team:"ORL",home:false,points:101}]};const c={date:d.startAt,status:{type:{completed:true}},competitors:[{homeAway:"home",team:{abbreviation:"WSH"},score:"111"},{homeAway:"away",team:{abbreviation:"ORL"},score:"101"}]};a.equal(matchHeader(c,d),true);a.equal(matchHeader({...c,competitors:[{...c.competitors[0],score:"112"},c.competitors[1]]},d),false);a.equal(matchHeader({...c,status:{type:{completed:false}}},d),false);});
 
 test("completed-season recovery prioritizes regular-season dates and retains the full search interval",()=>{const at="2026-12-02T00:15:00Z";a.equal(nextDay("NBA",2026,at,[]),"2026-11-30");a.equal(nextDay("NBA",2025,at,[]),"2026-04-10");a.equal(nextDay("NHL",2023,at,[{sport:"NHL",date:"2024-04-10",complete:true}]),"2024-04-09");const earlier=[];for(let t=Date.UTC(2025,8,15);t<=Date.UTC(2026,3,10);t+=86400000)earlier.push({sport:"NBA",date:new Date(t).toISOString().slice(0,10),complete:true});a.equal(nextDay("NBA",2025,at,earlier),"2026-05-01");});
+
+test("current published NBA fantasy scoring and book-scoped defensive market mappings are exact",()=>{
+ const {nbaFantasyTenths}=require("../scripts/dfs-research-history.cjs"),{mapMarket,withSums}=require("../scripts/odds-dfs-model-input.cjs");
+ a.equal(nbaFantasyTenths({points:20,rebounds:5,assists:4,blocks:1,steals:2,turnovers:3}),380);
+ a.equal(nbaFantasyTenths({points:0,rebounds:0,assists:0,blocks:0,steals:0,turnovers:2}),-20);
+ a.equal(nbaFantasyTenths({points:20}),null);
+ for(const book of ["prizepicks","underdog"])a.equal(mapMarket("NBA","player_fantasy_points_alternate",book),"fantasyTenths");
+ a.equal(mapMarket("NFL","player_assists","underdog"),"def_tackle_assists");a.equal(mapMarket("NFL","player_tackles_assists","underdog"),"soloPlusAssists");a.equal(mapMarket("NFL","player_tackles_assists","prizepicks"),null);
+ const h={sport:"NFL",playerId:"p",eventId:"g",startAt:"2026-11-29T18:00:00Z",availableAt:"2026-11-30T18:00:00Z",officialFinal:true,team:"A",opponent:"B",season:2026,participationBasis:"positive_reconciled_defensive_action"};
+ const rows=[{...h,market:"solo_tackles",value:4},{...h,market:"def_tackle_assists",value:3}];
+ a.equal(withSums(rows).find(r=>r.market==="soloPlusAssists").value,7);
+ a.equal(withSums(rows.slice(0,1)).some(r=>r.market==="soloPlusAssists"),false);
+ a.equal(withSums([rows[0],{...rows[1],value:2},rows[1]]).some(r=>r.market==="soloPlusAssists"),false);
+});

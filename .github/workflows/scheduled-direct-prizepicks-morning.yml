@@ -40,6 +40,7 @@ jobs:
         if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
+          ACTUAL_HOUR_RECOVERY: "true"
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}

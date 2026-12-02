@@ -1,7 +1,7 @@
 "use strict";
 const fs=require("node:fs");
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
-const {dayClock,boardClock}=require("./public-morning-readiness.cjs");
+const {dayClock,actualMorningTrigger}=require("./public-morning-readiness.cjs");
 const {archiveFrom,immutable,rosterJoin,stamp,token,sha}=require("./morning-board-identity-join.cjs");
 const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
 const {build}=require("./build-current-prop-identity-context.cjs");
@@ -78,25 +78,27 @@ async function readSource(client=fetch,clock=()=>new Date().toISOString()){
 }
 async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveFactory=archiveFrom,
  context=at=>build(ROOT,at).events}={}){
- const started=clock(), trigger=env.GITHUB_EVENT_NAME, schedule=boardClock(stamp(started),{event:trigger,cron:env.GITHUB_EVENT_SCHEDULE});
+ const started=clock(), trigger=env.GITHUB_EVENT_NAME, schedule=actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,stamp(started),[7,27],{recover:env.ACTUAL_HOUR_RECOVERY==="true"});
  const isScheduled=trigger==="schedule", isManual=trigger==="push"||trigger==="workflow_dispatch";
- const result={kind:"underdog_native_morning_verification_v1",source:URL,trigger,requestedSlot:isScheduled?schedule.slot:null,
+ const result={kind:"underdog_native_morning_verification_v1",source:URL,trigger,requestedSlot:isScheduled?schedule.slot:null,triggerIdentification:isScheduled?schedule.mode:"manual",cron:isScheduled?schedule.cron:null,
   sourceRequests:0,paidRequests:0,rawRowsPublished:0,completeAppBoardVerified:false,appAvailabilityVerified:false};
  if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||
-   (isScheduled&&!schedule.sameWindow)||(!isScheduled&&!isManual))return {...result,status:"outside_original_trigger"};
+   (isScheduled&&!sameSlot(started,dayClock(stamp(started)).date,schedule.slot))||(!isScheduled&&!isManual))return {...result,status:"outside_original_trigger"};
  const {hour,date}=dayClock(stamp(started)),slot=schedule.slot??hour;
  const done=["morning",date,slot,"underdog-native","scheduled","complete-counts.json"].join("/");
  let scheduledArchive=null;
  if(isScheduled){
   scheduledArchive=archiveFactory(env);
   const saved=await scheduledArchive.read(done,{missingOk:true});
-  if(saved&&env.GITHUB_EVENT_SCHEDULE?.startsWith("27 ")){
+  if(saved){
    const x=JSON.parse(saved);
    if(x.kind==="underdog_scheduled_slot_complete_v1"&&x.date===date&&x.slot===slot&&
       sameSlot(x.at,date,slot)&&Number.isSafeInteger(x.groups)&&x.groups>0)
     return {...result,date,slot,status:"scheduled_slot_already_archived",previouslyArchivedGroups:x.groups,scheduledCaptureVerified:false};
    throw Error("native_completion_marker_unverified");
   }
+  const claim=done.replace(/complete-counts\.json$/,"attempt-"+env.GITHUB_EVENT_SCHEDULE.split(" ")[0]+".json");
+  if(!await scheduledArchive.putIfAbsent(claim,Buffer.from(JSON.stringify({at:started,runId:env.GITHUB_RUN_ID??null,cron:schedule.cron})+"\n")))return {...result,date,slot,status:"scheduled_attempt_already_claimed"};
  }
  const snapshot=await readSource(client,clock);
  const {at,sourceDigest,httpDate,decoded}=snapshot;
@@ -114,7 +116,7 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
    appAvailabilityVerified:false};
   if(!archive||!sameSlot(clock(),date,slot)){groups.push({...base,archiveReadbackVerified:false});continue;}
   const doc={kind:"restricted_underdog_native_research_v1",source:URL,at,httpDate,sourceDigest,
-   platform:"Underdog",date,slot,trigger,sport,researchOnly:true,appAvailabilityVerified:false,
+   platform:"Underdog",date,slot,trigger,triggerIdentification:result.triggerIdentification,sport,researchOnly:true,appAvailabilityVerified:false,
    rows,identityResearch:resolved};
   const b=Buffer.from(JSON.stringify(doc)+"\n");
   const key=["morning",date,slot,"underdog-native",isScheduled?"scheduled":"manual",sport+"-"+sha(b)+".json"].join("/");
@@ -122,7 +124,7 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
    const inTime=sameSlot(readbackAt,date,slot);
    if(isScheduled&&inTime&&(approvedSports.has(sport)||["CS2","VALORANT","DOTA2","LOL","COD"].includes(sport))){
     const receipt=Buffer.from(JSON.stringify({kind:approvedSports.has(sport)?"underdog_scheduled_paper_input_v1":"underdog_scheduled_esports_observation_v1",date,slot,sport,
-     at,readbackAt,archiveDigest,sourceDigest,rows:rows.length})+"\n");
+     at,readbackAt,archiveDigest,sourceDigest,rows:rows.length,triggerIdentification:result.triggerIdentification})+"\n");
     await immutable(archive,key.replace(/\/[^/]+$/,"/"+sport+"-receipt.json"),receipt);
    }
    groups.push({...base,archiveDigest,archiveReadbackVerified:inTime});

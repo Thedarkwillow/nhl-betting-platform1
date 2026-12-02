@@ -173,7 +173,7 @@ function verifyRead(f,r){
 }
 async function makeFreeze(a,env,clock=now){
  const t=clock(),{date,hour}=dayClock(dt(t)),trigger=env.GITHUB_EVENT_NAME;
- const planned=/^19 (6|9) \* \* \*$/.exec(env.GITHUB_EVENT_SCHEDULE??"")?.[1].padStart(2,"0");
+ const timing=require("./public-morning-readiness.cjs").actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,dt(t),[19],{recover:env.ACTUAL_HOUR_RECOVERY==="true"}),planned=timing.slot;
  const slot=trigger==="schedule"?planned:hour;
  const deployment=trigger==="push"||trigger==="workflow_dispatch";
  if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||(!deployment&&trigger!=="schedule")||
@@ -268,7 +268,7 @@ async function makeFreeze(a,env,clock=now){
     ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,platform,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));
- return {status:"pregame_freeze_evaluated",date,slot,trigger,results};
+ return {status:"pregame_freeze_evaluated",date,slot,trigger,triggerIdentification:deployment?"manual":timing.mode,results};
 }
 async function readFrozen(a,base){
  const r=decode(await get(a,base+"/receipt.json"));

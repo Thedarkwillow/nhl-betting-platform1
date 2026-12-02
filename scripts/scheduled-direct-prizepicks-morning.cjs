@@ -1,6 +1,6 @@
 "use strict";
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
-const {dayClock,morningCronSlot}=require("./public-morning-readiness.cjs");
+const {dayClock,actualMorningTrigger}=require("./public-morning-readiness.cjs");
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const {LEAGUES,fetchLeague}=require("./collect-live-partner-nhl-nfl.cjs");
 const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
@@ -8,9 +8,9 @@ const encode=x=>Buffer.from(JSON.stringify(x)+"\n");
 const leagues=[...LEAGUES,{sport:"NBA",leagueId:7,minimumRows:1}];
 async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull=fetchLeague}={}){
  const at=clock(),{date}=dayClock(Date.parse(at)),cron=env.GITHUB_EVENT_SCHEDULE,
-  slot=morningCronSlot(cron,Date.parse(at),[3,13,33]);
+  timing=actualMorningTrigger(cron,Date.parse(at),[3,13,33],{recover:env.ACTUAL_HOUR_RECOVERY==="true"}),slot=timing.slot;
  const within=()=>sameSlot(clock(),date,slot);
- const summary={kind:"scheduled_direct_prizepicks_partner_morning_v1",date,slot:slot??null,cron:slot?cron:null,
+ const summary={kind:"scheduled_direct_prizepicks_partner_morning_v1",date,slot:slot??null,cron:timing.cron,triggerIdentification:timing.mode,
   startedAt:at,trigger:env.GITHUB_EVENT_NAME,paidRequests:0,rawRowsPublished:0,completeAppBoardVerified:false,scopes:[]};
  if(env.GITHUB_EVENT_NAME!=="schedule"||env.GITHUB_RUN_ATTEMPT!=="1"||env.GITHUB_REF!=="refs/heads/main"||
   !sameSlot(at,date,slot))return {...summary,status:"outside_original_scheduled_window"};
@@ -40,11 +40,11 @@ async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull
     return fail("source_not_verified_in_slot");
    const raw=encode({kind:"original_partner_projection_snapshot_v1",sport,observedAt:x.receivedAt,
     source:"partner-api.prizepicks.com",columns:COLUMNS,rows:x.rows,
-    nativeAppEntitlementVerified:false,schedule:{cron,runId:env.GITHUB_RUN_ID}});
+    nativeAppEntitlementVerified:false,schedule:{cron,runId:env.GITHUB_RUN_ID,triggerIdentification:timing.mode}});
    const sha256=await immutable(a,key,raw),readbackAt=clock();
    if(!sameSlot(readbackAt,date,slot))return fail("board_readback_outside_slot");
    const r={kind:"scheduled_direct_partner_scope_receipt_v1",date,slot,sport,cron,runId:env.GITHUB_RUN_ID,
-    observedAt:x.receivedAt,readbackAt,count:x.rows.length,sha256};
+    observedAt:x.receivedAt,readbackAt,count:x.rows.length,sha256,triggerIdentification:timing.mode};
    await immutable(a,receiptKey,encode(r));
    return {...r,status:"verified_scheduled_partner_readback",scheduledCaptureVerified:true};
   }catch(e){return fail(/partner endpoint HTTP 429/.test(e?.message??"")?"direct_partner_rate_limited":"source_or_archive_unverified");}

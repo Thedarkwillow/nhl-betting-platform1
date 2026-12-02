@@ -1,0 +1,110 @@
+"use strict";
+const {gzipSync,gunzipSync}=require("node:zlib");
+const {createHash}=require("node:crypto");
+const {setTimeout:pause}=require("node:timers/promises");
+const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
+const sha=b=>createHash("sha256").update(b).digest("hex"),BASE="morning/bdl-history/v1",seasons=[2026,2025,2024,2023];
+const int=x=>Number.isSafeInteger(x)&&x>0;
+const pageKey=(p,i)=>BASE+"/"+p.id+"/page-"+String(i).padStart(5,"0")+".json";
+function partition(kind,season,ids=[],type=null){
+ if(!seasons.includes(season)||!["games","shots","defense","matchups","stats","lineups"].includes(kind)||!Array.isArray(ids)||ids.some(x=>!int(x))||ids.length>20)throw Error("partition_scope");
+ if(kind==="lineups"&&season<2025)throw Error("lineup_history_unavailable");
+ if(kind!=="games"&&!ids.length)throw Error("partition_requires_game_ids");
+ if(kind==="defense"&&!["overall","2_pointers","3_pointers","less_than_6ft","less_than_10ft","greater_than_15ft"].includes(type))throw Error("defense_scope");
+ const sorted=[...new Set(ids)].sort((a,b)=>a-b);if(sorted.length!==ids.length)throw Error("duplicate_game_scope");
+ return {kind,season,ids:sorted,type,id:[season,kind,type??"all",sorted.length?sha(JSON.stringify(sorted)).slice(0,24):"season"].join("/")};
+}
+function urlFor(p,cursor){
+ const paths={games:"/v1/games",shots:"/nba/v1/shot_charts",defense:"/nba/v1/stats/defense",matchups:"/nba/v1/matchups",stats:"/v1/stats",lineups:"/nba/v1/lineups"};
+ const u=new URL(paths[p.kind],"https://api.balldontlie.io");u.searchParams.set("per_page","100");
+ if(p.kind==="games")u.searchParams.append("seasons[]",String(p.season));
+ else for(const id of p.ids)u.searchParams.append(p.kind==="lineups"?"game_ids":"game_ids[]",String(id));
+ if(p.type)u.searchParams.set("type",p.type);if(cursor!==null)u.searchParams.set("cursor",String(cursor));return u;
+}
+function validate(p,doc,cursor){
+ if(!Array.isArray(doc.data)||doc.data.length>100||!doc.meta||typeof doc.meta!=="object")throw Error("page_schema");
+ const next=doc.meta.next_cursor??null;
+ if(next!==null&&(!int(next)||next===cursor||!doc.data.length))throw Error("cursor_invalid");
+ const seen=new Set();
+ for(const x of doc.data){
+  if(!int(x.id)||seen.has(x.id))throw Error("row_id");seen.add(x.id);
+  if(p.kind==="games"){if(x.season!==p.season)throw Error("season_mismatch");}
+  else {const g=x.game_id??x.game?.id;if(!p.ids.includes(g))throw Error("game_scope_mismatch");}
+  if(p.kind==="shots"&&(!int(x.player_id)||!int(x.team_id)||x.season!==p.season||typeof x.made!=="boolean"||![2,3].includes(x.shot_value)))throw Error("shot_scope");
+ }
+ return next;
+}
+function decode(p,b,i,cursor,prior){
+ const e=JSON.parse(b);
+ if(e.kind!=="bdl_archive_page_v1"||e.partition!==p.id||e.index!==i||e.cursor!==cursor||e.previousDigest!==prior||typeof e.observedAt!=="string"||!Number.isFinite(Date.parse(e.observedAt)))throw Error("archive_chain");
+ const raw=gunzipSync(Buffer.from(e.gzipBase64,"base64"),{maxOutputLength:4000000});
+ if(sha(raw)!==e.rawSha256)throw Error("archive_digest");
+ const doc=JSON.parse(raw),next=validate(p,doc,cursor);
+ if(next!==e.nextCursor||e.rows!==doc.data.length)throw Error("archive_metadata");return {doc,e,digest:sha(b)};
+}
+async function scan(archive,p,{visit=()=>{}}={}){
+ let cursor=null,prior=null,i=0,rows=0,ids=new Set(),cursors=new Set();
+ while(i<20000){const b=await archive.read(pageKey(p,i),{missingOk:true});if(!b)return {cursor,prior,i,rows,complete:false,ids,cursors};
+  const q=decode(p,b,i,cursor,prior);for(const x of q.doc.data){if(ids.has(x.id))throw Error("duplicate_across_pages");ids.add(x.id);}
+  await visit(q.doc,q.e,b);rows+=q.e.rows;prior=q.digest;cursor=q.e.nextCursor;i++;
+  if(cursor===null)return {cursor,prior,i,rows,complete:true,ids,cursors};
+  if(cursors.has(cursor))throw Error("cursor_cycle");cursors.add(cursor);
+ }throw Error("partition_page_cap");
+}
+async function readTrial(key,request,clock){
+ const d=await request(new URL("https://api.balldontlie.io/account/v1/subscriptions"),true);
+ const entries=Array.isArray(d.data)?d.data:[];
+ const candidate=entries.filter(x=>x.status==="trialing"&&(x.sport==="nba"||x.tier==="all_access_v3"||x.sport==="all_access")&&(x.tier==="paid_plus"||x.tier==="all_access_v3"));
+ const valid=candidate.filter(x=>x.trial_conversion_status==="cancel_scheduled"&&Number.isFinite(Date.parse(x.current_period_end))&&Date.parse(x.current_period_end)>clock()+120000);
+ if(!valid.length)return null;
+ return {tier:valid[0].tier,endsAt:valid[0].current_period_end,cancelScheduled:true};
+}
+async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRequests=8,partitions=seasons.map(y=>partition("games",y))}){
+ if(!key)throw Error("missing_secret");if(!Number.isInteger(maxRequests)||maxRequests<2||maxRequests>80)throw Error("request_cap");
+ let requests=0,trial=null;const results=[];
+ const request=async(u,bearer=false)=>{if(requests>=maxRequests)throw Error("request_cap");
+  if(requests)await wait(16000);if(trial&&clock()+120000>=Date.parse(trial.endsAt))throw Error("trial_deadline");
+  requests++;const resp=await client(u,{headers:{Authorization:bearer?"Bearer "+key:key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
+  if(!resp.ok)throw Error("source_http_"+resp.status);
+  if(Number(resp.headers.get("content-length"))>4000000)throw Error("page_size");
+  const raw=Buffer.from(await resp.arrayBuffer());if(raw.length>4000000)throw Error("page_size");return bearer?JSON.parse(raw):raw;
+ };
+ const summary=(status)=>({kind:"bdl_historical_archive_receipt_v1",status,requests,trial,results,rawRowsPublished:0,modelApproved:false});
+ try{
+  // Verify destination access before requesting provider data.
+  await archive.read(BASE+"/destination-probe.json",{missingOk:true});
+  trial=await readTrial(key,request,clock);
+  if(!trial)return summary("trial_or_cancellation_unverified");
+  for(const p of partitions){
+   const s=await scan(archive,p);const record={partition:p.id,previousPages:s.i,newPages:0,rows:s.rows,complete:s.complete,lastDigest:s.prior};results.push(record);
+   if(s.complete)continue;
+   while(requests<maxRequests){
+    const raw=await request(urlFor(p,s.cursor)),doc=JSON.parse(raw),next=validate(p,doc,s.cursor);
+    for(const x of doc.data){if(s.ids.has(x.id))throw Error("duplicate_across_pages");s.ids.add(x.id);}
+    if(next!==null&&s.cursors.has(next))throw Error("cursor_cycle");
+    const e={kind:"bdl_archive_page_v1",partition:p.id,index:s.i,cursor:s.cursor,nextCursor:next,previousDigest:s.prior,observedAt:new Date(clock()).toISOString(),rawSha256:sha(raw),rows:doc.data.length,gzipBase64:gzipSync(raw).toString("base64")};
+    const bytes=Buffer.from(JSON.stringify(e)+"\n");s.prior=await immutable(archive,pageKey(p,s.i),bytes);s.i++;s.cursor=next;record.newPages++;record.rows+=doc.data.length;record.lastDigest=s.prior;
+    if(next===null){record.complete=true;break;}s.cursors.add(next);
+   }
+   if(requests>=maxRequests)break;
+  }
+  return summary("archive_checkpoint_verified");
+ }catch(e){return summary(/^(source_http_\d+|trial_deadline|r2_[a-z_]+|request_cap|archive_[a-z_]+|page_[a-z_]+|cursor_[a-z_]+|duplicate_across_pages|immutable_readback_mismatch|game_scope_mismatch|season_mismatch|shot_scope|row_id)$/.test(e.message)?e.message:"archive_collection_stopped");}
+}
+async function plan(archive){
+ const out=[];
+ // Schedules are the authoritative provider-ID discovery step, not official league IDs.
+ for(const season of seasons){
+  const p=partition("games",season),games=[];
+  const s=await scan(archive,p,{visit:d=>{for(const g of d.data)if(g.status_state==="final"&&g.postseason===false&&g.postponed===false&&g.ist_stage!=="Championship")games.push(g.id);}});
+  if(!s.complete){out.push(p);continue;}
+  games.sort((a,b)=>a-b);
+  for(let i=0;i<games.length;i+=20){const ids=games.slice(i,i+20);
+   for(const kind of ["shots","stats","defense","matchups",...(season>=2025?["lineups"]:[])])out.push(partition(kind,season,ids,kind==="defense"?"overall":null));
+  }
+ }
+ // Finish schedules first, then collect complete game-scoped batches.
+ return out.sort((a,b)=>Number(b.kind==="games")-Number(a.kind==="games"));
+}
+if(require.main===module)(async()=>{const a=archiveFrom(process.env),parts=await plan(a);const r=await collect({key:process.env.BALLDONTLIE,archive:a,partitions:parts,maxRequests:8});console.log(JSON.stringify(r));if(r.status!=="archive_checkpoint_verified")process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
+module.exports={partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons};

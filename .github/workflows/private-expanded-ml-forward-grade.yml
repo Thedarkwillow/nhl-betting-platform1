@@ -46,7 +46,7 @@ jobs:
           node --test test/priority-common-ml-shadow-v1.test.cjs test/expanded-common-ml-grade.test.cjs >"$log" 2>&1 || { echo "::error::Private research regression failed"; exit 1; }
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          for attempt in 1 2 3 4 5; do
+          for attempt in 1 2 3 4 5 6 7 8; do
             git fetch -q origin main
             git reset --hard -q origin/main
             node scripts/report-expanded-common-ml-forward.cjs >"$log" 2>&1 || { echo "::error::Private grading failed; prior report preserved"; exit 1; }
@@ -61,6 +61,8 @@ jobs:
               git fetch -q origin main
               if git merge-base --is-ancestor HEAD origin/main; then echo "PASS: private original-only grades archived and remote commit verified"; exit 0; fi
             fi
-            sleep "$((attempt * 3))"
+            echo "::notice::Concurrent private main update; retrying from fresh source without rewriting predictions."
+            sleep "$((attempt * 3 + RANDOM % 11))"
           done
+          echo "::error::Grading archive not confirmed after bounded contention retries; no completion claim."
           exit 1

@@ -1,0 +1,4 @@
+"use strict";const {test}=require("node:test"),a=require("node:assert/strict"),{mirror,REPO}=require("../scripts/bdl-private-backup.cjs");
+test("no token means no network",async()=>{const r=await mirror({},[],{client:()=>{throw Error("unexpected")}});a.equal(r.status,"private_backup_credentials_missing");});
+test("public destination or wrong repository is rejected",async()=>{for(const d of [{private:false,visibility:"public",full_name:REPO,default_branch:"main"},{private:true,visibility:"private",full_name:"Thedarkwillow/nhl-betting-platform",default_branch:"main"}])await a.rejects(mirror({},[],{token:"fixture",client:async()=>Response.json(d)}),/backup_repo_not_private/);});
+test("empty private archive verification makes no provider calls",async()=>{const r=await mirror({},[],{token:"fixture",client:async()=>Response.json({private:true,visibility:"private",full_name:REPO,default_branch:"main"})});a.equal(r.providerRequests,0);a.equal(r.mirrored,0);});

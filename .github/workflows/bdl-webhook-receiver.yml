@@ -1,0 +1,39 @@
+name: BALLDONTLIE secure webhook receiver
+on:
+  pull_request:
+    paths: ['scheduler/bdl-webhook-receiver/**','scripts/bdl-deploy-webhook.cjs','src/bdl-webhook-inbox.cjs','.github/workflows/bdl-webhook-receiver.yml']
+  push:
+    branches: [main]
+    paths: ['scheduler/bdl-webhook-receiver/**','scripts/bdl-deploy-webhook.cjs','.github/workflows/bdl-webhook-receiver.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bdl-trial-access-probe
+  cancel-in-progress: false
+jobs:
+  receiver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scheduler/bdl-webhook-receiver/worker.test.mjs test/bdl-research-adapters.test.cjs
+      - name: Deploy and verify signed provider test delivery
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          BALLDONTLIE: ${{ secrets.BALLDONTLIE }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          sleep 16
+          node scripts/bdl-deploy-webhook.cjs

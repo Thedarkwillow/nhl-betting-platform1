@@ -1,0 +1,46 @@
+name: BALLDONTLIE historical archive pilot
+on:
+  pull_request:
+    paths: ['scripts/bdl-history-archive.cjs','test/bdl-history-archive.test.cjs','scripts/bdl-private-backup.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-history-archive.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/bdl-history-archive.cjs','test/bdl-history-archive.test.cjs','scripts/bdl-private-backup.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-history-archive.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bdl-trial-access-probe
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/bdl-history-archive.test.cjs test/bdl-private-backup.test.cjs
+      - name: Bounded archive pilot
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          BALLDONTLIE: ${{ secrets.BALLDONTLIE }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          h=$(TZ=America/Los_Angeles date +%H)
+          if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo '{"status":"protected_morning_window"}' > "$RUNNER_TEMP/bdl-history.json"; else
+            sleep 16
+            node scripts/bdl-history-archive.cjs | tee "$RUNNER_TEMP/bdl-history.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: bdl-history-counts-only
+          path: ${{ runner.temp }}/bdl-history.json
+          if-no-files-found: error

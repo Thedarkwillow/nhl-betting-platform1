@@ -50,6 +50,10 @@ function derive(target,official,external,espnId,at){
  return rows;
 }
 async function collect(archive,{clock=now,fetcher=shot.fetchBytes,root=ROOT,events=[]}={}){
+ // Persistent production hold: observed NBA web/CDN denials and NBA statistics
+ // usage restrictions. Fixture injection remains available for offline tests.
+ // Resume only via reviewed code change with documented provider authorization.
+ if(fetcher===shot.fetchBytes)return {status:"source_rights_review_required",sourceRequests:0,paidRequests:0,blockedSources:["www.nba.com","cdn.nba.com","site.api.espn.com"],positiveParticipationVerified:false};
  const at=clock(),season=String(Number(at.slice(0,4))-(Number(at.slice(5,7))<8?1:0)).slice(-2),day=at.slice(0,10);
  const prev=await role.readPacket(archive,"NBA",at);
  if(prev?.observedAt.slice(0,10)===day&&prev.kind.endsWith("_v2"))return {status:"existing_nba_position_packet",games:new Set(prev.rows.map(x=>x.eventId)).size,paidRequests:0};

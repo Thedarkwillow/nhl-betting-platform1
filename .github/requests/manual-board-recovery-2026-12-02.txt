@@ -1,1 +1,3 @@
 Owner-requested one-time actual-time December 2, 2026 manual recovery before 09 Pacific; no paid calls; no scheduled receipt.
+
+Owner explicitly requested immediate manual retry December 2 after failed storage-key recovery. Use isolated morning/manual-recovery v2 path; no paid requests, actual timestamps only, no scheduled receipt, no prediction changes.

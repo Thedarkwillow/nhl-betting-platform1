@@ -23,39 +23,39 @@ function officialNBA(doc){
   return teams.every(t=>/^[A-Z]{3}$/.test(t.abbr??""))?[{id:String(Number(id)),startAt:new Date(dt(start)).toISOString(),teams}]:[];
  });
 }
-function uniqueRoster(rows){const m=new Map();for(const r of rows){if(!r.playerId||!r.name||!r.team)continue;const k=norm(r.name),id=JSON.stringify([String(r.playerId),r.team]);const v=m.get(k)??new Map();v.set(id,{...r,playerId:String(r.playerId)});m.set(k,v);}return [...m.values()].filter(x=>x.size===1).map(x=>[...x.values()][0]);}
+function uniqueRoster(rows){const m=new Map();for(const r of rows){if(!r.playerId||!r.name||!r.team)continue;const k=norm(r.name),id=JSON.stringify([String(r.playerId),r.team]);const v=m.get(k)??new Map();const old=v.get(id),p=typeof r.position==="string"&&r.position.trim()?r.position:null;const position=old?.positionConflict||old?.position&&p&&old.position!==p?null:old?.position??p;v.set(id,{...r,playerId:String(r.playerId),position,positionConflict:!!(old?.positionConflict||old?.position&&p&&old.position!==p)});m.set(k,v);}return [...m.values()].filter(x=>x.size===1).map(x=>{const {positionConflict,...row}=[...x.values()][0];return row;});}
 function nbaHistoryIndex(root,at){
  const m=new Map();for(const d of archive(root,"NBA"))if(d.source==="nba.com official game box score"&&d.officialFinalClockVerified===true&&dt(d.capturedAt)<=dt(at)&&/^[a-f0-9]{64}$/.test(d.sourceResponseSha256??"")&&String(d.gameId).padStart(10,"0").startsWith("002"))for(const p of d.rows??[])if(p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true){
   const k=JSON.stringify([norm(p.player),code("NBA",p.team)]),a=m.get(k)??new Map(),g=a.get(String(p.playerId))??new Set();g.add(d.gameId);a.set(String(p.playerId),g);m.set(k,a);
  }return m;
 }
-async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().toISOString()}={}){
+async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().toISOString(),discover=false}={}){
  const result={events:[],requests:0,failures:0,sourceProofs:[],failureKinds:{},byStage:{}},cache=new Map(),MAX=100,denied=new Set();
  const tally=(key)=>result.byStage[key]=(result.byStage[key]??0)+1;
  async function get(url){if(cache.has(url))return cache.get(url);const host=new URL(url).hostname;if(result.requests>=MAX||denied.has(host))return null;result.requests++;let out=null;try{const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{accept:"application/json"}});if(!r.ok){if([401,403,429].includes(r.status))denied.add(host);throw Error("http_"+r.status);}const b=Buffer.from(await r.arrayBuffer());if(b.length>20e6)throw Error("size");out={data:JSON.parse(b),at:clock(),sha256:sha(b),url};result.sourceProofs.push({at:out.at,sha256:out.sha256,url});}catch(e){result.failures++;const k=host+":"+(/^http_\d+$/.test(e.message)?e.message:e.name==="TimeoutError"?"timeout":"transport_or_schema");result.failureKinds[k]=(result.failureKinds[k]??0)+1;}cache.set(url,out);return out;}
- const now=clock(),future=documents.filter(d=>dt(d.event.commence_time)>dt(now)+900000);
- const schedule=future.some(d=>d.sport==="NBA")?await get("https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json"):null;
+ const now=clock(),future=documents.filter(d=>dt(d.event.commence_time)>dt(now)+900000),enabled=s=>discover||future.some(d=>d.sport===s);
+ const schedule=enabled("NBA")?await get("https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json"):null;
  const nbaGames=officialNBA(schedule?.data).map(g=>({...g,proof:schedule.sha256}));
  const eastern=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
- const days=[...new Set(future.flatMap(d=>[new Date(dt(d.event.commence_time)).toISOString().slice(0,10),eastern.format(new Date(dt(d.event.commence_time)))]))];
+ const days=discover?[...new Set(Array.from({length:8},(_,i)=>eastern.format(new Date(dt(now)+i*86400000))))]:[...new Set(future.flatMap(d=>[new Date(dt(d.event.commence_time)).toISOString().slice(0,10),eastern.format(new Date(dt(d.event.commence_time)))]))];
  const nhlGames=new Map(),espn=new Map();
  // Reuse only digest-verified independent official NHL native-fact packets. Their historic directory name is not source authority.
  const nhlArchived=[];const dir=path.join(root,"research/pickfinder-public-identity-v1/native-facts");
  try{for(const file of fs.readdirSync(dir)){if(!/^[a-f0-9]{64}\.json$/.test(file))continue;const bytes=fs.readFileSync(path.join(dir,file));if(sha(bytes)!==file.slice(0,64))continue;const d=JSON.parse(bytes);if(d.kind!=="independent_public_sport_identity_facts_v1"||d.source!=="nhl:official"||d.sport!=="nhl"||!(dt(d.observedAt)<=dt(now)&&dt(now)-dt(d.observedAt)<=7*86400000))continue;for(const g of d.events??[])if(g.namespace==="nhl:official"&&g.status==="pre"&&!g.completed&&dt(g.startAt)>dt(now)+900000&&d.proofs?.some(p=>p.url?.startsWith("https://api-web.nhle.com/v1/schedule/")&&/^[a-f0-9]{64}$/.test(p.digest)&&dt(p.observedAt)<=dt(d.observedAt)))nhlArchived.push({g,d,digest:sha(bytes)});}}catch{tally("nhl_archive_unavailable");}
  for(const day of days){
-  if(future.some(d=>d.sport==="NHL")){const q=await get("https://api-web.nhle.com/v1/schedule/"+day);if(q)try{for(const g of nhlEvents(q.data))if(g.status==="pre"&&!g.completed)nhlGames.set(g.eventId,{g,proof:q});}catch{}}
-  for(const [s,league] of [["NBA","basketball/nba"],["NFL","football/nfl"],["NHL","hockey/nhl"]])if(future.some(d=>d.sport===s)){const q=await get("https://site.api.espn.com/apis/site/v2/sports/"+league+"/scoreboard?dates="+day.replace(/-/g,"")+"&limit=100");if(q)try{for(const g of espnEvents(q.data,s.toLowerCase()))if(g.status==="pre"&&!g.completed)espn.set(s+":"+g.eventId,{g,proof:q});}catch{}}
+  if(enabled("NHL")&&(!discover||day<=eastern.format(new Date(dt(now)+2*86400000)))){const q=await get("https://api-web.nhle.com/v1/schedule/"+day);if(q)try{for(const g of nhlEvents(q.data))if(g.status==="pre"&&!g.completed)nhlGames.set(g.eventId,{g,proof:q});}catch{}}
+  for(const [s,league] of [["NBA","basketball/nba"],["NFL","football/nfl"],["NHL","hockey/nhl"]])if(enabled(s)&&(!discover||s==="NFL"||day<=eastern.format(new Date(dt(now)+2*86400000)))){const q=await get("https://site.api.espn.com/apis/site/v2/sports/"+league+"/scoreboard?dates="+day.replace(/-/g,"")+"&limit=100");if(q)try{for(const g of espnEvents(q.data,s.toLowerCase()))if(g.status==="pre"&&!g.completed)espn.set(s+":"+g.eventId,{g,proof:q});}catch{}}
  }
- if(!nbaGames.length&&!denied.has("www.nba.com")&&future.some(d=>d.sport==="NBA")){
+ if(!nbaGames.length&&!denied.has("www.nba.com")&&enabled("NBA")){
   const day=eastern.format(new Date(dt(now)));try{const source=await require("./nba-official-preview-schedule.cjs").collect(day,now,client,clock);for(const g of source.games)nbaGames.push({id:String(g.gameId),startAt:g.startAt,teams:[{abbr:g.home,homeAway:"home"},{abbr:g.away,homeAway:"away"}],proof:g.sourceResponseSha256});tally("nba_preview_games_"+source.games.length);}catch{tally("nba_preview_unavailable");}
  }
- const year=new Date(dt(now)).getUTCFullYear();let nflDoc=null,nflDigest=null;try{const p=readDocs(root,[year],{allowMissing:true,notAfter:now}).at(-1);nflDoc=p?.doc??null;nflDigest=p?.digest??null;}catch{}
+ const year=new Date(dt(now)).getUTCFullYear()-(new Date(dt(now)).getUTCMonth()<2?1:0),nhlYear=new Date(dt(now)).getUTCFullYear()-(new Date(dt(now)).getUTCMonth()<7?1:0);let nflDoc=null,nflDigest=null;try{const p=readDocs(root,[year],{allowMissing:true,notAfter:now}).at(-1);nflDoc=p?.doc??null;nflDigest=p?.digest??null;}catch{}
  let nbaIdx=new Map();try{nbaIdx=nbaHistoryIndex(root,now);}catch{result.failures++;}
- const relevant=(s,g)=>future.some(d=>d.sport===s&&close(d.event.commence_time,g.startAt)&&clubs(s,g.teams).some(t=>t.homeAway==="home"&&t.aliases.some(a=>norm(a)===norm(d.event.home_team)))&&clubs(s,g.teams).some(t=>t.homeAway==="away"&&t.aliases.some(a=>norm(a)===norm(d.event.away_team))));
+ const relevant=(s,g)=>discover?dt(g.startAt)>dt(now)+900000&&dt(g.startAt)<=dt(now)+(s==="NFL"?7*24:36)*3600000:future.some(d=>d.sport===s&&close(d.event.commence_time,g.startAt)&&clubs(s,g.teams).some(t=>t.homeAway==="home"&&t.aliases.some(a=>norm(a)===norm(d.event.home_team)))&&clubs(s,g.teams).some(t=>t.homeAway==="away"&&t.aliases.some(a=>norm(a)===norm(d.event.away_team))));
  async function roster(s,g,week=null){
   const rows=[],proofs=[];
   for(const t of g.teams){
-   const league=s==="NBA"?"basketball/nba":"football/nfl",url=s==="NHL"?"https://api-web.nhle.com/v1/roster/"+t.abbr+"/"+year+(year+1):"https://site.api.espn.com/apis/site/v2/sports/"+league+"/teams/"+t.id+"/roster";
+   const league=s==="NBA"?"basketball/nba":"football/nfl",url=s==="NHL"?"https://api-web.nhle.com/v1/roster/"+t.abbr+"/"+nhlYear+(nhlYear+1):"https://site.api.espn.com/apis/site/v2/sports/"+league+"/teams/"+t.id+"/roster";
    const q=await get(url);if(!q)continue;let rr;try{rr=s==="NHL"?nhlRoster(q.data,t):espnRoster(q.data,t);}catch{continue;}
    proofs.push(q.sha256);
    for(const p of rr){const team=code(s,p.team);let playerId=p.playerId;
@@ -67,7 +67,7 @@ async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().to
   return {rows:uniqueRoster(rows),proofs};
  }
  for(const {g,proof} of nhlGames.values())if(relevant("NHL",g)){tally("nhl_schedule_matches");
-  const r=await roster("NHL",g),at=clock();if(r.rows.length&&dt(at)<dt(g.startAt)-900000)result.events.push({sport:"NHL",eventId:g.eventId,startAt:g.startAt,observedAt:at,teams:clubs("NHL",g.teams),roster:r.rows,identityProofs:[proof.sha256,...r.proofs]});
+  const r=await roster("NHL",g),at=clock();if(r.rows.length&&r.proofs.length===2&&dt(at)<dt(g.startAt)-900000)result.events.push({sport:"NHL",eventId:g.eventId,startAt:g.startAt,observedAt:at,teams:clubs("NHL",g.teams),roster:r.rows,identityProofs:[proof.sha256,...r.proofs]});
  }
  for(const [k,{g,proof}] of espn){
   const s=k.split(":")[0];if(s==="NHL"||!relevant(s,g))continue;const pair=gamePair(s,g);let id,extra=[],week=null;tally(s.toLowerCase()+"_espn_schedule_matches");

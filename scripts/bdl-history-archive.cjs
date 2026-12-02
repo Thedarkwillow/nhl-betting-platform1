@@ -5,6 +5,9 @@ const {setTimeout:pause}=require("node:timers/promises");
 const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
 const sha=b=>createHash("sha256").update(b).digest("hex"),BASE="morning/bdl-history/v1",seasons=[2026,2025,2024,2023];
 const OWNER_TRIAL_STOP=Date.parse("2026-12-07T08:00:00Z"),DAY=86400000;
+const HOLD=BASE+"/owner-trial-dec2026-hold.json";
+const pacificHour=x=>Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hourCycle:"h23"}).format(x));
+const protectedWindow=x=>{const h=pacificHour(x);return h>=5&&h<=10;};
 const int=x=>Number.isSafeInteger(x)&&x>0;
 const pageKey=(p,i)=>BASE+"/"+p.id+"/page-"+String(i).padStart(5,"0")+".json";
 function partition(kind,season,ids=[],type=null){
@@ -73,11 +76,12 @@ function accountEvidence(d,clock,{ownerTrialWindow=false}={}){
 async function readTrial(key,request,clock,ownerTrialWindow){
  return accountEvidence(await request(new URL("https://api.balldontlie.io/account/v1/subscriptions"),true),clock,{ownerTrialWindow});
 }
-async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRequests=8,ownerTrialWindow=false,partitions=seasons.map(y=>partition("games",y))}){
+async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRequests=8,ownerTrialWindow=false,protectMorning=false,partitions=seasons.map(y=>partition("games",y))}){
  if(!key)throw Error("missing_secret");if(!Number.isInteger(maxRequests)||maxRequests<2||maxRequests>80)throw Error("request_cap");
  let requests=0,trial=null,accountDiagnostic=null;const results=[];
  const request=async(u,bearer=false)=>{if(requests>=maxRequests)throw Error("request_cap");
   if(requests)await wait(16000);if((ownerTrialWindow&&clock()+20000>=OWNER_TRIAL_STOP)||(trial&&clock()+20000>=Date.parse(trial.stopAt)))throw Error("trial_deadline");
+  if(protectMorning&&(protectedWindow(clock())||protectedWindow(clock()+20000)))throw Error("protected_morning_window");
   requests++;const resp=await client(u,{headers:{Authorization:bearer?"Bearer "+key:key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
   if(!resp.ok)throw Error("source_http_"+resp.status);
   if(Number(resp.headers.get("content-length"))>4000000)throw Error("page_size");
@@ -103,7 +107,7 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
    if(requests>=maxRequests)break;
   }
   return summary("archive_checkpoint_verified");
- }catch(e){return summary(/^(source_http_\d+|trial_deadline|r2_[a-z_]+|request_cap|archive_[a-z_]+|page_[a-z_]+|cursor_[a-z_]+|duplicate_across_pages|immutable_readback_mismatch|game_scope_mismatch|season_mismatch|shot_scope|row_id)$/.test(e.message)?e.message:"archive_collection_stopped");}
+ }catch(e){return summary(/^(source_http_\d+|trial_deadline|protected_morning_window|r2_[a-z_]+|request_cap|archive_[a-z_]+|page_[a-z_]+|cursor_[a-z_]+|duplicate_across_pages|immutable_readback_mismatch|game_scope_mismatch|season_mismatch|shot_scope|row_id)$/.test(e.message)?e.message:"archive_collection_stopped");}
 }
 async function plan(archive){
  const out=[];
@@ -118,8 +122,22 @@ async function plan(archive){
   }
  }
  // Finish schedules first, then collect complete game-scoped batches.
- const priority={games:0,shots:1,defense:2,tracking:3,shooting:4,matchups:5,lineups:6,lineupstats:7,advanced:8,stats:9};
+ const priority={games:0,stats:1,advanced:2,defense:3,shots:4,matchups:5,shooting:6,tracking:7,lineups:8,lineupstats:9};
  return out.sort((a,b)=>priority[a.kind]-priority[b.kind]);
 }
-if(require.main===module)(async()=>{const a=archiveFrom(process.env),parts=await plan(a);const r=await collect({key:process.env.BALLDONTLIE,archive:a,partitions:parts,maxRequests:8,ownerTrialWindow:true});console.log(JSON.stringify(r));if(r.status!=="archive_checkpoint_verified")process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
-module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons};
+async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetch,wait=pause,maxRequests=scheduled?60:8}){
+ if(clock()+20000>=OWNER_TRIAL_STOP)return {status:"trial_deadline",requests:0};
+ if(protectedWindow(clock())||protectedWindow(clock()+20000))return {status:"protected_morning_window",requests:0};
+ if(await archive.read(HOLD,{missingOk:true}))return {status:"prior_collection_hold",requests:0};
+ if(scheduled){const p=partition("games",2026),b=await archive.read(pageKey(p,0),{missingOk:true});
+  if(!b||decode(p,b,0,null,null).e.rows===0)return {status:"pilot_readback_required",requests:0};
+ }
+ const parts=await plan(archive);
+ const r=await collect({key,archive,client,wait,clock,partitions:parts,maxRequests,ownerTrialWindow:true,protectMorning:true});
+ if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window"].includes(r.status)){
+  await immutable(archive,HOLD,Buffer.from(JSON.stringify({kind:"bdl_trial_hold_v1",status:r.status,observedAt:new Date(clock()).toISOString()})+"\n"));
+ }
+ return r;
+}
+if(require.main===module)(async()=>{const r=await runWindow({archive:archiveFrom(process.env),key:process.env.BALLDONTLIE,scheduled:process.env.BDL_SCHEDULED==="true"});console.log(JSON.stringify(r));if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window","pilot_readback_required","prior_collection_hold"].includes(r.status))process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
+module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons,runWindow,protectedWindow};

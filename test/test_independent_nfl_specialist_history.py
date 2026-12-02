@@ -12,4 +12,21 @@ class TestSpecialist(unittest.TestCase):
         rows,rejected,bad=m.derive(plays,doc);self.assertEqual(len(rows),2);self.assertEqual({r["value"] for r in rows},{12})
         self.assertEqual(m.derive(plays[:1],doc)[0],[])
         self.assertEqual(m.derive(plays+plays[:1],doc)[0],[])
+    def test_q1_separate_and_reconciled(self):
+        game="2026_01_BUF_NYJ";pid="00-0000001"
+        doc={"games":[{"gameId":game,"completedScoreObserved":True,"home":"BUF","away":"NYJ","startAt":"2026-09-09T00:00:00Z"}],"playerRows":[{"gameId":game,"playerId":pid,"team":"BUF","opponent":"NYJ","stats":{"carries":2,"rushing_yards":20}}]}
+        p={"game_id":game,"season_type":"REG","play_type":"run","two_point_attempt":0,"rush_attempt":1,"rusher_player_id":pid,"posteam":"BUF"}
+        plays=[dict(p,play_id=1,qtr=1,rushing_yards=8),dict(p,play_id=2,qtr=2,rushing_yards=12)]
+        rows,_,_=m.derive(plays,doc)
+        self.assertEqual({r["market"]:r["value"] for r in rows},{"rush_longest":12,"rushing_yards_q1":8})
+        self.assertEqual(m.derive(plays[:1],doc)[0],[])
+        self.assertEqual(len(m.derive([plays[0],dict(plays[1],qtr=None)],doc)[0]),1)
+    def test_defense_requires_reconciled_positive_action(self):
+        g="2026_01_BUF_NYJ";pid="00-0000001"
+        doc={"season":2026,"games":[{"gameId":g,"week":1,"completedScoreObserved":True,"home":"BUF","away":"NYJ","startAt":"2026-09-09T00:00:00Z"}],"playerRows":[{"gameId":g,"playerId":pid,"team":"BUF","opponent":"NYJ"}]}
+        w={"season":2026,"season_type":"REG","week":1,"player_id":pid,"team":"BUF","opponent_team":"NYJ","def_tackles_solo":1,"def_interceptions":0}
+        play={"game_id":g,"play_id":1,"season_type":"REG","two_point_attempt":0,"defteam":"BUF","solo_tackle":1,"solo_tackle_1_player_id":pid}
+        r,c=m.derive_defense([play],[w],doc);self.assertEqual({x["market"]:x["value"] for x in r},{"solo_tackles":1,"defensive_interceptions":0})
+        self.assertEqual(m.derive_defense([play],[dict(w,def_tackles_solo=2)],doc)[0],[])
+        self.assertEqual(m.derive_defense([], [w],doc)[0],[])
 if __name__=="__main__":unittest.main()

@@ -6,6 +6,7 @@ on:
       - 'scripts/dfs-history-model-validation.cjs'
       - 'scripts/independent-traditional-history-recovery.cjs'
       - 'scripts/independent-nfl-specialist-history.py'
+      - 'scripts/independent-nba-quarter-history.cjs'
       - 'scripts/odds-dfs-model-input.cjs'
       - 'test/dfs-history-model-validation.test.cjs'
       - 'test/test_independent_nfl_specialist_history.py'
@@ -86,11 +87,17 @@ jobs:
         run: |
           python -m pip install 'nflreadpy>=0.1,<2'
           python scripts/independent-nfl-specialist-history.py
+      - name: Recover official NBA quarter gamebooks
+        if: steps.gate.outputs.eligible == 'true'
+        continue-on-error: true
+        run: |
+          command -v pdftotext || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
+          node scripts/independent-nba-quarter-history.cjs
       - name: Publish append-only attributed native historical facts
         if: steps.gate.outputs.eligible == 'true'
         run: |
           set -euo pipefail
-          for d in research/pickfinder-public-validation-v1/nba-final-history research/pickfinder-public-identity-v1/nhl-final-stat-facts research/independent-traditional-history/day-receipts research/pickfinder-public-nfl-v1/season research/independent-nfl-specialist-v1; do
+          for d in research/pickfinder-public-validation-v1/nba-final-history research/pickfinder-public-identity-v1/nhl-final-stat-facts research/independent-traditional-history/day-receipts research/independent-traditional-history/nba-periods research/pickfinder-public-nfl-v1/season research/independent-nfl-specialist-v1; do
             if test -d "$d"; then git add -f "$d"; fi
           done
           git diff --cached --quiet && exit 0

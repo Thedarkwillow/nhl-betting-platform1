@@ -1,0 +1,40 @@
+name: Replay verified December 2 manual boards without provider calls
+on:
+  pull_request:
+    paths: ['scripts/manual-board-model-replay-dec02.cjs','test/manual-board-model-replay-dec02.test.cjs','.github/workflows/manual-board-model-replay-dec02.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/manual-board-model-replay-dec02.cjs','test/manual-board-model-replay-dec02.test.cjs','.github/workflows/manual-board-model-replay-dec02.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manual-board-replay-dec02-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/manual-board-model-replay-dec02.test.cjs test/morning-paper-calibration.test.cjs test/morning-board-identity-join.test.cjs
+      - name: Read verified manual archive and run retrospective model only
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/manual-board-model-replay-dec02.cjs 2>&1 | tee "$RUNNER_TEMP/manual-replay-counts.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: manual-replay-counts
+          path: ${{ runner.temp }}/manual-replay-counts.json
+          if-no-files-found: error

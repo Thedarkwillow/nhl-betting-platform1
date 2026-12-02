@@ -139,6 +139,14 @@ async function plan(archive){
  const priority={games:0,stats:1,advanced:2,defense:3,shots:4,matchups:5,shooting:6,tracking:7,lineups:8,lineupstats:9};
  return out.sort((a,b)=>priority[a.kind]-priority[b.kind]);
 }
+function interleaveNba(parts,now){
+ // Time-rotated class ordering prevents a large endpoint from monopolizing every batch.
+ const order=["stats","advanced","defense","shots","matchups","shooting","tracking","lineups","lineupstats"];
+ const rotation=Math.floor(now/1800000)%order.length;
+ const sequence=[...order.slice(rotation),...order.slice(0,rotation)];
+ const rank=new Map(sequence.map((x,i)=>[x,i]));
+ return [...parts].sort((a,b)=>(rank.get(a.kind)??-1)-(rank.get(b.kind)??-1));
+}
 async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetch,wait=pause,maxRequests=scheduled?60:8}){
  if(clock()+20000>=OWNER_TRIAL_STOP)return {status:"trial_deadline",requests:0};
  if(protectedWindow(clock())||protectedWindow(clock()+20000))return {status:"protected_morning_window",requests:0};
@@ -152,7 +160,11 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  // The first non-scheduled main run tests one request per lane; scheduled runs reserve most for NBA.
  const auxiliary=await aux.plan(archive,scan);
  const laneCaps=scheduled?{NBA:33,NHL:5,NFL:5,CS2:2,VALORANT:2,DOTA2:2,LOL:2,LAB:2,STORIES:2}:{NBA:1,NHL:1,NFL:1,CS2:0,VALORANT:0,DOTA2:0,LOL:0,LAB:1,STORIES:1};
- const parts=[...nba,...lanes.flatMap(x=>x.pending),...auxiliary.pending];
+ // Reserve a slice for each major NBA data class once schedules are discovered.
+ // A complete partition costs no API calls. The shared NBA lane still enforces its total cap.
+ const pendingSchedules=nba.filter(p=>p.kind==="games");
+ const orderedNba=pendingSchedules.length?nba:interleaveNba(nba,clock());
+ const parts=[...orderedNba,...lanes.flatMap(x=>x.pending),...auxiliary.pending];
  const r=await collect({key,archive,client,wait,clock,partitions:parts,maxRequests,ownerTrialWindow:true,protectMorning:true,laneCaps,labResearch:true});
  r.coverageBeforeRun=lanes.map(x=>x.coverage);
  r.fullCoverageVerified=false;
@@ -162,4 +174,4 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  return r;
 }
 if(require.main===module)(async()=>{const r=await runWindow({archive:archiveFrom(process.env),key:process.env.BALLDONTLIE,scheduled:process.env.BDL_SCHEDULED==="true"});console.log(JSON.stringify(r));if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window","pilot_readback_required","prior_collection_hold"].includes(r.status))process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
-module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons,runWindow,protectedWindow};
+module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons,runWindow,protectedWindow,interleaveNba};

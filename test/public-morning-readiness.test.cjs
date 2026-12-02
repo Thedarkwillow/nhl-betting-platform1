@@ -38,3 +38,5 @@ test("fresh metadata cannot qualify actual capture",()=>{
  assert.equal(s.ready,false);assert.equal(s.sportStatus.NHL.status,"fresh_nonempty_metadata");assert.equal(s.originalOffersArchived,0);
  assert.ok(s.blockers.includes("november_metered_lock"));
 });
+
+test("credit-mode PrizePicks reports actual balance but cannot authorize automatic consumption",()=>{const result={platform:"PrizePicks",status:"authenticated_independent_metadata",chargedCredits:0,quota:{remainingRequests:100,remainingCredits:100,usageUnit:"credits",resetAt:"2027-01-01T00:00:00Z"},traditionalSportRows:[]};const at=Date.parse("2026-12-02T14:09:00Z");const [s]=boardReadiness([result],at);assert.equal(s.quotaVerified,true);assert.equal(s.quotaUnit,"credits");assert.equal(s.remaining,100);assert.equal(s.ready,false);assert.ok(s.blockers.includes("credit_mode_automatic_capture_not_authorized"));assert.equal(require("../scripts/capture-public-morning-boards.cjs").allocate(result,new Date(at).toISOString()).status,"credit_mode_automatic_capture_not_authorized");});

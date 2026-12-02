@@ -18,6 +18,7 @@ function allocate(input,at){
  const units=pp?["request","requests"]:["credit","credits"];
  const now=date(at);
  if(now<RESET)return {status:"awaiting_approved_post_reset_usage"};
+ if(pp&&["credit","credits"].includes(input.quota?.usageUnit))return {status:"credit_mode_automatic_capture_not_authorized"};
  if(input.status!=="authenticated_independent_metadata"||![0,null].includes(input.chargedCredits)||
     !units.includes(input.quota?.usageUnit)||!Number.isSafeInteger(balance)||!(reset>now))return {status:"unverified_fresh_quota"};
  if(balance<=reserve)return {status:"protected_reserve"};

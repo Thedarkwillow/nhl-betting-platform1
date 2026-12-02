@@ -8,7 +8,9 @@ const OWNER_TRIAL_STOP=Date.parse("2026-12-07T08:00:00Z"),DAY=86400000;
 const HOLD=BASE+"/owner-trial-dec2026-hold.json";
 const pacificHour=x=>Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hourCycle:"h23"}).format(x));
 const protectedWindow=x=>{const h=pacificHour(x);return h>=5&&h<=10;};
-const multi=require("../src/bdl-multisport-history.cjs");
+const multi=require("../src/bdl-multisport-history.cjs"),aux=require("../src/bdl-auxiliary-history.cjs");
+const rowList=(p,d)=>p.aux?aux.rows(p,d):d.data;
+const rowId=(p,x)=>p.aux?x.id:p.sport?multi.rowIdentity(p,x):x.id;
 const int=x=>Number.isSafeInteger(x)&&x>0;
 const pageKey=(p,i)=>BASE+"/"+p.id+"/page-"+String(i).padStart(5,"0")+".json";
 function partition(kind,season,ids=[],type=null){
@@ -22,6 +24,7 @@ function partition(kind,season,ids=[],type=null){
  return {kind,season,ids:sorted,type,id:[season,kind,type??"all",sorted.length?sha(JSON.stringify(sorted)).slice(0,24):"season"].join("/")};
 }
 function urlFor(p,cursor){
+ if(p.aux)return aux.route(p).url;
  if(p.sport)return multi.urlFor(p,cursor);
  const paths={games:"/nba/v1/games",shots:"/nba/v1/shot_charts",defense:"/nba/v1/stats/defense",matchups:"/nba/v1/matchups",stats:"/nba/v1/stats",tracking:"/nba/v1/stats/tracking",shooting:"/nba/v1/stats/shooting",lineupstats:"/nba/v1/lineup_stats",advanced:"/nba/v2/stats/advanced",lineups:"/nba/v1/lineups"};
  const u=new URL(paths[p.kind],"https://api.balldontlie.io");u.searchParams.set("per_page","100");
@@ -30,6 +33,7 @@ function urlFor(p,cursor){
  if(p.type)u.searchParams.set("type",p.type);if(p.kind==="advanced")u.searchParams.set("period","0");if(cursor!==null)u.searchParams.set("cursor",String(cursor));return u;
 }
 function validate(p,doc,cursor){
+ if(p.aux){if(cursor!==null)throw Error("cursor_invalid");aux.rows(p,doc);return null;}
  if(p.sport)return multi.validate(p,doc,cursor);
  if(!Array.isArray(doc.data)||doc.data.length>100||!doc.meta||typeof doc.meta!=="object")throw Error("page_schema");
  const next=doc.meta.next_cursor??null;
@@ -50,12 +54,12 @@ function decode(p,b,i,cursor,prior){
  const raw=gunzipSync(Buffer.from(e.gzipBase64,"base64"),{maxOutputLength:4000000});
  if(sha(raw)!==e.rawSha256)throw Error("archive_digest");
  const doc=JSON.parse(raw),next=validate(p,doc,cursor);
- if(next!==e.nextCursor||e.rows!==doc.data.length)throw Error("archive_metadata");return {doc,e,digest:sha(b)};
+ if(next!==e.nextCursor||e.rows!==rowList(p,doc).length)throw Error("archive_metadata");return {doc,e,digest:sha(b)};
 }
 async function scan(archive,p,{visit=()=>{}}={}){
  let cursor=null,prior=null,i=0,rows=0,ids=new Set(),cursors=new Set();
  while(i<20000){const b=await archive.read(pageKey(p,i),{missingOk:true});if(!b)return {cursor,prior,i,rows,complete:false,ids,cursors};
-  const q=decode(p,b,i,cursor,prior);for(const x of q.doc.data){const id=p.sport?multi.rowIdentity(p,x):x.id;if(ids.has(id))throw Error("duplicate_across_pages");ids.add(id);}
+  const q=decode(p,b,i,cursor,prior);for(const x of rowList(p,q.doc)){const id=rowId(p,x);if(ids.has(id))throw Error("duplicate_across_pages");ids.add(id);}
   await visit(q.doc,q.e,b);rows+=q.e.rows;prior=q.digest;cursor=q.e.nextCursor;i++;
   if(cursor===null)return {cursor,prior,i,rows,complete:true,ids,cursors};
   if(cursors.has(cursor))throw Error("cursor_cycle");cursors.add(cursor);
@@ -81,31 +85,36 @@ async function readTrial(key,request,clock,ownerTrialWindow){
 }
 async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRequests=8,ownerTrialWindow=false,protectMorning=false,laneCaps=null,partitions=seasons.map(y=>partition("games",y))}){
  if(!key)throw Error("missing_secret");if(!Number.isInteger(maxRequests)||maxRequests<2||maxRequests>80)throw Error("request_cap");
- let requests=0,trial=null,accountDiagnostic=null;const results=[],laneUsed={};
- const request=async(u,bearer=false)=>{if(requests>=maxRequests)throw Error("request_cap");
+ let requests=0,trial=null,accountDiagnostic=null;const results=[],laneUsed={},auxSkipped=[];
+ const request=async(u,bearer=false,rawResponse=false)=>{if(requests>=maxRequests)throw Error("request_cap");
   if(requests)await wait(16000);if((ownerTrialWindow&&clock()+20000>=OWNER_TRIAL_STOP)||(trial&&clock()+20000>=Date.parse(trial.stopAt)))throw Error("trial_deadline");
   if(protectMorning&&(protectedWindow(clock())||protectedWindow(clock()+20000)))throw Error("protected_morning_window");
   requests++;const resp=await client(u,{headers:{Authorization:bearer?"Bearer "+key:key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
   if(!resp.ok)throw Error("source_http_"+resp.status);
   if(Number(resp.headers.get("content-length"))>4000000)throw Error("page_size");
-  const raw=Buffer.from(await resp.arrayBuffer());if(raw.length>4000000)throw Error("page_size");return bearer?JSON.parse(raw):raw;
+  const raw=Buffer.from(await resp.arrayBuffer());if(raw.length>4000000)throw Error("page_size");return bearer&&!rawResponse?JSON.parse(raw):raw;
  };
- const summary=(status)=>({kind:"bdl_historical_archive_receipt_v1",status,requests,trial,accountDiagnostic,results,rawRowsPublished:0,modelApproved:false});
+ const summary=(status)=>({kind:"bdl_historical_archive_receipt_v1",status,requests,trial,accountDiagnostic,results,auxSkipped,rawRowsPublished:0,modelApproved:false});
  try{
   // Verify destination access before requesting provider data.
   await immutable(archive,BASE+"/destination-probe-v2.json",Buffer.from(JSON.stringify({kind:"bdl_archive_destination_fixture_v2",synthetic:true})+"\n"));
   const evidence=await readTrial(key,request,clock,ownerTrialWindow);trial=evidence.trial;accountDiagnostic=evidence.diagnostic;
   if(!trial||(!trial.cancelScheduled&&!trial.ownerTrialWindow))return summary("trial_or_cancellation_unverified");
   for(const p of partitions){
-   const lane=p.sport??"NBA";if(laneCaps&&(laneUsed[lane]??0)>=(laneCaps[lane]??0))continue;
+   const lane=p.aux?(p.kind==="lab_factors"?"LAB":"STORIES"):p.sport??"NBA";
+   const holdKey=BASE+"/aux-holds/"+p.id+".json";if(p.aux&&await archive.read(holdKey,{missingOk:true}))continue;if(laneCaps&&(laneUsed[lane]??0)>=(laneCaps[lane]??0))continue;
    const s=await scan(archive,p);const record={partition:p.id,previousPages:s.i,newPages:0,rows:s.rows,complete:s.complete,lastDigest:s.prior};results.push(record);
    if(s.complete)continue;
    while(requests<maxRequests&&(!laneCaps||(laneUsed[lane]??0)<(laneCaps[lane]??0))){
-    const raw=await request(urlFor(p,s.cursor));laneUsed[lane]=(laneUsed[lane]??0)+1;const doc=JSON.parse(raw),next=validate(p,doc,s.cursor);
-    for(const x of doc.data){const id=p.sport?multi.rowIdentity(p,x):x.id;if(s.ids.has(id))throw Error("duplicate_across_pages");s.ids.add(id);}
+    let raw,doc,next;
+    try{raw=await request(urlFor(p,s.cursor),p.aux&&aux.route(p).bearer,true);laneUsed[lane]=(laneUsed[lane]??0)+1;doc=JSON.parse(raw);next=validate(p,doc,s.cursor);}
+    catch(e){if(!p.aux||!["source_http_403","source_http_404","source_http_400","aux_schema"].includes(e.message))throw e;
+     laneUsed[lane]=(laneUsed[lane]??0)+1;
+     await immutable(archive,holdKey,Buffer.from(JSON.stringify({status:e.message,observedAt:new Date(clock()).toISOString()})+"\n"));auxSkipped.push({partition:p.id,status:e.message});break;}
+    for(const x of rowList(p,doc)){const id=rowId(p,x);if(s.ids.has(id))throw Error("duplicate_across_pages");s.ids.add(id);}
     if(next!==null&&s.cursors.has(next))throw Error("cursor_cycle");
-    const e={kind:"bdl_archive_page_v1",partition:p.id,index:s.i,cursor:s.cursor,nextCursor:next,previousDigest:s.prior,observedAt:new Date(clock()).toISOString(),rawSha256:sha(raw),rows:doc.data.length,gzipBase64:gzipSync(raw).toString("base64")};
-    const bytes=Buffer.from(JSON.stringify(e)+"\n");s.prior=await immutable(archive,pageKey(p,s.i),bytes);s.i++;s.cursor=next;record.newPages++;record.rows+=doc.data.length;record.lastDigest=s.prior;
+    const e={kind:"bdl_archive_page_v1",partition:p.id,index:s.i,cursor:s.cursor,nextCursor:next,previousDigest:s.prior,observedAt:new Date(clock()).toISOString(),rawSha256:sha(raw),rows:rowList(p,doc).length,gzipBase64:gzipSync(raw).toString("base64")};
+    const bytes=Buffer.from(JSON.stringify(e)+"\n");s.prior=await immutable(archive,pageKey(p,s.i),bytes);s.i++;s.cursor=next;record.newPages++;record.rows+=rowList(p,doc).length;record.lastDigest=s.prior;
     if(next===null){record.complete=true;break;}s.cursors.add(next);
    }
    if(requests>=maxRequests)break;
@@ -140,8 +149,9 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  const lanes=await Promise.all(["NHL","NFL",...multi.esports].map(sport=>multi.planSport(sport,(p,o)=>scan(archive,p,o))));
  // All lanes use ONE paced account/session, never concurrent provider calls.
  // The first non-scheduled main run tests one request per lane; scheduled runs reserve most for NBA.
- const laneCaps=scheduled?{NBA:39,NHL:5,NFL:5,CS2:2,VALORANT:2,DOTA2:2,LOL:2}:{NBA:1,NHL:1,NFL:1,CS2:1,VALORANT:1,DOTA2:1,LOL:1};
- const parts=[...nba,...lanes.flatMap(x=>x.pending)];
+ const auxiliary=await aux.plan(archive,scan);
+ const laneCaps=scheduled?{NBA:36,NHL:5,NFL:5,CS2:2,VALORANT:2,DOTA2:2,LOL:2,LAB:2,STORIES:2}:{NBA:1,NHL:1,NFL:1,CS2:1,VALORANT:1,DOTA2:0,LOL:0,LAB:1,STORIES:1};
+ const parts=[...nba,...lanes.flatMap(x=>x.pending),...auxiliary.pending];
  const r=await collect({key,archive,client,wait,clock,partitions:parts,maxRequests,ownerTrialWindow:true,protectMorning:true,laneCaps});
  r.coverageBeforeRun=lanes.map(x=>x.coverage);
  r.fullCoverageVerified=false;

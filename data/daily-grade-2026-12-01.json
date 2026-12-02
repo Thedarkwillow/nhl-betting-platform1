@@ -1,0 +1,148 @@
+{
+  "kind": "public_original_daily_grade_v1",
+  "slateDate": "2026-12-01",
+  "generatedAt": "2026-12-02T14:11:52.026Z",
+  "nhl": {
+    "status": "official_final_slate_graded",
+    "scheduledGames": 9,
+    "finalGames": 9,
+    "officialPlayerRows": 360,
+    "statsFetchedAt": "2026-12-02T13:58:46.762Z",
+    "ledgerBuiltAt": "2026-12-02T14:01:36.845Z",
+    "all": {
+      "registered": 299,
+      "correct": 170,
+      "incorrect": 127,
+      "push": 0,
+      "pending": 2,
+      "decided": 297,
+      "hitRate": 0.5723905723905723,
+      "alwaysHigher": 0.5218855218855218,
+      "alwaysLower": 0.4781144781144781,
+      "distinctGradedGames": 8
+    },
+    "byTier": {
+      "Standard": {
+        "registered": 96,
+        "correct": 52,
+        "incorrect": 44,
+        "push": 0,
+        "pending": 0,
+        "decided": 96,
+        "hitRate": 0.5416666666666666,
+        "alwaysHigher": 0.3854166666666667,
+        "alwaysLower": 0.6145833333333334,
+        "distinctGradedGames": 8
+      },
+      "Goblin": {
+        "registered": 164,
+        "correct": 103,
+        "incorrect": 60,
+        "push": 0,
+        "pending": 1,
+        "decided": 163,
+        "hitRate": 0.6319018404907976,
+        "alwaysHigher": 0.6319018404907976,
+        "alwaysLower": 0.36809815950920244,
+        "distinctGradedGames": 8
+      },
+      "Demon": {
+        "registered": 39,
+        "correct": 15,
+        "incorrect": 23,
+        "push": 0,
+        "pending": 1,
+        "decided": 38,
+        "hitRate": 0.39473684210526316,
+        "alwaysHigher": 0.39473684210526316,
+        "alwaysLower": 0.6052631578947368,
+        "distinctGradedGames": 8
+      }
+    },
+    "standardByMarket": {
+      "assists": {
+        "registered": 13,
+        "correct": 6,
+        "incorrect": 7,
+        "push": 0,
+        "pending": 0,
+        "decided": 13,
+        "hitRate": 0.46153846153846156,
+        "alwaysHigher": 0.23076923076923078,
+        "alwaysLower": 0.7692307692307693,
+        "distinctGradedGames": 8
+      },
+      "blockedShots": {
+        "registered": 3,
+        "correct": 2,
+        "incorrect": 1,
+        "push": 0,
+        "pending": 0,
+        "decided": 3,
+        "hitRate": 0.6666666666666666,
+        "alwaysHigher": 0.3333333333333333,
+        "alwaysLower": 0.6666666666666666,
+        "distinctGradedGames": 3
+      },
+      "goals": {
+        "registered": 1,
+        "correct": 1,
+        "incorrect": 0,
+        "push": 0,
+        "pending": 0,
+        "decided": 1,
+        "hitRate": 1,
+        "alwaysHigher": 1,
+        "alwaysLower": 0,
+        "distinctGradedGames": 1
+      },
+      "points": {
+        "registered": 31,
+        "correct": 14,
+        "incorrect": 17,
+        "push": 0,
+        "pending": 0,
+        "decided": 31,
+        "hitRate": 0.45161290322580644,
+        "alwaysHigher": 0.5483870967741935,
+        "alwaysLower": 0.45161290322580644,
+        "distinctGradedGames": 8
+      },
+      "shotsOnGoal": {
+        "registered": 48,
+        "correct": 29,
+        "incorrect": 19,
+        "push": 0,
+        "pending": 0,
+        "decided": 48,
+        "hitRate": 0.6041666666666666,
+        "alwaysHigher": 0.3125,
+        "alwaysLower": 0.6875,
+        "distinctGradedGames": 8
+      }
+    },
+    "gamesWithOriginalSelections": 8,
+    "officialBoxscoreAppearanceAudit": {
+      "originallyPending": 2,
+      "absentFromOfficialFinalPlayerRows": 2,
+      "playerPresentButMarketUnresolved": 0,
+      "source": "Same-game NHL final official player ID, never same-name guess",
+      "confirmedDnp": 0,
+      "confirmedPlatformVoids": 0,
+      "automaticGradeChanges": 0,
+      "playerIdentityExposed": false,
+      "originalSelectionsImmutable": true,
+      "absentRowNotProofOfPlatformVoid": true,
+      "requiresIndependentRosterAndSettlementProof": true
+    }
+  },
+  "nfl": {
+    "status": "no_games_on_archived_schedule",
+    "scheduledGames": 0,
+    "finalGames": 0
+  },
+  "platformSettlementVerified": false,
+  "payoutROI": null,
+  "modelPromoted": false,
+  "rawPropRowsExposed": 0
+}

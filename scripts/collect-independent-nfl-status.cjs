@@ -29,7 +29,7 @@ function targets(events,at){
  for(const e of events){
   const m=/^(20\d{2})_(\d{2})_[A-Z]{2,4}_[A-Z]{2,4}$/.exec(e.eventId??"");
   if(e.sport!=="NFL"||!m||+m[2]<1||+m[2]>18||e.teams?.length!==2||!Array.isArray(e.roster)||
-   !(dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000&&dt(e.startAt)<=dt(at)+36*3600000))continue;
+   !(dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000&&dt(e.startAt)<=dt(at)+72*3600000))continue;
   const k=m[1]+"-"+m[2],row=group.get(k)??{year:+m[1],week:+m[2],games:[]};row.games.push(e);group.set(k,row);
  }
  return [...group.values()].slice(0,2);

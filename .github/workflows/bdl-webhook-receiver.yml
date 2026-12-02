@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths: ['scheduler/bdl-webhook-receiver/**','scripts/bdl-deploy-webhook.cjs','.github/workflows/bdl-webhook-receiver.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '23 1,19 2-7 12 *'
 permissions:
   contents: read
 concurrency:

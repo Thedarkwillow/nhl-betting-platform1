@@ -15,7 +15,7 @@ function build(kind,{sport,season,date,gameId,matchId,mapId,cursor=null}={}){
  else if(esports[sport]&&kind==="maps"&&id(matchId)){path="/"+esports[sport]+"/v1/match_maps";params.set("match_id",String(matchId));}
  else if(esports[sport]&&kind==="map_stats"&&id(mapId)){path="/"+esports[sport]+"/v1/player_match_map_stats";params.set("match_map_id",String(mapId));}
  else if(kind==="stories_games"&&["NBA","NHL","NFL","MLB","WNBA"].includes(sport)&&day(date)){path="/stories/"+sport.toLowerCase()+"/games";params.set("date",date);params.set("timezone","America/Los_Angeles");auth="bearer";paged=false;}
- else if(kind==="lab_factors"&&["NBA","NHL","NFL","MLB"].includes(sport)){path="/lab/v1/factors";params.set("sport",sport.toLowerCase());auth="bearer";paged=false;}
+ else if(kind==="lab_factors"&&["NBA","NHL","NFL","MLB"].includes(sport)){path="/lab/v1/factors";params.set("sport",sport.toLowerCase());auth="key";paged=false;}
  else if(["nba_opening_props","nba_current_props"].includes(kind)&&sport==="NBA"&&id(gameId)){path="/nba/v2/odds/player_props"+(kind==="nba_opening_props"?"/opening":"");params.set("game_id",String(gameId));paged=false;}
  else throw Error("unsupported_scope");
  if(cursor!==null&&(!paged||!id(cursor)))throw Error("invalid_cursor");

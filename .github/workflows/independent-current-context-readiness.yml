@@ -1,11 +1,18 @@
 name: Independent traditional context readiness
 on:
   pull_request:
-    paths: ['scripts/independent-current-context-readiness.cjs','test/independent-current-context-readiness.test.cjs','.github/workflows/independent-current-context-readiness.yml']
+    paths: ['scripts/current-independent-identity.cjs','scripts/odds-dfs-independent-identity.cjs','test/current-independent-identity.test.cjs','scripts/independent-current-context-readiness.cjs','test/independent-current-context-readiness.test.cjs','.github/workflows/independent-current-context-readiness.yml']
   push:
     branches: [main]
     paths: ['.github/workflows/independent-current-context-readiness.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '20 4 * * *'
+      timezone: America/Los_Angeles
+    - cron: '20 11 * * *'
+      timezone: America/Los_Angeles
+    - cron: '20 15 * * *'
+      timezone: America/Los_Angeles
 permissions:
   contents: read
 concurrency:
@@ -22,10 +29,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/independent-current-context-readiness.test.cjs test/dfs-history-model-validation.test.cjs test/nba-shot-zone-paper.test.cjs test/morning-team-matchup-paper.test.cjs test/independent-nhl-preview.test.cjs
+      - run: node --test test/independent-current-context-readiness.test.cjs test/dfs-history-model-validation.test.cjs test/nba-shot-zone-paper.test.cjs test/morning-team-matchup-paper.test.cjs test/independent-nhl-preview.test.cjs test/current-independent-identity.test.cjs
       - name: Read existing context and recover missing free-source packets
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:
+          GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}

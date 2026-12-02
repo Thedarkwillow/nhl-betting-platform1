@@ -83,3 +83,17 @@ test("supplemental shot receipts are immutable and as-of guarded",async()=>{
  await persist(mem,{...p,games:p.games.slice(8)},()=>seen,"midday");
  a.equal((await readPackets(mem,at)).length,2);a.equal((await persist(mem,p,()=>seen,"midday")).status,"existing_shot_packet_no_overwrite");a.equal((await readPackets(mem,"2026-11-29T15:00:00Z")).length,0);
 });
+
+test("shot recovery prioritizes current team gaps, reserves league reference and retains older receipts",async()=>{
+ const {prioritize}=require("../scripts/nba-shot-zone-paper.cjs");
+ const t="2026-12-02T01:00:00Z",make=(i,home,away)=>({id:"00226"+String(i).padStart(5,"0"),home,away,doc:{startAt:"2026-11-28T20:00:00Z"}});
+ const current=[{sport:"NBA",observedAt:t,startAt:"2026-12-02T03:00:00Z",teams:[{code:"ORL"},{code:"WAS"}]}];
+ const targets=[...Array.from({length:10},(_,i)=>make(i+50,"LAL","CHI")),...Array.from({length:10},(_,i)=>make(i+100,"ORL","WAS"))];
+ const out=prioritize(targets,[],current,t);
+ a.equal(out.length,8);a.equal(out.slice(0,7).every(x=>x.home==="ORL"),true);a.equal(out[7].home,"LAL");
+ const p=packet(),m=new Map(),mem={read:async k=>m.get(k)??null,putIfAbsent:async(k,v)=>!m.has(k)&&!!m.set(k,v)};
+ await persist(mem,p,()=>seen);
+ a.equal((await readPackets(mem,"2026-12-10T00:00:00Z")).length,1);
+ const d={},fn=prepare([],at,d);a.equal(fn({sport:"NBA",period:"full_game",market:"points",team:"ORL",opponent:"WAS",eventId:"1",playerId:"111",startAt:tip,line:20.5}),null);
+ a.equal(d.insufficient_player_games,1);
+});

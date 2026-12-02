@@ -56,7 +56,7 @@ async function run(a,{clock=now,sourceRead=source,events=null,decode=parse,slot=
  const at=clock(),{date}=dayClock(dt(at)),base="morning/nfl-official-availability-v1/"+date+"/"+slot;
  if(await a.read(base+"/receipt.json",{missingOk:true}))return {status:"already_archived",paidRequests:0};
  let groups=targets(events?events(at):build(ROOT,at).events,at);let identityFallback=false;
- if(!groups.length&&!events){try{groups=targets(await require("./collect-independent-nhl-preview.cjs").pinnedEvents(a,at),at);identityFallback=groups.length>0;}catch{}}
+ if(!events){try{const fresh=await require("./current-independent-identity.cjs").read(a,at),fallback=await require("./collect-independent-nhl-preview.cjs").pinnedEvents(a,at);const current=require("./current-independent-identity.cjs").current([...fallback,...fresh.events],at);const more=targets(current,at);if(more.length){groups=more;identityFallback=true;}}catch{}}
  const sources=[],rows=[];let calls=0;
  for(const q of groups){
   const r=q.games.flatMap(g=>g.roster).map(p=>({week:q.week,season:q.year,gsis_id:p.playerId,team:p.team,full_name:p.name}));

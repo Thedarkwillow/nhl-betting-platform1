@@ -1,10 +1,10 @@
 name: Independent traditional context readiness
 on:
   pull_request:
-    paths: ['scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs','scripts/current-independent-identity.cjs','scripts/odds-dfs-independent-identity.cjs','test/current-independent-identity.test.cjs','scripts/independent-current-context-readiness.cjs','test/independent-current-context-readiness.test.cjs','.github/workflows/independent-current-context-readiness.yml']
+    paths: ['scripts/collect-independent-nba-position.cjs','test/collect-independent-nba-position.test.cjs','scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs','scripts/current-independent-identity.cjs','scripts/odds-dfs-independent-identity.cjs','test/current-independent-identity.test.cjs','scripts/independent-current-context-readiness.cjs','test/independent-current-context-readiness.test.cjs','.github/workflows/independent-current-context-readiness.yml']
   push:
     branches: [main]
-    paths: ['.github/workflows/independent-current-context-readiness.yml','scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs']
+    paths: ['scripts/collect-independent-nba-position.cjs','test/collect-independent-nba-position.test.cjs','.github/workflows/independent-current-context-readiness.yml','scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs']
   workflow_dispatch:
   schedule:
     - cron: '20 4 * * *'
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/independent-current-context-readiness.test.cjs test/dfs-history-model-validation.test.cjs test/nba-shot-zone-paper.test.cjs test/morning-team-matchup-paper.test.cjs test/independent-nhl-preview.test.cjs test/current-independent-identity.test.cjs test/morning-nfl-role-shadow.test.cjs
+      - run: node --test test/independent-current-context-readiness.test.cjs test/dfs-history-model-validation.test.cjs test/nba-shot-zone-paper.test.cjs test/morning-team-matchup-paper.test.cjs test/independent-nhl-preview.test.cjs test/current-independent-identity.test.cjs test/morning-nfl-role-shadow.test.cjs test/collect-independent-nba-position.test.cjs test/morning-court-ice-role-shadow.test.cjs
       - name: Read existing context and recover missing free-source packets
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:

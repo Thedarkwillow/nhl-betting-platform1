@@ -18,6 +18,14 @@ function morningCronSlot(cron,now,minutes){
  const slot=dayClock(then.getTime()),actual=dayClock(now);
  return ["06","09"].includes(slot.hour)&&slot.date===actual.date?slot.hour:null;
 }
+// Only recover known cron labels, using the actual Pacific capture hour.
+function actualMorningTrigger(cron,now,minutes,{recover=false}={}){
+ const planned=morningCronSlot(cron,now,minutes),actual=dayClock(now).hour;
+ if(planned===actual&&["06","09"].includes(actual))return {slot:actual,mode:"cron_matched",cron};
+ const m=/^(\d{1,2}) (6|9|13|14|16|17) \* \* \*$/.exec(cron??"");
+ if(recover&&m&&minutes.includes(Number(m[1]))&&["06","09"].includes(actual))return {slot:actual,mode:"actual_hour_schedule_recovery",cron};
+ return {slot:null,mode:"outside_original_trigger",cron:typeof cron==="string"?cron:null};
+}
 function crosswalk(schedule,events,now){
  const out={nhlUpcoming:0,providerEvents:events.length,matched:[],noProviderMatch:0,ambiguous:0};
  const games=schedule.gameWeek.flatMap(d=>d.games??[]).filter(g=>Number.isSafeInteger(g.id)&&time(g.startTimeUTC)>now&&time(g.startTimeUTC)<=now+7*86400000);
@@ -109,4 +117,4 @@ async function main(){
  if(jobs.slice(0,2).some(x=>x.status==="unexpected_nonzero_charge"))process.exitCode=1;
 }
 if(require.main===module)main().catch(()=>{console.error("Public morning preflight failed");process.exitCode=1;});
-module.exports={crosswalk,discovery,boardReadiness,boardClock,dayClock,morningCronSlot};
+module.exports={crosswalk,discovery,boardReadiness,boardClock,dayClock,morningCronSlot,actualMorningTrigger};

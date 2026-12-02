@@ -1,0 +1,40 @@
+name: One-time December 2 manual board recovery
+on:
+  pull_request:
+    paths: ['scripts/manual-board-recovery-dec02.cjs','test/manual-board-recovery-dec02.test.cjs','.github/workflows/manual-board-recovery-dec02.yml','.github/requests/manual-board-recovery-2026-12-02.txt']
+  push:
+    branches: [main]
+    paths: ['.github/requests/manual-board-recovery-2026-12-02.txt']
+permissions:
+  contents: read
+concurrency:
+  group: manual-board-recovery-dec02-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/manual-board-recovery-dec02.test.cjs
+      - name: Owner requested actual-time manual recovery; zero paid calls
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/manual-board-recovery-dec02.cjs | tee "$RUNNER_TEMP/manual-recovery.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: manual-recovery-counts
+          path: ${{ runner.temp }}/manual-recovery.json
+          if-no-files-found: error

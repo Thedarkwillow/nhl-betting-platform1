@@ -11,6 +11,7 @@ const {attach}=require("./odds-dfs-context-features.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const team=require("./morning-team-matchup-paper.cjs"),position=require("./morning-court-ice-role-shadow.cjs"),shot=require("./nba-shot-zone-paper.cjs");
 const {readStatuses}=require("./morning-prop-evidence-audit.cjs");
+const nhlPreview=require("./collect-independent-nhl-preview.cjs");
 const {run:nbaStatus}=require("./collect-independent-nba-injury-morning.cjs"),{run:nflStatus}=require("./collect-independent-nfl-status.cjs");
 const dt=Date.parse,clock=()=>new Date().toISOString(),digest="b2eb1f2a5e02b9c34890312f8a446acbd0605e79fc1c4b31f359c0d3325b4ae7";
 const sports=["NBA","NHL","NFL"],maxPerSport=150;
@@ -50,6 +51,7 @@ async function run(a,{now=clock,recover=true}={}){
   // Existing collectors have immutable daily claims; no duplicate board or paid source requests.
   if(missing.some(x=>!x))recovery.team=await safe("team_recovery",()=>team.collect(a));
   if(current().some(e=>e.sport==="NBA")&&!(await safe("shot_read",()=>shot.readPackets(a,start)))?.length)recovery.shot=await safe("shot_recovery",()=>shot.collect(a));
+  if(current().some(e=>e.sport==="NHL")&&!(await safe("NHL_preview_read",()=>nhlPreview.read(a,now())))?.length)recovery.NHL=await safe("NHL_preview_recovery",()=>nhlPreview.run(a,{slot:"manual",events:()=>current()}));
   for(const [s,fn] of [["NBA",nbaStatus],["NFL",nflStatus]])if(current().some(e=>e.sport===s)&&!(await safe(s+"_status_read",()=>readStatuses(a,{sport:s,date,observedAt:now()})))?.length){
    recovery[s]=await safe(s+"_status_recovery",()=>s==="NFL"?fn(a,{slot:"manual",events:()=>current()}):fn(a,{slot:"manual"}));
   }
@@ -62,9 +64,9 @@ async function run(a,{now=clock,recover=true}={}){
   const [t,p,z,i]=await Promise.all([safe(s+"_team",()=>team.readPacket(a,s,at)),s==="NFL"?null:safe(s+"_position",()=>position.readPacket(a,s,at)),s==="NBA"?safe("NBA_shot",()=>shot.readPackets(a,at)):null,s==="NHL"?null:safe(s+"_injury",()=>readStatuses(a,board))]);
   const counts=await safe(s+"_context",()=>attach(a,board,rows,e,history));
   const g=s==="NHL"?await safe("NHL_goalie",()=>goalie.readGoalie(a,at,e)):null,markets={};
-  for(const row of rows){const m=markets[row.market]??={period:row.period,scopes:0,headToHead:0,seasonSplits:0,recordedWorkload:0,teamMatchup:0,positionMatchup:0,shotZone:0,officialInjury:0,confirmedGoalieContext:0};m.scopes++;
+  for(const row of rows){const m=markets[row.market]??={period:row.period,scopes:0,headToHead:0,seasonSplits:0,recordedWorkload:0,teamMatchup:0,positionMatchup:0,shotZone:0,officialInjury:0,confirmedGoalieContext:0,nhlProjectedRole:0,projectedWorkloadContext:0};m.scopes++;
    for(const [k,v] of [["headToHead",row.historyContext.headToHead?.n],["seasonSplits",Object.keys(row.historyContext.seasons??{}).length],["recordedWorkload",row.historyContext.recentRecordedWorkload]])m[k]+=Number(!!v);
-   for(const k of ["teamMatchup","positionMatchup","shotZone","officialInjury"])m[k]+=Number(!!row.independentContext?.[k]);
+   for(const k of ["teamMatchup","positionMatchup","shotZone","officialInjury","nhlProjectedRole","projectedWorkloadContext"])m[k]+=Number(!!row.independentContext?.[k]);
    if(row.market==="saves"&&g?.prediction({...row,eventId:row.nativeEventId,playerId:row.nativePlayerId})?.confirmedStarter)m.confirmedGoalieContext++;
   }
   result[s]={eligibleEvents:e.length,syntheticScopes:rows.length,markets,teamPacketVerified:!!t,positionPacketVerified:s==="NFL"?null:!!p,shotGames:s==="NBA"?new Set((z??[]).flatMap(p=>p.games.map(g=>g.eventId))).size:null,injuryPackets:s==="NHL"?null:(i??[]).length,contextCounts:counts,positiveParticipationVerified:false,confirmedPregameWorkload:false};

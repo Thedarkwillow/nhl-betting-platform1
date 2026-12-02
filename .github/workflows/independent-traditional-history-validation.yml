@@ -16,7 +16,7 @@ on:
     paths: ['.github/workflows/independent-traditional-history-validation.yml']
   workflow_dispatch:
   schedule:
-    - cron: '42 12 * * *'
+    - cron: '42 12,16,20 * * *'
       timezone: America/Los_Angeles
 permissions:
   contents: read

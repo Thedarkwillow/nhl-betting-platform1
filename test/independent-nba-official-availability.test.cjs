@@ -26,3 +26,14 @@ t("static official proof only exposes successfully fetched PDF bytes and never r
  await client.get(urls[1]);a.equal(reads,2);a.equal(client.requests(),2);
  await a.rejects(client.get(urls[0]),/no_observed_pdf/);
 });
+
+t("fresh preview fallback requires official and independent schedule proof and retains pregame clock",async()=>{
+ const {freshPreviewSchedule}=require("../scripts/collect-independent-nba-injury-morning.cjs");
+ const packet={kind:"nba_official_schedule_v1",scope:"dated_preview_crosscheck",capturedAt:at,source:"NBA public preview plus ESPN explicit pregame",sourceResponseSha256:digest,independentResponseSha256:"b".repeat(64),games:[g]};
+ const valid=await freshPreviewSchedule(at,()=>at,async()=>packet);
+ a.equal(valid.games.length,1);a.equal(valid.games[0].eventId,evt.eventId);
+ await a.rejects(freshPreviewSchedule(at,()=>at,async()=>({...packet,independentResponseSha256:null})),/preview_evidence_unverified/);
+ await a.rejects(freshPreviewSchedule(at,()=>at,async()=>({...packet,games:[{...g,startAt:at}]})),/preview_scope_unverified/);
+ const mem={read:async()=>null},r=await run(mem,{clock:()=>at,sources:()=>({events:[],docs:[]}),fresh:async()=>valid,get:async()=>({ok:true,body:[Buffer.from("no reports")]})});
+ a.equal(r.verifiedEvents,1);a.equal(r.scheduleRecovery,"verified");a.equal(r.status,"no_recent_official_report");
+});

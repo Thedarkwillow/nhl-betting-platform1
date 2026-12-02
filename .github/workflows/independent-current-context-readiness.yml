@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/independent-current-context-readiness.test.cjs test/dfs-history-model-validation.test.cjs test/nba-shot-zone-paper.test.cjs test/morning-team-matchup-paper.test.cjs
+      - run: node --test test/independent-current-context-readiness.test.cjs test/dfs-history-model-validation.test.cjs test/nba-shot-zone-paper.test.cjs test/morning-team-matchup-paper.test.cjs test/independent-nhl-preview.test.cjs
       - name: Read existing context and recover missing free-source packets
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:

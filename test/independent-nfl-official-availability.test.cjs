@@ -19,3 +19,5 @@ t("archived official status reports use immutable restricted proof and exclude d
  const y=[...x.values()].map(b=>JSON.parse(b)).find(o=>o.rows);
  a.equal(y.missingIsActive,false);a.equal(y.rows[0].status,"questionable");
 });
+
+t("bounded upcoming report scope reaches Thursday from Tuesday",()=>{a.equal(targets([{...e,startAt:new Date(Date.parse(at)+60*3600000).toISOString()}],at).length,1);a.equal(targets([{...e,startAt:new Date(Date.parse(at)+73*3600000).toISOString()}],at).length,0);});

@@ -76,3 +76,10 @@ test("host-wide NBA CDN denial is recorded and does not fan out across the slate
  a.ok(r.failures.source_http_403>=2);
  a.equal(r.paidRequests,0);
 });
+
+test("supplemental shot receipts are immutable and as-of guarded",async()=>{
+ const p=packet(),m=new Map(),mem={putIfAbsent:async(k,b)=>!m.has(k)&&!!m.set(k,b),read:async k=>m.get(k)??null};
+ await persist(mem,{...p,games:p.games.slice(0,8)},()=>seen);
+ await persist(mem,{...p,games:p.games.slice(8)},()=>seen,"midday");
+ a.equal((await readPackets(mem,at)).length,2);a.equal((await persist(mem,p,()=>seen,"midday")).status,"existing_shot_packet_no_overwrite");a.equal((await readPackets(mem,"2026-11-29T15:00:00Z")).length,0);
+});

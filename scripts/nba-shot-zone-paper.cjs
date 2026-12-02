@@ -118,10 +118,11 @@ function validate(p){
  }
  return p;
 }
-const base=at=>"morning/nba-shot-zone-paper-v1/"+at.slice(0,10);
-async function persist(archive,d,now=clock){
+const slots=["daily","midday","evening"];
+const base=(at,slot="daily")=>{if(!slots.includes(slot))throw Error("invalid_shot_slot");return "morning/nba-shot-zone-paper-v1/"+at.slice(0,10)+(slot==="daily"?"":"/"+slot);};
+async function persist(archive,d,now=clock,slot="daily"){
  validate(d);
- const b=Buffer.from(JSON.stringify(d)+"\n"),k=base(d.observedAt),digest=sha(b);
+ const b=Buffer.from(JSON.stringify(d)+"\n"),k=base(d.observedAt,slot),digest=sha(b);
  if(await archive.read(k+"/receipt.json",{missingOk:true}))return {status:"existing_shot_packet_no_overwrite",rawRowsPublished:0,paidRequests:0};
  await immutable(archive,k+"/"+digest+".json",b);
  const readbackAt=now();
@@ -133,8 +134,8 @@ async function persist(archive,d,now=clock){
 }
 async function readPackets(archive,at){
  const packets=[];
- for(let i=0;i<7;i++){
-  const day=new Date(dt(at)-i*86400000).toISOString(),k=base(day),b=await archive.read(k+"/receipt.json",{missingOk:true});
+ for(let i=0;i<7;i++)for(const slot of slots){
+  const day=new Date(dt(at)-i*86400000).toISOString(),k=base(day,slot),b=await archive.read(k+"/receipt.json",{missingOk:true});
   if(!b)continue;
   const r=JSON.parse(b);
   if(r.kind!=="nba_shot_zone_paper_receipt_v1"||!time(r.readbackAt)||!digest(r.sha256))throw Error("invalid_shot_receipt");
@@ -212,10 +213,16 @@ function retained(root,at){
   return [{id:m[3],away:m[1].toUpperCase(),home:m[2].toUpperCase(),url,doc:d,raw}];
  }).sort((a,b)=>dt(b.doc.startAt)-dt(a.doc.startAt)).filter(x=>!seen.has(x.id)&&seen.add(x.id));
 }
-async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT}={}){
+async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT,slot="daily"}={}){
  const t=now();
- if(await archive.read(base(t)+"/receipt.json",{missingOk:true}))return {status:"existing_shot_packet_no_refetch",sourceRequests:0,paidRequests:0,rawRowsPublished:0};
- const previous=new Set((await readPackets(archive,t)).flatMap(p=>p.games.map(g=>g.eventId)));
+ if(await archive.read(base(t,slot)+"/receipt.json",{missingOk:true}))return {status:"existing_shot_packet_no_refetch",sourceRequests:0,paidRequests:0,rawRowsPublished:0};
+ const past=await readPackets(archive,t),previous=new Set(past.flatMap(p=>p.games.map(g=>g.eventId)));
+ // Supplemental batches reuse the validated independent source instead of probing previously denied NBA hosts.
+ if(slot!=="daily"&&past.some(p=>p.games.some(g=>g.coordinateFrame==="espn_halfcourt_checked_shot_distances_v1"))){
+  const f=await require("./nba-independent-shot-fallback.cjs").collectFallback(retained(root,t).filter(x=>!previous.has(x.id)&&dt(t)-dt(x.doc.startAt)<=60*86400000),fetcher,now);
+  if(!f.games.length)return {status:"no_independent_box_reconciled_games",sourceRequests:f.requests,failures:f.failures,paidRequests:0,rawRowsPublished:0};
+  return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games:f.games},now,slot),sourceRequests:f.requests,failures:f.failures,slot};
+ }
  const targets=retained(root,t).filter(x=>!previous.has(x.id)&&x.id!==pilot.id&&dt(t)-dt(x.doc.startAt)<=60*86400000).slice(0,8);
  const failures={};let sourceRequests=0;
  const failed=e=>{
@@ -267,11 +274,12 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT}={}){
  if(!games.length&&webUnavailable&&cdnUnavailable){independentFallback=await require("./nba-independent-shot-fallback.cjs").collectFallback(retained(root,t).filter(x=>!previous.has(x.id)),get,now);games.push(...independentFallback.games);}
  if(!games.length)return {independentFallback:independentFallback?{requests:independentFallback.requests,failures:independentFallback.failures}:null,status:sourceRequests?"no_independent_box_reconciled_games":"no_new_verified_games",sourceRequests,
   failures,cdnUnavailable,webUnavailable,skippedAfterDenial,rawRowsPublished:0,paidRequests:0};
- return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games},now),
+ return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games},now,slot),
   sourceRequests,gamesRejected:Math.max(0,targets.length-games.length),failures,cdnUnavailable,webUnavailable,skippedAfterDenial,independentFallback:independentFallback?{requests:independentFallback.requests,verifiedGames:independentFallback.games.length,failures:independentFallback.failures}:null};
 }
 if(require.main===module)(async()=>{
- const r=await collect(archiveFrom(process.env));
+ const cron=process.env.GITHUB_EVENT_SCHEDULE??"",slot=cron.startsWith("55 12 ")?"midday":cron.startsWith("55 20 ")?"evening":process.env.GITHUB_EVENT_NAME==="schedule"?"daily":"midday";
+ const r=await collect(archiveFrom(process.env),{slot});
  console.log(JSON.stringify(r));
  if(r.status==="no_independent_box_reconciled_games")process.exitCode=1;
 })().catch(e=>{

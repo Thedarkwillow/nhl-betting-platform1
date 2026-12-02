@@ -5,6 +5,8 @@ const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
 const {build}=require("./build-current-prop-identity-context.cjs");
 const {load}=require("./dfs-research-history.cjs");
 const {clean}=require("./dfs-history-model-validation.cjs");
+const {withSums,historyContext}=require("./odds-dfs-model-input.cjs");
+const goalie=require("./morning-goalie-saves-shadow.cjs");
 const {attach}=require("./odds-dfs-context-features.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const team=require("./morning-team-matchup-paper.cjs"),position=require("./morning-court-ice-role-shadow.cjs"),shot=require("./nba-shot-zone-paper.cjs");
@@ -13,7 +15,7 @@ const {run:nbaStatus}=require("./collect-independent-nba-injury-morning.cjs"),{r
 const dt=Date.parse,clock=()=>new Date().toISOString(),digest="b2eb1f2a5e02b9c34890312f8a446acbd0605e79fc1c4b31f359c0d3325b4ae7";
 const sports=["NBA","NHL","NFL"],maxPerSport=150;
 function scopes(events,hist,at,sport){
- const by=new Map(),out=[];
+ const by=new Map(),out=[],buckets=new Map();
  for(const r of hist){if(r.sport!==sport||r.officialFinal!==true||!Number.isSafeInteger(r.value)||!(dt(r.startAt)<dt(r.availableAt)&&dt(r.availableAt)<=dt(at)))continue;const k=String(r.playerId),p=by.get(k)??new Map(),a=p.get(r.market)??[];a.push(r);p.set(r.market,a);by.set(k,p);}
  const unique=new Map(),conflicts=new Set();
  for(const e of events.filter(x=>x.sport===sport&&dt(x.observedAt)<=dt(at)&&dt(x.startAt)>dt(at)+900000&&x.teams?.length===2)){
@@ -24,11 +26,15 @@ function scopes(events,hist,at,sport){
  for(const [k,e] of [...unique].sort(([,a],[,b])=>dt(a.startAt)-dt(b.startAt))){
   if(conflicts.has(k))continue;
   for(const p of e.roster??[]){const opponent=e.teams.find(t=>t.code!==p.team)?.code;if(!opponent||!e.teams.some(t=>t.code===p.team))continue;
-   for(const [market,h] of by.get(String(p.playerId))??[]){const old=h.filter(x=>String(x.eventId)!==k).sort((a,b)=>dt(b.startAt)-dt(a.startAt)).slice(0,20);if(old.length<7)continue;
-    out.push({sport,market,period:"full_game",nativePlayerId:String(p.playerId),nativeEventId:k,team:p.team,opponent,startAt:e.startAt,line:Math.floor(old.reduce((n,r)=>n+r.value,0)/old.length)+.5,identityEvidenceAfterCapture:false,historyContext:{},position:p.position??null});if(out.length>=maxPerSport)return out;
+   for(const [market,h] of by.get(String(p.playerId))??[]){const old=h.filter(x=>String(x.eventId)!==k).sort((a,b)=>dt(b.startAt)-dt(a.startAt));if(old.length<7)continue;
+    const recent=old.slice(0,20),statLine=Math.floor(recent.reduce((n,r)=>n+r.value,0)/recent.length)+.5,scale=market==="sacksHalfUnits"?2:1;
+    const row={sport,market,period:market.endsWith("_q1")?"q1":"full_game",nativePlayerId:String(p.playerId),nativeEventId:k,team:p.team,opponent,startAt:e.startAt,line:statLine/scale,statLine,statScale:scale,identityEvidenceAfterCapture:false,historyContext:historyContext(old,statLine,opponent),position:p.position??null};
+    const m=buckets.get(market)??new Map(),q=m.get(k)??[];q.push(row);m.set(k,q);buckets.set(market,m);
    }
   }
  }
+ const queues=[...buckets].sort(([a],[b])=>a.localeCompare(b)).map(([,m])=>{const q=[],events=[...m.values()];for(let i=0;i<Math.max(...events.map(a=>a.length));i++)for(const a of events)if(a[i])q.push(a[i]);return q;});
+ for(let i=0;out.length<maxPerSport&&queues.some(q=>q.length>i);i++)for(const q of queues)if(q[i]&&out.length<maxPerSport)out.push(q[i]);
  return out;
 }
 async function run(a,{now=clock,recover=true}={}){
@@ -48,14 +54,20 @@ async function run(a,{now=clock,recover=true}={}){
    recovery[s]=await safe(s+"_status_recovery",()=>s==="NFL"?fn(a,{slot:"manual",events:()=>current()}):fn(a,{slot:"manual"}));
   }
  }
- const at=now(),history=clean(load(ROOT,at),at).rows,result={};
+ const at=now(),history=clean(withSums(load(ROOT,at)),at).rows,result={};
  const eligible=events.filter(e=>dt(e.startAt)>dt(at)+900000);
  for(const s of sports){
   const board={sport:s,date:dayClock(dt(at)).date,observedAt:at},e=eligible.filter(e=>e.sport===s);
   const rows=scopes(e,history,at,s);
   const [t,p,z,i]=await Promise.all([safe(s+"_team",()=>team.readPacket(a,s,at)),s==="NFL"?null:safe(s+"_position",()=>position.readPacket(a,s,at)),s==="NBA"?safe("NBA_shot",()=>shot.readPackets(a,at)):null,s==="NHL"?null:safe(s+"_injury",()=>readStatuses(a,board))]);
   const counts=await safe(s+"_context",()=>attach(a,board,rows,e,history));
-  result[s]={eligibleEvents:e.length,syntheticScopes:rows.length,teamPacketVerified:!!t,positionPacketVerified:s==="NFL"?null:!!p,shotGames:s==="NBA"?(z??[]).reduce((n,p)=>n+p.games.length,0):null,injuryPackets:s==="NHL"?null:(i??[]).length,contextCounts:counts,positiveParticipationVerified:false};
+  const g=s==="NHL"?await safe("NHL_goalie",()=>goalie.readGoalie(a,at,e)):null,markets={};
+  for(const row of rows){const m=markets[row.market]??={period:row.period,scopes:0,headToHead:0,seasonSplits:0,recordedWorkload:0,teamMatchup:0,positionMatchup:0,shotZone:0,officialInjury:0,confirmedGoalieContext:0};m.scopes++;
+   for(const [k,v] of [["headToHead",row.historyContext.headToHead?.n],["seasonSplits",Object.keys(row.historyContext.seasons??{}).length],["recordedWorkload",row.historyContext.recentRecordedWorkload]])m[k]+=Number(!!v);
+   for(const k of ["teamMatchup","positionMatchup","shotZone","officialInjury"])m[k]+=Number(!!row.independentContext?.[k]);
+   if(row.market==="saves"&&g?.prediction({...row,eventId:row.nativeEventId,playerId:row.nativePlayerId})?.confirmedStarter)m.confirmedGoalieContext++;
+  }
+  result[s]={eligibleEvents:e.length,syntheticScopes:rows.length,markets,teamPacketVerified:!!t,positionPacketVerified:s==="NFL"?null:!!p,shotGames:s==="NBA"?new Set((z??[]).flatMap(p=>p.games.map(g=>g.eventId))).size:null,injuryPackets:s==="NHL"?null:(i??[]).length,contextCounts:counts,positiveParticipationVerified:false,confirmedPregameWorkload:false};
  }
  return {kind:"independent_current_context_readiness_v1",at,identityDigest:digest,sports:result,recovery,failures,syntheticOnly:true,originalOffersVerified:0,prospectiveFreeze:false,modelApproved:false,paidRequests:0,rawRowsPublished:0};
 }

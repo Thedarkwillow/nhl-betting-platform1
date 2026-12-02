@@ -2,7 +2,6 @@
 const fs=require("node:fs"),path=require("node:path");
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const {integrate,matchEvent}=require("./odds-dfs-model-input.cjs");
-const {collect}=require("./odds-dfs-independent-identity.cjs");
 const {load:history}=require("./dfs-research-history.cjs");
 const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
 const {build}=require("./build-current-prop-identity-context.cjs");
@@ -22,14 +21,14 @@ function reuseCurrent(cached,docs,packet,at){
  }
  return {...cached,events,reusedCurrentIdentityDigests:used.size?packet.digests:[],reusedCurrentIdentityEvents:used.size};
 }
-async function recoverMissing(a,m,docs,{now=()=>new Date().toISOString(),refresh=collect,readCurrent=require("./current-independent-identity.cjs").read}={}){
+async function recoverMissing(a,m,docs,{now=()=>new Date().toISOString(),readCurrent=require("./current-independent-identity.cjs").read}={}){
  let cached=await cachedIdentities(a,m),at=now();
  const missing=()=>docs.filter(d=>dt(d.event.commence_time)>dt(at)+900000&&!matchEvent(d,d.sport,cached.events,{allowLaterIdentity:true,identityCutoff:at}));
  if(!missing().length)return cached;
  try{const packet=await readCurrent(a,at);cached=reuseCurrent(cached,docs,packet,at);}catch{}
  const unmatched=missing();if(!unmatched.length)return cached;
- const fresh=await refresh(unmatched);
- return {...cached,events:[...cached.events,...fresh.events],sourceProofs:[...cached.sourceProofs,...fresh.sourceProofs],requests:fresh.requests,failures:fresh.failures,failureKinds:fresh.failureKinds,byStage:{...fresh.byStage,targetedUnmatchedEvents:unmatched.length}};
+ // Archive-only replay: do not initiate fresh requests from unreviewed sources.
+ return {...cached,byStage:{targetedUnmatchedEvents:unmatched.length,sourceRightsReviewHeld:unmatched.length}};
 }
 async function replay(m,a,{identity=docs=>recoverMissing(a,m,docs),prior=at=>history(ROOT,at),original=at=>build(ROOT,at).events,clock=()=>new Date().toISOString()}={}){
  if(m.kind!=="odds_dfs_replay_manifest_v1"||m.date!=="2026-12-01"||m.targetSlot!=="09"||m.archiveLane!=="odds-dfs"||m.sourceRun!==46724091869||m.events.length!==31||m.events.reduce((n,e)=>n+e.rows,0)!==19924)throw Error("unexpected manifest");

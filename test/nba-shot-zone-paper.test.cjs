@@ -97,3 +97,9 @@ test("shot recovery prioritizes current team gaps, reserves league reference and
  const d={},fn=prepare([],at,d);a.equal(fn({sport:"NBA",period:"full_game",market:"points",team:"ORL",opponent:"WAS",eventId:"1",playerId:"111",startAt:tip,line:20.5}),null);
  a.equal(d.insufficient_player_games,1);
 });
+
+test("production shot intake remains held across separate invocations",async()=>{
+ const assert=require("node:assert/strict"),{collect}=require("../scripts/nba-shot-zone-paper.cjs");
+ const archive={read:async()=>{throw Error("must not read or request")}};
+ for(let i=0;i<2;i++){const r=await collect(archive);assert.equal(r.status,"source_rights_review_required");assert.equal(r.sourceRequests,0);assert.equal(r.paidRequests,0);assert.equal(r.rawRowsPublished,0);}
+});

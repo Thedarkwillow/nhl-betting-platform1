@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: bdl-trial-access-probe
+  group: ${{ github.event_name == 'pull_request' && format('bdl-offline-ci-{0}', github.run_id) || 'bdl-trial-access-probe' }}
   cancel-in-progress: false
 jobs:
   archive:

@@ -44,16 +44,3 @@ jobs:
           name: bdl-history-counts-only
           path: ${{ runner.temp }}/bdl-history.json
           if-no-files-found: error
-      - name: Optional restricted backup (manual run only)
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == 1
-        env:
-          BDL_PRIVATE_ARCHIVE_TOKEN: ${{ secrets.BDL_PRIVATE_ARCHIVE_TOKEN }}
-          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
-          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
-          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-        run: |
-          h=$(TZ=America/Los_Angeles date +%H)
-          if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo "Protected morning window"; else
-            node scripts/bdl-private-backup.cjs
-          fi

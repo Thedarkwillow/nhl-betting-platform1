@@ -55,7 +55,7 @@ function decode(p,b,i,cursor,prior){
 async function scan(archive,p,{visit=()=>{}}={}){
  let cursor=null,prior=null,i=0,rows=0,ids=new Set(),cursors=new Set();
  while(i<20000){const b=await archive.read(pageKey(p,i),{missingOk:true});if(!b)return {cursor,prior,i,rows,complete:false,ids,cursors};
-  const q=decode(p,b,i,cursor,prior);for(const x of q.doc.data){if(ids.has(x.id))throw Error("duplicate_across_pages");ids.add(x.id);}
+  const q=decode(p,b,i,cursor,prior);for(const x of q.doc.data){const id=p.sport?multi.rowIdentity(p,x):x.id;if(ids.has(id))throw Error("duplicate_across_pages");ids.add(id);}
   await visit(q.doc,q.e,b);rows+=q.e.rows;prior=q.digest;cursor=q.e.nextCursor;i++;
   if(cursor===null)return {cursor,prior,i,rows,complete:true,ids,cursors};
   if(cursors.has(cursor))throw Error("cursor_cycle");cursors.add(cursor);
@@ -102,7 +102,7 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
    if(s.complete)continue;
    while(requests<maxRequests&&(!laneCaps||(laneUsed[lane]??0)<(laneCaps[lane]??0))){
     const raw=await request(urlFor(p,s.cursor));laneUsed[lane]=(laneUsed[lane]??0)+1;const doc=JSON.parse(raw),next=validate(p,doc,s.cursor);
-    for(const x of doc.data){if(s.ids.has(x.id))throw Error("duplicate_across_pages");s.ids.add(x.id);}
+    for(const x of doc.data){const id=p.sport?multi.rowIdentity(p,x):x.id;if(s.ids.has(id))throw Error("duplicate_across_pages");s.ids.add(id);}
     if(next!==null&&s.cursors.has(next))throw Error("cursor_cycle");
     const e={kind:"bdl_archive_page_v1",partition:p.id,index:s.i,cursor:s.cursor,nextCursor:next,previousDigest:s.prior,observedAt:new Date(clock()).toISOString(),rawSha256:sha(raw),rows:doc.data.length,gzipBase64:gzipSync(raw).toString("base64")};
     const bytes=Buffer.from(JSON.stringify(e)+"\n");s.prior=await immutable(archive,pageKey(p,s.i),bytes);s.i++;s.cursor=next;record.newPages++;record.rows+=doc.data.length;record.lastDigest=s.prior;

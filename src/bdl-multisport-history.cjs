@@ -10,19 +10,19 @@ function scope(sport,kind,season,values=[]){
  if(!routes[sport]||!seasons.includes(season)||!Array.isArray(values))throw Error("multi_scope");
  const traditional=["NHL","NFL"].includes(sport);
  if(traditional){
-  if(!["games",...(sport==="NHL"?["periods"]:["stats","snaps"])].includes(kind)|| (kind==="games"?values.length!==0:!values.length||values.length>20||values.some(x=>!pos(x))))throw Error("multi_scope");
+  if(!["games",...(sport==="NHL"?["boxes","periods"]:["stats","snaps"])].includes(kind)|| (kind==="games"?values.length!==0:!values.length||values.length>20||values.some(x=>!pos(x))))throw Error("multi_scope");
  }else if(!["matches","maps","map_stats"].includes(kind)||!values.length||(kind==="matches"?values.length>7||values.some(x=>!day(x)||!x.startsWith(String(season))||x>"2026-12-01"):values.length!==1||!pos(values[0])))throw Error("multi_scope");
  const v=[...new Set(values)].sort();if(v.length!==values.length)throw Error("multi_scope");
  return {sport,kind,season,values:v,id:["multi",sport,season,kind,hash(v)].join("/")};
 }
 const nonpaged=p=>p.kind==="maps"||(p.sport==="CS2"&&p.kind==="map_stats");
-function rowIdentity(p,x){return p.sport==="CS2"&&p.kind==="map_stats"?x.player?.id??x.player_id:x.id;}
+function rowIdentity(p,x){if(p.kind==="boxes")return pos(x.game?.id)&&pos(x.player?.id)?JSON.stringify([x.game.id,x.player.id]):null;return p.sport==="CS2"&&p.kind==="map_stats"?x.player?.id??x.player_id:x.id;}
 function urlFor(p,cursor){
- const {sport,kind,season,values}=p,u=new URL("/"+routes[sport]+"/v1/"+({games:"games",periods:"player_period_stats",stats:"stats",snaps:"snap_counts",matches:"matches",maps:"match_maps",map_stats:"player_match_map_stats"}[kind]),"https://api.balldontlie.io");
+ const {sport,kind,season,values}=p,u=new URL("/"+routes[sport]+"/v1/"+({games:"games",boxes:"box_scores",periods:"player_period_stats",stats:"stats",snaps:"snap_counts",matches:"matches",maps:"match_maps",map_stats:"player_match_map_stats"}[kind]),"https://api.balldontlie.io");
  if(!nonpaged(p)){u.searchParams.set("per_page","100");if(cursor!==null)u.searchParams.set("cursor",String(cursor));}
  else if(cursor!==null)throw Error("cursor_invalid");
  if(kind==="games"){u.searchParams.append("seasons[]",String(season));if(sport==="NFL")u.searchParams.append("season_types[]","2");}
- if(["periods","stats","snaps"].includes(kind)){for(const x of values)u.searchParams.append("game_ids[]",String(x));if(kind==="periods"){u.searchParams.set("season",String(season));u.searchParams.set("postseason","false");}if(kind==="snaps")u.searchParams.set("season_type","2");}
+ if(["boxes","periods","stats","snaps"].includes(kind)){for(const x of values)u.searchParams.append("game_ids[]",String(x));if(kind==="periods"){u.searchParams.set("season",String(season));u.searchParams.set("postseason","false");}if(kind==="snaps")u.searchParams.set("season_type","2");}
  if(kind==="matches")for(const x of values)u.searchParams.append("dates[]",x);
  if(kind==="maps")u.searchParams.append(sport==="CS2"?"match_ids[]":"match_id",String(values[0]));
  if(kind==="map_stats")u.searchParams.set("match_map_id",String(values[0]));
@@ -34,9 +34,10 @@ function validate(p,doc,cursor){
  if(next!==null&&(nonpaged(p)||!pos(next)||next===cursor||!doc.data.length))throw Error("cursor_invalid");
  const seen=new Set();
  for(const x of doc.data){
-  const id=rowIdentity(p,x);if(!pos(id)||seen.has(id))throw Error("row_id");seen.add(id);
+  const id=rowIdentity(p,x);if(!(p.kind==="boxes"?typeof id==="string":pos(id))||seen.has(id))throw Error("row_id");seen.add(id);
   if(p.kind==="games"&&(x.season!==p.season||(p.sport==="NFL"&&x.postseason!==false)))throw Error("season_mismatch");
-  if(["periods","stats","snaps"].includes(p.kind)&&(!p.values.includes(x.game_id??x.game?.id)||!pos(x.player?.id??x.player_id)))throw Error("game_scope_mismatch");
+  if(["boxes","periods","stats","snaps"].includes(p.kind)&&(!p.values.includes(x.game_id??x.game?.id)||!pos(x.player?.id??x.player_id)))throw Error("game_scope_mismatch");
+  if(p.kind==="boxes"&&(x.game?.season!==p.season||x.game?.status_state!=="final"||x.game?.postseason!==false||!pos(x.team?.id)||![x.game?.home_team?.id,x.game?.away_team?.id].includes(x.team.id)))throw Error("game_scope_mismatch");
   if(p.kind==="matches"){
    const t=x.start_time??x.start_date??x.start_at;if(typeof t!=="string"||!Number.isFinite(Date.parse(t))||!p.values.includes(new Date(t).toISOString().slice(0,10)))throw Error("match_date_scope");
   }
@@ -64,7 +65,7 @@ async function planSport(sport,scan){
    coverage.finalParents+=ids.length;
    if(!s.complete){pending.push(p);continue;}
    ids.sort((a,b)=>a-b);
-   for(let i=0;i<ids.length&&pending.length<12;i+=20){for(const kind of sport==="NHL"?["periods"]:["stats","snaps"]){const q=scope(sport,kind,season,ids.slice(i,i+20));if(!(await inspect(q)).complete)pending.push(q);}}
+   for(let i=0;i<ids.length&&pending.length<12;i+=20){for(const kind of sport==="NHL"?["boxes","periods"]:["stats","snaps"]){const q=scope(sport,kind,season,ids.slice(i,i+20));if(!(await inspect(q)).complete)pending.push(q);}}
    if(pending.length>=12)break;
   }
  }else{

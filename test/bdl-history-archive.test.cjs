@@ -66,3 +66,5 @@ test("per-request boundary blocks a data request that would cross protected morn
  const r=await collect({archive:store(),key:"fixture",clock:()=>now,wait:async()=>{now+=16000},ownerTrialWindow:true,protectMorning:true,maxRequests:2,client:async()=>{calls++;return Response.json({data:[ownerEntry]});}});
  a.equal(r.status,"protected_morning_window");a.equal(calls,1);
 });
+
+test("NBA archive class rotation prevents stats, shots or tracking from permanently starving",()=>{const {interleaveNba}=require("../scripts/bdl-history-archive.cjs");const kinds=["stats","advanced","defense","shots","matchups","shooting","tracking","lineups","lineupstats"];const parts=kinds.map(kind=>({kind}));const first=new Set();for(let i=0;i<9;i++)first.add(interleaveNba(parts,i*1800000)[0].kind);a.equal(first.size,9);a.deepEqual(parts.map(x=>x.kind),kinds);});

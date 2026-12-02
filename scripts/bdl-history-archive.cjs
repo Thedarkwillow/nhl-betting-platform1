@@ -8,7 +8,7 @@ const OWNER_TRIAL_STOP=Date.parse("2026-12-07T08:00:00Z"),DAY=86400000;
 const HOLD=BASE+"/owner-trial-dec2026-hold.json";
 const pacificHour=x=>Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hourCycle:"h23"}).format(x));
 const protectedWindow=x=>{const h=pacificHour(x);return h>=5&&h<=10;};
-const multi=require("../src/bdl-multisport-history.cjs"),aux=require("../src/bdl-auxiliary-history.cjs");
+const multi=require("../src/bdl-multisport-history.cjs"),aux=require("../src/bdl-auxiliary-history.cjs"),lab=require("../src/bdl-lab-research-benchmark.cjs");
 const rowList=(p,d)=>p.aux?aux.rows(p,d):d.data;
 const rowId=(p,x)=>p.aux?x.id:p.sport?multi.rowIdentity(p,x):x.id;
 const int=x=>Number.isSafeInteger(x)&&x>0;
@@ -83,18 +83,18 @@ function accountEvidence(d,clock,{ownerTrialWindow=false}={}){
 async function readTrial(key,request,clock,ownerTrialWindow){
  return accountEvidence(await request(new URL("https://api.balldontlie.io/account/v1/subscriptions"),true),clock,{ownerTrialWindow});
 }
-async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRequests=8,ownerTrialWindow=false,protectMorning=false,laneCaps=null,partitions=seasons.map(y=>partition("games",y))}){
+async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRequests=8,ownerTrialWindow=false,protectMorning=false,labResearch=false,laneCaps=null,partitions=seasons.map(y=>partition("games",y))}){
  if(!key)throw Error("missing_secret");if(!Number.isInteger(maxRequests)||maxRequests<2||maxRequests>80)throw Error("request_cap");
- let requests=0,trial=null,accountDiagnostic=null;const results=[],laneUsed={},auxSkipped=[];
- const request=async(u,bearer=false,rawResponse=false)=>{if(requests>=maxRequests)throw Error("request_cap");
+ let requests=0,trial=null,accountDiagnostic=null;const results=[],laneUsed={},auxSkipped=[];let labResult=null;
+ const request=async(u,bearer=false,rawResponse=false,{method="GET",body}={})=>{if(requests>=maxRequests)throw Error("request_cap");
   if(requests)await wait(16000);if((ownerTrialWindow&&clock()+20000>=OWNER_TRIAL_STOP)||(trial&&clock()+20000>=Date.parse(trial.stopAt)))throw Error("trial_deadline");
   if(protectMorning&&(protectedWindow(clock())||protectedWindow(clock()+20000)))throw Error("protected_morning_window");
-  requests++;const resp=await client(u,{headers:{Authorization:bearer?"Bearer "+key:key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
+  requests++;const resp=await client(u,{method,headers:{Authorization:bearer?"Bearer "+key:key,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:"error",signal:AbortSignal.timeout(20000)});
   if(!resp.ok)throw Error("source_http_"+resp.status);
   if(Number(resp.headers.get("content-length"))>4000000)throw Error("page_size");
   const raw=Buffer.from(await resp.arrayBuffer());if(raw.length>4000000)throw Error("page_size");return bearer&&!rawResponse?JSON.parse(raw):raw;
  };
- const summary=(status)=>({kind:"bdl_historical_archive_receipt_v1",status,requests,trial,accountDiagnostic,results,auxSkipped,rawRowsPublished:0,modelApproved:false});
+ const summary=(status)=>({kind:"bdl_historical_archive_receipt_v1",status,requests,trial,accountDiagnostic,results,auxSkipped,labResult,rawRowsPublished:0,modelApproved:false});
  try{
   // Verify destination access before requesting provider data.
   await immutable(archive,BASE+"/destination-probe-v2.json",Buffer.from(JSON.stringify({kind:"bdl_archive_destination_fixture_v2",synthetic:true})+"\n"));
@@ -119,6 +119,7 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
    }
    if(requests>=maxRequests)break;
   }
+  if(labResearch&&trial.product==="all_access_v3"&&requests<maxRequests)labResult=await lab.run({archive,scan,request,immutable,remaining:()=>maxRequests-requests,clock});
   return summary("archive_checkpoint_verified");
  }catch(e){return summary(/^(source_http_\d+|trial_deadline|protected_morning_window|r2_[a-z_]+|request_cap|archive_[a-z_]+|page_[a-z_]+|cursor_[a-z_]+|duplicate_across_pages|immutable_readback_mismatch|game_scope_mismatch|match_date_scope|map_scope|advanced_scope|season_mismatch|shot_scope|row_id)$/.test(e.message)?e.message:"archive_collection_stopped");}
 }
@@ -138,6 +139,14 @@ async function plan(archive){
  const priority={games:0,stats:1,advanced:2,defense:3,shots:4,matchups:5,shooting:6,tracking:7,lineups:8,lineupstats:9};
  return out.sort((a,b)=>priority[a.kind]-priority[b.kind]);
 }
+function interleaveNba(parts,now){
+ // Time-rotated class ordering prevents a large endpoint from monopolizing every batch.
+ const order=["stats","advanced","defense","shots","matchups","shooting","tracking","lineups","lineupstats"];
+ const rotation=Math.floor(now/1800000)%order.length;
+ const sequence=[...order.slice(rotation),...order.slice(0,rotation)];
+ const rank=new Map(sequence.map((x,i)=>[x,i]));
+ return [...parts].sort((a,b)=>(rank.get(a.kind)??-1)-(rank.get(b.kind)??-1));
+}
 async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetch,wait=pause,maxRequests=scheduled?60:8}){
  if(clock()+20000>=OWNER_TRIAL_STOP)return {status:"trial_deadline",requests:0};
  if(protectedWindow(clock())||protectedWindow(clock()+20000))return {status:"protected_morning_window",requests:0};
@@ -150,9 +159,13 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  // All lanes use ONE paced account/session, never concurrent provider calls.
  // The first non-scheduled main run tests one request per lane; scheduled runs reserve most for NBA.
  const auxiliary=await aux.plan(archive,scan);
- const laneCaps=scheduled?{NBA:36,NHL:5,NFL:5,CS2:2,VALORANT:2,DOTA2:2,LOL:2,LAB:2,STORIES:2}:{NBA:1,NHL:1,NFL:1,CS2:1,VALORANT:1,DOTA2:0,LOL:0,LAB:1,STORIES:1};
- const parts=[...nba,...lanes.flatMap(x=>x.pending),...auxiliary.pending];
- const r=await collect({key,archive,client,wait,clock,partitions:parts,maxRequests,ownerTrialWindow:true,protectMorning:true,laneCaps});
+ const laneCaps=scheduled?{NBA:33,NHL:5,NFL:5,CS2:2,VALORANT:2,DOTA2:2,LOL:2,LAB:2,STORIES:2}:{NBA:1,NHL:1,NFL:1,CS2:0,VALORANT:0,DOTA2:0,LOL:0,LAB:1,STORIES:1};
+ // Reserve a slice for each major NBA data class once schedules are discovered.
+ // A complete partition costs no API calls. The shared NBA lane still enforces its total cap.
+ const pendingSchedules=nba.filter(p=>p.kind==="games");
+ const orderedNba=pendingSchedules.length?nba:interleaveNba(nba,clock());
+ const parts=[...orderedNba,...lanes.flatMap(x=>x.pending),...auxiliary.pending];
+ const r=await collect({key,archive,client,wait,clock,partitions:parts,maxRequests,ownerTrialWindow:true,protectMorning:true,laneCaps,labResearch:true});
  r.coverageBeforeRun=lanes.map(x=>x.coverage);
  r.fullCoverageVerified=false;
  if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window"].includes(r.status)){
@@ -161,4 +174,4 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  return r;
 }
 if(require.main===module)(async()=>{const r=await runWindow({archive:archiveFrom(process.env),key:process.env.BALLDONTLIE,scheduled:process.env.BDL_SCHEDULED==="true"});console.log(JSON.stringify(r));if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window","pilot_readback_required","prior_collection_hold"].includes(r.status))process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
-module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons,runWindow,protectedWindow};
+module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons,runWindow,protectedWindow,interleaveNba};

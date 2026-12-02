@@ -7,6 +7,8 @@ on:
       - 'scripts/independent-traditional-history-recovery.cjs'
       - 'scripts/independent-nfl-specialist-history.py'
       - 'scripts/independent-nba-quarter-history.cjs'
+      - 'scripts/independent-nhl-regulation-toi.cjs'
+      - 'test/independent-nhl-regulation-toi.test.cjs'
       - 'scripts/odds-dfs-model-input.cjs'
       - 'test/dfs-history-model-validation.test.cjs'
       - 'test/test_independent_nfl_specialist_history.py'
@@ -34,7 +36,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/dfs-history-model-validation.test.cjs test/odds-dfs-board-recovery.test.cjs
+      - run: node --test test/dfs-history-model-validation.test.cjs test/odds-dfs-board-recovery.test.cjs test/independent-nhl-regulation-toi.test.cjs
       - run: python -m unittest discover -s test -p test_independent_nfl_specialist_history.py
   archive-validation:
     needs: test
@@ -93,11 +95,15 @@ jobs:
         run: |
           command -v pdftotext || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
           node scripts/independent-nba-quarter-history.cjs
+      - name: Recover bounded regulation-only NHL time on ice
+        if: steps.gate.outputs.eligible == 'true'
+        continue-on-error: true
+        run: node scripts/independent-nhl-regulation-toi.cjs
       - name: Publish append-only attributed native historical facts
         if: steps.gate.outputs.eligible == 'true'
         run: |
           set -euo pipefail
-          for d in research/pickfinder-public-validation-v1/nba-final-history research/pickfinder-public-identity-v1/nhl-final-stat-facts research/independent-traditional-history/day-receipts research/independent-traditional-history/nba-periods research/pickfinder-public-nfl-v1/season research/independent-nfl-specialist-v1; do
+          for d in research/pickfinder-public-validation-v1/nba-final-history research/pickfinder-public-identity-v1/nhl-final-stat-facts research/independent-traditional-history/day-receipts research/independent-traditional-history/nba-periods research/independent-traditional-history/nhl-regulation research/pickfinder-public-nfl-v1/season research/independent-nfl-specialist-v1; do
             if test -d "$d"; then git add -f "$d"; fi
           done
           git diff --cached --quiet && exit 0

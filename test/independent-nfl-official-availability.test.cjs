@@ -21,3 +21,14 @@ t("archived official status reports use immutable restricted proof and exclude d
 });
 
 t("bounded upcoming report scope reaches Thursday from Tuesday",()=>{a.equal(targets([{...e,startAt:new Date(Date.parse(at)+60*3600000).toISOString()}],at).length,1);a.equal(targets([{...e,startAt:new Date(Date.parse(at)+73*3600000).toISOString()}],at).length,0);});
+
+t("unavailable source and unmatched status are distinguished without implying clearance",async()=>{
+ const mem={read:async()=>null},opts={clock:()=>at,events:()=>[e],sourceRead:async()=>Buffer.from("fixture")};
+ const missing=await run(mem,{...opts,sourceRead:async()=>{throw Error("source unavailable")}});
+ a.equal(missing.failures.report_source_unavailable,1);
+ const noMatch=await run(mem,{...opts,decode:async()=>[[{...status,gsisId:"other"}]]});
+ a.equal(noMatch.failures.no_exact_game_player_status,1);
+ const invalid=await run(mem,{...opts,decode:async()=>{throw Error("official_report_scope_unavailable")}});
+ a.equal(invalid.failures.official_report_scope_unavailable,1);
+ a.equal(invalid.paidRequests,0);
+});

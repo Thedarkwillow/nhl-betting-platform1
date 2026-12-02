@@ -262,10 +262,13 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT}={}){
   if(webUnavailable&&cdnUnavailable){skippedAfterDenial=targets.length-i;break;}
   try{games.push(await check(targets[i]));}catch(e){failed(e);}
  }
- if(!games.length)return {status:sourceRequests?"no_independent_box_reconciled_games":"no_new_verified_games",sourceRequests,
+ // Separate permitted independent ESPN source; never retry denied NBA hosts.
+ let independentFallback=null;
+ if(!games.length&&webUnavailable&&cdnUnavailable){independentFallback=await require("./nba-independent-shot-fallback.cjs").collectFallback(retained(root,t).filter(x=>!previous.has(x.id)),get,now);games.push(...independentFallback.games);}
+ if(!games.length)return {independentFallback:independentFallback?{requests:independentFallback.requests,failures:independentFallback.failures}:null,status:sourceRequests?"no_independent_box_reconciled_games":"no_new_verified_games",sourceRequests,
   failures,cdnUnavailable,webUnavailable,skippedAfterDenial,rawRowsPublished:0,paidRequests:0};
  return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games},now),
-  sourceRequests,gamesRejected:targets.length-games.length,failures,cdnUnavailable,webUnavailable,skippedAfterDenial};
+  sourceRequests,gamesRejected:Math.max(0,targets.length-games.length),failures,cdnUnavailable,webUnavailable,skippedAfterDenial,independentFallback:independentFallback?{requests:independentFallback.requests,verifiedGames:independentFallback.games.length,failures:independentFallback.failures}:null};
 }
 if(require.main===module)(async()=>{
  const r=await collect(archiveFrom(process.env));

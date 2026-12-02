@@ -56,22 +56,38 @@ function verifiedSchedule(events,docs,at){
  }
  return {games:games.filter(x=>games.filter(g=>g.eventId===x.eventId).length===1)};
 }
-async function run(a,{clock=now,get,sources=at=>({events:build(ROOT,at).events,docs:history(ROOT,"nba-schedule")}),slot="manual"}={}){
+// Injury documents are game-scoped; a fresh independently corroborated
+// official preview can authorize collection, but not active-player inference.
+async function freshPreviewSchedule(at,clock,collector=require("./nba-official-preview-schedule.cjs").collect){
+ const date=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(dt(at)));
+ const d=await collector(date,at,fetch,clock),knownAt=clock();
+ if(d?.kind!=="nba_official_schedule_v1"||d.scope!=="dated_preview_crosscheck"||!digest(d.sourceResponseSha256)||!digest(d.independentResponseSha256)||
+  !(dt(at)<=dt(d.capturedAt)&&dt(d.capturedAt)<=dt(knownAt))||!Array.isArray(d.games)||d.games.length>15)throw Error("preview_evidence_unverified");
+ const games=d.games.filter(g=>g.status===1&&Number.isSafeInteger(g.gameId)&&/^002\d{7}$/.test(String(g.gameId).padStart(10,"0"))&&
+  /^[A-Z]{3}$/.test(g.home)&&/^[A-Z]{3}$/.test(g.away)&&g.home!==g.away&&digest(g.sourceResponseSha256)&&
+  dt(g.startAt)>dt(knownAt)+900000&&dt(g.startAt)<=dt(knownAt)+18*3600000).map(g=>({eventId:String(g.gameId),startAt:g.startAt,home:g.home,away:g.away,status:1}));
+ if(!games.length||new Set(games.map(g=>g.eventId)).size!==games.length||new Set(games.map(g=>g.home+"|"+g.away+"|"+g.startAt)).size!==games.length)throw Error("preview_scope_unverified");
+ return {games,evidence:{kind:d.kind,source:d.source,scope:d.scope,capturedAt:d.capturedAt,knownAt,sourceResponseSha256:d.sourceResponseSha256,independentResponseSha256:d.independentResponseSha256,gameProofs:d.games.filter(g=>games.some(x=>x.eventId===String(g.gameId))).map(g=>({eventId:String(g.gameId),sourceResponseSha256:g.sourceResponseSha256}))}};
+}
+async function run(a,{clock=now,get,sources=at=>({events:build(ROOT,at).events,docs:history(ROOT,"nba-schedule")}),fresh=get?null:freshPreviewSchedule,slot="manual"}={}){
  const at=clock(),{date}=dayClock(dt(at)),base="morning/nba-official-availability-v1/"+date+"/"+slot;
  if(await a.read(base+"/receipt.json",{missingOk:true}))return {status:"already_archived",paidRequests:0};
- const {events,docs}=sources(at),schedule=verifiedSchedule(events,docs,at);
- const web=sourceClient(at);
- const r=await collect(schedule,[],at,get??web.get,clock,{gameHorizonMs:18*3600000});
+ let schedule={games:[]},scheduleMode="retained_identity_schedule",scheduleRecovery="not_needed";
+ try{const {events,docs}=sources(at);schedule=verifiedSchedule(events,docs,at);}catch{scheduleRecovery="retained_schedule_unavailable";}
+ if(!schedule.games.length&&fresh){try{schedule=await fresh(at,clock);scheduleMode="fresh_official_preview_plus_independent_schedule";scheduleRecovery="verified";}catch{scheduleRecovery="fresh_preview_unverified";}}
+ const asOf=clock();if(dayClock(dt(asOf)).date!==date)return {status:"capture_date_changed",paidRequests:0};
+ const web=sourceClient(asOf);
+ const r=await collect(schedule,[],asOf,get??web.get,clock,{gameHorizonMs:18*3600000});
  const requested=get?r.calls:web.requests();
- if(!r.receipt)return {status:r.state,verifiedEvents:schedule.games.length,sourceRequests:requested,paidRequests:0};
- const p=bytes(r.receipt),h=sha(p);
+ if(!r.receipt)return {status:r.state,verifiedEvents:schedule.games.length,scheduleMode,scheduleRecovery,sourceRequests:requested,paidRequests:0};
+ const p=bytes({...r.receipt,...(schedule.evidence?{freshScheduleEvidence:schedule.evidence}:{})}),h=sha(p);
  await immutable(a,base+"/"+h+".json",p);
  const readbackAt=clock();
  if(!(dt(r.receipt.capturedAt)<=dt(readbackAt)))throw Error("invalid_source_clock");
  await immutable(a,base+"/receipt.json",bytes({kind:"nba_official_availability_archive_receipt_v1",sha256:h,readbackAt,
   officialSourceObservedAt:r.receipt.capturedAt,positiveParticipationVerified:false}));
  return {status:"official_availability_readback_verified",verifiedEvents:schedule.games.length,
-  reportedStatuses:r.receipt.rows.length,notSubmitted:r.receipt.notSubmitted.length,readbackAt,sha256:h,
+  reportedStatuses:r.receipt.rows.length,notSubmitted:r.receipt.notSubmitted.length,readbackAt,sha256:h,scheduleMode,scheduleRecovery,
   sourceRequests:requested,paidRequests:0,rawRowsPublished:0,positiveParticipationVerified:false,
   lineupsConfirmed:false};
 }
@@ -81,4 +97,4 @@ if(require.main===module)(async()=>{
  if(!slot)throw Error("unknown_schedule");
  const r=await run(archiveFrom(process.env),{slot});console.log(JSON.stringify(r));
 })().catch(()=>{console.error("Official NBA availability archive unavailable");process.exitCode=1;});
-module.exports={verifiedSchedule,run,recentPdfUrls,sourceClient};
+module.exports={verifiedSchedule,run,recentPdfUrls,sourceClient,freshPreviewSchedule};

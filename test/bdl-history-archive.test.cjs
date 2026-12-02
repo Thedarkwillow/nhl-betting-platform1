@@ -49,3 +49,20 @@ test("approved trial actually archives bounded data and keeps normal strict defa
  const r=await collect({...options,ownerTrialWindow:true});
  a.equal(r.status,"archive_checkpoint_verified");a.equal(r.requests,2);a.equal(calls,3);a.equal((await scan(archive,p)).rows,1);
 });
+
+test("scheduled batch requires real pilot, honors morning and absolute deadline, and stops on durable denial",async()=>{
+ const {runWindow,protectedWindow}=require("../scripts/bdl-history-archive.cjs"), archive=store(),p=partition("games",2026);
+ let calls=0;const opts={archive,key:"fixture",clock,wait:async()=>{},client:async()=>{calls++;return new Response("",{status:403});},scheduled:true,maxRequests:2};
+ a.equal((await runWindow(opts)).status,"pilot_readback_required");a.equal(calls,0);
+ a.equal((await runWindow({...opts,clock:()=>Date.parse("2026-12-02T14:00:00Z")})).status,"protected_morning_window");a.equal(calls,0);
+ a.equal((await runWindow({...opts,clock:()=>Date.parse("2026-12-07T08:00:00Z")})).status,"trial_deadline");a.equal(calls,0);
+ a.equal(protectedWindow(Date.parse("2026-12-02T19:00:00Z")),false);
+ await collect({archive,key:"fixture",clock,wait:async()=>{},ownerTrialWindow:true,partitions:[p],maxRequests:2,client:async u=>u.pathname.includes("account")?Response.json({data:[ownerEntry]}):Response.json({data:[{id:1,season:2026}],meta:{next_cursor:1}})});
+ a.equal((await runWindow(opts)).status,"source_http_403");a.equal(calls,1);
+ a.equal((await runWindow(opts)).status,"prior_collection_hold");a.equal(calls,1);
+});
+test("per-request boundary blocks a data request that would cross protected morning",async()=>{
+ let now=Date.parse("2026-12-02T12:59:30Z"),calls=0;
+ const r=await collect({archive:store(),key:"fixture",clock:()=>now,wait:async()=>{now+=16000},ownerTrialWindow:true,protectMorning:true,maxRequests:2,client:async()=>{calls++;return Response.json({data:[ownerEntry]});}});
+ a.equal(r.status,"protected_morning_window");a.equal(calls,1);
+});

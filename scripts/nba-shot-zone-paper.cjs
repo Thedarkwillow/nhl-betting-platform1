@@ -233,10 +233,10 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT,slot="dai
  if(await archive.read(base(t,slot)+"/receipt.json",{missingOk:true}))return {status:"existing_shot_packet_no_refetch",sourceRequests:0,paidRequests:0,rawRowsPublished:0};
  const past=await readPackets(archive,t),previous=new Set(past.flatMap(p=>p.games.map(g=>g.eventId)));
  let events=[];try{events=(await require("./current-independent-identity.cjs").read(archive,t)).events;}catch{}
- const candidates=()=>prioritize(retained(root,t).filter(x=>!previous.has(x.id)),past,events,t);
+ const candidates=(espn=false)=>prioritize(retained(root,t).filter(x=>!previous.has(x.id)&&(!espn||x.doc?.rows?.every(p=>Number.isSafeInteger(p.fieldGoalsAttempted)&&Number.isSafeInteger(p.threePointersAttempted)))),past,events,t);
  // Supplemental batches reuse the validated independent source instead of probing previously denied NBA hosts.
  if(past.some(p=>p.games.some(g=>g.coordinateFrame==="espn_halfcourt_checked_shot_distances_v1"))){
-  const f=await require("./nba-independent-shot-fallback.cjs").collectFallback(candidates(),fetcher,now);
+  const f=await require("./nba-independent-shot-fallback.cjs").collectFallback(candidates(true),fetcher,now);
   if(!f.games.length)return {status:"no_independent_box_reconciled_games",sourceRequests:f.requests,failures:f.failures,paidRequests:0,rawRowsPublished:0};
   return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games:f.games},now,slot),sourceRequests:f.requests,failures:f.failures,slot};
  }
@@ -288,7 +288,7 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT,slot="dai
  }
  // Separate permitted independent ESPN source; never retry denied NBA hosts.
  let independentFallback=null;
- if(!games.length&&webUnavailable&&cdnUnavailable){independentFallback=await require("./nba-independent-shot-fallback.cjs").collectFallback(candidates(),get,now);games.push(...independentFallback.games);}
+ if(!games.length&&webUnavailable&&cdnUnavailable){independentFallback=await require("./nba-independent-shot-fallback.cjs").collectFallback(candidates(true),get,now);games.push(...independentFallback.games);}
  if(!games.length)return {independentFallback:independentFallback?{requests:independentFallback.requests,failures:independentFallback.failures}:null,status:sourceRequests?"no_independent_box_reconciled_games":"no_new_verified_games",sourceRequests,
   failures,cdnUnavailable,webUnavailable,skippedAfterDenial,rawRowsPublished:0,paidRequests:0};
  return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games},now,slot),

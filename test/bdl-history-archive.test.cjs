@@ -17,3 +17,35 @@ test("all-access scheduled cancellation uses actual trial_end, not billing perio
 test("account evidence redacts unknown values and refuses cancellation conflicts",()=>{const {accountEvidence}=require("../scripts/bdl-history-archive.cjs");const v=accountEvidence({data:[{sport:"all_access_v3",tier:"paid_plus",status:"active",trial_conversion_status:"cancel_scheduled",cancel_at_period_end:false,trial_end:"2026-12-08T00:00:00Z",email:"private@example.com"},{sport:"SECRET",tier:"SECRET",status:"SECRET"}]},clock);a.equal(v.trial,null);a.equal(v.diagnostic.reason,"cancellation_unverified");a.ok(!JSON.stringify(v).includes("SECRET"));a.ok(!JSON.stringify(v).includes("private@example.com"));});
 
 test("advanced partitions retain exact game scope and query type",()=>{const {validate}=require("../scripts/bdl-history-archive.cjs");const p=partition("tracking",2025,[1],"passing");a.equal(urlFor(p,null).pathname,"/nba/v1/stats/tracking");a.equal(urlFor(p,null).searchParams.get("type"),"passing");a.throws(()=>partition("shooting",2025,[1],"not_a_type"));a.throws(()=>validate(p,{data:[{id:1,game_id:1,player_id:2,type:"drives",stats:{}}],meta:{}},null),/advanced_scope/);a.equal(urlFor(partition("advanced",2025,[1]),null).searchParams.get("period"),"0");});
+
+const ownerEntry={sport:"all_access_v3",tier:"paid_plus",status:"trialing",trial_conversion_status:null,cancel_at_period_end:false,trial_end:"2026-12-08T12:00:00Z"};
+test("owner approval allows only explicit current all-access trial, not paid or ambiguous states",()=>{
+ const {accountEvidence}=require("../scripts/bdl-history-archive.cjs");
+ const read=(entries,opts={ownerTrialWindow:true},now=clock)=>accountEvidence({data:entries},now,opts).trial;
+ a.equal(read([ownerEntry],{}),null);
+ a.equal(read([ownerEntry]).ownerTrialWindow,true);
+ a.equal(read([ownerEntry]).cancelScheduled,false);
+ a.equal(read([ownerEntry]).stopAt,"2026-12-07T08:00:00.000Z");
+ for(const changes of [{status:"active"},{status:"past_due"},{trial_conversion_status:"converted"},{trial_conversion_status:"payment_pending"},{trial_end:null},{trial_end:"2026-12-02T05:00:00Z"},{cancel_at_period_end:null}])a.equal(read([{...ownerEntry,...changes}]),null);
+ a.equal(read([ownerEntry,ownerEntry]),null);
+ a.equal(read([ownerEntry,{...ownerEntry,sport:"nba",status:"active"}]),null);
+ a.equal(read([ownerEntry],{ownerTrialWindow:true},()=>Date.parse("2026-12-07T08:00:00Z")),null);
+ a.equal(read([{...ownerEntry,trial_end:"2026-12-04T00:00:00Z"}]).stopAt,"2026-12-03T00:00:00.000Z");
+});
+test("approved trial stops before dispatch after crossing 24-hour cutoff and never calls after fixed stop",async()=>{
+ const start=Date.parse("2026-12-02T04:00:00Z");let now=start,calls=0;
+ const client=async()=>{calls++;return Response.json({data:[{...ownerEntry,trial_end:new Date(start+86400000+30000).toISOString()}]});};
+ const r=await collect({key:"fixture",archive:store(),clock:()=>now,wait:async()=>{now+=16000;},client,ownerTrialWindow:true,maxRequests:2});
+ a.equal(r.status,"trial_deadline");a.equal(calls,1);
+ now=Date.parse("2026-12-07T08:00:00Z");calls=0;
+ const stop=await collect({key:"fixture",archive:store(),clock:()=>now,client,ownerTrialWindow:true,maxRequests:2});
+ a.equal(stop.status,"trial_deadline");a.equal(calls,0);
+});
+test("approved trial actually archives bounded data and keeps normal strict default",async()=>{
+ let calls=0;const archive=store(),p=partition("games",2026);
+ const client=async u=>{calls++;return u.pathname.includes("account")?Response.json({data:[ownerEntry]}):Response.json({data:[{id:1,season:2026}],meta:{}});};
+ const options={key:"fixture",archive,clock,client,wait:async()=>{},maxRequests:2,partitions:[p]};
+ a.equal((await collect(options)).status,"trial_or_cancellation_unverified");
+ const r=await collect({...options,ownerTrialWindow:true});
+ a.equal(r.status,"archive_checkpoint_verified");a.equal(r.requests,2);a.equal(calls,3);a.equal((await scan(archive,p)).rows,1);
+});

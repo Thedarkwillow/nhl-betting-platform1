@@ -1,10 +1,10 @@
 name: BALLDONTLIE historical archive pilot
 on:
   pull_request:
-    paths: ['scripts/bdl-history-archive.cjs','src/bdl-multisport-history.cjs','src/bdl-auxiliary-history.cjs','src/bdl-research-request-contracts.cjs','test/bdl-auxiliary-history.test.cjs','test/bdl-multisport-history.test.cjs','test/bdl-history-archive.test.cjs','scripts/bdl-private-backup.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-history-archive.yml']
+    paths: ['scripts/bdl-history-archive.cjs','src/bdl-multisport-history.cjs','src/bdl-auxiliary-history.cjs','src/bdl-lab-research-benchmark.cjs','test/bdl-lab-research-benchmark.test.cjs','src/bdl-research-request-contracts.cjs','test/bdl-auxiliary-history.test.cjs','test/bdl-multisport-history.test.cjs','test/bdl-history-archive.test.cjs','scripts/bdl-private-backup.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-history-archive.yml']
   push:
     branches: [main]
-    paths: ['scripts/bdl-history-archive.cjs','src/bdl-multisport-history.cjs','src/bdl-auxiliary-history.cjs','src/bdl-research-request-contracts.cjs','test/bdl-auxiliary-history.test.cjs','test/bdl-multisport-history.test.cjs','test/bdl-history-archive.test.cjs','scripts/bdl-private-backup.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-history-archive.yml']
+    paths: ['scripts/bdl-history-archive.cjs','src/bdl-multisport-history.cjs','src/bdl-auxiliary-history.cjs','src/bdl-lab-research-benchmark.cjs','test/bdl-lab-research-benchmark.test.cjs','src/bdl-research-request-contracts.cjs','test/bdl-auxiliary-history.test.cjs','test/bdl-multisport-history.test.cjs','test/bdl-history-archive.test.cjs','scripts/bdl-private-backup.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-history-archive.yml']
   workflow_dispatch:
   schedule:
     - cron: '13,43 0-12,19-23 2-7 12 *'
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/bdl-history-archive.test.cjs test/bdl-private-backup.test.cjs test/bdl-multisport-history.test.cjs test/bdl-auxiliary-history.test.cjs
+      - run: node --test test/bdl-history-archive.test.cjs test/bdl-private-backup.test.cjs test/bdl-multisport-history.test.cjs test/bdl-auxiliary-history.test.cjs test/bdl-lab-research-benchmark.test.cjs
       - name: Bounded archive checkpoint
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:

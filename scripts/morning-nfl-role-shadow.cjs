@@ -5,6 +5,7 @@ const {scaleMass}=require("../src/morning-prop-market-history.cjs");
 const {SPEC}=require("../src/nfl-dedicated-core-market-lab.cjs");
 const sha=x=>createHash("sha256").update(x).digest("hex");
 const dt=Date.parse,key=(...x)=>JSON.stringify(x),mean=a=>a.reduce((s,r)=>s+r,0)/a.length;
+const canonical=t=>({LA:"LAR",JAC:"JAX",WSH:"WAS",AZ:"ARI"}[t]??t);
 const roles=new Set(["QB","RB","FB","WR","TE"]),markets=Object.keys(SPEC).filter(m=>m!=="completion_pct");
 const date=x=>typeof x==="string"&&Number.isFinite(dt(x));
 function makeRoleShadow(root,at,events){
@@ -17,18 +18,18 @@ function makeRoleShadow(root,at,events){
  const d=JSON.parse(bytes);
  if(d.kind!=="nflverse_public_native_history_v1"||d.season!==p.season||!date(d.observedAt)||(dt(d.observedAt)>dt(at)||dt(at)-dt(d.observedAt)>8*86400000))return ()=>null;
  const games=new Map(), positions=new Map(),stats=new Map(),pre=new Map();
- for(const g of d.games){if(games.has(g.gameId))throw Error("nfl_role_duplicate_game");games.set(g.gameId,g);}
+ for(const g of d.games){if(games.has(g.gameId))throw Error("nfl_role_duplicate_game");games.set(g.gameId,{...g,home:canonical(g.home),away:canonical(g.away)});}
  for(const [id,team,role,weeks] of p.groups)if(roles.has(role)&&Array.isArray(weeks))for(const w of weeks){
-  const k=key(id,team,w);positions.set(k,positions.has(k)&&positions.get(k)!==role?null:role);
+  const k=key(id,canonical(team),w);positions.set(k,positions.has(k)&&positions.get(k)!==role?null:role);
  }
  for(const r of d.playerRows){
   const k=key(r.playerId,r.gameId);stats.set(k,stats.has(k)?null:r);
  }
  for(const r of stats.values()){
   if(!r)continue;
-  const g=games.get(r.gameId),position=positions.get(key(r.playerId,r.team,r.week));
+  const g=games.get(r.gameId),team=canonical(r.team),opponent=canonical(r.opponent),position=positions.get(key(r.playerId,team,r.week));
   if(!g||g.completedScoreObserved!==true||g.week!==r.week||g.startAt!==r.gameStartAt||!(dt(g.startAt)<dt(d.observedAt))||
-   !roles.has(position)||r.team===r.opponent||![[g.home,g.away],[g.away,g.home]].some(([t,o])=>t===r.team&&o===r.opponent))continue;
+   !roles.has(position)||team===opponent||![[g.home,g.away],[g.away,g.home]].some(([t,o])=>t===team&&o===opponent))continue;
   const batch=pre.get(g.week)??[];
   for(const market of markets){
    const s=SPEC[market],value=r.stats?.[s.target],opp=s.roleExposure??s.exposure;
@@ -37,18 +38,19 @@ function makeRoleShadow(root,at,events){
    if(!Number.isSafeInteger(value)||!Number.isSafeInteger(opportunity)||opportunity<=0||
       !Number.isSafeInteger(rateExposure)||rateExposure<0||rateExposure===0&&value!==0)continue;
    batch.push({market,value,opportunity,rateExposure,rawStat:value,position,season:d.season,gameId:g.gameId,
-    startAt:g.startAt,playerId:r.playerId,team:r.team,opponent:r.opponent});
+    startAt:g.startAt,playerId:r.playerId,team,opponent});
   }
   pre.set(g.week,batch);
  }
  const cache=new Map();
- return o=>{
+ return original=>{
+  const o={...original,team:canonical(original.team),opponent:canonical(original.opponent)};
   if(o.sport!=="NFL"||!markets.includes(o.market)||o.period!=="full_game"||!Number.isFinite(o.line))return null;
   const g=games.get(o.eventId);
   if(!g||g.completedScoreObserved!==false||!(dt(g.startAt)>dt(at))||dt(g.startAt)!==dt(o.startAt)||
    ![[g.home,g.away],[g.away,g.home]].some(([t,u])=>t===o.team&&u===o.opponent))return null;
   const rosters=events.filter(e=>e.sport==="NFL"&&e.eventId===o.eventId&&dt(e.startAt)===dt(g.startAt)&&dt(e.observedAt)<=dt(at));
-  const roster=rosters.length===1?rosters[0].roster.filter(r=>r.playerId===o.playerId&&r.team===o.team):[];
+  const roster=rosters.length===1?rosters[0].roster.filter(r=>r.playerId===o.playerId&&canonical(r.team)===o.team):[];
   if(roster.length!==1||!roles.has(roster[0].position))return null;
   if(!cache.has(g.week)){
    const c=state(),rows=[...pre].filter(([w])=>w<g.week).flatMap(([,a])=>a)

@@ -57,7 +57,8 @@ async function run(a,{clock=now,sourceRead=source,events=null,decode=parse,slot=
  if(await a.read(base+"/receipt.json",{missingOk:true}))return {status:"already_archived",paidRequests:0};
  let groups=targets(events?events(at):build(ROOT,at).events,at);let identityFallback=false;
  if(!events){try{const fresh=await require("./current-independent-identity.cjs").read(a,at),fallback=await require("./collect-independent-nhl-preview.cjs").pinnedEvents(a,at);const current=require("./current-independent-identity.cjs").current([...fallback,...fresh.events],at);const more=targets(current,at);if(more.length){groups=more;identityFallback=true;}}catch{}}
- const sources=[],rows=[];let calls=0;
+ const sources=[],rows=[],failures={};let calls=0;
+ const fail=k=>failures[k]=(failures[k]??0)+1;
  for(const q of groups){
   const r=q.games.flatMap(g=>g.roster).map(p=>({week:q.week,season:q.year,gsis_id:p.playerId,team:p.team,full_name:p.name}));
   const k=[...new Set(q.games.flatMap(g=>g.teams.map(t=>t.code==="LAR"?"LA":t.code)))];
@@ -65,18 +66,18 @@ async function run(a,{clock=now,sourceRead=source,events=null,decode=parse,slot=
   try{
    calls++;const raw=await sourceRead(url),capturedAt=clock();
    const [parsed]=await decode({week:q.week,year:q.year,at:capturedAt,teams:k,rosters:r,html:raw.toString("utf8")});
-   const scoped=bind(q,parsed,capturedAt);if(!scoped.length)continue;
+   const scoped=bind(q,parsed,capturedAt);if(!scoped.length){fail("no_exact_game_player_status");continue;}
    sources.push({url,sha256:sha(raw),capturedAt});rows.push(...scoped);
-  }catch{}
+  }catch(e){fail(e.message==="official_report_scope_unavailable"?"official_report_scope_unavailable":"report_source_unavailable");}
  }
- if(!rows.length)return {status:groups.length?"official_report_no_verified_upcoming_status":"no_verified_upcoming_nfl_game",sourceRequests:calls,paidRequests:0,identityFallback};
+ if(!rows.length)return {status:groups.length?"official_report_no_verified_upcoming_status":"no_verified_upcoming_nfl_game",sourceRequests:calls,paidRequests:0,identityFallback,failures};
  const d=bytes({kind:"restricted_nfl_official_pregame_status_v1",sources,rows,missingIsActive:false,lineupsConfirmed:false}),id=sha(d);
  await immutable(a,base+"/"+id+".json",d);
  const readbackAt=clock();
  if(rows.some(r=>!(dt(readbackAt)<dt(r.startAt)-900000)))throw Error("readback_late");
  await immutable(a,base+"/receipt.json",bytes({kind:"nfl_official_availability_archive_receipt_v1",readbackAt,sha256:id}));
  return {status:"official_nfl_status_readback_verified",sourceRequests:calls,paidRequests:0,rawRowsPublished:0,
-  identityFallback,reportedStatuses:rows.length,matchedEvents:new Set(rows.map(r=>r.eventId)).size,readbackAt,lineupsConfirmed:false};
+  identityFallback,failures,reportedStatuses:rows.length,matchedEvents:new Set(rows.map(r=>r.eventId)).size,readbackAt,lineupsConfirmed:false};
 }
 if(require.main===module)(async()=>{
  const slot=process.env.GITHUB_EVENT_NAME==="schedule"?(/^50 (5|8) \* \* \*$/.exec(process.env.GITHUB_EVENT_SCHEDULE??"")?.[1]??null):"manual";

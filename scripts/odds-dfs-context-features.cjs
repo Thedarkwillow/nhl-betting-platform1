@@ -18,7 +18,9 @@ async function attach(a,board,rows,identities,hist){
  const roleDiagnostics={};
  const roleFn=await safe(()=>s==="NFL"?makeRoleShadow(ROOT,at,known,roleDiagnostics):position.prepare(positionPacket,at,known));
  if(s==="NFL"){counts.positionDiagnostics=roleDiagnostics;if(!roleFn)roleDiagnostics.sourceUnavailable=1;}
- const shotFn=await safe(()=>s==="NBA"&&shots?.length?shot.prepare(shots,at):null);
+ const shotDiagnostics={};
+ const shotFn=await safe(()=>s==="NBA"&&shots?.length?shot.prepare(shots,at,shotDiagnostics):null);
+ if(s==="NBA"){counts.shotDiagnostics=shotDiagnostics;if(!shotFn)shotDiagnostics.sourceUnavailable=1;}
  const schedule={games:known.filter(e=>e.sport===s&&e.teams?.length===2&&e.teams.some(t=>t.homeAway==="home")&&e.teams.some(t=>t.homeAway==="away")).map(e=>({eventId:e.eventId,startAt:e.startAt,home:e.teams.find(t=>t.homeAway==="home").code,away:e.teams.find(t=>t.homeAway==="away").code,status:1}))};
  const statusFn=await safe(()=>statusLookup(board,statuses??[],known,schedule));
  for(const r of rows){

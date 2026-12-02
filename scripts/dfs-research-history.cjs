@@ -57,5 +57,5 @@ function nbaQuarter(root,at){
   }
  }return out;
 }
-function load(root,at){return [...history(root,at,{context:true}),...supplemental(root,at),...nflSpecialist(root,at),...nbaQuarter(root,at),...require("./independent-nhl-regulation-toi.cjs").load(root,at)].map(r=>({...r,season:r.season??season(r.sport,r.startAt,r.eventId)}));}
+function load(root,at){return [...history(root,at,{context:true}),...supplemental(root,at),...nflSpecialist(root,at),...nbaQuarter(root,at),...require("./independent-nhl-regulation-toi.cjs").load(root,at),...require("./independent-nfl-fantasy-history.cjs").load(root,at)].map(r=>({...r,season:r.season??season(r.sport,r.startAt,r.eventId)}));}
 module.exports={load,season,extraNBA,EXTRA,nflSpecialist,nbaQuarter,nbaFantasyTenths,RULE_AT,FANTASY_REV};

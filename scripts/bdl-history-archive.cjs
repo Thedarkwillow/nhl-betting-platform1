@@ -4,6 +4,7 @@ const {createHash}=require("node:crypto");
 const {setTimeout:pause}=require("node:timers/promises");
 const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
 const sha=b=>createHash("sha256").update(b).digest("hex"),BASE="morning/bdl-history/v1",seasons=[2026,2025,2024,2023];
+const OWNER_TRIAL_STOP=Date.parse("2026-12-07T08:00:00Z"),DAY=86400000;
 const int=x=>Number.isSafeInteger(x)&&x>0;
 const pageKey=(p,i)=>BASE+"/"+p.id+"/page-"+String(i).padStart(5,"0")+".json";
 function partition(kind,season,ids=[],type=null){
@@ -54,23 +55,29 @@ async function scan(archive,p,{visit=()=>{}}={}){
   if(cursors.has(cursor))throw Error("cursor_cycle");cursors.add(cursor);
  }throw Error("partition_page_cap");
 }
-function accountEvidence(d,clock){
+function accountEvidence(d,clock,{ownerTrialWindow=false}={}){
  const entries=Array.isArray(d?.data)?d.data:[];
  const known=(x,values)=>values.includes(x)?x:x==null?null:"unrecognized";
  const details=entries.slice(0,50).map(x=>({product:known(x?.sport,["nba","all_access_v3","nfl","nhl","cs2","valorant","dota2","lol"]),tier:known(x?.tier,["free","paid","paid_plus"]),status:known(x?.status,["active","trialing","past_due","canceled","incomplete","unpaid"]),conversion:known(x?.trial_conversion_status,["active","cancel_scheduled","converting","payment_pending","converted","cancelled","failed"]),cancelAtPeriodEnd:typeof x?.cancel_at_period_end==="boolean"?x.cancel_at_period_end:null,trialEndValid:typeof x?.trial_end==="string"&&Number.isFinite(Date.parse(x.trial_end)),trialFuture:typeof x?.trial_end==="string"&&Date.parse(x.trial_end)>clock()+120000}));
  const candidates=entries.filter(x=>["nba","all_access_v3"].includes(x?.sport)&&x.tier==="paid_plus"&&["trialing","active"].includes(x.status)&&["active","cancel_scheduled"].includes(x.trial_conversion_status)&&typeof x.trial_end==="string"&&Date.parse(x.trial_end)>clock()+120000);
  const valid=candidates.filter(x=>x.trial_conversion_status==="cancel_scheduled"&&x.cancel_at_period_end!==false);
+ const temporary=ownerTrialWindow&&clock()<OWNER_TRIAL_STOP?entries.filter(x=>x?.sport==="all_access_v3"&&x.tier==="paid_plus"&&x.status==="trialing"&&x.trial_conversion_status==null&&x.cancel_at_period_end===false&&typeof x.trial_end==="string"&&Date.parse(x.trial_end)>clock()+DAY):[];
+ const relevant=entries.filter(x=>["nba","all_access_v3"].includes(x?.sport)&&x.tier==="paid_plus"&&["active","trialing","past_due","unpaid","incomplete"].includes(x.status));
  const t=valid.length===1?valid[0]:null;
- return {trial:t?{product:t.sport,tier:t.tier,endsAt:t.trial_end,cancelScheduled:true}:null,diagnostic:{arrayPresent:Array.isArray(d?.data),count:entries.length,entries:details,eligibleCount:valid.length,reason:t?"verified":valid.length>1?"ambiguous_trials":candidates.length?"cancellation_unverified":"no_eligible_trial"}};
+ const o=!t&&valid.length===0&&temporary.length===1&&relevant.length===1?temporary[0]:null;
+ const selected=t??o;
+ const stop=selected?Math.min(Date.parse(selected.trial_end)-DAY,ownerTrialWindow?OWNER_TRIAL_STOP:Infinity):NaN;
+ const eligible=selected&&Number.isFinite(stop)&&clock()<stop;
+ return {trial:eligible?{product:selected.sport,tier:selected.tier,endsAt:selected.trial_end,cancelScheduled:!!t,ownerTrialWindow:!!o,stopAt:new Date(stop).toISOString()}:null,diagnostic:{arrayPresent:Array.isArray(d?.data),count:entries.length,entries:details,eligibleCount:eligible?1:0,reason:eligible?(o?"owner_approved_trial_only":"verified"):valid.length>1?"ambiguous_trials":candidates.length?"cancellation_unverified":"no_eligible_trial"}};
 }
-async function readTrial(key,request,clock){
- return accountEvidence(await request(new URL("https://api.balldontlie.io/account/v1/subscriptions"),true),clock);
+async function readTrial(key,request,clock,ownerTrialWindow){
+ return accountEvidence(await request(new URL("https://api.balldontlie.io/account/v1/subscriptions"),true),clock,{ownerTrialWindow});
 }
-async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRequests=8,partitions=seasons.map(y=>partition("games",y))}){
+async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRequests=8,ownerTrialWindow=false,partitions=seasons.map(y=>partition("games",y))}){
  if(!key)throw Error("missing_secret");if(!Number.isInteger(maxRequests)||maxRequests<2||maxRequests>80)throw Error("request_cap");
  let requests=0,trial=null,accountDiagnostic=null;const results=[];
  const request=async(u,bearer=false)=>{if(requests>=maxRequests)throw Error("request_cap");
-  if(requests)await wait(16000);if(trial&&clock()+120000>=Date.parse(trial.endsAt))throw Error("trial_deadline");
+  if(requests)await wait(16000);if((ownerTrialWindow&&clock()+20000>=OWNER_TRIAL_STOP)||(trial&&clock()+20000>=Date.parse(trial.stopAt)))throw Error("trial_deadline");
   requests++;const resp=await client(u,{headers:{Authorization:bearer?"Bearer "+key:key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
   if(!resp.ok)throw Error("source_http_"+resp.status);
   if(Number(resp.headers.get("content-length"))>4000000)throw Error("page_size");
@@ -80,8 +87,8 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
  try{
   // Verify destination access before requesting provider data.
   await immutable(archive,BASE+"/destination-probe-v2.json",Buffer.from(JSON.stringify({kind:"bdl_archive_destination_fixture_v2",synthetic:true})+"\n"));
-  const evidence=await readTrial(key,request,clock);trial=evidence.trial;accountDiagnostic=evidence.diagnostic;
-  if(!trial||!trial.cancelScheduled)return summary("trial_or_cancellation_unverified");
+  const evidence=await readTrial(key,request,clock,ownerTrialWindow);trial=evidence.trial;accountDiagnostic=evidence.diagnostic;
+  if(!trial||(!trial.cancelScheduled&&!trial.ownerTrialWindow))return summary("trial_or_cancellation_unverified");
   for(const p of partitions){
    const s=await scan(archive,p);const record={partition:p.id,previousPages:s.i,newPages:0,rows:s.rows,complete:s.complete,lastDigest:s.prior};results.push(record);
    if(s.complete)continue;
@@ -114,5 +121,5 @@ async function plan(archive){
  const priority={games:0,shots:1,defense:2,tracking:3,shooting:4,matchups:5,lineups:6,lineupstats:7,advanced:8,stats:9};
  return out.sort((a,b)=>priority[a.kind]-priority[b.kind]);
 }
-if(require.main===module)(async()=>{const a=archiveFrom(process.env),parts=await plan(a);const r=await collect({key:process.env.BALLDONTLIE,archive:a,partitions:parts,maxRequests:8});console.log(JSON.stringify(r));if(r.status!=="archive_checkpoint_verified")process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
+if(require.main===module)(async()=>{const a=archiveFrom(process.env),parts=await plan(a);const r=await collect({key:process.env.BALLDONTLIE,archive:a,partitions:parts,maxRequests:8,ownerTrialWindow:true});console.log(JSON.stringify(r));if(r.status!=="archive_checkpoint_verified")process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
 module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons};

@@ -85,7 +85,7 @@ async function readTrial(key,request,clock,ownerTrialWindow){
 }
 async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRequests=8,ownerTrialWindow=false,protectMorning=false,labResearch=false,laneCaps=null,partitions=seasons.map(y=>partition("games",y))}){
  if(!key)throw Error("missing_secret");if(!Number.isInteger(maxRequests)||maxRequests<2||maxRequests>80)throw Error("request_cap");
- let requests=0,trial=null,accountDiagnostic=null;const results=[],laneUsed={},auxSkipped=[];let labResult=null;
+ let requests=0,trial=null,accountDiagnostic=null;const results=[],laneUsed={},auxSkipped=[],historySkipped=[],held=new Map();let labResult=null;
  const request=async(u,bearer=false,rawResponse=false,{method="GET",body}={})=>{if(requests>=maxRequests)throw Error("request_cap");
   if(requests)await wait(16000);if((ownerTrialWindow&&clock()+20000>=OWNER_TRIAL_STOP)||(trial&&clock()+20000>=Date.parse(trial.stopAt)))throw Error("trial_deadline");
   if(protectMorning&&(protectedWindow(clock())||protectedWindow(clock()+20000)))throw Error("protected_morning_window");
@@ -94,7 +94,7 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
   if(Number(resp.headers.get("content-length"))>4000000)throw Error("page_size");
   const raw=Buffer.from(await resp.arrayBuffer());if(raw.length>4000000)throw Error("page_size");return bearer&&!rawResponse?JSON.parse(raw):raw;
  };
- const summary=(status)=>({kind:"bdl_historical_archive_receipt_v1",status,requests,trial,accountDiagnostic,results,auxSkipped,labResult,rawRowsPublished:0,modelApproved:false});
+ const summary=(status)=>({kind:"bdl_historical_archive_receipt_v1",status,requests,trial,accountDiagnostic,results,auxSkipped,historySkipped,labResult,rawRowsPublished:0,modelApproved:false});
  try{
   // Verify destination access before requesting provider data.
   await immutable(archive,BASE+"/destination-probe-v2.json",Buffer.from(JSON.stringify({kind:"bdl_archive_destination_fixture_v2",synthetic:true})+"\n"));
@@ -102,15 +102,16 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
   if(!trial||(!trial.cancelScheduled&&!trial.ownerTrialWindow))return summary("trial_or_cancellation_unverified");
   for(const p of partitions){
    const lane=p.aux?(p.kind==="lab_factors"?"LAB":"STORIES"):p.sport??"NBA";
-   const holdKey=BASE+"/aux-holds/"+p.id+".json";if(p.aux&&await archive.read(holdKey,{missingOk:true}))continue;if(laneCaps&&(laneUsed[lane]??0)>=(laneCaps[lane]??0))continue;
+   if(laneCaps&&(laneUsed[lane]??0)>=(laneCaps[lane]??0))continue;
+   const holdKey=p.aux?BASE+"/aux-holds/"+p.id+".json":BASE+"/history-holds/"+lane+"/"+p.kind+"/"+(p.type??"all")+".json";if(!held.has(holdKey))held.set(holdKey,!!await archive.read(holdKey,{missingOk:true}));if(held.get(holdKey))continue;
    const s=await scan(archive,p);const record={partition:p.id,previousPages:s.i,newPages:0,rows:s.rows,complete:s.complete,lastDigest:s.prior};results.push(record);
    if(s.complete)continue;
    while(requests<maxRequests&&(!laneCaps||(laneUsed[lane]??0)<(laneCaps[lane]??0))){
     let raw,doc,next;
     laneUsed[lane]=(laneUsed[lane]??0)+1;
     try{raw=await request(urlFor(p,s.cursor),p.aux&&aux.route(p).bearer,true);doc=JSON.parse(raw);next=validate(p,doc,s.cursor);}
-    catch(e){if(!p.aux||!["source_http_403","source_http_404","source_http_400","aux_schema"].includes(e.message))throw e;
-     await immutable(archive,holdKey,Buffer.from(JSON.stringify({status:e.message,observedAt:new Date(clock()).toISOString()})+"\n"));auxSkipped.push({partition:p.id,status:e.message});break;}
+    catch(e){const optional=p.aux?["source_http_403","source_http_404","source_http_400","aux_schema"]:["source_http_403","source_http_404","source_http_400","game_scope_mismatch","match_date_scope","map_scope","advanced_scope","season_mismatch","shot_scope","row_id","page_schema","cursor_invalid"];if(!optional.includes(e.message))throw e;
+     await immutable(archive,holdKey,Buffer.from(JSON.stringify({status:e.message,observedAt:new Date(clock()).toISOString()})+"\n"));held.set(holdKey,true);(p.aux?auxSkipped:historySkipped).push({partition:p.id,status:e.message,endpointHeld:!p.aux});break;}
     for(const x of rowList(p,doc)){const id=rowId(p,x);if(s.ids.has(id))throw Error("duplicate_across_pages");s.ids.add(id);}
     if(next!==null&&s.cursors.has(next))throw Error("cursor_cycle");
     const e={kind:"bdl_archive_page_v1",partition:p.id,index:s.i,cursor:s.cursor,nextCursor:next,previousDigest:s.prior,observedAt:new Date(clock()).toISOString(),rawSha256:sha(raw),rows:rowList(p,doc).length,gzipBase64:gzipSync(raw).toString("base64")};
@@ -167,7 +168,7 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  const parts=[...orderedNba,...lanes.flatMap(x=>x.pending),...auxiliary.pending];
  const r=await collect({key,archive,client,wait,clock,partitions:parts,maxRequests,ownerTrialWindow:true,protectMorning:true,laneCaps,labResearch:true});
  r.coverageBeforeRun=lanes.map(x=>x.coverage);
- r.fullCoverageVerified=false;
+ r.fullCoverageVerified=false;r.trigger=process.env.GITHUB_EVENT_NAME??"local";r.bulkMode=scheduled;
  if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window"].includes(r.status)){
   await immutable(archive,HOLD,Buffer.from(JSON.stringify({kind:"bdl_trial_hold_v1",status:r.status,observedAt:new Date(clock()).toISOString()})+"\n"));
  }

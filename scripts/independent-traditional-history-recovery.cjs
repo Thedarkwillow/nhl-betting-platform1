@@ -12,7 +12,20 @@ const ndir="research/pickfinder-public-validation-v1/nba-final-history",hdir="re
 const validDay=x=>/^\d{4}-\d\d-\d\d$/.test(x??"")&&Number.isFinite(dt(x));
 function save(root,dir,doc){const b=Buffer.from(JSON.stringify(doc)+"\n"),digest=sha(b),folder=path.join(root,dir),p=path.join(folder,digest+".json");fs.mkdirSync(folder,{recursive:true});if(fs.existsSync(p)){if(sha(fs.readFileSync(p))!==digest)throw Error("archive_conflict");}else fs.writeFileSync(p,b,{flag:"wx"});return digest;}
 function receipts(root){const p=path.join(root,rdir),out=[];if(!fs.existsSync(p))return out;for(const f of fs.readdirSync(p)){if(!/^[a-f0-9]{64}\.json$/.test(f))continue;const b=fs.readFileSync(path.join(p,f));if(sha(b)!==f.slice(0,64))throw Error("receipt_conflict");const d=JSON.parse(b);if(d.kind==="independent_traditional_day_recovery_v1"&&validDay(d.date))out.push(d);}return out;}
-function nextDay(s,y,at,rr){const first=Date.UTC(y,8,15),last=Math.min(Date.UTC(y+1,4,1),dt(day(dt(at)-86400000)));let retry=null;for(let t=last;t>=first;t-=86400000){const date=day(t),old=rr.filter(r=>r.sport===s&&r.date===date);if(!old.length)return date;if(old.some(r=>r.complete===true)||old.some(r=>dt(at)-dt(r.observedAt)<7*86400000))continue;retry??=date;}return retry;}
+// Use the previous Pacific calendar day, never tonight's unfinished games.
+// Prioritize the regular-season portion of completed seasons, but retain
+// every date in the original search interval (including later April dates).
+function nextDay(s,y,at,rr){
+ const {date:local}=require("./public-morning-readiness.cjs").dayClock(dt(at));
+ const first=Date.UTC(y,8,15),last=Math.min(Date.UTC(y+1,4,1),dt(local)-86400000);
+ const anchor=last>=Date.UTC(y+1,4,1)?Date.UTC(y+1,3,10):last;
+ const dates=[];
+ for(let t=anchor;t>=first;t-=86400000)dates.push(t);
+ for(let t=last;t>anchor;t-=86400000)dates.push(t);
+ let retry=null;
+ for(const t of dates){const date=day(t),old=rr.filter(r=>r.sport===s&&r.date===date);if(!old.length)return date;if(old.some(r=>r.complete===true)||old.some(r=>dt(at)-dt(r.observedAt)<7*86400000))continue;retry??=date;}
+ return retry;
+}
 async function run(root,{client=fetch,now=clock}={}){
  const at=now(),active=new Date(dt(at)).getUTCFullYear()-(new Date(dt(at)).getUTCMonth()<6?1:0),years=[active-3,active-2,active-1,active],rr=receipts(root),denied=new Set(),failures={},stats={NBA:{games:0,rows:0},NHL:{games:0,rows:0}},MAX=120,MAX_GAMES=40,MAX_ROUNDS=5;let requests=0;
  const fail=k=>failures[k]=(failures[k]??0)+1;

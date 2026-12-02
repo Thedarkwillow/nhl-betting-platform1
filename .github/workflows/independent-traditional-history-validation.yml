@@ -77,7 +77,7 @@ jobs:
         run: |
           h=$(TZ=America/Los_Angeles date +%H)
           if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo "eligible=false" >> "$GITHUB_OUTPUT"; else echo "eligible=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Bounded official NBA and NHL historical backfill
+      - name: Bounded regular-season-first NBA and NHL historical backfill
         if: steps.gate.outputs.eligible == 'true'
         continue-on-error: true
         run: node scripts/independent-traditional-history-recovery.cjs

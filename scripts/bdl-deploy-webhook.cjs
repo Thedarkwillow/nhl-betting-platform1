@@ -24,7 +24,8 @@ async function main(env=process.env){
  if(!trial||trial.product!=="all_access_v3")return {status:"trial_unverified",calls};
  if(!/^[a-z0-9][a-z0-9-]{1,62}$/.test(env.MORNING_R2_BUCKET))throw Error("bucket_scope");
  const cfg=resolve("scheduler/bdl-webhook-receiver/wrangler.generated.json");
- const wrangler=(args,input)=>{const p=spawnSync("npx",["--yes","wrangler@4",...args,"--config",cfg],{input,encoding:"utf8",timeout:180000,maxBuffer:1000000,env});if(p.status!==0)throw Error("worker_deploy_or_secret_failed");return p.stdout;};
+ const deployEnv=Object.fromEntries(["PATH","HOME","USER","TMPDIR","CI","CLOUDFLARE_API_TOKEN","CLOUDFLARE_ACCOUNT_ID"].filter(k=>env[k]).map(k=>[k,env[k]]));
+ const wrangler=(args,input)=>{const p=spawnSync("npx",["--yes","wrangler@4",...args,"--config",cfg],{input,encoding:"utf8",timeout:180000,maxBuffer:1000000,env:deployEnv});if(p.status!==0)throw Error("worker_deploy_or_secret_failed");return p.stdout;};
  writeFileSync(cfg,JSON.stringify({name:NAME,main:"worker.mjs",compatibility_date:"2026-11-01",compatibility_flags:["nodejs_compat"],workers_dev:true,preview_urls:false,vars:{BDL_STOP_AT:trial.stopAt},r2_buckets:[{binding:"ARCHIVE",bucket_name:env.MORNING_R2_BUCKET}]}),{flag:"wx"});
  try{
   const out=wrangler(["deploy"]);const urls=[...new Set(out.match(/https:\/\/bdl-research-webhook-receiver\.[a-z0-9-]+\.workers\.dev/g)??[])];if(urls.length!==1)throw Error("worker_url_unverified");
@@ -34,7 +35,7 @@ async function main(env=process.env){
   const d=(await request("/webhooks/v1/endpoints",{method:"POST",body:{url,event_types:events,description:"Trial-only research lifecycle receiver"}})).data;
   if(!uuid(d?.id)||d.url!==url||typeof d.secret!=="string"||!d.secret.startsWith("whsec_"))throw Error("endpoint_schema");
   // Signing secret is passed only on stdin; never archived or printed.
-  wrangler(["secret","put","BDL_SIGNING_SECRET"],d.secret);
+  wrangler(["secret","put","BDL_SIGNING_SECRET"],d.secret+"\n");
   await save("registered-endpoint.json",{id:d.id,url,eventTypes:events,stopAt:trial.stopAt});
   const ready=await fetch(urls[0]+"/health",{redirect:"error",signal:AbortSignal.timeout(10000)});if(!ready.ok||(await ready.json()).accepting!==true)throw Error("worker_secret_unverified");
   const test=await request("/webhooks/v1/endpoints/"+d.id+"/test",{method:"POST"});

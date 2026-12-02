@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "kind": "public_nhl_nfl_pacific_morning_collection_health_v1",
-  "generatedAt": "2026-12-01T08:18:21.108Z",
-  "pacificDate": "2026-12-01",
+  "generatedAt": "2026-12-02T12:45:32.158Z",
+  "pacificDate": "2026-12-02",
   "slots": {
     "06:00": {
       "status": "no_verified_full_capture",

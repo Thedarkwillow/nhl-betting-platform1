@@ -10,9 +10,14 @@ const roles=new Set(["QB","RB","FB","WR","TE"]),markets=Object.keys(SPEC).filter
 const date=x=>typeof x==="string"&&Number.isFinite(dt(x));
 function makeRoleShadow(root,at,events,diagnostics=null){
  const miss=k=>{if(diagnostics)diagnostics[k]=(diagnostics[k]??0)+1;return null;};
- const pbytes=fs.readFileSync(path.join(root,"research/independent-native/nfl-weekly-positions-2026.json"));
- const p=JSON.parse(pbytes);
- if(p.kind!=="independent_nfl_weekly_positions_v1"||p.season!==2026||!date(at)||!date(p.upstreamPublishedAt)||
+ let pbytes=fs.readFileSync(path.join(root,"research/independent-native/nfl-weekly-positions-2026.json"));
+ const folder=path.join(root,"research/independent-native/nfl-weekly-position-history"),season=Number(at.slice(0,4))-(Number(at.slice(5,7))<=2?1:0);
+ const options=[pbytes];
+ if(fs.existsSync(folder))for(const f of fs.readdirSync(folder)){if(!/^[a-f0-9]{64}\.json$/.test(f))continue;const b=fs.readFileSync(path.join(folder,f));if(sha(b)!==f.slice(0,64))throw Error("nfl_position_digest");const x=JSON.parse(b);if(x.kind==="independent_nfl_weekly_positions_v1"&&x.season===season&&x.sourceUrl==="https://github.com/nflverse/nflverse-data"&&x.licenseUrl==="https://creativecommons.org/licenses/by/4.0/"&&/^[a-f0-9]{64}$/.test(x.sourceDigest)&&dt(x.observedAt)<=dt(at)&&x.observedAt===x.upstreamPublishedAt)options.push(b);}
+ const candidates=options.map(b=>({b,p:JSON.parse(b)})).filter(x=>x.p.season===season&&date(x.p.upstreamPublishedAt)&&dt(x.p.upstreamPublishedAt)<=dt(at)).sort((a,b)=>dt(b.p.upstreamPublishedAt)-dt(a.p.upstreamPublishedAt));
+ if(!candidates.length)return ()=>miss("position_archive_missing");
+ pbytes=candidates[0].b;const p=candidates[0].p;
+ if(p.kind!=="independent_nfl_weekly_positions_v1"||p.season!==season||!date(at)||!date(p.upstreamPublishedAt)||
     dt(p.upstreamPublishedAt)>dt(at)||!/^[a-f0-9]{64}$/.test(p.nativeDigest)||!Array.isArray(p.groups))return ()=>null;
  const bytes=fs.readFileSync(path.join(root,"research/pickfinder-public-nfl-v1/season",p.nativeDigest+".json"));
  if(sha(bytes)!==p.nativeDigest)throw Error("nfl_role_archive_digest_mismatch");

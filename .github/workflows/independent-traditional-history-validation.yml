@@ -6,6 +6,10 @@ on:
       - 'scripts/dfs-history-model-validation.cjs'
       - 'scripts/independent-traditional-history-recovery.cjs'
       - 'scripts/independent-nfl-specialist-history.py'
+      - 'scripts/independent-nfl-fantasy-history.py'
+      - 'scripts/independent-nfl-fantasy-history.cjs'
+      - 'test/independent-nfl-fantasy-history.test.cjs'
+      - 'test/test_independent_nfl_fantasy_history.py'
       - 'scripts/independent-nba-quarter-history.cjs'
       - 'scripts/independent-nhl-regulation-toi.cjs'
       - 'test/independent-nhl-regulation-toi.test.cjs'
@@ -36,8 +40,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/dfs-history-model-validation.test.cjs test/odds-dfs-board-recovery.test.cjs test/independent-nhl-regulation-toi.test.cjs
+      - run: node --test test/dfs-history-model-validation.test.cjs test/odds-dfs-board-recovery.test.cjs test/independent-nhl-regulation-toi.test.cjs test/independent-nfl-fantasy-history.test.cjs test/morning-nfl-role-shadow.test.cjs
       - run: python -m unittest discover -s test -p test_independent_nfl_specialist_history.py
+      - run: python -m unittest discover -s test -p test_independent_nfl_fantasy_history.py
   archive-validation:
     needs: test
     runs-on: ubuntu-latest
@@ -89,6 +94,10 @@ jobs:
         run: |
           python -m pip install 'nflreadpy>=0.1,<2'
           python scripts/independent-nfl-specialist-history.py
+      - name: Recover exact NFL fantasy components and refresh historical role evidence
+        if: steps.gate.outputs.eligible == 'true'
+        continue-on-error: true
+        run: python scripts/independent-nfl-fantasy-history.py
       - name: Recover official NBA quarter gamebooks
         if: steps.gate.outputs.eligible == 'true'
         continue-on-error: true
@@ -103,7 +112,7 @@ jobs:
         if: steps.gate.outputs.eligible == 'true'
         run: |
           set -euo pipefail
-          for d in research/pickfinder-public-validation-v1/nba-final-history research/pickfinder-public-identity-v1/nhl-final-stat-facts research/independent-traditional-history/day-receipts research/independent-traditional-history/nba-periods research/independent-traditional-history/nhl-regulation research/pickfinder-public-nfl-v1/season research/independent-nfl-specialist-v1; do
+          for d in research/pickfinder-public-validation-v1/nba-final-history research/pickfinder-public-identity-v1/nhl-final-stat-facts research/independent-traditional-history/day-receipts research/independent-traditional-history/nba-periods research/independent-traditional-history/nhl-regulation research/pickfinder-public-nfl-v1/season research/independent-nfl-specialist-v1 research/independent-nfl-fantasy-v1 research/independent-native/nfl-weekly-position-history; do
             if test -d "$d"; then git add -f "$d"; fi
           done
           git diff --cached --quiet && exit 0

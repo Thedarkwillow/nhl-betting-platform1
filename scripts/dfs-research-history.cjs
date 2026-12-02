@@ -6,8 +6,12 @@ const {archive}=require("./report-native-workload-matchup.cjs");
 const dt=Date.parse;
 const hash=x=>/^[a-f0-9]{64}$/.test(x??"");
 const count=x=>Number.isSafeInteger(x)&&x>=0;
+// Current published scoring, not historical operator settlement; rule availability cannot precede verification.
+const RULE_AT="2026-12-02T00:42:04Z";
+function nbaFantasyTenths(s){const fields=["points","rebounds","assists","blocks","steals","turnovers"];return fields.every(k=>count(s?.[k]))?10*s.points+12*s.rebounds+15*s.assists+30*s.blocks+30*s.steals-10*s.turnovers:null;}
+const FANTASY_REV="nba_pp_ud_current_published_formula_v1";
 const NBA_EXTRA={fieldGoalsMade:"fieldGoalsMade",fieldGoalsAttempted:"fieldGoalsAttempted",freeThrowsMade:"freeThrowsMade",freeThrowsAttempted:"freeThrowsAttempted",threePointersAttempted:"threePointersAttempted",twoPointersMade:"twoPointersMade",twoPointersAttempted:"twoPointersAttempted"};
-const EXTRA={NBA:["blocksSteals","points_q1","rebounds_q1","assists_q1",...Object.keys(NBA_EXTRA)],NHL:["saves","faceoffsWon","powerPlayPoints","toiSeconds"],NFL:["pass_longest","rush_longest","reception_longest","passing_yards_q1","rushing_yards_q1","receiving_yards_q1","defensive_interceptions","solo_tackles","def_tackle_assists","def_tackles_with_assist","sacksHalfUnits"]};
+const EXTRA={NBA:["fantasyTenths","blocksSteals","points_q1","rebounds_q1","assists_q1",...Object.keys(NBA_EXTRA)],NHL:["saves","faceoffsWon","powerPlayPoints","toiSeconds"],NFL:["pass_longest","rush_longest","reception_longest","passing_yards_q1","rushing_yards_q1","receiving_yards_q1","defensive_interceptions","solo_tackles","def_tackle_assists","def_tackles_with_assist","sacksHalfUnits"]};
 function season(s,start,eventId){if(s==="NFL"){const m=/^(\d{4})_/.exec(String(eventId));return m?Number(m[1]):null;}const m=(s==="NBA"?/^002(\d{2})\d{5}$/:/^(\d{4})02\d{4}$/).exec(s==="NBA"?String(eventId).padStart(10,"0"):String(eventId));if(!m)return null;return s==="NBA"?2000+Number(m[1]):Number(m[1]);}
 function extraNBA(stats){
  const out={};
@@ -21,12 +25,13 @@ function extraNBA(stats){
 }
 function supplemental(root,at){
  const out=[];
- const add=(s,g,p,market,value,observed,start,opponent,workload,team)=>{if(!count(value)||!Number.isFinite(dt(start))||!(dt(start)<dt(observed)&&dt(observed)<=dt(at)))return;out.push({sport:s,market,playerId:String(p.playerId),eventId:String(g),startAt:new Date(dt(start)).toISOString(),availableAt:new Date(dt(observed)).toISOString(),value,officialFinal:true,season:season(s,start,g),opponent,team,workload});};
+ const add=(s,g,p,market,value,observed,start,opponent,workload,team)=>{if(!(market==="fantasyTenths"?Number.isSafeInteger(value):count(value))||!Number.isFinite(dt(start))||!(dt(start)<dt(observed)&&dt(observed)<=dt(at)))return;out.push({sport:s,market,playerId:String(p.playerId),eventId:String(g),startAt:new Date(dt(start)).toISOString(),availableAt:new Date(dt(observed)).toISOString(),value,officialFinal:true,season:season(s,start,g),opponent,team,workload});};
  for(const d of archive(root,"NBA")){
   if(d.kind!=="nba_official_web_final_history_v1"||d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||!hash(d.sourceResponseSha256)||!String(d.gameId).padStart(10,"0").startsWith("002"))continue;
   for(const p of d.rows??[])if(p.gameId===d.gameId&&p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true){
    const v={...extraNBA(p),...(count(p.blocks)&&count(p.steals)?{blocksSteals:p.blocks+p.steals}:{})};
    for(const [m,x] of Object.entries(v))add("NBA",d.gameId,p,m,x,d.capturedAt,d.startAt,p.opponent,{unit:"minutes",value:p.minutes},p.team);
+   const f=nbaFantasyTenths(p),known=new Date(Math.max(dt(d.capturedAt),dt(RULE_AT))).toISOString();if(f!==null){const n=out.length;add("NBA",d.gameId,p,"fantasyTenths",f,known,d.startAt,p.opponent,{unit:"minutes",value:p.minutes},p.team);if(out.length>n)out[out.length-1].formulaRevision=FANTASY_REV;}
   }
  }
  for(const d of archive(root,"NHL")){
@@ -53,4 +58,4 @@ function nbaQuarter(root,at){
  }return out;
 }
 function load(root,at){return [...history(root,at,{context:true}),...supplemental(root,at),...nflSpecialist(root,at),...nbaQuarter(root,at)].map(r=>({...r,season:r.season??season(r.sport,r.startAt,r.eventId)}));}
-module.exports={load,season,extraNBA,EXTRA,nflSpecialist,nbaQuarter};
+module.exports={load,season,extraNBA,EXTRA,nflSpecialist,nbaQuarter,nbaFantasyTenths,RULE_AT,FANTASY_REV};

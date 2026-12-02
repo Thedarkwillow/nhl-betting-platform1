@@ -1,14 +1,14 @@
 "use strict";
 // Research-only bridge: never inserts provider-labelled rows into the native-offer freeze ledger.
 const {immutable,sha}=require("./morning-board-identity-join.cjs");
-const {load:history,EXTRA}=require("./dfs-research-history.cjs");
+const {load:history,EXTRA,RULE_AT}=require("./dfs-research-history.cjs");
 const {build}=require("./build-current-prop-identity-context.cjs");
 const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
 const {isSport,lineHistoryFeatures,mass,MODEL}=require("../src/morning-paper-calibration.cjs");
 const dt=Date.parse,norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 const markets={NBA:{points:"points",points_q1:"points_q1",rebounds_q1:"rebounds_q1",assists_q1:"assists_q1",rebounds:"rebounds",assists:"assists",threes:"threePointersMade",threes_attempts:"threePointersAttempted",field_goals:"fieldGoalsMade",field_goals_attempted:"fieldGoalsAttempted",frees_made:"freeThrowsMade",frees_attempts:"freeThrowsAttempted",twos:"twoPointersMade",twos_attempts:"twoPointersAttempted",blocks_steals:"blocksSteals",blocks:"blocks",steals:"steals",turnovers:"turnovers",points_rebounds_assists:"pra",points_rebounds:"pr",points_assists:"pa",rebounds_assists:"ra"},NHL:{points:"points",goals:"goals",assists:"assists",shots_on_goal:"sog",blocked_shots:"blockedShots",hits:"hits",total_saves:"saves",faceoffs_won:"faceoffsWon",power_play_points:"powerPlayPoints"},NFL:{solo_tackles:"solo_tackles",defensive_interceptions:"defensive_interceptions",sacks:"sacksHalfUnits",pass_yds:"passing_yards",pass_yds_q1:"passing_yards_q1",rush_yds_q1:"rushing_yards_q1",reception_yds_q1:"receiving_yards_q1",pass_longest_completion:"pass_longest",rush_longest:"rush_longest",reception_longest:"reception_longest",pass_attempts:"passing_attempts",pass_completions:"passing_completions",pass_tds:"passing_touchdowns",pass_interceptions:"interceptions_thrown",rush_yds:"rushing_yards",rush_attempts:"rushing_attempts",reception_yds:"receiving_yards",receptions:"receptions",reception_tds:"receiving_touchdowns",rush_tds:"rushing_touchdowns",field_goals:"fg_made",kicking_points:"kicking_points",pats:"pat_made",pass_rush_yds:"pass_rush_yards",rush_reception_yds:"rush_receive_yards",pass_rush_reception_yds:"pass_rush_receive_yards",rush_reception_tds:"rush_receive_tds",pass_rush_reception_tds:"pass_rush_receive_tds"}};
 const SUMS={pass_rush_yards:["passing_yards","rushing_yards"],rush_receive_yards:["rushing_yards","receiving_yards"],pass_rush_receive_yards:["passing_yards","rushing_yards","receiving_yards"],rush_receive_tds:["rushing_touchdowns","receiving_touchdowns"],pass_rush_receive_tds:["passing_touchdowns","rushing_touchdowns","receiving_touchdowns"]};
-function mapMarket(s,k){const m=markets[s]?.[String(k).replace(/^player_/,"").replace(/_alternate(?=_q1$)/,"").replace(/_alternate$/,"")];return isSport(s,m)||EXTRA[s]?.includes(m)||s==="NFL"&&Object.hasOwn(SUMS,m??"")?m:null;}
+function mapMarket(s,k,book){const label=String(k).replace(/^player_/,"").replace(/_alternate(?=_q1$)/,"").replace(/_alternate$/,"");if(s==="NBA"&&label==="fantasy_points"&&["prizepicks","underdog"].includes(book))return "fantasyTenths";if(s==="NFL"&&book==="underdog"&&label==="assists")return "def_tackle_assists";if(s==="NFL"&&book==="underdog"&&label==="tackles_assists")return "soloPlusAssists";const m=markets[s]?.[label];return isSport(s,m)||EXTRA[s]?.includes(m)||s==="NFL"&&Object.hasOwn(SUMS,m??"")?m:null;}
 function matchEvent(doc,sport,events,{allowLaterIdentity=false,identityCutoff=doc.observedAt}={}){
  const e=doc.event,alias=(t,n)=>[t.code,...(t.aliases??[])].some(x=>norm(x)===norm(n));
  const matched=events.filter(x=>{const h=x.teams?.filter(t=>alias(t,e.home_team))??[],a=x.teams?.filter(t=>alias(t,e.away_team))??[];const directed=h[0]?.homeAway==="home"&&a[0]?.homeAway==="away";const offset=Math.abs(dt(x.startAt)-dt(e.commence_time));const cutoff=Math.min(dt(x.startAt),dt(e.commence_time));const later=dt(x.observedAt)>dt(doc.observedAt);return x.sport===sport&&x.teams?.length===2&&h.length===1&&a.length===1&&h[0].code!==a[0].code&&(!h[0].homeAway||directed)&&Number.isFinite(offset)&&(offset===0||directed&&offset<=30*60000)&&dt(x.observedAt)<=dt(identityCutoff)&&dt(x.observedAt)<cutoff-900000&&(!later||allowLaterIdentity&&Array.isArray(x.identityProofs)&&x.identityProofs.length>=2&&x.identityProofs.every(p=>/^[a-f0-9]{64}$/.test(p)));});
@@ -16,7 +16,7 @@ function matchEvent(doc,sport,events,{allowLaterIdentity=false,identityCutoff=do
 }
 function withSums(hist){
  const groups=new Map();for(const h of hist)if(h.sport==="NFL"&&h.officialFinal===true&&Number.isSafeInteger(h.value)){const key=JSON.stringify([h.playerId,h.eventId,h.startAt,h.availableAt]),g=groups.get(key)??new Map();if(!g.has(h.market))g.set(h.market,h);else if(!g.get(h.market)||g.get(h.market).value!==h.value)g.set(h.market,null);groups.set(key,g);}
- const out=[...hist];for(const g of groups.values())for(const [market,parts] of Object.entries(SUMS)){if(!parts.every(k=>g.get(k)))continue;const rs=parts.map(k=>g.get(k));if(rs.some(r=>r.opponent!==rs[0].opponent||r.season!==rs[0].season))continue;out.push({...rs[0],market,value:rs.reduce((n,r)=>n+r.value,0),workload:null,componentMarkets:parts});}return out;
+ const out=[...hist];for(const g of groups.values()){const a=g.get("solo_tackles"),b=g.get("def_tackle_assists");if(a&&b&&a.participationBasis==="positive_reconciled_defensive_action"&&b.participationBasis===a.participationBasis&&a.team===b.team&&a.opponent===b.opponent&&a.season===b.season&&a.value>=0&&b.value>=0)out.push({...a,market:"soloPlusAssists",value:a.value+b.value,availableAt:new Date(Math.max(dt(a.availableAt),dt(RULE_AT))).toISOString(),componentMarkets:["solo_tackles","def_tackle_assists"]});}for(const g of groups.values())for(const [market,parts] of Object.entries(SUMS)){if(!parts.every(k=>g.get(k)))continue;const rs=parts.map(k=>g.get(k));if(rs.some(r=>r.opponent!==rs[0].opponent||r.season!==rs[0].season))continue;out.push({...rs[0],market,value:rs.reduce((n,r)=>n+r.value,0),workload:null,componentMarkets:parts});}return out;
 }
 function historyContext(ordered,line,opponent){
  const stats=a=>({n:a.length,higher:a.filter(x=>x.value>line).length,tie:a.filter(x=>x.value===line).length,lower:a.filter(x=>x.value<line).length});
@@ -27,20 +27,21 @@ function evaluate(doc,sport,events,hist,options={}){
  const counts={},rows=[],event=matchEvent(doc,sport,events,options),at=dt(doc.observedAt),skip=k=>counts[k]=(counts[k]??0)+1;
  const index=new Map();for(const h of withSums(hist)){const k=JSON.stringify([h.sport,h.market,String(h.playerId)]);if(!index.has(k))index.set(k,[]);index.get(k).push(h);}
  for(const r of doc.rows){
-  const market=mapMarket(sport,r.market);
+  const market=mapMarket(sport,r.market,r.book);
   if(!market){skip("market_or_segment_unmapped");counts.unmappedByMarket??={};const k=/^player_[a-z0-9_]{1,90}$/.test(r.market)?r.market:"unknown";counts.unmappedByMarket[k]=(counts.unmappedByMarket[k]??0)+1;continue;}
+  if(["fantasyTenths","def_tackle_assists","soloPlusAssists"].includes(market)&&at<dt(RULE_AT)){skip("scoring_rule_not_verified_at_capture");continue;}
   if(!event){skip("independent_event_not_matched");continue;}
   const candidates=event.roster.filter(p=>norm(p.name)===norm(r.player)),ids=new Set(candidates.map(p=>JSON.stringify([p.playerId,p.team])));
   if(ids.size!==1){skip("independent_player_not_matched");continue;}
   const p=candidates[0],opponent=event.teams.find(t=>t.code!==p.team)?.code;
-  if(!opponent||!event.teams.some(t=>t.code===p.team)||!Number.isFinite(r.line)||!Number.isInteger(r.line*2)||!(dt(r.sourceUpdatedAt)<=at&&at-dt(r.sourceUpdatedAt)<=1800000&&at<Math.min(dt(event.startAt),dt(doc.event.commence_time))-900000)){skip("scope_or_clock_unverified");continue;}
+  if(!opponent||!event.teams.some(t=>t.code===p.team)||!Number.isFinite(r.line)||!(market==="fantasyTenths"?Math.abs(r.line*10-Math.round(r.line*10))<1e-7:Number.isInteger(r.line*2))||!(dt(r.sourceUpdatedAt)<=at&&at-dt(r.sourceUpdatedAt)<=1800000&&at<Math.min(dt(event.startAt),dt(doc.event.commence_time))-900000)){skip("scope_or_clock_unverified");continue;}
   const by=new Map();
   for(const h of index.get(JSON.stringify([sport,market,String(p.playerId)]))??[])if(String(h.eventId)!==String(event.eventId)&&h.officialFinal===true&&Number.isSafeInteger(h.value)&&dt(h.startAt)<dt(h.availableAt)&&dt(h.availableAt)<=at){
    const k=String(h.eventId),old=by.get(k);if(!by.has(k))by.set(k,h);else if(!old||old.value!==h.value||old.startAt!==h.startAt)by.set(k,null);
   }
   const ordered=[...by.values()].filter(Boolean).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
   if(ordered.length<7){skip("insufficient_prior_appearances");continue;}
-  const scale=market==="sacksHalfUnits"?2:1,statLine=r.line*scale;
+  const scale=market==="sacksHalfUnits"?2:market==="fantasyTenths"?10:1,statLine=Math.round(r.line*scale);
   const lineHistory=lineHistoryFeatures(ordered,statLine),weighted=mass(lineHistory.modelLast20,ordered.slice(0,20),statLine);
   rows.push({providerEventId:doc.event.id,nativeEventId:event.eventId,nativePlayerId:p.playerId,team:p.team,opponent,sport,startAt:event.startAt,position:p.position??null,book:r.book,sourceMarket:r.market,market,period:market.endsWith("_q1")?"q1":"full_game",line:r.line,statLine,statScale:scale,side:r.side,indicativePrice:r.price,providerMultiplier:r.multiplier,sourceUpdatedAt:r.sourceUpdatedAt,observedAt:doc.observedAt,identityEvidenceAt:event.observedAt,identityEvidenceAfterCapture:dt(event.observedAt)>at,identityProofs:event.identityProofs??[],model:MODEL,lineHistory,historyContext:historyContext(ordered,statLine,opponent),shadowProbability:weighted,originalOfferId:null,tierVerified:false,modelApproved:false,prospectiveFreeze:false});
  }

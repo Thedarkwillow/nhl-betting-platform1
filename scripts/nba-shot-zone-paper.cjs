@@ -134,8 +134,8 @@ async function persist(archive,d,now=clock,slot="daily"){
 }
 async function readPackets(archive,at){
  const packets=[];
- for(let i=0;i<7;i++)for(const slot of slots){
-  const day=new Date(dt(at)-i*86400000).toISOString(),k=base(day,slot),b=await archive.read(k+"/receipt.json",{missingOk:true});
+ const keys=[];for(let i=0;i<60;i++)for(const slot of slots){const day=new Date(dt(at)-i*86400000).toISOString();if(day.slice(0,10)>="2026-11-28")keys.push({day,k:base(day,slot)});}
+ for(let i=0;i<keys.length;i+=6)for(const {day,k,b} of await Promise.all(keys.slice(i,i+6).map(async x=>({...x,b:await archive.read(x.k+"/receipt.json",{missingOk:true})})))){
   if(!b)continue;
   const r=JSON.parse(b);
   if(r.kind!=="nba_shot_zone_paper_receipt_v1"||!time(r.readbackAt)||!digest(r.sha256))throw Error("invalid_shot_receipt");
@@ -148,7 +148,8 @@ async function readPackets(archive,at){
  }
  return packets;
 }
-function prepare(packets,at){
+function prepare(packets,at,diagnostics=null){
+ const miss=k=>{if(diagnostics)diagnostics[k]=(diagnostics[k]??0)+1;return null;};
  const season=String(Number(at.slice(0,4))-(Number(at.slice(5,7))<8?1:0)).slice(-2);
  const games=new Map(),conflicts=new Set();
  for(const p of packets){
@@ -169,7 +170,7 @@ function prepare(packets,at){
   const own=past.flatMap(g=>g.rows.filter(r=>r.team===o.team&&r.playerId===o.playerId)).slice(0,20);
   const opp=past.filter(g=>[g.home,g.away].includes(o.opponent)).slice(0,15);
   const other=past.filter(g=>![g.home,g.away].includes(o.opponent));
-  if(own.length<8||opp.length<5||other.length<20)return null;
+  if(own.length<8)return miss("insufficient_player_games");if(opp.length<5)return miss("insufficient_opponent_games");if(other.length<20)return miss("insufficient_reference_games");
   const seen=opp.flatMap(g=>g.rows.filter(r=>r.opponent===o.opponent&&r.playerId!==o.playerId));
   const ref=other.flatMap(g=>g.rows.filter(r=>r.playerId!==o.playerId));
   const chosen=o.market==="points"?[0,1,2,3,4]:[3,4],contexts=[];
@@ -180,7 +181,7 @@ function prepare(packets,at){
    contexts.push({zone:Z[i],i,playerAttempts:pa,playerMakes:pm,opponentAttempts:oa,opponentMakes:om,opponentAllowed:om/oa,
     referenceAttempts:ra,referenceRate:rate,factor});
   }
-  if(!contexts.length)return null;
+  if(!contexts.length)return miss("insufficient_zone_attempts");
   const weights=o.market==="points"?zVal:[0,0,0,1,1],origin=own.map(r=>({
     value:r.zones.reduce((s,z,i)=>s+z[1]*weights[i]*(contexts.find(x=>x.i===i)?.factor??1),o.market==="points"?r.ft:0)
   }));
@@ -213,17 +214,33 @@ function retained(root,at){
   return [{id:m[3],away:m[1].toUpperCase(),home:m[2].toUpperCase(),url,doc:d,raw}];
  }).sort((a,b)=>dt(b.doc.startAt)-dt(a.doc.startAt)).filter(x=>!seen.has(x.id)&&seen.add(x.id));
 }
+// Select useful recent games across the target teams, rather than repeatedly
+// sampling the latest date. Reserve a reference game for league breadth.
+function prioritize(targets,packets,events,at){
+ const season=String(Number(at.slice(0,4))-(Number(at.slice(5,7))<8?1:0)).slice(-2),seen=new Set(),count=new Map();
+ for(const p of packets)for(const g of p.games)if(!seen.has(g.eventId)&&g.eventId.slice(3,5)===season&&dt(g.startAt)<dt(at)&&dt(at)-dt(g.startAt)<=60*86400000){seen.add(g.eventId);for(const t of [g.home,g.away])count.set(t,(count.get(t)??0)+1);}
+ const relevant=new Set(events.filter(e=>e.sport==="NBA"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000).flatMap(e=>e.teams.map(t=>t.code)));
+ const remaining=targets.filter(t=>!seen.has(t.id)&&t.id.slice(3,5)===season&&dt(t.doc.startAt)<dt(at)&&dt(at)-dt(t.doc.startAt)<=60*86400000),out=[];
+ while(remaining.length&&out.length<8){
+  const ref=out.length===7&&relevant.size>0;
+  const score=t=>[t.home,t.away].reduce((n,k)=>n+(relevant.has(k)&&!ref?4:1)*(Math.max(0,8-(count.get(k)??0))+1),0)+(ref&&![t.home,t.away].some(k=>relevant.has(k))?100:0);
+  remaining.sort((a,b)=>score(b)-score(a)||dt(b.doc.startAt)-dt(a.doc.startAt)||a.id.localeCompare(b.id));
+  const next=remaining.shift();out.push(next);for(const t of [next.home,next.away])count.set(t,(count.get(t)??0)+1);
+ }return out;
+}
 async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT,slot="daily"}={}){
  const t=now();
  if(await archive.read(base(t,slot)+"/receipt.json",{missingOk:true}))return {status:"existing_shot_packet_no_refetch",sourceRequests:0,paidRequests:0,rawRowsPublished:0};
  const past=await readPackets(archive,t),previous=new Set(past.flatMap(p=>p.games.map(g=>g.eventId)));
+ let events=[];try{events=(await require("./current-independent-identity.cjs").read(archive,t)).events;}catch{}
+ const candidates=()=>prioritize(retained(root,t).filter(x=>!previous.has(x.id)),past,events,t);
  // Supplemental batches reuse the validated independent source instead of probing previously denied NBA hosts.
- if(slot!=="daily"&&past.some(p=>p.games.some(g=>g.coordinateFrame==="espn_halfcourt_checked_shot_distances_v1"))){
-  const f=await require("./nba-independent-shot-fallback.cjs").collectFallback(retained(root,t).filter(x=>!previous.has(x.id)&&dt(t)-dt(x.doc.startAt)<=60*86400000),fetcher,now);
+ if(past.some(p=>p.games.some(g=>g.coordinateFrame==="espn_halfcourt_checked_shot_distances_v1"))){
+  const f=await require("./nba-independent-shot-fallback.cjs").collectFallback(candidates(),fetcher,now);
   if(!f.games.length)return {status:"no_independent_box_reconciled_games",sourceRequests:f.requests,failures:f.failures,paidRequests:0,rawRowsPublished:0};
   return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games:f.games},now,slot),sourceRequests:f.requests,failures:f.failures,slot};
  }
- const targets=retained(root,t).filter(x=>!previous.has(x.id)&&x.id!==pilot.id&&dt(t)-dt(x.doc.startAt)<=60*86400000).slice(0,8);
+ const targets=candidates().filter(x=>x.id!==pilot.id);
  const failures={};let sourceRequests=0;
  const failed=e=>{
   const reason=/^(official_transport_(?:[0-9]+|unavailable)|source_http_[1-5]\d\d|missing_official_box_payload|invalid_official_chart_scope|independent_final_disagrees|retained_final_disagrees|invalid_official_box_totals|invalid_official_player_box|invalid_or_duplicate_shot|play_by_play_box_totals_disagree)$/.test(e?.message)?e.message:"unverified_source_payload";
@@ -271,7 +288,7 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT,slot="dai
  }
  // Separate permitted independent ESPN source; never retry denied NBA hosts.
  let independentFallback=null;
- if(!games.length&&webUnavailable&&cdnUnavailable){independentFallback=await require("./nba-independent-shot-fallback.cjs").collectFallback(retained(root,t).filter(x=>!previous.has(x.id)),get,now);games.push(...independentFallback.games);}
+ if(!games.length&&webUnavailable&&cdnUnavailable){independentFallback=await require("./nba-independent-shot-fallback.cjs").collectFallback(candidates(),get,now);games.push(...independentFallback.games);}
  if(!games.length)return {independentFallback:independentFallback?{requests:independentFallback.requests,failures:independentFallback.failures}:null,status:sourceRequests?"no_independent_box_reconciled_games":"no_new_verified_games",sourceRequests,
   failures,cdnUnavailable,webUnavailable,skippedAfterDenial,rawRowsPublished:0,paidRequests:0};
  return {...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:now(),games},now,slot),
@@ -286,4 +303,4 @@ if(require.main===module)(async()=>{
  const message=/^(no_independent_box_reconciled_games|r2_[a-z_]+|invalid_shot_[a-z_]+)$/.test(e.message)?e.message:"shot_intake_unverified";
  console.error(JSON.stringify({status:message,rawRowsPublished:0,paidRequests:0}));process.exitCode=1;
 });
-module.exports={REV,Z,zone,reconcile,reconcileCdn,validate,persist,readPackets,prepare,collect};
+module.exports={REV,Z,zone,reconcile,reconcileCdn,validate,persist,readPackets,prepare,collect,prioritize};

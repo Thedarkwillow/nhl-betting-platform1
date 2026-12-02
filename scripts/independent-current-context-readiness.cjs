@@ -12,6 +12,7 @@ const {dayClock}=require("./public-morning-readiness.cjs");
 const team=require("./morning-team-matchup-paper.cjs"),position=require("./morning-court-ice-role-shadow.cjs"),shot=require("./nba-shot-zone-paper.cjs");
 const {readStatuses}=require("./morning-prop-evidence-audit.cjs");
 const nhlPreview=require("./collect-independent-nhl-preview.cjs");
+const identity=require("./current-independent-identity.cjs");
 const {run:nbaStatus}=require("./collect-independent-nba-injury-morning.cjs"),{run:nflStatus}=require("./collect-independent-nfl-status.cjs");
 const dt=Date.parse,clock=()=>new Date().toISOString(),digest="b2eb1f2a5e02b9c34890312f8a446acbd0605e79fc1c4b31f359c0d3325b4ae7";
 const sports=["NBA","NHL","NFL"],maxPerSport=150;
@@ -38,13 +39,14 @@ function scopes(events,hist,at,sport){
  for(let i=0;out.length<maxPerSport&&queues.some(q=>q.length>i);i++)for(const q of queues)if(q[i]&&out.length<maxPerSport)out.push(q[i]);
  return out;
 }
-async function run(a,{now=clock,recover=true}={}){
+async function run(a,{now=clock,recover=true,slot="manual"}={}){
  const start=now(),date=dayClock(dt(start)).date,failures={},recovery={};
  const safe=async (k,f)=>{try{return await f();}catch{failures[k]=(failures[k]??0)+1;return null;}};
- const b=await a.read("morning/2026-12-01/09/odds-dfs/replay-identity-"+digest+".json");
- if(sha(b)!==digest)throw Error("identity_readback");
- const d=JSON.parse(b);if(d.kind!=="independent_dfs_identity_replay_context_v1"||d.sourceRun!==46724091869||!Array.isArray(d.events))throw Error("identity_scope");
- const events=d.events.filter(e=>dt(e.observedAt)<=dt(start)&&dt(e.observedAt)<dt(e.startAt)-900000&&e.identityProofs?.length>=2&&e.identityProofs.every(x=>/^[a-f0-9]{64}$/.test(x)));
+ let packet=await safe("current_identity_read",()=>identity.read(a,start));
+ if(recover){const fresh=await safe("current_identity_refresh",()=>identity.refresh(a,{clock:now,slot}));if(fresh){recovery.identity={status:fresh.status,requests:fresh.requests,failures:fresh.failures,digests:fresh.digests,paidRequests:0};packet=await safe("current_identity_readback",()=>identity.read(a,now()))??packet;}}
+ // Fixed December replay receipt is only a bounded fallback, never the primary source.
+ const pinned=await safe("historical_identity_fallback",()=>nhlPreview.pinnedEvents(a,now()));
+ const events=identity.current([...(pinned??[]),...(packet?.events??[])],now());
  const current=()=>events.filter(e=>dt(e.startAt)>dt(now())+900000);
  if(recover&&current().length){
   const missing=await Promise.all(sports.map(s=>safe("team_"+s,()=>team.readPacket(a,s,start))));
@@ -71,7 +73,7 @@ async function run(a,{now=clock,recover=true}={}){
   }
   result[s]={eligibleEvents:e.length,syntheticScopes:rows.length,markets,teamPacketVerified:!!t,positionPacketVerified:s==="NFL"?null:!!p,shotGames:s==="NBA"?new Set((z??[]).flatMap(p=>p.games.map(g=>g.eventId))).size:null,injuryPackets:s==="NHL"?null:(i??[]).length,contextCounts:counts,positiveParticipationVerified:false,confirmedPregameWorkload:false};
  }
- return {kind:"independent_current_context_readiness_v1",at,identityDigest:digest,sports:result,recovery,failures,syntheticOnly:true,originalOffersVerified:0,prospectiveFreeze:false,modelApproved:false,paidRequests:0,rawRowsPublished:0};
+ return {kind:"independent_current_context_readiness_v1",at,identityDigests:packet?.digests??[],historicalFallbackUsed:events.some(e=>(pinned??[]).some(p=>p.eventId===e.eventId&&p.observedAt===e.observedAt)),sports:result,recovery,failures,syntheticOnly:true,originalOffersVerified:0,prospectiveFreeze:false,modelApproved:false,paidRequests:0,rawRowsPublished:0};
 }
-if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("Context readiness failed closed");process.exitCode=1;});
+if(require.main===module)run(archiveFrom(process.env),{slot:process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 4 ")?"early":process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 11 ")?"midday":process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 15 ")?"afternoon":"manual"}).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("Context readiness failed closed");process.exitCode=1;});
 module.exports={scopes,run};

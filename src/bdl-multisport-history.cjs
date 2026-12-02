@@ -15,11 +15,13 @@ function scope(sport,kind,season,values=[]){
  const v=[...new Set(values)].sort();if(v.length!==values.length)throw Error("multi_scope");
  return {sport,kind,season,values:v,id:["multi",sport,season,kind,hash(v)].join("/")};
 }
+const nonpaged=p=>p.kind==="maps"||(p.sport==="CS2"&&p.kind==="map_stats");
+function rowIdentity(p,x){return p.sport==="CS2"&&p.kind==="map_stats"?x.player?.id??x.player_id:x.id;}
 function urlFor(p,cursor){
  const {sport,kind,season,values}=p,u=new URL("/"+routes[sport]+"/v1/"+({games:"games",periods:"player_period_stats",stats:"stats",snaps:"snap_counts",matches:"matches",maps:"match_maps",map_stats:"player_match_map_stats"}[kind]),"https://api.balldontlie.io");
- if(kind!=="maps"){u.searchParams.set("per_page","100");if(cursor!==null)u.searchParams.set("cursor",String(cursor));}
+ if(!nonpaged(p)){u.searchParams.set("per_page","100");if(cursor!==null)u.searchParams.set("cursor",String(cursor));}
  else if(cursor!==null)throw Error("cursor_invalid");
- if(kind==="games")u.searchParams.append("seasons[]",String(season));
+ if(kind==="games"){u.searchParams.append("seasons[]",String(season));if(sport==="NFL")u.searchParams.append("season_types[]","2");}
  if(["periods","stats","snaps"].includes(kind)){for(const x of values)u.searchParams.append("game_ids[]",String(x));if(kind==="periods"){u.searchParams.set("season",String(season));u.searchParams.set("postseason","false");}if(kind==="snaps")u.searchParams.set("season_type","2");}
  if(kind==="matches")for(const x of values)u.searchParams.append("dates[]",x);
  if(kind==="maps")u.searchParams.append(sport==="CS2"?"match_ids[]":"match_id",String(values[0]));
@@ -27,13 +29,13 @@ function urlFor(p,cursor){
  return u;
 }
 function validate(p,doc,cursor){
- if(!Array.isArray(doc?.data)||doc.data.length>100||(p.kind!=="maps"&&(!doc.meta||typeof doc.meta!=="object")))throw Error("page_schema");
+ if(!Array.isArray(doc?.data)||doc.data.length>100||(!nonpaged(p)&&(!doc.meta||typeof doc.meta!=="object")))throw Error("page_schema");
  const next=doc.meta?.next_cursor??null;
- if(next!==null&&(p.kind==="maps"||!pos(next)||next===cursor||!doc.data.length))throw Error("cursor_invalid");
+ if(next!==null&&(nonpaged(p)||!pos(next)||next===cursor||!doc.data.length))throw Error("cursor_invalid");
  const seen=new Set();
  for(const x of doc.data){
-  if(!pos(x?.id)||seen.has(x.id))throw Error("row_id");seen.add(x.id);
-  if(p.kind==="games"&&x.season!==p.season)throw Error("season_mismatch");
+  const id=rowIdentity(p,x);if(!pos(id)||seen.has(id))throw Error("row_id");seen.add(id);
+  if(p.kind==="games"&&(x.season!==p.season||(p.sport==="NFL"&&x.postseason!==false)))throw Error("season_mismatch");
   if(["periods","stats","snaps"].includes(p.kind)&&(!p.values.includes(x.game_id??x.game?.id)||!pos(x.player?.id??x.player_id)))throw Error("game_scope_mismatch");
   if(p.kind==="matches"){
    const t=x.start_time??x.start_date??x.start_at;if(typeof t!=="string"||!Number.isFinite(Date.parse(t))||!p.values.includes(new Date(t).toISOString().slice(0,10)))throw Error("match_date_scope");
@@ -43,7 +45,7 @@ function validate(p,doc,cursor){
  }
  return next;
 }
-const finalGame=(sport,x)=>x.status_state==="final"&&(sport==="NHL"?x.postseason===false:x.season_type===2);
+const finalGame=(sport,x)=>x.status_state==="final"&&(x.postseason===false&&(sport!=="NFL"||x.season_type===undefined||x.season_type===2));
 const finalMatch=x=>x.status_state==="final";
 const finalMap=(sport,x)=>sport==="CS2"?pos(x.winner?.id)&&pos(x.duration_seconds)&&Number.isInteger(x.team1_score)&&Number.isInteger(x.team2_score)&&x.team1_score!==x.team2_score:x.status_state==="final"&&pos(x.winner?.id);
 function dateGroups(year){
@@ -83,4 +85,4 @@ async function planSport(sport,scan){
  }
  return {pending,coverage:{...coverage,planningPartial:pending.length>0,independentFinalsVerified:false}};
 }
-module.exports={scope,urlFor,validate,planSport,esports,dateGroups,finalGame,finalMap};
+module.exports={scope,urlFor,validate,rowIdentity,planSport,esports,dateGroups,finalGame,finalMap};

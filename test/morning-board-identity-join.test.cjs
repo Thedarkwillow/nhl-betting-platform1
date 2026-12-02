@@ -133,7 +133,10 @@ test("NBA and NHL use separate scheduled input receipts and reject cross-sport r
   const f=feed();f.games[0].sport_id=sport;f.players[0].sport_id=sport;
   const x=f.over_under_lines[0];x.over_under={...x.over_under,appearance_stat:{...x.over_under.appearance_stat,stat:code,display_stat:display}};
   x.options=[x.options[0],{...x.options[0],id:"side-2",choice:"lower"}];x.line_type="balanced";
-  const res=await run(env,{clock:()=>at,client:async()=>response(f),archiveFactory:()=>s,context:()=>[]});
+  // Each synthetic feed is independently captured; combine only its immutable sport artifacts to test cross-sport reads.
+  const fixtureStore=store();
+  const res=await run(env,{clock:()=>at,client:async()=>response(f),archiveFactory:()=>fixtureStore,context:()=>[]});
+  for(const [k,v] of fixtureStore.cache)if(k.includes("/"+sport+"-"))s.cache.set(k,v);
   a.equal(res.scheduledCaptureVerified,true);a.equal(res.groups[0].exactOfferScopes,1);
   const got=await readUnderdogPaper(s,date,"06",at,sport);
   a.equal(got.rows[0].market,market);

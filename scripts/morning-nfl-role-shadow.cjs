@@ -8,7 +8,8 @@ const dt=Date.parse,key=(...x)=>JSON.stringify(x),mean=a=>a.reduce((s,r)=>s+r,0)
 const canonical=t=>({LA:"LAR",JAC:"JAX",WSH:"WAS",AZ:"ARI"}[t]??t);
 const roles=new Set(["QB","RB","FB","WR","TE"]),markets=Object.keys(SPEC).filter(m=>m!=="completion_pct");
 const date=x=>typeof x==="string"&&Number.isFinite(dt(x));
-function makeRoleShadow(root,at,events){
+function makeRoleShadow(root,at,events,diagnostics=null){
+ const miss=k=>{if(diagnostics)diagnostics[k]=(diagnostics[k]??0)+1;return null;};
  const pbytes=fs.readFileSync(path.join(root,"research/independent-native/nfl-weekly-positions-2026.json"));
  const p=JSON.parse(pbytes);
  if(p.kind!=="independent_nfl_weekly_positions_v1"||p.season!==2026||!date(at)||!date(p.upstreamPublishedAt)||
@@ -45,13 +46,14 @@ function makeRoleShadow(root,at,events){
  const cache=new Map();
  return original=>{
   const o={...original,team:canonical(original.team),opponent:canonical(original.opponent)};
-  if(o.sport!=="NFL"||!markets.includes(o.market)||o.period!=="full_game"||!Number.isFinite(o.line))return null;
+  if(o.sport!=="NFL"||!markets.includes(o.market)||o.period!=="full_game"||!Number.isFinite(o.line))return miss("unsupported_market_or_period");
   const g=games.get(o.eventId);
   if(!g||g.completedScoreObserved!==false||!(dt(g.startAt)>dt(at))||dt(g.startAt)!==dt(o.startAt)||
-   ![[g.home,g.away],[g.away,g.home]].some(([t,u])=>t===o.team&&u===o.opponent))return null;
+   ![[g.home,g.away],[g.away,g.home]].some(([t,u])=>t===o.team&&u===o.opponent))return miss("native_game_scope");
   const rosters=events.filter(e=>e.sport==="NFL"&&e.eventId===o.eventId&&dt(e.startAt)===dt(g.startAt)&&dt(e.observedAt)<=dt(at));
   const roster=rosters.length===1?rosters[0].roster.filter(r=>r.playerId===o.playerId&&canonical(r.team)===o.team):[];
-  if(roster.length!==1||!roles.has(roster[0].position))return null;
+  if(roster.length!==1)return miss("current_roster_identity");
+  if(!roles.has(roster[0].position))return miss("current_position_missing");
   if(!cache.has(g.week)){
    const c=state(),rows=[...pre].filter(([w])=>w<g.week).flatMap(([,a])=>a)
     .sort((a,b)=>dt(a.startAt)-dt(b.startAt)||a.gameId.localeCompare(b.gameId));
@@ -59,9 +61,10 @@ function makeRoleShadow(root,at,events){
   }
   const {c,rows}=cache.get(g.week);
   const m=candidate(c,{...o,historicalPlayerId:o.playerId,season:d.season});
-  if(!m||m.position!==roster[0].position)return null;
+  if(!m)return miss("insufficient_compatible_player_or_defense_samples");
+  if(m.position!==roster[0].position)return miss("current_historical_position_disagreement");
   const own=rows.filter(x=>x.playerId===o.playerId&&x.team===o.team&&x.market===o.market&&x.position===m.position).slice(-20).reverse();
-  if(own.length<8)return null;
+  if(own.length<8)return miss("insufficient_exact_role_appearances");
   const f=1+.65*(m.defenseFactor-1)+.35*(m.offenseFactor-1);
   const counts={higher:1,lower:1,tie:Number.isInteger(o.line)?.25:0};
   for(const [i,r] of own.entries()){

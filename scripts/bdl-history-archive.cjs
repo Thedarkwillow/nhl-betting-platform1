@@ -108,7 +108,7 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
 // Preserve the original immutable hold and keep all HTTP/other schema denials blocked.
    if(p.sport==="NFL"&&p.kind==="stats"){
     const old=await archive.read(holdKey,{missingOk:true});
-    if(old&&JSON.parse(old).status==="row_id")holdKey=holdKey.replace(/\.json$/,"-native-game-player-v2.json");
+    if(!old||JSON.parse(old).status==="row_id")holdKey=holdKey.replace(/\.json$/,"-native-game-player-v2.json");
    }
    if(!held.has(holdKey))held.set(holdKey,!!await archive.read(holdKey,{missingOk:true}));if(held.get(holdKey))continue;
    const s=await scan(archive,p);const record={partition:p.id,previousPages:s.i,newPages:0,rows:s.rows,complete:s.complete,lastDigest:s.prior};results.push(record);

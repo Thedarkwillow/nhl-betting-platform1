@@ -5,12 +5,14 @@ const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
 const team=require("./morning-team-matchup-paper.cjs"),position=require("./morning-court-ice-role-shadow.cjs"),shot=require("./nba-shot-zone-paper.cjs");
 const {makeRoleShadow}=require("./morning-nfl-role-shadow.cjs");
 const {readStatuses,statusLookup}=require("./morning-prop-evidence-audit.cjs");
+const nhlPreview=require("./collect-independent-nhl-preview.cjs");
 const dt=Date.parse;
 async function attach(a,board,rows,identities,hist){
  const counts={rows:rows.length,headToHead:0,seasonSplits:0,recordedWorkload:0,teamMatchup:0,positionMatchup:0,shotZone:0,officialInjury:0,positiveParticipation:0};
+ if(board.sport==="NHL"){counts.nhlProjectedRole=0;counts.projectedWorkloadContext=0;}
  if(!rows.length)return counts;
  const at=board.observedAt,s=board.sport,safe=async f=>{try{return await f();}catch{return null;}};
- const [teamPacket,positionPacket,shots,statuses]=await Promise.all([safe(()=>team.readPacket(a,s,at)),s==="NFL"?null:safe(()=>position.readPacket(a,s,at)),s==="NBA"?safe(()=>shot.readPackets(a,at)):null,safe(()=>readStatuses(a,board))]);
+ const [teamPacket,positionPacket,shots,statuses,preview]=await Promise.all([safe(()=>team.readPacket(a,s,at)),s==="NFL"?null:safe(()=>position.readPacket(a,s,at)),s==="NBA"?safe(()=>shot.readPackets(a,at)):null,safe(()=>readStatuses(a,board)),s==="NHL"?safe(()=>nhlPreview.read(a,at)):null]);
  const known=identities.filter(x=>dt(x.observedAt)<=dt(at));
  const teamFn=await safe(()=>team.prepare(teamPacket,at,hist));
  const roleFn=await safe(()=>s==="NFL"?makeRoleShadow(ROOT,at,known):position.prepare(positionPacket,at,known));
@@ -24,6 +26,9 @@ async function attach(a,board,rows,identities,hist){
   // Never promote post-observation roster identity into a contemporaneous context.
   if(!r.identityEvidenceAfterCapture){
    for(const [k,fn] of [["teamMatchup",teamFn],["positionMatchup",roleFn],["officialInjury",statusFn]])if(typeof fn==="function"){const v=await safe(()=>fn(offer));if(v){context[k]=v;counts[k]++;}}
+   if(s==="NHL"&&preview?.length){const v=nhlPreview.lookup(preview,offer,at);if(v?.status){context.officialInjury={...v,source:"league_published_preview",blocksResearch:true};counts.officialInjury++;}else if(v?.projectedRole){context.nhlProjectedRole=v;counts.nhlProjectedRole++;
+    const w=r.historyContext?.recentRecordedWorkload;if(w?.unit==="ice_minutes"&&w.sample>=3&&Number.isFinite(w.average)&&w.average>0){context.projectedWorkloadContext={basis:"historical_recent_average_conditional_on_projected_role",unit:w.unit,sample:w.sample,average:w.average,projectedRole:v.projectedRole,confirmed:false,researchOnly:true};counts.projectedWorkloadContext++;}}
+   }
    if(typeof shotFn==="function"&&/^(points|pra|pr|pa|(?:two|three)Pointers(?:Made|Attempted)|fieldGoals(?:Made|Attempted))$/.test(r.market)){const v=await safe(()=>shotFn({...offer,market:r.market.startsWith("threePointers")?"threePointersMade":"points",line:r.market==="points"||r.market==="threePointersMade"?r.line:0}));if(v){const {probability,zones,...details}=v;const relevant=r.market.startsWith("twoPointers")?zones.filter(x=>!["corner3","other3"].includes(x.zone)):zones;if(relevant.length){context.shotZone={...details,zones:relevant,contextOnly:!["points","threePointersMade"].includes(r.market),...(r.market==="points"||r.market==="threePointersMade"?{probability}:{})};counts.shotZone++;}}}
   }
   r.independentContext=context;

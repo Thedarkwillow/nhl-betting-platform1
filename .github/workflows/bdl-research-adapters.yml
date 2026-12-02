@@ -1,0 +1,22 @@
+name: BALLDONTLIE research adapter contracts
+on:
+  pull_request:
+    paths: ['src/bdl-research-request-contracts.cjs','src/bdl-native-odds-consensus.cjs','src/bdl-webhook-inbox.cjs','test/bdl-research-adapters.test.cjs','.github/workflows/bdl-research-adapters.yml']
+  push:
+    branches: [main]
+    paths: ['src/bdl-research-request-contracts.cjs','src/bdl-native-odds-consensus.cjs','src/bdl-webhook-inbox.cjs','test/bdl-research-adapters.test.cjs','.github/workflows/bdl-research-adapters.yml']
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/bdl-research-adapters.test.cjs test/sportsbook-consensus.test.cjs
+      - run: node -e 'console.log(JSON.stringify(require("./src/bdl-research-request-contracts.cjs").historyPlan()))'

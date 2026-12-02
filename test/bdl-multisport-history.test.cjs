@@ -21,10 +21,15 @@ test("reject cross-game, cross-date and provisional map data",()=>{
 test("one paced budget archives separate lanes and preserves verified resume",async()=>{
  const m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,v)=>{if(m.has(k))return false;m.set(k,Buffer.from(v));return true;}};
  const clock=()=>Date.parse("2026-12-02T04:00:00Z"),p=scope("NHL","games",2026),q=scope("NFL","games",2026),calls=[];
- const opts={archive,key:"fixture",clock,wait:async()=>{},ownerTrialWindow:true,maxRequests:4,laneCaps:{NHL:1,NFL:1},partitions:[p,q],client:async u=>{calls.push(u.pathname);return Response.json(u.pathname.includes("account")?{data:[{sport:"all_access_v3",tier:"paid_plus",status:"trialing",trial_conversion_status:null,cancel_at_period_end:false,trial_end:"2026-12-09T00:00:00Z"}]}:{data:[{id:1,season:2026}],meta:{next_cursor:1}});}};
+ const opts={archive,key:"fixture",clock,wait:async()=>{},ownerTrialWindow:true,maxRequests:4,laneCaps:{NHL:1,NFL:1},partitions:[p,q],client:async u=>{calls.push(u.pathname);return Response.json(u.pathname.includes("account")?{data:[{sport:"all_access_v3",tier:"paid_plus",status:"trialing",trial_conversion_status:null,cancel_at_period_end:false,trial_end:"2026-12-09T00:00:00Z"}]}:{data:[{id:1,season:2026,postseason:false}],meta:{next_cursor:1}});}};
  const result=await collect(opts);a.equal(result.status,"archive_checkpoint_verified");a.equal(result.requests,3);a.deepEqual(calls,["/account/v1/subscriptions","/nhl/v1/games","/nfl/v1/games"]);a.equal((await scan(archive,p)).rows,1);a.equal((await scan(archive,q)).rows,1);
 });
 test("esports planning never advances to maps from unverified match status",async()=>{
  const plan=await planSport("LOL",async(p,{visit})=>{if(p.kind==="matches"){if(p.values.includes("2026-12-01")){visit({data:[{id:1,status_state:"scheduled"}]});return {rows:1,complete:true};}return {rows:0,complete:false};}throw Error("unexpected child");});
  a.equal(plan.pending[0].kind,"matches");a.equal(plan.coverage.unverifiedParents,1);a.equal(plan.coverage.independentFinalsVerified,false);
+});
+
+test("NFL regular-season selection and CS2 native row identity follow documented response",()=>{
+ const p=scope("NFL","games",2026);a.equal(urlFor(p,null).searchParams.get("season_types[]"),"2");a.equal(finalGame("NFL",{status_state:"final",postseason:false}),true);a.equal(finalGame("NFL",{status_state:"final",postseason:true}),false);
+ const q=scope("CS2","map_stats",2026,[5]);const doc={data:[{match_map_id:5,player:{id:8},kills:20},{match_map_id:5,player:{id:9},kills:10}]};a.equal(validate(q,doc,null),null);a.throws(()=>validate(q,{data:[doc.data[0],doc.data[0]]},null),/row_id/);a.equal(urlFor(q,null).searchParams.has("per_page"),false);
 });

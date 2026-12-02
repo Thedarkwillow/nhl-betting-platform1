@@ -61,7 +61,7 @@ async function run(a,{now=clock,events=null,sourceRead=source,parse=decode,slot=
  const at=now(),date=dayClock(dt(at)).date;if(!slots.includes(slot))throw Error("preview_slot");
  const k=base(date,slot);if(await a.read(k+"/receipt.json",{missingOk:true}))return {status:"already_archived",paidRequests:0};
  let ev=events?events(at):build(ROOT,at).events;
- if(!events){const fallback=await pinnedEvents(a,at);ev=[...ev,...fallback];}
+ if(!events){const fallback=await pinnedEvents(a,at),fresh=await require("./current-independent-identity.cjs").read(a,at);ev=[...ev,...require("./current-independent-identity.cjs").current([...fallback,...fresh.events],at)];}
  const games=targets(ev,at),sources=[],rows=[],projectedRoles=[],failures={};let requests=0,unmatchedNames=0;
  for(const g of games){
   try{const u=url(g);requests++;const raw=await sourceRead(u),capturedAt=now();if(!(dt(capturedAt)<dt(g.startAt)-900000))continue;

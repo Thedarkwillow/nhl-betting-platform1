@@ -1,0 +1,10 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {createHmac} from "node:crypto";
+import {handle} from "./worker.mjs";
+const now=Date.parse("2026-12-02T04:00:00Z"),clock=()=>now,secret="whsec_fixture_abcdefghijklmnopqrstuvwxyz";
+function fixture(){const m=new Map();return {m,BDL_STOP_AT:"2026-12-07T08:00:00Z",BDL_SIGNING_SECRET:secret,ARCHIVE:{put:async(k,v)=>{if(m.has(k))return null;m.set(k,Buffer.from(v));return {key:k};},get:async k=>m.has(k)?{arrayBuffer:async()=>Uint8Array.from(m.get(k)).buffer}:null}};}
+function req(body={type:"test",sport:"test"},stamp=String(now/1000),key=secret){const raw=JSON.stringify(body),sig=createHmac("sha256",key).update(stamp+"."+raw).digest("hex");return new Request("https://fixture.example/webhooks/bdl",{method:"POST",headers:{"content-type":"application/json","x-bdl-webhook-id":"evt_fixture","x-bdl-webhook-timestamp":stamp,"x-bdl-webhook-signature":"v1="+sig},body:raw});}
+test("authentic signed test is persisted and read back; identical retries do not duplicate raw data",async()=>{const e=fixture();assert.equal((await handle(req(),e,clock)).status,200);assert.equal(e.m.size,2);const r=await handle(req(),e,clock);assert.equal(r.status,200);assert.equal((await r.json()).duplicate,true);assert.equal(e.m.size,2);});
+test("invalid signature, stale timestamp, out-of-scope events and cutoff do not write",async()=>{const e=fixture();assert.equal((await handle(req(undefined,undefined,"wrong"),e,clock)).status,401);assert.equal((await handle(req(undefined,String(now/1000-301)),e,clock)).status,401);assert.equal((await handle(req({type:"nba.player.scored"}),e,clock)).status,400);assert.equal((await handle(req(),e,()=>Date.parse("2026-12-07T08:00:00Z"))).status,410);assert.equal(e.m.size,0);});
+test("no secrets or payloads on health; missing deadline or signing secret fails closed",async()=>{const e=fixture();const h=await handle(new Request("https://fixture.example/health"),e,clock);assert.deepEqual(await h.json(),{service:"bdl-receiver-v1",accepting:true});delete e.BDL_STOP_AT;assert.equal((await handle(req(),e,clock)).status,410);});

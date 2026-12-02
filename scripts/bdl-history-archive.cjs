@@ -7,19 +7,21 @@ const sha=b=>createHash("sha256").update(b).digest("hex"),BASE="morning/bdl-hist
 const int=x=>Number.isSafeInteger(x)&&x>0;
 const pageKey=(p,i)=>BASE+"/"+p.id+"/page-"+String(i).padStart(5,"0")+".json";
 function partition(kind,season,ids=[],type=null){
- if(!seasons.includes(season)||!["games","shots","defense","matchups","stats","lineups"].includes(kind)||!Array.isArray(ids)||ids.some(x=>!int(x))||ids.length>20)throw Error("partition_scope");
+ if(!seasons.includes(season)||!["games","shots","defense","matchups","stats","lineups","tracking","shooting","lineupstats","advanced"].includes(kind)||!Array.isArray(ids)||ids.some(x=>!int(x))||ids.length>20)throw Error("partition_scope");
  if(kind==="lineups"&&season<2025)throw Error("lineup_history_unavailable");
  if(kind!=="games"&&!ids.length)throw Error("partition_requires_game_ids");
  if(kind==="defense"&&!["overall","2_pointers","3_pointers","less_than_6ft","less_than_10ft","greater_than_15ft"].includes(type))throw Error("defense_scope");
+ if(kind==="tracking"&&!["passing","drives","possessions","rebounding","speeddistance","elbowtouch","posttouch","painttouch","catchshoot","pullupshot"].includes(type))throw Error("tracking_scope");
+ if(kind==="shooting"&&!["defender_distance","dribbles","touch_time"].includes(type))throw Error("shooting_scope");
  const sorted=[...new Set(ids)].sort((a,b)=>a-b);if(sorted.length!==ids.length)throw Error("duplicate_game_scope");
  return {kind,season,ids:sorted,type,id:[season,kind,type??"all",sorted.length?sha(JSON.stringify(sorted)).slice(0,24):"season"].join("/")};
 }
 function urlFor(p,cursor){
- const paths={games:"/v1/games",shots:"/nba/v1/shot_charts",defense:"/nba/v1/stats/defense",matchups:"/nba/v1/matchups",stats:"/v1/stats",lineups:"/nba/v1/lineups"};
+ const paths={games:"/nba/v1/games",shots:"/nba/v1/shot_charts",defense:"/nba/v1/stats/defense",matchups:"/nba/v1/matchups",stats:"/nba/v1/stats",tracking:"/nba/v1/stats/tracking",shooting:"/nba/v1/stats/shooting",lineupstats:"/nba/v1/lineup_stats",advanced:"/nba/v2/stats/advanced",lineups:"/nba/v1/lineups"};
  const u=new URL(paths[p.kind],"https://api.balldontlie.io");u.searchParams.set("per_page","100");
  if(p.kind==="games")u.searchParams.append("seasons[]",String(p.season));
  else for(const id of p.ids)u.searchParams.append(p.kind==="lineups"?"game_ids":"game_ids[]",String(id));
- if(p.type)u.searchParams.set("type",p.type);if(cursor!==null)u.searchParams.set("cursor",String(cursor));return u;
+ if(p.type)u.searchParams.set("type",p.type);if(p.kind==="advanced")u.searchParams.set("period","0");if(cursor!==null)u.searchParams.set("cursor",String(cursor));return u;
 }
 function validate(p,doc,cursor){
  if(!Array.isArray(doc.data)||doc.data.length>100||!doc.meta||typeof doc.meta!=="object")throw Error("page_schema");
@@ -30,6 +32,7 @@ function validate(p,doc,cursor){
   if(!int(x.id)||seen.has(x.id))throw Error("row_id");seen.add(x.id);
   if(p.kind==="games"){if(x.season!==p.season)throw Error("season_mismatch");}
   else {const g=x.game_id??x.game?.id;if(!p.ids.includes(g))throw Error("game_scope_mismatch");}
+  if(["tracking","shooting","defense"].includes(p.kind)&&(x.type!==p.type||!int(x.player_id)||!x.stats||typeof x.stats!=="object"))throw Error("advanced_scope");
   if(p.kind==="shots"&&(!int(x.player_id)||!int(x.team_id)||x.season!==p.season||typeof x.made!=="boolean"||![2,3].includes(x.shot_value)))throw Error("shot_scope");
  }
  return next;
@@ -51,18 +54,21 @@ async function scan(archive,p,{visit=()=>{}}={}){
   if(cursors.has(cursor))throw Error("cursor_cycle");cursors.add(cursor);
  }throw Error("partition_page_cap");
 }
+function accountEvidence(d,clock){
+ const entries=Array.isArray(d?.data)?d.data:[];
+ const known=(x,values)=>values.includes(x)?x:x==null?null:"unrecognized";
+ const details=entries.slice(0,50).map(x=>({product:known(x?.sport,["nba","all_access_v3","nfl","nhl","cs2","valorant","dota2","lol"]),tier:known(x?.tier,["free","paid","paid_plus"]),status:known(x?.status,["active","trialing","past_due","canceled","incomplete","unpaid"]),conversion:known(x?.trial_conversion_status,["active","cancel_scheduled","converting","payment_pending","converted","cancelled","failed"]),cancelAtPeriodEnd:typeof x?.cancel_at_period_end==="boolean"?x.cancel_at_period_end:null,trialEndValid:typeof x?.trial_end==="string"&&Number.isFinite(Date.parse(x.trial_end)),trialFuture:typeof x?.trial_end==="string"&&Date.parse(x.trial_end)>clock()+120000}));
+ const candidates=entries.filter(x=>["nba","all_access_v3"].includes(x?.sport)&&x.tier==="paid_plus"&&["trialing","active"].includes(x.status)&&["active","cancel_scheduled"].includes(x.trial_conversion_status)&&typeof x.trial_end==="string"&&Date.parse(x.trial_end)>clock()+120000);
+ const valid=candidates.filter(x=>x.trial_conversion_status==="cancel_scheduled"&&x.cancel_at_period_end!==false);
+ const t=valid.length===1?valid[0]:null;
+ return {trial:t?{product:t.sport,tier:t.tier,endsAt:t.trial_end,cancelScheduled:true}:null,diagnostic:{arrayPresent:Array.isArray(d?.data),count:entries.length,entries:details,eligibleCount:valid.length,reason:t?"verified":valid.length>1?"ambiguous_trials":candidates.length?"cancellation_unverified":"no_eligible_trial"}};
+}
 async function readTrial(key,request,clock){
- const d=await request(new URL("https://api.balldontlie.io/account/v1/subscriptions"),true);
- const entries=Array.isArray(d.data)?d.data:[];
- const candidate=entries.filter(x=>["nba","all_access_v3"].includes(x.sport)&&["paid_plus","all_access_v3"].includes(x.tier)&&["trialing","active"].includes(x.status)&&["active","cancel_scheduled"].includes(x.trial_conversion_status));
- const valid=candidate.filter(x=>Number.isFinite(Date.parse(x.trial_end))&&Date.parse(x.trial_end)>clock()+120000);
- if(!valid.length)return null;
- const t=valid[0];
- return {product:t.sport,tier:t.tier,endsAt:t.trial_end,cancelScheduled:t.trial_conversion_status==="cancel_scheduled"};
+ return accountEvidence(await request(new URL("https://api.balldontlie.io/account/v1/subscriptions"),true),clock);
 }
 async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRequests=8,partitions=seasons.map(y=>partition("games",y))}){
  if(!key)throw Error("missing_secret");if(!Number.isInteger(maxRequests)||maxRequests<2||maxRequests>80)throw Error("request_cap");
- let requests=0,trial=null;const results=[];
+ let requests=0,trial=null,accountDiagnostic=null;const results=[];
  const request=async(u,bearer=false)=>{if(requests>=maxRequests)throw Error("request_cap");
   if(requests)await wait(16000);if(trial&&clock()+120000>=Date.parse(trial.endsAt))throw Error("trial_deadline");
   requests++;const resp=await client(u,{headers:{Authorization:bearer?"Bearer "+key:key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
@@ -70,11 +76,11 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
   if(Number(resp.headers.get("content-length"))>4000000)throw Error("page_size");
   const raw=Buffer.from(await resp.arrayBuffer());if(raw.length>4000000)throw Error("page_size");return bearer?JSON.parse(raw):raw;
  };
- const summary=(status)=>({kind:"bdl_historical_archive_receipt_v1",status,requests,trial,results,rawRowsPublished:0,modelApproved:false});
+ const summary=(status)=>({kind:"bdl_historical_archive_receipt_v1",status,requests,trial,accountDiagnostic,results,rawRowsPublished:0,modelApproved:false});
  try{
   // Verify destination access before requesting provider data.
-  await archive.read(BASE+"/destination-probe.json",{missingOk:true});
-  trial=await readTrial(key,request,clock);
+  await immutable(archive,BASE+"/destination-probe-v2.json",Buffer.from(JSON.stringify({kind:"bdl_archive_destination_fixture_v2",synthetic:true})+"\n"));
+  const evidence=await readTrial(key,request,clock);trial=evidence.trial;accountDiagnostic=evidence.diagnostic;
   if(!trial||!trial.cancelScheduled)return summary("trial_or_cancellation_unverified");
   for(const p of partitions){
    const s=await scan(archive,p);const record={partition:p.id,previousPages:s.i,newPages:0,rows:s.rows,complete:s.complete,lastDigest:s.prior};results.push(record);
@@ -101,12 +107,12 @@ async function plan(archive){
   if(!s.complete){out.push(p);continue;}
   games.sort((a,b)=>a-b);
   for(let i=0;i<games.length;i+=20){const ids=games.slice(i,i+20);
-   for(const kind of ["shots","stats","defense","matchups",...(season>=2025?["lineups"]:[])]){if(kind==="defense")for(const type of ["overall","2_pointers","3_pointers","less_than_6ft","less_than_10ft","greater_than_15ft"])out.push(partition(kind,season,ids,type));else out.push(partition(kind,season,ids));}
+   for(const kind of ["shots","stats","defense","matchups","tracking","shooting","lineupstats","advanced",...(season>=2025?["lineups"]:[])]){if(kind==="defense")for(const type of ["overall","2_pointers","3_pointers","less_than_6ft","less_than_10ft","greater_than_15ft"])out.push(partition(kind,season,ids,type));else if(kind==="tracking")for(const type of ["passing","drives","possessions","rebounding","speeddistance","elbowtouch","posttouch","painttouch","catchshoot","pullupshot"])out.push(partition(kind,season,ids,type));else if(kind==="shooting")for(const type of ["defender_distance","dribbles","touch_time"])out.push(partition(kind,season,ids,type));else out.push(partition(kind,season,ids));}
   }
  }
  // Finish schedules first, then collect complete game-scoped batches.
- const priority={games:0,shots:1,defense:2,stats:3,lineups:4,matchups:5};
+ const priority={games:0,shots:1,defense:2,tracking:3,shooting:4,matchups:5,lineups:6,lineupstats:7,advanced:8,stats:9};
  return out.sort((a,b)=>priority[a.kind]-priority[b.kind]);
 }
 if(require.main===module)(async()=>{const a=archiveFrom(process.env),parts=await plan(a);const r=await collect({key:process.env.BALLDONTLIE,archive:a,partitions:parts,maxRequests:8});console.log(JSON.stringify(r));if(r.status!=="archive_checkpoint_verified")process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
-module.exports={partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons};
+module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons};

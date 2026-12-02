@@ -107,9 +107,9 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
    if(s.complete)continue;
    while(requests<maxRequests&&(!laneCaps||(laneUsed[lane]??0)<(laneCaps[lane]??0))){
     let raw,doc,next;
-    try{raw=await request(urlFor(p,s.cursor),p.aux&&aux.route(p).bearer,true);laneUsed[lane]=(laneUsed[lane]??0)+1;doc=JSON.parse(raw);next=validate(p,doc,s.cursor);}
+    laneUsed[lane]=(laneUsed[lane]??0)+1;
+    try{raw=await request(urlFor(p,s.cursor),p.aux&&aux.route(p).bearer,true);doc=JSON.parse(raw);next=validate(p,doc,s.cursor);}
     catch(e){if(!p.aux||!["source_http_403","source_http_404","source_http_400","aux_schema"].includes(e.message))throw e;
-     laneUsed[lane]=(laneUsed[lane]??0)+1;
      await immutable(archive,holdKey,Buffer.from(JSON.stringify({status:e.message,observedAt:new Date(clock()).toISOString()})+"\n"));auxSkipped.push({partition:p.id,status:e.message});break;}
     for(const x of rowList(p,doc)){const id=rowId(p,x);if(s.ids.has(id))throw Error("duplicate_across_pages");s.ids.add(id);}
     if(next!==null&&s.cursors.has(next))throw Error("cursor_cycle");

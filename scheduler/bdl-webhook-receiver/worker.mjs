@@ -6,10 +6,10 @@ export const types=["nba.game.started","nba.game.ended","nhl.game.started","nhl.
 const base="morning/bdl-webhooks/v1/";
 const json=(status,body)=>Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
 export async function handle(req,env,clock=Date.now){
- const u=new URL(req.url);
- if(u.pathname==="/health"&&req.method==="GET")return json(200,{service:"bdl-receiver-v1",accepting:clock()<cutoff&&!!env.BDL_SIGNING_SECRET&&!!env.ARCHIVE});
+ const u=new URL(req.url),stop=Math.min(cutoff,Date.parse(env.BDL_STOP_AT??""));
+ if(u.pathname==="/health"&&req.method==="GET")return json(200,{service:"bdl-receiver-v1",accepting:Number.isFinite(stop)&&clock()<stop&&!!env.BDL_SIGNING_SECRET&&!!env.ARCHIVE});
  if(u.pathname!=="/webhooks/bdl"||req.method!=="POST")return json(404,{ok:false});
- if(clock()>=cutoff)return json(410,{ok:false});
+ if(!Number.isFinite(stop)||clock()>=stop)return json(410,{ok:false});
  if(!env.ARCHIVE||typeof env.BDL_SIGNING_SECRET!=="string")return json(503,{ok:false});
  if(!req.headers.get("content-type")?.toLowerCase().startsWith("application/json")||!req.body)return json(400,{ok:false});
  let raw;try{const reader=req.body.getReader(),chunks=[];let n=0;for(;;){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>1000000){await reader.cancel();return json(413,{ok:false});}chunks.push(Buffer.from(value));}raw=Buffer.concat(chunks);}catch{return json(400,{ok:false});}
@@ -27,4 +27,4 @@ export async function handle(req,env,clock=Date.now){
  }
  return json(200,{ok:true,duplicate:result.duplicate});
 }
-export default {fetch:handle};
+export default {fetch(req,env){return handle(req,env);}};

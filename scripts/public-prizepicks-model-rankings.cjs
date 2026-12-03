@@ -4,6 +4,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const {load,sourceClockQuotes,scope}=require('./pickfinder-public-evidence-audit.cjs');
 const {history,aliases}=require('./pickfinder-public-model-validation.cjs');
+const {sameSlot}=require('../src/public-morning-board-proof.cjs');
 const dt=Date.parse,hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const rev=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const fresh=(t,at,ms)=>Number.isFinite(dt(t))&&dt(t)<=at&&at-dt(t)<=ms;
@@ -30,11 +31,14 @@ function currentOffer(o,b,at){
 // restricted player-level rows, model side estimates and arbitrary source fields never pass through.
 function independentReadiness(x,at){
  if(!x||x.kind!=='independent_nhl_model_readiness_v1'||x.source!=='partner-api.prizepicks.com'||
- x.sourceRun!=='47162643313'||x.sourceDigest!=='8a003953033fd964ba03625d15c0d826fc867a4633b8df98d4afd0335fb8f76a'||
- x.sourceObservedAt!=='2026-12-03T17:28:24.220Z'||x.archivedRows!==3723||!rev(x.revision)||
+ !rev(x.revision)||!hash(x.sourceDigest)||!/^\d+$/.test(x.sourceRun??'')||!Number.isSafeInteger(x.archivedRows)||x.archivedRows<=0||x.archivedRows>25000||
  !Number.isFinite(dt(x.evaluatedAt))||dt(x.evaluatedAt)>at||dt(x.evaluatedAt)<dt(x.sourceObservedAt)||
  x.retrospectiveOnly!==true||x.prospectiveFreeze!==false||x.modelApproved!==false||x.calibrated!==false||
  x.originalPlatformVerified!==false||x.paidRequests!==0||x.providerRequests!==0||x.rawRowsPublished!==0)return null;
+ const lane=x.sourceLane??'manual_dec03';
+ const manual=lane==='manual_dec03'&&x.sourceRun==='47162643313'&&x.sourceDigest==='8a003953033fd964ba03625d15c0d826fc867a4633b8df98d4afd0335fb8f76a'&&x.sourceObservedAt==='2026-12-03T17:28:24.220Z'&&x.archivedRows===3723;
+ const scheduled=lane==='scheduled_partner'&&x.archivedRows>=200&&sameSlot(x.sourceObservedAt,x.sourceDate,x.sourceSlot);
+ if(!manual&&!scheduled)return null;
  const byTier={};
  for(const tier of tiers){
   const v=x.byTier?.[tier],fields=['archivedEligibleOffers','identityMatchedOffers','historyReadyOffers','researchSideRows','stillFutureOffers','projectedRoleOffers','reportedUnavailableOffers','unknownAvailabilityOffers','currentVerifiedOffers','positiveParticipationOffers','calibratedRows','publicRankedRows'];
@@ -46,10 +50,10 @@ function independentReadiness(x,at){
   byTier[tier]={...Object.fromEntries(fields.map(k=>[k,v[k]])),restrictedPacketDigest:v.restrictedPacketDigest};
  }
  if(tiers.reduce((n,k)=>n+byTier[k].archivedEligibleOffers,0)>x.archivedRows)return null;
- return {source:x.source,sourceRun:x.sourceRun,sourceDigest:x.sourceDigest,sourceObservedAt:x.sourceObservedAt,
+ return {source:x.source,sourceRun:x.sourceRun,sourceLane:lane,sourceDate:manual?'2026-12-03':x.sourceDate,sourceSlot:manual?null:x.sourceSlot,sourceDigest:x.sourceDigest,sourceObservedAt:x.sourceObservedAt,
   evaluatedAt:x.evaluatedAt,modelRevision:x.revision,archivedRows:x.archivedRows,byTier,
   reason:fresh(x.sourceObservedAt,at,maxBoardAge)?'research_only_original_offer_availability_and_calibration_unverified':'archived_board_stale',
-  researchOnly:true,calibrated:false,originalPlatformVerified:false,prospectiveFreeze:false};
+  researchOnly:true,calibrated:false,originalPlatformVerified:false,prospectiveFreeze:false,playerPublicationApproved:false,playerPublicationReason:'partner_feed_redistribution_rights_not_documented'};
 }
 
 function build({archive,forecasts,grades=[],clock,independentNhl=null}){

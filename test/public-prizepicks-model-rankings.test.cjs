@@ -52,3 +52,16 @@ t('independent NHL adapter exposes only tier counts, never restricted rows or ex
  a.ok(!JSON.stringify(d).includes('RESTRICTED'));a.equal(d.rows.length,0);
  x.byTier.goblin.calibratedRows=1;a.equal(build(q).independentNhl,null);
 });
+
+t('future scheduled NHL counts remain separate and fail closed on invalid slot or promotion',()=>{
+ const {independentReadiness}=require('../scripts/public-prizepicks-model-rankings.cjs');
+ const x={kind:'independent_nhl_model_readiness_v1',source:'partner-api.prizepicks.com',sourceRun:'123',
+ sourceLane:'scheduled_partner',sourceDate:'2026-12-04',sourceSlot:'06',sourceDigest:h,sourceObservedAt:'2026-12-04T14:03:00Z',
+ evaluatedAt:'2026-12-04T14:08:00Z',revision:rev,archivedRows:200,retrospectiveOnly:true,prospectiveFreeze:false,
+ modelApproved:false,calibrated:false,originalPlatformVerified:false,paidRequests:0,providerRequests:0,rawRowsPublished:0,
+ byTier:Object.fromEntries(['standard','goblin','demon'].map(k=>[k,{archivedEligibleOffers:0,identityMatchedOffers:0,historyReadyOffers:0,researchSideRows:0,stillFutureOffers:0,projectedRoleOffers:0,reportedUnavailableOffers:0,unknownAvailabilityOffers:0,currentVerifiedOffers:0,positiveParticipationOffers:0,calibratedRows:0,publicRankedRows:0,restrictedPacketDigest:h}]))};
+ const now=Date.parse('2026-12-04T14:10:00Z'),d=independentReadiness(x,now);
+ a.equal(d.sourceLane,'scheduled_partner');a.equal(d.playerPublicationApproved,false);
+ a.equal(independentReadiness({...x,sourceSlot:'09'},now),null);
+ a.equal(independentReadiness({...x,modelApproved:true},now),null);
+});

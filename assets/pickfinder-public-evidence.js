@@ -294,7 +294,16 @@
   add(mount,'h3','PrizePicks — model-ranked research');
   add(mount,'p','Conditional raw model estimates, not calibrated win probabilities. Separate tiers, no verified payouts or expected value.');
   const rows=(m.rows||[]).filter(x=>x.book==='prizepicks'&&x.calibrated===false&&x.modelApproved===false&&x.originalPlatformVerified===false&&Date.parse(x.gameStartAt)>now+900000&&Date.parse(x.observedAt)<=now&&now-Date.parse(x.observedAt)<=1800000);
-  if(!rows.length)add(mount,'p','No eligible fresh model-ranked rows. Unverified props remain withheld.');
+  if(!rows.length)add(mount,'p','No eligible fresh model-ranked rows. Unverified props remain withheld. No third-party prediction fallback.');
+  const nhl=m.independentNhl;
+  if(nhl&&nhl.researchOnly===true&&nhl.calibrated===false&&nhl.originalPlatformVerified===false){
+   add(mount,'h4','NHL — independent archival model readiness');
+   add(mount,'p','Historical capture only; not current offers or calibrated selections. Player-level restricted results are not published.');
+   for(const tier of ['standard','goblin','demon']){
+    const q=nhl.byTier?.[tier];
+    if(q&&Number.isSafeInteger(q.researchSideRows)&&q.publicRankedRows===0)add(mount,'p',tier+': '+q.researchSideRows+' archived research-side rows; 0 publicly qualified rows.');
+   }
+  }
   for(const tier of ['standard','goblin','demon']){
    const list=rows.filter(x=>x.tier===tier);if(!list.length)continue;
    add(mount,'h4',tier);

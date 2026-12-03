@@ -38,3 +38,23 @@ test("reuse only uniquely matched pregame current identity receipts, retaining o
  assert.equal(reuseCurrent(cached,[d],{...p,events:[{...e,observedAt:"2026-12-02T03:00:00Z"}]},at).events.length,0);
  assert.equal(d.observedAt,observedAt);
 });
+
+test("owner one-time NBA fallback requires today's verified manual refusal and never charges other sports or duplicates",async()=>{
+ const at="2026-12-03T17:45:00Z",base="morning/manual-recovery/2026-12-03/v1/summary.json",m=new Map(),
+ v={putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;},read:async k=>m.get(k)??null};
+ const ev={...e,commence_time:"2026-12-04T02:00:00Z"},next={...e,id:"b".repeat(32),commence_time:"2026-12-05T02:00:00Z"};
+ const payload={...d,...ev,bookmakers:[{...d.bookmakers[0],markets:[{...d.bookmakers[0].markets[0],last_update:at}]}]};
+ let balance=5000,calls=0,charged=0;
+ const client=async u=>{calls++;const p=new URL(u).pathname;let body,cost=0;
+  if(p.endsWith("/sports"))body=[{key:e.sport_key,active:true},{key:"icehockey_nhl",active:true}];
+  else if(p.endsWith("/basketball_nba/events"))body=[ev,next];
+  else if(p.includes(ev.id)&&(/\/markets$|\/odds$/.test(p))){body=payload;cost=1;}else throw Error("unexpected scope");
+  balance-=cost;charged+=cost;return new Response(JSON.stringify(body),{headers:{"x-requests-last":String(cost),"x-requests-remaining":String(balance)}});
+ };
+ const opts={client,make:()=>v,clock:()=>at},owner={...env,GITHUB_EVENT_NAME:"push",DEC03_NBA_MANUAL_FALLBACK:"true"};
+ a.equal((await run(owner,opts)).status,"manual_nba_fallback_not_qualified");a.equal(calls,0);
+ m.set(base,Buffer.from(JSON.stringify({kind:"manual_board_recovery_receipt_v1",status:"manual_recovery_evaluated",trigger:"push",scheduledCaptureVerified:false,originalSlot:null,startedAt:"2026-12-03T17:28:22Z",scopes:[{platform:"PrizePicks",sport:"NBA",status:"provider_refused_429"}]})));
+ const result=await run(owner,opts);a.equal(result.status,"dfs_source_observations_archived");a.equal(result.sports.NBA.prizepicks,1);a.equal(result.events.length,1);a.equal(result.cap,120);a.equal(result.reserve,2000);a.equal(result.scheduledCaptureVerified,false);a.equal(result.originalOfferIdsVerified,false);a.equal(charged,2);
+ a.equal((await run({...owner,GITHUB_RUN_ID:"456"},opts)).status,"manual_nba_fallback_already_claimed");a.equal(charged,2);
+ a.equal((await run(owner,{...opts,clock:()=>"2026-12-04T17:45:00Z"})).status,"outside_authorized_run");
+});

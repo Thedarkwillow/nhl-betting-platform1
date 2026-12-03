@@ -1,0 +1,46 @@
+name: Targeted pending paper grade reconciliation
+on:
+  pull_request:
+    paths:
+      - scripts/reconcile-nov29-dec01-pending.cjs
+      - test/reconcile-nov29-dec01-pending.test.cjs
+      - .github/workflows/targeted-pending-grade-reconciliation.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/reconcile-nov29-dec01-pending.cjs
+      - test/reconcile-nov29-dec01-pending.test.cjs
+      - .github/workflows/targeted-pending-grade-reconciliation.yml
+permissions:
+  contents: read
+concurrency:
+  group: targeted-pending-grade-reconciliation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/reconcile-nov29-dec01-pending.test.cjs test/morning-paper-calibration.test.cjs
+      - name: Reconcile current official final archives only
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          node scripts/reconcile-nov29-dec01-pending.cjs | tee "$RUNNER_TEMP/targeted-grade-receipt.json"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: targeted-grade-receipt
+          path: ${{ runner.temp }}/targeted-grade-receipt.json
+          if-no-files-found: error

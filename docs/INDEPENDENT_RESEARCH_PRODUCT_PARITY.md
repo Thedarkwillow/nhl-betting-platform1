@@ -1,6 +1,6 @@
 # Independent research product parity
 
-Build our own equivalent of the documented PickFinder Premium and Pro research tools. This is the acceptance register for the new RP IDs, not evidence of live feature completion. Keep the historic PF IDs unchanged. PickFinder stays shut off. Do not use its accounts, live data or subscriber content. Links below are public product references for requirements only.
+Build our own equivalent of the documented PickFinder Premium and Pro research tools. This is the acceptance register for the new RP IDs, not evidence of live feature completion. Keep the historic PF IDs unchanged. PickFinder and Outlier are feature benchmarks only, never dependencies or blockers. Measure actual missing data, rights for independent sources, model evidence and automation separately. PickFinder stays shut off. Do not use its accounts, live data or subscriber content. Links below are public product references for requirements only.
 
 | ID | Feature to build | Existing starting point | Required acceptance |
 | --- | --- | --- | --- |

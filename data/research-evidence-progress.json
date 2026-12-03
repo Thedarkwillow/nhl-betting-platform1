@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_research_progress_counts_v1",
-  "generatedAt": "2026-12-03T16:43:58.076Z",
+  "generatedAt": "2026-12-03T18:32:29.959Z",
   "sourceReportAt": "2026-11-25T10:01:27.262Z",
   "periodHistory": {
     "accountedDays": 261,
@@ -147,53 +147,53 @@
   },
   "goblinFuture": {
     "kind": "public_goblin_independent_future_research_counts_v1",
-    "sourceReportAt": "2026-12-03T16:38:49.556Z",
+    "sourceReportAt": "2026-12-03T16:49:33.145Z",
     "nhl": {
       "sourceEligible": true,
-      "examined": 269,
-      "newCandidates": 153,
-      "newAbstentions": 116,
-      "archivedFirstGit": 2512,
+      "examined": 0,
+      "newCandidates": 0,
+      "newAbstentions": 0,
+      "archivedFirstGit": 2781,
       "duplicatesQuarantined": 108,
       "selectivePolicyRequiresNewSource": false,
       "postPolicyScreening": {
         "kind": "public_goblin_post_policy_screening_counts_v1",
-        "screened": 2277,
-        "selected": 1124,
-        "abstained": 1153,
+        "screened": 2546,
+        "selected": 1277,
+        "abstained": 1269,
         "lateOrUnverified": 0,
         "unknownStatus": 0,
         "byMarket": {
           "shotsOnGoal": {
-            "screened": 1489,
-            "selected": 878,
-            "abstained": 611
+            "screened": 1690,
+            "selected": 1008,
+            "abstained": 682
           },
           "blockedShots": {
-            "screened": 150,
-            "selected": 82,
-            "abstained": 68
+            "screened": 153,
+            "selected": 83,
+            "abstained": 70
           },
           "assists": {
-            "screened": 91,
-            "selected": 29,
-            "abstained": 62
+            "screened": 100,
+            "selected": 33,
+            "abstained": 67
           },
           "points": {
-            "screened": 547,
-            "selected": 135,
-            "abstained": 412
+            "screened": 603,
+            "selected": 153,
+            "abstained": 450
           }
         },
         "abstentionReasons": {
           "insufficient_verified_prior_ice_time": 31,
-          "high_ice_time_or_recent_usage_uncertainty": 35,
+          "high_ice_time_or_recent_usage_uncertainty": 40,
           "recent_lineup_role_or_team_not_stable": 3,
           "opponent_defensive_volume_history_unverified": 0,
           "official_pregame_scratched_or_injured": 2,
           "distribution_direction_missing": 0,
-          "model_direction_not_on_original_offered_side": 260,
-          "insufficient_uncalibrated_directional_separation": 813,
+          "model_direction_not_on_original_offered_side": 282,
+          "insufficient_uncalibrated_directional_separation": 902,
           "other_model_abstention": 9
         },
         "verifiedAccuracy": false,
@@ -202,15 +202,15 @@
       },
       "pendingOfficialTriage": {
         "kind": "public_nhl_goblin_prospective_pending_triage_v1",
-        "registered": 2512,
-        "abstained": 1153,
+        "registered": 2781,
+        "abstained": 1269,
         "decided": 1337,
         "pushes": 0,
-        "notStarted": 0,
+        "notStarted": 153,
         "startedNoFinalWithinFourHours": 0,
         "fourHoursWithoutOfficialPlayerStat": 22,
         "conflictingOrInvalidFinal": 0,
-        "officialGradingNeeded": 22,
+        "officialGradingNeeded": 175,
         "verifiedWinRate": null,
         "approvedPicks": 0
       },
@@ -286,7 +286,7 @@
         "approvedPicks": 0
       },
       "futureDecided": 1337,
-      "futureRegistered": 2512
+      "futureRegistered": 2781
     },
     "nfl": {
       "supportedOpportunityResearchImplemented": true,
@@ -390,9 +390,9 @@
   },
   "nhlOpponentEvidence": {
     "kind": "public_nhl_official_opponent_coverage_counts_v1",
-    "sourceReportAt": "2026-12-02T13:18:15.902Z",
+    "sourceReportAt": "2026-12-03T17:31:57.297Z",
     "verifiedHistoricalConcessionGames": 153,
-    "verifiedHistoricalAttemptGames": 252,
+    "verifiedHistoricalAttemptGames": 259,
     "byMarket": {
       "shotsOnGoal": {
         "teamsVerified": 30,

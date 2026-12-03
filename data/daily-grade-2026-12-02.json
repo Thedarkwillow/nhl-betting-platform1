@@ -1,24 +1,24 @@
 {
   "kind": "public_original_daily_grade_v1",
   "slateDate": "2026-12-02",
-  "generatedAt": "2026-12-03T16:43:57.980Z",
+  "generatedAt": "2026-12-03T18:32:29.885Z",
   "nhl": {
     "status": "official_final_slate_graded",
     "scheduledGames": 3,
     "finalGames": 3,
     "officialPlayerRows": 120,
-    "statsFetchedAt": "2026-12-03T12:34:12.251Z",
-    "ledgerBuiltAt": "2026-12-03T12:36:32.354Z",
+    "statsFetchedAt": "2026-12-03T18:18:46.646Z",
+    "ledgerBuiltAt": "2026-12-03T18:21:43.757Z",
     "all": {
       "registered": 113,
-      "correct": 59,
-      "incorrect": 54,
+      "correct": 60,
+      "incorrect": 53,
       "push": 0,
       "pending": 0,
       "decided": 113,
-      "hitRate": 0.5221238938053098,
-      "alwaysHigher": 0.5663716814159292,
-      "alwaysLower": 0.4336283185840708,
+      "hitRate": 0.5309734513274337,
+      "alwaysHigher": 0.5752212389380531,
+      "alwaysLower": 0.4247787610619469,
       "distinctGradedGames": 3
     },
     "byTier": {
@@ -36,14 +36,14 @@
       },
       "Goblin": {
         "registered": 62,
-        "correct": 42,
-        "incorrect": 20,
+        "correct": 43,
+        "incorrect": 19,
         "push": 0,
         "pending": 0,
         "decided": 62,
-        "hitRate": 0.6774193548387096,
-        "alwaysHigher": 0.6774193548387096,
-        "alwaysLower": 0.3225806451612903,
+        "hitRate": 0.6935483870967742,
+        "alwaysHigher": 0.6935483870967742,
+        "alwaysLower": 0.3064516129032258,
         "distinctGradedGames": 3
       },
       "Demon": {

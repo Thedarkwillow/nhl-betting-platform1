@@ -298,7 +298,7 @@
   const nhl=m.independentNhl;
   if(nhl&&nhl.researchOnly===true&&nhl.calibrated===false&&nhl.originalPlatformVerified===false){
    add(mount,'h4','NHL — independent archival model readiness');
-   add(mount,'p','Historical capture only; not current offers or calibrated selections. Player-level restricted results are not published.');
+   add(mount,'p','Archived model research; source freshness is separate from exact current offer and calibration verification. Player-level partner results are withheld pending documented redistribution rights.');
    for(const tier of ['standard','goblin','demon']){
     const q=nhl.byTier?.[tier];
     if(q&&Number.isSafeInteger(q.researchSideRows)&&q.publicRankedRows===0)add(mount,'p',tier+': '+q.researchSideRows+' archived research-side rows; 0 publicly qualified rows.');

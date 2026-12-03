@@ -8,6 +8,7 @@ const {identityContext}=require("./manual-board-model-replay-dec02.cjs");
 const {tierResearch}=require("../src/archived-tier-threshold-research.cjs");
 const {season}=require("./dfs-research-history.cjs");
 const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
+const {asOfIdentity}=require('./current-independent-identity.cjs');
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
 const preview=require("./collect-independent-nhl-preview.cjs");
 const dt=Date.parse,enc=x=>Buffer.from(JSON.stringify(x)+"\n");
@@ -32,7 +33,7 @@ async function readPinned(a,expected=pinned){
  d.sport!=="NHL"||d.originalAppVerified!==false||d.observedAt!==r.observedAt||
  JSON.stringify(d.columns)!==JSON.stringify(COLUMNS)||!Array.isArray(d.rows)||d.rows.length!==r.count||
  !d.rows.every(x=>Array.isArray(x)&&x.length===COLUMNS.length))throw Error("manual_nhl_contract");
- return {r,d};
+ return {r,d,sourceRun:expected.runId,sourceLane:'manual_dec03',archiveBase:base};
 }
 function rankTier(rows,tier){
  const ranked=[];
@@ -53,7 +54,7 @@ async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GI
  read=readPinned,identities=at=>identityContext(a,at),loadHistory=history,readPreview=at=>preview.read(a,at)}={}){
  const evaluatedAt=clock();
  if(!Number.isFinite(dt(evaluatedAt))||! /^[a-f0-9]{40}$/.test(revision??""))throw Error("manual_nhl_clock");
- const {r,d}=await read(a),at=r.observedAt;
+ const {r,d,sourceRun=pinned.runId,sourceLane='manual_dec03',archiveBase=base,sourceSlot=null,sourceDate=date}=await read(a),at=r.observedAt;
  if(!(dt(r.readbackAt)<=dt(evaluatedAt)))throw Error("manual_nhl_future_receipt");
  const source=fromPartner("NHL",d.rows,at,{allTiers:true});
  const context=await identities(at);
@@ -80,10 +81,10 @@ async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GI
    evaluatedAt,revision,model:"archived-tier-threshold-distribution-v1",retrospectiveOnly:true,prospectiveFreeze:false,
    originalPlatformVerified:false,modelApproved:false,calibrated:false,entryPayoutVerified:false,rows:ranked};
   const bytes=enc(packet),hash=sha(bytes);
-  await immutable(a,base+"/independent-nhl-model-v1/"+tier+"/"+hash+".json",bytes);
+  await immutable(a,archiveBase+"/independent-nhl-model-v1/"+tier+"/"+hash+".json",bytes);
   byTier[tier]={...counts,restrictedPacketDigest:hash};
  }
- return {kind:"independent_nhl_model_readiness_v1",source:"partner-api.prizepicks.com",sourceRun:pinned.runId,
+ return {kind:"independent_nhl_model_readiness_v1",source:"partner-api.prizepicks.com",sourceRun,sourceLane,sourceSlot,sourceDate,
   sourceDigest:r.sha256,sourceObservedAt:at,evaluatedAt,revision,archivedRows:r.count,byTier,availabilityRead,
   sourceFreshAtEvaluation:dt(evaluatedAt)-dt(at)<=1800000,retrospectiveOnly:true,prospectiveFreeze:false,
   modelApproved:false,calibrated:false,originalPlatformVerified:false,paidRequests:0,providerRequests:0,rawRowsPublished:0};

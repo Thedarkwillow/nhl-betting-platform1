@@ -1,13 +1,16 @@
 name: Public PrizePicks model ranking research
 on:
   pull_request:
-    paths: ['scripts/publish-pickfinder-derived.cjs','test/publish-pickfinder-derived.test.cjs','scripts/public-prizepicks-model-rankings.cjs','scripts/independent-nhl-ranking-recovery-dec03.cjs','test/independent-nhl-ranking-recovery-dec03.test.cjs','test/public-prizepicks-model-rankings.test.cjs','assets/pickfinder-public-evidence.js','.github/workflows/public-prizepicks-model-rankings.yml']
+    paths: ['scripts/publish-pickfinder-derived.cjs','test/publish-pickfinder-derived.test.cjs','scripts/public-prizepicks-model-rankings.cjs','scripts/independent-nhl-ranking-recovery-dec03.cjs','scripts/independent-nhl-ranking-intake.cjs','test/independent-nhl-ranking-intake.test.cjs','test/independent-nhl-ranking-recovery-dec03.test.cjs','test/public-prizepicks-model-rankings.test.cjs','assets/pickfinder-public-evidence.js','.github/workflows/public-prizepicks-model-rankings.yml']
   push:
     branches: [main]
-    paths: ['scripts/publish-pickfinder-derived.cjs','test/publish-pickfinder-derived.test.cjs','scripts/public-prizepicks-model-rankings.cjs','scripts/independent-nhl-ranking-recovery-dec03.cjs','test/independent-nhl-ranking-recovery-dec03.test.cjs','test/public-prizepicks-model-rankings.test.cjs','assets/pickfinder-public-evidence.js','.github/workflows/public-prizepicks-model-rankings.yml']
+    paths: ['scripts/publish-pickfinder-derived.cjs','test/publish-pickfinder-derived.test.cjs','scripts/public-prizepicks-model-rankings.cjs','scripts/independent-nhl-ranking-recovery-dec03.cjs','scripts/independent-nhl-ranking-intake.cjs','test/independent-nhl-ranking-intake.test.cjs','test/independent-nhl-ranking-recovery-dec03.test.cjs','test/public-prizepicks-model-rankings.test.cjs','assets/pickfinder-public-evidence.js','.github/workflows/public-prizepicks-model-rankings.yml']
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Scheduled direct PrizePicks partner morning receipts']
+    types: [completed]
   schedule:
-    - cron: '45 7,10,13,17 * * *'
+    - cron: '45 6,7,9,10,13,17 * * *'
       timezone: America/Los_Angeles
 permissions:
   contents: read
@@ -16,6 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   test:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'schedule')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check assets/pickfinder-public-evidence.js && node --test test/publish-pickfinder-derived.test.cjs test/public-prizepicks-model-rankings.test.cjs test/independent-nhl-ranking-recovery-dec03.test.cjs test/pickfinder-public-model-validation.test.cjs test/public-nba-mirror-prospective-bridge.test.cjs
+      - run: node --check assets/pickfinder-public-evidence.js && node --test test/publish-pickfinder-derived.test.cjs test/public-prizepicks-model-rankings.test.cjs test/independent-nhl-ranking-recovery-dec03.test.cjs test/independent-nhl-ranking-intake.test.cjs test/pickfinder-public-model-validation.test.cjs test/public-nba-mirror-prospective-bridge.test.cjs
   report:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -39,17 +43,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Replay verified December 3 NHL capture in restricted storage
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+      - name: Read verified current-date NHL receipt and evaluate restricted tier research
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: |
-          if [[ "$(TZ=America/Los_Angeles date +%F)" == 2026-12-03 ]]; then
-            node scripts/independent-nhl-ranking-recovery-dec03.cjs "$RUNNER_TEMP/independent-nhl-readiness.json" || echo "Independent NHL evidence unavailable; fail closed"
-          fi
+          node scripts/independent-nhl-ranking-intake.cjs "$RUNNER_TEMP/independent-nhl-readiness.json" || echo "Independent NHL evidence unavailable; fail closed"
       - name: Build ranking from committed public evidence and verified counts
         run: node scripts/public-prizepicks-model-rankings.cjs . "$RUNNER_TEMP/independent-nhl-readiness.json"
       - name: Commit only public derived ranking report

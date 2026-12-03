@@ -1,0 +1,47 @@
+name: Manual multisport archive capture
+on:
+  pull_request:
+    paths: ['scripts/manual-multisport-archive-capture.cjs','test/manual-multisport-archive-capture.test.cjs','.github/workflows/manual-multisport-archive-capture.yml']
+  workflow_dispatch:
+    inputs:
+      approved:
+        description: 'Owner requests actual-time zero-metered capture (existing paid fallback is separate)'
+        type: boolean
+        required: true
+        default: false
+      sport:
+        type: choice
+        options: [ALL,NBA,NHL,NFL,CS2,VALORANT,DOTA2,LOL,COD]
+        default: ALL
+      platform:
+        type: choice
+        options: [Both,PrizePicks,Underdog]
+        default: Both
+permissions:
+  contents: read
+concurrency:
+  group: manual-multisport-capture
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/manual-multisport-archive-capture.test.cjs
+      - name: Archive owner-requested direct partner and native Underdog capture
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved && github.run_attempt == 1
+        env:
+          MANUAL_CAPTURE_APPROVED: ${{ inputs.approved }}
+          MANUAL_CAPTURE_SPORT: ${{ inputs.sport }}
+          MANUAL_CAPTURE_PLATFORM: ${{ inputs.platform }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/manual-multisport-archive-capture.cjs

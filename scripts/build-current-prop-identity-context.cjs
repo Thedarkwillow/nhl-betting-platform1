@@ -25,7 +25,7 @@ const official="research/pickfinder-public-identity-v1/";
 const basketball="research/pickfinder-public-validation-v1/";
 const sourceFacts={NHL:"nhl:official",NBA:"espn:nba",NFL:"espn:nfl"};
 const espn="https://site.api.espn.com/apis/site/v2/sports/";
-const starts=(g,at)=>stamp(g.startAt)>at&&stamp(g.startAt)<=at+36*3600000;
+const starts=(g,at,sport)=>stamp(g.startAt)>at&&stamp(g.startAt)<=at+(sport==="NFL"?168:36)*3600000;
 function build(root,clock){
  const now=stamp(clock);
  if(!Number.isFinite(now))throw Error("Invalid identity source clock.");
@@ -54,7 +54,7 @@ function build(root,clock){
   const host=sport==="NHL"?"https://api-web.nhle.com/v1/":espn+(sport==="NBA"?"basketball/nba/":"football/nfl/");
   if(!d.proofs.some(p=>validProof(p,host+(sport==="NHL"?"schedule/":"scoreboard?"))))continue;
   for(const g of d.events??[]){
-   if(g.namespace!==ns||g.status!=="pre"||g.completed!==false||!starts(g,now)||
+   if(g.namespace!==ns||g.status!=="pre"||g.completed!==false||!starts(g,now,sport)||
      g.teams?.length!==2||!g.teams.every(t=>code(t.abbr))||g.teams[0].id===g.teams[1].id)continue;
    const clubs=g.teams.map(t=>team(sport,t));
    const pair=clubs.map(t=>t.code).sort().join("|");

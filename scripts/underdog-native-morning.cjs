@@ -77,7 +77,7 @@ async function readSource(client=fetch,clock=()=>new Date().toISOString()){
  return {decoded:decode(JSON.parse(b),at),at,httpDate:new Date(server).toISOString(),sourceDigest:sha(b)};
 }
 async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveFactory=archiveFrom,
- context=at=>build(ROOT,at).events}={}){
+ context=null}={}){
  const started=clock(), trigger=env.GITHUB_EVENT_NAME, schedule=actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,stamp(started),[7,27],{recover:env.ACTUAL_HOUR_RECOVERY==="true"});
  const isScheduled=trigger==="schedule", isManual=trigger==="push"||trigger==="workflow_dispatch";
  const result={kind:"underdog_native_morning_verification_v1",source:URL,trigger,requestedSlot:isScheduled?schedule.slot:null,triggerIdentification:isScheduled?schedule.mode:"manual",cron:isScheduled?schedule.cron:null,
@@ -103,10 +103,15 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
  const snapshot=await readSource(client,clock);
  const {at,sourceDigest,httpDate,decoded}=snapshot;
  const inSlot=["06","09"].includes(slot)&&sameSlot(at,date,slot);
- let identity=[];try{identity=context(at);}catch{}
  const groups=[];
  let archive=scheduledArchive;
  if(inSlot&&!archive)try{archive=archiveFactory(env);}catch{}
+ let identity=[],identityContext={localStatus:"unavailable",archiveStatus:"unavailable"};
+ try{
+  if(context)identity=await context(at);
+  else if(archive){const q=await require("./current-independent-identity.cjs").asOfIdentity(archive,at);identity=q.events;identityContext=q.diagnostics;}
+  else identity=build(ROOT,at).events;
+ }catch{}
  for(const [sport,rows] of Object.entries(decoded.groups)){
   const {resolved,...summary}=rosterJoin(sport,rows,identity,at);
   const nativeOfferShapes={};
@@ -137,7 +142,7 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
  return {...result,status:groups.length?"live_original_source_lines_observed":"no_accepted_lines",
   sourceRequests:1,at,httpDate,sourceDigest,date,slot:inSlot?slot:null,
   scheduledCaptureVerified:complete,
-  sourceRows:decoded.sourceRows,excluded:decoded.skipped,groups};
+  sourceRows:decoded.sourceRows,excluded:decoded.skipped,identityContext,groups};
 }
 if(require.main===module)(async()=>{
  let result;

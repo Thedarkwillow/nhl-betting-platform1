@@ -43,4 +43,21 @@ async function refresh(a,{clock=now,discover=collect,slot="manual"}={}){
  // Receipt clock is the earliest availability of this reusable identity packet.
  return {events:current(events.map(e=>({...e,observedAt:readbackAt})),readbackAt),digests:[h],status:"current_identity_readback_verified",requests:q.requests,failures:q.failureKinds,paidRequests:0};
 }
-module.exports={current,read,refresh};
+// Shared read-only bridge for actual board observation clocks. Current receipts
+// are already digest/readback checked by read(); no fresh collection or backdating.
+async function asOfIdentity(a,at,{local=()=>require("./build-current-prop-identity-context.cjs").build(require("./build-current-prop-nfl-rush-context.cjs").ROOT,at).events,readPacket=read}={}){
+ if(!Number.isFinite(dt(at)))throw Error("identity_clock");
+ let events=[],localStatus="verified";
+ try{events=local();if(!Array.isArray(events))throw Error("local_identity");}catch{events=[];localStatus="unavailable";}
+ const localEvents=events.length;
+ let archiveStatus="unavailable",archiveEvents=0,digests=[];
+ try{
+  const p=await readPacket(a,at);
+  if(!Array.isArray(p.digests)||!p.digests.every(hash)||!Array.isArray(p.events))throw Error("identity_contract");
+  const accepted=p.digests.length?current(p.events,at).map(e=>({...e,source:"Independent schedule and roster archive"})):[];
+  events=[...events,...accepted];archiveEvents=accepted.length;digests=p.digests;
+  archiveStatus=digests.length?"verified":"no_receipt";
+ }catch{archiveStatus="unverified";}
+ return {events,diagnostics:{localEvents,localStatus,archiveEvents,archiveStatus,digests}};
+}
+module.exports={current,read,refresh,asOfIdentity};

@@ -371,7 +371,7 @@ function summarize(rows) {
 }
 
 async function audit(archive, auditAt, {
-  identities = at => build(ROOT, at).events,
+  identities = async at => (await require("./current-independent-identity.cjs").asOfIdentity(archive,at)).events,
   historical = at => history(ROOT, at, {context: true}),
   checks = defaultChecks
 } = {}) {
@@ -387,9 +387,9 @@ async function audit(archive, auditAt, {
         if (!board) { slots.push({...scope, status: "missing_scheduled_receipt"}); continue; }
         if (!cache.has(board.observedAt)) {
           if (cache.size >= 3) cache.delete(cache.keys().next().value);
-          cache.set(board.observedAt, {events: identities(board.observedAt), prior: historical(board.observedAt)});
+          cache.set(board.observedAt, Promise.resolve().then(async()=>({events: await identities(board.observedAt), prior: await historical(board.observedAt)})));
         }
-        const {events, prior} = cache.get(board.observedAt);
+        const {events, prior} = await cache.get(board.observedAt);
         const input = prior.filter(r => r.sport === sport);
         const context = await checks(archive, board, events, input);
         const rows = evaluate(board, events, [...input, ...(context.goalieHistory ?? [])], context);

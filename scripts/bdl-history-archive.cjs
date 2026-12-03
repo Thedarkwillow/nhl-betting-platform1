@@ -161,6 +161,20 @@ function interleaveNba(parts,now){
  const rank=new Map(sequence.map((x,i)=>[x,i]));
  return [...parts].sort((a,b)=>(rank.get(a.kind)??-1)-(rank.get(b.kind)??-1));
 }
+// Every third actual half-hour, favor one current-season shot partition whose exact
+// box partner is already complete. This consumes the existing NBA lane, never adds requests.
+async function prioritizeNbaShotPair(parts,now,scanPart){
+ if(Math.floor(now/1800000)%3!==0||parts.some(p=>p.kind==="games"))return parts;
+ const candidates=parts.filter(p=>p.kind==="shots"&&p.season===2026).slice(0,8);
+ for(const shot of candidates){
+  const box=partition("stats",shot.season,shot.ids);
+  if(!parts.some(p=>p.id===box.id))continue;
+  if(!(await scanPart(box)).complete)continue;
+  if((await scanPart(shot)).complete)continue;
+  return [shot,...parts.filter(p=>p.id!==shot.id)];
+ }
+ return parts;
+}
 async function claimBulkWindow(archive,{clock,trigger,runId,upstreamRun=null}){
  const at=clock();
  if(!["schedule","push","workflow_dispatch","workflow_run"].includes(trigger)||!/^\d+$/.test(runId??"")||
@@ -193,7 +207,8 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  // Reserve a slice for each major NBA data class once schedules are discovered.
  // A complete partition costs no API calls. The shared NBA lane still enforces its total cap.
  const pendingSchedules=nba.filter(p=>p.kind==="games");
- const orderedNba=pendingSchedules.length?nba:interleaveNba(nba,clock());
+ const rotatedNba=pendingSchedules.length?nba:interleaveNba(nba,clock());
+ const orderedNba=await prioritizeNbaShotPair(rotatedNba,clock(),p=>scan(archive,p));
  const parts=[...orderedNba,...lanes.flatMap(x=>x.pending),...auxiliary.pending];
  const r=await collect({key,archive,client,wait,clock,partitions:parts,maxRequests,ownerTrialWindow:true,protectMorning:true,laneCaps,labResearch:true});
  r.coverageBeforeRun=lanes.map(x=>x.coverage);
@@ -204,4 +219,4 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  return r;
 }
 if(require.main===module)(async()=>{const r=await runWindow({archive:archiveFrom(process.env),key:process.env.BALLDONTLIE,scheduled:process.env.BDL_SCHEDULED==="true",trigger:process.env.GITHUB_EVENT_NAME??"local",runId:process.env.GITHUB_RUN_ID??null,upstreamRun:process.env.BDL_FALLBACK_UPSTREAM??null});console.log(JSON.stringify(r));if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window","pilot_readback_required","prior_collection_hold","bulk_window_already_claimed"].includes(r.status))process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
-module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons,runWindow,protectedWindow,interleaveNba,claimBulkWindow};
+module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons,runWindow,protectedWindow,interleaveNba,prioritizeNbaShotPair,claimBulkWindow};

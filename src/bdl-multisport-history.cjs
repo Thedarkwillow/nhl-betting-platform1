@@ -15,7 +15,8 @@ function scope(sport,kind,season,values=[]){
  const v=[...new Set(values)].sort();if(v.length!==values.length)throw Error("multi_scope");
  return {sport,kind,season,values:v,id:["multi",sport,season,kind,hash(v)].join("/")};
 }
-const nonpaged=p=>p.kind==="maps"||(p.sport==="CS2"&&p.kind==="map_stats");
+// Valorant map-stat responses, like CS2 map stats, are documented unpaginated.
+const nonpaged=p=>p.kind==="maps"||(["CS2","VALORANT"].includes(p.sport)&&p.kind==="map_stats");
 function rowIdentity(p,x){if(p.kind==="boxes"||(p.sport==="NFL"&&p.kind==="stats"))return pos(x.game?.id)&&pos(x.player?.id)?JSON.stringify([x.game.id,x.player.id]):null;return p.sport==="CS2"&&p.kind==="map_stats"?x.player?.id??x.player_id:x.id;}
 function urlFor(p,cursor){
  const {sport,kind,season,values}=p,u=new URL("/"+routes[sport]+"/v1/"+({games:"games",boxes:"box_scores",periods:"player_period_stats",stats:"stats",snaps:"snap_counts",matches:"matches",maps:"match_maps",map_stats:"player_match_map_stats"}[kind]),"https://api.balldontlie.io");
@@ -30,6 +31,7 @@ function urlFor(p,cursor){
 }
 function validate(p,doc,cursor){
  if(!Array.isArray(doc?.data)||doc.data.length>100||(!nonpaged(p)&&(!doc.meta||typeof doc.meta!=="object")))throw Error("page_schema");
+ if(nonpaged(p)&&cursor!==null)throw Error("cursor_invalid");
  const next=doc.meta?.next_cursor??null;
  if(next!==null&&(nonpaged(p)||!pos(next)||next===cursor||!doc.data.length))throw Error("cursor_invalid");
  const seen=new Set();

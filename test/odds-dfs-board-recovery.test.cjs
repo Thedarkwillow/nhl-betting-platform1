@@ -58,3 +58,11 @@ test("owner one-time NBA fallback requires today's verified manual refusal and n
  a.equal((await run({...owner,GITHUB_RUN_ID:"456"},opts)).status,"manual_nba_fallback_already_claimed");a.equal(charged,2);
  a.equal((await run(owner,{...opts,clock:()=>"2026-12-04T17:45:00Z"})).status,"outside_authorized_run");
 });
+
+test("owner request push path triggers collection without unavailable head_commit file arrays",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const y=fs.readFileSync(path.join(__dirname,"../.github/workflows/odds-dfs-board-recovery.yml"),"utf8");
+ a.match(y,/push:\s*\n\s*branches: \[main\]\s*\n\s*paths: \['\.github\/requests\/dec03-nba-paid-fallback\.txt'\]/);
+ a.doesNotMatch(y,/github\.event\.head_commit\.added/);
+ a.match(y,/if: \(github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch' \|\| github\.event_name == 'push'\) && github\.ref == 'refs\/heads\/main' && github\.run_attempt == 1/);
+});

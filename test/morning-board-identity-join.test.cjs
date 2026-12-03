@@ -146,3 +146,15 @@ test("NBA and NHL use separate scheduled input receipts and reject cross-sport r
  s.cache.set(base+"NBA-receipt.json",s.cache.get(base+"NHL-receipt.json"));
  await a.rejects(readUnderdogPaper(s,date,"06",at,"NBA"),/receipt/);
 });
+
+test("scheduled roster report awaits the shared as-of archive context and rejects late evidence",async()=>{
+ const r=report(),s=store({[sourceKey]:source});
+ let calls=0;
+ const joined=await joinReport(r,s,async clock=>{calls++;a.equal(clock,at);return ctx;});
+ a.equal(joined.results[0].matchedRows,1);a.equal(calls,1);
+ const late=await joinReport(r,s,async()=>ctx.map(e=>({...e,observedAt:read})));
+ a.equal(late.results[0].matchedRows,0);
+ const failed=await joinReport(r,s,async()=>{throw Error("unverified");});
+ a.equal(failed.results[0].status,"research_join_unverified");
+ a.equal((await joinReport({...r,timing:{...r.timing,sameWindow:false}},s,async()=>{throw Error("must not run");})).results.length,0);
+});

@@ -5,6 +5,7 @@ const {build}=require("./build-current-prop-identity-context.cjs");
 const {history,fromPartner,exactOffers}=require("./morning-paper-research.cjs");
 const {offers:underOffers}=require("./morning-underdog-paper-input.cjs");
 const {frame}=require("../src/morning-paper-calibration.cjs");
+const {tierResearch}=require("../src/archived-tier-threshold-research.cjs");
 const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
 const {reviewedBindings,bindNative}=require("./esports-paper-input-bridge.cjs");
 const {read:readCurrent,current}=require("./current-independent-identity.cjs");
@@ -105,14 +106,23 @@ async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GI
     const matched=exactOffers(source,sport,events,at,platform);
     const byMarket=audit.byMarket;
     // Reuse the existing baseline algorithm at historical observation time. Never write a normal freeze frame or prospective cohort.
-    const f=frame(matched,loadHistory(ROOT,at,{context:true}),{clock:at,obs:at,sourceDigest:r.sha256,source:"manual_archive_retrospective",slot:"09",date,trigger:"retrospective_manual_replay",revision});
+    const past=loadHistory(ROOT,at,{context:true});
+    const f=frame(matched,past,{clock:at,obs:at,sourceDigest:r.sha256,source:"manual_archive_retrospective",slot:"09",date,trigger:"retrospective_manual_replay",revision});
     const rows=f.rows.map(({asOf,slot,...x})=>({...x,replayAsOf:asOf}));
     for(const x of Object.values(byMarket))x.modelRows=0;
     for(const x of rows)if(byMarket[x.market])byMarket[x.market].modelRows++;
     const packet={kind:"restricted_manual_board_retrospective_model_v1",platform,sport,observedAt:at,evaluatedAt,revision,sourceDigest:r.sha256,
      retrospectiveOnly:true,prospectiveFreeze:false,calibrationApproved:false,rows};
     const digest=await immutable(a,out+"/"+platform+"/"+sport+"/"+sha(encode(packet))+".json",encode(packet));
-    results.push({platform,sport,archivedRows:count,eligibleOfferScopes:source.filter(x=>x.identity).length,matchedOffers:matched.length,retrospectiveModelRows:rows.length,identityContext:context.status??{},identityExclusions:audit.counts,byMarket,excluded:f.states,packetDigest:digest,status:"retrospective_model_evaluated"});
+    // Preserve alternate offer tiers and source side IDs in a separate derivative.
+    const allSource=platform==="PrizePicks"?fromPartner(sport,d.rows,at,{allTiers:true}):underOffers({...d,at},at,sport,{allTiers:true});
+    const tierOffers=exactOffers(allSource,sport,events,at,platform),tier=tierResearch(tierOffers,past,at);
+    const eligibleByTier={};for(const x of allSource.filter(x=>x.identity))eligibleByTier[x.tier]=(eligibleByTier[x.tier]??0)+1;
+    const tierPacket={kind:"restricted_manual_archive_tier_history_v1",platform,sport,observedAt:at,evaluatedAt,revision,sourceDigest:r.sha256,
+     ...tier,prospectiveFreeze:false,modelApproved:false};
+    const tierDigest=await immutable(a,out+"/"+platform+"/"+sport+"/tier-history-"+sha(encode(tierPacket))+".json",encode(tierPacket));
+    results.push({platform,sport,archivedRows:count,eligibleOfferScopes:source.filter(x=>x.identity).length,matchedOffers:matched.length,retrospectiveModelRows:rows.length,identityContext:context.status??{},identityExclusions:audit.counts,byMarket,excluded:f.states,packetDigest:digest,status:"retrospective_model_evaluated",
+     tierHistory:{eligibleByTier,matchedOffers:tierOffers.length,historyReady:tier.rows.length,byTier:tier.counts,excluded:tier.states,packetDigest:tierDigest,modelCalibrated:false,entryPayoutVerified:false}});
    }else{
     const bindings=await loadBindings(a,()=>at);
     const x=bindNative({...d,at},r.sha256,bindings.rows,at);

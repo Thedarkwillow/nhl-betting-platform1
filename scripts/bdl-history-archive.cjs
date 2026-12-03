@@ -155,12 +155,28 @@ function interleaveNba(parts,now){
  const rank=new Map(sequence.map((x,i)=>[x,i]));
  return [...parts].sort((a,b)=>(rank.get(a.kind)??-1)-(rank.get(b.kind)??-1));
 }
-async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetch,wait=pause,maxRequests=scheduled?60:8}){
+async function claimBulkWindow(archive,{clock,trigger,runId,upstreamRun=null}){
+ const at=clock();
+ if(!["schedule","push","workflow_dispatch","workflow_run"].includes(trigger)||!/^\d+$/.test(runId??"")||
+  trigger==="workflow_run"&&!/^\d+$/.test(upstreamRun??""))throw Error("untrusted_bulk_trigger");
+ const slot=Math.floor(at/1800000),key=BASE+"/bulk-window-claims/"+slot+".json";
+ const body=Buffer.from(JSON.stringify({kind:"bdl_bulk_window_claim_v1",actualAt:new Date(at).toISOString(),slot,trigger,runId,upstreamRun})+"\n");
+ if(!await archive.putIfAbsent(key,body))return {claimed:false,slot};
+ const retained=await archive.read(key);
+ if(!retained||sha(retained)!==sha(body))throw Error("immutable_readback_mismatch");
+ return {claimed:true,slot};
+}
+async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetch,wait=pause,maxRequests=scheduled?60:8,trigger="local",runId=null,upstreamRun=null}){
  if(clock()+20000>=OWNER_TRIAL_STOP)return {status:"trial_deadline",requests:0};
  if(protectedWindow(clock())||protectedWindow(clock()+20000))return {status:"protected_morning_window",requests:0};
  if(await archive.read(HOLD,{missingOk:true}))return {status:"prior_collection_hold",requests:0};
  if(scheduled){const p=partition("games",2026),b=await archive.read(pageKey(p,0),{missingOk:true});
   if(!b||decode(p,b,0,null,null).e.rows===0)return {status:"pilot_readback_required",requests:0};
+ }
+ let claim=null;
+ if(scheduled&&trigger!=="local"){
+  claim=await claimBulkWindow(archive,{clock,trigger,runId,upstreamRun});
+  if(!claim.claimed)return {status:"bulk_window_already_claimed",requests:0,trigger,upstreamRun,bulkWindow:claim.slot};
  }
  const nba=await plan(archive);
  const lanes=await Promise.all(["NHL","NFL",...multi.esports].map(sport=>multi.planSport(sport,(p,o)=>scan(archive,p,o))));
@@ -175,11 +191,11 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  const parts=[...orderedNba,...lanes.flatMap(x=>x.pending),...auxiliary.pending];
  const r=await collect({key,archive,client,wait,clock,partitions:parts,maxRequests,ownerTrialWindow:true,protectMorning:true,laneCaps,labResearch:true});
  r.coverageBeforeRun=lanes.map(x=>x.coverage);
- r.fullCoverageVerified=false;r.trigger=process.env.GITHUB_EVENT_NAME??"local";r.bulkMode=scheduled;
+ r.fullCoverageVerified=false;r.trigger=trigger;r.upstreamRun=upstreamRun;r.bulkWindow=claim?.slot??null;r.bulkMode=scheduled;
  if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window"].includes(r.status)){
   await immutable(archive,HOLD,Buffer.from(JSON.stringify({kind:"bdl_trial_hold_v1",status:r.status,observedAt:new Date(clock()).toISOString()})+"\n"));
  }
  return r;
 }
-if(require.main===module)(async()=>{const r=await runWindow({archive:archiveFrom(process.env),key:process.env.BALLDONTLIE,scheduled:process.env.BDL_SCHEDULED==="true"});console.log(JSON.stringify(r));if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window","pilot_readback_required","prior_collection_hold"].includes(r.status))process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
-module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons,runWindow,protectedWindow,interleaveNba};
+if(require.main===module)(async()=>{const r=await runWindow({archive:archiveFrom(process.env),key:process.env.BALLDONTLIE,scheduled:process.env.BDL_SCHEDULED==="true",trigger:process.env.GITHUB_EVENT_NAME??"local",runId:process.env.GITHUB_RUN_ID??null,upstreamRun:process.env.BDL_FALLBACK_UPSTREAM??null});console.log(JSON.stringify(r));if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window","pilot_readback_required","prior_collection_hold","bulk_window_already_claimed"].includes(r.status))process.exitCode=1;})().catch(()=>{console.error("BDL history stopped before verified archive");process.exitCode=1;});
+module.exports={accountEvidence,partition,urlFor,validate,decode,scan,collect,plan,pageKey,seasons,runWindow,protectedWindow,interleaveNba,claimBulkWindow};

@@ -70,3 +70,14 @@ test("per-request boundary blocks a data request that would cross protected morn
 test("NBA archive class rotation prevents stats, shots or tracking from permanently starving",()=>{const {interleaveNba}=require("../scripts/bdl-history-archive.cjs");const kinds=["stats","advanced","defense","shots","matchups","shooting","tracking","lineups","lineupstats"];const parts=kinds.map(kind=>({kind}));const first=new Set();for(let i=0;i<9;i++)first.add(interleaveNba(parts,i*1800000)[0].kind);a.equal(first.size,9);a.deepEqual(parts.map(x=>x.kind),kinds);});
 
 test("denied historical endpoint is held across seasons and never blocks independent entitled endpoints",async()=>{const archive=store(),nba=partition("games",2026),next=partition("games",2025),nhl=require("../src/bdl-multisport-history.cjs").scope("NHL","games",2026),seen=[];const client=async u=>{seen.push(u.pathname);if(u.pathname.includes("account"))return Response.json({data:[ownerEntry]});if(u.pathname.includes("/nba/"))return new Response("",{status:403});return Response.json({data:[{id:1,season:2026}],meta:{}});};const opts={key:"fixture",archive,clock,wait:async()=>{},client,ownerTrialWindow:true,maxRequests:4,partitions:[nba,next,nhl]};const r=await collect(opts);a.equal(r.status,"archive_checkpoint_verified");a.equal(r.historySkipped.length,1);a.equal((await scan(archive,nhl)).rows,1);a.equal(seen.filter(x=>x.includes("/nba/")).length,1);seen.length=0;await collect(opts);a.deepEqual(seen,["/account/v1/subscriptions"]);});
+
+test("scheduled and trusted fallback share one actual half-hour claim without relabeling the trigger",async()=>{
+ const {claimBulkWindow}=require("../scripts/bdl-history-archive.cjs"),archive=store(),runId="12345",upstreamRun="98765";
+ const x=await claimBulkWindow(archive,{clock,trigger:"workflow_run",runId,upstreamRun});
+ a.equal(x.claimed,true);
+ const row=JSON.parse([...archive.m.values()][0]);a.equal(row.trigger,"workflow_run");a.equal(row.upstreamRun,upstreamRun);
+ a.equal((await claimBulkWindow(archive,{clock,trigger:"schedule",runId:"12346"})).claimed,false);
+ a.equal((await claimBulkWindow(archive,{clock:()=>clock()+1800000,trigger:"schedule",runId:"12347"})).claimed,true);
+ await a.rejects(claimBulkWindow(archive,{clock,trigger:"workflow_run",runId}),/untrusted_bulk_trigger/);
+ await a.rejects(claimBulkWindow(archive,{clock,trigger:"pull_request",runId}),/untrusted_bulk_trigger/);
+});

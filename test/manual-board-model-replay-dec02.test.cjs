@@ -24,3 +24,35 @@ test("verified restricted identity contexts keep packet availability and exact j
  a.equal(d.matched,1);a.equal(d.byMarket.rushing_yards.matched,1);
  const missing=diagnostics([offer],"NFL",[],at);a.equal(missing.counts.identity_event_not_matched,1);
 });
+
+test("alternate research keeps exact offered sides, original identities and past-only statistics",()=>{
+ const {fromPartner}=require("../scripts/morning-paper-research.cjs"),{COLUMNS}=require("../src/partner-prizepicks-board.cjs");
+ const {tierResearch}=require("../src/archived-tier-threshold-research.cjs");
+ const startAt="2026-12-02T22:30:00Z",r={projectionId:"o",providerPlayerId:"np",providerGameId:"ng",player:"Example Player",team:"BOS",opponent:"NYR",market:"Shots on Goal",period:"full_game",tier:"goblin",line:1.5,offeredWagerTypes:"under_or_over",status:"pre_game",combo:false,inGame:false,isLive:false,eventStartsAt:startAt,lineUpdatedAt:at};
+ const tuple=x=>COLUMNS.map(k=>x[k]??null);
+ a.deepEqual(fromPartner("NHL",[tuple(r)],at),[{}]);
+ const g=fromPartner("NHL",[tuple(r)],at,{allTiers:true})[0];
+ a.equal(g.tier,"goblin");a.deepEqual(g.sides,["Higher"]);
+ a.deepEqual(fromPartner("NHL",[tuple({...r,offeredWagerTypes:"under"})],at,{allTiers:true}),[{}]);
+ const offer={...g,platform:"PrizePicks",sport:"NHL",playerId:"p",eventId:"current",team:"BOS",opponent:"NYR",startAt};
+ const hist=Array.from({length:9},(_,i)=>({sport:"NHL",market:"sog",playerId:"p",eventId:"old"+i,value:i%3,startAt:new Date(Date.parse(at)-(i+2)*86400000).toISOString(),availableAt:new Date(Date.parse(at)-(i+1)*86400000).toISOString(),officialFinal:true,season:2026,opponent:"NYR",workload:{unit:"ice_minutes",value:15}}));
+ hist.push({...hist[0],eventId:"future",availableAt:startAt,value:99});
+ const q=tierResearch([offer,{...offer,tier:"demon",offerId:"other",line:4.5}],hist,at);
+ a.equal(q.rows.length,2);a.equal(q.rows[0].historyFeatures.allAvailable.n,9);a.equal(q.rows[0].headToHead.n,9);
+ a.equal(q.rows[0].historicalSeasons["2026"].n,9);a.deepEqual(Object.keys(q.rows[0].offeredSideMass),["Higher"]);
+ a.ok(q.rows[0].estimatedOutcomeMass.higher>q.rows[1].estimatedOutcomeMass.higher);
+ a.equal(q.rows[0].modelCalibrated,false);a.equal(q.rows[0].entryPayoutVerified,false);
+ a.equal(tierResearch([{...offer,sides:["Higher","Lower"]}],hist,at).rows.length,0);
+});
+test("native Underdog variants retain actual side IDs and multipliers without recoding tier or payout",()=>{
+ const {offers}=require("../scripts/morning-underdog-paper-input.cjs");
+ const startAt="2026-12-02T22:30:00Z",r={offerId:"offer",providerPlayerId:"player",providerEventId:"event",
+  identity:{sport:"NHL",player:"Example Player",team:"BOS",opponent:"NYR",startAt,observedAt:at},
+  scope:{market:"sog",period:"full_game"},native:{sourceMarket:"shots",displayMarket:"Shots on Goal",threshold:1.5,startAt,updatedAt:at,expiresAt:null,lineType:"alternate",sides:[{id:"side",side:"higher",payoutMultiplier:.75}]}};
+ const d={sport:"NHL",at,rows:[r]};
+ a.equal(offers(d,at,"NHL").length,0);
+ const x=offers(d,at,"NHL",{allTiers:true})[0];
+ a.equal(x.tier,"native_variant");a.deepEqual(x.sides,["Higher"]);a.equal(x.nativeOffer.selections[0].payoutMultiplier,.75);
+ a.equal(x.nativeOffer.variantStatus,"unqualified_native_line_type");
+ a.equal(offers({...d,rows:[{...r,native:{...r.native,sides:[{id:"side",side:"higher",payoutMultiplier:null}]}}]},at,"NHL",{allTiers:true}).length,0);
+});

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_nhl_nfl_pacific_morning_collection_health_v1",
-  "generatedAt": "2026-12-03T16:58:00.408Z",
+  "generatedAt": "2026-12-03T19:16:45.530Z",
   "pacificDate": "2026-12-03",
   "slots": {
     "06:00": {
@@ -29,8 +29,8 @@
         "paidProviderCallsMadeByAudit": 0
       },
       "08:45": {
-        "status": "archived_preboard_unmatched",
-        "capturedAt": "2026-12-03T16:33:16.172Z",
+        "status": "no_fresh_preboard_odds_archive",
+        "capturedAt": null,
         "boardSlot": "09:00",
         "verifiedExactPlayerGameMarketAndThreshold": false,
         "independentConsensusVerified": false,

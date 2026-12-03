@@ -1,1 +1,3 @@
 December 3 owner authorizes existing API credits for manual capture. One bounded NBA-only Odds API fallback after verified native PrizePicks 429, 120 credits max, 2,000 reserve, no scheduled certification.
+
+Trigger repair: previous run 47163924841 skipped capture; reissue marker only, retain existing single immutable claim and noon cutoff.

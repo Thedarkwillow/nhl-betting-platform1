@@ -4,7 +4,7 @@ on:
     paths: ['.github/workflows/odds-dfs-board-recovery.yml','scripts/odds-dfs-board-recovery.cjs','test/odds-dfs-board-recovery.test.cjs','scripts/odds-dfs-model-input.cjs','src/morning-paper-calibration.cjs']
   push:
     branches: [main]
-    paths: ['.github/workflows/odds-dfs-board-recovery.yml']
+    paths: ['.github/workflows/odds-dfs-board-recovery.yml','.github/requests/dec03-nba-paid-fallback.txt']
   workflow_dispatch:
   schedule:
     - cron: '0 6 * * *'
@@ -33,8 +33,9 @@ jobs:
           node-version: '22'
       - run: node --test test/odds-dfs-board-recovery.test.cjs
       - name: Recover missing DFS events and integrate restricted model research
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:
+          DEC03_NBA_MANUAL_FALLBACK: "true"
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -45,7 +46,7 @@ jobs:
           set -o pipefail
           node scripts/odds-dfs-board-recovery.cjs | tee "$RUNNER_TEMP/odds-dfs-receipt.json"
       - uses: actions/upload-artifact@v4
-        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && github.run_attempt == 1
         with:
           name: odds-dfs-counts-only
           path: ${{ runner.temp }}/odds-dfs-receipt.json

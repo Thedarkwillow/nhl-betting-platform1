@@ -16,15 +16,15 @@ on:
     paths: ['.github/workflows/native-underdog-morning-identity.yml','scripts/underdog-native-morning.cjs','scripts/current-independent-identity.cjs','scripts/build-current-prop-identity-context.cjs','test/current-independent-identity.test.cjs','src/underdog-original-market-scope.cjs']
   workflow_dispatch:
   schedule:
-    # UTC triggers for both Pacific offsets. The collector ignores the inactive offset.
-    - cron: '7 13 * * *'
-    - cron: '7 14 * * *'
-    - cron: '7 16 * * *'
-    - cron: '7 17 * * *'
-    - cron: '27 13 * * *'
-    - cron: '27 14 * * *'
-    - cron: '27 16 * * *'
-    - cron: '27 17 * * *'
+    # Explicit Pacific clocks; retain bounded attempts per slot.
+    - cron: '7 6 * * *'
+      timezone: America/Los_Angeles
+    - cron: '27 6 * * *'
+      timezone: America/Los_Angeles
+    - cron: '7 9 * * *'
+      timezone: America/Los_Angeles
+    - cron: '27 9 * * *'
+      timezone: America/Los_Angeles
 permissions:
   contents: read
 concurrency:

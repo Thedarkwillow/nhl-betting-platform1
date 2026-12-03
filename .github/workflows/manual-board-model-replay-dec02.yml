@@ -1,10 +1,10 @@
 name: Replay verified December 2 manual boards without provider calls
 on:
   pull_request:
-    paths: ['scripts/manual-board-model-replay-dec02.cjs','test/manual-board-model-replay-dec02.test.cjs','.github/workflows/manual-board-model-replay-dec02.yml']
+    paths: ['scripts/manual-board-model-replay-dec02.cjs','src/archived-tier-threshold-research.cjs','test/manual-board-model-replay-dec02.test.cjs','scripts/morning-underdog-paper-input.cjs','scripts/morning-paper-research.cjs','.github/workflows/manual-board-model-replay-dec02.yml']
   push:
     branches: [main]
-    paths: ['scripts/manual-board-model-replay-dec02.cjs','test/manual-board-model-replay-dec02.test.cjs','.github/workflows/manual-board-model-replay-dec02.yml']
+    paths: ['scripts/manual-board-model-replay-dec02.cjs','src/archived-tier-threshold-research.cjs','test/manual-board-model-replay-dec02.test.cjs','scripts/morning-underdog-paper-input.cjs','scripts/morning-paper-research.cjs','.github/workflows/manual-board-model-replay-dec02.yml']
 permissions:
   contents: read
 concurrency:

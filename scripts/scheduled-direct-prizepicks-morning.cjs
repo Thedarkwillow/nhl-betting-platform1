@@ -5,7 +5,8 @@ const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const {LEAGUES,fetchLeague}=require("./collect-live-partner-nhl-nfl.cjs");
 const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
 const encode=x=>Buffer.from(JSON.stringify(x)+"\n");
-const leagues=[...LEAGUES,{sport:"NBA",leagueId:7,minimumRows:1}];
+// NBA is collected by the primary Odds API scheduled workflow.
+const leagues=[...LEAGUES];
 async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull=fetchLeague}={}){
  const at=clock(),{date}=dayClock(Date.parse(at)),cron=env.GITHUB_EVENT_SCHEDULE,
   timing=actualMorningTrigger(cron,Date.parse(at),[3,13,33],{recover:env.ACTUAL_HOUR_RECOVERY==="true"}),slot=timing.slot;

@@ -1,0 +1,40 @@
+name: Connect verified native NHL manual board to restricted model rankings
+on:
+  pull_request:
+    paths: ['scripts/manual-native-model-bridge.cjs','src/archived-tier-threshold-research.cjs','test/manual-native-model-bridge.test.cjs','scripts/morning-underdog-paper-input.cjs','scripts/morning-paper-research.cjs','.github/workflows/manual-native-model-bridge.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/manual-native-model-bridge.cjs','src/archived-tier-threshold-research.cjs','test/manual-native-model-bridge.test.cjs','scripts/morning-underdog-paper-input.cjs','scripts/morning-paper-research.cjs','.github/workflows/manual-native-model-bridge.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manual-native-model-bridge-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/manual-native-model-bridge.test.cjs test/morning-paper-calibration.test.cjs test/morning-board-identity-join.test.cjs
+      - name: Read verified native archive and store all-tier research rankings only
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/manual-native-model-bridge.cjs 2>&1 | tee "$RUNNER_TEMP/manual-native-model-counts.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: manual-native-model-counts
+          path: ${{ runner.temp }}/manual-native-model-counts.json
+          if-no-files-found: error

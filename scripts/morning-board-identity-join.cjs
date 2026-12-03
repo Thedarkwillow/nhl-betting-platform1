@@ -5,8 +5,6 @@ const {makeArchive}=require("../src/morning-r2-archive.cjs");
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
 const {prepareIdentities,nflScope}=require("../assets/current-prop-research.js");
 const {classify}=require("../src/operator-prop-research-scope.cjs");
-const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
-const {build}=require("./build-current-prop-identity-context.cjs");
 const sha=b=>createHash("sha256").update(b).digest("hex");
 const stamp=x=>typeof x==="string"?Date.parse(x):NaN;
 const token=x=>typeof x==="string"&&/^[a-zA-Z0-9_.:-]{1,160}$/.test(x);
@@ -79,7 +77,7 @@ function receiptKey(p,t,a){
   !(stamp(a.firstReadAt)<=stamp(a.lastReadAt)&&stamp(a.lastReadAt)<=stamp(a.archiveReadbackAt)))return null;
  return ["morning",t.date,t.slot,p.toLowerCase(),a.league+".json"].join("/");
 }
-async function joinReport(report,archive,context=at=>build(ROOT,at).events){
+async function joinReport(report,archive,context=async at=>(await require("./current-independent-identity.cjs").asOfIdentity(archive,at)).events){
  const t=report?.timing;
  if(report?.kind!=="public_morning_readiness_v1"||t?.status!=="started_in_slot"||t.sameWindow!==true||
   !/^\d{4}-\d\d-\d\d$/.test(t.date)||!["06","09"].includes(t.slot))return {status:"not_a_scheduled_capture",results:[]};
@@ -97,8 +95,8 @@ async function joinReport(report,archive,context=at=>build(ROOT,at).events){
     d.sourceObservedAt!==a.sourceObservedAt||!validTime(d.sourceObservedAt)||stamp(d.sourceObservedAt)>stamp(d.firstReadAt)||
     !Array.isArray(d.rows)||d.rows.length!==a.offers)throw Error("source_contract_mismatch");
    const at=d.sourceObservedAt;
-   if(!cache.has(at))cache.set(at,context(at));
-   const {resolved,...summary}=rosterJoin(d.league,d.rows.map(r=>providerRow(p.platform,d.league,r,at)),cache.get(at),at);
+   if(!cache.has(at))cache.set(at,Promise.resolve().then(()=>context(at)));
+   const {resolved,...summary}=rosterJoin(d.league,d.rows.map(r=>providerRow(p.platform,d.league,r,at)),await cache.get(at),at);
    const out=Buffer.from(JSON.stringify({kind:"restricted_morning_roster_join_v1",...base,at,...summary,rows:resolved})+"\n");
    const derivative=key.replace(/\.json$/,"-research-identity-"+sha(out)+".json");
    const derivativeDigest=await immutable(archive,derivative,out);

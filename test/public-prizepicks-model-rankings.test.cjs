@@ -39,3 +39,16 @@ t('publish a no-vig number only when both prices have one qualifying source cloc
  r=build(f).rows[0];
  a.equal(r.marketEstimate,null);a.equal(r.marketBenchmarkSourceClockVerified,false);
 });
+
+t('independent NHL adapter exposes only tier counts, never restricted rows or external estimates',()=>{
+ const x={kind:'independent_nhl_model_readiness_v1',source:'partner-api.prizepicks.com',sourceRun:'47162643313',
+ sourceDigest:'8a003953033fd964ba03625d15c0d826fc867a4633b8df98d4afd0335fb8f76a',sourceObservedAt:'2026-12-03T17:28:24.220Z',
+ evaluatedAt:'2026-12-03T22:00:00Z',revision:rev,archivedRows:3723,retrospectiveOnly:true,prospectiveFreeze:false,
+ modelApproved:false,calibrated:false,originalPlatformVerified:false,paidRequests:0,providerRequests:0,rawRowsPublished:0,
+ byTier:Object.fromEntries(['standard','goblin','demon'].map(k=>[k,{archivedEligibleOffers:3,identityMatchedOffers:2,historyReadyOffers:1,researchSideRows:1,stillFutureOffers:1,projectedRoleOffers:1,reportedUnavailableOffers:0,unknownAvailabilityOffers:0,currentVerifiedOffers:0,positiveParticipationOffers:0,calibratedRows:0,publicRankedRows:0,restrictedPacketDigest:h,rows:[{player:'RESTRICTED'}]}]))};
+ const q={...fixture(),clock:'2026-12-03T22:01:00Z',independentNhl:x},d=build(q);
+ a.equal(d.bySport.nhl.archivedModelRows,3);a.equal(d.bySport.nhl.rankedRows,0);
+ a.equal(d.bySport.nhl.reason,'archived_board_stale');a.equal(d.externalPredictionFallback,false);
+ a.ok(!JSON.stringify(d).includes('RESTRICTED'));a.equal(d.rows.length,0);
+ x.byTier.goblin.calibratedRows=1;a.equal(build(q).independentNhl,null);
+});

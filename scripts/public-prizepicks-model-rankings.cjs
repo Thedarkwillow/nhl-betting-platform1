@@ -25,7 +25,34 @@ function currentOffer(o,b,at){
   dt(o.startAt)>at+900000&&Number.isFinite(o.line)&&['Higher','Lower'].includes(o.side)&&
   tiers.includes(o.tier);
 }
-function build({archive,forecasts,grades=[],clock}){
+
+// Counts-only independent NHL archive adapter. Explicitly reconstruct every public field;
+// restricted player-level rows, model side estimates and arbitrary source fields never pass through.
+function independentReadiness(x,at){
+ if(!x||x.kind!=='independent_nhl_model_readiness_v1'||x.source!=='partner-api.prizepicks.com'||
+ x.sourceRun!=='47162643313'||x.sourceDigest!=='8a003953033fd964ba03625d15c0d826fc867a4633b8df98d4afd0335fb8f76a'||
+ x.sourceObservedAt!=='2026-12-03T17:28:24.220Z'||x.archivedRows!==3723||!rev(x.revision)||
+ !Number.isFinite(dt(x.evaluatedAt))||dt(x.evaluatedAt)>at||dt(x.evaluatedAt)<dt(x.sourceObservedAt)||
+ x.retrospectiveOnly!==true||x.prospectiveFreeze!==false||x.modelApproved!==false||x.calibrated!==false||
+ x.originalPlatformVerified!==false||x.paidRequests!==0||x.providerRequests!==0||x.rawRowsPublished!==0)return null;
+ const byTier={};
+ for(const tier of tiers){
+  const v=x.byTier?.[tier],fields=['archivedEligibleOffers','identityMatchedOffers','historyReadyOffers','researchSideRows','stillFutureOffers','projectedRoleOffers','reportedUnavailableOffers','unknownAvailabilityOffers','currentVerifiedOffers','positiveParticipationOffers','calibratedRows','publicRankedRows'];
+  if(!v||!hash(v.restrictedPacketDigest)||!fields.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)||
+   v.identityMatchedOffers>v.archivedEligibleOffers||v.historyReadyOffers>v.identityMatchedOffers||
+   v.researchSideRows<v.historyReadyOffers||v.researchSideRows>2*v.historyReadyOffers||
+   v.stillFutureOffers>v.historyReadyOffers||v.projectedRoleOffers+v.reportedUnavailableOffers+v.unknownAvailabilityOffers!==v.stillFutureOffers||
+   ['currentVerifiedOffers','positiveParticipationOffers','calibratedRows','publicRankedRows'].some(k=>v[k]!==0))return null;
+  byTier[tier]={...Object.fromEntries(fields.map(k=>[k,v[k]])),restrictedPacketDigest:v.restrictedPacketDigest};
+ }
+ if(tiers.reduce((n,k)=>n+byTier[k].archivedEligibleOffers,0)>x.archivedRows)return null;
+ return {source:x.source,sourceRun:x.sourceRun,sourceDigest:x.sourceDigest,sourceObservedAt:x.sourceObservedAt,
+  evaluatedAt:x.evaluatedAt,modelRevision:x.revision,archivedRows:x.archivedRows,byTier,
+  reason:fresh(x.sourceObservedAt,at,maxBoardAge)?'research_only_original_offer_availability_and_calibration_unverified':'archived_board_stale',
+  researchOnly:true,calibrated:false,originalPlatformVerified:false,prospectiveFreeze:false};
+}
+
+function build({archive,forecasts,grades=[],clock,independentNhl=null}){
  const at=dt(clock);if(!Number.isFinite(at))throw Error('clock');
  const sports=['nba','nhl','nfl','cs2','valorant','dota2','lol','cod'];
  const bySport=Object.fromEntries(sports.map(s=>[s,{freshOffers:0,archivedModelRows:0,rankedRows:0,reason:'no_public_model_adapter_output'}]));
@@ -68,15 +95,20 @@ function build({archive,forecasts,grades=[],clock}){
   }
  }
  rows.sort((a,b)=>a.tier.localeCompare(b.tier)||b.rawConditionalEstimate-a.rawConditionalEstimate||a.player.localeCompare(b.player));
- const rank={};for(const row of rows){row.rankWithinTier=rank[row.tier]=(rank[row.tier]||0)+1;bySport[row.sport].rankedRows++;}
+ const rank={};for(const row of rows){const k=row.sport+':'+row.tier;row.rankWithinTier=rank[k]=(rank[k]||0)+1;bySport[row.sport].rankedRows++;}
  for(const [s,v] of Object.entries(bySport))v.reason=archive.invalid.length?'invalid_archive':v.rankedRows?'research_only':s==='nba'?v.freshOffers?'no_matching_fresh_immutable_forecast':withheldPartitions.has(s)?'no_current_complete_partition':'no_fresh_clock_verified_offers':'no_public_model_adapter_output';
- return {kind:'public_prizepicks_model_ranking_v1',generatedAt:clock,rows,bySport,excluded,archivedForecastFrames:forecasts.length,archivedGradeFrames:grades.length,modelApproved:false,calibrated:false,originalPlatformVerified:false,paidRequests:0,privateRepoUsed:false,source:'authorized PickFinder sporting evidence + existing frozen NBA model receipts',researchOnly:true};
+ const nhl=independentReadiness(independentNhl,at);
+ if(nhl){
+  bySport.nhl.archivedModelRows=tiers.reduce((n,k)=>n+nhl.byTier[k].researchSideRows,0);
+  bySport.nhl.reason=nhl.reason;
+ }
+ return {independentNhl:nhl,externalPredictionFallback:false,kind:'public_prizepicks_model_ranking_v1',generatedAt:clock,rows,bySport,excluded,archivedForecastFrames:forecasts.length,archivedGradeFrames:grades.length,modelApproved:false,calibrated:false,originalPlatformVerified:false,paidRequests:0,privateRepoUsed:false,source:'existing internal model receipts; legacy NBA evidence and independent NHL archival readiness only',researchOnly:true};
 }
-function run(root,clock=new Date().toISOString()){
- const result=build({archive:load(root,null,{latestOnly:true}),forecasts:history(root,'nba-forecasts'),grades:history(root,'nba-grades'),clock});
+function run(root,clock=new Date().toISOString(),independentNhl=null){
+ const result=build({archive:load(root,null,{latestOnly:true}),forecasts:history(root,'nba-forecasts'),grades:history(root,'nba-grades'),clock,independentNhl});
  fs.writeFileSync(path.join(root,'data/prizepicks-model-rankings.json'),JSON.stringify(result,null,2)+'\n');
  console.log(JSON.stringify({kind:result.kind,rankedRows:result.rows.length,bySport:result.bySport,excluded:result.excluded,archivedForecastFrames:result.archivedForecastFrames,archivedGradeFrames:result.archivedGradeFrames,paidRequests:0,privateRepoUsed:false}));
  return result;
 }
-module.exports={build,run};
-if(require.main===module)try{run(fs.realpathSync(process.argv[2]||'.'));}catch{console.error('Public ranking evidence failed closed');process.exitCode=1;}
+module.exports={build,run,independentReadiness};
+if(require.main===module)try{run(fs.realpathSync(process.argv[2]||'.'),new Date().toISOString(),process.argv[3]&&fs.existsSync(process.argv[3])?JSON.parse(fs.readFileSync(process.argv[3],'utf8')):null);}catch{console.error('Public ranking evidence failed closed');process.exitCode=1;}

@@ -27,3 +27,20 @@ test("current collection archives digest and exact readback clock, no repeat of 
  a.equal((await refresh(mem,{clock:()=>clock,discover,slot:"midday"})).status,"existing_current_identity");a.equal(calls,1);
  const k=[...m.keys()].find(k=>k.endsWith(q.digests[0]+".json"));m.set(k,Buffer.from("{}"));await a.rejects(read(mem,later),/current_identity_digest/);
 });
+
+test("morning bridge accepts only digest-backed as-of events, never later identity or unlabeled source",async()=>{
+ const {asOfIdentity}=require("../scripts/current-independent-identity.cjs");
+ const {rosterJoin}=require("../scripts/morning-board-identity-join.cjs");
+ const offer={offerId:"original",providerPlayerId:"provider",providerEventId:"provider-game",
+  identity:{sport:"NFL",player:p.name,team:"LAR",opponent:"KC",position:"RB",startAt,observedAt:at}};
+ const local=()=>[],readPacket=async()=>({events:[e],digests:["a".repeat(64)]});
+ const x=await asOfIdentity({},at,{local,readPacket});
+ a.equal(x.diagnostics.archiveStatus,"verified");a.equal(x.diagnostics.archiveEvents,1);
+ a.equal(rosterJoin("NFL",[offer],x.events,at).matchedRows,1);
+ const late=await asOfIdentity({},at,{local,readPacket:async()=>({events:[{...e,observedAt:later}],digests:["a".repeat(64)]})});
+ a.equal(late.events.length,0);
+ const unproved=await asOfIdentity({},at,{local,readPacket:async()=>({events:[e],digests:[]})});
+ a.equal(unproved.events.length,0);
+ const unavailable=await asOfIdentity({},at,{local:()=>[{...e,source:"Independent local archive"}],readPacket:async()=>{throw Error("read error");}});
+ a.equal(unavailable.events.length,1);a.equal(unavailable.diagnostics.archiveStatus,"unverified");
+});

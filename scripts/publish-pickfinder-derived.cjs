@@ -11,6 +11,7 @@ const files={
  'data/pickfinder-public-activity.json':'public_pickfinder_activity_readiness_v1',
  'data/pickfinder-current-identity-registry.json':'pickfinder_current_identity_registry_v1',
  'data/prizepicks-model-rankings.json':'public_prizepicks_model_ranking_v1',
+ 'data/multisport-board-model-research.json':'public_multisport_board_model_research_v1',
  [validationReport]:'pickfinder_public_research_health_v1'
 };
 const receiptKinds={
@@ -27,6 +28,7 @@ const sha=x=>/^[a-f0-9]{40}$/.test(x);
 function validate(raw,file,at){
  if(!Object.hasOwn(files,file)||raw.length>8e6)throw Error('report allowlist');
  const x=JSON.parse(raw),t=Date.parse(x.generatedAt);
+ if(file==='data/multisport-board-model-research.json')return require('../src/public-multisport-research-contract.cjs').validate(x,at);
  if((file===validationReport?x.schema:x.kind)!==files[file]||x.paidRequests!==0||x.modelApproved!==false||x.originalPlatformVerified!==false||!Number.isFinite(t)||t>at)throw Error('public report contract');
  if(file===validationReport){
   if(x.privateRepoUsed!==false||!x.bySport||!x.independentGrading)throw Error('validation report contract');

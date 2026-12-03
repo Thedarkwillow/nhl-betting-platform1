@@ -1,5 +1,5 @@
 "use strict";
-const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
+const {archiveFrom,immutable,sha,rosterJoin}=require("./morning-board-identity-join.cjs");
 const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
 const {build}=require("./build-current-prop-identity-context.cjs");
 const {history,fromPartner,exactOffers}=require("./morning-paper-research.cjs");
@@ -7,6 +7,9 @@ const {offers:underOffers}=require("./morning-underdog-paper-input.cjs");
 const {frame}=require("../src/morning-paper-calibration.cjs");
 const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
 const {reviewedBindings,bindNative}=require("./esports-paper-input-bridge.cjs");
+const {read:readCurrent,current}=require("./current-independent-identity.cjs");
+const {cachedIdentities}=require("./replay-odds-dfs-identities.cjs");
+const priorManifest=require("../research/odds-dfs-replay/2026-12-01-09.json");
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
 const date="2026-12-02",base="morning/manual-recovery/"+date+"/v2",out=base+"/retrospective-model-v1";
 const dt=Date.parse,encode=x=>Buffer.from(JSON.stringify(x)+"\n"),digest=x=>/^[a-f0-9]{64}$/.test(x??"");
@@ -53,7 +56,39 @@ async function nbaExisting(a){
  }
  return results;
 }
-async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GITHUB_SHA,loadHistory=history,loadIdentities=(at)=>build(ROOT,at).events,loadBindings=reviewedBindings,expected=pinned}={}){
+// Reuse verified packets only at their actual availability clocks. The pinned
+// December 1 replay packet was itself created after the underlying source observations.
+async function identityContext(a,at,{local=()=>build(ROOT,at).events,read=readCurrent,cached=cachedIdentities}={}){
+ const events=local(),status={localEvents:events.length,currentEvents:0,priorEvents:0,currentStatus:"unavailable",priorStatus:"unavailable"};
+ const source="Independent schedule and roster archive";
+ try{
+  const p=await read(a,at),x=p.events.map(e=>({...e,source}));
+  events.push(...x);status.currentEvents=x.length;status.currentStatus=p.digests.length?"verified":"no_receipt";
+ }catch{status.currentStatus="unverified";}
+ // The older replay's individual observedAt timestamps are not sufficient proof
+ // of packet availability. Read each known digest and enforce its computedAt.
+ try{
+  const p=await cached(a,priorManifest),x=[];
+  for(const h of p.reusedIdentityDigests){
+   const b=await a.read("morning/"+priorManifest.date+"/"+priorManifest.targetSlot+"/odds-dfs/replay-identity-"+h+".json");
+   if(!Buffer.isBuffer(b)||sha(b)!==h)throw Error("identity_digest");
+   const d=parse(b);
+   if(d.kind!=="independent_dfs_identity_replay_context_v1"||d.sourceRun!==priorManifest.sourceRun||!Number.isFinite(dt(d.computedAt)))throw Error("identity_contract");
+   if(dt(d.computedAt)>dt(at))continue;
+   x.push(...d.events.filter(e=>dt(e.observedAt)<=dt(d.computedAt)).map(e=>({...e,observedAt:d.computedAt,source})));
+  }
+  const usable=current(x,at);events.push(...usable);status.priorEvents=usable.length;status.priorStatus="verified";
+ }catch{status.priorStatus="unverified";}
+ return {events,status};
+}
+function diagnostics(source,sport,events,at){
+ const eligible=source.filter(x=>x.identity),all=rosterJoin(sport,eligible,events,at),byMarket={};
+ for(const x of eligible){const k=x.market??"unmapped";byMarket[k]??={eligible:0,matched:0};byMarket[k].eligible++;}
+ const ids=new Set(all.resolved.map(x=>x.offerId));
+ for(const x of eligible)if(ids.has(x.offerId))byMarket[x.market??"unmapped"].matched++;
+ return {counts:all.counts,byMarket,matched:all.matchedRows};
+}
+async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GITHUB_SHA,loadHistory=history,loadIdentities=(at)=>identityContext(a,at),loadBindings=reviewedBindings,expected=pinned}={}){
  const evaluatedAt=clock(),summary=parse(await a.read(base+"/summary.json")),claim=parse(await a.read(base+"/claim.json"));
  if(summary.kind!=="manual_board_recovery_receipt_v1"||summary.trigger!=="push"||summary.originalSlot!==null||summary.scheduledCaptureVerified!==false||summary.paidRequests!==0||summary.rawRowsPublished!==0||
   summary.status!=="manual_recovery_evaluated"||!Array.isArray(summary.scopes)||claim.runId!=="46932211195"||claim.at!==summary.startedAt||
@@ -65,14 +100,19 @@ async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GI
    const {r,d}=await readScope(a,s,summary),at=r.observedAt;
    if(["NBA","NFL","NHL"].includes(sport)){
     const source=platform==="PrizePicks"?fromPartner(sport,d.rows,at):underOffers({...d,at},at,sport);
-    const matched=exactOffers(source,sport,loadIdentities(at),at,platform);
+    const context=await loadIdentities(at),events=Array.isArray(context)?context:context.events;
+    const audit=diagnostics(source,sport,events,at);
+    const matched=exactOffers(source,sport,events,at,platform);
+    const byMarket=audit.byMarket;
     // Reuse the existing baseline algorithm at historical observation time. Never write a normal freeze frame or prospective cohort.
     const f=frame(matched,loadHistory(ROOT,at,{context:true}),{clock:at,obs:at,sourceDigest:r.sha256,source:"manual_archive_retrospective",slot:"09",date,trigger:"retrospective_manual_replay",revision});
     const rows=f.rows.map(({asOf,slot,...x})=>({...x,replayAsOf:asOf}));
+    for(const x of Object.values(byMarket))x.modelRows=0;
+    for(const x of rows)if(byMarket[x.market])byMarket[x.market].modelRows++;
     const packet={kind:"restricted_manual_board_retrospective_model_v1",platform,sport,observedAt:at,evaluatedAt,revision,sourceDigest:r.sha256,
      retrospectiveOnly:true,prospectiveFreeze:false,calibrationApproved:false,rows};
     const digest=await immutable(a,out+"/"+platform+"/"+sport+"/"+sha(encode(packet))+".json",encode(packet));
-    results.push({platform,sport,archivedRows:count,eligibleOfferScopes:source.filter(x=>x.identity).length,matchedOffers:matched.length,retrospectiveModelRows:rows.length,excluded:f.states,packetDigest:digest,status:"retrospective_model_evaluated"});
+    results.push({platform,sport,archivedRows:count,eligibleOfferScopes:source.filter(x=>x.identity).length,matchedOffers:matched.length,retrospectiveModelRows:rows.length,identityContext:context.status??{},identityExclusions:audit.counts,byMarket,excluded:f.states,packetDigest:digest,status:"retrospective_model_evaluated"});
    }else{
     const bindings=await loadBindings(a,()=>at);
     const x=bindNative({...d,at},r.sha256,bindings.rows,at);
@@ -88,4 +128,4 @@ async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GI
  return {kind:"manual_board_model_replay_receipt_v1",evaluatedAt,revision,retrospectiveOnly:true,scheduledCaptureVerified:false,prospectiveForecasts:0,modelApproved:false,providerRequests:0,paidRequests:0,rawRowsPublished:0,results,nbaRecovery:{originalManualStatus:"provider_refused",retry:"held_unknown_401_403_or_429",existingPartnerArchives:nba}};
 }
 if(require.main===module)run(archiveFrom(process.env)).then(x=>{console.log(JSON.stringify(x));if(x.results.some(r=>r.status==="archive_or_model_evidence_unverified"))process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"manual_replay_failed",reason:/^(invalid_|r2_|immutable_)[a-z_]+$/.test(e.message)?e.message:"unverified",providerRequests:0,paidRequests:0,rawRowsPublished:0}));process.exitCode=1;});
-module.exports={readScope,nbaExisting,run,pinned};
+module.exports={readScope,nbaExisting,run,pinned,identityContext,diagnostics};

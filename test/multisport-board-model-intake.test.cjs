@@ -1,0 +1,25 @@
+"use strict";
+const {test}=require("node:test"),a=require("node:assert/strict");
+const {run,namedPartnerRows}=require("../scripts/multisport-board-model-intake.cjs");
+const {validate}=require("../src/public-multisport-research-contract.cjs");
+const at="2026-12-03T22:00:00Z",rev="a".repeat(40),hash="b".repeat(64),obs="2026-12-03T17:28:00Z";
+test("all 16 sport/platform scopes report independently, missing offers never get external predictions",async()=>{
+ const d=await run({}, {at,revision:rev,load:async()=>[]});
+ a.equal(d.coverage.length,16);a.ok(d.coverage.every(x=>x.status==="no_verified_capture"));a.equal(d.rows.length,0);a.equal(d.externalPredictionFallback,false);validate(d,Date.parse(at));
+});
+test("manual capture evaluates once per platform/sport/digest and preserves failed scopes",async()=>{
+ const x={platform:"PrizePicks",sport:"NHL",r:{sha256:hash,count:2},d:{}};
+ let n=0;
+ const d=await run({}, {at,revision:rev,load:async()=>[x,x,{platform:"Underdog",sport:"CS2",status:"capture_unavailable"}],evalScope:async()=>{n++;return {result:{platform:"PrizePicks",sport:"NHL",status:"evaluated"},named:[]};}});
+ a.equal(n,1);a.equal(d.results.length,2);a.equal(d.coverage.find(x=>x.sport==="NHL"&&x.platform==="PrizePicks").status,"research_evaluated");
+});
+test("only owner-authorized partner derived fields pass, historical estimates cannot be promoted",async()=>{
+ const x={platform:"PrizePicks",sport:"NHL",d:{source:"partner-api.prizepicks.com"},r:{observedAt:obs,sha256:hash}};
+ const o={offerId:"hidden",market:"sog",line:1.5,tier:"goblin",side:"Higher",rawOutcomeMass:.6,startAt:"2026-12-04T02:00:00Z",private:"hidden"};
+ const source=[{offerId:"hidden",identity:{player:"Example Player"}}];
+ const rows=namedPartnerRows(x,[o],source,at);
+ a.equal(rows.length,1);a.ok(!JSON.stringify(rows).includes("hidden"));a.equal(namedPartnerRows({...x,platform:"Underdog"},[o],source,at).length,0);
+ const d=await run({}, {at,revision:rev,load:async()=>[]});d.rows=rows;validate(d,Date.parse(at));
+ a.throws(()=>validate({...d,rows:[{...rows[0],calibrated:true}]},Date.parse(at)));
+ a.throws(()=>validate({...d,rows:[{...rows[0],offerId:"leak"}]},Date.parse(at)));
+});

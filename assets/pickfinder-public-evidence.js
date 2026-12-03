@@ -312,6 +312,22 @@
    const body=add(table,'tbody','');for(const x of list){const tr=add(body,'tr','');for(const v of [x.rankWithinTier,x.player,x.side+' '+x.line+' '+x.market,Number(x.projection).toFixed(2),(100*x.rawConditionalEstimate).toFixed(1)+'%',x.marketBenchmarkSourceClockVerified!==true||!Number.isFinite(x.marketEstimate)?'Unavailable':(100*x.marketEstimate).toFixed(1)+'%'])add(tr,'td',v);}
   }
  }catch{add(mount,'p','Fresh model ranking report unavailable; no stale ranking displayed.');}
+ try{
+  const res=await fetch('./data/multisport-board-model-research.json',{cache:'no-store'});if(!res.ok)throw Error();
+  const d=await res.json();if(d.kind!=='public_multisport_board_model_research_v1'||d.researchOnly!==true||d.externalPredictionFallback!==false)throw Error();
+  add(mount,'h3','Independent multisport model archive');
+  add(mount,'p','Historical research only. Raw internal estimates are uncalibrated and are not current selections or recommendations.');
+  for(const c of d.coverage||[])add(mount,'p',c.sport+' / '+c.platform+': '+c.status.replaceAll('_',' '));
+  for(const sport of ['NBA','NFL','NHL'])for(const tier of ['standard','goblin','demon']){
+   const list=(d.rows||[]).filter(x=>x.sport===sport&&x.tier===tier&&x.archivalOnly===true&&x.calibrated===false&&x.notRecommendation===true);
+   if(!list.length)continue;
+   const details=add(mount,'details','');add(details,'summary',sport+' '+tier+' — '+list.length+' archived research observations');
+   const table=add(details,'table',''),head=add(table,'thead',''),hr=add(head,'tr','');
+   for(const h of ['Player','Market','Threshold','Observed side','Raw model outcome mass','Archive time (UTC)'])add(hr,'th',h);
+   const body=add(table,'tbody','');
+   for(const x of list){const tr=add(body,'tr','');for(const v of [x.player,x.market,x.line,x.side,(100*x.rawOutcomeMass).toFixed(1)+'%',x.observedAt])add(tr,'td',v);}
+  }
+ }catch{add(mount,'p','Independent multisport model archive unavailable.');}
 
  }catch{mount.textContent='Public PickFinder validation report is pending. Existing NHL/NFL research remains unchanged.';}
 })();

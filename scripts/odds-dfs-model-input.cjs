@@ -47,16 +47,16 @@ function evaluate(doc,sport,events,hist,options={}){
  }
  return {rows,counts,eventMatched:!!event,identityEvidenceAfterCapture:!!event&&dt(event.observedAt)>at};
 }
-async function integrate(report,a,{identities=at=>build(ROOT,at).events,prior=at=>history(ROOT,at),laterEvents=[],identityCutoff=null}={}){
+async function integrate(report,a,{identities=async at=>(await require("./current-independent-identity.cjs").asOfIdentity(a,at)).events,prior=at=>history(ROOT,at),laterEvents=[],identityCutoff=null}={}){
  const out={status:"source_research_evaluated",modelApproved:false,prospectiveFreeze:false,rawRowsPublished:0,events:[]},cache=new Map();
  for(const e of report.events??[]){
   if(!e.archiveReadbackVerified)continue;
-  const lane=report.archiveLane??"odds-dfs";if(!["odds-dfs","odds-dfs-scheduled"].includes(lane))throw Error("unknown_archive_lane");
+  const lane=report.archiveLane??"odds-dfs";if(!["odds-dfs","odds-dfs-scheduled"].includes(lane)&&!(report.trigger==="workflow_dispatch"&&/^odds-dfs-nba-manual-\d+$/.test(lane)&&e.sport==="NBA"))throw Error("unknown_archive_lane");
   const root=["morning",report.date,report.targetSlot,lane,e.sport,e.eventId].join("/");
   try{
    const b=await a.read(root+".json"),p=JSON.parse(await a.read(root+"-receipt.json")),d=JSON.parse(b);
    if(sha(b)!==p.sha256||p.sha256!==e.sha256||p.eventId!==e.eventId||d.kind!=="restricted_odds_dfs_event_v1"||d.source!=="The Odds API"||d.event?.id!==e.eventId||d.date!==report.date||d.targetSlot!==report.targetSlot||d.rows?.length!==p.rows||d.observedAt!==p.observedAt||!(dt(d.observedAt)<=dt(p.readbackAt)&&dt(p.readbackAt)<dt(d.event.commence_time)))throw Error("archive_contract");
-   if(!cache.has(d.observedAt))cache.set(d.observedAt,{events:identities(d.observedAt),hist:prior(d.observedAt)});
+   if(!cache.has(d.observedAt))cache.set(d.observedAt,{events:await identities(d.observedAt),hist:await prior(d.observedAt)});
    const c=cache.get(d.observedAt),original=evaluate(d,e.sport,c.events,c.hist),r=original.eventMatched?original:evaluate(d,e.sport,laterEvents,c.hist,{allowLaterIdentity:true,identityCutoff:identityCutoff??d.observedAt});
    const contextCounts=await require("./odds-dfs-context-features.cjs").attach(a,{sport:e.sport,date:report.date,observedAt:d.observedAt},r.rows,r.identityEvidenceAfterCapture?laterEvents:c.events,c.hist);
    const derivative=Buffer.from(JSON.stringify({kind:"restricted_odds_dfs_threshold_research_v1",sourceDigest:e.sha256,asOf:d.observedAt,computedAfterObservation:true,prospectiveFreeze:false,modelApproved:false,rows:r.rows})+"\n"),digest=sha(derivative);

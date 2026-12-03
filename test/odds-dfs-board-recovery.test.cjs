@@ -66,3 +66,20 @@ test("owner request push path triggers collection without unavailable head_commi
  a.doesNotMatch(y,/github\.event\.head_commit\.added/);
  a.match(y,/if: \(github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch' \|\| github\.event_name == 'push'\) && github\.ref == 'refs\/heads\/main' && github\.run_attempt == 1/);
 });
+
+test("NBA primary manual lane is actual-time per run, only NBA, keeps reserve and never repeats the same run",async()=>{
+ const m=new Map(),v={putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;},read:async k=>m.get(k)??null};
+ const now="2026-12-03T23:50:00Z",ev={...e,commence_time:"2026-12-04T04:00:00Z"};
+ const payload={...d,...ev,bookmakers:[{...d.bookmakers[0],markets:[{...d.bookmakers[0].markets[0],last_update:now}]}]};
+ let balance=5000,cost=0;
+ const client=async u=>{const p=new URL(u).pathname;let body,c=0;
+  if(p.endsWith("/sports"))body=[{key:e.sport_key,active:true},{key:"icehockey_nhl",active:true}];
+  else if(p.endsWith("/basketball_nba/events"))body=[ev];
+  else if(p.includes(ev.id)){body=payload;c=1;}else throw Error("unexpected scope");
+  balance-=c;cost+=c;return new Response(JSON.stringify(body),{headers:{"x-requests-last":String(c),"x-requests-remaining":String(balance)}});
+ };
+ const opt={client,make:()=>v,clock:()=>now},manual={...env,NBA_PRIMARY_MANUAL:"true"};
+ const result=await run(manual,opt);a.equal(result.archiveLane,"odds-dfs-nba-manual-123");a.equal(result.reserve,2000);a.equal(result.creditsUsed,2);a.equal(result.originalOfferIdsVerified,false);
+ a.equal((await run(manual,opt)).status,"manual_nba_primary_already_claimed");a.equal(cost,2);
+ const second=await run({...manual,GITHUB_RUN_ID:"456"},opt);a.equal(second.creditsUsed,2);a.equal(cost,4);
+});

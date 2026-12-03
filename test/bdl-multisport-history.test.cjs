@@ -47,3 +47,36 @@ test("NFL stats documented id-less game/player identity, scope and duplicate val
  a.throws(()=>validate(p,{data:[{...row,team:{id:77}}],meta:{}},null),/game_scope/);
  a.throws(()=>validate(p,{data:[{...row,player_id:77}],meta:{}},null),/game_scope/);
 });
+
+test("Valorant documented nonpaged final map statistics retain exact scope and identity",()=>{
+ const p=scope("VALORANT","map_stats",2026,[521]);
+ const row={id:234042,match_map_id:521,player:{id:109},is_final:true,kills:11};
+ const u=urlFor(p,null);
+ a.equal(u.pathname,"/valorant/v1/player_match_map_stats");
+ a.equal(u.searchParams.get("match_map_id"),"521");
+ a.equal(u.searchParams.has("per_page"),false);
+ a.equal(u.searchParams.has("cursor"),false);
+ a.equal(validate(p,{data:[row]},null),null);
+ a.throws(()=>validate(p,{data:[row],meta:{next_cursor:2}},null),/cursor_invalid/);
+ a.throws(()=>validate(p,{data:[row]},2),/cursor_invalid/);
+ a.throws(()=>validate(p,{data:[{...row,is_final:false}]},null),/map_scope/);
+ a.throws(()=>validate(p,{data:[{...row,match_map_id:522}]},null),/map_scope/);
+ a.throws(()=>validate(p,{data:[row,row]},null),/row_id/);
+});
+test("only old Valorant page-schema hold can be re-evaluated, and the new hold stays closed",async()=>{
+ const p=scope("VALORANT","map_stats",2026,[521]);
+ const base="morning/bdl-history/v1/history-holds/VALORANT/map_stats/all";
+ const trial={data:[{sport:"all_access_v3",tier:"paid_plus",status:"trialing",trial_conversion_status:null,cancel_at_period_end:false,trial_end:"2026-12-09T00:00:00Z"}]};
+ for(const prior of ["page_schema","source_http_403","source_http_404","map_scope","cursor_invalid","row_id"]){
+  const m=new Map([[base+".json",Buffer.from(JSON.stringify({status:prior}))]]);
+  const archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,v)=>{if(m.has(k))return false;m.set(k,Buffer.from(v));return true;}};
+  let sourceCalls=0;
+  const opts={archive,key:"fixture",clock:()=>Date.parse("2026-12-02T04:00:00Z"),wait:async()=>{},ownerTrialWindow:true,maxRequests:3,partitions:[p],client:async u=>u.pathname.includes("account")?Response.json(trial):(sourceCalls++,Response.json({data:[{id:1,match_map_id:521,player:{id:9},is_final:false}]}))};
+  await collect(opts);
+  a.equal(sourceCalls,prior==="page_schema"?1:0);
+  a.equal(JSON.parse(m.get(base+".json")).status,prior);
+  if(prior==="page_schema")a.equal(JSON.parse(m.get(base+"-nonpaged-v2.json")).status,"map_scope");
+  await collect(opts);
+  a.equal(sourceCalls,prior==="page_schema"?1:0);
+ }
+});

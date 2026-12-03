@@ -110,6 +110,12 @@ async function collect({key,archive,client=fetch,wait=pause,clock=Date.now,maxRe
     const old=await archive.read(holdKey,{missingOk:true});
     if(!old||JSON.parse(old).status==="row_id")holdKey=holdKey.replace(/\.json$/,"-native-game-player-v2.json");
    }
+   // Re-evaluate only a legacy Valorant page-schema hold after correcting the documented nonpaged response.
+   // Do not reopen HTTP denials, final-status, identity, cursor, or other schema holds.
+   if(p.sport==="VALORANT"&&p.kind==="map_stats"){
+    const old=await archive.read(holdKey,{missingOk:true});
+    if(!old||JSON.parse(old).status==="page_schema")holdKey=holdKey.replace(/\.json$/,"-nonpaged-v2.json");
+   }
    if(!held.has(holdKey))held.set(holdKey,!!await archive.read(holdKey,{missingOk:true}));if(held.get(holdKey))continue;
    const s=await scan(archive,p);const record={partition:p.id,previousPages:s.i,newPages:0,rows:s.rows,complete:s.complete,lastDigest:s.prior};results.push(record);
    if(s.complete)continue;

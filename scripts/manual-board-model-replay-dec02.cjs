@@ -6,6 +6,7 @@ const {history,fromPartner,exactOffers}=require("./morning-paper-research.cjs");
 const {offers:underOffers}=require("./morning-underdog-paper-input.cjs");
 const {frame}=require("../src/morning-paper-calibration.cjs");
 const {tierResearch}=require("../src/archived-tier-threshold-research.cjs");
+const {season}=require("./dfs-research-history.cjs");
 const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
 const {reviewedBindings,bindNative}=require("./esports-paper-input-bridge.cjs");
 const {read:readCurrent,current}=require("./current-independent-identity.cjs");
@@ -116,7 +117,7 @@ async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GI
     const digest=await immutable(a,out+"/"+platform+"/"+sport+"/"+sha(encode(packet))+".json",encode(packet));
     // Preserve alternate offer tiers and source side IDs in a separate derivative.
     const allSource=platform==="PrizePicks"?fromPartner(sport,d.rows,at,{allTiers:true}):underOffers({...d,at},at,sport,{allTiers:true});
-    const tierOffers=exactOffers(allSource,sport,events,at,platform),tier=tierResearch(tierOffers,past,at);
+    const tierOffers=exactOffers(allSource,sport,events,at,platform),tier=tierResearch(tierOffers,past.map(x=>({...x,season:x.season??season(x.sport,x.startAt,x.eventId)})),at);
     const eligibleByTier={};for(const x of allSource.filter(x=>x.identity))eligibleByTier[x.tier]=(eligibleByTier[x.tier]??0)+1;
     const tierPacket={kind:"restricted_manual_archive_tier_history_v1",platform,sport,observedAt:at,evaluatedAt,revision,sourceDigest:r.sha256,
      ...tier,prospectiveFreeze:false,modelApproved:false};

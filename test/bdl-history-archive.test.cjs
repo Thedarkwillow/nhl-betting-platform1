@@ -81,3 +81,16 @@ test("scheduled and trusted fallback share one actual half-hour claim without re
  await a.rejects(claimBulkWindow(archive,{clock,trigger:"workflow_run",runId}),/untrusted_bulk_trigger/);
  await a.rejects(claimBulkWindow(archive,{clock,trigger:"pull_request",runId}),/untrusted_bulk_trigger/);
 });
+
+test("bounded shot priority uses only exact complete box partner, retains other lanes and rotation",async()=>{
+ const {prioritizeNbaShotPair}=require("../scripts/bdl-history-archive.cjs");
+ const p=partition("shots",2026,[1,2]),b=partition("stats",2026,[1,2]),q=partition("shots",2026,[3,4]),c=partition("stats",2026,[3,4]),old=partition("shots",2025,[1,2]),other=partition("advanced",2026,[1,2]);
+ const parts=[other,old,p,b,q,c],seen=[];
+ const read=async x=>{seen.push(x.id);return {complete:x.id===c.id};};
+ const result=await prioritizeNbaShotPair(parts,0,read);
+ a.deepEqual(result,[q,other,old,p,b,c]);a.deepEqual(seen,[b.id,c.id,q.id]);
+ seen.length=0;a.equal(await prioritizeNbaShotPair(parts,1800000,read),parts);a.deepEqual(seen,[]);
+ const schedule=[partition("games",2023),...parts];a.equal(await prioritizeNbaShotPair(schedule,0,read),schedule);
+ const complete=async()=>({complete:true});a.equal(await prioritizeNbaShotPair(parts,0,complete),parts);
+ a.equal(await prioritizeNbaShotPair([p,c],0,read).then(x=>x[0]),p);
+});

@@ -72,13 +72,13 @@ function history(root,at,{context=false}={}){
  }
  return out;
 }
-function fromPartner(sport,rows,at){
+function fromPartner(sport,rows,at,{allTiers=false}={}){
  return rows.map(tuple=>{
   if(!Array.isArray(tuple)||tuple.length!==COLUMNS.length)return {};
   const r=Object.fromEntries(COLUMNS.map((k,i)=>[k,tuple[i]]));
   const c=classify({sport,platform:"PrizePicks",market:operatorLabel(sport,r.market),period:r.period,participantCount:r.combo===true?2:1});
   if(c.status!=="mapped_scope"||c.segment!=="full_game"||!isSport(sport,mapping(c.market))||
-   r.tier!=="standard"||r.status!=="pre_game"||r.inGame===true||r.isLive===true||
+   (!allTiers?r.tier!=="standard":!["standard","goblin","demon"].includes(r.tier)||!offeredSides(r.tier,r.offeredWagerTypes).length||r.combo!==false||!Number.isFinite(r.line)||!Number.isInteger(r.line*2))||r.status!=="pre_game"||r.inGame===true||r.isLive===true||
    ![r.projectionId,r.providerPlayerId,r.providerGameId].every(x=>typeof x==="string"&&x)||!Number.isFinite(dt(r.eventStartsAt))||!Number.isFinite(dt(r.lineUpdatedAt))||dt(r.lineUpdatedAt)>dt(at))return {};
   return {offerId:r.projectionId,providerPlayerId:r.providerPlayerId,providerEventId:r.providerGameId,
    identity:{sport,player:r.player,team:r.team,opponent:r.opponent,position:r.position??undefined,startAt:iso(r.eventStartsAt),observedAt:at},

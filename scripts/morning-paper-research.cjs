@@ -192,7 +192,8 @@ async function makeFreeze(a,env,clock=now){
    if(!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
    const s=separate??await pullOrRead(a,date,slot,sport,{manual:deployment,clock});
    const asOf=clock();
-   const identities=build(ROOT,s.obs).events;
+   const identityContext=await require("./current-independent-identity.cjs").asOfIdentity(a,s.obs);
+   const identities=identityContext.events;
    const pregame=exactOffers(s.rows,sport,identities,s.obs,platform);
    let goalie=null;
    if(sport==="NHL"&&pregame.some(o=>o.market==="saves"))try{goalie=await goaliePaper.readGoalie(a,s.obs,identities);}catch{}
@@ -264,7 +265,7 @@ async function makeFreeze(a,env,clock=now){
     parityCounts.signatures[x.signature]=(parityCounts.signatures[x.signature]??0)+1;
     for(const reason of x.missing)parityCounts.missing[reason]=(parityCounts.missing[reason]??0)+1;
    }
-   return {sport,platform,source:s.source,sourceRequests:s.requests,positionStatus,teamMatchupStatus,parityCounts,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
+   return {sport,platform,source:s.source,sourceRequests:s.requests,identityContext:identityContext.diagnostics,positionStatus,teamMatchupStatus,parityCounts,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
     ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,platform,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));

@@ -90,7 +90,48 @@ function diagnostics(source,sport,events,at){
  for(const x of eligible)if(ids.has(x.offerId))byMarket[x.market??"unmapped"].matched++;
  return {counts:all.counts,byMarket,matched:all.matchedRows};
 }
-async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GITHUB_SHA,loadHistory=history,loadIdentities=(at)=>identityContext(a,at),loadBindings=reviewedBindings,expected=pinned}={}){
+// Postgame reconciliation ONLY: these facts cannot be used as pregame identity or model predictions.
+function nbaFinalThresholds(offers,docs,observedAt,evaluatedAt){
+ const norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+ const team=x=>({NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",UTAH:"UTA"}[String(x??"").toUpperCase()]??String(x??"").toUpperCase());
+ const rows=[],counts={},groups=new Map(),byTier={},byMarket={};
+ const tally=k=>counts[k]=(counts[k]??0)+1;
+ const vals=require("../src/morning-prop-market-history.cjs").values;
+ for(const d of docs){
+  if(d.kind!=="nba_official_web_final_history_v1"||d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||
+   !String(d.gameId).padStart(10,"0").startsWith("002")||!digest(d.sourceResponseSha256)||
+   !(dt(observedAt)<dt(d.startAt)&&dt(d.startAt)<dt(d.capturedAt)&&dt(d.capturedAt)<=dt(evaluatedAt)))continue;
+  for(const p of d.rows??[]){
+   if(p.gameId!==d.gameId||p.appeared!==true||p.identityVerified!==true||p.officialGameFinalVerified!==true||!Number.isSafeInteger(p.playerId)||!p.player||!p.team||!p.opponent||p.team===p.opponent)continue;
+   const k=JSON.stringify([dt(d.startAt),team(p.team),team(p.opponent),norm(p.player)]);
+   const group=groups.get(k)??[];group.push({eventId:String(d.gameId),playerId:String(p.playerId),sourceDigest:d.sourceResponseSha256,availableAt:d.capturedAt,values:vals("NBA",p)});groups.set(k,group);
+  }
+ }
+ const matched=[];
+ for(const o of offers){
+  const e=o.identity;
+  if(!e||e.sport!=="NBA"||o.period!=="full_game"||dt(e.observedAt)!==dt(observedAt)||!Number.isFinite(o.line)||!Number.isInteger(o.line*2)||!Array.isArray(o.sides)||!o.sides.length||!e.player||!e.team||!e.opponent){tally("invalid_offer_scope");continue;}
+  const k=JSON.stringify([dt(e.startAt),team(e.team),team(e.opponent),norm(e.player)]),g=groups.get(k)??[];
+  if(!g.length){tally("no_exact_final_appearance");continue;}
+  const signatures=new Set(g.map(p=>JSON.stringify([p.eventId,p.playerId,p.values[o.market]??null])));
+  if(signatures.size!==1){tally("conflicting_final_appearance");continue;}
+  const p=g[0],v=p.values[o.market];
+  if(!Number.isSafeInteger(v)){tally("market_result_unavailable");continue;}
+  matched.push({o,p,v});
+ }
+ const playerForward=new Map(),playerReverse=new Map(),eventForward=new Map(),eventReverse=new Map();
+ const add=(m,k,v)=>{if(!m.has(k))m.set(k,new Set());m.get(k).add(v);};
+ for(const {o,p} of matched){add(playerForward,o.providerPlayerId,p.playerId);add(playerReverse,JSON.stringify([p.eventId,p.playerId]),o.providerPlayerId);add(eventForward,o.providerEventId,p.eventId);add(eventReverse,p.eventId,o.providerEventId);}
+ for(const {o,p,v} of matched){
+  if(playerForward.get(o.providerPlayerId).size!==1||playerReverse.get(JSON.stringify([p.eventId,p.playerId])).size!==1||eventForward.get(o.providerEventId).size!==1||eventReverse.get(p.eventId).size!==1){tally("conflicting_provider_identity");continue;}
+  const outcome=v>o.line?"higher":v<o.line?"lower":"tie";
+  tally("official_threshold_resolved");
+  for(const [m,k] of [[byTier,o.tier],[byMarket,o.market]]){const z=m[k]??={higher:0,lower:0,tie:0};z[outcome]++;}
+  rows.push({offerId:o.offerId,providerPlayerId:o.providerPlayerId,providerEventId:o.providerEventId,playerId:p.playerId,eventId:p.eventId,market:o.market,period:o.period,line:o.line,tier:o.tier,nativeOffer:o.nativeOffer,offeredSides:o.sides,actual:v,outcome,finalEvidenceDigest:p.sourceDigest,finalAvailableAt:p.availableAt});
+ }
+ return {rows,counts,byTier,byMarket,retrospectiveOnly:true,prospectiveForecasts:0,platformSettlementVerified:false,modelHitRate:null};
+}
+async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GITHUB_SHA,loadHistory=history,loadIdentities=(at)=>identityContext(a,at),loadBindings=reviewedBindings,loadNbaFinals=()=>require('./report-native-workload-matchup.cjs').archive(ROOT,'NBA'),expected=pinned}={}){
  const evaluatedAt=clock(),summary=parse(await a.read(base+"/summary.json")),claim=parse(await a.read(base+"/claim.json"));
  if(summary.kind!=="manual_board_recovery_receipt_v1"||summary.trigger!=="push"||summary.originalSlot!==null||summary.scheduledCaptureVerified!==false||summary.paidRequests!==0||summary.rawRowsPublished!==0||
   summary.status!=="manual_recovery_evaluated"||!Array.isArray(summary.scopes)||claim.runId!=="46932211195"||claim.at!==summary.startedAt||
@@ -122,7 +163,14 @@ async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GI
     const tierPacket={kind:"restricted_manual_archive_tier_history_v1",platform,sport,observedAt:at,evaluatedAt,revision,sourceDigest:r.sha256,
      ...tier,prospectiveFreeze:false,modelApproved:false};
     const tierDigest=await immutable(a,out+"/"+platform+"/"+sport+"/tier-history-"+sha(encode(tierPacket))+".json",encode(tierPacket));
-    results.push({platform,sport,archivedRows:count,eligibleOfferScopes:source.filter(x=>x.identity).length,matchedOffers:matched.length,retrospectiveModelRows:rows.length,identityContext:context.status??{},identityExclusions:audit.counts,byMarket,excluded:f.states,packetDigest:digest,status:"retrospective_model_evaluated",
+    let finalThresholdRecovery=null;
+    if(platform==="Underdog"&&sport==="NBA"){
+     const final=nbaFinalThresholds(allSource,loadNbaFinals(),at,evaluatedAt);
+     const bytes=encode({kind:"restricted_manual_nba_postgame_thresholds_v1",sourceDigest:r.sha256,observedAt:at,evaluatedAt,revision,...final});
+     const packetDigest=await immutable(a,out+"/"+platform+"/"+sport+"/final-thresholds-"+sha(bytes)+".json",bytes);
+     const {rows,...counts}=final;finalThresholdRecovery={...counts,resolved:rows.length,packetDigest};
+    }
+    results.push({finalThresholdRecovery,platform,sport,archivedRows:count,eligibleOfferScopes:source.filter(x=>x.identity).length,matchedOffers:matched.length,retrospectiveModelRows:rows.length,identityContext:context.status??{},identityExclusions:audit.counts,byMarket,excluded:f.states,packetDigest:digest,status:"retrospective_model_evaluated",
      tierHistory:{eligibleByTier,matchedOffers:tierOffers.length,historyReady:tier.rows.length,byTier:tier.counts,excluded:tier.states,packetDigest:tierDigest,modelCalibrated:false,entryPayoutVerified:false}});
    }else{
     const bindings=await loadBindings(a,()=>at);
@@ -139,4 +187,4 @@ async function run(a,{clock=()=>new Date().toISOString(),revision=process.env.GI
  return {kind:"manual_board_model_replay_receipt_v1",evaluatedAt,revision,retrospectiveOnly:true,scheduledCaptureVerified:false,prospectiveForecasts:0,modelApproved:false,providerRequests:0,paidRequests:0,rawRowsPublished:0,results,nbaRecovery:{originalManualStatus:"provider_refused",retry:"held_unknown_401_403_or_429",existingPartnerArchives:nba}};
 }
 if(require.main===module)run(archiveFrom(process.env)).then(x=>{console.log(JSON.stringify(x));if(x.results.some(r=>r.status==="archive_or_model_evidence_unverified"))process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"manual_replay_failed",reason:/^(invalid_|r2_|immutable_)[a-z_]+$/.test(e.message)?e.message:"unverified",providerRequests:0,paidRequests:0,rawRowsPublished:0}));process.exitCode=1;});
-module.exports={readScope,nbaExisting,run,pinned,identityContext,diagnostics};
+module.exports={readScope,nbaExisting,run,pinned,identityContext,diagnostics,nbaFinalThresholds};

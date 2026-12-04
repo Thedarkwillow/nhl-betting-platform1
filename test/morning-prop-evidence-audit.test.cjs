@@ -107,3 +107,11 @@ test("archived native modifiers remain separate from sportsbook prices and exact
   assert.equal(result.exactEntryPayoutsVerified,0);
   assert.doesNotMatch(JSON.stringify(result),/ud-offer|same-side|1\.15/);
 });
+
+test("separate repair availability receipt is readable only after its real readback",async()=>{
+ const {readStatuses}=require("../scripts/morning-prop-evidence-audit.cjs");
+ const store=storage(),b=Buffer.from(JSON.stringify({kind:"restricted_nfl_official_pregame_status_v1",rows:[],missingIsActive:false,lineupsConfirmed:false,sources:[{url:"https://www.nfl.com/news/nfl-week-13-injury-report-2026-season",sha256:"a".repeat(64),capturedAt:later}]})),digest=sha(b),key="morning/nfl-official-availability-v1/"+date+"/repair/";
+ store.objects.set(key+digest+".json",b);store.objects.set(key+"receipt.json",Buffer.from(JSON.stringify({kind:"nfl_official_availability_archive_receipt_v1",sha256:digest,readbackAt:later})));
+ assert.equal((await readStatuses(store,{sport:"NFL",date,observedAt:opened})).length,0);
+ assert.equal((await readStatuses(store,{sport:"NFL",date,observedAt:later})).length,1);
+});

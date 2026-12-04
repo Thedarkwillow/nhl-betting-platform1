@@ -107,6 +107,8 @@ const identityKey=(sport,x,team=false)=>{
  if(ESP.has(sport)&&!team)return x.normalize("NFC").toLowerCase();
  return x.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 };
+// Explicit league-code aliases only; never infer a team from player history or change the clock.
+const teamIdentityKey=(sport,x)=>{const n=identityKey(sport,x,true);return ({NFL:{jac:"jax",la:"lar",wsh:"was",az:"ari"},NBA:{ny:"nyk",gs:"gsw",no:"nop",sa:"sas",utah:"uta"}})[sport]?.[n]??n;};
 const jersey=x=>/^(?:0|00|[1-9][0-9]?)$/.test(String(x))?String(x):null;
 const position=(sport,x)=>{
  const n=identityKey(sport,x,true);
@@ -144,7 +146,7 @@ function identityIndex(inputs,at){
     !Array.isArray(ev.roster)||ev.roster.length>250||!(time(ev.observedAt)<=at&&at<time(ev.startAt)))continue;
   rosterRows+=ev.roster.length;
   if(rosterRows>70000)throw Error("Too many research roster rows.");
-  const bt=t=>id(t?.code)&&[t.code,...list(t.aliases)].slice(0,16).map(x=>identityKey(ev.sport,x,true)).filter(Boolean);
+  const bt=t=>id(t?.code)&&[t.code,...list(t.aliases)].slice(0,16).map(x=>teamIdentityKey(ev.sport,x)).filter(Boolean);
   const [a,b]=ev.teams.map(bt);
   if(!a?.length||!b?.length||a.some(x=>b.includes(x)))continue;
   const roster=new Map();
@@ -162,7 +164,7 @@ function resolveIdentity(o,index){
  if(!id(o?.player)||!id(o.team)||!id(o.opponent)||
    !Number.isFinite(time(o.startAt))||!Number.isFinite(time(o.observedAt)))
   return {status:"identity_offer_context_missing"};
- const t=identityKey(o.sport,o.team,true),v=identityKey(o.sport,o.opponent,true), seen=time(o.observedAt);
+ const t=teamIdentityKey(o.sport,o.team),v=teamIdentityKey(o.sport,o.opponent), seen=time(o.observedAt);
  const events=list(index.get(o.sport)).filter(({ev,a,b})=>
    time(ev.observedAt)<=seen&&seen-time(ev.observedAt)<=36*3600000&&
    time(ev.startAt)===time(o.startAt)&&((a.includes(t)&&b.includes(v))||(a.includes(v)&&b.includes(t))));

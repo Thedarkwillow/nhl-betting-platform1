@@ -5,8 +5,9 @@ const dt=Date.parse;
 function nbaCrosswalk(rows,events,at){
  const accepted=rows.filter(r=>r?.game?.season===2026&&Number.isSafeInteger(r.game.id)&&r.game.id>0&&Number.isFinite(dt(r.game.datetime))&&dt(r.game.datetime)>dt(at)&&dt(r.knownAt)<=dt(at)&&r.game.postponed===false&&r.game.status_state!=="final");
  const native=events.filter(e=>e.sport==="NBA"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)&&e.teams?.length===2);
- const out={futureProviderGames:accepted.length,exactScheduleMatches:0,unmatched:0,ambiguous:0};
+ const out={futureProviderGames:accepted.length,withinIdentityWindow:0,outsideIdentityWindow:0,exactScheduleMatches:0,unmatched:0,ambiguous:0};
  for(const {game:g} of accepted){
+  if(dt(g.datetime)>dt(at)+36*3600000){out.outsideIdentityWindow++;continue;}out.withinIdentityWindow++;
   const matches=native.filter(e=>dt(e.startAt)===dt(g.datetime)&&e.teams.some(t=>t.homeAway==="home"&&t.code===g.home_team?.abbreviation)&&e.teams.some(t=>t.homeAway==="away"&&t.code===g.visitor_team?.abbreviation));
   if(new Set(matches.map(e=>e.eventId)).size!==1){out[matches.length?"ambiguous":"unmatched"]++;continue;}
   out.exactScheduleMatches++;

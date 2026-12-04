@@ -14,7 +14,9 @@ function current(events,at){
   const k=JSON.stringify([e.sport,e.eventId]),old=m.get(k),scope=x=>JSON.stringify([dt(x.startAt),x.teams.find(t=>t.homeAway==="home").code,x.teams.find(t=>t.homeAway==="away").code]);
   if(old&&scope(old)!==scope(e)){bad.add(k);continue;}
   const roster=uniqueRoster(e.roster.filter(p=>e.teams.some(t=>t.code===p.team)));
-  if(roster.length&&(!old||dt(e.observedAt)>dt(old.observedAt)))m.set(k,{...e,roster});
+  // ESPN uses YYYY-MM-DDTHH:mmZ in schedule responses. The browser identity matcher
+  // requires seconds. Normalize the verified UTC instant without shifting it.
+  if(roster.length&&(!old||dt(e.observedAt)>dt(old.observedAt)))m.set(k,{...e,startAt:new Date(dt(e.startAt)).toISOString(),roster});
  }
  return [...m].filter(([k])=>!bad.has(k)).map(([,e])=>e);
 }

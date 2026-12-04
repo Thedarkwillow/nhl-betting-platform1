@@ -53,3 +53,14 @@ test("one bounded repair receipt can supplement an incomplete earlier slot witho
  await refresh(mem,{clock:()=>clock,discover,slot:"repair"});await refresh(mem,{clock:()=>clock,discover,slot:"repair"});
  a.equal(calls,2);a.equal((await read(mem,later)).digests.length,2);a.equal((await read(mem,later)).events[0].observedAt,later);
 });
+
+test("verified ESPN minute-resolution UTC event becomes canonical exact instant before original roster matching",async()=>{
+ const {asOfIdentity}=require("../scripts/current-independent-identity.cjs"),{rosterJoin}=require("../scripts/morning-board-identity-join.cjs");
+ const minute=e.startAt.replace(":00Z","Z");a.equal(Date.parse(minute),Date.parse(startAt));
+ const raw={...e,startAt:minute};const got=await asOfIdentity({},at,{local:()=>[],readPacket:async()=>({events:[raw],digests:["a".repeat(64)]})});
+ a.equal(got.events[0].startAt,new Date(Date.parse(startAt)).toISOString());
+ const o={offerId:"original",providerPlayerId:"provider",providerEventId:"provider-game",identity:{sport:"NFL",player:p.name,team:"LAR",opponent:"KC",position:"RB",startAt,observedAt:at}};
+ a.equal(rosterJoin("NFL",[o],got.events,at).matchedRows,1);
+ a.equal(rosterJoin("NFL",[{...o,identity:{...o.identity,startAt:"2026-12-04T01:16:00Z"}}],got.events,at).matchedRows,0);
+ a.equal(raw.startAt,minute);
+});

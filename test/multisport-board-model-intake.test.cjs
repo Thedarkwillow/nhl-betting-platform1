@@ -23,3 +23,11 @@ test("only owner-authorized partner derived fields pass, historical estimates ca
  a.throws(()=>validate({...d,rows:[{...rows[0],calibrated:true}]},Date.parse(at)));
  a.throws(()=>validate({...d,rows:[{...rows[0],offerId:"leak"}]},Date.parse(at)));
 });
+
+test("same-day manual report preserves exact run IDs for later archive-only replays",()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{previousManualRuns}=require("../scripts/multisport-board-model-intake.cjs");
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"manual-run-index-"));try{
+  const file=path.join(dir,"report.json");fs.writeFileSync(file,JSON.stringify({kind:"public_multisport_board_model_research_v1",generatedAt:at,results:[{lane:"manual",observedAt:obs,sourceRun:"123"},{lane:"manual",observedAt:obs,sourceRun:"123"},{lane:"manual",observedAt:obs,sourceRun:"invalid"}]}));
+  a.deepEqual(previousManualRuns(file,at),["123"]);a.deepEqual(previousManualRuns(file,"2026-12-05T22:00:00Z"),[]);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});

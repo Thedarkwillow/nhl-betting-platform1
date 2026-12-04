@@ -1,7 +1,7 @@
 {
   "kind": "public_multisport_board_model_research_v1",
-  "generatedAt": "2026-12-04T02:13:38.393Z",
-  "revision": "91c669a9c35efde3c509c8694586ea58fba3bec0",
+  "generatedAt": "2026-12-04T02:26:51.171Z",
+  "revision": "37822ff110d22615c48815bad811fd453c58c317",
   "results": [
     {
       "platform": "PrizePicks",
@@ -59,7 +59,7 @@
         "unknown": 343,
         "positiveParticipation": 0
       },
-      "packetDigest": "5276ac2fbaaccf0f58e2fea0f9ccd92c1315bd996c55220a622c665c3a93816f"
+      "packetDigest": "5b32ca0e5198edcb66866da84cc53d06a536458c1f075c68a81c916213171112"
     },
     {
       "platform": "PrizePicks",
@@ -102,21 +102,41 @@
         "archiveStatus": "verified",
         "join": {
           "identity_event_not_matched": 3392
+        },
+        "eventClocks": {
+          "exactPairAndClock": 2846,
+          "recognizedAliasExactClock": 541,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 5,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 0,
+          "invalidClock": 0
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:13:38.393Z",
+        "checkedAt": "2026-12-04T02:26:51.171Z",
         "events": 13,
         "eligible": 3039,
         "matched": 0,
         "counts": {
           "identity_event_not_matched": 3039
         },
+        "eventClocks": {
+          "exactPairAndClock": 2846,
+          "recognizedAliasExactClock": 188,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 5,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 0,
+          "invalidClock": 0
+        },
         "originalClockUnchanged": true,
         "prospectiveFreeze": false
       },
       "excluded": {},
-      "packetDigest": "17770c896b5a3484581eb7a2bffa882930ab3938352ad988a861bb5566bbf575"
+      "packetDigest": "37038c71700b83263d7fc91373cd08b96d1b2c3bf441cbbfa1e7c660f0d781bf"
     },
     {
       "platform": "PrizePicks",
@@ -158,21 +178,41 @@
         "archiveStatus": "verified",
         "join": {
           "identity_event_not_matched": 701
+        },
+        "eventClocks": {
+          "exactPairAndClock": 701,
+          "recognizedAliasExactClock": 0,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 0,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 0,
+          "invalidClock": 0
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:13:38.393Z",
+        "checkedAt": "2026-12-04T02:26:51.171Z",
         "events": 13,
         "eligible": 636,
         "matched": 0,
         "counts": {
           "identity_event_not_matched": 636
         },
+        "eventClocks": {
+          "exactPairAndClock": 636,
+          "recognizedAliasExactClock": 0,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 0,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 0,
+          "invalidClock": 0
+        },
         "originalClockUnchanged": true,
         "prospectiveFreeze": false
       },
       "excluded": {},
-      "packetDigest": "fab7815b316027f67a61b79892d2cf685cadbdc8f5995dc0155277e3e7cb3457"
+      "packetDigest": "1f5229a149b07047e98855f6f656b1cd1ef50f540b55d4469b61288cccd12200"
     },
     {
       "platform": "Underdog",
@@ -209,21 +249,41 @@
         "archiveStatus": "verified",
         "join": {
           "identity_event_not_matched": 306
+        },
+        "eventClocks": {
+          "exactPairAndClock": 0,
+          "recognizedAliasExactClock": 0,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 0,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 306,
+          "invalidClock": 0
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:13:38.393Z",
+        "checkedAt": "2026-12-04T02:26:51.171Z",
         "events": 1,
         "eligible": 90,
         "matched": 0,
         "counts": {
           "identity_event_not_matched": 90
         },
+        "eventClocks": {
+          "exactPairAndClock": 90,
+          "recognizedAliasExactClock": 0,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 0,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 0,
+          "invalidClock": 0
+        },
         "originalClockUnchanged": true,
         "prospectiveFreeze": false
       },
       "excluded": {},
-      "packetDigest": "88578f8aab87a9d2399e055a0acfce50f9ec252b9ce02fcf7f25c937af57c7a4"
+      "packetDigest": "c0f81d76e23a1a58679f82a34548698885232f047e19de4450a9857a0b886ad4"
     },
     {
       "platform": "Underdog",
@@ -275,7 +335,7 @@
         "unknown": 84,
         "positiveParticipation": 0
       },
-      "packetDigest": "a8a4c68e5053b4b486eb4e45ce72bf3a2b7ae7051e3fa1f7773fd38f2d75bac8"
+      "packetDigest": "19212f9402f3bfaaaf287b32fa8f8705d82cf12361dfa1426d57f952b1b2a81e"
     },
     {
       "platform": "Underdog",
@@ -307,7 +367,7 @@
       "bindingStatus": "missing_independent_binding_manifest",
       "historyStatus": "no_authorized_final_batches",
       "reviewedMapObservations": 0,
-      "packetDigest": "48d4f64f8ff2169d02847362fdc6f7072f07d21f5eb82f856ecfb1d372f363a1"
+      "packetDigest": "4be37f099f27262c8782dcc47fd8e4dd9a37d4df11cf7b10b21424a6b451f170"
     },
     {
       "platform": "Underdog",
@@ -338,7 +398,7 @@
       "bindingStatus": "missing_independent_binding_manifest",
       "historyStatus": "no_authorized_final_batches",
       "reviewedMapObservations": 0,
-      "packetDigest": "c1bf9d019b97d8d6f2051c09757c2b2fa7ce267710eeb02c94c928470262ab69"
+      "packetDigest": "a74159ff2678a62669b9a1c5ab640c09ba2371c79a418132cdd49476b7f58099"
     },
     {
       "platform": "Underdog",
@@ -369,7 +429,7 @@
       "bindingStatus": "missing_independent_binding_manifest",
       "historyStatus": "no_authorized_final_batches",
       "reviewedMapObservations": 0,
-      "packetDigest": "55068ff0bf13a36c3520614e95e34ca3dcc1812b0467dfe2f06b50d573e97ffa"
+      "packetDigest": "d95ed1086f89bfd2ff8cb20d2aeab01da62a8df1e2cba34f78787f0605206c39"
     },
     {
       "platform": "PrizePicks",
@@ -427,7 +487,7 @@
         "unknown": 587,
         "positiveParticipation": 0
       },
-      "packetDigest": "2fd1d59145a01f52bec43998ed7bba346a7024801aab09592928d8c46a97ffb0"
+      "packetDigest": "ede2b473ec47876a6420032b0bd6e342dd2b9db530b85b4a1e02e97d25cfc578"
     },
     {
       "platform": "PrizePicks",
@@ -470,21 +530,41 @@
         "archiveStatus": "verified",
         "join": {
           "identity_event_not_matched": 3592
+        },
+        "eventClocks": {
+          "exactPairAndClock": 3017,
+          "recognizedAliasExactClock": 571,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 4,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 0,
+          "invalidClock": 0
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:13:38.393Z",
+        "checkedAt": "2026-12-04T02:26:51.171Z",
         "events": 13,
         "eligible": 3240,
         "matched": 0,
         "counts": {
           "identity_event_not_matched": 3240
         },
+        "eventClocks": {
+          "exactPairAndClock": 3017,
+          "recognizedAliasExactClock": 219,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 4,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 0,
+          "invalidClock": 0
+        },
         "originalClockUnchanged": true,
         "prospectiveFreeze": false
       },
       "excluded": {},
-      "packetDigest": "ebe6944e20ac67439097b7460cb854d4ffea94e9d3273c246342e37388e36a8c"
+      "packetDigest": "52b3c93111f7bd2871bbd1d6f2d344072472cded7153955dcea84f256de2f32a"
     },
     {
       "platform": "PrizePicks",
@@ -526,21 +606,41 @@
         "archiveStatus": "verified",
         "join": {
           "identity_event_not_matched": 717
+        },
+        "eventClocks": {
+          "exactPairAndClock": 717,
+          "recognizedAliasExactClock": 0,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 0,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 0,
+          "invalidClock": 0
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:13:38.393Z",
+        "checkedAt": "2026-12-04T02:26:51.171Z",
         "events": 13,
         "eligible": 652,
         "matched": 0,
         "counts": {
           "identity_event_not_matched": 652
         },
+        "eventClocks": {
+          "exactPairAndClock": 652,
+          "recognizedAliasExactClock": 0,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 0,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 0,
+          "invalidClock": 0
+        },
         "originalClockUnchanged": true,
         "prospectiveFreeze": false
       },
       "excluded": {},
-      "packetDigest": "9322b8384e940480b8db1867719bdcc9a0e39359b77ee8f4a978cac250ef53a9"
+      "packetDigest": "d077f26d055cb4584cb25499f4e7cb5170019ef00cf025c8c2c7df5a06136607"
     },
     {
       "platform": "Underdog",
@@ -577,21 +677,41 @@
         "archiveStatus": "verified",
         "join": {
           "identity_event_not_matched": 400
+        },
+        "eventClocks": {
+          "exactPairAndClock": 204,
+          "recognizedAliasExactClock": 0,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 0,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 196,
+          "invalidClock": 0
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:13:38.393Z",
+        "checkedAt": "2026-12-04T02:26:51.171Z",
         "events": 1,
         "eligible": 185,
         "matched": 0,
         "counts": {
           "identity_event_not_matched": 185
         },
+        "eventClocks": {
+          "exactPairAndClock": 91,
+          "recognizedAliasExactClock": 0,
+          "samePairWithin30Minutes": 0,
+          "samePairWithinOneDay": 0,
+          "samePairOtherClock": 0,
+          "ambiguousPair": 0,
+          "noTeamPair": 94,
+          "invalidClock": 0
+        },
         "originalClockUnchanged": true,
         "prospectiveFreeze": false
       },
       "excluded": {},
-      "packetDigest": "5c41a712192f0fc45ffa7acbb1f23d0249ea6bbac1361c70aa3bfc5c1138be84"
+      "packetDigest": "e1d247eb14628f84ce6a17bb3ffd49d4b930a34cd482370963ce9e6917c50e00"
     },
     {
       "platform": "Underdog",
@@ -644,7 +764,7 @@
         "unknown": 86,
         "positiveParticipation": 0
       },
-      "packetDigest": "94ecc465125e4c3a646d6b7d51f3d37c2159ff23bd46998284cc7d85d23f6739"
+      "packetDigest": "ec716324554470ad77b46b0cf554ed22c71a3db87157708a72a1c54c1ecef7ab"
     },
     {
       "platform": "Underdog",
@@ -676,7 +796,7 @@
       "bindingStatus": "missing_independent_binding_manifest",
       "historyStatus": "no_authorized_final_batches",
       "reviewedMapObservations": 0,
-      "packetDigest": "a016275bd526cf4c15d8ae12849394f35ebc36071c6f64fe2a1989f117580a1a"
+      "packetDigest": "932552f2c18ed49ee3d183e1b8c4254d1d2faa10f727a1ad48e65a31b0ea0f53"
     },
     {
       "platform": "Underdog",
@@ -707,7 +827,7 @@
       "bindingStatus": "missing_independent_binding_manifest",
       "historyStatus": "no_authorized_final_batches",
       "reviewedMapObservations": 0,
-      "packetDigest": "9d9334c1e48a5cfd56537b3c4605750c754609b3bc8171a8ee35b9a7e4732e74"
+      "packetDigest": "2eae86722cf9e4780dc368911f4f39f5fe7e0ba66488fad1c1ca48db1d0f2e91"
     }
   ],
   "coverage": [

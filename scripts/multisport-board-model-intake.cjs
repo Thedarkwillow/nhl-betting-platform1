@@ -103,11 +103,32 @@ function namedPartnerRows(x,rows,source,at){
  });
 }
 // Later independent pregame identity can diagnose an archived mismatch, never change its original forecast clock.
+// This diagnostic never substitutes a different kickoff or changes a native offer.
+function eventClockDiagnostics(source,sport,events,at){
+ const norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+ const aliases={NFL:{jac:"jax",la:"lar",wsh:"was",az:"ari"},NBA:{ny:"nyk",gs:"gsw",no:"nop",sa:"sas",utah:"uta"}};
+ const canon=x=>aliases[sport]?.[norm(x)]??norm(x);
+ const out={exactPairAndClock:0,recognizedAliasExactClock:0,samePairWithin30Minutes:0,samePairWithinOneDay:0,samePairOtherClock:0,ambiguousPair:0,noTeamPair:0,invalidClock:0};
+ for(const o of source){
+  const q=o.identity;if(!q)continue;
+  const valid=events.filter(e=>e.sport===sport&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)&&e.teams?.length===2);
+  if(!Number.isFinite(dt(q.startAt))){out.invalidClock++;continue;}
+  const pair=(e,n)=>{const [a,b]=e.teams.map(t=>[t.code,...(t.aliases??[])].map(n));const h=n(q.team),v=n(q.opponent);return !!h&&!!v&&h!==v&&((a.includes(h)&&b.includes(v))||(b.includes(h)&&a.includes(v)));};
+  const candidates=valid.filter(e=>pair(e,canon));
+  const exact=candidates.filter(e=>dt(e.startAt)===dt(q.startAt)),ids=new Set(exact.map(e=>e.eventId));
+  if(ids.size>1){out.ambiguousPair++;continue;}
+  if(ids.size===1){if(exact.some(e=>pair(e,norm)))out.exactPairAndClock++;else out.recognizedAliasExactClock++;continue;}
+  if(!candidates.length){out.noTeamPair++;continue;}
+  const nearest=Math.min(...candidates.map(e=>Math.abs(dt(e.startAt)-dt(q.startAt))));
+  if(nearest<=30*60000)out.samePairWithin30Minutes++;else if(nearest<=86400000)out.samePairWithinOneDay++;else out.samePairOtherClock++;
+ }
+ return out;
+}
 function laterIdentityDiagnostics(source,sport,events,observedAt,at){
  const later=events.filter(e=>e.sport===sport&&dt(e.observedAt)>dt(observedAt)&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000);
  const offers=source.filter(o=>o.identity&&dt(o.identity.startAt)>dt(at)+900000).map(o=>({...o,identity:{...o.identity,observedAt:at}}));
  const j=rosterJoin(sport,offers,later,at);
- return {checkedAt:at,events:later.length,eligible:j.sourceRows,matched:j.matchedRows,counts:j.counts,originalClockUnchanged:true,prospectiveFreeze:false};
+ return {checkedAt:at,events:later.length,eligible:j.sourceRows,matched:j.matchedRows,counts:j.counts,eventClocks:eventClockDiagnostics(offers,sport,later,at),originalClockUnchanged:true,prospectiveFreeze:false};
 }
 async function evaluate(a,x,at,revision,deps={}){
  const {platform,sport,r,d}=x,obs=r.observedAt;
@@ -119,6 +140,7 @@ async function evaluate(a,x,at,revision,deps={}){
   const ctx=await (deps.identities??asOfIdentity)(a,obs);
   const matched=exactOffers(source,sport,ctx.events,obs,platform);
   result.identityDiagnostics={events:ctx.events.filter(e=>e.sport===sport).length,localStatus:ctx.diagnostics?.localStatus??"unknown",archiveStatus:ctx.diagnostics?.archiveStatus??"unknown",join:rosterJoin(sport,source.filter(o=>o.identity),ctx.events,obs).counts};
+  if(["NBA","NFL"].includes(sport))result.identityDiagnostics.eventClocks=eventClockDiagnostics(source,sport,ctx.events,obs);
   if(["NBA","NFL"].includes(sport)&&dt(at)>dt(obs)){
    try{const latest=await (deps.identities??asOfIdentity)(a,at);result.laterIdentityDiagnostics=laterIdentityDiagnostics(source,sport,latest.events.filter(e=>Array.isArray(e.identityProofs)&&new Set(e.identityProofs).size>=2&&e.identityProofs.every(hash)),obs,at);}catch{}
   }
@@ -212,4 +234,4 @@ if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INT
  fs.writeFileSync(process.argv[2],JSON.stringify(r,null,2)+"\n");
  console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,paidRequests:0,rawRowsPublished:0}));
 }).catch(()=>{console.error("Multisport archive intake failed closed");process.exitCode=1;});
-module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics};
+module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics,eventClockDiagnostics};

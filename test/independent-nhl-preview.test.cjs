@@ -24,3 +24,11 @@ test("projected players are not accepted without complete unique roster and offi
  const d=await decode({...x,roster:x.roster.filter(p=>p.playerId!==1000)});a.equal(d.projectedRoles.length,20);
  await a.rejects(decode({...x,html:html.replace("2026-12-02T00:00:00Z","2026-12-03T00:00:00Z")}),/preview_scope_unverified/);
 });
+
+test("bounded repair preview can refresh an expired manual archive without overwriting it",async()=>{
+ const m=new Map(),mem={read:async k=>m.get(k)??null,putIfAbsent:async(k,v)=>!m.has(k)&&!!m.set(k,v)};
+ const options={now:()=>at,events:()=>[e],sourceRead:async()=>Buffer.from(html)};
+ await run(mem,options);const original=[...m.entries()].find(([k])=>k.includes("/manual/receipt.json"));
+ const q=await run(mem,{...options,slot:"repair"});a.equal(q.status,"nhl_preview_readback_verified");a.equal((await read(mem,at)).length,2);a.equal(m.get(original[0]),original[1]);
+ a.equal((await run(mem,{...options,slot:"repair"})).status,"already_archived");
+});

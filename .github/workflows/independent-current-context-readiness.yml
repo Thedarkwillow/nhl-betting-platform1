@@ -1,10 +1,10 @@
 name: Independent traditional context readiness
 on:
   pull_request:
-    paths: ['scripts/collect-independent-nba-position.cjs','test/collect-independent-nba-position.test.cjs','scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs','scripts/current-independent-identity.cjs','scripts/odds-dfs-independent-identity.cjs','test/current-independent-identity.test.cjs','scripts/independent-current-context-readiness.cjs','test/independent-current-context-readiness.test.cjs','.github/workflows/independent-current-context-readiness.yml']
+    paths: ['scripts/collect-independent-nhl-preview.cjs','test/independent-nhl-preview.test.cjs','scripts/independent-current-context-readiness.cjs','scripts/collect-independent-nba-position.cjs','test/collect-independent-nba-position.test.cjs','scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs','scripts/current-independent-identity.cjs','scripts/odds-dfs-independent-identity.cjs','test/current-independent-identity.test.cjs','scripts/independent-current-context-readiness.cjs','test/independent-current-context-readiness.test.cjs','.github/workflows/independent-current-context-readiness.yml']
   push:
     branches: [main]
-    paths: ['scripts/current-independent-identity.cjs','scripts/build-current-prop-identity-context.cjs','test/current-independent-identity.test.cjs','scripts/collect-independent-nba-position.cjs','test/collect-independent-nba-position.test.cjs','.github/workflows/independent-current-context-readiness.yml','scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs']
+    paths: ['scripts/collect-independent-nhl-preview.cjs','test/independent-nhl-preview.test.cjs','scripts/independent-current-context-readiness.cjs','scripts/current-independent-identity.cjs','scripts/build-current-prop-identity-context.cjs','test/current-independent-identity.test.cjs','scripts/collect-independent-nba-position.cjs','test/collect-independent-nba-position.test.cjs','.github/workflows/independent-current-context-readiness.yml','scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs']
   workflow_dispatch:
   schedule:
     - cron: '20 4 * * *'

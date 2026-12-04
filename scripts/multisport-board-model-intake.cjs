@@ -167,7 +167,7 @@ async function oddsEvidence(a,date,at,runs){
    out.push({source:"The Odds API",sport:"NBA",lane:scheduled?"scheduled":"manual",sourceRun:claim.runId,observedAt:ev.map(e=>e.observedAt).sort().at(-1),archiveEvents:ev.length,
     sourceRows:integrated.events.reduce((n,e)=>n+(e.sourceRows??0),0),matchedEvents:integrated.events.filter(e=>e.eventMatched===true).length,
     modelRows:integrated.researchRows,originalPlatformVerified:false,modelApproved:false,calibrated:false});
-  }catch{out.push({source:"The Odds API",sport:"NBA",lane,status:"source_or_model_receipt_unverified"});}
+  }catch{out.push({source:"The Odds API",sport:"NBA",lane:lane==="odds-dfs-scheduled"?"scheduled":"manual",status:"source_or_model_receipt_unverified"});}
  }
  return out;
 }

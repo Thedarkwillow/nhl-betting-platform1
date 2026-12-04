@@ -41,3 +41,8 @@ test("secondary Odds API research persists its manual run and cannot leak or pro
   const file=path.join(dir,"report.json");fs.writeFileSync(file,JSON.stringify(d));a.deepEqual(previousManualRuns(file,at),["456"]);a.deepEqual(previousManualRuns(file,"2026-12-05T22:00:00Z"),[]);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test("unreadable scheduled and manual Odds receipts remain valid counts-only failure reports",async()=>{
+ const d=await run({read:async()=>{throw Error("unreadable");}}, {at,revision:rev,load:async()=>[],priorRuns:["456"]});
+ a.equal(d.oddsResearch.length,4);a.equal(d.oddsResearch.filter(x=>x.lane==="manual").length,2);a.ok(d.oddsResearch.every(x=>x.status==="source_or_model_receipt_unverified"));validate(d,Date.parse(at));
+});

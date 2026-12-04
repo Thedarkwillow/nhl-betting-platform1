@@ -1,14 +1,14 @@
 {
   "kind": "public_original_daily_grade_v1",
   "slateDate": "2026-12-03",
-  "generatedAt": "2026-12-04T22:05:58.783Z",
+  "generatedAt": "2026-12-04T23:34:02.736Z",
   "nhl": {
     "status": "official_final_slate_graded",
     "scheduledGames": 12,
     "finalGames": 12,
     "officialPlayerRows": 480,
-    "statsFetchedAt": "2026-12-04T19:00:52.556Z",
-    "ledgerBuiltAt": "2026-12-04T19:04:31.656Z",
+    "statsFetchedAt": "2026-12-04T23:21:42.024Z",
+    "ledgerBuiltAt": "2026-12-04T23:24:23.880Z",
     "all": {
       "registered": 541,
       "correct": 315,
@@ -17,21 +17,21 @@
       "pending": 10,
       "decided": 531,
       "hitRate": 0.5932203389830508,
-      "alwaysHigher": 0.5536723163841808,
-      "alwaysLower": 0.4463276836158192,
+      "alwaysHigher": 0.5499058380414312,
+      "alwaysLower": 0.4500941619585687,
       "distinctGradedGames": 12
     },
     "byTier": {
       "Standard": {
         "registered": 157,
-        "correct": 87,
-        "incorrect": 68,
+        "correct": 88,
+        "incorrect": 67,
         "push": 0,
         "pending": 2,
         "decided": 155,
-        "hitRate": 0.5612903225806452,
-        "alwaysHigher": 0.4258064516129032,
-        "alwaysLower": 0.5741935483870968,
+        "hitRate": 0.567741935483871,
+        "alwaysHigher": 0.41935483870967744,
+        "alwaysLower": 0.5806451612903226,
         "distinctGradedGames": 12
       },
       "Goblin": {
@@ -48,14 +48,14 @@
       },
       "Demon": {
         "registered": 80,
-        "correct": 31,
-        "incorrect": 47,
+        "correct": 30,
+        "incorrect": 48,
         "push": 0,
         "pending": 2,
         "decided": 78,
-        "hitRate": 0.3974358974358974,
-        "alwaysHigher": 0.3974358974358974,
-        "alwaysLower": 0.6025641025641025,
+        "hitRate": 0.38461538461538464,
+        "alwaysHigher": 0.38461538461538464,
+        "alwaysLower": 0.6153846153846154,
         "distinctGradedGames": 12
       }
     },
@@ -98,14 +98,14 @@
       },
       "shotsOnGoal": {
         "registered": 64,
-        "correct": 37,
-        "incorrect": 25,
+        "correct": 38,
+        "incorrect": 24,
         "push": 0,
         "pending": 2,
         "decided": 62,
-        "hitRate": 0.5967741935483871,
-        "alwaysHigher": 0.5,
-        "alwaysLower": 0.5,
+        "hitRate": 0.6129032258064516,
+        "alwaysHigher": 0.4838709677419355,
+        "alwaysLower": 0.5161290322580645,
         "distinctGradedGames": 12
       }
     },
@@ -166,9 +166,13 @@
     "originalIdsReconciled": true,
     "sourceReportGeneratedAt": "2026-12-04T19:55:39.519Z",
     "appearanceReconciliation": {
-      "status": "awaiting_exact_id_evidence",
-      "sourceGradeReconciled": false,
+      "status": "identity_diagnostic_archived",
+      "sourceGradeReconciled": true,
       "originalUnresolved": 0,
+      "distinctThresholds": 0,
+      "distinctPlayerGames": 0,
+      "genericReasonCounts": {},
+      "otherUnclassifiedCount": 0,
       "gradeChanged": 0,
       "platformVoidsAuthenticated": false
     }

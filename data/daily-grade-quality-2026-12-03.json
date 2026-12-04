@@ -1,8 +1,8 @@
 {
   "kind": "public_daily_six_quality_gates_v1",
   "slateDate": "2026-12-03",
-  "sourceGeneratedAt": "2026-12-04T22:05:58.783Z",
-  "generatedAt": "2026-12-04T22:05:58.871Z",
+  "sourceGeneratedAt": "2026-12-04T23:34:02.736Z",
+  "generatedAt": "2026-12-04T23:34:02.854Z",
   "tracks": [
     {
       "id": "nhl_points",
@@ -23,11 +23,11 @@
       "status": "underperformed_same_line_baseline",
       "observed": {
         "decided": 155,
-        "wins": 87,
-        "losses": 68,
-        "observedHitRate": 0.5612903225806452,
-        "alwaysHigherSameLine": 0.4258064516129032,
-        "alwaysLowerSameLine": 0.5741935483870968
+        "wins": 88,
+        "losses": 67,
+        "observedHitRate": 0.567741935483871,
+        "alwaysHigherSameLine": 0.41935483870967744,
+        "alwaysLowerSameLine": 0.5806451612903226
       },
       "modelPromotionApproved": false,
       "remedy": "Require positive paired future game/slate-cluster bounds versus BOTH directional baselines before promotion"

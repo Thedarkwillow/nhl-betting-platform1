@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_research_progress_counts_v1",
-  "generatedAt": "2026-12-04T22:05:58.914Z",
+  "generatedAt": "2026-12-04T23:34:02.919Z",
   "sourceReportAt": "2026-11-25T10:01:27.262Z",
   "periodHistory": {
     "accountedDays": 261,
@@ -91,13 +91,13 @@
   },
   "selectiveAccuracy": {
     "kind": "public_selective_accuracy_first_git_counts_v1",
-    "nhlReportAt": "2026-12-04T22:04:48.457Z",
+    "nhlReportAt": "2026-12-04T22:15:08.684Z",
     "nflReportAt": "2026-12-04T19:56:45.735Z",
     "nhl": {
-      "registered": 932,
-      "eligible": 226,
-      "abstained": 706,
-      "pending": 19,
+      "registered": 952,
+      "eligible": 230,
+      "abstained": 722,
+      "pending": 23,
       "decided": 207
     },
     "nfl": {
@@ -115,7 +115,7 @@
   },
   "modelIdeas": {
     "kind": "public_open_model_research_coverage_v1",
-    "sourceReportAt": "2026-12-04T22:04:49.188Z",
+    "sourceReportAt": "2026-12-04T22:15:09.332Z",
     "nhl": {
       "fullRosterAuditAvailable": true,
       "completeOfficialGames": 1731,
@@ -147,54 +147,54 @@
   },
   "goblinFuture": {
     "kind": "public_goblin_independent_future_research_counts_v1",
-    "sourceReportAt": "2026-12-04T22:01:43.113Z",
+    "sourceReportAt": "2026-12-04T22:16:33.495Z",
     "nhl": {
-      "sourceEligible": false,
+      "sourceEligible": true,
       "examined": 0,
       "newCandidates": 0,
       "newAbstentions": 0,
-      "archivedFirstGit": 2951,
+      "archivedFirstGit": 3045,
       "duplicatesQuarantined": 108,
-      "selectivePolicyRequiresNewSource": true,
+      "selectivePolicyRequiresNewSource": false,
       "postPolicyScreening": {
         "kind": "public_goblin_post_policy_screening_counts_v1",
-        "screened": 2716,
-        "selected": 1369,
-        "abstained": 1347,
+        "screened": 2810,
+        "selected": 1419,
+        "abstained": 1391,
         "lateOrUnverified": 0,
         "unknownStatus": 0,
         "byMarket": {
           "shotsOnGoal": {
-            "screened": 1775,
-            "selected": 1057,
-            "abstained": 718
+            "screened": 1834,
+            "selected": 1095,
+            "abstained": 739
           },
           "blockedShots": {
-            "screened": 212,
-            "selected": 119,
-            "abstained": 93
+            "screened": 222,
+            "selected": 128,
+            "abstained": 94
           },
           "assists": {
-            "screened": 102,
+            "screened": 106,
             "selected": 33,
-            "abstained": 69
+            "abstained": 73
           },
           "points": {
-            "screened": 627,
-            "selected": 160,
-            "abstained": 467
+            "screened": 648,
+            "selected": 163,
+            "abstained": 485
           }
         },
         "abstentionReasons": {
-          "insufficient_verified_prior_ice_time": 31,
-          "high_ice_time_or_recent_usage_uncertainty": 47,
+          "insufficient_verified_prior_ice_time": 32,
+          "high_ice_time_or_recent_usage_uncertainty": 49,
           "recent_lineup_role_or_team_not_stable": 4,
           "opponent_defensive_volume_history_unverified": 0,
           "official_pregame_scratched_or_injured": 3,
           "distribution_direction_missing": 0,
-          "model_direction_not_on_original_offered_side": 296,
-          "insufficient_uncalibrated_directional_separation": 957,
-          "other_model_abstention": 9
+          "model_direction_not_on_original_offered_side": 306,
+          "insufficient_uncalibrated_directional_separation": 985,
+          "other_model_abstention": 12
         },
         "verifiedAccuracy": false,
         "calibrated": false,
@@ -202,15 +202,15 @@
       },
       "pendingOfficialTriage": {
         "kind": "public_nhl_goblin_prospective_pending_triage_v1",
-        "registered": 2951,
-        "abstained": 1347,
+        "registered": 3045,
+        "abstained": 1391,
         "decided": 1539,
         "pushes": 0,
-        "notStarted": 40,
+        "notStarted": 90,
         "startedNoFinalWithinFourHours": 0,
         "fourHoursWithoutOfficialPlayerStat": 25,
         "conflictingOrInvalidFinal": 0,
-        "officialGradingNeeded": 65,
+        "officialGradingNeeded": 115,
         "verifiedWinRate": null,
         "approvedPicks": 0
       },
@@ -286,7 +286,7 @@
         "approvedPicks": 0
       },
       "futureDecided": 1539,
-      "futureRegistered": 2951
+      "futureRegistered": 3045
     },
     "nfl": {
       "supportedOpportunityResearchImplemented": true,
@@ -390,9 +390,9 @@
   },
   "nhlOpponentEvidence": {
     "kind": "public_nhl_official_opponent_coverage_counts_v1",
-    "sourceReportAt": "2026-12-04T13:30:16.957Z",
+    "sourceReportAt": "2026-12-04T22:46:04.073Z",
     "verifiedHistoricalConcessionGames": 153,
-    "verifiedHistoricalAttemptGames": 268,
+    "verifiedHistoricalAttemptGames": 279,
     "byMarket": {
       "shotsOnGoal": {
         "teamsVerified": 29,

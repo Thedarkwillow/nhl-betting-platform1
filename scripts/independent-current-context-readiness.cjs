@@ -44,7 +44,7 @@ async function run(a,{now=clock,recover=true,slot="manual"}={}){
  const start=now(),date=dayClock(dt(start)).date,failures={},recovery={};
  const safe=async (k,f)=>{try{return await f();}catch{failures[k]=(failures[k]??0)+1;return null;}};
  let packet=await safe("current_identity_read",()=>identity.read(a,start));
- if(recover){const fresh=await safe("current_identity_refresh",()=>identity.refresh(a,{clock:now,slot}));if(fresh){recovery.identity={status:fresh.status,requests:fresh.requests,failures:fresh.failures,digests:fresh.digests,paidRequests:0};packet=await safe("current_identity_readback",()=>identity.read(a,now()))??packet;}}
+ if(recover){const fresh=await safe("current_identity_refresh",()=>identity.refresh(a,{clock:now,slot}));if(fresh){recovery.identity={status:fresh.status,requests:fresh.requests,failures:fresh.failures,byStage:fresh.byStage,bySport:fresh.bySport,digests:fresh.digests,paidRequests:0};packet=await safe("current_identity_readback",()=>identity.read(a,now()))??packet;}}
  // Fixed December replay receipt is only a bounded fallback, never the primary source.
  const pinned=await safe("historical_identity_fallback",()=>nhlPreview.pinnedEvents(a,now()));
  const events=identity.current([...(pinned??[]),...(packet?.events??[])],now());
@@ -55,7 +55,7 @@ async function run(a,{now=clock,recover=true,slot="manual"}={}){
   if(missing.some(x=>!x))recovery.team=await safe("team_recovery",()=>team.collect(a));
   if(current().some(e=>e.sport==="NBA")&&!(await safe("shot_read",()=>shot.readPackets(a,start)))?.length)recovery.shot=await safe("shot_recovery",()=>shot.collect(a));
   if(current().some(e=>e.sport==="NBA"))recovery.NBAPosition=await safe("NBA_position_recovery",()=>nbaPosition.collect(a,{clock:now,events:current()}));
-  if(current().some(e=>e.sport==="NHL")&&!(await safe("NHL_preview_read",()=>nhlPreview.read(a,now())))?.length)recovery.NHL=await safe("NHL_preview_recovery",()=>nhlPreview.run(a,{slot:"manual",events:()=>current()}));
+  if(current().some(e=>e.sport==="NHL")&&!(await safe("NHL_preview_read",()=>nhlPreview.read(a,now())))?.length)recovery.NHL=await safe("NHL_preview_recovery",()=>nhlPreview.run(a,{slot:slot==="repair"?"manual":slot,events:()=>current()}));
   for(const [s,fn] of [["NBA",nbaStatus],["NFL",nflStatus]])if(current().some(e=>e.sport===s)&&!(await safe(s+"_status_read",()=>readStatuses(a,{sport:s,date,observedAt:now()})))?.length){
    recovery[s]=await safe(s+"_status_recovery",()=>s==="NFL"?fn(a,{slot:"manual",events:()=>current()}):fn(a,{slot:"manual"}));
   }
@@ -77,5 +77,5 @@ async function run(a,{now=clock,recover=true,slot="manual"}={}){
  }
  return {kind:"independent_current_context_readiness_v1",at,identityDigests:packet?.digests??[],historicalFallbackUsed:events.some(e=>(pinned??[]).some(p=>p.eventId===e.eventId&&p.observedAt===e.observedAt)),sports:result,recovery,failures,syntheticOnly:true,originalOffersVerified:0,prospectiveFreeze:false,modelApproved:false,paidRequests:0,rawRowsPublished:0};
 }
-if(require.main===module)run(archiveFrom(process.env),{slot:process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 4 ")?"early":process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 11 ")?"midday":process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 15 ")?"afternoon":"manual"}).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("Context readiness failed closed");process.exitCode=1;});
+if(require.main===module)run(archiveFrom(process.env),{slot:process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 4 ")?"early":process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 11 ")?"midday":process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 15 ")?"afternoon":process.env.GITHUB_EVENT_NAME==="push"?"repair":"manual"}).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("Context readiness failed closed");process.exitCode=1;});
 module.exports={scopes,run};

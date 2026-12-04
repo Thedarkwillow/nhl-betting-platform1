@@ -190,13 +190,16 @@ async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SH
   ownerApprovedDerivedPartnerPublication:true,externalPredictionFallback:false,researchOnly:true,modelApproved:false,
   originalPlatformVerified:false,calibrated:false,prospectiveFreeze:false,rawRowsPublished:0,paidRequests:0,providerRequests:0,privateRepoUsed:false};
 }
+// Recovery seed for the verified Dec 3 15:48 Pacific manual capture that an older report overwrote.
+// Only a candidate pointer: manualScopes still verifies the actual immutable claim, receipt, digest and clocks.
+function recoveredManualRuns(at){return clockDate(at)==="2026-12-03"?["47230642405"]:[];}
 function previousManualRuns(file,at){
  try{const p=JSON.parse(fs.readFileSync(file,"utf8"));if(p.kind!=="public_multisport_board_model_research_v1"||dt(p.generatedAt)>dt(at)||clockDate(p.generatedAt)!==clockDate(at))return [];
  return [...new Set([...(p.results??[]),...(p.oddsResearch??[])].filter(x=>x.lane==="manual"&&x.observedAt&&Number.isFinite(dt(x.observedAt))&&clockDate(x.observedAt)===clockDate(at)&&/^\d+$/.test(x.sourceRun??"")).sort((a,b)=>dt(b.observedAt)-dt(a.observedAt)).map(x=>String(x.sourceRun)))].slice(0,4);
  }catch{return [];}
 }
-if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null,priorRuns:[...new Set([process.env.INTAKE_ODDS_RUN,...previousManualRuns(process.argv[2],new Date().toISOString())].filter(Boolean))]}).then(r=>{
+if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null,priorRuns:[...new Set([process.env.INTAKE_ODDS_RUN,...recoveredManualRuns(new Date().toISOString()),...previousManualRuns(process.argv[2],new Date().toISOString())].filter(Boolean))]}).then(r=>{
  fs.writeFileSync(process.argv[2],JSON.stringify(r,null,2)+"\n");
  console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,paidRequests:0,rawRowsPublished:0}));
 }).catch(()=>{console.error("Multisport archive intake failed closed");process.exitCode=1;});
-module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence};
+module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns};

@@ -46,3 +46,8 @@ test("unreadable scheduled and manual Odds receipts remain valid counts-only fai
  const d=await run({read:async()=>{throw Error("unreadable");}}, {at,revision:rev,load:async()=>[],priorRuns:["456"]});
  a.equal(d.oddsResearch.length,4);a.equal(d.oddsResearch.filter(x=>x.lane==="manual").length,2);a.ok(d.oddsResearch.every(x=>x.status==="source_or_model_receipt_unverified"));validate(d,Date.parse(at));
 });
+
+test("verified December 3 manual capture can be rediscovered only on its Pacific observation date",()=>{
+ const {recoveredManualRuns}=require("../scripts/multisport-board-model-intake.cjs");
+ a.deepEqual(recoveredManualRuns("2026-12-04T01:00:00Z"),["47230642405"]);a.deepEqual(recoveredManualRuns("2026-12-04T16:00:00Z"),[]);
+});

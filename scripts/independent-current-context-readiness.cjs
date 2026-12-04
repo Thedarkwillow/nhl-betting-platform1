@@ -56,8 +56,11 @@ async function run(a,{now=clock,recover=true,slot="manual"}={}){
   if(current().some(e=>e.sport==="NBA")&&!(await safe("shot_read",()=>shot.readPackets(a,start)))?.length)recovery.shot=await safe("shot_recovery",()=>shot.collect(a));
   if(current().some(e=>e.sport==="NBA"))recovery.NBAPosition=await safe("NBA_position_recovery",()=>nbaPosition.collect(a,{clock:now,events:current()}));
   if(current().some(e=>e.sport==="NHL")&&!(await safe("NHL_preview_read",()=>nhlPreview.read(a,now())))?.length)recovery.NHL=await safe("NHL_preview_recovery",()=>nhlPreview.run(a,{slot,events:()=>current()}));
-  for(const [s,fn] of [["NBA",nbaStatus],["NFL",nflStatus]])if(current().some(e=>e.sport===s)&&!(await safe(s+"_status_read",()=>readStatuses(a,{sport:s,date,observedAt:now()})))?.length){
-   recovery[s]=await safe(s+"_status_recovery",()=>s==="NFL"?fn(a,{slot:"manual",events:()=>current()}):fn(a,{slot:"manual"}));
+  for(const [s,fn] of [["NBA",nbaStatus],["NFL",nflStatus]])if(current().some(e=>e.sport===s)){
+   const existing=await safe(s+"_status_read",()=>readStatuses(a,{sport:s,date,observedAt:now()}));
+   // A receipt from the earlier morning is not proof of a fresh afternoon report.
+   const fresh=(existing??[]).some(p=>dt(p.first)<=dt(now())&&dt(now())-dt(p.first)<=2*3600000);
+   if(!fresh)recovery[s]=await safe(s+"_status_recovery",()=>s==="NFL"?fn(a,{slot,events:()=>current()}):fn(a,{slot}));
   }
  }
  const sourceArchiveAudit=recover?await safe("archived_source_evidence",()=>require("./archived-source-evidence-readiness.cjs").audit(a,current(),now())):null;

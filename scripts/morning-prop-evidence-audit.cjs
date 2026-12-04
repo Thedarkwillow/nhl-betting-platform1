@@ -252,7 +252,7 @@ async function readStatuses(archive, board) {
   if (board.sport === "NHL") return [];
   const sport = board.sport.toLowerCase();
   const root = "morning/" + sport + "-official-availability-v1/" + board.date + "/";
-  const pockets = await Promise.all(["5", "8", "manual"].map(async slot => {
+  const pockets = await Promise.all(["5", "8", "manual", "early", "midday", "afternoon", "repair"].map(async slot => {
     const base = root + slot;
     const proof = json(await read(archive, base + "/receipt.json"));
     if (!proof) return null;

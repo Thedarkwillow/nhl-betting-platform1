@@ -237,3 +237,15 @@ test("native published projections come from content-addressed NBA and NHL final
   a.equal(new Set(p.rows.map(r=>JSON.stringify(r.slice(0,2)))).size,p.rows.length);
  }
 });
+
+test("explicit NFL and NBA team-code aliases reconcile only the unique exact-clock roster",()=>{
+ const {prepareIdentities}=require("../assets/current-prop-research.js");
+ const at="2026-12-03T18:00:00Z",startAt="2026-12-06T18:00:00Z";
+ for(const [sport,canonical,alias,opp,oppAlias] of [["NFL","JAX","JAC","WAS","WSH"],["NBA","GSW","GS","NOP","NO"]]){
+  const ev={sport,eventId:"game",source:"Independent schedule and roster archive",startAt,observedAt:at,teams:[{code:canonical},{code:opp}],roster:[{playerId:"123",name:"Example Player",team:canonical}]};
+  const o={sport,player:"Example Player",team:alias,opponent:oppAlias,startAt,observedAt:at};
+  const match=prepareIdentities({identityEvents:[ev],offers:[o]},at)[0];a.equal(match.offer.playerId,"123");a.equal(match.offer.team,canonical);
+  a.equal(prepareIdentities({identityEvents:[ev],offers:[{...o,startAt:"2026-12-06T18:01:00Z"}]},at)[0].status,"identity_event_not_matched");
+  a.equal(prepareIdentities({identityEvents:[ev,{...ev,eventId:"other"}],offers:[o]},at)[0].status,"identity_event_ambiguous");
+ }
+});

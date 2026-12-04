@@ -146,7 +146,32 @@ async function evaluate(a,x,at,revision,deps={}){
  const bytes=enc(packet),digest=sha(bytes);await immutable(a,"morning/multisport-board-model-v1/"+clockDate(obs)+"/"+platform+"/"+sport+"/"+digest+".json",bytes);
  return {result:{...result,packetDigest:digest},named};
 }
-async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SHA,manualRun=null,priorRuns=[],load=discover,evalScope=evaluate}={}){
+// Odds API source-labelled thresholds remain separate from native identity and release claims.
+async function oddsEvidence(a,date,at,runs){
+ const out=[];
+ for(const [slot,lane] of ["06","09"].flatMap(slot=>[[slot,"odds-dfs-scheduled"],...runs.map(id=>[slot,"odds-dfs-nba-manual-"+id])])){
+  const base=["morning",date,slot,lane].join("/");
+  try{
+   const p=await read(a,base+"/run-receipt.json");if(!p)continue;
+   const scheduled=lane==="odds-dfs-scheduled",claim=await read(a,base+(scheduled?"/slot-claim.json":"/run-claim.json"));
+   if(!claim||p.date!==date||p.targetSlot!==slot||p.archiveLane!==lane||p.originalOfferIdsVerified!==false||
+    p.rawRowsPublished!==0||!Number.isFinite(dt(p.startedAt))||!Number.isFinite(dt(p.finishedAt))||
+    !(dt(p.startedAt)<=dt(p.finishedAt)&&dt(p.finishedAt)<=dt(at))||!Array.isArray(p.events)||p.events.length>200||
+    (scheduled?claim.kind!=="odds_dfs_scheduled_slot_claim_v1"||p.trigger!=="schedule"||claim.date!==date||claim.slot!==slot||claim.cron!==p.cron||p.scheduledCaptureVerified!==true:
+     claim.kind!=="odds_nba_manual_primary_claim_v1"||p.trigger!=="workflow_dispatch"||claim.runId!==lane.split("-").at(-1)||p.scheduledCaptureVerified!==false))throw Error("odds_receipt");
+   const ev=p.events.filter(e=>e.sport==="NBA"&&e.archiveReadbackVerified===true&&e.runId===claim.runId&&
+    hash(e.sha256)&&/^[a-f0-9]{32}$/.test(e.eventId??"")&&dt(e.observedAt)<=dt(e.readbackAt)&&dt(e.readbackAt)<=dt(p.finishedAt)&&
+    (!scheduled||e.scheduledCaptureVerified===true&&sameSlot(e.observedAt,date,slot)&&sameSlot(e.readbackAt,date,slot)));
+   if(!ev.length)continue;
+   const integrated=await require("./odds-dfs-model-input.cjs").integrate({...p,events:ev},a);
+   out.push({source:"The Odds API",sport:"NBA",lane:scheduled?"scheduled":"manual",sourceRun:claim.runId,observedAt:ev.map(e=>e.observedAt).sort().at(-1),archiveEvents:ev.length,
+    sourceRows:integrated.events.reduce((n,e)=>n+(e.sourceRows??0),0),matchedEvents:integrated.events.filter(e=>e.eventMatched===true).length,
+    modelRows:integrated.researchRows,originalPlatformVerified:false,modelApproved:false,calibrated:false});
+  }catch{out.push({source:"The Odds API",sport:"NBA",lane,status:"source_or_model_receipt_unverified"});}
+ }
+ return out;
+}
+async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SHA,manualRun=null,priorRuns=[],load=discover,evalScope=evaluate,loadOdds=oddsEvidence}={}){
  if(!Number.isFinite(dt(at))||! /^[a-f0-9]{40}$/.test(revision??"")||manualRun!==null&&!/^\d+$/.test(manualRun))throw Error("clock_or_revision");
  const inputs=await load(a,clockDate(at),at,manualRun,priorRuns),results=[],named=[],seen=new Set();
  for(const x of inputs){
@@ -156,11 +181,12 @@ async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SH
   try{const v=await evalScope(a,x,at,revision);results.push(v.result);named.push(...v.named);}
   catch{results.push({platform:x.platform,sport:x.sport,status:"model_or_archive_unverified",archivedRows:x.r.count});}
  }
+ const oddsResearch=await loadOdds(a,clockDate(at),at,[...new Set([manualRun,...priorRuns].filter(x=>/^\d+$/.test(x??"")))].slice(0,4));
  const coverage=platforms.flatMap(platform=>sports.map(sport=>({platform,sport,status:results.some(x=>x.platform===platform&&x.sport===sport&&x.status==="evaluated")?"research_evaluated":results.some(x=>x.platform===platform&&x.sport===sport)?"unverified_or_unavailable":"no_verified_capture"})));
  // Bounded derived historical view, never a current recommendation list.
  const latest=new Map();for(const row of named){const k=row.sport;latest.set(k,Math.max(latest.get(k)??0,dt(row.observedAt)));}
  const publicRows=named.filter(row=>dt(row.observedAt)===latest.get(row.sport));
- return {kind:"public_multisport_board_model_research_v1",generatedAt:at,revision,results,coverage,rows:publicRows,
+ return {kind:"public_multisport_board_model_research_v1",generatedAt:at,revision,results,coverage,rows:publicRows,oddsResearch,
   ownerApprovedDerivedPartnerPublication:true,externalPredictionFallback:false,researchOnly:true,modelApproved:false,
   originalPlatformVerified:false,calibrated:false,prospectiveFreeze:false,rawRowsPublished:0,paidRequests:0,providerRequests:0,privateRepoUsed:false};
 }
@@ -169,8 +195,8 @@ function previousManualRuns(file,at){
  return [...new Set(p.results.filter(x=>x.lane==="manual"&&x.observedAt&&clockDate(x.observedAt)===clockDate(at)&&/^\d+$/.test(x.sourceRun??"")).sort((a,b)=>dt(b.observedAt)-dt(a.observedAt)).map(x=>String(x.sourceRun)))].slice(0,4);
  }catch{return [];}
 }
-if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null,priorRuns:previousManualRuns(process.argv[2],new Date().toISOString())}).then(r=>{
+if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null,priorRuns:[...new Set([process.env.INTAKE_ODDS_RUN,...previousManualRuns(process.argv[2],new Date().toISOString())].filter(Boolean))]}).then(r=>{
  fs.writeFileSync(process.argv[2],JSON.stringify(r,null,2)+"\n");
  console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,paidRequests:0,rawRowsPublished:0}));
 }).catch(()=>{console.error("Multisport archive intake failed closed");process.exitCode=1;});
-module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns};
+module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence};

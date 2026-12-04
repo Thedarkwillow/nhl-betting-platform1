@@ -1,9 +1,9 @@
 "use strict";
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
-const {dayClock}=require("./public-morning-readiness.cjs");
+const {dayClock,actualMorningTrigger}=require("./public-morning-readiness.cjs");
 const {slotCount}=require("./independent-morning-quota-plan.cjs");
 const SCHEDULE_CAP=280,SCHEDULE_RESERVE=2000;
-const scheduleSlots={"0 6 * * *":"06","12 6 * * *":"06","0 9 * * *":"09","12 9 * * *":"09"};
+const scheduleSlots={"0 6 * * *":"06","12 6 * * *":"06","0 9 * * *":"09","12 9 * * *":"09","27 6 * * *":"06","27 9 * * *":"09"};
 function scheduleBudget(at,balance){
  const t=new Date(at),reset=Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,1),n=slotCount(t.getTime(),reset);
  if(!Number.isSafeInteger(balance)||n===null)return 0;
@@ -53,11 +53,11 @@ function normalize(d,e,keys,at){
  return rows;
 }
 async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISOString()}={}){
- const at=clock(),{date,hour}=dayClock(Date.parse(at)),scheduled=env.GITHUB_EVENT_NAME==="schedule",fallback=env.GITHUB_EVENT_NAME==="push"&&env.DEC03_NBA_MANUAL_FALLBACK==="true",slot=scheduled?scheduleSlots[env.GITHUB_EVENT_SCHEDULE]:Number(hour)<9?"06":"09";
+ const at=clock(),{date,hour}=dayClock(Date.parse(at)),scheduled=env.GITHUB_EVENT_NAME==="schedule",fallback=env.GITHUB_EVENT_NAME==="push"&&env.DEC03_NBA_MANUAL_FALLBACK==="true",slot=scheduled?(env.ACTUAL_HOUR_RECOVERY==="true"?actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,Date.parse(at),[0,12,27],{recover:true}).slot:scheduleSlots[env.GITHUB_EVENT_SCHEDULE]):Number(hour)<9?"06":"09";
  const inWindow=()=>fallback?(()=>{const p=dayClock(Date.parse(clock()));return p.date==="2026-12-03"&&Number(p.hour)>=9&&Number(p.hour)<12;})():!scheduled||(()=>{const p=dayClock(Date.parse(clock()));return p.date===date&&p.hour===slot;})();
  const nbaPrimaryManual=!scheduled&&!fallback&&env.GITHUB_EVENT_NAME==="workflow_dispatch"&&env.NBA_PRIMARY_MANUAL==="true";
  let cap=scheduled?0:fallback?DEC03_NBA_CAP:CAP;const reserve=scheduled||fallback||nbaPrimaryManual?SCHEDULE_RESERVE:RESERVE;
- const out={kind:scheduled?"odds_api_dfs_scheduled_capture_v1":"odds_api_dfs_manual_capture_v1",date,targetSlot:slot,startedAt:at,trigger:env.GITHUB_EVENT_NAME,cron:scheduled?env.GITHUB_EVENT_SCHEDULE:null,archiveLane:scheduled?"odds-dfs-scheduled":nbaPrimaryManual?"odds-dfs-nba-manual-"+env.GITHUB_RUN_ID:"odds-dfs",scheduledCaptureVerified:false,originalOfferIdsVerified:false,completeAppBoardVerified:false,rawRowsPublished:0,requests:0,creditsUsed:0,cap,reserve,events:[],sports:{}};
+ const out={kind:scheduled?"odds_api_dfs_scheduled_capture_v1":"odds_api_dfs_manual_capture_v1",date,targetSlot:slot,startedAt:at,trigger:env.GITHUB_EVENT_NAME,cron:scheduled?env.GITHUB_EVENT_SCHEDULE:null,triggerIdentification:scheduled?(slot===scheduleSlots[env.GITHUB_EVENT_SCHEDULE]?"cron_matched":slot?"actual_hour_schedule_recovery":"outside_original_trigger"):"manual",archiveLane:scheduled?"odds-dfs-scheduled":nbaPrimaryManual?"odds-dfs-nba-manual-"+env.GITHUB_RUN_ID:"odds-dfs",scheduledCaptureVerified:false,originalOfferIdsVerified:false,completeAppBoardVerified:false,rawRowsPublished:0,requests:0,creditsUsed:0,cap,reserve,events:[],sports:{}};
  if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||!/^\d+$/.test(env.GITHUB_RUN_ID??"")||!(env.GITHUB_EVENT_NAME==="workflow_dispatch"||scheduled&&slot&&hour===slot||fallback&&inWindow()))return {...out,status:"outside_authorized_run"};
  if(!env.ODDS_API_KEY)return {...out,status:"missing_key"};
  const a=make(env),prefix="morning/"+date+"/"+slot+"/"+out.archiveLane,probe=prefix+"/probe-"+env.GITHUB_RUN_ID+".json";

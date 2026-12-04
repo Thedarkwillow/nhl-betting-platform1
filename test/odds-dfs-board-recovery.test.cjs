@@ -83,3 +83,12 @@ test("NBA primary manual lane is actual-time per run, only NBA, keeps reserve an
  a.equal((await run(manual,opt)).status,"manual_nba_primary_already_claimed");a.equal(cost,2);
  const second=await run({...manual,GITHUB_RUN_ID:"456"},opt);a.equal(second.creditsUsed,2);a.equal(cost,4);
 });
+
+test("delayed known cron can use actual 09 hour only with explicit recovery; no late paid access",async()=>{
+ const sch={...env,GITHUB_EVENT_NAME:"schedule",GITHUB_EVENT_SCHEDULE:"27 6 * * *",ACTUAL_HOUR_RECOVERY:"true"};
+ const m=new Map(),v={putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;},read:async k=>m.get(k)??null};let t="2026-12-02T17:01:00Z",calls=0;
+ const client=async u=>{calls++;return new Response(JSON.stringify([]),{headers:{"x-requests-last":"0","x-requests-remaining":"18720"}});};
+ const r=await run(sch,{clock:()=>t,client,make:()=>v});a.equal(r.targetSlot,"09");a.equal(r.triggerIdentification,"actual_hour_schedule_recovery");a.equal(r.scheduledCaptureVerified,false);a.equal(calls,1);
+ a.equal((await run({...sch,GITHUB_EVENT_SCHEDULE:"0 9 * * *",GITHUB_RUN_ID:"456"},{clock:()=>t,client,make:()=>v})).status,"scheduled_slot_already_claimed");
+ t="2026-12-02T18:01:00Z";a.equal((await run(sch,{clock:()=>t,client,make:()=>v})).status,"outside_authorized_run");a.equal(calls,1);
+});

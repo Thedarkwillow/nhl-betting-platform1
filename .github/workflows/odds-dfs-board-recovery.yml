@@ -16,9 +16,13 @@ on:
       timezone: America/Los_Angeles
     - cron: '12 6 * * *'
       timezone: America/Los_Angeles
+    - cron: '27 6 * * *'
+      timezone: America/Los_Angeles
     - cron: '0 9 * * *'
       timezone: America/Los_Angeles
     - cron: '12 9 * * *'
+      timezone: America/Los_Angeles
+    - cron: '27 9 * * *'
       timezone: America/Los_Angeles
 permissions:
   contents: read
@@ -42,6 +46,7 @@ jobs:
         env:
           DEC03_NBA_MANUAL_FALLBACK: "true"
           NBA_PRIMARY_MANUAL: ${{ github.event_name == 'workflow_dispatch' && inputs.nba_only }}
+          ACTUAL_HOUR_RECOVERY: "true"
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}

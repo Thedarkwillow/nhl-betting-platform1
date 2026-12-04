@@ -24,8 +24,16 @@ concurrency:
   group: verified-independent-nhl-capture
   cancel-in-progress: false
 jobs:
+  policy_hold:
+    if: github.event_name != 'workflow_dispatch' || vars.LEGACY_PRIVATE_NHL_CAPTURE_AUTHORIZED != '1'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '::notice::Legacy private NHL collector held: credit-mode automatic capture not authorized. No private checkout or provider call. Public native board capture remains independent.'
+          echo '{"status":"legacy_private_credit_mode_hold","providerRequests":0,"captureVerified":false}'
   capture:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    # Preserve implementation for explicit future authorization; never run automatically in credit mode.
+    if: github.event_name == 'workflow_dispatch' && vars.LEGACY_PRIVATE_NHL_CAPTURE_AUTHORIZED == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

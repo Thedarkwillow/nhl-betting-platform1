@@ -166,14 +166,16 @@ function interleaveNba(parts,now){
 async function prioritizeNbaShotPair(parts,now,scanPart){
  if(Math.floor(now/1800000)%3!==0||parts.some(p=>p.kind==="games"))return parts;
  const candidates=parts.filter(p=>p.kind==="shots"&&p.season===2026).slice(0,8);
+ let partialBox=null;
  for(const shot of candidates){
   const box=partition("stats",shot.season,shot.ids);
   if(!parts.some(p=>p.id===box.id))continue;
-  if(!(await scanPart(box)).complete)continue;
+  const pair=await scanPart(box);
+  if(!pair.complete){if(!partialBox&&pair.rows>0){const shotState=await scanPart(shot);if(shotState.rows>0)partialBox=box;}continue;}
   if((await scanPart(shot)).complete)continue;
   return [shot,...parts.filter(p=>p.id!==shot.id)];
  }
- return parts;
+ return partialBox?[partialBox,...parts.filter(p=>p.id!==partialBox.id)]:parts;
 }
 async function claimBulkWindow(archive,{clock,trigger,runId,upstreamRun=null}){
  const at=clock();

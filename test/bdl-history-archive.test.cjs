@@ -94,3 +94,8 @@ test("bounded shot priority uses only exact complete box partner, retains other 
  const complete=async()=>({complete:true});a.equal(await prioritizeNbaShotPair(parts,0,complete),parts);
  a.equal(await prioritizeNbaShotPair([p,c],0,read).then(x=>x[0]),p);
 });
+
+test("when no complete shot partner exists, resume a partial box with retained shots rather than starting an unrelated partition",async()=>{
+ const {prioritizeNbaShotPair}=require("../scripts/bdl-history-archive.cjs");const p=partition("shots",2026,[1,2]),b=partition("stats",2026,[1,2]),other=partition("advanced",2026,[1,2]);
+ const r=await prioritizeNbaShotPair([other,p,b],0,async x=>({complete:false,rows:x.id===p.id||x.id===b.id?100:0}));a.deepEqual(r,[b,other,p]);
+});

@@ -36,5 +36,12 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: |
+          set -o pipefail
           h=$(TZ=America/Los_Angeles date +%H)
-          if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo '{"status":"protected_morning_window"}'; else node scripts/bdl-shot-zone-research.cjs; fi
+          if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo '{"status":"protected_morning_window"}' > "$RUNNER_TEMP/shot-zone-receipt.json"; else node scripts/bdl-shot-zone-research.cjs | tee "$RUNNER_TEMP/shot-zone-receipt.json"; fi
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: nba-shot-zone-counts-only
+          path: ${{ runner.temp }}/shot-zone-receipt.json
+          if-no-files-found: error

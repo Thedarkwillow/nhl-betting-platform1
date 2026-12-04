@@ -1,6 +1,6 @@
 {
   "kind": "public_multisport_board_model_research_v1",
-  "generatedAt": "2026-12-04T02:48:37.461Z",
+  "generatedAt": "2026-12-04T02:52:43.394Z",
   "revision": "66fdb75943d32cfd61c202b5e5602d8ea7872f25",
   "results": [
     {
@@ -59,7 +59,7 @@
         "unknown": 0,
         "positiveParticipation": 0
       },
-      "packetDigest": "cee5d986daa2ce9005c68ba001976528c87b8c4ae791189a422eb48e4d65c768"
+      "packetDigest": "350a4b351c49fd5af50b4832997a5bf8f44faf3fcf423f88122df12a8be1f26c"
     },
     {
       "platform": "PrizePicks",
@@ -117,7 +117,7 @@
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:48:37.461Z",
+        "checkedAt": "2026-12-04T02:52:43.394Z",
         "events": 13,
         "eligible": 3039,
         "matched": 2920,
@@ -142,7 +142,7 @@
       "excluded": {
         "insufficient_prior_appearances": 169
       },
-      "packetDigest": "90d38cab315595ad42b32216e2e6b3ec7e2c6721c32791f1261f0765ef43ade6"
+      "packetDigest": "8b67106807852562bcc82af59d1448bf53ab0c5c71d6c257886270dcb47cf608"
     },
     {
       "platform": "PrizePicks",
@@ -198,7 +198,7 @@
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:48:37.461Z",
+        "checkedAt": "2026-12-04T02:52:43.394Z",
         "events": 13,
         "eligible": 636,
         "matched": 593,
@@ -222,7 +222,7 @@
       "excluded": {
         "insufficient_prior_appearances": 32
       },
-      "packetDigest": "b2cb0ae8a97de920d8298b190a7de9d8ef48d14edf171ccf0161c76ddef30e70"
+      "packetDigest": "c7d4320500a837ccaf4b3a1e10f73d3f813f7d43ecabbacd6a685d510d8f1691"
     },
     {
       "platform": "Underdog",
@@ -272,7 +272,7 @@
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:48:37.461Z",
+        "checkedAt": "2026-12-04T02:52:43.394Z",
         "events": 0,
         "eligible": 0,
         "matched": 0,
@@ -291,7 +291,7 @@
         "prospectiveFreeze": false
       },
       "excluded": {},
-      "packetDigest": "410342a01a1122584c20c88c4f7e95420025fbf0dd522477a86c3185610dfe85"
+      "packetDigest": "ee2809efe0d1e71e5c15961b6cd64ade6b4a34eb49703694ccb01d69edaa1330"
     },
     {
       "platform": "Underdog",
@@ -343,7 +343,7 @@
         "unknown": 0,
         "positiveParticipation": 0
       },
-      "packetDigest": "e11c2fabb4da5b0f3d385350e1a1654218cba13a8f34e43e94400d65ddb8221a"
+      "packetDigest": "5ac5a5b2388873c6d9ce3b77c61f8446a89d65a6e5878954eb5ebb655249822f"
     },
     {
       "platform": "Underdog",
@@ -375,7 +375,7 @@
       "bindingStatus": "missing_independent_binding_manifest",
       "historyStatus": "no_authorized_final_batches",
       "reviewedMapObservations": 0,
-      "packetDigest": "8a39e9aff67df331607748fb6d5aacbe4cba04f2c6c346291c9c8aeabb90771b"
+      "packetDigest": "b190ac8d2e2d90836c6228554c334372155707f4ecd65eae914b36236a76262e"
     },
     {
       "platform": "Underdog",
@@ -406,7 +406,7 @@
       "bindingStatus": "missing_independent_binding_manifest",
       "historyStatus": "no_authorized_final_batches",
       "reviewedMapObservations": 0,
-      "packetDigest": "c1e1fbaf18d29982ccc0638edb34d98e09641be511d219c7cf0a6f817322084d"
+      "packetDigest": "2b02893ed893a6cdfb4028752036c348d3d157bb6a00d060ee98d3609cf8cf49"
     },
     {
       "platform": "Underdog",
@@ -437,7 +437,7 @@
       "bindingStatus": "missing_independent_binding_manifest",
       "historyStatus": "no_authorized_final_batches",
       "reviewedMapObservations": 0,
-      "packetDigest": "cc24df414319404cec5e05b524eaa4df581c53146ec56c6d14584a233dc4a461"
+      "packetDigest": "2322e10df808d2b0345106a955bbc626ce23381e9e622513d7075c25cd636e89"
     },
     {
       "platform": "PrizePicks",
@@ -495,7 +495,7 @@
         "unknown": 341,
         "positiveParticipation": 0
       },
-      "packetDigest": "99911a3611480974ce16123646b3c9862e7f90252d43a81c0cb31814b1959454"
+      "packetDigest": "45aff393305d9a7be233be04bea0d17fac4b5f14d3b772ca33f63bbb7358615a"
     },
     {
       "platform": "PrizePicks",
@@ -553,7 +553,7 @@
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:48:37.461Z",
+        "checkedAt": "2026-12-04T02:52:43.394Z",
         "events": 13,
         "eligible": 3240,
         "matched": 3120,
@@ -578,7 +578,7 @@
       "excluded": {
         "insufficient_prior_appearances": 177
       },
-      "packetDigest": "4880a6238d3c1c549373d69e178a9c8c11c0a80ffdc2e17250dfebc589a5d21f"
+      "packetDigest": "3224b14c11d93e36a7bf3871514495a216f88f34b13c8c215dbec8966fffc673"
     },
     {
       "platform": "PrizePicks",
@@ -634,7 +634,7 @@
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:48:37.461Z",
+        "checkedAt": "2026-12-04T02:52:43.394Z",
         "events": 13,
         "eligible": 652,
         "matched": 607,
@@ -658,7 +658,7 @@
       "excluded": {
         "insufficient_prior_appearances": 34
       },
-      "packetDigest": "5266b0017900d248245dac028446beedf7a7b76301b4ea70125d2b7cdf8ceb92"
+      "packetDigest": "1f626e23d229cd7d0568c2f71e64ed1c822fdf3b74a14165edc67921fda6eb89"
     },
     {
       "platform": "Underdog",
@@ -711,7 +711,7 @@
         }
       },
       "laterIdentityDiagnostics": {
-        "checkedAt": "2026-12-04T02:48:37.461Z",
+        "checkedAt": "2026-12-04T02:52:43.394Z",
         "events": 0,
         "eligible": 94,
         "matched": 0,
@@ -732,7 +732,7 @@
         "prospectiveFreeze": false
       },
       "excluded": {},
-      "packetDigest": "36234a8a90ac654cd50862d1120c8229c4a5b1597564ab895758b6bd65c48089"
+      "packetDigest": "d1ea8567b0385b43913c0fb6d01a190d4f16a3af3b017afa4ad99285341a2be1"
     },
     {
       "platform": "Underdog",
@@ -785,7 +785,7 @@
         "unknown": 0,
         "positiveParticipation": 0
       },
-      "packetDigest": "22421d5c0080f5f7444fa6738df075889dc2fb9b622d87ca7ca1462e34a1c098"
+      "packetDigest": "72cbed42522713ac8c04cc6e9f3092a2f8b68b675b6166dc1212c4de18909437"
     },
     {
       "platform": "Underdog",
@@ -817,7 +817,7 @@
       "bindingStatus": "missing_independent_binding_manifest",
       "historyStatus": "no_authorized_final_batches",
       "reviewedMapObservations": 0,
-      "packetDigest": "7bbb8eb659155d933dc8f074cc5a553882e6e9c32d2fb3073285b4699bfd4650"
+      "packetDigest": "821c358bdec7eb33111d699fe048e7ab49aa074ab794c1db8ce97dc37affc0ab"
     },
     {
       "platform": "Underdog",
@@ -848,7 +848,7 @@
       "bindingStatus": "missing_independent_binding_manifest",
       "historyStatus": "no_authorized_final_batches",
       "reviewedMapObservations": 0,
-      "packetDigest": "4d99015fe6f35f8276bdaa5ed35613dbb6651f6a10137e8ed44d27875ca57113"
+      "packetDigest": "06d05057da6296e28127461effa4b5d2adca48bbbc5fd508a2918495dc759765"
     }
   ],
   "coverage": [

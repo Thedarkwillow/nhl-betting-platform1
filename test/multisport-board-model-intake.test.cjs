@@ -58,3 +58,11 @@ test("later identity diagnostic never changes original offer clock or becomes a 
  const events=[{sport:"NFL",eventId:"g",source:"Independent schedule and roster archive",startAt:source[0].identity.startAt,observedAt:"2026-12-03T21:00:00Z",teams:[{code:"LAR"},{code:"KC"}],roster:[{playerId:"id",name:"Example Player",team:"LAR"}]}];
  const r=laterIdentityDiagnostics(source,"NFL",events,obs,at);a.equal(r.matched,1);a.equal(r.prospectiveFreeze,false);a.equal(source[0].identity.observedAt,obs);
 });
+
+test("clock diagnostics distinguish explicit NFL aliases and shifted start times without qualifying them",()=>{
+ const {eventClockDiagnostics}=require("../scripts/multisport-board-model-intake.cjs");
+ const e={sport:"NFL",eventId:"g",observedAt:obs,startAt:"2026-12-04T03:00:00Z",teams:[{code:"JAX"},{code:"WAS"}]};
+ const o={identity:{team:"JAC",opponent:"WSH",startAt:e.startAt}};
+ const x=eventClockDiagnostics([o,{identity:{...o.identity,startAt:"2026-12-04T03:15:00Z"}},{identity:{...o.identity,startAt:"2026-12-04T08:00:00Z"}},{identity:{...o.identity,opponent:"SEA"}}],"NFL",[e],at);
+ a.equal(x.recognizedAliasExactClock,1);a.equal(x.samePairWithin30Minutes,1);a.equal(x.samePairWithinOneDay,1);a.equal(x.noTeamPair,1);
+});

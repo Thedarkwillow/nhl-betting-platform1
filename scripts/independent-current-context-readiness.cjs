@@ -60,6 +60,7 @@ async function run(a,{now=clock,recover=true,slot="manual"}={}){
    recovery[s]=await safe(s+"_status_recovery",()=>s==="NFL"?fn(a,{slot:"manual",events:()=>current()}):fn(a,{slot:"manual"}));
   }
  }
+ const sourceArchiveAudit=recover?await safe("archived_source_evidence",()=>require("./archived-source-evidence-readiness.cjs").audit(a,current(),now())):null;
  const at=now(),history=clean(withSums(load(ROOT,at)),at).rows,result={};
  const eligible=events.filter(e=>dt(e.startAt)>dt(at)+900000);
  for(const s of sports){
@@ -75,7 +76,7 @@ async function run(a,{now=clock,recover=true,slot="manual"}={}){
   }
   result[s]={eligibleEvents:e.length,syntheticScopes:rows.length,markets,teamPacketVerified:!!t,positionPacketVerified:s==="NFL"?null:!!p,shotGames:s==="NBA"?new Set((z??[]).flatMap(p=>p.games.map(g=>g.eventId))).size:null,injuryPackets:s==="NHL"?null:(i??[]).length,contextCounts:counts,positiveParticipationVerified:false,confirmedPregameWorkload:false};
  }
- return {kind:"independent_current_context_readiness_v1",at,identityDigests:packet?.digests??[],historicalFallbackUsed:events.some(e=>(pinned??[]).some(p=>p.eventId===e.eventId&&p.observedAt===e.observedAt)),sports:result,recovery,failures,syntheticOnly:true,originalOffersVerified:0,prospectiveFreeze:false,modelApproved:false,paidRequests:0,rawRowsPublished:0};
+ return {kind:"independent_current_context_readiness_v1",at,identityDigests:packet?.digests??[],historicalFallbackUsed:events.some(e=>(pinned??[]).some(p=>p.eventId===e.eventId&&p.observedAt===e.observedAt)),sports:result,recovery,sourceArchiveAudit,failures,syntheticOnly:true,originalOffersVerified:0,prospectiveFreeze:false,modelApproved:false,paidRequests:0,rawRowsPublished:0};
 }
 if(require.main===module)run(archiveFrom(process.env),{slot:process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 4 ")?"early":process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 11 ")?"midday":process.env.GITHUB_EVENT_SCHEDULE?.startsWith("20 15 ")?"afternoon":process.env.GITHUB_EVENT_NAME==="push"?"repair":"manual"}).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("Context readiness failed closed");process.exitCode=1;});
 module.exports={scopes,run};

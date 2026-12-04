@@ -22,17 +22,17 @@ async function reviewedBindings(a,clock){
  if(!m)return {status:"missing_independent_binding_manifest",rows:[]};
  if(m.kind!=="esports_native_independent_binding_index_v1"||!Array.isArray(m.sha256)||m.sha256.length>30||
   !m.sha256.every(digest)||new Set(m.sha256).size!==m.sha256.length)throw Error("invalid_binding_manifest");
- const rows=[];
+ const rows=[];let laterPackets=0;
  for(const k of m.sha256){
   const b=await a.read(root+"/native-bindings/"+k+".json");
   if(!Buffer.isBuffer(b)||b.length>4e6||sha(b)!==k)throw Error("binding_digest_mismatch");
   const d=JSON.parse(b);
   if(d.kind!=="esports_native_independent_binding_v1"||d.independentReviewVerified!==true||d.sourceAuthorized!==true||
      !Array.isArray(d.rows)||d.rows.length>5000||!Number.isFinite(dt(d.reviewedAt)))throw Error("invalid_binding_packet");
-  if(dt(d.reviewedAt)>dt(clock()))continue;
+  if(dt(d.reviewedAt)>dt(clock())){laterPackets++;continue;}
   for(const row of d.rows)rows.push({...row,bindingDigest:k,reviewedAt:d.reviewedAt});
  }
- return {status:"reviewed_binding_readback",rows};
+ return {status:rows.length?"reviewed_binding_readback":laterPackets?"no_as_of_reviewed_bindings":"empty_reviewed_binding_manifest",rows,laterPackets};
 }
 function bindNative(doc,archiveDigest,bindings,clock){
  const out=[],excluded={};const reject=k=>excluded[k]=(excluded[k]??0)+1;

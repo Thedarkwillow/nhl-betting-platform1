@@ -9,7 +9,7 @@ const dt=Date.parse,clock=()=>new Date().toISOString(),digest=x=>/^[a-f0-9]{64}$
 const pinned="b2eb1f2a5e02b9c34890312f8a446acbd0605e79fc1c4b31f359c0d3325b4ae7";
 const names={ANA:"Anaheim Ducks",BOS:"Boston Bruins",BUF:"Buffalo Sabres",CAR:"Carolina Hurricanes",CBJ:"Columbus Blue Jackets",CGY:"Calgary Flames",CHI:"Chicago Blackhawks",COL:"Colorado Avalanche",DAL:"Dallas Stars",DET:"Detroit Red Wings",EDM:"Edmonton Oilers",FLA:"Florida Panthers",LAK:"Los Angeles Kings",MIN:"Minnesota Wild",MTL:"Montreal Canadiens",NJD:"New Jersey Devils",NSH:"Nashville Predators",NYI:"New York Islanders",NYR:"New York Rangers",OTT:"Ottawa Senators",PHI:"Philadelphia Flyers",PIT:"Pittsburgh Penguins",SEA:"Seattle Kraken",SJS:"San Jose Sharks",STL:"St Louis Blues",TBL:"Tampa Bay Lightning",TOR:"Toronto Maple Leafs",UTA:"Utah Mammoth",VAN:"Vancouver Canucks",VGK:"Vegas Golden Knights",WPG:"Winnipeg Jets",WSH:"Washington Capitals"};
 const bytes=x=>Buffer.from(JSON.stringify(x)+"\n"),slug=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-const slots=["early","midday","afternoon","manual"];
+const slots=["early","midday","afternoon","manual","repair"];
 const base=(date,slot)=>"morning/nhl-official-preview-v1/"+date+"/"+slot;
 async function pinnedEvents(a,at){
  const raw=await a.read("morning/2026-12-01/09/odds-dfs/replay-identity-"+pinned+".json",{missingOk:true});

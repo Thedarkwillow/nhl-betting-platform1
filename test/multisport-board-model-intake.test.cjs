@@ -51,3 +51,10 @@ test("verified December 3 manual capture can be rediscovered only on its Pacific
  const {recoveredManualRuns}=require("../scripts/multisport-board-model-intake.cjs");
  a.deepEqual(recoveredManualRuns("2026-12-04T01:00:00Z"),["47230642405"]);a.deepEqual(recoveredManualRuns("2026-12-04T16:00:00Z"),[]);
 });
+
+test("later identity diagnostic never changes original offer clock or becomes a forecast",()=>{
+ const {laterIdentityDiagnostics}=require("../scripts/multisport-board-model-intake.cjs");
+ const source=[{offerId:"p",providerPlayerId:"p",providerEventId:"g",identity:{sport:"NFL",player:"Example Player",team:"LAR",opponent:"KC",startAt:"2026-12-04T03:00:00Z",observedAt:obs}}];
+ const events=[{sport:"NFL",eventId:"g",source:"Independent schedule and roster archive",startAt:source[0].identity.startAt,observedAt:"2026-12-03T21:00:00Z",teams:[{code:"LAR"},{code:"KC"}],roster:[{playerId:"id",name:"Example Player",team:"LAR"}]}];
+ const r=laterIdentityDiagnostics(source,"NFL",events,obs,at);a.equal(r.matched,1);a.equal(r.prospectiveFreeze,false);a.equal(source[0].identity.observedAt,obs);
+});

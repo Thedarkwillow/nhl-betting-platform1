@@ -102,6 +102,13 @@ function namedPartnerRows(x,rows,source,at){
    researchOnly:true,archivalOnly:true,notRecommendation:true}];
  });
 }
+// Later independent pregame identity can diagnose an archived mismatch, never change its original forecast clock.
+function laterIdentityDiagnostics(source,sport,events,observedAt,at){
+ const later=events.filter(e=>e.sport===sport&&dt(e.observedAt)>dt(observedAt)&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000);
+ const offers=source.filter(o=>o.identity&&dt(o.identity.startAt)>dt(at)+900000).map(o=>({...o,identity:{...o.identity,observedAt:at}}));
+ const j=rosterJoin(sport,offers,later,at);
+ return {checkedAt:at,events:later.length,eligible:j.sourceRows,matched:j.matchedRows,counts:j.counts,originalClockUnchanged:true,prospectiveFreeze:false};
+}
 async function evaluate(a,x,at,revision,deps={}){
  const {platform,sport,r,d}=x,obs=r.observedAt;
  const result={platform,sport,lane:x.lane,source:d.source,sourceRun:x.sourceRun,sourceDigest:r.sha256,observedAt:obs,archivedRows:r.count,
@@ -112,6 +119,9 @@ async function evaluate(a,x,at,revision,deps={}){
   const ctx=await (deps.identities??asOfIdentity)(a,obs);
   const matched=exactOffers(source,sport,ctx.events,obs,platform);
   result.identityDiagnostics={events:ctx.events.filter(e=>e.sport===sport).length,localStatus:ctx.diagnostics?.localStatus??"unknown",archiveStatus:ctx.diagnostics?.archiveStatus??"unknown",join:rosterJoin(sport,source.filter(o=>o.identity),ctx.events,obs).counts};
+  if(["NBA","NFL"].includes(sport)&&dt(at)>dt(obs)){
+   try{const latest=await (deps.identities??asOfIdentity)(a,at);result.laterIdentityDiagnostics=laterIdentityDiagnostics(source,sport,latest.events.filter(e=>Array.isArray(e.identityProofs)&&new Set(e.identityProofs).size>=2&&e.identityProofs.every(hash)),obs,at);}catch{}
+  }
   const past=(deps.history??history)(ROOT,obs,{context:true}).filter(x=>x.sport===sport).map(x=>({...x,season:x.season??season(x.sport,x.startAt,x.eventId)}));
   const t=tierResearch(matched,past,obs);
   for(const tier of platform==="PrizePicks"?["standard","goblin","demon"]:["standard","native_variant"]){
@@ -202,4 +212,4 @@ if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INT
  fs.writeFileSync(process.argv[2],JSON.stringify(r,null,2)+"\n");
  console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,paidRequests:0,rawRowsPublished:0}));
 }).catch(()=>{console.error("Multisport archive intake failed closed");process.exitCode=1;});
-module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns};
+module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics};

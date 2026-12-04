@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/morning-paper-calibration.yml','scripts/morning-paper-research.cjs','scripts/current-independent-identity.cjs','scripts/build-current-prop-identity-context.cjs','test/current-independent-identity.test.cjs','scripts/morning-underdog-paper-input.cjs','src/underdog-original-market-scope.cjs','test/morning-board-identity-join.test.cjs','scripts/morning-team-matchup-paper.cjs','scripts/morning-nfl-weather-paper.cjs','scripts/morning-nfl-rush-forward.cjs','test/morning-nfl-rush-forward.test.cjs','src/nfl-nws-pregame-weather-v1.cjs','test/morning-nfl-weather-paper.test.cjs','test/morning-team-matchup-paper.test.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/morning-court-ice-role-shadow.cjs','scripts/morning-goalie-saves-shadow.cjs','src/morning-prop-market-history.cjs','test/morning-expanded-markets.test.cjs','scripts/export-nba-paper-position-evidence.py','test/morning-court-ice-role-shadow.test.cjs','test/test_export_nba_paper_position_evidence.py','src/morning-paper-calibration.cjs','src/model-parity-context.cjs','test/model-parity-context.test.cjs']
+  workflow_run:
+    workflows: ["Scheduled direct PrizePicks partner morning receipts", "Native Underdog morning roster research"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       mode:
@@ -29,6 +32,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   research:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'schedule')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,6 +49,9 @@ jobs:
         env:
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
           ACTUAL_HOUR_RECOVERY: "true"
+          PAPER_UPSTREAM_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          PAPER_UPSTREAM_EVENT: ${{ github.event.workflow_run.event }}
+          PAPER_UPSTREAM_NAME: ${{ github.event.workflow_run.name }}
           PAPER_MANUAL_MODE: ${{ inputs.mode }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -54,6 +61,7 @@ jobs:
           set -euo pipefail
           mode=freeze
           if [[ "$GITHUB_EVENT_NAME" == schedule && ( "$GITHUB_EVENT_SCHEDULE" == '50 10 * * *' || "$GITHUB_EVENT_SCHEDULE" == '50 18 * * *' ) ]]; then mode=grade; fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then mode=freeze; fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then mode="${PAPER_MANUAL_MODE:-grade}"; fi
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             hour="$(TZ=America/Los_Angeles date +%H)"

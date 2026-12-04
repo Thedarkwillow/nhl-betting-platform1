@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_research_progress_counts_v1",
-  "generatedAt": "2026-12-04T19:25:30.377Z",
+  "generatedAt": "2026-12-04T20:00:52.875Z",
   "sourceReportAt": "2026-11-25T10:01:27.262Z",
   "periodHistory": {
     "accountedDays": 261,
@@ -92,7 +92,7 @@
   "selectiveAccuracy": {
     "kind": "public_selective_accuracy_first_git_counts_v1",
     "nhlReportAt": "2026-12-04T11:04:12.172Z",
-    "nflReportAt": "2026-12-03T13:52:30.810Z",
+    "nflReportAt": "2026-12-04T19:56:45.735Z",
     "nhl": {
       "registered": 932,
       "eligible": 226,
@@ -373,14 +373,14 @@
   },
   "matchupEvidence": {
     "kind": "public_matchup_evidence_counts_v1",
-    "sourceReportAt": "2026-12-03T13:53:26.431Z",
+    "sourceReportAt": "2026-12-04T19:57:50.542Z",
     "rankingTables": 70,
     "completeRankingTables": 70,
-    "teamGames": 1446,
-    "reconciledPuntTeamGames": 1446,
-    "reconciledKickTeamGames": 1446,
-    "punterAppearances": 1104,
-    "kickerAppearances": 1154,
+    "teamGames": 1448,
+    "reconciledPuntTeamGames": 1448,
+    "reconciledKickTeamGames": 1448,
+    "punterAppearances": 1106,
+    "kickerAppearances": 1157,
     "historicalOnly": true,
     "modelPromoted": false,
     "approvedPicks": 0
@@ -389,7 +389,7 @@
     "kind": "public_expanded_ml_research_counts_v1",
     "sourceReportAt": "2026-11-24T16:52:59.817419+00:00",
     "marketEvidence": {
-      "sourceReportAt": "2026-12-04T19:17:20.340Z",
+      "sourceReportAt": "2026-12-04T19:59:33.411Z",
       "acceptedArchives": 26,
       "trackedSeries": 2517,
       "repeatedSeries": 162,
@@ -404,7 +404,7 @@
     "testedThresholds": 55,
     "thresholdsBeatingAllBaselines": 16,
     "prospective": {
-      "sourceReportAt": "2026-12-04T19:17:20.340Z",
+      "sourceReportAt": "2026-12-04T19:59:33.411Z",
       "registered": 544,
       "decided": 509,
       "correct": 282

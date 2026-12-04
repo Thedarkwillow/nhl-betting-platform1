@@ -138,7 +138,10 @@ async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeagu
   const claims=await Promise.all([3,13,33].map(min=>get(a,prefix+"/partner-prizepicks/"+sport+"-"+min+"-claim.json")));
   if(claims.some(Boolean))throw Error("scheduled_partner_archive_pending");
  }
- const le=LEAGUES.find(x=>x.sport===sport)??{sport:"NBA",leagueId:7,minimumRows:1};
+ // Secondary Odds API thresholds must not impersonate native offer IDs in the freeze ledger.
+ if(sport==="NBA")throw Error("nba_odds_primary_native_receipt_required");
+ const le=LEAGUES.find(x=>x.sport===sport);
+ if(!le)throw Error("unsupported_partner_sport");
  const remote=await fetcher(le,{maxAttempts:1});
  if(!sameSlot(remote.receivedAt,date,slot))throw Error("late_partner_source");
  const data=bytes({kind:"restricted_direct_prizepicks_paper_source_v1",sport,receivedAt:remote.receivedAt,date,slot,

@@ -28,7 +28,8 @@ async function reviewedBindings(a,clock){
   if(!Buffer.isBuffer(b)||b.length>4e6||sha(b)!==k)throw Error("binding_digest_mismatch");
   const d=JSON.parse(b);
   if(d.kind!=="esports_native_independent_binding_v1"||d.independentReviewVerified!==true||d.sourceAuthorized!==true||
-     !Array.isArray(d.rows)||d.rows.length>5000||!(dt(d.reviewedAt)<=dt(clock())))throw Error("invalid_binding_packet");
+     !Array.isArray(d.rows)||d.rows.length>5000||!Number.isFinite(dt(d.reviewedAt)))throw Error("invalid_binding_packet");
+  if(dt(d.reviewedAt)>dt(clock()))continue;
   for(const row of d.rows)rows.push({...row,bindingDigest:k,reviewedAt:d.reviewedAt});
  }
  return {status:"reviewed_binding_readback",rows};

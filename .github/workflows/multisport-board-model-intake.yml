@@ -1,13 +1,13 @@
 name: Multisport archived board model research
 on:
   pull_request:
-    paths: ['scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
+    paths: ['scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/esports-paper-input-bridge.cjs','scripts/current-independent-identity.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
   push:
     branches: [main]
-    paths: ['scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
+    paths: ['scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/esports-paper-input-bridge.cjs','scripts/current-independent-identity.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
   workflow_dispatch:
   workflow_run:
-    workflows: ['Scheduled direct PrizePicks partner morning receipts','Native Underdog morning roster research','One-time December 3 manual board recovery','Manual multisport archive capture']
+    workflows: ['Scheduled direct PrizePicks partner morning receipts','Native Underdog morning roster research','One-time December 3 manual board recovery','Manual multisport archive capture','Independent traditional context readiness','Independent NHL official preview availability','Odds API DFS board recovery']
     types: [completed]
   schedule:
     - cron: '50 6,9,11,15 * * *'
@@ -49,6 +49,7 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          INTAKE_ODDS_RUN: ${{ github.event.workflow_run.name == 'Odds API DFS board recovery' && github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.id || '' }}
           INTAKE_MANUAL_RUN: ${{ github.event.workflow_run.name == 'Manual multisport archive capture' && github.event.workflow_run.id || '' }}
         run: node scripts/multisport-board-model-intake.cjs data/multisport-board-model-research.json
       - name: Validate and publish only approved derived report

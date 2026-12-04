@@ -44,3 +44,12 @@ test("morning bridge accepts only digest-backed as-of events, never later identi
  const unavailable=await asOfIdentity({},at,{local:()=>[{...e,source:"Independent local archive"}],readPacket:async()=>{throw Error("read error");}});
  a.equal(unavailable.events.length,1);a.equal(unavailable.diagnostics.archiveStatus,"unverified");
 });
+
+test("one bounded repair receipt can supplement an incomplete earlier slot without replacing it",async()=>{
+ const m=new Map(),mem={read:async k=>m.get(k)??null,putIfAbsent:async(k,v)=>!m.has(k)&&!!m.set(k,v)};
+ let clock=at,calls=0;
+ const discover=async()=>{calls++;return {events:[e],sourceProofs:[],requests:1,byStage:{nfl_espn_schedule_matches:1}};};
+ await refresh(mem,{clock:()=>clock,discover,slot:"manual"});clock=later;
+ await refresh(mem,{clock:()=>clock,discover,slot:"repair"});await refresh(mem,{clock:()=>clock,discover,slot:"repair"});
+ a.equal(calls,2);a.equal((await read(mem,later)).digests.length,2);a.equal((await read(mem,later)).events[0].observedAt,later);
+});

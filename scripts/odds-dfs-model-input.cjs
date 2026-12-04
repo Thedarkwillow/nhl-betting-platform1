@@ -55,7 +55,7 @@ async function integrate(report,a,{identities=async at=>(await require("./curren
   const root=["morning",report.date,report.targetSlot,lane,e.sport,e.eventId].join("/");
   try{
    const b=await a.read(root+".json"),p=JSON.parse(await a.read(root+"-receipt.json")),d=JSON.parse(b);
-   if(sha(b)!==p.sha256||p.sha256!==e.sha256||p.eventId!==e.eventId||d.kind!=="restricted_odds_dfs_event_v1"||d.source!=="The Odds API"||d.event?.id!==e.eventId||d.date!==report.date||d.targetSlot!==report.targetSlot||d.rows?.length!==p.rows||d.observedAt!==p.observedAt||!(dt(d.observedAt)<=dt(p.readbackAt)&&dt(p.readbackAt)<dt(d.event.commence_time)))throw Error("archive_contract");
+   if(sha(b)!==p.sha256||p.sha256!==e.sha256||p.runId!==e.runId&&e.runId!==undefined||p.eventId!==e.eventId||d.kind!=="restricted_odds_dfs_event_v1"||d.source!=="The Odds API"||d.event?.id!==e.eventId||d.date!==report.date||d.targetSlot!==report.targetSlot||d.rows?.length!==p.rows||d.observedAt!==p.observedAt||!(dt(d.observedAt)<=dt(p.readbackAt)&&dt(p.readbackAt)<dt(d.event.commence_time)))throw Error("archive_contract");
    if(!cache.has(d.observedAt))cache.set(d.observedAt,{events:await identities(d.observedAt),hist:await prior(d.observedAt)});
    const c=cache.get(d.observedAt),original=evaluate(d,e.sport,c.events,c.hist),r=original.eventMatched?original:evaluate(d,e.sport,laterEvents,c.hist,{allowLaterIdentity:true,identityCutoff:identityCutoff??d.observedAt});
    const contextCounts=await require("./odds-dfs-context-features.cjs").attach(a,{sport:e.sport,date:report.date,observedAt:d.observedAt},r.rows,r.identityEvidenceAfterCapture?laterEvents:c.events,c.hist);

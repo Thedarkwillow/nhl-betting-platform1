@@ -23,3 +23,31 @@ test("only owner-authorized partner derived fields pass, historical estimates ca
  a.throws(()=>validate({...d,rows:[{...rows[0],calibrated:true}]},Date.parse(at)));
  a.throws(()=>validate({...d,rows:[{...rows[0],offerId:"leak"}]},Date.parse(at)));
 });
+
+test("same-day manual report preserves exact run IDs for later archive-only replays",()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{previousManualRuns}=require("../scripts/multisport-board-model-intake.cjs");
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"manual-run-index-"));try{
+  const file=path.join(dir,"report.json");fs.writeFileSync(file,JSON.stringify({kind:"public_multisport_board_model_research_v1",generatedAt:at,results:[{lane:"manual",observedAt:obs,sourceRun:"123"},{lane:"manual",observedAt:obs,sourceRun:"123"},{lane:"manual",observedAt:obs,sourceRun:"invalid"}]}));
+  a.deepEqual(previousManualRuns(file,at),["123"]);a.deepEqual(previousManualRuns(file,"2026-12-05T22:00:00Z"),[]);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test("secondary Odds API research persists its manual run and cannot leak or promote data",async()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{previousManualRuns}=require("../scripts/multisport-board-model-intake.cjs");
+ const x={source:"The Odds API",sport:"NBA",lane:"manual",sourceRun:"456",observedAt:obs,archiveEvents:2,sourceRows:12,matchedEvents:1,modelRows:6,originalPlatformVerified:false,modelApproved:false,calibrated:false};
+ const d=await run({}, {at,revision:rev,load:async()=>[],loadOdds:async()=>[x]});validate(d,Date.parse(at));
+ for(const change of [{player:"private"},{calibrated:true},{modelApproved:true},{originalPlatformVerified:true},{modelRows:13},{observedAt:"2026-12-05T22:00:00Z"}])a.throws(()=>validate({...d,oddsResearch:[{...x,...change}]},Date.parse(at)));
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"odds-manual-index-"));try{
+  const file=path.join(dir,"report.json");fs.writeFileSync(file,JSON.stringify(d));a.deepEqual(previousManualRuns(file,at),["456"]);a.deepEqual(previousManualRuns(file,"2026-12-05T22:00:00Z"),[]);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test("unreadable scheduled and manual Odds receipts remain valid counts-only failure reports",async()=>{
+ const d=await run({read:async()=>{throw Error("unreadable");}}, {at,revision:rev,load:async()=>[],priorRuns:["456"]});
+ a.equal(d.oddsResearch.length,4);a.equal(d.oddsResearch.filter(x=>x.lane==="manual").length,2);a.ok(d.oddsResearch.every(x=>x.status==="source_or_model_receipt_unverified"));validate(d,Date.parse(at));
+});
+
+test("verified December 3 manual capture can be rediscovered only on its Pacific observation date",()=>{
+ const {recoveredManualRuns}=require("../scripts/multisport-board-model-intake.cjs");
+ a.deepEqual(recoveredManualRuns("2026-12-04T01:00:00Z"),["47230642405"]);a.deepEqual(recoveredManualRuns("2026-12-04T16:00:00Z"),[]);
+});

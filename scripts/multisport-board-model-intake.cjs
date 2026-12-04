@@ -1,7 +1,7 @@
 "use strict";
 // Archive-only research: no operator calls, wagers, prospective freeze or calibration promotion.
 const fs=require("node:fs");
-const {archiveFrom,sha,immutable}=require("./morning-board-identity-join.cjs");
+const {archiveFrom,sha,immutable,rosterJoin}=require("./morning-board-identity-join.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
 const {readScheduled}=require("./independent-nhl-ranking-intake.cjs");
@@ -73,7 +73,7 @@ async function nativeScheduled(a,date,slot,sport,at){
  checkBoard(d,r,"Underdog",sport,false);
  return {platform:"Underdog",sport,r,d,sourceRun:null,lane:"scheduled",base};
 }
-async function discover(a,date,at,manualRun){
+async function discover(a,date,at,manualRun,priorRuns=[]){
  const out=[];
  for(const [platform,sport] of platforms.flatMap(p=>sports.map(s=>[p,s]))){
   if(platform==="PrizePicks"&&!trad.includes(sport))continue;
@@ -84,7 +84,7 @@ async function discover(a,date,at,manualRun){
    }else{const x=await nativeScheduled(a,date,slot,sport,at);if(x)out.push(x);}
   }catch{out.push({platform,sport,status:"archive_unverified"});}
  }
- for(const [v,run] of [["v1",null],["v2",null],...(manualRun?[["v1",manualRun]]:[])])try{out.push(...await manualScopes(a,date,at,v,run));}catch{out.push({status:"manual_manifest_unverified"});}
+ for(const [v,run] of [["v1",null],["v2",null],...[...new Set([manualRun,...priorRuns].filter(x=>/^\d+$/.test(x??"")))].slice(0,4).map(run=>["v1",run])])try{out.push(...await manualScopes(a,date,at,v,run));}catch{out.push({status:"manual_manifest_unverified"});}
  return out;
 }
 // Explicit public derived player-name scope. Owner confirmed partner publication rights
@@ -111,6 +111,7 @@ async function evaluate(a,x,at,revision,deps={}){
   const source=platform==="PrizePicks"?fromPartner(sport,d.rows,obs,{allTiers:true}):underOffers({...d,at:obs},obs,sport,{allTiers:true});
   const ctx=await (deps.identities??asOfIdentity)(a,obs);
   const matched=exactOffers(source,sport,ctx.events,obs,platform);
+  result.identityDiagnostics={events:ctx.events.filter(e=>e.sport===sport).length,localStatus:ctx.diagnostics?.localStatus??"unknown",archiveStatus:ctx.diagnostics?.archiveStatus??"unknown",join:rosterJoin(sport,source.filter(o=>o.identity),ctx.events,obs).counts};
   const past=(deps.history??history)(ROOT,obs,{context:true}).filter(x=>x.sport===sport).map(x=>({...x,season:x.season??season(x.sport,x.startAt,x.eventId)}));
   const t=tierResearch(matched,past,obs);
   for(const tier of platform==="PrizePicks"?["standard","goblin","demon"]:["standard","native_variant"]){
@@ -118,7 +119,19 @@ async function evaluate(a,x,at,revision,deps={}){
    result.byTier[tier]={eligible:source.filter(o=>o.identity&&o.tier===tier).length,matched:matched.filter(o=>o.tier===tier).length,historyReady:t.rows.filter(o=>o.tier===tier).length,modelRows:ranked.length};
    rows.push(...ranked);
   }
-  result.excluded=t.states;named=namedPartnerRows(x,rows,source,at);
+  result.excluded=t.states;
+  if(sport==="NHL"){
+   const preview=require("./collect-independent-nhl-preview.cjs");
+   let packets=[];try{packets=await (deps.preview??preview.read)(a,at);}catch{}
+   const v={packets:packets.length,futureOffers:0,projectedRole:0,reportedUnavailable:0,unknown:0,positiveParticipation:0};
+   for(const o of t.rows.filter(o=>dt(o.startAt)>dt(at)+900000)){
+    v.futureOffers++;const q=preview.lookup(packets,o,at);
+    if(["injured","scratched"].includes(q?.status))v.reportedUnavailable++;
+    else if(q?.projectedRole)v.projectedRole++;else v.unknown++;
+   }
+   result.availability=v;
+  }
+  named=namedPartnerRows(x,rows,source,at);
  }else if(platform==="Underdog"){
   const binding=await (deps.bindings??reviewedBindings)(a,()=>obs);
   const b=bindNative({...d,at:obs},r.sha256,binding.rows,obs);
@@ -127,15 +140,40 @@ async function evaluate(a,x,at,revision,deps={}){
   const maps=mapRows(hist.packets).filter(p=>dt(p.knownAt)<=dt(obs)).map(p=>p.row);
   rows=b.rows.map(o=>({offer:o,forecast:esports.predict(o,maps)}));
   result.byTier.standard={eligible:d.rows.length,matched:b.rows.length,historyReady:rows.filter(x=>x.forecast.status==="research_only").length,modelRows:rows.filter(x=>x.forecast.status==="research_only").length};
-  result.excluded=b.excluded;result.bindingStatus=binding.status;
+  result.excluded=b.excluded;result.bindingStatus=binding.status;result.historyStatus=hist.status;result.reviewedMapObservations=maps.length;
  }else{result.status="source_scope_not_supported";}
  const packet={kind:"restricted_multisport_board_model_v1",platform,sport,lane:x.lane,observedAt:obs,evaluatedAt:at,sourceDigest:r.sha256,revision,retrospectiveOnly:true,prospectiveFreeze:false,calibrated:false,rows};
  const bytes=enc(packet),digest=sha(bytes);await immutable(a,"morning/multisport-board-model-v1/"+clockDate(obs)+"/"+platform+"/"+sport+"/"+digest+".json",bytes);
  return {result:{...result,packetDigest:digest},named};
 }
-async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SHA,manualRun=null,load=discover,evalScope=evaluate}={}){
+// Odds API source-labelled thresholds remain separate from native identity and release claims.
+async function oddsEvidence(a,date,at,runs){
+ const out=[];
+ for(const [slot,lane] of ["06","09"].flatMap(slot=>[[slot,"odds-dfs-scheduled"],...runs.map(id=>[slot,"odds-dfs-nba-manual-"+id])])){
+  const base=["morning",date,slot,lane].join("/");
+  try{
+   const p=await read(a,base+"/run-receipt.json");if(!p)continue;
+   const scheduled=lane==="odds-dfs-scheduled",claim=await read(a,base+(scheduled?"/slot-claim.json":"/run-claim.json"));
+   if(!claim||p.date!==date||p.targetSlot!==slot||p.archiveLane!==lane||p.originalOfferIdsVerified!==false||
+    p.rawRowsPublished!==0||!Number.isFinite(dt(p.startedAt))||!Number.isFinite(dt(p.finishedAt))||
+    !(dt(p.startedAt)<=dt(p.finishedAt)&&dt(p.finishedAt)<=dt(at))||!Array.isArray(p.events)||p.events.length>200||
+    (scheduled?claim.kind!=="odds_dfs_scheduled_slot_claim_v1"||p.trigger!=="schedule"||claim.date!==date||claim.slot!==slot||claim.cron!==p.cron||p.scheduledCaptureVerified!==true:
+     claim.kind!=="odds_nba_manual_primary_claim_v1"||p.trigger!=="workflow_dispatch"||claim.runId!==lane.split("-").at(-1)||p.scheduledCaptureVerified!==false))throw Error("odds_receipt");
+   const ev=p.events.filter(e=>e.sport==="NBA"&&e.archiveReadbackVerified===true&&e.runId===claim.runId&&
+    hash(e.sha256)&&/^[a-f0-9]{32}$/.test(e.eventId??"")&&dt(e.observedAt)<=dt(e.readbackAt)&&dt(e.readbackAt)<=dt(p.finishedAt)&&
+    (!scheduled||e.scheduledCaptureVerified===true&&sameSlot(e.observedAt,date,slot)&&sameSlot(e.readbackAt,date,slot)));
+   if(!ev.length)continue;
+   const integrated=await require("./odds-dfs-model-input.cjs").integrate({...p,events:ev},a);
+   out.push({source:"The Odds API",sport:"NBA",lane:scheduled?"scheduled":"manual",sourceRun:claim.runId,observedAt:ev.map(e=>e.observedAt).sort().at(-1),archiveEvents:ev.length,
+    sourceRows:integrated.events.reduce((n,e)=>n+(e.sourceRows??0),0),matchedEvents:integrated.events.filter(e=>e.eventMatched===true).length,
+    modelRows:integrated.researchRows,originalPlatformVerified:false,modelApproved:false,calibrated:false});
+  }catch{out.push({source:"The Odds API",sport:"NBA",lane:lane==="odds-dfs-scheduled"?"scheduled":"manual",status:"source_or_model_receipt_unverified"});}
+ }
+ return out;
+}
+async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SHA,manualRun=null,priorRuns=[],load=discover,evalScope=evaluate,loadOdds=oddsEvidence}={}){
  if(!Number.isFinite(dt(at))||! /^[a-f0-9]{40}$/.test(revision??"")||manualRun!==null&&!/^\d+$/.test(manualRun))throw Error("clock_or_revision");
- const inputs=await load(a,clockDate(at),at,manualRun),results=[],named=[],seen=new Set();
+ const inputs=await load(a,clockDate(at),at,manualRun,priorRuns),results=[],named=[],seen=new Set();
  for(const x of inputs){
   if(!x.r){results.push({platform:x.platform??null,sport:x.sport??null,status:x.status});continue;}
   const k=[x.platform,x.sport,x.r.sha256].join("/");
@@ -143,16 +181,25 @@ async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SH
   try{const v=await evalScope(a,x,at,revision);results.push(v.result);named.push(...v.named);}
   catch{results.push({platform:x.platform,sport:x.sport,status:"model_or_archive_unverified",archivedRows:x.r.count});}
  }
+ const oddsResearch=await loadOdds(a,clockDate(at),at,[...new Set([manualRun,...priorRuns].filter(x=>/^\d+$/.test(x??"")))].slice(0,4));
  const coverage=platforms.flatMap(platform=>sports.map(sport=>({platform,sport,status:results.some(x=>x.platform===platform&&x.sport===sport&&x.status==="evaluated")?"research_evaluated":results.some(x=>x.platform===platform&&x.sport===sport)?"unverified_or_unavailable":"no_verified_capture"})));
  // Bounded derived historical view, never a current recommendation list.
  const latest=new Map();for(const row of named){const k=row.sport;latest.set(k,Math.max(latest.get(k)??0,dt(row.observedAt)));}
  const publicRows=named.filter(row=>dt(row.observedAt)===latest.get(row.sport));
- return {kind:"public_multisport_board_model_research_v1",generatedAt:at,revision,results,coverage,rows:publicRows,
+ return {kind:"public_multisport_board_model_research_v1",generatedAt:at,revision,results,coverage,rows:publicRows,oddsResearch,
   ownerApprovedDerivedPartnerPublication:true,externalPredictionFallback:false,researchOnly:true,modelApproved:false,
   originalPlatformVerified:false,calibrated:false,prospectiveFreeze:false,rawRowsPublished:0,paidRequests:0,providerRequests:0,privateRepoUsed:false};
 }
-if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null}).then(r=>{
+// Recovery seed for the verified Dec 3 15:48 Pacific manual capture that an older report overwrote.
+// Only a candidate pointer: manualScopes still verifies the actual immutable claim, receipt, digest and clocks.
+function recoveredManualRuns(at){return clockDate(at)==="2026-12-03"?["47230642405"]:[];}
+function previousManualRuns(file,at){
+ try{const p=JSON.parse(fs.readFileSync(file,"utf8"));if(p.kind!=="public_multisport_board_model_research_v1"||dt(p.generatedAt)>dt(at)||clockDate(p.generatedAt)!==clockDate(at))return [];
+ return [...new Set([...(p.results??[]),...(p.oddsResearch??[])].filter(x=>x.lane==="manual"&&x.observedAt&&Number.isFinite(dt(x.observedAt))&&clockDate(x.observedAt)===clockDate(at)&&/^\d+$/.test(x.sourceRun??"")).sort((a,b)=>dt(b.observedAt)-dt(a.observedAt)).map(x=>String(x.sourceRun)))].slice(0,4);
+ }catch{return [];}
+}
+if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null,priorRuns:[...new Set([process.env.INTAKE_ODDS_RUN,...recoveredManualRuns(new Date().toISOString()),...previousManualRuns(process.argv[2],new Date().toISOString())].filter(Boolean))]}).then(r=>{
  fs.writeFileSync(process.argv[2],JSON.stringify(r,null,2)+"\n");
  console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,paidRequests:0,rawRowsPublished:0}));
 }).catch(()=>{console.error("Multisport archive intake failed closed");process.exitCode=1;});
-module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard};
+module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns};

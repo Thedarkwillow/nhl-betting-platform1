@@ -117,8 +117,13 @@ function nativeOfferValid(row,at){
    x.payoutMultiplier===1&&["higher","lower"].includes(x.side));
 }
 function freezeKey(date,slot,sport,lane){return [archBase,date,slot,sport,lane].join("/");}
-async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeague}){
+async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeague,archiveOnly=false}){
  const prefix=["morning",date,slot].join("/");
+ if(archiveOnly){
+  const x=await require("./independent-nhl-ranking-intake.cjs").readScheduled(a,date,slot,clock(),sport);
+  if(!x)throw Error("scheduled_partner_archive_pending");
+  return {obs:x.r.observedAt,sourceDigest:x.r.sha256,source:"verified_scheduled_partner_archive",rows:fromPartner(sport,x.d.rows,x.r.observedAt),requests:0};
+ }
  const normal=await get(a,prefix+"/prizepicks/"+sport+".json");
  if(normal){
   const d=decode(normal);
@@ -174,17 +179,22 @@ function verifyRead(f,r){
   f.model===MODEL&&r.rows===f.rows?.length&&f.rows.length>0&&dt(f.obs)<=dt(f.clock)&&dt(f.clock)<=dt(r.readbackAt)&&
   sameSlot(r.readbackAt,f.date,f.slot)&&f.rows.every(o=>o.asOf===f.clock&&dt(r.readbackAt)<dt(o.startAt)-900000&&nativeOfferValid(o,r.readbackAt));
 }
+function archiveWake(env){
+ return env.GITHUB_EVENT_NAME==="workflow_run"&&env.PAPER_UPSTREAM_BRANCH==="main"&&env.PAPER_UPSTREAM_EVENT==="schedule"&&
+ ["Scheduled direct PrizePicks partner morning receipts","Native Underdog morning roster research"].includes(env.PAPER_UPSTREAM_NAME);
+}
 async function makeFreeze(a,env,clock=now){
  const t=clock(),{date,hour}=dayClock(dt(t)),trigger=env.GITHUB_EVENT_NAME;
  const timing=require("./public-morning-readiness.cjs").actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,dt(t),[19],{recover:env.ACTUAL_HOUR_RECOVERY==="true"}),planned=timing.slot;
+ const wake=archiveWake(env),archiveOnly=trigger==="schedule"||wake;
  const slot=trigger==="schedule"?planned:hour;
  const deployment=trigger==="push"||trigger==="workflow_dispatch";
- if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||(!deployment&&trigger!=="schedule")||
+ if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||(!deployment&&!archiveOnly)||
     !sameSlot(t,date,slot))return {status:"not_in_authorized_capture_window",date,slot,trigger,results:[]};
  const lane=deployment?"deployment":"scheduled", revision=env.GITHUB_SHA;
  const hist=history(ROOT,t,{context:true});
  const scopes=sports.map(sport=>({sport,platform:"PrizePicks",targetLane:lane}));
- if(trigger==="schedule")scopes.push(...sports.map(sport=>({sport,platform:"Underdog",targetLane:"underdog-scheduled"})));
+ if(archiveOnly)scopes.push(...sports.map(sport=>({sport,platform:"Underdog",targetLane:"underdog-scheduled"})));
  const results=await Promise.all(scopes.map(async ({sport,platform,targetLane})=>{
   const base=freezeKey(date,slot,sport,targetLane);
   try{
@@ -192,8 +202,8 @@ async function makeFreeze(a,env,clock=now){
    const separate=platform==="Underdog"?await readUnderdogPaper(a,date,slot,clock(),sport):null;
    if(platform==="Underdog"&&!separate)return {sport,platform,status:"no_scheduled_native_underdog_receipt",sourceRequests:0};
    // Claim this slot before the optional direct network read. Never pull twice on replay.
-   if(!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
-   const s=separate??await pullOrRead(a,date,slot,sport,{manual:deployment,clock});
+   if(!archiveOnly&&!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
+   const s=separate??await pullOrRead(a,date,slot,sport,{manual:deployment,clock,archiveOnly});
    const asOf=clock();
    const identityContext=await require("./current-independent-identity.cjs").asOfIdentity(a,s.obs);
    const identities=identityContext.events;
@@ -258,6 +268,11 @@ async function makeFreeze(a,env,clock=now){
     }
     availability=r=>{const x=statusLookup(board,receipts,identities,schedule)(r);return x?{...x,reportedAt:x.reportedAt??x.reportPublishedAt}:null;};
    }catch{}
+   if(sport==="NHL")try{
+    const preview=require("./collect-independent-nhl-preview.cjs"),packets=await preview.read(a,s.obs),previous=availability;
+    availability=row=>{const q=preview.lookup(packets,row,s.obs);return ["injured","scratched"].includes(q?.status)?
+     {status:"out",reportedAt:q.knownAt,receiptDigest:q.receiptDigest,positiveParticipationVerified:false}:previous(row);};
+   }catch{}
    const parityIndex=parity.historyIndex([...hist.filter(h=>h.sport===sport),...(goalie?.history??[])],s.obs);
    for(const row of f.rows){
     const x=parity.candidate(row,parityIndex,s.obs,availability(row));
@@ -268,11 +283,15 @@ async function makeFreeze(a,env,clock=now){
     parityCounts.signatures[x.signature]=(parityCounts.signatures[x.signature]??0)+1;
     for(const reason of x.missing)parityCounts.missing[reason]=(parityCounts.missing[reason]??0)+1;
    }
+   if(archiveOnly&&f.rows.length){
+    if(!sameSlot(clock(),date,slot))return {sport,platform,status:"closed_slot",sourceRequests:0};
+    if(!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
+   }
    return {sport,platform,source:s.source,sourceRequests:s.requests,identityContext:identityContext.diagnostics,positionStatus,teamMatchupStatus,parityCounts,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
     ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,platform,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));
- return {status:"pregame_freeze_evaluated",date,slot,trigger,triggerIdentification:deployment?"manual":timing.mode,results};
+ return {status:"pregame_freeze_evaluated",date,slot,trigger,triggerIdentification:deployment?"manual":wake?"verified_archive_wake":timing.mode,results};
 }
 async function readFrozen(a,base){
  const r=decode(await get(a,base+"/receipt.json"));
@@ -371,4 +390,4 @@ if(require.main===module)(async()=>{
   ...result,paidCredits:0,rawRowsPublished:0,calibrationApproved:false};
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
 })().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
-module.exports={history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage};
+module.exports={archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage};

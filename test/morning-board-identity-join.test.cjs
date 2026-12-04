@@ -146,3 +146,10 @@ test("NBA and NHL use separate scheduled input receipts and reject cross-sport r
  s.cache.set(base+"NBA-receipt.json",s.cache.get(base+"NHL-receipt.json"));
  await a.rejects(readUnderdogPaper(s,date,"06",at,"NBA"),/receipt/);
 });
+
+test("archive wake accepts only trusted scheduled main collectors; missing archive never calls a provider",async()=>{
+ const {archiveWake,pullOrRead}=require("../scripts/morning-paper-research.cjs");
+ const env={GITHUB_EVENT_NAME:"workflow_run",PAPER_UPSTREAM_BRANCH:"main",PAPER_UPSTREAM_EVENT:"schedule",PAPER_UPSTREAM_NAME:"Native Underdog morning roster research"};
+ a.equal(archiveWake(env),true);for(const change of [{PAPER_UPSTREAM_BRANCH:"fork"},{PAPER_UPSTREAM_EVENT:"pull_request"},{PAPER_UPSTREAM_NAME:"untrusted"}])a.equal(archiveWake({...env,...change}),false);
+ let calls=0;await a.rejects(pullOrRead(store(),date,"06","NFL",{archiveOnly:true,clock:()=>at,fetcher:async()=>{calls++;}}),/scheduled_partner_archive_pending/);a.equal(calls,0);
+});

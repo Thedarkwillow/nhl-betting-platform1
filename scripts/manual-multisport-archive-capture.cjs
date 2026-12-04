@@ -30,7 +30,7 @@ async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull
  const wanted=sport=>requested==="ALL"||requested===sport;
  const chosen=env.MANUAL_CAPTURE_PLATFORM||"Both";
  if(!["Both","PrizePicks","Underdog"].includes(chosen))throw Error("unsupported_platform");
- if(chosen!=="Underdog")for(const l of [...LEAGUES,{sport:"NBA",leagueId:7,minimumRows:1}]){
+ if(chosen!=="Underdog")for(const l of LEAGUES){
   if(!wanted(l.sport))continue;
   try{const x=await pull({...l,minimumRows:1},{maxAttempts:1});await save("PrizePicks",l.sport,x.receivedAt,{kind:"manual_direct_partner_observation_v1",source:"partner-api.prizepicks.com",sport:l.sport,observedAt:x.receivedAt,columns:COLUMNS,rows:x.rows,belowMorningMinimum:x.rows.length<l.minimumRows,originalAppVerified:false});}
   catch(e){const m=/HTTP (401|403|429)/.exec(e.message??"");s.scopes.push({platform:"PrizePicks",sport:l.sport,status:m?"provider_refused_"+m[1]:"source_or_archive_unverified"});if(m)break;}

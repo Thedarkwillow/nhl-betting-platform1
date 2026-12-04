@@ -13,17 +13,17 @@ t("NFL no-source reports retain all strict negative release fields",()=>{
 t("scheduled zero-paid direct capture records an in-hour digest and fallback verifies without another pull",async()=>{
  const a0=vault();let calls=0;
  const opts={clock:()=>fixed,make:()=>a0,pull:async l=>{calls++;return {rows:Array(l.minimumRows).fill(["restricted"]),receivedAt:fixed};}};
- const r=await run(env,opts);a.equal(r.status,"scheduled_partner_scopes_verified");a.equal(calls,3);
- a.equal(r.paidRequests,0);a.equal(r.scopes.length,3);a.ok(!JSON.stringify(r).includes('["restricted"]'));
+ const r=await run(env,opts);a.equal(r.status,"scheduled_partner_scopes_verified");a.equal(calls,2);
+ a.equal(r.paidRequests,0);a.equal(r.scopes.length,2);a.ok(!JSON.stringify(r).includes('["restricted"]'));
  const s=await run({...env,GITHUB_RUN_ID:"54321",GITHUB_EVENT_SCHEDULE:"13 9 * * *"},opts);
- a.equal(s.status,"scheduled_partner_scopes_verified");a.equal(calls,3);
+ a.equal(s.status,"scheduled_partner_scopes_verified");a.equal(calls,2);
  for(const override of [{GITHUB_EVENT_NAME:"workflow_dispatch"},{GITHUB_EVENT_SCHEDULE:"3 6 * * *"},{GITHUB_RUN_ATTEMPT:"2"}])
   a.equal((await run({...env,...override},opts)).status,"outside_original_scheduled_window");
 });
 t("a manual archive cannot satisfy the scheduled receipt",async()=>{
  const v=vault(new Map([["morning/2026-11-30/09/partner-prizepicks/NBA.json",Buffer.from("{}")]]));
  const r=await run(env,{clock:()=>fixed,make:()=>v,pull:async()=>{throw Error("unavailable");}});
- a.equal(r.status,"scheduled_partner_scopes_incomplete");a.equal(r.scopes.find(x=>x.sport==="NBA").status,"existing_board_without_scheduled_receipt");
+ a.equal(r.status,"scheduled_partner_scopes_incomplete");a.equal(r.scopes.some(x=>x.sport==="NBA"),false);
 });
 t("esports archive absence is reported distinctly and a tampered batch cannot enter the exact join audit",async()=>{
  const {load}=require("../scripts/materialize-esports-authorized-finals.cjs"),{sha}=require("../scripts/morning-board-identity-join.cjs");
@@ -71,4 +71,4 @@ t("UTC schedules handle both Pacific offsets, reject the inactive offset and can
  a.equal(r.status,"outside_original_scheduled_window");
 });
 
-t("mismatched known scheduled cron recovers actual Pacific hour, never another hour",async()=>{const {actualMorningTrigger}=require("../scripts/public-morning-readiness.cjs");const at="2026-12-02T14:06:13Z";a.equal(actualMorningTrigger("33 16 * * *",Date.parse(at),[33],{recover:true}).slot,"06");a.equal(actualMorningTrigger("33 16 * * *",Date.parse(at),[33]).slot,null);a.equal(actualMorningTrigger("33 16 * * *",Date.parse("2026-12-02T15:06:13Z"),[33],{recover:true}).slot,null);a.equal(actualMorningTrigger("50 10 * * *",Date.parse(at),[19],{recover:true}).slot,null);const v=vault();let calls=0;const opt={clock:()=>at,make:()=>v,pull:async l=>{calls++;return {rows:Array(l.minimumRows).fill(["restricted"]),receivedAt:at};}};const r=await run({...env,GITHUB_EVENT_SCHEDULE:"33 16 * * *",ACTUAL_HOUR_RECOVERY:"true"},opt);a.equal(r.slot,"06");a.equal(r.triggerIdentification,"actual_hour_schedule_recovery");a.equal(r.status,"scheduled_partner_scopes_verified");a.equal(calls,3);await run({...env,GITHUB_EVENT_SCHEDULE:"3 14 * * *",ACTUAL_HOUR_RECOVERY:"true"},opt);a.equal(calls,3);});
+t("mismatched known scheduled cron recovers actual Pacific hour, never another hour",async()=>{const {actualMorningTrigger}=require("../scripts/public-morning-readiness.cjs");const at="2026-12-02T14:06:13Z";a.equal(actualMorningTrigger("33 16 * * *",Date.parse(at),[33],{recover:true}).slot,"06");a.equal(actualMorningTrigger("33 16 * * *",Date.parse(at),[33]).slot,null);a.equal(actualMorningTrigger("33 16 * * *",Date.parse("2026-12-02T15:06:13Z"),[33],{recover:true}).slot,null);a.equal(actualMorningTrigger("50 10 * * *",Date.parse(at),[19],{recover:true}).slot,null);const v=vault();let calls=0;const opt={clock:()=>at,make:()=>v,pull:async l=>{calls++;return {rows:Array(l.minimumRows).fill(["restricted"]),receivedAt:at};}};const r=await run({...env,GITHUB_EVENT_SCHEDULE:"33 16 * * *",ACTUAL_HOUR_RECOVERY:"true"},opt);a.equal(r.slot,"06");a.equal(r.triggerIdentification,"actual_hour_schedule_recovery");a.equal(r.status,"scheduled_partner_scopes_verified");a.equal(calls,2);await run({...env,GITHUB_EVENT_SCHEDULE:"3 14 * * *",ACTUAL_HOUR_RECOVERY:"true"},opt);a.equal(calls,2);});

@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths: ['.github/requests/dec03-nba-paid-fallback.txt']
   workflow_dispatch:
+    inputs:
+      nba_only:
+        description: 'Use The Odds API for NBA only, actual-time archive and model evaluation'
+        type: boolean
+        default: true
   schedule:
     - cron: '0 6 * * *'
       timezone: America/Los_Angeles
@@ -36,6 +41,7 @@ jobs:
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:
           DEC03_NBA_MANUAL_FALLBACK: "true"
+          NBA_PRIMARY_MANUAL: ${{ github.event_name == 'workflow_dispatch' && inputs.nba_only }}
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}

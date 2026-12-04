@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       approved:
-        description: 'Owner requests actual-time zero-metered capture (existing paid fallback is separate)'
+        description: 'Owner requests actual-time capture; NBA uses existing Odds API credits within quota limits'
         type: boolean
         required: true
         default: false
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +34,19 @@ jobs:
         with:
           node-version: '22'
       - run: node --test test/manual-multisport-archive-capture.test.cjs
+      - name: Collect NBA first using The Odds API and evaluate our model
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved && github.run_attempt == 1 && (inputs.sport == 'ALL' || inputs.sport == 'NBA')
+        env:
+          NBA_PRIMARY_MANUAL: "true"
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/odds-dfs-board-recovery.cjs | tee "$RUNNER_TEMP/nba-odds-primary.json"
+        continue-on-error: true
       - name: Archive owner-requested direct partner and native Underdog capture
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved && github.run_attempt == 1
         env:

@@ -73,3 +73,11 @@ test("December 3 legacy NBA fallback receipt requires owner claim and actual arc
  const x=await oddsEvidence({read:async k=>k===base+"dec03-nba-owner-receipt.json"?Buffer.from(JSON.stringify(p)):null},"2026-12-03",at,[]);
  a.deepEqual(x,[{source:"The Odds API",sport:"NBA",lane:"manual",status:"source_or_model_receipt_unverified"}]);
 });
+
+test("game-day context uses original observation time and stores restricted contextual fields only",async()=>{
+ const {actualOfferContext}=require("../scripts/multisport-board-model-intake.cjs");
+ const offer={eventId:"g",playerId:"p",team:"TOR",opponent:"BOS",startAt:"2026-12-04T03:00:00Z",headToHead:{n:2},historicalSeasons:{2026:{n:3}},historicalWorkload:{unit:"minutes",n:3,mean:25}};
+ const event={sport:"NBA",eventId:"g",startAt:offer.startAt,observedAt:obs,roster:[{playerId:"p",team:"TOR",position:"G"}]};
+ const x=await actualOfferContext({},"NBA",[offer],[event],[],obs,async(_,board,rows)=>{a.equal(board.observedAt,obs);a.equal(rows[0].position,"G");a.equal(rows[0].historyContext.recentRecordedWorkload.average,25);rows[0].independentContext={positiveParticipationVerified:false};return {rows:1,headToHead:1,positiveParticipation:0};});
+ a.equal(x.offerCount,1);a.equal(x.headToHead,1);a.equal(x.rows,undefined);a.equal(offer.independentContext.positiveParticipationVerified,false);
+});

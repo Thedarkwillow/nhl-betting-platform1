@@ -29,11 +29,11 @@ function nbaHistoryIndex(root,at){
   const k=JSON.stringify([norm(p.player),code("NBA",p.team)]),a=m.get(k)??new Map(),g=a.get(String(p.playerId))??new Set();g.add(d.gameId);a.set(String(p.playerId),g);m.set(k,a);
  }return m;
 }
-async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().toISOString(),discover=false}={}){
+async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().toISOString(),discover=false,discoverSports=["NBA","NHL","NFL"]}={}){
  const result={events:[],requests:0,failures:0,sourceProofs:[],failureKinds:{},byStage:{}},cache=new Map(),MAX=100,denied=new Set();
  const tally=(key)=>result.byStage[key]=(result.byStage[key]??0)+1;
  async function get(url){if(cache.has(url))return cache.get(url);const host=new URL(url).hostname;if(result.requests>=MAX||denied.has(host))return null;result.requests++;let out=null;try{const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{accept:"application/json"}});if(!r.ok){if([401,403,429].includes(r.status))denied.add(host);throw Error("http_"+r.status);}const b=Buffer.from(await r.arrayBuffer());if(b.length>20e6)throw Error("size");out={data:JSON.parse(b),at:clock(),sha256:sha(b),url};result.sourceProofs.push({at:out.at,sha256:out.sha256,url});}catch(e){result.failures++;const k=host+":"+(/^http_\d+$/.test(e.message)?e.message:e.name==="TimeoutError"?"timeout":"transport_or_schema");result.failureKinds[k]=(result.failureKinds[k]??0)+1;}cache.set(url,out);return out;}
- const now=clock(),future=documents.filter(d=>dt(d.event.commence_time)>dt(now)+900000),enabled=s=>discover||future.some(d=>d.sport===s);
+ const now=clock(),future=documents.filter(d=>dt(d.event.commence_time)>dt(now)+900000),enabled=s=>discover?discoverSports.includes(s):future.some(d=>d.sport===s);
  const schedule=enabled("NBA")?await get("https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json"):null;
  const nbaGames=officialNBA(schedule?.data).map(g=>({...g,proof:schedule.sha256}));
  const eastern=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});

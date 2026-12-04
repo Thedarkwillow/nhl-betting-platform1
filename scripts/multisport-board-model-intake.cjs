@@ -130,6 +130,20 @@ function laterIdentityDiagnostics(source,sport,events,observedAt,at){
  const j=rosterJoin(sport,offers,later,at);
  return {checkedAt:at,events:later.length,eligible:j.sourceRows,matched:j.matchedRows,counts:j.counts,eventClocks:eventClockDiagnostics(offers,sport,later,at),originalClockUnchanged:true,prospectiveFreeze:false};
 }
+// Context comes from the original archive observation clock, never the replay clock.
+async function actualOfferContext(a,sport,offers,events,past,obs,attach=require("./odds-dfs-context-features.cjs").attach){
+ if(!offers.length)return {status:"no_history_ready_offers",offerCount:0,positiveParticipation:0};
+ const rows=offers.map(o=>{
+  const roles=new Set(events.filter(e=>e.sport===sport&&String(e.eventId)===o.eventId&&dt(e.observedAt)<=dt(obs)&&dt(e.startAt)===dt(o.startAt)).flatMap(e=>e.roster.filter(p=>String(p.playerId)===o.playerId&&p.team===o.team).map(p=>p.position).filter(Boolean)));
+  const w=o.historicalWorkload;
+  return {...o,nativePlayerId:o.playerId,nativeEventId:o.eventId,position:roles.size===1?[...roles][0]:null,identityEvidenceAfterCapture:false,historyContext:{headToHead:o.headToHead,seasons:o.historicalSeasons,recentRecordedWorkload:w?{unit:w.unit,sample:w.n,average:w.mean}:null}};
+ });
+ try{const {rows:offerCount,...counts}=await attach(a,{sport,date:clockDate(obs),observedAt:obs},rows,events,past);
+  if(offerCount!==offers.length)throw Error("context_count");
+  for(let i=0;i<offers.length;i++)offers[i].independentContext=rows[i].independentContext;
+  return {status:"as_of_context_evaluated",offerCount,...counts};
+ }catch{return {status:"context_unavailable",offerCount:offers.length,positiveParticipation:0};}
+}
 async function evaluate(a,x,at,revision,deps={}){
  const {platform,sport,r,d}=x,obs=r.observedAt;
  const result={platform,sport,lane:x.lane,source:d.source,sourceRun:x.sourceRun,sourceDigest:r.sha256,observedAt:obs,archivedRows:r.count,
@@ -146,6 +160,7 @@ async function evaluate(a,x,at,revision,deps={}){
   }
   const past=(deps.history??history)(ROOT,obs,{context:true}).filter(x=>x.sport===sport).map(x=>({...x,season:x.season??season(x.sport,x.startAt,x.eventId)}));
   const t=tierResearch(matched,past,obs);
+  result.asOfGameDayContext=await actualOfferContext(a,sport,t.rows,ctx.events,past,obs,deps.attachContext);
   for(const tier of platform==="PrizePicks"?["standard","goblin","demon"]:["standard","native_variant"]){
    const ranked=rankTier(t.rows,tier);
    result.byTier[tier]={eligible:source.filter(o=>o.identity&&o.tier===tier).length,matched:matched.filter(o=>o.tier===tier).length,historyReady:t.rows.filter(o=>o.tier===tier).length,modelRows:ranked.length};
@@ -237,4 +252,4 @@ if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INT
  fs.writeFileSync(process.argv[2],JSON.stringify(r,null,2)+"\n");
  console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,paidRequests:0,rawRowsPublished:0}));
 }).catch(()=>{console.error("Multisport archive intake failed closed");process.exitCode=1;});
-module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics,eventClockDiagnostics};
+module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics,eventClockDiagnostics,actualOfferContext};

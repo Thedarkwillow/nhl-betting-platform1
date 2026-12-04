@@ -4,7 +4,7 @@ const {collect,uniqueRoster}=require("./odds-dfs-independent-identity.cjs");
 const {sha,immutable}=require("./morning-board-identity-join.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const dt=Date.parse,now=()=>new Date().toISOString(),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
-const slots=["early","midday","afternoon","manual","repair"],bytes=x=>Buffer.from(JSON.stringify(x)+"\n");
+const slots=["early","midday","afternoon","manual","repair","nba-repair"],bytes=x=>Buffer.from(JSON.stringify(x)+"\n");
 const root=(date,slot)=>"morning/current-independent-identity-v1/"+date+"/"+slot;
 const horizon=s=>s==="NFL"?168:36;
 function current(events,at){
@@ -36,7 +36,9 @@ async function refresh(a,{clock=now,discover=collect,slot="manual"}={}){
  if(!slots.includes(slot))throw Error("identity_slot");
  const at=clock(),date=dayClock(dt(at)).date,k=root(date,slot);
  if(await a.read(k+"/receipt.json",{missingOk:true}))return {...await read(a,at),status:"existing_current_identity",requests:0,paidRequests:0};
- const q=await discover([],{discover:true,clock}),capturedAt=clock(),events=current(q.events,capturedAt);
+ const targeted=slot==="nba-repair";
+ if(targeted&&!await a.putIfAbsent(k+"/attempt.json",bytes({kind:"nba_only_identity_repair_attempt_v1",at})))return {...await read(a,at),status:"nba_identity_repair_already_attempted",requests:0,paidRequests:0};
+ const q=await discover([],{discover:true,clock,...(targeted?{discoverSports:["NBA"]}:{})}),capturedAt=clock(),events=current(q.events.filter(e=>!targeted||e.sport==="NBA"),capturedAt);
  if(dayClock(dt(capturedAt)).date!==date)throw Error("identity_date_changed");
  if(!events.length)return {events:[],digests:[],status:"no_verified_current_identity",requests:q.requests,failures:q.failureKinds,byStage:q.byStage,bySport:Object.fromEntries(["NBA","NHL","NFL"].map(s=>[s,events.filter(e=>e.sport===s).length])),paidRequests:0};
  const raw=bytes({kind:"restricted_current_independent_identity_v1",capturedAt,events,sourceProofs:q.sourceProofs}),h=sha(raw);

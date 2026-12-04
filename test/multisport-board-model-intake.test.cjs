@@ -44,7 +44,7 @@ test("secondary Odds API research persists its manual run and cannot leak or pro
 
 test("unreadable scheduled and manual Odds receipts remain valid counts-only failure reports",async()=>{
  const d=await run({read:async()=>{throw Error("unreadable");}}, {at,revision:rev,load:async()=>[],priorRuns:["456"]});
- a.equal(d.oddsResearch.length,4);a.equal(d.oddsResearch.filter(x=>x.lane==="manual").length,2);a.ok(d.oddsResearch.every(x=>x.status==="source_or_model_receipt_unverified"));validate(d,Date.parse(at));
+ a.equal(d.oddsResearch.length,5);a.equal(d.oddsResearch.filter(x=>x.lane==="manual").length,3);a.ok(d.oddsResearch.every(x=>x.status==="source_or_model_receipt_unverified"));validate(d,Date.parse(at));
 });
 
 test("verified December 3 manual capture can be rediscovered only on its Pacific observation date",()=>{
@@ -65,4 +65,11 @@ test("clock diagnostics distinguish explicit NFL aliases and shifted start times
  const o={identity:{team:"JAC",opponent:"WSH",startAt:e.startAt}};
  const x=eventClockDiagnostics([o,{identity:{...o.identity,startAt:"2026-12-04T03:15:00Z"}},{identity:{...o.identity,startAt:"2026-12-04T08:00:00Z"}},{identity:{...o.identity,opponent:"SEA"}}],"NFL",[e],at);
  a.equal(x.recognizedAliasExactClock,1);a.equal(x.samePairWithin30Minutes,1);a.equal(x.samePairWithinOneDay,1);a.equal(x.noTeamPair,1);
+});
+
+test("December 3 legacy NBA fallback receipt requires owner claim and actual archive, never native offer identity",async()=>{
+ const {oddsEvidence}=require("../scripts/multisport-board-model-intake.cjs");
+ const base="morning/2026-12-03/09/odds-dfs/",p={date:"2026-12-03",targetSlot:"09",archiveLane:"odds-dfs",trigger:"push",manualFallback:"dec03_nba_only",priorManualDigest:hash,originalOfferIdsVerified:false,rawRowsPublished:0,startedAt:obs,finishedAt:obs,scheduledCaptureVerified:false,events:[]};
+ const x=await oddsEvidence({read:async k=>k===base+"dec03-nba-owner-receipt.json"?Buffer.from(JSON.stringify(p)):null},"2026-12-03",at,[]);
+ a.deepEqual(x,[{source:"The Odds API",sport:"NBA",lane:"manual",status:"source_or_model_receipt_unverified"}]);
 });

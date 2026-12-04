@@ -140,8 +140,8 @@ async function evaluate(a,x,at,revision,deps={}){
   const ctx=await (deps.identities??asOfIdentity)(a,obs);
   const matched=exactOffers(source,sport,ctx.events,obs,platform);
   result.identityDiagnostics={events:ctx.events.filter(e=>e.sport===sport).length,localStatus:ctx.diagnostics?.localStatus??"unknown",archiveStatus:ctx.diagnostics?.archiveStatus??"unknown",join:rosterJoin(sport,source.filter(o=>o.identity),ctx.events,obs).counts};
-  if(["NBA","NFL"].includes(sport))result.identityDiagnostics.eventClocks=eventClockDiagnostics(source,sport,ctx.events,obs);
-  if(["NBA","NFL"].includes(sport)&&dt(at)>dt(obs)){
+  if(trad.includes(sport))result.identityDiagnostics.eventClocks=eventClockDiagnostics(source,sport,ctx.events,obs);
+  if(trad.includes(sport)&&dt(at)>dt(obs)){
    try{const latest=await (deps.identities??asOfIdentity)(a,at);result.laterIdentityDiagnostics=laterIdentityDiagnostics(source,sport,latest.events.filter(e=>Array.isArray(e.identityProofs)&&new Set(e.identityProofs).size>=2&&e.identityProofs.every(hash)),obs,at);}catch{}
   }
   const past=(deps.history??history)(ROOT,obs,{context:true}).filter(x=>x.sport===sport).map(x=>({...x,season:x.season??season(x.sport,x.startAt,x.eventId)}));
@@ -181,21 +181,24 @@ async function evaluate(a,x,at,revision,deps={}){
 // Odds API source-labelled thresholds remain separate from native identity and release claims.
 async function oddsEvidence(a,date,at,runs){
  const out=[];
- for(const [slot,lane] of ["06","09"].flatMap(slot=>[[slot,"odds-dfs-scheduled"],...runs.map(id=>[slot,"odds-dfs-nba-manual-"+id])])){
+ const candidates=["06","09"].flatMap(slot=>[[slot,"odds-dfs-scheduled"],...runs.map(id=>[slot,"odds-dfs-nba-manual-"+id])]);
+ if(date==="2026-12-03")candidates.push(["09","odds-dfs"]);
+ for(const [slot,lane] of candidates){
   const base=["morning",date,slot,lane].join("/");
   try{
-   const p=await read(a,base+"/run-receipt.json");if(!p)continue;
-   const scheduled=lane==="odds-dfs-scheduled",claim=await read(a,base+(scheduled?"/slot-claim.json":"/run-claim.json"));
+   const legacy=lane==="odds-dfs",p=await read(a,base+(legacy?"/dec03-nba-owner-receipt.json":"/run-receipt.json"));if(!p)continue;
+   const scheduled=lane==="odds-dfs-scheduled",claim=await read(a,base+(scheduled?"/slot-claim.json":legacy?"/dec03-nba-owner-claim.json":"/run-claim.json"));
    if(!claim||p.date!==date||p.targetSlot!==slot||p.archiveLane!==lane||p.originalOfferIdsVerified!==false||
     p.rawRowsPublished!==0||!Number.isFinite(dt(p.startedAt))||!Number.isFinite(dt(p.finishedAt))||
     !(dt(p.startedAt)<=dt(p.finishedAt)&&dt(p.finishedAt)<=dt(at))||!Array.isArray(p.events)||p.events.length>200||
     (scheduled?claim.kind!=="odds_dfs_scheduled_slot_claim_v1"||p.trigger!=="schedule"||claim.date!==date||claim.slot!==slot||claim.cron!==p.cron||p.scheduledCaptureVerified!==true:
-     claim.kind!=="odds_nba_manual_primary_claim_v1"||p.trigger!=="workflow_dispatch"||claim.runId!==lane.split("-").at(-1)||p.scheduledCaptureVerified!==false))throw Error("odds_receipt");
+     legacy?claim.kind!=="owner_manual_nba_fallback_claim_v1"||p.trigger!=="push"||p.manualFallback!=="dec03_nba_only"||!hash(claim.priorDigest)||p.priorManualDigest!==claim.priorDigest||!/^\d+$/.test(claim.runId??"")||claim.at!==p.startedAt||p.scheduledCaptureVerified!==false:claim.kind!=="odds_nba_manual_primary_claim_v1"||p.trigger!=="workflow_dispatch"||claim.runId!==lane.split("-").at(-1)||p.scheduledCaptureVerified!==false))throw Error("odds_receipt");
    const ev=p.events.filter(e=>e.sport==="NBA"&&e.archiveReadbackVerified===true&&e.runId===claim.runId&&
     hash(e.sha256)&&/^[a-f0-9]{32}$/.test(e.eventId??"")&&dt(e.observedAt)<=dt(e.readbackAt)&&dt(e.readbackAt)<=dt(p.finishedAt)&&
     (!scheduled||e.scheduledCaptureVerified===true&&sameSlot(e.observedAt,date,slot)&&sameSlot(e.readbackAt,date,slot)));
    if(!ev.length)continue;
-   const integrated=await require("./odds-dfs-model-input.cjs").integrate({...p,events:ev},a);
+   const later=await asOfIdentity(a,at);
+   const integrated=await require("./odds-dfs-model-input.cjs").integrate({...p,events:ev},a,{laterEvents:later.events.filter(e=>e.identityProofs?.length>=2),identityCutoff:at});
    out.push({source:"The Odds API",sport:"NBA",lane:scheduled?"scheduled":"manual",sourceRun:claim.runId,observedAt:ev.map(e=>e.observedAt).sort().at(-1),archiveEvents:ev.length,
     sourceRows:integrated.events.reduce((n,e)=>n+(e.sourceRows??0),0),matchedEvents:integrated.events.filter(e=>e.eventMatched===true).length,
     modelRows:integrated.researchRows,originalPlatformVerified:false,modelApproved:false,calibrated:false});

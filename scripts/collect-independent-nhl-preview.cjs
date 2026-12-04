@@ -87,9 +87,9 @@ async function read(a,at){
 }
 function lookup(packets,o,at){
  if(!(dt(o.startAt)>dt(at)+900000))return null;
- const candidates=packets.filter(p=>dt(p.readbackAt)<=dt(at)&&dt(at)-dt(p.readbackAt)<=2*3600000&&p.sources.some(s=>String(s.gameId)===String(o.eventId)&&s.startAt===o.startAt&&[s.home,s.away].includes(o.team)&&[s.home,s.away].includes(o.opponent)&&o.team!==o.opponent)).sort((a,b)=>dt(b.readbackAt)-dt(a.readbackAt));
+ const candidates=packets.filter(p=>dt(p.readbackAt)<=dt(at)&&dt(at)-dt(p.readbackAt)<=2*3600000&&p.sources.some(s=>String(s.gameId)===String(o.eventId)&&dt(s.startAt)===dt(o.startAt)&&[s.home,s.away].includes(o.team)&&[s.home,s.away].includes(o.opponent)&&o.team!==o.opponent)).sort((a,b)=>dt(b.readbackAt)-dt(a.readbackAt));
  if(!candidates.length)return null;
- const p=candidates[0],match=x=>String(x.gameId)===String(o.eventId)&&String(x.playerId)===String(o.playerId)&&x.team===o.team&&x.eventStartsAt===o.startAt;
+ const p=candidates[0],match=x=>String(x.gameId)===String(o.eventId)&&String(x.playerId)===String(o.playerId)&&x.team===o.team&&dt(x.eventStartsAt)===dt(o.startAt);
  const status=p.rows.find(match),role=p.projectedRoles.find(match);
  return {receiptDigest:p.receiptDigest,knownAt:p.readbackAt,status:status?.status??null,projectedRole:status?null:role?.role??null,positiveParticipationVerified:false,confirmedPregameWorkload:false};
 }

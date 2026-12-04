@@ -21,7 +21,7 @@ function validate(d,now){
  audit(d.results);audit(d.coverage);
  // Secondary provider reports are counts-only, with an explicit allowlist.
  if(d.oddsResearch!==undefined){
-  if(!Array.isArray(d.oddsResearch)||d.oddsResearch.length>10)throw Error("odds_research_contract");
+  if(!Array.isArray(d.oddsResearch)||d.oddsResearch.length>11)throw Error("odds_research_contract");
   const count=n=>Number.isSafeInteger(n)&&n>=0;
   for(const x of d.oddsResearch){
    if(!x||x.source!=="The Odds API"||x.sport!=="NBA"||!["scheduled","manual"].includes(x.lane))throw Error("odds_research_contract");

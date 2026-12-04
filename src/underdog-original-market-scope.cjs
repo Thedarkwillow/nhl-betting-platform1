@@ -21,10 +21,11 @@ function originalScope(sport,source,display){
   return c.status==="mapped_scope"?{market:c.market,period:c.segment}:null;
  }
  // Offer-side map labels only. Never use them to assign independent provider maps.
- const m=/^(kills|headshots)_on_maps_([1-7](?:_[1-7])*)$/.exec(source);
- if(!m||!["CS2","VALORANT"].includes(sport))return null;
- const maps=m[2].split("_").map(Number),label=m[1]==="kills"?"Kills":"Headshots";
- if(display!==label+" on Maps "+maps.join("+"))return null;
+ const m=/^(kills|headshots|assists|deaths|kills_plus_assists|last_hits|creep_score)_on_(map|maps|game|games)_([1-7](?:_[1-7])*)$/.exec(source);
+ if(!m||!["CS2","VALORANT","DOTA2","LOL"].includes(sport)||(["CS2","VALORANT"].includes(sport)&&m[2].startsWith("game")))return null;
+ const maps=m[3].split("_").map(Number),label={kills:"Kills",headshots:"Headshots",assists:"Assists",deaths:"Deaths",kills_plus_assists:"Kills + Assists",last_hits:"Last Hits",creep_score:"Creep Score"}[m[1]];
+ const unit=m[2][0].toUpperCase()+m[2].slice(1);
+ if(display!==label+" on "+unit+" "+maps.join("+")||(["map","game"].includes(m[2])&&maps.length!==1))return null;
  const c=classify({platform:"Underdog",sport,market:label,period:"maps "+maps.join(" "),maps});
  return c.status==="mapped_scope"?{market:c.market,period:c.segment,maps,offerScopeOnly:true}:null;
 }

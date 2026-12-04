@@ -19,6 +19,22 @@ function validate(d,now){
  const forbidden=new Set(["rows","player","playerId","offerId","providerPlayerId","providerEventId","token","secret","native","identity"]);
  function audit(v){if(v&&typeof v==="object")for(const [k,x] of Object.entries(v)){if(forbidden.has(k))throw Error("restricted_report_field");audit(x);}}
  audit(d.results);audit(d.coverage);
+ // Secondary provider reports are counts-only, with an explicit allowlist.
+ if(d.oddsResearch!==undefined){
+  if(!Array.isArray(d.oddsResearch)||d.oddsResearch.length>10)throw Error("odds_research_contract");
+  const count=n=>Number.isSafeInteger(n)&&n>=0;
+  for(const x of d.oddsResearch){
+   if(!x||x.source!=="The Odds API"||x.sport!=="NBA"||!["scheduled","manual"].includes(x.lane))throw Error("odds_research_contract");
+   if(x.status==="source_or_model_receipt_unverified"){
+    if(Object.keys(x).sort().join(",")!=="lane,source,sport,status")throw Error("odds_research_contract");
+    continue;
+   }
+   if(Object.keys(x).sort().join(",")!=="archiveEvents,calibrated,lane,matchedEvents,modelApproved,modelRows,observedAt,originalPlatformVerified,source,sourceRows,sourceRun,sport"||
+    !/^\d+$/.test(String(x.sourceRun??""))||!Number.isFinite(dt(x.observedAt))||dt(x.observedAt)>dt(d.generatedAt)||
+    ![x.archiveEvents,x.sourceRows,x.matchedEvents,x.modelRows].every(count)||x.archiveEvents>200||x.matchedEvents>x.archiveEvents||x.modelRows>x.sourceRows||
+    x.originalPlatformVerified!==false||x.modelApproved!==false||x.calibrated!==false)throw Error("odds_research_contract");
+  }
+ }
  return {t:dt(d.generatedAt)};
 }
 module.exports={validate};

@@ -31,3 +31,13 @@ test("same-day manual report preserves exact run IDs for later archive-only repl
   a.deepEqual(previousManualRuns(file,at),["123"]);a.deepEqual(previousManualRuns(file,"2026-12-05T22:00:00Z"),[]);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test("secondary Odds API research persists its manual run and cannot leak or promote data",async()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{previousManualRuns}=require("../scripts/multisport-board-model-intake.cjs");
+ const x={source:"The Odds API",sport:"NBA",lane:"manual",sourceRun:"456",observedAt:obs,archiveEvents:2,sourceRows:12,matchedEvents:1,modelRows:6,originalPlatformVerified:false,modelApproved:false,calibrated:false};
+ const d=await run({}, {at,revision:rev,load:async()=>[],loadOdds:async()=>[x]});validate(d,Date.parse(at));
+ for(const change of [{player:"private"},{calibrated:true},{modelApproved:true},{originalPlatformVerified:true},{modelRows:13},{observedAt:"2026-12-05T22:00:00Z"}])a.throws(()=>validate({...d,oddsResearch:[{...x,...change}]},Date.parse(at)));
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"odds-manual-index-"));try{
+  const file=path.join(dir,"report.json");fs.writeFileSync(file,JSON.stringify(d));a.deepEqual(previousManualRuns(file,at),["456"]);a.deepEqual(previousManualRuns(file,"2026-12-05T22:00:00Z"),[]);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});

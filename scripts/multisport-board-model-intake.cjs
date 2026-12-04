@@ -192,7 +192,7 @@ async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SH
 }
 function previousManualRuns(file,at){
  try{const p=JSON.parse(fs.readFileSync(file,"utf8"));if(p.kind!=="public_multisport_board_model_research_v1"||dt(p.generatedAt)>dt(at)||clockDate(p.generatedAt)!==clockDate(at))return [];
- return [...new Set(p.results.filter(x=>x.lane==="manual"&&x.observedAt&&clockDate(x.observedAt)===clockDate(at)&&/^\d+$/.test(x.sourceRun??"")).sort((a,b)=>dt(b.observedAt)-dt(a.observedAt)).map(x=>String(x.sourceRun)))].slice(0,4);
+ return [...new Set([...(p.results??[]),...(p.oddsResearch??[])].filter(x=>x.lane==="manual"&&x.observedAt&&Number.isFinite(dt(x.observedAt))&&clockDate(x.observedAt)===clockDate(at)&&/^\d+$/.test(x.sourceRun??"")).sort((a,b)=>dt(b.observedAt)-dt(a.observedAt)).map(x=>String(x.sourceRun)))].slice(0,4);
  }catch{return [];}
 }
 if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null,priorRuns:[...new Set([process.env.INTAKE_ODDS_RUN,...previousManualRuns(process.argv[2],new Date().toISOString())].filter(Boolean))]}).then(r=>{

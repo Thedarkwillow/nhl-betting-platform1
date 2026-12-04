@@ -40,3 +40,15 @@ test("authorized export connection requires genuine no-charge opt-in",async()=>{
  await bridge(s,{clock,env:{...env,ESPORTS_NO_METERED_EXPORT_APPROVED:"1"},date:"2026-11-30",slot:"09",mode:"grade",fetcher});a.equal(calls,0);
  await bridge(s,{clock,env:{...env,ESPORTS_NO_METERED_EXPORT_APPROVED:"1"},date:"2026-11-30",slot:"09",mode:"freeze",fetcher});a.equal(calls,1);
 });
+
+test("explicit native esports map and game labels require compatible title, exact display and independent binding",()=>{
+ const {originalScope}=require("../src/underdog-original-market-scope.cjs");
+ a.deepEqual(originalScope("DOTA2","kills_on_games_1_2","Kills on Games 1+2").maps,[1,2]);
+ a.equal(originalScope("LOL","creep_score_on_game_1","Creep Score on Game 1").market,"creepScore");
+ a.equal(originalScope("VALORANT","assists_on_map_1","Assists on Map 1").market,"assists");
+ a.equal(originalScope("CS2","kills_on_games_1_2","Kills on Games 1+2"),null);
+ a.equal(originalScope("DOTA2","kills_on_games_1_2","Kills on Games 2+3"),null);
+ a.equal(originalScope("COD","kills_on_maps_1","Kills on Maps 1"),null);
+ const o={...row,native:{...row.native,sourceMarket:"kills_on_games_1",displayMarket:"Kills on Games 1"}};
+ a.equal(bindNative({...doc,sport:"DOTA2",rows:[o]},h,[],now).excluded.missing_or_ambiguous_independent_binding,1);
+});

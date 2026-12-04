@@ -20,3 +20,8 @@ test("completed games and ambiguous opponent pairs cannot be accepted",()=>{
  assert.throws(()=>espnGames({events:[event,{...event,id:"124"}]},date,at),/ambiguous/);
  assert.equal(previewLinks('<a href="'+route+'">Final</a>').size,0);
 });
+
+test("next Eastern date can be verified without changing actual observation clock",async()=>{
+ const before="2026-11-24T23:00:00Z";const r=await collect(date,before,fixture(),()=>before);assert.equal(r.games.length,1);assert.equal(r.capturedAt,before);assert.equal(r.games[0].startAt,start);
+ await assert.rejects(collect(date,"2026-11-20T23:00:00Z",fixture(),()=>before),/incorrect date/);
+});

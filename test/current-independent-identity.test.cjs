@@ -64,3 +64,11 @@ test("verified ESPN minute-resolution UTC event becomes canonical exact instant 
  a.equal(rosterJoin("NFL",[{...o,identity:{...o.identity,startAt:"2026-12-04T01:16:00Z"}}],got.events,at).matchedRows,0);
  a.equal(raw.startAt,minute);
 });
+
+test("targeted NBA repair cannot archive another sport or retry an empty result",async()=>{
+ const m=new Map(),mem={read:async k=>m.get(k)??null,putIfAbsent:async(k,v)=>!m.has(k)&&!!m.set(k,v)};let n=0;
+ const discover=async(_,o)=>{n++;a.deepEqual(o.discoverSports,["NBA"]);return {events:[e],sourceProofs:[],requests:1};};
+ a.equal((await refresh(mem,{clock:()=>at,slot:"nba-repair",discover})).status,"no_verified_current_identity");
+ a.equal((await refresh(mem,{clock:()=>at,slot:"nba-repair",discover})).status,"nba_identity_repair_already_attempted");a.equal(n,1);
+ a.equal((await read(mem,at)).events.length,0);
+});

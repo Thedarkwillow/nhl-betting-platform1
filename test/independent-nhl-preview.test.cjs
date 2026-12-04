@@ -13,7 +13,7 @@ test("dated official preview reuses existing status parser and exact projected r
  const result=await run(mem,{now:()=>at,events:()=>[e],sourceRead:async()=>Buffer.from(html)});
  a.equal(result.projectedRoles,40);a.equal(result.positiveParticipationVerified,false);a.equal(result.confirmedPregameWorkload,false);
  const packets=await read(mem,at),offer={eventId:e.eventId,startAt,team:"DAL",opponent:"SEA",playerId:"1018"};
- a.equal(lookup(packets,offer,at).projectedRole,"G1");a.equal(lookup(packets,offer,at).confirmedPregameWorkload,false);
+ a.equal(lookup(packets,offer,at).projectedRole,"G1");a.equal(lookup(packets,{...offer,startAt:"2026-12-02T03:00:00.000Z"},at).projectedRole,"G1");a.equal(lookup(packets,offer,at).confirmedPregameWorkload,false);
  a.equal(lookup(packets,{...offer,playerId:"1020"},at).status,"scratched");
  a.equal(lookup(packets,{...offer,startAt:"2026-12-02T03:01:00Z"},at),null);
  a.equal((await read(mem,"2026-12-02T00:41:00Z")).length,0);

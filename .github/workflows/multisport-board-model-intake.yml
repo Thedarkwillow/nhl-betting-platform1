@@ -1,10 +1,10 @@
 name: Multisport archived board model research
 on:
   pull_request:
-    paths: ['assets/current-prop-research.js','test/current-prop-research.test.cjs','scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/esports-paper-input-bridge.cjs','scripts/current-independent-identity.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
+    paths: ['src/underdog-original-market-scope.cjs','scripts/odds-dfs-model-input.cjs','scripts/odds-dfs-independent-identity.cjs','scripts/nba-official-preview-schedule.cjs','scripts/collect-independent-nhl-preview.cjs','assets/current-prop-research.js','test/current-prop-research.test.cjs','scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/esports-paper-input-bridge.cjs','scripts/current-independent-identity.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
   push:
     branches: [main]
-    paths: ['assets/current-prop-research.js','test/current-prop-research.test.cjs','scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/esports-paper-input-bridge.cjs','scripts/current-independent-identity.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
+    paths: ['src/underdog-original-market-scope.cjs','scripts/odds-dfs-model-input.cjs','scripts/odds-dfs-independent-identity.cjs','scripts/nba-official-preview-schedule.cjs','scripts/collect-independent-nhl-preview.cjs','assets/current-prop-research.js','test/current-prop-research.test.cjs','scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/esports-paper-input-bridge.cjs','scripts/current-independent-identity.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
   workflow_dispatch:
   workflow_run:
     workflows: ['Scheduled direct PrizePicks partner morning receipts','Native Underdog morning roster research','One-time December 3 manual board recovery','Manual multisport archive capture','Independent traditional context readiness','Independent NHL official preview availability','Odds API DFS board recovery']
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/current-prop-research.test.cjs test/multisport-board-model-intake.test.cjs test/independent-nhl-ranking-intake.test.cjs test/publish-pickfinder-derived.test.cjs test/esports-paper-input-bridge.test.cjs
+      - run: node --test test/nba-official-preview-schedule.test.cjs test/independent-nhl-preview.test.cjs test/current-prop-research.test.cjs test/multisport-board-model-intake.test.cjs test/independent-nhl-ranking-intake.test.cjs test/publish-pickfinder-derived.test.cjs test/esports-paper-input-bridge.test.cjs
   report:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

@@ -45,6 +45,10 @@ async function run(a,{now=clock,recover=true,slot="manual"}={}){
  const safe=async (k,f)=>{try{return await f();}catch{failures[k]=(failures[k]??0)+1;return null;}};
  let packet=await safe("current_identity_read",()=>identity.read(a,start));
  if(recover){const fresh=await safe("current_identity_refresh",()=>identity.refresh(a,{clock:now,slot}));if(fresh){recovery.identity={status:fresh.status,requests:fresh.requests,failures:fresh.failures,byStage:fresh.byStage,bySport:fresh.bySport,digests:fresh.digests,paidRequests:0};packet=await safe("current_identity_readback",()=>identity.read(a,now()))??packet;}}
+ if(recover&&slot==="repair"&&!(packet?.events??[]).some(e=>e.sport==="NBA"&&dt(e.startAt)>dt(now())+900000)){
+  const extra=await safe("nba_identity_targeted_refresh",()=>identity.refresh(a,{clock:now,slot:"nba-repair"}));
+  if(extra){recovery.NBAIdentity={status:extra.status,requests:extra.requests,failures:extra.failures,byStage:extra.byStage,bySport:extra.bySport,paidRequests:0};packet=await safe("nba_identity_targeted_readback",()=>identity.read(a,now()))??packet;}
+ }
  // Fixed December replay receipt is only a bounded fallback, never the primary source.
  const pinned=await safe("historical_identity_fallback",()=>nhlPreview.pinnedEvents(a,now()));
  const events=identity.current([...(pinned??[]),...(packet?.events??[])],now());

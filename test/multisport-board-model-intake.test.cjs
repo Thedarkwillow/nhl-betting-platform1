@@ -66,3 +66,16 @@ test("clock diagnostics distinguish explicit NFL aliases and shifted start times
  const x=eventClockDiagnostics([o,{identity:{...o.identity,startAt:"2026-12-04T03:15:00Z"}},{identity:{...o.identity,startAt:"2026-12-04T08:00:00Z"}},{identity:{...o.identity,opponent:"SEA"}}],"NFL",[e],at);
  a.equal(x.recognizedAliasExactClock,1);a.equal(x.samePairWithin30Minutes,1);a.equal(x.samePairWithinOneDay,1);a.equal(x.noTeamPair,1);
 });
+
+test("archived profile derives exact-threshold windows, H2H and streak, without raw identifiers",async()=>{
+ const {historicalProfile}=require("../src/archived-tier-threshold-research.cjs"),{validProfile}=require("../src/public-multisport-research-contract.cjs");
+ const h=[3,2,1,4,5,0,6].map((value,i)=>({value,season:2026,opponent:i%2?"A":"B",workload:{unit:"minutes",value:20+i},privateId:"hidden"}));
+ const profile=historicalProfile(h,2,"B");a.equal(validProfile(profile),true);a.deepEqual(profile.windows[0],{limit:5,n:5,higher:3,lower:1,tie:1,mean:3});
+ a.equal(profile.windows[2].n,7);a.equal(profile.headToHead.n,4);a.deepEqual(profile.streak,{outcome:"higher",n:1});a.ok(!JSON.stringify(profile).includes("hidden"));
+ a.equal(validProfile({...profile,workload:{...profile.workload,playerId:"hidden"}}),false);a.equal(validProfile({...profile,windows:profile.windows.map(x=>({...x,higher:x.higher+1}))}),false);
+ const x={platform:"PrizePicks",sport:"NHL",d:{source:"partner-api.prizepicks.com"},r:{observedAt:obs,sha256:hash}};
+ const o={offerId:"hidden",market:"sog",line:2,tier:"standard",side:"Higher",rawOutcomeMass:.6,startAt:"2026-12-04T02:00:00Z",historyProfile:profile};
+ const rows=namedPartnerRows(x,[o],[{offerId:"hidden",identity:{player:"Example Player"}}],at);
+ const d=await run({}, {at,revision:rev,load:async()=>[]});d.rows=rows;validate(d,Date.parse(at));a.equal(rows[0].historyProfile.windows[0].n,5);
+ a.throws(()=>validate({...d,rows:[{...rows[0],historyProfile:{...profile,playerId:"private"}}]},Date.parse(at)));
+});

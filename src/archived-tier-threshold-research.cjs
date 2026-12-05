@@ -4,6 +4,18 @@
 const {historyIndex}=require("./model-parity-context.cjs");
 const {dt,isSport,lineHistoryFeatures,mass}=require("./morning-paper-calibration.cjs");
 const keys=["higher","lower","tie"],key=a=>JSON.stringify(a);
+function historicalProfile(h,line,opponent){
+ const sample=a=>{const v=lineHistoryFeatures(a,line).allAvailable;return {...v,mean:a.length?a.reduce((s,x)=>s+x.value,0)/a.length:null};};
+ const outcome=x=>x.value>line?"higher":x.value<line?"lower":"tie";
+ let n=0;const state=h.length?outcome(h[0]):null;
+ for(const x of h){if(outcome(x)!==state)break;n++;}
+ const seasons={};for(const x of h){const y=String(x.season??"");if(/^20\d{2}$/.test(y))(seasons[y]??=[]).push(x);}
+ const latest=h.slice(0,10).filter(x=>Number.isFinite(x.workload?.value)&&x.workload.value>=0&&/^[a-zA-Z0-9_ -]{1,30}$/.test(x.workload?.unit??""));
+ const units=new Set(latest.map(x=>x.workload.unit));
+ return {windows:[5,10,15,20].map(limit=>({limit,...sample(h.slice(0,limit))})),headToHead:sample(h.filter(x=>x.opponent===opponent)),
+ seasons:Object.keys(seasons).sort().reverse().slice(0,4).map(season=>({season,...sample(seasons[season])})),
+ streak:state?{outcome:state,n}:null,workload:units.size===1?{unit:latest[0].workload.unit,n:latest.length,mean:latest.reduce((s,x)=>s+x.workload.value,0)/latest.length}:null};
+}
 function tierResearch(offers,history,at){
  if(!Number.isFinite(dt(at)))throw Error("tier_research_clock");
  const index=historyIndex(history,at),rows=[],counts={},states={},seen=new Set();
@@ -41,7 +53,7 @@ function tierResearch(offers,history,at){
   const workload=recent.filter(x=>Number.isFinite(x.workload?.value)&&x.workload.value>=0&&typeof x.workload.unit==="string");
   const unit=new Set(workload.map(x=>x.workload.unit));
   const probability=mass(historyFeatures.modelLast20,recent,o.line);
-  rows.push({...o,researchAsOf:at,model:"archived-tier-threshold-distribution-v1",historyFeatures,
+  rows.push({...o,researchAsOf:at,model:"archived-tier-threshold-distribution-v1",historyFeatures,historyProfile:historicalProfile(h,o.line,o.opponent),
    historicalSeasons:Object.fromEntries(Object.entries(bySeason).map(([y,a])=>[y,lineHistoryFeatures(a,o.line).allAvailable])),
    headToHead:lineHistoryFeatures(h2h,o.line).allAvailable,
    historicalWorkload:unit.size===1?{unit:workload[0].workload.unit,n:workload.length,mean:workload.reduce((s,x)=>s+x.workload.value,0)/workload.length}:null,
@@ -52,4 +64,4 @@ function tierResearch(offers,history,at){
  }
  return {rows,counts,states,retrospectiveOnly:true,modelCalibrated:false,entryPayoutVerified:false};
 }
-module.exports={tierResearch};
+module.exports={tierResearch,historicalProfile};

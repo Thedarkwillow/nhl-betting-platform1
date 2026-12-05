@@ -28,7 +28,7 @@ function reconcile(g,shots,boxes,season){
 }
 async function archiveResearch(archive,{cap=4,clock=()=>new Date().toISOString()}={}){
  if(!Number.isInteger(cap)||cap<1||cap>12)throw Error("scope_cap");
- const result={kind:"bdl_shot_zone_research_receipt_v1",status:"awaiting_complete_shot_and_box_pages",scopesChecked:0,completedScopes:0,newPackets:0,verifiedGames:0,playerCharts:0,attempts:0,rejections:{},providerRequests:0,paidRequests:0,rawRowsPublished:0,independentFinalsVerified:false,modelApproved:false,blockedSources:["www.nba.com","cdn.nba.com","site.api.espn.com"]};
+ const result={kind:"bdl_shot_zone_research_receipt_v1",status:"awaiting_complete_shot_and_box_pages",scopesChecked:0,completedScopes:0,pairStates:{shotIncomplete:0,boxIncomplete:0,bothIncomplete:0},newPackets:0,verifiedGames:0,playerCharts:0,attempts:0,rejections:{},providerRequests:0,paidRequests:0,rawRowsPublished:0,independentFinalsVerified:false,modelApproved:false,blockedSources:["www.nba.com","cdn.nba.com","site.api.espn.com"]};
  const parts=(await plan(archive)).filter(p=>p.kind==="shots");
  // Prefer current-season batches with a persisted shot first page; cap actual scans.
  const {pageKey}=require("./bdl-history-archive.cjs");
@@ -44,7 +44,7 @@ async function archiveResearch(archive,{cap=4,clock=()=>new Date().toISOString()
   result.scopesChecked++;
   const shots=[],boxes=[],pages=[];
   const load=async(part,rows)=>scan(archive,part,{visit:(d,e,b)=>{rows.push(...d.data);pages.push({partition:part.id,digest:sha(b),observedAt:e.observedAt});}});
-  const a=await load(p,shots),b=await load(q,boxes);if(!a.complete||!b.complete)continue;
+  const a=await load(p,shots),b=await load(q,boxes);if(!a.complete||!b.complete){result.pairStates[!a.complete&&!b.complete?"bothIncomplete":!a.complete?"shotIncomplete":"boxIncomplete"]++;continue;}
   result.completedScopes++;
   const games=[];
   for(const id of p.ids){

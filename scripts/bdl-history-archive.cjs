@@ -166,16 +166,26 @@ function interleaveNba(parts,now){
 async function prioritizeNbaShotPair(parts,now,scanPart){
  if(Math.floor(now/1800000)%3!==0||parts.some(p=>p.kind==="games"))return parts;
  const candidates=parts.filter(p=>p.kind==="shots"&&p.season===2026).slice(0,8);
- let partialBox=null;
+ let partialPair=null,readyShot=null;
  for(const shot of candidates){
   const box=partition("stats",shot.season,shot.ids);
   if(!parts.some(p=>p.id===box.id))continue;
-  const pair=await scanPart(box);
-  if(!pair.complete){if(!partialBox&&pair.rows>0){const shotState=await scanPart(shot);if(shotState.rows>0)partialBox=box;}continue;}
-  if((await scanPart(shot)).complete)continue;
-  return [shot,...parts.filter(p=>p.id!==shot.id)];
+  const pair=await scanPart(box),shotState=await scanPart(shot);
+  if(pair.complete&&shotState.complete)continue;
+  // Prefer finishing a pair that already has verified pages on BOTH sides,
+  // or a shot partition with a box partner missing even its first page.
+  // Order the incomplete exact pair together within the EXISTING NBA quota.
+  if(pair.complete){if(shotState.rows>0)return [shot,...parts.filter(p=>p.id!==shot.id)];readyShot??=shot;continue;}
+  if(shotState.complete||shotState.rows>0||pair.rows>0){
+   const front=shotState.complete?[box]:[box,shot];
+   const weight=(shotState.complete?8:0)+(shotState.rows>0?4:0)+(pair.rows>0?2:0);
+   if(!partialPair||weight>partialPair.weight)partialPair={front,weight};
+  }
  }
- return partialBox?[partialBox,...parts.filter(p=>p.id!==partialBox.id)]:parts;
+ const front=partialPair?.front??(readyShot?[readyShot]:[]);
+ if(!front.length)return parts;
+ const ids=new Set(front.map(p=>p.id));
+ return [...front,...parts.filter(p=>!ids.has(p.id))];
 }
 async function claimBulkWindow(archive,{clock,trigger,runId,upstreamRun=null}){
  const at=clock();

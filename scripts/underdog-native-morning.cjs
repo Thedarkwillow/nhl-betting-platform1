@@ -76,6 +76,26 @@ async function readSource(client=fetch,clock=()=>new Date().toISOString()){
  const b=Buffer.concat(parts);
  return {decoded:decode(JSON.parse(b),at),at,httpDate:new Date(server).toISOString(),sourceDigest:sha(b)};
 }
+async function lateNativeProof(a,date,slot,at){
+ const base="morning/"+date+"/"+slot+"/underdog-native/scheduled",raw=await a.read(base+"/complete-counts.json",{missingOk:true});
+ if(!raw)return null;const x=JSON.parse(raw);
+ if(x.kind!=="underdog_scheduled_slot_complete_v1"||x.date!==date||x.slot!==slot||!sameSlot(x.at,date,slot)||!(stamp(x.at)<=stamp(at))||!Number.isSafeInteger(x.groups)||x.groups<1||x.groups>8)return null;
+ const {nativeScheduled}=require("./multisport-board-model-intake.cjs"),groups=[];
+ for(const sport of [...new Set(Object.values(sports))]){
+  const q=await nativeScheduled(a,date,slot,sport,at);if(!q)continue;
+  if(q.r.observedAt!==x.at)return null;
+  groups.push({sport,priorDigest:q.r.sha256,priorRows:q.r.count});
+ }
+ if(groups.length!==x.groups)return null;
+ // At least one in-window claim must precede this complete snapshot. No assertion of native trigger identity.
+ let claimed=false;
+ for(const n of ["7","27"]){
+  const b=await a.read(base+"/attempt-"+n+".json",{missingOk:true});if(!b)continue;
+  const c=JSON.parse(b);
+  if(/^\d+$/.test(c.runId??"")&&sameSlot(c.at,date,slot)&&stamp(c.at)<=stamp(x.at))claimed=true;
+ }
+ return claimed?{priorVerifiedGroups:groups.length,priorReceiptDigest:sha(raw),groups}:null;
+}
 async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveFactory=archiveFrom,
  context=null}={}){
  const started=clock(), trigger=env.GITHUB_EVENT_NAME, external=externalRequested(env), schedule=external?externalMorningTrigger(env,stamp(started),[7,27]):actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,stamp(started),[7,27],{recover:env.ACTUAL_HOUR_RECOVERY==="true"});
@@ -83,7 +103,13 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
  const result={kind:"underdog_native_morning_verification_v1",source:URL,trigger,requestedSlot:isScheduled?schedule.slot:null,triggerIdentification:isScheduled?schedule.mode:"manual",cron:isScheduled?schedule.cron:null,
   sourceRequests:0,paidRequests:0,rawRowsPublished:0,completeAppBoardVerified:false,appAvailabilityVerified:false};
  if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||
-   (isScheduled&&!sameSlot(started,dayClock(stamp(started)).date,schedule.slot))||(!isScheduled&&!isManual))return {...result,status:"outside_original_trigger"};
+   (isScheduled&&!sameSlot(started,dayClock(stamp(started)).date,schedule.slot))||(!isScheduled&&!isManual)){
+  const m=/^(7|27) (6|9) \* \* \*$/.exec(env.GITHUB_EVENT_SCHEDULE??""),planned=m?.[2].padStart(2,"0"),{date,hour}=dayClock(stamp(started));
+  if(trigger==="schedule"&&!external&&env.GITHUB_REF==="refs/heads/main"&&env.GITHUB_RUN_ATTEMPT==="1"&&/^\d+$/.test(env.GITHUB_RUN_ID??"")&&planned&&Number(hour)>Number(planned)&&!["06","09"].includes(hour)){
+   try{const proof=await lateNativeProof(archiveFactory(env),date,planned,started);if(proof)return {...result,date,priorSlot:planned,...proof,status:"late_schedule_existing_verified_capture",scheduledCaptureVerified:false};}catch{}
+  }
+  return {...result,status:"outside_original_trigger"};
+ }
  const {hour,date}=dayClock(stamp(started)),slot=schedule.slot??hour;
  const done=["morning",date,slot,"underdog-native","scheduled","complete-counts.json"].join("/");
  let scheduledArchive=null;
@@ -151,6 +177,6 @@ if(require.main===module)(async()=>{
   paidRequests:0,rawRowsPublished:0,appAvailabilityVerified:false};}
  fs.writeFileSync(process.argv[2],JSON.stringify(result)+"\n",{flag:"wx",mode:0o600});
  console.log(JSON.stringify(result));
- if((process.env.GITHUB_EVENT_NAME==="schedule"||externalRequested(process.env))&&!result.scheduledCaptureVerified&&result.status!=="scheduled_slot_already_archived")process.exitCode=1;
+ if((process.env.GITHUB_EVENT_NAME==="schedule"||externalRequested(process.env))&&!result.scheduledCaptureVerified&&!["scheduled_slot_already_archived","late_schedule_existing_verified_capture"].includes(result.status))process.exitCode=1;
 })().catch(()=>{console.error("Underdog native receipt failed");process.exitCode=1;});
 module.exports={decode,run,readSource};

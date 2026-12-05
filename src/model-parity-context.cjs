@@ -65,8 +65,8 @@ function statusEvidence(x,at){
  if(!["out","doubtful","questionable","probable","available","active"].includes(status)||!clockOK(x.reportedAt,at)||!digest(x.receiptDigest))return {status:"unknown",positiveParticipationVerified:false};
  return {status,reportedAt:x.reportedAt,digest:x.receiptDigest,positiveParticipationVerified:x.positiveParticipationVerified===true};
 }
-function candidate(o,index,at,status=null){
- if(!spec[o.sport]||o.period!=="full_game"||o.tier!=="standard"||!mass(o.probability)||
+function candidate(o,index,at,status=null,{archivedTiers=false}={}){
+ if(!spec[o.sport]||o.period!=="full_game"||!(o.tier==="standard"||archivedTiers&&(["goblin","demon","native_variant"].includes(o.tier)||o.tier==="provider_unclassified"&&o.provider==="The Odds API"))||!mass(o.probability)||
   !(dt(at)<=dt(o.asOf)&&dt(o.asOf)<dt(o.startAt)))return null;
  const h=past(index,o,at);if(h.length<7)return null;
  const long=h.slice(0,80),h2h=long.filter(r=>r.opponent===o.opponent),recent=h.slice(0,20);
@@ -141,4 +141,46 @@ function evaluate(rows){
    againstIncumbent:binary.length?pair("probability"):null,againstHistory:binary.length?pair("baseline"):null,approved:false};
  });
 }
-module.exports={REV,historyIndex,candidate,evaluate};
+// Separate archival trial revision; never pass these rows into the frozen Standard grader.
+const ARCHIVED_REV="independent_all_tier_context_archive_v1";
+function archivedCandidate(o,index,at,status=null){
+ const x=candidate({...o,asOf:at,probability:o.estimatedOutcomeMass},index,at,status,{archivedTiers:true});
+ return x?{...x,revision:ARCHIVED_REV,archivalOnly:true,prospectiveFreeze:false,liveRecommendationEligible:false}:null;
+}
+// Independent same-row component tests on actual pregame frozen predictions.
+// No reconstruction of late evidence, no model selection and no archived trial rows.
+function evaluateComponents(rows){
+ const groups=new Map();
+ for(const r of rows){
+  const x=r.parityContextShadow;
+  if(x?.revision!==REV||x.status!=="paper_challenger"||!mass(r.probability)||!mass(r.baseline)||!clockOK(x.knownThrough,r.asOf)||
+   !(dt(r.asOf)<dt(r.startAt)&&dt(r.startAt)<dt(r.officialFinalAt))||!keys.includes(r.outcome))continue;
+  const arms=[...(x.components??[]).filter(c=>["history","historical_workload"].includes(c.name)),
+   ...(x.verifiedSpecialists??[]).filter(c=>clockOK(c.knownThrough,r.asOf)&&Array.isArray(c.digests)&&c.digests.length&&c.digests.every(digest))];
+  for(const arm of arms){
+   if(!mass(arm.probability)||!mass(x.probability))continue;
+   const k=JSON.stringify([r.sport,r.market,r.tier,arm.name]),g=groups.get(k)??new Map();
+   const id=JSON.stringify([r.eventId,r.playerId,r.line]),old=g.get(id);
+   const v={eventId:r.eventId,actual:r.outcome,incumbent:r.probability,baseline:r.baseline,challenger:arm.probability};
+   if(!g.has(id))g.set(id,v);else if(!old||JSON.stringify(old)!==JSON.stringify(v))g.set(id,null);
+   groups.set(k,g);
+  }
+ }
+ return [...groups].flatMap(([k,g])=>{
+  const a=[...g.values()].filter(Boolean);if(!a.length)return [];
+  const games=new Map();
+  for(const r of a){
+   const v=games.get(r.eventId)??{n:0,incumbentBrier:0,incumbentLog:0,baselineBrier:0,baselineLog:0,challengerBrier:0,challengerLog:0};v.n++;
+   for(const name of ["incumbent","baseline","challenger"]){
+    const p=r[name];v[name+"Brier"]+=keys.reduce((n,z)=>n+(p[z]-Number(z===r.actual))**2,0);
+    v[name+"Log"]-=Math.log(Math.max(1e-15,p[r.actual]));
+   }games.set(r.eventId,v);
+  }
+  const meanKey=k=>mean([...games.values()].map(v=>v[k]/v.n));
+  const [sport,market,tier,feature]=JSON.parse(k);
+  return [{sport,market,tier,feature,decisions:a.length,distinctGames:games.size,ties:a.filter(r=>r.actual==="tie").length,
+   scores:Object.fromEntries(["incumbent","baseline","challenger"].map(n=>[n,{brier:meanKey(n+"Brier"),logLoss:meanKey(n+"Log")}])) ,
+   minimumSampleMet:a.length>=100&&games.size>=30,approved:false}];
+ });
+}
+module.exports={REV,ARCHIVED_REV,historyIndex,candidate,archivedCandidate,evaluate,evaluateComponents};

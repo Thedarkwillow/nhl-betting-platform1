@@ -183,7 +183,8 @@ function evaluate(rows,prior){
   againstIncumbent:rDecided.length?weatherCompare(rDecided,o=>o.originalHigher,candidate):null,
   ypcAgainstHistoryOnly:rYpc.length?weatherCompare(rYpc,o=>conditional(o.rushEfficiencyShadow.base),candidate):null,
   weatherVolumeAgainstNoWeather:weatherPair(rWx),severeAgainstNoWeather:weatherPair(rSevere)}:null;
- if(!prior)return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,parityContextShadow,status:"collecting_decided_training_sample"};
+ const componentComparisons=parityContext.evaluateComponents(rows);
+ if(!prior)return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,parityContextShadow,componentComparisons,status:"collecting_decided_training_sample"};
  const after=dt(prior.effectiveAt??prior.fitAt),pastGames=new Set(rows.filter(r=>dt(r.startAt)<=after).map(r=>r.eventId));
  const hold=trials(rows).filter(r=>dt(r.asOf)>after&&!pastGames.has(r.eventId)),dates=new Set(hold.map(r=>r.slate)).size;
  const predictions=hold.map(r=>({...r,corrected:applyPlatt(r.originalHigher,prior.coefficients)}));
@@ -214,7 +215,7 @@ function evaluate(rows,prior){
   tieProbabilityCorrected:false};
  const ample=hold.length>=100&&raw.distinctGames>=30&&dates>=10;
  const improvements=[raw,baseline].every(r=>r.delta.brier<0&&r.delta.logLoss<0&&r.uncertainty.brier?.[1]<0);
- return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,parityContextShadow,status:ample?(improvements?"independent_review_required":"holdout_gate_not_met"):"collecting_later_holdout",
+ return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,parityContextShadow,componentComparisons,status:ample?(improvements?"independent_review_required":"holdout_gate_not_met"):"collecting_later_holdout",
   fitAt:prior.fitAt,training:{decisions:prior.decisions,games:prior.games,slates:prior.slates},holdout:{decisions:hold.length,
    distinctGames:raw.distinctGames,dates,againstRaw:raw,againstHitRate:baseline,reliability,allOutcomes}};
 }

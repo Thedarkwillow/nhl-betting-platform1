@@ -1,0 +1,92 @@
+"use strict";
+// Read only independent, digest-verified packets as of original quote clock.
+// This lane is retrospective research; never replace incumbent masses or frozen frames.
+const parity=require("../src/model-parity-context.cjs");
+const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
+const team=require("./morning-team-matchup-paper.cjs"),role=require("./morning-court-ice-role-shadow.cjs");
+const {makeRoleShadow}=require("./morning-nfl-role-shadow.cjs");
+const shot=require("./nba-shot-zone-paper.cjs"),weather=require("./morning-nfl-weather-paper.cjs");
+const rush=require("./morning-nfl-rush-forward.cjs"),goalie=require("./morning-goalie-saves-shadow.cjs");
+const {readStatuses,statusLookup}=require("./morning-prop-evidence-audit.cjs");
+const preview=require("./collect-independent-nhl-preview.cjs");
+const dt=Date.parse, names=["positionShadow","teamMatchupShadow","shotZoneShadow","weatherShadow","rushEfficiencyShadow"];
+const safe=async f=>{try{return await f();}catch{return null;}};
+async function prepare(a,board,offers,identities,hist){
+ const at=board.observedAt,s=board.sport,known=identities.filter(e=>dt(e.observedAt)<=dt(at));
+ const [tp,rp,sp,wp,script,gp,st,pv]=await Promise.all([
+  safe(()=>team.readPacket(a,s,at)),s==="NFL"?null:safe(()=>role.readPacket(a,s,at)),
+  s==="NBA"?safe(()=>shot.readPackets(a,at)):null,s==="NFL"?safe(()=>weather.readPackets(a,at)):null,
+  s==="NFL"?safe(()=>rush.readScript(a,at)):null,
+  s==="NHL"&&offers.some(o=>o.market==="saves")?safe(()=>goalie.readGoalie(a,at,known)):null,
+  safe(()=>readStatuses(a,board)),s==="NHL"?safe(()=>preview.read(a,at)):null
+ ]);
+ const h=[...hist,...(gp?.history??[])];
+ const teamFn=await safe(()=>team.prepare(tp,at,h));
+ const roleFn=await safe(()=>s==="NFL"?makeRoleShadow(ROOT,at,known):role.prepare(rp,at,known));
+ const shotFn=await safe(()=>sp?.length?shot.prepare(sp,at):null);
+ const weatherFn=await safe(()=>wp?.length?weather.prepare(wp,at,h):null);
+ const rushFn=await safe(()=>tp&&script?rush.prepare(tp,script,wp??[],h,known,at):null);
+ const schedule={games:known.filter(e=>e.sport===s&&e.teams?.length===2&&e.teams.some(t=>t.homeAway==="home")&&e.teams.some(t=>t.homeAway==="away")).map(e=>({eventId:e.eventId,startAt:e.startAt,home:e.teams.find(t=>t.homeAway==="home").code,away:e.teams.find(t=>t.homeAway==="away").code,status:1}))};
+ const statusFn=await safe(()=>statusLookup(board,st??[],known,schedule));
+ return {history:h,positionShadow:o=>s==="NHL"&&o.market==="saves"?gp?.prediction(o):roleFn?.(o),
+  teamMatchupShadow:teamFn,shotZoneShadow:shotFn,weatherShadow:weatherFn,rushEfficiencyShadow:rushFn,
+  availability:o=>{const q=s==="NHL"?preview.lookup(pv??[],o,at):null;
+   if(["injured","scratched"].includes(q?.status))return {status:"out",reportedAt:q.knownAt,receiptDigest:q.receiptDigest,positiveParticipationVerified:false};
+   const x=statusFn?.(o);return x?{...x,reportedAt:x.reportedAt??x.reportPublishedAt}:null;}};
+}
+async function attach(a,board,offers,identities,hist,{prepareContext=prepare}={}){
+ const counts={revision:parity.ARCHIVED_REV,archivalOnly:true,approved:false,prospectiveFreeze:false,eligible:0,withheld:0,unavailable:0,byTier:{},features:{},missing:{}};
+ if(!offers.length)return counts;
+ const ctx=await safe(()=>prepareContext(a,board,offers,identities,hist));
+ if(!ctx){counts.unavailable=offers.length;return counts;}
+ const index=parity.historyIndex(ctx.history??hist,board.observedAt);
+ for(const o of offers){
+  const input={...o};
+  for(const name of names){const fn=ctx[name];if(typeof fn==="function"){const x=await safe(()=>fn(input));if(x)input[name]=x;}}
+  const status=await safe(()=>ctx.availability?.(input));
+  const x=parity.archivedCandidate(input,index,board.observedAt,status);
+  const tier=counts.byTier[o.tier]??={eligible:0,withheld:0,unavailable:0};
+  if(!x){counts.unavailable++;tier.unavailable++;continue;}
+  o.archivedContextShadow=x;
+  if(x.status==="withheld_official_status"){counts.withheld++;tier.withheld++;continue;}
+  // Never rank saves without independently confirmed starter evidence.
+  if(o.sport==="NHL"&&o.market==="saves"&&!x.verifiedSpecialists.some(y=>y.name==="positionShadow")){
+   o.archivedContextShadow={...x,status:"withheld_unconfirmed_goalie",probability:null};counts.withheld++;tier.withheld++;continue;
+  }
+  counts.eligible++;tier.eligible++;
+  for(const v of x.verifiedSpecialists)counts.features[v.name]=(counts.features[v.name]??0)+1;
+  for(const v of x.components)counts.features["family_"+v.name]=(counts.features["family_"+v.name]??0)+1;
+  if(x.history.headToHead.n>=5)counts.features.headToHead=(counts.features.headToHead??0)+1;
+  for(const reason of x.missing)counts.missing[reason]=(counts.missing[reason]??0)+1;
+ }
+ return counts;
+}
+function rankShadow(ranked){
+ const list=ranked.filter(r=>r.archivedContextShadow?.status==="paper_challenger"&&Number.isFinite(r.archivedContextShadow.probability?.[r.side.toLowerCase()]));
+ list.sort((a,b)=>b.archivedContextShadow.probability[b.side.toLowerCase()]-a.archivedContextShadow.probability[a.side.toLowerCase()]||a.offerId.localeCompare(b.offerId)||a.side.localeCompare(b.side));
+ list.forEach((r,i)=>{r.archivedContextRankWithinTier=i+1;r.archivedContextOutcomeMass=r.archivedContextShadow.probability[r.side.toLowerCase()];});
+ return ranked;
+}
+// Odds API thresholds do not identify native tier or offer. Preserve that distinction.
+function attachProviderThresholds(rows,hist,at){
+ const index=parity.historyIndex(hist,at);
+ const counts={evaluated:0,withheld:0,unavailable:0,laterIdentityExcluded:0};
+ for(const r of rows){
+  if(r.identityEvidenceAfterCapture||!(dt(r.identityEvidenceAt)<=dt(at))){counts.laterIdentityExcluded++;continue;}
+  const c=r.independentContext??{},q=c.officialInjury;
+  const status=q&&["injured","scratched"].includes(q.status)?{status:"out",reportedAt:q.knownAt,receiptDigest:q.receiptDigest}:q?{...q,reportedAt:q.reportedAt??q.reportPublishedAt}:null;
+  const o={sport:r.sport,market:r.market,period:r.period,tier:"provider_unclassified",provider:"The Odds API",
+   playerId:String(r.nativePlayerId),eventId:String(r.nativeEventId),team:r.team,opponent:r.opponent,startAt:r.startAt,line:r.statLine,
+   estimatedOutcomeMass:r.shadowProbability,positionShadow:c.positionMatchup,teamMatchupShadow:c.teamMatchup,shotZoneShadow:c.shotZone};
+  const x=parity.archivedCandidate(o,index,at,status);
+  if(!x){counts.unavailable++;continue;}
+  r.archivedContextShadow={...x,nativeTierVerified:false,originalOfferVerified:false};
+  if(x.status==="withheld_official_status"){counts.withheld++;continue;}
+  if(o.sport==="NHL"&&o.market==="saves"&&!x.verifiedSpecialists.some(v=>v.name==="positionShadow")){
+   r.archivedContextShadow={...r.archivedContextShadow,status:"withheld_unconfirmed_goalie",probability:null};counts.withheld++;continue;
+  }
+  counts.evaluated++;
+ }
+ return counts;
+}
+module.exports={prepare,attach,rankShadow,attachProviderThresholds};

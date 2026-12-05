@@ -1,0 +1,54 @@
+name: Late morning board recovery and capture alerts
+on:
+  pull_request:
+    paths: ['scripts/late-morning-board-recovery.cjs','scripts/manual-multisport-archive-capture.cjs','scripts/owner-board-request.cjs','test/late-board-recovery.test.cjs','.github/workflows/late-morning-board-recovery.yml']
+  workflow_dispatch:
+    inputs:
+      recovery_date:
+        description: 'Actual Pacific calendar date'
+        required: true
+        type: string
+      recovery_slot:
+        description: 'Missed slot (06 or 09)'
+        required: true
+        type: choice
+        options: ['06','09']
+permissions:
+  contents: read
+concurrency:
+  group: late-board-recovery-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/late-board-recovery.test.cjs test/manual-multisport-archive-capture.test.cjs
+      - name: Audit original receipts and recover only missing native scopes
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          RECOVERY_DATE: ${{ inputs.recovery_date }}
+          RECOVERY_SLOT: ${{ inputs.recovery_slot }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          PROJECT_DISCORD_ALERTS_ENABLED: ${{ vars.PROJECT_DISCORD_ALERTS_ENABLED }}
+          PROJECT_DISCORD_PLATFORM_ROUTING_ENABLED: ${{ vars.PROJECT_DISCORD_PLATFORM_ROUTING_ENABLED }}
+          PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}
+          PROJECT_DISCORD_PLATFORM_ROUTES: ${{ secrets.PROJECT_DISCORD_PLATFORM_ROUTES }}
+        run: |
+          set -o pipefail
+          node scripts/late-morning-board-recovery.cjs | tee "$RUNNER_TEMP/late-recovery.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        with:
+          name: late-recovery-counts
+          path: ${{ runner.temp }}/late-recovery.json
+          if-no-files-found: error

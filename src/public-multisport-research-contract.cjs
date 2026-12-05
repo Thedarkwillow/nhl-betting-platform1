@@ -1,5 +1,16 @@
 "use strict";
 const sports=["NBA","NFL","NHL","CS2","VALORANT","DOTA2","LOL","COD"],dt=Date.parse;
+const exact=(x,fields)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).sort().join(",")===[...fields].sort().join(",");
+const count=x=>Number.isSafeInteger(x)&&x>=0;
+function sample(x,extra=[],max=100000){
+ return exact(x,["n","higher","lower","tie","mean",...extra])&&[x.n,x.higher,x.lower,x.tie].every(count)&&x.n<=max&&x.higher+x.lower+x.tie===x.n&&(x.n===0?x.mean===null:Number.isFinite(x.mean));
+}
+function validProfile(p){
+ if(!exact(p,["windows","headToHead","seasons","streak","workload"])||!Array.isArray(p.windows)||p.windows.length!==4||!sample(p.headToHead)||!Array.isArray(p.seasons)||p.seasons.length>4)return false;
+ if(!p.windows.every((x,i)=>x.limit===[5,10,15,20][i]&&sample(x,["limit"],x.limit))||!p.seasons.every(x=>/^20\d{2}$/.test(x.season)&&sample(x,["season"]))||new Set(p.seasons.map(x=>x.season)).size!==p.seasons.length)return false;
+ if(p.streak!==null&&(!exact(p.streak,["outcome","n"])||!["higher","lower","tie"].includes(p.streak.outcome)||!count(p.streak.n)||p.streak.n<1||p.streak.n>100000))return false;
+ return p.workload===null||(exact(p.workload,["unit","n","mean"])&&typeof p.workload.unit==="string"&&/^[a-zA-Z0-9_ -]{1,30}$/.test(p.workload.unit)&&count(p.workload.n)&&p.workload.n>=1&&p.workload.n<=10&&Number.isFinite(p.workload.mean)&&p.workload.mean>=0);
+}
 function validate(d,now){
  if(d?.kind!=="public_multisport_board_model_research_v1"||d.ownerApprovedDerivedPartnerPublication!==true||
  d.externalPredictionFallback!==false||d.researchOnly!==true||d.modelApproved!==false||d.originalPlatformVerified!==false||d.calibrated!==false||
@@ -7,7 +18,7 @@ function validate(d,now){
  !Number.isFinite(dt(d.generatedAt))||dt(d.generatedAt)>now||!Array.isArray(d.rows)||d.rows.length>25000||!Array.isArray(d.coverage)||d.coverage.length!==16||!Array.isArray(d.results))throw Error("multisport_contract");
  const fields="sport platform source player market line tier side observedAt gameStartAt sourceDigest rawOutcomeMass model calibrated originalPlatformVerified positiveParticipationVerified researchOnly archivalOnly notRecommendation".split(" ").sort();
  for(const x of d.rows){
-  if(JSON.stringify(Object.keys(x).sort())!==JSON.stringify(fields)||!sports.slice(0,3).includes(x.sport)||x.platform!=="PrizePicks"||x.source!=="partner-api.prizepicks.com"||
+  if(!exact(x,x.historyProfile===undefined?fields:[...fields,"historyProfile"])||(x.historyProfile!==undefined&&!validProfile(x.historyProfile))||!sports.slice(0,3).includes(x.sport)||x.platform!=="PrizePicks"||x.source!=="partner-api.prizepicks.com"||
    typeof x.player!=="string"||!x.player||x.player.length>100||/[\x00-\x1f<>]/.test(x.player)||typeof x.market!=="string"||!x.market||x.market.length>80||
    !["standard","goblin","demon"].includes(x.tier)||!["Higher","Lower"].includes(x.side)||!Number.isFinite(x.line)||
    !Number.isFinite(x.rawOutcomeMass)||x.rawOutcomeMass<0||x.rawOutcomeMass>1||! /^[a-f0-9]{64}$/.test(x.sourceDigest)||
@@ -37,4 +48,4 @@ function validate(d,now){
  }
  return {t:dt(d.generatedAt)};
 }
-module.exports={validate};
+module.exports={validate,validProfile};

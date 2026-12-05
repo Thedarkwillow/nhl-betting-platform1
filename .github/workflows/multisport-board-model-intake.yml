@@ -1,10 +1,10 @@
 name: Multisport archived board model research
 on:
   pull_request:
-    paths: ['assets/current-prop-research.js','test/current-prop-research.test.cjs','scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/esports-paper-input-bridge.cjs','scripts/current-independent-identity.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
+    paths: ['assets/archived-player-profiles.js','src/archived-tier-threshold-research.cjs','assets/current-prop-research.js','test/current-prop-research.test.cjs','scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/esports-paper-input-bridge.cjs','scripts/current-independent-identity.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
   push:
     branches: [main]
-    paths: ['assets/current-prop-research.js','test/current-prop-research.test.cjs','scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/esports-paper-input-bridge.cjs','scripts/current-independent-identity.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
+    paths: ['assets/archived-player-profiles.js','src/archived-tier-threshold-research.cjs','assets/current-prop-research.js','test/current-prop-research.test.cjs','scripts/multisport-board-model-intake.cjs','src/public-multisport-research-contract.cjs','test/multisport-board-model-intake.test.cjs','scripts/independent-nhl-ranking-intake.cjs','scripts/esports-paper-input-bridge.cjs','scripts/current-independent-identity.cjs','scripts/publish-pickfinder-derived.cjs','.github/workflows/multisport-board-model-intake.yml']
   workflow_dispatch:
   workflow_run:
     workflows: ['Scheduled direct PrizePicks partner morning receipts','Native Underdog morning roster research','One-time December 3 manual board recovery','Manual multisport archive capture','Late morning board recovery and capture alerts','Independent traditional context readiness','Independent NHL official preview availability','Odds API DFS board recovery']

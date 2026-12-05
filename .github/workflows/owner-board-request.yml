@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   relay:
-    if: github.event_name == 'pull_request' || (github.event_name == 'issues' && github.actor == github.repository_owner && github.event.issue.author_association == 'OWNER' && startsWith(github.event.issue.title, 'Board request: '))
+    if: >-
+      github.event_name == 'pull_request' || (github.event_name == 'issues' && github.actor == github.repository_owner && github.event.issue.author_association == 'OWNER' && startsWith(github.event.issue.title, 'Board request: '))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:

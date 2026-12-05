@@ -65,8 +65,8 @@ function statusEvidence(x,at){
  if(!["out","doubtful","questionable","probable","available","active"].includes(status)||!clockOK(x.reportedAt,at)||!digest(x.receiptDigest))return {status:"unknown",positiveParticipationVerified:false};
  return {status,reportedAt:x.reportedAt,digest:x.receiptDigest,positiveParticipationVerified:x.positiveParticipationVerified===true};
 }
-function candidate(o,index,at,status=null){
- if(!spec[o.sport]||o.period!=="full_game"||o.tier!=="standard"||!mass(o.probability)||
+function candidate(o,index,at,status=null,{archivedTiers=false}={}){
+ if(!spec[o.sport]||o.period!=="full_game"||!(o.tier==="standard"||archivedTiers&&["goblin","demon","native_variant"].includes(o.tier))||!mass(o.probability)||
   !(dt(at)<=dt(o.asOf)&&dt(o.asOf)<dt(o.startAt)))return null;
  const h=past(index,o,at);if(h.length<7)return null;
  const long=h.slice(0,80),h2h=long.filter(r=>r.opponent===o.opponent),recent=h.slice(0,20);
@@ -141,4 +141,10 @@ function evaluate(rows){
    againstIncumbent:binary.length?pair("probability"):null,againstHistory:binary.length?pair("baseline"):null,approved:false};
  });
 }
-module.exports={REV,historyIndex,candidate,evaluate};
+// Separate archival trial revision; never pass these rows into the frozen Standard grader.
+const ARCHIVED_REV="independent_all_tier_context_archive_v1";
+function archivedCandidate(o,index,at,status=null){
+ const x=candidate({...o,asOf:at,probability:o.estimatedOutcomeMass},index,at,status,{archivedTiers:true});
+ return x?{...x,revision:ARCHIVED_REV,archivalOnly:true,prospectiveFreeze:false,liveRecommendationEligible:false}:null;
+}
+module.exports={REV,ARCHIVED_REV,historyIndex,candidate,archivedCandidate,evaluate};

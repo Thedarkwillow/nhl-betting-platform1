@@ -1,6 +1,6 @@
 "use strict";
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
-const {dayClock,actualMorningTrigger}=require("./public-morning-readiness.cjs");
+const {dayClock,actualMorningTrigger,externalRequested,externalMorningTrigger}=require("./public-morning-readiness.cjs");
 const {slotCount}=require("./independent-morning-quota-plan.cjs");
 const SCHEDULE_CAP=280,SCHEDULE_RESERVE=2000;
 const scheduleSlots={"0 6 * * *":"06","12 6 * * *":"06","0 9 * * *":"09","12 9 * * *":"09","27 6 * * *":"06","27 9 * * *":"09"};
@@ -53,12 +53,12 @@ function normalize(d,e,keys,at){
  return rows;
 }
 async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISOString()}={}){
- const at=clock(),{date,hour}=dayClock(Date.parse(at)),scheduled=env.GITHUB_EVENT_NAME==="schedule",fallback=env.GITHUB_EVENT_NAME==="push"&&env.DEC03_NBA_MANUAL_FALLBACK==="true",slot=scheduled?(env.ACTUAL_HOUR_RECOVERY==="true"?actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,Date.parse(at),[0,12,27],{recover:true}).slot:scheduleSlots[env.GITHUB_EVENT_SCHEDULE]):Number(hour)<9?"06":"09";
+ const at=clock(),{date,hour}=dayClock(Date.parse(at)),external=externalRequested(env),scheduled=env.GITHUB_EVENT_NAME==="schedule"||external,externalTiming=external?externalMorningTrigger(env,Date.parse(at),[0,12,27]):null,fallback=env.GITHUB_EVENT_NAME==="push"&&env.DEC03_NBA_MANUAL_FALLBACK==="true",slot=external?externalTiming.slot:scheduled?(env.ACTUAL_HOUR_RECOVERY==="true"?actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,Date.parse(at),[0,12,27],{recover:true}).slot:scheduleSlots[env.GITHUB_EVENT_SCHEDULE]):Number(hour)<9?"06":"09";
  const inWindow=()=>fallback?(()=>{const p=dayClock(Date.parse(clock()));return p.date==="2026-12-03"&&Number(p.hour)>=9&&Number(p.hour)<12;})():!scheduled||(()=>{const p=dayClock(Date.parse(clock()));return p.date===date&&p.hour===slot;})();
  const nbaPrimaryManual=!scheduled&&!fallback&&env.GITHUB_EVENT_NAME==="workflow_dispatch"&&env.NBA_PRIMARY_MANUAL==="true";
  let cap=scheduled?0:fallback?DEC03_NBA_CAP:CAP;const reserve=scheduled||fallback||nbaPrimaryManual?SCHEDULE_RESERVE:RESERVE;
- const out={kind:scheduled?"odds_api_dfs_scheduled_capture_v1":"odds_api_dfs_manual_capture_v1",date,targetSlot:slot,startedAt:at,trigger:env.GITHUB_EVENT_NAME,cron:scheduled?env.GITHUB_EVENT_SCHEDULE:null,triggerIdentification:scheduled?(slot===scheduleSlots[env.GITHUB_EVENT_SCHEDULE]?"cron_matched":slot?"actual_hour_schedule_recovery":"outside_original_trigger"):"manual",archiveLane:scheduled?"odds-dfs-scheduled":nbaPrimaryManual?"odds-dfs-nba-manual-"+env.GITHUB_RUN_ID:"odds-dfs",scheduledCaptureVerified:false,originalOfferIdsVerified:false,completeAppBoardVerified:false,rawRowsPublished:0,requests:0,creditsUsed:0,cap,reserve,events:[],sports:{}};
- if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||!/^\d+$/.test(env.GITHUB_RUN_ID??"")||!(env.GITHUB_EVENT_NAME==="workflow_dispatch"||scheduled&&slot&&hour===slot||fallback&&inWindow()))return {...out,status:"outside_authorized_run"};
+ const out={kind:scheduled?"odds_api_dfs_scheduled_capture_v1":"odds_api_dfs_manual_capture_v1",date,targetSlot:slot,startedAt:at,trigger:env.GITHUB_EVENT_NAME,cron:external?null:scheduled?env.GITHUB_EVENT_SCHEDULE:null,triggerIdentification:external?externalTiming.mode:scheduled?(slot===scheduleSlots[env.GITHUB_EVENT_SCHEDULE]?"cron_matched":slot?"actual_hour_schedule_recovery":"outside_original_trigger"):"manual",archiveLane:scheduled?"odds-dfs-scheduled":nbaPrimaryManual?"odds-dfs-nba-manual-"+env.GITHUB_RUN_ID:"odds-dfs",scheduledCaptureVerified:false,originalOfferIdsVerified:false,completeAppBoardVerified:false,rawRowsPublished:0,requests:0,creditsUsed:0,cap,reserve,events:[],sports:{}};
+ if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||!/^\d+$/.test(env.GITHUB_RUN_ID??"")||!(!scheduled&&env.GITHUB_EVENT_NAME==="workflow_dispatch"||scheduled&&slot&&hour===slot||fallback&&inWindow()))return {...out,status:"outside_authorized_run"};
  if(!env.ODDS_API_KEY)return {...out,status:"missing_key"};
  const a=make(env),prefix="morning/"+date+"/"+slot+"/"+out.archiveLane,probe=prefix+"/probe-"+env.GITHUB_RUN_ID+".json";
  if(nbaPrimaryManual){
@@ -79,7 +79,7 @@ async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISO
   if(!(await a.read(claim)).equals(proof))throw Error("slot_claim_readback");
   out.manualFallback="dec03_nba_only";out.priorManualDigest=sha(prior);
  }
- if(scheduled){const claim=prefix+"/slot-claim.json",proof=enc({kind:"odds_dfs_scheduled_slot_claim_v1",date,slot,at,runId:env.GITHUB_RUN_ID,cron:env.GITHUB_EVENT_SCHEDULE});
+ if(scheduled){const claim=prefix+"/slot-claim.json",proof=enc({kind:"odds_dfs_scheduled_slot_claim_v1",date,slot,at,runId:env.GITHUB_RUN_ID,cron:out.cron,trigger:out.trigger,triggerIdentification:out.triggerIdentification});
   if(!await a.putIfAbsent(claim,proof))return {...out,status:"scheduled_slot_already_claimed"};
   if(!(await a.read(claim)).equals(proof))throw Error("slot_claim_readback");
  }
@@ -147,7 +147,7 @@ async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISO
     if(!rows.length){b.status="no_verified_fresh_selections";continue;}
     const data=enc({kind:"restricted_odds_dfs_event_v1",date,targetSlot:slot,event:e,observedAt,requestedMarkets:markets,quality:rows.quality,source:"The Odds API",originalOfferIdsVerified:false,rows});
     const digest=await immutable(a,rawKey,data);
-    const p={kind:"odds_dfs_event_receipt_v1",date,targetSlot:slot,eventId:e.id,observedAt,readbackAt:clock(),trigger:env.GITHUB_EVENT_NAME,runId:env.GITHUB_RUN_ID,scheduledCaptureVerified:scheduled&&inWindow(),sha256:digest,quality:rows.quality,rows:rows.length,prizepicks:rows.filter(r=>r.book==="prizepicks").length,underdog:rows.filter(r=>r.book==="underdog").length};
+    const p={kind:"odds_dfs_event_receipt_v1",date,targetSlot:slot,eventId:e.id,observedAt,readbackAt:clock(),trigger:env.GITHUB_EVENT_NAME,triggerIdentification:out.triggerIdentification,runId:env.GITHUB_RUN_ID,scheduledCaptureVerified:scheduled&&inWindow(),sha256:digest,quality:rows.quality,rows:rows.length,prizepicks:rows.filter(r=>r.book==="prizepicks").length,underdog:rows.filter(r=>r.book==="underdog").length};
     await immutable(a,receiptKey,enc(p));Object.assign(b,p,{status:"captured",archiveReadbackVerified:true});
    }
    out.sports[sport].eventsCaptured++;out.sports[sport].prizepicks+=b.prizepicks;out.sports[sport].underdog+=b.underdog;
@@ -156,5 +156,5 @@ async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISO
  const result={...out,scheduledCaptureVerified:scheduled&&out.events.some(e=>e.archiveReadbackVerified&&e.scheduledCaptureVerified===true),status:out.events.some(e=>e.archiveReadbackVerified)?"dfs_source_observations_archived":"no_dfs_archive_verified",finishedAt:clock()};
  if(scheduled||nbaPrimaryManual)await immutable(a,prefix+"/run-receipt.json",enc(result));if(fallback)await immutable(a,prefix+"/dec03-nba-owner-receipt.json",enc(result));return result;
 }
-if(require.main===module)run(process.env).then(async r=>{try{r.modelResearch=await require("./odds-dfs-model-input.cjs").integrate(r,archiveFrom(process.env));}catch{r.modelResearch={status:"research_integration_failed",rawRowsPublished:0};}if(r.trigger==="schedule"&&r.targetSlot==="09"&&r.scheduledCaptureVerified)try{r.morningMovement=await require("./odds-dfs-morning-movement.cjs").compare(archiveFrom(process.env),r.date);}catch{r.morningMovement={status:"movement_readback_unverified",paidCredits:0};}console.log(JSON.stringify(r));if(!["dfs_source_observations_archived","scheduled_slot_already_claimed","manual_nba_fallback_already_claimed","manual_nba_primary_already_claimed"].includes(r.status))process.exitCode=1;}).catch(()=>{console.error(JSON.stringify({status:"preflight_or_archive_failed",rawRowsPublished:0}));process.exitCode=1;});
+if(require.main===module)run(process.env).then(async r=>{try{r.modelResearch=await require("./odds-dfs-model-input.cjs").integrate(r,archiveFrom(process.env));}catch{r.modelResearch={status:"research_integration_failed",rawRowsPublished:0};}if((r.trigger==="schedule"||r.triggerIdentification==="external_in_hour_dispatch")&&r.targetSlot==="09"&&r.scheduledCaptureVerified)try{r.morningMovement=await require("./odds-dfs-morning-movement.cjs").compare(archiveFrom(process.env),r.date);}catch{r.morningMovement={status:"movement_readback_unverified",paidCredits:0};}console.log(JSON.stringify(r));if(!["dfs_source_observations_archived","scheduled_slot_already_claimed","manual_nba_fallback_already_claimed","manual_nba_primary_already_claimed"].includes(r.status))process.exitCode=1;}).catch(()=>{console.error(JSON.stringify({status:"preflight_or_archive_failed",rawRowsPublished:0}));process.exitCode=1;});
 module.exports={run,discover,normalize,esportsDiscovery,scheduleBudget};

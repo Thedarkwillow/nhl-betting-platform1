@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const {immutable, rosterJoin, sha} = require("./morning-board-identity-join.cjs");
 const {build} = require("./build-current-prop-identity-context.cjs");
 const {ROOT} = require("./build-current-prop-nfl-rush-context.cjs");
-const {dayClock, morningCronSlot} = require("./public-morning-readiness.cjs");
+const {dayClock, morningCronSlot, actualMorningTrigger, externalEvidence} = require("./public-morning-readiness.cjs");
 const {history} = require("./morning-paper-research.cjs");
 const {statusFor} = require("./pickfinder-nba-official-availability.cjs");
 const {classify} = require("../src/operator-prop-research-scope.cjs");
@@ -74,14 +74,14 @@ async function readScheduledBoard(archive, platform, sport, date, slot, auditAt)
   const doc = json(bytes);
   if (doc.sport !== sport || !Array.isArray(doc.rows) || doc.rows.length !== rowCount) throw Error("bad_board_scope");
   if (underdog) {
-    if (doc.kind !== "restricted_underdog_native_research_v1" || doc.platform !== platform || doc.trigger !== "schedule" ||
+    if (doc.kind !== "restricted_underdog_native_research_v1" || doc.platform !== platform || (doc.trigger !== "schedule" && !(externalEvidence(doc)&&externalEvidence(receipt))) ||
         doc.slot !== slot || doc.date !== date || doc.at !== observedAt || doc.source !== "https://api.underdogfantasy.com/v1/over_under_lines" ||
         doc.sourceDigest !== receipt.sourceDigest || !digest(doc.sourceDigest) || doc.appAvailabilityVerified !== false ||
         !(Math.abs(dt(doc.httpDate) - dt(observedAt)) <= 120000)) throw Error("bad_native_board");
   } else if (doc.kind !== "original_partner_projection_snapshot_v1" || doc.source !== "partner-api.prizepicks.com" ||
       doc.observedAt !== observedAt || !/^\d+$/.test(receipt.runId ?? "") ||
       doc.schedule?.runId !== receipt.runId || doc.schedule?.cron !== receipt.cron ||
-      morningCronSlot(receipt.cron, dt(observedAt), [3, 13, 33]) !== slot ||
+      !(morningCronSlot(receipt.cron, dt(observedAt), [3, 13, 33]) === slot || (receipt.triggerIdentification==="actual_hour_schedule_recovery"&&actualMorningTrigger(receipt.cron,dt(observedAt),[3,13,33],{recover:true}).slot===slot) || (externalEvidence(receipt)&&externalEvidence(doc.schedule)&&receipt.cron===null&&["3","13","33"].includes(receipt.attempt)&&doc.schedule.attempt===receipt.attempt)) ||
       JSON.stringify(doc.columns) !== JSON.stringify(COLUMNS)) throw Error("bad_partner_board");
   return {platform, sport, date, slot, observedAt, sourceDigest: hash, rows: doc.rows};
 }

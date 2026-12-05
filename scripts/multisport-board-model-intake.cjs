@@ -69,7 +69,7 @@ async function nativeScheduled(a,date,slot,sport,at){
  const raw=await a.read(base+"/"+sport+"-"+q.archiveDigest+".json");
  if(!Buffer.isBuffer(raw)||sha(raw)!==q.archiveDigest)throw Error("native_digest");
  const d=JSON.parse(raw),r={observedAt:q.at,readbackAt:q.readbackAt,count:q.rows,sha256:q.archiveDigest};
- if(d.platform!=="Underdog"||d.date!==date||d.slot!==slot||d.trigger!=="schedule"||d.at!==q.at||d.sourceDigest!==q.sourceDigest||d.researchOnly!==true)throw Error("native_scope");
+ if(d.platform!=="Underdog"||d.date!==date||d.slot!==slot||(d.trigger!=="schedule"&&!(d.trigger==="workflow_dispatch"&&d.triggerIdentification==="external_in_hour_dispatch"&&q.trigger===d.trigger&&q.triggerIdentification===d.triggerIdentification))||d.at!==q.at||d.sourceDigest!==q.sourceDigest||d.researchOnly!==true)throw Error("native_scope");
  checkBoard(d,r,"Underdog",sport,false);
  return {platform:"Underdog",sport,r,d,sourceRun:null,lane:"scheduled",base};
 }
@@ -189,7 +189,7 @@ async function oddsEvidence(a,date,at,runs){
    if(!claim||p.date!==date||p.targetSlot!==slot||p.archiveLane!==lane||p.originalOfferIdsVerified!==false||
     p.rawRowsPublished!==0||!Number.isFinite(dt(p.startedAt))||!Number.isFinite(dt(p.finishedAt))||
     !(dt(p.startedAt)<=dt(p.finishedAt)&&dt(p.finishedAt)<=dt(at))||!Array.isArray(p.events)||p.events.length>200||
-    (scheduled?claim.kind!=="odds_dfs_scheduled_slot_claim_v1"||p.trigger!=="schedule"||claim.date!==date||claim.slot!==slot||claim.cron!==p.cron||p.scheduledCaptureVerified!==true:
+    (scheduled?claim.kind!=="odds_dfs_scheduled_slot_claim_v1"||(p.trigger!=="schedule"&&!(p.trigger==="workflow_dispatch"&&p.triggerIdentification==="external_in_hour_dispatch"&&claim.trigger===p.trigger&&claim.triggerIdentification===p.triggerIdentification))||claim.date!==date||claim.slot!==slot||claim.cron!==p.cron||p.scheduledCaptureVerified!==true:
      claim.kind!=="odds_nba_manual_primary_claim_v1"||p.trigger!=="workflow_dispatch"||claim.runId!==lane.split("-").at(-1)||p.scheduledCaptureVerified!==false))throw Error("odds_receipt");
    const ev=p.events.filter(e=>e.sport==="NBA"&&e.archiveReadbackVerified===true&&e.runId===claim.runId&&
     hash(e.sha256)&&/^[a-f0-9]{32}$/.test(e.eventId??"")&&dt(e.observedAt)<=dt(e.readbackAt)&&dt(e.readbackAt)<=dt(p.finishedAt)&&

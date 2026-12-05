@@ -224,14 +224,22 @@ async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SH
 }
 // Recovery seed for the verified Dec 3 15:48 Pacific manual capture that an older report overwrote.
 // Only a candidate pointer: manualScopes still verifies the actual immutable claim, receipt, digest and clocks.
-function recoveredManualRuns(at){return clockDate(at)==="2026-12-03"?["47230642405"]:[];}
+function recoveredManualRuns(at){
+ const day=clockDate(at);
+ if(day==="2026-12-03")return ["47230642405"];
+ // Dec 4 receipt was emitted at 06:09:45 UTC Dec 5; do not discover it in earlier same-day as-of replay.
+ if(day==="2026-12-04"&&dt(at)>=dt("2026-12-05T06:09:45.283Z"))return ["47487386169"];
+ return [];
+}
 function previousManualRuns(file,at){
  try{const p=JSON.parse(fs.readFileSync(file,"utf8"));if(p.kind!=="public_multisport_board_model_research_v1"||dt(p.generatedAt)>dt(at)||clockDate(p.generatedAt)!==clockDate(at))return [];
  return [...new Set([...(p.results??[]),...(p.oddsResearch??[])].filter(x=>x.lane==="manual"&&x.observedAt&&Number.isFinite(dt(x.observedAt))&&clockDate(x.observedAt)===clockDate(at)&&/^\d+$/.test(x.sourceRun??"")).sort((a,b)=>dt(b.observedAt)-dt(a.observedAt)).map(x=>String(x.sourceRun)))].slice(0,4);
  }catch{return [];}
 }
+// Compact serialization preserves every validated derived row under the publisher byte budget.
+function serializePublicReport(r){return JSON.stringify(r)+"\n";}
 if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null,priorRuns:[...new Set([process.env.INTAKE_ODDS_RUN,...recoveredManualRuns(new Date().toISOString()),...previousManualRuns(process.argv[2],new Date().toISOString())].filter(Boolean))]}).then(r=>{
- fs.writeFileSync(process.argv[2],JSON.stringify(r,null,2)+"\n");
+ fs.writeFileSync(process.argv[2],serializePublicReport(r));
  console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,paidRequests:0,rawRowsPublished:0}));
 }).catch(()=>{console.error("Multisport archive intake failed closed");process.exitCode=1;});
-module.exports={manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics,eventClockDiagnostics};
+module.exports={serializePublicReport,manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics,eventClockDiagnostics};

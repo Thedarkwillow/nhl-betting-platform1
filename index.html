@@ -230,9 +230,11 @@
 <label>Sport <select data-archive-sport><option value="">All supported</option><option>NBA</option><option>NHL</option><option>NFL</option></select></label>
 <label>Tier <select data-archive-tier><option value="">All</option><option value="standard">Standard</option><option value="goblin">Goblin</option><option value="demon">Demon</option></select></label>
 <label>Player <input data-archive-player type="search" placeholder="Search player"></label>
+<label>Stat <select data-archive-market><option value="">All markets</option></select></label><label>Side <select data-archive-side><option value="">Both</option><option>Higher</option><option>Lower</option></select></label>
+<label>History window <select data-archive-window><option value="5">Last 5</option><option value="10" selected>Last 10</option><option value="15">Last 15</option><option value="20">Last 20</option></select></label><label>Minimum recorded sample <input data-archive-min-sample type="number" min="0" max="20" value="0"></label><label>Minimum retrospective hit rate (%) <input data-archive-min-rate type="number" min="0" max="100" value="0"></label><label>Sort <select data-archive-sort><option value="player">Player</option><option value="historical">Historical hit rate</option></select></label><p class="rp-note">Hit rate excludes ties and is descriptive, not a forecast. Recorded sample includes ties. Missing appearances are not losses or hits.</p>
 <p class="rp-note" data-archive-status role="status">Loading archived research profiles.</p>
 <label>Recorded line <select data-archive-offer disabled></select></label><p class="rp-note" data-archive-detail></p>
-<div class="rp-table-scroll"><table><caption>Recorded historical outcomes at the archived threshold</caption><thead><tr><th>Sample</th><th>Played</th><th>Higher</th><th>Tie</th><th>Lower</th><th>Mean</th></tr></thead><tbody></tbody></table></div>
+<div class="rp-table-scroll"><table><caption>Recorded historical outcomes at the archived threshold</caption><thead><tr><th>Sample</th><th>Played</th><th>Higher</th><th>Tie</th><th>Lower</th><th>Mean</th><th>Side hit rate</th></tr></thead><tbody></tbody></table></div>
 </section>
 <script defer src="./assets/archived-player-profiles.js"></script>
 <section id="rp-current-line-research" aria-labelledby="rp-current-heading" class="rp-card">

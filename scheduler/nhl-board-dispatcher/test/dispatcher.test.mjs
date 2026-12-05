@@ -14,7 +14,7 @@ const client=(runs=[],calls=[],options={})=>async(url,init={})=>{
 test("Cloudflare existing Worker cron covers Pacific DST/PST 6AM and 9AM while staying off peak",()=>{
  const config=JSON.parse(fs.readFileSync(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
  assert.equal(config.name,"nhl-board-dispatcher");
- assert.deepEqual(config.triggers.crons,["5,15,25,35,45 13,14,16,17 * * *"]);
+ assert.deepEqual(config.triggers.crons,["5,15,25,35,45 13,14,15,16,17,18 * * *"]);
  assert.equal(pacificClock("2026-07-08T13:05:00Z").slot,"06:00");
  assert.equal(pacificClock("2026-07-08T16:05:00Z").slot,"09:00");
  assert.equal(pacificClock("2026-11-11T14:05:00Z").slot,"06:00");
@@ -79,3 +79,5 @@ test("PickFinder is refused before any GitHub read or dispatch",async()=>{
 });
 
 test("active independent dispatch targets public collectors with date/slot/attempt inputs, not retired private or PickFinder",async()=>{const {ACTIVE_WORKFLOWS}=await import("../src/index.mjs");assert.deepEqual(Object.keys(ACTIVE_WORKFLOWS),["scheduled-direct-prizepicks-morning.yml","native-underdog-morning-identity.yml","odds-dfs-board-recovery.yml"]);for(const workflow of Object.keys(ACTIVE_WORKFLOWS)){const calls=[];const result=await dispatchTick({env:token,now:"2026-12-05T14:15:00Z",workflow,client:client([],calls)});assert.equal(result.decision,"dispatched");assert.ok(calls[1].url.includes(workflow));const inputs=JSON.parse(calls[1].body).inputs;assert.equal(inputs.external_date,"2026-12-05");assert.equal(inputs.external_slot,"06");assert.ok(ACTIVE_WORKFLOWS[workflow].includes(Number(inputs.external_attempt)));assert.equal(result.originalCaptureVerified,false);}});
+
+test("late recovery is separate, after the original hour and once per window",async()=>{const {lateTick,LATE_WORKFLOW}=await import("../src/index.mjs");const calls=[];const at="2026-12-05T15:05:00Z";const x=await lateTick({env:token,now:at,client:client([],calls)});assert.equal(x.decision,"late_dispatch_accepted");assert.ok(calls[1].url.includes(LATE_WORKFLOW));assert.deepEqual(JSON.parse(calls[1].body).inputs,{recovery_date:"2026-12-05",recovery_slot:"06"});const duplicate=[];assert.equal((await lateTick({env:token,now:"2026-12-05T15:15:00Z",client:client([run(at,{event:"workflow_dispatch"})],duplicate)})).decision,"late_dispatch_already_exists");assert.equal(duplicate.length,1);assert.equal((await lateTick({env:token,now:"2026-12-05T14:05:00Z",client:client([],[])})).decision,"outside_late_recovery_hour");});

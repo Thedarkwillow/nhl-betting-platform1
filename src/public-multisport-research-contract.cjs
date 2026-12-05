@@ -11,14 +11,22 @@ function validProfile(p){
  if(p.streak!==null&&(!exact(p.streak,["outcome","n"])||!["higher","lower","tie"].includes(p.streak.outcome)||!count(p.streak.n)||p.streak.n<1||p.streak.n>100000))return false;
  return p.workload===null||(exact(p.workload,["unit","n","mean"])&&typeof p.workload.unit==="string"&&/^[a-zA-Z0-9_ -]{1,30}$/.test(p.workload.unit)&&count(p.workload.n)&&p.workload.n>=1&&p.workload.n<=10&&Number.isFinite(p.workload.mean)&&p.workload.mean>=0);
 }
+// Stable compact bit layout keeps named archival reports within the existing byte budget.
+const contextFields=Object.freeze({
+ features:Object.freeze(["positionShadow","teamMatchupShadow","shotZoneShadow","weatherShadow","rushEfficiencyShadow"]),
+ components:Object.freeze(["incumbent","history","matchup","historical_workload","weather"]),
+ missing:Object.freeze(["compatible_head_to_head","compatible_workload_history","verified_matchup_forecast","market_specific_shot_zone","positive_pregame_participation"])
+});
+function encodeContextMask(field,values){
+ const allowed=contextFields[field];if(!allowed||!Array.isArray(values)||new Set(values).size!==values.length||values.some(k=>!allowed.includes(k)))throw Error("context_mask");
+ return values.reduce((n,k)=>n|(1<<allowed.indexOf(k)),0);
+}
 function validContext(c){
- const subset=(a,allowed)=>Array.isArray(a)&&a.length===new Set(a).size&&a.every(k=>allowed.includes(k));
+ const mask=(value,field)=>count(value)&&value<(1<<contextFields[field].length);
  return exact(c,["status","score","rank","features","components","missing","availability"])&&
  ["unknown","out","doubtful","questionable","probable","available","active"].includes(c.availability)&&
- subset(c.features,["positionShadow","teamMatchupShadow","shotZoneShadow","weatherShadow","rushEfficiencyShadow"])&&
- subset(c.components,["incumbent","history","matchup","historical_workload","weather"])&&
- subset(c.missing,["compatible_head_to_head","compatible_workload_history","verified_matchup_forecast","market_specific_shot_zone","positive_pregame_participation"])&&
- (c.status==="paper_challenger"?Number.isFinite(c.score)&&c.score>=0&&c.score<=1&&count(c.rank)&&c.rank>0&&c.rank<=50000&&c.components.includes("incumbent")&&c.components.includes("history"):
+ mask(c.features,"features")&&mask(c.components,"components")&&mask(c.missing,"missing")&&
+ (c.status==="paper_challenger"?Number.isFinite(c.score)&&c.score>=0&&c.score<=1&&count(c.rank)&&c.rank>0&&c.rank<=50000&&(c.components&3)===3:
  ["withheld_official_status","withheld_unconfirmed_goalie"].includes(c.status)&&c.score===null&&c.rank===null);
 }
 function validate(d,now){
@@ -72,4 +80,4 @@ function validate(d,now){
  }
  return {t:dt(d.generatedAt)};
 }
-module.exports={validate,validProfile};
+module.exports={validate,validProfile,encodeContextMask,contextFields};

@@ -98,8 +98,9 @@ function publicContext(o,obs){
  const score=status==="paper_challenger"?o.archivedContextOutcomeMass:null;
  const rank=status==="paper_challenger"?o.archivedContextRankWithinTier:null;
  if(status==="paper_challenger"&&(!Number.isFinite(score)||score<0||score>1||!Number.isSafeInteger(rank)||rank<1))return undefined;
+ const {encodeContextMask}=require("../src/public-multisport-research-contract.cjs");
  return {status,score:score===null?null:Math.round(score*1e6)/1e6,rank,
-  features:(c.verifiedSpecialists??[]).map(v=>v.name),components:(c.components??[]).map(v=>v.name),missing:c.missing??[],
+  features:encodeContextMask("features",(c.verifiedSpecialists??[]).map(v=>v.name)),components:encodeContextMask("components",(c.components??[]).map(v=>v.name)),missing:encodeContextMask("missing",c.missing??[]),
   availability:c.availability?.status??"unknown"};
 }
 function namedPartnerRows(x,rows,source,at){

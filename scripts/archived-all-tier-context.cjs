@@ -67,4 +67,26 @@ function rankShadow(ranked){
  list.forEach((r,i)=>{r.archivedContextRankWithinTier=i+1;r.archivedContextOutcomeMass=r.archivedContextShadow.probability[r.side.toLowerCase()];});
  return ranked;
 }
-module.exports={prepare,attach,rankShadow};
+// Odds API thresholds do not identify native tier or offer. Preserve that distinction.
+function attachProviderThresholds(rows,hist,at){
+ const index=parity.historyIndex(hist,at);
+ const counts={evaluated:0,withheld:0,unavailable:0,laterIdentityExcluded:0};
+ for(const r of rows){
+  if(r.identityEvidenceAfterCapture||!(dt(r.identityEvidenceAt)<=dt(at))){counts.laterIdentityExcluded++;continue;}
+  const c=r.independentContext??{},q=c.officialInjury;
+  const status=q&&["injured","scratched"].includes(q.status)?{status:"out",reportedAt:q.knownAt,receiptDigest:q.receiptDigest}:q?{...q,reportedAt:q.reportedAt??q.reportPublishedAt}:null;
+  const o={sport:r.sport,market:r.market,period:r.period,tier:"provider_unclassified",provider:"The Odds API",
+   playerId:String(r.nativePlayerId),eventId:String(r.nativeEventId),team:r.team,opponent:r.opponent,startAt:r.startAt,line:r.statLine,
+   estimatedOutcomeMass:r.shadowProbability,positionShadow:c.positionMatchup,teamMatchupShadow:c.teamMatchup,shotZoneShadow:c.shotZone};
+  const x=parity.archivedCandidate(o,index,at,status);
+  if(!x){counts.unavailable++;continue;}
+  r.archivedContextShadow={...x,nativeTierVerified:false,originalOfferVerified:false};
+  if(x.status==="withheld_official_status"){counts.withheld++;continue;}
+  if(o.sport==="NHL"&&o.market==="saves"&&!x.verifiedSpecialists.some(v=>v.name==="positionShadow")){
+   r.archivedContextShadow={...r.archivedContextShadow,status:"withheld_unconfirmed_goalie",probability:null};counts.withheld++;continue;
+  }
+  counts.evaluated++;
+ }
+ return counts;
+}
+module.exports={prepare,attach,rankShadow,attachProviderThresholds};

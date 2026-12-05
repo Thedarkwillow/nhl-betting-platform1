@@ -37,6 +37,7 @@ async function attach(a,board,rows,identities,hist){
   }
   r.independentContext=context;
  }
+ counts.thresholdContextTrial=require("./archived-all-tier-context.cjs").attachProviderThresholds(rows,hist,at);
  return counts;
 }
 module.exports={attach};

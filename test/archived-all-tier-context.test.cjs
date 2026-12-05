@@ -25,3 +25,18 @@ test("empty archive and unavailable adapters remain explicit",async()=>{
  const o={...base,tier:"standard"};const c=await attach({},board,[o],[],hist,{prepareContext:async()=>{throw Error("missing");}});
  a.equal(c.unavailable,1);a.equal(o.archivedContextShadow,undefined);
 });
+
+test("provider thresholds stay unclassified and late identity cannot enter the archive challenger",()=>{
+ const {attachProviderThresholds}=require("../scripts/archived-all-tier-context.cjs");
+ const r={sport:"NFL",market:"rushing_yards",period:"full_game",nativePlayerId:"p",nativeEventId:"future",team:"WAS",opponent:"TEN",statLine:20.5,startAt,shadowProbability:base.estimatedOutcomeMass,identityEvidenceAt:at,independentContext:{teamMatchup:specialist}};
+ const rs=[r,{...r,identityEvidenceAfterCapture:true}];const counts=attachProviderThresholds(rs,hist,at);
+ a.equal(counts.evaluated,1);a.equal(counts.laterIdentityExcluded,1);a.equal(r.archivedContextShadow.nativeTierVerified,false);a.equal(rs[1].archivedContextShadow,undefined);a.deepEqual(r.shadowProbability,base.estimatedOutcomeMass);
+});
+test("individual frozen component comparisons use same official final, preserve ties and reject late/reconstructed rows",()=>{
+ const {evaluateComponents,REV}=require("../src/model-parity-context.cjs");
+ const x={...base,tier:"standard",asOf:at,probability:base.estimatedOutcomeMass};
+ const shadow=candidate({...x,teamMatchupShadow:specialist},historyIndex(hist,at),at);
+ const graded={...x,baseline:x.probability,parityContextShadow:shadow,officialFinalAt:"2026-12-06T22:00:00Z",outcome:"higher"};
+ const results=evaluateComponents([graded,graded,{...graded,eventId:"late",parityContextShadow:{...shadow,knownThrough:"2026-12-06T20:00:00Z"}},{...graded,eventId:"retrospective",parityContextShadow:{...shadow,revision:ARCHIVED_REV}}]);
+ a.ok(results.some(z=>z.feature==="teamMatchupShadow"&&z.decisions===1&&z.scores.challenger.brier<z.scores.incumbent.brier));a.ok(results.every(z=>z.approved===false));
+});

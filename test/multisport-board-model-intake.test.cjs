@@ -111,3 +111,23 @@ test("archive browser filters selected historical window and side, with ties exc
  a.equal(windowStats({...x,historyProfile:{windows:[{limit:5,n:5,higher:0,lower:0,tie:5}]}},5).rate,null);
  a.deepEqual(rows(d,{window:10,sort:"historical"}),[x,y]);
 });
+
+test("verified archive movement counts same-day source changes without assuming removal or true close",async()=>{
+ const {archiveMovement}=require("../scripts/multisport-board-model-intake.cjs"),{COLUMNS}=require("../src/partner-prizepicks-board.cjs");
+ const p=(id,line,extra={})=>COLUMNS.map(k=>({projectionId:id,providerPlayerId:"player-id",providerGameId:"game-id",eventStartsAt:"2026-12-04T03:00:00Z",market:"Shots",period:"Full",line,tier:"standard",offeredWagerTypes:"under_or_over",status:"pre_game",...extra})[k]??null);
+ const make=(rows,observedAt,sha256)=>({platform:"PrizePicks",sport:"NHL",r:{observedAt,readbackAt:observedAt,sha256},d:{source:"partner-api.prizepicks.com",rows}});
+ const a0=make([p("one",2.5),p("gone",1.5),p("conflict",1.5)],obs,hash),b0=make([p("one",3.5),p("new",2),p("conflict",1.5,{providerPlayerId:"other"})],"2026-12-03T20:00:00Z","c".repeat(64));
+ const m=archiveMovement([a0,b0],at);a.equal(m.length,1);a.deepEqual(m[0].counts,{earlierRows:3,laterRows:3,comparable:1,scopeConflicts:1,earlierOnlyUnverified:1,laterOnlyObserved:1,lineChanged:1,tierChanged:0,sideChanged:0,multiplierChanged:0});
+ a.equal(m[0].trueCloseVerified,false);a.equal(m[0].removalsVerified,false);a.ok(!JSON.stringify(m).includes("player-id"));a.deepEqual(archiveMovement([a0],at),[]);a.deepEqual(archiveMovement([a0,b0],"2026-12-03T19:00:00Z"),[]);
+ const d=await run({}, {at,revision:rev,load:async()=>[]});d.movement=m;validate(d,Date.parse(at));
+ a.throws(()=>validate({...d,movement:[{...m[0],removalsVerified:true}]},Date.parse(at)));
+ a.throws(()=>validate({...d,movement:[{...m[0],counts:{...m[0].counts,lineChanged:2}}]},Date.parse(at)));
+});
+test("Underdog movement distinguishes unchanged side identities from payout multiplier changes",()=>{
+ const {archiveMovement}=require("../scripts/multisport-board-model-intake.cjs");
+ const row=(multiplier,sideId="selection")=>({offerId:"hidden",providerPlayerId:"p",providerEventId:"e",scope:{market:"kills",period:"map"},native:{startAt:"2026-12-04T03:00:00Z",sourceMarket:"kills",displayMarket:"Map 1 Kills",threshold:12.5,lineType:"variant",sides:[{side:"higher",id:sideId,payoutMultiplier:multiplier}]}});
+ const make=(row,observedAt,sha256)=>({platform:"Underdog",sport:"CS2",r:{observedAt,readbackAt:observedAt,sha256},d:{source:"https://api.underdogfantasy.com/v1/over_under_lines",rows:[row]}});
+ const first=make(row(1),obs,hash),last=make(row(1.2),"2026-12-03T20:00:00Z","c".repeat(64));
+ a.equal(archiveMovement([first,last],at)[0].counts.multiplierChanged,1);
+ const changed=archiveMovement([first,make(row(1.2,"other"),last.r.observedAt,last.r.sha256)],at)[0].counts;a.equal(changed.sideChanged,1);a.equal(changed.multiplierChanged,0);
+});

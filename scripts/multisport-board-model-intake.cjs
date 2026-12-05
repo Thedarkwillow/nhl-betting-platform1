@@ -203,6 +203,64 @@ async function oddsEvidence(a,date,at,runs){
  }
  return out;
 }
+// Source-local movement only. All inputs come from verified immutable archive readers.
+// Neither a missing ID nor the final observed snapshot certifies removal or a true close.
+function movementRows(x,cutoff){
+ const text=v=>typeof v==="string"&&v.length>0;
+ const map=new Map();
+ for(const row of x.d.rows){
+  let id,scope,line,tier,sides,multipliers,start;
+  if(x.platform==="PrizePicks"){
+   const p=Object.fromEntries(COLUMNS.map((k,i)=>[k,row[i]]));
+   if(p.status!=="pre_game"||p.inGame===true||p.isLive===true||p.combo===true||![p.projectionId,p.providerPlayerId,p.providerGameId,p.market,p.period,p.tier,p.offeredWagerTypes].every(text))continue;
+   id=p.projectionId;start=p.eventStartsAt;line=p.line;tier=p.tier;
+   scope=JSON.stringify([p.providerPlayerId,p.providerGameId,p.market,p.period,dt(start),p.eventType??null,p.groupKey??null]);
+   sides=p.offeredWagerTypes;multipliers=null;
+  }else{
+   const n=row.native;
+   if(!n||!row.scope||![row.offerId,row.providerPlayerId,row.providerEventId,n.sourceMarket,n.lineType].every(text)||!Array.isArray(n.sides)||!n.sides.length||!n.sides.every(s=>text(s.id)&&["higher","lower"].includes(s.side)&&Number.isFinite(s.payoutMultiplier)&&s.payoutMultiplier>0)||new Set(n.sides.map(s=>s.side)).size!==n.sides.length)continue;
+   id=row.offerId;start=n.startAt;line=n.threshold;tier=n.lineType;
+   scope=JSON.stringify([row.providerPlayerId,row.providerEventId,n.sourceMarket,n.displayMarket??null,row.scope,dt(start)]);
+   sides=JSON.stringify(n.sides.map(s=>[s.side,s.id]).sort((a,b)=>a[0].localeCompare(b[0])));
+   multipliers=JSON.stringify(n.sides.map(s=>[s.side,s.payoutMultiplier]).sort((a,b)=>a[0].localeCompare(b[0])));
+  }
+  if(!Number.isFinite(line)||!(dt(start)>cutoff))continue;
+  if(map.has(id))throw Error("duplicate_movement_id");
+  map.set(id,{scope,line,tier,sides,multipliers});
+ }
+ return map;
+}
+function archiveMovement(inputs,at){
+ const groups=new Map(),out=[];
+ for(const x of inputs){
+  if(!x.r||!x.d||!Array.isArray(x.d.rows)||!platforms.includes(x.platform)||!sports.includes(x.sport)||!hash(x.r.sha256)||!Number.isFinite(dt(x.r.observedAt))||!(dt(x.r.observedAt)<=dt(x.r.readbackAt)&&dt(x.r.readbackAt)<=dt(at))||clockDate(x.r.observedAt)!==clockDate(at))continue;
+  if(x.d.source!==(x.platform==="PrizePicks"?partner:ud))continue;
+  const k=x.platform+"/"+x.sport;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);
+ }
+ for(const v of groups.values()){
+  const byTime=new Map();
+  for(const x of v){const t=dt(x.r.observedAt);if(!byTime.has(t))byTime.set(t,new Map());byTime.get(t).set(x.r.sha256,x);}
+  // Ambiguous same-time snapshots cannot provide a movement baseline.
+  const ordered=[...byTime.entries()].filter(([,g])=>g.size===1).sort((a,b)=>a[0]-b[0]).map(([,g])=>[...g.values()][0]);
+  if(ordered.length<2)continue;
+  const first=ordered[0],last=ordered.at(-1),cutoff=dt(last.r.observedAt);
+  if(first.r.sha256===last.r.sha256)continue;
+  try{
+   const a=movementRows(first,cutoff),b=movementRows(last,cutoff);
+   const c={earlierRows:a.size,laterRows:b.size,comparable:0,scopeConflicts:0,earlierOnlyUnverified:0,laterOnlyObserved:0,lineChanged:0,tierChanged:0,sideChanged:0,multiplierChanged:0};
+   for(const [id,p] of a){
+    const q=b.get(id);if(!q){c.earlierOnlyUnverified++;continue;}
+    if(p.scope!==q.scope){c.scopeConflicts++;continue;}
+    c.comparable++;if(p.line!==q.line)c.lineChanged++;if(p.tier!==q.tier)c.tierChanged++;if(p.sides!==q.sides)c.sideChanged++;
+    // Do not classify a side-set change as a payout change.
+    if(p.multipliers!==null&&q.multipliers!==null&&p.sides===q.sides&&p.multipliers!==q.multipliers)c.multiplierChanged++;
+   }
+   for(const id of b.keys())if(!a.has(id))c.laterOnlyObserved++;
+   out.push({platform:first.platform,sport:first.sport,earlierObservedAt:first.r.observedAt,laterObservedAt:last.r.observedAt,earlierDigest:first.r.sha256,laterDigest:last.r.sha256,comparison:"first_and_last_observed_same_day",counts:c,originalPlatformVerified:false,trueCloseVerified:false,removalsVerified:false});
+  }catch{/* unverified comparison remains absent */}
+ }
+ return out;
+}
 async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SHA,manualRun=null,priorRuns=[],load=discover,evalScope=evaluate,loadOdds=oddsEvidence}={}){
  if(!Number.isFinite(dt(at))||! /^[a-f0-9]{40}$/.test(revision??"")||manualRun!==null&&!/^\d+$/.test(manualRun))throw Error("clock_or_revision");
  const inputs=await load(a,clockDate(at),at,manualRun,priorRuns),results=[],named=[],seen=new Set();
@@ -218,7 +276,7 @@ async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SH
  // Bounded derived historical view, never a current recommendation list.
  const latest=new Map();for(const row of named){const k=row.sport;latest.set(k,Math.max(latest.get(k)??0,dt(row.observedAt)));}
  const publicRows=named.filter(row=>dt(row.observedAt)===latest.get(row.sport));
- return {kind:"public_multisport_board_model_research_v1",generatedAt:at,revision,results,coverage,rows:publicRows,oddsResearch,
+ return {kind:"public_multisport_board_model_research_v1",generatedAt:at,revision,results,coverage,rows:publicRows,oddsResearch,movement:archiveMovement(inputs,at),
   ownerApprovedDerivedPartnerPublication:true,externalPredictionFallback:false,researchOnly:true,modelApproved:false,
   originalPlatformVerified:false,calibrated:false,prospectiveFreeze:false,rawRowsPublished:0,paidRequests:0,providerRequests:0,privateRepoUsed:false};
 }
@@ -242,4 +300,4 @@ if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INT
  fs.writeFileSync(process.argv[2],serializePublicReport(r));
  console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,paidRequests:0,rawRowsPublished:0}));
 }).catch(()=>{console.error("Multisport archive intake failed closed");process.exitCode=1;});
-module.exports={serializePublicReport,manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics,eventClockDiagnostics};
+module.exports={archiveMovement,serializePublicReport,manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics,eventClockDiagnostics};

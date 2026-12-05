@@ -46,6 +46,20 @@ function validate(d,now){
     x.originalPlatformVerified!==false||x.modelApproved!==false||x.calibrated!==false)throw Error("odds_research_contract");
   }
  }
+ // Source-local movement must remain counts-only with explicit non-claims.
+ if(d.movement!==undefined){
+  const keys=["earlierRows","laterRows","comparable","scopeConflicts","earlierOnlyUnverified","laterOnlyObserved","lineChanged","tierChanged","sideChanged","multiplierChanged"];
+  const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
+  if(!Array.isArray(d.movement)||d.movement.length>16)throw Error("movement_contract");
+  const seen=new Set();
+  for(const x of d.movement){
+   if(!exact(x,["platform","sport","earlierObservedAt","laterObservedAt","earlierDigest","laterDigest","comparison","counts","originalPlatformVerified","trueCloseVerified","removalsVerified"])||!["PrizePicks","Underdog"].includes(x.platform)||!sports.includes(x.sport)||seen.has(x.platform+"/"+x.sport)||x.comparison!=="first_and_last_observed_same_day"||x.originalPlatformVerified!==false||x.trueCloseVerified!==false||x.removalsVerified!==false||
+    !/^[a-f0-9]{64}$/.test(x.earlierDigest??"")||!/^[a-f0-9]{64}$/.test(x.laterDigest??"")||x.earlierDigest===x.laterDigest||!(dt(x.earlierObservedAt)<dt(x.laterObservedAt)&&dt(x.laterObservedAt)<=dt(d.generatedAt))||day(x.earlierObservedAt)!==day(x.laterObservedAt)||day(x.laterObservedAt)!==day(d.generatedAt)||!exact(x.counts,keys)||!keys.every(k=>count(x.counts[k])))throw Error("movement_contract");
+   const c=x.counts;
+   if(c.earlierRows>25000||c.laterRows>25000||c.comparable+c.scopeConflicts+c.earlierOnlyUnverified!==c.earlierRows||c.comparable+c.scopeConflicts+c.laterOnlyObserved!==c.laterRows||["lineChanged","tierChanged","sideChanged","multiplierChanged"].some(k=>c[k]>c.comparable))throw Error("movement_counts");
+   seen.add(x.platform+"/"+x.sport);
+  }
+ }
  return {t:dt(d.generatedAt)};
 }
 module.exports={validate,validProfile};

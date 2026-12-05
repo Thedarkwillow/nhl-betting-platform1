@@ -3490,3 +3490,22 @@ Research results from a single slate. Operator settlement remains unverified. Sa
 ### December 4 Pacific — Automatic profile publication and filter parity
 - [ ] **[RP-PROFILE-PUBLISH-56]** (RP-01/03/04; RP-PROFILE-AUTO-53). The actual owner relay [manual capture](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47487386169) verified 16,211 archived source rows across eight platform/sport scopes, zero paid credits, and downstream [model intake](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47487483404) evaluated 6,853 research side rows (5,111 eligible named partner rows). Publisher rejected the expanded report at its byte allowlist; website remained empty. Compact serialization preserves all rows and the existing publication size/field gate, add same-Pacific-date verified manual pointer for archive-only recovery, test at 5,111 profile scale. No raw source IDs or promotion. Actual successful replay, publication and Pages readback required.
 - [ ] **[RP-ARCHIVE-FILTERS-57]** (RP-01/03/04; independent PickFinder/Outlier equivalents). Extend automatic archived player browser with market/side, L5/L10/L15/L20, minimum recorded sample and retrospective hit rate, optional descriptive hit-rate sort; count ties explicitly and exclude from decided denominator. No rank of qualified current picks, payout or calibrated claim. Keep native Underdog, Odds API and esports player-level publication restricted until independently permitted. Hosted regressions and real website profiles required. No new paid calls or vendor sessions.
+
+### December 4 Pacific — Owner-ranked remaining independent product parity
+
+Owner prioritizes the following existing acceptance gates in this exact order; no new vendor dependency or blanket checkoff. Work independent lanes in parallel when source evidence allows.
+
+| Rank | Existing task IDs | Required next evidence |
+| --- | --- | --- |
+| 1 | RP-PROFILE-AUTO-53, RP-PROFILE-PUBLISH-56, RP-ARCHIVE-FILTERS-57, RP-01 | Nonempty automatic public derived profiles, verified current board intake and freshness on both platforms; archive-only stays explicitly labelled. |
+| 2 | RP-02, SHARP-02, SHARP-04 | Repeated verified same-scope snapshots, actual opening or first-observed distinction and independently timestamped true closing evidence. |
+| 3 | RP-03-COMPAT-02, RP-08-DETAIL-01 | Exact role/position and opponent opportunity histories by sport/title, held-out comparison; no generic position ranks. |
+| 4 | RP-MULTISPORT-QUALIFICATION-EVIDENCE-47, RP-08-DETAIL-01 | Time-valid official injuries, confirmed starters/goalies/inactives and separately labelled projected workload, positive participation. |
+| 5 | RP-BDL-SHOT-PAIR-54, RP-09-DETAIL-02 | Complete reconciled shot/box pairs, opponent zone denominators and prospective matchup holdout. |
+| 6 | SHARP-01, RP-06, RP-03-DETAIL-02 | Independent exact two-sided quote consensus, timestamp freshness, price discrepancies and rules matching. |
+| 7 | RP-ALL-TIER-THRESHOLD-RESEARCH-39, CHAT-10, RP-LIVE-UD-ALT-01 | Coherent threshold outcome mass, pushes, tier-specific prospective calibration and exact operator alternate terms. |
+| 8 | RP-LIVE-PUBLIC-SPLITS-01 | Authorized ticket/handle population, denominator, clock and retention; no proprietary or inferred percentages. |
+| 9 | P06-13, RP-05, ESP-026 | Paper-only 2–6 leg dependence, payouts, rules, push/void sensitivity and independent validation. |
+| 10 | RP-LIVE-COVERAGE-ESPORTS-01, RP-08, ESP-023, ESP-024 | Original offers and exact title/event/player/map ordinal/mode joins, independent finals and per-title holdout. |
+
+[PR #655](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/655) regression [47489334193](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47489334193) exposed premature same-Pacific-day Dec 4 archive rediscovery; commit 7593ee5b6b954fe5cdfcf544b708b94209ebab44 requires actual receipt emission at 06:09:45 UTC Dec 5 or later. Regression rerun and actual public readback pending. No checklist closed, no paid calls or retired vendor access.

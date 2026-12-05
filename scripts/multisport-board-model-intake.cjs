@@ -198,7 +198,7 @@ async function oddsEvidence(a,date,at,runs){
     hash(e.sha256)&&/^[a-f0-9]{32}$/.test(e.eventId??"")&&dt(e.observedAt)<=dt(e.readbackAt)&&dt(e.readbackAt)<=dt(p.finishedAt)&&
     (!scheduled||e.scheduledCaptureVerified===true&&sameSlot(e.observedAt,date,slot)&&sameSlot(e.readbackAt,date,slot)));
    if(!ev.length)continue;
-   const later=await require("./current-independent-identity.cjs").read(a,at).catch(()=>({events:[]}));
+   const later=await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>require("./build-current-prop-identity-context.cjs").build(require("./build-current-prop-nfl-rush-context.cjs").ROOT,at,{sport:"NBA"}).events}).catch(()=>({events:[]}));
    const integrated=await require("./odds-dfs-model-input.cjs").integrate({...p,events:ev},a,{laterEvents:later.events.filter(x=>x.sport==="NBA"),identityCutoff:at});
    out.push({source:"The Odds API",sport:"NBA",lane:scheduled?"scheduled":"manual",sourceRun:claim.runId,observedAt:ev.map(e=>e.observedAt).sort().at(-1),archiveEvents:ev.length,
     sourceRows:integrated.events.reduce((n,e)=>n+(e.sourceRows??0),0),matchedEvents:integrated.events.filter(e=>e.eventMatched===true).length,
@@ -302,6 +302,6 @@ function previousManualRuns(file,at){
 function serializePublicReport(r){return JSON.stringify(r)+"\n";}
 if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null,priorRuns:[...new Set([process.env.INTAKE_ODDS_RUN,...recoveredManualRuns(new Date().toISOString()),...previousManualRuns(process.argv[2],new Date().toISOString())].filter(Boolean))]}).then(r=>{
  fs.writeFileSync(process.argv[2],serializePublicReport(r));
- console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,paidRequests:0,rawRowsPublished:0}));
+ console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,oddsResearch:r.oddsResearch,paidRequests:0,rawRowsPublished:0}));
 }).catch(()=>{console.error("Multisport archive intake failed closed");process.exitCode=1;});
 module.exports={archiveMovement,serializePublicReport,manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics,eventClockDiagnostics};

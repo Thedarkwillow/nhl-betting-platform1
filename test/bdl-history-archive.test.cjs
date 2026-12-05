@@ -88,7 +88,7 @@ test("bounded shot priority uses only exact complete box partner, retains other 
  const parts=[other,old,p,b,q,c],seen=[];
  const read=async x=>{seen.push(x.id);return {complete:x.id===c.id};};
  const result=await prioritizeNbaShotPair(parts,0,read);
- a.deepEqual(result,[q,other,old,p,b,c]);a.deepEqual(seen,[b.id,c.id,q.id]);
+ a.deepEqual(result,[q,other,old,p,b,c]);a.deepEqual(seen,[b.id,p.id,c.id,q.id]);
  seen.length=0;a.equal(await prioritizeNbaShotPair(parts,1800000,read),parts);a.deepEqual(seen,[]);
  const schedule=[partition("games",2023),...parts];a.equal(await prioritizeNbaShotPair(schedule,0,read),schedule);
  const complete=async()=>({complete:true});a.equal(await prioritizeNbaShotPair(parts,0,complete),parts);
@@ -97,5 +97,14 @@ test("bounded shot priority uses only exact complete box partner, retains other 
 
 test("when no complete shot partner exists, resume a partial box with retained shots rather than starting an unrelated partition",async()=>{
  const {prioritizeNbaShotPair}=require("../scripts/bdl-history-archive.cjs");const p=partition("shots",2026,[1,2]),b=partition("stats",2026,[1,2]),other=partition("advanced",2026,[1,2]);
- const r=await prioritizeNbaShotPair([other,p,b],0,async x=>({complete:false,rows:x.id===p.id||x.id===b.id?100:0}));a.deepEqual(r,[b,other,p]);
+ const r=await prioritizeNbaShotPair([other,p,b],0,async x=>({complete:false,rows:x.id===p.id||x.id===b.id?100:0}));a.deepEqual(r,[b,p,other]);
+});
+
+test("retained shot pages prioritize their missing exact box partner even with zero box pages",async()=>{
+ const {prioritizeNbaShotPair}=require("../scripts/bdl-history-archive.cjs");
+ const p=partition("shots",2026,[1,2]),b=partition("stats",2026,[1,2]),q=partition("shots",2026,[3,4]),c=partition("stats",2026,[3,4]),other=partition("advanced",2026,[1,2]);
+ const parts=[other,q,c,p,b];
+ const states=new Map([[p.id,{rows:100,complete:false}],[b.id,{rows:0,complete:false}],[c.id,{rows:200,complete:true}],[q.id,{rows:0,complete:false}]]);
+ const result=await prioritizeNbaShotPair(parts,0,async x=>states.get(x.id));a.deepEqual(result,[b,p,other,q,c]);a.equal(new Set(result.map(x=>x.id)).size,parts.length);
+ states.set(p.id,{rows:200,complete:true});a.deepEqual(await prioritizeNbaShotPair(parts,0,async x=>states.get(x.id)),[b,other,q,c,p]);
 });

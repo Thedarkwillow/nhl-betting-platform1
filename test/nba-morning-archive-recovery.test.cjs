@@ -11,9 +11,9 @@ test("conditional schedule requires exact pre-capture clock, team direction, sta
 });
 test("historical identity is not a current roster, needs two same-team appearances, no future or conflicting IDs",()=>{
  const make=(id,startAt,team="DET",playerId=5)=>({kind:"nba_official_web_final_history_v1",source:"nba.com official game box score",officialFinalClockVerified:true,sourceResponseSha256:proof,gameId:id,startAt,capturedAt:new Date(Date.parse(startAt)+4*3600000).toISOString(),rows:[{gameId:id,appeared:true,identityVerified:true,officialGameFinalVerified:true,playerId,player:"Example Player",team}]});
- const x=make(226000001,"2026-12-01T00:00:00Z"),y=make(226000002,"2026-12-02T00:00:00Z"),e=scheduleCandidate(doc,[item]);
+ const x=make(22600001,"2026-12-01T00:00:00Z"),y=make(22600002,"2026-12-02T00:00:00Z"),e=scheduleCandidate(doc,[item]);
  a.equal(historicalRoster([x,y],e,at).length,1);a.equal(historicalRoster([x],e,at).length,0);
- a.equal(historicalRoster([x,y,make(226000003,"2026-12-03T00:00:00Z","DET",6)],e,at).length,0);
- a.equal(historicalRoster([x,y,make(226000004,"2026-12-04T00:00:00Z","LAL")],e,at).length,0);
- a.equal(historicalRoster([x,y,make(226000005,"2026-12-06T00:00:00Z","LAL")],e,at).length,1);
+ a.equal(historicalRoster([x,y,make(22600003,"2026-12-03T00:00:00Z","DET",6)],e,at).length,0);
+ a.equal(historicalRoster([x,y,make(22600004,"2026-12-04T00:00:00Z","LAL")],e,at).length,0);
+ a.equal(historicalRoster([x,y,make(22600005,"2026-12-06T00:00:00Z","LAL")],e,at).length,1);
 });

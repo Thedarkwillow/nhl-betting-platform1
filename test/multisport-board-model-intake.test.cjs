@@ -100,3 +100,14 @@ test("December 4 recovery pointer retains original manual archive and compact pr
  const raw=serializePublicReport(d);a.equal(JSON.parse(raw).rows.length,5111);a.ok(Buffer.byteLength(raw)<8e6);
  require("../scripts/publish-pickfinder-derived.cjs").validate(raw,"data/multisport-board-model-research.json",Date.parse(at));
 });
+
+test("archive browser filters selected historical window and side, with ties excluded and no invented rates",()=>{
+ const {rows,windowStats}=require("../assets/archived-player-profiles.js");
+ const x={platform:"PrizePicks",source:"partner-api.prizepicks.com",archivalOnly:true,notRecommendation:true,researchOnly:true,calibrated:false,historyProfile:{windows:[{limit:10,n:10,higher:6,lower:2,tie:2},{limit:5,n:5,higher:2,lower:1,tie:2}]},player:"Example Player",sport:"NHL",market:"sog",line:2,tier:"standard",side:"Higher"};
+ const y={...x,side:"Lower"},d={kind:"public_multisport_board_model_research_v1",ownerApprovedDerivedPartnerPublication:true,researchOnly:true,modelApproved:false,calibrated:false,rows:[x,y]};
+ a.deepEqual(windowStats(x,10),{n:10,hits:6,misses:2,ties:2,rate:.75});a.equal(windowStats(y,10).rate,.25);
+ a.deepEqual(rows(d,{market:"sog",side:"Higher",window:10,minSample:10,minRate:75}),[x]);
+ a.equal(rows(d,{window:5,minSample:10}).length,0);a.equal(rows(d,{window:10,minRate:76}).length,0);
+ a.equal(windowStats({...x,historyProfile:{windows:[{limit:5,n:5,higher:0,lower:0,tie:5}]}},5).rate,null);
+ a.deepEqual(rows(d,{window:10,sort:"historical"}),[x,y]);
+});

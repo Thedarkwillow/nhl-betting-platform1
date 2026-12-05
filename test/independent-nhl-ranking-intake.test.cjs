@@ -29,3 +29,5 @@ test("no board never invokes model and future board invokes internal model exact
  a.equal(await main({}, {clock:()=>at,select:async()=>null,model}),null);a.equal(calls,0);
  const x=await main({}, {clock:()=>at,select:async()=>({r:{},d:{}}),model});a.equal(x.ok,true);a.equal(calls,1);
 });
+
+test("external in-hour NHL receipt requires matching claim and raw provenance",async()=>{const {m,r,d,vault}=fixture();const mode="external_in_hour_dispatch",trigger="workflow_dispatch",attempt="3";const nd={...d,schedule:{...d.schedule,cron:null,triggerIdentification:mode,trigger,attempt}};const raw=enc(nd);const nr={...r,cron:null,triggerIdentification:mode,trigger,attempt,sha256:sha(raw)};m.set(base+"/NHL.json",raw);m.set(base+"/NHL-scheduled-receipt.json",enc(nr));m.set(base+"/NHL-3-claim.json",enc({at:"2026-12-04T14:03:00Z",runId:r.runId,trigger,triggerIdentification:mode,attempt}));a.equal((await readScheduled(vault,date,"06",at)).r.triggerIdentification,mode);m.set(base+"/NHL-3-claim.json",enc({at:"2026-12-04T14:03:00Z",runId:r.runId}));await a.rejects(readScheduled(vault,date,"06",at),/claim/);});

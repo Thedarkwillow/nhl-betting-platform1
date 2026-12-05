@@ -19,7 +19,7 @@ function stage(items){
   const groups=d.groups.map(g=>({sport:g.sport,lines:g.sourceRows,sides:g.activeFantasySides,rosterMatches:g.matchedRows,
    archived:inSlot&&g.archiveReadbackVerified===true&&/^[a-f0-9]{64}$/.test(g.archiveDigest)}));
   runs.push({runId:id,observedAt:d.at,date:d.date,slot:inSlot?d.slot:null,
-   scheduledArchive:d.trigger==="schedule"&&d.requestedSlot===d.slot&&d.scheduledCaptureVerified===true&&groups.every(g=>g.archived),
+   trigger:d.trigger,triggerIdentification:d.triggerIdentification??null,scheduledArchive:(d.trigger==="schedule"||d.trigger==="workflow_dispatch"&&d.triggerIdentification==="external_in_hour_dispatch")&&d.requestedSlot===d.slot&&d.scheduledCaptureVerified===true&&groups.every(g=>g.archived),
    groups});
  }
  return {kind:"public_underdog_native_coverage_v1",rawRowsPublished:0,appAvailabilityVerified:false,runs:runs.sort((a,b)=>b.observedAt.localeCompare(a.observedAt))};

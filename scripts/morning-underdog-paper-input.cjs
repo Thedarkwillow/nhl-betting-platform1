@@ -42,7 +42,7 @@ async function readUnderdogPaper(a,date,slot,clock,sport="NFL"){
  if(!body||sha(body)!==r.archiveDigest)throw Error("invalid_underdog_digest");
  const d=JSON.parse(body.toString());
  if(d?.kind!=="restricted_underdog_native_research_v1"||d.source!==URL||d.platform!=="Underdog"||d.sport!==sport||
-  d.date!==date||d.slot!==slot||d.trigger!=="schedule"||d.researchOnly!==true||d.appAvailabilityVerified!==false||
+  d.date!==date||d.slot!==slot||(d.trigger!=="schedule"&&!(d.trigger==="workflow_dispatch"&&d.triggerIdentification==="external_in_hour_dispatch"&&r.trigger===d.trigger&&r.triggerIdentification===d.triggerIdentification))||d.researchOnly!==true||d.appAvailabilityVerified!==false||
   d.at!==r.at||d.sourceDigest!==r.sourceDigest||!Number.isFinite(dt(d.httpDate))||Math.abs(dt(d.httpDate)-dt(d.at))>120000||
   !Array.isArray(d.rows)||d.rows.length!==r.rows)throw Error("invalid_underdog_board");
  return {obs:r.at,sourceDigest:r.archiveDigest,source:"scheduled_original_underdog_archive",requests:0,rows:offers(d,clock)};

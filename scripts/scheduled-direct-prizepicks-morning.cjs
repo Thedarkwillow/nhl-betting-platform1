@@ -34,7 +34,7 @@ async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull
    if(await a.read(key,{missingOk:true}))return fail("existing_board_without_scheduled_receipt");
    if(!within()||!/^\d+$/.test(env.GITHUB_RUN_ID??""))return fail("outside_slot_or_missing_run_identity");
    const lock=prefix+"/partner-prizepicks/"+sport+"-"+attempt+"-claim.json";
-   if(!await a.putIfAbsent(lock,encode({at,runId:env.GITHUB_RUN_ID})))return fail("scheduled_attempt_already_claimed");
+   if(!await a.putIfAbsent(lock,encode({at,runId:env.GITHUB_RUN_ID,trigger:env.GITHUB_EVENT_NAME,triggerIdentification:timing.mode,attempt})))return fail("scheduled_attempt_already_claimed");
    if(!within())return fail("outside_slot");
    const x=await pull(l,{maxAttempts:1});
    if(!Array.isArray(x.rows)||x.rows.length<l.minimumRows||!sameSlot(x.receivedAt,date,slot)||!within())

@@ -79,3 +79,10 @@ test("archived profile derives exact-threshold windows, H2H and streak, without 
  const d=await run({}, {at,revision:rev,load:async()=>[]});d.rows=rows;validate(d,Date.parse(at));a.equal(rows[0].historyProfile.windows[0].n,5);
  a.throws(()=>validate({...d,rows:[{...rows[0],historyProfile:{...profile,playerId:"private"}}]},Date.parse(at)));
 });
+
+test("archive browser filters only authorized historical rows; no qualified or third-party rows",()=>{
+ const {rows}=require("../assets/archived-player-profiles.js");
+ const x={platform:"PrizePicks",source:"partner-api.prizepicks.com",archivalOnly:true,notRecommendation:true,researchOnly:true,calibrated:false,historyProfile:{},player:"Example Player",sport:"NHL",market:"sog",line:1.5,tier:"standard"};
+ const d={kind:"public_multisport_board_model_research_v1",ownerApprovedDerivedPartnerPublication:true,researchOnly:true,modelApproved:false,calibrated:false,rows:[x,{...x,platform:"Underdog"},{...x,calibrated:true},{...x,historyProfile:null}]};
+ a.deepEqual(rows(d,{sport:"NHL",player:"example",tier:"standard"}),[x]);a.equal(rows(d,{sport:"NBA"}).length,0);a.equal(rows({...d,ownerApprovedDerivedPartnerPublication:false}).length,0);
+});

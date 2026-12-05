@@ -77,3 +77,5 @@ test("PickFinder is refused before any GitHub read or dispatch",async()=>{
  await assert.rejects(()=>dispatchTick({env:token,now:"2026-11-29T14:05:00Z",workflow:"pickfinder-premium-hosted.yml",client:client([],calls)}),/Unsupported workflow/);
  assert.deepEqual(calls,[]);
 });
+
+test("active independent dispatch targets public collectors with date/slot/attempt inputs, not retired private or PickFinder",async()=>{const {ACTIVE_WORKFLOWS}=await import("../src/index.mjs");assert.deepEqual(Object.keys(ACTIVE_WORKFLOWS),["scheduled-direct-prizepicks-morning.yml","native-underdog-morning-identity.yml","odds-dfs-board-recovery.yml"]);for(const workflow of Object.keys(ACTIVE_WORKFLOWS)){const calls=[];const result=await dispatchTick({env:token,now:"2026-12-05T14:15:00Z",workflow,client:client([],calls)});assert.equal(result.decision,"dispatched");assert.ok(calls[1].url.includes(workflow));const inputs=JSON.parse(calls[1].body).inputs;assert.equal(inputs.external_date,"2026-12-05");assert.equal(inputs.external_slot,"06");assert.ok(ACTIVE_WORKFLOWS[workflow].includes(Number(inputs.external_attempt)));assert.equal(result.originalCaptureVerified,false);}});

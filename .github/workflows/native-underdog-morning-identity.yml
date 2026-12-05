@@ -15,6 +15,19 @@ on:
     branches: [main]
     paths: ['.github/workflows/native-underdog-morning-identity.yml','scripts/underdog-native-morning.cjs','scripts/current-independent-identity.cjs','scripts/build-current-prop-identity-context.cjs','test/current-independent-identity.test.cjs','src/underdog-original-market-scope.cjs']
   workflow_dispatch:
+    inputs:
+      external_date:
+        description: 'Independent dispatcher Pacific date (blank for ordinary manual run)'
+        type: string
+        default: ''
+      external_slot:
+        description: 'Independent dispatcher Pacific slot 06 or 09'
+        type: string
+        default: ''
+      external_attempt:
+        description: 'Shared bounded collector attempt minute'
+        type: string
+        default: ''
   schedule:
     # Explicit Pacific clocks; retain bounded attempts per slot.
     - cron: '7 6 * * *'
@@ -46,6 +59,9 @@ jobs:
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
+          EXTERNAL_MORNING_DATE: ${{ inputs.external_date }}
+          EXTERNAL_MORNING_SLOT: ${{ inputs.external_slot }}
+          EXTERNAL_MORNING_ATTEMPT: ${{ inputs.external_attempt }}
           ACTUAL_HOUR_RECOVERY: "true"
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -53,7 +69,7 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: node scripts/underdog-native-morning.cjs "$RUNNER_TEMP/native-underdog-morning.json"
       - uses: actions/upload-artifact@v4
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         with:
           name: native-underdog-morning
           path: ${{ runner.temp }}/native-underdog-morning.json

@@ -1,6 +1,6 @@
 "use strict";
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
-const {dayClock,actualMorningTrigger}=require("./public-morning-readiness.cjs");
+const {dayClock,actualMorningTrigger,externalRequested,externalMorningTrigger}=require("./public-morning-readiness.cjs");
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const {LEAGUES,fetchLeague}=require("./collect-live-partner-nhl-nfl.cjs");
 const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
@@ -8,12 +8,12 @@ const encode=x=>Buffer.from(JSON.stringify(x)+"\n");
 // NBA is collected by the primary Odds API scheduled workflow.
 const leagues=[...LEAGUES];
 async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull=fetchLeague}={}){
- const at=clock(),{date}=dayClock(Date.parse(at)),cron=env.GITHUB_EVENT_SCHEDULE,
-  timing=actualMorningTrigger(cron,Date.parse(at),[3,13,33],{recover:env.ACTUAL_HOUR_RECOVERY==="true"}),slot=timing.slot;
+ const at=clock(),{date}=dayClock(Date.parse(at)),external=externalRequested(env),
+  timing=external?externalMorningTrigger(env,Date.parse(at),[3,13,33]):actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,Date.parse(at),[3,13,33],{recover:env.ACTUAL_HOUR_RECOVERY==="true"}),slot=timing.slot,cron=timing.cron,attempt=external?timing.attempt:cron?.split(" ")[0];
  const within=()=>sameSlot(clock(),date,slot);
  const summary={kind:"scheduled_direct_prizepicks_partner_morning_v1",date,slot:slot??null,cron:timing.cron,triggerIdentification:timing.mode,
   startedAt:at,trigger:env.GITHUB_EVENT_NAME,paidRequests:0,rawRowsPublished:0,completeAppBoardVerified:false,scopes:[]};
- if(env.GITHUB_EVENT_NAME!=="schedule"||env.GITHUB_RUN_ATTEMPT!=="1"||env.GITHUB_REF!=="refs/heads/main"||
+ if((env.GITHUB_EVENT_NAME!=="schedule"&&!external)||env.GITHUB_RUN_ATTEMPT!=="1"||env.GITHUB_REF!=="refs/heads/main"||
   !sameSlot(at,date,slot))return {...summary,status:"outside_original_scheduled_window"};
  const a=make(env);
  const scope=async l=>{
@@ -33,7 +33,7 @@ async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull
    }
    if(await a.read(key,{missingOk:true}))return fail("existing_board_without_scheduled_receipt");
    if(!within()||!/^\d+$/.test(env.GITHUB_RUN_ID??""))return fail("outside_slot_or_missing_run_identity");
-   const lock=prefix+"/partner-prizepicks/"+sport+"-"+cron.split(" ")[0]+"-claim.json";
+   const lock=prefix+"/partner-prizepicks/"+sport+"-"+attempt+"-claim.json";
    if(!await a.putIfAbsent(lock,encode({at,runId:env.GITHUB_RUN_ID})))return fail("scheduled_attempt_already_claimed");
    if(!within())return fail("outside_slot");
    const x=await pull(l,{maxAttempts:1});
@@ -41,11 +41,11 @@ async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull
     return fail("source_not_verified_in_slot");
    const raw=encode({kind:"original_partner_projection_snapshot_v1",sport,observedAt:x.receivedAt,
     source:"partner-api.prizepicks.com",columns:COLUMNS,rows:x.rows,
-    nativeAppEntitlementVerified:false,schedule:{cron,runId:env.GITHUB_RUN_ID,triggerIdentification:timing.mode}});
+    nativeAppEntitlementVerified:false,schedule:{cron,runId:env.GITHUB_RUN_ID,trigger:env.GITHUB_EVENT_NAME,attempt,triggerIdentification:timing.mode}});
    const sha256=await immutable(a,key,raw),readbackAt=clock();
    if(!sameSlot(readbackAt,date,slot))return fail("board_readback_outside_slot");
    const r={kind:"scheduled_direct_partner_scope_receipt_v1",date,slot,sport,cron,runId:env.GITHUB_RUN_ID,
-    observedAt:x.receivedAt,readbackAt,count:x.rows.length,sha256,triggerIdentification:timing.mode};
+    observedAt:x.receivedAt,readbackAt,count:x.rows.length,sha256,trigger:env.GITHUB_EVENT_NAME,attempt,triggerIdentification:timing.mode};
    await immutable(a,receiptKey,encode(r));
    return {...r,status:"verified_scheduled_partner_readback",scheduledCaptureVerified:true};
   }catch(e){return fail(/partner endpoint HTTP 429/.test(e?.message??"")?"direct_partner_rate_limited":"source_or_archive_unverified");}
@@ -55,6 +55,6 @@ async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull
 }
 if(require.main===module)run(process.env).then(x=>{
  console.log(JSON.stringify(x));
- if(x.status==="scheduled_partner_scopes_incomplete")process.exitCode=1;
+ if(x.status!=="scheduled_partner_scopes_verified")process.exitCode=1;
 }).catch(()=>{console.error(JSON.stringify({status:"archive_unavailable",paidRequests:0,rawRowsPublished:0}));process.exitCode=1;});
 module.exports={run};

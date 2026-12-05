@@ -26,6 +26,15 @@ function actualMorningTrigger(cron,now,minutes,{recover=false}={}){
  if(recover&&m&&minutes.includes(Number(m[1]))&&["06","09"].includes(actual))return {slot:actual,mode:"actual_hour_schedule_recovery",cron};
  return {slot:null,mode:"outside_original_trigger",cron:typeof cron==="string"?cron:null};
 }
+// Explicit dispatch is a separate trigger, not proof of Cloudflare identity or a native cron.
+function externalRequested(env){return env.GITHUB_EVENT_NAME==="workflow_dispatch"&&[env.EXTERNAL_MORNING_DATE,env.EXTERNAL_MORNING_SLOT,env.EXTERNAL_MORNING_ATTEMPT].some(Boolean);}
+function externalMorningTrigger(env,now,minutes){
+ const actual=dayClock(now),attempt=env.EXTERNAL_MORNING_ATTEMPT;
+ if(externalRequested(env)&&env.GITHUB_REF==="refs/heads/main"&&env.GITHUB_RUN_ATTEMPT==="1"&&/^\d+$/.test(env.GITHUB_RUN_ID??"")&&env.EXTERNAL_MORNING_DATE===actual.date&&["06","09"].includes(actual.hour)&&env.EXTERNAL_MORNING_SLOT===actual.hour&&minutes.map(String).includes(attempt))return {slot:actual.hour,mode:"external_in_hour_dispatch",cron:null,attempt};
+ return {slot:null,mode:"outside_original_trigger",cron:null,attempt:null};
+}
+function externalEvidence(doc){return doc?.trigger==="workflow_dispatch"&&doc?.triggerIdentification==="external_in_hour_dispatch";}
+function scheduledEvidence(doc){return doc?.trigger==="schedule"||externalEvidence(doc);}
 function crosswalk(schedule,events,now){
  const out={nhlUpcoming:0,providerEvents:events.length,matched:[],noProviderMatch:0,ambiguous:0};
  const games=schedule.gameWeek.flatMap(d=>d.games??[]).filter(g=>Number.isSafeInteger(g.id)&&time(g.startTimeUTC)>now&&time(g.startTimeUTC)<=now+7*86400000);
@@ -117,4 +126,4 @@ async function main(){
  if(jobs.slice(0,2).some(x=>x.status==="unexpected_nonzero_charge"))process.exitCode=1;
 }
 if(require.main===module)main().catch(()=>{console.error("Public morning preflight failed");process.exitCode=1;});
-module.exports={crosswalk,discovery,boardReadiness,boardClock,dayClock,morningCronSlot,actualMorningTrigger};
+module.exports={crosswalk,discovery,boardReadiness,boardClock,dayClock,morningCronSlot,actualMorningTrigger,externalRequested,externalMorningTrigger,externalEvidence,scheduledEvidence};

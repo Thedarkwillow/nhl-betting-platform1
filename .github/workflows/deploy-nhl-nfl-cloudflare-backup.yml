@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/deploy-nhl-nfl-cloudflare-backup.yml']
+    paths: ['.github/workflows/deploy-nhl-nfl-cloudflare-backup.yml','scheduler/nhl-board-dispatcher/**']
 permissions:
   contents: read
 concurrency:
@@ -48,7 +48,7 @@ jobs:
             test -n "$GH_PUBLIC_DISPATCH" || echo "::warning::Missing public repository secret name: PUBLIC_GITHUB_DISPATCH_TOKEN"
             echo "::warning::Independent Cloudflare backup NOT deployed: configure all three secret names in the PUBLIC repo, not the private repo. Never paste actual values in logs or chat."
           fi
-      - name: Replace EXISTING Cloudflare worker with public-free-runner NHL NFL dispatcher
+      - name: Deploy existing Cloudflare worker for active independent public collectors
         if: steps.credentials.outputs.ready == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

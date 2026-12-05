@@ -90,6 +90,19 @@ async function discover(a,date,at,manualRun,priorRuns=[]){
 }
 // Explicit public derived player-name scope. Owner confirmed partner publication rights
 // on Dec 3; other feeds remain counts-only pending their own authorization.
+function publicContext(o,obs){
+ const c=o.archivedContextShadow;
+ if(!c||c.revision!=="independent_all_tier_context_archive_v1"||c.knownThrough!==obs||c.archivalOnly!==true||c.approved!==false)return undefined;
+ const status=c.status;
+ if(!["paper_challenger","withheld_official_status","withheld_unconfirmed_goalie"].includes(status))return undefined;
+ const score=status==="paper_challenger"?o.archivedContextOutcomeMass:null;
+ const rank=status==="paper_challenger"?o.archivedContextRankWithinTier:null;
+ if(status==="paper_challenger"&&(!Number.isFinite(score)||score<0||score>1||!Number.isSafeInteger(rank)||rank<1))return undefined;
+ const {encodeContextMask}=require("../src/public-multisport-research-contract.cjs");
+ return {status,score:score===null?null:Math.round(score*1e6)/1e6,rank,
+  features:encodeContextMask("features",(c.verifiedSpecialists??[]).map(v=>v.name)),components:encodeContextMask("components",(c.components??[]).map(v=>v.name)),missing:encodeContextMask("missing",c.missing??[]),
+  availability:c.availability?.status??"unknown"};
+}
 function namedPartnerRows(x,rows,source,at){
  if(x.platform!=="PrizePicks"||x.d.source!==partner)return [];
  const names=new Map(source.filter(o=>o.identity).map(o=>[o.offerId,o.identity.player]));
@@ -99,6 +112,7 @@ function namedPartnerRows(x,rows,source,at){
    !Number.isFinite(o.rawOutcomeMass)||o.rawOutcomeMass<0||o.rawOutcomeMass>1)return [];
   return [{sport:x.sport,platform:x.platform,source:partner,player,market:o.market,line:o.line,tier:o.tier,side:o.side,
    observedAt:x.r.observedAt,gameStartAt:o.startAt,sourceDigest:x.r.sha256,rawOutcomeMass:o.rawOutcomeMass,...(o.historyProfile?{historyProfile:o.historyProfile}:{}),
+   ...(publicContext(o,x.r.observedAt)?{contextResearch:publicContext(o,x.r.observedAt)}:{}),
    model:"archived-tier-threshold-distribution-v1",calibrated:false,originalPlatformVerified:false,positiveParticipationVerified:false,
    researchOnly:true,archivalOnly:true,notRecommendation:true}];
  });
@@ -198,7 +212,7 @@ async function oddsEvidence(a,date,at,runs){
     hash(e.sha256)&&/^[a-f0-9]{32}$/.test(e.eventId??"")&&dt(e.observedAt)<=dt(e.readbackAt)&&dt(e.readbackAt)<=dt(p.finishedAt)&&
     (!scheduled||e.scheduledCaptureVerified===true&&sameSlot(e.observedAt,date,slot)&&sameSlot(e.readbackAt,date,slot)));
    if(!ev.length)continue;
-   const later=await require("./current-independent-identity.cjs").read(a,at).catch(()=>({events:[]}));
+   const later=await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>require("./build-current-prop-identity-context.cjs").build(require("./build-current-prop-nfl-rush-context.cjs").ROOT,at,{sport:"NBA"}).events}).catch(()=>({events:[]}));
    const integrated=await require("./odds-dfs-model-input.cjs").integrate({...p,events:ev},a,{laterEvents:later.events.filter(x=>x.sport==="NBA"),identityCutoff:at});
    out.push({source:"The Odds API",sport:"NBA",lane:scheduled?"scheduled":"manual",sourceRun:claim.runId,observedAt:ev.map(e=>e.observedAt).sort().at(-1),archiveEvents:ev.length,
     sourceRows:integrated.events.reduce((n,e)=>n+(e.sourceRows??0),0),matchedEvents:integrated.events.filter(e=>e.eventMatched===true).length,
@@ -302,6 +316,6 @@ function previousManualRuns(file,at){
 function serializePublicReport(r){return JSON.stringify(r)+"\n";}
 if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null,priorRuns:[...new Set([process.env.INTAKE_ODDS_RUN,...recoveredManualRuns(new Date().toISOString()),...previousManualRuns(process.argv[2],new Date().toISOString())].filter(Boolean))]}).then(r=>{
  fs.writeFileSync(process.argv[2],serializePublicReport(r));
- console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,paidRequests:0,rawRowsPublished:0}));
+ console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,oddsResearch:r.oddsResearch,paidRequests:0,rawRowsPublished:0}));
 }).catch(()=>{console.error("Multisport archive intake failed closed");process.exitCode=1;});
 module.exports={archiveMovement,serializePublicReport,manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics,eventClockDiagnostics};

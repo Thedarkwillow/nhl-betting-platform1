@@ -74,3 +74,27 @@ t("UTC schedules handle both Pacific offsets, reject the inactive offset and can
 t("mismatched known scheduled cron recovers actual Pacific hour, never another hour",async()=>{const {actualMorningTrigger}=require("../scripts/public-morning-readiness.cjs");const at="2026-12-02T14:06:13Z";a.equal(actualMorningTrigger("33 16 * * *",Date.parse(at),[33],{recover:true}).slot,"06");a.equal(actualMorningTrigger("33 16 * * *",Date.parse(at),[33]).slot,null);a.equal(actualMorningTrigger("33 16 * * *",Date.parse("2026-12-02T15:06:13Z"),[33],{recover:true}).slot,null);a.equal(actualMorningTrigger("50 10 * * *",Date.parse(at),[19],{recover:true}).slot,null);const v=vault();let calls=0;const opt={clock:()=>at,make:()=>v,pull:async l=>{calls++;return {rows:Array(l.minimumRows).fill(["restricted"]),receivedAt:at};}};const r=await run({...env,GITHUB_EVENT_SCHEDULE:"33 16 * * *",ACTUAL_HOUR_RECOVERY:"true"},opt);a.equal(r.slot,"06");a.equal(r.triggerIdentification,"actual_hour_schedule_recovery");a.equal(r.status,"scheduled_partner_scopes_verified");a.equal(calls,2);await run({...env,GITHUB_EVENT_SCHEDULE:"3 14 * * *",ACTUAL_HOUR_RECOVERY:"true"},opt);a.equal(calls,2);});
 
 t("external collector trigger binds actual Pacific date and slot, never an ordinary manual or late run",async()=>{const {externalMorningTrigger}=require("../scripts/public-morning-readiness.cjs");const x={...env,GITHUB_EVENT_NAME:"workflow_dispatch",EXTERNAL_MORNING_DATE:"2026-11-30",EXTERNAL_MORNING_SLOT:"09",EXTERNAL_MORNING_ATTEMPT:"3"};a.equal(externalMorningTrigger(x,Date.parse(fixed),[3,13,33]).mode,"external_in_hour_dispatch");for(const bad of [{EXTERNAL_MORNING_DATE:"2026-11-29"},{EXTERNAL_MORNING_SLOT:"06"},{EXTERNAL_MORNING_ATTEMPT:"99"},{GITHUB_RUN_ATTEMPT:"2"}])a.equal(externalMorningTrigger({...x,...bad},Date.parse(fixed),[3,13,33]).slot,null);a.equal(externalMorningTrigger(x,Date.parse("2026-11-30T18:00:00Z"),[3,13,33]).slot,null);});
+
+t("late local partner cron is a zero-call no-op only when all original same-slot claims and board digests verify",async()=>{
+ const m=new Map(),v=vault(m),{COLUMNS}=require("../src/partner-prizepicks-board.cjs");
+ const opt={clock:()=>fixed,make:()=>v,pull:async l=>({rows:Array.from({length:l.minimumRows},(_,i)=>COLUMNS.map(k=>k==="projectionId"?String(i+1):null)),receivedAt:fixed})};
+ const original=await run(env,opt);a.equal(original.status,"scheduled_partner_scopes_verified");
+ let calls=0;const late={...opt,clock:()=>"2026-11-30T21:55:00Z",pull:async()=>{calls++;throw Error("late call");}};
+ const r=await run(env,late);a.equal(r.status,"late_schedule_existing_verified_capture");a.equal(r.scheduledCaptureVerified,false);a.equal(calls,0);
+ m.set("morning/2026-11-30/09/partner-prizepicks/NFL.json",Buffer.from("{}"));
+ a.equal((await run(env,late)).status,"outside_original_scheduled_window");a.equal(calls,0);
+});
+t("late Underdog cron requires full matching native slot receipts and a claim; corruption still fails",async()=>{
+ const {run:ud}=require("../scripts/underdog-native-morning.cjs"),{sha}=require("../scripts/morning-board-identity-join.cjs");
+ const m=new Map(),v=vault(m),base="morning/2026-11-30/09/underdog-native/scheduled",sourceDigest="a".repeat(64),slot="09",date="2026-11-30",sport="NFL";
+ const body=Buffer.from(JSON.stringify({kind:"restricted_underdog_native_research_v1",source:"https://api.underdogfantasy.com/v1/over_under_lines",at:fixed,httpDate:fixed,sourceDigest,platform:"Underdog",date,slot,trigger:"workflow_dispatch",triggerIdentification:"external_in_hour_dispatch",sport,researchOnly:true,appAvailabilityVerified:false,rows:[{offerId:"one"}]})+"\n"),digest=sha(body);
+ const set=(key,x)=>m.set(base+"/"+key,Buffer.from(JSON.stringify(x)+"\n"));
+ set("complete-counts.json",{kind:"underdog_scheduled_slot_complete_v1",date,slot,at:fixed,groups:1});
+ set("attempt-7.json",{at:"2026-11-30T17:04:00Z",runId:"12345",cron:null});
+ set("NFL-receipt.json",{kind:"underdog_scheduled_paper_input_v1",date,slot,sport,at:fixed,readbackAt:fixed,archiveDigest:digest,sourceDigest,rows:1,trigger:"workflow_dispatch",triggerIdentification:"external_in_hour_dispatch"});
+ m.set(base+"/NFL-"+digest+".json",body);let calls=0;
+ const opts={clock:()=>"2026-11-30T21:55:00Z",archiveFactory:()=>v,client:async()=>{calls++;throw Error("late call");}};
+ const e={...env,GITHUB_EVENT_SCHEDULE:"7 9 * * *"};
+ const r=await ud(e,opts);a.equal(r.status,"late_schedule_existing_verified_capture");a.equal(r.scheduledCaptureVerified,false);a.equal(r.priorVerifiedGroups,1);
+ m.delete(base+"/NFL-"+digest+".json");a.equal((await ud(e,opts)).status,"outside_original_trigger");a.equal(calls,0);
+});

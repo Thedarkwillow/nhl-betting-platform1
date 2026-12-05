@@ -54,7 +54,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/current-independent-identity.test.cjs test/morning-board-identity-join.test.cjs test/current-prop-research.test.cjs
+      - run: node --test test/current-independent-identity.test.cjs test/morning-board-identity-join.test.cjs test/current-prop-research.test.cjs test/workflow-failure-repair.test.cjs
       - name: Read original free public source and archive research where eligible
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:

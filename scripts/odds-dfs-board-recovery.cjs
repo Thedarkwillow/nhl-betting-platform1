@@ -52,13 +52,33 @@ function normalize(d,e,keys,at){
  Object.defineProperty(rows,'quality',{value:{identicalDuplicates,conflictingSelections:conflicts.size}});
  return rows;
 }
+// A late native cron is harmless only when the original same-day slot is already independently read back.
+// Do not turn a genuinely missing capture into success, and never use a provider key here.
+async function lateReceipt(a,date,slot,at){
+ const base="morning/"+date+"/"+slot+"/odds-dfs-scheduled";
+ const raw=await a.read(base+"/run-receipt.json",{missingOk:true}),claimRaw=await a.read(base+"/slot-claim.json",{missingOk:true});
+ if(!raw||!claimRaw)return null;
+ const r=JSON.parse(raw),c=JSON.parse(claimRaw),dt=Date.parse;
+ if(r.kind!=="odds_api_dfs_scheduled_capture_v1"||r.archiveLane!=="odds-dfs-scheduled"||r.status!=="dfs_source_observations_archived"||r.date!==date||r.targetSlot!==slot||r.scheduledCaptureVerified!==true||c.kind!=="odds_dfs_scheduled_slot_claim_v1"||c.date!==date||c.slot!==slot||c.trigger!==r.trigger||c.cron!==r.cron||c.triggerIdentification!==r.triggerIdentification||!/^\d+$/.test(c.runId??"")||!(dt(c.at)<=dt(r.startedAt)&&dt(r.startedAt)<=dt(r.finishedAt)&&dt(r.finishedAt)<=dt(at)))return null;
+ const snap=await require("./odds-dfs-morning-movement.cjs").snapshot(a,date,slot);
+ const events=r.events.filter(e=>e.archiveReadbackVerified===true&&e.scheduledCaptureVerified===true);
+ if(!snap?.events.size||events.length!==snap.events.size||events.some(e=>e.runId!==c.runId||snap.events.get(e.sport+":"+e.eventId)?.digest!==e.sha256))return null;
+ return {priorRunId:c.runId,priorReceiptDigest:snap.digest,priorVerifiedEvents:events.length};
+}
 async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISOString()}={}){
  const at=clock(),{date,hour}=dayClock(Date.parse(at)),external=externalRequested(env),scheduled=env.GITHUB_EVENT_NAME==="schedule"||external,externalTiming=external?externalMorningTrigger(env,Date.parse(at),[0,12,27]):null,fallback=env.GITHUB_EVENT_NAME==="push"&&env.DEC03_NBA_MANUAL_FALLBACK==="true",slot=external?externalTiming.slot:scheduled?(env.ACTUAL_HOUR_RECOVERY==="true"?actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,Date.parse(at),[0,12,27],{recover:true}).slot:scheduleSlots[env.GITHUB_EVENT_SCHEDULE]):Number(hour)<9?"06":"09";
  const inWindow=()=>fallback?(()=>{const p=dayClock(Date.parse(clock()));return p.date==="2026-12-03"&&Number(p.hour)>=9&&Number(p.hour)<12;})():!scheduled||(()=>{const p=dayClock(Date.parse(clock()));return p.date===date&&p.hour===slot;})();
  const nbaPrimaryManual=!scheduled&&!fallback&&env.GITHUB_EVENT_NAME==="workflow_dispatch"&&env.NBA_PRIMARY_MANUAL==="true";
  let cap=scheduled?0:fallback?DEC03_NBA_CAP:CAP;const reserve=scheduled||fallback||nbaPrimaryManual?SCHEDULE_RESERVE:RESERVE;
  const out={kind:scheduled?"odds_api_dfs_scheduled_capture_v1":"odds_api_dfs_manual_capture_v1",date,targetSlot:slot,startedAt:at,trigger:env.GITHUB_EVENT_NAME,cron:external?null:scheduled?env.GITHUB_EVENT_SCHEDULE:null,triggerIdentification:external?externalTiming.mode:scheduled?(slot===scheduleSlots[env.GITHUB_EVENT_SCHEDULE]?"cron_matched":slot?"actual_hour_schedule_recovery":"outside_original_trigger"):"manual",archiveLane:scheduled?"odds-dfs-scheduled":nbaPrimaryManual?"odds-dfs-nba-manual-"+env.GITHUB_RUN_ID:"odds-dfs",scheduledCaptureVerified:false,originalOfferIdsVerified:false,completeAppBoardVerified:false,rawRowsPublished:0,requests:0,creditsUsed:0,cap,reserve,events:[],sports:{}};
- if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||!/^\d+$/.test(env.GITHUB_RUN_ID??"")||!(!scheduled&&env.GITHUB_EVENT_NAME==="workflow_dispatch"||scheduled&&slot&&hour===slot||fallback&&inWindow()))return {...out,status:"outside_authorized_run"};
+ if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||!/^\d+$/.test(env.GITHUB_RUN_ID??""))return {...out,status:"outside_authorized_run"};
+ if(!(!scheduled&&env.GITHUB_EVENT_NAME==="workflow_dispatch"||scheduled&&slot&&hour===slot||fallback&&inWindow())){
+  const planned=scheduleSlots[env.GITHUB_EVENT_SCHEDULE];
+  if(env.GITHUB_EVENT_NAME==="schedule"&&planned&&Number(hour)>Number(planned)&&!["06","09"].includes(hour)){
+   try{const proof=await lateReceipt(make(env),date,planned,at);if(proof)return {...out,priorSlot:planned,...proof,status:"late_schedule_existing_verified_capture"};}catch{}
+  }
+  return {...out,status:"outside_authorized_run"};
+ }
  if(!env.ODDS_API_KEY)return {...out,status:"missing_key"};
  const a=make(env),prefix="morning/"+date+"/"+slot+"/"+out.archiveLane,probe=prefix+"/probe-"+env.GITHUB_RUN_ID+".json";
  if(nbaPrimaryManual){
@@ -156,5 +176,5 @@ async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISO
  const result={...out,scheduledCaptureVerified:scheduled&&out.events.some(e=>e.archiveReadbackVerified&&e.scheduledCaptureVerified===true),status:out.events.some(e=>e.archiveReadbackVerified)?"dfs_source_observations_archived":"no_dfs_archive_verified",finishedAt:clock()};
  if(scheduled||nbaPrimaryManual)await immutable(a,prefix+"/run-receipt.json",enc(result));if(fallback)await immutable(a,prefix+"/dec03-nba-owner-receipt.json",enc(result));return result;
 }
-if(require.main===module)run(process.env).then(async r=>{r.modelResearch={status:"deferred_to_archive_model_intake",rawRowsPublished:0};if((r.trigger==="schedule"||r.triggerIdentification==="external_in_hour_dispatch")&&r.targetSlot==="09"&&r.scheduledCaptureVerified)try{r.morningMovement=await require("./odds-dfs-morning-movement.cjs").compare(archiveFrom(process.env),r.date);}catch{r.morningMovement={status:"movement_readback_unverified",paidCredits:0};}console.log(JSON.stringify(r));if(!["dfs_source_observations_archived","scheduled_slot_already_claimed","manual_nba_fallback_already_claimed","manual_nba_primary_already_claimed"].includes(r.status))process.exitCode=1;}).catch(()=>{console.error(JSON.stringify({status:"preflight_or_archive_failed",rawRowsPublished:0}));process.exitCode=1;});
+if(require.main===module)run(process.env).then(async r=>{r.modelResearch={status:"deferred_to_archive_model_intake",rawRowsPublished:0};if((r.trigger==="schedule"||r.triggerIdentification==="external_in_hour_dispatch")&&r.targetSlot==="09"&&r.scheduledCaptureVerified)try{r.morningMovement=await require("./odds-dfs-morning-movement.cjs").compare(archiveFrom(process.env),r.date);}catch{r.morningMovement={status:"movement_readback_unverified",paidCredits:0};}console.log(JSON.stringify(r));if(!["dfs_source_observations_archived","scheduled_slot_already_claimed","manual_nba_fallback_already_claimed","manual_nba_primary_already_claimed","late_schedule_existing_verified_capture"].includes(r.status))process.exitCode=1;}).catch(()=>{console.error(JSON.stringify({status:"preflight_or_archive_failed",rawRowsPublished:0}));process.exitCode=1;});
 module.exports={run,discover,normalize,esportsDiscovery,scheduleBudget};

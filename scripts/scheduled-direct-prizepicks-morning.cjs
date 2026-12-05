@@ -7,6 +7,15 @@ const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
 const encode=x=>Buffer.from(JSON.stringify(x)+"\n");
 // NBA is collected by the primary Odds API scheduled workflow.
 const leagues=[...LEAGUES];
+async function latePartnerProof(a,date,slot,at){
+ const {readScheduled}=require("./independent-nhl-ranking-intake.cjs");
+ const scopes=[];
+ for(const l of leagues){
+  const x=await readScheduled(a,date,slot,at,l.sport);if(!x)return null;
+  scopes.push({sport:l.sport,priorRunId:x.sourceRun,priorDigest:x.r.sha256,priorRows:x.r.count,scheduledCaptureVerified:false});
+ }
+ return scopes;
+}
 async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull=fetchLeague}={}){
  const at=clock(),{date}=dayClock(Date.parse(at)),external=externalRequested(env),
   timing=external?externalMorningTrigger(env,Date.parse(at),[3,13,33]):actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,Date.parse(at),[3,13,33],{recover:env.ACTUAL_HOUR_RECOVERY==="true"}),slot=timing.slot,cron=timing.cron,attempt=external?timing.attempt:cron?.split(" ")[0];
@@ -14,7 +23,13 @@ async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull
  const summary={kind:"scheduled_direct_prizepicks_partner_morning_v1",date,slot:slot??null,cron:timing.cron,triggerIdentification:timing.mode,
   startedAt:at,trigger:env.GITHUB_EVENT_NAME,paidRequests:0,rawRowsPublished:0,completeAppBoardVerified:false,scopes:[]};
  if((env.GITHUB_EVENT_NAME!=="schedule"&&!external)||env.GITHUB_RUN_ATTEMPT!=="1"||env.GITHUB_REF!=="refs/heads/main"||
-  !sameSlot(at,date,slot))return {...summary,status:"outside_original_scheduled_window"};
+  !sameSlot(at,date,slot)){
+  const m=/^(3|13|33) (6|9) \* \* \*$/.exec(env.GITHUB_EVENT_SCHEDULE??""),planned=m?.[2].padStart(2,"0"),hour=dayClock(Date.parse(at)).hour;
+  if(env.GITHUB_EVENT_NAME==="schedule"&&!external&&env.GITHUB_RUN_ATTEMPT==="1"&&env.GITHUB_REF==="refs/heads/main"&&/^\d+$/.test(env.GITHUB_RUN_ID??"")&&planned&&Number(hour)>Number(planned)&&!["06","09"].includes(hour)){
+   try{const scopes=await latePartnerProof(make(env),date,planned,at);if(scopes)return {...summary,priorSlot:planned,scopes,status:"late_schedule_existing_verified_capture",scheduledCaptureVerified:false};}catch{}
+  }
+  return {...summary,status:"outside_original_scheduled_window"};
+ }
  const a=make(env);
  const scope=async l=>{
   const prefix=["morning",date,slot].join("/"),sport=l.sport, key=prefix+"/partner-prizepicks/"+sport+".json";
@@ -55,6 +70,6 @@ async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull
 }
 if(require.main===module)run(process.env).then(x=>{
  console.log(JSON.stringify(x));
- if(x.status!=="scheduled_partner_scopes_verified")process.exitCode=1;
+ if(!["scheduled_partner_scopes_verified","late_schedule_existing_verified_capture"].includes(x.status))process.exitCode=1;
 }).catch(()=>{console.error(JSON.stringify({status:"archive_unavailable",paidRequests:0,rawRowsPublished:0}));process.exitCode=1;});
 module.exports={run};

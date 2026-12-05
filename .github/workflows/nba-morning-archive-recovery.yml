@@ -4,7 +4,7 @@ on:
     paths: ['scripts/nba-morning-archive-recovery.cjs','test/nba-morning-archive-recovery.test.cjs','scripts/dfs-research-history.cjs','scripts/odds-dfs-model-input.cjs','.github/workflows/nba-morning-archive-recovery.yml']
   push:
     branches: [main]
-    paths: ['scripts/nba-morning-archive-recovery.cjs','.github/workflows/nba-morning-archive-recovery.yml']
+    paths: ['scripts/nba-morning-archive-recovery.cjs','scripts/odds-dfs-model-input.cjs','.github/workflows/nba-morning-archive-recovery.yml']
   workflow_dispatch:
     inputs:
       date:

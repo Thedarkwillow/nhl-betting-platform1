@@ -31,7 +31,16 @@ function evaluate(doc,sport,events,hist,options={}){
   if(!market){skip("market_or_segment_unmapped");counts.unmappedByMarket??={};const k=/^player_[a-z0-9_]{1,90}$/.test(r.market)?r.market:"unknown";counts.unmappedByMarket[k]=(counts.unmappedByMarket[k]??0)+1;continue;}
   if(["fantasyTenths","def_tackle_assists","soloPlusAssists"].includes(market)&&at<dt(RULE_AT)){skip("scoring_rule_not_verified_at_capture");continue;}
   if(!event){skip("independent_event_not_matched");continue;}
-  const candidates=event.roster.filter(p=>norm(p.name)===norm(r.player)),ids=new Set(candidates.map(p=>JSON.stringify([p.playerId,p.team])));
+  let playerEvent=event,candidates=event.roster.filter(p=>norm(p.name)===norm(r.player));
+  // An incomplete original roster must not prevent a later independently verified pregame identity join.
+  // No fuzzy names, no override of conflicting candidates, no promotion or backdating.
+  const supplement=options.laterEvent;
+  if(sport==="NBA"&&!candidates.length&&supplement&&String(supplement.eventId)===String(event.eventId)&&dt(supplement.startAt)===dt(event.startAt)&&dt(supplement.observedAt)>at&&
+    new Set(supplement.identityProofs??[]).size>=2&&matchEvent(doc,sport,[supplement],{allowLaterIdentity:true,identityCutoff:options.identityCutoff})===supplement&&
+    event.teams.every(t=>supplement.teams.some(x=>x.code===t.code&&x.homeAway===t.homeAway))){
+   candidates=supplement.roster.filter(p=>norm(p.name)===norm(r.player));playerEvent=supplement;
+  }
+  const ids=new Set(candidates.map(p=>JSON.stringify([p.playerId,p.team])));
   if(ids.size!==1){skip("independent_player_not_matched");continue;}
   const p=candidates[0],opponent=event.teams.find(t=>t.code!==p.team)?.code;
   if(!opponent||!event.teams.some(t=>t.code===p.team)||!Number.isFinite(r.line)||!(market==="fantasyTenths"?Math.abs(r.line*10-Math.round(r.line*10))<1e-7:Number.isInteger(r.line*2))||!(dt(r.sourceUpdatedAt)<=at&&at-dt(r.sourceUpdatedAt)<=1800000&&at<Math.min(dt(event.startAt),dt(doc.event.commence_time))-900000)){skip("scope_or_clock_unverified");continue;}
@@ -43,9 +52,9 @@ function evaluate(doc,sport,events,hist,options={}){
   if(ordered.length<7){skip("insufficient_prior_appearances");continue;}
   const scale=market==="sacksHalfUnits"?2:market==="fantasyTenths"?10:1,statLine=market==="fantasyTenths"?Math.round(r.line*scale):r.line*scale;
   const lineHistory=lineHistoryFeatures(ordered,statLine),weighted=mass(lineHistory.modelLast20,ordered.slice(0,20),statLine);
-  rows.push({providerEventId:doc.event.id,nativeEventId:event.eventId,nativePlayerId:p.playerId,team:p.team,opponent,sport,startAt:event.startAt,position:p.position??null,book:r.book,sourceMarket:r.market,market,period:market.endsWith("_q1")?"q1":"full_game",line:r.line,statLine,statScale:scale,side:r.side,indicativePrice:r.price,providerMultiplier:r.multiplier,sourceUpdatedAt:r.sourceUpdatedAt,observedAt:doc.observedAt,identityEvidenceAt:event.observedAt,identityEvidenceAfterCapture:dt(event.observedAt)>at,identityProofs:event.identityProofs??[],model:MODEL,lineHistory,historyContext:historyContext(ordered,statLine,opponent),shadowProbability:weighted,originalOfferId:null,tierVerified:false,modelApproved:false,prospectiveFreeze:false});
+  rows.push({providerEventId:doc.event.id,nativeEventId:event.eventId,nativePlayerId:p.playerId,team:p.team,opponent,sport,startAt:event.startAt,position:p.position??null,book:r.book,sourceMarket:r.market,market,period:market.endsWith("_q1")?"q1":"full_game",line:r.line,statLine,statScale:scale,side:r.side,indicativePrice:r.price,providerMultiplier:r.multiplier,sourceUpdatedAt:r.sourceUpdatedAt,observedAt:doc.observedAt,identityEvidenceAt:playerEvent.observedAt,identityEvidenceAfterCapture:dt(playerEvent.observedAt)>at,identityProofs:playerEvent.identityProofs??[],model:MODEL,lineHistory,historyContext:historyContext(ordered,statLine,opponent),shadowProbability:weighted,originalOfferId:null,tierVerified:false,modelApproved:false,prospectiveFreeze:false});
  }
- return {rows,counts,eventMatched:!!event,identityEvidenceAfterCapture:!!event&&dt(event.observedAt)>at};
+ return {rows,counts,eventMatched:!!event,identityEvidenceAfterCapture:!!event&&(dt(event.observedAt)>at||rows.some(r=>r.identityEvidenceAfterCapture))};
 }
 async function integrate(report,a,{identities=async (at,sport)=>(await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>build(ROOT,at,{sport}).events})).events,prior=(at,sport)=>history(ROOT,at,sport),laterEvents=[],identityCutoff=null}={}){
  const out={status:"source_research_evaluated",modelApproved:false,prospectiveFreeze:false,rawRowsPublished:0,events:[]};
@@ -59,10 +68,10 @@ async function integrate(report,a,{identities=async (at,sport)=>(await require("
    if(sha(b)!==p.sha256||p.sha256!==e.sha256||p.runId!==e.runId&&e.runId!==undefined||p.eventId!==e.eventId||d.kind!=="restricted_odds_dfs_event_v1"||d.source!=="The Odds API"||d.event?.id!==e.eventId||d.date!==report.date||d.targetSlot!==report.targetSlot||d.rows?.length!==p.rows||d.observedAt!==p.observedAt||!(dt(d.observedAt)<=dt(p.readbackAt)&&dt(p.readbackAt)<dt(d.event.commence_time)))throw Error("archive_contract");
    const originalEvents=await identities(d.observedAt,e.sport);
    const original=matchEvent(d,e.sport,originalEvents),laterOptions={allowLaterIdentity:true,identityCutoff:identityCutoff??d.observedAt};
-   const later=original?null:matchEvent(d,e.sport,laterEvents,laterOptions);
+   const later=matchEvent(d,e.sport,laterEvents,laterOptions);
    const hist=original||later?await prior(d.observedAt,e.sport):[];
-   const r=original?evaluate(d,e.sport,originalEvents,hist):evaluate(d,e.sport,laterEvents,hist,laterOptions);
-   const contextCounts=await require("./odds-dfs-context-features.cjs").attach(a,{sport:e.sport,date:report.date,observedAt:d.observedAt},r.rows,r.identityEvidenceAfterCapture?laterEvents:originalEvents,hist);
+   const r=original?evaluate(d,e.sport,originalEvents,hist,{laterEvent:later,identityCutoff:laterOptions.identityCutoff}):evaluate(d,e.sport,laterEvents,hist,laterOptions);
+   const contextCounts=await require("./odds-dfs-context-features.cjs").attach(a,{sport:e.sport,date:report.date,observedAt:d.observedAt},r.rows,original?originalEvents:laterEvents,hist);
    const derivative=Buffer.from(JSON.stringify({kind:"restricted_odds_dfs_threshold_research_v1",sourceDigest:e.sha256,asOf:d.observedAt,computedAfterObservation:true,prospectiveFreeze:false,modelApproved:false,rows:r.rows})+"\n"),digest=sha(derivative);
    await immutable(a,root+"-research-"+digest+".json",derivative);
    out.events.push({sport:e.sport,sourceDigest:e.sha256,derivativeDigest:digest,archiveReadbackVerified:true,sourceRows:d.rows.length,researchRows:r.rows.length,eventMatched:r.eventMatched,identityEvidenceAfterCapture:r.identityEvidenceAfterCapture,contextCounts,excluded:r.counts});

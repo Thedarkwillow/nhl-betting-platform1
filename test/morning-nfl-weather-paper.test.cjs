@@ -27,7 +27,7 @@ const ids=[ident(id,start,["CLE","LV"]),ident("2026_12_NE_LAC","2026-11-29T21:05
 t("only exact outdoor games query weather, with immutable pre-board readback",async()=>{
  const box=new Map(),a0={read:async k=>box.get(k),putIfAbsent:async(k,b)=>!box.has(k)&&!!box.set(k,b)};
  let calls=0;
- const r=await m.collect(a0,{schedule:async()=>Buffer.from(CSV),resolve:()=>ids,clock:()=>obs,provider:async()=>{calls++;return w;}});
+ const r=await m.collect(a0,{schedule:async()=>Buffer.from(CSV),resolve:async()=>ids,clock:()=>obs,provider:async()=>{calls++;return w;}});
  a.equal(calls,1);a.equal(r.outdoorForecasts,1);a.equal(r.indoor,1);a.equal(r.roofUnknown,1);
  a.equal((await m.readPackets(a0,issue)).length,0);a.equal((await m.readPackets(a0,at)).length,1);
  a.equal((await m.collect(a0,{clock:()=>obs})).status,"existing_weather_packet_no_refetch");
@@ -47,4 +47,13 @@ t("weather adjusts exact supported market probabilities without changing the inc
  probability:{higher:.45,tie:.10,lower:.45},baseline:{higher:.45,tie:.10,lower:.45},weatherShadow:x};
  a.equal(evaluate([trial],null).weatherShadow.againstIncumbent.distinctGames,1);
  a.equal(evaluate([{...trial,weatherShadow:{...x,knownThrough:start}}],null).weatherShadow,null);
+});
+
+t("weather identity bridge deduplicates exact same-clock receipts and excludes conflicts and later evidence",async()=>{
+ const local=ids[0],copy={...local,observedAt:obs},late={...ids[1],observedAt:start};
+ const resolver=events=>m.resolveWeatherIdentities({},obs,{bridge:async()=>({events})});
+ a.deepEqual(await resolver([local,copy,late]),[copy]);
+ a.deepEqual(await resolver([local,{...copy,startAt:"2026-11-30T01:21:00Z"}]),[]);
+ a.deepEqual(await resolver([local,{...copy,teams:[{code:"CLE"},{code:"NE"}]}]),[]);
+ a.equal(m.select(Buffer.from(CSV),await resolver([local,copy]),obs).length,1);
 });

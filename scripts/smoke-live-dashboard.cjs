@@ -70,6 +70,13 @@ async function main(){
  for(const key of ["historicalModelResearch","distributionResearch",
   "approvedSourceResearch","matchupResearch","prospectiveResearchAudit"])
   assert.equal(data[key],undefined,"Internal research disclosure on public dashboard: "+key);
+ // Verify the actual automatic profile payload, not merely that the HTML exists.
+ assert.ok(html.includes('data-archive-profile')&&html.includes('src="./assets/archived-player-profiles.js"'),"Missing automatic archived profiles");
+ const profiles=await (await get(ROOT+"data/multisport-board-model-research.json?smoke="+Date.now())).json();
+ require("../src/public-multisport-research-contract.cjs").validate(profiles,Date.now());
+ const profileScript=await (await get(ROOT+"assets/archived-player-profiles.js?smoke="+Date.now())).text();
+ assert.ok(profileScript.includes("function windowStats(")&&profileScript.includes("archivalOnly"),"Missing historical profile safeguards");
+ console.log(JSON.stringify({status:"live_archived_profile_report_verified",generatedAt:profiles.generatedAt,derivedRows:profiles.rows.length,profileRows:profiles.rows.filter(r=>r.historyProfile).length,movementScopes:profiles.movement?.length??0,modelApproved:false}));
  const accuracy=await (await get(ROOT+"data/accuracy-platform-evidence.json?smoke="+Date.now())).json();
  assert.equal(accuracy.kind,"public_six_priority_accuracy_platform_evidence_desk_v1");
  assert.equal(accuracy.schemaVersion,1);

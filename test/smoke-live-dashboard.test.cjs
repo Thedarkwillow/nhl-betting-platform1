@@ -19,3 +19,14 @@ test('live smoke fails on persistent outages and does not retry missing resource
  const m=mock([503,503,503]);await assert.rejects(get(url,m.opts),/HTTP 503/);assert.equal(m.calls.length,3);
  const missing=mock([404]);await assert.rejects(get(url,missing.opts),/HTTP 404/);assert.equal(missing.calls.length,1);
 });
+
+test("automatic archived model publication triggers Pages and live payload validation",()=>{
+ const fs=require("node:fs"),path=require("node:path"),root=path.join(__dirname,"..");
+ const workflow=fs.readFileSync(path.join(root,".github/workflows/publish.yml"),"utf8");
+ const script=fs.readFileSync(path.join(root,"scripts/smoke-live-dashboard.cjs"),"utf8");
+ assert.match(workflow,/workflow_run:[\s\S]*workflows:[\s\S]*'Multisport archived board model research'[\s\S]*types: \[completed\]/);
+ assert.match(workflow,/head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository/);
+ assert.match(workflow,/'data\/multisport-board-model-research.json'/);
+ assert.match(script,/public-multisport-research-contract\.cjs"\)\.validate\(profiles,Date\.now\(\)\)/);
+ assert.match(script,/live_archived_profile_report_verified/);
+});

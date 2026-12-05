@@ -11,6 +11,9 @@ on:
       - 'src/native-workload-matchup-challenger.cjs'
       - 'scripts/report-native-workload-matchup.cjs'
       - 'test/native-workload-matchup-challenger.test.cjs'
+      - '.github/workflows/publish.yml'
+      - 'scripts/smoke-live-dashboard.cjs'
+      - 'test/smoke-live-dashboard.test.cjs'
       - '.github/workflows/validate-dashboard.yml'
   push:
     branches: [main, 'feature/**', 'fix/**', 'feat/**', 'research/**']
@@ -54,6 +57,9 @@ on:
       - 'scripts/test-audit-private-morning-archives.cjs'
       - 'scheduler/nhl-board-dispatcher/**'
       - '.github/workflows/public-private-nhl-nfl-0900.yml'
+      - '.github/workflows/publish.yml'
+      - 'scripts/smoke-live-dashboard.cjs'
+      - 'test/smoke-live-dashboard.test.cjs'
       - '.github/workflows/validate-dashboard.yml'
 permissions:
   contents: read
@@ -68,6 +74,8 @@ jobs:
           node-version: '22'
       - name: Test public game-status normalization and provenance guards
         run: node --test scripts/test-public-nhl-games.cjs
+      - name: Test automatic profile publication and live readback safeguards
+        run: node --test test/smoke-live-dashboard.test.cjs
       - name: Verify public NHL page JavaScript and research provenance
         run: node scripts/validate-dashboard.cjs
       - name: Test interactive NHL research lineup editor

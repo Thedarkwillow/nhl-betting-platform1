@@ -70,7 +70,7 @@ async function nativePacket(a,date,slot,title,bindings,clock){
  if(!Buffer.isBuffer(b)||sha(b)!==r.archiveDigest)throw Error("native_board_digest");
  const d=JSON.parse(b);
  if(d.kind!=="restricted_underdog_native_research_v1"||d.source!=="https://api.underdogfantasy.com/v1/over_under_lines"||
-   d.platform!=="Underdog"||d.sport!==title||d.date!==date||d.slot!==slot||d.trigger!=="schedule"||
+   d.platform!=="Underdog"||d.sport!==title||d.date!==date||d.slot!==slot||(d.trigger!=="schedule"&&!(d.trigger==="workflow_dispatch"&&d.triggerIdentification==="external_in_hour_dispatch"&&r.trigger===d.trigger&&r.triggerIdentification===d.triggerIdentification))||
    d.at!==r.at||d.sourceDigest!==r.sourceDigest||!Number.isFinite(dt(d.httpDate))||Math.abs(dt(d.httpDate)-dt(d.at))>120000||
    !Array.isArray(d.rows)||d.rows.length!==r.rows)throw Error("native_board_contract");
  const x=bindNative(d,r.archiveDigest,bindings,clock());

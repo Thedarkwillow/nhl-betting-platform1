@@ -131,3 +131,16 @@ test("Underdog movement distinguishes unchanged side identities from payout mult
  a.equal(archiveMovement([first,last],at)[0].counts.multiplierChanged,1);
  const changed=archiveMovement([first,make(row(1.2,"other"),last.r.observedAt,last.r.sha256)],at)[0].counts;a.equal(changed.sideChanged,1);a.equal(changed.multiplierChanged,0);
 });
+
+test("derived challenger publication preserves baseline and excludes identifiers or promoted scores",async()=>{
+ const x={platform:"PrizePicks",sport:"NHL",d:{source:"partner-api.prizepicks.com"},r:{observedAt:obs,sha256:hash}};
+ const o={offerId:"hidden",market:"sog",line:2.5,tier:"standard",side:"Higher",rawOutcomeMass:.6,startAt:"2026-12-04T02:00:00Z",archivedContextOutcomeMass:.65,archivedContextRankWithinTier:1,archivedContextShadow:{revision:"independent_all_tier_context_archive_v1",knownThrough:obs,archivalOnly:true,approved:false,status:"paper_challenger",verifiedSpecialists:[{name:"positionShadow",digests:["secret"]}],components:[{name:"incumbent"},{name:"history"},{name:"matchup"}],missing:["positive_pregame_participation"],availability:{status:"unknown"}}};
+ const [row]=namedPartnerRows(x,[o],[{offerId:"hidden",identity:{player:"Example Player"}}],at);
+ a.equal(row.rawOutcomeMass,.6);a.equal(row.contextResearch.score,.65);a.equal(row.contextResearch.rank,1);a.ok(!JSON.stringify(row).includes("secret"));
+ const d=await run({}, {at,revision:rev,load:async()=>[]});d.rows=[row];validate(d,Date.parse(at));
+ a.throws(()=>validate({...d,rows:[{...row,contextResearch:{...row.contextResearch,playerId:"hidden"}}]},Date.parse(at)));
+ a.throws(()=>validate({...d,rows:[{...row,contextResearch:{...row.contextResearch,score:2}}]},Date.parse(at)));
+ const [withheld]=namedPartnerRows(x,[{...o,archivedContextShadow:{...o.archivedContextShadow,status:"withheld_official_status",availability:{status:"out"}}}],[{offerId:"hidden",identity:{player:"Example Player"}}],at);
+ a.equal(withheld.contextResearch.score,null);a.equal(withheld.contextResearch.rank,null);
+ validate({...d,rows:[withheld]},Date.parse(at));
+});

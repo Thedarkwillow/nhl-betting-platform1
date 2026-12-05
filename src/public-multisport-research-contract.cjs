@@ -11,6 +11,16 @@ function validProfile(p){
  if(p.streak!==null&&(!exact(p.streak,["outcome","n"])||!["higher","lower","tie"].includes(p.streak.outcome)||!count(p.streak.n)||p.streak.n<1||p.streak.n>100000))return false;
  return p.workload===null||(exact(p.workload,["unit","n","mean"])&&typeof p.workload.unit==="string"&&/^[a-zA-Z0-9_ -]{1,30}$/.test(p.workload.unit)&&count(p.workload.n)&&p.workload.n>=1&&p.workload.n<=10&&Number.isFinite(p.workload.mean)&&p.workload.mean>=0);
 }
+function validContext(c){
+ const subset=(a,allowed)=>Array.isArray(a)&&a.length===new Set(a).size&&a.every(k=>allowed.includes(k));
+ return exact(c,["status","score","rank","features","components","missing","availability"])&&
+ ["unknown","out","doubtful","questionable","probable","available","active"].includes(c.availability)&&
+ subset(c.features,["positionShadow","teamMatchupShadow","shotZoneShadow","weatherShadow","rushEfficiencyShadow"])&&
+ subset(c.components,["incumbent","history","matchup","historical_workload","weather"])&&
+ subset(c.missing,["compatible_head_to_head","compatible_workload_history","verified_matchup_forecast","market_specific_shot_zone","positive_pregame_participation"])&&
+ (c.status==="paper_challenger"?Number.isFinite(c.score)&&c.score>=0&&c.score<=1&&count(c.rank)&&c.rank>0&&c.rank<=50000&&c.components.includes("incumbent")&&c.components.includes("history"):
+ ["withheld_official_status","withheld_unconfirmed_goalie"].includes(c.status)&&c.score===null&&c.rank===null);
+}
 function validate(d,now){
  if(d?.kind!=="public_multisport_board_model_research_v1"||d.ownerApprovedDerivedPartnerPublication!==true||
  d.externalPredictionFallback!==false||d.researchOnly!==true||d.modelApproved!==false||d.originalPlatformVerified!==false||d.calibrated!==false||
@@ -18,7 +28,7 @@ function validate(d,now){
  !Number.isFinite(dt(d.generatedAt))||dt(d.generatedAt)>now||!Array.isArray(d.rows)||d.rows.length>25000||!Array.isArray(d.coverage)||d.coverage.length!==16||!Array.isArray(d.results))throw Error("multisport_contract");
  const fields="sport platform source player market line tier side observedAt gameStartAt sourceDigest rawOutcomeMass model calibrated originalPlatformVerified positiveParticipationVerified researchOnly archivalOnly notRecommendation".split(" ").sort();
  for(const x of d.rows){
-  if(!exact(x,x.historyProfile===undefined?fields:[...fields,"historyProfile"])||(x.historyProfile!==undefined&&!validProfile(x.historyProfile))||!sports.slice(0,3).includes(x.sport)||x.platform!=="PrizePicks"||x.source!=="partner-api.prizepicks.com"||
+  if(!exact(x,[...fields,...(x.historyProfile===undefined?[]:["historyProfile"]),...(x.contextResearch===undefined?[]:["contextResearch"])])||(x.contextResearch!==undefined&&!validContext(x.contextResearch))||(x.historyProfile!==undefined&&!validProfile(x.historyProfile))||!sports.slice(0,3).includes(x.sport)||x.platform!=="PrizePicks"||x.source!=="partner-api.prizepicks.com"||
    typeof x.player!=="string"||!x.player||x.player.length>100||/[\x00-\x1f<>]/.test(x.player)||typeof x.market!=="string"||!x.market||x.market.length>80||
    !["standard","goblin","demon"].includes(x.tier)||!["Higher","Lower"].includes(x.side)||!Number.isFinite(x.line)||
    !Number.isFinite(x.rawOutcomeMass)||x.rawOutcomeMass<0||x.rawOutcomeMass>1||! /^[a-f0-9]{64}$/.test(x.sourceDigest)||

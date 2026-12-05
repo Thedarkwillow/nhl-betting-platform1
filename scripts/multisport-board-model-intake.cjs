@@ -90,6 +90,18 @@ async function discover(a,date,at,manualRun,priorRuns=[]){
 }
 // Explicit public derived player-name scope. Owner confirmed partner publication rights
 // on Dec 3; other feeds remain counts-only pending their own authorization.
+function publicContext(o,obs){
+ const c=o.archivedContextShadow;
+ if(!c||c.revision!=="independent_all_tier_context_archive_v1"||c.knownThrough!==obs||c.archivalOnly!==true||c.approved!==false)return undefined;
+ const status=c.status;
+ if(!["paper_challenger","withheld_official_status","withheld_unconfirmed_goalie"].includes(status))return undefined;
+ const score=status==="paper_challenger"?o.archivedContextOutcomeMass:null;
+ const rank=status==="paper_challenger"?o.archivedContextRankWithinTier:null;
+ if(status==="paper_challenger"&&(!Number.isFinite(score)||score<0||score>1||!Number.isSafeInteger(rank)||rank<1))return undefined;
+ return {status,score:score===null?null:Math.round(score*1e6)/1e6,rank,
+  features:(c.verifiedSpecialists??[]).map(v=>v.name),components:(c.components??[]).map(v=>v.name),missing:c.missing??[],
+  availability:c.availability?.status??"unknown"};
+}
 function namedPartnerRows(x,rows,source,at){
  if(x.platform!=="PrizePicks"||x.d.source!==partner)return [];
  const names=new Map(source.filter(o=>o.identity).map(o=>[o.offerId,o.identity.player]));
@@ -99,6 +111,7 @@ function namedPartnerRows(x,rows,source,at){
    !Number.isFinite(o.rawOutcomeMass)||o.rawOutcomeMass<0||o.rawOutcomeMass>1)return [];
   return [{sport:x.sport,platform:x.platform,source:partner,player,market:o.market,line:o.line,tier:o.tier,side:o.side,
    observedAt:x.r.observedAt,gameStartAt:o.startAt,sourceDigest:x.r.sha256,rawOutcomeMass:o.rawOutcomeMass,...(o.historyProfile?{historyProfile:o.historyProfile}:{}),
+   ...(publicContext(o,x.r.observedAt)?{contextResearch:publicContext(o,x.r.observedAt)}:{}),
    model:"archived-tier-threshold-distribution-v1",calibrated:false,originalPlatformVerified:false,positiveParticipationVerified:false,
    researchOnly:true,archivalOnly:true,notRecommendation:true}];
  });

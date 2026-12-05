@@ -86,3 +86,17 @@ test("archive browser filters only authorized historical rows; no qualified or t
  const d={kind:"public_multisport_board_model_research_v1",ownerApprovedDerivedPartnerPublication:true,researchOnly:true,modelApproved:false,calibrated:false,rows:[x,{...x,platform:"Underdog"},{...x,calibrated:true},{...x,historyProfile:null}]};
  a.deepEqual(rows(d,{sport:"NHL",player:"example",tier:"standard"}),[x]);a.equal(rows(d,{sport:"NBA"}).length,0);a.equal(rows({...d,ownerApprovedDerivedPartnerPublication:false}).length,0);
 });
+
+test("December 4 recovery pointer retains original manual archive and compact profile report fits publisher limit",async()=>{
+ const {recoveredManualRuns,serializePublicReport}=require("../scripts/multisport-board-model-intake.cjs");
+ a.deepEqual(recoveredManualRuns("2026-12-05T06:10:00Z"),["47487386169"]);a.deepEqual(recoveredManualRuns("2026-12-05T08:00:00Z"),[]);
+ const {historicalProfile}=require("../src/archived-tier-threshold-research.cjs");
+ const h=Array.from({length:80},(_,i)=>({value:i%13,season:2026-i%4,opponent:i%2?"A":"B",workload:{unit:"minutes",value:24+i%12}}));
+ const profile=historicalProfile(h,5.5,"B");
+ const x={platform:"PrizePicks",sport:"NHL",d:{source:"partner-api.prizepicks.com"},r:{observedAt:obs,sha256:hash}};
+ const o={offerId:"hidden",market:"sog",line:5.5,tier:"standard",side:"Higher",rawOutcomeMass:.6,startAt:"2026-12-04T02:00:00Z",historyProfile:profile};
+ const [row]=namedPartnerRows(x,[o],[{offerId:"hidden",identity:{player:"Example Player"}}],at);
+ const d=await run({}, {at,revision:rev,load:async()=>[]});d.rows=Array.from({length:5111},()=>({...row}));
+ const raw=serializePublicReport(d);a.equal(JSON.parse(raw).rows.length,5111);a.ok(Buffer.byteLength(raw)<8e6);
+ require("../scripts/publish-pickfinder-derived.cjs").validate(raw,"data/multisport-board-model-research.json",Date.parse(at));
+});

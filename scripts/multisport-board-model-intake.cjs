@@ -97,7 +97,7 @@ function namedPartnerRows(x,rows,source,at){
   if(typeof player!=="string"||player.length<1||player.length>100||/[\x00-\x1f<>]/.test(player)||!Number.isFinite(o.line)||
    !Number.isFinite(o.rawOutcomeMass)||o.rawOutcomeMass<0||o.rawOutcomeMass>1)return [];
   return [{sport:x.sport,platform:x.platform,source:partner,player,market:o.market,line:o.line,tier:o.tier,side:o.side,
-   observedAt:x.r.observedAt,gameStartAt:o.startAt,sourceDigest:x.r.sha256,rawOutcomeMass:o.rawOutcomeMass,
+   observedAt:x.r.observedAt,gameStartAt:o.startAt,sourceDigest:x.r.sha256,rawOutcomeMass:o.rawOutcomeMass,...(o.historyProfile?{historyProfile:o.historyProfile}:{}),
    model:"archived-tier-threshold-distribution-v1",calibrated:false,originalPlatformVerified:false,positiveParticipationVerified:false,
    researchOnly:true,archivalOnly:true,notRecommendation:true}];
  });

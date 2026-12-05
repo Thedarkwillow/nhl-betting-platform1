@@ -87,10 +87,27 @@ export async function dispatchTick({env,now=new Date(),client=fetch,workflow=WOR
   previousExternalAttempts:result.externalAttempts,
   providerRequests:0,noPlayerDataInWorker:true,originalCaptureVerified:false};
 }
+export const LATE_WORKFLOW="late-morning-board-recovery.yml";
+export async function lateTick({env,now=new Date(),client=fetch}={}){
+ const clock=pacificClock(now),slot=clock.hour===7?"06":clock.hour===10?"09":null;
+ if(!slot||clock.minute>44)return {decision:"outside_late_recovery_hour",providerRequests:0};
+ const token=env?.GITHUB_DISPATCH_TOKEN;if(typeof token!=="string"||!token.trim())throw Error("dispatch credential unavailable");
+ const headers={Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":API_VERSION,"User-Agent":"independent-late-recovery/1.0"};
+ const base=API+"/repos/"+REPO+"/actions/workflows/"+LATE_WORKFLOW;
+ const list=await client(base+"/runs?per_page=100&created="+new Date(now).toISOString().slice(0,10),{headers});
+ if(!list.ok)throw Error("late audit unavailable");const d=await list.json();
+ if(!Array.isArray(d.workflow_runs)||!Number.isInteger(d.total_count)||d.total_count>d.workflow_runs.length)throw Error("late audit truncated");
+ if(d.workflow_runs.some(r=>{const t=Date.parse(r.created_at);return Number.isFinite(t)&&t<=new Date(now).getTime()&&r.event==="workflow_dispatch"&&pacificClock(t).day===clock.day&&pacificClock(t).hour===clock.hour;}))return {decision:"late_dispatch_already_exists",providerRequests:0};
+ const x=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main",inputs:{recovery_date:clock.day,recovery_slot:slot}})});
+ if(![200,204].includes(x.status))throw Error("late dispatch failed HTTP "+x.status);
+ return {decision:"late_dispatch_accepted",day:clock.day,slot,providerRequests:0,originalCaptureVerified:false};
+}
 export default {
  async scheduled(_controller,env,ctx){
   ctx.waitUntil((async()=>{
    const now=new Date();
+   const clock=pacificClock(now);
+   if([7,10].includes(clock.hour)){console.log(JSON.stringify({workflow:LATE_WORKFLOW,...await lateTick({env,now})}));return;}
    const workflows=Object.keys(ACTIVE_WORKFLOWS);
    const results=await Promise.allSettled(workflows.map(workflow=>dispatchTick({env,now,workflow})));
    results.forEach((r,i)=>{

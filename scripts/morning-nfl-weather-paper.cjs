@@ -4,8 +4,6 @@ const {kickoff}=require("./collect-nfl-nws-weather.cjs");
 const {collect:forecast}=require("../src/nfl-nws-pregame-weather-v1.cjs");
 const {parseCsv}=require("../src/nhl-approved-source-adapters.cjs");
 const {scaleMass}=require("../src/morning-prop-market-history.cjs");
-const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
-const {build}=require("./build-current-prop-identity-context.cjs");
 const registry=require("../config/nfl-weather-venue-registry-v1.json");
 const exec=require("node:util").promisify(require("node:child_process").execFile);
 const REV="verified_nfl_kickoff_weather_shadow_v1",now=()=>new Date().toISOString(),dt=Date.parse,
@@ -56,11 +54,25 @@ async function nwsFetch(url,{headers}){
  const b=await curl(u.href,Object.entries(headers).map(([k,v])=>k+": "+v));
  return {ok:true,json:async()=>json(b)};
 }
-async function collect(a,{clock=now,resolve=t=>build(ROOT,t).events,schedule=()=>curl(URL),provider=(g,v)=>forecast(g,v,{
+// Local and restricted verified identity packets can overlap. Collapse identical event scopes,
+ // but withhold conflicting kickoff/team evidence rather than picking one source silently.
+async function resolveWeatherIdentities(a,at,{bridge=require("./current-independent-identity.cjs").asOfIdentity}={}){
+ const {events}=await bridge(a,at),by=new Map(),bad=new Set();
+ for(const e of events??[]){
+  if(e.sport!=="NFL"||!gameId(e.eventId)||!Number.isFinite(dt(e.startAt))||
+    !(dt(e.observedAt)<=dt(at))||e.teams?.length!==2||!e.teams.every(t=>typeof t.code==="string"&&t.code)||
+    team(e.teams[0].code)===team(e.teams[1].code))continue;
+  const scope=JSON.stringify([dt(e.startAt),matchup(...e.teams.map(t=>t.code))]),old=by.get(e.eventId);
+  if(old&&old.scope!==scope){bad.add(e.eventId);continue;}
+  if(!old||dt(e.observedAt)>dt(old.event.observedAt))by.set(e.eventId,{scope,event:e});
+ }
+ return [...by].filter(([id])=>!bad.has(id)).map(([,v])=>v.event);
+}
+async function collect(a,{clock=now,resolve=t=>resolveWeatherIdentities(a,t),schedule=()=>curl(URL),provider=(g,v)=>forecast(g,v,{
  fetchFn:nwsFetch,userAgent:"NHL-NFL-Research/1.0 (https://github.com/Thedarkwillow/nhl-betting-platform1)"})}={}){
  const t=clock(),base=key(t),rkey=base+"/receipt.json";
  if(await a.read(rkey,{missingOk:true}))return {status:"existing_weather_packet_no_refetch"};
- const raw=await schedule(),games=select(raw,resolve(t),t);
+ const raw=await schedule(),games=select(raw,await resolve(t),t);
  if(!games.length)return {status:"no_independently_matched_upcoming_nfl_games",games:0};
  const result={games:games.length,verifiedOutdoor:0,indoor:0,roofUnknown:0,unmappedVenue:0,forecastUnavailable:0,
   outdoorForecasts:0,freeWeatherLookups:0},rows=[];
@@ -142,4 +154,4 @@ if(require.main===module)(async()=>{
  const r=await collect(archiveFrom(process.env));console.log(JSON.stringify({...r,paidRequests:0,rawRowsPublished:0}));
  if(r.status==="outdoor_forecast_unverified")process.exitCode=1;
 })().catch(()=>{console.error("NFL weather pregame intake unavailable");process.exitCode=1;});
-module.exports={REV,select,valid,collect,readPackets,prepare,factor};
+module.exports={REV,select,valid,collect,readPackets,prepare,factor,resolveWeatherIdentities};

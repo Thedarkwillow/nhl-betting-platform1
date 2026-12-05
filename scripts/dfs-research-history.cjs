@@ -23,10 +23,10 @@ function extraNBA(stats){
  if(count(out.fieldGoalsMade)&&count(out.freeThrowsMade)&&count(stats?.threePointersMade)&&count(stats?.points)&&2*out.fieldGoalsMade+stats.threePointersMade+out.freeThrowsMade!==stats.points)return {};
  return out;
 }
-function supplemental(root,at){
+function supplemental(root,at,sport=null){
  const out=[];
  const add=(s,g,p,market,value,observed,start,opponent,workload,team)=>{if(!(market==="fantasyTenths"?Number.isSafeInteger(value):count(value))||!Number.isFinite(dt(start))||!(dt(start)<dt(observed)&&dt(observed)<=dt(at)))return;out.push({sport:s,market,playerId:String(p.playerId),eventId:String(g),startAt:new Date(dt(start)).toISOString(),availableAt:new Date(dt(observed)).toISOString(),value,officialFinal:true,season:season(s,start,g),opponent,team,workload});};
- for(const d of archive(root,"NBA")){
+ if(!sport||sport==="NBA")for(const d of archive(root,"NBA")){
   if(d.kind!=="nba_official_web_final_history_v1"||d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||!hash(d.sourceResponseSha256)||!String(d.gameId).padStart(10,"0").startsWith("002"))continue;
   for(const p of d.rows??[])if(p.gameId===d.gameId&&p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true){
    const v={...extraNBA(p),...(count(p.blocks)&&count(p.steals)?{blocksSteals:p.blocks+p.steals}:{})};
@@ -34,7 +34,7 @@ function supplemental(root,at){
    const f=nbaFantasyTenths(p),known=new Date(Math.max(dt(d.capturedAt),dt(RULE_AT))).toISOString();if(f!==null){const n=out.length;add("NBA",d.gameId,p,"fantasyTenths",f,known,d.startAt,p.opponent,{unit:"minutes",value:p.minutes},p.team);if(out.length>n)out[out.length-1].formulaRevision=FANTASY_REV;}
   }
  }
- for(const d of archive(root,"NHL")){
+ if(!sport||sport==="NHL")for(const d of archive(root,"NHL")){
   if(d.kind!=="nhl_official_recent_final_stats_v1"||dt(d.observedAt)>dt(at))continue;
   for(const g of d.games??[]){const e=g.event;if(e?.namespace!=="nhl:official"||e.status!=="post"||e.completed!==true||!/^\d{4}02\d{4}$/.test(String(e.eventId))||!hash(g.sourceDigest)||dt(g.observedAt)>dt(d.observedAt))continue;
    for(const p of g.rows??[]){const m=/^(\d+):([0-5]\d)$/.exec(p.toi??"");if(p.appeared!==true||!m||!e.teams?.some(t=>t.abbr===p.team))continue;for(const k of EXTRA.NHL)if(count(p.stats?.[k]))add("NHL",e.eventId,p,k,p.stats[k],g.observedAt,e.startAt,e.teams.find(t=>t.abbr!==p.team)?.abbr,{unit:"ice_minutes",value:+m[1]+ +m[2]/60},p.team);
@@ -57,5 +57,11 @@ function nbaQuarter(root,at){
   }
  }return out;
 }
-function load(root,at){return [...history(root,at,{context:true}),...supplemental(root,at),...nflSpecialist(root,at),...nbaQuarter(root,at),...require("./independent-nhl-regulation-toi.cjs").load(root,at),...require("./independent-nfl-fantasy-history.cjs").load(root,at)].map(r=>({...r,season:r.season??season(r.sport,r.startAt,r.eventId)}));}
+function load(root,at,sport=null){
+ if(sport!==null&&!["NBA","NHL","NFL"].includes(sport))throw Error("history_sport");
+ return [...history(root,at,{context:true,sport}),...supplemental(root,at,sport),
+  ...(!sport||sport==="NFL"?nflSpecialist(root,at):[]),...(!sport||sport==="NBA"?nbaQuarter(root,at):[]),
+  ...(!sport||sport==="NHL"?require("./independent-nhl-regulation-toi.cjs").load(root,at):[]),
+  ...(!sport||sport==="NFL"?require("./independent-nfl-fantasy-history.cjs").load(root,at):[])].map(r=>({...r,season:r.season??season(r.sport,r.startAt,r.eventId)}));
+}
 module.exports={load,season,extraNBA,EXTRA,nflSpecialist,nbaQuarter,nbaFantasyTenths,RULE_AT,FANTASY_REV};

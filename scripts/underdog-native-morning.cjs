@@ -1,7 +1,7 @@
 "use strict";
 const fs=require("node:fs");
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
-const {dayClock,actualMorningTrigger}=require("./public-morning-readiness.cjs");
+const {dayClock,actualMorningTrigger,externalRequested,externalMorningTrigger}=require("./public-morning-readiness.cjs");
 const {archiveFrom,immutable,rosterJoin,stamp,token,sha}=require("./morning-board-identity-join.cjs");
 const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
 const {build}=require("./build-current-prop-identity-context.cjs");
@@ -78,8 +78,8 @@ async function readSource(client=fetch,clock=()=>new Date().toISOString()){
 }
 async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveFactory=archiveFrom,
  context=null}={}){
- const started=clock(), trigger=env.GITHUB_EVENT_NAME, schedule=actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,stamp(started),[7,27],{recover:env.ACTUAL_HOUR_RECOVERY==="true"});
- const isScheduled=trigger==="schedule", isManual=trigger==="push"||trigger==="workflow_dispatch";
+ const started=clock(), trigger=env.GITHUB_EVENT_NAME, external=externalRequested(env), schedule=external?externalMorningTrigger(env,stamp(started),[7,27]):actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,stamp(started),[7,27],{recover:env.ACTUAL_HOUR_RECOVERY==="true"});
+ const isScheduled=trigger==="schedule"||external, isManual=!external&&(trigger==="push"||trigger==="workflow_dispatch");
  const result={kind:"underdog_native_morning_verification_v1",source:URL,trigger,requestedSlot:isScheduled?schedule.slot:null,triggerIdentification:isScheduled?schedule.mode:"manual",cron:isScheduled?schedule.cron:null,
   sourceRequests:0,paidRequests:0,rawRowsPublished:0,completeAppBoardVerified:false,appAvailabilityVerified:false};
  if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||
@@ -97,7 +97,7 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
     return {...result,date,slot,status:"scheduled_slot_already_archived",previouslyArchivedGroups:x.groups,scheduledCaptureVerified:false};
    throw Error("native_completion_marker_unverified");
   }
-  const claim=done.replace(/complete-counts\.json$/,"attempt-"+env.GITHUB_EVENT_SCHEDULE.split(" ")[0]+".json");
+  const claim=done.replace(/complete-counts\.json$/,"attempt-"+(external?schedule.attempt:env.GITHUB_EVENT_SCHEDULE.split(" ")[0])+".json");
   if(!await scheduledArchive.putIfAbsent(claim,Buffer.from(JSON.stringify({at:started,runId:env.GITHUB_RUN_ID??null,cron:schedule.cron})+"\n")))return {...result,date,slot,status:"scheduled_attempt_already_claimed"};
  }
  const snapshot=await readSource(client,clock);
@@ -129,7 +129,7 @@ async function run(env,{clock=()=>new Date().toISOString(),client=fetch,archiveF
    const inTime=sameSlot(readbackAt,date,slot);
    if(isScheduled&&inTime&&(approvedSports.has(sport)||["CS2","VALORANT","DOTA2","LOL","COD"].includes(sport))){
     const receipt=Buffer.from(JSON.stringify({kind:approvedSports.has(sport)?"underdog_scheduled_paper_input_v1":"underdog_scheduled_esports_observation_v1",date,slot,sport,
-     at,readbackAt,archiveDigest,sourceDigest,rows:rows.length,triggerIdentification:result.triggerIdentification})+"\n");
+     at,readbackAt,archiveDigest,sourceDigest,rows:rows.length,trigger,triggerIdentification:result.triggerIdentification})+"\n");
     await immutable(archive,key.replace(/\/[^/]+$/,"/"+sport+"-receipt.json"),receipt);
    }
    groups.push({...base,archiveDigest,archiveReadbackVerified:inTime});
@@ -151,5 +151,6 @@ if(require.main===module)(async()=>{
   paidRequests:0,rawRowsPublished:0,appAvailabilityVerified:false};}
  fs.writeFileSync(process.argv[2],JSON.stringify(result)+"\n",{flag:"wx",mode:0o600});
  console.log(JSON.stringify(result));
+ if((process.env.GITHUB_EVENT_NAME==="schedule"||externalRequested(process.env))&&!result.scheduledCaptureVerified&&result.status!=="scheduled_slot_already_archived")process.exitCode=1;
 })().catch(()=>{console.error("Underdog native receipt failed");process.exitCode=1;});
 module.exports={decode,run,readSource};

@@ -180,7 +180,7 @@ function verifyRead(f,r){
   sameSlot(r.readbackAt,f.date,f.slot)&&f.rows.every(o=>o.asOf===f.clock&&dt(r.readbackAt)<dt(o.startAt)-900000&&nativeOfferValid(o,r.readbackAt));
 }
 function archiveWake(env){
- return env.GITHUB_EVENT_NAME==="workflow_run"&&env.PAPER_UPSTREAM_BRANCH==="main"&&env.PAPER_UPSTREAM_EVENT==="schedule"&&
+ return env.GITHUB_EVENT_NAME==="workflow_run"&&env.PAPER_UPSTREAM_BRANCH==="main"&&["schedule","workflow_dispatch"].includes(env.PAPER_UPSTREAM_EVENT)&&
  ["Scheduled direct PrizePicks partner morning receipts","Native Underdog morning roster research"].includes(env.PAPER_UPSTREAM_NAME);
 }
 async function makeFreeze(a,env,clock=now){

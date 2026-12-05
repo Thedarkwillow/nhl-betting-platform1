@@ -7,6 +7,18 @@ on:
     paths: ['.github/requests/dec03-nba-paid-fallback.txt']
   workflow_dispatch:
     inputs:
+      external_date:
+        description: 'Independent dispatcher Pacific date (blank for ordinary manual run)'
+        type: string
+        default: ''
+      external_slot:
+        description: 'Independent dispatcher Pacific slot 06 or 09'
+        type: string
+        default: ''
+      external_attempt:
+        description: 'Shared bounded collector attempt minute'
+        type: string
+        default: ''
       nba_only:
         description: 'Use The Odds API for NBA only, actual-time archive and model evaluation'
         type: boolean
@@ -46,6 +58,9 @@ jobs:
         env:
           DEC03_NBA_MANUAL_FALLBACK: "true"
           NBA_PRIMARY_MANUAL: ${{ github.event_name == 'workflow_dispatch' && inputs.nba_only }}
+          EXTERNAL_MORNING_DATE: ${{ inputs.external_date }}
+          EXTERNAL_MORNING_SLOT: ${{ inputs.external_slot }}
+          EXTERNAL_MORNING_ATTEMPT: ${{ inputs.external_attempt }}
           ACTUAL_HOUR_RECOVERY: "true"
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}

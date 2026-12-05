@@ -5,6 +5,20 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/scheduled-direct-prizepicks-morning.yml','scripts/scheduled-direct-prizepicks-morning.cjs','test/workflow-failure-repair.test.cjs']
+  workflow_dispatch:
+    inputs:
+      external_date:
+        description: 'Independent dispatcher Pacific date (blank for ordinary manual run)'
+        type: string
+        default: ''
+      external_slot:
+        description: 'Independent dispatcher Pacific slot 06 or 09'
+        type: string
+        default: ''
+      external_attempt:
+        description: 'Shared bounded collector attempt minute'
+        type: string
+        default: ''
   schedule:
     # Explicit Pacific clocks; retain bounded attempts per slot.
     - cron: '3 6 * * *'
@@ -37,9 +51,12 @@ jobs:
           node-version: '22'
       - run: node --test test/workflow-failure-repair.test.cjs
       - name: Retain original direct partner rows privately, no metered backup
-        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
+          EXTERNAL_MORNING_DATE: ${{ inputs.external_date }}
+          EXTERNAL_MORNING_SLOT: ${{ inputs.external_slot }}
+          EXTERNAL_MORNING_ATTEMPT: ${{ inputs.external_attempt }}
           ACTUAL_HOUR_RECOVERY: "true"
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -49,7 +66,7 @@ jobs:
           set -o pipefail
           node scripts/scheduled-direct-prizepicks-morning.cjs 2>&1 | tee "$RUNNER_TEMP/direct-partner-morning.json"
       - uses: actions/upload-artifact@v4
-        if: always() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.run_attempt == 1
         with:
           name: direct-partner-morning-receipt
           path: ${{ runner.temp }}/direct-partner-morning.json

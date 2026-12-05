@@ -6,6 +6,7 @@
  */
 export const REPO="Thedarkwillow/nhl-betting-platform1";
 export const WORKFLOW="public-private-nhl-nfl-0900.yml";
+export const ACTIVE_WORKFLOWS=Object.freeze({"scheduled-direct-prizepicks-morning.yml":[3,13,33],"native-underdog-morning-identity.yml":[7,27],"odds-dfs-board-recovery.yml":[0,12,27]});
 export const TIMEZONE="America/Los_Angeles";
 export const API="https://api.github.com";
 export const API_VERSION="2022-11-28";
@@ -54,7 +55,7 @@ export function chooseDispatch(runs,{at,slot,day}={}){
  return {decision:"dispatch",externalAttempts:external.length};
 }
 export async function dispatchTick({env,now=new Date(),client=fetch,workflow=WORKFLOW}={}){
- if(workflow!==WORKFLOW)throw Error("Unsupported workflow");
+ if(workflow!==WORKFLOW&&!Object.hasOwn(ACTIVE_WORKFLOWS,workflow))throw Error("Unsupported workflow");
  const clock=pacificClock(now),slot=clock.slot;
  if(!slot||clock.minute>54)
   return {decision:"outside_original_morning_hour",day:clock.day,
@@ -78,8 +79,7 @@ export async function dispatchTick({env,now=new Date(),client=fetch,workflow=WOR
   return {...result,day:clock.day,slot,providerRequests:0};
  const response=await client(base+"/dispatches",{
   method:"POST",headers:{...headers,"Content-Type":"application/json"},
-  body:JSON.stringify({ref:"main",inputs:{
-   mode:slot==="06:00"?"capture_0600":"capture_0900"}})
+  body:JSON.stringify({ref:"main",inputs:workflow===WORKFLOW?{mode:slot==="06:00"?"capture_0600":"capture_0900"}:{external_date:clock.day,external_slot:slot.slice(0,2),external_attempt:String(ACTIVE_WORKFLOWS[workflow].filter(x=>x<=clock.minute).at(-1)??ACTIVE_WORKFLOWS[workflow][0])}})
  });
  if(response?.status!==204&&response?.status!==200)
   throw Error("Public Github NHL/NFL capture dispatch failed HTTP "+Number(response?.status||0));
@@ -91,9 +91,10 @@ export default {
  async scheduled(_controller,env,ctx){
   ctx.waitUntil((async()=>{
    const now=new Date();
-   const results=await Promise.allSettled([WORKFLOW].map(workflow=>dispatchTick({env,now,workflow})));
+   const workflows=Object.keys(ACTIVE_WORKFLOWS);
+   const results=await Promise.allSettled(workflows.map(workflow=>dispatchTick({env,now,workflow})));
    results.forEach((r,i)=>{
-    const workflow=[WORKFLOW][i];
+    const workflow=workflows[i];
     if(r.status==="fulfilled")console.log(JSON.stringify({workflow,...r.value}));
     else console.error(JSON.stringify({workflow,decision:"dispatch_failed"}));
    });

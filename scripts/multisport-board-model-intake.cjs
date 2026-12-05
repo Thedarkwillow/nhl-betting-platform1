@@ -144,7 +144,7 @@ async function evaluate(a,x,at,revision,deps={}){
   if(["NBA","NFL"].includes(sport)&&dt(at)>dt(obs)){
    try{const latest=await (deps.identities??asOfIdentity)(a,at);result.laterIdentityDiagnostics=laterIdentityDiagnostics(source,sport,latest.events.filter(e=>Array.isArray(e.identityProofs)&&new Set(e.identityProofs).size>=2&&e.identityProofs.every(hash)),obs,at);}catch{}
   }
-  const past=(deps.history??history)(ROOT,obs,{context:true}).filter(x=>x.sport===sport).map(x=>({...x,season:x.season??season(x.sport,x.startAt,x.eventId)}));
+  const past=(deps.history??history)(ROOT,obs,{context:true,sport}).filter(x=>x.sport===sport).map(x=>({...x,season:x.season??season(x.sport,x.startAt,x.eventId)}));
   const t=tierResearch(matched,past,obs);
   for(const tier of platform==="PrizePicks"?["standard","goblin","demon"]:["standard","native_variant"]){
    const ranked=rankTier(t.rows,tier);

@@ -9,7 +9,7 @@ const key=(...x)=>JSON.stringify(x);
 const name=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 const code=x=>/^[A-Z]{2,3}$/.test(x??"");
 const norm=(s,x)=>(s==="NFL"?{JAC:"JAX",LA:"LAR",WSH:"WAS",AZ:"ARI"}:s==="NBA"?{NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",UTAH:"UTA",BKN:"BKN"}:{})[x]??x;
-const team=(s,t)=>({code:norm(s,t.abbr),aliases:[t.abbr,t.name].filter(Boolean)});
+const team=(s,t)=>({code:norm(s,t.abbr),aliases:[t.abbr,t.name].filter(Boolean),...(t.homeAway==="home"||t.homeAway==="away"?{homeAway:t.homeAway}:{})});
 function docs(root,rel,kind,clock){
  const dir=path.join(root,rel),out=[];
  for(const f of fs.readdirSync(dir)){
@@ -26,13 +26,14 @@ const basketball="research/pickfinder-public-validation-v1/";
 const sourceFacts={NHL:"nhl:official",NBA:"espn:nba",NFL:"espn:nfl"};
 const espn="https://site.api.espn.com/apis/site/v2/sports/";
 const starts=(g,at,sport)=>stamp(g.startAt)>at&&stamp(g.startAt)<=at+(sport==="NFL"?168:36)*3600000;
-function build(root,clock){
+function build(root,clock,{sport:onlySport=null}={}){
+ if(onlySport!==null&&!Object.hasOwn(sourceFacts,onlySport))throw Error('identity_sport');
  const now=stamp(clock);
  if(!Number.isFinite(now))throw Error("Invalid identity source clock.");
  const facts=docs(root,official+"native-facts","independent_public_sport_identity_facts_v1",now);
- const nfl=readDocs(root,[2023,2024,2025,2026],{allowMissing:true,notAfter:clock}).find(x=>x.doc.season===2026)?.doc;
- const nbaSchedules=docs(root,basketball+"nba-schedule","nba_official_schedule_v1",now);
- const nbaFinals=docs(root,basketball+"nba-final-history","nba_official_web_final_history_v1",now);
+ const nfl=!onlySport||onlySport==="NFL"?readDocs(root,[2026],{allowMissing:true,notAfter:clock}).find(x=>x.doc.season===2026)?.doc:null;
+ const nbaSchedules=!onlySport||onlySport==="NBA"?docs(root,basketball+"nba-schedule","nba_official_schedule_v1",now):[];
+ const nbaFinals=!onlySport||onlySport==="NBA"?docs(root,basketball+"nba-final-history","nba_official_web_final_history_v1",now):[];
  const nbaId=new Map();
  for(const {d} of nbaFinals){
   if(d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||
@@ -45,7 +46,7 @@ function build(root,clock){
   }
  }
  const events=[];
- for(const sport of Object.keys(sourceFacts)){
+ for(const sport of Object.keys(sourceFacts).filter(s=>!onlySport||s===onlySport)){
   const ns=sourceFacts[sport], native=facts.find(x=>x.d.sport===sport.toLowerCase()&&x.d.source===ns&&now-x.time<=36*3600000);
   if(!native)continue;
   const {d,time}=native;

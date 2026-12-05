@@ -53,7 +53,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test test/odds-dfs-board-recovery.test.cjs
-      - name: Recover missing DFS events and integrate restricted model research
+      - name: Recover missing DFS events and preserve immutable capture receipts
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:
           DEC03_NBA_MANUAL_FALLBACK: "true"

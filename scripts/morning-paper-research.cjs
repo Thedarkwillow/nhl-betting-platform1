@@ -25,14 +25,15 @@ const safeRowList=x=>Array.isArray(x)&&x.length<=25000;
 const archBase="morning/paper-cal-v1";
 const mapping=m=>m==="shotsOnGoal"?"sog":m;
 const cutoffDate=(t,days)=>dayClock(dt(t)-days*86400000).date;
-function history(root,at,{context=false}={}){
+function history(root,at,{context=false,sport=null}={}){
+ if(sport!==null&&!['NBA','NHL','NFL'].includes(sport))throw Error('history_sport');
  const out=[];
  const add=(sport,market,playerId,eventId,startAt,availableAt,value,details)=>{
   if(Number.isSafeInteger(value)&&Number.isFinite(dt(startAt))&&dt(startAt)<dt(availableAt)&&dt(availableAt)<=dt(at))
    out.push({sport,market,playerId:String(playerId),eventId:String(eventId),startAt:iso(startAt),availableAt:iso(availableAt),value,officialFinal:true,...(context?details:{})});
  };
  const active=Number(dayClock(dt(at)).date.slice(0,4));
- for(const {doc:d} of readDocs(root,[active-3,active-2,active-1,active],{notAfter:at,allowMissing:true})){
+ if(!sport||sport==='NFL')for(const {doc:d} of readDocs(root,[active-3,active-2,active-1,active],{notAfter:at,allowMissing:true})){
   const games=new Map(d.games.filter(g=>g.completedScoreObserved===true).map(g=>[g.gameId,g]));
   for(const p of d.playerRows){
    const g=games.get(p.gameId);
@@ -49,14 +50,14 @@ function history(root,at,{context=false}={}){
    }
   }
  }
- for(const d of archive(root,"NBA")){
+ if(!sport||sport==="NBA")for(const d of archive(root,"NBA")){
   if(d.kind!=="nba_official_web_final_history_v1"||d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||
     !String(d.gameId).padStart(10,"0").startsWith("002")||!/^[a-f0-9]{64}$/.test(d.sourceResponseSha256??""))continue;
   for(const p of d.rows??[])if(p.gameId===d.gameId&&p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true)
    for(const [m,v] of Object.entries(marketValues("NBA",p)))add("NBA",m,p.playerId,d.gameId,d.startAt,d.capturedAt,v,context?{opponent:p.opponent,
     workload:Number.isFinite(p.minutes)&&p.minutes>0?{unit:"minutes",value:p.minutes}:null}:null);
  }
- for(const d of archive(root,"NHL")){
+ if(!sport||sport==="NHL")for(const d of archive(root,"NHL")){
   if(d.kind!=="nhl_official_recent_final_stats_v1"||dt(d.observedAt)>dt(at))continue;
   for(const g of d.games??[]){
    const e=g.event;

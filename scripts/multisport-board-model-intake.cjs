@@ -144,7 +144,7 @@ async function evaluate(a,x,at,revision,deps={}){
   if(["NBA","NFL"].includes(sport)&&dt(at)>dt(obs)){
    try{const latest=await (deps.identities??asOfIdentity)(a,at);result.laterIdentityDiagnostics=laterIdentityDiagnostics(source,sport,latest.events.filter(e=>Array.isArray(e.identityProofs)&&new Set(e.identityProofs).size>=2&&e.identityProofs.every(hash)),obs,at);}catch{}
   }
-  const past=(deps.history??history)(ROOT,obs,{context:true}).filter(x=>x.sport===sport).map(x=>({...x,season:x.season??season(x.sport,x.startAt,x.eventId)}));
+  const past=(deps.history??history)(ROOT,obs,{context:true,sport}).filter(x=>x.sport===sport).map(x=>({...x,season:x.season??season(x.sport,x.startAt,x.eventId)}));
   const t=tierResearch(matched,past,obs);
   for(const tier of platform==="PrizePicks"?["standard","goblin","demon"]:["standard","native_variant"]){
    const ranked=rankTier(t.rows,tier);
@@ -195,7 +195,8 @@ async function oddsEvidence(a,date,at,runs){
     hash(e.sha256)&&/^[a-f0-9]{32}$/.test(e.eventId??"")&&dt(e.observedAt)<=dt(e.readbackAt)&&dt(e.readbackAt)<=dt(p.finishedAt)&&
     (!scheduled||e.scheduledCaptureVerified===true&&sameSlot(e.observedAt,date,slot)&&sameSlot(e.readbackAt,date,slot)));
    if(!ev.length)continue;
-   const integrated=await require("./odds-dfs-model-input.cjs").integrate({...p,events:ev},a);
+   const later=await require("./current-independent-identity.cjs").read(a,at).catch(()=>({events:[]}));
+   const integrated=await require("./odds-dfs-model-input.cjs").integrate({...p,events:ev},a,{laterEvents:later.events.filter(x=>x.sport==="NBA"),identityCutoff:at});
    out.push({source:"The Odds API",sport:"NBA",lane:scheduled?"scheduled":"manual",sourceRun:claim.runId,observedAt:ev.map(e=>e.observedAt).sort().at(-1),archiveEvents:ev.length,
     sourceRows:integrated.events.reduce((n,e)=>n+(e.sourceRows??0),0),matchedEvents:integrated.events.filter(e=>e.eventMatched===true).length,
     modelRows:integrated.researchRows,originalPlatformVerified:false,modelApproved:false,calibrated:false});

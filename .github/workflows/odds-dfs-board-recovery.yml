@@ -53,7 +53,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test test/odds-dfs-board-recovery.test.cjs
-      - name: Recover missing DFS events and integrate restricted model research
+      - name: Recover missing DFS events and preserve immutable capture receipts
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:
           DEC03_NBA_MANUAL_FALLBACK: "true"
@@ -77,3 +77,33 @@ jobs:
           name: odds-dfs-counts-only
           path: ${{ runner.temp }}/odds-dfs-receipt.json
           if-no-files-found: error
+
+  legacy-research:
+    needs: capture
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: odds-dfs-counts-only
+          path: ${{ runner.temp }}/odds-dfs
+      - name: Archive-only research for legacy lanes and non-NBA events
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          node - "$RUNNER_TEMP/odds-dfs/odds-dfs-receipt.json" <<'JS'
+          const fs=require("node:fs"),{archiveFrom}=require("./scripts/morning-board-identity-join.cjs");
+          const d=JSON.parse(fs.readFileSync(process.argv[2],"utf8"));
+          const events=(d.events??[]).filter(e=>["NBA","NHL","NFL"].includes(e.sport)&&(d.archiveLane==="odds-dfs"||e.sport!=="NBA"));
+          require("./scripts/odds-dfs-model-input.cjs").integrate({...d,events},archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("Archive model integration failed");process.exitCode=1;});
+          JS

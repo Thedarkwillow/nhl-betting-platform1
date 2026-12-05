@@ -92,3 +92,17 @@ test("delayed known cron can use actual 09 hour only with explicit recovery; no 
  a.equal((await run({...sch,GITHUB_EVENT_SCHEDULE:"0 9 * * *",GITHUB_RUN_ID:"456"},{clock:()=>t,client,make:()=>v})).status,"scheduled_slot_already_claimed");
  t="2026-12-02T18:01:00Z";a.equal((await run(sch,{clock:()=>t,client,make:()=>v})).status,"outside_authorized_run");a.equal(calls,1);
 });
+
+test("unmatched archive event never loads historical data; no event cache retains all sport histories",async()=>{
+ const {integrate}=require("../scripts/odds-dfs-model-input.cjs"),{sha}=require("../scripts/morning-board-identity-join.cjs");
+ const source={kind:"restricted_odds_dfs_event_v1",source:"The Odds API",event:e,date:"2026-12-01",targetSlot:"09",observedAt:at,rows:normalize(d,e,["player_points"],at)};
+ const raw=Buffer.from(JSON.stringify(source)),digest=sha(raw),base="morning/2026-12-01/09/odds-dfs/NBA/"+e.id,mem=new Map([[base+".json",raw],[base+"-receipt.json",Buffer.from(JSON.stringify({sha256:digest,eventId:e.id,rows:source.rows.length,observedAt:at,readbackAt:at}))]]);
+ const store={read:async k=>mem.get(k)??null,putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}};
+ const report={date:source.date,targetSlot:"09",archiveLane:"odds-dfs",events:[{sport:"NBA",eventId:e.id,sha256:digest,archiveReadbackVerified:true}]};
+ let calls=0;const result=await integrate(report,store,{identities:async()=>[],prior:()=>{calls++;throw Error("history must not load");}});
+ a.equal(calls,0);a.equal(result.events[0].eventMatched,false);a.equal(result.events[0].sourceRows,1);a.equal(result.researchRows,0);
+});
+test("sport-scoped history rejects invalid sports before archive access",()=>{
+ a.throws(()=>require("../scripts/dfs-research-history.cjs").load("/missing",at,"CS2"),/history_sport/);
+ a.throws(()=>require("../scripts/morning-paper-research.cjs").history("/missing",at,{sport:"CS2"}),/history_sport/);
+});

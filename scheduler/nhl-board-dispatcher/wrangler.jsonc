@@ -6,6 +6,6 @@
   "compatibility_date": "2026-11-10",
   "observability": { "enabled": true },
   "triggers": {
-    "crons": ["5,15,25,35,45 13,14,16,17 * * *"]
+    "crons": ["5,15,25,35,45 13,14,15,16,17,18 * * *"]
   }
 }

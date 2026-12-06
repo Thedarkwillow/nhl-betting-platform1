@@ -79,7 +79,14 @@ async function main(){
  assert.equal(accuracy.noActualPlatformSettlementClaim,true);
  const verifiedScript=await (await get(ROOT+"assets/accuracy-platform-evidence.js?smoke="+Date.now())).text();
  assert.ok(verifiedScript.includes("public_six_priority_accuracy_platform_evidence_desk_v1"));
- console.log(JSON.stringify({status:"live_public_dashboard_verified",
+ // Deployed graded-performance panels: markup, script, stylesheet and published research-only data.
+ for(const id of ["paperGradePerformance","nbaSecondaryPerformance"])assert.ok(html.includes('id="'+id+'"'),"Missing deployed performance panel: "+id);
+ assert.ok(html.includes('src="./assets/paper-grade-performance-panel.js"'),"Missing performance panel script reference");
+ const panel=await (await get(ROOT+"assets/paper-grade-performance-panel.js?smoke="+Date.now())).text();
+ assert.ok(panel.includes("nba-secondary-threshold-performance")&&panel.includes("overallExcludingDemons"),"Deployed performance panel is stale");
+ const perfRes=await get(ROOT+"data/paper-grade-performance.json?smoke="+Date.now()),perf=await perfRes.json();
+ assert.equal(perf.kind,"public_paper_grade_performance_v1");assert.equal(perf.modelApproved,false);assert.equal(perf.calibrated,false);assert.equal(perf.paidRequests,0);
+ console.log(JSON.stringify({status:"live_public_dashboard_verified",performanceUniqueForecasts:perf.deduplication?.uniqueForecasts,
   schemaVersion:data.schemaVersion,tracked:data.performance.gradedProspectivePicks,
   featured:data.featuredIndividualProps.length,props:data.props.length,
   interactiveLineupBuilderPublished:true,privateMethodologyPublished:false}));

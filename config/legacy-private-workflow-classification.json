@@ -128,7 +128,8 @@
    "scheduled": true,
    "lastRun": "2026-12-06T01:52:30Z",
    "lastConclusion": "success",
-   "category": "migrate_priority"
+   "category": "migrate_priority",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "esports-restricted-crosswalk-audit.yml",
@@ -255,7 +256,8 @@
    "scheduled": true,
    "lastRun": "2026-12-06T03:55:22Z",
    "lastConclusion": "success",
-   "category": "consolidate_or_migrate"
+   "category": "consolidate_or_migrate",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "nba-dunk-cohort-study.yml",
@@ -276,7 +278,8 @@
    "scheduled": true,
    "lastRun": "2026-12-05T22:41:49Z",
    "lastConclusion": "success",
-   "category": "migrate_priority"
+   "category": "migrate_priority",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "nba-four-season-statistical-audit.yml",
@@ -305,7 +308,8 @@
    "lastRun": "2026-11-27T05:12:50Z",
    "lastConclusion": "success",
    "category": "retire",
-   "referencedBy": "test/nba-public-schedule-corroboration.test.cjs"
+   "referencedBy": "test/nba-public-schedule-corroboration.test.cjs",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "nine-priority-research.yml",
@@ -334,35 +338,40 @@
    "scheduled": true,
    "lastRun": "2026-12-06T08:17:15Z",
    "lastConclusion": "success",
-   "category": "migrate_priority"
+   "category": "migrate_priority",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "pickfinder-committed-archive-audit.yml",
    "scheduled": false,
    "lastRun": "2026-11-26T01:56:35Z",
    "lastConclusion": "skipped",
-   "category": "externally_blocked_or_retired_provider"
+   "category": "externally_blocked_or_retired_provider",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "pickfinder-comparison-history.yml",
    "scheduled": false,
    "lastRun": "2026-11-29T03:18:47Z",
    "lastConclusion": "success",
-   "category": "externally_blocked_or_retired_provider"
+   "category": "externally_blocked_or_retired_provider",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "pickfinder-public-preview.yml",
    "scheduled": false,
    "lastRun": "2026-11-29T03:18:47Z",
    "lastConclusion": "success",
-   "category": "externally_blocked_or_retired_provider"
+   "category": "externally_blocked_or_retired_provider",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "pickfinder-private-alerts.yml",
    "scheduled": false,
    "lastRun": "2026-11-29T03:18:47Z",
    "lastConclusion": "success",
-   "category": "externally_blocked_or_retired_provider"
+   "category": "externally_blocked_or_retired_provider",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "private-advanced-component-evidence.yml",
@@ -628,7 +637,8 @@
    "scheduled": true,
    "lastRun": "2026-12-06T19:14:25Z",
    "lastConclusion": "skipped",
-   "category": "consolidate_or_migrate"
+   "category": "consolidate_or_migrate",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "private-nhl-selective-source-name-tests.yml",
@@ -782,7 +792,8 @@
    "scheduled": false,
    "lastRun": "2026-12-06T19:34:43Z",
    "lastConclusion": "skipped",
-   "category": "consolidate_or_migrate"
+   "category": "consolidate_or_migrate",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "private-source-history-connections.yml",
@@ -859,7 +870,8 @@
    "scheduled": true,
    "lastRun": "2026-12-05T23:29:08Z",
    "lastConclusion": "skipped",
-   "category": "consolidate_or_migrate"
+   "category": "consolidate_or_migrate",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "public-original-evidence-followup.yml",
@@ -901,7 +913,8 @@
    "scheduled": true,
    "lastRun": "2026-12-05T23:29:20Z",
    "lastConclusion": "skipped",
-   "category": "consolidate_or_migrate"
+   "category": "consolidate_or_migrate",
+   "activity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "publish-safe-research-progress.yml",
@@ -1428,5 +1441,10 @@
    "lastConclusion": "success",
    "category": "retired_in_this_change"
   }
- ]
+ ],
+ "inactiveReferences": {
+  "count": 13,
+  "definition": "every job that references the legacy repository or its token is gated off with if: false (owner-directed pause); reference is historical, not an active dependency",
+  "activeRemaining": 83
+ }
 }

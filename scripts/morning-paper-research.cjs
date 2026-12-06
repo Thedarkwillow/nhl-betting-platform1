@@ -417,12 +417,15 @@ async function settle(a,clock=now,{loadHistory=history}={}){
 // never fits calibration, and writes one immutable assessment per Pacific hour. Unfinished events stay pending.
 const hourOf=t=>{const p=new Date(dt(t)).toLocaleString("en-GB",{timeZone:"America/Los_Angeles",hour:"2-digit",minute:"2-digit",hour12:false}).replace(":","");return p.slice(0,2)+(Number(p.slice(2))>=30?"30":"00");};
 // Counts-only reasons a frozen row has no resolvable official final (never exposes identifiers).
+const FINALS_EVENT_ID={NFL:/^\d{4}_\d{2}_[A-Z]{2,3}_[A-Z]{2,3}$/,NHL:/^\d{4}02\d{4}$/,NBA:{test:x=>/^\d{1,10}$/.test(x)&&x.padStart(10,"0").startsWith("002")}};
 function gradeDiagnostics(f,finals,now){
  const t=dt(now),keys=new Map(),loose=new Map();
  for(const v of finals){if(v.officialFinal!==true||!(dt(v.availableAt)<=t))continue;keys.set(JSON.stringify([v.sport,v.market,v.eventId,v.playerId]),v);loose.set(JSON.stringify([v.sport,v.eventId]),true);}
- const out={rows:0,noFinalForEvent:0,eventFinalButNoPlayerMarket:0,startClockMismatch:0,timingRule:0,resolvable:0};
+ const out={rows:0,noFinalForEvent:0,eventFinalButNoPlayerMarket:0,startClockMismatch:0,timingRule:0,resolvable:0,eventIdOutsideFinalsNamespace:0};
  for(const r of f?.rows??[]){
   out.rows++;
+  // The finals archives key events by these official namespaces; a frozen row outside them can never be graded.
+  if(!(FINALS_EVENT_ID[r.sport]?.test(String(r.eventId))))out.eventIdOutsideFinalsNamespace++;
   const v=keys.get(JSON.stringify([r.sport,r.market,r.eventId,r.playerId]));
   if(!v){if(loose.has(JSON.stringify([r.sport,r.eventId])))out.eventFinalButNoPlayerMarket++;else out.noFinalForEvent++;continue;}
   if(dt(v.startAt)!==dt(r.startAt)){out.startClockMismatch++;continue;}

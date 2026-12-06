@@ -40,6 +40,23 @@ async function probe(docs,identityAt,at){
   withDirectedTeamNameMatch:docs.filter(d=>near(d).some(e=>e.teams.some(t=>t.homeAway==="home"&&alias(t,d.event.home_team))&&e.teams.some(t=>t.homeAway==="away"&&alias(t,d.event.away_team)))).length,
   withTwoIdentityProofs:docs.filter(d=>near(d).some(e=>Array.isArray(e.identityProofs)&&e.identityProofs.length>=2)).length};
 }
+// Counts-only classification of source players that no verified roster entry matches exactly. No names leave this function.
+function rosterGap(docs,events){
+ const nm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,""),tok=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N} ]/gu,"").split(/\s+/).filter(t=>t&&!["jr","sr","ii","iii","iv","v"].includes(t));
+ const out={distinctUnmatchedPlayers:0,unmatchedRows:0,sameLastNameAndInitialInRoster:0,onlyLastNameInRoster:0,noSimilarRosterEntry:0,rosterEntriesPerEventMin:null,rosterEntriesPerEventMax:null,docsWithoutIdentityEvent:0};
+ for(const d of docs){
+  const ev=events.find(e=>Math.abs(dt(e.startAt)-dt(d.event.commence_time))<=30*60000);
+  if(!ev){out.docsWithoutIdentityEvent++;continue;}
+  const roster=ev.roster??[],names=new Set(roster.map(p=>nm(p.name)));
+  out.rosterEntriesPerEventMin=Math.min(out.rosterEntriesPerEventMin??1e9,roster.length);out.rosterEntriesPerEventMax=Math.max(out.rosterEntriesPerEventMax??0,roster.length);
+  const rows=(d.rows??[]).filter(r=>r.player&&!names.has(nm(r.player))),seen=new Map();
+  for(const r of rows){const k=nm(r.player);if(!seen.has(k))seen.set(k,{n:0,t:tok(r.player)});seen.get(k).n++;}
+  for(const [,v] of seen){out.distinctUnmatchedPlayers++;out.unmatchedRows+=v.n;const last=v.t[v.t.length-1]??"",first=(v.t[0]??"")[0]??"";
+   const sameLast=roster.map(p=>tok(p.name)).filter(t=>t[t.length-1]===last||t.includes(last));
+   if(sameLast.some(t=>(t[0]??"")[0]===first))out.sameLastNameAndInitialInRoster++;else if(sameLast.length)out.onlyLastNameInRoster++;else out.noSimilarRosterEntry++;}
+ }
+ return out;
+}
 async function replaySlot(a,{date,slot,lane="odds-dfs-scheduled",later=async()=>[],original,prior,identityAt,docsFor,now=()=>new Date().toISOString()}={}){
  const m=await manifest(a,date,slot,lane);
  if(m.status!=="ok"||!m.events.length)return {date,slot,lane,status:m.status==="ok"?"no_verified_nba_events":m.status,archiveFailures:m.failures?.length??0,providerRequests:0,paidCredits:0};
@@ -51,6 +68,7 @@ async function replaySlot(a,{date,slot,lane="odds-dfs-scheduled",later=async()=>
  const a1=tally(A),b1=tally(B);
  return {date,slot,lane,status:"nba_archive_replay_verified",sourceRun:m.report.sourceRun??null,verifiedArchives:m.events.length,reportNbaEvents:m.reportNbaEvents,unarchivedByReason:m.unarchivedByReason,archiveFailures:m.failures.length,
   sourceRows:b1.sourceRows,originalClock:a1,repaired:b1,
+  rosterGap:rosterGap(m.docs,laterEvents),
   resolvedByRepair:Math.max(0,a1.identityUnmatchedRows-b1.identityUnmatchedRows),remainingIdentityUnmatched:b1.identityUnmatchedRows,
   ...(identityAt?{probe:{atCapture:await probe(m.docs,identityAt,m.events[0].observedAt),atReplay:await probe(m.docs,identityAt,cutoff)}}:{}),
   providerRequests:0,paidCredits:0,rawRowsPublished:0,prospectiveFreeze:false,modelApproved:false};
@@ -68,4 +86,4 @@ if(require.main===module)(async()=>{
   prior:(at,sport)=>{try{return load(ROOT,at,sport);}catch{return [];}}}));
  console.log(JSON.stringify({kind:"nba_odds_archive_replay_v1",date,slots:out}));
 })().catch(()=>{console.log(JSON.stringify({status:"nba_archive_replay_stopped_safely",paidCredits:0}));process.exitCode=1;});
-module.exports={replaySlot,manifest,tally};
+module.exports={replaySlot,manifest,tally,rosterGap};

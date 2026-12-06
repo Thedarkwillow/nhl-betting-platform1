@@ -29,3 +29,10 @@ test("a pending first frame resolves from a later duplicate without changing the
  const s=summarize([{...base,outcome:"pending"},{...base,asOf:"2026-12-06T17:00:00Z",outcome:"higher",actual:70}],{generatedAt:"2026-12-07T00:00:00Z"});
  a.equal(s.overall.correct,1);a.equal(s.overall.pending,0);
 });
+test("direction and confidence breakdowns separate sports and use the frozen probability",()=>{
+ const s=summarize([base,{...base,playerId:"q",sport:"NHL",probability:{higher:0.3,lower:0.7,tie:0},outcome:"lower"},
+  {...base,playerId:"r",sport:"NHL",probability:{higher:0.52,lower:0.48,tie:0},outcome:"lower"}],{generatedAt:"2026-12-07T00:00:00Z"});
+ a.equal(s.byDirection["NHL|lower"].correct,1);a.equal(s.byDirection["NHL|higher"].incorrect,1);
+ a.equal(s.byConfidence["NHL|ge_0.70"].rows,1);a.equal(s.byConfidence["NHL|lt_0.55"].rows,1);
+ a.equal(s.byMarketDirection["NFL|rushing_yards|higher"].correct,1);
+});

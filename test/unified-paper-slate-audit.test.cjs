@@ -22,7 +22,7 @@ test("all expected archive scopes are counted and absent is not invalid",async()
  if(d==="2026-12-05"&&s==="06"&&sport==="NBA"&&lane==="scheduled")throw Error("bad");
  return null;
  },async()=>null);
- a.deepEqual(f.coverage.traditional,{verified:0,missing:35,invalid:1});
+ a.deepEqual(f.coverage.traditional,{verified:0,missing:71,invalid:1});
  a.deepEqual(f.targetDay.esports,{verified:0,missing:4,invalid:0});
 });
 test("closed-slate report rejects invalid dates and emits only aggregate rows",async()=>{

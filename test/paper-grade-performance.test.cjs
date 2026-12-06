@@ -36,3 +36,9 @@ test("direction and confidence breakdowns separate sports and use the frozen pro
  a.equal(s.byConfidence["NHL|ge_0.70"].rows,1);a.equal(s.byConfidence["NHL|lt_0.55"].rows,1);
  a.equal(s.byMarketDirection["NFL|rushing_yards|higher"].correct,1);
 });
+test("overall hit rate is also reported excluding Demons",()=>{
+ const rows=[base,{...base,playerId:"b",tier:"goblin",outcome:"lower"},{...base,playerId:"c",tier:"demon",outcome:"lower"},{...base,playerId:"d",tier:"demon",outcome:"lower"}];
+ const s=summarize(rows,{generatedAt:"2026-12-07T00:00:00Z"});
+ a.equal(s.overall.rows,4);a.equal(s.overallExcludingDemons.rows,2);
+ a.equal(s.overallExcludingDemons.hitRate,0.5);a.equal(s.byTier.demon.rows,2);
+});

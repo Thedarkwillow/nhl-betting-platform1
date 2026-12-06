@@ -22,7 +22,7 @@
  function viewModel(d){
   if(d?.kind!==KIND||d.modelApproved!==false||d.originalPlatformVerified!==false||d.calibrated!==false||!d.overall||!d.deduplication)
    return {available:false,message:"Verified graded performance is not available."};
-  return {available:true,generatedAt:d.generatedAt,overall:cell(d.overall),dedup:d.deduplication,
+  return {available:true,generatedAt:d.generatedAt,overall:cell(d.overall),noDemons:d.overallExcludingDemons?cell(d.overallExcludingDemons):null,dedup:d.deduplication,
    sections:[["Sport",group(d.bySport)],["Platform",group(d.byPlatform)],["Tier",group(d.byTier)],["Market",group(d.byMarket)],["Direction",group(d.byDirection)],["Confidence",group(d.byConfidence)],["Model",group(d.byModel)]]
     .filter(([,rows])=>rows.length),
    note:"Direction is the larger frozen Higher/Lower probability when that side is offered. These are research diagnostics from immutable pregame forecasts, deduplicated across capture slots; they are not platform settlements, not calibrated probabilities, and not recommendations."};
@@ -36,6 +36,7 @@
   if(!m.available)return '<p class="minor">'+esc(m.message)+'</p>';
   const o=m.overall;
   let out='<p class="pgp-head"><strong>'+n(m.dedup.uniqueForecasts)+'</strong> unique forecasts · '+n(o.correct)+' correct · '+n(o.incorrect)+' incorrect · '+n(o.push)+' push · '+n(o.void)+' void · '+n(o.pending)+' pending · hit rate '+pct(o.hitRate)+' (Brier '+num(o.brier)+')</p>';
+  if(m.noDemons)out+='<p class="pgp-head">Excluding Demons: '+n(m.noDemons.correct)+' correct · '+n(m.noDemons.incorrect)+' incorrect · hit rate '+pct(m.noDemons.hitRate)+'</p>';
   out+='<p class="minor">Updated '+esc(m.generatedAt)+'. '+esc(m.note)+'</p>';
   for(const [title,rows] of m.sections)
    out+='<details class="pgp-sec"'+(title==="Sport"||title==="Tier"?' open':'')+'><summary>By '+esc(title)+'</summary><div class="pgp-scroll"><table class="pgp-table"><thead><tr><th scope="col">'+esc(title)+'</th><th>Correct</th><th>Incorrect</th><th>Push</th><th>Void</th><th>Pending</th><th>Hit rate</th><th>Brier</th><th>Baselines</th></tr></thead><tbody>'+rows.map(rowHtml).join("")+'</tbody></table></div></details>';

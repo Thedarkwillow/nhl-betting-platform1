@@ -19,3 +19,9 @@ test("labels are escaped and the page wires the panel, stylesheet and a mobile v
  a.match(index,/id="paperGradePerformance"/);a.match(index,/paper-grade-performance-panel\.js/);a.match(index,/paper-grade-performance-panel\.css/);a.match(index,/name="viewport"/);
  a.match(fs.readFileSync(__dirname+"/../assets/paper-grade-performance-panel.css","utf8"),/max-width:640px/);
 });
+test("panel shows the hit rate excluding Demons when published",()=>{
+ const p=require("../assets/paper-grade-performance-panel.js");
+ const cellv={rows:2,correct:1,incorrect:1,push:0,void:0,pending:0,noDirection:0,hitRate:0.5,brier:0.25,pairedBaseline:{}};
+ const h=p.html(p.viewModel({kind:"public_paper_grade_performance_v1",modelApproved:false,originalPlatformVerified:false,calibrated:false,generatedAt:"2026-12-07T00:00:00Z",deduplication:{uniqueForecasts:2},overall:cellv,overallExcludingDemons:cellv,bySport:{},byPlatform:{},byTier:{},byMarket:{},byDirection:{},byConfidence:{},byModel:{}}));
+ if(!/Excluding Demons/.test(h))throw Error("missing excluding-demons line");
+});

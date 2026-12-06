@@ -66,18 +66,18 @@ function summarize(grades,{generatedAt,sources=null}={}){
   kept.set(k,resolved(first)||!resolved(second)?first:{...first,outcome:second.outcome,actual:second.actual,officialFinalAt:second.officialFinalAt});
  }
  for(const k of conflicts)kept.delete(k);
- const dims={overall:()=>"all",bySport:r=>r.sport,byPlatform:r=>r.platform,byMarket:r=>r.sport+"|"+r.market,byTier:r=>r.tier??"unclassified",
+ const dims={overall:()=>"all",overallExcludingDemons:r=>r.tier==="demon"?null:"all",bySport:r=>r.sport,byPlatform:r=>r.platform,byMarket:r=>r.sport+"|"+r.market,byTier:r=>r.tier??"unclassified",
   byModel:r=>r.model??"unknown",byDirection:r=>r.sport+"|"+(sideOf(r.probability,r.sides)??"none"),byMarketDirection:r=>r.sport+"|"+r.market+"|"+(sideOf(r.probability,r.sides)??"none"),byConfidence:r=>r.sport+"|"+confidenceBin(r),bySportPlatformTier:r=>[r.sport,r.platform,r.tier??"unclassified"].join("|")};
  const cells={};
  for(const d of Object.keys(dims))cells[d]=new Map();
  for(const r of kept.values())for(const [d,f] of Object.entries(dims)){
-  const key=f(r),m=cells[d],c=m.get(key)??emptyCell();add(c,r);m.set(key,c);
+  const key=f(r);if(key===null)continue;const m=cells[d],c=m.get(key)??emptyCell();add(c,r);m.set(key,c);
  }
  const result={kind:KIND,generatedAt,paidRequests:0,modelApproved:false,originalPlatformVerified:false,researchOnly:true,calibrated:false,privateRepoUsed:false,
   rows:[],deduplication:{inputRows:input,uniqueForecasts:kept.size,conflictingDuplicatesExcluded:conflicts.size,key:"platform,sport,market,period,event,player,line,tier; earliest original frame kept"},
   directionBasis:"larger frozen Higher/Lower probability when offered; derived diagnostic, not a user selection or an operator settlement",sources};
  for(const [d,m] of Object.entries(cells))
-  result[d]=d==="overall"?finish(m.get("all")??emptyCell()):Object.fromEntries([...m].sort(([a],[b])=>a<b?-1:1).map(([k,c])=>[k,finish(c)]));
+  result[d]=d==="overall"||d==="overallExcludingDemons"?finish(m.get("all")??emptyCell()):Object.fromEntries([...m].sort(([a],[b])=>a<b?-1:1).map(([k,c])=>[k,finish(c)]));
  return result;
 }
 function validatePublic(x,at){

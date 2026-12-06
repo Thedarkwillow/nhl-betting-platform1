@@ -1,0 +1,595 @@
+{
+ "kind": "nfl_position_defense_evaluation_v1",
+ "retrospectiveOnly": true,
+ "prospectiveProjectionsRecorded": 0,
+ "productionPromoted": false,
+ "caveats": [
+  "Defense factor is the opponent's allowed position total relative to the league; it is not adjusted for opposing offense strength, so part of any effect may be offense quality.",
+  "Conditional on appearing with a prior-mean workload floor; players absent from a game are not scored.",
+  "Retrospective evidence is not prospective performance; no model is promoted."
+ ],
+ "provenance": {
+  "statFilesVerified": 20,
+  "statDigestMismatch": 0,
+  "statFilesUsed": 20,
+  "positionFilesUsed": 9,
+  "positionDigestMismatch": 0,
+  "positionSeasons": [
+   2023,
+   2024,
+   2025,
+   2026
+  ],
+  "playerGamesLoaded": 84883,
+  "playerGamesWithoutPosition": 65398,
+  "license": "CC BY 4.0 (nflverse)",
+  "note": "latest snapshot per player-game; weekly position role from nflverse roster archive"
+ },
+ "markets": {
+  "rushing_yards": {
+   "market": "rushing_yards",
+   "cold": 712,
+   "noDefense": 0,
+   "scoredRows": 3238,
+   "status": "evaluated",
+   "split": {
+    "trainEnd": "2025-10-14",
+    "validationEnd": "2026-01-05",
+    "developmentRows": 2593
+   },
+   "selectedByDevelopmentMae": "DVP_32",
+   "developmentMae": {
+    "DVP_4": 24.7435,
+    "DVP_8": 24.6787,
+    "DVP_16": 24.6283,
+    "DVP_32": 24.6072
+   },
+   "holdout": {
+    "rows": 645,
+    "players": 90,
+    "dates": 52,
+    "from": "2026-01-05",
+    "baseline": {
+     "n": 645,
+     "mae": 25.7278,
+     "rmse": 33.1993,
+     "bias": 0.9601
+    },
+    "selected": {
+     "n": 645,
+     "mae": 25.6569,
+     "rmse": 33.0264,
+     "bias": 1.3746
+    },
+    "usedDefenseShare": 1,
+    "byPosition": {
+     "RB": {
+      "BASE": {
+       "n": 645,
+       "mae": 25.7278,
+       "rmse": 33.1993,
+       "bias": 0.9601
+      },
+      "DVP_32": {
+       "n": 645,
+       "mae": 25.6569,
+       "rmse": 33.0264,
+       "bias": 1.3746
+      },
+      "rows": 645
+     }
+    }
+   },
+   "selectedMinusBaselineMae": {
+    "meanMaeDifference": -0.071,
+    "ci95": [
+     -0.2642,
+     0.1263
+    ],
+    "alpha": 0.05,
+    "players": 90,
+    "rows": 645,
+    "clusteredBy": "player"
+   },
+   "multiplicityAdjusted": {
+    "familySize": 6,
+    "alpha": 0.008333333333333333,
+    "ci": [
+     -0.3258,
+     0.1769
+    ],
+    "excludesZero": false,
+    "note": "Bonferroni over the pre-declared market family; an unadjusted win that fails this is not a finding"
+   },
+   "relativeMaeChange": -0.0028,
+   "verdict": "DvP adjustment is not distinguishable from the history-only baseline on the holdout (95% CI includes zero)",
+   "claim": "retrospective chronological evidence only; no model promoted"
+  },
+  "carries": {
+   "market": "carries",
+   "cold": 768,
+   "noDefense": 0,
+   "scoredRows": 3182,
+   "status": "evaluated",
+   "split": {
+    "trainEnd": "2025-10-14",
+    "validationEnd": "2026-01-05",
+    "developmentRows": 2543
+   },
+   "selectedByDevelopmentMae": "DVP_32",
+   "developmentMae": {
+    "DVP_4": 4.2748,
+    "DVP_8": 4.262,
+    "DVP_16": 4.2513,
+    "DVP_32": 4.2466
+   },
+   "holdout": {
+    "rows": 639,
+    "players": 89,
+    "dates": 52,
+    "from": "2026-01-05",
+    "baseline": {
+     "n": 639,
+     "mae": 4.506,
+     "rmse": 5.7786,
+     "bias": -0.0773
+    },
+    "selected": {
+     "n": 639,
+     "mae": 4.5085,
+     "rmse": 5.7419,
+     "bias": -0.0009
+    },
+    "usedDefenseShare": 1,
+    "byPosition": {
+     "RB": {
+      "BASE": {
+       "n": 639,
+       "mae": 4.506,
+       "rmse": 5.7786,
+       "bias": -0.0773
+      },
+      "DVP_32": {
+       "n": 639,
+       "mae": 4.5085,
+       "rmse": 5.7419,
+       "bias": -0.0009
+      },
+      "rows": 639
+     }
+    }
+   },
+   "selectedMinusBaselineMae": {
+    "meanMaeDifference": 0.0024,
+    "ci95": [
+     -0.0277,
+     0.0335
+    ],
+    "alpha": 0.05,
+    "players": 89,
+    "rows": 639,
+    "clusteredBy": "player"
+   },
+   "multiplicityAdjusted": {
+    "familySize": 6,
+    "alpha": 0.008333333333333333,
+    "ci": [
+     -0.039,
+     0.0415
+    ],
+    "excludesZero": false,
+    "note": "Bonferroni over the pre-declared market family; an unadjusted win that fails this is not a finding"
+   },
+   "relativeMaeChange": 0.0006,
+   "verdict": "DvP adjustment is not distinguishable from the history-only baseline on the holdout (95% CI includes zero)",
+   "claim": "retrospective chronological evidence only; no model promoted"
+  },
+  "receiving_yards": {
+   "market": "receiving_yards",
+   "cold": 4134,
+   "noDefense": 0,
+   "scoredRows": 9281,
+   "status": "evaluated",
+   "split": {
+    "trainEnd": "2025-10-14",
+    "validationEnd": "2026-01-05",
+    "developmentRows": 7444
+   },
+   "selectedByDevelopmentMae": "DVP_32",
+   "developmentMae": {
+    "DVP_4": 22.663,
+    "DVP_8": 22.612,
+    "DVP_16": 22.5751,
+    "DVP_32": 22.5586
+   },
+   "holdout": {
+    "rows": 1837,
+    "players": 269,
+    "dates": 52,
+    "from": "2026-01-05",
+    "baseline": {
+     "n": 1837,
+     "mae": 22.8262,
+     "rmse": 30.1014,
+     "bias": 0.7496
+    },
+    "selected": {
+     "n": 1837,
+     "mae": 22.7087,
+     "rmse": 29.9935,
+     "bias": 0.4489
+    },
+    "usedDefenseShare": 1,
+    "byPosition": {
+     "WR": {
+      "BASE": {
+       "n": 1077,
+       "mae": 25.3686,
+       "rmse": 33.2318,
+       "bias": -0.6003
+      },
+      "DVP_32": {
+       "n": 1077,
+       "mae": 25.1678,
+       "rmse": 33.0787,
+       "bias": -1.2663
+      },
+      "rows": 1077
+     },
+     "TE": {
+      "BASE": {
+       "n": 500,
+       "mae": 19.7188,
+       "rmse": 25.4205,
+       "bias": 3.3885
+      },
+      "DVP_32": {
+       "n": 500,
+       "mae": 19.7351,
+       "rmse": 25.3518,
+       "bias": 3.853
+      },
+      "rows": 500
+     },
+     "RB": {
+      "BASE": {
+       "n": 260,
+       "mae": 18.2709,
+       "rmse": 24.1791,
+       "bias": 1.2663
+      },
+      "DVP_32": {
+       "n": 260,
+       "mae": 18.2411,
+       "rmse": 24.2397,
+       "bias": 1.0078
+      },
+      "rows": 260
+     }
+    }
+   },
+   "selectedMinusBaselineMae": {
+    "meanMaeDifference": -0.1175,
+    "ci95": [
+     -0.222,
+     -0.0107
+    ],
+    "alpha": 0.05,
+    "players": 269,
+    "rows": 1837,
+    "clusteredBy": "player"
+   },
+   "multiplicityAdjusted": {
+    "familySize": 6,
+    "alpha": 0.008333333333333333,
+    "ci": [
+     -0.251,
+     0.0401
+    ],
+    "excludesZero": false,
+    "note": "Bonferroni over the pre-declared market family; an unadjusted win that fails this is not a finding"
+   },
+   "relativeMaeChange": -0.0051,
+   "verdict": "nominal improvement does NOT survive the multiplicity adjustment across the market family; not a finding",
+   "claim": "retrospective chronological evidence only; no model promoted"
+  },
+  "receptions": {
+   "market": "receptions",
+   "cold": 3614,
+   "noDefense": 0,
+   "scoredRows": 9801,
+   "status": "evaluated",
+   "split": {
+    "trainEnd": "2025-10-14",
+    "validationEnd": "2026-01-05",
+    "developmentRows": 7877
+   },
+   "selectedByDevelopmentMae": "DVP_32",
+   "developmentMae": {
+    "DVP_4": 1.6166,
+    "DVP_8": 1.6112,
+    "DVP_16": 1.6069,
+    "DVP_32": 1.605
+   },
+   "holdout": {
+    "rows": 1924,
+    "players": 279,
+    "dates": 52,
+    "from": "2026-01-05",
+    "baseline": {
+     "n": 1924,
+     "mae": 1.5953,
+     "rmse": 2.0536,
+     "bias": 0.0983
+    },
+    "selected": {
+     "n": 1924,
+     "mae": 1.5936,
+     "rmse": 2.0516,
+     "bias": 0.0672
+    },
+    "usedDefenseShare": 1,
+    "byPosition": {
+     "TE": {
+      "BASE": {
+       "n": 542,
+       "mae": 1.4974,
+       "rmse": 1.9293,
+       "bias": 0.2395
+      },
+      "DVP_32": {
+       "n": 542,
+       "mae": 1.516,
+       "rmse": 1.9415,
+       "bias": 0.2835
+      },
+      "rows": 542
+     },
+     "WR": {
+      "BASE": {
+       "n": 959,
+       "mae": 1.6675,
+       "rmse": 2.1498,
+       "bias": 0.0289
+      },
+      "DVP_32": {
+       "n": 959,
+       "mae": 1.6562,
+       "rmse": 2.143,
+       "bias": -0.0474
+      },
+      "rows": 959
+     },
+     "RB": {
+      "BASE": {
+       "n": 423,
+       "mae": 1.5571,
+       "rmse": 1.9838,
+       "bias": 0.0749
+      },
+      "DVP_32": {
+       "n": 423,
+       "mae": 1.5512,
+       "rmse": 1.9758,
+       "bias": 0.0499
+      },
+      "rows": 423
+     }
+    }
+   },
+   "selectedMinusBaselineMae": {
+    "meanMaeDifference": -0.0017,
+    "ci95": [
+     -0.0087,
+     0.0055
+    ],
+    "alpha": 0.05,
+    "players": 279,
+    "rows": 1924,
+    "clusteredBy": "player"
+   },
+   "multiplicityAdjusted": {
+    "familySize": 6,
+    "alpha": 0.008333333333333333,
+    "ci": [
+     -0.0113,
+     0.0081
+    ],
+    "excludesZero": false,
+    "note": "Bonferroni over the pre-declared market family; an unadjusted win that fails this is not a finding"
+   },
+   "relativeMaeChange": -0.0011,
+   "verdict": "DvP adjustment is not distinguishable from the history-only baseline on the holdout (95% CI includes zero)",
+   "claim": "retrospective chronological evidence only; no model promoted"
+  },
+  "targets": {
+   "market": "targets",
+   "cold": 4479,
+   "noDefense": 0,
+   "scoredRows": 8936,
+   "status": "evaluated",
+   "split": {
+    "trainEnd": "2025-10-14",
+    "validationEnd": "2026-01-05",
+    "developmentRows": 7158
+   },
+   "selectedByDevelopmentMae": "DVP_32",
+   "developmentMae": {
+    "DVP_4": 2.126,
+    "DVP_8": 2.1198,
+    "DVP_16": 2.1147,
+    "DVP_32": 2.1129
+   },
+   "holdout": {
+    "rows": 1778,
+    "players": 248,
+    "dates": 52,
+    "from": "2026-01-05",
+    "baseline": {
+     "n": 1778,
+     "mae": 2.1314,
+     "rmse": 2.713,
+     "bias": 0.119
+    },
+    "selected": {
+     "n": 1778,
+     "mae": 2.128,
+     "rmse": 2.7138,
+     "bias": 0.0795
+    },
+    "usedDefenseShare": 1,
+    "byPosition": {
+     "TE": {
+      "BASE": {
+       "n": 465,
+       "mae": 1.9273,
+       "rmse": 2.4392,
+       "bias": 0.255
+      },
+      "DVP_32": {
+       "n": 465,
+       "mae": 1.9551,
+       "rmse": 2.4632,
+       "bias": 0.3232
+      },
+      "rows": 465
+     },
+     "WR": {
+      "BASE": {
+       "n": 1000,
+       "mae": 2.2804,
+       "rmse": 2.9054,
+       "bias": 0.034
+      },
+      "DVP_32": {
+       "n": 1000,
+       "mae": 2.2685,
+       "rmse": 2.9029,
+       "bias": -0.0552
+      },
+      "rows": 1000
+     },
+     "RB": {
+      "BASE": {
+       "n": 313,
+       "mae": 1.959,
+       "rmse": 2.4501,
+       "bias": 0.1884
+      },
+      "DVP_32": {
+       "n": 313,
+       "mae": 1.9359,
+       "rmse": 2.4292,
+       "bias": 0.1477
+      },
+      "rows": 313
+     }
+    }
+   },
+   "selectedMinusBaselineMae": {
+    "meanMaeDifference": -0.0034,
+    "ci95": [
+     -0.0136,
+     0.007
+    ],
+    "alpha": 0.05,
+    "players": 248,
+    "rows": 1778,
+    "clusteredBy": "player"
+   },
+   "multiplicityAdjusted": {
+    "familySize": 6,
+    "alpha": 0.008333333333333333,
+    "ci": [
+     -0.0163,
+     0.0106
+    ],
+    "excludesZero": false,
+    "note": "Bonferroni over the pre-declared market family; an unadjusted win that fails this is not a finding"
+   },
+   "relativeMaeChange": -0.0016,
+   "verdict": "DvP adjustment is not distinguishable from the history-only baseline on the holdout (95% CI includes zero)",
+   "claim": "retrospective chronological evidence only; no model promoted"
+  },
+  "passing_yards": {
+   "market": "passing_yards",
+   "cold": 129,
+   "noDefense": 0,
+   "scoredRows": 1760,
+   "status": "evaluated",
+   "split": {
+    "trainEnd": "2025-10-19",
+    "validationEnd": "2026-09-10",
+    "developmentRows": 1385
+   },
+   "selectedByDevelopmentMae": "DVP_16",
+   "developmentMae": {
+    "DVP_4": 68.2841,
+    "DVP_8": 68.1407,
+    "DVP_16": 68.0422,
+    "DVP_32": 68.0606
+   },
+   "holdout": {
+    "rows": 375,
+    "players": 54,
+    "dates": 51,
+    "from": "2026-09-10",
+    "baseline": {
+     "n": 375,
+     "mae": 68.8788,
+     "rmse": 85.5375,
+     "bias": 4.5761
+    },
+    "selected": {
+     "n": 375,
+     "mae": 69.3657,
+     "rmse": 85.2063,
+     "bias": 2.263
+    },
+    "usedDefenseShare": 1,
+    "byPosition": {
+     "QB": {
+      "BASE": {
+       "n": 375,
+       "mae": 68.8788,
+       "rmse": 85.5375,
+       "bias": 4.5761
+      },
+      "DVP_16": {
+       "n": 375,
+       "mae": 69.3657,
+       "rmse": 85.2063,
+       "bias": 2.263
+      },
+      "rows": 375
+     }
+    }
+   },
+   "selectedMinusBaselineMae": {
+    "meanMaeDifference": 0.4869,
+    "ci95": [
+     -0.5589,
+     1.6476
+    ],
+    "alpha": 0.05,
+    "players": 54,
+    "rows": 375,
+    "clusteredBy": "player"
+   },
+   "multiplicityAdjusted": {
+    "familySize": 6,
+    "alpha": 0.008333333333333333,
+    "ci": [
+     -0.8932,
+     2.0585
+    ],
+    "excludesZero": false,
+    "note": "Bonferroni over the pre-declared market family; an unadjusted win that fails this is not a finding"
+   },
+   "relativeMaeChange": 0.0071,
+   "verdict": "DvP adjustment is not distinguishable from the history-only baseline on the holdout (95% CI includes zero)",
+   "claim": "retrospective chronological evidence only; no model promoted"
+  }
+ },
+ "inputsFingerprint": "8cf1035c4a517722593a10ea752c15d082bc8e0c11016f8dced16b0fdf0c3251"
+}

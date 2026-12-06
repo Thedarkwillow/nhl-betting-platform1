@@ -96,4 +96,4 @@ if(require.main===module){
  for(const [s,x] of Object.entries(report.sports)){const r=x.result;console.log(s,x.workload,"rows",x.rowsLoaded,r.status,"|",x.conclusion.statement);
   const b=x.robustness.summary;console.log("   90-day window:",b.status==="evaluated"?"L5-L20 MAE "+b.L5MinusL20Mae+" CI "+JSON.stringify(b.ci95)+" | L5 "+b.L5.mae+" L20 "+b.L20.mae+" (n="+b.holdoutRows+")":b.reasons.join("; "));}
 }
-module.exports={run,nba,nhl,nfl,conclude};
+module.exports={run,nba,nhl,nfl,conclude,list,readVerified,provenance,sha};

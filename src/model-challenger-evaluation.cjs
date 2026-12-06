@@ -1,0 +1,198 @@
+"use strict";
+// Chronological challenger evaluation over decided, immutable paper forecasts.
+// Every challenger is recomputed from official finals that were available before the forecast's own freeze clock,
+// so no row sees its own result or anything published after it was frozen. Hyperparameters are fitted only on the
+// earliest slates; the latest slates are an untouched holdout. Counts and aggregate metrics only; nothing is promoted.
+const KIND="public_model_challenger_evaluation_v1";
+const dt=x=>typeof x==="string"?Date.parse(x):NaN;
+const finite=x=>typeof x==="number"&&Number.isFinite(x);
+const clamp=p=>Math.min(1-1e-4,Math.max(1e-4,p));
+const HALF_LIFE=8;
+const dedupeKey=r=>JSON.stringify([r.platform,r.sport,r.market,r.period,r.eventId,r.playerId,r.line,r.tier]);
+function slateOf(asOf){
+ const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(asOf)).map(x=>[x.type,x.value]));
+ return p.year+"-"+p.month+"-"+p.day;
+}
+const normHigher=p=>p&&finite(p.higher)&&finite(p.lower)&&p.higher+p.lower>0?p.higher/(p.higher+p.lower):null;
+// --- distributions -------------------------------------------------------------------------------------------
+function lgamma(x){
+ const g=[676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+ if(x<0.5)return Math.log(Math.PI/Math.abs(Math.sin(Math.PI*x)))-lgamma(1-x);
+ x-=1;let a=0.99999999999980993;const t=x+7.5;
+ for(let i=0;i<8;i++)a+=g[i]/(x+i+1);
+ return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);
+}
+function countPmf(k,mu,v){
+ if(k<0)return 0;
+ if(!(v>mu*1.05))return Math.exp(k*Math.log(mu)-mu-lgamma(k+1));
+ const r=mu*mu/(v-mu),p=r/(r+mu);
+ return Math.exp(lgamma(k+r)-lgamma(r)-lgamma(k+1)+r*Math.log(p)+k*Math.log(1-p));
+}
+function erf(x){const s=Math.sign(x);x=Math.abs(x);const t=1/(1+0.3275911*x);
+ return s*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x));}
+const phi=z=>0.5*(1+erf(z/Math.SQRT2));
+// P(X>line) and P(X<line) for an integer-valued statistic; an integer line can push.
+function sides(mu,v,line){
+ if(!(mu>=0)||!finite(v))return null;
+ let above,below;
+ if(mu>15||mu<0){
+  const sd=Math.sqrt(Math.max(v,1));
+  above=1-phi((Math.floor(line)+0.5-mu)/sd);below=phi((Math.ceil(line)-0.5-mu)/sd);
+ }else{
+  let cdfBelow=0;for(let k=0;k<Math.ceil(line);k++)cdfBelow+=countPmf(k,Math.max(mu,0.01),v);
+  const at=Number.isInteger(line)?countPmf(line,Math.max(mu,0.01),v):0;
+  below=cdfBelow;above=Math.max(0,1-cdfBelow-at);
+ }
+ return above+below>0?above/(above+below):null;
+}
+function weightedMoments(values,weights){
+ let w=0,m=0;for(let i=0;i<values.length;i++){w+=weights[i];m+=weights[i]*values[i];}
+ if(!(w>0))return null;m/=w;
+ let v=0;for(let i=0;i<values.length;i++)v+=weights[i]*(values[i]-m)**2;
+ return {mean:m,var:v/w*(values.length/Math.max(values.length-1,1)),w};
+}
+const decay=n=>Array.from({length:n},(_,i)=>2**(-i/HALF_LIFE));
+// --- context built strictly from finals available before the freeze -------------------------------------------
+function indexHistory(finals){
+ const byPlayer=new Map(),byMarket=new Map();
+ for(const v of finals){
+  if(v.officialFinal!==true||!Number.isSafeInteger(v.value))continue;
+  const k=JSON.stringify([v.sport,v.market,v.playerId]);(byPlayer.get(k)??byPlayer.set(k,[]).get(k)).push(v);
+  const m=JSON.stringify([v.sport,v.market]);(byMarket.get(m)??byMarket.set(m,[]).get(m)).push(v);
+ }
+ for(const a of byPlayer.values())a.sort((x,y)=>dt(y.startAt)-dt(x.startAt));
+ for(const a of byMarket.values())a.sort((x,y)=>dt(x.availableAt)-dt(y.availableAt));
+ return {byPlayer,byMarket};
+}
+function priorGames(idx,r){
+ const t=dt(r.asOf),all=idx.byPlayer.get(JSON.stringify([r.sport,r.market,r.playerId]))??[],seen=new Set(),out=[];
+ for(const v of all){if(v.eventId===r.eventId||!(dt(v.availableAt)<=t)||!(dt(v.startAt)<t)||seen.has(v.eventId))continue;seen.add(v.eventId);out.push(v);if(out.length>=20)break;}
+ return out;
+}
+// Opponent allowance relative to the market average over the prior 120 days, shrunk toward 1 by 40 pseudo-rows.
+function opponentFactor(idx,r){
+ if(typeof r.opponent!=="string"||!r.opponent)return {factor:1,rows:0};
+ const t=dt(r.asOf),from=t-120*86400000,rows=idx.byMarket.get(JSON.stringify([r.sport,r.market]))??[];
+ let S=0,N=0,So=0,No=0;
+ for(const v of rows){const a=dt(v.availableAt);if(a>t)break;if(dt(v.startAt)<from)continue;S+=v.value;N++;if(v.opponent===r.opponent){So+=v.value;No++;}}
+ if(N<50||!(S>0))return {factor:1,rows:No};
+ const mean=S/N,K=40;
+ return {factor:Math.min(1.5,Math.max(0.67,(So+K*mean)/((No+K)*mean))),rows:No};
+}
+function challengers(r,idx){
+ const h=priorGames(idx,r);
+ const out={champion:normHigher(r.probability),historicalFrequency:normHigher(r.baseline),priorGames:h.length,opponentRows:0,workloadRows:0};
+ if(h.length<7)return out;
+ const vals=h.map(x=>x.value),w=decay(h.length);
+ const season=weightedMoments(vals,w);
+ out.distribution=sides(season.mean,season.var,r.line);
+ const recent=weightedMoments(vals.slice(0,5),Array(Math.min(5,vals.length)).fill(1));
+ // Recent form moves the mean only; dispersion comes from the longer sample.
+ out.recentForm=sides(recent.mean,season.var*(recent.mean/Math.max(season.mean,1e-6)||1),r.line);
+ const o=opponentFactor(idx,r);out.opponentRows=o.rows;
+ out.matchupAdjusted=sides(season.mean*o.factor,season.var*o.factor,r.line);
+ const wk=h.filter(x=>x.workload&&finite(x.workload.value)&&x.workload.value>0);
+ if(wk.length>=5){
+  out.workloadRows=wk.length;
+  const rate=weightedMoments(wk.map(x=>x.value/x.workload.value),decay(wk.length)).mean;
+  const load=weightedMoments(wk.slice(0,5).map(x=>x.workload.value),Array(Math.min(5,wk.length)).fill(1)).mean;
+  const mu=rate*load;
+  out.workloadAdjusted=sides(mu,season.var*(mu/Math.max(season.mean,1e-6)||1),r.line);
+ }
+ return out;
+}
+// --- metrics --------------------------------------------------------------------------------------------------
+function metrics(pairs){
+ const n=pairs.length;if(!n)return {n:0};
+ let hit=0,brier=0,ll=0;
+ const bins=[[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]];
+ for(const {p,y} of pairs){
+  const q=clamp(p);hit+=(q>0.5)===(y===1)?1:0;brier+=(q-y)**2;ll-=y*Math.log(q)+(1-y)*Math.log(1-q);
+  const c=Math.max(q,1-q),b=c<0.55?0:c<0.6?1:c<0.65?2:c<0.7?3:4,yc=(q>=0.5?y:1-y);
+  bins[b][0]++;bins[b][1]+=c;bins[b][2]+=yc;
+ }
+ const calibration=bins.map((b,i)=>({bin:["0.50-0.55","0.55-0.60","0.60-0.65","0.65-0.70","0.70+"][i],n:b[0],
+  meanConfidence:b[0]?b[1]/b[0]:null,observed:b[0]?b[2]/b[0]:null}));
+ const ece=calibration.reduce((s,b)=>s+(b.n?b.n*Math.abs(b.meanConfidence-b.observed):0),0)/n;
+ const se=Math.sqrt((hit/n)*(1-hit/n)/n);
+ return {n,hitRate:hit/n,hitRate95:[Math.max(0,hit/n-1.96*se),Math.min(1,hit/n+1.96*se)],brier:brier/n,logLoss:ll/n,ece,calibration};
+}
+// Seeded paired bootstrap over slates (clusters) of the Brier difference challenger minus champion.
+function pairedBootstrap(rows,model,seed=20261206,reps=1000){
+ const by=new Map();
+ for(const r of rows){if(!finite(r.c[model])||!finite(r.c.champion))continue;const s=by.get(r.slate)??by.set(r.slate,[]).get(r.slate);
+  s.push((clamp(r.c[model])-r.y)**2-(clamp(r.c.champion)-r.y)**2);}
+ const slates=[...by.values()];if(slates.length<2)return null;
+ let x=seed>>>0;const rnd=()=>{x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296;};
+ const total=a=>a.reduce((s,v)=>s+v,0),n=slates.reduce((s,a)=>s+a.length,0),point=total(slates.map(total))/n,draws=[];
+ for(let i=0;i<reps;i++){let s=0,m=0;for(let j=0;j<slates.length;j++){const a=slates[Math.floor(rnd()*slates.length)];s+=total(a);m+=a.length;}draws.push(s/m);}
+ draws.sort((a,b)=>a-b);
+ return {slates:slates.length,rows:n,brierDifference:point,ci95:[draws[Math.floor(0.025*reps)],draws[Math.floor(0.975*reps)]]};
+}
+const MODELS=["champion","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","workloadAdjusted","championShrunk","distributionShrunk"];
+function fitShrink(rows,model){
+ let best={lambda:1,brier:Infinity};
+ for(let l=0;l<=1.0001;l+=0.05){
+  let s=0,n=0;for(const r of rows){const p=r.c[model];if(!finite(p))continue;s+=(clamp(0.5+l*(p-0.5))-r.y)**2;n++;}
+  if(n&&s/n<best.brier-1e-12)best={lambda:Math.round(l*100)/100,brier:s/n,n};
+ }
+ return best;
+}
+function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300}={}){
+ const kept=new Map();
+ for(const r of grades){
+  if(!r||!["higher","lower"].includes(r.outcome)||typeof r.asOf!=="string"||!(dt(r.asOf)<dt(r.startAt))||!finite(r.line)||r.tier!=="standard")continue;
+  const k=dedupeKey(r),old=kept.get(k);if(!old||dt(r.asOf)<dt(old.asOf))kept.set(k,r);
+ }
+ const idx=indexHistory(finals);
+ const rows=[...kept.values()].map(r=>({sport:r.sport,market:r.market,platform:r.platform,slate:slateOf(r.asOf),t:dt(r.asOf),y:r.outcome==="higher"?1:0,
+  c:{...challengers(r,idx),alwaysHigher:0.75,alwaysLower:0.25}})).filter(r=>finite(r.c.champion)).sort((a,b)=>a.t-b.t);
+ const slates=[...new Set(rows.map(r=>r.slate))].sort();
+ const cut=slates[Math.max(1,Math.floor(slates.length*(1-holdoutShare)))]??null;
+ const train=rows.filter(r=>cut!==null&&r.slate<cut),holdout=rows.filter(r=>cut!==null&&r.slate>=cut);
+ // Hyperparameters fitted per sport on training slates only.
+ const fitted={};
+ for(const sport of [...new Set(rows.map(r=>r.sport))]){
+  const tr=train.filter(r=>r.sport===sport);
+  fitted[sport]={champion:fitShrink(tr,"champion"),distribution:fitShrink(tr,"distribution")};
+ }
+ for(const r of rows){
+  const f=fitted[r.sport];
+  r.c.championShrunk=0.5+f.champion.lambda*(r.c.champion-0.5);
+  if(finite(r.c.distribution))r.c.distributionShrunk=0.5+f.distribution.lambda*(r.c.distribution-0.5);
+ }
+ const report=(set,{bootstrap=false}={})=>Object.fromEntries(MODELS.map(m=>{
+  const pairs=set.filter(r=>finite(r.c[m])).map(r=>({p:r.c[m],y:r.y}));
+  const out=metrics(pairs);
+  if(m==="alwaysHigher"||m==="alwaysLower"){delete out.brier;delete out.logLoss;delete out.ece;delete out.calibration;}
+  if(bootstrap&&!["champion","alwaysHigher","alwaysLower"].includes(m))out.vsChampion=pairedBootstrap(set,m);
+  return [m,out];
+ }));
+ const groups=(set,key)=>{const g=new Map();for(const r of set){const k=key(r);(g.get(k)??g.set(k,[]).get(k)).push(r);}return g;};
+ const gate=(set,m)=>{const b=pairedBootstrap(set,m);return !!b&&set.length>=minHoldoutRows&&b.ci95[1]<0;};
+ const holdoutBySport=Object.fromEntries([...groups(holdout,r=>r.sport)].map(([k,s])=>[k,{rows:s.length,models:report(s,{bootstrap:true}),
+  supportedOverChampion:MODELS.filter(m=>!["champion","alwaysHigher","alwaysLower"].includes(m)&&gate(s,m))}]));
+ return {kind:KIND,generatedAt,paidRequests:0,modelApproved:false,originalPlatformVerified:false,promotionEligible:false,researchOnly:true,
+  method:{leakage:"each challenger uses only official finals whose availability clock precedes the forecast freeze clock and never the forecast's own event",
+   split:"slates (Pacific freeze dates) before the cut fit shrinkage; slates on or after the cut are an untouched holdout",halfLifeGames:HALF_LIFE,
+   distribution:"negative binomial (Poisson when not overdispersed) for means up to 15, normal with continuity correction above",
+   matchup:"opponent allowance over prior 120 days, shrunk with 40 pseudo-rows, bounded 0.67 to 1.5",
+   workload:"weighted per-unit rate times the last-5 workload average (targets, carries, attempts, minutes or ice time)",
+   gate:"holdout rows at least "+minHoldoutRows+" and slate-clustered bootstrap 95% CI of the Brier difference entirely below zero; meeting it only qualifies prospective shadow testing, never promotion",
+   alwaysBaselines:"hit rate only; their fixed probabilities are not scored"},
+  rows:{decided:rows.length,train:train.length,holdout:holdout.length,slates:slates.length,holdoutFrom:cut},
+  fitted,
+  full:report(rows),
+  holdout:report(holdout,{bootstrap:true}),
+  holdoutBySport,
+  holdoutByMarket:Object.fromEntries([...groups(holdout,r=>r.sport+"|"+r.market)].filter(([,s])=>s.length>=30).map(([k,s])=>[k,{rows:s.length,models:report(s)}])),
+  coverage:{withDistribution:rows.filter(r=>finite(r.c.distribution)).length,withWorkload:rows.filter(r=>finite(r.c.workloadAdjusted)).length,
+   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length}};
+}
+function validatePublic(x,at){
+ const t=Date.parse(x?.generatedAt);
+ if(x?.kind!==KIND||x.paidRequests!==0||x.modelApproved!==false||x.promotionEligible!==false||x.originalPlatformVerified!==false||
+  !Number.isFinite(t)||t>at||!x.rows||!x.holdout||/offerId|playerId|eventId|providerPlayer/.test(JSON.stringify(x)))throw Error("challenger evaluation contract");
+ return {t};
+}
+module.exports={KIND,evaluate,validatePublic,sides,challengers,indexHistory,metrics,pairedBootstrap,fitShrink,slateOf};

@@ -14,6 +14,7 @@ const files={
  'data/multisport-board-model-research.json':'public_multisport_board_model_research_v1',
  'data/paper-grade-performance.json':'public_paper_grade_performance_v1',
  'data/nba-secondary-threshold-performance.json':'public_nba_secondary_threshold_performance_v1',
+ 'data/model-challenger-evaluation.json':'public_model_challenger_evaluation_v1',
  [validationReport]:'pickfinder_public_research_health_v1'
 };
 const receiptKinds={
@@ -32,6 +33,7 @@ function validate(raw,file,at){
  const x=JSON.parse(raw),t=Date.parse(x.generatedAt);
  if(file==='data/paper-grade-performance.json')return require('../src/paper-grade-performance.cjs').validatePublic(x,at);
  if(file==='data/nba-secondary-threshold-performance.json')return require('../src/paper-grade-performance.cjs').validateSecondary(x,at);
+ if(file==='data/model-challenger-evaluation.json')return require('../src/model-challenger-evaluation.cjs').validatePublic(x,at);
  if(file==='data/multisport-board-model-research.json')return require('../src/public-multisport-research-contract.cjs').validate(x,at);
  if((file===validationReport?x.schema:x.kind)!==files[file]||x.paidRequests!==0||x.modelApproved!==false||x.originalPlatformVerified!==false||!Number.isFinite(t)||t>at)throw Error('public report contract');
  if(file===validationReport){

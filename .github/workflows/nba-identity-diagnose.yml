@@ -32,3 +32,5 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: node scripts/diagnose-nba-identity.cjs archive "${{ inputs.date }}" "${{ inputs.slot }}"
+      - name: Free-source identity discovery stage tallies (counts only)
+        run: node scripts/diagnose-nba-identity.cjs collect

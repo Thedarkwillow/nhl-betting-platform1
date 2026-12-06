@@ -9,6 +9,11 @@ const sideOf=(p,sides)=>{
  const s=p.higher>p.lower?"higher":"lower";
  return Array.isArray(sides)&&sides.includes(s==="higher"?"Higher":"Lower")?s:null;
 };
+function confidenceBin(r){
+ const p=normHigher(r.probability);if(p===null)return "no_probability";
+ const c=Math.max(p,1-p);
+ return c<0.55?"lt_0.55":c<0.6?"0.55_0.60":c<0.7?"0.60_0.70":"ge_0.70";
+}
 const normHigher=p=>p&&finite(p.higher)&&finite(p.lower)&&p.higher+p.lower>0?p.higher/(p.higher+p.lower):null;
 function emptyCell(){
  return {rows:0,correct:0,incorrect:0,push:0,void:0,pending:0,noDirection:0,_n:0,_brier:0,_log:0,_bBrier:0,_bLog:0,_pBrier:0,_pLog:0,_bn:0,
@@ -62,7 +67,7 @@ function summarize(grades,{generatedAt,sources=null}={}){
  }
  for(const k of conflicts)kept.delete(k);
  const dims={overall:()=>"all",bySport:r=>r.sport,byPlatform:r=>r.platform,byMarket:r=>r.sport+"|"+r.market,byTier:r=>r.tier??"unclassified",
-  byModel:r=>r.model??"unknown",bySportPlatformTier:r=>[r.sport,r.platform,r.tier??"unclassified"].join("|")};
+  byModel:r=>r.model??"unknown",byDirection:r=>r.sport+"|"+(sideOf(r.probability,r.sides)??"none"),byMarketDirection:r=>r.sport+"|"+r.market+"|"+(sideOf(r.probability,r.sides)??"none"),byConfidence:r=>r.sport+"|"+confidenceBin(r),bySportPlatformTier:r=>[r.sport,r.platform,r.tier??"unclassified"].join("|")};
  const cells={};
  for(const d of Object.keys(dims))cells[d]=new Map();
  for(const r of kept.values())for(const [d,f] of Object.entries(dims)){

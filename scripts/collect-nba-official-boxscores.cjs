@@ -28,7 +28,7 @@ function parse(raw,id){
  return {final:true,gameDateUTC:g.gameTimeUTC??null,teams};
 }
 async function run({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=60,maxRequests=120,delayMs=1200,now=()=>new Date().toISOString()}){
- const o={kind:"nba_official_boxscore_run_v1",stored:0,already:0,notFinal:0,failures:{},requests:0,stoppedBy:null,starters:0,startersWithPosition:0,reconciled:{games:0,fga:0,fta:0,pts:0,tov:0},perSeason:{}};
+ const o={kind:"nba_official_boxscore_run_v1",stored:0,already:0,notFinal:0,failures:{},requests:0,stoppedBy:null,starters:0,startersWithPosition:0,reconciled:{games:0,fga:0,fta:0,pts:0,tov:0},perSeason:{},statuses:{}};
  const pause=ms=>new Promise(r=>setTimeout(r,ms));
  for(const season of seasons){const ps=o.perSeason[season]={stored:0,already:0};let nonFinal=0,missing=0;
   for(let n=1;n<=SEASON_GAMES;n++){
@@ -39,6 +39,7 @@ async function run({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=
    if(o.requests&&delayMs)await pause(delayMs);o.requests++;
    try{
     const r=await client(url(id),{redirect:"error",signal:AbortSignal.timeout(20000)});
+    o.statuses[r.status]=(o.statuses[r.status]??0)+1;
     if(!r.ok){if([401,429].includes(r.status)||r.status===403&&n>1&&missing>=3){o.stoppedBy="http_"+r.status;return o;}
      if(r.status===403||r.status===404){missing++;if(++nonFinal>=3)break;continue;}throw Error("http_"+r.status);}
     const raw=Buffer.from(await r.arrayBuffer());if(raw.length>6000000)throw Error("source_size");

@@ -57,3 +57,18 @@ test("chronological-holdout shrinkage diagnostic is descriptive only, needs 50 r
  a.equal(d.shrinkDiagnostic.promotionEligible,false);a.equal(d.shrinkDiagnostic.descriptiveOnly,true);a.equal(d.shrinkDiagnostic.fitRows+d.shrinkDiagnostic.holdoutRows,120);
  a.ok(!JSON.stringify(d).includes("_pl"));
 });
+test("byCohort keeps exact freeze cohorts separate and does not dedupe across them",()=>{
+ const {summarize,cohortOf}=require("../src/paper-grade-performance.cjs");
+ a.equal(cohortOf("2026-12-06T17:05:00Z"),"2026-12-06T09");
+ const base={platform:"PrizePicks",sport:"NFL",market:"receiving_yards",period:"full_game",eventId:"2026_13_DET_ATL",playerId:"p1",line:40.5,tier:"standard",
+  probability:{higher:0.6,lower:0.4},sides:["Higher","Lower"],model:"m"};
+ const rows=[{...base,asOf:"2026-12-06T14:05:00Z",outcome:"higher",actual:50},{...base,asOf:"2026-12-06T17:05:00Z",outcome:"higher",actual:50},
+  {...base,playerId:"p2",tier:"demon",asOf:"2026-12-06T17:05:00Z",outcome:"lower",actual:10},{...base,playerId:"p3",asOf:"2026-12-06T17:05:00Z",outcome:"pending"}];
+ const s=summarize(rows,{generatedAt:"2026-12-07T00:00:00Z"});
+ a.equal(s.deduplication.uniqueForecasts,3);
+ a.deepEqual(Object.keys(s.byCohort),["2026-12-06T06","2026-12-06T09"]);
+ const c=s.byCohort["2026-12-06T09"];
+ a.equal(c.overall.rows,3);a.equal(c.overall.correct,1);a.equal(c.overall.incorrect,1);a.equal(c.overall.pending,1);
+ a.equal(c.overallExcludingDemons.rows,2);a.equal(c.standardOnly.rows,2);a.equal(c.byTier.demon.rows,1);
+ a.equal(s.byCohort["2026-12-06T06"].overall.rows,1);
+});

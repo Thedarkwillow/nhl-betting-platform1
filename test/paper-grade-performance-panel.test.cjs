@@ -32,3 +32,12 @@ test("secondary NBA report renders with an explicit non-native label and rejects
  if(!/not native PrizePicks or Underdog/.test(p.html(p.viewModel(d))))throw Error("label missing");
  if(p.viewModel({...d,nativeOffersVerified:true}).available!==false)throw Error("native claim accepted");
 });
+test("panel lists each frozen cohort separately with Standard-only and Demon-excluded rows",()=>{
+ const p=require("../assets/paper-grade-performance-panel.js");
+ const c={rows:2,correct:1,incorrect:1,push:0,void:0,pending:0,decided:2,hitRate:0.5,brier:0.25};
+ const m=p.viewModel({kind:"public_paper_grade_performance_v1",modelApproved:false,originalPlatformVerified:false,calibrated:false,generatedAt:"2026-12-07T00:00:00Z",
+  overall:c,deduplication:{uniqueForecasts:2},byCohort:{"2026-12-06T09":{overall:c,standardOnly:c,overallExcludingDemons:c},"2026-12-05T09":{overall:c}}});
+ const rows=m.sections.find(([t])=>t==="Frozen cohort")[1];
+ a.deepEqual(rows.map(r=>r.label),["2026-12-06 09:00 PT","2026-12-06 09:00 PT · Standard only","2026-12-06 09:00 PT · excluding Demons","2026-12-05 09:00 PT"]);
+ a.match(p.html(m),/By Frozen cohort/);
+});

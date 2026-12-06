@@ -28,6 +28,7 @@ if(require.main===module)(async()=>{
  if(!/^data\/paper-grade-performance\.json$/.test(out||""))throw Error("invalid_output");
  const s=await run(archiveFrom(process.env));
  fs.writeFileSync(out,JSON.stringify(s)+"\n");
- console.log(JSON.stringify({kind:s.kind,dedup:s.deduplication,overall:s.overall,byTier:Object.fromEntries(Object.entries(s.byTier).map(([k,v])=>[k,{rows:v.rows,correct:v.correct,incorrect:v.incorrect,pending:v.pending}]))}));
+ console.log(JSON.stringify({kind:s.kind,dedup:s.deduplication,overall:s.overall,byTier:Object.fromEntries(Object.entries(s.byTier).map(([k,v])=>[k,{rows:v.rows,correct:v.correct,incorrect:v.incorrect,pending:v.pending}])),
+  byCohort:Object.fromEntries(Object.entries(s.byCohort??{}).map(([k,v])=>[k,{rows:v.overall.rows,correct:v.overall.correct,incorrect:v.overall.incorrect,push:v.overall.push,void:v.overall.void,pending:v.overall.pending,hitRate:v.overall.hitRate,brier:v.overall.brier,logLoss:v.overall.logLoss}]))}));
 })().catch(()=>{console.error("Paper grade performance stopped safely.");process.exitCode=1;});
 module.exports={run};

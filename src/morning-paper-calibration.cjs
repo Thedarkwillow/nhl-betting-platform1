@@ -119,7 +119,7 @@ function trials(rows){
 // Legacy fit API names refer to first Git evidence. Only call this adapter
 // for rows whose equivalent immutable pregame R2 proof was read back.
 function fit(rows,now){
- const train=trials(rows).filter(r=>dt(r.officialFinalAt)<dt(now));
+ const train=trials(rows.filter(r=>r.tier==="standard")).filter(r=>dt(r.officialFinalAt)<dt(now));
  const fit=fitPlatt(train,now);
  return fit?{...fit,fitAt:now,trainingDigest:hash(train.map(r=>[r.eventId,r.playerId,r.line,r.originalHigher,r.higherOutcome,r.officialFinalAt]))}:null;
 }
@@ -188,7 +188,7 @@ function evaluate(rows,prior){
   ypcAgainstHistoryOnly:rYpc.length?weatherCompare(rYpc,o=>conditional(o.rushEfficiencyShadow.base),candidate):null,
   weatherVolumeAgainstNoWeather:weatherPair(rWx),severeAgainstNoWeather:weatherPair(rSevere)}:null;
  const componentComparisons=parityContext.evaluateComponents(rows);
- if(!prior)return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,parityContextShadow,componentComparisons,status:"collecting_decided_training_sample"};
+ if(!prior||rows.some(r=>ALTERNATE_TIERS.has(r.tier)))return {states,positionShadow,shotZoneShadow,teamMatchupShadow,weatherShadow,rushEfficiencyShadow,parityContextShadow,componentComparisons,status:rows.some(r=>ALTERNATE_TIERS.has(r.tier))?"alternate_statistical_diagnostics_only":"collecting_decided_training_sample"};
  const after=dt(prior.effectiveAt??prior.fitAt),pastGames=new Set(rows.filter(r=>dt(r.startAt)<=after).map(r=>r.eventId));
  const hold=trials(rows).filter(r=>dt(r.asOf)>after&&!pastGames.has(r.eventId)),dates=new Set(hold.map(r=>r.slate)).size;
  const predictions=hold.map(r=>({...r,corrected:applyPlatt(r.originalHigher,prior.coefficients)}));

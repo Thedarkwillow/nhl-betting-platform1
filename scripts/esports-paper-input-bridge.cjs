@@ -34,6 +34,20 @@ async function reviewedBindings(a,clock){
  }
  return {status:rows.length?"reviewed_binding_readback":laterPackets?"no_as_of_reviewed_bindings":"empty_reviewed_binding_manifest",rows,laterPackets};
 }
+function bindingReadiness(doc,archiveDigest,bindings,clock){
+ const {matchupLabel}=require("./underdog-native-morning.cjs");
+ const counts={rows:0,matchupLabelPresent:0,playerLabelPresent:0,exactOfferScope:0,neutralTwoSided:0,exactOriginalBindingKey:0,bindingReviewedByClock:0};
+ const keys=new Map();for(const b of bindings){if(b.platform!=="Underdog"||b.title!==doc.sport||b.offerArchiveDigest!==archiveDigest)continue;const k=JSON.stringify([b.offerId,b.operatorPlayerId,b.operatorEventId]);const list=keys.get(k)??[];list.push(b);keys.set(k,list);}
+ for(const r of doc.rows){counts.rows++;const n=r.native;if(!n)continue;
+  if(matchupLabel(doc.sport,n.eventLabel))counts.matchupLabelPresent++;
+  if(typeof n.player==="string"&&n.player.trim())counts.playerLabelPresent++;
+  if(originalScope(doc.sport,n.sourceMarket,n.displayMarket)?.offerScopeOnly)counts.exactOfferScope++;
+  if(variantStatus(n)==="neutral_two_sided")counts.neutralTwoSided++;
+  const candidates=keys.get(JSON.stringify([r.offerId,r.providerPlayerId,r.providerEventId]))??[];
+  if(candidates.length===1){counts.exactOriginalBindingKey++;if(dt(candidates[0].reviewedAt)<=dt(clock))counts.bindingReviewedByClock++;}
+ }
+ return {...counts,labelOnlyNotIdentity:true,providerRequests:0};
+}
 function bindNative(doc,archiveDigest,bindings,clock){
  const out=[],excluded={};const reject=k=>excluded[k]=(excluded[k]??0)+1;
  for(const r of doc.rows){
@@ -74,7 +88,7 @@ async function nativePacket(a,date,slot,title,bindings,clock){
    d.at!==r.at||d.sourceDigest!==r.sourceDigest||!Number.isFinite(dt(d.httpDate))||Math.abs(dt(d.httpDate)-dt(d.at))>120000||
    !Array.isArray(d.rows)||d.rows.length!==r.rows)throw Error("native_board_contract");
  const x=bindNative(d,r.archiveDigest,bindings,clock());
- return {report:{title,status:x.rows.length?"independently_bound_native_offers":"native_offers_unqualified",originalRows:r.rows,accepted:x.rows.length,excluded:x.excluded},
+ return {report:{title,status:x.rows.length?"independently_bound_native_offers":"native_offers_unqualified",originalRows:r.rows,accepted:x.rows.length,excluded:x.excluded,bindingReadiness:bindingReadiness(d,r.archiveDigest,bindings,clock())},
   packet:x.rows.length?{kind:"reviewed_native_esports_offer_packet_v1",platform:"Underdog",sourceResponseSha256:r.sourceDigest,
     archiveDigest:r.archiveDigest,capturedAt:d.at,receivedAt:clock(),rows:x.rows}:null};
 }
@@ -121,4 +135,4 @@ async function bridge(a,{clock,env,date,slot,mode,fetcher=fetchPacket}){
  report.history={status:history.status,batches:history.batches,mapEnvelopes:history.mapEnvelopes??0};
  return {report,packets,mapPackets:history.packets};
 }
-module.exports={retain,reviewedBindings,bindNative,nativePacket,historicalPackets,bridge};
+module.exports={retain,reviewedBindings,bindingReadiness,bindNative,nativePacket,historicalPackets,bridge};

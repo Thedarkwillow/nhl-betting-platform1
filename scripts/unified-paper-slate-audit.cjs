@@ -17,7 +17,7 @@ const {values:marketValues}=require("../src/morning-prop-market-history.cjs");
 const {asOfIdentity}=require("./current-independent-identity.cjs");
 const now=()=>new Date().toISOString(),dt=Date.parse;
 const sports=["NBA","NHL","NFL"],titles=["CS2","VALORANT","DOTA2","LOL","COD"];
-const lanes=["scheduled","deployment","underdog-scheduled"],slots=["06","09"],eslots=["06","09","12","16"];
+const lanes=["scheduled","deployment","underdog-scheduled","alltier-scheduled","alltier-deployment","alltier-underdog-scheduled"],slots=["06","09"],eslots=["06","09","12","16"];
 const platforms=["PrizePicks","Underdog"],root="morning/paper-cal-v1",eroot="morning/esports-paper/v1";
 const digest=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const read=async(a,k)=>{const b=await a.read(k,{missingOk:true});return b?JSON.parse(b):null;};
@@ -41,8 +41,8 @@ async function readTraditional(a,date,slot,sport,lane){
  if(!digest(r.digest))throw Error("receipt");
  const raw=await a.read(b+"/frames/"+r.digest+".json");
  if(!Buffer.isBuffer(raw)||sha(raw)!==r.digest)throw Error("digest");
- const f=JSON.parse(raw),platform=lane==="underdog-scheduled"?"Underdog":"PrizePicks";
- if(!verifyRead(f,r)||f.date!==date||f.slot!==slot||f.rows.some(x=>x.sport!==sport||x.platform!==platform))throw Error("scope");
+ const f=JSON.parse(raw),platform=lane.endsWith("underdog-scheduled")?"Underdog":"PrizePicks";
+ if(!verifyRead(f,r)||f.date!==date||f.slot!==slot||f.rows.some(x=>x.sport!==sport||x.platform!==platform||(lane.startsWith("alltier-")?!["goblin","demon","native_variant"].includes(x.tier):x.tier!=="standard")))throw Error("scope");
  return f;
 }
 async function frames(a,date,lookback,readTrad=readTraditional,readEsports=esports.readFrame){

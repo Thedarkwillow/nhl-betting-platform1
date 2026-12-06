@@ -1,10 +1,11 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
 const {execFileSync,spawnSync}=require("node:child_process");
 const ROOT=path.resolve(__dirname,"..");
 function read(p){return fs.readFileSync(path.join(ROOT,p),"utf8");}
-test("any permitted NHL vendor archival rebase autostashes while retired 09:00 makes zero paid calls",()=>{
+test("any permitted NHL vendor archival rebase autostashes while retired 09:00 makes zero paid calls",restrictedGate([".github/workflows/nhl-0900-board-delta.yml",".github/workflows/trial-free-prizepicks-nhl.yml"]),()=>{
  const text=read(".github/workflows/trial-free-prizepicks-nhl.yml");
  const rebases=text.match(/^\s*git (?:-c rebase\.autoStash=true )?rebase -X theirs origin\/main\s*$/gm)||[];
  assert.ok(rebases.length>=2,"Allowed collector must safely sync source and first-Git preview archives");

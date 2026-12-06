@@ -1,5 +1,6 @@
 "use strict";
 const assert=require("node:assert/strict"),test=require("node:test");
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
 const {MAX_COMBINED_HISTORICAL_CREDITS,readSpent,status,canSpend}=
  require("../scripts/oddsapi-shared-historical-budget.cjs");
 test("combined historical cap covers fall and all-prop collectors",()=>{
@@ -35,7 +36,7 @@ test("rejects invalid values instead of allowing unlimited API credits",()=>{
  assert.throws(()=>canSpend(1,{fallUncommitted:-2,override:{fall:0,all:0}}),/Invalid anticipated/);
 });
 
-test("both paid historical workflows serialize and do not run from code pushes",()=>{
+test("both paid historical workflows serialize and do not run from code pushes",restrictedGate([".github/workflows/backfill-2025-26-fall-prizepicks-odds-api.yml",".github/workflows/collect-2025-26-all-nhl-prizepicks-markets.yml"]),()=>{
  const fs=require("node:fs"),path=require("node:path");
  for(const file of [
   "backfill-2025-26-fall-prizepicks-odds-api.yml",

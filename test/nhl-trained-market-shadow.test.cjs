@@ -4,8 +4,9 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const {selectTrainingPolicies,buildMarketTrainedShadow,compareHistoricalHoldout}=
  require("../src/nhl-trained-market-shadow.cjs");
 const {projectPlayer}=require("../src/projections.cjs");
-const report=JSON.parse(fs.readFileSync(path.join(__dirname,
- "../outputs/backtests/nhl-official-season-projection-lab-latest.json"),"utf8"));
+const {gate}=require("./support/restricted-data.cjs");
+const LAB="outputs/backtests/nhl-official-season-projection-lab-latest.json",G=gate([LAB]);
+const report=G.skip?null:JSON.parse(fs.readFileSync(path.join(require("./support/restricted-data.cjs").root(),LAB),"utf8"));
 function history(){
  const games=[];
  for(let i=0;i<8;i++)games.push({gameId:100+i,
@@ -20,7 +21,7 @@ function history(){
    games:Array.from({length:10},(_,i)=>({gameId:300+i,
     gameDate:"2026-10-"+String(i+1).padStart(2,"0"),saves:20+i}))}}};
 }
-test("choose 2024-25 winner separately for each market; missing training abstains",()=>{
+test("choose 2024-25 winner separately for each market; missing training abstains",G,()=>{
  const result=selectTrainingPolicies(report);
  assert.equal(result.policies.shotsOnGoal.method,"prior-mean");
  assert.equal(result.policies.assists.method,"prior-mean");
@@ -31,7 +32,7 @@ test("choose 2024-25 winner separately for each market; missing training abstain
  assert.equal(result.policies.saves.status,"not_trainable_from_2024_sample");
  assert.equal(result.hyperparametersChosenUsingHoldout,false);
 });
-test("holdout outcomes cannot affect policy selection or its deterministic identity",()=>{
+test("holdout outcomes cannot affect policy selection or its deterministic identity",G,()=>{
  const baseline=selectTrainingPolicies(report);
  const poisoned=structuredClone(report);
  for(const m of Object.values(poisoned.byMarket)){
@@ -43,7 +44,7 @@ test("holdout outcomes cannot affect policy selection or its deterministic ident
  const policy=selectTrainingPolicies(poisoned);
  assert.deepEqual(policy,baseline);
 });
-test("future and same-day outcomes excluded; current weighted champion unchanged",()=>{
+test("future and same-day outcomes excluded; current weighted champion unchanged",G,()=>{
  const source=history(),shadow=buildMarketTrainedShadow(source,report,
   {asOf:"2026-11-07T08:00:00Z"});
  assert.equal(shadow.model,"nhl-market-trained-v3-shadow");
@@ -64,7 +65,7 @@ test("future and same-day outcomes excluded; current weighted champion unchanged
   "Original champion differs because it can see later rows in this test fixture; shadow cannot.");
  assert.equal(shadow.productionModelUnchanged,true);
 });
-test("insufficient player history abstains and offers no fabricated market forecasts",()=>{
+test("insufficient player history abstains and offers no fabricated market forecasts",G,()=>{
  const a=history();
  a.players["1"].games=a.players["1"].games.slice(0,4);
  const s=buildMarketTrainedShadow(a,report,{asOf:"2026-11-07T08:00:00Z"});
@@ -73,7 +74,7 @@ test("insufficient player history abstains and offers no fabricated market forec
  assert.equal(s.players["1"].projections.shotsOnGoal.observations,4);
  assert.equal(s.players["1"].projections.goals.estimate,null);
 });
-test("only historical MAE comparisons; does not invent platform prop accuracy",()=>{
+test("only historical MAE comparisons; does not invent platform prop accuracy",G,()=>{
  const score=compareHistoricalHoldout(report);
  assert.equal(score.modelPromoted,false);
  assert.equal(score.publishedLineHitRate,null);
@@ -85,7 +86,7 @@ test("only historical MAE comparisons; does not invent platform prop accuracy",(
  assert.ok(score.byMarket.points.championMinusChallengerMAE>0);
  assert.equal(score.byMarket.saves.challengerMAE,null);
 });
-test("unverified or tampered training report cannot authorize a candidate",()=>{
+test("unverified or tampered training report cannot authorize a candidate",G,()=>{
  assert.throws(()=>selectTrainingPolicies({}),/Expected 2024-25/);
  const mutated=structuredClone(report);
  mutated.byMarket.shotsOnGoal.selectedOn2024Only="weighted-form-v1";

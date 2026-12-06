@@ -89,7 +89,8 @@ test("rejects post-puck-drop source captures and ambiguous original @/vs opponen
  assert.equal(resolveArchivedGameIdentity(before,[g,{...g,id:2026021234,startTimeUTC:"2026-11-01T20:00:00Z"}]).status,"ambiguous_archived_matchup_schedule");
 });
 
-test("audits all 64 archived exceptions without upgrading late snapshots",()=>{
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
+test("audits all 64 archived exceptions without upgrading late snapshots",restrictedGate(["outputs/official-nhl/season-schedules/2026-27.json","outputs/research/snapshots"]),()=>{
  const fs=require("node:fs"),path=require("node:path");
  const {validArchiveChronology}=require("../src/grade-nhl-predictions.cjs");
  const root=path.resolve(__dirname,"..");

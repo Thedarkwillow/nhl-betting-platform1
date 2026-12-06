@@ -1,0 +1,156 @@
+{
+ "kind": "regression_skip_allowlist_v1",
+ "policy": "A skip is allowed only when the test's required restricted or legacy-private file is absent from the public checkout. Each entry re-activates automatically when the file exists. Private CI that holds the archives must set REQUIRE_RESTRICTED_ARCHIVES=1 so nothing skips. Never add an entry to make a failing test pass.",
+ "skips": [
+  {
+   "name": "06:00 and 09:00 legacy metered workflows cannot call the vendor",
+   "reason": "restricted data not in public checkout: .github/workflows/nhl-0900-board-delta.yml, .github/workflows/nhl-bounded-daily-pregame-freeze.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "Nov16 final-only original selections classify four nonparticipants, never four losses or wins",
+   "reason": "restricted data not in public checkout: outputs/player-stats/2026-11-16.json",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "OPS-10 mobile service runbook covers degraded states and incident steps",
+   "reason": "restricted data not in public checkout: docs/NHL_MOBILE_DEGRADED_MODE_AND_RECOVERY.md",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "P01-08 legacy manual workflows are harmless stubs and do not reintroduce paid collectors",
+   "reason": "restricted data not in public checkout: .github/workflows/collect-pickfinder-cloud.yml, .github/workflows/collect-prizepicks-cloud.yml, .github/workflows/import-pickfinder.yml, .github/workflows/nhl-0900-board-delta.yml, .github/workflows/nhl-bounded-daily-pregame-freeze.yml, .github/workflows/nhl-immediate-board-capture-20261106.yml, .github/workflows/nhl-one-time-compact-repair-freeze.yml, .github/workflows/nhl-recover-immutable-board-20261106.yml, .github/workflows/one-shot-nhl-prospective-freeze-20261103.yml, .github/workflows/probe-pickfinder.yml, .github/workflows/trial-free-prizepicks-nhl.yml, .github/workflows/verify-prizepicksapi-once.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "P08-01 canonical 21-entity v1 contract has unique keys, FK targets and write-once event types",
+   "reason": "restricted data not in public checkout: docs/CANONICAL_RESEARCH_ENTITY_CONTRACT_V1.md",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "Verify ALL original November 8 09:03 source parts remain readable privately",
+   "reason": "restricted data not in public checkout: outputs/manual-board-captures/2026-11-08/20261108T170319Z/manifest.json",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "actual cached NFL roster validates its original archive clock without pretending core refresh is roster refresh",
+   "reason": "restricted data not in public checkout: outputs/nfl/history/manifest.json, outputs/nfl/history/2026/weekly_rosters.json.gz",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "actual cached wrapped NFL and NHL schedules validate without provider calls",
+   "reason": "restricted data not in public checkout: outputs/official-nhl/season-schedules/2026-27.json, outputs/nfl/history/manifest.json, outputs/nfl/history/2026/schedule.json.gz",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "any permitted NHL vendor archival rebase autostashes while retired 09:00 makes zero paid calls",
+   "reason": "restricted data not in public checkout: .github/workflows/nhl-0900-board-delta.yml, .github/workflows/trial-free-prizepicks-nhl.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "audits all 64 archived exceptions without upgrading late snapshots",
+   "reason": "restricted data not in public checkout: outputs/official-nhl/season-schedules/2026-27.json, outputs/research/snapshots",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "both paid historical workflows serialize and do not run from code pushes",
+   "reason": "restricted data not in public checkout: .github/workflows/backfill-2025-26-fall-prizepicks-odds-api.yml, .github/workflows/collect-2025-26-all-nhl-prizepicks-markets.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "bounded trial retains at most one automated monthly metered capture",
+   "reason": "restricted data not in public checkout: .github/workflows/trial-free-prizepicks-nhl.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "choose 2024-25 winner separately for each market; missing training abstains",
+   "reason": "restricted data not in public checkout: outputs/backtests/nhl-official-season-projection-lab-latest.json",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "future and same-day outcomes excluded; current weighted champion unchanged",
+   "reason": "restricted data not in public checkout: outputs/backtests/nhl-official-season-projection-lab-latest.json",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "github automation cannot use a provider key in the no-credit repair workflow",
+   "reason": "restricted data not in public checkout: .github/workflows/nhl-no-credit-pregame-freeze-recovery.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "holdout outcomes cannot affect policy selection or its deterministic identity",
+   "reason": "restricted data not in public checkout: outputs/backtests/nhl-official-season-projection-lab-latest.json",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "insufficient player history abstains and offers no fabricated market forecasts",
+   "reason": "restricted data not in public checkout: outputs/backtests/nhl-official-season-projection-lab-latest.json",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "legacy category discovery cannot schedule a PickFinder scan",
+   "reason": "restricted data not in public checkout: .github/workflows/discover-nhl-categories.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "legacy market batch fails closed on retired or injected source parameter",
+   "reason": "restricted data not in public checkout: .github/workflows/collect-nhl-market-batch.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "metered 06:00 production route is paused while trusted offline grading remains manual",
+   "reason": "restricted data not in public checkout: .github/workflows/grade-nhl-predictions.yml, .github/workflows/nhl-bounded-daily-pregame-freeze.yml, .github/workflows/trial-free-prizepicks-nhl.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "offline 09:00 delta research survives retired metered board capture",
+   "reason": "restricted data not in public checkout: .github/workflows/nhl-0900-board-delta.yml, .github/workflows/trial-free-prizepicks-nhl.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "only historical MAE comparisons; does not invent platform prop accuracy",
+   "reason": "restricted data not in public checkout: outputs/backtests/nhl-official-season-projection-lab-latest.json",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "playing/skewed player identity cannot be tagged DNP",
+   "reason": "restricted data not in public checkout: outputs/player-stats/2026-11-16.json",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "public source freshness references latest independently captured board, not the older selected research cohort",
+   "reason": "restricted data not in public checkout: outputs/free-source/nhl/latest.json",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "retired Cloudflare dispatch cannot spend even if an offline hypothetical gate would permit it",
+   "reason": "restricted data not in public checkout: .github/workflows/nhl-0900-board-delta.yml, .github/workflows/nhl-bounded-daily-pregame-freeze.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "retired PickFinder cannot dispatch historical TinyFish source collection",
+   "reason": "restricted data not in public checkout: .github/workflows/collect-pickfinder-cloud.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "retired one-shot cannot bill; current freeze verifier enforces original Git snapshots",
+   "reason": "restricted data not in public checkout: .github/workflows/one-shot-nhl-prospective-freeze-20261103.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "source-code pushes never invoke metered Underdog odds pilot",
+   "reason": "restricted data not in public checkout: .github/workflows/collect-nhl-underdog-pilot.yml",
+   "category": "legacy_private_repo_file"
+  },
+  {
+   "name": "unverified or tampered training report cannot authorize a candidate",
+   "reason": "restricted data not in public checkout: outputs/backtests/nhl-official-season-projection-lab-latest.json",
+   "category": "restricted_generated_or_private_archive"
+  },
+  {
+   "name": "workflow never grants any paid quote provider credential or reruns collector",
+   "reason": "restricted data not in public checkout: .github/workflows/nhl-no-credit-pregame-freeze-recovery.yml",
+   "category": "legacy_private_repo_file"
+  }
+ ]
+}

@@ -1,12 +1,13 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
 const fs=require("node:fs"),path=require("node:path");
 const {guardNhlOfferClaims,guardNhlPublicClaim}=require("../src/nhl-offer-claim-guard.cjs");
 const {publicEvidenceLabels,publicResponsibleResearch}=require("../src/nhl-public-evidence-labels.cjs");
 const root=path.resolve(__dirname,"..");
 const file=p=>fs.readFileSync(path.join(root,p),"utf8");
 const model=JSON.parse(file("config/canonical-research-entities-v1.json"));
-test("P08-01 canonical 21-entity v1 contract has unique keys, FK targets and write-once event types",()=>{
+test("P08-01 canonical 21-entity v1 contract has unique keys, FK targets and write-once event types",restrictedGate(["docs/CANONICAL_RESEARCH_ENTITY_CONTRACT_V1.md"]),()=>{
  assert.equal(model.kind,"canonical_multi_sport_research_entity_contract_v1");
  assert.equal(Object.keys(model.entities).length,21);
  const keys=new Set();
@@ -74,7 +75,7 @@ test("P09-06 / P11-06 evidence classes distinguish reconstructed, estimates and 
  assert.equal(responsible.noPressure,true);
  assert.match(responsible.risk,/financial risk/);
 });
-test("P01-08 legacy manual workflows are harmless stubs and do not reintroduce paid collectors",()=>{
+test("P01-08 legacy manual workflows are harmless stubs and do not reintroduce paid collectors",restrictedGate([".github/workflows/collect-pickfinder-cloud.yml",".github/workflows/collect-prizepicks-cloud.yml",".github/workflows/import-pickfinder.yml",".github/workflows/nhl-0900-board-delta.yml",".github/workflows/nhl-bounded-daily-pregame-freeze.yml",".github/workflows/nhl-immediate-board-capture-20261106.yml",".github/workflows/nhl-one-time-compact-repair-freeze.yml",".github/workflows/nhl-recover-immutable-board-20261106.yml",".github/workflows/one-shot-nhl-prospective-freeze-20261103.yml",".github/workflows/probe-pickfinder.yml",".github/workflows/trial-free-prizepicks-nhl.yml",".github/workflows/verify-prizepicksapi-once.yml"]),()=>{
  const paths=[
   "collect-pickfinder-cloud.yml","probe-pickfinder.yml","import-pickfinder.yml",
   "collect-prizepicks-cloud.yml","nhl-immediate-board-capture-20261106.yml",
@@ -106,7 +107,7 @@ test("P01-08 legacy manual workflows are harmless stubs and do not reintroduce p
  assert.match(trial,/cron: '15 16 1 \* \*'/);
  assert.match(trial,/node scripts\/collect-prizepicks-asof-nhl\.cjs/);
 });
-test("OPS-10 mobile service runbook covers degraded states and incident steps",()=>{
+test("OPS-10 mobile service runbook covers degraded states and incident steps",restrictedGate(["docs/NHL_MOBILE_DEGRADED_MODE_AND_RECOVERY.md"]),()=>{
  const runbook=file("docs/NHL_MOBILE_DEGRADED_MODE_AND_RECOVERY.md");
  for(const token of ["Android","offline","source","6 AM","9 AM","Reboot",
   "Underdog","Refresh saved research","GitHub Actions","recovery","privacy"])

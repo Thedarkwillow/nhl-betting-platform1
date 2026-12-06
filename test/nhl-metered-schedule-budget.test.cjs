@@ -1,9 +1,10 @@
 "use strict";
 const test=require("node:test"), assert=require("node:assert/strict");
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
 const fs=require("node:fs"),path=require("node:path");
 const read=x=>fs.readFileSync(path.resolve(__dirname,"..",x),"utf8");
 
-test("06:00 and 09:00 legacy metered workflows cannot call the vendor",()=>{
+test("06:00 and 09:00 legacy metered workflows cannot call the vendor",restrictedGate([".github/workflows/nhl-0900-board-delta.yml",".github/workflows/nhl-bounded-daily-pregame-freeze.yml"]),()=>{
   const paths=[
     ".github/workflows/nhl-bounded-daily-pregame-freeze.yml",
     ".github/workflows/nhl-0900-board-delta.yml"
@@ -22,7 +23,7 @@ test("06:00 and 09:00 legacy metered workflows cannot call the vendor",()=>{
   }
 });
 
-test("bounded trial retains at most one automated monthly metered capture",()=>{
+test("bounded trial retains at most one automated monthly metered capture",restrictedGate([".github/workflows/trial-free-prizepicks-nhl.yml"]),()=>{
   const y=read(".github/workflows/trial-free-prizepicks-nhl.yml");
   const schedules=[...y.matchAll(/^    - cron:\s*['"]?([^'"\n]+)['"]?/gm)]
     .map(m=>m[1].trim());

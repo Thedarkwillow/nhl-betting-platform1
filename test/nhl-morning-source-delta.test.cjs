@@ -1,5 +1,6 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
 const {pacificSlot,selectMorningBaselineFilename,summarizeMorningNhlDelta}=
  require("../src/nhl-morning-source-delta.cjs");
 const prevAt="2026-11-06T14:02:00Z",nextAt="2026-11-06T17:29:00Z";
@@ -120,7 +121,7 @@ test("morning baseline picks the latest complete clock window file and refuses i
  assert.equal(selectMorningBaselineFilename(null,nextAt),null);
 });
 
-test("offline 09:00 delta research survives retired metered board capture",()=>{
+test("offline 09:00 delta research survives retired metered board capture",restrictedGate([".github/workflows/nhl-0900-board-delta.yml",".github/workflows/trial-free-prizepicks-nhl.yml"]),()=>{
  const fs=require("node:fs"),path=require("node:path");
  const wf=fs.readFileSync(path.join(__dirname,
   "../.github/workflows/nhl-0900-board-delta.yml"),"utf8");

@@ -1,5 +1,6 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
 const {pacificDate,utcArchiveDate,checkDailyCapture}=
  require("../src/nhl-daily-prospective-gate.cjs");
 const now="2026-11-06T14:25:00Z";
@@ -45,7 +46,7 @@ test("unsafe date stamps are not confused with a real saved source",()=>{
   sourceArchiveFiles:["outputs/free-source/nhl/snapshots/20261106T999999Z.json"]}).allow,true);
 });
 
-test("metered 06:00 production route is paused while trusted offline grading remains manual",()=>{
+test("metered 06:00 production route is paused while trusted offline grading remains manual",restrictedGate([".github/workflows/grade-nhl-predictions.yml",".github/workflows/nhl-bounded-daily-pregame-freeze.yml",".github/workflows/trial-free-prizepicks-nhl.yml"]),()=>{
  const fs=require("node:fs"),path=require("node:path");
  const read=p=>fs.readFileSync(path.join(__dirname,"..",p),"utf8");
  const wf=read(".github/workflows/nhl-bounded-daily-pregame-freeze.yml");
@@ -80,7 +81,7 @@ test("late 06:00 capture is deduplicated using complete scheduled-purpose source
  }]}).allow,true);
 });
 
-test("retired Cloudflare dispatch cannot spend even if an offline hypothetical gate would permit it",()=>{
+test("retired Cloudflare dispatch cannot spend even if an offline hypothetical gate would permit it",restrictedGate([".github/workflows/nhl-0900-board-delta.yml",".github/workflows/nhl-bounded-daily-pregame-freeze.yml"]),()=>{
  const eventName="workflow_dispatch",externalTrigger="external_cloudflare_cron";
  const allowed=checkDailyCapture({...base,eventName,externalTrigger});
  assert.equal(allowed.allow,true);

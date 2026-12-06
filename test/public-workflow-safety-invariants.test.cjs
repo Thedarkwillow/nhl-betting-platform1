@@ -15,7 +15,7 @@ function jobs(t){
  return out;
 }
 const INERT=/^\s{4}if:\s*\$\{\{\s*false\s*\}\}\s*$/m;
-test("scanned the real workflow set",()=>assert.ok(files.length>300));
+test("scanned the real workflow set",()=>assert.ok(files.length>200));
 test("retired PickFinder credentials are only referenced by jobs that are permanently disabled",()=>{
  const cred=/secrets\.PICKFINDER|PICKFINDER_(?:EMAIL|PASSWORD|STORAGE_STATE|SESSION|TOKEN)/;
  let checked=0;

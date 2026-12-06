@@ -1,0 +1,1432 @@
+{
+ "kind": "legacy_private_workflow_classification_v1",
+ "generatedAt": "2026-12-06T19:45:00Z",
+ "method": "latest non-pull-request run within 14 days (since 2026-11-22), schedule/workflow_run triggers, and test/script references",
+ "note": "Categories: retired_in_this_change (dormant, unscheduled, unreferenced; recoverable from git history), retire (dormant but referenced by tests/scripts), migrate_priority, consolidate_or_migrate, externally_blocked_or_retired_provider. Legacy repository contents were never read.",
+ "counts": {
+  "retired_in_this_change": 104,
+  "consolidate_or_migrate": 71,
+  "migrate_priority": 19,
+  "externally_blocked_or_retired_provider": 5,
+  "retire": 3
+ },
+ "workflows": [
+  {
+   "workflow": "cs2-cod-private-historical-intake.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T11:12:43Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "chaincc-private-historical-intake.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T08:01:09Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "audit-private-nhl-pregame-freeze.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T03:22:10Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "cs2-restricted-identity-audit.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T02:28:17Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "chronological-player-stat-audit.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T07:55:37Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "cs2-independent-steam-audit.yml",
+   "scheduled": false,
+   "lastRun": null,
+   "lastConclusion": null,
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "approved-nhl-source-readiness.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T19:53:09Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "cs2-source-evidence-completion.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T06:44:42Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "cs2-target-history-overlap.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T05:56:17Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "datasportsapi-esports-preflight.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T01:50:39Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "datasportsapi-restricted-history.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T07:45:19Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "dota-organizer-map-proof.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T06:48:20Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "esports-free-three-provider-collection.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T22:43:52Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "esports-nine-prop-evidence.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T04:42:28Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "esports-advanced-ten-priority.yml",
+   "scheduled": false,
+   "lastRun": null,
+   "lastConclusion": null,
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "diagnose-private-tests.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-22T17:32:52Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "esports-prospective-private.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T01:52:30Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "esports-restricted-crosswalk-audit.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T22:27:48Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "esports-source-followup-ten.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T04:27:56Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "freeze-private-nhl-nfl-pregame-now.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:29:16Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "grade-original-nhl-nov19-full-slate.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-20T14:02:31Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "esports-restricted-single-capture.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T01:08:31Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "getodds-secure-preflight.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T22:20:12Z",
+   "lastConclusion": "success",
+   "category": "externally_blocked_or_retired_provider"
+  },
+  {
+   "workflow": "guarded-public-source-migration.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T22:15:32Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "immediate-0600-nhl-nfl-original-capture-freeze-20261110.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-10T14:20:07Z",
+   "lastConclusion": "failure",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "independent-forecast-research.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-04T07:21:59Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "independent-nfl-standard-private-preview.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:29:21Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "independent-nfl-alternate-private-preview.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-04T08:46:50Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "independent-prop-evaluation.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T08:24:22Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "nba-archived-individual-line-stat-reconciliation.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T06:52:18Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "lol-cs2-ten-priorities.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T04:54:32Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "multisport-archive-evidence.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T11:32:37Z",
+   "lastConclusion": "success",
+   "category": "retire",
+   "referencedBy": "test/pickfinder-shutdown.test.cjs"
+  },
+  {
+   "workflow": "manual-underdog-private-coverage.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-17T02:16:14Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "nba-archived-three-source-crosswalk.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T06:42:25Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "nba-authorized-research.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T03:55:22Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "nba-dunk-cohort-study.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T15:38:49Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "nba-conditional-real-line-replay.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T11:08:38Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "nba-esports-prepull-candidate-lock.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T22:41:49Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "nba-four-season-statistical-audit.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-02T09:23:06Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "nba-pending-primary-identity.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-03T15:08:39Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "nba-pinned-open-close-audit.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T06:31:49Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "nba-public-schedule-corroboration.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-27T05:12:50Z",
+   "lastConclusion": "success",
+   "category": "retire",
+   "referencedBy": "test/nba-public-schedule-corroboration.test.cjs"
+  },
+  {
+   "workflow": "nine-priority-research.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T03:36:28Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "one-time-nhl-nfl-five-minute-pull-test.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-11T01:28:27Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "nov24-bounded-source-refresh.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T07:15:45Z",
+   "lastConclusion": "success",
+   "category": "retire",
+   "referencedBy": "test/nhl-nfl-partner-direct-collection.test.cjs"
+  },
+  {
+   "workflow": "parallel-nba-esports-paper-pilot.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T08:17:15Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "pickfinder-committed-archive-audit.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-26T01:56:35Z",
+   "lastConclusion": "skipped",
+   "category": "externally_blocked_or_retired_provider"
+  },
+  {
+   "workflow": "pickfinder-comparison-history.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-29T03:18:47Z",
+   "lastConclusion": "success",
+   "category": "externally_blocked_or_retired_provider"
+  },
+  {
+   "workflow": "pickfinder-public-preview.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-29T03:18:47Z",
+   "lastConclusion": "success",
+   "category": "externally_blocked_or_retired_provider"
+  },
+  {
+   "workflow": "pickfinder-private-alerts.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-29T03:18:47Z",
+   "lastConclusion": "success",
+   "category": "externally_blocked_or_retired_provider"
+  },
+  {
+   "workflow": "private-advanced-component-evidence.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T22:27:52Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-all-tier-specialist-evidence.yml",
+   "scheduled": false,
+   "lastRun": "2026-12-06T19:34:43Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-authorized-sports-feeds.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T03:11:54Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-bounded-sportsbook-quotes.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:29:12Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-cached-roadmap-audit.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T19:34:43Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-current-injury-roster-evidence.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T04:01:32Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-exact-line-exposure-nfl.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T19:34:43Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-expanded-ml-forward-grade.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T19:34:43Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "private-free-cross-sport-sources.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T04:18:14Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-goalie-conflict-refresh.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T17:08:55Z",
+   "lastConclusion": "failure",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-keyfree-sports-tables.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T21:29:55Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-natural-stat-trick.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T21:50:36Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nfl-directional-v2-future.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T21:54:40Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nfl-final-refresh-and-precommit-grading.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T19:29:10Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nfl-gameday-pregame-source.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T07:45:18Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nfl-future-shadow-freeze.yml",
+   "scheduled": false,
+   "lastRun": "2026-12-05T23:29:20Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nfl-kicker-appearance-coverage.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T20:04:02Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-nfl-matchup-context-future-shadow.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:29:20Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nfl-official-positive.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-04T12:37:13Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nfl-only-original-pregame-freeze.yml",
+   "scheduled": false,
+   "lastRun": "2026-12-05T23:29:12Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nfl-postgame-research-audit.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T00:36:28Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-compact-rankings.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T18:57:26Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-distribution-availability-review.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T16:04:01Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-approved-source-research.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T04:16:46Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nfl-roster-research-refresh.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-04T08:41:30Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-eight-priorities.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T03:11:54Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-goalie-usage.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T22:05:03Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-goblin-forward.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T18:57:26Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-last-minute-scratch-scan.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T11:42:08Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-market-accuracy-sprint.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T19:28:23Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-nfl-daily-line-movement.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:58:21Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-nov16-confirm-dnp.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-17T14:04:58Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-nhl-nov21-fast-full-grade.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-22T16:47:13Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "private-nhl-nov16-pending-player-reconciliation.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-17T14:02:10Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-nhl-nov8-19-strict-replay.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-21T04:42:09Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-nhl-official-stats.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T16:36:34Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-older-season-locked-training.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-21T05:04:13Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-nhl-period-backfill.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T19:14:25Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-selective-source-name-tests.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T14:58:38Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-nhl-prospective-grading.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T18:41:56Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "private-nhl-pregame-intel.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T02:43:52Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-selective-tier-trial.yml",
+   "scheduled": false,
+   "lastRun": "2026-12-06T18:57:26Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-shot-point-opportunity.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T15:58:57Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-specialist-history.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T08:53:17Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-standard-challenger-lab.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T18:49:24Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-standard-proof.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T16:37:52Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-strict-source-recovery.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T08:13:36Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nov16-daily-grade-summary.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-17T13:42:08Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-nhl-two-team-matchup.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T02:38:15Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-odds-quota-reconciliation.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T20:51:02Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-position-context-v3.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T04:16:25Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-nhl-validation-paper-audit.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T19:34:43Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "private-position-matchup-v2.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:29:20Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-pregame-nhl-freeze.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T03:07:21Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-priority-ml-training.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T21:16:14Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-seven-priority-nov16-research.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T22:28:58Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-seven-roadmap-report.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-04T21:40:32Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-shot-block-tail-and-nfl-matchup-v2.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:29:20Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-six-drive-audit-public-runner.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T16:39:16Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-source-readiness-refresh.yml",
+   "scheduled": false,
+   "lastRun": "2026-12-06T19:34:43Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-source-history-connections.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T07:37:09Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-source-reliability-audits.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T00:33:16Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "private-specialist-exclusion-audit.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T20:29:30Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "private-underdog-offline-identity-audit.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T02:13:42Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "public-eight-priority-sprint.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T00:08:11Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "public-modern-esports.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T21:56:52Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "public-expanded-recovery.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T00:18:20Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "public-native-archive-validation.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T22:20:14Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "public-nba-injury-cohort.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T03:22:48Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "public-non-cito-context.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T03:34:42Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "public-private-nhl-nfl-0900.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:29:08Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "public-original-evidence-followup.yml",
+   "scheduled": false,
+   "lastRun": null,
+   "lastConclusion": null,
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "public-six-evidence.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T00:30:10Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "publish-nhl-nfl-model-scorecards.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T19:34:43Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "publish-nfl-independent-coverage.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T08:13:08Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "publish-private-collector-health.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:44:01Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "publish-private-nhl-nfl-freeze-status.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:29:20Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "publish-safe-research-progress.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T19:36:42Z",
+   "lastConclusion": "skipped",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "refresh-allowlisted-nhl-rankings.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T19:00:25Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "roadmap-seven-private-regression.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-17T19:23:32Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "test-nhl-nfl-morning-capture-reliability.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:59:54Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "test-private-four-priorities-branch.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-10T00:38:22Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "ten-priority-guarded-followup.yml",
+   "scheduled": false,
+   "lastRun": null,
+   "lastConclusion": null,
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "seven-evidence-closure.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T03:22:48Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "test-private-nfl-all-matchup-sources.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-10T14:14:33Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "test-private-nfl-first-git-repeat-fix.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-13T16:32:32Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "test-private-nfl-forward-branch.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-09T17:23:26Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "test-private-nfl-higher-bias-shadow.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-10T10:03:56Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "test-private-nhl-standard-forward-improvement.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-12T14:49:52Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "test-private-sog-movement-branch.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-11T09:12:23Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-actual-line-evidence.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T13:08:47Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-advanced-evidence.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T00:46:17Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-dedicated-period-models.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T00:38:45Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-accuracy-coverage-sprint.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-18T01:59:31Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-dedicated-prop-models.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T00:32:58Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-end-of-day-evidence.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T01:46:00Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-expanded-nhl-history.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T00:08:56Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-five-priority-research.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-18T00:13:01Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-independent-nhl-fallback.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T17:20:08Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-goblin-166-registration.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T17:01:08Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-goblin-four-track.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-18T15:02:55Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-goblin-9am-source-and-line-replay.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-19T04:49:17Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-goblin-one-cohort-per-source.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-19T04:49:17Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-nfl-free-identity.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T17:01:08Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-nfl-gameday-freeze.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T17:01:08Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-nfl-goblin-game-bridge.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T17:01:08Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-nfl-official-injury-evidence.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T17:01:08Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-nov19-five-priority-private-review.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T22:24:03Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "validate-nhl-four-priority-audit.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T17:01:08Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-nov18-five-goblin-priorities.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T13:08:19Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-pinned-research-followup.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T22:34:45Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-open-model-accuracy-research.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-18T05:47:27Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-pinned-ten-roadmap.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T23:57:28Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-platform-exact-proof.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-20T14:50:09Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-player-context-private.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T14:11:12Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-expanded-ml-pr291.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T16:38:30Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-actual-sog-original-future.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-22T22:09:19Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-four-priority-sprint.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-17T23:46:24Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-four-market-freeze.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-22T22:03:53Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-goalie-expanded-grade-pr292.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T16:42:36Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "validate-private-ice-role-pr253.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-22T19:52:24Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-goalie-starter-history.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T16:51:37Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-nhl-concessions-pr254.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-22T21:11:54Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-nhl-sog-walkforward-pr256.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-22T21:26:29Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-nov22-complete-slate-grade.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-23T13:42:10Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "validate-private-pr120.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T19:22:36Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-pr121.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T19:32:27Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-nov19-points-consistency.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-19T14:37:33Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-pr123.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T19:55:29Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-pr122.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T19:37:00Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-pr124.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T19:58:00Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-pr126.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T20:23:05Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-pr125.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T20:03:51Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-pr128.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T20:42:16Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-pr127.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T20:31:12Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-pr129.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T20:53:52Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-pr130.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T20:59:04Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-private-sportsbook-matched-pr294.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-24T17:02:31Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-publish-accuracy-evidence.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T00:24:57Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "validate-six-forward-evidence.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T00:18:27Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-seven-roadmap-sprint.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-18T00:48:56Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-selective-future-accuracy.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-18T02:51:08Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-standard-adaptive-research.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T12:40:17Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-source-completion-evidence.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T00:51:42Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "validate-six-priority-models.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T20:31:04Z",
+   "lastConclusion": "success",
+   "category": "migrate_priority"
+  },
+  {
+   "workflow": "validate-standard-season-transfer.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-15T12:48:25Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "vct-private-historical-intake.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-25T11:16:32Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "verified-independent-nhl-capture.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-06T02:40:06Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "verify-private-bridge.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-08T20:03:46Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "verify-private-expanded-forecast-pr120.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-14T19:20:41Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  },
+  {
+   "workflow": "weekend-offday-frozen-research-checks.yml",
+   "scheduled": true,
+   "lastRun": "2026-12-05T23:19:23Z",
+   "lastConclusion": "success",
+   "category": "consolidate_or_migrate"
+  },
+  {
+   "workflow": "verify-private-nhl-nfl-daily-line-movement.yml",
+   "scheduled": false,
+   "lastRun": "2026-11-10T15:03:29Z",
+   "lastConclusion": "success",
+   "category": "retired_in_this_change"
+  }
+ ]
+}

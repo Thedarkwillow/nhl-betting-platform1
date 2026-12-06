@@ -47,12 +47,13 @@ async function probe(client,id){
  const out={};for(const [k,u] of Object.entries(urls)){try{const j=await getJson(client,u);out[k]={ok:true,keys:Object.keys(j).slice(0,12),sample:Array.isArray(j.data)&&j.data[0]?Object.keys(j.data[0]):undefined};}catch(e){out[k]={ok:false,error:e.message};}}
  return out;
 }
-async function run(root,{client=fetch,limit=15,mode="collect",ids}={}){
+async function run(root,{client=fetch,limit=15,mode="collect",ids,delayMs=0}={}){
  const list=ids??gameIds(root,limit);
  if(mode==="probe")return {kind:"nhl_special_teams_probe_v1",game:list[0]??null,endpoints:list[0]?await probe(client,Number(list[0])):{}};
  const games=[],failures={};
- for(const g of list){try{const id=Number(g),pbp=await getJson(client,officialPbpUrl(id)),sh=await shifts(client,id),rec=reconstruct(pbp,sh);let rc=null;try{rc=reconcileOfficial(rec.players,await officialToi(client,id));}catch(e){rc={error:/^(http_\d+|toi_incomplete)$/.test(e.message)?e.message:"toi_failed"};}games.push({gameId:g,...rec,reconciliation:rc});}
-  catch(e){const k=/^(http_\d+|Invalid NHL shiftchart.*|Incomplete NHL shiftchart pagination|Unverified NHL shiftchart.*|Missing official shiftchart pages)$/.test(e.message)?e.message.slice(0,60):/JSON|Unexpected/.test(e.message)?"parse_error":"collection_failed";failures[k]=(failures[k]??0)+1;}}
+ const pause=ms=>new Promise(r=>setTimeout(r,ms));let denied=false;
+ for(const g of list){if(denied)break;if(delayMs)await pause(delayMs);try{const id=Number(g),pbp=await getJson(client,officialPbpUrl(id)),sh=await shifts(client,id),rec=reconstruct(pbp,sh);let rc=null;try{rc=reconcileOfficial(rec.players,await officialToi(client,id));}catch(e){rc={error:/^(http_\d+|toi_incomplete)$/.test(e.message)?e.message:"toi_failed"};}games.push({gameId:g,...rec,reconciliation:rc});}
+  catch(e){if(/^http_(429|403|401)$/.test(e.message))denied=true;const k=/^(http_\d+|Invalid NHL shiftchart.*|Incomplete NHL shiftchart pagination|Unverified NHL shiftchart.*|Missing official shiftchart pages)$/.test(e.message)?e.message.slice(0,60):/JSON|Unexpected/.test(e.message)?"parse_error":"collection_failed";failures[k]=(failures[k]??0)+1;}}
  return {kind:"nhl_special_teams_collection_v1",requestedGames:list.length,games,failures,officialTotalsReconciled:games.some(x=>x.reconciliation&&!x.reconciliation.error)};
 }
 function summarize(res){
@@ -64,7 +65,7 @@ function summarize(res){
 }
 if(require.main===module){
  const mode=process.argv[2]||"collect",limit=Number(process.argv[3]||15),outFile=process.argv[4];
- run(process.cwd(),{mode,limit}).then(r=>{if(mode==="probe"){console.log(JSON.stringify(r));return;}
+ run(process.cwd(),{mode,limit,delayMs:2500}).then(r=>{if(mode==="probe"){console.log(JSON.stringify(r));return;}
   if(outFile){const b=Buffer.from(JSON.stringify(r));fs.writeFileSync(outFile,b);}
   console.log(JSON.stringify({...summarize(r),digest:sha(Buffer.from(JSON.stringify(r)))}));}).catch(()=>{console.error("special-teams collection unavailable");process.exitCode=1;});
 }

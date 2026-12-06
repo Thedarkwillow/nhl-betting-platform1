@@ -1,0 +1,69 @@
+name: Workflow failure supervisor
+on:
+  pull_request:
+    paths: ['.github/workflows/workflow-failure-supervisor.yml','scripts/workflow-failure-supervisor.cjs','test/workflow-failure-supervisor.test.cjs']
+  workflow_run:
+    workflows: ['Odds API DFS board recovery','Scheduled direct PrizePicks partner morning receipts','Native Underdog morning roster research','Verified morning paper calibration','Independent traditional context readiness','Multisport archived board model research','Paper grade performance summary','NFL upcoming slate context (shadow, restricted archive)']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'audit: report missing prediction freezes for a slot'
+        type: choice
+        options: [audit]
+        default: audit
+      audit_date:
+        description: 'Pacific date (YYYY-MM-DD)'
+        required: true
+      audit_slot:
+        description: 'Capture slot'
+        type: choice
+        options: ['06','09']
+        required: true
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: workflow-failure-supervisor-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.event.workflow_run.id || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  supervise:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.head_branch == 'main' && contains(fromJSON('["failure","timed_out"]'),github.event.workflow_run.conclusion))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/workflow-failure-supervisor.test.cjs
+      - name: Classify, recover once and alert once
+        if: github.event_name == 'workflow_run' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SUPERVISED_RUN: ${{ toJSON(github.event.workflow_run) }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          PROJECT_DISCORD_ALERTS_ENABLED: ${{ vars.PROJECT_DISCORD_ALERTS_ENABLED }}
+          PROJECT_DISCORD_PLATFORM_ROUTING_ENABLED: ${{ vars.PROJECT_DISCORD_PLATFORM_ROUTING_ENABLED }}
+          PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}
+          PROJECT_DISCORD_PLATFORM_ROUTES: ${{ secrets.PROJECT_DISCORD_PLATFORM_ROUTES }}
+        run: node scripts/workflow-failure-supervisor.cjs failure
+      - name: Audit missing prediction freezes
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          AUDIT_DATE: ${{ inputs.audit_date }}
+          AUDIT_SLOT: ${{ inputs.audit_slot }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          PROJECT_DISCORD_ALERTS_ENABLED: ${{ vars.PROJECT_DISCORD_ALERTS_ENABLED }}
+          PROJECT_DISCORD_PLATFORM_ROUTING_ENABLED: ${{ vars.PROJECT_DISCORD_PLATFORM_ROUTING_ENABLED }}
+          PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}
+          PROJECT_DISCORD_PLATFORM_ROUTES: ${{ secrets.PROJECT_DISCORD_PLATFORM_ROUTES }}
+        run: node scripts/workflow-failure-supervisor.cjs audit

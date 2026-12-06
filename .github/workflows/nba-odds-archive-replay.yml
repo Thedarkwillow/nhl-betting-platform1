@@ -1,0 +1,49 @@
+name: NBA Odds API exact-capture archive replay
+on:
+  pull_request:
+    paths: ['.github/workflows/nba-odds-archive-replay.yml','scripts/replay-nba-odds-archive.cjs','test/replay-nba-odds-archive.test.cjs']
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Pacific capture date (YYYY-MM-DD)'
+        default: '2026-12-05'
+      slots:
+        description: 'Comma-separated slots'
+        default: '06,09'
+permissions:
+  contents: read
+concurrency:
+  group: nba-odds-archive-replay
+  cancel-in-progress: false
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/replay-nba-odds-archive.test.cjs
+      - name: Replay exact archived captures, zero credits, counts only
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          REPLAY_DATE: ${{ inputs.date }}
+          REPLAY_SLOTS: ${{ inputs.slots }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          h=$(TZ=America/Los_Angeles date +%H%M)
+          if [[ ( "$h" > 0549 && "$h" < 0741 ) || ( "$h" > 0849 && "$h" < 1041 ) ]]; then echo '{"status":"capture_minutes_protected"}' > "$RUNNER_TEMP/nba-replay.json"; else
+            node scripts/replay-nba-odds-archive.cjs | tee "$RUNNER_TEMP/nba-replay.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch'
+        with:
+          name: nba-odds-archive-replay-counts
+          path: ${{ runner.temp }}/nba-replay.json
+          if-no-files-found: warn

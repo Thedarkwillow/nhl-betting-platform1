@@ -29,7 +29,7 @@ async function mirror(archive,parts,{token,client=fetch,cap=12}={}){
    if(d.encoding!=="base64"||!Buffer.from(d.content,"base64").equals(bytes))throw Error("backup_digest_mismatch");verified++;
   }});
  }
- return {status:verified>0?"private_backup_verified":"private_backup_no_verified_pages",mirrored,verified,providerRequests:0,rawRowsPublished:0};
+ return {status:verified>0?"private_backup_verified":"private_backup_no_verified_pages",mirrored,verified,providerRequests:0,rawRowsPublished:0,cap,capReached:mirrored>=cap};
 }
-if(require.main===module)(async()=>{const token=process.env.BDL_PRIVATE_ARCHIVE_TOKEN;if(!token){console.log(JSON.stringify({status:"private_backup_credentials_missing",mirrored:0,providerRequests:0}));process.exitCode=1;return;}const a=archiveFrom(process.env),parts=await backupPlan(a);const r=await mirror(a,parts,{token});console.log(JSON.stringify(r));if(r.status!=="private_backup_verified")process.exitCode=1;})().catch(()=>{console.error("Private backup stopped safely");process.exitCode=1;});
+if(require.main===module)(async()=>{const token=process.env.BDL_PRIVATE_ARCHIVE_TOKEN;if(!token){console.log(JSON.stringify({status:"private_backup_credentials_missing",mirrored:0,providerRequests:0}));process.exitCode=1;return;}const a=archiveFrom(process.env),parts=await backupPlan(a);const cap=Number(process.env.BDL_BACKUP_CAP||12);const r=await mirror(a,parts,{token,cap});console.log(JSON.stringify(r));if(r.status!=="private_backup_verified")process.exitCode=1;})().catch(()=>{console.error("Private backup stopped safely");process.exitCode=1;});
 module.exports={mirror,REPO,backupPlan};

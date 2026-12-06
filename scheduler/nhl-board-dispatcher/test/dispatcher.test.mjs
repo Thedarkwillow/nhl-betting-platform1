@@ -108,3 +108,11 @@ test("freeze audit is dispatched once per late hour with the Pacific date and sl
  assert.equal(y.decision,"freeze_audit_already_exists");assert.equal(dup.length,1);
  assert.equal((await auditTick({env:token,now:"2026-12-07T15:05:00Z",client:client([],[])})).decision,"outside_freeze_audit_hour");
 });
+test("NHL special-teams collection is dispatched only outside the protected window, once per hour",async()=>{
+ const {contextTick}=await import("../src/index.mjs");
+ const wf="nhl-special-teams-collection.yml";
+ const calls=[],x=await contextTick({env:token,now:"2026-12-07T19:20:00Z",client:client([],calls),workflow:wf});
+ assert.equal(x.decision,"context_dispatched");assert.match(calls[1].url,/nhl-special-teams-collection\.yml\/dispatches/);
+ assert.equal((await contextTick({env:token,now:"2026-12-07T12:20:00Z",client:client([],[]),workflow:wf})).decision,"outside_context_hour");
+ assert.equal((await contextTick({env:token,now:"2026-12-07T19:40:00Z",client:client([run("2026-12-07T19:21:00Z",{event:"workflow_dispatch"})],[]),workflow:wf})).decision,"context_already_current");
+});

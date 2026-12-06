@@ -1,0 +1,34 @@
+name: NBA schedule identity diagnosis (counts only)
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Archive date (YYYY-MM-DD) for the Underdog archive diagnosis'
+        default: '2026-12-06'
+      slot:
+        description: 'Slot (06 or 09)'
+        default: '06'
+permissions:
+  contents: read
+concurrency:
+  group: nba-identity-diagnose
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/diagnose-nba-identity.cjs
+      - name: Archive diagnosis (restricted read, counts only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/diagnose-nba-identity.cjs archive "${{ inputs.date }}" "${{ inputs.slot }}"

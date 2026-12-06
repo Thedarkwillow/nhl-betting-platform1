@@ -107,7 +107,7 @@ function organize(rows){
  return new Map([...groups].map(([k,a])=>[k,[...a.values()].filter(Boolean).sort((a,b)=>dt(a.asOf)-dt(b.asOf)||a.eventId.localeCompare(b.eventId)||a.playerId.localeCompare(b.playerId)||a.line-b.line)]));
 }
 function trials(rows){
- return rows.filter(r=>["higher","lower"].includes(r.outcome)&&dt(r.asOf)<dt(r.startAt)&&dt(r.startAt)<dt(r.officialFinalAt)&&
+ return rows.filter(r=>r.tier==="standard"&&["higher","lower"].includes(r.outcome)&&dt(r.asOf)<dt(r.startAt)&&dt(r.startAt)<dt(r.officialFinalAt)&&
   prob(r.probability?.higher)&&prob(r.probability?.lower)&&r.probability.higher+r.probability.lower>0&&
   prob(r.baseline?.higher)&&prob(r.baseline?.lower)&&r.baseline.higher+r.baseline.lower>0)
   .map(r=>({...r,gameId:r.eventId,slate:pacificDay(r.startAt),originalHigher:r.probability.higher/(r.probability.higher+r.probability.lower),

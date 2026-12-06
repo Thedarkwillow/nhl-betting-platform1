@@ -17,14 +17,14 @@ on:
         default: grade
         required: true
   schedule:
-    - cron: '19 6 * * *'
-      timezone: America/Los_Angeles
-    - cron: '19 9 * * *'
-      timezone: America/Los_Angeles
-    - cron: '50 10 * * *'
-      timezone: America/Los_Angeles
-    - cron: '50 18 * * *'
-      timezone: America/Los_Angeles
+    # UTC fallbacks for both Pacific offsets; the script verifies the actual hour.
+    - cron: '19 13 * * *'
+    - cron: '19 14 * * *'
+    - cron: '19 16 * * *'
+    - cron: '19 17 * * *'
+    # Early and midday grading, separate from morning board collection.
+    - cron: '50 11 * * *'
+    - cron: '50 19 * * *'
 permissions:
   contents: read
 concurrency:
@@ -32,7 +32,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   research:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'schedule')
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,7 +45,7 @@ jobs:
       - run: node --test test/current-independent-identity.test.cjs test/model-parity-context.test.cjs test/morning-board-identity-join.test.cjs test/morning-nfl-rush-forward.test.cjs test/morning-nfl-weather-paper.test.cjs test/morning-team-matchup-paper.test.cjs test/morning-expanded-markets.test.cjs test/morning-court-ice-role-shadow.test.cjs test/morning-nfl-role-shadow.test.cjs test/morning-paper-calibration.test.cjs test/public-prop-calibration.test.cjs test/past-only-calibration-research.test.cjs test/capture-public-morning-boards.test.cjs
       - run: python3 -m unittest discover -s test -p test_export_nba_paper_position_evidence.py
       - name: Freeze or grade in restricted storage, publish counts only
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.event_name != 'push' && github.ref == 'refs/heads/main'
         env:
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
           ACTUAL_HOUR_RECOVERY: "true"
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           mode=freeze
-          if [[ "$GITHUB_EVENT_NAME" == schedule && ( "$GITHUB_EVENT_SCHEDULE" == '50 10 * * *' || "$GITHUB_EVENT_SCHEDULE" == '50 18 * * *' ) ]]; then mode=grade; fi
+          if [[ "$GITHUB_EVENT_NAME" == schedule && ( "$GITHUB_EVENT_SCHEDULE" == '50 11 * * *' || "$GITHUB_EVENT_SCHEDULE" == '50 19 * * *' ) ]]; then mode=grade; fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then mode=freeze; fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then mode="${PAPER_MANUAL_MODE:-grade}"; fi
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
@@ -69,7 +69,7 @@ jobs:
           fi
           node scripts/morning-paper-research.cjs "$mode" "$RUNNER_TEMP/morning-paper-calibration-receipt.json"
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.event_name != 'push' && github.ref == 'refs/heads/main'
         with:
           name: morning-paper-calibration-receipt
           path: ${{ runner.temp }}/morning-paper-calibration-receipt.json

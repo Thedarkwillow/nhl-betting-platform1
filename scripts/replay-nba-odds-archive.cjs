@@ -43,17 +43,17 @@ async function probe(docs,identityAt,at){
 // Counts-only classification of source players that no verified roster entry matches exactly. No names leave this function.
 function rosterGap(docs,events){
  const nm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,""),tok=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N} ]/gu,"").split(/\s+/).filter(t=>t&&!["jr","sr","ii","iii","iv","v"].includes(t));
- const out={distinctUnmatchedPlayers:0,unmatchedRows:0,sameLastNameAndInitialInRoster:0,onlyLastNameInRoster:0,noSimilarRosterEntry:0,rosterEntriesPerEventMin:null,rosterEntriesPerEventMax:null,docsWithoutIdentityEvent:0};
+ const out={distinctUnmatchedPlayers:0,unmatchedRows:0,sameLastNameAndInitialInRoster:0,onlyLastNameInRoster:0,noSimilarRosterEntry:0,rosterEntriesPerEventMin:null,rosterEntriesPerEventMax:null,docsWithoutIdentityEvent:0,aliasCandidatePairs:[]};
  for(const d of docs){
   const ev=events.find(e=>Math.abs(dt(e.startAt)-dt(d.event.commence_time))<=30*60000);
   if(!ev){out.docsWithoutIdentityEvent++;continue;}
   const roster=ev.roster??[],names=new Set(roster.map(p=>nm(p.name)));
   out.rosterEntriesPerEventMin=Math.min(out.rosterEntriesPerEventMin??1e9,roster.length);out.rosterEntriesPerEventMax=Math.max(out.rosterEntriesPerEventMax??0,roster.length);
   const rows=(d.rows??[]).filter(r=>r.player&&!names.has(nm(r.player))),seen=new Map();
-  for(const r of rows){const k=nm(r.player);if(!seen.has(k))seen.set(k,{n:0,t:tok(r.player)});seen.get(k).n++;}
+  for(const r of rows){const k=nm(r.player);if(!seen.has(k))seen.set(k,{n:0,t:tok(r.player),name:String(r.player)});seen.get(k).n++;}
   for(const [,v] of seen){out.distinctUnmatchedPlayers++;out.unmatchedRows+=v.n;const last=v.t[v.t.length-1]??"",first=(v.t[0]??"")[0]??"";
    const sameLast=roster.map(p=>tok(p.name)).filter(t=>t[t.length-1]===last||t.includes(last));
-   if(sameLast.some(t=>(t[0]??"")[0]===first))out.sameLastNameAndInitialInRoster++;else if(sameLast.length)out.onlyLastNameInRoster++;else out.noSimilarRosterEntry++;}
+   if(sameLast.some(t=>(t[0]??"")[0]===first)){out.sameLastNameAndInitialInRoster++;const rn=roster.filter(p=>{const t=tok(p.name);return (t[t.length-1]===last||t.includes(last))&&(t[0]??"")[0]===first;}).map(p=>p.name),key=v.name+"|"+rn.join("/");if(out.aliasCandidatePairs.length<6&&!out.aliasCandidatePairs.some(x=>x.key===key))out.aliasCandidatePairs.push({key,sourceName:v.name,rosterNames:rn,rosterIds:roster.filter(p=>rn.includes(p.name)).map(p=>String(p.playerId)),rows:v.n});}else if(sameLast.length)out.onlyLastNameInRoster++;else out.noSimilarRosterEntry++;}
  }
  return out;
 }

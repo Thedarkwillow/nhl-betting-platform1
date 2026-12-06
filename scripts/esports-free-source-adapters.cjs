@@ -218,7 +218,7 @@ async function collectGrid(env,client=fetch,root=null){
 }
 async function main(){
  const root=fs.realpathSync(process.argv[2]),dest=process.argv[3];
- if(root===path.resolve(__dirname,"..")||!fs.existsSync(path.join(root,".git"))||process.env.RESTRICTED_DESTINATION_VERIFIED!=="1"||!dest||path.dirname(path.resolve(dest))!==path.resolve(process.env.RUNNER_TEMP||"."))throw Error("private destination required");
+ if(root===path.resolve(__dirname,"..")||!(fs.existsSync(path.join(root,".git"))||process.env.RESTRICTED_STORAGE==="r2")||process.env.RESTRICTED_DESTINATION_VERIFIED!=="1"||!dest||path.dirname(path.resolve(dest))!==path.resolve(process.env.RUNNER_TEMP||"."))throw Error("private destination required");
  // Independent providers may run concurrently; each provider retains its own bounded rate and refusal gates.
  const [d,p,g]=await Promise.all([collectDota(root),collectPanda(process.env),collectGrid(process.env,fetch,root)]);
  const report={kind:"esports_free_provider_collection_v1",observedAt:iso(Date.now()),providers:[d.report,p.report,g.report],paidProviderEndpointsCalled:0,rawRowsPublished:0,originalOffersVerified:0,platformSettlementVerified:false,modelPromoted:false};

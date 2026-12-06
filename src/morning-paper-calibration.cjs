@@ -37,7 +37,10 @@ function mass(counts,weighted=null,line){
  }
  return Object.fromEntries(Object.entries(q).map(([k,v])=>[k,v/w]));
 }
-function frame(offers,history,{clock,obs,sourceDigest,source,slot,date,trigger,revision}){
+const ALTERNATE_TIERS=new Set(["goblin","demon","native_variant"]);
+function frame(offers,history,{clock,obs,sourceDigest,source,slot,date,trigger,revision,tierMode="standard"}){
+ const alternate=tierMode==="alternate";
+ if(!alternate&&tierMode!=="standard")throw Error("invalid_tier_mode");
  const t=dt(clock);
  if(!Number.isFinite(t)||!(dt(obs)<=t&&t-dt(obs)<=30*60000)||!/^\d{4}-\d\d-\d\d$/.test(date)||
   !["06","09"].includes(slot)||!/^[a-f0-9]{64}$/.test(sourceDigest)||!/^[a-f0-9]{40}$/.test(revision))throw Error("invalid_freeze_provenance");
@@ -52,13 +55,14 @@ function frame(offers,history,{clock,obs,sourceDigest,source,slot,date,trigger,r
  const seen=new Set(),states={},rows=[];
  const skip=k=>states[k]=(states[k]??0)+1;
  for(const r of offers){
-  if(!isSport(r.sport,r.market)||!["PrizePicks","Underdog"].includes(r.platform)||r.tier!=="standard"||
+  if(!isSport(r.sport,r.market)||!["PrizePicks","Underdog"].includes(r.platform)||(alternate?!ALTERNATE_TIERS.has(r.tier):r.tier!=="standard")||
    r.period!=="full_game"||![r.offerId,r.playerId,r.eventId,r.team,r.opponent].every(x=>typeof x==="string"&&x)||
    !finite(r.line)||!Number.isInteger(r.line*2)||r.team===r.opponent||!(dt(r.startAt)>t+900000)||
-   !Array.isArray(r.sides)||r.sides.length!==2||!r.sides.includes("Higher")||!r.sides.includes("Lower")){
+   !Array.isArray(r.sides)||new Set(r.sides).size!==r.sides.length||
+   (alternate?r.sides.length<1||r.sides.length>2||!r.sides.every(x=>x==="Higher"||x==="Lower"):r.sides.length!==2||!r.sides.includes("Higher")||!r.sides.includes("Lower"))){
     skip("ineligible_offer_scope");continue;
   }
-  const k=key([r.platform,r.sport,r.market,r.playerId,r.eventId,r.line]);
+  const k=alternate?key([r.platform,r.sport,r.offerId]):key([r.platform,r.sport,r.market,r.playerId,r.eventId,r.line]);
   if(seen.has(k)){skip("duplicate_threshold");continue;}seen.add(k);
   const h=[...(byPlayer.get(key([r.sport,r.market,r.playerId]))?.values()??[])].filter(x=>x&&x.eventId!==r.eventId&&dt(x.startAt)<t)
    .sort((a,b)=>dt(b.startAt)-dt(a.startAt));
@@ -69,7 +73,7 @@ function frame(offers,history,{clock,obs,sourceDigest,source,slot,date,trigger,r
    baseline:mass(lineHistory.modelLast20,null,r.line),priorAppearances:h20.length,lineHistory});
  }
  return {kind:"restricted_morning_paper_freeze_v1",clock,obs,sourceDigest,source,slot,date,trigger,revision,model:MODEL,
-  rows,states,modelCalibrated:false,appSettlementVerified:false};
+  rows,states,tierMode,modelCalibrated:false,appSettlementVerified:false};
 }
 function grade(f,finals,now){
  const t=dt(now),by=new Map();
@@ -219,4 +223,4 @@ function evaluate(rows,prior){
   fitAt:prior.fitAt,training:{decisions:prior.decisions,games:prior.games,slates:prior.slates},holdout:{decisions:hold.length,
    distinctGames:raw.distinctGames,dates,againstRaw:raw,againstHitRate:baseline,reliability,allOutcomes}};
 }
-module.exports={hash,dt,MODEL,categories,isSport,frame,grade,organize,fit,evaluate,lineHistoryFeatures,mass};
+module.exports={ALTERNATE_TIERS,hash,dt,MODEL,categories,isSport,frame,grade,organize,fit,evaluate,lineHistoryFeatures,mass};

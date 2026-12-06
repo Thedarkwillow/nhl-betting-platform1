@@ -27,7 +27,7 @@ function offers(doc,clock,sport=doc.sport??"NFL",{allTiers=false}={}){
  }
  return rows;
 }
-async function readUnderdogPaper(a,date,slot,clock,sport="NFL"){
+async function readUnderdogPaper(a,date,slot,clock,sport="NFL",{allTiers=false}={}){
  if(!approvedSports.has(sport))throw Error("invalid_underdog_sport");
  if(!sameSlot(clock,date,slot))throw Error("invalid_underdog_freeze_clock");
  const base=["morning",date,slot,"underdog-native","scheduled"].join("/");
@@ -45,6 +45,6 @@ async function readUnderdogPaper(a,date,slot,clock,sport="NFL"){
   d.date!==date||d.slot!==slot||(d.trigger!=="schedule"&&!(d.trigger==="workflow_dispatch"&&d.triggerIdentification==="external_in_hour_dispatch"&&r.trigger===d.trigger&&r.triggerIdentification===d.triggerIdentification))||d.researchOnly!==true||d.appAvailabilityVerified!==false||
   d.at!==r.at||d.sourceDigest!==r.sourceDigest||!Number.isFinite(dt(d.httpDate))||Math.abs(dt(d.httpDate)-dt(d.at))>120000||
   !Array.isArray(d.rows)||d.rows.length!==r.rows)throw Error("invalid_underdog_board");
- return {obs:r.at,sourceDigest:r.archiveDigest,source:"scheduled_original_underdog_archive",requests:0,rows:offers(d,clock)};
+ return {obs:r.at,sourceDigest:r.archiveDigest,source:"scheduled_original_underdog_archive",requests:0,rows:offers(d,clock,sport,{allTiers})};
 }
 module.exports={readUnderdogPaper,offers};

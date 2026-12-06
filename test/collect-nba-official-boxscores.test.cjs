@@ -1,0 +1,24 @@
+"use strict";
+const {test}=require("node:test"),assert=require("node:assert/strict");
+const {parse,run,gameId,minutes,key}=require("../scripts/collect-nba-official-boxscores.cjs");
+const pl=(id,o={})=>({personId:id,played:"1",starter:o.s?"1":"0",position:o.pos??"",statistics:{minutes:o.min??"PT10M30.00S",fieldGoalsAttempted:o.fga??5,fieldGoalsMade:2,freeThrowsAttempted:o.fta??2,freeThrowsMade:1,turnovers:o.tov??1,threePointersAttempted:1,points:o.pts??5,reboundsTotal:3,assists:2}});
+const team=(id,ps,ts)=>({teamId:id,players:ps,statistics:ts});
+const doc=(id,status=3)=>({game:{gameId:id,gameStatus:status,gameTimeUTC:"2024-01-01T00:00:00Z",
+ awayTeam:team(1,[pl(1,{s:1,pos:"G"}),pl(2)],{fieldGoalsAttempted:10,freeThrowsAttempted:4,turnovers:2,points:10}),
+ homeTeam:team(2,[pl(3,{s:1,pos:"F"}),pl(4,{fga:6})],{fieldGoalsAttempted:12,freeThrowsAttempted:4,turnovers:2,points:10})}});
+const ok=o=>({ok:true,status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(o))});
+const arch=()=>{const m=new Map();return {m,read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}};};
+test("ids and minutes",()=>{assert.equal(gameId(2023,1),"0022300001");assert.equal(gameId(2026,1230),"0022601230");assert.equal(minutes("PT34M12.50S"),2052.5);assert.equal(minutes(""),null);});
+test("starter position is the game label, bench is null, and team totals reconcile or not honestly",()=>{
+ const p=parse(Buffer.from(JSON.stringify(doc("0022300001"))),"0022300001");
+ assert.deepEqual(p.teams[0].players.map(x=>x.position),["G",null]);assert.equal(p.teams[0].reconciliation.fga,true);assert.equal(p.teams[1].reconciliation.fga,false);
+ assert.equal(parse(Buffer.from(JSON.stringify(doc("0022300001",2))),"0022300001").final,false);
+ assert.throws(()=>parse(Buffer.from(JSON.stringify(doc("0022300002"))),"0022300001"),/schema/);
+});
+test("run stores finals once, ends a season frontier after non-final games, stops on 429",async()=>{
+ const a=arch();const client=async u=>{const id=String(u).match(/boxscore_(\d+)/)[1];return id==="0022300001"?ok(doc(id)):ok(doc(id,1));};
+ const r=await run({archive:a,client,seasons:[2023],delayMs:0});assert.equal(r.stored,1);assert.equal(r.notFinal,2);assert.equal(r.startersWithPosition,2);
+ assert.equal(JSON.parse(a.m.get(key("0022300001"))).teams[0].players[1].position,null);
+ assert.equal((await run({archive:a,client,seasons:[2023],delayMs:0})).already,1);
+ const l=await run({archive:arch(),client:async()=>({ok:false,status:429}),seasons:[2023],delayMs:0});assert.equal(l.stoppedBy,"http_429");assert.equal(l.requests,1);
+});

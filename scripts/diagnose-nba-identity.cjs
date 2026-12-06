@@ -3,6 +3,7 @@
 // no board is downloaded and nothing is archived. Output contains HTTP statuses, counts and error classes, never rows.
 const {links}=require("./nba-public-schedule-corroboration.cjs");
 const {previewLinks,espnGames,collect}=require("./nba-official-preview-schedule.cjs");
+const {archiveFrom}=require("./morning-board-identity-join.cjs");
 const UA="NBA schedule research/1.0";
 const et=t=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
 async function probe(url,accept){const o={status:null,bytes:0,error:null,text:null};
@@ -22,5 +23,32 @@ async function run(at=new Date().toISOString()){
  out.conclusion=out.stages.collect.ok?"official_preview_schedule_available":out.stages.cdnSchedule.status===403?"official_schedule_blocked_and_fallback_failed":"fallback_failed";
  return out;
 }
-if(require.main===module)run().then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("diagnosis unavailable");process.exitCode=1;});
-module.exports={run};
+
+// Archive mode (restricted storage read, counts only): why did archived Underdog rows lack or fail identity?
+function shape(label){
+ if(typeof label!=="string")return "no_label";
+ const p=label.split(" @ ");if(p.length!==2)return "no_at_separator";
+ const code=t=>/^[A-Z]{2,4}$/.test(t);
+ return code(p[0])&&code(p[1])?"both_codes":code(p[0])||code(p[1])?"one_code":"names";
+}
+async function archived(archive,date,slot,sports){
+ const out={kind:"underdog_archive_identity_diagnosis_v1",date,slot,sports:{}};
+ for(const sport of sports){
+  const base=["morning",date,slot,"underdog-native","scheduled"].join("/");
+  const rec=await archive.read(base+"/"+sport+"-receipt.json",{missingOk:true});
+  if(!rec){out.sports[sport]={status:"no_receipt"};continue;}
+  const r=JSON.parse(rec),raw=await archive.read(base+"/"+sport+"-"+r.archiveDigest+".json",{missingOk:true});
+  if(!raw){out.sports[sport]={status:"packet_not_found"};continue;}
+  const d=JSON.parse(raw),rows=d.rows??[],shapes={},events=new Set(),pairs=new Set();let withIdentity=0;const resolved={};
+  for(const x of rows){const sh=shape(x.native?.eventLabel);shapes[sh]=(shapes[sh]??0)+1;events.add(x.providerEventId);if(x.identity){withIdentity++;pairs.add(x.identity.team+"|"+x.identity.opponent);}}
+  for(const x of d.identityResearch??[]){const k=x.status??x.result??"unknown";resolved[k]=(resolved[k]??0)+1;}
+  out.sports[sport]={rows:rows.length,distinctEvents:events.size,withIdentity,labelShapes:shapes,distinctTeamPairs:pairs.size,resolution:resolved,
+   // public team-code pairs only (NBA): aggregate, no player rows
+   pairs:sport==="NBA"?[...pairs].sort():undefined};
+ }
+ return out;
+}
+if(require.main===module&&process.argv[2]==="archive"){
+ const date=process.argv[3],slot=process.argv[4];archived(archiveFrom(process.env),date,slot,["NBA","CS2","VALORANT","DOTA2","LOL"]).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("archive diagnosis unavailable");process.exitCode=1;});
+}else if(require.main===module)run().then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("diagnosis unavailable");process.exitCode=1;});
+module.exports={run,shape,archived};

@@ -146,7 +146,7 @@ test("alternate tier mode freezes Goblin, Demon and one-sided offers separately,
  a.throws(()=>frame([goblin],h,{...options,tierMode:"mystery"}),/invalid_tier_mode/);
 });
 
-test("intraday grading resolves a finished same-day event once per hour, leaves the freeze untouched, and never fits calibration",async()=>{
+test("intraday grading resolves a finished same-day event once per half hour, leaves the freeze untouched, and never fits calibration",async()=>{
  const {settleIntraday}=require("../scripts/morning-paper-research.cjs");
  const map=new Map(),archive={putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;},read:async k=>map.get(k)};
  const f=frame([o],historic(),options);
@@ -158,8 +158,8 @@ test("intraday grading resolves a finished same-day event once per hour, leaves 
  const done=await settleIntraday(archive,()=>"2026-11-29T22:30:00Z",{loadHistory:()=>[final]});
  a.equal(done.grades.resolved,1);a.equal(done.frozenPredictionsModified,false);
  const again=await settleIntraday(archive,()=>"2026-11-29T22:45:00Z",{loadHistory:()=>[{...final,value:1}]});
- a.equal(again.grades.resolved,1,"same-hour assessment is immutable and reused");
+ a.equal(again.grades.resolved,1,"same-half-hour assessment is immutable and reused");
  for(const [k,v] of freezeBytes)a.equal(map.get(k),v);
- a.ok([...map.keys()].some(k=>/assessments\/2026-11-29-intraday-14\.json$/.test(k)));
+ a.ok([...map.keys()].some(k=>/assessments\/2026-11-29-intraday-1430\.json$/.test(k)));
  a.ok(![...map.keys()].some(k=>k.includes("/fits/")));
 });

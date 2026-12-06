@@ -415,7 +415,7 @@ async function settle(a,clock=now,{loadHistory=history}={}){
 }
 // Same-day grading of freezes whose events have already finished. Read-only against frozen archives: it never rewrites a freeze,
 // never fits calibration, and writes one immutable assessment per Pacific hour. Unfinished events stay pending.
-const hourOf=t=>String(new Date(dt(t)).toLocaleString("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hour12:false})).slice(0,2).padStart(2,"0");
+const hourOf=t=>{const p=new Date(dt(t)).toLocaleString("en-GB",{timeZone:"America/Los_Angeles",hour:"2-digit",minute:"2-digit",hour12:false}).replace(":","");return p.slice(0,2)+(Number(p.slice(2))>=30?"30":"00");};
 async function settleIntraday(a,clock=now,{loadHistory=history}={}){
  const t=clock(),today=dayClock(dt(t)).date,base=archBase+"/assessments/",target=base+today+"-intraday-"+hourOf(t)+".json";
  const existing=decode(await get(a,target));

@@ -5,7 +5,8 @@
 const fs=require("node:fs"),path=require("node:path");
 const {officialPbpUrl,officialShiftsUrl,validateShiftPages,seconds}=require("../src/nhl-official-period-events.cjs");
 const {strengthSegments,specialTeamsSeconds,situationAgreement}=require("../src/nhl-special-teams.cjs");
-const {sha}=require("./morning-board-identity-join.cjs");
+const {sha,archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
+const BASE="morning/nhl-special-teams/v1";
 const START={1:0,2:1200,3:2400,4:3600};
 const outDir="research/independent-traditional-history/nhl-regulation";
 function gameIds(root,limit){
@@ -33,11 +34,10 @@ function reconstruct(pbp,shiftRows){
  return {gameEnd:r.gameEnd,issues:r.issues,situation:agree,players,ppSegmentSeconds:r.segments.filter(g=>g.diffHome!==0).reduce((n,g)=>n+g.end-g.start,0)};
 }
 // Official per-game PP/SH time on ice (seconds) for reconciliation.
-async function officialToi(client,id){
- const u="https://api.nhle.com/stats/rest/en/skater/timeonice?isAggregate=false&isGame=true&start=0&limit=100&cayenneExp="+encodeURIComponent("gameId="+id);
- const j=await getJson(client,u);if(!Number.isSafeInteger(j.total)||!Array.isArray(j.data)||j.data.length!==j.total)throw Error("toi_incomplete");
- return new Map(j.data.map(r=>[r.playerId,{pp:r.ppTimeOnIce,sh:r.shTimeOnIce}]));
-}
+const toiUrl=id=>"https://api.nhle.com/stats/rest/en/skater/timeonice?isAggregate=false&isGame=true&start=0&limit=100&cayenneExp="+encodeURIComponent("gameId="+id);
+function parseToi(j){if(!Number.isSafeInteger(j.total)||!Array.isArray(j.data)||j.data.length!==j.total)throw Error("toi_incomplete");
+ return new Map(j.data.map(r=>[r.playerId,{pp:r.ppTimeOnIce,sh:r.shTimeOnIce}]));}
+const officialToi=async(client,id)=>parseToi(await getJson(client,toiUrl(id)));
 function reconcileOfficial(allPlayers,official){
  const goalies=allPlayers.filter(p=>p.pos==="G").length,unknownPos=allPlayers.filter(p=>p.pos===null).length;
  const players=allPlayers.filter(p=>p.pos!=="G");
@@ -47,6 +47,44 @@ function reconcileOfficial(allPlayers,official){
   matched++;const d=Math.abs(p.pp-o.pp)+Math.abs(p.pk-o.sh);absSum+=d;if(d===0)exact++;if(d<=2)within2++;diffs.push(d);}
  diffs.sort((a,b)=>a-b);
  return {players:players.length,goaliesExcluded:goalies,unknownPosition:unknownPos,matched,missingOfficial:missing,badOfficial:bad,exact,within2s:within2,meanAbsSeconds:matched?Math.round(absSum/matched*100)/100:null,p95AbsSeconds:diffs.length?diffs[Math.floor(diffs.length*.95)]:null};
+}
+
+// Incremental restricted-storage collection. Regular-season IDs are sequential (YYYY02NNNN). A game is stored once (immutable,
+// readback-verified) and never re-requested. Unfinished games and shift charts that are not yet published (total 0) are skipped
+// without storing, and a season frontier ends after two consecutive non-final games. Stops on 401/403/429.
+const SEASON_GAMES=1312,FINAL=new Set(["FINAL","OFF"]);
+const gameKey=id=>BASE+"/"+id+".json";
+async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=40,maxRequests=200,delayMs=2500,now=()=>new Date().toISOString()}){
+ const out={kind:"nhl_special_teams_archive_run_v1",stored:0,alreadyArchived:0,notFinal:0,shiftsNotPublished:0,failures:{},requests:0,stoppedBy:null,perSeason:{}};
+ const pause=ms=>new Promise(r=>setTimeout(r,ms));
+ const call=async url=>{if(out.requests>=maxRequests){out.stoppedBy="request_cap";throw new Diag("request_cap",{});}
+  if(out.requests&&delayMs)await pause(delayMs);out.requests++;return getJson(client,url);};
+ const guarded=async f=>{try{return await f();}catch(e){if(/^http_(401|403|429)$/.test(e.message))out.stoppedBy=e.message;throw e;}};
+ for(const season of seasons){
+  const ps=out.perSeason[season]={stored:0,already:0};let nonFinal=0;
+  for(let n=1;n<=SEASON_GAMES;n++){
+   if(out.stoppedBy||out.stored>=maxGames)return out;
+   const id=season*1e6+20000+n;
+   if(await archive.read(gameKey(id),{missingOk:true})){out.alreadyArchived++;ps.already++;continue;}
+   try{
+    const pbp=await guarded(()=>call(officialPbpUrl(id)));
+    if(!FINAL.has(pbp.gameState)){out.notFinal++;if(++nonFinal>=2)break;continue;}
+    nonFinal=0;
+    const pages=[];let loaded=0,total=null;
+    for(let i=0;i<10;i++){const p=await guarded(()=>call(officialShiftsUrl(id,{start:loaded,limit:500})));
+     if(!Number.isSafeInteger(p.total)||!Array.isArray(p.data))throw new Diag("shift_schema",{});
+     if(total===0){break;}total=p.total;if(total===0){out.shiftsNotPublished++;pages.length=0;break;}
+     loaded+=p.data.length;pages.push(p);if(p.data.length===0||loaded>=total)break;}
+    if(!pages.length)continue;
+    const rows=validateShiftPages(pages,id).filter(r=>r.typeCode===517),rec=reconstruct(pbp,rows);
+    let rc;try{rc=reconcileOfficial(rec.players,parseToi(await guarded(()=>call(toiUrl(id)))));}catch(e){rc={error:/^(http_\d+|toi_incomplete|request_cap)$/.test(e.message)?e.message:"toi_failed"};}
+    if(rc.error){out.failures[rc.error]=(out.failures[rc.error]??0)+1;if(out.stoppedBy)return out;continue;}
+    const bytes=Buffer.from(JSON.stringify({kind:"nhl_special_teams_game_v1",gameId:String(id),observedAt:now(),source:"official NHL play-by-play, shiftcharts and skater timeonice",...rec,reconciliation:rc})+"\n");
+    await immutable(archive,gameKey(id),bytes);out.stored++;ps.stored++;
+   }catch(e){if(out.stoppedBy)return out;const k=/^(http_\d+|shift_schema|request_cap)$/.test(e.message)?e.message:/Incomplete|Unverified|Invalid|Changing/.test(e.message)?"shift_validation":"collection_failed";out.failures[k]=(out.failures[k]??0)+1;}
+  }
+ }
+ return out;
 }
 async function probe(client,id){
  const urls={pbp:officialPbpUrl(id),shifts:officialShiftsUrl(id,{limit:5}),
@@ -71,10 +109,12 @@ function summarize(res){
   situationAgreementMean:rates.length?Math.round(rates.reduce((a,b)=>a+b,0)/rates.length*1e4)/1e4:null,
   failureDiagnostics:res.diagnostics??[],reconciliation:(()=>{const r=g.map(x=>x.reconciliation).filter(x=>x&&!x.error);const sum=k=>r.reduce((n,x)=>n+(x[k]??0),0),m=sum("matched");return {goaliesExcluded:sum("goaliesExcluded"),unknownPosition:sum("unknownPosition"),games:r.length,errors:g.filter(x=>x.reconciliation?.error).length,matched:m,missingOfficial:sum("missingOfficial"),exactShare:m?Math.round(sum("exact")/m*1e4)/1e4:null,within2sShare:m?Math.round(sum("within2s")/m*1e4)/1e4:null,meanAbsSeconds:m?Math.round(r.reduce((n,x)=>n+x.meanAbsSeconds*x.matched,0)/m*100)/100:null,worstGameMeanAbs:r.length?Math.max(...r.map(x=>x.meanAbsSeconds??0)):null};})(),gamesWithPP:g.filter(x=>x.ppSegmentSeconds>0).length,officialTotalsReconciled:res.officialTotalsReconciled};
 }
-if(require.main===module){
+if(require.main===module&&process.argv[2]==="archive"){
+ runArchive({archive:archiveFrom(process.env),maxGames:Math.min(Number(process.argv[3]||40),60)}).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("special-teams archive unavailable");process.exitCode=1;});
+}else if(require.main===module){
  const mode=process.argv[2]||"collect",limit=Number(process.argv[3]||15),outFile=process.argv[4];
  run(process.cwd(),{mode,limit,delayMs:2500}).then(r=>{if(mode==="probe"){console.log(JSON.stringify(r));return;}
   if(outFile){const b=Buffer.from(JSON.stringify(r));fs.writeFileSync(outFile,b);}
   console.log(JSON.stringify({...summarize(r),digest:sha(Buffer.from(JSON.stringify(r)))}));}).catch(()=>{console.error("special-teams collection unavailable");process.exitCode=1;});
 }
-module.exports={run,reconstruct,reconcileOfficial,summarize,gameIds,probe};
+module.exports={runArchive,gameKey,run,reconstruct,reconcileOfficial,summarize,gameIds,probe};

@@ -42,7 +42,18 @@ async function archived(archive,date,slot,sports){
   const d=JSON.parse(raw),rows=d.rows??[],shapes={},events=new Set(),pairs=new Set();let withIdentity=0;const resolved={};
   for(const x of rows){const sh=shape(x.native?.eventLabel);shapes[sh]=(shapes[sh]??0)+1;events.add(x.providerEventId);if(x.identity){withIdentity++;pairs.add(x.identity.team+"|"+x.identity.opponent);}}
   for(const x of d.identityResearch??[]){const k=x.status??x.result??"unknown";resolved[k]=(resolved[k]??0)+1;}
-  out.sports[sport]={rows:rows.length,distinctEvents:events.size,withIdentity,labelShapes:shapes,distinctTeamPairs:pairs.size,resolution:resolved,
+  let join;
+  if(sport==="NBA")try{
+   // Exact as-of join at the original capture clock (never a later identity); counts per team pair only.
+   const at=d.at??r.at,{rosterJoin}=require("./morning-board-identity-join.cjs");
+   const ctx=await require("./current-independent-identity.cjs").asOfIdentity(archive,at);
+   const eligible=rows.filter(x=>x.identity),byPair={};
+   for(const x of eligible){const k=[x.identity.team,x.identity.opponent].sort().join("|");(byPair[k]??=[]).push(x);}
+   const total={},pairsOut={};
+   for(const [k,g] of Object.entries(byPair)){const c=rosterJoin(sport,g,ctx.events,at).counts;pairsOut[k]=c;for(const [s2,v] of Object.entries(c))total[s2]=(total[s2]??0)+v;}
+   join={asOf:at,identityEvents:ctx.events.filter(e=>e.sport===sport).length,counts:total,byPair:pairsOut};
+  }catch{join={status:"as_of_join_unavailable"};}
+  out.sports[sport]={rows:rows.length,distinctEvents:events.size,withIdentity,labelShapes:shapes,distinctTeamPairs:pairs.size,resolution:resolved,join,
    // public team-code pairs only (NBA): aggregate, no player rows
    pairs:sport==="NBA"?[...pairs].sort():undefined};
  }

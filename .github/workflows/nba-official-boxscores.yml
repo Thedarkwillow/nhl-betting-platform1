@@ -40,5 +40,6 @@ jobs:
           set -euo pipefail
           h=$(TZ=America/Los_Angeles date +%H)
           if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo '{"status":"protected_morning_window"}'; exit 0; fi
+          node scripts/collect-nba-official-boxscores.cjs probe
           n=$(( ${{ inputs.games || 60 }} )); [ "$n" -gt 100 ] && n=100
           node scripts/collect-nba-official-boxscores.cjs "$n"

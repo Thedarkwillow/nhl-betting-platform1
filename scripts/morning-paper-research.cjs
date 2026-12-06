@@ -112,18 +112,25 @@ const get=async(a,k)=>a.read(k,{missingOk:true});
 function nativeOfferValid(row,at){
  if(row.platform!=="Underdog")return true;
  const v=row.nativeOffer;
+ if(row.tier==="native_variant")
+  return typeof v?.lineType==="string"&&v.lineType.length>0&&(v.expiresAt===null||dt(v.expiresAt)>dt(at))&&
+   Array.isArray(v.selections)&&v.selections.length>=1&&v.selections.length<=2&&new Set(v.selections.map(x=>x.id)).size===v.selections.length&&
+   new Set(v.selections.map(x=>x.side)).size===v.selections.length&&
+   v.selections.every(x=>typeof x.id==="string"&&x.id&&typeof x.payoutMultiplier==="number"&&x.payoutMultiplier>0&&["higher","lower"].includes(x.side))&&
+   row.sides.length===v.selections.length;
  return v?.lineType==="balanced"&&(v.expiresAt===null||dt(v.expiresAt)>dt(at))&&
   Array.isArray(v.selections)&&v.selections.length===2&&new Set(v.selections.map(x=>x.id)).size===2&&
   new Set(v.selections.map(x=>x.side)).size===2&&v.selections.every(x=>typeof x.id==="string"&&x.id&&
    x.payoutMultiplier===1&&["higher","lower"].includes(x.side));
 }
+const ALT_PREFIX="alltier-";
 function freezeKey(date,slot,sport,lane){return [archBase,date,slot,sport,lane].join("/");}
-async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeague,archiveOnly=false}){
+async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeague,archiveOnly=false,allTiers=false}){
  const prefix=["morning",date,slot].join("/");
  if(archiveOnly){
   const x=await require("./independent-nhl-ranking-intake.cjs").readScheduled(a,date,slot,clock(),sport);
   if(!x)throw Error("scheduled_partner_archive_pending");
-  return {obs:x.r.observedAt,sourceDigest:x.r.sha256,source:"verified_scheduled_partner_archive",rows:fromPartner(sport,x.d.rows,x.r.observedAt),requests:0};
+  return {obs:x.r.observedAt,sourceDigest:x.r.sha256,source:"verified_scheduled_partner_archive",rows:fromPartner(sport,x.d.rows,x.r.observedAt,{allTiers}),requests:0};
  }
  const normal=await get(a,prefix+"/prizepicks/"+sport+".json");
  if(normal){
@@ -137,7 +144,7 @@ async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeagu
   const d=decode(raw);
   if(d.kind!=="original_partner_projection_snapshot_v1"||d.sport!==sport||d.source!=="partner-api.prizepicks.com"||
    !safeRowList(d.rows)||JSON.stringify(d.columns)!==JSON.stringify(COLUMNS)||!sameSlot(d.observedAt,date,slot))throw Error("invalid_partner_archive");
-  return {obs:d.observedAt,sourceDigest:hash(raw),source:"existing_partner_archive",rows:fromPartner(sport,d.rows,d.observedAt),requests:0};
+  return {obs:d.observedAt,sourceDigest:hash(raw),source:"existing_partner_archive",rows:fromPartner(sport,d.rows,d.observedAt,{allTiers}),requests:0};
  }
  if(!manual){
   if(!sameSlot(clock(),date,slot))throw Error("closed_slot");
@@ -153,7 +160,7 @@ async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeagu
  const data=bytes({kind:"restricted_direct_prizepicks_paper_source_v1",sport,receivedAt:remote.receivedAt,date,slot,
   source:"partner-api.prizepicks.com",rows:remote.rows,columns:COLUMNS});
  await immutable(a,prefix+"/paper-prizepicks-source/"+sport+"-"+hash(data)+".json",data);
- return {obs:remote.receivedAt,sourceDigest:hash(data),source:"zero_credit_direct_prizepicks_partner",rows:fromPartner(sport,remote.rows,remote.receivedAt),requests:1};
+ return {obs:remote.receivedAt,sourceDigest:hash(data),source:"zero_credit_direct_prizepicks_partner",rows:fromPartner(sport,remote.rows,remote.receivedAt,{allTiers}),requests:1};
 }
 async function storeFrame(a,base,f,clock){
  if(!f.rows.length)return {status:"no_eligible_forecasts",frozenRows:0,excluded:f.states};
@@ -194,17 +201,20 @@ async function makeFreeze(a,env,clock=now){
     !sameSlot(t,date,slot))return {status:"not_in_authorized_capture_window",date,slot,trigger,results:[]};
  const lane=deployment?"deployment":"scheduled", revision=env.GITHUB_SHA;
  const hist=history(ROOT,t,{context:true});
- const scopes=sports.map(sport=>({sport,platform:"PrizePicks",targetLane:lane}));
- if(archiveOnly)scopes.push(...sports.map(sport=>({sport,platform:"Underdog",targetLane:"underdog-scheduled"})));
- const results=await Promise.all(scopes.map(async ({sport,platform,targetLane})=>{
+ const scopes=sports.map(sport=>({sport,platform:"PrizePicks",targetLane:lane,allTiers:false}));
+ if(archiveOnly)scopes.push(...sports.map(sport=>({sport,platform:"Underdog",targetLane:"underdog-scheduled",allTiers:false})));
+ // Separate immutable lanes for Goblin, Demon and Underdog alternate lines. Standard archives are untouched.
+ scopes.push(...sports.map(sport=>({sport,platform:"PrizePicks",targetLane:ALT_PREFIX+lane,allTiers:true})));
+ if(archiveOnly)scopes.push(...sports.map(sport=>({sport,platform:"Underdog",targetLane:ALT_PREFIX+"underdog-scheduled",allTiers:true})));
+ const results=await Promise.all(scopes.map(async ({sport,platform,targetLane,allTiers})=>{
   const base=freezeKey(date,slot,sport,targetLane);
   try{
    if(await get(a,base+"/receipt.json"))return {sport,platform,status:"immutable_freeze_already_exists"};
-   const separate=platform==="Underdog"?await readUnderdogPaper(a,date,slot,clock(),sport):null;
+   const separate=platform==="Underdog"?await readUnderdogPaper(a,date,slot,clock(),sport,{allTiers}):null;
    if(platform==="Underdog"&&!separate)return {sport,platform,status:"no_scheduled_native_underdog_receipt",sourceRequests:0};
    // Claim this slot before the optional direct network read. Never pull twice on replay.
    if(!archiveOnly&&!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
-   const s=separate??await pullOrRead(a,date,slot,sport,{manual:deployment,clock,archiveOnly});
+   const s=separate??await pullOrRead(a,date,slot,sport,{manual:deployment,clock,archiveOnly,allTiers});
    const asOf=clock();
    const identityContext=await require("./current-independent-identity.cjs").asOfIdentity(a,s.obs);
    const identities=identityContext.events;
@@ -214,7 +224,7 @@ async function makeFreeze(a,env,clock=now){
    const goalieRows=new Map();
    if(goalie)for(const o of pregame){const g=goalie.prediction(o);if(g)goalieRows.set(o.offerId,g);}
    const selected=pregame.filter(o=>o.market!=="saves"||goalieRows.has(o.offerId));
-   const f=frame(selected,[...hist.filter(h=>h.sport===sport),...(goalie?.history??[])],{clock:asOf,obs:s.obs,sourceDigest:s.sourceDigest,source:s.source,slot,date,trigger,revision});
+   const f=frame(selected,[...hist.filter(h=>h.sport===sport),...(goalie?.history??[])],{clock:asOf,obs:s.obs,sourceDigest:s.sourceDigest,source:s.source,slot,date,trigger,revision,tierMode:allTiers?"alternate":"standard"});
    const goalieOffersWithheld=pregame.filter(o=>o.market==="saves").length-goalieRows.size;
    let positionStatus="no_eligible_position_samples";
    try{
@@ -357,9 +367,9 @@ async function settle(a,clock=now,{loadHistory=history}={}){
  }
  for(const r of primary?.grades??[])retain(r);
  for(let day=1;day<=14;day++){
-  const date=cutoffDate(t,day),scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>["scheduled","deployment","underdog-scheduled"].map(lane=>({slot,sport,lane}))));
+  const date=cutoffDate(t,day),scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>["scheduled","deployment","underdog-scheduled",ALT_PREFIX+"scheduled",ALT_PREFIX+"deployment",ALT_PREFIX+"underdog-scheduled"].map(lane=>({slot,sport,lane}))));
   const x=await Promise.all(scopes.map(async ({slot,sport,lane})=>{
-   const scope={date,slot,sport,lane,platform:lane==="underdog-scheduled"?"Underdog":"PrizePicks"};
+   const scope={date,slot,sport,lane,platform:lane.endsWith("underdog-scheduled")?"Underdog":"PrizePicks"};
    try{
     const f=await readFrozen(a,freezeKey(date,slot,sport,lane));
     if(f&&(f.date!==date||f.slot!==slot||f.rows.some(r=>r.platform!==scope.platform||r.sport!==sport)))throw Error("invalid_platform_lane");

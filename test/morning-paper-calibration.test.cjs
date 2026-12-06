@@ -95,7 +95,7 @@ test("missed grading day recovers prior freeze, preserves primary, and retries p
  const first=await settle(archive,()=>day,{loadHistory:()=>[]});
  const scope=r=>r.dailyCoverage.scopes.find(s=>s.date==="2026-11-29"&&s.slot==="09"&&s.sport==="NFL"&&s.lane==="scheduled");
  a.equal(scope(first).frozenRows,1);a.equal(scope(first).outcomes.pending,1);
- a.equal(first.dailyCoverage.scopes.length,14*2*3*3);
+ a.equal(first.dailyCoverage.scopes.length,14*2*3*6);
  a.ok(first.dailyCoverage.unsupportedSports.some(s=>s.sport==="CS2"&&s.frozenRows===null));
  const primary=map.get("morning/paper-cal-v1/assessments/2026-12-01.json");
  const final={...o,value:5,availableAt:"2026-11-29T22:00Z",officialFinal:true};
@@ -125,4 +125,23 @@ test("workflow admits successful external dispatch archive wakes but not untrust
  a.match(yaml,/github.event_name != 'pull_request' && github.event_name != 'push'/);
  a.match(yaml,/cron: '19 14 \* \* \*'/);
  a.match(yaml,/cron: '19 17 \* \* \*'/);
+});
+test("alternate tier mode freezes Goblin, Demon and one-sided offers separately, never Standard",()=>{
+ const h=historic(),alt={...options,tierMode:"alternate"};
+ const goblin={...o,offerId:"g1",tier:"goblin",sides:["Higher"],line:2.5},demon={...o,offerId:"d1",tier:"demon",sides:["Higher"],line:6.5},
+  std={...o,offerId:"s1"},variant={...o,platform:"Underdog",offerId:"u1",tier:"native_variant",sides:["Lower"],line:3.5};
+ const f=frame([goblin,demon,std,variant],h,alt);
+ a.deepEqual(f.rows.map(r=>r.offerId).sort(),["d1","g1","u1"]);
+ a.equal(f.tierMode,"alternate");
+ a.ok(f.rows.every(r=>r.sides.length===1&&r.probability&&r.baseline));
+ // The same offers under the default mode freeze only Standard two-sided rows.
+ const g=frame([goblin,demon,std,variant],h,options);
+ a.deepEqual(g.rows.map(r=>r.offerId),["s1"]);
+ a.equal(g.tierMode,"standard");
+ // Different original offer IDs at one threshold stay distinct; an identical ID is a duplicate.
+ const two=frame([goblin,{...goblin,offerId:"g2",tier:"demon"},{...goblin}],h,alt);
+ a.deepEqual(two.rows.map(r=>r.offerId).sort(),["g1","g2"]);
+ // Invalid or contradictory side lists are rejected.
+ a.equal(frame([{...goblin,sides:["Higher","Higher"]},{...goblin,offerId:"x",sides:["Over"]},{...goblin,offerId:"y",sides:[]}],h,alt).rows.length,0);
+ a.throws(()=>frame([goblin],h,{...options,tierMode:"mystery"}),/invalid_tier_mode/);
 });

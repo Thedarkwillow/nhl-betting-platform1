@@ -154,12 +154,14 @@ async function plan(archive){
  return out.sort((a,b)=>priority[a.kind]-priority[b.kind]);
 }
 function interleaveNba(parts,now){
- // Until the owner trial ends (2026-12-07T08:00Z), the four classes the research needs (box scores with FGA/FTA/TOV/minutes,
- // advanced usage inputs, shot charts, defense zones) rotate first; remaining classes follow in fixed order once those are
+ // Until the owner trial ends (2026-12-07T08:00Z), the classes the research needs come first (box scores with FGA/FTA/TOV/minutes, then
+ // advanced usage inputs, then shot charts and defense zones alternating); remaining classes follow in fixed order once those are
  // complete (complete partitions cost no requests). Unlisted kinds sort last, never first.
- const head=["stats","advanced","shots","defense"],tail=["matchups","shooting","tracking","lineups","lineupstats"];
- const r=Math.floor(now/1800000)%head.length;
- const sequence=[...head.slice(r),...head.slice(0,r),...tail];
+ const fixed=["stats","advanced"],rot=["shots","defense"],tail=["matchups","shooting","tracking","lineups","lineupstats"];
+ // Box scores (FGA/FTA/TOV/minutes) and advanced usage inputs are collected first and in full; shot charts and defense zones
+ // alternate afterwards, so neither starves the other once the first two are complete.
+ const r=Math.floor(now/1800000)%rot.length;
+ const sequence=[...fixed,...rot.slice(r),...rot.slice(0,r),...tail];
  const rank=new Map(sequence.map((x,i)=>[x,i]));
  return [...parts].sort((a,b)=>(rank.get(a.kind)??99)-(rank.get(b.kind)??99));
 }

@@ -42,3 +42,10 @@ test("overall hit rate is also reported excluding Demons",()=>{
  a.equal(s.overall.rows,4);a.equal(s.overallExcludingDemons.rows,2);
  a.equal(s.overallExcludingDemons.hitRate,0.5);a.equal(s.byTier.demon.rows,2);
 });
+test("secondary NBA threshold report validates only as a non-native secondary source",()=>{
+ const {validateSecondary}=require("../src/paper-grade-performance.cjs");
+ const good={kind:"public_nba_secondary_threshold_performance_v1",secondarySource:true,source:"The Odds API",nativeOffersVerified:false,platformSettlementVerified:false,paidRequests:0,modelApproved:false,originalPlatformVerified:false,calibrated:false,privateRepoUsed:false,generatedAt:"2026-12-07T00:00:00Z",overall:{},deduplication:{}};
+ validateSecondary(good,Date.parse("2026-12-08T00:00:00Z"));
+ for(const bad of [{...good,nativeOffersVerified:true},{...good,platformSettlementVerified:true},{...good,source:"PrizePicks"},{...good,note:"offerId 1"}])
+  a.throws(()=>validateSecondary(bad,Date.parse("2026-12-08T00:00:00Z")));
+});

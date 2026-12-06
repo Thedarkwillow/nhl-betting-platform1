@@ -25,3 +25,10 @@ test("panel shows the hit rate excluding Demons when published",()=>{
  const h=p.html(p.viewModel({kind:"public_paper_grade_performance_v1",modelApproved:false,originalPlatformVerified:false,calibrated:false,generatedAt:"2026-12-07T00:00:00Z",deduplication:{uniqueForecasts:2},overall:cellv,overallExcludingDemons:cellv,bySport:{},byPlatform:{},byTier:{},byMarket:{},byDirection:{},byConfidence:{},byModel:{}}));
  if(!/Excluding Demons/.test(h))throw Error("missing excluding-demons line");
 });
+test("secondary NBA report renders with an explicit non-native label and rejects native claims",()=>{
+ const p=require("../assets/paper-grade-performance-panel.js");
+ const c={rows:1,correct:1,incorrect:0,push:0,void:0,pending:0,noDirection:0,hitRate:1,brier:0.2,pairedBaseline:{}};
+ const d={kind:"public_nba_secondary_threshold_performance_v1",secondarySource:true,nativeOffersVerified:false,platformSettlementVerified:false,modelApproved:false,originalPlatformVerified:false,calibrated:false,generatedAt:"2026-12-07T00:00:00Z",deduplication:{uniqueForecasts:1},overall:c,bySport:{},byPlatform:{},byTier:{},byMarket:{},byDirection:{},byConfidence:{},byModel:{}};
+ if(!/not native PrizePicks or Underdog/.test(p.html(p.viewModel(d))))throw Error("label missing");
+ if(p.viewModel({...d,nativeOffersVerified:true}).available!==false)throw Error("native claim accepted");
+});

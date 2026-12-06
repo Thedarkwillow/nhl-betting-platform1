@@ -86,4 +86,12 @@ function validatePublic(x,at){
   !Number.isFinite(t)||t>at||!x.overall||!x.deduplication||/offerId|playerId|providerPlayer/.test(JSON.stringify(x)))throw Error("paper grade performance contract");
  return {t};
 }
-module.exports={KIND,summarize,validatePublic,dedupeKey,sideOf};
+const SECONDARY_KIND="public_nba_secondary_threshold_performance_v1";
+function validateSecondary(x,at){
+ const t=Date.parse(x.generatedAt);
+ if(x.kind!==SECONDARY_KIND||x.secondarySource!==true||x.source!=="The Odds API"||x.nativeOffersVerified!==false||x.platformSettlementVerified!==false||
+  x.paidRequests!==0||x.modelApproved!==false||x.originalPlatformVerified!==false||x.calibrated!==false||x.privateRepoUsed!==false||
+  !Number.isFinite(t)||t>at||!x.overall||!x.deduplication||/offerId|playerId|providerPlayer|nativePlayer/.test(JSON.stringify(x)))throw Error("secondary threshold performance contract");
+ return {t};
+}
+module.exports={SECONDARY_KIND,validateSecondary,KIND,summarize,validatePublic,dedupeKey,sideOf};

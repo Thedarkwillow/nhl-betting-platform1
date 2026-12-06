@@ -6,7 +6,7 @@
  else{root.PaperGradePerformancePanel=api;if(root.document)api.mount(root.document,root.fetch&&root.fetch.bind(root));}
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
  "use strict";
- const KIND="public_paper_grade_performance_v1";
+ const KIND="public_paper_grade_performance_v1",SECONDARY="public_nba_secondary_threshold_performance_v1";
  const n=x=>Number.isInteger(x)&&x>=0?x.toLocaleString("en-US"):"—";
  const pct=x=>typeof x==="number"&&x>=0&&x<=1?(100*x).toFixed(1)+"%":"n/a";
  const num=x=>typeof x==="number"&&Number.isFinite(x)?x.toFixed(3):"n/a";
@@ -20,9 +20,9 @@
  }
  function group(obj){return Object.entries(obj??{}).map(([k,v])=>({label:k.replaceAll("|"," · "),...cell(v)})).filter(r=>r.rows!==undefined);}
  function viewModel(d){
-  if(d?.kind!==KIND||d.modelApproved!==false||d.originalPlatformVerified!==false||d.calibrated!==false||!d.overall||!d.deduplication)
+  if(!d||(d.kind!==KIND&&d.kind!==SECONDARY)||(d.kind===SECONDARY&&(d.secondarySource!==true||d.nativeOffersVerified!==false||d.platformSettlementVerified!==false))||d.modelApproved!==false||d.originalPlatformVerified!==false||d.calibrated!==false||!d.overall||!d.deduplication)
    return {available:false,message:"Verified graded performance is not available."};
-  return {available:true,generatedAt:d.generatedAt,overall:cell(d.overall),noDemons:d.overallExcludingDemons?cell(d.overallExcludingDemons):null,dedup:d.deduplication,
+  return {available:true,secondary:d.kind===SECONDARY,generatedAt:d.generatedAt,overall:cell(d.overall),noDemons:d.overallExcludingDemons?cell(d.overallExcludingDemons):null,dedup:d.deduplication,
    sections:[["Sport",group(d.bySport)],["Platform",group(d.byPlatform)],["Tier",group(d.byTier)],["Market",group(d.byMarket)],["Direction",group(d.byDirection)],["Confidence",group(d.byConfidence)],["Model",group(d.byModel)]]
     .filter(([,rows])=>rows.length),
    note:"Direction is the larger frozen Higher/Lower probability when that side is offered. These are research diagnostics from immutable pregame forecasts, deduplicated across capture slots; they are not platform settlements, not calibrated probabilities, and not recommendations."};
@@ -37,16 +37,20 @@
   const o=m.overall;
   let out='<p class="pgp-head"><strong>'+n(m.dedup.uniqueForecasts)+'</strong> unique forecasts · '+n(o.correct)+' correct · '+n(o.incorrect)+' incorrect · '+n(o.push)+' push · '+n(o.void)+' void · '+n(o.pending)+' pending · hit rate '+pct(o.hitRate)+' (Brier '+num(o.brier)+')</p>';
   if(m.noDemons)out+='<p class="pgp-head">Excluding Demons: '+n(m.noDemons.correct)+' correct · '+n(m.noDemons.incorrect)+' incorrect · hit rate '+pct(m.noDemons.hitRate)+'</p>';
+  if(m.secondary)out='<p class="pgp-head"><strong>Secondary-source NBA thresholds (The Odds API)</strong> — labelled by book; not native PrizePicks or Underdog offers, tiers or settlements.</p>'+out;
   out+='<p class="minor">Updated '+esc(m.generatedAt)+'. '+esc(m.note)+'</p>';
   for(const [title,rows] of m.sections)
    out+='<details class="pgp-sec"'+(title==="Sport"||title==="Tier"?' open':'')+'><summary>By '+esc(title)+'</summary><div class="pgp-scroll"><table class="pgp-table"><thead><tr><th scope="col">'+esc(title)+'</th><th>Correct</th><th>Incorrect</th><th>Push</th><th>Void</th><th>Pending</th><th>Hit rate</th><th>Brier</th><th>Baselines</th></tr></thead><tbody>'+rows.map(rowHtml).join("")+'</tbody></table></div></details>';
   return out;
  }
  function mount(document,fetcher){
-  const el=document.getElementById("paperGradePerformance");
-  if(!el||!fetcher)return;
-  fetcher("./data/paper-grade-performance.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("unavailable");return r.json();})
-   .then(d=>{el.innerHTML=html(viewModel(d));}).catch(()=>{el.innerHTML=html(viewModel(null));});
+  if(!fetcher)return;
+  for(const [id,file] of [["paperGradePerformance","paper-grade-performance"],["nbaSecondaryPerformance","nba-secondary-threshold-performance"]]){
+   const el=document.getElementById(id);
+   if(!el)continue;
+   fetcher("./data/"+file+".json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("unavailable");return r.json();})
+    .then(d=>{el.innerHTML=html(viewModel(d));}).catch(()=>{el.innerHTML=html(viewModel(null));});
+  }
  }
  return {viewModel,html,mount};
 });

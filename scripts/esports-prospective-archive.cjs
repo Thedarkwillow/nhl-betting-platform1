@@ -7,14 +7,27 @@ const model=require("../src/esports-research-v1.cjs");
 const at=Date.parse,sha=x=>crypto.createHash("sha256").update(x).digest("hex"),hash=x=>sha(JSON.stringify(x));
 const dirs={offers:"outputs/esports/authorized-original-offers",maps:"outputs/esports/authorized-map-statistics",freeze:"outputs/esports/prospective-frozen"};
 const realRoot=path.resolve(__dirname,"..");
+function r2Provenance(root){
+ if(process.env.RESTRICTED_STORAGE!=="r2")return null;
+ const f=path.join(root,".r2-provenance.json");
+ if(!fs.existsSync(f))throw Error("r2 provenance required");
+ const d=JSON.parse(fs.readFileSync(f,"utf8"));if(d.kind!=="esports_r2_provenance_v1"||typeof d.files!=="object")throw Error("r2 provenance invalid");return d;
+}
 function load(root,dir){
- const base=path.join(root,dir),out=[],counts={read:0,rejected:0};
+ const base=path.join(root,dir),out=[],counts={read:0,rejected:0},r2=r2Provenance(root);
  if(!fs.existsSync(base))return {out,counts};
  const git=a=>execFileSync("git",a,{cwd:root,encoding:"utf8",timeout:15000,maxBuffer:12*1024*1024}).trim();
  for(const name of fs.readdirSync(base).filter(x=>/^[A-Za-z0-9_-]{1,120}\.json$/.test(x)).sort().slice(-200)){
   const rel=dir+"/"+name;
   try{
    const p=path.join(root,rel);if(fs.lstatSync(p).isSymbolicLink()||fs.statSync(p).size>8_000_000)throw Error("file");
+   if(r2){
+    // R2 chain provenance: the first chain entry that contained this file, attributed to its independent readback receipt clock.
+    const pv=r2.files[rel];if(!pv||!pv.receiptAt||pv.entry===undefined)throw Error("no receipt");
+    const raw=fs.readFileSync(p,"utf8");
+    if(!Number.isFinite(at(pv.receiptAt)))throw Error("clock");
+    out.push({doc:JSON.parse(raw),first:pv.receiptAt,digest:sha(raw),commit:"r2-chain-entry-"+pv.entry});counts.read++;continue;
+   }
    const commits=git(["log","--format=%H","--",rel]).split("\n").filter(Boolean);
    if(commits.length!==1||git(["status","--porcelain","--",rel]))throw Error("not immutable");
    const first=git(["show","-s","--format=%cI",commits[0]]),raw=git(["show",commits[0]+":"+rel]);
@@ -183,7 +196,7 @@ function grade(files,maps,offers=[]){
 }
 function main(){
  const [rootArg,mode]=process.argv.slice(2),root=fs.realpathSync(rootArg);
- if(root===realRoot||!fs.existsSync(path.join(root,".git"))||!["audit","freeze"].includes(mode))throw Error("restricted archive required");
+ if(root===realRoot||!(fs.existsSync(path.join(root,".git"))||process.env.RESTRICTED_STORAGE==="r2")||!["audit","freeze"].includes(mode))throw Error("restricted archive required");
  const a=load(root,dirs.offers),m=load(root,dirs.maps),f=load(root,dirs.freeze),maps=collectMaps(m.out),offers=originalOffers(a.out);
  const now=new Date().toISOString(),rev=execFileSync("git",["rev-parse","HEAD"],{cwd:realRoot,encoding:"utf8"}).trim(),next=build(offers,maps,f.out,now,rev);
  if(mode==="freeze"&&next.rows.length){

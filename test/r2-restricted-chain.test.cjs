@@ -19,3 +19,14 @@ test("invalid prefixes and file names are rejected",async()=>{
  await a.rejects(push(fake(),"../evil",[]));
  await a.rejects(push(fake(),P,[{name:"../x",bytes:Buffer.from("x")}]));
 });
+test("v2 entries carry writer clocks, a previous-entry link and an independent readback receipt; provenance never moves later",async()=>{
+ const f=fake();let t=Date.parse("2026-12-06T20:00:00Z");const clock=()=>new Date(t+=1000).toISOString();
+ const r1=await push(f,P,[{name:"a.json",bytes:Buffer.from("A")}],{clock});
+ await push(f,P,[{name:"b.json",bytes:Buffer.from("B")},{name:"a.json",bytes:Buffer.from("A")}],{clock});
+ a.ok(Date.parse(r1.readbackAt)>=Date.parse(r1.recordedAt));
+ const got=await pull(f,P);
+ const first=got.find(x=>x.name==="a.json");a.equal(first.entry,0);a.equal(first.recordedAt,r1.recordedAt);a.equal(first.receiptAt,r1.readbackAt);
+ // Tampering with an earlier entry breaks the link of the next one.
+ const k=P+"/chain/000000.json",orig=f.m.get(k);f.m.set(k,Buffer.from(orig.toString().replace("A","X").replace(/"recordedAt":"[^"]+"/,'"recordedAt":"2026-01-01T00:00:00.000Z"')));
+ await a.rejects(pull(f,P),/chain_link|chain_receipt|chain_clock_order/);
+});

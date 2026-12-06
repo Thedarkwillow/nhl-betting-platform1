@@ -1,0 +1,77 @@
+name: Esports prospective evidence on R2
+# Replacement for esports-prospective-private.yml. No legacy private repository, no Git first-commit provenance.
+# Provenance is the first R2 chain entry's independent readback receipt; slots are guarded by an atomic immutable lock.
+# Validation stage: dispatch-only (audit by default). Scheduled freezing is enabled in a follow-up change after the audit passes on main.
+on:
+  pull_request:
+    paths: ['scripts/esports-prospective-archive.cjs','scripts/esports-prospective-r2-sync.cjs','scripts/esports-prospective-r2-lock.cjs','scripts/r2-restricted-chain.cjs','test/esports-prospective-*.test.cjs','test/r2-restricted-chain.test.cjs','.github/workflows/esports-prospective-r2.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'audit (read-only) or freeze (schedule-equivalent, guarded by the slot lock)'
+        type: choice
+        options: [audit, freeze]
+        default: audit
+permissions:
+  contents: read
+concurrency:
+  group: esports-prospective-r2
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/esports-prospective-archive.test.cjs test/esports-prospective-r2-sync.test.cjs test/esports-prospective-r2-lock.test.cjs test/r2-restricted-chain.test.cjs test/esports-research-v1.test.cjs
+  archive:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+      MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+      MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+      RESTRICTED_STORAGE: r2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Load immutable evidence with first-entry receipts
+        run: node scripts/esports-prospective-r2-sync.cjs pull "$RUNNER_TEMP/restricted"
+      - name: Acquire atomic slot lock (freeze only)
+        id: lock
+        if: inputs.mode == 'freeze'
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          day=$(TZ=America/Los_Angeles date +%Y-%m-%d); hour=$(TZ=America/Los_Angeles date +%H)
+          case "$hour" in 06|09|12|16) slot="$hour";; *) slot="manual-$GITHUB_RUN_ID";; esac
+          out=$(node scripts/esports-prospective-r2-lock.cjs acquire "$day/$slot" || true)
+          echo "$out"
+          echo "status=$(echo "$out" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s.trim().split("\n").pop()).status)}catch{console.log("error")}})')" >> "$GITHUB_OUTPUT"
+          echo "lock=$(echo "$out" | tail -n1)" >> "$GITHUB_OUTPUT"
+      - name: Freeze prospective forecasts
+        if: inputs.mode == 'freeze' && startsWith(steps.lock.outputs.status, 'lock_')
+        run: node scripts/esports-prospective-archive.cjs "$RUNNER_TEMP/restricted" freeze
+      - name: Persist new frozen forecasts to R2 with readback
+        if: inputs.mode == 'freeze' && startsWith(steps.lock.outputs.status, 'lock_')
+        run: node scripts/esports-prospective-r2-sync.cjs push "$RUNNER_TEMP/restricted"
+      - name: Complete slot lock
+        if: inputs.mode == 'freeze' && startsWith(steps.lock.outputs.status, 'lock_')
+        env:
+          ESPORTS_LOCK: ${{ steps.lock.outputs.lock }}
+        run: node scripts/esports-prospective-r2-lock.cjs complete x
+      - name: Independent archive audit
+        if: always() && !cancelled()
+        run: node scripts/esports-prospective-archive.cjs "$RUNNER_TEMP/restricted" audit

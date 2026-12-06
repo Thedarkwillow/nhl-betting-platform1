@@ -22,7 +22,7 @@ on:
     paths: ['.github/workflows/independent-traditional-history-validation.yml','scripts/dfs-research-history.cjs','scripts/odds-dfs-model-input.cjs']
   workflow_dispatch:
   schedule:
-    - cron: '42 12,16,20 * * *'
+    - cron: '42 12,16,20,23 * * *'
       timezone: America/Los_Angeles
 permissions:
   contents: read

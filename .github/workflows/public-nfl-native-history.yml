@@ -9,6 +9,9 @@ on:
   schedule:
     - cron: '42 5,10 * * *'
       timezone: America/Los_Angeles
+    # After the Sunday and Monday games finish, so official finals reach grading the same night instead of the next afternoon.
+    - cron: '42 16,22 * * *'
+      timezone: America/Los_Angeles
 permissions:
   contents: read
 concurrency:

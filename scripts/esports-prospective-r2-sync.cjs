@@ -7,6 +7,7 @@ const PREFIX="morning/restricted-chain/esports-prospective";
 const DIRS={offers:"outputs/esports/authorized-original-offers",maps:"outputs/esports/authorized-map-statistics",freeze:"outputs/esports/prospective-frozen"};
 const NAME=/^(offers|maps|freeze)__([A-Za-z0-9_-]{1,120}\.json)$/;
 async function pullInto(a,root){
+ fs.mkdirSync(root,{recursive:true,mode:0o700});
  const files=await chain.pull(a,PREFIX),prov={};
  for(const f of files){
   const m=NAME.exec(f.name);if(!m)continue;

@@ -31,3 +31,9 @@ test("the prospective archive refuses R2 mode without provenance and rejects fil
  fs.writeFileSync(path.join(root,".r2-provenance.json"),JSON.stringify({kind:"esports_r2_provenance_v1",files:{[DIRS.freeze+"/a.json"]:{entry:0,recordedAt:"2026-12-06T20:00:00.000Z",receiptAt:null}}}));
  const out=run();a.equal(out.status,0);a.match(out.stdout,/"frozenFiles":\{"read":0,"rejected":1\}/);
 });
+
+test("an empty chain still produces a valid root with an empty provenance file",async()=>{
+ const f=fake(),root=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"esp-")),"not-created-yet");
+ const r=await pullInto(f,root);a.equal(r.files,0);
+ a.deepEqual(JSON.parse(fs.readFileSync(path.join(root,".r2-provenance.json"),"utf8")).files,{});
+});

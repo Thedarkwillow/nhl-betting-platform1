@@ -154,12 +154,14 @@ async function plan(archive){
  return out.sort((a,b)=>priority[a.kind]-priority[b.kind]);
 }
 function interleaveNba(parts,now){
- // Time-rotated class ordering prevents a large endpoint from monopolizing every batch.
- const order=["stats","advanced","defense","shots","matchups","shooting","tracking","lineups","lineupstats"];
- const rotation=Math.floor(now/1800000)%order.length;
- const sequence=[...order.slice(rotation),...order.slice(0,rotation)];
+ // Until the owner trial ends (2026-12-07T08:00Z), the four classes the research needs (box scores with FGA/FTA/TOV/minutes,
+ // advanced usage inputs, shot charts, defense zones) rotate first; remaining classes follow in fixed order once those are
+ // complete (complete partitions cost no requests). Unlisted kinds sort last, never first.
+ const head=["stats","advanced","shots","defense"],tail=["matchups","shooting","tracking","lineups","lineupstats"];
+ const r=Math.floor(now/1800000)%head.length;
+ const sequence=[...head.slice(r),...head.slice(0,r),...tail];
  const rank=new Map(sequence.map((x,i)=>[x,i]));
- return [...parts].sort((a,b)=>(rank.get(a.kind)??-1)-(rank.get(b.kind)??-1));
+ return [...parts].sort((a,b)=>(rank.get(a.kind)??99)-(rank.get(b.kind)??99));
 }
 // Every third actual half-hour, favor one current-season shot partition whose exact
 // box partner is already complete. This consumes the existing NBA lane, never adds requests.
@@ -215,7 +217,7 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  // All lanes use ONE paced account/session, never concurrent provider calls.
  // The first non-scheduled main run tests one request per lane; scheduled runs reserve most for NBA.
  const auxiliary=await aux.plan(archive,scan);
- const laneCaps=scheduled?{NBA:33,NHL:5,NFL:5,CS2:2,VALORANT:2,DOTA2:2,LOL:2,LAB:2,STORIES:2}:{NBA:1,NHL:1,NFL:1,CS2:0,VALORANT:0,DOTA2:0,LOL:0,LAB:1,STORIES:1};
+ const laneCaps=scheduled?{NBA:48,NHL:3,NFL:3,CS2:1,VALORANT:1,DOTA2:1,LOL:1,LAB:1,STORIES:1}:{NBA:1,NHL:1,NFL:1,CS2:0,VALORANT:0,DOTA2:0,LOL:0,LAB:1,STORIES:1};
  // Reserve a slice for each major NBA data class once schedules are discovered.
  // A complete partition costs no API calls. The shared NBA lane still enforces its total cap.
  const pendingSchedules=nba.filter(p=>p.kind==="games");

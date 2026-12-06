@@ -9,8 +9,13 @@ on:
       - '.github/workflows/morning-nfl-upcoming-context.yml'
   workflow_dispatch:
   schedule:
-    # 13:50 UTC is 05:50 Pacific Standard Time (until the March DST change); the `timezone:` form never fired on 2026-12-06.
-    - cron: '50 13 * * *'
+    # `timezone:` keeps the schedule at 05:50 Pacific across daylight-saving changes (a fixed UTC cron drifts by an hour twice a
+    # year). A second entry an hour earlier is a catch-up for dropped or delayed GitHub schedule events: the input-digest marker makes
+    # identical inputs a no-op, and the freshness guard reports stale or missing weather instead of using it.
+    - cron: '50 4 * * *'
+      timezone: America/Los_Angeles
+    - cron: '50 5 * * *'
+      timezone: America/Los_Angeles
 permissions:
   contents: read
 concurrency:

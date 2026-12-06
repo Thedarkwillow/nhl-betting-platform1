@@ -15,10 +15,12 @@ test("starter position is the game label, bench is null, and team totals reconci
  assert.equal(parse(Buffer.from(JSON.stringify(doc("0022300001",2))),"0022300001").final,false);
  assert.throws(()=>parse(Buffer.from(JSON.stringify(doc("0022300002"))),"0022300001"),/schema/);
 });
-test("run stores finals once, ends a season frontier after non-final games, stops on 429",async()=>{
- const a=arch();const client=async u=>{const id=String(u).match(/boxscore_(\d+)/)[1];return id==="0022300001"?ok(doc(id)):ok(doc(id,1));};
- const r=await run({archive:a,client,seasons:[2023],delayMs:0});assert.equal(r.stored,1);assert.equal(r.notFinal,2);assert.equal(r.startersWithPosition,2);
- assert.equal(JSON.parse(a.m.get(key("0022300001"))).teams[0].players[1].position,null);
- assert.equal((await run({archive:a,client,seasons:[2023],delayMs:0})).already,1);
- const l=await run({archive:arch(),client:async()=>({ok:false,status:429}),seasons:[2023],delayMs:0});assert.equal(l.stoppedBy,"http_429");assert.equal(l.requests,1);
+const sched={leagueSchedule:{gameDates:[{games:[{gameId:"0022300001",gameStatus:3,gameDateTimeUTC:"2023-10-25T00:00:00Z"},{gameId:"0022300002",gameStatus:1,gameDateTimeUTC:"2023-10-26T00:00:00Z"},{gameId:"0042300101",gameStatus:3,gameDateTimeUTC:"2024-05-01T00:00:00Z"},{gameId:"0022300003",gameStatus:3,gameDateTimeUTC:"2023-10-27T00:00:00Z"}]}]}};
+test("schedule finals are regular-season, final, newest first",()=>{assert.deepEqual(require("../scripts/collect-nba-official-boxscores.cjs").finals(sched),["0022300003","0022300001"]);});
+test("run stores finals once, ends after five consecutive CDN misses, stops on 429",async()=>{
+ const a=arch();const client=async u=>{u=String(u);if(u.includes("schedule"))return ok(sched);const id=u.match(/boxscore_(\d+)/)[1];return id==="0022300003"?ok(doc(id)):{ok:false,status:403};};
+ const r=await run({archive:a,client,delayMs:0});assert.equal(r.stored,1);assert.equal(r.statuses[403],1);assert.equal(r.startersWithPosition,2);
+ assert.equal(JSON.parse(a.m.get(key("0022300003"))).teams[0].players[1].position,null);
+ assert.equal((await run({archive:a,client,delayMs:0})).already,1);
+ const l=await run({archive:arch(),client:async u=>String(u).includes("schedule")?ok(sched):{ok:false,status:429},delayMs:0});assert.equal(l.stoppedBy,"http_429");assert.equal(l.requests,1);
 });

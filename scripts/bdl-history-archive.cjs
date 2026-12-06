@@ -157,7 +157,7 @@ function interleaveNba(parts,now){
  // Until the owner trial ends (2026-12-07T08:00Z), the classes the research needs come first (box scores with FGA/FTA/TOV/minutes, then
  // advanced usage inputs, then shot charts and defense zones alternating); remaining classes follow in fixed order once those are
  // complete (complete partitions cost no requests). Unlisted kinds sort last, never first.
- const fixed=["stats","advanced"],rot=["shots","defense"],tail=["matchups","shooting","tracking","lineups","lineupstats"];
+ const fixed=["stats","advanced","lineups"],rot=["shots","defense"],tail=["matchups","shooting","tracking","lineupstats"];
  // Box scores (FGA/FTA/TOV/minutes) and advanced usage inputs are collected first and in full; shot charts and defense zones
  // alternate afterwards, so neither starves the other once the first two are complete.
  const r=Math.floor(now/1800000)%rot.length;

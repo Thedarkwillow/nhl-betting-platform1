@@ -1,0 +1,15 @@
+#paperGradePerformance{margin:1rem 0;padding:.75rem;border:1px solid var(--border,#2b3340);border-radius:10px}
+#paperGradePerformance .pgp-head{font-size:1.05rem;margin:.25rem 0}
+#paperGradePerformance .pgp-scroll{overflow-x:auto}
+#paperGradePerformance .pgp-table{width:100%;border-collapse:collapse;font-size:.9rem}
+#paperGradePerformance .pgp-table th,#paperGradePerformance .pgp-table td{padding:.35rem .5rem;text-align:right;border-bottom:1px solid var(--border,#2b3340)}
+#paperGradePerformance .pgp-table th:first-child{text-align:left}
+#paperGradePerformance .pgp-b{font-size:.78rem;opacity:.85}
+@media (max-width:640px){
+ #paperGradePerformance .pgp-table thead{display:none}
+ #paperGradePerformance .pgp-table,#paperGradePerformance .pgp-table tbody,#paperGradePerformance .pgp-table tr,#paperGradePerformance .pgp-table td,#paperGradePerformance .pgp-table th{display:block;width:100%}
+ #paperGradePerformance .pgp-table tr{margin:.5rem 0;padding:.4rem;border:1px solid var(--border,#2b3340);border-radius:8px}
+ #paperGradePerformance .pgp-table td{display:flex;justify-content:space-between;border:0;padding:.15rem .25rem}
+ #paperGradePerformance .pgp-table td[data-l]::before{content:attr(data-l);opacity:.7}
+ #paperGradePerformance .pgp-table th:first-child{text-align:left;font-weight:700}
+}

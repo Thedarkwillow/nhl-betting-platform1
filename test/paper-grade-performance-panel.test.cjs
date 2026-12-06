@@ -1,0 +1,21 @@
+"use strict";
+const {test}=require("node:test"),a=require("node:assert/strict"),fs=require("node:fs");
+const panel=require("../assets/paper-grade-performance-panel.js");
+const {summarize}=require("../src/paper-grade-performance.cjs");
+const row=(o={})=>({platform:"PrizePicks",sport:"NHL",market:"shots",period:"full_game",eventId:"e",playerId:"p",line:2.5,tier:"standard",model:"m",sides:["Higher","Lower"],
+ asOf:"2026-12-06T14:00:00Z",probability:{higher:.4,lower:.6,tie:0},baseline:{higher:.5,lower:.5,tie:0},outcome:"lower",...o});
+test("panel accepts only the published contract and renders counts without identifiers",()=>{
+ const d=summarize([row(),row({playerId:"q",outcome:"higher"}),row({playerId:"r",outcome:"pending"})],{generatedAt:"2026-12-07T00:00:00Z"});
+ const m=panel.viewModel(d);a.equal(m.available,true);a.equal(m.overall.correct,1);a.equal(m.overall.pending,1);
+ const html=panel.html(m);a.match(html,/unique forecasts/);a.match(html,/not platform settlements/);a.equal(/offerId|playerId/.test(html),false);
+ a.equal(panel.viewModel({...d,modelApproved:true}).available,false);
+ a.equal(panel.viewModel(null).available,false);
+ a.equal(panel.viewModel({...d,kind:"other"}).available,false);
+});
+test("labels are escaped and the page wires the panel, stylesheet and a mobile viewport",()=>{
+ const m=panel.viewModel({...summarize([row({sport:"<img onerror=1>"})],{generatedAt:"2026-12-07T00:00:00Z"})});
+ a.equal(panel.html(m).includes("<img onerror"),false);
+ const index=fs.readFileSync(__dirname+"/../index.html","utf8");
+ a.match(index,/id="paperGradePerformance"/);a.match(index,/paper-grade-performance-panel\.js/);a.match(index,/paper-grade-performance-panel\.css/);a.match(index,/name="viewport"/);
+ a.match(fs.readFileSync(__dirname+"/../assets/paper-grade-performance-panel.css","utf8"),/max-width:640px/);
+});

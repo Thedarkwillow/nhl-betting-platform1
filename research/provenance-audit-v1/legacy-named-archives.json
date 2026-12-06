@@ -2,7 +2,7 @@
  "kind": "legacy_named_archive_provenance_audit_v1",
  "rule": "Classification uses each record's own declared kind/schema/source; directory names are ignored. Independent means a declared non-PickFinder original publisher, not verified redistribution rights. Service-derived records are retained as provenance only and must not feed new models.",
  "totals": {
-  "independent_declared_publisher": 1209,
+  "independent_declared_publisher": 1289,
   "pickfinder_service_derived": 5561,
   "unclassified": 161
  },
@@ -23,7 +23,7 @@
    ]
   },
   "pickfinder-public-identity-v1": {
-   "files": 710,
+   "files": 750,
    "groups": [
     {
      "subdirectory": "nhl-final-stat-facts",
@@ -31,8 +31,8 @@
      "declaredKind": "nhl_official_recent_final_stats_v1",
      "publisher": "NHL official final game statistics (declared by kind)",
      "rights": "public official statistics; redistribution terms not verified here",
-     "files": 552,
-     "digestMatchesFilename": 552,
+     "files": 592,
+     "digestMatchesFilename": 592,
      "digestMismatch": 0
     },
     {
@@ -298,7 +298,7 @@
    ]
   },
   "pickfinder-public-validation-v1": {
-   "files": 663,
+   "files": 703,
    "groups": [
     {
      "subdirectory": "nba-final-history",
@@ -306,8 +306,8 @@
      "declaredKind": "nba_official_web_final_history_v1",
      "publisher": "NBA (nba.com official box score)",
      "rights": "public official statistics; redistribution terms not verified here",
-     "files": 614,
-     "digestMatchesFilename": 614,
+     "files": 654,
+     "digestMatchesFilename": 654,
      "digestMismatch": 0
     },
     {

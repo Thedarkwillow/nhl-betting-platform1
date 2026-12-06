@@ -1,0 +1,5773 @@
+{
+ "kind": "legacy_private_checkout_audit_v1",
+ "total": 217,
+ "summary": {
+  "active/unscheduled": 129,
+  "active/scheduled": 74,
+  "all_jobs_disabled/scheduled": 7,
+  "partially_disabled/unscheduled": 1,
+  "all_jobs_disabled/unscheduled": 6
+ },
+ "workflows": [
+  {
+   "workflow": "approved-nhl-source-readiness.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "readiness",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "PRIZEPICKSAPI_KEY"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "audit-private-nhl-pregame-freeze.yml",
+   "scheduled": true,
+   "crons": [
+    "25 14 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate-remote-git-precommit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "chaincc-private-historical-intake.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "collect",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "chronological-player-stat-audit.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "evidence",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "cs2-cod-private-historical-intake.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "collect",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "cs2-independent-steam-audit.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "cs2-restricted-identity-audit.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "DATASPORTSAPI",
+      "DATASPORTSAPI_API_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "cs2-source-evidence-completion.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "evidence",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "cs2-target-history-overlap.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "datasportsapi-esports-preflight.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "preflight",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "DATASPORTSAPI",
+      "DATASPORTSAPI_API_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "datasportsapi-restricted-history.yml",
+   "scheduled": true,
+   "crons": [
+    "20 0 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "collect",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "DATASPORTSAPI",
+      "DATASPORTSAPI_API_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "diagnose-private-tests.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "diagnose",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "dota-organizer-map-proof.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "evidence",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "esports-advanced-ten-priority.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "finals",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "esports-free-three-provider-collection.yml",
+   "scheduled": true,
+   "crons": [
+    "20 16 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "collect",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "GRID",
+      "GRID_API_KEY",
+      "PANDASCORE",
+      "PANDASCORE_API_KEY",
+      "PANDASCORE_TOKEN",
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "RIOT_GRID_API_KEY"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "esports-nine-prop-evidence.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "props",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "PRIZEPICKSAPI_KEY",
+      "UNDERDOG_API_KEY"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "esports-prospective-private.yml",
+   "scheduled": true,
+   "crons": [
+    "35 6 * * *",
+    "35 9 * * *",
+    "35 12,16 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "archive",
+     "disabled": true,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "esports-restricted-crosswalk-audit.yml",
+   "scheduled": true,
+   "crons": [
+    "35 15 * * *",
+    "30 15 25 11 *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "final-evidence",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "esports-restricted-single-capture.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": false,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "capture",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "UNDERDOG_API_KEY"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr"
+   ]
+  },
+  {
+   "workflow": "esports-source-followup-ten.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "archive",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "freeze-private-nhl-nfl-pregame-now.yml",
+   "scheduled": true,
+   "crons": [
+    "32 6 * * *",
+    "32 9 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "freeze-both",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "getodds-secure-preflight.yml",
+   "scheduled": true,
+   "crons": [
+    "20 15 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "probe",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "GETODDSAPI",
+      "GETODDS_API",
+      "GETODDS_API_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "grade-original-nhl-nov19-full-slate.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "grade-private-only",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "guarded-public-source-migration.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "stage",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "immediate-0600-nhl-nfl-original-capture-freeze-20261110.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "capture-and-freeze",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "independent-forecast-research.yml",
+   "scheduled": true,
+   "crons": [
+    "32 3 * * 1,4"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "historical-evidence",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "independent-nfl-alternate-private-preview.yml",
+   "scheduled": true,
+   "crons": [
+    "45 7 * * 0,1,4"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": false,
+   "jobs": [
+    {
+     "job": "preview",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "PRIZEPICKSAPI_KEY"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "independent-nfl-standard-private-preview.yml",
+   "scheduled": true,
+   "crons": [
+    "15 7 * * 0,1,4"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": false,
+   "jobs": [
+    {
+     "job": "preview",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "PRIZEPICKSAPI_KEY"
+     ],
+     "readsLegacyPath": [
+      "research"
+     ]
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "independent-prop-evaluation.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "evaluate",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "FLASHPROPSAPI",
+      "FLASHPROPS_API_KEY",
+      "FLASH_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "PROPLINEAPI",
+      "PROPLINE_API_KEY"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "kashrock-archive-readiness.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "kashrock-private-source-capture.yml",
+   "scheduled": true,
+   "crons": [
+    "27 6,9 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "capture",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "KASHROCK_API_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "lol-cs2-ten-priorities.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "cs2",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "offers",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "manual-underdog-private-coverage.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": false,
+   "jobs": [
+    {
+     "job": "probe",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "UNDERDOG_API_KEY"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "multisport-archive-evidence.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "native-history",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "nhl-nba",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "free-research",
+     "disabled": true,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "partially_disabled",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nba-archived-individual-line-stat-reconciliation.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "evidence",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nba-archived-three-source-crosswalk.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "archived",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nba-authorized-research.yml",
+   "scheduled": true,
+   "crons": [
+    "35 6 * * *",
+    "35 9 * * *",
+    "15 15,16,18,19 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "research",
+     "disabled": true,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "alternate_providers",
+     "disabled": true,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "NBA_BALLDONTLIE_API_KEY",
+      "NBA_DUNKAPI_API_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nba-conditional-real-line-replay.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "evidence",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nba-dunk-cohort-study.yml",
+   "scheduled": true,
+   "crons": [
+    "15 5 25 11 *",
+    "15 6 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validation",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "collection",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "NBA_DUNKAPI_API_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nba-esports-prepull-candidate-lock.yml",
+   "scheduled": true,
+   "crons": [
+    "15 5 * * *",
+    "15 8 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "preflight",
+     "disabled": true,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nba-four-season-statistical-audit.yml",
+   "scheduled": true,
+   "crons": [
+    "42 3 * * 2"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "evidence",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nba-pending-primary-identity.yml",
+   "scheduled": true,
+   "crons": [
+    "22 4 * * 3"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nba-pinned-open-close-audit.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "replay",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nba-public-schedule-corroboration.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "diagnostic",
+     "disabled": true,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nine-priority-research.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "nba",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "nhl",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "nov24-bounded-source-refresh.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "nba",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": [
+      "outputs"
+     ]
+    },
+    {
+     "job": "fresh-and-grade",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "one-time-nhl-nfl-five-minute-pull-test.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "fetch-both-sports-private",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "parallel-nba-esports-paper-pilot.yml",
+   "scheduled": true,
+   "crons": [
+    "48 6,9,12,16 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "pilot",
+     "disabled": true,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "pickfinder-committed-archive-audit.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": true,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "pickfinder-comparison-history.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "archive",
+     "disabled": true,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "pickfinder-private-alerts.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "inbox",
+     "disabled": true,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "pickfinder-public-preview.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "collect",
+     "disabled": true,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-accuracy-injury-gate-regression.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "offline",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-advanced-component-evidence.yml",
+   "scheduled": true,
+   "crons": [
+    "42 7,12 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": false,
+   "jobs": [
+    {
+     "job": "research",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-all-tier-specialist-evidence.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-authorized-sports-feeds.yml",
+   "scheduled": true,
+   "crons": [
+    "32 9 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "research",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "FANTASYPROS_API_KEY",
+      "FANTASY_LIFE_API_KEY",
+      "FANTASY_LIFE_EXPORT_URL",
+      "HOCKEY_REFERENCE_API_KEY",
+      "HOCKEY_REFERENCE_EXPORT_URL",
+      "NATURAL_STAT_TRICK_API_KEY",
+      "NATURAL_STAT_TRICK_EXPORT_URL",
+      "PFR_API_KEY",
+      "PFR_EXPORT_URL",
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "RBSDM_API_KEY",
+      "RBSDM_EXPORT_URL",
+      "SUMERSPORTS_API_KEY",
+      "SUMERSPORTS_EXPORT_URL"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-bounded-sportsbook-quotes.yml",
+   "scheduled": true,
+   "crons": [
+    "45 5 * * *",
+    "45 8 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "capture",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "ODDS_API_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-cached-roadmap-audit.yml",
+   "scheduled": true,
+   "crons": [
+    "5 7,10,16 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "cached-audit",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-current-injury-roster-evidence.yml",
+   "scheduled": true,
+   "crons": [
+    "20 5,9,12,15 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "collect",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-exact-line-exposure-nfl.yml",
+   "scheduled": true,
+   "crons": [
+    "12 6,23 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-expanded-ml-forward-grade.yml",
+   "scheduled": true,
+   "crons": [
+    "50 5,10,16 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "grade",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-free-cross-sport-sources.yml",
+   "scheduled": true,
+   "crons": [
+    "50 5 * * 3"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "research",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-goalie-conflict-refresh.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "refresh",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-keyfree-sports-tables.yml",
+   "scheduled": true,
+   "crons": [
+    "45 5 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": false,
+   "jobs": [
+    {
+     "job": "collect",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-natural-stat-trick.yml",
+   "scheduled": true,
+   "crons": [
+    "5 6 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "collect",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "NATURAL_STAT_TRICK_API_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nfl-directional-v2-future.yml",
+   "scheduled": true,
+   "crons": [
+    "20 6,9 * * 4,5,6,0,1,2"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "freeze",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nfl-final-refresh-and-precommit-grading.yml",
+   "scheduled": true,
+   "crons": [
+    "40 3 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "refresh-and-grade",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nfl-future-shadow-freeze.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "precommit-shadow",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nfl-gameday-pregame-source.yml",
+   "scheduled": true,
+   "crons": [
+    "45 8 * * *",
+    "0 12 * * *",
+    "50 15 * * *",
+    "10 9 * * *",
+    "15 12 * * *",
+    "20 16 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "original-archive",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nfl-kicker-appearance-coverage.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nfl-matchup-context-future-shadow.yml",
+   "scheduled": true,
+   "crons": [
+    "37 6 * * *",
+    "37 9 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "first-git-context",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nfl-official-positive.yml",
+   "scheduled": true,
+   "crons": [
+    "2 16 * * 4",
+    "35 8 * * 0",
+    "10 9 * * 0",
+    "40 11 * * 0",
+    "5 16 * * 0",
+    "2 16 * * 1"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "official-nfl-positive",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nfl-only-original-pregame-freeze.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "freeze-original-nfl",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nfl-postgame-research-audit.yml",
+   "scheduled": true,
+   "crons": [
+    "50 10 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit-private-only",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nfl-roster-research-refresh.yml",
+   "scheduled": true,
+   "crons": [
+    "48 6 * * 4,0"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "refresh",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-approved-source-research.yml",
+   "scheduled": true,
+   "crons": [
+    "40 8 * * *",
+    "40 12 * * *",
+    "40 15 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-approved-sources",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-compact-rankings.yml",
+   "scheduled": true,
+   "crons": [
+    "37 6,9,12,15 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "export-private",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-distribution-availability-review.yml",
+   "scheduled": true,
+   "crons": [
+    "56 6,22 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "evaluate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-eight-priorities.yml",
+   "scheduled": true,
+   "crons": [
+    "48 5 * * 3"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "research",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "historical",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-goalie-usage.yml",
+   "scheduled": true,
+   "crons": [
+    "55 6 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "backfill-usage",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-goblin-forward.yml",
+   "scheduled": true,
+   "crons": [
+    "37 6 * * *",
+    "37 9 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "goblin-shadow",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-last-minute-scratch-scan.yml",
+   "scheduled": true,
+   "crons": [
+    "0 7 * * 6",
+    "30 8 * * 6",
+    "15 9 * * 6",
+    "0,30 14-19 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "scan",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-market-accuracy-sprint.yml",
+   "scheduled": true,
+   "crons": [
+    "35 3,7,12,18 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-check",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-nfl-daily-line-movement.yml",
+   "scheduled": true,
+   "crons": [
+    "5 7 * * *",
+    "5 10 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "archive-and-publish",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-nov16-confirm-dnp.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-nov16-pending-player-reconciliation.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-nov21-fast-full-grade.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-nov8-19-strict-replay.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "retrospective-only",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-official-stats.yml",
+   "scheduled": true,
+   "crons": [
+    "10 6 * * *",
+    "50 23 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "official-stats",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-older-season-locked-training.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "older-season-train-and-holdout",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-period-backfill.yml",
+   "scheduled": true,
+   "crons": [
+    "11 3 * * *",
+    "17 9 * * *",
+    "31 15 * * *",
+    "43 21 * * *",
+    "41 0 * * *",
+    "41 6 * * *",
+    "41 12 * * *",
+    "41 18 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "backfill",
+     "disabled": true,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-pregame-intel.yml",
+   "scheduled": true,
+   "crons": [
+    "45 7 * * *",
+    "45 10 * * *",
+    "45 13 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "role-context",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-prospective-grading.yml",
+   "scheduled": true,
+   "crons": [
+    "10 2 * * *",
+    "20 8 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "offline-contract",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "grade-private-only",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-selective-source-name-tests.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "tests",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-selective-tier-trial.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-shot-point-opportunity.yml",
+   "scheduled": true,
+   "crons": [
+    "53 6,22 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "evaluate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-specialist-history.yml",
+   "scheduled": true,
+   "crons": [
+    "20 5,11,17,23 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "recover",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-standard-challenger-lab.yml",
+   "scheduled": true,
+   "crons": [
+    "35 2 * * *",
+    "50 11 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate-and-replay",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-standard-proof.yml",
+   "scheduled": true,
+   "crons": [
+    "51 6,23 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "proof",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-strict-source-recovery.yml",
+   "scheduled": true,
+   "crons": [
+    "45 7,16 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify-retry-contract",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "recover",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-two-team-matchup.yml",
+   "scheduled": true,
+   "crons": [
+    "36 9 * * *",
+    "36 13 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "research",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nhl-validation-paper-audit.yml",
+   "scheduled": true,
+   "crons": [
+    "58 6,22 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nov16-daily-grade-summary.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "summarize",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-nov16-model-regression.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "regression",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-odds-quota-reconciliation.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "ODDS_API_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-position-context-v3.yml",
+   "scheduled": true,
+   "crons": [
+    "40 5,12,15 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-position-matchup-v2.yml",
+   "scheduled": true,
+   "crons": [
+    "28 7,11 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-pregame-nhl-freeze.yml",
+   "scheduled": true,
+   "crons": [
+    "12 6 * * *",
+    "20 9 * * *",
+    "20 11 * * *",
+    "13 12 * * *",
+    "13 13 * * *",
+    "0 14 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-freeze",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "ODDS_API_KEY",
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "SPORTSGAMEODDS_API_KEY"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-priority-ml-training.yml",
+   "scheduled": true,
+   "crons": [
+    "15 5,8,12 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "train",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-seven-priority-nov16-research.yml",
+   "scheduled": true,
+   "crons": [
+    "52 7,12 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-seven-roadmap-report.yml",
+   "scheduled": true,
+   "crons": [
+    "52 5 * * 2,5"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-only",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-shot-block-tail-and-nfl-matchup-v2.yml",
+   "scheduled": true,
+   "crons": [
+    "20 6,9 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate-and-archive",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-six-drive-audit-public-runner.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-source-history-connections.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "repair",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-source-readiness-refresh.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "refresh",
+     "disabled": true,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-source-reliability-audits.yml",
+   "scheduled": true,
+   "crons": [
+    "45 10 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit-private",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-specialist-exclusion-audit.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "private-underdog-offline-identity-audit.yml",
+   "scheduled": true,
+   "crons": [
+    "20 8 * * 0"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "public-eight-priority-sprint.yml",
+   "scheduled": true,
+   "crons": [
+    "18 10 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "archive-audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "nba-replay",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "nhl-opponent-recovery",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "public-expanded-recovery.yml",
+   "scheduled": true,
+   "crons": [
+    "25 10 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "paired-nhl",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "public-modern-esports.yml",
+   "scheduled": true,
+   "crons": [
+    "25 6,9 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "esports-intake",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PP_ESPORTS_EXPORT_TOKEN",
+      "PP_ESPORTS_EXPORT_URL",
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "PRIZEPICKSAPI_KEY",
+      "UD_ESPORTS_EXPORT_TOKEN",
+      "UD_ESPORTS_EXPORT_URL",
+      "UNDERDOG_API_KEY"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "public-native-archive-validation.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "archived-replay",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "public-nba-injury-cohort.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "reconcile",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "public-non-cito-context.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "archive-research",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "public-original-evidence-followup.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "evidence",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "public-private-nhl-nfl-0900.yml",
+   "scheduled": true,
+   "crons": [
+    "7 6 * * *",
+    "17 6 * * *",
+    "29 6 * * *",
+    "41 6 * * *",
+    "53 6 * * *",
+    "7 9 * * *",
+    "17 9 * * *",
+    "29 9 * * *",
+    "41 9 * * *",
+    "53 9 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": false,
+   "jobs": [
+    {
+     "job": "collect",
+     "disabled": true,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": [
+      "research"
+     ]
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "schedule",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "public-six-evidence.yml",
+   "scheduled": true,
+   "crons": [
+    "38 10 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "nba",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "public-native-audits",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "publish-nfl-independent-coverage.yml",
+   "scheduled": true,
+   "crons": [
+    "45 7,10,13,16,19 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": false,
+   "jobs": [
+    {
+     "job": "coverage",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": [
+      "outputs"
+     ]
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "publish-nhl-nfl-model-scorecards.yml",
+   "scheduled": true,
+   "crons": [
+    "35 2 * * *",
+    "25 6 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "release-aggregates-only",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "publish-private-collector-health.yml",
+   "scheduled": true,
+   "crons": [
+    "58 6 * * *",
+    "58 9 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "publish",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "publish-private-nhl-nfl-freeze-status.yml",
+   "scheduled": true,
+   "crons": [
+    "42 9 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify-and-publish",
+     "disabled": true,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "all_jobs_disabled",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "publish-safe-research-progress.yml",
+   "scheduled": true,
+   "crons": [
+    "23 2,8,14,20 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "counts-only",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": [
+      "outputs"
+     ]
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "refresh-allowlisted-nhl-rankings.yml",
+   "scheduled": true,
+   "crons": [
+    "45 6 * * *",
+    "1 10,14 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "publish-approved-only",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": [
+      "research"
+     ]
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "roadmap-seven-private-regression.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "seven-evidence-closure.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "nba",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "original-research",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "ten-priority-guarded-followup.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "archive",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "test-nhl-nfl-morning-capture-reliability.yml",
+   "scheduled": true,
+   "crons": [
+    "16 7 * * *",
+    "16 10 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify-original-board",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "test-private-four-priorities-branch.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "test-private-branch",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "test-private-nfl-all-matchup-sources.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate-private-context",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "test-private-nfl-first-git-repeat-fix.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-test",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "test-private-nfl-forward-branch.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate-private-research-only",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "test-private-nfl-higher-bias-shadow.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify-private",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "test-private-nhl-standard-forward-improvement.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "test-private-only",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "test-private-sog-movement-branch.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "trusted-private-research-tests.yml",
+   "scheduled": true,
+   "crons": [
+    "7 12 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "test-private",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-accuracy-coverage-sprint.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-actual-line-evidence.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-advanced-evidence.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-dedicated-period-models.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-dedicated-prop-models.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-end-of-day-evidence.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-expanded-nhl-history.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-five-priority-research.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-regression",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-goblin-166-registration.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": false,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "grade-contract",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr"
+   ]
+  },
+  {
+   "workflow": "validate-goblin-9am-source-and-line-replay.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": false,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify-original-private-sources",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr"
+   ]
+  },
+  {
+   "workflow": "validate-goblin-four-track.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "offline-goblin-research",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-goblin-one-cohort-per-source.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": false,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr"
+   ]
+  },
+  {
+   "workflow": "validate-goblin-quality-evidence.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": false,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr"
+   ]
+  },
+  {
+   "workflow": "validate-independent-nhl-fallback.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "regression",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "SPORTSGAMEODDS_API_KEY"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-nfl-free-identity.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": false,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr"
+   ]
+  },
+  {
+   "workflow": "validate-nfl-gameday-freeze.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": false,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr"
+   ]
+  },
+  {
+   "workflow": "validate-nfl-goblin-game-bridge.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": false,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "regression",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr"
+   ]
+  },
+  {
+   "workflow": "validate-nfl-official-injury-evidence.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": false,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "audit",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr"
+   ]
+  },
+  {
+   "workflow": "validate-nhl-four-priority-audit.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": false,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "confirm",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr"
+   ]
+  },
+  {
+   "workflow": "validate-nhl-official-timeout.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-nhl-opponent-coverage-pr251.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "offline-private",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-nov18-five-goblin-priorities.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": false,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "provenance",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr"
+   ]
+  },
+  {
+   "workflow": "validate-nov19-five-priority-private-review.yml",
+   "scheduled": true,
+   "crons": [
+    "25 15 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate-private-firstgit-audit",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-open-model-accuracy-research.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-pinned-research-followup.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-pinned-ten-roadmap.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-platform-exact-proof.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-exact-platform-proof",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-player-context-private.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-actual-sog-original-future.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "pregame-real-attempt",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-exact-payout-pr257.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-offline-evidence",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-expanded-ml-pr291.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-five-priorities.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "offline-nhl-tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-four-market-freeze.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "original-frozen-only",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-four-priority-sprint.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-review",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-goalie-expanded-grade-pr292.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-goalie-starter-history.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-ice-role-pr253.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "offline-private",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-nfl-active-week-pr258.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "independent-no-vendor",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-nfl-and-pacific-slate.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "nfl-source-only",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "nhl-calibration-source-only",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "nhl-format-source-only",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-nhl-concessions-pr254.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "source-only-offline",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-nhl-sog-walkforward-pr256.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-offline",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-nov19-points-consistency.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-points-consistency",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-nov22-complete-slate-grade.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "official-source-only-offline",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-opponent-history-pr255.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "history-source-only",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-opponent-market-backfill.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "no-vendor",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-pr120.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "test",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-pr121.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "offline-tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-pr122.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "offline-tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-pr123.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-pr124.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-pr125.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-pr126.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-pr127.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "test",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-pr128.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-pr129.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-pr130.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-sportsbook-matched-pr294.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-private-underdog-source-pr259.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "offline-private",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-publish-accuracy-evidence.yml",
+   "scheduled": true,
+   "crons": [
+    "30 18 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "build-private-public-accuracy-desk",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-selective-future-accuracy.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "verify",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-seven-roadmap-sprint.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "research",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-six-forward-evidence.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-six-priority-models.yml",
+   "scheduled": true,
+   "crons": [
+    "20 4 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "review-private-prospective-models",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-source-completion-evidence.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-standard-adaptive-research.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "validate-standard-season-transfer.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "vct-private-historical-intake.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "collect",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "verified-independent-nhl-capture.yml",
+   "scheduled": true,
+   "crons": [
+    "35 9 * * *",
+    "18 6 * * *",
+    "35 13 * * *"
+   ],
+   "dispatch": true,
+   "workflow_run": true,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "capture",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN",
+      "PRIZEPICKSAPI_KEY"
+     ],
+     "readsLegacyPath": [
+      "research"
+     ]
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "workflow_run",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "verify-private-bridge.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    },
+    {
+     "job": "private-board-capture",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "verify-private-expanded-forecast-pr120.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-tests",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "verify-private-nhl-nfl-daily-line-movement.yml",
+   "scheduled": false,
+   "crons": [],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "private-line-test",
+     "disabled": false,
+     "pushesToLegacy": false,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "push_pr",
+    "dispatch"
+   ]
+  },
+  {
+   "workflow": "weekend-offday-frozen-research-checks.yml",
+   "scheduled": true,
+   "crons": [
+    "55 15 * * 5",
+    "25 9 * * 6,0"
+   ],
+   "dispatch": true,
+   "workflow_run": false,
+   "pushPR": true,
+   "jobs": [
+    {
+     "job": "validate-and-preflight",
+     "disabled": false,
+     "pushesToLegacy": true,
+     "usesLegacyTokenSecret": [
+      "PRIVATE_RESEARCH_REPO_TOKEN"
+     ],
+     "readsLegacyPath": []
+    }
+   ],
+   "state": "active",
+   "activeTriggers": [
+    "schedule",
+    "push_pr",
+    "dispatch"
+   ]
+  }
+ ]
+}

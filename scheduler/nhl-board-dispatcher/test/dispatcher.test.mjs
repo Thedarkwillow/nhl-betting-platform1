@@ -14,7 +14,7 @@ const client=(runs=[],calls=[],options={})=>async(url,init={})=>{
 test("Cloudflare existing Worker cron covers Pacific DST/PST 6AM and 9AM while staying off peak",()=>{
  const config=JSON.parse(fs.readFileSync(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
  assert.equal(config.name,"nhl-board-dispatcher");
- assert.deepEqual(config.triggers.crons,["5,15,25,35,45 13,14,15,16,17,18 * * *"]);
+ assert.deepEqual(config.triggers.crons,["5,15,25,35,45 13,14,15,16,17,18 * * *","20,40 11,12,18,19,22,23 * * *"]);
  assert.equal(pacificClock("2026-07-08T13:05:00Z").slot,"06:00");
  assert.equal(pacificClock("2026-07-08T16:05:00Z").slot,"09:00");
  assert.equal(pacificClock("2026-11-11T14:05:00Z").slot,"06:00");
@@ -81,3 +81,30 @@ test("PickFinder is refused before any GitHub read or dispatch",async()=>{
 test("active independent dispatch targets public collectors with date/slot/attempt inputs, not retired private or PickFinder",async()=>{const {ACTIVE_WORKFLOWS}=await import("../src/index.mjs");assert.deepEqual(Object.keys(ACTIVE_WORKFLOWS),["scheduled-direct-prizepicks-morning.yml","native-underdog-morning-identity.yml","odds-dfs-board-recovery.yml"]);for(const workflow of Object.keys(ACTIVE_WORKFLOWS)){const calls=[];const result=await dispatchTick({env:token,now:"2026-12-05T14:15:00Z",workflow,client:client([],calls)});assert.equal(result.decision,"dispatched");assert.ok(calls[1].url.includes(workflow));const inputs=JSON.parse(calls[1].body).inputs;assert.equal(inputs.external_date,"2026-12-05");assert.equal(inputs.external_slot,"06");assert.ok(ACTIVE_WORKFLOWS[workflow].includes(Number(inputs.external_attempt)));assert.equal(result.originalCaptureVerified,false);}});
 
 test("late recovery is separate, after the original hour and once per window",async()=>{const {lateTick,LATE_WORKFLOW}=await import("../src/index.mjs");const calls=[];const at="2026-12-05T15:05:00Z";const x=await lateTick({env:token,now:at,client:client([],calls)});assert.equal(x.decision,"late_dispatch_accepted");assert.ok(calls[1].url.includes(LATE_WORKFLOW));assert.deepEqual(JSON.parse(calls[1].body).inputs,{recovery_date:"2026-12-05",recovery_slot:"06"});const duplicate=[];assert.equal((await lateTick({env:token,now:"2026-12-05T15:15:00Z",client:client([run(at,{event:"workflow_dispatch"})],duplicate)})).decision,"late_dispatch_already_exists");assert.equal(duplicate.length,1);assert.equal((await lateTick({env:token,now:"2026-12-05T14:05:00Z",client:client([],[])})).decision,"outside_late_recovery_hour");});
+
+test("pre-capture context refresh runs once per Pacific hour, across DST, and never fetches props",async()=>{
+ const {contextTick,chooseContextDispatch}=await import("../src/index.mjs");
+ const wf="independent-current-context-readiness.yml";
+ // 04:20 Pacific in PST (12:20Z) and PDT (11:20Z); 05:20 Pacific is outside the context hours.
+ for(const at of ["2026-12-07T12:20:00Z","2026-07-08T11:20:00Z"]){
+  const calls=[],x=await contextTick({env:token,now:at,client:client([],calls),workflow:wf});
+  assert.equal(x.decision,"context_dispatched");assert.equal(x.providerRequests,0);
+  assert.equal(calls[1].method,"POST");assert.match(calls[1].url,/independent-current-context-readiness\.yml\/dispatches/);
+ }
+ assert.equal((await contextTick({env:token,now:"2026-12-07T13:20:00Z",client:client([],[]),workflow:wf})).decision,"outside_context_hour");
+ const at="2026-12-07T12:40:00Z",day="2026-12-07";
+ assert.equal(chooseContextDispatch([run("2026-12-07T12:20:00Z",{status:"in_progress"})],{at,day,hour:4}).decision,"context_already_running");
+ assert.equal(chooseContextDispatch([run("2026-12-07T12:05:00Z",{event:"schedule"})],{at,day,hour:4}).decision,"context_already_current");
+ const three=[5,10,15].map(m=>run("2026-12-07T12:"+String(m).padStart(2,"0")+":00Z",{event:"workflow_dispatch",conclusion:"failure"}));
+ assert.equal(chooseContextDispatch(three,{at,day,hour:4}).decision,"context_attempt_limit");
+ await assert.rejects(contextTick({env:token,now:at,client:client([],[]),workflow:"unrelated.yml"}),/Unsupported/);
+});
+test("freeze audit is dispatched once per late hour with the Pacific date and slot",async()=>{
+ const {auditTick}=await import("../src/index.mjs");
+ const calls=[],x=await auditTick({env:token,now:"2026-12-07T15:25:00Z",client:client([],calls)});
+ assert.equal(x.decision,"freeze_audit_dispatched");
+ assert.deepEqual(JSON.parse(calls[1].body).inputs,{mode:"audit",audit_date:"2026-12-07",audit_slot:"06"});
+ const dup=[],y=await auditTick({env:token,now:"2026-12-07T15:40:00Z",client:client([run("2026-12-07T15:25:00Z",{event:"workflow_dispatch"})],dup)});
+ assert.equal(y.decision,"freeze_audit_already_exists");assert.equal(dup.length,1);
+ assert.equal((await auditTick({env:token,now:"2026-12-07T15:05:00Z",client:client([],[])})).decision,"outside_freeze_audit_hour");
+});

@@ -1,0 +1,105 @@
+"use strict";
+// Classifies a finished critical workflow run, recovers it at most once when that is safe, and sends at most one
+// deduplicated platform-channel alert per workflow and Pacific hour. Never rebackdates a capture or forecast.
+const {dayClock}=require("./public-morning-readiness.cjs");
+const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
+const {safeDiscordWebhook}=require("../src/private-follow-discord-alerts.cjs");
+const REPO="Thedarkwillow/nhl-betting-platform1";
+const enc=x=>Buffer.from(JSON.stringify(x)+"\n"),dt=Date.parse,snow=x=>typeof x==="string"&&/^\d{16,22}$/.test(x);
+// recover: a fresh dispatch is safe because the script is idempotent and guards its own clocks.
+// Original captures are never re-dispatched here; the Cloudflare worker owns bounded capture retries.
+const CRITICAL=Object.freeze({
+ "Odds API DFS board recovery":{file:"odds-dfs-board-recovery.yml",platforms:["PrizePicks","Underdog"],recover:false},
+ "Scheduled direct PrizePicks partner morning receipts":{file:"scheduled-direct-prizepicks-morning.yml",platforms:["PrizePicks"],recover:false},
+ "Native Underdog morning roster research":{file:"native-underdog-morning-identity.yml",platforms:["Underdog"],recover:false},
+ "Verified morning paper calibration":{file:"morning-paper-calibration.yml",platforms:["PrizePicks","Underdog"],recover:"calibration"},
+ "Independent traditional context readiness":{file:"independent-current-context-readiness.yml",platforms:["PrizePicks","Underdog"],recover:true},
+ "Multisport archived board model research":{file:"multisport-board-model-intake.yml",platforms:["PrizePicks","Underdog"],recover:true},
+ "Paper grade performance summary":{file:"paper-grade-performance.yml",platforms:["PrizePicks","Underdog"],recover:true},
+ "NFL upcoming slate context (shadow, restricted archive)":{file:"morning-nfl-upcoming-context.yml",platforms:["PrizePicks","Underdog"],recover:true}
+});
+const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+function classify(run,later,now){
+ if(!run||run.head_branch!=="main"||!["schedule","workflow_dispatch","workflow_run","push"].includes(run.event))return "out_of_scope";
+ const spec=CRITICAL[run.name];if(!spec)return "not_critical";
+ if(run.conclusion==="cancelled")return "cancelled_not_a_failure";
+ if(run.conclusion==="skipped")return "skipped_not_a_failure";
+ if(!["failure","timed_out"].includes(run.conclusion))return "not_failed";
+ if(later.some(x=>x.id!==run.id&&dt(x.created_at)>dt(run.created_at)&&x.conclusion==="success"))return "recovered_by_later_run";
+ if(later.some(x=>x.id!==run.id&&dt(x.created_at)>dt(run.created_at)&&["queued","in_progress","waiting","pending","requested"].includes(x.status)))return "retry_pending";
+ if(dt(now)-dt(run.created_at)>6*3600000)return "stale_failure_not_acted_on";
+ return "genuine_failure";
+}
+async function gh(client,token,path,init={}){
+ const r=await client("https://api.github.com"+path,{...init,headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"workflow-failure-supervisor/1.0",...(init.headers??{})}});
+ return r;
+}
+async function laterRuns(client,token,run){
+ const r=await gh(client,token,"/repos/"+REPO+"/actions/workflows/"+CRITICAL[run.name].file+"/runs?per_page=30&branch=main");
+ if(!r.ok)throw Error("run_listing_unavailable");
+ const d=await r.json();if(!Array.isArray(d.workflow_runs))throw Error("run_listing_invalid");
+ return d.workflow_runs;
+}
+async function notify(a,env,{key,platform,text},client=fetch){
+ if(env.PROJECT_DISCORD_ALERTS_ENABLED!=="1"||env.PROJECT_DISCORD_PLATFORM_ROUTING_ENABLED!=="1")return "disabled";
+ let routes;try{routes=JSON.parse(env.PROJECT_DISCORD_PLATFORM_ROUTES??"{}");}catch{return "route_unverified";}
+ const d=routes[platform.toLowerCase()+"-props"],guild=env.PROJECT_DISCORD_GUILD_ID;
+ if(!d||!safeDiscordWebhook(d.webhookUrl)||!snow(d.channelId)||!snow(guild)||new URL(d.webhookUrl).port)return "route_unverified";
+ const opts={redirect:"error",signal:AbortSignal.timeout(12000)};
+ try{
+  const m=await client(d.webhookUrl,opts);if(!m.ok)return "route_unverified";const v=await m.json();
+  if(v.guild_id!==guild||v.channel_id!==d.channelId)return "route_unverified";
+  const root="ops/failure-alerts-v1/"+key+"/"+platform.toLowerCase();
+  const claim=enc({kind:"workflow_failure_alert_claim_v1",key,platform});
+  if(!await a.putIfAbsent(root+"-claim.json",claim))return "already_claimed";
+  const post=await client(d.webhookUrl+"?wait=true",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:text.slice(0,1900),allowed_mentions:{parse:[]}})});
+  if(!post.ok)return "delivery_unconfirmed";const receipt=await post.json();if(!snow(receipt.id)||receipt.channel_id!==d.channelId)return "delivery_unconfirmed";
+  await immutable(a,root+"-receipt.json",enc({kind:"workflow_failure_alert_receipt_v1",key,platform,deliveryDigest:sha(enc(receipt.id))}));return "confirmed";
+ }catch{return "delivery_unconfirmed";}
+}
+async function supervise(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISOString(),send=notify}={}){
+ const run=JSON.parse(env.SUPERVISED_RUN??"null"),now=clock(),out={kind:"workflow_failure_supervision_v1",at:now,workflow:run?.name??null,runId:run?.id??null,paidRequests:0};
+ const spec=run&&CRITICAL[run.name];
+ if(!spec)return {...out,status:classify(run,[],now)};
+ const status=classify(run,await laterRuns(client,env.GITHUB_TOKEN,run),now);
+ if(status!=="genuine_failure")return {...out,status};
+ const a=make(env),p=dayClock(dt(now)),key=p.date+"/"+p.hour+"/"+slug(run.name);
+ out.recovery="not_applicable";
+ if(spec.recover&&run.run_attempt===1){
+  const claim=enc({run:run.id}),root="ops/failure-recovery-v1/"+key;
+  if(!await a.putIfAbsent(root+"-claim.json",claim))out.recovery="already_attempted";
+  else{
+   const inputs=spec.recover==="calibration"?{mode:["06","09"].includes(p.hour)?"freeze":"grade"}:undefined;
+   const r=await gh(client,env.GITHUB_TOKEN,"/repos/"+REPO+"/actions/workflows/"+spec.file+"/dispatches",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ref:"main",...(inputs?{inputs}:{})})});
+   out.recovery=[200,204].includes(r.status)?"redispatched_once":"redispatch_rejected";
+  }
+ }
+ const text="**"+run.name+" failed ("+run.conclusion+")**\nPacific "+p.date+" "+p.hour+":00 hour. Recovery: "+out.recovery.replaceAll("_"," ")+". Archived evidence is unchanged; no backdating.\nhttps://github.com/"+REPO+"/actions/runs/"+run.id;
+ out.alerts={};
+ for(const platform of spec.platforms)out.alerts[platform]=await send(a,env,{key,platform,text});
+ return {...out,status};
+}
+// Missing-freeze audit: a freeze can only exist if made inside its own capture hour, so this only reports.
+async function auditFreezes(env,{make=archiveFrom,clock=()=>new Date().toISOString(),send=notify}={}){
+ const now=clock(),p=dayClock(dt(now)),date=env.AUDIT_DATE||p.date,slot=env.AUDIT_SLOT;
+ if(!["06","09"].includes(slot)||!/^\d{4}-\d\d-\d\d$/.test(date))throw Error("invalid_audit_scope");
+ const a=make(env),lanes=[["NHL","scheduled"],["NFL","scheduled"],["NHL","underdog-scheduled"],["NFL","underdog-scheduled"],["NBA","underdog-scheduled"]];
+ const rows=[];
+ for(const [sport,lane] of lanes){
+  const raw=await a.read(["morning/paper-cal-v1",date,slot,sport,lane,"receipt.json"].join("/"),{missingOk:true});
+  rows.push({sport,lane,platform:lane.startsWith("underdog")?"Underdog":"PrizePicks",status:raw?"freeze_receipt_present":"freeze_receipt_missing"});
+ }
+ const out={kind:"morning_freeze_audit_v1",at:now,date,slot,scopes:rows,paidRequests:0,alerts:{}};
+ for(const platform of ["PrizePicks","Underdog"]){
+  const miss=rows.filter(r=>r.platform===platform&&r.status==="freeze_receipt_missing");
+  if(!miss.length){out.alerts[platform]="not_needed";continue;}
+  const text="**"+platform+" "+date+" "+slot+":00 Pacific prediction freeze missing**\n"+miss.map(r=>r.sport+" ("+r.lane+")").join(", ")+"\nA freeze cannot be made after its capture hour; nothing is backfilled or backdated.";
+  out.alerts[platform]=await send(a,env,{key:date+"/"+slot+"/freeze-audit",platform,text});
+ }
+ return out;
+}
+if(require.main===module)(async()=>{
+ const r=process.argv[2]==="audit"?await auditFreezes(process.env):await supervise(process.env);
+ console.log(JSON.stringify(r));
+})().catch(()=>{console.error("Workflow supervision stopped safely.");process.exitCode=1;});
+module.exports={CRITICAL,classify,supervise,auditFreezes,notify};

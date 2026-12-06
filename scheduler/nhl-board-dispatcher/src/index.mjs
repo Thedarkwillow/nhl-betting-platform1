@@ -102,12 +102,70 @@ export async function lateTick({env,now=new Date(),client=fetch}={}){
  if(![200,204].includes(x.status))throw Error("late dispatch failed HTTP "+x.status);
  return {decision:"late_dispatch_accepted",day:clock.day,slot,providerRequests:0,originalCaptureVerified:false};
 }
+
+// Pre-capture context refreshes (free public sources only) and a post-capture freeze audit. These never fetch props.
+export const CONTEXT_WORKFLOWS=Object.freeze({"independent-current-context-readiness.yml":[4,11,15],"morning-nfl-upcoming-context.yml":[4]});
+export const AUDIT_WORKFLOW="workflow-failure-supervisor.yml";
+export const MAX_CONTEXT_ATTEMPTS=3;
+async function runsToday(base,now,headers,client){
+ const list=await client(base+"/runs?per_page=100&created="+new Date(now).toISOString().slice(0,10),{headers});
+ if(!list?.ok)throw Error("context audit unavailable HTTP "+Number(list?.status||0));
+ const d=await list.json();
+ if(!Array.isArray(d?.workflow_runs)||!Number.isInteger(d.total_count)||d.total_count>d.workflow_runs.length)throw Error("context audit truncated");
+ return d.workflow_runs;
+}
+const dispatchHeaders=(env,agent)=>{
+ const token=env?.GITHUB_DISPATCH_TOKEN;
+ if(typeof token!=="string"||!token.trim())throw Error("dispatch credential unavailable");
+ return {Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":API_VERSION,"User-Agent":agent};
+};
+export function chooseContextDispatch(runs,{at,day,hour}){
+ const now=new Date(at).getTime();
+ const same=runs.filter(x=>{const t=Date.parse(x?.created_at);return Number.isFinite(t)&&t<=now&&pacificClock(t).day===day&&pacificClock(t).hour===hour;});
+ if(same.some(x=>["queued","in_progress","waiting","pending","requested"].includes(x.status)))return {decision:"context_already_running"};
+ if(same.some(x=>x.conclusion==="success"))return {decision:"context_already_current"};
+ if(same.filter(x=>x.event==="workflow_dispatch").length>=MAX_CONTEXT_ATTEMPTS)return {decision:"context_attempt_limit"};
+ return {decision:"dispatch"};
+}
+export async function contextTick({env,now=new Date(),client=fetch,workflow}={}){
+ if(!Object.hasOwn(CONTEXT_WORKFLOWS,workflow))throw Error("Unsupported context workflow");
+ const clock=pacificClock(now);
+ if(!CONTEXT_WORKFLOWS[workflow].includes(clock.hour)||clock.minute>54)return {decision:"outside_context_hour",providerRequests:0};
+ const headers=dispatchHeaders(env,"public-context-refresh-cron/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+workflow;
+ const choice=chooseContextDispatch(await runsToday(base,now,headers,client),{at:now,day:clock.day,hour:clock.hour});
+ if(choice.decision!=="dispatch")return {...choice,day:clock.day,providerRequests:0};
+ const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main"})});
+ if(![200,204].includes(r?.status))throw Error("context dispatch failed HTTP "+Number(r?.status||0));
+ return {decision:"context_dispatched",day:clock.day,hour:clock.hour,providerRequests:0,noPlayerDataInWorker:true};
+}
+export async function auditTick({env,now=new Date(),client=fetch}={}){
+ const clock=pacificClock(now),slot=clock.hour===7?"06":clock.hour===10?"09":null;
+ if(!slot||clock.minute<20||clock.minute>54)return {decision:"outside_freeze_audit_hour",providerRequests:0};
+ const headers=dispatchHeaders(env,"public-freeze-audit-cron/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+AUDIT_WORKFLOW;
+ const runs=await runsToday(base,now,headers,client);
+ if(runs.some(r=>{const t=Date.parse(r.created_at);return Number.isFinite(t)&&t<=new Date(now).getTime()&&r.event==="workflow_dispatch"&&pacificClock(t).day===clock.day&&pacificClock(t).hour===clock.hour;}))
+  return {decision:"freeze_audit_already_exists",providerRequests:0};
+ const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main",inputs:{mode:"audit",audit_date:clock.day,audit_slot:slot}})});
+ if(![200,204].includes(r?.status))throw Error("freeze audit dispatch failed HTTP "+Number(r?.status||0));
+ return {decision:"freeze_audit_dispatched",day:clock.day,slot,providerRequests:0};
+}
 export default {
  async scheduled(_controller,env,ctx){
   ctx.waitUntil((async()=>{
    const now=new Date();
    const clock=pacificClock(now);
-   if([7,10].includes(clock.hour)){console.log(JSON.stringify({workflow:LATE_WORKFLOW,...await lateTick({env,now})}));return;}
+   if([7,10].includes(clock.hour)){
+    const late=await Promise.allSettled([lateTick({env,now}),auditTick({env,now})]);
+    late.forEach((r,i)=>r.status==="fulfilled"?console.log(JSON.stringify({workflow:i?AUDIT_WORKFLOW:LATE_WORKFLOW,...r.value})):console.error(JSON.stringify({workflow:i?AUDIT_WORKFLOW:LATE_WORKFLOW,decision:"dispatch_failed"})));
+    if(late.some(r=>r.status==="rejected"))throw Error("Independent late dispatch failed");
+    return;
+   }
+   if([4,11,15].includes(clock.hour)){
+    const names=Object.keys(CONTEXT_WORKFLOWS),ctx=await Promise.allSettled(names.map(workflow=>contextTick({env,now,workflow})));
+    ctx.forEach((r,i)=>r.status==="fulfilled"?console.log(JSON.stringify({workflow:names[i],...r.value})):console.error(JSON.stringify({workflow:names[i],decision:"context_dispatch_failed"})));
+    if(ctx.some(r=>r.status==="rejected"))throw Error("Independent context dispatch failed");
+    return;
+   }
    const workflows=Object.keys(ACTIVE_WORKFLOWS);
    const results=await Promise.allSettled(workflows.map(workflow=>dispatchTick({env,now,workflow})));
    results.forEach((r,i)=>{

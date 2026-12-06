@@ -19,11 +19,20 @@
    baseline:pb?{rows:pb.rows,historicalBrier:pb.historicalBrier,alwaysHigher:pb.alwaysHigherHitRate,alwaysLower:pb.alwaysLowerHitRate,historical:pb.historicalFrequencyHitRate}:null};
  }
  function group(obj){return Object.entries(obj??{}).map(([k,v])=>({label:k.replaceAll("|"," · "),...cell(v)})).filter(r=>r.rows!==undefined);}
+ // Each exact frozen cohort (Pacific freeze date and hour) on its own rows: all tiers, Standard only, Demons excluded.
+ function cohorts(obj){
+  const out=[];
+  for(const [k,c] of Object.entries(obj??{}).sort(([a],[b])=>a<b?1:-1)){
+   const label=k.replace("T"," ")+":00 PT";
+   for(const [suffix,v] of [["",c?.overall],[" · Standard only",c?.standardOnly],[" · excluding Demons",c?.overallExcludingDemons]]){const x=cell(v);if(x)out.push({label:label+suffix,...x});}
+  }
+  return out;
+ }
  function viewModel(d){
   if(!d||(d.kind!==KIND&&d.kind!==SECONDARY)||(d.kind===SECONDARY&&(d.secondarySource!==true||d.nativeOffersVerified!==false||d.platformSettlementVerified!==false))||d.modelApproved!==false||d.originalPlatformVerified!==false||d.calibrated!==false||!d.overall||!d.deduplication)
    return {available:false,message:"Verified graded performance is not available."};
   return {available:true,secondary:d.kind===SECONDARY,generatedAt:d.generatedAt,overall:cell(d.overall),noDemons:d.overallExcludingDemons?cell(d.overallExcludingDemons):null,dedup:d.deduplication,
-   sections:[["Sport",group(d.bySport)],["Platform",group(d.byPlatform)],["Tier",group(d.byTier)],["Market",group(d.byMarket)],["Direction",group(d.byDirection)],["Confidence",group(d.byConfidence)],["Model",group(d.byModel)]]
+   sections:[["Frozen cohort",cohorts(d.byCohort)],["Sport",group(d.bySport)],["Platform",group(d.byPlatform)],["Tier",group(d.byTier)],["Market",group(d.byMarket)],["Direction",group(d.byDirection)],["Confidence",group(d.byConfidence)],["Model",group(d.byModel)]]
     .filter(([,rows])=>rows.length),
    note:"Direction is the larger frozen Higher/Lower probability when that side is offered. These are research diagnostics from immutable pregame forecasts, deduplicated across capture slots; they are not platform settlements, not calibrated probabilities, and not recommendations."};
  }
@@ -40,7 +49,7 @@
   if(m.secondary)out='<p class="pgp-head"><strong>Secondary-source NBA thresholds (The Odds API)</strong> — labelled by book; not native PrizePicks or Underdog offers, tiers or settlements.</p>'+out;
   out+='<p class="minor">Updated '+esc(m.generatedAt)+'. '+esc(m.note)+'</p>';
   for(const [title,rows] of m.sections)
-   out+='<details class="pgp-sec"'+(title==="Sport"||title==="Tier"?' open':'')+'><summary>By '+esc(title)+'</summary><div class="pgp-scroll"><table class="pgp-table"><thead><tr><th scope="col">'+esc(title)+'</th><th>Correct</th><th>Incorrect</th><th>Push</th><th>Void</th><th>Pending</th><th>Hit rate</th><th>Brier</th><th>Baselines</th></tr></thead><tbody>'+rows.map(rowHtml).join("")+'</tbody></table></div></details>';
+   out+='<details class="pgp-sec"'+(title==="Frozen cohort"||title==="Sport"||title==="Tier"?' open':'')+'><summary>By '+esc(title)+'</summary><div class="pgp-scroll"><table class="pgp-table"><thead><tr><th scope="col">'+esc(title)+'</th><th>Correct</th><th>Incorrect</th><th>Push</th><th>Void</th><th>Pending</th><th>Hit rate</th><th>Brier</th><th>Baselines</th></tr></thead><tbody>'+rows.map(rowHtml).join("")+'</tbody></table></div></details>';
   return out;
  }
  function mount(document,fetcher){

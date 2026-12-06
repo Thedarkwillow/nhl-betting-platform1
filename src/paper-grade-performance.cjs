@@ -15,6 +15,11 @@ function confidenceBin(r){
  return c<0.55?"lt_0.55":c<0.6?"0.55_0.60":c<0.7?"0.60_0.70":"ge_0.70";
 }
 const normHigher=p=>p&&finite(p.higher)&&finite(p.lower)&&p.higher+p.lower>0?p.higher/(p.higher+p.lower):null;
+// Pacific freeze date and hour of the original frozen frame, e.g. "2026-12-06T09".
+function cohortOf(asOf){
+ const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"}).formatToParts(new Date(asOf)).map(x=>[x.type,x.value]));
+ return parts.year+"-"+parts.month+"-"+parts.day+"T"+parts.hour;
+}
 function emptyCell(){
  return {rows:0,correct:0,incorrect:0,push:0,void:0,pending:0,noDirection:0,_n:0,_brier:0,_log:0,_bBrier:0,_bLog:0,_pBrier:0,_pLog:0,_bn:0,_pl:[],
   hits:{alwaysHigher:0,alwaysLower:0,historicalFrequency:0},decidedBaseline:0};
@@ -89,6 +94,25 @@ function summarize(grades,{generatedAt,sources=null}={}){
  const result={kind:KIND,generatedAt,paidRequests:0,modelApproved:false,originalPlatformVerified:false,researchOnly:true,calibrated:false,privateRepoUsed:false,
   rows:[],deduplication:{inputRows:input,uniqueForecasts:kept.size,conflictingDuplicatesExcluded:conflicts.size,key:"platform,sport,market,period,event,player,line,tier; earliest original frame kept"},
   directionBasis:"larger frozen Higher/Lower probability when offered; derived diagnostic, not a user selection or an operator settlement",sources};
+ // Exact frozen cohorts (Pacific freeze date and hour), kept apart from each other and from the cross-slot pooled view.
+ // Each cohort is deduplicated only within itself, so a 09 cohort keeps its own rows even when a 06 frame matches.
+ const cohortRows=new Map();
+ for(const r of grades){
+  if(!r||!r.sport||!r.platform||!r.market||typeof r.asOf!=="string"||!Number.isFinite(Date.parse(r.asOf)))continue;
+  const c=cohortOf(r.asOf),m=cohortRows.get(c)??new Map(),k=dedupeKey(r),old=m.get(k);
+  if(!old||(old.outcome==="pending"&&r.outcome!=="pending"&&Date.parse(r.asOf)===Date.parse(old.asOf))||Date.parse(r.asOf)<Date.parse(old.asOf))m.set(k,r);
+  cohortRows.set(c,m);
+ }
+ const cohortDims={overall:()=>"all",overallExcludingDemons:r=>r.tier==="demon"?null:"all",standardOnly:r=>(r.tier??"standard")==="standard"?"all":null,
+  bySport:dims.bySport,byPlatform:dims.byPlatform,byTier:dims.byTier,byMarket:dims.byMarket,byDirection:dims.byDirection,byModel:dims.byModel,byConfidence:dims.byConfidence};
+ result.byCohort=Object.fromEntries([...cohortRows].sort(([a],[b])=>a<b?-1:1).map(([c,m])=>{
+  const out={};
+  for(const [d,f] of Object.entries(cohortDims)){
+   const cs=new Map();for(const r of m.values()){const key=f(r);if(key===null)continue;const x=cs.get(key)??emptyCell();add(x,r);cs.set(key,x);}
+   out[d]=["overall","overallExcludingDemons","standardOnly"].includes(d)?finish(cs.get("all")??emptyCell()):Object.fromEntries([...cs].sort(([a],[b])=>a<b?-1:1).map(([k,x])=>[k,finish(x)]));
+  }
+  return [c,out];
+ }));
  for(const [d,m] of Object.entries(cells))
   result[d]=d==="overall"||d==="overallExcludingDemons"?finish(m.get("all")??emptyCell()):Object.fromEntries([...m].sort(([a],[b])=>a<b?-1:1).map(([k,c])=>[k,finish(c)]));
  return result;
@@ -107,4 +131,4 @@ function validateSecondary(x,at){
   !Number.isFinite(t)||t>at||!x.overall||!x.deduplication||/offerId|playerId|providerPlayer|nativePlayer/.test(JSON.stringify(x)))throw Error("secondary threshold performance contract");
  return {t};
 }
-module.exports={SECONDARY_KIND,validateSecondary,KIND,summarize,validatePublic,dedupeKey,sideOf};
+module.exports={cohortOf,SECONDARY_KIND,validateSecondary,KIND,summarize,validatePublic,dedupeKey,sideOf};

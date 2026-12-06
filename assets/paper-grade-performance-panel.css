@@ -13,3 +13,10 @@
  #paperGradePerformance .pgp-table td[data-l]::before{content:attr(data-l);opacity:.7}
  #paperGradePerformance .pgp-table th:first-child{text-align:left;font-weight:700}
 }
+
+/* Touch targets on phones: inline text links and navigation links get a 44px tap area without changing desktop layout. */
+@media (max-width: 760px){
+  nav a,.nav a,#slips a,#rp-live-desk a,#rp-player-history a,#pickfinderPublicEvidence a,#multiSportSprintEvidence a{
+    display:inline-flex;align-items:center;min-height:44px;padding-block:6px;box-sizing:border-box;
+  }
+}

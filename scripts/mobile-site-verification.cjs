@@ -49,6 +49,7 @@ async function main(){
   if(!r.navAnchorExists)problems.push(r.viewport+": main navigation anchor missing");
   if(!r.gradePanelLoaded)problems.push(r.viewport+": graded performance panel not loaded");
   if(!r.tierFilterPresent)problems.push(r.viewport+": tier filter missing");
+  if((r.smallTapTargetGroups["a@nav"]??0)>0)problems.push(r.viewport+": navigation links below 24px tall ("+r.smallTapTargetGroups["a@nav"]+")");
  }
  console.log(JSON.stringify({kind:"mobile_site_verification_v1",site:"deployed_github_pages",viewports:results,problems,ok:problems.length===0}));
  if(problems.length)process.exitCode=1;

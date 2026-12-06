@@ -44,7 +44,7 @@ jobs:
           else
             # Continue in capped batches until every page is mirrored (or the time budget is spent).
             for i in 1 2 3 4 5 6; do
-              node scripts/bdl-private-backup.cjs | tee "$RUNNER_TEMP/bdl-backup.json"
+              node scripts/bdl-private-backup.cjs | tee "$RUNNER_TEMP/bdl-backup.json" || true
               grep -q '"capReached":true' "$RUNNER_TEMP/bdl-backup.json" || break
             done
             node scripts/bdl-backup-audit.cjs | tee "$RUNNER_TEMP/bdl-backup-audit.json" || true

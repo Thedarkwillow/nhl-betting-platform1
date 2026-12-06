@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/morning-paper-calibration.yml','scripts/morning-paper-research.cjs','scripts/current-independent-identity.cjs','scripts/build-current-prop-identity-context.cjs','test/current-independent-identity.test.cjs','scripts/morning-underdog-paper-input.cjs','src/underdog-original-market-scope.cjs','test/morning-board-identity-join.test.cjs','scripts/morning-team-matchup-paper.cjs','scripts/morning-nfl-weather-paper.cjs','scripts/morning-nfl-rush-forward.cjs','test/morning-nfl-rush-forward.test.cjs','src/nfl-nws-pregame-weather-v1.cjs','test/morning-nfl-weather-paper.test.cjs','test/morning-team-matchup-paper.test.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/morning-court-ice-role-shadow.cjs','scripts/morning-goalie-saves-shadow.cjs','src/morning-prop-market-history.cjs','test/morning-expanded-markets.test.cjs','scripts/export-nba-paper-position-evidence.py','test/morning-court-ice-role-shadow.test.cjs','test/test_export_nba_paper_position_evidence.py','src/morning-paper-calibration.cjs','src/model-parity-context.cjs','test/model-parity-context.test.cjs']
   workflow_run:
-    workflows: ["Scheduled direct PrizePicks partner morning receipts", "Native Underdog morning roster research"]
+    workflows: ["Scheduled direct PrizePicks partner morning receipts", "Native Underdog morning roster research", "Independent traditional history coverage and model validation"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -64,7 +64,7 @@ jobs:
           mode=freeze
           if [[ "$GITHUB_EVENT_NAME" == schedule && ( "$GITHUB_EVENT_SCHEDULE" == '50 11 * * *' || "$GITHUB_EVENT_SCHEDULE" == '50 19 * * *' ) ]]; then mode=grade; fi
           if [[ "$GITHUB_EVENT_NAME" == schedule && "$GITHUB_EVENT_SCHEDULE" == '10 4 * * *' ]]; then mode=grade-intraday; fi
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then mode=freeze; fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then mode=freeze; if [[ "$PAPER_UPSTREAM_NAME" == 'Independent traditional history coverage and model validation' ]]; then mode=grade-intraday; fi; fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then mode="${PAPER_MANUAL_MODE:-grade}"; fi
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             hour="$(TZ=America/Los_Angeles date +%H)"

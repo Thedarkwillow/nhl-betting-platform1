@@ -33,5 +33,6 @@ jobs:
           sha256sum "$d"/*.csv | awk '{print $1}' > "$d/digests.txt"
           python3 -I scripts/nflverse-participation-snaps.py "$d/snaps.json" "$d"/p2023.csv "$d"/p2024.csv "$d"/p2025.csv
           node scripts/evaluate-nfl-snaps.cjs "$d/snaps.json" > snap-metrics.json
+          cat snap-metrics.json
           { echo '### NFL offensive snap evaluation (aggregate metrics only)'; echo 'Attribution: FTN Data via nflverse, CC-BY-SA 4.0'; echo '```json'; cat snap-metrics.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           echo "source digests (sha256): $(paste -sd, "$d/digests.txt")"

@@ -5,8 +5,6 @@
  "workflows": [
   "audit-private-nhl-pregame-freeze.yml",
   "datasportsapi-esports-preflight.yml",
-  "datasportsapi-restricted-history.yml",
-  "esports-free-three-provider-collection.yml",
   "esports-nine-prop-evidence.yml",
   "esports-prospective-private.yml",
   "esports-restricted-crosswalk-audit.yml",

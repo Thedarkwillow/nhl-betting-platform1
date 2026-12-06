@@ -1,0 +1,18 @@
+"use strict";
+const {test}=require("node:test"),assert=require("node:assert/strict");
+const {run,reconstruct,summarize}=require("../scripts/collect-nhl-special-teams.cjs");
+const pbp={homeTeam:{id:1},awayTeam:{id:2},plays:[
+ {typeDescKey:"period-start",periodDescriptor:{number:1,periodType:"REG"},timeInPeriod:"00:00"},
+ {typeDescKey:"penalty",periodDescriptor:{number:1,periodType:"REG"},timeInPeriod:"05:00",details:{eventOwnerTeamId:2,typeCode:"MIN",duration:2}},
+ {typeDescKey:"shot-on-goal",periodDescriptor:{number:1,periodType:"REG"},timeInPeriod:"05:30",situationCode:"1451"},
+ {typeDescKey:"period-end",periodDescriptor:{number:1,periodType:"REG"},timeInPeriod:"20:00"}]};
+const shifts=[{playerId:10,teamId:1,period:1,startTime:"04:50",endTime:"05:50"},{playerId:20,teamId:2,period:1,startTime:"05:10",endTime:"05:40"},{playerId:30,teamId:9,period:1,startTime:"00:00",endTime:"00:10"}];
+test("reconstruct attributes PP to the home skater and PK to the away skater, ignoring unknown teams",()=>{
+ const r=reconstruct(pbp,shifts);const by=Object.fromEntries(r.players.map(p=>[p.playerId,p]));
+ assert.equal(by[10].pp,50);assert.equal(by[10].ev,10);assert.equal(by[20].pk,30);assert.equal(by[30],undefined);assert.equal(r.situation.agree,1);
+});
+test("collection reports failures by class and never claims official reconciliation",async()=>{
+ const client=async()=>({ok:false,status:503});
+ const r=await run("/nonexistent",{client,ids:["2024020001"]});
+ assert.deepEqual(r.failures,{http_503:1});assert.equal(r.officialTotalsReconciled,false);assert.equal(summarize(r).games,0);
+});

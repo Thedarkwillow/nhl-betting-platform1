@@ -1,0 +1,47 @@
+name: NHL special-teams reconstruction (official play-by-play and shifts)
+on:
+  pull_request:
+    paths:
+      - 'src/nhl-special-teams.cjs'
+      - 'scripts/collect-nhl-special-teams.cjs'
+      - 'test/nhl-special-teams.test.cjs'
+      - 'test/collect-nhl-special-teams.test.cjs'
+      - '.github/workflows/nhl-special-teams-collection.yml'
+  workflow_dispatch:
+    inputs:
+      games:
+        description: 'Maximum games to collect (<=25)'
+        default: '15'
+permissions:
+  contents: read
+concurrency:
+  group: nhl-special-teams-collection
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/nhl-special-teams.test.cjs test/collect-nhl-special-teams.test.cjs
+      - name: Probe official endpoints (status and schema keys only) then collect
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          h=$(TZ=America/Los_Angeles date +%H)
+          if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo '{"status":"protected_morning_window"}' | tee "$RUNNER_TEMP/st.json"; exit 0; fi
+          n=$(( ${{ inputs.games }} )); [ "$n" -gt 25 ] && n=25
+          node scripts/collect-nhl-special-teams.cjs probe 1
+          node scripts/collect-nhl-special-teams.cjs collect "$n" "$RUNNER_TEMP/st.json" | tee "$RUNNER_TEMP/st-summary.json"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: nhl-special-teams-reconstruction
+          path: ${{ runner.temp }}/st.json
+          if-no-files-found: ignore
+          retention-days: 14

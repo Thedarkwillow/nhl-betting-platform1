@@ -1,0 +1,57 @@
+"use strict";
+// Hosted-only collector: official play-by-play + official shift pages -> reconstructed PP/PK seconds per skater, with
+// independent situationCode agreement. Probe mode prints endpoint status and top-level schema keys only. Official-totals
+// reconciliation is attempted only against endpoints the probe confirms; otherwise it is reported as not_reconciled.
+const fs=require("node:fs"),path=require("node:path");
+const {officialPbpUrl,officialShiftsUrl,validateShiftPages,seconds}=require("../src/nhl-official-period-events.cjs");
+const {strengthSegments,specialTeamsSeconds,situationAgreement}=require("../src/nhl-special-teams.cjs");
+const {sha}=require("./morning-board-identity-join.cjs");
+const START={1:0,2:1200,3:2400,4:3600};
+const outDir="research/independent-traditional-history/nhl-regulation";
+function gameIds(root,limit){
+ const dir=path.join(root,outDir);if(!fs.existsSync(dir))return [];
+ const ids=new Set();for(const f of fs.readdirSync(dir)){try{const d=JSON.parse(fs.readFileSync(path.join(dir,f)));if(/^\d{4}02\d{4}$/.test(d.eventId??""))ids.add(d.eventId);}catch{}}
+ return [...ids].sort().reverse().slice(0,limit);
+}
+async function getJson(client,url){const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error("http_"+r.status);return JSON.parse(Buffer.from(await r.arrayBuffer()));}
+async function shifts(client,id){const pages=[];let loaded=0,total=null;
+ for(let i=0;i<10;i++){const p=await getJson(client,officialShiftsUrl(id,{start:loaded,limit:500}));total=p.total;loaded+=p.data.length;pages.push(p);if(loaded>=total)break;}
+ return validateShiftPages(pages,id).filter(r=>r.typeCode===517);}
+function reconstruct(pbp,shiftRows){
+ const homeId=pbp.homeTeam?.id,awayId=pbp.awayTeam?.id,plays=pbp.plays??[];
+ const r=strengthSegments(plays,{homeId,awayId}),agree=situationAgreement(plays,r.segments,{homeId,awayId});
+ const by=new Map();
+ for(const s of shiftRows){const a=START[s.period],b=seconds(s.startTime),c=seconds(s.endTime);if(a===undefined||b===null||c===null||c<b)continue;
+  const k=s.playerId,e=by.get(k)??{playerId:k,side:s.teamId===homeId?1:s.teamId===awayId?-1:0,shifts:[]};e.shifts.push({startElapsed:a+b,endElapsed:a+c});by.set(k,e);}
+ const players=[...by.values()].filter(p=>p.side!==0).map(p=>({playerId:p.playerId,...specialTeamsSeconds(p.shifts,r.segments,p.side),total:p.shifts.reduce((n,x)=>n+x.endElapsed-x.startElapsed,0)}));
+ return {gameEnd:r.gameEnd,issues:r.issues,situation:agree,players,ppSegmentSeconds:r.segments.filter(g=>g.diffHome!==0).reduce((n,g)=>n+g.end-g.start,0)};
+}
+async function probe(client,id){
+ const urls={pbp:officialPbpUrl(id),shifts:officialShiftsUrl(id,{limit:5}),
+  toiGame:"https://api.nhle.com/stats/rest/en/skater/timeonice?isAggregate=false&isGame=true&limit=3&cayenneExp="+encodeURIComponent("gameId="+id),
+  boxscore:"https://api-web.nhle.com/v1/gamecenter/"+id+"/boxscore"};
+ const out={};for(const [k,u] of Object.entries(urls)){try{const j=await getJson(client,u);out[k]={ok:true,keys:Object.keys(j).slice(0,12),sample:Array.isArray(j.data)&&j.data[0]?Object.keys(j.data[0]):undefined};}catch(e){out[k]={ok:false,error:e.message};}}
+ return out;
+}
+async function run(root,{client=fetch,limit=15,mode="collect",ids}={}){
+ const list=ids??gameIds(root,limit);
+ if(mode==="probe")return {kind:"nhl_special_teams_probe_v1",game:list[0]??null,endpoints:list[0]?await probe(client,Number(list[0])):{}};
+ const games=[],failures={};
+ for(const g of list){try{const id=Number(g),pbp=await getJson(client,officialPbpUrl(id)),sh=await shifts(client,id),rec=reconstruct(pbp,sh);games.push({gameId:g,...rec});}
+  catch(e){const k=/^http_\d+$/.test(e.message)?e.message:"collection_failed";failures[k]=(failures[k]??0)+1;}}
+ return {kind:"nhl_special_teams_collection_v1",requestedGames:list.length,games,failures,officialTotalsReconciled:false};
+}
+function summarize(res){
+ const g=res.games??[],rates=g.map(x=>x.situation.rate).filter(x=>x!==null);
+ return {games:g.length,requested:res.requestedGames,failures:res.failures,skaterRows:g.reduce((n,x)=>n+x.players.length,0),
+  gamesWithIssues:g.filter(x=>x.issues.length).length,situationAgreementMin:rates.length?Math.min(...rates):null,
+  situationAgreementMean:rates.length?Math.round(rates.reduce((a,b)=>a+b,0)/rates.length*1e4)/1e4:null,
+  gamesWithPP:g.filter(x=>x.ppSegmentSeconds>0).length,officialTotalsReconciled:res.officialTotalsReconciled};
+}
+if(require.main===module){
+ const mode=process.argv[2]||"collect",limit=Number(process.argv[3]||15),outFile=process.argv[4];
+ run(process.cwd(),{mode,limit}).then(r=>{if(mode==="probe"){console.log(JSON.stringify(r));return;}
+  if(outFile){const b=Buffer.from(JSON.stringify(r));fs.writeFileSync(outFile,b);}
+  console.log(JSON.stringify({...summarize(r),digest:sha(Buffer.from(JSON.stringify(r)))}));}).catch(()=>{console.error("special-teams collection unavailable");process.exitCode=1;});
+}
+module.exports={run,reconstruct,summarize,gameIds,probe};

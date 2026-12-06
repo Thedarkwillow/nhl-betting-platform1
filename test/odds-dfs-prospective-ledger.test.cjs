@@ -25,3 +25,12 @@ test("late or bad source receipt never creates a certified freeze",async()=>{
  a.equal((await retain(v,d,[row],sourceDigest,{...options,sourceReceipt:{...options.sourceReceipt,sha256:"f".repeat(64)}})).rows,0);
  a.equal(v.m.size,0);
 });
+
+test("native NBA corroboration requires original ID, exact identity, threshold, direction and observation clock",()=>{
+ const {compare,verify}=require("../scripts/nba-native-offer-corroboration.cjs");
+ const n={platform:"PrizePicks",sport:"NBA",offerId:"original",eventId:"event",playerId:"player",market:"points",period:"full_game",tier:"goblin",line:20.5,sides:["Higher"]};
+ const q={...row,market:"points"};
+ a.deepEqual(compare([n],[q,{...q,side:"Under"},{...q,nativePlayerId:"other"},{...q,line:21.5},{...q,identityEvidenceAfterCapture:true}],obs),{eligible:4,matched:1,ambiguous:0});
+ a.equal(compare([n,{...n,offerId:"other"}],[q],obs).ambiguous,1);
+ return verify({},"2026-12-07","06",clock,[q],{load:async()=>null}).then(x=>{a.equal(x.status,"no_verified_partner_nba_receipt");a.equal(x.oddsOriginalIdsAssigned,false);});
+});

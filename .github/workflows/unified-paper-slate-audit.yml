@@ -1,0 +1,54 @@
+name: Unified original paper slate audit
+on:
+  pull_request:
+    paths:
+      - scripts/unified-paper-slate-audit.cjs
+      - test/unified-paper-slate-audit.test.cjs
+      - .github/workflows/unified-paper-slate-audit.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/unified-paper-slate-audit.cjs
+      - test/unified-paper-slate-audit.test.cjs
+      - .github/workflows/unified-paper-slate-audit.yml
+  workflow_dispatch:
+    inputs:
+      slate_date:
+        description: Closed Pacific game date; blank means yesterday
+        required: false
+        type: string
+  schedule:
+    - cron: '45 11 * * *'
+    - cron: '25 19 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: unified-paper-slate-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/unified-paper-slate-audit.test.cjs test/morning-paper-calibration.test.cjs test/esports-public-paper.test.cjs
+      - name: Recheck original immutable frames against independent finals
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          SLATE_DATE: ${{ inputs.slate_date }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/unified-paper-slate-audit.cjs "$RUNNER_TEMP/unified-paper-slate-audit.json" "$SLATE_DATE"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: unified-paper-slate-counts
+          path: ${{ runner.temp }}/unified-paper-slate-audit.json
+          if-no-files-found: error

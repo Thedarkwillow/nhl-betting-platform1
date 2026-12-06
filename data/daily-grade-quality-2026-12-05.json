@@ -1,8 +1,8 @@
 {
   "kind": "public_daily_six_quality_gates_v1",
   "slateDate": "2026-12-05",
-  "sourceGeneratedAt": "2026-12-06T19:37:09.223Z",
-  "generatedAt": "2026-12-06T19:37:09.250Z",
+  "sourceGeneratedAt": "2026-12-06T22:00:29.292Z",
+  "generatedAt": "2026-12-06T22:00:29.325Z",
   "tracks": [
     {
       "id": "nhl_points",

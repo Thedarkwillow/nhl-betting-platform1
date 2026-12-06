@@ -27,7 +27,7 @@ async function run(at=new Date().toISOString()){
 // Archive mode (restricted storage read, counts only): why did archived Underdog rows lack or fail identity?
 function shape(label){
  if(typeof label!=="string")return "no_label";
- const p=label.split(" @ ");if(p.length!==2)return "no_at_separator";
+ const p=label.split(" @ ");if(p.length!==2){if(/ vs\.? /i.test(label))return "vs_separator";if(/ - /.test(label))return "dash_separator";return "no_at_separator";}
  const code=t=>/^[A-Z]{2,4}$/.test(t);
  return code(p[0])&&code(p[1])?"both_codes":code(p[0])||code(p[1])?"one_code":"names";
 }
@@ -49,6 +49,8 @@ async function archived(archive,date,slot,sports){
  return out;
 }
 if(require.main===module&&process.argv[2]==="archive"){
- const date=process.argv[3],slot=process.argv[4];archived(archiveFrom(process.env),date,slot,["NBA","CS2","VALORANT","DOTA2","LOL"]).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("archive diagnosis unavailable");process.exitCode=1;});
+ const date=process.argv[3],slot=process.argv[4];(async()=>{const a=archiveFrom(process.env);const r=await archived(a,date,slot,["NBA","CS2","VALORANT","DOTA2","LOL"]);
+  try{const q=await require("./current-independent-identity.cjs").asOfIdentity(a,new Date().toISOString());const bySport={};for(const e of q.events){const b=bySport[e.sport]??={events:0,rosterRows:0,withTwoProofs:0};b.events++;b.rosterRows+=e.roster.length;if(Array.isArray(e.identityProofs)&&new Set(e.identityProofs).size>=2)b.withTwoProofs++;}r.currentIdentityNow={bySport,diagnostics:q.diagnostics};}catch(e){r.currentIdentityNow={error:String(e.message).slice(0,80)};}
+  console.log(JSON.stringify(r));})().catch(()=>{console.error("archive diagnosis unavailable");process.exitCode=1;});
 }else if(require.main===module)run().then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("diagnosis unavailable");process.exitCode=1;});
 module.exports={run,shape,archived};

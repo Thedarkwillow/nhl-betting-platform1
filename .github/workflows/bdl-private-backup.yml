@@ -4,7 +4,7 @@ on:
     paths: ['scripts/bdl-private-backup.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-private-backup.yml']
   workflow_dispatch:
   schedule:
-    - cron: '31 1,7,19 * * *'
+    - cron: '31 */2 * * *'
 permissions:
   contents: read
 concurrency:
@@ -27,6 +27,7 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           BDL_PRIVATE_ARCHIVE_TOKEN: ${{ secrets.BDL_PRIVATE_ARCHIVE_TOKEN }}
+          BDL_BACKUP_CAP: '40'
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}

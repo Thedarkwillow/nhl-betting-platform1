@@ -105,3 +105,24 @@ test("missed grading day recovers prior freeze, preserves primary, and retries p
  const third=await settle(archive,()=>"2026-12-02T19:00:00Z",{loadHistory:()=>[{...final,value:1}]});
  a.equal(scope(third).outcomes.higher,1);
 });
+
+test("direction diagnostic uses only the immutable probability mass and offered side",()=>{
+ const {directionalDiagnostics}=require("../scripts/morning-paper-research.cjs");
+ const row={tier:"standard",sides:["Higher","Lower"],probability:{higher:.65,lower:.3,tie:.05}};
+ const r=directionalDiagnostics(["higher","lower","tie","void","pending"].map(outcome=>({...row,outcome})).concat([
+ {...row,outcome:"higher",probability:{higher:.5,lower:.5,tie:0}},
+ {...row,outcome:"higher",sides:["Lower"]},
+ {...row,outcome:"higher",probability:{higher:.9,lower:.9,tie:0}},
+ {...row,tier:"goblin",outcome:"higher",sides:["Higher"]}
+ ]));
+ a.deepEqual(r.standard,{rows:8,correct:1,incorrect:1,push:1,void:1,pending:1,noDirection:3,decided:2,hitRate:.5});
+ a.equal(r.goblin.correct,1);
+ a.equal(directionalDiagnostics([{...row,outcome:"pending"}]).standard.hitRate,null);
+});
+test("workflow admits successful external dispatch archive wakes but not untrusted events or deployment pushes",()=>{
+ const yaml=require("node:fs").readFileSync(require("node:path").join(__dirname,"../.github/workflows/morning-paper-calibration.yml"),"utf8");
+ a.match(yaml,/head_branch == 'main' && github.event.workflow_run.conclusion == 'success' && \(github.event.workflow_run.event == 'schedule' \|\| github.event.workflow_run.event == 'workflow_dispatch'\)/);
+ a.match(yaml,/github.event_name != 'pull_request' && github.event_name != 'push'/);
+ a.match(yaml,/cron: '19 14 \* \* \*'/);
+ a.match(yaml,/cron: '19 17 \* \* \*'/);
+});

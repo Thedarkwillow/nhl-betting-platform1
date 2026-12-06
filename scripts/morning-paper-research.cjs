@@ -305,6 +305,27 @@ async function readFrozen(a,base){
  return f;
 }
 const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
+// This is a deterministic diagnostic from the immutable probability mass,
+// not a recovered ledger of user selections or operator settlements.
+function directionalDiagnostics(rows){
+ const groups=new Map();
+ for(const row of rows){
+  const tier=typeof row.tier==="string"&&["standard","goblin","demon"].includes(row.tier)?row.tier:"unclassified";
+  const c=groups.get(tier)??{rows:0,correct:0,incorrect:0,push:0,void:0,pending:0,noDirection:0};
+  c.rows++;
+  const p=row.probability,valid=p&&["higher","lower","tie"].every(k=>typeof p[k]==="number"&&Number.isFinite(p[k])&&p[k]>=0&&p[k]<=1)&&Math.abs(p.higher+p.lower+p.tie-1)<1e-9;
+  const side=valid&&p.higher!==p.lower?(p.higher>p.lower?"higher":"lower"):null;
+  if(!side||!Array.isArray(row.sides)||!row.sides.includes(side==="higher"?"Higher":"Lower"))c.noDirection++;
+  else if(row.outcome==="tie")c.push++;
+  else if(row.outcome==="void")c.void++;
+  else if(row.outcome==="pending")c.pending++;
+  else if(row.outcome===side)c.correct++;
+  else if(["higher","lower"].includes(row.outcome))c.incorrect++;
+  else throw Error("unknown_grade_outcome");
+  groups.set(tier,c);
+ }
+ return Object.fromEntries([...groups].map(([tier,c])=>[tier,{...c,decided:c.correct+c.incorrect,hitRate:c.correct+c.incorrect?c.correct/(c.correct+c.incorrect):null}]));
+}
 function gradeCoverage(scope,rows){
  const counts={higher:0,lower:0,tie:0,void:0,pending:0};
  for(const r of rows){
@@ -313,7 +334,7 @@ function gradeCoverage(scope,rows){
  }
  return {...scope,status:rows.length?(counts.pending?"pending_official_results":"official_stat_outcomes_reconciled"):"no_verified_freeze_receipt",
   frozenRows:rows.length||null,officialStatResolved:rows.length?rows.length-counts.pending:null,
-  outcomes:rows.length?counts:null,platformSettlementVerified:false};
+  outcomes:rows.length?counts:null,derivedDirectionByTier:rows.length?directionalDiagnostics(rows):null,platformSettlementVerified:false};
 }
 async function settle(a,clock=now,{loadHistory=history}={}){
  const t=clock(),today=dayClock(dt(t)).date,grades=[],states=[];
@@ -378,7 +399,7 @@ async function settle(a,clock=now,{loadHistory=history}={}){
   cohorts:counts,invalidArchives:states.filter(s=>s.status==="invalid_archive").length,
   dailyCoverage:{dateBasis:"Pacific freeze date, not official game slate date",lookbackDays:14,scopes:states,
    unsupportedSports:["CS2","Valorant","Dota 2","League of Legends","Call of Duty","MLB","WNBA","College basketball","College football","Soccer","Tennis"].map(sport=>({sport,status:"not_covered_by_this_paper_grader",frozenRows:null})),
-   originalDirectionalLedgerIncluded:false,operatorSettlementVerified:false}};
+   directionDiagnostic:"larger frozen Higher/Lower probability if unequal and offered; per-frame rows, not user picks; not deduplicated across slots or lanes",originalDirectionalLedgerIncluded:false,operatorSettlementVerified:false}};
  await immutable(a,target,bytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));
  return report;
 }
@@ -391,4 +412,4 @@ if(require.main===module)(async()=>{
   ...result,paidCredits:0,rawRowsPublished:0,calibrationApproved:false};
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
 })().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
-module.exports={archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage};
+module.exports={archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};

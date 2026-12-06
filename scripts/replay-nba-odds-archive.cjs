@@ -17,18 +17,30 @@ function tally(r){
 async function manifest(a,date,slot,lane){
  const base=["morning",date,slot,lane].join("/"),raw=await a.read(base+"/run-receipt.json",{missingOk:true});
  if(!raw)return {status:"run_receipt_missing",events:[]};
- const p=JSON.parse(raw.toString()),events=[],failures=[];
+ const p=JSON.parse(raw.toString()),events=[],failures=[],docs=[];
  for(const e of p.events??[]){
   if(e.sport!=="NBA")continue;
   try{
    const root=base+"/NBA/"+e.eventId,b=await a.read(root+".json"),rc=JSON.parse(await a.read(root+"-receipt.json"));
    if(sha(b)!==e.sha256||rc.sha256!==e.sha256||rc.eventId!==e.eventId)throw Error("digest");
+   docs.push(JSON.parse(b.toString()));
    events.push({sport:"NBA",eventId:e.eventId,sha256:e.sha256,archiveReadbackVerified:true,rows:rc.rows,runId:e.runId,observedAt:e.observedAt,readbackAt:e.readbackAt,scheduledCaptureVerified:e.scheduledCaptureVerified===true});
   }catch{failures.push("archive_not_verified");}
  }
- return {status:"ok",report:p,events,failures};
+ return {status:"ok",report:p,events,failures,docs,reportNbaEvents:(p.events??[]).filter(e=>e.sport==="NBA").length,unarchivedByReason:(p.events??[]).filter(e=>e.sport==="NBA"&&!e.archiveReadbackVerified).reduce((o,e)=>{const k=/^[a-z_]{1,60}$/.test(e.status??"")?e.status:"unknown";o[k]=(o[k]??0)+1;return o;},{})};
 }
-async function replaySlot(a,{date,slot,lane="odds-dfs-scheduled",later=async()=>[],original,prior,now=()=>new Date().toISOString()}={}){
+// Counts-only explanation of why archived events do or do not find independent identity at a clock.
+async function probe(docs,identityAt,at){
+ const r=await identityAt(at),nba=(r.events??[]).filter(e=>e.sport==="NBA");
+ const near=d=>nba.filter(e=>Math.abs(dt(e.startAt)-dt(d.event.commence_time))<=30*60000);
+ const alias=(t,n)=>[t.code,...(t.aliases??[])].some(x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,"")===String(n).toLowerCase().replace(/[^a-z0-9]/g,""));
+ return {...(r.diagnostics?{localEvents:r.diagnostics.localEvents,archiveStatus:r.diagnostics.archiveStatus,archiveEvents:r.diagnostics.archiveEvents}:{}),
+  nbaIdentityEvents:nba.length,archivedEvents:docs.length,
+  withSameStartWithin30m:docs.filter(d=>near(d).length>0).length,
+  withDirectedTeamNameMatch:docs.filter(d=>near(d).some(e=>e.teams.some(t=>t.homeAway==="home"&&alias(t,d.event.home_team))&&e.teams.some(t=>t.homeAway==="away"&&alias(t,d.event.away_team)))).length,
+  withTwoIdentityProofs:docs.filter(d=>near(d).some(e=>Array.isArray(e.identityProofs)&&e.identityProofs.length>=2)).length};
+}
+async function replaySlot(a,{date,slot,lane="odds-dfs-scheduled",later=async()=>[],original,prior,identityAt,docsFor,now=()=>new Date().toISOString()}={}){
  const m=await manifest(a,date,slot,lane);
  if(m.status!=="ok"||!m.events.length)return {date,slot,lane,status:m.status==="ok"?"no_verified_nba_events":m.status,archiveFailures:m.failures?.length??0,providerRequests:0,paidCredits:0};
  const report={...m.report,events:m.events,date,targetSlot:slot,archiveLane:lane};
@@ -37,9 +49,10 @@ async function replaySlot(a,{date,slot,lane="odds-dfs-scheduled",later=async()=>
  const A=await integrate(report,a,{...common,laterEvents:[]});
  const B=await integrate(report,a,{...common,laterEvents});
  const a1=tally(A),b1=tally(B);
- return {date,slot,lane,status:"nba_archive_replay_verified",sourceRun:m.report.sourceRun??null,verifiedArchives:m.events.length,archiveFailures:m.failures.length,
+ return {date,slot,lane,status:"nba_archive_replay_verified",sourceRun:m.report.sourceRun??null,verifiedArchives:m.events.length,reportNbaEvents:m.reportNbaEvents,unarchivedByReason:m.unarchivedByReason,archiveFailures:m.failures.length,
   sourceRows:b1.sourceRows,originalClock:a1,repaired:b1,
   resolvedByRepair:Math.max(0,a1.identityUnmatchedRows-b1.identityUnmatchedRows),remainingIdentityUnmatched:b1.identityUnmatchedRows,
+  ...(identityAt?{probe:{atCapture:await probe(m.docs,identityAt,m.events[0].observedAt),atReplay:await probe(m.docs,identityAt,cutoff)}}:{}),
   providerRequests:0,paidCredits:0,rawRowsPublished:0,prospectiveFreeze:false,modelApproved:false};
 }
 if(require.main===module)(async()=>{
@@ -50,6 +63,7 @@ if(require.main===module)(async()=>{
  const local=at=>build(ROOT,at,{sport:"NBA"}).events;
  const out=[];
  for(const slot of slots)out.push(await replaySlot(a,{date,slot,later:async at=>(await asOfIdentity(a,at,{local:()=>local(at)})).events.filter(x=>x.sport==="NBA"),
+  identityAt:at=>asOfIdentity(a,at,{local:()=>local(at)}),
   prior:(at,sport)=>{try{return load(ROOT,at,sport);}catch{return [];}}}));
  console.log(JSON.stringify({kind:"nba_odds_archive_replay_v1",date,slots:out}));
 })().catch(()=>{console.log(JSON.stringify({status:"nba_archive_replay_stopped_safely",paidCredits:0}));process.exitCode=1;});

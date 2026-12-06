@@ -1,7 +1,7 @@
 name: BALLDONTLIE private archive backup
 on:
   pull_request:
-    paths: ['scripts/bdl-private-backup.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-private-backup.yml']
+    paths: ['scripts/bdl-private-backup.cjs','scripts/bdl-backup-audit.cjs','test/bdl-backup-audit.test.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-private-backup.yml']
   workflow_dispatch:
   schedule:
     - cron: '31 */2 * * *'
@@ -14,7 +14,7 @@ jobs:
   backup:
     if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && github.run_attempt == 1)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/bdl-private-backup.test.cjs
+      - run: node --test test/bdl-private-backup.test.cjs test/bdl-backup-audit.test.cjs
       - name: Mirror verified restricted pages
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
@@ -42,11 +42,18 @@ jobs:
             echo "::error::Dedicated backup token missing; restricted R2 remains primary"
             exit 1
           else
-            node scripts/bdl-private-backup.cjs | tee "$RUNNER_TEMP/bdl-backup.json"
+            # Continue in capped batches until every page is mirrored (or the time budget is spent).
+            for i in 1 2 3 4 5 6; do
+              node scripts/bdl-private-backup.cjs | tee "$RUNNER_TEMP/bdl-backup.json"
+              grep -q '"capReached":true' "$RUNNER_TEMP/bdl-backup.json" || break
+            done
+            node scripts/bdl-backup-audit.cjs | tee "$RUNNER_TEMP/bdl-backup-audit.json" || true
           fi
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           name: bdl-backup-counts-only
-          path: ${{ runner.temp }}/bdl-backup.json
-          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/bdl-backup.json
+            ${{ runner.temp }}/bdl-backup-audit.json
+          if-no-files-found: warn

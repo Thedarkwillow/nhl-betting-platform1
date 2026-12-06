@@ -7,6 +7,10 @@ on:
       date:
         description: 'Pacific capture date (YYYY-MM-DD)'
         default: '2026-12-05'
+      as_of:
+        description: 'Optional ISO UTC intake clock to reproduce an earlier intake (e.g. 2026-12-05T21:39:35.816Z)'
+        required: false
+        default: ''
       slots:
         description: 'Comma-separated slots'
         default: '06,09'
@@ -32,6 +36,7 @@ jobs:
         env:
           REPLAY_DATE: ${{ inputs.date }}
           REPLAY_SLOTS: ${{ inputs.slots }}
+          REPLAY_AS_OF: ${{ inputs.as_of }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}

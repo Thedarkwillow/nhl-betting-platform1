@@ -9,7 +9,7 @@ async function backupPlan(a){
  for(const sport of ["NHL","NFL",...multi.esports])await multi.planSport(sport,async(p,o)=>{parts.push(p);return scan(a,p,o);});
  parts.push(...(await aux.plan(a,scan)).all);return [...new Map(parts.map(p=>[p.id,p])).values()];
 }
-async function mirror(archive,parts,{token,client=fetch,cap=12}={}){
+async function mirror(archive,parts,{token,client=fetch,cap=12,retryDelayMs=1500}={}){
  if(!token)return {status:"private_backup_credentials_missing",mirrored:0,verified:0,providerRequests:0};
  if(!Number.isInteger(cap)||cap<1||cap>40)throw Error("mirror_cap");
  const base="https://api.github.com/repos/"+REPO;
@@ -25,6 +25,7 @@ async function mirror(archive,parts,{token,client=fetch,cap=12}={}){
    const path=pageKey(p,e.index).replace(/^morning\//,""),url=base+"/contents/"+path;
    let response=await req(url+"?ref=main");
    if(response.status===404){await check();const put=await req(url,"PUT",{message:"Archive verified BDL page",content:bytes.toString("base64"),branch:"main"});if(!put.ok)throw Error("backup_write_failed");mirrored++;response=await req(url+"?ref=main");}
+   for(let attempt=0;!response.ok&&attempt<4&&[404,403,429,500,502,503,504].includes(response.status);attempt++){await new Promise(r=>setTimeout(r,retryDelayMs*(attempt+1)));response=await req(url+"?ref=main");}
    if(!response.ok)throw Error("backup_read_failed");const d=await response.json();
    if(d.encoding!=="base64"||!Buffer.from(d.content,"base64").equals(bytes))throw Error("backup_digest_mismatch");verified++;
   }});

@@ -51,7 +51,10 @@ async function archived(archive,date,slot,sports){
 if(require.main===module&&process.argv[2]==="collect"){
  // Free-source discovery only (no Odds API board, no paid request); prints stage tallies and per-sport event counts.
  require("./odds-dfs-independent-identity.cjs").collect([],{discover:true}).then(r=>{const by={};for(const e of r.events){const b=by[e.sport]??={events:0,rosterRows:0};b.events++;b.rosterRows+=e.roster.length;}
-  console.log(JSON.stringify({kind:"identity_collect_diagnosis_v1",requests:r.requests,failures:r.failures,failureKinds:r.failureKinds,byStage:r.byStage,bySport:by}));}).catch(()=>{console.error("collect diagnosis unavailable");process.exitCode=1;});
+  // Dry-run of the real refresh() against a throwaway in-memory archive: shows what survives the validity filter, writes nothing.
+  const mem=new Map(),fake={read:async k=>mem.get(k)??null,putIfAbsent:async(k,b)=>mem.has(k)?false:(mem.set(k,b),true)};
+  return require("./current-independent-identity.cjs").refresh(fake,{slot:"manual"}).then(f=>({status:f.status,bySport:f.bySport??Object.fromEntries(["NBA","NHL","NFL"].map(x=>[x,(f.events??[]).filter(e=>e.sport===x).length]))}),()=>({status:"refresh_failed"})).then(dry=>
+  console.log(JSON.stringify({kind:"identity_collect_diagnosis_v1",dryRunRefresh:dry,requests:r.requests,failures:r.failures,failureKinds:r.failureKinds,byStage:r.byStage,bySport:by})));}).catch(()=>{console.error("collect diagnosis unavailable");process.exitCode=1;});
 }else if(require.main===module&&process.argv[2]==="archive"){
  const date=process.argv[3],slot=process.argv[4];(async()=>{const a=archiveFrom(process.env);const r=await archived(a,date,slot,["NBA","CS2","VALORANT","DOTA2","LOL"]);
   try{const q=await require("./current-independent-identity.cjs").asOfIdentity(a,new Date().toISOString());const bySport={};for(const e of q.events){const b=bySport[e.sport]??={events:0,rosterRows:0,withTwoProofs:0};b.events++;b.rosterRows+=e.roster.length;if(Array.isArray(e.identityProofs)&&new Set(e.identityProofs).size>=2)b.withTwoProofs++;}r.currentIdentityNow={bySport,diagnostics:q.diagnostics};}catch(e){r.currentIdentityNow={error:String(e.message).slice(0,80)};}

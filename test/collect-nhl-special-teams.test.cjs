@@ -26,3 +26,14 @@ test("rate limiting stops the collection instead of hammering the official API",
  const r=await run("/x",{client,ids:["2024020001","2024020002","2024020003"]});
  assert.equal(calls,1);assert.deepEqual(r.failures,{http_429:1});
 });
+test("goalies are excluded from the skater reconciliation and counted; unknown positions stay visible",()=>{
+ const r=reconcileOfficial([{playerId:1,pos:"C",pp:10,pk:0},{playerId:2,pos:"G",pp:0,pk:0},{playerId:3,pos:null,pp:5,pk:0}],new Map([[1,{pp:10,sh:0}]]));
+ assert.deepEqual([r.goaliesExcluded,r.unknownPosition,r.matched,r.missingOfficial],[1,1,1,1]);
+});
+test("incomplete shift pagination reports counts-only diagnostics",async()=>{
+ const client=async u=>{const s=String(u);if(s.includes("play-by-play"))return {ok:true,arrayBuffer:async()=>Buffer.from(JSON.stringify(pbp))};
+  if(s.includes("shiftcharts"))return {ok:true,arrayBuffer:async()=>Buffer.from(JSON.stringify({total:3,data:s.includes("start=0")?[{id:1,gameId:2024020001,playerId:1,period:1,typeCode:517,startTime:"00:00",endTime:"00:30",duration:"00:30"}]:[]}))};
+  return {ok:false,status:404};};
+ const r=await run("/x",{client,ids:["2024020001"]});
+ assert.equal(r.diagnostics.length,1);assert.deepEqual([r.diagnostics[0].total,r.diagnostics[0].loaded,r.diagnostics[0].pages],[3,1,2]);
+});

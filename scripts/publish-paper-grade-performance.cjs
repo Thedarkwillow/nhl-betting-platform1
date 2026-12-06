@@ -1,0 +1,32 @@
+"use strict";
+// Reads immutable restricted settlements, writes only a counts-only deduplicated summary. No network, no paid calls.
+const fs=require("node:fs");
+const {archiveFrom}=require("./morning-board-identity-join.cjs");
+const {summarize}=require("../src/paper-grade-performance.cjs");
+const {dayClock}=require("./public-morning-readiness.cjs");
+const base="morning/paper-cal-v1/assessments/";
+const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
+async function run(a,{now=()=>new Date(),lookbackDays=7}={}){
+ const t=Date.parse(now().toISOString()),saved=new Map();let docs=0;
+ for(let i=0;i<=lookbackDays;i++){
+  const d=dayClock(t-i*86400000).date;
+  for(const key of [base+d+".json",base+d+"-recovery.json"]){
+   const raw=await a.read(key,{missingOk:true});
+   if(!raw)continue;
+   const doc=JSON.parse(raw.toString());
+   if(doc?.kind!=="restricted_morning_paper_settlement_v1"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
+   docs++;
+   for(const r of doc.grades){const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);}
+  }
+ }
+ if(!docs)throw Error("no_settlement_archive");
+ return summarize([...saved.values()],{generatedAt:new Date(t).toISOString(),sources:{settlementDocuments:docs,lookbackDays}});
+}
+if(require.main===module)(async()=>{
+ const out=process.argv[2];
+ if(!/^data\/paper-grade-performance\.json$/.test(out||""))throw Error("invalid_output");
+ const s=await run(archiveFrom(process.env));
+ fs.writeFileSync(out,JSON.stringify(s)+"\n");
+ console.log(JSON.stringify({kind:s.kind,dedup:s.deduplication,overall:s.overall,byTier:Object.fromEntries(Object.entries(s.byTier).map(([k,v])=>[k,{rows:v.rows,correct:v.correct,incorrect:v.incorrect,pending:v.pending}]))}));
+})().catch(()=>{console.error("Paper grade performance stopped safely.");process.exitCode=1;});
+module.exports={run};

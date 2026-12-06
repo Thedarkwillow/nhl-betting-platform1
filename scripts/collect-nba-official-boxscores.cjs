@@ -6,6 +6,7 @@
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const BASE="morning/nba-official-boxscore/v1";
 const SEASON_GAMES=1230;
+const HEADERS={Accept:"application/json","User-Agent":"nhl-betting-platform-research/1.0 (+https://github.com/Thedarkwillow/nhl-betting-platform1)"};
 const gameId=(season,n)=>"002"+String(season).slice(2)+String(n).padStart(5,"0");
 const url=id=>"https://cdn.nba.com/static/json/liveData/boxscore/boxscore_"+id+".json";
 const key=id=>BASE+"/"+id+".json";
@@ -39,7 +40,7 @@ async function run({archive,client=fetch,maxGames=60,maxRequests=120,delayMs=120
  const o={kind:"nba_official_boxscore_run_v1",stored:0,already:0,notFinal:0,failures:{},requests:0,stoppedBy:null,starters:0,startersWithPosition:0,reconciled:{games:0,fga:0,fta:0,pts:0,tov:0},statuses:{},scheduleFinals:0,consecutiveMisses:0};
  const pause=ms=>new Promise(r=>setTimeout(r,ms));
  let list;
- try{const r=await client(SCHEDULE,{redirect:"error",signal:AbortSignal.timeout(20000),headers:{Accept:"application/json"}});if(!r.ok){o.stoppedBy="schedule_http_"+r.status;return o;}list=finals(JSON.parse(Buffer.from(await r.arrayBuffer())));}
+ try{const r=await client(SCHEDULE,{redirect:"error",signal:AbortSignal.timeout(20000),headers:HEADERS});if(!r.ok){o.stoppedBy="schedule_http_"+r.status;return o;}list=finals(JSON.parse(Buffer.from(await r.arrayBuffer())));}
  catch{o.stoppedBy="schedule_unavailable";return o;}
  o.scheduleFinals=list.length;
  for(const id of list){
@@ -48,7 +49,7 @@ async function run({archive,client=fetch,maxGames=60,maxRequests=120,delayMs=120
   if(o.requests>=maxRequests){o.stoppedBy="request_cap";return o;}
   if(o.requests&&delayMs)await pause(delayMs);o.requests++;
   try{
-   const r=await client(url(id),{redirect:"error",signal:AbortSignal.timeout(20000),headers:{Accept:"application/json"}});
+   const r=await client(url(id),{redirect:"error",signal:AbortSignal.timeout(20000),headers:HEADERS});
    o.statuses[r.status]=(o.statuses[r.status]??0)+1;
    if(!r.ok){if([401,429].includes(r.status)){o.stoppedBy="http_"+r.status;return o;}if([403,404].includes(r.status)){o.consecutiveMisses++;continue;}throw Error("http_"+r.status);}
    const raw=Buffer.from(await r.arrayBuffer());if(raw.length>6000000)throw Error("source_size");
@@ -63,7 +64,7 @@ async function run({archive,client=fetch,maxGames=60,maxRequests=120,delayMs=120
 }
 async function probe(client=fetch,seasons=[2026,2025,2024,2023],samples=[1,60,150,250,320,360,420,600,900,1200]){
  const out={};for(const season of seasons){out[season]={};for(const n of samples){const id=gameId(season,n);
-  try{const r=await client(url(id),{redirect:"error",signal:AbortSignal.timeout(15000),headers:{Accept:"application/json"}});
+  try{const r=await client(url(id),{redirect:"error",signal:AbortSignal.timeout(15000),headers:HEADERS});
    let final=null;if(r.ok){try{final=JSON.parse(Buffer.from(await r.arrayBuffer())).game?.gameStatus??null;}catch{final="unparsed";}}
    out[season][n]=r.ok?"200/status"+final:String(r.status);}catch{out[season][n]="error";}
   await new Promise(x=>setTimeout(x,700));}}

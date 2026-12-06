@@ -58,7 +58,9 @@ function validate(d,now){
     if(Object.keys(x).sort().join(",")!=="lane,source,sport,status")throw Error("odds_research_contract");
     continue;
    }
-   if(Object.keys(x).sort().join(",")!=="archiveEvents,calibrated,lane,matchedEvents,modelApproved,modelRows,observedAt,originalPlatformVerified,source,sourceRows,sourceRun,sport"||
+   const freezeStatuses=["not_eligible_for_prospective_threshold_freeze","no_eligible_thresholds","immutable_threshold_freeze_already_exists","threshold_pregame_readback_not_verified","threshold_freeze_claimed_concurrently","immutable_threshold_freeze_verified","threshold_archive_unverified"];
+   if(x.thresholdFreezes!==undefined&&(!Array.isArray(x.thresholdFreezes)||x.thresholdFreezes.length>x.archiveEvents||x.thresholdFreezes.some(f=>!f||!exact(f,["status","rows"])||!freezeStatuses.includes(f.status)||!count(f.rows)||f.rows>x.sourceRows)))throw Error("threshold_freeze_contract");
+   if(Object.keys(x).filter(k=>k!=="thresholdFreezes").sort().join(",")!=="archiveEvents,calibrated,lane,matchedEvents,modelApproved,modelRows,observedAt,originalPlatformVerified,source,sourceRows,sourceRun,sport"||
     !/^\d+$/.test(String(x.sourceRun??""))||!Number.isFinite(dt(x.observedAt))||dt(x.observedAt)>dt(d.generatedAt)||
     ![x.archiveEvents,x.sourceRows,x.matchedEvents,x.modelRows].every(count)||x.archiveEvents>200||x.matchedEvents>x.archiveEvents||x.modelRows>x.sourceRows||
     x.originalPlatformVerified!==false||x.modelApproved!==false||x.calibrated!==false)throw Error("odds_research_contract");

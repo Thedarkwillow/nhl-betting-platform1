@@ -21,3 +21,8 @@ test("official reconciliation counts exact, near and missing players",()=>{
  const r=reconcileOfficial([{playerId:1,pp:60,pk:0},{playerId:2,pp:0,pk:30},{playerId:3,pp:5,pk:0}],o);
  assert.deepEqual([r.matched,r.exact,r.within2s,r.missingOfficial],[2,1,2,1]);assert.equal(r.meanAbsSeconds,0.5);
 });
+test("rate limiting stops the collection instead of hammering the official API",async()=>{
+ let calls=0;const client=async()=>{calls++;return {ok:false,status:429};};
+ const r=await run("/x",{client,ids:["2024020001","2024020002","2024020003"]});
+ assert.equal(calls,1);assert.deepEqual(r.failures,{http_429:1});
+});

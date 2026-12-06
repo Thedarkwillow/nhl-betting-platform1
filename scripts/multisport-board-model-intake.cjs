@@ -213,10 +213,10 @@ async function oddsEvidence(a,date,at,runs){
     (!scheduled||e.scheduledCaptureVerified===true&&sameSlot(e.observedAt,date,slot)&&sameSlot(e.readbackAt,date,slot)));
    if(!ev.length)continue;
    const later=await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>require("./build-current-prop-identity-context.cjs").build(require("./build-current-prop-nfl-rush-context.cjs").ROOT,at,{sport:"NBA"}).events}).catch(()=>({events:[]}));
-   const integrated=await require("./odds-dfs-model-input.cjs").integrate({...p,events:ev},a,{laterEvents:later.events.filter(x=>x.sport==="NBA"),identityCutoff:at});
+   const integrated=await require("./odds-dfs-model-input.cjs").integrate({...p,events:ev},a,{laterEvents:later.events.filter(x=>x.sport==="NBA"),identityCutoff:at,prospective:scheduled&&process.env.GITHUB_REF==="refs/heads/main"&&process.env.GITHUB_RUN_ATTEMPT==="1"&&["workflow_run","schedule","workflow_dispatch"].includes(process.env.GITHUB_EVENT_NAME)?{revision:process.env.GITHUB_SHA}:null});
    out.push({source:"The Odds API",sport:"NBA",lane:scheduled?"scheduled":"manual",sourceRun:claim.runId,observedAt:ev.map(e=>e.observedAt).sort().at(-1),archiveEvents:ev.length,
     sourceRows:integrated.events.reduce((n,e)=>n+(e.sourceRows??0),0),matchedEvents:integrated.events.filter(e=>e.eventMatched===true).length,
-    modelRows:integrated.researchRows,originalPlatformVerified:false,modelApproved:false,calibrated:false});
+    modelRows:integrated.researchRows,thresholdFreezes:integrated.events.map(e=>e.thresholdFreeze).filter(Boolean),originalPlatformVerified:false,modelApproved:false,calibrated:false});
   }catch{out.push({source:"The Odds API",sport:"NBA",lane:lane==="odds-dfs-scheduled"?"scheduled":"manual",status:"source_or_model_receipt_unverified"});}
  }
  return out;

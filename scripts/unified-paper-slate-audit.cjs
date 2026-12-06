@@ -12,6 +12,8 @@ const esports=require("./esports-public-paper.cjs");
 const bridge=require("./esports-paper-input-bridge.cjs");
 const {nativeScheduled}=require("./multisport-board-model-intake.cjs");
 const {offers}=require("./morning-underdog-paper-input.cjs");
+const {archive:officialArchive}=require("./report-native-workload-matchup.cjs");
+const {values:marketValues}=require("../src/morning-prop-market-history.cjs");
 const {asOfIdentity}=require("./current-independent-identity.cjs");
 const now=()=>new Date().toISOString(),dt=Date.parse;
 const sports=["NBA","NHL","NFL"],titles=["CS2","VALORANT","DOTA2","LOL","COD"];
@@ -61,7 +63,7 @@ async function frames(a,date,lookback,readTrad=readTraditional,readEsports=espor
  return {traditional,es,coverage,targetDay};
 }
 function traditionalSummary(rows,date,finals,at){
- const same=rows.filter(r=>dateMatches(r,date)),first=firstRows(same);
+ const same=rows.filter(r=>date===null?Number.isFinite(dt(r.startAt))&&slate(r.startAt)<slate(at):dateMatches(r,date)),first=firstRows(same);
  const graded=grade({rows:first.rows},finals,at),scopes=[];
  for(const sport of sports)for(const platform of platforms){
   const g=graded.filter(x=>x.sport===sport&&x.platform===platform);
@@ -96,8 +98,43 @@ async function esportsSummary(a,frames,date,at){
   scopes:esports.summarize(first.rows).map(x=>({...x,status:x.registered?x.status:"no_verified_frame_rows",registered:x.registered||null,
    ...(!x.registered?{correct:null,incorrect:null,push:null,pending:null,invalid_chronology:null}:{} )}))};
 }
-async function identityAudit(a,date,at,{readNative=nativeScheduled,identities=asOfIdentity,bindings=bridge.reviewedBindings,bind=bridge.bindNative}={}){
- const out=[];
+// Postgame identity and statistical outcome audit only. The official final
+// cannot repair the pregame evidence clock or establish platform settlement.
+const exactName=x=>typeof x==="string"?x.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,""):"";
+const nbaTeam=x=>({NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",UTAH:"UTA",BRK:"BKN"}[x]??x);
+function nbaFinalAudit(source,docs,date,at){
+ const facts=new Map();
+ for(const d of docs){
+  if(d.kind!=="nba_official_web_final_history_v1"||d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||
+   !digest(d.sourceResponseSha256)||!String(d.sourceUrl).startsWith("https://www.nba.com/")||
+   !String(d.gameId).padStart(10,"0").startsWith("002")||!dateMatches(d,date)||
+   !(dt(d.startAt)<dt(d.capturedAt)&&dt(d.capturedAt)<=dt(at)))continue;
+  for(const p of d.rows??[]){
+   if(p.gameId!==d.gameId||p.appeared!==true||p.identityVerified!==true||p.officialGameFinalVerified!==true||
+    !Number.isSafeInteger(p.playerId)||!exactName(p.player)||!p.team||!p.opponent||p.team===p.opponent)continue;
+   const k=JSON.stringify([dt(d.startAt),nbaTeam(p.team),nbaTeam(p.opponent),exactName(p.player)]),a=facts.get(k)??[];
+   a.push({eventId:String(d.gameId),playerId:String(p.playerId),stats:marketValues("NBA",p),capturedAt:d.capturedAt});
+   facts.set(k,a);
+  }
+ }
+ const counts={sourceRows:source.length,offSlate:0,matched:0,unmatched:0,ambiguous:0,statUnresolved:0,higher:0,lower:0,tie:0};
+ for(const o of source){
+  const e=o.identity;
+  if(!e||!dateMatches(e,date)){counts.offSlate++;continue;}
+  const k=JSON.stringify([dt(e.startAt),nbaTeam(e.team),nbaTeam(e.opponent),exactName(e.player)]);
+  const a=(facts.get(k)??[]).filter(x=>dt(e.observedAt)<dt(e.startAt)&&dt(e.startAt)<dt(x.capturedAt));
+  if(!a.length){counts.unmatched++;continue;}
+  if(new Set(a.map(x=>JSON.stringify([x.eventId,x.playerId]))).size!==1){counts.ambiguous++;continue;}
+  const values=new Set(a.map(x=>Number.isSafeInteger(x.stats[o.market])?x.stats[o.market]:null).filter(x=>x!==null));
+  if(values.size>1){counts.ambiguous++;continue;}
+  counts.matched++;
+  if(!values.size||!Number.isFinite(o.line)){counts.statUnresolved++;continue;}
+  const value=[...values][0];counts[value>o.line?"higher":value<o.line?"lower":"tie"]++;
+ }
+ return {...counts,officialStatResolved:counts.higher+counts.lower+counts.tie,postgameIdentityOnly:true,prospectiveFreeze:false,platformSettlementVerified:false};
+}
+async function identityAudit(a,date,at,{readNative=nativeScheduled,identities=asOfIdentity,bindings=bridge.reviewedBindings,bind=bridge.bindNative,loadNbaFinals=()=>officialArchive(ROOT,"NBA")}={}){
+ const out=[];let finalDocs;
  for(const slot of slots)for(const sport of ["NBA",...titles]){
   try{
    const x=await readNative(a,date,slot,sport,at);
@@ -108,7 +145,8 @@ async function identityAudit(a,date,at,{readNative=nativeScheduled,identities=as
     const eligible=source.filter(z=>z.identity);
     const joined=exactOffers(eligible,sport,ctx.events,obs,"Underdog");
     out.push({slot,sport,status:"verified_source_identity_audit",originalRows:x.r.count,eligibleRows:eligible.length,
-     exactMatches:joined.length,unmatchedEligible:eligible.length-joined.length,identityReasons:rosterJoin(sport,eligible,ctx.events,obs).counts});
+     exactMatches:joined.length,unmatchedEligible:eligible.length-joined.length,identityReasons:rosterJoin(sport,eligible,ctx.events,obs).counts,
+     retrospectiveFinalIdentity:(()=>{try{finalDocs??=loadNbaFinals();return nbaFinalAudit(eligible,finalDocs,date,at);}catch{return {status:"official_final_archive_unavailable",prospectiveFreeze:false};}})()});
    }else{
     const b=await bindings(a,()=>obs),v=bind(x.d,x.r.sha256,b.rows,obs);
     out.push({slot,sport,status:"verified_source_binding_audit",originalRows:x.r.count,matched:v.rows.length,bindingStatus:b.status,excluded:v.excluded});
@@ -120,10 +158,13 @@ async function identityAudit(a,date,at,{readNative=nativeScheduled,identities=as
 async function run(a,{at=now(),date=priorDate(slate(at),1),lookback=14,loadHistory=history,loadFrames=frames,loadEsports=esportsSummary,loadIdentity=identityAudit}={}){
  if(!validDay(date)||date>=slate(at)||!Number.isSafeInteger(lookback)||lookback<1||lookback>14)throw Error("closed_slate_required");
  const found=await loadFrames(a,date,lookback),finals=loadHistory(ROOT,at);
- const traditional=traditionalSummary(found.traditional.flatMap(f=>f.rows),date,finals,at);
+ const originalRows=found.traditional.flatMap(f=>f.rows);
+ const traditional=traditionalSummary(originalRows,date,finals,at);
+ const priorClosedFrames=traditionalSummary(originalRows,null,finals,at);
  const es=await loadEsports(a,found.es,date,at),identity=await loadIdentity(a,date,at);
  return {kind:"public_unified_paper_slate_audit_v1",date,generatedAt:at,lookbackCaptureDays:lookback,
-  coverage:found.coverage,targetCaptureDayCoverage:found.targetDay,traditional,esports:es,identity,
+  coverage:found.coverage,targetCaptureDayCoverage:found.targetDay,traditional,
+  priorClosedFrames:{...priorClosedFrames,dateBasis:"closed game dates represented within scanned capture window; not an exhaustive historical ledger"},esports:es,identity,
   limitations:["restricted paper-frame lanes only; legacy private original directional ledger not accessed",
    "current official-stat recheck, not a replacement for immutable first-grade records",
    "NBA Odds API secondary thresholds are not native original offers",
@@ -136,4 +177,4 @@ if(require.main===module)(async()=>{
  fs.writeFileSync(target,JSON.stringify(report)+"\n",{flag:"wx",mode:0o600});
  console.log(JSON.stringify(report));
 })().catch(()=>{console.error("Unified slate audit stopped safely");process.exitCode=1;});
-module.exports={priorDate,validDay,firstRows,readTraditional,frames,traditionalSummary,esportsSummary,identityAudit,run};
+module.exports={priorDate,validDay,firstRows,readTraditional,frames,traditionalSummary,esportsSummary,identityAudit,nbaFinalAudit,run};

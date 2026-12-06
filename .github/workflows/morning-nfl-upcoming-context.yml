@@ -8,6 +8,9 @@ on:
       - 'test/morning-nfl-upcoming-context.test.cjs'
       - '.github/workflows/morning-nfl-upcoming-context.yml'
   workflow_dispatch:
+  schedule:
+    - cron: '50 5 * * *'
+      timezone: America/Los_Angeles
 permissions:
   contents: read
 concurrency:
@@ -26,15 +29,21 @@ jobs:
           node-version: '22'
       - run: node --test test/morning-nfl-upcoming-context.test.cjs test/upcoming-context-shadow.test.cjs test/position-defense-evaluation.test.cjs
       - name: Merge restricted weather packets with public DvP factors; publish counts only
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
+          REQUIRE_FRESH_WEATHER: ${{ github.event_name == 'schedule' && '1' || '0' }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: node scripts/morning-nfl-upcoming-context.cjs | tee context-counts.json
+      - name: Report stale or missing upstream evidence
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          if grep -q '"status":"skipped_upstream_weather_receipt_' context-counts.json; then echo "::warning::Upstream weather receipt $(grep -o 'skipped_upstream_weather_receipt_[a-z]*' context-counts.json | head -1): no context written"; fi
+          if grep -q 'already_processed_identical_inputs' context-counts.json; then echo '::notice::Identical inputs already processed; no duplicate written'; fi
       - name: Counts summary
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           echo '### NFL upcoming slate context (shadow only)' >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"; cat context-counts.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"

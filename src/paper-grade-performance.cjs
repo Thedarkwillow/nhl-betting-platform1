@@ -16,7 +16,7 @@ function confidenceBin(r){
 }
 const normHigher=p=>p&&finite(p.higher)&&finite(p.lower)&&p.higher+p.lower>0?p.higher/(p.higher+p.lower):null;
 function emptyCell(){
- return {rows:0,correct:0,incorrect:0,push:0,void:0,pending:0,noDirection:0,_n:0,_brier:0,_log:0,_bBrier:0,_bLog:0,_pBrier:0,_pLog:0,_bn:0,
+ return {rows:0,correct:0,incorrect:0,push:0,void:0,pending:0,noDirection:0,_n:0,_brier:0,_log:0,_bBrier:0,_bLog:0,_pBrier:0,_pLog:0,_bn:0,_pl:[],
   hits:{alwaysHigher:0,alwaysLower:0,historicalFrequency:0},decidedBaseline:0};
 }
 const clamp=p=>Math.min(1-1e-6,Math.max(1e-6,p));
@@ -32,6 +32,7 @@ function add(cell,r){
  else cell.incorrect++;
  if(decided){
   const y=r.outcome==="higher"?1:0,p=normHigher(r.probability),b=normHigher(r.baseline);
+  if(p!==null)cell._pl.push({t:Date.parse(r.asOf)||0,p,y});
   if(p!==null){cell._n++;cell._brier+=(p-y)**2;cell._log+=-(y*Math.log(clamp(p))+(1-y)*Math.log(clamp(1-p)));}
   if(p!==null&&b!==null){
    cell._bn++;cell._pBrier+=(p-y)**2;cell._pLog+=-(y*Math.log(clamp(p))+(1-y)*Math.log(clamp(1-p)));cell._bBrier+=(b-y)**2;cell._bLog+=-(y*Math.log(clamp(b))+(1-y)*Math.log(clamp(1-b)));
@@ -41,10 +42,22 @@ function add(cell,r){
   }
  }
 }
+const SHRINK_GRID=[1,0.9,0.8,0.7,0.6,0.5,0.4,0.3,0.2,0.1,0];
+const brierOf=(rows,l)=>rows.reduce((s,x)=>s+(0.5+l*(x.p-0.5)-x.y)**2,0)/rows.length;
+// Post-hoc, descriptive only: fit a probability-shrinkage factor on the earlier 60% (chronological) and score it on the later 40%.
+// This is not a model, is never used for ranking, and never alters a frozen prediction.
+function shrinkDiagnostic(pl){
+ if(pl.length<50)return null;
+ const rows=[...pl].sort((a,b)=>a.t-b.t),cut=Math.floor(rows.length*0.6),fit=rows.slice(0,cut),hold=rows.slice(cut);
+ let best=1,bb=Infinity;for(const l of SHRINK_GRID){const b=brierOf(fit,l);if(b<bb-1e-12){bb=b;best=l;}}
+ return {kind:"post_hoc_shrinkage_chronological_holdout_v1",fitRows:fit.length,holdoutRows:hold.length,fittedShrink:best,holdoutBrierIncumbent:brierOf(hold,1),holdoutBrierShrunk:brierOf(hold,best),holdoutBrierNoSkill:brierOf(hold,0),
+  holdoutImproves:brierOf(hold,best)<brierOf(hold,1),promotionEligible:false,descriptiveOnly:true};
+}
 function finish(c){
  const decided=c.correct+c.incorrect;
  const out={rows:c.rows,correct:c.correct,incorrect:c.incorrect,push:c.push,void:c.void,pending:c.pending,noDirection:c.noDirection,decided,
   hitRate:decided?c.correct/decided:null,
+  shrinkDiagnostic:shrinkDiagnostic(c._pl),
   brier:c._n?c._brier/c._n:null,logLoss:c._n?c._log/c._n:null,probabilityRows:c._n,
   pairedBaseline:c._bn?{rows:c._bn,incumbentBrier:c._pBrier/c._bn,incumbentLogLoss:c._pLog/c._bn,historicalBrier:c._bBrier/c._bn,historicalLogLoss:c._bLog/c._bn,
    alwaysHigherHitRate:c.hits.alwaysHigher/c.decidedBaseline,alwaysLowerHitRate:c.hits.alwaysLower/c.decidedBaseline,

@@ -49,3 +49,11 @@ test("secondary NBA threshold report validates only as a non-native secondary so
  for(const bad of [{...good,nativeOffersVerified:true},{...good,platformSettlementVerified:true},{...good,source:"PrizePicks"},{...good,note:"offerId 1"}])
   a.throws(()=>validateSecondary(bad,Date.parse("2026-12-08T00:00:00Z")));
 });
+test("chronological-holdout shrinkage diagnostic is descriptive only, needs 50 rows, and never leaks internals",()=>{
+ const {summarize}=require("../src/paper-grade-performance.cjs");
+ const mk=n=>Array.from({length:n},(_,i)=>({sport:"NFL",platform:"PrizePicks",market:"m",period:"g",eventId:"e"+i,playerId:"p"+i,line:5.5,tier:"standard",asOf:new Date(1e12+i*1e6).toISOString(),probability:{higher:i%2?0.8:0.3,lower:i%2?0.2:0.7},baseline:{higher:.5,lower:.5},sides:{},outcome:i%3?"higher":"lower"}));
+ a.equal(summarize(mk(30),{generatedAt:"2026-12-06T00:00:00Z"}).overall.shrinkDiagnostic,null);
+ const d=summarize(mk(120),{generatedAt:"2026-12-06T00:00:00Z"}).overall;
+ a.equal(d.shrinkDiagnostic.promotionEligible,false);a.equal(d.shrinkDiagnostic.descriptiveOnly,true);a.equal(d.shrinkDiagnostic.fitRows+d.shrinkDiagnostic.holdoutRows,120);
+ a.ok(!JSON.stringify(d).includes("_pl"));
+});

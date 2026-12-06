@@ -31,5 +31,10 @@ function main(root){
  }
  console.log(JSON.stringify({...audit(files,new Date().toISOString()),rejectedImmutable}));
 }
-if(require.main===module){try{main(process.argv[2]);}catch{console.error("Restricted archive unavailable or invalid");process.exitCode=1;}}
+async function mainR2(){
+ const {archiveFrom}=require("./morning-board-identity-join.cjs"),{readRecent}=require("./archive-kashrock-r2.cjs");
+ const {files,invalid}=await readRecent(archiveFrom(process.env));
+ console.log(JSON.stringify({...audit(files,new Date().toISOString()),rejectedImmutable:invalid,storage:"restricted_r2"}));
+}
+if(require.main===module){(process.argv[2]?Promise.resolve().then(()=>main(process.argv[2])):mainR2()).catch(()=>{console.error("Restricted archive unavailable or invalid");process.exitCode=1;});}
 module.exports={audit};

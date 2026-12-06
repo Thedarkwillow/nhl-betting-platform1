@@ -24,16 +24,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Confirm restricted archive
-        env:
-          GH_TOKEN: ${{ secrets.PRIVATE_RESEARCH_REPO_TOKEN }}
-        run: test "$(gh api repos/Thedarkwillow/nhl-betting-platform --jq .private)" = true
-      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          repository: Thedarkwillow/nhl-betting-platform
-          ref: research/kashrock-source-captures
-          token: ${{ secrets.PRIVATE_RESEARCH_REPO_TOKEN }}
-          path: restricted
-          fetch-depth: 0
-          persist-credentials: false
-      - run: node scripts/kashrock-archive-readiness.cjs restricted
+          node-version: '22'
+      - name: Read restricted R2 archive, counts only
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/kashrock-archive-readiness.cjs

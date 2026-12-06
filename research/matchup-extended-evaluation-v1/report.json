@@ -1,0 +1,554 @@
+{
+ "kind": "matchup_extended_evaluation_v1",
+ "retrospectiveOnly": true,
+ "prospectiveProjectionsRecorded": 0,
+ "productionPromoted": false,
+ "caveats": [
+  "NHL archive holds a limited set of captured games; a player meets an opponent rarely, so H2H coverage is low and reported.",
+  "NBA defense-vs-position cannot be evaluated: archived NBA rows carry no player position.",
+  "Conditional on appearing; retrospective evidence only; nothing promoted."
+ ],
+ "provenance": {
+  "nflRows": 19485,
+  "nhl": {
+   "filesVerified": 592,
+   "digestMismatch": 0,
+   "filesUsed": 592,
+   "playerGames": 14750,
+   "publisher": "NHL official final game statistics (declared by kind)"
+  }
+ },
+ "results": {
+  "nflH2H": {
+   "rushing_yards": {
+    "market": "rushing_yards",
+    "eligibleRows": 3238,
+    "scoredRowsWithPriorMeeting": 1518,
+    "coverageOfEligible": 0.4688,
+    "status": "evaluated",
+    "split": {
+     "developmentEnd": "2026-09-27",
+     "developmentRows": 1182
+    },
+    "selectedByDevelopmentMae": "H2H_16",
+    "developmentMae": {
+     "H2H_1": 26.5656,
+     "H2H_2": 25.4453,
+     "H2H_4": 24.8312,
+     "H2H_8": 24.6248,
+     "H2H_16": 24.5816
+    },
+    "holdout": {
+     "rows": 336,
+     "players": 82,
+     "dates": 39,
+     "from": "2026-09-27",
+     "medianMeetings": 2,
+     "baseline": {
+      "n": 336,
+      "mae": 26.3768,
+      "rmse": 34.5419,
+      "bias": -0.1375
+     },
+     "selected": {
+      "n": 336,
+      "mae": 26.8415,
+      "rmse": 35.163,
+      "bias": -0.2445
+     }
+    },
+    "selectedMinusBaselineMae": {
+     "meanMaeDifference": 0.4647,
+     "ci95": [
+      0.1454,
+      0.8283
+     ],
+     "alpha": 0.05,
+     "players": 82,
+     "rows": 336,
+     "clusteredBy": "player"
+    },
+    "multiplicityAdjusted": {
+     "familySize": 4,
+     "ci": [
+      0.0635,
+      0.9237
+     ],
+     "excludesZero": true
+    },
+    "verdict": "H2H adjustment is WORSE than the history-only baseline",
+    "claim": "retrospective chronological evidence only; no model promoted"
+   },
+   "receiving_yards": {
+    "market": "receiving_yards",
+    "eligibleRows": 9281,
+    "scoredRowsWithPriorMeeting": 4349,
+    "coverageOfEligible": 0.4686,
+    "status": "evaluated",
+    "split": {
+     "developmentEnd": "2026-09-25",
+     "developmentRows": 3418
+    },
+    "selectedByDevelopmentMae": "H2H_16",
+    "developmentMae": {
+     "H2H_1": 24.647,
+     "H2H_2": 23.6467,
+     "H2H_4": 23.0874,
+     "H2H_8": 22.8666,
+     "H2H_16": 22.798
+    },
+    "holdout": {
+     "rows": 931,
+     "players": 227,
+     "dates": 42,
+     "from": "2026-09-25",
+     "medianMeetings": 2,
+     "baseline": {
+      "n": 931,
+      "mae": 23.2816,
+      "rmse": 30.5497,
+      "bias": 0.6607
+     },
+     "selected": {
+      "n": 931,
+      "mae": 23.4365,
+      "rmse": 30.6896,
+      "bias": 0.5194
+     }
+    },
+    "selectedMinusBaselineMae": {
+     "meanMaeDifference": 0.1549,
+     "ci95": [
+      -0.0271,
+      0.354
+     ],
+     "alpha": 0.05,
+     "players": 227,
+     "rows": 931,
+     "clusteredBy": "player"
+    },
+    "multiplicityAdjusted": {
+     "familySize": 4,
+     "ci": [
+      -0.0784,
+      0.3895
+     ],
+     "excludesZero": false
+    },
+    "verdict": "H2H adjustment is not distinguishable from the history-only baseline",
+    "claim": "retrospective chronological evidence only; no model promoted"
+   },
+   "receptions": {
+    "market": "receptions",
+    "eligibleRows": 9801,
+    "scoredRowsWithPriorMeeting": 4660,
+    "coverageOfEligible": 0.4755,
+    "status": "evaluated",
+    "split": {
+     "developmentEnd": "2026-09-22",
+     "developmentRows": 3646
+    },
+    "selectedByDevelopmentMae": "H2H_16",
+    "developmentMae": {
+     "H2H_1": 1.7765,
+     "H2H_2": 1.701,
+     "H2H_4": 1.6543,
+     "H2H_8": 1.6331,
+     "H2H_16": 1.6257
+    },
+    "holdout": {
+     "rows": 1014,
+     "players": 239,
+     "dates": 42,
+     "from": "2026-09-22",
+     "medianMeetings": 2,
+     "baseline": {
+      "n": 1014,
+      "mae": 1.5932,
+      "rmse": 2.0542,
+      "bias": 0.0925
+     },
+     "selected": {
+      "n": 1014,
+      "mae": 1.6016,
+      "rmse": 2.0636,
+      "bias": 0.0837
+     }
+    },
+    "selectedMinusBaselineMae": {
+     "meanMaeDifference": 0.0084,
+     "ci95": [
+      -0.0043,
+      0.0214
+     ],
+     "alpha": 0.05,
+     "players": 239,
+     "rows": 1014,
+     "clusteredBy": "player"
+    },
+    "multiplicityAdjusted": {
+     "familySize": 4,
+     "ci": [
+      -0.0088,
+      0.0258
+     ],
+     "excludesZero": false
+    },
+    "verdict": "H2H adjustment is not distinguishable from the history-only baseline",
+    "claim": "retrospective chronological evidence only; no model promoted"
+   },
+   "passing_yards": {
+    "market": "passing_yards",
+    "eligibleRows": 1760,
+    "scoredRowsWithPriorMeeting": 820,
+    "coverageOfEligible": 0.4659,
+    "status": "insufficient_data",
+    "reasons": [
+     "holdout rows 197 < 200"
+    ],
+    "claim": "none: sample floors not met; no accuracy is reported"
+   }
+  },
+  "nhlH2H": {
+   "sog": {
+    "market": "sog",
+    "eligibleRows": 7705,
+    "scoredRowsWithPriorMeeting": 3286,
+    "coverageOfEligible": 0.4265,
+    "status": "evaluated",
+    "split": {
+     "developmentEnd": "2026-04-01",
+     "developmentRows": 2218
+    },
+    "selectedByDevelopmentMae": "H2H_16",
+    "developmentMae": {
+     "H2H_1": 1.3371,
+     "H2H_2": 1.281,
+     "H2H_4": 1.252,
+     "H2H_8": 1.2426,
+     "H2H_16": 1.2399
+    },
+    "holdout": {
+     "rows": 1068,
+     "players": 321,
+     "dates": 14,
+     "from": "2026-04-01",
+     "medianMeetings": 1,
+     "baseline": {
+      "n": 1068,
+      "mae": 1.2201,
+      "rmse": 1.5301,
+      "bias": 0.1557
+     },
+     "selected": {
+      "n": 1068,
+      "mae": 1.215,
+      "rmse": 1.5231,
+      "bias": 0.1534
+     }
+    },
+    "selectedMinusBaselineMae": {
+     "meanMaeDifference": -0.0051,
+     "ci95": [
+      -0.0114,
+      0.0012
+     ],
+     "alpha": 0.05,
+     "players": 321,
+     "rows": 1068,
+     "clusteredBy": "player"
+    },
+    "multiplicityAdjusted": {
+     "familySize": 2,
+     "ci": [
+      -0.0125,
+      0.002
+     ],
+     "excludesZero": false
+    },
+    "verdict": "H2H adjustment is not distinguishable from the history-only baseline",
+    "claim": "retrospective chronological evidence only; no model promoted"
+   },
+   "points": {
+    "market": "points",
+    "eligibleRows": 7825,
+    "scoredRowsWithPriorMeeting": 3401,
+    "coverageOfEligible": 0.4346,
+    "status": "evaluated",
+    "split": {
+     "developmentEnd": "2026-04-01",
+     "developmentRows": 2291
+    },
+    "selectedByDevelopmentMae": "H2H_16",
+    "developmentMae": {
+     "H2H_1": 0.7128,
+     "H2H_2": 0.6898,
+     "H2H_4": 0.6755,
+     "H2H_8": 0.6686,
+     "H2H_16": 0.6661
+    },
+    "holdout": {
+     "rows": 1110,
+     "players": 333,
+     "dates": 14,
+     "from": "2026-04-01",
+     "medianMeetings": 1,
+     "baseline": {
+      "n": 1110,
+      "mae": 0.6906,
+      "rmse": 0.8856,
+      "bias": 0.0327
+     },
+     "selected": {
+      "n": 1110,
+      "mae": 0.6865,
+      "rmse": 0.8813,
+      "bias": 0.0278
+     }
+    },
+    "selectedMinusBaselineMae": {
+     "meanMaeDifference": -0.0041,
+     "ci95": [
+      -0.0077,
+      -0.0004
+     ],
+     "alpha": 0.05,
+     "players": 333,
+     "rows": 1110,
+     "clusteredBy": "player"
+    },
+    "multiplicityAdjusted": {
+     "familySize": 2,
+     "ci": [
+      -0.0082,
+      0.0002
+     ],
+     "excludesZero": false
+    },
+    "verdict": "nominal improvement does NOT survive the multiplicity adjustment; not a finding",
+    "claim": "retrospective chronological evidence only; no model promoted"
+   }
+  },
+  "nhlDvP": {
+   "sog": {
+    "market": "sog",
+    "cold": 2793,
+    "noDefense": 36,
+    "scoredRows": 7705,
+    "status": "evaluated",
+    "split": {
+     "trainEnd": "2026-03-16",
+     "validationEnd": "2026-03-31",
+     "developmentRows": 5867
+    },
+    "selectedByDevelopmentMae": "DVP_32",
+    "developmentMae": {
+     "DVP_4": 1.2515,
+     "DVP_8": 1.2473,
+     "DVP_16": 1.2432,
+     "DVP_32": 1.2409
+    },
+    "holdout": {
+     "rows": 1838,
+     "players": 357,
+     "dates": 15,
+     "from": "2026-03-31",
+     "baseline": {
+      "n": 1838,
+      "mae": 1.2233,
+      "rmse": 1.5269,
+      "bias": 0.1267
+     },
+     "selected": {
+      "n": 1838,
+      "mae": 1.2234,
+      "rmse": 1.5281,
+      "bias": 0.1142
+     },
+     "usedDefenseShare": 1,
+     "byPosition": {
+      "C": {
+       "BASE": {
+        "n": 859,
+        "mae": 1.1834,
+        "rmse": 1.4621,
+        "bias": 0.1386
+       },
+       "DVP_32": {
+        "n": 859,
+        "mae": 1.1848,
+        "rmse": 1.4619,
+        "bias": 0.1242
+       },
+       "rows": 859
+      },
+      "L": {
+       "BASE": {
+        "n": 474,
+        "mae": 1.1853,
+        "rmse": 1.4693,
+        "bias": 0.2012
+       },
+       "DVP_32": {
+        "n": 474,
+        "mae": 1.1783,
+        "rmse": 1.4642,
+        "bias": 0.1706
+       },
+       "rows": 474
+      },
+      "R": {
+       "BASE": {
+        "n": 505,
+        "mae": 1.3267,
+        "rmse": 1.68,
+        "bias": 0.0364
+       },
+       "DVP_32": {
+        "n": 505,
+        "mae": 1.3312,
+        "rmse": 1.6887,
+        "bias": 0.0441
+       },
+       "rows": 505
+      }
+     }
+    },
+    "selectedMinusBaselineMae": {
+     "meanMaeDifference": 0.0001,
+     "ci95": [
+      -0.0048,
+      0.0051
+     ],
+     "alpha": 0.05,
+     "players": 357,
+     "rows": 1838,
+     "clusteredBy": "player"
+    },
+    "multiplicityAdjusted": {
+     "familySize": 2,
+     "alpha": 0.025,
+     "ci": [
+      -0.0054,
+      0.0059
+     ],
+     "excludesZero": false,
+     "note": "Bonferroni over the pre-declared market family; an unadjusted win that fails this is not a finding"
+    },
+    "relativeMaeChange": 0.0001,
+    "verdict": "DvP adjustment is not distinguishable from the history-only baseline on the holdout (95% CI includes zero)",
+    "claim": "retrospective chronological evidence only; no model promoted"
+   },
+   "points": {
+    "market": "points",
+    "cold": 2673,
+    "noDefense": 34,
+    "scoredRows": 7825,
+    "status": "evaluated",
+    "split": {
+     "trainEnd": "2026-03-16",
+     "validationEnd": "2026-03-31",
+     "developmentRows": 5912
+    },
+    "selectedByDevelopmentMae": "DVP_32",
+    "developmentMae": {
+     "DVP_4": 0.6642,
+     "DVP_8": 0.6629,
+     "DVP_16": 0.661,
+     "DVP_32": 0.6599
+    },
+    "holdout": {
+     "rows": 1913,
+     "players": 364,
+     "dates": 15,
+     "from": "2026-03-31",
+     "baseline": {
+      "n": 1913,
+      "mae": 0.678,
+      "rmse": 0.8576,
+      "bias": 0.01
+     },
+     "selected": {
+      "n": 1913,
+      "mae": 0.6758,
+      "rmse": 0.8565,
+      "bias": 0.0092
+     },
+     "usedDefenseShare": 1,
+     "byPosition": {
+      "C": {
+       "BASE": {
+        "n": 890,
+        "mae": 0.6715,
+        "rmse": 0.8448,
+        "bias": 0.0279
+       },
+       "DVP_32": {
+        "n": 890,
+        "mae": 0.6688,
+        "rmse": 0.8419,
+        "bias": 0.024
+       },
+       "rows": 890
+      },
+      "L": {
+       "BASE": {
+        "n": 505,
+        "mae": 0.694,
+        "rmse": 0.8761,
+        "bias": -0.0091
+       },
+       "DVP_32": {
+        "n": 505,
+        "mae": 0.6879,
+        "rmse": 0.8763,
+        "bias": -0.0174
+       },
+       "rows": 505
+      },
+      "R": {
+       "BASE": {
+        "n": 518,
+        "mae": 0.6735,
+        "rmse": 0.861,
+        "bias": -0.0019
+       },
+       "DVP_32": {
+        "n": 518,
+        "mae": 0.676,
+        "rmse": 0.8618,
+        "bias": 0.0097
+       },
+       "rows": 518
+      }
+     }
+    },
+    "selectedMinusBaselineMae": {
+     "meanMaeDifference": -0.0022,
+     "ci95": [
+      -0.0052,
+      0.0007
+     ],
+     "alpha": 0.05,
+     "players": 364,
+     "rows": 1913,
+     "clusteredBy": "player"
+    },
+    "multiplicityAdjusted": {
+     "familySize": 2,
+     "alpha": 0.025,
+     "ci": [
+      -0.0057,
+      0.0011
+     ],
+     "excludesZero": false,
+     "note": "Bonferroni over the pre-declared market family; an unadjusted win that fails this is not a finding"
+    },
+    "relativeMaeChange": -0.0032,
+    "verdict": "DvP adjustment is not distinguishable from the history-only baseline on the holdout (95% CI includes zero)",
+    "claim": "retrospective chronological evidence only; no model promoted"
+   }
+  }
+ },
+ "inputsFingerprint": "3a3cb27d6faf78400c528197b0bcc7a12ea425cc1566963fc0751a0e5d340452"
+}

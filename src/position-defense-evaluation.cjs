@@ -13,9 +13,9 @@ const MARKETS=Object.freeze({
  passing_yards:{stat:"passing_yards",positions:["QB"],floor:100}
 });
 const DEFAULTS=Object.freeze({minHistory:5,baselineWindow:10,defenseWindow:17,minDefenseGames:3,clamp:[.7,1.3],shrinkK:[4,8,16,32],
- split:{train:.6,validation:.2},gates:{minDevelopmentRows:500,minHoldoutRows:300,minHoldoutPlayers:40,minHoldoutDates:10},bootstrap:{resamples:1000,seed:20261206},familySize:6});
+ split:{train:.6,validation:.2},gates:{minDevelopmentRows:500,minHoldoutRows:300,minHoldoutPlayers:40,minHoldoutDates:10},bootstrap:{resamples:1000,seed:20261206},familySize:6,markets:null});
 function build(rows,market,opts){
- const spec=MARKETS[market],ks=opts.shrinkK,sorted=rows.filter(r=>spec.positions.includes(r.position)&&Number.isFinite(r.stats?.[spec.stat])&&Number.isFinite(Date.parse(r.startAt)))
+ const spec=(opts.markets||MARKETS)[market],ks=opts.shrinkK,sorted=rows.filter(r=>spec.positions.includes(r.position)&&Number.isFinite(r.stats?.[spec.stat])&&Number.isFinite(Date.parse(r.startAt)))
   .map(r=>({...r,t:Date.parse(r.startAt),value:r.stats[spec.stat]})).sort((a,b)=>a.t-b.t||(a.gameId<b.gameId?-1:a.gameId>b.gameId?1:a.playerId<b.playerId?-1:1));
  const hist=new Map(),allowed=new Map(),league=new Map(),scored=[];let i=0,cold=0,noDefense=0;
  const lg=pos=>league.get(pos)||[];

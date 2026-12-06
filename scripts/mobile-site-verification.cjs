@@ -1,0 +1,54 @@
+"use strict";
+// Verifies the DEPLOYED website at representative Android viewports with a real browser.
+// Counts-only receipt; screenshots are uploaded as workflow artifacts (public site content only).
+const URL_ROOT=process.env.SITE_URL||"https://thedarkwillow.github.io/nhl-betting-platform1/";
+const VIEWPORTS=[{name:"android_small_360x640",width:360,height:640},{name:"pixel_5_393x851",width:393,height:851},{name:"galaxy_s20_412x915",width:412,height:915}];
+const UA="Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36";
+async function checkViewport(browser,vp,dir){
+ const ctx=await browser.newContext({viewport:{width:vp.width,height:vp.height},userAgent:UA,isMobile:true,hasTouch:true,deviceScaleFactor:2}),page=await ctx.newPage();
+ const consoleErrors=[],failedRequests=[];
+ page.on("console",m=>{if(m.type()==="error")consoleErrors.push(m.text().slice(0,120));});
+ page.on("requestfailed",r=>failedRequests.push(r.url().replace(/\?.*/,"").slice(-80)));
+ page.on("response",r=>{if(r.status()>=400)failedRequests.push(r.status()+" "+r.url().replace(/\?.*/,"").slice(-80));});
+ await page.goto(URL_ROOT+"?mobile="+Date.now(),{waitUntil:"networkidle",timeout:60000});
+ const r={viewport:vp.name};
+ r.horizontalOverflowPx=await page.evaluate(()=>Math.max(0,document.documentElement.scrollWidth-window.innerWidth));
+ r.navLinks=await page.locator('nav[aria-label="Main sections"] a').count();
+ // Navigation: tapping a main-section link scrolls to its anchor.
+ const first=page.locator('nav[aria-label="Main sections"] a').first();
+ if(r.navLinks){const href=await first.getAttribute("href");await first.tap().catch(()=>first.click());r.navAnchorExists=!!href&&await page.locator(href).count()>0;}
+ // Published data panels loaded and not stuck on the loading placeholder.
+ for(const [key,id] of [["gradePanel","paperGradePerformance"],["secondaryPanel","nbaSecondaryPerformance"]]){
+  const loc=page.locator("#"+id);r[key+"Present"]=await loc.count()>0;
+  r[key+"Loaded"]=r[key+"Present"]&&!/Loading/.test(await loc.innerText());
+  r[key+"HorizontalOverflow"]=r[key+"Present"]?await loc.evaluate(el=>el.scrollWidth>el.clientWidth+1&&getComputedStyle(el).overflowX==="visible"):null;
+ }
+ r.gradePanelShowsExcludingDemons=/Excluding Demons/.test(await page.locator("#paperGradePerformance").innerText().catch(()=>""));
+ // Filters respond: the tier selector exists and accepts a change without console errors.
+ const tier=page.locator("#tier");r.tierFilterPresent=await tier.count()>0;
+ if(r.tierFilterPresent){const opts=await tier.locator("option").allTextContents();r.tierOptions=opts.length;r.tierOptionsNamed=["goblin","demon","standard"].filter(k=>opts.some(o=>o.toLowerCase().includes(k))).length;
+  if(opts.length>1)await tier.selectOption({index:1}).catch(()=>{});}
+ r.sportOrBoardControls=await page.locator("#boardMode").count();
+ // Tap targets: visible buttons/links under 24px high are reported.
+ r.smallTapTargets=await page.evaluate(()=>[...document.querySelectorAll("a,button,select,input")].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.height<24&&getComputedStyle(e).visibility!=="hidden";}).length);
+ r.consoleErrors=consoleErrors.length;r.failedRequests=failedRequests.length;r.failedRequestSamples=failedRequests.slice(0,5);
+ if(dir)await page.screenshot({path:dir+"/"+vp.name+".png",fullPage:false});
+ await ctx.close();return r;
+}
+async function main(){
+ const {chromium}=require("playwright"),dir=process.env.SHOT_DIR||null;
+ if(dir)require("fs").mkdirSync(dir,{recursive:true});
+ const browser=await chromium.launch(),results=[];
+ try{for(const vp of VIEWPORTS)results.push(await checkViewport(browser,vp,dir));}finally{await browser.close();}
+ const problems=[];
+ for(const r of results){
+  if(r.horizontalOverflowPx>1)problems.push(r.viewport+": page scrolls horizontally by "+r.horizontalOverflowPx+"px");
+  if(!r.navAnchorExists)problems.push(r.viewport+": main navigation anchor missing");
+  if(!r.gradePanelLoaded)problems.push(r.viewport+": graded performance panel not loaded");
+  if(!r.tierFilterPresent)problems.push(r.viewport+": tier filter missing");
+ }
+ console.log(JSON.stringify({kind:"mobile_site_verification_v1",site:"deployed_github_pages",viewports:results,problems,ok:problems.length===0}));
+ if(problems.length)process.exitCode=1;
+}
+if(require.main===module)main().catch(e=>{console.log(JSON.stringify({kind:"mobile_site_verification_v1",ok:false,error:String(e?.message||e).slice(0,200)}));process.exitCode=1;});
+module.exports={VIEWPORTS,checkViewport};

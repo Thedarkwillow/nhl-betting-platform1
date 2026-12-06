@@ -416,13 +416,28 @@ async function settle(a,clock=now,{loadHistory=history}={}){
 // Same-day grading of freezes whose events have already finished. Read-only against frozen archives: it never rewrites a freeze,
 // never fits calibration, and writes one immutable assessment per Pacific hour. Unfinished events stay pending.
 const hourOf=t=>{const p=new Date(dt(t)).toLocaleString("en-GB",{timeZone:"America/Los_Angeles",hour:"2-digit",minute:"2-digit",hour12:false}).replace(":","");return p.slice(0,2)+(Number(p.slice(2))>=30?"30":"00");};
+// Counts-only reasons a frozen row has no resolvable official final (never exposes identifiers).
+function gradeDiagnostics(f,finals,now){
+ const t=dt(now),keys=new Map(),loose=new Map();
+ for(const v of finals){if(v.officialFinal!==true||!(dt(v.availableAt)<=t))continue;keys.set(JSON.stringify([v.sport,v.market,v.eventId,v.playerId]),v);loose.set(JSON.stringify([v.sport,v.eventId]),true);}
+ const out={rows:0,noFinalForEvent:0,eventFinalButNoPlayerMarket:0,startClockMismatch:0,timingRule:0,resolvable:0};
+ for(const r of f?.rows??[]){
+  out.rows++;
+  const v=keys.get(JSON.stringify([r.sport,r.market,r.eventId,r.playerId]));
+  if(!v){if(loose.has(JSON.stringify([r.sport,r.eventId])))out.eventFinalButNoPlayerMarket++;else out.noFinalForEvent++;continue;}
+  if(dt(v.startAt)!==dt(r.startAt)){out.startClockMismatch++;continue;}
+  if(!(dt(r.asOf)<dt(v.startAt)&&dt(v.startAt)<dt(v.availableAt))){out.timingRule++;continue;}
+  out.resolvable++;
+ }
+ return out;
+}
 async function settleIntraday(a,clock=now,{loadHistory=history}={}){
  const t=clock(),today=dayClock(dt(t)).date,base=archBase+"/assessments/",target=base+today+"-intraday-"+hourOf(t)+".json";
  const existing=decode(await get(a,target));
  if(existing)return existing.report;
  const latest=loadHistory(ROOT,t);
  try{latest.push(...(await goaliePaper.readGoalie(a,t,[])).history);}catch{}
- const saved=new Map(),states=[];
+ const saved=new Map(),states=[],diagnostics={};
  const retain=r=>{const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);};
  const scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>["scheduled","deployment","underdog-scheduled",ALT_PREFIX+"scheduled",ALT_PREFIX+"deployment",ALT_PREFIX+"underdog-scheduled"].map(lane=>({slot,sport,lane}))));
  const x=await Promise.all(scopes.map(async ({slot,sport,lane})=>{
@@ -436,13 +451,14 @@ async function settleIntraday(a,clock=now,{loadHistory=history}={}){
  for(const {scope,f,invalid} of x){
   if(invalid){states.push({...scope,status:"invalid_archive",frozenRows:null,officialStatResolved:null,outcomes:null,platformSettlementVerified:false});continue;}
   const rows=f?grade(f,latest,t):[];
+  if(f){const g=gradeDiagnostics(f,latest,t),k=scope.sport;diagnostics[k]??={};for(const [n,v] of Object.entries(g))diagnostics[k][n]=(diagnostics[k][n]??0)+v;}
   for(const r of rows)retain(r);
   states.push(gradeCoverage(scope,rows.map(r=>saved.get(gradeKey(r)))));
  }
  const grades=[...saved.values()];
  const report={status:"paper_intraday_grading_evaluated",date:today,assessment:"intraday",gradedAt:new Date(dt(t)).toISOString(),
   grades:{rows:grades.length,resolved:grades.filter(r=>r.outcome==="higher"||r.outcome==="lower"||r.outcome==="tie").length,pending:grades.filter(r=>r.outcome==="pending").length},
-  invalidArchives:states.filter(s=>s.status==="invalid_archive").length,calibrationFitted:false,frozenPredictionsModified:false,operatorSettlementVerified:false};
+  diagnostics,invalidArchives:states.filter(s=>s.status==="invalid_archive").length,calibrationFitted:false,frozenPredictionsModified:false,operatorSettlementVerified:false};
  await immutable(a,target,bytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));
  return report;
 }
@@ -455,4 +471,4 @@ if(require.main===module)(async()=>{
   ...result,paidCredits:0,rawRowsPublished:0,calibrationApproved:false};
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
 })().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
-module.exports={settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};
+module.exports={gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};

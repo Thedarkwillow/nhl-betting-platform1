@@ -38,7 +38,7 @@ async function run({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=
    if(o.requests>=maxRequests){o.stoppedBy="request_cap";return o;}
    if(o.requests&&delayMs)await pause(delayMs);o.requests++;
    try{
-    const r=await client(url(id),{redirect:"error",signal:AbortSignal.timeout(20000)});
+    const r=await client(url(id),{redirect:"error",signal:AbortSignal.timeout(20000),headers:{Accept:"application/json"}});
     o.statuses[r.status]=(o.statuses[r.status]??0)+1;
     if(!r.ok){if([401,429].includes(r.status)||r.status===403&&n>1&&missing>=3){o.stoppedBy="http_"+r.status;return o;}
      if(r.status===403||r.status===404){missing++;if(++nonFinal>=3)break;continue;}throw Error("http_"+r.status);}

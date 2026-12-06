@@ -1,0 +1,1935 @@
+{
+ "kind": "playing_time_evaluation_v1",
+ "retrospectiveOnly": true,
+ "prospectiveProjectionsRecorded": 0,
+ "caveats": [
+  "Archives hold appearances only; players who did not play are absent, so every figure is conditional on appearing.",
+  "Archived games are those captured for the research pipeline, not a complete league census; windows are over recorded appearances and may span gaps (see holdout.sampling and robustness).",
+  "Retrospective chronological evaluation is not evidence of prospective performance; no model is promoted."
+ ],
+ "unavailable": {
+  "NHL": [
+   "shift counts",
+   "power-play and penalty-kill ice time"
+  ],
+  "NBA": [
+   "usage rate (no field-goal or free-throw attempts in the archived rows)"
+  ],
+  "NFL": [
+   "offensive snap counts (not present in the archived nflverse extract)",
+   "route participation"
+  ]
+ },
+ "sports": {
+  "NBA": {
+   "workload": "minutes",
+   "provenance": {
+    "dataset": "NBA minutes",
+    "directory": "research/pickfinder-public-validation-v1/nba-final-history",
+    "files": 614,
+    "digestVerified": 614,
+    "digestMismatch": 0,
+    "unreadable": 0,
+    "declaredKind": "nba_official_web_final_history_v1",
+    "declaredPublisher": "nba.com official game box score",
+    "usedFiles": 614,
+    "note": "Directory name is not evidence of source. Publisher is as declared inside each digest-verified record; it was not re-fetched here."
+   },
+   "rowsLoaded": 13349,
+   "dateRange": [
+    "2024-03-28",
+    "2026-12-05"
+   ],
+   "populationRule": "all appearances with >= 5 prior appearances",
+   "conclusion": {
+    "recentBeatsLongBaseline": false,
+    "statement": "NOT ROBUST: the unrestricted advantage disappears when stale appearances are excluded; it is attributable to long windows spanning 91% >120 days (offseason/stale data), not demonstrated workload-change signal",
+    "staleWindowShare": 0.9149
+   },
+   "result": {
+    "status": "evaluated",
+    "reasons": [],
+    "inputRows": 13349,
+    "usableRows": 13349,
+    "excluded": {
+     "invalid": 0,
+     "conflictingDuplicate": 0,
+     "exactDuplicate": 0
+    },
+    "coldStart": {
+     "insufficientHistory": 3542,
+     "belowPopulationFloor": 0
+    },
+    "scoredRows": 9807,
+    "split": {
+     "trainThroughDate": "2026-10-16",
+     "validationThroughDate": "2026-11-13",
+     "holdoutFromDate": "2026-11-14",
+     "distinctDates": 96,
+     "rows": {
+      "train": 5088,
+      "validation": 1827,
+      "holdout": 2892
+     }
+    },
+    "definitions": {
+     "maxAgeDays": null,
+     "bias": "mean(projection - actual); positive means over-projection",
+     "features": "same-player rows with a strictly earlier start clock",
+     "baseline": "L20",
+     "minHistory": 5
+    },
+    "candidates": {
+     "development": {
+      "L3": {
+       "train": {
+        "n": 5088,
+        "players": 536,
+        "mae": 5.9035,
+        "rmse": 7.735,
+        "bias": 0.2207
+       },
+       "validation": {
+        "n": 1827,
+        "players": 394,
+        "mae": 5.7155,
+        "rmse": 7.5345,
+        "bias": 0.6935
+       },
+       "development": {
+        "n": 6915,
+        "players": 571,
+        "mae": 5.8539,
+        "rmse": 7.6826,
+        "bias": 0.3457
+       }
+      },
+      "L5": {
+       "train": {
+        "n": 5088,
+        "players": 536,
+        "mae": 5.9472,
+        "rmse": 7.7691,
+        "bias": 0.2189
+       },
+       "validation": {
+        "n": 1827,
+        "players": 394,
+        "mae": 5.7884,
+        "rmse": 7.6085,
+        "bias": 1.0151
+       },
+       "development": {
+        "n": 6915,
+        "players": 571,
+        "mae": 5.9053,
+        "rmse": 7.727,
+        "bias": 0.4293
+       }
+      },
+      "L10": {
+       "train": {
+        "n": 5088,
+        "players": 536,
+        "mae": 6.2528,
+        "rmse": 8.129,
+        "bias": 0.1801
+       },
+       "validation": {
+        "n": 1827,
+        "players": 394,
+        "mae": 5.979,
+        "rmse": 7.822,
+        "bias": 1.4074
+       },
+       "development": {
+        "n": 6915,
+        "players": 571,
+        "mae": 6.1805,
+        "rmse": 8.049,
+        "bias": 0.5044
+       }
+      },
+      "L20": {
+       "train": {
+        "n": 5088,
+        "players": 536,
+        "mae": 6.4179,
+        "rmse": 8.3306,
+        "bias": 0.1815
+       },
+       "validation": {
+        "n": 1827,
+        "players": 394,
+        "mae": 6.0837,
+        "rmse": 7.9255,
+        "bias": 1.6363
+       },
+       "development": {
+        "n": 6915,
+        "players": 571,
+        "mae": 6.3296,
+        "rmse": 8.2255,
+        "bias": 0.5659
+       }
+      },
+      "ALL": {
+       "train": {
+        "n": 5088,
+        "players": 536,
+        "mae": 6.4232,
+        "rmse": 8.3361,
+        "bias": 0.1772
+       },
+       "validation": {
+        "n": 1827,
+        "players": 394,
+        "mae": 6.0934,
+        "rmse": 7.9313,
+        "bias": 1.6752
+       },
+       "development": {
+        "n": 6915,
+        "players": 571,
+        "mae": 6.336,
+        "rmse": 8.2311,
+        "bias": 0.573
+       }
+      },
+      "INCUMBENT_L10_L5": {
+       "train": {
+        "n": 5088,
+        "players": 536,
+        "mae": 6.0652,
+        "rmse": 7.9008,
+        "bias": 0.1937
+       },
+       "validation": {
+        "n": 1827,
+        "players": 394,
+        "mae": 5.8309,
+        "rmse": 7.6404,
+        "bias": 1.2701
+       },
+       "development": {
+        "n": 6915,
+        "players": 571,
+        "mae": 6.0033,
+        "rmse": 7.8329,
+        "bias": 0.4781
+       }
+      },
+      "BLEND25": {
+       "train": {
+        "n": 5088,
+        "players": 536,
+        "mae": 6.2075,
+        "rmse": 8.0615,
+        "bias": 0.1909
+       },
+       "validation": {
+        "n": 1827,
+        "players": 394,
+        "mae": 5.8818,
+        "rmse": 7.6775,
+        "bias": 1.481
+       },
+       "development": {
+        "n": 6915,
+        "players": 571,
+        "mae": 6.1215,
+        "rmse": 7.9619,
+        "bias": 0.5317
+       }
+      },
+      "BLEND50": {
+       "train": {
+        "n": 5088,
+        "players": 536,
+        "mae": 6.0491,
+        "rmse": 7.8748,
+        "bias": 0.2002
+       },
+       "validation": {
+        "n": 1827,
+        "players": 394,
+        "mae": 5.7712,
+        "rmse": 7.5388,
+        "bias": 1.3257
+       },
+       "development": {
+        "n": 6915,
+        "players": 571,
+        "mae": 5.9757,
+        "rmse": 7.7874,
+        "bias": 0.4976
+       }
+      },
+      "BLEND75": {
+       "train": {
+        "n": 5088,
+        "players": 536,
+        "mae": 5.961,
+        "rmse": 7.7762,
+        "bias": 0.2096
+       },
+       "validation": {
+        "n": 1827,
+        "players": 394,
+        "mae": 5.7417,
+        "rmse": 7.5154,
+        "bias": 1.1704
+       },
+       "development": {
+        "n": 6915,
+        "players": 571,
+        "mae": 5.9031,
+        "rmse": 7.7081,
+        "bias": 0.4634
+       }
+      }
+     },
+     "holdout": {
+      "L3": {
+       "all": {
+        "n": 2892,
+        "players": 430,
+        "mae": 4.9243,
+        "rmse": 6.5011,
+        "bias": -0.0627
+       },
+       "stable": {
+        "n": 1859,
+        "players": 351,
+        "mae": 4.5804,
+        "rmse": 5.9958,
+        "bias": 0.1148
+       },
+       "recentChange": {
+        "n": 1033,
+        "players": 270,
+        "mae": 5.5433,
+        "rmse": 7.3231,
+        "bias": -0.3821
+       }
+      },
+      "L5": {
+       "all": {
+        "n": 2892,
+        "players": 430,
+        "mae": 4.8877,
+        "rmse": 6.3999,
+        "bias": -0.0754
+       },
+       "stable": {
+        "n": 1859,
+        "players": 351,
+        "mae": 4.5166,
+        "rmse": 5.8768,
+        "bias": 0.0179
+       },
+       "recentChange": {
+        "n": 1033,
+        "players": 270,
+        "mae": 5.5555,
+        "rmse": 7.2469,
+        "bias": -0.2434
+       }
+      },
+      "L10": {
+       "all": {
+        "n": 2892,
+        "players": 430,
+        "mae": 5.0687,
+        "rmse": 6.6419,
+        "bias": 0.0739
+       },
+       "stable": {
+        "n": 1859,
+        "players": 351,
+        "mae": 4.5354,
+        "rmse": 5.93,
+        "bias": -0.1703
+       },
+       "recentChange": {
+        "n": 1033,
+        "players": 270,
+        "mae": 6.0283,
+        "rmse": 7.7602,
+        "bias": 0.5133
+       }
+      },
+      "L20": {
+       "all": {
+        "n": 2892,
+        "players": 430,
+        "mae": 5.4108,
+        "rmse": 7.0086,
+        "bias": 0.3983
+       },
+       "stable": {
+        "n": 1859,
+        "players": 351,
+        "mae": 4.5657,
+        "rmse": 5.9298,
+        "bias": -0.019
+       },
+       "recentChange": {
+        "n": 1033,
+        "players": 270,
+        "mae": 6.9317,
+        "rmse": 8.6164,
+        "bias": 1.1493
+       }
+      },
+      "ALL": {
+       "all": {
+        "n": 2892,
+        "players": 430,
+        "mae": 5.47,
+        "rmse": 7.0896,
+        "bias": 0.5186
+       },
+       "stable": {
+        "n": 1859,
+        "players": 351,
+        "mae": 4.5764,
+        "rmse": 5.9245,
+        "bias": 0.0763
+       },
+       "recentChange": {
+        "n": 1033,
+        "players": 270,
+        "mae": 7.0781,
+        "rmse": 8.8061,
+        "bias": 1.3147
+       }
+      },
+      "INCUMBENT_L10_L5": {
+       "all": {
+        "n": 2892,
+        "players": 430,
+        "mae": 4.9182,
+        "rmse": 6.4291,
+        "bias": 0.0216
+       },
+       "stable": {
+        "n": 1859,
+        "players": 351,
+        "mae": 4.4829,
+        "rmse": 5.8526,
+        "bias": -0.1045
+       },
+       "recentChange": {
+        "n": 1033,
+        "players": 270,
+        "mae": 5.7015,
+        "rmse": 7.3536,
+        "bias": 0.2485
+       }
+      },
+      "BLEND25": {
+       "all": {
+        "n": 2892,
+        "players": 430,
+        "mae": 5.1223,
+        "rmse": 6.634,
+        "bias": 0.2799
+       },
+       "stable": {
+        "n": 1859,
+        "players": 351,
+        "mae": 4.4988,
+        "rmse": 5.8582,
+        "bias": -0.0098
+       },
+       "recentChange": {
+        "n": 1033,
+        "players": 270,
+        "mae": 6.2443,
+        "rmse": 7.8391,
+        "bias": 0.8011
+       }
+      },
+      "BLEND50": {
+       "all": {
+        "n": 2892,
+        "players": 430,
+        "mae": 4.9236,
+        "rmse": 6.3989,
+        "bias": 0.1614
+       },
+       "stable": {
+        "n": 1859,
+        "players": 351,
+        "mae": 4.4682,
+        "rmse": 5.8252,
+        "bias": -0.0006
+       },
+       "recentChange": {
+        "n": 1033,
+        "players": 270,
+        "mae": 5.7431,
+        "rmse": 7.319,
+        "bias": 0.453
+       }
+      },
+      "BLEND75": {
+       "all": {
+        "n": 2892,
+        "players": 430,
+        "mae": 4.8447,
+        "rmse": 6.319,
+        "bias": 0.043
+       },
+       "stable": {
+        "n": 1859,
+        "players": 351,
+        "mae": 4.4772,
+        "rmse": 5.8314,
+        "bias": 0.0086
+       },
+       "recentChange": {
+        "n": 1033,
+        "players": 270,
+        "mae": 5.5061,
+        "rmse": 7.1126,
+        "bias": 0.1048
+       }
+      }
+     }
+    },
+    "selected": {
+     "candidate": "L3",
+     "chosenOn": "train+validation MAE only",
+     "developmentMae": 5.8539
+    },
+    "holdout": {
+     "rows": 2892,
+     "players": 430,
+     "dates": 20,
+     "changingShare": 0.3572,
+     "sampling": {
+      "rows": 2892,
+      "medianDaysSincePreviousAppearance": 2.0208,
+      "p90DaysSincePreviousAppearance": 4.9792,
+      "medianSpanOfL5Days": 12,
+      "medianSpanOfL20Days": 589.0833,
+      "shareL20SpanOver120Days": 0.9149
+     }
+    },
+    "maxAgeDays": null,
+    "pairedVsBaseline": {
+     "L3": {
+      "meanMaeDifference": -0.4865,
+      "ci95": [
+       -0.6831,
+       -0.3061
+      ],
+      "players": 430,
+      "rows": 2892,
+      "clusteredBy": "player"
+     },
+     "L5": {
+      "meanMaeDifference": -0.5231,
+      "ci95": [
+       -0.7101,
+       -0.3609
+      ],
+      "players": 430,
+      "rows": 2892,
+      "clusteredBy": "player"
+     },
+     "L10": {
+      "meanMaeDifference": -0.3421,
+      "ci95": [
+       -0.4635,
+       -0.2242
+      ],
+      "players": 430,
+      "rows": 2892,
+      "clusteredBy": "player"
+     },
+     "ALL": {
+      "meanMaeDifference": 0.0592,
+      "ci95": [
+       -0.0051,
+       0.1231
+      ],
+      "players": 430,
+      "rows": 2892,
+      "clusteredBy": "player"
+     },
+     "INCUMBENT_L10_L5": {
+      "meanMaeDifference": -0.4926,
+      "ci95": [
+       -0.6329,
+       -0.364
+      ],
+      "players": 430,
+      "rows": 2892,
+      "clusteredBy": "player"
+     },
+     "BLEND25": {
+      "meanMaeDifference": -0.2885,
+      "ci95": [
+       -0.3464,
+       -0.2363
+      ],
+      "players": 430,
+      "rows": 2892,
+      "clusteredBy": "player"
+     },
+     "BLEND50": {
+      "meanMaeDifference": -0.4872,
+      "ci95": [
+       -0.5989,
+       -0.3875
+      ],
+      "players": 430,
+      "rows": 2892,
+      "clusteredBy": "player"
+     },
+     "BLEND75": {
+      "meanMaeDifference": -0.5661,
+      "ci95": [
+       -0.7235,
+       -0.4289
+      ],
+      "players": 430,
+      "rows": 2892,
+      "clusteredBy": "player"
+     }
+    },
+    "recentVsLongBaseline": {
+     "recent": "L5",
+     "baseline": "L20",
+     "meanMaeDifference": -0.5231,
+     "ci95": [
+      -0.7101,
+      -0.3609
+     ],
+     "players": 430,
+     "rows": 2892,
+     "clusteredBy": "player"
+    },
+    "verdict": "selected candidate beats the baseline on the untouched holdout (95% player-clustered CI excludes zero)",
+    "claim": "retrospective chronological evaluation only; not a prospective result"
+   },
+   "robustness": {
+    "maxAgeDays": 90,
+    "note": "prior appearances older than this are ignored; not used for candidate selection of the primary result",
+    "summary": {
+     "status": "evaluated",
+     "holdoutRows": 1697,
+     "holdoutPlayers": 380,
+     "selected": "BLEND50",
+     "L5": {
+      "mae": 4.6098,
+      "rmse": 5.9993,
+      "bias": -0.1772
+     },
+     "L20": {
+      "mae": 4.6628,
+      "rmse": 6.0301,
+      "bias": -0.6881
+     },
+     "incumbent": {
+      "mae": 4.5684,
+      "rmse": 5.932,
+      "bias": -0.3969
+     },
+     "L5MinusL20Mae": -0.053,
+     "ci95": [
+      -0.1673,
+      0.0535
+     ],
+     "sampling": {
+      "rows": 1697,
+      "medianDaysSincePreviousAppearance": 2.0208,
+      "p90DaysSincePreviousAppearance": 4.2917,
+      "medianSpanOfL5Days": 11.9167,
+      "medianSpanOfL20Days": 35.0625,
+      "shareL20SpanOver120Days": 0
+     },
+     "verdict": "selected candidate beats the baseline on the untouched holdout (95% player-clustered CI excludes zero)"
+    }
+   }
+  },
+  "NHL": {
+   "workload": "iceTimeMinutes",
+   "provenance": {
+    "dataset": "NHL ice time (includes overtime)",
+    "directory": "research/pickfinder-public-identity-v1/nhl-final-stat-facts",
+    "files": 552,
+    "digestVerified": 552,
+    "digestMismatch": 0,
+    "unreadable": 0,
+    "declaredKind": "nhl_official_recent_final_stats_v1",
+    "declaredPublisher": "official NHL final game statistics (declared by record kind)",
+    "usedFiles": 552,
+    "note": "Directory name is not evidence of source. Publisher is as declared inside each digest-verified record; it was not re-fetched here."
+   },
+   "rowsLoaded": 26277,
+   "dateRange": [
+    "2024-03-20",
+    "2026-12-05"
+   ],
+   "populationRule": "all appearances with >= 5 prior appearances",
+   "conclusion": {
+    "recentBeatsLongBaseline": false,
+    "statement": "no demonstrated difference between recent and long windows (95% CIs include zero)",
+    "staleWindowShare": 0.5073
+   },
+   "result": {
+    "status": "evaluated",
+    "reasons": [],
+    "inputRows": 26277,
+    "usableRows": 24403,
+    "excluded": {
+     "invalid": 0,
+     "conflictingDuplicate": 0,
+     "exactDuplicate": 1874
+    },
+    "coldStart": {
+     "insufficientHistory": 3775,
+     "belowPopulationFloor": 0
+    },
+    "scoredRows": 20628,
+    "split": {
+     "trainThroughDate": "2026-10-13",
+     "validationThroughDate": "2026-11-08",
+     "holdoutFromDate": "2026-11-09",
+     "distinctDates": 128,
+     "rows": {
+      "train": 11602,
+      "validation": 4551,
+      "holdout": 4475
+     }
+    },
+    "definitions": {
+     "maxAgeDays": null,
+     "bias": "mean(projection - actual); positive means over-projection",
+     "features": "same-player rows with a strictly earlier start clock",
+     "baseline": "L20",
+     "minHistory": 5
+    },
+    "candidates": {
+     "development": {
+      "L3": {
+       "train": {
+        "n": 11602,
+        "players": 622,
+        "mae": 2.283,
+        "rmse": 4.0612,
+        "bias": 0.0623
+       },
+       "validation": {
+        "n": 4551,
+        "players": 518,
+        "mae": 2.1408,
+        "rmse": 3.6354,
+        "bias": 0.0609
+       },
+       "development": {
+        "n": 16153,
+        "players": 670,
+        "mae": 2.2429,
+        "rmse": 3.9459,
+        "bias": 0.0619
+       }
+      },
+      "L5": {
+       "train": {
+        "n": 11602,
+        "players": 622,
+        "mae": 2.2214,
+        "rmse": 3.9019,
+        "bias": 0.0718
+       },
+       "validation": {
+        "n": 4551,
+        "players": 518,
+        "mae": 2.0947,
+        "rmse": 3.4923,
+        "bias": 0.0286
+       },
+       "development": {
+        "n": 16153,
+        "players": 670,
+        "mae": 2.1857,
+        "rmse": 3.791,
+        "bias": 0.0596
+       }
+      },
+      "L10": {
+       "train": {
+        "n": 11602,
+        "players": 622,
+        "mae": 2.2713,
+        "rmse": 3.8696,
+        "bias": 0.0784
+       },
+       "validation": {
+        "n": 4551,
+        "players": 518,
+        "mae": 2.0838,
+        "rmse": 3.4578,
+        "bias": 0.0017
+       },
+       "development": {
+        "n": 16153,
+        "players": 670,
+        "mae": 2.2185,
+        "rmse": 3.7581,
+        "bias": 0.0568
+       }
+      },
+      "L20": {
+       "train": {
+        "n": 11602,
+        "players": 622,
+        "mae": 2.3171,
+        "rmse": 3.8882,
+        "bias": 0.0731
+       },
+       "validation": {
+        "n": 4551,
+        "players": 518,
+        "mae": 2.1607,
+        "rmse": 3.5073,
+        "bias": -0.0109
+       },
+       "development": {
+        "n": 16153,
+        "players": 670,
+        "mae": 2.273,
+        "rmse": 3.7847,
+        "bias": 0.0494
+       }
+      },
+      "ALL": {
+       "train": {
+        "n": 11602,
+        "players": 622,
+        "mae": 2.3331,
+        "rmse": 3.9002,
+        "bias": 0.0687
+       },
+       "validation": {
+        "n": 4551,
+        "players": 518,
+        "mae": 2.2237,
+        "rmse": 3.5446,
+        "bias": -0.034
+       },
+       "development": {
+        "n": 16153,
+        "players": 670,
+        "mae": 2.3023,
+        "rmse": 3.8034,
+        "bias": 0.0398
+       }
+      },
+      "INCUMBENT_L10_L5": {
+       "train": {
+        "n": 11602,
+        "players": 622,
+        "mae": 2.2236,
+        "rmse": 3.8422,
+        "bias": 0.0761
+       },
+       "validation": {
+        "n": 4551,
+        "players": 518,
+        "mae": 2.0528,
+        "rmse": 3.4258,
+        "bias": 0.0111
+       },
+       "development": {
+        "n": 16153,
+        "players": 670,
+        "mae": 2.1755,
+        "rmse": 3.7296,
+        "bias": 0.0578
+       }
+      },
+      "BLEND25": {
+       "train": {
+        "n": 11602,
+        "players": 622,
+        "mae": 2.2486,
+        "rmse": 3.8415,
+        "bias": 0.0727
+       },
+       "validation": {
+        "n": 4551,
+        "players": 518,
+        "mae": 2.0912,
+        "rmse": 3.4383,
+        "bias": -0.001
+       },
+       "development": {
+        "n": 16153,
+        "players": 670,
+        "mae": 2.2043,
+        "rmse": 3.7323,
+        "bias": 0.052
+       }
+      },
+      "BLEND50": {
+       "train": {
+        "n": 11602,
+        "players": 622,
+        "mae": 2.2051,
+        "rmse": 3.8281,
+        "bias": 0.0724
+       },
+       "validation": {
+        "n": 4551,
+        "players": 518,
+        "mae": 2.0546,
+        "rmse": 3.4124,
+        "bias": 0.0089
+       },
+       "development": {
+        "n": 16153,
+        "players": 670,
+        "mae": 2.1627,
+        "rmse": 3.7157,
+        "bias": 0.0545
+       }
+      },
+      "BLEND75": {
+       "train": {
+        "n": 11602,
+        "players": 622,
+        "mae": 2.1948,
+        "rmse": 3.8485,
+        "bias": 0.0721
+       },
+       "validation": {
+        "n": 4551,
+        "players": 518,
+        "mae": 2.0544,
+        "rmse": 3.4306,
+        "bias": 0.0188
+       },
+       "development": {
+        "n": 16153,
+        "players": 670,
+        "mae": 2.1552,
+        "rmse": 3.7355,
+        "bias": 0.0571
+       }
+      }
+     },
+     "holdout": {
+      "L3": {
+       "all": {
+        "n": 4475,
+        "players": 531,
+        "mae": 2.2487,
+        "rmse": 4.0767,
+        "bias": -0.0199
+       },
+       "stable": {
+        "n": 4150,
+        "players": 523,
+        "mae": 2.2078,
+        "rmse": 4.0271,
+        "bias": 0.0499
+       },
+       "recentChange": {
+        "n": 325,
+        "players": 127,
+        "mae": 2.7717,
+        "rmse": 4.6638,
+        "bias": -0.9105
+       }
+      },
+      "L5": {
+       "all": {
+        "n": 4475,
+        "players": 531,
+        "mae": 2.1725,
+        "rmse": 3.8563,
+        "bias": -0.0018
+       },
+       "stable": {
+        "n": 4150,
+        "players": 523,
+        "mae": 2.1364,
+        "rmse": 3.8244,
+        "bias": 0.0583
+       },
+       "recentChange": {
+        "n": 325,
+        "players": 127,
+        "mae": 2.6338,
+        "rmse": 4.243,
+        "bias": -0.7696
+       }
+      },
+      "L10": {
+       "all": {
+        "n": 4475,
+        "players": 531,
+        "mae": 2.1246,
+        "rmse": 3.7684,
+        "bias": 0.0178
+       },
+       "stable": {
+        "n": 4150,
+        "players": 523,
+        "mae": 2.1091,
+        "rmse": 3.7983,
+        "bias": 0.0504
+       },
+       "recentChange": {
+        "n": 325,
+        "players": 127,
+        "mae": 2.3218,
+        "rmse": 3.3642,
+        "bias": -0.3983
+       }
+      },
+      "L20": {
+       "all": {
+        "n": 4475,
+        "players": 531,
+        "mae": 2.1488,
+        "rmse": 3.7889,
+        "bias": 0.0392
+       },
+       "stable": {
+        "n": 4150,
+        "players": 523,
+        "mae": 2.1172,
+        "rmse": 3.8132,
+        "bias": 0.0432
+       },
+       "recentChange": {
+        "n": 325,
+        "players": 127,
+        "mae": 2.5522,
+        "rmse": 3.4633,
+        "bias": -0.0129
+       }
+      },
+      "ALL": {
+       "all": {
+        "n": 4475,
+        "players": 531,
+        "mae": 2.2471,
+        "rmse": 3.8476,
+        "bias": 0.0118
+       },
+       "stable": {
+        "n": 4150,
+        "players": 523,
+        "mae": 2.2146,
+        "rmse": 3.8725,
+        "bias": 0.0008
+       },
+       "recentChange": {
+        "n": 325,
+        "players": 127,
+        "mae": 2.6613,
+        "rmse": 3.5151,
+        "bias": 0.1521
+       }
+      },
+      "INCUMBENT_L10_L5": {
+       "all": {
+        "n": 4475,
+        "players": 531,
+        "mae": 2.1081,
+        "rmse": 3.7607,
+        "bias": 0.0109
+       },
+       "stable": {
+        "n": 4150,
+        "players": 523,
+        "mae": 2.0917,
+        "rmse": 3.7801,
+        "bias": 0.0531
+       },
+       "recentChange": {
+        "n": 325,
+        "players": 127,
+        "mae": 2.3168,
+        "rmse": 3.5039,
+        "bias": -0.5282
+       }
+      },
+      "BLEND25": {
+       "all": {
+        "n": 4475,
+        "players": 531,
+        "mae": 2.103,
+        "rmse": 3.7433,
+        "bias": 0.0289
+       },
+       "stable": {
+        "n": 4150,
+        "players": 523,
+        "mae": 2.0848,
+        "rmse": 3.7745,
+        "bias": 0.047
+       },
+       "recentChange": {
+        "n": 325,
+        "players": 127,
+        "mae": 2.3359,
+        "rmse": 3.319,
+        "bias": -0.2021
+       }
+      },
+      "BLEND50": {
+       "all": {
+        "n": 4475,
+        "players": 531,
+        "mae": 2.0898,
+        "rmse": 3.7394,
+        "bias": 0.0187
+       },
+       "stable": {
+        "n": 4150,
+        "players": 523,
+        "mae": 2.0757,
+        "rmse": 3.7633,
+        "bias": 0.0508
+       },
+       "recentChange": {
+        "n": 325,
+        "players": 127,
+        "mae": 2.2698,
+        "rmse": 3.4192,
+        "bias": -0.3912
+       }
+      },
+      "BLEND75": {
+       "all": {
+        "n": 4475,
+        "players": 531,
+        "mae": 2.111,
+        "rmse": 3.7775,
+        "bias": 0.0084
+       },
+       "stable": {
+        "n": 4150,
+        "players": 523,
+        "mae": 2.0922,
+        "rmse": 3.7801,
+        "bias": 0.0545
+       },
+       "recentChange": {
+        "n": 325,
+        "players": 127,
+        "mae": 2.3515,
+        "rmse": 3.7444,
+        "bias": -0.5804
+       }
+      }
+     }
+    },
+    "selected": {
+     "candidate": "BLEND75",
+     "chosenOn": "train+validation MAE only",
+     "developmentMae": 2.1552
+    },
+    "holdout": {
+     "rows": 4475,
+     "players": 531,
+     "dates": 26,
+     "changingShare": 0.0726,
+     "sampling": {
+      "rows": 4475,
+      "medianDaysSincePreviousAppearance": 2.0208,
+      "p90DaysSincePreviousAppearance": 5,
+      "medianSpanOfL5Days": 12.0208,
+      "medianSpanOfL20Days": 217.0417,
+      "shareL20SpanOver120Days": 0.5073
+     }
+    },
+    "maxAgeDays": null,
+    "pairedVsBaseline": {
+     "L3": {
+      "meanMaeDifference": 0.0999,
+      "ci95": [
+       0.0178,
+       0.1821
+      ],
+      "players": 531,
+      "rows": 4475,
+      "clusteredBy": "player"
+     },
+     "L5": {
+      "meanMaeDifference": 0.0237,
+      "ci95": [
+       -0.0368,
+       0.0898
+      ],
+      "players": 531,
+      "rows": 4475,
+      "clusteredBy": "player"
+     },
+     "L10": {
+      "meanMaeDifference": -0.0243,
+      "ci95": [
+       -0.0611,
+       0.0125
+      ],
+      "players": 531,
+      "rows": 4475,
+      "clusteredBy": "player"
+     },
+     "ALL": {
+      "meanMaeDifference": 0.0982,
+      "ci95": [
+       0.0615,
+       0.1373
+      ],
+      "players": 531,
+      "rows": 4475,
+      "clusteredBy": "player"
+     },
+     "INCUMBENT_L10_L5": {
+      "meanMaeDifference": -0.0408,
+      "ci95": [
+       -0.0846,
+       0.0038
+      ],
+      "players": 531,
+      "rows": 4475,
+      "clusteredBy": "player"
+     },
+     "BLEND25": {
+      "meanMaeDifference": -0.0458,
+      "ci95": [
+       -0.063,
+       -0.0263
+      ],
+      "players": 531,
+      "rows": 4475,
+      "clusteredBy": "player"
+     },
+     "BLEND50": {
+      "meanMaeDifference": -0.059,
+      "ci95": [
+       -0.0935,
+       -0.0217
+      ],
+      "players": 531,
+      "rows": 4475,
+      "clusteredBy": "player"
+     },
+     "BLEND75": {
+      "meanMaeDifference": -0.0378,
+      "ci95": [
+       -0.0884,
+       0.0166
+      ],
+      "players": 531,
+      "rows": 4475,
+      "clusteredBy": "player"
+     }
+    },
+    "recentVsLongBaseline": {
+     "recent": "L5",
+     "baseline": "L20",
+     "meanMaeDifference": 0.0237,
+     "ci95": [
+      -0.0368,
+      0.0898
+     ],
+     "players": 531,
+     "rows": 4475,
+     "clusteredBy": "player"
+    },
+    "verdict": "selected candidate is not distinguishable from the baseline on the holdout (95% CI includes zero)",
+    "claim": "retrospective chronological evaluation only; not a prospective result"
+   },
+   "robustness": {
+    "maxAgeDays": 90,
+    "note": "prior appearances older than this are ignored; not used for candidate selection of the primary result",
+    "summary": {
+     "status": "evaluated",
+     "holdoutRows": 3504,
+     "holdoutPlayers": 505,
+     "selected": "BLEND50",
+     "L5": {
+      "mae": 2.1342,
+      "rmse": 3.7601,
+      "bias": -0.0329
+     },
+     "L20": {
+      "mae": 2.0848,
+      "rmse": 3.6696,
+      "bias": -0.0664
+     },
+     "incumbent": {
+      "mae": 2.0694,
+      "rmse": 3.6666,
+      "bias": -0.0367
+     },
+     "L5MinusL20Mae": 0.0494,
+     "ci95": [
+      -0.0055,
+      0.1081
+     ],
+     "sampling": {
+      "rows": 3504,
+      "medianDaysSincePreviousAppearance": 2,
+      "p90DaysSincePreviousAppearance": 5,
+      "medianSpanOfL5Days": 12,
+      "medianSpanOfL20Days": 46,
+      "shareL20SpanOver120Days": 0
+     },
+     "verdict": "selected candidate beats the baseline on the untouched holdout (95% player-clustered CI excludes zero)"
+    }
+   }
+  },
+  "NFL": {
+   "workload": "opportunities",
+   "provenance": {
+    "dataset": "NFL opportunities (carries + targets)",
+    "directory": "research/pickfinder-public-nfl-v1",
+    "files": 26,
+    "digestVerified": 26,
+    "digestMismatch": 0,
+    "unreadable": 0,
+    "declaredKind": "nflverse_public_native_history_v1",
+    "declaredPublisher": "nflverse contributors via nflreadpy",
+    "usedFiles": 20,
+    "note": "Directory name is not evidence of source. Publisher is as declared inside each digest-verified record; it was not re-fetched here. Latest snapshot wins per player-game; incremental snapshots are not mixed.",
+    "licenses": [
+     "CC BY 4.0 (nflverse general license; excludes separately licensed datasets)"
+    ],
+    "revisedAcrossSnapshots": 0
+   },
+   "rowsLoaded": 84883,
+   "dateRange": [
+    "2022-09-09",
+    "2026-12-04"
+   ],
+   "populationRule": "prior mean workload >= 3 (causal; skill-position proxy)",
+   "conclusion": {
+    "recentBeatsLongBaseline": false,
+    "statement": "NOT ROBUST: the unrestricted advantage disappears when stale appearances are excluded; it is attributable to long windows spanning 94% >120 days (offseason/stale data), not demonstrated workload-change signal",
+    "staleWindowShare": 0.9367
+   },
+   "result": {
+    "status": "evaluated",
+    "reasons": [],
+    "inputRows": 84883,
+    "usableRows": 84883,
+    "excluded": {
+     "invalid": 0,
+     "conflictingDuplicate": 0,
+     "exactDuplicate": 0
+    },
+    "coldStart": {
+     "insufficientHistory": 15628,
+     "belowPopulationFloor": 54030
+    },
+    "scoredRows": 15225,
+    "split": {
+     "trainThroughDate": "2024-12-29",
+     "validationThroughDate": "2025-12-15",
+     "holdoutFromDate": "2025-12-16",
+     "distinctDates": 329,
+     "rows": {
+      "train": 9014,
+      "validation": 3209,
+      "holdout": 3002
+     }
+    },
+    "definitions": {
+     "maxAgeDays": null,
+     "bias": "mean(projection - actual); positive means over-projection",
+     "features": "same-player rows with a strictly earlier start clock",
+     "baseline": "L20",
+     "minHistory": 5
+    },
+    "candidates": {
+     "development": {
+      "L3": {
+       "train": {
+        "n": 9014,
+        "players": 428,
+        "mae": 3.1032,
+        "rmse": 4.1942,
+        "bias": 0.164
+       },
+       "validation": {
+        "n": 3209,
+        "players": 349,
+        "mae": 2.9903,
+        "rmse": 4.1201,
+        "bias": 0.2032
+       },
+       "development": {
+        "n": 12223,
+        "players": 479,
+        "mae": 3.0736,
+        "rmse": 4.1749,
+        "bias": 0.1743
+       }
+      },
+      "L5": {
+       "train": {
+        "n": 9014,
+        "players": 428,
+        "mae": 3.0357,
+        "rmse": 4.118,
+        "bias": 0.1855
+       },
+       "validation": {
+        "n": 3209,
+        "players": 349,
+        "mae": 2.9336,
+        "rmse": 4.0191,
+        "bias": 0.2213
+       },
+       "development": {
+        "n": 12223,
+        "players": 479,
+        "mae": 3.0089,
+        "rmse": 4.0922,
+        "bias": 0.1949
+       }
+      },
+      "L10": {
+       "train": {
+        "n": 9014,
+        "players": 428,
+        "mae": 3.0293,
+        "rmse": 4.1161,
+        "bias": 0.2072
+       },
+       "validation": {
+        "n": 3209,
+        "players": 349,
+        "mae": 2.9558,
+        "rmse": 4.0194,
+        "bias": 0.2642
+       },
+       "development": {
+        "n": 12223,
+        "players": 479,
+        "mae": 3.01,
+        "rmse": 4.0909,
+        "bias": 0.2222
+       }
+      },
+      "L20": {
+       "train": {
+        "n": 9014,
+        "players": 428,
+        "mae": 3.1154,
+        "rmse": 4.2313,
+        "bias": 0.2178
+       },
+       "validation": {
+        "n": 3209,
+        "players": 349,
+        "mae": 3.028,
+        "rmse": 4.0825,
+        "bias": 0.351
+       },
+       "development": {
+        "n": 12223,
+        "players": 479,
+        "mae": 3.0925,
+        "rmse": 4.1927,
+        "bias": 0.2528
+       }
+      },
+      "ALL": {
+       "train": {
+        "n": 9014,
+        "players": 428,
+        "mae": 3.1698,
+        "rmse": 4.311,
+        "bias": 0.1822
+       },
+       "validation": {
+        "n": 3209,
+        "players": 349,
+        "mae": 3.1625,
+        "rmse": 4.254,
+        "bias": 0.3136
+       },
+       "development": {
+        "n": 12223,
+        "players": 479,
+        "mae": 3.1679,
+        "rmse": 4.2961,
+        "bias": 0.2167
+       }
+      },
+      "INCUMBENT_L10_L5": {
+       "train": {
+        "n": 9014,
+        "players": 428,
+        "mae": 2.9944,
+        "rmse": 4.0602,
+        "bias": 0.1996
+       },
+       "validation": {
+        "n": 3209,
+        "players": 349,
+        "mae": 2.9056,
+        "rmse": 3.9611,
+        "bias": 0.2491
+       },
+       "development": {
+        "n": 12223,
+        "players": 479,
+        "mae": 2.9711,
+        "rmse": 4.0344,
+        "bias": 0.2126
+       }
+      },
+      "BLEND25": {
+       "train": {
+        "n": 9014,
+        "players": 428,
+        "mae": 3.0363,
+        "rmse": 4.1155,
+        "bias": 0.2097
+       },
+       "validation": {
+        "n": 3209,
+        "players": 349,
+        "mae": 2.9417,
+        "rmse": 3.974,
+        "bias": 0.3186
+       },
+       "development": {
+        "n": 12223,
+        "players": 479,
+        "mae": 3.0114,
+        "rmse": 4.0788,
+        "bias": 0.2383
+       }
+      },
+      "BLEND50": {
+       "train": {
+        "n": 9014,
+        "players": 428,
+        "mae": 2.9965,
+        "rmse": 4.0567,
+        "bias": 0.2017
+       },
+       "validation": {
+        "n": 3209,
+        "players": 349,
+        "mae": 2.8948,
+        "rmse": 3.9263,
+        "bias": 0.2861
+       },
+       "development": {
+        "n": 12223,
+        "players": 479,
+        "mae": 2.9698,
+        "rmse": 4.0229,
+        "bias": 0.2238
+       }
+      },
+      "BLEND75": {
+       "train": {
+        "n": 9014,
+        "players": 428,
+        "mae": 2.9963,
+        "rmse": 4.0576,
+        "bias": 0.1936
+       },
+       "validation": {
+        "n": 3209,
+        "players": 349,
+        "mae": 2.8874,
+        "rmse": 3.9416,
+        "bias": 0.2537
+       },
+       "development": {
+        "n": 12223,
+        "players": 479,
+        "mae": 2.9677,
+        "rmse": 4.0274,
+        "bias": 0.2094
+       }
+      }
+     },
+     "holdout": {
+      "L3": {
+       "all": {
+        "n": 3002,
+        "players": 334,
+        "mae": 3.0355,
+        "rmse": 4.208,
+        "bias": 0.0362
+       },
+       "stable": {
+        "n": 1358,
+        "players": 278,
+        "mae": 3.1323,
+        "rmse": 4.2116,
+        "bias": 0.1107
+       },
+       "recentChange": {
+        "n": 1644,
+        "players": 313,
+        "mae": 2.9556,
+        "rmse": 4.205,
+        "bias": -0.0253
+       }
+      },
+      "L5": {
+       "all": {
+        "n": 3002,
+        "players": 334,
+        "mae": 2.9734,
+        "rmse": 4.1125,
+        "bias": 0.0502
+       },
+       "stable": {
+        "n": 1358,
+        "players": 278,
+        "mae": 3.0486,
+        "rmse": 4.1025,
+        "bias": 0.0792
+       },
+       "recentChange": {
+        "n": 1644,
+        "players": 313,
+        "mae": 2.9113,
+        "rmse": 4.1207,
+        "bias": 0.0262
+       }
+      },
+      "L10": {
+       "all": {
+        "n": 3002,
+        "players": 334,
+        "mae": 3.0137,
+        "rmse": 4.1652,
+        "bias": 0.0679
+       },
+       "stable": {
+        "n": 1358,
+        "players": 278,
+        "mae": 3.0863,
+        "rmse": 4.193,
+        "bias": 0.1033
+       },
+       "recentChange": {
+        "n": 1644,
+        "players": 313,
+        "mae": 2.9538,
+        "rmse": 4.1421,
+        "bias": 0.0387
+       }
+      },
+      "L20": {
+       "all": {
+        "n": 3002,
+        "players": 334,
+        "mae": 3.1064,
+        "rmse": 4.249,
+        "bias": 0.1199
+       },
+       "stable": {
+        "n": 1358,
+        "players": 278,
+        "mae": 3.0445,
+        "rmse": 4.0979,
+        "bias": 0.1021
+       },
+       "recentChange": {
+        "n": 1644,
+        "players": 313,
+        "mae": 3.1576,
+        "rmse": 4.3699,
+        "bias": 0.1346
+       }
+      },
+      "ALL": {
+       "all": {
+        "n": 3002,
+        "players": 334,
+        "mae": 3.2953,
+        "rmse": 4.4865,
+        "bias": 0.1258
+       },
+       "stable": {
+        "n": 1358,
+        "players": 278,
+        "mae": 3.2073,
+        "rmse": 4.3016,
+        "bias": -0.0387
+       },
+       "recentChange": {
+        "n": 1644,
+        "players": 313,
+        "mae": 3.368,
+        "rmse": 4.6336,
+        "bias": 0.2617
+       }
+      },
+      "INCUMBENT_L10_L5": {
+       "all": {
+        "n": 3002,
+        "players": 334,
+        "mae": 2.9567,
+        "rmse": 4.0889,
+        "bias": 0.0617
+       },
+       "stable": {
+        "n": 1358,
+        "players": 278,
+        "mae": 3.059,
+        "rmse": 4.1363,
+        "bias": 0.0948
+       },
+       "recentChange": {
+        "n": 1644,
+        "players": 313,
+        "mae": 2.8722,
+        "rmse": 4.0494,
+        "bias": 0.0343
+       }
+      },
+      "BLEND25": {
+       "all": {
+        "n": 3002,
+        "players": 334,
+        "mae": 3.0074,
+        "rmse": 4.1206,
+        "bias": 0.1024
+       },
+       "stable": {
+        "n": 1358,
+        "players": 278,
+        "mae": 3.0376,
+        "rmse": 4.0847,
+        "bias": 0.0964
+       },
+       "recentChange": {
+        "n": 1644,
+        "players": 313,
+        "mae": 2.9825,
+        "rmse": 4.1501,
+        "bias": 0.1075
+       }
+      },
+      "BLEND50": {
+       "all": {
+        "n": 3002,
+        "players": 334,
+        "mae": 2.949,
+        "rmse": 4.0535,
+        "bias": 0.085
+       },
+       "stable": {
+        "n": 1358,
+        "players": 278,
+        "mae": 3.0355,
+        "rmse": 4.081,
+        "bias": 0.0906
+       },
+       "recentChange": {
+        "n": 1644,
+        "players": 313,
+        "mae": 2.8776,
+        "rmse": 4.0307,
+        "bias": 0.0804
+       }
+      },
+      "BLEND75": {
+       "all": {
+        "n": 3002,
+        "players": 334,
+        "mae": 2.9353,
+        "rmse": 4.0508,
+        "bias": 0.0676
+       },
+       "stable": {
+        "n": 1358,
+        "players": 278,
+        "mae": 3.0393,
+        "rmse": 4.087,
+        "bias": 0.0849
+       },
+       "recentChange": {
+        "n": 1644,
+        "players": 313,
+        "mae": 2.8495,
+        "rmse": 4.0206,
+        "bias": 0.0533
+       }
+      }
+     }
+    },
+    "selected": {
+     "candidate": "BLEND75",
+     "chosenOn": "train+validation MAE only",
+     "developmentMae": 2.9677
+    },
+    "holdout": {
+     "rows": 3002,
+     "players": 334,
+     "dates": 66,
+     "changingShare": 0.5476,
+     "sampling": {
+      "rows": 3002,
+      "medianDaysSincePreviousAppearance": 7,
+      "p90DaysSincePreviousAppearance": 42.184,
+      "medianSpanOfL5Days": 49.1424,
+      "medianSpanOfL20Days": 420.0417,
+      "shareL20SpanOver120Days": 0.9367
+     }
+    },
+    "maxAgeDays": null,
+    "pairedVsBaseline": {
+     "L3": {
+      "meanMaeDifference": -0.0709,
+      "ci95": [
+       -0.162,
+       0.0206
+      ],
+      "players": 334,
+      "rows": 3002,
+      "clusteredBy": "player"
+     },
+     "L5": {
+      "meanMaeDifference": -0.133,
+      "ci95": [
+       -0.2083,
+       -0.0552
+      ],
+      "players": 334,
+      "rows": 3002,
+      "clusteredBy": "player"
+     },
+     "L10": {
+      "meanMaeDifference": -0.0927,
+      "ci95": [
+       -0.1481,
+       -0.0374
+      ],
+      "players": 334,
+      "rows": 3002,
+      "clusteredBy": "player"
+     },
+     "ALL": {
+      "meanMaeDifference": 0.1889,
+      "ci95": [
+       0.1124,
+       0.2671
+      ],
+      "players": 334,
+      "rows": 3002,
+      "clusteredBy": "player"
+     },
+     "INCUMBENT_L10_L5": {
+      "meanMaeDifference": -0.1497,
+      "ci95": [
+       -0.2104,
+       -0.0863
+      ],
+      "players": 334,
+      "rows": 3002,
+      "clusteredBy": "player"
+     },
+     "BLEND25": {
+      "meanMaeDifference": -0.099,
+      "ci95": [
+       -0.1254,
+       -0.0724
+      ],
+      "players": 334,
+      "rows": 3002,
+      "clusteredBy": "player"
+     },
+     "BLEND50": {
+      "meanMaeDifference": -0.1574,
+      "ci95": [
+       -0.2051,
+       -0.1083
+      ],
+      "players": 334,
+      "rows": 3002,
+      "clusteredBy": "player"
+     },
+     "BLEND75": {
+      "meanMaeDifference": -0.1711,
+      "ci95": [
+       -0.2375,
+       -0.1048
+      ],
+      "players": 334,
+      "rows": 3002,
+      "clusteredBy": "player"
+     }
+    },
+    "recentVsLongBaseline": {
+     "recent": "L5",
+     "baseline": "L20",
+     "meanMaeDifference": -0.133,
+     "ci95": [
+      -0.2083,
+      -0.0552
+     ],
+     "players": 334,
+     "rows": 3002,
+     "clusteredBy": "player"
+    },
+    "verdict": "selected candidate beats the baseline on the untouched holdout (95% player-clustered CI excludes zero)",
+    "claim": "retrospective chronological evaluation only; not a prospective result"
+   },
+   "robustness": {
+    "maxAgeDays": 90,
+    "note": "prior appearances older than this are ignored; not used for candidate selection of the primary result",
+    "summary": {
+     "status": "evaluated",
+     "holdoutRows": 1830,
+     "holdoutPlayers": 308,
+     "selected": "BLEND50",
+     "L5": {
+      "mae": 2.9561,
+      "rmse": 4.0427,
+      "bias": 0.2647
+     },
+     "L20": {
+      "mae": 2.9651,
+      "rmse": 4.0337,
+      "bias": 0.1512
+     },
+     "incumbent": {
+      "mae": 2.9379,
+      "rmse": 4.0034,
+      "bias": 0.1985
+     },
+     "L5MinusL20Mae": -0.009,
+     "ci95": [
+      -0.0569,
+      0.0431
+     ],
+     "sampling": {
+      "rows": 1830,
+      "medianDaysSincePreviousAppearance": 7,
+      "p90DaysSincePreviousAppearance": 13.8993,
+      "medianSpanOfL5Days": 39.1597,
+      "medianSpanOfL20Days": 70.184,
+      "shareL20SpanOver120Days": 0
+     },
+     "verdict": "selected candidate beats the baseline on the untouched holdout (95% player-clustered CI excludes zero)"
+    }
+   }
+  }
+ },
+ "inputsFingerprint": "4a1cdd80acc5a79009888620055965ff67b69c7736353e2512d09143f02da238"
+}

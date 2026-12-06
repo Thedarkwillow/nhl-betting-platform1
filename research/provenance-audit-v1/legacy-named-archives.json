@@ -1,0 +1,396 @@
+{
+ "kind": "legacy_named_archive_provenance_audit_v1",
+ "rule": "Classification uses each record's own declared kind/schema/source; directory names are ignored. Independent means a declared non-PickFinder original publisher, not verified redistribution rights. Service-derived records are retained as provenance only and must not feed new models.",
+ "totals": {
+  "independent_declared_publisher": 1209,
+  "pickfinder_service_derived": 5561,
+  "unclassified": 161
+ },
+ "directories": {
+  "pickfinder-public-directory-v3": {
+   "files": 1280,
+   "groups": [
+    {
+     "subdirectory": ".",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder_public_directory_v2",
+     "publisher": null,
+     "rights": null,
+     "files": 1280,
+     "digestMatchesFilename": 1280,
+     "digestMismatch": 0
+    }
+   ]
+  },
+  "pickfinder-public-identity-v1": {
+   "files": 710,
+   "groups": [
+    {
+     "subdirectory": "nhl-final-stat-facts",
+     "classification": "independent_declared_publisher",
+     "declaredKind": "nhl_official_recent_final_stats_v1",
+     "publisher": "NHL official final game statistics (declared by kind)",
+     "rights": "public official statistics; redistribution terms not verified here",
+     "files": 552,
+     "digestMatchesFilename": 552,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "native-facts",
+     "classification": "unclassified",
+     "declaredKind": "independent_public_sport_identity_facts_v1",
+     "publisher": null,
+     "rights": null,
+     "files": 115,
+     "digestMatchesFilename": 115,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "candidate-crosswalks",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "public_pickfinder_identity_candidate_v1",
+     "publisher": null,
+     "rights": null,
+     "files": 20,
+     "digestMatchesFilename": 20,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "dota-match-receipts",
+     "classification": "unclassified",
+     "declaredKind": "opendota_index_detail_reconciliation_v1",
+     "publisher": null,
+     "rights": null,
+     "files": 20,
+     "digestMatchesFilename": 20,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "historical-reviewed-identities",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder_historical_reviewed_identity_v1",
+     "publisher": null,
+     "rights": null,
+     "files": 2,
+     "digestMatchesFilename": 2,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "valorant-map-finals",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder_independent_valorant_finals_v1",
+     "publisher": null,
+     "rights": null,
+     "files": 1,
+     "digestMatchesFilename": 1,
+     "digestMismatch": 0
+    }
+   ]
+  },
+  "pickfinder-public-nfl-v1": {
+   "files": 26,
+   "groups": [
+    {
+     "subdirectory": "season",
+     "classification": "independent_declared_publisher",
+     "declaredKind": "nflverse_public_native_history_v1",
+     "publisher": "nflverse contributors (nflreadpy)",
+     "rights": "CC BY 4.0 (attribution required; separately licensed datasets excluded)",
+     "files": 20,
+     "digestMatchesFilename": 20,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "native-crosswalks",
+     "classification": "independent_declared_publisher",
+     "declaredKind": "nfl_espn_gsis_crosswalk_v1",
+     "publisher": "ESPN identifiers joined to nflverse GSIS ids",
+     "rights": "identifier crosswalk; terms not verified here",
+     "files": 6,
+     "digestMatchesFilename": 6,
+     "digestMismatch": 0
+    }
+   ]
+  },
+  "pickfinder-public-v1": {
+   "files": 4252,
+   "groups": [
+    {
+     "subdirectory": "board-parts",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-public-board-part-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 2422,
+     "digestMatchesFilename": 2422,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "directory",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-public-nba-context-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 952,
+     "digestMatchesFilename": 952,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "profiles",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-public-profiles-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 349,
+     "digestMatchesFilename": 349,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "boards",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-public-normalized-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 331,
+     "digestMatchesFilename": 331,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "directory",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-controlled-clock-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 60,
+     "digestMatchesFilename": 60,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "dashboards",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-public-dashboard-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 44,
+     "digestMatchesFilename": 44,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "capabilities",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "builder",
+     "publisher": null,
+     "rights": null,
+     "files": 18,
+     "digestMatchesFilename": 18,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "capabilities",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "alerts",
+     "publisher": null,
+     "rights": null,
+     "files": 18,
+     "digestMatchesFilename": 18,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "capabilities",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-public-capabilities-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 18,
+     "digestMatchesFilename": 18,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "capabilities",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-public-dashboard-control-diagnostics-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 12,
+     "digestMatchesFilename": 12,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "capabilities",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-public-dashboard-control-effect-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 12,
+     "digestMatchesFilename": 12,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "directory",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-movement-clock-probe-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 6,
+     "digestMatchesFilename": 6,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "capabilities",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-worker-benchmark-arm-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 4,
+     "digestMatchesFilename": 4,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "capabilities",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-current-goalie-overview-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 2,
+     "digestMatchesFilename": 2,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "capabilities",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-worker-benchmark-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 1,
+     "digestMatchesFilename": 1,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "dashboards",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-public-game-dialog-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 1,
+     "digestMatchesFilename": 1,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "directory",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-compact-board-clock-sample-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 1,
+     "digestMatchesFilename": 1,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "directory",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-independent-nba-matchup-review-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 1,
+     "digestMatchesFilename": 1,
+     "digestMismatch": 0
+    }
+   ]
+  },
+  "pickfinder-public-validation-v1": {
+   "files": 663,
+   "groups": [
+    {
+     "subdirectory": "nba-final-history",
+     "classification": "independent_declared_publisher",
+     "declaredKind": "nba_official_web_final_history_v1",
+     "publisher": "NBA (nba.com official box score)",
+     "rights": "public official statistics; redistribution terms not verified here",
+     "files": 614,
+     "digestMatchesFilename": 614,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "nba-schedule",
+     "classification": "unclassified",
+     "declaredKind": "nba_official_schedule_v1",
+     "publisher": null,
+     "rights": null,
+     "files": 26,
+     "digestMatchesFilename": 26,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "nba-final-stat-details",
+     "classification": "independent_declared_publisher",
+     "declaredKind": "nba_official_web_final_stat_details_v1",
+     "publisher": "NBA (nba.com official box score)",
+     "rights": "public official statistics; redistribution terms not verified here",
+     "files": 17,
+     "digestMatchesFilename": 17,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "nba-forecasts",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder_public_nba_shadow_forecasts_v1",
+     "publisher": null,
+     "rights": null,
+     "files": 1,
+     "digestMatchesFilename": 1,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "nba-grades",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder_public_nba_independent_grades_v1",
+     "publisher": null,
+     "rights": null,
+     "files": 1,
+     "digestMatchesFilename": 1,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "nba-injury-review",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "nba_historical_pickfinder_injury_report_comparison_v1",
+     "publisher": null,
+     "rights": null,
+     "files": 1,
+     "digestMatchesFilename": 1,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "nba-native-period-research",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder_nba_native_period_gap_research_v1",
+     "publisher": null,
+     "rights": null,
+     "files": 1,
+     "digestMatchesFilename": 1,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "priced-samples",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder-priced-nba-page-sample-v1",
+     "publisher": null,
+     "rights": null,
+     "files": 1,
+     "digestMatchesFilename": 1,
+     "digestMismatch": 0
+    },
+    {
+     "subdirectory": "profile-market-evidence",
+     "classification": "pickfinder_service_derived",
+     "declaredKind": "pickfinder_profile_historical_sportsbook_recovery_v1",
+     "publisher": null,
+     "rights": null,
+     "files": 1,
+     "digestMatchesFilename": 1,
+     "digestMismatch": 0
+    }
+   ]
+  }
+ }
+}

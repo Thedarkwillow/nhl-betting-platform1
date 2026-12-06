@@ -92,13 +92,13 @@ const metrics=(rows,key)=>{
 };
 
 // Paired MAE difference (candidate - baseline), clustered by player; negative favours the candidate.
-function pairedDelta(rows,cand,base,{resamples,seed}){
+function pairedDelta(rows,cand,base,{resamples,seed,alpha=.05}){
  const by=new Map();for(const r of rows){const d=Math.abs(r.preds[cand]-r.value)-Math.abs(r.preds[base]-r.value);const a=by.get(r.playerId)||[0,0];a[0]+=d;a[1]++;by.set(r.playerId,a);}
  const cl=[...by.values()];if(cl.length<2)return null;
  const tot=cl.reduce((s,a)=>[s[0]+a[0],s[1]+a[1]],[0,0]),est=tot[0]/tot[1],rnd=prng(seed),draws=[];
  for(let b=0;b<resamples;b++){let s=0,n=0;for(let k=0;k<cl.length;k++){const c=cl[Math.floor(rnd()*cl.length)];s+=c[0];n+=c[1];}draws.push(s/n);}
  draws.sort((a,b)=>a-b);
- return {meanMaeDifference:r4(est),ci95:[r4(draws[Math.floor(.025*resamples)]),r4(draws[Math.min(resamples-1,Math.floor(.975*resamples))])],players:cl.length,rows:tot[1],clusteredBy:"player"};
+ return {meanMaeDifference:r4(est),ci95:[r4(draws[Math.floor(alpha/2*resamples)]),r4(draws[Math.min(resamples-1,Math.floor((1-alpha/2)*resamples))])],alpha,players:cl.length,rows:tot[1],clusteredBy:"player"};
 }
 
 function evaluate(inputRows,options={}){

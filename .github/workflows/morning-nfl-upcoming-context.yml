@@ -1,0 +1,40 @@
+name: NFL upcoming slate context (shadow, restricted archive)
+on:
+  pull_request:
+    paths:
+      - 'scripts/morning-nfl-upcoming-context.cjs'
+      - 'src/upcoming-context-shadow.cjs'
+      - 'src/position-defense-evaluation.cjs'
+      - 'test/morning-nfl-upcoming-context.test.cjs'
+      - '.github/workflows/morning-nfl-upcoming-context.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: morning-nfl-upcoming-context
+  cancel-in-progress: false
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/morning-nfl-upcoming-context.test.cjs test/upcoming-context-shadow.test.cjs test/position-defense-evaluation.test.cjs
+      - name: Merge restricted weather packets with public DvP factors; publish counts only
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/morning-nfl-upcoming-context.cjs | tee context-counts.json
+      - name: Counts summary
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: |
+          echo '### NFL upcoming slate context (shadow only)' >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"; cat context-counts.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"

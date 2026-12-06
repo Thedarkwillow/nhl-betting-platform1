@@ -1,0 +1,47 @@
+name: Model challenger chronological evaluation
+on:
+  pull_request:
+    paths: ['.github/workflows/model-challenger-evaluation.yml','src/model-challenger-evaluation.cjs','scripts/evaluate-model-challengers.cjs','test/model-challenger-evaluation.test.cjs']
+  workflow_dispatch:
+  schedule:
+    # 21:05 Pacific (standard time), after evening finals ingestion and grading; outside the morning capture windows.
+    - cron: '5 5 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: model-challenger-evaluation-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/model-challenger-evaluation.test.cjs test/publish-pickfinder-derived.test.cjs
+  report:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Rescore immutable graded forecasts with chronological challengers, counts only
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/evaluate-model-challengers.cjs data/model-challenger-evaluation.json
+      - name: Validate and publish only the approved derived report
+        run: node scripts/publish-pickfinder-derived.cjs data/model-challenger-evaluation.json

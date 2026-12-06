@@ -30,7 +30,10 @@ async function checkViewport(browser,vp,dir){
   if(opts.length>1)await tier.selectOption({index:1}).catch(()=>{});}
  r.sportOrBoardControls=await page.locator("#boardMode").count();
  // Tap targets: visible buttons/links under 24px high are reported.
- r.smallTapTargets=await page.evaluate(()=>[...document.querySelectorAll("a,button,select,input")].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.height<24&&getComputedStyle(e).visibility!=="hidden";}).length);
+ const small=await page.evaluate(()=>[...document.querySelectorAll("a,button,select,input")].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.height<24&&getComputedStyle(e).visibility!=="hidden";}).map(e=>e.tagName.toLowerCase()+(e.type?"["+e.type+"]":"")+(e.closest("nav")?"@nav":e.closest("[id]")?"@"+e.closest("[id]").id.slice(0,30):"")));
+ r.smallTapTargets=small.length;r.smallTapTargetGroups=small.reduce((o,k)=>{o[k]=(o[k]||0)+1;return o;},{});
+ await page.waitForTimeout(3000);
+ r.liveScoreboardStatus=await page.locator("[data-event-status]").first().innerText().then(t=>/Checking/.test(t)?"stuck_checking":/unavailable|could not|failed|offline/i.test(t)?"reported_unavailable":"ok").catch(()=>"absent");
  r.consoleErrors=consoleErrors.length;r.failedRequests=failedRequests.length;r.failedRequestSamples=failedRequests.slice(0,5);
  if(dir)await page.screenshot({path:dir+"/"+vp.name+".png",fullPage:false});
  await ctx.close();return r;

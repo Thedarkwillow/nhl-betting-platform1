@@ -47,6 +47,7 @@ jobs:
       - name: Collect bounded free source-native records
         env:
           RESTRICTED_DESTINATION_VERIFIED: '1'
+          RESTRICTED_STORAGE: r2
           PANDASCORE_API_KEY: ${{ secrets.PANDASCORE_API_KEY || secrets.PANDASCORE_TOKEN || secrets.PANDASCORE }}
           GRID_API_KEY: ${{ secrets.GRID_API_KEY || secrets.RIOT_GRID_API_KEY || secrets.GRID }}
           PANDASCORE_BETTING_DATA_AUTHORIZED: ${{ vars.PANDASCORE_BETTING_DATA_AUTHORIZED }}

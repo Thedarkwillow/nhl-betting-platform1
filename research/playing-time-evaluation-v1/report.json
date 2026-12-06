@@ -26,50 +26,50 @@
    "provenance": {
     "dataset": "NBA minutes",
     "directory": "research/pickfinder-public-validation-v1/nba-final-history",
-    "files": 614,
-    "digestVerified": 614,
+    "files": 654,
+    "digestVerified": 654,
     "digestMismatch": 0,
     "unreadable": 0,
     "declaredKind": "nba_official_web_final_history_v1",
     "declaredPublisher": "nba.com official game box score",
-    "usedFiles": 614,
+    "usedFiles": 654,
     "note": "Directory name is not evidence of source. Publisher is as declared inside each digest-verified record; it was not re-fetched here."
    },
-   "rowsLoaded": 13349,
+   "rowsLoaded": 14227,
    "dateRange": [
-    "2024-03-28",
+    "2024-03-27",
     "2026-12-05"
    ],
    "populationRule": "all appearances with >= 5 prior appearances",
    "conclusion": {
     "recentBeatsLongBaseline": false,
     "statement": "NOT ROBUST: the unrestricted advantage disappears when stale appearances are excluded; it is attributable to long windows spanning 91% >120 days (offseason/stale data), not demonstrated workload-change signal",
-    "staleWindowShare": 0.9149
+    "staleWindowShare": 0.9136
    },
    "result": {
     "status": "evaluated",
     "reasons": [],
-    "inputRows": 13349,
-    "usableRows": 13349,
+    "inputRows": 14227,
+    "usableRows": 14227,
     "excluded": {
      "invalid": 0,
      "conflictingDuplicate": 0,
      "exactDuplicate": 0
     },
     "coldStart": {
-     "insufficientHistory": 3542,
+     "insufficientHistory": 3586,
      "belowPopulationFloor": 0
     },
-    "scoredRows": 9807,
+    "scoredRows": 10641,
     "split": {
      "trainThroughDate": "2026-10-16",
-     "validationThroughDate": "2026-11-13",
-     "holdoutFromDate": "2026-11-14",
-     "distinctDates": 96,
+     "validationThroughDate": "2026-11-12",
+     "holdoutFromDate": "2026-11-13",
+     "distinctDates": 102,
      "rows": {
-      "train": 5088,
-      "validation": 1827,
-      "holdout": 2892
+      "train": 5660,
+      "validation": 1996,
+      "holdout": 2985
      }
     },
     "definitions": {
@@ -83,418 +83,418 @@
      "development": {
       "L3": {
        "train": {
-        "n": 5088,
-        "players": 536,
-        "mae": 5.9035,
-        "rmse": 7.735,
-        "bias": 0.2207
+        "n": 5660,
+        "players": 549,
+        "mae": 5.884,
+        "rmse": 7.7392,
+        "bias": 0.2273
        },
        "validation": {
-        "n": 1827,
-        "players": 394,
-        "mae": 5.7155,
-        "rmse": 7.5345,
-        "bias": 0.6935
+        "n": 1996,
+        "players": 400,
+        "mae": 5.6051,
+        "rmse": 7.4014,
+        "bias": 0.6478
        },
        "development": {
-        "n": 6915,
-        "players": 571,
-        "mae": 5.8539,
-        "rmse": 7.6826,
-        "bias": 0.3457
+        "n": 7656,
+        "players": 587,
+        "mae": 5.8113,
+        "rmse": 7.6525,
+        "bias": 0.3369
        }
       },
       "L5": {
        "train": {
-        "n": 5088,
-        "players": 536,
-        "mae": 5.9472,
-        "rmse": 7.7691,
-        "bias": 0.2189
+        "n": 5660,
+        "players": 549,
+        "mae": 5.9204,
+        "rmse": 7.7626,
+        "bias": 0.2085
        },
        "validation": {
-        "n": 1827,
-        "players": 394,
-        "mae": 5.7884,
-        "rmse": 7.6085,
-        "bias": 1.0151
+        "n": 1996,
+        "players": 400,
+        "mae": 5.6758,
+        "rmse": 7.4616,
+        "bias": 0.9574
        },
        "development": {
-        "n": 6915,
-        "players": 571,
-        "mae": 5.9053,
-        "rmse": 7.727,
-        "bias": 0.4293
+        "n": 7656,
+        "players": 587,
+        "mae": 5.8566,
+        "rmse": 7.6853,
+        "bias": 0.4038
        }
       },
       "L10": {
        "train": {
-        "n": 5088,
-        "players": 536,
-        "mae": 6.2528,
-        "rmse": 8.129,
-        "bias": 0.1801
+        "n": 5660,
+        "players": 549,
+        "mae": 6.199,
+        "rmse": 8.0901,
+        "bias": 0.1675
        },
        "validation": {
-        "n": 1827,
-        "players": 394,
-        "mae": 5.979,
-        "rmse": 7.822,
-        "bias": 1.4074
+        "n": 1996,
+        "players": 400,
+        "mae": 5.8844,
+        "rmse": 7.7102,
+        "bias": 1.3359
        },
        "development": {
-        "n": 6915,
-        "players": 571,
-        "mae": 6.1805,
-        "rmse": 8.049,
-        "bias": 0.5044
+        "n": 7656,
+        "players": 587,
+        "mae": 6.117,
+        "rmse": 7.9928,
+        "bias": 0.4721
        }
       },
       "L20": {
        "train": {
-        "n": 5088,
-        "players": 536,
-        "mae": 6.4179,
-        "rmse": 8.3306,
-        "bias": 0.1815
+        "n": 5660,
+        "players": 549,
+        "mae": 6.3975,
+        "rmse": 8.3262,
+        "bias": 0.1674
        },
        "validation": {
-        "n": 1827,
-        "players": 394,
-        "mae": 6.0837,
-        "rmse": 7.9255,
-        "bias": 1.6363
+        "n": 1996,
+        "players": 400,
+        "mae": 6.0469,
+        "rmse": 7.8692,
+        "bias": 1.5104
        },
        "development": {
-        "n": 6915,
-        "players": 571,
-        "mae": 6.3296,
-        "rmse": 8.2255,
-        "bias": 0.5659
+        "n": 7656,
+        "players": 587,
+        "mae": 6.3061,
+        "rmse": 8.2095,
+        "bias": 0.5175
        }
       },
       "ALL": {
        "train": {
-        "n": 5088,
-        "players": 536,
-        "mae": 6.4232,
-        "rmse": 8.3361,
-        "bias": 0.1772
+        "n": 5660,
+        "players": 549,
+        "mae": 6.4076,
+        "rmse": 8.337,
+        "bias": 0.1637
        },
        "validation": {
-        "n": 1827,
-        "players": 394,
-        "mae": 6.0934,
-        "rmse": 7.9313,
-        "bias": 1.6752
+        "n": 1996,
+        "players": 400,
+        "mae": 6.0551,
+        "rmse": 7.8842,
+        "bias": 1.5439
        },
        "development": {
-        "n": 6915,
-        "players": 571,
-        "mae": 6.336,
-        "rmse": 8.2311,
-        "bias": 0.573
+        "n": 7656,
+        "players": 587,
+        "mae": 6.3157,
+        "rmse": 8.2213,
+        "bias": 0.5235
        }
       },
       "INCUMBENT_L10_L5": {
        "train": {
-        "n": 5088,
-        "players": 536,
-        "mae": 6.0652,
-        "rmse": 7.9008,
-        "bias": 0.1937
+        "n": 5660,
+        "players": 549,
+        "mae": 6.0251,
+        "rmse": 7.8742,
+        "bias": 0.1819
        },
        "validation": {
-        "n": 1827,
-        "players": 394,
-        "mae": 5.8309,
-        "rmse": 7.6404,
-        "bias": 1.2701
+        "n": 1996,
+        "players": 400,
+        "mae": 5.7183,
+        "rmse": 7.5114,
+        "bias": 1.2034
        },
        "development": {
-        "n": 6915,
-        "players": 571,
-        "mae": 6.0033,
-        "rmse": 7.8329,
-        "bias": 0.4781
+        "n": 7656,
+        "players": 587,
+        "mae": 5.9451,
+        "rmse": 7.7812,
+        "bias": 0.4482
        }
       },
       "BLEND25": {
        "train": {
-        "n": 5088,
-        "players": 536,
-        "mae": 6.2075,
-        "rmse": 8.0615,
-        "bias": 0.1909
+        "n": 5660,
+        "players": 549,
+        "mae": 6.183,
+        "rmse": 8.0508,
+        "bias": 0.1776
        },
        "validation": {
-        "n": 1827,
-        "players": 394,
-        "mae": 5.8818,
-        "rmse": 7.6775,
-        "bias": 1.481
+        "n": 1996,
+        "players": 400,
+        "mae": 5.8197,
+        "rmse": 7.5871,
+        "bias": 1.3722
        },
        "development": {
-        "n": 6915,
-        "players": 571,
-        "mae": 6.1215,
-        "rmse": 7.9619,
-        "bias": 0.5317
+        "n": 7656,
+        "players": 587,
+        "mae": 6.0883,
+        "rmse": 7.9325,
+        "bias": 0.4891
        }
       },
       "BLEND50": {
        "train": {
-        "n": 5088,
-        "players": 536,
-        "mae": 6.0491,
-        "rmse": 7.8748,
-        "bias": 0.2002
+        "n": 5660,
+        "players": 549,
+        "mae": 6.0219,
+        "rmse": 7.8613,
+        "bias": 0.1879
        },
        "validation": {
-        "n": 1827,
-        "players": 394,
-        "mae": 5.7712,
-        "rmse": 7.5388,
-        "bias": 1.3257
+        "n": 1996,
+        "players": 400,
+        "mae": 5.6783,
+        "rmse": 7.4209,
+        "bias": 1.2339
        },
        "development": {
-        "n": 6915,
-        "players": 571,
-        "mae": 5.9757,
-        "rmse": 7.7874,
-        "bias": 0.4976
+        "n": 7656,
+        "players": 587,
+        "mae": 5.9323,
+        "rmse": 7.7489,
+        "bias": 0.4606
        }
       },
       "BLEND75": {
        "train": {
-        "n": 5088,
-        "players": 536,
-        "mae": 5.961,
-        "rmse": 7.7762,
-        "bias": 0.2096
+        "n": 5660,
+        "players": 549,
+        "mae": 5.9318,
+        "rmse": 7.7641,
+        "bias": 0.1982
        },
        "validation": {
-        "n": 1827,
-        "players": 394,
-        "mae": 5.7417,
-        "rmse": 7.5154,
-        "bias": 1.1704
+        "n": 1996,
+        "players": 400,
+        "mae": 5.6369,
+        "rmse": 7.3784,
+        "bias": 1.0957
        },
        "development": {
-        "n": 6915,
-        "players": 571,
-        "mae": 5.9031,
-        "rmse": 7.7081,
-        "bias": 0.4634
+        "n": 7656,
+        "players": 587,
+        "mae": 5.8549,
+        "rmse": 7.6654,
+        "bias": 0.4322
        }
       }
      },
      "holdout": {
       "L3": {
        "all": {
-        "n": 2892,
-        "players": 430,
-        "mae": 4.9243,
-        "rmse": 6.5011,
-        "bias": -0.0627
+        "n": 2985,
+        "players": 431,
+        "mae": 4.9392,
+        "rmse": 6.516,
+        "bias": -0.0841
        },
        "stable": {
-        "n": 1859,
-        "players": 351,
-        "mae": 4.5804,
-        "rmse": 5.9958,
-        "bias": 0.1148
+        "n": 1946,
+        "players": 357,
+        "mae": 4.6525,
+        "rmse": 6.0773,
+        "bias": 0.0182
        },
        "recentChange": {
-        "n": 1033,
-        "players": 270,
-        "mae": 5.5433,
-        "rmse": 7.3231,
-        "bias": -0.3821
+        "n": 1039,
+        "players": 276,
+        "mae": 5.4761,
+        "rmse": 7.2668,
+        "bias": -0.2758
        }
       },
       "L5": {
        "all": {
-        "n": 2892,
-        "players": 430,
-        "mae": 4.8877,
-        "rmse": 6.3999,
-        "bias": -0.0754
+        "n": 2985,
+        "players": 431,
+        "mae": 4.9001,
+        "rmse": 6.4204,
+        "bias": -0.1034
        },
        "stable": {
-        "n": 1859,
-        "players": 351,
-        "mae": 4.5166,
-        "rmse": 5.8768,
-        "bias": 0.0179
+        "n": 1946,
+        "players": 357,
+        "mae": 4.5968,
+        "rmse": 5.985,
+        "bias": -0.0735
        },
        "recentChange": {
-        "n": 1033,
-        "players": 270,
-        "mae": 5.5555,
-        "rmse": 7.2469,
-        "bias": -0.2434
+        "n": 1039,
+        "players": 276,
+        "mae": 5.4682,
+        "rmse": 7.1651,
+        "bias": -0.1595
        }
       },
       "L10": {
        "all": {
-        "n": 2892,
-        "players": 430,
-        "mae": 5.0687,
-        "rmse": 6.6419,
-        "bias": 0.0739
+        "n": 2985,
+        "players": 431,
+        "mae": 5.09,
+        "rmse": 6.6628,
+        "bias": 0.0406
        },
        "stable": {
-        "n": 1859,
-        "players": 351,
-        "mae": 4.5354,
-        "rmse": 5.93,
-        "bias": -0.1703
+        "n": 1946,
+        "players": 357,
+        "mae": 4.6205,
+        "rmse": 6.0405,
+        "bias": -0.2397
        },
        "recentChange": {
-        "n": 1033,
-        "players": 270,
-        "mae": 6.0283,
-        "rmse": 7.7602,
-        "bias": 0.5133
+        "n": 1039,
+        "players": 276,
+        "mae": 5.9693,
+        "rmse": 7.694,
+        "bias": 0.5658
        }
       },
       "L20": {
        "all": {
-        "n": 2892,
-        "players": 430,
-        "mae": 5.4108,
-        "rmse": 7.0086,
-        "bias": 0.3983
+        "n": 2985,
+        "players": 431,
+        "mae": 5.4449,
+        "rmse": 7.0424,
+        "bias": 0.3843
        },
        "stable": {
-        "n": 1859,
-        "players": 351,
-        "mae": 4.5657,
-        "rmse": 5.9298,
-        "bias": -0.019
+        "n": 1946,
+        "players": 357,
+        "mae": 4.6479,
+        "rmse": 6.0227,
+        "bias": -0.1114
        },
        "recentChange": {
-        "n": 1033,
-        "players": 270,
-        "mae": 6.9317,
-        "rmse": 8.6164,
-        "bias": 1.1493
+        "n": 1039,
+        "players": 276,
+        "mae": 6.9375,
+        "rmse": 8.6342,
+        "bias": 1.3128
        }
       },
       "ALL": {
        "all": {
-        "n": 2892,
-        "players": 430,
-        "mae": 5.47,
-        "rmse": 7.0896,
-        "bias": 0.5186
+        "n": 2985,
+        "players": 431,
+        "mae": 5.5313,
+        "rmse": 7.1539,
+        "bias": 0.5312
        },
        "stable": {
-        "n": 1859,
-        "players": 351,
-        "mae": 4.5764,
-        "rmse": 5.9245,
-        "bias": 0.0763
+        "n": 1946,
+        "players": 357,
+        "mae": 4.6731,
+        "rmse": 6.049,
+        "bias": 0.0078
        },
        "recentChange": {
-        "n": 1033,
-        "players": 270,
-        "mae": 7.0781,
-        "rmse": 8.8061,
-        "bias": 1.3147
+        "n": 1039,
+        "players": 276,
+        "mae": 7.1386,
+        "rmse": 8.86,
+        "bias": 1.5114
        }
       },
       "INCUMBENT_L10_L5": {
        "all": {
-        "n": 2892,
-        "players": 430,
-        "mae": 4.9182,
-        "rmse": 6.4291,
-        "bias": 0.0216
+        "n": 2985,
+        "players": 431,
+        "mae": 4.9432,
+        "rmse": 6.4533,
+        "bias": -0.0098
        },
        "stable": {
-        "n": 1859,
-        "players": 351,
-        "mae": 4.4829,
-        "rmse": 5.8526,
-        "bias": -0.1045
+        "n": 1946,
+        "players": 357,
+        "mae": 4.5721,
+        "rmse": 5.9631,
+        "bias": -0.1815
        },
        "recentChange": {
-        "n": 1033,
-        "players": 270,
-        "mae": 5.7015,
-        "rmse": 7.3536,
-        "bias": 0.2485
+        "n": 1039,
+        "players": 276,
+        "mae": 5.6383,
+        "rmse": 7.2831,
+        "bias": 0.3119
        }
       },
       "BLEND25": {
        "all": {
-        "n": 2892,
-        "players": 430,
-        "mae": 5.1223,
-        "rmse": 6.634,
-        "bias": 0.2799
+        "n": 2985,
+        "players": 431,
+        "mae": 5.1554,
+        "rmse": 6.6656,
+        "bias": 0.2624
        },
        "stable": {
-        "n": 1859,
-        "players": 351,
-        "mae": 4.4988,
-        "rmse": 5.8582,
-        "bias": -0.0098
+        "n": 1946,
+        "players": 357,
+        "mae": 4.5832,
+        "rmse": 5.9547,
+        "bias": -0.1019
        },
        "recentChange": {
-        "n": 1033,
-        "players": 270,
-        "mae": 6.2443,
-        "rmse": 7.8391,
-        "bias": 0.8011
+        "n": 1039,
+        "players": 276,
+        "mae": 6.2271,
+        "rmse": 7.8252,
+        "bias": 0.9447
        }
       },
       "BLEND50": {
        "all": {
-        "n": 2892,
-        "players": 430,
-        "mae": 4.9236,
-        "rmse": 6.3989,
-        "bias": 0.1614
+        "n": 2985,
+        "players": 431,
+        "mae": 4.952,
+        "rmse": 6.4275,
+        "bias": 0.1405
        },
        "stable": {
-        "n": 1859,
-        "players": 351,
-        "mae": 4.4682,
-        "rmse": 5.8252,
-        "bias": -0.0006
+        "n": 1946,
+        "players": 357,
+        "mae": 4.553,
+        "rmse": 5.9256,
+        "bias": -0.0924
        },
        "recentChange": {
-        "n": 1033,
-        "players": 270,
-        "mae": 5.7431,
-        "rmse": 7.319,
-        "bias": 0.453
+        "n": 1039,
+        "players": 276,
+        "mae": 5.6994,
+        "rmse": 7.275,
+        "bias": 0.5766
        }
       },
       "BLEND75": {
        "all": {
-        "n": 2892,
-        "players": 430,
-        "mae": 4.8447,
-        "rmse": 6.319,
-        "bias": 0.043
+        "n": 2985,
+        "players": 431,
+        "mae": 4.8663,
+        "rmse": 6.3438,
+        "bias": 0.0185
        },
        "stable": {
-        "n": 1859,
-        "players": 351,
-        "mae": 4.4772,
-        "rmse": 5.8314,
-        "bias": 0.0086
+        "n": 1946,
+        "players": 357,
+        "mae": 4.5585,
+        "rmse": 5.9357,
+        "bias": -0.0829
        },
        "recentChange": {
-        "n": 1033,
-        "players": 270,
-        "mae": 5.5061,
-        "rmse": 7.1126,
-        "bias": 0.1048
+        "n": 1039,
+        "players": 276,
+        "mae": 5.443,
+        "rmse": 7.0447,
+        "bias": 0.2086
        }
       }
      }
@@ -502,115 +502,115 @@
     "selected": {
      "candidate": "L3",
      "chosenOn": "train+validation MAE only",
-     "developmentMae": 5.8539
+     "developmentMae": 5.8113
     },
     "holdout": {
-     "rows": 2892,
-     "players": 430,
-     "dates": 20,
-     "changingShare": 0.3572,
+     "rows": 2985,
+     "players": 431,
+     "dates": 21,
+     "changingShare": 0.3481,
      "sampling": {
-      "rows": 2892,
+      "rows": 2985,
       "medianDaysSincePreviousAppearance": 2.0208,
-      "p90DaysSincePreviousAppearance": 4.9792,
+      "p90DaysSincePreviousAppearance": 4.9583,
       "medianSpanOfL5Days": 12,
-      "medianSpanOfL20Days": 589.0833,
-      "shareL20SpanOver120Days": 0.9149
+      "medianSpanOfL20Days": 255.9375,
+      "shareL20SpanOver120Days": 0.9136
      }
     },
     "maxAgeDays": null,
     "pairedVsBaseline": {
      "L3": {
-      "meanMaeDifference": -0.4865,
+      "meanMaeDifference": -0.5057,
       "ci95": [
-       -0.6831,
-       -0.3061
+       -0.7069,
+       -0.3375
       ],
-      "players": 430,
-      "rows": 2892,
+      "players": 431,
+      "rows": 2985,
       "clusteredBy": "player"
      },
      "L5": {
-      "meanMaeDifference": -0.5231,
+      "meanMaeDifference": -0.5448,
       "ci95": [
-       -0.7101,
-       -0.3609
+       -0.7369,
+       -0.3811
       ],
-      "players": 430,
-      "rows": 2892,
+      "players": 431,
+      "rows": 2985,
       "clusteredBy": "player"
      },
      "L10": {
-      "meanMaeDifference": -0.3421,
+      "meanMaeDifference": -0.3549,
       "ci95": [
-       -0.4635,
-       -0.2242
+       -0.4677,
+       -0.2447
       ],
-      "players": 430,
-      "rows": 2892,
+      "players": 431,
+      "rows": 2985,
       "clusteredBy": "player"
      },
      "ALL": {
-      "meanMaeDifference": 0.0592,
+      "meanMaeDifference": 0.0864,
       "ci95": [
-       -0.0051,
-       0.1231
+       0.0083,
+       0.1633
       ],
-      "players": 430,
-      "rows": 2892,
+      "players": 431,
+      "rows": 2985,
       "clusteredBy": "player"
      },
      "INCUMBENT_L10_L5": {
-      "meanMaeDifference": -0.4926,
+      "meanMaeDifference": -0.5017,
       "ci95": [
-       -0.6329,
-       -0.364
+       -0.6414,
+       -0.3839
       ],
-      "players": 430,
-      "rows": 2892,
+      "players": 431,
+      "rows": 2985,
       "clusteredBy": "player"
      },
      "BLEND25": {
-      "meanMaeDifference": -0.2885,
+      "meanMaeDifference": -0.2895,
       "ci95": [
-       -0.3464,
-       -0.2363
+       -0.3468,
+       -0.2379
       ],
-      "players": 430,
-      "rows": 2892,
+      "players": 431,
+      "rows": 2985,
       "clusteredBy": "player"
      },
      "BLEND50": {
-      "meanMaeDifference": -0.4872,
+      "meanMaeDifference": -0.4928,
       "ci95": [
-       -0.5989,
-       -0.3875
+       -0.6043,
+       -0.3945
       ],
-      "players": 430,
-      "rows": 2892,
+      "players": 431,
+      "rows": 2985,
       "clusteredBy": "player"
      },
      "BLEND75": {
-      "meanMaeDifference": -0.5661,
+      "meanMaeDifference": -0.5785,
       "ci95": [
-       -0.7235,
-       -0.4289
+       -0.7329,
+       -0.4444
       ],
-      "players": 430,
-      "rows": 2892,
+      "players": 431,
+      "rows": 2985,
       "clusteredBy": "player"
      }
     },
     "recentVsLongBaseline": {
      "recent": "L5",
      "baseline": "L20",
-     "meanMaeDifference": -0.5231,
+     "meanMaeDifference": -0.5448,
      "ci95": [
-      -0.7101,
-      -0.3609
+      -0.7369,
+      -0.3811
      ],
-     "players": 430,
-     "rows": 2892,
+     "players": 431,
+     "rows": 2985,
      "clusteredBy": "player"
     },
     "verdict": "selected candidate beats the baseline on the untouched holdout (95% player-clustered CI excludes zero)",
@@ -621,31 +621,31 @@
     "note": "prior appearances older than this are ignored; not used for candidate selection of the primary result",
     "summary": {
      "status": "evaluated",
-     "holdoutRows": 1697,
-     "holdoutPlayers": 380,
+     "holdoutRows": 1796,
+     "holdoutPlayers": 388,
      "selected": "BLEND50",
      "L5": {
-      "mae": 4.6098,
-      "rmse": 5.9993,
-      "bias": -0.1772
+      "mae": 4.6014,
+      "rmse": 5.9945,
+      "bias": -0.2134
      },
      "L20": {
-      "mae": 4.6628,
-      "rmse": 6.0301,
-      "bias": -0.6881
+      "mae": 4.6803,
+      "rmse": 6.0604,
+      "bias": -0.6509
      },
      "incumbent": {
-      "mae": 4.5684,
-      "rmse": 5.932,
-      "bias": -0.3969
+      "mae": 4.5604,
+      "rmse": 5.9379,
+      "bias": -0.3954
      },
-     "L5MinusL20Mae": -0.053,
+     "L5MinusL20Mae": -0.0788,
      "ci95": [
-      -0.1673,
-      0.0535
+      -0.193,
+      0.0277
      ],
      "sampling": {
-      "rows": 1697,
+      "rows": 1796,
       "medianDaysSincePreviousAppearance": 2.0208,
       "p90DaysSincePreviousAppearance": 4.2917,
       "medianSpanOfL5Days": 11.9167,
@@ -661,50 +661,50 @@
    "provenance": {
     "dataset": "NHL ice time (includes overtime)",
     "directory": "research/pickfinder-public-identity-v1/nhl-final-stat-facts",
-    "files": 552,
-    "digestVerified": 552,
+    "files": 592,
+    "digestVerified": 592,
     "digestMismatch": 0,
     "unreadable": 0,
     "declaredKind": "nhl_official_recent_final_stats_v1",
     "declaredPublisher": "official NHL final game statistics (declared by record kind)",
-    "usedFiles": 552,
+    "usedFiles": 592,
     "note": "Directory name is not evidence of source. Publisher is as declared inside each digest-verified record; it was not re-fetched here."
    },
-   "rowsLoaded": 26277,
+   "rowsLoaded": 27316,
    "dateRange": [
-    "2024-03-20",
+    "2024-03-19",
     "2026-12-05"
    ],
    "populationRule": "all appearances with >= 5 prior appearances",
    "conclusion": {
     "recentBeatsLongBaseline": false,
     "statement": "no demonstrated difference between recent and long windows (95% CIs include zero)",
-    "staleWindowShare": 0.5073
+    "staleWindowShare": 0.5353
    },
    "result": {
     "status": "evaluated",
     "reasons": [],
-    "inputRows": 26277,
-    "usableRows": 24403,
+    "inputRows": 27316,
+    "usableRows": 25442,
     "excluded": {
      "invalid": 0,
      "conflictingDuplicate": 0,
      "exactDuplicate": 1874
     },
     "coldStart": {
-     "insufficientHistory": 3775,
+     "insufficientHistory": 3785,
      "belowPopulationFloor": 0
     },
-    "scoredRows": 20628,
+    "scoredRows": 21657,
     "split": {
-     "trainThroughDate": "2026-10-13",
-     "validationThroughDate": "2026-11-08",
-     "holdoutFromDate": "2026-11-09",
-     "distinctDates": 128,
+     "trainThroughDate": "2026-10-11",
+     "validationThroughDate": "2026-11-07",
+     "holdoutFromDate": "2026-11-08",
+     "distinctDates": 134,
      "rows": {
-      "train": 11602,
-      "validation": 4551,
-      "holdout": 4475
+      "train": 12356,
+      "validation": 4517,
+      "holdout": 4784
      }
     },
     "definitions": {
@@ -718,418 +718,418 @@
      "development": {
       "L3": {
        "train": {
-        "n": 11602,
-        "players": 622,
-        "mae": 2.283,
-        "rmse": 4.0612,
-        "bias": 0.0623
+        "n": 12356,
+        "players": 626,
+        "mae": 2.2729,
+        "rmse": 4.014,
+        "bias": 0.0632
        },
        "validation": {
-        "n": 4551,
-        "players": 518,
-        "mae": 2.1408,
-        "rmse": 3.6354,
-        "bias": 0.0609
+        "n": 4517,
+        "players": 511,
+        "mae": 2.1688,
+        "rmse": 3.7589,
+        "bias": 0.0397
        },
        "development": {
-        "n": 16153,
-        "players": 670,
-        "mae": 2.2429,
-        "rmse": 3.9459,
-        "bias": 0.0619
+        "n": 16873,
+        "players": 678,
+        "mae": 2.245,
+        "rmse": 3.9473,
+        "bias": 0.0569
        }
       },
       "L5": {
        "train": {
-        "n": 11602,
-        "players": 622,
-        "mae": 2.2214,
-        "rmse": 3.9019,
-        "bias": 0.0718
+        "n": 12356,
+        "players": 626,
+        "mae": 2.2172,
+        "rmse": 3.8751,
+        "bias": 0.067
        },
        "validation": {
-        "n": 4551,
-        "players": 518,
-        "mae": 2.0947,
-        "rmse": 3.4923,
-        "bias": 0.0286
+        "n": 4517,
+        "players": 511,
+        "mae": 2.1133,
+        "rmse": 3.6133,
+        "bias": 0.0108
        },
        "development": {
-        "n": 16153,
-        "players": 670,
-        "mae": 2.1857,
-        "rmse": 3.791,
-        "bias": 0.0596
+        "n": 16873,
+        "players": 678,
+        "mae": 2.1894,
+        "rmse": 3.8068,
+        "bias": 0.052
        }
       },
       "L10": {
        "train": {
-        "n": 11602,
-        "players": 622,
-        "mae": 2.2713,
-        "rmse": 3.8696,
-        "bias": 0.0784
+        "n": 12356,
+        "players": 626,
+        "mae": 2.2576,
+        "rmse": 3.8436,
+        "bias": 0.0684
        },
        "validation": {
-        "n": 4551,
-        "players": 518,
-        "mae": 2.0838,
-        "rmse": 3.4578,
-        "bias": 0.0017
+        "n": 4517,
+        "players": 511,
+        "mae": 2.1152,
+        "rmse": 3.5709,
+        "bias": -0.0154
        },
        "development": {
-        "n": 16153,
-        "players": 670,
-        "mae": 2.2185,
-        "rmse": 3.7581,
-        "bias": 0.0568
+        "n": 16873,
+        "players": 678,
+        "mae": 2.2195,
+        "rmse": 3.7726,
+        "bias": 0.046
        }
       },
       "L20": {
        "train": {
-        "n": 11602,
-        "players": 622,
-        "mae": 2.3171,
-        "rmse": 3.8882,
-        "bias": 0.0731
+        "n": 12356,
+        "players": 626,
+        "mae": 2.3026,
+        "rmse": 3.8546,
+        "bias": 0.0595
        },
        "validation": {
-        "n": 4551,
-        "players": 518,
-        "mae": 2.1607,
-        "rmse": 3.5073,
-        "bias": -0.0109
+        "n": 4517,
+        "players": 511,
+        "mae": 2.1942,
+        "rmse": 3.6057,
+        "bias": -0.025
        },
        "development": {
-        "n": 16153,
-        "players": 670,
-        "mae": 2.273,
-        "rmse": 3.7847,
-        "bias": 0.0494
+        "n": 16873,
+        "players": 678,
+        "mae": 2.2736,
+        "rmse": 3.7896,
+        "bias": 0.0369
        }
       },
       "ALL": {
        "train": {
-        "n": 11602,
-        "players": 622,
-        "mae": 2.3331,
-        "rmse": 3.9002,
-        "bias": 0.0687
+        "n": 12356,
+        "players": 626,
+        "mae": 2.3199,
+        "rmse": 3.8678,
+        "bias": 0.0541
        },
        "validation": {
-        "n": 4551,
-        "players": 518,
-        "mae": 2.2237,
-        "rmse": 3.5446,
-        "bias": -0.034
+        "n": 4517,
+        "players": 511,
+        "mae": 2.2609,
+        "rmse": 3.638,
+        "bias": -0.0425
        },
        "development": {
-        "n": 16153,
-        "players": 670,
-        "mae": 2.3023,
-        "rmse": 3.8034,
-        "bias": 0.0398
+        "n": 16873,
+        "players": 678,
+        "mae": 2.3041,
+        "rmse": 3.8077,
+        "bias": 0.0283
        }
       },
       "INCUMBENT_L10_L5": {
        "train": {
-        "n": 11602,
-        "players": 622,
-        "mae": 2.2236,
-        "rmse": 3.8422,
-        "bias": 0.0761
+        "n": 12356,
+        "players": 626,
+        "mae": 2.2124,
+        "rmse": 3.8162,
+        "bias": 0.0679
        },
        "validation": {
-        "n": 4551,
-        "players": 518,
-        "mae": 2.0528,
-        "rmse": 3.4258,
-        "bias": 0.0111
+        "n": 4517,
+        "players": 511,
+        "mae": 2.0784,
+        "rmse": 3.5424,
+        "bias": -0.0062
        },
        "development": {
-        "n": 16153,
-        "players": 670,
-        "mae": 2.1755,
-        "rmse": 3.7296,
-        "bias": 0.0578
+        "n": 16873,
+        "players": 678,
+        "mae": 2.1765,
+        "rmse": 3.7449,
+        "bias": 0.0481
        }
       },
       "BLEND25": {
        "train": {
-        "n": 11602,
-        "players": 622,
-        "mae": 2.2486,
-        "rmse": 3.8415,
-        "bias": 0.0727
+        "n": 12356,
+        "players": 626,
+        "mae": 2.2356,
+        "rmse": 3.8097,
+        "bias": 0.0614
        },
        "validation": {
-        "n": 4551,
-        "players": 518,
-        "mae": 2.0912,
-        "rmse": 3.4383,
-        "bias": -0.001
+        "n": 4517,
+        "players": 511,
+        "mae": 2.121,
+        "rmse": 3.5439,
+        "bias": -0.0161
        },
        "development": {
-        "n": 16153,
-        "players": 670,
-        "mae": 2.2043,
-        "rmse": 3.7323,
-        "bias": 0.052
+        "n": 16873,
+        "players": 678,
+        "mae": 2.2049,
+        "rmse": 3.7404,
+        "bias": 0.0407
        }
       },
       "BLEND50": {
        "train": {
-        "n": 11602,
-        "players": 622,
-        "mae": 2.2051,
-        "rmse": 3.8281,
-        "bias": 0.0724
+        "n": 12356,
+        "players": 626,
+        "mae": 2.1951,
+        "rmse": 3.7981,
+        "bias": 0.0633
        },
        "validation": {
-        "n": 4551,
-        "players": 518,
-        "mae": 2.0546,
-        "rmse": 3.4124,
-        "bias": 0.0089
+        "n": 4517,
+        "players": 511,
+        "mae": 2.0794,
+        "rmse": 3.5243,
+        "bias": -0.0071
        },
        "development": {
-        "n": 16153,
-        "players": 670,
-        "mae": 2.1627,
-        "rmse": 3.7157,
-        "bias": 0.0545
+        "n": 16873,
+        "players": 678,
+        "mae": 2.1641,
+        "rmse": 3.7267,
+        "bias": 0.0444
        }
       },
       "BLEND75": {
        "train": {
-        "n": 11602,
-        "players": 622,
-        "mae": 2.1948,
-        "rmse": 3.8485,
-        "bias": 0.0721
+        "n": 12356,
+        "players": 626,
+        "mae": 2.1878,
+        "rmse": 3.8201,
+        "bias": 0.0652
        },
        "validation": {
-        "n": 4551,
-        "players": 518,
-        "mae": 2.0544,
-        "rmse": 3.4306,
-        "bias": 0.0188
+        "n": 4517,
+        "players": 511,
+        "mae": 2.0742,
+        "rmse": 3.5477,
+        "bias": 0.0018
        },
        "development": {
-        "n": 16153,
-        "players": 670,
-        "mae": 2.1552,
-        "rmse": 3.7355,
-        "bias": 0.0571
+        "n": 16873,
+        "players": 678,
+        "mae": 2.1574,
+        "rmse": 3.7491,
+        "bias": 0.0482
        }
       }
      },
      "holdout": {
       "L3": {
        "all": {
-        "n": 4475,
-        "players": 531,
-        "mae": 2.2487,
-        "rmse": 4.0767,
-        "bias": -0.0199
+        "n": 4784,
+        "players": 535,
+        "mae": 2.2371,
+        "rmse": 4.0446,
+        "bias": 0.0005
        },
        "stable": {
-        "n": 4150,
-        "players": 523,
-        "mae": 2.2078,
-        "rmse": 4.0271,
-        "bias": 0.0499
+        "n": 4441,
+        "players": 525,
+        "mae": 2.2004,
+        "rmse": 4.0098,
+        "bias": 0.0603
        },
        "recentChange": {
-        "n": 325,
-        "players": 127,
-        "mae": 2.7717,
-        "rmse": 4.6638,
-        "bias": -0.9105
+        "n": 343,
+        "players": 133,
+        "mae": 2.7126,
+        "rmse": 4.4707,
+        "bias": -0.7729
        }
       },
       "L5": {
        "all": {
-        "n": 4475,
-        "players": 531,
-        "mae": 2.1725,
-        "rmse": 3.8563,
-        "bias": -0.0018
+        "n": 4784,
+        "players": 535,
+        "mae": 2.1638,
+        "rmse": 3.8167,
+        "bias": 0.013
        },
        "stable": {
-        "n": 4150,
-        "players": 523,
-        "mae": 2.1364,
-        "rmse": 3.8244,
-        "bias": 0.0583
+        "n": 4441,
+        "players": 525,
+        "mae": 2.1318,
+        "rmse": 3.7994,
+        "bias": 0.062
        },
        "recentChange": {
-        "n": 325,
-        "players": 127,
-        "mae": 2.6338,
-        "rmse": 4.243,
-        "bias": -0.7696
+        "n": 343,
+        "players": 133,
+        "mae": 2.5785,
+        "rmse": 4.0332,
+        "bias": -0.6221
        }
       },
       "L10": {
        "all": {
-        "n": 4475,
-        "players": 531,
-        "mae": 2.1246,
-        "rmse": 3.7684,
-        "bias": 0.0178
+        "n": 4784,
+        "players": 535,
+        "mae": 2.1161,
+        "rmse": 3.7477,
+        "bias": 0.0303
        },
        "stable": {
-        "n": 4150,
-        "players": 523,
-        "mae": 2.1091,
-        "rmse": 3.7983,
-        "bias": 0.0504
+        "n": 4441,
+        "players": 525,
+        "mae": 2.1014,
+        "rmse": 3.776,
+        "bias": 0.0581
        },
        "recentChange": {
-        "n": 325,
-        "players": 127,
-        "mae": 2.3218,
-        "rmse": 3.3642,
-        "bias": -0.3983
+        "n": 343,
+        "players": 133,
+        "mae": 2.3062,
+        "rmse": 3.3599,
+        "bias": -0.33
        }
       },
       "L20": {
        "all": {
-        "n": 4475,
-        "players": 531,
-        "mae": 2.1488,
-        "rmse": 3.7889,
-        "bias": 0.0392
+        "n": 4784,
+        "players": 535,
+        "mae": 2.1433,
+        "rmse": 3.7709,
+        "bias": 0.0492
        },
        "stable": {
-        "n": 4150,
-        "players": 523,
-        "mae": 2.1172,
-        "rmse": 3.8132,
-        "bias": 0.0432
+        "n": 4441,
+        "players": 525,
+        "mae": 2.1131,
+        "rmse": 3.7931,
+        "bias": 0.0504
        },
        "recentChange": {
-        "n": 325,
-        "players": 127,
-        "mae": 2.5522,
-        "rmse": 3.4633,
-        "bias": -0.0129
+        "n": 343,
+        "players": 133,
+        "mae": 2.5341,
+        "rmse": 3.4706,
+        "bias": 0.0326
        }
       },
       "ALL": {
        "all": {
-        "n": 4475,
-        "players": 531,
-        "mae": 2.2471,
-        "rmse": 3.8476,
-        "bias": 0.0118
+        "n": 4784,
+        "players": 535,
+        "mae": 2.244,
+        "rmse": 3.8334,
+        "bias": 0.0224
        },
        "stable": {
-        "n": 4150,
-        "players": 523,
-        "mae": 2.2146,
-        "rmse": 3.8725,
-        "bias": 0.0008
+        "n": 4441,
+        "players": 525,
+        "mae": 2.2123,
+        "rmse": 3.8564,
+        "bias": 0.0093
        },
        "recentChange": {
-        "n": 325,
-        "players": 127,
-        "mae": 2.6613,
-        "rmse": 3.5151,
-        "bias": 0.1521
+        "n": 343,
+        "players": 133,
+        "mae": 2.6549,
+        "rmse": 3.5228,
+        "bias": 0.1922
        }
       },
       "INCUMBENT_L10_L5": {
        "all": {
-        "n": 4475,
-        "players": 531,
-        "mae": 2.1081,
-        "rmse": 3.7607,
-        "bias": 0.0109
+        "n": 4784,
+        "players": 535,
+        "mae": 2.0997,
+        "rmse": 3.7332,
+        "bias": 0.0242
        },
        "stable": {
-        "n": 4150,
-        "players": 523,
-        "mae": 2.0917,
-        "rmse": 3.7801,
-        "bias": 0.0531
+        "n": 4441,
+        "players": 525,
+        "mae": 2.0852,
+        "rmse": 3.7567,
+        "bias": 0.0595
        },
        "recentChange": {
-        "n": 325,
-        "players": 127,
-        "mae": 2.3168,
-        "rmse": 3.5039,
-        "bias": -0.5282
+        "n": 343,
+        "players": 133,
+        "mae": 2.2876,
+        "rmse": 3.4137,
+        "bias": -0.4322
        }
       },
       "BLEND25": {
        "all": {
-        "n": 4475,
-        "players": 531,
-        "mae": 2.103,
-        "rmse": 3.7433,
-        "bias": 0.0289
+        "n": 4784,
+        "players": 535,
+        "mae": 2.0967,
+        "rmse": 3.7206,
+        "bias": 0.0401
        },
        "stable": {
-        "n": 4150,
-        "players": 523,
-        "mae": 2.0848,
-        "rmse": 3.7745,
-        "bias": 0.047
+        "n": 4441,
+        "players": 525,
+        "mae": 2.0804,
+        "rmse": 3.7529,
+        "bias": 0.0533
        },
        "recentChange": {
-        "n": 325,
-        "players": 127,
-        "mae": 2.3359,
-        "rmse": 3.319,
-        "bias": -0.2021
+        "n": 343,
+        "players": 133,
+        "mae": 2.307,
+        "rmse": 3.2735,
+        "bias": -0.131
        }
       },
       "BLEND50": {
        "all": {
-        "n": 4475,
-        "players": 531,
-        "mae": 2.0898,
-        "rmse": 3.7394,
-        "bias": 0.0187
+        "n": 4784,
+        "players": 535,
+        "mae": 2.0827,
+        "rmse": 3.7115,
+        "bias": 0.0311
        },
        "stable": {
-        "n": 4150,
-        "players": 523,
-        "mae": 2.0757,
-        "rmse": 3.7633,
-        "bias": 0.0508
+        "n": 4441,
+        "players": 525,
+        "mae": 2.0714,
+        "rmse": 3.7405,
+        "bias": 0.0562
        },
        "recentChange": {
-        "n": 325,
-        "players": 127,
-        "mae": 2.2698,
-        "rmse": 3.4192,
-        "bias": -0.3912
+        "n": 343,
+        "players": 133,
+        "mae": 2.2285,
+        "rmse": 3.3131,
+        "bias": -0.2947
        }
       },
       "BLEND75": {
        "all": {
-        "n": 4475,
-        "players": 531,
-        "mae": 2.111,
-        "rmse": 3.7775,
-        "bias": 0.0084
+        "n": 4784,
+        "players": 535,
+        "mae": 2.1034,
+        "rmse": 3.7438,
+        "bias": 0.022
        },
        "stable": {
-        "n": 4150,
-        "players": 523,
-        "mae": 2.0922,
-        "rmse": 3.7801,
-        "bias": 0.0545
+        "n": 4441,
+        "players": 525,
+        "mae": 2.0877,
+        "rmse": 3.7561,
+        "bias": 0.0591
        },
        "recentChange": {
-        "n": 325,
-        "players": 127,
-        "mae": 2.3515,
-        "rmse": 3.7444,
-        "bias": -0.5804
+        "n": 343,
+        "players": 133,
+        "mae": 2.3065,
+        "rmse": 3.5815,
+        "bias": -0.4584
        }
       }
      }
@@ -1137,115 +1137,115 @@
     "selected": {
      "candidate": "BLEND75",
      "chosenOn": "train+validation MAE only",
-     "developmentMae": 2.1552
+     "developmentMae": 2.1574
     },
     "holdout": {
-     "rows": 4475,
-     "players": 531,
-     "dates": 26,
-     "changingShare": 0.0726,
+     "rows": 4784,
+     "players": 535,
+     "dates": 27,
+     "changingShare": 0.0717,
      "sampling": {
-      "rows": 4475,
+      "rows": 4784,
       "medianDaysSincePreviousAppearance": 2.0208,
       "p90DaysSincePreviousAppearance": 5,
-      "medianSpanOfL5Days": 12.0208,
-      "medianSpanOfL20Days": 217.0417,
-      "shareL20SpanOver120Days": 0.5073
+      "medianSpanOfL5Days": 12,
+      "medianSpanOfL20Days": 218.2917,
+      "shareL20SpanOver120Days": 0.5353
      }
     },
     "maxAgeDays": null,
     "pairedVsBaseline": {
      "L3": {
-      "meanMaeDifference": 0.0999,
+      "meanMaeDifference": 0.0938,
       "ci95": [
-       0.0178,
-       0.1821
+       0.0145,
+       0.1682
       ],
-      "players": 531,
-      "rows": 4475,
+      "players": 535,
+      "rows": 4784,
       "clusteredBy": "player"
      },
      "L5": {
-      "meanMaeDifference": 0.0237,
+      "meanMaeDifference": 0.0205,
       "ci95": [
-       -0.0368,
-       0.0898
+       -0.0416,
+       0.0755
       ],
-      "players": 531,
-      "rows": 4475,
+      "players": 535,
+      "rows": 4784,
       "clusteredBy": "player"
      },
      "L10": {
-      "meanMaeDifference": -0.0243,
+      "meanMaeDifference": -0.0272,
       "ci95": [
-       -0.0611,
-       0.0125
+       -0.0634,
+       0.0071
       ],
-      "players": 531,
-      "rows": 4475,
+      "players": 535,
+      "rows": 4784,
       "clusteredBy": "player"
      },
      "ALL": {
-      "meanMaeDifference": 0.0982,
+      "meanMaeDifference": 0.1007,
       "ci95": [
-       0.0615,
-       0.1373
+       0.0662,
+       0.1387
       ],
-      "players": 531,
-      "rows": 4475,
+      "players": 535,
+      "rows": 4784,
       "clusteredBy": "player"
      },
      "INCUMBENT_L10_L5": {
-      "meanMaeDifference": -0.0408,
+      "meanMaeDifference": -0.0436,
       "ci95": [
-       -0.0846,
-       0.0038
+       -0.0856,
+       -0.004
       ],
-      "players": 531,
-      "rows": 4475,
+      "players": 535,
+      "rows": 4784,
       "clusteredBy": "player"
      },
      "BLEND25": {
-      "meanMaeDifference": -0.0458,
+      "meanMaeDifference": -0.0466,
       "ci95": [
-       -0.063,
-       -0.0263
+       -0.0652,
+       -0.0302
       ],
-      "players": 531,
-      "rows": 4475,
+      "players": 535,
+      "rows": 4784,
       "clusteredBy": "player"
      },
      "BLEND50": {
-      "meanMaeDifference": -0.059,
+      "meanMaeDifference": -0.0606,
       "ci95": [
-       -0.0935,
-       -0.0217
+       -0.0965,
+       -0.0275
       ],
-      "players": 531,
-      "rows": 4475,
+      "players": 535,
+      "rows": 4784,
       "clusteredBy": "player"
      },
      "BLEND75": {
-      "meanMaeDifference": -0.0378,
+      "meanMaeDifference": -0.0399,
       "ci95": [
-       -0.0884,
-       0.0166
+       -0.0906,
+       0.0062
       ],
-      "players": 531,
-      "rows": 4475,
+      "players": 535,
+      "rows": 4784,
       "clusteredBy": "player"
      }
     },
     "recentVsLongBaseline": {
      "recent": "L5",
      "baseline": "L20",
-     "meanMaeDifference": 0.0237,
+     "meanMaeDifference": 0.0205,
      "ci95": [
-      -0.0368,
-      0.0898
+      -0.0416,
+      0.0755
      ],
-     "players": 531,
-     "rows": 4475,
+     "players": 535,
+     "rows": 4784,
      "clusteredBy": "player"
     },
     "verdict": "selected candidate is not distinguishable from the baseline on the holdout (95% CI includes zero)",
@@ -1256,35 +1256,35 @@
     "note": "prior appearances older than this are ignored; not used for candidate selection of the primary result",
     "summary": {
      "status": "evaluated",
-     "holdoutRows": 3504,
-     "holdoutPlayers": 505,
+     "holdoutRows": 3849,
+     "holdoutPlayers": 508,
      "selected": "BLEND50",
      "L5": {
-      "mae": 2.1342,
-      "rmse": 3.7601,
-      "bias": -0.0329
+      "mae": 2.1552,
+      "rmse": 3.8119,
+      "bias": -0.0177
      },
      "L20": {
-      "mae": 2.0848,
-      "rmse": 3.6696,
-      "bias": -0.0664
+      "mae": 2.112,
+      "rmse": 3.7444,
+      "bias": -0.0448
      },
      "incumbent": {
-      "mae": 2.0694,
-      "rmse": 3.6666,
-      "bias": -0.0367
+      "mae": 2.0951,
+      "rmse": 3.7306,
+      "bias": -0.0195
      },
-     "L5MinusL20Mae": 0.0494,
+     "L5MinusL20Mae": 0.0432,
      "ci95": [
-      -0.0055,
-      0.1081
+      -0.0099,
+      0.092
      ],
      "sampling": {
-      "rows": 3504,
+      "rows": 3849,
       "medianDaysSincePreviousAppearance": 2,
       "p90DaysSincePreviousAppearance": 5,
       "medianSpanOfL5Days": 12,
-      "medianSpanOfL20Days": 46,
+      "medianSpanOfL20Days": 45.0417,
       "shareL20SpanOver120Days": 0
      },
      "verdict": "selected candidate beats the baseline on the untouched holdout (95% player-clustered CI excludes zero)"
@@ -1931,5 +1931,5 @@
    }
   }
  },
- "inputsFingerprint": "4a1cdd80acc5a79009888620055965ff67b69c7736353e2512d09143f02da238"
+ "inputsFingerprint": "1f0a534e9b603d3571e48a2ef337cc3dd982c4b64eaa6129b6e24b3a596b4ab7"
 }

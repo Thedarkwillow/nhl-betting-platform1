@@ -47,7 +47,8 @@ test("the set of workflows that check out the legacy private repository can only
  assert.deepEqual(added,[],"new workflow(s) access the legacy private repository, which AGENTS.md forbids without authorization");
  assert.ok(now.length<=base.workflows.length);
  // Pinned, not endorsed: this count is reported in the roadmap as an open policy conflict for the owner.
- assert.equal(base.workflows.length,219);
+ assert.ok(base.workflows.length<=219,"baseline may only shrink from the original 219");
+ assert.equal(base.workflows.length,now.length,"remove migrated workflows from the baseline so the ratchet tightens");
 });
 test("no workflow submits entries or places wagers",()=>{
  for(const f of files)assert.doesNotMatch(strip(read(f)),/place[-_ ]?(?:bet|wager|entry)|submit[-_ ]?(?:entry|entries|wager)/i,f);

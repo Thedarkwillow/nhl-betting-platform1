@@ -22,5 +22,5 @@ test("post-write read lag (404/503) is retried a bounded number of times, then f
  const archive={read:async k=>k===pageKey(p,0)?bytes:null};
  const mk=lagReads=>{let stored=null,gets=0;return {gets:()=>gets,client:async(url,o)=>{if(url.endsWith(REPO))return Response.json({private:true,visibility:"private",full_name:REPO,default_branch:"main"});if(o.method==="PUT"){stored=bytes;return Response.json({});}if(!stored){gets++;return new Response("{}",{status:404});}gets++;if(gets<=lagReads+1)return new Response("{}",{status:503});return Response.json({encoding:"base64",content:stored.toString("base64")});}};};
  const ok=mk(2),r=await mirror(archive,[p],{token:"fixture",client:ok.client,retryDelayMs:1});a.equal(r.verified,1);
- const bad=mk(99);await a.rejects(mirror(archive,[p],{token:"fixture",client:bad.client,retryDelayMs:1}),/backup_read_failed/);
+ const bad=mk(99);await a.rejects(mirror(archive,[p],{token:"fixture",client:bad.client,retryDelayMs:1}),/backup_read_failed_503/);
 });

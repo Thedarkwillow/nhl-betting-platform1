@@ -6,7 +6,7 @@
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const BASE="morning/nba-official-boxscore/v1";
 const SEASON_GAMES=1230;
-const HEADERS={Accept:"application/json","User-Agent":"Mozilla/5.0 (compatible; research-collector)",Referer:"https://www.nba.com/",Origin:"https://www.nba.com"};
+const HEADERS={Accept:"application/json","User-Agent":"nhl-betting-platform-research/1.0 (+https://github.com/Thedarkwillow/nhl-betting-platform1)"};
 const gameId=(season,n)=>"002"+String(season).slice(2)+String(n).padStart(5,"0");
 const url=id=>"https://cdn.nba.com/static/json/liveData/boxscore/boxscore_"+id+".json";
 const key=id=>BASE+"/"+id+".json";

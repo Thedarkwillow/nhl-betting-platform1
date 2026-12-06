@@ -32,8 +32,8 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: |
           set -o pipefail
-          h=$(TZ=America/Los_Angeles date +%H)
-          if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo '{"status":"protected_morning_window"}' > "$RUNNER_TEMP/dfs-replay-receipt.json"; else
+          h=$(TZ=America/Los_Angeles date +%H%M)
+          if [[ ( "$h" > 0549 && "$h" < 0741 ) || ( "$h" > 0849 && "$h" < 1041 ) ]]; then echo '{"status":"protected_morning_window"}' > "$RUNNER_TEMP/dfs-replay-receipt.json"; else
             node scripts/replay-odds-dfs-identities.cjs | tee "$RUNNER_TEMP/dfs-replay-receipt.json"
           fi
       - uses: actions/upload-artifact@v4

@@ -1,159 +1,150 @@
 {
   "schemaVersion": 1,
   "kind": "public_six_priority_accuracy_platform_evidence_desk_v1",
-  "generatedAt": "2026-12-05T01:14:13.253Z",
-  "lastOfficialSlateDate": "2026-12-03",
-  "lastOfficialGradePublishedAt": "2026-12-04T23:34:02.736Z",
+  "generatedAt": "2026-12-06T00:27:26.905Z",
+  "lastOfficialSlateDate": "2026-12-04",
+  "lastOfficialGradePublishedAt": "2026-12-05T23:02:30.674Z",
   "cumulativeNhlTiers": {
     "Standard": {
-      "decided": 2011,
-      "correct": 1029,
-      "incorrect": 982,
-      "rate": 0.511685728493287,
-      "distinctGames": 178,
+      "decided": 2062,
+      "correct": 1053,
+      "incorrect": 1009,
+      "rate": 0.5106692531522793,
+      "distinctGames": 182,
       "originalCohortHigherOnly": false
     },
     "Goblin": {
-      "decided": 3811,
-      "correct": 2574,
-      "incorrect": 1237,
-      "rate": 0.6754132773550249,
-      "distinctGames": 182,
+      "decided": 3900,
+      "correct": 2632,
+      "incorrect": 1268,
+      "rate": 0.6748717948717948,
+      "distinctGames": 186,
       "originalCohortHigherOnly": true
     },
     "Demon": {
-      "decided": 1147,
-      "correct": 450,
-      "incorrect": 697,
-      "rate": 0.3923278116826504,
-      "distinctGames": 178,
+      "decided": 1165,
+      "correct": 456,
+      "incorrect": 709,
+      "rate": 0.39141630901287555,
+      "distinctGames": 182,
       "originalCohortHigherOnly": true
     }
   },
   "dailyNhl": {
-    "games": 12,
+    "games": 4,
     "all": {
-      "registered": 541,
-      "decided": 531,
-      "correct": 315,
-      "incorrect": 216,
+      "registered": 164,
+      "decided": 158,
+      "correct": 88,
+      "incorrect": 70,
       "push": 0,
-      "pending": 10,
-      "rate": 0.5932203389830508
+      "pending": 6,
+      "rate": 0.5569620253164557
     },
     "tiers": {
       "Standard": {
-        "registered": 157,
-        "decided": 155,
-        "correct": 88,
-        "incorrect": 67,
+        "registered": 53,
+        "decided": 51,
+        "correct": 24,
+        "incorrect": 27,
         "push": 0,
         "pending": 2,
-        "rate": 0.567741935483871
+        "rate": 0.47058823529411764
       },
       "Goblin": {
-        "registered": 304,
-        "decided": 298,
-        "correct": 197,
-        "incorrect": 101,
-        "push": 0,
-        "pending": 6,
-        "rate": 0.6610738255033557
-      },
-      "Demon": {
-        "registered": 80,
-        "decided": 78,
-        "correct": 30,
-        "incorrect": 48,
+        "registered": 91,
+        "decided": 89,
+        "correct": 58,
+        "incorrect": 31,
         "push": 0,
         "pending": 2,
-        "rate": 0.38461538461538464
+        "rate": 0.651685393258427
+      },
+      "Demon": {
+        "registered": 20,
+        "decided": 18,
+        "correct": 6,
+        "incorrect": 12,
+        "push": 0,
+        "pending": 2,
+        "rate": 0.3333333333333333
       }
     },
     "standardMarkets": {
       "assists": {
-        "registered": 14,
-        "decided": 14,
-        "correct": 6,
-        "incorrect": 8,
+        "registered": 8,
+        "decided": 8,
+        "correct": 4,
+        "incorrect": 4,
         "push": 0,
         "pending": 0,
-        "rate": 0.42857142857142855
+        "rate": 0.5
       },
       "blockedShots": {
-        "registered": 32,
-        "decided": 32,
-        "correct": 19,
+        "registered": 1,
+        "decided": 1,
+        "correct": 0,
+        "incorrect": 1,
+        "push": 0,
+        "pending": 0,
+        "rate": 0
+      },
+      "goals": {
+        "registered": 1,
+        "decided": 1,
+        "correct": 1,
+        "incorrect": 0,
+        "push": 0,
+        "pending": 0,
+        "rate": 1
+      },
+      "points": {
+        "registered": 18,
+        "decided": 18,
+        "correct": 5,
         "incorrect": 13,
         "push": 0,
         "pending": 0,
-        "rate": 0.59375
-      },
-      "points": {
-        "registered": 47,
-        "decided": 47,
-        "correct": 25,
-        "incorrect": 22,
-        "push": 0,
-        "pending": 0,
-        "rate": 0.5319148936170213
+        "rate": 0.2777777777777778
       },
       "shotsOnGoal": {
-        "registered": 64,
-        "decided": 62,
-        "correct": 38,
-        "incorrect": 24,
+        "registered": 25,
+        "decided": 23,
+        "correct": 14,
+        "incorrect": 9,
         "push": 0,
         "pending": 2,
-        "rate": 0.6129032258064516
+        "rate": 0.6086956521739131
       }
     },
     "standardSameLineBaseline": {
-      "decided": 155,
-      "model": 0.567741935483871,
-      "alwaysHigher": 0.41935483870967744,
-      "alwaysLower": 0.5806451612903226
+      "decided": 51,
+      "model": 0.47058823529411764,
+      "alwaysHigher": 0.5294117647058824,
+      "alwaysLower": 0.47058823529411764
     },
     "confirmedNoAppearance": null,
     "outstandingAppearanceReconciliation": null,
-    "originalPendingImmutable": 10,
+    "originalPendingImmutable": 6,
     "originalOfficialStatsNotPlatformSettlements": true
   },
   "dailyNfl": {
-    "games": 1,
-    "all": {
-      "registered": 0,
-      "decided": 0,
-      "correct": 0,
-      "incorrect": 0,
-      "push": 0,
-      "pending": 0,
-      "rate": null
-    },
+    "games": 0,
+    "all": null,
     "sameLineBaseline": {
       "model": null,
       "alwaysHigher": null,
       "alwaysLower": null
     },
-    "firstDistinctThreshold": {
-      "registered": 0,
-      "decided": 0,
-      "correct": 0,
-      "incorrect": 0,
-      "push": 0,
-      "pending": 0,
-      "rate": null,
-      "alwaysHigher": null,
-      "alwaysLower": null
-    },
+    "firstDistinctThreshold": null,
     "researchOnly": true
   },
   "newProspectiveTrial": {
     "policyFrom": "2026-11-21T00:00:00Z",
     "reported": true,
-    "nhlDecided": 183,
-    "nhlDistinctGames": 65,
-    "nhlDistinctDates": 9,
+    "nhlDecided": 196,
+    "nhlDistinctGames": 69,
+    "nhlDistinctDates": 10,
     "nflDecided": 392,
     "nflDistinctGames": 23,
     "independentlyBetterThanSimpleStrategies": false,
@@ -161,7 +152,7 @@
     "modelPromoted": false
   },
   "collection": {
-    "pacificDate": "2026-12-04",
+    "pacificDate": "2026-12-05",
     "slots": {
       "06:00": {
         "status": "no_verified_full_capture",

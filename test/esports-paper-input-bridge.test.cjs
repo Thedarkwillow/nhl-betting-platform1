@@ -40,3 +40,9 @@ test("authorized export connection requires genuine no-charge opt-in",async()=>{
  await bridge(s,{clock,env:{...env,ESPORTS_NO_METERED_EXPORT_APPROVED:"1"},date:"2026-11-30",slot:"09",mode:"grade",fetcher});a.equal(calls,0);
  await bridge(s,{clock,env:{...env,ESPORTS_NO_METERED_EXPORT_APPROVED:"1"},date:"2026-11-30",slot:"09",mode:"freeze",fetcher});a.equal(calls,1);
 });
+
+test("esports matchup and player labels alone are not independent binding evidence",()=>{
+ const {bindingReadiness}=require("../scripts/esports-paper-input-bridge.cjs");
+ const x=bindingReadiness({...doc,rows:[{...row,native:{...row.native,player:"Test Player",eventLabel:"Team A vs Team B"}}]},h,[],"2026-11-30T17:40:00Z");
+ a.equal(x.matchupLabelPresent,1);a.equal(x.playerLabelPresent,1);a.equal(x.exactOfferScope,1);a.equal(x.exactOriginalBindingKey,0);a.equal(x.bindingReviewedByClock,0);a.equal(x.labelOnlyNotIdentity,true);
+});

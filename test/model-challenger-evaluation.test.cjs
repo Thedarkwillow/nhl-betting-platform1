@@ -24,7 +24,7 @@ function league(){
 }
 test("evaluation is chronological, leakage-free and never promotes",()=>{
  const {finals,grades}=league();
- const r=m.evaluate(grades,finals,{generatedAt:"2026-12-07T00:00:00Z",minHoldoutRows:100});
+ const r=m.evaluate(grades,finals,{generatedAt:"2026-12-07T00:00:00Z",minHoldoutRows:100,minHoldoutSlates:10});
  a.equal(r.promotionEligible,false);a.equal(r.modelApproved,false);
  a.equal(r.rows.decided,grades.length);a.ok(r.rows.train>0&&r.rows.holdout>0);
  a.ok(r.rows.holdoutFrom>"2026-10-26");
@@ -41,4 +41,10 @@ test("a final published after the freeze clock is never used",()=>{
  const idx=m.indexHistory(finals);
  const c=m.challengers({sport:"NHL",market:"sog",playerId:"p",eventId:"z",line:2.5,asOf:"2026-11-15T00:00:00Z",probability:{higher:.5,lower:.5}},idx);
  a.equal(c.priorGames,0);a.equal(c.distribution,undefined);
+});
+test("two holdout slates never satisfy the gate however large the effect",()=>{
+ const {finals,grades}=league();
+ const few=grades.filter(g=>g.asOf<"2026-10-31");
+ const r=m.evaluate(few,finals,{generatedAt:"2026-12-07T00:00:00Z",minHoldoutRows:10});
+ a.ok(r.holdoutSlates<10);a.equal(r.gateSampleSufficient,false);a.deepEqual(r.holdoutBySport.NHL.supportedOverChampion,[]);
 });

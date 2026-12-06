@@ -138,7 +138,7 @@ function fitShrink(rows,model){
  }
  return best;
 }
-function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300}={}){
+function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300,minHoldoutSlates=10}={}){
  const kept=new Map();
  for(const r of grades){
   if(!r||!["higher","lower"].includes(r.outcome)||typeof r.asOf!=="string"||!(dt(r.asOf)<dt(r.startAt))||!finite(r.line)||r.tier!=="standard")continue;
@@ -169,7 +169,7 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
   return [m,out];
  }));
  const groups=(set,key)=>{const g=new Map();for(const r of set){const k=key(r);(g.get(k)??g.set(k,[]).get(k)).push(r);}return g;};
- const gate=(set,m)=>{const b=pairedBootstrap(set,m);return !!b&&set.length>=minHoldoutRows&&b.ci95[1]<0;};
+ const gate=(set,m)=>{const b=pairedBootstrap(set,m);return !!b&&b.slates>=minHoldoutSlates&&set.length>=minHoldoutRows&&b.ci95[1]<0;};
  const holdoutBySport=Object.fromEntries([...groups(holdout,r=>r.sport)].map(([k,s])=>[k,{rows:s.length,models:report(s,{bootstrap:true}),
   supportedOverChampion:MODELS.filter(m=>!["champion","alwaysHigher","alwaysLower"].includes(m)&&gate(s,m))}]));
  return {kind:KIND,generatedAt,paidRequests:0,modelApproved:false,originalPlatformVerified:false,promotionEligible:false,researchOnly:true,
@@ -178,8 +178,9 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
    distribution:"negative binomial (Poisson when not overdispersed) for means up to 15, normal with continuity correction above",
    matchup:"opponent allowance over prior 120 days, shrunk with 40 pseudo-rows, bounded 0.67 to 1.5",
    workload:"weighted per-unit rate times the last-5 workload average (targets, carries, attempts, minutes or ice time)",
-   gate:"holdout rows at least "+minHoldoutRows+" and slate-clustered bootstrap 95% CI of the Brier difference entirely below zero; meeting it only qualifies prospective shadow testing, never promotion",
+   gate:"holdout rows at least "+minHoldoutRows+", at least "+minHoldoutSlates+" holdout slates, and slate-clustered bootstrap 95% CI of the Brier difference entirely below zero; meeting it only qualifies prospective shadow testing, never promotion",
    alwaysBaselines:"hit rate only; their fixed probabilities are not scored"},
+  holdoutSlates:new Set(holdout.map(r=>r.slate)).size,gateSampleSufficient:new Set(holdout.map(r=>r.slate)).size>=minHoldoutSlates&&holdout.length>=minHoldoutRows,
   rows:{decided:rows.length,train:train.length,holdout:holdout.length,slates:slates.length,holdoutFrom:cut},
   fitted,
   full:report(rows),

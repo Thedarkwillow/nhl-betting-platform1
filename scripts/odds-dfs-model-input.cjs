@@ -56,7 +56,7 @@ function evaluate(doc,sport,events,hist,options={}){
  }
  return {rows,counts,eventMatched:!!event,identityEvidenceAfterCapture:!!event&&(dt(event.observedAt)>at||rows.some(r=>r.identityEvidenceAfterCapture))};
 }
-async function integrate(report,a,{identities=async (at,sport)=>(await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>build(ROOT,at,{sport}).events})).events,prior=(at,sport)=>history(ROOT,at,sport),laterEvents=[],identityCutoff=null}={}){
+async function integrate(report,a,{identities=async (at,sport)=>(await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>build(ROOT,at,{sport}).events})).events,prior=(at,sport)=>history(ROOT,at,sport),laterEvents=[],identityCutoff=null,prospective=null}={}){
  const out={status:"source_research_evaluated",modelApproved:false,prospectiveFreeze:false,rawRowsPublished:0,events:[]};
  // Keep at most one event history and do not load it at all without an independent event match.
  for(const e of report.events??[]){
@@ -74,7 +74,8 @@ async function integrate(report,a,{identities=async (at,sport)=>(await require("
    const contextCounts=await require("./odds-dfs-context-features.cjs").attach(a,{sport:e.sport,date:report.date,observedAt:d.observedAt},r.rows,original?originalEvents:laterEvents,hist);
    const derivative=Buffer.from(JSON.stringify({kind:"restricted_odds_dfs_threshold_research_v1",sourceDigest:e.sha256,asOf:d.observedAt,computedAfterObservation:true,prospectiveFreeze:false,modelApproved:false,rows:r.rows})+"\n"),digest=sha(derivative);
    await immutable(a,root+"-research-"+digest+".json",derivative);
-   out.events.push({sport:e.sport,sourceDigest:e.sha256,derivativeDigest:digest,archiveReadbackVerified:true,sourceRows:d.rows.length,researchRows:r.rows.length,eventMatched:r.eventMatched,identityEvidenceAfterCapture:r.identityEvidenceAfterCapture,contextCounts,excluded:r.counts});
+   const thresholdFreeze=prospective&&e.sport==="NBA"&&original&&report.scheduledCaptureVerified===true&&lane==="odds-dfs-scheduled"?await require("./odds-dfs-prospective-ledger.cjs").retain(a,d,evaluate(d,e.sport,originalEvents,hist).rows,e.sha256,{...prospective,sourceReceipt:p}):null;
+   out.events.push({sport:e.sport,sourceDigest:e.sha256,derivativeDigest:digest,thresholdFreeze,archiveReadbackVerified:true,sourceRows:d.rows.length,researchRows:r.rows.length,eventMatched:r.eventMatched,identityEvidenceAfterCapture:r.identityEvidenceAfterCapture,contextCounts,excluded:r.counts});
   }catch{out.events.push({sport:e.sport,status:"source_or_independent_context_unverified",researchRows:0});}
  }
  out.researchRows=out.events.reduce((n,e)=>n+e.researchRows,0);return out;

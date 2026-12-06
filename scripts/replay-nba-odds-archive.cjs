@@ -56,13 +56,14 @@ async function replaySlot(a,{date,slot,lane="odds-dfs-scheduled",later=async()=>
   providerRequests:0,paidCredits:0,rawRowsPublished:0,prospectiveFreeze:false,modelApproved:false};
 }
 if(require.main===module)(async()=>{
- const a=archiveFrom(process.env),date=process.env.REPLAY_DATE||"2026-12-05",slots=(process.env.REPLAY_SLOTS||"06,09").split(",");
+ const a=archiveFrom(process.env),date=process.env.REPLAY_DATE||"2026-12-05",slots=(process.env.REPLAY_SLOTS||"06,09").split(","),asOf=process.env.REPLAY_AS_OF||"";
+ if(asOf&&(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(asOf)||Date.parse(asOf)>Date.now()))throw Error("invalid_input");
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!slots.every(s=>/^\d\d$/.test(s)))throw Error("invalid_input");
  const {asOfIdentity}=require("./current-independent-identity.cjs"),ROOT=require("./build-current-prop-nfl-rush-context.cjs").ROOT,{build}=require("./build-current-prop-identity-context.cjs");
  const {load}=require("./dfs-research-history.cjs");
  const local=at=>build(ROOT,at,{sport:"NBA"}).events;
  const out=[];
- for(const slot of slots)out.push(await replaySlot(a,{date,slot,later:async at=>(await asOfIdentity(a,at,{local:()=>local(at)})).events.filter(x=>x.sport==="NBA"),
+ for(const slot of slots)out.push(await replaySlot(a,{date,slot,...(asOf?{now:()=>asOf}:{}),later:async at=>(await asOfIdentity(a,at,{local:()=>local(at)})).events.filter(x=>x.sport==="NBA"),
   identityAt:at=>asOfIdentity(a,at,{local:()=>local(at)}),
   prior:(at,sport)=>{try{return load(ROOT,at,sport);}catch{return [];}}}));
  console.log(JSON.stringify({kind:"nba_odds_archive_replay_v1",date,slots:out}));

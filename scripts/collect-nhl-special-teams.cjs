@@ -26,6 +26,20 @@ function reconstruct(pbp,shiftRows){
  const players=[...by.values()].filter(p=>p.side!==0).map(p=>({playerId:p.playerId,...specialTeamsSeconds(p.shifts,r.segments,p.side),total:p.shifts.reduce((n,x)=>n+x.endElapsed-x.startElapsed,0)}));
  return {gameEnd:r.gameEnd,issues:r.issues,situation:agree,players,ppSegmentSeconds:r.segments.filter(g=>g.diffHome!==0).reduce((n,g)=>n+g.end-g.start,0)};
 }
+// Official per-game PP/SH time on ice (seconds) for reconciliation.
+async function officialToi(client,id){
+ const u="https://api.nhle.com/stats/rest/en/skater/timeonice?isAggregate=false&isGame=true&start=0&limit=100&cayenneExp="+encodeURIComponent("gameId="+id);
+ const j=await getJson(client,u);if(!Number.isSafeInteger(j.total)||!Array.isArray(j.data)||j.data.length!==j.total)throw Error("toi_incomplete");
+ return new Map(j.data.map(r=>[r.playerId,{pp:r.ppTimeOnIce,sh:r.shTimeOnIce}]));
+}
+function reconcileOfficial(players,official){
+ let matched=0,exact=0,within2=0,absSum=0,missing=0,bad=0;const diffs=[];
+ for(const p of players){const o=official.get(p.playerId);if(!o){missing++;continue;}
+  if(!Number.isFinite(o.pp)||!Number.isFinite(o.sh)){bad++;continue;}
+  matched++;const d=Math.abs(p.pp-o.pp)+Math.abs(p.pk-o.sh);absSum+=d;if(d===0)exact++;if(d<=2)within2++;diffs.push(d);}
+ diffs.sort((a,b)=>a-b);
+ return {players:players.length,matched,missingOfficial:missing,badOfficial:bad,exact,within2s:within2,meanAbsSeconds:matched?Math.round(absSum/matched*100)/100:null,p95AbsSeconds:diffs.length?diffs[Math.floor(diffs.length*.95)]:null};
+}
 async function probe(client,id){
  const urls={pbp:officialPbpUrl(id),shifts:officialShiftsUrl(id,{limit:5}),
   toiGame:"https://api.nhle.com/stats/rest/en/skater/timeonice?isAggregate=false&isGame=true&limit=3&cayenneExp="+encodeURIComponent("gameId="+id),
@@ -37,16 +51,16 @@ async function run(root,{client=fetch,limit=15,mode="collect",ids}={}){
  const list=ids??gameIds(root,limit);
  if(mode==="probe")return {kind:"nhl_special_teams_probe_v1",game:list[0]??null,endpoints:list[0]?await probe(client,Number(list[0])):{}};
  const games=[],failures={};
- for(const g of list){try{const id=Number(g),pbp=await getJson(client,officialPbpUrl(id)),sh=await shifts(client,id),rec=reconstruct(pbp,sh);games.push({gameId:g,...rec});}
-  catch(e){const k=/^http_\d+$/.test(e.message)?e.message:"collection_failed";failures[k]=(failures[k]??0)+1;}}
- return {kind:"nhl_special_teams_collection_v1",requestedGames:list.length,games,failures,officialTotalsReconciled:false};
+ for(const g of list){try{const id=Number(g),pbp=await getJson(client,officialPbpUrl(id)),sh=await shifts(client,id),rec=reconstruct(pbp,sh);let rc=null;try{rc=reconcileOfficial(rec.players,await officialToi(client,id));}catch(e){rc={error:/^(http_\d+|toi_incomplete)$/.test(e.message)?e.message:"toi_failed"};}games.push({gameId:g,...rec,reconciliation:rc});}
+  catch(e){const k=/^(http_\d+|Invalid NHL shiftchart.*|Incomplete NHL shiftchart pagination|Unverified NHL shiftchart.*|Missing official shiftchart pages)$/.test(e.message)?e.message.slice(0,60):/JSON|Unexpected/.test(e.message)?"parse_error":"collection_failed";failures[k]=(failures[k]??0)+1;}}
+ return {kind:"nhl_special_teams_collection_v1",requestedGames:list.length,games,failures,officialTotalsReconciled:games.some(x=>x.reconciliation&&!x.reconciliation.error)};
 }
 function summarize(res){
  const g=res.games??[],rates=g.map(x=>x.situation.rate).filter(x=>x!==null);
  return {games:g.length,requested:res.requestedGames,failures:res.failures,skaterRows:g.reduce((n,x)=>n+x.players.length,0),
   gamesWithIssues:g.filter(x=>x.issues.length).length,situationAgreementMin:rates.length?Math.min(...rates):null,
   situationAgreementMean:rates.length?Math.round(rates.reduce((a,b)=>a+b,0)/rates.length*1e4)/1e4:null,
-  gamesWithPP:g.filter(x=>x.ppSegmentSeconds>0).length,officialTotalsReconciled:res.officialTotalsReconciled};
+  reconciliation:(()=>{const r=g.map(x=>x.reconciliation).filter(x=>x&&!x.error);const sum=k=>r.reduce((n,x)=>n+x[k],0),m=sum("matched");return {games:r.length,errors:g.filter(x=>x.reconciliation?.error).length,matched:m,missingOfficial:sum("missingOfficial"),exactShare:m?Math.round(sum("exact")/m*1e4)/1e4:null,within2sShare:m?Math.round(sum("within2s")/m*1e4)/1e4:null,meanAbsSeconds:m?Math.round(r.reduce((n,x)=>n+x.meanAbsSeconds*x.matched,0)/m*100)/100:null,worstGameMeanAbs:r.length?Math.max(...r.map(x=>x.meanAbsSeconds??0)):null};})(),gamesWithPP:g.filter(x=>x.ppSegmentSeconds>0).length,officialTotalsReconciled:res.officialTotalsReconciled};
 }
 if(require.main===module){
  const mode=process.argv[2]||"collect",limit=Number(process.argv[3]||15),outFile=process.argv[4];
@@ -54,4 +68,4 @@ if(require.main===module){
   if(outFile){const b=Buffer.from(JSON.stringify(r));fs.writeFileSync(outFile,b);}
   console.log(JSON.stringify({...summarize(r),digest:sha(Buffer.from(JSON.stringify(r)))}));}).catch(()=>{console.error("special-teams collection unavailable");process.exitCode=1;});
 }
-module.exports={run,reconstruct,summarize,gameIds,probe};
+module.exports={run,reconstruct,reconcileOfficial,summarize,gameIds,probe};

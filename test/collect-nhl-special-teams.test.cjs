@@ -1,6 +1,6 @@
 "use strict";
 const {test}=require("node:test"),assert=require("node:assert/strict");
-const {run,reconstruct,summarize}=require("../scripts/collect-nhl-special-teams.cjs");
+const {run,reconstruct,summarize,reconcileOfficial}=require("../scripts/collect-nhl-special-teams.cjs");
 const pbp={homeTeam:{id:1},awayTeam:{id:2},plays:[
  {typeDescKey:"period-start",periodDescriptor:{number:1,periodType:"REG"},timeInPeriod:"00:00"},
  {typeDescKey:"penalty",periodDescriptor:{number:1,periodType:"REG"},timeInPeriod:"05:00",details:{eventOwnerTeamId:2,typeCode:"MIN",duration:2}},
@@ -15,4 +15,9 @@ test("collection reports failures by class and never claims official reconciliat
  const client=async()=>({ok:false,status:503});
  const r=await run("/nonexistent",{client,ids:["2024020001"]});
  assert.deepEqual(r.failures,{http_503:1});assert.equal(r.officialTotalsReconciled,false);assert.equal(summarize(r).games,0);
+});
+test("official reconciliation counts exact, near and missing players",()=>{
+ const o=new Map([[1,{pp:60,sh:0}],[2,{pp:0,sh:31}]]);
+ const r=reconcileOfficial([{playerId:1,pp:60,pk:0},{playerId:2,pp:0,pk:30},{playerId:3,pp:5,pk:0}],o);
+ assert.deepEqual([r.matched,r.exact,r.within2s,r.missingOfficial],[2,1,2,1]);assert.equal(r.meanAbsSeconds,0.5);
 });

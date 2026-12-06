@@ -32,3 +32,15 @@ test("rerunning with identical inputs is an idempotent verified replay; newest f
  const a=fake();await seed(a,[w()]);const x=await run({archive:a,at:AT,games,history:hist()}),y=await run({archive:a,at:AT,games,history:hist()});assert.equal(x.sha256,y.sha256);
  const m=latestWeather([{hash:"h1",rows:[w({issuedAt:"2026-12-06T08:00:00Z",windMinMph:1,windMaxMph:2})]},{hash:"h2",rows:[w()]}]);assert.equal(m.get("2026_14_BUF_NE").packet,"h2");
 });
+test("scheduled mode skips explicitly when the upstream weather receipt is missing or stale; nothing is written",async()=>{
+ const a=fake();let r=await run({archive:a,at:AT,games,history:hist(),requireFresh:true});
+ assert.equal(r.status,"skipped_upstream_weather_receipt_missing");assert.equal(r.written,false);assert.equal([...a.m.keys()].filter(k=>k.includes("upcoming-context")).length,0);
+ await seed(a,[w()]);r=await run({archive:a,at:"2026-12-06T20:00:00.000Z",games,history:hist(),requireFresh:true});
+ assert.equal(r.status,"skipped_upstream_weather_receipt_stale");assert.ok(r.weatherEvidence.ageHours>6);
+});
+test("scheduled mode processes fresh evidence once; an identical rerun is reported, not duplicated",async()=>{
+ const a=fake();await seed(a,[w()]);const x=await run({archive:a,at:AT,games,history:hist(),requireFresh:true});
+ assert.equal(x.status,"upcoming_context_readback_verified");assert.equal(x.weatherEvidence.state,"fresh");
+ const before=[...a.m.keys()].length,y=await run({archive:a,at:"2026-12-06T13:20:00.000Z",games,history:hist(),requireFresh:true});
+ assert.equal(y.status,"already_processed_identical_inputs");assert.equal([...a.m.keys()].length,before);
+});

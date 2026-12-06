@@ -117,7 +117,7 @@ function nativeOfferValid(row,at){
    Array.isArray(v.selections)&&v.selections.length>=1&&v.selections.length<=2&&new Set(v.selections.map(x=>x.id)).size===v.selections.length&&
    new Set(v.selections.map(x=>x.side)).size===v.selections.length&&
    v.selections.every(x=>typeof x.id==="string"&&x.id&&typeof x.payoutMultiplier==="number"&&x.payoutMultiplier>0&&["higher","lower"].includes(x.side))&&
-   row.sides.length===v.selections.length;
+   row.sides.length===v.selections.length&&v.selections.every(x=>Number.isFinite(x.payoutMultiplier)&&row.sides.includes(x.side==="higher"?"Higher":"Lower"));
  return v?.lineType==="balanced"&&(v.expiresAt===null||dt(v.expiresAt)>dt(at))&&
   Array.isArray(v.selections)&&v.selections.length===2&&new Set(v.selections.map(x=>x.id)).size===2&&
   new Set(v.selections.map(x=>x.side)).size===2&&v.selections.every(x=>typeof x.id==="string"&&x.id&&
@@ -209,12 +209,12 @@ async function makeFreeze(a,env,clock=now){
  const results=await Promise.all(scopes.map(async ({sport,platform,targetLane,allTiers})=>{
   const base=freezeKey(date,slot,sport,targetLane);
   try{
-   if(await get(a,base+"/receipt.json"))return {sport,platform,status:"immutable_freeze_already_exists"};
+   if(await get(a,base+"/receipt.json"))return {sport,platform,status:"immutable_freeze_already_exists",lane:targetLane};
    const separate=platform==="Underdog"?await readUnderdogPaper(a,date,slot,clock(),sport,{allTiers}):null;
    if(platform==="Underdog"&&!separate)return {sport,platform,status:"no_scheduled_native_underdog_receipt",sourceRequests:0};
    // Claim this slot before the optional direct network read. Never pull twice on replay.
    if(!archiveOnly&&!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
-   const s=separate??await pullOrRead(a,date,slot,sport,{manual:deployment,clock,archiveOnly,allTiers});
+   const s=separate??await pullOrRead(a,date,slot,sport,{manual:deployment,clock,archiveOnly:archiveOnly||allTiers,allTiers});
    const asOf=clock();
    const identityContext=await require("./current-independent-identity.cjs").asOfIdentity(a,s.obs);
    const identities=identityContext.events;
@@ -298,7 +298,7 @@ async function makeFreeze(a,env,clock=now){
     if(!sameSlot(clock(),date,slot))return {sport,platform,status:"closed_slot",sourceRequests:0};
     if(!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
    }
-   return {sport,platform,source:s.source,sourceRequests:s.requests,identityContext:identityContext.diagnostics,positionStatus,teamMatchupStatus,parityCounts,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
+   return {sport,platform,lane:targetLane,source:s.source,sourceRequests:s.requests,identityContext:identityContext.diagnostics,positionStatus,teamMatchupStatus,parityCounts,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
     ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,platform,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));
@@ -320,7 +320,7 @@ const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 function directionalDiagnostics(rows){
  const groups=new Map();
  for(const row of rows){
-  const tier=typeof row.tier==="string"&&["standard","goblin","demon"].includes(row.tier)?row.tier:"unclassified";
+  const tier=typeof row.tier==="string"&&["standard","goblin","demon","native_variant"].includes(row.tier)?row.tier:"unclassified";
   const c=groups.get(tier)??{rows:0,correct:0,incorrect:0,push:0,void:0,pending:0,noDirection:0};
   c.rows++;
   const p=row.probability,valid=p&&["higher","lower","tie"].every(k=>typeof p[k]==="number"&&Number.isFinite(p[k])&&p[k]>=0&&p[k]<=1)&&Math.abs(p.higher+p.lower+p.tie-1)<1e-9;

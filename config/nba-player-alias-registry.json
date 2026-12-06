@@ -1,0 +1,30 @@
+{
+ "kind": "nba_player_alias_registry_v1",
+ "rule": "An alias maps a source-provider spelling to one stable roster playerId. It never matches by name similarity. It applies only when a verified event roster contains exactly that playerId, and only at captures at or after verifiedAt, or in an explicitly labelled later-identity research pass. Each entry needs at least two independent evidence sources.",
+ "entries": [
+  {
+   "sport": "NBA",
+   "alias": "Paul Reed Jr",
+   "canonicalName": "Paul Reed",
+   "playerId": "1630194",
+   "verifiedAt": "2026-12-06T22:10:00Z",
+   "evidence": [
+    {"source": "nba.com", "url": "https://www.nba.com/player/1630194/bio", "shows": "NBA.com player 1630194 is Paul Reed, Detroit Pistons, born 1999-06-14"},
+    {"source": "realgm.com", "url": "https://basketball.realgm.com/player/Paul-Reed-Jr/Bio/121485", "shows": "Paul Reed, Jr., Detroit Pistons, #7, born 1999-06-14, drafted 2020 round 2 from DePaul"},
+    {"source": "espn.com", "url": "https://www.espn.com/nba/player/bio/_/id/4278562", "shows": "Paul Reed, Detroit Pistons, #7, born 1999-06-14, drafted 2020 round 2 pick 58"}
+   ]
+  },
+  {
+   "sport": "NBA",
+   "alias": "Robert Williams",
+   "canonicalName": "Robert Williams III",
+   "playerId": "1629057",
+   "verifiedAt": "2026-12-06T22:10:00Z",
+   "evidence": [
+    {"source": "nba.com", "url": "https://www.nba.com/player/1629057/bio", "shows": "NBA.com player 1629057 is Robert Williams III, Portland Trail Blazers, born 1997-10-17"},
+    {"source": "espn.com", "url": "https://www.espn.com/nba/player/bio/_/id/4066211", "shows": "Robert Williams III, Portland Trail Blazers, #35, born 1997-10-17, 2018 round 1 pick 27"},
+    {"source": "wikipedia.org", "url": "https://en.wikipedia.org/wiki/Robert_Williams_III", "shows": "Robert Lee Williams III, born 1997-10-17, Portland Trail Blazers, Texas A and M"}
+   ]
+  }
+ ]
+}

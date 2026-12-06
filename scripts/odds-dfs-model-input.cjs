@@ -27,6 +27,7 @@ function evaluate(doc,sport,events,hist,options={}){
  const counts={},rows=[],event=matchEvent(doc,sport,events,options),at=dt(doc.observedAt),skip=k=>counts[k]=(counts[k]??0)+1;
  const index=new Map();if(event)for(const h of withSums(hist.filter(h=>h.sport===sport))){const k=JSON.stringify([h.sport,h.market,String(h.playerId)]);if(!index.has(k))index.set(k,[]);index.get(k).push(h);}
  for(const r of doc.rows){
+  const before=rows.length;let aliasUsed=false;
   const market=mapMarket(sport,r.market,r.book);
   if(!market){skip("market_or_segment_unmapped");counts.unmappedByMarket??={};const k=/^player_[a-z0-9_]{1,90}$/.test(r.market)?r.market:"unknown";counts.unmappedByMarket[k]=(counts.unmappedByMarket[k]??0)+1;continue;}
   if(["fantasyTenths","def_tackle_assists","soloPlusAssists"].includes(market)&&at<dt(RULE_AT)){skip("scoring_rule_not_verified_at_capture");continue;}
@@ -39,6 +40,12 @@ function evaluate(doc,sport,events,hist,options={}){
     new Set(supplement.identityProofs??[]).size>=2&&matchEvent(doc,sport,[supplement],{allowLaterIdentity:true,identityCutoff:options.identityCutoff})===supplement&&
     event.teams.every(t=>supplement.teams.some(x=>x.code===t.code&&x.homeAway===t.homeAway))){
    candidates=supplement.roster.filter(p=>norm(p.name)===norm(r.player));playerEvent=supplement;
+  }
+  if(sport==="NBA"&&!candidates.length){
+   // Explicit evidence-backed alias bound to one stable roster playerId; never a name-similarity match.
+   const hit=require("./nba-player-alias-registry.cjs").lookup(sport,r.player,at,{laterPath:options.allowLaterIdentity===true||!!options.laterEvent});
+   const byId=hit?playerEvent.roster.filter(p=>String(p.playerId)===hit.playerId):[];
+   if(byId.length===1){candidates=byId;aliasUsed=true;}
   }
   const ids=new Set(candidates.map(p=>JSON.stringify([p.playerId,p.team])));
   if(ids.size!==1){skip("independent_player_not_matched");continue;}
@@ -53,6 +60,7 @@ function evaluate(doc,sport,events,hist,options={}){
   const scale=market==="sacksHalfUnits"?2:market==="fantasyTenths"?10:1,statLine=market==="fantasyTenths"?Math.round(r.line*scale):r.line*scale;
   const lineHistory=lineHistoryFeatures(ordered,statLine),weighted=mass(lineHistory.modelLast20,ordered.slice(0,20),statLine);
   rows.push({providerEventId:doc.event.id,nativeEventId:event.eventId,nativePlayerId:p.playerId,team:p.team,opponent,sport,startAt:event.startAt,position:p.position??null,book:r.book,sourceMarket:r.market,market,period:market.endsWith("_q1")?"q1":"full_game",line:r.line,statLine,statScale:scale,side:r.side,indicativePrice:r.price,providerMultiplier:r.multiplier,sourceUpdatedAt:r.sourceUpdatedAt,observedAt:doc.observedAt,identityEvidenceAt:playerEvent.observedAt,identityEvidenceAfterCapture:dt(playerEvent.observedAt)>at,identityProofs:playerEvent.identityProofs??[],model:MODEL,lineHistory,historyContext:historyContext(ordered,statLine,opponent),shadowProbability:weighted,originalOfferId:null,tierVerified:false,modelApproved:false,prospectiveFreeze:false});
+  if(aliasUsed&&rows.length>before){rows[rows.length-1].identityBasis="verified_alias_registry";counts.aliasRecovered=(counts.aliasRecovered??0)+1;}
  }
  return {rows,counts,eventMatched:!!event,identityEvidenceAfterCapture:!!event&&(dt(event.observedAt)>at||rows.some(r=>r.identityEvidenceAfterCapture))};
 }

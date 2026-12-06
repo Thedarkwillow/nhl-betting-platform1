@@ -3,6 +3,11 @@ on:
   pull_request:
     paths: ['scripts/bdl-private-backup.cjs','scripts/bdl-backup-audit.cjs','test/bdl-backup-audit.test.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-private-backup.yml']
   workflow_dispatch:
+    inputs:
+      audit:
+        description: 'Run the full backup audit at the end'
+        type: boolean
+        default: false
   schedule:
     - cron: '31 */2 * * *'
 permissions:
@@ -14,7 +19,7 @@ jobs:
   backup:
     if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && github.run_attempt == 1)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,11 +48,16 @@ jobs:
             exit 1
           else
             # Continue in capped batches until every page is mirrored (or the time budget is spent).
-            for i in 1 2 3 4 5 6; do
+            # Spend the time budget on mirroring; the slow full audit runs once mirroring finishes (or on request).
+            while [ "$SECONDS" -lt 2400 ]; do
               node scripts/bdl-private-backup.cjs | tee "$RUNNER_TEMP/bdl-backup.json" || true
-              grep -q '"capReached":true' "$RUNNER_TEMP/bdl-backup.json" || break
+              grep -q '"capReached":true' "$RUNNER_TEMP/bdl-backup.json" || { DONE=1; break; }
             done
-            node scripts/bdl-backup-audit.cjs | tee "$RUNNER_TEMP/bdl-backup-audit.json" || true
+            if [ "${DONE:-0}" = 1 ] || [ "${{ github.event_name }}" = workflow_dispatch -a "${{ inputs.audit }}" = true ]; then
+              node scripts/bdl-backup-audit.cjs | tee "$RUNNER_TEMP/bdl-backup-audit.json" || true
+            else
+              echo '{"status":"audit_deferred_until_mirror_complete"}' | tee "$RUNNER_TEMP/bdl-backup-audit.json"
+            fi
           fi
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

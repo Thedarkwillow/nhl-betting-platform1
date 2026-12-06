@@ -121,7 +121,9 @@ test("direction diagnostic uses only the immutable probability mass and offered 
 });
 test("workflow admits successful external dispatch archive wakes but not untrusted events or deployment pushes",()=>{
  const yaml=require("node:fs").readFileSync(require("node:path").join(__dirname,"../.github/workflows/morning-paper-calibration.yml"),"utf8");
- a.match(yaml,/head_branch == 'main' && github.event.workflow_run.conclusion == 'success' && \(github.event.workflow_run.event == 'schedule' \|\| github.event.workflow_run.event == 'workflow_dispatch'\)/);
+ a.match(yaml,/head_branch == 'main' && github.event.workflow_run.conclusion == 'success' && \(github.event.workflow_run.event == 'schedule' \|\| github.event.workflow_run.event == 'workflow_dispatch' \|\| \(github.event.workflow_run.event == 'push' && \(github.event.workflow_run.name == 'Independent traditional history coverage and model validation' \|\| github.event.workflow_run.name == 'Public NFL native history and ID evidence'\)\)\)/);
+ // A push-started finals ingestion may only wake read-only intraday grading, never a freeze.
+ a.match(yaml,/PAPER_UPSTREAM_NAME" == 'Independent traditional history coverage and model validation' \|\| "\$PAPER_UPSTREAM_NAME" == 'Public NFL native history and ID evidence' \]\]; then mode=grade-intraday/);
  a.match(yaml,/github.event_name != 'pull_request' && github.event_name != 'push'/);
  a.match(yaml,/cron: '19 14 \* \* \*'/);
  a.match(yaml,/cron: '19 17 \* \* \*'/);
@@ -162,4 +164,11 @@ test("intraday grading resolves a finished same-day event once per half hour, le
  for(const [k,v] of freezeBytes)a.equal(map.get(k),v);
  a.ok([...map.keys()].some(k=>/assessments\/2026-11-29-intraday-1430\.json$/.test(k)));
  a.ok(![...map.keys()].some(k=>k.includes("/fits/")));
+});
+test("grading diagnostics flag frozen event ids outside the official finals namespaces",()=>{
+ const {gradeDiagnostics}=require("../scripts/morning-paper-research.cjs");
+ const rows=[{sport:"NFL",eventId:"2026_13_DET_ATL"},{sport:"NFL",eventId:"401772945"},{sport:"NHL",eventId:"2026020411"},
+  {sport:"NBA",eventId:"0022600321"},{sport:"NBA",eventId:"22600321"},{sport:"NBA",eventId:"401810001"}].map(r=>({...r,market:"x",playerId:"1"}));
+ const g=gradeDiagnostics({rows},[],"2026-12-06T23:00:00Z");
+ a.equal(g.rows,6);a.equal(g.eventIdOutsideFinalsNamespace,2);a.equal(g.noFinalForEvent,6);
 });

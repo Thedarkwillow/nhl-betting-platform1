@@ -104,7 +104,7 @@ export async function lateTick({env,now=new Date(),client=fetch}={}){
 }
 
 // Pre-capture context refreshes (free public sources only) and a post-capture freeze audit. These never fetch props.
-export const CONTEXT_WORKFLOWS=Object.freeze({"independent-current-context-readiness.yml":[4,11,15],"morning-nfl-upcoming-context.yml":[4]});
+export const CONTEXT_WORKFLOWS=Object.freeze({"independent-current-context-readiness.yml":[4,11,15],"morning-nfl-upcoming-context.yml":[4],"nhl-special-teams-collection.yml":[11,15]});
 export const AUDIT_WORKFLOW="workflow-failure-supervisor.yml";
 export const MAX_CONTEXT_ATTEMPTS=3;
 async function runsToday(base,now,headers,client){

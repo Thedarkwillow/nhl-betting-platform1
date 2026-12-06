@@ -22,6 +22,15 @@ function index(a){
  }
  return out;
 }
+const ESPORTS=new Set(["CS2","VALORANT","DOTA2","LOL","COD"]);
+// Research label only: names an offer's two sides as the operator wrote them. It is never identity, never an
+// independent event proof, and never supplies series, map order, mode or roster evidence.
+function matchupLabel(sport,title){
+ if(!ESPORTS.has(sport)||typeof title!=="string")return null;
+ const m=/^\s*(\S.{0,58}?\S)\s+(?:vs\.?|v)\s+(\S.{0,58}?\S)\s*$/i.exec(title)||/^\s*(\S.{0,58}?\S)\s+@\s+(\S.{0,58}?\S)\s*$/.exec(title);
+ if(!m||m[1].toLowerCase()===m[2].toLowerCase())return null;
+ return {sides:[m[1],m[2]],format:/@/.test(title)&&!/\bvs?\.?\b/i.test(title)?"at":"vs",researchLabelOnly:true,independentlyVerified:false};
+}
 function decode(doc,at){
  const g=index(doc?.games),a=index(doc?.appearances),p=index(doc?.players),offers=index(doc?.over_under_lines);
  const grouped={}, skipped={}, selections=new Set();
@@ -55,7 +64,7 @@ function decode(doc,at){
   const scope=originalScope(sport,stat.stat,stat.display_stat);
   const entry={offerId,providerPlayerId:id(player.id),providerEventId:id(game.id),identity,
    scope,
-   native:{sourceMarket:stat.stat,displayMarket:stat.display_stat,player:display||null,eventLabel:usable(game.title)?game.title:null,
+   native:{sourceMarket:stat.stat,displayMarket:stat.display_stat,player:display||null,eventLabel:usable(game.title)?game.title:null,matchup:matchupLabel(sport,game.title),
     startAt,threshold:scalar(row.stat_value),lineType:row.line_type,updatedAt:row.updated_at,expiresAt:row.expires_at??null,
     sides:nativeSides.map(x=>({id:x.id,side:x.choice,payoutMultiplier:scalar(x.payout_multiplier)}))}};
   (grouped[sport]??=[]).push(entry);
@@ -179,4 +188,4 @@ if(require.main===module)(async()=>{
  console.log(JSON.stringify(result));
  if((process.env.GITHUB_EVENT_NAME==="schedule"||externalRequested(process.env))&&!result.scheduledCaptureVerified&&!["scheduled_slot_already_archived","late_schedule_existing_verified_capture"].includes(result.status))process.exitCode=1;
 })().catch(()=>{console.error("Underdog native receipt failed");process.exitCode=1;});
-module.exports={decode,run,readSource};
+module.exports={matchupLabel,decode,run,readSource};

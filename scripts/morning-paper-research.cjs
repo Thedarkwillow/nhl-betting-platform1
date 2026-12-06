@@ -413,13 +413,46 @@ async function settle(a,clock=now,{loadHistory=history}={}){
  await immutable(a,target,bytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));
  return report;
 }
+// Same-day grading of freezes whose events have already finished. Read-only against frozen archives: it never rewrites a freeze,
+// never fits calibration, and writes one immutable assessment per Pacific hour. Unfinished events stay pending.
+const hourOf=t=>String(new Date(dt(t)).toLocaleString("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hour12:false})).slice(0,2).padStart(2,"0");
+async function settleIntraday(a,clock=now,{loadHistory=history}={}){
+ const t=clock(),today=dayClock(dt(t)).date,base=archBase+"/assessments/",target=base+today+"-intraday-"+hourOf(t)+".json";
+ const existing=decode(await get(a,target));
+ if(existing)return existing.report;
+ const latest=loadHistory(ROOT,t);
+ try{latest.push(...(await goaliePaper.readGoalie(a,t,[])).history);}catch{}
+ const saved=new Map(),states=[];
+ const retain=r=>{const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);};
+ const scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>["scheduled","deployment","underdog-scheduled",ALT_PREFIX+"scheduled",ALT_PREFIX+"deployment",ALT_PREFIX+"underdog-scheduled"].map(lane=>({slot,sport,lane}))));
+ const x=await Promise.all(scopes.map(async ({slot,sport,lane})=>{
+  const scope={date:today,slot,sport,lane,platform:lane.endsWith("underdog-scheduled")?"Underdog":"PrizePicks"};
+  try{
+   const f=await readFrozen(a,freezeKey(today,slot,sport,lane));
+   if(f&&(f.date!==today||f.slot!==slot||f.rows.some(r=>r.platform!==scope.platform||r.sport!==sport)))throw Error("invalid_platform_lane");
+   return {scope,f};
+  }catch{return {scope,invalid:true};}
+ }));
+ for(const {scope,f,invalid} of x){
+  if(invalid){states.push({...scope,status:"invalid_archive",frozenRows:null,officialStatResolved:null,outcomes:null,platformSettlementVerified:false});continue;}
+  const rows=f?grade(f,latest,t):[];
+  for(const r of rows)retain(r);
+  states.push(gradeCoverage(scope,rows.map(r=>saved.get(gradeKey(r)))));
+ }
+ const grades=[...saved.values()];
+ const report={status:"paper_intraday_grading_evaluated",date:today,assessment:"intraday",gradedAt:new Date(dt(t)).toISOString(),
+  grades:{rows:grades.length,resolved:grades.filter(r=>r.outcome==="higher"||r.outcome==="lower"||r.outcome==="tie").length,pending:grades.filter(r=>r.outcome==="pending").length},
+  invalidArchives:states.filter(s=>s.status==="invalid_archive").length,calibrationFitted:false,frozenPredictionsModified:false,operatorSettlementVerified:false};
+ await immutable(a,target,bytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));
+ return report;
+}
 if(require.main===module)(async()=>{
  const cmd=process.argv[2],target=process.argv[3];
  const a=archiveFrom(process.env);
- const result=cmd==="freeze"?await makeFreeze(a,process.env):cmd==="grade"?await settle(a):null;
+ const result=cmd==="freeze"?await makeFreeze(a,process.env):cmd==="grade"?await settle(a):cmd==="grade-intraday"?await settleIntraday(a):null;
  if(!result)throw Error("unknown operation");
  const out={kind:"public_morning_paper_calibration_receipt_v1",generatedAt:now(),model:MODEL,
   ...result,paidCredits:0,rawRowsPublished:0,calibrationApproved:false};
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
 })().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
-module.exports={archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};
+module.exports={settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};

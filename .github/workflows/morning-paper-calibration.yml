@@ -13,7 +13,7 @@ on:
       mode:
         description: 'Grade archived forecasts (default) or freeze only in the authorized morning window'
         type: choice
-        options: [grade, freeze]
+        options: [grade, freeze, grade-intraday]
         default: grade
         required: true
   schedule:
@@ -25,6 +25,8 @@ on:
     # Early and midday grading, separate from morning board collection.
     - cron: '50 11 * * *'
     - cron: '50 19 * * *'
+    # Same-day grading of finished events after the evening games (20:10 Pacific, outside the protected morning window).
+    - cron: '10 4 * * *'
 permissions:
   contents: read
 concurrency:
@@ -61,6 +63,7 @@ jobs:
           set -euo pipefail
           mode=freeze
           if [[ "$GITHUB_EVENT_NAME" == schedule && ( "$GITHUB_EVENT_SCHEDULE" == '50 11 * * *' || "$GITHUB_EVENT_SCHEDULE" == '50 19 * * *' ) ]]; then mode=grade; fi
+          if [[ "$GITHUB_EVENT_NAME" == schedule && "$GITHUB_EVENT_SCHEDULE" == '10 4 * * *' ]]; then mode=grade-intraday; fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then mode=freeze; fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then mode="${PAPER_MANUAL_MODE:-grade}"; fi
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then

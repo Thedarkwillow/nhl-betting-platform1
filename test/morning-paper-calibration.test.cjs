@@ -145,3 +145,21 @@ test("alternate tier mode freezes Goblin, Demon and one-sided offers separately,
  a.equal(frame([{...goblin,sides:["Higher","Higher"]},{...goblin,offerId:"x",sides:["Over"]},{...goblin,offerId:"y",sides:[]}],h,alt).rows.length,0);
  a.throws(()=>frame([goblin],h,{...options,tierMode:"mystery"}),/invalid_tier_mode/);
 });
+
+test("intraday grading resolves a finished same-day event once per hour, leaves the freeze untouched, and never fits calibration",async()=>{
+ const {settleIntraday}=require("../scripts/morning-paper-research.cjs");
+ const map=new Map(),archive={putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;},read:async k=>map.get(k)};
+ const f=frame([o],historic(),options);
+ await storeFrame(archive,"morning/paper-cal-v1/2026-11-29/09/NFL/scheduled",f,()=>clock);
+ const freezeBytes=new Map([...map]);
+ const final={...o,value:5,availableAt:"2026-11-29T22:00Z",officialFinal:true};
+ const pending=await settleIntraday(archive,()=>"2026-11-29T20:00:00Z",{loadHistory:()=>[]});
+ a.equal(pending.grades.resolved,0);a.equal(pending.grades.pending,1);a.equal(pending.calibrationFitted,false);
+ const done=await settleIntraday(archive,()=>"2026-11-29T22:30:00Z",{loadHistory:()=>[final]});
+ a.equal(done.grades.resolved,1);a.equal(done.frozenPredictionsModified,false);
+ const again=await settleIntraday(archive,()=>"2026-11-29T22:45:00Z",{loadHistory:()=>[{...final,value:1}]});
+ a.equal(again.grades.resolved,1,"same-hour assessment is immutable and reused");
+ for(const [k,v] of freezeBytes)a.equal(map.get(k),v);
+ a.ok([...map.keys()].some(k=>/assessments\/2026-11-29-intraday-14\.json$/.test(k)));
+ a.ok(![...map.keys()].some(k=>k.includes("/fits/")));
+});

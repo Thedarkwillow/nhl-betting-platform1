@@ -10,7 +10,8 @@ async function run(a,{now=()=>new Date(),lookbackDays=7}={}){
  const t=Date.parse(now().toISOString()),saved=new Map();let docs=0;
  for(let i=0;i<=lookbackDays;i++){
   const d=dayClock(t-i*86400000).date;
-  for(const key of [base+d+".json",base+d+"-recovery.json"]){
+  const intraday=i<=1?Array.from({length:24},(_,h)=>base+d+"-intraday-"+String(h).padStart(2,"0")+".json"):[];
+  for(const key of [base+d+".json",base+d+"-recovery.json",...intraday]){
    const raw=await a.read(key,{missingOk:true});
    if(!raw)continue;
    const doc=JSON.parse(raw.toString());

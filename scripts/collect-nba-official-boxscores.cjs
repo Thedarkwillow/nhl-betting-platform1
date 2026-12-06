@@ -52,5 +52,13 @@ async function run({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=
   }}
  return o;
 }
-if(require.main===module)run({archive:archiveFrom(process.env),maxGames:Math.min(Number(process.argv[2]||60),100)}).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("nba official boxscores unavailable");process.exitCode=1;});
-module.exports={parse,run,gameId,minutes,key};
+async function probe(client=fetch,seasons=[2026,2025,2024,2023],samples=[1,60,150,250,320,360,420,600,900,1200]){
+ const out={};for(const season of seasons){out[season]={};for(const n of samples){const id=gameId(season,n);
+  try{const r=await client(url(id),{redirect:"error",signal:AbortSignal.timeout(15000),headers:{Accept:"application/json"}});
+   let final=null;if(r.ok){try{final=JSON.parse(Buffer.from(await r.arrayBuffer())).game?.gameStatus??null;}catch{final="unparsed";}}
+   out[season][n]=r.ok?"200/status"+final:String(r.status);}catch{out[season][n]="error";}
+  await new Promise(x=>setTimeout(x,700));}}
+ return {kind:"nba_official_boxscore_probe_v1",statuses:out};}
+if(require.main===module&&process.argv[2]==="probe")probe().then(r=>console.log(JSON.stringify(r)));
+else if(require.main===module)run({archive:archiveFrom(process.env),maxGames:Math.min(Number(process.argv[2]||60),100)}).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("nba official boxscores unavailable");process.exitCode=1;});
+module.exports={probe,parse,run,gameId,minutes,key};

@@ -15,6 +15,31 @@ function originalArchives(){
  }
  return out;
 }
+/** Count-only diagnostic: match stages partition each native sportsbook group.
+ * Names, player IDs, lines, prices and conditional model probabilities are excluded.
+ */
+function safeFunnel(f){
+ const stage=["no_event","no_exact_name","no_market","no_same_threshold",
+  "no_preexisting_frame","ambiguous_identity","conditional_match"];
+ const n=x=>Number.isInteger(x)&&x>=0?x:null;
+ if(f?.kind!=="sportsbook_exact_threshold_match_funnel_and_native_price_movement_v1"||
+  f.newPaidRequests!==0||f.modelPromoted!==false||n(f.archives)===null)return null;
+ const bySport={};
+ for(const sport of ["NHL","NFL"]){
+  const r=f.bySport?.[sport]||{};
+  const native=n(r.native||0);
+  const vals=Object.fromEntries(stage.map(k=>[k,n(r[k]||0)]));
+  if(native===null||Object.values(vals).some(v=>v===null)||
+   Object.values(vals).reduce((a,b)=>a+b,0)!==native)return null;
+  bySport[sport]={native,...vals};
+ }
+ const buckets=["within10m","within30m","within2h","within8h","noExactThreshold"];
+ const captureSkewBuckets=Object.fromEntries(buckets.map(k=>[k,n(f.captureSkewBuckets?.[k]||0)]));
+ if(Object.values(captureSkewBuckets).some(v=>v===null))return null;
+ return {kind:"private_sportsbook_match_stage_counts_v1",archives:f.archives,
+  bySport,captureSkewBuckets,sharedPlayerIdVerified:false,
+  authenticatedClosingLine:false,newPaidRequests:0,modelPromoted:false};
+}
 function main(now=new Date().toISOString()){
  const capture=get("outputs/sportsbooks/bounded-live/status-latest.json");
  const {study}=require("../src/bounded-sportsbook-consensus.cjs"),s=study(get("outputs/sportsbooks/bounded-live/latest.json"),{now});
@@ -31,7 +56,10 @@ function main(now=new Date().toISOString()){
  if(archive){
   const frames={NHL:require("./report-nhl-standard-triple-challengers.cjs").originalFrames(),NFL:require("./report-nfl-independent-forward.cjs").frames()};
   const bridge=require("../src/archived-prop-market-benchmark.cjs").compare(archive,frames);
-  report.odds.archiveCoverage=require("../src/archived-sportsbook-coverage.cjs").audit(originalArchives(),frames);
+  const archives=originalArchives();
+  report.odds.archiveCoverage=require("../src/archived-sportsbook-coverage.cjs").audit(archives,frames);
+  // Count-only partition diagnostic; null (never a guessed number) when the partition cannot be verified.
+  report.odds.matchFunnel=safeFunnel(require("../src/sportsbook-match-funnel.cjs").audit(archives,frames));
   report.odds.archivedConditionalMatches=bridge.matchedRows;report.odds.within30Minutes=bridge.within30Minutes;report.odds.bySport=bridge.bySport;report.odds.sharedProviderIdsVerified=false;
   const target=path.join(root,"outputs/health/archived-prop-benchmark-latest.json");fs.writeFileSync(target,JSON.stringify(bridge,null,2)+"\n");
  }
@@ -43,4 +71,4 @@ function main(now=new Date().toISOString()){
  const dst=path.join(root,"outputs/health/source-completion-readiness-latest.json");fs.mkdirSync(path.dirname(dst),{recursive:true});fs.writeFileSync(dst,JSON.stringify(report,null,2)+"\n");return report;
 }
 if(require.main===module)main();
-module.exports={main};
+module.exports={main,safeFunnel};

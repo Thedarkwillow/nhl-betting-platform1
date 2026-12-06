@@ -1,5 +1,6 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
 const {club,matchEvent,normalizeUnderdogEvent}=require("../src/nhl-oddsapi-underdog.cjs");
 const game={id:2026020301,home:"BOS",away:"NYR",startTimeUTC:"2026-11-04T01:00:00Z"};
 const schedule={complete:true,games:[game]};
@@ -41,7 +42,7 @@ test("unmatched official roster, stale source, absent bookmaker fail closed",()=
  assert.equal(normalizeUnderdogEvent(stale,schedule,players,at).rows.length,0);
 });
 
-test("source-code pushes never invoke metered Underdog odds pilot",()=>{
+test("source-code pushes never invoke metered Underdog odds pilot",restrictedGate([".github/workflows/collect-nhl-underdog-pilot.yml"]),()=>{
  const fs=require("node:fs"),path=require("node:path");
  const workflow=fs.readFileSync(path.join(__dirname,"../.github/workflows/collect-nhl-underdog-pilot.yml"),"utf8");
  assert.match(workflow,/if: github\.event_name == 'workflow_dispatch' && env\.ODDS_API_KEY != ''/);

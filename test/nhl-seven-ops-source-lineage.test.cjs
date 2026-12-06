@@ -2,7 +2,8 @@
 const test=require("node:test"),assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path");
 const {buildPublicData}=require("../scripts/export-public-nhl-data.cjs");
-test("public source freshness references latest independently captured board, not the older selected research cohort",()=>{
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
+test("public source freshness references latest independently captured board, not the older selected research cohort",restrictedGate(["outputs/free-source/nhl/latest.json"]),()=>{
  const root=path.resolve(__dirname,"..");
  const independent=JSON.parse(fs.readFileSync(path.join(root,
   "outputs/free-source/nhl/latest.json"),"utf8"));

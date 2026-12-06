@@ -1,5 +1,6 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
 const {recoveryGate}=require("../src/nhl-no-credit-freeze-recovery.cjs");
 const t="2026-11-08T14:12:00Z";
 const board={provider:"prizepicksapi.com",sourceStatus:"fresh",
@@ -20,7 +21,7 @@ test("invalid clock and manipulated future capture fail safely",()=>{
  assert.throws(()=>recoveryGate({now:"invalid",board}),/clock/);
  assert.equal(recoveryGate({now:t,board:{...board,generatedAt:"2026-11-08T15:00:00Z"}}).recover,false);
 });
-test("workflow never grants any paid quote provider credential or reruns collector",()=>{
+test("workflow never grants any paid quote provider credential or reruns collector",restrictedGate([".github/workflows/nhl-no-credit-pregame-freeze-recovery.yml"]),()=>{
  const fs=require("node:fs"),path=require("node:path");
  const yaml=fs.readFileSync(path.join(__dirname,
  "../.github/workflows/nhl-no-credit-pregame-freeze-recovery.yml"),"utf8");

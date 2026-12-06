@@ -1,0 +1,35 @@
+name: Full regression suite
+# Offline, read-only regression gate for the whole repository (npm test). It never uses secrets, never writes to the
+# repository and has no schedule, so it cannot consume provider quota, mutate archives or compete with the
+# 06:00 / 09:00 America/Los_Angeles collection windows. It runs on its own concurrency group, never a capture lock.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: full-regression-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run every test (restricted archives are absent in the public checkout)
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap test/*.cjs 2>&1 | tee regression.tap
+      - name: Enforce zero failures and the pinned skip allowlist
+        if: always()
+        run: |
+          node scripts/check-regression-skips.cjs regression.tap | tee regression-summary.json
+          { echo '### Full regression'; echo '```json'; cat regression-summary.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

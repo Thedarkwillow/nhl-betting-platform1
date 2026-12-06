@@ -99,7 +99,8 @@ test("Reject invented offered directions and started games",()=>{
   sport:"NHL",now:"2026-11-08T18:10:00Z"
  }).sourceStatus,"stale");
 });
-test("Verify ALL original November 8 09:03 source parts remain readable privately",()=>{
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
+test("Verify ALL original November 8 09:03 source parts remain readable privately",restrictedGate(["outputs/manual-board-captures/2026-11-08/20261108T170319Z/manifest.json"]),()=>{
  const dir="outputs/manual-board-captures/2026-11-08/20261108T170319Z";
  const root=path.join(__dirname,"..");
  // Fixture is part of the PRIVATE repository only; no raw exports to public.

@@ -1,5 +1,6 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
 const {verifyFrozenCommit}=require("../src/nhl-frozen-commit-verifier.cjs");
 const {POLICY,selectIndividualProps}=require("../src/nhl-frozen-individual-props.cjs");
 const start="2026-11-05T00:30:00Z",captured="2026-11-04T17:24:00Z";
@@ -38,7 +39,7 @@ test("missing explicit rule or conflicting official matchup cannot produce certi
  assert.equal(verifyFrozenCommit({...options,officialGames:[{...game,away:"FLA"}]}).verified,false);
 });
 
-test("retired one-shot cannot bill; current freeze verifier enforces original Git snapshots",()=>{
+test("retired one-shot cannot bill; current freeze verifier enforces original Git snapshots",restrictedGate([".github/workflows/one-shot-nhl-prospective-freeze-20261103.yml"]),()=>{
  const fs=require("node:fs"),path=require("node:path");
  const retired=fs.readFileSync(path.join(__dirname,
   "../.github/workflows/one-shot-nhl-prospective-freeze-20261103.yml"),"utf8");

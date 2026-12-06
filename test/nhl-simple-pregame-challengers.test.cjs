@@ -1,5 +1,6 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
+const {gate:restrictedGate}=require("./support/restricted-data.cjs");
 const {freezeSimpleBenchmarks,makeForecast,cachedPastSamples}=
  require("../src/nhl-simple-pregame-challengers.cjs");
 const {score,evaluate}=require("../src/nhl-frozen-simple-challenger-grader.cjs");
@@ -117,7 +118,7 @@ test("preflight never requests new paid boards, deduplicates verified freezes an
  assert.equal(recoveryGate({now:at,board:{...board,completePagination:false}}).recover,false);
  assert.equal(recoveryGate({now:at,board:{...board,generatedAt:"2026-11-07T14:02:00Z"}}).recover,false);
 });
-test("github automation cannot use a provider key in the no-credit repair workflow",()=>{
+test("github automation cannot use a provider key in the no-credit repair workflow",restrictedGate([".github/workflows/nhl-no-credit-pregame-freeze-recovery.yml"]),()=>{
  const fs=require("node:fs"),path=require("node:path");
  const wf=fs.readFileSync(path.join(__dirname,"../.github/workflows/nhl-no-credit-pregame-freeze-recovery.yml"),"utf8");
  assert.match(wf,/workflow_run:/);

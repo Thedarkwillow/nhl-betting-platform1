@@ -58,7 +58,7 @@ function metrics(rows,predict){
 }
 function compare(rows,cut=plan.holdoutStarts){
  const seen=new Set();for(const x of rows){const k=[x.gameId,x.playerId,x.market].join("|");if(seen.has(k))throw Error("duplicate evaluation");seen.add(k);}
- const dev=rows.filter(x=>x.date<"2026-01-20"),hold=rows.filter(x=>x.date>=cut&&x.date<=plan.to);
+ const devEnd=cut<"2026-01-20"?cut:"2026-01-20",dev=rows.filter(x=>x.date<devEnd),hold=rows.filter(x=>x.date>=cut&&x.date<=plan.to);
  const candidates=plan.weights.map(w=>({w,development:metrics(dev,x=>(1-w)*x.old+w*x.rec)}));
  const selected=dev.length?candidates.reduce((a,b)=>a.development.brier<=b.development.brier?a:b).w:null;
  const paired=hold.filter(x=>finite(x.marketHigher));
@@ -79,6 +79,17 @@ function tasks(){
  }
  for(const before of contextDates){const file=dir+"/team-context/"+before+".json";if(!exists(file))a.push({kind:"team",name:"All NBA teams",cost:5,path:file,tool:"get_team_stats",q:{season:plan.season,season_type:"regular",before,league:"nba"}});}
  return a.sort((x,y)=>({log:0,identity:1,calibrationHistory:2,history:3,team:4}[x.kind]-{log:0,identity:1,calibrationHistory:2,history:3,team:4}[y.kind]));
+}
+function prioritize(a){
+ // Restored from migration/review/pr-305. Pure and non-mutating; history evidence ranks first.
+ const rank={calibrationHistory:0,history:1,identity:2,log:3,team:4};
+ if(a.some(x=>!Object.hasOwn(rank,x.kind)))throw Error("unknown task type");
+ return [...a].sort((x,y)=>rank[x.kind]-rank[y.kind]);
+}
+function chooseTask(pending,reserved,mode){
+ // The one-time Jokic mode may only ever select that exact player log. A reserved request is never reselected.
+ const first=mode==="jokic_log_20261125";
+ return prioritize(pending).find(t=>!reserved.has(JSON.stringify([t.tool,t.q]))&&(!first||(t.kind==="log"&&t.q.player_id==="3112335")));
 }
 function priorReservationKeys(){
  const p=path.join(root,dir,"reservations"),keys=new Set();if(!fs.existsSync(p))return keys;
@@ -123,4 +134,4 @@ function report(){
 }
 async function main(){const collect=process.argv.includes("--collect-one")?await collectOne():{status:"offline",meteredRequests:0};const out={...report(),collection:collect};console.log(JSON.stringify(out));}
 if(require.main===module)main().catch(e=>{console.error("Cohort stopped: "+String(e.message).split("\n")[0].slice(0,160));process.exitCode=1;});
-module.exports={normalizeIdentity,normalizeLogs,evaluate,compare,report};
+module.exports={normalizeIdentity,normalizeLogs,evaluate,compare,report,prioritize,chooseTask};

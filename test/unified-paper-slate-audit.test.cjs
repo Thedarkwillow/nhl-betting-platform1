@@ -37,3 +37,25 @@ test("identity audit distinguishes absent and unverified original source evidenc
  a.equal(x.length,12);a.equal(x.filter(r=>r.status==="source_or_identity_evidence_unverified").length,2);
  a.equal(x.filter(r=>r.status==="no_verified_native_receipt").length,10);
 });
+
+test("NBA final audit resolves only exact event clock, directed team pair, and unambiguous player; never a freeze",()=>{
+ const {nbaFinalAudit}=require("../scripts/unified-paper-slate-audit.cjs");
+ const identity={startAt:"2026-12-06T03:00:00Z",observedAt:"2026-12-05T14:06:00Z",team:"NY",opponent:"BOS",player:"Test Player"};
+ const offer={identity,market:"points",line:12.5};
+ const player={gameId:22600123,playerId:42,player:"Test Player",team:"NYK",opponent:"BOS",appeared:true,identityVerified:true,officialGameFinalVerified:true,points:15};
+ const doc={kind:"nba_official_web_final_history_v1",source:"nba.com official game box score",sourceUrl:"https://www.nba.com/game/example/box-score",
+ sourceResponseSha256:"a".repeat(64),officialFinalClockVerified:true,gameId:player.gameId,startAt:identity.startAt,capturedAt:"2026-12-06T06:00:00Z",rows:[player]};
+ const at="2026-12-06T16:00:00Z";
+ let a1=nbaFinalAudit([offer,{...offer,line:15},{...offer,identity:{...identity,opponent:"LAL"}},{...offer,identity:{...identity,startAt:"2026-12-06T03:01:00Z"}}],[doc],"2026-12-05",at);
+ a.equal(a1.matched,2);a.equal(a1.unmatched,2);a.equal(a1.higher,1);a.equal(a1.tie,1);a.equal(a1.prospectiveFreeze,false);
+ a1=nbaFinalAudit([offer],[doc,{...doc,rows:[{...player,points:16}]}],"2026-12-05",at);
+ a.equal(a1.ambiguous,1);a.equal(a1.officialStatResolved,0);
+ a.equal(nbaFinalAudit([offer],[{...doc,rows:[{...player,appeared:false}]}],"2026-12-05",at).matched,0);
+ a.equal(nbaFinalAudit([offer],[{...doc,capturedAt:"2026-12-07T06:00:00Z"}],"2026-12-05",at).matched,0);
+});
+test("prior closed-frame summary includes older slates and excludes upcoming games",()=>{
+ const later={...row,eventId:"future",startAt:"2026-12-07T03:00:00Z"};
+ const old={...row,eventId:"old",startAt:"2026-12-04T03:00:00Z",asOf:"2026-12-03T14:20:00Z"};
+ const result=traditionalSummary([row,old,later],null,[],"2026-12-06T16:00:00Z");
+ a.equal(result.registered,2);a.equal(result.scopes.find(s=>s.sport==="NHL"&&s.platform==="PrizePicks").outcomes.pending,2);
+});

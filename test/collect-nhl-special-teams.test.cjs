@@ -37,3 +37,28 @@ test("incomplete shift pagination reports counts-only diagnostics",async()=>{
  const r=await run("/x",{client,ids:["2024020001"]});
  assert.equal(r.diagnostics.length,1);assert.deepEqual([r.diagnostics[0].total,r.diagnostics[0].loaded,r.diagnostics[0].pages],[3,1,2]);
 });
+const {runArchive,gameKey}=require("../scripts/collect-nhl-special-teams.cjs");
+function fakeArchive(){const m=new Map();return {m,read:async(k,o)=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}};}
+const j=o=>({ok:true,arrayBuffer:async()=>Buffer.from(JSON.stringify(o))});
+const fin={...pbp,gameState:"OFF"};
+const sh=id=>({total:1,data:[{id:7,gameId:id,playerId:10,teamId:1,period:1,typeCode:517,startTime:"04:50",endTime:"05:50",duration:"01:00"}]});
+const toi={total:1,data:[{playerId:10,ppTimeOnIce:50,shTimeOnIce:0}]};
+function mkClient(ids){return async u=>{u=String(u);const id=Number((u.match(/(\d{10})/)||[])[1]);
+ if(u.includes("play-by-play"))return ids.has(id)?j(fin):j({...pbp,gameState:"FUT"});
+ if(u.includes("shiftcharts"))return j(sh(id));if(u.includes("timeonice"))return j(toi);return {ok:false,status:404};};}
+test("archive run stores a final game once, never re-requests it, and ends a season frontier after two non-final games",async()=>{
+ const archive=fakeArchive(),ids=new Set([2026020001]);
+ const r=await runArchive({archive,client:mkClient(ids),seasons:[2026],delayMs:0,maxGames:5});
+ assert.equal(r.stored,1);assert.equal(r.notFinal,2);assert.equal(archive.m.size,1);
+ const rec=JSON.parse(archive.m.get(gameKey(2026020001)));assert.equal(rec.reconciliation.exact,1);
+ const again=await runArchive({archive,client:mkClient(ids),seasons:[2026],delayMs:0,maxGames:5});
+ assert.equal(again.stored,0);assert.equal(again.alreadyArchived,1);
+});
+test("archive run does not store games whose shift chart is not yet published, and stops on 429",async()=>{
+ const archive=fakeArchive();
+ const empty=async u=>String(u).includes("play-by-play")?j(fin):String(u).includes("shiftcharts")?j({total:0,data:[]}):{ok:false,status:404};
+ const r=await runArchive({archive,client:empty,seasons:[2026],delayMs:0,maxGames:2,maxRequests:6});
+ assert.equal(r.stored,0);assert.ok(r.shiftsNotPublished>=1);assert.equal(archive.m.size,0);
+ const lim=await runArchive({archive:fakeArchive(),client:async()=>({ok:false,status:429}),seasons:[2026],delayMs:0});
+ assert.equal(lim.stoppedBy,"http_429");assert.equal(lim.requests,1);
+});

@@ -1,7 +1,7 @@
 name: BALLDONTLIE private archive backup
 on:
   pull_request:
-    paths: ['scripts/bdl-private-backup.cjs','scripts/bdl-backup-audit.cjs','test/bdl-backup-audit.test.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-private-backup.yml']
+    paths: ['scripts/bdl-private-backup.cjs','scripts/bdl-private-git-backup.cjs','test/bdl-private-git-backup.test.cjs','scripts/bdl-backup-audit.cjs','test/bdl-backup-audit.test.cjs','test/bdl-private-backup.test.cjs','.github/workflows/bdl-private-backup.yml']
   workflow_dispatch:
     inputs:
       audit:
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/bdl-private-backup.test.cjs test/bdl-backup-audit.test.cjs
+      - run: node --test test/bdl-private-backup.test.cjs test/bdl-private-git-backup.test.cjs test/bdl-backup-audit.test.cjs
       - name: Mirror verified restricted pages
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
@@ -48,11 +48,9 @@ jobs:
             exit 1
           else
             # Continue in capped batches until every page is mirrored (or the time budget is spent).
-            # Spend the time budget on mirroring; the slow full audit runs once mirroring finishes (or on request).
-            while [ "$SECONDS" -lt 2400 ]; do
-              node scripts/bdl-private-backup.cjs | tee "$RUNNER_TEMP/bdl-backup.json" || true
-              grep -q '"capReached":true' "$RUNNER_TEMP/bdl-backup.json" || { DONE=1; break; }
-            done
+            # Batched git transport avoids GitHub per-request content-creation limits; every page is compared with R2 and re-verified on a fresh fetch.
+            node scripts/bdl-private-git-backup.cjs | tee "$RUNNER_TEMP/bdl-backup.json" || true
+            if grep -q '"status":"private_backup_verified"' "$RUNNER_TEMP/bdl-backup.json" && ! grep -q '"capReached":true' "$RUNNER_TEMP/bdl-backup.json"; then DONE=1; fi
             if [ "${DONE:-0}" = 1 ] || [ "${{ github.event_name }}" = workflow_dispatch -a "${{ inputs.audit }}" = true ]; then
               node scripts/bdl-backup-audit.cjs | tee "$RUNNER_TEMP/bdl-backup-audit.json" || true
             else

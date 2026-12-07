@@ -33,3 +33,8 @@ test("run binds, fetches paced histories and writes one immutable object without
  a.ok(m.has(key.replace("esports-partner-offers-v1","esports-bindings-v1")));
  await a.rejects(b.run(arc,"morning/other/x.json"),/invalid_capture_key/);
 });
+test("lobby type counts as tournament evidence only when league id is absent",()=>{
+ const base={start_time:1764000000,duration:2000,kills:5,deaths:2,assists:8,last_hits:100,hero_id:1};
+ const ms=[...Array.from({length:10},(_,i)=>({...base,match_id:i+1,start_time:base.start_time+i*3600,lobby_type:1})),{...base,match_id:99,leagueid:0,lobby_type:1}];
+ a.equal(b.mapHistory(ms,"2026-12-30T00:00:00Z").maps,10);
+});

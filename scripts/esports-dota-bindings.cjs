@@ -28,7 +28,8 @@ function bind(offer,byName){
 // Per-map moments from tournament maps before the capture clock (newest first, at most 30).
 function mapHistory(matches,capturedAt){
  const t=Date.parse(capturedAt);
- const rows=(matches??[]).filter(m=>Number.isSafeInteger(m?.match_id)&&Number.isSafeInteger(m.leagueid)&&m.leagueid>0&&Number.isFinite(m.start_time)&&m.start_time*1000+(m.duration??0)*1000<t
+ const tournament=m=>Number.isSafeInteger(m?.leagueid)?m.leagueid>0:(m?.lobby_type===1||m?.lobby_type===2);
+ const rows=(matches??[]).filter(m=>Number.isSafeInteger(m?.match_id)&&tournament(m)&&Number.isFinite(m.start_time)&&m.start_time*1000+(m.duration??0)*1000<t
   &&Object.values(STATS).every(s=>Number.isSafeInteger(m[s])&&m[s]>=0)).sort((a,b)=>b.start_time-a.start_time).slice(0,30);
  const out={maps:rows.length,lastMapAt:rows[0]?new Date(rows[0].start_time*1000).toISOString():null};
  for(const [k,s] of Object.entries(STATS)){
@@ -64,12 +65,16 @@ async function run(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeou
  let requests=1;const pros=await getJson(client,OD+"/proPlayers",pause);
  if(!Array.isArray(pros))return {status:"pro_players_unavailable",requests};
  const byName=indexPros(pros),bound=new Map(),reasons={},offers=[];
- for(const o of cap.rows){const b=bind(o,byName);reasons[b.reason]=(reasons[b.reason]??0)+1;offers.push({...o,binding:b});if(b.accountId)bound.set(b.accountId,null);}
- let fetched=0;
+ const teamPairs={};
+ for(const o of cap.rows){const b=bind(o,byName);
+  if(b.reason==="name_match_team_mismatch"){const p=(byName.get(norm(o.player))??[])[0];const k=String(o.team)+" -> "+String(p?.team_tag??"")+" / "+String(p?.team_name??"");teamPairs[k]=(teamPairs[k]??0)+1;}reasons[b.reason]=(reasons[b.reason]??0)+1;offers.push({...o,binding:b});if(b.accountId)bound.set(b.accountId,null);}
+ let fetched=0;const diag={rowsReturned:0,withLeagueId:0,leagueIdPositive:0,lobbyTournament:0,allStatsPresent:0};
  for(const id of [...bound.keys()].slice(0,maxPlayers)){
   await pause(1100);requests++;
-  const m=await getJson(client,OD+"/players/"+id+"/matches?limit=60&significant=0&project=kills&project=deaths&project=assists&project=last_hits&project=leagueid&project=start_time&project=duration&project=hero_id",pause);
-  if(Array.isArray(m)){bound.set(id,mapHistory(m,cap.capturedAt));fetched++;}
+  const m=await getJson(client,OD+"/players/"+id+"/matches?limit=60&significant=0&project=kills&project=deaths&project=assists&project=last_hits&project=leagueid&project=start_time&project=duration&project=hero_id&project=lobby_type",pause);
+  if(Array.isArray(m)){bound.set(id,mapHistory(m,cap.capturedAt));fetched++;
+   diag.rowsReturned+=m.length;diag.withLeagueId+=m.filter(x=>Number.isSafeInteger(x?.leagueid)).length;diag.leagueIdPositive+=m.filter(x=>x?.leagueid>0).length;
+   diag.lobbyTournament+=m.filter(x=>x?.lobby_type===1||x?.lobby_type===2).length;diag.allStatsPresent+=m.filter(x=>Object.values(STATS).every(k=>Number.isSafeInteger(x?.[k])&&x[k]>=0)).length;}
  }
  const rows=offers.map(o=>{const h=o.binding.accountId?bound.get(o.binding.accountId):null;
   return {projectionId:o.projectionId,line:o.line,stat:o.stat,maps:o.maps,tier:o.tier,eventStartsAt:o.eventStartsAt,binding:o.binding,history:h??null,
@@ -80,7 +85,7 @@ async function run(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeou
  const digest=await immutable(a,key,Buffer.from(JSON.stringify(doc)+"\n"));
  return {kind:"esports_binding_run_v1",status:"bindings_immutable_readback_verified",title:"DOTA2",requests,offers:rows.length,reasons,
   boundPlayers:bound.size,historiesFetched:fetched,withTenOrMoreMaps:[...bound.values()].filter(h=>h&&h.maps>=10).length,
-  withResearchEstimate:rows.filter(r=>r.researchEstimate).length,objectSha256:digest,paidCredits:0};
+  withResearchEstimate:rows.filter(r=>r.researchEstimate).length,historyDiagnostics:diag,teamLabelMismatches:teamPairs,objectSha256:digest,paidCredits:0};
 }
 if(require.main===module)run(archiveFrom(process.env),process.argv[2]).then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error("Dota binding stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
 module.exports={norm,indexPros,bind,mapHistory,researchEstimate,run};

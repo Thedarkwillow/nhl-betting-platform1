@@ -29,20 +29,21 @@ async function collectSnaps(a){
  return rows;
 }
 function bindSnaps(rows,ix){
- const out=new Map(),reasons={};const bump=k=>reasons[k]=(reasons[k]??0)+1;
+ const out=new Map(),reasons={},unboundGames={};const bump=k=>reasons[k]=(reasons[k]??0)+1;
  for(const r of rows){
   if(!Number.isInteger(r.snaps)||r.snaps<=0||!(r.pct>0)){bump("no_offensive_snaps");continue;}
-  const gid=ix.games.get([r.season,r.week,canonicalTeam("NFL",r.home),canonicalTeam("NFL",r.away)].join("|"));if(!gid){bump("game_unbound");continue;}
+  const gid=ix.games.get([r.season,r.week,canonicalTeam("NFL",r.home),canonicalTeam("NFL",r.away)].join("|"));if(!gid){bump("game_unbound");const k=[r.season,r.week,r.home,r.away].join("|");if(Object.keys(unboundGames).length<12||unboundGames[k])unboundGames[k]=(unboundGames[k]??0)+1;continue;}
   const c=ix.roster.get([r.season,r.week,canonicalTeam("NFL",r.team),norm(r.name)].join("|"));
   if(!c||c.size!==1){bump(c?"player_ambiguous":"player_unbound");continue;}
   const pct=r.pct>1?r.pct/100:r.pct,teamPlays=Math.round(r.snaps/pct);
   if(!(teamPlays>=r.snaps&&teamPlays<=110)){bump("inconsistent_percentage");continue;}
   out.set(gid+"|"+[...c][0],{player:r.snaps,teamPlays,season:r.season,availableAt:r.observedAt});bump("bound");
  }
- return {map:out,reasons};
+ return {map:out,reasons,unboundGames};
 }
 async function run(a,{now=()=>new Date(),root=path.join(__dirname,"..")}={}){
- const at=now().toISOString(),snaps=await collectSnaps(a),{map,reasons}=bindSnaps(snaps,nflverseIndex(root));
+ const at=now().toISOString(),snaps=await collectSnaps(a),ix=nflverseIndex(root),{map,reasons,unboundGames}=bindSnaps(snaps,ix);
+ const sampleIndexKeys=[...ix.games.keys()].filter(k=>k.startsWith("2026|13|")).slice(0,6);
  const {grades,docs}=await readGrades(a,Date.parse(at),45);if(!docs)throw Error("no_settlement_archive");
  const finals=finalsAsOfEachFreeze(root,grades,at,history);let attached=0;
  for(const v of finals){if(v.sport!=="NFL")continue;const s=map.get(v.eventId+"|"+v.playerId);if(s){v.snaps=s;attached++;}}
@@ -51,7 +52,7 @@ async function run(a,{now=()=>new Date(),root=path.join(__dirname,"..")}={}){
   bindingRule:"games: season, week, canonical home and away; players: normalized name, canonical team, season, week against nflverse rosters, unique",archivedSnapRows:snaps.length,bindings:reasons,finalsWithSnaps:attached,evaluation:e};
  const digest=await immutable(a,"morning/nfl-bdl-snap-research-v1/"+at.slice(0,16).replace(/:/g,"")+".json",Buffer.from(JSON.stringify(doc)+"\n"));
  const pick=m=>({n:m?.n,hit:m?.hitRate,brier:m?.brier});
- return {kind:"nfl_bdl_snap_research_run_v1",archivedSnapRows:snaps.length,bindings:reasons,finalsWithSnaps:attached,rows:e.rows,holdoutSlates:e.holdoutSlates,
+ return {kind:"nfl_bdl_snap_research_run_v1",archivedSnapRows:snaps.length,bindings:reasons,unboundGames,sampleIndexKeys,finalsWithSnaps:attached,rows:e.rows,holdoutSlates:e.holdoutSlates,
   withSnapShare:e.coverage.withSnapShareFTN,snapShareAblation:e.ablation?.NFL?.snapShareFTNShrunk??null,
   holdout:Object.fromEntries([["champion","champion"],["coinFlip","coinFlip"],["distributionShrunk","distributionShrunk"],["snapShareBDL","snapShareFTN"],["snapShareBDLShrunk","snapShareFTNShrunk"]].map(([l,k])=>[l,pick(e.holdout[k])])),
   note:"snapShare columns reuse the source-agnostic snap challenger; here every snap is BDL current-season data",objectSha256:digest,promotionEligible:false};

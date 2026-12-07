@@ -4,7 +4,7 @@ const {createHash}=require("node:crypto");
 const {setTimeout:pause}=require("node:timers/promises");
 const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
 const sha=b=>createHash("sha256").update(b).digest("hex"),BASE="morning/bdl-history/v1",seasons=[2026,2025,2024,2023];
-const OWNER_TRIAL_STOP=Date.parse("2026-12-07T08:00:00Z"),DAY=86400000;
+const OWNER_TRIAL_STOP=Date.parse("2026-12-08T03:00:00Z"),DAY=86400000;
 const HOLD=BASE+"/owner-trial-dec2026-hold.json";
 const pacificHour=x=>Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hourCycle:"h23"}).format(x));
 const protectedWindow=x=>{const h=pacificHour(x);return h>=5&&h<=10;};
@@ -154,7 +154,7 @@ async function plan(archive){
  return out.sort((a,b)=>priority[a.kind]-priority[b.kind]);
 }
 function interleaveNba(parts,now){
- // Until the owner trial ends (2026-12-07T08:00Z), the classes the research needs come first (box scores with FGA/FTA/TOV/minutes, then
+ // Until the owner trial ends (2026-12-08T03:00Z), the classes the research needs come first (box scores with FGA/FTA/TOV/minutes, then
  // advanced usage inputs, then shot charts and defense zones alternating); remaining classes follow in fixed order once those are
  // complete (complete partitions cost no requests). Unlisted kinds sort last, never first.
  const fixed=["stats","advanced","lineups"],rot=["shots","defense"],tail=["matchups","shooting","tracking","lineupstats"];
@@ -205,7 +205,8 @@ async function claimBulkWindow(archive,{clock,trigger,runId,upstreamRun=null}){
 async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetch,wait=pause,maxRequests=scheduled?60:8,trigger="local",runId=null,upstreamRun=null}){
  if(clock()+20000>=OWNER_TRIAL_STOP)return {status:"trial_deadline",requests:0};
  if(protectedWindow(clock())||protectedWindow(clock()+20000))return {status:"protected_morning_window",requests:0};
- if(await archive.read(HOLD,{missingOk:true}))return {status:"prior_collection_hold",requests:0};
+ const priorHold=await archive.read(HOLD,{missingOk:true});
+ if(priorHold){let holdReason="unverified_hold_record";try{const h=JSON.parse(priorHold);if(h.kind==="bdl_trial_hold_v1"&&typeof h.status==="string"&&/^(source_http_\d{3}|trial_or_cancellation_unverified|archive_collection_stopped|request_cap|r2_[a-z_]+|archive_[a-z_]+|page_[a-z_]+|cursor_[a-z_]+|duplicate_across_pages|immutable_readback_mismatch|game_scope_mismatch|match_date_scope|map_scope|advanced_scope|season_mismatch|shot_scope|row_id)$/.test(h.status))holdReason=h.status;}catch{}return {status:"prior_collection_hold",holdReason,requests:0};}
  if(scheduled){const p=partition("games",2026),b=await archive.read(pageKey(p,0),{missingOk:true});
   if(!b||decode(p,b,0,null,null).e.rows===0)return {status:"pilot_readback_required",requests:0};
  }

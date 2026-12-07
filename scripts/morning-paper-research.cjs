@@ -418,6 +418,8 @@ async function settle(a,clock=now,{loadHistory=history}={}){
 const hourOf=t=>{const p=new Date(dt(t)).toLocaleString("en-GB",{timeZone:"America/Los_Angeles",hour:"2-digit",minute:"2-digit",hour12:false}).replace(":","");return p.slice(0,2)+(Number(p.slice(2))>=30?"30":"00");};
 // Counts-only reasons a frozen row has no resolvable official final (never exposes identifiers).
 const FINALS_EVENT_ID={NFL:/^\d{4}_\d{2}_[A-Z]{2,3}_[A-Z]{2,3}$/,NHL:/^\d{4}02\d{4}$/,NBA:{test:x=>/^\d{1,10}$/.test(x)&&x.padStart(10,"0").startsWith("002")}};
+// Adds numeric counts, recursing into nested count objects (lanes of one sport are summed).
+function mergeCounts(a,b){for(const [n,v] of Object.entries(b))a[n]=v&&typeof v==="object"?mergeCounts(a[n]&&typeof a[n]==="object"?a[n]:{},v):(a[n]??0)+v;return a;}
 function gradeDiagnostics(f,finals,now){
  const t=dt(now),keys=new Map(),loose=new Map();
  const inEvent=new Set(),seenPlayer=new Set();
@@ -466,7 +468,7 @@ async function settleIntraday(a,clock=now,{loadHistory=history}={}){
  for(const {scope,f,invalid} of x){
   if(invalid){states.push({...scope,status:"invalid_archive",frozenRows:null,officialStatResolved:null,outcomes:null,platformSettlementVerified:false});continue;}
   const rows=f?grade(f,latest,t):[];
-  if(f){const g=gradeDiagnostics(f,latest,t),k=scope.sport;diagnostics[k]??={};for(const [n,v] of Object.entries(g))diagnostics[k][n]=(diagnostics[k][n]??0)+v;}
+  if(f){const g=gradeDiagnostics(f,latest,t),k=scope.sport;diagnostics[k]=mergeCounts(diagnostics[k]??{},g);}
   for(const r of rows)retain(r);
   states.push(gradeCoverage(scope,rows.map(r=>saved.get(gradeKey(r)))));
  }
@@ -486,4 +488,4 @@ if(require.main===module)(async()=>{
   ...result,paidCredits:0,rawRowsPublished:0,calibrationApproved:false};
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
 })().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
-module.exports={gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};
+module.exports={mergeCounts,gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};

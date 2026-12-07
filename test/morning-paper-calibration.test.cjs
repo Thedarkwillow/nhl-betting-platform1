@@ -181,3 +181,8 @@ test("missing player-market rows in a final game are split by cause, never grade
  a.equal(g.eventFinalButNoPlayerMarket,3);a.equal(g.resolvable,0);
  a.deepEqual(g.missingStat,{playerHasOtherStatsInGame:1,playerNoStatsInGameButSeenInOtherGames:1,playerIdNeverSeenInFinals:1,byMarket:{rushing_yards:1,receptions:2}});
 });
+test("lane diagnostics merge nested counts",()=>{
+ const {mergeCounts}=require("../scripts/morning-paper-research.cjs");
+ const x=mergeCounts(mergeCounts({},{rows:2,missingStat:{a:1,byMarket:{r:1}}}),{rows:3,missingStat:{a:2,byMarket:{r:1,s:4}}});
+ a.deepEqual(x,{rows:5,missingStat:{a:3,byMarket:{r:2,s:4}}});
+});

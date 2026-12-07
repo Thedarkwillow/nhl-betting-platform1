@@ -25,11 +25,13 @@ test("owner approval allows only explicit current all-access trial, not paid or 
  a.equal(read([ownerEntry],{}),null);
  a.equal(read([ownerEntry]).ownerTrialWindow,true);
  a.equal(read([ownerEntry]).cancelScheduled,false);
- a.equal(read([ownerEntry]).stopAt,"2026-12-07T08:00:00.000Z");
+ a.equal(read([ownerEntry]).stopAt,"2026-12-07T12:00:00.000Z");
+ a.equal(read([{...ownerEntry,trial_end:"2026-12-09T03:21:00Z"}]).stopAt,"2026-12-08T03:00:00.000Z");
+ a.equal(read([ownerEntry],{ownerTrialWindow:true},()=>Date.parse("2026-12-07T09:00:00Z")).stopAt,"2026-12-07T12:00:00.000Z");
  for(const changes of [{status:"active"},{status:"past_due"},{trial_conversion_status:"converted"},{trial_conversion_status:"payment_pending"},{trial_end:null},{trial_end:"2026-12-02T05:00:00Z"},{cancel_at_period_end:null}])a.equal(read([{...ownerEntry,...changes}]),null);
  a.equal(read([ownerEntry,ownerEntry]),null);
  a.equal(read([ownerEntry,{...ownerEntry,sport:"nba",status:"active"}]),null);
- a.equal(read([ownerEntry],{ownerTrialWindow:true},()=>Date.parse("2026-12-07T08:00:00Z")),null);
+ a.equal(read([ownerEntry],{ownerTrialWindow:true},()=>Date.parse("2026-12-08T03:00:00Z")),null);
  a.equal(read([{...ownerEntry,trial_end:"2026-12-04T00:00:00Z"}]).stopAt,"2026-12-03T00:00:00.000Z");
 });
 test("approved trial stops before dispatch after crossing 24-hour cutoff and never calls after fixed stop",async()=>{
@@ -37,7 +39,7 @@ test("approved trial stops before dispatch after crossing 24-hour cutoff and nev
  const client=async()=>{calls++;return Response.json({data:[{...ownerEntry,trial_end:new Date(start+86400000+30000).toISOString()}]});};
  const r=await collect({key:"fixture",archive:store(),clock:()=>now,wait:async()=>{now+=16000;},client,ownerTrialWindow:true,maxRequests:2});
  a.equal(r.status,"trial_deadline");a.equal(calls,1);
- now=Date.parse("2026-12-07T08:00:00Z");calls=0;
+ now=Date.parse("2026-12-08T03:00:00Z");calls=0;
  const stop=await collect({key:"fixture",archive:store(),clock:()=>now,client,ownerTrialWindow:true,maxRequests:2});
  a.equal(stop.status,"trial_deadline");a.equal(calls,0);
 });
@@ -55,11 +57,11 @@ test("scheduled batch requires real pilot, honors morning and absolute deadline,
  let calls=0;const opts={archive,key:"fixture",clock,wait:async()=>{},client:async()=>{calls++;return new Response("",{status:403});},scheduled:true,maxRequests:2};
  a.equal((await runWindow(opts)).status,"pilot_readback_required");a.equal(calls,0);
  a.equal((await runWindow({...opts,clock:()=>Date.parse("2026-12-02T14:00:00Z")})).status,"protected_morning_window");a.equal(calls,0);
- a.equal((await runWindow({...opts,clock:()=>Date.parse("2026-12-07T08:00:00Z")})).status,"trial_deadline");a.equal(calls,0);
+ a.equal((await runWindow({...opts,clock:()=>Date.parse("2026-12-08T03:00:00Z")})).status,"trial_deadline");a.equal(calls,0);
  a.equal(protectedWindow(Date.parse("2026-12-02T19:00:00Z")),false);
  await collect({archive,key:"fixture",clock,wait:async()=>{},ownerTrialWindow:true,partitions:[p],maxRequests:2,client:async u=>u.pathname.includes("account")?Response.json({data:[ownerEntry]}):Response.json({data:[{id:1,season:2026}],meta:{next_cursor:1}})});
  a.equal((await runWindow(opts)).status,"source_http_403");a.equal(calls,1);
- a.equal((await runWindow(opts)).status,"prior_collection_hold");a.equal(calls,1);
+ const held=await runWindow(opts);a.equal(held.status,"prior_collection_hold");a.equal(held.holdReason,"source_http_403");a.equal(calls,1);
 });
 test("per-request boundary blocks a data request that would cross protected morning",async()=>{
  let now=Date.parse("2026-12-02T12:59:30Z"),calls=0;

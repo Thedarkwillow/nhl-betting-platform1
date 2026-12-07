@@ -26,3 +26,9 @@ test("collects pre-game offers only, immutable with readback, counts-only result
 test("skips the morning capture windows",async()=>{
  const r=await c.collect(fakeArchive(),{now:()=>new Date("2026-12-07T15:00:00Z")});a.equal(r.status,"skipped_protected_morning_window");
 });
+test("a response without included records is parsed, and missing players are counted",()=>{
+ const r=c.parse({data:[{id:"x",type:"projection",attributes:{status:"pre_game",stat_type:"MAPS 1-3 Kills"},relationships:{new_player:{data:{id:"n"}}}}]},"COD");
+ a.equal(r.rows.length,0);a.equal(r.counts.missingPlayer,1);
+ const u=c.parse({data:[{id:"y",type:"projection",attributes:{status:"pre_game",stat_type:"MAPS 1-2 AWP Kills"},relationships:{new_player:{data:{id:"n"}}}}],included:[{type:"new_player",id:"n",attributes:{}}]},"CS2");
+ a.deepEqual(u.counts.unknownLabels,{"MAPS 1-2 AWP Kills":1});
+});

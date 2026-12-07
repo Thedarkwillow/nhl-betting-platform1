@@ -24,10 +24,11 @@ function scope(label){
  return {maps,stat:STAT[m[3].trim().toLowerCase()]??null,statLabel:m[3].trim()};
 }
 function parse(doc,title){
- if(!doc||!Array.isArray(doc.data)||!Array.isArray(doc.included))throw Error("partner_response_shape");
+ if(!doc||!Array.isArray(doc.data))throw Error("partner_response_shape");
+ if(!Array.isArray(doc.included))doc={...doc,included:[]};
  if(doc.meta&&doc.meta.total_pages!==undefined&&doc.meta.total_pages>1)throw Error("partner_pagination");
  const inc=new Map();for(const r of doc.included)if(r?.id&&r?.type)inc.set(r.type+":"+r.id,r.attributes||{});
- const rows=[],counts={projections:doc.data.length,preGame:0,missingPlayer:0,missingGame:0,unknownScope:0,duplicate:0};const seen=new Set();
+ const rows=[],counts={projections:doc.data.length,preGame:0,missingPlayer:0,missingGame:0,unknownScope:0,duplicate:0,unknownLabels:{}};const seen=new Set();
  for(const rec of doc.data){
   const a=rec?.attributes||{},rel=rec?.relationships||{};
   if(rec?.type!=="projection"||!rec.id)continue;
@@ -38,7 +39,7 @@ function parse(doc,title){
   if(!player){counts.missingPlayer++;continue;}
   if(!game)counts.missingGame++;
   const s=scope(a.stat_type??a.stat_display_name);
-  if(!s.maps||!s.stat)counts.unknownScope++;
+  if(!s.maps||!s.stat){counts.unknownScope++;const l=String(a.stat_type??"").slice(0,60);counts.unknownLabels[l]=(counts.unknownLabels[l]??0)+1;}
   const teams=game?.metadata?.game_info?.teams,home=teams?.home?.abbreviation??null,away=teams?.away?.abbreviation??null,team=player.team??null;
   rows.push({projectionId:String(rec.id),providerPlayerId:String(player.ppid??rel.new_player?.data?.id??""),player:player.display_name??player.name??null,
    team,position:player.position??null,opponent:team&&team===home?away:team&&team===away?home:(a.description??null),

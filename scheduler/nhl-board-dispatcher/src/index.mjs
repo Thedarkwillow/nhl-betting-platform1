@@ -104,7 +104,25 @@ export async function lateTick({env,now=new Date(),client=fetch}={}){
 }
 
 // Pre-capture context refreshes (free public sources only) and a post-capture freeze audit. These never fetch props.
-export const CONTEXT_WORKFLOWS=Object.freeze({"independent-current-context-readiness.yml":[4,11,15],"morning-nfl-upcoming-context.yml":[4],"nhl-special-teams-collection.yml":[11,15]});
+// Pacific hours at which each workflow is dispatched once (duplicate-guarded). GitHub cron drops or delays many slots in
+// this repository, so these run from this worker. Capture hours 5, 6, 8 and 9 are reserved for the board captures and
+// hours 7 and 10 for the late-capture and freeze-audit ticks; no entry may use them (tested).
+export const CONTEXT_WORKFLOWS=Object.freeze({
+ "morning-nfl-weather-evidence.yml":[3],
+ "independent-current-context-readiness.yml":[4,11,15],
+ "morning-nfl-upcoming-context.yml":[4],
+ "nhl-special-teams-collection.yml":[11,15],
+ "public-nfl-native-history.yml":[14,17,20,23],
+ "independent-traditional-history-validation.yml":[12,16,20,23],
+ "morning-paper-calibration.yml":[1],
+ "paper-grade-performance.yml":[2,12,17],
+ "model-challenger-evaluation.yml":[2],
+ "partner-esports-collection.yml":[0,3,12,15,18,21]
+});
+// Dispatch inputs and which run events count as "already done this hour" (grading must not be satisfied by other modes).
+export const CONTEXT_INPUTS=Object.freeze({"morning-paper-calibration.yml":{mode:"grade"}});
+export const CONTEXT_COUNTED_EVENTS=Object.freeze({"morning-paper-calibration.yml":["workflow_dispatch","schedule"]});
+export const RESERVED_HOURS=Object.freeze([5,6,7,8,9,10]);
 export const AUDIT_WORKFLOW="workflow-failure-supervisor.yml";
 export const MAX_CONTEXT_ATTEMPTS=3;
 async function runsToday(base,now,headers,client){
@@ -119,9 +137,9 @@ const dispatchHeaders=(env,agent)=>{
  if(typeof token!=="string"||!token.trim())throw Error("dispatch credential unavailable");
  return {Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":API_VERSION,"User-Agent":agent};
 };
-export function chooseContextDispatch(runs,{at,day,hour}){
+export function chooseContextDispatch(runs,{at,day,hour,events=null}){
  const now=new Date(at).getTime();
- const same=runs.filter(x=>{const t=Date.parse(x?.created_at);return Number.isFinite(t)&&t<=now&&pacificClock(t).day===day&&pacificClock(t).hour===hour;});
+ const same=runs.filter(x=>{const t=Date.parse(x?.created_at);return Number.isFinite(t)&&t<=now&&pacificClock(t).day===day&&pacificClock(t).hour===hour&&(!events||events.includes(x?.event));});
  if(same.some(x=>["queued","in_progress","waiting","pending","requested"].includes(x.status)))return {decision:"context_already_running"};
  if(same.some(x=>x.conclusion==="success"))return {decision:"context_already_current"};
  if(same.filter(x=>x.event==="workflow_dispatch").length>=MAX_CONTEXT_ATTEMPTS)return {decision:"context_attempt_limit"};
@@ -132,9 +150,10 @@ export async function contextTick({env,now=new Date(),client=fetch,workflow}={})
  const clock=pacificClock(now);
  if(!CONTEXT_WORKFLOWS[workflow].includes(clock.hour)||clock.minute>54)return {decision:"outside_context_hour",providerRequests:0};
  const headers=dispatchHeaders(env,"public-context-refresh-cron/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+workflow;
- const choice=chooseContextDispatch(await runsToday(base,now,headers,client),{at:now,day:clock.day,hour:clock.hour});
+ const choice=chooseContextDispatch(await runsToday(base,now,headers,client),{at:now,day:clock.day,hour:clock.hour,events:CONTEXT_COUNTED_EVENTS[workflow]??null});
  if(choice.decision!=="dispatch")return {...choice,day:clock.day,providerRequests:0};
- const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main"})});
+ const body=CONTEXT_INPUTS[workflow]?{ref:"main",inputs:CONTEXT_INPUTS[workflow]}:{ref:"main"};
+ const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)});
  if(![200,204].includes(r?.status))throw Error("context dispatch failed HTTP "+Number(r?.status||0));
  return {decision:"context_dispatched",day:clock.day,hour:clock.hour,providerRequests:0,noPlayerDataInWorker:true};
 }
@@ -160,8 +179,9 @@ export default {
     if(late.some(r=>r.status==="rejected"))throw Error("Independent late dispatch failed");
     return;
    }
-   if([4,11,15].includes(clock.hour)){
-    const names=Object.keys(CONTEXT_WORKFLOWS),ctx=await Promise.allSettled(names.map(workflow=>contextTick({env,now,workflow})));
+   const due=Object.keys(CONTEXT_WORKFLOWS).filter(w=>CONTEXT_WORKFLOWS[w].includes(clock.hour));
+   if(due.length){
+    const names=due,ctx=await Promise.allSettled(names.map(workflow=>contextTick({env,now,workflow})));
     ctx.forEach((r,i)=>r.status==="fulfilled"?console.log(JSON.stringify({workflow:names[i],...r.value})):console.error(JSON.stringify({workflow:names[i],decision:"context_dispatch_failed"})));
     if(ctx.some(r=>r.status==="rejected"))throw Error("Independent context dispatch failed");
     return;

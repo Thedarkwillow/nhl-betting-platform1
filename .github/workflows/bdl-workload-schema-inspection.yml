@@ -1,0 +1,31 @@
+name: BDL archived workload schema inspection
+# Read-only: reads verified immutable BDL pages from restricted R2. No provider requests; counts and field names only.
+on:
+  pull_request:
+    paths: ['.github/workflows/bdl-workload-schema-inspection.yml','scripts/inspect-bdl-workload-schema.cjs','test/inspect-bdl-workload-schema.test.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bdl-workload-schema-inspection
+  cancel-in-progress: false
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/inspect-bdl-workload-schema.test.cjs
+      - name: Inspect archived pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/inspect-bdl-workload-schema.cjs

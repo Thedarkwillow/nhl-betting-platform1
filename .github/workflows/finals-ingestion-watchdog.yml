@@ -1,0 +1,37 @@
+name: Finals ingestion watchdog
+on:
+  pull_request:
+    paths: ['.github/workflows/finals-ingestion-watchdog.yml','scripts/finals-ingestion-watchdog.cjs','test/finals-ingestion-watchdog.test.cjs']
+  workflow_dispatch:
+  schedule:
+    # Many evening chances: GitHub may delay or drop any single schedule.
+    - cron: '7,27,47 17-23,0-2 * * *'
+      timezone: America/Los_Angeles
+  workflow_run:
+    workflows: ['Partner esports original offer collection','Paper grade performance summary','Verified morning paper calibration']
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: finals-ingestion-watchdog
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/finals-ingestion-watchdog.test.cjs
+      - name: Dispatch a missed evening finals ingestion once
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/finals-ingestion-watchdog.cjs

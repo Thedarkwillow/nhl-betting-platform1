@@ -6,7 +6,7 @@ test("snaps attach with a 7-day availability lag and feed the experimental chall
  const finals=[],agg={kind:"nfl_participation_snap_aggregate_v1",games:{}};
  for(let g=0;g<10;g++){const startAt=new Date(Date.parse("2025-09-07T17:00:00Z")+g*7*864e5).toISOString(),id="2025_"+String(g+1).padStart(2,"0")+"_A_B";
   finals.push({sport:"NFL",market:"receptions",playerId:"00-0000001",eventId:id,startAt,availableAt:new Date(Date.parse(startAt)+864e5).toISOString(),officialFinal:true,value:4+g%3,team:"KC",opponent:"BUF"});
-  agg.games[id]={teams:{KC:65},players:{"00-0000001":{team:"KC",snaps:50}}};}
+  agg.games[id]={uploadedAt:"2025-09-01T00:00:00Z",teams:{KC:65},players:{"00-0000001":{team:"KC",snaps:50}}};}
  a.equal(attachSnaps(finals,agg),10);a.equal(LAG_DAYS,7);
  a.equal(finals[0].snaps.availableAt,"2025-09-14T17:00:00.000Z");
  const idx=m.indexHistory(finals);
@@ -24,4 +24,11 @@ test("no participation data file is tracked in the repository",()=>{
  const {execSync}=require("node:child_process");
  const tracked=execSync("git ls-files",{encoding:"utf8"}).split("\n").filter(f=>/pbp_participation|participation.*\.csv|snap-aggregate/i.test(f));
  a.deepEqual(tracked,[]);
+});
+test("availability is the later of the verified upload clock and kickoff plus 7 days",()=>{
+ const f=[{sport:"NFL",playerId:"p",eventId:"2025_05_A_B",startAt:"2025-10-05T17:00:00Z"},{sport:"NFL",playerId:"p",eventId:"2025_06_A_B",startAt:"2025-10-12T17:00:00Z"},{sport:"NFL",playerId:"p",eventId:"2025_07_A_B",startAt:"2025-10-19T17:00:00Z"}];
+ const agg={games:{"2025_05_A_B":{uploadedAt:"2026-02-15T00:00:00Z",teams:{KC:60},players:{p:{team:"KC",snaps:40}}},"2025_06_A_B":{uploadedAt:"2025-10-01T00:00:00Z",teams:{KC:60},players:{p:{team:"KC",snaps:40}}},
+  "2025_07_A_B":{teams:{KC:60},players:{p:{team:"KC",snaps:40}}}}};
+ a.equal(attachSnaps(f,agg),2);a.equal(f[0].snaps.availableAt,"2026-02-15T00:00:00.000Z");a.equal(f[1].snaps.availableAt,"2025-10-19T17:00:00.000Z");a.equal(f[2].snaps,undefined);
+ a.equal(f[0].snaps.season,2025);
 });

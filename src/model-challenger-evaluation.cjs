@@ -141,7 +141,8 @@ function challengers(r,idx){
    const recent=sp.slice(0,5),rr=recent.reduce((a,x)=>a+x.value,0)/Math.max(1,recent.reduce((a,x)=>a+x.snaps.player,0));
    const shareW=weightedMoments(recent.map(x=>x.snaps.player/x.snaps.teamPlays),decay(recent.length)).mean,plays=weightedMoments(sp.slice(0,8).map(x=>x.snaps.teamPlays),decay(Math.min(8,sp.length))).mean;
    const mu=shareW*plays*((rr*60+rate*sn)/(60+sn));
-   if(finite(mu)&&mu>=0){out.snapShareFTN=sides(mu,season.var*(mu/Math.max(season.mean,1e-6)||1),r.line);out.snapGames=sp.length;}}}
+   if(finite(mu)&&mu>=0){out.snapShareFTN=sides(mu,season.var*(mu/Math.max(season.mean,1e-6)||1),r.line);out.snapGames=sp.length;
+    const yr=Number(String(r.eventId).slice(0,4));out.snapPriorSeasonOnly=Number.isFinite(yr)&&sp.every(x=>Number.isFinite(x.snaps.season)&&x.snaps.season<yr);}}}
  const share=workloadShare(r,h,idx);
  if(share){out.workloadShare=sides(share.mu,season.var*(share.mu/Math.max(season.mean,1e-6)||1),r.line);out.shareGames=share.games;
   out.workloadShareOpponent=sides(share.mu*o.factor,season.var*(share.mu*o.factor/Math.max(season.mean,1e-6)||1),r.line);}
@@ -299,7 +300,7 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
    const codes={};for(const r of rows)if(r.c.opponentJoin.canonical==="opponent_code_unresolved"){const s=(codes[r.sport]??={});s[r.c.opponentJoin.code]=(s[r.c.opponentJoin.code]??0)+1;}
    acc.unresolvedCodes=codes;return acc;})(),
   coverage:{withDistribution:rows.filter(r=>finite(r.c.distribution)).length,withWorkload:rows.filter(r=>finite(r.c.workloadAdjusted)).length,
-   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,withWorkloadShare:rows.filter(r=>finite(r.c.workloadShare)).length,withSpecialTeams:rows.filter(r=>finite(r.c.specialTeamsExposure)).length,withSnapShareFTN:rows.filter(r=>finite(r.c.snapShareFTN)).length,frozenShadows:Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,rows.filter(r=>finite(r.c[k])).length])),opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
+   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,withWorkloadShare:rows.filter(r=>finite(r.c.workloadShare)).length,withSpecialTeams:rows.filter(r=>finite(r.c.specialTeamsExposure)).length,withSnapShareFTN:rows.filter(r=>finite(r.c.snapShareFTN)).length,withSnapPriorSeasonOnly:rows.filter(r=>finite(r.c.snapShareFTN)&&r.c.snapPriorSeasonOnly===true).length,frozenShadows:Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,rows.filter(r=>finite(r.c[k])).length])),opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
 }
 function validatePublic(x,at){
  const t=Date.parse(x?.generatedAt);

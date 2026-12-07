@@ -18,9 +18,14 @@ function aggregate(text,games={}){
  return {games,plays};
 }
 if(require.main===module){
- const [out,...files]=process.argv.slice(2);let games={},plays=0,read=[];
- for(const f of files){if(!fs.existsSync(f))continue;const r=aggregate(fs.readFileSync(f,"utf8"),games);games=r.games;plays+=r.plays;read.push(f.split("/").pop());}
- fs.writeFileSync(out,JSON.stringify({kind:"nfl_participation_snap_aggregate_v1",attribution:ATTRIBUTION,files:read,plays,games}));
- console.log(JSON.stringify({files:read,plays,games:Object.keys(games).length}));
+ const [out,metaPath,...files]=process.argv.slice(2);let games={},plays=0,read=[];
+ // Release metadata (GitHub release asset updated_at): the verified upload clock of the exact file version downloaded.
+ const meta=JSON.parse(fs.readFileSync(metaPath,"utf8")),uploaded={};
+ for(const f of files){if(!fs.existsSync(f))continue;const name=f.split("/").pop(),at=meta[name];
+  if(!at||!Number.isFinite(Date.parse(at)))throw Error("missing_release_clock_"+name);
+  const before=new Set(Object.keys(games));const r=aggregate(fs.readFileSync(f,"utf8"),games);games=r.games;plays+=r.plays;read.push(name);uploaded[name]=at;
+  for(const g of Object.keys(games))if(!before.has(g))games[g].uploadedAt=at;}
+ fs.writeFileSync(out,JSON.stringify({kind:"nfl_participation_snap_aggregate_v1",attribution:ATTRIBUTION,files:read,uploaded,plays,games}));
+ console.log(JSON.stringify({files:read,uploaded,plays,games:Object.keys(games).length}));
 }
 module.exports={aggregate,splitCsv,ATTRIBUTION};

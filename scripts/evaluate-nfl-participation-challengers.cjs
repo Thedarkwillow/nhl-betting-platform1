@@ -14,7 +14,9 @@ function attachSnaps(finals,agg){
  let attached=0;
  for(const v of finals){if(v.sport!=="NFL")continue;const g=agg.games?.[v.eventId],p=g?.players?.[v.playerId];
   if(!p)continue;const teamPlays=g.teams?.[p.team];if(!(teamPlays>0))continue;
-  v.snaps={player:p.snaps,teamPlays,availableAt:new Date(Date.parse(v.startAt)+LAG_DAYS*86400000).toISOString()};attached++;}
+  // Available no earlier than the verified upload of the file version used, and never before kickoff + 7 days.
+  const lag=Date.parse(v.startAt)+LAG_DAYS*86400000,up=Date.parse(g.uploadedAt);if(!Number.isFinite(up))continue;
+  v.snaps={player:p.snaps,teamPlays,season:Number(String(v.eventId).slice(0,4)),availableAt:new Date(Math.max(lag,up)).toISOString()};attached++;}
  return attached;
 }
 async function run(a,aggPath,{now=()=>new Date(),root=path.join(__dirname,"..")}={}){
@@ -25,11 +27,11 @@ async function run(a,aggPath,{now=()=>new Date(),root=path.join(__dirname,"..")}
  const finals=finalsAsOfEachFreeze(root,grades,at,history),attached=attachSnaps(finals,agg);
  const e=evaluate(grades.filter(g=>g?.sport==="NFL"),finals,{generatedAt:at});
  const doc={kind:"restricted_nfl_participation_research_v1",generatedAt:at,attribution:ATTRIBUTION,licence:"CC BY-SA 4.0 (FTN participation); CC BY 4.0 (nflverse stats)",
-  participationFiles:agg.files,availabilityLagDays:LAG_DAYS,finalsWithSnaps:attached,publication:"restricted; aggregate metrics may be reported, no rows",evaluation:e};
+  participationFiles:agg.files,participationUploadedAt:agg.uploaded,availabilityRule:"max(verified release upload clock of the file version used, kickoff + 7 days)",finalsWithSnaps:attached,publication:"restricted; aggregate metrics may be reported, no rows",evaluation:e};
  const key="morning/nfl-participation-research-v1/"+at.slice(0,16).replace(/[:]/g,"")+".json";
  const digest=await immutable(a,key,Buffer.from(JSON.stringify(doc)+"\n"));
  const pick=m=>({n:m?.n,hit:m?.hitRate,brier:m?.brier,vsChampion:m?.vsChampion?{d:m.vsChampion.brierDifference,ci:m.vsChampion.ci95,slates:m.vsChampion.slates}:undefined});
- return {kind:"nfl_participation_research_run_v1",participationFiles:agg.files,finalsWithSnaps:attached,rows:e.rows,holdoutSlates:e.holdoutSlates,
+ return {kind:"nfl_participation_research_run_v1",participationFiles:agg.files,participationUploadedAt:agg.uploaded,finalsWithSnaps:attached,rows:e.rows,holdoutSlates:e.holdoutSlates,
   withSnapShareFTN:e.coverage.withSnapShareFTN,ablation:e.ablation?.NFL?.snapShareFTNShrunk??null,
   holdout:Object.fromEntries(["champion","coinFlip","distributionShrunk","workloadShareShrunk","snapShareFTN","snapShareFTNShrunk"].map(k=>[k,pick(e.holdout[k])])),
   objectSha256:digest,attribution:ATTRIBUTION,promotionEligible:false};

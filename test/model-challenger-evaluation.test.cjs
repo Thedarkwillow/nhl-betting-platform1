@@ -81,3 +81,21 @@ test("NFL workload share uses team opportunity totals available before the freez
  a.ok(c.shareGames>=5);a.ok(c.workloadShare>0.5); // share 0.4 x volume 20 x 8 yards = 64 > 60.5
  const early=m.challengers({...r,asOf:"2026-09-20T17:00:00Z"},idx);a.equal(early.workloadShare,undefined);
 });
+test("feature selection is fitted on training rows and reported with an ablation",()=>{
+ const {finals,grades}=league();
+ const r=m.evaluate(grades,finals,{generatedAt:"2026-12-07T00:00:00Z"});
+ a.ok(r.selection.NHL.sport.model);a.ok(Number.isFinite(r.selection.NHL.sport.brier));
+ a.equal(r.holdout.selectedPerMarket.n,r.rows.holdout);a.ok(r.holdout.coinFlip.brier===0.25);
+ a.ok("matchupAdjustedShrunk" in r.ablation.NHL);
+ // Changing only holdout outcomes cannot change the selection.
+ const flipped=grades.map(g=>g.asOf>=r.rows.holdoutFrom?{...g,outcome:g.outcome==="higher"?"lower":"higher"}:g);
+ const r2=m.evaluate(flipped,finals,{generatedAt:"2026-12-07T00:00:00Z"});
+ a.deepEqual(r2.selection,r.selection);
+});
+test("frozen pregame shadow probabilities are scored when present",()=>{
+ const {finals,grades}=league();
+ const g=grades.map((x,i)=>i%2?{...x,teamMatchupShadow:{probability:{higher:x.outcome==="higher"?0.6:0.4,lower:x.outcome==="higher"?0.4:0.6}}}:x);
+ const r=m.evaluate(g,finals,{generatedAt:"2026-12-07T00:00:00Z"});
+ a.equal(r.coverage.frozenShadows.teamMatchupShadow,Math.floor(grades.length/2));
+ a.ok(r.holdout.teamMatchupShadow.n>0&&r.holdout.teamMatchupShadow.brier<0.25);
+});

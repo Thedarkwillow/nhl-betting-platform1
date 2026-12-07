@@ -169,7 +169,13 @@ function pairedBootstrap(rows,model,seed=20261206,reps=1000){
  draws.sort((a,b)=>a-b);
  return {slates:slates.length,rows:n,brierDifference:point,ci95:[draws[Math.floor(0.025*reps)],draws[Math.floor(0.975*reps)]]};
 }
-const MODELS=["champion","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","workloadShare","workloadShareOpponent","championShrunk","distributionShrunk","championSampleShrunk","championMarketCalibrated","championBiasCorrected"];
+// Pregame shadow probabilities frozen with each forecast by production context models (prospective evidence).
+const FROZEN_SHADOWS=["positionShadow","teamMatchupShadow","weatherShadow","rushEfficiencyShadow","shotZoneShadow"];
+const MODELS=["champion","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","workloadShare","workloadShareOpponent","championShrunk","distributionShrunk","championSampleShrunk","championMarketCalibrated","championBiasCorrected","championDirectional","coinFlip","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","selectedPerMarket",...FROZEN_SHADOWS,...FROZEN_SHADOWS.map(x=>x+"Shrunk")];
+// Feature challengers that get a training-fitted shrunk variant, so a feature is never judged by raw overconfidence alone.
+const SHRINK_BASES=[...FROZEN_SHADOWS,"recentForm","matchupAdjusted","workloadAdjusted","workloadShare","workloadShareOpponent","historicalFrequency"];
+// Candidates for per-market selection (chosen on training rows only).
+const SELECTABLE=[...FROZEN_SHADOWS.map(x=>x+"Shrunk"),"coinFlip","championShrunk","distributionShrunk","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","championDirectional"];
 function fitShrink(rows,model){
  let best={lambda:1,brier:Infinity};
  for(let l=0;l<=1.0001;l+=0.05){
@@ -186,7 +192,7 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
  }
  const idx=indexHistory(finals);
  const rows=[...kept.values()].map(r=>({sport:r.sport,market:r.market,platform:r.platform,slate:slateOf(r.asOf),t:dt(r.asOf),y:r.outcome==="higher"?1:0,
-  c:{...challengers(r,idx),alwaysHigher:0.75,alwaysLower:0.25}})).filter(r=>finite(r.c.champion)).sort((a,b)=>a.t-b.t);
+  c:{...challengers(r,idx),...Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,normHigher(r[k]?.probability)]).filter(([,v])=>finite(v))),alwaysHigher:0.75,alwaysLower:0.25}})).filter(r=>finite(r.c.champion)).sort((a,b)=>a.t-b.t);
  const slates=[...new Set(rows.map(r=>r.slate))].sort();
  const cut=slates[Math.max(1,Math.floor(slates.length*(1-holdoutShare)))]??null;
  const train=rows.filter(r=>cut!==null&&r.slate<cut),holdout=rows.filter(r=>cut!==null&&r.slate>=cut);
@@ -212,14 +218,40 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
   for(let b=-1;b<=1.0001;b+=0.05){let e=0,n=0;for(const r of tr){e+=(clamp(sig(logit(r.c.champion)+b))-r.y)**2;n++;}if(n&&e/n<bb.brier-1e-12)bb={b:Math.round(b*100)/100,brier:e/n,n};}
   fitted[sport].bias=bb;
  }
+ for(const sport of Object.keys(fitted)){
+  const tr=train.filter(r=>r.sport===sport);
+  for(const b of SHRINK_BASES)fitted[sport][b]=fitShrink(tr,b);
+  // Separate shrink for rows where the champion leans Higher and where it leans Lower.
+  fitted[sport].directional={higher:fitShrink(tr.filter(r=>r.c.champion>=0.5),"champion"),lower:fitShrink(tr.filter(r=>r.c.champion<0.5),"champion")};
+ }
  for(const r of rows){
   const f=fitted[r.sport];
+  r.c.coinFlip=0.5;
+  for(const b of SHRINK_BASES)if(finite(r.c[b]))r.c[b+"Shrunk"]=0.5+f[b].lambda*(r.c[b]-0.5);
+  const dl=(r.c.champion>=0.5?f.directional.higher:f.directional.lower).lambda;r.c.championDirectional=0.5+(Number.isFinite(dl)?dl:1)*(r.c.champion-0.5);
   r.c.championSampleShrunk=0.5+(r.c.priorGames/(r.c.priorGames+f.sampleSizeK.k))*(r.c.champion-0.5);
   r.c.championMarketCalibrated=0.5+(f.market[r.market]?.lambda??f.champion.lambda)*(r.c.champion-0.5);
   r.c.championBiasCorrected=sig(logit(r.c.champion)+f.bias.b);
   r.c.championShrunk=0.5+f.champion.lambda*(r.c.champion-0.5);
   if(finite(r.c.distribution))r.c.distributionShrunk=0.5+f.distribution.lambda*(r.c.distribution-0.5);
  }
+ // Per-market feature selection on training rows: lowest training Brier among SELECTABLE with full coverage,
+ // falling back to the sport-level choice when a market has fewer than 30 training rows. Holdout never informs the choice.
+ const pickBest=set=>{let best={model:"coinFlip",brier:Infinity,n:0};
+  for(const m of SELECTABLE){const v=set.filter(r=>finite(r.c[m]));if(v.length!==set.length||!v.length)continue;
+   const b=v.reduce((s,r)=>s+(clamp(r.c[m])-r.y)**2,0)/v.length;if(b<best.brier-1e-12)best={model:m,brier:b,n:v.length};}
+  return best;};
+ const selection={};
+ for(const sport of Object.keys(fitted)){
+  const tr=train.filter(r=>r.sport===sport);selection[sport]={sport:pickBest(tr),markets:{}};
+  for(const m of new Set(tr.map(r=>r.market))){const mt=tr.filter(r=>r.market===m);if(mt.length>=30)selection[sport].markets[m]=pickBest(mt);}
+ }
+ for(const r of rows){const sel=selection[r.sport]?.markets[r.market]??selection[r.sport]?.sport;r.c.selectedPerMarket=finite(r.c[sel?.model])?r.c[sel.model]:0.5;}
+ // Ablation: holdout Brier change from adding each feature to the shrunk distribution base (negative means the feature helped).
+ const brierOf=(set,m)=>{const v=set.filter(r=>finite(r.c[m])&&finite(r.c.distributionShrunk));return v.length?{n:v.length,delta:v.reduce((s,r)=>s+(clamp(r.c[m])-r.y)**2-(clamp(r.c.distributionShrunk)-r.y)**2,0)/v.length}:null;};
+ const ablation={};
+ for(const sport of Object.keys(fitted)){const h=holdout.filter(r=>r.sport===sport);
+  ablation[sport]=Object.fromEntries(["recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk",...FROZEN_SHADOWS.map(x=>x+"Shrunk")].map(m=>[m,brierOf(h,m)]));}
  const report=(set,{bootstrap=false}={})=>Object.fromEntries(MODELS.map(m=>{
   const pairs=set.filter(r=>finite(r.c[m])).map(r=>({p:r.c[m],y:r.y}));
   const out=metrics(pairs);
@@ -245,13 +277,14 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
   full:report(rows),
   holdout:report(holdout,{bootstrap:true}),
   holdoutBySport,
+  selection,ablation,
   holdoutByMarket:Object.fromEntries([...groups(holdout,r=>r.sport+"|"+r.market)].filter(([,s])=>s.length>=30).map(([k,s])=>[k,{rows:s.length,models:report(s)}])),
   opponentJoin:(()=>{const acc={};for(const mode of ["raw","canonical"]){const by={};for(const r of rows){const s=(by[r.sport]??={});const k=r.c.opponentJoin[mode];s[k]=(s[k]??0)+1;}
     acc[mode]={total:rows.filter(r=>r.c.opponentJoin[mode]==="matched").length,bySportReason:by};}
    const codes={};for(const r of rows)if(r.c.opponentJoin.canonical==="opponent_code_unresolved"){const s=(codes[r.sport]??={});s[r.c.opponentJoin.code]=(s[r.c.opponentJoin.code]??0)+1;}
    acc.unresolvedCodes=codes;return acc;})(),
   coverage:{withDistribution:rows.filter(r=>finite(r.c.distribution)).length,withWorkload:rows.filter(r=>finite(r.c.workloadAdjusted)).length,
-   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,withWorkloadShare:rows.filter(r=>finite(r.c.workloadShare)).length,opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
+   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,withWorkloadShare:rows.filter(r=>finite(r.c.workloadShare)).length,frozenShadows:Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,rows.filter(r=>finite(r.c[k])).length])),opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
 }
 function validatePublic(x,at){
  const t=Date.parse(x?.generatedAt);

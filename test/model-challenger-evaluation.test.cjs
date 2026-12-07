@@ -71,3 +71,13 @@ test("finals keep their earliest availability across snapshots and conflicting v
  const f=finalsAsOfEachFreeze(".",[{asOf:"2026-11-29T17:00:00Z"}],"2026-12-07T00:00:00Z",(r,c)=>snap(c));
  a.equal(f.length,1);a.equal(f[0].availableAt,"2026-11-21T10:00:00Z");a.equal(f.snapshots,2);a.equal(f.conflictsDropped,1);
 });
+test("NFL workload share uses team opportunity totals available before the freeze only",()=>{
+ const finals=[];
+ for(let g=0;g<12;g++){const startAt=new Date(Date.parse("2026-09-07T17:00:00Z")+g*7*864e5).toISOString(),availableAt=new Date(Date.parse(startAt)+864e5).toISOString();
+  for(const [pid,tg] of [["a",8],["b",4],["c",8]])finals.push({sport:"NFL",market:"receiving_yards",playerId:pid,eventId:"g"+g,team:"LA",opponent:"SF",startAt,availableAt,officialFinal:true,value:tg*8,workload:{unit:"targets",value:tg}});}
+ const idx=m.indexHistory(finals);
+ const r={sport:"NFL",market:"receiving_yards",playerId:"a",eventId:"next",team:"LAR",opponent:"SF",line:60.5,asOf:"2026-12-01T17:00:00Z",probability:{higher:.6,lower:.4},baseline:{higher:.5,lower:.5}};
+ const c=m.challengers(r,idx);
+ a.ok(c.shareGames>=5);a.ok(c.workloadShare>0.5); // share 0.4 x volume 20 x 8 yards = 64 > 60.5
+ const early=m.challengers({...r,asOf:"2026-09-20T17:00:00Z"},idx);a.equal(early.workloadShare,undefined);
+});

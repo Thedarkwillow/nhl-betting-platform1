@@ -60,9 +60,19 @@ function indexHistory(finals){
   const k=JSON.stringify([v.sport,v.market,v.playerId]);(byPlayer.get(k)??byPlayer.set(k,[]).get(k)).push(v);
   const m=JSON.stringify([v.sport,v.market]);(byMarket.get(m)??byMarket.set(m,[]).get(m)).push(v);
  }
+ // Team opportunity totals per game (targets, carries, attempts...), each player counted once per unit and game.
+ const teamGames=new Map(),counted=new Set();
+ for(const v of finals){
+  const team=canonicalTeam(v.sport,v.team),w=v.workload;
+  if(!team||!w||!Number.isFinite(w.value)||w.value<0)continue;
+  const once=JSON.stringify([v.sport,w.unit,v.eventId,v.playerId]);if(counted.has(once))continue;counted.add(once);
+  const k=JSON.stringify([v.sport,w.unit,team]),m=teamGames.get(k)??teamGames.set(k,new Map()).get(k),g=m.get(v.eventId)??{eventId:v.eventId,startAt:v.startAt,availableAt:v.availableAt,total:0,opponent:canonicalTeam(v.sport,v.opponent)};
+  g.total+=w.value;if(dt(v.availableAt)>dt(g.availableAt))g.availableAt=v.availableAt;m.set(v.eventId,g);
+ }
+ const teamSeries=new Map([...teamGames].map(([k,m])=>[k,[...m.values()].sort((a,b)=>dt(b.startAt)-dt(a.startAt))]));
  for(const a of byPlayer.values())a.sort((x,y)=>dt(y.startAt)-dt(x.startAt));
  for(const a of byMarket.values())a.sort((x,y)=>dt(x.availableAt)-dt(y.availableAt));
- return {byPlayer,byMarket};
+ return {byPlayer,byMarket,teamSeries};
 }
 function priorGames(idx,r){
  const t=dt(r.asOf),all=idx.byPlayer.get(JSON.stringify([r.sport,r.market,r.playerId]))??[],seen=new Set(),out=[];
@@ -87,6 +97,22 @@ function opponentFactor(idx,r,mode="canonical"){
  const mean=S/N,K=40;
  return {factor:Math.min(1.5,Math.max(0.67,(So+K*mean)/((No+K)*mean))),rows:No,reason:"matched"};
 }
+function workloadShare(r,h,idx){
+ const team=canonicalTeam(r.sport,r.team);if(!team)return null;
+ const g=h.filter(x=>x.workload&&finite(x.workload.value)&&x.workload.value>=0&&canonicalTeam(x.sport,x.team)===team).slice(0,10);
+ if(g.length<5)return null;
+ const unit=g[0].workload.unit,series=idx.teamSeries.get(JSON.stringify([r.sport,unit,team]))??[],t=dt(r.asOf);
+ const prior=series.filter(x=>dt(x.availableAt)<=t&&dt(x.startAt)<t&&x.eventId!==r.eventId);
+ const byEvent=new Map(prior.map(x=>[x.eventId,x.total]));
+ const shares=[],rates=[];
+ for(const x of g){const tot=byEvent.get(x.eventId);if(!(tot>0))continue;shares.push(x.workload.value/tot);if(x.workload.value>0)rates.push(x.value/x.workload.value);}
+ if(shares.length<5||!rates.length)return null;
+ const shareW=weightedMoments(shares,decay(shares.length)).mean,volume=weightedMoments(prior.slice(0,8).map(x=>x.total),decay(Math.min(8,prior.length))).mean;
+ // Rate shrunk toward the player's own long-run rate with 10 pseudo-opportunities from the full prior sample.
+ const opp=g.reduce((s,x)=>s+x.workload.value,0),val=g.reduce((s,x)=>s+x.value,0),rate=opp>0?val/opp:0;
+ const recentRate=weightedMoments(rates,decay(rates.length)).mean,mu=shareW*volume*((recentRate*opp/2+rate*10)/(opp/2+10));
+ return finite(mu)&&mu>=0?{mu,games:shares.length}:null;
+}
 function challengers(r,idx){
  const h=priorGames(idx,r);
  const o=opponentFactor(idx,r),oRaw=opponentFactor(idx,r,"raw");
@@ -101,6 +127,10 @@ function challengers(r,idx){
  out.recentForm=sides(recent.mean,season.var*(recent.mean/Math.max(season.mean,1e-6)||1),r.line);
  out.matchupAdjusted=sides(season.mean*o.factor,season.var*o.factor,r.line);
  out.matchupAdjustedRawCodes=sides(season.mean*oRaw.factor,season.var*oRaw.factor,r.line);
+ // Workload share: player share of team opportunities x team volume (last 8 team games) x shrunk per-opportunity rate.
+ const share=workloadShare(r,h,idx);
+ if(share){out.workloadShare=sides(share.mu,season.var*(share.mu/Math.max(season.mean,1e-6)||1),r.line);out.shareGames=share.games;
+  out.workloadShareOpponent=sides(share.mu*o.factor,season.var*(share.mu*o.factor/Math.max(season.mean,1e-6)||1),r.line);}
  const wk=h.filter(x=>x.workload&&finite(x.workload.value)&&x.workload.value>0);
  if(wk.length>=5){
   out.workloadRows=wk.length;
@@ -139,7 +169,7 @@ function pairedBootstrap(rows,model,seed=20261206,reps=1000){
  draws.sort((a,b)=>a-b);
  return {slates:slates.length,rows:n,brierDifference:point,ci95:[draws[Math.floor(0.025*reps)],draws[Math.floor(0.975*reps)]]};
 }
-const MODELS=["champion","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","championShrunk","distributionShrunk"];
+const MODELS=["champion","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","workloadShare","workloadShareOpponent","championShrunk","distributionShrunk","championSampleShrunk","championMarketCalibrated","championBiasCorrected"];
 function fitShrink(rows,model){
  let best={lambda:1,brier:Infinity};
  for(let l=0;l<=1.0001;l+=0.05){
@@ -166,8 +196,27 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
   const tr=train.filter(r=>r.sport===sport);
   fitted[sport]={champion:fitShrink(tr,"champion"),distribution:fitShrink(tr,"distribution")};
  }
+ const logit=p=>Math.log(clamp(p)/(1-clamp(p))),sig=x=>1/(1+Math.exp(-x));
+ for(const sport of Object.keys(fitted)){
+  const tr=train.filter(r=>r.sport===sport);
+  // Sample-size shrink: lambda = n/(n+k), k fitted on training rows.
+  let best={k:0,brier:Infinity};
+  for(const k of [0,2,5,10,20,40,80,160,1e9]){let b=0,n=0;for(const r of tr){const l=r.c.priorGames/(r.c.priorGames+k);b+=(clamp(0.5+l*(r.c.champion-0.5))-r.y)**2;n++;}
+   if(n&&b/n<best.brier-1e-12)best={k,brier:b/n,n};}
+  fitted[sport].sampleSizeK=best;
+  // Market-specific shrink where the market has at least 30 training rows; otherwise the sport value.
+  fitted[sport].market={};
+  for(const m of new Set(tr.map(r=>r.market))){const mt=tr.filter(r=>r.market===m);if(mt.length>=30)fitted[sport].market[m]=fitShrink(mt,"champion");}
+  // Directional bias: logit intercept fitted on training rows (grid), applied to the champion.
+  let bb={b:0,brier:Infinity};
+  for(let b=-1;b<=1.0001;b+=0.05){let e=0,n=0;for(const r of tr){e+=(clamp(sig(logit(r.c.champion)+b))-r.y)**2;n++;}if(n&&e/n<bb.brier-1e-12)bb={b:Math.round(b*100)/100,brier:e/n,n};}
+  fitted[sport].bias=bb;
+ }
  for(const r of rows){
   const f=fitted[r.sport];
+  r.c.championSampleShrunk=0.5+(r.c.priorGames/(r.c.priorGames+f.sampleSizeK.k))*(r.c.champion-0.5);
+  r.c.championMarketCalibrated=0.5+(f.market[r.market]?.lambda??f.champion.lambda)*(r.c.champion-0.5);
+  r.c.championBiasCorrected=sig(logit(r.c.champion)+f.bias.b);
   r.c.championShrunk=0.5+f.champion.lambda*(r.c.champion-0.5);
   if(finite(r.c.distribution))r.c.distributionShrunk=0.5+f.distribution.lambda*(r.c.distribution-0.5);
  }
@@ -202,7 +251,7 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
    const codes={};for(const r of rows)if(r.c.opponentJoin.canonical==="opponent_code_unresolved"){const s=(codes[r.sport]??={});s[r.c.opponentJoin.code]=(s[r.c.opponentJoin.code]??0)+1;}
    acc.unresolvedCodes=codes;return acc;})(),
   coverage:{withDistribution:rows.filter(r=>finite(r.c.distribution)).length,withWorkload:rows.filter(r=>finite(r.c.workloadAdjusted)).length,
-   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
+   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,withWorkloadShare:rows.filter(r=>finite(r.c.workloadShare)).length,opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
 }
 function validatePublic(x,at){
  const t=Date.parse(x?.generatedAt);

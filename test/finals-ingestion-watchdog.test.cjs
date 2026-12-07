@@ -17,6 +17,13 @@ test("within grace, an older slot is not re-dispatched beyond 6 hours, and morni
 test("run dispatches through the API with the job token only",async()=>{
  const calls=[];const client=async(u,o={})=>{calls.push([o.method??"GET",u]);return u.endsWith("/dispatches")?{status:204,ok:true}:{ok:true,json:async()=>({workflow_runs:[]})};};
  const r=await w.run({token:"t",client,now:()=>new Date("2026-12-07T01:10:00Z")});
- a.equal(r.results[0].action,"dispatch");a.equal(r.results[0].dispatched,true);
+ a.equal(r.results[0].action,"dispatch");a.equal(r.results[0].dispatched,true);a.equal(r.results.at(-2).reason,"no_recent_ingestion");a.equal(r.results.at(-1).reason,"no_recent_ingestion");
  a.ok(calls.some(([m,u])=>m==="POST"&&u.includes("public-nfl-native-history.yml/dispatches")));
+});
+test("grading is woken once after an ingestion that no grading run followed",()=>{
+ const now=new Date("2026-12-07T01:40:00Z"),ing=[{head_branch:"main",conclusion:"success",updated_at:"2026-12-07T01:20:00Z"}];
+ a.equal(w.gradeDecision(ing,[{head_branch:"main",event:"push",created_at:"2026-12-07T01:22:00Z"}],now).action,"dispatch");
+ a.equal(w.gradeDecision(ing,[{head_branch:"main",event:"workflow_dispatch",created_at:"2026-12-07T01:25:00Z"}],now).reason,"grading_already_followed");
+ a.equal(w.gradeDecision([],[],now).reason,"no_recent_ingestion");
+ a.equal(w.gradeDecision(ing,[],new Date("2026-12-07T14:30:00Z")).reason,"protected_morning_window");
 });

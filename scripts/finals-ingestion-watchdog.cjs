@@ -29,6 +29,16 @@ function decide(target,runs,now){
  if(now.getTime()-slot.getTime()>6*3600000)return {action:"skip",reason:"slot_older_than_6h",slot:slot.toISOString()};
  return {action:"dispatch",slot:slot.toISOString()};
 }
+const GRADER="morning-paper-calibration.yml",PUBLISHER="paper-grade-performance.yml";
+function gradeDecision(ingestions,grading,now){
+ if(protectedWindow(now))return {action:"skip",reason:"protected_morning_window"};
+ if(grading===null)return {action:"skip",reason:"run_listing_unavailable"};
+ const done=ingestions.filter(r=>r.head_branch==="main"&&r.conclusion==="success"&&now.getTime()-Date.parse(r.updated_at)<6*3600000).map(r=>Date.parse(r.updated_at));
+ if(!done.length)return {action:"skip",reason:"no_recent_ingestion"};
+ const last=Math.max(...done);
+ if(grading.some(r=>r.head_branch==="main"&&Date.parse(r.created_at)>=last&&["workflow_dispatch","workflow_run","schedule"].includes(r.event)))return {action:"skip",reason:"grading_already_followed"};
+ return {action:"dispatch",after:new Date(last).toISOString()};
+}
 async function run({token=process.env.GITHUB_TOKEN,client=fetch,now=()=>new Date()}={}){
  if(!token)throw Error("token_required");
  const h={Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"finals-ingestion-watchdog/1.0"};
@@ -43,7 +53,21 @@ async function run({token=process.env.GITHUB_TOKEN,client=fetch,now=()=>new Date
   }
   out.push({file:t.file,...d});
  }
+ // Runs started by the job token do not fire workflow_run, so wake read-only intraday grading after any successful
+ // ingestion that no calibration run has followed yet.
+ const ing=[];
+ for(const t of TARGETS){const r=await client("https://api.github.com/repos/"+REPO+"/actions/workflows/"+t.file+"/runs?per_page=5&branch=main&status=success",{headers:h});if(r.ok)ing.push(...((await r.json()).workflow_runs??[]));}
+ const cal=await client("https://api.github.com/repos/"+REPO+"/actions/workflows/"+GRADER+"/runs?per_page=20&branch=main",{headers:h});
+ const g=gradeDecision(ing,cal.ok?(await cal.json()).workflow_runs??[]:null,now());
+ if(g.action==="dispatch"){const x=await client("https://api.github.com/repos/"+REPO+"/actions/workflows/"+GRADER+"/dispatches",{method:"POST",headers:{...h,"Content-Type":"application/json"},body:JSON.stringify({ref:"main",inputs:{mode:"grade-intraday"}})});g.dispatched=x.status===204;}
+ out.push({file:GRADER,...g});
+ // Likewise publish graded results after a successful grading run that no publication has followed.
+ const gr=await client("https://api.github.com/repos/"+REPO+"/actions/workflows/"+GRADER+"/runs?per_page=5&branch=main&status=success",{headers:h});
+ const pub=await client("https://api.github.com/repos/"+REPO+"/actions/workflows/"+PUBLISHER+"/runs?per_page=20&branch=main",{headers:h});
+ const p=gradeDecision(gr.ok?((await gr.json()).workflow_runs??[]).filter(r=>r.event!=="pull_request"&&r.event!=="push"):[],pub.ok?(await pub.json()).workflow_runs??[]:null,now());
+ if(p.action==="dispatch"){const x=await client("https://api.github.com/repos/"+REPO+"/actions/workflows/"+PUBLISHER+"/dispatches",{method:"POST",headers:{...h,"Content-Type":"application/json"},body:JSON.stringify({ref:"main"})});p.dispatched=x.status===204;}
+ out.push({file:PUBLISHER,...p});
  return {kind:"finals_ingestion_watchdog_v1",checkedAt:now().toISOString(),results:out};
 }
 if(require.main===module)run().then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error("Watchdog stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
-module.exports={decide,latestDueSlot,pacificInstant,TARGETS,run};
+module.exports={gradeDecision,decide,latestDueSlot,pacificInstant,TARGETS,run};

@@ -453,7 +453,7 @@ function gradeDiagnostics(f,finals,now){
     if(inEvent.has(JSON.stringify([r.sport,r.eventId,r.playerId])))out.missingStat.playerHasOtherStatsInGame++;
     else if(seenPlayer.has(JSON.stringify([r.sport,r.playerId])))out.missingStat.playerNoStatsInGameButSeenInOtherGames++;
     else out.missingStat.playerIdNeverSeenInFinals++;
-   }else out.noFinalForEvent++;
+   }else{out.noFinalForEvent++;const e=String(r.eventId);out.eventsWithoutFinal??={};if(out.eventsWithoutFinal[e]||Object.keys(out.eventsWithoutFinal).length<25)out.eventsWithoutFinal[e]={rows:(out.eventsWithoutFinal[e]?.rows??0)+1,startAt:r.startAt??null};}
    continue;
   }
   if(dt(v.startAt)!==dt(r.startAt)){out.startClockMismatch++;continue;}

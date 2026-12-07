@@ -50,7 +50,8 @@ async function audit(a,{token,client=fetch,sample=25,plan=()=>backupPlan(a)}={})
 }
 if(require.main===module)(async()=>{
  const token=process.env.BDL_PRIVATE_ARCHIVE_TOKEN;if(!token)throw Error("missing");
- const r=await audit(archiveFrom(process.env),{token});console.log(JSON.stringify(r));
+ // BDL_RESTORE_ALL=1 restores every page byte for byte instead of a 25-page sample.
+ const r=await audit(archiveFrom(process.env),{token,sample:process.env.BDL_RESTORE_ALL==="1"?Infinity:25});console.log(JSON.stringify(r));
  if(!r.everyEligiblePageBackedUpAndVerified)process.exitCode=2;
 })().catch(e=>{console.log(JSON.stringify({status:"bdl_backup_audit_stopped",reason:/^backup_[a-z_]+$/.test(e?.message??"")?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={audit,blobSha,backupTree,label};

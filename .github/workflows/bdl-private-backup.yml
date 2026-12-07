@@ -8,6 +8,10 @@ on:
         description: 'Run the full backup audit at the end'
         type: boolean
         default: false
+      restore_all:
+        description: 'Restore and byte-compare every page (not a sample)'
+        type: boolean
+        default: false
   schedule:
     - cron: '31 */2 * * *'
 permissions:
@@ -52,7 +56,7 @@ jobs:
             node scripts/bdl-private-git-backup.cjs | tee "$RUNNER_TEMP/bdl-backup.json" || true
             if grep -q '"status":"private_backup_verified"' "$RUNNER_TEMP/bdl-backup.json" && ! grep -q '"capReached":true' "$RUNNER_TEMP/bdl-backup.json"; then DONE=1; fi
             if [ "${DONE:-0}" = 1 ] || [ "${{ github.event_name }}" = workflow_dispatch -a "${{ inputs.audit }}" = true ]; then
-              node scripts/bdl-backup-audit.cjs | tee "$RUNNER_TEMP/bdl-backup-audit.json" || true
+              BDL_RESTORE_ALL="${{ github.event_name == 'workflow_dispatch' && inputs.restore_all && '1' || '0' }}" node scripts/bdl-backup-audit.cjs | tee "$RUNNER_TEMP/bdl-backup-audit.json" || true
             else
               echo '{"status":"audit_deferred_until_mirror_complete"}' | tee "$RUNNER_TEMP/bdl-backup-audit.json"
             fi

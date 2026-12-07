@@ -16,13 +16,30 @@ function indexPros(pros){
  }
  return byName;
 }
-function bind(offer,byName){
+// A partner team label maps to an OpenDota team id only when at least two distinct partner players under that label each
+// exactly match one pro by name, all those pros share the same team id, and the label occurs in that team's name or tag.
+function corroboratedTeamAliases(offers,byName){
+ const byLabel=new Map();
+ for(const o of offers){const c=byName.get(norm(o.player))??[];if(c.length!==1||!c[0].team_id)continue;
+  const l=norm(o.team);if(!l)continue;const m=byLabel.get(l)??byLabel.set(l,new Map()).get(l);m.set(norm(o.player),c[0]);}
+ const out=new Map();
+ for(const [label,players] of byLabel){
+  const teams=new Set([...players.values()].map(p=>p.team_id));
+  if(players.size<2||teams.size!==1)continue;
+  const p=[...players.values()][0],name=norm(p.team_name),tag=norm(p.team_tag);
+  if(name.includes(label)||tag.includes(label)||label.includes(tag)&&tag.length>=2)out.set(label,{teamId:String(p.team_id),players:players.size});
+ }
+ return out;
+}
+function bind(offer,byName,aliases=new Map()){
  const c=byName.get(norm(offer.player))??[];
  if(!c.length)return {reason:"no_pro_player_with_exact_name"};
  const team=norm(offer.team);
  const t=c.filter(p=>team&&(norm(p.team_tag)===team||norm(p.team_name)===team));
  if(t.length===1)return {reason:"bound_exact_name_and_team",accountId:String(t[0].account_id),teamId:t[0].team_id?String(t[0].team_id):null};
  if(t.length>1)return {reason:"ambiguous_name_and_team"};
+ const alias=aliases.get(team);
+ if(alias&&c.length===1&&String(c[0].team_id)===alias.teamId)return {reason:"bound_exact_name_corroborated_team_alias",accountId:String(c[0].account_id),teamId:alias.teamId,aliasPlayers:alias.players};
  return {reason:c.length>1?"ambiguous_name_team_mismatch":"name_match_team_mismatch"};
 }
 // Per-map moments from tournament maps before the capture clock (newest first, at most 30).
@@ -65,8 +82,8 @@ async function run(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeou
  let requests=1;const pros=await getJson(client,OD+"/proPlayers",pause);
  if(!Array.isArray(pros))return {status:"pro_players_unavailable",requests};
  const byName=indexPros(pros),bound=new Map(),reasons={},offers=[];
- const teamPairs={};
- for(const o of cap.rows){const b=bind(o,byName);
+ const teamPairs={},aliases=corroboratedTeamAliases(cap.rows,byName);
+ for(const o of cap.rows){const b=bind(o,byName,aliases);
   if(b.reason==="name_match_team_mismatch"){const p=(byName.get(norm(o.player))??[])[0];const k=String(o.team)+" -> "+String(p?.team_tag??"")+" / "+String(p?.team_name??"");teamPairs[k]=(teamPairs[k]??0)+1;}reasons[b.reason]=(reasons[b.reason]??0)+1;offers.push({...o,binding:b});if(b.accountId)bound.set(b.accountId,null);}
  let fetched=0;const diag={rowsReturned:0,withLeagueId:0,leagueIdPositive:0,lobbyTournament:0,allStatsPresent:0};
  for(const id of [...bound.keys()].slice(0,maxPlayers)){
@@ -80,12 +97,12 @@ async function run(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeou
   return {projectionId:o.projectionId,line:o.line,stat:o.stat,maps:o.maps,tier:o.tier,eventStartsAt:o.eventStartsAt,binding:o.binding,history:h??null,
    researchEstimate:h?researchEstimate(h,o.stat,o.maps,o.line):null};});
  const doc={kind:"restricted_esports_offer_binding_v1",title:"DOTA2",capture:captureKey,captureSha256:require("node:crypto").createHash("sha256").update(raw).digest("hex"),
-  capturedAt:cap.capturedAt,boundAt:now().toISOString(),source:"api.opendota.com",rule:"exact normalized name and team tag or team name, unique",rows};
+  capturedAt:cap.capturedAt,boundAt:now().toISOString(),source:"api.opendota.com",rule:"exact normalized name and team tag or team name, unique; or exact name plus a team alias corroborated by at least two players on the same OpenDota team",teamAliases:Object.fromEntries(aliases),rows};
  const key=captureKey.replace("esports-partner-offers-v1","esports-bindings-v1");
  const digest=await immutable(a,key,Buffer.from(JSON.stringify(doc)+"\n"));
  return {kind:"esports_binding_run_v1",status:"bindings_immutable_readback_verified",title:"DOTA2",requests,offers:rows.length,reasons,
   boundPlayers:bound.size,historiesFetched:fetched,withTenOrMoreMaps:[...bound.values()].filter(h=>h&&h.maps>=10).length,
-  withResearchEstimate:rows.filter(r=>r.researchEstimate).length,historyDiagnostics:diag,teamLabelMismatches:teamPairs,objectSha256:digest,paidCredits:0};
+  withResearchEstimate:rows.filter(r=>r.researchEstimate).length,historyDiagnostics:diag,corroboratedTeamAliases:aliases.size,teamLabelMismatches:teamPairs,objectSha256:digest,paidCredits:0};
 }
 if(require.main===module)run(archiveFrom(process.env),process.argv[2]).then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error("Dota binding stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
-module.exports={norm,indexPros,bind,mapHistory,researchEstimate,run};
+module.exports={norm,indexPros,bind,corroboratedTeamAliases,mapHistory,researchEstimate,run};

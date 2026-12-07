@@ -1,0 +1,23 @@
+name: Partner esports entitlement probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: partner-esports-entitlement-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/probe-partner-esports-leagues.test.cjs
+      - name: Counts-only league and projection probe, no rows stored
+        run: node scripts/probe-partner-esports-leagues.cjs

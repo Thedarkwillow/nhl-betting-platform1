@@ -70,7 +70,9 @@ function indexHistory(finals){
   g.total+=w.value;if(dt(v.availableAt)>dt(g.availableAt))g.availableAt=v.availableAt;m.set(v.eventId,g);
  }
  const teamSeries=new Map([...teamGames].map(([k,m])=>[k,[...m.values()].sort((a,b)=>dt(b.startAt)-dt(a.startAt))]));
- for(const a of byPlayer.values())a.sort((x,y)=>dt(y.startAt)-dt(x.startAt));
+ for(const a of byPlayer.values()){a.sort((x,y)=>dt(y.startAt)-dt(x.startAt));
+  // Days of rest before each game, from the player's previous distinct game in the same market history.
+  for(let i=0;i<a.length;i++){const prev=a.slice(i+1).find(x=>x.eventId!==a[i].eventId);a[i].restDays=prev?(dt(a[i].startAt)-dt(prev.startAt))/86400000:null;}}
  for(const a of byMarket.values())a.sort((x,y)=>dt(x.availableAt)-dt(y.availableAt));
  return {byPlayer,byMarket,teamSeries};
 }
@@ -113,6 +115,20 @@ function workloadShare(r,h,idx){
  const recentRate=weightedMoments(rates,decay(rates.length)).mean,mu=shareW*volume*((recentRate*opp/2+rate*10)/(opp/2+10));
  return finite(mu)&&mu>=0?{mu,games:shares.length}:null;
 }
+function restCategory(sport,days){
+ if(!Number.isFinite(days))return null;
+ if(sport==="NFL")return days<6?"short_week":days>9?"long_rest":"normal";
+ return days<=1.5?"back_to_back":"rested";
+}
+// League rest factor per sport and market: mean value in this rest category over the overall mean, using finals
+// available before the freeze (last 365 days), shrunk toward 1 by 200 pseudo-rows. Cached per freeze day.
+const restCache=new Map();
+function restFactor(idx,r,cat){
+ const day=String(r.asOf).slice(0,10),k=JSON.stringify([r.sport,r.market,cat,day]);if(restCache.has(k))return restCache.get(k);
+ const t=dt(r.asOf),from=t-365*86400000,rows=idx.byMarket.get(JSON.stringify([r.sport,r.market]))??[];let S=0,N=0,Sc=0,Nc=0;
+ for(const v of rows){if(dt(v.availableAt)>t)break;if(dt(v.startAt)<from||!Number.isFinite(v.restDays))continue;S+=v.value;N++;if(restCategory(r.sport,v.restDays)===cat){Sc+=v.value;Nc++;}}
+ const f=N>=200&&S>0?Math.min(1.25,Math.max(0.8,(Sc+200*S/N)/((Nc+200)*S/N))):1,out={factor:f,rows:Nc};restCache.set(k,out);return out;
+}
 function challengers(r,idx){
  const h=priorGames(idx,r);
  const o=opponentFactor(idx,r),oRaw=opponentFactor(idx,r,"raw");
@@ -127,6 +143,8 @@ function challengers(r,idx){
  out.recentForm=sides(recent.mean,season.var*(recent.mean/Math.max(season.mean,1e-6)||1),r.line);
  out.matchupAdjusted=sides(season.mean*o.factor,season.var*o.factor,r.line);
  out.matchupAdjustedRawCodes=sides(season.mean*oRaw.factor,season.var*oRaw.factor,r.line);
+ const prevStart=h[0]?dt(h[0].startAt):NaN,cat=restCategory(r.sport,(dt(r.startAt)-prevStart)/86400000);
+ if(cat){const rf=restFactor(idx,r,cat);out.restCategory=cat;out.restAdjusted=sides(season.mean*rf.factor,season.var*rf.factor,r.line);}
  // Workload share: player share of team opportunities x team volume (last 8 team games) x shrunk per-opportunity rate.
  // NHL strength exposure: shots per weighted minute (power-play minute counted as 2 even-strength minutes, a stated
  // assumption) times the last-5 weighted exposure; only splits archived before the freeze clock are used.
@@ -186,11 +204,11 @@ function pairedBootstrap(rows,model,seed=20261206,reps=1000){
 }
 // Pregame shadow probabilities frozen with each forecast by production context models (prospective evidence).
 const FROZEN_SHADOWS=["positionShadow","teamMatchupShadow","weatherShadow","rushEfficiencyShadow","shotZoneShadow"];
-const MODELS=["champion","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","workloadShare","workloadShareOpponent","championShrunk","distributionShrunk","championSampleShrunk","championMarketCalibrated","championBiasCorrected","championDirectional","coinFlip","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","selectedPerMarket","specialTeamsExposure","specialTeamsExposureShrunk","snapShareFTN","snapShareFTNShrunk",...FROZEN_SHADOWS,...FROZEN_SHADOWS.map(x=>x+"Shrunk")];
+const MODELS=["champion","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","workloadShare","workloadShareOpponent","championShrunk","distributionShrunk","championSampleShrunk","championMarketCalibrated","championBiasCorrected","championDirectional","coinFlip","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","selectedPerMarket","specialTeamsExposure","specialTeamsExposureShrunk","snapShareFTN","snapShareFTNShrunk","restAdjusted","restAdjustedShrunk",...FROZEN_SHADOWS,...FROZEN_SHADOWS.map(x=>x+"Shrunk")];
 // Feature challengers that get a training-fitted shrunk variant, so a feature is never judged by raw overconfidence alone.
-const SHRINK_BASES=[...FROZEN_SHADOWS,"specialTeamsExposure","snapShareFTN","recentForm","matchupAdjusted","workloadAdjusted","workloadShare","workloadShareOpponent","historicalFrequency"];
+const SHRINK_BASES=[...FROZEN_SHADOWS,"specialTeamsExposure","snapShareFTN","restAdjusted","recentForm","matchupAdjusted","workloadAdjusted","workloadShare","workloadShareOpponent","historicalFrequency"];
 // Candidates for per-market selection (chosen on training rows only).
-const SELECTABLE=[...FROZEN_SHADOWS.map(x=>x+"Shrunk"),"specialTeamsExposureShrunk","coinFlip","championShrunk","distributionShrunk","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","championDirectional"];
+const SELECTABLE=[...FROZEN_SHADOWS.map(x=>x+"Shrunk"),"specialTeamsExposureShrunk","restAdjustedShrunk","coinFlip","championShrunk","distributionShrunk","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","championDirectional"];
 function fitShrink(rows,model){
  // With no training rows there is nothing to fit: report lambda null so no shrunk variant is produced.
  let best={lambda:null,brier:Infinity,n:0};
@@ -267,7 +285,7 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
  const brierOf=(set,m)=>{const v=set.filter(r=>finite(r.c[m])&&finite(r.c.distributionShrunk));return v.length?{n:v.length,delta:v.reduce((s,r)=>s+(clamp(r.c[m])-r.y)**2-(clamp(r.c.distributionShrunk)-r.y)**2,0)/v.length}:null;};
  const ablation={};
  for(const sport of Object.keys(fitted)){const h=holdout.filter(r=>r.sport===sport);
-  ablation[sport]=Object.fromEntries(["recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","specialTeamsExposureShrunk","snapShareFTNShrunk",...FROZEN_SHADOWS.map(x=>x+"Shrunk")].map(m=>[m,brierOf(h,m)]));}
+  ablation[sport]=Object.fromEntries(["recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","specialTeamsExposureShrunk","snapShareFTNShrunk","restAdjustedShrunk",...FROZEN_SHADOWS.map(x=>x+"Shrunk")].map(m=>[m,brierOf(h,m)]));}
  const report=(set,{bootstrap=false}={})=>Object.fromEntries(MODELS.map(m=>{
   const pairs=set.filter(r=>finite(r.c[m])).map(r=>({p:r.c[m],y:r.y}));
   const out=metrics(pairs);
@@ -300,7 +318,7 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
    const codes={};for(const r of rows)if(r.c.opponentJoin.canonical==="opponent_code_unresolved"){const s=(codes[r.sport]??={});s[r.c.opponentJoin.code]=(s[r.c.opponentJoin.code]??0)+1;}
    acc.unresolvedCodes=codes;return acc;})(),
   coverage:{withDistribution:rows.filter(r=>finite(r.c.distribution)).length,withWorkload:rows.filter(r=>finite(r.c.workloadAdjusted)).length,
-   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,withWorkloadShare:rows.filter(r=>finite(r.c.workloadShare)).length,withSpecialTeams:rows.filter(r=>finite(r.c.specialTeamsExposure)).length,withSnapShareFTN:rows.filter(r=>finite(r.c.snapShareFTN)).length,withSnapPriorSeasonOnly:rows.filter(r=>finite(r.c.snapShareFTN)&&r.c.snapPriorSeasonOnly===true).length,frozenShadows:Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,rows.filter(r=>finite(r.c[k])).length])),opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
+   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,withWorkloadShare:rows.filter(r=>finite(r.c.workloadShare)).length,withSpecialTeams:rows.filter(r=>finite(r.c.specialTeamsExposure)).length,withRest:Object.fromEntries(["back_to_back","rested","short_week","normal","long_rest"].map(c=>[c,rows.filter(r=>r.c.restCategory===c).length])),withSnapShareFTN:rows.filter(r=>finite(r.c.snapShareFTN)).length,withSnapPriorSeasonOnly:rows.filter(r=>finite(r.c.snapShareFTN)&&r.c.snapPriorSeasonOnly===true).length,frozenShadows:Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,rows.filter(r=>finite(r.c[k])).length])),opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
 }
 function validatePublic(x,at){
  const t=Date.parse(x?.generatedAt);
@@ -310,4 +328,4 @@ function validatePublic(x,at){
   (x.coverage?.withSnapShareFTN??0)!==0||(x.holdout?.snapShareFTN?.n??0)!==0)throw Error("challenger evaluation contract");
  return {t};
 }
-module.exports={KIND,evaluate,validatePublic,sides,challengers,indexHistory,metrics,pairedBootstrap,fitShrink,slateOf};
+module.exports={restCategory,KIND,evaluate,validatePublic,sides,challengers,indexHistory,metrics,pairedBootstrap,fitShrink,slateOf};

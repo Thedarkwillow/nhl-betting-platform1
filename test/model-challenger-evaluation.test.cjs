@@ -110,3 +110,9 @@ test("NHL strength splits attach from the archive and are used only after their 
  const c=m.challengers({sport:"NHL",market:"shots_on_goal",playerId:"8470000",eventId:"x",team:"BOS",opponent:"TOR",line:2.5,asOf:"2026-11-25T00:00:00Z",probability:{higher:.5,lower:.5}},m.indexHistory(finals));
  a.equal(c.specialTeamsGames,6);a.ok(c.specialTeamsExposure>0.5);
 });
+test("rest categories and a leakage-safe league rest factor",()=>{
+ a.equal(m.restCategory("NBA",1),"back_to_back");a.equal(m.restCategory("NHL",2),"rested");a.equal(m.restCategory("NFL",4),"short_week");a.equal(m.restCategory("NFL",13),"long_rest");
+ const {finals}=league();
+ const c=m.challengers({sport:"NHL",market:"sog",playerId:"p1",eventId:"x",team:"BOS",opponent:"TOR",line:1.5,asOf:"2026-11-29T00:00:00Z",startAt:"2026-11-29T01:00:00Z",probability:{higher:.5,lower:.5}},m.indexHistory(finals));
+ a.equal(c.restCategory,"back_to_back");a.ok(c.restAdjusted>0&&c.restAdjusted<1);
+});

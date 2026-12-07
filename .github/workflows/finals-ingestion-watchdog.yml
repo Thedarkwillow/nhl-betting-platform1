@@ -9,7 +9,7 @@ on:
       timezone: America/Los_Angeles
   workflow_run:
     # GitHub has dropped this workflow's own cron runs; these schedule-started workflows run every 30 to 60 minutes.
-    workflows: ['Partner esports original offer collection','Paper grade performance summary','Verified morning paper calibration','Private pregame NHL freeze on public free runner','Private NHL injuries and goalie pregame context on public free runner','NBA official box scores (cdn.nba.com, restricted storage, incremental)']
+    workflows: ['Partner esports original offer collection','Paper grade performance summary','Verified morning paper calibration','Private pregame NHL freeze on public free runner','Private NHL injuries and goalie pregame context on public free runner','NBA official box scores (cdn.nba.com, restricted storage, incremental)','Private NHL specialist period history backfill via public runner','Private NFL pre-kickoff board freeze via free public runner','Project Discord research alerts','Esports restricted paper freeze and daily grading','Independent NHL official preview availability','Private NHL MoneyPuck and Daily Faceoff research via public runner','Independent traditional context readiness','NBA isolated provider readiness and guarded research','NBA shot-zone paper evidence intake','Public NFL live readiness evidence audit']
     types: [completed]
 permissions:
   contents: read

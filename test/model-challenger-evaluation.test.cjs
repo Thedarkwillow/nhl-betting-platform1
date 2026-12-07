@@ -92,3 +92,10 @@ test("feature selection is fitted on training rows and reported with an ablation
  const r2=m.evaluate(flipped,finals,{generatedAt:"2026-12-07T00:00:00Z"});
  a.deepEqual(r2.selection,r.selection);
 });
+test("frozen pregame shadow probabilities are scored when present",()=>{
+ const {finals,grades}=league();
+ const g=grades.map((x,i)=>i%2?{...x,teamMatchupShadow:{probability:{higher:x.outcome==="higher"?0.6:0.4,lower:x.outcome==="higher"?0.4:0.6}}}:x);
+ const r=m.evaluate(g,finals,{generatedAt:"2026-12-07T00:00:00Z"});
+ a.equal(r.coverage.frozenShadows.teamMatchupShadow,Math.floor(grades.length/2));
+ a.ok(r.holdout.teamMatchupShadow.n>0&&r.holdout.teamMatchupShadow.brier<0.25);
+});

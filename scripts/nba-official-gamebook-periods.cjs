@@ -48,30 +48,34 @@ function table(lines,scope){
     STAT.filter(k=>k!=='turnovers').some(k=>[...players.values()].reduce((n,x)=>n+x[k],0)!==total[k]))return null;
  return {players,total};
 }
-function sections(text,gameDate){
- if(typeof text!=='string'||text.length>2e6||!sourceUrl(gameDate,'AAA','BBB'))return null;
+function sections(text,gameDate,why={}){
+ const no=k=>{why.reason??=k;return null;};
+ if(typeof text!=='string'||text.length>2e6||!sourceUrl(gameDate,'AAA','BBB'))return no('input_invalid');
  const date=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(new Date(gameDate));
  const by={};
  for(const page of text.split('\f')){
   const lines=page.split('\n').map(s=>s.trim().replace(/\s+/g,' ')).filter(Boolean);
+  why.header??=lines.slice(0,3).map(x=>x.slice(0,90));
   if(lines[0]!=="NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S REPORT")continue;
+  why.reportPages=(why.reportPages??0)+1;
   const scope=Object.keys(NAMES).find(k=>lines[1]===NAMES[k]);
-  if(!scope)continue;
-  if(!lines[2]?.startsWith(date+' '))return null;
+  if(!scope){(why.unknownScopes??=[]).length<4&&why.unknownScopes.push(String(lines[1]).slice(0,60));continue;}
+  if(!lines[2]?.startsWith(date+' '))return no('date_line_mismatch');
   const a=lines.findIndex(x=>x.startsWith('VISITOR: ')),h=lines.findIndex(x=>x.startsWith('HOME: '));
-  if(a<0||h<=a)return null;
+  if(a<0||h<=a)return no('visitor_home_missing_'+scope);
   const away=table(lines.slice(a+1,h),scope),home=table(lines.slice(h+1),scope);
-  if(!away||!home)return null;
+  if(!away||!home)return no('table_unparsed_'+scope+(away?'_home':'_away'));
   const stage={away,home};
   const fingerprint=x=>JSON.stringify(x,(_k,v)=>v instanceof Map?[...v].sort(([a],[b])=>a.localeCompare(b)):v);
-  if(by[scope]&&fingerprint(by[scope])!==fingerprint(stage))return null;
+  if(by[scope]&&fingerprint(by[scope])!==fingerprint(stage))return no('inconsistent_'+scope);
   by[scope]=stage;
  }
- if(!['final','q1','q2'].every(k=>by[k]))return null;
+ if(!why.reportPages)return no('no_scorer_report_pages');
+ if(!['final','q1','q2'].every(k=>by[k]))return no('missing_scopes_'+['final','q1','q2'].filter(k=>!by[k]).join('_'));
  for(const side of ['home','away']){
-  if(by.q1[side].total.points+by.q2[side].total.points>by.final[side].total.points)return null;
-  if(by.half&&STAT.some(k=>by.q1[side].total[k]+by.q2[side].total[k]!==by.half[side].total[k]))return null;
-  if([by.q1,by.q2].some(q=>[...q[side].players.keys()].some(n=>!by.final[side].players.has(n))))return null;
+  if(by.q1[side].total.points+by.q2[side].total.points>by.final[side].total.points)return no('quarters_exceed_final');
+  if(by.half&&STAT.some(k=>by.q1[side].total[k]+by.q2[side].total[k]!==by.half[side].total[k]))return no('half_mismatch');
+  if([by.q1,by.q2].some(q=>[...q[side].players.keys()].some(n=>!by.final[side].players.has(n))))return no('quarter_player_not_in_final');
  }
  return by;
 }

@@ -9,7 +9,7 @@ test("unreconciled gamebooks report the failing stage instead of one generic cod
  let why={};assert.deepEqual(rowsFromBook({kind:"other"},"",why),[]);assert.equal(why.reason,"native_record_invalid");
  why={};assert.deepEqual(rowsFromBook(book([row(),row({playerId:2,gameDate:"2026-12-07"})]),"x",why),[]);assert.equal(why.reason,"native_dates_2");
  why={};assert.deepEqual(rowsFromBook(book([row()]),"   ",why),[]);assert.equal(why.reason,"gamebook_text_empty");
- why={};assert.deepEqual(rowsFromBook(book([row()]),"not a gamebook",why),[]);assert.equal(why.reason,"gamebook_sections_unparsed");
+ why={};assert.deepEqual(rowsFromBook(book([row()]),"not a gamebook",why),[]);assert.equal(why.reason,"sections:no_scorer_report_pages");assert.deepEqual(why.header,["not a gamebook"]);
  // The reason argument is optional.
  assert.deepEqual(rowsFromBook({kind:"other"},""),[]);
 });

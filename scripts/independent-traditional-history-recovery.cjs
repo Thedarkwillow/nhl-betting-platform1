@@ -52,7 +52,7 @@ async function run(root,{client=fetch,now=clock}={}){
    if(stats[s].games>=MAX_GAMES||requests>=MAX)break;
    try{
     if(s==="NBA"){
-     const u=boxUrl(g),q=await get(u,"text/html");if(!q)continue;const parsed=parsePage(q.b.toString("utf8"));if(!parsed)throw Error("nba_box_schema");
+     const u=boxUrl(g),q=await get(u,"text/html");if(!q)continue;const pw={},parsed=parsePage(q.b.toString("utf8"),pw);if(!parsed)throw Error("nba_box_schema_"+(pw.reason??"unknown"));
      const d=finalHistory(parsed,g,q.at,q.digest);if(!d)throw Error("nba_box_unverified");
      const raw=new Map([parsed.game.homeTeam,parsed.game.awayTeam].flatMap(t=>t.players.map(p=>[p.personId,p.statistics])));
      d.kind="nba_official_web_final_history_v1";d.source="nba.com official game box score";d.sourceUrl=u;d.scheduleEvidence={source:"NBA dated game route plus ESPN final",routeResponseSha256:receipt.scheduleDigests[0],independentResponseSha256:receipt.scheduleDigests[1]};
@@ -66,7 +66,7 @@ async function run(root,{client=fetch,now=clock}={}){
      save(root,hdir,{kind:"nhl_official_recent_final_stats_v1",observedAt:q.at,games:[{event:g,observedAt:q.at,sourceDigest:q.digest,rows}],originalPlatformSettlementVerified:false});receipt.sourceRows+=rows.length;
     }
     known[s].add(id);receipt.newGames++;stats[s].games++;
-   }catch(e){fail(/^(nba_|nhl_)[a-z_]+$/.test(e.message)?e.message:"box_unverified");}
+   }catch(e){const k=/^(nba_|nhl_)[a-z_]+$/.test(e.message)?e.message:"box_unverified";fail(k);(receipt.failedGames??=[]).push({gameId:id,reason:k});}
   }
   receipt.complete=receipt.scheduleComplete===true&&receipt.alreadyArchived+receipt.newGames===receipt.expectedFinals;receipt.observedAt=now();stats[s].rows+=receipt.sourceRows;save(root,rdir,receipt);daily.push(receipt);
  }

@@ -11,20 +11,21 @@ function scorebookClock(gameId,playerId,team,displayed,htmlSha256){
  return x.gameId===gameId&&x.playerId===playerId&&x.team===team&&x.displayed===displayed&&x.htmlSha256===htmlSha256?{...x}:null;
 }
 // Only read basketball data from the official game's embedded page state.
-function parsePage(html) {
+function parsePage(html, why = {}) {
+ const no = k => { why.reason ??= k; return null; };
  const matches = [...html.matchAll(/<script\b[^>]*\bid=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/gi)];
- if (matches.length !== 1) return null;
+ if (matches.length !== 1) return no('next_data_'+(matches.length?'multiple':'missing'));
  const {game,playByPlay}=JSON.parse(matches[0][1])?.props?.pageProps||{};
- if (!game || game.gameStatus !== 3 || !/^final(?:\b|$)/i.test(game.gameStatusText)) return null;
+ if (!game || game.gameStatus !== 3 || !/^final(?:\b|$)/i.test(game.gameStatusText)) return no(game?'not_final':'game_missing');
  const seen = new Set();let minutesEvidence=null;
  for (const team of [game.homeTeam, game.awayTeam]) {
-  if (!Array.isArray(team?.players) || !Number.isSafeInteger(team.score)) return null;
+  if (!Array.isArray(team?.players) || !Number.isSafeInteger(team.score)) return no('team_shape');
   let points = 0;
   for (const player of team.players) {
-   if (!Number.isSafeInteger(player.personId) || seen.has(player.personId)) return null;
+   if (!Number.isSafeInteger(player.personId) || seen.has(player.personId)) return no('player_id');
    seen.add(player.personId);
    const stats = player.statistics;
-   if (!stats) return null;
+   if (!stats) return no('player_stats_missing');
    if (!stats.minutes && player.comment && stats.points === 0) continue;
    // Some older official game pages embed the CDN ISO-duration form instead
    // of the site display form. Both must still pass appearance and score checks.
@@ -34,13 +35,15 @@ function parsePage(html) {
     minutesEvidence=scorebookClock(game.gameId,player.personId,team.teamTricode,stats.minutes,createHash('sha256').update(html).digest('hex'));
     if(minutesEvidence)match=/^(\d{1,2}):([0-5]\d)$/.exec(minutesEvidence.minutes);
    }
-   if (!match || player.comment || !['points','reboundsTotal','assists','threePointersMade','steals','blocks','turnovers'].every(k=>Number.isSafeInteger(stats[k]) && stats[k]>=0)) return null;
-   if (Number(match[1])===0 && Number(match[2])===0 && stats.points!==0) return null;
+   if (!match) return no('minutes_format');
+   if (player.comment) return no('comment_with_minutes');
+   if (!['points','reboundsTotal','assists','threePointersMade','steals','blocks','turnovers'].every(k=>Number.isSafeInteger(stats[k]) && stats[k]>=0)) return no('stat_invalid');
+   if (Number(match[1])===0 && Number(match[2])===0 && stats.points!==0) return no('zero_minutes_with_points');
    points += stats.points;
    player.played = Number(match[1]) + Number(match[2]) > 0;
    stats.minutes = 'PT' + match[1] + 'M' + match[2] + 'S';
   }
-  if (points !== team.score) return null;
+  if (points !== team.score) return no('points_not_team_score');
  }
  return {game,playByPlay,...(minutesEvidence?{minutesEvidence}:{})};
 }

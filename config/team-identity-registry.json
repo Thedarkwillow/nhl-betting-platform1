@@ -1,0 +1,21 @@
+{
+ "kind": "team_identity_registry_v1",
+ "note": "Canonical team codes per sport and verified provider aliases. An alias maps only within its sport. Ambiguous historical codes (for example relocated franchises) are not listed. Esports teams are provider-scoped ids and are bound per series, not by code.",
+ "sports": {
+  "NFL": {
+   "canonical": ["ARI","ATL","BAL","BUF","CAR","CHI","CIN","CLE","DAL","DEN","DET","GB","HOU","IND","JAX","KC","LAC","LAR","LV","MIA","MIN","NE","NO","NYG","NYJ","PHI","PIT","SEA","SF","TB","TEN","WAS"],
+   "aliases": {"LA":"LAR","WSH":"WAS","JAC":"JAX","AZ":"ARI","GNB":"GB","KAN":"KC","NOR":"NO","NWE":"NE","SFO":"SF","TAM":"TB","LVR":"LV"},
+   "sources": {"LA":"nflverse Rams code","WSH":"ESPN Commanders code","JAC":"legacy and sportsbook Jaguars code","AZ":"ESPN Cardinals short code","GNB":"Pro Football Reference","KAN":"Pro Football Reference","NOR":"Pro Football Reference","NWE":"Pro Football Reference","SFO":"Pro Football Reference","TAM":"Pro Football Reference","LVR":"Pro Football Reference"}
+  },
+  "NBA": {
+   "canonical": ["ATL","BOS","BKN","CHA","CHI","CLE","DAL","DEN","DET","GSW","HOU","IND","LAC","LAL","MEM","MIA","MIL","MIN","NOP","NYK","OKC","ORL","PHI","PHX","POR","SAC","SAS","TOR","UTA","WAS"],
+   "aliases": {"BRK":"BKN","CHO":"CHA","GS":"GSW","NO":"NOP","NY":"NYK","SA":"SAS","UTAH":"UTA","WSH":"WAS","PHO":"PHX"},
+   "sources": {"BRK":"Basketball Reference","CHO":"Basketball Reference","GS":"ESPN","NO":"ESPN","NY":"ESPN","SA":"ESPN","UTAH":"ESPN","WSH":"ESPN","PHO":"Basketball Reference and Underdog"}
+  },
+  "NHL": {
+   "canonical": ["ANA","BOS","BUF","CAR","CBJ","CGY","CHI","COL","DAL","DET","EDM","FLA","LAK","MIN","MTL","NJD","NSH","NYI","NYR","OTT","PHI","PIT","SEA","SJS","STL","TBL","TOR","UTA","VAN","VGK","WPG","WSH"],
+   "aliases": {"LA":"LAK","NJ":"NJD","SJ":"SJS","TB":"TBL","UTAH":"UTA","MON":"MTL","NAS":"NSH","WAS":"WSH","CLS":"CBJ","VEG":"VGK"},
+   "sources": {"LA":"ESPN","NJ":"ESPN","SJ":"ESPN","TB":"ESPN","UTAH":"ESPN","MON":"sportsbook feeds","NAS":"sportsbook feeds","WAS":"sportsbook feeds","CLS":"sportsbook feeds","VEG":"sportsbook feeds"}
+  }
+ }
+}

@@ -10,14 +10,14 @@ test("distribution probabilities are coherent",()=>{
 function league(){
  let x=7;const rnd=()=>{x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296;};
  const pois=mu=>{let L=Math.exp(-mu),k=0,p=1;do{k++;p*=rnd();}while(p>L);return k-1;};
- const finals=[],grades=[];const start=Date.parse("2026-10-01T00:00:00Z");
+ const T=["BOS","TBL","NJD","LAK","SJS","TOR","MTL","UTA"],TE=["BOS","TB","NJ","LA","SJ","TOR","MTL","UTAH"];const finals=[],grades=[];const start=Date.parse("2026-10-01T00:00:00Z");
  for(let p=0;p<40;p++){const mu=1+p%5;
   for(let g=0;g<60;g++){
    const s=start+g*86400000,startAt=new Date(s).toISOString(),availableAt=new Date(s+4*3600000).toISOString(),v=pois(mu);
-   finals.push({sport:"NHL",market:"sog",playerId:"p"+p,eventId:"e"+g+"_"+p,startAt,availableAt,value:v,officialFinal:true,opponent:"T"+(g%8),workload:{unit:"ice_minutes",value:18}});
+   finals.push({sport:"NHL",market:"sog",playerId:"p"+p,eventId:"e"+g+"_"+p,startAt,availableAt,value:v,officialFinal:true,opponent:T[g%8],workload:{unit:"ice_minutes",value:18}});
    if(g>=25){const line=mu-0.5,hit=v>line;const noisy=Math.min(0.9,Math.max(0.1,(hit?0.62:0.38)+(rnd()-0.5)*0.6));
     grades.push({platform:"PrizePicks",sport:"NHL",market:"sog",period:"full_game",eventId:"e"+g+"_"+p,playerId:"p"+p,line,tier:"standard",
-     asOf:new Date(s-3*3600000).toISOString(),startAt,outcome:hit?"higher":"lower",opponent:"T"+(g%8),
+     asOf:new Date(s-3*3600000).toISOString(),startAt,outcome:hit?"higher":"lower",opponent:TE[g%8],
      probability:{higher:rnd(),lower:rnd()},baseline:{higher:0.5,lower:0.5}});}
   }}
  return {finals,grades};
@@ -47,4 +47,18 @@ test("two holdout slates never satisfy the gate however large the effect",()=>{
  const few=grades.filter(g=>g.asOf<"2026-10-31");
  const r=m.evaluate(few,finals,{generatedAt:"2026-12-07T00:00:00Z",minHoldoutRows:10});
  a.ok(r.holdoutSlates<10);a.equal(r.gateSampleSufficient,false);a.deepEqual(r.holdoutBySport.NHL.supportedOverChampion,[]);
+});
+test("opponent join accounts for every row and the registry repairs provider code differences",()=>{
+ const {finals,grades}=league();
+ const r=m.evaluate(grades,finals,{generatedAt:"2026-12-07T00:00:00Z"});
+ const sum=o=>Object.values(o).reduce((s,x)=>s+Object.values(x).reduce((a,b)=>a+b,0),0);
+ a.equal(sum(r.opponentJoin.raw.bySportReason),r.rows.decided);a.equal(sum(r.opponentJoin.canonical.bySportReason),r.rows.decided);
+ a.ok(r.opponentJoin.canonical.total>r.opponentJoin.raw.total);
+ a.ok(r.opponentJoin.raw.bySportReason.NHL.no_prior_games_vs_opponent>0);
+ a.deepEqual(r.opponentJoin.unresolvedCodes,{});
+});
+test("unknown codes are reported, not guessed",()=>{
+ const idx=m.indexHistory([]);
+ const c=m.challengers({sport:"NBA",market:"points",playerId:"p",eventId:"z",line:20.5,asOf:"2026-11-15T00:00:00Z",opponent:"LA",probability:{higher:.5,lower:.5}},idx);
+ a.equal(c.opponentJoin.canonical,"opponent_code_unresolved");a.equal(c.opponentJoin.code,"LA");
 });

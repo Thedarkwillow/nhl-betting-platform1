@@ -70,18 +70,28 @@ function priorGames(idx,r){
  return out;
 }
 // Opponent allowance relative to the market average over the prior 120 days, shrunk toward 1 by 40 pseudo-rows.
-function opponentFactor(idx,r){
- if(typeof r.opponent!=="string"||!r.opponent)return {factor:1,rows:0};
+// mode "canonical" joins through the shared team identity registry; mode "raw" compares provider codes literally.
+const {canonicalTeam}=require("./team-identity-registry.cjs");
+const teamKey=(sport,code,mode)=>mode==="raw"?(typeof code==="string"&&code?code:null):canonicalTeam(sport,code);
+function opponentFactor(idx,r,mode="canonical"){
+ if(typeof r.opponent!=="string"||!r.opponent)return {factor:1,rows:0,reason:"missing_opponent"};
+ const want=teamKey(r.sport,r.opponent,mode);
+ if(!want)return {factor:1,rows:0,reason:"opponent_code_unresolved",code:r.opponent};
  const t=dt(r.asOf),from=t-120*86400000,rows=idx.byMarket.get(JSON.stringify([r.sport,r.market]))??[];
- let S=0,N=0,So=0,No=0;
- for(const v of rows){const a=dt(v.availableAt);if(a>t)break;if(dt(v.startAt)<from)continue;S+=v.value;N++;if(v.opponent===r.opponent){So+=v.value;No++;}}
- if(N<50||!(S>0))return {factor:1,rows:No};
+ let S=0,N=0,So=0,No=0,seenCodes=0;
+ for(const v of rows){const a=dt(v.availableAt);if(a>t)break;if(dt(v.startAt)<from)continue;S+=v.value;N++;
+  const k=teamKey(v.sport,v.opponent,mode);if(k)seenCodes++;if(k===want){So+=v.value;No++;}}
+ if(N===0)return {factor:1,rows:0,reason:"no_prior_market_finals"};
+ if(N<50||!(S>0))return {factor:1,rows:No,reason:"market_history_sparse"};
+ if(No===0)return {factor:1,rows:0,reason:seenCodes===0?"finals_lack_opponent_codes":"no_prior_games_vs_opponent"};
  const mean=S/N,K=40;
- return {factor:Math.min(1.5,Math.max(0.67,(So+K*mean)/((No+K)*mean))),rows:No};
+ return {factor:Math.min(1.5,Math.max(0.67,(So+K*mean)/((No+K)*mean))),rows:No,reason:"matched"};
 }
 function challengers(r,idx){
  const h=priorGames(idx,r);
- const out={champion:normHigher(r.probability),historicalFrequency:normHigher(r.baseline),priorGames:h.length,opponentRows:0,workloadRows:0};
+ const o=opponentFactor(idx,r),oRaw=opponentFactor(idx,r,"raw");
+ const out={champion:normHigher(r.probability),historicalFrequency:normHigher(r.baseline),priorGames:h.length,opponentRows:o.rows,workloadRows:0,
+  opponentJoin:{canonical:o.reason,raw:oRaw.reason,code:o.code??null}};
  if(h.length<7)return out;
  const vals=h.map(x=>x.value),w=decay(h.length);
  const season=weightedMoments(vals,w);
@@ -89,8 +99,8 @@ function challengers(r,idx){
  const recent=weightedMoments(vals.slice(0,5),Array(Math.min(5,vals.length)).fill(1));
  // Recent form moves the mean only; dispersion comes from the longer sample.
  out.recentForm=sides(recent.mean,season.var*(recent.mean/Math.max(season.mean,1e-6)||1),r.line);
- const o=opponentFactor(idx,r);out.opponentRows=o.rows;
  out.matchupAdjusted=sides(season.mean*o.factor,season.var*o.factor,r.line);
+ out.matchupAdjustedRawCodes=sides(season.mean*oRaw.factor,season.var*oRaw.factor,r.line);
  const wk=h.filter(x=>x.workload&&finite(x.workload.value)&&x.workload.value>0);
  if(wk.length>=5){
   out.workloadRows=wk.length;
@@ -129,7 +139,7 @@ function pairedBootstrap(rows,model,seed=20261206,reps=1000){
  draws.sort((a,b)=>a-b);
  return {slates:slates.length,rows:n,brierDifference:point,ci95:[draws[Math.floor(0.025*reps)],draws[Math.floor(0.975*reps)]]};
 }
-const MODELS=["champion","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","workloadAdjusted","championShrunk","distributionShrunk"];
+const MODELS=["champion","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","championShrunk","distributionShrunk"];
 function fitShrink(rows,model){
  let best={lambda:1,brier:Infinity};
  for(let l=0;l<=1.0001;l+=0.05){
@@ -187,8 +197,12 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
   holdout:report(holdout,{bootstrap:true}),
   holdoutBySport,
   holdoutByMarket:Object.fromEntries([...groups(holdout,r=>r.sport+"|"+r.market)].filter(([,s])=>s.length>=30).map(([k,s])=>[k,{rows:s.length,models:report(s)}])),
+  opponentJoin:(()=>{const acc={};for(const mode of ["raw","canonical"]){const by={};for(const r of rows){const s=(by[r.sport]??={});const k=r.c.opponentJoin[mode];s[k]=(s[k]??0)+1;}
+    acc[mode]={total:rows.filter(r=>r.c.opponentJoin[mode]==="matched").length,bySportReason:by};}
+   const codes={};for(const r of rows)if(r.c.opponentJoin.canonical==="opponent_code_unresolved"){const s=(codes[r.sport]??={});s[r.c.opponentJoin.code]=(s[r.c.opponentJoin.code]??0)+1;}
+   acc.unresolvedCodes=codes;return acc;})(),
   coverage:{withDistribution:rows.filter(r=>finite(r.c.distribution)).length,withWorkload:rows.filter(r=>finite(r.c.workloadAdjusted)).length,
-   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length}};
+   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
 }
 function validatePublic(x,at){
  const t=Date.parse(x?.generatedAt);

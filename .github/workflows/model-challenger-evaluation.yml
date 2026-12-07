@@ -1,7 +1,7 @@
 name: Model challenger chronological evaluation
 on:
   pull_request:
-    paths: ['.github/workflows/model-challenger-evaluation.yml','src/model-challenger-evaluation.cjs','scripts/evaluate-model-challengers.cjs','test/model-challenger-evaluation.test.cjs']
+    paths: ['.github/workflows/model-challenger-evaluation.yml','src/model-challenger-evaluation.cjs','scripts/evaluate-model-challengers.cjs','test/model-challenger-evaluation.test.cjs','src/team-identity-registry.cjs','config/team-identity-registry.json','test/team-identity-registry.test.cjs']
   workflow_dispatch:
   schedule:
     # 21:05 Pacific (standard time), after evening finals ingestion and grading; outside the morning capture windows.
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/model-challenger-evaluation.test.cjs test/publish-pickfinder-derived.test.cjs
+      - run: node --test test/model-challenger-evaluation.test.cjs test/team-identity-registry.test.cjs test/publish-pickfinder-derived.test.cjs
   report:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

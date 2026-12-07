@@ -38,3 +38,14 @@ test("lobby type counts as tournament evidence only when league id is absent",()
  const ms=[...Array.from({length:10},(_,i)=>({...base,match_id:i+1,start_time:base.start_time+i*3600,lobby_type:1})),{...base,match_id:99,leagueid:0,lobby_type:1}];
  a.equal(b.mapHistory(ms,"2026-12-30T00:00:00Z").maps,10);
 });
+test("a team alias needs two corroborating players on one OpenDota team and a label found in its name",()=>{
+ const pros=[{account_id:1,name:"A1",team_id:9,team_tag:"PV",team_name:"PARIVISION"},{account_id:2,name:"A2",team_id:9,team_tag:"PV",team_name:"PARIVISION"},
+  {account_id:3,name:"B1",team_id:7,team_tag:"LGD",team_name:"LGD Gaming"},{account_id:4,name:"C1",team_id:5,team_tag:"XG",team_name:"Xtreme Gaming"},{account_id:5,name:"C2",team_id:6,team_tag:"GM",team_name:"Game Master"}];
+ const ix=b.indexPros(pros);
+ const offers=[{player:"A1",team:"PARI"},{player:"A2",team:"PARI"},{player:"B1",team:"Liquid"},{player:"C1",team:"Tidebd"},{player:"C2",team:"Tidebd"}];
+ const al=b.corroboratedTeamAliases(offers,ix);
+ a.deepEqual([...al.keys()],["pari"]);
+ a.equal(b.bind(offers[0],ix,al).reason,"bound_exact_name_corroborated_team_alias");
+ a.equal(b.bind(offers[2],ix,al).reason,"name_match_team_mismatch");
+ a.equal(b.bind(offers[3],ix,al).reason,"name_match_team_mismatch");
+});

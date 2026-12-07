@@ -125,6 +125,7 @@ export const CONTEXT_COUNTED_EVENTS=Object.freeze({"morning-paper-calibration.ym
 export const RESERVED_HOURS=Object.freeze([5,6,7,8,9,10]);
 export const AUDIT_WORKFLOW="workflow-failure-supervisor.yml";
 export const MAX_CONTEXT_ATTEMPTS=3;
+export const STALE_QUEUE_MS=30*60*1000;
 async function runsToday(base,now,headers,client){
  const list=await client(base+"/runs?per_page=100&created="+new Date(now).toISOString().slice(0,10),{headers});
  if(!list?.ok)throw Error("context audit unavailable HTTP "+Number(list?.status||0));
@@ -140,7 +141,10 @@ const dispatchHeaders=(env,agent)=>{
 export function chooseContextDispatch(runs,{at,day,hour,events=null}){
  const now=new Date(at).getTime();
  const same=runs.filter(x=>{const t=Date.parse(x?.created_at);return Number.isFinite(t)&&t<=now&&pacificClock(t).day===day&&pacificClock(t).hour===hour&&(!events||events.includes(x?.event));});
- if(same.some(x=>["queued","in_progress","waiting","pending","requested"].includes(x.status)))return {decision:"context_already_running"};
+ // GitHub occasionally accepts a dispatch and never starts it (no jobs, stays queued; seen 2026-12-07 11:20 PT beside a
+ // startup_failure). A run still waiting to start after STALE_QUEUE_MS no longer blocks a retry; it still counts as an attempt.
+ const live=x=>x.status==="in_progress"||(["queued","waiting","pending","requested"].includes(x.status)&&now-Date.parse(x.created_at)<STALE_QUEUE_MS);
+ if(same.some(live))return {decision:"context_already_running"};
  if(same.some(x=>x.conclusion==="success"))return {decision:"context_already_current"};
  if(same.filter(x=>x.event==="workflow_dispatch").length>=MAX_CONTEXT_ATTEMPTS)return {decision:"context_attempt_limit"};
  return {decision:"dispatch"};

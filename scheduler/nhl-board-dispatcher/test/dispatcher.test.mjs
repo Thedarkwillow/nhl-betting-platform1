@@ -133,3 +133,13 @@ test("scheduled workflows never use capture or audit hours; grading is dispatche
  // Weather refresh at 03:20 Pacific in PST and PDT.
  for(const t of ["2026-12-08T11:20:00Z","2026-07-08T10:20:00Z"])assert.equal((await contextTick({env:token,now:t,client:client([],[]),workflow:"morning-nfl-weather-evidence.yml"})).decision,"context_dispatched");
 });
+
+test("a dispatch GitHub never starts stops blocking after 30 minutes but still counts as an attempt",async()=>{
+ const {chooseContextDispatch}=await import("../src/index.mjs");
+ const q=(at)=>({created_at:at,status:"queued",conclusion:null,event:"workflow_dispatch"});
+ const day="2026-12-07",hour=11;
+ assert.equal(chooseContextDispatch([q("2026-12-07T19:20:57Z")],{at:"2026-12-07T19:40:00Z",day,hour}).decision,"context_already_running");
+ assert.equal(chooseContextDispatch([q("2026-12-07T19:05:00Z")],{at:"2026-12-07T19:40:00Z",day,hour}).decision,"dispatch");
+ assert.equal(chooseContextDispatch([q("2026-12-07T19:00:00Z"),q("2026-12-07T19:01:00Z"),q("2026-12-07T19:02:00Z")],{at:"2026-12-07T19:40:00Z",day,hour}).decision,"context_attempt_limit");
+ assert.equal(chooseContextDispatch([{created_at:"2026-12-07T19:00:00Z",status:"in_progress",event:"workflow_dispatch"}],{at:"2026-12-07T19:50:00Z",day,hour}).decision,"context_already_running");
+});

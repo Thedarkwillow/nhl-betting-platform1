@@ -26,3 +26,13 @@ test("current published NBA fantasy scoring and book-scoped defensive market map
  a.equal(withSums(rows.slice(0,1)).some(r=>r.market==="soloPlusAssists"),false);
  a.equal(withSums([rows[0],{...rows[1],value:2},rows[1]]).some(r=>r.market==="soloPlusAssists"),false);
 });
+
+test("an incomplete day among the last three is retried after two hours, ahead of unvisited older dates",()=>{
+ const rr=[{sport:"NBA",date:"2026-12-06",observedAt:"2026-12-07T08:07:59Z",complete:false}];
+ // 09:00 Pacific Dec 7: only 1 hour after the attempt, so the older unvisited date is next.
+ a.notEqual(nextDay("NBA",2026,"2026-12-07T09:00:00Z",rr),"2026-12-06");
+ // 15:45 Pacific Dec 7: retry Dec 6 first.
+ a.equal(nextDay("NBA",2026,"2026-12-07T23:45:00Z",rr),"2026-12-06");
+ // Older than three days: back to the weekly retry.
+ a.notEqual(nextDay("NBA",2026,"2026-12-11T23:45:00Z",rr),"2026-12-06");
+});

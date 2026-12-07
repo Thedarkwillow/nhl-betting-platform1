@@ -172,3 +172,12 @@ test("grading diagnostics flag frozen event ids outside the official finals name
  const g=gradeDiagnostics({rows},[],"2026-12-06T23:00:00Z");
  a.equal(g.rows,6);a.equal(g.eventIdOutsideFinalsNamespace,2);a.equal(g.noFinalForEvent,6);
 });
+test("missing player-market rows in a final game are split by cause, never graded",()=>{
+ const {gradeDiagnostics}=require("../scripts/morning-paper-research.cjs");
+ const f={sport:"NFL",officialFinal:true,startAt:"2026-12-06T18:00:00Z",availableAt:"2026-12-07T01:00:00Z",value:3};
+ const finals=[{...f,market:"receptions",eventId:"2026_14_A_B",playerId:"p1"},{...f,market:"receptions",eventId:"2026_13_A_C",playerId:"p2"}];
+ const rows=[{sport:"NFL",market:"rushing_yards",eventId:"2026_14_A_B",playerId:"p1"},{sport:"NFL",market:"receptions",eventId:"2026_14_A_B",playerId:"p2"},{sport:"NFL",market:"receptions",eventId:"2026_14_A_B",playerId:"p9"}];
+ const g=gradeDiagnostics({rows},finals,"2026-12-07T02:00:00Z");
+ a.equal(g.eventFinalButNoPlayerMarket,3);a.equal(g.resolvable,0);
+ a.deepEqual(g.missingStat,{playerHasOtherStatsInGame:1,playerNoStatsInGameButSeenInOtherGames:1,playerIdNeverSeenInFinals:1,byMarket:{rushing_yards:1,receptions:2}});
+});

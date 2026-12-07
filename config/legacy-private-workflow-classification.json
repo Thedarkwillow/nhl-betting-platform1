@@ -4,10 +4,11 @@
  "method": "latest non-pull-request run within 14 days (since 2026-11-22), schedule/workflow_run triggers, and test/script references",
  "note": "Categories: retired_in_this_change (dormant, unscheduled, unreferenced; recoverable from git history), retire (dormant but referenced by tests/scripts), migrate_priority, consolidate_or_migrate, externally_blocked_or_retired_provider. Legacy repository contents were never read.",
  "counts": {
-  "retired_in_this_change": 104,
+  "retired_in_this_change": 112,
   "consolidate_or_migrate": 71,
-  "migrate_priority": 19,
-  "externally_blocked_or_retired_provider": 5,
+  "migrate_priority": 11,
+  "migrated_to_r2": 2,
+  "externally_blocked_or_retired_provider": 3,
   "retire": 3
  },
  "workflows": [
@@ -107,7 +108,10 @@
    "scheduled": false,
    "lastRun": "2026-11-25T04:42:28Z",
    "lastConclusion": "success",
-   "category": "migrate_priority"
+   "category": "retired_in_this_change",
+   "previousCategory": "migrate_priority",
+   "retiredOn": "2026-12-07",
+   "retiredReason": "unscheduled one-off or revoked-source workflow; last run before 2026-11-30; history preserved in git"
   },
   {
    "workflow": "esports-advanced-ten-priority.yml",
@@ -143,7 +147,10 @@
    "scheduled": false,
    "lastRun": "2026-11-25T04:27:56Z",
    "lastConclusion": "success",
-   "category": "migrate_priority"
+   "category": "retired_in_this_change",
+   "previousCategory": "migrate_priority",
+   "retiredOn": "2026-12-07",
+   "retiredReason": "unscheduled one-off or revoked-source workflow; last run before 2026-11-30; history preserved in git"
   },
   {
    "workflow": "freeze-private-nhl-nfl-pregame-now.yml",
@@ -164,7 +171,10 @@
    "scheduled": false,
    "lastRun": "2026-11-25T01:08:31Z",
    "lastConclusion": "success",
-   "category": "migrate_priority"
+   "category": "retired_in_this_change",
+   "previousCategory": "migrate_priority",
+   "retiredOn": "2026-12-07",
+   "retiredReason": "unscheduled one-off or revoked-source workflow; last run before 2026-11-30; history preserved in git"
   },
   {
    "workflow": "getodds-secure-preflight.yml",
@@ -346,8 +356,11 @@
    "scheduled": false,
    "lastRun": "2026-11-26T01:56:35Z",
    "lastConclusion": "skipped",
-   "category": "externally_blocked_or_retired_provider",
-   "activity": "inactive_owner_paused_jobs_gated_off"
+   "category": "retired_in_this_change",
+   "previousCategory": "externally_blocked_or_retired_provider",
+   "retiredOn": "2026-12-07",
+   "retiredReason": "unscheduled one-off or revoked-source workflow; last run before 2026-11-30; history preserved in git",
+   "previousActivity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "pickfinder-comparison-history.yml",
@@ -370,8 +383,11 @@
    "scheduled": false,
    "lastRun": "2026-11-29T03:18:47Z",
    "lastConclusion": "success",
-   "category": "externally_blocked_or_retired_provider",
-   "activity": "inactive_owner_paused_jobs_gated_off"
+   "category": "retired_in_this_change",
+   "previousCategory": "externally_blocked_or_retired_provider",
+   "retiredOn": "2026-12-07",
+   "retiredReason": "unscheduled one-off or revoked-source workflow; last run before 2026-11-30; history preserved in git",
+   "previousActivity": "inactive_owner_paused_jobs_gated_off"
   },
   {
    "workflow": "private-advanced-component-evidence.yml",
@@ -602,7 +618,10 @@
    "scheduled": false,
    "lastRun": "2026-11-22T16:47:13Z",
    "lastConclusion": "success",
-   "category": "migrate_priority"
+   "category": "retired_in_this_change",
+   "previousCategory": "migrate_priority",
+   "retiredOn": "2026-12-07",
+   "retiredReason": "unscheduled one-off or revoked-source workflow; last run before 2026-11-30; history preserved in git"
   },
   {
    "workflow": "private-nhl-nov16-pending-player-reconciliation.yml",
@@ -1215,7 +1234,10 @@
    "scheduled": false,
    "lastRun": "2026-11-24T16:42:36Z",
    "lastConclusion": "success",
-   "category": "migrate_priority"
+   "category": "retired_in_this_change",
+   "previousCategory": "migrate_priority",
+   "retiredOn": "2026-12-07",
+   "retiredReason": "unscheduled one-off or revoked-source workflow; last run before 2026-11-30; history preserved in git"
   },
   {
    "workflow": "validate-private-ice-role-pr253.yml",
@@ -1250,7 +1272,10 @@
    "scheduled": false,
    "lastRun": "2026-11-23T13:42:10Z",
    "lastConclusion": "success",
-   "category": "migrate_priority"
+   "category": "retired_in_this_change",
+   "previousCategory": "migrate_priority",
+   "retiredOn": "2026-12-07",
+   "retiredReason": "unscheduled one-off or revoked-source workflow; last run before 2026-11-30; history preserved in git"
   },
   {
    "workflow": "validate-private-pr120.yml",
@@ -1443,8 +1468,8 @@
   }
  ],
  "inactiveReferences": {
-  "count": 13,
+  "count": 11,
   "definition": "every job that references the legacy repository or its token is gated off with if: false (owner-directed pause); reference is historical, not an active dependency",
-  "activeRemaining": 83
+  "activeRemaining": 77
  }
 }

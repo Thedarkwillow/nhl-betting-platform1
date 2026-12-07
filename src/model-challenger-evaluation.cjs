@@ -183,7 +183,8 @@ const SHRINK_BASES=[...FROZEN_SHADOWS,"specialTeamsExposure","recentForm","match
 // Candidates for per-market selection (chosen on training rows only).
 const SELECTABLE=[...FROZEN_SHADOWS.map(x=>x+"Shrunk"),"specialTeamsExposureShrunk","coinFlip","championShrunk","distributionShrunk","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","championDirectional"];
 function fitShrink(rows,model){
- let best={lambda:1,brier:Infinity};
+ // With no training rows there is nothing to fit: report lambda null so no shrunk variant is produced.
+ let best={lambda:null,brier:Infinity,n:0};
  for(let l=0;l<=1.0001;l+=0.05){
   let s=0,n=0;for(const r of rows){const p=r.c[model];if(!finite(p))continue;s+=(clamp(0.5+l*(p-0.5))-r.y)**2;n++;}
   if(n&&s/n<best.brier-1e-12)best={lambda:Math.round(l*100)/100,brier:s/n,n};
@@ -233,13 +234,13 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
  for(const r of rows){
   const f=fitted[r.sport];
   r.c.coinFlip=0.5;
-  for(const b of SHRINK_BASES)if(finite(r.c[b]))r.c[b+"Shrunk"]=0.5+f[b].lambda*(r.c[b]-0.5);
+  for(const b of SHRINK_BASES)if(finite(r.c[b])&&finite(f[b].lambda))r.c[b+"Shrunk"]=0.5+f[b].lambda*(r.c[b]-0.5);
   const dl=(r.c.champion>=0.5?f.directional.higher:f.directional.lower).lambda;r.c.championDirectional=0.5+(Number.isFinite(dl)?dl:1)*(r.c.champion-0.5);
   r.c.championSampleShrunk=0.5+(r.c.priorGames/(r.c.priorGames+f.sampleSizeK.k))*(r.c.champion-0.5);
-  r.c.championMarketCalibrated=0.5+(f.market[r.market]?.lambda??f.champion.lambda)*(r.c.champion-0.5);
+  r.c.championMarketCalibrated=0.5+(f.market[r.market]?.lambda??f.champion.lambda??1)*(r.c.champion-0.5);
   r.c.championBiasCorrected=sig(logit(r.c.champion)+f.bias.b);
-  r.c.championShrunk=0.5+f.champion.lambda*(r.c.champion-0.5);
-  if(finite(r.c.distribution))r.c.distributionShrunk=0.5+f.distribution.lambda*(r.c.distribution-0.5);
+  r.c.championShrunk=0.5+(f.champion.lambda??1)*(r.c.champion-0.5);
+  if(finite(r.c.distribution))r.c.distributionShrunk=0.5+(f.distribution.lambda??1)*(r.c.distribution-0.5);
  }
  // Per-market feature selection on training rows: lowest training Brier among SELECTABLE with full coverage,
  // falling back to the sport-level choice when a market has fewer than 30 training rows. Holdout never informs the choice.

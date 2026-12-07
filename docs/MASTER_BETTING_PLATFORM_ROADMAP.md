@@ -1,5 +1,31 @@
 # Master Roadmap — Multi-Sport Player Prop Research Platform
 
+**December 7 Pacific morning checkpoints (05:30, 07:15, 07:45) — evidence only, no task checked off.** Evidence for RP-PAPER-DAILY-GRADE-65, RP-SCHEDULER-FAILURE-SUPERVISOR-71 and RP-ALL-TIER-CONTEXT-60.
+
+- **Scheduling (RP-SCHEDULER-FAILURE-SUPERVISOR-71):**
+  - The Cloudflare 04:20 PT tick dispatched context readiness ([47819142976](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47819142976)) and NFL upcoming context ([47819142828](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47819142828)), both successful.
+  - GitHub dropped the 03:50 PT grading schedule, the 21:05 PT challenger evaluation and both weather-context schedules (04:50 and 05:50 PT).
+  - Grading was dispatched at 05:31 PT ([47831390583](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47831390583)) and published ([47831663946](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47831663946)), both done by 05:35.
+  - Weather evidence is stale: the 04:20 context receipt reports newest weather readback 2026-12-06T21:26Z (about 15 hours), so today's NFL weather shadows use that forecast. Follow-up: have the Cloudflare tick also dispatch the weather refresh (not changed during the capture windows).
+- **6 AM window:**
+  - Captures ran as Cloudflare dispatches (PrizePicks partner, Odds API and Underdog, three each).
+  - The finals watchdog woke 14 times in the window and skipped every time with reason protected_morning_window.
+  - BDL runs after the cutoff (09:03Z and 09:57Z) returned trial_deadline with 0 requests.
+- **06 PT freezes (RP-ALL-TIER-CONTEXT-60):** immutable pregame freezes verified with readback ([47837919662](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47837919662), [47837973343](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47837973343)); later runs reported immutable_freeze_already_exists (duplicate guard).
+  - Alternate tiers, PrizePicks: NFL 232, NHL 324.
+  - Alternate tiers, Underdog: NBA 230, NFL 30, NHL 52.
+  - Standard, PrizePicks: NFL 26, NHL 15.
+  - Standard, Underdog: NBA 124, NFL 24, NHL 11.
+  - NBA PrizePicks: freeze_unavailable (unverified source; no native NBA feed).
+  - Per-tier Goblin and Demon counts are not in the run log and will be read from graded results.
+- **NBA Underdog join** (diagnosis [47858181533](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47858181533), 2026-12-07 slot 06): 522 rows over 4 events and 8 team-pair labels; 459 roster matches, 47 roster-field conflicts, 16 players not matched. No WAS game today, so the NY or WSH case from #707 was not exercised.
+- **Grading (RP-PAPER-DAILY-GRADE-65):**
+  - Dec 6 09 PT cohort unchanged since 00:05: 410 correct, 367 incorrect, 7 push, 0 void, 110 pending, 52.8 percent, Brier 0.2563 (historical-frequency Brier 0.2578, always-Higher 53.9 percent).
+  - By sport: NBA 64 and 44, NFL 319 and 299, NHL 27 and 24 (correct and incorrect).
+  - By platform: PrizePicks 181 and 159, Underdog 229 and 208.
+  - The 110 pending rows persisted through a second settlement and need cause-level diagnosis.
+- **Shadow challengers** (NFL holdout, 2 slates, descriptive): current model Brier 0.2604, historical frequency 0.2621, defense vs position 0.2635, team matchup 0.2715, weather 0.2488. Nothing promoted.
+
 **December 7 Pacific 00:05 checkpoint — evidence only, no task checked off.**
 
 - **Ingestion:** no scheduled finals run fired (NFL 16:42 and 22:42 PT; NBA/NHL 20:42 and 23:42 PT all dropped by GitHub).

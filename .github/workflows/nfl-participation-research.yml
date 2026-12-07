@@ -43,11 +43,16 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           d="$RUNNER_TEMP/ftn"; mkdir -p "$d"; trap 'rm -rf "$d"' EXIT
           for y in 2023 2024 2025 2026; do
             if curl -fsSL --max-time 180 -o "$d/pbp_participation_$y.csv" "https://github.com/nflverse/nflverse-data/releases/download/pbp_participation/pbp_participation_$y.csv"; then echo "season $y downloaded"; else echo "season $y not published"; rm -f "$d/pbp_participation_$y.csv"; fi
           done
-          node scripts/aggregate-nfl-participation.cjs "$d/agg.json" "$d"/pbp_participation_*.csv
+          # Verified upload clock of each release asset (public release metadata; the file version actually downloaded).
+          curl -fsSL --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/nflverse/nflverse-data/releases/tags/pbp_participation" \
+            | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{const r=JSON.parse(s);const m={};for(const a of r.assets||[])if(/^pbp_participation_\d{4}\.csv$/.test(a.name))m[a.name]=a.updated_at;process.stdout.write(JSON.stringify(m));console.error(JSON.stringify(m));})' > "$d/meta.json"
+          node scripts/aggregate-nfl-participation.cjs "$d/agg.json" "$d/meta.json" "$d"/pbp_participation_*.csv
           node scripts/evaluate-nfl-participation-challengers.cjs "$d/agg.json"

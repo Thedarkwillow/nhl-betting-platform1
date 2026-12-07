@@ -99,3 +99,14 @@ test("frozen pregame shadow probabilities are scored when present",()=>{
  a.equal(r.coverage.frozenShadows.teamMatchupShadow,Math.floor(grades.length/2));
  a.ok(r.holdout.teamMatchupShadow.n>0&&r.holdout.teamMatchupShadow.brier<0.25);
 });
+test("NHL strength splits attach from the archive and are used only after their archive clock",async()=>{
+ const {attachSpecialTeams}=require("../scripts/evaluate-model-challengers.cjs");
+ const finals=[];
+ for(let g=0;g<8;g++){const startAt=new Date(Date.parse("2026-11-01T00:00:00Z")+g*2*864e5).toISOString();
+  finals.push({sport:"NHL",market:"shots_on_goal",playerId:"8470000",eventId:String(2026020100+g),startAt,availableAt:new Date(Date.parse(startAt)+864e5).toISOString(),officialFinal:true,value:3+g%2,team:"BOS",opponent:"TOR"});}
+ const docs=new Map(finals.map((v,i)=>["morning/nhl-special-teams/v1/"+v.eventId+".json",Buffer.from(JSON.stringify({kind:"nhl_special_teams_game_v1",observedAt:i<6?"2026-11-20T00:00:00Z":"2026-12-30T00:00:00Z",players:[{playerId:8470000,ev:960,pp:180,pk:0}]}))]));
+ const st=await attachSpecialTeams({read:async k=>docs.get(k)??null},finals,"2026-11-25T00:00:00Z");
+ a.equal(st.finalsWithSplits,8);
+ const c=m.challengers({sport:"NHL",market:"shots_on_goal",playerId:"8470000",eventId:"x",team:"BOS",opponent:"TOR",line:2.5,asOf:"2026-11-25T00:00:00Z",probability:{higher:.5,lower:.5}},m.indexHistory(finals));
+ a.equal(c.specialTeamsGames,6);a.ok(c.specialTeamsExposure>0.5);
+});

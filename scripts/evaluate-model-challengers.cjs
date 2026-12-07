@@ -40,12 +40,27 @@ function finalsAsOfEachFreeze(root,grades,now,load){
  for(const k of bad)best.delete(k);
  const out=[...best.values()];out.snapshots=clocks.length;out.conflictsDropped=bad.size;return out;
 }
+// Attach archived NHL strength splits (seconds at even strength, power play, penalty kill) to NHL finals. A split is only
+// usable after its own archive clock, which the challenger enforces against each forecast's freeze clock.
+async function attachSpecialTeams(a,finals,now,{days=150}={}){
+ const from=Date.parse(now)-days*86400000,ids=[...new Set(finals.filter(v=>v.sport==="NHL"&&Date.parse(v.startAt)>=from).map(v=>v.eventId))];
+ const byGame=new Map();let read=0,found=0;
+ for(const id of ids){if(!/^\d{10}$/.test(String(id)))continue;read++;
+  const raw=await a.read("morning/nhl-special-teams/v1/"+id+".json",{missingOk:true});if(!raw)continue;
+  const d=JSON.parse(raw.toString());if(d?.kind!=="nhl_special_teams_game_v1"||!Array.isArray(d.players))continue;found++;
+  byGame.set(String(id),{at:d.observedAt,players:new Map(d.players.map(p=>[String(p.playerId),p]))});}
+ let attached=0;
+ for(const v of finals){if(v.sport!=="NHL")continue;const g=byGame.get(String(v.eventId));const p=g?.players.get(String(v.playerId));
+  if(p&&[p.ev,p.pp,p.pk].every(Number.isFinite)){v.special={ev:p.ev,pp:p.pp,pk:p.pk,availableAt:g.at};attached++;}}
+ return {gamesChecked:read,gamesWithSplits:found,finalsWithSplits:attached};
+}
 async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirname,"..")}={}){
  const t=Date.parse(now().toISOString()),at=new Date(t).toISOString();
  const {grades,docs}=await readGrades(a,t,lookbackDays);
  if(!docs)throw Error("no_settlement_archive");
  const finals=finalsAsOfEachFreeze(root,grades,at,history);
- return {...evaluate(grades,finals,{generatedAt:at}),sources:{settlementDocuments:docs,lookbackDays,officialFinals:finals.length,historySnapshots:finals.snapshots}};
+ const special=await attachSpecialTeams(a,finals,at);
+ return {...evaluate(grades,finals,{generatedAt:at}),sources:{specialTeams:special,settlementDocuments:docs,lookbackDays,officialFinals:finals.length,historySnapshots:finals.snapshots}};
 }
 if(require.main===module)(async()=>{
  const out=process.argv[2];
@@ -56,4 +71,4 @@ if(require.main===module)(async()=>{
  console.log(JSON.stringify({rows:s.rows,selection:s.selection,ablation:s.ablation,coverage:s.coverage,holdout:brief(s.holdout),
   holdoutBySport:Object.fromEntries(Object.entries(s.holdoutBySport).map(([k,v])=>[k,{rows:v.rows,supported:v.supportedOverChampion,models:brief(v.models)}]))}));
 })().catch(e=>{console.error("Challenger evaluation stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
-module.exports={run,finalsAsOfEachFreeze};
+module.exports={attachSpecialTeams,run,finalsAsOfEachFreeze};

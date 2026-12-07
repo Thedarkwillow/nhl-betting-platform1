@@ -24,28 +24,30 @@ function row(parts,at,limit){
     seconds===0&&values.some(x=>x!==0))return null;
  return {seconds,points:pts,rebounds:reb,assists:ast,steals:stl,blocks:blk,turnovers:to,threePointersMade:three};
 }
-function table(lines,scope){
- if(!lines.length||!cols.test(lines[0]))return null;
+function table(lines,scope,why={}){
+ const no=(k,l)=>{why.tableReason??=k;if(l!==undefined)why.tableLine??=String(l).slice(0,160);return null;};
+ if(!lines.length||!cols.test(lines[0]))return no('column_header',lines[0]);
  const players=new Map(); let total;
  for(const line of lines.slice(1)){
   const p=line.split(' '),time=p.findIndex(x=>/^\d{1,3}:[0-5]\d$/.test(x));
-  if(time===0){total=row(p,0,19800);break;}
-  if(!/^\d{1,2}$/.test(p[0]))return null;
+  if(time===0){total=row(p,0,19800);if(!total)return no('total_row',line);break;}
+  if(!/^\d{1,2}$/.test(p[0]))return no('row_no_jersey',line);
   const marker=p.indexOf('DNP');
   if(marker>=2&&p[marker+1]==='-'&&time<0){
    const name=canon(p.slice(1,marker).join(' '));
-   if(!name||players.has(name))return null;
+   if(!name||players.has(name))return no('dnp_name',line);
    players.set(name,{seconds:0,...Object.fromEntries(STAT.map(k=>[k,0]))});continue;
   }
-  if(time<2)return null;
+  if(time<2)return no('row_no_minutes',line);
   const end=/^[FCG]$/.test(p[time-1])?time-1:time;
   const name=canon(p.slice(1,end).join(' ')),stats=row(p,time,LIMIT[scope]);
-  if(!name||!stats||players.has(name))return null;
+  if(!name||!stats||players.has(name))return no(!name?'row_name':!stats?'row_stats':'row_duplicate',line);
   players.set(name,stats);
  }
- if(!total||players.size<5||(scope==='final'?total.seconds<14400||total.seconds>19800:total.seconds!==LIMIT[scope]*5)||
+  if(!total)return no('no_total_row');
+ if(players.size<5||(scope==='final'?total.seconds<14400||total.seconds>19800:total.seconds!==LIMIT[scope]*5)||
     Math.abs([...players.values()].reduce((n,x)=>n+x.seconds,0)-total.seconds)>15||
-    STAT.filter(k=>k!=='turnovers').some(k=>[...players.values()].reduce((n,x)=>n+x[k],0)!==total[k]))return null;
+    STAT.filter(k=>k!=='turnovers').some(k=>[...players.values()].reduce((n,x)=>n+x[k],0)!==total[k]))return no('totals_check');
  return {players,total};
 }
 function sections(text,gameDate,why={}){
@@ -63,8 +65,8 @@ function sections(text,gameDate,why={}){
   if(!lines[2]?.startsWith(date+' '))return no('date_line_mismatch');
   const a=lines.findIndex(x=>x.startsWith('VISITOR: ')),h=lines.findIndex(x=>x.startsWith('HOME: '));
   if(a<0||h<=a)return no('visitor_home_missing_'+scope);
-  const away=table(lines.slice(a+1,h),scope),home=table(lines.slice(h+1),scope);
-  if(!away||!home)return no('table_unparsed_'+scope+(away?'_home':'_away'));
+  const tw={},away=table(lines.slice(a+1,h),scope,tw),home=away&&table(lines.slice(h+1),scope,tw);
+  if(!away||!home){why.tableReason=tw.tableReason;why.tableLine=tw.tableLine;return no('table_unparsed_'+scope+(away?'_home':'_away')+'_'+tw.tableReason);}
   const stage={away,home};
   const fingerprint=x=>JSON.stringify(x,(_k,v)=>v instanceof Map?[...v].sort(([a],[b])=>a.localeCompare(b)):v);
   if(by[scope]&&fingerprint(by[scope])!==fingerprint(stage))return no('inconsistent_'+scope);

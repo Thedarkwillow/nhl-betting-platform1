@@ -134,6 +134,14 @@ function challengers(r,idx){
   if(sp.length>=5){const ex=x=>(x.special.ev+2*x.special.pp)/60,tot=sp.reduce((s,x)=>s+ex(x),0),val=sp.reduce((s,x)=>s+x.value,0);
    if(tot>0){const proj=sp.slice(0,5).reduce((s,x)=>s+ex(x),0)/Math.min(5,sp.length),mu=val/tot*proj;
     out.specialTeamsExposure=sides(mu,season.var*(mu/Math.max(season.mean,1e-6)||1),r.line);out.specialTeamsGames=sp.length;}}}
+ // Experimental, licence-separated: present only when the caller attached participation snap counts (FTN via nflverse).
+ // Per-snap rate (shrunk toward the player's long-run rate) x projected snap share x team offensive plays.
+ if(r.sport==="NFL"){const t=dt(r.asOf),sp=h.filter(x=>x.snaps&&dt(x.snaps.availableAt)<=t&&x.snaps.player>0&&x.snaps.teamPlays>0).slice(0,10);
+  if(sp.length>=5){const sn=sp.reduce((a,x)=>a+x.snaps.player,0),val=sp.reduce((a,x)=>a+x.value,0),rate=val/sn;
+   const recent=sp.slice(0,5),rr=recent.reduce((a,x)=>a+x.value,0)/Math.max(1,recent.reduce((a,x)=>a+x.snaps.player,0));
+   const shareW=weightedMoments(recent.map(x=>x.snaps.player/x.snaps.teamPlays),decay(recent.length)).mean,plays=weightedMoments(sp.slice(0,8).map(x=>x.snaps.teamPlays),decay(Math.min(8,sp.length))).mean;
+   const mu=shareW*plays*((rr*60+rate*sn)/(60+sn));
+   if(finite(mu)&&mu>=0){out.snapShareFTN=sides(mu,season.var*(mu/Math.max(season.mean,1e-6)||1),r.line);out.snapGames=sp.length;}}}
  const share=workloadShare(r,h,idx);
  if(share){out.workloadShare=sides(share.mu,season.var*(share.mu/Math.max(season.mean,1e-6)||1),r.line);out.shareGames=share.games;
   out.workloadShareOpponent=sides(share.mu*o.factor,season.var*(share.mu*o.factor/Math.max(season.mean,1e-6)||1),r.line);}
@@ -177,9 +185,9 @@ function pairedBootstrap(rows,model,seed=20261206,reps=1000){
 }
 // Pregame shadow probabilities frozen with each forecast by production context models (prospective evidence).
 const FROZEN_SHADOWS=["positionShadow","teamMatchupShadow","weatherShadow","rushEfficiencyShadow","shotZoneShadow"];
-const MODELS=["champion","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","workloadShare","workloadShareOpponent","championShrunk","distributionShrunk","championSampleShrunk","championMarketCalibrated","championBiasCorrected","championDirectional","coinFlip","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","selectedPerMarket","specialTeamsExposure","specialTeamsExposureShrunk",...FROZEN_SHADOWS,...FROZEN_SHADOWS.map(x=>x+"Shrunk")];
+const MODELS=["champion","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","workloadShare","workloadShareOpponent","championShrunk","distributionShrunk","championSampleShrunk","championMarketCalibrated","championBiasCorrected","championDirectional","coinFlip","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","selectedPerMarket","specialTeamsExposure","specialTeamsExposureShrunk","snapShareFTN","snapShareFTNShrunk",...FROZEN_SHADOWS,...FROZEN_SHADOWS.map(x=>x+"Shrunk")];
 // Feature challengers that get a training-fitted shrunk variant, so a feature is never judged by raw overconfidence alone.
-const SHRINK_BASES=[...FROZEN_SHADOWS,"specialTeamsExposure","recentForm","matchupAdjusted","workloadAdjusted","workloadShare","workloadShareOpponent","historicalFrequency"];
+const SHRINK_BASES=[...FROZEN_SHADOWS,"specialTeamsExposure","snapShareFTN","recentForm","matchupAdjusted","workloadAdjusted","workloadShare","workloadShareOpponent","historicalFrequency"];
 // Candidates for per-market selection (chosen on training rows only).
 const SELECTABLE=[...FROZEN_SHADOWS.map(x=>x+"Shrunk"),"specialTeamsExposureShrunk","coinFlip","championShrunk","distributionShrunk","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","championDirectional"];
 function fitShrink(rows,model){
@@ -258,7 +266,7 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
  const brierOf=(set,m)=>{const v=set.filter(r=>finite(r.c[m])&&finite(r.c.distributionShrunk));return v.length?{n:v.length,delta:v.reduce((s,r)=>s+(clamp(r.c[m])-r.y)**2-(clamp(r.c.distributionShrunk)-r.y)**2,0)/v.length}:null;};
  const ablation={};
  for(const sport of Object.keys(fitted)){const h=holdout.filter(r=>r.sport===sport);
-  ablation[sport]=Object.fromEntries(["recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","specialTeamsExposureShrunk",...FROZEN_SHADOWS.map(x=>x+"Shrunk")].map(m=>[m,brierOf(h,m)]));}
+  ablation[sport]=Object.fromEntries(["recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","specialTeamsExposureShrunk","snapShareFTNShrunk",...FROZEN_SHADOWS.map(x=>x+"Shrunk")].map(m=>[m,brierOf(h,m)]));}
  const report=(set,{bootstrap=false}={})=>Object.fromEntries(MODELS.map(m=>{
   const pairs=set.filter(r=>finite(r.c[m])).map(r=>({p:r.c[m],y:r.y}));
   const out=metrics(pairs);
@@ -291,12 +299,14 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
    const codes={};for(const r of rows)if(r.c.opponentJoin.canonical==="opponent_code_unresolved"){const s=(codes[r.sport]??={});s[r.c.opponentJoin.code]=(s[r.c.opponentJoin.code]??0)+1;}
    acc.unresolvedCodes=codes;return acc;})(),
   coverage:{withDistribution:rows.filter(r=>finite(r.c.distribution)).length,withWorkload:rows.filter(r=>finite(r.c.workloadAdjusted)).length,
-   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,withWorkloadShare:rows.filter(r=>finite(r.c.workloadShare)).length,withSpecialTeams:rows.filter(r=>finite(r.c.specialTeamsExposure)).length,frozenShadows:Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,rows.filter(r=>finite(r.c[k])).length])),opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
+   withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,withWorkloadShare:rows.filter(r=>finite(r.c.workloadShare)).length,withSpecialTeams:rows.filter(r=>finite(r.c.specialTeamsExposure)).length,withSnapShareFTN:rows.filter(r=>finite(r.c.snapShareFTN)).length,frozenShadows:Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,rows.filter(r=>finite(r.c[k])).length])),opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
 }
 function validatePublic(x,at){
  const t=Date.parse(x?.generatedAt);
  if(x?.kind!==KIND||x.paidRequests!==0||x.modelApproved!==false||x.promotionEligible!==false||x.originalPlatformVerified!==false||
-  !Number.isFinite(t)||t>at||!x.rows||!x.holdout||/offerId|playerId|eventId|providerPlayer/.test(JSON.stringify(x)))throw Error("challenger evaluation contract");
+  !Number.isFinite(t)||t>at||!x.rows||!x.holdout||/offerId|playerId|eventId|providerPlayer/.test(JSON.stringify(x))||
+  // FTN participation (CC BY-SA 4.0) results stay in the separate restricted research lane.
+  (x.coverage?.withSnapShareFTN??0)!==0||(x.holdout?.snapShareFTN?.n??0)!==0)throw Error("challenger evaluation contract");
  return {t};
 }
 module.exports={KIND,evaluate,validatePublic,sides,challengers,indexHistory,metrics,pairedBootstrap,fitShrink,slateOf};

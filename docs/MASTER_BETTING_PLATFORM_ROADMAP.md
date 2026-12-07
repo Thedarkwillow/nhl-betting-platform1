@@ -1,5 +1,25 @@
 # Master Roadmap — Multi-Sport Player Prop Research Platform
 
+**December 7 Pacific 09:50 checkpoint — evidence only, no task checked off.**
+
+- **09 PT freezes:** immutable pregame freezes verified with readback (Verified morning paper calibration runs [47874680147](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47874680147) to [47882809548](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47882809548)).
+  - Alternate tiers, PrizePicks: NFL 231, NHL 344.
+  - Alternate tiers, Underdog: NBA 238, NFL 28, NHL 57.
+  - Standard, PrizePicks: NFL 26, NHL 17.
+  - Standard, Underdog: NBA 123, NFL 26, NHL 7.
+  - NBA PrizePicks: freeze_unavailable (no native source).
+  - With the 06 PT counts recorded above, both slots produced nonempty alternate-tier freezes.
+  - RP-ALL-TIER-CONTEXT-60 stays open: its acceptance also needs chronological per-feature ablations and graded outcomes for every tier, and today's 124 Goblin, 432 Demon and 312 native-variant rows are pending.
+- **First genuine NBA prospective threshold ledger freeze:** data/nba-secondary-threshold-performance.json (17:48Z) reports 8 ledger events and 4,282 unique frozen thresholds (06 PT 3,806; 09 PT 476), all pending.
+- **Grading:** Dec 6 09 PT cohort unchanged: 410 correct, 367 incorrect, 7 push, 0 void, 110 pending, 52.8 percent (Standard only, so Demon-excluded is identical).
+- **Challenger evaluation** (16:53Z; 1,005 decided, 830 holdout, 2 slates; descriptive):
+  - NFL: current model Brier 0.2578, shrunk distribution 0.2517, weather shadow 0.2485 (306 rows), defense vs position 0.2629, team matchup 0.2664.
+  - NBA: current model 0.2480 with a 59.3 percent hit rate on 108 rows, historical frequency 0.2470.
+  - NHL: 84 rows, current model 0.2654.
+  - Nothing promoted.
+- **BDL:** shutdown confirmed (post-cutoff runs trial_deadline, 0 requests); scheduled backup [47815207707](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47815207707) verified 2,290 pages, capReached false.
+- **Proposed fix:** both weather-context schedules (04:50 and 05:50 PT) were dropped and today's weather readback was about 15 hours old. Add the NFL weather refresh to the Cloudflare 04:20 PT tick, deployed outside the capture windows.
+
 **December 7 Pacific morning checkpoints (05:30, 07:15, 07:45) — evidence only, no task checked off.** Evidence for RP-PAPER-DAILY-GRADE-65, RP-SCHEDULER-FAILURE-SUPERVISOR-71 and RP-ALL-TIER-CONTEXT-60.
 
 - **Scheduling (RP-SCHEDULER-FAILURE-SUPERVISOR-71):**

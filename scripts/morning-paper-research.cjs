@@ -346,6 +346,20 @@ function gradeCoverage(scope,rows){
   frozenRows:rows.length||null,officialStatResolved:rows.length?rows.length-counts.pending:null,
   outcomes:rows.length?counts:null,derivedDirectionByTier:rows.length?directionalDiagnostics(rows):null,platformSettlementVerified:false};
 }
+// Read-only: for every frozen cohort in the last 14 days, counts why rows cannot be graded yet against the latest
+// official finals. Writes nothing; never changes an assessment.
+async function diagnosePending(a,clock=now,{loadHistory=history}={}){
+ const t=clock(),latest=loadHistory(ROOT,t),byDate={};
+ for(let day=0;day<=14;day++){
+  const date=cutoffDate(t,day);
+  for(const slot of ["06","09"])for(const sport of sports)for(const lane of ["scheduled","deployment","underdog-scheduled",ALT_PREFIX+"scheduled",ALT_PREFIX+"deployment",ALT_PREFIX+"underdog-scheduled"]){
+   let f;try{f=await readFrozen(a,freezeKey(date,slot,sport,lane));}catch{continue;}
+   if(!f?.rows?.length)continue;
+   const g=gradeDiagnostics(f,latest,t),k=date+"T"+slot;byDate[k]??={};byDate[k][sport]=mergeCounts(byDate[k][sport]??{},g);
+  }
+ }
+ return {mode:"diagnose",diagnosedAt:dt(t)?new Date(dt(t)).toISOString():null,byCohort:byDate};
+}
 async function settle(a,clock=now,{loadHistory=history}={}){
  const t=clock(),today=dayClock(dt(t)).date,grades=[],states=[];
  const base=archBase+"/assessments/";
@@ -482,10 +496,10 @@ async function settleIntraday(a,clock=now,{loadHistory=history}={}){
 if(require.main===module)(async()=>{
  const cmd=process.argv[2],target=process.argv[3];
  const a=archiveFrom(process.env);
- const result=cmd==="freeze"?await makeFreeze(a,process.env):cmd==="grade"?await settle(a):cmd==="grade-intraday"?await settleIntraday(a):null;
+ const result=cmd==="freeze"?await makeFreeze(a,process.env):cmd==="grade"?await settle(a):cmd==="grade-intraday"?await settleIntraday(a):cmd==="diagnose"?await diagnosePending(a):null;
  if(!result)throw Error("unknown operation");
  const out={kind:"public_morning_paper_calibration_receipt_v1",generatedAt:now(),model:MODEL,
   ...result,paidCredits:0,rawRowsPublished:0,calibrationApproved:false};
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
 })().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
-module.exports={mergeCounts,gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};
+module.exports={diagnosePending,mergeCounts,gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};

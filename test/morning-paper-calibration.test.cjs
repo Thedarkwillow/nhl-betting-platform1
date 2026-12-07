@@ -186,3 +186,10 @@ test("lane diagnostics merge nested counts",()=>{
  const x=mergeCounts(mergeCounts({},{rows:2,missingStat:{a:1,byMarket:{r:1}}}),{rows:3,missingStat:{a:2,byMarket:{r:1,s:4}}});
  a.deepEqual(x,{rows:5,missingStat:{a:3,byMarket:{r:2,s:4}}});
 });
+test("diagnose mode is read-only and returns per-cohort causes",async()=>{
+ const {diagnosePending}=require("../scripts/morning-paper-research.cjs");
+ const writes=[];const arc={read:async()=>null,putIfAbsent:async(k)=>{writes.push(k);return true;}};
+ const r=await diagnosePending(arc,()=>"2026-12-07T20:00:00.000Z",{loadHistory:()=>[]});
+ a.equal(r.mode,"diagnose");a.deepEqual(r.byCohort,{});a.deepEqual(writes,[]);
+ a.match(require("node:fs").readFileSync(".github/workflows/morning-paper-calibration.yml","utf8"),/options: \[grade, freeze, grade-intraday, diagnose\]/);
+});

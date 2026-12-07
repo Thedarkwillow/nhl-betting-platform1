@@ -13,7 +13,7 @@ on:
       mode:
         description: 'Grade archived forecasts (default) or freeze only in the authorized morning window'
         type: choice
-        options: [grade, freeze, grade-intraday]
+        options: [grade, freeze, grade-intraday, diagnose]
         default: grade
         required: true
   schedule:

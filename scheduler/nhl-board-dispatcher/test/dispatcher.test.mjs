@@ -14,7 +14,9 @@ const client=(runs=[],calls=[],options={})=>async(url,init={})=>{
 test("Cloudflare existing Worker cron covers Pacific DST/PST 6AM and 9AM while staying off peak",()=>{
  const config=JSON.parse(fs.readFileSync(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
  assert.equal(config.name,"nhl-board-dispatcher");
- assert.deepEqual(config.triggers.crons,["5,15,25,35,45 13,14,15,16,17,18 * * *","20,40 11,12,18,19,22,23 * * *"]);
+ assert.deepEqual(config.triggers.crons,["5,15,25,35,45 13,14,15,16,17,18 * * *","20,40 11,12,18,19,22,23 * * *","20,40 0,1,2,3,4,5,6,7,8,9,10,20,21 * * *"]);
+ // The added evening and overnight ticks never land in the 05:00 to 10:59 Pacific capture and audit hours (PST or PDT).
+ for(const h of [0,1,2,3,4,5,6,7,8,9,10,20,21])for(const d of ["2026-11-11","2026-07-08"]){const c=pacificClock(d+"T"+String(h).padStart(2,"0")+":20:00Z");assert.ok(c.hour<5||c.hour>10,d+" "+h);}
  assert.equal(pacificClock("2026-07-08T13:05:00Z").slot,"06:00");
  assert.equal(pacificClock("2026-07-08T16:05:00Z").slot,"09:00");
  assert.equal(pacificClock("2026-11-11T14:05:00Z").slot,"06:00");
@@ -115,4 +117,19 @@ test("NHL special-teams collection is dispatched only outside the protected wind
  assert.equal(x.decision,"context_dispatched");assert.match(calls[1].url,/nhl-special-teams-collection\.yml\/dispatches/);
  assert.equal((await contextTick({env:token,now:"2026-12-07T12:20:00Z",client:client([],[]),workflow:wf})).decision,"outside_context_hour");
  assert.equal((await contextTick({env:token,now:"2026-12-07T19:40:00Z",client:client([run("2026-12-07T19:21:00Z",{event:"workflow_dispatch"})],[]),workflow:wf})).decision,"context_already_current");
+});
+
+test("scheduled workflows never use capture or audit hours; grading is dispatched in grade mode and only real grading runs count",async()=>{
+ const {CONTEXT_WORKFLOWS,RESERVED_HOURS,contextTick}=await import("../src/index.mjs");
+ for(const [w,hours] of Object.entries(CONTEXT_WORKFLOWS))for(const h of hours)assert.ok(!RESERVED_HOURS.includes(h),w+" uses reserved hour "+h);
+ const wf="morning-paper-calibration.yml",at="2026-12-08T09:20:00Z"; // 01:20 Pacific (PST)
+ const calls=[],x=await contextTick({env:token,now:at,client:client([],calls),workflow:wf});
+ assert.equal(x.decision,"context_dispatched");assert.deepEqual(JSON.parse(calls[1].body).inputs,{mode:"grade"});
+ // An unrelated workflow_run success in the same hour does not satisfy grading; a dispatched one does.
+ const other=await contextTick({env:token,now:at,client:client([run("2026-12-08T09:05:00Z",{event:"workflow_run"})],[]),workflow:wf});
+ assert.equal(other.decision,"context_dispatched");
+ const done=await contextTick({env:token,now:"2026-12-08T09:40:00Z",client:client([run("2026-12-08T09:21:00Z",{event:"workflow_dispatch"})],[]),workflow:wf});
+ assert.equal(done.decision,"context_already_current");
+ // Weather refresh at 03:20 Pacific in PST and PDT.
+ for(const t of ["2026-12-08T11:20:00Z","2026-07-08T10:20:00Z"])assert.equal((await contextTick({env:token,now:t,client:client([],[]),workflow:"morning-nfl-weather-evidence.yml"})).decision,"context_dispatched");
 });

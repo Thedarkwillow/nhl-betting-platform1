@@ -74,7 +74,7 @@ async function getJson(client,url,pause){
  }
  return null;
 }
-async function run(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxPlayers=60}={}){
+async function run(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxPlayers=120}={}){
  if(!/^morning\/esports-partner-offers-v1\/\d{4}-\d{2}-\d{2}\/\d{4}-DOTA2\.json$/.test(captureKey))throw Error("invalid_capture_key");
  const raw=await a.read(captureKey,{missingOk:true});if(!raw)throw Error("capture_missing");
  const cap=JSON.parse(raw.toString());

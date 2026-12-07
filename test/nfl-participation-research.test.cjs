@@ -22,7 +22,7 @@ test("the public evaluation contract rejects any FTN-derived result",()=>{
 });
 test("no participation data file is tracked in the repository",()=>{
  const {execSync}=require("node:child_process");
- const tracked=execSync("git ls-files",{encoding:"utf8"}).split("\n").filter(f=>/pbp_participation|participation.*\.csv|snap-aggregate/i.test(f));
+ const tracked=execSync("git ls-files",{encoding:"utf8",maxBuffer:256*1024*1024}).split("\n").filter(f=>/pbp_participation|participation.*\.csv|snap-aggregate/i.test(f));
  a.deepEqual(tracked,[]);
 });
 test("availability is the later of the verified upload clock and kickoff plus 7 days",()=>{

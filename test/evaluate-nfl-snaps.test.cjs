@@ -13,6 +13,6 @@ test("tiny samples are insufficient_data, attribution is always present, and no 
  assert.ok(!JSON.stringify(r).includes("p1"));assert.equal(r.productionPromoted,false);
 });
 test("the licensed dataset is not stored in the repository",()=>{
- const tracked=cp.execFileSync("git",["ls-files"],{cwd:path.join(__dirname,"..")}).toString().split("\n");
+ const tracked=cp.execFileSync("git",["ls-files"],{cwd:path.join(__dirname,".."),maxBuffer:256*1024*1024}).toString().split("\n");
  assert.ok(!tracked.some(f=>/participation/i.test(f)&&/\.(csv|parquet|rds)$/.test(f)));
 });

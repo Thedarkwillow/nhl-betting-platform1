@@ -53,7 +53,7 @@ if(require.main===module)(async()=>{
  const s=await run(archiveFrom(process.env));
  fs.writeFileSync(out,JSON.stringify(s)+"\n");
  const brief=m=>Object.fromEntries(Object.entries(m).map(([k,v])=>[k,{n:v.n,hit:v.hitRate,brier:v.brier,logLoss:v.logLoss,ece:v.ece,vs:v.vsChampion??undefined}]));
- console.log(JSON.stringify({rows:s.rows,fitted:s.fitted,coverage:s.coverage,opponentJoin:s.opponentJoin,holdout:brief(s.holdout),
+ console.log(JSON.stringify({rows:s.rows,selection:s.selection,ablation:s.ablation,coverage:s.coverage,holdout:brief(s.holdout),
   holdoutBySport:Object.fromEntries(Object.entries(s.holdoutBySport).map(([k,v])=>[k,{rows:v.rows,supported:v.supportedOverChampion,models:brief(v.models)}]))}));
 })().catch(e=>{console.error("Challenger evaluation stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
 module.exports={run,finalsAsOfEachFreeze};

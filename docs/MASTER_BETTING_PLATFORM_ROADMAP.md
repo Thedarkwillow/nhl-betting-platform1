@@ -1,5 +1,19 @@
 # Master Roadmap — Multi-Sport Player Prop Research Platform
 
+**December 7 Pacific 00:05 checkpoint — evidence only, no task checked off.**
+
+- **Ingestion:** no scheduled finals run fired (NFL 16:42 and 22:42 PT; NBA/NHL 20:42 and 23:42 PT all dropped by GitHub).
+  - The watchdog dispatched NBA/NHL at 21:53 PT ([47759620327](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47759620327)) and NFL at 00:01 PT ([47776583187](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47776583187), 79 minutes after the 22:42 slot).
+  - The checkpoint dispatched the unserved 23:42 PT NBA/NHL slot once ([47777337380](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47777337380)).
+- **Grading:** after midnight Pacific the intraday run has no Dec 7 freezes, so the Dec 6 cohort was settled by prior-day grading ([47778482209](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47778482209)) and published ([47778813450](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47778813450)).
+- **Dec 6 09 PT cohort:** 410 correct, 367 incorrect, 7 push, 0 void, 110 pending (NBA 32, NFL 76, NHL 2).
+  - Hit rate 52.8 percent, Brier 0.2563, log loss 0.7069; always-Higher 53.9 percent, always-Lower 46.1 percent.
+  - Standard-only and Demon-excluded are identical (Standard tier only).
+  - By sport: NBA 59.3 percent (108 decided), NFL 51.6 percent (618), NHL 52.9 percent (51), NHL shots on goal 26.3 percent (19).
+  - By platform: PrizePicks 53.2 percent, Underdog 52.4 percent.
+- **Cumulative deduplicated:** 534 correct, 471 incorrect, 8 push, 123 pending, 53.1 percent, Brier 0.2554 (always-Higher 54.3 percent).
+- **Open:** pending-row causes for the remaining 110 are in the restricted receipt, which this session cannot download; the 03:50 PT scheduled settlement and the 05:30 PT checkpoint re-read them.
+
 **Overnight readiness, December 6 to 7 Pacific (recorded 22:25 PT) — no task checked off.**
 
 - **State at handoff:**

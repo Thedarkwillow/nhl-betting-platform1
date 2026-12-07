@@ -44,7 +44,7 @@ function history(root,at,{context=false,sport=null}={}){
     const unit=m.startsWith("passing_")?"attempts":m.startsWith("rushing_")?"carries":
       m.startsWith("receiving_")||m==="receptions"?"targets":m.startsWith("fg_")?"fg_att":m.startsWith("pat_")?"pat_att":null;
     const n=unit&&p.stats?.[unit];
-    add("NFL",m,p.playerId,g.gameId,g.startAt,d.observedAt,v,context?{opponent:p.opponent,
+    add("NFL",m,p.playerId,g.gameId,g.startAt,d.observedAt,v,context?{opponent:p.opponent,team:p.team,
       venue:p.team===g.home?"home":p.team===g.away?"away":null,season:d.season,
       workload:Number.isSafeInteger(n)&&n>=0?{unit,value:n}:null}:null);
    }
@@ -54,7 +54,7 @@ function history(root,at,{context=false,sport=null}={}){
   if(d.kind!=="nba_official_web_final_history_v1"||d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||
     !String(d.gameId).padStart(10,"0").startsWith("002")||!/^[a-f0-9]{64}$/.test(d.sourceResponseSha256??""))continue;
   for(const p of d.rows??[])if(p.gameId===d.gameId&&p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true)
-   for(const [m,v] of Object.entries(marketValues("NBA",p)))add("NBA",m,p.playerId,d.gameId,d.startAt,d.capturedAt,v,context?{opponent:p.opponent,
+   for(const [m,v] of Object.entries(marketValues("NBA",p)))add("NBA",m,p.playerId,d.gameId,d.startAt,d.capturedAt,v,context?{opponent:p.opponent,team:p.team??null,
     workload:Number.isFinite(p.minutes)&&p.minutes>0?{unit:"minutes",value:p.minutes}:null}:null);
  }
  if(!sport||sport==="NHL")for(const d of archive(root,"NHL")){
@@ -66,7 +66,7 @@ function history(root,at,{context=false,sport=null}={}){
    for(const p of g.rows??[])if(p.appeared===true&&e.teams?.some(t=>t.abbr===p.team))
     for(const [m,v] of Object.entries(marketValues("NHL",p))){
      const time=context?/^(\d{1,2}):([0-5]\d)$/.exec(p.toi??""):null;
-     add("NHL",m,p.playerId,e.eventId,e.startAt,g.observedAt,v,context?{opponent:e.teams.find(t=>t.abbr!==p.team)?.abbr,
+     add("NHL",m,p.playerId,e.eventId,e.startAt,g.observedAt,v,context?{opponent:e.teams.find(t=>t.abbr!==p.team)?.abbr,team:p.team,
       workload:time?{unit:"ice_minutes",value:Number(time[1])+Number(time[2])/60}:null}:null);
     }
   }

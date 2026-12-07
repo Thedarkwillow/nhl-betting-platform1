@@ -71,4 +71,4 @@ if(require.main===module)(async()=>{
  console.log(JSON.stringify({rows:s.rows,selection:s.selection,ablation:s.ablation,coverage:s.coverage,holdout:brief(s.holdout),
   holdoutBySport:Object.fromEntries(Object.entries(s.holdoutBySport).map(([k,v])=>[k,{rows:v.rows,supported:v.supportedOverChampion,models:brief(v.models)}]))}));
 })().catch(e=>{console.error("Challenger evaluation stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
-module.exports={attachSpecialTeams,run,finalsAsOfEachFreeze};
+module.exports={attachSpecialTeams,run,finalsAsOfEachFreeze,readGrades};

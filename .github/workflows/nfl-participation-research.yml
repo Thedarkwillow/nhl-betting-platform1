@@ -1,0 +1,53 @@
+name: NFL participation snap-share research (FTN via nflverse, restricted)
+# FTN Data via nflverse participation is CC BY-SA 4.0. It is downloaded to the runner's temporary directory, aggregated
+# and deleted; it is never committed, uploaded as an artifact or published. Results go to restricted R2 only.
+on:
+  pull_request:
+    paths: ['.github/workflows/nfl-participation-research.yml','scripts/aggregate-nfl-participation.cjs','scripts/evaluate-nfl-participation-challengers.cjs','test/nfl-participation-research.test.cjs']
+  workflow_dispatch:
+  schedule:
+    # Tuesday 20:20 Pacific, after Monday night finals; outside the morning capture windows.
+    - cron: '20 20 * * 2'
+      timezone: America/Los_Angeles
+permissions:
+  contents: read
+concurrency:
+  group: nfl-participation-research
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/nfl-participation-research.test.cjs test/model-challenger-evaluation.test.cjs
+  research:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download participation to a temporary directory, aggregate, evaluate, delete
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/ftn"; mkdir -p "$d"; trap 'rm -rf "$d"' EXIT
+          for y in 2023 2024 2025 2026; do
+            if curl -fsSL --max-time 180 -o "$d/pbp_participation_$y.csv" "https://github.com/nflverse/nflverse-data/releases/download/pbp_participation/pbp_participation_$y.csv"; then echo "season $y downloaded"; else echo "season $y not published"; rm -f "$d/pbp_participation_$y.csv"; fi
+          done
+          node scripts/aggregate-nfl-participation.cjs "$d/agg.json" "$d"/pbp_participation_*.csv
+          node scripts/evaluate-nfl-participation-challengers.cjs "$d/agg.json"

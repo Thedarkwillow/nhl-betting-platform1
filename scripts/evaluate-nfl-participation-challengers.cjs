@@ -1,0 +1,38 @@
+"use strict";
+// Licence-separated NFL research lane: rescoring graded forecasts with FTN participation snap counts (CC BY-SA 4.0,
+// "FTN Data via nflverse"). Participation stays in the runner's temporary directory; results go only to restricted R2.
+// Logs aggregate metrics only. Never feeds the public evaluation or production models.
+const fs=require("node:fs"),path=require("node:path");
+const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
+const {history}=require("./morning-paper-research.cjs");
+const {evaluate}=require("../src/model-challenger-evaluation.cjs");
+const {readGrades,finalsAsOfEachFreeze}=require("./evaluate-model-challengers.cjs");
+const {ATTRIBUTION}=require("./aggregate-nfl-participation.cjs");
+const LAG_DAYS=7;
+// Participation files carry no publication clock, so a game's counts are treated as available 7 days after kickoff.
+function attachSnaps(finals,agg){
+ let attached=0;
+ for(const v of finals){if(v.sport!=="NFL")continue;const g=agg.games?.[v.eventId],p=g?.players?.[v.playerId];
+  if(!p)continue;const teamPlays=g.teams?.[p.team];if(!(teamPlays>0))continue;
+  v.snaps={player:p.snaps,teamPlays,availableAt:new Date(Date.parse(v.startAt)+LAG_DAYS*86400000).toISOString()};attached++;}
+ return attached;
+}
+async function run(a,aggPath,{now=()=>new Date(),root=path.join(__dirname,"..")}={}){
+ const agg=JSON.parse(fs.readFileSync(aggPath,"utf8"));
+ if(agg.kind!=="nfl_participation_snap_aggregate_v1")throw Error("aggregate_contract");
+ const at=now().toISOString(),{grades,docs}=await readGrades(a,Date.parse(at),45);
+ if(!docs)throw Error("no_settlement_archive");
+ const finals=finalsAsOfEachFreeze(root,grades,at,history),attached=attachSnaps(finals,agg);
+ const e=evaluate(grades.filter(g=>g?.sport==="NFL"),finals,{generatedAt:at});
+ const doc={kind:"restricted_nfl_participation_research_v1",generatedAt:at,attribution:ATTRIBUTION,licence:"CC BY-SA 4.0 (FTN participation); CC BY 4.0 (nflverse stats)",
+  participationFiles:agg.files,availabilityLagDays:LAG_DAYS,finalsWithSnaps:attached,publication:"restricted; aggregate metrics may be reported, no rows",evaluation:e};
+ const key="morning/nfl-participation-research-v1/"+at.slice(0,16).replace(/[:]/g,"")+".json";
+ const digest=await immutable(a,key,Buffer.from(JSON.stringify(doc)+"\n"));
+ const pick=m=>({n:m?.n,hit:m?.hitRate,brier:m?.brier,vsChampion:m?.vsChampion?{d:m.vsChampion.brierDifference,ci:m.vsChampion.ci95,slates:m.vsChampion.slates}:undefined});
+ return {kind:"nfl_participation_research_run_v1",participationFiles:agg.files,finalsWithSnaps:attached,rows:e.rows,holdoutSlates:e.holdoutSlates,
+  withSnapShareFTN:e.coverage.withSnapShareFTN,ablation:e.ablation?.NFL?.snapShareFTNShrunk??null,
+  holdout:Object.fromEntries(["champion","coinFlip","distributionShrunk","workloadShareShrunk","snapShareFTN","snapShareFTNShrunk"].map(k=>[k,pick(e.holdout[k])])),
+  objectSha256:digest,attribution:ATTRIBUTION,promotionEligible:false};
+}
+if(require.main===module)run(archiveFrom(process.env),process.argv[2]).then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error("Participation research stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
+module.exports={attachSnaps,run,LAG_DAYS};

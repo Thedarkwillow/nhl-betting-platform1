@@ -6,6 +6,7 @@ const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
 const sha=b=>createHash("sha256").update(b).digest("hex"),BASE="morning/bdl-history/v1",seasons=[2026,2025,2024,2023];
 const OWNER_TRIAL_STOP=Date.parse("2026-12-08T03:00:00Z"),DAY=86400000;
 const HOLD=BASE+"/owner-trial-dec2026-hold.json";
+const RECOVERABLE_HOLD=/^source_http_(500|502|503|504)$/;
 const pacificHour=x=>Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hourCycle:"h23"}).format(x));
 const protectedWindow=x=>{const h=pacificHour(x);return h>=5&&h<=10;};
 const multi=require("../src/bdl-multisport-history.cjs"),aux=require("../src/bdl-auxiliary-history.cjs"),lab=require("../src/bdl-lab-research-benchmark.cjs");
@@ -206,7 +207,19 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  if(clock()+20000>=OWNER_TRIAL_STOP)return {status:"trial_deadline",requests:0};
  if(protectedWindow(clock())||protectedWindow(clock()+20000))return {status:"protected_morning_window",requests:0};
  const priorHold=await archive.read(HOLD,{missingOk:true});
- if(priorHold){let holdReason="unverified_hold_record";try{const h=JSON.parse(priorHold);if(h.kind==="bdl_trial_hold_v1"&&typeof h.status==="string"&&/^(source_http_\d{3}|trial_or_cancellation_unverified|archive_collection_stopped|request_cap|r2_[a-z_]+|archive_[a-z_]+|page_[a-z_]+|cursor_[a-z_]+|duplicate_across_pages|immutable_readback_mismatch|game_scope_mismatch|match_date_scope|map_scope|advanced_scope|season_mismatch|shot_scope|row_id)$/.test(h.status))holdReason=h.status;}catch{}return {status:"prior_collection_hold",holdReason,requests:0};}
+ // Bounded recovery from a transient server-side hold (HTTP 500, 502, 503, 504) only. One immutable claim per hold
+ // record; the recovery run is capped at 8 requests and passes the normal fresh account and trial gates. Success needs
+ // readback-verified new pages; any other outcome records a permanent failure for that hold. Access denials (401, 403),
+ // rate limits (429) and integrity holds are never reopened.
+ let recovery=null;
+ if(priorHold){try{const h=JSON.parse(priorHold);if(h.kind==="bdl_trial_hold_v1"&&RECOVERABLE_HOLD.test(String(h.status))){
+  const id=require("node:crypto").createHash("sha256").update(priorHold).digest("hex").slice(0,32),k=BASE+"/hold-recovery/"+id;
+  if(await archive.read(k+"-failed.json",{missingOk:true}))return {status:"prior_collection_hold",holdReason:h.status,recovery:"exhausted",requests:0};
+  if(await archive.read(k+"-cleared.json",{missingOk:true}))recovery={id,key:k,cleared:true};
+  else if(await archive.putIfAbsent(k+"-claim.json",Buffer.from(JSON.stringify({kind:"bdl_hold_recovery_claim_v1",holdStatus:h.status,claimedAt:new Date(clock()).toISOString(),runId,trigger})+"\n")))recovery={id,key:k,cleared:false};
+  else return {status:"prior_collection_hold",holdReason:h.status,recovery:"claimed_by_another_run",requests:0};
+ }}catch{}}
+ if(priorHold&&!recovery){let holdReason="unverified_hold_record";try{const h=JSON.parse(priorHold);if(h.kind==="bdl_trial_hold_v1"&&typeof h.status==="string"&&/^(source_http_\d{3}|trial_or_cancellation_unverified|archive_collection_stopped|request_cap|r2_[a-z_]+|archive_[a-z_]+|page_[a-z_]+|cursor_[a-z_]+|duplicate_across_pages|immutable_readback_mismatch|game_scope_mismatch|match_date_scope|map_scope|advanced_scope|season_mismatch|shot_scope|row_id)$/.test(h.status))holdReason=h.status;}catch{}return {status:"prior_collection_hold",holdReason,requests:0};}
  if(scheduled){const p=partition("games",2026),b=await archive.read(pageKey(p,0),{missingOk:true});
   if(!b||decode(p,b,0,null,null).e.rows===0)return {status:"pilot_readback_required",requests:0};
  }
@@ -227,10 +240,20 @@ async function runWindow({archive,key,scheduled=false,clock=Date.now,client=fetc
  const rotatedNba=pendingSchedules.length?nba:interleaveNba(nba,clock());
  const orderedNba=await prioritizeNbaShotPair(rotatedNba,clock(),p=>scan(archive,p));
  const parts=[...orderedNba,...lanes.flatMap(x=>x.pending),...auxiliary.pending];
- const r=await collect({key,archive,client,wait,clock,partitions:parts,maxRequests,ownerTrialWindow:true,protectMorning:true,laneCaps,labResearch:true});
+ const r=await collect({key,archive,client,wait,clock,partitions:parts,maxRequests:recovery&&!recovery.cleared?Math.min(maxRequests,8):maxRequests,ownerTrialWindow:true,protectMorning:true,laneCaps,labResearch:!(recovery&&!recovery.cleared)});
  r.coverageBeforeRun=lanes.map(x=>x.coverage);
  r.fullCoverageVerified=false;r.trigger=trigger;r.upstreamRun=upstreamRun;r.bulkWindow=claim?.slot??null;r.bulkMode=scheduled;
- if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window"].includes(r.status)){
+ if(recovery&&!recovery.cleared){
+  const newPages=(r.results??[]).reduce((a,x)=>a+(x.newPages??0),0),ok=r.status==="archive_checkpoint_verified"&&newPages>0;
+  await immutable(archive,recovery.key+(ok?"-cleared.json":"-failed.json"),Buffer.from(JSON.stringify({kind:"bdl_hold_recovery_result_v1",ok,status:r.status,newPages,requests:r.requests,at:new Date(clock()).toISOString()})+"\n"));
+  r.recovery={ok,newPages};return r;
+ }
+ if(recovery&&recovery.cleared&&!["archive_checkpoint_verified","trial_deadline","protected_morning_window"].includes(r.status)){
+  // A failure after a cleared recovery stops collection for good (the original hold record is immutable).
+  await immutable(archive,recovery.key+"-failed.json",Buffer.from(JSON.stringify({kind:"bdl_hold_recovery_result_v1",ok:false,afterClear:true,status:r.status,at:new Date(clock()).toISOString()})+"\n"));
+  return r;
+ }
+ if(!["archive_checkpoint_verified","trial_deadline","protected_morning_window"].includes(r.status)&&!priorHold){
   await immutable(archive,HOLD,Buffer.from(JSON.stringify({kind:"bdl_trial_hold_v1",status:r.status,observedAt:new Date(clock()).toISOString()})+"\n"));
  }
  return r;

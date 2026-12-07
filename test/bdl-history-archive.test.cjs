@@ -110,3 +110,26 @@ test("retained shot pages prioritize their missing exact box partner even with z
  const result=await prioritizeNbaShotPair(parts,0,async x=>states.get(x.id));a.deepEqual(result,[b,p,other,q,c]);a.equal(new Set(result.map(x=>x.id)).size,parts.length);
  states.set(p.id,{rows:200,complete:true});a.deepEqual(await prioritizeNbaShotPair(parts,0,async x=>states.get(x.id)),[b,other,q,c,p]);
 });
+test("a transient 5xx hold gets one bounded recovery; a repeat failure ends it; 4xx holds never reopen",async()=>{
+ const {runWindow}=require("../scripts/bdl-history-archive.cjs"),archive=store(),p=partition("games",2026);
+ await collect({archive,key:"fixture",clock,wait:async()=>{},ownerTrialWindow:true,partitions:[p],maxRequests:2,client:async u=>u.pathname.includes("account")?Response.json({data:[ownerEntry]}):Response.json({data:[{id:1,season:2026}],meta:{next_cursor:1}})});
+ let calls=0;const fail=async u=>{calls++;return u.pathname.includes("account")?Response.json({data:[ownerEntry]}):new Response("",{status:502});};
+ const opts={archive,key:"fixture",clock,wait:async()=>{},scheduled:true,maxRequests:60};
+ a.equal((await runWindow({...opts,client:fail})).status,"source_http_502");
+ const holdKeys=[...archive.m.keys()].filter(k=>k.endsWith("owner-trial-dec2026-hold.json"));a.equal(holdKeys.length,1);
+ calls=0;const rec=await runWindow({...opts,client:fail});
+ a.equal(rec.status,"source_http_502");a.equal(rec.recovery.ok,false);a.ok(calls<=8);
+ calls=0;const after=await runWindow({...opts,client:fail});
+ a.equal(after.status,"prior_collection_hold");a.equal(after.recovery,"exhausted");a.equal(calls,0);
+});
+test("a successful 5xx recovery needs readback-verified new pages and then lets collection continue",async()=>{
+ const {runWindow}=require("../scripts/bdl-history-archive.cjs"),archive=store(),p=partition("games",2026);
+ const ok=async u=>u.pathname.includes("account")?Response.json({data:[ownerEntry]}):Response.json({data:[{id:Math.floor(Math.random()*1e9),season:2026}],meta:{next_cursor:1}});
+ await collect({archive,key:"fixture",clock,wait:async()=>{},ownerTrialWindow:true,partitions:[p],maxRequests:2,client:ok});
+ const opts={archive,key:"fixture",clock,wait:async()=>{},scheduled:true,maxRequests:60};
+ await runWindow({...opts,client:async u=>u.pathname.includes("account")?Response.json({data:[ownerEntry]}):new Response("",{status:503})});
+ const rec=await runWindow({...opts,client:ok});
+ a.equal(rec.status,"archive_checkpoint_verified");a.equal(rec.recovery.ok,true);a.ok(rec.recovery.newPages>0);
+ const next=await runWindow({...opts,clock:()=>clock()+1800000,client:ok});
+ a.equal(next.status,"archive_checkpoint_verified");a.equal(next.recovery,undefined);
+});

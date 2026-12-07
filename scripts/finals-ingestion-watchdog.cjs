@@ -3,6 +3,8 @@
 // run created since the slot, dispatch that workflow once. Never dispatches twice for one slot, never while a run is queued
 // or running, never inside the morning capture windows. Ingestion scripts are idempotent and append-only.
 const REPO="Thedarkwillow/nhl-betting-platform1",GRACE=20;
+// Interval targets: dispatch when no main-branch run was created within the interval.
+const INTERVAL_TARGETS=[{file:"partner-esports-collection.yml",everyMinutes:180}];
 const TARGETS=[{file:"public-nfl-native-history.yml",slots:["16:42","22:42"]},{file:"independent-traditional-history-validation.yml",slots:["16:42","20:42","23:42"]}];
 function pacificParts(t){
  const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(t).map(x=>[x.type,x.value]));
@@ -19,6 +21,14 @@ function latestDueSlot(target,now){
  const today=pacificParts(now).date,y=pacificParts(new Date(now.getTime()-86400000)).date,cands=[];
  for(const d of [y,today])for(const s of target.slots){const t=pacificInstant(d,s);if(t&&t.getTime()<=now.getTime()-GRACE*60000)cands.push(t);}
  return cands.sort((a,b)=>b-a)[0]??null;
+}
+function decideInterval(target,runs,now){
+ if(protectedWindow(now))return {action:"skip",reason:"protected_morning_window"};
+ const main=runs.filter(r=>r.head_branch==="main"&&r.event!=="pull_request");
+ if(main.some(r=>["queued","in_progress","waiting","pending","requested"].includes(r.status)))return {action:"skip",reason:"run_in_progress"};
+ const last=Math.max(0,...main.map(r=>Date.parse(r.created_at)).filter(Number.isFinite));
+ if(now.getTime()-last<target.everyMinutes*60000)return {action:"skip",reason:"within_interval"};
+ return {action:"dispatch",lastRunAt:last?new Date(last).toISOString():null};
 }
 function decide(target,runs,now){
  if(protectedWindow(now))return {action:"skip",reason:"protected_morning_window"};
@@ -53,6 +63,13 @@ async function run({token=process.env.GITHUB_TOKEN,client=fetch,now=()=>new Date
   }
   out.push({file:t.file,...d});
  }
+ for(const t of INTERVAL_TARGETS){
+  const r=await client("https://api.github.com/repos/"+REPO+"/actions/workflows/"+t.file+"/runs?per_page=10&branch=main",{headers:h});
+  if(!r.ok){out.push({file:t.file,action:"skip",reason:"run_listing_unavailable"});continue;}
+  const d=decideInterval(t,(await r.json()).workflow_runs??[],now());
+  if(d.action==="dispatch"){const x=await client("https://api.github.com/repos/"+REPO+"/actions/workflows/"+t.file+"/dispatches",{method:"POST",headers:{...h,"Content-Type":"application/json"},body:JSON.stringify({ref:"main"})});d.dispatched=x.status===204;}
+  out.push({file:t.file,...d});
+ }
  // Runs started by the job token do not fire workflow_run, so wake read-only intraday grading after any successful
  // ingestion that no calibration run has followed yet.
  const ing=[];
@@ -70,4 +87,4 @@ async function run({token=process.env.GITHUB_TOKEN,client=fetch,now=()=>new Date
  return {kind:"finals_ingestion_watchdog_v1",checkedAt:now().toISOString(),results:out};
 }
 if(require.main===module)run().then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error("Watchdog stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
-module.exports={gradeDecision,decide,latestDueSlot,pacificInstant,TARGETS,run};
+module.exports={decideInterval,INTERVAL_TARGETS,gradeDecision,decide,latestDueSlot,pacificInstant,TARGETS,run};

@@ -8,7 +8,8 @@ on:
     - cron: '7,27,47 17-23,0-2 * * *'
       timezone: America/Los_Angeles
   workflow_run:
-    workflows: ['Partner esports original offer collection','Paper grade performance summary','Verified morning paper calibration']
+    # GitHub has dropped this workflow's own cron runs; these schedule-started workflows run every 30 to 60 minutes.
+    workflows: ['Partner esports original offer collection','Paper grade performance summary','Verified morning paper calibration','Private pregame NHL freeze on public free runner','Private NHL injuries and goalie pregame context on public free runner','NBA official box scores (cdn.nba.com, restricted storage, incremental)']
     types: [completed]
 permissions:
   contents: read

@@ -73,7 +73,7 @@ async function collect(a,{client=fetch,now=()=>new Date(),pause=ms=>new Promise(
    sourceResponseSha256:createHash("sha256").update(f.body).digest("hex"),originalPlatformOffers:true,identityBoundToIndependentStats:false,rows:parsed.rows};
   const key=PREFIX+c.date+"/"+c.hhmm+"-"+l.title+".json";
   const digest=await immutable(a,key,Buffer.from(JSON.stringify(doc)+"\n"));
-  results.push({title:l.title,status:"captured_immutable_readback_verified",keyDate:c.date,objectSha256:digest,rows:parsed.rows.length,
+  results.push({title:l.title,status:"captured_immutable_readback_verified",keyDate:c.date,key,objectSha256:digest,rows:parsed.rows.length,
    withMapScope:parsed.rows.filter(r=>r.maps&&r.stat).length,distinctSeries:new Set(parsed.rows.map(r=>r.providerGameId)).size,...parsed.counts});
  }
  return {kind:"partner_esports_collection_v1",status:"completed",requests,results,paidCredits:0,rawRowsPublished:0};

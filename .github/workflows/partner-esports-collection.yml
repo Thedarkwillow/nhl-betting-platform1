@@ -1,7 +1,7 @@
 name: Partner esports original offer collection
 on:
   pull_request:
-    paths: ['.github/workflows/partner-esports-collection.yml','scripts/collect-partner-esports.cjs','test/collect-partner-esports.test.cjs']
+    paths: ['.github/workflows/partner-esports-collection.yml','scripts/collect-partner-esports.cjs','test/collect-partner-esports.test.cjs','scripts/esports-dota-bindings.cjs','test/esports-dota-bindings.test.cjs']
   workflow_dispatch:
   schedule:
     # Every 3 hours at :17 UTC; the script itself skips 05:50-07:40 and 08:50-10:40 Pacific.
@@ -21,12 +21,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/collect-partner-esports.test.cjs
+      - run: node --test test/collect-partner-esports.test.cjs test/esports-dota-bindings.test.cjs
   collect:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,4 +40,14 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-        run: node scripts/collect-partner-esports.cjs
+        run: node scripts/collect-partner-esports.cjs | tee "$RUNNER_TEMP/collection.json"
+      - name: Bind Dota 2 offers to OpenDota professional identities and map statistics, counts only
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          key=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const r=(d.results||[]).find(x=>x.title==="DOTA2"&&x.key);process.stdout.write(r?r.key:"")' "$RUNNER_TEMP/collection.json")
+          if [ -z "$key" ]; then echo "No Dota 2 capture in this run"; exit 0; fi
+          node scripts/esports-dota-bindings.cjs "$key"

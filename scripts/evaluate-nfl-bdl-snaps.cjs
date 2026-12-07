@@ -13,11 +13,14 @@ const {canonicalTeam}=require("../src/team-identity-registry.cjs");
 const {list,readVerified}=require("./evaluate-playing-time.cjs");
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b/g,"").replace(/[^a-z]/g,"");
 function nflverseIndex(root){
- const v=readVerified(list(path.join(root,"research/pickfinder-public-nfl-v1/season"))),games=new Map(),roster=new Map();
+ // The shared loader verifies repository-relative paths.
+ const rel=path.relative(process.cwd(),path.join(root,"research/pickfinder-public-nfl-v1/season"))||".";
+ const v=readVerified(list(rel)),games=new Map(),roster=new Map();
  for(const {doc:d} of v.docs){if(d.kind!=="nflverse_public_native_history_v1")continue;
   for(const g of d.games??[]){const k=[d.season,g.week,canonicalTeam("NFL",g.home),canonicalTeam("NFL",g.away)].join("|");games.set(k,g.gameId);}
   for(const r of d.rosters??[]){if(!r.gsisId||!r.name)continue;const k=[r.season,r.week,canonicalTeam("NFL",r.team),norm(r.name)].join("|");
    const s=roster.get(k)??new Set();s.add(r.gsisId);roster.set(k,s);}}
+ if(!games.size||!roster.size)throw Error("nflverse_index_empty");
  return {games,roster};
 }
 async function collectSnaps(a){

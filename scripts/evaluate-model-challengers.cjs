@@ -20,12 +20,32 @@ async function readGrades(a,t,lookbackDays){
  }
  return {grades:out,docs};
 }
+// Archives restamp every row with the snapshot clock of the latest season file, so one read "as of now" would hide
+// finals that were in fact available before an older freeze. Read history as of every distinct freeze clock (and now)
+// and keep each final's earliest observed availability; a value that changes between snapshots is dropped.
+function finalsAsOfEachFreeze(root,grades,now,load){
+ // One snapshot per Pacific freeze day at that day's earliest freeze clock: conservative (never later than any row's own clock).
+ const byDay=new Map();
+ for(const g of grades){const x=g?.asOf;if(typeof x!=="string"||!Number.isFinite(Date.parse(x))||Date.parse(x)>Date.parse(now))continue;
+  const d=new Date(Date.parse(x)-8*3600000).toISOString().slice(0,10),o=byDay.get(d);if(!o||Date.parse(x)<Date.parse(o))byDay.set(d,x);}
+ const clocks=[...byDay.values()].sort();
+ clocks.push(now);
+ const best=new Map(),bad=new Set();
+ for(const c of clocks)for(const v of load(root,c,{context:true})){
+  const k=JSON.stringify([v.sport,v.market,v.eventId,v.playerId]),old=best.get(k);
+  if(!old){best.set(k,v);continue;}
+  if(old.value!==v.value||old.startAt!==v.startAt){bad.add(k);continue;}
+  if(Date.parse(v.availableAt)<Date.parse(old.availableAt))best.set(k,v);
+ }
+ for(const k of bad)best.delete(k);
+ const out=[...best.values()];out.snapshots=clocks.length;out.conflictsDropped=bad.size;return out;
+}
 async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirname,"..")}={}){
  const t=Date.parse(now().toISOString()),at=new Date(t).toISOString();
  const {grades,docs}=await readGrades(a,t,lookbackDays);
  if(!docs)throw Error("no_settlement_archive");
- const finals=history(root,at,{context:true});
- return {...evaluate(grades,finals,{generatedAt:at}),sources:{settlementDocuments:docs,lookbackDays,officialFinals:finals.length}};
+ const finals=finalsAsOfEachFreeze(root,grades,at,history);
+ return {...evaluate(grades,finals,{generatedAt:at}),sources:{settlementDocuments:docs,lookbackDays,officialFinals:finals.length,historySnapshots:finals.snapshots}};
 }
 if(require.main===module)(async()=>{
  const out=process.argv[2];
@@ -36,4 +56,4 @@ if(require.main===module)(async()=>{
  console.log(JSON.stringify({rows:s.rows,fitted:s.fitted,coverage:s.coverage,opponentJoin:s.opponentJoin,holdout:brief(s.holdout),
   holdoutBySport:Object.fromEntries(Object.entries(s.holdoutBySport).map(([k,v])=>[k,{rows:v.rows,supported:v.supportedOverChampion,models:brief(v.models)}]))}));
 })().catch(e=>{console.error("Challenger evaluation stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
-module.exports={run};
+module.exports={run,finalsAsOfEachFreeze};

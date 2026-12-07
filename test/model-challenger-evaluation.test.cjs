@@ -62,3 +62,12 @@ test("unknown codes are reported, not guessed",()=>{
  const c=m.challengers({sport:"NBA",market:"points",playerId:"p",eventId:"z",line:20.5,asOf:"2026-11-15T00:00:00Z",opponent:"LA",probability:{higher:.5,lower:.5}},idx);
  a.equal(c.opponentJoin.canonical,"opponent_code_unresolved");a.equal(c.opponentJoin.code,"LA");
 });
+test("finals keep their earliest availability across snapshots and conflicting values are dropped",()=>{
+ const {finalsAsOfEachFreeze}=require("../scripts/evaluate-model-challengers.cjs");
+ const snap=(c)=>c<"2026-11-30"?[{sport:"NFL",market:"receptions",eventId:"g1",playerId:"p",startAt:"2026-11-20T18:00:00Z",availableAt:"2026-11-21T10:00:00Z",value:5},
+  {sport:"NFL",market:"receptions",eventId:"g2",playerId:"p",startAt:"2026-11-20T18:00:00Z",availableAt:"2026-11-21T10:00:00Z",value:3}]
+  :[{sport:"NFL",market:"receptions",eventId:"g1",playerId:"p",startAt:"2026-11-20T18:00:00Z",availableAt:"2026-12-06T23:00:00Z",value:5},
+  {sport:"NFL",market:"receptions",eventId:"g2",playerId:"p",startAt:"2026-11-20T18:00:00Z",availableAt:"2026-12-06T23:00:00Z",value:4}];
+ const f=finalsAsOfEachFreeze(".",[{asOf:"2026-11-29T17:00:00Z"}],"2026-12-07T00:00:00Z",(r,c)=>snap(c));
+ a.equal(f.length,1);a.equal(f[0].availableAt,"2026-11-21T10:00:00Z");a.equal(f.snapshots,2);a.equal(f.conflictsDropped,1);
+});

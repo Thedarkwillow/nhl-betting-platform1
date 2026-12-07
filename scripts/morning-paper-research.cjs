@@ -420,14 +420,26 @@ const hourOf=t=>{const p=new Date(dt(t)).toLocaleString("en-GB",{timeZone:"Ameri
 const FINALS_EVENT_ID={NFL:/^\d{4}_\d{2}_[A-Z]{2,3}_[A-Z]{2,3}$/,NHL:/^\d{4}02\d{4}$/,NBA:{test:x=>/^\d{1,10}$/.test(x)&&x.padStart(10,"0").startsWith("002")}};
 function gradeDiagnostics(f,finals,now){
  const t=dt(now),keys=new Map(),loose=new Map();
- for(const v of finals){if(v.officialFinal!==true||!(dt(v.availableAt)<=t))continue;keys.set(JSON.stringify([v.sport,v.market,v.eventId,v.playerId]),v);loose.set(JSON.stringify([v.sport,v.eventId]),true);}
- const out={rows:0,noFinalForEvent:0,eventFinalButNoPlayerMarket:0,startClockMismatch:0,timingRule:0,resolvable:0,eventIdOutsideFinalsNamespace:0};
+ const inEvent=new Set(),seenPlayer=new Set();
+ for(const v of finals){if(v.officialFinal!==true||!(dt(v.availableAt)<=t))continue;keys.set(JSON.stringify([v.sport,v.market,v.eventId,v.playerId]),v);loose.set(JSON.stringify([v.sport,v.eventId]),true);
+  inEvent.add(JSON.stringify([v.sport,v.eventId,v.playerId]));seenPlayer.add(JSON.stringify([v.sport,v.playerId]));}
+ const out={rows:0,noFinalForEvent:0,eventFinalButNoPlayerMarket:0,startClockMismatch:0,timingRule:0,resolvable:0,eventIdOutsideFinalsNamespace:0,
+  // Why a final game has no row for this player and market. None of these is treated as a void or a loss.
+  missingStat:{playerHasOtherStatsInGame:0,playerNoStatsInGameButSeenInOtherGames:0,playerIdNeverSeenInFinals:0,byMarket:{}}};
  for(const r of f?.rows??[]){
   out.rows++;
   // The finals archives key events by these official namespaces; a frozen row outside them can never be graded.
   if(!(FINALS_EVENT_ID[r.sport]?.test(String(r.eventId))))out.eventIdOutsideFinalsNamespace++;
   const v=keys.get(JSON.stringify([r.sport,r.market,r.eventId,r.playerId]));
-  if(!v){if(loose.has(JSON.stringify([r.sport,r.eventId])))out.eventFinalButNoPlayerMarket++;else out.noFinalForEvent++;continue;}
+  if(!v){
+   if(loose.has(JSON.stringify([r.sport,r.eventId]))){
+    out.eventFinalButNoPlayerMarket++;out.missingStat.byMarket[r.market]=(out.missingStat.byMarket[r.market]??0)+1;
+    if(inEvent.has(JSON.stringify([r.sport,r.eventId,r.playerId])))out.missingStat.playerHasOtherStatsInGame++;
+    else if(seenPlayer.has(JSON.stringify([r.sport,r.playerId])))out.missingStat.playerNoStatsInGameButSeenInOtherGames++;
+    else out.missingStat.playerIdNeverSeenInFinals++;
+   }else out.noFinalForEvent++;
+   continue;
+  }
   if(dt(v.startAt)!==dt(r.startAt)){out.startClockMismatch++;continue;}
   if(!(dt(r.asOf)<dt(v.startAt)&&dt(v.startAt)<dt(v.availableAt))){out.timingRule++;continue;}
   out.resolvable++;

@@ -32,7 +32,8 @@ function table(lines,scope,why={}){
   const p=line.split(' '),time=p.findIndex(x=>/^\d{1,3}:[0-5]\d$/.test(x));
   if(time===0){total=row(p,0,19800);if(!total)return no('total_row',line);break;}
   if(!/^\d{1,2}$/.test(p[0]))return no('row_no_jersey',line);
-  const marker=p.indexOf('DNP');
+  // Official non-participation codes: did not play, did not dress, not with team. All are zero-minute rows.
+  const marker=p.findIndex((x,i)=>i>=2&&['DNP','DND','NWT'].includes(x));
   if(marker>=2&&p[marker+1]==='-'&&time<0){
    const name=canon(p.slice(1,marker).join(' '));
    if(!name||players.has(name))return no('dnp_name',line);

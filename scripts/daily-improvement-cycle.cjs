@@ -40,13 +40,16 @@ function compose({grades,challengers,multisport,esports,challengerV2=null,workfl
  }else act(1,"evaluation","Challenger evaluation unavailable.");
  if(multisport){
   const gaps=(multisport.coverage??[]).filter(c=>c.status!=="research_evaluated").map(c=>c.platform+" "+c.sport+": "+String(c.status).replaceAll("_"," "));
-  const identity=(multisport.results??[]).map(x=>{const t=Object.values(x.byTier??{}).reduce((a,v)=>({eligible:a.eligible+(v.eligible??0),matched:a.matched+(v.matched??0)}),{eligible:0,matched:0});
-   return {scope:x.platform+" "+x.sport,eligible:t.eligible,matched:t.matched};}).filter(x=>x.eligible>0);
+  // One entry per platform and sport (latest capture), with matches using identity observed after the capture
+  // (diagnostic only: forecasts keep their original pregame clock).
+  const latest=new Map();for(const x of multisport.results??[]){const k=x.platform+" "+x.sport,o=latest.get(k);if(!o||Date.parse(x.observedAt)>Date.parse(o.observedAt))latest.set(k,x);}
+  const identity=[...latest].map(([scope,x])=>{const t=Object.values(x.byTier??{}).reduce((a,v)=>({eligible:a.eligible+(v.eligible??0),matched:a.matched+(v.matched??0)}),{eligible:0,matched:0});
+   return {scope,eligible:t.eligible,matched:t.matched,laterIdentityMatched:x.laterIdentityDiagnostics?.matched??null};}).filter(x=>x.eligible>0);
   out.coverage={gaps,identity};
-  for(const x of identity)if(x.matched===0)act(1,"identity",x.scope+": 0 of "+x.eligible+" eligible rows matched an identity event.");
+  for(const x of identity)if(x.matched===0)act(x.laterIdentityMatched>0?2:1,"identity",x.scope+": 0 of "+x.eligible+" eligible rows matched an identity event at capture time"+(x.laterIdentityMatched>0?"; "+x.laterIdentityMatched+" match identity collected later, so the next capture should bind.":"."));
  }
  if(esports?.results){
-  out.esports=Object.fromEntries(Object.entries(esports.results).map(([s,r])=>[s,{matches:r.matches,evaluated:r.evaluatedMatches,
+  out.esports=Object.fromEntries(Object.entries(esports.results).map(([s,r])=>[s,{matches:r.matches??r.games,evaluated:r.evaluatedMatches??r.evaluatedDates,
    modelLogScore:r.models?.model?.meanLogScore??null,recentLogScore:r.models?.recentAverage?.meanLogScore??null,gainCI:r.modelVsRecentAverage?.ci95??null}]));
   for(const [s,r] of Object.entries(out.esports))if((r.evaluated??0)<30)act(3,"esports",s+": "+(r.evaluated??0)+" evaluated matches; keep collecting before drawing conclusions.");
  }

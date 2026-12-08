@@ -303,8 +303,9 @@ function collectionStatus(doc,now){
 // history profile, never a side.
 const platformBook={PrizePicks:'prizepicks',Underdog:'underdog'};
 function modelBoard(doc,now){
+ // The board intake runs after the 06/09 PT captures, so the document is current for the capture day (18 h).
  if(doc?.kind!=='public_multisport_board_model_research_v1'||doc.researchOnly!==true||doc.modelApproved!==false||
-  !(dt(doc.generatedAt)<=now&&now-dt(doc.generatedAt)<=180*M)||!Array.isArray(doc.rows))return [];
+  !(dt(doc.generatedAt)<=now&&now-dt(doc.generatedAt)<=18*60*M)||!Array.isArray(doc.rows))return [];
  const out=[];
  for(const r of doc.rows){
   const book=platformBook[r?.platform],sport=String(r?.sport??'').toLowerCase(),tier=String(r?.tier??'');

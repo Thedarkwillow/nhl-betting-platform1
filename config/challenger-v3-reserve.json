@@ -1,0 +1,7 @@
+{
+  "label": "full-context-v3",
+  "opensFrom": "2026-12-10",
+  "frozenRevision": null,
+  "frozenAt": null,
+  "note": "Challenger v3 is in development. It is frozen (frozenRevision set) only after its development features and parameters are final; its prospective reserve opens 2026-12-10, after the v1 (2026-12-08) and v2 (2026-12-09) reserves, which are untouched."
+}

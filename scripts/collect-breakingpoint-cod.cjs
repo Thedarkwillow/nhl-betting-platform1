@@ -189,7 +189,24 @@ async function procedures({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms
   for(const m of js.matchAll(/\b([a-z][a-zA-Z]+)\.(fetch[A-Z][A-Za-z]{2,60})\b/g))if(/stat|match|game|player|map/i.test(m[1]+m[2]))names.add(m[1]+"."+m[2]);}
  out.procedures=[...names].sort();out.matchProbed=id??null;return out;
 }
-if(require.main===module&&process.argv.includes("--probe")){probe().then(r=>console.log(JSON.stringify(r)));}
+// Shape-only probe of the per-match procedure on an older completed match.
+function shapeOf(v,d=4){if(v===null||typeof v!=="object")return typeof v;if(Array.isArray(v))return v.length?["array("+v.length+")",shapeOf(v[0],d-1)]:"array(0)";if(d<0)return "object";return Object.fromEntries(Object.keys(v).slice(0,40).map(k=>[k,shapeOf(v[k],d-1)]));}
+async function matchProcProbe({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ const out={kind:"breakingpoint_match_procedure_probe_v1",requests:0,attempts:[]};
+ const get=async(path,accept)=>{if(out.requests)await pause(3000);out.requests++;const r=await client(ORIGIN+path,{headers:{"User-Agent":UA,Accept:accept},signal:AbortSignal.timeout(30000)});return {status:r.status,text:Buffer.from(await r.arrayBuffer()).toString("utf8")};};
+ const page=nextData((await get("/matches","text/html")).text);
+ const template=queries(page).find(x=>JSON.stringify(x.queryKey).includes("fetchMatchesPage"))?.queryKey?.[1]?.input;
+ const old=await get("/api/trpc/matches.fetchMatchesPage?input="+encodeURIComponent(JSON.stringify({json:{...template,seasonId:2025,status:"completed",cdlOnly:true}})),"application/json");
+ const id=JSON.parse(old.text)?.result?.data?.json?.data?.[0]?.id;out.oldMatchId=id??null;if(!id)return out;
+ for(const input of [{id},{matchId:id},{id,slug:"cod"}]){
+  const r=await get("/api/trpc/matches.fetchMatchPageMatch?input="+encodeURIComponent(JSON.stringify({json:input})),"application/json");
+  let data=null;try{data=JSON.parse(r.text)?.result?.data?.json;}catch{}
+  out.attempts.push({inputKeys:Object.keys(input),status:r.status,bytes:r.text.length,shape:data?shapeOf(data,4):null});if(r.status===200&&data)break;
+ }
+ return out;
+}
+if(require.main===module&&process.argv.includes("--match-proc")){matchProcProbe().then(r=>console.log(JSON.stringify(r)));}
+else if(require.main===module&&process.argv.includes("--probe")){probe().then(r=>console.log(JSON.stringify(r)));}
 else if(require.main===module&&process.argv.includes("--procedures")){procedures().then(r=>console.log(JSON.stringify(r)));}
 else if(require.main===module&&process.argv.includes("--history")){historical(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped)process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"history_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});}
 else if(require.main===module)(async()=>{

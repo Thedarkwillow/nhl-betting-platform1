@@ -49,7 +49,7 @@ test("evaluator reads manifests and markers from the archive and publishes aggre
  const {run}=require("../scripts/evaluate-esports-kill-models.cjs");
  const store=new Map(),B="morning/esports-breakingpoint-cod-v1";
  const docs=league("COD",{n:60}).filter((d,i,all)=>all.findIndex(x=>x.match.matchId===d.match.matchId)===i);
- store.set(B+"/history/season-7-cdl-manifest-v2.json",JSON.stringify({matchIds:docs.map(d=>d.match.matchId).concat([99999])}));
+ store.set(B+"/history/season-2026-cdl-manifest-v2.json",JSON.stringify({matchIds:docs.map(d=>d.match.matchId).concat([99999])}));
  for(const d of docs){const k=B+"/2026-01-01/"+d.match.matchId+".json";store.set(k,JSON.stringify(d));store.set(B+"/history/done-v2/"+d.match.matchId+".json",JSON.stringify({key:k}));}
  const cs=league("CS2",{n:40}).filter((d,i,all)=>all.findIndex(x=>x.match.matchId===d.match.matchId)===i).map(d=>({...d,match:{...d.match,matchId:d.match.matchId+5000}}));
  for(const d of cs){const k="morning/esports-breakingpoint-cs2-v1/x/"+d.match.matchId+".json";store.set(k,JSON.stringify(d));store.set("morning/esports-breakingpoint-cs2-v1/done/"+d.match.matchId+".json",JSON.stringify({key:k}));}

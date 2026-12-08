@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths: ['scripts/*project-discord*','.github/workflows/project-discord-line-alerts.yml']
   workflow_run:
-    workflows: ['PickFinder Premium public orchestration','PickFinder archived model input processing','Public-only PickFinder research validation']
+    workflows: ['PickFinder Premium public orchestration','PickFinder archived model input processing','Public-only PickFinder research validation','Multisport archived board model research']
     types: [completed]
   schedule:
     - cron: '4,19,34,49 * * * *'

@@ -33,6 +33,8 @@ function parsePage(html, why = {}) {
    if ((stats.minutes === '' || stats.minutes == null) && zero && (player.status === 'INACTIVE' || (typeof player.notPlayingReason === 'string' && player.notPlayingReason))) continue;
    // Some older official game pages embed the CDN ISO-duration form instead
    // of the site display form. Both must still pass appearance and score checks.
+   // Rounded clocks occasionally show exactly :60 seconds; carry that into the next minute. Nothing else changes.
+   if (typeof stats.minutes === 'string' && /^\d{1,2}:60$/.test(stats.minutes)) stats.minutes = String(Number(stats.minutes.split(':')[0]) + 1) + ':00';
    let match = /^(\d{1,2}):([0-5]\d)$/.exec(stats.minutes) ??
     /^PT(\d{1,2})M([0-5]?\d(?:\.\d{1,3})?)S$/.exec(stats.minutes);
    if(!match&&game.gameId===reviewedClock.gameId&&player.personId===reviewedClock.playerId){

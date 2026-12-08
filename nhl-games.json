@@ -2,56 +2,46 @@
   "schemaVersion": 1,
   "kind": "public_official_nhl_game_status_not_prop_lines",
   "source": "NHL Web API",
-  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-06",
-  "pacificDate": "2026-12-06",
-  "observedAtUTC": "2026-12-06T23:17:06.044Z",
+  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-07",
+  "pacificDate": "2026-12-07",
+  "observedAtUTC": "2026-12-08T03:28:25.387Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
-      "gameId": 2026020476,
-      "startTimeUTC": "2026-12-06T20:00:00Z",
-      "state": "FINAL",
-      "away": "SJS",
-      "home": "PIT",
-      "awayScore": 2,
-      "homeScore": 3
-    },
-    {
-      "gameId": 2026020477,
-      "startTimeUTC": "2026-12-06T22:00:00Z",
-      "state": "LIVE",
-      "away": "NSH",
-      "home": "STL",
+      "gameId": 2026020482,
+      "startTimeUTC": "2026-12-07T18:00:00Z",
+      "state": "OFF",
+      "away": "COL",
+      "home": "NYI",
       "awayScore": 2,
       "homeScore": 1
     },
     {
-      "gameId": 2026020478,
-      "startTimeUTC": "2026-12-07T00:00:00Z",
-      "state": "FUT",
-      "away": "OTT",
-      "home": "MTL"
+      "gameId": 2026020483,
+      "startTimeUTC": "2026-12-08T00:00:00Z",
+      "state": "OFF",
+      "away": "CBJ",
+      "home": "TBL",
+      "awayScore": 3,
+      "homeScore": 2
     },
     {
-      "gameId": 2026020479,
-      "startTimeUTC": "2026-12-07T00:00:00Z",
-      "state": "FUT",
-      "away": "EDM",
-      "home": "CHI"
+      "gameId": 2026020484,
+      "startTimeUTC": "2026-12-08T00:00:00Z",
+      "state": "OFF",
+      "away": "NJD",
+      "home": "NYR",
+      "awayScore": 9,
+      "homeScore": 2
     },
     {
-      "gameId": 2026020480,
-      "startTimeUTC": "2026-12-07T01:00:00Z",
-      "state": "FUT",
-      "away": "WPG",
-      "home": "ANA"
-    },
-    {
-      "gameId": 2026020481,
-      "startTimeUTC": "2026-12-07T01:00:00Z",
-      "state": "FUT",
-      "away": "BUF",
-      "home": "SEA"
+      "gameId": 2026020485,
+      "startTimeUTC": "2026-12-08T02:00:00Z",
+      "state": "LIVE",
+      "away": "WSH",
+      "home": "VAN",
+      "awayScore": 1,
+      "homeScore": 0
     }
   ]
 }

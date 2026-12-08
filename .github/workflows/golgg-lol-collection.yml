@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       players:
-        description: Comma-separated player names (empty = top players by games, verification run)
+        description: Comma-separated player names (empty = checkpointed historical backfill)
         default: ''
 permissions:
   contents: read
@@ -45,4 +45,4 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           GOLGG_PLAYERS: ${{ inputs.players }}
-        run: node scripts/collect-golgg-lol.cjs
+        run: if [ -n "$GOLGG_PLAYERS" ]; then node scripts/collect-golgg-lol.cjs; else node scripts/collect-golgg-lol.cjs --history; fi

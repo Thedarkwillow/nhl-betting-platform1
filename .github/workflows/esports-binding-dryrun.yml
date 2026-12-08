@@ -1,0 +1,41 @@
+name: Esports BreakingPoint binding dry run
+on:
+  pull_request:
+    paths: ['.github/workflows/esports-binding-dryrun.yml','scripts/esports-breakingpoint-binding-dryrun.cjs','test/esports-breakingpoint-binding-dryrun.test.cjs']
+  workflow_dispatch:
+    inputs:
+      date: {description: 'Pacific capture date YYYY-MM-DD', required: true}
+      slot: {description: '06 or 09 (optional)', required: false, default: ''}
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/esports-breakingpoint-binding-dryrun.test.cjs
+  dryrun:
+    needs: test
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Counts-only binding dry run (writes nothing, prints no names)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          DRY_DATE: ${{ inputs.date }}
+          DRY_SLOT: ${{ inputs.slot }}
+        run: node scripts/esports-breakingpoint-binding-dryrun.cjs "$DRY_DATE" "$DRY_SLOT"

@@ -23,7 +23,8 @@ test("started games, stale rows, stale or approved documents and unknown platfor
  assert.equal(modelBoard(doc([row({observedAt:"2026-12-07T17:00:00Z"})]),now).length,1); // same capture day
  assert.equal(modelBoard(doc([row({observedAt:"2026-12-07T05:00:00Z"})]),now).length,0);
  assert.equal(modelBoard(doc([row({platform:"Other"})]),now).length,0);
- assert.equal(modelBoard({...doc([row()]),generatedAt:"2026-12-07T19:00:00Z"},now).length,0);
+ assert.equal(modelBoard({...doc([row()]),generatedAt:"2026-12-07T19:00:00Z"},now).length,1); // same capture day
+ assert.equal(modelBoard({...doc([row()]),generatedAt:"2026-12-07T04:00:00Z"},now).length,0);
  assert.equal(modelBoard({...doc([row()]),modelApproved:true},now).length,0);
  assert.equal(modelBoard(null,now).length,0);
 });

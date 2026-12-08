@@ -6,7 +6,7 @@ const {createHash}=require("node:crypto");
 const SITES={
  bo3:{origin:"https://bo3.gg",seeds:["/matches/finished","/matches/current","/teams","/players"]},
  golgg:{origin:"https://gol.gg",seeds:[],chains:[{start:"/teams/list/season-S16/split-ALL/tournament-ALL/",steps:["/team-stats/\\d+/","/team-matchlist/\\d+/","/game/stats/\\d+/page-game/"]},{start:"/players/list/season-S16/split-ALL/tournament-ALL/",steps:["/player-stats/\\d+/","/player-matchlist/\\d+/"]}]},
- breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:[],chains:[{start:"/matches",steps:["^/match/\\d+$"]},{start:"/matches",steps:["^/events/\\d+$","^/match/\\d+$"]}]}
+ breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:[],chains:[{start:"/matches",steps:["trpc:completedMatch"]}]}
 };
 const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";
 const MAX=12,GAP=2000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -16,6 +16,7 @@ function keysOf(v,depth=2){
  if(Array.isArray(v))return ["array("+v.length+")",v.length?keysOf(v[0],depth-1):null];
  return Object.fromEntries(Object.keys(v).slice(0,25).map(k=>[k,depth?keysOf(v[k],depth-1):typeof v[k]]));
 }
+function baseOf(html,page){const m=/<base[^>]+href=["']([^"']+)["']/i.exec(html);try{return m?new URL(m[1],page).href:page;}catch{return page;}}
 function robotsStar(text){
  const out={disallow:[],crawlDelay:null,sitemaps:0};let star=false,inGroup=false;
  for(const raw of text.split("\n")){const line=raw.replace(/#.*/,"").trim();if(!line)continue;const [k,...v]=line.split(":");const key=k.trim().toLowerCase(),val=v.join(":").trim();
@@ -27,6 +28,7 @@ function robotsStar(text){
  out.disallow=out.disallow.slice(0,40);return out;
 }
 function shape(html,origin,{deep=false,base=origin}={}){
+ base=baseOf(html,base);
  const out={};
  const next=/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
  if(next){try{const d=JSON.parse(next[1]);out.nextData={page:d.page??null,pagePropsKeys:keysOf(d.props?.pageProps,deep?4:2),buildIdPresent:!!d.buildId};}catch{out.nextData="unparsable";}}
@@ -74,8 +76,11 @@ async function site(name,{origin,seeds,chains=[]},client=fetch){
     const html=p.status===200&&/html/.test(p.type??"")?p.body:"";
     r.pages.push({path,chainStep:i,status:p.status,type:p.type,bytes:p.bytes,digest:p.digest,...(html?shape(html,origin,{deep:true,base:origin+path}):{})});
     if(i===c.steps.length||!html)break;
-    const re=new RegExp(c.steps[i]);let next=null;
-    for(const m of html.matchAll(/href=["']([^"'#]+)["']/gi)){let u;try{u=new URL(m[1],origin+path);}catch{continue;}if(u.origin===new URL(origin).origin&&re.test(u.pathname)){next=u.pathname+u.search;break;}}
+    let next=null;
+    // Special step: a completed match id from BreakingPoint's embedded match list.
+    if(c.steps[i]==="trpc:completedMatch"){try{const d=JSON.parse(/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html)[1]);const q=(d.props.pageProps.trpcState.json.queries||[]).find(x=>JSON.stringify(x.queryKey).includes("fetchCompletedMatches"));const id=q?.state?.data?.[0]?.id;if(Number.isSafeInteger(id))next="/match/"+id;}catch{}}
+    const re=new RegExp(c.steps[i]),pageBase=baseOf(html,origin+path);
+    if(!next)for(const m of html.matchAll(/href=["']([^"'#]+)["']/gi)){let u;try{u=new URL(m[1],pageBase);}catch{continue;}if(u.origin===new URL(origin).origin&&re.test(u.pathname)){next=u.pathname+u.search;break;}}
     if(!next){r.pages.push({path,followFailed:c.steps[i]});break;}
     path=next;
    }
@@ -94,4 +99,4 @@ async function run(names=Object.keys(SITES),client=fetch){
  return out;
 }
 if(require.main===module)run(process.argv.slice(2).length?process.argv.slice(2):undefined).then(r=>{for(const s of r.sites)console.log(JSON.stringify(s));});
-module.exports={run,shape,site,SITES,robotsStar};
+module.exports={run,shape,site,SITES,robotsStar,baseOf};

@@ -54,3 +54,15 @@ test('archive targeting requires exact side, opponent badge, chronology and one 
  assert.equal(conflict.targets.size,0);
  assert.equal(conflict.tally.ambiguousOfficialGameRows,1);
 });
+
+test('not-with-team and did-not-dress rows are zero-minute participants, not parse failures',()=>{
+ const inactive=whole.replace(/(HOME: XYZ\n[^\n]+\n(?:[^\n]+\n){5})/,'$1'+'6 Inactive Guard NWT - Injury/Illness - Illness\n7 Bench Wing DND - Coach\'s Decision\n');
+ assert.notEqual(inactive,whole);
+ const values=sections([inactive,q1,q2,half].join('\f'),date);
+ assert.ok(values);
+ assert.equal(values.final.home.players.size,7);
+ assert.equal([...values.final.home.players.values()].filter(x=>x.seconds===0&&x.points===0).length,2);
+ assert.equal(calculate(values,player,'1st_quarter_player_points').nativeValue,3);
+ // A code without the dash separator is still rejected.
+ assert.equal(sections([whole.replace(/(HOME: XYZ\n[^\n]+\n)/,'$1'+'6 Odd Row NWT Illness\n'),q1,q2,half].join('\f'),date),null);
+});

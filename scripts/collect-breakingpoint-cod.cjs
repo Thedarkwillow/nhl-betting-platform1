@@ -87,7 +87,7 @@ async function collect({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),
 // Historical backfill with checkpoints. Finished seasons get an immutable manifest of completed match ids after
 // one full listing; archived matches get an immutable marker. Neither is ever downloaded again.
 async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=100,cdlOnly=true}={}){
- const report={kind:"breakingpoint_cod_history_v1",source:ORIGIN,requests:0,stopped:null,seasons:[],matchesArchived:0,matchesAlreadyDone:0,rows:0,ownMatchRows:0,failures:{}};
+ const report={kind:"breakingpoint_cod_history_v1",source:ORIGIN,requests:0,statusValues:{},stopped:null,seasons:[],matchesArchived:0,matchesAlreadyDone:0,rows:0,ownMatchRows:0,failures:{}};
  const fail=k=>report.failures[k]=(report.failures[k]??0)+1;
  const get=async(path,accept="text/html")=>{
   if(report.requests>=maxRequests||report.stopped)return null;
@@ -107,7 +107,7 @@ async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,
  for(const season of seasons){
   if(report.stopped||report.requests>=maxRequests)break;
   const finished=season.end_date&&Date.parse(season.end_date)<t;
-  const mkey=BASE+"/history/season-"+season.id+(cdlOnly?"-cdl":"-all")+"-manifest.json";
+  const mkey=BASE+"/history/season-"+season.id+(cdlOnly?"-cdl":"-all")+"-manifest-v2.json";
   let ids=null,listed=false;const m=await a.read(mkey,{missingOk:true});
   if(m){ids=JSON.parse(m.toString()).matchIds;}
   else{
@@ -116,11 +116,12 @@ async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,
     const input={...template,seasonId:season.id,status:"completed",cdlOnly,...(cursor?{cursor}:{})};
     const r=await get("/api/trpc/matches.fetchMatchesPage?input="+encodeURIComponent(JSON.stringify({json:input})),"application/json");if(!r)break;
     let data;try{data=JSON.parse(r.text)?.result?.data?.json;}catch{fail("paging_parse");break;}
-    for(const x of data?.data??[])if(Number.isSafeInteger(x?.id)&&x.status==="completed"&&!ids.includes(x.id))ids.push(x.id);
+    // A match counts as completed when it has a completion clock or a winner; status words vary by season.
+    for(const x of data?.data??[]){report.statusValues[x?.status]=(report.statusValues[x?.status]??0)+1;if(Number.isSafeInteger(x?.id)&&(x.completed_at||Number.isSafeInteger(x.winner_id))&&!ids.includes(x.id))ids.push(x.id);}
     if(!data?.nextCursor){complete=true;break;}cursor=data.nextCursor;
    }
    listed=true;
-   if(complete&&finished)await immutable(a,mkey,Buffer.from(JSON.stringify({kind:"breakingpoint_cod_season_manifest_v1",seasonId:season.id,cdlOnly,listedAt:now().toISOString(),matchIds:ids})+"\n"));
+   if(complete&&finished&&ids.length)await immutable(a,mkey,Buffer.from(JSON.stringify({kind:"breakingpoint_cod_season_manifest_v1",seasonId:season.id,cdlOnly,listedAt:now().toISOString(),matchIds:ids})+"\n"));
    if(!complete){report.seasons.push({seasonId:season.id,listed:ids.length,complete:false});break;}
   }
   const s={seasonId:season.id,title:season.title?.name_short??null,matches:ids.length,listedThisRun:listed,archived:0,alreadyDone:0};report.seasons.push(s);

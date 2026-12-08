@@ -54,7 +54,7 @@ test("historical backfill checkpoints: finished seasons are listed once, archive
  const client=async u=>{const url=new URL(u);calls.push(url.pathname+(url.pathname.startsWith("/api")?"?"+JSON.parse(url.searchParams.get("input")).json.cursor?.id:""));
   if(url.pathname==="/matches")return res(200,page(listing));
   if(url.pathname.startsWith("/api/trpc/")){const inp=JSON.parse(url.searchParams.get("input")).json;assert.equal(inp.status,"completed");assert.equal(inp.seasonId,2026);
-   return res(200,JSON.stringify({result:{data:{json:inp.cursor?{data:[{id:1,status:"completed"}],nextCursor:null}:{data:[{id:2,status:"completed"}],nextCursor:{id:2,datetime:"x"}}}}}));}
+   return res(200,JSON.stringify({result:{data:{json:inp.cursor?{data:[{id:1,status:"complete",completed_at:"2026-05-01T00:00:00Z"},{id:9,status:"upcoming"}],nextCursor:null}:{data:[{id:2,status:"finished",winner_id:10}],nextCursor:{id:2,datetime:"x"}}}}}));}
   const id=Number(url.pathname.split("/").pop());return res(200,page(matchPP(id)));};
  const opts={client,pause:async()=>{},now:()=>new Date("2026-12-08T03:00:00Z")};
  const r1=await historical(a,opts);

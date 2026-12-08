@@ -3811,5 +3811,5 @@ No checklist closed, no additional paid usage, no PickFinder/Outlier access or l
 - [ ] **[RP-LINEUP-WEBSITE-88]** (EDGE-09). Browser research lineup check (2-6 picks) running the unmodified engine with worst-case correlation headline. Acceptance: deployed and passing mobile verification at 360/393/412 px.
 - [ ] **[RP-ESPORTS-LOL-MODEL-89]** (RP-ESPORTS-KILL-MODELS-82). LoL per-game kill model from gol.gg S16-S11 matchlists, date-chronological. Acceptance: published aggregate evaluation from archived matchlists.
 - [ ] **[RP-ESPORTS-BINDING-90]** (RP-ESPORTS-PERMITTED-SITES-77). Underdog CS2 binding to BreakingPoint teams/rosters without guessing (dry run first, then binding manifests plus BreakingPoint map history in the esports forecast path); Dota 2 scope mapping from logged market labels. Acceptance: non-zero bound CS2 offers with immutable pregame forecasts and independent grading.
-- [ ] **[RP-IMPROVEMENT-CYCLE-91]**. Daily cycle tracks failing workflows (24 h), stale live reports, pending grades, reserve and challenger status. Acceptance: published cycle report after a nightly evaluation.
+- [ ] **[RP-IMPROVEMENT-CYCLE-91]** (RP-FULL-CONTEXT-MODEL-78). Daily cycle tracks failing workflows (24 h), stale live reports, pending grades, reserve and challenger status. Acceptance: published cycle report after a nightly evaluation.
 

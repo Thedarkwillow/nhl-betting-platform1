@@ -15,6 +15,7 @@ const files={
  'data/paper-grade-performance.json':'public_paper_grade_performance_v1',
  'data/nba-secondary-threshold-performance.json':'public_nba_secondary_threshold_performance_v1',
  'data/model-challenger-evaluation.json':'public_model_challenger_evaluation_v1',
+ 'data/challenger-v2-evaluation.json':'full_context_challenger_v2_evaluation_v1',
  'data/esports-kill-model-evaluation.json':'esports_kill_model_evaluation_v1',
  'data/daily-improvement-cycle.json':'daily_improvement_cycle_v1',
  [validationReport]:'pickfinder_public_research_health_v1'
@@ -36,6 +37,7 @@ function validate(raw,file,at){
  if(file==='data/paper-grade-performance.json')return require('../src/paper-grade-performance.cjs').validatePublic(x,at);
  if(file==='data/nba-secondary-threshold-performance.json')return require('../src/paper-grade-performance.cjs').validateSecondary(x,at);
  if(file==='data/model-challenger-evaluation.json')return require('../src/model-challenger-evaluation.cjs').validatePublic(x,at);
+ if(file==='data/challenger-v2-evaluation.json'){require('../src/challenger-v2-evaluation.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
  if(file==='data/esports-kill-model-evaluation.json'){require('../src/esports-kill-model.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
  if(file==='data/daily-improvement-cycle.json'){require('./daily-improvement-cycle.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
  if(file==='data/multisport-board-model-research.json')return require('../src/public-multisport-research-contract.cjs').validate(x,at);

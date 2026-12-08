@@ -53,9 +53,14 @@ function history(root,at,{context=false,sport=null}={}){
  if(!sport||sport==="NBA")for(const d of archive(root,"NBA")){
   if(d.kind!=="nba_official_web_final_history_v1"||d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||
     !String(d.gameId).padStart(10,"0").startsWith("002")||!/^[a-f0-9]{64}$/.test(d.sourceResponseSha256??""))continue;
+  // venueV2 (challenger v2 only; a separate field the frozen model never reads): the official box row's home flag (observed).
+  // Fallback when absent: nba.com box URLs read /game/{away}-vs-{home}-{gameId}, which agreed with the home flag on all
+  // 28,755 archived rows and with the official schedule's explicit home/away on 34/34 overlapping games (derived).
+  const ord=/\/game\/([a-z]{2,4})-vs-([a-z]{2,4})-(\d{10})(?:[/?#]|$)/.exec(String(d.sourceUrl??""));
+  const venueOfTeam=t=>ord&&Number(ord[3])===Number(d.gameId)&&t?(String(t).toLowerCase()===ord[2]?"home":String(t).toLowerCase()===ord[1]?"away":null):null;
   for(const p of d.rows??[])if(p.gameId===d.gameId&&p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true)
    for(const [m,v] of Object.entries(marketValues("NBA",p)))add("NBA",m,p.playerId,d.gameId,d.startAt,d.capturedAt,v,context?{opponent:p.opponent,team:p.team??null,
-    workload:Number.isFinite(p.minutes)&&p.minutes>0?{unit:"minutes",value:p.minutes}:null}:null);
+    workload:Number.isFinite(p.minutes)&&p.minutes>0?{unit:"minutes",value:p.minutes}:null,venueV2:typeof p.home==="boolean"?(p.home?"home":"away"):venueOfTeam(p.team)}:null);
  }
  if(!sport||sport==="NHL")for(const d of archive(root,"NHL")){
   if(d.kind!=="nhl_official_recent_final_stats_v1"||dt(d.observedAt)>dt(at))continue;
@@ -67,7 +72,10 @@ function history(root,at,{context=false,sport=null}={}){
     for(const [m,v] of Object.entries(marketValues("NHL",p))){
      const time=context?/^(\d{1,2}):([0-5]\d)$/.exec(p.toi??""):null;
      add("NHL",m,p.playerId,e.eventId,e.startAt,g.observedAt,v,context?{opponent:e.teams.find(t=>t.abbr!==p.team)?.abbr,team:p.team,
-      workload:time?{unit:"ice_minutes",value:Number(time[1])+Number(time[2])/60}:null}:null);
+      workload:time?{unit:"ice_minutes",value:Number(time[1])+Number(time[2])/60}:null,
+      venueV2:["home","away"].includes(e.teams.find(t=>t.abbr===p.team)?.homeAway)?e.teams.find(t=>t.abbr===p.team).homeAway:null,
+      // positionV2 (challenger v2 only): explicit listed position groups; a missing position is never inferred.
+      positionV2:["C","L","R"].includes(p.listedGamePosition)?"F":p.listedGamePosition==="G"?"G":null}:null);
     }
   }
  }

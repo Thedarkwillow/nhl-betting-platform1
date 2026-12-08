@@ -238,7 +238,10 @@ async function main(){
   report('pickfinder-reviewed-history-performance.json'),report('pickfinder-public-research-health.json'),
   require('./pickfinder-public-model-validation.cjs').history(root,'nba-official-availability'),
   {registry:report('pickfinder-current-identity-registry.json'),windowMs:batchConfig(process.env.PROJECT_DISCORD_BATCH_CONFIG).newPropLookbackMinutes*M,
-   modelDoc:(()=>{try{return report('multisport-board-model-research.json');}catch{return null;}})()});
+   modelDoc:(()=>{try{return report('multisport-board-model-research.json');}catch{return null;}})(),
+   // The previously published board (the file's prior commit), for removed-prop detection.
+   previousModelDoc:(()=>{try{const c=git(root,['log','-n','2','--format=%H','--','data/multisport-board-model-research.json']).trim().split('\n')[1];
+    return /^[0-9a-f]{40}$/.test(c??'')?JSON.parse(git(root,['show',c+':data/multisport-board-model-research.json'])):null;}catch{return null;}})()});
  if(building){
   const filename='approved-individual-prop-research.json';
   // Only read an approved public artifact from the checked-out commit, never a local untracked file.

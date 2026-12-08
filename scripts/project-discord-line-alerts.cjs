@@ -302,7 +302,7 @@ function collectionStatus(doc,now){
 // The board rows are research only and not recommendations, so the text carries the line and the player's recent
 // history profile, never a side.
 const platformBook={PrizePicks:'prizepicks',Underdog:'underdog'};
-function modelBoard(doc,now){
+function modelBoard(doc,now,prev=null){
  // The board intake runs after the 06/09 PT captures, so the document is current for the capture day (18 h).
  if(doc?.kind!=='public_multisport_board_model_research_v1'||doc.researchOnly!==true||doc.modelApproved!==false||
   !(dt(doc.generatedAt)<=now&&now-dt(doc.generatedAt)<=18*60*M)||!Array.isArray(doc.rows))return [];
@@ -314,15 +314,42 @@ function modelBoard(doc,now){
   if(!(dt(r.gameStartAt)>now)||!(dt(r.observedAt)<=now&&now-dt(r.observedAt)<=18*60*M))continue;
   const w=(r.historyProfile?.windows??[]).find(x=>x.limit===10&&Number.isSafeInteger(x.n)&&x.n>0);
   const hist=w?' · last '+w.n+': '+w.higher+' over / '+w.lower+' under, mean '+(Math.round(w.mean*10)/10):' · no verified history';
+  const label=[sport.toUpperCase(),plain(r.player),plain(r.market.replaceAll('_',' ')),plain(tier)].join(' · ')+' — '+(book==='prizepicks'?'PrizePicks':'Underdog')+' ';
+  // A published standard-line move (first/previous line carried by the board intake) is a line change, not a new prop.
+  const mv=r.lineMovement;
+  if(tier==='standard'&&mv&&Number.isFinite(mv.previousLine)&&mv.previousLine!==r.line&&dt(mv.previousSeenAt)<=now&&now-dt(mv.previousSeenAt)<=18*60*M){
+   out.push({id:hash(['model_board_line',book,sport,r.player,r.market,tier,mv.previousLine,r.line]),kind:'line_change',sport,tier,books:[book],observedAt:r.observedAt,
+    text:label+mv.previousLine+' → '+r.line+(mv.firstLine!==mv.previousLine?' (opened '+mv.firstLine+')':'')+hist+' (research, not a recommendation)'});
+   continue;
+  }
   const kind=tier==='standard'?'new_prop':'alternate_tier';
   out.push({id:hash(['model_board',book,sport,r.player,r.market,tier,r.line]),kind,sport,tier,books:[book],observedAt:r.observedAt,
-   text:[sport.toUpperCase(),plain(r.player),plain(r.market.replaceAll('_',' ')),plain(tier)].join(' · ')+' — '+(book==='prizepicks'?'PrizePicks':'Underdog')+' '+r.line+hist+' (research, not a recommendation)'});
+   text:label+r.line+hist+' (research, not a recommendation)'});
+ }
+ out.push(...removedFromBoard(doc,prev,now));
+ return out;
+}
+// Props on the previous published board that are absent now, before their game starts. Only for platform and sport
+// scopes present on both boards, so a partial outage never reads as mass removals.
+function removedFromBoard(doc,prev,now){
+ if(prev?.kind!=='public_multisport_board_model_research_v1'||!Array.isArray(prev.rows)||!(dt(prev.generatedAt)<dt(doc.generatedAt))||now-dt(prev.generatedAt)>18*60*M)return [];
+ const scope=r=>r.platform+'|'+r.sport,key=r=>JSON.stringify([r.platform,r.sport,r.player,r.market,r.tier,r.line,r.gameStartAt]);
+ const both=new Set(doc.rows.map(scope).filter(k=>prev.rows.some(r=>scope(r)===k)));
+ const current=new Set(doc.rows.map(key)),out=[],seen=new Set();
+ for(const r of prev.rows){
+  const book=platformBook[r?.platform],sport=String(r?.sport??'').toLowerCase(),tier=String(r?.tier??'');
+  if(!book||!sports.has(sport)||!tiers.has(tier)||!both.has(scope(r))||current.has(key(r))||seen.has(key(r))||!(dt(r.gameStartAt)>now))continue;
+  // A standard line that moved is reported as a line change, not a removal.
+  if(tier==='standard'&&doc.rows.some(x=>x.platform===r.platform&&x.sport===r.sport&&x.player===r.player&&x.market===r.market&&x.tier==='standard'&&x.gameStartAt===r.gameStartAt))continue;
+  seen.add(key(r));
+  out.push({id:hash(['model_board_removed',book,sport,r.player,r.market,tier,r.line,r.gameStartAt]),kind:'removed_prop',sport,tier,books:[book],observedAt:doc.generatedAt,
+   text:[sport.toUpperCase(),plain(r.player),plain(r.market.replaceAll('_',' ')),plain(tier)].join(' · ')+' — '+(book==='prizepicks'?'PrizePicks':'Underdog')+' '+r.line+' not on the latest board'});
  }
  return out;
 }
 function build(root,now,doc,nbaDoc,receipts=[],options){
  const r=compare(walkBoards(root),now,options);
- return {...r,events:[...new Map([...availability(receipts,now),...research(doc,now),...nbaResearch(nbaDoc,now),...modelBoard(options?.modelDoc,now),...r.events].map(e=>[e.id,e])).values()],
+ return {...r,events:[...new Map([...availability(receipts,now),...research(doc,now),...nbaResearch(nbaDoc,now),...modelBoard(options?.modelDoc,now,options?.previousModelDoc),...r.events].map(e=>[e.id,e])).values()],
   modelBoardRows:Array.isArray(options?.modelDoc?.rows)?options.modelDoc.rows.length:0};
 }
 function message(events){

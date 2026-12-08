@@ -28,3 +28,27 @@ test("started games, stale rows, stale or approved documents and unknown platfor
  assert.equal(modelBoard({...doc([row()]),modelApproved:true},now).length,0);
  assert.equal(modelBoard(null,now).length,0);
 });
+
+test("a published standard-line move is a line change with a distinct id, never a side",()=>{
+ const mv={firstLine:18.5,firstSeenAt:"2026-12-07T14:06:00Z",previousLine:18.5,previousSeenAt:"2026-12-07T14:06:00Z"};
+ const e=modelBoard(doc([row({lineMovement:mv})]),now);
+ assert.equal(e.length,1);assert.equal(e[0].kind,"line_change");assert.match(e[0].text,/18.5 → 19/);assert.doesNotMatch(e[0].text,/Lower|Higher/);
+ assert.notEqual(e[0].id,modelBoard(doc([row()]),now)[0].id);
+ // Same move seen again later: same id, so the ledger suppresses the repeat.
+ assert.equal(modelBoard(doc([row({lineMovement:mv,observedAt:"2026-12-07T23:30:00Z"})]),now)[0].id,e[0].id);
+ // A stale move (older than the capture day) falls back to an ordinary prop event.
+ assert.equal(modelBoard(doc([row({lineMovement:{...mv,previousSeenAt:"2026-12-06T23:00:00Z",firstSeenAt:"2026-12-06T23:00:00Z"}})]),now)[0].kind,"new_prop");
+});
+test("props missing from the latest board are removals only for scopes on both boards and before game start",()=>{
+ const prev={...doc([row(),row({player:"Kenneth Walker",line:12.5,tier:"goblin"}),row({sport:"NHL",player:"A B",market:"shots",line:2.5})]),generatedAt:"2026-12-07T20:00:00Z"};
+ const cur=doc([row()]);
+ const e=modelBoard(cur,now,prev).filter(x=>x.kind==="removed_prop");
+ assert.deepEqual(e.map(x=>x.text.split(" · ")[1]),["Kenneth Walker"]);// NHL scope absent now: not a removal
+ assert.match(e[0].text,/not on the latest board/);
+ // Moved standard lines are not removals.
+ const moved=modelBoard(doc([row({line:20})]),now,{...doc([row()]),generatedAt:"2026-12-07T20:00:00Z"}).filter(x=>x.kind==="removed_prop");
+ assert.equal(moved.length,0);
+ // Started games and stale previous boards produce nothing.
+ assert.equal(modelBoard(cur,now,{...prev,rows:[row({player:"Q",gameStartAt:"2026-12-07T23:00:00Z"})]}).filter(x=>x.kind==="removed_prop").length,0);
+ assert.equal(modelBoard(cur,now,{...prev,generatedAt:"2026-12-07T01:00:00Z"}).filter(x=>x.kind==="removed_prop").length,0);
+});

@@ -1,6 +1,6 @@
 "use strict";
 // OpenDota professional match history (free public API; stays far inside the free tier: <=150 requests per run,
-// 1.1 s apart). Walks /proMatches backwards from the newest match. Each run resumes below the lowest match id
+// 2 s apart; a 429 at 1.1 s pacing on Dec 8 stopped the run cleanly). Walks /proMatches backwards from the newest match. Each run resumes below the lowest match id
 // reached by earlier runs (checkpoint chain cursor-1, cursor-2, ...), so history advances and nothing is fetched
 // twice (per-match done markers). Each match (one Dota 2 map) is archived with per-player map statistics.
 const crypto=require("node:crypto");
@@ -24,7 +24,7 @@ function matchDoc(m,observedAt){
   leagueId:int(m.leagueid)?m.leagueid:null,seriesId:int(m.series_id)?m.series_id:null,seriesType:int(m.series_type)?m.series_type:null,patch:int(m.patch)?m.patch:null,
   radiantTeamId:rt,direTeamId:dt,radiantWin:m.radiant_win,radiantScore:int(m.radiant_score)?m.radiant_score:null,direScore:int(m.dire_score)?m.dire_score:null,players};
 }
-async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=150,gap=1100}={}){
+async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=150,gap=2000}={}){
  const archivedKeys=[];
  const report={kind:"opendota_pro_history_run_v1",requests:0,stopped:null,pages:0,listed:0,alreadyDone:0,archived:0,rejected:{},cursorFrom:null,cursorTo:null,oldestStart:null,paidRequests:0};
  const get=async url=>{if(report.requests>=maxRequests){report.stopped="request_cap";return null;}if(report.requests)await pause(gap);report.requests++;

@@ -8,7 +8,7 @@ function summary(target,{scoreDelta=0,badPlayer=false,frameNoise=false}={}){
  const LABELS=["MIN","FG","3PT","FT","OREB","DREB","REB","AST","STL","BLK","TO","PF","+/-","PTS"];
  const players=teams.map(([team,,home],ti)=>({team:{id:String(ti+1),abbreviation:team},statistics:[{labels:LABELS,athletes:[
   ...d.rows.filter(p=>p.home===home&&p.appeared).map((p,i)=>{const tpa=p.threePointersMade+1,fgm=Math.max(p.threePointersMade,Math.floor((p.points-p.threePointersMade)/2)),fga=fgm+3,ftm=Math.max(0,p.points-2*fgm-p.threePointersMade);
-   return {athlete:{id:String(1000*(ti+1)+i),displayName:badPlayer&&i===0?"Nobody Here":p.player},starter:i<5,stats:[minStr(p.minutes),fgm+"-"+fga,p.threePointersMade+"-"+tpa,ftm+"-"+(ftm+1),"1",String(Math.max(0,p.rebounds-1)),String(p.rebounds),String(p.assists),"0","0","1","2","0",String(p.points)]};}),
+   return {athlete:{id:String(1000*(ti+1)+i),displayName:badPlayer&&i===0?"Nobody Here":p.player},starter:i<5,stats:[minStr(p.minutes),fgm+"-"+fga,p.threePointersMade+"-"+tpa,ftm+"-"+(ftm+1),"1",String(Math.max(0,p.rebounds-1)),String(p.rebounds),String(p.assists),"0","0","1","2","0",String(p.points+(badPlayer&&i===0?1:0))]};}),
   {athlete:{id:String(1000*(ti+1)+99),displayName:"Bench Guy "+ti},didNotPlay:true,reason:"DNP-COACH'S DECISION",stats:[]}]}]}));
  const sum=home=>d.rows.filter(p=>p.home===home&&p.appeared).reduce((s,p)=>s+p.points,0);
  const plays=[];let id=1;
@@ -40,4 +40,8 @@ test("collect archives once per game with done markers, quarantines failures and
  a.ok(r.archived>=1);a.ok([...store.keys()].some(k=>k.startsWith(m.BASE+"/done/"+t.gameId)));a.equal(r.bdlRequests,0);
  const before=calls;const r2=await m.collect(arc,{root,client,pause:async()=>{},maxRequests:4,minGap:0});
  a.ok(r2.alreadyDone>=r.archived);
+});
+test("a name variant binds only through a unique identical box signature",()=>{
+ const s=summary(t);const blk=s.boxscore.players[0].statistics[0];blk.athletes[0].athlete.displayName="Totally Different Name";
+ const g=m.reconcileGame(s,t);a.equal(g.players.filter(p=>p.identityMethod==="box_signature").length,1);
 });

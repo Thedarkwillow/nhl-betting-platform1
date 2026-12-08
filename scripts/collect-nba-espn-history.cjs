@@ -61,14 +61,19 @@ function reconcileGame(summary,target){
    const name=p.athlete?.displayName,espnId=String(p.athlete?.id??"");
    if(p.didNotPlay===true||!Array.isArray(p.stats)||!p.stats.length){
     absences.push({team,espnId,nameKey:canon(name),reason:String(p.reason??"").slice(0,60)||null,starter:p.starter===true,evidence:"espn_box_did_not_play"});continue;}
-   const found=off.filter(r=>canon(r.player)===canon(name));if(found.length!==1)throw Error("espn_player_identity");
-   const r=found[0];if(used.has(r.playerId))throw Error("espn_player_identity");used.add(r.playerId);
    const fg=pair(p.stats[ix("FG")]),tp=pair(p.stats[ix("3PT")]),ft=pair(p.stats[ix("FT")]),min=minutesOf(p.stats[ix("MIN")]);
    const v={oreb:num(p.stats[ix("OREB")]),dreb:num(p.stats[ix("DREB")]),reb:num(p.stats[ix("REB")]),ast:num(p.stats[ix("AST")]),tov:num(p.stats[ix("TO")]),pf:num(p.stats[ix("PF")]),pts:num(p.stats[ix("PTS")])};
    if(!fg||!tp||!ft||min===null||Object.values(v).some(x=>x===null))throw Error("espn_box_values");
+   // Identity: unique normalized name on the team; otherwise exactly one not-yet-matched official player with the
+   // identical box signature (points, rebounds, assists, threes, minutes within 1). Anything else quarantines.
+   let found=off.filter(r=>canon(r.player)===canon(name)&&!used.has(r.playerId)),identityMethod="name";
+   if(found.length!==1){identityMethod="box_signature";found=off.filter(r=>!used.has(r.playerId)&&r.points===v.pts&&r.rebounds===v.reb&&r.assists===v.ast&&r.threePointersMade===tp[0]&&
+    (minutesOf(r.minutes)===null||Math.abs(minutesOf(r.minutes)-min)<=1));}
+   if(found.length!==1)throw Error("espn_player_identity");
+   const r=found[0];used.add(r.playerId);
    const offMin=minutesOf(r.minutes);
    if(v.pts!==r.points||v.reb!==r.rebounds||v.ast!==r.assists||tp[0]!==r.threePointersMade||(offMin!==null&&Math.abs(offMin-min)>1))throw Error("espn_box_totals");
-   const row={playerId:String(r.playerId),espnId,team,starter:p.starter===true,minutes:Math.round(min*100)/100,fgm:fg[0],fga:fg[1],tpm:tp[0],tpa:tp[1],ftm:ft[0],fta:ft[1],
+   const row={playerId:String(r.playerId),espnId,identityMethod,team,starter:p.starter===true,minutes:Math.round(min*100)/100,fgm:fg[0],fga:fg[1],tpm:tp[0],tpa:tp[1],ftm:ft[0],fta:ft[1],
     oreb:v.oreb,dreb:v.dreb,tov:v.tov,pf:v.pf,pts:v.pts,zones:null};
    players.push(row);byEspn.set(espnId,row);
    for(const k of ["fga","fgm","tpa","tpm","fta","ftm","oreb","dreb","tov","pf","pts"])tot[k]+=row[k];tot.min+=min;

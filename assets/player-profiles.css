@@ -22,3 +22,6 @@
 .pp-bar-value{grid-column:2;font-size:.85em;opacity:.85}
 .pp-minor,.pp-note{font-size:.85em;opacity:.8;overflow-wrap:anywhere}
 .pp-note{border-left:3px solid #4aa3d8;padding-left:8px}
+
+.pp-model{margin:6px 0;padding:6px 8px;border-left:3px solid #8a6cff;background:#151a33;font-size:.9em;border-radius:6px}
+.pp-model-tag{font-weight:700;text-transform:uppercase;font-size:.75em;letter-spacing:.04em;margin-right:4px}

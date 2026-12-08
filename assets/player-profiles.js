@@ -12,6 +12,11 @@
   const rows=(doc?.rows??[]).filter(r=>r&&typeof r.player==="string"&&r.player&&Number.isFinite(r.line));
   const players=new Map();
   for(const r of rows){const k=r.sport+"|"+r.player;const p=players.get(k)??{sport:r.sport,player:r.player,rows:[]};p.rows.push(r);players.set(k,p);}
+  // Standard props arrive as one row per side: merge them into one card carrying both model sides.
+  for(const p of players.values()){const g=new Map();for(const r of p.rows){const k=[r.market,r.line,r.tier,r.gameStartAt].join("|");const m=g.get(k);
+   const side=["Higher","Lower"].includes(r.side)&&typeof r.rawOutcomeMass==="number"?{[r.side]:r.rawOutcomeMass}:{};
+   if(!m)g.set(k,{...r,sides:side});else{m.sides={...m.sides,...side};if(Date.parse(r.observedAt)>Date.parse(m.observedAt))m.observedAt=r.observedAt;}}
+   p.rows=[...g.values()];}
   for(const p of players.values())p.rows.sort((a,b)=>String(a.market).localeCompare(String(b.market))||a.line-b.line);
   return {generatedAt:doc?.generatedAt??null,sports:[...new Set(rows.map(r=>r.sport))].sort(),players:[...players.values()].sort((a,b)=>a.player.localeCompare(b.player))};
  }
@@ -30,7 +35,15 @@
   const l10=(h?.windows??[]).find(w=>w.limit===10);
   return '<details class="pp-prop" data-tier="'+esc(r.tier)+'"><summary><strong>'+esc(MARKET(r.market))+' '+esc(r.line)+'</strong><span class="pp-sum">'+(l10?l10.higher+'/'+l10.n+' over, last 10':'no history')+'</span><span class="pp-tier pp-tier-'+esc(r.tier)+'">'+esc(r.tier)+'</span></summary>'+
    (h?windowBars(h)+'<p class="pp-minor">'+(seasons?'Seasons '+seasons+' · ':'')+esc(h2h)+(h.streak?.n?' · Streak: '+h.streak.n+' '+esc(h.streak.outcome):'')+'</p><p class="pp-minor">'+wl+'</p>':'<p class="pp-minor">No verified history at this line.</p>')+
+   modelLine(r)+
    '<p class="pp-minor">'+esc(cov)+' · Game '+esc(new Date(r.gameStartAt).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"}))+' · Line seen '+esc(ago(r.observedAt,now))+'</p></details>';
+ }
+ // The model estimate is shown apart from history and labelled uncalibrated research; never a recommendation.
+ function modelLine(r){
+  const sides=r.sides??(["Higher","Lower"].includes(r.side)?{[r.side]:r.rawOutcomeMass}:{});
+  const parts=["Higher","Lower"].filter(k=>typeof sides[k]==="number"&&sides[k]>=0&&sides[k]<=1).map(k=>k+' '+(100*sides[k]).toFixed(0)+'%');
+  if(!parts.length)return '<p class="pp-model">Model estimate: not available.</p>';
+  return '<p class="pp-model"><span class="pp-model-tag">Model estimate</span> '+esc(parts.join(" / "))+' · uncalibrated research, not a recommendation</p>';
  }
  function profile(p,tier="all",now=Date.now()){
   const rows=p.rows.filter(r=>tier==="all"||r.tier===tier);
@@ -61,5 +74,5 @@
   el.querySelector("#ppSearch").addEventListener("input",e=>{state.query=e.target.value;draw();});
   draw();
  }
- return {index,filterPlayers,profile,shell,listHtml,mount};
+ return {index,filterPlayers,profile,shell,listHtml,mount,modelLine};
 });

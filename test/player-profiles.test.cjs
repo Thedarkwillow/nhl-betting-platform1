@@ -17,3 +17,16 @@ test("profile shows last-N hit counts at the exact line, tiers, history labels, 
  assert.equal((P.profile(z,"demon").match(/class="pp-prop"/g)||[]).length,1);
  assert.doesNotMatch(P.listHtml(P.filterPlayers(ix,{})),/<img/);
 });
+test("model estimate is separate from history and labelled uncalibrated research",()=>{
+ const pp=require("../assets/player-profiles.js");
+ const html=pp.modelLine({side:"Lower",rawOutcomeMass:0.74,calibrated:false});
+ const a=require("node:assert/strict");a.match(html,/Model estimate/);a.match(html,/Lower 74%/);a.match(html,/uncalibrated research, not a recommendation/);
+ a.match(pp.modelLine({side:"Higher",rawOutcomeMass:null}),/not available/);
+ a.match(pp.modelLine({side:"<b>",rawOutcomeMass:0.5}),/not available/);
+});
+test("both sides of one prop merge into a single card",()=>{
+ const pp=require("../assets/player-profiles.js");const a=require("node:assert/strict");
+ const base={sport:"NHL",player:"A B",market:"points",line:0.5,tier:"standard",gameStartAt:"2026-12-09T00:00:00Z",observedAt:"2026-12-08T14:06:16Z"};
+ const ix=pp.index({rows:[{...base,side:"Lower",rawOutcomeMass:0.74},{...base,side:"Higher",rawOutcomeMass:0.26},{...base,tier:"demon",line:1.5,side:"Higher",rawOutcomeMass:0.1}]});
+ a.equal(ix.players[0].rows.length,2);a.match(pp.modelLine(ix.players[0].rows.find(r=>r.tier==="standard")),/Higher 26% \/ Lower 74%/);
+});

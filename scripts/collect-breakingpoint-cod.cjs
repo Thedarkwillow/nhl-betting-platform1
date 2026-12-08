@@ -84,10 +84,32 @@ async function collect({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),
  return {report,docs};
 }
 
+// Per-game rows from matches.fetchMatchPageMatch: the match's own maps, modes, results and per-player statistics.
+const OBJECTIVE_KEYS=["hill_time","plant_count","defuse_count","snd_rounds","flag_caps","flag_returns","flag_steals","overloads","dunk_count","block_count","snipe_count","data_count"];
+function matchGames(m,slug="cod"){
+ if(!int(m?.id)||!Array.isArray(m.games))throw Error("match_payload_missing");
+ const games=[],players=[];
+ for(const g of m.games){
+  if(!int(g?.game_num)||g.game_num<1||g.game_num>9||!int(g.mode_id))continue;
+  games.push({matchId:m.id,gameNum:g.game_num,mapId:g.map_id??null,map:g.maps?.name??null,modeId:g.mode_id,mode:g.modes?.name??null,winnerId:g.winner_id??null,
+   team1Id:g.team_1_id??m.team_1_id,team2Id:g.team_2_id??m.team_2_id,team1Score:g.team_1_score??null,team2Score:g.team_2_score??null,
+   durationSeconds:int(g.gametime_min)&&int(g.gametime_sec)?g.gametime_min*60+g.gametime_sec:null});
+  for(const p of g.player_stats??[]){
+   if(!pos(p?.player_id)||!pos(p.team_id)||!int(p.kills)||p.kills<0||!int(p.deaths)||p.deaths<0)continue;
+   players.push({matchId:m.id,gameNum:g.game_num,modeId:g.mode_id,mapId:g.map_id??null,playerId:p.player_id,playerTag:String(p.player_tag??""),teamId:p.team_id,
+    kills:p.kills,deaths:p.deaths,assists:int(p.assists)?p.assists:null,damage:Number.isFinite(p.damage)?p.damage:null,rating:Number.isFinite(p.bp_rating)?p.bp_rating:null,
+    highestStreak:int(p.highest_streak)?p.highest_streak:null,nonTradedKills:int(p.non_traded_kills)?p.non_traded_kills:null,
+    objective:Object.fromEntries(OBJECTIVE_KEYS.filter(k=>Number.isFinite(p[k])).map(k=>[k,p[k]]))});
+  }
+ }
+ const seen=new Set();for(const r of players){const k=r.matchId+"|"+r.gameNum+"|"+r.playerId;if(seen.has(k))throw Error("duplicate_player_game");seen.add(k);}
+ return {match:{matchId:m.id,slug,status:m.status??null,datetime:m.datetime??null,completedAt:m.completed_at??null,bestOf:m.best_of??null,eventId:m.event_id??null,
+  team1Id:m.team_1_id,team2Id:m.team_2_id,team1Score:m.team_1_score??null,team2Score:m.team_2_score??null,winnerId:m.winner_id??null},games,players};
+}
 // Historical backfill with checkpoints. Finished seasons get an immutable manifest of completed match ids after
 // one full listing; archived matches get an immutable marker. Neither is ever downloaded again.
 async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=100,cdlOnly=true}={}){
- const report={kind:"breakingpoint_cod_history_v1",source:ORIGIN,requests:0,statusValues:{},stopped:null,seasons:[],matchesArchived:0,matchesAlreadyDone:0,rows:0,ownMatchRows:0,failures:{}};
+ const report={kind:"breakingpoint_cod_history_v1",source:ORIGIN,requests:0,statusValues:{},stopped:null,seasons:[],matchesArchived:0,matchesAlreadyDone:0,games:0,playerGames:0,failures:{}};
  const fail=k=>report.failures[k]=(report.failures[k]??0)+1;
  const get=async(path,accept="text/html")=>{
   if(report.requests>=maxRequests||report.stopped)return null;
@@ -127,16 +149,17 @@ async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,
   const s={seasonId:season.id,title:season.title?.name_short??null,matches:ids.length,listedThisRun:listed,archived:0,alreadyDone:0};report.seasons.push(s);
   for(const id of ids){
    if(report.stopped||report.requests>=maxRequests)break;
-   const done=BASE+"/history/done/"+id+".json";
+   // v2 checkpoints: v1 markers point at page snapshots without the match's own results.
+   const done=BASE+"/history/done-v2/"+id+".json";
    if(await a.read(done,{missingOk:true})){s.alreadyDone++;report.matchesAlreadyDone++;continue;}
-   const p=await get("/match/"+id);if(!p)continue;
-   try{const x=mapRows(nextData(p.text));if(x.match.matchId!==id)throw Error("match_id_mismatch");
-    const doc={kind:"breakingpoint_cod_match_page_v1",role:"history",source:ORIGIN,sourceUrl:ORIGIN+p.path,observedAt:p.observedAt,responseSha256:p.digest,seasonId:season.id,modes,...x};
+   const path="/api/trpc/matches.fetchMatchPageMatch?input="+encodeURIComponent(JSON.stringify({json:{matchId:id,slug:"cod"}}));
+   const p=await get(path,"application/json");if(!p)continue;
+   try{const m=JSON.parse(p.text)?.result?.data?.json,x=matchGames(m);if(x.match.matchId!==id)throw Error("match_id_mismatch");
+    const doc={kind:"breakingpoint_cod_match_games_v1",role:"history",source:ORIGIN,sourceUrl:ORIGIN+path,observedAt:p.observedAt,responseSha256:p.digest,seasonId:season.id,modes,...x};
     const [key]=await archive(a,[doc]);
-    const own=x.rows.filter(r=>r.matchId===id).length;
-    await immutable(a,done,Buffer.from(JSON.stringify({matchId:id,seasonId:season.id,key,rows:x.rows.length,ownMatchRows:own})+"\n"));
-    s.archived++;report.matchesArchived++;report.rows+=x.rows.length;report.ownMatchRows+=own;
-   }catch(e){fail(/^[a-z_]+$/.test(e.message)?e.message:"page_parse");}
+    await immutable(a,done,Buffer.from(JSON.stringify({matchId:id,seasonId:season.id,key,games:x.games.length,playerGames:x.players.length})+"\n"));
+    s.archived++;report.matchesArchived++;report.games+=x.games.length;report.playerGames+=x.players.length;
+   }catch(e){fail(/^[a-z_]+$/.test(e.message)?e.message:"payload_parse");}
   }
  }
  return report;
@@ -216,4 +239,4 @@ else if(require.main===module)(async()=>{
  console.log(JSON.stringify(report));
  if(report.stopped||!report.matches)process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"breakingpoint_collection_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});
-module.exports={collect,archive,matchList,mapRows,nextData,probe,historical,procedures};
+module.exports={collect,archive,matchList,mapRows,nextData,probe,historical,procedures,matchGames};

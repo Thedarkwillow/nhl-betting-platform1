@@ -55,17 +55,22 @@ function reconcileOfficial(allPlayers,official){
 const SEASON_GAMES=1312,FINAL=new Set(["FINAL","OFF"]);
 const gameKey=id=>BASE+"/"+id+".json";
 async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=40,maxRequests=200,delayMs=2500,now=()=>new Date().toISOString()}){
- const out={kind:"nhl_special_teams_archive_run_v1",stored:0,alreadyArchived:0,notFinal:0,shiftsNotPublished:0,failures:{},requests:0,stoppedBy:null,perSeason:{}};
+ const out={kind:"nhl_special_teams_archive_run_v1",stored:0,alreadyArchived:0,notFinal:0,shiftsNotPublished:0,recentlyUnpublishedSkipped:0,seasonsSkippedForUnpublishedShifts:[],failures:{},requests:0,stoppedBy:null,perSeason:{}};
+ // Games whose shift charts were not published are rechecked only after RETRY_DAYS (dated marker), and a season with
+ // UNPUBLISHED_STREAK consecutive unpublished games yields the remaining budget to the next season.
+ const RETRY_DAYS=3,UNPUBLISHED_STREAK=10,day=d=>String(d).slice(0,10);
+ const recentNoShifts=async id=>{for(let k=0;k<RETRY_DAYS;k++){const d=day(new Date(Date.parse(now())-k*86400000).toISOString());if(await archive.read(BASE+"/noshifts/"+id+"-"+d+".json",{missingOk:true}))return true;}return false;};
  const pause=ms=>new Promise(r=>setTimeout(r,ms));
  const call=async url=>{if(out.requests>=maxRequests){out.stoppedBy="request_cap";throw new Diag("request_cap",{});}
   if(out.requests&&delayMs)await pause(delayMs);out.requests++;return getJson(client,url);};
  const guarded=async f=>{try{return await f();}catch(e){if(/^http_(401|403|429)$/.test(e.message))out.stoppedBy=e.message;throw e;}};
  for(const season of seasons){
-  const ps=out.perSeason[season]={stored:0,already:0};let nonFinal=0;
+  const ps=out.perSeason[season]={stored:0,already:0};let nonFinal=0,unpublished=0;
   for(let n=1;n<=SEASON_GAMES;n++){
    if(out.stoppedBy||out.stored>=maxGames)return out;
    const id=season*1e6+20000+n;
    if(await archive.read(gameKey(id),{missingOk:true})){out.alreadyArchived++;ps.already++;continue;}
+   if(await recentNoShifts(id)){out.recentlyUnpublishedSkipped++;if(++unpublished>=UNPUBLISHED_STREAK){out.seasonsSkippedForUnpublishedShifts.push(season);break;}continue;}
    try{
     const pbp=await guarded(()=>call(officialPbpUrl(id)));
     if(!FINAL.has(pbp.gameState)){out.notFinal++;if(++nonFinal>=2)break;continue;}
@@ -73,9 +78,11 @@ async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],ma
     const pages=[];let loaded=0,total=null;
     for(let i=0;i<10;i++){const p=await guarded(()=>call(officialShiftsUrl(id,{start:loaded,limit:500})));
      if(!Number.isSafeInteger(p.total)||!Array.isArray(p.data))throw new Diag("shift_schema",{});
-     if(total===0){break;}total=p.total;if(total===0){out.shiftsNotPublished++;pages.length=0;break;}
+     if(total===0){break;}total=p.total;if(total===0){out.shiftsNotPublished++;pages.length=0;
+      await immutable(archive,BASE+"/noshifts/"+id+"-"+day(now())+".json",Buffer.from(JSON.stringify({gameId:String(id),checkedAt:now()})+"\n"));break;}
      loaded+=p.data.length;pages.push(p);if(p.data.length===0||loaded>=total)break;}
-    if(!pages.length)continue;
+    if(!pages.length){if(++unpublished>=UNPUBLISHED_STREAK){out.seasonsSkippedForUnpublishedShifts.push(season);break;}continue;}
+    unpublished=0;
     const rows=validateShiftPages(pages,id).filter(r=>r.typeCode===517),rec=reconstruct(pbp,rows);
     let rc;try{rc=reconcileOfficial(rec.players,parseToi(await guarded(()=>call(toiUrl(id)))));}catch(e){rc={error:/^(http_\d+|toi_incomplete|request_cap)$/.test(e.message)?e.message:"toi_failed"};}
     if(rc.error){out.failures[rc.error]=(out.failures[rc.error]??0)+1;if(out.stoppedBy)return out;continue;}

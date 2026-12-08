@@ -57,3 +57,12 @@ test("calibration map shrinks overconfident probabilities",()=>{
  const pairs=[];for(let i=0;i<400;i++){const p=i%2?0.85:0.15;pairs.push({p,y:(i%10)<6?(i%2):1-(i%2)});}
  const c=D.fitCalibration(pairs);assert.ok(c.b<1,String(c.b));assert.ok(Math.abs(c.apply(0.85)-0.6)<0.05,String(c.apply(0.85)));
 });
+
+test("calibration is not applied from a small or signal-free sample",()=>{
+ const finals=league(),idx=indexHistory(finals),cut=Date.UTC(2026,0,1)+200*86400000;
+ const mk=v=>({sport:"NBA",market:"points",slate:v.startAt.slice(0,10),y:v.value>9.5?1:0,c:{},g:{sport:"NBA",market:"points",playerId:v.playerId,eventId:v.eventId,startAt:v.startAt,asOf:new Date(Date.parse(v.startAt)-3600000).toISOString(),opponent:v.opponent,team:v.team,line:9.5}});
+ const holdout=finals.filter(v=>Date.parse(v.startAt)>=cut&&v.playerId<"p6").map(mk),cal=finals.filter(v=>Date.parse(v.startAt)<cut&&Date.parse(v.startAt)>=cut-2*86400000).map(mk);
+ const out=D.applyDistribution(holdout,holdout,finals,idx,{cutMs:cut,sides,opponentFactor,calibrationRows:cal,calibrationCutMs:cut-2*86400000});
+ assert.equal(out.calibration.status,"insufficient_calibration_rows");
+ assert.ok(holdout.every(r=>r.c.fullContextDistribution===r.c.fullContextDistributionRaw));
+});

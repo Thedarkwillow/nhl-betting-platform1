@@ -33,6 +33,6 @@ test("both sides of one prop merge into a single card",()=>{
 test("line movement shows previous and first lines, nothing without history",()=>{
  const pp=require("../assets/player-profiles.js");const a=require("node:assert/strict");const now=Date.parse("2026-12-08T17:00:00Z");
  const h=pp.moveLine({line:3.5,lineMovement:{firstLine:2.5,firstSeenAt:"2026-12-08T14:00:00Z",previousLine:3,previousSeenAt:"2026-12-08T16:00:00Z"}},now);
- a.match(h,/moved up 3 → 3.5/);a.match(h,/earlier line seen 60 min ago/);a.match(h,/first seen at 2.5/);
+ a.match(h,/moved up 3 → 3.5/);a.match(h,/earlier line seen 1 h ago/);a.match(h,/first seen at 2.5/);
  a.equal(pp.moveLine({line:3.5},now),"");
 });

@@ -41,7 +41,18 @@ function diagnosedArchive(env) {
   const archive = makeArchive({account: env.MORNING_R2_ACCOUNT_ID, bucket: env.MORNING_R2_BUCKET,
     access: env.MORNING_R2_ACCESS_KEY_ID, secret: env.MORNING_R2_SECRET_ACCESS_KEY}, {
     client: async (url, options) => {
-      const response = await fetch(url, options);
+      // Reads are idempotent: retry transport errors and 5xx up to 3 attempts (runs 48134922953 failed on
+      // different scopes each attempt with r2_transport_failed). Writes are never retried here.
+      const read = ["GET", "HEAD", undefined].includes(options?.method);
+      let response;
+      for (let attempt = 1; ; attempt++) {
+        try { response = await fetch(url, options); } catch (error) {
+          if (!read || attempt >= 3) throw error;
+          await new Promise(r => setTimeout(r, 500 * attempt)); continue;
+        }
+        if (read && response.status >= 500 && attempt < 3) { await new Promise(r => setTimeout(r, 500 * attempt)); continue; }
+        break;
+      }
       if (!response.ok && response.status !== 404) {
         const text = (await response.clone().text()).slice(0, 2048);
         const code = /<Code>([A-Za-z0-9]+)<\/Code>/.exec(text)?.[1];

@@ -58,13 +58,40 @@ function makeAlpha(){
   add:(y,mu)=>{s.n++;s.sq+=(y-mu)**2;s.mu+=mu;s.mu2+=mu*mu;}};
 }
 
+// Model state built only from matches folded in so far (strictly earlier than any prediction made from it).
+function emptyState(){return {player:new Map(),opp:new Map(),league:new Map(),unitsHist:[]};}
+function fold(state,mt,sport){
+ for(const r of mt.rows){
+  const h=state.player.get(r.player)??state.player.set(r.player,[]).get(r.player);h.push({mode:r.mode,kills:r.kills,units:r.units,teamId:r.teamId,t:mt.t});
+  const ok=r.oppId+"|"+r.mode,o=state.opp.get(ok)??state.opp.set(ok,{k:0,u:0}).get(ok);o.k+=r.kills;o.u+=r.units;
+  const l=state.league.get(r.mode)??state.league.set(r.mode,{k:0,u:0}).get(r.mode);l.k+=r.kills;l.u+=r.units;
+ }
+ if(sport==="CS2")for(const g of mt.games)if(finite(g.units))state.unitsHist.push(g.units);
+}
+// Expected kills over the given map modes for one player against one opponent, from the state alone.
+function predictPlayer(state,sport,key,oppId,modes){
+ const cfg=SPORTS[sport],hist=state.player.get(key)??[];
+ if(hist.length<MIN_PRIOR_MAPS)return {status:"insufficient_history",priorMaps:hist.length};
+ const avgUnits=sport==="CS2"?(state.unitsHist.length?state.unitsHist.reduce((s,x)=>s+x,0)/state.unitsHist.length:null):1;
+ if(!finite(avgUnits))return {status:"no_round_history"};
+ let mu=0,base=0;
+ for(const mode of modes){
+  const lg=state.league.get(mode),L=lg&&lg.u>0?lg.k/lg.u:null;if(L===null)return {status:"no_league_rate"};
+  const own=ewRate(hist.filter(h=>h.mode===mode),cfg.halfLife);
+  const rate=(own.num+cfg.playerPrior*L)/(own.den+cfg.playerPrior);
+  const o=state.opp.get(oppId+"|"+mode)??{k:0,u:0};
+  const factor=Math.min(1.25,Math.max(0.8,((o.k+cfg.opponentPrior*L)/(o.u+cfg.opponentPrior))/L));
+  mu+=rate*factor*avgUnits;base+=L*avgUnits;
+ }
+ const last=hist.slice(-10),K=modes.length;
+ const recent=last.reduce((s,h)=>s+h.kills,0)/last.length*K*(sport==="CS2"?avgUnits/(last.reduce((s,h)=>s+h.units,0)/last.length):1);
+ return {status:"predicted",mu,recent,league:base,priorMaps:hist.length};
+}
 function backtest(matches,sport,{warmupShare=0.3,seed=7,keepPredictions=false}={}){
  const cfg=SPORTS[sport];if(!cfg)throw Error("unknown_sport");
- const K=cfg.mapsCounted;
- const player=new Map(),opp=new Map(),league=new Map(),unitsHist=[];
+ const K=cfg.mapsCounted,state=emptyState();
  const preds={model:[],recentAverage:[],leagueAverage:[]},alphas={model:makeAlpha(),recentAverage:makeAlpha(),leagueAverage:makeAlpha()};
  const warm=Math.floor(matches.length*warmupShare);
- const leagueRate=m=>{const x=league.get(m);return x&&x.u>0?x.k/x.u:null;};
  let skipped={insufficientHistory:0,fewerMaps:0,missedMap:0,noLeagueRate:0};
  matches.forEach((mt,i)=>{
   // 1) predict (strictly prior state), 2) then fold this match into the state.
@@ -72,37 +99,21 @@ function backtest(matches,sport,{warmupShare=0.3,seed=7,keepPredictions=false}={
    const first=mt.games.slice(0,K);
    if(first.length<K||first.some((g,j)=>g.gameNum!==j+1))skipped.fewerMaps++;
    else{
-    const avgUnits=sport==="CS2"?(unitsHist.length?unitsHist.reduce((s,x)=>s+x,0)/unitsHist.length:null):1;
     const players=new Map();
     for(const r of mt.rows)if(r.gameNum<=K){const p=players.get(r.player)??players.set(r.player,{teamId:r.teamId,oppId:r.oppId,maps:new Set(),y:0}).get(r.player);p.maps.add(r.gameNum);p.y+=r.kills;}
     for(const [key,p] of players){
      if(p.maps.size<K){skipped.missedMap++;continue;}
-     const hist=player.get(key)??[];
-     if(hist.length<MIN_PRIOR_MAPS){skipped.insufficientHistory++;continue;}
-     let mu=0,base=0,ok=true;
-     for(const g of first){
-      const L=leagueRate(g.mode);if(L===null||!finite(avgUnits)){ok=false;break;}
-      const own=ewRate(hist.filter(h=>h.mode===g.mode),cfg.halfLife);
-      const rate=(own.num+cfg.playerPrior*L)/(own.den+cfg.playerPrior);
-      const o=opp.get(p.oppId+"|"+g.mode)??{k:0,u:0};
-      const factor=Math.min(1.25,Math.max(0.8,((o.k+cfg.opponentPrior*L)/(o.u+cfg.opponentPrior))/L));
-      mu+=rate*factor*avgUnits;base+=L*avgUnits;
-     }
-     if(!ok){skipped.noLeagueRate++;continue;}
-     const last=hist.slice(-10),recent=last.reduce((s,h)=>s+h.kills,0)/last.length*K*(sport==="CS2"?avgUnits/(last.reduce((s,h)=>s+h.units,0)/last.length):1);
-     const row={matchId:mt.matchId,y:p.y,line:Math.floor(recent)+0.5};
-     for(const [name,m] of [["model",mu],["recentAverage",recent],["leagueAverage",base]]){
+     const x=predictPlayer(state,sport,key,p.oppId,first.map(g=>g.mode));
+     if(x.status==="insufficient_history"){skipped.insufficientHistory++;continue;}
+     if(x.status!=="predicted"){skipped.noLeagueRate++;continue;}
+     const row={matchId:mt.matchId,y:p.y,line:Math.floor(x.recent)+0.5};
+     for(const [name,m] of [["model",x.mu],["recentAverage",x.recent],["leagueAverage",x.league]]){
       const a=alphas[name].get();preds[name].push({...row,mu:m,alpha:a});alphas[name].add(p.y,m);
      }
     }
    }
   }
-  for(const r of mt.rows){
-   const h=player.get(r.player)??player.set(r.player,[]).get(r.player);h.push({mode:r.mode,kills:r.kills,units:r.units});
-   const o=opp.get(r.oppId+"|"+r.mode)??opp.set(r.oppId+"|"+r.mode,{k:0,u:0}).get(r.oppId+"|"+r.mode);o.k+=r.kills;o.u+=r.units;
-   const l=league.get(r.mode)??league.set(r.mode,{k:0,u:0}).get(r.mode);l.k+=r.kills;l.u+=r.units;
-  }
-  if(sport==="CS2")for(const g of mt.games)if(finite(g.units))unitsHist.push(g.units);
+  fold(state,mt,sport);
  });
  const metrics=list=>{
   if(!list.length)return {n:0};
@@ -148,4 +159,4 @@ function validatePublic(x){
  if(x?.kind!==KIND||x.modelApproved!==false||x.promotionEligible!==false||x.paidRequests!==0||/"(matchId|playerId|player|teamId|playerTag)"/.test(JSON.stringify(x)))throw Error("esports_kill_model_contract");
  return true;
 }
-module.exports={KIND,SPORTS,normalize,backtest,evaluate,validatePublic,logPmf,cdf,quantile};
+module.exports={KIND,SPORTS,normalize,backtest,evaluate,validatePublic,logPmf,cdf,quantile,emptyState,fold,predictPlayer};

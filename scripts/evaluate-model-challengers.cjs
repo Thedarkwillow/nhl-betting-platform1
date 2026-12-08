@@ -63,7 +63,9 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  // Revision stamp: content hash of the model source files, so every published result is tied to exact code.
  const files=["src/model-challenger-evaluation.cjs","src/full-context-model.cjs","src/full-context-distribution.cjs"];
  const modelRevision={sha256:require("node:crypto").createHash("sha256").update(files.map(f=>fs.readFileSync(path.join(root,f))).reduce((a,b)=>Buffer.concat([a,b]),Buffer.alloc(0))).digest("hex").slice(0,16),files};
- return {...evaluate(grades,finals,{generatedAt:at}),modelRevision,sources:{specialTeams:special,settlementDocuments:docs,lookbackDays,officialFinals:finals.length,historySnapshots:finals.snapshots}};
+ const reg=JSON.parse(fs.readFileSync(path.join(root,"config/model-prospective-reserve.json"),"utf8"));
+ const reserve={opensFrom:reg.opensFrom,frozenModelRevision:reg.frozenModelRevision,currentModelRevision:modelRevision.sha256};
+ return {...evaluate(grades,finals,{generatedAt:at,reserve}),modelRevision,sources:{specialTeams:special,settlementDocuments:docs,lookbackDays,officialFinals:finals.length,historySnapshots:finals.snapshots}};
 }
 if(require.main===module)(async()=>{
  const out=process.argv[2];

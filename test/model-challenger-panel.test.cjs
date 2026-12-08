@@ -15,3 +15,10 @@ test("full-context section shows weights, ablation and uncertainty, escaped",()=
  a.match(h,/Full-context model/);a.match(h,/recentForm \+0\.50/);a.match(h,/recentForm \+0\.0040/);a.match(h,/insufficient training rows/);
  a.doesNotMatch(h,/<b>/);
 });
+test("panel separates the untouched prospective reserve from the inspected rolling holdout",()=>{
+ const base={kind:"public_model_challenger_evaluation_v1",promotionEligible:false,modelApproved:false,generatedAt:"2026-12-09T10:00:00Z",rows:{decided:10,train:6,holdout:4},holdoutSlates:2,holdout:{},holdoutBySport:{}};
+ const html=p.html(p.viewModel({...base,prospectiveReserve:{opensFrom:"2026-12-08",untouched:true,status:"awaiting_first_graded_reserve_slate",rows:{holdout:0},holdoutSlates:0,holdout:{}}}));
+ a.match(html,/Untouched prospective reserve \(from 2026-12-08\)/);a.match(html,/already inspected: development evidence/);
+ const demoted=p.html(p.viewModel({...base,prospectiveReserve:{opensFrom:"2026-12-08",untouched:false,status:"x",rows:{holdout:0},holdoutSlates:0,holdout:{}}}));
+ a.match(demoted,/development evidence only/);
+});

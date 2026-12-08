@@ -1,0 +1,6 @@
+{
+  "opensFrom": "2026-12-08",
+  "frozenModelRevision": "bfc753a139e7ba6e",
+  "frozenAt": "2026-12-08",
+  "note": "Slates on or after opensFrom were unseen when this model revision was frozen. Slates before it, including every rolling holdout inspected so far, are development evidence. Any change to the model source files changes the revision and demotes this reserve; open a new reserve on later slates instead of re-tuning against this one."
+}

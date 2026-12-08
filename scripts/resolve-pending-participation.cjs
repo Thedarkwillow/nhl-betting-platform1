@@ -35,11 +35,14 @@ async function readParticipation(a,t,lookbackDays){
  return out;
 }
 // Pure classification of one pending row given the evidence lookups.
-function classify(r,{nbaGame,nhlGame}){
+function classify(r,{nbaGame,nhlGame,names=new Map(),now=Infinity}){
+ if(!(Date.parse(r.startAt??r.identity?.startAt??"")<=now))return {status:"pending",reason:"event_not_started"};
  if(r.sport==="NBA"){
   const g=nbaGame(r.eventId);if(!g)return {status:"pending",reason:"nba_reconciled_game_not_collected"};
   if(g.players.some(p=>String(p.playerId)===String(r.playerId)))return {status:"pending",reason:"nba_played_market_not_settled"};
-  const team=teamOf(r),hits=g.absences.filter(x=>x.nameKey===canon(nameOf(r))&&(!team||x.team===team));
+  const team=teamOf(r),nm=nameOf(r)??names.get(String(r.playerId))??null;
+  if(!nm)return {status:"pending",reason:"nba_player_name_unverified"};
+  const hits=g.absences.filter(x=>x.nameKey===canon(nm)&&(!team||x.team===team));
   if(hits.length!==1)return {status:"pending",reason:hits.length?"nba_absence_ambiguous":"nba_not_in_box_or_absence_list"};
   return {status:"void",reason:"did_not_play",evidence:{source:"espn_box_did_not_play_reconciled_to_official_box",dnpReason:hits[0].reason,espnEventId:g.espnEventId,responseSha256:g.responseSha256,officialBoxAppearance:false}};
  }
@@ -59,7 +62,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  const t=Date.parse(now().toISOString()),pending=await pendingRows(a,t,lookbackDays);
  const espn=new Map(),nhl=new Map();
  // NHL: the official gamecenter boxscore lists every dressed forward, defenseman and goalie (zero-stat ones too).
- for(const id of [...new Set(pending.filter(r=>r.sport==="NHL").map(r=>String(r.eventId)))]){
+ for(const id of [...new Set(pending.filter(r=>r.sport==="NHL"&&Date.parse(r.startAt??"")<=t).map(r=>String(r.eventId)))]){
   if(!/^\d{10}$/.test(id))continue;requests++;
   try{const res=await client("https://api-web.nhle.com/v1/gamecenter/"+id+"/boxscore",{headers:{Accept:"application/json"},signal:AbortSignal.timeout(20000)});
    if(res.status!==200)continue;const b=JSON.parse(Buffer.from(await res.arrayBuffer()).toString());
@@ -68,16 +71,20 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
     for(const p of b.playerByGameStats?.[side]?.[grp]??[])if(Number.isSafeInteger(p?.playerId))rows.push({playerId:p.playerId,team:abbr,group:grp});
    nhl.set(id,{rows,sourceUrl:"https://api-web.nhle.com/v1/gamecenter/"+id+"/boxscore"});}catch{}
  }
+ const names=new Map();
+ for(const d of require("./report-native-workload-matchup.cjs").archive(root,"NBA"))for(const x of d.rows??[]){
+  if(x.identityVerified!==true||!x.player)continue;const id=String(x.playerId),old=names.get(id);
+  names.set(id,old===undefined||old===x.player?x.player:null);}
  const nbaIds=[...new Set(pending.filter(r=>r.sport==="NBA").map(r=>String(r.eventId)))];
  for(const id of nbaIds){const mk=await a.read(ESPN+"/done/"+id+".json",{missingOk:true});if(!mk)continue;const k=JSON.parse(mk.toString()).key;const b=k&&await a.read(k,{missingOk:true});if(b)espn.set(id,JSON.parse(b.toString()));}
  const out=[],counts={},diag={byCohort:{},eventIdShape:{},nbaNotFound:{}};
- for(const r of pending){const c=classify(r,{nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id))});
+ for(const r of pending){const c=classify(r,{nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id)),names,now:t});
   const k=r.sport+":"+(c.status==="void"?"void_"+c.reason:"pending_"+c.reason);counts[k]=(counts[k]??0)+1;
   // Counts-only diagnostics: cohort date, event-id shape, whether the event has started, NBA name/team match shape.
   const day=String(r.asOf??"").slice(0,10)||"unknown",started=Date.parse(r.identity?.startAt??r.startAt??"")<=t;
   const dk=r.sport+":"+day+":"+(c.status==="void"?"void":c.reason)+":"+(started?"started":"not_started_or_unknown");diag.byCohort[dk]=(diag.byCohort[dk]??0)+1;
   const shape=r.sport+":"+(/^\d{10}$/.test(String(r.eventId))?"10digit":/^\d+$/.test(String(r.eventId))?"numeric":"other");diag.eventIdShape[shape]=(diag.eventIdShape[shape]??0)+1;
-  if(c.reason==="nba_not_in_box_or_absence_list"){const g=espn.get(String(r.eventId)),nk=canon(nameOf(r));
+  if(c.reason==="nba_not_in_box_or_absence_list"){const g=espn.get(String(r.eventId)),nk=canon(nameOf(r)??names.get(String(r.playerId)));
    const m=g.absences.some(x=>x.nameKey===nk)?"name_in_absences_team_differs":g.players.some(p=>canon(p.name??p.player)===nk)?"name_in_played_id_differs":"name_absent_everywhere";
    const tm=g.absences.concat(g.players).some(x=>x.team===teamOf(r))?"team_code_matches":"team_code_unmatched";diag.nbaNotFound[m+":"+tm]=(diag.nbaNotFound[m+":"+tm]??0)+1;}
   if(c.status==="void")out.push({...r,outcome:"void",settlement:{rule:"prizepicks_dnp_removed_regardless_of_side",ruleSource:"https://www.prizepicks.com/help-center/injuries-and-dnps",...c.evidence,resolvedAt:new Date(t).toISOString()}});}

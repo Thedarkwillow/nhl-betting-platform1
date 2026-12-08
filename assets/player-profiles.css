@@ -25,3 +25,10 @@
 
 .pp-model{margin:6px 0;padding:6px 8px;border-left:3px solid #8a6cff;background:#151a33;font-size:.9em;border-radius:6px}
 .pp-model-tag{font-weight:700;text-transform:uppercase;font-size:.75em;letter-spacing:.04em;margin-right:4px}
+
+.pp-selects{display:flex;gap:8px;flex-wrap:wrap}.pp-selects label{display:flex;flex-direction:column;flex:1 1 140px;font-size:.85em}
+.pp-selects select{min-height:44px;max-width:100%}
+.pp-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;flex-wrap:wrap}
+.pp-page{min-height:44px;min-width:88px}
+.pp-team{font-size:.75em;opacity:.8;margin-left:4px}
+.pp-abstain{color:#ffcf6b}

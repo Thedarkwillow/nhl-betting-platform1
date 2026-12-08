@@ -84,6 +84,19 @@ function evaluateLineup({platform,playType="power",legs,correlations={},sims=200
   evs.push(pass(ps,1000).expectedMultiplier-1);
  }
  evs.sort((a,b)=>a-b);
+ // Unknown correlations are not assumed to be zero: EV is reported across a range for every unknown relation.
+ let unknownRange=null;
+ if(assumed.length&&central.expectedMultiplier!==null){
+  const evs2=[];for(const rho of [-0.2,0,0.3,0.6]){const c2={...correlations};for(const k of assumed)c2[k]=rho;
+   const C2=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?1:(Number(c2[relation(legs[i],legs[j])])||0)));const L2=cholesky(C2);if(!L2)continue;
+   const saveL=L.map(r=>r.slice());for(let i=0;i<n;i++)L[i]=L2[i];const x=pass(legs.map(l=>l.probability),Math.max(4000,Math.floor(sims/4)));for(let i=0;i<n;i++)L[i]=saveL[i];
+   evs2.push({rho,ev:x.expectedMultiplier-1});}
+  unknownRange={relations:assumed,byCorrelation:evs2,min:Math.min(...evs2.map(x=>x.ev)),max:Math.max(...evs2.map(x=>x.ev))};
+ }
+ // Sensitivity to calibration error: every leg shrunk toward 50% or shifted down by 2 and 5 points.
+ let sensitivity=null;
+ if(central.expectedMultiplier!==null){const variants=[["shrink25",p=>0.5+0.75*(p-0.5)],["shrink50",p=>0.5+0.5*(p-0.5)],["minus2pts",p=>p-0.02],["minus5pts",p=>p-0.05]];
+  sensitivity=Object.fromEntries(variants.map(([k,f])=>[k,pass(legs.map(l=>Math.min(0.99,Math.max(0.01,f(l.probability)))),Math.max(4000,Math.floor(sims/4))).expectedMultiplier-1]));}
  const allQualified=legs.every(l=>l.qualified===true);
  return {...out,status:"evaluated",
   actionable:false,
@@ -92,7 +105,8 @@ function evaluateLineup({platform,playType="power",legs,correlations={},sims=200
   expectedValue:central.expectedMultiplier===null?null:central.expectedMultiplier-1,
   expectedValueInterval90:evs.length>=20?[evs[Math.floor(evs.length*0.05)],evs[Math.floor(evs.length*0.95)]]:null,
   payoutBasis:central.expectedMultiplier===null?"unverified for this platform, size, play type or tier":platform==="PrizePicks"?"PrizePicks published standard "+playType+" reference table":"Underdog 2-pick standard reference",
-  correlationsAssumedZero:assumed,
+  correlationsAssumedZero:assumed,expectedValueConditional:assumed.length?"conditional on zero correlation for unknown relations; see expectedValueAcrossUnknownCorrelation":null,
+  expectedValueAcrossUnknownCorrelation:unknownRange,calibrationSensitivity:sensitivity,
   dependenceBounds:summarize(legs.map(l=>({...l,probabilities:{push:l.push??0}}))),
   dataQuality:{pushModeled:legs.some(l=>(l.push??0)>0),uncertaintyModeled:evs.length>0,allLegsQualified:allQualified}};
 }

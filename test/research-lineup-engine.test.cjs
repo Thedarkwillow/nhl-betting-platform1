@@ -41,3 +41,14 @@ test("non positive-definite correlations are rejected",()=>{
  const e=L.evaluateLineup({platform:"PrizePicks",legs,correlations:{sameTeamSameGame:-0.9,opponentsSameGame:0.9}});
  assert.equal(e.status,"correlation_not_positive_definite");
 });
+
+test("unknown same-game correlation yields an EV range and calibration sensitivity is reported",()=>{
+ const legs=[leg("a",0.62,{gameId:"g1",team:"X"}),leg("b",0.6,{gameId:"g1",team:"Y"})];
+ const e=L.evaluateLineup({platform:"PrizePicks",legs,sims:20000});
+ assert.deepEqual(e.expectedValueAcrossUnknownCorrelation.relations,["opponentsSameGame"]);
+ assert.ok(e.expectedValueAcrossUnknownCorrelation.max>e.expectedValueAcrossUnknownCorrelation.min);
+ assert.match(e.expectedValueConditional,/conditional/);
+ assert.ok(e.calibrationSensitivity.shrink50<e.expectedValue&&e.calibrationSensitivity.minus5pts<e.calibrationSensitivity.minus2pts);
+ const known=L.evaluateLineup({platform:"PrizePicks",legs,correlations:{opponentsSameGame:0.1},sims:4000});
+ assert.equal(known.expectedValueAcrossUnknownCorrelation,null);
+});

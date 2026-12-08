@@ -229,7 +229,28 @@ async function matchProcProbe({client=fetch,pause=ms=>new Promise(r=>setTimeout(
  }
  return out;
 }
-if(require.main===module&&process.argv.includes("--match-proc")){matchProcProbe().then(r=>console.log(JSON.stringify(r)));}
+// CS2 on BreakingPoint: shape-only probe of the completed list and one match record.
+async function cs2Probe({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ const out={kind:"breakingpoint_cs2_probe_v1",requests:0,attempts:[]};
+ const get=async(path,accept)=>{if(out.requests)await pause(3000);out.requests++;const r=await client(ORIGIN+path,{headers:{"User-Agent":UA,Accept:accept},signal:AbortSignal.timeout(30000)});return {status:r.status,text:Buffer.from(await r.arrayBuffer()).toString("utf8")};};
+ const errOf=t=>{try{const j=JSON.parse(t);return String(j?.error?.json?.message??"").slice(0,300)||null;}catch{return null;}};
+ for(const [name,input] of [["fetchCompletedMatches",{seeOnlyCDL:false,slug:"cs2"}],["fetchUpcomingMatches",{seeOnlyCDL:false,slug:"cs2"}]]){
+  const r=await get("/api/trpc/cached.matches."+name+"?input="+encodeURIComponent(JSON.stringify({json:input})),"application/json");
+  let data=null;try{data=JSON.parse(r.text)?.result?.data?.json;}catch{}
+  const list=Array.isArray(data)?data:Array.isArray(data?.data)?data.data:null;
+  out.attempts.push({name,status:r.status,error:r.status===200?null:errOf(r.text),rows:list?.length??null,first:list?.[0]?shapeOf(list[0],2):null,dates:list?.length?[list[list.length-1]?.datetime,list[0]?.datetime]:null});
+  if(name==="fetchCompletedMatches"&&list?.length){
+   const id=list[0].id,m=await get("/api/trpc/matches.fetchMatchPageMatch?input="+encodeURIComponent(JSON.stringify({json:{matchId:id,slug:"cs2"}})),"application/json");
+   let md=null;try{md=JSON.parse(m.text)?.result?.data?.json;}catch{}
+   out.match={id,status:m.status,error:m.status===200?null:errOf(m.text),shape:md?shapeOf(md,5):null};
+  }
+ }
+ const page=await get("/cs2/matches","text/html");out.cs2MatchesPage={status:page.status};
+ if(page.status===200){try{const d=nextData(page.text);out.cs2MatchesPage.pagePropsKeys=Object.keys(d.props?.pageProps??{}).slice(0,20);out.cs2MatchesPage.seasons=(d.props?.pageProps?.allSeasons??[]).map(x=>({id:x.id,year:x.year,league:x.league_id,title:x.title?.name_short??null}));}catch{}}
+ return out;
+}
+if(require.main===module&&process.argv.includes("--cs2-probe")){cs2Probe().then(r=>console.log(JSON.stringify(r)));}
+else if(require.main===module&&process.argv.includes("--match-proc")){matchProcProbe().then(r=>console.log(JSON.stringify(r)));}
 else if(require.main===module&&process.argv.includes("--probe")){probe().then(r=>console.log(JSON.stringify(r)));}
 else if(require.main===module&&process.argv.includes("--procedures")){procedures().then(r=>console.log(JSON.stringify(r)));}
 else if(require.main===module&&process.argv.includes("--history")){historical(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped)process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"history_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});}

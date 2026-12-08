@@ -9,6 +9,8 @@ const {summarize}=require("./lineup-dependence-bounds-research.cjs");
 // Underdog first-party reference (help center, 2026-09-25): only the 2-pick Standard example (3.5x) is verified.
 const UD={standard:{2:{2:3.5}}};
 const RELATIONS=["samePlayer","sameTeamSameGame","opponentsSameGame","differentGame"];
+// Plausible correlation ranges for relations with no estimate (wide for same player/game, narrow across games).
+const UNKNOWN_RANGE={samePlayer:[-0.2,0.8],sameTeamSameGame:[-0.3,0.5],opponentsSameGame:[-0.3,0.5],differentGame:[-0.05,0.05]};
 
 function relation(a,b){
  if(a.playerId&&a.playerId===b.playerId)return "samePlayer";
@@ -84,14 +86,16 @@ function evaluateLineup({platform,playType="power",legs,correlations={},sims=200
   evs.push(pass(ps,1000).expectedMultiplier-1);
  }
  evs.sort((a,b)=>a-b);
- // Unknown correlations are not assumed to be zero: EV is reported across a range for every unknown relation.
+ // Unknown correlations are not assumed to be zero. Each unknown relation is varied over its own plausible range
+ // (every combination of low, zero and high), and the headline expected value is the worst case across them.
  let unknownRange=null;
  if(assumed.length&&central.expectedMultiplier!==null){
-  const evs2=[];for(const rho of [-0.2,0,0.3,0.6]){const c2={...correlations};for(const k of assumed)c2[k]=rho;
+  const grid=assumed.reduce((acc,k)=>acc.flatMap(c=>[UNKNOWN_RANGE[k][0],0,UNKNOWN_RANGE[k][1]].map(v=>({...c,[k]:v}))),[{}]);
+  const evs2=[];for(const combo of grid){const c2={...correlations,...combo};const rho=assumed.length===1?combo[assumed[0]]:combo;
    const C2=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?1:(Number(c2[relation(legs[i],legs[j])])||0)));const L2=cholesky(C2);if(!L2)continue;
    const saveL=L.map(r=>r.slice());for(let i=0;i<n;i++)L[i]=L2[i];const x=pass(legs.map(l=>l.probability),Math.max(4000,Math.floor(sims/4)));for(let i=0;i<n;i++)L[i]=saveL[i];
    evs2.push({rho,ev:x.expectedMultiplier-1});}
-  unknownRange={relations:assumed,byCorrelation:evs2,min:Math.min(...evs2.map(x=>x.ev)),max:Math.max(...evs2.map(x=>x.ev))};
+  unknownRange={relations:assumed,ranges:Object.fromEntries(assumed.map(k=>[k,UNKNOWN_RANGE[k]])),byCorrelation:evs2,min:Math.min(...evs2.map(x=>x.ev)),max:Math.max(...evs2.map(x=>x.ev))};
  }
  // Sensitivity to calibration error: every leg shrunk toward 50% or shifted down by 2 and 5 points.
  let sensitivity=null;
@@ -102,10 +106,12 @@ function evaluateLineup({platform,playType="power",legs,correlations={},sims=200
   actionable:false,
   label:allQualified?"Qualified legs, still research only: no entry is placed":"Research only: one or more legs come from unqualified models",
   jointAllHit:central.allHit,independentAllHit:legs.reduce((s,l)=>s*l.probability,1),hitCountDistribution:central.hitDist,
-  expectedValue:central.expectedMultiplier===null?null:central.expectedMultiplier-1,
+  expectedValue:central.expectedMultiplier===null?null:unknownRange?Math.min(unknownRange.min,central.expectedMultiplier-1):central.expectedMultiplier-1,
+  expectedValueBasis:central.expectedMultiplier===null?null:unknownRange?"worst case across plausible correlations for unknown relations":"supplied correlations",
+  expectedValueAtZeroUnknownCorrelation:central.expectedMultiplier===null?null:central.expectedMultiplier-1,
   expectedValueInterval90:evs.length>=20?[evs[Math.floor(evs.length*0.05)],evs[Math.floor(evs.length*0.95)]]:null,
   payoutBasis:central.expectedMultiplier===null?"unverified for this platform, size, play type or tier":platform==="PrizePicks"?"PrizePicks published standard "+playType+" reference table":"Underdog 2-pick standard reference",
-  correlationsAssumedZero:assumed,expectedValueConditional:assumed.length?"conditional on zero correlation for unknown relations; see expectedValueAcrossUnknownCorrelation":null,
+  correlationsUnknown:assumed,correlationsAssumedZero:[],expectedValueConditional:assumed.length?"interval, sensitivity and hit distribution are conditional on zero correlation for unknown relations; the headline expected value is the worst case across expectedValueAcrossUnknownCorrelation":null,
   expectedValueAcrossUnknownCorrelation:unknownRange,calibrationSensitivity:sensitivity,
   dependenceBounds:summarize(legs.map(l=>({...l,probabilities:{push:l.push??0}}))),
   dataQuality:{pushModeled:legs.some(l=>(l.push??0)>0),uncertaintyModeled:evs.length>0,allLegsQualified:allQualified}};

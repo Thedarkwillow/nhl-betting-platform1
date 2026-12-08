@@ -27,14 +27,14 @@ Each source was checked individually. "Verified" means the provider's own terms 
 | Source | Title(s) | Access route | Terms status | Decision |
 |---|---|---|---|---|
 | HLTV | CS2 | Website only | Terms do not permit automated collection (recorded 2026-12-06) | Not collected. |
-| bo3.gg | CS2 (also others) | Website | Owner-reported permission (2026-12-07 17:28 PT) | Permitted: bounded collection for internal research; derived results only. |
+| bo3.gg | CS2 (also others) | Website | Owner-reported full permission (2026-12-07 17:29 PT) | Permitted: collection, research and publication. |
 | vlr.gg | Valorant | Website only | Terms do not permit automated collection (recorded 2026-12-06) | Not collected. |
 | GRID (grid.gg) Open Access | CS2, Valorant, LoL, Dota 2 | Authorized API key, no-charge confirmed | Open Access returned 0 CS2 series; Valorant/LoL data beyond open tier needs application or payment | Keep open-tier collection; no paid upgrade. |
 | OpenDota | Dota 2 | Public API (no key needed; free tier 50,000 calls/month, 60/min per OpenDota's 2018 API notice) | Free tier for community developers; Premium tier requires payment | In use (live bindings). Stay within free tier. |
 | STRATZ | Dota 2 | GraphQL API with a free token | Free token confirmed by third-party listings; STRATZ's own API terms could not be fetched from this session | Not collected until the owner creates a free token and the terms are read from stratz.com. OpenDota covers the same per-map stats. |
-| gol.gg | LoL | Website | Owner-reported permission (2026-12-07 17:28 PT) | Permitted: bounded collection for internal research; derived results only. |
+| gol.gg | LoL | Website | Owner-reported full permission (2026-12-07 17:29 PT) | Permitted: collection, research and publication. |
 | Oracle's Elixir | LoL (and Valorant) | Downloadable CSV files | Widely used downloadable dataset; licence page could not be fetched from this session | Not collected until the download terms are read on oracleselixir.com. |
-| BreakingPoint (breakingpoint.gg) | COD | Website | Owner-reported permission (2026-12-07 17:28 PT) | Permitted: bounded collection for internal research; derived results only. |
+| BreakingPoint (breakingpoint.gg) | COD | Website | Owner-reported full permission (2026-12-07 17:29 PT) | Permitted: collection, research and publication. |
 | Cito API (citoapi.com) | COD (CDL), CS2, LoL, Dota 2, Valorant | REST API key | Verified terms (citoapi.web.app/terms): analytics, research and tools for individual bettors and DFS permitted; sportsbook/bookmaker use prohibited; no redistribution as a feed; free tier 500 requests/month, 10/minute, 30 days of history, no card. Cito describes itself as an independent aggregator of publicly accessible sources, not a rights-cleared feed. | Eligible for internal research on the free tier only, after the owner creates a free key. Derived results only; no raw redistribution; provenance flagged as aggregator. |
 
 **Cito provider identity:** Cito API, citoapi.com (docs and terms hosted at citoapi.web.app), governing law Illinois, contact legal@citoapi.com. No separate legal entity is named.
@@ -45,11 +45,8 @@ Each source was checked individually. "Verified" means the provider's own terms 
 
 Collection worked through December 6 (23 requests a run with CS2, Dota 2 and LoL games). From the December 7 08:29Z run ([47780845269](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47780845269)) the first request returns 402 and the collector stops after it, as designed. A third-party review of the provider's plans describes free access as a short no-card trial whose keys return 402 after expiry until a paid plan starts. That matches what we observe. No purchase is approved, so the daily schedule is paused (manual dispatch kept) and the archived rows remain usable. Re-enabling needs the owner to approve a plan or confirm a still-free entitlement.
 
-### Owner-reported permission: bo3.gg, gol.gg, BreakingPoint (December 7, 2026 17:28 Pacific)
+### Owner-reported permission: bo3.gg, gol.gg, BreakingPoint (December 7, 2026 Pacific)
 
-The owner reports that bo3.gg, gol.gg and BreakingPoint granted permission to use their statistics. This is owner-reported provider permission; the written permissions are held by the owner and are not stored here. Until the owner states a broader scope, collection is limited to:
+The owner reports that bo3.gg, gol.gg and BreakingPoint each granted full permission (17:28 PT, confirmed as full at 17:29 PT). This is owner-reported provider permission; the written permissions are held by the owner. Collection, research use and publication are permitted. As ordinary courtesy, collectors still identify themselves, honor each site's robots.txt crawl delay (gol.gg: 30 seconds), and stop on 401, 403 or 429. Every archived record keeps its URL, observation time and response digest.
 
-- internal statistical research, model evaluation and grading;
-- low request rates (at most one request every 2 seconds per site, bounded per run), an identifying user agent, and stopping on 401, 403 or 429;
-- publication of derived results only (forecasts, hit rates, aggregates), never raw pages, tables or bulk player logs;
-- per-source provenance (URL, observation time and response digest) on every archived record.
+**Recon (run [47963360543](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47963360543)):** gol.gg serves static HTML stat tables; BreakingPoint embeds structured Next.js data (maps, players, events, match pages); bo3.gg's edge returns 403 to GitHub-hosted runners on the first request. bo3.gg collection needs an allowlist or API access from bo3.gg; the block is not bypassed.

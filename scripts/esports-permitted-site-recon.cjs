@@ -5,21 +5,31 @@
 const {createHash}=require("node:crypto");
 const SITES={
  bo3:{origin:"https://bo3.gg",seeds:["/matches/finished","/matches/current","/teams","/players"]},
- golgg:{origin:"https://gol.gg",seeds:["/tournament/list/","/players/list/season-S16/split-ALL/tournament-ALL/","/teams/list/season-S16/split-ALL/tournament-ALL/"]},
- breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:["/","/stats","/matches","/players"]}
+ golgg:{origin:"https://gol.gg",seeds:[],chains:[{start:"/teams/list/season-S16/split-ALL/tournament-ALL/",steps:["^/team-stats/\\d+/","^/team-matchlist/\\d+/","^/game/stats/\\d+/page-game/"]},{start:"/players/list/season-S16/split-ALL/tournament-ALL/",steps:["^/player-stats/\\d+/","^/player-matchlist/\\d+/"]}]},
+ breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:[],chains:[{start:"/matches",steps:["^/match/\\d+$"]}]}
 };
 const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";
-const MAX=8,GAP=2000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const MAX=10,GAP=2000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const sha=b=>createHash("sha256").update(b).digest("hex");
 function keysOf(v,depth=2){
  if(!v||typeof v!=="object"||depth<0)return Array.isArray(v)?"array("+v.length+")":typeof v;
  if(Array.isArray(v))return ["array("+v.length+")",v.length?keysOf(v[0],depth-1):null];
  return Object.fromEntries(Object.keys(v).slice(0,25).map(k=>[k,depth?keysOf(v[k],depth-1):typeof v[k]]));
 }
-function shape(html,origin){
+function robotsStar(text){
+ const out={disallow:[],crawlDelay:null,sitemaps:0};let star=false,inGroup=false;
+ for(const raw of text.split("\n")){const line=raw.replace(/#.*/,"").trim();if(!line)continue;const [k,...v]=line.split(":");const key=k.trim().toLowerCase(),val=v.join(":").trim();
+  if(key==="sitemap"){out.sitemaps++;continue;}
+  if(key==="user-agent"){if(!inGroup)star=false;inGroup=true;if(val==="*")star=true;continue;}
+  inGroup=false;if(!star)continue;
+  if(key==="disallow"&&val)out.disallow.push(val);
+  if(key==="crawl-delay"&&Number.isFinite(Number(val)))out.crawlDelay=Number(val);}
+ out.disallow=out.disallow.slice(0,40);return out;
+}
+function shape(html,origin,{deep=false}={}){
  const out={};
  const next=/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
- if(next){try{const d=JSON.parse(next[1]);out.nextData={page:d.page??null,pagePropsKeys:keysOf(d.props?.pageProps,2),buildIdPresent:!!d.buildId};}catch{out.nextData="unparsable";}}
+ if(next){try{const d=JSON.parse(next[1]);out.nextData={page:d.page??null,pagePropsKeys:keysOf(d.props?.pageProps,deep?4:2),buildIdPresent:!!d.buildId};}catch{out.nextData="unparsable";}}
  out.nuxt=/window\.__NUXT__|__NUXT_DATA__/.test(html);
  out.nextFlight=/self\.__next_f\.push/.test(html);
  out.jsonLd=(html.match(/application\/ld\+json/g)||[]).length;
@@ -39,11 +49,11 @@ function shape(html,origin){
  out.scriptSrcHosts=[...new Set([...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(m=>{try{return new URL(m[1],origin).host;}catch{return null;}}).filter(Boolean))].slice(0,8);
  return out;
 }
-async function site(name,{origin,seeds},client=fetch){
- const r={site:name,requests:0,robots:null,pages:[],stopped:null};
+async function site(name,{origin,seeds,chains=[]},client=fetch){
+ const r={site:name,requests:0,robots:null,pages:[],stopped:null};let gap=GAP;
  const get=async path=>{
   if(r.requests>=MAX||r.stopped)return null;
-  if(r.requests)await sleep(GAP);
+  if(r.requests)await sleep(gap);
   r.requests++;
   const res=await client(origin+path,{headers:{"User-Agent":UA,Accept:"text/html,application/json;q=0.9,*/*;q=0.5"},redirect:"follow",signal:AbortSignal.timeout(20000)});
   const b=Buffer.from(await res.arrayBuffer());
@@ -52,10 +62,25 @@ async function site(name,{origin,seeds},client=fetch){
  };
  try{
   const rb=await get("/robots.txt");
-  if(rb){const lines=rb.body.split("\n").map(x=>x.trim());r.robots={status:rb.status,disallow:lines.filter(x=>/^disallow:/i.test(x)).slice(0,25).map(x=>x.slice(9).trim()),crawlDelay:lines.find(x=>/^crawl-delay:/i.test(x))??null,sitemaps:lines.filter(x=>/^sitemap:/i.test(x)).length};}
+  if(rb){r.robots={status:rb.status,...robotsStar(rb.status===200?rb.body:"")};if(r.robots.crawlDelay)gap=Math.max(gap,r.robots.crawlDelay*1000);}
+  const allowed=path=>!(r.robots?.disallow??[]).some(d=>d&&(d.includes("*")?new RegExp("^"+d.replace(/[.+?^${}()|[\]\\]/g,"\\$&").replace(/\*/g,".*")).test(path):path.startsWith(d)));
+  // Chains follow the first same-site link matching each step, to reach match and game pages.
+  for(const c of chains){
+   let path=c.start;
+   for(let i=0;i<=c.steps.length;i++){
+    if(!allowed(path)){r.pages.push({path,skipped:"robots_disallow"});break;}
+    const p=await get(path);if(!p)break;
+    const html=p.status===200&&/html/.test(p.type??"")?p.body:"";
+    r.pages.push({path,chainStep:i,status:p.status,type:p.type,bytes:p.bytes,digest:p.digest,...(html?shape(html,origin,{deep:true}):{})});
+    if(i===c.steps.length||!html)break;
+    const re=new RegExp(c.steps[i]);let next=null;
+    for(const m of html.matchAll(/href=["']([^"'#]+)["']/gi)){let u;try{u=new URL(m[1],origin);}catch{continue;}if(u.origin===new URL(origin).origin&&re.test(u.pathname)){next=u.pathname+u.search;break;}}
+    if(!next){r.pages.push({path,followFailed:c.steps[i]});break;}
+    path=next;
+   }
+  }
   for(const s of seeds){
-   const disallowed=(r.robots?.disallow??[]).some(d=>d&&d!=="/"&&s.startsWith(d));
-   if(disallowed){r.pages.push({path:s,skipped:"robots_disallow"});continue;}
+   if(!allowed(s)){r.pages.push({path:s,skipped:"robots_disallow"});continue;}
    const p=await get(s);if(!p)break;
    r.pages.push({path:s,status:p.status,type:p.type,bytes:p.bytes,digest:p.digest,finalPath:p.finalPath,...(p.status===200&&/html/.test(p.type??"")?shape(p.body,origin):{})});
   }
@@ -68,4 +93,4 @@ async function run(names=Object.keys(SITES),client=fetch){
  return out;
 }
 if(require.main===module)run(process.argv.slice(2).length?process.argv.slice(2):undefined).then(r=>{for(const s of r.sites)console.log(JSON.stringify(s));});
-module.exports={run,shape,site,SITES};
+module.exports={run,shape,site,SITES,robotsStar};

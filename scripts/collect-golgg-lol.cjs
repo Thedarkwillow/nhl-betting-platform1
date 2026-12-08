@@ -119,14 +119,18 @@ async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,
 const FULL={"Role":"role","Level":"level","Kills":"kills","Deaths":"deaths","Assists":"assists","CS":"cs","CSM":"csm","Golds":"gold","GPM":"gpm","GOLD%":"goldShare",
  "Vision Score":"visionScore","Wards placed":"wardsPlaced","Wards destroyed":"wardsDestroyed","VSPM":"vspm","Total damage to Champion":"damageToChampions","DPM":"dpm","DMG%":"damageShare",
  "KP%":"killParticipation","Solo kills":"soloKills","GD@15":"gd15","CSD@15":"csd15","XPD@15":"xpd15","LVLD@15":"lvld15","Damage dealt to turrets":"turretDamage"};
-function fullStats(html,gameId){
+function fullStats(html,gameId,nameIndex=null){
  const t=[...html.matchAll(/<table[\s\S]*?<\/table>/gi)].map(x=>x[0]).find(x=>/>\s*Golds\s*</.test(x)&&/>\s*Kills\s*</.test(x));
  if(!t)throw Error("fullstats_table_missing");
  const rows=[...t.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map(r=>[...r[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(c=>c[1]));
  const playerRow=rows.find(r=>text(r[0])==="Player");if(!playerRow)throw Error("player_row_missing");
- const cols=playerRow.slice(1).map(c=>{const m=/player-stats\/(\d+)\//.exec(c);return {playerId:m?Number(m[1]):null,player:text(c)||null};});
- if(cols.length!==10||cols.some(c=>!c.playerId))throw Error("player_columns_invalid_"+cols.length+"_with_ids_"+cols.filter(c=>c.playerId).length+"_hrefs_"+(playerRow.slice(1).join("").match(/href=/g)||[]).length);
- const out=cols.map((c,i)=>({gameId,playerId:c.playerId,player:c.player,side:i<5?"blue":"red"}));
+ // Player cells may be linked (id from the link) or plain text (id from the season player index by exact
+ // normalized name; unmatched names keep the text with a null id and are flagged).
+ const cols=playerRow.slice(1).map(c=>{const m=/player-stats\/(\d+)\//.exec(c),name=text(c)||null;
+  if(m)return {playerId:Number(m[1]),player:name,identity:"link"};
+  const hit=name&&nameIndex?nameIndex.get(norm(name)):null;return {playerId:hit??null,player:name,identity:hit?"season_name_index":"name_unmatched"};});
+ if(cols.length!==10||cols.some(c=>!c.player))throw Error("player_columns_invalid_"+cols.length);
+ const out=cols.map((c,i)=>({gameId,playerId:c.playerId,player:c.player,identity:c.identity,side:i<5?"blue":"red"}));
  for(const r of rows){const key=FULL[text(r[0])];if(!key)continue;
   r.slice(1,11).forEach((c,i)=>{const v=text(c).replace(/%$/,"");out[i][key]=key==="role"?v||null:(v===""||v==="-"?null:Number.isFinite(Number(v))?Number(v):null);});}
  for(const p of out)if(!Number.isSafeInteger(p.kills)||!Number.isSafeInteger(p.deaths)||!Number.isSafeInteger(p.assists))throw Error("kda_missing");
@@ -137,8 +141,9 @@ async function fullStatsBackfill(a,{season="S16",client=fetch,pause=ms=>new Prom
  const report={kind:"golgg_lol_fullstats_v1",source:ORIGIN,season,requests:0,stopped:null,playersScanned:0,gamesSeen:0,gamesArchived:0,gamesAlreadyDone:0,playerGames:0,failures:{}};
  const fail=k=>report.failures[k]=(report.failures[k]??0)+1;
  const m=await a.read(BASE+"/history/"+season+"-players.json",{missingOk:true});if(!m){report.status="season_manifest_missing";return report;}
- const ids=new Set();
- for(const p of JSON.parse(m.toString()).players.slice(0,maxPlayersScanned)){
+ const ids=new Set(),manifest=JSON.parse(m.toString()).players,nameIndex=new Map();
+ for(const p of manifest)if(p.name&&!nameIndex.has(norm(p.name)))nameIndex.set(norm(p.name),p.playerId);
+ for(const p of manifest.slice(0,maxPlayersScanned)){
   const d=await a.read(BASE+"/history/done/"+season+"/"+p.playerId+".json",{missingOk:true});if(!d)continue;
   const k=JSON.parse(d.toString()).key;if(!k)continue;const doc=await a.read(k,{missingOk:true});if(!doc)continue;report.playersScanned++;
   for(const r of JSON.parse(doc.toString()).rows??[])if(Number.isSafeInteger(r.gameId))ids.add(r.gameId);
@@ -152,7 +157,7 @@ async function fullStatsBackfill(a,{season="S16",client=fetch,pause=ms=>new Prom
   if(report.stopped||report.requests>=maxRequests)break;
   const done=BASE+"/fullstats/done/"+id+".json";if(await a.read(done,{missingOk:true})){report.gamesAlreadyDone++;continue;}
   const pg=await get("/game/stats/"+id+"/page-fullstats/");if(!pg)continue;
-  try{const players=fullStats(pg.html,id);
+  try{const players=fullStats(pg.html,id,nameIndex);report.unmatchedNames=(report.unmatchedNames??0)+players.filter(p=>p.identity==="name_unmatched").length;
    const doc={kind:"golgg_lol_game_fullstats_v1",source:ORIGIN,sourceUrl:ORIGIN+pg.path,observedAt:pg.observedAt,responseSha256:pg.digest,gameId:id,players};
    const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/fullstats/"+pg.observedAt.slice(0,10)+"/"+id+"-"+sha(bytes).slice(0,16)+".json";
    await immutable(a,key,bytes);await immutable(a,done,Buffer.from(JSON.stringify({gameId:id,key,players:players.length})+"\n"));

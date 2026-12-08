@@ -48,3 +48,11 @@ test("full-stats page maps stat rows to ten linked player columns",()=>{
  const p=fullStats(html,80283);assert.equal(p.length,10);assert.deepEqual([p[0].playerId,p[0].kills,p[0].gold,p[0].killParticipation,p[0].side,p[9].side],[100,1,12000,55.5,"blue","red"]);
  assert.throws(()=>fullStats(html.replace(/Kills/,"Kilos"),1),/fullstats_table_missing|kda_missing/);
 });
+
+test("plain-text player cells resolve through the season name index; unmatched names are flagged",()=>{
+ const {fullStats}=require("../scripts/collect-golgg-lol.cjs");
+ const players=Array.from({length:10},(_,i)=>'<td>P'+i+'</td>').join("");
+ const row=(label,vals)=>'<tr><td>'+label+'</td>'+vals.map(v=>'<td>'+v+'</td>').join("")+'</tr>';
+ const html='<table><tr><td>Player</td>'+players+'</tr>'+row("Kills",Array(10).fill(1))+row("Deaths",Array(10).fill(2))+row("Assists",Array(10).fill(3))+row("Golds",Array(10).fill(9000))+'</table>';
+ const p=fullStats(html,5,new Map([["p0",77]]));assert.equal(p[0].playerId,77);assert.equal(p[0].identity,"season_name_index");assert.equal(p[1].identity,"name_unmatched");assert.equal(p[1].playerId,null);
+});

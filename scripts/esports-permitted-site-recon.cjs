@@ -5,7 +5,7 @@
 const {createHash}=require("node:crypto");
 const SITES={
  bo3:{origin:"https://bo3.gg",seeds:["/matches/finished","/matches/current","/teams","/players"]},
- golgg:{origin:"https://gol.gg",seeds:["/game/stats/80283/page-fullstats/","/game/stats/80283/page-game/"],chains:[]},
+ golgg:{origin:"https://gol.gg",seeds:["/game/stats/80283/page-fullstats/"],chains:[]},
  breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:[],chains:[{start:"/matches",steps:["trpc:completedMatch"]}]}
 };
 const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";
@@ -40,6 +40,9 @@ function shape(html,origin,{deep=false,base=origin}={}){
  out.tables=(html.match(/<table/gi)||[]).length;
  out.tableHeaders=tables.map(t=>[...t[0].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].slice(0,20).map(m=>m[1].replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim().slice(0,30)));
  const apis=new Set();for(const m of html.matchAll(/https?:\/\/([a-z0-9.-]*api[a-z0-9.-]*)(\/[A-Za-z0-9_\/.-]{0,60})?/gi))apis.add(m[1]+(m[2]||"").replace(/\d+/g,"N"));
+ // Row labels (first cell of each row) describe stat-per-row tables; labels only, never values.
+ // Only for tables without a Player header, and never linked cells (player and team names are linked).
+ out.tableRowLabels=tables.map(t=>/<th[^>]*>\s*Player\s*<\/th>/i.test(t[0])?[]:[...t[0].matchAll(/<tr[^>]*>\s*<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].filter(m=>!/<a\s/i.test(m[1])).slice(0,45).map(m=>m[1].replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim().slice(0,30)).filter(x=>x&&!/^\d/.test(x)));
  out.apiReferences=[...apis].slice(0,15);
  const host=new URL(origin).host,links=new Map();
  for(const m of html.matchAll(/href=["']([^"'#?]+)["']/gi)){

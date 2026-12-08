@@ -52,3 +52,8 @@ test("a base href decides how relative links resolve",()=>{
  const s=shape('<base href="https://gol.gg/teams/"><a href="./team-stats/3108/split-ALL/">t</a>',"https://gol.gg",{base:"https://gol.gg/teams/list/season-S16/"});
  assert.ok(s.linkPatterns.some(([p])=>p==="/teams/team-stats/N/split-ALL"));
 });
+
+test("row labels come only from stat-per-row tables and never linked cells",()=>{
+ const s=shape('<table><tr><td>Gold</td><td>12000</td></tr><tr><td><a href="/players/1/">Faker</a></td><td>1</td></tr><tr><td>Damage dealt</td><td>9</td></tr></table>',"https://x.gg");
+ assert.deepEqual(s.tableRowLabels,[["Gold","Damage dealt"]]);
+});

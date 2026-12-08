@@ -84,6 +84,63 @@ async function collect({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),
  return {report,docs};
 }
 
+// Historical backfill with checkpoints. Finished seasons get an immutable manifest of completed match ids after
+// one full listing; archived matches get an immutable marker. Neither is ever downloaded again.
+async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=100,cdlOnly=true}={}){
+ const report={kind:"breakingpoint_cod_history_v1",source:ORIGIN,requests:0,stopped:null,seasons:[],matchesArchived:0,matchesAlreadyDone:0,rows:0,ownMatchRows:0,failures:{}};
+ const fail=k=>report.failures[k]=(report.failures[k]??0)+1;
+ const get=async(path,accept="text/html")=>{
+  if(report.requests>=maxRequests||report.stopped)return null;
+  if(report.requests)await pause(3000);report.requests++;
+  const r=await client(ORIGIN+path,{headers:{"User-Agent":UA,Accept:accept},signal:AbortSignal.timeout(30000)});
+  const b=Buffer.from(await r.arrayBuffer());
+  if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}
+  if(r.status!==200){fail("http_"+r.status);return null;}
+  return {path,observedAt:now().toISOString(),digest:sha(b),text:b.toString("utf8")};
+ };
+ const page=await get("/matches");if(!page)return report;
+ let d;try{d=nextData(page.text);}catch{fail("list_parse");return report;}
+ const template=queries(d).find(x=>JSON.stringify(x.queryKey).includes("fetchMatchesPage"))?.queryKey?.[1]?.input;
+ if(!template){fail("paging_template_missing");return report;}
+ const modes=matchList(d).modes,t=now().getTime();
+ const seasons=(d.props.pageProps.allSeasons??[]).filter(x=>Number.isSafeInteger(x?.id)&&x.league_id===1).sort((x,y)=>y.id-x.id);
+ for(const season of seasons){
+  if(report.stopped||report.requests>=maxRequests)break;
+  const finished=season.end_date&&Date.parse(season.end_date)<t;
+  const mkey=BASE+"/history/season-"+season.id+(cdlOnly?"-cdl":"-all")+"-manifest.json";
+  let ids=null,listed=false;const m=await a.read(mkey,{missingOk:true});
+  if(m){ids=JSON.parse(m.toString()).matchIds;}
+  else{
+   ids=[];let cursor=null,complete=false;
+   for(let i=0;i<60;i++){
+    const input={...template,seasonId:season.id,status:"completed",cdlOnly,...(cursor?{cursor}:{})};
+    const r=await get("/api/trpc/matches.fetchMatchesPage?input="+encodeURIComponent(JSON.stringify({json:input})),"application/json");if(!r)break;
+    let data;try{data=JSON.parse(r.text)?.result?.data?.json;}catch{fail("paging_parse");break;}
+    for(const x of data?.data??[])if(Number.isSafeInteger(x?.id)&&x.status==="completed"&&!ids.includes(x.id))ids.push(x.id);
+    if(!data?.nextCursor){complete=true;break;}cursor=data.nextCursor;
+   }
+   listed=true;
+   if(complete&&finished)await immutable(a,mkey,Buffer.from(JSON.stringify({kind:"breakingpoint_cod_season_manifest_v1",seasonId:season.id,cdlOnly,listedAt:now().toISOString(),matchIds:ids})+"\n"));
+   if(!complete){report.seasons.push({seasonId:season.id,listed:ids.length,complete:false});break;}
+  }
+  const s={seasonId:season.id,title:season.title?.name_short??null,matches:ids.length,listedThisRun:listed,archived:0,alreadyDone:0};report.seasons.push(s);
+  for(const id of ids){
+   if(report.stopped||report.requests>=maxRequests)break;
+   const done=BASE+"/history/done/"+id+".json";
+   if(await a.read(done,{missingOk:true})){s.alreadyDone++;report.matchesAlreadyDone++;continue;}
+   const p=await get("/match/"+id);if(!p)continue;
+   try{const x=mapRows(nextData(p.text));if(x.match.matchId!==id)throw Error("match_id_mismatch");
+    const doc={kind:"breakingpoint_cod_match_page_v1",role:"history",source:ORIGIN,sourceUrl:ORIGIN+p.path,observedAt:p.observedAt,responseSha256:p.digest,seasonId:season.id,modes,...x};
+    const [key]=await archive(a,[doc]);
+    const own=x.rows.filter(r=>r.matchId===id).length;
+    await immutable(a,done,Buffer.from(JSON.stringify({matchId:id,seasonId:season.id,key,rows:x.rows.length,ownMatchRows:own})+"\n"));
+    s.archived++;report.matchesArchived++;report.rows+=x.rows.length;report.ownMatchRows+=own;
+   }catch(e){fail(/^[a-z_]+$/.test(e.message)?e.message:"page_parse");}
+  }
+ }
+ return report;
+}
+
 async function archive(a,docs){
  const keys=[];
  for(const d of docs){
@@ -120,10 +177,11 @@ async function probe({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms))}={
  return out;
 }
 if(require.main===module&&process.argv.includes("--probe")){probe().then(r=>console.log(JSON.stringify(r)));}
+else if(require.main===module&&process.argv.includes("--history")){historical(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped)process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"history_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});}
 else if(require.main===module)(async()=>{
  const {report,docs}=await collect();
  if(docs.length){report.archived=(await archive(archiveFrom(process.env),docs)).length;}
  console.log(JSON.stringify(report));
  if(report.stopped||!report.matches)process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"breakingpoint_collection_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});
-module.exports={collect,archive,matchList,mapRows,nextData,probe};
+module.exports={collect,archive,matchList,mapRows,nextData,probe,historical};

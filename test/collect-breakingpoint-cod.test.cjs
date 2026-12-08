@@ -44,3 +44,22 @@ test("archive writes immutable keyed documents",async()=>{
  const keys=await archive(a,[{role:"result",observedAt:"2026-12-08T02:00:00Z",match:{matchId:1},rows:[]}]);
  assert.match(keys[0],/^morning\/esports-breakingpoint-cod-v1\/2026-12-08\/1-result-[0-9a-f]{16}\.json$/);
 });
+
+test("historical backfill checkpoints: finished seasons are listed once, archived matches are never refetched",async()=>{
+ const {historical}=require("../scripts/collect-breakingpoint-cod.cjs");
+ const store=new Map(),a={putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);},read:async k=>store.get(k)??null};
+ const listing={...listPP,allSeasons:[{id:2026,league_id:1,end_date:"2026-10-29",title:{name_short:"BO7"}},{id:2019,league_id:2,end_date:"2019-10-25"}],
+  trpcState:{json:{queries:[...listPP.trpcState.json.queries,{queryKey:[["cached","matches","fetchMatchesPage"],{input:{seasonId:2027,status:"upcoming_live",cdlOnly:true,teamIds:[]}}],state:{data:{}}}]}}};
+ const calls=[];const res=(st,body,type="text/html")=>({status:st,arrayBuffer:async()=>Buffer.from(body)});
+ const client=async u=>{const url=new URL(u);calls.push(url.pathname+(url.pathname.startsWith("/api")?"?"+JSON.parse(url.searchParams.get("input")).json.cursor?.id:""));
+  if(url.pathname==="/matches")return res(200,page(listing));
+  if(url.pathname.startsWith("/api/trpc/")){const inp=JSON.parse(url.searchParams.get("input")).json;assert.equal(inp.status,"completed");assert.equal(inp.seasonId,2026);
+   return res(200,JSON.stringify({result:{data:{json:inp.cursor?{data:[{id:1,status:"completed"}],nextCursor:null}:{data:[{id:2,status:"completed"}],nextCursor:{id:2,datetime:"x"}}}}}));}
+  const id=Number(url.pathname.split("/").pop());return res(200,page(matchPP(id)));};
+ const opts={client,pause:async()=>{},now:()=>new Date("2026-12-08T03:00:00Z")};
+ const r1=await historical(a,opts);
+ assert.equal(r1.matchesArchived,2);assert.deepEqual(r1.seasons.map(x=>x.seasonId),[2026]);
+ calls.length=0;
+ const r2=await historical(a,opts);
+ assert.deepEqual(calls,["/matches"]);assert.equal(r2.matchesAlreadyDone,2);assert.equal(r2.matchesArchived,0);
+});

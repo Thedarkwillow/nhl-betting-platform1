@@ -11,7 +11,7 @@ test("ridge recovers weights",()=>{
 test("features need five prior games and use recent windows",()=>{
  assert.equal(D.features("NBA",[{value:1}],{}),null);
  const f=D.features("NBA",[10,8,6,4,2,0].map(value=>({value})),{opponentFactor:1.2,restDays:1,venue:"home"});
- assert.equal(f.m3,8);assert.equal(f.m5,6);assert.ok(f.opponent>0);assert.equal(f.restB2B,f.season);assert.equal(f.home,f.season);
+ assert.equal(f.m3,8);assert.equal(f.m5,6);assert.ok(f.opponent>0);assert.equal(f.restB2B,f.season);assert.equal(f.venue,f.season);
 });
 
 // Synthetic league: values depend on the opponent; the model should learn it and ablation should credit it.
@@ -33,4 +33,22 @@ test("learns opponent effects, scores only holdout rows with available finals, a
  assert.equal(out.scoredHoldout,holdout.length);
  assert.ok(out.holdoutBrier<0.24,String(out.holdoutBrier));
  assert.ok(out.ablation.opponentDefense.helpsBy>0,JSON.stringify(out.ablation.opponentDefense));
+});
+
+test("venue comes from NFL event ids and a missing venue does not change the mean",()=>{
+ assert.equal(D.venueOf({sport:"NFL",eventId:"2026_13_DAL_SEA",team:"SEA"}),"home");
+ assert.equal(D.venueOf({sport:"NFL",eventId:"2026_13_DAL_SEA",team:"DAL"}),"away");
+ assert.equal(D.venueOf({sport:"NBA",eventId:"0022601210",team:"DEN"}),null);
+ const prior=[10,8,6,4,2].map(value=>({value}));
+ const a=D.features("NFL",prior,{venue:"home"}),b=D.features("NFL",prior,{});
+ assert.equal(a.venue,a.season);assert.equal(b.venue,0);assert.equal(a.season,b.season);
+});
+
+test("a feature populated in training but absent at prediction is neutralized and reported",()=>{
+ const finals=league().map(v=>({...v,venue:Number(v.playerId.slice(1))%2?"home":"away"})),idx=indexHistory(finals),cut=Date.UTC(2026,0,1)+200*86400000;
+ const holdout=finals.filter(v=>Date.parse(v.startAt)>=cut&&v.playerId<"p6").map(v=>({sport:"NBA",market:"points",y:v.value>9.5?1:0,c:{},
+  g:{sport:"NBA",market:"points",playerId:v.playerId,eventId:v.eventId,startAt:v.startAt,asOf:new Date(Date.parse(v.startAt)-3600000).toISOString(),opponent:v.opponent,team:v.team,line:9.5}}));
+ const out=D.applyDistribution(holdout,holdout,finals,idx,{cutMs:cut,sides,opponentFactor});
+ assert.deepEqual(out.neutralizedForCoverageMismatch,["venue"]);assert.equal(out.featureCoverage.venue.holdout,0);
+ assert.equal(out.ablation.homeAway,null);assert.equal(out.scoredHoldout,holdout.length);
 });

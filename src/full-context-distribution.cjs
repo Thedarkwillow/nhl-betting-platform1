@@ -7,10 +7,16 @@
 // before the target game and before the training cut; holdout forecasts use only finals available before their freeze.
 const {canonicalTeam}=require("./team-identity-registry.cjs");
 const dt=Date.parse,finite=Number.isFinite,DAY=86400000;
-const FEATURES=["m3","m5","m10","m20","season","long","opponent","workload","workloadMissing","share","shareMissing","restB2B","restShort","restLong","home","away"];
-const GROUPS={recentForm:["m3","m5","m10"],longRun:["m20","long"],opponentDefense:["opponent"],workload:["workload","workloadMissing"],workloadShare:["share","shareMissing"],rest:["restB2B","restShort","restLong"],homeAway:["home","away"]};
+const FEATURES=["m3","m5","m10","m20","season","long","opponent","workload","workloadMissing","share","shareMissing","restB2B","restShort","restLong","venue"];
+const GROUPS={recentForm:["m3","m5","m10"],longRun:["m20","long"],opponentDefense:["opponent"],workload:["workload","workloadMissing"],workloadShare:["share","shareMissing"],rest:["restB2B","restShort","restLong"],homeAway:["venue"]};
 const MIN_PRIOR=5,MIN_MARKET_TRAIN=400,MAX_MARKET_TRAIN=30000;
 
+// Venue from the event id when the forecast lacks it: NFL ids are season_week_AWAY_HOME.
+function venueOf(r){
+ const m=/^\d{4}_\d{2}_([A-Z]{2,3})_([A-Z]{2,3})$/.exec(String(r?.eventId??""));if(!m||r.sport!=="NFL")return null;
+ const t=canonicalTeam("NFL",r.team),a=canonicalTeam("NFL",m[1]),h=canonicalTeam("NFL",m[2]);
+ return t&&t===h?"home":t&&t===a?"away":null;
+}
 const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 const decayMean=a=>{let w=0,m=0;for(let i=0;i<a.length;i++){const k=2**(-i/8);w+=k;m+=k*a[i];}return w?m/w:null;};
 function restCat(sport,days){if(!finite(days))return null;if(sport==="NFL")return days<6?"short":days>9?"long":"normal";return days<=1.5?"b2b":days>=4?"long":"normal";}
@@ -28,7 +34,8 @@ function features(sport,prior,{opponentFactor=1,teamShare=null,restDays=null,ven
   workload:workload===null?0:workload-season,workloadMissing:workload===null?season:0,
   share:teamShare===null?0:teamShare-season,shareMissing:teamShare===null?season:0,
   restB2B:rc==="b2b"?season:0,restShort:rc==="short"?season:0,restLong:rc==="long"?season:0,
-  home:venue==="home"?season:0,away:venue==="away"?season:0};
+  // Signed venue term: +season at home, -season away, 0 when unknown, so a missing venue never removes the mean.
+  venue:venue==="home"?season:venue==="away"?-season:0};
 }
 
 // Ridge least squares (intercept unpenalized) on selected features.
@@ -116,7 +123,7 @@ function forecastFeatures(r,idx,{opponentFactor,teamSeries,tKey}){
  const t=dt(r.asOf),all=idx.byPlayer.get(JSON.stringify([r.sport,r.market,r.playerId]))??[],seen=new Set([r.eventId]),prior=[];
  for(const v of all){if(seen.has(v.eventId)||!(dt(v.availableAt)<=t)||!(dt(v.startAt)<t))continue;seen.add(v.eventId);prior.push(v);if(prior.length>=82)break;}
  const share=teamShareAt({...r,startAt:r.startAt},prior,teamSeries,tKey,t);
- return features(r.sport,prior,{opponentFactor,teamShare:share,restDays:prior[0]?(dt(r.startAt)-dt(prior[0].startAt))/DAY:null,venue:r.venue??null});
+ return features(r.sport,prior,{opponentFactor,teamShare:share,restDays:prior[0]?(dt(r.startAt)-dt(prior[0].startAt))/DAY:null,venue:r.venue??venueOf(r)});
 }
 // Fit on history before the cut and score holdout forecasts. `rows` carry r.g (the original grade) and r.c.
 function applyDistribution(rows,holdout,finals,idx,{cutMs,sides,opponentFactor}){
@@ -129,20 +136,29 @@ function applyDistribution(rows,holdout,finals,idx,{cutMs,sides,opponentFactor})
  const {rows:tr,teamSeries,tKey}=trainingRows(finals,{cutMs,markets});
  const models=new Map();
  for(const mk of markets){const m=fitMarket(tr.get(mk)??[]);out.markets[mk]=m?{trainRows:m.trainRows,lambda:m.lambda,alpha:Math.round(m.alpha*1e4)/1e4,coefficients:Object.fromEntries(["intercept",...m.names].map((k,i)=>[k,Math.round(m.w[i]*1e4)/1e4]))}:{status:"insufficient_training_rows",trainRows:(tr.get(mk)??[]).length};if(m)models.set(mk,m);}
+ // Features for every holdout forecast first, to check that each feature is populated at prediction time as it was in training.
+ const cand=[];
+ for(const r of holdout){if(!models.has(r.sport+"|"+r.market))continue;
+  const f=forecastFeatures(r.g,idx,{opponentFactor:opponentFactor(idx,r.g).factor,teamSeries,tKey});if(f)cand.push({r,f});}
+ const nz=(arr,k)=>arr.length?arr.filter(x=>x.f[k]!==0&&finite(x.f[k])).length/arr.length:0;
+ const allTrain=[...tr.values()].flat(),mismatch=FEATURES.filter(k=>nz(allTrain,k)>=0.5&&nz(cand,k)<=0.1);
+ out.featureCoverage=Object.fromEntries(FEATURES.map(k=>[k,{training:Math.round(nz(allTrain,k)*1000)/1000,holdout:Math.round(nz(cand,k)*1000)/1000}]));
+ out.neutralizedForCoverageMismatch=mismatch;
+ let active=FEATURES;
+ if(mismatch.length){active=FEATURES.filter(k=>!mismatch.includes(k));models.clear();for(const mk of markets){const m=fitMarket(tr.get(mk)??[],active);if(m)models.set(mk,m);}}
  const scored=[];
- for(const r of holdout){const m=models.get(r.sport+"|"+r.market);if(!m)continue;
-  const f=forecastFeatures(r.g,idx,{opponentFactor:opponentFactor(idx,r.g).factor,teamSeries,tKey});if(!f)continue;
+ for(const {r,f} of cand){const m=models.get(r.sport+"|"+r.market);if(!m)continue;
   const mu=predictMean(m,f),p=sides(mu,mu+m.alpha*mu*mu,r.g.line);if(!finite(p))continue;
   r.c.fullContextDistribution=p;scored.push({r,f});}
  out.scoredHoldout=scored.length;
  const base=scored.length?scored.reduce((s,x)=>s+(x.r.c.fullContextDistribution-x.r.y)**2,0)/scored.length:null;
  out.holdoutBrier=base;
  for(const [g,drop] of Object.entries(GROUPS)){
-  const names=FEATURES.filter(k=>!drop.includes(k)),ms=new Map();for(const mk of markets){const m=fitMarket(tr.get(mk)??[],names);if(m)ms.set(mk,m);}
+  const names=active.filter(k=>!drop.includes(k)),ms=new Map();if(names.length===active.length){out.ablation[g]=null;continue;}for(const mk of markets){const m=fitMarket(tr.get(mk)??[],names);if(m)ms.set(mk,m);}
   let e=0,n=0;for(const {r,f} of scored){const m=ms.get(r.sport+"|"+r.market);if(!m)continue;const mu=predictMean(m,f),p=sides(mu,mu+m.alpha*mu*mu,r.g.line);if(!finite(p))continue;e+=(p-r.y)**2-(r.c.fullContextDistribution-r.y)**2;n++;}
   out.ablation[g]=n?{rows:n,helpsBy:Math.round(e/n*1e5)/1e5}:null;
  }
  out.trainingRows=Object.fromEntries([...tr].map(([k,v])=>[k,v.length]));
  return out;
 }
-module.exports={applyDistribution,FEATURES,GROUPS,features,ridge,trainingRows,fitMarket,predictMean,forecastFeatures,teamShareAt,MIN_MARKET_TRAIN};
+module.exports={venueOf,applyDistribution,FEATURES,GROUPS,features,ridge,trainingRows,fitMarket,predictMean,forecastFeatures,teamShareAt,MIN_MARKET_TRAIN};

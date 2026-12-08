@@ -70,15 +70,22 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  }
  const nbaIds=[...new Set(pending.filter(r=>r.sport==="NBA").map(r=>String(r.eventId)))];
  for(const id of nbaIds){const mk=await a.read(ESPN+"/done/"+id+".json",{missingOk:true});if(!mk)continue;const k=JSON.parse(mk.toString()).key;const b=k&&await a.read(k,{missingOk:true});if(b)espn.set(id,JSON.parse(b.toString()));}
- const out=[],counts={};
+ const out=[],counts={},diag={byCohort:{},eventIdShape:{},nbaNotFound:{}};
  for(const r of pending){const c=classify(r,{nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id))});
   const k=r.sport+":"+(c.status==="void"?"void_"+c.reason:"pending_"+c.reason);counts[k]=(counts[k]??0)+1;
+  // Counts-only diagnostics: cohort date, event-id shape, whether the event has started, NBA name/team match shape.
+  const day=String(r.asOf??"").slice(0,10)||"unknown",started=Date.parse(r.identity?.startAt??r.startAt??"")<=t;
+  const dk=r.sport+":"+day+":"+(c.status==="void"?"void":c.reason)+":"+(started?"started":"not_started_or_unknown");diag.byCohort[dk]=(diag.byCohort[dk]??0)+1;
+  const shape=r.sport+":"+(/^\d{10}$/.test(String(r.eventId))?"10digit":/^\d+$/.test(String(r.eventId))?"numeric":"other");diag.eventIdShape[shape]=(diag.eventIdShape[shape]??0)+1;
+  if(c.reason==="nba_not_in_box_or_absence_list"){const g=espn.get(String(r.eventId)),nk=canon(nameOf(r));
+   const m=g.absences.some(x=>x.nameKey===nk)?"name_in_absences_team_differs":g.players.some(p=>canon(p.name??p.player)===nk)?"name_in_played_id_differs":"name_absent_everywhere";
+   const tm=g.absences.concat(g.players).some(x=>x.team===teamOf(r))?"team_code_matches":"team_code_unmatched";diag.nbaNotFound[m+":"+tm]=(diag.nbaNotFound[m+":"+tm]??0)+1;}
   if(c.status==="void")out.push({...r,outcome:"void",settlement:{rule:"prizepicks_dnp_removed_regardless_of_side",ruleSource:"https://www.prizepicks.com/help-center/injuries-and-dnps",...c.evidence,resolvedAt:new Date(t).toISOString()}});}
  let part=null;
  if(out.length){const d=dayClock(t).date;let n=1;while(await a.read(PART+d+"-"+n+".json",{missingOk:true}))n++;
   const bytes=Buffer.from(JSON.stringify({kind:"restricted_participation_settlement_v1",at:new Date(t).toISOString(),grades:out})+"\n");
   await immutable(a,PART+d+"-"+n+".json",bytes);part={key:d+"-"+n,digest:sha(bytes)};}
- return {kind:"public_participation_resolution_receipt_v1",at:new Date(t).toISOString(),pendingExamined:pending.length,voided:out.length,stillPending:pending.length-out.length,counts,part,
+ return {kind:"public_participation_resolution_receipt_v1",at:new Date(t).toISOString(),pendingExamined:pending.length,voided:out.length,stillPending:pending.length-out.length,counts,diagnostics:diag,part,
   officialRequests:requests,originalForecastsMutated:false,originalAssessmentsMutated:false,paidRequests:0,rawRowsPublished:0};
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"participation_resolution_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});

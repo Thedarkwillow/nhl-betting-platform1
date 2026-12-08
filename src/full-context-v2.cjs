@@ -1,8 +1,8 @@
 "use strict";
 // CHALLENGER v2 of the full-context predictive distribution. Developed separately from the frozen revision
 // (src/full-context-distribution.cjs, frozen as bfc753a139e7ba6e), evaluated on its own prospective reserve.
-// Changes from v1: (1) NBA and NHL home/away from the venueV2 schedule fact (NBA official box URL away-vs-home order,
-// validated against the official schedule; NHL official event homeAway), used identically in training and forecasts;
+// Changes from v1: (1) NBA and NHL home/away from the venueV2 schedule fact (NBA official box-row home flag, URL order as
+// a validated fallback; NHL official event homeAway), used identically in training and forecasts;
 // (2) a shrunk head-to-head term against the same opponent. Everything else is v1 unchanged.
 // Full-context predictive distribution, learned from historical player-games.
 // For each sport and market: expected value = ridge regression over context features expressed in the stat's own

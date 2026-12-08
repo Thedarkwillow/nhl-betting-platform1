@@ -17,3 +17,19 @@ test("reserve demotion and zero identity matches are top-priority actions",()=>{
  a.ok(out.actions.some(x=>x.area==="calibration"&&/228 rows over 2 days/.test(x.text)));
  a.deepEqual(out.features.hurting.map(g=>g.group),["rest"]);a.deepEqual(out.features.helping.map(g=>g.group),["venue"]);
 });
+test("workflow failures, stale live reports and challenger v2 become actions",()=>{
+ const now="2026-12-08T18:00:00Z";
+ const out=c.compose({grades:null,challengers:null,multisport:null,esports:null,
+  challengerV2:{development:{rows:{pairedScored:500},v2VsFrozen:{brierDiff:-0.002,ci95:[-0.004,0.001]}},reserve:{opensFrom:"2026-12-09",status:"awaiting_first_graded_reserve_slate",untouched:true,holdoutSlates:0,rows:{pairedScored:0}}},
+  workflows:[{name:"Collector A",status:"completed",conclusion:"failure",created_at:"2026-12-08T17:00:00Z"},{name:"Collector A",status:"completed",conclusion:"success",created_at:"2026-12-08T10:00:00Z"},
+   {name:"Collector B",status:"completed",conclusion:"failure",created_at:"2026-12-08T09:00:00Z"},{name:"Collector B",status:"completed",conclusion:"success",created_at:"2026-12-08T16:00:00Z"},
+   {name:"Publisher",status:"completed",conclusion:"cancelled",created_at:"2026-12-08T16:00:00Z"}],
+  freshness:{"multisport-board-model-research.json":"2026-12-08T17:00:00Z","paper-grade-performance.json":"2026-12-06T00:00:00Z"}},{generatedAt:now});
+ a.equal(c.validatePublic(out),true);
+ a.deepEqual(out.workflows.failing.map(f=>[f.workflow,f.lastConclusion]),[["Collector A","failure"],["Collector B","success"]]);
+ a.ok(out.actions.some(x=>x.priority===1&&/Collector A.*latest run failed/.test(x.text)));
+ a.ok(out.actions.some(x=>x.priority===3&&/Collector B.*recovered/.test(x.text)));
+ const stale=out.freshness.stale.map(x=>x.file);
+ a.ok(stale.includes("paper-grade-performance.json")&&stale.includes("challenger-v2-evaluation.json"));a.ok(!stale.includes("multisport-board-model-research.json"));
+ a.equal(out.challengerV2.development.brierDiffVsFrozen,-0.002);a.equal(out.challengerV2.reserve.opensFrom,"2026-12-09");
+});

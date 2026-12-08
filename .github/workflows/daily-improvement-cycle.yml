@@ -24,9 +24,10 @@ jobs:
       - run: node --test test/daily-improvement-cycle.test.cjs
   cycle:
     needs: test
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     permissions:
       contents: write
+      actions: read
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -36,7 +37,16 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
+      - name: Last 24 h of workflow runs (names and conclusions only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh api --paginate "repos/${{ github.repository }}/actions/runs?created=>=$since&per_page=100" --jq '[.workflow_runs[]|{name,status,conclusion,created_at}]' | jq -s 'add' > "$RUNNER_TEMP/runs.json"
+          jq length "$RUNNER_TEMP/runs.json"
       - name: Compose read-only improvement report from published aggregates (no secrets, no model changes)
+        env:
+          CYCLE_WORKFLOW_RUNS: ${{ runner.temp }}/runs.json
         run: node scripts/daily-improvement-cycle.cjs data/daily-improvement-cycle.json
       - name: Validate and publish only the approved derived report
         run: node scripts/publish-pickfinder-derived.cjs data/daily-improvement-cycle.json

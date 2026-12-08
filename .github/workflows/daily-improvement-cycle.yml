@@ -1,0 +1,42 @@
+name: Daily improvement cycle
+on:
+  pull_request:
+    paths: ['.github/workflows/daily-improvement-cycle.yml','scripts/daily-improvement-cycle.cjs','test/daily-improvement-cycle.test.cjs']
+  workflow_run:
+    workflows: ['Model challenger chronological evaluation']
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: daily-improvement-cycle-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/daily-improvement-cycle.test.cjs
+  cycle:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Compose read-only improvement report from published aggregates (no secrets, no model changes)
+        run: node scripts/daily-improvement-cycle.cjs data/daily-improvement-cycle.json
+      - name: Validate and publish only the approved derived report
+        run: node scripts/publish-pickfinder-derived.cjs data/daily-improvement-cycle.json

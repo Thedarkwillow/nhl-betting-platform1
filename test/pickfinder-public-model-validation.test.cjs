@@ -215,3 +215,21 @@ t('reviewed NBA history blends only distinct independently known prior half-line
  assert.equal(scores.modelBrier,(1-14/23)**2);
  assert.equal(pairedStats([base]).points.reviewedHistoryFeatureComparison.decided,0);
 });
+
+t('inactive listings without a comment are skipped only when flagged inactive with zero stats; other bad minutes report their shape',()=>{
+ const {parsePage}=require('../scripts/nba-official-web-boxscore.cjs');
+ const game={gameId:'0022601210',gameStatus:3,gameStatusText:'Final'};
+ for(const [side,offset,points] of [['homeTeam',10,12],['awayTeam',20,9]]){
+  const players=Array.from({length:5},(_,i)=>({personId:offset+i,comment:'',statistics:{minutes:'48:00',points,reboundsTotal:1,assists:2,threePointersMade:0,steals:1,blocks:0,turnovers:1}}));
+  game[side]={teamTricode:side==='homeTeam'?'DEN':'SAC',score:5*points,players};
+ }
+ const html=()=>'<script type="application/json" id="__NEXT_DATA__">'+JSON.stringify({props:{pageProps:{game}}})+'</script>';
+ game.homeTeam.players.push({personId:99,comment:'',status:'INACTIVE',notPlayingReason:'INACTIVE_INJURY',statistics:{minutes:'',points:0,reboundsTotal:0,assists:0}});
+ assert.ok(parsePage(html()));
+ // Not flagged inactive: still rejected, with the masked value shape reported.
+ game.homeTeam.players[5]={personId:99,comment:'',status:'ACTIVE',statistics:{minutes:'',points:0}};
+ let why={};assert.equal(parsePage(html(),why),null);assert.equal(why.reason,'minutes_format');assert.deepEqual(why.minutesShape,{value:'',comment:false,status:'ACTIVE',notPlayingReason:null});
+ // Flagged inactive but with stats: rejected.
+ game.homeTeam.players[5]={personId:99,comment:'',status:'INACTIVE',statistics:{minutes:'',points:2}};
+ assert.equal(parsePage(html()),null);
+});

@@ -198,10 +198,11 @@ async function matchProcProbe({client=fetch,pause=ms=>new Promise(r=>setTimeout(
  const template=queries(page).find(x=>JSON.stringify(x.queryKey).includes("fetchMatchesPage"))?.queryKey?.[1]?.input;
  const old=await get("/api/trpc/matches.fetchMatchesPage?input="+encodeURIComponent(JSON.stringify({json:{...template,seasonId:2025,status:"completed",cdlOnly:true}})),"application/json");
  const id=JSON.parse(old.text)?.result?.data?.json?.data?.[0]?.id;out.oldMatchId=id??null;if(!id)return out;
- for(const input of [{id},{matchId:id},{id,slug:"cod"}]){
+ for(const input of [{id},{matchId:id},{matchId:id,slug:"cod"},{id:String(id)},{matchId:String(id)}]){
   const r=await get("/api/trpc/matches.fetchMatchPageMatch?input="+encodeURIComponent(JSON.stringify({json:input})),"application/json");
   let data=null;try{data=JSON.parse(r.text)?.result?.data?.json;}catch{}
-  out.attempts.push({inputKeys:Object.keys(input),status:r.status,bytes:r.text.length,shape:data?shapeOf(data,4):null});if(r.status===200&&data)break;
+  let err=null;try{const j=JSON.parse(r.text);err=String(j?.error?.json?.message??j?.error?.message??"").slice(0,300);}catch{}
+  out.attempts.push({inputKeys:Object.keys(input),status:r.status,bytes:r.text.length,error:err,shape:data?shapeOf(data,4):null});if(r.status===200&&data)break;
  }
  return out;
 }

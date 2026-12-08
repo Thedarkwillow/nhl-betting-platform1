@@ -35,10 +35,16 @@
   const l10=(h?.windows??[]).find(w=>w.limit===10);
   return '<details class="pp-prop" data-tier="'+esc(r.tier)+'"><summary><strong>'+esc(MARKET(r.market))+' '+esc(r.line)+'</strong><span class="pp-sum">'+(l10?l10.higher+'/'+l10.n+' over, last 10':'no history')+'</span><span class="pp-tier pp-tier-'+esc(r.tier)+'">'+esc(r.tier)+'</span></summary>'+
    (h?windowBars(h)+'<p class="pp-minor">'+(seasons?'Seasons '+seasons+' · ':'')+esc(h2h)+(h.streak?.n?' · Streak: '+h.streak.n+' '+esc(h.streak.outcome):'')+'</p><p class="pp-minor">'+wl+'</p>':'<p class="pp-minor">No verified history at this line.</p>')+
-   modelLine(r)+
+   moveLine(r,now)+modelLine(r)+
    '<p class="pp-minor">'+esc(cov)+' · Game '+esc(new Date(r.gameStartAt).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"}))+' · Line seen '+esc(ago(r.observedAt,now))+'</p></details>';
  }
  // The model estimate is shown apart from history and labelled uncalibrated research; never a recommendation.
+ // Line history (standard props): first line seen and the line before the current one.
+ function moveLine(r,now){
+  const m=r.lineMovement;if(!m||!Number.isFinite(m.firstLine)||!Number.isFinite(m.previousLine))return '';
+  const dir=r.line>m.previousLine?'up':r.line<m.previousLine?'down':'';
+  return '<p class="pp-minor pp-move">Line '+(dir?'moved '+dir+' ':'')+esc(m.previousLine)+' → '+esc(r.line)+' (earlier line seen '+esc(ago(m.previousSeenAt,now))+')'+(m.firstLine!==m.previousLine?' · first seen at '+esc(m.firstLine):'')+'</p>';
+ }
  function modelLine(r){
   const sides=r.sides??(["Higher","Lower"].includes(r.side)?{[r.side]:r.rawOutcomeMass}:{});
   const parts=["Higher","Lower"].filter(k=>typeof sides[k]==="number"&&sides[k]>=0&&sides[k]<=1).map(k=>k+' '+(100*sides[k]).toFixed(0)+'%');
@@ -74,5 +80,5 @@
   el.querySelector("#ppSearch").addEventListener("input",e=>{state.query=e.target.value;draw();});
   draw();
  }
- return {index,filterPlayers,profile,shell,listHtml,mount,modelLine};
+ return {index,filterPlayers,profile,shell,listHtml,mount,modelLine,moveLine};
 });

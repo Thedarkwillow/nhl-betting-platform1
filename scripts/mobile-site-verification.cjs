@@ -36,6 +36,12 @@ async function checkViewport(browser,vp,dir){
    r.playerProfileHistoryLabelled=/past results, not probabilities/.test(await pp.innerText());}
   r.playerProfilesHorizontalOverflow=await pp.evaluate(el=>el.scrollWidth>el.clientWidth+1);
  }
+ // Research lineup check: panel present, runs, shows the worst-case headline, no horizontal overflow.
+ r.lineupCheckPresent=await page.locator("#lineupResearchCheck").count()>0;
+ if(r.lineupCheckPresent){await page.evaluate(()=>{document.querySelector("#lineupResearchCheck details").open=true;document.getElementById("lrcRun").click();});
+  r.lineupCheckRan=await page.waitForSelector("#lineupResearchCheck .lrc-ev",{timeout:30000}).then(()=>true).catch(()=>false);
+  r.lineupCheckWorstCase=r.lineupCheckRan&&/worst case/.test(await page.locator("#lineupResearchCheck .lrc-ev").innerText());
+  r.lineupCheckOverflow=await page.locator("#lineupResearchCheck").evaluate(el=>el.scrollWidth>el.clientWidth+1);}
  r.gradePanelShowsExcludingDemons=/Excluding Demons/.test(await page.locator("#paperGradePerformance").innerText().catch(()=>""));
  // Filters respond: the tier selector exists and accepts a change without console errors.
  const tier=page.locator("#tier");r.tierFilterPresent=await tier.count()>0;
@@ -66,6 +72,8 @@ async function main(){
   if(r.playerProfilesPresent&&r.playerProfileProps&&!r.playerProfileCardExpanded)problems.push(r.viewport+": profile prop card does not expand");
   if(r.playerProfilesPresent&&r.playerProfilesHorizontalOverflow)problems.push(r.viewport+": player profiles overflow horizontally");
   if(r.playerProfilesPresent&&r.playerProfilesListed&&!r.playerProfileHistoryLabelled)problems.push(r.viewport+": profile history not labelled as past results");
+  if(r.lineupCheckPresent&&!r.lineupCheckWorstCase)problems.push(r.viewport+": lineup research check did not run");
+  if(r.lineupCheckPresent&&r.lineupCheckOverflow)problems.push(r.viewport+": lineup research check overflows");
   if(!r.tierFilterPresent)problems.push(r.viewport+": tier filter missing");
   if((r.smallTapTargetGroups["a@nav"]??0)>0)problems.push(r.viewport+": navigation links below 24px tall ("+r.smallTapTargetGroups["a@nav"]+")");
  }

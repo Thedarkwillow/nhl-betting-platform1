@@ -1,7 +1,7 @@
 {
   "label": "full-context-v2",
   "opensFrom": "2026-12-09",
-  "frozenRevision": "0b0af3f46b7227a0",
+  "frozenRevision": "137b7706d58d6b6d",
   "frozenAt": "2026-12-08",
   "note": "Challenger v2 is evaluated on its own prospective reserve. Slates before opensFrom, including the development split, are development evidence. Any change to the v2 source files changes the revision and demotes this reserve; the frozen revision bfc753a139e7ba6e and its reserve from 2026-12-08 are untouched."
 }

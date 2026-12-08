@@ -57,7 +57,7 @@ function evaluateV2(grades,finals,{generatedAt,reserve,holdoutShare=0.4}){
  const slates=[...new Set(rows.map(r=>r.slate))].sort();
  const devCut=slates[Math.max(1,Math.floor(slates.length*(1-holdoutShare)))]??null;
  const out={kind:KIND,generatedAt,researchOnly:true,modelApproved:false,promotionEligible:false,paidRequests:0,
-  frozenRevision:"bfc753a139e7ba6e",challenger:{label:"full-context-v2",revision:reserve?.currentRevision??null,changes:["NBA and NHL home/away (venueV2 schedule fact) in training and forecasts","shrunk head-to-head term"]},
+  frozenRevision:"bfc753a139e7ba6e",challenger:{label:"full-context-v2",revision:reserve?.currentRevision??null,changes:["NBA and NHL home/away (venueV2 schedule fact) in training and forecasts","NHL defense versus position (explicit groups)"],removedAfterDevelopment:[{feature:"head-to-head",reason:"development ablation helpsBy -0.00033 (run 48137027961)",at:"2026-12-08"}]},
   rule:"Development results come from slates already inspected and are not a test. Only the prospective reserve, scored by the v2 source frozen when it opened, can support a claim, after 10 slates and 300 rows.",
   development:devCut?{...split(rows,idx,finals,devCut),label:"development evidence (rolling cut already inspected)"}:null,reserve:null};
  if(reserve&&/^\d{4}-\d{2}-\d{2}$/.test(reserve.opensFrom??"")){

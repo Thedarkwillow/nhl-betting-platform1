@@ -3,8 +3,9 @@
 // (src/full-context-distribution.cjs, frozen as bfc753a139e7ba6e), evaluated on its own prospective reserve.
 // Changes from v1: (1) NBA and NHL home/away from the venueV2 schedule fact (NBA official box-row home flag, URL order as
 // a validated fallback; NHL official event homeAway), used identically in training and forecasts;
-// (2) a shrunk head-to-head term against the same opponent; (3) defense versus position (NHL explicit
-// position groups; neutral when unknown). Everything else is v1 unchanged.
+// (2) defense versus position (NHL explicit position groups; neutral when unknown). A head-to-head term was
+// removed on 2026-12-08 after the development split (already inspected, run 48137027961) showed it hurt Brier by
+// 0.00033; the h2h value is still computed for diagnostics but is not a model feature. Everything else is v1 unchanged.
 // Full-context predictive distribution, learned from historical player-games.
 // For each sport and market: expected value = ridge regression over context features expressed in the stat's own
 // units (recent windows, season and long-run means, opponent allowance, workload rate x load, team share x volume,
@@ -13,8 +14,8 @@
 // before the target game and before the training cut; holdout forecasts use only finals available before their freeze.
 const {canonicalTeam}=require("./team-identity-registry.cjs");
 const dt=Date.parse,finite=Number.isFinite,DAY=86400000;
-const FEATURES=["m3","m5","m10","m20","season","long","opponent","workload","workloadMissing","share","shareMissing","restB2B","restShort","restLong","venue","h2h","dvp"];
-const GROUPS={recentForm:["m3","m5","m10"],longRun:["m20","long"],opponentDefense:["opponent"],workload:["workload","workloadMissing"],workloadShare:["share","shareMissing"],rest:["restB2B","restShort","restLong"],homeAway:["venue"],headToHead:["h2h"],defenseVsPosition:["dvp"]};
+const FEATURES=["m3","m5","m10","m20","season","long","opponent","workload","workloadMissing","share","shareMissing","restB2B","restShort","restLong","venue","dvp"];
+const GROUPS={recentForm:["m3","m5","m10"],longRun:["m20","long"],opponentDefense:["opponent"],workload:["workload","workloadMissing"],workloadShare:["share","shareMissing"],rest:["restB2B","restShort","restLong"],homeAway:["venue"],defenseVsPosition:["dvp"]};
 const MIN_PRIOR=5,MIN_MARKET_TRAIN=400,MAX_MARKET_TRAIN=30000;
 
 // Venue from the event id when the forecast lacks it: NFL ids are season_week_AWAY_HOME.

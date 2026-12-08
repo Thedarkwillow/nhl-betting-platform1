@@ -170,12 +170,19 @@ function applyDistribution(rows,holdout,finals,idx,{cutMs,sides,opponentFactor,c
  // Leakage-free calibration: a second model trained before the first forecast day scores the training-period
  // forecasts; the fitted map is applied to holdout probabilities. Raw probabilities are kept alongside.
  out.calibration={status:"not_fitted"};
- if(finite(calibrationCutMs)&&calibrationRows.length>=50){
+ // Calibration needs at least 300 forecasts over 3 Pacific days; a slope below 0.2 means the calibration sample found
+ // no usable signal and would collapse the model to a constant, so it is reported and not applied.
+ const calSlates=new Set(calibrationRows.map(r=>r.slate)).size;
+ for(const x of scored)x.r.c.fullContextDistributionRaw=x.r.c.fullContextDistribution;
+ if(!finite(calibrationCutMs)||calibrationRows.length<300||calSlates<3)out.calibration={status:"insufficient_calibration_rows",rows:calibrationRows.length,slates:calSlates,needs:"300 rows over 3 days"};
+ else{
   const pairs=fitAndScore(calibrationRows,finals,idx,{cutMs:calibrationCutMs,sides,opponentFactor,markets:[...new Set(calibrationRows.map(r=>r.sport+"|"+r.market))],names:active}).map(x=>({p:x.p,y:x.r.y}));
-  if(pairs.length>=50){const cal=fitCalibration(pairs);out.calibration={status:"fitted",rows:cal.rows,a:cal.a,b:cal.b,calibrationBrier:Math.round(cal.brier*1e4)/1e4,trainedBefore:new Date(calibrationCutMs).toISOString()};
-   for(const x of scored){x.r.c.fullContextDistributionRaw=x.r.c.fullContextDistribution;x.r.c.fullContextDistribution=cal.apply(x.r.c.fullContextDistribution);}
+  const cal=pairs.length>=300?fitCalibration(pairs):null;
+  if(!cal)out.calibration={status:"insufficient_calibration_rows",rows:pairs.length,slates:calSlates};
+  else if(cal.b<0.2)out.calibration={status:"no_signal_in_calibration_sample",rows:cal.rows,a:cal.a,b:cal.b};
+  else{out.calibration={status:"fitted",rows:cal.rows,slates:calSlates,a:cal.a,b:cal.b,calibrationBrier:Math.round(cal.brier*1e4)/1e4,trainedBefore:new Date(calibrationCutMs).toISOString()};
+   for(const x of scored)x.r.c.fullContextDistribution=cal.apply(x.r.c.fullContextDistributionRaw);
    out.calibrationApply=cal.apply;}
-  else out.calibration={status:"insufficient_calibration_rows",rows:pairs.length};
  }
  out.scoredHoldout=scored.length;
  const base=scored.length?scored.reduce((s,x)=>s+(x.r.c.fullContextDistribution-x.r.y)**2,0)/scored.length:null;

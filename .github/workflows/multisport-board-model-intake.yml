@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/model-parity-context.test.cjs test/archived-all-tier-context.test.cjs test/current-prop-research.test.cjs test/multisport-board-model-intake.test.cjs test/independent-nhl-ranking-intake.test.cjs test/publish-pickfinder-derived.test.cjs test/esports-paper-input-bridge.test.cjs test/odds-dfs-prospective-ledger.test.cjs
+      - run: node --test test/underdog-restricted-alerts.test.cjs test/model-parity-context.test.cjs test/archived-all-tier-context.test.cjs test/current-prop-research.test.cjs test/multisport-board-model-intake.test.cjs test/independent-nhl-ranking-intake.test.cjs test/publish-pickfinder-derived.test.cjs test/esports-paper-input-bridge.test.cjs test/odds-dfs-prospective-ledger.test.cjs
   report:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -51,6 +51,21 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           INTAKE_ODDS_RUN: ${{ github.event.workflow_run.name == 'Odds API DFS board recovery' && github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.id || '' }}
           INTAKE_MANUAL_RUN: ${{ (github.event.workflow_run.name == 'Manual multisport archive capture' || github.event.workflow_run.name == 'Late morning board recovery and capture alerts') && github.event.workflow_run.id || '' }}
+          UNDERDOG_RESTRICTED_ROWS: ${{ runner.temp }}/underdog-restricted-rows.json
         run: node scripts/multisport-board-model-intake.cjs data/multisport-board-model-research.json
+      - name: Private Discord delivery of Underdog model rows (restricted; nothing published)
+        continue-on-error: true
+        env:
+          UNDERDOG_RESTRICTED_ROWS: ${{ runner.temp }}/underdog-restricted-rows.json
+          PROJECT_DISCORD_ALERTS_ENABLED: ${{ vars.PROJECT_DISCORD_ALERTS_ENABLED }}
+          PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}
+          PROJECT_DISCORD_CHANNEL_ID: ${{ vars.PROJECT_DISCORD_CHANNEL_ID }}
+          PROJECT_DISCORD_WEBHOOK_URL: ${{ secrets.PROJECT_DISCORD_WEBHOOK_URL }}
+          PROJECT_DISCORD_FILTERS: ${{ vars.PROJECT_DISCORD_FILTERS }}
+          PROJECT_DISCORD_BATCH_CONFIG: ${{ vars.PROJECT_DISCORD_BATCH_CONFIG }}
+          PROJECT_DISCORD_PLATFORM_ROUTES: ${{ secrets.PROJECT_DISCORD_PLATFORM_ROUTES }}
+          PROJECT_DISCORD_PLATFORM_ROUTING_ENABLED: ${{ vars.PROJECT_DISCORD_PLATFORM_ROUTING_ENABLED }}
+          PROJECT_DISCORD_GENERAL_ENABLED: '0'
+        run: node scripts/send-underdog-restricted-alerts.cjs
       - name: Validate and publish only approved derived report
         run: node scripts/publish-pickfinder-derived.cjs data/multisport-board-model-research.json

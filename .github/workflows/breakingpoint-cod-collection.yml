@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: collect, history, probe or procedures
+        description: collect, history, probe, procedures, cs2-probe or cs2-inspect
         default: collect
 permissions:
   contents: read
@@ -51,6 +51,7 @@ jobs:
           if [ "$MODE" = procedures ]; then node scripts/collect-breakingpoint-cod.cjs --procedures; exit 0; fi
           if [ "$MODE" = match-proc ]; then node scripts/collect-breakingpoint-cod.cjs --match-proc; exit 0; fi
           if [ "$MODE" = cs2-probe ]; then node scripts/collect-breakingpoint-cod.cjs --cs2-probe; exit 0; fi
+          if [ "$MODE" = cs2-inspect ]; then node scripts/collect-breakingpoint-cod.cjs --cs2-inspect; exit 0; fi
           node scripts/collect-breakingpoint-cod.cjs
           # History uses matches.fetchMatchPageMatch (own per-map results; probe run verified on a 2025 match).
           node scripts/collect-breakingpoint-cod.cjs --history || echo 'history incomplete'

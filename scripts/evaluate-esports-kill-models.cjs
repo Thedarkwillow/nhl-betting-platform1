@@ -21,10 +21,11 @@ async function docsFor(a,ids,doneKey,report){
  });
  return docs;
 }
-async function codDocs(a,{maxSeason=150}={}){
+// BreakingPoint COD season ids are years (e.g. 2025 BO6, 2026 BO7, 2027 MW4).
+async function codDocs(a,{seasons=Array.from({length:16},(_,i)=>2015+i)}={}){
  const report={seasonsWithManifest:0,matchIds:0,documents:0,notArchived:0,badMarkers:0,missingDocuments:0,badDocuments:0};
  const ids=new Set();
- await pool(Array.from({length:maxSeason},(_,i)=>i+1),12,async s=>{
+ await pool(seasons,8,async s=>{
   for(const v of ["-cdl","-all"]){const m=await a.read(BASE+"/history/season-"+s+v+"-manifest-v2.json",{missingOk:true});
    if(m){report.seasonsWithManifest++;for(const id of JSON.parse(m.toString()).matchIds??[])if(Number.isSafeInteger(id))ids.add(id);}}
  });

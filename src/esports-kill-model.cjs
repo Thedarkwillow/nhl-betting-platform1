@@ -76,7 +76,7 @@ function predictPlayer(state,sport,key,oppId,modes){
  if(!finite(avgUnits))return {status:"no_round_history"};
  let mu=0,base=0;
  for(const mode of modes){
-  const lg=state.league.get(mode),L=lg&&lg.u>0?lg.k/lg.u:null;if(L===null)return {status:"no_league_rate"};
+  const lg=state.league.get(mode),L=lg&&lg.u>0&&lg.k>0?lg.k/lg.u:null;if(L===null)return {status:"no_league_rate"};
   const own=ewRate(hist.filter(h=>h.mode===mode),cfg.halfLife);
   const rate=(own.num+cfg.playerPrior*L)/(own.den+cfg.playerPrior);
   const o=state.opp.get(oppId+"|"+mode)??{k:0,u:0};
@@ -130,7 +130,7 @@ function backtest(matches,sport,{warmupShare=0.3,seed=7,keepPredictions=false}={
      if(x.status!=="predicted"){skipped.noLeagueRate++;continue;}
      const row={matchId:mt.matchId,y:p.y,line:Math.floor(x.recent)+0.5};
      for(const [name,m] of [["model",x.mu],["recentAverage",x.recent],["leagueAverage",x.league]]){
-      const a=alphas[name].get();preds[name].push({...row,mu:m,alpha:a});alphas[name].add(p.y,m);
+      const mm=Math.max(0.05,m);const a=alphas[name].get();preds[name].push({...row,mu:mm,alpha:a});alphas[name].add(p.y,mm);
      }
     }
    }
@@ -163,7 +163,7 @@ function lolBacktest(rows,{warmupShare=0.3,seed=7,keepPredictions=false}={}){
    for(const r of day){const h=hist.get(r.player)??[];if(h.length<MIN_PRIOR_MAPS){skipped.insufficientHistory++;continue;}
     const own=ewRate(h.map(k=>({kills:k,units:1})),LOL.halfLife),mu=(own.num+LOL.playerPrior*L)/(own.den+LOL.playerPrior);
     const last=h.slice(-10),recent=last.reduce((s,x)=>s+x,0)/last.length;const row={matchId:d,y:r.kills,line:Math.floor(recent)+0.5};
-    for(const [name,m] of [["model",mu],["recentAverage",recent],["leagueAverage",L]]){const a=alphas[name].get();preds[name].push({...row,mu:m,alpha:a});alphas[name].add(r.kills,m);}}}
+    for(const [name,m] of [["model",mu],["recentAverage",recent],["leagueAverage",L]]){const mm=Math.max(0.05,m);const a=alphas[name].get();preds[name].push({...row,mu:mm,alpha:a});alphas[name].add(r.kills,mm);}}}
   for(const r of day){(hist.get(r.player)??hist.set(r.player,[]).get(r.player)).push(r.kills);lk+=r.kills;ln++;}
   i=j;
  }

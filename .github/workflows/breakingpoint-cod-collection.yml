@@ -52,4 +52,5 @@ jobs:
           if [ "$MODE" = cs2-probe ]; then node scripts/collect-breakingpoint-cod.cjs --cs2-probe; exit 0; fi
           node scripts/collect-breakingpoint-cod.cjs
           # History uses matches.fetchMatchPageMatch (own per-map results; probe run verified on a 2025 match).
-          node scripts/collect-breakingpoint-cod.cjs --history
+          node scripts/collect-breakingpoint-cod.cjs --history || echo 'history incomplete'
+          node scripts/collect-breakingpoint-cod.cjs --cs2

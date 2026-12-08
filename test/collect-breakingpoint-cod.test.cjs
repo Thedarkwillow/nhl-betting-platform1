@@ -73,3 +73,15 @@ test("match games keep the match's own per-map player statistics and reject dupl
  const x=matchGames(m);assert.equal(x.players.length,1);assert.deepEqual(x.players[0].objective,{plant_count:2});assert.equal(x.games[0].gameNum,2);
  m.games[0].player_stats.push({player_id:5,team_id:1,kills:1,deaths:1});assert.throws(()=>matchGames(m),/duplicate_player_game/);
 });
+
+test("CS2 rows without numeric player ids use the tag within the team, flagged; runs are incremental",async()=>{
+ const {cs2,matchGames}=require("../scripts/collect-breakingpoint-cod.cjs");
+ const m={id:9,team_1_id:1,team_2_id:2,games:[{game_num:1,mode_id:4,map_id:3,player_stats:[{player_id:null,player_tag:"s1mple",team_id:1,kills:22,deaths:15,first_blood_count:3},{player_id:null,player_tag:"",team_id:1,kills:5,deaths:5}]}]};
+ const g=matchGames(m,"cs2");assert.equal(g.players.length,1);assert.equal(g.players[0].identity,"tag_within_team");assert.equal(g.players[0].firstBloods,3);
+ assert.equal(matchGames(m,"cod").players.length,0);
+ const store=new Map(),a={putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);},read:async k=>store.get(k)??null};
+ const res=(st,body)=>({status:st,arrayBuffer:async()=>Buffer.from(body)});let calls=0;
+ const client=async u=>{calls++;if(u.includes("fetchCompletedMatches"))return res(200,JSON.stringify({result:{data:{json:[{id:9}]}}}));return res(200,JSON.stringify({result:{data:{json:m}}}));};
+ const r1=await cs2(a,{client,pause:async()=>{}});assert.equal(r1.matchesArchived,1);assert.equal(r1.playerGames,1);
+ calls=0;const r2=await cs2(a,{client,pause:async()=>{}});assert.equal(r2.matchesAlreadyDone,1);assert.equal(calls,1);
+});

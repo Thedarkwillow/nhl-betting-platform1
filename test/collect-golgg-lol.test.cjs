@@ -39,3 +39,12 @@ test("historical backfill lists each season once and never refetches a finished 
  calls.length=0;const r2=await historical(a,opts);
  assert.equal(calls.length,0);assert.equal(r2.playersAlreadyDone,2);
 });
+
+test("full-stats page maps stat rows to ten linked player columns",()=>{
+ const {fullStats}=require("../scripts/collect-golgg-lol.cjs");
+ const players=Array.from({length:10},(_,i)=>'<td><a href="../players/player-stats/'+(100+i)+'/season-S16/">P'+i+'</a></td>').join("");
+ const row=(label,vals)=>'<tr><td>'+label+'</td>'+vals.map(v=>'<td>'+v+'</td>').join("")+'</tr>';
+ const html='<table><tr><td>Player</td>'+players+'</tr>'+row("Role",Array(10).fill("MID"))+row("Kills",[1,2,3,4,5,6,7,8,9,10])+row("Deaths",Array(10).fill(2))+row("Assists",Array(10).fill(3))+row("Golds",Array(10).fill(12000))+row("KP%",Array(10).fill("55.5%"))+'</table>';
+ const p=fullStats(html,80283);assert.equal(p.length,10);assert.deepEqual([p[0].playerId,p[0].kills,p[0].gold,p[0].killParticipation,p[0].side,p[9].side],[100,1,12000,55.5,"blue","red"]);
+ assert.throws(()=>fullStats(html.replace(/Kills/,"Kilos"),1),/fullstats_table_missing|kda_missing/);
+});

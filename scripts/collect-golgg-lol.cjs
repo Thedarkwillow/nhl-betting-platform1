@@ -44,7 +44,7 @@ function matchRows(html){
  return {rows:out,rejected:bad};
 }
 
-async function collect({players=[],seedTop=10,client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxPages=16}={}){
+async function collect({season=SEASON,players=[],seedTop=10,client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxPages=16}={}){
  const report={kind:"golgg_lol_collection_v1",source:ORIGIN,permission:"owner-reported full permission 2026-12-07",season:SEASON,requests:0,stopped:null,players:[],rows:0,failures:{}};
  const get=async path=>{
   if(report.requests>=maxPages||report.stopped)return null;
@@ -73,17 +73,60 @@ async function collect({players=[],seedTop=10,client=fetch,pause=ms=>new Promise
  }
  return {report,docs};
 }
+// Historical backfill with checkpoints: one immutable player manifest per season, one immutable marker per
+// season and player. Finished partitions are never downloaded again.
+const HISTORY_SEASONS=["S16","S15","S14","S13","S12","S11"];
+async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=40,seasons=HISTORY_SEASONS}={}){
+ const report={kind:"golgg_lol_history_v1",source:ORIGIN,requests:0,stopped:null,seasons:[],playersArchived:0,playersAlreadyDone:0,rows:0,failures:{}};
+ const fail=k=>report.failures[k]=(report.failures[k]??0)+1;
+ const get=async path=>{
+  if(report.requests>=maxRequests||report.stopped)return null;
+  if(report.requests)await pause(5000);report.requests++;
+  const r=await client(ORIGIN+path,{headers:{"User-Agent":UA,Accept:"text/html"},signal:AbortSignal.timeout(45000)});
+  const b=Buffer.from(await r.arrayBuffer());
+  if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}
+  if(r.status!==200){fail("http_"+r.status);return null;}
+  return {path,observedAt:now().toISOString(),digest:sha(b),html:b.toString("utf8")};
+ };
+ for(const season of seasons){
+  if(report.stopped||report.requests>=maxRequests)break;
+  const mkey=BASE+"/history/"+season+"-players.json";let players;
+  const m=await a.read(mkey,{missingOk:true});
+  if(m)players=JSON.parse(m.toString()).players;
+  else{const pg=await get("/players/list/season-"+season+"/split-ALL/tournament-ALL/");if(!pg)break;
+   try{players=[...playerIndex(pg.html).values()].sort((x,y)=>(y.games??0)-(x.games??0)).map(x=>({playerId:x.playerId,name:x.name,games:x.games}));}catch{fail("player_table_missing");continue;}
+   await immutable(a,mkey,Buffer.from(JSON.stringify({kind:"golgg_lol_season_players_v1",season,listedAt:now().toISOString(),sourceDigest:pg.digest,players})+"\n"));}
+  const s={season,players:players.length,archived:0,alreadyDone:0};report.seasons.push(s);
+  for(const p of players){
+   if(report.stopped||report.requests>=maxRequests)break;
+   const done=BASE+"/history/done/"+season+"/"+p.playerId+".json";
+   if(await a.read(done,{missingOk:true})){s.alreadyDone++;report.playersAlreadyDone++;continue;}
+   const pg=await get("/players/player-matchlist/"+p.playerId+"/season-"+season+"/split-ALL/tournament-ALL/");if(!pg)continue;
+   try{const {rows,rejected}=matchRows(pg.html);
+    const [key]=await archive(a,[{kind:"golgg_lol_player_matchlist_v1",source:ORIGIN,sourceUrl:ORIGIN+pg.path,observedAt:pg.observedAt,responseSha256:pg.digest,playerId:p.playerId,player:p.name,season,rows,rejected}]);
+    await immutable(a,done,Buffer.from(JSON.stringify({season,playerId:p.playerId,key,rows:rows.length})+"\n"));
+    s.archived++;report.playersArchived++;report.rows+=rows.length;
+   }catch(e){
+    // A player with no games that season has no match table; mark done so it is not refetched.
+    if(e.message==="matchlist_table_missing"){await immutable(a,done,Buffer.from(JSON.stringify({season,playerId:p.playerId,key:null,rows:0})+"\n"));s.archived++;}
+    else fail(/^[a-z_]+$/.test(e.message)?e.message:"page_parse");}
+  }
+ }
+ return report;
+}
+
 async function archive(a,docs){
  const keys=[];
  for(const d of docs){const bytes=Buffer.from(JSON.stringify(d)+"\n"),digest=sha(bytes);
   const key=BASE+"/"+d.observedAt.slice(0,10)+"/"+d.playerId+"-"+digest.slice(0,16)+".json";await immutable(a,key,bytes);keys.push(key);}
  return keys;
 }
-if(require.main===module)(async()=>{
+if(require.main===module&&process.argv.includes("--history")){historical(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped)process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"history_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});}
+else if(require.main===module)(async()=>{
  const players=(process.env.GOLGG_PLAYERS||"").split(",").map(s=>s.trim()).filter(Boolean);
  const {report,docs}=await collect({players});
  if(docs.length)report.archived=(await archive(archiveFrom(process.env),docs)).length;
  console.log(JSON.stringify(report));
  if(report.stopped||!report.rows)process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"golgg_collection_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});
-module.exports={collect,archive,playerIndex,matchRows,norm};
+module.exports={collect,archive,playerIndex,matchRows,norm,historical};

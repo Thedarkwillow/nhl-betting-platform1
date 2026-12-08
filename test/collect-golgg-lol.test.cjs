@@ -27,3 +27,15 @@ test("collect paces requests, reports unmatched names and seeds by games when no
  const b=await collect({seedTop:1,client,pause:async()=>{}});
  assert.equal(b.docs[0].playerId,11);
 });
+
+test("historical backfill lists each season once and never refetches a finished player",async()=>{
+ const {historical}=require("../scripts/collect-golgg-lol.cjs");
+ const store=new Map(),a={putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);},read:async k=>store.get(k)??null};
+ const calls=[];const res=(s,h)=>({status:s,arrayBuffer:async()=>Buffer.from(h)});
+ const client=async u=>{calls.push(new URL(u).pathname);return res(200,u.includes("/players/list/")?listHtml:mlHtml);};
+ const opts={client,pause:async()=>{},seasons:["S16"]};
+ const r1=await historical(a,opts);
+ assert.equal(r1.playersArchived,2);assert.equal(calls.length,3);
+ calls.length=0;const r2=await historical(a,opts);
+ assert.equal(calls.length,0);assert.equal(r2.playersAlreadyDone,2);
+});

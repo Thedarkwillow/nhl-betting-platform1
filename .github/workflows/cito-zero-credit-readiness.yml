@@ -40,6 +40,7 @@ jobs:
           node-version: '22'
       - name: Verify key and preview documented free schemas
         env:
+          CITO_API: ${{ secrets.CITO_API }}
           CITO_API_KEY: ${{ secrets.CITO_API_KEY }}
           CITO_KEY: ${{ secrets.CITO_KEY }}
           CITO: ${{ secrets.CITO }}

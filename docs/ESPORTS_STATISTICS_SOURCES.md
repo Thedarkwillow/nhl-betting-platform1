@@ -31,15 +31,15 @@ Each source was checked individually. "Verified" means the provider's own terms 
 | vlr.gg | Valorant | Website only | Terms do not permit automated collection (recorded 2026-12-06) | Not collected. |
 | GRID (grid.gg) Open Access | CS2, Valorant, LoL, Dota 2 | Authorized API key, no-charge confirmed | Open Access returned 0 CS2 series; Valorant/LoL data beyond open tier needs application or payment | Keep open-tier collection; no paid upgrade. |
 | OpenDota | Dota 2 | Public API (no key needed; free tier 50,000 calls/month, 60/min per OpenDota's 2018 API notice) | Free tier for community developers; Premium tier requires payment | In use (live bindings). Stay within free tier. |
-| STRATZ | Dota 2 | GraphQL API with a free token | Free token confirmed by third-party listings; STRATZ's own API terms could not be fetched from this session | Not collected until the owner creates a free token and the terms are read from stratz.com. OpenDota covers the same per-map stats. |
+| STRATZ | Dota 2 | GraphQL API with a free token | Free token confirmed by third-party listings; STRATZ's own API terms could not be fetched from this session | Deferred by owner on Dec 7; do not request a token or collect. OpenDota remains primary. |
 | gol.gg | LoL | Website | Owner-reported full permission (2026-12-07 17:29 PT) | Permitted: collection, research and publication. |
 | Oracle's Elixir | LoL (and Valorant) | Downloadable CSV files | Widely used downloadable dataset; licence page could not be fetched from this session | Not collected until the download terms are read on oracleselixir.com. |
 | BreakingPoint (breakingpoint.gg) | COD | Website | Owner-reported full permission (2026-12-07 17:29 PT) | Permitted: collection, research and publication. |
-| Cito API (citoapi.com) | COD (CDL), CS2, LoL, Dota 2, Valorant | REST API key | Verified terms (citoapi.web.app/terms): analytics, research and tools for individual bettors and DFS permitted; sportsbook/bookmaker use prohibited; no redistribution as a feed; free tier 500 requests/month, 10/minute, 30 days of history, no card. Cito describes itself as an independent aggregator of publicly accessible sources, not a rights-cleared feed. | Eligible for internal research on the free tier only, after the owner creates a free key. Derived results only; no raw redistribution; provenance flagged as aggregator. |
+| Cito API (citoapi.com) | COD (CDL), CS2, LoL, Dota 2, Valorant | REST API key | Verified terms (citoapi.web.app/terms): analytics, research and tools for individual bettors and DFS permitted; sportsbook/bookmaker use prohibited; no redistribution as a feed; free tier 500 requests/month, 10/minute, 30 days of history, no card. Cito describes itself as an independent aggregator of publicly accessible sources, not a rights-cleared feed. | Eligible for internal research within verified free limits; owner reports existing GitHub secret CITO_API; zero-credit entitlement check pending. Derived results only; no raw redistribution; provenance flagged as aggregator. |
 
 **Cito provider identity:** Cito API, citoapi.com (docs and terms hosted at citoapi.web.app), governing law Illinois, contact legal@citoapi.com. No separate legal entity is named.
 
-**Owner actions needed (no purchases):** create a free Cito key and a free STRATZ token if wanted, as repository secrets; confirm whether to request written data permission from bo3.gg, gol.gg and BreakingPoint.
+**Owner actions needed (no purchases):** No new Cito key or STRATZ token requested. Verify the existing Cito secret via zero-credit readiness; STRATZ is deferred. Preserve the separately recorded source permissions and restrictions.
 
 ### DataSportsAPI HTTP 402 (December 7, 2026 Pacific)
 

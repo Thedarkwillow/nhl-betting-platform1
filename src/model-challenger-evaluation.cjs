@@ -218,7 +218,7 @@ function fitShrink(rows,model){
  }
  return best;
 }
-function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300,minHoldoutSlates=10}={}){
+function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300,minHoldoutSlates=10,cutSlate=null,reserve=null}={}){
  const kept=new Map();
  for(const r of grades){
   if(!r||!["higher","lower"].includes(r.outcome)||typeof r.asOf!=="string"||!(dt(r.asOf)<dt(r.startAt))||!finite(r.line)||r.tier!=="standard")continue;
@@ -228,7 +228,8 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
  const rows=[...kept.values()].map(r=>({sport:r.sport,market:r.market,platform:r.platform,slate:slateOf(r.asOf),t:dt(r.asOf),y:r.outcome==="higher"?1:0,
   g:r,c:{...challengers(r,idx),...Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,normHigher(r[k]?.probability)]).filter(([,v])=>finite(v))),alwaysHigher:0.75,alwaysLower:0.25}})).filter(r=>finite(r.c.champion)).sort((a,b)=>a.t-b.t);
  const slates=[...new Set(rows.map(r=>r.slate))].sort();
- const cut=slates[Math.max(1,Math.floor(slates.length*(1-holdoutShare)))]??null;
+ // A fixed cut (prospective reserve) overrides the rolling share; the rolling holdout has been inspected and is development evidence.
+ const cut=cutSlate??slates[Math.max(1,Math.floor(slates.length*(1-holdoutShare)))]??null;
  const train=rows.filter(r=>cut!==null&&r.slate<cut),holdout=rows.filter(r=>cut!==null&&r.slate>=cut);
  // Hyperparameters fitted per sport on training slates only.
  const fitted={};
@@ -301,9 +302,10 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
  const gate=(set,m)=>{const b=pairedBootstrap(set,m);return !!b&&b.slates>=minHoldoutSlates&&set.length>=minHoldoutRows&&b.ci95[1]<0;};
  const holdoutBySport=Object.fromEntries([...groups(holdout,r=>r.sport)].map(([k,s])=>[k,{rows:s.length,models:report(s,{bootstrap:true}),
   supportedOverChampion:MODELS.filter(m=>!["champion","alwaysHigher","alwaysLower"].includes(m)&&gate(s,m))}]));
- return {kind:KIND,generatedAt,paidRequests:0,modelApproved:false,originalPlatformVerified:false,promotionEligible:false,researchOnly:true,
+ const reserveReport=reserve&&!cutSlate?prospectiveReserve(grades,finals,{generatedAt,minHoldoutRows,minHoldoutSlates,reserve}):undefined;
+ return {kind:KIND,generatedAt,paidRequests:0,prospectiveReserve:reserveReport,modelApproved:false,originalPlatformVerified:false,promotionEligible:false,researchOnly:true,
   method:{leakage:"each challenger uses only official finals whose availability clock precedes the forecast freeze clock and never the forecast's own event",
-   split:"slates (Pacific freeze dates) before the cut fit shrinkage; slates on or after the cut are an untouched holdout",halfLifeGames:HALF_LIFE,
+   split:cutSlate?"fixed prospective cut: slates before it fit everything; slates on or after it were unseen when the model revision was frozen":"rolling cut: slates before it fit shrinkage; this holdout has been inspected during development, so it is development evidence, not an untouched test",halfLifeGames:HALF_LIFE,
    distribution:"negative binomial (Poisson when not overdispersed) for means up to 15, normal with continuity correction above",
    matchup:"opponent allowance over prior 120 days, shrunk with 40 pseudo-rows, bounded 0.67 to 1.5",
    workload:"weighted per-unit rate times the last-5 workload average (targets, carries, attempts, minutes or ice time)",
@@ -323,6 +325,21 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
    acc.unresolvedCodes=codes;return acc;})(),
   coverage:{withDistribution:rows.filter(r=>finite(r.c.distribution)).length,withWorkload:rows.filter(r=>finite(r.c.workloadAdjusted)).length,
    withOpponentHistory:rows.filter(r=>r.c.opponentRows>0).length,withWorkloadShare:rows.filter(r=>finite(r.c.workloadShare)).length,withSpecialTeams:rows.filter(r=>finite(r.c.specialTeamsExposure)).length,withRest:Object.fromEntries(["back_to_back","rested","short_week","normal","long_rest"].map(c=>[c,rows.filter(r=>r.c.restCategory===c).length])),withSnapShareFTN:rows.filter(r=>finite(r.c.snapShareFTN)).length,withSnapPriorSeasonOnly:rows.filter(r=>finite(r.c.snapShareFTN)&&r.c.snapPriorSeasonOnly===true).length,frozenShadows:Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,rows.filter(r=>finite(r.c[k])).length])),opponentMatchedCanonical:rows.filter(r=>r.c.opponentJoin.canonical==="matched").length,opponentMatchedRaw:rows.filter(r=>r.c.opponentJoin.raw==="matched").length}};
+}
+// Prospective reserve: slates on or after reserve.opensFrom were never inspected and are scored only by the model revision
+// frozen when the reserve opened. A changed model revision demotes the reserve to development evidence; a new reserve must open later.
+const RESERVE_MODELS=["champion","fullContextDistribution","fullContextDistributionRaw","fullContextAnchored","historicalFrequency"];
+function prospectiveReserve(grades,finals,{generatedAt,minHoldoutRows,minHoldoutSlates,reserve}){
+ const {opensFrom,frozenModelRevision,currentModelRevision}=reserve;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(opensFrom??""))return {status:"not_configured"};
+ const intact=!!frozenModelRevision&&frozenModelRevision===currentModelRevision;
+ const e=evaluate(grades,finals,{generatedAt,minHoldoutRows,minHoldoutSlates,cutSlate:opensFrom});
+ const pick=o=>Object.fromEntries(RESERVE_MODELS.filter(m=>o?.[m]).map(m=>[m,o[m]]));
+ return {opensFrom,frozenModelRevision:frozenModelRevision??null,currentModelRevision:currentModelRevision??null,
+  status:!intact?"model_changed_after_reserve_opened_development_evidence_only":e.rows.holdout?"collecting_untouched_slates":"awaiting_first_graded_reserve_slate",
+  untouched:intact,rows:e.rows,holdoutSlates:e.holdoutSlates,gateSampleSufficient:e.gateSampleSufficient,
+  holdout:pick(e.holdout),calibration:e.fullContextDistribution?.calibration??null,anchoring:e.fullContextDistribution?.anchoring??null,
+  rule:"no parameter, feature or model change may be evaluated on these slates; changing the model opens a new reserve on later slates"};
 }
 function validatePublic(x,at){
  const t=Date.parse(x?.generatedAt);

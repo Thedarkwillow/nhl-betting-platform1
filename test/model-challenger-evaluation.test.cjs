@@ -116,3 +116,25 @@ test("rest categories and a leakage-safe league rest factor",()=>{
  const c=m.challengers({sport:"NHL",market:"sog",playerId:"p1",eventId:"x",team:"BOS",opponent:"TOR",line:1.5,asOf:"2026-11-29T00:00:00Z",startAt:"2026-11-29T01:00:00Z",probability:{higher:.5,lower:.5}},m.indexHistory(finals));
  a.equal(c.restCategory,"back_to_back");a.ok(c.restAdjusted>0&&c.restAdjusted<1);
 });
+test("prospective reserve uses a fixed cut, frozen revision, and demotes itself when the model changes",()=>{
+ const {finals,grades}=league();
+ const ok=m.evaluate(grades,finals,{generatedAt:"2026-12-07T00:00:00Z",reserve:{opensFrom:"2026-11-20",frozenModelRevision:"abc",currentModelRevision:"abc"}});
+ const r=ok.prospectiveReserve;
+ a.equal(r.untouched,true);a.equal(r.rows.holdoutFrom,"2026-11-20");a.equal(r.status,"collecting_untouched_slates");
+ a.equal(r.rows.holdout,grades.filter(g=>m.slateOf(g.asOf)>="2026-11-20").length);
+ a.ok(r.holdout.champion&&r.holdout.fullContextDistribution);
+ a.notEqual(ok.rows.holdoutFrom,"2026-11-20");a.match(ok.method.split,/development evidence/);
+ const changed=m.evaluate(grades,finals,{generatedAt:"2026-12-07T00:00:00Z",reserve:{opensFrom:"2026-11-20",frozenModelRevision:"abc",currentModelRevision:"def"}});
+ a.equal(changed.prospectiveReserve.untouched,false);a.match(changed.prospectiveReserve.status,/development_evidence_only/);
+ const empty=m.evaluate(grades,finals,{generatedAt:"2026-12-07T00:00:00Z",reserve:{opensFrom:"2027-01-01",frozenModelRevision:"abc",currentModelRevision:"abc"}});
+ a.equal(empty.prospectiveReserve.status,"awaiting_first_graded_reserve_slate");
+ a.doesNotThrow(()=>m.validatePublic(ok,Date.parse("2026-12-08T00:00:00Z")));
+});
+test("the committed prospective reserve is frozen to the current model source",()=>{
+ const fs=require("node:fs"),path=require("node:path"),root=path.join(__dirname,"..");
+ const reg=JSON.parse(fs.readFileSync(path.join(root,"config/model-prospective-reserve.json"),"utf8"));
+ const files=["src/model-challenger-evaluation.cjs","src/full-context-model.cjs","src/full-context-distribution.cjs"];
+ const sha=require("node:crypto").createHash("sha256").update(Buffer.concat(files.map(f=>fs.readFileSync(path.join(root,f))))).digest("hex").slice(0,16);
+ a.equal(reg.frozenModelRevision,sha,"model source changed: open a new prospective reserve on a later, unseen slate instead of re-tuning against this one");
+ a.match(reg.opensFrom,/^\d{4}-\d{2}-\d{2}$/);
+});

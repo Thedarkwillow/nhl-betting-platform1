@@ -1,7 +1,7 @@
 name: Model challenger chronological evaluation
 on:
   pull_request:
-    paths: ['.github/workflows/model-challenger-evaluation.yml','src/model-challenger-evaluation.cjs','scripts/evaluate-model-challengers.cjs','test/model-challenger-evaluation.test.cjs','src/team-identity-registry.cjs','config/team-identity-registry.json','test/team-identity-registry.test.cjs']
+    paths: ['.github/workflows/model-challenger-evaluation.yml','src/model-challenger-evaluation.cjs','scripts/evaluate-model-challengers.cjs','test/model-challenger-evaluation.test.cjs','src/team-identity-registry.cjs','config/team-identity-registry.json','test/team-identity-registry.test.cjs','config/model-prospective-reserve.json']
   workflow_dispatch:
   schedule:
     # 21:05 Pacific (standard time), after evening finals ingestion and grading; outside the morning capture windows.

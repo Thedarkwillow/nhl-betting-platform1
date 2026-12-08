@@ -52,3 +52,8 @@ test("a feature populated in training but absent at prediction is neutralized an
  assert.deepEqual(out.neutralizedForCoverageMismatch,["venue"]);assert.equal(out.featureCoverage.venue.holdout,0);
  assert.equal(out.ablation.homeAway,null);assert.equal(out.scoredHoldout,holdout.length);
 });
+
+test("calibration map shrinks overconfident probabilities",()=>{
+ const pairs=[];for(let i=0;i<400;i++){const p=i%2?0.85:0.15;pairs.push({p,y:(i%10)<6?(i%2):1-(i%2)});}
+ const c=D.fitCalibration(pairs);assert.ok(c.b<1,String(c.b));assert.ok(Math.abs(c.apply(0.85)-0.6)<0.05,String(c.apply(0.85)));
+});

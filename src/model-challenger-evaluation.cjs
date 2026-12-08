@@ -204,7 +204,7 @@ function pairedBootstrap(rows,model,seed=20261206,reps=1000){
 }
 // Pregame shadow probabilities frozen with each forecast by production context models (prospective evidence).
 const FROZEN_SHADOWS=["positionShadow","teamMatchupShadow","weatherShadow","rushEfficiencyShadow","shotZoneShadow"];
-const MODELS=["champion","fullContext","fullContextDistribution","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","workloadShare","workloadShareOpponent","championShrunk","distributionShrunk","championSampleShrunk","championMarketCalibrated","championBiasCorrected","championDirectional","coinFlip","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","selectedPerMarket","specialTeamsExposure","specialTeamsExposureShrunk","snapShareFTN","snapShareFTNShrunk","restAdjusted","restAdjustedShrunk",...FROZEN_SHADOWS,...FROZEN_SHADOWS.map(x=>x+"Shrunk")];
+const MODELS=["champion","fullContext","fullContextDistribution","fullContextDistributionRaw","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","workloadShare","workloadShareOpponent","championShrunk","distributionShrunk","championSampleShrunk","championMarketCalibrated","championBiasCorrected","championDirectional","coinFlip","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","selectedPerMarket","specialTeamsExposure","specialTeamsExposureShrunk","snapShareFTN","snapShareFTNShrunk","restAdjusted","restAdjustedShrunk",...FROZEN_SHADOWS,...FROZEN_SHADOWS.map(x=>x+"Shrunk")];
 // Feature challengers that get a training-fitted shrunk variant, so a feature is never judged by raw overconfidence alone.
 const SHRINK_BASES=[...FROZEN_SHADOWS,"specialTeamsExposure","snapShareFTN","restAdjusted","recentForm","matchupAdjusted","workloadAdjusted","workloadShare","workloadShareOpponent","historicalFrequency"];
 // Candidates for per-market selection (chosen on training rows only).
@@ -284,7 +284,7 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
  // Integrated full-context model: all components combined with jointly learned weights (training slates only).
  const fullContext=require("./full-context-model.cjs").applyFullContext(rows,train,holdout);
  // Full-context predictive distribution learned from historical player-games before the cut; scores holdout only.
- const fullContextDistribution=require("./full-context-distribution.cjs").applyDistribution(rows,holdout,finals,idx,{cutMs:cut?dt(cut+"T08:00:00Z"):NaN,sides,opponentFactor});
+ const fullContextDistribution=require("./full-context-distribution.cjs").applyDistribution(rows,holdout,finals,idx,{cutMs:cut?dt(cut+"T08:00:00Z"):NaN,sides,opponentFactor,calibrationRows:train,calibrationCutMs:slates.length?dt(slates[0]+"T08:00:00Z"):NaN});
  // Ablation: holdout Brier change from adding each feature to the shrunk distribution base (negative means the feature helped).
  const brierOf=(set,m)=>{const v=set.filter(r=>finite(r.c[m])&&finite(r.c.distributionShrunk));return v.length?{n:v.length,delta:v.reduce((s,r)=>s+(clamp(r.c[m])-r.y)**2-(clamp(r.c.distributionShrunk)-r.y)**2,0)/v.length}:null;};
  const ablation={};

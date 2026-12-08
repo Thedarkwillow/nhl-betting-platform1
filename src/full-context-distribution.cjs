@@ -126,7 +126,24 @@ function forecastFeatures(r,idx,{opponentFactor,teamSeries,tKey}){
  return features(r.sport,prior,{opponentFactor,teamShare:share,restDays:prior[0]?(dt(r.startAt)-dt(prior[0].startAt))/DAY:null,venue:r.venue??venueOf(r)});
 }
 // Fit on history before the cut and score holdout forecasts. `rows` carry r.g (the original grade) and r.c.
-function applyDistribution(rows,holdout,finals,idx,{cutMs,sides,opponentFactor}){
+// Fit models on history before cutMs and score the given forecast rows; returns per-row probabilities.
+function fitAndScore(targets,finals,idx,{cutMs,sides,opponentFactor,markets,names=FEATURES}){
+ const {rows:tr,teamSeries,tKey}=trainingRows(finals,{cutMs,markets});const models=new Map();
+ for(const mk of markets){const m=fitMarket(tr.get(mk)??[],names);if(m)models.set(mk,m);}
+ const out=[];
+ for(const r of targets){const m=models.get(r.sport+"|"+r.market);if(!m)continue;
+  const f=forecastFeatures(r.g,idx,{opponentFactor:opponentFactor(idx,r.g).factor,teamSeries,tKey});if(!f)continue;
+  const mu=predictMean(m,f),p=sides(mu,mu+m.alpha*mu*mu,r.g.line);if(finite(p))out.push({r,p});}
+ return out;
+}
+// Calibration map p -> sigmoid(a + b*logit(p)), grid-fitted by Brier on calibration rows only.
+function fitCalibration(pairs){
+ const lg=p=>Math.log(Math.min(0.99,Math.max(0.01,p))/(1-Math.min(0.99,Math.max(0.01,p)))),sg=x=>1/(1+Math.exp(-x));
+ let best={a:0,b:1,brier:Infinity};
+ for(let b=0;b<=1.5001;b+=0.05)for(let a=-0.5;a<=0.5001;a+=0.05){let e=0;for(const {p,y} of pairs)e+=(sg(a+b*lg(p))-y)**2;e/=pairs.length;if(e<best.brier-1e-12)best={a:Math.round(a*100)/100,b:Math.round(b*100)/100,brier:e};}
+ return {...best,apply:p=>sg(best.a+best.b*lg(p)),rows:pairs.length};
+}
+function applyDistribution(rows,holdout,finals,idx,{cutMs,sides,opponentFactor,calibrationRows=[],calibrationCutMs=NaN}){
  const out={method:{training:"every historical player-game in the forecast markets that started before the holdout cut; features use only games that started earlier",
   expectedValue:"ridge regression per sport and market over "+FEATURES.join(", ")+" (penalty chosen on the last 20% of training time)",
   distribution:"negative binomial with alpha fitted on training residuals; P(Higher) at the exact line, pushes excluded",
@@ -150,15 +167,26 @@ function applyDistribution(rows,holdout,finals,idx,{cutMs,sides,opponentFactor})
  for(const {r,f} of cand){const m=models.get(r.sport+"|"+r.market);if(!m)continue;
   const mu=predictMean(m,f),p=sides(mu,mu+m.alpha*mu*mu,r.g.line);if(!finite(p))continue;
   r.c.fullContextDistribution=p;scored.push({r,f});}
+ // Leakage-free calibration: a second model trained before the first forecast day scores the training-period
+ // forecasts; the fitted map is applied to holdout probabilities. Raw probabilities are kept alongside.
+ out.calibration={status:"not_fitted"};
+ if(finite(calibrationCutMs)&&calibrationRows.length>=50){
+  const pairs=fitAndScore(calibrationRows,finals,idx,{cutMs:calibrationCutMs,sides,opponentFactor,markets:[...new Set(calibrationRows.map(r=>r.sport+"|"+r.market))],names:active}).map(x=>({p:x.p,y:x.r.y}));
+  if(pairs.length>=50){const cal=fitCalibration(pairs);out.calibration={status:"fitted",rows:cal.rows,a:cal.a,b:cal.b,calibrationBrier:Math.round(cal.brier*1e4)/1e4,trainedBefore:new Date(calibrationCutMs).toISOString()};
+   for(const x of scored){x.r.c.fullContextDistributionRaw=x.r.c.fullContextDistribution;x.r.c.fullContextDistribution=cal.apply(x.r.c.fullContextDistribution);}
+   out.calibrationApply=cal.apply;}
+  else out.calibration={status:"insufficient_calibration_rows",rows:pairs.length};
+ }
  out.scoredHoldout=scored.length;
  const base=scored.length?scored.reduce((s,x)=>s+(x.r.c.fullContextDistribution-x.r.y)**2,0)/scored.length:null;
  out.holdoutBrier=base;
  for(const [g,drop] of Object.entries(GROUPS)){
   const names=active.filter(k=>!drop.includes(k)),ms=new Map();if(names.length===active.length){out.ablation[g]=null;continue;}for(const mk of markets){const m=fitMarket(tr.get(mk)??[],names);if(m)ms.set(mk,m);}
-  let e=0,n=0;for(const {r,f} of scored){const m=ms.get(r.sport+"|"+r.market);if(!m)continue;const mu=predictMean(m,f),p=sides(mu,mu+m.alpha*mu*mu,r.g.line);if(!finite(p))continue;e+=(p-r.y)**2-(r.c.fullContextDistribution-r.y)**2;n++;}
+  let e=0,n=0;for(const {r,f} of scored){const m=ms.get(r.sport+"|"+r.market);if(!m)continue;const mu=predictMean(m,f);let p=sides(mu,mu+m.alpha*mu*mu,r.g.line);if(!finite(p))continue;if(out.calibrationApply)p=out.calibrationApply(p);e+=(p-r.y)**2-(r.c.fullContextDistribution-r.y)**2;n++;}
   out.ablation[g]=n?{rows:n,helpsBy:Math.round(e/n*1e5)/1e5}:null;
  }
  out.trainingRows=Object.fromEntries([...tr].map(([k,v])=>[k,v.length]));
+ delete out.calibrationApply;
  return out;
 }
-module.exports={venueOf,applyDistribution,FEATURES,GROUPS,features,ridge,trainingRows,fitMarket,predictMean,forecastFeatures,teamShareAt,MIN_MARKET_TRAIN};
+module.exports={fitCalibration,fitAndScore,venueOf,applyDistribution,FEATURES,GROUPS,features,ridge,trainingRows,fitMarket,predictMean,forecastFeatures,teamShareAt,MIN_MARKET_TRAIN};

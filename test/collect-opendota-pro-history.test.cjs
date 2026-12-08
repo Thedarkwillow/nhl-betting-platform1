@@ -1,0 +1,21 @@
+"use strict";
+const {test}=require("node:test"),a=require("node:assert/strict");
+const m=require("../scripts/collect-opendota-pro-history.cjs");
+const match=(id,{bad=false}={})=>({match_id:id,start_time:1765000000+id,duration:2400,radiant_win:id%2===0,radiant_team_id:10,dire_team_id:20,leagueid:7,series_id:99,series_type:1,
+ players:Array.from({length:10},(_,i)=>({account_id:bad&&i===0?0:100+i,player_slot:i<5?i:128+i-5,hero_id:i+1,kills:i,deaths:2,assists:5,last_hits:200,gold_per_min:500,xp_per_min:600,lane:1,lane_role:1}))});
+test("match document carries per-player map stats with team and opponent; incomplete matches are rejected",()=>{
+ const d=m.matchDoc(match(1001),"2026-12-08T22:00:00Z");a.equal(d.players.length,10);a.equal(d.players[0].teamId,10);a.equal(d.players[9].opponentTeamId,10);
+ a.throws(()=>m.matchDoc(match(1002,{bad:true}),"x"),/player_incomplete/);a.throws(()=>m.matchDoc({...match(1003),dire_team_id:10},"x"),/teams_missing/);
+});
+test("collect advances below its checkpoint, never refetches, and indexes what it archived",async()=>{
+ const store=new Map(),arc={read:async(k,{missingOk}={})=>store.has(k)?store.get(k):(missingOk?null:(()=>{throw Error("missing")})()),putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);}};
+ const pages={"":[3000,2999,2998],"2998":[2997,2996],"2996":[]};let details=0;
+ const client=async url=>{const u=String(url);let body;
+  if(u.includes("/proMatches")){const below=(/less_than_match_id=(\d+)/.exec(u)||[])[1]??"";body=(pages[below]??[]).map(id=>({match_id:id}));}
+  else{details++;body=match(Number(u.split("/").pop()));}
+  return {status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(body))};};
+ const r=await m.collect(arc,{client,pause:async()=>{},gap:0});
+ a.equal(r.archived,5);a.equal(r.cursorTo,2996);a.equal(r.indexPart,1);
+ const r2=await m.collect(arc,{client,pause:async()=>{},gap:0});a.equal(r2.archived,0);a.equal(r2.cursorFrom,2996);a.equal(details,5);
+ const docs=await m.readAll(arc);a.equal(docs.length,5);
+});

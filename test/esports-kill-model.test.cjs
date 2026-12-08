@@ -60,3 +60,19 @@ test("evaluator reads manifests and markers from the archive and publishes aggre
  a.equal(out.sources.CS2.documents,40);a.equal(out.results.COD.matches,60);a.equal(out.results.CS2.matches,40);
  a.ok(!/"matchId"|"playerId"/.test(JSON.stringify(out)));
 });
+test("LoL per-game backtest: dedupes, predicts each date from earlier dates only, beats league average with skill",()=>{
+ let s=5;const rnd=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};const pois=mu=>{let L=Math.exp(-mu),k=0,p=1;do{k++;p*=rnd();}while(p>L);return k-1;};
+ const docs=[];for(let p=0;p<30;p++){const rows=[];for(let g=0;g<40;g++){const day=new Date(Date.parse("2026-01-01")+Math.floor(g/2)*86400000).toISOString().slice(0,10);
+  rows.push({gameId:1000*p+g,date:day,kills:pois(1+0.25*p),deaths:2,assists:4});}
+  docs.push({kind:"golgg_lol_player_matchlist_v1",playerId:p,rows});if(p<3)docs.push({kind:"golgg_lol_player_matchlist_v1",playerId:p,rows});}
+ const rows=m.lolRows(docs);a.equal(rows.length,1200);
+ const r=m.lolBacktest(rows,{keepPredictions:true});
+ a.ok(r.models.model.n>500);a.ok(r.models.model.meanLogScore>r.models.leagueAverage.meanLogScore);
+ // Changing a later game's kills on the same date never changes predictions made for that date.
+ const mod=rows.map(x=>x.date==="2026-01-15"&&x.gameId%2===1?{...x,kills:x.kills+20}:x);
+ const r2=m.lolBacktest(mod,{keepPredictions:true});
+ const first=r.predictions.model.findIndex(x=>x.matchId==="2026-01-15");
+ const sameDay=r.predictions.model.filter(x=>x.matchId==="2026-01-15").map(x=>x.mu),sameDay2=r2.predictions.model.filter(x=>x.matchId==="2026-01-15").map(x=>x.mu);
+ a.ok(first>=0);a.deepEqual(sameDay,sameDay2);
+ const out=m.evaluate({LOL:docs},{generatedAt:"2026-12-08T00:00:00Z"});a.equal(m.validatePublic(out),true);a.equal(out.results.LOL.players,30);
+});

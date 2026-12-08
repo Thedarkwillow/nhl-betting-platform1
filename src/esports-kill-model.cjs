@@ -87,6 +87,28 @@ function predictPlayer(state,sport,key,oppId,modes){
  const recent=last.reduce((s,h)=>s+h.kills,0)/last.length*K*(sport==="CS2"?avgUnits/(last.reduce((s,h)=>s+h.units,0)/last.length):1);
  return {status:"predicted",mu,recent,league:base,priorMaps:hist.length};
 }
+// Match-clustered paired bootstrap of the log-score difference (model minus recent average; positive favours the model).
+function bootstrapGain(preds,seed){
+  const by=new Map();preds.model.forEach((x,j)=>{const b=preds.recentAverage[j];const d=logPmf(x.y,x.mu,x.alpha)-logPmf(b.y,b.mu,b.alpha);(by.get(x.matchId)??by.set(x.matchId,[]).get(x.matchId)).push(d);});
+  const cl=[...by.values()];if(cl.length<10)return null;
+  let st=seed>>>0;const rnd=()=>{st=(st*1664525+1013904223)>>>0;return st/4294967296;};
+  const draws=[];for(let i=0;i<1000;i++){let s=0,n=0;for(let j=0;j<cl.length;j++){const a=cl[Math.floor(rnd()*cl.length)];for(const v of a){s+=v;n++;}}draws.push(s/n);}
+  draws.sort((a,b)=>a-b);const all=cl.flat();
+  return {matches:cl.length,rows:all.length,logScoreGain:Math.round(all.reduce((s,v)=>s+v,0)/all.length*1e4)/1e4,ci95:[Math.round(draws[25]*1e4)/1e4,Math.round(draws[974]*1e4)/1e4]};
+}
+function metrics(list){
+  if(!list.length)return {n:0};
+  let ae=0,se=0,ls=0,in50=0,in80=0,brier=0,over=0;
+  for(const x of list){
+   ae+=Math.abs(x.y-x.mu);se+=(x.y-x.mu)**2;ls+=logPmf(x.y,x.mu,x.alpha);
+   const lo50=quantile(0.25,x.mu,x.alpha),hi50=quantile(0.75,x.mu,x.alpha),lo80=quantile(0.1,x.mu,x.alpha),hi80=quantile(0.9,x.mu,x.alpha);
+   if(x.y>=lo50&&x.y<=hi50)in50++;if(x.y>=lo80&&x.y<=hi80)in80++;
+   const pOver=1-cdf(Math.floor(x.line),x.mu,x.alpha),yo=x.y>x.line?1:0;brier+=(pOver-yo)**2;over+=yo;
+  }
+  const n=list.length,r=v=>Math.round(v*1e4)/1e4;
+  return {n,matches:new Set(list.map(x=>x.matchId)).size,mae:r(ae/n),rmse:r(Math.sqrt(se/n)),meanLogScore:r(ls/n),
+   coverage50:r(in50/n),coverage80:r(in80/n),proxyLineBrier:r(brier/n),proxyLineOverRate:r(over/n),finalAlpha:r(list[list.length-1].alpha)};
+ }
 function backtest(matches,sport,{warmupShare=0.3,seed=7,keepPredictions=false}={}){
  const cfg=SPORTS[sport];if(!cfg)throw Error("unknown_sport");
  const K=cfg.mapsCounted,state=emptyState();
@@ -115,39 +137,45 @@ function backtest(matches,sport,{warmupShare=0.3,seed=7,keepPredictions=false}={
   }
   fold(state,mt,sport);
  });
- const metrics=list=>{
-  if(!list.length)return {n:0};
-  let ae=0,se=0,ls=0,in50=0,in80=0,brier=0,over=0;
-  for(const x of list){
-   ae+=Math.abs(x.y-x.mu);se+=(x.y-x.mu)**2;ls+=logPmf(x.y,x.mu,x.alpha);
-   const lo50=quantile(0.25,x.mu,x.alpha),hi50=quantile(0.75,x.mu,x.alpha),lo80=quantile(0.1,x.mu,x.alpha),hi80=quantile(0.9,x.mu,x.alpha);
-   if(x.y>=lo50&&x.y<=hi50)in50++;if(x.y>=lo80&&x.y<=hi80)in80++;
-   const pOver=1-cdf(Math.floor(x.line),x.mu,x.alpha),yo=x.y>x.line?1:0;brier+=(pOver-yo)**2;over+=yo;
-  }
-  const n=list.length,r=v=>Math.round(v*1e4)/1e4;
-  return {n,matches:new Set(list.map(x=>x.matchId)).size,mae:r(ae/n),rmse:r(Math.sqrt(se/n)),meanLogScore:r(ls/n),
-   coverage50:r(in50/n),coverage80:r(in80/n),proxyLineBrier:r(brier/n),proxyLineOverRate:r(over/n),finalAlpha:r(list[list.length-1].alpha)};
- };
- // Match-clustered paired bootstrap of the log-score difference (model minus recent average; positive favours the model).
- const boot=(()=>{
-  const by=new Map();preds.model.forEach((x,j)=>{const b=preds.recentAverage[j];const d=logPmf(x.y,x.mu,x.alpha)-logPmf(b.y,b.mu,b.alpha);(by.get(x.matchId)??by.set(x.matchId,[]).get(x.matchId)).push(d);});
-  const cl=[...by.values()];if(cl.length<10)return null;
-  let st=seed>>>0;const rnd=()=>{st=(st*1664525+1013904223)>>>0;return st/4294967296;};
-  const draws=[];for(let i=0;i<1000;i++){let s=0,n=0;for(let j=0;j<cl.length;j++){const a=cl[Math.floor(rnd()*cl.length)];for(const v of a){s+=v;n++;}}draws.push(s/n);}
-  draws.sort((a,b)=>a-b);const all=cl.flat();
-  return {matches:cl.length,rows:all.length,logScoreGain:Math.round(all.reduce((s,v)=>s+v,0)/all.length*1e4)/1e4,ci95:[Math.round(draws[25]*1e4)/1e4,Math.round(draws[974]*1e4)/1e4]};
- })();
+ const boot=bootstrapGain(preds,seed);
  return {sport,mapsCounted:K,matches:matches.length,warmupMatches:warm,evaluatedMatches:new Set(preds.model.map(x=>x.matchId)).size,skipped,
   models:{model:metrics(preds.model),recentAverage:metrics(preds.recentAverage),leagueAverage:metrics(preds.leagueAverage)},modelVsRecentAverage:boot,
   ...(keepPredictions?{predictions:preds}:{})};
 }
 
+// League of Legends from gol.gg player matchlists: per player-game kills. Dates are days, so every game on a date is
+// predicted from games on earlier dates only (no same-series leakage). Same fixed priors and online dispersion.
+const LOL={playerPrior:5,halfLife:15};
+function lolRows(docs){
+ const seen=new Map();
+ for(const d of docs){if(d?.kind!=="golgg_lol_player_matchlist_v1"||!Number.isSafeInteger(d.playerId)||!Array.isArray(d.rows))continue;
+  for(const r of d.rows){if(!Number.isSafeInteger(r?.gameId)||!/^\d{4}-\d{2}-\d{2}$/.test(r.date??"")||!Number.isSafeInteger(r.kills)||r.kills<0)continue;
+   const k=d.playerId+"|"+r.gameId;if(!seen.has(k))seen.set(k,{player:d.playerId,gameId:r.gameId,date:r.date,kills:r.kills});}}
+ return [...seen.values()].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.gameId-b.gameId);
+}
+function lolBacktest(rows,{warmupShare=0.3,seed=7,keepPredictions=false}={}){
+ const dates=[...new Set(rows.map(r=>r.date))];const warm=Math.floor(dates.length*warmupShare),warmDate=dates[warm];
+ const hist=new Map();let lk=0,ln=0;const preds={model:[],recentAverage:[],leagueAverage:[]},alphas={model:makeAlpha(),recentAverage:makeAlpha(),leagueAverage:makeAlpha()};
+ let skipped={insufficientHistory:0};
+ for(let i=0;i<rows.length;){
+  const d=rows[i].date;let j=i;while(j<rows.length&&rows[j].date===d)j++;const day=rows.slice(i,j);
+  if(warmDate&&d>=warmDate&&ln>0){const L=lk/ln;
+   for(const r of day){const h=hist.get(r.player)??[];if(h.length<MIN_PRIOR_MAPS){skipped.insufficientHistory++;continue;}
+    const own=ewRate(h.map(k=>({kills:k,units:1})),LOL.halfLife),mu=(own.num+LOL.playerPrior*L)/(own.den+LOL.playerPrior);
+    const last=h.slice(-10),recent=last.reduce((s,x)=>s+x,0)/last.length;const row={matchId:d,y:r.kills,line:Math.floor(recent)+0.5};
+    for(const [name,m] of [["model",mu],["recentAverage",recent],["leagueAverage",L]]){const a=alphas[name].get();preds[name].push({...row,mu:m,alpha:a});alphas[name].add(r.kills,m);}}}
+  for(const r of day){(hist.get(r.player)??hist.set(r.player,[]).get(r.player)).push(r.kills);lk+=r.kills;ln++;}
+  i=j;
+ }
+ return {sport:"LOL",scope:"per game",games:new Set(rows.map(r=>r.gameId)).size,playerGames:rows.length,players:hist.size,dates:dates.length,warmupDates:warm,evaluatedDates:new Set(preds.model.map(x=>x.matchId)).size,skipped,
+  models:{model:metrics(preds.model),recentAverage:metrics(preds.recentAverage),leagueAverage:metrics(preds.leagueAverage)},modelVsRecentAverage:bootstrapGain(preds,seed),...(keepPredictions?{predictions:preds}:{})};
+}
 function evaluate(docsBySport,{generatedAt}){
  const results={};
- for(const [sport,docs] of Object.entries(docsBySport))results[sport]=backtest(normalize(docs,sport),sport);
+ for(const [sport,docs] of Object.entries(docsBySport))results[sport]=sport==="LOL"?lolBacktest(lolRows(docs)):backtest(normalize(docs,sport),sport);
  return {kind:KIND,generatedAt,researchOnly:true,modelApproved:false,promotionEligible:false,paidRequests:0,
   method:{split:"rolling origin: each prediction uses only matches that started earlier; the first 30% of matches only build history",
-   model:"per-mode exponentially weighted kill rate (half-life 15 maps) shrunk to the league mode rate, times an opponent allowance factor shrunk and bounded 0.8-1.25; CS2 rates are per round times the average rounds per map so far",
+   model:"LoL: per-game exponentially weighted kills (half-life 15 games) shrunk to the league mean with 5 pseudo-games, scored by date. COD/CS2: per-mode exponentially weighted kill rate (half-life 15 maps) shrunk to the league mode rate, times an opponent allowance factor shrunk and bounded 0.8-1.25; CS2 rates are per round times the average rounds per map so far",
    dispersion:"negative binomial, dispersion estimated online from earlier residuals only",
    baselines:"recentAverage: the player's last 10 maps; leagueAverage: league mode rate with no player information",
    proxyLine:"floor of the recent average plus 0.5; a stand-in for a line built only from the player's own history, not a market line",
@@ -159,4 +187,4 @@ function validatePublic(x){
  if(x?.kind!==KIND||x.modelApproved!==false||x.promotionEligible!==false||x.paidRequests!==0||/"(matchId|playerId|player|teamId|playerTag)"/.test(JSON.stringify(x)))throw Error("esports_kill_model_contract");
  return true;
 }
-module.exports={KIND,SPORTS,normalize,backtest,evaluate,validatePublic,logPmf,cdf,quantile,emptyState,fold,predictPlayer};
+module.exports={KIND,SPORTS,LOL,lolRows,lolBacktest,metrics,bootstrapGain,normalize,backtest,evaluate,validatePublic,logPmf,cdf,quantile,emptyState,fold,predictPlayer};

@@ -42,10 +42,22 @@ async function cs2Docs(a,{client=fetch}={}){
  report.listed=ids.length;
  return {docs:await docsFor(a,ids,id=>CS2_BASE+"/done/"+id+".json",report),report};
 }
+// LoL: gol.gg season player manifests list players; each player's done marker names the archived matchlist.
+const LOL_BASE="morning/esports-golgg-lol-v1",LOL_SEASONS=["S16","S15","S14","S13","S12","S11"];
+async function lolDocs(a){
+ const report={seasons:[],players:0,documents:0,notArchived:0,emptyMatchlists:0,badDocuments:0};const jobs=[];
+ for(const season of LOL_SEASONS){const m=await a.read(LOL_BASE+"/history/"+season+"-players.json",{missingOk:true});if(!m)continue;
+  const players=JSON.parse(m.toString()).players??[];report.seasons.push({season,players:players.length});for(const p of players)if(Number.isSafeInteger(p.playerId))jobs.push([season,p.playerId]);}
+ report.players=jobs.length;const docs=[];
+ await pool(jobs,12,async([season,id])=>{const mk=await a.read(LOL_BASE+"/history/done/"+season+"/"+id+".json",{missingOk:true});if(!mk){report.notArchived++;return;}
+  let key;try{key=JSON.parse(mk.toString()).key;}catch{report.badDocuments++;return;}if(!key){report.emptyMatchlists++;return;}
+  const b=await a.read(key,{missingOk:true});if(!b){report.badDocuments++;return;}try{docs.push(JSON.parse(b.toString()));report.documents++;}catch{report.badDocuments++;}});
+ return {docs,report};
+}
 async function run(a,{now=()=>new Date(),client=fetch}={}){
- const cod=await codDocs(a),cs2=await cs2Docs(a,{client});
- const out=evaluate({COD:cod.docs,CS2:cs2.docs},{generatedAt:now().toISOString()});
- out.sources={COD:cod.report,CS2:cs2.report,source:"BreakingPoint (owner-reported full permission, 2026-12-07)"};
+ const cod=await codDocs(a),cs2=await cs2Docs(a,{client}),lol=await lolDocs(a);
+ const out=evaluate({COD:cod.docs,CS2:cs2.docs,LOL:lol.docs},{generatedAt:now().toISOString()});
+ out.sources={COD:cod.report,CS2:cs2.report,LOL:lol.report,source:"BreakingPoint (COD, CS2) and gol.gg (LoL), owner-reported full permission 2026-12-07"};
  validatePublic(out);
  return out;
 }
@@ -55,6 +67,6 @@ if(require.main===module)(async()=>{
  const out=await run(archiveFrom(process.env));
  fs.writeFileSync(target,JSON.stringify(out)+"\n");
  const brief=r=>({matches:r.matches,evaluated:r.evaluatedMatches,skipped:r.skipped,models:r.models,vsRecent:r.modelVsRecentAverage});
- console.log(JSON.stringify({sources:out.sources,COD:brief(out.results.COD),CS2:brief(out.results.CS2)}));
+ console.log(JSON.stringify({sources:out.sources,COD:brief(out.results.COD),CS2:brief(out.results.CS2),LOL:{...brief(out.results.LOL),players:out.results.LOL.players,playerGames:out.results.LOL.playerGames}}));
 })().catch(e=>{console.error(JSON.stringify({status:"esports_kill_model_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={run,codDocs,cs2Docs};
+module.exports={run,codDocs,cs2Docs,lolDocs};

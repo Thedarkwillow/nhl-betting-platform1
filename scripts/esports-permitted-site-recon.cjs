@@ -5,7 +5,7 @@
 const {createHash}=require("node:crypto");
 const SITES={
  bo3:{origin:"https://bo3.gg",seeds:["/matches/finished","/matches/current","/teams","/players"]},
- golgg:{origin:"https://gol.gg",seeds:[],chains:[{start:"/teams/list/season-S16/split-ALL/tournament-ALL/",steps:["/team-stats/\\d+/","/team-matchlist/\\d+/","/game/stats/\\d+/page-game/"]},{start:"/players/list/season-S16/split-ALL/tournament-ALL/",steps:["/player-stats/\\d+/","/player-matchlist/\\d+/"]}]},
+ golgg:{origin:"https://gol.gg",seeds:["/game/stats/80283/page-fullstats/","/game/stats/80283/page-game/"],chains:[]},
  breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:[],chains:[{start:"/matches",steps:["trpc:completedMatch"]}]}
 };
 const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";

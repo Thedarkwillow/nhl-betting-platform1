@@ -57,7 +57,7 @@ async function run(root,{client=fetch,now=clock}={}){
    if(stats[s].games>=MAX_GAMES||requests>=MAX)break;
    try{
     if(s==="NBA"){
-     const u=boxUrl(g),q=await get(u,"text/html");if(!q)continue;const pw={},parsed=parsePage(q.b.toString("utf8"),pw);if(!parsed)throw Error("nba_box_schema_"+(pw.reason??"unknown"));
+     const u=boxUrl(g),q=await get(u,"text/html");if(!q)continue;const pw={},parsed=parsePage(q.b.toString("utf8"),pw);if(!parsed){if(pw.minutesShape)(receipt.minutesShapes??=[]).push({gameId:id,...pw.minutesShape});throw Error("nba_box_schema_"+(pw.reason??"unknown"));}
      const d=finalHistory(parsed,g,q.at,q.digest);if(!d)throw Error("nba_box_unverified");
      const raw=new Map([parsed.game.homeTeam,parsed.game.awayTeam].flatMap(t=>t.players.map(p=>[p.personId,p.statistics])));
      d.kind="nba_official_web_final_history_v1";d.source="nba.com official game box score";d.sourceUrl=u;d.scheduleEvidence={source:"NBA dated game route plus ESPN final",routeResponseSha256:receipt.scheduleDigests[0],independentResponseSha256:receipt.scheduleDigests[1]};

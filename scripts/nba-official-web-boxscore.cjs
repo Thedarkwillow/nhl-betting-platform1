@@ -27,6 +27,10 @@ function parsePage(html, why = {}) {
    const stats = player.statistics;
    if (!stats) return no('player_stats_missing');
    if (!stats.minutes && player.comment && stats.points === 0) continue;
+   // Inactive listings (not with team, did not dress) can carry empty minutes without a comment. Skip them only when
+   // the page itself marks the player inactive or not playing and every counting stat is zero.
+   const zero = ['points','reboundsTotal','assists','threePointersMade','steals','blocks','turnovers'].every(k => stats[k] === 0 || stats[k] === undefined || stats[k] === null);
+   if ((stats.minutes === '' || stats.minutes == null) && zero && (player.status === 'INACTIVE' || (typeof player.notPlayingReason === 'string' && player.notPlayingReason))) continue;
    // Some older official game pages embed the CDN ISO-duration form instead
    // of the site display form. Both must still pass appearance and score checks.
    let match = /^(\d{1,2}):([0-5]\d)$/.exec(stats.minutes) ??
@@ -35,7 +39,7 @@ function parsePage(html, why = {}) {
     minutesEvidence=scorebookClock(game.gameId,player.personId,team.teamTricode,stats.minutes,createHash('sha256').update(html).digest('hex'));
     if(minutesEvidence)match=/^(\d{1,2}):([0-5]\d)$/.exec(minutesEvidence.minutes);
    }
-   if (!match) return no('minutes_format');
+   if (!match) { why.minutesShape ??= { value: String(stats.minutes ?? 'null').replace(/\d/g, '9').slice(0, 24), comment: Boolean(player.comment), status: typeof player.status === 'string' ? player.status.slice(0, 24) : null, notPlayingReason: typeof player.notPlayingReason === 'string' ? player.notPlayingReason.slice(0, 40) : null }; return no('minutes_format'); }
    if (player.comment) return no('comment_with_minutes');
    if (!['points','reboundsTotal','assists','threePointersMade','steals','blocks','turnovers'].every(k=>Number.isSafeInteger(stats[k]) && stats[k]>=0)) return no('stat_invalid');
    if (Number(match[1])===0 && Number(match[2])===0 && stats.points!==0) return no('zero_minutes_with_points');

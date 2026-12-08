@@ -117,6 +117,16 @@ function namedPartnerRows(x,rows,source,at){
    researchOnly:true,archivalOnly:true,notRecommendation:true}];
  });
 }
+// Restricted Underdog rows: same derived shape as the partner rows, never written to the public report. Used only
+// for private Discord delivery from the workflow's temporary directory.
+function restrictedUnderdogRows(x,rows,source){
+ if(x.platform!=="Underdog")return [];
+ const names=new Map(source.filter(o=>o.identity).map(o=>[o.offerId,o.identity.player]));
+ return rows.flatMap(o=>{const player=names.get(o.offerId);
+  if(typeof player!=="string"||player.length<1||player.length>100||/[\x00-\x1f<>]/.test(player)||!Number.isFinite(o.line))return [];
+  return [{sport:x.sport,platform:"Underdog",player,market:o.market,line:o.line,tier:o.tier,observedAt:x.r.observedAt,gameStartAt:o.startAt,
+   ...(o.historyProfile?{historyProfile:o.historyProfile}:{}),researchOnly:true,notRecommendation:true,restricted:true}];});
+}
 // Later independent pregame identity can diagnose an archived mismatch, never change its original forecast clock.
 // This diagnostic never substitutes a different kickoff or changes a native offer.
 function eventClockDiagnostics(source,sport,events,at){
@@ -149,7 +159,7 @@ async function evaluate(a,x,at,revision,deps={}){
  const {platform,sport,r,d}=x,obs=r.observedAt;
  const result={platform,sport,lane:x.lane,source:d.source,sourceRun:x.sourceRun,sourceDigest:r.sha256,observedAt:obs,archivedRows:r.count,
   freshAtEvaluation:dt(at)-dt(obs)<=1800000,modelApproved:false,originalPlatformVerified:false,positiveParticipationVerified:false,calibrated:false,byTier:{},status:"evaluated"};
- let rows=[],named=[];
+ let rows=[],named=[],restricted=[];
  if(trad.includes(sport)){
   const source=platform==="PrizePicks"?fromPartner(sport,d.rows,obs,{allTiers:true}):underOffers({...d,at:obs},obs,sport,{allTiers:true});
   const ctx=await (deps.identities??asOfIdentity)(a,obs);
@@ -181,6 +191,7 @@ async function evaluate(a,x,at,revision,deps={}){
    result.availability=v;
   }
   named=namedPartnerRows(x,rows,source,at);
+  restricted=restrictedUnderdogRows(x,rows,source);
  }else if(platform==="Underdog"){
   const binding=await (deps.bindings??reviewedBindings)(a,()=>obs);
   const b=bindNative({...d,at:obs},r.sha256,binding.rows,obs);
@@ -193,7 +204,7 @@ async function evaluate(a,x,at,revision,deps={}){
  }else{result.status="source_scope_not_supported";}
  const packet={kind:"restricted_multisport_board_model_v1",platform,sport,lane:x.lane,observedAt:obs,evaluatedAt:at,sourceDigest:r.sha256,revision,retrospectiveOnly:true,prospectiveFreeze:false,calibrated:false,rows};
  const bytes=enc(packet),digest=sha(bytes);await immutable(a,"morning/multisport-board-model-v1/"+clockDate(obs)+"/"+platform+"/"+sport+"/"+digest+".json",bytes);
- return {result:{...result,packetDigest:digest},named};
+ return {result:{...result,packetDigest:digest},named,restricted};
 }
 // Odds API source-labelled thresholds remain separate from native identity and release claims.
 async function oddsEvidence(a,date,at,runs){
@@ -281,12 +292,12 @@ function archiveMovement(inputs,at){
 }
 async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SHA,manualRun=null,priorRuns=[],load=discover,evalScope=evaluate,loadOdds=oddsEvidence}={}){
  if(!Number.isFinite(dt(at))||! /^[a-f0-9]{40}$/.test(revision??"")||manualRun!==null&&!/^\d+$/.test(manualRun))throw Error("clock_or_revision");
- const inputs=await load(a,clockDate(at),at,manualRun,priorRuns),results=[],named=[],seen=new Set();
+ const inputs=await load(a,clockDate(at),at,manualRun,priorRuns),results=[],named=[],restricted=[],seen=new Set();
  for(const x of inputs){
   if(!x.r){results.push({platform:x.platform??null,sport:x.sport??null,status:x.status});continue;}
   const k=[x.platform,x.sport,x.r.sha256].join("/");
   if(seen.has(k))continue;seen.add(k);
-  try{const v=await evalScope(a,x,at,revision);results.push(v.result);named.push(...v.named);}
+  try{const v=await evalScope(a,x,at,revision);results.push(v.result);named.push(...v.named);restricted.push(...(v.restricted??[]));}
   catch{results.push({platform:x.platform,sport:x.sport,status:"model_or_archive_unverified",archivedRows:x.r.count});}
  }
  const oddsResearch=await loadOdds(a,clockDate(at),at,[...new Set([manualRun,...priorRuns].filter(x=>/^\d+$/.test(x??"")))].slice(0,4));
@@ -294,9 +305,13 @@ async function run(a,{at=new Date().toISOString(),revision=process.env.GITHUB_SH
  // Bounded derived historical view, never a current recommendation list.
  const latest=new Map();for(const row of named){const k=row.sport;latest.set(k,Math.max(latest.get(k)??0,dt(row.observedAt)));}
  const publicRows=named.filter(row=>dt(row.observedAt)===latest.get(row.sport));
- return {kind:"public_multisport_board_model_research_v1",generatedAt:at,revision,results,coverage,rows:publicRows,oddsResearch,movement:archiveMovement(inputs,at),
+ const report={kind:"public_multisport_board_model_research_v1",generatedAt:at,revision,results,coverage,rows:publicRows,oddsResearch,movement:archiveMovement(inputs,at),
   ownerApprovedDerivedPartnerPublication:true,externalPredictionFallback:false,researchOnly:true,modelApproved:false,
   originalPlatformVerified:false,calibrated:false,prospectiveFreeze:false,rawRowsPublished:0,paidRequests:0,providerRequests:0,privateRepoUsed:false};
+ // Non-enumerable: never serialized into the public report.
+ const latestU=new Map();for(const row of restricted)latestU.set(row.sport,Math.max(latestU.get(row.sport)??0,dt(row.observedAt)));
+ Object.defineProperty(report,"restrictedUnderdogRows",{value:restricted.filter(row=>dt(row.observedAt)===latestU.get(row.sport)),enumerable:false});
+ return report;
 }
 // Recovery seed for the verified Dec 3 15:48 Pacific manual capture that an older report overwrote.
 // Only a candidate pointer: manualScopes still verifies the actual immutable claim, receipt, digest and clocks.
@@ -316,6 +331,9 @@ function previousManualRuns(file,at){
 function serializePublicReport(r){return JSON.stringify(r)+"\n";}
 if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null,priorRuns:[...new Set([process.env.INTAKE_ODDS_RUN,...recoveredManualRuns(new Date().toISOString()),...previousManualRuns(process.argv[2],new Date().toISOString())].filter(Boolean))]}).then(r=>{
  fs.writeFileSync(process.argv[2],serializePublicReport(r));
+ // Restricted rows go only to a path outside the repository (the runner's temporary directory).
+ const rp=process.env.UNDERDOG_RESTRICTED_ROWS;
+ if(rp&&!require("node:path").resolve(rp).startsWith(require("node:path").resolve(".")+require("node:path").sep))fs.writeFileSync(rp,JSON.stringify({generatedAt:r.generatedAt,rows:r.restrictedUnderdogRows??[]}));
  console.log(JSON.stringify({kind:r.kind,coverage:r.coverage,results:r.results,derivedPlayerRows:r.rows.length,oddsResearch:r.oddsResearch,paidRequests:0,rawRowsPublished:0}));
 }).catch(()=>{console.error("Multisport archive intake failed closed");process.exitCode=1;});
-module.exports={archiveMovement,serializePublicReport,manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics,eventClockDiagnostics};
+module.exports={restrictedUnderdogRows,archiveMovement,serializePublicReport,manualScopes,nativeScheduled,discover,evaluate,namedPartnerRows,run,checkBoard,previousManualRuns,oddsEvidence,recoveredManualRuns,laterIdentityDiagnostics,eventClockDiagnostics};

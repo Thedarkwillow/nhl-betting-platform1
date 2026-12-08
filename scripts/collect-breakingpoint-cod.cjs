@@ -1,0 +1,103 @@
+"use strict";
+// BreakingPoint (breakingpoint.gg) COD per-map player statistics. Owner-reported full permission (2026-12-07).
+// Upcoming match pages embed each rostered player's last five matches per map (history); completed match pages
+// embed the same for the match just played (results for grading). Rows are normalized and archived immutably with
+// URL, observation clock and response digest. Courtesy limits: identifying user agent, 3 s between pages,
+// bounded pages per run, stop on 401/403/429.
+const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
+const ORIGIN="https://www.breakingpoint.gg";
+const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";
+const BASE="morning/esports-breakingpoint-cod-v1";
+const int=x=>Number.isSafeInteger(x),pos=x=>int(x)&&x>0;
+
+function nextData(html){
+ const m=/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
+ if(!m)throw Error("next_data_missing");
+ return JSON.parse(m[1]);
+}
+const queries=d=>d?.props?.pageProps?.trpcState?.json?.queries??[];
+const query=(d,name)=>queries(d).find(q=>JSON.stringify(q.queryKey).includes(name))?.state?.data;
+const unwrap=x=>x&&!Array.isArray(x)&&Array.isArray(x.data)?x.data:x;
+
+function matchList(d){
+ const pick=n=>{const v=unwrap(query(d,n));return Array.isArray(v)?v:[];};
+ const norm=m=>({matchId:m.id,status:m.status,datetime:m.datetime,team1Id:m.team_1_id,team2Id:m.team_2_id,team1:m.team1?.name??null,team2:m.team2?.name??null,
+  team1Score:m.team_1_score??null,team2Score:m.team_2_score??null,eventId:m.event_id});
+ const valid=m=>int(m?.id)&&int(m.team_1_id)&&int(m.team_2_id)&&Number.isFinite(Date.parse(m.datetime));
+ const seen=new Set(),out={upcoming:[],completed:[]};
+ for(const [k,n] of [["upcoming","fetchUpcomingMatches"],["completed","fetchCompletedMatches"]])
+  for(const m of pick(n))if(valid(m)&&!seen.has(m.id)){seen.add(m.id);out[k].push(norm(m));}
+ const modes=unwrap(query(d,"fetchModes"));
+ out.modes=Array.isArray(modes)?Object.fromEntries(modes.filter(x=>int(x?.id)).map(x=>[x.id,x.short_name||x.name])):{};
+ return out;
+}
+
+// Per-map rows from one match page. Every row must carry match, player, team, game number, mode and counts.
+function mapRows(d){
+ const s=d?.props?.pageProps,m=s?.initialMatchState;
+ if(!int(m?.id)||!int(m.team_1_id)||!int(m.team_2_id))throw Error("match_state_missing");
+ const rows=[],keys=new Set();
+ for(const r of s.playersLastFiveMatchStats??[]){
+  const g=r?.games?.game_num;
+  if(!pos(r?.match_id)||!pos(r.player_id)||!pos(r.team_id)||!int(g)||g<1||g>7||!int(r.mode_id)||!int(r.kills)||r.kills<0||!int(r.deaths)||r.deaths<0)continue;
+  const k=r.match_id+"|"+r.player_id+"|"+g;if(keys.has(k))continue;keys.add(k);
+  rows.push({matchId:r.match_id,matchDatetime:r.matches?.datetime??r.datetime??null,playerId:r.player_id,playerTag:String(r.player_tag??""),teamId:r.team_id,
+   gameNum:g,modeId:r.mode_id,kills:r.kills,deaths:r.deaths,
+   matchTeam1Id:r.matches?.team_1_id??null,matchTeam2Id:r.matches?.team_2_id??null,matchWinnerId:r.matches?.winner_id??null});
+ }
+ const picks=unwrap(query(d,"fetchGameBans"));
+ const maps=Array.isArray(picks)?picks.filter(x=>int(x?.map_number)&&int(x.mode_id)).map(x=>({mapNumber:x.map_number,modeId:x.mode_id,mapId:x.map_id??null})):[];
+ return {match:{matchId:m.id,status:m.status??null,datetime:m.datetime??null,completedAt:m.completed_at??null,bestOf:m.best_of??null,team1Id:m.team_1_id,team2Id:m.team_2_id,
+  team1:s.team1Name??null,team2:s.team2Name??null,team1Score:m.team_1_score??null,team2Score:m.team_2_score??null,winnerId:m.winner_id??null,eventId:m.event_id??null},maps,rows};
+}
+
+async function collect({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxPages=24,horizonHours=72,recentCompleted=10}={}){
+ const report={kind:"breakingpoint_cod_collection_v1",source:ORIGIN,permission:"owner-reported full permission 2026-12-07",requests:0,stopped:null,pages:[],matches:0,rows:0,failures:{}};
+ const get=async path=>{
+  if(report.requests>=maxPages||report.stopped)return null;
+  if(report.requests)await pause(3000);
+  report.requests++;
+  const r=await client(ORIGIN+path,{headers:{"User-Agent":UA,Accept:"text/html"},signal:AbortSignal.timeout(30000)});
+  const b=Buffer.from(await r.arrayBuffer());
+  if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}
+  if(r.status!==200){report.failures["http_"+r.status]=(report.failures["http_"+r.status]??0)+1;return null;}
+  return {path,observedAt:now().toISOString(),digest:sha(b),html:b.toString("utf8")};
+ };
+ const list=await get("/matches");if(!list)return {report,docs:[]};
+ let ml;try{ml=matchList(nextData(list.html));}catch(e){report.failures[e.message||"list_parse"]=1;return {report,docs:[]};}
+ const t=now().getTime();
+ const upcoming=ml.upcoming.filter(m=>{const s=Date.parse(m.datetime);return s>t&&s-t<=horizonHours*3600000;}).sort((a,b)=>Date.parse(a.datetime)-Date.parse(b.datetime));
+ const completed=ml.completed.sort((a,b)=>Date.parse(b.datetime)-Date.parse(a.datetime)).slice(0,recentCompleted);
+ report.listed={upcomingInHorizon:upcoming.length,completedRecent:completed.length};
+ const docs=[];
+ // Completed first: they settle frozen forecasts.
+ for(const [role,m] of [...completed.map(m=>["result",m]),...upcoming.map(m=>["history",m])]){
+  const p=await get("/match/"+m.matchId);if(!p)continue;
+  try{
+   const x=mapRows(nextData(p.html));
+   if(x.match.matchId!==m.matchId)throw Error("match_id_mismatch");
+   docs.push({kind:"breakingpoint_cod_match_page_v1",role,source:ORIGIN,sourceUrl:ORIGIN+p.path,observedAt:p.observedAt,responseSha256:p.digest,modes:ml.modes,...x});
+   report.pages.push({matchId:m.matchId,role,rows:x.rows.length,ownMatchRows:x.rows.filter(r=>r.matchId===m.matchId).length,maps:x.maps.length});
+   report.matches++;report.rows+=x.rows.length;
+  }catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"page_parse";report.failures[k]=(report.failures[k]??0)+1;}
+ }
+ return {report,docs};
+}
+
+async function archive(a,docs){
+ const keys=[];
+ for(const d of docs){
+  const bytes=Buffer.from(JSON.stringify(d)+"\n"),digest=sha(bytes);
+  const key=BASE+"/"+d.observedAt.slice(0,10)+"/"+d.match.matchId+"-"+d.role+"-"+digest.slice(0,16)+".json";
+  await immutable(a,key,bytes);keys.push(key);
+ }
+ return keys;
+}
+
+if(require.main===module)(async()=>{
+ const {report,docs}=await collect();
+ if(docs.length){report.archived=(await archive(archiveFrom(process.env),docs)).length;}
+ console.log(JSON.stringify(report));
+ if(report.stopped||!report.matches)process.exitCode=1;
+})().catch(e=>{console.error(JSON.stringify({status:"breakingpoint_collection_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});
+module.exports={collect,archive,matchList,mapRows,nextData};

@@ -115,13 +115,60 @@ async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,
  return report;
 }
 
+// Per-game full statistics: one stat per row, one column per player (10 per game).
+const FULL={"Role":"role","Level":"level","Kills":"kills","Deaths":"deaths","Assists":"assists","CS":"cs","CSM":"csm","Golds":"gold","GPM":"gpm","GOLD%":"goldShare",
+ "Vision Score":"visionScore","Wards placed":"wardsPlaced","Wards destroyed":"wardsDestroyed","VSPM":"vspm","Total damage to Champion":"damageToChampions","DPM":"dpm","DMG%":"damageShare",
+ "KP%":"killParticipation","Solo kills":"soloKills","GD@15":"gd15","CSD@15":"csd15","XPD@15":"xpd15","LVLD@15":"lvld15","Damage dealt to turrets":"turretDamage"};
+function fullStats(html,gameId){
+ const t=[...html.matchAll(/<table[\s\S]*?<\/table>/gi)].map(x=>x[0]).find(x=>/>\s*Golds\s*</.test(x)&&/>\s*Kills\s*</.test(x));
+ if(!t)throw Error("fullstats_table_missing");
+ const rows=[...t.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map(r=>[...r[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(c=>c[1]));
+ const playerRow=rows.find(r=>text(r[0])==="Player");if(!playerRow)throw Error("player_row_missing");
+ const cols=playerRow.slice(1).map(c=>{const m=/player-stats\/(\d+)\//.exec(c);return {playerId:m?Number(m[1]):null,player:text(c)||null};});
+ if(cols.length!==10||cols.some(c=>!c.playerId))throw Error("player_columns_invalid");
+ const out=cols.map((c,i)=>({gameId,playerId:c.playerId,player:c.player,side:i<5?"blue":"red"}));
+ for(const r of rows){const key=FULL[text(r[0])];if(!key)continue;
+  r.slice(1,11).forEach((c,i)=>{const v=text(c).replace(/%$/,"");out[i][key]=key==="role"?v||null:(v===""||v==="-"?null:Number.isFinite(Number(v))?Number(v):null);});}
+ for(const p of out)if(!Number.isSafeInteger(p.kills)||!Number.isSafeInteger(p.deaths)||!Number.isSafeInteger(p.assists))throw Error("kda_missing");
+ return out;
+}
+// Game ids come from archived player match lists (R2 reads only); each game page is fetched once.
+async function fullStatsBackfill(a,{season="S16",client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=60,maxPlayersScanned=400}={}){
+ const report={kind:"golgg_lol_fullstats_v1",source:ORIGIN,season,requests:0,stopped:null,playersScanned:0,gamesSeen:0,gamesArchived:0,gamesAlreadyDone:0,playerGames:0,failures:{}};
+ const fail=k=>report.failures[k]=(report.failures[k]??0)+1;
+ const m=await a.read(BASE+"/history/"+season+"-players.json",{missingOk:true});if(!m){report.status="season_manifest_missing";return report;}
+ const ids=new Set();
+ for(const p of JSON.parse(m.toString()).players.slice(0,maxPlayersScanned)){
+  const d=await a.read(BASE+"/history/done/"+season+"/"+p.playerId+".json",{missingOk:true});if(!d)continue;
+  const k=JSON.parse(d.toString()).key;if(!k)continue;const doc=await a.read(k,{missingOk:true});if(!doc)continue;report.playersScanned++;
+  for(const r of JSON.parse(doc.toString()).rows??[])if(Number.isSafeInteger(r.gameId))ids.add(r.gameId);
+ }
+ report.gamesSeen=ids.size;
+ const get=async path=>{if(report.requests>=maxRequests||report.stopped)return null;if(report.requests)await pause(5000);report.requests++;
+  const r=await client(ORIGIN+path,{headers:{"User-Agent":UA,Accept:"text/html"},signal:AbortSignal.timeout(45000)});const b=Buffer.from(await r.arrayBuffer());
+  if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200){fail("http_"+r.status);return null;}
+  return {path,observedAt:now().toISOString(),digest:sha(b),html:b.toString("utf8")};};
+ for(const id of [...ids].sort((x,y)=>y-x)){
+  if(report.stopped||report.requests>=maxRequests)break;
+  const done=BASE+"/fullstats/done/"+id+".json";if(await a.read(done,{missingOk:true})){report.gamesAlreadyDone++;continue;}
+  const pg=await get("/game/stats/"+id+"/page-fullstats/");if(!pg)continue;
+  try{const players=fullStats(pg.html,id);
+   const doc={kind:"golgg_lol_game_fullstats_v1",source:ORIGIN,sourceUrl:ORIGIN+pg.path,observedAt:pg.observedAt,responseSha256:pg.digest,gameId:id,players};
+   const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/fullstats/"+pg.observedAt.slice(0,10)+"/"+id+"-"+sha(bytes).slice(0,16)+".json";
+   await immutable(a,key,bytes);await immutable(a,done,Buffer.from(JSON.stringify({gameId:id,key,players:players.length})+"\n"));
+   report.gamesArchived++;report.playerGames+=players.length;
+  }catch(e){fail(/^[a-z_]+$/.test(e.message)?e.message:"page_parse");}
+ }
+ return report;
+}
 async function archive(a,docs){
  const keys=[];
  for(const d of docs){const bytes=Buffer.from(JSON.stringify(d)+"\n"),digest=sha(bytes);
   const key=BASE+"/"+d.observedAt.slice(0,10)+"/"+d.playerId+"-"+digest.slice(0,16)+".json";await immutable(a,key,bytes);keys.push(key);}
  return keys;
 }
-if(require.main===module&&process.argv.includes("--history")){historical(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped)process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"history_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});}
+if(require.main===module&&process.argv.includes("--fullstats")){fullStatsBackfill(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped)process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"fullstats_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});}
+else if(require.main===module&&process.argv.includes("--history")){historical(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped)process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"history_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});}
 else if(require.main===module)(async()=>{
  const players=(process.env.GOLGG_PLAYERS||"").split(",").map(s=>s.trim()).filter(Boolean);
  const {report,docs}=await collect({players});
@@ -129,4 +176,4 @@ else if(require.main===module)(async()=>{
  console.log(JSON.stringify(report));
  if(report.stopped||!report.rows)process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"golgg_collection_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});
-module.exports={collect,archive,playerIndex,matchRows,norm,historical};
+module.exports={collect,archive,playerIndex,matchRows,norm,historical,fullStats,fullStatsBackfill};

@@ -45,4 +45,7 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           GOLGG_PLAYERS: ${{ inputs.players }}
-        run: if [ -n "$GOLGG_PLAYERS" ]; then node scripts/collect-golgg-lol.cjs; else node scripts/collect-golgg-lol.cjs --history; fi
+        run: |
+          if [ -n "$GOLGG_PLAYERS" ]; then node scripts/collect-golgg-lol.cjs; exit $?; fi
+          node scripts/collect-golgg-lol.cjs --history || echo "history incomplete"
+          node scripts/collect-golgg-lol.cjs --fullstats

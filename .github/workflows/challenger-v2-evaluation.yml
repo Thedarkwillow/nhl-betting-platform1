@@ -38,8 +38,9 @@ jobs:
       - name: Skip protected capture hours (05-10 PT)
         id: window
         run: |
-          h=$(TZ=America/Los_Angeles date +%H)
-          if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo '{"status":"protected_morning_window"}'; fi
+          # Protected capture windows: 05:50-07:40 and 08:50-10:40 Pacific.
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -lt 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -lt 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo '{"status":"protected_morning_window"}'; fi
       - name: Challenger v2 vs frozen revision on identical graded forecasts (aggregates only)
         if: steps.window.outputs.skip != '1'
         env:

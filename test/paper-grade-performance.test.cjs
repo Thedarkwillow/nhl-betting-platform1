@@ -72,3 +72,14 @@ test("byCohort keeps exact freeze cohorts separate and does not dedupe across th
  a.equal(c.overallExcludingDemons.rows,2);a.equal(c.standardOnly.rows,2);a.equal(c.byTier.demon.rows,1);
  a.equal(s.byCohort["2026-12-06T06"].overall.rows,1);
 });
+test("no-direction rows carry a reason and how the only offered side resolved; they are graded, never voids",()=>{
+ const demon={...base,tier:"demon",sides:["Higher"],probability:{higher:0.2,lower:0.8,tie:0}};
+ const rows=[{...demon,playerId:"a",outcome:"lower"},{...demon,playerId:"b",outcome:"lower"},{...demon,playerId:"c",outcome:"higher"},
+  {...base,playerId:"d",probability:{higher:0.5,lower:0.5,tie:0}},{...base,playerId:"e",probability:null},{...base,playerId:"f",sides:undefined}];
+ const s=summarize(rows,{generatedAt:"2026-12-07T00:00:00Z"});
+ const d=s.byTier.demon;
+ a.equal(d.noDirection,3);a.equal(d.void,0);a.deepEqual(d.noDirectionReasons,{preferred_side_not_offered:3});
+ a.deepEqual(d.offeredSideWhenAvoided,{won:1,lost:2});a.equal(d.probabilityRows,3);
+ a.deepEqual(s.byTier.standard.noDirectionReasons,{tied_probability:1,no_probability:1,offered_sides_unknown:1});
+ a.ok(validatePublic(s,Date.parse("2026-12-07T01:00:00Z")).t);
+});

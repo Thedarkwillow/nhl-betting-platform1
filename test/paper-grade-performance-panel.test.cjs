@@ -41,3 +41,11 @@ test("panel lists each frozen cohort separately with Standard-only and Demon-exc
  a.deepEqual(rows.map(r=>r.label),["2026-12-06 09:00 PT","2026-12-06 09:00 PT · Standard only","2026-12-06 09:00 PT · excluding Demons","2026-12-05 09:00 PT"]);
  a.match(p.html(m),/By Frozen cohort/);
 });
+test("panel explains no-direction rows as graded and never voids",()=>{
+ const p=require("../assets/paper-grade-performance-panel.js");
+ const {summarize}=require("../src/paper-grade-performance.cjs");
+ const base={platform:"PrizePicks",sport:"NHL",market:"points",period:"full_game",eventId:"e",line:1.5,tier:"demon",model:"m",sides:["Higher"],asOf:"2026-12-07T17:00:00Z",probability:{higher:0.2,lower:0.8,tie:0},baseline:{higher:0.5,lower:0.5,tie:0}};
+ const s=summarize([{...base,playerId:"a",outcome:"lower"},{...base,playerId:"b",outcome:"higher"}],{generatedAt:"2026-12-08T00:00:00Z"});
+ const html=p.html(p.viewModel?p.viewModel(s):s);
+ a.match(html,/2 graded forecasts have no scored direction/);a.match(html,/not voids/);a.match(html,/won 1 and lost 1/);
+});

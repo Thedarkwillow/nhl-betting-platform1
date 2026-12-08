@@ -94,10 +94,36 @@ async function archive(a,docs){
  return keys;
 }
 
-if(require.main===module)(async()=>{
+// Shape-only probe of the site's own tRPC paging, using the exact query input embedded in /matches.
+async function probe({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ const out={kind:"breakingpoint_trpc_probe_v1",requests:0,attempts:[]};
+ const get=async(path,accept="text/html")=>{if(out.requests)await pause(3000);out.requests++;const r=await client(ORIGIN+path,{headers:{"User-Agent":UA,Accept:accept},signal:AbortSignal.timeout(30000)});const b=Buffer.from(await r.arrayBuffer());return {status:r.status,type:r.headers?.get?.("content-type")??null,text:b.toString("utf8")};};
+ const page=await get("/matches");const d=nextData(page.text);
+ const seasons=(d.props.pageProps.allSeasons??[]).map(x=>({id:x.id,year:x.year,league:x.league_id,title:x.title?.name_short??x.title?.name??null,start:x.start_date,end:x.end_date}));
+ out.seasons=seasons;
+ const q=queries(d).find(x=>JSON.stringify(x.queryKey).includes("fetchMatchesPage"));
+ const input=q?.queryKey?.[1]?.input;out.embeddedInputKeys=input?Object.keys(input):null;
+ const past=seasons.filter(x=>x.id!==input?.seasonId).sort((a,b)=>(b.year??0)-(a.year??0))[0];
+ const variants=[];
+ if(input&&past){
+  const i={...input,seasonId:past.id,status:"completed"};
+  variants.push(["get_plain","/api/trpc/matches.fetchMatchesPage?input="+encodeURIComponent(JSON.stringify({json:i}))]);
+  variants.push(["get_batch","/api/trpc/matches.fetchMatchesPage?batch=1&input="+encodeURIComponent(JSON.stringify({0:{json:i}}))]);
+  variants.push(["get_cached","/api/trpc/cached.matches.fetchMatchesPage?input="+encodeURIComponent(JSON.stringify({json:i}))]);
+ }
+ for(const [name,path] of variants){
+  const r=await get(path,"application/json");let shape=null;
+  try{const j=JSON.parse(r.text);const x=Array.isArray(j)?j[0]:j;const data=x?.result?.data?.json??x?.result?.data;shape={topKeys:Object.keys(x??{}),rows:Array.isArray(data?.data)?data.data.length:null,nextCursor:data?.nextCursor?Object.keys(data.nextCursor):null,firstRowKeys:data?.data?.[0]?Object.keys(data.data[0]).slice(0,25):null,errorCode:x?.error?.json?.data?.code??x?.error?.data?.code??null};}catch{}
+  out.attempts.push({name,status:r.status,type:r.type,bytes:r.text.length,shape,probedSeason:past?.id??null});
+  if([401,403,429].includes(r.status))break;
+ }
+ return out;
+}
+if(require.main===module&&process.argv.includes("--probe")){probe().then(r=>console.log(JSON.stringify(r)));}
+else if(require.main===module)(async()=>{
  const {report,docs}=await collect();
  if(docs.length){report.archived=(await archive(archiveFrom(process.env),docs)).length;}
  console.log(JSON.stringify(report));
  if(report.stopped||!report.matches)process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"breakingpoint_collection_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});
-module.exports={collect,archive,matchList,mapRows,nextData};
+module.exports={collect,archive,matchList,mapRows,nextData,probe};

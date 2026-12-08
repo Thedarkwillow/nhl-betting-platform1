@@ -233,3 +233,15 @@ t('inactive listings without a comment are skipped only when flagged inactive wi
  game.homeTeam.players[5]={personId:99,comment:'',status:'INACTIVE',statistics:{minutes:'',points:2}};
  assert.equal(parsePage(html()),null);
 });
+
+t('a rounded :60 seconds clock carries into the next minute; other out-of-range seconds still fail',()=>{
+ const {parsePage}=require('../scripts/nba-official-web-boxscore.cjs');
+ const game={gameId:'0022601208',gameStatus:3,gameStatusText:'Final'};
+ for(const [side,offset,points] of [['homeTeam',10,12],['awayTeam',20,9]]){
+  game[side]={teamTricode:side==='homeTeam'?'BOS':'TOR',score:5*points,players:Array.from({length:5},(_,i)=>({personId:offset+i,comment:'',statistics:{minutes:'48:00',points,reboundsTotal:1,assists:2,threePointersMade:0,steals:1,blocks:0,turnovers:1}}))};
+ }
+ const html=()=>'<script type="application/json" id="__NEXT_DATA__">'+JSON.stringify({props:{pageProps:{game}}})+'</script>';
+ game.homeTeam.players[0].statistics.minutes='31:60';
+ const ok=parsePage(html());assert.ok(ok);assert.equal(ok.game.homeTeam.players[0].statistics.minutes,'PT32M00S');
+ game.homeTeam.players[0].statistics.minutes='31:61';const why={};assert.equal(parsePage(html(),why),null);assert.equal(why.reason,'minutes_format');
+});

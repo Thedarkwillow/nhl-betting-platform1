@@ -23,7 +23,12 @@ function nextDay(s,y,at,rr){
  for(let t=anchor;t>=first;t-=86400000)dates.push(t);
  for(let t=last;t>anchor;t-=86400000)dates.push(t);
  let retry=null;
- for(const t of dates){const date=day(t),old=rr.filter(r=>r.sport===s&&r.date===date);if(!old.length)return date;if(old.some(r=>r.complete===true)||old.some(r=>dt(at)-dt(r.observedAt)<7*86400000))continue;retry??=date;}
+ // Incomplete days are retried after 7 days, except the last 3 completed days, which grading needs: those
+ // are retried after 2 hours and ahead of older retries.
+ for(const t of dates){const date=day(t),old=rr.filter(r=>r.sport===s&&r.date===date);if(!old.length)return date;if(old.some(r=>r.complete===true))continue;
+  const age=dt(at)-Math.max(...old.map(r=>dt(r.observedAt))),fresh=dt(local)-t<=3*86400000;
+  if(fresh&&age>=2*3600000)return date;
+  if(age<7*86400000)continue;retry??=date;}
  return retry;
 }
 async function run(root,{client=fetch,now=clock}={}){

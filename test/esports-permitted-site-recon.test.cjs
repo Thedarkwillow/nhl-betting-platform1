@@ -42,3 +42,8 @@ test("chains follow the first matching same-site link per step",async()=>{
  assert.deepEqual(seen,["/robots.txt","/list","/match/42"]);
  assert.equal(r.pages[1].path,"/match/42");
 });
+
+test("relative links resolve against the page path",()=>{
+ const s=shape('<a href="../team-stats/3108/split-ALL/">t</a>',"https://gol.gg",{base:"https://gol.gg/teams/list/season-S16/"});
+ assert.ok(s.linkPatterns.some(([p])=>p==="/teams/list/team-stats/N/split-ALL"));
+});

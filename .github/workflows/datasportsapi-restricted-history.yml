@@ -2,9 +2,7 @@ name: DataSportsAPI restricted esports history
 on:
   pull_request:
     paths: ['scripts/datasportsapi_restricted_history.py','scripts/r2-restricted-chain.cjs','scripts/datasportsapi_quota_guard.py','test/test_datasportsapi_restricted_history.py','scripts/datasportsapi_esports_preflight.py','.github/workflows/datasportsapi-restricted-history.yml']
-  push:
-    branches: [main]
-    paths: ['.github/workflows/datasportsapi-restricted-history.yml','scripts/datasportsapi_restricted_history.py']
+  # No push trigger: a merge ran the job and made 1 request to a key that returns HTTP 402 (run 47958520117).
   # Paused 2026-12-07: the key returns HTTP 402 from the first request (run 47780845269). DataSportsAPI's free
   # access is a time-limited trial and expired keys return 402 until a paid plan starts. No purchase is approved,
   # so the daily schedule would only repeat an ineffective call. Manual dispatch remains for a re-check.

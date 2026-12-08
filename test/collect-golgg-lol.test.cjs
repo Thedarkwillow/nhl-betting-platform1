@@ -1,0 +1,29 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const {collect,playerIndex,matchRows}=require("../scripts/collect-golgg-lol.cjs");
+const listHtml='<table><tr><th>Player</th><th>Country</th><th>Games</th><th>Avg kills</th></tr>'+
+ '<tr><td><a href="./player-stats/7053/season-S16/split-ALL/tournament-ALL/">Faker</a></td><td>KR</td><td>40</td><td>3.1</td></tr>'+
+ '<tr><td><a href="./player-stats/11/season-S16/split-ALL/tournament-ALL/">Chovy</a></td><td>KR</td><td>50</td><td>3.5</td></tr></table>';
+const mlHtml='<table><tr><th>Champion</th><th>Result</th><th>Duration</th><th>KDA</th><th>CSM</th><th>DPM</th><th>KP%</th><th>Build</th><th>Date</th><th>Game</th><th>Tournament</th></tr>'+
+ '<tr><td>Ahri</td><td>Victory</td><td>31:02</td><td>5/1/7</td><td>9.1</td><td>700</td><td>60%</td><td></td><td>2026-11-02</td><td><a href="../game/stats/80283/page-game/">G1</a></td><td>Worlds 2026</td></tr>'+
+ '<tr><td>Orianna</td><td>Defeat</td><td>28:10</td><td>-</td><td>8.0</td><td>500</td><td>40%</td><td></td><td>2026-11-01</td><td><a href="../game/stats/80282/page-game/">G2</a></td><td>Worlds 2026</td></tr></table>';
+
+test("player index maps normalized names to gol.gg ids",()=>{
+ const i=playerIndex(listHtml);
+ assert.deepEqual(i.get("faker"),{playerId:7053,name:"Faker",games:40});
+});
+
+test("match rows are mapped by header and validated",()=>{
+ const {rows,rejected}=matchRows(mlHtml);
+ assert.deepEqual(rows,[{gameId:80283,date:"2026-11-02",champion:"Ahri",result:"win",kills:5,deaths:1,assists:7,csm:9.1,duration:"31:02",tournament:"Worlds 2026"}]);
+ assert.deepEqual(rejected,{kda:1});
+});
+
+test("collect paces requests, reports unmatched names and seeds by games when no names are given",async()=>{
+ const calls=[],pauses=[];const res=(s,h)=>({status:s,arrayBuffer:async()=>Buffer.from(h)});
+ const client=async u=>{calls.push(new URL(u).pathname);return res(200,u.includes("/players/list/")?listHtml:mlHtml);};
+ const a=await collect({players:["Faker","Nobody"],client,pause:async ms=>pauses.push(ms)});
+ assert.equal(a.report.failures.name_not_indexed,1);assert.equal(a.docs.length,1);assert.deepEqual(pauses,[5000]);
+ const b=await collect({seedTop:1,client,pause:async()=>{}});
+ assert.equal(b.docs[0].playerId,11);
+});

@@ -1,0 +1,48 @@
+name: gol.gg LoL per-game collection
+on:
+  pull_request:
+    paths: ['scripts/collect-golgg-lol.cjs','test/collect-golgg-lol.test.cjs','.github/workflows/golgg-lol-collection.yml']
+  workflow_dispatch:
+    inputs:
+      players:
+        description: Comma-separated player names (empty = top players by games, verification run)
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: golgg-lol-collection
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node --test test/collect-golgg-lol.test.cjs
+  collect:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Skip protected capture hours (05-10 PT)
+        id: window
+        run: |
+          h=$(TZ=America/Los_Angeles date +%H)
+          if [[ "$h" =~ ^(05|06|07|08|09|10)$ ]]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo '{"status":"protected_morning_window"}'; fi
+      - name: Collect and archive (owner-permitted, paced)
+        if: steps.window.outputs.skip != '1'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          GOLGG_PLAYERS: ${{ inputs.players }}
+        run: node scripts/collect-golgg-lol.cjs

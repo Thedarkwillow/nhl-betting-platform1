@@ -95,16 +95,44 @@ function matchGames(m,slug="cod"){
    team1Id:g.team_1_id??m.team_1_id,team2Id:g.team_2_id??m.team_2_id,team1Score:g.team_1_score??null,team2Score:g.team_2_score??null,
    durationSeconds:int(g.gametime_min)&&int(g.gametime_sec)?g.gametime_min*60+g.gametime_sec:null});
   for(const p of g.player_stats??[]){
-   if(!pos(p?.player_id)||!pos(p.team_id)||!int(p.kills)||p.kills<0||!int(p.deaths)||p.deaths<0)continue;
-   players.push({matchId:m.id,gameNum:g.game_num,modeId:g.mode_id,mapId:g.map_id??null,playerId:p.player_id,playerTag:String(p.player_tag??""),teamId:p.team_id,
+   // CS2 records carry no numeric player id; identity is then the player tag within the team (flagged).
+   const tagOnly=!pos(p?.player_id)&&slug==="cs2"&&typeof p?.player_tag==="string"&&p.player_tag.trim().length>0;
+   if((!pos(p?.player_id)&&!tagOnly)||!pos(p.team_id)||!int(p.kills)||p.kills<0||!int(p.deaths)||p.deaths<0)continue;
+   players.push({matchId:m.id,gameNum:g.game_num,modeId:g.mode_id,mapId:g.map_id??null,playerId:tagOnly?null:p.player_id,identity:tagOnly?"tag_within_team":"provider_player_id",playerTag:String(p.player_tag??""),teamId:p.team_id,
+    firstBloods:int(p.first_blood_count)?p.first_blood_count:null,firstDeaths:int(p.first_death_count)?p.first_death_count:null,
     kills:p.kills,deaths:p.deaths,assists:int(p.assists)?p.assists:null,damage:Number.isFinite(p.damage)?p.damage:null,rating:Number.isFinite(p.bp_rating)?p.bp_rating:null,
     highestStreak:int(p.highest_streak)?p.highest_streak:null,nonTradedKills:int(p.non_traded_kills)?p.non_traded_kills:null,
     objective:Object.fromEntries(OBJECTIVE_KEYS.filter(k=>Number.isFinite(p[k])).map(k=>[k,p[k]]))});
   }
  }
- const seen=new Set();for(const r of players){const k=r.matchId+"|"+r.gameNum+"|"+r.playerId;if(seen.has(k))throw Error("duplicate_player_game");seen.add(k);}
+ const seen=new Set();for(const r of players){const k=r.matchId+"|"+r.gameNum+"|"+(r.playerId??r.teamId+":"+r.playerTag.toLowerCase());if(seen.has(k))throw Error("duplicate_player_game");seen.add(k);}
  return {match:{matchId:m.id,slug,status:m.status??null,datetime:m.datetime??null,completedAt:m.completed_at??null,bestOf:m.best_of??null,eventId:m.event_id??null,
   team1Id:m.team_1_id,team2Id:m.team_2_id,team1Score:m.team_1_score??null,team2Score:m.team_2_score??null,winnerId:m.winner_id??null},games,players};
+}
+// CS2 (incremental): the site's completed list holds recent matches only, so each run archives any not yet done.
+async function cs2(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=30}={}){
+ const report={kind:"breakingpoint_cs2_collection_v1",source:ORIGIN,requests:0,stopped:null,listed:0,matchesArchived:0,matchesAlreadyDone:0,games:0,playerGames:0,failures:{}};
+ const fail=k=>report.failures[k]=(report.failures[k]??0)+1;
+ const get=async path=>{if(report.requests>=maxRequests||report.stopped)return null;if(report.requests)await pause(3000);report.requests++;
+  const r=await client(ORIGIN+path,{headers:{"User-Agent":UA,Accept:"application/json"},signal:AbortSignal.timeout(30000)});const b=Buffer.from(await r.arrayBuffer());
+  if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200){fail("http_"+r.status);return null;}
+  return {path,observedAt:now().toISOString(),digest:sha(b),text:b.toString("utf8")};};
+ const l=await get("/api/trpc/cached.matches.fetchCompletedMatches?input="+encodeURIComponent(JSON.stringify({json:{seeOnlyCDL:false,slug:"cs2"}})));if(!l)return report;
+ let list;try{const d=JSON.parse(l.text)?.result?.data?.json;list=(Array.isArray(d)?d:d?.data??[]).filter(x=>Number.isSafeInteger(x?.id));}catch{fail("list_parse");return report;}
+ report.listed=list.length;
+ for(const x of list){
+  const done=BASE.replace("cod","cs2")+"/done/"+x.id+".json";
+  if(await a.read(done,{missingOk:true})){report.matchesAlreadyDone++;continue;}
+  const path="/api/trpc/matches.fetchMatchPageMatch?input="+encodeURIComponent(JSON.stringify({json:{matchId:x.id,slug:"cs2"}}));
+  const p=await get(path);if(!p)continue;
+  try{const m=JSON.parse(p.text)?.result?.data?.json,g=matchGames(m,"cs2");if(g.match.matchId!==x.id)throw Error("match_id_mismatch");
+   const doc={kind:"breakingpoint_cs2_match_games_v1",source:ORIGIN,sourceUrl:ORIGIN+path,observedAt:p.observedAt,responseSha256:p.digest,team1:m.team1?.name??null,team2:m.team2?.name??null,...g};
+   const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE.replace("cod","cs2")+"/"+p.observedAt.slice(0,10)+"/"+x.id+"-"+sha(bytes).slice(0,16)+".json";
+   await immutable(a,key,bytes);await immutable(a,done,Buffer.from(JSON.stringify({matchId:x.id,key,games:g.games.length,playerGames:g.players.length})+"\n"));
+   report.matchesArchived++;report.games+=g.games.length;report.playerGames+=g.players.length;
+  }catch(e){fail(/^[a-z_]+$/.test(e.message)?e.message:"payload_parse");}
+ }
+ return report;
 }
 // Historical backfill with checkpoints. Finished seasons get an immutable manifest of completed match ids after
 // one full listing; archived matches get an immutable marker. Neither is ever downloaded again.
@@ -249,7 +277,8 @@ async function cs2Probe({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms))
  if(page.status===200){try{const d=nextData(page.text);out.cs2MatchesPage.pagePropsKeys=Object.keys(d.props?.pageProps??{}).slice(0,20);out.cs2MatchesPage.seasons=(d.props?.pageProps?.allSeasons??[]).map(x=>({id:x.id,year:x.year,league:x.league_id,title:x.title?.name_short??null}));}catch{}}
  return out;
 }
-if(require.main===module&&process.argv.includes("--cs2-probe")){cs2Probe().then(r=>console.log(JSON.stringify(r)));}
+if(require.main===module&&process.argv.includes("--cs2")){cs2(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped)process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"cs2_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});}
+else if(require.main===module&&process.argv.includes("--cs2-probe")){cs2Probe().then(r=>console.log(JSON.stringify(r)));}
 else if(require.main===module&&process.argv.includes("--match-proc")){matchProcProbe().then(r=>console.log(JSON.stringify(r)));}
 else if(require.main===module&&process.argv.includes("--probe")){probe().then(r=>console.log(JSON.stringify(r)));}
 else if(require.main===module&&process.argv.includes("--procedures")){procedures().then(r=>console.log(JSON.stringify(r)));}
@@ -260,4 +289,4 @@ else if(require.main===module)(async()=>{
  console.log(JSON.stringify(report));
  if(report.stopped||!report.matches)process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"breakingpoint_collection_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});
-module.exports={collect,archive,matchList,mapRows,nextData,probe,historical,procedures,matchGames};
+module.exports={collect,archive,matchList,mapRows,nextData,probe,historical,procedures,matchGames,cs2};

@@ -28,3 +28,9 @@ test("the public contract accepts valid movement and rejects malformed movement"
  a.doesNotThrow(()=>c.validate(d,Date.parse(d.generatedAt)+1000));
  d.rows[i].lineMovement.extra=1;a.throws(()=>c.validate(d,Date.parse(d.generatedAt)+1000));
 });
+test("contract accepts team/opponent codes and rejects bad or identical ones",()=>{
+ const c=require("../src/public-multisport-research-contract.cjs"),d=JSON.parse(JSON.stringify(require("../data/multisport-board-model-research.json")));
+ const at=Date.parse(d.generatedAt)+1000;d.rows[0]={...d.rows[0],team:"BOS",opponent:"TOR"};a.doesNotThrow(()=>c.validate(d,at));
+ d.rows[0].opponent="BOS";a.throws(()=>c.validate(d,at));d.rows[0].opponent="<b>";a.throws(()=>c.validate(d,at));
+ delete d.rows[0].opponent;a.throws(()=>c.validate(d,at));
+});

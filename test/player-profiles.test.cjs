@@ -36,3 +36,16 @@ test("line movement shows previous and first lines, nothing without history",()=
  a.match(h,/moved up 3 → 3.5/);a.match(h,/earlier line seen 1 h ago/);a.match(h,/first seen at 2.5/);
  a.equal(pp.moveLine({line:3.5},now),"");
 });
+test("team/opponent filters, pagination, abstention and context lines",()=>{
+ const pp=require("../assets/player-profiles.js");const a=require("node:assert/strict");
+ const rows=[];for(let i=0;i<65;i++)rows.push({sport:"NHL",player:"P"+String(i).padStart(2,"0"),team:i%2?"BOS":"TOR",opponent:i%2?"TOR":"MTL",market:"sog",line:1.5,tier:"standard",side:"Higher",rawOutcomeMass:0.4,gameStartAt:"2026-12-09T00:00:00Z",observedAt:"2026-12-08T17:00:00Z"});
+ const ix=pp.index({generatedAt:"2026-12-08T17:05:00Z",rows});
+ a.deepEqual(ix.teams,["BOS","MTL","TOR"]);
+ a.equal(pp.filterPlayers(ix,{team:"BOS"}).length,32);a.equal(pp.filterPlayers(ix,{opponent:"MTL"}).length,33);
+ const all=pp.filterPlayers(ix,{});a.equal((pp.listHtml(all,0).match(/pp-player/g)||[]).length,30);a.equal((pp.listHtml(all,2).match(/pp-player/g)||[]).length,5);
+ a.match(pp.pagerHtml(65,0),/Page 1 of 3/);a.match(pp.pagerHtml(65,0),/disabled>Previous/);a.match(pp.pagerHtml(10,0),/10 players/);
+ a.match(pp.abstain({tier:"demon",sides:{Higher:0.22}}),/abstains: it favours Lower, but only Higher/);
+ a.equal(pp.abstain({tier:"standard",sides:{Higher:0.3,Lower:0.7}}),"");a.equal(pp.abstain({tier:"goblin",sides:{Higher:0.8}}),"");
+ a.match(pp.contextLine({contextResearch:{features:2,missing:17,availability:"unknown"}}),/2 of 19 features available, 17 missing · participation unknown/);
+ const html=pp.profile(ix.players[1],"all",Date.parse("2026-12-08T18:00:00Z"));a.match(html,/BOS vs TOR/);a.match(html,/not qualified/);
+});

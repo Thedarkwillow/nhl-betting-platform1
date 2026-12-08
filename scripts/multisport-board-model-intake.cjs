@@ -106,11 +106,13 @@ function publicContext(o,obs){
 function namedPartnerRows(x,rows,source,at){
  if(x.platform!=="PrizePicks"||x.d.source!==partner)return [];
  const names=new Map(source.filter(o=>o.identity).map(o=>[o.offerId,o.identity.player]));
+ const teams=new Map(source.filter(o=>o.identity).map(o=>[o.offerId,o.identity]));
+ const code=x=>typeof x==="string"&&/^[A-Z0-9]{2,5}$/.test(x)?x:null;
  return rows.flatMap(o=>{
-  const player=names.get(o.offerId);
+  const player=names.get(o.offerId),tm=code(teams.get(o.offerId)?.team),op=code(teams.get(o.offerId)?.opponent);
   if(typeof player!=="string"||player.length<1||player.length>100||/[\x00-\x1f<>]/.test(player)||!Number.isFinite(o.line)||
    !Number.isFinite(o.rawOutcomeMass)||o.rawOutcomeMass<0||o.rawOutcomeMass>1)return [];
-  return [{sport:x.sport,platform:x.platform,source:partner,player,market:o.market,line:o.line,tier:o.tier,side:o.side,
+  return [{sport:x.sport,platform:x.platform,source:partner,player,...(tm&&op&&tm!==op?{team:tm,opponent:op}:{}),market:o.market,line:o.line,tier:o.tier,side:o.side,
    observedAt:x.r.observedAt,gameStartAt:o.startAt,sourceDigest:x.r.sha256,rawOutcomeMass:o.rawOutcomeMass,...(o.historyProfile?{historyProfile:o.historyProfile}:{}),
    ...(publicContext(o,x.r.observedAt)?{contextResearch:publicContext(o,x.r.observedAt)}:{}),
    model:"archived-tier-threshold-distribution-v1",calibrated:false,originalPlatformVerified:false,positiveParticipationVerified:false,

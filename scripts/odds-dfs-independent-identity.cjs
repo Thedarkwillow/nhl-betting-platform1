@@ -52,6 +52,11 @@ async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().to
  const year=new Date(dt(now)).getUTCFullYear()-(new Date(dt(now)).getUTCMonth()<2?1:0),nhlYear=new Date(dt(now)).getUTCFullYear()-(new Date(dt(now)).getUTCMonth()<7?1:0);let nflDoc=null,nflDigest=null;try{const p=readDocs(root,[year],{allowMissing:true,notAfter:now}).at(-1);nflDoc=p?.doc??null;nflDigest=p?.digest??null;}catch{}
  let nbaIdx=new Map();try{nbaIdx=nbaHistoryIndex(root,now);}catch{result.failures++;}
  const relevant=(s,g)=>discover?dt(g.startAt)>dt(now)+900000&&dt(g.startAt)<=dt(now)+(s==="NFL"?7*24:36)*3600000:future.some(d=>d.sport===s&&close(d.event.commence_time,g.startAt)&&clubs(s,g.teams).some(t=>t.homeAway==="home"&&t.aliases.some(a=>norm(a)===norm(d.event.home_team)))&&clubs(s,g.teams).some(t=>t.homeAway==="away"&&t.aliases.some(a=>norm(a)===norm(d.event.away_team))));
+ // nflverse publishes weekly rosters a few days into each week. Until the target week appears, the ESPN id to GSIS id
+ // crosswalk may use the latest published week up to two weeks earlier; the player must still be on the same team in the
+ // current ESPN roster and map to exactly one GSIS id. Roster-only additions are never made from an earlier week.
+ const rosterWeeks=new Set((nflDoc?.rosters??[]).map(x=>x.week));
+ const rosterWeek=week=>{if(week===null||rosterWeeks.has(week))return week;for(let w=week-1;w>=week-2;w--)if(rosterWeeks.has(w))return w;return week;};
  async function roster(s,g,week=null){
   const rows=[],proofs=[];
   for(const t of g.teams){
@@ -60,7 +65,7 @@ async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().to
    proofs.push(q.sha256);
    for(const p of rr){const team=code(s,p.team);let playerId=p.playerId;
     if(s==="NBA"){const ids=nbaIdx.get(JSON.stringify([norm(p.name),team]));if(ids?.size!==1)continue;const [id,games]=[...ids.entries()][0];if(games.size<2)continue;playerId=id;}
-    if(s==="NFL"){const rs=(nflDoc?.rosters??[]).filter(x=>String(x.espnId)===String(p.playerId)&&x.week===week&&code(s,x.team)===team&&norm(x.name)===norm(p.name)&&/^00-\d{7}$/.test(x.gsisId??""));const ids=new Set(rs.map(x=>x.gsisId));if(ids.size!==1)continue;playerId=[...ids][0];}
+    if(s==="NFL"){const rs=(nflDoc?.rosters??[]).filter(x=>String(x.espnId)===String(p.playerId)&&x.week===rosterWeek(week)&&code(s,x.team)===team&&norm(x.name)===norm(p.name)&&/^00-\d{7}$/.test(x.gsisId??""));const ids=new Set(rs.map(x=>x.gsisId));if(ids.size!==1)continue;playerId=[...ids][0];}
     rows.push({playerId:String(playerId),name:p.name,team,position:p.position??null});
    }
   }
@@ -73,7 +78,7 @@ async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().to
   const s=k.split(":")[0];if(s==="NHL"||!relevant(s,g))continue;const pair=gamePair(s,g);let id,extra=[],week=null;tally(s.toLowerCase()+"_espn_schedule_matches");
   if(s==="NBA"){const candidates=nbaGames.filter(x=>samePair(gamePair(s,x),pair)&&close(x.startAt,g.startAt));if(candidates.length!==1){tally("nba_official_schedule_unmatched");continue;}id=candidates[0].id;extra=[candidates[0].proof];}
   else{const candidates=(nflDoc?.games??[]).filter(x=>x.completedScoreObserved===false&&samePair({home:code(s,x.home),away:code(s,x.away)},pair)&&close(x.startAt,g.startAt)&&String(x.espnEventId)===g.eventId);if(candidates.length!==1){tally("nfl_schedule_unmatched");continue;}id=candidates[0].gameId;week=candidates[0].week;extra=nflDigest?[nflDigest]:[];}
-  const r=await roster(s,g,week),at=clock();if(s==="NFL"&&nflDigest){const rr=(nflDoc?.rosters??[]).filter(x=>x.week===week&&[pair.home,pair.away].includes(code(s,x.team))&&/^00-\d{7}$/.test(x.gsisId??"")&&x.name).map(x=>({playerId:x.gsisId,team:code(s,x.team),name:x.name,position:x.position??null}));r.rows=uniqueRoster([...r.rows,...rr]);}if(r.rows.length&&dt(at)<dt(g.startAt)-900000)result.events.push({sport:s,eventId:String(id),startAt:g.startAt,observedAt:at,teams:clubs(s,g.teams),roster:r.rows,identityProofs:[proof.sha256,...extra,...r.proofs]});
+  if(s==="NFL"&&rosterWeek(week)!==week)tally("nfl_roster_week_fallback_"+(week-rosterWeek(week)));const r=await roster(s,g,week),at=clock();if(s==="NFL"&&nflDigest&&rosterWeeks.has(week)){const rr=(nflDoc?.rosters??[]).filter(x=>x.week===week&&[pair.home,pair.away].includes(code(s,x.team))&&/^00-\d{7}$/.test(x.gsisId??"")&&x.name).map(x=>({playerId:x.gsisId,team:code(s,x.team),name:x.name,position:x.position??null}));r.rows=uniqueRoster([...r.rows,...rr]);}if(r.rows.length&&dt(at)<dt(g.startAt)-900000)result.events.push({sport:s,eventId:String(id),startAt:g.startAt,observedAt:at,teams:clubs(s,g.teams),roster:r.rows,identityProofs:[proof.sha256,...extra,...r.proofs]});
  }
  // For NHL use independently observed ESPN pregame schedule plus digest-verified earlier official schedule/roster facts.
  for(const {g,proof} of espn.values())if(g.sport==="nhl"&&relevant("NHL",g)){

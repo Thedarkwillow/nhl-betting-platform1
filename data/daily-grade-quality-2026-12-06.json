@@ -1,8 +1,8 @@
 {
   "kind": "public_daily_six_quality_gates_v1",
   "slateDate": "2026-12-06",
-  "sourceGeneratedAt": "2026-12-08T00:04:06.543Z",
-  "generatedAt": "2026-12-08T00:04:06.681Z",
+  "sourceGeneratedAt": "2026-12-08T00:53:59.100Z",
+  "generatedAt": "2026-12-08T00:53:59.180Z",
   "tracks": [
     {
       "id": "nhl_points",
@@ -34,7 +34,7 @@
     },
     {
       "id": "nfl_rushing",
-      "status": "awaiting_complete_final",
+      "status": "monitor_future",
       "yards": null,
       "attempts": null,
       "notIndependentEntries": true,
@@ -42,10 +42,10 @@
     },
     {
       "id": "unresolved",
-      "status": "awaiting_complete_final",
+      "status": "needs_individual_evidence",
       "nhlPending": 1,
-      "nflUnresolved": null,
-      "nflFirstDistinctThresholdUnresolved": null,
+      "nflUnresolved": 0,
+      "nflFirstDistinctThresholdUnresolved": 0,
       "evidenceNeeded": "Official boxscore and exact identity/appearance; do not convert to a loss or a platform refund"
     },
     {
@@ -60,15 +60,15 @@
     },
     {
       "id": "automated_grading",
-      "status": "incomplete_sources",
+      "status": "aggregate_evidence_reconciled",
       "officialNhlFinals": true,
-      "officialNflFinals": false,
+      "officialNflFinals": true,
       "privateLedgerPreserved": true,
       "remedy": "Generate this fail-closed aggregate check each day after final-only original Git grading; never publish player rows"
     }
   ],
   "gradedNhlFinalOnly": true,
-  "gradedNflFinalOnly": false,
+  "gradedNflFinalOnly": true,
   "notActualBettingROI": true,
   "officialWagersPlaced": 0,
   "modelPromoted": false,

@@ -22,7 +22,9 @@ function originalScope(sport,source,display){
  }
  // Offer-side map labels only. Never use them to assign independent provider maps.
  const m=/^(kills|headshots)_on_maps_([1-7](?:_[1-7])*)$/.exec(source);
- if(!m||!["CS2","VALORANT"].includes(sport))return null;
+ // Dota 2: only explicit "Kills on Maps N+M" (labels seen 2026-12-08, run 48134923042). Fantasy points need Underdog's
+ // scoring formula verified first and stay unmapped.
+ if(!m||!(["CS2","VALORANT"].includes(sport)||(sport==="DOTA2"&&m[1]==="kills")))return null;
  const maps=m[2].split("_").map(Number),label=m[1]==="kills"?"Kills":"Headshots";
  if(display!==label+" on Maps "+maps.join("+"))return null;
  const c=classify({platform:"Underdog",sport,market:label,period:"maps "+maps.join(" "),maps});

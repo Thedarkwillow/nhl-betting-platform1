@@ -47,3 +47,8 @@ test("relative links resolve against the page path",()=>{
  const s=shape('<a href="../team-stats/3108/split-ALL/">t</a>',"https://gol.gg",{base:"https://gol.gg/teams/list/season-S16/"});
  assert.ok(s.linkPatterns.some(([p])=>p==="/teams/list/team-stats/N/split-ALL"));
 });
+
+test("a base href decides how relative links resolve",()=>{
+ const s=shape('<base href="https://gol.gg/teams/"><a href="./team-stats/3108/split-ALL/">t</a>',"https://gol.gg",{base:"https://gol.gg/teams/list/season-S16/"});
+ assert.ok(s.linkPatterns.some(([p])=>p==="/teams/team-stats/N/split-ALL"));
+});

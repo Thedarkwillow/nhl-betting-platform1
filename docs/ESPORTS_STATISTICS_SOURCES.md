@@ -40,3 +40,7 @@ Each source was checked individually. "Verified" means the provider's own terms 
 **Cito provider identity:** Cito API, citoapi.com (docs and terms hosted at citoapi.web.app), governing law Illinois, contact legal@citoapi.com. No separate legal entity is named.
 
 **Owner actions needed (no purchases):** create a free Cito key and a free STRATZ token if wanted, as repository secrets; confirm whether to request written data permission from bo3.gg, gol.gg and BreakingPoint.
+
+### DataSportsAPI HTTP 402 (December 7, 2026 Pacific)
+
+Collection worked through December 6 (23 requests a run with CS2, Dota 2 and LoL games). From the December 7 08:29Z run ([47780845269](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47780845269)) the first request returns 402 and the collector stops after it, as designed. A third-party review of the provider's plans describes free access as a short no-card trial whose keys return 402 after expiry until a paid plan starts. That matches what we observe. No purchase is approved, so the daily schedule is paused (manual dispatch kept) and the archived rows remain usable. Re-enabling needs the owner to approve a plan or confirm a still-free entitlement.

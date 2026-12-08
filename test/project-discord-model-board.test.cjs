@@ -20,7 +20,8 @@ test("own model board rows become per-platform prop events with history, never a
 
 test("started games, stale rows, stale or approved documents and unknown platforms are excluded",()=>{
  assert.equal(modelBoard(doc([row({gameStartAt:"2026-12-07T23:00:00Z"})]),now).length,0);
- assert.equal(modelBoard(doc([row({observedAt:"2026-12-07T17:00:00Z"})]),now).length,0);
+ assert.equal(modelBoard(doc([row({observedAt:"2026-12-07T17:00:00Z"})]),now).length,1); // same capture day
+ assert.equal(modelBoard(doc([row({observedAt:"2026-12-07T05:00:00Z"})]),now).length,0);
  assert.equal(modelBoard(doc([row({platform:"Other"})]),now).length,0);
  assert.equal(modelBoard({...doc([row()]),generatedAt:"2026-12-07T19:00:00Z"},now).length,0);
  assert.equal(modelBoard({...doc([row()]),modelApproved:true},now).length,0);

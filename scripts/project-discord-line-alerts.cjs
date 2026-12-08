@@ -302,14 +302,15 @@ function collectionStatus(doc,now){
 // The board rows are research only and not recommendations, so the text carries the line and the player's recent
 // history profile, never a side.
 const platformBook={PrizePicks:'prizepicks',Underdog:'underdog'};
-function modelBoard(doc,now,windowMs=240*M){
+function modelBoard(doc,now){
  if(doc?.kind!=='public_multisport_board_model_research_v1'||doc.researchOnly!==true||doc.modelApproved!==false||
   !(dt(doc.generatedAt)<=now&&now-dt(doc.generatedAt)<=180*M)||!Array.isArray(doc.rows))return [];
  const out=[];
  for(const r of doc.rows){
   const book=platformBook[r?.platform],sport=String(r?.sport??'').toLowerCase(),tier=String(r?.tier??'');
   if(!book||!sports.has(sport)||!tiers.has(tier)||!Number.isFinite(r.line)||typeof r.player!=='string'||typeof r.market!=='string')continue;
-  if(!(dt(r.gameStartAt)>now)||!(dt(r.observedAt)<=now&&now-dt(r.observedAt)<=windowMs))continue;
+  // Board rows come from the 06 and 09 PT captures, so the window is the capture day, not the line-change lookback.
+  if(!(dt(r.gameStartAt)>now)||!(dt(r.observedAt)<=now&&now-dt(r.observedAt)<=18*60*M))continue;
   const w=(r.historyProfile?.windows??[]).find(x=>x.limit===10&&Number.isSafeInteger(x.n)&&x.n>0);
   const hist=w?' · last '+w.n+': '+w.higher+' over / '+w.lower+' under, mean '+(Math.round(w.mean*10)/10):' · no verified history';
   const kind=tier==='standard'?'new_prop':'alternate_tier';
@@ -320,7 +321,7 @@ function modelBoard(doc,now,windowMs=240*M){
 }
 function build(root,now,doc,nbaDoc,receipts=[],options){
  const r=compare(walkBoards(root),now,options);
- return {...r,events:[...new Map([...availability(receipts,now),...research(doc,now),...nbaResearch(nbaDoc,now),...modelBoard(options?.modelDoc,now,options?.windowMs),...r.events].map(e=>[e.id,e])).values()],
+ return {...r,events:[...new Map([...availability(receipts,now),...research(doc,now),...nbaResearch(nbaDoc,now),...modelBoard(options?.modelDoc,now),...r.events].map(e=>[e.id,e])).values()],
   modelBoardRows:Array.isArray(options?.modelDoc?.rows)?options.modelDoc.rows.length:0};
 }
 function message(events){

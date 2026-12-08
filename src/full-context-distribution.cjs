@@ -133,8 +133,19 @@ function fitAndScore(targets,finals,idx,{cutMs,sides,opponentFactor,markets,name
  const out=[];
  for(const r of targets){const m=models.get(r.sport+"|"+r.market);if(!m)continue;
   const f=forecastFeatures(r.g,idx,{opponentFactor:opponentFactor(idx,r.g).factor,teamSeries,tKey});if(!f)continue;
-  const mu=predictMean(m,f),p=sides(mu,mu+m.alpha*mu*mu,r.g.line);if(finite(p))out.push({r,p});}
+  const mu=predictMean(m,f),p=sides(mu,mu+m.alpha*mu*mu,r.g.line);if(finite(p))out.push({r,p,mu,alpha:m.alpha,actual:actualOf(idx,r.g)});}
  return out;
+}
+// The final value for the forecast's own event, when archived (used only for diagnostics and continuous fits).
+function actualOf(idx,g){const a=idx.byPlayer.get(JSON.stringify([g.sport,g.market,g.playerId]))??[];const v=a.find(x=>x.eventId===g.eventId);return v?v.value:null;}
+// Line anchoring and variance inflation, fitted on continuous outcomes of calibration rows:
+// mean' = line + k (mean - line), variance' = v * (mean' + alpha mean'^2).
+function fitAnchoring(rows){
+ const ok=rows.filter(x=>finite(x.actual)&&finite(x.mu)&&finite(x.r.g.line));if(ok.length<100)return null;
+ let best={k:1,sse:Infinity};
+ for(let k=0;k<=1.0001;k+=0.05){let e=0;for(const x of ok){const m=x.r.g.line+k*(x.mu-x.r.g.line);e+=(x.actual-m)**2;}if(e<best.sse-1e-9)best={k:Math.round(k*100)/100,sse:e};}
+ let num=0;for(const x of ok){const m=Math.max(0.05,x.r.g.line+best.k*(x.mu-x.r.g.line));num+=(x.actual-m)**2/(m+x.alpha*m*m);}
+ return {k:best.k,v:Math.min(6,Math.max(0.5,num/ok.length)),rows:ok.length};
 }
 // Calibration map p -> sigmoid(a + b*logit(p)), grid-fitted by Brier on calibration rows only.
 function fitCalibration(pairs){
@@ -166,12 +177,29 @@ function applyDistribution(rows,holdout,finals,idx,{cutMs,sides,opponentFactor,c
  const scored=[];
  for(const {r,f} of cand){const m=models.get(r.sport+"|"+r.market);if(!m)continue;
   const mu=predictMean(m,f),p=sides(mu,mu+m.alpha*mu*mu,r.g.line);if(!finite(p))continue;
-  r.c.fullContextDistribution=p;scored.push({r,f});}
+  r.c.fullContextDistribution=p;scored.push({r,f,mu,alpha:m.alpha,actual:actualOf(idx,r.g)});}
+ // Overconfidence diagnostics on holdout outcomes (reported only; nothing is fitted on them).
+ {const ok=scored.filter(x=>finite(x.actual));
+  if(ok.length){const vr=ok.reduce((t,x)=>t+(x.actual-x.mu)**2/(x.mu+x.alpha*x.mu*x.mu),0)/ok.length;
+   const gapModel=ok.reduce((t,x)=>t+Math.abs(x.mu-x.r.g.line),0)/ok.length,gapActual=ok.reduce((t,x)=>t+Math.abs(x.actual-x.r.g.line),0)/ok.length;
+   const lineCloser=ok.filter(x=>Math.abs(x.actual-x.r.g.line)<Math.abs(x.actual-x.mu)).length/ok.length;
+   out.diagnostics={rows:ok.length,varianceRatio:Math.round(vr*1000)/1000,meanAbsModelToLine:Math.round(gapModel*1000)/1000,meanAbsActualToLine:Math.round(gapActual*1000)/1000,lineCloserToActualShare:Math.round(lineCloser*1000)/1000,
+    note:"varianceRatio above 1 means outcomes vary more than the model's distribution; lineCloserToActualShare above 0.5 means the offered line predicts the outcome better than the model mean"};}}
  // Leakage-free calibration: a second model trained before the first forecast day scores the training-period
  // forecasts; the fitted map is applied to holdout probabilities. Raw probabilities are kept alongside.
  out.calibration={status:"not_fitted"};
  // Calibration needs at least 300 forecasts over 3 Pacific days; a slope below 0.2 means the calibration sample found
  // no usable signal and would collapse the model to a constant, so it is reported and not applied.
+ // Line-anchored challenger: k and v fitted on continuous outcomes of training-period forecasts scored by a model
+ // trained before the first forecast day. Reported separately; it is not the probability calibration below.
+ out.anchoring={status:"not_fitted"};
+ if(finite(calibrationCutMs)&&calibrationRows.length){
+  const calScored=fitAndScore(calibrationRows,finals,idx,{cutMs:calibrationCutMs,sides,opponentFactor,markets:[...new Set(calibrationRows.map(r=>r.sport+"|"+r.market))],names:active});
+  const an=fitAnchoring(calScored);
+  if(!an)out.anchoring={status:"insufficient_rows_with_outcomes",rows:calScored.filter(x=>finite(x.actual)).length,needs:100};
+  else{out.anchoring={status:"fitted",rows:an.rows,k:an.k,varianceInflation:Math.round(an.v*1000)/1000};
+   for(const x of scored){const m=Math.max(0.05,x.r.g.line+an.k*(x.mu-x.r.g.line)),p=sides(m,an.v*(m+x.alpha*m*m),x.r.g.line);if(finite(p))x.r.c.fullContextAnchored=p;}}
+ }
  const calSlates=new Set(calibrationRows.map(r=>r.slate)).size;
  for(const x of scored)x.r.c.fullContextDistributionRaw=x.r.c.fullContextDistribution;
  if(!finite(calibrationCutMs)||calibrationRows.length<300||calSlates<3)out.calibration={status:"insufficient_calibration_rows",rows:calibrationRows.length,slates:calSlates,needs:"300 rows over 3 days"};
@@ -196,4 +224,4 @@ function applyDistribution(rows,holdout,finals,idx,{cutMs,sides,opponentFactor,c
  delete out.calibrationApply;
  return out;
 }
-module.exports={fitCalibration,fitAndScore,venueOf,applyDistribution,FEATURES,GROUPS,features,ridge,trainingRows,fitMarket,predictMean,forecastFeatures,teamShareAt,MIN_MARKET_TRAIN};
+module.exports={fitAnchoring,actualOf,fitCalibration,fitAndScore,venueOf,applyDistribution,FEATURES,GROUPS,features,ridge,trainingRows,fitMarket,predictMean,forecastFeatures,teamShareAt,MIN_MARKET_TRAIN};

@@ -73,7 +73,9 @@ function history(root,at,{context=false,sport=null}={}){
      const time=context?/^(\d{1,2}):([0-5]\d)$/.exec(p.toi??""):null;
      add("NHL",m,p.playerId,e.eventId,e.startAt,g.observedAt,v,context?{opponent:e.teams.find(t=>t.abbr!==p.team)?.abbr,team:p.team,
       workload:time?{unit:"ice_minutes",value:Number(time[1])+Number(time[2])/60}:null,
-      venueV2:["home","away"].includes(e.teams.find(t=>t.abbr===p.team)?.homeAway)?e.teams.find(t=>t.abbr===p.team).homeAway:null}:null);
+      venueV2:["home","away"].includes(e.teams.find(t=>t.abbr===p.team)?.homeAway)?e.teams.find(t=>t.abbr===p.team).homeAway:null,
+      // positionV2 (challenger v2 only): explicit listed position groups; a missing position is never inferred.
+      positionV2:["C","L","R"].includes(p.listedGamePosition)?"F":p.listedGamePosition==="G"?"G":null}:null);
     }
   }
  }

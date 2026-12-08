@@ -3,7 +3,8 @@
 // (src/full-context-distribution.cjs, frozen as bfc753a139e7ba6e), evaluated on its own prospective reserve.
 // Changes from v1: (1) NBA and NHL home/away from the venueV2 schedule fact (NBA official box-row home flag, URL order as
 // a validated fallback; NHL official event homeAway), used identically in training and forecasts;
-// (2) a shrunk head-to-head term against the same opponent. Everything else is v1 unchanged.
+// (2) a shrunk head-to-head term against the same opponent; (3) defense versus position (NHL explicit
+// position groups; neutral when unknown). Everything else is v1 unchanged.
 // Full-context predictive distribution, learned from historical player-games.
 // For each sport and market: expected value = ridge regression over context features expressed in the stat's own
 // units (recent windows, season and long-run means, opponent allowance, workload rate x load, team share x volume,
@@ -12,8 +13,8 @@
 // before the target game and before the training cut; holdout forecasts use only finals available before their freeze.
 const {canonicalTeam}=require("./team-identity-registry.cjs");
 const dt=Date.parse,finite=Number.isFinite,DAY=86400000;
-const FEATURES=["m3","m5","m10","m20","season","long","opponent","workload","workloadMissing","share","shareMissing","restB2B","restShort","restLong","venue","h2h"];
-const GROUPS={recentForm:["m3","m5","m10"],longRun:["m20","long"],opponentDefense:["opponent"],workload:["workload","workloadMissing"],workloadShare:["share","shareMissing"],rest:["restB2B","restShort","restLong"],homeAway:["venue"],headToHead:["h2h"]};
+const FEATURES=["m3","m5","m10","m20","season","long","opponent","workload","workloadMissing","share","shareMissing","restB2B","restShort","restLong","venue","h2h","dvp"];
+const GROUPS={recentForm:["m3","m5","m10"],longRun:["m20","long"],opponentDefense:["opponent"],workload:["workload","workloadMissing"],workloadShare:["share","shareMissing"],rest:["restB2B","restShort","restLong"],homeAway:["venue"],headToHead:["h2h"],defenseVsPosition:["dvp"]};
 const MIN_PRIOR=5,MIN_MARKET_TRAIN=400,MAX_MARKET_TRAIN=30000;
 
 // Venue from the event id when the forecast lacks it: NFL ids are season_week_AWAY_HOME.
@@ -27,7 +28,7 @@ const decayMean=a=>{let w=0,m=0;for(let i=0;i<a.length;i++){const k=2**(-i/8);w+
 function restCat(sport,days){if(!finite(days))return null;if(sport==="NFL")return days<6?"short":days>9?"long":"normal";return days<=1.5?"b2b":days>=4?"long":"normal";}
 
 // Features from prior games (newest first) and context. `prior` are this player's prior games in this market.
-function features(sport,prior,{opponentFactor=1,teamShare=null,restDays=null,venue=null,opponentCode=null}){
+function features(sport,prior,{opponentFactor=1,teamShare=null,restDays=null,venue=null,opponentCode=null,dvpFactor=null}){
  if(prior.length<MIN_PRIOR)return null;
  const v=prior.map(x=>x.value),season=decayMean(v.slice(0,20)),long=mean(v);
  const wk=prior.filter(x=>x.workload&&finite(x.workload.value)&&x.workload.value>0).slice(0,20);
@@ -42,6 +43,8 @@ function features(sport,prior,{opponentFactor=1,teamShare=null,restDays=null,ven
   // Signed venue term: +season at home, -season away, 0 when unknown, so a missing venue never removes the mean.
   venue:venue==="home"?season:venue==="away"?-season:0,
   // Head-to-head: prior games against this opponent, shrunk toward the season mean with 3 pseudo-games; 0 when none.
+  // Defense versus position: the opponent's allowance to this player's explicit position group (neutral when unknown).
+  dvp:finite(dvpFactor)?season*(dvpFactor-1):0,
   h2h:(()=>{const o=canonicalTeam(sport,opponentCode);if(!o)return 0;const h=prior.filter(x=>canonicalTeam(sport,x.opponent)===o).slice(0,10).map(x=>x.value);
    return h.length?h.length/(h.length+3)*(mean(h)-season):0;})()};
 }
@@ -86,13 +89,15 @@ function trainingRows(finals,{cutMs,markets}){
    oppAt.set(v,N>=50&&S>0&&p&&p[1]>0?Math.min(1.5,Math.max(0.67,(p[0]+40*S/N)/((p[1]+40)*S/N))):1);
   }
  }
+ const posAt=positionAllowance([...byM.values()].flat(),v=>dt(v.startAt));
  const rows=new Map();
  for(const [k,arr] of byPM){
   const mk=k.split("|").slice(0,2).join("|"),s=[...arr].sort((a,b)=>dt(b.startAt)-dt(a.startAt));
   for(let i=0;i<s.length;i++){const v=s[i];if(!(dt(v.startAt)<cutMs))continue;
    const prior=[],seen=new Set([v.eventId]);for(let j=i+1;j<s.length&&prior.length<82;j++){if(seen.has(s[j].eventId)||!(dt(s[j].startAt)<dt(v.startAt)))continue;seen.add(s[j].eventId);prior.push(s[j]);}
    const share=teamShareAt(v,prior,teamSeries,tKey);
-   const f=features(v.sport,prior,{opponentFactor:oppAt.get(v)??1,teamShare:share,restDays:prior[0]?(dt(v.startAt)-dt(prior[0].startAt))/DAY:null,venue:v.venue??v.venueV2??null,opponentCode:v.opponent??null});
+   const f=features(v.sport,prior,{opponentFactor:oppAt.get(v)??1,teamShare:share,restDays:prior[0]?(dt(v.startAt)-dt(prior[0].startAt))/DAY:null,venue:v.venue??v.venueV2??null,opponentCode:v.opponent??null,
+    dvpFactor:posAt(v.sport,v.market,v.positionV2??null,v.opponent,dt(v.startAt))});
    if(f)(rows.get(mk)??rows.set(mk,[]).get(mk)).push({f,y:v.value,t:dt(v.startAt)});
   }
  }
@@ -127,17 +132,39 @@ const dot=(w,x)=>w.reduce((s,wi,i)=>s+wi*x[i],0);
 function predictMean(m,f){return Math.max(0.05,dot(m.w,vecI(f,m.names,m.intercept!==false)));}
 
 // Features for a prospective forecast row, using only finals available before its freeze clock.
+// Opponent allowance to a position group in a 120-day window before t, shrunk with 40 pseudo-rows to the group's
+// mean over the same window; uses only rows that started (training) or were available (forecasts) before t.
+function positionAllowance(rows,clockOf){
+ const by=new Map();
+ for(const v of rows){const g=v.positionV2;if(g!=="F"&&g!=="G")continue;const o=canonicalTeam(v.sport,v.opponent);if(!o)continue;
+  const k=v.sport+"|"+v.market+"|"+g;const x=by.get(k)??by.set(k,{all:[],opp:new Map()}).get(k);const t=clockOf(v);if(!finite(t))continue;
+  x.all.push([t,v.value]);(x.opp.get(o)??x.opp.set(o,[]).get(o)).push([t,v.value]);}
+ const prep=a=>{a.sort((p,q)=>p[0]-q[0]);const ps=[0];for(const [,v] of a)ps.push(ps[ps.length-1]+v);return {t:a.map(x=>x[0]),ps};};
+ const idx=new Map([...by].map(([k,x])=>[k,{all:prep(x.all),opp:new Map([...x.opp].map(([o,a])=>[o,prep(a)]))}]));
+ const lb=(arr,t)=>{let lo=0,hi=arr.length;while(lo<hi){const m=(lo+hi)>>1;if(arr[m]<t)lo=m+1;else hi=m;}return lo;};
+ const win=(p,t)=>{const i=lb(p.t,t-120*DAY),j=lb(p.t,t);return [p.ps[j]-p.ps[i],j-i];};
+ return (sport,market,group,opp,t)=>{
+  if(group!=="F"&&group!=="G")return null;const x=idx.get(sport+"|"+market+"|"+group),o=canonicalTeam(sport,opp);if(!x||!o)return null;
+  const [S,N]=win(x.all,t);const p=x.opp.get(o);if(N<50||!(S>0)||!p)return null;const [s,n]=win(p,t);if(!n)return null;
+  return Math.min(1.5,Math.max(0.67,(s+40*S/N)/((n+40)*S/N)));
+ };
+}
 // Schedule fact: the home/away role of a team in an event, from archived official sources (see venueV2).
 function scheduleVenue(idx,r){
  if(!idx.venueBySchedule){idx.venueBySchedule=new Map();for(const arr of idx.byPlayer.values())for(const v of arr){const t=canonicalTeam(v.sport,v.team);
   if(t&&(v.venueV2==="home"||v.venueV2==="away"))idx.venueBySchedule.set(v.sport+"|"+v.eventId+"|"+t,v.venueV2);}}
  return idx.venueBySchedule.get(r.sport+"|"+r.eventId+"|"+canonicalTeam(r.sport,r.team))??null;
 }
+function forecastPositionAllowance(idx){
+ if(!idx.positionAllowanceV2){const all=[];for(const arr of idx.byPlayer.values())all.push(...arr);idx.positionAllowanceV2=positionAllowance(all,v=>dt(v.availableAt));}
+ return idx.positionAllowanceV2;
+}
 function forecastFeatures(r,idx,{opponentFactor,teamSeries,tKey}){
  const t=dt(r.asOf),all=idx.byPlayer.get(JSON.stringify([r.sport,r.market,r.playerId]))??[],seen=new Set([r.eventId]),prior=[];
  for(const v of all){if(seen.has(v.eventId)||!(dt(v.availableAt)<=t)||!(dt(v.startAt)<t))continue;seen.add(v.eventId);prior.push(v);if(prior.length>=82)break;}
  const share=teamShareAt({...r,startAt:r.startAt},prior,teamSeries,tKey,t);
- return features(r.sport,prior,{opponentFactor,teamShare:share,restDays:prior[0]?(dt(r.startAt)-dt(prior[0].startAt))/DAY:null,venue:r.venue??venueOf(r)??scheduleVenue(idx,r),opponentCode:r.opponent??null});
+ return features(r.sport,prior,{opponentFactor,teamShare:share,restDays:prior[0]?(dt(r.startAt)-dt(prior[0].startAt))/DAY:null,venue:r.venue??venueOf(r)??scheduleVenue(idx,r),opponentCode:r.opponent??null,
+  dvpFactor:forecastPositionAllowance(idx)(r.sport,r.market,prior.find(x=>x.positionV2)?.positionV2??null,r.opponent,t)});
 }
 // Fit on history before the cut and score holdout forecasts. `rows` carry r.g (the original grade) and r.c.
 // Fit models on history before cutMs and score the given forecast rows; returns per-row probabilities.

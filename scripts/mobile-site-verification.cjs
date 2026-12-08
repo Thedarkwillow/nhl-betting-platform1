@@ -18,11 +18,12 @@ async function checkViewport(browser,vp,dir){
  const first=page.locator('nav[aria-label="Main sections"] a').first();
  if(r.navLinks){const href=await first.getAttribute("href");await first.tap().catch(()=>first.click());r.navAnchorExists=!!href&&await page.locator(href).count()>0;}
  // Published data panels loaded and not stuck on the loading placeholder.
- for(const [key,id] of [["gradePanel","paperGradePerformance"],["secondaryPanel","nbaSecondaryPerformance"]]){
+ for(const [key,id] of [["gradePanel","paperGradePerformance"],["secondaryPanel","nbaSecondaryPerformance"],["modelPanel","modelChallengers"]]){
   const loc=page.locator("#"+id);r[key+"Present"]=await loc.count()>0;
   r[key+"Loaded"]=r[key+"Present"]&&!/Loading/.test(await loc.innerText());
   r[key+"HorizontalOverflow"]=r[key+"Present"]?await loc.evaluate(el=>el.scrollWidth>el.clientWidth+1&&getComputedStyle(el).overflowX==="visible"):null;
  }
+ r.modelPanelShowsFullContext=/Full-context/.test(await page.locator("#modelChallengers").innerText().catch(()=>""));
  r.gradePanelShowsExcludingDemons=/Excluding Demons/.test(await page.locator("#paperGradePerformance").innerText().catch(()=>""));
  // Filters respond: the tier selector exists and accepts a change without console errors.
  const tier=page.locator("#tier");r.tierFilterPresent=await tier.count()>0;

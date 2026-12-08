@@ -20,3 +20,8 @@
     display:inline-flex;align-items:center;min-height:44px;padding-block:6px;box-sizing:border-box;
   }
 }
+
+/* Phone widths: data panels scroll horizontally inside themselves instead of widening the page. */
+#nbaSecondaryPerformance,#modelChallengers{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+#nbaSecondaryPerformance table,#modelChallengers table{min-width:0}
+#modelChallengers li,#modelChallengers p{overflow-wrap:anywhere}

@@ -177,7 +177,19 @@ async function probe({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms))}={
  }
  return out;
 }
+// Procedure names referenced by the site's script bundles (names only), to find per-match statistics.
+async function procedures({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),maxScripts=15}={}){
+ const out={kind:"breakingpoint_procedure_probe_v1",requests:0,scripts:0,procedures:[]};
+ const get=async path=>{if(out.requests)await pause(2000);out.requests++;const r=await client(ORIGIN+path,{headers:{"User-Agent":UA},signal:AbortSignal.timeout(30000)});return r.status===200?Buffer.from(await r.arrayBuffer()).toString("utf8"):"";};
+ const list=nextData(await get("/matches")),q=queries(list).find(x=>JSON.stringify(x.queryKey).includes("fetchCompletedMatches"));const id=unwrap(q?.state?.data)?.[0]?.id;
+ const html=id?await get("/match/"+id):"";const srcs=[...new Set([...html.matchAll(/<script[^>]+src="(\/_next\/static\/chunks\/[^"]+\.js)"/g)].map(m=>m[1]))].slice(0,maxScripts);
+ const names=new Set();
+ for(const s of srcs){const js=await get(s);out.scripts++;for(const m of js.matchAll(/["'`]((?:cached\.)?[a-zA-Z]+\.(?:fetch|get|list)[A-Za-z]{2,60})["'`]/g))names.add(m[1]);
+  for(const m of js.matchAll(/\.([a-zA-Z]+)\.(fetch[A-Z][A-Za-z]{2,60})\.use(?:Query|InfiniteQuery)/g))names.add(m[1]+"."+m[2]);}
+ out.procedures=[...names].sort();out.matchProbed=id??null;return out;
+}
 if(require.main===module&&process.argv.includes("--probe")){probe().then(r=>console.log(JSON.stringify(r)));}
+else if(require.main===module&&process.argv.includes("--procedures")){procedures().then(r=>console.log(JSON.stringify(r)));}
 else if(require.main===module&&process.argv.includes("--history")){historical(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped)process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"history_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});}
 else if(require.main===module)(async()=>{
  const {report,docs}=await collect();
@@ -185,4 +197,4 @@ else if(require.main===module)(async()=>{
  console.log(JSON.stringify(report));
  if(report.stopped||!report.matches)process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"breakingpoint_collection_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});
-module.exports={collect,archive,matchList,mapRows,nextData,probe,historical};
+module.exports={collect,archive,matchList,mapRows,nextData,probe,historical,procedures};

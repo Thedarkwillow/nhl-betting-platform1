@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: collect or probe
+        description: collect, history, probe or procedures
         default: collect
 permissions:
   contents: read
@@ -47,5 +47,7 @@ jobs:
           MODE: ${{ inputs.mode }}
         run: |
           if [ "$MODE" = probe ]; then node scripts/collect-breakingpoint-cod.cjs --probe; exit 0; fi
-          node scripts/collect-breakingpoint-cod.cjs || echo "recent collection incomplete"
-          node scripts/collect-breakingpoint-cod.cjs --history
+          if [ "$MODE" = procedures ]; then node scripts/collect-breakingpoint-cod.cjs --procedures; exit 0; fi
+          node scripts/collect-breakingpoint-cod.cjs
+          # History paused 2026-12-07: older match pages do not carry their own per-map results (run 47977990782).
+          if [ "$MODE" = history ]; then node scripts/collect-breakingpoint-cod.cjs --history; fi

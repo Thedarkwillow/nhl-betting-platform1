@@ -1,0 +1,36 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const D=require("../src/full-context-distribution.cjs");
+const {sides,indexHistory,opponentFactor}=require("../src/model-challenger-evaluation.cjs");
+
+test("ridge recovers weights",()=>{
+ const X=[],y=[];for(let i=0;i<500;i++){const a=i%17,b=(i*7)%13;X.push([1,a,b]);y.push(2+0.5*a+1.5*b);}
+ const w=D.ridge(X,y,1e-9);assert.ok(Math.abs(w[1]-0.5)<1e-6&&Math.abs(w[2]-1.5)<1e-6);
+});
+
+test("features need five prior games and use recent windows",()=>{
+ assert.equal(D.features("NBA",[{value:1}],{}),null);
+ const f=D.features("NBA",[10,8,6,4,2,0].map(value=>({value})),{opponentFactor:1.2,restDays:1,venue:"home"});
+ assert.equal(f.m3,8);assert.equal(f.m5,6);assert.ok(f.opponent>0);assert.equal(f.restB2B,f.season);assert.equal(f.home,f.season);
+});
+
+// Synthetic league: values depend on the opponent; the model should learn it and ablation should credit it.
+function league(){
+ const finals=[],teams=["LAL","BOS","MIA","DEN"],effect={LAL:0.6,BOS:0.9,MIA:1.1,DEN:1.4};
+ let s=11;const rnd=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};
+ for(let g=0;g<240;g++){const day=new Date(Date.UTC(2026,0,1)+g*86400000).toISOString();
+  for(let p=0;p<12;p++){const opp=teams[(p+g)%4],lam=10*effect[opp];let k=0,L=Math.exp(-lam),q=1;do{k++;q*=rnd();}while(q>L);
+   finals.push({sport:"NBA",market:"points",playerId:"p"+p,eventId:"e"+g+"-"+p,startAt:day,availableAt:day,value:k-1,officialFinal:true,team:["NYK","PHI","CHI"][p%3],opponent:opp});}}
+ return finals;
+}
+test("learns opponent effects, scores only holdout rows with available finals, and ablation credits the opponent",()=>{
+ const finals=league(),idx=indexHistory(finals),cut=Date.UTC(2026,0,1)+200*86400000;
+ const holdout=[];
+ for(const v of finals.filter(v=>Date.parse(v.startAt)>=cut&&v.playerId<"p6")){
+  const g={sport:"NBA",market:"points",playerId:v.playerId,eventId:v.eventId,startAt:v.startAt,asOf:new Date(Date.parse(v.startAt)-3600000).toISOString(),opponent:v.opponent,team:v.team,line:9.5};
+  holdout.push({sport:"NBA",market:"points",g,y:v.value>9.5?1:0,c:{}});}
+ const out=D.applyDistribution(holdout,holdout,finals,idx,{cutMs:cut,sides,opponentFactor});
+ assert.equal(out.scoredHoldout,holdout.length);
+ assert.ok(out.holdoutBrier<0.24,String(out.holdoutBrier));
+ assert.ok(out.ablation.opponentDefense.helpsBy>0,JSON.stringify(out.ablation.opponentDefense));
+});

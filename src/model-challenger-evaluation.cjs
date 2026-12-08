@@ -204,7 +204,7 @@ function pairedBootstrap(rows,model,seed=20261206,reps=1000){
 }
 // Pregame shadow probabilities frozen with each forecast by production context models (prospective evidence).
 const FROZEN_SHADOWS=["positionShadow","teamMatchupShadow","weatherShadow","rushEfficiencyShadow","shotZoneShadow"];
-const MODELS=["champion","fullContext","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","workloadShare","workloadShareOpponent","championShrunk","distributionShrunk","championSampleShrunk","championMarketCalibrated","championBiasCorrected","championDirectional","coinFlip","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","selectedPerMarket","specialTeamsExposure","specialTeamsExposureShrunk","snapShareFTN","snapShareFTNShrunk","restAdjusted","restAdjustedShrunk",...FROZEN_SHADOWS,...FROZEN_SHADOWS.map(x=>x+"Shrunk")];
+const MODELS=["champion","fullContext","fullContextDistribution","historicalFrequency","alwaysHigher","alwaysLower","distribution","recentForm","matchupAdjusted","matchupAdjustedRawCodes","workloadAdjusted","workloadShare","workloadShareOpponent","championShrunk","distributionShrunk","championSampleShrunk","championMarketCalibrated","championBiasCorrected","championDirectional","coinFlip","recentFormShrunk","matchupAdjustedShrunk","workloadAdjustedShrunk","workloadShareShrunk","workloadShareOpponentShrunk","historicalFrequencyShrunk","selectedPerMarket","specialTeamsExposure","specialTeamsExposureShrunk","snapShareFTN","snapShareFTNShrunk","restAdjusted","restAdjustedShrunk",...FROZEN_SHADOWS,...FROZEN_SHADOWS.map(x=>x+"Shrunk")];
 // Feature challengers that get a training-fitted shrunk variant, so a feature is never judged by raw overconfidence alone.
 const SHRINK_BASES=[...FROZEN_SHADOWS,"specialTeamsExposure","snapShareFTN","restAdjusted","recentForm","matchupAdjusted","workloadAdjusted","workloadShare","workloadShareOpponent","historicalFrequency"];
 // Candidates for per-market selection (chosen on training rows only).
@@ -226,7 +226,7 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
  }
  const idx=indexHistory(finals);
  const rows=[...kept.values()].map(r=>({sport:r.sport,market:r.market,platform:r.platform,slate:slateOf(r.asOf),t:dt(r.asOf),y:r.outcome==="higher"?1:0,
-  c:{...challengers(r,idx),...Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,normHigher(r[k]?.probability)]).filter(([,v])=>finite(v))),alwaysHigher:0.75,alwaysLower:0.25}})).filter(r=>finite(r.c.champion)).sort((a,b)=>a.t-b.t);
+  g:r,c:{...challengers(r,idx),...Object.fromEntries(FROZEN_SHADOWS.map(k=>[k,normHigher(r[k]?.probability)]).filter(([,v])=>finite(v))),alwaysHigher:0.75,alwaysLower:0.25}})).filter(r=>finite(r.c.champion)).sort((a,b)=>a.t-b.t);
  const slates=[...new Set(rows.map(r=>r.slate))].sort();
  const cut=slates[Math.max(1,Math.floor(slates.length*(1-holdoutShare)))]??null;
  const train=rows.filter(r=>cut!==null&&r.slate<cut),holdout=rows.filter(r=>cut!==null&&r.slate>=cut);
@@ -283,6 +283,8 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
  for(const r of rows){const sel=selection[r.sport]?.markets[r.market]??selection[r.sport]?.sport;r.c.selectedPerMarket=finite(r.c[sel?.model])?r.c[sel.model]:0.5;}
  // Integrated full-context model: all components combined with jointly learned weights (training slates only).
  const fullContext=require("./full-context-model.cjs").applyFullContext(rows,train,holdout);
+ // Full-context predictive distribution learned from historical player-games before the cut; scores holdout only.
+ const fullContextDistribution=require("./full-context-distribution.cjs").applyDistribution(rows,holdout,finals,idx,{cutMs:cut?dt(cut+"T08:00:00Z"):NaN,sides,opponentFactor});
  // Ablation: holdout Brier change from adding each feature to the shrunk distribution base (negative means the feature helped).
  const brierOf=(set,m)=>{const v=set.filter(r=>finite(r.c[m])&&finite(r.c.distributionShrunk));return v.length?{n:v.length,delta:v.reduce((s,r)=>s+(clamp(r.c[m])-r.y)**2-(clamp(r.c.distributionShrunk)-r.y)**2,0)/v.length}:null;};
  const ablation={};
@@ -313,7 +315,7 @@ function evaluate(grades,finals,{generatedAt,holdoutShare=0.4,minHoldoutRows=300
   full:report(rows),
   holdout:report(holdout,{bootstrap:true}),
   holdoutBySport,
-  selection,ablation,fullContext,
+  selection,ablation,fullContext,fullContextDistribution,
   holdoutByMarket:Object.fromEntries([...groups(holdout,r=>r.sport+"|"+r.market)].filter(([,s])=>s.length>=30).map(([k,s])=>[k,{rows:s.length,models:report(s)}])),
   opponentJoin:(()=>{const acc={};for(const mode of ["raw","canonical"]){const by={};for(const r of rows){const s=(by[r.sport]??={});const k=r.c.opponentJoin[mode];s[k]=(s[k]??0)+1;}
     acc[mode]={total:rows.filter(r=>r.c.opponentJoin[mode]==="matched").length,bySportReason:by};}
@@ -330,4 +332,4 @@ function validatePublic(x,at){
   (x.coverage?.withSnapShareFTN??0)!==0||(x.holdout?.snapShareFTN?.n??0)!==0)throw Error("challenger evaluation contract");
  return {t};
 }
-module.exports={restCategory,KIND,evaluate,validatePublic,sides,challengers,indexHistory,metrics,pairedBootstrap,fitShrink,slateOf};
+module.exports={restCategory,KIND,evaluate,validatePublic,sides,challengers,indexHistory,metrics,pairedBootstrap,fitShrink,slateOf,opponentFactor};

@@ -7,7 +7,7 @@
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
  "use strict";
  const KIND="public_model_challenger_evaluation_v1",GATE_SLATES=10;
- const SHOW=[["champion","Current model"],["coinFlip","Coin flip (50%)"],["historicalFrequency","Historical frequency"],["alwaysHigher","Always Higher"],["alwaysLower","Always Lower"],
+ const SHOW=[["champion","Current model"],["fullContext","Full-context model (all features combined)"],["coinFlip","Coin flip (50%)"],["historicalFrequency","Historical frequency"],["alwaysHigher","Always Higher"],["alwaysLower","Always Lower"],
   ["championShrunk","Current model, pulled toward 50%"],["distributionShrunk","Distribution, pulled toward 50%"],["championDirectional","Separate Higher/Lower calibration"],
   ["selectedPerMarket","Per-market selection (chosen on training days)"],["weatherShadow","Frozen NFL weather adjustment"],["positionShadow","Frozen defense vs position"],
   ["teamMatchupShadow","Frozen team matchup"],["specialTeamsExposure","NHL strength exposure"],["workloadShare","NFL workload share"]];
@@ -28,6 +28,10 @@
    gate:"Qualification needs at least "+GATE_SLATES+" holdout days and a confidence interval entirely better than the current model; "+slates+" of "+GATE_SLATES+" days so far.",
    overall:rows(d.holdout),bySport:Object.entries(d.holdoutBySport??{}).map(([s,v])=>({sport:s,n:v.rows,rows:rows(v.models)})),
    selection:Object.entries(d.selection??{}).map(([s,v])=>({sport:s,model:v.sport?.model??"n/a",markets:Object.entries(v.markets??{}).map(([m,x])=>m.replaceAll("_"," ")+": "+x.model)})),
+   fullContext:Object.entries(d.fullContext?.bySport??{}).map(([s,v])=>({sport:s,status:v.status,train:v.trainRows,holdout:v.holdoutRows,brier:v.holdoutBrier,lambda:v.lambda,
+    weights:Object.entries(v.coefficients??{}).filter(([k])=>k!=="intercept").map(([k,x])=>k+" "+(x>=0?"+":"")+Number(x).toFixed(2)),
+    ablation:Object.entries(v.ablation??{}).sort((a,b)=>b[1].helpsBy-a[1].helpsBy).map(([g,x])=>g+" "+(x.helpsBy>=0?"+":"")+Number(x.helpsBy).toFixed(4)),
+    sd:v.uncertainty?.medianSd??null})),
    ablation:Object.entries(d.ablation??{}).flatMap(([s,v])=>Object.entries(v).filter(([,x])=>x&&Number.isInteger(x.n)).map(([m,x])=>({sport:s,feature:m.replace(/Shrunk$/,""),n:x.n,delta:x.delta})))};
  }
  function table(rs){
@@ -40,6 +44,7 @@
    '<p class="minor" role="status"><strong>Not qualified.</strong> '+esc(m.gate)+' Holdout '+m.rows.holdout+' of '+m.rows.decided+' decided forecasts. Updated '+esc(m.generatedAt)+'.</p>'+
    '<details open><summary>All sports, holdout</summary>'+table(m.overall)+'</details>'+
    m.bySport.map(s=>'<details><summary>'+esc(s.sport)+' holdout · '+s.n+' rows</summary>'+table(s.rows)+'</details>').join("")+
+   '<details open><summary>Full-context model: how each feature is weighted</summary><p class="minor">One model per sport combines every available feature with weights learned only from earlier days. Ablation shows how much worse the holdout gets when a feature is removed (positive means the feature helps). Research only.</p><ul>'+m.fullContext.map(f=>'<li><strong>'+esc(f.sport)+'</strong>: '+(f.status!=="fitted"?esc(String(f.status).replaceAll("_"," "))+' ('+f.train+' training rows)':'holdout Brier '+num(f.brier)+' on '+f.holdout+' rows · typical uncertainty ±'+pct(f.sd)+'<br><span class="minor">Weights: '+esc(f.weights.join(", "))+'</span><br><span class="minor">Removing each feature: '+esc(f.ablation.join(", "))+'</span>')+'</li>').join("")+'</ul></details>'+
    '<details><summary>Feature selection (chosen on training days only)</summary><ul>'+m.selection.map(s=>'<li>'+esc(s.sport)+': '+esc(s.model)+(s.markets.length?' · '+esc(s.markets.join("; ")):'')+'</li>').join("")+'</ul></details>'+
    '<details><summary>Feature ablation (holdout Brier change when a feature is added; negative helps)</summary><ul>'+m.ablation.map(a=>'<li>'+esc(a.sport)+' · '+esc(a.feature)+': '+(a.delta<=0?'':'+')+a.delta.toFixed(4)+' over '+a.n+' rows</li>').join("")+'</ul></details>';
  }

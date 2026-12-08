@@ -9,6 +9,13 @@ const sideOf=(p,sides)=>{
  const s=p.higher>p.lower?"higher":"lower";
  return Array.isArray(sides)&&sides.includes(s==="higher"?"Higher":"Lower")?s:null;
 };
+// Why a decided forecast has no scored direction. These rows are graded (their probabilities are scored); they are never voids.
+function noDirectionReason(p,sides){
+ if(!p||!["higher","lower"].every(k=>finite(p[k])&&p[k]>=0&&p[k]<=1))return "no_probability";
+ if(p.higher===p.lower)return "tied_probability";
+ if(!Array.isArray(sides)||!sides.length)return "offered_sides_unknown";
+ return "preferred_side_not_offered";
+}
 function confidenceBin(r){
  const p=normHigher(r.probability);if(p===null)return "no_probability";
  const c=Math.max(p,1-p);
@@ -21,7 +28,7 @@ function cohortOf(asOf){
  return parts.year+"-"+parts.month+"-"+parts.day+"T"+parts.hour;
 }
 function emptyCell(){
- return {rows:0,correct:0,incorrect:0,push:0,void:0,pending:0,noDirection:0,_n:0,_brier:0,_log:0,_bBrier:0,_bLog:0,_pBrier:0,_pLog:0,_bn:0,_pl:[],
+ return {rows:0,correct:0,incorrect:0,push:0,void:0,pending:0,noDirection:0,noDirectionReasons:{},offeredSideWhenAvoided:{won:0,lost:0},_n:0,_brier:0,_log:0,_bBrier:0,_bLog:0,_pBrier:0,_pLog:0,_bn:0,_pl:[],
   hits:{alwaysHigher:0,alwaysLower:0,historicalFrequency:0},decidedBaseline:0};
 }
 const clamp=p=>Math.min(1-1e-6,Math.max(1e-6,p));
@@ -32,7 +39,9 @@ function add(cell,r){
  if(r.outcome==="tie")cell.push++;
  else if(r.outcome==="void")cell.void++;
  else if(r.outcome==="pending"||!decided)cell.pending++;
- else if(!side)cell.noDirection++;
+ else if(!side){cell.noDirection++;const why=noDirectionReason(r.probability,r.sides);cell.noDirectionReasons[why]=(cell.noDirectionReasons[why]??0)+1;
+  // Preferred side hidden (e.g. PrizePicks goblin/demon offer only Higher): record how the only offered side resolved.
+  if(why==="preferred_side_not_offered"&&Array.isArray(r.sides)&&r.sides.length===1){const off=r.sides[0]==="Higher"?"higher":"lower";if(r.outcome===off)cell.offeredSideWhenAvoided.won++;else cell.offeredSideWhenAvoided.lost++;}}
  else if(r.outcome===side)cell.correct++;
  else cell.incorrect++;
  if(decided){
@@ -60,7 +69,7 @@ function shrinkDiagnostic(pl){
 }
 function finish(c){
  const decided=c.correct+c.incorrect;
- const out={rows:c.rows,correct:c.correct,incorrect:c.incorrect,push:c.push,void:c.void,pending:c.pending,noDirection:c.noDirection,decided,
+ const out={rows:c.rows,correct:c.correct,incorrect:c.incorrect,push:c.push,void:c.void,pending:c.pending,noDirection:c.noDirection,noDirectionReasons:c.noDirectionReasons,offeredSideWhenAvoided:c.offeredSideWhenAvoided,decided,
   hitRate:decided?c.correct/decided:null,
   shrinkDiagnostic:shrinkDiagnostic(c._pl),
   brier:c._n?c._brier/c._n:null,logLoss:c._n?c._log/c._n:null,probabilityRows:c._n,

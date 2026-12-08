@@ -14,7 +14,7 @@
  function cell(c){
   if(!c||![c.rows,c.correct,c.incorrect,c.push,c.void,c.pending].every(Number.isInteger))return null;
   const pb=c.pairedBaseline;
-  return {rows:c.rows,correct:c.correct,incorrect:c.incorrect,push:c.push,void:c.void,pending:c.pending,noDirection:c.noDirection??0,decided:c.decided,
+  return {rows:c.rows,correct:c.correct,incorrect:c.incorrect,push:c.push,void:c.void,pending:c.pending,noDirection:c.noDirection??0,reasons:c.noDirectionReasons??null,avoided:c.offeredSideWhenAvoided??null,decided:c.decided,
    hitRate:c.hitRate,brier:c.brier,logLoss:c.logLoss,
    baseline:pb?{rows:pb.rows,historicalBrier:pb.historicalBrier,alwaysHigher:pb.alwaysHigherHitRate,alwaysLower:pb.alwaysLowerHitRate,historical:pb.historicalFrequencyHitRate}:null};
  }
@@ -45,6 +45,10 @@
   if(!m.available)return '<p class="minor">'+esc(m.message)+'</p>';
   const o=m.overall;
   let out='<p class="pgp-head"><strong>'+n(m.dedup.uniqueForecasts)+'</strong> unique forecasts · '+n(o.correct)+' correct · '+n(o.incorrect)+' incorrect · '+n(o.push)+' push · '+n(o.void)+' void · '+n(o.pending)+' pending · hit rate '+pct(o.hitRate)+' (Brier '+num(o.brier)+')</p>';
+  if(o.noDirection>0){const R={preferred_side_not_offered:"the model favoured a side the platform does not offer (Goblins and Demons offer only Higher)",tied_probability:"tied probabilities",no_probability:"no frozen probability",offered_sides_unknown:"offered sides not recorded"};
+   const parts=Object.entries(o.reasons??{}).map(([k,v])=>n(v)+' '+(R[k]??k.replaceAll("_"," ")));
+   const av=o.avoided&&(o.avoided.won+o.avoided.lost)>0?' When the model avoided the only offered side, that side won '+n(o.avoided.won)+' and lost '+n(o.avoided.lost)+'.':'';
+   out+='<p class="pgp-head">'+n(o.noDirection)+' graded forecasts have no scored direction'+(parts.length?': '+esc(parts.join("; ")):'')+'. Their probabilities are still scored in Brier; they are not voids.'+esc(av)+'</p>';}
   if(m.noDemons)out+='<p class="pgp-head">Excluding Demons: '+n(m.noDemons.correct)+' correct · '+n(m.noDemons.incorrect)+' incorrect · hit rate '+pct(m.noDemons.hitRate)+'</p>';
   if(m.secondary)out='<p class="pgp-head"><strong>Secondary-source NBA thresholds (The Odds API)</strong> — labelled by book; not native PrizePicks or Underdog offers, tiers or settlements.</p>'+out;
   out+='<p class="minor">Updated '+esc(m.generatedAt)+'. '+esc(m.note)+'</p>';

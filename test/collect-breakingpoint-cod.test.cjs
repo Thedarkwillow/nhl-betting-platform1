@@ -85,3 +85,13 @@ test("CS2 rows without numeric player ids use the tag within the team, flagged; 
  const r1=await cs2(a,{client,pause:async()=>{}});assert.equal(r1.matchesArchived,1);assert.equal(r1.playerGames,1);
  calls=0;const r2=await cs2(a,{client,pause:async()=>{}});assert.equal(r2.matchesAlreadyDone,1);assert.equal(calls,1);
 });
+test("CS2 placeholder player stats (all zero on scored maps) are dropped, never stored as zeros",()=>{
+ const {matchGames}=require("../scripts/collect-breakingpoint-cod.cjs");const a=require("node:assert/strict");
+ const ps=(team,zero)=>Array.from({length:5},(_,i)=>({player_id:null,player_tag:"t"+team+i,team_id:team,kills:zero?0:10+i,deaths:zero?0:8,assists:0,damage:0,bp_rating:0,first_blood_count:null}));
+ const m={id:360959,status:"complete",team_1_id:1114,team_2_id:1128,games:[
+  {game_num:1,mode_id:1000,map_id:1002,team_1_id:1114,team_2_id:1128,team_1_score:13,team_2_score:9,player_stats:[...ps(1114,true),...ps(1128,true)]},
+  {game_num:2,mode_id:1000,map_id:1004,team_1_id:1114,team_2_id:1128,team_1_score:11,team_2_score:13,player_stats:[...ps(1114,false),...ps(1128,false)]}]};
+ const g=matchGames(m,"cs2");
+ a.equal(g.games[0].playerStatsStatus,"not_populated_by_source");a.equal(g.games[1].playerStatsStatus,"populated");
+ a.equal(g.players.filter(r=>r.gameNum===1).length,0);a.equal(g.players.filter(r=>r.gameNum===2).length,10);a.ok(g.players.every(r=>r.kills>0));
+});

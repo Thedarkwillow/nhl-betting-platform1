@@ -12,6 +12,7 @@ const MIN_PRIOR_MAPS=5,ALPHA_START=0.1,ALPHA_MIN_RESIDUALS=50;
 const finite=x=>typeof x==="number"&&Number.isFinite(x);
 
 // Normalize archived match documents into chronological matches with per-map player rows and team pairing.
+const quarantined={placeholderMaps:0};
 function normalize(docs,sport){
  const out=new Map();
  for(const d of docs){
@@ -24,6 +25,11 @@ function normalize(docs,sport){
    const rounds=finite(g.team1Score)&&finite(g.team2Score)&&g.team1Score+g.team2Score>0?g.team1Score+g.team2Score:null;
    games.set(g.gameNum,{gameNum:g.gameNum,mode:sport==="CS2"?"cs2":String(g.modeId),team1Id:g.team1Id,team2Id:g.team2Id,units:sport==="CS2"?rounds:1});
   }
+  // Quarantine placeholder maps (every player 0 kills and 0 deaths on a scored map): missing, never zero.
+  const placeholder=new Set([...games.values()].filter(g=>{const ps=d.players.filter(p=>p?.gameNum===g.gameNum);
+   const score=d.games.find(x=>x.gameNum===g.gameNum);return ps.length&&((score?.team1Score??0)+(score?.team2Score??0))>0&&ps.every(p=>p.kills===0&&p.deaths===0);}).map(g=>g.gameNum));
+  if(placeholder.size)quarantined.placeholderMaps+=placeholder.size;
+  for(const n of placeholder)games.delete(n);
   const rows=[];
   for(const p of d.players){
    const g=games.get(p?.gameNum);if(!g||!Number.isSafeInteger(p.teamId)||!Number.isSafeInteger(p.kills)||p.kills<0)continue;
@@ -32,6 +38,7 @@ function normalize(docs,sport){
    if(who.endsWith(":"))continue;
    rows.push({player:who,teamId:p.teamId,oppId:opp,gameNum:g.gameNum,mode:g.mode,units:g.units,kills:p.kills});
   }
+  if(!games.size)continue;
   out.set(m.matchId,{matchId:m.matchId,t,games:[...games.values()].sort((a,b)=>a.gameNum-b.gameNum),rows});
  }
  return [...out.values()].sort((a,b)=>a.t-b.t||a.matchId-b.matchId);
@@ -153,7 +160,7 @@ function lolRows(docs){
    const k=d.playerId+"|"+r.gameId;if(!seen.has(k))seen.set(k,{player:d.playerId,gameId:r.gameId,date:r.date,kills:r.kills});}}
  return [...seen.values()].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.gameId-b.gameId);
 }
-function lolBacktest(rows,{warmupShare=0.3,seed=7,keepPredictions=false}={}){
+function lolBacktest(rows,{warmupShare=0.3,seed=7,keepPredictions=false,sport="LOL"}={}){
  const dates=[...new Set(rows.map(r=>r.date))];const warm=Math.floor(dates.length*warmupShare),warmDate=dates[warm];
  const hist=new Map();let lk=0,ln=0;const preds={model:[],recentAverage:[],leagueAverage:[]},alphas={model:makeAlpha(),recentAverage:makeAlpha(),leagueAverage:makeAlpha()};
  let skipped={insufficientHistory:0};
@@ -167,12 +174,22 @@ function lolBacktest(rows,{warmupShare=0.3,seed=7,keepPredictions=false}={}){
   for(const r of day){(hist.get(r.player)??hist.set(r.player,[]).get(r.player)).push(r.kills);lk+=r.kills;ln++;}
   i=j;
  }
- return {sport:"LOL",scope:"per game",games:new Set(rows.map(r=>r.gameId)).size,playerGames:rows.length,players:hist.size,dates:dates.length,warmupDates:warm,evaluatedDates:new Set(preds.model.map(x=>x.matchId)).size,skipped,
+ return {sport,scope:"per game",games:new Set(rows.map(r=>r.gameId)).size,playerGames:rows.length,players:hist.size,dates:dates.length,warmupDates:warm,evaluatedDates:new Set(preds.model.map(x=>x.matchId)).size,skipped,
   models:{model:metrics(preds.model),recentAverage:metrics(preds.recentAverage),leagueAverage:metrics(preds.leagueAverage)},modelVsRecentAverage:bootstrapGain(preds,seed),...(keepPredictions?{predictions:preds}:{})};
+}
+// Dota 2 from OpenDota professional matches: each match is one map; per-player map kills, by date.
+function dotaRows(docs){
+ const seen=new Map();
+ for(const d of docs){if(d?.kind!=="opendota_pro_match_v1"||!Array.isArray(d.players))continue;const date=String(d.startTime).slice(0,10);
+  for(const p of d.players){if(!Number.isSafeInteger(p?.accountId)||!Number.isSafeInteger(p.kills))continue;const k=p.accountId+"|"+d.matchId;
+   if(!seen.has(k))seen.set(k,{player:p.accountId,gameId:d.matchId,date,kills:p.kills});}}
+ return [...seen.values()].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.gameId-b.gameId);
 }
 function evaluate(docsBySport,{generatedAt}){
  const results={};
- for(const [sport,docs] of Object.entries(docsBySport))results[sport]=sport==="LOL"?lolBacktest(lolRows(docs)):backtest(normalize(docs,sport),sport);
+ for(const [sport,docs] of Object.entries(docsBySport)){quarantined.placeholderMaps=0;
+  results[sport]=sport==="LOL"?lolBacktest(lolRows(docs)):sport==="DOTA2"?lolBacktest(dotaRows(docs),{sport:"DOTA2"}):backtest(normalize(docs,sport),sport);
+  if(!["LOL","DOTA2"].includes(sport))results[sport].quarantinedPlaceholderMaps=quarantined.placeholderMaps;}
  return {kind:KIND,generatedAt,researchOnly:true,modelApproved:false,promotionEligible:false,paidRequests:0,
   method:{split:"rolling origin: each prediction uses only matches that started earlier; the first 30% of matches only build history",
    model:"LoL: per-game exponentially weighted kills (half-life 15 games) shrunk to the league mean with 5 pseudo-games, scored by date. COD/CS2: per-mode exponentially weighted kill rate (half-life 15 maps) shrunk to the league mode rate, times an opponent allowance factor shrunk and bounded 0.8-1.25; CS2 rates are per round times the average rounds per map so far",
@@ -187,4 +204,4 @@ function validatePublic(x){
  if(x?.kind!==KIND||x.modelApproved!==false||x.promotionEligible!==false||x.paidRequests!==0||/"(matchId|playerId|player|teamId|playerTag)"/.test(JSON.stringify(x)))throw Error("esports_kill_model_contract");
  return true;
 }
-module.exports={KIND,SPORTS,LOL,lolRows,lolBacktest,metrics,bootstrapGain,normalize,backtest,evaluate,validatePublic,logPmf,cdf,quantile,emptyState,fold,predictPlayer};
+module.exports={KIND,SPORTS,LOL,lolRows,dotaRows,lolBacktest,metrics,bootstrapGain,normalize,backtest,evaluate,validatePublic,logPmf,cdf,quantile,emptyState,fold,predictPlayer};

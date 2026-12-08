@@ -105,6 +105,12 @@ function matchGames(m,slug="cod"){
     objective:Object.fromEntries(OBJECTIVE_KEYS.filter(k=>Number.isFinite(p[k])).map(k=>[k,p[k]]))});
   }
  }
+ // A map whose every player row has zero kills and zero deaths while the map itself has a score is a placeholder
+ // (BreakingPoint CS2 pages, Dec 2026: kills/deaths/damage/ratings all 0, CS2 fields null). Never store those zeros.
+ for(const g of games){const rows=players.filter(r=>r.gameNum===g.gameNum);
+  const scored=(g.team1Score??0)+(g.team2Score??0)>0;
+  if(rows.length&&scored&&rows.every(r=>r.kills===0&&r.deaths===0)){g.playerStatsStatus="not_populated_by_source";for(const r of rows)players.splice(players.indexOf(r),1);}
+  else g.playerStatsStatus=rows.length?"populated":"absent";}
  const seen=new Set();for(const r of players){const k=r.matchId+"|"+r.gameNum+"|"+(r.playerId??r.teamId+":"+r.playerTag.toLowerCase());if(seen.has(k))throw Error("duplicate_player_game");seen.add(k);}
  return {match:{matchId:m.id,slug,status:m.status??null,datetime:m.datetime??null,completedAt:m.completed_at??null,bestOf:m.best_of??null,eventId:m.event_id??null,
   team1Id:m.team_1_id,team2Id:m.team_2_id,team1Score:m.team_1_score??null,team2Score:m.team_2_score??null,winnerId:m.winner_id??null},games,players};

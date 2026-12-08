@@ -56,9 +56,9 @@ async function lolDocs(a){
  return {docs,report};
 }
 async function run(a,{now=()=>new Date(),client=fetch}={}){
- const cod=await codDocs(a),cs2=await cs2Docs(a,{client}),lol=await lolDocs(a);
- const out=evaluate({COD:cod.docs,CS2:cs2.docs,LOL:lol.docs},{generatedAt:now().toISOString()});
- out.sources={COD:cod.report,CS2:cs2.report,LOL:lol.report,source:"BreakingPoint (COD, CS2) and gol.gg (LoL), owner-reported full permission 2026-12-07"};
+ const cod=await codDocs(a),cs2=await cs2Docs(a,{client}),lol=await lolDocs(a),dota=await require("./collect-opendota-pro-history.cjs").readAll(a);
+ const out=evaluate({COD:cod.docs,CS2:cs2.docs,LOL:lol.docs,DOTA2:dota},{generatedAt:now().toISOString()});
+ out.sources={COD:cod.report,CS2:cs2.report,LOL:lol.report,DOTA2:{matches:dota.length},source:"BreakingPoint (COD, CS2), gol.gg (LoL), owner-reported full permission 2026-12-07; OpenDota (Dota 2, free public API)"};
  validatePublic(out);
  return out;
 }

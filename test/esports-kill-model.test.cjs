@@ -76,3 +76,18 @@ test("LoL per-game backtest: dedupes, predicts each date from earlier dates only
  a.ok(first>=0);a.deepEqual(sameDay,sameDay2);
  const out=m.evaluate({LOL:docs},{generatedAt:"2026-12-08T00:00:00Z"});a.equal(m.validatePublic(out),true);a.equal(out.results.LOL.players,30);
 });
+test("archived placeholder maps are quarantined by the evaluator and reported",()=>{
+ const doc=(id,zero)=>({match:{matchId:id,datetime:new Date(Date.parse("2026-11-01")+id*864e5).toISOString()},
+  games:[{gameNum:1,modeId:1000,team1Id:1,team2Id:2,team1Score:13,team2Score:9}],
+  players:Array.from({length:10},(_,i)=>({gameNum:1,teamId:i<5?1:2,playerId:null,playerTag:"p"+i,kills:zero?0:10+i,deaths:zero?0:9}))});
+ const ms=m.normalize([doc(1,true),doc(2,false),doc(3,true)],"CS2");a.equal(ms.length,1);
+ const out=m.evaluate({CS2:[doc(1,true),doc(2,false),doc(3,true)]},{generatedAt:"2026-12-08T00:00:00Z"});
+ a.equal(out.results.CS2.quarantinedPlaceholderMaps,2);a.equal(out.results.CS2.matches,1);
+});
+test("Dota 2 rows from OpenDota matches run the date-chronological per-map backtest",()=>{
+ let s=9;const rnd=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};const pois=mu=>{let L=Math.exp(-mu),k=0,p=1;do{k++;p*=rnd();}while(p>L);return k-1;};
+ const docs=[];for(let g=0;g<200;g++){const day=new Date(Date.parse("2026-06-01")+Math.floor(g/4)*864e5).toISOString();
+  docs.push({kind:"opendota_pro_match_v1",matchId:5000+g,startTime:day,players:Array.from({length:10},(_,i)=>({accountId:(g%5)*10+i,kills:pois(2+0.6*i)}))});}
+ const out=m.evaluate({DOTA2:docs},{generatedAt:"2026-12-08T00:00:00Z"});const r=out.results.DOTA2;
+ a.equal(r.sport,"DOTA2");a.equal(r.playerGames,2000);a.ok(r.models.model.n>500);a.ok(r.models.model.meanLogScore>r.models.leagueAverage.meanLogScore);a.equal(m.validatePublic(out),true);
+});

@@ -41,7 +41,8 @@ function shape(html,origin,{deep=false,base=origin}={}){
  out.tableHeaders=tables.map(t=>[...t[0].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].slice(0,20).map(m=>m[1].replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim().slice(0,30)));
  const apis=new Set();for(const m of html.matchAll(/https?:\/\/([a-z0-9.-]*api[a-z0-9.-]*)(\/[A-Za-z0-9_\/.-]{0,60})?/gi))apis.add(m[1]+(m[2]||"").replace(/\d+/g,"N"));
  // Row labels (first cell of each row) describe stat-per-row tables; labels only, never values.
- out.tableRowLabels=tables.map(t=>[...t[0].matchAll(/<tr[^>]*>\s*<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].slice(0,45).map(m=>m[1].replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim().slice(0,30)).filter(x=>x&&!/^\d/.test(x)));
+ // Only for tables without a Player header, and never linked cells (player and team names are linked).
+ out.tableRowLabels=tables.map(t=>/<th[^>]*>\s*Player\s*<\/th>/i.test(t[0])?[]:[...t[0].matchAll(/<tr[^>]*>\s*<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].filter(m=>!/<a\s/i.test(m[1])).slice(0,45).map(m=>m[1].replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim().slice(0,30)).filter(x=>x&&!/^\d/.test(x)));
  out.apiReferences=[...apis].slice(0,15);
  const host=new URL(origin).host,links=new Map();
  for(const m of html.matchAll(/href=["']([^"'#?]+)["']/gi)){

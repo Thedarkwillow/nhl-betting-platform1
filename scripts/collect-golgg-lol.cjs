@@ -76,7 +76,7 @@ async function collect({season=SEASON,players=[],seedTop=10,client=fetch,pause=m
 // Historical backfill with checkpoints: one immutable player manifest per season, one immutable marker per
 // season and player. Finished partitions are never downloaded again.
 const HISTORY_SEASONS=["S16","S15","S14","S13","S12","S11"];
-async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=40,seasons=HISTORY_SEASONS}={}){
+async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=100,seasons=HISTORY_SEASONS}={}){
  const report={kind:"golgg_lol_history_v1",source:ORIGIN,requests:0,stopped:null,seasons:[],playersArchived:0,playersAlreadyDone:0,rows:0,failures:{}};
  const fail=k=>report.failures[k]=(report.failures[k]??0)+1;
  const get=async path=>{

@@ -1,0 +1,46 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const {collect,archive,matchList,mapRows}=require("../scripts/collect-breakingpoint-cod.cjs");
+const page=pp=>'<html><script id="__NEXT_DATA__" type="application/json">'+JSON.stringify({props:{pageProps:pp}})+'</script></html>';
+const q=(name,data)=>({queryKey:[["cached","matches",name],{}],state:{data}});
+const listPP={trpcState:{json:{queries:[
+ q("fetchUpcomingMatches",[{id:2,datetime:"2026-12-08T20:00:00Z",team_1_id:10,team_2_id:20,status:"upcoming"},{id:3,datetime:"2026-12-20T20:00:00Z",team_1_id:10,team_2_id:30}]),
+ q("fetchCompletedMatches",[{id:1,datetime:"2026-12-07T20:00:00Z",team_1_id:10,team_2_id:20,team_1_score:3,team_2_score:1}]),
+ {queryKey:[["cached","modes","fetchModes"],{}],state:{data:{data:[{id:1,name:"Hardpoint",short_name:"HP"}]}}}]}}};
+const row=(o)=>({match_id:1,player_id:100,team_id:10,player_tag:"Shotzzy",mode_id:1,kills:25,deaths:20,games:{game_num:1},matches:{datetime:"2026-12-07T20:00:00Z",team_1_id:10,team_2_id:20,winner_id:10},...o});
+const matchPP=id=>({initialMatchState:{id,team_1_id:10,team_2_id:20,status:"completed",winner_id:10},team1Name:"A",team2Name:"B",
+ playersLastFiveMatchStats:[row({}),row({games:{game_num:2},mode_id:2,kills:9}),row({}),row({kills:-1,games:{game_num:3}}),row({match_id:0})],
+ trpcState:{json:{queries:[{queryKey:[["matches","fetchGameBans"],{}],state:{data:[{map_number:1,mode_id:1,map_id:5}]}}]}}});
+
+test("match list keeps valid upcoming and completed matches and mode names",()=>{
+ const l=matchList({props:{pageProps:listPP}});
+ assert.deepEqual(l.upcoming.map(m=>m.matchId),[2,3]);
+ assert.deepEqual(l.completed.map(m=>m.matchId),[1]);
+ assert.deepEqual(l.modes,{1:"HP"});
+});
+
+test("map rows require complete per-map fields and drop duplicates",()=>{
+ const x=mapRows({props:{pageProps:matchPP(1)}});
+ assert.equal(x.rows.length,2);
+ assert.deepEqual(x.rows.map(r=>[r.gameNum,r.modeId,r.kills]),[[1,1,25],[2,2,9]]);
+ assert.deepEqual(x.maps,[{mapNumber:1,modeId:1,mapId:5}]);
+});
+
+test("collect fetches completed then upcoming-in-horizon pages, paced, and stops on 429",async()=>{
+ const calls=[],pauses=[];
+ const res=(status,html)=>({status,arrayBuffer:async()=>Buffer.from(html)});
+ const client=async u=>{calls.push(new URL(u).pathname);if(u.endsWith("/matches"))return res(200,page(listPP));const id=Number(u.split("/").pop());return res(200,page(matchPP(id)));};
+ const {report,docs}=await collect({client,pause:async ms=>pauses.push(ms),now:()=>new Date("2026-12-08T02:00:00Z")});
+ assert.deepEqual(calls,["/matches","/match/1","/match/2"]);
+ assert.deepEqual(pauses,[3000,3000]);
+ assert.deepEqual(docs.map(d=>d.role),["result","history"]);
+ assert.equal(report.matches,2);
+ const stop=await collect({client:async u=>u.endsWith("/matches")?res(200,page(listPP)):res(429,""),pause:async()=>{},now:()=>new Date("2026-12-08T02:00:00Z")});
+ assert.equal(stop.report.stopped,"http_429");assert.equal(stop.docs.length,0);
+});
+
+test("archive writes immutable keyed documents",async()=>{
+ const m=new Map(),a={putIfAbsent:async(k,b)=>{if(!m.has(k))m.set(k,b);},read:async k=>m.get(k)??null};
+ const keys=await archive(a,[{role:"result",observedAt:"2026-12-08T02:00:00Z",match:{matchId:1},rows:[]}]);
+ assert.match(keys[0],/^morning\/esports-breakingpoint-cod-v1\/2026-12-08\/1-result-[0-9a-f]{16}\.json$/);
+});

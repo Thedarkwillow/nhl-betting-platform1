@@ -3,6 +3,12 @@ const BASE="https://api.citoapi.com/api/v1";
 const SPORTS=["cs2","valorant","lol","dota2","cod"];
 const TIERS=new Set(["FREE","STARTER","PRO","BUSINESS","ENTERPRISE","BASIC","DEV","SCALE","ONE_GAME"]);
 const count=x=>Number.isSafeInteger(x)&&x>=0?x:null;
+// Structure only: key names, booleans, numbers, and short status/tier/plan strings. Never other strings.
+function shapeOf(v,depth=2){
+ if(v===null||typeof v!=="object")return typeof v;
+ if(Array.isArray(v))return "array("+v.length+")";
+ return Object.fromEntries(Object.entries(v).slice(0,20).map(([k,x])=>[k,typeof x==="boolean"||typeof x==="number"?x:typeof x==="string"&&/^(status|tier|plan|valid|message|error|code)$/i.test(k)?x.slice(0,40):depth?shapeOf(x,depth-1):typeof x]));
+}
 function healthSummary(d){
  const valid=d?.status==="healthy"&&d?.key?.valid===true;
  const tier=valid&&TIERS.has(d.key.tier)?d.key.tier:null;
@@ -26,9 +32,15 @@ function schema(text){
 }
 async function run(key,client=fetch){
  let health={configured:!!key,keyValid:false,tier:null,monthlyLimit:null,monthlyUsed:null,monthlyRemaining:null};
- if(key)try{const r=await bounded(BASE+"/health",{"x-api-key":key,Accept:"application/json"},client);
-  health={...health,http:r.http,...(r.text?healthSummary(JSON.parse(r.text)):{})};
- }catch{health.status="health_unavailable";}
+ // Cito's documentation shows both a Bearer header with base /v1 and an x-api-key header with base /api/v1.
+ // Try each documented form on the health endpoint only, stopping at the first that confirms the key.
+ if(key){health.attempts=[];
+  for(const [form,url,h] of [["x-api-key /api/v1",BASE+"/health",{"x-api-key":key}],["bearer /api/v1",BASE+"/health",{Authorization:"Bearer "+key}],["bearer /v1","https://api.citoapi.com/v1/health",{Authorization:"Bearer "+key}]]){
+   try{const r=await bounded(url,{...h,Accept:"application/json"},client);let d=null;try{d=r.text?JSON.parse(r.text):null;}catch{}
+    const sum=d?healthSummary(d):{keyValid:false};health.attempts.push({form,http:r.http,shape:shapeOf(d)});
+    if(sum.keyValid){health={...health,http:r.http,authForm:form,...sum};break;}
+   }catch{health.attempts.push({form,status:"health_unavailable"});}
+  }}
  const previews=[];
  for(const sport of SPORTS){
   for(const dataset of ["matches","players"]){
@@ -42,4 +54,4 @@ async function run(key,client=fetch){
 function credentialReady(r){return r?.health?.configured===true&&r.health.keyValid===true;}
 function configuredKey(env=process.env){return env.CITO_API_KEY||env.CITO_API||env.CITO_KEY||env.CITO;}
 if(require.main===module)run(configuredKey()).then(r=>{console.log(JSON.stringify(r));if(process.argv.includes("--require-key")&&!credentialReady(r)){console.error("Cito credential not verified");process.exitCode=1;}}).catch(()=>{console.error("Cito readiness failed closed");process.exitCode=1;});
-module.exports={healthSummary,schema,run,credentialReady,configuredKey};
+module.exports={shapeOf,healthSummary,schema,run,credentialReady,configuredKey};

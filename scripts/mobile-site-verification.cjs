@@ -24,6 +24,18 @@ async function checkViewport(browser,vp,dir){
   r[key+"HorizontalOverflow"]=r[key+"Present"]?await loc.evaluate(el=>el.scrollWidth>el.clientWidth+1&&getComputedStyle(el).overflowX==="visible"):null;
  }
  r.modelPanelShowsFullContext=/Full-context/.test(await page.locator("#modelChallengers").innerText().catch(()=>""));
+ // Player profiles: list loads, a profile opens, tier tabs switch, prop cards expand, and nothing overflows.
+ const pp=page.locator("#playerProfiles");r.playerProfilesPresent=await pp.count()>0;
+ if(r.playerProfilesPresent){
+  r.playerProfilesListed=await page.locator("#playerProfiles .pp-player").count().catch(()=>0);
+  if(r.playerProfilesListed){const press=l=>l.evaluate(e=>e.click());await press(page.locator("#playerProfiles .pp-player").first());await page.waitForTimeout(400);
+   r.playerProfileProps=await page.locator("#ppProfile .pp-prop").count();
+   const card=page.locator("#ppProfile .pp-prop summary").first();if(await card.count()){await press(card);r.playerProfileCardExpanded=await page.locator("#ppProfile .pp-prop[open]").count()>0;}
+   const tabs=page.locator("#ppProfile .pp-tab");r.playerProfileTierTabs=await tabs.count();
+   if(r.playerProfileTierTabs>1){await press(tabs.nth(1));await page.waitForTimeout(200);r.playerProfileTabSwitched=true;}
+   r.playerProfileHistoryLabelled=/past results, not probabilities/.test(await pp.innerText());}
+  r.playerProfilesHorizontalOverflow=await pp.evaluate(el=>el.scrollWidth>el.clientWidth+1);
+ }
  r.gradePanelShowsExcludingDemons=/Excluding Demons/.test(await page.locator("#paperGradePerformance").innerText().catch(()=>""));
  // Filters respond: the tier selector exists and accepts a change without console errors.
  const tier=page.locator("#tier");r.tierFilterPresent=await tier.count()>0;
@@ -49,6 +61,11 @@ async function main(){
   if(r.horizontalOverflowPx>1)problems.push(r.viewport+": page scrolls horizontally by "+r.horizontalOverflowPx+"px");
   if(!r.navAnchorExists)problems.push(r.viewport+": main navigation anchor missing");
   if(!r.gradePanelLoaded)problems.push(r.viewport+": graded performance panel not loaded");
+  if(r.playerProfilesPresent&&!r.playerProfilesListed)problems.push(r.viewport+": player profiles list empty");
+  if(r.playerProfilesPresent&&r.playerProfilesListed&&!r.playerProfileProps)problems.push(r.viewport+": player profile did not open");
+  if(r.playerProfilesPresent&&r.playerProfileProps&&!r.playerProfileCardExpanded)problems.push(r.viewport+": profile prop card does not expand");
+  if(r.playerProfilesPresent&&r.playerProfilesHorizontalOverflow)problems.push(r.viewport+": player profiles overflow horizontally");
+  if(r.playerProfilesPresent&&r.playerProfilesListed&&!r.playerProfileHistoryLabelled)problems.push(r.viewport+": profile history not labelled as past results");
   if(!r.tierFilterPresent)problems.push(r.viewport+": tier filter missing");
   if((r.smallTapTargetGroups["a@nav"]??0)>0)problems.push(r.viewport+": navigation links below 24px tall ("+r.smallTapTargetGroups["a@nav"]+")");
  }

@@ -49,12 +49,18 @@ function bindingReadiness(doc,archiveDigest,bindings,clock){
  return {...counts,labelOnlyNotIdentity:true,providerRequests:0};
 }
 function bindNative(doc,archiveDigest,bindings,clock){
- const out=[],excluded={};const reject=k=>excluded[k]=(excluded[k]??0)+1;
+ const out=[],excluded={},scopeLabels={};const reject=k=>excluded[k]=(excluded[k]??0)+1;
+ // Market labels (never player data) of offers whose scope is not mapped, so unsupported scopes can be reviewed.
+ const label=n=>[n?.sourceMarket,n?.displayMarket].map(x=>String(x??"").replace(/[^\p{L}\p{N} +_.:/()-]/gu,"").slice(0,60)).join(" | ");
  for(const r of doc.rows){
   const n=r.native,scope=n&&originalScope(doc.sport,n.sourceMarket,n.displayMarket);
   if(!scope?.offerScopeOnly||variantStatus(n)!=="neutral_two_sided"||
    !Number.isFinite(n.threshold)||!(dt(n.updatedAt)<=dt(doc.at)+2000)||
-   (n.expiresAt!==null&&!(dt(n.expiresAt)>dt(clock)+120000))){reject("unsupported_or_unverified_scope");continue;}
+   (n.expiresAt!==null&&!(dt(n.expiresAt)>dt(clock)+120000))){reject("unsupported_or_unverified_scope");
+   const why=!scope?.offerScopeOnly?"scope_not_mapped":variantStatus(n)!=="neutral_two_sided"?"variant_not_neutral":!Number.isFinite(n.threshold)?"no_threshold":!(dt(n.updatedAt)<=dt(doc.at)+2000)?"updated_after_capture":"expiring";
+   reject("scope_detail_"+why);
+   if(why==="scope_not_mapped"&&Object.keys(scopeLabels).length<40){const k=label(n);scopeLabels[k]=(scopeLabels[k]??0)+1;}
+   continue;}
   const matches=bindings.filter(b=>b.platform==="Underdog"&&b.title===doc.sport&&b.offerId===r.offerId&&
    b.operatorPlayerId===r.providerPlayerId&&b.operatorEventId===r.providerEventId&&b.offerArchiveDigest===archiveDigest&&
    b.line===n.threshold&&dt(b.startAt)===dt(n.startAt)&&JSON.stringify(b.maps)===JSON.stringify(scope.maps)&&
@@ -72,7 +78,7 @@ function bindNative(doc,archiveDigest,bindings,clock){
    nativeOriginalVerified:true,independentBindingDigest:b.bindingDigest,originalSideIds:n.sides.map(x=>x.id)};
   if(!model.validOffer(o)){reject("canonical_contract_invalid");continue;}out.push(o);
  }
- return {rows:out,excluded};
+ return {rows:out,excluded,scopeLabels};
 }
 async function nativePacket(a,date,slot,title,bindings,clock){
  const base="morning/"+date+"/"+slot+"/underdog-native/scheduled/",r=await read(a,base+title+"-receipt.json");

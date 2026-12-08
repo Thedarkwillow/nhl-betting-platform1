@@ -200,6 +200,7 @@ async function evaluate(a,x,at,revision,deps={}){
   const maps=mapRows(hist.packets).filter(p=>dt(p.knownAt)<=dt(obs)).map(p=>p.row);
   rows=b.rows.map(o=>({offer:o,forecast:esports.predict(o,maps)}));
   result.byTier.standard={eligible:d.rows.length,matched:b.rows.length,historyReady:rows.filter(x=>x.forecast.status==="research_only").length,modelRows:rows.filter(x=>x.forecast.status==="research_only").length};
+  if(Object.keys(b.scopeLabels??{}).length)console.error(JSON.stringify({status:"esports_unmapped_scope_labels",sport,labels:b.scopeLabels}));
   result.excluded=b.excluded;result.bindingStatus=binding.status;result.historyStatus=hist.status;result.reviewedMapObservations=maps.length;
  }else{result.status="source_scope_not_supported";}
  const packet={kind:"restricted_multisport_board_model_v1",platform,sport,lane:x.lane,observedAt:obs,evaluatedAt:at,sourceDigest:r.sha256,revision,retrospectiveOnly:true,prospectiveFreeze:false,calibrated:false,rows};

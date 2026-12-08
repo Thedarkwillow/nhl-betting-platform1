@@ -1,5 +1,7 @@
 # Master Roadmap — Multi-Sport Player Prop Research Platform
 
+**December 7 Pacific — owner esports source correction.** STRATZ is intentionally deferred at the owner's direction; retain prior discovery and task IDs, but do not request a STRATZ token or activate collection. OpenDota remains the Dota 2 primary source; use existing authorized alternatives for corroboration. The owner reports Cito_api is already configured in GitHub. Reuse the existing secret (`CITO_API`, alongside existing aliases), without requesting a new key or revealing its value. Run zero-credit readiness first, verify entitlement and scope, and only enable authorized collection within verified no-charge limits. Keep raw records restricted; no metered calls, upgrades, or model qualification claims from readiness alone.
+
 **December 7 Pacific 18:25 checkpoint — owner-permitted esports sources (evidence only, no task checked off).**
 
 - Owner reports full permission from bo3.gg, gol.gg and BreakingPoint (17:28–17:29 PT); recorded in docs/ESPORTS_STATISTICS_SOURCES.md ([#810](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/810), [#811](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/811)).

@@ -21,7 +21,10 @@ async function run(a,{now=()=>new Date(),lookbackDays=7}={}){
   }
  }
  if(!docs)throw Error("no_settlement_archive");
- return summarize([...saved.values()],{generatedAt:new Date(t).toISOString(),sources:{settlementDocuments:docs,lookbackDays}});
+ // Participation settlements (separate immutable chain): replace a pending row only with an evidenced void.
+ const part=await require("./resolve-pending-participation.cjs").readParticipation(a,t,lookbackDays);let participationVoids=0;
+ for(const r of part){const k=gradeKey(r),old=saved.get(k);if(old?.outcome==="pending"&&r.outcome==="void"&&r.settlement?.rule){saved.set(k,r);participationVoids++;}}
+ return summarize([...saved.values()],{generatedAt:new Date(t).toISOString(),sources:{settlementDocuments:docs,lookbackDays,participationVoids}});
 }
 if(require.main===module)(async()=>{
  const out=process.argv[2];

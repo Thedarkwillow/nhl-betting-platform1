@@ -7,6 +7,9 @@ on:
       players:
         description: Comma-separated player names (empty = checkpointed historical backfill)
         default: ''
+      fullstats_only:
+        description: Run only the full-stats pass with this many pages (diagnostic)
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -45,7 +48,9 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           GOLGG_PLAYERS: ${{ inputs.players }}
+          FULLSTATS_ONLY: ${{ inputs.fullstats_only }}
         run: |
+          if [ -n "$FULLSTATS_ONLY" ]; then GOLGG_FULLSTATS_MAX="$FULLSTATS_ONLY" node scripts/collect-golgg-lol.cjs --fullstats; exit $?; fi
           if [ -n "$GOLGG_PLAYERS" ]; then node scripts/collect-golgg-lol.cjs; exit $?; fi
           node scripts/collect-golgg-lol.cjs --history || echo "history incomplete"
           node scripts/collect-golgg-lol.cjs --fullstats

@@ -1,5 +1,12 @@
 # Master Roadmap — Multi-Sport Player Prop Research Platform
 
+**December 7 Pacific 18:25 checkpoint — owner-permitted esports sources (evidence only, no task checked off).**
+
+- Owner reports full permission from bo3.gg, gol.gg and BreakingPoint (17:28–17:29 PT); recorded in docs/ESPORTS_STATISTICS_SOURCES.md ([#810](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/810), [#811](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/811)).
+- Structure recon (runs [47963360543](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47963360543) to [47965777980](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47965777980)): gol.gg static tables with per-game player pages; BreakingPoint Next.js data with per-map kills and deaths; bo3.gg returns 403 at its edge to GitHub-hosted runners (not bypassed; needs allowlisting or API access from bo3.gg).
+- **COD:** [BreakingPoint collector](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/815) live run [47966630049](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47966630049): 10 completed CDL matches, 1,632 per-map player rows archived, 0 failures; scheduled from the worker at 01/04/13/16/19/22 PT ([#816](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/816)).
+- **LoL:** [gol.gg collector](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/817) live run [47967964058](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47967964058): 2,181 players indexed, 1,890 per-game rows for a 10-player verification sample, 0 rejected. Not scheduled until LoL offers return (current partner captures: CS2 192, Dota 2 56, COD/LoL/Valorant 0).
+
 **December 7 Pacific 17:25 checkpoint — evidence only, no task checked off.**
 
 - **NBA quarter statistics (RP-NBA-QUARTER-GAMEBOOK-REPAIR-73):** worker-dispatched run [47952778693](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/47952778693) after #801 reconciled 8 of 8 gamebooks (146 quarter rows, 0 failures). Acceptance met in substance; check-off pending a second consecutive run and completion-log row.
@@ -3742,4 +3749,5 @@ No checklist closed, no additional paid usage, no PickFinder/Outlier access or l
 - [ ] **[RP-FINALS-RECENT-RETRY-74]** (RP-PAPER-DAILY-GRADE-65). Retry incomplete recent final days within hours (#800) and resolve why games 22601208 and 22601210 box pages fail validation. Acceptance: both finals archived and Dec 6 NBA rows graded.
 - [ ] **[RP-DISCORD-OWN-MODEL-ALERTS-75]** (RP-SCHEDULER-FAILURE-SUPERVISOR-71). Re-source Discord prop alerts from our own model board (#804, #805). Acceptance: confirmed deliveries in all four channels, Underdog rows in the intake, and suggestions only from qualified models.
 - [ ] **[RP-NBA-SHOT-ZONE-ADVANCE-76]** (RP-NBA-SHOT-ALTERNATE-01). Shot-zone intake advances through all archived scopes (#808, 150 games). Acceptance: all archived shot partitions packeted and integrated in challenger evaluation.
+- [ ] **[RP-ESPORTS-PERMITTED-SITES-77]** (RP-ESPORTS-NATIVE-BINDING-READINESS-70). Owner-permitted bo3.gg, gol.gg and BreakingPoint collection. Acceptance: COD and LoL offers bound to BreakingPoint/gol.gg players with per-map history, frozen forecasts graded from collected results (never series totals for map props), and bo3.gg access arranged with bo3.gg. Partial: COD and LoL collectors live (#815, #817).
 

@@ -237,7 +237,8 @@ async function main(){
  const r=!building?{events:[],usablePartitions:0}:build(root,now,
   report('pickfinder-reviewed-history-performance.json'),report('pickfinder-public-research-health.json'),
   require('./pickfinder-public-model-validation.cjs').history(root,'nba-official-availability'),
-  {registry:report('pickfinder-current-identity-registry.json'),windowMs:batchConfig(process.env.PROJECT_DISCORD_BATCH_CONFIG).newPropLookbackMinutes*M});
+  {registry:report('pickfinder-current-identity-registry.json'),windowMs:batchConfig(process.env.PROJECT_DISCORD_BATCH_CONFIG).newPropLookbackMinutes*M,
+   modelDoc:(()=>{try{return report('multisport-board-model-research.json');}catch{return null;}})()});
  if(building){
   const filename='approved-individual-prop-research.json';
   // Only read an approved public artifact from the checked-out commit, never a local untracked file.
@@ -247,7 +248,7 @@ async function main(){
  }
  const categories={};for(const e of r.events)categories[e.kind]=(categories[e.kind]||0)+1;
  const outcome=await dispatch(r.events,{env:process.env,mode,runKey:process.env.GITHUB_RUN_ID,now,ledger:gitLedger(root)});
- console.log(JSON.stringify({...outcome,usablePartitions:r.usablePartitions,...(r.releaseBaselines?{releaseBaselines:r.releaseBaselines}:{}),categories,qualifiedSuggestions:categories.suggestion||0,paidRequests:0}));
+ console.log(JSON.stringify({...outcome,usablePartitions:r.usablePartitions,modelBoardRows:r.modelBoardRows??0,...(r.releaseBaselines?{releaseBaselines:r.releaseBaselines}:{}),categories,qualifiedSuggestions:categories.suggestion||0,paidRequests:0}));
  if(['routes_unconfigured','route_verification_failed'].includes(outcome.status))process.exitCode=1;
 }
 function configDiagnostic(error){

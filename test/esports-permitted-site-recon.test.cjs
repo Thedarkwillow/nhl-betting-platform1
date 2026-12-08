@@ -26,3 +26,19 @@ test("site stops on 429, honors robots disallow and caps requests",async()=>{
  assert.equal(r.stopped,"http_429");
  assert.equal(calls.length,2);
 });
+
+test("robots rules apply only from the User-agent * group, with its crawl delay",()=>{
+ const {robotsStar}=require("../scripts/esports-permitted-site-recon.cjs");
+ const r=robotsStar("User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nDisallow: /raw/\nCrawl-delay: 30\nSitemap: https://x/s.xml\n");
+ assert.deepEqual(r,{disallow:["/raw/"],crawlDelay:30,sitemaps:1});
+});
+
+test("chains follow the first matching same-site link per step",async()=>{
+ const res=(status,body,type="text/html")=>({status,url:"",headers:{get:()=>type},arrayBuffer:async()=>Buffer.from(body)});
+ const seen=[];
+ const client=async u=>{seen.push(new URL(u).pathname);if(u.endsWith("/robots.txt"))return res(404,"","text/plain");
+  if(u.endsWith("/list"))return res(200,'<a href="/other">o</a><a href="/match/42">m</a>');return res(200,"<html>match</html>");};
+ const r=await site("x",{origin:"https://x.gg",seeds:[],chains:[{start:"/list",steps:["^/match/\\d+$"]}]},client);
+ assert.deepEqual(seen,["/robots.txt","/list","/match/42"]);
+ assert.equal(r.pages[1].path,"/match/42");
+});

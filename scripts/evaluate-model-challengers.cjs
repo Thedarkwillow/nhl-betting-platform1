@@ -60,7 +60,10 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  if(!docs)throw Error("no_settlement_archive");
  const finals=finalsAsOfEachFreeze(root,grades,at,history);
  const special=await attachSpecialTeams(a,finals,at);
- return {...evaluate(grades,finals,{generatedAt:at}),sources:{specialTeams:special,settlementDocuments:docs,lookbackDays,officialFinals:finals.length,historySnapshots:finals.snapshots}};
+ // Revision stamp: content hash of the model source files, so every published result is tied to exact code.
+ const files=["src/model-challenger-evaluation.cjs","src/full-context-model.cjs","src/full-context-distribution.cjs"];
+ const modelRevision={sha256:require("node:crypto").createHash("sha256").update(files.map(f=>fs.readFileSync(path.join(root,f))).reduce((a,b)=>Buffer.concat([a,b]),Buffer.alloc(0))).digest("hex").slice(0,16),files};
+ return {...evaluate(grades,finals,{generatedAt:at}),modelRevision,sources:{specialTeams:special,settlementDocuments:docs,lookbackDays,officialFinals:finals.length,historySnapshots:finals.snapshots}};
 }
 if(require.main===module)(async()=>{
  const out=process.argv[2];

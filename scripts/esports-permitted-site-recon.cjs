@@ -5,11 +5,11 @@
 const {createHash}=require("node:crypto");
 const SITES={
  bo3:{origin:"https://bo3.gg",seeds:["/matches/finished","/matches/current","/teams","/players"]},
- golgg:{origin:"https://gol.gg",seeds:[],chains:[{start:"/teams/list/season-S16/split-ALL/tournament-ALL/",steps:["^/team-stats/\\d+/","^/team-matchlist/\\d+/","^/game/stats/\\d+/page-game/"]},{start:"/players/list/season-S16/split-ALL/tournament-ALL/",steps:["^/player-stats/\\d+/","^/player-matchlist/\\d+/"]}]},
- breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:[],chains:[{start:"/matches",steps:["^/match/\\d+$"]}]}
+ golgg:{origin:"https://gol.gg",seeds:[],chains:[{start:"/teams/list/season-S16/split-ALL/tournament-ALL/",steps:["/team-stats/\\d+/","/team-matchlist/\\d+/","/game/stats/\\d+/page-game/"]},{start:"/players/list/season-S16/split-ALL/tournament-ALL/",steps:["/player-stats/\\d+/","/player-matchlist/\\d+/"]}]},
+ breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:[],chains:[{start:"/matches",steps:["^/match/\\d+$"]},{start:"/matches",steps:["^/events/\\d+$","^/match/\\d+$"]}]}
 };
 const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";
-const MAX=10,GAP=2000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const MAX=12,GAP=2000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const sha=b=>createHash("sha256").update(b).digest("hex");
 function keysOf(v,depth=2){
  if(!v||typeof v!=="object"||depth<0)return Array.isArray(v)?"array("+v.length+")":typeof v;
@@ -26,10 +26,11 @@ function robotsStar(text){
   if(key==="crawl-delay"&&Number.isFinite(Number(val)))out.crawlDelay=Number(val);}
  out.disallow=out.disallow.slice(0,40);return out;
 }
-function shape(html,origin,{deep=false}={}){
+function shape(html,origin,{deep=false,base=origin}={}){
  const out={};
  const next=/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
  if(next){try{const d=JSON.parse(next[1]);out.nextData={page:d.page??null,pagePropsKeys:keysOf(d.props?.pageProps,deep?4:2),buildIdPresent:!!d.buildId};}catch{out.nextData="unparsable";}}
+ if(deep&&next){try{const d=JSON.parse(next[1]),q=d.props?.pageProps?.trpcState?.json?.queries??[];out.trpcQueries=q.slice(0,20).map(x=>({key:JSON.stringify(x.queryKey).replace(/\d{3,}/g,"N").slice(0,120),data:keysOf(x.state?.data,3)}));}catch{}}
  out.nuxt=/window\.__NUXT__|__NUXT_DATA__/.test(html);
  out.nextFlight=/self\.__next_f\.push/.test(html);
  out.jsonLd=(html.match(/application\/ld\+json/g)||[]).length;
@@ -40,7 +41,7 @@ function shape(html,origin,{deep=false}={}){
  out.apiReferences=[...apis].slice(0,15);
  const host=new URL(origin).host,links=new Map();
  for(const m of html.matchAll(/href=["']([^"'#?]+)["']/gi)){
-  let u;try{u=new URL(m[1],origin);}catch{continue;}
+  let u;try{u=new URL(m[1],base);}catch{continue;}
   if(u.host!==host)continue;
   const t=u.pathname.replace(/\/\d+(?=\/|$)/g,"/N").replace(/\/[a-z0-9]+(-[a-z0-9]+){2,}(?=\/|$)/g,"/SLUG").replace(/(.)\/$/,"$1");
   links.set(t,(links.get(t)||0)+1);
@@ -71,10 +72,10 @@ async function site(name,{origin,seeds,chains=[]},client=fetch){
     if(!allowed(path)){r.pages.push({path,skipped:"robots_disallow"});break;}
     const p=await get(path);if(!p)break;
     const html=p.status===200&&/html/.test(p.type??"")?p.body:"";
-    r.pages.push({path,chainStep:i,status:p.status,type:p.type,bytes:p.bytes,digest:p.digest,...(html?shape(html,origin,{deep:true}):{})});
+    r.pages.push({path,chainStep:i,status:p.status,type:p.type,bytes:p.bytes,digest:p.digest,...(html?shape(html,origin,{deep:true,base:origin+path}):{})});
     if(i===c.steps.length||!html)break;
     const re=new RegExp(c.steps[i]);let next=null;
-    for(const m of html.matchAll(/href=["']([^"'#]+)["']/gi)){let u;try{u=new URL(m[1],origin);}catch{continue;}if(u.origin===new URL(origin).origin&&re.test(u.pathname)){next=u.pathname+u.search;break;}}
+    for(const m of html.matchAll(/href=["']([^"'#]+)["']/gi)){let u;try{u=new URL(m[1],origin+path);}catch{continue;}if(u.origin===new URL(origin).origin&&re.test(u.pathname)){next=u.pathname+u.search;break;}}
     if(!next){r.pages.push({path,followFailed:c.steps[i]});break;}
     path=next;
    }

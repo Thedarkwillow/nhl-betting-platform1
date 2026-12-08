@@ -66,3 +66,9 @@ test("calibration is not applied from a small or signal-free sample",()=>{
  assert.equal(out.calibration.status,"insufficient_calibration_rows");
  assert.ok(holdout.every(r=>r.c.fullContextDistribution===r.c.fullContextDistributionRaw));
 });
+
+test("anchoring pulls the mean toward the line and inflates variance when outcomes demand it",()=>{
+ const rows=[];for(let i=0;i<200;i++){const line=10,mu=i%2?16:4,actual=i%2?11:9;rows.push({r:{g:{line}},mu,alpha:0.01,actual:actual+(i%4<2?2:-2)});}
+ const a=D.fitAnchoring(rows);assert.ok(a.k<0.5,String(a.k));assert.ok(a.v>=0.5);
+ assert.equal(D.fitAnchoring(rows.slice(0,50)),null);
+});

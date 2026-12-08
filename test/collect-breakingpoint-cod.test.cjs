@@ -51,15 +51,25 @@ test("historical backfill checkpoints: finished seasons are listed once, archive
  const listing={...listPP,allSeasons:[{id:2026,league_id:1,end_date:"2026-10-29",title:{name_short:"BO7"}},{id:2019,league_id:2,end_date:"2019-10-25"}],
   trpcState:{json:{queries:[...listPP.trpcState.json.queries,{queryKey:[["cached","matches","fetchMatchesPage"],{input:{seasonId:2027,status:"upcoming_live",cdlOnly:true,teamIds:[]}}],state:{data:{}}}]}}};
  const calls=[];const res=(st,body,type="text/html")=>({status:st,arrayBuffer:async()=>Buffer.from(body)});
- const client=async u=>{const url=new URL(u);calls.push(url.pathname+(url.pathname.startsWith("/api")?"?"+JSON.parse(url.searchParams.get("input")).json.cursor?.id:""));
+ const client=async u=>{const url=new URL(u);calls.push(url.pathname+(url.pathname.endsWith("fetchMatchesPage")?"?"+JSON.parse(url.searchParams.get("input")).json.cursor?.id:""));
   if(url.pathname==="/matches")return res(200,page(listing));
-  if(url.pathname.startsWith("/api/trpc/")){const inp=JSON.parse(url.searchParams.get("input")).json;assert.equal(inp.status,"completed");assert.equal(inp.seasonId,2026);
+  if(url.pathname.endsWith("fetchMatchesPage")){const inp=JSON.parse(url.searchParams.get("input")).json;assert.equal(inp.status,"completed");assert.equal(inp.seasonId,2026);
    return res(200,JSON.stringify({result:{data:{json:inp.cursor?{data:[{id:1,status:"complete",completed_at:"2026-05-01T00:00:00Z"},{id:9,status:"upcoming"}],nextCursor:null}:{data:[{id:2,status:"finished",winner_id:10}],nextCursor:{id:2,datetime:"x"}}}}}));}
+  if(url.pathname.endsWith("fetchMatchPageMatch")){const inp=JSON.parse(url.searchParams.get("input")).json;assert.equal(inp.slug,"cod");
+   return res(200,JSON.stringify({result:{data:{json:{id:inp.matchId,team_1_id:10,team_2_id:20,games:[{game_num:1,mode_id:1,map_id:5,maps:{name:"Rewind"},modes:{name:"Hardpoint"},winner_id:10,gametime_min:10,gametime_sec:5,
+    player_stats:[{player_id:100,team_id:10,player_tag:"X",kills:30,deaths:22,assists:5,damage:4000,bp_rating:1.2,hill_time:90}]}]}}}}));}
   const id=Number(url.pathname.split("/").pop());return res(200,page(matchPP(id)));};
  const opts={client,pause:async()=>{},now:()=>new Date("2026-12-08T03:00:00Z")};
  const r1=await historical(a,opts);
- assert.equal(r1.matchesArchived,2);assert.deepEqual(r1.seasons.map(x=>x.seasonId),[2026]);
+ assert.equal(r1.matchesArchived,2);assert.equal(r1.playerGames,2);assert.equal(r1.games,2);assert.deepEqual(r1.seasons.map(x=>x.seasonId),[2026]);
  calls.length=0;
  const r2=await historical(a,opts);
  assert.deepEqual(calls,["/matches"]);assert.equal(r2.matchesAlreadyDone,2);assert.equal(r2.matchesArchived,0);
+});
+
+test("match games keep the match's own per-map player statistics and reject duplicates",()=>{
+ const {matchGames}=require("../scripts/collect-breakingpoint-cod.cjs");
+ const m={id:7,team_1_id:1,team_2_id:2,games:[{game_num:2,mode_id:3,map_id:9,player_stats:[{player_id:5,team_id:1,kills:12,deaths:8,assists:2,plant_count:2},{player_id:6,team_id:2,kills:-1,deaths:3}]}]};
+ const x=matchGames(m);assert.equal(x.players.length,1);assert.deepEqual(x.players[0].objective,{plant_count:2});assert.equal(x.games[0].gameNum,2);
+ m.games[0].player_stats.push({player_id:5,team_id:1,kills:1,deaths:1});assert.throws(()=>matchGames(m),/duplicate_player_game/);
 });

@@ -330,6 +330,8 @@ function previousManualRuns(file,at){
 // Compact serialization preserves every validated derived row under the publisher byte budget.
 function serializePublicReport(r){return JSON.stringify(r)+"\n";}
 if(require.main===module)run(archiveFrom(process.env),{manualRun:process.env.INTAKE_MANUAL_RUN||null,priorRuns:[...new Set([process.env.INTAKE_ODDS_RUN,...recoveredManualRuns(new Date().toISOString()),...previousManualRuns(process.argv[2],new Date().toISOString())].filter(Boolean))]}).then(r=>{
+ // Line history: carry forward from the previously published report (read before it is overwritten).
+ try{const p=JSON.parse(fs.readFileSync(process.argv[2],"utf8"));if(p.kind==="public_multisport_board_model_research_v1")r.rows=require("../src/board-line-movement.cjs").withMovement(r.rows,p.rows);}catch{}
  fs.writeFileSync(process.argv[2],serializePublicReport(r));
  // Restricted rows go only to a path outside the repository (the runner's temporary directory).
  const rp=process.env.UNDERDOG_RESTRICTED_ROWS;

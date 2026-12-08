@@ -1,0 +1,71 @@
+"use strict";
+// Structure-only reconnaissance of owner-permitted esports statistics sites (bo3.gg, gol.gg, BreakingPoint).
+// Logs page shape (status, embedded data keys, table headers, API hosts, link patterns), never page content.
+// Bounded: at most 8 requests per site, 2 seconds apart; stops a site on 401/403/429.
+const {createHash}=require("node:crypto");
+const SITES={
+ bo3:{origin:"https://bo3.gg",seeds:["/matches/finished","/matches/current","/teams","/players"]},
+ golgg:{origin:"https://gol.gg",seeds:["/tournament/list/","/players/list/season-S16/split-ALL/tournament-ALL/","/teams/list/season-S16/split-ALL/tournament-ALL/"]},
+ breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:["/","/stats","/matches","/players"]}
+};
+const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";
+const MAX=8,GAP=2000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const sha=b=>createHash("sha256").update(b).digest("hex");
+function keysOf(v,depth=2){
+ if(!v||typeof v!=="object"||depth<0)return Array.isArray(v)?"array("+v.length+")":typeof v;
+ if(Array.isArray(v))return ["array("+v.length+")",v.length?keysOf(v[0],depth-1):null];
+ return Object.fromEntries(Object.keys(v).slice(0,25).map(k=>[k,depth?keysOf(v[k],depth-1):typeof v[k]]));
+}
+function shape(html,origin){
+ const out={};
+ const next=/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
+ if(next){try{const d=JSON.parse(next[1]);out.nextData={page:d.page??null,pagePropsKeys:keysOf(d.props?.pageProps,2),buildIdPresent:!!d.buildId};}catch{out.nextData="unparsable";}}
+ out.nuxt=/window\.__NUXT__|__NUXT_DATA__/.test(html);
+ out.nextFlight=/self\.__next_f\.push/.test(html);
+ out.jsonLd=(html.match(/application\/ld\+json/g)||[]).length;
+ const tables=[...html.matchAll(/<table[\s\S]*?<\/table>/gi)].slice(0,6);
+ out.tables=(html.match(/<table/gi)||[]).length;
+ out.tableHeaders=tables.map(t=>[...t[0].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].slice(0,20).map(m=>m[1].replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim().slice(0,30)));
+ const apis=new Set();for(const m of html.matchAll(/https?:\/\/([a-z0-9.-]*api[a-z0-9.-]*)(\/[A-Za-z0-9_\/.-]{0,60})?/gi))apis.add(m[1]+(m[2]||"").replace(/\d+/g,"N"));
+ out.apiReferences=[...apis].slice(0,15);
+ const host=new URL(origin).host,links=new Map();
+ for(const m of html.matchAll(/href=["']([^"'#?]+)["']/gi)){
+  let u;try{u=new URL(m[1],origin);}catch{continue;}
+  if(u.host!==host)continue;
+  const t=u.pathname.replace(/\/\d+(?=\/|$)/g,"/N").replace(/\/[a-z0-9]+(-[a-z0-9]+){2,}(?=\/|$)/g,"/SLUG").replace(/(.)\/$/,"$1");
+  links.set(t,(links.get(t)||0)+1);
+ }
+ out.linkPatterns=[...links].sort((a,b)=>b[1]-a[1]).slice(0,20);
+ out.scriptSrcHosts=[...new Set([...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(m=>{try{return new URL(m[1],origin).host;}catch{return null;}}).filter(Boolean))].slice(0,8);
+ return out;
+}
+async function site(name,{origin,seeds},client=fetch){
+ const r={site:name,requests:0,robots:null,pages:[],stopped:null};
+ const get=async path=>{
+  if(r.requests>=MAX||r.stopped)return null;
+  if(r.requests)await sleep(GAP);
+  r.requests++;
+  const res=await client(origin+path,{headers:{"User-Agent":UA,Accept:"text/html,application/json;q=0.9,*/*;q=0.5"},redirect:"follow",signal:AbortSignal.timeout(20000)});
+  const b=Buffer.from(await res.arrayBuffer());
+  if([401,403,429].includes(res.status))r.stopped="http_"+res.status;
+  return {status:res.status,type:res.headers.get("content-type"),bytes:b.length,digest:sha(b),finalPath:new URL(res.url||origin+path).pathname,body:b.toString("utf8")};
+ };
+ try{
+  const rb=await get("/robots.txt");
+  if(rb){const lines=rb.body.split("\n").map(x=>x.trim());r.robots={status:rb.status,disallow:lines.filter(x=>/^disallow:/i.test(x)).slice(0,25).map(x=>x.slice(9).trim()),crawlDelay:lines.find(x=>/^crawl-delay:/i.test(x))??null,sitemaps:lines.filter(x=>/^sitemap:/i.test(x)).length};}
+  for(const s of seeds){
+   const disallowed=(r.robots?.disallow??[]).some(d=>d&&d!=="/"&&s.startsWith(d));
+   if(disallowed){r.pages.push({path:s,skipped:"robots_disallow"});continue;}
+   const p=await get(s);if(!p)break;
+   r.pages.push({path:s,status:p.status,type:p.type,bytes:p.bytes,digest:p.digest,finalPath:p.finalPath,...(p.status===200&&/html/.test(p.type??"")?shape(p.body,origin):{})});
+  }
+ }catch(e){r.error=String(e?.name||"error");}
+ return r;
+}
+async function run(names=Object.keys(SITES),client=fetch){
+ const out={kind:"esports_permitted_site_recon_v1",observedAt:new Date().toISOString(),sites:[]};
+ for(const n of names)out.sites.push(await site(n,SITES[n],client));
+ return out;
+}
+if(require.main===module)run(process.argv.slice(2).length?process.argv.slice(2):undefined).then(r=>{for(const s of r.sites)console.log(JSON.stringify(s));});
+module.exports={run,shape,site,SITES};

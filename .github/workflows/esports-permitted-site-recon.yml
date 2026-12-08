@@ -1,0 +1,36 @@
+name: Esports permitted site structure recon
+on:
+  pull_request:
+    paths: ['scripts/esports-permitted-site-recon.cjs','test/esports-permitted-site-recon.test.cjs','.github/workflows/esports-permitted-site-recon.yml']
+  workflow_dispatch:
+    inputs:
+      sites:
+        description: Space-separated site keys (bo3 golgg breakingpoint)
+        default: 'bo3 golgg breakingpoint'
+permissions:
+  contents: read
+concurrency:
+  group: esports-permitted-site-recon
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node --test test/esports-permitted-site-recon.test.cjs
+  recon:
+    needs: test
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Structure-only recon (owner-permitted sites, bounded)
+        env:
+          SITES: ${{ inputs.sites }}
+        run: node scripts/esports-permitted-site-recon.cjs $SITES

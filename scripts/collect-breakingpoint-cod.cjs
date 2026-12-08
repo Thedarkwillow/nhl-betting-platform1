@@ -277,7 +277,32 @@ async function cs2Probe({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms))
  if(page.status===200){try{const d=nextData(page.text);out.cs2MatchesPage.pagePropsKeys=Object.keys(d.props?.pageProps??{}).slice(0,20);out.cs2MatchesPage.seasons=(d.props?.pageProps?.allSeasons??[]).map(x=>({id:x.id,year:x.year,league:x.league_id,title:x.title?.name_short??null}));}catch{}}
  return out;
 }
+// CS2 inspection (numbers only, no names): field distributions in archived documents and in up to two live
+// completed match pages, to find where real per-player map statistics live.
+function fieldStats(rows){const out={};for(const r of rows)for(const [k,v] of Object.entries(r??{})){const o=out[k]??={n:0,missing:0,zero:0,nonzero:0,nonNumeric:0,sample:null};o.n++;
+ if(v===null||v===undefined)o.missing++;else if(typeof v==="number"){if(v===0)o.zero++;else{o.nonzero++;o.sample??=v;}}else if(typeof v==="string"&&v.trim()!==""&&Number.isFinite(Number(v))){o.nonNumeric++;o.sample??="str:"+v.slice(0,8);}else if(typeof v!=="object")o.nonNumeric++;else{o.nonNumeric++;o.sample??=Array.isArray(v)?"array["+v.length+"]":"object{"+Object.keys(v).slice(0,8).join(",")+"}";}}
+ for(const k of Object.keys(out))if(/tag|name|alias/i.test(k))out[k].sample=null;return out;}
+async function cs2Inspect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ const out={kind:"breakingpoint_cs2_inspection_v1",archived:{docs:0,games:0,players:0,statusValues:{},gameScores:{withScores:0,without:0},players_fields:null},live:[]};
+ const l=await client(ORIGIN+"/api/trpc/cached.matches.fetchCompletedMatches?input="+encodeURIComponent(JSON.stringify({json:{seeOnlyCDL:false,slug:"cs2"}})),{headers:{"User-Agent":UA,Accept:"application/json"},signal:AbortSignal.timeout(30000)});
+ const d=JSON.parse(Buffer.from(await l.arrayBuffer()).toString())?.result?.data?.json;const list=(Array.isArray(d)?d:d?.data??[]).filter(x=>Number.isSafeInteger(x?.id));
+ const allPlayers=[];
+ for(const x of list){const mk=await a.read(BASE.replace("cod","cs2")+"/done/"+x.id+".json",{missingOk:true});if(!mk)continue;const b=await a.read(JSON.parse(mk.toString()).key,{missingOk:true});if(!b)continue;
+  const doc=JSON.parse(b.toString());out.archived.docs++;out.archived.games+=doc.games.length;out.archived.players+=doc.players.length;
+  out.archived.statusValues[String(doc.match?.status)]=(out.archived.statusValues[String(doc.match?.status)]??0)+1;
+  for(const g of doc.games)(g.team1Score!==null&&g.team2Score!==null?out.archived.gameScores.withScores++:out.archived.gameScores.without++);allPlayers.push(...doc.players);}
+ out.archived.players_fields=fieldStats(allPlayers);
+ for(const x of list.slice(0,2)){await pause(3000);
+  const r=await client(ORIGIN+"/api/trpc/matches.fetchMatchPageMatch?input="+encodeURIComponent(JSON.stringify({json:{matchId:x.id,slug:"cs2"}})),{headers:{"User-Agent":UA,Accept:"application/json"},signal:AbortSignal.timeout(30000)});
+  const m=JSON.parse(Buffer.from(await r.arrayBuffer()).toString())?.result?.data?.json;
+  const games=m?.games??[];const ps=games.flatMap(g=>g.player_stats??[]);
+  out.live.push({status:r.status,matchStatus:m?.status??null,topKeys:Object.keys(m??{}).slice(0,40),gameKeys:Object.keys(games[0]??{}).slice(0,40),games:games.length,
+   playerStatsRows:ps.length,player_stats_fields:fieldStats(ps),otherArrays:Object.fromEntries(Object.entries(m??{}).filter(([,v])=>Array.isArray(v)).map(([k,v])=>[k,v.length])),
+   gameArrays:Object.fromEntries(Object.entries(games[0]??{}).filter(([,v])=>Array.isArray(v)).map(([k,v])=>[k,v.length]))});}
+ return out;
+}
 if(require.main===module&&process.argv.includes("--cs2")){cs2(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped)process.exitCode=1;}).catch(e=>{console.error(JSON.stringify({status:"cs2_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});}
+else if(require.main===module&&process.argv.includes("--cs2-inspect")){cs2Inspect(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"cs2_inspect_failed",reason:String(e?.message).slice(0,80)}));process.exitCode=1;});}
 else if(require.main===module&&process.argv.includes("--cs2-probe")){cs2Probe().then(r=>console.log(JSON.stringify(r)));}
 else if(require.main===module&&process.argv.includes("--match-proc")){matchProcProbe().then(r=>console.log(JSON.stringify(r)));}
 else if(require.main===module&&process.argv.includes("--probe")){probe().then(r=>console.log(JSON.stringify(r)));}

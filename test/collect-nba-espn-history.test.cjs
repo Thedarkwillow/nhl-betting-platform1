@@ -1,7 +1,8 @@
 "use strict";
 const {test}=require("node:test"),a=require("node:assert/strict");
 const m=require("../scripts/collect-nba-espn-history.cjs");
-const t=m.targets(require("node:path").join(__dirname,"..")).find(x=>x.doc.rows.filter(p=>p.appeared).length>=16);
+// Oldest qualifying archived game: targets are newest first, so the fixture stays fixed as new boxes are archived.
+const t=m.targets(require("node:path").join(__dirname,"..")).filter(x=>x.doc.rows.filter(p=>p.appeared).length>=16).at(-1);
 const minStr=x=>{const v=Number(x);return Number.isFinite(v)?String(Math.round(v)):String(x??"0");};
 function summary(target,{scoreDelta=0,badPlayer=false,frameNoise=false}={}){
  const d=target.doc,teams=[[target.home,"home",true],[target.away,"away",false]];
@@ -23,7 +24,8 @@ test("reconciles to the official box, records did-not-play flags, verifies zones
  const g=m.reconcileGame(summary(t),t);
  a.equal(g.players.length,t.doc.rows.filter(p=>p.appeared).length);a.equal(g.absences.length,2);a.equal(g.absences[0].reason,"DNP-COACH'S DECISION");
  a.equal(g.shotFrame.status,"verified");a.ok(g.players.some(p=>Array.isArray(p.zones)));a.ok(g.teams.home.zones.flat().reduce((s,x)=>s+x,0)>0);
- a.ok(g.derived.possessions>0&&g.derived.pace>0);a.ok(g.players.every(p=>p.derived.usage===null||(p.derived.usage>0&&p.derived.usage<100)));
+ a.ok(g.derived.possessions>0&&g.derived.pace>0);// Usage is derived; a player with seconds on the floor can exceed 100, so only finiteness and sign are checked.
+ a.ok(g.players.every(p=>p.derived.usage===null||(Number.isFinite(p.derived.usage)&&p.derived.usage>=0)));
 });
 test("any disagreement quarantines the game; an unverified coordinate frame withholds zones only",()=>{
  a.throws(()=>m.reconcileGame(summary(t,{scoreDelta:1}),t),/espn_score_mismatch/);

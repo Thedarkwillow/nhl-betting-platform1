@@ -4,7 +4,7 @@
 // beyond the identity horizon, or absent? Reads the archived board and the identity packet; no names, no requests.
 const {archiveFrom}=require("./morning-board-identity-join.cjs");
 const {canonicalTeam:teamIdentityKey}=require("../src/team-identity-registry.cjs");
-const dt=Date.parse;
+const dt=Date.parse,M=require("../assets/current-prop-research.js");
 async function run(a,{date,slot}){
  const ident=await require("./current-independent-identity.cjs").asOfIdentity(a,new Date(dt(date+"T"+(slot==="09"?"17":"14")+":05:00Z")).toISOString());
  const out={kind:"public_native_identity_miss_diagnosis_v1",date,slot,identityEvents:{},sports:{}};
@@ -20,6 +20,15 @@ async function run(a,{date,slot}){
    const t=teamIdentityKey(sport,o.team),v=teamIdentityKey(sport,o.opponent),pair=evs.filter(x=>x.keys.includes(t)&&x.keys.includes(v));
    const h=Math.round((dt(o.startAt)-dt(doc.at))/3600000);c.startHoursAhead[h]=(c.startHoursAhead[h]??0)+1;
    if(!pair.length){c.pairAbsent++;continue;}
+   // Roster-field conflicts: which field disagrees (counts and position code pairs only; no names or numbers).
+   const st=M.prepareIdentities({identityEvents:ident.events.filter(e=>e.sport===sport),offers:[o]},doc.at)[0];
+   if(st?.status==="identity_roster_fields_conflict"){c.rosterFieldConflicts??={jerseyOnly:0,positionOnly:0,both:0,positionPairs:{}};
+    const ev=pair[0].e,own=ev.teams.find(x=>teamIdentityKey(sport,x.code)===t),nm=M.identityKey(sport,o.player);
+    for(const p of ev.roster.filter(p=>p.team===own?.code&&M.identityKey(sport,p.name)===nm)){
+     const jOk=o.jersey==null||M.jersey(o.jersey)!==null&&(p.jersey==null||M.jersey(o.jersey)===M.jersey(p.jersey)),pOk=o.position==null||(M.position(sport,o.position)!==""&&(!p.position||M.matchingPosition(sport,o.position,p.position)));
+     const k=!jOk&&!pOk?"both":!jOk?"jerseyOnly":!pOk?"positionOnly":null;if(k)c.rosterFieldConflicts[k]++;
+     if(!pOk){const pp=M.position(sport,o.position)+"->"+M.position(sport,p.position);c.rosterFieldConflicts.positionPairs[pp]=(c.rosterFieldConflicts.positionPairs[pp]??0)+1;}}}
+   if(st?.status==="identity_roster_fields_conflict")continue;
    const d=Math.min(...pair.map(x=>Math.abs(dt(x.e.startAt)-dt(o.startAt))/60000));if(d===0){c.samePairExactStart++;continue;}
    const b=d<=15?"<=15min":d<=120?"<=2h":">2h";c.samePairStartDiff[b]=(c.samePairStartDiff[b]??0)+1;}
   out.sports[sport]=c;

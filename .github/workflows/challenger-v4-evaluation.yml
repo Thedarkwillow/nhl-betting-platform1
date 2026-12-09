@@ -1,7 +1,7 @@
 name: Full-context challenger v4 evaluation
 on:
   pull_request:
-    paths: ['.github/workflows/challenger-v4-evaluation.yml','src/full-context-v4.cjs','src/nba-context-v4.cjs','src/nhl-context-v4.cjs','src/challenger-v4-evaluation.cjs','scripts/evaluate-challenger-v4.cjs','config/challenger-v4-reserve.json','test/challenger-v4.test.cjs']
+    paths: ['.github/workflows/challenger-v4-evaluation.yml','src/full-context-v4.cjs','src/nba-context-v4.cjs','src/nhl-context-v4.cjs','src/nfl-context-v4.cjs','src/challenger-v4-evaluation.cjs','scripts/evaluate-challenger-v4.cjs','config/challenger-v4-reserve.json','test/challenger-v4.test.cjs']
   workflow_run:
     workflows: ['Full-context challenger v3 evaluation']
     types: [completed]

@@ -38,3 +38,10 @@ test("NHL context: opponent save percentage and power-play exposure from earlier
  a.ok(x.goalie>1,"TOR concedes more than the league");a.ok(x.ppShare>0.15);
  a.equal(c.features("BOS1","TOR",Date.parse("2026-10-02T00:00:00Z")).goalie,null);
 });
+test("NFL snap trend uses earlier games only and waits 36 hours for live forecasts",()=>{
+ const {buildNflContext}=require("../src/nfl-context-v4.cjs");
+ const snaps=Array.from({length:10},(_,i)=>({game_id:"g"+i,pfr_player_id:"P",offense_pct:String(i<7?0.4:0.8)}));
+ const c=buildNflContext(snaps,[{pfr_id:"P",gsis_id:"00-1"}]),start=id=>Date.UTC(2026,8,1)+Number(id.slice(1))*7*86400000;
+ const t=start("g9")+7*86400000,x=c.features("00-1",t,null,start);a.ok(x.snapTrend>1.3);
+ const live=c.features("00-1",t,start("g9")+3600000,start);a.ok(live.snapTrend<x.snapTrend,"latest game not yet published");
+});

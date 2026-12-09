@@ -22,8 +22,14 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  const finals=finalsAsOfEachFreeze(root,grades,at,history);await attachSpecialTeams(a,finals,at);
  const ids=[...new Set(finals.filter(v=>v.sport==="NBA").map(v=>String(v.eventId)))];
  const {docs:espn,rep}=await espnDocs(a,ids),nba=buildNbaContext(espn);
+ // NFL snap counts and rosters (nflverse public release files on GitHub) for the seasons in the finals.
+ let nfl=null,nflRep={seasons:[],requests:0};
+ try{const {csv}=require("./resolve-pending-participation.cjs"),seasons=[...new Set(finals.filter(v=>v.sport==="NFL").map(v=>/^(\d{4})_/.exec(String(v.eventId))?.[1]).filter(Boolean))].sort().slice(-4);
+  const snaps=[],ros=[];for(const y of seasons){for(const [f,into] of [["snap_counts/snap_counts_"+y+".csv",snaps],["weekly_rosters/roster_weekly_"+y+".csv",ros]]){nflRep.requests++;
+   const r=await fetch("https://github.com/nflverse/nflverse-data/releases/download/"+f,{signal:AbortSignal.timeout(60000)});if(r.status===200)into.push(...csv(Buffer.from(await r.arrayBuffer()).toString()));}nflRep.seasons.push(y);}
+  nfl=require("../src/nfl-context-v4.cjs").buildNflContext(snaps,ros);nflRep.players=nfl.players;}catch{nflRep.status="unavailable";}
  const reg=JSON.parse(fs.readFileSync(path.join(root,"config/challenger-v4-reserve.json"),"utf8"));
- const out=evaluateV4(grades,finals,{generatedAt:at,nba,nbaCoverage:{...rep,games:nba.games,zoneVerifiedGames:nba.zoneGames},
+ const out=evaluateV4(grades,finals,{generatedAt:at,nba,nfl,nbaCoverage:{...rep,games:nba.games,zoneVerifiedGames:nba.zoneGames,nflSnapCounts:nflRep},
   reserve:{opensFrom:reg.opensFrom,frozenRevision:reg.frozenRevision,currentRevision:revision(root)}});
  out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length};
  validatePublic(out);return out;

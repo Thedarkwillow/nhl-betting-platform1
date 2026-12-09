@@ -28,3 +28,13 @@ test("v4 keeps v3 exclusions, adds context groups, and pins all frozen revisions
  a.ok(ev.validatePublic(ok));a.throws(()=>ev.validatePublic({...ok,frozenRevisions:{...ok.frozenRevisions,v3:"x"}}));
  a.equal(JSON.parse(require("node:fs").readFileSync("config/challenger-v4-reserve.json","utf8")).frozenRevision,null);
 });
+test("NHL context: opponent save percentage and power-play exposure from earlier games only",()=>{
+ const {buildNhlContext}=require("../src/nhl-context-v4.cjs");const f=[];
+ for(let i=0;i<30;i++){const day=new Date(Date.UTC(2026,9,1+i,0)).toISOString();
+  for(const [tm,op,g] of [["BOS","TOR",i%2?1:4],["TOR","BOS",2],["MTL","OTT",2],["OTT","MTL",2]]){
+   const base={sport:"NHL",officialFinal:true,eventId:"e"+i+(tm<op?tm:op),startAt:day,availableAt:day,team:tm,opponent:op,playerId:tm+"1",workload:{unit:"ice_minutes",value:20}};
+   f.push({...base,market:"goals",value:g},{...base,market:"sog",value:30,special:{ev:16,pp:tm==="BOS"?4:2,pk:0,availableAt:day}});}}
+ const c=buildNhlContext(f),t=Date.parse("2026-11-15T00:00:00Z"),x=c.features("BOS1","TOR",t);
+ a.ok(x.goalie>1,"TOR concedes more than the league");a.ok(x.ppShare>0.15);
+ a.equal(c.features("BOS1","TOR",Date.parse("2026-10-02T00:00:00Z")).goalie,null);
+});

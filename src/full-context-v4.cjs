@@ -9,14 +9,14 @@
 const v2=require("./full-context-v2.cjs");
 const {canonicalTeam}=require("./team-identity-registry.cjs");
 const dt=Date.parse,finite=Number.isFinite,DAY=86400000;
-const DIRECT=[...v2.FEATURES,"h2h3","partRate","missingLoad","zoneEff","zoneFreq","usageTrend","starterShift","paceRatio","goalieAdj","ppExposure"];
-const WORK=["wM3","wM5","wM10","wLong","wPart","wMissing","wB2B","wVenue","wStarter","wPace"];
+const DIRECT=[...v2.FEATURES,"h2h3","partRate","missingLoad","zoneEff","zoneFreq","usageTrend","starterShift","paceRatio","goalieAdj","ppExposure","snapTrend"];
+const WORK=["wM3","wM5","wM10","wLong","wPart","wMissing","wB2B","wVenue","wStarter","wPace","wSnap"];
 const RATE=["rDecay","rLong","rOpp","rDvp","rH2h","rVenue","rZone","rUsage","rPace","rGoalie","rPP"];
 const GROUPS={recentForm:["m3","m5","m10"],longRun:["m20","long"],opponentDefense:["opponent","rOpp"],workloadHistory:["workload","workloadMissing"],
  workloadShare:["share","shareMissing"],rest:["restB2B","restShort","restLong","wB2B"],homeAway:["venue","wVenue","rVenue"],defenseVsPosition:["dvp","rDvp"],
  headToHead:["h2h3","rH2h"],availability:["partRate","missingLoad","wPart","wMissing"],
  shotZones:["zoneEff","zoneFreq","rZone"],usageRole:["usageTrend","starterShift","wStarter","rUsage"],pace:["paceRatio","wPace","rPace"],
- opposingGoaltending:["goalieAdj","rGoalie"],specialTeams:["ppExposure","rPP"]};
+ opposingGoaltending:["goalieAdj","rGoalie"],specialTeams:["ppExposure","rPP"],snapShare:["snapTrend","wSnap"]};
 const FAMILIES=["poisson","negbin","zinb","dnorm"];
 const MIN_PRIOR=5,MIN_TRAIN=400,MAX_TRAIN=30000,GH=[[-2.0202,0.0200],[-0.9586,0.3936],[0,0.9453],[0.9586,0.3936],[2.0202,0.0200]].map(([z,w])=>[z*Math.SQRT2,w/Math.sqrt(Math.PI)]);
 const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
@@ -107,18 +107,23 @@ function features3(sport,prior,team,opponent,t,ctx){
  f.starterShift=finite(c.starterShift)?f.season*c.starterShift:0;f.paceRatio=f.season*rel(c.paceRatio);
  const h=ctx.nhl??{},ppx=finite(h.ppShare)&&finite(h.oppPenalty)?h.ppShare*(h.oppPenalty-1):0;
  f.goalieAdj=f.season*rel(h.goalie);f.ppExposure=f.season*ppx;
+ const nf=ctx.nfl??{};f.snapTrend=f.season*rel(nf.snapTrend);
  // Workload and conversion features (null when the market has no workload history).
  const wk=prior.filter(isLoad).slice(0,20);let w=null,r=null;
  if(wk.length>=MIN_PRIOR){const L=wk.map(x=>x.workload.value),wLong=mean(L),rates=wk.map(x=>x.value/x.workload.value),rDecay=decayMean(rates),rLong=mean(rates);
   const vs=ctx.venue==="home"?1:ctx.venue==="away"?-1:0;
   w={wM3:mean(L.slice(0,3)),wM5:mean(L.slice(0,5)),wM10:mean(L.slice(0,10)),wLong,wPart:finite(av.partRate)?wLong*(av.partRate-1):0,wMissing:finite(av.missingLoad)?wLong*av.missingLoad:0,
-   wB2B:f.restB2B?wLong:0,wVenue:vs*wLong,wStarter:finite(c.starterShift)?wLong*c.starterShift:0,wPace:wLong*rel(c.paceRatio),unit:wk[0].workload.unit};
+   wB2B:f.restB2B?wLong:0,wVenue:vs*wLong,wStarter:finite(c.starterShift)?wLong*c.starterShift:0,wPace:wLong*rel(c.paceRatio),wSnap:wLong*rel(nf.snapTrend),unit:wk[0].workload.unit};
   r={rDecay,rLong,rOpp:rDecay*((ctx.opponentFactor??1)-1),rDvp:finite(ctx.dvpFactor)?rDecay*(ctx.dvpFactor-1):0,
    rH2h:h2hTerm(sport,wk,opponent,team,t,rDecay,x=>x.value/x.workload.value),rVenue:vs*rDecay,rZone:rDecay*rel(c.zoneEff),rUsage:rDecay*rel(c.usageTrend),rPace:rDecay*rel(c.paceRatio),rGoalie:rDecay*rel(h.goalie),rPP:rDecay*ppx};}
  return {f,w,r};
 }
 // ---------- training ----------
-function trainingRows(finals,{cutMs,markets,nba=null,nhl=null}){
+// NFL game start by event id, from the finals themselves.
+const startsCache=new WeakMap();
+function nflStarts(finals){if(!startsCache.has(finals)){const m=new Map();for(const v of finals)if(v.sport==="NFL")m.set(String(v.eventId),dt(v.startAt));startsCache.set(finals,id=>m.get(String(id)));}return startsCache.get(finals);}
+function trainingRows(finals,{cutMs,markets,nba=null,nhl=null,nfl=null}){
+ const startOf=nflStarts(finals);
  const base=v2.trainingRows(finals,{cutMs:-Infinity,markets});// team opportunity series only (v2 definition); no v2 rows built
  const want=new Set(markets),byPM=new Map(),tix=teamIndex(finals);
  for(const v of finals){if(v.officialFinal!==true||!Number.isSafeInteger(v.value)||!want.has(v.sport+"|"+v.market))continue;const k=v.sport+"|"+v.market+"|"+v.playerId;(byPM.get(k)??byPM.set(k,[]).get(k)).push(v);}
@@ -130,11 +135,11 @@ function trainingRows(finals,{cutMs,markets,nba=null,nhl=null}){
   for(let i=0;i<s.length;i++){const v=s[i],t=dt(v.startAt);if(!(t<cutMs))continue;
    const prior=[],seen=new Set([v.eventId]);for(let j=i+1;j<s.length&&prior.length<82;j++){if(seen.has(s[j].eventId)||!(dt(s[j].startAt)<t))continue;seen.add(s[j].eventId);prior.push(s[j]);}
    const ctx={opponentFactor:opp(v),teamShare:v2.teamShareAt(v,prior,base.teamSeries,base.tKey),restDays:prior[0]?(t-dt(prior[0].startAt))/DAY:null,venue:v.venue??v.venueV2??null,
-    opponentCode:v.opponent??null,dvpFactor:posAt(v.sport,v.market,v.positionV2??null,v.opponent,t),avail:availability(tix,v.sport,v.team,v.playerId,t),nba:v.sport==="NBA"&&nba?nba.features(String(v.playerId),v.opponent,t,null):null,nhl:v.sport==="NHL"&&nhl?nhl.features(String(v.playerId),v.opponent,t,null):null};
+    opponentCode:v.opponent??null,dvpFactor:posAt(v.sport,v.market,v.positionV2??null,v.opponent,t),avail:availability(tix,v.sport,v.team,v.playerId,t),nba:v.sport==="NBA"&&nba?nba.features(String(v.playerId),v.opponent,t,null):null,nhl:v.sport==="NHL"&&nhl?nhl.features(String(v.playerId),v.opponent,t,null):null,nfl:v.sport==="NFL"&&nfl?nfl.features(String(v.playerId),t,null,startOf):null};
    const x=features3(v.sport,prior,v.team,v.opponent,t,ctx);if(!x)continue;
    out.push({...x,y:v.value,W:isLoad(v)?v.workload.value:(v.workload&&v.workload.value===0?0:null),t});}}
  return out.sort((a,b)=>a.t-b.t);};
- return {rowsFor,markets:[...byMarket.keys()],teamSeries:base.teamSeries,tKey:base.tKey,tix,opp};
+ return {rowsFor,startOf,markets:[...byMarket.keys()],teamSeries:base.teamSeries,tKey:base.tKey,tix,opp};
 }
 // Same definition as v2's position allowance (120 days, 40 pseudo-rows), rebuilt here from started games.
 function positionAllowanceFrom(finals,clockOf=v=>dt(v.startAt)){
@@ -230,14 +235,14 @@ function predict(M,x,line){
 }
 const logScore=(M,x,y)=>mixLogPmf(M.family,comps(M.P,x,M.structure),M.params,y);
 // ---------- forecasts ----------
-function forecastFeatures3(g,idx,{opponentFactor,teamSeries,tKey,tix,nba=null,nhl=null}){
+function forecastFeatures3(g,idx,{opponentFactor,teamSeries,tKey,tix,nba=null,nhl=null,nfl=null,startOf=null}){
  const t=dt(g.asOf),all=idx.byPlayer.get(JSON.stringify([g.sport,g.market,g.playerId]))??[],seen=new Set([g.eventId]),prior=[];
  for(const v of all){if(seen.has(v.eventId)||!(dt(v.availableAt)<=t)||!(dt(v.startAt)<t))continue;seen.add(v.eventId);prior.push(v);if(prior.length>=82)break;}
  if(!idx.positionAllowanceV4){const all=[];for(const arr of idx.byPlayer.values())all.push(...arr);idx.positionAllowanceV4=positionAllowanceFrom(all,v=>dt(v.availableAt));}
  const fpa=idx.positionAllowanceV4;
  const ctx={opponentFactor,teamShare:v2.teamShareAt({...g},prior,teamSeries,tKey,t),restDays:prior[0]?(dt(g.startAt)-dt(prior[0].startAt))/DAY:null,
   venue:g.venue??v2.venueOf(g)??v2.scheduleVenue(idx,g),opponentCode:g.opponent??null,dvpFactor:fpa(g.sport,g.market,prior.find(x=>x.positionV2)?.positionV2??null,g.opponent,t),
-  avail:availability(tix,g.sport,g.team,g.playerId,dt(g.startAt),t),nba:g.sport==="NBA"&&nba?nba.features(String(g.playerId),g.opponent,dt(g.startAt),t):null,nhl:g.sport==="NHL"&&nhl?nhl.features(String(g.playerId),g.opponent,dt(g.startAt),t):null};
+  avail:availability(tix,g.sport,g.team,g.playerId,dt(g.startAt),t),nba:g.sport==="NBA"&&nba?nba.features(String(g.playerId),g.opponent,dt(g.startAt),t):null,nhl:g.sport==="NHL"&&nhl?nhl.features(String(g.playerId),g.opponent,dt(g.startAt),t):null,nfl:g.sport==="NFL"&&nfl&&startOf?nfl.features(String(g.playerId),dt(g.startAt),t,startOf):null};
  return features3(g.sport,prior,g.team,g.opponent,dt(g.startAt),ctx);
 }
 const ALL_NAMES=[...DIRECT,...WORK,...RATE];

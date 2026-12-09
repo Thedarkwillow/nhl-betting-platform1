@@ -51,7 +51,9 @@ async function collect(date,at,client=fetch,clock=()=>new Date().toISOString()){
  }
  if(!games.length||new Set(games.map(x=>x.gameId)).size!==games.length)throw Error("no verified upcoming matchups");
  const capturedAt=clock();
- if(et(capturedAt)!==date||games.some(g=>dt(g.startAt)<=dt(capturedAt)+900000))throw Error("schedule expired during capture");
+ // The capture must still be within the accepted window (target date is today or up to two Eastern dates ahead), and
+ // every game must still be more than 15 minutes away.
+ if(![0,1,2].map(k=>et(dt(capturedAt)+k*86400000)).includes(date)||games.some(g=>dt(g.startAt)<=dt(capturedAt)+900000))throw Error("schedule expired during capture");
  return {kind:"nba_official_schedule_v1",source:"NBA public preview plus ESPN explicit pregame",sourceUrl,independentSourceUrl:espnUrl,sourceResponseSha256:hash(raw),independentResponseSha256:hash(independentRaw),scope:"dated_preview_crosscheck",capturedAt,games,excluded,independentScheduledGames:rows.length,paidRequests:0,modelPromoted:false};
 }
 module.exports={previewLinks,espnGames,collect};

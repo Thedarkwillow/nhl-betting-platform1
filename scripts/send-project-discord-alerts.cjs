@@ -10,10 +10,17 @@ const id=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const snow=x=>typeof x==='string'&&/^\d{16,22}$/.test(x), M=60000;
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const git=(root,args,opts={})=>execFileSync('git',['-C',root,...args],{stdio:['ignore','pipe','pipe'],maxBuffer:8e6,timeout:120000,...opts}).toString();
+// Ledger network steps (ls-remote, fetch, lease push) retry transient failures with backoff. A lease push is
+// idempotent for the same commit; a lease that no longer matches fails every attempt and stops the run as before.
+// 2026-12-09 run 48325799589 stopped between batches after many back-to-back ledger pushes, with no reserved row.
+function gitRetry(root,args,opts={},{attempts=3,sleep=ms=>Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms)}={}){
+ let last;for(let i=0;i<attempts;i++){try{return git(root,args,opts);}catch(e){last=e;if(i<attempts-1)sleep(2000*(i+1));}}
+ const err=Error('ledger_git_failed');err.code='ledger_git_failed';err.step=args[0];throw err;
+}
 function gitLedger(root){
  function read(){
-  const s=git(root,['ls-remote','--heads','origin',ref]).trim();if(!s)return {head:null,rows:{}};
-  git(root,['fetch','--no-tags','origin',ref]);const head=git(root,['rev-parse','FETCH_HEAD']).trim();
+  const s=gitRetry(root,['ls-remote','--heads','origin',ref]).trim();if(!s)return {head:null,rows:{}};
+  gitRetry(root,['fetch','--no-tags','origin',ref]);const head=git(root,['rev-parse','FETCH_HEAD']).trim();
   const rows=JSON.parse(git(root,['show',head+':'+file]));
   if(!rows||Array.isArray(rows)||Object.keys(rows).length>5000||Object.entries(rows).some(([k,r])=>
    !id(k)||!Number.isSafeInteger(r.at)||!['reserved','confirmed'].includes(r.state)||r.state==='confirmed'&&!id(r.proof)))throw Error('ledger');
@@ -28,7 +35,7 @@ function gitLedger(root){
    const tree=git(root,['write-tree'],{env}).trim();
    const c=git(root,['-c','user.name=Platform research alerts','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit-tree',tree,...(head?['-p',head]:[]),'-m','Record counts-safe Discord delivery state']).trim();
    // Exact lease also protects the first claim when two runners observe an absent ref.
-   git(root,['push','--force-with-lease='+ref+':'+(head||''),'origin',c+':'+ref]);return c;
+   gitRetry(root,['push','--force-with-lease='+ref+':'+(head||''),'origin',c+':'+ref]);return c;
   }finally{fs.rmSync(tmp,{recursive:true,force:true});}
  }
  return {read,save};
@@ -260,7 +267,9 @@ function configDiagnostic(error){
 }
 if(require.main===module)main().catch(error=>{
  const diagnostic=configDiagnostic(error);
- console.error(diagnostic?JSON.stringify(diagnostic):'Project Discord alerts stopped without retrying an unconfirmed delivery. Check destination setup, archive contracts, and the delivery ledger.');
+ const known=['ledger_git_failed','ledger capacity','ledger','delivery unconfirmed','metadata read'];
+ const reason=error?.code==='ledger_git_failed'?'ledger_git_failed:'+error.step:known.includes(error?.message)?error.message.replace(/ /g,'_'):'unclassified';
+ console.error(diagnostic?JSON.stringify(diagnostic):JSON.stringify({status:'stopped_without_retrying_unconfirmed_delivery',reason,paidRequests:0}));
  process.exitCode=1;
 });
-module.exports={dispatch,gitLedger,filterConfig,deliveryBatches,batchConfig,configDiagnostic};
+module.exports={gitRetry,dispatch,gitLedger,filterConfig,deliveryBatches,batchConfig,configDiagnostic};

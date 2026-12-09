@@ -82,7 +82,11 @@ async function run(a,{date,client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms
  const dota=latest("DOTA2");
  if(dota){const offers=(dota.d.rows??[]).filter(r=>r.native).map(r=>offerOf(r,dota.r.observedAt,"DOTA2"));
   const pros=await get(OD+"/proPlayers")??[],teams=await get(OD+"/teams")??[];receipt.sports.DOTA2_sources={proPlayers:pros.length,teams:teams.length};
-  await write("DOTA2",dota,bindDota(offers,pros,teams));}
+  const res=bindDota(offers,pros,teams);await write("DOTA2",dota,res);
+  // Freeze pregame forecasts for bound offers that have not started (history: maps started before now).
+  if(res.records.length){try{const docs=await require("./collect-opendota-pro-history.cjs").readAll(a);
+    receipt.sports.DOTA2_forecasts=await require("./esports-dota-forecasts.cjs").freeze(a,res.records,docs,{now,date});}
+   catch(e){receipt.sports.DOTA2_forecasts={status:"forecast_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"};}}}
  else receipt.sports.DOTA2={status:"no_underdog_dota2_board"};
  return receipt;
 }

@@ -1,7 +1,7 @@
 name: Esports offer binding manifests
 on:
   pull_request:
-    paths: ['.github/workflows/esports-binding-manifest.yml','scripts/esports-binding-manifest.cjs','test/esports-binding-manifest.test.cjs']
+    paths: ['.github/workflows/esports-binding-manifest.yml','scripts/esports-binding-manifest.cjs','test/esports-binding-manifest.test.cjs','scripts/esports-dota-forecasts.cjs','src/esports-dota-forecast.cjs']
   workflow_dispatch:
     inputs:
       date: {description: 'Pacific capture date YYYY-MM-DD (default today)', required: false, default: ''}
@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/esports-binding-manifest.test.cjs test/esports-breakingpoint-binding-dryrun.test.cjs
+      - run: node --test test/esports-binding-manifest.test.cjs test/esports-breakingpoint-binding-dryrun.test.cjs test/esports-dota-forecast.test.cjs test/esports-dota-grading.test.cjs
   bind:
     needs: test
     if: github.event_name == 'workflow_dispatch'

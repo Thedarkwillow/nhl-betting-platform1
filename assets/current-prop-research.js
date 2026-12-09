@@ -116,6 +116,13 @@ const position=(sport,x)=>{
  const n=identityKey(sport,x,true);
  return ({NFL:{hb:"rb",saf:"s",pk:"k"},NHL:{leftwing:"lw",rightwing:"rw",center:"c",goalie:"g",defense:"d",l:"lw",r:"rw",forward:"f"}})[sport]?.[n]??n;
 };
+// Adjacent labels (used only with an exact jersey match): NHL forwards; NBA guard/wing/forward/center neighbours.
+function adjacentPosition(sport,a,b){
+ const one=position(sport,a),two=position(sport,b);if(!one||!two)return false;
+ if(sport==="NHL"){const f=["c","lw","rw","f","w"];return f.includes(one)&&f.includes(two);}
+ if(sport==="NBA"){const rank={pg:0,g:0.5,sg:1,gf:1.5,fg:1.5,sf:2,f:2.5,pf:3,fc:3.5,cf:3.5,c:4};return one in rank&&two in rank&&Math.abs(rank[one]-rank[two])<=1.5;}
+ return false;
+}
 function matchingPosition(sport,a,b){
  const one=position(sport,a),two=position(sport,b);
  if(!one||!two)return false;
@@ -182,9 +189,12 @@ function resolveIdentity(o,index){
   const [own,opp]=a.includes(t)?ev.teams:[ev.teams[1],ev.teams[0]];
   const name=identityKey(o.sport,o.player);
   const rows=list(roster.get(key(own.code,name)));
+  // Position labels differ between sources for the same player (NHL forwards C/LW/RW; NBA adjacent G/F/C labels).
+  // Such a difference is tolerated only when both sides carry the same exact jersey number on the same team.
+  const sameJersey=p=>jersey(o.jersey)!==null&&jersey(o.jersey)===jersey(p.jersey);
   const candidates=rows.filter(p=>
     (o.jersey==null||jersey(o.jersey)!==null&&(p.jersey==null||jersey(o.jersey)===jersey(p.jersey)))&&
-    (o.position==null||position(o.sport,o.position)!==""&&(!p.position||matchingPosition(o.sport,o.position,p.position))));
+    (o.position==null||position(o.sport,o.position)!==""&&(!p.position||matchingPosition(o.sport,o.position,p.position)||sameJersey(p)&&adjacentPosition(o.sport,o.position,p.position))));
   // Do not use a supplied canonical ID or an expected position to resolve
   // conflicting current roster claims from two different snapshots.
   const sig=key(own.code,opp.code,rows.map(p=>key(p.playerId,jersey(p.jersey),position(o.sport,p.position))).sort());

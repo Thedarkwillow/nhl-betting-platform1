@@ -26,6 +26,16 @@ async function run(a,{date,slot}){
  }
  return out;
 }
-if(require.main===module)(async()=>{const [date,slot]=process.argv.slice(2);if(!/^\d{4}-\d{2}-\d{2}$/.test(date??"")||!["06","09"].includes(slot))throw Error("invalid_args");
+// Read-only probe of the official NBA preview fallback for today and the next two Eastern dates (no archive writes).
+async function previewProbe({client=fetch,now=new Date().toISOString()}={}){
+ const P=require("./nba-official-preview-schedule.cjs"),et=t=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
+ const out={kind:"public_nba_preview_probe_v1",at:now,days:{}};
+ for(let k=0;k<3;k++){const day=et(dt(now)+k*86400000);
+  try{const r=await P.collect(day,now,client);out.days[day]={games:r.games.length,excluded:r.excluded??null};}
+  catch(e){out.days[day]={error:/^[a-z ]+$/i.test(e?.message??"")?e.message:"unclassified"};}}
+ return out;
+}
+if(require.main===module&&process.argv[2]==="nba-preview")previewProbe().then(r=>console.log(JSON.stringify(r))).catch(()=>{process.exitCode=1;});
+else if(require.main===module)(async()=>{const [date,slot]=process.argv.slice(2);if(!/^\d{4}-\d{2}-\d{2}$/.test(date??"")||!["06","09"].includes(slot))throw Error("invalid_args");
  console.log(JSON.stringify(await run(archiveFrom(process.env),{date,slot})));})().catch(e=>{console.error(JSON.stringify({status:"diagnosis_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={run};
+module.exports={run,previewProbe};

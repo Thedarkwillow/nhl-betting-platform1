@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       date: {description: 'Pacific capture date YYYY-MM-DD', required: true}
-      slot: {description: '06 or 09', required: true}
+      slot: {description: '06, 09, or nba-preview (probe the NBA preview fallback; date ignored)', required: true}
 permissions:
   contents: read
 concurrency:
@@ -47,4 +47,4 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           D_DATE: ${{ inputs.date }}
           D_SLOT: ${{ inputs.slot }}
-        run: node scripts/diagnose-native-identity-misses.cjs "$D_DATE" "$D_SLOT"
+        run: if [ "$D_SLOT" = nba-preview ]; then node scripts/diagnose-native-identity-misses.cjs nba-preview; else node scripts/diagnose-native-identity-misses.cjs "$D_DATE" "$D_SLOT"; fi

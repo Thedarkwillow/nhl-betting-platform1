@@ -340,7 +340,7 @@ function build(packet,at=new Date().toISOString()){
    diagnostics:{historyRejected:h.rejected,historyConflicts:h.conflicts,defenseRejected:d.rejected,defenseConflicts:d.conflicts},
    historicalProbabilityClaimed:false,paidRequests:0};
 }
-const api={scope,aggregate,build,NFL_STATS,nflScope,usesNativeNFL,nflTerms,prepareIdentities};
+const api={scope,aggregate,build,NFL_STATS,nflScope,usesNativeNFL,nflTerms,prepareIdentities,identityKey,position,jersey,matchingPosition,teamIdentityKey};
 if(typeof module==="object"&&module.exports)module.exports=api;
 const doc=root?.document, panel=doc?.getElementById("rp-current-line-research");
 if(!panel)return;

@@ -2,7 +2,7 @@ name: Current identity repair (free sources, repair slot)
 on:
   workflow_dispatch:
     inputs:
-      slot: {description: 'repair or manual', required: false, default: 'repair'}
+      slot: {description: 'repair, manual or midday', required: false, default: 'repair'}
 permissions:
   contents: read
 concurrency:

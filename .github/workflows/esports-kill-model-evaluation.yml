@@ -1,7 +1,7 @@
 name: Esports COD and CS2 kill model evaluation
 on:
   pull_request:
-    paths: ['.github/workflows/esports-kill-model-evaluation.yml','src/esports-kill-model.cjs','scripts/evaluate-esports-kill-models.cjs','test/esports-kill-model.test.cjs']
+    paths: ['src/esports-dota-context.cjs','test/esports-dota-context.test.cjs',.github/workflows/esports-kill-model-evaluation.yml','src/esports-kill-model.cjs','scripts/evaluate-esports-kill-models.cjs','test/esports-kill-model.test.cjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/esports-kill-model.test.cjs test/publish-pickfinder-derived.test.cjs
+      - run: node --test test/esports-kill-model.test.cjs test/esports-dota-context.test.cjs test/publish-pickfinder-derived.test.cjs
   report:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

@@ -55,10 +55,32 @@ async function lolDocs(a){
   const b=await a.read(key,{missingOk:true});if(!b){report.badDocuments++;return;}try{docs.push(JSON.parse(b.toString()));report.documents++;}catch{report.badDocuments++;}});
  return {docs,report};
 }
+// Existing restricted BDL archives (no BDL requests): map_stats joined to maps and matches for dates. A map whose
+// player rows are all zero kills and zero deaths is a placeholder and is quarantined; missing kills are never zero.
+async function bdlRows(a,sport){
+ const {scan}=require("./bdl-history-archive.cjs"),multi=require("../src/bdl-multisport-history.cjs");
+ const by={matches:[],maps:[],map_stats:[]};
+ await multi.planSport(sport,async(p,o)=>scan(a,p,{...o,visit:async(doc,e,b)=>{if(o?.visit)await o.visit(doc,e,b);if(by[p.kind])by[p.kind].push(...(doc.data??[]));}}));
+ const when=x=>x?.start_time??x?.begin_at??x?.scheduled_at??x?.started_at??x?.start_date??x?.date??null;
+ const matchDate=new Map(by.matches.map(m=>[m.id,when(m)])),mapInfo=new Map(by.maps.map(m=>[m.id,{date:when(m)??matchDate.get(m.match_id??m.match?.id)??null}]));
+ const perMap=new Map();for(const x of by.map_stats){const k=x.match_map_id;(perMap.get(k)??perMap.set(k,[]).get(k)).push(x);}
+ const rows=[],report={sport,source:"restricted BDL archive (existing pages, no requests)",matches:by.matches.length,maps:by.maps.length,playerMapRows:by.map_stats.length,maps_with_stats:perMap.size,placeholderMaps:0,missingKills:0,undatedMaps:0};
+ for(const [id,xs] of perMap){const date=mapInfo.get(id)?.date;if(!date){report.undatedMaps++;continue;}
+  if(xs.every(x=>x.kills===0&&x.deaths===0)){report.placeholderMaps++;continue;}
+  for(const x of xs){const pid=x.player?.id??x.player_id;if(!Number.isSafeInteger(x.kills)){report.missingKills++;continue;}if(!Number.isSafeInteger(pid))continue;
+   rows.push({player:pid,gameId:id,date:String(date).slice(0,10),kills:x.kills});}}
+ rows.sort((p,q)=>p.date<q.date?-1:p.date>q.date?1:p.gameId-q.gameId);report.validPlayerMapRows=rows.length;
+ return {rows,report};
+}
 async function run(a,{now=()=>new Date(),client=fetch}={}){
  const cod=await codDocs(a),cs2=await cs2Docs(a,{client}),lol=await lolDocs(a),dota=await require("./collect-opendota-pro-history.cjs").readAll(a);
  const out=evaluate({COD:cod.docs,CS2:cs2.docs,LOL:lol.docs,DOTA2:dota},{generatedAt:now().toISOString()});
  out.sources={COD:cod.report,CS2:cs2.report,LOL:lol.report,DOTA2:{matches:dota.length},source:"BreakingPoint (COD, CS2), gol.gg (LoL), owner-reported full permission 2026-12-07; OpenDota (Dota 2, free public API)"};
+ // Independent BDL archives, evaluated separately (never pooled with the scraped sources).
+ out.bdlArchive={};
+ for(const sport of ["CS2","VALORANT","DOTA2"]){try{const {rows,report}=await bdlRows(a,sport);
+  const m=require("../src/esports-kill-model.cjs");out.bdlArchive[sport]={report,evaluation:rows.length>=200?m.lolBacktest(rows,{sport:sport+"_BDL"}):{status:"insufficient_valid_rows",rows:rows.length,needs:200}};}
+  catch(e){out.bdlArchive[sport]={status:"unavailable",reason:/^[a-z_]+$/.test(e?.message)?e.message:"read_failed"};}}
  validatePublic(out);
  return out;
 }

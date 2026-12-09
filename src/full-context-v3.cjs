@@ -202,7 +202,9 @@ function fitMarket3(rows,names=[...DIRECT,...WORK,...RATE],{forceStructure=null,
  const s=[...rows].sort((a,b)=>a.t-b.t).slice(-MAX_TRAIN);if(s.length<MIN_TRAIN)return null;
  const cut=Math.floor(s.length*0.8),a=s.slice(0,cut),b=s.slice(cut);
  const Pa=fitPieces(a,names);if(!Pa)return null;
- const structures=forceStructure?[forceStructure]:Pa.two?["direct","twoStage"]:["direct"],fams=forceFamily?[forceFamily]:FAMILIES;
+ // Markets with negative outcomes (yardage) only admit the discretized normal: count families have no negative support.
+ const negative=s.some(x=>x.y<0);
+ const structures=forceStructure?[forceStructure]:Pa.two?["direct","twoStage"]:["direct"],fams=forceFamily?[forceFamily]:negative?["dnorm"]:FAMILIES;
  const scores={};let best=null;
  for(const st of structures)for(const fam of fams){
   const par=fitFamily(fam,a.filter(x=>st==="direct"||finite(x.W)).map(x=>({y:x.y,m:condMean(Pa,x,st)})));

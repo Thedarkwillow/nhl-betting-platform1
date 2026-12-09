@@ -46,7 +46,10 @@ function classify(offer){
   if(ICE.MARKETS[market]?.kind==="combo")return {status:"exact_components_required",market,segment:segment??null};
  }else{
   market=esportNames.get(s);
-  if(market&&!ESP.TITLES[sport].stats.includes(market))market=null;
+  // Underdog fantasy points for LoL and Dota 2 have a verified official formula (src/esports-fantasy-scoring.cjs);
+  // other platforms' fantasy formulas are not assumed.
+  if(s==="fantasy points"&&platform==="Underdog"&&(sport==="DOTA2"||sport==="LOL"))market="underdogFantasyPoints";
+  if(market&&market!=="underdogFantasyPoints"&&!ESP.TITLES[sport].stats.includes(market))market=null;
   if(Array.isArray(offer.maps)&&offer.maps.length&&offer.maps.every((m,i,a)=>
    Number.isInteger(m)&&m>=1&&m<=7&&(!i||m>a[i-1]))&&
       p==="maps "+offer.maps.join(" "))segment=offer.maps.join("+");

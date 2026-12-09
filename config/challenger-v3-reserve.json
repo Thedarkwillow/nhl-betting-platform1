@@ -1,7 +1,7 @@
 {
   "label": "full-context-v3",
   "opensFrom": "2026-12-10",
-  "frozenRevision": null,
-  "frozenAt": null,
-  "note": "Challenger v3 is in development. It is frozen (frozenRevision set) only after its development features and parameters are final; its prospective reserve opens 2026-12-10, after the v1 (2026-12-08) and v2 (2026-12-09) reserves, which are untouched."
+  "frozenRevision": "15388355475c7ef7",
+  "frozenAt": "2026-12-09",
+  "note": "Challenger v3 is frozen after its recorded development decisions (headline line-anchored distribution; availability and head-to-head reported but not inputs; negative-outcome markets use the discretized normal). Its prospective reserve opens 2026-12-10; slates before it, including the development split, are development evidence. Any change to src/full-context-v3.cjs, src/challenger-v3-evaluation.cjs or src/full-context-v2.cjs changes the revision and demotes this reserve. The v1 (bfc753a139e7ba6e, from 2026-12-08) and v2 (137b7706d58d6b6d, from 2026-12-09) reserves are untouched."
 }

@@ -198,7 +198,7 @@ function comps(P,x,structure){
 // Conditional means used to fit family dispersion: direct mean, or rate x ACTUAL workload (dispersion given workload).
 const condMean=(P,x,structure)=>structure==="direct"||!P.two||!x.r||!finite(x.W)?directMean(P,x):Math.max(0.05,Math.max(0,dot(P.two.rate.w,vecOf(P.two.rate.names,x.r,P.two.rate.intercept)))*x.W);
 // Market model: structure and family chosen on the last 20% of training time (threshold Brier; log score reported).
-function fitMarket3(rows,names=[...DIRECT,...WORK,...RATE],{forceStructure=null,forceFamily=null}={}){
+function fitMarket3(rows,names=MODEL_NAMES,{forceStructure=null,forceFamily=null}={}){
  const s=[...rows].sort((a,b)=>a.t-b.t).slice(-MAX_TRAIN);if(s.length<MIN_TRAIN)return null;
  const cut=Math.floor(s.length*0.8),a=s.slice(0,cut),b=s.slice(cut);
  const Pa=fitPieces(a,names);if(!Pa)return null;
@@ -242,5 +242,11 @@ function forecastFeatures3(g,idx,{opponentFactor,teamSeries,tKey,tix}){
  return features3(g.sport,prior,g.team,g.opponent,dt(g.startAt),ctx);
 }
 const ALL_NAMES=[...DIRECT,...WORK,...RATE];
-module.exports={REVISION_LABEL:"full-context-v3",DIRECT,WORK,RATE,GROUPS,FAMILIES,ALL_NAMES,logPmf,cdf,thresholds,fitFamily,availability,teamIndex,h2hTerm,features3,
+// Development decisions (recorded once, 2026-12-09, before freezing): availability and head-to-head are computed and
+// reported but are not model inputs. Evidence: graded development ablation (run 48194135123) availability -0.00073 and
+// head-to-head -0.00006 Brier; historical development (data/challenger-v3-history-development.json) log score
+// availability -0.00021, head-to-head -0.00001.
+const EXCLUDED=[...GROUPS.availability,...GROUPS.headToHead];
+const MODEL_NAMES=ALL_NAMES.filter(k=>!EXCLUDED.includes(k));
+module.exports={REVISION_LABEL:"full-context-v3",DIRECT,WORK,RATE,GROUPS,FAMILIES,ALL_NAMES,MODEL_NAMES,EXCLUDED,logPmf,cdf,thresholds,fitFamily,availability,teamIndex,h2hTerm,features3,
  trainingRows,fitMarket3,predict,logScore,forecastFeatures3,opponentAllowance,positionAllowanceFrom,lgamma};

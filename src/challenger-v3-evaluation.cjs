@@ -14,7 +14,7 @@ const dt=Date.parse,finite=Number.isFinite,r5=x=>finite(x)?Math.round(x*1e5)/1e5
 const MODELS={frozen:"fullContextDistribution",v2:"fullContextV2",v3:"fullContextV3",v3Raw:"fullContextV3Raw",v3Anchored:"fullContextV3Anchored"};
 const V3_FILES=["src/full-context-v3.cjs","src/challenger-v3-evaluation.cjs","src/full-context-v2.cjs"];
 // Fit v3 market models on history before cutMs and return threshold probabilities for target rows.
-function scoreV3(targets,finals,idx,{cutMs,opponentFactor,names=v3.ALL_NAMES,models=null,force={},training=null,coverage=null}){
+function scoreV3(targets,finals,idx,{cutMs,opponentFactor,names=v3.MODEL_NAMES,models=null,force={},training=null,coverage=null}){
  const markets=[...new Set(targets.map(r=>r.sport+"|"+r.market))];
  const tr=training??v3.trainingRows(finals,{cutMs,markets}),fitted=models??new Map();
  if(!models)for(const mk of markets){const rows=tr.rowsFor(mk).filter(x=>x.t<cutMs);if(coverage)coverage(rows);const M=v3.fitMarket3(rows,names,force[mk]??{});if(M)fitted.set(mk,M);}
@@ -45,22 +45,27 @@ function applyV3(holdout,finals,idx,{cutMs,opponentFactor,calibrationRows=[],cal
  const calSlates=new Set(calibrationRows.map(r=>r.slate)).size;
  if(finite(calibrationCutMs)&&calibrationRows.length){
   const cal=scoreV3(calibrationRows,finals,idx,{cutMs:calibrationCutMs,opponentFactor}).out;
-  if(cal.length>=100){let best={k:1,b:Infinity};for(let k=0;k<=1.0001;k+=0.1){let e=0;for(const s of cal)e+=(anchoredP(s,k)-s.r.y)**2;e/=cal.length;if(e<best.b-1e-9)best={k:Math.round(k*10)/10,b:e};}
-   res.anchoring={status:"fitted",rows:cal.length,k:best.k,calibrationBrier:r5(best.b)};for(const s of out){const q=anchoredP(s,best.k);if(finite(q))s.r.c[MODELS.v3Anchored]=q;}}
+  // Headline v3 = the distribution re-centred toward the offered line (sportsbook consensus): mean' = line + k (mean -
+  // line), k fitted on calibration rows; then probability calibration when 300 rows over 3 days exist.
+  let k=null;
+  if(cal.length>=100){let best={k:1,b:Infinity};for(let q=0;q<=1.0001;q+=0.1){let e=0;for(const s of cal)e+=(anchoredP(s,q)-s.r.y)**2;e/=cal.length;if(e<best.b-1e-9)best={k:Math.round(q*10)/10,b:e};}
+   k=best.k;res.anchoring={status:"fitted",rows:cal.length,k,calibrationBrier:r5(best.b)};for(const s of out){const q=anchoredP(s,k);if(finite(q)){s.r.c[MODELS.v3Anchored]=q;s.r.c[MODELS.v3]=q;}}}
   else res.anchoring={status:"insufficient_rows",rows:cal.length,needs:100};
-  if(cal.length>=300&&calSlates>=3){const c=v2.fitCalibration(cal.map(s=>({p:s.p.pHigher,y:s.r.y})));
+  const base=s=>k===null?s.p.pHigher:anchoredP(s,k);
+  if(cal.length>=300&&calSlates>=3){const c=v2.fitCalibration(cal.map(s=>({p:base(s),y:s.r.y})).filter(x=>finite(x.p)));
    if(c.b<0.2)res.calibration={status:"no_signal_in_calibration_sample",rows:c.rows,a:c.a,b:c.b};
-   else{res.calibration={status:"fitted",rows:c.rows,slates:calSlates,a:c.a,b:c.b};for(const s of out)s.r.c[MODELS.v3]=c.apply(s.p.pHigher);res.apply=c.apply;}}
+   else{res.calibration={status:"fitted",rows:c.rows,slates:calSlates,a:c.a,b:c.b,appliedTo:k===null?"raw":"line-anchored"};for(const s of out){const q=s.r.c[MODELS.v3];if(finite(q))s.r.c[MODELS.v3]=c.apply(q);}res.apply=c.apply;}}
   else res.calibration={status:"insufficient_calibration_rows",rows:cal.length,slates:calSlates,needs:"300 rows over 3 days"};
  }
  // Ablation on holdout: refit without each group (same structure and family); positive helpsBy = the group helped.
  const force=Object.fromEntries([...models].map(([mk,M])=>[mk,{forceStructure:M.structure,forceFamily:M.family}]));
  for(const [g,drop] of Object.entries(v3.GROUPS)){
-  const {out:o}=scoreV3(holdout,finals,idx,{cutMs,opponentFactor,names:v3.ALL_NAMES.filter(k=>!drop.includes(k)),force,training});
-  const by=new Map(o.map(s=>[s.r,s.p.pHigher]));let e=0,n=0;
+  const names=v3.MODEL_NAMES.filter(k=>!drop.includes(k));if(names.length===v3.MODEL_NAMES.length){res.ablation[g]={status:"excluded_after_development"};continue;}
+  const {out:o}=scoreV3(holdout,finals,idx,{cutMs,opponentFactor,names,force,training});
+  const kk=res.anchoring.status==="fitted"?res.anchoring.k:null,by=new Map(o.map(s=>[s.r,kk===null?s.p.pHigher:anchoredP(s,kk)]));let e=0,n=0;
   for(const s of out){const q=by.get(s.r);if(!finite(q))continue;const qa=res.apply?res.apply(q):q;e+=(qa-s.r.y)**2-(s.r.c[MODELS.v3]-s.r.y)**2;n++;}
   res.ablation[g]=n?{rows:n,helpsBy:r5(e/n)}:null;}
- res.scored=out.length;delete res.apply;return res;
+ res.excludedAfterDevelopment=v3.EXCLUDED;res.scored=out.length;delete res.apply;return res;
 }
 function split(rows,idx,finals,cut){
  const slates=[...new Set(rows.map(r=>r.slate))].sort(),train=rows.filter(r=>r.slate<cut),holdout=rows.filter(r=>r.slate>=cut);
@@ -83,7 +88,10 @@ function evaluateV3(grades,finals,{generatedAt,reserve,holdoutShare=0.4}){
   frozenRevisions:{v1:"bfc753a139e7ba6e",v2:"137b7706d58d6b6d"},challenger:{label:v3.REVISION_LABEL,revision:reserve?.currentRevision??null,
    architecture:["participation context (team last-10 share; voids settled separately)","workload model (minutes, ice minutes, attempts, carries, targets) with empirical workload uncertainty",
     "conversion per unit of workload with opponent, position, head-to-head and venue","per-market family and structure chosen on training validation by threshold Brier",
-    "exact-threshold Higher/Lower/push probabilities","calibration on 300 rows over 3 days; line-anchored variant"]},
+    "exact-threshold Higher/Lower/push probabilities","headline: re-centred toward the offered line (k fitted on calibration rows), then calibration on 300 rows over 3 days"],
+   developmentDecisions:[{at:"2026-12-09",decision:"headline v3 is the line-anchored distribution",evidence:"development split (inspected, run 48194135123): raw v3 Brier 0.2729, anchored 0.2517, frozen v1 0.2609"},
+    {at:"2026-12-09",decision:"availability and head-to-head computed but not model inputs",evidence:"graded ablation availability -0.00073, head-to-head -0.00006; historical log score -0.00021 and -0.00001"},
+    {at:"2026-12-09",decision:"negative-outcome markets use the discretized normal only",evidence:"historical development: NFL rushing yards 80% interval coverage 0.67 under ZINB"}]},
   rule:"Development results come from slates already inspected and are not a test. Only the prospective reserve, scored by the v3 source frozen when it opened, can support a claim, after 10 slates and 300 rows.",
   development:devCut?{...split(rows,idx,finals,devCut),label:"development evidence (rolling cut already inspected)"}:null,reserve:null};
  if(reserve&&/^\d{4}-\d{2}-\d{2}$/.test(reserve.opensFrom??"")){

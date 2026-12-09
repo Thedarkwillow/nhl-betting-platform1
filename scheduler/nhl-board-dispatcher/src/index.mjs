@@ -121,7 +121,8 @@ export const CONTEXT_WORKFLOWS=Object.freeze({
  "breakingpoint-cod-collection.yml":[1,4,13,16,19,22],
  "golgg-lol-collection.yml":[2,14,20,23],
  "nba-espn-history.yml":[0,3,13,18,21],
- "opendota-pro-history.yml":[1,14,19,22]
+ "opendota-pro-history.yml":[1,14,19,22],
+ "esports-binding-manifest.yml":[11,16]
 });
 // Dispatch inputs and which run events count as "already done this hour" (grading must not be satisfied by other modes).
 export const CONTEXT_INPUTS=Object.freeze({"morning-paper-calibration.yml":{mode:"grade"}});

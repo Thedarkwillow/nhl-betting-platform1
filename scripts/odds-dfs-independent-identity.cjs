@@ -30,7 +30,7 @@ function nbaHistoryIndex(root,at){
  }return m;
 }
 async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().toISOString(),discover=false}={}){
- const result={events:[],requests:0,failures:0,sourceProofs:[],failureKinds:{},byStage:{}},cache=new Map(),MAX=100,denied=new Set();
+ const result={events:[],requests:0,failures:0,sourceProofs:[],failureKinds:{},byStage:{}},cache=new Map(),MAX=160,denied=new Set();
  const tally=(key)=>result.byStage[key]=(result.byStage[key]??0)+1;
  async function get(url){if(cache.has(url))return cache.get(url);const host=new URL(url).hostname;if(result.requests>=MAX||denied.has(host))return null;result.requests++;let out=null;try{const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{accept:"application/json"}});if(!r.ok){if([401,403,429].includes(r.status))denied.add(host);throw Error("http_"+r.status);}const b=Buffer.from(await r.arrayBuffer());if(b.length>20e6)throw Error("size");out={data:JSON.parse(b),at:clock(),sha256:sha(b),url};result.sourceProofs.push({at:out.at,sha256:out.sha256,url});}catch(e){result.failures++;const k=host+":"+(/^http_\d+$/.test(e.message)?e.message:e.name==="TimeoutError"?"timeout":"transport_or_schema");result.failureKinds[k]=(result.failureKinds[k]??0)+1;}cache.set(url,out);return out;}
  const now=clock(),future=documents.filter(d=>dt(d.event.commence_time)>dt(now)+900000),enabled=s=>discover||future.some(d=>d.sport===s);
@@ -47,11 +47,13 @@ async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().to
   for(const [s,league] of [["NBA","basketball/nba"],["NFL","football/nfl"],["NHL","hockey/nhl"]])if(enabled(s)&&(!discover||s==="NFL"||day<=eastern.format(new Date(dt(now)+2*86400000)))){const q=await get("https://site.api.espn.com/apis/site/v2/sports/"+league+"/scoreboard?dates="+day.replace(/-/g,"")+"&limit=100");if(q)try{for(const g of espnEvents(q.data,s.toLowerCase()))if(g.status==="pre"&&!g.completed)espn.set(s+":"+g.eventId,{g,proof:q});}catch{}}
  }
  if(!nbaGames.length&&!denied.has("www.nba.com")&&enabled("NBA")){
-  const day=eastern.format(new Date(dt(now)));try{const source=await require("./nba-official-preview-schedule.cjs").collect(day,now,client,clock);for(const g of source.games)nbaGames.push({id:String(g.gameId),startAt:g.startAt,teams:[{abbr:g.home,homeAway:"home"},{abbr:g.away,homeAway:"away"}],proof:g.sourceResponseSha256});tally("nba_preview_games_"+source.games.length);}catch{tally("nba_preview_unavailable");}
+  // cdn.nba.com can refuse runners (403 on 2026-12-09). The official preview pages are read for today and the next two
+  // Eastern dates, so next-day slates (after NBA Cup knockout days) are covered.
+  for(let k=0;k<3;k++){const day=eastern.format(new Date(dt(now)+k*86400000));try{const source=await require("./nba-official-preview-schedule.cjs").collect(day,now,client,clock);for(const g of source.games)nbaGames.push({id:String(g.gameId),startAt:g.startAt,teams:[{abbr:g.home,homeAway:"home"},{abbr:g.away,homeAway:"away"}],proof:g.sourceResponseSha256});tally("nba_preview_games_"+source.games.length);}catch{tally("nba_preview_unavailable");}}
  }
  const year=new Date(dt(now)).getUTCFullYear()-(new Date(dt(now)).getUTCMonth()<2?1:0),nhlYear=new Date(dt(now)).getUTCFullYear()-(new Date(dt(now)).getUTCMonth()<7?1:0);let nflDoc=null,nflDigest=null;try{const p=readDocs(root,[year],{allowMissing:true,notAfter:now}).at(-1);nflDoc=p?.doc??null;nflDigest=p?.digest??null;}catch{}
  let nbaIdx=new Map();try{nbaIdx=nbaHistoryIndex(root,now);}catch{result.failures++;}
- const relevant=(s,g)=>discover?dt(g.startAt)>dt(now)+900000&&dt(g.startAt)<=dt(now)+(s==="NFL"?7*24:36)*3600000:future.some(d=>d.sport===s&&close(d.event.commence_time,g.startAt)&&clubs(s,g.teams).some(t=>t.homeAway==="home"&&t.aliases.some(a=>norm(a)===norm(d.event.home_team)))&&clubs(s,g.teams).some(t=>t.homeAway==="away"&&t.aliases.some(a=>norm(a)===norm(d.event.away_team))));
+ const relevant=(s,g)=>discover?dt(g.startAt)>dt(now)+900000&&dt(g.startAt)<=dt(now)+(s==="NFL"?7*24:48)*3600000:future.some(d=>d.sport===s&&close(d.event.commence_time,g.startAt)&&clubs(s,g.teams).some(t=>t.homeAway==="home"&&t.aliases.some(a=>norm(a)===norm(d.event.home_team)))&&clubs(s,g.teams).some(t=>t.homeAway==="away"&&t.aliases.some(a=>norm(a)===norm(d.event.away_team))));
  // nflverse publishes weekly rosters a few days into each week. Until the target week appears, the ESPN id to GSIS id
  // crosswalk may use the latest published week up to two weeks earlier; the player must still be on the same team in the
  // current ESPN roster and map to exactly one GSIS id. Roster-only additions are never made from an earlier week.

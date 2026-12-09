@@ -64,3 +64,9 @@ test("verified ESPN minute-resolution UTC event becomes canonical exact instant 
  a.equal(rosterJoin("NFL",[{...o,identity:{...o.identity,startAt:"2026-12-04T01:16:00Z"}}],got.events,at).matchedRows,0);
  a.equal(raw.startAt,minute);
 });
+
+test("NBA and NHL events are kept up to 48 h ahead (next-day slates), not beyond",()=>{
+ const nba={...e,sport:"NBA",eventId:"0022600300",teams:[{code:"BOS",homeAway:"home"},{code:"NYK",homeAway:"away"}],roster:[{...p,team:"BOS"}]};
+ const t0="2026-12-09T14:05:00Z",in38={...nba,observedAt:"2026-12-09T12:20:00Z",startAt:"2026-12-11T04:00:00Z"},in50={...in38,startAt:"2026-12-11T16:30:00Z"};
+ a.equal(current([in38],t0).length,1);a.equal(current([in50],t0).length,0);
+});

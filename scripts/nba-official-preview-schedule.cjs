@@ -33,7 +33,8 @@ async function get(url,client,accept){
  const raw=await r.text();if(raw.length>8000000)throw Error("schedule response bound");return raw;
 }
 async function collect(date,at,client=fetch,clock=()=>new Date().toISOString()){
- if(et(at)!==date)throw Error("incorrect date");
+ // Today or the next two Eastern dates only (next-day slates are listed on morning boards).
+ const ahead=[0,1,2].map(k=>et(dt(at)+k*86400000));if(!ahead.includes(date))throw Error("incorrect date");
  const sourceUrl="https://www.nba.com/games?date="+date;
  const raw=await get(sourceUrl,client,"text/html"),found=links(raw),previews=previewLinks(raw);
  if(!found.size||!previews.size)throw Error("no official preview routes");

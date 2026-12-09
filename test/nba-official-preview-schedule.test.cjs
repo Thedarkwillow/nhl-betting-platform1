@@ -20,3 +20,11 @@ test("completed games and ambiguous opponent pairs cannot be accepted",()=>{
  assert.throws(()=>espnGames({events:[event,{...event,id:"124"}]},date,at),/ambiguous/);
  assert.equal(previewLinks('<a href="'+route+'">Final</a>').size,0);
 });
+
+test("preview schedule accepts today and the next two Eastern dates only",async()=>{
+ const {collect}=require("../scripts/nba-official-preview-schedule.cjs");
+ const at="2026-12-09T12:20:00Z",client=async()=>({ok:true,status:200,text:async()=>"",arrayBuffer:async()=>Buffer.from("")});
+ await assert.rejects(collect("2026-12-12",at,client),/incorrect date/);
+ // Tomorrow passes the date gate (then fails later on the empty fixture, not on the date).
+ await assert.rejects(collect("2026-12-10",at,client),e=>!/incorrect date/.test(e.message));
+});

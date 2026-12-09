@@ -48,3 +48,8 @@ test("markets with negative outcomes only use the discretized normal",()=>{
  const rows=[];for(let i=0;i<900;i++){const f=Object.fromEntries(v3.DIRECT.map(k=>[k,0]));Object.assign(f,{m3:40,m5:40,m10:40,m20:40,season:40,long:40});rows.push({f,w:null,r:null,W:null,y:i%97===0?-3:40+(i%21)-10,t:i});}
  const M=v3.fitMarket3(rows);a.equal(M.family,"dnorm");
 });
+test("challenger v3 source matches its frozen revision",()=>{
+ const reg=JSON.parse(require("node:fs").readFileSync("config/challenger-v3-reserve.json","utf8"));
+ a.equal(reg.opensFrom,"2026-12-10");
+ a.equal(reg.frozenRevision,require("../scripts/evaluate-challenger-v3.cjs").revision(),"v3 source changed: open a new v3 reserve on a later unseen slate");
+});

@@ -21,9 +21,14 @@ function originalScope(sport,source,display){
   return c.status==="mapped_scope"?{market:c.market,period:c.segment}:null;
  }
  // Offer-side map labels only. Never use them to assign independent provider maps.
+ // Dota 2 fantasy points: Underdog's official formula was verified 2026-12-09 (src/esports-fantasy-scoring.cjs);
+ // label seen "Fantasy Points in Games N+M" (source fantasy_points_on_games_N_M). Exact listed games only.
+ const fp=/^fantasy_points_on_games_([1-7](?:_[1-7])*)$/.exec(source);
+ if(fp&&sport==="DOTA2"){const maps=fp[1].split("_").map(Number);if(display!=="Fantasy Points in Games "+maps.join("+"))return null;
+  const c=classify({platform:"Underdog",sport,market:"Fantasy Points",period:"maps "+maps.join(" "),maps});
+  return c.status==="mapped_scope"?{market:c.market,period:c.segment,maps,offerScopeOnly:true,formula:"underdog_moba_fantasy_v1"}:null;}
  const m=/^(kills|headshots)_on_maps_([1-7](?:_[1-7])*)$/.exec(source);
- // Dota 2: only explicit "Kills on Maps N+M" (labels seen 2026-12-08, run 48134923042). Fantasy points need Underdog's
- // scoring formula verified first and stay unmapped.
+ // Dota 2 maps scope: explicit "Kills on Maps N+M" (labels seen 2026-12-08, run 48134923042).
  if(!m||!(["CS2","VALORANT"].includes(sport)||(sport==="DOTA2"&&m[1]==="kills")))return null;
  const maps=m[2].split("_").map(Number),label=m[1]==="kills"?"Kills":"Headshots";
  if(display!==label+" on Maps "+maps.join("+"))return null;

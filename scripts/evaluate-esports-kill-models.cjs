@@ -78,6 +78,9 @@ async function run(a,{now=()=>new Date(),client=fetch}={}){
  out.sources={COD:cod.report,CS2:cs2.report,LOL:lol.report,DOTA2:{matches:dota.length},source:"BreakingPoint (COD, CS2), gol.gg (LoL), owner-reported full permission 2026-12-07; OpenDota (Dota 2, free public API)"};
  // Dota 2 matchup context (opponent, expected duration, role; drafted hero as a post-draft diagnostic).
  out.dotaContext=dota.length?require("../src/esports-dota-context.cjs").backtest(dota):{status:"no_matches"};
+ // Dota 2 listed-maps totals (maps 1+2): kills and Underdog fantasy points with between-map dependence vs simple
+ // averages and an independence variant (proxy lines).
+ {const S=require("../src/esports-dota-forecast.cjs");out.dotaSeries=dota.length?{kills:S.backtest(dota,"kills"),fantasy:S.backtest(dota,"fantasy")}:{status:"no_matches"};}
  // Independent BDL archives, evaluated separately (never pooled with the scraped sources).
  out.bdlArchive={};
  for(const sport of ["CS2","VALORANT","DOTA2"]){try{const {rows,report}=await bdlRows(a,sport);

@@ -117,7 +117,10 @@ async function nflEvidence(rows,client){
   const g={week:Number(week),team,roster:new Map(ros.map(x=>[x.gsis_id,{status:x.status,espnId:x.espn_id||null}])),teamSnapRows:snapRows.length,snaps:new Map()};
   for(const x of snapRows){const id=pfr.get(x.pfr_player_id);if(!id)continue;const o=+x.offense_snaps||0,de=+x.defense_snaps||0,st=+x.st_snaps||0;g.snaps.set(id,{offense:o,defense:de,st,total:o+de+st});}
   cache.set(k,g);return g;};
- return {game,requests};
+ // Team of a player in a season week from the weekly roster (recent official finals rows carry no team).
+ const teamIdx=new Map();
+ const rosterTeam=(season,week,gsis)=>{const k=season+"|"+week;if(!teamIdx.has(k)){const d=bySeason.get(String(season));const m=new Map();if(d)for(const x of d.roster)if(x.week===String(week))m.set(x.gsis_id,canonicalTeam("NFL",x.team));teamIdx.set(k,m);}return teamIdx.get(k).get(gsis)??null;};
+ return {game,requests,rosterTeam};
 }
 async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname,".."),client=fetch}={}){
  let requests=0;
@@ -144,8 +147,12 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  // Official NFL finals archived per event and market: a zero settlement needs the market's complete official final.
  const nflFinals=new Map();if(nflRows.length)for(const v of require("./morning-paper-research.cjs").history(root,new Date(t).toISOString(),{sport:"NFL"}))
   if(v.officialFinal===true)(nflFinals.get(v.eventId)??nflFinals.set(v.eventId,new Set()).get(v.eventId)).add(v.market);
- const teamTot=new Map();if(nflRows.length)for(const v of require("./morning-paper-research.cjs").history(root,new Date(t).toISOString(),{sport:"NFL"}))
-  if(v.officialFinal===true&&Number.isFinite(v.value)){const k=v.eventId+"|"+v.market+"|"+canonicalTeam("NFL",v.team);teamTot.set(k,(teamTot.get(k)??0)+v.value);}
+ // Official team totals per event and market; a row's team comes from the row, else from that week's roster. If any
+ // row of the event cannot be assigned a team, the event's totals are unusable (marked incomplete).
+ const teamTot=new Map(),incomplete=new Set();if(nflRows.length)for(const v of require("./morning-paper-research.cjs").history(root,new Date(t).toISOString(),{sport:"NFL"})){
+  if(v.officialFinal!==true||!Number.isFinite(v.value))continue;const m=/^(\d{4})_(\d{2})_/.exec(String(v.eventId));
+  const tm=canonicalTeam("NFL",v.team)??(m?nfl.rosterTeam(m[1],Number(m[2]),String(v.playerId)):null);
+  if(!tm){incomplete.add(v.eventId+"|"+v.market);continue;}const k=v.eventId+"|"+v.market+"|"+tm;teamTot.set(k,(teamTot.get(k)??0)+v.value);}
  // ESPN event ids from the nflverse schedule (one file), then one ESPN summary per event needing a zero check.
  const espnOf=new Map(),summaries=new Map();
  if(nflRows.length){try{requests++;const res=await client("https://github.com/nflverse/nfldata/raw/master/data/games.csv",{signal:AbortSignal.timeout(60000)});
@@ -155,7 +162,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
   summaries.set(id,d);return d;};
  for(const r of nflRows)if(NFL_ZERO_MARKETS[r.market]&&nfl.game(r)?.snaps.get(String(r.playerId))?.total>0)await summary(String(r.eventId));
  const nflGame=r=>{const g=nfl.game(r);return g&&{...g,marketFinals:nflFinals.get(String(r.eventId))??new Set(),
-  zeroCheck:(row,espnId)=>verifyZero(summaries.get(String(row.eventId)),{market:row.market,team:g.team,espnId,period:row.period,officialTotal:teamTot.get(row.eventId+"|"+row.market+"|"+g.team)})};};
+  zeroCheck:(row,espnId)=>verifyZero(summaries.get(String(row.eventId)),{market:row.market,team:g.team,espnId,period:row.period,officialTotal:incomplete.has(row.eventId+"|"+row.market)?NaN:teamTot.get(row.eventId+"|"+row.market+"|"+g.team)})};};
  const out=[],counts={},diag={byCohort:{},eventIdShape:{},nbaNotFound:{}};
  for(const r of pending){const c=classify(r,{nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id)),nflGame,names,now:t});
   const k=r.sport+":"+(c.status==="pending"?"pending_":c.status+"_")+c.reason;counts[k]=(counts[k]??0)+1;

@@ -13,9 +13,11 @@ const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const {teamNames,norm}=require("./esports-breakingpoint-binding-dryrun.cjs");
 const dt=Date.parse,BASE="morning/esports-binding-v1",BP_CS2="morning/esports-breakingpoint-cs2-v1";
 const ORIGIN="https://www.breakingpoint.gg",OD="https://api.opendota.com/api",UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research)";
-const offerOf=(r,observedAt)=>({offerId:r.offerId??null,providerEventId:r.providerEventId??null,providerPlayerId:r.providerPlayerId??null,market:r.scope?.market??null,
+// Scope from the offer's own native labels (deterministic), so boards captured before a scope was supported bind too.
+const scopeOf=(sport,r)=>r.scope??require("../src/underdog-original-market-scope.cjs").originalScope(sport,r.native?.sourceMarket,r.native?.displayMarket);
+const offerOf=(r,observedAt,sport)=>{r={...r,scope:scopeOf(sport,r)};return {offerId:r.offerId??null,providerEventId:r.providerEventId??null,providerPlayerId:r.providerPlayerId??null,market:r.scope?.market??null,
  maps:r.scope?.maps??null,period:r.scope?.period??null,formula:r.scope?.formula??null,threshold:r.native?.threshold??null,startAt:r.native?.startAt??null,observedAt,
- playerLabel:r.native?.player??null,matchup:r.native?.matchup??null});
+ playerLabel:r.native?.player??null,matchup:r.native?.matchup??null};};
 // CS2: pure binder returning records and counts.
 function bindCs2(offers,upcoming,rosters){
  const c={offers:offers.length,noScope:0,noMatchupLabel:0,noEvent:0,ambiguousEvent:0,noRoster:0,playerNotOnRoster:0,ambiguousPlayer:0,bound:0},out=[];
@@ -66,7 +68,7 @@ async function run(a,{date,client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms
   const bytes=Buffer.from(JSON.stringify({kind:"restricted_esports_binding_manifest_v1",sport,date,observedAt:x.r.observedAt,createdAt:receipt.at,bindings:res.records})+"\n");
   const key=BASE+"/"+date+"/"+sport+"-"+String(x.r.observedAt).replace(/[^0-9]/g,"").slice(0,14)+".json";await immutable(a,key,bytes);receipt.written.push({sport,bindings:res.records.length,digest:sha(bytes)});};
  const cs=latest("CS2");
- if(cs){const offers=(cs.d.rows??[]).filter(r=>r.native).map(r=>offerOf(r,cs.r.observedAt));
+ if(cs){const offers=(cs.d.rows??[]).filter(r=>r.native).map(r=>offerOf(r,cs.r.observedAt,"CS2"));
   const tr=async(proc,json)=>{const d=await get(ORIGIN+"/api/trpc/"+proc+"?input="+encodeURIComponent(JSON.stringify({json})));const v=d?.result?.data?.json;return Array.isArray(v)?v:v?.data??[];};
   const up=(await tr("cached.matches.fetchUpcomingMatches",{seeOnlyCDL:false,slug:"cs2"})).map(m=>({id:m?.id??null,tournament:m?.tournament?.name??m?.event?.name??null,startAt:m?.datetime??m?.startAt??m?.start_time,teams:teamNames(m)})).filter(u=>Number.isFinite(dt(u.startAt)));
   const done=await tr("cached.matches.fetchCompletedMatches",{seeOnlyCDL:false,slug:"cs2"});const rosters=new Map();
@@ -76,7 +78,7 @@ async function run(a,{date,client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms
   await write("CS2",cs,bindCs2(offers,up,rosters));}
  else receipt.sports.CS2={status:"no_underdog_cs2_board"};
  const dota=latest("DOTA2");
- if(dota){const offers=(dota.d.rows??[]).filter(r=>r.native).map(r=>offerOf(r,dota.r.observedAt));
+ if(dota){const offers=(dota.d.rows??[]).filter(r=>r.native).map(r=>offerOf(r,dota.r.observedAt,"DOTA2"));
   const pros=await get(OD+"/proPlayers")??[],teams=await get(OD+"/teams")??[];receipt.sports.DOTA2_sources={proPlayers:pros.length,teams:teams.length};
   await write("DOTA2",dota,bindDota(offers,pros,teams));}
  else receipt.sports.DOTA2={status:"no_underdog_dota2_board"};
@@ -84,4 +86,4 @@ async function run(a,{date,client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms
 }
 if(require.main===module)(async()=>{const date=process.argv[2]||new Date(Date.now()-8*3600000).toISOString().slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error("invalid_date");
  console.log(JSON.stringify(await run(archiveFrom(process.env),{date})));})().catch(e=>{console.error(JSON.stringify({status:"binding_manifest_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={bindCs2,bindDota,offerOf,run};
+module.exports={bindCs2,bindDota,offerOf,scopeOf,run};

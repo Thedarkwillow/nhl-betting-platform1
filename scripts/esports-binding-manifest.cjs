@@ -65,8 +65,10 @@ async function run(a,{date,client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms
  const receipt={kind:"public_esports_binding_manifest_receipt_v1",date,at:now().toISOString(),sports:{},written:[],namesPrinted:0,paidRequests:0};
  const get=async url=>{await pause(2000);const r=await client(url,{headers:{"User-Agent":UA,Accept:"application/json"},signal:AbortSignal.timeout(30000)});return r.status===200?JSON.parse(await r.text()):null;};
  const write=async(sport,x,res)=>{receipt.sports[sport]={observedAt:x.r.observedAt,...res.counts};if(!res.records.length)return;
-  const bytes=Buffer.from(JSON.stringify({kind:"restricted_esports_binding_manifest_v1",sport,date,observedAt:x.r.observedAt,createdAt:receipt.at,bindings:res.records})+"\n");
-  const key=BASE+"/"+date+"/"+sport+"-"+String(x.r.observedAt).replace(/[^0-9]/g,"").slice(0,14)+".json";await immutable(a,key,bytes);receipt.written.push({sport,bindings:res.records.length,digest:sha(bytes)});};
+  // Deterministic bytes (no run clock) and a content-addressed key: reruns over the same board are idempotent, and a
+  // changed binding set is a new immutable file.
+  const bytes=Buffer.from(JSON.stringify({kind:"restricted_esports_binding_manifest_v1",sport,date,observedAt:x.r.observedAt,bindings:res.records})+"\n");
+  const key=BASE+"/"+date+"/"+sport+"-"+String(x.r.observedAt).replace(/[^0-9]/g,"").slice(0,14)+"-"+sha(bytes).slice(0,16)+".json";await immutable(a,key,bytes);receipt.written.push({sport,bindings:res.records.length,digest:sha(bytes)});};
  const cs=latest("CS2");
  if(cs){const offers=(cs.d.rows??[]).filter(r=>r.native).map(r=>offerOf(r,cs.r.observedAt,"CS2"));
   const tr=async(proc,json)=>{const d=await get(ORIGIN+"/api/trpc/"+proc+"?input="+encodeURIComponent(JSON.stringify({json})));const v=d?.result?.data?.json;return Array.isArray(v)?v:v?.data??[];};

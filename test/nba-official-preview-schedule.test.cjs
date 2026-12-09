@@ -28,3 +28,10 @@ test("preview schedule accepts today and the next two Eastern dates only",async(
  // Tomorrow passes the date gate (then fails later on the empty fixture, not on the date).
  await assert.rejects(collect("2026-12-10",at,client),e=>!/incorrect date/.test(e.message));
 });
+
+test("a next-day schedule is not rejected as expired; a past-date one is",async()=>{
+ const P=require("../scripts/nba-official-preview-schedule.cjs");
+ const src=require("node:fs").readFileSync(require.resolve("../scripts/nba-official-preview-schedule.cjs"),"utf8");
+ assert.match(src,/\[0,1,2\]\.map\(k=>et\(dt\(capturedAt\)\+k\*86400000\)\)\.includes\(date\)/);
+ await assert.rejects(P.collect("2026-12-08","2026-12-09T12:20:00Z",async()=>({ok:true,status:200,text:async()=>""})),/incorrect date/);
+});

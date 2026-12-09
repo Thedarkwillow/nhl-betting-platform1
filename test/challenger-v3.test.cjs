@@ -43,3 +43,8 @@ test("public contract pins both frozen revisions and rejects identifiers",()=>{
  a.ok(ev.validatePublic(ok));a.throws(()=>ev.validatePublic({...ok,x:{playerId:"1"}}));a.throws(()=>ev.validatePublic({...ok,frozenRevisions:{v1:"x",v2:"137b7706d58d6b6d"}}));
  a.deepEqual(ev.V3_FILES.slice(0,2),["src/full-context-v3.cjs","src/challenger-v3-evaluation.cjs"]);
 });
+
+test("markets with negative outcomes only use the discretized normal",()=>{
+ const rows=[];for(let i=0;i<900;i++){const f=Object.fromEntries(v3.DIRECT.map(k=>[k,0]));Object.assign(f,{m3:40,m5:40,m10:40,m20:40,season:40,long:40});rows.push({f,w:null,r:null,W:null,y:i%97===0?-3:40+(i%21)-10,t:i});}
+ const M=v3.fitMarket3(rows);a.equal(M.family,"dnorm");
+});

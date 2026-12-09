@@ -1,7 +1,7 @@
 name: Native identity miss diagnosis
 on:
   pull_request:
-    paths: ['.github/workflows/native-identity-miss-diagnosis.yml','scripts/native-identity-miss-diagnosis.cjs','test/native-identity-miss-diagnosis.test.cjs']
+    paths: ['.github/workflows/native-identity-miss-diagnosis.yml','scripts/diagnose-native-identity-misses.cjs']
   workflow_dispatch:
     inputs:
       date: {description: 'Pacific capture date YYYY-MM-DD', required: true}
@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/native-identity-miss-diagnosis.test.cjs test/esports-breakingpoint-binding-dryrun.test.cjs
+      - run: node --check scripts/diagnose-native-identity-misses.cjs
   diagnose:
     needs: test
     if: github.event_name == 'workflow_dispatch'

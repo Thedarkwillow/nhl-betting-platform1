@@ -120,7 +120,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  const nflGame=r=>{const g=nfl.game(r);return g&&{...g,marketFinals:nflFinals.get(String(r.eventId))??new Set()};};
  const out=[],counts={},diag={byCohort:{},eventIdShape:{},nbaNotFound:{}};
  for(const r of pending){const c=classify(r,{nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id)),nflGame,names,now:t});
-  const k=r.sport+":"+(c.status==="void"?"void_"+c.reason:"pending_"+c.reason);counts[k]=(counts[k]??0)+1;
+  const k=r.sport+":"+(c.status==="pending"?"pending_":c.status+"_")+c.reason;counts[k]=(counts[k]??0)+1;
   // Counts-only diagnostics: cohort date, event-id shape, whether the event has started, NBA name/team match shape.
   const day=String(r.asOf??"").slice(0,10)||"unknown",started=Date.parse(r.identity?.startAt??r.startAt??"")<=t;
   const dk=r.sport+":"+day+":"+(c.status==="void"?"void":c.reason)+":"+(started?"started":"not_started_or_unknown");diag.byCohort[dk]=(diag.byCohort[dk]??0)+1;

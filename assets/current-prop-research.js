@@ -108,7 +108,9 @@ const identityKey=(sport,x,team=false)=>{
  return x.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 };
 // Explicit league-code aliases only; never infer a team from player history or change the clock.
-const teamIdentityKey=(sport,x)=>{const n=identityKey(sport,x,true);return ({NFL:{jac:"jax",la:"lar",wsh:"was",az:"ari"},NBA:{ny:"nyk",gs:"gsw",no:"nop",sa:"sas",utah:"uta",la:"lac",wsh:"was",pho:"phx",brk:"bkn"}})[sport]?.[n]??n;};
+const teamIdentityKey=(sport,x)=>{const n=identityKey(sport,x,true);return ({NFL:{jac:"jax",la:"lar",wsh:"was",az:"ari"},NBA:{ny:"nyk",gs:"gsw",no:"nop",sa:"sas",utah:"uta",la:"lac",wsh:"was",pho:"phx",brk:"bkn"},
+ // NHL: the verified aliases of config/team-identity-registry.json (ESPN and sportsbook codes).
+ NHL:{la:"lak",nj:"njd",sj:"sjs",tb:"tbl",utah:"uta",mon:"mtl",nas:"nsh",was:"wsh",cls:"cbj",veg:"vgk"}})[sport]?.[n]??n;};
 const jersey=x=>/^(?:0|00|[1-9][0-9]?)$/.test(String(x))?String(x):null;
 const position=(sport,x)=>{
  const n=identityKey(sport,x,true);

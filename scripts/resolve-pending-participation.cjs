@@ -7,11 +7,16 @@
 //  NHL: absent from a complete official gamecenter boxscore (>=18 skaters and a goalie for the team are listed,
 //   zero-stat players included)
 //  (fetched for the pending games only: one official boxscore request per game).
-// NFL rows stay pending until an independent active/inactive list exists (a missing stat can mean zero catches).
+//  NFL: nflverse weekly rosters (game-week status INA = officially inactive) and nflverse snap counts (offense,
+//   defense, special-teams snaps): officially inactive -> void; active with no snap while the team's snap list for that
+//   game is populated -> void (both platforms void a player without a snap); participated (any snap) with no recorded
+//   statistic in the official final -> settled at 0 for that statistic. Anything else stays pending; a missing stat
+//   alone never implies inactivity.
 // Original forecasts and assessments are never modified: void rows are written to a separate immutable
 // participation-settlement chain that the grade publisher reads. Counts only are printed.
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
+const {canonicalTeam}=require("../src/team-identity-registry.cjs");
 const path=require("node:path");
 const BASE="morning/paper-cal-v1/assessments/",PART=BASE+"participation/",ESPN="morning/nba-espn-history-v1";
 const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
@@ -35,7 +40,7 @@ async function readParticipation(a,t,lookbackDays){
  return out;
 }
 // Pure classification of one pending row given the evidence lookups.
-function classify(r,{nbaGame,nhlGame,names=new Map(),now=Infinity}){
+function classify(r,{nbaGame,nhlGame,nflGame=null,names=new Map(),now=Infinity}){
  if(!(Date.parse(r.startAt??r.identity?.startAt??"")<=now))return {status:"pending",reason:"event_not_started"};
  if(r.sport==="NBA"){
   const g=nbaGame(r.eventId);if(!g)return {status:"pending",reason:"nba_reconciled_game_not_collected"};
@@ -54,8 +59,38 @@ function classify(r,{nbaGame,nhlGame,names=new Map(),now=Infinity}){
   if(g.rows.some(p=>String(p.playerId)===String(r.playerId)))return {status:"pending",reason:"nhl_dressed_market_not_settled"};
   return {status:"void",reason:"did_not_dress",evidence:{source:"nhl_official_boxscore_complete_dressed_list",sourceUrl:g.sourceUrl??null,dressedOnTeam:dressed.length,officialBoxAppearance:false}};
  }
- if(r.sport==="NFL")return {status:"pending",reason:"nfl_no_independent_inactive_list"};
+ if(r.sport==="NFL"){
+  const g=nflGame?.(r);if(!g)return {status:"pending",reason:"nfl_participation_not_published"};
+  const team=g.team;if(!team)return {status:"pending",reason:"nfl_team_unmapped"};
+  const st=g.roster.get(String(r.playerId));
+  if(st?.status==="INA")return {status:"void",reason:"officially_inactive",evidence:{source:"nflverse_weekly_roster_status",status:"INA",week:g.week,officialBoxAppearance:false}};
+  const snaps=g.snaps.get(String(r.playerId));
+  if(snaps&&snaps.total>0&&!g.marketFinals?.has(r.market))return {status:"pending",reason:"nfl_participated_market_final_not_archived"};
+  if(snaps&&snaps.total>0)return {status:"settled_zero",reason:"participated_no_stat_recorded",evidence:{source:"nflverse_snap_counts",offenseSnaps:snaps.offense,defenseSnaps:snaps.defense,specialTeamsSnaps:snaps.st,week:g.week}};
+  if(st?.status==="ACT"&&g.teamSnapRows>=30)return {status:"void",reason:"active_no_snap",evidence:{source:"nflverse_weekly_roster_status_and_snap_counts",status:"ACT",teamSnapRows:g.teamSnapRows,week:g.week}};
+  return {status:"pending",reason:st?"nfl_status_"+st.status.toLowerCase()+"_unresolved":"nfl_player_not_on_weekly_roster"};
+ }
  return {status:"pending",reason:"unsupported_sport"};
+}
+const RULES={PrizePicks:{rule:"prizepicks_dnp_removed_regardless_of_side",source:"https://www.prizepicks.com/help-center/injuries-and-dnps"},
+ Underdog:{rule:"underdog_void_no_participation",source:"https://help.underdogfantasy.com/en/articles/8923389-what-happens-if-my-player-doesn-t-play"}};
+function csv(text){const rows=[];let row=[],f="",q=false;for(let i=0;i<text.length;i++){const ch=text[i];
+  if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++;}else q=false;}else f+=ch;}
+  else if(ch==='"')q=true;else if(ch===","){row.push(f);f="";}else if(ch==="\n"){row.push(f);rows.push(row);row=[];f="";}else if(ch!=="\r")f+=ch;}
+ if(f||row.length){row.push(f);rows.push(row);}const h=rows.shift()??[];return rows.filter(r=>r.length===h.length).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]])));}
+async function nflEvidence(rows,client){
+ const seasons=[...new Set(rows.map(r=>/^(\d{4})_(\d{2})_/.exec(String(r.eventId))?.[1]).filter(Boolean))];let requests=0;const bySeason=new Map();
+ for(const y of seasons){const get=async f=>{requests++;const res=await client("https://github.com/nflverse/nflverse-data/releases/download/"+f,{signal:AbortSignal.timeout(60000)});if(res.status!==200)throw Error("nflverse_unavailable");return csv(Buffer.from(await res.arrayBuffer()).toString());};
+  try{const roster=await get("weekly_rosters/roster_weekly_"+y+".csv"),snaps=await get("snap_counts/snap_counts_"+y+".csv");bySeason.set(y,{roster,snaps});}catch{}}
+ const cache=new Map();
+ const game=r=>{const m=/^(\d{4})_(\d{2})_([A-Z]{2,3})_([A-Z]{2,3})$/.exec(String(r.eventId));if(!m)return null;const d=bySeason.get(m[1]);if(!d)return null;
+  const week=String(Number(m[2])),team=canonicalTeam("NFL",teamOf(r)),k=r.eventId+"|"+team;if(cache.has(k))return cache.get(k);
+  if(!team){cache.set(k,null);return null;}const ros=d.roster.filter(x=>x.week===week&&canonicalTeam("NFL",x.team)===team);if(!ros.length){cache.set(k,null);return null;}
+  const pfr=new Map(ros.map(x=>[x.pfr_id,x.gsis_id])),snapRows=d.snaps.filter(x=>x.game_id===r.eventId&&canonicalTeam("NFL",x.team)===team);
+  const g={week:Number(week),team,roster:new Map(ros.map(x=>[x.gsis_id,{status:x.status}])),teamSnapRows:snapRows.length,snaps:new Map()};
+  for(const x of snapRows){const id=pfr.get(x.pfr_player_id);if(!id)continue;const o=+x.offense_snaps||0,de=+x.defense_snaps||0,st=+x.st_snaps||0;g.snaps.set(id,{offense:o,defense:de,st,total:o+de+st});}
+  cache.set(k,g);return g;};
+ return {game,requests};
 }
 async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname,".."),client=fetch}={}){
  let requests=0;
@@ -77,8 +112,14 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
   names.set(id,old===undefined||old===x.player?x.player:null);}
  const nbaIds=[...new Set(pending.filter(r=>r.sport==="NBA").map(r=>String(r.eventId)))];
  for(const id of nbaIds){const mk=await a.read(ESPN+"/done/"+id+".json",{missingOk:true});if(!mk)continue;const k=JSON.parse(mk.toString()).key;const b=k&&await a.read(k,{missingOk:true});if(b)espn.set(id,JSON.parse(b.toString()));}
+ // NFL participation: nflverse public release files (GitHub), one roster and one snap-count file per needed season.
+ const nflRows=pending.filter(r=>r.sport==="NFL"&&Date.parse(r.startAt??"")<=t),nfl=await nflEvidence(nflRows,client);requests+=nfl.requests;
+ // Official NFL finals archived per event and market: a zero settlement needs the market's complete official final.
+ const nflFinals=new Map();if(nflRows.length)for(const v of require("./morning-paper-research.cjs").history(root,new Date(t).toISOString(),{sport:"NFL"}))
+  if(v.officialFinal===true)(nflFinals.get(v.eventId)??nflFinals.set(v.eventId,new Set()).get(v.eventId)).add(v.market);
+ const nflGame=r=>{const g=nfl.game(r);return g&&{...g,marketFinals:nflFinals.get(String(r.eventId))??new Set()};};
  const out=[],counts={},diag={byCohort:{},eventIdShape:{},nbaNotFound:{}};
- for(const r of pending){const c=classify(r,{nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id)),names,now:t});
+ for(const r of pending){const c=classify(r,{nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id)),nflGame,names,now:t});
   const k=r.sport+":"+(c.status==="void"?"void_"+c.reason:"pending_"+c.reason);counts[k]=(counts[k]??0)+1;
   // Counts-only diagnostics: cohort date, event-id shape, whether the event has started, NBA name/team match shape.
   const day=String(r.asOf??"").slice(0,10)||"unknown",started=Date.parse(r.identity?.startAt??r.startAt??"")<=t;
@@ -87,13 +128,15 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
   if(c.reason==="nba_not_in_box_or_absence_list"){const g=espn.get(String(r.eventId)),nk=canon(nameOf(r)??names.get(String(r.playerId)));
    const m=g.absences.some(x=>x.nameKey===nk)?"name_in_absences_team_differs":g.players.some(p=>canon(p.name??p.player)===nk)?"name_in_played_id_differs":"name_absent_everywhere";
    const tm=g.absences.concat(g.players).some(x=>x.team===teamOf(r))?"team_code_matches":"team_code_unmatched";diag.nbaNotFound[m+":"+tm]=(diag.nbaNotFound[m+":"+tm]??0)+1;}
-  if(c.status==="void")out.push({...r,outcome:"void",settlement:{rule:"prizepicks_dnp_removed_regardless_of_side",ruleSource:"https://www.prizepicks.com/help-center/injuries-and-dnps",...c.evidence,resolvedAt:new Date(t).toISOString()}});}
+  const rule=RULES[r.platform]??RULES.PrizePicks;
+  if(c.status==="void")out.push({...r,outcome:"void",settlement:{rule:rule.rule,ruleSource:rule.source,reason:c.reason,...c.evidence,resolvedAt:new Date(t).toISOString()}});
+  if(c.status==="settled_zero"&&Number.isFinite(r.line))out.push({...r,outcome:0>r.line?"higher":0<r.line?"lower":"push",actual:0,settlement:{rule:"participated_stat_absent_from_complete_official_final_is_zero",reason:c.reason,...c.evidence,resolvedAt:new Date(t).toISOString()}});}
  let part=null;
  if(out.length){const d=dayClock(t).date;let n=1;while(await a.read(PART+d+"-"+n+".json",{missingOk:true}))n++;
   const bytes=Buffer.from(JSON.stringify({kind:"restricted_participation_settlement_v1",at:new Date(t).toISOString(),grades:out})+"\n");
   await immutable(a,PART+d+"-"+n+".json",bytes);part={key:d+"-"+n,digest:sha(bytes)};}
- return {kind:"public_participation_resolution_receipt_v1",at:new Date(t).toISOString(),pendingExamined:pending.length,voided:out.length,stillPending:pending.length-out.length,counts,diagnostics:diag,part,
+ return {kind:"public_participation_resolution_receipt_v1",at:new Date(t).toISOString(),pendingExamined:pending.length,voided:out.filter(x=>x.outcome==="void").length,settledZero:out.filter(x=>x.outcome!=="void").length,stillPending:pending.length-out.length,counts,diagnostics:diag,part,
   officialRequests:requests,originalForecastsMutated:false,originalAssessmentsMutated:false,paidRequests:0,rawRowsPublished:0};
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"participation_resolution_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={classify,run,readParticipation,canon,PART};
+module.exports={classify,run,readParticipation,canon,PART,csv,RULES};

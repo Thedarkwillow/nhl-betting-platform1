@@ -24,3 +24,16 @@ test("NHL: void only against a complete dressed list; NFL never voided without i
  a.equal(classify({startAt:past,sport:"NHL",eventId:"n2",playerId:5555,identity:{team:"BOS"}},ev).reason,"nhl_official_box_incomplete");
  a.equal(classify({startAt:past,sport:"NFL",eventId:"x",playerId:1},ev).status,"pending");
 });
+
+test("NFL: inactive and no-snap void, participation without the stat settles at zero, unknown stays pending",()=>{
+ const g={week:14,team:"BUF",teamSnapRows:45,roster:new Map([["a",{status:"INA"}],["b",{status:"ACT"}],["c",{status:"ACT"}],["d",{status:"RES"}]]),snaps:new Map([["c",{offense:12,defense:0,st:3,total:15}]]),marketFinals:new Set(["receptions"])};
+ const base={startAt:past,sport:"NFL",eventId:"2026_14_BUF_NYJ",team:"BUF"},o={...ev,nflGame:()=>g};
+ a.equal(classify({...base,playerId:"a"},o).reason,"officially_inactive");
+ a.equal(classify({...base,playerId:"b"},o).reason,"active_no_snap");
+ a.equal(classify({...base,playerId:"c",market:"receptions"},o).status,"settled_zero");
+ a.equal(classify({...base,playerId:"c",market:"rushing_yards"},o).reason,"nfl_participated_market_final_not_archived");
+ a.equal(classify({...base,playerId:"d"},o).status,"pending");
+ a.equal(classify({...base,playerId:"z"},o).reason,"nfl_player_not_on_weekly_roster");
+ a.equal(classify({...base,playerId:"b"},{...ev,nflGame:()=>({...g,teamSnapRows:5})}).status,"pending");
+ a.equal(classify({...base,playerId:"a"},{...ev,nflGame:()=>null}).reason,"nfl_participation_not_published");
+});

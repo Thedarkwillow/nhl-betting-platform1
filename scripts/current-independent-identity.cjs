@@ -45,7 +45,7 @@ async function refresh(a,{clock=now,discover=collect,slot="manual"}={}){
  await immutable(a,k+"/"+h+".json",raw);const readbackAt=clock();if(dt(readbackAt)<dt(capturedAt))throw Error("identity_clock");
  await immutable(a,k+"/receipt.json",bytes({kind:"current_identity_receipt_v1",date,slot,sha256:h,readbackAt}));
  // Receipt clock is the earliest availability of this reusable identity packet.
- return {events:current(events.map(e=>({...e,observedAt:readbackAt})),readbackAt),digests:[h],status:"current_identity_readback_verified",requests:q.requests,failures:q.failureKinds,paidRequests:0};
+ return {events:current(events.map(e=>({...e,observedAt:readbackAt})),readbackAt),digests:[h],status:"current_identity_readback_verified",requests:q.requests,failures:q.failureKinds,byStage:q.byStage,paidRequests:0};
 }
 // Shared read-only bridge for actual board observation clocks. Current receipts
 // are already digest/readback checked by read(); no fresh collection or backdating.

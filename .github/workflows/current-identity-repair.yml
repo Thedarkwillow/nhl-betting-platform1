@@ -1,6 +1,8 @@
 name: Current identity repair (free sources, repair slot)
 on:
   workflow_dispatch:
+    inputs:
+      slot: {description: 'repair or manual', required: false, default: 'repair'}
 permissions:
   contents: read
 concurrency:
@@ -23,4 +25,5 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-        run: node scripts/repair-current-identity.cjs
+          ID_SLOT: ${{ inputs.slot }}
+        run: node scripts/repair-current-identity.cjs "$ID_SLOT"

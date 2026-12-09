@@ -76,6 +76,8 @@ async function run(a,{now=()=>new Date(),client=fetch}={}){
  const cod=await codDocs(a),cs2=await cs2Docs(a,{client}),lol=await lolDocs(a),dota=await require("./collect-opendota-pro-history.cjs").readAll(a);
  const out=evaluate({COD:cod.docs,CS2:cs2.docs,LOL:lol.docs,DOTA2:dota},{generatedAt:now().toISOString()});
  out.sources={COD:cod.report,CS2:cs2.report,LOL:lol.report,DOTA2:{matches:dota.length},source:"BreakingPoint (COD, CS2), gol.gg (LoL), owner-reported full permission 2026-12-07; OpenDota (Dota 2, free public API)"};
+ // Dota 2 matchup context (opponent, expected duration, role; drafted hero as a post-draft diagnostic).
+ out.dotaContext=dota.length?require("../src/esports-dota-context.cjs").backtest(dota):{status:"no_matches"};
  // Independent BDL archives, evaluated separately (never pooled with the scraped sources).
  out.bdlArchive={};
  for(const sport of ["CS2","VALORANT","DOTA2"]){try{const {rows,report}=await bdlRows(a,sport);

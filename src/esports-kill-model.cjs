@@ -204,4 +204,4 @@ function validatePublic(x){
  if(x?.kind!==KIND||x.modelApproved!==false||x.promotionEligible!==false||x.paidRequests!==0||/"(matchId|playerId|player|teamId|playerTag)"/.test(JSON.stringify(x)))throw Error("esports_kill_model_contract");
  return true;
 }
-module.exports={KIND,SPORTS,LOL,lolRows,dotaRows,lolBacktest,metrics,bootstrapGain,normalize,backtest,evaluate,validatePublic,logPmf,cdf,quantile,emptyState,fold,predictPlayer};
+module.exports={KIND,SPORTS,LOL,lolRows,dotaRows,lolBacktest,metrics,bootstrapGain,makeAlpha,normalize,backtest,evaluate,validatePublic,logPmf,cdf,quantile,emptyState,fold,predictPlayer};

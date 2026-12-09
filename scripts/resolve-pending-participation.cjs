@@ -72,7 +72,7 @@ function classify(r,{nbaGame,nhlGame,nflGame=null,names=new Map(),now=Infinity})
    // A zero needs independent player-level evidence: the player is absent from the market's category in the ESPN
    // box, his roster ESPN id is known, and ESPN's team total for the market equals our official final's team total.
    const z=g.zeroCheck?g.zeroCheck(r,st?.espnId??null):{ok:false,reason:"nfl_zero_unverified"};
-   if(!z.ok)return {status:"pending",reason:z.reason};
+   if(!z.ok)return {status:"pending",reason:z.reason,zeroDiff:Number.isFinite(z.teamTotal)&&Number.isFinite(z.officialTotal)?z.teamTotal-z.officialTotal:null};
    return {status:"settled_zero",reason:"participated_no_stat_recorded",evidence:{source:"nflverse_snap_counts",offenseSnaps:snaps.offense,defenseSnaps:snaps.defense,specialTeamsSnaps:snaps.st,week:g.week,
     verification:"espn_category_absent_team_total_reconciled",espnTeamTotal:z.teamTotal,officialTeamTotal:z.officialTotal,period:"full_game"}};}
   if(st?.status==="ACT"&&g.teamSnapRows>=30)return {status:"void",reason:"active_no_snap",evidence:{source:"nflverse_weekly_roster_status_and_snap_counts",status:"ACT",teamSnapRows:g.teamSnapRows,week:g.week}};
@@ -101,7 +101,8 @@ function verifyZero(summary,{market,team,espnId,officialTotal,period}){
  if(cat.athletes.some(x=>String(x?.athlete?.id)===String(espnId)))return {ok:false,reason:"nfl_zero_espn_lists_player_coverage_gap"};
  const vals=cat.athletes.map(x=>Number(x?.stats?.[i]));if(!vals.every(Number.isFinite))return {ok:false,reason:"nfl_zero_espn_values_unreadable"};
  const teamTotal=vals.reduce((a,b)=>a+b,0);
- if(!Number.isFinite(officialTotal)||teamTotal!==officialTotal)return {ok:false,reason:"nfl_zero_team_total_mismatch"};
+ if(!Number.isFinite(officialTotal))return {ok:false,reason:"nfl_zero_official_team_total_missing",teamTotal};
+ if(teamTotal!==officialTotal)return {ok:false,reason:"nfl_zero_team_total_mismatch",teamTotal,officialTotal};
  return {ok:true,teamTotal,officialTotal};
 }
 async function nflEvidence(rows,client){
@@ -162,6 +163,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
   const day=String(r.asOf??"").slice(0,10)||"unknown",started=Date.parse(r.identity?.startAt??r.startAt??"")<=t;
   const dk=r.sport+":"+day+":"+(c.status==="void"?"void":c.reason)+":"+(started?"started":"not_started_or_unknown");diag.byCohort[dk]=(diag.byCohort[dk]??0)+1;
   const shape=r.sport+":"+(/^\d{10}$/.test(String(r.eventId))?"10digit":/^\d+$/.test(String(r.eventId))?"numeric":"other");diag.eventIdShape[shape]=(diag.eventIdShape[shape]??0)+1;
+  if(r.sport==="NFL"&&/^nfl_zero_/.test(c.reason)){diag.nflZero??={};const dk=r.market+":"+c.reason+(c.zeroDiff===undefined||c.zeroDiff===null?"":":diff_"+(c.zeroDiff>0?"+":"")+c.zeroDiff);diag.nflZero[dk]=(diag.nflZero[dk]??0)+1;}
   if(c.reason==="nba_not_in_box_or_absence_list"){const g=espn.get(String(r.eventId)),nk=canon(nameOf(r)??names.get(String(r.playerId)));
    const m=g.absences.some(x=>x.nameKey===nk)?"name_in_absences_team_differs":g.players.some(p=>canon(p.name??p.player)===nk)?"name_in_played_id_differs":"name_absent_everywhere";
    const tm=g.absences.concat(g.players).some(x=>x.team===teamOf(r))?"team_code_matches":"team_code_unmatched";diag.nbaNotFound[m+":"+tm]=(diag.nbaNotFound[m+":"+tm]??0)+1;}

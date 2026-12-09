@@ -23,6 +23,7 @@ const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 const canon=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b/g,"").replace(/[^a-z0-9]/g,"");
 const nameOf=r=>r.player??r.identity?.player??null,teamOf=r=>r.team??r.identity?.team??null;
 
+const standing=r=>r.outcome==="void"||r.settlement?.verification==="espn_category_absent_team_total_reconciled";
 async function pendingRows(a,t,lookbackDays){
  const saved=new Map();
  for(let i=0;i<=lookbackDays;i++){const d=dayClock(t-i*86400000).date;
@@ -30,7 +31,8 @@ async function pendingRows(a,t,lookbackDays){
   for(const key of [BASE+d+".json",BASE+d+"-recovery.json",...intraday]){const raw=await a.read(key,{missingOk:true});if(!raw)continue;
    const doc=JSON.parse(raw.toString());if(doc?.kind!=="restricted_morning_paper_settlement_v1")continue;
    for(const r of doc.grades??[]){const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);}}}
- const already=new Set((await readParticipation(a,t,lookbackDays)).map(gradeKey));
+ // Records that stand: voids and verified zeros. Unverified zeros (before 2026-12-09) are re-examined.
+ const already=new Set((await readParticipation(a,t,lookbackDays)).filter(standing).map(gradeKey));
  return [...saved.values()].filter(r=>r.outcome==="pending"&&!already.has(gradeKey(r)));
 }
 async function readParticipation(a,t,lookbackDays){
@@ -66,7 +68,13 @@ function classify(r,{nbaGame,nhlGame,nflGame=null,names=new Map(),now=Infinity})
   if(st?.status==="INA")return {status:"void",reason:"officially_inactive",evidence:{source:"nflverse_weekly_roster_status",status:"INA",week:g.week,officialBoxAppearance:false}};
   const snaps=g.snaps.get(String(r.playerId));
   if(snaps&&snaps.total>0&&!g.marketFinals?.has(r.market))return {status:"pending",reason:"nfl_participated_market_final_not_archived"};
-  if(snaps&&snaps.total>0)return {status:"settled_zero",reason:"participated_no_stat_recorded",evidence:{source:"nflverse_snap_counts",offenseSnaps:snaps.offense,defenseSnaps:snaps.defense,specialTeamsSnaps:snaps.st,week:g.week}};
+  if(snaps&&snaps.total>0){
+   // A zero needs independent player-level evidence: the player is absent from the market's category in the ESPN
+   // box, his roster ESPN id is known, and ESPN's team total for the market equals our official final's team total.
+   const z=g.zeroCheck?g.zeroCheck(r,st?.espnId??null):{ok:false,reason:"nfl_zero_unverified"};
+   if(!z.ok)return {status:"pending",reason:z.reason};
+   return {status:"settled_zero",reason:"participated_no_stat_recorded",evidence:{source:"nflverse_snap_counts",offenseSnaps:snaps.offense,defenseSnaps:snaps.defense,specialTeamsSnaps:snaps.st,week:g.week,
+    verification:"espn_category_absent_team_total_reconciled",espnTeamTotal:z.teamTotal,officialTeamTotal:z.officialTotal,period:"full_game"}};}
   if(st?.status==="ACT"&&g.teamSnapRows>=30)return {status:"void",reason:"active_no_snap",evidence:{source:"nflverse_weekly_roster_status_and_snap_counts",status:"ACT",teamSnapRows:g.teamSnapRows,week:g.week}};
   return {status:"pending",reason:st?"nfl_status_"+st.status.toLowerCase()+"_unresolved":"nfl_player_not_on_weekly_roster"};
  }
@@ -78,6 +86,24 @@ function csv(text){const rows=[];let row=[],f="",q=false;for(let i=0;i<text.leng
   if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++;}else q=false;}else f+=ch;}
   else if(ch==='"')q=true;else if(ch===","){row.push(f);f="";}else if(ch==="\n"){row.push(f);rows.push(row);row=[];f="";}else if(ch!=="\r")f+=ch;}
  if(f||row.length){row.push(f);rows.push(row);}const h=rows.shift()??[];return rows.filter(r=>r.length===h.length).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]])));}
+// ESPN box-score category and key for each supported full-game NFL market; other markets are never zero-settled.
+const NFL_ZERO_MARKETS={receptions:["receiving","receptions"],receiving_yards:["receiving","receivingYards"],receiving_targets:["receiving","receivingTargets"],
+ receiving_touchdowns:["receiving","receivingTouchdowns"],rushing_attempts:["rushing","rushingAttempts"],rushing_yards:["rushing","rushingYards"],rushing_touchdowns:["rushing","rushingTouchdowns"]};
+// Pure check of one zero against an ESPN summary. officialTotal: our official final's team total for the market.
+function verifyZero(summary,{market,team,espnId,officialTotal,period}){
+ if(period&&period!=="full_game")return {ok:false,reason:"nfl_zero_period_not_full_game"};
+ const spec=NFL_ZERO_MARKETS[market];if(!spec)return {ok:false,reason:"nfl_zero_market_unsupported"};
+ if(!espnId)return {ok:false,reason:"nfl_zero_espn_identity_missing"};
+ if(summary?.header?.competitions?.[0]?.status?.type?.completed!==true)return {ok:false,reason:"nfl_zero_espn_not_final"};
+ const blk=(summary?.boxscore?.players??[]).find(b=>canonicalTeam("NFL",b?.team?.abbreviation)===team);if(!blk)return {ok:false,reason:"nfl_zero_espn_team_missing"};
+ const cat=(blk.statistics??[]).find(c=>c?.name===spec[0]);if(!cat||!Array.isArray(cat.athletes)||!cat.athletes.length)return {ok:false,reason:"nfl_zero_espn_category_missing"};
+ const i=(cat.keys??[]).indexOf(spec[1]);if(i<0)return {ok:false,reason:"nfl_zero_espn_key_missing"};
+ if(cat.athletes.some(x=>String(x?.athlete?.id)===String(espnId)))return {ok:false,reason:"nfl_zero_espn_lists_player_coverage_gap"};
+ const vals=cat.athletes.map(x=>Number(x?.stats?.[i]));if(!vals.every(Number.isFinite))return {ok:false,reason:"nfl_zero_espn_values_unreadable"};
+ const teamTotal=vals.reduce((a,b)=>a+b,0);
+ if(!Number.isFinite(officialTotal)||teamTotal!==officialTotal)return {ok:false,reason:"nfl_zero_team_total_mismatch"};
+ return {ok:true,teamTotal,officialTotal};
+}
 async function nflEvidence(rows,client){
  const seasons=[...new Set(rows.map(r=>/^(\d{4})_(\d{2})_/.exec(String(r.eventId))?.[1]).filter(Boolean))];let requests=0;const bySeason=new Map();
  for(const y of seasons){const get=async f=>{requests++;const res=await client("https://github.com/nflverse/nflverse-data/releases/download/"+f,{signal:AbortSignal.timeout(60000)});if(res.status!==200)throw Error("nflverse_unavailable");return csv(Buffer.from(await res.arrayBuffer()).toString());};
@@ -87,7 +113,7 @@ async function nflEvidence(rows,client){
   const week=String(Number(m[2])),team=canonicalTeam("NFL",teamOf(r)),k=r.eventId+"|"+team;if(cache.has(k))return cache.get(k);
   if(!team){cache.set(k,null);return null;}const ros=d.roster.filter(x=>x.week===week&&canonicalTeam("NFL",x.team)===team);if(!ros.length){cache.set(k,null);return null;}
   const pfr=new Map(ros.map(x=>[x.pfr_id,x.gsis_id])),snapRows=d.snaps.filter(x=>x.game_id===r.eventId&&canonicalTeam("NFL",x.team)===team);
-  const g={week:Number(week),team,roster:new Map(ros.map(x=>[x.gsis_id,{status:x.status}])),teamSnapRows:snapRows.length,snaps:new Map()};
+  const g={week:Number(week),team,roster:new Map(ros.map(x=>[x.gsis_id,{status:x.status,espnId:x.espn_id||null}])),teamSnapRows:snapRows.length,snaps:new Map()};
   for(const x of snapRows){const id=pfr.get(x.pfr_player_id);if(!id)continue;const o=+x.offense_snaps||0,de=+x.defense_snaps||0,st=+x.st_snaps||0;g.snaps.set(id,{offense:o,defense:de,st,total:o+de+st});}
   cache.set(k,g);return g;};
  return {game,requests};
@@ -117,7 +143,18 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  // Official NFL finals archived per event and market: a zero settlement needs the market's complete official final.
  const nflFinals=new Map();if(nflRows.length)for(const v of require("./morning-paper-research.cjs").history(root,new Date(t).toISOString(),{sport:"NFL"}))
   if(v.officialFinal===true)(nflFinals.get(v.eventId)??nflFinals.set(v.eventId,new Set()).get(v.eventId)).add(v.market);
- const nflGame=r=>{const g=nfl.game(r);return g&&{...g,marketFinals:nflFinals.get(String(r.eventId))??new Set()};};
+ const teamTot=new Map();if(nflRows.length)for(const v of require("./morning-paper-research.cjs").history(root,new Date(t).toISOString(),{sport:"NFL"}))
+  if(v.officialFinal===true&&Number.isFinite(v.value)){const k=v.eventId+"|"+v.market+"|"+canonicalTeam("NFL",v.team);teamTot.set(k,(teamTot.get(k)??0)+v.value);}
+ // ESPN event ids from the nflverse schedule (one file), then one ESPN summary per event needing a zero check.
+ const espnOf=new Map(),summaries=new Map();
+ if(nflRows.length){try{requests++;const res=await client("https://github.com/nflverse/nfldata/raw/master/data/games.csv",{signal:AbortSignal.timeout(60000)});
+  if(res.status===200)for(const x of csv(Buffer.from(await res.arrayBuffer()).toString()))if(x.game_id&&/^\d+$/.test(x.espn??""))espnOf.set(x.game_id,x.espn);}catch{}}
+ const summary=async id=>{if(summaries.has(id))return summaries.get(id);let d=null;const e=espnOf.get(id);
+  if(e){try{requests++;const res=await client("https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event="+e,{signal:AbortSignal.timeout(20000)});if(res.status===200)d=JSON.parse(Buffer.from(await res.arrayBuffer()).toString());}catch{}}
+  summaries.set(id,d);return d;};
+ for(const r of nflRows)if(NFL_ZERO_MARKETS[r.market]&&nfl.game(r)?.snaps.get(String(r.playerId))?.total>0)await summary(String(r.eventId));
+ const nflGame=r=>{const g=nfl.game(r);return g&&{...g,marketFinals:nflFinals.get(String(r.eventId))??new Set(),
+  zeroCheck:(row,espnId)=>verifyZero(summaries.get(String(row.eventId)),{market:row.market,team:g.team,espnId,period:row.period,officialTotal:teamTot.get(row.eventId+"|"+row.market+"|"+g.team)})};};
  const out=[],counts={},diag={byCohort:{},eventIdShape:{},nbaNotFound:{}};
  for(const r of pending){const c=classify(r,{nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id)),nflGame,names,now:t});
   const k=r.sport+":"+(c.status==="pending"?"pending_":c.status+"_")+c.reason;counts[k]=(counts[k]??0)+1;
@@ -139,4 +176,4 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
   officialRequests:requests,originalForecastsMutated:false,originalAssessmentsMutated:false,paidRequests:0,rawRowsPublished:0};
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"participation_resolution_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={classify,run,readParticipation,canon,PART,csv,RULES};
+module.exports={classify,run,readParticipation,canon,PART,csv,RULES,verifyZero,standing,NFL_ZERO_MARKETS};

@@ -26,7 +26,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=7}={}){
  let participationZeroSettlements=0;
  for(const r of part){const k=gradeKey(r),old=saved.get(k);if(old?.outcome!=="pending"||!r.settlement?.rule)continue;
   if(r.outcome==="void"){saved.set(k,r);participationVoids++;}
-  else if(["higher","lower","push"].includes(r.outcome)&&r.actual===0&&r.settlement.reason==="participated_no_stat_recorded"){saved.set(k,r);participationZeroSettlements++;}}
+  else if(["higher","lower","push"].includes(r.outcome)&&r.actual===0&&r.settlement.reason==="participated_no_stat_recorded"&&r.settlement.verification==="espn_category_absent_team_total_reconciled"){saved.set(k,r);participationZeroSettlements++;}}
  return summarize([...saved.values()],{generatedAt:new Date(t).toISOString(),sources:{settlementDocuments:docs,lookbackDays,participationVoids,participationZeroSettlements}});
 }
 if(require.main===module)(async()=>{

@@ -6,7 +6,9 @@ const {dayClock}=require("./public-morning-readiness.cjs");
 const dt=Date.parse,now=()=>new Date().toISOString(),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const slots=["early","midday","afternoon","manual","repair"],bytes=x=>Buffer.from(JSON.stringify(x)+"\n");
 const root=(date,slot)=>"morning/current-independent-identity-v1/"+date+"/"+slot;
-const horizon=s=>s==="NFL"?168:36;
+// Boards list the next day's games too (e.g. 2026-12-09: NBA Cup knockout day, full NBA slate on Dec 10 at
+// 34-38 h after the 06:00 capture). NBA and NHL events are kept up to 48 h ahead; NFL a week.
+const horizon=s=>s==="NFL"?168:48;
 function current(events,at){
  const m=new Map(),bad=new Set();
  for(const e of events??[]){

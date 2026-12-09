@@ -1,0 +1,31 @@
+"use strict";
+// Counts-only diagnosis of native Underdog identity misses for one scheduled capture: for each NBA/NHL row that did not
+// match, is there an identity event for the same team pair (and how far apart are the start times), is the pair
+// beyond the identity horizon, or absent? Reads the archived board and the identity packet; no names, no requests.
+const {archiveFrom}=require("./morning-board-identity-join.cjs");
+const {canonicalTeam:teamIdentityKey}=require("../src/team-identity-registry.cjs");
+const dt=Date.parse;
+async function run(a,{date,slot}){
+ const ident=await require("./current-independent-identity.cjs").asOfIdentity(a,new Date(dt(date+"T"+(slot==="09"?"17":"14")+":05:00Z")).toISOString());
+ const out={kind:"public_native_identity_miss_diagnosis_v1",date,slot,identityEvents:{},sports:{}};
+ for(const e of ident.events)out.identityEvents[e.sport]=(out.identityEvents[e.sport]??0)+1;
+ for(const sport of ["NBA","NHL"]){
+  const rec=await a.read(["morning",date,slot,"underdog-native","scheduled",sport+"-receipt.json"].join("/"),{missingOk:true});
+  if(!rec){out.sports[sport]={status:"no_receipt"};continue;}
+  const r=JSON.parse(rec.toString()),raw=await a.read(["morning",date,slot,"underdog-native","scheduled",sport+"-"+r.archiveDigest+".json"].join("/"),{missingOk:true});
+  if(!raw){out.sports[sport]={status:"board_not_found"};continue;}
+  const doc=JSON.parse(raw.toString()),matched=new Set((doc.identityResearch??[]).map(x=>x.offerId)),c={rows:doc.rows.length,matched:matched.size,missNoIdentity:0,samePairExactStart:0,samePairStartDiff:{},pairAbsent:0,startHoursAhead:{}};
+  const evs=ident.events.filter(e=>e.sport===sport).map(e=>({e,keys:e.teams.map(t=>teamIdentityKey(sport,t.code))}));
+  for(const row of doc.rows){if(matched.has(row.offerId))continue;const o=row.identity;if(!o){c.missNoIdentity++;continue;}
+   const t=teamIdentityKey(sport,o.team),v=teamIdentityKey(sport,o.opponent),pair=evs.filter(x=>x.keys.includes(t)&&x.keys.includes(v));
+   const h=Math.round((dt(o.startAt)-dt(doc.at))/3600000);c.startHoursAhead[h]=(c.startHoursAhead[h]??0)+1;
+   if(!pair.length){c.pairAbsent++;continue;}
+   const d=Math.min(...pair.map(x=>Math.abs(dt(x.e.startAt)-dt(o.startAt))/60000));if(d===0){c.samePairExactStart++;continue;}
+   const b=d<=15?"<=15min":d<=120?"<=2h":">2h";c.samePairStartDiff[b]=(c.samePairStartDiff[b]??0)+1;}
+  out.sports[sport]=c;
+ }
+ return out;
+}
+if(require.main===module)(async()=>{const [date,slot]=process.argv.slice(2);if(!/^\d{4}-\d{2}-\d{2}$/.test(date??"")||!["06","09"].includes(slot))throw Error("invalid_args");
+ console.log(JSON.stringify(await run(archiveFrom(process.env),{date,slot})));})().catch(e=>{console.error(JSON.stringify({status:"diagnosis_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
+module.exports={run};

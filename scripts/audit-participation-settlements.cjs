@@ -29,10 +29,12 @@ async function run(a,{now=()=>new Date(),lookbackDays=7}={}){
   appearances:{preexistingVoids:0,participationVoids:0,participationRecordsWithoutPendingAppearance:0},uniqueForecasts:{preexistingVoids:{},participationVoids:{},voidInBothSources:0},unsupported:[]};
  for(const r of part){const why=reasonOf(r);inc(out.byPlatformSport,r.platform+":"+r.sport+":"+why+":"+r.outcome);
   const voidOk=r.outcome==="void"&&["did_not_play","did_not_dress","officially_inactive","active_no_snap"].includes(why),zeroOk=r.outcome!=="void"&&why==="participated_no_stat_recorded"&&r.actual===0;
+  // Correction (2026-12-09): zeros without independent player-level verification are withdrawn from publication.
+  if(zeroOk&&r.settlement?.verification!=="espn_category_absent_team_total_reconciled"){out.withdrawnUnverifiedZero=(out.withdrawnUnverifiedZero??0)+1;continue;}
   if(!RULES[r.platform]||!(voidOk||zeroOk))out.unsupported.push({platform:r.platform,sport:r.sport,reason:why,outcome:r.outcome});
   if(apps.get(appearanceKey(r))?.outcome!=="pending")out.appearances.participationRecordsWithoutPendingAppearance++;}
  const uniq=new Map();
- for(const [k,r] of apps){const p=partKeys.get(k);const src=r.outcome==="void"?"preexisting":p&&r.outcome==="pending"?(p.outcome==="void"?"participation":"zero"):null;if(!src)continue;
+ for(const [k,r] of apps){const p=partKeys.get(k);const src=r.outcome==="void"?"preexisting":p&&r.outcome==="pending"?(p.outcome==="void"?"participation":p.settlement?.verification==="espn_category_absent_team_total_reconciled"?"zero":null):null;if(!src)continue;
   out.appearances[{preexisting:"preexistingVoids",participation:"participationVoids",zero:"participationZeroSettlements"}[src]]=(out.appearances[{preexisting:"preexistingVoids",participation:"participationVoids",zero:"participationZeroSettlements"}[src]]??0)+1;const f=forecastKey(r),o=uniq.get(f)??{platform:r.platform,src:new Set()};o.src.add(src);uniq.set(f,o);}
  out.uniqueForecasts.participationZeroSettlements={};
  for(const o of uniq.values()){if(o.src.size>1)out.uniqueForecasts.voidInBothSources++;inc(o.src.has("preexisting")?out.uniqueForecasts.preexistingVoids:o.src.has("participation")?out.uniqueForecasts.participationVoids:out.uniqueForecasts.participationZeroSettlements,o.platform);}

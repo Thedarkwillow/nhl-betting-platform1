@@ -26,7 +26,7 @@ test("NHL: void only against a complete dressed list; NFL never voided without i
 });
 
 test("NFL: inactive and no-snap void, participation without the stat settles at zero, unknown stays pending",()=>{
- const g={week:14,team:"BUF",teamSnapRows:45,roster:new Map([["a",{status:"INA"}],["b",{status:"ACT"}],["c",{status:"ACT"}],["d",{status:"RES"}]]),snaps:new Map([["c",{offense:12,defense:0,st:3,total:15}]]),marketFinals:new Set(["receptions"])};
+ const g={week:14,team:"BUF",teamSnapRows:45,roster:new Map([["a",{status:"INA"}],["b",{status:"ACT"}],["c",{status:"ACT",espnId:"77"}],["d",{status:"RES"}]]),snaps:new Map([["c",{offense:12,defense:0,st:3,total:15}]]),marketFinals:new Set(["receptions"]),zeroCheck:(r,id)=>r.market==="receptions"?{ok:true,teamTotal:20,officialTotal:20}:{ok:false,reason:"nfl_zero_market_unsupported"}};
  const base={startAt:past,sport:"NFL",eventId:"2026_14_BUF_NYJ",team:"BUF"},o={...ev,nflGame:()=>g};
  a.equal(classify({...base,playerId:"a"},o).reason,"officially_inactive");
  a.equal(classify({...base,playerId:"b"},o).reason,"active_no_snap");
@@ -36,4 +36,18 @@ test("NFL: inactive and no-snap void, participation without the stat settles at 
  a.equal(classify({...base,playerId:"z"},o).reason,"nfl_player_not_on_weekly_roster");
  a.equal(classify({...base,playerId:"b"},{...ev,nflGame:()=>({...g,teamSnapRows:5})}).status,"pending");
  a.equal(classify({...base,playerId:"a"},{...ev,nflGame:()=>null}).reason,"nfl_participation_not_published");
+});
+
+const {verifyZero,standing}=require("../scripts/resolve-pending-participation.cjs");
+test("NFL zero needs ESPN absence, known identity, full game and reconciled team total",()=>{
+ const box=(ids,vals)=>({header:{competitions:[{status:{type:{completed:true}}}]},boxscore:{players:[{team:{abbreviation:"BUF"},statistics:[{name:"receiving",keys:["receptions","receivingYards"],athletes:ids.map((id,i)=>({athlete:{id},stats:[String(vals[i]),"10"]}))}]}]}});
+ const o={market:"receptions",team:"BUF",espnId:"77",officialTotal:9,period:"full_game"};
+ a.equal(verifyZero(box(["1","2"],[4,5]),o).ok,true);
+ a.equal(verifyZero(box(["1","77"],[4,5]),o).reason,"nfl_zero_espn_lists_player_coverage_gap");
+ a.equal(verifyZero(box(["1","2"],[4,6]),o).reason,"nfl_zero_team_total_mismatch");
+ a.equal(verifyZero(box(["1","2"],[4,5]),{...o,espnId:null}).reason,"nfl_zero_espn_identity_missing");
+ a.equal(verifyZero(box(["1","2"],[4,5]),{...o,market:"passing_yards"}).reason,"nfl_zero_market_unsupported");
+ a.equal(verifyZero(box(["1","2"],[4,5]),{...o,period:"first_half"}).reason,"nfl_zero_period_not_full_game");
+ a.equal(verifyZero({header:{competitions:[{status:{type:{completed:false}}}]}},o).reason,"nfl_zero_espn_not_final");
+ a.equal(standing({outcome:"lower",settlement:{}}),false);a.equal(standing({outcome:"void"}),true);
 });

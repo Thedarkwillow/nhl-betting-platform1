@@ -16,3 +16,10 @@ test("Dota binds pro name plus team in matchup and a unique opponent; ambiguity 
  a.equal(r.counts.bound,1);a.equal(r.counts.ambiguousPro,1);a.equal(r.counts.opponentTeamUnknown,1);
  a.equal(r.records[0].player.accountId,11);a.equal(r.records[0].opponent.id,200);
 });
+
+test("scope recomputed from native labels when the captured row has none",()=>{
+ const {offerOf}=require("../scripts/esports-binding-manifest.cjs");
+ const x=offerOf({native:{sourceMarket:"fantasy_points_on_games_1_2",displayMarket:"Fantasy Points in Games 1+2",player:"P",startAt:"2026-12-09T00:00:00Z"}},"t","DOTA2");
+ a.equal(x.market,"underdogFantasyPoints");a.deepEqual(x.maps,[1,2]);
+ a.equal(offerOf({native:{sourceMarket:"x",displayMarket:"y"}},"t","DOTA2").market,null);
+});

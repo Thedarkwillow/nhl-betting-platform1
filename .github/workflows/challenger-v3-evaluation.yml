@@ -48,6 +48,7 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
         run: node scripts/evaluate-challenger-v3.cjs data/challenger-v3-evaluation.json
       - name: Validate and publish only the approved derived report
         if: steps.window.outputs.skip != '1'

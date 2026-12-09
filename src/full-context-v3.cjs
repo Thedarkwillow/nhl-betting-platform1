@@ -124,15 +124,18 @@ function trainingRows(finals,{cutMs,markets}){
  const want=new Set(markets),byPM=new Map(),tix=teamIndex(finals);
  for(const v of finals){if(v.officialFinal!==true||!Number.isSafeInteger(v.value)||!want.has(v.sport+"|"+v.market))continue;const k=v.sport+"|"+v.market+"|"+v.playerId;(byPM.get(k)??byPM.set(k,[]).get(k)).push(v);}
  const opp=opponentAllowance(finals,want),posAt=positionAllowanceFrom(finals);
- const rows=new Map();
- for(const [k,arr] of byPM){const mk=k.split("|").slice(0,2).join("|"),s=[...arr].sort((a,b)=>dt(b.startAt)-dt(a.startAt));
+ // Rows are built one market at a time on request (and not cached) to bound memory.
+ const byMarket=new Map();for(const [k,arr] of byPM){const mk=k.split("|").slice(0,2).join("|");(byMarket.get(mk)??byMarket.set(mk,[]).get(mk)).push(arr);}
+ const rowsFor=mk=>{const out=[];
+ for(const arr of byMarket.get(mk)??[]){const s=[...arr].sort((a,b)=>dt(b.startAt)-dt(a.startAt));
   for(let i=0;i<s.length;i++){const v=s[i],t=dt(v.startAt);if(!(t<cutMs))continue;
    const prior=[],seen=new Set([v.eventId]);for(let j=i+1;j<s.length&&prior.length<82;j++){if(seen.has(s[j].eventId)||!(dt(s[j].startAt)<t))continue;seen.add(s[j].eventId);prior.push(s[j]);}
    const ctx={opponentFactor:opp(v),teamShare:v2.teamShareAt(v,prior,base.teamSeries,base.tKey),restDays:prior[0]?(t-dt(prior[0].startAt))/DAY:null,venue:v.venue??v.venueV2??null,
     opponentCode:v.opponent??null,dvpFactor:posAt(v.sport,v.market,v.positionV2??null,v.opponent,t),avail:availability(tix,v.sport,v.team,v.playerId,t)};
    const x=features3(v.sport,prior,v.team,v.opponent,t,ctx);if(!x)continue;
-   (rows.get(mk)??rows.set(mk,[]).get(mk)).push({...x,y:v.value,W:isLoad(v)?v.workload.value:(v.workload&&v.workload.value===0?0:null),t});}}
- return {rows,teamSeries:base.teamSeries,tKey:base.tKey,tix,opp};
+   out.push({...x,y:v.value,W:isLoad(v)?v.workload.value:(v.workload&&v.workload.value===0?0:null),t});}}
+ return out.sort((a,b)=>a.t-b.t);};
+ return {rowsFor,markets:[...byMarket.keys()],teamSeries:base.teamSeries,tKey:base.tKey,tix,opp};
 }
 // Same definition as v2's position allowance (120 days, 40 pseudo-rows), rebuilt here from started games.
 function positionAllowanceFrom(finals,clockOf=v=>dt(v.startAt)){

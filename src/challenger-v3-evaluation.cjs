@@ -14,10 +14,10 @@ const dt=Date.parse,finite=Number.isFinite,r5=x=>finite(x)?Math.round(x*1e5)/1e5
 const MODELS={frozen:"fullContextDistribution",v2:"fullContextV2",v3:"fullContextV3",v3Raw:"fullContextV3Raw",v3Anchored:"fullContextV3Anchored"};
 const V3_FILES=["src/full-context-v3.cjs","src/challenger-v3-evaluation.cjs","src/full-context-v2.cjs"];
 // Fit v3 market models on history before cutMs and return threshold probabilities for target rows.
-function scoreV3(targets,finals,idx,{cutMs,opponentFactor,names=v3.ALL_NAMES,models=null,force={}}){
+function scoreV3(targets,finals,idx,{cutMs,opponentFactor,names=v3.ALL_NAMES,models=null,force={},training=null,coverage=null}){
  const markets=[...new Set(targets.map(r=>r.sport+"|"+r.market))];
- const tr=v3.trainingRows(finals,{cutMs,markets}),fitted=models??new Map();
- if(!models)for(const mk of markets){const M=v3.fitMarket3(tr.rows.get(mk)??[],names,force[mk]??{});if(M)fitted.set(mk,M);}
+ const tr=training??v3.trainingRows(finals,{cutMs,markets}),fitted=models??new Map();
+ if(!models)for(const mk of markets){const rows=tr.rowsFor(mk).filter(x=>x.t<cutMs);if(coverage)coverage(rows);const M=v3.fitMarket3(rows,names,force[mk]??{});if(M)fitted.set(mk,M);}
  const out=[];
  for(const r of targets){const M=fitted.get(r.sport+"|"+r.market);if(!M)continue;
   const x=v3.forecastFeatures3(r.g,idx,{opponentFactor:opponentFactor(idx,r.g).factor,teamSeries:tr.teamSeries,tKey:tr.tKey,tix:tr.tix});if(!x)continue;
@@ -28,12 +28,15 @@ const anchoredP=(s,k)=>{const L=s.r.g.line,c=s.p.comps.map(({m,w})=>({m:Math.max
 function applyV3(holdout,finals,idx,{cutMs,opponentFactor,calibrationRows=[],calibrationCutMs=NaN}){
  const res={markets:{},calibration:{status:"not_fitted"},anchoring:{status:"not_fitted"},ablation:{},featureCoverage:{}};
  if(!finite(cutMs)||!holdout.length)return res;
- const {out,models,training}=scoreV3(holdout,finals,idx,{cutMs,opponentFactor});
+ // Training coverage accumulated market by market (rows are not kept).
+ const cov={n:0,counts:{}},bump=(k,ok)=>{if(ok)cov.counts[k]=(cov.counts[k]??0)+1;};
+ const coverage=rows=>{for(const x of rows){cov.n++;for(const k of v3.DIRECT)bump(k,x.f[k]!==0&&finite(x.f[k]));for(const k of [...v3.WORK,...v3.RATE]){const part=k[0]==="w"?"w":"r";bump(k,x[part]&&x[part][k]!==0&&finite(x[part][k]));}}};
+ const {out,models,training}=scoreV3(holdout,finals,idx,{cutMs,opponentFactor,coverage});
  for(const [mk,M] of models)res.markets[mk]={trainRows:M.trainRows,structure:M.structure,family:M.family,validation:M.validationLogScore,workloadRelSd:M.P.two?r5(M.P.two.relSd):null};
  // Training versus live-inference coverage of each feature (share of rows with a non-zero, finite value).
- const nz=(arr,get)=>arr.length?arr.filter(get).length/arr.length:0,allTrain=[...training.rows.values()].flat();
- for(const k of v3.DIRECT)res.featureCoverage[k]={training:r5(nz(allTrain,x=>x.f[k]!==0&&finite(x.f[k]))),live:r5(nz(out,s=>s.x.f[k]!==0&&finite(s.x.f[k])))};
- for(const k of [...v3.WORK,...v3.RATE]){const part=k[0]==="w"?"w":"r";res.featureCoverage[k]={training:r5(nz(allTrain,x=>x[part]&&x[part][k]!==0&&finite(x[part][k]))),live:r5(nz(out,s=>s.x[part]&&s.x[part][k]!==0&&finite(s.x[part][k])))};}
+ const nz=(arr,get)=>arr.length?arr.filter(get).length/arr.length:0;
+ for(const k of v3.DIRECT)res.featureCoverage[k]={training:r5(cov.n?(cov.counts[k]??0)/cov.n:0),live:r5(nz(out,s=>s.x.f[k]!==0&&finite(s.x.f[k])))};
+ for(const k of [...v3.WORK,...v3.RATE]){const part=k[0]==="w"?"w":"r";res.featureCoverage[k]={training:r5(cov.n?(cov.counts[k]??0)/cov.n:0),live:r5(nz(out,s=>s.x[part]&&s.x[part][k]!==0&&finite(s.x[part][k])))};}
  const mismatch=Object.entries(res.featureCoverage).filter(([,c])=>c.training>=0.5&&c.live<=0.1).map(([k])=>k);
  res.trainingLiveMismatch=mismatch;
  for(const s of out){s.r.c[MODELS.v3Raw]=s.p.pHigher;s.r.c[MODELS.v3]=s.p.pHigher;}
@@ -53,7 +56,7 @@ function applyV3(holdout,finals,idx,{cutMs,opponentFactor,calibrationRows=[],cal
  // Ablation on holdout: refit without each group (same structure and family); positive helpsBy = the group helped.
  const force=Object.fromEntries([...models].map(([mk,M])=>[mk,{forceStructure:M.structure,forceFamily:M.family}]));
  for(const [g,drop] of Object.entries(v3.GROUPS)){
-  const {out:o}=scoreV3(holdout,finals,idx,{cutMs,opponentFactor,names:v3.ALL_NAMES.filter(k=>!drop.includes(k)),force});
+  const {out:o}=scoreV3(holdout,finals,idx,{cutMs,opponentFactor,names:v3.ALL_NAMES.filter(k=>!drop.includes(k)),force,training});
   const by=new Map(o.map(s=>[s.r,s.p.pHigher]));let e=0,n=0;
   for(const s of out){const q=by.get(s.r);if(!finite(q))continue;const qa=res.apply?res.apply(q):q;e+=(qa-s.r.y)**2-(s.r.c[MODELS.v3]-s.r.y)**2;n++;}
   res.ablation[g]=n?{rows:n,helpsBy:r5(e/n)}:null;}

@@ -13,10 +13,10 @@ function empiricalLog(prior,y){const v=prior.slice(0,20).map(x=>x.value),m=Math.
 function run({root=path.join(__dirname,".."),cut="2026-11-01",markets=null,ablate=false,end=new Date().toISOString()}={}){
  const finals=history(root,end,{context:true}),cutMs=dt(cut+"T08:00:00Z");
  const mk=markets??[...new Set(finals.map(v=>v.sport+"|"+v.market))].sort();
- const {rows}=v3.trainingRows(finals,{cutMs:Infinity,markets:mk});// all rows; features use only earlier games
+ const tr=v3.trainingRows(finals,{cutMs:Infinity,markets:mk});// features use only earlier games; rows built per market
  const out={kind:"challenger_v3_historical_development_v1",cut,generatedAt:end,label:"development evidence on historical player-games and proxy thresholds; not offered-line performance",markets:{}};
  for(const m of mk){
-  const all=(rows.get(m)??[]).sort((a,b)=>a.t-b.t),train=all.filter(x=>x.t<cutMs),test=all.filter(x=>x.t>=cutMs);
+  const all=tr.rowsFor(m),train=all.filter(x=>x.t<cutMs),test=all.filter(x=>x.t>=cutMs);
   if(train.length<400||test.length<50){out.markets[m]={status:"insufficient_rows",train:train.length,test:test.length};continue;}
   const M=v3.fitMarket3(train),B=v3.fitMarket3(train,v2.FEATURES,{forceStructure:"direct",forceFamily:train.some(x=>x.y<0)?"dnorm":"negbin"});if(!M||!B)continue;
   const res={train:train.length,test:test.length,structure:M.structure,family:M.family,validationLogScore:M.validationLogScore,

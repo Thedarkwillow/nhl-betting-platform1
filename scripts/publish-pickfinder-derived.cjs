@@ -18,6 +18,7 @@ const files={
  'data/challenger-v2-evaluation.json':'full_context_challenger_v2_evaluation_v1',
  'data/challenger-v3-evaluation.json':'full_context_challenger_v3_evaluation_v1',
  'data/lineup-correlation-evidence.json':'public_lineup_correlation_evidence_v1',
+ 'data/standard-calibration-research.json':'public_standard_calibration_research_v1',
  'data/challenger-v4-evaluation.json':'full_context_challenger_v4_evaluation_v1',
  'data/esports-kill-model-evaluation.json':'esports_kill_model_evaluation_v1',
  'data/daily-improvement-cycle.json':'daily_improvement_cycle_v1',
@@ -41,6 +42,7 @@ function validate(raw,file,at){
  if(file==='data/nba-secondary-threshold-performance.json')return require('../src/paper-grade-performance.cjs').validateSecondary(x,at);
  if(file==='data/model-challenger-evaluation.json')return require('../src/model-challenger-evaluation.cjs').validatePublic(x,at);
  if(file==='data/challenger-v4-evaluation.json'){require('../src/challenger-v4-evaluation.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
+ if(file==='data/standard-calibration-research.json'){require('../src/standard-calibration-research.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
  if(file==='data/lineup-correlation-evidence.json'){require('./report-lineup-correlations.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
  if(file==='data/challenger-v3-evaluation.json'){require('../src/challenger-v3-evaluation.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
  if(file==='data/challenger-v2-evaluation.json'){require('../src/challenger-v2-evaluation.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}

@@ -6,7 +6,8 @@ const {summarize}=require("../src/paper-grade-performance.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const base="morning/paper-cal-v1/assessments/";
 const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
-async function run(a,{now=()=>new Date(),lookbackDays=7}={}){
+// Loads deduplicated-by-appearance grade rows (settlements plus evidenced participation settlements).
+async function load(a,{now=()=>new Date(),lookbackDays=7}={}){
  const t=Date.parse(now().toISOString()),saved=new Map();let docs=0;
  for(let i=0;i<=lookbackDays;i++){
   const d=dayClock(t-i*86400000).date;
@@ -27,8 +28,9 @@ async function run(a,{now=()=>new Date(),lookbackDays=7}={}){
  for(const r of part){const k=gradeKey(r),old=saved.get(k);if(old?.outcome!=="pending"||!r.settlement?.rule)continue;
   if(r.outcome==="void"){saved.set(k,r);participationVoids++;}
   else if(["higher","lower","push"].includes(r.outcome)&&r.actual===0&&r.settlement.reason==="participated_no_stat_recorded"&&r.settlement.verification==="espn_category_absent_team_total_reconciled"){saved.set(k,r);participationZeroSettlements++;}}
- return summarize([...saved.values()],{generatedAt:new Date(t).toISOString(),sources:{settlementDocuments:docs,lookbackDays,participationVoids,participationZeroSettlements}});
+ return {rows:[...saved.values()],t,sources:{settlementDocuments:docs,lookbackDays,participationVoids,participationZeroSettlements}};
 }
+async function run(a,opts={}){const {rows,t,sources}=await load(a,opts);return summarize(rows,{generatedAt:new Date(t).toISOString(),sources});}
 if(require.main===module)(async()=>{
  const out=process.argv[2];
  if(!/^data\/paper-grade-performance\.json$/.test(out||""))throw Error("invalid_output");
@@ -37,4 +39,4 @@ if(require.main===module)(async()=>{
  console.log(JSON.stringify({kind:s.kind,dedup:s.deduplication,overall:s.overall,byTier:Object.fromEntries(Object.entries(s.byTier).map(([k,v])=>[k,{rows:v.rows,correct:v.correct,incorrect:v.incorrect,pending:v.pending}])),
   byCohort:Object.fromEntries(Object.entries(s.byCohort??{}).map(([k,v])=>[k,{rows:v.overall.rows,correct:v.overall.correct,incorrect:v.overall.incorrect,push:v.overall.push,void:v.overall.void,pending:v.overall.pending,hitRate:v.overall.hitRate,brier:v.overall.brier,logLoss:v.overall.logLoss}]))}));
 })().catch(()=>{console.error("Paper grade performance stopped safely.");process.exitCode=1;});
-module.exports={run};
+module.exports={run,load};

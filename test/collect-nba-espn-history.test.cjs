@@ -2,7 +2,8 @@
 const {test}=require("node:test"),a=require("node:assert/strict");
 const m=require("../scripts/collect-nba-espn-history.cjs");
 // Oldest qualifying archived game: targets are newest first, so the fixture stays fixed as new boxes are archived.
-const t=m.targets(require("node:path").join(__dirname,"..")).filter(x=>x.doc.rows.filter(p=>p.appeared).length>=16).at(-1);
+const all=m.targets(require("node:path").join(__dirname,"..")).filter(x=>x.doc.rows.filter(p=>p.appeared).length>=16);
+const t=all.at(-1),tNewest=all[0];// collect() walks newest first
 const minStr=x=>{const v=Number(x);return Number.isFinite(v)?String(Math.round(v)):String(x??"0");};
 function summary(target,{scoreDelta=0,badPlayer=false,frameNoise=false}={}){
  const d=target.doc,teams=[[target.home,"home",true],[target.away,"away",false]];
@@ -36,10 +37,10 @@ test("collect archives once per game with done markers, quarantines failures and
  const store=new Map(),arc={read:async(k,{missingOk}={})=>store.has(k)?store.get(k):(missingOk?null:(()=>{throw Error("missing")})()),putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);}};
  const only=[t];const root=require("node:path").join(__dirname,"..");
  const orig=m.targets;
- let calls=0;const client=async url=>{calls++;const body=url.includes("scoreboard")?{events:[{id:"401",competitions:[{competitors:[{homeAway:"home",team:{abbreviation:t.home}},{homeAway:"away",team:{abbreviation:t.away}}]}]}]}:summary(t);
+ let calls=0;const client=async url=>{calls++;const body=url.includes("scoreboard")?{events:[{id:"401",competitions:[{competitors:[{homeAway:"home",team:{abbreviation:tNewest.home}},{homeAway:"away",team:{abbreviation:tNewest.away}}]}]}]}:summary(tNewest);
   return {status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(body))};};
  const r=await m.collect(arc,{root,client,pause:async()=>{},maxRequests:4,minGap:0});
- a.ok(r.archived>=1);a.ok([...store.keys()].some(k=>k.startsWith(m.BASE+"/done/"+t.gameId)));a.equal(r.bdlRequests,0);
+ a.ok(r.archived>=1);a.ok([...store.keys()].some(k=>k.startsWith(m.BASE+"/done/"+tNewest.gameId)));a.equal(r.bdlRequests,0);
  const before=calls;const r2=await m.collect(arc,{root,client,pause:async()=>{},maxRequests:4,minGap:0});
  a.ok(r2.alreadyDone>=r.archived);
 });

@@ -25,6 +25,8 @@
    labels:{frozen:"v1 frozen (calibrated)",v2:"v2 (calibrated)",v2Anchored:"v2 line-anchored"},modelsKey:"paired"});if(a)out.push(a);
   const b=revision(v3,{name:"Challenger v3 (workload × conversion, per-market distributions)",frozen:[v3?.reserve?.frozenRevision?v3.reserve.frozenRevision+" (v3)":"not frozen yet (development)"],
    labels:{frozen:"v1 frozen",v2:"v2",v3:"v3 (calibrated when fitted)",v3Raw:"v3 raw",v3Anchored:"v3 line-anchored",historicalFrequency:"historical frequency"},modelsKey:"models"});if(b)out.push(b);
+  const c=revision(arguments[3],{name:"Challenger v4 (v3 plus NBA shot zones, usage, starters, pace; NHL goaltending and power play; NFL snap share)",frozen:[arguments[3]?.reserve?.frozenRevision?arguments[3].reserve.frozenRevision+" (v4)":"not frozen yet (development)"],
+   labels:{frozen:"v1 frozen",v2:"v2",v3frozen:"v3 frozen",v3:"v4 (line-anchored)",v3Raw:"v4 raw",historicalFrequency:"historical frequency"},modelsKey:"models"});if(c)out.push(c);
   const es=[];if(esports&&esports.modelApproved===false)for(const [s,v] of Object.entries(esports.results??{})){const m=v.models?.model,r=v.models?.recentAverage,l=v.models?.leagueAverage;
    if(m&&m.n>0)es.push({sport:s,n:m.n,mae:m.mae,recent:r?.mae,league:l?.mae});}
   return {available:out.length>0||es.length>0,revisions:out,esports:es,esportsNote:"Esports results are rolling-origin backtests on historical maps with proxy thresholds, not offered-line forecast performance."};
@@ -49,7 +51,7 @@
  function mount(document,fetcher){
   const el=document.getElementById("modelRevisions");if(!el||!fetcher)return;
   const get=f=>fetcher("./data/"+f+".json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null);
-  Promise.all([get("challenger-v2-evaluation"),get("challenger-v3-evaluation"),get("esports-kill-model-evaluation")]).then(([a,b,c])=>{el.innerHTML=html(viewModel(a,b,c));});
+  Promise.all([get("challenger-v2-evaluation"),get("challenger-v3-evaluation"),get("esports-kill-model-evaluation"),get("challenger-v4-evaluation")]).then(([a,b,c,d])=>{el.innerHTML=html(viewModel(a,b,c,d));});
  }
  return {viewModel,html,mount};
 });

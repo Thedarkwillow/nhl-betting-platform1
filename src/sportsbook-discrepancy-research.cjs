@@ -71,6 +71,16 @@ function study(grades,quotes){
  const v=rows.filter(r=>r.ud!=null);
  out.underdogVariantImplied={rows:v.length,underdogImplied:metric(v,r=>r.ud),model:metric(v,r=>r.model),historical:metric(v,r=>r.historical),
   blend:metric(v,r=>(r.model+r.ud)/2),bySport:Object.fromEntries(["NBA","NHL","NFL"].map(s=>{const x=v.filter(r=>r.sport===s);return [s,{rows:x.length,underdogImplied:metric(x,r=>r.ud),model:metric(x,r=>r.model)}];}))};
+ // Does the Underdog variant price inform OTHER offers? PrizePicks Standard rows with an Underdog variant on the
+ // same player, market, event and exact line, frozen in the same slot (never later).
+ const vk=r=>JSON.stringify([r.sport,r.market,r.eventId,r.playerId,r.line,r.slot,r.asOf.slice(0,10)]),vmap=new Map();
+ for(const r of grades)if(["higher","lower"].includes(r.outcome)){const p=underdogImplied(r);if(p!=null){const o=vmap.get(vk(r));if(!o||Date.parse(r.asOf)<Date.parse(o.asOf))vmap.set(vk(r),{p,asOf:r.asOf});}}
+ const pp=[];for(const r of grades){if(r.platform!=="PrizePicks"||r.tier!=="standard"||!["higher","lower"].includes(r.outcome))continue;const v=vmap.get(vk(r));const m=pH(r.probability);
+  if(v&&m!=null&&Date.parse(v.asOf)<=Date.parse(r.asOf)+30*60000)pp.push({sport:r.sport,y:r.outcome==="higher"?1:0,model:m,ud:v.p});}
+ const lean=pp.filter(r=>Math.abs(r.ud-0.5)>=0.05),lh=lean.filter(r=>(r.ud>0.5)===(r.y===1)).length;
+ out.underdogVariantOnPrizePicksStandard={rows:pp.length,model:metric(pp,r=>r.model),underdogImplied:metric(pp,r=>r.ud),blend:metric(pp,r=>(r.model+r.ud)/2),
+  followUnderdogLean05:{n:lean.length,hits:lh,hitRate:lean.length?Math.round(lh/lean.length*1e4)/1e4:null,ci95:wilson(lh,lean.length)},
+  bySport:Object.fromEntries(["NBA","NHL","NFL"].map(s=>{const x=pp.filter(r=>r.sport===s);return [s,{rows:x.length,model:metric(x,r=>r.model),underdogImplied:metric(x,r=>r.ud)}];}))};
  out.shrinkageByDate=k;
  return out;
 }

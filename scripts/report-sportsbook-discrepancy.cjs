@@ -34,5 +34,5 @@ async function run(a,{lookbackDays=21,identities}={}){
 module.exports={run,resolve};
 if(require.main===module)(async()=>{const out=process.argv[2];if(out!=="data/sportsbook-discrepancy-research.json")throw Error("invalid_output");
  const r=await run(archiveFrom(process.env));X.validatePublic(r);fs.writeFileSync(out,JSON.stringify(r)+"\n");
- console.log(JSON.stringify({quoteSources:r.quoteSources,standardRows:r.standardRows,rowsWithExactLineQuote:r.rowsWithExactLineQuote,comparison:r.identicalRowComparison.all,followTheBooks:r.followTheBooks,underdog:r.underdogVariantImplied}));
+ console.log(JSON.stringify({quoteSources:r.quoteSources,standardRows:r.standardRows,rowsWithExactLineQuote:r.rowsWithExactLineQuote,comparison:r.identicalRowComparison.all,followTheBooks:r.followTheBooks,underdog:r.underdogVariantImplied,underdogOnPrizePicks:r.underdogVariantOnPrizePicksStandard}));
 })().catch(e=>{console.error(JSON.stringify({status:"sportsbook_discrepancy_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});

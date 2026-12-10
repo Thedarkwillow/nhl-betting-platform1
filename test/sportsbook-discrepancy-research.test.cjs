@@ -18,3 +18,9 @@ test("Underdog variant implied probability from multipliers",()=>{
  a.ok(Math.abs(X.underdogImplied({platform:"Underdog",nativeOffer:{selections:[{side:"higher",payoutMultiplier:0.8},{side:"lower",payoutMultiplier:1.2}]}})-0.6)<1e-9);
  a.equal(X.underdogImplied({platform:"Underdog",nativeOffer:{selections:[{side:"higher",payoutMultiplier:1},{side:"lower",payoutMultiplier:1}]}}),null);
 });
+test("Underdog variant price applied to the matching PrizePicks Standard offer, same slot only",()=>{
+ const base={sport:"NHL",market:"sog",eventId:"e",playerId:"p",line:2.5,slot:"06",asOf:"2026-12-10T14:00:00Z",outcome:"higher",probability:{higher:0.5,lower:0.5}};
+ const g=[{...base,platform:"Underdog",tier:"native_variant",nativeOffer:{selections:[{side:"higher",payoutMultiplier:0.8},{side:"lower",payoutMultiplier:1.2}]}},{...base,platform:"PrizePicks",tier:"standard"},
+  {...base,eventId:"f",platform:"PrizePicks",tier:"standard"}];
+ const s=X.study(g,[]);a.equal(s.underdogVariantOnPrizePicksStandard.rows,1);a.equal(s.underdogVariantOnPrizePicksStandard.followUnderdogLean05.hitRate,1);
+});

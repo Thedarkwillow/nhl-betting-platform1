@@ -153,3 +153,13 @@ test("pre-capture readiness dispatches once at 05:25-05:35 and 08:25-08:35 Pacif
  assert.equal((await readinessTick({env,now:new Date("2026-12-10T13:50:00Z"),client})).decision,"outside_readiness_slot");
  assert.equal((await readinessTick({env,now:new Date("2026-12-10T14:27:00Z"),client})).decision,"outside_readiness_slot");
 });
+
+test("sportsbook pre-capture dispatches once at 05:33-05:46 and 08:33-08:46 Pacific",async()=>{
+ const {sportsbookTick}=await import("../src/index.mjs");
+ const calls=[];const client=async(url,opts={})=>{calls.push({url,opts});if(!opts.method)return {ok:true,status:200,json:async()=>({total_count:0,workflow_runs:[]})};return {ok:true,status:204};};
+ const env={GITHUB_TOKEN:"x",GITHUB_DISPATCH_TOKEN:"x"};
+ assert.equal((await sportsbookTick({env,now:new Date("2026-12-10T13:35:00Z"),client})).decision,"sportsbook_dispatched");
+ assert.match(calls.at(-1).url,/sportsbook-precapture-prices\.yml\/dispatches$/);
+ assert.equal((await sportsbookTick({env,now:new Date("2026-12-10T13:50:00Z"),client})).decision,"outside_sportsbook_slot");
+ assert.equal((await sportsbookTick({env,now:new Date("2026-12-10T16:45:00Z"),client})).decision,"sportsbook_dispatched");
+});

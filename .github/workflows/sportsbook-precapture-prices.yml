@@ -1,0 +1,33 @@
+name: Sportsbook pre-capture prop prices
+# Owner-authorized (Dec 9, 2026 PT) use of existing Odds API credits for sportsbook prop prices before the 6 AM and
+# 9 AM captures. Budget is only what remains after the scheduled DFS capture's full monthly allotment and reserve.
+# Dispatched by the Cloudflare scheduler at about 05:35 and 08:35 PT; the script refuses outside 05:00-05:47 / 08:00-08:47.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '35 13 * * *'
+    - cron: '35 16 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: sportsbook-precapture
+  cancel-in-progress: false
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests
+        run: node --test test/sportsbook-precapture-prices.test.cjs
+      - name: Capture sportsbook prices (restricted archive; counts only in log)
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/sportsbook-precapture-prices.cjs

@@ -17,3 +17,8 @@ test("board replay reports the match rate the next capture would get",()=>{
  a.deepEqual(R.verdict("NHL",null,b),["unresolved_team_codes"]);
  const low={upcomingRows:100,matchRate:0.3,unresolvedTeamCodes:0};a.deepEqual(R.verdict("NHL",null,low),["board_replay_match_rate_low"]);
 });
+
+test("board replay ignores rows beyond the checked window (next-next-day games)",()=>{
+ const doc={rows:[{identity:{sport:"NBA",player:"X",team:"BOS",opponent:"NYK",startAt:"2026-12-11T20:00:00Z"}}]};
+ a.equal(R.boardReplay("NBA",doc,[],"2026-12-09T13:25:00Z").upcomingRows,0);
+});

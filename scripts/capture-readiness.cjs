@@ -10,7 +10,9 @@
 const {archiveFrom}=require("./morning-board-identity-join.cjs");
 const {canonicalTeam}=require("../src/team-identity-registry.cjs");
 const M=require("../assets/current-prop-research.js");
-const dt=Date.parse,SPORTS=["NBA","NHL","NFL"],HORIZON_H={NBA:48,NHL:48,NFL:168},LEAGUE={NBA:"basketball/nba",NHL:"hockey/nhl",NFL:"football/nfl"};
+// Checked window: events the next captures need (NBA/NHL within 40 h of the check, NFL within 7 days), inside the
+// identity horizon (48 h / 168 h) so games at the horizon edge are not counted as missing.
+const dt=Date.parse,SPORTS=["NBA","NHL","NFL"],HORIZON_H={NBA:40,NHL:40,NFL:160},LEAGUE={NBA:"basketball/nba",NHL:"hockey/nhl",NFL:"football/nfl"};
 const THRESH={missingScheduled:0,boardMatchRate:{NBA:0.8,NHL:0.8,NFL:0.85}};
 const et=t=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York"}).format(new Date(t)).replace(/-/g,"");
 const pt=t=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Los_Angeles"}).format(new Date(t));
@@ -38,7 +40,7 @@ async function latestBoard(a,sport,now){
 }
 // Pure: replay upcoming board rows against the packet with the shared matcher.
 function boardReplay(sport,doc,events,now){
- const rows=(doc?.rows??[]).map(r=>r.identity).filter(o=>o&&dt(o.startAt)>dt(now)+15*60000).map(o=>({...o,observedAt:now}));
+ const rows=(doc?.rows??[]).map(r=>r.identity).filter(o=>o&&dt(o.startAt)>dt(now)+15*60000&&dt(o.startAt)<=dt(now)+HORIZON_H[sport]*3600000).map(o=>({...o,observedAt:now}));
  const res=rows.length?M.prepareIdentities({identityEvents:events.filter(e=>e.sport===sport),offers:rows},now):[];
  const by={};for(const x of res){const s=x.offer?.playerId?"matched":x.status??"unmatched";by[s]=(by[s]??0)+1;}
  const codes=new Set();for(const o of rows)for(const c of [o.team,o.opponent])if(c&&!canonicalTeam(sport,c))codes.add(String(c));
@@ -72,4 +74,4 @@ async function run(a,{now=()=>new Date().toISOString(),client=fetch,checkOnly=fa
 }
 if(require.main===module)run(archiveFrom(process.env),{checkOnly:process.argv[2]==="--check-only"}).then(r=>{console.log(JSON.stringify(r));require("node:fs").writeFileSync("data/capture-readiness.json",JSON.stringify(r)+"\n");if(!r.ready)process.exitCode=1;})
  .catch(e=>{console.error(JSON.stringify({status:"capture_readiness_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={scheduleCoverage,boardReplay,verdict,run,THRESH};
+module.exports={scheduleCoverage,boardReplay,verdict,run,THRESH,HORIZON_H};

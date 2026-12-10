@@ -1,7 +1,7 @@
 name: Full-context challenger v5 evaluation
 on:
   pull_request:
-    paths: ['.github/workflows/challenger-v5-evaluation.yml','src/challenger-v5-evaluation.cjs','scripts/evaluate-challenger-v5.cjs','config/challenger-v5-reserve.json','test/challenger-v5.test.cjs']
+    paths: ['.github/workflows/challenger-v5-evaluation.yml','src/challenger-v5-evaluation.cjs','src/v5-injury-layers.cjs','scripts/evaluate-challenger-v5.cjs','config/challenger-v5-reserve.json','test/challenger-v5.test.cjs']
   workflow_run:
     workflows: ['Full-context challenger v4 evaluation']
     types: [completed]
@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/challenger-v5.test.cjs test/challenger-v4.test.cjs test/publish-pickfinder-derived.test.cjs
+      - run: node --test test/v5-injury-layers.test.cjs test/challenger-v5.test.cjs test/challenger-v4.test.cjs test/publish-pickfinder-derived.test.cjs
   report:
     needs: test
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main')
@@ -35,6 +35,8 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
+      - name: PDF text tool for the official NBA injury report
+        run: command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
       - name: Skip protected capture hours (05-10 PT)
         id: window
         run: |

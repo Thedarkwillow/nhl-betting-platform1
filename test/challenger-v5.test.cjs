@@ -20,3 +20,6 @@ test("public report contract",()=>{
  const out=v5.evaluateV5([],[],{generatedAt:"2026-12-10T00:00:00Z",reserve:{opensFrom:null}});
  a.ok(v5.validatePublic(out));a.equal(out.development,null);a.equal(out.reserve.status,"not_open_in_development");
 });
+test("V5 file set includes the injury layers and V4 stays frozen",()=>{
+ a.ok(v5.V5_FILES.includes("src/v5-injury-layers.cjs"));a.equal(require("../scripts/evaluate-challenger-v4.cjs").revision(),"62d35e5e7dc4b7cc");
+});

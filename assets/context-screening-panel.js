@@ -10,7 +10,7 @@
  const n=x=>Number.isInteger(x)&&x>=0?x.toLocaleString("en-US"):"—";
  const pct=x=>typeof x==="number"&&x>=0&&x<=1?(100*x).toFixed(1)+"%":"n/a";
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- const R={availability_risk:"availability risk",availability_unknown:"availability unknown",thin_history:"thin history",weak_market:"weak market",goalie_not_reported_starter:"goalie not reported starter",goalie_unconfirmed:"goalie unconfirmed"};
+ const R={availability_risk:"availability risk",availability_unknown:"availability unknown",thin_history:"thin history",weak_market:"weak market",goalie_start_unlikely_or_uncertain:"goalie start unlikely or uncertain",goalie_unconfirmed:"goalie unconfirmed"};
  function row(label,c){
   const why=Object.entries(c.reasons??{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>n(v)+" "+(R[k]??k.replaceAll("_"," "))).join(" · ");
   return '<tr><th scope="row">'+esc(label)+'</th><td data-l="Forecasts">'+n(c.forecasts)+'</td><td data-l="Completeness">'+pct(c.meanCompleteness)+'</td><td data-l="Held">'+n(c.held)+' ('+pct(c.heldShare)+')</td><td data-l="Fresh context">'+pct(c.freshContextShare)+'</td><td class="pgp-bl"><span class="pgp-b">'+esc(why)+'</span></td></tr>';

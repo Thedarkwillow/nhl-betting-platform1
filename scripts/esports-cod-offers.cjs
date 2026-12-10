@@ -32,7 +32,7 @@ function http({client,pause,report,maxRequests}){
 async function appendIndex(a,key,at){let n=1;while(await a.read(BASE+"/index/"+n+".json",{missingOk:true}))n++;await immutable(a,BASE+"/index/"+n+".json",Buffer.from(JSON.stringify({key,at})+"\n"));return n;}
 async function readIndex(a,max=5000){const out=[];for(let n=1;n<=max;n++){const b=await a.read(BASE+"/index/"+n+".json",{missingOk:true});if(!b)break;out.push(JSON.parse(b.toString()));}return out;}
 
-async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),dry=false,maxRequests=20,historyDocs}={}){
+async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),dry=false,maxRequests=30,historyDocs}={}){
  const report={kind:"esports_cod_offer_freeze_v1",dry,capture:null,requests:0,stopped:null,failures:{},paidRequests:0,namesPrinted:0};
  if(!/^morning\/esports-partner-offers-v1\/\d{4}-\d{2}-\d{2}\/\d{4}-COD\.json$/.test(captureKey??""))throw Error("invalid_capture_key");
  const raw=await a.read(captureKey,{missingOk:true});if(!raw){report.status="capture_missing";return report;}
@@ -48,13 +48,18 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  const games=new Map();for(const o of offers)(games.get(o.providerGameId)??games.set(o.providerGameId,[]).get(o.providerGameId)).push(o);
  const pages=new Map(),cands=new Map();
  for(const [g,os] of games){const s=dt(os[0].eventStartsAt);const c=list.upcoming.filter(m=>Math.abs(dt(m.datetime)-s)<=90*60000);cands.set(g,c);
-  for(const m of c)if(!pages.has(m.matchId)){const h=await get("/match/"+m.matchId,"text/html");if(!h)continue;try{const x=BP.mapRows(BP.nextData(h));if(x.match.matchId===m.matchId)pages.set(m.matchId,x);}catch{report.failures.page_parse=(report.failures.page_parse??0)+1;}}}
- report.breakingpoint.pagesFetched=pages.size;
+  for(const m of c)if(!pages.has(m.matchId)){const h=await get("/match/"+m.matchId,"text/html");if(!h)continue;try{const x=BP.mapRows(BP.nextData(h));if(x.match.matchId===m.matchId){
+   // Official per-match roster (owner-permitted BreakingPoint procedure); without it the page rows are used.
+   if(Number.isSafeInteger(m.eventId)){const r=await get("/api/trpc/teams.fetchBothTeamsPlayersForMatch?input="+encodeURIComponent(JSON.stringify({json:{eventId:m.eventId,team1Id:x.match.team1Id,team2Id:x.match.team2Id}})),"application/json");
+    try{const d=JSON.parse(r??"null")?.result?.data?.json;if(Array.isArray(d?.team1Players)&&Array.isArray(d?.team2Players))x.officialRoster={team1:d.team1Players.map(p=>({id:p?.id,tag:p?.tag,role:p?.role?.role??null})),team2:d.team2Players.map(p=>({id:p?.id,tag:p?.tag,role:p?.role?.role??null}))};}catch{}}
+   pages.set(m.matchId,x);}}catch{report.failures.page_parse=(report.failures.page_parse??0)+1;}}}
+ report.breakingpoint.pagesFetched=pages.size;report.breakingpoint.officialRosters=[...pages.values()].filter(p=>p.officialRoster).length;
+ report.rosterChanges=[...pages.values()].map(C.rosterChanges).filter(Boolean).reduce((t,x)=>{for(const k in x)t[k]=(t[k]??0)+x[k];return t;},{});
  const bindings=[],gameStatus={};
  for(const [g,os] of games){const b=C.bindGame(os,cands.get(g).filter(m=>pages.has(m.matchId)),pages);gameStatus[b.status]=(gameStatus[b.status]??0)+1;
   if(b.status!=="bound")continue;const page=pages.get(b.match.matchId);
   for(const o of os){const h=b.hit.get(C.norm(o.player));if(!h){gameStatus.offerPlayerNotOnRoster=(gameStatus.offerPlayerNotOnRoster??0)+1;continue;}
-   const opp=h.side===page.match.team1Id?page.match.team2Id:page.match.team1Id;bindings.push({o,bp:{matchId:b.match.matchId,matchStartAt:b.match.datetime,playerId:h.playerId,teamId:h.side,opponentId:opp},page});}}
+   const opp=h.side===page.match.team1Id?page.match.team2Id:page.match.team1Id;bindings.push({o,bp:{matchId:b.match.matchId,matchStartAt:b.match.datetime,playerId:h.playerId,teamId:h.side,opponentId:opp,role:h.role??null,rosterSource:page.officialRoster?"official_match_roster":"recent_match_rows"},page});}}
  report.binding={games:games.size,...gameStatus,boundOffers:bindings.length};
  // History strictly before the clock: archived full COD match documents plus recent rows embedded in the candidate pages.
  const docs=historyDocs??(await require("./evaluate-esports-kill-models.cjs").codDocs(a)).docs;

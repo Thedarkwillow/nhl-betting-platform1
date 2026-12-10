@@ -55,18 +55,19 @@ async function officialNba(client,t){
  return null;
 }
 async function snapshot(a,{client=fetch,now=()=>Date.now(),label}){
- const t=now(),{date}=dayClock(t),out={};
+ const t=now(),{date}=dayClock(t),out={},files={};
+ const put=async(name,source,doc)=>{const key=PREFIX+"/"+date+"/"+label+"/"+name+".json",b=Buffer.from(JSON.stringify(doc)+"\n");files[source]={key,sha256:await immutable(a,key,b),observedAt:doc.observedAt};};
  try{const o=await officialNba(client,t);
   if(!o)out.NBAOfficial={status:"no_report_found"};
   else{const observedAt=new Date(now()).toISOString(),reportName=o.url.split("/").pop();
-   await immutable(a,PREFIX+"/"+date+"/"+label+"/injuries-NBA-official.json",Buffer.from(JSON.stringify({kind:"restricted_official_nba_injury_snapshot_v1",date,label,observedAt,report:reportName,sha256:o.sha256,source:"Official NBA injury report",rows:o.rows,notSubmitted:o.notSubmitted})+"\n"));
+   await put("injuries-NBA-official","NBAOfficial",{kind:"restricted_official_nba_injury_snapshot_v1",date,label,observedAt,report:reportName,sha256:o.sha256,source:"Official NBA injury report",rows:o.rows,notSubmitted:o.notSubmitted});
    out.NBAOfficial={status:"archived",report:reportName,rows:o.rows.length,notSubmitted:o.notSubmitted.length};}
  }catch(e){out.NBAOfficial={status:/^(official_pdf_contract|immutable_)/.test(e.message)?e.message:"unavailable"};}
  try{const rows=[];for(const d of [etDate(t),etDate(t+86400000)]){
    const r=await client("https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates="+d.replace(/-/g,""),{headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
    if(!r.ok)throw Error("http");rows.push(...parseGoalies(await r.json(),new Date(now()).toISOString()));}
   const observedAt=new Date(now()).toISOString();
-  await immutable(a,PREFIX+"/"+date+"/"+label+"/goalies-NHL.json",Buffer.from(JSON.stringify({kind:"restricted_goalie_snapshot_v1",date,label,observedAt,source:"ESPN scoreboard probables",rows})+"\n"));
+  await put("goalies-NHL","NHLGoalies",{kind:"restricted_goalie_snapshot_v1",date,label,observedAt,source:"ESPN scoreboard probables",rows});
   out.NHLGoalies={status:"archived",rows:rows.length,confirmed:rows.filter(x=>x.status==="confirmed").length};
  }catch(e){out.NHLGoalies={status:/^(goalie_contract|immutable_)/.test(e.message)?e.message:"unavailable"};}
  for(const [sport,path] of Object.entries(SPORTS)){
@@ -74,19 +75,15 @@ async function snapshot(a,{client=fetch,now=()=>Date.now(),label}){
    const r=await client("https://site.api.espn.com/apis/site/v2/sports/"+path+"/injuries",{headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
    if(!r.ok)throw Error("http");
    const observedAt=new Date(now()).toISOString(),rows=parseInjuries(await r.json(),observedAt);
-   const key=PREFIX+"/"+date+"/"+label+"/injuries-"+sport+".json";
-   await immutable(a,key,Buffer.from(JSON.stringify({kind:"restricted_injury_snapshot_v1",sport,date,label,observedAt,source:"ESPN injuries",rows})+"\n"));
+   await put("injuries-"+sport,sport,{kind:"restricted_injury_snapshot_v1",sport,date,label,observedAt,source:"ESPN injuries",rows});
    out[sport]={status:"archived",rows:rows.length};
   }catch(e){out[sport]={status:/^(injury_contract|immutable_)/.test(e.message)?e.message:"unavailable"};}
  }
+ if(Object.keys(files).length)for(let i=0;i<500;i++)if(await a.putIfAbsent(PREFIX+"/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({label,files})+"\n")))break;
  return out;
 }
 const LABELS=()=>["06","09",...Array.from({length:24},(_,h)=>"pregame-"+String(h).padStart(2,"0"))];
-async function latestGoalies(a,date,before){
- let best=null;for(const label of LABELS()){const b=await a.read(PREFIX+"/"+date+"/"+label+"/goalies-NHL.json",{missingOk:true});if(!b)continue;
-  const d=JSON.parse(b);if(dt(d.observedAt)<=before&&(!best||dt(d.observedAt)>dt(best.observedAt)))best=d;}
- return best;
-}
+async function latestGoalies(a,date,before){return (await latestSnapshots(a,date,before)).NHLGoalies??null;}
 function goalieCheck(row,name,snap,teamAliases,oppAliases){
  if(row.sport!=="NHL"||!snap)return {check:null,status:row.sport==="NHL"?"no_goalie_report":null};
  const own=snap.rows.filter(g=>teamAliases.includes(norm(g.team))&&Math.abs(dt(g.startAt)-dt(row.startAt))<=3*3600000);
@@ -96,14 +93,20 @@ function goalieCheck(row,name,snap,teamAliases,oppAliases){
  const opp=snap.rows.filter(g=>oppAliases.includes(norm(g.team))&&Math.abs(dt(g.startAt)-dt(row.startAt))<=3*3600000);
  return {check:opp.length===1&&opp[0].status==="confirmed"?true:null,status:opp.length===1?"opponent_goalie_"+opp[0].status:"no_goalie_report"};
 }
+// Newest verified snapshot per source observed at or before `before`, from the append-only index.
 async function latestSnapshots(a,date,before){
+ const best={};
+ for(let i=0;i<500;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;
+  for(const [src,f] of Object.entries(JSON.parse(b).files??{}))if(dt(f.observedAt)<=before&&(!best[src]||dt(f.observedAt)>dt(best[src].observedAt)))best[src]=f;}
  const by={};
- for(const label of LABELS()){const b=await a.read(PREFIX+"/"+date+"/"+label+"/injuries-NBA-official.json",{missingOk:true});if(b){const d=JSON.parse(b);if(dt(d.observedAt)<=before&&(!by.NBAOfficial||dt(d.observedAt)>dt(by.NBAOfficial.observedAt)))by.NBAOfficial=d;}}
- for(const label of LABELS())for(const sport of Object.keys(SPORTS)){
-  const b=await a.read(PREFIX+"/"+date+"/"+label+"/injuries-"+sport+".json",{missingOk:true});if(!b)continue;
-  const d=JSON.parse(b);if(dt(d.observedAt)<=before&&(!by[sport]||dt(d.observedAt)>dt(by[sport].observedAt)))by[sport]=d;
- }
+ for(const [src,f] of Object.entries(best)){const b=await a.read(f.key,{missingOk:true});if(b&&sha(b)===f.sha256)by[src]=JSON.parse(b);}
  return by;
+}
+// Context is "fresh" only when every source the sport needs was observed within 30 minutes of the decision.
+const NEEDS={NBA:["NBAOfficial","NBA"],NHL:["NHL","NHLGoalies"],NFL:["NFL"]};
+function freshness(snaps,sport,t){
+ const missing=(NEEDS[sport]??[]).filter(src=>!snaps[src]||t-dt(snaps[src].observedAt)>30*60000);
+ return {contextStatus:missing.length?"degraded":"fresh",staleOrMissing:missing};
 }
 function statusOf(snap,name,team,teamAliases){
  if(!snap)return {status:"no_report",known:false};
@@ -159,7 +162,7 @@ async function frozenRows(a,today,{days=7,diag={}}={}){
 async function decide(a,{now=()=>Date.now(),identities,graded=[],label}){
  const t=now(),{date}=dayClock(t),diag={},rows=(await frozenRows(a,date,{diag})).filter(r=>dt(r.startAt)>t+30*60000);
  if(!rows.length)return {status:"no_open_frozen_rows",date};
- const snaps=await latestSnapshots(a,date,t),gsnap=await latestGoalies(a,date,t),{weak,markets}=weakMarkets(graded,t),cache=new Map(),decisions=[],counts={rows:rows.length,goalieNotStarter:0,goalieConfirmed:0,held:0,availabilityRisk:0,availabilityUnknown:0,thinHistory:0,weakMarket:0};
+ const snaps=await latestSnapshots(a,date,t),gsnap=snaps.NHLGoalies??null,{weak,markets}=weakMarkets(graded,t),cache=new Map(),decisions=[],counts={rows:rows.length,goalieNotStarter:0,goalieConfirmed:0,held:0,availabilityRisk:0,availabilityUnknown:0,thinHistory:0,weakMarket:0};
  for(const r of rows){
   const ck=r.sport+"|"+r.asOf;if(!cache.has(ck))cache.set(ck,await identities(r.asOf,r.sport).catch(()=>[]));
   const ev=cache.get(ck).find(e=>String(e.eventId)===String(r.eventId)),p=ev?.roster?.find(x=>String(x.playerId)===String(r.playerId));
@@ -169,24 +172,30 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label}){
   const a1=assess(r,{injury,priorAppearances:r.priorAppearances,weak:weak.has(r.sport+"|"+r.market),goalie:p?goalieCheck(r,p.name,gsnap,aliases,oppAliases):{check:null,status:"identity_name_unavailable"}});
   if(a1.hold)counts.held++;if(a1.reasons.includes("availability_risk"))counts.availabilityRisk++;if(a1.reasons.includes("availability_unknown"))counts.availabilityUnknown++;
   if(a1.reasons.includes("thin_history"))counts.thinHistory++;if(a1.reasons.includes("weak_market"))counts.weakMarket++;if(a1.reasons.includes("goalie_not_reported_starter"))counts.goalieNotStarter++;if(/confirmed$/.test(a1.goalieStatus??""))counts.goalieConfirmed++;
-  decisions.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,injuryStatus:injury.status,injuryObservedAt:injury.observedAt??null,...a1});
+  decisions.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,injuryStatus:injury.status,injuryObservedAt:injury.observedAt??null,...freshness(snaps,r.sport,t),...a1});
  }
- const doc=Buffer.from(JSON.stringify({kind:"restricted_context_holds_v1",date,label,decidedAt:new Date(t).toISOString(),
-  evidence:{...Object.fromEntries(Object.entries(snaps).map(([s,d])=>[s,d.observedAt])),NHLGoalies:gsnap?.observedAt??null},weakMarkets:[...weak],marketEvidence:markets,decisions})+"\n");
+ // Recheck at completion: a decision is only recorded for games that have not started (15-minute margin).
+ const completedAt=now(),kept=decisions.filter(x=>dt(x.startAt)>completedAt+15*60000);counts.droppedStartedOrImminent=decisions.length-kept.length;
+ counts.degraded=kept.filter(x=>x.contextStatus==="degraded").length;
+ const doc=Buffer.from(JSON.stringify({kind:"restricted_context_holds_v1",date,label,startedAt:new Date(t).toISOString(),completedAt:new Date(completedAt).toISOString(),decidedAt:new Date(completedAt).toISOString(),
+  evidence:{...Object.fromEntries(Object.entries(snaps).map(([s,d])=>[s,d.observedAt])),NHLGoalies:gsnap?.observedAt??null},weakMarkets:[...weak],marketEvidence:markets,decisions:kept})+"\n");
  await immutable(a,HOLDS+"/"+date+"/"+label+"-"+sha(doc).slice(0,16)+".json",doc);
  // Append-only index so readers can find decision docs without a list API.
- for(let i=0;i<200;i++){if(await a.putIfAbsent(HOLDS+"/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({key:HOLDS+"/"+date+"/"+label+"-"+sha(doc).slice(0,16)+".json",digest:sha(doc),decidedAt:new Date(t).toISOString()})+"\n")))break;}
+ const readbackAt=new Date(now()).toISOString();
+ for(let i=0;i<500;i++){if(await a.putIfAbsent(HOLDS+"/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({key:HOLDS+"/"+date+"/"+label+"-"+sha(doc).slice(0,16)+".json",digest:sha(doc),decidedAt:new Date(completedAt).toISOString(),readbackAt})+"\n")))break;}
  const byFreezeDate={};for(const r of rows){const k=r.sport+"|"+String(r.asOf).slice(0,10);byFreezeDate[k]=(byFreezeDate[k]??0)+1;}
  return {status:"holds_frozen",date,label,...counts,weakMarkets:weak.size,byFreezeDate,frozenByDate:diag};
 }
 async function readHolds(a,date){
- const out=[];for(let i=0;i<200;i++){const b=await a.read(HOLDS+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b);const d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push(JSON.parse(d));}
+ const out=[];for(let i=0;i<500;i++){const b=await a.read(HOLDS+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b);const d=await a.read(x.key,{missingOk:true});
+  // Legacy entries (before readback stamps) use the decision clock; their games were rechecked by start time below.
+  if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),readbackAt:x.readbackAt??x.decidedAt});}
  return out;
 }
 async function main(){
  const a=archiveFrom(process.env),mode=process.argv[2]??"pregame",t=Date.now();
  if(protectedWindow(t)){console.log(JSON.stringify({status:"protected_window_skip"}));return;}
- const m=minutePT(t),label=mode==="precapture"?(m<348?"06":m<528&&m>=480?"09":null):"pregame-"+dayClock(t).hour;
+ const m=minutePT(t),label=mode==="precapture"?(m<348?"06":m<528&&m>=480?"09":null):"pg-"+dayClock(t).hour+String(m%60).padStart(2,"0");
  if(!label){console.log(JSON.stringify({status:"outside_precapture_slot"}));return;}
  const snap=await snapshot(a,{label});
  let decision={status:"skipped_precapture"};
@@ -198,5 +207,5 @@ async function main(){
  }
  console.log(JSON.stringify({snapshot:snap,decision}));
 }
-module.exports={statusFor,parseGoalies,goalieCheck,frozenRows,parseInjuries,statusOf,assess,weakMarkets,decide,snapshot,readHolds,latestSnapshots,RISK,protectedWindow};
+module.exports={freshness,NEEDS,statusFor,parseGoalies,goalieCheck,frozenRows,parseInjuries,statusOf,assess,weakMarkets,decide,snapshot,readHolds,latestSnapshots,RISK,protectedWindow};
 if(require.main===module)main().catch(e=>{console.error(JSON.stringify({status:"context_holds_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});

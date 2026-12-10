@@ -10,7 +10,7 @@
 const {createHash}=require("node:crypto");
 const {archiveFrom,immutable,rosterJoin}=require("./morning-board-identity-join.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
-const {frozenRows,latestSnapshots,statusFor,protectedWindow}=require("./context-holds.cjs");
+const {frozenRows,latestSnapshots,statusFor,protectedWindow,freshness,goalieCheck}=require("./context-holds.cjs");
 const PREFIX="morning/pregame-reforecast-v1",dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 const pH=p=>p&&(p.higher+p.lower)>0?p.higher/(p.higher+p.lower):null;
@@ -20,20 +20,34 @@ function implied(sides){
  return (1/h.payoutMultiplier)/((1/h.payoutMultiplier)+(1/l.payoutMultiplier));
 }
 // offers: identity-resolved current Underdog entries [{sport,eventId,playerId,market,line,lineType,sides}]
+// Market-implied and model probabilities are kept in separate fields; the pregame probability names its source.
 function reforecast(row,offers,injury){
  const same=offers.filter(o=>o.sport===row.sport&&String(o.eventId)===String(row.eventId)&&String(o.playerId)===String(row.playerId)&&o.market===row.market);
- const model=pH(row.probability);
- if(injury&&/out|doubtful|suspend|inactive|injured reserve/i.test(injury))return {action:"abstain",reason:"availability_out_or_doubtful",model,pregame:null};
+ const modelProbability=pH(row.probability);
  const exact=same.filter(o=>o.line===row.line).map(o=>implied(o.sides)).filter(x=>x!=null);
- if(exact.length)return {action:"reforecast",source:"underdog_variant_implied",model,pregame:exact.reduce((s,x)=>s+x,0)/exact.length,offers:exact.length};
- const bal=same.filter(o=>o.lineType==="balanced").map(o=>o.line);
- if(bal.length===1&&bal[0]!==row.line)return {action:"carry",source:"frozen_model",model,pregame:model,lineMove:bal[0]-row.line,lineMoveSignal:bal[0]>row.line?"higher":"lower"};
- return {action:"carry",source:"frozen_model",model,pregame:model,lineMove:bal.length===1?0:null};
+ const marketImpliedProbability=exact.length?exact.reduce((s,x)=>s+x,0)/exact.length:null;
+ const bal=same.filter(o=>o.lineType==="balanced").map(o=>o.line),balancedLine=bal.length===1?bal[0]:null;
+ const base={modelProbability,marketImpliedProbability,marketOffers:exact.length,balancedLine,
+  lineMove:balancedLine==null?null:balancedLine-row.line,lineMoveSignal:balancedLine!=null&&balancedLine!==row.line?(balancedLine>row.line?"higher":"lower"):null};
+ if(injury&&/out|doubtful|suspend|inactive|injured reserve/i.test(injury))return {...base,action:"abstain",reason:"availability_out_or_doubtful",pregameProbability:null,pregameProbabilitySource:null,independentModel:null};
+ if(marketImpliedProbability!=null)return {...base,action:"reforecast",pregameProbability:marketImpliedProbability,pregameProbabilitySource:"underdog_multiplier_implied",independentModel:false};
+ return {...base,action:"carry",pregameProbability:modelProbability,pregameProbabilitySource:"frozen_independent_model",independentModel:true};
+}
+// Re-forecast only when context meaningfully changed since this offer's last pregame record.
+function changed(prev,cur){
+ if(!prev)return "first_pregame_record";
+ if(prev.availabilityStatus!==cur.availabilityStatus)return "availability_changed";
+ if(prev.goalieStatus!==cur.goalieStatus)return "goalie_changed";
+ if(prev.action!==cur.action)return "action_changed";
+ if(prev.balancedLine!==cur.balancedLine)return "line_moved";
+ if((prev.marketImpliedProbability==null)!==(cur.marketImpliedProbability==null)||Math.abs((prev.marketImpliedProbability??0)-(cur.marketImpliedProbability??0))>=0.02)return "market_price_changed";
+ if(prev.contextStatus!==cur.contextStatus)return "freshness_changed";
+ return null;
 }
 async function run(a,{now=()=>Date.now(),identities,readSource=require("./underdog-native-morning.cjs").readSource}={}){
- const t=now(),{date,hour}=dayClock(t);
- if(protectedWindow(t))return {status:"protected_window_skip"};
- const open=(await frozenRows(a,date)).filter(r=>dt(r.startAt)>t+30*60000&&dt(r.startAt)<=t+3*3600000);
+ const startedAt=now(),{date,hour}=dayClock(startedAt);
+ if(protectedWindow(startedAt))return {status:"protected_window_skip"};
+ const open=(await frozenRows(a,date)).filter(r=>dt(r.startAt)>startedAt+30*60000&&dt(r.startAt)<=startedAt+3*3600000);
  if(!open.length)return {status:"no_rows_starting_within_3h",date};
  const src=await readSource(),offers=[];
  for(const sport of ["NBA","NHL","NFL"]){
@@ -43,25 +57,36 @@ async function run(a,{now=()=>Date.now(),identities,readSource=require("./underd
   const {resolved}=rosterJoin(sport,entries,events,src.at),byOffer=new Map(entries.map(e=>[e.offerId,e]));
   for(const m of resolved){const e=byOffer.get(m.offerId);offers.push({sport,eventId:m.eventId,playerId:m.playerId,market:e.scope.market,line:e.native.threshold,lineType:e.native.lineType,sides:e.native.sides});}
  }
- const snaps=await latestSnapshots(a,date,t),cache=new Map(),rows=[],counts={open:open.length,underdogOffersResolved:offers.length,reforecast:0,abstain:0,carry:0,lineMoved:0};
+ const prior=new Map();for(const d of await readReforecasts(a,date))for(const x of d.rows)prior.set(JSON.stringify([x.platform,x.offerId,x.asOf]),x);
+ const snaps=await latestSnapshots(a,date,startedAt),cache=new Map(),rows=[];
+ const counts={open:open.length,underdogOffersResolved:offers.length,unchanged:0,reforecast:0,abstain:0,carry:0,lineMoved:0,degraded:0,droppedStartedOrImminent:0};
  for(const r of open){
   const ck=r.sport+"|"+r.asOf;if(!cache.has(ck))cache.set(ck,await identities(r.asOf,r.sport).catch(()=>[]));
   const ev=cache.get(ck).find(e=>String(e.eventId)===String(r.eventId)),p=ev?.roster?.find(x=>String(x.playerId)===String(r.playerId));
-  const team=ev?.teams?.find(x=>x.code===r.team),aliases=team?[team.code,...(team.aliases??[])].map(norm):[];
-  const inj=p?statusFor(snaps,r.sport,p.name,r.team,aliases):null;
-  const f=reforecast(r,offers,inj?.known?inj.status:null);counts[f.action]++;if(f.lineMove)counts.lineMoved++;
-  rows.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,line:r.line,...f});
+  const al=c=>{const t=ev?.teams?.find(x=>x.code===c);return t?[t.code,...(t.aliases??[])].map(norm):[];};
+  const inj=p?statusFor(snaps,r.sport,p.name,r.team,al(r.team)):null;
+  const goalie=p&&r.sport==="NHL"?goalieCheck(r,p.name,snaps.NHLGoalies??null,al(r.team),al(r.opponent)).status:null;
+  const f={...reforecast(r,offers,inj?.known?inj.status:null),availabilityStatus:inj?.status??"identity_name_unavailable",goalieStatus:goalie,...freshness(snaps,r.sport,startedAt)};
+  const why=changed(prior.get(JSON.stringify([r.platform,r.offerId,r.asOf])),f);
+  if(!why){counts.unchanged++;continue;}
+  counts[f.action]++;if(f.lineMoveSignal)counts.lineMoved++;if(f.contextStatus==="degraded")counts.degraded++;
+  rows.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,line:r.line,changeReason:why,...f});
  }
- const decidedAt=new Date(t).toISOString(),doc=Buffer.from(JSON.stringify({kind:"restricted_pregame_reforecast_v1",date,decidedAt,underdogObservedAt:src.at,underdogDigest:src.sourceDigest,rows})+"\n");
+ const completedAt=now(),final=rows.filter(x=>dt(x.startAt)>completedAt+15*60000);counts.droppedStartedOrImminent=rows.length-final.length;
+ if(!final.length)return {status:"no_changed_context",date,...counts};
+ const doc=Buffer.from(JSON.stringify({kind:"restricted_pregame_reforecast_v2",date,startedAt:new Date(startedAt).toISOString(),completedAt:new Date(completedAt).toISOString(),
+  decidedAt:new Date(completedAt).toISOString(),underdogObservedAt:src.at,underdogDigest:src.sourceDigest,
+  contextObservedAt:Object.fromEntries(Object.entries(snaps).map(([k,d])=>[k,d.observedAt])),rows:final})+"\n");
  const key=PREFIX+"/"+date+"/pregame-"+hour+"-"+sha(doc).slice(0,16)+".json";await immutable(a,key,doc);
- for(let i=0;i<200;i++)if(await a.putIfAbsent(PREFIX+"/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({key,digest:sha(doc),decidedAt})+"\n")))break;
- return {status:"pregame_reforecast_frozen",date,...counts};
+ const readbackAt=new Date(now()).toISOString();
+ for(let i=0;i<500;i++)if(await a.putIfAbsent(PREFIX+"/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({key,digest:sha(doc),decidedAt:new Date(completedAt).toISOString(),readbackAt})+"\n")))break;
+ return {status:"pregame_reforecast_frozen",date,...counts,frozenRows:final.length,readbackAt};
 }
 async function readReforecasts(a,date){
- const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push(JSON.parse(d));}
+ const out=[];for(let i=0;i<500;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),readbackAt:x.readbackAt??x.decidedAt});}
  return out;
 }
-module.exports={reforecast,implied,run,readReforecasts};
+module.exports={reforecast,changed,implied,run,readReforecasts};
 if(require.main===module)(async()=>{
  const a=archiveFrom(process.env),{build}=require("./build-current-prop-identity-context.cjs"),{ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
  const identities=async(at,sport)=>(await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>build(ROOT,at,{sport}).events})).events;

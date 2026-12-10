@@ -1,11 +1,11 @@
 name: Pregame context holds
-# Hourly 10:50-18:50 PT: free ESPN injury snapshot, then immutable completeness/HOLD decisions for open frozen
+# Every 15 minutes 10:05-18:50 PT (runs inside protected windows exit immediately): free ESPN injury snapshot, then immutable completeness/HOLD decisions for open frozen
 # Standard forecasts, then pregame re-forecasts from the current Underdog board for games starting within 3 hours. Never inside the protected capture windows. Research only.
 on:
   workflow_dispatch: {}
   schedule:
-    - cron: '50 18-23 * * *'
-    - cron: '50 0-2 * * *'
+    - cron: '5,20,35,50 18-23 * * *'
+    - cron: '5,20,35,50 0-2 * * *'
 permissions:
   contents: read
 concurrency:
@@ -30,8 +30,7 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: node scripts/context-holds.cjs pregame
-      - name: Pregame re-forecast (Underdog prices; frozen before start)
-        if: always()
+      - name: Pregame re-forecast (Underdog prices; frozen before start; only after verified context collection)
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}

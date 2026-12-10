@@ -41,7 +41,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  const t0=worker?dt(process.env.SNAPSHOT_AT):now();if(protectedWindow(t0))return {status:"protected_window_skip"};
  const workers=!worker&&parallel?[["v1","v3"],["v2","v4"]].map(ms=>spawnWorker(ms,t0)):[];
  // Stage timings (seconds, counts only) so a slow run shows where the time goes.
- const stages={},mark=(k,s=Date.now())=>{stages[k]=Math.round((Date.now()-(mark.last??s))/1000);mark.last=Date.now();console.error(JSON.stringify({stage:k,seconds:stages[k],...(process.env.SNAPSHOT_WORKER_MODELS?{worker:process.env.SNAPSHOT_WORKER_MODELS}:{})}));};mark.last=Date.now();
+ const stages={},mark=(k,s=Date.now())=>{stages[k]=Math.round((Date.now()-(mark.last??s))/1000);mark.last=Date.now();const rssMb=Math.round(process.resourceUsage().maxRSS/1024);stages.peakRssMb=Math.max(stages.peakRssMb??0,rssMb);console.error(JSON.stringify({stage:k,seconds:stages[k],peakRssMb:rssMb,...(process.env.SNAPSHOT_WORKER_MODELS?{worker:process.env.SNAPSHOT_WORKER_MODELS}:{})}));};mark.last=Date.now();
  if(require("./evaluate-challenger-v4.cjs").revision(root)!==REVISIONS.v4)throw Error("v4_revision_changed");
  const {date,hour}=dayClock(t0),at=new Date(t0).toISOString();
  const open=(await todaysRows(a,date)).filter(r=>dt(r.startAt)>t0+45*60000);
@@ -56,13 +56,14 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  const status={},score=name=>{try{X.scoreModel(name,rows,std,finals,idx,cut,ctx);status[name]=rows.some(r=>Number.isFinite(r.c[X.KEYS[name]]))?"scored":"no_predictions";}catch(e){status[name]="failed:"+String(e?.name??"error");}mark("score_"+name);};
  const keys=rows.map(r=>JSON.stringify([r.g.platform,r.g.offerId,r.g.asOf,r.g.market,r.g.line,r.g.playerId]));
  if(worker){for(const m of worker)score(m);
-  fs.writeFileSync(process.env.SNAPSHOT_WORKER_OUT,JSON.stringify({keys,status,values:Object.fromEntries(worker.map(m=>[m,rows.map(r=>r.c[X.KEYS[m]]??null)]))}));
+  fs.writeFileSync(process.env.SNAPSHOT_WORKER_OUT,JSON.stringify({keys,status,peakRssMb:stages.peakRssMb,values:Object.fromEntries(worker.map(m=>[m,rows.map(r=>r.c[X.KEYS[m]]??null)]))}));
   return {status:"worker_done",models:worker};}
  score("v1");score("v2");
  let parallelUsed=false;
  if(workers.length){const got=await Promise.all(workers);
   const same=(x,y)=>x.length===y.length&&x.every((v,i)=>Object.is(v,y[i]));
   const own=m=>rows.map(r=>r.c[X.KEYS[m]]??null);
+  stages.workerPeakRssMb=got.map(w=>w?.peakRssMb??null);
   const ok=got.every((w,i)=>w&&same(w.keys,keys)&&same(w.values[["v1","v2"][i]],own(["v1","v2"][i])));
   if(ok){for(const [i,m] of [[0,"v3"],[1,"v4"]]){const v=got[i].values[m];rows.forEach((r,j)=>{if(v[j]!==null)r.c[X.KEYS[m]]=v[j];});status[m]=got[i].status[m];}
    parallelUsed=true;mark("score_v3_v4_parallel");}

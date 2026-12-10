@@ -21,7 +21,7 @@ async function scoreboard(sport,now,client){
  for(let k=0;k<days;k++){requests++;let j=null;
   try{const r=await client("https://site.api.espn.com/apis/site/v2/sports/"+LEAGUE[sport]+"/scoreboard?dates="+et(dt(now)+k*86400000),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(20000)});if(r.status===200)j=JSON.parse(await r.text());}catch{}
   if(!j){out.unavailable=true;continue;}
-  for(const e of j.events??[]){const c=e.competitions?.[0];if(c?.status?.type?.state!=="pre")continue;const s=dt(e.date);if(!(s>dt(now)&&s<=dt(now)+HORIZON_H[sport]*3600000))continue;
+  for(const e of j.events??[]){const c=e.competitions?.[0];if(c?.status?.type?.state!=="pre")continue;const s=dt(e.date);if(!(s>dt(now)+90*60000&&s<=dt(now)+HORIZON_H[sport]*3600000))continue;
    const teams=(c.competitors??[]).map(x=>canonicalTeam(sport,x.team?.abbreviation)).filter(Boolean);if(teams.length===2)out.push({startAt:e.date,teams});}}
  return {games:out,requests,unavailable:!!out.unavailable};
 }
@@ -44,7 +44,8 @@ function boardReplay(sport,doc,events,now){
  const res=rows.length?M.prepareIdentities({identityEvents:events.filter(e=>e.sport===sport),offers:rows},now):[];
  const by={};for(const x of res){const s=x.offer?.playerId?"matched":x.status??"unmatched";by[s]=(by[s]??0)+1;}
  const codes=new Set();for(const o of rows)for(const c of [o.team,o.opponent])if(c&&!canonicalTeam(sport,c))codes.add(String(c));
- return {upcomingRows:rows.length,matched:by.matched??0,matchRate:rows.length?(by.matched??0)/rows.length:null,byStatus:by,unresolvedTeamCodes:codes.size};
+ // Team codes are public league abbreviations (no player data), listed so a missing alias can be added.
+ return {upcomingRows:rows.length,matched:by.matched??0,matchRate:rows.length?(by.matched??0)/rows.length:null,byStatus:by,unresolvedTeamCodes:codes.size,unresolvedCodes:[...codes].sort().slice(0,10)};
 }
 function verdict(sport,s,b){
  const reasons=[];if(s&&s.missing>THRESH.missingScheduled)reasons.push("scheduled_games_without_identity");

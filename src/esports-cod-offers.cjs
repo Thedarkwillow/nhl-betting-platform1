@@ -68,15 +68,20 @@ function historyMatches(docs,pageRows,beforeMs){
  return [...full,...partial].sort((a,b)=>a.t-b.t||a.matchId-b.matchId);
 }
 // Modes of the listed maps: the match's own picks when they cover every listed map; otherwise the opening modes shared by
-// every one of the (at least five) most recent completed matches within 60 days before the clock.
-function modesFor(maps,picks,matches,beforeMs){
+// every one of the (at least five) most recent completed matches within 60 days before the clock; see below for the stale fallback.
+function modesFor(maps,picks,matches,beforeMs,{allowStale=true}={}){
  const byNum=new Map((picks??[]).map(p=>[p.mapNumber,String(p.modeId)]));
  if(maps.every(n=>byNum.has(n)))return {status:"ok",source:"match_picks",modes:maps.map(n=>byNum.get(n))};
- const recent=matches.filter(m=>!m.partial&&m.t<beforeMs&&m.t>=beforeMs-60*DAY&&maps.every(n=>m.games.some(g=>g.gameNum===n))).slice(-10);
- if(recent.length<5)return {status:"mode_sequence_unverified",recentMatches:recent.length};
- const seq=recent.map(m=>maps.map(n=>m.games.find(g=>g.gameNum===n).mode).join(","));
- if(new Set(seq).size!==1)return {status:"mode_sequence_varies",recentMatches:recent.length};
- return {status:"ok",source:"recent_matches",modes:seq[0].split(","),recentMatches:recent.length};
+ const eligible=matches.filter(m=>!m.partial&&m.t<beforeMs&&maps.every(n=>m.games.some(g=>g.gameNum===n)));
+ const unanimous=list=>{const seq=list.map(m=>maps.map(n=>m.games.find(g=>g.gameNum===n).mode).join(","));return new Set(seq).size===1?seq[0].split(","):null;};
+ const recent=eligible.filter(m=>m.t>=beforeMs-60*DAY).slice(-10);
+ if(recent.length>=5){const s=unanimous(recent);return s?{status:"ok",source:"recent_matches",modes:s,recentMatches:recent.length}:{status:"mode_sequence_varies",recentMatches:recent.length};}
+ // No recent competition (for example a season opener): the opening modes of the latest ten completed matches, if unanimous,
+ // labelled stale. Grading checks the modes actually played and scores mismatches separately.
+ const last=eligible.slice(-10);
+ if(!allowStale||last.length<5)return {status:"mode_sequence_unverified",recentMatches:recent.length};
+ const s=unanimous(last);if(!s)return {status:"mode_sequence_varies",recentMatches:recent.length};
+ return {status:"ok",source:"latest_completed_sequence_stale",modes:s,recentMatches:recent.length,lastMatchAt:new Date(last[last.length-1].t).toISOString()};
 }
 // Probabilities for a negative-binomial total against a line (a push only on an integer line).
 function sides(mu,alpha,line){
@@ -119,7 +124,9 @@ function settle(row,g,{now}){
   if(!p)return {status:"void",reason:"player_not_on_every_listed_map"};
   if(p.teamId!==row.bp.teamId)return {status:"pending",reason:"player_team_changed"};
   total+=p.kills;}
- return {status:"graded",actual:total,outcome:total>row.line?"higher":total<row.line?"lower":"push"};
+ const played=row.maps.map(n=>String(g.games.find(x=>x.gameNum===n).modeId));
+ const modeMatch=Array.isArray(row.modes)?row.modes.every((m,i)=>m===played[i]):null;
+ return {status:"graded",actual:total,outcome:total>row.line?"higher":total<row.line?"lower":"push",modesPlayed:played,modeMatch};
 }
 // Aggregate scores on graded non-push rows, by group (for example tier), for every predictor that produced a probability.
 const PREDICTORS=["model","recentAverage","leagueAverage","historicalFrequency"];

@@ -9,8 +9,9 @@ on:
       mode: {description: 'grade, freeze or dry (freeze/dry use the latest capture unless key is set)', required: false, default: 'grade'}
       key: {description: 'Partner COD capture key (optional)', required: false, default: 'latest'}
   schedule:
-    # Every 3 hours at :47 UTC; the protected 05:50-07:40 and 08:50-10:40 Pacific windows are skipped below.
-    - cron: '47 */3 * * *'
+    # Hourly at :47 UTC: freeze the latest capture (picks published close to the start are used when they appear), then
+    # grade. The protected 05:50-07:40 and 08:50-10:40 Pacific windows are skipped below.
+    - cron: '47 * * * *'
 permissions:
   contents: read
 concurrency:
@@ -56,7 +57,8 @@ jobs:
           KEY: ${{ inputs.key }}
         run: |
           if [ "$EVENT" = pull_request ]; then node scripts/esports-cod-offers.cjs freeze latest --dry; exit 0; fi
-          if [ "$EVENT" = schedule ] || [ -z "$MODE" ] || [ "$MODE" = grade ]; then node scripts/esports-cod-offers.cjs grade; exit 0; fi
+          if [ "$EVENT" = schedule ]; then node scripts/esports-cod-offers.cjs freeze latest || echo 'freeze failed'; node scripts/esports-cod-offers.cjs grade; exit 0; fi
+          if [ -z "$MODE" ] || [ "$MODE" = grade ]; then node scripts/esports-cod-offers.cjs grade; exit 0; fi
           if [ "$MODE" = dry ]; then node scripts/esports-cod-offers.cjs freeze "${KEY:-latest}" --dry; exit 0; fi
           if [ "$MODE" = freeze ]; then node scripts/esports-cod-offers.cjs freeze "${KEY:-latest}"; exit 0; fi
           echo "unknown mode"; exit 1

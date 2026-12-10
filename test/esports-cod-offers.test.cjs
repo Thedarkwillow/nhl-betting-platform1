@@ -53,7 +53,8 @@ test("modes come from picks, else from a unanimous recent sequence; otherwise ab
  const docs=league(30),ms=C.historyMatches(docs,[],Date.parse("2026-12-01T00:00:00Z")),clock=Date.parse(docs[29].match.datetime)+3600000;
  assert.deepEqual(C.modesFor([1,2,3],[{mapNumber:1,modeId:4},{mapNumber:2,modeId:5},{mapNumber:3,modeId:6}],ms,clock).modes,["4","5","6"]);
  assert.deepEqual(C.modesFor([1,2,3],[],ms,clock),{status:"ok",source:"recent_matches",modes:["1","2","3"],recentMatches:10});
- assert.equal(C.modesFor([1,2,3],[],ms,clock+90*86400000).status,"mode_sequence_unverified");
+ assert.equal(C.modesFor([1,2,3],[],ms,clock+90*86400000,{allowStale:false}).status,"mode_sequence_unverified");
+ const stale=C.modesFor([1,2,3],[],ms,clock+90*86400000);assert.equal(stale.source,"latest_completed_sequence_stale");assert.deepEqual(stale.modes,["1","2","3"]);
  const mixed=ms.map((m,i)=>i===ms.length-1?{...m,games:m.games.map(g=>g.gameNum===3?{...g,mode:"9"}:g)}:m);
  assert.equal(C.modesFor([1,2,3],[],mixed,clock).status,"mode_sequence_varies");
 });
@@ -73,7 +74,9 @@ test("settlement uses only the listed maps of the bound match and voids absent p
  const g={match:{matchId:7,winnerId:1},games:[1,2,3,4].map(n=>({gameNum:n,playerStatsStatus:"populated"})),
   players:[1,2,3,4].map(n=>({gameNum:n,playerId:10,teamId:1,kills:[20,8,15,30][n-1]}))};
  const now=Date.parse("2026-12-13T00:00:00Z");
- assert.deepEqual(C.settle(row,g,{now}),{status:"graded",actual:43,outcome:"higher"});
+ assert.deepEqual(C.settle(row,g,{now}),{status:"graded",actual:43,outcome:"higher",modesPlayed:["undefined","undefined","undefined"],modeMatch:null});
+ const m=C.settle({...row,modes:["1","2","3"]},{...g,games:g.games.map(x=>({...x,modeId:x.gameNum}))},{now});assert.equal(m.modeMatch,true);
+ assert.equal(C.settle({...row,modes:["1","2","9"]},{...g,games:g.games.map(x=>({...x,modeId:x.gameNum}))},{now}).modeMatch,false);
  assert.equal(C.settle({...row,line:43},g,{now}).outcome,"push");
  assert.equal(C.settle(row,{...g,players:g.players.filter(p=>p.gameNum!==2)},{now}).reason,"player_not_on_every_listed_map");
  assert.equal(C.settle(row,{...g,games:g.games.filter(x=>x.gameNum!==3)},{now}).reason,"listed_map_not_played");

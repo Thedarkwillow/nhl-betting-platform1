@@ -105,7 +105,7 @@ async function grade(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),
     if(dt(row.startAt)>T){res={offerKey:row.offerKey,status:"pending",reason:"not_started"};}
     else{const g=out.stopped?null:await match(row.bp.matchId);res={offerKey:row.offerKey,...C.settle(row,g,{now:T}),source:"breakingpoint_match_games",resolvedAt:out.at};}}
    results.push(res);
-   if(res.status==="graded"){out.graded[res.outcome]++;scored.push({group:(prospective?"prospective":"retrospective")+":"+(row.tier??"unknown"),result:res,forecast:row.forecast});}
+   if(res.status==="graded"){out.graded[res.outcome]++;scored.push({group:(prospective?"prospective":"retrospective")+":"+(row.tier??"unknown")+(res.modeMatch===false?":mode_mismatch":row.modeSource==="latest_completed_sequence_stale"?":stale_modes_confirmed":""),result:res,forecast:row.forecast});}
    else if(res.status==="void")out.void[res.reason]=(out.void[res.reason]??0)+1;else if(res.status==="pending")out.pending[res.reason]=(out.pending[res.reason]??0)+1;}
   if(!done&&results.every(r=>["graded","void","duplicate_excluded"].includes(r.status))){await immutable(a,gkey,Buffer.from(JSON.stringify({kind:"restricted_esports_grade_v1",sport:"COD",forecastKey:ix.key,gradedAt:out.at,results})+"\n"));out.written++;}
  }

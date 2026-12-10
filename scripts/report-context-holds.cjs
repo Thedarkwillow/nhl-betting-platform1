@@ -25,11 +25,27 @@ function evaluate(graded,docs){
  return out;
 }
 if(require.main===module)(async()=>{const file=process.argv[2];if(file!=="data/context-holds-research.json")throw Error("invalid_output");
- const a=archiveFrom(process.env),{rows,t}=await load(a,{lookbackDays:21}),docs=[];
- for(let i=0;i<=21;i++)docs.push(...await readHolds(a,dayClock(t-i*86400000).date));
+ const a=archiveFrom(process.env),{rows,t}=await load(a,{lookbackDays:21}),docs=[],rdocs=[];
+ for(let i=0;i<=21;i++){const d=dayClock(t-i*86400000).date;docs.push(...await readHolds(a,d));rdocs.push(...await require("./pregame-reforecast.cjs").readReforecasts(a,d));}
  const r={kind:"public_context_holds_research_v1",generatedAt:new Date(t).toISOString(),researchOnly:true,modelApproved:false,decisionDocs:docs.length,
-  rule:"HOLD when the player has an availability-risk status (ESPN: out, doubtful, questionable, day-to-day, game-time), fewer than 10 prior appearances, or the market's graded Brier >= 0.27 with hit rate < 47% over >= 60 earlier rows",...evaluate(rows,docs)};
+  rule:"HOLD when the player has an availability-risk status (ESPN: out, doubtful, questionable, day-to-day, game-time), fewer than 10 prior appearances, or the market's graded Brier >= 0.27 with hit rate < 47% over >= 60 earlier rows",...evaluate(rows,docs),pregameReforecast:evaluateReforecast(rows,rdocs)};
  if(/"(playerId|eventId|offerId|player|team)"/.test(JSON.stringify(r)))throw Error("context_holds_contract");
  fs.writeFileSync(file,JSON.stringify(r)+"\n");console.log(JSON.stringify(r));
 })().catch(e=>{console.error(JSON.stringify({status:"context_holds_report_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={evaluate,stats};
+function evaluateReforecast(graded,docs){
+ const by=new Map();for(const d of docs)for(const x of d.rows){const k=JSON.stringify([x.platform,x.offerId,x.asOf]),a=by.get(k)??by.set(k,[]).get(k);a.push({...x,decidedAt:d.decidedAt});}
+ const rf=[],mv=[],ab=[];let covered=0;
+ for(const r of graded){if(r.tier!=="standard")continue;
+  const ds=(by.get(JSON.stringify([r.platform,r.offerId,r.asOf]))??[]).filter(x=>dt(x.decidedAt)<dt(r.startAt)-30*60000).sort((a,b)=>dt(a.decidedAt)-dt(b.decidedAt));
+  if(!ds.length)continue;covered++;const d=ds.at(-1);
+  if(d.action==="abstain"){ab.push(r.outcome);continue;}
+  if(!["higher","lower"].includes(r.outcome))continue;const y=r.outcome==="higher"?1:0;
+  if(d.action==="reforecast")rf.push({y,model:d.model,pregame:d.pregame});
+  if(d.lineMoveSignal)mv.push({y,dir:d.lineMoveSignal});}
+ const m=(xs,f)=>{let n=0,b=0,h=0;for(const x of xs){const p=f(x);n++;b+=(p-x.y)**2;if(p!==0.5&&(p>0.5)===(x.y===1))h++;}return n?{n,brier:Math.round(b/n*1e4)/1e4,sideHitRate:Math.round(h/n*1e4)/1e4}:null;};
+ const mh=mv.filter(x=>(x.dir==="higher")===(x.y===1)).length;
+ return {covered,reforecastRows:rf.length,frozenModel:m(rf,x=>x.model),pregameReforecast:m(rf,x=>x.pregame),
+  lineMoveSignal:{n:mv.length,hits:mh,hitRate:mv.length?Math.round(mh/mv.length*1e4)/1e4:null,ci95:wilson(mh,mv.length)},
+  abstained:{n:ab.length,outcomes:ab.reduce((o,k)=>(o[k]=(o[k]??0)+1,o),{})}};
+}
+module.exports={evaluate,evaluateReforecast,stats};

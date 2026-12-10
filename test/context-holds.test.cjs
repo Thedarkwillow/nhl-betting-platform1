@@ -29,3 +29,22 @@ test("evaluation uses only decisions made 30+ minutes before start",()=>{
   {decidedAt:"2026-12-10T23:50:00Z",decisions:[{platform:"PrizePicks",offerId:"o",asOf:r.asOf,hold:true,reasons:["availability_risk"]}]}];
  const e=R.evaluate([r],docs);a.equal(e.firstAfterFreeze.kept.n,1);a.equal(e.lastBeforeStart.kept.n,1);a.equal(e.lastBeforeStart.held.n,0);
 });
+test("ESPN goalie probables and checks",()=>{
+ const rows=C.parseGoalies({events:[{date:"2026-12-11T00:00:00Z",status:{type:{state:"pre"}},competitions:[{competitors:[{team:{abbreviation:"BOS"},probables:[{athlete:{fullName:"Jeremy Swayman"},status:{name:"Confirmed"}}]},{team:{abbreviation:"TOR"},probables:[{athlete:{fullName:"Joseph Woll"},status:{name:"Probable"}}]}]}]}]},"x");
+ a.equal(rows.length,2);a.equal(rows[0].status,"confirmed");a.equal(rows[1].status,"expected");
+ const snap={rows},base={sport:"NHL",startAt:"2026-12-11T00:00:00Z"};
+ a.equal(C.goalieCheck({...base,market:"saves"},"Linus Ullmark",snap,["bos"],["tor"]).check,false);
+ a.equal(C.goalieCheck({...base,market:"saves"},"Jeremy Swayman",snap,["bos"],["tor"]).check,true);
+ a.equal(C.goalieCheck({...base,market:"sog"},"Skater",snap,["bos"],["tor"]).check,null);
+ a.equal(C.goalieCheck({...base,market:"sog"},"Skater",snap,["tor"],["bos"]).check,true);
+ a.equal(C.assess({sport:"NHL"},{injury:{status:"not_listed",known:true},priorAppearances:20,weak:false,goalie:{check:false,status:"x"}}).hold,true);
+});
+test("pregame re-forecast uses exact-line Underdog price, carries model otherwise, abstains when out",()=>{
+ const P=require("../scripts/pregame-reforecast.cjs");
+ const row={sport:"NHL",eventId:"e",playerId:"p",market:"sog",line:2.5,probability:{higher:0.5,lower:0.5}};
+ const v={sport:"NHL",eventId:"e",playerId:"p",market:"sog",line:2.5,lineType:"discounted",sides:[{side:"higher",payoutMultiplier:0.8},{side:"lower",payoutMultiplier:1.2}]};
+ a.ok(Math.abs(P.reforecast(row,[v],null).pregame-0.6)<1e-9);
+ const b={...v,line:3.5,lineType:"balanced",sides:[{side:"higher",payoutMultiplier:1},{side:"lower",payoutMultiplier:1}]};
+ const c=P.reforecast(row,[b],null);a.equal(c.action,"carry");a.equal(c.lineMoveSignal,"higher");a.equal(c.pregame,0.5);
+ a.equal(P.reforecast(row,[v],"Out").action,"abstain");a.equal(P.reforecast(row,[v],"Questionable").action,"reforecast");
+});

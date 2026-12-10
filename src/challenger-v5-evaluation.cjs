@@ -34,11 +34,11 @@ function infoFor(g,injuryFor,decisions){const d0=decisions?.(g),ids=d0?.availabi
 function layerInputs(g,ix,finals,info,missRates,p4){
  if(info.selfOut)return {selfOut:true};
  const base={playerId:g.playerId,team:g.team,market:g.market,line:g.line,before:g.startAt};let q=null;
- if(info.teammatesOut.length)q=L.redistribution(ix,{...base,outIds:info.teammatesOut})?.p??null;
+ const wi={},wo={};if(info.teammatesOut.length)q=L.redistribution(ix,{...base,outIds:info.teammatesOut},wi)?.p??null;
  for(const x of info.teammatesQuestionable){const mr=missRates[String(x.status).toLowerCase()]?.missRate;
   const sits=L.redistribution(ix,{...base,outIds:[...info.teammatesOut,x.id]})?.p,plays=q??p4;const m=L.questionableMixture(plays,sits,mr);if(finite(m))q=m;}
- const o=info.opponentOut.length?L.opponentEffect(ix,finals,{...base,opponent:g.opponent,outIds:info.opponentOut}):null;
- return {selfOut:false,injury:finite(q)?q:null,opponent:o?o.p:null};}
+ const o=info.opponentOut.length?L.opponentEffect(ix,finals,{...base,opponent:g.opponent,outIds:info.opponentOut},wo):null;
+ return {selfOut:false,injury:finite(q)?q:null,opponent:o?o.p:null,injuryReason:info.teammatesOut.length&&!finite(q)?wi.reason??"unknown":null,opponentReason:info.opponentOut.length&&!o?wo.reason??"unknown":null};}
 // V5 = V4 blended with each layer by its fitted weight (0 until validated on earlier slates); null = abstain.
 function combineV5(p4,c,w,abstain){if(!finite(p4)||abstain)return null;let p=p4;
  for(const [k,m] of [["injuryRedistribution","injury"],["opponentAbsence","opponent"],["underdogImplied","underdog"],["sportsbookConsensus","sportsbook"]]){const wk=w?.[k]?.w;if(wk&&finite(c[m]))p=(1-wk)*p+wk*c[m];}
@@ -72,6 +72,8 @@ function evaluateV5(grades,finals,{generatedAt,holdoutShare=0.4,nba=null,nfl=nul
    if(lay.selfOut){r.selfOut=true;injStats.selfOut++;continue;}
    if(info.teammatesOut.length){injStats.teammateOut++;if(info.teammatesOut.length>1)injStats.joint++;}
    injStats.questionable+=info.teammatesQuestionable.length;if(info.opponentOut.length)injStats.opponentOut++;
+   if(lay.injuryReason){const u=injStats.injuryUnavailable??={};u[lay.injuryReason]=(u[lay.injuryReason]??0)+1;}
+   if(lay.opponentReason){const u=injStats.opponentUnavailable??={};u[lay.opponentReason]=(u[lay.opponentReason]??0)+1;}
    if(finite(lay.injury))r.c[MODELS.injury]=lay.injury;if(finite(lay.opponent))r.c[MODELS.opponent]=lay.opponent;}}
  // NHL/NFL (and any sport) from our own archived pregame decisions (Dec 9 onward): flagged teammate absences.
  if(decisions)for(const r of holdout){if(finite(r.c[MODELS.injury]))continue;const ti=decisions(r.g)?.teammateImpact;

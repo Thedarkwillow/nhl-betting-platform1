@@ -2,98 +2,37 @@
   "schemaVersion": 1,
   "kind": "public_official_nhl_game_status_not_prop_lines",
   "source": "NHL Web API",
-  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-08",
-  "pacificDate": "2026-12-08",
-  "observedAtUTC": "2026-12-09T02:31:58.766Z",
+  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-09",
+  "pacificDate": "2026-12-09",
+  "observedAtUTC": "2026-12-10T05:00:13.654Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
-      "gameId": 2026020486,
-      "startTimeUTC": "2026-12-09T00:00:00Z",
-      "state": "LIVE",
-      "away": "VGK",
-      "home": "MTL",
-      "awayScore": 4,
-      "homeScore": 3
-    },
-    {
-      "gameId": 2026020487,
-      "startTimeUTC": "2026-12-09T00:00:00Z",
-      "state": "CRIT",
-      "away": "ANA",
-      "home": "OTT",
+      "gameId": 2026020496,
+      "startTimeUTC": "2026-12-10T00:00:00Z",
+      "state": "OFF",
+      "away": "DET",
+      "home": "NJD",
       "awayScore": 1,
-      "homeScore": 5
+      "homeScore": 7
     },
     {
-      "gameId": 2026020488,
-      "startTimeUTC": "2026-12-09T00:00:00Z",
-      "state": "LIVE",
-      "away": "BOS",
-      "home": "FLA",
-      "awayScore": 3,
-      "homeScore": 6
-    },
-    {
-      "gameId": 2026020490,
-      "startTimeUTC": "2026-12-09T00:00:00Z",
-      "state": "LIVE",
-      "away": "NYR",
-      "home": "CAR",
-      "awayScore": 0,
-      "homeScore": 5
-    },
-    {
-      "gameId": 2026020492,
-      "startTimeUTC": "2026-12-09T00:00:00Z",
-      "state": "CRIT",
-      "away": "PHI",
-      "home": "WPG",
-      "awayScore": 3,
-      "homeScore": 4
-    },
-    {
-      "gameId": 2026020489,
-      "startTimeUTC": "2026-12-09T00:30:00Z",
-      "state": "LIVE",
-      "away": "CHI",
-      "home": "PIT",
+      "gameId": 2026020497,
+      "startTimeUTC": "2026-12-10T00:30:00Z",
+      "state": "OFF",
+      "away": "TOR",
+      "home": "DAL",
       "awayScore": 0,
       "homeScore": 3
     },
     {
-      "gameId": 2026020491,
-      "startTimeUTC": "2026-12-09T01:00:00Z",
+      "gameId": 2026020498,
+      "startTimeUTC": "2026-12-10T02:30:00Z",
       "state": "LIVE",
-      "away": "COL",
-      "home": "STL",
+      "away": "SJS",
+      "home": "LAK",
       "awayScore": 2,
-      "homeScore": 3
-    },
-    {
-      "gameId": 2026020493,
-      "startTimeUTC": "2026-12-09T01:00:00Z",
-      "state": "LIVE",
-      "away": "NSH",
-      "home": "CGY",
-      "awayScore": 4,
-      "homeScore": 5
-    },
-    {
-      "gameId": 2026020494,
-      "startTimeUTC": "2026-12-09T01:00:00Z",
-      "state": "LIVE",
-      "away": "EDM",
-      "home": "MIN",
-      "awayScore": 3,
-      "homeScore": 1
-    },
-    {
-      "gameId": 2026020495,
-      "startTimeUTC": "2026-12-09T03:00:00Z",
-      "state": "PRE",
-      "away": "SEA",
-      "home": "SJS"
+      "homeScore": 4
     }
   ]
 }

@@ -62,8 +62,21 @@ const digest=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const dt=x=>typeof x==="string"?Date.parse(x):NaN;
 const day=x=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(x));
 const validCount=x=>Number.isSafeInteger(x)&&x>=0&&x<=1000000;
-function productionItems(report,approval,now){
+// Daily counts-only Goblin development digest, not a live board or a qualified suggestion.
+// Uses the existing authorized research destination and destination-scoped dedup ledger.
+function goblinResearchItem(report,qualification,now){
+ const fresh=t=>Number.isFinite(dt(t))&&dt(t)<=now&&now-dt(t)<=24*3600000;
+ if(report?.kind!=="public_tier_challenger_research_v1"||report.researchOnly!==true||report.modelApproved!==false||report.promotionEligible!==false||!fresh(report.generatedAt))return null;
+ if(qualification?.kind!=="public_model_qualification_v1"||!fresh(qualification.generatedAt)||!Array.isArray(qualification.slices))return null;
+ const g=report.tiers?.goblin,n=g?.rows,slates=g?.slates,h=g?.alwaysHigher?.hits;
+ if(!validCount(n)||n===0||!validCount(slates)||slates===0||slates>n||!validCount(h)||h>n)return null;
+ const q=qualification.slices.filter(x=>x?.platform==="PrizePicks"&&x.tier==="goblin"&&x.qualified===true).length;
+ const content="**Prop Nexus | Daily Goblin research status — not a recommendation**\nHistorical development sample: "+n+" rows across "+slates+" slates. Always-Higher historical hit rate: "+(100*h/n).toFixed(1)+"%.\nReport generated "+new Date(dt(report.generatedAt)).toISOString()+". Independently qualified Goblin slices in latest report: "+q+". Historical results are not live offer probabilities. No individual picks or current availability implied.";
+ return {id:hash(JSON.stringify(["es_daily_goblin_research_v1",day(now)])),dest:"newProps",content};
+}
+function productionItems(report,approval,now,goblinReport=null,qualification=null){
  const items=[],groups={newProps:[],lineChanges:[]};
+ const daily=goblinResearchItem(goblinReport,qualification,now);if(daily)items.push(daily);
  const fresh=(t,max)=>Number.isFinite(t)&&t<=now&&now-t<=max;
  const recent=18*3600000;
  if(report?.kind==="public_multisport_board_model_research_v1"&&report.researchOnly===true&&report.rawRowsPublished===0&&fresh(dt(report.generatedAt),recent)&&Array.isArray(report.movement)){
@@ -149,7 +162,7 @@ if(require.main===module)(async()=>{
  if(mode==="deliver"){if(cfg.status!=="enabled"){console.log(JSON.stringify({status:"production_delivery_disabled"}));return;}
   if(!cfg.verifiedSchema)throw Error("verified_route_secret_required");
   const fs=require("node:fs"),read=f=>{try{return JSON.parse(fs.readFileSync(f,"utf8"));}catch(e){if(e.code==="ENOENT")return null;throw e;}};
-  const items=productionItems(read("data/multisport-board-model-research.json"),read("data/approved-individual-prop-research.json"),Date.now());
+  const items=productionItems(read("data/multisport-board-model-research.json"),read("data/approved-individual-prop-research.json"),Date.now(),read("data/tier-challenger-research.json"),read("data/model-qualification.json"));
   const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true});
   console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"production_delivery_unconfirmed":out.sent?"production_delivered":items.length?"production_no_new_delivery":"production_no_eligible_events",candidates:items.length,...out,rawRowsPublished:0,paidRequests:0}));
   if(out.failed||out.unconfirmedClaims)process.exitCode=1;}

@@ -39,7 +39,7 @@ function bindCs2(offers,upcoming,rosters){
 }
 // Dota 2: pure binder against OpenDota pro player and team directories.
 function bindDota(offers,pros,teams){
- const c={offers:offers.length,noScope:0,noMatchupLabel:0,noPro:0,ambiguousPro:0,proTeamNotInMatchup:0,opponentTeamUnknown:0,ambiguousOpponent:0,bound:0},out=[];
+ const c={offers:offers.length,noScope:0,noMatchupLabel:0,noPro:0,ambiguousPro:0,proTeamNotInMatchup:0,opponentTeamUnknown:0,ambiguousOpponent:0,opponentByRecentActivity:0,bound:0},out=[];
  const tn=new Map();for(const t of teams){for(const n of [t.name,t.tag].map(norm).filter(Boolean))(tn.get(n)??tn.set(n,[]).get(n)).push(t);}
  for(const o of offers){
   if(!o.market||!Array.isArray(o.maps)){c.noScope++;continue;}
@@ -49,10 +49,15 @@ function bindDota(offers,pros,teams){
   const inMatch=cand.filter(p=>labels.includes(norm(p.team_name))||labels.includes(norm(p.team_tag)));
   if(!inMatch.length){c.proTeamNotInMatchup++;continue;}if(inMatch.length>1){c.ambiguousPro++;continue;}
   const p=inMatch[0],own=labels.find(l=>l===norm(p.team_name)||l===norm(p.team_tag)),oppLabel=labels.find(l=>l!==own),opp=[...new Map((tn.get(oppLabel)??[]).filter(t=>Number.isSafeInteger(t.team_id)).map(t=>[t.team_id,t])).values()];
-  if(!opp.length){c.opponentTeamUnknown++;continue;}if(opp.length>1){c.ambiguousOpponent++;continue;}
+  if(!opp.length){c.opponentTeamUnknown++;continue;}
+  // Same-name teams: keep the single candidate with an OpenDota pro match in the 90 days before the offer (directory
+  // evidence, observed before the start). Zero or several active candidates stay unbound.
+  let oppRule="unique_name";
+  if(opp.length>1){const st=dt(o.startAt),act=opp.filter(t=>Number.isFinite(t.last_match_time)&&t.last_match_time*1000<=st&&st-t.last_match_time*1000<=90*86400000);
+   if(act.length!==1){c.ambiguousOpponent++;continue;}opp.splice(0,opp.length,act[0]);oppRule="only_candidate_active_90d";c.opponentByRecentActivity++;}
   c.bound++;
   out.push({sport:"DOTA2",offer:o,player:{source:"opendota_pro_players",accountId:p.account_id,aliases:[o.playerLabel,p.name]},team:{source:"opendota",id:p.team_id,name:p.team_name},
-   opponent:{source:"opendota",id:opp[0].team_id,name:opp[0].name},tournament:null,eventStartAt:o.startAt,series:{source:"opendota",id:null,resolution:"post-hoc: matches between the two team ids after the offer start"},
+   opponent:{source:"opendota",id:opp[0].team_id,name:opp[0].name,rule:oppRule},tournament:null,eventStartAt:o.startAt,series:{source:"opendota",id:null,resolution:"post-hoc: matches between the two team ids after the offer start"},
    mapOrder:o.maps,settlementScope:{market:o.market,maps:o.maps,exactMapsOnly:true,formula:o.formula},
    independentResults:{status:"post_hoc_opendota",source:OD+"/matches/{id}",rule:"listed maps by start order within the series; player must play every listed map"}});
  }

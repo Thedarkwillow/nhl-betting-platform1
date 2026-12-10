@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-10T21:45:13Z",
+  "updatedAt": "2026-12-10T23:01:52Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
@@ -14,10 +14,12 @@
       "paths": [
         ".github/workflows/challenger-pregame-snapshot.yml",
         ".github/workflows/challenger-v5-evaluation.yml",
+        ".github/workflows/verify-snapshot-parallel.yml",
         "config/challenger-v5-reserve.json",
         "scripts/challenger-pregame-snapshot.cjs",
         "scripts/evaluate-challenger-v5.cjs",
         "scripts/report-native-workload-matchup.cjs",
+        "scripts/verify-snapshot-parallel.cjs",
         "src/challenger-v5-evaluation.cjs",
         "src/v5-injury-layers.cjs"
       ],
@@ -27,9 +29,12 @@
         1007,
         1021,
         1026,
-        1030
+        1030,
+        1034,
+        1036,
+        1037
       ],
-      "next": "layer coverage from reason counts; NHL/NFL redistribution from archived pregame decisions; opponent/pace; workload uncertainty; historical roster membership",
+      "next": "sequential run 48667347606; then first multi-runner run (#1037) and sequential reproduction via verify-snapshot-parallel; two timed successes before lowering the timeout",
       "task": "RP-CHALLENGER-V5-124"
     },
     {
@@ -157,5 +162,7 @@
       "status": "open"
     }
   ],
-  "acknowledged": []
+  "acknowledged": [
+    "review PR #1028 (claude-esports): compatible; author to mark ready"
+  ]
 }

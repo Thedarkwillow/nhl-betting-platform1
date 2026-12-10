@@ -165,3 +165,22 @@ No master-roadmap item is checked off. Each needs production evidence that does 
 
 ### Blocked action (for the owner)
 - Resetting my local checkout to `origin/main` (`git reset --hard`) was blocked by a safety check. I read the published file read-only with `git show origin/main:<file>` instead. Nothing depends on the reset.
+
+## 15:10 PT update — parallel snapshot attempt, PR #1028 review, verification tooling
+
+- **Same-runner parallel scoring failed safely.** Run [48654720120](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48654720120) (#1030) lost its hosted runner after 62 min. The annotation says the runner lost communication (CPU/memory starvation): three processes, each allowed a 12 GB heap, on one 16 GB runner. No logs exist, and nothing was written (writes happen only at the end).
+  - [#1036](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1036) makes same-runner parallelism opt-in.
+  - Sequential run [48667347606](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48667347606) started 14:56 PT, expected to finish about 17:10 PT. Rows starting within 15 min of completion are dropped, so only later games are archived.
+- **Multi-runner design** ([#1037](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1037)):
+  - A clock job fixes the snapshot clock.
+  - A worker matrix (V1+V3, V2+V4) scores on separate 16 GB runners and writes write-once to the restricted key `morning/challenger-pregame-v1/work/<date>/<clock>/<models>.json`.
+  - The snapshot job scores V1/V2, polls for the workers (deadline 150 min), and accepts V3/V4 only when row keys and the workers' V1/V2 values are bit-identical to its own. Otherwise it scores sequentially.
+  - The fallback and the 330-min timeout stay until two successful timed runs.
+- **Verification tooling** ([#1034](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1034), merged):
+  - Stage marks report peak RSS per process.
+  - `verify-snapshot-parallel.yml` re-runs V1–V4 sequentially at an archived snapshot's own clock without writing to the archive, and compares every archived prediction (counts only). Archive readback is covered because the verifier reads the archived document back by its digest-checked index.
+- **PR #1028 review** ([comment](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1028#issuecomment-7602385111)): compatible with #1026 and #1030.
+  - `history()` SHA-256 is identical to main on three clocks, and calls drop to 1.9–3.9 s.
+  - The roster jersey change meets the owner's condition: jerseys come from official roster sources, and name, team and event roster membership are still required. A neighbouring position label matches only with an exact jersey; jersey conflicts still reject.
+  - The PR is still a draft from the esports session, so it is left for its author to mark ready.
+- **Pre-existing finding:** `history()` returns 0 values for clocks before about late November on main too, because archive documents were observed after those clocks. Training rows for older grades therefore have no as-of finals. This is consistent across frozen models; to investigate in the evaluation lane.

@@ -395,7 +395,8 @@ async function audit(archive, auditAt, {
       const scope = {slot};
       try {
         const board = await readScheduledBoard(archive, platform, sport, date, slot, auditAt);
-        if (!board) { slots.push({...scope, status: "missing_scheduled_receipt"}); continue; }
+        // NBA PrizePicks is collected through The Odds API by owner policy (Dec 3); no direct scheduled receipt exists.
+        if (!board) { slots.push({...scope, status: platform === "PrizePicks" && sport === "NBA" ? "not_collected_directly_by_policy" : "missing_scheduled_receipt"}); continue; }
         if (!cache.has(board.observedAt)) {
           if (cache.size >= 3) cache.delete(cache.keys().next().value);
           cache.set(board.observedAt, Promise.resolve().then(async()=>({events: await identities(board.observedAt), prior: await historical(board.observedAt)})));
@@ -413,8 +414,11 @@ async function audit(archive, auditAt, {
           sourceDigest: board.sourceDigest, derivativeDigest, offers: rows.length, categories: summarize(rows)});
         packets.set(slot, proof);
       } catch (error) {
+        const frame = String(error?.stack ?? "").split("\n").map(l => /\/(src|scripts|assets)\/([a-z0-9-]+\.c?js):(\d+)/.exec(l)).find(Boolean);
         slots.push({...scope, status: "board_or_evidence_readback_unverified",
-          reason: auditFailures.has(error?.message) ? error.message : "context_or_archive_unverified"});
+          reason: auditFailures.has(error?.message) ? error.message : "context_or_archive_unverified",
+          // Data-free diagnostics: error class, sanitized message, first in-repo frame.
+          diagnostic: {errorClass: error?.name ?? null, message: String(error?.message ?? "").replace(/[^A-Za-z0-9 _.:()'-]/g, "").slice(0, 120), at: frame ? frame[1] + "/" + frame[2] + ":" + frame[3] : null}});
       }
     }
     let lineHistory = {status: "missing_comparable_slot"};
@@ -444,7 +448,7 @@ if (require.main === module) (async () => {
   fs.writeFileSync(process.argv[2], JSON.stringify(report) + "\n", {flag: "wx", mode: 0o600});
   console.log(JSON.stringify({kind: report.kind, date: report.date, rawRowsPublished: 0, paidRequests: 0,
     storageRejections: report.storageRejections, scopes: report.results.map(({sport, platform, slots, lineHistory}) => ({
-      sport, platform, slots: slots.map(({slot, status, offers, reason}) => ({slot, status, offers, reason})), lineHistory: lineHistory.status
+      sport, platform, slots: slots.map(({slot, status, offers, reason, diagnostic}) => ({slot, status, offers, reason, diagnostic})), lineHistory: lineHistory.status
     }))}));
   if (report.results.some(scope => scope.slots.some(slot => slot.status === "board_or_evidence_readback_unverified") ||
       scope.lineHistory.status === "line_history_readback_unverified")) process.exitCode = 1;

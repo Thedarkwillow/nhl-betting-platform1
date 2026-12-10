@@ -1,0 +1,49 @@
+name: Discord bot read-only verification
+on:
+  pull_request:
+    paths:
+      - 'scripts/discord-bot-readonly-probe.cjs'
+      - 'test/discord-bot-readonly-probe.test.cjs'
+      - '.github/workflows/discord-bot-readonly-probe.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/discord-bot-readonly-probe.cjs'
+      - 'test/discord-bot-readonly-probe.test.cjs'
+      - '.github/workflows/discord-bot-readonly-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: discord-bot-readonly-probe
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/discord-bot-readonly-probe.test.cjs
+  live:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read-only check of existing four routes
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}
+          PROJECT_DISCORD_PLATFORM_ROUTES: ${{ secrets.PROJECT_DISCORD_PLATFORM_ROUTES }}
+        run: node scripts/discord-bot-readonly-probe.cjs

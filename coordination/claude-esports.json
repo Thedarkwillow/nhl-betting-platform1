@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "agent": "claude-esports",
+  "scope": "esports data, bindings, models and grading",
+  "updatedAt": null,
+  "claims": [],
+  "handoffs": [],
+  "acknowledged": [],
+  "note": "Unconfirmed initial registry; lane must publish its own actual status. Empty claims do not mean idle."
+}

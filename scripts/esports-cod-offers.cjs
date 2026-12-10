@@ -129,11 +129,11 @@ async function rosterProbe({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,m
  // Validation errors name the expected input fields (schema text only; no data). Status 400 is expected here.
  const raw=async p=>{if(report.requests)await pause(3000);report.requests++;const r=await client(ORIGIN+p,{headers:{"User-Agent":UA,Accept:"application/json"},signal:AbortSignal.timeout(30000)});return {status:r.status,text:Buffer.from(await r.arrayBuffer()).toString("utf8")};};
  const ids={team1Id:m.team1Id,team2Id:m.team2Id};
- for(const [proc,input] of [["teams.fetchBothTeamsPlayersForMatch",{matchId:m.matchId,...ids}],["teams.fetchBothTeamsPlayersForMatch",{team1Id:m.team1Id,team2Id:m.team2Id}],["teams.fetchTeamPlayersForMatch",{matchId:m.matchId,teamId:m.team1Id}],["teams.fetchTeamWithPlayers",{teamId:m.team1Id}]]){
+ for(const [proc,input] of [["teams.fetchBothTeamsPlayersForMatch",{eventId:m.eventId,...ids}],["teams.fetchBothTeamsPlayersForMatch",{eventId:m.eventId,matchId:m.matchId,...ids}],["teams.fetchTeamWithPlayers",{id:m.team1Id,slug:"cod"}]]){
   if(report.requests>=10)break;const r=await raw("/api/trpc/"+proc+"?input="+encodeURIComponent(JSON.stringify({json:input})));
   if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;break;}
   let data=null,err=null;try{const j=JSON.parse(r.text);data=j?.result?.data?.json??null;err=j?.error?.json?.message??null;}catch{}
-  report.attempts.push({proc,inputKeys:Object.keys(input),status:r.status,ok:Boolean(data),error:err?String(err).replace(/"(?:[^"\\]|\\.){40,}"/g,'"…"').slice(0,600):null,shape:data?shape(data,3):null});}
+  report.attempts.push({proc,inputKeys:Object.keys(input),status:r.status,ok:Boolean(data),eventIdPresent:Number.isSafeInteger(m.eventId),error:err?String(err).replace(/"(?:[^"\\]|\\.){40,}"/g,'"…"').slice(0,600):null,shape:data?shape(data,3):null});}
  return report;
 }
 if(require.main===module&&process.argv[2]==="roster-probe"){rosterProbe().then(r=>console.log(JSON.stringify(r)));}

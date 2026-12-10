@@ -51,8 +51,10 @@ jobs:
             if curl -fsSL --max-time 180 -o "$d/pbp_participation_$y.csv" "https://github.com/nflverse/nflverse-data/releases/download/pbp_participation/pbp_participation_$y.csv"; then echo "season $y downloaded"; else echo "season $y not published"; rm -f "$d/pbp_participation_$y.csv"; fi
           done
           # Verified upload clock of each release asset (public release metadata; the file version actually downloaded).
-          curl -fsSL --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/nflverse/nflverse-data/releases/tags/pbp_participation" \
-            | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{const r=JSON.parse(s);const m={};for(const a of r.assets||[])if(/^pbp_participation_\d{4}\.csv$/.test(a.name))m[a.name]=a.updated_at;process.stdout.write(JSON.stringify(m));console.error(JSON.stringify(m));})' > "$d/meta.json"
+          # Release metadata: authenticated first, then anonymous (public repo); a missing tag records {} instead of failing.
+          { curl -fsSL --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/nflverse/nflverse-data/releases/tags/pbp_participation" \
+            || curl -fsSL --max-time 60 -H "Accept: application/vnd.github+json" "https://api.github.com/repos/nflverse/nflverse-data/releases/tags/pbp_participation" \
+            || echo '{"assets":[]}'; } > "$d/release.json"
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const m={};for(const a of r.assets||[])if(/^pbp_participation_\d{4}\.csv$/.test(a.name))m[a.name]=a.updated_at;process.stdout.write(JSON.stringify(m));console.error(JSON.stringify(m));' "$d/release.json" > "$d/meta.json"
           node scripts/aggregate-nfl-participation.cjs "$d/agg.json" "$d/meta.json" "$d"/pbp_participation_*.csv
           node scripts/evaluate-nfl-participation-challengers.cjs "$d/agg.json"

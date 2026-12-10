@@ -21,7 +21,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
   nfl=require("../src/nfl-context-v4.cjs").buildNflContext(snaps,ros);}catch{}
  const tiers=grades.reduce((m,g)=>(m[g.platform+"|"+g.tier]=(m[g.platform+"|"+g.tier]??0)+1,m),{});
  const out=X.evaluateTiers(grades,finals,{generatedAt:at,nba:buildNbaContext(espn),nfl});
- out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,gradedRowsByPlatformTier:tiers};X.validatePublic(out);return out;
+ out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,gradedRowsByPlatformTier:tiers,tierDenominators:require("./pregame-context-inputs.cjs").audit(grades,X.TIERS)};X.validatePublic(out);return out;
 }
 if(require.main===module)(async()=>{
  const target=process.argv[2];if(target!=="data/tier-challenger-research.json")throw Error("invalid_output");

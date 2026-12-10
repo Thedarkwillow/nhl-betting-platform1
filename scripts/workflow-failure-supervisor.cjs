@@ -49,7 +49,7 @@ async function notify(a,env,{key,platform,text},client=fetch){
  try{
   const m=await client(d.webhookUrl,opts);if(!m.ok)return "route_unverified";const v=await m.json();
   if(v.guild_id!==guild||v.channel_id!==d.channelId)return "route_unverified";
-  const root="ops/failure-alerts-v1/"+key+"/"+platform.toLowerCase();
+  const root="morning/ops/failure-alerts-v1/"+key+"/"+platform.toLowerCase();
   const claim=enc({kind:"workflow_failure_alert_claim_v1",key,platform});
   if(!await a.putIfAbsent(root+"-claim.json",claim))return "already_claimed";
   const post=await client(d.webhookUrl+"?wait=true",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:text.slice(0,1900),allowed_mentions:{parse:[]}})});
@@ -66,7 +66,7 @@ async function supervise(env,{client=fetch,make=archiveFrom,clock=()=>new Date()
  const a=make(env),p=dayClock(dt(now)),key=p.date+"/"+p.hour+"/"+slug(run.name);
  out.recovery="not_applicable";
  if(spec.recover&&run.run_attempt===1){
-  const claim=enc({run:run.id}),root="ops/failure-recovery-v1/"+key;
+  const claim=enc({run:run.id}),root="morning/ops/failure-recovery-v1/"+key;
   if(!await a.putIfAbsent(root+"-claim.json",claim))out.recovery="already_attempted";
   else{
    const inputs=spec.recover==="calibration"?{mode:["06","09"].includes(p.hour)?"freeze":"grade"}:undefined;

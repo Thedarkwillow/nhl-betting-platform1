@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_research_progress_counts_v1",
-  "generatedAt": "2026-12-10T01:09:07.567Z",
+  "generatedAt": "2026-12-10T01:51:58.847Z",
   "sourceReportAt": "2026-11-25T10:01:27.262Z",
   "periodHistory": {
     "accountedDays": 261,
@@ -92,7 +92,7 @@
   "selectiveAccuracy": {
     "kind": "public_selective_accuracy_first_git_counts_v1",
     "nhlReportAt": "2026-12-09T21:51:52.868Z",
-    "nflReportAt": "2026-12-08T22:41:29.209Z",
+    "nflReportAt": "2026-12-10T01:47:51.149Z",
     "nhl": {
       "registered": 1162,
       "eligible": 294,
@@ -147,7 +147,7 @@
   },
   "goblinFuture": {
     "kind": "public_goblin_independent_future_research_counts_v1",
-    "sourceReportAt": "2026-12-09T22:50:07.914Z",
+    "sourceReportAt": "2026-12-10T01:07:31.541Z",
     "nhl": {
       "sourceEligible": false,
       "examined": 0,
@@ -206,8 +206,8 @@
         "abstained": 1748,
         "decided": 1914,
         "pushes": 0,
-        "notStarted": 16,
-        "startedNoFinalWithinFourHours": 0,
+        "notStarted": 0,
+        "startedNoFinalWithinFourHours": 16,
         "fourHoursWithoutOfficialPlayerStat": 32,
         "conflictingOrInvalidFinal": 0,
         "officialGradingNeeded": 48,
@@ -218,23 +218,23 @@
         "kind": "public_nhl_standard_frozen_market_baseline_audit_v1",
         "byMarket": {
           "shotsOnGoal": {
-            "decided": 973,
-            "distinctGames": 194,
-            "modelRate": 0.516958,
-            "alwaysHigherRate": 0.450154,
-            "alwaysLowerRate": 0.549846,
-            "modelMinusLower": -0.032888,
-            "modelMinusHigher": 0.066804,
+            "decided": 1018,
+            "distinctGames": 204,
+            "modelRate": 0.520629,
+            "alwaysHigherRate": 0.456778,
+            "alwaysLowerRate": 0.543222,
+            "modelMinusLower": -0.022593,
+            "modelMinusHigher": 0.063851,
             "releaseApproved": false
           },
           "points": {
-            "decided": 618,
-            "distinctGames": 174,
-            "modelRate": 0.511327,
-            "alwaysHigherRate": 0.475728,
-            "alwaysLowerRate": 0.524272,
-            "modelMinusLower": -0.012945,
-            "modelMinusHigher": 0.035599,
+            "decided": 664,
+            "distinctGames": 184,
+            "modelRate": 0.50753,
+            "alwaysHigherRate": 0.46988,
+            "alwaysLowerRate": 0.53012,
+            "modelMinusLower": -0.02259,
+            "modelMinusHigher": 0.037651,
             "releaseApproved": false
           },
           "blockedShots": {
@@ -248,17 +248,17 @@
             "releaseApproved": false
           },
           "assists": {
-            "decided": 332,
-            "distinctGames": 172,
+            "decided": 356,
+            "distinctGames": 181,
             "modelRate": 0.5,
-            "alwaysHigherRate": 0.481928,
-            "alwaysLowerRate": 0.518072,
-            "modelMinusLower": -0.018072,
-            "modelMinusHigher": 0.018072,
+            "alwaysHigherRate": 0.477528,
+            "alwaysLowerRate": 0.522472,
+            "modelMinusLower": -0.022472,
+            "modelMinusHigher": 0.022472,
             "releaseApproved": false
           }
         },
-        "decided": 2186,
+        "decided": 2301,
         "outperformanceApproved": false,
         "approvedPicks": 0
       },
@@ -275,12 +275,12 @@
       },
       "standardCalibration": {
         "kind": "public_nhl_standard_uncalibrated_future_holdout_v1",
-        "decided": 2204,
-        "distinctGames": 200,
-        "distinctDates": 28,
-        "meanUncalibratedProbability": 0.611053997277678,
-        "observedSelectedHitRate": 0.5113430127041743,
-        "absoluteConfidenceGap": 0.099711,
+        "decided": 2320,
+        "distinctGames": 210,
+        "distinctDates": 29,
+        "meanUncalibratedProbability": 0.6113488663793113,
+        "observedSelectedHitRate": 0.5120689655172413,
+        "absoluteConfidenceGap": 0.09928,
         "minimum20DatesMet": true,
         "independentlyCalibrated": false,
         "approvedPicks": 0
@@ -362,7 +362,7 @@
   },
   "matchupEvidence": {
     "kind": "public_matchup_evidence_counts_v1",
-    "sourceReportAt": "2026-12-08T22:42:30.292Z",
+    "sourceReportAt": "2026-12-10T01:48:57.913Z",
     "rankingTables": 70,
     "completeRankingTables": 70,
     "teamGames": 1474,
@@ -378,12 +378,12 @@
     "kind": "public_expanded_ml_research_counts_v1",
     "sourceReportAt": "2026-11-24T16:52:59.817419+00:00",
     "marketEvidence": {
-      "sourceReportAt": "2026-12-09T12:03:58.541Z",
+      "sourceReportAt": "2026-12-10T01:08:06.801Z",
       "acceptedArchives": 34,
       "trackedSeries": 2712,
       "repeatedSeries": 321,
       "changedLines": 30,
-      "matchedOutcomes": 9,
+      "matchedOutcomes": 10,
       "trainedCombinedMarkets": 0,
       "authenticatedClosing": false,
       "conditionalOnly": true
@@ -393,10 +393,10 @@
     "testedThresholds": 55,
     "thresholdsBeatingAllBaselines": 16,
     "prospective": {
-      "sourceReportAt": "2026-12-09T12:03:58.541Z",
+      "sourceReportAt": "2026-12-10T01:08:06.801Z",
       "registered": 756,
-      "decided": 660,
-      "correct": 356
+      "decided": 738,
+      "correct": 398
     },
     "historicalSyntheticOnly": true,
     "calibrationApproved": false,

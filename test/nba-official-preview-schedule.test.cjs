@@ -35,3 +35,13 @@ test("a next-day schedule is not rejected as expired; a past-date one is",async(
  assert.match(src,/\[0,1,2\]\.map\(k=>et\(dt\(capturedAt\)\+k\*86400000\)\)\.includes\(date\)/);
  await assert.rejects(P.collect("2026-12-08","2026-12-09T12:20:00Z",async()=>({ok:true,status:200,text:async()=>""})),/incorrect date/);
 });
+test("transient CDN 403 on a preview page is retried once; a persistent failure excludes only that game",async()=>{
+ const base=fixture(),pause=async()=>{};
+ let n=0;const flaky=async(url,o)=>url.includes("/game/")&&n++===0?{ok:false,status:403,text:async()=>""}:base(url,o);
+ const r=await collect(date,at,flaky,()=>at,{pause});assert.equal(r.games.length,1);assert.equal(r.excluded.previewFetchFailed,0);
+ const down=async(url,o)=>url.includes("/game/")?{ok:false,status:403,text:async()=>""}:base(url,o);
+ await assert.rejects(collect(date,at,down,()=>at,{pause}),/verified/);
+ // non-transient statuses are not retried
+ let calls=0;const gone=async(url,o)=>url.includes("/game/")?(calls++,{ok:false,status:404,text:async()=>""}):base(url,o);
+ await assert.rejects(collect(date,at,gone,()=>at,{pause}),/verified/);assert.equal(calls,1);
+});

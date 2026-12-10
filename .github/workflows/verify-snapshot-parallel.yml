@@ -1,0 +1,37 @@
+name: Verify challenger snapshot (sequential reproduction)
+# Re-runs V1-V4 sequentially at an archived snapshot's own start clock, without writing to the archive, and compares
+# every archived prediction with the sequential value. Counts only. Dispatch-only; refuses protected capture windows.
+on:
+  workflow_dispatch:
+    inputs:
+      date: {description: 'Pacific snapshot date YYYY-MM-DD', required: true}
+      index: {description: 'Snapshot index for that date (blank = latest)', required: false, default: ''}
+permissions:
+  contents: read
+concurrency:
+  group: challenger-pregame-snapshot
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/verify-snapshot-parallel.test.cjs
+      - name: Protected capture windows
+        run: |
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60 + 10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ $m -ge 350 ] && [ $m -le 460 ]; } || { [ $m -ge 530 ] && [ $m -le 640 ]; }; then echo '{"status":"protected_window_skip"}'; exit 1; fi
+      - name: Sequential reproduction (restricted archive read only; counts only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+          SNAPSHOT_DATE: ${{ inputs.date }}
+          SNAPSHOT_INDEX: ${{ inputs.index }}
+        run: node scripts/verify-snapshot-parallel.cjs

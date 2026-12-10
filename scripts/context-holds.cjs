@@ -70,6 +70,16 @@ async function snapshot(a,{client=fetch,now=()=>Date.now(),label}){
   await put("goalies-NHL","NHLGoalies",{kind:"restricted_goalie_snapshot_v1",date,label,observedAt,source:"ESPN scoreboard probables",rows});
   out.NHLGoalies={status:"archived",rows:rows.length,confirmed:rows.filter(x=>x.status==="confirmed").length};
  }catch(e){out.NHLGoalies={status:/^(goalie_contract|immutable_)/.test(e.message)?e.message:"unavailable"};}
+ // Official NHL per-game goalie rows (who started each team game this season) for start probabilities.
+ try{const G=require("../src/nhl-goalie-start-probability.cjs"),y=Number(date.slice(0,4)),mo=Number(date.slice(5,7)),season=String(mo>=9?y:y-1)+String(mo>=9?y+1:y),rows=[];
+  for(let start=0;start<6000;start+=100){
+   const u="https://api.nhle.com/stats/rest/en/goalie/summary?"+new URLSearchParams({isAggregate:"false",isGame:"true",start:String(start),limit:"100",sort:JSON.stringify([{property:"gameDate",direction:"ASC"},{property:"gameId",direction:"ASC"},{property:"playerId",direction:"ASC"}]),cayenneExp:"seasonId="+season+" and gameTypeId=2"});
+   const r=await client(u,{headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error("http");
+   const j=await r.json();if(!Array.isArray(j.data))throw Error("goalie_starts_contract");rows.push(...j.data);if(j.data.length<100)break;}
+  const starts=G.starts(rows),observedAt=new Date(now()).toISOString();
+  await put("goalie-starts-NHL","NHLGoalieStarts",{kind:"restricted_nhl_goalie_starts_v1",date,label,observedAt,season,source:"Official NHL stats API (per-game goalie rows)",starts,backtest:G.backtest(starts)});
+  out.NHLGoalieStarts={status:"archived",teamGames:starts.length};
+ }catch(e){out.NHLGoalieStarts={status:/^(goalie_starts_contract|immutable_)/.test(e.message)?e.message:"unavailable"};}
  for(const [sport,path] of Object.entries(SPORTS)){
   try{
    const r=await client("https://site.api.espn.com/apis/site/v2/sports/"+path+"/injuries",{headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
@@ -84,14 +94,24 @@ async function snapshot(a,{client=fetch,now=()=>Date.now(),label}){
 }
 const LABELS=()=>["06","09",...Array.from({length:24},(_,h)=>"pregame-"+String(h).padStart(2,"0"))];
 async function latestGoalies(a,date,before){return (await latestSnapshots(a,date,before)).NHLGoalies??null;}
-function goalieCheck(row,name,snap,teamAliases,oppAliases){
- if(row.sport!=="NHL"||!snap)return {check:null,status:row.sport==="NHL"?"no_goalie_report":null};
- const own=snap.rows.filter(g=>teamAliases.includes(norm(g.team))&&Math.abs(dt(g.startAt)-dt(row.startAt))<=3*3600000);
- if(row.market==="saves"){if(own.length!==1)return {check:null,status:"no_goalie_report"};
-  const g=own[0];if(norm(g.name)!==norm(name))return {check:false,status:"other_goalie_reported_"+g.status};
-  return {check:g.status==="confirmed"?true:null,status:"reported_starter_"+g.status};}
- const opp=snap.rows.filter(g=>oppAliases.includes(norm(g.team))&&Math.abs(dt(g.startAt)-dt(row.startAt))<=3*3600000);
- return {check:opp.length===1&&opp[0].status==="confirmed"?true:null,status:opp.length===1?"opponent_goalie_"+opp[0].status:"no_goalie_report"};
+// Reported Confirmed starter (ESPN) wins; otherwise the start probability from official start history.
+// Saves picks: P(start) >= 0.85 complete, < 0.60 hold (genuinely uncertain), between: incomplete but not held.
+function goalieCheck(row,name,snap,teamAliases,oppAliases,{starts=null,playerId=null}={}){
+ if(row.sport!=="NHL")return {check:null,status:null};
+ const G=require("../src/nhl-goalie-start-probability.cjs");
+ const near=g=>Math.abs(dt(g.startAt)-dt(row.startAt))<=3*3600000;
+ const own=snap?snap.rows.filter(g=>teamAliases.includes(norm(g.team))&&near(g)):[],opp=snap?snap.rows.filter(g=>oppAliases.includes(norm(g.team))&&near(g)):[];
+ if(row.market==="saves"){
+  if(own.length===1&&norm(own[0].name)!==norm(name)&&own[0].status==="confirmed")return {check:false,status:"other_goalie_reported_confirmed",startProbability:0};
+  if(own.length===1&&norm(own[0].name)===norm(name)&&own[0].status==="confirmed")return {check:true,status:"reported_starter_confirmed",startProbability:1};
+  const f=starts?G.predict(starts,row.team,row.startAt):null,p=f?.goalies.find(g=>g.playerId===String(playerId))?.p??(f?0:null);
+  const reported=own.length===1?(norm(own[0].name)===norm(name)?"reported_starter_":"other_goalie_reported_")+own[0].status:"no_goalie_report";
+  if(p==null)return {check:own.length===1&&norm(own[0].name)!==norm(name)?false:null,status:reported,startProbability:null};
+  return {check:p>=0.85?true:p<0.6?false:null,status:reported+"|p="+p.toFixed(2),startProbability:Math.round(p*1e3)/1e3};
+ }
+ if(opp.length===1&&opp[0].status==="confirmed")return {check:true,status:"opponent_goalie_confirmed",opponentTopStartProbability:1};
+ const f=starts?G.predict(starts,row.opponent,row.startAt):null,top=f?.goalies[0]?.p??null;
+ return {check:top!=null&&top>=0.85?true:null,status:(opp.length===1?"opponent_goalie_"+opp[0].status:"no_goalie_report")+(top!=null?"|top_p="+top.toFixed(2):""),opponentTopStartProbability:top==null?null:Math.round(top*1e3)/1e3};
 }
 // Newest verified snapshot per source observed at or before `before`, from the append-only index.
 async function latestSnapshots(a,date,before){
@@ -142,8 +162,9 @@ function assess(row,{injury,priorAppearances,weak,goalie={check:null,status:null
  const total=Object.keys(checks).length,score=Object.values(checks).filter(v=>v===true).length/total;
  const reasons=[];if(checks.availability===false)reasons.push("availability_risk");if(checks.availability===null)reasons.push("availability_unknown");
  if(!checks.history)reasons.push("thin_history");if(!checks.market)reasons.push("weak_market");
- if(checks.goalie===false)reasons.push("goalie_not_reported_starter");else if(row.sport==="NHL"&&checks.goalie===null)reasons.push("goalie_unconfirmed");
- return {score:Math.round(score*100)/100,hold:checks.availability===false||!checks.market||!checks.history||checks.goalie===false,reasons,goalieStatus:goalie.status};
+ if(checks.goalie===false)reasons.push("goalie_start_unlikely_or_uncertain");else if(row.sport==="NHL"&&checks.goalie===null)reasons.push("goalie_unconfirmed");
+ return {score:Math.round(score*100)/100,hold:checks.availability===false||!checks.market||!checks.history||checks.goalie===false,reasons,goalieStatus:goalie.status,
+  ...(goalie.startProbability!==undefined?{goalieStartProbability:goalie.startProbability}:{}),...(goalie.opponentTopStartProbability!==undefined?{opponentGoalieTopStartProbability:goalie.opponentTopStartProbability}:{})};
 }
 async function frozenRows(a,today,{days=7,diag={}}={}){
  const {verifyRead}=require("./morning-paper-research.cjs"),rows=[];
@@ -169,9 +190,9 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label}){
   const team=ev?.teams?.find(x=>x.code===r.team),aliases=team?[team.code,...(team.aliases??[])].map(norm):[];
   const opp=ev?.teams?.find(x=>x.code===r.opponent),oppAliases=opp?[opp.code,...(opp.aliases??[])].map(norm):[];
   const injury=p?statusFor(snaps,r.sport,p.name,r.team,aliases):{status:"identity_name_unavailable",known:false};
-  const a1=assess(r,{injury,priorAppearances:r.priorAppearances,weak:weak.has(r.sport+"|"+r.market),goalie:p?goalieCheck(r,p.name,gsnap,aliases,oppAliases):{check:null,status:"identity_name_unavailable"}});
+  const a1=assess(r,{injury,priorAppearances:r.priorAppearances,weak:weak.has(r.sport+"|"+r.market),goalie:p?goalieCheck(r,p.name,gsnap,aliases,oppAliases,{starts:snaps.NHLGoalieStarts?.starts??null,playerId:r.playerId}):{check:null,status:"identity_name_unavailable"}});
   if(a1.hold)counts.held++;if(a1.reasons.includes("availability_risk"))counts.availabilityRisk++;if(a1.reasons.includes("availability_unknown"))counts.availabilityUnknown++;
-  if(a1.reasons.includes("thin_history"))counts.thinHistory++;if(a1.reasons.includes("weak_market"))counts.weakMarket++;if(a1.reasons.includes("goalie_not_reported_starter"))counts.goalieNotStarter++;if(/confirmed$/.test(a1.goalieStatus??""))counts.goalieConfirmed++;
+  if(a1.reasons.includes("thin_history"))counts.thinHistory++;if(a1.reasons.includes("weak_market"))counts.weakMarket++;if(a1.reasons.includes("goalie_start_unlikely_or_uncertain"))counts.goalieNotStarter++;if(/confirmed/.test(a1.goalieStatus??""))counts.goalieConfirmed++;
   decisions.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,injuryStatus:injury.status,injuryObservedAt:injury.observedAt??null,...freshness(snaps,r.sport,t),...a1});
  }
  // Recheck at completion: a decision is only recorded for games that have not started (15-minute margin).
@@ -183,6 +204,18 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label}){
  // Append-only index so readers can find decision docs without a list API.
  const readbackAt=new Date(now()).toISOString();
  for(let i=0;i<500;i++){if(await a.putIfAbsent(HOLDS+"/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({key:HOLDS+"/"+date+"/"+label+"-"+sha(doc).slice(0,16)+".json",digest:sha(doc),decidedAt:new Date(completedAt).toISOString(),readbackAt})+"\n")))break;}
+ // Start-probability feed for the v4 lane: every upcoming NHL team game among open rows, with reported status.
+ if(snaps.NHLGoalieStarts?.starts){const G=require("../src/nhl-goalie-start-probability.cjs"),games=new Map();
+  for(const r of rows.filter(x=>x.sport==="NHL"))for(const tm of [r.team,r.opponent]){const k=tm+"|"+r.startAt;if(games.has(k))continue;
+   const f=G.predict(snaps.NHLGoalieStarts.starts,tm,r.startAt);if(!f)continue;
+   const rep=(gsnap?.rows??[]).filter(g=>norm(g.team)===norm(tm)||norm(g.team)===norm(({TBL:"TB",LAK:"LA",NJD:"NJ",SJS:"SJ"})[tm]??""));
+   games.set(k,{...f,reported:rep.filter(g=>Math.abs(dt(g.startAt)-dt(r.startAt))<=3*3600000).map(g=>({status:g.status}))});}
+  if(games.size){const fd=Buffer.from(JSON.stringify({kind:"restricted_nhl_goalie_start_probability_v1",date,label,decidedAt:new Date(completedAt).toISOString(),
+    model:"previous-starter repeat rate by rest context + recent-start shares (src/nhl-goalie-start-probability.cjs)",backtest:snaps.NHLGoalieStarts.backtest,
+    historyObservedAt:snaps.NHLGoalieStarts.observedAt,reportedObservedAt:gsnap?.observedAt??null,games:[...games.values()]})+"\n");
+   const fk="morning/goalie-start-probability-v1/"+date+"/"+label+"-"+sha(fd).slice(0,16)+".json";await immutable(a,fk,fd);
+   for(let i=0;i<500;i++)if(await a.putIfAbsent("morning/goalie-start-probability-v1/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({key:fk,digest:sha(fd),decidedAt:new Date(completedAt).toISOString()})+"\n")))break;
+   counts.goalieFeedGames=games.size;counts.goalieBacktest=snaps.NHLGoalieStarts.backtest;}}
  const byFreezeDate={};for(const r of rows){const k=r.sport+"|"+String(r.asOf).slice(0,10);byFreezeDate[k]=(byFreezeDate[k]??0)+1;}
  return {status:"holds_frozen",date,label,...counts,weakMarkets:weak.size,byFreezeDate,frozenByDate:diag};
 }

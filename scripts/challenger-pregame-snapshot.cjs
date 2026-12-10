@@ -33,8 +33,9 @@ function spawnWorker(models,t0){
  return new Promise(res=>{const c=require("node:child_process").spawn(process.execPath,[__filename],{env:{...process.env,SNAPSHOT_WORKER_MODELS:models.join(","),SNAPSHOT_AT:new Date(t0).toISOString(),SNAPSHOT_WORKER_OUT:out},stdio:["ignore","ignore","inherit"]});
   c.on("error",()=>res(null));c.on("exit",code=>{if(code!==0)return res(null);try{res(JSON.parse(fs.readFileSync(out,"utf8")));}catch{res(null);}});});
 }
-async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel=process.env.SNAPSHOT_PARALLEL!=="0"}={}){
- // Parallel scoring: workers re-run the same deterministic loading with the parent's fixed clock and score
+async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel=process.env.SNAPSHOT_PARALLEL==="1"}={}){
+ // Parallel scoring (opt-in, SNAPSHOT_PARALLEL=1; off by default after run 48654720120 starved one 16 GB runner of
+ // memory with three processes): workers re-run the same deterministic loading with the parent's fixed clock and score
  // [v1,v3] and [v2,v4]; results are used only when their row keys and their v1/v2 outputs are bit-identical to the
  // parent's own. Otherwise (or if a worker fails) the parent scores sequentially, exactly as before.
  const worker=process.env.SNAPSHOT_WORKER_MODELS?process.env.SNAPSHOT_WORKER_MODELS.split(","):null;

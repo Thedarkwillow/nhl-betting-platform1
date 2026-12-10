@@ -4,7 +4,7 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2026-12-09",
   "pacificDate": "2026-12-09",
-  "observedAtUTC": "2026-12-10T05:00:13.654Z",
+  "observedAtUTC": "2026-12-10T06:48:13.990Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
@@ -28,11 +28,11 @@
     {
       "gameId": 2026020498,
       "startTimeUTC": "2026-12-10T02:30:00Z",
-      "state": "LIVE",
+      "state": "OFF",
       "away": "SJS",
       "home": "LAK",
-      "awayScore": 2,
-      "homeScore": 4
+      "awayScore": 3,
+      "homeScore": 6
     }
   ]
 }

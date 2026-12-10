@@ -29,3 +29,8 @@ test("redistribution follows the sport's workload unit (NHL ice minutes)",()=>{
   if(!miss)h.push({market:"sog",playerId:"C1",team:"NHL1",eventId:e,startAt:day(i),value:3,workload:{unit:"ice_minutes",value:21}});}
  const r=L.redistribution(T.index(h),{playerId:"W",team:"NHL1",market:"sog",line:2.5,outIds:["C1"],before:day(41)});a.ok(r.workloadDelta>2);a.ok(r.p>0.5);
 });
+test("unavailable layers report why (counts only)",()=>{
+ const L2=require("../src/v5-injury-layers.cjs"),T2=require("../src/teammate-absence.cjs"),w={};
+ a.equal(L2.redistribution(T2.index([]),{playerId:"P",team:"AAA",market:"points",line:1.5,outIds:["X"],before:"2026-12-01T00:00:00Z"},w),null);a.ok(typeof w.reason==="string");
+ const o={};a.equal(L2.opponentEffect(T2.index([]),[],{playerId:"P",opponent:"BBB",market:"points",line:1.5,outIds:["X"],before:"2026-12-01T00:00:00Z"},o),null);a.equal(o.reason,"fewer_than_10_opponent_games");
+});

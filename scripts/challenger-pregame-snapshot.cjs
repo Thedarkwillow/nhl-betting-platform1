@@ -56,6 +56,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   if(info){v5.withDecision++;try{lay=V5.layerInputs(r.g,tix,finals,info,{},p4);}catch{}if(info.teammatesOut.length)v5.teammateOut++;if(info.opponentOut.length)v5.opponentOut++;}
   const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""));if(abstain)v5.abstained++;
   if(Number.isFinite(lay.injury))v5.injuryLayer++;if(Number.isFinite(lay.opponent))v5.opponentLayer++;
+  for(const [k,x] of [["injuryUnavailable",lay.injuryReason],["opponentUnavailable",lay.opponentReason]])if(x){v5[k]??={};v5[k][x]=(v5[k][x]??0)+1;}
   r.v5={p:V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent},weights,abstain),abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,
    teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,injury:lay.injury,opponent:lay.opponent};}
  status.v5=v5.rows?"scored":"no_predictions";

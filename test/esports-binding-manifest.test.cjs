@@ -23,3 +23,13 @@ test("scope recomputed from native labels when the captured row has none",()=>{
  a.equal(x.market,"underdogFantasyPoints");a.deepEqual(x.maps,[1,2]);
  a.equal(offerOf({native:{sourceMarket:"x",displayMarket:"y"}},"t","DOTA2").market,null);
 });
+test("Dota same-name opponents bind only when exactly one was active in the 90 days before the offer",()=>{
+ const pros=[{account_id:11,name:"Yatoro",team_id:100,team_name:"Team Spirit"}],start=Date.parse("2026-12-09T18:00:00Z")/1000,day=86400;
+ const mk=last=>[{team_id:100,name:"Team Spirit"},{team_id:201,name:"Tundra Esports",last_match_time:start-5*day},{team_id:202,name:"Tundra Esports",last_match_time:last}];
+ let r=bindDota([o("Yatoro",["Team Spirit","Tundra Esports"])],pros,mk(start-400*day));
+ a.equal(r.counts.bound,1);a.equal(r.counts.opponentByRecentActivity,1);a.equal(r.records[0].opponent.id,201);a.equal(r.records[0].opponent.rule,"only_candidate_active_90d");
+ r=bindDota([o("Yatoro",["Team Spirit","Tundra Esports"])],pros,mk(start-10*day));a.equal(r.counts.bound,0);a.equal(r.counts.ambiguousOpponent,1);
+ // activity after the offer start is not evidence
+ r=bindDota([o("Yatoro",["Team Spirit","Tundra Esports"])],pros,[{team_id:100,name:"Team Spirit"},{team_id:201,name:"Tundra Esports",last_match_time:start+day},{team_id:202,name:"Tundra Esports"}]);
+ a.equal(r.counts.bound,0);a.equal(r.counts.ambiguousOpponent,1);
+});

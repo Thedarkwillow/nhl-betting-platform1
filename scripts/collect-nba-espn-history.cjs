@@ -123,7 +123,8 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
    doc={kind:"nba_espn_reconciled_game_v1",gameId:t.gameId,startAt:t.startAt,home:t.home,away:t.away,espnEventId:String(ev[0].id),observedAt:now().toISOString(),responseSha256:sha(s.bytes),
     labels:{observed:"ESPN box values reconciled to the official NBA box; ESPN coordinate shot zones when the frame is verified; did-not-play flags as ESPN reports them",derived:"possessions, pace, usage, true shooting and effective FG computed from the reconciled box"},...g};}
   catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"parse_failed";report.quarantined[k]=(report.quarantined[k]??0)+1;
-   await immutable(a,BASE+"/quarantine/"+t.gameId+"-"+k+".json",Buffer.from(JSON.stringify({gameId:t.gameId,reason:k,responseSha256:sha(s.bytes),at:now().toISOString()})+"\n"));continue;}
+   // First quarantine record per game and reason is kept; a later retry of the same game must not fail the run.
+   await a.putIfAbsent(BASE+"/quarantine/"+t.gameId+"-"+k+".json",Buffer.from(JSON.stringify({gameId:t.gameId,reason:k,responseSha256:sha(s.bytes),at:now().toISOString()})+"\n"));continue;}
   const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"+sha(bytes).slice(0,16)+".json";
   await immutable(a,key,bytes);await immutable(a,BASE+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:doc.players.length,absences:doc.absences.length,zones:doc.shotFrame.status})+"\n"));
   report.archived++;report.byMonth[t.startAt.slice(0,7)]=(report.byMonth[t.startAt.slice(0,7)]??0)+1;report.absencesRecorded+=doc.absences.length;if(doc.shotFrame.status==="verified")report.zonesVerified++;

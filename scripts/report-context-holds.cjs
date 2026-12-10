@@ -15,12 +15,18 @@ function evaluate(graded,docs){
  for(const d of docs)for(const x of d.decisions){const k=JSON.stringify([x.platform,x.offerId,x.asOf]),a=by.get(k)??by.set(k,[]).get(k);a.push({...x,decidedAt:d.readbackAt??d.decidedAt});}
  const out={};
  for(const when of ["firstAfterFreeze","lastBeforeStart"]){
-  const kept=[],held=[],reasons={},covered=[];
+  const kept=[],held=[],reasons={},covered=[],pick=new Map();
   for(const r of graded){if(r.tier!=="standard"||!["higher","lower"].includes(r.outcome))continue;
    const ds=(by.get(JSON.stringify([r.platform,r.offerId,r.asOf]))??[]).filter(x=>dt(x.decidedAt)<dt(r.startAt)-15*60000).sort((a,b)=>dt(a.decidedAt)-dt(b.decidedAt));
-   if(!ds.length)continue;const d=when==="firstAfterFreeze"?ds[0]:ds.at(-1);covered.push(r);
+   if(!ds.length)continue;const d=when==="firstAfterFreeze"?ds[0]:ds.at(-1);covered.push(r);pick.set(r,d);
    (d.hold?held:kept).push(r);for(const why of d.reasons)(reasons[why]??=[]).push(r);}
   out[when]={covered:covered.length,kept:stats(kept),held:stats(held),byReason:Object.fromEntries(Object.entries(reasons).map(([k,v])=>[k,stats(v)]))};
+  // Teammate-absence signal: when a teammate is out and the with/without split moved by 15+ points, does the
+  // pick go the way the split points? Also: frozen model vs the without-teammate historical rate as probabilities.
+  const sh=[];for(const r of covered){const d=pick.get(r);const ti=d?.teammateImpact;if(!ti?.shift||!["higher","lower"].includes(r.outcome))continue;
+   const p=r.probability,m=p.higher/(p.higher+p.lower);sh.push({y:r.outcome==="higher"?1:0,dir:ti.shift,model:m,without:ti.withoutTeammateHigherRate});}
+  const hits=sh.filter(x=>(x.dir==="higher")===(x.y===1)).length,br=(f)=>sh.length?Math.round(sh.reduce((s,x)=>s+(f(x)-x.y)**2,0)/sh.length*1e4)/1e4:null;
+  out[when].teammateShift={n:sh.length,hits,hitRate:sh.length?Math.round(hits/sh.length*1e4)/1e4:null,ci95:wilson(hits,sh.length),modelBrier:br(x=>x.model),withoutTeammateRateBrier:br(x=>Math.min(0.95,Math.max(0.05,x.without)))};
  }
  return out;
 }

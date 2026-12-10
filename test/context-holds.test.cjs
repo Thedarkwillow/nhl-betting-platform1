@@ -84,3 +84,9 @@ test("NFL official inactives and news override",()=>{
  const n=C.statusFor(snaps,"NBA","Jalen Smith","CHI",["chi"],{since:"2026-12-10T14:00:00Z"});a.equal(n.status,"news_ruled_out");a.ok(C.RISK.test(n.status));
  a.equal(C.statusFor(snaps,"NBA","Jalen Smith","CHI",["chi"],{since:"2026-12-10T21:00:00Z"}).status,"not_listed");
 });
+test("teammate-shift evaluation follows the split direction",()=>{
+ const rows=[],docs=[{decidedAt:"2026-12-10T19:00:00Z",readbackAt:"2026-12-10T19:00:05Z",decisions:[]}];
+ for(let i=0;i<4;i++){const r={platform:"PrizePicks",offerId:"o"+i,asOf:"2026-12-10T14:00:00Z",startAt:"2026-12-11T00:00:00Z",tier:"standard",outcome:i<3?"higher":"lower",probability:{higher:0.5,lower:0.5}};rows.push(r);
+  docs[0].decisions.push({platform:"PrizePicks",offerId:"o"+i,asOf:r.asOf,hold:false,reasons:[],teammateImpact:{shift:"higher",withoutTeammateHigherRate:0.7}});}
+ const e=R.evaluate(rows,docs);a.equal(e.lastBeforeStart.teammateShift.n,4);a.equal(e.lastBeforeStart.teammateShift.hitRate,0.75);
+});

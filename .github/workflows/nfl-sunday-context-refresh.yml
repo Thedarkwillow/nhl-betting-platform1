@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/context-holds.test.cjs test/news-context.test.cjs test/nba-official-injury-report.test.cjs test/nhl-goalie-start-probability.test.cjs
+      - run: node --test test/context-holds.test.cjs test/news-context.test.cjs test/teammate-absence.test.cjs test/nba-official-injury-report.test.cjs test/nhl-goalie-start-probability.test.cjs
       - name: PDF text tool for the official NBA injury report
         run: command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
       - name: Snapshot and decide (Sunday slot only)

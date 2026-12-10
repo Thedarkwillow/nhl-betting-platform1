@@ -1,12 +1,15 @@
 "use strict";
-// Structure-only reconnaissance of owner-permitted esports statistics sites (bo3.gg, gol.gg, BreakingPoint).
+// Structure-only reconnaissance of owner-permitted esports statistics sites (bo3.gg, gol.gg, BreakingPoint; HLTV and
+// VLR.gg after the owner's 2026-12-10 permission report).
 // Logs page shape (status, embedded data keys, table headers, API hosts, link patterns), never page content.
 // Bounded: at most 8 requests per site, 2 seconds apart; stops a site on 401/403/429.
 const {createHash}=require("node:crypto");
 const SITES={
  bo3:{origin:"https://bo3.gg",seeds:["/matches/finished","/matches/current","/teams","/players"]},
  golgg:{origin:"https://gol.gg",seeds:["/game/stats/80283/page-fullstats/"],chains:[]},
- breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:[],chains:[{start:"/matches",steps:["trpc:completedMatch"]}]}
+ breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:[],chains:[{start:"/matches",steps:["trpc:completedMatch"]}]},
+ hltv:{origin:"https://www.hltv.org",seeds:["/results","/stats/players"]},
+ vlr:{origin:"https://www.vlr.gg",seeds:["/matches/results","/stats"]}
 };
 const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";
 const MAX=12,GAP=2000,sleep=ms=>new Promise(r=>setTimeout(r,ms));

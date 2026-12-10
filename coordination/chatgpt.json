@@ -2,9 +2,24 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": null,
-  "claims": [],
+  "updatedAt": "2026-12-10T19:14:52Z",
+  "claims": [
+    {
+      "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
+      "status": "active",
+      "paths": [
+        ".github/workflows/discord-bot-destinations.yml",
+        "scripts/discord-bot-destinations.cjs",
+        "test/discord-bot-destinations.test.cjs",
+        "docs/development-reports/2026-12-10-chatgpt-discord.md"
+      ],
+      "prs": [
+        993
+      ],
+      "next": "Resolve conflict, test and verify automatic receipt"
+    }
+  ],
   "handoffs": [],
   "acknowledged": [],
-  "note": "Unconfirmed initial registry; lane must publish its own actual status. Empty claims do not mean idle."
+  "note": "Manual ChatGPT lane claim; scheduled session must not overlap."
 }

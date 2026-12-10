@@ -27,25 +27,28 @@ function espnGames(doc,date,at){
  }
  return out;
 }
-async function get(url,client,accept){
- const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{Accept:accept,"User-Agent":"NBA schedule research/1.0"}});
+// One retry after a short pause for transient statuses (403/429/5xx observed from the NBA CDN); anything else fails.
+async function get(url,client,accept,{pause=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ let r;for(let i=0;i<2;i++){r=await client(url,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{Accept:accept,"User-Agent":"NBA schedule research/1.0"}});
+  if(r.ok||!(r.status===403||r.status===429||r.status>=500)||i===1)break;await pause(1500);}
  if(!r.ok)throw Error("schedule_http_"+r.status);
  const raw=await r.text();if(raw.length>8000000)throw Error("schedule response bound");return raw;
 }
-async function collect(date,at,client=fetch,clock=()=>new Date().toISOString()){
+async function collect(date,at,client=fetch,clock=()=>new Date().toISOString(),opts={}){
  // Today or the next two Eastern dates only (next-day slates are listed on morning boards).
  const ahead=[0,1,2].map(k=>et(dt(at)+k*86400000));if(!ahead.includes(date))throw Error("incorrect date");
  const sourceUrl="https://www.nba.com/games?date="+date;
- const raw=await get(sourceUrl,client,"text/html"),found=links(raw),previews=previewLinks(raw);
+ const raw=await get(sourceUrl,client,"text/html",opts),found=links(raw),previews=previewLinks(raw);
  if(!found.size||!previews.size)throw Error("no official preview routes");
  const espnUrl="https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates="+date.replace(/-/g,"")+"&limit=100";
- const independentRaw=await get(espnUrl,client,"application/json"),rows=espnGames(JSON.parse(independentRaw),date,at);
- const games=[],excluded={noUniqueOfficialId:0,noPreview:0,clockMismatch:0};
+ const independentRaw=await get(espnUrl,client,"application/json",opts),rows=espnGames(JSON.parse(independentRaw),date,at);
+ const games=[],excluded={noUniqueOfficialId:0,noPreview:0,clockMismatch:0,previewFetchFailed:0};
  for(const x of rows){
   const ids=found.get(x.away+"@"+x.home);if(ids?.size!==1){excluded.noUniqueOfficialId++;continue;}
   const id=[...ids][0],route="/game/"+x.away.toLowerCase()+"-vs-"+x.home.toLowerCase()+"-"+id;
   if(!previews.has(route)){excluded.noPreview++;continue;}
-  const url="https://www.nba.com"+route,html=await get(url,client,"text/html");
+  // A preview page that cannot be fetched excludes only that game (it stays unverified), not the whole date.
+  const url="https://www.nba.com"+route;let html;try{html=await get(url,client,"text/html",opts);}catch{excluded.previewFetchFailed++;continue;}
   if(!pageTime(html,x.startAt,url)){excluded.clockMismatch++;continue;}
   games.push({...x,gameId:Number(id),status:1,sourceUrl:url,sourceResponseSha256:hash(html),statusEvidence:"official dated preview link plus ESPN explicit scheduled status"});
  }

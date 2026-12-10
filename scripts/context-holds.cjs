@@ -234,14 +234,21 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label,teammateH
   if(a1.hold)counts.held++;if(a1.reasons.includes("availability_risk"))counts.availabilityRisk++;if(a1.reasons.includes("availability_unknown"))counts.availabilityUnknown++;
   if(a1.reasons.includes("thin_history"))counts.thinHistory++;if(a1.reasons.includes("weak_market"))counts.weakMarket++;if(a1.reasons.includes("goalie_start_unlikely_or_uncertain"))counts.goalieNotStarter++;if(/confirmed/.test(a1.goalieStatus??""))counts.goalieConfirmed++;
   // Teammate absences: every rostered teammate's current availability, then with/without splits for this pick.
-  let tm=null;
+  let tm=null,availabilityIds=null;
   if(ev&&p&&teammateHistory){
    const ik=r.sport;if(!txCache.has(ik)){try{txCache.set(ik,T.index(teammateHistory(r.sport,t)));}catch{txCache.set(ik,null);}}
    const ix=txCache.get(ik);
    if(ix){const sk=ck+"|"+r.eventId+"|"+r.team;if(!rosterStatus.has(sk))rosterStatus.set(sk,(ev.roster??[]).filter(x=>x.team===r.team).map(x=>({playerId:x.playerId,status:statusFor(snaps,r.sport,x.name,r.team,aliases,{since:r.asOf,opponent:r.opponent,startAt:r.startAt}).status})));
-    tm=T.impact(ix,r,rosterStatus.get(sk),new Date(t).toISOString());if(tm.teammatesOut)counts.withTeammateOut=(counts.withTeammateOut??0)+1;if(tm.newAbsences)counts.withNewTeammateAbsence=(counts.withNewTeammateAbsence??0)+1;if(tm.establishedAbsences)counts.withEstablishedTeammateAbsence=(counts.withEstablishedTeammateAbsence??0)+1;if(tm.joint)counts.jointAbsence=(counts.jointAbsence??0)+1;if(tm.shift)counts.teammateShift=(counts.teammateShift??0)+1;}
+    tm=T.impact(ix,r,rosterStatus.get(sk),new Date(t).toISOString());
+    // Restricted archive only: pregame availability IDs for V5 redistribution (team and opponent).
+    const ok=r.sport+"|"+r.asOf+"|"+r.eventId+"|"+r.opponent;
+    if(!rosterStatus.has(ok)){const oppT=ev.teams?.find(x=>x.code===r.opponent),oAl=oppT?[oppT.code,...(oppT.aliases??[])].map(norm):[];
+     rosterStatus.set(ok,(ev.roster??[]).filter(x=>x.team===r.opponent).map(x=>({playerId:x.playerId,status:statusFor(snaps,r.sport,x.name,r.opponent,oAl,{since:r.asOf,opponent:r.team,startAt:r.startAt}).status})));}
+    availabilityIds={teammatesOut:rosterStatus.get(sk).filter(x=>T.OUT.test(x.status)&&String(x.playerId)!==String(r.playerId)).map(x=>String(x.playerId)),
+     teammatesQuestionable:rosterStatus.get(sk).filter(x=>T.UNSURE.test(x.status)&&String(x.playerId)!==String(r.playerId)).map(x=>({id:String(x.playerId),status:x.status})),
+     opponentOut:rosterStatus.get(ok).filter(x=>T.OUT.test(x.status)).map(x=>String(x.playerId))};if(tm.teammatesOut)counts.withTeammateOut=(counts.withTeammateOut??0)+1;if(tm.newAbsences)counts.withNewTeammateAbsence=(counts.withNewTeammateAbsence??0)+1;if(tm.establishedAbsences)counts.withEstablishedTeammateAbsence=(counts.withEstablishedTeammateAbsence??0)+1;if(tm.joint)counts.jointAbsence=(counts.jointAbsence??0)+1;if(tm.shift)counts.teammateShift=(counts.teammateShift??0)+1;}
   }
-  decisions.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,injuryStatus:injury.status,injuryObservedAt:injury.observedAt??null,injurySource:injury.source??null,newsSinceFreeze:injury.news?.status??null,...(tm?{teammateImpact:tm}:{}),...freshness(snaps,r.sport,t),...a1});
+  decisions.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,injuryStatus:injury.status,injuryObservedAt:injury.observedAt??null,injurySource:injury.source??null,newsSinceFreeze:injury.news?.status??null,...(tm?{teammateImpact:tm}:{}),...(availabilityIds?{availabilityIds}:{}),...freshness(snaps,r.sport,t),...a1});
  }
  // Recheck at completion: a decision is only recorded for games that have not started (15-minute margin).
  const completedAt=now(),kept=decisions.filter(x=>dt(x.startAt)>completedAt+15*60000);counts.droppedStartedOrImminent=decisions.length-kept.length;

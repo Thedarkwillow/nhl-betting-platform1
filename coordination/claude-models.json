@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-10T15:48:47Z",
+  "updatedAt": "2026-12-10T19:51:13Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
@@ -12,16 +12,21 @@
     {
       "status": "active",
       "paths": [
-        "src/challenger-v5-evaluation.cjs",
-        "src/v5-injury-layers.cjs",
-        "scripts/evaluate-challenger-v5.cjs",
+        ".github/workflows/challenger-pregame-snapshot.yml",
+        ".github/workflows/challenger-v5-evaluation.yml",
         "config/challenger-v5-reserve.json",
-        ".github/workflows/challenger-v5-evaluation.yml"
+        "scripts/challenger-pregame-snapshot.cjs",
+        "scripts/evaluate-challenger-v5.cjs",
+        "scripts/report-native-workload-matchup.cjs",
+        "src/challenger-v5-evaluation.cjs",
+        "src/v5-injury-layers.cjs"
       ],
       "prs": [
         989,
         994,
-        1007
+        1007,
+        1021,
+        1026
       ],
       "next": "layer coverage from reason counts; NHL/NFL redistribution from archived pregame decisions; opponent/pace; workload uncertainty; historical roster membership",
       "task": "RP-CHALLENGER-V5-124"
@@ -71,6 +76,26 @@
         987
       ],
       "task": "RP-PAPER-DAILY-GRADE-65"
+    },
+    {
+      "task": "NBA identity coverage (readiness board_replay_match_rate_low)",
+      "status": "active",
+      "paths": [
+        "scripts/nba-official-preview-schedule.cjs"
+      ],
+      "prs": [
+        1027
+      ],
+      "next": "verify at 05:25 readiness; 19 pair-absent rows; position-only conflicts await owner decision"
+    },
+    {
+      "task": "Sportsbook pre-capture allocation (research)",
+      "status": "active",
+      "paths": [
+        "scripts/sportsbook-precapture-prices.cjs",
+        "src/sportsbook-discrepancy-research.cjs"
+      ],
+      "next": "measure match rate by market after tonight's grading; no spend change"
     }
   ],
   "handoffs": [

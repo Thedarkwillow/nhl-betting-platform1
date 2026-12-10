@@ -90,3 +90,34 @@ Handoff `cm-2026-12-10-finals-before-grade` → chatgpt (scheduler/automation ow
 
 ### Checklist status
 No master-roadmap item is checked off. Each needs production evidence that does not exist yet: a completed pregame snapshot, settled NHL rows and qualified slices.
+
+## 11:55 PT update — snapshot profiling, NBA identity, sportsbook credits
+
+### Snapshot runtime (RP-124 / RP-123), outputs unchanged
+- **Profile:** `history()` (called about 46 times per snapshot by `finalsAsOfEachFreeze`, one call per freeze day) took about 35 s per call. 27 s of that was spawning one `git show` process per archived final file.
+- **Fix** ([#1026](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1026), merged): one `git cat-file --batch` per commit, raw bytes cached per (root, HEAD, sport), re-parsed on every call.
+  - Output is byte-identical (SHA-256 of 326,653 values).
+  - Per-call time 35 s → about 4–5 s, so this stage drops from about 27 min to about 4 min per snapshot.
+  - Not a frozen path; the 330-minute timeout from #1021 remains temporary until a timed production run confirms the new duration.
+- Rerun 48621218465 started before #1026 merged, so it still uses the old reader. Its stage timings (from #1021) will show the remaining bottlenecks.
+
+### NBA identity (06:00 board: 120 no-event rows, 175 roster conflicts)
+- Diagnoses [48628646702](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48628646702) (identity path) and [48629738619](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48629738619) (miss breakdown) found the following.
+- **120 `identity_event_not_matched` rows:** all are one Dec 11 game 35 h ahead, which has no official nba.com ID. The cause: one cdn.nba.com 403 aborted a whole date's official schedule collection (`nba_preview_unavailable`, `nba_official_schedule_unmatched: 1`).
+  - Fix [#1027](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1027) (merged): retry 403/429/5xx once, and exclude only the failing game rather than the date. Verification requirements are unchanged.
+  - Verify at the next 05:25 readiness run.
+- 19 more NBA rows have no matching team pair; still to investigate.
+- **Roster-field conflicts:** all position-only, with zero jersey conflicts.
+  - NBA (156): C→F 63, SF→G 59, SG→F 18, PF→C 11, PF→G 5.
+  - NHL (157): LW→C 88, RW→C 36, RW→LW 19, C→RW 8, LW→RW 6.
+  - The identity rule (`assets/current-prop-research.js`) accepts adjacent position labels only with an exact jersey match on both sides, and these rows have no jersey match available.
+  - Accepting them would weaken an identity safeguard (name + team + adjacent position, with no second confirmation), so this is left for the owner to decide. No change made.
+
+### Sportsbook credit allocation (no spend change)
+- **Budget per slot:** `floor((balance − 2,000 reserve − (remaining DFS slots + 1) × 280) / remaining slots)`, capped at 60. That came to 21 per slot today; the reserve and the full DFS allotment are protected. Observed: 15,543 → 15,242 between the 05:35 and 08:35 runs, which is 280 DFS + 21 sportsbook.
+- **Allocation:** 1 credit per event-market, round-robin, today's games first. 21 credits therefore buy only market 1 per event: NBA points, NHL shots on goal. The 09 slot re-buys the same event-market pairs, and NFL Sunday games get 1 market on Thursday.
+- **Evidence gap:** discrepancy research (19:40Z) shows 0 of 1,795 graded standard rows with any sportsbook quote. Expected: pre-capture started Dec 10, and those games grade tonight.
+- **Candidate changes, same spend:** to evaluate after tonight's grading gives match rates by market, not applied yet.
+  1. Weight market choice by the previous slot's frozen offer mix per sport.
+  2. Have the 09 slot buy the next market rather than repeat the 06 slot.
+  3. Price NFL only within about 24 h of kickoff.

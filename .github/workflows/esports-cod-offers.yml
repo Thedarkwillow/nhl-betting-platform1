@@ -6,7 +6,7 @@ on:
     paths: ['.github/workflows/esports-cod-offers.yml','scripts/esports-cod-offers.cjs','src/esports-cod-offers.cjs','src/esports-kill-model.cjs','test/esports-cod-offers.test.cjs']
   workflow_dispatch:
     inputs:
-      mode: {description: 'grade, freeze or dry (freeze/dry use the latest capture unless key is set)', required: false, default: 'grade'}
+      mode: {description: 'grade, freeze, dry or roster-probe (freeze/dry use the latest capture unless key is set)', required: false, default: 'grade'}
       key: {description: 'Partner COD capture key (optional)', required: false, default: 'latest'}
   schedule:
     # Hourly at :47 UTC: freeze the latest capture (picks published close to the start are used when they appear), then
@@ -59,6 +59,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then node scripts/esports-cod-offers.cjs freeze latest --dry; exit 0; fi
           if [ "$EVENT" = schedule ]; then node scripts/esports-cod-offers.cjs freeze latest || echo 'freeze failed'; node scripts/esports-cod-offers.cjs grade; exit 0; fi
           if [ -z "$MODE" ] || [ "$MODE" = grade ]; then node scripts/esports-cod-offers.cjs grade; exit 0; fi
+          if [ "$MODE" = roster-probe ]; then node scripts/esports-cod-offers.cjs roster-probe; exit 0; fi
           if [ "$MODE" = dry ]; then node scripts/esports-cod-offers.cjs freeze "${KEY:-latest}" --dry; exit 0; fi
           if [ "$MODE" = freeze ]; then node scripts/esports-cod-offers.cjs freeze "${KEY:-latest}"; exit 0; fi
           echo "unknown mode"; exit 1

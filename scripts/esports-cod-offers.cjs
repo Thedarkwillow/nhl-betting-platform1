@@ -119,7 +119,21 @@ async function latestCapture(a,{now=()=>new Date(),hours=30}={}){
   const key="morning/esports-partner-offers-v1/"+p.year+"-"+p.month+"-"+p.day+"/"+p.hour+p.minute+"-COD.json";if(await a.read(key,{missingOk:true}))return key;}
  return null;
 }
-if(require.main===module)(async()=>{
+// Shape-only probe of BreakingPoint's per-match roster procedure (names never printed): which input it takes and how
+// many listed players carry ids and team ids, compared with the rows embedded in the match page.
+function shape(v,d=3){if(v===null||typeof v!=="object")return typeof v;if(Array.isArray(v))return v.length?["array("+v.length+")",shape(v[0],d-1)]:"array(0)";if(d<0)return "object";return Object.fromEntries(Object.keys(v).slice(0,30).map(k=>[k,shape(v[k],d-1)]));}
+async function rosterProbe({client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ const report={kind:"breakingpoint_cod_roster_probe_v1",requests:0,stopped:null,failures:{},attempts:[]},get=http({client,pause,report,maxRequests:8});
+ const h=await get("/matches","text/html");if(!h)return report;const up=BP.matchList(BP.nextData(h)).upcoming.sort((a,b)=>dt(a.datetime)-dt(b.datetime));
+ const m=up[0];if(!m){report.status="no_upcoming";return report;}
+ for(const input of [{matchId:m.matchId},{id:m.matchId},{matchId:m.matchId,slug:"cod"}]){
+  const txt=await get("/api/trpc/teams.fetchBothTeamsPlayersForMatch?input="+encodeURIComponent(JSON.stringify({json:input})),"application/json");
+  let data=null;try{data=JSON.parse(txt??"null")?.result?.data?.json;}catch{}
+  report.attempts.push({inputKeys:Object.keys(input),ok:Boolean(data),shape:data?shape(data,3):null});if(data)break;}
+ return report;
+}
+if(require.main===module&&process.argv[2]==="roster-probe"){rosterProbe().then(r=>console.log(JSON.stringify(r)));}
+else if(require.main===module)(async()=>{
  let [mode,key]=process.argv.slice(2);const a=archiveFrom(process.env);
  if(mode==="freeze"&&key==="latest"){key=await latestCapture(a);if(!key){console.log(JSON.stringify({kind:"esports_cod_offer_freeze_v1",status:"no_recent_capture"}));return;}}
  if(mode==="freeze")console.log(JSON.stringify(await freeze(a,key,{dry:process.argv.includes("--dry")})));

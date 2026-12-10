@@ -10,6 +10,41 @@ const {buildNbaContext}=require("../src/nba-context-v4.cjs");
 const ESPN="morning/nba-espn-history-v1",dt=Date.parse;
 const revision=(root=path.join(__dirname,".."))=>require("node:crypto").createHash("sha256").update(Buffer.concat(V5_FILES.map(f=>fs.readFileSync(path.join(root,f))))).digest("hex").slice(0,16);
 async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length)await fn(items[i++]);}));}
+const ALIAS={GS:"GSW",NY:"NYK",NO:"NOP",SA:"SAS",UTAH:"UTA",WSH:"WAS",PHO:"PHX",BRK:"BKN",NOR:"NOP"};
+const tcode=x=>ALIAS[String(x??"").toUpperCase()]??String(x??"").toUpperCase();
+async function nbaPregameAvailability(a,grades,finals){
+ const N=require("../src/nba-official-injury-report.cjs"),L=require("../src/v5-injury-layers.cjs"),TA=require("../src/teammate-absence.cjs");
+ const {execFileSync}=require("node:child_process"),os=require("node:os");
+ const nba=grades.filter(g=>g.sport==="NBA"&&g.tier==="standard"&&["higher","lower"].includes(g.outcome));
+ const starts=[...new Set(nba.map(g=>g.startAt))].sort().slice(-80),byStart=new Map(),cache=new Map();let requests=0,found=0;
+ for(const st of starts){for(const url of N.candidates(dt(st)-30*60000,8)){
+   if(cache.has(url)){if(cache.get(url)){byStart.set(st,cache.get(url));break;}continue;}
+   if(requests>=300)break;requests++;
+   const r=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(20000)}).catch(()=>null);
+   if(!r||!r.ok){cache.set(url,null);continue;}
+   const b=Buffer.from(await r.arrayBuffer());if(b.subarray(0,4).toString()!=="%PDF"){cache.set(url,null);continue;}
+   const f=path.join(os.tmpdir(),"v5-nba-"+requests+".pdf");fs.writeFileSync(f,b);
+   try{const p=N.parse(execFileSync("pdftotext",["-layout",f,"-"],{encoding:"utf8",timeout:30000,maxBuffer:16e6}));cache.set(url,p);byStart.set(st,p);found++;}catch{cache.set(url,null);}
+   break;}}
+ // Names -> IDs from the independent identity rosters of each game date.
+ const {build}=require("./build-current-prop-identity-context.cjs"),{ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
+ const idx=new Map();
+ for(const st of byStart.keys()){const at=new Date(dt(st)-3*3600000).toISOString();let evs=[];try{evs=build(ROOT,at,{sport:"NBA"}).events??[];}catch{}
+  const m=new Map();for(const e of evs)for(const p of e.roster??[]){const k=tcode(p.team)+"|"+L.norm(p.name);const s=m.get(k)??m.set(k,new Set()).get(k);s.add(String(p.playerId));}idx.set(st,m);}
+ const idOf=(st,team,name)=>{const s=idx.get(st)?.get(tcode(team)+"|"+L.norm(name));return s?.size===1?[...s][0]:null;};
+ const injuryFor=g=>{if(g.sport!=="NBA")return null;const rep=byStart.get(g.startAt);if(!rep)return null;
+  const T=tcode(g.team),O=tcode(g.opponent);if(rep.notSubmitted.includes(T))return null;
+  const rows=rep.rows.map(x=>({...x,team:tcode(x.team),id:idOf(g.startAt,x.team,x.name)})).filter(x=>x.id);
+  const self=rows.find(x=>x.id===String(g.playerId)&&x.team===T);
+  return {selfOut:!!self&&/^out$/i.test(self.status),teammatesOut:rows.filter(x=>x.team===T&&x.id!==String(g.playerId)&&/^out$/i.test(x.status)).map(x=>x.id),
+   teammatesQuestionable:rows.filter(x=>x.team===T&&x.id!==String(g.playerId)&&/^(questionable|doubtful)$/i.test(x.status)).map(x=>({id:x.id,status:x.status})),
+   opponentOut:rows.filter(x=>x.team===O&&/^out$/i.test(x.status)).map(x=>x.id)};};
+ // Empirical status -> missed-game pairs: listed players vs the official box of their team's game.
+ const ix=TA.index(finals.filter(v=>v.sport==="NBA")),statusPairs=[];
+ for(const [st,rep] of byStart)for(const x of rep.rows){const id=idOf(st,x.team,x.name);if(!id)continue;const tg=ix.teamGames.get(tcode(x.team));if(!tg)continue;
+  const ev=[...tg].find(([,s])=>Math.abs(dt(s)-dt(st))<=12*3600000);if(!ev)continue;statusPairs.push({status:x.status,appeared:!!ix.appear.get(id+"|"+tcode(x.team))?.has(ev[0]),startAt:ev[1]});}
+ return {injuryFor,statusPairs,officialReports:{gameTimes:starts.length,reportsFound:found,requests}};
+}
 async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirname,"..")}={}){
  if(require("./evaluate-challenger-v4.cjs").revision(root)!==V4_REVISION)throw Error("v4_revision_changed");
  const t=Date.parse(now().toISOString()),at=new Date(t).toISOString();
@@ -35,9 +70,12 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  const hold=new Map();for(const d of days)for(const doc of await require("./context-holds.cjs").readHolds(a,d).catch(()=>[]))for(const x of doc.decisions){
   const k=JSON.stringify([x.platform,x.offerId,x.asOf]),o=hold.get(k);if(dt(doc.readbackAt)<dt(x.startAt)-15*60000&&(!o||dt(doc.readbackAt)>dt(o.at)))hold.set(k,{...x,at:doc.readbackAt});}
  const decisions=g=>hold.get(JSON.stringify([g.platform,g.offerId,g.asOf]))??null;
+ // Official NBA injury reports read before tip-off (strictly pregame), mapped to player IDs through the independent
+ // identity rosters of that date. Box scores are not used to decide target-game availability.
+ const {injuryFor,statusPairs,officialReports}=await nbaPregameAvailability(a,grades,finals);
  const reg=JSON.parse(fs.readFileSync(path.join(root,"config/challenger-v5-reserve.json"),"utf8"));
- const out=evaluateV5(grades,finals,{generatedAt:at,nba,nfl,quotes,decisions,reserve:{...reg,currentRevision:revision(root)}});
- out.challenger.revision=revision(root);out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,sportsbookDocs:sbDocs.length,pregameDecisions:hold.size};
+ const out=evaluateV5(grades,finals,{generatedAt:at,nba,nfl,quotes,decisions,injuryFor,statusPairs,reserve:{...reg,currentRevision:revision(root)}});
+ out.challenger.revision=revision(root);out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,sportsbookDocs:sbDocs.length,pregameDecisions:hold.size,officialNbaReports:officialReports};
  validatePublic(out);return out;
 }
 if(require.main===module)(async()=>{

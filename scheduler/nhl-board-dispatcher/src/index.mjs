@@ -202,12 +202,25 @@ export async function sportsbookTick({env,now=new Date(),client=fetch}={}){
  if(![200,204].includes(r?.status))throw Error("sportsbook dispatch failed HTTP "+Number(r?.status||0));
  return {decision:"sportsbook_dispatched",day:clock.day,hour:clock.hour,providerRequests:0};
 }
+export const SUNDAY_CONTEXT_WORKFLOW="nfl-sunday-context-refresh.yml";
+// Sunday NFL context refresh at 08:30-08:34 PT (inactives for 10 AM PT kickoffs), before the 08:50 window.
+export async function sundayContextTick({env,now=new Date(),client=fetch}={}){
+ const clock=pacificClock(now),weekday=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short"}).format(now);
+ if(weekday!=="Sun"||clock.hour!==8||clock.minute<28||clock.minute>36)return {decision:"outside_sunday_context_slot",providerRequests:0};
+ const headers=dispatchHeaders(env,"public-sunday-context-cron/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+SUNDAY_CONTEXT_WORKFLOW;
+ const runs=await runsToday(base,now,headers,client);
+ if(runs.some(r=>r.event==="workflow_dispatch"&&pacificClock(Date.parse(r.created_at)).day===clock.day))return {decision:"sunday_context_already_dispatched",providerRequests:0};
+ const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main"})});
+ if(![200,204].includes(r?.status))throw Error("sunday context dispatch failed HTTP "+Number(r?.status||0));
+ return {decision:"sunday_context_dispatched",day:clock.day,providerRequests:0};
+}
 export default {
  async scheduled(_controller,env,ctx){
   ctx.waitUntil((async()=>{
    const now=new Date();
    const clock=pacificClock(now);
    if([5,8].includes(clock.hour)){try{console.log(JSON.stringify({workflow:READINESS_WORKFLOW,...await readinessTick({env,now})}));}catch{console.error(JSON.stringify({workflow:READINESS_WORKFLOW,decision:"readiness_dispatch_failed"}));}}
+   if(clock.hour===8){try{console.log(JSON.stringify({workflow:SUNDAY_CONTEXT_WORKFLOW,...await sundayContextTick({env,now})}));}catch{console.error(JSON.stringify({workflow:SUNDAY_CONTEXT_WORKFLOW,decision:"sunday_context_dispatch_failed"}));}}
    if([5,8].includes(clock.hour)){try{console.log(JSON.stringify({workflow:SPORTSBOOK_WORKFLOW,...await sportsbookTick({env,now})}));}catch{console.error(JSON.stringify({workflow:SPORTSBOOK_WORKFLOW,decision:"sportsbook_dispatch_failed"}));}}
    if([7,10].includes(clock.hour)){
     const late=await Promise.allSettled([lateTick({env,now}),auditTick({env,now})]);

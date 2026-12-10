@@ -47,8 +47,13 @@ function changed(prev,cur){
 async function run(a,{now=()=>Date.now(),identities,readSource=require("./underdog-native-morning.cjs").readSource}={}){
  const startedAt=now(),{date,hour}=dayClock(startedAt);
  if(protectedWindow(startedAt))return {status:"protected_window_skip"};
+ // Optional hard stop (Sunday isolated refresh): never start network reads after this Pacific minute.
+ const stop=Number(process.env.REFORECAST_STOP_MINUTE_PT);
+ const minute=t=>Number(dayClock(t).hour)*60+Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",minute:"2-digit"}).format(new Date(t)));
+ if(Number.isFinite(stop)&&minute(startedAt)>=stop)return {status:"past_stop_minute"};
  const open=(await frozenRows(a,date)).filter(r=>dt(r.startAt)>startedAt+30*60000&&dt(r.startAt)<=startedAt+3*3600000);
  if(!open.length)return {status:"no_rows_starting_within_3h",date};
+ if(Number.isFinite(stop)&&minute(now())>=stop)return {status:"past_stop_minute"};
  const src=await readSource(),offers=[];
  for(const sport of ["NBA","NHL","NFL"]){
   const entries=(src.decoded.groups[sport]??[]).filter(e=>e.identity&&e.scope?.period==="full_game");

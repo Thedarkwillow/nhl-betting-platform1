@@ -78,7 +78,7 @@ async function snapshot(a,{client=fetch,now=()=>Date.now(),label}){
    const j=await r.json();if(!Array.isArray(j.data))throw Error("goalie_starts_contract");rows.push(...j.data);if(j.data.length<100)break;}
   const starts=G.starts(rows),observedAt=new Date(now()).toISOString();
   await put("goalie-starts-NHL","NHLGoalieStarts",{kind:"restricted_nhl_goalie_starts_v1",date,label,observedAt,season,source:"Official NHL stats API (per-game goalie rows)",starts,backtest:G.backtest(starts)});
-  out.NHLGoalieStarts={status:"archived",teamGames:starts.length};
+  out.NHLGoalieStarts={status:"archived",teamGames:starts.length,backtest:G.backtest(starts)};
  }catch(e){out.NHLGoalieStarts={status:/^(goalie_starts_contract|immutable_)/.test(e.message)?e.message:"unavailable"};}
  for(const [sport,path] of Object.entries(SPORTS)){
   try{

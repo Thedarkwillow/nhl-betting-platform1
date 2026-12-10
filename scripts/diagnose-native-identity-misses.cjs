@@ -22,14 +22,11 @@ async function run(a,{date,slot}){
    if(!pair.length){c.pairAbsent++;continue;}
    // Roster-field conflicts: which field disagrees (counts and position code pairs only; no names or numbers).
    const st=M.prepareIdentities({identityEvents:ident.events.filter(e=>e.sport===sport),offers:[o]},doc.at)[0];
-   if(st?.status==="identity_roster_fields_conflict"){c.rosterFieldConflicts??={jerseyOnly:0,positionOnly:0,both:0,positionPairs:{},jerseyPresence:{}};
+   if(st?.status==="identity_roster_fields_conflict"){c.rosterFieldConflicts??={jerseyOnly:0,positionOnly:0,both:0,positionPairs:{}};
     const ev=pair[0].e,own=ev.teams.find(x=>teamIdentityKey(sport,x.code)===t),nm=M.identityKey(sport,o.player);
     for(const p of ev.roster.filter(p=>p.team===own?.code&&M.identityKey(sport,p.name)===nm)){
      const jOk=o.jersey==null||M.jersey(o.jersey)!==null&&(p.jersey==null||M.jersey(o.jersey)===M.jersey(p.jersey)),pOk=o.position==null||(M.position(sport,o.position)!==""&&(!p.position||M.matchingPosition(sport,o.position,p.position)));
      const k=!jOk&&!pOk?"both":!jOk?"jerseyOnly":!pOk?"positionOnly":null;if(k)c.rosterFieldConflicts[k]++;
-     // Which side lacks a usable jersey (the matcher tolerates adjacent position labels only with the same exact jersey).
-     const jp="offer:"+(M.jersey(o.jersey)!==null?"yes":"no")+"|roster:"+(M.jersey(p.jersey)!==null?"yes":"no")+(M.jersey(o.jersey)!==null&&M.jersey(o.jersey)===M.jersey(p.jersey)?"|same":"");
-     if(k)c.rosterFieldConflicts.jerseyPresence[jp]=(c.rosterFieldConflicts.jerseyPresence[jp]??0)+1;
      if(!pOk){const pp=M.position(sport,o.position)+"->"+M.position(sport,p.position);c.rosterFieldConflicts.positionPairs[pp]=(c.rosterFieldConflicts.positionPairs[pp]??0)+1;}}}
    if(st?.status==="identity_roster_fields_conflict")continue;
    const d=Math.min(...pair.map(x=>Math.abs(dt(x.e.startAt)-dt(o.startAt))/60000));if(d===0){c.samePairExactStart++;continue;}

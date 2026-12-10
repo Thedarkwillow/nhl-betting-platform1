@@ -70,7 +70,7 @@ async function run(a,{now=()=>Date.now(),identities,readSource=require("./underd
   const ev=cache.get(ck).find(e=>String(e.eventId)===String(r.eventId)),p=ev?.roster?.find(x=>String(x.playerId)===String(r.playerId));
   const al=c=>{const t=ev?.teams?.find(x=>x.code===c);return t?[t.code,...(t.aliases??[])].map(norm):[];};
   const inj=p?statusFor(snaps,r.sport,p.name,r.team,al(r.team)):null;
-  const goalie=p&&r.sport==="NHL"?goalieCheck(r,p.name,snaps.NHLGoalies??null,al(r.team),al(r.opponent),{starts:snaps.NHLGoalieStarts?.starts??null,playerId:r.playerId}).status:null;
+  const goalie=p&&r.sport==="NHL"?goalieCheck(r,p.name,snaps.NHLGoalies??null,al(r.team),al(r.opponent),{starts:snaps.NHLGoalieStarts?.starts??null,playerId:r.playerId,variant:snaps.NHLGoalieStarts?.variant}).status:null;
   const f={...reforecast(r,offers,inj?.known?inj.status:null),availabilityStatus:inj?.status??"identity_name_unavailable",goalieStatus:goalie,...freshness(snaps,r.sport,startedAt)};
   const why=changed(prior.get(JSON.stringify([r.platform,r.offerId,r.asOf])),f);
   if(!why){counts.unchanged++;continue;}

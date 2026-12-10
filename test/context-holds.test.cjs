@@ -48,3 +48,9 @@ test("pregame re-forecast uses exact-line Underdog price, carries model otherwis
  const c=P.reforecast(row,[b],null);a.equal(c.action,"carry");a.equal(c.lineMoveSignal,"higher");a.equal(c.pregame,0.5);
  a.equal(P.reforecast(row,[v],"Out").action,"abstain");a.equal(P.reforecast(row,[v],"Questionable").action,"reforecast");
 });
+test("official NBA report wins; not-yet-submitted team is unknown, never healthy",()=>{
+ const snaps={NBAOfficial:{observedAt:"t",rows:[{team:"HOU",name:"Jabari Smith Jr.",status:"Questionable"}],notSubmitted:["WAS"]},NBA:{observedAt:"t",rows:[{name:"Jabari Smith Jr.",team:"HOU",status:"Out"}]}};
+ a.equal(C.statusFor(snaps,"NBA","Jabari Smith Jr.","HOU",["hou"]).status,"Questionable");
+ a.equal(C.statusFor(snaps,"NBA","Some Wizard","WAS",["was"]).known,false);
+ a.equal(C.statusFor(snaps,"NBA","Healthy Rocket","HOU",["hou"]).status,"not_listed");
+});

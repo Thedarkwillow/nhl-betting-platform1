@@ -10,7 +10,7 @@
 const {createHash}=require("node:crypto");
 const {archiveFrom,immutable,rosterJoin}=require("./morning-board-identity-join.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
-const {frozenRows,latestSnapshots,statusOf,protectedWindow}=require("./context-holds.cjs");
+const {frozenRows,latestSnapshots,statusFor,protectedWindow}=require("./context-holds.cjs");
 const PREFIX="morning/pregame-reforecast-v1",dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 const pH=p=>p&&(p.higher+p.lower)>0?p.higher/(p.higher+p.lower):null;
@@ -48,7 +48,7 @@ async function run(a,{now=()=>Date.now(),identities,readSource=require("./underd
   const ck=r.sport+"|"+r.asOf;if(!cache.has(ck))cache.set(ck,await identities(r.asOf,r.sport).catch(()=>[]));
   const ev=cache.get(ck).find(e=>String(e.eventId)===String(r.eventId)),p=ev?.roster?.find(x=>String(x.playerId)===String(r.playerId));
   const team=ev?.teams?.find(x=>x.code===r.team),aliases=team?[team.code,...(team.aliases??[])].map(norm):[];
-  const inj=p?statusOf(snaps[r.sport],p.name,r.team,aliases):null;
+  const inj=p?statusFor(snaps,r.sport,p.name,r.team,aliases):null;
   const f=reforecast(r,offers,inj?.known?inj.status:null);counts[f.action]++;if(f.lineMove)counts.lineMoved++;
   rows.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,line:r.line,...f});
  }

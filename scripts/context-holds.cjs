@@ -206,7 +206,8 @@ async function frozenRows(a,today,{days=7,diag={}}={}){
  }}
  return rows;
 }
-async function decide(a,{now=()=>Date.now(),identities,graded=[],label}){
+async function decide(a,{now=()=>Date.now(),identities,graded=[],label,teammateHistory=null}){
+ const T=require("../src/teammate-absence.cjs"),txCache=new Map(),rosterStatus=new Map();
  const t=now(),{date}=dayClock(t),diag={},rows=(await frozenRows(a,date,{diag})).filter(r=>dt(r.startAt)>t+30*60000);
  if(!rows.length)return {status:"no_open_frozen_rows",date};
  const snaps=await latestSnapshots(a,date,t),gsnap=snaps.NHLGoalies??null,{weak,markets}=weakMarkets(graded,t),cache=new Map(),decisions=[],counts={rows:rows.length,goalieNotStarter:0,goalieConfirmed:0,held:0,availabilityRisk:0,availabilityUnknown:0,thinHistory:0,weakMarket:0};
@@ -219,7 +220,15 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label}){
   const a1=assess(r,{injury,priorAppearances:r.priorAppearances,weak:weak.has(r.sport+"|"+r.market),goalie:p?goalieCheck(r,p.name,gsnap,aliases,oppAliases,{starts:snaps.NHLGoalieStarts?.starts??null,playerId:r.playerId,variant:snaps.NHLGoalieStarts?.variant}):{check:null,status:"identity_name_unavailable"}});
   if(a1.hold)counts.held++;if(a1.reasons.includes("availability_risk"))counts.availabilityRisk++;if(a1.reasons.includes("availability_unknown"))counts.availabilityUnknown++;
   if(a1.reasons.includes("thin_history"))counts.thinHistory++;if(a1.reasons.includes("weak_market"))counts.weakMarket++;if(a1.reasons.includes("goalie_start_unlikely_or_uncertain"))counts.goalieNotStarter++;if(/confirmed/.test(a1.goalieStatus??""))counts.goalieConfirmed++;
-  decisions.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,injuryStatus:injury.status,injuryObservedAt:injury.observedAt??null,injurySource:injury.source??null,newsSinceFreeze:injury.news?.status??null,...freshness(snaps,r.sport,t),...a1});
+  // Teammate absences: every rostered teammate's current availability, then with/without splits for this pick.
+  let tm=null;
+  if(ev&&p&&teammateHistory){
+   const ik=r.sport;if(!txCache.has(ik)){try{txCache.set(ik,T.index(teammateHistory(r.sport,t)));}catch{txCache.set(ik,null);}}
+   const ix=txCache.get(ik);
+   if(ix){const sk=ck+"|"+r.eventId+"|"+r.team;if(!rosterStatus.has(sk))rosterStatus.set(sk,(ev.roster??[]).filter(x=>x.team===r.team).map(x=>({playerId:x.playerId,status:statusFor(snaps,r.sport,x.name,r.team,aliases,{since:r.asOf}).status})));
+    tm=T.impact(ix,r,rosterStatus.get(sk),new Date(t).toISOString());if(tm.teammatesOut)counts.withTeammateOut=(counts.withTeammateOut??0)+1;if(tm.shift)counts.teammateShift=(counts.teammateShift??0)+1;}
+  }
+  decisions.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,injuryStatus:injury.status,injuryObservedAt:injury.observedAt??null,injurySource:injury.source??null,newsSinceFreeze:injury.news?.status??null,...(tm?{teammateImpact:tm}:{}),...freshness(snaps,r.sport,t),...a1});
  }
  // Recheck at completion: a decision is only recorded for games that have not started (15-minute margin).
  const completedAt=now(),kept=decisions.filter(x=>dt(x.startAt)>completedAt+15*60000);counts.droppedStartedOrImminent=decisions.length-kept.length;
@@ -264,7 +273,10 @@ async function main(){
   const {build}=require("./build-current-prop-identity-context.cjs"),{ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
   const identities=async(at,sport)=>(await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>build(ROOT,at,{sport}).events})).events;
   let graded=[];try{graded=(await require("./publish-paper-grade-performance.cjs").load(a,{lookbackDays:21})).rows;}catch{}
-  decision=await decide(a,{identities,graded,label});
+  // Local official box-score history (NBA, NHL, NFL) for teammate with/without splits; nothing after the clock.
+  const {history}=require("./morning-paper-research.cjs"),{ROOT:HR}=require("./build-current-prop-nfl-rush-context.cjs");
+  const teammateHistory=(sport,at)=>history(HR,new Date(at).toISOString(),{context:true,sport});
+  decision=await decide(a,{identities,graded,label,teammateHistory});
  }
  console.log(JSON.stringify({snapshot:snap,decision}));
 }

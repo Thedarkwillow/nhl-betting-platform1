@@ -43,7 +43,9 @@ function boardReplay(sport,doc,events,now){
  const rows=(doc?.rows??[]).map(r=>r.identity).filter(o=>o&&dt(o.startAt)>dt(now)+15*60000&&dt(o.startAt)<=dt(now)+HORIZON_H[sport]*3600000).map(o=>({...o,observedAt:now}));
  const res=rows.length?M.prepareIdentities({identityEvents:events.filter(e=>e.sport===sport),offers:rows},now):[];
  const by={};for(const x of res){const s=x.offer?.playerId?"matched":x.status??"unmatched";by[s]=(by[s]??0)+1;}
- const codes=new Set();for(const o of rows)for(const c of [o.team,o.opponent])if(c&&!canonicalTeam(sport,c))codes.add(String(c));
+ // A code resolves when the capture's own matcher maps it to a team of an identity event for this sport.
+ const keys=new Set(events.filter(e=>e.sport===sport).flatMap(e=>e.teams.map(t=>M.teamIdentityKey(sport,t.code))));
+ const codes=new Set();for(const o of rows)for(const c of [o.team,o.opponent])if(c&&!keys.has(M.teamIdentityKey(sport,c))&&!canonicalTeam(sport,c))codes.add(String(c));
  // Team codes are public league abbreviations (no player data), listed so a missing alias can be added.
  return {upcomingRows:rows.length,matched:by.matched??0,matchRate:rows.length?(by.matched??0)/rows.length:null,byStatus:by,unresolvedTeamCodes:codes.size,unresolvedCodes:[...codes].sort().slice(0,10)};
 }

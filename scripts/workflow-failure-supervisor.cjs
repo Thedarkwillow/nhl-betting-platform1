@@ -101,5 +101,6 @@ async function auditFreezes(env,{make=archiveFrom,clock=()=>new Date().toISOStri
 if(require.main===module)(async()=>{
  const r=process.argv[2]==="audit"?await auditFreezes(process.env):await supervise(process.env);
  console.log(JSON.stringify(r));
-})().catch(()=>{console.error("Workflow supervision stopped safely.");process.exitCode=1;});
+})().catch(e=>{const at=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).filter(Boolean).slice(0,3).map(f=>f[1]+"/"+f[2]+":"+f[3]);
+ console.error("Workflow supervision stopped safely.");console.error(JSON.stringify({reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,at}));process.exitCode=1;});
 module.exports={CRITICAL,classify,supervise,auditFreezes,notify};

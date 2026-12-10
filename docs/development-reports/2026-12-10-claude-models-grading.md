@@ -44,3 +44,16 @@ Out 99.6% (n=523) · Questionable 37% (n=25) · Available 14.5% (n=108) · Proba
   - Acceptance: ≥ 100 fit rows per layer on earlier slates, weights fitted on genuinely pregame inputs only.
 - [ ] **RP-ESPORTS-BINDING-CADENCE** (RP-90). The binding manifest runs after each partner esports collection, so bound offers are forecast before they start. Acceptance: zero bound offers skipped as `alreadyStarted` on a production day.
 - [ ] **RP-GOBLIN-FEATURE-RECOVERY** (RP-129). For each sport and market in the #995 funnel, recover missing prior-player history from permitted official finals so unique Goblin offers become scorable. Acceptance: published funnel shows the incumbent-probability share per market before and after.
+
+## 05:15 PT update — grading of the Dec 9 NHL slate (RP-PENDING-BACKLOG-128, RP-PAPER-DAILY-GRADE-65)
+
+- **NBA backlog row resolved.** After #1001, run [48544068480](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48544068480) voided the Nov 29 row (`NBA:void_did_not_play`). Evidence: absent from the complete official box and listed Out on the official pregame report. The NBA pending backlog now has only future events.
+- **Dec 9 NHL finals archived** by run [48548811293](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48548811293): 3 expected finals, 3 new games, 78 rows, `complete: true`. History contains all six NHL markets for 71 players.
+- **744 NHL rows still pending (`player_in_game_market_missing`)** in backlog run 48551592047.
+  - Cause: the daily grading has one immutable primary assessment and one recovery assessment. Today the primary (01:20 PT dispatch, run 48513464725) and the recovery (my 04:17 PT manual dispatch, run [48543918096](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48543918096)) were both written before the finals existed. The 05:00 PT grade (48551432829) found both slots used.
+  - Intraday grading (48550821997) only covers same-day freezes: 0 rows.
+  - No data is lost. Tomorrow's 03:50 PT primary regrades 14 days of freezes against the latest finals and replaces pending outcomes with resolved ones. Verify on Dec 11.
+- **Ordering gap.** The finals collector (`independent-traditional-history-validation.yml`) only archives the previous Pacific day, and its first scheduled run after midnight is 04:42 PT, after the 03:50 PT grade. On Dec 9 it worked only because an ~00:06 PT dispatch archived finals; today no dispatch ran between 23:55 and 04:44 PT, and the 03:50 scheduled grade did not start on time.
+- **Lesson (this lane):** never dispatch `mode=grade` manually before the previous night's finals are archived; it consumes an immutable slot.
+
+Handoff `cm-2026-12-10-finals-before-grade` → chatgpt (scheduler/automation owner): ensure one finals-collector run between 00:10 and 03:30 PT, before the 03:50 grade, and alert if the 03:50 grade has not started by 04:05 PT. Acceptance: on 3 consecutive days the primary assessment resolves the previous night's NHL/NBA rows (no `player_in_game_market_missing` for completed games).

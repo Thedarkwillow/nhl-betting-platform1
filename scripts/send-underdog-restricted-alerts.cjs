@@ -12,7 +12,7 @@ function events(file,now){
  const d=JSON.parse(fs.readFileSync(resolved,"utf8"));
  const rows=(d.rows??[]).filter(r=>r&&r.platform==="Underdog"&&r.restricted===true);
  const doc={kind:"public_multisport_board_model_research_v1",researchOnly:true,modelApproved:false,generatedAt:d.generatedAt,rows};
- return modelBoard(doc,now).filter(e=>e.books?.length===1&&e.books[0]==="underdog"&&["new_prop","alternate_tier"].includes(e.kind));
+ return modelBoard(doc,now).filter(e=>e.books?.length===1&&e.books[0]==="underdog"&&["new_prop","alternate_tier","line_change","price_change","removed_prop","reposted_prop"].includes(e.kind));
 }
 async function main(){
  const file=process.env.UNDERDOG_RESTRICTED_ROWS,now=Date.now();

@@ -20,6 +20,7 @@ const files={
  'data/lineup-correlation-evidence.json':'public_lineup_correlation_evidence_v1',
  'data/standard-calibration-research.json':'public_standard_calibration_research_v1',
  'data/cross-platform-line-research.json':'public_cross_platform_line_research_v1',
+ 'data/context-holds-research.json':'public_context_holds_research_v1',
  'data/sportsbook-discrepancy-research.json':'public_sportsbook_discrepancy_research_v1',
  'data/challenger-v4-evaluation.json':'full_context_challenger_v4_evaluation_v1',
  'data/esports-kill-model-evaluation.json':'esports_kill_model_evaluation_v1',
@@ -45,6 +46,7 @@ function validate(raw,file,at){
  if(file==='data/model-challenger-evaluation.json')return require('../src/model-challenger-evaluation.cjs').validatePublic(x,at);
  if(file==='data/challenger-v4-evaluation.json'){require('../src/challenger-v4-evaluation.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
  if(file==='data/sportsbook-discrepancy-research.json'){require('../src/sportsbook-discrepancy-research.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
+ if(file==='data/context-holds-research.json'){if(x.modelApproved!==false||/"(playerId|eventId|offerId|player|team)"/.test(JSON.stringify(x))||!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
  if(file==='data/cross-platform-line-research.json'){require('../src/cross-platform-line-research.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
  if(file==='data/standard-calibration-research.json'){require('../src/standard-calibration-research.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}
  if(file==='data/lineup-correlation-evidence.json'){require('./report-lineup-correlations.cjs').validatePublic(x);if(!Number.isFinite(t)||t>at)throw Error('public report contract');return {t};}

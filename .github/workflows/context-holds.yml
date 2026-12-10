@@ -1,0 +1,30 @@
+name: Pregame context holds
+# Hourly 10:50-18:50 PT: free ESPN injury snapshot, then immutable completeness/HOLD decisions for open frozen
+# Standard forecasts. Never inside the protected capture windows. Research only.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '50 18-23 * * *'
+    - cron: '50 0-2 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: context-holds
+  cancel-in-progress: false
+jobs:
+  holds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/context-holds.test.cjs
+      - name: Snapshot and decide
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/context-holds.cjs pregame

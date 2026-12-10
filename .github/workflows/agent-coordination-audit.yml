@@ -1,0 +1,42 @@
+name: Agent coordination audit
+on:
+  pull_request:
+    paths:
+      - 'coordination/**'
+      - 'scripts/agent-coordination-audit.cjs'
+      - 'test/agent-coordination-audit.test.cjs'
+      - '.github/workflows/agent-coordination-audit.yml'
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+concurrency:
+  group: agent-coordination-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Capture protection
+        id: window
+        run: |
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.window.outputs.skip != '1'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.window.outputs.skip != '1'
+        with:
+          node-version: '22'
+      - run: node --test test/agent-coordination-audit.test.cjs
+        if: steps.window.outputs.skip != '1'
+      - run: node scripts/agent-coordination-audit.cjs
+        if: steps.window.outputs.skip != '1' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

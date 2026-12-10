@@ -1,0 +1,16 @@
+[
+  "src/full-context-distribution.cjs",
+  "src/model-challenger-evaluation.cjs",
+  "src/full-context-v2.cjs",
+  "src/challenger-v2-evaluation.cjs",
+  "src/full-context-v3.cjs",
+  "src/challenger-v3-evaluation.cjs",
+  "src/full-context-v4.cjs",
+  "src/nba-context-v4.cjs",
+  "src/nhl-context-v4.cjs",
+  "src/nfl-context-v4.cjs",
+  "src/challenger-v4-evaluation.cjs",
+  "config/challenger-v2-reserve.json",
+  "config/challenger-v3-reserve.json",
+  "config/challenger-v4-reserve.json"
+]

@@ -1,0 +1,2 @@
+# Handoffs
+Each agent records outbound handoffs in its own JSON file: { "id": "unique-id", "to": "chatgpt", "task": "exact-task-id", "request": "specific action and acceptance evidence", "status": "open" }. Recipient adds the ID to acknowledged in its own file. Sender closes after verifying delivery/evidence. Use public-safe content only. Read all lanes before claiming work. No automatic takeover or direct chat delivery.

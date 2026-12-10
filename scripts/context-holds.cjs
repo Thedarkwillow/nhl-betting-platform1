@@ -195,8 +195,10 @@ async function readHolds(a,date){
 async function main(){
  const a=archiveFrom(process.env),mode=process.argv[2]??"pregame",t=Date.now();
  if(protectedWindow(t)){console.log(JSON.stringify({status:"protected_window_skip"}));return;}
- const m=minutePT(t),label=mode==="precapture"?(m<348?"06":m<528&&m>=480?"09":null):"pg-"+dayClock(t).hour+String(m%60).padStart(2,"0");
- if(!label){console.log(JSON.stringify({status:"outside_precapture_slot"}));return;}
+ const m=minutePT(t),sunday=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short"}).format(new Date(t))==="Sun";
+ // Isolated Sunday refresh: 08:30-08:47 PT, after NFL inactives for 10 AM PT kickoffs and before the 08:50 window.
+ const label=mode==="precapture"?(m<348?"06":m<528&&m>=480?"09":null):mode==="sunday"?(sunday&&m>=510&&m<528?"sun-"+dayClock(t).hour+String(m%60).padStart(2,"0"):null):"pg-"+dayClock(t).hour+String(m%60).padStart(2,"0");
+ if(!label){console.log(JSON.stringify({status:"outside_"+mode+"_slot"}));process.exitCode=mode==="sunday"?3:0;return;}
  const snap=await snapshot(a,{label});
  let decision={status:"skipped_precapture"};
  if(mode!=="precapture"){

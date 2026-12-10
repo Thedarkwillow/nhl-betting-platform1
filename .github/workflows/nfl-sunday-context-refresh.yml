@@ -1,0 +1,40 @@
+name: NFL Sunday morning context refresh (isolated)
+# Sundays 08:30-08:47 PT: NFL inactives for 10 AM PT kickoffs are published about 90 minutes before kickoff.
+# Injury snapshot, hold decisions and pregame re-forecasts for games within 3 hours, finishing before the 08:50
+# protected capture window. Separate from capture workflows; dispatched by the Cloudflare scheduler at 08:30.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '30 16 * * 0'
+permissions:
+  contents: read
+concurrency:
+  group: context-holds
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/context-holds.test.cjs test/nba-official-injury-report.test.cjs
+      - name: PDF text tool for the official NBA injury report
+        run: command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
+      - name: Snapshot and decide (Sunday slot only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/context-holds.cjs sunday
+      - name: Pregame re-forecast (stops at 08:48 PT)
+        env:
+          REFORECAST_STOP_MINUTE_PT: '528'
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/pregame-reforecast.cjs

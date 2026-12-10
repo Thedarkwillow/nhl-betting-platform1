@@ -163,3 +163,13 @@ test("sportsbook pre-capture dispatches once at 05:33-05:46 and 08:33-08:46 Paci
  assert.equal((await sportsbookTick({env,now:new Date("2026-12-10T13:50:00Z"),client})).decision,"outside_sportsbook_slot");
  assert.equal((await sportsbookTick({env,now:new Date("2026-12-10T16:45:00Z"),client})).decision,"sportsbook_dispatched");
 });
+
+test("Sunday NFL context refresh dispatches once at 08:28-08:36 Pacific on Sundays only",async()=>{
+ const {sundayContextTick}=await import("../src/index.mjs");
+ const calls=[];const client=async(url,opts={})=>{calls.push({url,opts});if(!opts.method)return {ok:true,status:200,json:async()=>({total_count:0,workflow_runs:[]})};return {ok:true,status:204};};
+ const env={GITHUB_TOKEN:"x",GITHUB_DISPATCH_TOKEN:"x"};
+ assert.equal((await sundayContextTick({env,now:new Date("2026-12-13T16:35:00Z"),client})).decision,"sunday_context_dispatched");
+ assert.match(calls.at(-1).url,/nfl-sunday-context-refresh\.yml\/dispatches$/);
+ assert.equal((await sundayContextTick({env,now:new Date("2026-12-12T16:35:00Z"),client})).decision,"outside_sunday_context_slot");
+ assert.equal((await sundayContextTick({env,now:new Date("2026-12-13T16:45:00Z"),client})).decision,"outside_sunday_context_slot");
+});

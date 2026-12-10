@@ -12,14 +12,14 @@ function textLines(html){
 }
 // NFL.com inactives article: "### BEARS" team headings, then "- WR Tyler Scott (note)" bullets.
 function parseNflInactives(html){
- const rows=[],teams=new Set();let team=null;
+ const rows=[],teams=new Set(),counts={};let team=null;
  for(const l of textLines(html)){
   const h=/^#{0,3}\s*([A-Z0-9]{4,12})$/.exec(l.replace(/^###\s*/,"").trim());
   if(l.startsWith("###")||h){const k=l.replace(/^###\s*/,"").trim().toUpperCase();team=NFL[k]??(l.startsWith("###")?null:team);if(NFL[k])teams.add(NFL[k]);continue;}
   const m=/^-\s*([A-Z]{1,3})\s+([A-Z][A-Za-z'.\-]+(?:\s[A-Z][A-Za-z'.\-]+){1,3})(?:\s*\(([^)]{1,60})\))?$/.exec(l);
-  if(team&&m)rows.push({team,position:m[1],name:m[2],note:m[3]??null});
+  if(team&&m){rows.push({team,position:m[1],name:m[2],note:m[3]??null});counts[team]=(counts[team]??0)+1;}
  }
- return {rows,teams:[...teams]};
+ return {rows,teams:[...teams],countsByTeam:counts};
 }
 function inactiveLinks(html){
  const out=new Set();for(const m of String(html).matchAll(/href="(\/(?:_amp\/|news\/)[a-z0-9-]*inactives[a-z0-9-]*)"/gi))out.add("https://www.nfl.com"+m[1]);
@@ -34,11 +34,16 @@ function parseEspnNews(j){
 }
 const STRONG=/\b(ruled out|will not play|won't play|will miss|out for (?:the )?(?:game|tonight|sunday|monday|thursday)|scratched|inactive|did not travel|not expected to play|out indefinitely)\b/i;
 const norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N} ]/gu,"").replace(/\s+/g," ").trim();
-// News since `since` that names the player (tagged athlete, or exact full name in the headline).
+// News since `since` that names the player. An injury phrase counts only when it sits in the same sentence as the
+// player's full name (headline or description); a tagged athlete alone never inherits a phrase about someone else.
+const sentences=t=>String(t).split(/(?<=[.!?;])\s+|\s+[-–—|:]\s+/).map(norm).filter(Boolean);
 function newsFor(articles,name,since){
- const n=norm(name),hits=(articles??[]).filter(a=>Date.parse(a.published)>Date.parse(since)&&(a.athletes.some(x=>norm(x)===n)||norm(a.headline).includes(n)));
+ const n=norm(name);if(n.split(" ").length<2)return null;
+ const hits=(articles??[]).filter(a=>Date.parse(a.published)>Date.parse(since)&&(a.athletes.some(x=>norm(x)===n)||norm(a.headline).includes(n)||norm(a.description).includes(n)));
  if(!hits.length)return null;
- const strong=hits.find(a=>STRONG.test(a.headline)||STRONG.test(a.description)&&norm(a.description).includes(n));
+ const strong=hits.find(a=>[...sentences(a.headline),...sentences(a.description)].some(x=>x.includes(n)&&STRONG.test(x)&&
+  // the phrase's subject must be this player: no other tagged athlete's full name in that sentence
+  !a.athletes.some(o=>norm(o)!==n&&x.includes(norm(o)))));
  return {status:strong?"news_ruled_out":"news_mentioned",articles:hits.length,latest:hits.map(a=>a.published).sort().at(-1)};
 }
 module.exports={parseNflInactives,inactiveLinks,parseEspnNews,newsFor,textLines,NFL,STRONG};

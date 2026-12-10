@@ -143,3 +143,13 @@ test("a dispatch GitHub never starts stops blocking after 30 minutes but still c
  assert.equal(chooseContextDispatch([q("2026-12-07T19:00:00Z"),q("2026-12-07T19:01:00Z"),q("2026-12-07T19:02:00Z")],{at:"2026-12-07T19:40:00Z",day,hour}).decision,"context_attempt_limit");
  assert.equal(chooseContextDispatch([{created_at:"2026-12-07T19:00:00Z",status:"in_progress",event:"workflow_dispatch"}],{at:"2026-12-07T19:50:00Z",day,hour}).decision,"context_already_running");
 });
+
+test("pre-capture readiness dispatches once at 05:25-05:35 and 08:25-08:35 Pacific in capture mode",async()=>{
+ const {readinessTick}=await import("../src/index.mjs");
+ const calls=[];const client=async(url,opts={})=>{calls.push({url,opts});if(!opts.method)return {ok:true,status:200,json:async()=>({total_count:0,workflow_runs:[]})};return {ok:true,status:204};};
+ const env={GITHUB_TOKEN:"x",GITHUB_DISPATCH_TOKEN:"x"};
+ const r=await readinessTick({env,now:new Date("2026-12-10T13:27:00Z"),client});assert.equal(r.decision,"readiness_dispatched");
+ assert.match(calls.at(-1).opts.body,/"mode":"capture"/);
+ assert.equal((await readinessTick({env,now:new Date("2026-12-10T13:50:00Z"),client})).decision,"outside_readiness_slot");
+ assert.equal((await readinessTick({env,now:new Date("2026-12-10T14:27:00Z"),client})).decision,"outside_readiness_slot");
+});

@@ -178,11 +178,24 @@ export async function auditTick({env,now=new Date(),client=fetch}={}){
  if(![200,204].includes(r?.status))throw Error("freeze audit dispatch failed HTTP "+Number(r?.status||0));
  return {decision:"freeze_audit_dispatched",day:clock.day,slot,providerRequests:0};
 }
+// Pre-capture readiness at 05:25-05:35 and 08:25-08:35 Pacific, once per hour, before the protected windows.
+export const READINESS_WORKFLOW="independent-current-context-readiness.yml";
+export async function readinessTick({env,now=new Date(),client=fetch}={}){
+ const clock=pacificClock(now);
+ if(![5,8].includes(clock.hour)||clock.minute<25||clock.minute>35)return {decision:"outside_readiness_slot",providerRequests:0};
+ const headers=dispatchHeaders(env,"public-capture-readiness-cron/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+READINESS_WORKFLOW;
+ const runs=await runsToday(base,now,headers,client);
+ if(runs.some(r=>r.event==="workflow_dispatch"&&pacificClock(Date.parse(r.created_at)).day===clock.day&&pacificClock(Date.parse(r.created_at)).hour===clock.hour))return {decision:"readiness_already_dispatched",providerRequests:0};
+ const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main",inputs:{mode:"capture"}})});
+ if(![200,204].includes(r?.status))throw Error("readiness dispatch failed HTTP "+Number(r?.status||0));
+ return {decision:"readiness_dispatched",day:clock.day,hour:clock.hour,providerRequests:0};
+}
 export default {
  async scheduled(_controller,env,ctx){
   ctx.waitUntil((async()=>{
    const now=new Date();
    const clock=pacificClock(now);
+   if([5,8].includes(clock.hour)){try{console.log(JSON.stringify({workflow:READINESS_WORKFLOW,...await readinessTick({env,now})}));}catch{console.error(JSON.stringify({workflow:READINESS_WORKFLOW,decision:"readiness_dispatch_failed"}));}}
    if([7,10].includes(clock.hour)){
     const late=await Promise.allSettled([lateTick({env,now}),auditTick({env,now})]);
     late.forEach((r,i)=>r.status==="fulfilled"?console.log(JSON.stringify({workflow:i?AUDIT_WORKFLOW:LATE_WORKFLOW,...r.value})):console.error(JSON.stringify({workflow:i?AUDIT_WORKFLOW:LATE_WORKFLOW,decision:"dispatch_failed"})));

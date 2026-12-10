@@ -1,8 +1,12 @@
 "use strict";
-const {test}=require("node:test"),a=require("node:assert/strict");
+const {test}=require("node:test"),a=require("node:assert/strict"),fs=require("node:fs");
 const P=require("../assets/model-revisions-panel.js");
-test("revision rows from real report files; no recommendation language",()=>{
- const rows=[["V1","model-challenger-evaluation"],["V3","challenger-v3-evaluation"]].map(([l,f])=>P.row(l,require("../data/"+f+".json")));
- a.equal(rows[0].revision,"bfc753a139e7ba6e");a.equal(rows[1].revision,"15388355475c7ef7");a.equal(rows[1].opensFrom,"2026-12-10");
- const h=P.html([...rows,P.row("V5",null)]);a.match(h,/No revision is qualified/);a.match(h,/report unavailable/);
+test("renders gates, reserve and development splits from published reports; escapes text",()=>{
+ const v2=JSON.parse(fs.readFileSync("data/challenger-v2-evaluation.json","utf8"));
+ const m=P.viewModel(v2,null,{modelApproved:false,results:{COD:{models:{model:{n:10,mae:7},recentAverage:{mae:8},leagueAverage:{mae:7.5}}}}});
+ a.equal(m.available,true);a.equal(m.revisions[0].progress.gate.slates,10);a.ok(m.revisions[0].development.length>=1);
+ const h=P.html(m);a.match(h,/Untouched slates/);a.match(h,/Development evidence/);a.match(h,/not offered-line/);
+ a.equal(P.viewModel({modelApproved:true},null,null).available,false);
+ a.doesNotMatch(P.html(P.viewModel({...v2,reserve:{...v2.reserve,status:"<b>x</b>"}},null,null)),/<b>x<\/b>/);
 });
+test("index loads the panel",()=>{const s=fs.readFileSync("index.html","utf8");a.match(s,/id="modelRevisions"/);a.match(s,/model-revisions-panel\.js/);});

@@ -28,10 +28,26 @@ function supportedOffers(rows){
  }
  return {counts:c,offers:out};
 }
+// Roster changes for one match: official roster players whose most recent archived row was for another team (transfers or
+// substitutes), and recent-row players of either team missing from the official roster. Counts only.
+function rosterChanges(page){
+ if(!page?.officialRoster)return null;const m=page.match,official=rosterOf(page),ids=new Set(official.map(p=>p.playerId)),last=new Map();
+ for(const r of page.rows??[]){const p=last.get(r.playerId);if(!p||(dt(r.matchDatetime)||0)>=(dt(p.matchDatetime)||0))last.set(r.playerId,r);}
+ let movedIn=0,noRecentRows=0,departed=0;
+ for(const p of official){const r=last.get(p.playerId);if(!r)noRecentRows++;else if(r.teamId!==p.side)movedIn++;}
+ for(const r of last.values())if((r.teamId===m.team1Id||r.teamId===m.team2Id)&&!ids.has(r.playerId))departed++;
+ return {officialPlayers:official.length,movedIn,noRecentRows,departed};
+}
 // Current roster of an upcoming BreakingPoint match from its page rows (each rostered player's recent maps). A player's
 // side is the team of that player's most recent row, kept only when it is one of the match's two teams.
+// When the match's official roster (BreakingPoint teams.fetchBothTeamsPlayersForMatch) is present it is authoritative: only
+// its players bind, on their listed side; players who appear only in recent rows (former or substitute players) do not.
 function rosterOf(page){
- const m=page?.match,last=new Map();
+ const m=page?.match;
+ if(page?.officialRoster){const out=[];for(const [side,list] of [[m?.team1Id,page.officialRoster.team1],[m?.team2Id,page.officialRoster.team2]])
+  for(const p of list??[])if(Number.isSafeInteger(p?.id)&&typeof p.tag==="string"&&p.tag.trim())out.push({playerId:p.id,tag:p.tag,key:norm(p.tag),side,role:p.role??null});
+  return out;}
+ const last=new Map();
  for(const r of page?.rows??[]){const p=last.get(r.playerId);if(!p||(dt(r.matchDatetime)||0)>=(dt(p.matchDatetime)||0))last.set(r.playerId,r);}
  const out=[];for(const r of last.values()){const side=r.teamId===m?.team1Id||r.teamId===m?.team2Id?r.teamId:null;out.push({playerId:r.playerId,tag:r.playerTag,key:norm(r.playerTag),side});}
  return out;
@@ -140,4 +156,4 @@ function score(rows){
  for(const g of Object.values(groups)){g.higherRate=r(g.higherRate/g.n);for(const k of PREDICTORS)if(g[k]){const s=g[k];s.brier=r(s.brier/s.n);s.logLoss=r(s.logLoss/s.n);s.hitRate=r(s.correct/s.n);delete s.correct;}}
  return groups;
 }
-module.exports={norm,sameMaps,supportedOffers,rosterOf,bindGame,historyMatches,modesFor,sides,fitState,historicalFrequency,forecastOffer,settle,score,PREDICTORS};
+module.exports={norm,sameMaps,supportedOffers,rosterOf,rosterChanges,bindGame,historyMatches,modesFor,sides,fitState,historicalFrequency,forecastOffer,settle,score,PREDICTORS};

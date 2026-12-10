@@ -130,3 +130,12 @@ test("latest capture walks back minute keys in Pacific time",async()=>{
  assert.equal(await S.latestCapture(a,{now:()=>new Date("2026-12-10T11:30:00Z")}),"morning/esports-partner-offers-v1/2026-12-10/0147-COD.json");
  assert.equal(await S.latestCapture(a,{now:()=>new Date("2026-12-10T09:00:00Z"),hours:1}),null);
 });
+
+test("the official match roster is authoritative: departed players do not bind, new signings do, changes are counted",()=>{
+ const page=pageFor(7,1,2);page.officialRoster={team1:[{id:10,tag:"P10"},{id:11,tag:"P11"},{id:12,tag:"P12"},{id:99,tag:"NewGuy",role:"SMG"}],team2:[{id:20,tag:"P20"},{id:21,tag:"P21"},{id:22,tag:"P22"},{id:13,tag:"P13"}]};
+ const r=C.rosterOf(page);assert.equal(r.length,8);assert.equal(r.find(p=>p.key==="newguy").role,"SMG");assert.equal(r.find(p=>p.key==="p13").side,2);
+ assert.deepEqual(C.rosterChanges(page),{officialPlayers:8,movedIn:1,noRecentRows:1,departed:1});
+ const os=["P10","P11","NewGuy","P23","P20","P21"].map(p=>offer(p,["P10","P11","NewGuy"].includes(p)?"AAA":"BBB"));
+ const b=C.bindGame(os,[{matchId:7}],new Map([[7,page]]));assert.equal(b.status,"bound");assert.equal(b.hit.get("newguy").playerId,99);assert.ok(!b.hit.has("p23"));
+ assert.equal(C.rosterChanges(pageFor(7,1,2)),null);
+});

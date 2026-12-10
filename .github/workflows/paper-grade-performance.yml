@@ -1,7 +1,7 @@
 name: Paper grade performance summary
 on:
   pull_request:
-    paths: ['.github/workflows/paper-grade-performance.yml','scripts/resolve-pending-participation.cjs','scripts/audit-participation-settlements.cjs','scripts/report-lineup-correlations.cjs','scripts/report-standard-calibration.cjs','src/standard-calibration-research.cjs','test/standard-calibration-research.test.cjs','test/report-lineup-correlations.test.cjs','test/resolve-pending-participation.test.cjs','src/paper-grade-performance.cjs','scripts/publish-paper-grade-performance.cjs','scripts/grade-odds-threshold-ledger.cjs','test/grade-odds-threshold-ledger.test.cjs','test/paper-grade-performance.test.cjs','scripts/publish-pickfinder-derived.cjs']
+    paths: ['.github/workflows/paper-grade-performance.yml','scripts/resolve-pending-participation.cjs','scripts/audit-participation-settlements.cjs','scripts/report-lineup-correlations.cjs','scripts/report-standard-calibration.cjs','scripts/report-cross-platform-lines.cjs','src/cross-platform-line-research.cjs','test/cross-platform-line-research.test.cjs','src/standard-calibration-research.cjs','test/standard-calibration-research.test.cjs','test/report-lineup-correlations.test.cjs','test/resolve-pending-participation.test.cjs','src/paper-grade-performance.cjs','scripts/publish-paper-grade-performance.cjs','scripts/grade-odds-threshold-ledger.cjs','test/grade-odds-threshold-ledger.test.cjs','test/paper-grade-performance.test.cjs','scripts/publish-pickfinder-derived.cjs']
   workflow_dispatch:
   workflow_run:
     workflows: ['Verified morning paper calibration']
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/standard-calibration-research.test.cjs test/report-lineup-correlations.test.cjs test/resolve-pending-participation.test.cjs test/paper-grade-performance.test.cjs test/grade-odds-threshold-ledger.test.cjs test/publish-pickfinder-derived.test.cjs
+      - run: node --test test/cross-platform-line-research.test.cjs test/standard-calibration-research.test.cjs test/report-lineup-correlations.test.cjs test/resolve-pending-participation.test.cjs test/paper-grade-performance.test.cjs test/grade-odds-threshold-ledger.test.cjs test/publish-pickfinder-derived.test.cjs
   report:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -77,6 +77,13 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: node scripts/report-standard-calibration.cjs data/standard-calibration-research.json && node scripts/publish-pickfinder-derived.cjs data/standard-calibration-research.json || echo '{"status":"standard_calibration_skipped"}'
+      - name: Cross-platform line discrepancy research (aggregates only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/report-cross-platform-lines.cjs data/cross-platform-line-research.json && node scripts/publish-pickfinder-derived.cjs data/cross-platform-line-research.json || echo '{"status":"cross_platform_skipped"}'
       - name: Grade the separate NBA Odds API threshold ledger, counts only
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}

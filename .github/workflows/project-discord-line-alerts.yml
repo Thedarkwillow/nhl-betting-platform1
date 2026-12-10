@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: node --test test/project-discord*.test.cjs test/pickfinder-local-tools.test.cjs
+      - run: node --test test/project-discord*.test.cjs test/discord-external-sources.test.cjs test/pickfinder-local-tools.test.cjs
   preview:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'workflow_run' && github.event_name != 'schedule' && inputs.mode != 'test' && inputs.mode != 'test_routes'
@@ -52,6 +52,8 @@ jobs:
       - run: node scripts/send-project-discord-alerts.cjs preview .
         env:
           PROJECT_DISCORD_FILTERS: ${{ vars.PROJECT_DISCORD_FILTERS }}
+          # Owner direction Dec 9 2026: notify only for qualified opportunities; everything else is a research digest.
+          PROJECT_DISCORD_SELECTIVE: '1'
           PROJECT_DISCORD_BATCH_CONFIG: ${{ vars.PROJECT_DISCORD_BATCH_CONFIG }}
   send:
     needs: test
@@ -81,6 +83,8 @@ jobs:
           PROJECT_DISCORD_CHANNEL_ID: ${{ vars.PROJECT_DISCORD_CHANNEL_ID }}
           PROJECT_DISCORD_WEBHOOK_URL: ${{ secrets.PROJECT_DISCORD_WEBHOOK_URL }}
           PROJECT_DISCORD_FILTERS: ${{ vars.PROJECT_DISCORD_FILTERS }}
+          # Owner direction Dec 9 2026: notify only for qualified opportunities; everything else is a research digest.
+          PROJECT_DISCORD_SELECTIVE: '1'
           PROJECT_DISCORD_BATCH_CONFIG: ${{ vars.PROJECT_DISCORD_BATCH_CONFIG }}
           PROJECT_DISCORD_SPORT_ROUTES: ${{ secrets.PROJECT_DISCORD_SPORT_ROUTES }}
           PROJECT_DISCORD_PLATFORM_ROUTES: ${{ secrets.PROJECT_DISCORD_PLATFORM_ROUTES }}

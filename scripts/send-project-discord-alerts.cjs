@@ -62,7 +62,30 @@ function filterConfig(raw){
 }
 const claimed=(rows,e)=>Object.hasOwn(rows,e.id)||e.priorIds?.some(k=>id(k)&&Object.hasOwn(rows,k));
 const routeNames=['prizepicks-props','prizepicks-suggestions','underdog-props','underdog-suggestions'];
-const propKinds=new Set(['new_prop','line_change','price_change','removed_prop','reposted_prop','alternate_tier']);
+const propKinds=new Set(['new_prop','line_change','price_change','removed_prop','reposted_prop','alternate_tier','research_digest']);
+// Owner direction (Dec 9, 2026): collect and grade every prop internally, but notify only for qualified opportunities.
+// A prop event is "qualified" only when a qualification module registers it (none is registered until a model
+// passes its prospective gates). Everything else is summarised as a clearly labelled research digest per platform,
+// at most once per 3-hour Pacific block (stable id, so the ledger suppresses repeats).
+const qualifiedOpportunities=new WeakSet();
+function selective(events,{now,env}){
+ if(env.PROJECT_DISCORD_SELECTIVE!=='1')return events;
+ const keep=[],suppressed=new Map();
+ for(const e of events){
+  if(!propKinds.has(e.kind)||e.kind==='research_digest'||qualifiedOpportunities.has(e)){keep.push(e);continue;}
+  const b=e.books?.length===1?e.books[0]:null;if(!b)continue;
+  const c=suppressed.get(b)??suppressed.set(b,{}).get(b);c[e.kind]=(c[e.kind]??0)+1;
+ }
+ const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now)).map(x=>[x.type,x.value]));
+ const block=p.year+'-'+p.month+'-'+p.day+'T'+String(Math.floor(Number(p.hour)/3)*3).padStart(2,'0');
+ const L={new_prop:'new',alternate_tier:'alternate-tier',reposted_prop:'reposted',line_change:'line changes',price_change:'price changes',removed_prop:'no longer listed'};
+ for(const [b,c] of suppressed){
+  const parts=Object.entries(c).map(([k,n])=>n+' '+(L[k]??k.replaceAll('_',' ')));
+  keep.push({id:hash(JSON.stringify(['research_digest_v1',b,block])),kind:'research_digest',books:[b],observedAt:new Date(now).toISOString(),
+   text:'Research update — not a recommendation. Props tracked this check: '+parts.join(' · ')+'. All are collected and graded internally; no model is qualified yet, so no prop alerts or suggestions are issued.'});
+ }
+ return keep;
+}
 const systemKinds=new Set(['research_update','availability_update','collection_status']);
 class RouteConfigError extends Error {
  constructor(problem,route){
@@ -135,7 +158,7 @@ function deliveryBatches(events,env){
  }
  return [...byChannel.values()];
 }
-const priority=e=>['new_prop','alternate_tier','reposted_prop'].includes(e.kind)?0:e.kind==='line_change'||e.kind==='suggestion'?1:2;
+const priority=e=>e.kind==='research_digest'?3:['new_prop','alternate_tier','reposted_prop'].includes(e.kind)?0:e.kind==='line_change'||e.kind==='suggestion'?1:2;
 function batchConfig(raw){
  const x=jsonConfig(raw,1000), defaults={itemsPerMessage:6,messagesPerChannel:8,messagesPerRun:12,newPropLookbackMinutes:240};
  const bounds={itemsPerMessage:[1,6],messagesPerChannel:[1,12],messagesPerRun:[1,36],newPropLookbackMinutes:[25,480]};
@@ -150,6 +173,7 @@ async function dispatch(events,{env,mode,runKey,now,ledger,client=fetch}){
  const split=mode==='deliver'&&splitEnabled(env);
  if(split&&!env.PROJECT_DISCORD_PLATFORM_ROUTES)return {status:'routes_unconfigured',delivered:0};
  if(mode!=='test')events=events.filter(filterConfig(env.PROJECT_DISCORD_FILTERS)).filter(e=>e.kind!=='suggestion'||isQualifiedSuggestion(e));
+ if(mode==='deliver'||mode==='preview')events=selective(events,{now:typeof now==='function'?now():now,env});
  if(mode==='deliver')events=events.filter(e=>split?(platformRoute(e)&&(!systemKinds.has(e.kind)||generalEnabled(env))):!['suggestion','collection_status'].includes(e.kind));
  if(mode==='preview'||mode==='deliver'&&env.PROJECT_DISCORD_ALERTS_ENABLED!=='1')return {status:'preview',candidates:events.length,delivered:0};
  if((mode==='test'||mode==='deliver'&&!split)&&!generalEnabled(env))return {status:'general_disabled',delivered:0};
@@ -272,4 +296,4 @@ if(require.main===module)main().catch(error=>{
  console.error(diagnostic?JSON.stringify(diagnostic):JSON.stringify({status:'stopped_without_retrying_unconfirmed_delivery',reason,paidRequests:0}));
  process.exitCode=1;
 });
-module.exports={gitRetry,dispatch,gitLedger,filterConfig,deliveryBatches,batchConfig,configDiagnostic};
+module.exports={gitRetry,dispatch,gitLedger,filterConfig,deliveryBatches,batchConfig,configDiagnostic,selective};

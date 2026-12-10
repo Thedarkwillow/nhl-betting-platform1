@@ -1,5 +1,6 @@
 "use strict";
-// Immutable pregame predictions from every frozen challenger (V1-V4; V5 = V4 plus validated layers, currently none)
+// Immutable pregame predictions from every frozen challenger (V1-V4) and development V5 (= V4 blended with layers
+// whose weights were fitted on earlier slates; weight 0 keeps V5 equal to V4). V5's pregame inputs are archived too
 // for today's frozen offers whose games have not started. Runs after each protected capture window (07:45 and
 // 10:45 PT). Each model is the frozen code, trained only on games before today's slate. Records are archived with
 // readback clocks; a record counts only if read back 15+ minutes before its game. Nothing is backdated: offers
@@ -41,18 +42,35 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const ctx={nba:loaded.nba,nhl:require("../src/nhl-context-v4.cjs").buildNhlContext(finals),nfl:loaded.nfl};
  const status={};
  for(const name of ["v1","v2","v3","v4"]){try{X.scoreModel(name,rows,std,finals,idx,cut,ctx);status[name]=rows.some(r=>Number.isFinite(r.c[X.KEYS[name]]))?"scored":"no_predictions";}catch(e){status[name]="failed:"+String(e?.name??"error");}}
+ // V5 live: pregame availability from our own context-hold decisions read back before this snapshot, layer
+ // probabilities from the shared V5 code, weights from the latest published V5 evaluation (earlier slates only).
+ const V5=require("../src/challenger-v5-evaluation.cjs"),TA=require("../src/teammate-absence.cjs");
+ let weights={},weightsFrom=null;try{const e=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8"));if(dt(e.generatedAt)<t0){weights=e.development?.weights??{};weightsFrom=e.generatedAt;}}catch{}
+ const hold=new Map();let holdDocs=0;
+ for(const doc of await require("./context-holds.cjs").readHolds(a,date).catch(()=>[])){if(!(dt(doc.readbackAt)<=t0))continue;holdDocs++;
+  for(const x of doc.decisions??[]){const k=JSON.stringify([x.platform,x.offerId,x.asOf]),o=hold.get(k);if(!o||dt(doc.readbackAt)>dt(o.at))hold.set(k,{...x,at:doc.readbackAt});}}
+ const decisions=g=>hold.get(JSON.stringify([g.platform,g.offerId,g.asOf]))??null;
+ const tix=TA.index(finals),v5={rows:0,withDecision:0,abstained:0,teammateOut:0,opponentOut:0,injuryLayer:0,opponentLayer:0,decisionDocs:holdDocs,weightsFrom};
+ for(const r of rows){const p4=r.c[X.KEYS.v4];if(!Number.isFinite(p4))continue;v5.rows++;
+  const d=decisions(r.g),info=V5.infoFor(r.g,null,decisions);let lay={selfOut:false,injury:null,opponent:null};
+  if(info){v5.withDecision++;try{lay=V5.layerInputs(r.g,tix,finals,info,{},p4);}catch{}if(info.teammatesOut.length)v5.teammateOut++;if(info.opponentOut.length)v5.opponentOut++;}
+  const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""));if(abstain)v5.abstained++;
+  if(Number.isFinite(lay.injury))v5.injuryLayer++;if(Number.isFinite(lay.opponent))v5.opponentLayer++;
+  r.v5={p:V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent},weights,abstain),abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,
+   teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,injury:lay.injury,opponent:lay.opponent};}
+ status.v5=v5.rows?"scored":"no_predictions";
  const completedAt=now();
- const out=rows.filter(r=>dt(r.g.startAt)>completedAt+15*60000).map(r=>{const p={};for(const [n,k] of Object.entries(X.KEYS))if(Number.isFinite(r.c[k]))p[n]=Math.round(r.c[k]*1e5)/1e5;
-  return {platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.g.offerId,asOf:r.g.asOf,startAt:r.g.startAt,line:r.g.line,frozenModel:Number.isFinite(r.c.champion)?Math.round(r.c.champion*1e5)/1e5:null,pHigher:p};})
+ const out=rows.filter(r=>dt(r.g.startAt)>completedAt+15*60000).map(r=>{const p={};for(const [n,k] of Object.entries(X.KEYS))if(Number.isFinite(r.c[k]))p[n]=Math.round(r.c[k]*1e5)/1e5;if(Number.isFinite(r.v5?.p))p.v5=Math.round(r.v5.p*1e5)/1e5;
+  return {platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.g.offerId,asOf:r.g.asOf,startAt:r.g.startAt,line:r.g.line,frozenModel:Number.isFinite(r.c.champion)?Math.round(r.c.champion*1e5)/1e5:null,pHigher:p,v5Inputs:r.v5?{...r.v5,p:undefined,injury:r.v5.injury==null?null:Math.round(r.v5.injury*1e5)/1e5,opponent:r.v5.opponent==null?null:Math.round(r.v5.opponent*1e5)/1e5}:null};})
   .filter(x=>Object.keys(x.pHigher).length);
  const coverage=C.coverage(open,rows,X.KEYS,out);
  const doc=Buffer.from(JSON.stringify({kind:"restricted_challenger_pregame_v1",date,startedAt:at,completedAt:new Date(completedAt).toISOString(),revisions:REVISIONS,
-  v5:"equals v4 until a v5 layer earns weight on earlier slates",trainingCut:cut,modelStatus:status,contextSourceCoverage:loaded.counts,coverage,rows:out})+"\n");
+  v5:{revision:require("./evaluate-challenger-v5.cjs").revision(root),rule:"development (not frozen): V4 blended with layers by weights fitted on earlier slates; abstains when the player is ruled out pregame",weights,weightsFrom,summary:v5},trainingCut:cut,modelStatus:status,contextSourceCoverage:loaded.counts,coverage,rows:out})+"\n");
  const key=PREFIX+"/"+date+"/"+hour+"-"+sha(doc).slice(0,16)+".json";await immutable(a,key,doc);
  const readbackAt=new Date(now()).toISOString();
  for(let i=0;i<200;i++)if(await a.putIfAbsent(PREFIX+"/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({key,digest:sha(doc),readbackAt})+"\n")))break;
  const byTier={};for(const x of out){const k=x.platform+"|"+x.tier;byTier[k]=(byTier[k]??0)+1;}
- return {status:"challenger_pregame_frozen",date,open:open.length,scoredRows:out.length,byTier,modelStatus:status,contextSourceCoverage:loaded.counts,coverage,readbackAt};
+ return {status:"challenger_pregame_frozen",date,open:open.length,scoredRows:out.length,byTier,modelStatus:status,v5,contextSourceCoverage:loaded.counts,coverage,readbackAt};
 }
 async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),readbackAt:x.readbackAt});}return out;}
 module.exports={run,readSnapshots,protectedWindow};

@@ -1,0 +1,46 @@
+# 2026-12-10 — Claude lane: models (V1–V5, tiers), grading, esports binding
+
+Lane owner: Claude session. Discord delivery, intraday collection, approval-artifact core, pregame context loaders and the
+roadmap restructure (#999) belong to the other session and are not duplicated here. Evidence only: no checklist item is
+checked off from this report.
+
+## Verified (production runs)
+
+| Item | Task | PR | Run | Result |
+|---|---|---|---|---|
+| Restricted archive read cap 40 MB → 256 MB | RP-PAPER-DAILY-GRADE-65, RP-124 | [#987](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/987) | [48512053853](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48512053853) | Daily settlement archives had outgrown 40 MB (`r2_object_too_large`), which stopped the grading summary and V5. Grading rerun succeeded and published model qualification. Not a frozen-V4 file; V4 revision unchanged. |
+| Failure diagnostics (data-free reason + code location) | ops | [#986](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/986), [#988](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/988) | — | V5 wrapper and workflow supervisor no longer fail silently. The supervisor fix has not been exercised by a failure yet. |
+| V4 evaluation | RP-CHALLENGER-V4-RESERVE-123 | (#976 retry) | [48499674980](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48499674980) | Reserve `awaiting_first_graded_reserve_slate` (opens 2026-12-10). Development holdout: 363 rows, 2 slates, V4 − V3 Brier −0.00067 (95% CI −0.0010 to −0.0003). Below the 10-slate/300-row gate; no improvement claimed. |
+| V5 name → ID fallback | RP-CHALLENGER-V5-124 | [#989](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/989) | [48523074615](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48523074615) | Official NBA report names mapped: 130 → 892 of 1,212 (130 roster, 762 verified official final history before tip-off). Holdout NBA rows: 187 teammate-out, 168 joint, 182 opponent-out. Only 19 rows get a measurable redistribution shift and 11 an opponent shift, so all weights are 0 (fit needs 100 rows) and V5 = V4 (Brier 0.2494, 178 rows, 1 slate). |
+| Goblin / alternate tiers, frozen V1–V4 | RP-GOBLIN-PROBABILITY-129 | (#973) | [48499679489](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48499679489) | Development only, 1–2 slates. Goblin: 307 scored rows, Higher 60.9% (55.4–66.2%); NHL Goblin 176 rows, Higher 65.9% (58.6–72.5%). Brier on 176 rows: V1 0.2220, V2 0.2215, historical 0.2309, V4 0.2380, V3 0.2424. Underdog alternates (360 rows): V2 0.2438 best vs historical 0.2516. Not validated; no recommendations. |
+
+### Official NBA report status → missed-game rates (690 report/box pairs, run 48523074615)
+
+Out 99.6% (n=523) · Questionable 37% (n=25) · Available 14.5% (n=108) · Probable 64% (n=9; too small, may include identity mismatches).
+
+## Merged, awaiting first production evidence
+
+- **V5 live pregame scoring** ([#994](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/994), RP-124). The 07:45/10:45 PT snapshot records V5 per offer and its pregame inputs: context-hold decision clock, status, teammates and opponents out, and layer probabilities. Layer code is shared with the evaluation. V5 abstains when a player is ruled out pregame. With weights at 0, V5 = V4. First run 2026-12-10 07:45 PT.
+- **Tier coverage funnel and V5 column** ([#995](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/995), RP-129). Per sport and market: unique decided pregame offers → prior player history → incumbent probability. V5 is scored on identical tier rows. Next tier-research run is scheduled after 10:40 PT (about 2 hours; it would otherwise publish inside the capture window).
+- **Dota 2 same-name opponents** ([#996](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/996), RP-ESPORTS-BINDING-90). A binding is made only when exactly one same-name OpenDota team played within the 90 days before the offer. Verification dispatch [48536577427](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48536577427) found no Dec 10 Underdog esports board yet (`no_underdog_dota2_board`). Re-run after the 06:00/09:00 captures.
+- **Participation resolver, official NBA box fallback** ([#1001](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1001), RP-PENDING-BACKLOG-128). The last NBA pending row (Nov 29 game) stopped at `nba_reconciled_game_not_collected`: its ESPN box is uncollected or quarantined, so the official report was never checked. Now the complete committed official box plus an Out listing on the official pregame report means void. Otherwise the row stays pending with an explicit reason. Absence from the box alone never decides.
+
+## Open findings
+
+- **Goblin denominator.** The 30,365 "graded Goblin rows" are counted across the daily, recovery and up to 48 intraday settlement documents per day, so the same offer is counted many times. Dedup now happens before coverage (#991 unique counts plus the #995 funnel). Confirm on the next tier run.
+- **Esports binding** (manifest [48438785569](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48438785569)):
+  - CS2: 57 of 166 bound. 107 are `noEvent`: the matchup is absent from BreakingPoint's upcoming list. CS2 grading still has no valid independent stats source.
+  - Dota 2: 20 of 40 bound. 16 `ambiguousOpponent` (#996) and 4 `noPro`. 10 of the bound offers had started before forecasting.
+- **Handoff (scheduler owner):** the binding manifest is dispatch-only (last run 16:20 PT Dec 9). It should run after each partner esports collection.
+- **Pending backlog (before the 03:50 grading):** 744 NHL rows from Dec 9 games (`nhl_dressed_market_not_settled`), 7,426 NFL and 520 NBA future events, 1 NBA row (see #1001).
+- **V5 layer coverage** is limited by `withoutTeammate.n ≥ 3` and `own ≥ 10` games for redistribution, and by `opponent games ≥ 10, without ≥ 3` for opponent effects. Thresholds stay unchanged.
+
+## Proposed new tasks (unchecked; for the checklist owner to add)
+
+- [ ] **RP-V5-LAYER-COVERAGE** (RP-124). Increase injury-redistribution and opponent-adjustment coverage without lowering validation:
+  - Per-row reasons a layer is unavailable (counts by sport and market).
+  - Extend the history window for with/without splits.
+  - NHL/NFL redistribution from archived pregame decisions.
+  - Acceptance: ≥ 100 fit rows per layer on earlier slates, weights fitted on genuinely pregame inputs only.
+- [ ] **RP-ESPORTS-BINDING-CADENCE** (RP-90). The binding manifest runs after each partner esports collection, so bound offers are forecast before they start. Acceptance: zero bound offers skipped as `alreadyStarted` on a production day.
+- [ ] **RP-GOBLIN-FEATURE-RECOVERY** (RP-129). For each sport and market in the #995 funnel, recover missing prior-player history from permitted official finals so unique Goblin offers become scorable. Acceptance: published funnel shows the incumbent-probability share per market before and after.

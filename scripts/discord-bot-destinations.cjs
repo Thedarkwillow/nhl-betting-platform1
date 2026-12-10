@@ -97,7 +97,7 @@ function productionItems(report,approval,now){
    if(!eligible.has(e.id)||!isQualifiedSuggestion(e))continue;
    // Do not publish provider IDs or unreviewed evidence summaries. The validated display text already
    // excludes IDs and uses safe labels, but omit the evidence summary (could include restricted context).
-   const r=permitted.find(r=>r.offer.evidenceSha256===e.offerEvidence&&r.model.modelRevision===e.modelRevision);
+   const r=permitted.find(r=>{const o=r.offer;return JSON.stringify([o.book,o.sport,o.eventId,o.playerId,o.marketId,o.scope,o.tier])===e.base&&o.line===e.line&&o.side===e.side&&o.evidenceSha256===e.offerEvidence&&r.model.modelRevision===e.modelRevision;});
    if(!r)continue;
    const o=r.offer,m=r.model;
    items.push({id:e.id,dest:"recommendations",expiresAt:Math.min(dt(o.gameStartAt),dt(o.verifiedAt)+15*60000,dt(approval.generatedAt)+15*60000,dt(m.dataObservedAt)+90*60000,dt(r.qualification.reviewedAt)+15*60000),content:"**Qualified Goblin research — PrizePicks "+o.sport.toUpperCase()+"**\n"+o.player+" vs "+o.opponent+" · "+o.market+" "+o.side+" "+o.line+"\nProjection: "+m.projection.toFixed(2)+" · estimated probability: "+(100*m.probability).toFixed(1)+"% · confidence: "+m.confidence+"\nModel estimate, not a guarantee. Verify the current original offer."});

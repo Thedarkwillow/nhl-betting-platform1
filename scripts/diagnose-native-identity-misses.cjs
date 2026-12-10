@@ -38,6 +38,41 @@ async function run(a,{date,slot}){
  }
  return out;
 }
+// Retrospective jersey replay (counts only, no archive writes): the archived board's unmatched NBA/NHL rows are
+// re-resolved against the same as-of identity events, once as archived and once with each roster row's listed jersey
+// taken from the current public roster (ESPN for NBA, NHL web API for NHL) when exactly one current row has the same team
+// and identity name. Current rosters post-date the capture, so this is a check of the repair, never a backdated input.
+async function jerseyReplay(a,{date,slot,client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms))}){
+ const P=require("./pickfinder-public-identity.cjs"),ident=await require("./current-independent-identity.cjs").asOfIdentity(a,new Date(dt(date+"T"+(slot==="09"?"17":"14")+":05:00Z")).toISOString());
+ const out={kind:"public_identity_jersey_replay_v1",date,slot,retrospective:true,requests:0,failures:{},namesPrinted:0,paidRequests:0,sports:{}};
+ const get=async url=>{if(out.requests)await pause(500);out.requests++;try{return (await P.request(url,{},client)).data;}catch(e){const k=/^http_\d+$/.test(e?.message)?e.message:"request_failed";out.failures[k]=(out.failures[k]??0)+1;return null;}};
+ const nhlYear=new Date(dt(date)).getUTCFullYear()-(new Date(dt(date)).getUTCMonth()<7?1:0);
+ let espnTeams=null;
+ for(const sport of ["NBA","NHL"]){
+  const rec=await a.read(["morning",date,slot,"underdog-native","scheduled",sport+"-receipt.json"].join("/"),{missingOk:true});if(!rec){out.sports[sport]={status:"no_receipt"};continue;}
+  const r=JSON.parse(rec.toString()),raw=await a.read(["morning",date,slot,"underdog-native","scheduled",sport+"-"+r.archiveDigest+".json"].join("/"),{missingOk:true});if(!raw){out.sports[sport]={status:"board_not_found"};continue;}
+  const doc=JSON.parse(raw.toString()),matched=new Set((doc.identityResearch??[]).map(x=>x.offerId)),events=ident.events.filter(e=>e.sport===sport);
+  const offers=doc.rows.filter(row=>!matched.has(row.offerId)&&row.identity).map(row=>row.identity);
+  const before=M.prepareIdentities({identityEvents:events,offers},doc.at);
+  const conflicted=offers.filter((o,i)=>before[i]?.status==="identity_roster_fields_conflict");
+  const c={unmatchedRows:offers.length,rosterFieldConflictsBefore:conflicted.length,teamRosters:0,rosterRowsWithJersey:0,rosterRowsAmbiguous:0,transitions:{}};
+  if(conflicted.length){
+   const teams=new Set();for(const e of events)for(const t of e.teams)teams.add(teamIdentityKey(sport,t.code));
+   const current=new Map();// team key -> Map(identity name -> [jersey])
+   if(sport==="NBA"&&!espnTeams){const d=await get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams");espnTeams=(d?.sports?.[0]?.leagues?.[0]?.teams??[]).map(x=>x.team).filter(x=>x?.id&&x?.abbreviation);}
+   for(const key of teams){if(!key)continue;let rows=null;
+    if(sport==="NBA"){const t=espnTeams?.find(x=>teamIdentityKey("NBA",x.abbreviation)===key);if(!t)continue;const d=await get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/"+t.id+"/roster");try{rows=d&&P.espnRoster(d,{id:String(t.id),abbr:t.abbreviation});}catch{rows=null;}}
+    else{const ev=events.flatMap(e=>e.teams).find(t=>teamIdentityKey("NHL",t.code)===key);if(!ev)continue;const d=await get("https://api-web.nhle.com/v1/roster/"+ev.code+"/"+nhlYear+(nhlYear+1));try{rows=d&&P.nhlRoster(d,{id:ev.code,abbr:ev.code});}catch{rows=null;}}
+    if(!rows)continue;c.teamRosters++;const m=new Map();for(const x of rows){const n=M.identityKey(sport,x.name);(m.get(n)??m.set(n,[]).get(n)).push(x.jersey);}current.set(key,m);}
+   const enriched=events.map(e=>({...e,roster:e.roster.map(p=>{const js=current.get(teamIdentityKey(sport,p.team))?.get(M.identityKey(sport,p.name));
+    if(!js)return p;if(js.length!==1){c.rosterRowsAmbiguous++;return p;}if(js[0]==null)return p;c.rosterRowsWithJersey++;return {...p,jersey:js[0]};})}));
+   const after=M.prepareIdentities({identityEvents:enriched,offers:conflicted},doc.at);
+   for(const x of after){const k="conflict->"+(x?.offer?.playerId?"matched":x?.status??"unknown");c.transitions[k]=(c.transitions[k]??0)+1;}
+  }
+  out.sports[sport]=c;
+ }
+ return out;
+}
 // Read-only probe of the official NBA preview fallback for today and the next two Eastern dates (no archive writes).
 async function previewProbe({client=fetch,now=new Date().toISOString()}={}){
  const P=require("./nba-official-preview-schedule.cjs"),et=t=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
@@ -48,6 +83,8 @@ async function previewProbe({client=fetch,now=new Date().toISOString()}={}){
  return out;
 }
 if(require.main===module&&process.argv[2]==="nba-preview")previewProbe().then(r=>console.log(JSON.stringify(r))).catch(()=>{process.exitCode=1;});
+else if(require.main===module&&process.argv[2]==="jersey-replay")(async()=>{const [,date,slot]=process.argv.slice(2);if(!/^\d{4}-\d{2}-\d{2}$/.test(date??"")||!["06","09"].includes(slot))throw Error("invalid_args");
+ console.log(JSON.stringify(await jerseyReplay(archiveFrom(process.env),{date,slot})));})().catch(e=>{console.error(JSON.stringify({status:"jersey_replay_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 else if(require.main===module)(async()=>{const [date,slot]=process.argv.slice(2);if(!/^\d{4}-\d{2}-\d{2}$/.test(date??"")||!["06","09"].includes(slot))throw Error("invalid_args");
  console.log(JSON.stringify(await run(archiveFrom(process.env),{date,slot})));})().catch(e=>{console.error(JSON.stringify({status:"diagnosis_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={run,previewProbe};
+module.exports={run,previewProbe,jerseyReplay};

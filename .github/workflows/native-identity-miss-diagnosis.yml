@@ -1,11 +1,12 @@
 name: Native identity miss diagnosis
 on:
   pull_request:
-    paths: ['.github/workflows/native-identity-miss-diagnosis.yml','scripts/diagnose-native-identity-misses.cjs']
+    paths: ['.github/workflows/native-identity-miss-diagnosis.yml','scripts/diagnose-native-identity-misses.cjs','scripts/pickfinder-public-identity.cjs','scripts/odds-dfs-independent-identity.cjs','test/identity-roster-jersey.test.cjs']
   workflow_dispatch:
     inputs:
       date: {description: 'Pacific capture date YYYY-MM-DD', required: true}
       slot: {description: '06, 09, or nba-preview (probe the NBA preview fallback; date ignored)', required: true}
+      mode: {description: 'diagnose or jersey-replay (retrospective, current public rosters, counts only)', required: false, default: 'diagnose'}
 permissions:
   contents: read
 concurrency:
@@ -22,6 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: node --check scripts/diagnose-native-identity-misses.cjs
+      - run: node --test test/identity-roster-jersey.test.cjs
   diagnose:
     needs: test
     if: github.event_name == 'workflow_dispatch'
@@ -47,4 +49,5 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           D_DATE: ${{ inputs.date }}
           D_SLOT: ${{ inputs.slot }}
-        run: if [ "$D_SLOT" = nba-preview ]; then node scripts/diagnose-native-identity-misses.cjs nba-preview; else node scripts/diagnose-native-identity-misses.cjs "$D_DATE" "$D_SLOT"; fi
+          D_MODE: ${{ inputs.mode }}
+        run: if [ "$D_MODE" = jersey-replay ]; then node scripts/diagnose-native-identity-misses.cjs jersey-replay "$D_DATE" "$D_SLOT"; elif [ "$D_SLOT" = nba-preview ]; then node scripts/diagnose-native-identity-misses.cjs nba-preview; else node scripts/diagnose-native-identity-misses.cjs "$D_DATE" "$D_SLOT"; fi

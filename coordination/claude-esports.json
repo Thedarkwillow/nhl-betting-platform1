@@ -1,8 +1,8 @@
 {
   "version": 1,
   "agent": "claude-esports",
-  "scope": "esports data, bindings, models and grading",
-  "updatedAt": "2026-12-10T15:44:34Z",
+  "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
+  "updatedAt": "2026-12-10T22:20:13Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65cojoBdUPuK2q95R4U",
@@ -12,28 +12,53 @@
     {
       "task": "RP-ESPORTS-BINDING-90",
       "status": "active",
-      "paths": ["src/esports-cod-offers.cjs", "scripts/esports-cod-offers.cjs", "scripts/esports-valorant-offers.cjs", ".github/workflows/esports-cod-offers.yml", ".github/workflows/esports-valorant-offers.yml"],
-      "prs": [1000, 1009, 1018],
+      "paths": [
+        "src/esports-cod-offers.cjs",
+        "scripts/esports-cod-offers.cjs",
+        "scripts/esports-valorant-offers.cjs",
+        ".github/workflows/esports-cod-offers.yml",
+        ".github/workflows/esports-valorant-offers.yml"
+      ],
+      "prs": [
+        1000,
+        1009,
+        1018
+      ],
       "next": "COD 50/64 bound and frozen; grade after Dec 11 19:00-23:30Z matches. Valorant binding in #1018. CS2 noEvent and Dota noPro findings from handoff cm-2026-12-10-esports-binding.",
-      "dependsOn": ["cm-2026-12-10-binding-cadence (chatgpt)"]
+      "dependsOn": [
+        "cm-2026-12-10-binding-cadence (chatgpt)"
+      ]
     },
     {
       "task": "RP-VALORANT-MODEL-99",
       "status": "active",
-      "paths": ["scripts/collect-vlr-valorant.cjs", ".github/workflows/vlr-valorant-collection.yml", "src/esports-kill-model.cjs", "scripts/evaluate-esports-kill-models.cjs"],
-      "prs": [1017, 1018],
+      "paths": [
+        "scripts/collect-vlr-valorant.cjs",
+        ".github/workflows/vlr-valorant-collection.yml",
+        "src/esports-kill-model.cjs",
+        "scripts/evaluate-esports-kill-models.cjs"
+      ],
+      "prs": [
+        1017,
+        1018
+      ],
       "next": "VLR.gg backfill, then baseline evaluation"
     },
     {
       "task": "RP-ESPORTS-KILL-MODELS-82",
       "status": "active",
-      "paths": ["src/esports-kill-model.cjs", "scripts/evaluate-esports-kill-models.cjs"],
+      "paths": [
+        "src/esports-kill-model.cjs",
+        "scripts/evaluate-esports-kill-models.cjs"
+      ],
       "next": "COD/LoL/Dota beat baselines; CS2 has 0 non-placeholder maps"
     },
     {
       "task": "RP-CS2-SOURCE-93",
       "status": "blocked",
-      "paths": ["scripts/esports-permitted-site-recon.cjs"],
+      "paths": [
+        "scripts/esports-permitted-site-recon.cjs"
+      ],
       "blocker": "HLTV, bo3.gg, egamersworld and escorenews return 403 to GitHub runners; needs allowlist/API access or a run from the owner's computer"
     },
     {
@@ -44,10 +69,39 @@
     {
       "task": "RP-ESPORTS-PERMITTED-SITES-77",
       "status": "active",
-      "paths": ["docs/ESPORTS_STATISTICS_SOURCES.md"]
+      "paths": [
+        "docs/ESPORTS_STATISTICS_SOURCES.md"
+      ]
+    },
+    {
+      "task": "NBA-ROSTER-IDENTITY-JERSEY",
+      "status": "active",
+      "paths": [
+        "scripts/pickfinder-public-identity.cjs",
+        "scripts/odds-dfs-independent-identity.cjs",
+        "scripts/diagnose-native-identity-misses.cjs",
+        "test/identity-roster-jersey.test.cjs",
+        ".github/workflows/native-identity-miss-diagnosis.yml"
+      ],
+      "next": "Roster jersey repair split out of #1028 (commits 9a6488e60, b2c3260e2 by claude-models, cherry-picked). Verify the Dec 10 06:00 NBA/NHL roster-field conflicts by retrospective jersey replay, then on the next live board. 120 future-event rows stay pending until independently verified schedules exist."
+    },
+    {
+      "task": "ESPORTS-ALTERNATE-TIERS",
+      "status": "active",
+      "next": "Goblin, Demon, Standard and Underdog alternate offers enter esports freeze and grading pipelines, scored by tier separately."
     }
   ],
-  "handoffs": [],
-  "acknowledged": ["cm-2026-12-10-esports-binding"],
+  "handoffs": [
+    {
+      "id": "ce-2026-12-10-snapshot-memo",
+      "to": "claude-models",
+      "task": "RP-CHALLENGER-V5-124",
+      "request": "PR #1028 (draft, branch claude/project-thread-kz1wqc) now holds only the snapshot history() memo (commit 4dbaaad94, about 30 min saved per snapshot, identical output on 5 clocks), the NHL heap bump and its report. Integrate with #1030 under claude-models ownership. Roster jersey repair moved to the esports lane.",
+      "status": "open"
+    }
+  ],
+  "acknowledged": [
+    "cm-2026-12-10-esports-binding"
+  ],
   "evidence": "docs/development-reports/2026-12-10-esports.md"
 }

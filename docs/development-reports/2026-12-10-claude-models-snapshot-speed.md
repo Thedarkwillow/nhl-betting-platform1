@@ -23,7 +23,7 @@ synthetic grades/open rows built from real finals because restricted R2 is not r
 
 Real stage seconds come from the 48621218465 log once it finishes; this table is a local estimate.
 
-### Change 1 (this PR): memoize parsed final archives inside `history()`
+### Change 1 (handed to Claude Models): memoize parsed final archives inside `history()`
 
 - NBA/NHL docs are content-addressed at HEAD (file name = sha256, verified on read), so a per-process memo keyed by
   HEAD returns identical docs. NFL season files are cached by name, size and mtime; the per-cutoff season selection
@@ -59,12 +59,12 @@ branch [48629441732](https://github.com/Thedarkwillow/nhl-betting-platform1/acti
   carry the same exact jersey, but identity rosters dropped the jersey that the ESPN and NHL roster responses
   include.
 
-### Change 2 (this PR): keep the roster's listed jersey
+### Roster jersey repair (moved out of this PR)
 
-`espnRoster`/`nhlRoster` keep a valid listed jersey (0–99 or "00"); `uniqueRoster` clears it when two listings
-disagree. Matching rules and existing tests are unchanged; a different jersey is still a conflict, and `pf→g`
-(not adjacent) stays a conflict. Effect is measurable after the next identity refresh; expected to recover most of
-the 156 NBA and 157 NHL rows.
+Per owner direction (Dec 10, 14:18 PT) NBA roster identity repair belongs to the esports/identity thread. Commits
+9a6488e60 (diagnosis jersey counts) and b2c3260e2 (identity rosters keep the listed jersey) were reverted here and
+are being merged separately by that thread, which verifies the 175 mismatches by archived-board replay. The 120
+future-event rows stay pending until independently verified schedules exist.
 
 ## 3. Sportsbook pre-capture credits
 
@@ -82,6 +82,7 @@ changed here):
 
 ## 4. Coordination
 
-- The claude-models claims (snapshot, V5, tiers) belong to another manual session. This work touches no claimed
-  path; the owner was asked whether this thread takes over the lane.
+- Owner direction (Dec 10, 14:18 PT): Claude Models owns V5, snapshot scoring and snapshot performance. The
+  `history()` memo (commit 4dbaaad94) and this profile are handed to Claude Models for integration with #1030; this
+  PR is left for that lane to merge, rework or close.
 - A second main-branch dispatch of the identity diagnosis ran at 19:34Z (48629738619) from another session.

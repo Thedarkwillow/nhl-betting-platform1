@@ -74,8 +74,10 @@ async function bdlRows(a,sport){
 }
 async function run(a,{now=()=>new Date(),client=fetch}={}){
  const cod=await codDocs(a),cs2=await cs2Docs(a,{client}),lol=await lolDocs(a),dota=await require("./collect-opendota-pro-history.cjs").readAll(a);
- const out=evaluate({COD:cod.docs,CS2:cs2.docs,LOL:lol.docs,DOTA2:dota},{generatedAt:now().toISOString()});
- out.sources={COD:cod.report,CS2:cs2.report,LOL:lol.report,DOTA2:{matches:dota.length},source:"BreakingPoint (COD, CS2), gol.gg (LoL), owner-reported full permission 2026-12-07; OpenDota (Dota 2, free public API)"};
+ // Valorant from VLR.gg (owner-reported permission 2026-12-10), per-round rates like CS2; skipped when not yet collected.
+ const vlr=await require("./collect-vlr-valorant.cjs").readAll(a).catch(()=>[]);
+ const out=evaluate({COD:cod.docs,CS2:cs2.docs,LOL:lol.docs,DOTA2:dota,...(vlr.length?{VALORANT:vlr}:{})},{generatedAt:now().toISOString()});
+ out.sources={COD:cod.report,CS2:cs2.report,LOL:lol.report,DOTA2:{matches:dota.length},VALORANT:{matches:vlr.length,source:"VLR.gg"},source:"BreakingPoint (COD, CS2), gol.gg (LoL), owner-reported full permission 2026-12-07; OpenDota (Dota 2, free public API)"};
  // Dota 2 matchup context (opponent, expected duration, role; drafted hero as a post-draft diagnostic).
  out.dotaContext=dota.length?require("../src/esports-dota-context.cjs").backtest(dota):{status:"no_matches"};
  // Dota 2 listed-maps totals (maps 1+2): kills and Underdog fantasy points with between-map dependence vs simple

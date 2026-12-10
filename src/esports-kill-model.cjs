@@ -7,7 +7,10 @@ const KIND="esports_kill_model_evaluation_v1";
 const SPORTS={
  COD:{mapsCounted:3,unit:"map",playerPrior:4,opponentPrior:40,halfLife:15},
  CS2:{mapsCounted:2,unit:"round",playerPrior:60,opponentPrior:600,halfLife:15},
+ // Valorant (VLR.gg per-map rows): same round-rate structure and fixed priors as CS2, chosen before any evaluation.
+ VALORANT:{mapsCounted:2,unit:"round",playerPrior:60,opponentPrior:600,halfLife:15},
 };
+const perRound=sport=>SPORTS[sport]?.unit==="round";
 const MIN_PRIOR_MAPS=5,ALPHA_START=0.1,ALPHA_MIN_RESIDUALS=50;
 const finite=x=>typeof x==="number"&&Number.isFinite(x);
 
@@ -23,7 +26,7 @@ function normalize(docs,sport){
   for(const g of d.games){
    if(!Number.isSafeInteger(g?.gameNum)||!Number.isSafeInteger(g.team1Id)||!Number.isSafeInteger(g.team2Id))continue;
    const rounds=finite(g.team1Score)&&finite(g.team2Score)&&g.team1Score+g.team2Score>0?g.team1Score+g.team2Score:null;
-   games.set(g.gameNum,{gameNum:g.gameNum,mode:sport==="CS2"?"cs2":String(g.modeId),team1Id:g.team1Id,team2Id:g.team2Id,units:sport==="CS2"?rounds:1});
+   games.set(g.gameNum,{gameNum:g.gameNum,mode:perRound(sport)?sport.toLowerCase():String(g.modeId),team1Id:g.team1Id,team2Id:g.team2Id,units:perRound(sport)?rounds:1});
   }
   // Quarantine placeholder maps (every player 0 kills and 0 deaths on a scored map): missing, never zero.
   const placeholder=new Set([...games.values()].filter(g=>{const ps=d.players.filter(p=>p?.gameNum===g.gameNum);
@@ -73,13 +76,13 @@ function fold(state,mt,sport){
   const ok=r.oppId+"|"+r.mode,o=state.opp.get(ok)??state.opp.set(ok,{k:0,u:0}).get(ok);o.k+=r.kills;o.u+=r.units;
   const l=state.league.get(r.mode)??state.league.set(r.mode,{k:0,u:0}).get(r.mode);l.k+=r.kills;l.u+=r.units;
  }
- if(sport==="CS2")for(const g of mt.games)if(finite(g.units))state.unitsHist.push(g.units);
+ if(perRound(sport))for(const g of mt.games)if(finite(g.units))state.unitsHist.push(g.units);
 }
 // Expected kills over the given map modes for one player against one opponent, from the state alone.
 function predictPlayer(state,sport,key,oppId,modes){
  const cfg=SPORTS[sport],hist=state.player.get(key)??[];
  if(hist.length<MIN_PRIOR_MAPS)return {status:"insufficient_history",priorMaps:hist.length};
- const avgUnits=sport==="CS2"?(state.unitsHist.length?state.unitsHist.reduce((s,x)=>s+x,0)/state.unitsHist.length:null):1;
+ const avgUnits=perRound(sport)?(state.unitsHist.length?state.unitsHist.reduce((s,x)=>s+x,0)/state.unitsHist.length:null):1;
  if(!finite(avgUnits))return {status:"no_round_history"};
  let mu=0,base=0;
  for(const mode of modes){
@@ -91,7 +94,7 @@ function predictPlayer(state,sport,key,oppId,modes){
   mu+=rate*factor*avgUnits;base+=L*avgUnits;
  }
  const last=hist.slice(-10),K=modes.length;
- const recent=last.reduce((s,h)=>s+h.kills,0)/last.length*K*(sport==="CS2"?avgUnits/(last.reduce((s,h)=>s+h.units,0)/last.length):1);
+ const recent=last.reduce((s,h)=>s+h.kills,0)/last.length*K*(perRound(sport)?avgUnits/(last.reduce((s,h)=>s+h.units,0)/last.length):1);
  return {status:"predicted",mu,recent,league:base,priorMaps:hist.length};
 }
 // Match-clustered paired bootstrap of the log-score difference (model minus recent average; positive favours the model).

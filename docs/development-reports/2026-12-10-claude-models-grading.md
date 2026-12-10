@@ -121,3 +121,47 @@ No master-roadmap item is checked off. Each needs production evidence that does 
   1. Weight market choice by the previous slot's frozen offer mix per sport.
   2. Have the 09 slot buy the next market rather than repeat the 06 slot.
   3. Price NFL only within about 24 h of kickoff.
+
+## 13:50 PT update — Goblin results, snapshot timing, parallel scoring
+
+### Goblin and alternate tiers on identical offers (run [48621307784](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48621307784), published 18:53Z)
+- **Coverage after deduplication:** every unique decided offer is scorable. Goblin 307 unique offers → 307 with prior player history → 307 with an incumbent probability. Demon (1,692) and Underdog alternates (697) are also 100%.
+  - The earlier 30,365 Goblin count was the same offers repeated across settlement documents, not missing features. RP-GOBLIN-FEATURE-RECOVERY (proposed) has no gap to recover for scored markets.
+  - The constraint is time: all-tier lanes have 2 graded slates.
+- **Goblin markets:** NHL shots on goal 150, NHL points 54, NFL receiving yards 28, receptions 16, rushing yards 13, passing yards 11, rushing attempts 7, NHL assists 6.
+- **Post-freeze holdout,** recomputed from graded rows for offers after each model's freeze date. This is **not** an archived pregame prediction and does not count toward qualification. 1 slate each.
+
+| Tier (rows) | V1 | V2 | V3 | V4 | V5 | Historical |
+|---|---|---|---|---|---|---|
+| Goblin (176) Brier / ECE | 0.2222 / 7.0% | **0.2218 / 4.3%** | 0.2421 / 8.0% | 0.2378 / 12.8% | = V4 | 0.2309 / 7.0% |
+| Demon (1,223) | 0.1447 / 3.6% | **0.1440 / 3.4%** | 0.2097 / 22.3% | 0.1955 / 19.9% | = V4 | 0.1478 / 0.8% |
+| Underdog alternates (360) | 0.2455 | 0.2441 | 0.2449 | **0.2438** | = V4 | 0.2516 |
+
+  Goblin Higher hit rates: V1 63.1%, V2 62.5%, historical 57.4%.
+- **Genuine pregame predictions:** none archived yet (the snapshot has not completed; see below). `data/model-qualification.json` therefore counts 0 snapshots and 0 qualified slices.
+
+### Challenger pregame snapshot
+- Rerun 48621218465 started before #1026. I cancelled it at 2 h 40 m to read its stage timings; it had written nothing, since writes happen only at the end.
+
+| Stage | Seconds |
+|---|---|
+| read_frozen_rows | 9 |
+| read_grades | 37 |
+| finals_as_of | 633 |
+| index_and_training_rows | 504 |
+| context_load | 28 |
+| score_v1 | 534 |
+| score_v2 | 562 |
+| score_v3 | 3,619 |
+| score_v4 | >3,600 (unfinished) |
+
+- [#1026](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1026) cuts finals_as_of to about 2 min.
+- [#1030](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1030) scores V3 and V4 in parallel worker processes, with the parent's fixed clock:
+  - Results are accepted only when each worker's row keys and its V1/V2 outputs are bit-identical to the parent's. Otherwise, or on any worker failure, scoring falls back to the original sequential path.
+  - Workers never write to the archive. A static check found that the frozen apply steps write only their own output keys.
+- Run [48654720120](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48654720120) dispatched 13:44 PT. Expected about 80 min if the parallel results are accepted.
+- **Scheduling:** neither the 07:45 nor the 10:45 PT cron (timezone-keyed) produced a run today; GitHub was returning 503s. Handoff `cm-2026-12-10-snapshot-backup-dispatch` → chatgpt: add the snapshot to the Cloudflare scheduler at 07:45 and 10:45 PT as backup, since the concurrency group serializes duplicates.
+- The 330-minute timeout stays temporary: lower it after two timed production runs.
+
+### Blocked action (for the owner)
+- Resetting my local checkout to `origin/main` (`git reset --hard`) was blocked by a safety check. I read the published file read-only with `git show origin/main:<file>` instead. Nothing depends on the reset.

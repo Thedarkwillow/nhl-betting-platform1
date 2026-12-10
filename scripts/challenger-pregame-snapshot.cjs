@@ -27,20 +27,30 @@ async function todaysRows(a,date){
  }
  return rows;
 }
+// Restricted work file for one worker job's results at one snapshot clock (write-once; never public).
+const workKey=(models,t0)=>PREFIX+"/work/"+dayClock(t0).date+"/"+new Date(t0).toISOString().replace(/[:.]/g,"-")+"/"+models.join("-")+".json";
+// Poll the archive for a remote worker's result until the deadline (default 150 min after the clock); null on timeout.
+async function pollWorker(a,models,t0,{deadline=t0+Number(process.env.SNAPSHOT_WORKER_WAIT_MIN||150)*60000,every=60000,sleep=ms=>new Promise(r=>setTimeout(r,ms)),clock=Date.now}={}){
+ for(;;){const b=await a.read(workKey(models,t0),{missingOk:true}).catch(()=>null);if(b){try{return JSON.parse(b);}catch{return null;}}
+  if(clock()+every>deadline)return null;await sleep(every);}
+}
 // Worker process for parallel scoring: same script, fixed clock, writes only a temp result file (never the archive).
 function spawnWorker(models,t0){
  const out=path.join(require("node:os").tmpdir(),"snapshot-"+models.join("-")+"-"+process.pid+".json");
  return new Promise(res=>{const c=require("node:child_process").spawn(process.execPath,[__filename],{env:{...process.env,SNAPSHOT_WORKER_MODELS:models.join(","),SNAPSHOT_AT:new Date(t0).toISOString(),SNAPSHOT_WORKER_OUT:out},stdio:["ignore","ignore","inherit"]});
   c.on("error",()=>res(null));c.on("exit",code=>{if(code!==0)return res(null);try{res(JSON.parse(fs.readFileSync(out,"utf8")));}catch{res(null);}});});
 }
-async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel=process.env.SNAPSHOT_PARALLEL==="1"}={}){
+async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel=process.env.SNAPSHOT_PARALLEL==="remote"?"remote":process.env.SNAPSHOT_PARALLEL==="1"}={}){
  // Parallel scoring (opt-in, SNAPSHOT_PARALLEL=1; off by default after run 48654720120 starved one 16 GB runner of
  // memory with three processes): workers re-run the same deterministic loading with the parent's fixed clock and score
  // [v1,v3] and [v2,v4]; results are used only when their row keys and their v1/v2 outputs are bit-identical to the
  // parent's own. Otherwise (or if a worker fails) the parent scores sequentially, exactly as before.
  const worker=process.env.SNAPSHOT_WORKER_MODELS?process.env.SNAPSHOT_WORKER_MODELS.split(","):null;
- const t0=worker?dt(process.env.SNAPSHOT_AT):now();if(protectedWindow(t0))return {status:"protected_window_skip"};
- const workers=!worker&&parallel?[["v1","v3"],["v2","v4"]].map(ms=>spawnWorker(ms,t0)):[];
+ const t0=process.env.SNAPSHOT_AT?dt(process.env.SNAPSHOT_AT):now();if(!Number.isFinite(t0))throw Error("snapshot_clock_invalid");
+ if(protectedWindow(t0))return {status:"protected_window_skip"};
+ // remote: worker jobs on separate runners (own 16 GB each) put their results in the restricted archive; the parent
+ // polls for them. local: child processes on this runner (opt-in only; one runner's memory is shared).
+ const workers=worker||!parallel?[]:[["v1","v3"],["v2","v4"]].map(ms=>parallel==="remote"?pollWorker(a,ms,t0):spawnWorker(ms,t0));
  // Stage timings (seconds, counts only) so a slow run shows where the time goes.
  const stages={},mark=(k,s=Date.now())=>{stages[k]=Math.round((Date.now()-(mark.last??s))/1000);mark.last=Date.now();const rssMb=Math.round(process.resourceUsage().maxRSS/1024);stages.peakRssMb=Math.max(stages.peakRssMb??0,rssMb);console.error(JSON.stringify({stage:k,seconds:stages[k],peakRssMb:rssMb,...(process.env.SNAPSHOT_WORKER_MODELS?{worker:process.env.SNAPSHOT_WORKER_MODELS}:{})}));};mark.last=Date.now();
  if(require("./evaluate-challenger-v4.cjs").revision(root)!==REVISIONS.v4)throw Error("v4_revision_changed");
@@ -57,8 +67,10 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  const status={},score=name=>{try{X.scoreModel(name,rows,std,finals,idx,cut,ctx);status[name]=rows.some(r=>Number.isFinite(r.c[X.KEYS[name]]))?"scored":"no_predictions";}catch(e){status[name]="failed:"+String(e?.name??"error");}mark("score_"+name);};
  const keys=rows.map(r=>JSON.stringify([r.g.platform,r.g.offerId,r.g.asOf,r.g.market,r.g.line,r.g.playerId]));
  if(worker){for(const m of worker)score(m);
-  fs.writeFileSync(process.env.SNAPSHOT_WORKER_OUT,JSON.stringify({keys,status,peakRssMb:stages.peakRssMb,values:Object.fromEntries(worker.map(m=>[m,rows.map(r=>r.c[X.KEYS[m]]??null)]))}));
-  return {status:"worker_done",models:worker};}
+  const body=JSON.stringify({keys,status,peakRssMb:stages.peakRssMb,stages,values:Object.fromEntries(worker.map(m=>[m,rows.map(r=>r.c[X.KEYS[m]]??null)]))});
+  if(process.env.SNAPSHOT_WORKER_OUT)fs.writeFileSync(process.env.SNAPSHOT_WORKER_OUT,body);
+  else await immutable(a,workKey(worker,t0),Buffer.from(body));
+  return {status:"worker_done",models:worker,stages};}
  score("v1");score("v2");
  let parallelUsed=false;
  if(workers.length){const got=await Promise.all(workers);
@@ -103,6 +115,6 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  return {status:"challenger_pregame_frozen",date,stages,open:open.length,eligibleRows:rows.length,scoredRows:out.length,byTier,modelStatus:status,v5,contextSourceCoverage:loaded.counts,coverage,readbackAt};
 }
 async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),readbackAt:x.readbackAt});}return out;}
-module.exports={run,readSnapshots,protectedWindow};
+module.exports={run,readSnapshots,protectedWindow,workKey,pollWorker};
 if(require.main===module)run(archiveFrom(process.env)).then(o=>console.log(JSON.stringify(o))).catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"challenger_pregame_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});

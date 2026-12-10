@@ -41,6 +41,9 @@ jobs:
           node-version: '22'
       - run: node --test test/pickfinder-public-identity.test.cjs test/prizepicks-native-context-readiness.test.cjs
       - name: Inspect existing committed model inputs
+        # The committed archives outgrew Node's default ~4 GB heap (OOM on main too); the runner has 16 GB.
+        env:
+          NODE_OPTIONS: --max-old-space-size=12288
         run: node scripts/prizepicks-native-context-readiness.cjs > context-readiness.json
       - uses: actions/upload-artifact@v4
         with:

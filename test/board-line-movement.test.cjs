@@ -21,7 +21,7 @@ test("no movement for unchanged lines, other tiers, other games or older/equal c
  a.equal(validMovement({firstLine:2.5,firstSeenAt:"2026-12-08T14:06:00Z",previousLine:2.5,previousSeenAt:"2026-12-08T14:06:00Z"},row(2.5,"2026-12-08T17:00:00Z")),false);
 });
 test("the public contract accepts valid movement and rejects malformed movement",()=>{
- const c=require("../src/public-multisport-research-contract.cjs"),d=JSON.parse(JSON.stringify(require("../data/multisport-board-model-research.json")));
+ const c=require("../src/public-multisport-research-contract.cjs"),d=JSON.parse(JSON.stringify(require("./fixtures/multisport-board-model-research.sample.json")));
  const i=d.rows.findIndex(r=>r.tier==="standard");a.ok(i>=0);
  const r=d.rows[i],prior=new Date(Date.parse(r.observedAt)-3600000).toISOString();
  d.rows[i]={...r,lineMovement:{firstLine:r.line+1,firstSeenAt:prior,previousLine:r.line+1,previousSeenAt:prior}};
@@ -29,7 +29,7 @@ test("the public contract accepts valid movement and rejects malformed movement"
  d.rows[i].lineMovement.extra=1;a.throws(()=>c.validate(d,Date.parse(d.generatedAt)+1000));
 });
 test("contract accepts team/opponent codes and rejects bad or identical ones",()=>{
- const c=require("../src/public-multisport-research-contract.cjs"),d=JSON.parse(JSON.stringify(require("../data/multisport-board-model-research.json")));
+ const c=require("../src/public-multisport-research-contract.cjs"),d=JSON.parse(JSON.stringify(require("./fixtures/multisport-board-model-research.sample.json")));
  const at=Date.parse(d.generatedAt)+1000;d.rows[0]={...d.rows[0],team:"BOS",opponent:"TOR"};a.doesNotThrow(()=>c.validate(d,at));
  d.rows[0].opponent="BOS";a.throws(()=>c.validate(d,at));d.rows[0].opponent="<b>";a.throws(()=>c.validate(d,at));
  delete d.rows[0].opponent;a.throws(()=>c.validate(d,at));

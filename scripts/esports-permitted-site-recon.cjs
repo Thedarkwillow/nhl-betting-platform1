@@ -51,11 +51,16 @@ function shape(html,origin,{deep=false,base=origin}={}){
  // Only for tables without a Player header, and never linked cells (player and team names are linked).
  out.tableRowLabels=tables.map(t=>/<th[^>]*>\s*Player\s*<\/th>/i.test(t[0])?[]:[...t[0].matchAll(/<tr[^>]*>\s*<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].filter(m=>!/<a\s/i.test(m[1])).slice(0,45).map(m=>m[1].replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim().slice(0,30)).filter(x=>x&&!/^\d/.test(x)));
  out.apiReferences=[...apis].slice(0,15);
+ // Class-name frequencies for statistics-like elements (structure only, no text).
+ const cls=new Map();for(const m of html.matchAll(/class=["']([^"']+)["']/gi))for(const c of m[1].split(/\s+/))if(/stat|game|map|player|team|score|table|mod-/i.test(c))cls.set(c,(cls.get(c)||0)+1);
+ out.classCounts=[...cls].sort((a,b)=>b[1]-a[1]).slice(0,40);
+ out.tablesAnyCase=(html.match(/<table\b/gi)||[]).length;
  const host=new URL(origin).host,links=new Map();
  for(const m of html.matchAll(/href=["']([^"'#?]+)["']/gi)){
   let u;try{u=new URL(m[1],base);}catch{continue;}
   if(u.host!==host)continue;
-  const t=u.pathname.replace(/\/\d+(?=\/|$)/g,"/N").replace(/\/[a-z0-9]+(-[a-z0-9]+){2,}(?=\/|$)/g,"/SLUG").replace(/(.)\/$/,"$1");
+  // Names never appear: the slug after a leading numeric id or a player/team id is masked.
+  const t=u.pathname.replace(/^(\/(?:players?|teams?)?\/?\d+)\/[^/]+/,"$1/SLUG").replace(/^\/\/+/,"/").replace(/\/\d+(?=\/|$)/g,"/N").replace(/\/[a-z0-9]+(-[a-z0-9]+){2,}(?=\/|$)/g,"/SLUG").replace(/(.)\/$/,"$1");
   links.set(t,(links.get(t)||0)+1);
  }
  out.linkPatterns=[...links].sort((a,b)=>b[1]-a[1]).slice(0,20);

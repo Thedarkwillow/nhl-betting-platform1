@@ -27,10 +27,21 @@ async function todaysRows(a,date){
  }
  return rows;
 }
-async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
- const t0=now();if(protectedWindow(t0))return {status:"protected_window_skip"};
+// Worker process for parallel scoring: same script, fixed clock, writes only a temp result file (never the archive).
+function spawnWorker(models,t0){
+ const out=path.join(require("node:os").tmpdir(),"snapshot-"+models.join("-")+"-"+process.pid+".json");
+ return new Promise(res=>{const c=require("node:child_process").spawn(process.execPath,[__filename],{env:{...process.env,SNAPSHOT_WORKER_MODELS:models.join(","),SNAPSHOT_AT:new Date(t0).toISOString(),SNAPSHOT_WORKER_OUT:out},stdio:["ignore","ignore","inherit"]});
+  c.on("error",()=>res(null));c.on("exit",code=>{if(code!==0)return res(null);try{res(JSON.parse(fs.readFileSync(out,"utf8")));}catch{res(null);}});});
+}
+async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel=process.env.SNAPSHOT_PARALLEL!=="0"}={}){
+ // Parallel scoring: workers re-run the same deterministic loading with the parent's fixed clock and score
+ // [v1,v3] and [v2,v4]; results are used only when their row keys and their v1/v2 outputs are bit-identical to the
+ // parent's own. Otherwise (or if a worker fails) the parent scores sequentially, exactly as before.
+ const worker=process.env.SNAPSHOT_WORKER_MODELS?process.env.SNAPSHOT_WORKER_MODELS.split(","):null;
+ const t0=worker?dt(process.env.SNAPSHOT_AT):now();if(protectedWindow(t0))return {status:"protected_window_skip"};
+ const workers=!worker&&parallel?[["v1","v3"],["v2","v4"]].map(ms=>spawnWorker(ms,t0)):[];
  // Stage timings (seconds, counts only) so a slow run shows where the time goes.
- const stages={},mark=(k,s=Date.now())=>{stages[k]=Math.round((Date.now()-(mark.last??s))/1000);mark.last=Date.now();console.error(JSON.stringify({stage:k,seconds:stages[k]}));};mark.last=Date.now();
+ const stages={},mark=(k,s=Date.now())=>{stages[k]=Math.round((Date.now()-(mark.last??s))/1000);mark.last=Date.now();console.error(JSON.stringify({stage:k,seconds:stages[k],...(process.env.SNAPSHOT_WORKER_MODELS?{worker:process.env.SNAPSHOT_WORKER_MODELS}:{})}));};mark.last=Date.now();
  if(require("./evaluate-challenger-v4.cjs").revision(root)!==REVISIONS.v4)throw Error("v4_revision_changed");
  const {date,hour}=dayClock(t0),at=new Date(t0).toISOString();
  const open=(await todaysRows(a,date)).filter(r=>dt(r.startAt)>t0+45*60000);
@@ -42,8 +53,22 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const rows=open.filter(r=>C.eligible(r,t0)).map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:cut,t:dt(r.asOf),y:NaN,g:r,c:{...frozen.challengers(r,idx)}}));
  mark("index_and_training_rows");const loaded=await C.load(a,finals,open,{at:t0});mark("context_load");
  const ctx={nba:loaded.nba,nhl:require("../src/nhl-context-v4.cjs").buildNhlContext(finals),nfl:loaded.nfl};
- const status={};
- for(const name of ["v1","v2","v3","v4"]){try{X.scoreModel(name,rows,std,finals,idx,cut,ctx);status[name]=rows.some(r=>Number.isFinite(r.c[X.KEYS[name]]))?"scored":"no_predictions";}catch(e){status[name]="failed:"+String(e?.name??"error");}mark("score_"+name);}
+ const status={},score=name=>{try{X.scoreModel(name,rows,std,finals,idx,cut,ctx);status[name]=rows.some(r=>Number.isFinite(r.c[X.KEYS[name]]))?"scored":"no_predictions";}catch(e){status[name]="failed:"+String(e?.name??"error");}mark("score_"+name);};
+ const keys=rows.map(r=>JSON.stringify([r.g.platform,r.g.offerId,r.g.asOf,r.g.market,r.g.line,r.g.playerId]));
+ if(worker){for(const m of worker)score(m);
+  fs.writeFileSync(process.env.SNAPSHOT_WORKER_OUT,JSON.stringify({keys,status,values:Object.fromEntries(worker.map(m=>[m,rows.map(r=>r.c[X.KEYS[m]]??null)]))}));
+  return {status:"worker_done",models:worker};}
+ score("v1");score("v2");
+ let parallelUsed=false;
+ if(workers.length){const got=await Promise.all(workers);
+  const same=(x,y)=>x.length===y.length&&x.every((v,i)=>Object.is(v,y[i]));
+  const own=m=>rows.map(r=>r.c[X.KEYS[m]]??null);
+  const ok=got.every((w,i)=>w&&same(w.keys,keys)&&same(w.values[["v1","v2"][i]],own(["v1","v2"][i])));
+  if(ok){for(const [i,m] of [[0,"v3"],[1,"v4"]]){const v=got[i].values[m];rows.forEach((r,j)=>{if(v[j]!==null)r.c[X.KEYS[m]]=v[j];});status[m]=got[i].status[m];}
+   parallelUsed=true;mark("score_v3_v4_parallel");}
+  else mark("parallel_rejected");}
+ if(!parallelUsed){score("v3");score("v4");}
+ status.parallel=parallelUsed?"verified_identical_v1_v2":workers.length?"rejected_sequential_fallback":"off";
  // V5 live: pregame availability from our own context-hold decisions read back before this snapshot, layer
  // probabilities from the shared V5 code, weights from the latest published V5 evaluation (earlier slates only).
  const V5=require("../src/challenger-v5-evaluation.cjs"),TA=require("../src/teammate-absence.cjs");

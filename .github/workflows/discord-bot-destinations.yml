@@ -3,6 +3,9 @@ name: Elite Strikers Discord production alerts
 on:
   pull_request:
     paths: ['scripts/discord-bot-destinations.cjs','scripts/elite-strikers-discord-outbound.cjs','scripts/project-discord-suggestions.cjs','test/discord-bot-destinations.test.cjs','test/elite-strikers-discord-outbound.test.cjs','.github/workflows/discord-bot-destinations.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/discord-bot-destinations.cjs','.github/workflows/discord-bot-destinations.yml']
   schedule:
     - cron: '12,27,42,57 * * * *'
   workflow_dispatch:
@@ -34,9 +37,9 @@ jobs:
       - run: node --test test/discord-bot-destinations.test.cjs test/elite-strikers-discord-outbound.test.cjs
         if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
       - name: Bot destinations
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && steps.window.outputs.skip != '1'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event_name == 'push') && steps.window.outputs.skip != '1'
         env:
-          ES_MODE: ${{ github.event_name == 'schedule' && 'deliver' || inputs.mode }}
+          ES_MODE: ${{ (github.event_name == 'schedule' || github.event_name == 'push') && 'deliver' || inputs.mode }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           ELITE_STRIKERS_DISCORD_ROUTES: ${{ secrets.ELITE_STRIKERS_DISCORD_ROUTES }}
           PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}

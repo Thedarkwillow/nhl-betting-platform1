@@ -173,7 +173,8 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label}){
  await immutable(a,HOLDS+"/"+date+"/"+label+"-"+sha(doc).slice(0,16)+".json",doc);
  // Append-only index so readers can find decision docs without a list API.
  for(let i=0;i<200;i++){if(await a.putIfAbsent(HOLDS+"/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({key:HOLDS+"/"+date+"/"+label+"-"+sha(doc).slice(0,16)+".json",digest:sha(doc),decidedAt:new Date(t).toISOString()})+"\n")))break;}
- return {status:"holds_frozen",date,label,...counts,weakMarkets:weak.size};
+ const byFreezeDate={};for(const r of rows){const k=r.sport+"|"+String(r.asOf).slice(0,10);byFreezeDate[k]=(byFreezeDate[k]??0)+1;}
+ return {status:"holds_frozen",date,label,...counts,weakMarkets:weak.size,byFreezeDate};
 }
 async function readHolds(a,date){
  const out=[];for(let i=0;i<200;i++){const b=await a.read(HOLDS+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b);const d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push(JSON.parse(d));}

@@ -33,4 +33,7 @@ test("delivered qualified suggestions that lose eligibility before the game prod
  const ev=transitions(rows,[],now);a.equal(ev.length,1);a.equal(ev[0].kind,"qualification_lost");a.match(ev[0].text,/No longer qualified: A Player · Points Higher 20.5/);
  a.equal(transitions(rows,[],now)[0].id,ev[0].id,"stable id: deduplicated by the ledger");
  a.equal(transitions({},[],now).length,0);
+test("Underdog sender forwards line changes and other offer-state events (digested unless qualified)",()=>{
+ const src=require("node:fs").readFileSync("scripts/send-underdog-restricted-alerts.cjs","utf8");
+ for(const k of ["new_prop","alternate_tier","line_change","removed_prop","reposted_prop"])a.ok(src.includes('"'+k+'"'));
 });

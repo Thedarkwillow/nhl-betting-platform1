@@ -44,7 +44,9 @@ const receiptKinds={
 const git=(root,args,opts={})=>execFileSync('git',['-C',root,...args],{stdio:['ignore','pipe','pipe'],maxBuffer:32*1024*1024,timeout:120000,...opts});
 const sha=x=>/^[a-f0-9]{40}$/.test(x);
 function validate(raw,file,at){
- if(!Object.hasOwn(files,file)||raw.length>8e6)throw Error('report allowlist');
+ if(!Object.hasOwn(files,file))throw Error('report allowlist');
+ const limit=file==='data/multisport-board-model-research.json'?24e6:8e6;
+ if(Buffer.byteLength(raw)>limit)throw Error('report size limit');
  const x=JSON.parse(raw),t=Date.parse(x.generatedAt);
  if(file==='data/paper-grade-performance.json')return require('../src/paper-grade-performance.cjs').validatePublic(x,at);
  if(file==='data/nba-secondary-threshold-performance.json')return require('../src/paper-grade-performance.cjs').validateSecondary(x,at);

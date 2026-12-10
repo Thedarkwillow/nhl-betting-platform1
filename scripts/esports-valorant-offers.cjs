@@ -31,7 +31,19 @@ function rosterRows(docs,match,beforeMs){
   for(const p of d.players??[]){const prev=last.get(p.playerId);if(!prev||prev.t<=t)last.set(p.playerId,{t,row:{matchId:d.match.matchId,matchDatetime:d.match.datetime,playerId:p.playerId,playerTag:p.playerTag,teamId:p.teamId}});}}
  return [...last.values()].map(x=>x.row).filter(r=>r.teamId===match.team1Id||r.teamId===match.team2Id);
 }
-async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),dry=false,maxRequests=30,historyDocs}={}){
+// Current roster from a VLR.gg team page: the players section only (staff section and coach/manager/analyst/inactive
+// tags dropped). Returns [{id,tag}] or [] when the page shape is not recognised.
+function teamRoster(html){
+ if(typeof html!=="string")return [];
+ const cut=html.search(/class="[^"]*wf-module-label[^"]*"[^>]*>\s*staff\s*</i),body=cut>0?html.slice(0,cut):html,out=[],seen=new Set();
+ for(const part of body.split(/class="[^"]*team-roster-item(?=[\s"])[^"]*"/).slice(1)){
+  const id=Number(part.match(/href="\/player\/(\d+)\//)?.[1]);
+  const alias=part.match(/team-roster-item-name-alias[^>]*>([\s\S]*?)<\/div>/)?.[1]?.replace(/<[^>]*>/g,"").replace(/&amp;/g,"&").trim();
+  const role=part.match(/team-roster-item-name-role[^>]*>([\s\S]*?)<\/div>/)?.[1]?.replace(/<[^>]*>/g,"").trim()??"";
+  if(!Number.isSafeInteger(id)||!alias||seen.has(id)||/coach|manager|analyst|staff|inactive/i.test(role))continue;seen.add(id);out.push({id,tag:alias});}
+ return out;
+}
+async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),dry=false,maxRequests=70,historyDocs}={}){
  const report={kind:"esports_valorant_offer_freeze_v1",dry,capture:null,requests:0,stopped:null,failures:{},paidRequests:0,namesPrinted:0};
  if(!/^morning\/esports-partner-offers-v1\/\d{4}-\d{2}-\d{2}\/\d{4}-VALORANT\.json$/.test(captureKey??""))throw Error("invalid_capture_key");
  const raw=await a.read(captureKey,{missingOk:true});if(!raw){report.status="capture_missing";return report;}
@@ -50,11 +62,20 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  report.vlr={upcomingPages:upcoming.length};
  const pages=new Map(upcoming.map(m=>[m.matchId,{match:m,maps:[],rows:rosterRows(docs,m,t)}]));
  const games=new Map();for(const o of live)(games.get(o.providerGameId)??games.set(o.providerGameId,[]).get(o.providerGameId)).push(o);
+ // Current team-page rosters for candidate matches (within 90 minutes of a partner start); used only when both teams
+ // list at least five players, otherwise the archived-history roster stays in place.
+ const starts=[...games.values()].map(os=>dt(os[0].eventStartsAt)),teams=new Map();
+ for(const m of upcoming){if(!starts.some(s=>Math.abs(dt(m.datetime)-s)<=90*60000))continue;const r=[];
+  for(const id of [m.team1Id,m.team2Id]){if(!teams.has(id)){const h=await get("/team/"+id+"/");teams.set(id,h?teamRoster(h):[]);}r.push(teams.get(id));}
+  if(r[0].length>=5&&r[1].length>=5)pages.get(m.matchId).officialRoster={team1:r[0],team2:r[1]};}
+ report.vlr.teamPages=teams.size;report.vlr.teamRosters=[...pages.values()].filter(p=>p.officialRoster).length;
+ const changes=[...pages.values()].map(C.rosterChanges).filter(Boolean);
+ report.rosterChanges=changes.reduce((s,c)=>{for(const k in c)s[k]=(s[k]??0)+c[k];return s;},{});
  const bindings=[],status={};
  for(const os of games.values()){const s=dt(os[0].eventStartsAt),cands=upcoming.filter(m=>Math.abs(dt(m.datetime)-s)<=90*60000);
   const b=C.bindGame(os,cands,pages);status[b.status]=(status[b.status]??0)+1;if(b.status!=="bound")continue;const m=pages.get(b.match.matchId).match;
   for(const o of os){const h=b.hit.get(C.norm(o.player));if(!h){status.offerPlayerNotOnRoster=(status.offerPlayerNotOnRoster??0)+1;continue;}
-   bindings.push({o,bp:{source:"vlr.gg",matchId:m.matchId,matchStartAt:m.datetime,playerId:h.playerId,teamId:h.side,opponentId:h.side===m.team1Id?m.team2Id:m.team1Id}});}}
+   bindings.push({o,bp:{source:"vlr.gg",rosterSource:pages.get(b.match.matchId).officialRoster?"team_page_roster":"recent_match_rows",matchId:m.matchId,matchStartAt:m.datetime,playerId:h.playerId,teamId:h.side,opponentId:h.side===m.team1Id?m.team2Id:m.team1Id}});}}
  report.binding={games:games.size,...status,boundOffers:bindings.length};
  const matches=C.historyMatches(docs,[],t,SPORT),fit=C.fitState(matches,SPORT);report.history={...report.history,matches:fit.historyMatches,alpha:fit.alpha};
  const rows=[],c={alreadyFrozen:0,insufficientHistory:0,forecast:0};
@@ -67,7 +88,7 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  c.forecast=rows.length;report.forecasts=c;
  if(dry||!rows.length){report.status=dry?"dry_run":"nothing_to_freeze";report.written=0;return report;}
  const doc={kind:"restricted_esports_pregame_forecast_v1",sport:SPORT,platform:"PrizePicks",source:"partner-api.prizepicks.com",captureKey,captureSha256:sha(raw),forecastAt:new Date(t).toISOString(),
-  modelRevision:revision(),identitySource:"VLR.gg upcoming match teams and archived VLR.gg rosters (exact name, one match, consistent sides)",history:report.history,rows};
+  modelRevision:revision(),identitySource:"VLR.gg upcoming match teams with current team-page rosters, else archived VLR.gg rosters (exact name, one match, consistent sides)",history:report.history,rows};
  const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/"+cap.capturedAt.slice(0,10)+"/VALORANT-"+sha(bytes).slice(0,24)+".json";
  await immutable(a,key,bytes);const readbackAt=Date.now();
  report.prospective=rows.filter(r=>dt(r.startAt)-readbackAt>=MIN_LEAD).length;report.retrospective=rows.length-report.prospective;
@@ -111,4 +132,4 @@ if(require.main===module)(async()=>{
   console.log(JSON.stringify(await freeze(a,key,{dry:process.argv.includes("--dry")})));}
  else if(mode==="grade")console.log(JSON.stringify(await grade(a)));else throw Error("invalid_mode");
 })().catch(e=>{console.error(JSON.stringify({status:"esports_valorant_offers_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={freeze,grade,rosterRows,latestCapture,offerKey,BASE};
+module.exports={freeze,grade,rosterRows,teamRoster,latestCapture,offerKey,BASE};

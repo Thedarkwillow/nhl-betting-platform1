@@ -48,3 +48,10 @@ test("a live series (no final note) is not completed even with per-map rows",()=
  const x=V.parseMatch(live,9);assert.equal(x.games.length,1);assert.equal(x.match.completed,false);
  assert.equal(V.parseMatch(page(game("1",13,5)),9).match.completed,true);
 });
+test("collection stops cleanly at the time budget",async()=>{
+ const V=require("../scripts/collect-vlr-valorant.cjs");let t=0;
+ const client=async()=>({status:200,arrayBuffer:async()=>Buffer.from('<a href="/1/a" class="match-item">x</a>')});
+ const a={read:async()=>null,putIfAbsent:async()=>{}};
+ const r=await V.collect(a,{client,pause:async()=>{t+=60000;},now:()=>new Date(t),pages:[1,2,3],budgetMs:90000,dry:true});
+ assert.equal(r.stopped,"time_budget");assert.ok(r.requests<=3);
+});

@@ -1,0 +1,33 @@
+name: Challenger pregame predictions (immutable)
+# Frozen V1-V4 predictions for today's frozen offers, archived before games start. Runs after each protected
+# capture window (07:45 and 10:45 PT); the script refuses inside 05:50-07:40 and 08:50-10:40.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '45 7 * * *'
+      timezone: America/Los_Angeles
+    - cron: '45 10 * * *'
+      timezone: America/Los_Angeles
+permissions:
+  contents: read
+concurrency:
+  group: challenger-pregame-snapshot
+  cancel-in-progress: false
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/tier-challenger-evaluation.test.cjs test/challenger-v4.test.cjs
+      - name: Freeze challenger predictions (restricted archive; counts only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/challenger-pregame-snapshot.cjs

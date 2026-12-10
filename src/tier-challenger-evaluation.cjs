@@ -69,4 +69,4 @@ function evaluateTiers(grades,finals,{generatedAt,nba=null,nfl=null,stdRows=null
  return out;
 }
 function validatePublic(x){if(x?.kind!==KIND||x.modelApproved!==false||x.promotionEligible!==false||/"(playerId|eventId|offerId|player)"/.test(JSON.stringify(x)))throw Error("tier_research_contract");return true;}
-module.exports={KIND,evaluateTiers,buildTierRows,bins,summary,validatePublic,TIERS,RESERVES};
+module.exports={KIND,evaluateTiers,buildTierRows,bins,summary,validatePublic,TIERS,RESERVES,scoreModel,KEYS};

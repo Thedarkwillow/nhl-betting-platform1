@@ -41,5 +41,9 @@ if(require.main===module)(async()=>{
   v4VsV3:s.v4VsV3,v4VsFrozen:s.v4VsFrozen,ablation:s.v4.ablation,anchoring:s.v4.anchoring,mismatch:s.v4.trainingLiveMismatch,
   nbaCoverage:Object.fromEntries(["zoneEff","zoneFreq","usageTrend","starterShift","paceRatio","rZone","wStarter"].map(k=>[k,s.v4.featureCoverage?.[k]]))};
  console.log(JSON.stringify({nbaContext:out.nbaContext,development:brief(out.development),reserve:out.reserve&&{status:out.reserve.status,...brief(out.reserve)}}));
-})().catch(e=>{console.error(JSON.stringify({status:"challenger_v4_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
+})().catch(e=>{
+ // Diagnostics without data: error class, a sanitized message and the first in-repo stack frame (file:line).
+ const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
+ console.error(JSON.stringify({status:"challenger_v4_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,
+  message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});
 module.exports={run,revision};

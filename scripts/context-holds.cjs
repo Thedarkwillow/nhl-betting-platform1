@@ -82,7 +82,7 @@ async function snapshot(a,{client=fetch,now=()=>Date.now(),label}){
  try{const r=await client("https://www.nfl.com/news/",{headers:{accept:"text/html"},redirect:"follow",signal:AbortSignal.timeout(20000)});
   if(!r.ok)throw Error("http");const links=NC.inactiveLinks(await r.text()),rows=[],teams=new Set(),articles=[];
   for(const u of links){const x=await client(u,{headers:{accept:"text/html"},redirect:"follow",signal:AbortSignal.timeout(20000)});if(!x.ok)continue;
-   const b=await x.text(),p=NC.parseNflInactives(b);articles.push({url:u,sha256:sha(Buffer.from(b)),rows:p.rows.length});rows.push(...p.rows);p.teams.forEach(t=>teams.add(t));}
+   const b=await x.text(),p=NC.parseNflInactives(b);articles.push({url:u,sha256:sha(Buffer.from(b)),rows:p.rows.length,teams:p.teams,countsByTeam:p.countsByTeam,fetchedAt:new Date(now()).toISOString()});rows.push(...p.rows);p.teams.forEach(t=>teams.add(t));}
   await put("inactives-NFL-official","NFLInactives",{kind:"restricted_nfl_inactives_snapshot_v1",date,label,observedAt:new Date(now()).toISOString(),source:"NFL.com inactives articles",articles,teams:[...teams],rows});
   out.NFLInactives={status:"archived",articles:articles.length,teams:teams.size,rows:rows.length};
  }catch(e){out.NFLInactives={status:/^immutable_/.test(e.message)?e.message:"unavailable"};}
@@ -154,10 +154,19 @@ function statusOf(snap,name,team,teamAliases){
 }
 // NBA: the official league report wins when it lists the player; a team not yet submitted means "unknown",
 // never "healthy". Otherwise fall back to ESPN.
-function baseStatus(snaps,sport,name,team,aliases){
- if(sport==="NFL"&&snaps.NFLInactives?.teams?.includes(team)){
-  const hits=snaps.NFLInactives.rows.filter(r=>r.team===team&&norm(r.name)===norm(name));
-  return hits.length?{status:"Inactive",known:true,observedAt:snaps.NFLInactives.observedAt,source:"nfl_official_inactives"}:{status:"official_active",known:true,observedAt:snaps.NFLInactives.observedAt,source:"nfl_official_inactives"};}
+// NFL.com inactives count as complete and event-specific only when one article lists BOTH this team and its
+// opponent, the team has 1-12 named inactives, and the article was read within 3 hours before kickoff.
+// Otherwise a listed player is still Inactive (positive evidence) but nobody is presumed active.
+function nflInactives(snaps,team,opponent,startAt){
+ const d=snaps.NFLInactives;if(!d)return null;
+ const ok=(d.articles??[]).find(x=>x.teams?.includes(team)&&x.teams?.includes(opponent)&&(x.countsByTeam?.[team]??0)>=1&&(x.countsByTeam?.[team]??0)<=12&&
+  startAt&&Date.parse(x.fetchedAt??d.observedAt)>=Date.parse(startAt)-3*3600000&&Date.parse(x.fetchedAt??d.observedAt)<Date.parse(startAt));
+ return {complete:!!ok,rows:d.rows.filter(r=>r.team===team),observedAt:d.observedAt};
+}
+function baseStatus(snaps,sport,name,team,aliases,{opponent=null,startAt=null}={}){
+ if(sport==="NFL"){const x=nflInactives(snaps,team,opponent,startAt);
+  if(x?.rows.some(r=>norm(r.name)===norm(name)))return {status:"Inactive",known:true,observedAt:x.observedAt,source:"nfl_official_inactives"};
+  if(x?.complete)return {status:"official_active",known:true,observedAt:x.observedAt,source:"nfl_official_inactives"};}
  const o=sport==="NBA"?snaps.NBAOfficial:null;
  if(o){const hits=o.rows.filter(r=>norm(r.name)===norm(name)&&r.team===team);
   if(hits.length===1)return {status:hits[0].status,known:true,observedAt:o.observedAt,source:"official"};
@@ -169,8 +178,8 @@ function baseStatus(snaps,sport,name,team,aliases){
 }
 // NFL: official inactives win once a team has filed. NBA: official report, ESPN backup. Then news since the freeze:
 // a strong availability headline naming the player (ruled out, scratched, inactive...) is treated as a risk status.
-function statusFor(snaps,sport,name,team,aliases,{since=null}={}){
- const b=baseStatus(snaps,sport,name,team,aliases),n=since?require("../src/news-context.cjs").newsFor(snaps["News"+sport]?.articles,name,since):null;
+function statusFor(snaps,sport,name,team,aliases,{since=null,opponent=null,startAt=null}={}){
+ const b=baseStatus(snaps,sport,name,team,aliases,{opponent,startAt}),n=since?require("../src/news-context.cjs").newsFor(snaps["News"+sport]?.articles,name,since):null;
  if(n?.status==="news_ruled_out"&&!(b.known&&RISK.test(b.status)))return {status:"news_ruled_out",known:true,observedAt:snaps["News"+sport].observedAt,source:"news",news:n};
  return n?{...b,news:n}:b;
 }
@@ -216,7 +225,7 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label,teammateH
   const ev=cache.get(ck).find(e=>String(e.eventId)===String(r.eventId)),p=ev?.roster?.find(x=>String(x.playerId)===String(r.playerId));
   const team=ev?.teams?.find(x=>x.code===r.team),aliases=team?[team.code,...(team.aliases??[])].map(norm):[];
   const opp=ev?.teams?.find(x=>x.code===r.opponent),oppAliases=opp?[opp.code,...(opp.aliases??[])].map(norm):[];
-  const injury=p?statusFor(snaps,r.sport,p.name,r.team,aliases,{since:r.asOf}):{status:"identity_name_unavailable",known:false};
+  const injury=p?statusFor(snaps,r.sport,p.name,r.team,aliases,{since:r.asOf,opponent:r.opponent,startAt:r.startAt}):{status:"identity_name_unavailable",known:false};
   const a1=assess(r,{injury,priorAppearances:r.priorAppearances,weak:weak.has(r.sport+"|"+r.market),goalie:p?goalieCheck(r,p.name,gsnap,aliases,oppAliases,{starts:snaps.NHLGoalieStarts?.starts??null,playerId:r.playerId,variant:snaps.NHLGoalieStarts?.variant}):{check:null,status:"identity_name_unavailable"}});
   if(a1.hold)counts.held++;if(a1.reasons.includes("availability_risk"))counts.availabilityRisk++;if(a1.reasons.includes("availability_unknown"))counts.availabilityUnknown++;
   if(a1.reasons.includes("thin_history"))counts.thinHistory++;if(a1.reasons.includes("weak_market"))counts.weakMarket++;if(a1.reasons.includes("goalie_start_unlikely_or_uncertain"))counts.goalieNotStarter++;if(/confirmed/.test(a1.goalieStatus??""))counts.goalieConfirmed++;
@@ -225,7 +234,7 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label,teammateH
   if(ev&&p&&teammateHistory){
    const ik=r.sport;if(!txCache.has(ik)){try{txCache.set(ik,T.index(teammateHistory(r.sport,t)));}catch{txCache.set(ik,null);}}
    const ix=txCache.get(ik);
-   if(ix){const sk=ck+"|"+r.eventId+"|"+r.team;if(!rosterStatus.has(sk))rosterStatus.set(sk,(ev.roster??[]).filter(x=>x.team===r.team).map(x=>({playerId:x.playerId,status:statusFor(snaps,r.sport,x.name,r.team,aliases,{since:r.asOf}).status})));
+   if(ix){const sk=ck+"|"+r.eventId+"|"+r.team;if(!rosterStatus.has(sk))rosterStatus.set(sk,(ev.roster??[]).filter(x=>x.team===r.team).map(x=>({playerId:x.playerId,status:statusFor(snaps,r.sport,x.name,r.team,aliases,{since:r.asOf,opponent:r.opponent,startAt:r.startAt}).status})));
     tm=T.impact(ix,r,rosterStatus.get(sk),new Date(t).toISOString());if(tm.teammatesOut)counts.withTeammateOut=(counts.withTeammateOut??0)+1;if(tm.shift)counts.teammateShift=(counts.teammateShift??0)+1;}
   }
   decisions.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,injuryStatus:injury.status,injuryObservedAt:injury.observedAt??null,injurySource:injury.source??null,newsSinceFreeze:injury.news?.status??null,...(tm?{teammateImpact:tm}:{}),...freshness(snaps,r.sport,t),...a1});

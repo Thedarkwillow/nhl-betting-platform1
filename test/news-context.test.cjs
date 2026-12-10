@@ -13,5 +13,7 @@ test("ESPN news: strong availability news after the freeze only",()=>{
   {published:"2026-12-10T21:00:00Z",headline:"Trade rumors swirl",description:"Mentions Other Player",categories:[{type:"athlete",description:"Other Player"}]}]});
  a.equal(N.newsFor(arts,"Jalen Smith","2026-12-10T14:00:00Z").status,"news_ruled_out");
  a.equal(N.newsFor(arts,"Other Player","2026-12-10T14:00:00Z").status,"news_mentioned");
+ const multi=N.parseEspnNews({articles:[{published:"2026-12-10T20:00:00Z",headline:"With Luka Doncic out, Austin Reaves takes over",description:"",categories:[{type:"athlete",description:"Luka Doncic"},{type:"athlete",description:"Austin Reaves"}]}]});
+ a.equal(N.newsFor(multi,"Austin Reaves","2026-12-10T14:00:00Z").status,"news_mentioned");
  a.equal(N.newsFor(arts,"Nobody","2026-12-10T14:00:00Z"),null);
 });

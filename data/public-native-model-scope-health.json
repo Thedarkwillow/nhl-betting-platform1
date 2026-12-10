@@ -1,9 +1,9 @@
 {
   "kind": "public_native_model_scope_validation_v1",
-  "generatedAt": "2026-12-09T15:36:59.037973+00:00",
+  "generatedAt": "2026-12-10T06:00:14.944526+00:00",
   "nfl": {
-    "inputPlayerGames": 50007,
-    "conflictingPlayerGames": 0,
+    "inputPlayerGames": 50006,
+    "conflictingPlayerGames": 1,
     "markets": [
       {
         "market": "completions",

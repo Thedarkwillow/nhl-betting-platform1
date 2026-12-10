@@ -1,0 +1,48 @@
+name: Elite Strikers Discord outbound connectivity
+on:
+  pull_request:
+    paths:
+      - 'scripts/elite-strikers-discord-outbound.cjs'
+      - 'test/elite-strikers-discord-outbound.test.cjs'
+      - '.github/workflows/elite-strikers-discord-outbound.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify destinations or send three labelled setup tests
+        type: choice
+        options: [probe, test_routes]
+        default: probe
+permissions:
+  contents: read
+concurrency:
+  group: elite-strikers-discord-outbound-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/elite-strikers-discord-outbound.test.cjs
+  live:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/elite-strikers-discord-outbound.cjs "$MODE"
+        env:
+          MODE: ${{ inputs.mode }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}
+          ELITE_STRIKERS_DISCORD_ROUTES: ${{ secrets.ELITE_STRIKERS_DISCORD_ROUTES }}

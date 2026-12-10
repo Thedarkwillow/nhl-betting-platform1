@@ -43,7 +43,9 @@ async function nbaPregameAvailability(a,grades,finals){
  const ix=TA.index(finals.filter(v=>v.sport==="NBA")),statusPairs=[];
  for(const [st,rep] of byStart)for(const x of rep.rows){const id=idOf(st,x.team,x.name);if(!id)continue;const tg=ix.teamGames.get(tcode(x.team));if(!tg)continue;
   const ev=[...tg].find(([,s])=>Math.abs(dt(s)-dt(st))<=12*3600000);if(!ev)continue;statusPairs.push({status:x.status,appeared:!!ix.appear.get(id+"|"+tcode(x.team))?.has(ev[0]),startAt:ev[1]});}
- return {injuryFor,statusPairs,officialReports:{gameTimes:starts.length,reportsFound:found,requests}};
+ let listed=0,mapped=0;for(const [st,rep] of byStart)for(const x of rep.rows){listed++;if(idOf(st,x.team,x.name))mapped++;}
+ const rosterSizes=[...idx.values()].map(m=>m.size);
+ return {injuryFor,statusPairs,officialReports:{gameTimes:starts.length,reportsFound:found,requests,listedPlayers:listed,mappedToIds:mapped,rosterKeysPerDate:rosterSizes,statusPairs:statusPairs.length}};
 }
 async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirname,"..")}={}){
  if(require("./evaluate-challenger-v4.cjs").revision(root)!==V4_REVISION)throw Error("v4_revision_changed");
@@ -81,6 +83,6 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
 if(require.main===module)(async()=>{
  const target=process.argv[2];if(target!=="data/challenger-v5-evaluation.json")throw Error("invalid_output");
  const out=await run(archiveFrom(process.env));fs.writeFileSync(target,JSON.stringify(out)+"\n");
- const d=out.development;console.log(JSON.stringify({sources:out.sources,revision:out.challenger.revision,development:d&&{cut:d.cut,fitCut:d.fitCut,rows:d.rows,weights:d.weights,models:Object.fromEntries(Object.entries(d.models).map(([k,v])=>[k,v&&{n:v.n,brier:v.brier,logLoss:v.logLoss,hit:v.hitRate}])),v5VsV4:d.v5VsV4,underdog:d.rowsWithUnderdogPrice&&{rows:d.rowsWithUnderdogPrice.rows,v5VsV4:d.rowsWithUnderdogPrice.v5VsV4}}}));
+ const d=out.development;console.log(JSON.stringify({sources:out.sources,revision:out.challenger.revision,development:d&&{cut:d.cut,fitCut:d.fitCut,rows:d.rows,weights:d.weights,models:Object.fromEntries(Object.entries(d.models).map(([k,v])=>[k,v&&{n:v.n,brier:v.brier,logLoss:v.logLoss,hit:v.hitRate}])),v5VsV4:d.v5VsV4,injuryLayers:d.injuryLayers,underdog:d.rowsWithUnderdogPrice&&{rows:d.rowsWithUnderdogPrice.rows,v5VsV4:d.rowsWithUnderdogPrice.v5VsV4}}}));
 })().catch(e=>{console.error(JSON.stringify({status:"challenger_v5_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={run,revision};

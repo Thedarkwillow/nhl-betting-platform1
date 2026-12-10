@@ -31,7 +31,18 @@ async function nbaPregameAvailability(a,grades,finals){
  const idx=new Map();
  for(const st of byStart.keys()){const at=new Date(dt(st)-3*3600000).toISOString();let evs=[];try{evs=build(ROOT,at,{sport:"NBA"}).events??[];}catch{}
   const m=new Map();for(const e of evs)for(const p of e.roster??[]){const k=tcode(p.team)+"|"+L.norm(p.name);const s=m.get(k)??m.set(k,new Set()).get(k);s.add(String(p.playerId));}idx.set(st,m);}
- const idOf=(st,team,name)=>{const s=idx.get(st)?.get(tcode(team)+"|"+L.norm(name));return s?.size===1?[...s][0]:null;};
+ // Fallback identity only (never availability): verified official NBA final-history rows captured before the game.
+ const fb=new Map();
+ try{const dir=path.join(ROOT,"research/pickfinder-public-validation-v1/nba-final-history");
+  for(const f of fs.readdirSync(dir)){if(!/^[a-f0-9]{64}\.json$/.test(f))continue;let d;try{d=JSON.parse(fs.readFileSync(path.join(dir,f)));}catch{continue;}
+   if(d?.kind!=="nba_official_web_final_history_v1")continue;const t=dt(d.capturedAt);if(!Number.isFinite(t))continue;
+   for(const p of d.rows??[]){if(p.identityVerified!==true||!Number.isSafeInteger(p.playerId)||!p.player||!p.team)continue;
+    const k=tcode(p.team)+"|"+L.norm(p.player),m=fb.get(k)??fb.set(k,new Map()).get(k),id=String(p.playerId);if(!m.has(id)||m.get(id)>t)m.set(id,t);}}}catch{}
+ const flip=n=>{const m=/^([^,]+),\s*(.+)$/.exec(String(n??""));return m?m[2]+" "+m[1]:n;};
+ const mapSrc={roster:0,finalHistory:0};
+ const idOf=(st,team,name,count=false)=>{for(const n of [name,flip(name)]){const s=idx.get(st)?.get(tcode(team)+"|"+L.norm(n));if(s?.size===1){if(count)mapSrc.roster++;return [...s][0];}}
+  for(const n of [name,flip(name)]){const m=fb.get(tcode(team)+"|"+L.norm(n));if(!m)continue;const ids=[...m].filter(([,t])=>t<dt(st)).map(([id])=>id);if(ids.length===1){if(count)mapSrc.finalHistory++;return ids[0];}}
+  return null;};
  const injuryFor=g=>{if(g.sport!=="NBA")return null;const rep=byStart.get(g.startAt);if(!rep)return null;
   const T=tcode(g.team),O=tcode(g.opponent);if(rep.notSubmitted.includes(T))return null;
   const rows=rep.rows.map(x=>({...x,team:tcode(x.team),id:idOf(g.startAt,x.team,x.name)})).filter(x=>x.id);
@@ -43,9 +54,9 @@ async function nbaPregameAvailability(a,grades,finals){
  const ix=TA.index(finals.filter(v=>v.sport==="NBA")),statusPairs=[];
  for(const [st,rep] of byStart)for(const x of rep.rows){const id=idOf(st,x.team,x.name);if(!id)continue;const tg=ix.teamGames.get(tcode(x.team));if(!tg)continue;
   const ev=[...tg].find(([,s])=>Math.abs(dt(s)-dt(st))<=12*3600000);if(!ev)continue;statusPairs.push({status:x.status,appeared:!!ix.appear.get(id+"|"+tcode(x.team))?.has(ev[0]),startAt:ev[1]});}
- let listed=0,mapped=0;for(const [st,rep] of byStart)for(const x of rep.rows){listed++;if(idOf(st,x.team,x.name))mapped++;}
+ let listed=0,mapped=0;for(const [st,rep] of byStart)for(const x of rep.rows){listed++;if(idOf(st,x.team,x.name,true))mapped++;}
  const rosterSizes=[...idx.values()].map(m=>m.size);
- return {injuryFor,statusPairs,officialReports:{gameTimes:starts.length,reportsFound:found,requests,listedPlayers:listed,mappedToIds:mapped,rosterKeysPerDate:rosterSizes,statusPairs:statusPairs.length}};
+ return {injuryFor,statusPairs,officialReports:{gameTimes:starts.length,reportsFound:found,requests,listedPlayers:listed,mappedToIds:mapped,mappedBy:mapSrc,rosterKeysPerDate:rosterSizes,statusPairs:statusPairs.length}};
 }
 async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirname,"..")}={}){
  if(require("./evaluate-challenger-v4.cjs").revision(root)!==V4_REVISION)throw Error("v4_revision_changed");

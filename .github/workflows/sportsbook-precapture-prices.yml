@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: '22'
       - name: Tests
-        run: node --test test/sportsbook-precapture-prices.test.cjs
+        run: node --test test/sportsbook-precapture-prices.test.cjs test/context-holds.test.cjs
       - name: Capture sportsbook prices (restricted archive; counts only in log)
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
@@ -31,3 +31,11 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: node scripts/sportsbook-precapture-prices.cjs
+      - name: Pre-capture injury snapshot (free ESPN; restricted archive)
+        if: always()
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/context-holds.cjs precapture

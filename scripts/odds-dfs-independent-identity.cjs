@@ -23,10 +23,7 @@ function officialNBA(doc){
   return teams.every(t=>/^[A-Z]{3}$/.test(t.abbr??""))?[{id:String(Number(id)),startAt:new Date(dt(start)).toISOString(),teams}]:[];
  });
 }
-function uniqueRoster(rows){const m=new Map();for(const r of rows){if(!r.playerId||!r.name||!r.team)continue;const k=norm(r.name),id=JSON.stringify([String(r.playerId),r.team]);const v=m.get(k)??new Map();const old=v.get(id),p=typeof r.position==="string"&&r.position.trim()?r.position:null;const position=old?.positionConflict||old?.position&&p&&old.position!==p?null:old?.position??p;
- // Jersey (when a source lists one): same rule as position, so two disagreeing listings leave it unknown.
- const j=typeof r.jersey==="string"&&r.jersey?r.jersey:null,jerseyConflict=!!(old?.jerseyConflict||old?.jersey&&j&&old.jersey!==j),jersey=jerseyConflict?null:old?.jersey??j;
- v.set(id,{...r,playerId:String(r.playerId),position,positionConflict:!!(old?.positionConflict||old?.position&&p&&old.position!==p),...(jersey!==null||jerseyConflict||"jersey" in r?{jersey,jerseyConflict}:{})});m.set(k,v);}return [...m.values()].filter(x=>x.size===1).map(x=>{const {positionConflict,jerseyConflict,...row}=[...x.values()][0];return row;});}
+function uniqueRoster(rows){const m=new Map();for(const r of rows){if(!r.playerId||!r.name||!r.team)continue;const k=norm(r.name),id=JSON.stringify([String(r.playerId),r.team]);const v=m.get(k)??new Map();const old=v.get(id),p=typeof r.position==="string"&&r.position.trim()?r.position:null;const position=old?.positionConflict||old?.position&&p&&old.position!==p?null:old?.position??p;v.set(id,{...r,playerId:String(r.playerId),position,positionConflict:!!(old?.positionConflict||old?.position&&p&&old.position!==p)});m.set(k,v);}return [...m.values()].filter(x=>x.size===1).map(x=>{const {positionConflict,...row}=[...x.values()][0];return row;});}
 function nbaHistoryIndex(root,at){
  const m=new Map();for(const d of archive(root,"NBA"))if(d.source==="nba.com official game box score"&&d.officialFinalClockVerified===true&&dt(d.capturedAt)<=dt(at)&&/^[a-f0-9]{64}$/.test(d.sourceResponseSha256??"")&&String(d.gameId).padStart(10,"0").startsWith("002"))for(const p of d.rows??[])if(p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true){
   const k=JSON.stringify([norm(p.player),code("NBA",p.team)]),a=m.get(k)??new Map(),g=a.get(String(p.playerId))??new Set();g.add(d.gameId);a.set(String(p.playerId),g);m.set(k,a);
@@ -71,7 +68,7 @@ async function collect(documents,{root=ROOT,client=fetch,clock=()=>new Date().to
    for(const p of rr){const team=code(s,p.team);let playerId=p.playerId;
     if(s==="NBA"){const ids=nbaIdx.get(JSON.stringify([norm(p.name),team]));if(ids?.size!==1)continue;const [id,games]=[...ids.entries()][0];if(games.size<2)continue;playerId=id;}
     if(s==="NFL"){const rs=(nflDoc?.rosters??[]).filter(x=>String(x.espnId)===String(p.playerId)&&x.week===rosterWeek(week)&&code(s,x.team)===team&&norm(x.name)===norm(p.name)&&/^00-\d{7}$/.test(x.gsisId??""));const ids=new Set(rs.map(x=>x.gsisId));if(ids.size!==1)continue;playerId=[...ids][0];}
-    rows.push({playerId:String(playerId),name:p.name,team,position:p.position??null,jersey:p.jersey??null});
+    rows.push({playerId:String(playerId),name:p.name,team,position:p.position??null});
    }
   }
   return {rows:uniqueRoster(rows),proofs};

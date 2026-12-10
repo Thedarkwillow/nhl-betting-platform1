@@ -9,7 +9,11 @@ const SITES={
  golgg:{origin:"https://gol.gg",seeds:["/game/stats/80283/page-fullstats/"],chains:[]},
  breakingpoint:{origin:"https://www.breakingpoint.gg",seeds:[],chains:[{start:"/matches",steps:["trpc:completedMatch"]}]},
  hltv:{origin:"https://www.hltv.org",seeds:["/results","/stats/players"]},
- vlr:{origin:"https://www.vlr.gg",seeds:["/matches/results","/stats"]}
+ vlr:{origin:"https://www.vlr.gg",seeds:[],chains:[{start:"/matches/results",steps:["^/\\d+/[a-z0-9-]+$"]}]},
+ // CS2 alternatives to bo3.gg and HLTV (owner direction 2026-12-10): structure only.
+ egw:{origin:"https://egamersworld.com",seeds:["/counterstrike/matches/history"]},
+ escorenews:{origin:"https://escorenews.com",seeds:["/en/csgo/matches"]},
+ liquipedia:{origin:"https://liquipedia.net",seeds:["/counterstrike/Liquipedia:Matches"]}
 };
 const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";
 const MAX=12,GAP=2000,sleep=ms=>new Promise(r=>setTimeout(r,ms));

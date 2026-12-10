@@ -18,9 +18,15 @@ function buildTierRows(grades,finals,tier){
  for(const r of grades){if(!r||!TIERS[tier](r)||!["higher","lower"].includes(r.outcome)||!(dt(r.asOf)<dt(r.startAt))||!finite(r.line))continue;
   const k=key(r),o=kept.get(k);if(!o||dt(r.asOf)<dt(o.asOf))kept.set(k,r);}
  const idx=frozen.indexHistory(finals);
- const rows=[...kept.values()].map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:frozen.slateOf(r.asOf),t:dt(r.asOf),y:r.outcome==="higher"?1:0,g:r,c:{...frozen.challengers(r,idx)}}))
-  .filter(r=>finite(r.c.champion)).sort((a,b)=>a.t-b.t);
- return {rows,idx};
+ // Coverage funnel per sport|market: unique decided pregame offers -> with prior player history -> with incumbent
+ // probability. Names why rows are not scorable (feature recovery targets), counts only.
+ const funnel={},hasHist=new Set(finals.map(v=>v.sport+"|"+v.market+"|"+v.playerId));
+ const all=[...kept.values()].map(r=>{const f=funnel[r.sport+"|"+r.market]??={unique:0,playerHistory:0,incumbent:0};f.unique++;
+  if(hasHist.has(r.sport+"|"+r.market+"|"+r.playerId))f.playerHistory++;
+  const x={sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:frozen.slateOf(r.asOf),t:dt(r.asOf),y:r.outcome==="higher"?1:0,g:r,c:{...frozen.challengers(r,idx)}};
+  if(finite(x.c.champion))f.incumbent++;return x;});
+ const rows=all.filter(r=>finite(r.c.champion)).sort((a,b)=>a.t-b.t);
+ return {rows,idx,funnel};
 }
 // Score one model on rows at/after `cut`, trained on graded STANDARD rows before the cut (calibration rows), as in
 // that model's own evaluation. Each model call is the frozen function.
@@ -41,22 +47,24 @@ function bins(rows,k){const xs=rows.filter(r=>finite(r.c[k]));const out=[];
  for(let b=0;b<10;b++){const s=xs.filter(r=>Math.min(9,Math.floor(r.c[k]*10))===b);if(!s.length)continue;const h=s.filter(r=>r.y===1).length;
   out.push({estimated:[b/10,(b+1)/10],n:s.length,meanEstimated:Math.round(s.reduce((a,r)=>a+r.c[k],0)/s.length*1e4)/1e4,observedHigher:Math.round(h/s.length*1e4)/1e4,ci95:wilson(h,s.length)});}
  return out;}
-function evaluateTiers(grades,finals,{generatedAt,nba=null,nfl=null,stdRows=null}){
+function evaluateTiers(grades,finals,{generatedAt,nba=null,nfl=null,stdRows=null,v5Weights={}}){
  const nhl=require("./nhl-context-v4.cjs").buildNhlContext(finals);
  const std=stdRows??require("./challenger-v2-evaluation.cjs").buildRows(grades,finals).rows;
  const out={kind:KIND,generatedAt,researchOnly:true,modelApproved:false,promotionEligible:false,paidRequests:0,
-  frozenRevisions:{v1:"bfc753a139e7ba6e",v2:"137b7706d58d6b6d",v3:"15388355475c7ef7",v4:"62d35e5e7dc4b7cc"},v5:"equals v4 on these rows until a v5 layer earns weight",
+  frozenRevisions:{v1:"bfc753a139e7ba6e",v2:"137b7706d58d6b6d",v3:"15388355475c7ef7",v4:"62d35e5e7dc4b7cc"},v5:"development V5 = V4 blended by published V5 layer weights (0 until validated on earlier slates); historical alternate rows carry no archived pregame layer inputs, so V5 equals V4 here",
   rule:"Hit-probability research on identical alternate-tier offers. 'estimated' is a model's P(Higher); confidence is the Wilson interval, rows and slates behind an observed rate. Prospective = slates on or after each model's own reserve date. No payout optimisation; no recommendation.",tiers:{}};
  for(const tier of Object.keys(TIERS)){
-  const {rows,idx}=buildTierRows(grades,finals,tier);if(!rows.length){out.tiers[tier]={rows:0};continue;}
+  const {rows,idx,funnel}=buildTierRows(grades,finals,tier);if(!rows.length){out.tiers[tier]={rows:0,funnel};continue;}
   const slates=[...new Set(rows.map(r=>r.slate))].sort(),devCut=slates[Math.max(0,Math.floor(slates.length*0.6))]??slates[0];
-  const t={rows:rows.length,slates:slates.length,alwaysHigher:{hits:rows.filter(r=>r.y===1).length,rate:Math.round(rows.filter(r=>r.y===1).length/rows.length*1e4)/1e4,ci95:wilson(rows.filter(r=>r.y===1).length,rows.length)},
+  const t={funnel,rows:rows.length,slates:slates.length,alwaysHigher:{hits:rows.filter(r=>r.y===1).length,rate:Math.round(rows.filter(r=>r.y===1).length/rows.length*1e4)/1e4,ci95:wilson(rows.filter(r=>r.y===1).length,rows.length)},
    development:{label:"development evidence (retrospective; not a test)",cut:devCut,models:{},bySport:{},byMarket:{},probabilityBins:{}},prospective:{}};
   // Development: one common cut, every model, identical rows.
   for(const name of ["v1","v2","v3","v4"])scoreModel(name,rows,std,finals,idx,devCut,{nba,nhl,nfl});
+  // V5 on the same rows: V4 blended by published V5 weights (0 until validated) -> equals V4 while unweighted.
+  for(const r of rows)if(finite(r.c[KEYS.v4]))r.c.fullContextV5=require("./challenger-v5-evaluation.cjs").combineV5(r.c[KEYS.v4],{},v5Weights,false);
   const dev=rows.filter(r=>r.slate>=devCut&&Object.values(KEYS).every(k=>finite(r.c[k])));
   for(const [name,k] of Object.entries(KEYS))t.development.models[name]=summary(dev,k);
-  t.development.models.historicalFrequency=summary(dev,"historicalFrequency");t.development.identicalRows=dev.length;
+  t.development.models.historicalFrequency=summary(dev,"historicalFrequency");t.development.models.v5=summary(dev,"fullContextV5");t.development.identicalRows=dev.length;
   for(const s of [...new Set(dev.map(r=>r.sport))].sort()){const x=dev.filter(r=>r.sport===s);t.development.bySport[s]={rows:x.length,alwaysHigherRate:Math.round(x.filter(r=>r.y===1).length/x.length*1e4)/1e4,ci95:wilson(x.filter(r=>r.y===1).length,x.length),models:Object.fromEntries(Object.entries(KEYS).map(([n,k])=>[n,summary(x,k)]))};}
   for(const m of [...new Set(dev.map(r=>r.sport+"|"+r.market))].sort()){const x=dev.filter(r=>r.sport+"|"+r.market===m);if(x.length<10)continue;t.development.byMarket[m]={rows:x.length,alwaysHigherRate:Math.round(x.filter(r=>r.y===1).length/x.length*1e4)/1e4,ci95:wilson(x.filter(r=>r.y===1).length,x.length),v4:summary(x,KEYS.v4)};}
   for(const [name,k] of Object.entries(KEYS))t.development.probabilityBins[name]=bins(dev,k);

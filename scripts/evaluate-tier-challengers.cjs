@@ -20,13 +20,14 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
   for(const y of seasons)for(const [f,into] of [["snap_counts/snap_counts_"+y+".csv",snaps],["weekly_rosters/roster_weekly_"+y+".csv",ros]]){const r=await fetch("https://github.com/nflverse/nflverse-data/releases/download/"+f,{signal:AbortSignal.timeout(60000)});if(r.status===200)into.push(...csv(Buffer.from(await r.arrayBuffer()).toString()));}
   nfl=require("../src/nfl-context-v4.cjs").buildNflContext(snaps,ros);}catch{}
  const tiers=grades.reduce((m,g)=>(m[g.platform+"|"+g.tier]=(m[g.platform+"|"+g.tier]??0)+1,m),{});
- const out=X.evaluateTiers(grades,finals,{generatedAt:at,nba:buildNbaContext(espn),nfl});
+ let v5Weights={};try{v5Weights=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8")).development?.weights??{};}catch{}
+ const out=X.evaluateTiers(grades,finals,{generatedAt:at,nba:buildNbaContext(espn),nfl,v5Weights});
  out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,gradedRowsByPlatformTier:tiers,tierDenominators:require("./pregame-context-inputs.cjs").audit(grades,X.TIERS)};X.validatePublic(out);return out;
 }
 if(require.main===module)(async()=>{
  const target=process.argv[2];if(target!=="data/tier-challenger-research.json")throw Error("invalid_output");
  const out=await run(archiveFrom(process.env));fs.writeFileSync(target,JSON.stringify(out)+"\n");
- const brief=Object.fromEntries(Object.entries(out.tiers).map(([k,v])=>[k,{rows:v.rows,slates:v.slates,alwaysHigher:v.alwaysHigher,dev:v.development&&Object.fromEntries(Object.entries(v.development.models).map(([m,s])=>[m,s&&{n:s.n,brier:s.brier,hit:s.hitRate}])),
+ const brief=Object.fromEntries(Object.entries(out.tiers).map(([k,v])=>[k,{funnel:v.funnel,rows:v.rows,slates:v.slates,alwaysHigher:v.alwaysHigher,dev:v.development&&Object.fromEntries(Object.entries(v.development.models).map(([m,s])=>[m,s&&{n:s.n,brier:s.brier,hit:s.hitRate}])),
   nhl:v.development?.bySport?.NHL&&{rows:v.development.bySport.NHL.rows,alwaysHigher:v.development.bySport.NHL.alwaysHigherRate,ci:v.development.bySport.NHL.ci95},prospective:v.prospective&&Object.fromEntries(Object.entries(v.prospective).map(([m,p])=>[m,{rows:p.rows,slates:p.slates}]))}]));
  console.log(JSON.stringify({sources:out.sources,tiers:brief}));
 })().catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);

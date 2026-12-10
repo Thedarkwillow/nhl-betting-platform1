@@ -22,3 +22,8 @@ test("board replay ignores rows beyond the checked window (next-next-day games)"
  const doc={rows:[{identity:{sport:"NBA",player:"X",team:"BOS",opponent:"NYK",startAt:"2026-12-11T20:00:00Z"}}]};
  a.equal(R.boardReplay("NBA",doc,[],"2026-12-09T13:25:00Z").upcomingRows,0);
 });
+
+test("a code the capture matcher resolves (NBA LA -> LAC) is not flagged",()=>{
+ const doc={rows:[{identity:{sport:"NBA",player:"X",team:"LA",opponent:"BOS",startAt:"2026-12-10T03:00:00Z"}}]};
+ a.equal(R.boardReplay("NBA",doc,[ev("NBA",["LAC","BOS"],"2026-12-10T03:00:00Z")],"2026-12-09T13:25:00Z").unresolvedTeamCodes,0);
+});

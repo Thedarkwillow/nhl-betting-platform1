@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/context-holds.test.cjs test/nba-official-injury-report.test.cjs
+      - run: node --test test/context-holds.test.cjs test/nba-official-injury-report.test.cjs test/context-screening.test.cjs
       - name: PDF text tool for the official NBA injury report
         run: command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
       - name: Snapshot and decide
@@ -37,3 +37,28 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: node scripts/pregame-reforecast.cjs
+  publish:
+    needs: holds
+    # Hourly public screening (the :50 run), outside protected windows.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule != '')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Publish context completeness by sport and market (counts only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          m=$(TZ=America/Los_Angeles date +%M)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$m" -lt 45 ]; then echo '{"status":"not_hourly_publish_run"}'; exit 0; fi
+          node scripts/publish-context-screening.cjs data/context-screening.json && node scripts/publish-pickfinder-derived.cjs data/context-screening.json || echo '{"status":"context_screening_skipped"}'

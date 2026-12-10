@@ -1,7 +1,7 @@
 {
   "label": "full-context-v4",
-  "opensFrom": null,
-  "frozenRevision": null,
-  "frozenAt": null,
-  "note": "Challenger v4 (v3 architecture plus contextual evidence) is in development: no reserve is open and nothing it reports is a test. It is frozen, with a new untouched opening date after the v3 reserve (2026-12-10), only once its context features are final. v1, v2 and v3 are untouched."
+  "opensFrom": "2026-12-10",
+  "frozenRevision": "62d35e5e7dc4b7cc",
+  "frozenAt": "2026-12-09",
+  "note": "Challenger v4 (v3 architecture plus NBA shot-zone/usage/starter/pace, NHL opponent save percentage and power-play exposure, NFL snap-share trend) is frozen at the owner's direction (Dec 9, 2026 21:39 PT) after its regression and temporal-integrity tests passed. Its prospective reserve opens 2026-12-10; earlier slates are development evidence. Any change to the files in V4_FILES (src/challenger-v4-evaluation.cjs) changes the revision and demotes this reserve. Injury redistribution, opponent/pace expansion, roster membership, joint injuries and sportsbook work continue in challenger v5. The v1 (bfc753a139e7ba6e, from 2026-12-08), v2 (137b7706d58d6b6d, from 2026-12-09) and v3 (15388355475c7ef7, from 2026-12-10) reserves are untouched."
 }

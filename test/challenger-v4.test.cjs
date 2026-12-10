@@ -26,7 +26,7 @@ test("v4 keeps v3 exclusions, adds context groups, and pins all frozen revisions
  a.ok(!v4.MODEL_NAMES.includes("h2h3")&&!v4.MODEL_NAMES.includes("partRate"));
  const ok={kind:ev.KIND,modelApproved:false,promotionEligible:false,paidRequests:0,frozenRevisions:{v1:"bfc753a139e7ba6e",v2:"137b7706d58d6b6d",v3:"15388355475c7ef7"}};
  a.ok(ev.validatePublic(ok));a.throws(()=>ev.validatePublic({...ok,frozenRevisions:{...ok.frozenRevisions,v3:"x"}}));
- a.equal(JSON.parse(require("node:fs").readFileSync("config/challenger-v4-reserve.json","utf8")).frozenRevision,null);
+ a.equal(JSON.parse(require("node:fs").readFileSync("config/challenger-v4-reserve.json","utf8")).frozenRevision,"62d35e5e7dc4b7cc");
 });
 test("NHL context: opponent save percentage and power-play exposure from earlier games only",()=>{
  const {buildNhlContext}=require("../src/nhl-context-v4.cjs");const f=[];
@@ -44,4 +44,9 @@ test("NFL snap trend uses earlier games only and waits 36 hours for live forecas
  const c=buildNflContext(snaps,[{pfr_id:"P",gsis_id:"00-1"}]),start=id=>Date.UTC(2026,8,1)+Number(id.slice(1))*7*86400000;
  const t=start("g9")+7*86400000,x=c.features("00-1",t,null,start);a.ok(x.snapTrend>1.3);
  const live=c.features("00-1",t,start("g9")+3600000,start);a.ok(live.snapTrend<x.snapTrend,"latest game not yet published");
+});
+test("challenger v4 source matches its frozen revision",()=>{
+ const reg=JSON.parse(require("node:fs").readFileSync("config/challenger-v4-reserve.json","utf8"));
+ a.equal(reg.opensFrom,"2026-12-10");
+ a.equal(reg.frozenRevision,require("../scripts/evaluate-challenger-v4.cjs").revision(),"v4 source changed: open a new v4 reserve on a later unseen slate");
 });

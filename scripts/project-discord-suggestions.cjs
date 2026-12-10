@@ -43,7 +43,10 @@ function buildSuggestions(report,now){
    const prior=result.get(slot);
    if(prior.id!==id||prior.text!==text||prior.offerEvidence!==o.evidenceSha256||prior.modelRevision!==m.modelRevision||prior.calibrationEvidence!==m.calibrationEvidenceSha256)conflicts.add(slot);
   }else result.set(slot,{id,kind:'suggestion',sport:o.sport,tier:o.tier,books:[o.book],
-   observedAt:o.verifiedAt,text,offerEvidence:o.evidenceSha256,modelRevision:m.modelRevision,calibrationEvidence:m.calibrationEvidenceSha256});
+   observedAt:o.verifiedAt,text,offerEvidence:o.evidenceSha256,modelRevision:m.modelRevision,calibrationEvidence:m.calibrationEvidenceSha256,
+   // Qualification identity for later transitions (lost eligibility, line change on a qualified prop).
+   base:JSON.stringify([o.book,o.sport,o.eventId,o.playerId,o.marketId,o.scope,o.tier]),line:o.line,side:o.side,startAt:o.gameStartAt,
+   label:(o.player+' · '+o.market).slice(0,80)});
  }
  return [...result].filter(([slot])=>!conflicts.has(slot)).map(([,event])=>{
   Object.freeze(event.books);Object.freeze(event);authorized.add(event);return event;

@@ -9,7 +9,7 @@ const isDigest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const sports=new Set(['nba','nhl','nfl','cs2','valorant','dota2','lol','cod','mlb','wnba','college-basketball','college-football','tennis','soccer']);
 const books=new Set(['prizepicks','underdog']);
 const tiers=new Set(['standard','goblin','demon','alternate']);
-const names={research_digest:'📋 Research update (not a recommendation)',line_change:'Line change',price_change:'Price change',new_prop:'🆕 NEW PROP',removed_prop:'Not seen on latest board',alternate_tier:'🆕 NEW PROP (alternate tier)',reposted_prop:'Reposted prop',discrepancy:'Cross-platform discrepancy',suggestion:'Qualified prop research',collection_status:'Collection status',research_update:'Research update',availability_update:'Official availability update'};
+const names={qualification_lost:'⚠️ No longer qualified',qualified_line_change:'Line moved on a qualified prop',research_digest:'📋 Research update (not a recommendation)',line_change:'Line change',price_change:'Price change',new_prop:'🆕 NEW PROP',removed_prop:'Not seen on latest board',alternate_tier:'🆕 NEW PROP (alternate tier)',reposted_prop:'Reposted prop',discrepancy:'Cross-platform discrepancy',suggestion:'Qualified prop research',collection_status:'Collection status',research_update:'Research update',availability_update:'Official availability update'};
 const plain=s=>String(s).replace(/[^\p{L}\p{M}\p{N} .,'()+/&-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,70);
 function acceptable(b,now){
  const t=dt(b.m.lastObservedAt), git=dt(b.first);

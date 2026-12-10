@@ -37,3 +37,19 @@ test("roster rows keep each player's latest team only",()=>{
  const rr=S.rosterRows(history(),{team1Id:7,team2Id:8},Date.parse("2026-12-11T00:00:00Z"));
  assert.deepEqual([...new Set(rr.map(r=>r.teamId))].sort(),[7,8]);assert.equal(rr.length,10);
 });
+const teamPage=(ids,{staff=[],inactive=[]}={})=>`<div class="wf-card"><div class="wf-module-label">players</div>${ids.map(i=>`<div class="team-roster-item"><a href="/player/${i}/x"><div class="team-roster-item-name"><div class="team-roster-item-name-alias"><i class="flag mod-us"></i> P${i}</div><div class="team-roster-item-name-real">R</div>${inactive.includes(i)?'<div class="wf-tag team-roster-item-name-role">inactive</div>':""}</div></a></div>`).join("")}<div class="wf-module-label">staff</div>${staff.map(i=>`<div class="team-roster-item"><a href="/player/${i}/x"><div class="team-roster-item-name"><div class="team-roster-item-name-alias">P${i}</div><div class="wf-tag team-roster-item-name-role">head coach</div></div></a></div>`).join("")}</div>`;
+test("team-page roster keeps players, drops staff and inactive",()=>{
+ assert.deepEqual(S.teamRoster(teamPage([70,71,72,73,74,75],{staff:[99],inactive:[75]})).map(p=>p.id),[70,71,72,73,74]);
+ assert.equal(S.teamRoster(teamPage([1])).at(0).tag,"P1");assert.deepEqual(S.teamRoster("<html></html>"),[]);
+});
+test("current team-page rosters bind players with no archived history",async()=>{
+ const a=mem(),key="morning/esports-partner-offers-v1/2026-12-10/0323-VALORANT.json";
+ // Player 76 joined team 7 recently: no archived rows, present on the team page.
+ const rows=["P70","P71","P76","P80","P81"].map(p=>offer(p,p<"P8"?"AAA":"BBB"));
+ await a.putIfAbsent(key,Buffer.from(JSON.stringify({kind:"restricted_partner_esports_offer_capture_v1",title:"VALORANT",capturedAt:"2026-12-10T11:23:00Z",rows})));
+ const base=fake({final:false}),res=(st,b)=>({status:st,arrayBuffer:async()=>Buffer.from(b)});
+ const client=async u=>{const p=new URL(u).pathname;if(p==="/team/7/")return res(200,teamPage([70,71,72,73,76]));if(p==="/team/8/")return res(200,teamPage([80,81,82,83,84]));return base(u);};
+ const r=await S.freeze(a,key,{pause:async()=>{},now:()=>new Date("2026-12-11T00:00:00Z"),historyDocs:history(),client,dry:true});
+ assert.equal(r.vlr.teamRosters,1);assert.equal(r.binding.bound,1);assert.equal(r.binding.boundOffers,5);
+ assert.equal(r.rosterChanges.noRecentRows,1);assert.equal(r.rosterChanges.departed,1);
+});

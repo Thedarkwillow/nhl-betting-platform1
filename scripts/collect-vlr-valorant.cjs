@@ -66,10 +66,11 @@ function parseMatch(html,matchId){
  const final=/class="[^"]*match-header-vs-note[^"]*"[^>]*>\s*final\s*</i.test(html);
  return {match:{matchId,datetime,eventId:Number.isSafeInteger(eventId)?eventId:null,team1Id:teamIds[0]??null,team2Id:teamIds[1]??null,final,completed:final&&games.length>0},games,players,excluded};
 }
-async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),pages=[1],maxRequests=60,dry=false}={}){
+async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),pages=[1],maxRequests=60,dry=false,budgetMs=Infinity}={}){
  const report={kind:"vlr_valorant_collection_v1",source:ORIGIN,dry,requests:0,stopped:null,failures:{},listed:0,alreadyDone:0,archived:0,games:0,playerGames:0,noTeamIds:0,excluded:{allMaps:0,noScore:0,incompleteRows:0},noStatistics:0,finalMarked:0,namesPrinted:0,paidRequests:0};
  const fail=k=>report.failures[k]=(report.failures[k]??0)+1;
- const get=async p=>{if(report.stopped)return null;if(report.requests>=maxRequests){report.stopped="request_budget";return null;}if(report.requests)await pause(3000);report.requests++;
+ const until=now().getTime()+budgetMs;let slot=null;
+ const get=async p=>{if(report.stopped)return null;if(report.requests>=maxRequests){report.stopped="request_budget";return null;}if(now().getTime()>=until){report.stopped="time_budget";return null;}if(report.requests)await pause(3000);report.requests++;
   const r=await client(ORIGIN+p,{headers:{"User-Agent":UA,Accept:"text/html"},signal:AbortSignal.timeout(30000)});const b=Buffer.from(await r.arrayBuffer());
   if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200){fail("http_"+r.status);return null;}
   return {path:p,observedAt:now().toISOString(),digest:sha(b),html:b.toString("utf8")};};
@@ -85,10 +86,10 @@ async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)
     const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/matches/"+p.observedAt.slice(0,10)+"/"+id+"-"+sha(bytes).slice(0,16)+".json";
     // Index before the done marker: an interrupted run can at worst index a match twice (readers dedupe by match id),
     // never mark a match done without indexing it.
-    await immutable(a,key,bytes);await immutable(a,BASE+"/index/"+(await nextIndex(a,BASE+"/index/"))+".json",Buffer.from(JSON.stringify({matchId:id,key})+"\n"));
+    await immutable(a,key,bytes);slot=slot??await nextIndex(a,BASE+"/index/");await immutable(a,BASE+"/index/"+(slot++)+".json",Buffer.from(JSON.stringify({matchId:id,key})+"\n"));
     await immutable(a,BASE+"/done/"+id+".json",Buffer.from(JSON.stringify({matchId:id,key,games:x.games.length,playerGames:x.players.length})+"\n"));
     report.archived++;
-   }catch(e){fail(/^[a-z_]+$/.test(e.message)?e.message:"parse_failed");}
+   }catch(e){slot=null;fail(/^[a-z_]+$/.test(e.message)?e.message:"parse_failed");}
   }
  }
  return report;
@@ -109,7 +110,7 @@ async function readAll(a){
 if(require.main===module)(async()=>{
  const args=process.argv.slice(2),dry=args.includes("--dry"),from=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[0]??1),to=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[1]??from);
  const pages=[];for(let p=from;p<=Math.min(to,from+20);p++)pages.push(p);
- const r=await collect(archiveFrom(process.env),{dry,pages,maxRequests:Number(process.env.VLR_MAX_REQUESTS||60)});
+ const r=await collect(archiveFrom(process.env),{dry,pages,maxRequests:Number(process.env.VLR_MAX_REQUESTS||60),budgetMs:Number(process.env.VLR_TIME_BUDGET_MIN||38)*60000});
  console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_budget")process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"vlr_collection_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={resultIds,parseMatch,playerRow,collect,readAll,nextIndex,BASE};

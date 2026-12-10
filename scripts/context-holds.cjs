@@ -82,7 +82,7 @@ async function snapshot(a,{client=fetch,now=()=>Date.now(),label}){
  try{const r=await client("https://www.nfl.com/news/",{headers:{accept:"text/html"},redirect:"follow",signal:AbortSignal.timeout(20000)});
   if(!r.ok)throw Error("http");const links=NC.inactiveLinks(await r.text()),rows=[],teams=new Set(),articles=[];
   for(const u of links){const x=await client(u,{headers:{accept:"text/html"},redirect:"follow",signal:AbortSignal.timeout(20000)});if(!x.ok)continue;
-   const b=await x.text(),p=NC.parseNflInactives(b);articles.push({url:u,sha256:sha(Buffer.from(b)),rows:p.rows.length,teams:p.teams,countsByTeam:p.countsByTeam,fetchedAt:new Date(now()).toISOString()});rows.push(...p.rows);p.teams.forEach(t=>teams.add(t));}
+   const b=await x.text(),p=NC.parseNflInactives(b);articles.push({url:u,sha256:sha(Buffer.from(b)),rows:p.rows.length,teams:p.teams,countsByTeam:p.countsByTeam,publishedAt:NC.publishedAt(b),fetchedAt:new Date(now()).toISOString()});rows.push(...p.rows);p.teams.forEach(t=>teams.add(t));}
   await put("inactives-NFL-official","NFLInactives",{kind:"restricted_nfl_inactives_snapshot_v1",date,label,observedAt:new Date(now()).toISOString(),source:"NFL.com inactives articles",articles,teams:[...teams],rows});
   out.NFLInactives={status:"archived",articles:articles.length,teams:teams.size,rows:rows.length};
  }catch(e){out.NFLInactives={status:/^immutable_/.test(e.message)?e.message:"unavailable"};}
@@ -157,10 +157,14 @@ function statusOf(snap,name,team,teamAliases){
 // NFL.com inactives count as complete and event-specific only when one article lists BOTH this team and its
 // opponent, the team has 1-12 named inactives, and the article was read within 3 hours before kickoff.
 // Otherwise a listed player is still Inactive (positive evidence) but nobody is presumed active.
+// NFL.com inactives presume unlisted players active only when ONE article: lists both this team and its opponent,
+// names 1-12 inactives for each, carries its own publication time within 4 hours before kickoff, and was read
+// before kickoff. Otherwise a listed player is still Inactive (positive evidence) but nobody is presumed active.
 function nflInactives(snaps,team,opponent,startAt){
  const d=snaps.NFLInactives;if(!d)return null;
- const ok=(d.articles??[]).find(x=>x.teams?.includes(team)&&x.teams?.includes(opponent)&&(x.countsByTeam?.[team]??0)>=1&&(x.countsByTeam?.[team]??0)<=12&&
-  startAt&&Date.parse(x.fetchedAt??d.observedAt)>=Date.parse(startAt)-3*3600000&&Date.parse(x.fetchedAt??d.observedAt)<Date.parse(startAt));
+ const k=Date.parse(startAt),n=(x,t)=>x.countsByTeam?.[t]??0;
+ const ok=(d.articles??[]).find(x=>x.teams?.includes(team)&&x.teams?.includes(opponent)&&[team,opponent].every(t=>n(x,t)>=1&&n(x,t)<=12)&&
+  x.publishedAt&&Date.parse(x.publishedAt)>=k-4*3600000&&Date.parse(x.publishedAt)<k&&Date.parse(x.fetchedAt??d.observedAt)<k);
  return {complete:!!ok,rows:d.rows.filter(r=>r.team===team),observedAt:d.observedAt};
 }
 function baseStatus(snaps,sport,name,team,aliases,{opponent=null,startAt=null}={}){
@@ -235,7 +239,7 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label,teammateH
    const ik=r.sport;if(!txCache.has(ik)){try{txCache.set(ik,T.index(teammateHistory(r.sport,t)));}catch{txCache.set(ik,null);}}
    const ix=txCache.get(ik);
    if(ix){const sk=ck+"|"+r.eventId+"|"+r.team;if(!rosterStatus.has(sk))rosterStatus.set(sk,(ev.roster??[]).filter(x=>x.team===r.team).map(x=>({playerId:x.playerId,status:statusFor(snaps,r.sport,x.name,r.team,aliases,{since:r.asOf,opponent:r.opponent,startAt:r.startAt}).status})));
-    tm=T.impact(ix,r,rosterStatus.get(sk),new Date(t).toISOString());if(tm.teammatesOut)counts.withTeammateOut=(counts.withTeammateOut??0)+1;if(tm.shift)counts.teammateShift=(counts.teammateShift??0)+1;}
+    tm=T.impact(ix,r,rosterStatus.get(sk),new Date(t).toISOString());if(tm.teammatesOut)counts.withTeammateOut=(counts.withTeammateOut??0)+1;if(tm.newAbsences)counts.withNewTeammateAbsence=(counts.withNewTeammateAbsence??0)+1;if(tm.establishedAbsences)counts.withEstablishedTeammateAbsence=(counts.withEstablishedTeammateAbsence??0)+1;if(tm.joint)counts.jointAbsence=(counts.jointAbsence??0)+1;if(tm.shift)counts.teammateShift=(counts.teammateShift??0)+1;}
   }
   decisions.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,injuryStatus:injury.status,injuryObservedAt:injury.observedAt??null,injurySource:injury.source??null,newsSinceFreeze:injury.news?.status??null,...(tm?{teammateImpact:tm}:{}),...freshness(snaps,r.sport,t),...a1});
  }

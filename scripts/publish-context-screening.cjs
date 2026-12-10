@@ -6,17 +6,17 @@ const {dayClock}=require("./public-morning-readiness.cjs");
 const {readHolds}=require("./context-holds.cjs");
 const KIND="public_context_screening_v1";
 function summarize(doc){
- const cell=()=>({forecasts:0,held:0,scoreSum:0,fresh:0,reasons:{},goalie:{},teammateOut:0,teammateShift:0});
+ const cell=()=>({forecasts:0,held:0,scoreSum:0,fresh:0,reasons:{},goalie:{},teammateOut:0,teammateShift:0,teammateNew:0});
  const all=cell(),bySport={},byMarket={};
  for(const d of doc.decisions){
   for(const c of [all,bySport[d.sport]??=cell(),byMarket[d.sport+"|"+d.market]??=cell()]){
-   c.forecasts++;if(d.hold)c.held++;if(d.teammateImpact?.teammatesOut)c.teammateOut++;if(d.teammateImpact?.shift)c.teammateShift++;c.scoreSum+=d.score;if(d.contextStatus!=="degraded")c.fresh++;
+   c.forecasts++;if(d.hold)c.held++;if(d.teammateImpact?.teammatesOut)c.teammateOut++;if(d.teammateImpact?.shift)c.teammateShift++;if(d.teammateImpact?.newAbsences)c.teammateNew++;c.scoreSum+=d.score;if(d.contextStatus!=="degraded")c.fresh++;
    for(const r of d.reasons??[])c.reasons[r]=(c.reasons[r]??0)+1;
    if(d.sport==="NHL"&&d.goalieStatus)c.goalie[d.goalieStatus]=(c.goalie[d.goalieStatus]??0)+1;}
  }
  const out=c=>({forecasts:c.forecasts,held:c.held,heldShare:c.forecasts?Math.round(c.held/c.forecasts*1e4)/1e4:null,
   meanCompleteness:c.forecasts?Math.round(c.scoreSum/c.forecasts*1e3)/1e3:null,freshContextShare:c.forecasts?Math.round(c.fresh/c.forecasts*1e4)/1e4:null,
-  reasons:c.reasons,withTeammateOut:c.teammateOut,teammateShiftSignals:c.teammateShift,...(Object.keys(c.goalie).length?{nhlGoalieReports:c.goalie}:{})});
+  reasons:c.reasons,withTeammateOut:c.teammateOut,withNewTeammateAbsence:c.teammateNew,teammateShiftSignals:c.teammateShift,...(Object.keys(c.goalie).length?{nhlGoalieReports:c.goalie}:{})});
  return {overall:out(all),bySport:Object.fromEntries(Object.entries(bySport).map(([k,v])=>[k,out(v)])),
   byMarket:Object.fromEntries(Object.entries(byMarket).filter(([,v])=>v.forecasts>=5).map(([k,v])=>[k,out(v)]))};
 }

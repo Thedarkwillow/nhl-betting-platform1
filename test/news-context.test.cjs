@@ -17,3 +17,17 @@ test("ESPN news: strong availability news after the freeze only",()=>{
  a.equal(N.newsFor(multi,"Austin Reaves","2026-12-10T14:00:00Z").status,"news_mentioned");
  a.equal(N.newsFor(arts,"Nobody","2026-12-10T14:00:00Z"),null);
 });
+test("negation, clearance and newest-report-wins",()=>{
+ const N2=require("../src/news-context.cjs");
+ const art=(t,h)=>({published:t,headline:h,description:"",categories:[{type:"athlete",description:"Ja Morant"}]});
+ const f=x=>N2.newsFor(N2.parseEspnNews({articles:x}),"Ja Morant","2026-12-10T14:00:00Z")?.status;
+ a.equal(f([art("2026-12-10T20:00:00Z","Ja Morant not ruled out for Friday")]),"news_cleared");
+ a.equal(f([art("2026-12-10T19:00:00Z","Ja Morant ruled out vs. Lakers"),art("2026-12-10T21:00:00Z","Ja Morant will play after all, coach says")]),"news_cleared");
+ a.equal(f([art("2026-12-10T21:00:00Z","Ja Morant ruled out vs. Lakers"),art("2026-12-10T19:00:00Z","Ja Morant expected to play")]),"news_ruled_out");
+ a.equal(f([art("2026-12-10T21:00:00Z","Correction: Ja Morant ruled out report was premature")]),"news_mentioned");
+});
+test("publication time from article metadata",()=>{
+ const N3=require("../src/news-context.cjs");
+ a.equal(N3.publishedAt('<meta property="article:published_time" content="2026-12-13T11:31:00-05:00">'),"2026-12-13T16:31:00.000Z");
+ a.equal(N3.publishedAt('{"datePublished": "2026-12-13T16:31:00Z"}'),"2026-12-13T16:31:00.000Z");a.equal(N3.publishedAt("<p>none</p>"),null);
+});

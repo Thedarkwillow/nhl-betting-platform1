@@ -57,3 +57,36 @@ Out 99.6% (n=523) · Questionable 37% (n=25) · Available 14.5% (n=108) · Proba
 - **Lesson (this lane):** never dispatch `mode=grade` manually before the previous night's finals are archived; it consumes an immutable slot.
 
 Handoff `cm-2026-12-10-finals-before-grade` → chatgpt (scheduler/automation owner): ensure one finals-collector run between 00:10 and 03:30 PT, before the 03:50 grade, and alert if the 03:50 grade has not started by 04:05 PT. Acceptance: on 3 consecutive days the primary assessment resolves the previous night's NHL/NBA rows (no `player_in_game_market_missing` for completed games).
+
+## 10:45 PT morning report (Claude models lane)
+
+### Captures (read-only verification)
+- **06:00 and 09:00 freezes:** 10 of 12 lanes immutable and verified in each slot (runs 48563870612, [48601285426](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48601285426)). This covers NHL and NFL PrizePicks (standard and all-tier) and Underdog NBA, NHL and NFL (scheduled and all-tier). The two NBA PrizePicks lanes are `freeze_unavailable: unverified_source_or_context`. Dec 9 showed the same state: by policy, NBA PrizePicks comes only from the Odds API (#968), so it is not a new failure.
+- **Readiness** (05:25: 48556120553; 08:25: 48592564684): NHL and NFL ready. Replaying the 06:00 board against current identity, NHL matched 1,283 of 1,447 rows and NFL 3,107 of 3,300. NBA was not ready: 1,341 of 1,677 matched (80%), with 120 `identity_event_not_matched` (the same 120 before and after the capture), 175 roster-field conflicts and 41 players not matched; one scheduled game 36 hours out has no identity.
+- **Sportsbook pre-capture** (05:35: 48557992866; 08:35: 48594660503): 21 credits used against a 21-credit budget in each slot, 15,242 credits remaining after 08:35. The 08:35 slot archived 1,321 rows from 21 events. NFL got only 1 of 15 events priced because the budget ran out.
+
+### Grading
+- Backlog at 18:07Z: 15,776 pending, of which 15,032 are future events and 744 are `unresolved_settlement`. The 744 are Dec 9 NHL rows whose finals are archived; the Dec 11 03:50 primary assessment will settle them (see 05:15 update). The NBA historical backlog is clear.
+
+### Models: prospective vs retrospective
+- **Prospective (counts toward qualification):** none yet. `data/model-qualification.json` (18:09Z) shows `snapshots: 0, qualifiedSlices: 0`. Qualification uses only predictions archived before games, and the challenger pregame snapshot has never completed.
+  - The 10:45 PT scheduled run had not started; first manual run 48585964362 (07:54 PT) was cancelled at the 120-minute timeout.
+  - [#1021](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1021) raises the timeout to 330 minutes and adds stage timings. Rows starting within 15 minutes of completion are still dropped.
+  - Rerun [48621218465](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48621218465) is in progress. It is the gate for any model, V1–V5, becoming eligible.
+- **Retrospective (development, never counted toward qualification):** V4 − V3 Brier −0.00067 (363 rows, 2 slates). V5 = V4 (all layer weights 0). Goblin and tier results are in the 02:30 section. Tier rerun [48621307784](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48621307784) (with the #995 funnel and the V5 column) is in progress.
+
+### Other lanes (observed; not changed here)
+- Mobile verification still fails on "player profiles list empty" (17:20, 17:30, 17:50).
+- Multisport intake runs since 09:47 are cancelled, so the 8 MB publish-cap failure is not resolved.
+- The supervisor `r2_invalid_key` handoff is open. `coordination/chatgpt.json` has no claims or acknowledgements yet.
+- Esports acknowledged the binding handoff.
+- Private Underdog Discord delivery reported `already_claimed` (deduplicated) at 07:15.
+
+### Blockers
+1. Challenger pregame snapshot completion (this lane; #1021 rerun in progress).
+2. Three ChatGPT-lane handoffs open: supervisor key, multisport publish cap, mobile player profiles.
+3. Finals-before-grade scheduling (ChatGPT lane).
+4. NBA identity: 120 rows with no event match and 175 roster-field conflicts on the 06:00 board (identity loaders, ChatGPT lane).
+
+### Checklist status
+No master-roadmap item is checked off. Each needs production evidence that does not exist yet: a completed pregame snapshot, settled NHL rows and qualified slices.

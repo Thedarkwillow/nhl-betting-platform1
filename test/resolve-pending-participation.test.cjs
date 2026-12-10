@@ -51,3 +51,12 @@ test("NFL zero needs ESPN absence, known identity, full game and reconciled team
  a.equal(verifyZero({header:{competitions:[{status:{type:{completed:false}}}]}},o).reason,"nfl_zero_espn_not_final");
  a.equal(standing({outcome:"lower",settlement:{}}),false);a.equal(standing({outcome:"void"}),true);
 });
+test("NBA: official injury report Out + absent from the official box is a void; other statuses stay pending",()=>{
+ const r={sport:"NBA",eventId:"0022600300",playerId:"1",player:"Two Way",team:"HOU",startAt:"2026-12-08T00:00:00Z"};
+ const g={players:[{playerId:"2"}],absences:[]};
+ const v=classify(r,{nbaGame:()=>g,nhlGame:()=>null,now:Date.parse("2026-12-09T00:00:00Z"),nbaOfficial:()=>({status:"Out",report:"Injury-Report_x.pdf",sha256:"a".repeat(64)})});
+ a.equal(v.status,"void");a.equal(v.evidence.source,"official_nba_injury_report_out_and_absent_from_official_box");
+ const q=classify(r,{nbaGame:()=>g,nhlGame:()=>null,now:Date.parse("2026-12-09T00:00:00Z"),nbaOfficial:()=>({status:"Questionable"})});
+ a.equal(q.status,"pending");a.equal(q.reason,"nba_official_report_not_out:questionable");
+ a.equal(classify(r,{nbaGame:()=>g,nhlGame:()=>null,now:Date.parse("2026-12-09T00:00:00Z")}).reason,"nba_not_in_box_or_absence_list");
+});

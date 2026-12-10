@@ -17,7 +17,7 @@
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const {canonicalTeam}=require("../src/team-identity-registry.cjs");
-const path=require("node:path");
+const path=require("node:path"),fs=require("node:fs");
 const BASE="morning/paper-cal-v1/assessments/",PART=BASE+"participation/",ESPN="morning/nba-espn-history-v1";
 const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 const canon=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b/g,"").replace(/[^a-z0-9]/g,"");
@@ -42,7 +42,7 @@ async function readParticipation(a,t,lookbackDays){
  return out;
 }
 // Pure classification of one pending row given the evidence lookups.
-function classify(r,{nbaGame,nhlGame,nflGame=null,names=new Map(),now=Infinity}){
+function classify(r,{nbaGame,nhlGame,nflGame=null,names=new Map(),now=Infinity,nbaOfficial=null}){
  if(!(Date.parse(r.startAt??r.identity?.startAt??"")<=now))return {status:"pending",reason:"event_not_started"};
  if(r.sport==="NBA"){
   const g=nbaGame(r.eventId);if(!g)return {status:"pending",reason:"nba_reconciled_game_not_collected"};
@@ -50,7 +50,12 @@ function classify(r,{nbaGame,nhlGame,nflGame=null,names=new Map(),now=Infinity})
   const team=teamOf(r),nm=nameOf(r)??names.get(String(r.playerId))??null;
   if(!nm)return {status:"pending",reason:"nba_player_name_unverified"};
   const hits=g.absences.filter(x=>x.nameKey===canon(nm)&&(!team||x.team===team));
-  if(hits.length!==1)return {status:"pending",reason:hits.length?"nba_absence_ambiguous":"nba_not_in_box_or_absence_list"};
+  if(hits.length!==1){
+   // Fallback: the league's official injury report published before tip-off. A player listed Out there (injury,
+   // G League assignment, suspension...) and absent from the complete official box did not play.
+   const o=hits.length?null:nbaOfficial?.(r,nm,team);
+   if(o&&/^out$/i.test(o.status))return {status:"void",reason:"did_not_play",evidence:{source:"official_nba_injury_report_out_and_absent_from_official_box",report:o.report,reportSha256:o.sha256,officialBoxAppearance:false}};
+   return {status:"pending",reason:hits.length?"nba_absence_ambiguous":o?"nba_official_report_not_out:"+String(o.status).toLowerCase():"nba_not_in_box_or_absence_list"};}
   return {status:"void",reason:"did_not_play",evidence:{source:"espn_box_did_not_play_reconciled_to_official_box",dnpReason:hits[0].reason,espnEventId:g.espnEventId,responseSha256:g.responseSha256,officialBoxAppearance:false}};
  }
  if(r.sport==="NHL"){
@@ -164,7 +169,23 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  const nflGame=r=>{const g=nfl.game(r);return g&&{...g,marketFinals:nflFinals.get(String(r.eventId))??new Set(),
   zeroCheck:(row,espnId)=>verifyZero(summaries.get(String(row.eventId)),{market:row.market,team:g.team,espnId,period:row.period,officialTotal:incomplete.has(row.eventId+"|"+row.market)?NaN:teamTot.get(row.eventId+"|"+row.market+"|"+g.team)})};};
  const out=[],counts={},diag={byCohort:{},eventIdShape:{},nbaNotFound:{}};
- for(const r of pending){const c=classify(r,{nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id)),nflGame,names,now:t});
+ // Official NBA injury reports (public league PDFs) for started NBA games whose absent players are unexplained.
+ const reports=new Map(),officialFor=new Map();let officialRequests=0;
+ try{const N=require("../src/nba-official-injury-report.cjs"),{execFileSync}=require("node:child_process"),os=require("node:os");
+  const need=pending.filter(r=>r.sport==="NBA"&&Date.parse(r.startAt??r.identity?.startAt??"")<=t&&espn.get(String(r.eventId)));
+  for(const st of [...new Set(need.map(r=>r.startAt??r.identity?.startAt))].slice(0,40)){
+   for(const url of N.candidates(Date.parse(st),8)){if(reports.has(url)){if(reports.get(url)){officialFor.set(st,reports.get(url));break;}continue;}
+    if(officialRequests>=120)break;officialRequests++;
+    const res=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(20000)}).catch(()=>null);
+    if(!res||!res.ok){reports.set(url,null);continue;}
+    const b=Buffer.from(await res.arrayBuffer());if(b.subarray(0,4).toString()!=="%PDF"){reports.set(url,null);continue;}
+    const f=path.join(os.tmpdir(),"nba-official-"+officialRequests+".pdf");fs.writeFileSync(f,b);
+    const parsed={...N.parse(execFileSync("pdftotext",["-layout",f,"-"],{encoding:"utf8",timeout:30000,maxBuffer:16e6})),report:url.split("/").pop(),sha256:require("node:crypto").createHash("sha256").update(b).digest("hex")};
+    reports.set(url,parsed);officialFor.set(st,parsed);break;}}
+ }catch{}
+ const nbaOfficial=(r,nm,team)=>{const o=officialFor.get(r.startAt??r.identity?.startAt);if(!o)return null;
+  const hits=o.rows.filter(x=>canon(x.name)===canon(nm)&&(!team||x.team===team));return hits.length===1?{...hits[0],report:o.report,sha256:o.sha256}:null;};
+ for(const r of pending){const c=classify(r,{nbaOfficial,nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id)),nflGame,names,now:t});
   const k=r.sport+":"+(c.status==="pending"?"pending_":c.status+"_")+c.reason;counts[k]=(counts[k]??0)+1;
   // Counts-only diagnostics: cohort date, event-id shape, whether the event has started, NBA name/team match shape.
   const day=String(r.asOf??"").slice(0,10)||"unknown",started=Date.parse(r.identity?.startAt??r.startAt??"")<=t;
@@ -182,7 +203,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
   const bytes=Buffer.from(JSON.stringify({kind:"restricted_participation_settlement_v1",at:new Date(t).toISOString(),grades:out})+"\n");
   await immutable(a,PART+d+"-"+n+".json",bytes);part={key:d+"-"+n,digest:sha(bytes)};}
  return {kind:"public_participation_resolution_receipt_v1",at:new Date(t).toISOString(),pendingExamined:pending.length,voided:out.filter(x=>x.outcome==="void").length,settledZero:out.filter(x=>x.outcome!=="void").length,stillPending:pending.length-out.length,counts,diagnostics:diag,part,
-  officialRequests:requests,originalForecastsMutated:false,originalAssessmentsMutated:false,paidRequests:0,rawRowsPublished:0};
+  officialRequests:requests,nbaOfficialReportRequests:officialRequests,originalForecastsMutated:false,originalAssessmentsMutated:false,paidRequests:0,rawRowsPublished:0};
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"participation_resolution_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={classify,run,readParticipation,canon,PART,csv,RULES,verifyZero,standing,NFL_ZERO_MARKETS};

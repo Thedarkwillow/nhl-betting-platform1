@@ -72,8 +72,8 @@ function bindGame(offers,candidates,pages){
 }
 // Normalized match list for the kill model from (a) archived full match documents and (b) the recent per-map rows embedded in
 // upcoming match pages (used only for matches with no full document). Every match must start before the clock.
-function historyMatches(docs,pageRows,beforeMs){
- const full=KM.normalize(docs.filter(d=>dt(d?.match?.datetime??d?.match?.completedAt??"")<beforeMs),"COD");
+function historyMatches(docs,pageRows,beforeMs,sport="COD"){
+ const full=KM.normalize(docs.filter(d=>dt(d?.match?.datetime??d?.match?.completedAt??"")<beforeMs),sport);
  const have=new Set(full.map(m=>m.matchId)),by=new Map();
  for(const r of pageRows){if(have.has(r.matchId)||!(dt(r.matchDatetime)<beforeMs)||!Number.isSafeInteger(r.matchTeam1Id)||!Number.isSafeInteger(r.matchTeam2Id))continue;
   const opp=r.teamId===r.matchTeam1Id?r.matchTeam2Id:r.teamId===r.matchTeam2Id?r.matchTeam1Id:null;if(opp===null)continue;
@@ -106,11 +106,11 @@ function sides(mu,alpha,line){
  const under=KM.cdf(Math.floor(line),m,alpha);return {pHigher:Math.max(0,1-under),pLower:under,pPush:0};
 }
 // Model fit from history before the clock: final online dispersion per predictor from the rolling backtest (no outcome fitting).
-function fitState(matches){
- const state=KM.emptyState();for(const m of matches)KM.fold(state,m,"COD");
- const bt=matches.filter(m=>!m.partial).length>=50?KM.backtest(matches.filter(m=>!m.partial),"COD"):null;
+function fitState(matches,sport="COD"){
+ const state=KM.emptyState();for(const m of matches)KM.fold(state,m,sport);
+ const bt=matches.filter(m=>!m.partial).length>=50?KM.backtest(matches.filter(m=>!m.partial),sport):null;
  const a=k=>bt?.models?.[k]?.finalAlpha;const alpha={model:Number.isFinite(a("model"))?a("model"):0.1,recentAverage:Number.isFinite(a("recentAverage"))?a("recentAverage"):0.1,leagueAverage:Number.isFinite(a("leagueAverage"))?a("leagueAverage"):0.1};
- return {state,alpha,historyMatches:matches.length,fullMatches:matches.filter(m=>!m.partial).length};
+ return {sport,state,alpha,historyMatches:matches.length,fullMatches:matches.filter(m=>!m.partial).length};
 }
 // Smoothed share of the player's earlier matches whose listed-map total beat the line (same map numbers).
 function historicalFrequency(matches,player,maps,line){
@@ -120,7 +120,7 @@ function historicalFrequency(matches,player,maps,line){
  if(n<5)return null;const p=(over+1)/(n-push+2);return {pHigher:p,pLower:1-p,n};
 }
 function forecastOffer(fit,matches,{playerId,opponentId,maps,modes,line}){
- const key="id:"+playerId,x=KM.predictPlayer(fit.state,"COD",key,opponentId,modes);
+ const key="id:"+playerId,x=KM.predictPlayer(fit.state,fit.sport??"COD",key,opponentId,modes);
  if(x.status!=="predicted")return {status:x.status,priorMaps:x.priorMaps??null};
  const r=v=>Math.round(v*1e4)/1e4,pack=(mu,alpha)=>{const s=sides(mu,alpha,line);return {mean:r(mu),alpha:r(alpha),pHigher:r(s.pHigher),pLower:r(s.pLower),pPush:r(s.pPush)};};
  return {status:"forecast",priorMaps:x.priorMaps,model:pack(x.mu,fit.alpha.model),recentAverage:pack(x.recent,fit.alpha.recentAverage),leagueAverage:pack(x.league,fit.alpha.leagueAverage),
@@ -130,7 +130,7 @@ function forecastOffer(fit,matches,{playerId,opponentId,maps,modes,line}){
 function settle(row,g,{now}){
  if(!g)return {status:"pending",reason:now>dt(row.startAt)+2*DAY?"match_unavailable_after_48h":"match_unavailable"};
  if(g.match.matchId!==row.bp.matchId)return {status:"pending",reason:"match_id_mismatch"};
- const done=Boolean(g.match.completedAt)||Number.isSafeInteger(g.match.winnerId);
+ const done=Boolean(g.match.completedAt)||Number.isSafeInteger(g.match.winnerId)||g.match.completed===true;
  if(!done)return {status:"pending",reason:now>dt(row.startAt)+2*DAY?"not_completed_after_48h":"not_completed"};
  let total=0;
  for(const n of row.maps){const game=g.games.find(x=>x.gameNum===n);

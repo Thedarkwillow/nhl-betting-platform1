@@ -62,10 +62,12 @@ function parseMatch(html,matchId){
   rows.forEach((list,side)=>{for(const p of list)players.push({matchId,gameNum:n,teamId:side===0?t1:t2,playerId:p.playerId,playerTag:p.name,identity:"provider_player_id",agent:p.agent,kills:p.kills,deaths:p.deaths,assists:p.assists,acs:p.acs});});
  }
  const seen=new Set();for(const p of players){const k=p.gameNum+"|"+p.playerId;if(seen.has(k))throw Error("duplicate_player_game");seen.add(k);}
- return {match:{matchId,datetime,eventId:Number.isSafeInteger(eventId)?eventId:null,team1Id:teamIds[0]??null,team2Id:teamIds[1]??null,completed:games.length>0},games,players,excluded};
+ // "final" in the header note marks a finished series; a live series also shows per-map rows and is never final.
+ const final=/class="[^"]*match-header-vs-note[^"]*"[^>]*>\s*final\s*</i.test(html);
+ return {match:{matchId,datetime,eventId:Number.isSafeInteger(eventId)?eventId:null,team1Id:teamIds[0]??null,team2Id:teamIds[1]??null,final,completed:final&&games.length>0},games,players,excluded};
 }
 async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),pages=[1],maxRequests=60,dry=false}={}){
- const report={kind:"vlr_valorant_collection_v1",source:ORIGIN,dry,requests:0,stopped:null,failures:{},listed:0,alreadyDone:0,archived:0,games:0,playerGames:0,noTeamIds:0,excluded:{allMaps:0,noScore:0,incompleteRows:0},noStatistics:0,namesPrinted:0,paidRequests:0};
+ const report={kind:"vlr_valorant_collection_v1",source:ORIGIN,dry,requests:0,stopped:null,failures:{},listed:0,alreadyDone:0,archived:0,games:0,playerGames:0,noTeamIds:0,excluded:{allMaps:0,noScore:0,incompleteRows:0},noStatistics:0,finalMarked:0,namesPrinted:0,paidRequests:0};
  const fail=k=>report.failures[k]=(report.failures[k]??0)+1;
  const get=async p=>{if(report.stopped)return null;if(report.requests>=maxRequests){report.stopped="request_budget";return null;}if(report.requests)await pause(3000);report.requests++;
   const r=await client(ORIGIN+p,{headers:{"User-Agent":UA,Accept:"text/html"},signal:AbortSignal.timeout(30000)});const b=Buffer.from(await r.arrayBuffer());
@@ -78,7 +80,7 @@ async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)
    const p=await get("/"+id+"/");if(!p)break;
    try{const x=parseMatch(p.html,id);for(const k in x.excluded)report.excluded[k]+=x.excluded[k];
     if(!x.games.length){report.noStatistics++;continue;}if(!x.match.team1Id||!x.match.team2Id){report.noTeamIds++;continue;}
-    report.games+=x.games.length;report.playerGames+=x.players.length;if(dry)continue;
+    report.games+=x.games.length;report.playerGames+=x.players.length;if(x.match.final)report.finalMarked++;if(dry)continue;
     const doc={kind:"vlr_valorant_match_games_v1",source:ORIGIN,sourceUrl:ORIGIN+p.path,observedAt:p.observedAt,responseSha256:p.digest,...x};
     const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/matches/"+p.observedAt.slice(0,10)+"/"+id+"-"+sha(bytes).slice(0,16)+".json";
     // Index before the done marker: an interrupted run can at worst index a match twice (readers dedupe by match id),

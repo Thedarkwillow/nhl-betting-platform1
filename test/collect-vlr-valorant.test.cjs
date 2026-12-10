@@ -5,7 +5,7 @@ const sq=v=>`<span class="stats-sq"><span class="side mod-both">${v}</span><span
 const row=(id,k,d,a,acs)=>`<div class="ovw-row"><div class="ovw-cell mod-player"><div class="ovw-player"><i class="flag mod-br"></i><a href="/player/${id}/p${id}"><div class="ovw-player-name text-of">P${id}</div><div class="ovw-player-tag ge-text-light">TAG</div></a></div></div><div class="ovw-cell mod-agents"><div class="ovw-agents"><span class="stats-sq mod-agent small"><img src="/x.png" alt="jett" title="Jett"></span></div></div><div class="ovw-cell">${sq("&nbsp;")}</div><div class="ovw-cell">${sq(acs)}</div><div class="ovw-cell mod-kda"><span class="stats-sq mod-kda"><span class="ovw-kda-stat"><span class="side mod-both">${k}</span></span><span class="num-space">/</span><span class="ovw-kda-stat"><span class="side mod-both">${d}</span></span><span class="num-space">/</span><span class="ovw-kda-stat"><span class="side mod-both">${a}</span></span></span></div><div class="ovw-cell">${sq("+3")}</div></div>`;
 const table=(base,k,zero)=>`<div class="ovw-table"><div class="ovw-row mod-head"><div class="ovw-th mod-player"></div></div>${[0,1,2,3,4].map(i=>zero?row(base+i,0,0,0,0):row(base+i,k+i,10,3,200+i)).join("")}</div>`;
 const game=(gid,s1,s2,k=15,zero=false)=>`<div class="vm-stats-game" data-game-id="${gid}"><div class="vm-stats-game-header"><div class="team"><div class="score mod-win">${s1}</div><div><div class="team-name">A</div></div></div><div class="map"><div class="map-name"><span>Ascent<span class="picked">PICK</span></span></div></div><div class="team mod-right"><div class="score">${s2}</div></div></div><div class="vlr-rounds"></div><div class="ovw-scroll-wrap">${table(100,k,zero)}${table(200,k-3,zero)}</div></div>`;
-const page=(games)=>`<div class="match-header"><a class="match-header-event" href="/event/55/x"></a><div class="moment-tz-convert" data-utc-ts="2026-12-09 18:00:00">x</div><div class="match-header-vs"><a class="match-header-link wf-link-hover mod-1" href="/team/7/a"></a><a class="match-header-link mod-2" href="/team/8/b"></a></div><div class="match-header-note"></div></div><div class="vm-stats"><div class="vm-stats-container">${games}</div></div>`;
+const page=(games)=>`<div class="match-header"><a class="match-header-event" href="/event/55/x"></a><div class="moment-tz-convert" data-utc-ts="2026-12-09 18:00:00">x</div><div class="match-header-vs"><a class="match-header-link wf-link-hover mod-1" href="/team/7/a"></a><a class="match-header-link mod-2" href="/team/8/b"></a></div><div class="match-header-vs-note">final</div><div class="match-header-note"></div></div><div class="vm-stats"><div class="vm-stats-container">${games}</div></div>`;
 
 test("results page lists completed match ids once, in order",()=>{
  const h=`<a href="/797972/a-vs-b" class="wf-module-item match-item mod-color">x</a><a href="/797972/a-vs-b" class="wf-module-item match-item">x</a><a href="/797971/c-vs-d" class="match-item">y</a><a href="/news/1/x" class="match-item">z</a><a href="/797970/e-vs-f">no class</a>`;
@@ -42,4 +42,9 @@ test("index slot lookup is logarithmic and exact",async()=>{
  assert.equal(await V.nextIndex(a,"p/"),1);
  for(let i=1;i<=1000;i++)m.add("p/"+i+".json");a.n=0;
  assert.equal(await V.nextIndex(a,"p/"),1001);assert.ok(a.n<30);
+});
+test("a live series (no final note) is not completed even with per-map rows",()=>{
+ const live=page(game("1",13,5)).replace('<div class="match-header-vs-note">final</div>','<div class="match-header-vs-note">live</div>');
+ const x=V.parseMatch(live,9);assert.equal(x.games.length,1);assert.equal(x.match.completed,false);
+ assert.equal(V.parseMatch(page(game("1",13,5)),9).match.completed,true);
 });

@@ -68,6 +68,20 @@ const propKinds=new Set(['new_prop','line_change','price_change','removed_prop',
 // passes its prospective gates). Everything else is summarised as a clearly labelled research digest per platform,
 // at most once per 3-hour Pacific block (stable id, so the ledger suppresses repeats).
 const qualifiedOpportunities=new WeakSet();
+// Transitions of previously delivered qualified suggestions (ledger rows carry their qualification identity):
+// lost eligibility before the game, or the qualified prop's line moved. Only our own delivered suggestions are
+// tracked; nothing third-party.
+function transitions(ledgerRows,current,now){
+ const out=[],byBase=new Map();for(const e of current)if(e.kind==='suggestion'&&isQualifiedSuggestion(e)&&typeof e.base==='string')byBase.set(e.base,e);
+ for(const [rid,r] of Object.entries(ledgerRows??{})){const q=r?.q;if(r.state!=='confirmed'||!q||typeof q.base!=='string'||!(Date.parse(q.startAt)>now))continue;
+  const c=byBase.get(q.base);
+  if(!c)out.push({id:hash(JSON.stringify(['qualification_lost_v1',rid])),kind:'qualification_lost',books:[q.book],observedAt:new Date(now).toISOString(),
+   text:'No longer qualified: '+String(q.label??'').slice(0,80)+' '+q.side+' '+q.line+'. Our model no longer passes its gates for this offer; treat the earlier suggestion as withdrawn.'});
+  else if(c.line!==q.line)out.push({id:hash(JSON.stringify(['qualified_line_change_v1',rid,c.line])),kind:'qualified_line_change',books:[q.book],observedAt:new Date(now).toISOString(),
+   text:'Line moved on a qualified prop: '+String(q.label??'').slice(0,80)+' '+q.line+' → '+c.line+' ('+c.side+').'});
+ }
+ return out;
+}
 function selective(events,{now,env}){
  if(env.PROJECT_DISCORD_SELECTIVE!=='1')return events;
  const keep=[],suppressed=new Map();
@@ -128,6 +142,7 @@ function platformRoute(e){
  if(e.books?.length!==1||!books.has(e.books[0]))return null;
  if(propKinds.has(e.kind))return e.books[0]+'-props';
  if(e.kind==='suggestion'&&isQualifiedSuggestion(e))return e.books[0]+'-suggestions';
+ if(['qualification_lost','qualified_line_change'].includes(e.kind))return e.books[0]+'-suggestions';
  return null;
 }
 const splitEnabled=env=>env.PROJECT_DISCORD_PLATFORM_ROUTING_ENABLED==='1';
@@ -158,7 +173,7 @@ function deliveryBatches(events,env){
  }
  return [...byChannel.values()];
 }
-const priority=e=>e.kind==='research_digest'?2:['new_prop','alternate_tier','reposted_prop'].includes(e.kind)?0:e.kind==='line_change'||e.kind==='suggestion'?1:2;
+const priority=e=>e.kind==='research_digest'?2:['qualification_lost','qualified_line_change'].includes(e.kind)?1:['new_prop','alternate_tier','reposted_prop'].includes(e.kind)?0:e.kind==='line_change'||e.kind==='suggestion'?1:2;
 function batchConfig(raw){
  const x=jsonConfig(raw,1000), defaults={itemsPerMessage:6,messagesPerChannel:8,messagesPerRun:12,newPropLookbackMinutes:240};
  const bounds={itemsPerMessage:[1,6],messagesPerChannel:[1,12],messagesPerRun:[1,36],newPropLookbackMinutes:[25,480]};
@@ -173,7 +188,8 @@ async function dispatch(events,{env,mode,runKey,now,ledger,client=fetch}){
  const split=mode==='deliver'&&splitEnabled(env);
  if(split&&!env.PROJECT_DISCORD_PLATFORM_ROUTES)return {status:'routes_unconfigured',delivered:0};
  if(mode!=='test')events=events.filter(filterConfig(env.PROJECT_DISCORD_FILTERS)).filter(e=>e.kind!=='suggestion'||isQualifiedSuggestion(e));
- if(mode==='deliver'||mode==='preview')events=selective(events,{now:typeof now==='function'?now():now,env});
+ if(mode==='deliver'||mode==='preview'){const t=typeof now==='function'?now():now;let prior={};try{prior=ledger?.read?.().rows??{};}catch{}
+  events=selective([...events,...transitions(prior,events,t)],{now:t,env});}
  if(mode==='deliver')events=events.filter(e=>split?(platformRoute(e)&&(!systemKinds.has(e.kind)||generalEnabled(env))):!['suggestion','collection_status'].includes(e.kind));
  if(mode==='preview'||mode==='deliver'&&env.PROJECT_DISCORD_ALERTS_ENABLED!=='1')return {status:'preview',candidates:events.length,delivered:0};
  if((mode==='test'||mode==='deliver'&&!split)&&!generalEnabled(env))return {status:'general_disabled',delivered:0};
@@ -257,7 +273,7 @@ async function deliverBatch({events,destination:dest},{now,ledger,client}){
  const receipt=await out.json();
  if(!snow(receipt.id)||receipt.channel_id!==dest.channel)throw Error('delivery unconfirmed');
  const proof=createHmac('sha256',dest.url).update(receipt.id).digest('hex');
- for(const e of pending)rows[e.id]={at:now,state:'confirmed',proof};
+ for(const e of pending)rows[e.id]={at:now,state:'confirmed',proof,...(e.kind==='suggestion'&&typeof e.base==='string'?{q:{base:e.base,line:e.line,side:e.side,startAt:e.startAt,book:e.books[0],label:e.label}}:{})};
  ledger.save(claim,rows);
  return pending;
 }
@@ -296,4 +312,4 @@ if(require.main===module)main().catch(error=>{
  console.error(diagnostic?JSON.stringify(diagnostic):JSON.stringify({status:'stopped_without_retrying_unconfirmed_delivery',reason,paidRequests:0}));
  process.exitCode=1;
 });
-module.exports={gitRetry,dispatch,gitLedger,filterConfig,deliveryBatches,batchConfig,configDiagnostic,selective};
+module.exports={gitRetry,dispatch,gitLedger,filterConfig,deliveryBatches,batchConfig,configDiagnostic,selective,transitions};

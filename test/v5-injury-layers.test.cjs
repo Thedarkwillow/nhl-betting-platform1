@@ -23,3 +23,9 @@ test("status miss rates and full-distribution mixture",()=>{
  a.equal(m.questionable.n,2);a.ok(m.out.missRate>0.5);
  a.equal(L.questionableMixture(0.4,0.7,0.5),0.55);a.equal(L.questionableMixture(0.4,null,0.5),null);
 });
+test("redistribution follows the sport's workload unit (NHL ice minutes)",()=>{
+ const h=[];for(let i=0;i<40;i++){const e="g"+i,miss=i%4===0;
+  h.push({market:"sog",playerId:"W",team:"NHL1",eventId:e,startAt:day(i),value:miss?4:2,workload:{unit:"ice_minutes",value:miss?20:15}});
+  if(!miss)h.push({market:"sog",playerId:"C1",team:"NHL1",eventId:e,startAt:day(i),value:3,workload:{unit:"ice_minutes",value:21}});}
+ const r=L.redistribution(T.index(h),{playerId:"W",team:"NHL1",market:"sog",line:2.5,outIds:["C1"],before:day(41)});a.ok(r.workloadDelta>2);a.ok(r.p>0.5);
+});

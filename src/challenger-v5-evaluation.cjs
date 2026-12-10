@@ -47,8 +47,12 @@ function evaluateV5(grades,finals,{generatedAt,holdoutShare=0.4,nba=null,nfl=nul
  // Injury and workload layers from pregame availability only (injuryFor reads timestamped pregame reports).
  const injStats={rowsWithPregameReport:0,teammateOut:0,joint:0,questionable:0,opponentOut:0,selfOut:0};
  const missRates=L.statusMissRates((statusPairs??[]).filter(x=>dt(x.startAt)<dt(fitCut+"T08:00:00Z")));
- if(injuryFor){const ix=TA.index(finals);
-  for(const r of holdout){const info=injuryFor(r.g);if(!info)continue;injStats.rowsWithPregameReport++;
+ if(injuryFor||decisions){const ix=TA.index(finals);injuryFor??=()=>null;
+  for(const r of holdout){
+   // NBA: official pregame report; every sport from Dec 9: our archived pregame decisions (availability IDs).
+   const d0=decisions?.(r.g),ids=d0?.availabilityIds;
+   const info=injuryFor(r.g)??(ids?{selfOut:/^(out|inactive|news_ruled_out)$/i.test(d0.injuryStatus??""),teammatesOut:ids.teammatesOut??[],teammatesQuestionable:ids.teammatesQuestionable??[],opponentOut:ids.opponentOut??[]}:null);
+   if(!info)continue;injStats.rowsWithPregameReport++;injStats.bySport??={};injStats.bySport[r.sport]=(injStats.bySport[r.sport]??0)+1;
    if(info.selfOut){r.selfOut=true;injStats.selfOut++;continue;}
    const at=r.g.startAt,base={playerId:r.g.playerId,team:r.g.team,market:r.g.market,line:r.g.line,before:at};
    let q=null;

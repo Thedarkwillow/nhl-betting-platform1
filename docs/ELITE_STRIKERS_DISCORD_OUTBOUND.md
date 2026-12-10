@@ -1,0 +1,10 @@
+# Elite Strikers outbound connectivity (RP-DISCORD-EXTERNAL-127)
+
+Owner reported bot authorization December 9 Pacific. Separate test-only bot-token sender; no personal-server route changes and no webhook required. No production alerts, data imports or external message reads are enabled by this workflow.
+
+1. Confirm the server owner authorizes outbound research and the bot is installed. Only View Channels and Send Messages are needed for the text tests; Embed Links and Read Message History may be retained for future approved features. No administrator.
+2. In Actions repository secrets create ELITE_STRIKERS_DISCORD_ROUTES with JSON: {"guildId":"SERVER_ID","ownerConfirmed":true,"channels":{"new-props":"CHANNEL_ID","line-changes":"CHANNEL_ID","recommendations":"CHANNEL_ID"}}. Keep the existing bot token and personal-server variable unchanged. Never put real IDs or tokens in public code.
+3. Once merged, open the Elite Strikers Discord outbound connectivity workflow on main. Run probe, then test_routes after all three destinations verify. No writes in probe. Test results must show all_three_test_messages_confirmed and messagesSent:3. A failed or ambiguous POST stops, and the same run cannot be rerun to resend. Check the actual Discord channels before another deliberate manual test.
+4. Production routing remains disabled. Subsequent integration must consume existing qualified-opportunity and transition evidence, verify publication rights for each source, use destination-scoped durable claims/receipts, suppress unqualified individual offers, and preserve the personal routes. Underdog restricted rows are not authorized for external distribution merely by bot installation. No raw offers or unqualified suggestions may be posted. Route qualification and transition work in PR #969 must be reconciled before activation.
+
+Acceptance: hosted tests, merge, actual three-channel metadata and test receipts, then separate verified production routing and duplicate/rights checks. None of the production acceptance is met by this connectivity implementation alone.

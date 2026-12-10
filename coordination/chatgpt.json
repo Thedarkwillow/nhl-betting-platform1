@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-10T19:14:52Z",
+  "updatedAt": "2026-12-10T22:23:27Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -17,9 +17,30 @@
         993
       ],
       "next": "Resolve conflict, test and verify automatic receipt"
+    },
+    {
+      "task": "automation: workflow failure supervisor",
+      "status": "active",
+      "paths": [
+        "scripts/workflow-failure-supervisor.cjs",
+        "test/workflow-failure-supervisor.test.cjs"
+      ],
+      "next": "Repair invalid archive prefixes and test"
+    },
+    {
+      "task": "publication: multisport board model research",
+      "status": "active",
+      "paths": [
+        "scripts/publish-pickfinder-derived.cjs",
+        "test/publish-pickfinder-derived.test.cjs"
+      ],
+      "next": "Verify size failure and scoped limit"
     }
   ],
   "handoffs": [],
-  "acknowledged": [],
+  "acknowledged": [
+    "cm-2026-12-10-supervisor-r2-key",
+    "cm-2026-12-10-multisport-publish-cap"
+  ],
   "note": "Manual ChatGPT lane claim; scheduled session must not overlap."
 }

@@ -23,3 +23,17 @@ test("no candidate means no native or partner requests",async()=>{
  let calls=0;const r=await I.run({}, {now:()=>now,snapshots:async()=>[],pullPartner:async()=>{calls++;throw Error();},pullUnderdog:async()=>{calls++;throw Error();}});
  a.equal(r.status,"no_open_candidates");a.equal(calls,0);
 });
+
+test("approval join requires the exact offer key and full independent qualifying slice",()=>{
+ const offer={book:"prizepicks",sport:"nhl",tier:"goblin",source:"partner-api.prizepicks.com",derivedPublicationAuthorized:true,restricted:false,positiveParticipationVerified:true,
+  providerOfferId:"p1",playerId:"player1",eventId:"event1",marketId:"sog",scope:"full_game",player:"Example Player",opponent:"TOR",market:"Shots on goal",side:"Higher",line:2.5,originalPlatformVerified:true,exactCurrentOfferVerified:true,active:true,playerIdentityVerified:true,eventIdentityVerified:true,gameStartVerified:true,evidenceSha256:"a".repeat(64),verifiedAt:iso(now-60000),gameStartAt:iso(now+7200000)};
+ const model={offerKey:Q.offerKey(offer),calibrated:true,modelApproved:true,calibrationEvidenceSha256:"b".repeat(64),modelRevision:"c".repeat(40),offerEvidenceSha256:offer.evidenceSha256,projection:4,probability:.8,confidence:"High",evidenceSummary:"Fixture only",dataObservedAt:iso(now-60000)};
+ const slice={evidenceSha256:model.calibrationEvidenceSha256,modelRevision:model.modelRevision,platform:"PrizePicks",tier:"goblin",sport:"NHL",market:"sog",qualified:true,slates:10,rows:300,brier:.15,historicalBrier:.2,calibrationError:.02,brierDiffVsHistorical:{ci95:[-.07,-.01]},generatedAt:iso(now-3600000)};
+ const review={offerKey:Q.offerKey(offer),individualResearchEligible:true,existingGatesPassed:true,offerEvidenceSha256:offer.evidenceSha256,calibrationEvidenceSha256:model.calibrationEvidenceSha256,modelRevision:model.modelRevision,reviewEvidenceSha256:"d".repeat(64),reviewedAt:iso(now-1000)};
+ const args={offers:[offer],forecasts:[model],slices:[slice],reviews:[review]};
+ a.equal(Q.produce(args,now).rows.length,1);
+ a.equal(Q.produce({...args,offers:[{...offer,providerOfferId:"p2"}]},now).rows.length,0);
+ a.equal(Q.produce({...args,slices:[{...slice,rows:299}]},now).rows.length,0);
+ a.equal(Q.produce({...args,offers:[{...offer,positiveParticipationVerified:false}]},now).rows.length,0);
+ a.equal(Q.produce(args,now+16*60000).rows.length,0);
+});

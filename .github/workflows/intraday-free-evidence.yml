@@ -6,8 +6,8 @@ on:
     branches: [main]
     paths: ['.github/workflows/intraday-free-evidence.yml']
   schedule:
-    - cron: '50 0-11,13-23 * * *'
-    - cron: '50 12 * * *'
+    - cron: '50 0-10,12-23 * * *'
+    - cron: '50 11 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
         with: {node-version: 22}
       - run: node --test test/intraday-free-evidence.test.cjs
       - name: Fresh zero-credit Odds API balance
-        if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '50 12 * * *'))
+        if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '50 11 * * *'))
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: node scripts/intraday-provider-balance.cjs

@@ -6,6 +6,7 @@ const {GATES}=require("./model-qualification.cjs");
 const digest=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const rev=x=>typeof x==="string"&&/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(x);
 const dt=Date.parse;
+const offerKey=o=>JSON.stringify([o.book,o.sport,o.providerOfferId,o.eventId,o.playerId,o.marketId,o.scope,o.tier,o.line,o.side,o.gameStartAt]);
 function qualify(q,o,m){
  return q?.qualified===true&&q.modelRevision===m.modelRevision&&rev(q.modelRevision)&&
   q.platform==="PrizePicks"&&q.tier==="goblin"&&String(q.sport).toLowerCase()===o.sport&&q.market===o.marketId&&
@@ -24,18 +25,23 @@ function produce({offers=[],forecasts=[],slices=[],reviews=[]}={},now){
  for(const o of offers){
   if(o?.book!=="prizepicks"||o.tier!=="goblin"||o.source!=="partner-api.prizepicks.com"||
    o.derivedPublicationAuthorized!==true||o.restricted===true||o.positiveParticipationVerified!==true||!digest(o.evidenceSha256))continue;
-  const m=unique(forecasts,f=>f?.offerEvidenceSha256===o.evidenceSha256);
+  const m=unique(forecasts,f=>f?.offerEvidenceSha256===o.evidenceSha256&&f.offerKey===offerKey(o));
   if(!m||!digest(m.calibrationEvidenceSha256)||!rev(m.modelRevision))continue;
   const q=unique(slices,s=>s?.evidenceSha256===m.calibrationEvidenceSha256&&qualify(s,o,m));
   if(!q||!Number.isFinite(dt(q.generatedAt))||dt(q.generatedAt)>now)continue;
-  const a=unique(reviews,v=>v?.offerEvidenceSha256===o.evidenceSha256&&v.calibrationEvidenceSha256===m.calibrationEvidenceSha256&&v.modelRevision===m.modelRevision);
+  const a=unique(reviews,v=>v?.offerEvidenceSha256===o.evidenceSha256&&v.offerKey===offerKey(o)&&v.calibrationEvidenceSha256===m.calibrationEvidenceSha256&&v.modelRevision===m.modelRevision);
   if(!a||a.existingGatesPassed!==true||a.individualResearchEligible!==true||!digest(a.reviewEvidenceSha256))continue;
   out.rows.push({offer:o,model:m,qualification:a});
  }
  // Reuse the sender's complete freshness, provenance, label, and conflict checks; no gate bypass.
  const approved=buildSuggestions(out,now);
- const keys=new Set(approved.map(x=>JSON.stringify([x.offerEvidence,x.modelRevision,x.calibrationEvidence])));
- out.rows=out.rows.filter(x=>keys.has(JSON.stringify([x.offer.evidenceSha256,x.model.modelRevision,x.model.calibrationEvidenceSha256])));
+ const keys=new Set(approved.map(x=>JSON.stringify([x.base,x.line,x.side,x.offerEvidence,x.modelRevision,x.calibrationEvidence])));
+ const kept=new Map();
+ for(const x of out.rows){
+  const o=x.offer,m=x.model,k=JSON.stringify([JSON.stringify([o.book,o.sport,o.eventId,o.playerId,o.marketId,o.scope,o.tier]),o.line,o.side,o.evidenceSha256,m.modelRevision,m.calibrationEvidenceSha256]);
+  if(keys.has(k)&&!kept.has(k))kept.set(k,x);
+ }
+ out.rows=[...kept.values()];
  return out;
 }
-module.exports={produce,qualify};
+module.exports={produce,qualify,offerKey};

@@ -21,3 +21,8 @@ test("research digest renders with its own label",()=>{
  const m=message([{id:"d",kind:"research_digest",books:["prizepicks"],text:"Research update — not a recommendation.",observedAt:"2026-12-10T14:00:00Z"}]);
  a.match(m.content,/Research update \(not a recommendation\)/);
 });
+test("research digest is in a delivered priority band",async()=>{
+ const src=require("node:fs").readFileSync("scripts/send-project-discord-alerts.cjs","utf8");
+ const bands=/for\(const rank of \[([0-9,]+)\]\)/.exec(src)[1].split(",").map(Number);
+ const m=/const priority=e=>e.kind==='research_digest'\?(\d)/.exec(src);a.ok(m&&bands.includes(Number(m[1])));
+});

@@ -1,9 +1,10 @@
-name: Elite Strikers Discord (bot delivery; inactive until confirmed)
-# Dispatch-only. verify: read channel metadata for the three allowlisted channels (no message reads).
-# test: one clearly labelled test message per channel. deliver: only when ELITE_STRIKERS_ENABLED=1.
+name: Elite Strikers Discord production alerts
+# Owner-authorized production; only the verified route secret; explicit variable 0 stops delivery.
 on:
   pull_request:
-    paths: ['scripts/discord-bot-destinations.cjs','test/discord-bot-destinations.test.cjs','.github/workflows/discord-bot-destinations.yml']
+    paths: ['scripts/discord-bot-destinations.cjs','scripts/elite-strikers-discord-outbound.cjs','scripts/project-discord-suggestions.cjs','test/discord-bot-destinations.test.cjs','test/elite-strikers-discord-outbound.test.cjs','.github/workflows/discord-bot-destinations.yml']
+  schedule:
+    - cron: '12,27,42,57 * * * *'
   workflow_dispatch:
     inputs:
       mode: {description: 'verify, test or deliver', required: true, default: 'verify', type: choice, options: [verify, test, deliver]}
@@ -17,24 +18,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: node --test test/discord-bot-destinations.test.cjs
       - name: Protected capture windows
         id: window
         run: |
           m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
-          if { [ "$m" -ge 350 ] && [ "$m" -lt 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -lt 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+          if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
+        with:
+          node-version: '22'
+      - run: node --test test/discord-bot-destinations.test.cjs test/elite-strikers-discord-outbound.test.cjs
+        if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
       - name: Bot destinations
-        if: github.event_name == 'workflow_dispatch' && steps.window.outputs.skip != '1'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && steps.window.outputs.skip != '1'
         env:
-          ES_MODE: ${{ inputs.mode }}
+          ES_MODE: ${{ github.event_name == 'schedule' && 'deliver' || inputs.mode }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-          ELITE_STRIKERS_DISCORD: ${{ secrets.ELITE_STRIKERS_DISCORD }}
+          ELITE_STRIKERS_DISCORD_ROUTES: ${{ secrets.ELITE_STRIKERS_DISCORD_ROUTES }}
+          PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}
           ELITE_STRIKERS_ENABLED: ${{ vars.ELITE_STRIKERS_ENABLED }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}

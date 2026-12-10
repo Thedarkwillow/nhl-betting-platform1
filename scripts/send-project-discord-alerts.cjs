@@ -158,7 +158,7 @@ function deliveryBatches(events,env){
  }
  return [...byChannel.values()];
 }
-const priority=e=>e.kind==='research_digest'?3:['new_prop','alternate_tier','reposted_prop'].includes(e.kind)?0:e.kind==='line_change'||e.kind==='suggestion'?1:2;
+const priority=e=>e.kind==='research_digest'?2:['new_prop','alternate_tier','reposted_prop'].includes(e.kind)?0:e.kind==='line_change'||e.kind==='suggestion'?1:2;
 function batchConfig(raw){
  const x=jsonConfig(raw,1000), defaults={itemsPerMessage:6,messagesPerChannel:8,messagesPerRun:12,newPropLookbackMinutes:240};
  const bounds={itemsPerMessage:[1,6],messagesPerChannel:[1,12],messagesPerRun:[1,36],newPropLookbackMinutes:[25,480]};

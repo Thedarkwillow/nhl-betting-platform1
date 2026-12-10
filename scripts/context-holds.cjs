@@ -41,8 +41,27 @@ function parseGoalies(payload,observedAt){
    if(!name)continue;rows.push({team:String(c.team?.abbreviation??"").toUpperCase(),name,status:raw==="confirmed"?"confirmed":["probable","expected","projected","likely"].includes(raw)?"expected":"unknown",startAt:e.date});}}
  return rows;
 }
+// Official NBA injury report: newest available quarter-hour PDF, converted with pdftotext -layout.
+async function officialNba(client,t){
+ const N=require("../src/nba-official-injury-report.cjs"),{execFileSync}=require("node:child_process"),fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+ for(const url of N.candidates(t,8)){
+  const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(20000)});
+  if(r.status===404||r.status===403)continue;if(!r.ok)throw Error("http");
+  const b=Buffer.from(await r.arrayBuffer());if(b.length>8e6||b.subarray(0,4).toString()!=="%PDF")throw Error("official_pdf_contract");
+  const f=path.join(os.tmpdir(),"nba-injury.pdf");fs.writeFileSync(f,b);
+  const text=execFileSync("pdftotext",["-layout",f,"-"],{encoding:"utf8",timeout:30000,maxBuffer:16e6});
+  return {url,sha256:sha(b),...N.parse(text)};
+ }
+ return null;
+}
 async function snapshot(a,{client=fetch,now=()=>Date.now(),label}){
  const t=now(),{date}=dayClock(t),out={};
+ try{const o=await officialNba(client,t);
+  if(!o)out.NBAOfficial={status:"no_report_found"};
+  else{const observedAt=new Date(now()).toISOString(),reportName=o.url.split("/").pop();
+   await immutable(a,PREFIX+"/"+date+"/"+label+"/injuries-NBA-official.json",Buffer.from(JSON.stringify({kind:"restricted_official_nba_injury_snapshot_v1",date,label,observedAt,report:reportName,sha256:o.sha256,source:"Official NBA injury report",rows:o.rows,notSubmitted:o.notSubmitted})+"\n"));
+   out.NBAOfficial={status:"archived",report:reportName,rows:o.rows.length,notSubmitted:o.notSubmitted.length};}
+ }catch(e){out.NBAOfficial={status:/^(official_pdf_contract|immutable_)/.test(e.message)?e.message:"unavailable"};}
  try{const rows=[];for(const d of [etDate(t),etDate(t+86400000)]){
    const r=await client("https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates="+d.replace(/-/g,""),{headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
    if(!r.ok)throw Error("http");rows.push(...parseGoalies(await r.json(),new Date(now()).toISOString()));}
@@ -79,6 +98,7 @@ function goalieCheck(row,name,snap,teamAliases,oppAliases){
 }
 async function latestSnapshots(a,date,before){
  const by={};
+ for(const label of LABELS()){const b=await a.read(PREFIX+"/"+date+"/"+label+"/injuries-NBA-official.json",{missingOk:true});if(b){const d=JSON.parse(b);if(dt(d.observedAt)<=before&&(!by.NBAOfficial||dt(d.observedAt)>dt(by.NBAOfficial.observedAt)))by.NBAOfficial=d;}}
  for(const label of LABELS())for(const sport of Object.keys(SPORTS)){
   const b=await a.read(PREFIX+"/"+date+"/"+label+"/injuries-"+sport+".json",{missingOk:true});if(!b)continue;
   const d=JSON.parse(b);if(dt(d.observedAt)<=before&&(!by[sport]||dt(d.observedAt)>dt(by[sport].observedAt)))by[sport]=d;
@@ -92,6 +112,18 @@ function statusOf(snap,name,team,teamAliases){
  if(hits.length>1)return {status:"ambiguous",known:false};
  const h=hits[0];if(h.team&&teamAliases.length&&!teamAliases.includes(norm(h.team)))return {status:"team_mismatch",known:false};
  return {status:h.status,known:true,observedAt:snap.observedAt};
+}
+// NBA: the official league report wins when it lists the player; a team not yet submitted means "unknown",
+// never "healthy". Otherwise fall back to ESPN.
+function statusFor(snaps,sport,name,team,aliases){
+ const o=sport==="NBA"?snaps.NBAOfficial:null;
+ if(o){const hits=o.rows.filter(r=>norm(r.name)===norm(name)&&r.team===team);
+  if(hits.length===1)return {status:hits[0].status,known:true,observedAt:o.observedAt,source:"official"};
+  if(hits.length>1)return {status:"ambiguous",known:false};
+  if(o.notSubmitted.includes(team))return {status:"official_not_yet_submitted",known:false,observedAt:o.observedAt};
+  const espn=statusOf(snaps[sport],name,team,aliases);
+  return espn.status==="not_listed"?{status:"not_listed",known:true,observedAt:o.observedAt,source:"official"}:espn;}
+ return statusOf(snaps[sport],name,team,aliases);
 }
 function weakMarkets(graded,before){
  const m=new Map();
@@ -130,7 +162,7 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label}){
   const ev=cache.get(ck).find(e=>String(e.eventId)===String(r.eventId)),p=ev?.roster?.find(x=>String(x.playerId)===String(r.playerId));
   const team=ev?.teams?.find(x=>x.code===r.team),aliases=team?[team.code,...(team.aliases??[])].map(norm):[];
   const opp=ev?.teams?.find(x=>x.code===r.opponent),oppAliases=opp?[opp.code,...(opp.aliases??[])].map(norm):[];
-  const injury=p?statusOf(snaps[r.sport],p.name,r.team,aliases):{status:"identity_name_unavailable",known:false};
+  const injury=p?statusFor(snaps,r.sport,p.name,r.team,aliases):{status:"identity_name_unavailable",known:false};
   const a1=assess(r,{injury,priorAppearances:r.priorAppearances,weak:weak.has(r.sport+"|"+r.market),goalie:p?goalieCheck(r,p.name,gsnap,aliases,oppAliases):{check:null,status:"identity_name_unavailable"}});
   if(a1.hold)counts.held++;if(a1.reasons.includes("availability_risk"))counts.availabilityRisk++;if(a1.reasons.includes("availability_unknown"))counts.availabilityUnknown++;
   if(a1.reasons.includes("thin_history"))counts.thinHistory++;if(a1.reasons.includes("weak_market"))counts.weakMarket++;if(a1.reasons.includes("goalie_not_reported_starter"))counts.goalieNotStarter++;if(/confirmed$/.test(a1.goalieStatus??""))counts.goalieConfirmed++;
@@ -162,5 +194,5 @@ async function main(){
  }
  console.log(JSON.stringify({snapshot:snap,decision}));
 }
-module.exports={parseGoalies,goalieCheck,frozenRows,parseInjuries,statusOf,assess,weakMarkets,decide,snapshot,readHolds,latestSnapshots,RISK,protectedWindow};
+module.exports={statusFor,parseGoalies,goalieCheck,frozenRows,parseInjuries,statusOf,assess,weakMarkets,decide,snapshot,readHolds,latestSnapshots,RISK,protectedWindow};
 if(require.main===module)main().catch(e=>{console.error(JSON.stringify({status:"context_holds_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});

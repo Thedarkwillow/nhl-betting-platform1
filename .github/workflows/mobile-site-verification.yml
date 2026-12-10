@@ -32,7 +32,10 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           SHOT_DIR: ${{ runner.temp }}/mobile-shots
-        run: node scripts/mobile-site-verification.cjs | tee "$RUNNER_TEMP/mobile-verification.json"
+        # pipefail: a real verification failure (ok:false) must fail the job, not be hidden by tee.
+        run: |
+          set -o pipefail
+          node scripts/mobile-site-verification.cjs | tee "$RUNNER_TEMP/mobile-verification.json"
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name != 'pull_request'
         with:

@@ -55,6 +55,12 @@ function shape(html,origin,{deep=false,base=origin}={}){
  const cls=new Map();for(const m of html.matchAll(/class=["']([^"']+)["']/gi))for(const c of m[1].split(/\s+/))if(/stat|game|map|player|team|score|table|mod-/i.test(c))cls.set(c,(cls.get(c)||0)+1);
  out.classCounts=[...cls].sort((a,b)=>b[1]-a[1]).slice(0,40);
  out.tablesAnyCase=(html.match(/<table\b/gi)||[]).length;
+ // Masked markup skeleton around the first statistics block (deep pages only): tags and classes kept, every text run
+ // replaced by N (number-like) or T (other text), attributes other than class dropped. No names or values survive.
+ if(deep){const i=html.search(/class=["'][^"']*(ovw-table|vm-stats-game|wf-table-inset)/i);
+  if(i>=0){const start=html.lastIndexOf("<",i),chunk=html.slice(start,start+60000);
+   out.skeleton=chunk.replace(/<script[\s\S]*?<\/script>/gi,"").replace(/<(\/?)([a-z0-9]+)([^>]*)>/gi,(m,sl,tag,attrs)=>{const c=/class=["']([^"']*)["']/i.exec(attrs);return "<"+sl+tag.toLowerCase()+(c?" ."+c[1].trim().split(/\s+/).join("."):"")+">";})
+    .replace(/>([^<]+)</g,(m,t)=>{const x=t.trim();return ">"+(x?(/^[-+]?[\d.,%:\/ ]+$/.test(x)?"N":"T"):"")+"<";}).replace(/\s+/g," ").slice(0,12000);}}
  const host=new URL(origin).host,links=new Map();
  for(const m of html.matchAll(/href=["']([^"'#?]+)["']/gi)){
   let u;try{u=new URL(m[1],base);}catch{continue;}

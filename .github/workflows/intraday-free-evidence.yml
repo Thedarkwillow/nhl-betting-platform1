@@ -1,0 +1,39 @@
+name: Intraday free evidence and account balance
+on:
+  pull_request:
+    paths: ['scripts/intraday-provider-balance.cjs','scripts/collect-intraday-offer-evidence.cjs','src/individual-approval-artifact.cjs','test/intraday-free-evidence.test.cjs','.github/workflows/intraday-free-evidence.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/intraday-free-evidence.yml']
+  schedule:
+    - cron: '50 0-10,12-23 * * *'
+    - cron: '50 11 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: intraday-free-evidence-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node --test test/intraday-free-evidence.test.cjs
+      - name: Fresh zero-credit Odds API balance
+        if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '50 11 * * *'))
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: node scripts/intraday-provider-balance.cjs
+      - name: Targeted source-local evidence; no metered calls
+        if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/collect-intraday-offer-evidence.cjs

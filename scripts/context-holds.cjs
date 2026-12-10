@@ -142,19 +142,22 @@ function assess(row,{injury,priorAppearances,weak,goalie={check:null,status:null
  if(checks.goalie===false)reasons.push("goalie_not_reported_starter");else if(row.sport==="NHL"&&checks.goalie===null)reasons.push("goalie_unconfirmed");
  return {score:Math.round(score*100)/100,hold:checks.availability===false||!checks.market||!checks.history||checks.goalie===false,reasons,goalieStatus:goalie.status};
 }
-async function frozenRows(a,today,{days=7}={}){
+async function frozenRows(a,today,{days=7,diag={}}={}){
  const {verifyRead}=require("./morning-paper-research.cjs"),rows=[];
  // Earlier days matter for NFL: Sunday games are frozen from mid-week boards.
  for(let i=0;i<days;i++){const date=dayClock(dt(today+"T20:00:00Z")-i*86400000).date;
  for(const slot of ["06","09"])for(const sport of Object.keys(SPORTS))for(const lane of LANES){
   const base=[FREEZES,date,slot,sport,lane].join("/"),rb=await a.read(base+"/receipt.json",{missingOk:true});if(!rb)continue;
-  const r=JSON.parse(rb),fb=await a.read(base+"/frames/"+r.digest+".json",{missingOk:true});if(!fb||sha(fb)!==r.digest)continue;
-  const f=JSON.parse(fb);if(!verifyRead(f,r)||f.tierMode==="alternate")continue;rows.push(...f.rows.filter(x=>x.tier==="standard"));
+  const k=date+"|"+sport,d=diag[k]??={receipts:0,unverified:0,rows:0};d.receipts++;
+  const r=JSON.parse(rb),fb=await a.read(base+"/frames/"+r.digest+".json",{missingOk:true});if(!fb||sha(fb)!==r.digest){d.unverified++;continue;}
+  const f=JSON.parse(fb);if(f.tierMode==="alternate")continue;
+  if(!verifyRead(f,r)){d.unverified++;continue;}
+  const std=f.rows.filter(x=>x.tier==="standard");d.rows+=std.length;rows.push(...std);
  }}
  return rows;
 }
 async function decide(a,{now=()=>Date.now(),identities,graded=[],label}){
- const t=now(),{date}=dayClock(t),rows=(await frozenRows(a,date)).filter(r=>dt(r.startAt)>t+30*60000);
+ const t=now(),{date}=dayClock(t),diag={},rows=(await frozenRows(a,date,{diag})).filter(r=>dt(r.startAt)>t+30*60000);
  if(!rows.length)return {status:"no_open_frozen_rows",date};
  const snaps=await latestSnapshots(a,date,t),gsnap=await latestGoalies(a,date,t),{weak,markets}=weakMarkets(graded,t),cache=new Map(),decisions=[],counts={rows:rows.length,goalieNotStarter:0,goalieConfirmed:0,held:0,availabilityRisk:0,availabilityUnknown:0,thinHistory:0,weakMarket:0};
  for(const r of rows){
@@ -174,7 +177,7 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label}){
  // Append-only index so readers can find decision docs without a list API.
  for(let i=0;i<200;i++){if(await a.putIfAbsent(HOLDS+"/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({key:HOLDS+"/"+date+"/"+label+"-"+sha(doc).slice(0,16)+".json",digest:sha(doc),decidedAt:new Date(t).toISOString()})+"\n")))break;}
  const byFreezeDate={};for(const r of rows){const k=r.sport+"|"+String(r.asOf).slice(0,10);byFreezeDate[k]=(byFreezeDate[k]??0)+1;}
- return {status:"holds_frozen",date,label,...counts,weakMarkets:weak.size,byFreezeDate};
+ return {status:"holds_frozen",date,label,...counts,weakMarkets:weak.size,byFreezeDate,frozenByDate:diag};
 }
 async function readHolds(a,date){
  const out=[];for(let i=0;i<200;i++){const b=await a.read(HOLDS+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b);const d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push(JSON.parse(d));}

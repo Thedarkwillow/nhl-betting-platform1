@@ -46,3 +46,10 @@ test("esports matchup and player labels alone are not independent binding eviden
  const x=bindingReadiness({...doc,rows:[{...row,native:{...row.native,player:"Test Player",eventLabel:"Team A vs Team B"}}]},h,[],"2026-11-30T17:40:00Z");
  a.equal(x.matchupLabelPresent,1);a.equal(x.playerLabelPresent,1);a.equal(x.exactOfferScope,1);a.equal(x.exactOriginalBindingKey,0);a.equal(x.bindingReviewedByClock,0);a.equal(x.labelOnlyNotIdentity,true);
 });
+test("Underdog alternates enter under their own tier with original multipliers; unpriced lines stay out",()=>{
+ const alt={...row,native:{...row.native,sides:[{id:"higher-id",side:"higher",payoutMultiplier:1.07},{id:"lower-id",side:"lower",payoutMultiplier:0.87}]}};
+ const x=bindNative({...doc,rows:[alt]},h,[binding],now);a.equal(x.rows.length,1);a.equal(x.rows[0].tier,"Underdog alternate");
+ a.deepEqual(x.rows[0].payoutMultipliers,{higher:1.07,lower:0.87});a.equal(bindNative(doc,h,[binding],now).rows[0].tier,"Standard");
+ const unpriced={...row,native:{...row.native,sides:[{id:"higher-id",side:"higher"},{id:"lower-id",side:"lower"}]}};
+ a.equal(bindNative({...doc,rows:[unpriced]},h,[binding],now).rows.length,0);
+});

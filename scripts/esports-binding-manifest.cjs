@@ -17,7 +17,17 @@ const ORIGIN="https://www.breakingpoint.gg",OD="https://api.opendota.com/api",UA
 const scopeOf=(sport,r)=>r.scope??require("../src/underdog-original-market-scope.cjs").originalScope(sport,r.native?.sourceMarket,r.native?.displayMarket);
 const offerOf=(r,observedAt,sport)=>{r={...r,scope:scopeOf(sport,r)};return {offerId:r.offerId??null,providerEventId:r.providerEventId??null,providerPlayerId:r.providerPlayerId??null,market:r.scope?.market??null,
  maps:r.scope?.maps??null,period:r.scope?.period??null,formula:r.scope?.formula??null,threshold:r.native?.threshold??null,startAt:r.native?.startAt??null,observedAt,
- playerLabel:r.native?.player??null,matchup:r.native?.matchup??null};};
+ playerLabel:r.native?.player??null,matchup:r.native?.matchup??null,...underdogTier(r.native)};};
+// Underdog line variant from the native selections: both sides at payout multiplier 1 on a balanced line is Standard;
+// any other priced two-sided line is an Underdog alternate; one-sided or unpriced lines are labelled as such. The
+// multipliers are kept so research and grading score each variant separately and never pool it with Standard.
+function underdogTier(n){
+ const sides=Array.isArray(n?.sides)?n.sides:[],m={};
+ for(const x of sides)if(["higher","lower"].includes(x?.side)&&typeof x.payoutMultiplier==="number"&&Number.isFinite(x.payoutMultiplier)&&x.payoutMultiplier>0)m[x.side]=x.payoutMultiplier;
+ const priced=Object.keys(m).length,tier=!sides.length||priced!==sides.length?"Underdog unpriced":priced===1?"Underdog one-sided":
+  n?.lineType==="balanced"&&m.higher===1&&m.lower===1?"Standard":"Underdog alternate";
+ return {tier,variant:{lineType:typeof n?.lineType==="string"?n.lineType:null,multipliers:m}};
+}
 // CS2: pure binder returning records and counts.
 function bindCs2(offers,upcoming,rosters){
  const c={offers:offers.length,noScope:0,noMatchupLabel:0,noEvent:0,ambiguousEvent:0,noRoster:0,playerNotOnRoster:0,ambiguousPlayer:0,bound:0},out=[];
@@ -97,4 +107,4 @@ async function run(a,{date,client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms
 }
 if(require.main===module)(async()=>{const date=process.argv[2]||new Date(Date.now()-8*3600000).toISOString().slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error("invalid_date");
  console.log(JSON.stringify(await run(archiveFrom(process.env),{date})));})().catch(e=>{console.error(JSON.stringify({status:"binding_manifest_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={bindCs2,bindDota,offerOf,scopeOf,run};
+module.exports={bindCs2,bindDota,offerOf,scopeOf,underdogTier,run};

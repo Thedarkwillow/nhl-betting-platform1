@@ -54,10 +54,13 @@ function bindNative(doc,archiveDigest,bindings,clock){
  const label=n=>[n?.sourceMarket,n?.displayMarket].map(x=>String(x??"").replace(/[^\p{L}\p{N} +_.:/()-]/gu,"").slice(0,60)).join(" | ");
  for(const r of doc.rows){
   const n=r.native,scope=n&&originalScope(doc.sport,n.sourceMarket,n.displayMarket);
-  if(!scope?.offerScopeOnly||variantStatus(n)!=="neutral_two_sided"||
+  // Underdog alternates (priced multipliers, or one priced side) enter research under their own tier with the original
+  // multipliers; only unpriced lines are rejected. Standard stays the balanced line with both multipliers at 1.
+  const tv=n&&require("./esports-binding-manifest.cjs").underdogTier(n);
+  if(!scope?.offerScopeOnly||!tv||tv.tier==="Underdog unpriced"||
    !Number.isFinite(n.threshold)||!(dt(n.updatedAt)<=dt(doc.at)+2000)||
    (n.expiresAt!==null&&!(dt(n.expiresAt)>dt(clock)+120000))){reject("unsupported_or_unverified_scope");
-   const why=!scope?.offerScopeOnly?"scope_not_mapped":variantStatus(n)!=="neutral_two_sided"?"variant_not_neutral":!Number.isFinite(n.threshold)?"no_threshold":!(dt(n.updatedAt)<=dt(doc.at)+2000)?"updated_after_capture":"expiring";
+   const why=!scope?.offerScopeOnly?"scope_not_mapped":!tv||tv.tier==="Underdog unpriced"?"variant_unpriced":!Number.isFinite(n.threshold)?"no_threshold":!(dt(n.updatedAt)<=dt(doc.at)+2000)?"updated_after_capture":"expiring";
    reject("scope_detail_"+why);
    if(why==="scope_not_mapped"&&Object.keys(scopeLabels).length<40){const k=label(n);scopeLabels[k]=(scopeLabels[k]??0)+1;}
    continue;}
@@ -72,8 +75,8 @@ function bindNative(doc,archiveDigest,bindings,clock){
   if(matches.length!==1){reject("missing_or_ambiguous_independent_binding");continue;}
   const b=matches[0],market=scope.market==="headshots"?"headshotKills":scope.market;
   const o={platform:"Underdog",title:doc.sport,offerId:r.offerId,playerId:b.playerId,teamId:b.teamId,opponentId:b.opponentId,
-   seriesId:b.seriesId,market,maps:scope.maps,line:n.threshold,tier:"Standard",ruleset:b.ruleset,ruleVersion:b.ruleVersion,
-   sourceId:r.offerId,sourceUrl:doc.source,capturedAt:doc.at,seriesStartAt:n.startAt,sides:["Higher","Lower"],
+   seriesId:b.seriesId,market,maps:scope.maps,line:n.threshold,tier:tv.tier,payoutMultipliers:tv.variant.multipliers,lineType:tv.variant.lineType,ruleset:b.ruleset,ruleVersion:b.ruleVersion,
+   sourceId:r.offerId,sourceUrl:doc.source,capturedAt:doc.at,seriesStartAt:n.startAt,sides:n.sides.map(x=>x.side==="higher"?"Higher":"Lower"),
    identityVerified:true,scopeVerified:true,originalPlatformOfferVerified:true,authorizedExportVerified:false,
    nativeOriginalVerified:true,independentBindingDigest:b.bindingDigest,originalSideIds:n.sides.map(x=>x.id)};
   if(!model.validOffer(o)){reject("canonical_contract_invalid");continue;}out.push(o);

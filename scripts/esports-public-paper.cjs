@@ -65,7 +65,7 @@ function offerRows(packets){
 }
 const scopeKey=(title,platform)=>title+"/"+platform;
 function counts(){return Object.fromEntries(titles.flatMap(title=>platforms.map(platform=>[scopeKey(title,platform),
- {title,platform,eligibleOffers:0,frozen:0,staleOrLate:0,insufficientHistory:0,unsupportedTier:0,duplicates:0}])));}
+ {title,platform,eligibleOffers:0,frozen:0,staleOrLate:0,insufficientHistory:0,unsupportedTier:0,directionNotOffered:0,duplicates:0,frozenByTier:{}}])));}
 const parityContext=require("../src/esports-parity-context.cjs");
 function plan(offers,maps,previous,clock,revision){
  const scopes=counts(),rows=[],seen=new Set(previous.map(r=>r.key));
@@ -74,8 +74,9 @@ function plan(offers,maps,previous,clock,revision){
   s.eligibleOffers++;
   if(dt(x.knownAt)>dt(clock)||dt(o.capturedAt)>dt(clock)||dt(clock)-dt(o.capturedAt)>900000||
      dt(clock)+900000>dt(o.seriesStartAt)){s.staleOrLate++;continue;}
-  // Balanced standard research first. Alternate payout and rules stay separate.
-  if(o.tier!=="Standard"||o.sides.length!==2){s.unsupportedTier++;continue;}
+  // Every verified tier enters research (Standard, Goblin, Demon, Underdog alternates); the tier stays on the row so
+  // grading never pools alternates with Standard. A frozen direction must be a side the original offer listed.
+  if(o.tier==="Unknown"){s.unsupportedTier++;continue;}
   const key=identity(o);
   if(seen.has(key)){s.duplicates++;continue;}
   const prior=maps.filter(m=>dt(m.knownAt)<=dt(o.capturedAt));
@@ -83,7 +84,8 @@ function plan(offers,maps,previous,clock,revision){
   if(p.status!=="research_only"){s.insufficientHistory++;continue;}
   const direction=p.baseline.higher>p.baseline.lower?"Higher":p.baseline.lower>p.baseline.higher?"Lower":null;
   if(!direction){s.insufficientHistory++;continue;}
-  seen.add(key);s.frozen++;
+  if(!o.sides.includes(direction)){s.directionNotOffered++;continue;}
+  seen.add(key);s.frozen++;s.frozenByTier[o.tier]=(s.frozenByTier[o.tier]??0)+1;
   const context=parityContext.candidate(o,p,x.sourceResponseSha256,x.digest);
   rows.push({key,offer:o,forecast:p,frozenDirection:direction,offerDigest:x.digest,offerKnownAt:x.knownAt,...(context?{parityContextShadow:context}:{}),
     mapDigests:[...new Set(prior.filter(m=>m.row.title===o.title&&m.row.playerId===o.playerId&&p.priorSeriesIds.includes(m.row.seriesId)).map(m=>m.digest))].sort()});
@@ -131,15 +133,18 @@ function gradeFrame(f,receipt,maps,clock){
   if(actualStarts.some(x=>dt(x.startAt)<dt(receipt.readbackAt)+900000))return {key:r.key,title:o.title,platform:o.platform,outcome:"invalid_chronology"};
   const g=model.grade(o,eligible),outcome=g.status==="statistical_result_only"?
    (g.outcome==="Push"?"push":g.outcome===r.frozenDirection?"correct":"incorrect"):"pending";
-  return {key:r.key,title:o.title,platform:o.platform,outcome};
+  return {key:r.key,title:o.title,platform:o.platform,tier:o.tier,outcome};
  });
 }
 function summarize(rows){
  const scopes=Object.values(counts()).map(({title,platform})=>{
   const a=rows.filter(r=>r.title===title&&r.platform===platform),states={correct:0,incorrect:0,push:0,pending:0,invalid_chronology:0};
   for(const r of a)states[r.outcome]++;
-  const decided=states.correct+states.incorrect;
-  return {title,platform,registered:a.length,...states,hitRate:decided?states.correct/decided:null,
+  // Hit rate per tier; the scope-level rate is Standard only, so alternates are never pooled with Standard.
+  const byTier={};for(const r of a){const t=byTier[r.tier??"Standard"]??={registered:0,correct:0,incorrect:0,push:0,pending:0,invalid_chronology:0};t.registered++;t[r.outcome]++;}
+  for(const t of Object.values(byTier)){const d=t.correct+t.incorrect;t.hitRate=d?t.correct/d:null;}
+  const std=byTier.Standard;
+  return {title,platform,registered:a.length,...states,hitRate:std?.hitRate??null,byTier,
    status:a.length?"verified_freeze_rows":"no_verified_freeze_rows",platformSettlementVerified:false};
  });
  return scopes;

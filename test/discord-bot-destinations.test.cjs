@@ -51,3 +51,12 @@ test("unconfirmed claims do not resend; receipt content and author validated",as
  const client=async()=>{posts++;return {status:200,json:async()=>({id:"711111111111111111",channel_id:c.channels.newProps,author:{id:"811111111111111111"},content:"Research"})};};
  a.equal((await D.deliver(arch,env,c,[item],client,opts)).failed,1);a.equal((await D.deliver(arch,env,c,[item],client,opts)).unconfirmedClaims,1);a.equal(posts,1);
 });
+
+test("Goblin daily aggregate is deduped by Pacific day and never becomes a recommendation",()=>{
+ const g={kind:"public_tier_challenger_research_v1",researchOnly:true,modelApproved:false,promotionEligible:false,generatedAt:at,tiers:{goblin:{rows:307,slates:2,alwaysHigher:{hits:187},player:"restricted fixture"}}};
+ const q={kind:"public_model_qualification_v1",generatedAt:at,slices:[]};
+ const items=D.productionItems(null,null,now,g,q);a.equal(items.length,1);a.equal(items[0].dest,"newProps");a.match(items[0].content,/60.9%/);a.match(items[0].content,/not a recommendation/);a.ok(!items[0].content.includes("restricted fixture"));
+ a.equal(D.productionItems(null,null,now+60000,g,q)[0].id,items[0].id);
+ a.equal(D.productionItems(null,null,now+86400000,g,q).length,0);a.equal(D.productionItems(null,null,now,g,null).length,0);
+ a.equal(D.productionItems(null,null,now,{...g,modelApproved:true},q).length,0);
+});

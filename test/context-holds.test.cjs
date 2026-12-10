@@ -39,14 +39,35 @@ test("ESPN goalie probables and checks",()=>{
  a.equal(C.goalieCheck({...base,market:"sog"},"Skater",snap,["tor"],["bos"]).check,true);
  a.equal(C.assess({sport:"NHL"},{injury:{status:"not_listed",known:true},priorAppearances:20,weak:false,goalie:{check:false,status:"x"}}).hold,true);
 });
-test("pregame re-forecast uses exact-line Underdog price, carries model otherwise, abstains when out",()=>{
+test("pregame re-forecast keeps market-implied and model probabilities separate; abstains when out",()=>{
  const P=require("../scripts/pregame-reforecast.cjs");
  const row={sport:"NHL",eventId:"e",playerId:"p",market:"sog",line:2.5,probability:{higher:0.5,lower:0.5}};
  const v={sport:"NHL",eventId:"e",playerId:"p",market:"sog",line:2.5,lineType:"discounted",sides:[{side:"higher",payoutMultiplier:0.8},{side:"lower",payoutMultiplier:1.2}]};
- a.ok(Math.abs(P.reforecast(row,[v],null).pregame-0.6)<1e-9);
+ const r1=P.reforecast(row,[v],null);a.ok(Math.abs(r1.pregameProbability-0.6)<1e-9);a.equal(r1.pregameProbabilitySource,"underdog_multiplier_implied");a.equal(r1.independentModel,false);a.equal(r1.modelProbability,0.5);
  const b={...v,line:3.5,lineType:"balanced",sides:[{side:"higher",payoutMultiplier:1},{side:"lower",payoutMultiplier:1}]};
- const c=P.reforecast(row,[b],null);a.equal(c.action,"carry");a.equal(c.lineMoveSignal,"higher");a.equal(c.pregame,0.5);
+ const c=P.reforecast(row,[b],null);a.equal(c.action,"carry");a.equal(c.lineMoveSignal,"higher");a.equal(c.pregameProbabilitySource,"frozen_independent_model");a.equal(c.marketImpliedProbability,null);
  a.equal(P.reforecast(row,[v],"Out").action,"abstain");a.equal(P.reforecast(row,[v],"Questionable").action,"reforecast");
+});
+test("re-forecast only on meaningful change",()=>{
+ const P=require("../scripts/pregame-reforecast.cjs");
+ const x={availabilityStatus:"not_listed",goalieStatus:null,action:"carry",balancedLine:2.5,marketImpliedProbability:0.55,contextStatus:"fresh"};
+ a.equal(P.changed(null,x),"first_pregame_record");a.equal(P.changed(x,{...x}),null);
+ a.equal(P.changed(x,{...x,marketImpliedProbability:0.56}),null);a.equal(P.changed(x,{...x,marketImpliedProbability:0.58}),"market_price_changed");
+ a.equal(P.changed(x,{...x,availabilityStatus:"Questionable"}),"availability_changed");a.equal(P.changed(x,{...x,contextStatus:"degraded"}),"freshness_changed");
+});
+test("freshness requires every source for the sport within 30 minutes",()=>{
+ const t=Date.parse("2026-12-10T20:00:00Z"),ok={observedAt:"2026-12-10T19:50:00Z"},old={observedAt:"2026-12-10T19:00:00Z"};
+ a.equal(C.freshness({NBAOfficial:ok,NBA:ok},"NBA",t).contextStatus,"fresh");
+ a.deepEqual(C.freshness({NBAOfficial:old,NBA:ok},"NBA",t).staleOrMissing,["NBAOfficial"]);
+ a.equal(C.freshness({NHL:ok},"NHL",t).contextStatus,"degraded");
+});
+test("graded comparison uses readback 15+ minutes before start and reports AUC and reliability",()=>{
+ const rows=[],docs=[{readbackAt:"2026-12-10T22:00:00Z",rows:[]}];
+ for(let i=0;i<20;i++){const r={platform:"PrizePicks",offerId:"o"+i,asOf:"2026-12-10T14:00:00Z",startAt:"2026-12-11T00:00:00Z",tier:"standard",outcome:i%2?"higher":"lower"};rows.push(r);
+  docs[0].rows.push({platform:"PrizePicks",offerId:"o"+i,asOf:r.asOf,action:"reforecast",modelProbability:0.5,pregameProbability:i%2?0.7:0.3,marketImpliedProbability:i%2?0.7:0.3,contextStatus:"fresh"});}
+ const e=R.evaluateReforecast(rows,docs);a.equal(e.allPregameRows.pregame.auc,1);a.equal(e.allPregameRows.morningFrozenModel.auc,0.5);
+ a.ok(e.allPregameRows.pregame.brier<e.allPregameRows.morningFrozenModel.brier);
+ const late=R.evaluateReforecast(rows,[{...docs[0],readbackAt:"2026-12-10T23:50:00Z"}]);a.equal(late.covered,0);
 });
 test("official NBA report wins; not-yet-submitted team is unknown, never healthy",()=>{
  const snaps={NBAOfficial:{observedAt:"t",rows:[{team:"HOU",name:"Jabari Smith Jr.",status:"Questionable"}],notSubmitted:["WAS"]},NBA:{observedAt:"t",rows:[{name:"Jabari Smith Jr.",team:"HOU",status:"Out"}]}};

@@ -12,12 +12,12 @@ function stats(rows){let n=0,hits=0,b=0;for(const r of rows){const p=r.probabili
  return {n,hits,hitRate:n?Math.round(hits/n*1e4)/1e4:null,ci95:wilson(hits,n),brier:n?Math.round(b/n*1e4)/1e4:null};}
 function evaluate(graded,docs){
  const by=new Map();
- for(const d of docs)for(const x of d.decisions){const k=JSON.stringify([x.platform,x.offerId,x.asOf]),a=by.get(k)??by.set(k,[]).get(k);a.push({...x,decidedAt:d.decidedAt});}
+ for(const d of docs)for(const x of d.decisions){const k=JSON.stringify([x.platform,x.offerId,x.asOf]),a=by.get(k)??by.set(k,[]).get(k);a.push({...x,decidedAt:d.readbackAt??d.decidedAt});}
  const out={};
  for(const when of ["firstAfterFreeze","lastBeforeStart"]){
   const kept=[],held=[],reasons={},covered=[];
   for(const r of graded){if(r.tier!=="standard"||!["higher","lower"].includes(r.outcome))continue;
-   const ds=(by.get(JSON.stringify([r.platform,r.offerId,r.asOf]))??[]).filter(x=>dt(x.decidedAt)<dt(r.startAt)-30*60000).sort((a,b)=>dt(a.decidedAt)-dt(b.decidedAt));
+   const ds=(by.get(JSON.stringify([r.platform,r.offerId,r.asOf]))??[]).filter(x=>dt(x.decidedAt)<dt(r.startAt)-15*60000).sort((a,b)=>dt(a.decidedAt)-dt(b.decidedAt));
    if(!ds.length)continue;const d=when==="firstAfterFreeze"?ds[0]:ds.at(-1);covered.push(r);
    (d.hold?held:kept).push(r);for(const why of d.reasons)(reasons[why]??=[]).push(r);}
   out[when]={covered:covered.length,kept:stats(kept),held:stats(held),byReason:Object.fromEntries(Object.entries(reasons).map(([k,v])=>[k,stats(v)]))};
@@ -32,20 +32,33 @@ if(require.main===module)(async()=>{const file=process.argv[2];if(file!=="data/c
  if(/"(playerId|eventId|offerId|player|team)"/.test(JSON.stringify(r)))throw Error("context_holds_contract");
  fs.writeFileSync(file,JSON.stringify(r)+"\n");console.log(JSON.stringify(r));
 })().catch(e=>{console.error(JSON.stringify({status:"context_holds_report_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
+// Discrimination (AUC) and calibration (binned reliability) alongside Brier.
+function auc(xs,f){const pos=xs.filter(x=>x.y===1).map(f),neg=xs.filter(x=>x.y===0).map(f);if(!pos.length||!neg.length)return null;
+ let w=0;for(const p of pos)for(const q of neg)w+=p>q?1:p===q?0.5:0;return Math.round(w/(pos.length*neg.length)*1e4)/1e4;}
+function reliability(xs,f){const bins=Array.from({length:10},()=>({n:0,p:0,y:0}));for(const x of xs){const p=f(x),b=bins[Math.min(9,Math.floor(p*10))];b.n++;b.p+=p;b.y+=x.y;}
+ const n=xs.length;return n?Math.round(bins.reduce((s,b)=>s+(b.n?b.n*((b.p/b.n)-(b.y/b.n))**2:0),0)/n*1e4)/1e4:null;}
+function score(xs,f){let n=0,b=0,h=0;for(const x of xs){const p=f(x);n++;b+=(p-x.y)**2;if(p!==0.5&&(p>0.5)===(x.y===1))h++;}
+ return n?{n,brier:Math.round(b/n*1e4)/1e4,sideHitRate:Math.round(h/n*1e4)/1e4,auc:auc(xs,f),reliability:reliability(xs,f)}:null;}
 function evaluateReforecast(graded,docs){
- const by=new Map();for(const d of docs)for(const x of d.rows){const k=JSON.stringify([x.platform,x.offerId,x.asOf]),a=by.get(k)??by.set(k,[]).get(k);a.push({...x,decidedAt:d.decidedAt});}
- const rf=[],mv=[],ab=[];let covered=0;
+ const by=new Map();for(const d of docs)for(const x of d.rows){const k=JSON.stringify([x.platform,x.offerId,x.asOf]),a=by.get(k)??by.set(k,[]).get(k);a.push({...x,readbackAt:d.readbackAt??d.decidedAt});}
+ const all=[],mv=[],ab=[];let covered=0;
  for(const r of graded){if(r.tier!=="standard")continue;
-  const ds=(by.get(JSON.stringify([r.platform,r.offerId,r.asOf]))??[]).filter(x=>dt(x.decidedAt)<dt(r.startAt)-30*60000).sort((a,b)=>dt(a.decidedAt)-dt(b.decidedAt));
+  // Only records read back at least 15 minutes before the game count.
+  const ds=(by.get(JSON.stringify([r.platform,r.offerId,r.asOf]))??[]).filter(x=>dt(x.readbackAt)<dt(r.startAt)-15*60000).sort((a,b)=>dt(a.readbackAt)-dt(b.readbackAt));
   if(!ds.length)continue;covered++;const d=ds.at(-1);
   if(d.action==="abstain"){ab.push(r.outcome);continue;}
   if(!["higher","lower"].includes(r.outcome))continue;const y=r.outcome==="higher"?1:0;
-  if(d.action==="reforecast")rf.push({y,model:d.model,pregame:d.pregame});
+  const model=d.modelProbability??d.model,pregame=d.pregameProbability??d.pregame,market=d.marketImpliedProbability??(d.source==="underdog_variant_implied"?d.pregame:null);
+  if(model==null||pregame==null)continue;
+  all.push({y,model,pregame,market,fresh:(d.contextStatus??"fresh")==="fresh"});
   if(d.lineMoveSignal)mv.push({y,dir:d.lineMoveSignal});}
- const m=(xs,f)=>{let n=0,b=0,h=0;for(const x of xs){const p=f(x);n++;b+=(p-x.y)**2;if(p!==0.5&&(p>0.5)===(x.y===1))h++;}return n?{n,brier:Math.round(b/n*1e4)/1e4,sideHitRate:Math.round(h/n*1e4)/1e4}:null;};
+ const withMarket=all.filter(x=>x.market!=null),fresh=all.filter(x=>x.fresh);
  const mh=mv.filter(x=>(x.dir==="higher")===(x.y===1)).length;
- return {covered,reforecastRows:rf.length,frozenModel:m(rf,x=>x.model),pregameReforecast:m(rf,x=>x.pregame),
+ return {covered,
+  allPregameRows:{morningFrozenModel:score(all,x=>x.model),pregame:score(all,x=>x.pregame)},
+  freshContextOnly:{morningFrozenModel:score(fresh,x=>x.model),pregame:score(fresh,x=>x.pregame)},
+  rowsWithUnderdogPrice:{morningFrozenModel:score(withMarket,x=>x.model),underdogImplied:score(withMarket,x=>x.market),blend:score(withMarket,x=>(x.model+x.market)/2)},
   lineMoveSignal:{n:mv.length,hits:mh,hitRate:mv.length?Math.round(mh/mv.length*1e4)/1e4:null,ci95:wilson(mh,mv.length)},
   abstained:{n:ab.length,outcomes:ab.reduce((o,k)=>(o[k]=(o[k]??0)+1,o),{})}};
 }
-module.exports={evaluate,evaluateReforecast,stats};
+module.exports={evaluate,evaluateReforecast,stats,score,auc,reliability};

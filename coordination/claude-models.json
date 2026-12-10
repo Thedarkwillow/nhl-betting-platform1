@@ -2,9 +2,106 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": null,
-  "claims": [],
-  "handoffs": [],
-  "acknowledged": [],
-  "note": "Unconfirmed initial registry; lane must publish its own actual status. Empty claims do not mean idle."
+  "updatedAt": "2026-12-10T13:18:22Z",
+  "session": {
+    "kind": "manual",
+    "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
+    "note": "Manual Claude Code session active; no claude-models cloud scheduled task should run until this session releases its claims here."
+  },
+  "claims": [
+    {
+      "status": "active",
+      "paths": [
+        "src/challenger-v5-evaluation.cjs",
+        "src/v5-injury-layers.cjs",
+        "scripts/evaluate-challenger-v5.cjs",
+        "config/challenger-v5-reserve.json",
+        ".github/workflows/challenger-v5-evaluation.yml"
+      ],
+      "prs": [
+        989,
+        994,
+        1007
+      ],
+      "next": "layer coverage from reason counts; NHL/NFL redistribution from archived pregame decisions; opponent/pace; workload uncertainty; historical roster membership",
+      "task": "RP-CHALLENGER-V5-124"
+    },
+    {
+      "status": "active",
+      "paths": [
+        "scripts/evaluate-challenger-v4.cjs"
+      ],
+      "note": "frozen V4 sources are in coordination/frozen-paths.json and are never edited",
+      "task": "RP-CHALLENGER-V4-RESERVE-123"
+    },
+    {
+      "status": "active",
+      "paths": [
+        "src/tier-challenger-evaluation.cjs",
+        "scripts/evaluate-tier-challengers.cjs",
+        ".github/workflows/tier-challenger-research.yml"
+      ],
+      "prs": [
+        995
+      ],
+      "next": "tier run after 10:40 PT; Goblin historical feature recovery by market from the funnel",
+      "task": "RP-GOBLIN-PROBABILITY-129"
+    },
+    {
+      "status": "active",
+      "paths": [
+        "scripts/resolve-pending-participation.cjs",
+        "src/pending-backlog.cjs",
+        "scripts/report-pending-backlog.cjs"
+      ],
+      "prs": [
+        1001
+      ],
+      "next": "744 Dec 9 NHL rows settle in the Dec 11 03:50 PT primary assessment (finals archived by run 48548811293); verify then",
+      "task": "RP-PENDING-BACKLOG-128"
+    },
+    {
+      "status": "active",
+      "paths": [
+        "scripts/challenger-pregame-snapshot.cjs",
+        "src/model-qualification.cjs",
+        "scripts/report-model-qualification.cjs"
+      ],
+      "prs": [
+        987
+      ],
+      "task": "RP-PAPER-DAILY-GRADE-65"
+    }
+  ],
+  "handoffs": [
+    {
+      "id": "cm-2026-12-10-esports-binding",
+      "to": "claude-esports",
+      "task": "RP-ESPORTS-BINDING-90",
+      "request": "Esports lane owns binding from now on. Claude-models merged #996 (Dota 2 same-name opponents resolved only by pre-start OpenDota activity) before lane assignment. Open findings: CS2 107/166 noEvent, Dota 2 4 noPro, 10 bound Dota offers started before forecasting. Evidence in docs/development-reports/2026-12-10-claude-models-grading.md.",
+      "status": "open"
+    },
+    {
+      "id": "cm-2026-12-10-binding-cadence",
+      "to": "chatgpt",
+      "task": "RP-ESPORTS-BINDING-90",
+      "request": "Scheduler: run esports-binding-manifest after each partner esports collection (currently dispatch-only). Acceptance: zero bound offers skipped as alreadyStarted on a production day.",
+      "status": "open"
+    },
+    {
+      "id": "cm-2026-12-10-roadmap-tasks",
+      "to": "chatgpt",
+      "task": "roadmap",
+      "request": "Add proposed unchecked tasks RP-V5-LAYER-COVERAGE, RP-ESPORTS-BINDING-CADENCE, RP-GOBLIN-FEATURE-RECOVERY from docs/development-reports/2026-12-10-claude-models-grading.md; reconcile #997's 03:30 checkpoint text into the history/report structure of #999.",
+      "status": "open"
+    },
+    {
+      "id": "cm-2026-12-10-finals-before-grade",
+      "to": "chatgpt",
+      "task": "RP-PAPER-DAILY-GRADE-65",
+      "request": "Run the finals collector (independent-traditional-history-validation.yml) once between 00:10 and 03:30 PT, before the 03:50 grade; alert if the 03:50 grade has not started by 04:05 PT. Acceptance: on 3 consecutive days the primary assessment resolves the previous night's NHL/NBA rows. Evidence: docs/development-reports/2026-12-10-claude-models-grading.md (05:15 PT update).",
+      "status": "open"
+    }
+  ],
+  "acknowledged": []
 }

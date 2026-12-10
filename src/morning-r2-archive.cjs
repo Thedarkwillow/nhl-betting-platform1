@@ -28,15 +28,27 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
   try{return await client("https://"+host+path,{method,headers,body:bytes,redirect:"error",signal:AbortSignal.timeout(25000)});}
   catch{throw Error("r2_transport_failed");}
  }
+ // Bounded retry for transport errors, 429 and 5xx. Safe for both methods: GET is idempotent, and PUT carries
+ // If-None-Match:*, so a retry after an unseen success returns 412 (putIfAbsent -> false) and callers that need
+ // the bytes verify them by readback. Each attempt is signed afresh.
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ async function requestWithRetry(method,key,bytes,attempts=3){
+  let last;
+  for(let i=0;i<attempts;i++){
+   try{const r=await request(method,key,bytes);if(r.status===429||r.status>=500){last=r;if(i<attempts-1){await sleep(400*2**i);continue;}return r;}return r;}
+   catch(e){if(e.message!=="r2_transport_failed")throw e;last=e;if(i<attempts-1){await sleep(400*2**i);continue;}throw e;}
+  }
+  if(last instanceof Error)throw last;return last;
+ }
  return {
   async putIfAbsent(key,bytes){
-   const r=await request("PUT",key,bytes);
+   const r=await requestWithRetry("PUT",key,bytes);
    if(r.status===412||r.status===409)return false;
    if(!r.ok)throw Error("r2_write_denied");
    return true;
   },
   async read(key,{missingOk=false}={}){
-   const r=await request("GET",key);
+   const r=await requestWithRetry("GET",key);
    if(missingOk&&r.status===404)return null;
    if(!r.ok)throw Error("r2_read_denied");
    if(Number(r.headers.get("content-length"))>40_000_000)throw Error("r2_object_too_large");

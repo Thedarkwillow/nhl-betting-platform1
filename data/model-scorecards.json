@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "kind": "public_nhl_nfl_original_git_frozen_model_scorecards_v1",
-  "generatedAt": "2026-12-09T02:16:35.684Z",
+  "generatedAt": "2026-12-10T01:05:54.717Z",
   "sources": {
     "nhlOriginalFrozenBaselineAt": "2026-12-09T02:02:44.630Z",
     "nflFirstGitForecastAuditAt": "2026-12-08T22:40:19.256Z",
-    "nhlForwardChallengerAuditAt": "2026-12-09T02:04:45.897Z"
+    "nhlForwardChallengerAuditAt": "2026-12-09T04:22:52.481Z"
   },
   "nhl": {
     "sport": "NHL",
@@ -2461,10 +2461,10 @@
       }
     ],
     "threeChallengerFuture": {
-      "registered": 2338,
+      "registered": 2342,
       "decided": 2180,
       "push": 3,
-      "pending": 155,
+      "pending": 159,
       "championPromoted": false
     },
     "source": "NHL official-stat directional outcomes only",

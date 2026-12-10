@@ -75,3 +75,12 @@ test("official NBA report wins; not-yet-submitted team is unknown, never healthy
  a.equal(C.statusFor(snaps,"NBA","Some Wizard","WAS",["was"]).known,false);
  a.equal(C.statusFor(snaps,"NBA","Healthy Rocket","HOU",["hou"]).status,"not_listed");
 });
+test("NFL official inactives and news override",()=>{
+ const snaps={NFLInactives:{observedAt:"t",teams:["CHI"],rows:[{team:"CHI",name:"Tyler Scott"}]},NFL:{observedAt:"t",rows:[]},
+  NewsNBA:{observedAt:"t",articles:[{published:"2026-12-10T20:00:00Z",headline:"Jalen Smith ruled out vs. Suns",description:"",athletes:["Jalen Smith"],teams:[]}]},NBA:{observedAt:"t",rows:[]}};
+ a.equal(C.statusFor(snaps,"NFL","Tyler Scott","CHI",["chi"]).status,"Inactive");
+ const act=C.statusFor(snaps,"NFL","Other Bear","CHI",["chi"]);a.equal(act.status,"official_active");a.ok(!C.RISK.test(act.status));
+ a.equal(C.statusFor(snaps,"NFL","Some Lion","DET",["det"]).status,"not_listed");
+ const n=C.statusFor(snaps,"NBA","Jalen Smith","CHI",["chi"],{since:"2026-12-10T14:00:00Z"});a.equal(n.status,"news_ruled_out");a.ok(C.RISK.test(n.status));
+ a.equal(C.statusFor(snaps,"NBA","Jalen Smith","CHI",["chi"],{since:"2026-12-10T21:00:00Z"}).status,"not_listed");
+});

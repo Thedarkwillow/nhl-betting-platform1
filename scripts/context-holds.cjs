@@ -70,6 +70,22 @@ async function snapshot(a,{client=fetch,now=()=>Date.now(),label}){
   await put("goalies-NHL","NHLGoalies",{kind:"restricted_goalie_snapshot_v1",date,label,observedAt,source:"ESPN scoreboard probables",rows});
   out.NHLGoalies={status:"archived",rows:rows.length,confirmed:rows.filter(x=>x.status==="confirmed").length};
  }catch(e){out.NHLGoalies={status:/^(goalie_contract|immutable_)/.test(e.message)?e.message:"unavailable"};}
+ // Owner-authorized news (Dec 9 PT): ESPN public news feeds and NFL.com official inactives articles.
+ const NC=require("../src/news-context.cjs");
+ for(const [sport,path] of Object.entries(SPORTS)){
+  try{const r=await client("https://site.api.espn.com/apis/site/v2/sports/"+path+"/news?limit=50",{headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});
+   if(!r.ok)throw Error("http");const articles=NC.parseEspnNews(await r.json());
+   await put("news-"+sport,"News"+sport,{kind:"restricted_news_snapshot_v1",sport,date,label,observedAt:new Date(now()).toISOString(),source:"ESPN public news",articles});
+   out["News"+sport]={status:"archived",articles:articles.length};
+  }catch(e){out["News"+sport]={status:/^(news_contract|immutable_)/.test(e.message)?e.message:"unavailable"};}
+ }
+ try{const r=await client("https://www.nfl.com/news/",{headers:{accept:"text/html"},redirect:"follow",signal:AbortSignal.timeout(20000)});
+  if(!r.ok)throw Error("http");const links=NC.inactiveLinks(await r.text()),rows=[],teams=new Set(),articles=[];
+  for(const u of links){const x=await client(u,{headers:{accept:"text/html"},redirect:"follow",signal:AbortSignal.timeout(20000)});if(!x.ok)continue;
+   const b=await x.text(),p=NC.parseNflInactives(b);articles.push({url:u,sha256:sha(Buffer.from(b)),rows:p.rows.length});rows.push(...p.rows);p.teams.forEach(t=>teams.add(t));}
+  await put("inactives-NFL-official","NFLInactives",{kind:"restricted_nfl_inactives_snapshot_v1",date,label,observedAt:new Date(now()).toISOString(),source:"NFL.com inactives articles",articles,teams:[...teams],rows});
+  out.NFLInactives={status:"archived",articles:articles.length,teams:teams.size,rows:rows.length};
+ }catch(e){out.NFLInactives={status:/^immutable_/.test(e.message)?e.message:"unavailable"};}
  // Official NHL per-game goalie rows (who started each team game this season) for start probabilities.
  try{const G=require("../src/nhl-goalie-start-probability.cjs"),y=Number(date.slice(0,4)),mo=Number(date.slice(5,7)),season=String(mo>=9?y:y-1)+String(mo>=9?y+1:y),rows=[];
   for(let start=0;start<6000;start+=100){
@@ -138,7 +154,10 @@ function statusOf(snap,name,team,teamAliases){
 }
 // NBA: the official league report wins when it lists the player; a team not yet submitted means "unknown",
 // never "healthy". Otherwise fall back to ESPN.
-function statusFor(snaps,sport,name,team,aliases){
+function baseStatus(snaps,sport,name,team,aliases){
+ if(sport==="NFL"&&snaps.NFLInactives?.teams?.includes(team)){
+  const hits=snaps.NFLInactives.rows.filter(r=>r.team===team&&norm(r.name)===norm(name));
+  return hits.length?{status:"Inactive",known:true,observedAt:snaps.NFLInactives.observedAt,source:"nfl_official_inactives"}:{status:"official_active",known:true,observedAt:snaps.NFLInactives.observedAt,source:"nfl_official_inactives"};}
  const o=sport==="NBA"?snaps.NBAOfficial:null;
  if(o){const hits=o.rows.filter(r=>norm(r.name)===norm(name)&&r.team===team);
   if(hits.length===1)return {status:hits[0].status,known:true,observedAt:o.observedAt,source:"official"};
@@ -147,6 +166,13 @@ function statusFor(snaps,sport,name,team,aliases){
   const espn=statusOf(snaps[sport],name,team,aliases);
   return espn.status==="not_listed"?{status:"not_listed",known:true,observedAt:o.observedAt,source:"official"}:espn;}
  return statusOf(snaps[sport],name,team,aliases);
+}
+// NFL: official inactives win once a team has filed. NBA: official report, ESPN backup. Then news since the freeze:
+// a strong availability headline naming the player (ruled out, scratched, inactive...) is treated as a risk status.
+function statusFor(snaps,sport,name,team,aliases,{since=null}={}){
+ const b=baseStatus(snaps,sport,name,team,aliases),n=since?require("../src/news-context.cjs").newsFor(snaps["News"+sport]?.articles,name,since):null;
+ if(n?.status==="news_ruled_out"&&!(b.known&&RISK.test(b.status)))return {status:"news_ruled_out",known:true,observedAt:snaps["News"+sport].observedAt,source:"news",news:n};
+ return n?{...b,news:n}:b;
 }
 function weakMarkets(graded,before){
  const m=new Map();
@@ -189,11 +215,11 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label}){
   const ev=cache.get(ck).find(e=>String(e.eventId)===String(r.eventId)),p=ev?.roster?.find(x=>String(x.playerId)===String(r.playerId));
   const team=ev?.teams?.find(x=>x.code===r.team),aliases=team?[team.code,...(team.aliases??[])].map(norm):[];
   const opp=ev?.teams?.find(x=>x.code===r.opponent),oppAliases=opp?[opp.code,...(opp.aliases??[])].map(norm):[];
-  const injury=p?statusFor(snaps,r.sport,p.name,r.team,aliases):{status:"identity_name_unavailable",known:false};
+  const injury=p?statusFor(snaps,r.sport,p.name,r.team,aliases,{since:r.asOf}):{status:"identity_name_unavailable",known:false};
   const a1=assess(r,{injury,priorAppearances:r.priorAppearances,weak:weak.has(r.sport+"|"+r.market),goalie:p?goalieCheck(r,p.name,gsnap,aliases,oppAliases,{starts:snaps.NHLGoalieStarts?.starts??null,playerId:r.playerId,variant:snaps.NHLGoalieStarts?.variant}):{check:null,status:"identity_name_unavailable"}});
   if(a1.hold)counts.held++;if(a1.reasons.includes("availability_risk"))counts.availabilityRisk++;if(a1.reasons.includes("availability_unknown"))counts.availabilityUnknown++;
   if(a1.reasons.includes("thin_history"))counts.thinHistory++;if(a1.reasons.includes("weak_market"))counts.weakMarket++;if(a1.reasons.includes("goalie_start_unlikely_or_uncertain"))counts.goalieNotStarter++;if(/confirmed/.test(a1.goalieStatus??""))counts.goalieConfirmed++;
-  decisions.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,injuryStatus:injury.status,injuryObservedAt:injury.observedAt??null,...freshness(snaps,r.sport,t),...a1});
+  decisions.push({platform:r.platform,sport:r.sport,slot:r.slot,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,market:r.market,injuryStatus:injury.status,injuryObservedAt:injury.observedAt??null,injurySource:injury.source??null,newsSinceFreeze:injury.news?.status??null,...freshness(snaps,r.sport,t),...a1});
  }
  // Recheck at completion: a decision is only recorded for games that have not started (15-minute margin).
  const completedAt=now(),kept=decisions.filter(x=>dt(x.startAt)>completedAt+15*60000);counts.droppedStartedOrImminent=decisions.length-kept.length;

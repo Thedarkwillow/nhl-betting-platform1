@@ -1,11 +1,13 @@
 name: NFL Sunday morning context refresh (isolated)
 # Sundays 08:30-08:47 PT: NFL inactives for 10 AM PT kickoffs are published about 90 minutes before kickoff.
 # Injury snapshot, hold decisions and pregame re-forecasts for games within 3 hours, finishing before the 08:50
-# protected capture window. Separate from capture workflows; dispatched by the Cloudflare scheduler at 08:30.
+# protected capture window. Separate from capture workflows; dispatched by the Cloudflare scheduler at 08:35,
+# with a second pass at about 08:40 for NFL.com inactives filed late.
 on:
   workflow_dispatch: {}
   schedule:
     - cron: '30 16 * * 0'
+    - cron: '40 16 * * 0'
 permissions:
   contents: read
 concurrency:
@@ -20,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/context-holds.test.cjs test/nba-official-injury-report.test.cjs test/nhl-goalie-start-probability.test.cjs
+      - run: node --test test/context-holds.test.cjs test/news-context.test.cjs test/nba-official-injury-report.test.cjs test/nhl-goalie-start-probability.test.cjs
       - name: PDF text tool for the official NBA injury report
         run: command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
       - name: Snapshot and decide (Sunday slot only)

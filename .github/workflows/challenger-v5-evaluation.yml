@@ -1,0 +1,55 @@
+name: Full-context challenger v5 evaluation
+on:
+  pull_request:
+    paths: ['.github/workflows/challenger-v5-evaluation.yml','src/challenger-v5-evaluation.cjs','scripts/evaluate-challenger-v5.cjs','config/challenger-v5-reserve.json','test/challenger-v5.test.cjs']
+  workflow_run:
+    workflows: ['Full-context challenger v4 evaluation']
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: challenger-v5-evaluation-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/challenger-v5.test.cjs test/challenger-v4.test.cjs test/publish-pickfinder-derived.test.cjs
+  report:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Skip protected capture hours (05-10 PT)
+        id: window
+        run: |
+          # Protected capture windows: 05:50-07:40 and 08:50-10:40 Pacific.
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -lt 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -lt 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo '{"status":"protected_morning_window"}'; fi
+      - name: Challenger v5 (development) vs frozen v4 on identical graded forecasts (aggregates only)
+        if: steps.window.outputs.skip != '1'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/evaluate-challenger-v5.cjs data/challenger-v5-evaluation.json
+      - name: Validate and publish only the approved derived report
+        if: steps.window.outputs.skip != '1'
+        run: node scripts/publish-pickfinder-derived.cjs data/challenger-v5-evaluation.json

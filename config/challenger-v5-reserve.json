@@ -1,0 +1,7 @@
+{
+  "label": "full-context-v5",
+  "opensFrom": null,
+  "frozenRevision": null,
+  "frozenAt": null,
+  "note": "Challenger v5 = frozen v4 (62d35e5e7dc4b7cc, called and never modified) plus market (Underdog multiplier, sportsbook consensus), availability and teammate-absence layers, each weighted only where earlier holdout slates support it. In development: no reserve is open and nothing it reports is a test. It gets its own frozen revision and untouched reserve once its layers are final. v1-v4 untouched."
+}

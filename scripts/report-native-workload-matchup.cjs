@@ -130,12 +130,26 @@ function evaluate({rows,sides,conflicts,invalid,gameCount},sport){
  return {source:authorizations[sport],archivedEvents:gameCount,archivedPlayerAppearances:rows.length,
   incompatibleEventCopies:conflicts,incompleteEvents:invalid,comparison};
 }
+// Committed blob bytes per (root, HEAD commit, sport), read with one `git cat-file --batch` instead of one
+// `git show` per file. Content-addressed files (digest checked below), so a cache keyed by the commit cannot change
+// results; each call re-parses, so callers never share objects.
+const blobCache=new Map();
+function committedBlobs(root,git,sport){
+ const head=git(['rev-parse','HEAD']).toString().trim(),key=root+'\0'+head+'\0'+sport;
+ if(blobCache.has(key))return blobCache.get(key);
+ const paths=git(['ls-tree','--name-only','-r','HEAD',dirs[sport]]).toString().trim().split('\n').filter(Boolean);
+ const out=execFileSync('git',['cat-file','--batch'],{cwd:root,input:paths.map(p=>head+':'+p).join('\n')+'\n',maxBuffer:4e9,stdio:['pipe','pipe','pipe']});
+ const blobs=[];let i=0;
+ for(const path of paths){const nl=out.indexOf(10,i),hdr=out.subarray(i,nl).toString(),m=/^[0-9a-f]{40,64} blob (\d+)$/.exec(hdr);
+  if(!m)throw Error('native archive read failed: '+sport);const n=Number(m[1]);blobs.push([path,out.subarray(nl+1,nl+1+n)]);i=nl+1+n+1;}
+ blobCache.set(key,blobs);return blobs;
+}
 function archive(root,sport,asOf=null){
  const git=args=>execFileSync('git',args,{cwd:root,maxBuffer:35e6,stdio:['ignore','pipe','pipe']});
- const paths=git(['ls-tree','--name-only','-r','HEAD',dirs[sport]]).toString().trim().split('\n').filter(Boolean);
- if(!paths.length)throw Error('missing native final archive: '+sport);
- return paths.flatMap(path=>{
-  const digest=path.split('/').at(-1).replace(/\.json$/,''),raw=git(['show','HEAD:'+path]);
+ const blobs=committedBlobs(root,git,sport);
+ if(!blobs.length)throw Error('missing native final archive: '+sport);
+ return blobs.flatMap(([path,raw])=>{
+  const digest=path.split('/').at(-1).replace(/\.json$/,'');
   if(!hash(digest)||createHash('sha256').update(raw).digest('hex')!==digest)throw Error('native archive digest mismatch: '+sport);
   const doc=JSON.parse(raw);
   if(asOf===null)return [doc];

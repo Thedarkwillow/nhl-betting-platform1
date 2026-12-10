@@ -39,12 +39,15 @@ function espnEvents(d,sport){
   rows.push({sport,namespace:'espn:'+sport,eventId,startAt:e.date,status:e.status.type.state,completed:e.status.type.completed===true,teams:teams.map(t=>({id:String(t.team.id),name:t.team.displayName,abbr:t.team.abbreviation||null,homeAway:t.homeAway||null}))});
  }return rows;
 }
+// Listed jersey number as published by the roster source (0-99, or "00"); anything else is recorded as unknown.
+// The identity matcher uses it only as an exact corroborating field (adjacent position labels need the same jersey).
+function rosterJersey(x){const v=typeof x==='number'&&Number.isSafeInteger(x)?String(x):typeof x==='string'?x.trim():'';return /^(?:0|00|[1-9][0-9]?)$/.test(v)?v:null;}
 function espnRoster(d,team){
  if(String(d.team?.id||'')!==team.id||!Array.isArray(d.athletes))throw Error('roster team');
  const rows=[],seen=new Set();for(const a of d.athletes.flatMap(x=>Array.isArray(x.items)?x.items:[x])){
   if(!id(String(a.id||''))||!name(a.fullName||a.displayName))continue;
   if(seen.has(String(a.id)))throw Error('duplicate roster player');seen.add(String(a.id));
-  rows.push({playerId:String(a.id),name:a.fullName||a.displayName,teamId:team.id,team:team.abbr,position:a.position?.abbreviation||null});
+  rows.push({playerId:String(a.id),name:a.fullName||a.displayName,teamId:team.id,team:team.abbr,position:a.position?.abbreviation||null,jersey:rosterJersey(a.jersey)});
  }if(!rows.length)throw Error('empty roster');return rows;
 }
 function nhlEvents(d){
@@ -55,7 +58,7 @@ function nhlEvents(d){
 }
 function nhlRoster(d,team){
  if(!['forwards','defensemen','goalies'].every(k=>Array.isArray(d[k])))throw Error('NHL roster');
- const rows=['forwards','defensemen','goalies'].flatMap(k=>d[k].filter(x=>Number.isSafeInteger(x.id)&&x.firstName?.default&&x.lastName?.default).map(x=>({playerId:String(x.id),name:x.firstName.default+' '+x.lastName.default,teamId:team.id,team:team.abbr,position:x.positionCode||null})));
+ const rows=['forwards','defensemen','goalies'].flatMap(k=>d[k].filter(x=>Number.isSafeInteger(x.id)&&x.firstName?.default&&x.lastName?.default).map(x=>({playerId:String(x.id),name:x.firstName.default+' '+x.lastName.default,teamId:team.id,team:team.abbr,position:x.positionCode||null,jersey:rosterJersey(x.sweaterNumber)})));
  if(!rows.length||new Set(rows.map(x=>x.playerId)).size!==rows.length)throw Error('NHL roster IDs');return rows;
 }
 function groupOffers(archive){

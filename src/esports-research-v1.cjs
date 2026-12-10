@@ -31,7 +31,7 @@ function validMap(r){
 function validOffer(o){
  return !!(TITLES[o?.title]?.stats.includes(o.market)&&["PrizePicks","Underdog"].includes(o.platform)
  &&[o.offerId,o.playerId,o.teamId,o.opponentId,o.seriesId,o.ruleset,o.ruleVersion,o.sourceId,o.sourceUrl].every(id)
- &&o.teamId!==o.opponentId&&["Standard","Goblin","Demon","Unknown"].includes(o.tier)
+ &&o.teamId!==o.opponentId&&(["Standard","Goblin","Demon","Unknown"].includes(o.tier)||o.platform==="Underdog"&&["Underdog alternate","Underdog one-sided"].includes(o.tier))
  &&Array.isArray(o.maps)&&o.maps.length&&o.maps.every((x,i)=>Number.isInteger(x)&&x>=1&&x<=7&&(i===0||x>o.maps[i-1]))
  &&Number.isFinite(o.line)&&o.line>=0&&Number.isInteger(o.line*2)
  &&Array.isArray(o.sides)&&o.sides.length&&new Set(o.sides).size===o.sides.length&&o.sides.every(x=>["Higher","Lower"].includes(x))

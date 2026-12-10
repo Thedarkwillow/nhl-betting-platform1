@@ -33,3 +33,12 @@ test("Dota same-name opponents bind only when exactly one was active in the 90 d
  r=bindDota([o("Yatoro",["Team Spirit","Tundra Esports"])],pros,[{team_id:100,name:"Team Spirit"},{team_id:201,name:"Tundra Esports",last_match_time:start+day},{team_id:202,name:"Tundra Esports"}]);
  a.equal(r.counts.bound,0);a.equal(r.counts.ambiguousOpponent,1);
 });
+test("Underdog line variants are labelled by tier and keep their multipliers",()=>{
+ const {underdogTier}=require("../scripts/esports-binding-manifest.cjs");
+ const sel=(h,l)=>[{id:"a",side:"higher",payoutMultiplier:h},{id:"b",side:"lower",payoutMultiplier:l}];
+ a.equal(underdogTier({lineType:"balanced",sides:sel(1,1)}).tier,"Standard");
+ const alt=underdogTier({lineType:"balanced",sides:sel(1.08,0.88)});a.equal(alt.tier,"Underdog alternate");a.deepEqual(alt.variant.multipliers,{higher:1.08,lower:0.88});
+ a.equal(underdogTier({lineType:"discounted",sides:sel(1,1)}).tier,"Underdog alternate");
+ a.equal(underdogTier({lineType:"balanced",sides:[{id:"a",side:"higher",payoutMultiplier:1.5}]}).tier,"Underdog one-sided");
+ a.equal(underdogTier({sides:[{id:"a",side:"higher"}]}).tier,"Underdog unpriced");
+});

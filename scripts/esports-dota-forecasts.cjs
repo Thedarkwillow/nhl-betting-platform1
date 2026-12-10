@@ -25,7 +25,7 @@ async function freeze(a,records,docs,{now=()=>new Date(),date}){
   if(!(dt(b.offer.startAt)>t+5*60000)){c.alreadyStarted++;continue;}
   const fit=fits[stat],f=fit&&F.forecast(fit,b.player.accountId,{maps:b.offer.maps,line:Number(b.offer.threshold),beforeMs:t});if(!f){c.insufficientHistory++;continue;}
   rows.push({offerId:b.offer.offerId,providerEventId:b.offer.providerEventId,market:b.offer.market,maps:b.offer.maps,line:Number(b.offer.threshold),startAt:b.offer.startAt,observedAt:b.offer.observedAt,
-   accountId:b.player.accountId,teamId:b.team.id,opponentTeamId:b.opponent.id,...f});}
+   accountId:b.player.accountId,teamId:b.team.id,opponentTeamId:b.opponent.id,tier:b.offer.tier??null,variant:b.offer.variant??null,...f});}
  c.forecast=rows.length;if(!rows.length)return {counts:c,key:null};
  const doc={kind:"restricted_esports_pregame_forecast_v1",sport:"DOTA2",platform:"Underdog",date,forecastAt:new Date(t).toISOString(),modelRevision:revision(),
   features:{kills:fits.kills&&{rho:fits.kills.rho,rhoPairs:fits.kills.rhoPairs,dispersion:fits.kills.disp},fantasy:fits.fantasy&&{rho:fits.fantasy.rho,rhoPairs:fits.fantasy.rhoPairs,dispersion:fits.fantasy.disp},historyDocs:docs.length},
@@ -55,7 +55,7 @@ async function grade(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),
  const get=async url=>{if(requests>=maxRequests)throw Error("request_budget");requests++;await pause(2000);const r=await client(url,{headers:{"User-Agent":UA,Accept:"application/json"},signal:AbortSignal.timeout(30000)});
   if(r.status===429)throw Error("rate_limited");return r.status===200?JSON.parse(await r.text()):null;};
  const out={kind:"public_esports_dota_grading_receipt_v1",at:now().toISOString(),forecastDocs:0,rows:0,graded:{higher:0,lower:0,push:0},void:0,pending:{},written:0,requests:0,paidRequests:0,
-  performance:{n:0,correct:0,brier:0}};
+  performance:{n:0,correct:0,brier:0},performanceByTier:{}};
  for(const ix of await readIndex(a)){
   const gkey=BASE+"/grades/"+sha(Buffer.from(ix.key)).slice(0,32)+".json";if(await a.read(gkey,{missingOk:true}))continue;
   const raw=await a.read(ix.key,{missingOk:true});if(!raw)continue;const doc=JSON.parse(raw.toString());out.forecastDocs++;
@@ -69,14 +69,17 @@ async function grade(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),
       if(!matchCache.has(m.match_id)){const d=await get(OD+"/matches/"+m.match_id);let doc2=null;try{doc2=d&&matchDoc(d,out.at);}catch{}matchCache.set(m.match_id,doc2);}
       if(matchCache.get(m.match_id))ms.push(matchCache.get(m.match_id));}}}
    catch(e){if(["rate_limited","request_budget"].includes(e.message)){out.stopped=e.message;break;}}
-   const s=settle(row,ms,{now:dt(out.at)});results.push({offerId:row.offerId,line:row.line,market:row.market,maps:row.maps,pHigher:row.pHigher,pLower:row.pLower,...s,source:"opendota",resolvedAt:out.at});
-   if(s.status==="graded"){out.graded[s.outcome]++;if(s.outcome!=="push"){const p=row.pHigher/(row.pHigher+row.pLower),y=s.outcome==="higher"?1:0;out.performance.n++;out.performance.brier+=(p-y)**2;if((p>=0.5)===(y===1))out.performance.correct++;}}
+   const s=settle(row,ms,{now:dt(out.at)});results.push({offerId:row.offerId,line:row.line,market:row.market,maps:row.maps,tier:row.tier??null,variant:row.variant??null,pHigher:row.pHigher,pLower:row.pLower,...s,source:"opendota",resolvedAt:out.at});
+   // Scored per tier: Underdog alternates (priced multipliers) are never pooled with Standard; rows frozen before tiers
+   // were recorded are their own group.
+   if(s.status==="graded"){out.graded[s.outcome]++;if(s.outcome!=="push"){const p=row.pHigher/(row.pHigher+row.pLower),y=s.outcome==="higher"?1:0,g=out.performanceByTier[row.tier??"unlabelled_pre_tier"]??={n:0,correct:0,brier:0};
+     for(const x of [out.performance,g]){x.n++;x.brier+=(p-y)**2;if((p>=0.5)===(y===1))x.correct++;}}}
    else if(s.status==="void")out.void++;else out.pending[s.reason]=(out.pending[s.reason]??0)+1;}
   if(out.stopped)break;
   // Write once every row is terminal, immutable; otherwise retry on the next run.
   if(results.every(r=>["graded","void","retrospective_excluded"].includes(r.status))){await immutable(a,gkey,Buffer.from(JSON.stringify({kind:"restricted_esports_grade_v1",forecastKey:ix.key,gradedAt:out.at,results})+"\n"));out.written++;}
  }
- out.requests=requests;if(out.performance.n)out.performance.brier=Math.round(out.performance.brier/out.performance.n*1e4)/1e4;
+ out.requests=requests;for(const x of [out.performance,...Object.values(out.performanceByTier)])if(x.n)x.brier=Math.round(x.brier/x.n*1e4)/1e4;
  return out;
 }
 if(require.main===module)(async()=>{const mode=process.argv[2];if(mode!=="grade")throw Error("invalid_mode");console.log(JSON.stringify(await grade(archiveFrom(process.env))));})()

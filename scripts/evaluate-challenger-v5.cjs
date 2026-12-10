@@ -84,5 +84,6 @@ if(require.main===module)(async()=>{
  const target=process.argv[2];if(target!=="data/challenger-v5-evaluation.json")throw Error("invalid_output");
  const out=await run(archiveFrom(process.env));fs.writeFileSync(target,JSON.stringify(out)+"\n");
  const d=out.development;console.log(JSON.stringify({sources:out.sources,revision:out.challenger.revision,development:d&&{cut:d.cut,fitCut:d.fitCut,rows:d.rows,weights:d.weights,models:Object.fromEntries(Object.entries(d.models).map(([k,v])=>[k,v&&{n:v.n,brier:v.brier,logLoss:v.logLoss,hit:v.hitRate}])),v5VsV4:d.v5VsV4,injuryLayers:d.injuryLayers,underdog:d.rowsWithUnderdogPrice&&{rows:d.rowsWithUnderdogPrice.rows,v5VsV4:d.rowsWithUnderdogPrice.v5VsV4}}}));
-})().catch(e=>{console.error(JSON.stringify({status:"challenger_v5_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
+})().catch(e=>{const fr=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).filter(Boolean).slice(0,3).map(f=>f[1]+"/"+f[2]+":"+f[3]);
+ console.error(JSON.stringify({status:"challenger_v5_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,at:fr}));process.exitCode=1;});
 module.exports={run,revision};

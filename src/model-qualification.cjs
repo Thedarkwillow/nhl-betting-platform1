@@ -1,0 +1,31 @@
+"use strict";
+// Per-slice prospective qualification from ARCHIVED PREGAME predictions only (challenger-pregame-v1), graded
+// independently. A slice is (model revision, platform, tier, sport, market). Each slice qualifies on its own; no
+// slice waits for others or for newer models. Gates (unchanged): >=10 untouched slates and >=300 graded rows; the
+// model's Brier must beat the identical-row historical-frequency baseline with a slate-clustered 95% interval below
+// zero; calibration error (binned) <= 0.05. No hit-probability thresholds; no payout ranking (collected only).
+const dt=Date.parse;
+const GATES={slates:10,rows:300,maxCalibrationError:0.05};
+function ece(xs){const b=Array.from({length:10},()=>({n:0,p:0,y:0}));for(const x of xs){const k=Math.min(9,Math.floor(x.p*10));b[k].n++;b[k].p+=x.p;b[k].y+=x.y;}
+ return xs.length?b.reduce((s,v)=>s+(v.n?v.n*Math.abs(v.p/v.n-v.y/v.n):0),0)/xs.length:null;}
+function clusteredDiff(xs,seed=20261210,reps=1000){const by=new Map();for(const x of xs)(by.get(x.slate)??by.set(x.slate,[]).get(x.slate)).push((x.p-x.y)**2-(x.h-x.y)**2);
+ const cl=[...by.values()];if(cl.length<2)return null;let st=seed>>>0;const rnd=()=>{st=(st*1664525+1013904223)>>>0;return st/4294967296;};const d=[];
+ for(let i=0;i<reps;i++){let s=0,n=0;for(let j=0;j<cl.length;j++){const c=cl[Math.floor(rnd()*cl.length)];for(const v of c){s+=v;n++;}}d.push(s/n);}d.sort((a,b)=>a-b);
+ const all=cl.flat();return {mean:all.reduce((a,b)=>a+b,0)/all.length,ci95:[d[Math.floor(reps*0.025)],d[Math.floor(reps*0.975)-1]]};}
+// snapshots: [{readbackAt, rows:[{platform,sport,market,tier,offerId,asOf,startAt,pHigher:{v1..v4}}]}]; grades: graded rows.
+function evaluate(snapshots,grades){
+ const g=new Map();for(const r of grades)if(["higher","lower"].includes(r.outcome))g.set(JSON.stringify([r.platform,r.offerId,r.asOf]),r);
+ const slices=new Map();
+ for(const s of snapshots)for(const x of s.rows){if(!(dt(s.readbackAt)<dt(x.startAt)-15*60000))continue;const r=g.get(JSON.stringify([x.platform,x.offerId,x.asOf]));if(!r)continue;
+  const y=r.outcome==="higher"?1:0,h=r.baseline&&(r.baseline.higher+r.baseline.lower)>0?r.baseline.higher/(r.baseline.higher+r.baseline.lower):null;
+  for(const [m,p] of Object.entries(x.pHigher)){if(!Number.isFinite(p)||h==null)continue;const k=JSON.stringify([m,x.platform,x.tier??"standard",x.sport,x.market]);
+   const a=slices.get(k)??slices.set(k,new Map()).get(k);a.set(JSON.stringify([x.platform,x.offerId,x.asOf]),{p,h,y,slate:String(x.asOf).slice(0,10)});}}
+ const out=[];
+ for(const [k,m] of slices){const xs=[...m.values()],[model,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size;
+  const brier=xs.reduce((s,x)=>s+(x.p-x.y)**2,0)/xs.length,base=xs.reduce((s,x)=>s+(x.h-x.y)**2,0)/xs.length,e=ece(xs),d=xs.length>=GATES.rows&&slates>=GATES.slates?clusteredDiff(xs):null;
+  const qualified=slates>=GATES.slates&&xs.length>=GATES.rows&&!!d&&d.ci95[1]<0&&e<=GATES.maxCalibrationError;
+  out.push({model,platform,tier,sport,market,slates,rows:xs.length,brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,calibrationError:e==null?null:Math.round(e*1e4)/1e4,
+   brierDiffVsHistorical:d?{mean:Math.round(d.mean*1e5)/1e5,ci95:d.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,qualified});}
+ return out.sort((a,b)=>b.rows-a.rows);
+}
+module.exports={evaluate,GATES,ece};

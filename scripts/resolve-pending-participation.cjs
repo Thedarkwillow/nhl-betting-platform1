@@ -42,10 +42,19 @@ async function readParticipation(a,t,lookbackDays){
  return out;
 }
 // Pure classification of one pending row given the evidence lookups.
-function classify(r,{nbaGame,nhlGame,nflGame=null,names=new Map(),now=Infinity,nbaOfficial=null}){
+function classify(r,{nbaGame,nhlGame,nflGame=null,names=new Map(),now=Infinity,nbaOfficial=null,nbaOfficialBox=null}){
  if(!(Date.parse(r.startAt??r.identity?.startAt??"")<=now))return {status:"pending",reason:"event_not_started"};
  if(r.sport==="NBA"){
-  const g=nbaGame(r.eventId);if(!g)return {status:"pending",reason:"nba_reconciled_game_not_collected"};
+  const g=nbaGame(r.eventId);
+  if(!g){
+   // ESPN reconciliation missing (not collected or quarantined): the complete official NBA box plus the official
+   // pregame injury report decide, exactly as in the fallback below. Never inferred from the box alone.
+   const box=nbaOfficialBox?.(r.eventId);if(!box)return {status:"pending",reason:"nba_reconciled_game_not_collected"};
+   if(box.playerIds.has(String(r.playerId)))return {status:"pending",reason:"nba_played_market_not_settled"};
+   const team=teamOf(r),nm=nameOf(r)??names.get(String(r.playerId))??null;if(!nm)return {status:"pending",reason:"nba_player_name_unverified"};
+   const o=nbaOfficial?.(r,nm,team);
+   if(o&&/^out$/i.test(o.status))return {status:"void",reason:"did_not_play",evidence:{source:"official_nba_injury_report_out_and_absent_from_official_box",report:o.report,reportSha256:o.sha256,officialBoxAppearance:false,espnReconciliation:"unavailable"}};
+   return {status:"pending",reason:o?"nba_official_report_not_out:"+String(o.status).toLowerCase():"nba_espn_unavailable_not_on_official_report"};}
   if(g.players.some(p=>String(p.playerId)===String(r.playerId)))return {status:"pending",reason:"nba_played_market_not_settled"};
   const team=teamOf(r),nm=nameOf(r)??names.get(String(r.playerId))??null;
   if(!nm)return {status:"pending",reason:"nba_player_name_unverified"};
@@ -168,11 +177,20 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  for(const r of nflRows)if(NFL_ZERO_MARKETS[r.market]&&nfl.game(r)?.snaps.get(String(r.playerId))?.total>0)await summary(String(r.eventId));
  const nflGame=r=>{const g=nfl.game(r);return g&&{...g,marketFinals:nflFinals.get(String(r.eventId))??new Set(),
   zeroCheck:(row,espnId)=>verifyZero(summaries.get(String(row.eventId)),{market:row.market,team:g.team,espnId,period:row.period,officialTotal:incomplete.has(row.eventId+"|"+row.market)?NaN:teamTot.get(row.eventId+"|"+row.market+"|"+g.team)})};};
+ // Complete official NBA boxes (committed official final history): appearance set per game, only when every row is a
+ // verified official final with identity verified.
+ const boxes=new Map();try{const dir=path.join(root,"research/pickfinder-public-validation-v1/nba-final-history");
+  for(const f of fs.readdirSync(dir)){if(!/^[a-f0-9]{64}\.json$/.test(f))continue;let d;try{d=JSON.parse(fs.readFileSync(path.join(dir,f)));}catch{continue;}
+   if(d?.kind!=="nba_official_web_final_history_v1"||!Array.isArray(d.rows)||!d.rows.length)continue;
+   if(!d.rows.every(p=>p.officialGameFinalVerified===true&&p.identityVerified===true))continue;
+   if(!(Date.parse(d.capturedAt)<=t))continue;
+   boxes.set(String(d.gameId),{playerIds:new Set(d.rows.filter(p=>p.appeared===true).map(p=>String(p.playerId)))});}}catch{}
+ const officialBox=id=>boxes.get(String(id))??boxes.get(String(id).padStart(10,"0"))??null;
  const out=[],counts={},diag={byCohort:{},eventIdShape:{},nbaNotFound:{}};
  // Official NBA injury reports (public league PDFs) for started NBA games whose absent players are unexplained.
  const reports=new Map(),officialFor=new Map();let officialRequests=0;
  try{const N=require("../src/nba-official-injury-report.cjs"),{execFileSync}=require("node:child_process"),os=require("node:os");
-  const need=pending.filter(r=>r.sport==="NBA"&&Date.parse(r.startAt??r.identity?.startAt??"")<=t&&espn.get(String(r.eventId)));
+  const need=pending.filter(r=>r.sport==="NBA"&&Date.parse(r.startAt??r.identity?.startAt??"")<=t&&(espn.get(String(r.eventId))||officialBox(r.eventId)));
   for(const st of [...new Set(need.map(r=>r.startAt??r.identity?.startAt))].slice(0,40)){
    for(const url of N.candidates(Date.parse(st),8)){if(reports.has(url)){if(reports.get(url)){officialFor.set(st,reports.get(url));break;}continue;}
     if(officialRequests>=120)break;officialRequests++;
@@ -185,7 +203,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  }catch{}
  const nbaOfficial=(r,nm,team)=>{const o=officialFor.get(r.startAt??r.identity?.startAt);if(!o)return null;
   const hits=o.rows.filter(x=>canon(x.name)===canon(nm)&&(!team||x.team===team));return hits.length===1?{...hits[0],report:o.report,sha256:o.sha256}:null;};
- for(const r of pending){const c=classify(r,{nbaOfficial,nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id)),nflGame,names,now:t});
+ for(const r of pending){const c=classify(r,{nbaOfficial,nbaOfficialBox:officialBox,nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id)),nflGame,names,now:t});
   const k=r.sport+":"+(c.status==="pending"?"pending_":c.status+"_")+c.reason;counts[k]=(counts[k]??0)+1;
   // Counts-only diagnostics: cohort date, event-id shape, whether the event has started, NBA name/team match shape.
   const day=String(r.asOf??"").slice(0,10)||"unknown",started=Date.parse(r.identity?.startAt??r.startAt??"")<=t;

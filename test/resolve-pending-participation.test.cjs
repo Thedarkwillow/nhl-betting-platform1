@@ -60,3 +60,13 @@ test("NBA: official injury report Out + absent from the official box is a void; 
  a.equal(q.status,"pending");a.equal(q.reason,"nba_official_report_not_out:questionable");
  a.equal(classify(r,{nbaGame:()=>g,nhlGame:()=>null,now:Date.parse("2026-12-09T00:00:00Z")}).reason,"nba_not_in_box_or_absence_list");
 });
+
+test("NBA without ESPN reconciliation: official box plus official report Out voids; otherwise pending",()=>{
+ const box=id=>id==="g9"?{playerIds:new Set(["1"])}:null,off=(st)=>(r,nm)=>nm==="Al Horford"?{status:st,report:"r.pdf",sha256:"b".repeat(64)}:null;
+ const base={startAt:past,sport:"NBA",eventId:"g9",identity:{player:"Al Horford",team:"BOS"}};
+ const v=classify({...base,playerId:"77"},{...ev,nbaOfficialBox:box,nbaOfficial:off("Out")});a.equal(v.status,"void");a.equal(v.evidence.espnReconciliation,"unavailable");
+ a.equal(classify({...base,playerId:"77"},{...ev,nbaOfficialBox:box,nbaOfficial:off("Questionable")}).reason,"nba_official_report_not_out:questionable");
+ a.equal(classify({...base,playerId:"77"},{...ev,nbaOfficialBox:box,nbaOfficial:()=>null}).reason,"nba_espn_unavailable_not_on_official_report");
+ a.equal(classify({...base,playerId:"1"},{...ev,nbaOfficialBox:box,nbaOfficial:off("Out")}).reason,"nba_played_market_not_settled");
+ a.equal(classify({...base,eventId:"g8",playerId:"77"},{...ev,nbaOfficialBox:box,nbaOfficial:off("Out")}).reason,"nba_reconciled_game_not_collected");
+});

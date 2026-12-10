@@ -37,3 +37,9 @@ test("collector stops on 403, skips done matches and archives immutably",async()
  const blocked=await V.collect(memless(),{client:async()=>res(403,""),pause:async()=>{}});assert.equal(blocked.stopped,"http_403");
  function memless(){return {putIfAbsent:async()=>{},read:async()=>null};}
 });
+test("index slot lookup is logarithmic and exact",async()=>{
+ const m=new Set(),a={read:async k=>{a.n++;return m.has(k)?Buffer.from("1"):null;},n:0};
+ assert.equal(await V.nextIndex(a,"p/"),1);
+ for(let i=1;i<=1000;i++)m.add("p/"+i+".json");a.n=0;
+ assert.equal(await V.nextIndex(a,"p/"),1001);assert.ok(a.n<30);
+});

@@ -81,18 +81,28 @@ async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)
     report.games+=x.games.length;report.playerGames+=x.players.length;if(dry)continue;
     const doc={kind:"vlr_valorant_match_games_v1",source:ORIGIN,sourceUrl:ORIGIN+p.path,observedAt:p.observedAt,responseSha256:p.digest,...x};
     const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/matches/"+p.observedAt.slice(0,10)+"/"+id+"-"+sha(bytes).slice(0,16)+".json";
-    await immutable(a,key,bytes);await immutable(a,BASE+"/done/"+id+".json",Buffer.from(JSON.stringify({matchId:id,key,games:x.games.length,playerGames:x.players.length})+"\n"));
-    // Append-only index so readers never need a bucket listing.
-    let n=1;while(await a.read(BASE+"/index/"+n+".json",{missingOk:true}))n++;await immutable(a,BASE+"/index/"+n+".json",Buffer.from(JSON.stringify({matchId:id,key})+"\n"));
+    // Index before the done marker: an interrupted run can at worst index a match twice (readers dedupe by match id),
+    // never mark a match done without indexing it.
+    await immutable(a,key,bytes);await immutable(a,BASE+"/index/"+(await nextIndex(a,BASE+"/index/"))+".json",Buffer.from(JSON.stringify({matchId:id,key})+"\n"));
+    await immutable(a,BASE+"/done/"+id+".json",Buffer.from(JSON.stringify({matchId:id,key,games:x.games.length,playerGames:x.players.length})+"\n"));
     report.archived++;
    }catch(e){fail(/^[a-z_]+$/.test(e.message)?e.message:"parse_failed");}
   }
  }
  return report;
 }
-async function readAll(a,{max=100000}={}){
- const docs=[];for(let n=1;n<=max;n++){const ix=await a.read(BASE+"/index/"+n+".json",{missingOk:true});if(!ix)break;const b=await a.read(JSON.parse(ix.toString()).key,{missingOk:true});if(b)docs.push(JSON.parse(b.toString()));}
- return docs;
+// First free slot of a contiguous 1..n index chain in O(log n) reads (doubling, then binary search).
+async function nextIndex(a,prefix){
+ const has=async n=>Boolean(await a.read(prefix+n+".json",{missingOk:true}));
+ if(!(await has(1)))return 1;let lo=1,hi=2;while(await has(hi)){lo=hi;hi*=2;}
+ while(hi-lo>1){const mid=(lo+hi)>>1;if(await has(mid))lo=mid;else hi=mid;}return hi;
+}
+async function pool(items,n,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const j=i++;out[j]=await fn(items[j]);}}));return out;}
+async function readAll(a){
+ const n=(await nextIndex(a,BASE+"/index/"))-1,seen=new Set();
+ const docs=await pool(Array.from({length:n},(_,i)=>i+1),12,async k=>{const ix=await a.read(BASE+"/index/"+k+".json",{missingOk:true});if(!ix)return null;const e=JSON.parse(ix.toString());
+  const b=await a.read(e.key,{missingOk:true});return b?JSON.parse(b.toString()):null;});
+ return docs.filter(d=>d&&!seen.has(d.match?.matchId)&&seen.add(d.match?.matchId));
 }
 if(require.main===module)(async()=>{
  const args=process.argv.slice(2),dry=args.includes("--dry"),from=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[0]??1),to=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[1]??from);
@@ -100,4 +110,4 @@ if(require.main===module)(async()=>{
  const r=await collect(archiveFrom(process.env),{dry,pages,maxRequests:Number(process.env.VLR_MAX_REQUESTS||60)});
  console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_budget")process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"vlr_collection_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={resultIds,parseMatch,playerRow,collect,readAll,BASE};
+module.exports={resultIds,parseMatch,playerRow,collect,readAll,nextIndex,BASE};

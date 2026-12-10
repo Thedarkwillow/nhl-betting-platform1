@@ -29,7 +29,7 @@ function http({client,pause,report,maxRequests}){
   return text;
  };
 }
-async function appendIndex(a,key,at){let n=1;while(await a.read(BASE+"/index/"+n+".json",{missingOk:true}))n++;await immutable(a,BASE+"/index/"+n+".json",Buffer.from(JSON.stringify({key,at})+"\n"));return n;}
+async function appendIndex(a,key,at){const n=await require("./collect-vlr-valorant.cjs").nextIndex(a,BASE+"/index/");await immutable(a,BASE+"/index/"+n+".json",Buffer.from(JSON.stringify({key,at})+"\n"));return n;}
 async function readIndex(a,max=5000){const out=[];for(let n=1;n<=max;n++){const b=await a.read(BASE+"/index/"+n+".json",{missingOk:true});if(!b)break;out.push(JSON.parse(b.toString()));}return out;}
 
 async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),dry=false,maxRequests=30,historyDocs}={}){

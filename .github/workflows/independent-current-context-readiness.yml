@@ -1,17 +1,24 @@
 name: Independent traditional context readiness
 on:
   pull_request:
-    paths: ['scripts/morning-prop-evidence-audit.cjs','scripts/collect-independent-nba-injury-morning.cjs','test/morning-prop-evidence-audit.test.cjs','scripts/archived-source-evidence-readiness.cjs','test/independent-current-context-readiness.test.cjs','scripts/collect-independent-nhl-preview.cjs','test/independent-nhl-preview.test.cjs','scripts/independent-current-context-readiness.cjs','scripts/collect-independent-nba-position.cjs','test/collect-independent-nba-position.test.cjs','scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs','scripts/current-independent-identity.cjs','scripts/odds-dfs-independent-identity.cjs','test/current-independent-identity.test.cjs','scripts/independent-current-context-readiness.cjs','test/independent-current-context-readiness.test.cjs','.github/workflows/independent-current-context-readiness.yml']
+    paths: ['scripts/capture-readiness.cjs','test/capture-readiness.test.cjs','scripts/morning-prop-evidence-audit.cjs','scripts/collect-independent-nba-injury-morning.cjs','test/morning-prop-evidence-audit.test.cjs','scripts/archived-source-evidence-readiness.cjs','test/independent-current-context-readiness.test.cjs','scripts/collect-independent-nhl-preview.cjs','test/independent-nhl-preview.test.cjs','scripts/independent-current-context-readiness.cjs','scripts/collect-independent-nba-position.cjs','test/collect-independent-nba-position.test.cjs','scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs','scripts/current-independent-identity.cjs','scripts/odds-dfs-independent-identity.cjs','test/current-independent-identity.test.cjs','scripts/independent-current-context-readiness.cjs','test/independent-current-context-readiness.test.cjs','.github/workflows/independent-current-context-readiness.yml']
   push:
     branches: [main]
-    paths: ['scripts/morning-prop-evidence-audit.cjs','scripts/collect-independent-nba-injury-morning.cjs','test/morning-prop-evidence-audit.test.cjs','scripts/archived-source-evidence-readiness.cjs','test/independent-current-context-readiness.test.cjs','scripts/collect-independent-nhl-preview.cjs','test/independent-nhl-preview.test.cjs','scripts/independent-current-context-readiness.cjs','scripts/current-independent-identity.cjs','scripts/build-current-prop-identity-context.cjs','test/current-independent-identity.test.cjs','scripts/collect-independent-nba-position.cjs','test/collect-independent-nba-position.test.cjs','.github/workflows/independent-current-context-readiness.yml','scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs']
+    paths: ['scripts/capture-readiness.cjs','test/capture-readiness.test.cjs','scripts/morning-prop-evidence-audit.cjs','scripts/collect-independent-nba-injury-morning.cjs','test/morning-prop-evidence-audit.test.cjs','scripts/archived-source-evidence-readiness.cjs','test/independent-current-context-readiness.test.cjs','scripts/collect-independent-nhl-preview.cjs','test/independent-nhl-preview.test.cjs','scripts/independent-current-context-readiness.cjs','scripts/current-independent-identity.cjs','scripts/build-current-prop-identity-context.cjs','test/current-independent-identity.test.cjs','scripts/collect-independent-nba-position.cjs','test/collect-independent-nba-position.test.cjs','.github/workflows/independent-current-context-readiness.yml','scripts/odds-dfs-context-features.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/nba-shot-zone-paper.cjs','scripts/collect-independent-nfl-status.cjs']
   workflow_dispatch:
+    inputs:
+      mode: {description: 'context (default), capture (pre-capture readiness with bounded repair, 05:00-05:49 / 08:00-08:49 only) or capture-check (checks only, outside protected windows)', required: false, default: 'context'}
   schedule:
     - cron: '20 4 * * *'
       timezone: America/Los_Angeles
     - cron: '20 11 * * *'
       timezone: America/Los_Angeles
     - cron: '20 15 * * *'
+      timezone: America/Los_Angeles
+    # Pre-capture readiness (backup to the Cloudflare dispatch at the same times).
+    - cron: '25 5 * * *'
+      timezone: America/Los_Angeles
+    - cron: '25 8 * * *'
       timezone: America/Los_Angeles
 permissions:
   contents: read
@@ -29,9 +36,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/morning-prop-evidence-audit.test.cjs test/independent-current-context-readiness.test.cjs test/dfs-history-model-validation.test.cjs test/nba-shot-zone-paper.test.cjs test/morning-team-matchup-paper.test.cjs test/independent-nhl-preview.test.cjs test/current-independent-identity.test.cjs test/morning-nfl-role-shadow.test.cjs test/collect-independent-nba-position.test.cjs test/morning-court-ice-role-shadow.test.cjs
+      - run: node --test test/morning-prop-evidence-audit.test.cjs test/independent-current-context-readiness.test.cjs test/dfs-history-model-validation.test.cjs test/nba-shot-zone-paper.test.cjs test/morning-team-matchup-paper.test.cjs test/independent-nhl-preview.test.cjs test/current-independent-identity.test.cjs test/morning-nfl-role-shadow.test.cjs test/collect-independent-nba-position.test.cjs test/morning-court-ice-role-shadow.test.cjs test/capture-readiness.test.cjs
       - name: Read existing context and recover missing free-source packets
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && !(inputs.mode == 'capture' || inputs.mode == 'capture-check' || github.event.schedule == '25 5 * * *' || github.event.schedule == '25 8 * * *')
         env:
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -45,6 +52,24 @@ jobs:
             command -v pdftotext || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
             node scripts/independent-current-context-readiness.cjs | tee "$RUNNER_TEMP/context-readiness.json"
           fi
+      - name: Pre-capture readiness (identity coverage, board replay, bounded repair; counts only)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && (inputs.mode == 'capture' || inputs.mode == 'capture-check' || github.event.schedule == '25 5 * * *' || github.event.schedule == '25 8 * * *')
+        env:
+          GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -o pipefail
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          # Must finish before the protected windows (05:50 and 08:50); outside 05:00-05:49 and 08:00-08:49 it does not run.
+          if [ "$MODE" = capture-check ] && ! { { [ "$m" -ge 350 ] && [ "$m" -lt 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -lt 640 ]; }; }; then
+            timeout 20m node scripts/capture-readiness.cjs --check-only | tee "$RUNNER_TEMP/context-readiness.json"
+          elif [ "$MODE" != capture-check ] && { { [ "$m" -ge 300 ] && [ "$m" -lt 350 ]; } || { [ "$m" -ge 480 ] && [ "$m" -lt 530 ]; }; }; then
+            timeout 20m node scripts/capture-readiness.cjs | tee "$RUNNER_TEMP/context-readiness.json"
+          else echo '{"status":"outside_pre_capture_slot"}' | tee "$RUNNER_TEMP/context-readiness.json"; fi
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1
         with:

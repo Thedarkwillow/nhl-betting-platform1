@@ -51,8 +51,8 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
    const r=await requestWithRetry("GET",key);
    if(missingOk&&r.status===404)return null;
    if(!r.ok)throw Error("r2_read_denied");
-   if(Number(r.headers.get("content-length"))>40_000_000)throw Error("r2_object_too_large");
-   const b=Buffer.from(await r.arrayBuffer());if(b.length>40_000_000)throw Error("r2_object_too_large");
+   if(Number(r.headers.get("content-length"))>256_000_000)throw Error("r2_object_too_large");
+   const b=Buffer.from(await r.arrayBuffer());if(b.length>256_000_000)throw Error("r2_object_too_large");
    return b;
   }
  };

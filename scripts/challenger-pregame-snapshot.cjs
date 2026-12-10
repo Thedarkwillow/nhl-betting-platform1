@@ -11,6 +11,7 @@ const {readGrades,finalsAsOfEachFreeze,attachSpecialTeams}=require("./evaluate-m
 const {history}=require("./morning-paper-research.cjs");
 const frozen=require("../src/model-challenger-evaluation.cjs");
 const X=require("../src/tier-challenger-evaluation.cjs");
+const C=require("./pregame-context-inputs.cjs");
 const PREFIX="morning/challenger-pregame-v1",FREEZES="morning/paper-cal-v1",dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const LANES=["scheduled","underdog-scheduled","deployment","alltier-scheduled","alltier-underdog-scheduled","alltier-deployment"];
 const REVISIONS={v1:"bfc753a139e7ba6e",v2:"137b7706d58d6b6d",v3:"15388355475c7ef7",v4:"62d35e5e7dc4b7cc"};
@@ -34,22 +35,24 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const {grades}=await readGrades(a,t0,45);
  const finals=finalsAsOfEachFreeze(root,[...grades,...open],at,history);await attachSpecialTeams(a,finals,at);
  const idx=frozen.indexHistory(finals),cut=frozen.slateOf(at);
- const std=require("../src/challenger-v2-evaluation.cjs").buildRows(grades,finals).rows;
- const rows=open.map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:cut,t:dt(r.asOf),y:NaN,g:r,c:{...frozen.challengers(r,idx)}})).filter(r=>Number.isFinite(r.c.champion));
- const ctx={nba:null,nhl:require("../src/nhl-context-v4.cjs").buildNhlContext(finals),nfl:null};
+ const std=require("../src/challenger-v2-evaluation.cjs").buildRows(grades.filter(g=>dt(g.officialFinalAt)<dt(cut+"T08:00:00Z")),finals).rows;
+ const rows=open.filter(r=>C.eligible(r,t0)).map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:cut,t:dt(r.asOf),y:NaN,g:r,c:{...frozen.challengers(r,idx)}}));
+ const loaded=await C.load(a,finals,open,{at:t0});
+ const ctx={nba:loaded.nba,nhl:require("../src/nhl-context-v4.cjs").buildNhlContext(finals),nfl:loaded.nfl};
  const status={};
- for(const name of ["v1","v2","v3","v4"]){try{X.scoreModel(name,rows,std,finals,idx,cut,ctx);status[name]="scored";}catch(e){status[name]="failed:"+String(e?.name??"error");}}
+ for(const name of ["v1","v2","v3","v4"]){try{X.scoreModel(name,rows,std,finals,idx,cut,ctx);status[name]=rows.some(r=>Number.isFinite(r.c[X.KEYS[name]]))?"scored":"no_predictions";}catch(e){status[name]="failed:"+String(e?.name??"error");}}
  const completedAt=now();
  const out=rows.filter(r=>dt(r.g.startAt)>completedAt+15*60000).map(r=>{const p={};for(const [n,k] of Object.entries(X.KEYS))if(Number.isFinite(r.c[k]))p[n]=Math.round(r.c[k]*1e5)/1e5;
   return {platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.g.offerId,asOf:r.g.asOf,startAt:r.g.startAt,line:r.g.line,frozenModel:Number.isFinite(r.c.champion)?Math.round(r.c.champion*1e5)/1e5:null,pHigher:p};})
   .filter(x=>Object.keys(x.pHigher).length);
+ const coverage=C.coverage(open,rows,X.KEYS,out);
  const doc=Buffer.from(JSON.stringify({kind:"restricted_challenger_pregame_v1",date,startedAt:at,completedAt:new Date(completedAt).toISOString(),revisions:REVISIONS,
-  v5:"equals v4 until a v5 layer earns weight on earlier slates",trainingCut:cut,modelStatus:status,rows:out})+"\n");
+  v5:"equals v4 until a v5 layer earns weight on earlier slates",trainingCut:cut,modelStatus:status,contextSourceCoverage:loaded.counts,coverage,rows:out})+"\n");
  const key=PREFIX+"/"+date+"/"+hour+"-"+sha(doc).slice(0,16)+".json";await immutable(a,key,doc);
  const readbackAt=new Date(now()).toISOString();
  for(let i=0;i<200;i++)if(await a.putIfAbsent(PREFIX+"/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({key,digest:sha(doc),readbackAt})+"\n")))break;
  const byTier={};for(const x of out){const k=x.platform+"|"+x.tier;byTier[k]=(byTier[k]??0)+1;}
- return {status:"challenger_pregame_frozen",date,open:open.length,scoredRows:out.length,byTier,modelStatus:status,readbackAt};
+ return {status:"challenger_pregame_frozen",date,open:open.length,scoredRows:out.length,byTier,modelStatus:status,contextSourceCoverage:loaded.counts,coverage,readbackAt};
 }
 async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),readbackAt:x.readbackAt});}return out;}
 module.exports={run,readSnapshots,protectedWindow};

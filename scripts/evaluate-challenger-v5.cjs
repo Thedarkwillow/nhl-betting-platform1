@@ -23,7 +23,8 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
   for(const y of seasons)for(const [f,into] of [["snap_counts/snap_counts_"+y+".csv",snaps],["weekly_rosters/roster_weekly_"+y+".csv",ros]]){const r=await fetch("https://github.com/nflverse/nflverse-data/releases/download/"+f,{signal:AbortSignal.timeout(60000)});if(r.status===200)into.push(...csv(Buffer.from(await r.arrayBuffer()).toString()));}
   nfl=require("../src/nfl-context-v4.cjs").buildNflContext(snaps,ros);}catch{}
  // Prospective layers: sportsbook quotes (from Dec 10) and pregame decisions (from Dec 9), all observed before games.
- const days=[...Array(lookbackDays+1).keys()].map(i=>dayClock(t-i*86400000).date);
+ // These archives start on Dec 9-10; reading only those days keeps storage requests small.
+ const days=[...Array(lookbackDays+1).keys()].map(i=>dayClock(t-i*86400000).date).filter(d=>d>="2026-12-09");
  const sbDocs=[];for(const d of days)sbDocs.push(...await require("./sportsbook-precapture-prices.cjs").readDate(a,d).catch(()=>[]));
  let quotes=null;
  if(sbDocs.length){const {build}=require("./build-current-prop-identity-context.cjs"),{ROOT}=require("./build-current-prop-nfl-rush-context.cjs");

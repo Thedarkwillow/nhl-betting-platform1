@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-11T19:52:54Z",
+  "updatedAt": "2026-12-11T22:51:57.131Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
@@ -216,5 +216,6 @@
     "cg-2026-12-10-goblin-qualification-artifact (revision bridge #1045; zero qualified slices: evidence-time gate)",
     "cg-2026-12-11-qualification-joins (implemented #1060; production 48859529506)",
     "review PR #1028 (claude-esports): compatible; author to mark ready"
-  ]
+  ],
+  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot."
 }

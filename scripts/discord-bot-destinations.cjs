@@ -16,7 +16,12 @@ function config(env){
  // Prefer the exact secret verified by live run 48502083062. The older schema is retained only for compatibility.
  if(env.ELITE_STRIKERS_DISCORD_ROUTES){
   const c=verifiedConfig(env);if(c.status!=="configured")return {status:c.status};
-  return {status:env.ELITE_STRIKERS_ENABLED==="0"?"configured_disabled":"enabled",verifiedSchema:true,guildId:c.guildId,channels:{newProps:c.channels["new-props"],lineChanges:c.channels["line-changes"],recommendations:c.channels.recommendations}};
+  let split=null;
+  if(env.ELITE_STRIKERS_PLATFORM_ROUTES){
+   try{split=JSON.parse(env.ELITE_STRIKERS_PLATFORM_ROUTES);}catch{return {status:"invalid_split_routes"};}
+   if(!split||Object.keys(split).sort().join(",")!=="PrizePicks,Underdog"||!["PrizePicks","Underdog"].every(p=>split[p]&&Object.keys(split[p]).sort().join(",")===[...DESTS].sort().join(",")&&DESTS.every(d=>snow(split[p][d])))||new Set([...Object.values(split.PrizePicks),...Object.values(split.Underdog)]).size!==6)return {status:"invalid_split_routes"};
+  }
+  return {status:env.ELITE_STRIKERS_ENABLED==="0"?"configured_disabled":"enabled",verifiedSchema:true,guildId:c.guildId,channels:{newProps:c.channels["new-props"],lineChanges:c.channels["line-changes"],recommendations:c.channels.recommendations},split};
  }
  if(!env.ELITE_STRIKERS_DISCORD)return {status:"not_configured"};
  let c;try{c=JSON.parse(env.ELITE_STRIKERS_DISCORD);}catch{return {status:"invalid_config"};}
@@ -50,9 +55,10 @@ async function verify(env,cfg,client=fetch){
  const token=env.DISCORD_BOT_TOKEN;if(!token)return {status:"bot_token_missing"};
  const me=await api(client,token,"GET","/users/@me");if(me.status!==200)return {status:"bot_authentication_failed"};
  const bot=await me.json();if(bot?.bot!==true||!snow(bot.id))return {status:"bot_authentication_failed"};
- const out={};for(const d of DESTS){const r=await api(client,token,"GET","/channels/"+cfg.channels[d]);const j=r.status===200?await r.json():null;
-  out[d]=j&&j.id===cfg.channels[d]&&j.guild_id===cfg.guildId&&j.type===0?"verified":"unverified_http_"+r.status;}
- return {status:DESTS.every(d=>out[d]==="verified")?"all_destinations_verified":"destination_unverified",destinations:out,botId:bot.id};
+ const out={},targets=cfg.split?Object.entries(cfg.split).flatMap(([p,channels])=>DESTS.map(d=>[p+"."+d,channels[d]])):DESTS.map(d=>[d,cfg.channels[d]]);
+ for(const [d,id] of targets){const r=await api(client,token,"GET","/channels/"+id);const j=r.status===200?await r.json():null;
+  out[d]=j&&j.id===id&&j.guild_id===cfg.guildId&&j.type===0?"verified":"unverified_http_"+r.status;}
+ return {status:targets.every(([d])=>out[d]==="verified")?"all_destinations_verified":"destination_unverified",destinations:out,botId:bot.id};
 }
 
 // Public aggregates only: never read restricted player-level Underdog rows. The comparison
@@ -119,6 +125,43 @@ function productionItems(report,approval,now,goblinReport=null,qualification=nul
  return items;
 }
 
+
+// Named alerts use exact archived partner offer IDs internally, but expose only already
+// authorized derived display fields. The public comparison must match both receipt digests.
+function namedObservations(report,inputs,now,convert){
+ if(report?.ownerApprovedDerivedPartnerPublication!==true||report.researchOnly!==true||report.rawRowsPublished!==0||!Array.isArray(report.rows)||!Array.isArray(report.movement))return [];
+ const out=[],seen=new Set(),source="partner-api.prizepicks.com";
+ const safe=x=>typeof x==="string"&&x.length>0&&x.length<=100&&!/[\x00-\x1f<>@`]/.test(x);
+ const label=x=>x.replace(/[_*~|\\]/g," ");
+ const key=(o)=>JSON.stringify([o.identity.player,o.market,o.tier,o.line,dt(o.identity.startAt)]);
+ for(const m of report.movement){
+  if(m.platform!=="PrizePicks"||!["NBA","NHL","NFL"].includes(m.sport)||m.comparison!=="first_and_last_observed_same_day"||m.counts?.scopeConflicts!==0||!(dt(m.earlierObservedAt)<dt(m.laterObservedAt)&&dt(m.laterObservedAt)<=now&&now-dt(m.laterObservedAt)<=18*3600000)||day(now)!==day(dt(m.laterObservedAt)))continue;
+  const find=(d,t)=>inputs.filter(x=>x.platform==="PrizePicks"&&x.sport===m.sport&&x.d?.source===source&&x.r?.sha256===d&&x.r.observedAt===t);
+  const aa=find(m.earlierDigest,m.earlierObservedAt),bb=find(m.laterDigest,m.laterObservedAt);
+  if(!aa.length||!bb.length)continue;
+  const old=convert(m.sport,aa[0].d.rows,m.earlierObservedAt,{allTiers:true}),latest=convert(m.sport,bb[0].d.rows,m.laterObservedAt,{allTiers:true});
+  const prior=new Map(old.filter(o=>o.identity&&o.offerId).map(o=>[o.offerId,o]));
+  const permitted=new Set(report.rows.filter(r=>r.platform==="PrizePicks"&&r.source===source&&r.sport===m.sport&&r.sourceDigest===m.laterDigest&&r.observedAt===m.laterObservedAt&&r.researchOnly===true&&r.notRecommendation===true).map(r=>JSON.stringify([r.player,r.market,r.tier,r.line,dt(r.gameStartAt)])));
+  for(const o of latest){
+   if(!o.identity||!o.offerId||!["standard","goblin"].includes(o.tier)||!safe(o.identity.player)||!safe(o.market)||!Number.isFinite(o.line)||!(dt(o.identity.startAt)>now)||!permitted.has(key(o)))continue;
+   const p=prior.get(o.offerId);if(!p&&aa[0].d.rows.some(r=>r[0]===o.offerId))continue;
+   const scope=x=>JSON.stringify([x.providerPlayerId,x.providerEventId,x.market,x.period,x.identity.startAt]);
+   if(p&&scope(p)!==scope(o))continue;
+   const dest=p?"lineChanges":"newProps";
+   if(p&&p.line===o.line&&p.tier===o.tier&&JSON.stringify(p.sides)===JSON.stringify(o.sides))continue;
+   const id=hash(JSON.stringify(["es_named_observation_v1",m.sport,o.offerId,o.tier,o.line,o.sides,p?.line,p?.tier,p?.sides,m.laterDigest]));
+   if(seen.has(id))continue;seen.add(id);
+   const change=p?(p.line===o.line?String(o.line):p.line+" → "+o.line)+(p.tier!==o.tier?" ("+p.tier+" → "+o.tier+")":""):String(o.line);
+   const directions=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s)).join(" / ");
+   out.push({id,dest,platform:"PrizePicks",expiresAt:Math.min(dt(o.identity.startAt),dt(m.laterObservedAt)+18*3600000),content:"**PrizePicks "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+o.tier+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+(directions?" · "+directions:"")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
+  }
+ }
+ // Alternate destinations to avoid a large new-prop list starving movement notifications.
+ const n=out.filter(x=>x.dest==="newProps"),l=out.filter(x=>x.dest==="lineChanges"),ordered=[];
+ for(let i=0;i<Math.max(n.length,l.length);i++){if(n[i])ordered.push(n[i]);if(l[i])ordered.push(l[i]);}
+ return ordered;
+}
+
 // Reserve in the archive before posting; confirm after a receipt whose channel matches. Ambiguous outcomes are not resent.
 async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false}={}){
  const token=env.DISCORD_BOT_TOKEN,res={sent:0,alreadyClaimed:0,unconfirmedClaims:0,failed:0,expired:0,byDest:{}};
@@ -128,7 +171,9 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   if(production&&res.sent>=4)break;
   if(!DESTS.includes(it.dest)||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
   if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;continue;}
-  const base="morning/discord-bot-ledger/"+cfg.guildId+"/"+cfg.channels[it.dest]+"/"+it.dest+"/"+it.id;
+  const channel=cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
+  if(!snow(channel))throw Error("unverified_platform_route");
+  const base="morning/discord-bot-ledger/"+cfg.guildId+"/"+channel+"/"+it.dest+"/"+it.id;
   const confirmedKey=base+"-confirmed.json",reservedKey=base+"-reserved.json";
   if(!await a.putIfAbsent(reservedKey,Buffer.from(JSON.stringify({at:new Date(now()).toISOString()})+"\n"))){
    const existing=await a.read(confirmedKey,{missingOk:true});
@@ -136,17 +181,17 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
    res.unconfirmedClaims++;continue;
   }
   if(protectedWindow(now())||(it.expiresAt!==undefined&&!(it.expiresAt>now()))){res.expired++;continue;}
-  const r=await api(client,token,"POST","/channels/"+cfg.channels[it.dest]+"/messages",{content:it.content,nonce:hash(base).slice(0,24),enforce_nonce:true,allowed_mentions:{parse:[]}});
+  const r=await api(client,token,"POST","/channels/"+channel+"/messages",{content:it.content,nonce:hash(base).slice(0,24),enforce_nonce:true,allowed_mentions:{parse:[]}});
   const j=r.status===200||r.status===201?await r.json():null;
-  if(!j||!snow(j.id)||j.channel_id!==cfg.channels[it.dest]||(botId&&j.author?.id!==botId)||j.content!==it.content){res.failed++;break;}
-  const bytes=Buffer.from(JSON.stringify({kind:"discord_delivery_receipt_v2",proof:hash(cfg.channels[it.dest]+"|"+j.id)})+"\n");
+  if(!j||!snow(j.id)||j.channel_id!==channel||(botId&&j.author?.id!==botId)||j.content!==it.content){res.failed++;break;}
+  const bytes=Buffer.from(JSON.stringify({kind:"discord_delivery_receipt_v2",proof:hash(channel+"|"+j.id)})+"\n");
   await a.putIfAbsent(confirmedKey,bytes);
   const got=await a.read(confirmedKey);if(!Buffer.isBuffer(got)||!bytes.equals(got))throw Error("delivery_receipt_readback_failed");
   res.sent++;res.byDest[it.dest]=(res.byDest[it.dest]??0)+1;
  }
  return res;
 }
-module.exports={config,route,digests,verify,deliver,productionItems,DESTS};
+module.exports={config,route,digests,verify,deliver,productionItems,namedObservations,DESTS};
 if(require.main===module)(async()=>{
  const mode=process.env.ES_MODE??"verify",cfg=config(process.env);
  if(protectedWindow(Date.now())){console.log(JSON.stringify({status:"protected_window_skip",paidRequests:0}));return;}
@@ -157,12 +202,24 @@ if(require.main===module)(async()=>{
  if(mode==="verify")return;
  const {archiveFrom}=require("./morning-board-identity-join.cjs"),a=archiveFrom(process.env);
  if(mode==="test"){const run=process.env.GITHUB_RUN_ID??"local";
-  const items=DESTS.map(d=>({id:hash(JSON.stringify(["es_test_v1",d,run])),dest:d,content:"🧪 **Test message** from Sports Research Bot for #"+({newProps:"new-props",lineChanges:"line-changes",recommendations:"recommendations"})[d]+". No live offer or prediction."}));
-  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId});console.log(JSON.stringify({mode,...out}));if(out.failed||out.unconfirmedClaims||out.sent+out.alreadyClaimed!==3)process.exitCode=1;return;}
+  const items=(cfg.split?["PrizePicks","Underdog"].flatMap(platform=>DESTS.map(d=>({d,platform}))):DESTS.map(d=>({d}))).map(({d,platform})=>({id:hash(JSON.stringify(platform?["es_test_v1",d,run,platform]:["es_test_v1",d,run])),dest:d,platform,content:"🧪 **Test message** from Sports Research Bot for #"+({newProps:"new-props",lineChanges:"line-changes",recommendations:"recommendations"})[d]+". No live offer or prediction."}));
+  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId});console.log(JSON.stringify({mode,...out}));if(out.failed||out.unconfirmedClaims||out.sent+out.alreadyClaimed!==items.length)process.exitCode=1;return;}
  if(mode==="deliver"){if(cfg.status!=="enabled"){console.log(JSON.stringify({status:"production_delivery_disabled"}));return;}
   if(!cfg.verifiedSchema)throw Error("verified_route_secret_required");
   const fs=require("node:fs"),read=f=>{try{return JSON.parse(fs.readFileSync(f,"utf8"));}catch(e){if(e.code==="ENOENT")return null;throw e;}};
-  const items=productionItems(read("data/multisport-board-model-research.json"),read("data/approved-individual-prop-research.json"),Date.now(),read("data/tier-challenger-research.json"),read("data/model-qualification.json"));
+  const report=read("data/multisport-board-model-research.json"),now=Date.now();
+  const approval=read("data/approved-individual-prop-research.json"),q=read("data/model-qualification.json");
+  const items=cfg.split?["PrizePicks","Underdog"].flatMap(platform=>productionItems(report?{...report,movement:(report.movement??[]).filter(m=>m.platform===platform)}:null,platform==="PrizePicks"?approval:null,now,null,q).map(it=>({...it,platform}))):productionItems(report,approval,now,null,q);
+  if(report?.ownerApprovedDerivedPartnerPublication===true&&Array.isArray(report.movement)){
+   try{
+    const {discover}=require("./multisport-board-model-intake.cjs"),{fromPartner}=require("./morning-paper-research.cjs");
+    const priorRuns=(report.results??[]).filter(r=>r.lane==="manual"&&/^\d+$/.test(r.sourceRun??"")).map(r=>r.sourceRun);
+    const inputs=await discover(a,day(now),new Date(now).toISOString(),null,priorRuns);
+    const named=namedObservations(report,inputs,now,fromPartner);
+    const recs=items.filter(x=>x.dest==="recommendations"),summaries=items.filter(x=>x.dest!=="recommendations");
+    items.splice(0,items.length,...recs,...named,...summaries);
+   }catch{console.log(JSON.stringify({namedObservations:"archive_input_unverified"}));}
+  }
   const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true});
   console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"production_delivery_unconfirmed":out.sent?"production_delivered":items.length?"production_no_new_delivery":"production_no_eligible_events",candidates:items.length,...out,rawRowsPublished:0,paidRequests:0}));
   if(out.failed||out.unconfirmedClaims)process.exitCode=1;}

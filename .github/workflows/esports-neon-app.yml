@@ -1,0 +1,54 @@
+name: Esports Neon application checks
+on:
+  pull_request:
+    paths:
+      - 'apps/esports-neon/**'
+      - '.github/workflows/esports-neon-app.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/esports-neon/frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: apps/esports-neon/frontend
+      - run: npm run build
+        working-directory: apps/esports-neon/frontend
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r apps/esports-neon/backend/requirements.txt
+      - run: python -m py_compile apps/esports-neon/backend/api.py
+  neon-readback:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r apps/esports-neon/backend/requirements.txt httpx
+      - working-directory: apps/esports-neon
+        env:
+          DATABASE_URL: ${{ secrets.ESPORTS_NEON_READONLY_DATABASE_URL }}
+        run: |
+          python - <<'PY'
+          import os
+          from fastapi.testclient import TestClient
+          from backend.api import app
+          assert os.environ.get("DATABASE_URL"), "Missing read-only Neon connection secret"
+          with TestClient(app) as client:
+              for path in ("matches/upcoming", "matches/finished", "stats/accuracy"):
+                  response = client.get("/api/" + path)
+                  assert response.status_code == 200, f"{path}: HTTP {response.status_code}"
+                  print(path, "rows:", len(response.json()))
+          PY

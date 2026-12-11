@@ -59,7 +59,7 @@ Lane owner: claude-models. Evidence only; no checklist item is checked off from 
   - The ≥10-slate, ≥300-row gates are unchanged.
 
 ### NBA identity: today's missing game is the NBA Cup championship (correct abstention)
-- [#1051](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1051) and [#1054](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1054) add counts-only diagnostics. Diagnosis [48852461839](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48852461839) shows `nba_preview_unavailable_day0_no_official_preview_routes` and no per-game exclusions.
+- [#1051](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1051) and [#1054](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1054) add counts-only diagnostics. Diagnosis [48853058721](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48853058721) shows `nba_preview_unavailable_day0_no_official_preview_routes` and no per-game exclusions.
 - **Cause:** 2026-12-11 has a single NBA game, the NBA Cup championship (neutral site, not a regular-season game). The official preview-link pattern accepts only regular-season game IDs (`002…`), so the final has no preview route.
   - This also explains Dec 10's 120 rows for "the Dec 11 game" and today's 128 Underdog NBA rows.
 - **Decision:** leave it excluded. A one-off neutral-site final would break the frozen models' home/away and venue features, and widening the ID pattern isn't justified for one game a year. The Dec 10 transient-403 fix (#1027) remains useful.

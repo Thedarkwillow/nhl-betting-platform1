@@ -56,9 +56,18 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  if(require("./evaluate-challenger-v4.cjs").revision(root)!==REVISIONS.v4)throw Error("v4_revision_changed");
  const {date,hour}=dayClock(t0),at=new Date(t0).toISOString();
  const open=(await todaysRows(a,date)).filter(r=>dt(r.startAt)>t0+45*60000);
+ // Separate labelled slice (owner decision 2026-12-11): PrizePicks-labelled NBA thresholds from The Odds API ledger.
+ const OT=require("../src/odds-threshold-slice.cjs"),{readLedger}=require("./grade-odds-threshold-ledger.cjs");
+ const ledgerRows=[];for(const slot of ["06","09"]){try{ledgerRows.push(...(await readLedger(a,date,slot)).rows);}catch{}}
+ const secondary=OT.offers(ledgerRows).filter(o=>dt(o.asOf)<=t0&&dt(o.startAt)>t0+45*60000),secondaryStats={ledgerRows:ledgerRows.length,offers:secondary.length,insufficientHistory:0};
+ open.push(...secondary);
  mark("read_frozen_rows");if(!open.length)return {status:"no_open_frozen_rows",date};
  const {grades}=await readGrades(a,t0,45);mark("read_grades");
  const finals=finalsAsOfEachFreeze(root,[...grades,...open],at,history);await attachSpecialTeams(a,finals,at);mark("finals_as_of");
+ // Pregame historical baseline for secondary offers (finals archived before each offer's freeze); too little history
+ // drops the offer, as the paper freeze does.
+ for(let i=open.length-1;i>=0;i--){const o=open[i];if(!o.secondarySource)continue;const b=OT.baseline(o,finals);
+  if(!b){open.splice(i,1);secondaryStats.insufficientHistory++;continue;}o.baseline=b;}
  const idx=frozen.indexHistory(finals),cut=frozen.slateOf(at);
  const std=require("../src/challenger-v2-evaluation.cjs").buildRows(grades.filter(g=>dt(g.officialFinalAt)<dt(cut+"T08:00:00Z")),finals).rows;
  const rows=open.filter(r=>C.eligible(r,t0)).map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:cut,t:dt(r.asOf),y:NaN,g:r,c:{...frozen.challengers(r,idx)}}));
@@ -103,7 +112,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  status.v5=v5.rows?"scored":"no_predictions";mark("v5");
  const completedAt=now();
  const out=rows.filter(r=>dt(r.g.startAt)>completedAt+15*60000).map(r=>{const p={};for(const [n,k] of Object.entries(X.KEYS))if(Number.isFinite(r.c[k]))p[n]=Math.round(r.c[k]*1e5)/1e5;if(Number.isFinite(r.v5?.p))p.v5=Math.round(r.v5.p*1e5)/1e5;
-  return {platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.g.offerId,asOf:r.g.asOf,startAt:r.g.startAt,line:r.g.line,frozenModel:Number.isFinite(r.c.champion)?Math.round(r.c.champion*1e5)/1e5:null,pHigher:p,v5Inputs:r.v5?{...r.v5,p:undefined,injury:r.v5.injury==null?null:Math.round(r.v5.injury*1e5)/1e5,opponent:r.v5.opponent==null?null:Math.round(r.v5.opponent*1e5)/1e5}:null};})
+  return {platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.g.offerId,asOf:r.g.asOf,startAt:r.g.startAt,line:r.g.line,frozenModel:Number.isFinite(r.c.champion)?Math.round(r.c.champion*1e5)/1e5:null,pHigher:p,...(r.g.secondarySource?{secondarySource:true,historicalHigher:Math.round(r.g.baseline.higher/(r.g.baseline.higher+r.g.baseline.lower)*1e5)/1e5}:{}),v5Inputs:r.v5?{...r.v5,p:undefined,injury:r.v5.injury==null?null:Math.round(r.v5.injury*1e5)/1e5,opponent:r.v5.opponent==null?null:Math.round(r.v5.opponent*1e5)/1e5}:null};})
   .filter(x=>Object.keys(x.pHigher).length);
  const coverage=C.coverage(open,rows,X.KEYS,out);
  const doc=Buffer.from(JSON.stringify({kind:"restricted_challenger_pregame_v1",date,startedAt:at,completedAt:new Date(completedAt).toISOString(),revisions:REVISIONS,
@@ -112,7 +121,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  const readbackAt=new Date(now()).toISOString();
  for(let i=0;i<200;i++)if(await a.putIfAbsent(PREFIX+"/"+date+"/index/"+i+".json",Buffer.from(JSON.stringify({key,digest:sha(doc),readbackAt})+"\n")))break;
  const byTier={};for(const x of out){const k=x.platform+"|"+x.tier;byTier[k]=(byTier[k]??0)+1;}
- return {status:"challenger_pregame_frozen",date,stages,open:open.length,eligibleRows:rows.length,scoredRows:out.length,byTier,modelStatus:status,v5,contextSourceCoverage:loaded.counts,coverage,readbackAt};
+ return {status:"challenger_pregame_frozen",date,stages,secondaryOddsApi:secondaryStats,open:open.length,eligibleRows:rows.length,scoredRows:out.length,byTier,modelStatus:status,v5,contextSourceCoverage:loaded.counts,coverage,readbackAt};
 }
 async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),readbackAt:x.readbackAt});}return out;}
 module.exports={run,readSnapshots,protectedWindow,workKey,pollWorker};

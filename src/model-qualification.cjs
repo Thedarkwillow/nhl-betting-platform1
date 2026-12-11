@@ -27,7 +27,10 @@ function evaluate(snapshots,grades){
   if(!same(x.sport,r.sport)||!same(x.market,r.market)||!(x.line==null||r.line==null||Number(x.line)===Number(r.line))){bump(x,"identityMismatch");continue;}
   if(r.outcome==="pending"){bump(x,"pending");continue;}if(r.outcome==="void"){bump(x,"void");continue;}if(r.outcome==="push"){bump(x,"push");continue;}
   if(!["higher","lower"].includes(r.outcome)){bump(x,"otherOutcome");continue;}
-  const y=r.outcome==="higher"?1:0,h=r.baseline&&(r.baseline.higher+r.baseline.lower)>0?r.baseline.higher/(r.baseline.higher+r.baseline.lower):null;
+  // Secondary (Odds API) offers carry no grade-side baseline: use the historical frequency the snapshot archived
+  // pregame on the row itself (never recomputed after the game).
+  const y=r.outcome==="higher"?1:0,h=r.baseline&&(r.baseline.higher+r.baseline.lower)>0?r.baseline.higher/(r.baseline.higher+r.baseline.lower):
+   x.secondarySource===true&&Number.isFinite(x.historicalHigher)&&x.historicalHigher>0&&x.historicalHigher<1?x.historicalHigher:null;
   if(h==null){bump(x,"missingBaseline");continue;}
   if(!seen.has(key)){seen.add(key);bump(x,"decided");}
   for(const [m,p] of Object.entries(x.pHigher)){if(!Number.isFinite(p))continue;

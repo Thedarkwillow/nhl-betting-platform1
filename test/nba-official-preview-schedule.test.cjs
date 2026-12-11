@@ -45,3 +45,11 @@ test("transient CDN 403 on a preview page is retried once; a persistent failure 
  let calls=0;const gone=async(url,o)=>url.includes("/game/")?(calls++,{ok:false,status:404,text:async()=>""}):base(url,o);
  await assert.rejects(collect(date,at,gone,()=>at,{pause}),/verified/);assert.equal(calls,1);
 });
+
+test("NBA Cup knockout games (season type 006) are accepted with the same checks; other types are not",async()=>{
+ const cup="/game/mia-vs-phi-0062600002",mk=r=>async url=>({ok:true,text:async()=>url.includes("scoreboard?")?JSON.stringify({events:[event]}):url.includes("/games?")?'<a href="'+r+'">Preview</a>':'<a href="'+r+'">Summary</a> Wednesday, November 25th, 2026 5:00 PM ET'});
+ const r=await collect(date,at,mk(cup),()=>at);assert.equal(r.games.length,1);assert.equal(r.games[0].gameId,62600002);
+ await assert.rejects(collect(date,at,mk("/game/mia-vs-phi-0042600002"),()=>at),/preview/);
+ const {links}=require("../scripts/nba-public-schedule-corroboration.cjs");
+ assert.equal(links('<a href="'+cup+'">x</a>').size,0);assert.equal(links('<a href="'+cup+'">x</a>',{includeCupKnockout:true}).size,1);
+});

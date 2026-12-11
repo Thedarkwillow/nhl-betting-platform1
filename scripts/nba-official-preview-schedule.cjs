@@ -7,7 +7,7 @@ const dt=Date.parse,hash=s=>crypto.createHash("sha256").update(s).digest("hex");
 const et=t=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
 function previewLinks(html){
  const out=new Set();
- for(const m of html.matchAll(/<a\b[^>]*\bhref=["']((?:https:\/\/www\.nba\.com)?\/game\/[a-z]{3}-vs-[a-z]{3}-002\d{7})(?:[?#][^"']*)?["'][^>]*>([\s\S]*?)<\/a>/gi)){
+ for(const m of html.matchAll(/<a\b[^>]*\bhref=["']((?:https:\/\/www\.nba\.com)?\/game\/[a-z]{3}-vs-[a-z]{3}-00[26]\d{7})(?:[?#][^"']*)?["'][^>]*>([\s\S]*?)<\/a>/gi)){
   const content=m[2].replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
   if(/^Preview$/i.test(content))out.add(new URL(m[1],"https://www.nba.com").pathname);
  }
@@ -38,7 +38,7 @@ async function collect(date,at,client=fetch,clock=()=>new Date().toISOString(),o
  // Today or the next two Eastern dates only (next-day slates are listed on morning boards).
  const ahead=[0,1,2].map(k=>et(dt(at)+k*86400000));if(!ahead.includes(date))throw Error("incorrect date");
  const sourceUrl="https://www.nba.com/games?date="+date;
- const raw=await get(sourceUrl,client,"text/html",opts),found=links(raw),previews=previewLinks(raw);
+ const raw=await get(sourceUrl,client,"text/html",opts),found=links(raw,{includeCupKnockout:true}),previews=previewLinks(raw);
  if(!found.size||!previews.size)throw Error("no official preview routes");
  const espnUrl="https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates="+date.replace(/-/g,"")+"&limit=100";
  const independentRaw=await get(espnUrl,client,"application/json",opts),rows=espnGames(JSON.parse(independentRaw),date,at);
@@ -49,7 +49,7 @@ async function collect(date,at,client=fetch,clock=()=>new Date().toISOString(),o
   if(!previews.has(route)){excluded.noPreview++;continue;}
   // A preview page that cannot be fetched excludes only that game (it stays unverified), not the whole date.
   const url="https://www.nba.com"+route;let html;try{html=await get(url,client,"text/html",opts);}catch{excluded.previewFetchFailed++;continue;}
-  if(!pageTime(html,x.startAt,url)){excluded.clockMismatch++;continue;}
+  if(!pageTime(html,x.startAt,url,{includeCupKnockout:true})){excluded.clockMismatch++;continue;}
   games.push({...x,gameId:Number(id),status:1,sourceUrl:url,sourceResponseSha256:hash(html),statusEvidence:"official dated preview link plus ESPN explicit scheduled status"});
  }
  if(!games.length||new Set(games.map(x=>x.gameId)).size!==games.length)throw Error("no verified upcoming matchups");

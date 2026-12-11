@@ -7,12 +7,15 @@ const core=require("../src/nba-research-pipeline-v1.cjs");
 const dt=Date.parse,et=t=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t));
 const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
 const official="https://www.nba.com";
-function links(html,{includeHistoricalSeasonTypes=false}={}){
+function links(html,{includeHistoricalSeasonTypes=false,includeCupKnockout=false}={}){
  const out=new Map();
  // Pregame production callers retain their regular-season-only contract.
  // Bounded independent historical validation may also inspect preseason and playoff finals.
  const pattern=includeHistoricalSeasonTypes
   ? /(?:https:\/\/www\.nba\.com)?\/game\/([a-z]{3})-vs-([a-z]{3})-(00[124]\d{7})(?!\d)/gi
+  : includeCupKnockout
+  // NBA Cup knockout games carry season type 006 (Dec 11 2026 slate); opt-in for the pregame identity schedule only.
+  ? /(?:https:\/\/www\.nba\.com)?\/game\/([a-z]{3})-vs-([a-z]{3})-(00[26]\d{7})(?!\d)/gi
   : /(?:https:\/\/www\.nba\.com)?\/game\/([a-z]{3})-vs-([a-z]{3})-(002\d{7})(?!\d)/gi;
  for(const m of html.matchAll(pattern)){
   const away=m[1].toUpperCase(),home=m[2].toUpperCase(),id=m[3],k=away+"@"+home;
@@ -20,9 +23,9 @@ function links(html,{includeHistoricalSeasonTypes=false}={}){
  }
  return out;
 }
-function pageTime(html,start,url){
+function pageTime(html,start,url,{includeCupKnockout=false}={}){
  const u=new URL(url),id=u.pathname.split("-").at(-1);
- if(u.origin!==official||!/^\/game\/[a-z]{3}-vs-[a-z]{3}-002\d{7}$/.test(u.pathname))return false;
+ if(u.origin!==official||!(includeCupKnockout?/^\/game\/[a-z]{3}-vs-[a-z]{3}-00[26]\d{7}$/:/^\/game\/[a-z]{3}-vs-[a-z]{3}-002\d{7}$/).test(u.pathname))return false;
  // Require the page itself to reference its exact game route, not just an HTTP 200.
  if(!html.toLowerCase().includes(u.pathname.toLowerCase()))return false;
  const clean=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<[^>]*>/g," ").replace(/&(?:nbsp|#160|#xA0);/gi," ").replace(/\s+/g," ");

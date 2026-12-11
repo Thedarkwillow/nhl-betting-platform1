@@ -17,7 +17,7 @@ const gamePair=(s,g)=>({home:code(s,g.teams.find(t=>t.homeAway==="home")?.abbr),
 function officialNBA(doc){
  return (doc?.leagueSchedule?.gameDates??[]).flatMap(d=>d.games??[]).flatMap(g=>{
   const id=String(g.gameId??"");const start=g.gameDateTimeUTC;
-  if(!/^002\d{7}$/.test(id)||g.gameStatus!==1||!Number.isFinite(dt(start)))return [];
+  if(!/^00[26]\d{7}$/.test(id)||g.gameStatus!==1||!Number.isFinite(dt(start)))return [];
   const team=(t,homeAway)=>({abbr:t?.teamTricode,name:[t?.teamCity,t?.teamName].filter(Boolean).join(" "),homeAway});
   const teams=[team(g.homeTeam,"home"),team(g.awayTeam,"away")];
   return teams.every(t=>/^[A-Z]{3}$/.test(t.abbr??""))?[{id:String(Number(id)),startAt:new Date(dt(start)).toISOString(),teams}]:[];

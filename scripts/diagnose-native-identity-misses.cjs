@@ -8,7 +8,9 @@ const dt=Date.parse,M=require("../assets/current-prop-research.js");
 async function run(a,{date,slot}){
  const ident=await require("./current-independent-identity.cjs").asOfIdentity(a,new Date(dt(date+"T"+(slot==="09"?"17":"14")+":05:00Z")).toISOString());
  const out={kind:"public_native_identity_miss_diagnosis_v1",date,slot,identityEvents:{},sports:{}};
- for(const e of ident.events)out.identityEvents[e.sport]=(out.identityEvents[e.sport]??0)+1;
+ const etDay=t=>Number.isFinite(dt(t))?new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t)):"invalid";
+ out.identityEventDays={};out.identityDiagnostics=ident.diagnostics??null;
+ for(const e of ident.events){out.identityEvents[e.sport]=(out.identityEvents[e.sport]??0)+1;const d=(out.identityEventDays[e.sport]??={});const k=etDay(e.startAt)+"|"+(e.source??"local");d[k]=(d[k]??0)+1;}
  for(const sport of ["NBA","NHL"]){
   const rec=await a.read(["morning",date,slot,"underdog-native","scheduled",sport+"-receipt.json"].join("/"),{missingOk:true});
   if(!rec){out.sports[sport]={status:"no_receipt"};continue;}
@@ -19,7 +21,7 @@ async function run(a,{date,slot}){
   for(const row of doc.rows){if(matched.has(row.offerId))continue;const o=row.identity;if(!o){c.missNoIdentity++;continue;}
    const t=teamIdentityKey(sport,o.team),v=teamIdentityKey(sport,o.opponent),pair=evs.filter(x=>x.keys.includes(t)&&x.keys.includes(v));
    const h=Math.round((dt(o.startAt)-dt(doc.at))/3600000);c.startHoursAhead[h]=(c.startHoursAhead[h]??0)+1;
-   if(!pair.length){c.pairAbsent++;continue;}
+   if(!pair.length){c.pairAbsent++;const k=etDay(o.startAt)+(t&&v?"|teams_known":"|team_unknown");(c.pairAbsentByDay??={})[k]=(c.pairAbsentByDay[k]??0)+1;continue;}
    // Roster-field conflicts: which field disagrees (counts and position code pairs only; no names or numbers).
    const st=M.prepareIdentities({identityEvents:ident.events.filter(e=>e.sport===sport),offers:[o]},doc.at)[0];
    if(st?.status==="identity_roster_fields_conflict"){c.rosterFieldConflicts??={jerseyOnly:0,positionOnly:0,both:0,positionPairs:{},jerseyPresence:{}};
@@ -79,7 +81,16 @@ async function previewProbe({client=fetch,now=new Date().toISOString()}={}){
  const out={kind:"public_nba_preview_probe_v1",at:now,days:{}};
  for(let k=0;k<3;k++){const day=et(dt(now)+k*86400000);
   try{const r=await P.collect(day,now,client);out.days[day]={games:r.games.length,excluded:r.excluded??null};}
-  catch(e){out.days[day]={error:/^[a-z ]+$/i.test(e?.message??"")?e.message:"unclassified"};}}
+  catch(e){out.days[day]={error:/^[a-z ]+$/i.test(e?.message??"")?e.message:"unclassified"};
+   // Page shape for a failed date (counts and short link labels only): game links by season-type prefix, and the
+   // label text of /game/ anchors, so a markup change can be told apart from an empty slate.
+   try{const r=await client("https://www.nba.com/games?date="+day,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{Accept:"text/html","User-Agent":"NBA schedule research/1.0"}});
+    const html=r.ok?await r.text():"",labels={},types={};
+    for(const m of html.matchAll(/\/game\/[a-z]{3}-vs-[a-z]{3}-(00\d)\d{7}/gi))types[m[1]]=(types[m[1]]??0)+1;
+    for(const m of html.matchAll(/<a\b[^>]*\bhref=["'](?:https:\/\/www\.nba\.com)?\/game\/[^"']+["'][^>]*>([\s\S]*?)<\/a>/gi)){
+     const t=m[1].replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();const k=t.length<=24&&/^[A-Za-z &]*$/.test(t)?t||"(empty)":"(other)";
+     if(labels[k]!==undefined||Object.keys(labels).length<20)labels[k]=(labels[k]??0)+1;}
+    out.days[day].page={status:r.status,bytes:html.length,gameLinksByType:types,anchorLabels:labels};}catch{out.days[day].page={status:"fetch_failed"};}}}
  return out;
 }
 if(require.main===module&&process.argv[2]==="nba-preview")previewProbe().then(r=>console.log(JSON.stringify(r))).catch(()=>{process.exitCode=1;});

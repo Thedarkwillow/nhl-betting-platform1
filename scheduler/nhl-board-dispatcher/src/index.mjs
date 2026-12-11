@@ -214,6 +214,24 @@ export async function sundayContextTick({env,now=new Date(),client=fetch}={}){
  if(![200,204].includes(r?.status))throw Error("sunday context dispatch failed HTTP "+Number(r?.status||0));
  return {decision:"sunday_context_dispatched",day:clock.day,providerRequests:0};
 }
+// Backup only: native schedule or any active run suppresses a duplicate; never enter protected windows.
+export const SNAPSHOT_WORKFLOW="challenger-pregame-snapshot.yml";
+export async function snapshotTick({env,now=new Date(),client=fetch}={}){
+ const clock=pacificClock(now);
+ if(![7,10].includes(clock.hour)||clock.minute<45||clock.minute>54)return {decision:"outside_snapshot_slot",providerRequests:0};
+ const headers=dispatchHeaders(env,"public-snapshot-backup/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+SNAPSHOT_WORKFLOW;
+ const list=await client(base+"/runs?per_page=100&created=>="+new Date(new Date(now).getTime()-24*3600000).toISOString(),{headers});
+ if(!list?.ok)throw Error("snapshot audit unavailable");
+ const d=await list.json();
+ if(!Array.isArray(d.workflow_runs)||!Number.isInteger(d.total_count)||d.total_count>d.workflow_runs.length)throw Error("snapshot audit truncated");
+ const runs=d.workflow_runs.filter(r=>r.head_branch==="main"&&["schedule","workflow_dispatch"].includes(r.event));
+ if(runs.some(r=>["in_progress","queued","waiting","pending","requested"].includes(r.status)))return {decision:"snapshot_active",providerRequests:0};
+ const same=runs.filter(r=>{const at=Date.parse(r.created_at);return Number.isFinite(at)&&at<=new Date(now).getTime()&&pacificClock(at).day===clock.day&&pacificClock(at).hour===clock.hour;});
+ if(same.some(r=>r.conclusion==="success")||same.filter(r=>r.event==="workflow_dispatch").length>=1)return {decision:"snapshot_existing_attempt",providerRequests:0};
+ const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main"})});
+ if(![200,204].includes(r?.status))throw Error("snapshot dispatch failed");
+ return {decision:"snapshot_backup_dispatched",providerRequests:0};
+}
 export default {
  async scheduled(_controller,env,ctx){
   ctx.waitUntil((async()=>{
@@ -223,8 +241,8 @@ export default {
    if(clock.hour===8){try{console.log(JSON.stringify({workflow:SUNDAY_CONTEXT_WORKFLOW,...await sundayContextTick({env,now})}));}catch{console.error(JSON.stringify({workflow:SUNDAY_CONTEXT_WORKFLOW,decision:"sunday_context_dispatch_failed"}));}}
    if([5,8].includes(clock.hour)){try{console.log(JSON.stringify({workflow:SPORTSBOOK_WORKFLOW,...await sportsbookTick({env,now})}));}catch{console.error(JSON.stringify({workflow:SPORTSBOOK_WORKFLOW,decision:"sportsbook_dispatch_failed"}));}}
    if([7,10].includes(clock.hour)){
-    const late=await Promise.allSettled([lateTick({env,now}),auditTick({env,now})]);
-    late.forEach((r,i)=>r.status==="fulfilled"?console.log(JSON.stringify({workflow:i?AUDIT_WORKFLOW:LATE_WORKFLOW,...r.value})):console.error(JSON.stringify({workflow:i?AUDIT_WORKFLOW:LATE_WORKFLOW,decision:"dispatch_failed"})));
+    const late=await Promise.allSettled([lateTick({env,now}),auditTick({env,now}),snapshotTick({env,now})]);
+    late.forEach((r,i)=>r.status==="fulfilled"?console.log(JSON.stringify({workflow:[LATE_WORKFLOW,AUDIT_WORKFLOW,SNAPSHOT_WORKFLOW][i],...r.value})):console.error(JSON.stringify({workflow:[LATE_WORKFLOW,AUDIT_WORKFLOW,SNAPSHOT_WORKFLOW][i],decision:"dispatch_failed"})));
     if(late.some(r=>r.status==="rejected"))throw Error("Independent late dispatch failed");
     return;
    }

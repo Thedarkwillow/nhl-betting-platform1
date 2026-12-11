@@ -81,7 +81,16 @@ async function previewProbe({client=fetch,now=new Date().toISOString()}={}){
  const out={kind:"public_nba_preview_probe_v1",at:now,days:{}};
  for(let k=0;k<3;k++){const day=et(dt(now)+k*86400000);
   try{const r=await P.collect(day,now,client);out.days[day]={games:r.games.length,excluded:r.excluded??null};}
-  catch(e){out.days[day]={error:/^[a-z ]+$/i.test(e?.message??"")?e.message:"unclassified"};}}
+  catch(e){out.days[day]={error:/^[a-z ]+$/i.test(e?.message??"")?e.message:"unclassified"};
+   // Page shape for a failed date (counts and short link labels only): game links by season-type prefix, and the
+   // label text of /game/ anchors, so a markup change can be told apart from an empty slate.
+   try{const r=await client("https://www.nba.com/games?date="+day,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{Accept:"text/html","User-Agent":"NBA schedule research/1.0"}});
+    const html=r.ok?await r.text():"",labels={},types={};
+    for(const m of html.matchAll(/\/game\/[a-z]{3}-vs-[a-z]{3}-(00\d)\d{7}/gi))types[m[1]]=(types[m[1]]??0)+1;
+    for(const m of html.matchAll(/<a\b[^>]*\bhref=["'](?:https:\/\/www\.nba\.com)?\/game\/[^"']+["'][^>]*>([\s\S]*?)<\/a>/gi)){
+     const t=m[1].replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();const k=t.length<=24&&/^[A-Za-z &]*$/.test(t)?t||"(empty)":"(other)";
+     if(labels[k]!==undefined||Object.keys(labels).length<20)labels[k]=(labels[k]??0)+1;}
+    out.days[day].page={status:r.status,bytes:html.length,gameLinksByType:types,anchorLabels:labels};}catch{out.days[day].page={status:"fetch_failed"};}}}
  return out;
 }
 if(require.main===module&&process.argv[2]==="nba-preview")previewProbe().then(r=>console.log(JSON.stringify(r))).catch(()=>{process.exitCode=1;});

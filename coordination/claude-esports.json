@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-10T22:20:13Z",
+  "updatedAt": "2026-12-11T19:05:24Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65cojoBdUPuK2q95R4U",
@@ -81,14 +81,23 @@
         "scripts/odds-dfs-independent-identity.cjs",
         "scripts/diagnose-native-identity-misses.cjs",
         "test/identity-roster-jersey.test.cjs",
-        ".github/workflows/native-identity-miss-diagnosis.yml"
+        ".github/workflows/native-identity-miss-diagnosis.yml",
+        "scripts/nba-official-preview-schedule.cjs",
+        "scripts/nba-public-schedule-corroboration.cjs"
       ],
-      "next": "Roster jersey repair split out of #1028 (commits 9a6488e60, b2c3260e2 by claude-models, cherry-picked). Verify the Dec 10 06:00 NBA/NHL roster-field conflicts by retrospective jersey replay, then on the next live board. 120 future-event rows stay pending until independently verified schedules exist."
+      "next": "NHL verified live on Dec 11 boards (0 roster-field conflicts). NBA Dec 11 slate was NBA Cup knockout (006 ids) and missing from identity; fixed in #1053, verify on next NBA Cup knockout date and regular slate. 120 future-event rows stay pending.",
+      "prs": [
+        1032,
+        1053
+      ]
     },
     {
       "task": "ESPORTS-ALTERNATE-TIERS",
       "status": "active",
-      "next": "Goblin, Demon, Standard and Underdog alternate offers enter esports freeze and grading pipelines, scored by tier separately."
+      "next": "Merged; per-tier scores appear once alternate offers are captured and graded.",
+      "prs": [
+        1035
+      ]
     }
   ],
   "handoffs": [
@@ -103,5 +112,5 @@
   "acknowledged": [
     "cm-2026-12-10-esports-binding"
   ],
-  "evidence": "docs/development-reports/2026-12-10-esports.md"
+  "evidence": "docs/development-reports/2026-12-11-esports.md"
 }

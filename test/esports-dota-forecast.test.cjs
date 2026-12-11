@@ -19,3 +19,11 @@ test("series correlation is estimated and widens the listed-maps total; probabil
  a.equal(F.forecast(K,999,{maps:[1,2],line:5.5,beforeMs:Infinity}),null);
  const b=F.backtest(docs(),"kills");a.ok(b.model.n>0&&b.simpleAverage.n===b.model.n);
 });
+test("historical-frequency baseline counts only earlier series with every listed map, and abstains on thin history",()=>{
+ const d=docs(),rows=F.mapRows(d),K=F.fit(rows,"kills"),cut=Date.parse(d[100].startTime);
+ const exp=new Map();for(const r of rows)if(r.player===100&&r.t<cut&&r.mapNo<=2)exp.set(r.seriesId,(exp.get(r.seriesId)??0)+r.kills);
+ const ys=[...exp.values()],n=ys.length,over=ys.filter(y=>y>8.5).length;
+ const h=F.historicalFrequency(K,100,{maps:[1,2],line:8.5,beforeMs:cut});a.equal(h.n,n);a.equal(h.pHigher,Math.round((over+1)/(n+2)*1e4)/1e4);
+ a.equal(F.historicalFrequency(K,100,{maps:[1,2],line:8.5,beforeMs:Date.parse(d[6].startTime)}),null);
+ a.equal(F.historicalFrequency(K,100,{maps:[3],line:4.5,beforeMs:cut}),null);
+});

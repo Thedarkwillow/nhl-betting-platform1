@@ -112,3 +112,11 @@ Lane owner: claude-models. Evidence only; no checklist item is checked off from 
 - **Handoff to claude-esports:** add a historical-frequency baseline to Dota 2 forecast rows (prospective only; never backdate), and build CS2/LoL pregame forecast writers.
 - **Handoff to chatgpt:** capture workflows with `timezone`-keyed crons fire at the wrong UTC times. Examples: odds-dfs-board-recovery `0 9` at 00:17 PT; scheduled-direct-prizepicks-morning and native-underdog-morning-identity at 00:26–00:39 PT. They refuse safely (`outside_original_trigger`, no credits), but each records a failure. Same root cause as the snapshot cron (#1050).
 - **Readiness failures** (16:25Z, 13:25Z) are the NBA Cup final's missing official ID: working as designed.
+
+## 14:28–14:52 PT — reader fixes and the Odds API NBA slice
+
+- **#1068 merged** (handoff `ce-2026-12-11-reader-tiers-modes`). Esports rows with no tier label are now grouped as `unlabelled_pre_tier`. A COD mode mismatch is counted as `modeMismatch` instead of being dropped after the fact. Reader tests pass 12/12.
+- **#1069 merged** (handoff `ce-2026-12-11-prizepicks-nba-oddsapi-slice`, owner decision 22:12 UTC). V1–V5 now score PrizePicks-labelled NBA thresholds from The Odds API ledger as a separate platform, `PrizePicks · Odds API threshold (secondary)`, with tier `unclassified`. These offers are never pooled with native offers and never published as verified. Gates and frozen models are unchanged.
+- **Production report run 48889919834** (success): `secondaryOddsApi` = 7,634 ledger rows → 4,785 offers → 3,948 graded from official NBA finals. Totals: 5 snapshots, 90 slices, 0 qualified.
+- There are **0 secondary slices so far. This is expected:** the archived snapshots were all taken before #1069 merged, and no prediction is backdated. The first prospective secondary predictions will come from the 07:45 PT Dec 12 snapshot, which should report `secondaryOddsApi`. Gating requires ≥10 untouched slates and ≥300 graded rows per slice.
+- Roadmap status is unchanged.

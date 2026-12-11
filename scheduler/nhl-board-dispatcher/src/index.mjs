@@ -259,11 +259,31 @@ export async function holdsTick({env,now=new Date(),client=fetch}={}){
  if(![200,204].includes(r?.status))throw Error("holds dispatch failed");
  return {decision:"holds_backup_dispatched",day:clock.day,slot,providerRequests:0};
 }
+// Independent backup for Elite Strikers only. Existing Worker ticks, no additional cron or provider requests.
+export const DISCORD_WORKFLOW="discord-bot-destinations.yml";
+export async function discordTick({env,now=new Date(),client=fetch}={}){
+ const clock=pacificClock(now),minute=clock.hour*60+clock.minute;
+ if((minute>=350&&minute<=460)||(minute>=530&&minute<=640))return {decision:"discord_protected_window",providerRequests:0};
+ const headers=dispatchHeaders(env,"elite-strikers-alert-backup/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+DISCORD_WORKFLOW;
+ const at=new Date(now).getTime();
+ const list=await client(base+"/runs?per_page=100&created=>="+new Date(at-90*60000).toISOString(),{headers});
+ if(!list?.ok)throw Error("discord audit unavailable");
+ const d=await list.json();
+ if(!Array.isArray(d.workflow_runs)||!Number.isInteger(d.total_count)||d.total_count>d.workflow_runs.length)throw Error("discord audit truncated");
+ const recent=d.workflow_runs.filter(r=>r.head_branch==="main"&&["schedule","workflow_dispatch","workflow_run","push"].includes(r.event)&&Number.isFinite(Date.parse(r.created_at))&&Date.parse(r.created_at)<=at);
+ if(recent.some(r=>["in_progress","queued","waiting","pending","requested"].includes(r.status)))return {decision:"discord_active",providerRequests:0};
+ if(recent.some(r=>r.conclusion==="success"&&at-Date.parse(r.created_at)<30*60000))return {decision:"discord_recent_success",providerRequests:0};
+ if(recent.some(r=>r.event==="workflow_dispatch"&&at-Date.parse(r.created_at)<15*60000))return {decision:"discord_recent_attempt",providerRequests:0};
+ const res=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main",inputs:{mode:"deliver"}})});
+ if(![200,204].includes(res?.status))throw Error("discord dispatch failed");
+ return {decision:"discord_backup_dispatched",providerRequests:0};
+}
 export default {
  async scheduled(_controller,env,ctx){
   ctx.waitUntil((async()=>{
    const now=new Date();
    const clock=pacificClock(now);
+   try{console.log(JSON.stringify({workflow:DISCORD_WORKFLOW,...await discordTick({env,now})}));}catch{console.error(JSON.stringify({workflow:DISCORD_WORKFLOW,decision:"discord_dispatch_failed"}));}
    if(HOLDS_CRONS.includes(_controller?.cron)){
     console.log(JSON.stringify({workflow:HOLDS_WORKFLOW,...await holdsTick({env,now})}));
     return;

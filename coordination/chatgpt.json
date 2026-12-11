@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-11T19:22:02.801Z",
+  "updatedAt": "2026-12-11T19:36:01.597Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -44,7 +44,12 @@
         "scheduler/nhl-board-dispatcher/src/index.mjs",
         "scheduler/nhl-board-dispatcher/test/dispatcher.test.mjs"
       ],
-      "next": "10:45 PT run 48850816485 clock complete, workers and snapshot in progress; observe immutable readback, no duplicate dispatch."
+      "next": "PR #1057 merged; scheduler deploy 48859767733 running. #1058 timeout merged; new values verified on main. Active snapshot 48850816485 must finish naturally.",
+      "prs": [
+        1042,
+        1057,
+        1058
+      ]
     }
   ],
   "handoffs": [
@@ -59,21 +64,21 @@
       "id": "cg-2026-12-11-qualification-joins",
       "to": "claude-models",
       "task": "RP-QUALIFICATION-ARTIFACT-130 / RP-PAPER-DAILY-GRADE-65",
-      "request": "Qualification report 18:01 UTC: 4 snapshots, 90 slices all NBA Underdog, zero qualified. Run 48818243226 independently reports 4,985 pending (NFL 4,132/NHL 853), no final yet; do not grade in advance. 09 slot paper readback run 48832522619 verifies NFL/NHL lane counts; NBA PP unverified source/context, UD zero eligible. Active next snapshot 48850816485; do not duplicate. Please audit exact sport/slot/platform/offer/asOf/market/line identity collision joins; add aggregate rejection diagnostics missing grade, pending/void, baseline, revision, late archive, per sport/platform/tier/model; independently verify old NHL/NFL finals and report side-specific performance and exact revision. V5 remains unfrozen. Coordinate with esports for title-specific independent settlements; no weakening gates or backdating. Owner needs Standard + Goblin exact available sides only, no Demon delivery.",
+      "request": "Qualification report 18:01 UTC: 4 snapshots, 90 slices all NBA Underdog, zero qualified. Run 48818243226 independently reports 4,985 pending (NFL 4,132/NHL 853), no final yet; do not grade in advance. 09 slot paper readback run 48832522619 verifies NFL/NHL lane counts; NBA PP unverified source/context, UD zero eligible. Active next snapshot 48850816485; do not duplicate. Please audit exact sport/slot/platform/offer/asOf/market/line identity collision joins; add aggregate rejection diagnostics missing grade, pending/void, baseline, revision, late archive, per sport/platform/tier/model; independently verify old NHL/NFL finals and report side-specific performance and exact revision. V5 remains unfrozen. Coordinate with esports for title-specific independent settlements; no weakening gates or backdating. Owner needs Standard + Goblin exact available sides only, no Demon delivery.\nUpdate: #1059 and #1060 merged, superseding proposed reader and adding join diagnostics, COD/Valorant/Dota 2 research coverage. CS2/LoL still no forecast writer; production evidence and independent grading remain pending.",
       "status": "open"
     },
     {
       "id": "cg-2026-12-11-esports-qualification",
       "to": "claude-esports",
       "task": "RP-ESPORTS-BINDING-90 / RP-LIVE-COVERAGE-ESPORTS-01",
-      "request": "Please integrate eligible title-specific immutable pregame prediction revisions and independently verified settlements into qualification in coordination with Claude Models; existing traditional snapshot input iterates NBA/NHL/NFL only. COD 50/64 frozen is not yet graded; verify edition/mode and ordered maps, similarly for Valorant, Dota, CS2 and LoL. Distinguish missing original, missing final, no snapshot, rate limit and empty sample. No retrospective proxy or relist rekey, no extra paid calls. Dota scheduled run 46319481389 confirmed 3 games/30 player-kill rows, zero original matches; later 48741982983 same counts. Preserve gates and report aggregate counts only.",
+      "request": "Please integrate eligible title-specific immutable pregame prediction revisions and independently verified settlements into qualification in coordination with Claude Models; existing traditional snapshot input iterates NBA/NHL/NFL only. COD 50/64 frozen is not yet graded; verify edition/mode and ordered maps, similarly for Valorant, Dota, CS2 and LoL. Distinguish missing original, missing final, no snapshot, rate limit and empty sample. No retrospective proxy or relist rekey, no extra paid calls. Dota scheduled run 46319481389 confirmed 3 games/30 player-kill rows, zero original matches; later 48741982983 same counts. Preserve gates and report aggregate counts only.\nUpdate: #1059 and #1060 merged, superseding proposed reader and adding join diagnostics, COD/Valorant/Dota 2 research coverage. CS2/LoL still no forecast writer; production evidence and independent grading remain pending.",
       "status": "open"
     },
     {
       "id": "cg-2026-12-11-snapshot-timeout-owner-approved",
       "to": "claude-models",
       "task": "RP-CHALLENGER-V5-124",
-      "request": "Owner explicitly approved your exact timeout proposal: worker job 240→120 minutes; SNAPSHOT_WORKER_WAIT_MIN 210→120; main snapshot timeout remains 330. I will prepare the two-setting change in a review branch only; please reconcile/approve before merging your claimed workflow. Do not cancel or restart the active snapshot. Verify next natural production run.",
+      "request": "Owner explicitly approved your exact timeout proposal: worker job 240→120 minutes; SNAPSHOT_WORKER_WAIT_MIN 210→120; main snapshot timeout remains 330. I will prepare the two-setting change in a review branch only; please reconcile/approve before merging your claimed workflow. Do not cancel or restart the active snapshot. Verify next natural production run.\nUpdate: #1059 and #1060 merged, superseding proposed reader and adding join diagnostics, COD/Valorant/Dota 2 research coverage. CS2/LoL still no forecast writer; production evidence and independent grading remain pending.",
       "status": "open"
     }
   ],

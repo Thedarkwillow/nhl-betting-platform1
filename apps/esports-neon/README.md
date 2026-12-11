@@ -1,5 +1,7 @@
 # Prop Nexus Step 4
-Uses the Step 1 esports schema from the conversation; no database migrations.
+For an empty prop_nexus database, apply sql/001_esports.sql once with psql -1 -v ON_ERROR_STOP=1 as owner. Test on a Neon branch first. Existing tables or roles require review before migration.
+Use a dedicated ordinary login that inherits pn_website_read only. Keep the pooled TLS connection string in ESPORTS_NEON_READONLY_DATABASE_URL for the main-branch Actions readback and DATABASE_URL for the private API. Never supply the owner URL. The group cannot read jobs, player identifiers, veto logs or side splits. Detail publication requires separate grant review.
+check_api.py uses only disposable local PostgreSQL fixtures in CI. Never load fixtures into Neon.
 Requires Python 3.11+, Node 20.9+, and provisioned read-only Neon permissions.
 Run backend from this directory:
 ```sh

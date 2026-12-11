@@ -11,6 +11,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ci_esports
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ci_esports"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,10 +35,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r apps/esports-neon/backend/requirements.txt
+      - run: pip install -r apps/esports-neon/backend/requirements.txt httpx
       - run: python -m py_compile apps/esports-neon/backend/api.py
+      - run: python check_api.py
+        working-directory: apps/esports-neon
   neon-readback:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -46,6 +58,9 @@ jobs:
           from fastapi.testclient import TestClient
           from backend.api import app
           assert os.environ.get("DATABASE_URL"), "Missing read-only Neon connection secret"
+          import psycopg
+          with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+              assert conn.execute("SELECT current_database(), pg_has_role(current_user,'pn_website_read','USAGE'), NOT has_table_privilege('esports.matches','INSERT,UPDATE,DELETE,TRUNCATE'), (SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid())").fetchone() == ("prop_nexus",True,True,True)
           with TestClient(app) as client:
               for path in ("matches/upcoming", "matches/finished", "stats/accuracy"):
                   response = client.get("/api/" + path)

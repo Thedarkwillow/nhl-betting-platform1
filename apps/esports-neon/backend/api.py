@@ -49,7 +49,7 @@ LEFT JOIN LATERAL (
     SELECT p.* FROM esports.predictions p
     WHERE p.match_id=m.id AND p.evaluation_type='prospective'
       AND p.predicted_at<m.scheduled_at AND p.feature_cutoff<m.scheduled_at
-      AND p.predicted_at<=now()
+      AND p.predicted_at<=now() AND p.game=m.game
     ORDER BY p.predicted_at DESC,p.id DESC LIMIT 1
 ) p ON true
 LEFT JOIN esports.prediction_grades g ON g.prediction_id=p.id
@@ -113,14 +113,14 @@ def details(c, matches):
 def upcoming(game: Game="all", limit: int=Query(50,ge=1,le=100)):
     return read(lambda c: c.execute(BASE + """
         WHERE m.status='scheduled' AND m.scheduled_at>now()
-          AND (%s='all' OR m.game=%s)
+          AND (%s::text='all' OR m.game=%s)
         ORDER BY m.scheduled_at,m.id LIMIT %s
     """, (game,game,limit)).fetchall())
 
 @app.get("/api/matches/finished")
 def finished(game: Game="all", limit: int=Query(20,ge=1,le=50)):
     return read(lambda c: details(c,c.execute(BASE + """
-        WHERE m.status='completed' AND (%s='all' OR m.game=%s)
+        WHERE m.status='completed' AND (%s::text='all' OR m.game=%s)
         ORDER BY m.completed_at DESC,m.id DESC LIMIT %s
     """, (game,game,limit)).fetchall()))
 
@@ -141,9 +141,9 @@ def accuracy(game: Game="all"):
           SELECT DISTINCT ON (p.match_id,p.model_name,p.model_version)
             p.id,p.game,p.model_name,p.model_version,m.winner_team_id
           FROM esports.predictions p JOIN esports.matches m ON m.id=p.match_id
-          WHERE p.evaluation_type='prospective' AND m.status='completed'
+          WHERE p.evaluation_type='prospective' AND m.status='completed' AND p.game=m.game AND p.predicted_at<=now()
             AND p.predicted_at<m.scheduled_at AND p.feature_cutoff<m.scheduled_at
-            AND (%s='all' OR p.game=%s)
+            AND (%s::text='all' OR p.game=%s)
           ORDER BY p.match_id,p.model_name,p.model_version,p.predicted_at DESC,p.id DESC
         )
         SELECT c.game,c.model_name,c.model_version,count(*) AS predictions,

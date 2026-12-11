@@ -173,3 +173,14 @@ test("Sunday NFL context refresh dispatches once at 08:28-08:36 Pacific on Sunda
  assert.equal((await sundayContextTick({env,now:new Date("2026-12-12T16:35:00Z"),client})).decision,"outside_sunday_context_slot");
  assert.equal((await sundayContextTick({env,now:new Date("2026-12-13T16:45:00Z"),client})).decision,"outside_sunday_context_slot");
 });
+
+test("snapshot backup respects Pacific slots and suppresses active or already successful runs",async()=>{
+ const {snapshotTick,SNAPSHOT_WORKFLOW}=await import("../src/index.mjs");
+ for(const at of ["2026-12-11T15:45:00Z","2026-07-08T14:45:00Z","2026-12-11T18:45:00Z","2026-07-08T17:45:00Z"]){
+  const calls=[];assert.equal((await snapshotTick({env:token,now:at,client:client([],calls)})).decision,"snapshot_backup_dispatched");assert.ok(calls[1].url.includes(SNAPSHOT_WORKFLOW));
+  const prior={...run(at,{status:"in_progress"}),head_branch:"main"};
+  assert.equal((await snapshotTick({env:token,now:at,client:client([prior])})).decision,"snapshot_active");
+  assert.equal((await snapshotTick({env:token,now:at,client:client([{...prior,status:"completed",conclusion:"success"}])})).decision,"snapshot_existing_attempt");
+ }
+ const calls=[];assert.equal((await snapshotTick({env:token,now:"2026-12-11T15:35:00Z",client:client([],calls)})).decision,"outside_snapshot_slot");assert.equal(calls.length,0);
+});

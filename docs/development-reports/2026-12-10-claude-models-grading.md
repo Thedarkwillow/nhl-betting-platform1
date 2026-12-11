@@ -165,3 +165,127 @@ No master-roadmap item is checked off. Each needs production evidence that does 
 
 ### Blocked action (for the owner)
 - Resetting my local checkout to `origin/main` (`git reset --hard`) was blocked by a safety check. I read the published file read-only with `git show origin/main:<file>` instead. Nothing depends on the reset.
+
+## 15:10 PT update — parallel snapshot attempt, PR #1028 review, verification tooling
+
+- **Same-runner parallel scoring failed safely.** Run [48654720120](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48654720120) (#1030) lost its hosted runner after 62 min. The annotation says the runner lost communication (CPU/memory starvation): three processes, each allowed a 12 GB heap, on one 16 GB runner. No logs exist, and nothing was written (writes happen only at the end).
+  - [#1036](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1036) makes same-runner parallelism opt-in.
+  - Sequential run [48667347606](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48667347606) started 14:56 PT, expected to finish about 17:10 PT. Rows starting within 15 min of completion are dropped, so only later games are archived.
+- **Multi-runner design** ([#1037](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1037)):
+  - A clock job fixes the snapshot clock.
+  - A worker matrix (V1+V3, V2+V4) scores on separate 16 GB runners and writes write-once to the restricted key `morning/challenger-pregame-v1/work/<date>/<clock>/<models>.json`.
+  - The snapshot job scores V1/V2, polls for the workers (deadline 150 min), and accepts V3/V4 only when row keys and the workers' V1/V2 values are bit-identical to its own. Otherwise it scores sequentially.
+  - The fallback and the 330-min timeout stay until two successful timed runs.
+- **Verification tooling** ([#1034](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1034), merged):
+  - Stage marks report peak RSS per process.
+  - `verify-snapshot-parallel.yml` re-runs V1–V4 sequentially at an archived snapshot's own clock without writing to the archive, and compares every archived prediction (counts only). Archive readback is covered because the verifier reads the archived document back by its digest-checked index.
+- **PR #1028 review** ([comment](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1028#issuecomment-7602385111)): compatible with #1026 and #1030.
+  - `history()` SHA-256 is identical to main on three clocks, and calls drop to 1.9–3.9 s.
+  - The roster jersey change meets the owner's condition: jerseys come from official roster sources, and name, team and event roster membership are still required. A neighbouring position label matches only with an exact jersey; jersey conflicts still reject.
+  - The PR is still a draft from the esports session, so it is left for its author to mark ready.
+- **Pre-existing finding:** `history()` returns 0 values for clocks before about late November on main too, because archive documents were observed after those clocks. Training rows for older grades therefore have no as-of finals. This is consistent across frozen models; to investigate in the evaluation lane.
+
+## 18:50 PT update — first genuine pregame snapshot archived; scheduling root cause
+
+### Sequential snapshot run [48667347606](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48667347606): success, the first genuine prospective archive
+- Clock 14:55 PT, completed about 18:33 PT; total 3 h 37 m.
+
+| Stage | Seconds | Peak RSS |
+|---|---|---|
+| read_frozen_rows | 12 | 214 MB |
+| read_grades | 50 | 1.1 GB |
+| finals_as_of (after #1026; was 633) | 132 | 3.1 GB |
+| index_and_training_rows | 562 | |
+| context_load | 36 | |
+| score_v1 | 583 | 7.5 GB |
+| score_v2 | 593 | 8.0 GB |
+| score_v3 | 3,940 | |
+| score_v4 | 6,889 | 8.0 GB |
+| v5 | 2 | |
+
+- 14,639 open eligible rows. **8,436 predictions archived:**
+
+| Tier | Rows |
+|---|---|
+| PrizePicks Demon | 3,573 |
+| PrizePicks Goblin | 2,276 |
+| Underdog standard | 949 |
+| Underdog native_variant (alternates) | 906 |
+| PrizePicks standard | 732 |
+
+  Rows whose games started before completion + 15 min were dropped by the existing guard. All four frozen models were scored on every scored row (`scoredAll` = `scoredAny` per market).
+- V5 had **no live inputs** (`decisionDocs: 0`), so V5 = V4 here; see the scheduling finding below.
+- These are **prospective** predictions. They count toward qualification only after grading, and only through `data/model-qualification.json`, which reads only archived snapshots.
+
+### Root cause: new workflows never run on their cron in this repo
+- Workflows created Dec 9–10 have **0 `schedule` events ever**: `context-holds.yml` (0 of 11 runs), `challenger-pregame-snapshot.yml` (0 of 4), `challenger-v5-evaluation.yml` (0 of 23), `tier-challenger-research.yml` (0 of 22), `sportsbook-precapture-prices.yml` (0 of 3). Older workflows do fire: 204 scheduled runs repo-wide on Dec 10.
+- Consequences:
+  - no 07:45/10:45 snapshots;
+  - no context holds between 10:05 and 18:50 (so no V5 inputs);
+  - V5 and tier evaluations ran only when dispatched by hand.
+- Interim: holds dispatched by hand at 18:36 ([48699419300](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48699419300): 2,728 decisions, 606 held, 320 availability risk).
+- Handoff `cm-2026-12-10-scheduler-new-workflows` → chatgpt (backup scheduler owner): add Cloudflare dispatches for the following.
+
+| Workflow | Times (PT) |
+|---|---|
+| context-holds.yml | every 15 min, 10:05–18:50 |
+| challenger-pregame-snapshot.yml | 07:45 and 10:45 |
+| challenger-v5-evaluation.yml | daily, after grading |
+| tier-challenger-research.yml | daily, outside capture windows |
+
+  `sportsbook-precapture-prices.yml` already runs through the scheduler.
+
+### Multi-runner trial 1
+- [48700402443](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48700402443) dispatched 18:43 PT with the worker wait at 210 min ([#1043](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1043)). Clock job done; the V1+V3 worker, V2+V4 worker and snapshot job started on three runners.
+
+## 20:30 PT update — multi-runner trial 1, qualification blockers, workflow repairs
+
+### Multi-runner snapshot trial 1 (timed success 1 of 2): run [48700402443](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48700402443)
+- **52 min end to end** (sequential took 3 h 37 m).
+
+| Job | Duration |
+|---|---|
+| clock | 3 s |
+| worker V1+V3 | 36 min |
+| worker V2+V4 | 51 min |
+| snapshot | 52 min |
+
+- `status.parallel = verified_identical_v1_v2`: both workers' row keys and V1/V2 outputs were bit-identical to the parent's.
+- Peak RSS: parent 7.6 GB; workers 7.0 GB and 7.6 GB, each on its own 16 GB runner.
+- **7,810 predictions archived:** Demon 3,573, Goblin 2,276, PrizePicks standard 732, Underdog standard 683, Underdog alternates 546. All are NFL (Sunday): the NBA/NHL games had started.
+- **V5 live inputs for the first time** (holds 48699419300):
+  - 1,484 rows with a pregame decision; 295 with a teammate out, 202 with an opponent out.
+  - Injury layer applied on 45 rows, opponent layer on 149.
+  - Unavailable reasons: injury `fewer_than_3_games_without` 127, `no_split` 82, `fewer_than_3_games_with` 41; opponent `fewer_than_5_games_with_absent_player` 37.
+  - Weights remain 0, so V5 = V4.
+- **Sequential reproduction:** first attempt 48700570606 failed with a verifier import bug (fixed in [#1047](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1047)). Re-dispatched about 20:25 PT against trial 1's snapshot.
+
+### Missing NHL challenger predictions: timing, not modelling
+- In the sequential run (clock 14:55 PT, done 18:33), 4,068 NHL rows were eligible and all had incumbent probabilities, but 0 were archived. The start-time guard drops rows whose game starts within 15 min of completion, and NHL games began at 16:00. The same applies to the early NBA games.
+- Fix: snapshots must run in the morning. ChatGPT's scheduler (#1042) dispatches 07:45–07:54 and 10:45–10:54 PT when no attempt exists. With the 52-min multi-runner path, both finish well before NHL and NBA starts. Verify at 08:00 and 11:00 PT.
+
+### Qualification blockers (none qualified)
+1. **Evidence time (structural, not a defect).** The gates require ≥10 untouched slates and ≥300 graded rows per slice, and archived pregame snapshots exist only from Dec 10. The earliest possible qualification is about Dec 19, if daily snapshots succeed and grade. Gates unchanged.
+2. **Grading of archived predictions.** Today's archived rows are NFL Sunday games (graded after Dec 14) plus NBA/Underdog rows graded tonight.
+3. **Model revision bridge** (handoff `cg-2026-12-10-goblin-qualification-artifact`), fixed in [#1045](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1045):
+   - Slices are keyed by the exact revision recorded in each archived snapshot and emit `modelRevision` for `individual-approval-artifact qualify()`.
+   - A missing revision is rejected and counted.
+   - V5 is reported `frozen:false` and cannot qualify until frozen with a reserve.
+4. **No qualified slice means no approved Goblin rows.** Discord delivery of approved Goblin rows (ChatGPT lane) correctly has nothing to send. Development estimates stay research-only and are never labelled qualified.
+
+### Workflow failures (Claude models lane)
+
+| Workflow | Status |
+|---|---|
+| Verifier 48700570606 | fixed (#1047); production rerun dispatched |
+| V5 evaluation 48656295971 | transient; next run 48679849543 succeeded |
+| NBA ESPN history 48697296334 (`unclassified`) | one-off; next run 48699928829 succeeded |
+| NFL replay / NHL readiness OOM (48661317486, PR run) | heap fix on main; production push run 48664294503 succeeded |
+
+Owned by ChatGPT, handoffs still open: mobile verification, multisport publication, failure supervisor.
+
+### #1028 snapshot memo integrated
+- [#1046](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1046): cherry-picked 4dbaaad94 under claude-models ownership. `history()` output identical to main (SHA-256 on the 12-01, 12-09 and 12-10 clocks: 326,653, 931,821 and 1,083,630 values); about 2.6–4.0 s per call.
+
+### Neon PostgreSQL
+- No Neon or PostgreSQL work exists in the repository, its branches, open PRs or coordination files. Proposal posted as handoff `cm-2026-12-10-neon-split`; nothing built yet, to avoid duplication or unauthorized cost.

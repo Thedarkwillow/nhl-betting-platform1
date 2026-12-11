@@ -8,6 +8,9 @@ on:
     paths: ['scripts/discord-bot-destinations.cjs','.github/workflows/discord-bot-destinations.yml']
   schedule:
     - cron: '12,27,42,57 * * * *'
+  workflow_run:
+    workflows: ['Multisport archived board model research']
+    types: [completed]
   workflow_dispatch:
     inputs:
       mode: {description: 'verify, test or deliver', required: true, default: 'verify', type: choice, options: [verify, test, deliver]}
@@ -18,6 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   run:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && contains(fromJSON('["push","schedule","workflow_dispatch","workflow_run"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -37,9 +41,9 @@ jobs:
       - run: node --test test/discord-bot-destinations.test.cjs test/elite-strikers-discord-outbound.test.cjs
         if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
       - name: Bot destinations
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event_name == 'push') && steps.window.outputs.skip != '1'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_run') && steps.window.outputs.skip != '1'
         env:
-          ES_MODE: ${{ (github.event_name == 'schedule' || github.event_name == 'push') && 'deliver' || inputs.mode }}
+          ES_MODE: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_run') && 'deliver' || inputs.mode }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           ELITE_STRIKERS_DISCORD_ROUTES: ${{ secrets.ELITE_STRIKERS_DISCORD_ROUTES }}
           PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}

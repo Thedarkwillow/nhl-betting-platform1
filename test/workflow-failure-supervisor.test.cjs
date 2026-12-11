@@ -45,3 +45,12 @@ test("freeze audit reports missing receipts per platform and never backfills",as
  a.match(sent[0].text,/nothing is backfilled/);
  await a.rejects(auditFreezes({AUDIT_SLOT:"12"},{make:()=>s,clock:()=>now}),/invalid_audit_scope/);
 });
+
+test("supervisor recovery claim passes real R2 key validation",async()=>{
+ const {makeArchive}=require("../src/morning-r2-archive.cjs");
+ const keys=[],archive=makeArchive({account:"a".repeat(32),bucket:"test-bucket",access:"a".repeat(16),secret:"b".repeat(32)},{client:async(url)=>{keys.push(new URL(url).pathname);return {ok:true,status:200};}});
+ const r=await supervise({SUPERVISED_RUN:JSON.stringify(run()),GITHUB_TOKEN:"t"},{client:client([]),make:()=>archive,clock:()=>now,send:async()=>"confirmed"});
+ a.equal(r.recovery,"redispatched_once");
+ a.equal(keys.length,1);
+ a.match(keys[0],/\/morning\/ops\/failure-recovery-v1\//);
+});

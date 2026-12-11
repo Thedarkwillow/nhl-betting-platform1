@@ -11,7 +11,7 @@ async function run(a){
  const slices=Q.evaluate(snaps,rows);
  return {kind:"public_model_qualification_v1",generatedAt:new Date(t).toISOString(),researchOnly:true,modelApproved:false,gates:Q.GATES,
   rule:"Each (model revision, platform, tier, sport, market) qualifies independently, only from predictions archived before games (challenger-pregame-v1) and graded independently. No hit-probability thresholds; payouts collected but not used.",
-  snapshots:snaps.length,qualifiedSlices:slices.filter(s=>s.qualified).length,slices};
+  snapshots:snaps.length,qualifiedSlices:slices.filter(s=>s.qualified).length,rejected:slices.rejected,slices};
 }
 module.exports={run};
 if(require.main===module)(async()=>{const out=process.argv[2];if(out!=="data/model-qualification.json")throw Error("invalid_output");

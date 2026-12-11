@@ -3,18 +3,53 @@ name: Challenger pregame predictions (immutable)
 # capture window (07:45 and 10:45 PT); the script refuses inside 05:50-07:40 and 08:50-10:40.
 on:
   workflow_dispatch: {}
+  # GitHub ignored the timezone key here: '45 7' fired at 23:48 PT on Dec 10. Explicit UTC = 07:45 and 10:45 PST.
+  # During PDT (from 2027-03-14) these fire at 08:45/11:45 PDT; revisit before then. The Cloudflare scheduler
+  # (snapshotTick) dispatches 07:45-07:54 and 10:45-10:54 PT and skips when a run is active or already exists.
   schedule:
-    - cron: '45 7 * * *'
-      timezone: America/Los_Angeles
-    - cron: '45 10 * * *'
-      timezone: America/Los_Angeles
+    - cron: '45 15 * * *'
+    - cron: '45 18 * * *'
 permissions:
   contents: read
 concurrency:
   group: challenger-pregame-snapshot
   cancel-in-progress: false
 jobs:
+  # One fixed snapshot clock shared by every job, so all of them read identical inputs.
+  clock:
+    runs-on: ubuntu-latest
+    outputs:
+      at: ${{ steps.t.outputs.at }}
+    steps:
+      - id: t
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+  # V3 and V4 each take about an hour; they run on their own runners (16 GB each) and write their results to the
+  # restricted archive (write-once). The snapshot job uses them only if bit-identical checks pass.
+  worker:
+    needs: clock
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        models: ['v1,v3', 'v2,v4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Score ${{ matrix.models }} (restricted archive; counts only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+          SNAPSHOT_AT: ${{ needs.clock.outputs.at }}
+          SNAPSHOT_WORKER_MODELS: ${{ matrix.models }}
+        run: node scripts/challenger-pregame-snapshot.cjs
   snapshot:
+    needs: clock
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
@@ -22,7 +57,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/tier-challenger-evaluation.test.cjs test/challenger-v4.test.cjs
+      - run: node --test test/tier-challenger-evaluation.test.cjs test/challenger-v4.test.cjs test/snapshot-remote-workers.test.cjs
       - name: Freeze challenger predictions (restricted archive; counts only)
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -30,4 +65,8 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           NODE_OPTIONS: --max-old-space-size=12288
+          SNAPSHOT_AT: ${{ needs.clock.outputs.at }}
+          SNAPSHOT_PARALLEL: remote
+          # V4 alone took 6,889 s in sequential run 48667347606; a v2,v4 worker needs about 140 min.
+          SNAPSHOT_WORKER_WAIT_MIN: '210'
         run: node scripts/challenger-pregame-snapshot.cjs

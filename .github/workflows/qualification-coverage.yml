@@ -1,0 +1,59 @@
+name: Qualification coverage and esports evaluation (counts only)
+# Read-only evidence for the V1-V5 qualification joins (traditional snapshot/settlement coverage by sport, platform
+# and tier) and the title-specific esports evaluation (COD, Valorant, Dota 2). Reads the restricted archive, writes
+# nothing to it, prints counts only. Daily after the 03:50 PT grade and on demand; protected capture windows skipped.
+on:
+  pull_request:
+    paths: ['.github/workflows/qualification-coverage.yml','scripts/report-qualification-coverage.cjs','src/qualification-coverage.cjs','src/esports-qualification.cjs','test/esports-qualification.test.cjs','src/model-qualification.cjs','scripts/report-model-qualification.cjs']
+  workflow_dispatch:
+  schedule:
+    - cron: '30 13 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: qualification-coverage-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/esports-qualification.test.cjs test/model-qualification.test.cjs
+  report:
+    needs: test
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Skip protected capture windows (05:50-07:40 and 08:50-10:40 Pacific)
+        id: window
+        run: |
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ $m -ge 350 ] && [ $m -le 460 ]; } || { [ $m -ge 530 ] && [ $m -le 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo '{"status":"protected_window_skip"}'; fi
+      - name: Coverage and esports evaluation (counts only)
+        if: steps.window.outputs.skip != '1'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/report-qualification-coverage.cjs data/qualification-coverage.json | tee "$RUNNER_TEMP/coverage.json"
+          { echo '## Qualification coverage (counts only)'; echo '```json'; cat "$RUNNER_TEMP/coverage.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.window.outputs.skip != '1'
+        with:
+          name: qualification-coverage
+          path: data/qualification-coverage.json
+          if-no-files-found: error

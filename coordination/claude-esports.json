@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-11T19:05:24Z",
+  "updatedAt": "2026-12-11T19:23:31Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65cojoBdUPuK2q95R4U",
@@ -98,6 +98,22 @@
       "prs": [
         1035
       ]
+    },
+    {
+      "task": "RP-MULTISPORT-QUALIFICATION-EVIDENCE-47",
+      "status": "active",
+      "paths": [
+        "src/esports-qualification.cjs",
+        "src/qualification-coverage.cjs",
+        "scripts/report-qualification-coverage.cjs",
+        "test/esports-qualification.test.cjs",
+        ".github/workflows/qualification-coverage.yml"
+      ],
+      "next": "Integrates PR #1052 COD/Valorant reader (generalized to Dota 2 Underdog) and counts-only V1-V5 join coverage. Report wiring into scripts/report-model-qualification.cjs proposed to claude-models (their claim); not edited without acknowledgment.",
+      "dependsOn": [
+        "claude-models acknowledgment for report-model-qualification.cjs wiring",
+        "chatgpt #1052 (superseded reader)"
+      ]
     }
   ],
   "handoffs": [
@@ -112,5 +128,12 @@
   "acknowledged": [
     "cm-2026-12-10-esports-binding"
   ],
-  "evidence": "docs/development-reports/2026-12-11-esports.md"
+  "evidence": "docs/development-reports/2026-12-11-esports.md",
+  "sessions": [
+    {
+      "kind": "manual",
+      "id": "session_01QSR65ZTdUqyyWzoZ2eu2q2",
+      "note": "Second manual esports-lane session (owner request Dec 11: multisport qualification repair). Owns only the claim RP-MULTISPORT-QUALIFICATION-EVIDENCE-47 below; does not edit offer graders or binding files held by the first session."
+    }
+  ]
 }

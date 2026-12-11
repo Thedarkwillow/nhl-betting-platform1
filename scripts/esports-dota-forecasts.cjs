@@ -25,7 +25,7 @@ async function freeze(a,records,docs,{now=()=>new Date(),date}){
   if(!(dt(b.offer.startAt)>t+5*60000)){c.alreadyStarted++;continue;}
   const fit=fits[stat],f=fit&&F.forecast(fit,b.player.accountId,{maps:b.offer.maps,line:Number(b.offer.threshold),beforeMs:t});if(!f){c.insufficientHistory++;continue;}
   rows.push({offerId:b.offer.offerId,providerEventId:b.offer.providerEventId,market:b.offer.market,maps:b.offer.maps,line:Number(b.offer.threshold),startAt:b.offer.startAt,observedAt:b.offer.observedAt,
-   accountId:b.player.accountId,teamId:b.team.id,opponentTeamId:b.opponent.id,tier:b.offer.tier??null,variant:b.offer.variant??null,...f});}
+   accountId:b.player.accountId,teamId:b.team.id,opponentTeamId:b.opponent.id,tier:b.offer.tier??null,variant:b.offer.variant??null,...f,historicalFrequency:F.historicalFrequency(fit,b.player.accountId,{maps:b.offer.maps,line:Number(b.offer.threshold),beforeMs:t})});}
  c.forecast=rows.length;if(!rows.length)return {counts:c,key:null};
  const doc={kind:"restricted_esports_pregame_forecast_v1",sport:"DOTA2",platform:"Underdog",date,forecastAt:new Date(t).toISOString(),modelRevision:revision(),
   features:{kills:fits.kills&&{rho:fits.kills.rho,rhoPairs:fits.kills.rhoPairs,dispersion:fits.kills.disp},fantasy:fits.fantasy&&{rho:fits.fantasy.rho,rhoPairs:fits.fantasy.rhoPairs,dispersion:fits.fantasy.disp},historyDocs:docs.length},

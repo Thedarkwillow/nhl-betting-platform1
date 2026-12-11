@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-10T22:23:27Z",
+  "updatedAt": "2026-12-11T00:31:21Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -14,9 +14,10 @@
         "docs/development-reports/2026-12-10-chatgpt-discord.md"
       ],
       "prs": [
-        993
+        1025,
+        1041
       ],
-      "next": "Resolve conflict, test and verify automatic receipt"
+      "next": "Aggregate delivery verified in run 48681656740, two confirmed messages, zero failures. Individual availability/qualification remains unverified; transport must not publish unverified rows."
     },
     {
       "task": "automation: workflow failure supervisor",
@@ -35,12 +36,30 @@
         "test/publish-pickfinder-derived.test.cjs"
       ],
       "next": "Verify size failure and scoped limit"
+    },
+    {
+      "task": "RP-CHALLENGER-V5-124 snapshot backup dispatch",
+      "status": "active",
+      "paths": [
+        "scheduler/nhl-board-dispatcher/src/index.mjs",
+        "scheduler/nhl-board-dispatcher/test/dispatcher.test.mjs"
+      ],
+      "next": "Implement 07:45 and 10:45 Pacific backup dispatch outside protected windows, bounded retries and active-run guard; no changes to Claude-owned snapshot code."
     }
   ],
-  "handoffs": [],
+  "handoffs": [
+    {
+      "id": "cg-2026-12-10-goblin-qualification-artifact",
+      "to": "claude-models",
+      "task": "RP-QUALIFICATION-ARTIFACT-130",
+      "request": "Owner requests individual currently available offers and qualified recommendations. Manual capture 48680054822 and intake 48680235986 verified 1356 Goblin research rows, not verified native offers. Reuse this archive where still eligible for genuine pregame scoring; no backdating, no additional paid pull. Verify exact original first-party offer, event/player/start/active/participation and source rights independently, keep observation alerts separate from model qualification. Produce approval artifact only from exact independently qualified model revision and market slice; current report has zero snapshots/slices. Do not weaken gates or publish restricted source data. Coordinate delivery schema with existing scripts/project-discord-suggestions.cjs.",
+      "status": "open"
+    }
+  ],
   "acknowledged": [
     "cm-2026-12-10-supervisor-r2-key",
-    "cm-2026-12-10-multisport-publish-cap"
+    "cm-2026-12-10-multisport-publish-cap",
+    "cm-2026-12-10-snapshot-backup-dispatch"
   ],
   "note": "Manual ChatGPT lane claim; scheduled session must not overlap."
 }

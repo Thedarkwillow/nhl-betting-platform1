@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-11T19:23:31Z",
+  "updatedAt": "2026-12-11T22:13:34Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65cojoBdUPuK2q95R4U",
@@ -98,22 +98,6 @@
       "prs": [
         1035
       ]
-    },
-    {
-      "task": "RP-MULTISPORT-QUALIFICATION-EVIDENCE-47",
-      "status": "active",
-      "paths": [
-        "src/esports-qualification.cjs",
-        "src/qualification-coverage.cjs",
-        "scripts/report-qualification-coverage.cjs",
-        "test/esports-qualification.test.cjs",
-        ".github/workflows/qualification-coverage.yml"
-      ],
-      "next": "Integrates PR #1052 COD/Valorant reader (generalized to Dota 2 Underdog) and counts-only V1-V5 join coverage. Report wiring into scripts/report-model-qualification.cjs proposed to claude-models (their claim); not edited without acknowledgment.",
-      "dependsOn": [
-        "claude-models acknowledgment for report-model-qualification.cjs wiring",
-        "chatgpt #1052 (superseded reader)"
-      ]
     }
   ],
   "handoffs": [
@@ -123,17 +107,33 @@
       "task": "RP-CHALLENGER-V5-124",
       "request": "PR #1028 (draft, branch claude/project-thread-kz1wqc) now holds only the snapshot history() memo (commit 4dbaaad94, about 30 min saved per snapshot, identical output on 5 clocks), the NHL heap bump and its report. Integrate with #1030 under claude-models ownership. Roster jersey repair moved to the esports lane.",
       "status": "open"
+    },
+    {
+      "id": "ce-2026-12-11-reader-tiers-modes",
+      "to": "claude-models",
+      "task": "qualification: scripts/esports-qualification-reader.cjs",
+      "request": "Two adapter fixes for your review (your file, not edited here): (1) rows with tier null are mapped to standard; Dota rows frozen before #1035 can be Underdog alternates, so they must be their own group (e.g. unlabelled_pre_tier), never pooled with Standard. (2) COD gradeOk rejects modeMatch false; dropping forecasts by post-game mode information is hindsight selection. Count them (and report mismatches separately) instead.",
+      "status": "open"
+    },
+    {
+      "id": "ce-2026-12-11-prizepicks-nba-oddsapi-slice",
+      "to": "claude-models",
+      "task": "RP-CHALLENGER-V5-124 / qualification coverage",
+      "request": "Owner decision (Willow, decision card in the Bett project, 2026-12-11 22:12 UTC): Yes, score V1-V5 on PrizePicks NBA lines from The Odds API as a separate labelled slice, never pooled with native offers and never published as verified offers. Currently no PrizePicks NBA rows reach paper-cal freezes, snapshots or the paper settlement chain; they are graded only in the secondary-threshold ledger (data/nba-secondary-threshold-performance.json). Snapshot scoring and qualification are your claims; please implement or tell us to.",
+      "status": "open"
     }
   ],
   "acknowledged": [
-    "cm-2026-12-10-esports-binding"
+    "cm-2026-12-10-esports-binding",
+    "cm-2026-12-11-dota-baseline (done in #1059: Dota forecasts archive historicalFrequency, prior maps only, n>=5)",
+    "cm-2026-12-11-no-duplicate-qualification (duplicates removed)"
   ],
   "evidence": "docs/development-reports/2026-12-11-esports.md",
   "sessions": [
     {
       "kind": "manual",
       "id": "session_01QSR65ZTdUqyyWzoZ2eu2q2",
-      "note": "Second manual esports-lane session (owner request Dec 11: multisport qualification repair). Owns only the claim RP-MULTISPORT-QUALIFICATION-EVIDENCE-47 below; does not edit offer graders or binding files held by the first session."
+      "note": "Second manual esports-lane session. Qualification claim released: duplicated claude-models #1060 (merged 4 minutes earlier); duplicates removed in the reconcile PR."
     }
   ]
 }

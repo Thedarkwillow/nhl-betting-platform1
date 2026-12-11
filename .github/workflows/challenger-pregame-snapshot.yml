@@ -3,11 +3,12 @@ name: Challenger pregame predictions (immutable)
 # capture window (07:45 and 10:45 PT); the script refuses inside 05:50-07:40 and 08:50-10:40.
 on:
   workflow_dispatch: {}
+  # GitHub ignored the timezone key here: '45 7' fired at 23:48 PT on Dec 10. Explicit UTC = 07:45 and 10:45 PST.
+  # During PDT (from 2027-03-14) these fire at 08:45/11:45 PDT; revisit before then. The Cloudflare scheduler
+  # (snapshotTick) dispatches 07:45-07:54 and 10:45-10:54 PT and skips when a run is active or already exists.
   schedule:
-    - cron: '45 7 * * *'
-      timezone: America/Los_Angeles
-    - cron: '45 10 * * *'
-      timezone: America/Los_Angeles
+    - cron: '45 15 * * *'
+    - cron: '45 18 * * *'
 permissions:
   contents: read
 concurrency:

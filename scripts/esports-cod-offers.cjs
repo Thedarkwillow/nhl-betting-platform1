@@ -57,7 +57,8 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  report.rosterChanges=[...pages.values()].map(C.rosterChanges).filter(Boolean).reduce((t,x)=>{for(const k in x)t[k]=(t[k]??0)+x[k];return t;},{});
  const bindings=[],gameStatus={};
  for(const [g,os] of games){const b=C.bindGame(os,cands.get(g).filter(m=>pages.has(m.matchId)),pages);gameStatus[b.status]=(gameStatus[b.status]??0)+1;
-  if(b.status!=="bound")continue;const page=pages.get(b.match.matchId);
+  if(b.status!=="bound"){const st=dt(os[0].eventStartsAt);(report.unbound??=[]).push({status:b.status,names:b.names,candidates:b.candidates??null,bestHits:b.bestHits??null,
+   nearestUpcoming:C.nearestBucket(st,list.upcoming),nearestCompleted:C.nearestBucket(st,list.completed),startsInMinutes:Math.round((st-t)/60000)});continue;}const page=pages.get(b.match.matchId);
   for(const o of os){const h=b.hit.get(C.norm(o.player));if(!h){gameStatus.offerPlayerNotOnRoster=(gameStatus.offerPlayerNotOnRoster??0)+1;continue;}
    const opp=h.side===page.match.team1Id?page.match.team2Id:page.match.team1Id;bindings.push({o,bp:{matchId:b.match.matchId,matchStartAt:b.match.datetime,playerId:h.playerId,teamId:h.side,opponentId:opp,role:h.role??null,rosterSource:page.officialRoster?"official_match_roster":"recent_match_rows"},page});}}
  report.binding={games:games.size,...gameStatus,boundOffers:bindings.length};

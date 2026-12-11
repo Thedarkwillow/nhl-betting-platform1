@@ -62,7 +62,9 @@ function bindGame(offers,candidates,pages){
   fits.push({c,hit,ambiguous});
  }
  const good=fits.filter(f=>f.hit.size>=3&&f.hit.size*2>=names.length);
- if(!good.length)return {status:candidates.length?"no_roster_match":"no_event_within_90_minutes",names:names.length};
+ // Counts-only evidence for an unbound game: candidates, best exact-name hits, roster size and sided roster size.
+ if(!good.length)return {status:candidates.length?"no_roster_match":"no_event_within_90_minutes",names:names.length,candidates:candidates.length,
+  bestHits:Math.max(0,...fits.map(f=>f.hit.size)),rosterSizes:candidates.map(c=>rosterOf(pages.get(c.matchId)).filter(p=>p.side!==null).length)};
  if(good.length>1)return {status:"ambiguous_event",names:names.length};
  const f=good[0],labelSide=new Map();
  for(const o of offers){const h=f.hit.get(norm(o.player)),l=norm(o.team);if(!h||!l)continue;(labelSide.get(l)??labelSide.set(l,new Set()).get(l)).add(h.side);}
@@ -70,6 +72,9 @@ function bindGame(offers,candidates,pages){
  const sides=[...labelSide.values()].map(s=>[...s][0]);if(new Set(sides).size!==sides.length)return {status:"team_side_conflict",names:names.length};
  return {status:"bound",match:f.c,hit:f.hit,ambiguousNames:f.ambiguous,names:names.length,matchedNames:f.hit.size};
 }
+// Bucketed minutes from a start to the nearest listed match (counts only).
+function nearestBucket(start,matches){const d=Math.min(...matches.map(m=>Math.abs(dt(m.datetime)-start)/60000));
+ return !Number.isFinite(d)?"none":d<=90?"<=90m":d<=180?"<=3h":d<=720?"<=12h":">12h";}
 // Normalized match list for the kill model from (a) archived full match documents and (b) the recent per-map rows embedded in
 // upcoming match pages (used only for matches with no full document). Every match must start before the clock.
 function historyMatches(docs,pageRows,beforeMs,sport="COD"){
@@ -156,4 +161,4 @@ function score(rows){
  for(const g of Object.values(groups)){g.higherRate=r(g.higherRate/g.n);for(const k of PREDICTORS)if(g[k]){const s=g[k];s.brier=r(s.brier/s.n);s.logLoss=r(s.logLoss/s.n);s.hitRate=r(s.correct/s.n);delete s.correct;}}
  return groups;
 }
-module.exports={norm,sameMaps,supportedOffers,rosterOf,rosterChanges,bindGame,historyMatches,modesFor,sides,fitState,historicalFrequency,forecastOffer,settle,score,PREDICTORS};
+module.exports={nearestBucket,norm,sameMaps,supportedOffers,rosterOf,rosterChanges,bindGame,historyMatches,modesFor,sides,fitState,historicalFrequency,forecastOffer,settle,score,PREDICTORS};

@@ -59,7 +59,7 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  const latest=Math.max(...live.map(o=>dt(o.eventStartsAt))),upcoming=[];
  for(const id of VLR.resultIds(list)){const h=await get("/"+id+"/");if(!h)break;let x;try{x=VLR.parseMatch(h,id);}catch{continue;}
   if(!Number.isFinite(dt(x.match.datetime))||!x.match.team1Id||!x.match.team2Id)continue;upcoming.push(x.match);if(dt(x.match.datetime)>latest+2*3600000)break;}
- report.vlr={upcomingPages:upcoming.length};
+ report.vlr={upcomingPages:upcoming.length,listedIds:VLR.resultIds(list).length,upcomingSpanHours:upcoming.length?[Math.round((Math.min(...upcoming.map(m=>dt(m.datetime)))-t)/3600000),Math.round((Math.max(...upcoming.map(m=>dt(m.datetime)))-t)/3600000)]:null};
  const pages=new Map(upcoming.map(m=>[m.matchId,{match:m,maps:[],rows:rosterRows(docs,m,t)}]));
  const games=new Map();for(const o of live)(games.get(o.providerGameId)??games.set(o.providerGameId,[]).get(o.providerGameId)).push(o);
  // Current team-page rosters for candidate matches (within 90 minutes of a partner start); used only when both teams
@@ -73,7 +73,9 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  report.rosterChanges=changes.reduce((s,c)=>{for(const k in c)s[k]=(s[k]??0)+c[k];return s;},{});
  const bindings=[],status={};
  for(const os of games.values()){const s=dt(os[0].eventStartsAt),cands=upcoming.filter(m=>Math.abs(dt(m.datetime)-s)<=90*60000);
-  const b=C.bindGame(os,cands,pages);status[b.status]=(status[b.status]??0)+1;if(b.status!=="bound")continue;const m=pages.get(b.match.matchId).match;
+  const b=C.bindGame(os,cands,pages);status[b.status]=(status[b.status]??0)+1;
+  if(b.status!=="bound"){(report.unbound??=[]).push({status:b.status,names:b.names,candidates:b.candidates??null,bestHits:b.bestHits??null,rosterSizes:b.rosterSizes??null,
+   teamPageRosters:cands.filter(m=>pages.get(m.matchId)?.officialRoster).length,nearestUpcoming:C.nearestBucket(s,upcoming),startsInHours:Math.round((s-t)/3600000)});continue;}const m=pages.get(b.match.matchId).match;
   for(const o of os){const h=b.hit.get(C.norm(o.player));if(!h){status.offerPlayerNotOnRoster=(status.offerPlayerNotOnRoster??0)+1;continue;}
    bindings.push({o,bp:{source:"vlr.gg",rosterSource:pages.get(b.match.matchId).officialRoster?"team_page_roster":"recent_match_rows",matchId:m.matchId,matchStartAt:m.datetime,playerId:h.playerId,teamId:h.side,opponentId:h.side===m.team1Id?m.team2Id:m.team1Id}});}}
  report.binding={games:games.size,...status,boundOffers:bindings.length};

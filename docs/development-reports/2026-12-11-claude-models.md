@@ -68,3 +68,47 @@ Lane owner: claude-models. Evidence only; no checklist item is checked off from 
 - The morning snapshot had 0 matched pregame decisions: the only holds document came from a stray overnight cron (06:52 PT), before the board.
 - Holds were dispatched by hand at 10:45:51 PT ([48850872227](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48850872227)), after the 10:45 snapshot clock, so that run correctly won't use them.
 - Handoff `cm-2026-12-10-scheduler-new-workflows` (Cloudflare dispatch every 15 min, 10:05–18:50 PT) remains open.
+
+## 12:40 PT — multisport qualification joins, esports research reader, production report
+
+### Merged
+- **[#1060](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1060), qualification join hardening** (handoff `cg-2026-12-11-qualification-joins`):
+  - Every archived prediction that does not count is classified per `platform|sport|tier`: lateArchive, missingGrade, pending, void, push, missingBaseline, identityMismatch (plus `decided`).
+  - Grades must agree with the snapshot on sport, market and line.
+  - Each slice reports the side the model leans to and how often that side won (`bySide`).
+  - Gates and rule unchanged.
+- **Esports research reader**, the COD/Valorant reader proposed by ChatGPT in #1052, integrated and extended:
+  - Dota 2 adapter for the Underdog archive (`morning/esports-forecast-v1`, offerId keys, opendota settlement).
+  - CS2 and LoL report `no_forecast_archive`.
+  - Published as a separate `esports` section, research-only (no frozen esports reserve). A reader failure cannot block the traditional report.
+  - 11 reader tests; full suite 3,076 passing.
+- **[#1058](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1058) (ChatGPT): owner-approved worker timeout 240→120 and wait 210→120.** I merged it by mistake (wrong PR number in my merge command) before posting my owner review. Reviewed afterwards: the diff is exactly the approved proposal, and the main 330-min timeout and sequential fallback are kept. No change needed.
+
+### Production qualification: run [48859529506](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48859529506) (success)
+4 snapshots, 90 slices, **0 qualified**, `noRevision` 0, `identityMismatch` 0, `lateArchive` 0. Counts below are summed across snapshots, so one offer can appear in several.
+
+| Platform / sport / tier | Classification |
+|---|---|
+| PrizePicks NHL standard / Demon / Goblin | pending 35 / 602 / 77 (tonight's games) |
+| Underdog NHL standard / alternates | pending 9 / 130 |
+| PrizePicks NFL standard / Demon / Goblin | pending 2,587 / 12,601 / 8,006 (Sunday) |
+| Underdog NFL standard / alternates | pending 2,406 / 1,962 |
+| Underdog NBA standard | decided 260, void 6 |
+| Underdog NBA alternates | decided 354, void 6 |
+
+- **Example slice:** Underdog NBA alternates, steals, 88 rows, 1 slate. Brier: V1 0.2473, V2 0.2472, V3 0.2514, V4/V5 0.2479; historical 0.2308. V1 leaned Higher on 32 rows (won 24) and Lower on 56 (won 28).
+- **NBA PrizePicks** is not archived by policy (Odds API-only NBA PrizePicks rows are not native offers and cannot be frozen; #968). Dec 11's only NBA game is the NBA Cup final (excluded). Qualification coverage for PrizePicks comes from NHL and NFL, which grade after their games.
+- **Esports (research only):**
+
+| Title | Coverage |
+|---|---|
+| Valorant | 11 docs, 66 rows: 8 matched (3 slices), 36 missing grade, 10 not decided, 12 missing baseline |
+| COD | 5 docs, 77 rows, all missing grade (matches later today) |
+| Dota 2 | 2 docs, 20 rows, all missing grade; rows carry no historical-frequency baseline |
+| CS2, LoL | no forecast archive |
+
+### Remaining items and owners
+- **Discord delivery of qualified Standard/Goblin recommendations (ChatGPT lane):** there are no qualified slices, so there is correctly nothing to deliver. The revision bridge (#1045) and the approval-artifact `qualify()` contract are in place.
+- **Handoff to claude-esports:** add a historical-frequency baseline to Dota 2 forecast rows (prospective only; never backdate), and build CS2/LoL pregame forecast writers.
+- **Handoff to chatgpt:** capture workflows with `timezone`-keyed crons fire at the wrong UTC times. Examples: odds-dfs-board-recovery `0 9` at 00:17 PT; scheduled-direct-prizepicks-morning and native-underdog-morning-identity at 00:26–00:39 PT. They refuse safely (`outside_original_trigger`, no credits), but each records a failure. Same root cause as the snapshot cron (#1050).
+- **Readiness failures** (16:25Z, 13:25Z) are the NBA Cup final's missing official ID: working as designed.

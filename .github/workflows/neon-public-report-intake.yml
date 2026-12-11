@@ -1,0 +1,45 @@
+name: Neon public report intake
+on:
+  pull_request:
+    paths: ['neon/**', '.github/workflows/neon-public-report-intake.yml']
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Write to pre-provisioned Neon report table
+        type: boolean
+        default: false
+  schedule:
+    - cron: '25 12,19,23 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: neon-public-report-intake
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s neon -v
+      - run: python neon/report_intake.py
+  ingest:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && vars.NEON_PUBLIC_REPORT_INTAKE_ENABLED == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.apply))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'psycopg[binary]==3.2.13'
+      - run: python neon/report_intake.py --apply
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}

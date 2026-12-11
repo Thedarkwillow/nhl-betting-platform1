@@ -63,6 +63,16 @@ function forecast(F,player,{maps,line,beforeMs,rho=F.rho,useSimple=false}){
  const pHigher=Math.max(0,1-pLower-pPush);
  return {mean:m,sd:Math.sqrt(V),pHigher,pLower,pPush,priorMaps:lv.prior,rho,stat:F.stat};
 }
+// Historical-frequency baseline (same rule as the COD/Valorant title models): share of the player's earlier series in
+// which the player played every listed map and the listed-maps total went over the line, with a uniform prior;
+// pushes excluded. Abstains (null) with fewer than 5 such series. Uses only maps that started before the clock.
+function historicalFrequency(F,player,{maps,line,beforeMs}){
+ if(!F||!Array.isArray(maps)||!maps.length||!Number.isFinite(line))return null;
+ const by=new Map();for(const r of F.players.get(player)??[])if(r.t<beforeMs&&r.seriesId!==null&&maps.includes(r.mapNo))(by.get(r.seriesId)??by.set(r.seriesId,[]).get(r.seriesId)).push(r);
+ let n=0,over=0,push=0;for(const rs of by.values()){if(new Set(rs.map(r=>r.mapNo)).size!==maps.length||rs.length!==maps.length)continue;
+  const y=Math.round(rs.reduce((s,r)=>s+r[F.stat],0)*100)/100;n++;if(y>line)over++;else if(y===line)push++;}
+ if(n<5)return null;const p=(over+1)/(n-push+2);return {pHigher:Math.round(p*1e4)/1e4,pLower:Math.round((1-p)*1e4)/1e4,n};
+}
 // Chronological backtest on historical series (maps 1+2 totals), proxy line = floor(2 x recent-10 average) + 0.5.
 // Compares the model with simple averages and with an independence (rho = 0) variant.
 function backtest(docs,stat,{warmShare=0.4}={}){
@@ -82,4 +92,4 @@ function backtest(docs,stat,{warmShare=0.4}={}){
   model:s(acc.model),independentMaps:s(acc.independent),simpleAverage:s(acc.simpleAverage),mae:n?{model:Math.round(mae.model/n*1000)/1000,simpleAverage:Math.round(mae.simpleAverage/n*1000)/1000}:null,
   label:"historical backtest at proxy lines; not offered-line performance"};
 }
-module.exports={mapRows,fit,level,forecast,backtest,nbCdf};
+module.exports={mapRows,fit,level,forecast,historicalFrequency,backtest,nbCdf};

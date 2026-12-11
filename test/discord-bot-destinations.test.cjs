@@ -42,7 +42,8 @@ test("unapproved, stale, restricted and other tier or platform candidates never 
  const qualification={individualResearchEligible:true,existingGatesPassed:true,offerEvidenceSha256:offer.evidenceSha256,calibrationEvidenceSha256:model.calibrationEvidenceSha256,modelRevision:model.modelRevision,reviewEvidenceSha256:"f".repeat(64),reviewedAt:at};
  const good={offer,model,qualification},doc={...approval,rows:[good]};
  const items=D.productionItems(null,doc,now);a.equal(items.length,1);a.equal(items[0].dest,"recommendations");a.ok(!items[0].content.includes("private summary"));
- for(const change of [{book:"underdog"},{tier:"standard"},{restricted:true},{derivedPublicationAuthorized:false},{source:"unknown"}])a.equal(D.productionItems(null,{...doc,rows:[{...good,offer:{...offer,...change}}]},now).length,0);
+ for(const change of [{book:"underdog"},{tier:"demon"},{restricted:true},{derivedPublicationAuthorized:false},{source:"unknown"}])a.equal(D.productionItems(null,{...doc,rows:[{...good,offer:{...offer,...change}}]},now).length,0);
+ for(const tier of ["standard","goblin"])for(const side of ["Higher","Lower"]){const result=D.productionItems(null,{...doc,rows:[{...good,offer:{...offer,tier,side}}]},now);a.equal(result.length,1);a.match(result[0].content,new RegExp("Qualified "+(tier==="standard"?"Standard":"Goblin")));a.match(result[0].content,new RegExp(side));}
  a.equal(D.productionItems(null,doc,now+16*60000).length,0);
 });
 test("unconfirmed claims do not resend; receipt content and author validated",async()=>{

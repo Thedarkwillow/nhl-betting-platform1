@@ -14,21 +14,35 @@ function clusteredDiff(xs,seed=20261210,reps=1000){const by=new Map();for(const 
  const all=cl.flat();return {mean:all.reduce((a,b)=>a+b,0)/all.length,ci95:[d[Math.floor(reps*0.025)],d[Math.floor(reps*0.975)-1]]};}
 // snapshots: [{readbackAt, rows:[{platform,sport,market,tier,offerId,asOf,startAt,pHigher:{v1..v4}}]}]; grades: graded rows.
 function evaluate(snapshots,grades){
- const g=new Map();for(const r of grades)if(["higher","lower"].includes(r.outcome))g.set(JSON.stringify([r.platform,r.offerId,r.asOf]),r);
- const slices=new Map(),rejected={noRevision:0};
- for(const s of snapshots)for(const x of s.rows){if(!(dt(s.readbackAt)<dt(x.startAt)-15*60000))continue;const r=g.get(JSON.stringify([x.platform,x.offerId,x.asOf]));if(!r)continue;
+ // Every grade row is kept with its status so each archived prediction that does not count is classified, never
+ // silently dropped. Identity must agree on sport, market and line whenever both sides record them.
+ const g=new Map();for(const r of grades)g.set(JSON.stringify([r.platform,r.offerId,r.asOf]),r);
+ const slices=new Map(),rejected={noRevision:0,byGroup:{}},seen=new Set();
+ const bump=(x,why)=>{const k=[x.platform,x.sport,x.tier??"standard"].join("|"),b=rejected.byGroup[k]??={};b[why]=(b[why]??0)+1;};
+ const same=(a,b)=>a==null||b==null||String(a)===String(b);
+ for(const s of snapshots)for(const x of s.rows){
+  const key=JSON.stringify([x.platform,x.offerId,x.asOf]);
+  if(!(dt(s.readbackAt)<dt(x.startAt)-15*60000)){bump(x,"lateArchive");continue;}
+  const r=g.get(key);if(!r){bump(x,"missingGrade");continue;}
+  if(!same(x.sport,r.sport)||!same(x.market,r.market)||!(x.line==null||r.line==null||Number(x.line)===Number(r.line))){bump(x,"identityMismatch");continue;}
+  if(r.outcome==="pending"){bump(x,"pending");continue;}if(r.outcome==="void"){bump(x,"void");continue;}if(r.outcome==="push"){bump(x,"push");continue;}
+  if(!["higher","lower"].includes(r.outcome)){bump(x,"otherOutcome");continue;}
   const y=r.outcome==="higher"?1:0,h=r.baseline&&(r.baseline.higher+r.baseline.lower)>0?r.baseline.higher/(r.baseline.higher+r.baseline.lower):null;
-  for(const [m,p] of Object.entries(x.pHigher)){if(!Number.isFinite(p)||h==null)continue;
+  if(h==null){bump(x,"missingBaseline");continue;}
+  if(!seen.has(key)){seen.add(key);bump(x,"decided");}
+  for(const [m,p] of Object.entries(x.pHigher)){if(!Number.isFinite(p))continue;
    // Exact revision from the archived snapshot document itself (never inferred from the alias). V5 is development
    // (layer weights refit daily), so its slices are reported but never qualify until it is frozen with a reserve.
    const rev=m==="v5"?s.v5?.revision:s.revisions?.[m];if(!/^[0-9a-f]{16}$/.test(String(rev??""))){rejected.noRevision++;continue;}
    const k=JSON.stringify([m,rev,x.platform,x.tier??"standard",x.sport,x.market]);
-   const a=slices.get(k)??slices.set(k,new Map()).get(k);a.set(JSON.stringify([x.platform,x.offerId,x.asOf]),{p,h,y,slate:String(x.asOf).slice(0,10)});}}
+   const a=slices.get(k)??slices.set(k,new Map()).get(k);a.set(key,{p,h,y,slate:String(x.asOf).slice(0,10)});}}
  const out=[];
  for(const [k,m] of slices){const xs=[...m.values()],[model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=model!=="v5";
   const brier=xs.reduce((s,x)=>s+(x.p-x.y)**2,0)/xs.length,base=xs.reduce((s,x)=>s+(x.h-x.y)**2,0)/xs.length,e=ece(xs),d=xs.length>=GATES.rows&&slates>=GATES.slates?clusteredDiff(xs):null;
   const qualified=frozen&&slates>=GATES.slates&&xs.length>=GATES.rows&&!!d&&d.ci95[1]<0&&e<=GATES.maxCalibrationError;
-  out.push({model,modelRevision,frozen,platform,tier,sport,market,slates,rows:xs.length,brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,calibrationError:e==null?null:Math.round(e*1e4)/1e4,
+  // Side the model leans to (p>=0.5 Higher, else Lower) and how often that side won; informational only.
+  const side=k=>{const v=xs.filter(x=>(x.p>=0.5)===(k==="higher"));return {n:v.length,won:v.filter(x=>x.y===(k==="higher"?1:0)).length};};
+  out.push({model,modelRevision,frozen,platform,tier,sport,market,slates,rows:xs.length,bySide:{higher:side("higher"),lower:side("lower")},brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,calibrationError:e==null?null:Math.round(e*1e4)/1e4,
    brierDiffVsHistorical:d?{mean:Math.round(d.mean*1e5)/1e5,ci95:d.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,qualified});}
  out.sort((a,b)=>b.rows-a.rows);Object.defineProperty(out,"rejected",{value:rejected});return out;
 }

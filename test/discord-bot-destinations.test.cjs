@@ -61,3 +61,27 @@ test("Goblin daily aggregate is deduped by Pacific day and never becomes a recom
  a.equal(D.productionItems(null,null,now+86400000,g,q).length,0);a.equal(D.productionItems(null,null,now,g,null).length,0);
  a.equal(D.productionItems(null,null,now,{...g,modelApproved:true},q).length,0);
 });
+
+test("named archive observations route individual authorized Standard and Goblin with exact prior line",()=>{
+ const oldAt=new Date(now-3600000).toISOString(),newAt=at,start=new Date(now+3600000).toISOString();
+ const o=(id,line,tier="standard",sides=["Higher","Lower"])=>({offerId:id,providerPlayerId:id,providerEventId:"event",identity:{player:"Fixture "+id,startAt:start},market:"points",period:"full_game",line,tier,sides});
+ const before=o("a",10),after=o("a",11),added=o("b",2,"goblin",["Lower"]),demon=o("c",20,"demon"),u=o("d",3);
+ const m={...movement,platform:"PrizePicks",sport:"NBA",earlierObservedAt:oldAt,laterObservedAt:newAt};
+ const input=(obs,digest,rows)=>({platform:"PrizePicks",sport:"NBA",r:{sha256:digest,observedAt:obs},d:{source:"partner-api.prizepicks.com",rows}});
+ const rows=[after,added,demon,u].map(x=>({platform:"PrizePicks",source:"partner-api.prizepicks.com",sport:"NBA",sourceDigest:m.laterDigest,observedAt:newAt,player:x.identity.player,market:x.market,tier:x.tier,line:x.line,gameStartAt:start,researchOnly:true,notRecommendation:true}));
+ rows[3].source="unknown";
+ const doc={...report,ownerApprovedDerivedPartnerPublication:true,rows,movement:[m]};
+ const inputs=[input(oldAt,m.earlierDigest,[before]),input(newAt,m.laterDigest,[after,added,demon,u])],convert=(_s,r)=>r;
+ const items=D.namedObservations(doc,inputs,now,convert);
+ a.equal(items.length,2);a.match(items.find(x=>x.dest==="lineChanges").content,/10 → 11/);a.match(items.find(x=>x.dest==="newProps").content,/Fixture b.*2.*Lower/);
+ a.ok(items.every(x=>x.content.includes("Not a recommendation")&&!x.content.includes("Fixture c")));
+ a.equal(D.namedObservations({...doc,ownerApprovedDerivedPartnerPublication:false},inputs,now,convert).length,0);
+ a.equal(D.namedObservations(doc,inputs.slice(1),now,convert).length,0);
+ a.equal(D.namedObservations(doc,inputs,now+7200000,convert).length,0);
+});
+
+test("six separate platform channels are opt-in and fail closed on duplicate IDs",()=>{
+ const split={PrizePicks:cfg.channels,Underdog:{newProps:"711111111111111111",lineChanges:"811111111111111111",recommendations:"911111111111111111"}};
+ a.deepEqual(D.config({...env,ELITE_STRIKERS_PLATFORM_ROUTES:JSON.stringify(split)}).split,split);
+ a.equal(D.config({...env,ELITE_STRIKERS_PLATFORM_ROUTES:JSON.stringify({...split,Underdog:cfg.channels})}).status,"invalid_split_routes");
+});

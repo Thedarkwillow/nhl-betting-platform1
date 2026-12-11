@@ -15,17 +15,21 @@ function clusteredDiff(xs,seed=20261210,reps=1000){const by=new Map();for(const 
 // snapshots: [{readbackAt, rows:[{platform,sport,market,tier,offerId,asOf,startAt,pHigher:{v1..v4}}]}]; grades: graded rows.
 function evaluate(snapshots,grades){
  const g=new Map();for(const r of grades)if(["higher","lower"].includes(r.outcome))g.set(JSON.stringify([r.platform,r.offerId,r.asOf]),r);
- const slices=new Map();
+ const slices=new Map(),rejected={noRevision:0};
  for(const s of snapshots)for(const x of s.rows){if(!(dt(s.readbackAt)<dt(x.startAt)-15*60000))continue;const r=g.get(JSON.stringify([x.platform,x.offerId,x.asOf]));if(!r)continue;
   const y=r.outcome==="higher"?1:0,h=r.baseline&&(r.baseline.higher+r.baseline.lower)>0?r.baseline.higher/(r.baseline.higher+r.baseline.lower):null;
-  for(const [m,p] of Object.entries(x.pHigher)){if(!Number.isFinite(p)||h==null)continue;const k=JSON.stringify([m,x.platform,x.tier??"standard",x.sport,x.market]);
+  for(const [m,p] of Object.entries(x.pHigher)){if(!Number.isFinite(p)||h==null)continue;
+   // Exact revision from the archived snapshot document itself (never inferred from the alias). V5 is development
+   // (layer weights refit daily), so its slices are reported but never qualify until it is frozen with a reserve.
+   const rev=m==="v5"?s.v5?.revision:s.revisions?.[m];if(!/^[0-9a-f]{16}$/.test(String(rev??""))){rejected.noRevision++;continue;}
+   const k=JSON.stringify([m,rev,x.platform,x.tier??"standard",x.sport,x.market]);
    const a=slices.get(k)??slices.set(k,new Map()).get(k);a.set(JSON.stringify([x.platform,x.offerId,x.asOf]),{p,h,y,slate:String(x.asOf).slice(0,10)});}}
  const out=[];
- for(const [k,m] of slices){const xs=[...m.values()],[model,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size;
+ for(const [k,m] of slices){const xs=[...m.values()],[model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=model!=="v5";
   const brier=xs.reduce((s,x)=>s+(x.p-x.y)**2,0)/xs.length,base=xs.reduce((s,x)=>s+(x.h-x.y)**2,0)/xs.length,e=ece(xs),d=xs.length>=GATES.rows&&slates>=GATES.slates?clusteredDiff(xs):null;
-  const qualified=slates>=GATES.slates&&xs.length>=GATES.rows&&!!d&&d.ci95[1]<0&&e<=GATES.maxCalibrationError;
-  out.push({model,platform,tier,sport,market,slates,rows:xs.length,brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,calibrationError:e==null?null:Math.round(e*1e4)/1e4,
+  const qualified=frozen&&slates>=GATES.slates&&xs.length>=GATES.rows&&!!d&&d.ci95[1]<0&&e<=GATES.maxCalibrationError;
+  out.push({model,modelRevision,frozen,platform,tier,sport,market,slates,rows:xs.length,brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,calibrationError:e==null?null:Math.round(e*1e4)/1e4,
    brierDiffVsHistorical:d?{mean:Math.round(d.mean*1e5)/1e5,ci95:d.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,qualified});}
- return out.sort((a,b)=>b.rows-a.rows);
+ out.sort((a,b)=>b.rows-a.rows);Object.defineProperty(out,"rejected",{value:rejected});return out;
 }
 module.exports={evaluate,GATES,ece};

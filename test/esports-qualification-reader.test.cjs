@@ -14,7 +14,7 @@ function fixture({sport="COD",row={},grade={},readback="2026-12-11T16:01:00Z",mi
 }
 test("COD valid archive grades as a separate research-only model",async()=>{const r=await E.run(fixture(),{now});a.equal(r.coverage.COD.matched,1);a.equal(r.slices.length,1);a.equal(r.slices[0].qualified,false);a.equal(r.slices[0].frozen,false);a.equal(r.slices[0].model,"esports_model");a.equal(r.slices[0].brier,.11111);});
 test("Valorant example matches independently",async()=>{const r=await E.run(fixture({sport:"VALORANT"}),{now});a.equal(r.coverage.VALORANT.matched,1);a.equal(r.slices[0].sport,"VALORANT");});
-for(const [name,opts,field] of [["late",{readback:"2026-12-11T18:55:00Z"},"late"],["missing grade",{missing:true},"missingGrade"],["mode mismatch",{grade:{modeMatch:false}},"invalidEvidence"],["wrong outcome",{grade:{outcome:"lower"}},"invalidEvidence"],["invalid digest",{badDigest:true},"invalidEvidence"],["no historical baseline",{row:{forecast:{model:{pHigher:.6,pLower:.3}}}},"missingBaseline"],["push",{grade:{outcome:"push",status:"graded"}},"nonDecided"]])test(name,async()=>{const r=await E.run(fixture(opts),{now});a.equal(r.coverage.COD[field],1);a.equal(r.slices.length,0);});
+for(const [name,opts,field] of [["late",{readback:"2026-12-11T18:55:00Z"},"late"],["missing grade",{missing:true},"missingGrade"],["wrong outcome",{grade:{outcome:"lower"}},"invalidEvidence"],["invalid digest",{badDigest:true},"invalidEvidence"],["no historical baseline",{row:{forecast:{model:{pHigher:.6,pLower:.3}}}},"missingBaseline"],["push",{grade:{outcome:"push",status:"graded"}},"nonDecided"]])test(name,async()=>{const r=await E.run(fixture(opts),{now});a.equal(r.coverage.COD[field],1);a.equal(r.slices.length,0);});
 test("duplicate archive index is not double counted",async()=>{const r=await E.run(fixture({duplicate:true}),{now});a.equal(r.coverage.COD.matched,1);a.equal(r.coverage.COD.duplicates,1);a.equal(r.slices[0].rows,1);});
 test("Dota 2 Underdog archive: offerId keys, opendota source; missing historical baseline is counted, not scored",async()=>{
  const base="morning/esports-forecast-v1",store=new Map(),set=(k,x)=>store.set(k,Buffer.from(JSON.stringify(x)+"\n"));
@@ -28,4 +28,16 @@ test("Dota 2 Underdog archive: offerId keys, opendota source; missing historical
  const r=await E.run({read:async k=>store.get(k)??null},{now});
  a.equal(r.coverage.DOTA2.matched,1);a.equal(r.coverage.DOTA2.missingBaseline,1);a.equal(r.slices[0].platform,"Underdog");a.equal(r.slices[0].qualified,false);
  a.deepEqual(r.coverage.CS2,{status:"no_forecast_archive"});a.deepEqual(r.coverage.LOL,{status:"no_forecast_archive"});
+});
+
+test("COD mode mismatch is counted but never drops the forecast (no hindsight selection)",async()=>{
+ const r=await E.run(fixture({grade:{modeMatch:false}}),{now});a.equal(r.coverage.COD.matched,1);a.equal(r.coverage.COD.modeMismatch,1);a.equal(r.coverage.COD.invalidEvidence,0);
+});
+test("rows without a tier form their own unlabelled_pre_tier group, never Standard",async()=>{
+ const base="morning/esports-forecast-v1",store=new Map(),set=(k,x)=>store.set(k,Buffer.from(JSON.stringify(x)+"\n"));
+ const d={kind:"restricted_esports_pregame_forecast_v1",sport:"DOTA2",platform:"Underdog",date:"2026-12-11",forecastAt:at,modelRevision:"b".repeat(16),
+  rows:[{offerId:"u1",market:"kills",maps:[1,2],line:10.5,startAt:start,pHigher:.6,pLower:.35,historicalFrequency:{pHigher:.5,pLower:.5}}]};
+ const raw=Buffer.from(JSON.stringify(d)+"\n"),key=base+"/2026-12-11/DOTA2-"+hash(raw).slice(0,24)+".json";store.set(key,raw);set(base+"/index/1.json",{key,at:"2026-12-11T16:01:00Z"});
+ set(base+"/grades/"+hash(key).slice(0,32)+".json",{kind:"restricted_esports_grade_v1",forecastKey:key,gradedAt:"2026-12-11T23:00:00Z",results:[{offerId:"u1",status:"graded",actual:12,outcome:"higher",source:"opendota"}]});
+ const r=await E.run({read:async k=>store.get(k)??null},{now});a.equal(r.coverage.DOTA2.unlabelledTier,1);a.equal(r.slices[0].tier,"unlabelled_pre_tier");a.ok(r.slices.every(x=>x.tier!=="standard"));
 });

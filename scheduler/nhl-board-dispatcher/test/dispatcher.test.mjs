@@ -14,7 +14,7 @@ const client=(runs=[],calls=[],options={})=>async(url,init={})=>{
 test("Cloudflare existing Worker cron covers Pacific DST/PST 6AM and 9AM while staying off peak",()=>{
  const config=JSON.parse(fs.readFileSync(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
  assert.equal(config.name,"nhl-board-dispatcher");
- assert.deepEqual(config.triggers.crons,["5,15,25,35,45 13,14,15,16,17,18 * * *","20,40 11,12,18,19,22,23 * * *","20,40 0,1,2,3,4,5,6,7,8,9,10,20,21 * * *"]);
+ assert.deepEqual(config.triggers.crons,["5,15,25,35,45 13,14,15,16,17,18 * * *","20,40 11,12,18,19,22,23 * * *","20,40 0,1,2,3,4,5,6,7,8,9,10,20,21 * * *","6,21,36,51 0,1,2,17,18,19,20,21,22,23 * * *","41 17,18 * * *"]);
  // The added evening and overnight ticks never land in the 05:00 to 10:59 Pacific capture and audit hours (PST or PDT).
  for(const h of [0,1,2,3,4,5,6,7,8,9,10,20,21])for(const d of ["2026-11-11","2026-07-08"]){const c=pacificClock(d+"T"+String(h).padStart(2,"0")+":20:00Z");assert.ok(c.hour<5||c.hour>10,d+" "+h);}
  assert.equal(pacificClock("2026-07-08T13:05:00Z").slot,"06:00");
@@ -183,4 +183,26 @@ test("snapshot backup respects Pacific slots and suppresses active or already su
   assert.equal((await snapshotTick({env:token,now:at,client:client([{...prior,status:"completed",conclusion:"success"}])})).decision,"snapshot_existing_attempt");
  }
  const calls=[];assert.equal((await snapshotTick({env:token,now:"2026-12-11T15:35:00Z",client:client([],calls)})).decision,"outside_snapshot_slot");assert.equal(calls.length,0);
+});
+
+test("holds backup runs at quarter-hour slots in PST and PDT, never inside capture protection",async()=>{
+ const {holdsTick,holdsSlot,HOLDS_WORKFLOW}=await import("../src/index.mjs");
+ for(const [day,offset] of [["2026-12-11",8],["2026-07-08",7]]){
+  for(let h=10;h<=18;h++)for(const m of [6,21,36,51]){
+   const at=new Date(Date.parse(day+"T00:00:00Z")+(h+offset)*3600000+m*60000),calls=[];
+   const x=await holdsTick({env:token,now:at,client:client([],calls)});
+   assert.equal(x.decision,h===10&&m<41?"outside_holds_slot":"holds_backup_dispatched");
+   assert.equal(calls.length,h===10&&m<41?0:2);
+   if(calls.length)assert.ok(calls[1].url.includes(HOLDS_WORKFLOW));
+  }
+  assert.equal(holdsSlot(new Date(Date.parse(day+"T00:00:00Z")+(10+offset)*3600000+41*60000)),"10:41");
+ }
+});
+test("holds backup blocks active work, native success, duplicate dispatch and truncated evidence",async()=>{
+ const {holdsTick}=await import("../src/index.mjs"),at="2026-12-11T19:21:00Z";
+ const r=(t,props)=>({...run(t,props),head_branch:"main"});
+ for(const [rows,expected] of [[ [r("2026-12-11T19:20:00Z",{})],"holds_existing_attempt"],[[r("2026-12-11T19:06:00Z",{status:"in_progress"})],"holds_active"],[[r("2026-12-11T19:20:30Z",{event:"workflow_dispatch",conclusion:"failure"})],"holds_existing_attempt"]]){
+  const calls=[];assert.equal((await holdsTick({env:token,now:at,client:client(rows,calls)})).decision,expected);assert.equal(calls.length,1);
+ }
+ await assert.rejects(()=>holdsTick({env:token,now:at,client:client([],[],{totalCount:101})}),/truncated/);
 });

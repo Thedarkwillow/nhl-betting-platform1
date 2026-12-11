@@ -232,11 +232,42 @@ export async function snapshotTick({env,now=new Date(),client=fetch}={}){
  if(![200,204].includes(r?.status))throw Error("snapshot dispatch failed");
  return {decision:"snapshot_backup_dispatched",providerRequests:0};
 }
+// Dedicated backup ticks are one minute after native quarter-hour slots; never run capture logic on these ticks.
+export const HOLDS_WORKFLOW="context-holds.yml";
+export const HOLDS_CRONS=Object.freeze(["6,21,36,51 0,1,2,17,18,19,20,21,22,23 * * *","41 17,18 * * *"]);
+export function holdsSlot(at){
+ const c=pacificClock(at),m=c.hour*60+c.minute;
+ // Strictly after the 08:50–10:40 protected capture window.
+ if(m===641)return "10:41";
+ if(m<650||m>1131)return null;
+ const q=[5,20,35,50].find(x=>c.minute===x||c.minute===x+1);
+ return q===undefined?null:String(c.hour).padStart(2,"0")+":"+String(q).padStart(2,"0");
+}
+export async function holdsTick({env,now=new Date(),client=fetch}={}){
+ const slot=holdsSlot(now),clock=pacificClock(now);
+ if(!slot)return {decision:"outside_holds_slot",providerRequests:0};
+ const headers=dispatchHeaders(env,"public-context-holds-backup/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+HOLDS_WORKFLOW;
+ const list=await client(base+"/runs?per_page=100&created=>="+new Date(new Date(now).getTime()-24*3600000).toISOString(),{headers});
+ if(!list?.ok)throw Error("holds audit unavailable");
+ const d=await list.json();
+ if(!Array.isArray(d.workflow_runs)||!Number.isInteger(d.total_count)||d.total_count>d.workflow_runs.length)throw Error("holds audit truncated");
+ const runs=d.workflow_runs.filter(r=>r.head_branch==="main"&&["schedule","workflow_dispatch"].includes(r.event));
+ if(runs.some(r=>["in_progress","queued","waiting","pending","requested"].includes(r.status)))return {decision:"holds_active",providerRequests:0};
+ const same=runs.filter(r=>{const t=Date.parse(r.created_at);if(!Number.isFinite(t)||t>new Date(now).getTime())return false;const c=pacificClock(t);return c.day===clock.day&&holdsSlot(t)===slot;});
+ if(same.some(r=>r.conclusion==="success"||r.event==="workflow_dispatch"))return {decision:"holds_existing_attempt",providerRequests:0};
+ const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main"})});
+ if(![200,204].includes(r?.status))throw Error("holds dispatch failed");
+ return {decision:"holds_backup_dispatched",day:clock.day,slot,providerRequests:0};
+}
 export default {
  async scheduled(_controller,env,ctx){
   ctx.waitUntil((async()=>{
    const now=new Date();
    const clock=pacificClock(now);
+   if(HOLDS_CRONS.includes(_controller?.cron)){
+    console.log(JSON.stringify({workflow:HOLDS_WORKFLOW,...await holdsTick({env,now})}));
+    return;
+   }
    if([5,8].includes(clock.hour)){try{console.log(JSON.stringify({workflow:READINESS_WORKFLOW,...await readinessTick({env,now})}));}catch{console.error(JSON.stringify({workflow:READINESS_WORKFLOW,decision:"readiness_dispatch_failed"}));}}
    if(clock.hour===8){try{console.log(JSON.stringify({workflow:SUNDAY_CONTEXT_WORKFLOW,...await sundayContextTick({env,now})}));}catch{console.error(JSON.stringify({workflow:SUNDAY_CONTEXT_WORKFLOW,decision:"sunday_context_dispatch_failed"}));}}
    if([5,8].includes(clock.hour)){try{console.log(JSON.stringify({workflow:SPORTSBOOK_WORKFLOW,...await sportsbookTick({env,now})}));}catch{console.error(JSON.stringify({workflow:SPORTSBOOK_WORKFLOW,decision:"sportsbook_dispatch_failed"}));}}

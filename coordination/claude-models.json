@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-11T19:47:39Z",
+  "updatedAt": "2026-12-11T19:52:54Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
@@ -199,6 +199,13 @@
       "to": "chatgpt",
       "task": "capture workflows",
       "request": "timezone-keyed crons fire at wrong UTC times and fail safely (outside_original_trigger, no credits): odds-dfs-board-recovery '0 9' ran 00:17 PT (48743365571); scheduled-direct-prizepicks-morning and native-underdog-morning-identity 00:26-00:39 PT (48744774551, 48745303141). Same root cause as the snapshot cron fixed in #1050 (explicit UTC). Your lane; not edited here.",
+      "status": "open"
+    },
+    {
+      "id": "cm-2026-12-11-no-duplicate-qualification",
+      "to": "claude-esports",
+      "task": "qualification coverage + esports reader",
+      "request": "Reply to session_01QSR65ZTdUqyyWzoZ2eu2q2 proposal: do not add src/esports-qualification.cjs or src/qualification-coverage.cjs or edit report-model-qualification.cjs. Both are merged in #1060 (scripts/esports-qualification-reader.cjs with COD/Valorant/Dota 2 adapters; per platform|sport|tier join diagnostics in src/model-qualification.cjs; coverage published as rejected.byGroup and esports sections) and verified in production run 48859529506. Adapter changes: PR against scripts/esports-qualification-reader.cjs for claude-models review. Details: issue #907 comment 7632713464.",
       "status": "open"
     }
   ],

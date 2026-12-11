@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-10T23:01:52Z",
+  "updatedAt": "2026-12-11T02:44:55Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
@@ -32,9 +32,10 @@
         1030,
         1034,
         1036,
-        1037
+        1037,
+        1043
       ],
-      "next": "sequential run 48667347606; then first multi-runner run (#1037) and sequential reproduction via verify-snapshot-parallel; two timed successes before lowering the timeout",
+      "next": "multi-runner trial 1 (48700402443) then sequential reproduction; second timed run before lowering timeout",
       "task": "RP-CHALLENGER-V5-124"
     },
     {
@@ -159,6 +160,13 @@
       "to": "chatgpt",
       "task": "RP-CHALLENGER-V5-124",
       "request": "challenger-pregame-snapshot.yml cron (07:45 and 10:45 PT, timezone-keyed) produced no run on Dec 10. Add a Cloudflare scheduler dispatch at 07:45 and 10:45 PT as backup; the workflow's concurrency group serializes duplicates and the script refuses protected windows.",
+      "status": "open"
+    },
+    {
+      "id": "cm-2026-12-10-scheduler-new-workflows",
+      "to": "chatgpt",
+      "task": "backup scheduler",
+      "request": "Workflows created Dec 9-10 have never run on their cron in this repo (0 schedule events). Please add Cloudflare dispatches: context-holds.yml every 15 min 10:05-18:50 PT; challenger-pregame-snapshot.yml 07:45 and 10:45 PT; challenger-v5-evaluation.yml daily after grading; tier-challenger-research.yml daily outside capture windows. Supersedes cm-2026-12-10-snapshot-backup-dispatch. Evidence: docs/development-reports/2026-12-10-claude-models-grading.md (18:50 PT update).",
       "status": "open"
     }
   ],

@@ -3,7 +3,7 @@
 // worker process at the snapshot's own start clock (worker mode never writes to the archive) and compares every
 // offer's archived prediction with the sequential one. Counts only; no offers, players or probabilities are printed.
 const fs=require("node:fs"),path=require("node:path"),os=require("node:os"),{spawnSync}=require("node:child_process");
-const {readSnapshots}=require("./challenger-pregame-snapshot.cjs"),{archiveFrom}=require("../src/morning-r2-archive.cjs");
+const {readSnapshots}=require("./challenger-pregame-snapshot.cjs"),{archiveFrom}=require("./morning-board-identity-join.cjs");
 const MODELS=["v1","v2","v3","v4"];
 function compare(snapshot,worker){
  const at=new Map(worker.keys.map((k,i)=>{const [platform,offerId,asOf]=JSON.parse(k);return [JSON.stringify([platform,offerId,asOf]),i];}));

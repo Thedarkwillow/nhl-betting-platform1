@@ -12,3 +12,7 @@ test("differences, missing values and unmatched offers are counted",()=>{
  const w={keys:[key("a")],values:{v1:[0.61],v2:[0.5],v3:[null],v4:[null]}};
  const r=compare(snap,w);a.equal(r.verdict,"differs");a.equal(r.unmatchedRows,1);a.equal(r.byModel.v1.different,1);a.equal(r.byModel.v2.sequentialOnly,1);a.equal(r.byModel.v3.archivedOnly,1);
 });
+test("entry point resolves the restricted archive factory",()=>{
+ a.equal(typeof require("../scripts/morning-board-identity-join.cjs").archiveFrom,"function");
+ a.match(require("node:fs").readFileSync(require.resolve("../scripts/verify-snapshot-parallel.cjs"),"utf8"),/archiveFrom\}=require\("\.\/morning-board-identity-join\.cjs"\)/);
+});

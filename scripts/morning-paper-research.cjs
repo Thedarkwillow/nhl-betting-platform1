@@ -25,6 +25,16 @@ const safeRowList=x=>Array.isArray(x)&&x.length<=25000;
 const archBase="morning/paper-cal-v1";
 const mapping=m=>m==="shotsOnGoal"?"sog":m;
 const cutoffDate=(t,days)=>dayClock(dt(t)-days*86400000).date;
+// Per-process memo of the parsed final archives. history() is called once per freeze clock (about 46 times in one
+// challenger snapshot), and every call re-read ~4,000 files with one git process each (~40 s per call). NBA/NHL files are
+// content-addressed at HEAD (name = sha256, verified on read), so the memo is keyed by HEAD; NFL season files are keyed
+// by name, size and mtime. The docs are only read here, never mutated, so outputs are identical to uncached calls.
+const archiveMemo=new Map(),nflFileMemo=new Map();
+function finalArchive(root,sport){
+ const head=require("node:child_process").execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim(),k=[root,sport,head].join("\0");
+ if(!archiveMemo.has(k))archiveMemo.set(k,archive(root,sport));
+ return archiveMemo.get(k);
+}
 function history(root,at,{context=false,sport=null}={}){
  if(sport!==null&&!['NBA','NHL','NFL'].includes(sport))throw Error('history_sport');
  const out=[];
@@ -33,7 +43,7 @@ function history(root,at,{context=false,sport=null}={}){
    out.push({sport,market,playerId:String(playerId),eventId:String(eventId),startAt:iso(startAt),availableAt:iso(availableAt),value,officialFinal:true,...(context?details:{})});
  };
  const active=Number(dayClock(dt(at)).date.slice(0,4));
- if(!sport||sport==='NFL')for(const {doc:d} of readDocs(root,[active-3,active-2,active-1,active],{notAfter:at,allowMissing:true})){
+ if(!sport||sport==='NFL')for(const {doc:d} of readDocs(root,[active-3,active-2,active-1,active],{notAfter:at,allowMissing:true,cache:nflFileMemo})){
   const games=new Map(d.games.filter(g=>g.completedScoreObserved===true).map(g=>[g.gameId,g]));
   for(const p of d.playerRows){
    const g=games.get(p.gameId);
@@ -50,7 +60,7 @@ function history(root,at,{context=false,sport=null}={}){
    }
   }
  }
- if(!sport||sport==="NBA")for(const d of archive(root,"NBA")){
+ if(!sport||sport==="NBA")for(const d of finalArchive(root,"NBA")){
   if(d.kind!=="nba_official_web_final_history_v1"||d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||
     !String(d.gameId).padStart(10,"0").startsWith("002")||!/^[a-f0-9]{64}$/.test(d.sourceResponseSha256??""))continue;
   // venueV2 (challenger v2 only; a separate field the frozen model never reads): the official box row's home flag (observed).
@@ -62,7 +72,7 @@ function history(root,at,{context=false,sport=null}={}){
    for(const [m,v] of Object.entries(marketValues("NBA",p)))add("NBA",m,p.playerId,d.gameId,d.startAt,d.capturedAt,v,context?{opponent:p.opponent,team:p.team??null,
     workload:Number.isFinite(p.minutes)&&p.minutes>0?{unit:"minutes",value:p.minutes}:null,venueV2:typeof p.home==="boolean"?(p.home?"home":"away"):venueOfTeam(p.team)}:null);
  }
- if(!sport||sport==="NHL")for(const d of archive(root,"NHL")){
+ if(!sport||sport==="NHL")for(const d of finalArchive(root,"NHL")){
   if(d.kind!=="nhl_official_recent_final_stats_v1"||dt(d.observedAt)>dt(at))continue;
   for(const g of d.games??[]){
    const e=g.event;

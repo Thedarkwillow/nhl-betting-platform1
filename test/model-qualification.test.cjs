@@ -23,3 +23,13 @@ test("slices are keyed by the snapshot's exact revision; missing revisions are r
  const v5=s.find(x=>x.model==="v5");a.equal(v5.frozen,false);a.equal(v5.qualified,false);a.equal(v5.slates,12);
  a.equal(s.rejected.noRevision,360);a.equal(s.find(x=>x.model==="v9"),undefined);
 });
+test("every non-counting prediction is classified by sport/platform/tier; identity must agree",()=>{
+ const asOf="2026-12-11T14:00:00Z",start="2026-12-11T23:00:00Z",row=(id,extra={})=>({platform:"PrizePicks",sport:"NHL",tier:"goblin",market:"sog",line:1.5,offerId:id,asOf,startAt:start,pHigher:{v1:0.7},...extra});
+ const snaps=[{readbackAt:"2026-12-11T16:00:00Z",revisions:{v1:"bfc753a139e7ba6e"},rows:[row("ok"),row("ok2",{pHigher:{v1:0.3}}),row("miss"),row("pend"),row("void"),row("push"),row("nobase"),row("badline"),row("badsport")]},
+  {readbackAt:"2026-12-11T22:50:00Z",revisions:{v1:"bfc753a139e7ba6e"},rows:[row("late")]}];
+ const G=(id,o,extra={})=>({platform:"PrizePicks",sport:"NHL",market:"sog",line:1.5,offerId:id,asOf,outcome:o,baseline:{higher:0.5,lower:0.5},...extra});
+ const grades=[G("ok","higher"),G("ok2","higher"),G("pend","pending"),G("void","void"),G("push","push"),G("nobase","higher",{baseline:null}),G("badline","higher",{line:2.5}),G("badsport","higher",{sport:"NFL"}),G("late","higher")];
+ const s=Q.evaluate(snaps,grades),b=s.rejected.byGroup["PrizePicks|NHL|goblin"];
+ a.deepEqual(b,{decided:2,missingGrade:1,pending:1,void:1,push:1,missingBaseline:1,identityMismatch:2,lateArchive:1});
+ const v1=s.find(x=>x.model==="v1");a.equal(v1.rows,2);a.deepEqual(v1.bySide,{higher:{n:1,won:1},lower:{n:1,won:0}});
+});

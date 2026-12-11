@@ -237,3 +237,55 @@ No master-roadmap item is checked off. Each needs production evidence that does 
 
 ### Multi-runner trial 1
 - [48700402443](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48700402443) dispatched 18:43 PT with the worker wait at 210 min ([#1043](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1043)). Clock job done; the V1+V3 worker, V2+V4 worker and snapshot job started on three runners.
+
+## 20:30 PT update — multi-runner trial 1, qualification blockers, workflow repairs
+
+### Multi-runner snapshot trial 1 (timed success 1 of 2): run [48700402443](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48700402443)
+- **52 min end to end** (sequential took 3 h 37 m).
+
+| Job | Duration |
+|---|---|
+| clock | 3 s |
+| worker V1+V3 | 36 min |
+| worker V2+V4 | 51 min |
+| snapshot | 52 min |
+
+- `status.parallel = verified_identical_v1_v2`: both workers' row keys and V1/V2 outputs were bit-identical to the parent's.
+- Peak RSS: parent 7.6 GB; workers 7.0 GB and 7.6 GB, each on its own 16 GB runner.
+- **7,810 predictions archived:** Demon 3,573, Goblin 2,276, PrizePicks standard 732, Underdog standard 683, Underdog alternates 546. All are NFL (Sunday): the NBA/NHL games had started.
+- **V5 live inputs for the first time** (holds 48699419300):
+  - 1,484 rows with a pregame decision; 295 with a teammate out, 202 with an opponent out.
+  - Injury layer applied on 45 rows, opponent layer on 149.
+  - Unavailable reasons: injury `fewer_than_3_games_without` 127, `no_split` 82, `fewer_than_3_games_with` 41; opponent `fewer_than_5_games_with_absent_player` 37.
+  - Weights remain 0, so V5 = V4.
+- **Sequential reproduction:** first attempt 48700570606 failed with a verifier import bug (fixed in [#1047](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1047)). Re-dispatched about 20:25 PT against trial 1's snapshot.
+
+### Missing NHL challenger predictions: timing, not modelling
+- In the sequential run (clock 14:55 PT, done 18:33), 4,068 NHL rows were eligible and all had incumbent probabilities, but 0 were archived. The start-time guard drops rows whose game starts within 15 min of completion, and NHL games began at 16:00. The same applies to the early NBA games.
+- Fix: snapshots must run in the morning. ChatGPT's scheduler (#1042) dispatches 07:45–07:54 and 10:45–10:54 PT when no attempt exists. With the 52-min multi-runner path, both finish well before NHL and NBA starts. Verify at 08:00 and 11:00 PT.
+
+### Qualification blockers (none qualified)
+1. **Evidence time (structural, not a defect).** The gates require ≥10 untouched slates and ≥300 graded rows per slice, and archived pregame snapshots exist only from Dec 10. The earliest possible qualification is about Dec 19, if daily snapshots succeed and grade. Gates unchanged.
+2. **Grading of archived predictions.** Today's archived rows are NFL Sunday games (graded after Dec 14) plus NBA/Underdog rows graded tonight.
+3. **Model revision bridge** (handoff `cg-2026-12-10-goblin-qualification-artifact`), fixed in [#1045](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1045):
+   - Slices are keyed by the exact revision recorded in each archived snapshot and emit `modelRevision` for `individual-approval-artifact qualify()`.
+   - A missing revision is rejected and counted.
+   - V5 is reported `frozen:false` and cannot qualify until frozen with a reserve.
+4. **No qualified slice means no approved Goblin rows.** Discord delivery of approved Goblin rows (ChatGPT lane) correctly has nothing to send. Development estimates stay research-only and are never labelled qualified.
+
+### Workflow failures (Claude models lane)
+
+| Workflow | Status |
+|---|---|
+| Verifier 48700570606 | fixed (#1047); production rerun dispatched |
+| V5 evaluation 48656295971 | transient; next run 48679849543 succeeded |
+| NBA ESPN history 48697296334 (`unclassified`) | one-off; next run 48699928829 succeeded |
+| NFL replay / NHL readiness OOM (48661317486, PR run) | heap fix on main; production push run 48664294503 succeeded |
+
+Owned by ChatGPT, handoffs still open: mobile verification, multisport publication, failure supervisor.
+
+### #1028 snapshot memo integrated
+- [#1046](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1046): cherry-picked 4dbaaad94 under claude-models ownership. `history()` output identical to main (SHA-256 on the 12-01, 12-09 and 12-10 clocks: 326,653, 931,821 and 1,083,630 values); about 2.6–4.0 s per call.
+
+### Neon PostgreSQL
+- No Neon or PostgreSQL work exists in the repository, its branches, open PRs or coordination files. Proposal posted as handoff `cm-2026-12-10-neon-split`; nothing built yet, to avoid duplication or unauthorized cost.

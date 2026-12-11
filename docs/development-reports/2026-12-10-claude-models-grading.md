@@ -184,3 +184,56 @@ No master-roadmap item is checked off. Each needs production evidence that does 
   - The roster jersey change meets the owner's condition: jerseys come from official roster sources, and name, team and event roster membership are still required. A neighbouring position label matches only with an exact jersey; jersey conflicts still reject.
   - The PR is still a draft from the esports session, so it is left for its author to mark ready.
 - **Pre-existing finding:** `history()` returns 0 values for clocks before about late November on main too, because archive documents were observed after those clocks. Training rows for older grades therefore have no as-of finals. This is consistent across frozen models; to investigate in the evaluation lane.
+
+## 18:50 PT update — first genuine pregame snapshot archived; scheduling root cause
+
+### Sequential snapshot run [48667347606](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48667347606): success, the first genuine prospective archive
+- Clock 14:55 PT, completed about 18:33 PT; total 3 h 37 m.
+
+| Stage | Seconds | Peak RSS |
+|---|---|---|
+| read_frozen_rows | 12 | 214 MB |
+| read_grades | 50 | 1.1 GB |
+| finals_as_of (after #1026; was 633) | 132 | 3.1 GB |
+| index_and_training_rows | 562 | |
+| context_load | 36 | |
+| score_v1 | 583 | 7.5 GB |
+| score_v2 | 593 | 8.0 GB |
+| score_v3 | 3,940 | |
+| score_v4 | 6,889 | 8.0 GB |
+| v5 | 2 | |
+
+- 14,639 open eligible rows. **8,436 predictions archived:**
+
+| Tier | Rows |
+|---|---|
+| PrizePicks Demon | 3,573 |
+| PrizePicks Goblin | 2,276 |
+| Underdog standard | 949 |
+| Underdog native_variant (alternates) | 906 |
+| PrizePicks standard | 732 |
+
+  Rows whose games started before completion + 15 min were dropped by the existing guard. All four frozen models were scored on every scored row (`scoredAll` = `scoredAny` per market).
+- V5 had **no live inputs** (`decisionDocs: 0`), so V5 = V4 here; see the scheduling finding below.
+- These are **prospective** predictions. They count toward qualification only after grading, and only through `data/model-qualification.json`, which reads only archived snapshots.
+
+### Root cause: new workflows never run on their cron in this repo
+- Workflows created Dec 9–10 have **0 `schedule` events ever**: `context-holds.yml` (0 of 11 runs), `challenger-pregame-snapshot.yml` (0 of 4), `challenger-v5-evaluation.yml` (0 of 23), `tier-challenger-research.yml` (0 of 22), `sportsbook-precapture-prices.yml` (0 of 3). Older workflows do fire: 204 scheduled runs repo-wide on Dec 10.
+- Consequences:
+  - no 07:45/10:45 snapshots;
+  - no context holds between 10:05 and 18:50 (so no V5 inputs);
+  - V5 and tier evaluations ran only when dispatched by hand.
+- Interim: holds dispatched by hand at 18:36 ([48699419300](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48699419300): 2,728 decisions, 606 held, 320 availability risk).
+- Handoff `cm-2026-12-10-scheduler-new-workflows` → chatgpt (backup scheduler owner): add Cloudflare dispatches for the following.
+
+| Workflow | Times (PT) |
+|---|---|
+| context-holds.yml | every 15 min, 10:05–18:50 |
+| challenger-pregame-snapshot.yml | 07:45 and 10:45 |
+| challenger-v5-evaluation.yml | daily, after grading |
+| tier-challenger-research.yml | daily, outside capture windows |
+
+  `sportsbook-precapture-prices.yml` already runs through the scheduler.
+
+### Multi-runner trial 1
+- [48700402443](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/48700402443) dispatched 18:43 PT with the worker wait at 210 min ([#1043](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1043)). Clock job done; the V1+V3 worker, V2+V4 worker and snapshot job started on three runners.

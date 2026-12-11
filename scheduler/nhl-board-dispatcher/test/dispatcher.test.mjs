@@ -206,3 +206,18 @@ test("holds backup blocks active work, native success, duplicate dispatch and tr
  }
  await assert.rejects(()=>holdsTick({env:token,now:at,client:client([],[],{totalCount:101})}),/truncated/);
 });
+
+test("Elite Strikers backup dispatches delivery only outside protected windows, with dedup and fail-closed listing",async()=>{
+ const {discordTick,DISCORD_WORKFLOW}=await import("../src/index.mjs");
+ const at="2026-12-11T22:21:00Z",calls=[];
+ assert.equal((await discordTick({env:token,now:at,client:client([],calls)})).decision,"discord_backup_dispatched");
+ assert.ok(calls[1].url.includes(DISCORD_WORKFLOW));assert.deepEqual(JSON.parse(calls[1].body).inputs,{mode:"deliver"});
+ for(const tm of ["2026-12-11T14:01:00Z","2026-12-11T17:01:00Z","2026-07-08T13:01:00Z","2026-07-08T16:01:00Z"]){
+  const c=[];assert.equal((await discordTick({env:token,now:tm,client:client([],c)})).decision,"discord_protected_window");assert.equal(c.length,0);
+ }
+ const r=(t,props)=>({...run(t,props),head_branch:"main"});
+ for(const [rows,expected] of [[[r("2026-12-11T22:15:00Z",{status:"in_progress"})],"discord_active"],[[r("2026-12-11T22:00:00Z",{})],"discord_recent_success"],[[r("2026-12-11T22:12:00Z",{event:"workflow_dispatch",conclusion:"failure"})],"discord_recent_attempt"]]){
+  const c=[];assert.equal((await discordTick({env:token,now:at,client:client(rows,c)})).decision,expected);assert.equal(c.length,1);
+ }
+ await assert.rejects(()=>discordTick({env:token,now:at,client:client([],[],{totalCount:101})}),/truncated/);
+});

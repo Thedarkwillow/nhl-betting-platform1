@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-11T08:45:51Z",
+  "updatedAt": "2026-12-11T19:01:25Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
@@ -35,9 +35,10 @@
         1037,
         1043,
         1046,
-        1047
+        1047,
+        1050
       ],
-      "next": "trial 1 verified identical to sequential (48710704871, 7,810/7,810 all models); trial 2 = 07:45 PT scheduler run; then propose timeout reduction",
+      "next": "two timed successes (48700402443, 48817195709) + sequential identical; timeout reduction proposed to owner; V5 inputs depend on holds dispatch handoff",
       "task": "RP-CHALLENGER-V5-124"
     },
     {
@@ -96,9 +97,11 @@
         "scripts/nba-official-preview-schedule.cjs"
       ],
       "prs": [
-        1027
+        1027,
+        1051,
+        1054
       ],
-      "next": "verify at 05:25 readiness; 19 pair-absent rows; position-only conflicts await owner decision"
+      "next": "Dec 11 gap = NBA Cup championship (non-regular-season id; correct abstention); recheck Dec 12 readiness"
     },
     {
       "task": "Sportsbook pre-capture allocation (research)",
@@ -165,7 +168,7 @@
       "to": "chatgpt",
       "task": "RP-CHALLENGER-V5-124",
       "request": "challenger-pregame-snapshot.yml cron (07:45 and 10:45 PT, timezone-keyed) produced no run on Dec 10. Add a Cloudflare scheduler dispatch at 07:45 and 10:45 PT as backup; the workflow's concurrency group serializes duplicates and the script refuses protected windows.",
-      "status": "open"
+      "status": "closed"
     },
     {
       "id": "cm-2026-12-10-scheduler-new-workflows",

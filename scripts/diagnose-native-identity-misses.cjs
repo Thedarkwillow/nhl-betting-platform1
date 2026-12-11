@@ -8,7 +8,9 @@ const dt=Date.parse,M=require("../assets/current-prop-research.js");
 async function run(a,{date,slot}){
  const ident=await require("./current-independent-identity.cjs").asOfIdentity(a,new Date(dt(date+"T"+(slot==="09"?"17":"14")+":05:00Z")).toISOString());
  const out={kind:"public_native_identity_miss_diagnosis_v1",date,slot,identityEvents:{},sports:{}};
- for(const e of ident.events)out.identityEvents[e.sport]=(out.identityEvents[e.sport]??0)+1;
+ const etDay=t=>Number.isFinite(dt(t))?new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t)):"invalid";
+ out.identityEventDays={};out.identityDiagnostics=ident.diagnostics??null;
+ for(const e of ident.events){out.identityEvents[e.sport]=(out.identityEvents[e.sport]??0)+1;const d=(out.identityEventDays[e.sport]??={});const k=etDay(e.startAt)+"|"+(e.source??"local");d[k]=(d[k]??0)+1;}
  for(const sport of ["NBA","NHL"]){
   const rec=await a.read(["morning",date,slot,"underdog-native","scheduled",sport+"-receipt.json"].join("/"),{missingOk:true});
   if(!rec){out.sports[sport]={status:"no_receipt"};continue;}
@@ -19,7 +21,7 @@ async function run(a,{date,slot}){
   for(const row of doc.rows){if(matched.has(row.offerId))continue;const o=row.identity;if(!o){c.missNoIdentity++;continue;}
    const t=teamIdentityKey(sport,o.team),v=teamIdentityKey(sport,o.opponent),pair=evs.filter(x=>x.keys.includes(t)&&x.keys.includes(v));
    const h=Math.round((dt(o.startAt)-dt(doc.at))/3600000);c.startHoursAhead[h]=(c.startHoursAhead[h]??0)+1;
-   if(!pair.length){c.pairAbsent++;continue;}
+   if(!pair.length){c.pairAbsent++;const k=etDay(o.startAt)+(t&&v?"|teams_known":"|team_unknown");(c.pairAbsentByDay??={})[k]=(c.pairAbsentByDay[k]??0)+1;continue;}
    // Roster-field conflicts: which field disagrees (counts and position code pairs only; no names or numbers).
    const st=M.prepareIdentities({identityEvents:ident.events.filter(e=>e.sport===sport),offers:[o]},doc.at)[0];
    if(st?.status==="identity_roster_fields_conflict"){c.rosterFieldConflicts??={jerseyOnly:0,positionOnly:0,both:0,positionPairs:{},jerseyPresence:{}};

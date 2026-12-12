@@ -31,6 +31,18 @@ function addArm(groups,stage,arm,target,p,baseline,y){
 function projection(prior,line){
  const last=prior.slice(0,20),features=lineHistoryFeatures(last,line);return {incumbent:mass(features.modelLast20,last,line).higher,empirical:mass(features.modelLast20,null,line).higher};
 }
+// Player history is kept ascending by start clock, ties in insertion order; rows without a clock never pass the
+// prior filter and are dropped. latest() returns exactly filter(insertion order).sort(start desc, stable).slice(0,n).
+function insertByClock(list,x){
+ if(!Number.isFinite(x.t))return;let lo=0,hi=list.length;
+ if(!hi||list[hi-1].t<=x.t){list.push(x);return;}
+ while(lo<hi){const m=(lo+hi)>>1;if(list[m].t<=x.t)lo=m+1;else hi=m;}list.splice(lo,0,x);
+}
+function latest(list,keep,n){
+ const out=[];let i=list.length-1;
+ while(i>=0&&out.length<n){let j=i;while(j>0&&list[j-1].t===list[i].t)j--;for(let k=j;k<=i;k++)if(keep(list[k]))out.push(list[k].r);i=j-1;}
+ return out.slice(0,n);
+}
 function compareMarket(rows,active,strict){
  const batches=new Map(),players=new Map(),league=new Map(),groups=new Map(),coverage={};
  for(const r of rows){
@@ -41,7 +53,9 @@ function compareMarket(rows,active,strict){
  for(const [_,a] of [...batches].sort(([x],[y])=>x.localeCompare(y))){
   for(const target of a){
    const cutoff=dt(target.startAt)-(target.sport==="NFL"?48:24)*3600000;
-   const prior=(players.get(String(target.playerId))??[]).filter(r=>dt(r.startAt)<=cutoff&&(!strict||dt(r.availableAt)<=dt(target.startAt))&&String(r.eventId)!==String(target.eventId)).sort((x,y)=>dt(y.startAt)-dt(x.startAt)).slice(0,30);
+   // Clocks are parsed once per history row (same filter, same stable order as parsing inside the comparator).
+   const tStart=dt(target.startAt),tEvent=String(target.eventId);
+   const prior=latest(players.get(String(target.playerId))??[],x=>x.t<=cutoff&&(!strict||x.a<=tStart)&&x.e!==tEvent,30);
    if(prior.length<7)continue;
    const last20=prior.slice(0,20),line=Math.floor(mean(last20.map(r=>r.value)))+.5,{incumbent,empirical}=projection(prior,line),y=Number(target.value>line),stage=bucket(target,active);
    addArm(groups,stage,"empirical",target,empirical,incumbent,y);addArm(groups,stage,"neutral",target,.5,incumbent,y);
@@ -52,7 +66,9 @@ function compareMarket(rows,active,strict){
    if(units.size===1&&!units.has(undefined)&&work.length===last20.length&&last20.length>=7){
     const long=mean(work.map(r=>r.workload.value)),recent=mean(work.slice(0,5).map(r=>r.workload.value));factor=clamp(recent/long,.8,1.2);
     addArm(groups,stage,"historicalWorkload",target,scaleMass(last20,line,factor).higher,incumbent,y);
-    const unit=work[0].workload.unit,reference=(league.get(unit)??[]).filter(r=>r.start<=cutoff&&r.start>=dt(target.startAt)-(target.sport==="NFL"?460:60)*86400000&&(!strict||r.known<=dt(target.startAt)));
+    // Same filter and order as a full scan, but whole date/week chunks outside the window are skipped.
+    const unit=work[0].workload.unit,lo=dt(target.startAt)-(target.sport==="NFL"?460:60)*86400000,reference=[];
+    for(const ch of league.get(unit)??[]){if(ch.max<lo||ch.min>cutoff)continue;for(const r of ch.rows)if(r.start<=cutoff&&r.start>=lo&&(!strict||r.known<=dt(target.startAt)))reference.push(r);}
     const own=reference.filter(r=>r.opponent===target.opponent),others=reference.filter(r=>r.opponent!==target.opponent);
     const rate=rr=>rr.reduce((n,r)=>n+r.value,0)/rr.reduce((n,r)=>n+r.work,0);
     if(own.length>=5&&others.length>=30&&rate(others)>0&&rate(own)>=0){
@@ -65,11 +81,13 @@ function compareMarket(rows,active,strict){
   // Only insert the date/week after every prediction in that block has been scored.
   const samples=new Map();
   for(const r of a){
-   const p=players.get(String(r.playerId))??[];p.push(r);players.set(String(r.playerId),p);
+   const p=players.get(String(r.playerId))??[];insertByClock(p,{r,t:dt(r.startAt),a:dt(r.availableAt),e:String(r.eventId)});players.set(String(r.playerId),p);
    if(!r.opponent||!r.workload?.unit||!(Number.isFinite(r.workload.value)&&r.workload.value>0))continue;
    const k=key(r.workload.unit,r.eventId,r.opponent),v=samples.get(k)??{unit:r.workload.unit,event:r.eventId,opponent:r.opponent,start:dt(r.startAt),known:dt(r.availableAt),value:0,work:0};v.value+=r.value;v.work+=r.workload.value;v.known=Math.max(v.known,dt(r.availableAt));samples.set(k,v);
   }
-  for(const v of samples.values()){const l=league.get(v.unit)??[];l.push(v);league.set(v.unit,l);}
+  // League samples are kept per unit as one chunk per date/week block, in insertion order, with start bounds.
+  const chunks=new Map();for(const v of samples.values()){const c=chunks.get(v.unit)??{rows:[],min:Infinity,max:-Infinity};c.rows.push(v);c.min=Math.min(c.min,v.start);c.max=Math.max(c.max,v.start);chunks.set(v.unit,c);}
+  for(const [unit,c] of chunks){const l=league.get(unit)??[];l.push(c);league.set(unit,l);}
  }
  const metrics={};
  for(const [k,g] of groups){
@@ -86,4 +104,4 @@ function validate(root,at=new Date().toISOString()){
  return {kind:"independent_dfs_history_model_validation_v1",at,activeSeason:active,completedSeasons:[active-3,active-2,active-1],conflictingFactsExcluded:all.conflicts,sports,policy:"Fixed candidates, earlier date/week blocks and 24h/48h embargo; synthetic thresholds; archive-clock comparisons separate from reconstructed history; appearance conditional. No target-game workload. Opponent sample rate is NOT complete defense-v-position.",missingFeatureValidation:["confirmedGameDayAvailability","exactPositionDefense","shotZoneDefense"],untouchedHoldout:false,modelApproved:false,rawRowsPublished:0,paidRequests:0};
 }
 if(require.main===module){const r=validate(process.cwd());const raw=JSON.stringify(r);if(process.argv[2])require("node:fs").writeFileSync(process.argv[2],raw+"\n",{flag:"wx"});console.log(JSON.stringify({kind:r.kind,at:r.at,activeSeason:r.activeSeason,conflictingFactsExcluded:r.conflictingFactsExcluded,sports:Object.fromEntries(Object.entries(r.sports).map(([s,mm])=>[s,Object.fromEntries(Object.entries(mm).map(([m,v])=>[m,{coverage:v.coverage,evaluation:Object.fromEntries(Object.entries(v.metrics.evaluation??{}).map(([a,x])=>[a,{n:x.decisions,events:x.events,baseBrier:x.incumbent.brier,candidateBrier:x.candidate.brier,baseLogLoss:x.incumbent.logLoss,candidateLogLoss:x.candidate.logLoss,minimumEvidenceMet:x.minimumEvidenceMet,eventCluster95:x.eventCluster95}])),archiveClockEvaluated:Object.keys(v.archiveClockMetrics.evaluation??{}).length}]))])),modelApproved:false,paidRequests:0,rawRowsPublished:0}));}
-module.exports={clean,batch,compareMarket,validate};
+module.exports={clean,batch,compareMarket,validate,insertByClock,latest};

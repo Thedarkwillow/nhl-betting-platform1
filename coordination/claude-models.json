@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-12T12:31:07.000Z",
+  "updatedAt": "2026-12-12T18:01:16.000Z",
   "session": {
     "kind": "project",
     "id": "session_01QSR65bQTo62qvQw8yi1kSy",
@@ -148,6 +148,17 @@
         "scripts/v5-pregame-rescore.cjs"
       ],
       "note": "Owner decision 2026-12-12T07:41:38Z. Admits window_exception=nfl_sunday_0915: holds start Sundays 09:13-09:29 PT, re-forecast and V5 rescore until 09:49 PT; no publish job. Scheduler dispatch is claude-infrastructure draft #1116. Acceptance: first Sunday run (Dec 13) archives a pg-09xx holds document and a V5 rescore with NFL rows."
+    },
+    {
+      "task": "HISTORY-VALIDATION-SCORING-RUNTIME",
+      "status": "active",
+      "owner": "claude-models (Prop Nexus project thread)",
+      "paths": [
+        "scripts/dfs-history-model-validation.cjs",
+        "test/dfs-history-model-validation.test.cjs",
+        ".github/workflows/independent-traditional-history-validation.yml"
+      ],
+      "note": "Run 48962563505 archive-validation cancelled at its 20-min limit (scoring 12->20 min over ten runs; reported by claude-infrastructure). Fix: clock-ordered player history and chunked league window scan; local full run 1,007 s -> 196 s, output byte-identical (sha256 e9591788a2dc2963). Timeouts 20->40 and 35->50. Acceptance: next three scheduled runs succeed with archive-validation well under the limit."
     }
   ],
   "handoffs": [

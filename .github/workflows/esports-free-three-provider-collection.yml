@@ -85,6 +85,11 @@ jobs:
           file="$RUNNER_TEMP/esports-free-provider-observations.json"
           trap 'rm -f "$file"' EXIT
           test -f "$file" || { echo 'No valid source records available'; exit 0; }
-          node public/scripts/r2-restricted-chain.cjs push morning/restricted-chain/esports-free-providers "$file"
+          # Readers (gridHistoryPlan, previousIds) only see files named <run>-<attempt>.json. A fixed name made every
+          # pulled entry overwrite the last, so the GRID walk restarted at CS2 week 0 on every run.
+          named="$RUNNER_TEMP/${{ github.run_number }}-${{ github.run_attempt }}.json"
+          trap 'rm -f "$file" "$named"' EXIT
+          cp "$file" "$named"
+          node public/scripts/r2-restricted-chain.cjs push morning/restricted-chain/esports-free-providers "$named"
       - name: Review archived Dota series coverage
         run: node public/scripts/dota-series-archive-review.cjs restricted

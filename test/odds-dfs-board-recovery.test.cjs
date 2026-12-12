@@ -117,3 +117,10 @@ test("sport-scoped history rejects invalid sports before archive access",()=>{
  a.equal(evaluate(doc,"NBA",[event],hist,{...opt,laterEvent:{...later,identityProofs:["a".repeat(64),"a".repeat(64)]}}).rows.length,0);
  a.equal(evaluate(doc,"NBA",[{...event,roster:[{playerId:"x",name:"Player A",team:"AAA"},{playerId:"y",name:"Player A",team:"AAA"}]}],hist,opt).rows.length,0);
  });
+test("scheduled captures rotate today's events evenly across sports before later events",()=>{
+ const {scheduledOrder}=require("../scripts/odds-dfs-board-recovery.cjs");
+ const ev=(sport,iso)=>({sport,key:sport,e:{id:sport+iso,commence_time:iso}});
+ const q=[ev("NBA","2026-12-13T00:00:00Z"),ev("NBA","2026-12-13T00:30:00Z"),ev("NBA","2026-12-13T01:00:00Z"),ev("NHL","2026-12-13T00:10:00Z"),ev("NHL","2026-12-13T00:40:00Z"),ev("NFL","2026-12-13T21:00:00Z"),ev("NFL","2026-12-14T18:00:00Z")];
+ a.deepEqual(scheduledOrder(q,"2026-12-12").map(x=>x.sport),["NBA","NHL","NBA","NHL","NBA","NFL","NFL"]);
+ a.deepEqual(scheduledOrder(q,"2026-12-12").slice(0,2).map(x=>x.e.id),["NBA2026-12-13T00:00:00Z","NHL2026-12-13T00:10:00Z"]);
+});

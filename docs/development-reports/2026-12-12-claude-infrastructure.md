@@ -34,3 +34,8 @@ Unchanged. Nothing newly meets acceptance criteria.
 ## Next run
 - Verify the first Sunday 09:15 PT NFL context-holds dispatch (2026-12-13 17:15Z): one dispatch, guard, readback.
 - Acknowledge inbound chatgpt-lane handoffs individually.
+
+## Follow-up (22:4xZ): owner decisions
+- **Odds API split:** the owner chose an even share. Scheduled captures now rotate today's events across sports instead of NBA first (`scheduledOrder` in `scripts/odds-dfs-board-recovery.cjs`, new test). The cap (≤280/slot, paced to month end), the 2,000 reserve and total spend are unchanged. First live check: 2026-12-13 06:05 PT capture. Expect fewer NBA events and some NHL/NFL events with verified readback.
+- **Neon writer secrets:** the owner reports the secrets are in GitHub. Read-only check run 49034674746 shows both `ESPORTS_NEON_STAGING_WRITER_DATABASE_URL` and `PROPS_NEON_STAGING_WRITER_DATABASE_URL` present and pinned to the Ohio host, but `userMatches: false`, `passwordInUrl: false` and `connection_failed` for both. The roles still have no password in Neon. The secrets need connection strings for `pn_esports_archive_ingest` / `pn_props_ingest` that include the password.
+- **Infrastructure scheduled task** "Prop Nexus Infrastructure hourly" is disabled (paused 2026-12-12 22:06Z).

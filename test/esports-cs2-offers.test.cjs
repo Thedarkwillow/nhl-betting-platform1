@@ -53,3 +53,4 @@ test("parenthesised names give the single-word side as a nickname key",()=>{
  assert.ok(S.nameKeys("Oleksandr Kostyliev (s1mple)").includes("s1mple"));
  assert.ok(!S.nameKeys("Oleksandr Kostyliev (Ukraine team)").includes("ukraine"));
 });
+test("nickname before the first parenthesis even with trailing text",()=>{assert.ok(S.nameKeys("ZywOo (Mathieu Herbaut) FR").includes("zywoo"));});

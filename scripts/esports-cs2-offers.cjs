@@ -41,8 +41,9 @@ function toDocs(records){
 const QUOTED=/["\u201c\u201d'\u2018\u2019`]([^"\u201c\u201d\u2018\u2019`]{1,40})["\u201c\u201d'\u2018\u2019`]/;
 // Also the "Nick (Real Name)" / "Real Name (Nick)" style: whichever side of the parentheses is a single word is a nickname key.
 function nameKeys(name){const raw=String(name??""),out=new Set(),full=C.norm(raw);if(full)out.add(full);const q=QUOTED.exec(raw);if(q){const n=C.norm(q[1]);if(n)out.add(n);}
- const p=/^\s*([^()]*?)\s*\(([^()]*)\)\s*$/.exec(raw);
- if(p)for(const part of [p[1],p[2]]){const w=part.trim();if(w&&!/\s/.test(w)){const n=C.norm(w);if(n)out.add(n);}}
+ const i=raw.indexOf("(");
+ if(i>0){const before=raw.slice(0,i).trim(),inside=(/\(([^()]*)\)/.exec(raw)?.[1]??"").trim();
+  for(const w of [before,inside])if(w&&!/\s/.test(w)){const n=C.norm(w);if(n)out.add(n);}}
  return [...out];}
 // Exact normalized name -> players active in the window, with their latest team.
 function recentIndex(records,names,beforeMs,days=90){

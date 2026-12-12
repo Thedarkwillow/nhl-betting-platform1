@@ -15,15 +15,17 @@ function validate(indexKey,ix,bytes,now=Date.now()){
  requireThat(Buffer.isBuffer(ix)&&Buffer.isBuffer(bytes),"archive_missing");
  const entry=JSON.parse(ix.toString("utf8")),key=entry.key,digest=sha(bytes);
  requireThat(positive(entry.matchId)&&typeof key==="string"&&key===BASE+"/matches/"+key.split("/")[3]+"/"+entry.matchId+"-"+digest.slice(0,16)+".json"&&/^\d{4}-\d{2}-\d{2}$/.test(key.split("/")[3]),"archive_digest_or_scope");
- const d=normalizeClock(JSON.parse(bytes.toString("utf8"))),m=d.match;
+ const raw=JSON.parse(bytes.toString("utf8"));
+ requireThat(raw.matchClock===undefined||raw.matchClock==="utc_from_eastern","source_clock");
+ const d=normalizeClock(raw),m=d.match;
  requireThat(d.kind==="vlr_valorant_match_games_v1"&&d.source==="https://www.vlr.gg"&&d.sourceUrl==="https://www.vlr.gg/"+entry.matchId+"/"&&hex(d.responseSha256)&&m?.matchId===entry.matchId,"source_identity");
  requireThat(["utc_from_eastern","utc_from_eastern_normalized"].includes(d.matchClock)&&clock(m.datetime)&&clock(d.observedAt)&&Date.parse(m.datetime)<Date.parse(d.observedAt)&&Date.parse(d.observedAt)<=now&&d.observedAt.slice(0,10)===key.split("/")[3],"source_clock");
  requireThat(m.final===true&&m.completed===true&&positive(m.team1Id)&&positive(m.team2Id)&&m.team1Id!==m.team2Id,"not_final_or_teams");
  requireThat(Array.isArray(d.games)&&d.games.length>0&&Array.isArray(d.players)&&d.players.length===10*d.games.length,"map_player_count");
- const seenMaps=new Set(),seenPlayers=new Set(),games=[],players=[];
+ const seenMaps=new Set(),seenMapIds=new Set(),seenPlayers=new Set(),games=[],players=[];
  for(const g of d.games){
-  requireThat(g.matchId===m.matchId&&positive(g.gameNum)&&!seenMaps.has(g.gameNum)&&positive(g.vlrGameId)&&safeLabel(g.map)&&g.team1Id===m.team1Id&&g.team2Id===m.team2Id&&nonnegative(g.team1Score)&&nonnegative(g.team2Score)&&g.team1Score!==g.team2Score&&g.playerStatsStatus==="populated","invalid_map");
-  seenMaps.add(g.gameNum);
+  requireThat(g.matchId===m.matchId&&positive(g.gameNum)&&!seenMaps.has(g.gameNum)&&positive(g.vlrGameId)&&!seenMapIds.has(g.vlrGameId)&&safeLabel(g.map)&&g.team1Id===m.team1Id&&g.team2Id===m.team2Id&&nonnegative(g.team1Score)&&nonnegative(g.team2Score)&&g.team1Score!==g.team2Score&&g.playerStatsStatus==="populated","invalid_map");
+  seenMaps.add(g.gameNum);seenMapIds.add(g.vlrGameId);
   const rows=d.players.filter(p=>p.gameNum===g.gameNum);
   requireThat(rows.length===10&&[m.team1Id,m.team2Id].every(t=>rows.filter(p=>p.teamId===t).length===5),"invalid_team_counts");
   requireThat(rows.some(p=>p.kills>0||p.deaths>0),"placeholder_map");

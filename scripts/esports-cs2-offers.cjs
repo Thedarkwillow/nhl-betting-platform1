@@ -86,7 +86,11 @@ async function freeze(a,captureKey,{now=()=>new Date(),dry=false,history}={}){
  {const all=new Set([...nm.values()].flatMap(nameKeys)),pn=[...new Set(live.map(o=>C.norm(o.player)).filter(Boolean))];
   const shape=list=>{const v=[...list];return {n:v.length,withSpace:v.filter(x=>/\s/.test(x)).length,withDigit:v.filter(x=>/\d/.test(x)).length,withHyphen:v.filter(x=>/-/.test(x)).length,
    nonAscii:v.filter(x=>/[^\x00-\x7f]/.test(x)).length,quotedNick:v.filter(x=>QUOTED.test(x)).length,meanLength:v.length?Math.round(v.reduce((s,x)=>s+x.length,0)/v.length*10)/10:null};};
+  const tok=new Map();for(const v of new Set(nm.values()))for(const t of String(v).split(/[\s()\[\]{}|\/,]+/).map(C.norm).filter(Boolean))tok.set(t,(tok.get(t)??0)+1);
+  const tokens=[...new Set(nm.values())].map(v=>String(v).trim().split(/\s+/).length);
   report.identityDiagnostics={partnerNames:pn.length,foundAnyTime:pn.filter(x=>all.has(x)).length,foundRecent:pn.filter(x=>idx.has(x)).length,
+   foundAsToken:pn.filter(x=>tok.has(x)).length,foundAsUniqueToken:pn.filter(x=>tok.get(x)===1).length,
+   datasetTokensPerName:tokens.reduce((m,n)=>(m[Math.min(n,5)]=(m[Math.min(n,5)]??0)+1,m),{}),datasetParens:[...new Set(nm.values())].filter(v=>/[()]/.test(v)).length,
    datasetNameShape:shape(new Set(nm.values())),partnerNameShape:shape(new Set(live.map(o=>o.player).filter(Boolean)))};}
  const {docs,skipped}=toDocs(recs),matches=C.historyMatches(docs,[],t,SPORT),fit=C.fitState(matches,SPORT);
  report.history={...report.history,matches:fit.historyMatches,skipped,alpha:fit.alpha};

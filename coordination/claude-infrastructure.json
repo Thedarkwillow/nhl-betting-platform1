@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-12T07:32:40Z",
+  "updatedAt": "2026-12-12T18:46:06Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -13,6 +13,75 @@
       ],
       "prs": [],
       "next": "Read-only verification of capture dispatch, Discord receipts and Neon dry-run batches. chatgpt claims stay with chatgpt until verifiably idle; transfer recorded per claim via handoff, never automatic."
+    },
+    {
+      "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
+      "status": "active",
+      "paths": [
+        ".github/workflows/discord-bot-destinations.yml",
+        "scripts/discord-bot-destinations.cjs",
+        "test/discord-bot-destinations.test.cjs",
+        "docs/development-reports/2026-12-10-chatgpt-discord.md"
+      ],
+      "prs": [
+        1025,
+        1041,
+        1067,
+        1074
+      ],
+      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Merged #1067 and #1074; verify production alerts run 48907628277 and scheduler deployment 48907611148; require named receipts, not green status.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion."
+    },
+    {
+      "task": "automation: workflow failure supervisor",
+      "status": "active",
+      "paths": [
+        "scripts/workflow-failure-supervisor.cjs",
+        "test/workflow-failure-supervisor.test.cjs"
+      ],
+      "prs": [],
+      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Repair invalid archive prefixes and test. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion."
+    },
+    {
+      "task": "publication: multisport board model research",
+      "status": "active",
+      "paths": [
+        "scripts/publish-pickfinder-derived.cjs",
+        "test/publish-pickfinder-derived.test.cjs"
+      ],
+      "prs": [],
+      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Verify size failure and scoped limit. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion."
+    },
+    {
+      "task": "RP-CHALLENGER-V5-124 snapshot backup dispatch",
+      "status": "active",
+      "paths": [
+        "scheduler/nhl-board-dispatcher/src/index.mjs",
+        "scheduler/nhl-board-dispatcher/test/dispatcher.test.mjs"
+      ],
+      "prs": [
+        1116
+      ],
+      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Backup implementation and 19/19 local scheduler tests passed; verify hosted CI and Worker deployment plus actual next-slot dispatch. One dispatch per slot, active-run guard.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion. | Also: Sunday 09:15 PT NFL context-holds window exception (owner decision 2026-12-11 23:41 PT; owner approved scheduler ownership 2026-12-12) in #1116."
+    },
+    {
+      "task": "ESPORTS-NEON-STEP4",
+      "status": "active",
+      "paths": [
+        "apps/esports-neon/sql/003_restricted_esports_archive.sql",
+        "apps/esports-neon/ingest_valorant_archive.py",
+        "scripts/neon-valorant-archive-intake.cjs",
+        ".github/workflows/neon-valorant-archive-intake.yml",
+        "apps/esports-neon/sql/004_public_sport_summary.sql",
+        "apps/esports-neon/backend/api.py",
+        "apps/esports-neon/frontend/app/page.tsx",
+        "apps/esports-neon/frontend/app/api/[...path]/route.ts"
+      ],
+      "prs": [
+        1083,
+        1091,
+        1093
+      ],
+      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Ohio staging 001\u2013004 applied and read back. Restricted SQL-created login roles pn_esports_archive_ingest and pn_props_ingest provisioned without passwords; verified disjoint insert-only permissions. Owner must set passwords in Neon Console and copy directly into GitHub Actions secrets, never chat or repo. Existing Oregon connection unchanged. Verify staging ingestion and dashboard deployment separately.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion."
     }
   ],
   "handoffs": [
@@ -21,32 +90,33 @@
       "to": "chatgpt",
       "task": "INFRA-TRANSITION-AUDIT",
       "request": "Owner is moving the chatgpt lane (automation, website, Discord, Neon, quotas, production verification, roadmap) to claude-infrastructure. For each active chatgpt claim (RP-DISCORD-EXTERNAL-127-PRODUCTION, workflow failure supervisor, multisport board publication, RP-CHALLENGER-V5-124 snapshot backup dispatch, ESPORTS-NEON-STEP4) and each open inbound handoff, mark it released (status done with a note) or record why it must stay. claude-infrastructure will not edit claimed paths until released or idle with no open PR or run for 24 hours.",
-      "status": "open"
+      "status": "closed"
     }
   ],
-  "acknowledged": [],
-  "pendingTransfer": {
-    "fromChatgptClaims": [
-      "RP-DISCORD-EXTERNAL-127-PRODUCTION",
-      "automation: workflow failure supervisor",
-      "publication: multisport board model research",
-      "RP-CHALLENGER-V5-124 snapshot backup dispatch",
-      "ESPORTS-NEON-STEP4"
-    ],
-    "inboundHandoffsAddressedToChatgpt": [
-      "cm-2026-12-10-binding-cadence",
-      "cm-2026-12-10-roadmap-tasks",
-      "cm-2026-12-10-finals-before-grade",
-      "cm-2026-12-10-supervisor-r2-key",
-      "cm-2026-12-10-multisport-publish-cap",
-      "cm-2026-12-10-mobile-player-profiles",
-      "cm-2026-12-10-scheduler-new-workflows",
-      "cm-2026-12-10-neon-split",
-      "cm-2026-12-11-capture-cron-timezone",
-      "cm-2026-12-12-neon-props-review",
-      "cm-2026-12-12-context-holds-downstream",
-      "ce-2026-12-12-neon-source-contract"
-    ]
-  },
-  "note": "Manual claude-infrastructure thread claim; a scheduled infrastructure session must read this file first and must not overlap."
+  "acknowledged": [
+    "cg-2026-12-12-infrastructure-claim-release",
+    "cm-2026-12-12-nfl-sunday-0915-dispatch",
+    "cm-2026-12-12-props-writer-wiring",
+    "ce-2026-12-12-neon-source-contract-infra"
+  ],
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "inboundHandoffsFromChatgptLane": [
+    "cm-2026-12-10-binding-cadence",
+    "cm-2026-12-10-roadmap-tasks",
+    "cm-2026-12-10-finals-before-grade",
+    "cm-2026-12-10-supervisor-r2-key",
+    "cm-2026-12-10-multisport-publish-cap",
+    "cm-2026-12-10-mobile-player-profiles",
+    "cm-2026-12-10-scheduler-new-workflows",
+    "cm-2026-12-10-neon-split",
+    "cm-2026-12-11-capture-cron-timezone",
+    "cm-2026-12-12-neon-props-review",
+    "cm-2026-12-12-context-holds-downstream",
+    "ce-2026-12-12-neon-source-contract"
+  ],
+  "acknowledgedNotes": {
+    "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
+    "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
+    "ce-2026-12-12-neon-source-contract-infra": "received; dry runs show 621 eligible Valorant matches"
+  }
 }

@@ -89,7 +89,7 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
   forecastAt:clock.toISOString(),modelRevision:revision(),identitySource:"BreakingPoint upcoming match roster (exact player tag, one match, consistent sides)",
   history:report.history,rows};
  const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/"+cap.capturedAt.slice(0,10)+"/COD-"+sha(bytes).slice(0,24)+".json";
- await immutable(a,key,bytes);const readbackAt=Date.now();
+ await immutable(a,key,bytes);const readbackAt=now().getTime();
  report.prospective=rows.filter(r=>dt(r.startAt)-readbackAt>=MIN_LEAD).length;report.retrospective=rows.length-report.prospective;
  await appendIndex(a,key,new Date(readbackAt).toISOString());
  for(const r of rows)await immutable(a,BASE+"/offers/"+r.offerKey+".json",Buffer.from(JSON.stringify({forecastKey:key})+"\n"));

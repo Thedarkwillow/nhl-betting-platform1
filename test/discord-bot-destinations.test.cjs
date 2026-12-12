@@ -85,3 +85,21 @@ test("six separate platform channels are opt-in and fail closed on duplicate IDs
  a.deepEqual(D.config({...env,ELITE_STRIKERS_PLATFORM_ROUTES:JSON.stringify(split)}).split,split);
  a.equal(D.config({...env,ELITE_STRIKERS_PLATFORM_ROUTES:JSON.stringify({...split,Underdog:cfg.channels})}).status,"invalid_split_routes");
 });
+
+test("named Underdog observations require exactly the owner-authorized split and matching archive receipts",()=>{
+ const split={PrizePicks:cfg.channels,Underdog:{newProps:"1581098248381272074",lineChanges:"1581099068061647048",recommendations:"1581099219127632045"}};
+ const c=D.config({...env,ELITE_STRIKERS_PLATFORM_ROUTES:JSON.stringify(split)});
+ const start=new Date(now+3600000).toISOString();
+ const o=(id,line)=>({offerId:id,providerPlayerId:id,providerEventId:"event",identity:{player:"Fixture "+id,startAt:start},market:"shots",period:"full_game",line,tier:"native_variant",sides:["Higher"],nativeOffer:{expiresAt:null}});
+ const old=[o("a",10)],latest=[o("a",11),o("b",2)];
+ const input=(obs,sha256,rows)=>({platform:"Underdog",sport:movement.sport,r:{sha256,observedAt:obs},d:{source:"https://api.underdogfantasy.com/v1/over_under_lines",rows}});
+ const inputs=[input(movement.earlierObservedAt,movement.earlierDigest,old),input(movement.laterObservedAt,movement.laterDigest,latest)];
+ const doc={kind:"public_multisport_board_model_research_v1",researchOnly:true,rawRowsPublished:0,movement:[movement]};
+ const convert=d=>d.rows;
+ const items=D.namedUnderdogObservations(doc,inputs,now,convert,c);
+ a.equal(items.length,2);a.match(items.find(x=>x.dest==="lineChanges").content,/10 → 11/);a.match(items.find(x=>x.dest==="newProps").content,/Fixture b/);
+ a.ok(items.every(x=>x.platform==="Underdog"&&x.content.includes("Not a recommendation")));
+ a.equal(D.namedUnderdogObservations(doc,inputs,now,convert,D.config(env)).length,0);
+ a.equal(D.namedUnderdogObservations(doc,inputs.slice(1),now,convert,c).length,0);
+ a.equal(D.namedUnderdogObservations(doc,inputs,now+7200000,convert,c).length,0);
+});

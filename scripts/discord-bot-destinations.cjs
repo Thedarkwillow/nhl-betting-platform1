@@ -80,7 +80,7 @@ function goblinResearchItem(report,qualification,now){
  const content="**Prop Nexus | Daily Goblin research status — not a recommendation**\nHistorical development sample: "+n+" rows across "+slates+" slates. Always-Higher historical hit rate: "+(100*h/n).toFixed(1)+"%.\nReport generated "+new Date(dt(report.generatedAt)).toISOString()+". Independently qualified Goblin slices in latest report: "+q+". Historical results are not live offer probabilities. No individual picks or current availability implied.";
  return {id:hash(JSON.stringify(["es_daily_goblin_research_v1",day(now)])),dest:"newProps",content};
 }
-function productionItems(report,approval,now,goblinReport=null,qualification=null){
+function productionItems(report,approval,now,goblinReport=null,qualification=null,allowUnderdog=false){
  const items=[],groups={newProps:[],lineChanges:[]};
  const daily=goblinResearchItem(goblinReport,qualification,now);if(daily)items.push(daily);
  const fresh=(t,max)=>Number.isFinite(t)&&t<=now&&now-t<=max;
@@ -109,17 +109,17 @@ function productionItems(report,approval,now,goblinReport=null,qualification=nul
  // The producer is not yet live. Only existing, validated, fresh approval rows with explicit publication
  // provenance may pass. No Underdog named rows without verified publication rights; owner allows Standard and Goblin.
  if(approval?.kind==="approved_individual_prop_research_v1"&&Array.isArray(approval.rows)&&approval.rows.length<=2000){
-  const permitted=approval.rows.filter(r=>r?.offer?.book==="prizepicks"&&["standard","goblin"].includes(r.offer.tier)&&r.offer.source==="partner-api.prizepicks.com"&&r.offer.derivedPublicationAuthorized===true&&r.offer.restricted!==true);
+  const permitted=approval.rows.filter(r=>(r?.offer?.book==="prizepicks"&&["standard","goblin"].includes(r.offer.tier)&&r.offer.source==="partner-api.prizepicks.com"||allowUnderdog&&r?.offer?.book==="underdog"&&["standard","alternate"].includes(r.offer.tier)&&r.offer.source==="https://api.underdogfantasy.com/v1/over_under_lines")&&r.offer.derivedPublicationAuthorized===true&&r.offer.restricted!==true);
   // Validate every row together first so a conflicting side cannot be hidden by the publication filter.
   const eligible=new Set(buildSuggestions(approval,now).map(e=>e.id));
   for(const e of buildSuggestions({...approval,rows:permitted},now)){
-   if(!eligible.has(e.id)||!isQualifiedSuggestion(e))continue;
+   if(!eligible.has(e.id)||!isQualifiedSuggestion(e)||allowUnderdog&&e.books[0]!=="underdog")continue;
    // Do not publish provider IDs or unreviewed evidence summaries. The validated display text already
    // excludes IDs and uses safe labels, but omit the evidence summary (could include restricted context).
    const r=permitted.find(r=>{const o=r.offer;return JSON.stringify([o.book,o.sport,o.eventId,o.playerId,o.marketId,o.scope,o.tier])===e.base&&o.line===e.line&&o.side===e.side&&o.evidenceSha256===e.offerEvidence&&r.model.modelRevision===e.modelRevision;});
    if(!r)continue;
    const o=r.offer,m=r.model;
-   items.push({id:e.id,dest:"recommendations",expiresAt:Math.min(dt(o.gameStartAt),dt(o.verifiedAt)+15*60000,dt(approval.generatedAt)+15*60000,dt(m.dataObservedAt)+90*60000,dt(r.qualification.reviewedAt)+15*60000),content:"**Qualified "+(o.tier==="goblin"?"Goblin":"Standard")+" research — PrizePicks "+o.sport.toUpperCase()+"**\n"+o.player+" vs "+o.opponent+" · "+o.market+" "+o.side+" "+o.line+"\nProjection: "+m.projection.toFixed(2)+" · estimated probability: "+(100*m.probability).toFixed(1)+"% · confidence: "+m.confidence+"\nModel estimate, not a guarantee. Verify the current original offer."});
+   items.push({id:e.id,dest:"recommendations",expiresAt:Math.min(dt(o.gameStartAt),dt(o.verifiedAt)+15*60000,dt(approval.generatedAt)+15*60000,dt(m.dataObservedAt)+90*60000,dt(r.qualification.reviewedAt)+15*60000),content:"**Qualified "+(o.tier==="goblin"?"Goblin":o.tier==="alternate"?"Alternate":"Standard")+" research — "+(o.book==="underdog"?"Underdog":"PrizePicks")+" "+o.sport.toUpperCase()+"**\n"+o.player+" vs "+o.opponent+" · "+o.market+" "+o.side+" "+o.line+"\nProjection: "+m.projection.toFixed(2)+" · estimated probability: "+(100*m.probability).toFixed(1)+"% · confidence: "+m.confidence+"\nModel estimate, not a guarantee. Verify the current original offer."});
   }
  }
  return items;
@@ -162,6 +162,43 @@ function namedObservations(report,inputs,now,convert){
  return ordered;
 }
 
+// Owner-reported provider permission, Dec 11 PT, issue #907. Discord-only; require exact authorized split destinations.
+const underdogDiscordAllowed=cfg=>cfg?.verifiedSchema===true&&cfg?.split?.Underdog?.newProps==="1581098248381272074"&&cfg.split.Underdog.lineChanges==="1581099068061647048"&&cfg.split.Underdog.recommendations==="1581099219127632045";
+function namedUnderdogObservations(report,inputs,now,convert,cfg){
+ if(!underdogDiscordAllowed(cfg)||report?.kind!=="public_multisport_board_model_research_v1"||report.researchOnly!==true||report.rawRowsPublished!==0||!Array.isArray(report.movement))return [];
+ const source="https://api.underdogfantasy.com/v1/over_under_lines",out=[],seen=new Set();
+ const safe=x=>typeof x==="string"&&x.length>0&&x.length<=100&&!/[\x00-\x1f<>@`]/.test(x);
+ const label=x=>x.replace(/[_*~|\\]/g," ");
+ for(const m of report.movement){
+  const earlier=dt(m.earlierObservedAt),later=dt(m.laterObservedAt);
+  if(m.platform!=="Underdog"||!["NBA","NHL","NFL"].includes(m.sport)||m.comparison!=="first_and_last_observed_same_day"||m.counts?.scopeConflicts!==0||!digest(m.earlierDigest)||!digest(m.laterDigest)||m.earlierDigest===m.laterDigest||!(earlier<later&&later<=now&&now-later<=18*3600000)||day(earlier)!==day(now)||day(later)!==day(now))continue;
+  const find=(d,t)=>inputs.filter(x=>x.platform==="Underdog"&&x.sport===m.sport&&x.d?.source===source&&x.r?.sha256===d&&x.r.observedAt===t);
+  const aa=find(m.earlierDigest,m.earlierObservedAt),bb=find(m.laterDigest,m.laterObservedAt);
+  if(aa.length!==1||bb.length!==1)continue;
+  const old=convert({...aa[0].d,at:m.earlierObservedAt},m.earlierObservedAt,m.sport,{allTiers:true});
+  const latest=convert({...bb[0].d,at:m.laterObservedAt},m.laterObservedAt,m.sport,{allTiers:true});
+  const prior=new Map(old.map(o=>[o.offerId,o]));
+  for(const o of latest){
+   if(!o.identity||!o.offerId||!["standard","native_variant"].includes(o.tier)||!safe(o.identity.player)||!safe(o.market)||!Number.isFinite(o.line)||!(dt(o.identity.startAt)>now))continue;
+   const p=prior.get(o.offerId);
+   if(!p&&aa[0].d.rows.some(r=>r.offerId===o.offerId))continue;
+   const scope=x=>JSON.stringify([x.providerPlayerId,x.providerEventId,x.market,x.period,x.identity.startAt]);
+   if(p&&scope(p)!==scope(o))continue;
+   const sides=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s)).sort();
+   if(!sides.length||p&&p.line===o.line&&p.tier===o.tier&&JSON.stringify([...p.sides].sort())===JSON.stringify(sides))continue;
+   const id=hash(JSON.stringify(["es_underdog_named_v1",m.sport,o.offerId,o.tier,o.line,sides,p?.line,p?.tier,m.laterDigest]));
+   if(seen.has(id))continue;seen.add(id);
+   const change=p?(p.line===o.line?String(o.line):p.line+" → "+o.line):String(o.line);
+   const expiry=o.nativeOffer?.expiresAt===null?Infinity:dt(o.nativeOffer?.expiresAt);
+   if(!(expiry>now))continue;
+   out.push({id,dest:p?"lineChanges":"newProps",platform:"Underdog",expiresAt:Math.min(dt(o.identity.startAt),later+18*3600000,expiry),content:"**Underdog "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+(o.tier==="standard"?"standard":"alternate")+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+" · "+sides.join(" / ")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
+  }
+ }
+ const n=out.filter(x=>x.dest==="newProps"),l=out.filter(x=>x.dest==="lineChanges"),ordered=[];
+ for(let i=0;i<Math.max(n.length,l.length);i++){if(n[i])ordered.push(n[i]);if(l[i])ordered.push(l[i]);}
+ return ordered;
+}
+
 // Reserve in the archive before posting; confirm after a receipt whose channel matches. Ambiguous outcomes are not resent.
 async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false}={}){
  const token=env.DISCORD_BOT_TOKEN,res={sent:0,alreadyClaimed:0,unconfirmedClaims:0,failed:0,expired:0,byDest:{}};
@@ -191,7 +228,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
  }
  return res;
 }
-module.exports={config,route,digests,verify,deliver,productionItems,namedObservations,DESTS};
+module.exports={config,route,digests,verify,deliver,productionItems,namedObservations,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
 if(require.main===module)(async()=>{
  const mode=process.env.ES_MODE??"verify",cfg=config(process.env);
  if(protectedWindow(Date.now())){console.log(JSON.stringify({status:"protected_window_skip",paidRequests:0}));return;}
@@ -209,15 +246,17 @@ if(require.main===module)(async()=>{
   const fs=require("node:fs"),read=f=>{try{return JSON.parse(fs.readFileSync(f,"utf8"));}catch(e){if(e.code==="ENOENT")return null;throw e;}};
   const report=read("data/multisport-board-model-research.json"),now=Date.now();
   const approval=read("data/approved-individual-prop-research.json"),q=read("data/model-qualification.json");
-  const items=cfg.split?["PrizePicks","Underdog"].flatMap(platform=>productionItems(report?{...report,movement:(report.movement??[]).filter(m=>m.platform===platform)}:null,platform==="PrizePicks"?approval:null,now,null,q).map(it=>({...it,platform}))):productionItems(report,approval,now,null,q);
-  if(report?.ownerApprovedDerivedPartnerPublication===true&&Array.isArray(report.movement)){
+  const items=cfg.split?["PrizePicks","Underdog"].flatMap(platform=>productionItems(report?{...report,movement:(report.movement??[]).filter(m=>m.platform===platform)}:null,platform==="PrizePicks"?approval:underdogDiscordAllowed(cfg)?approval:null,now,null,q,platform==="Underdog"&&underdogDiscordAllowed(cfg)).map(it=>({...it,platform}))):productionItems(report,approval,now,null,q);
+  if((report?.ownerApprovedDerivedPartnerPublication===true||underdogDiscordAllowed(cfg))&&Array.isArray(report?.movement)){
    try{
     const {discover}=require("./multisport-board-model-intake.cjs"),{fromPartner}=require("./morning-paper-research.cjs");
     const priorRuns=(report.results??[]).filter(r=>r.lane==="manual"&&/^\d+$/.test(r.sourceRun??"")).map(r=>r.sourceRun);
     const inputs=await discover(a,day(now),new Date(now).toISOString(),null,priorRuns);
     const named=namedObservations(report,inputs,now,fromPartner);
+    const under=namedUnderdogObservations(report,inputs,now,require("./morning-underdog-paper-input.cjs").offers,cfg);
+    const combined=[];for(let i=0;i<Math.max(named.length,under.length);i++){if(named[i])combined.push(named[i]);if(under[i])combined.push(under[i]);}
     const recs=items.filter(x=>x.dest==="recommendations"),summaries=items.filter(x=>x.dest!=="recommendations");
-    items.splice(0,items.length,...recs,...named,...summaries);
+    items.splice(0,items.length,...recs,...combined,...summaries);
    }catch{console.log(JSON.stringify({namedObservations:"archive_input_unverified"}));}
   }
   const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true});

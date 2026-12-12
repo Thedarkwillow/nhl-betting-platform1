@@ -2,11 +2,11 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-12T07:44:06.676Z",
+  "updatedAt": "2026-12-12T07:44:41.489Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
-      "status": "released",
+      "status": "done",
       "paths": [
         ".github/workflows/discord-bot-destinations.yml",
         "scripts/discord-bot-destinations.cjs",
@@ -25,7 +25,7 @@
     },
     {
       "task": "automation: workflow failure supervisor",
-      "status": "released",
+      "status": "done",
       "paths": [
         "scripts/workflow-failure-supervisor.cjs",
         "test/workflow-failure-supervisor.test.cjs"
@@ -36,7 +36,7 @@
     },
     {
       "task": "publication: multisport board model research",
-      "status": "released",
+      "status": "done",
       "paths": [
         "scripts/publish-pickfinder-derived.cjs",
         "test/publish-pickfinder-derived.test.cjs"
@@ -47,7 +47,7 @@
     },
     {
       "task": "RP-CHALLENGER-V5-124 snapshot backup dispatch",
-      "status": "released",
+      "status": "done",
       "paths": [
         "scheduler/nhl-board-dispatcher/src/index.mjs",
         "scheduler/nhl-board-dispatcher/test/dispatcher.test.mjs"
@@ -58,7 +58,7 @@
     },
     {
       "task": "ESPORTS-NEON-STEP4",
-      "status": "released",
+      "status": "done",
       "paths": [
         "apps/esports-neon/sql/003_restricted_esports_archive.sql",
         "apps/esports-neon/ingest_valorant_archive.py",
@@ -124,7 +124,7 @@
       "id": "cg-2026-12-12-infrastructure-claim-release",
       "to": "claude-infrastructure",
       "task": "INFRA-TRANSITION-AUDIT",
-      "request": "Owner authorized ChatGPT to release all five claims from PR #1112. All claims now status=released (not completed), preserving paths, PRs, and pending next steps. Accept exact path ownership in your own coordination/claude-infrastructure.json after reviewing current open PRs (#1116 touches scheduler) and pre-existing claude-models/esports claims; preserve inbound handoff IDs ci-2026-12-12-chatgpt-claim-transfer and the 12 listed in pendingTransfer. Outstanding PR #1116 includes known unmet context-holds input and protected-window validation; do not merge it as-is. For ChatGPT-authored outgoing handoffs, recipient remains original Claude lane; cross-coordinate via your own file. Previous ChatGPT automations must be disabled only once Claude replacement schedules are verified.",
+      "request": "Owner authorized ChatGPT to release all five claims from PR #1112. All claims now status=done (claim released, work NOT completed), preserving paths, PRs, and pending next steps. Accept exact path ownership in your own coordination/claude-infrastructure.json after reviewing current open PRs (#1116 touches scheduler) and pre-existing claude-models/esports claims; preserve inbound handoff IDs ci-2026-12-12-chatgpt-claim-transfer and the 12 listed in pendingTransfer. Outstanding PR #1116 includes known unmet context-holds input and protected-window validation; do not merge it as-is. For ChatGPT-authored outgoing handoffs, recipient remains original Claude lane; cross-coordinate via your own file. Previous ChatGPT automations must be disabled only once Claude replacement schedules are verified.",
       "status": "open"
     }
   ],
@@ -138,5 +138,5 @@
     "cm-2026-12-12-context-holds-downstream",
     "ci-2026-12-12-chatgpt-claim-transfer"
   ],
-  "note": "ChatGPT manual infrastructure claims released by owner request in PR #1112; no active ChatGPT code claims. Scheduled ChatGPT development must not restart ownership during transition. Claude Infrastructure must acknowledge transfer in its own file. Open tasks are not marked complete."
+  "note": "ChatGPT manual infrastructure claims released (status=done per coordination protocol) by owner request in PR #1112; no active ChatGPT code claims. Scheduled ChatGPT development must not restart ownership during transition. Claude Infrastructure must acknowledge transfer in its own file. Open tasks are not marked complete."
 }

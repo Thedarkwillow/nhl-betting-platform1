@@ -185,7 +185,7 @@ async function publish(root,file,{now=Date.now,backoff=ms=>sleep(ms),beforePush=
    if(publishReport)git(root,['update-index','--add','--cacheinfo','100644,'+blob+','+file],{env});
    for(const a of adds)git(root,['update-index','--add','--cacheinfo','100644,'+a.blob+','+a.file],{env});
    const tree=git(root,['write-tree'],{env}).toString().trim();
-   const commit=git(root,['-c','user.name=Public PickFinder reporting','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit-tree',tree,'-p',parent,'-m','Publish validated PickFinder website report']).toString().trim();
+   const commit=git(root,['-c','user.name=Prop Nexus public research reporting','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit-tree',tree,'-p',parent,'-m','Publish validated public research website report']).toString().trim();
    const paths=[...(publishReport?[file]:[]),...adds.map(a=>a.file)].sort();
    const diff=git(root,['diff-tree','--no-commit-id','--name-only','-r',commit]).toString().trim().split('\n').sort();
    if(JSON.stringify(diff)!==JSON.stringify(paths))throw Error('report staged paths');

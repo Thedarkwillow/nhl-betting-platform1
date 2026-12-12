@@ -78,6 +78,13 @@ test("named archive observations route individual authorized Standard and Goblin
  a.equal(D.namedObservations({...doc,ownerApprovedDerivedPartnerPublication:false},inputs,now,convert).length,0);
  a.equal(D.namedObservations(doc,inputs.slice(1),now,convert).length,0);
  a.equal(D.namedObservations(doc,inputs,now+7200000,convert).length,0);
+ const watchlist=D.namedObservations(doc,inputs,now,convert,{watchlist:true});
+ a.equal(watchlist.length,1);
+ a.equal(watchlist[0].dest,"goblinWatchlist");
+ a.match(watchlist[0].content,/research only/);
+ a.match(watchlist[0].content,/Fixture b.*2.*Lower/);
+ a.equal(watchlist[0].expiresAt,now+15*60000);
+ a.equal(D.namedObservations(doc,inputs,now+15*60000,convert,{watchlist:true}).length,0);
 });
 
 test("six separate platform channels are opt-in and fail closed on duplicate IDs",()=>{

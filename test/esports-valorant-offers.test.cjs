@@ -16,7 +16,7 @@ const row=(id,k)=>`<div class="ovw-row"><div class="ovw-cell mod-player"><div cl
 const game=(gid,k)=>`<div class="vm-stats-game" data-game-id="${gid}"><div class="vm-stats-game-header"><div class="score">13</div><div class="map-name"><span>Bind</span></div><div class="score">7</div></div><div class="ovw-table"><div class="ovw-row mod-head"></div>${[70,71,72,73,74].map(i=>row(i,k)).join("")}</div><div class="ovw-table"><div class="ovw-row mod-head"></div>${[80,81,82,83,84].map(i=>row(i,k-2)).join("")}</div></div>`;
 function fake({final}){const res=(st,b)=>({status:st,arrayBuffer:async()=>Buffer.from(b)});
  return async u=>{const p=new URL(u).pathname;if(p==="/matches")return res(200,'<a href="/500/a-vs-b" class="match-item">x</a><a href="/501/c-vs-d" class="match-item">y</a>');
-  if(p==="/500/")return res(200,nd(500,"2026-12-12 18:00:00",7,8,final?{final:true,games:game("1",20)+game("2",14)}:{}));
+  if(p==="/500/")return res(200,nd(500,"2026-12-12 13:00:00",7,8,final?{final:true,games:game("1",20)+game("2",14)}:{}));
   if(p==="/501/")return res(200,nd(501,"2026-12-14 18:00:00",9,10));return res(404,"");};}
 function mem(){const m=new Map();return {m,putIfAbsent:async(k,b)=>{if(!m.has(k))m.set(k,Buffer.from(b));},read:async(k,{missingOk}={})=>m.get(k)??(missingOk?null:(()=>{throw Error("missing "+k);})())};}
 const offer=(p,team,o)=>({projectionId:"v-"+p,providerPlayerId:"pp"+p,player:p,team,providerGameId:"g9",eventStartsAt:"2026-12-12T18:00:00Z",market:"MAPS 1-2 Kills",stat:"kills",maps:[1,2],line:30.5,tier:"standard",...o});

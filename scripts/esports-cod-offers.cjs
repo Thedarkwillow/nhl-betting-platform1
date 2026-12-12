@@ -43,7 +43,10 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
   tiers:offers.reduce((m,o)=>(m[o.tier??"unknown"]=(m[o.tier??"unknown"]??0)+1,m),{})};
  const get=http({client,pause,report,maxRequests});
  const listHtml=await get("/matches","text/html");if(!listHtml){report.status="breakingpoint_list_unavailable";return report;}
- const list=BP.matchList(BP.nextData(listHtml));report.breakingpoint={upcomingListed:list.upcoming.length};
+ const nd=BP.nextData(listHtml),list=BP.matchList(nd);report.breakingpoint={upcomingListed:list.upcoming.length,completedListed:list.completed.length,
+  // Procedure names and list sizes on the page (no names), to see whether a live or delayed bucket exists.
+  queries:(nd?.props?.pageProps?.trpcState?.json?.queries??[]).map(q=>{const k=JSON.stringify(q.queryKey).match(/[a-zA-Z.]+(?=")/g)?.filter(x=>/^[a-z]+\.[a-zA-Z.]+$/.test(x)).join("/")??"?";const d=q.state?.data,v=d&&!Array.isArray(d)&&Array.isArray(d.data)?d.data:d;return k+":"+(Array.isArray(v)?v.length:typeof v);}).slice(0,15),
+  upcomingStatuses:list.upcoming.reduce((m,x)=>(m[String(x.status).slice(0,16)]=(m[String(x.status).slice(0,16)]??0)+1,m),{})};
  // Partner games -> candidate BreakingPoint matches; fetch each candidate page once.
  const games=new Map();for(const o of offers)(games.get(o.providerGameId)??games.set(o.providerGameId,[]).get(o.providerGameId)).push(o);
  const pages=new Map(),cands=new Map();
@@ -57,7 +60,12 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  report.rosterChanges=[...pages.values()].map(C.rosterChanges).filter(Boolean).reduce((t,x)=>{for(const k in x)t[k]=(t[k]??0)+x[k];return t;},{});
  const bindings=[],gameStatus={};
  for(const [g,os] of games){const b=C.bindGame(os,cands.get(g).filter(m=>pages.has(m.matchId)),pages);gameStatus[b.status]=(gameStatus[b.status]??0)+1;
-  if(b.status!=="bound")continue;const page=pages.get(b.match.matchId);
+  if(b.status!=="bound"){const st=dt(os[0].eventStartsAt);(report.unbound??=[]).push({status:b.status,names:b.names,candidates:b.candidates??null,bestHits:b.bestHits??null,
+   nearestUpcoming:C.nearestBucket(st,list.upcoming),nearestCompleted:C.nearestBucket(st,list.completed),startsInMinutes:Math.round((st-t)/60000),
+   ...(()=>{const nc=[...list.completed].sort((x,y)=>Math.abs(dt(x.datetime)-st)-Math.abs(dt(y.datetime)-st))[0];if(!nc)return {};
+    const labels=new Set(os.flatMap(o=>[o.team,o.opponent]).map(C.norm).filter(Boolean)),teams=[nc.team1,nc.team2].map(C.norm);
+    return {nearestCompletedTeamLabelsMatched:teams.filter(x=>labels.has(x)).length,nearestCompletedStatus:typeof nc.status==="string"&&/^[a-z_ -]{1,20}$/i.test(nc.status)?nc.status:typeof nc.status,
+     nearestCompletedScored:Number.isSafeInteger(nc.team1Score)&&Number.isSafeInteger(nc.team2Score)&&(nc.team1Score+nc.team2Score)>0,nearestCompletedMinutesBefore:Math.round((st-dt(nc.datetime))/60000)};})()});continue;}const page=pages.get(b.match.matchId);
   for(const o of os){const h=b.hit.get(C.norm(o.player));if(!h){gameStatus.offerPlayerNotOnRoster=(gameStatus.offerPlayerNotOnRoster??0)+1;continue;}
    const opp=h.side===page.match.team1Id?page.match.team2Id:page.match.team1Id;bindings.push({o,bp:{matchId:b.match.matchId,matchStartAt:b.match.datetime,playerId:h.playerId,teamId:h.side,opponentId:opp,role:h.role??null,rosterSource:page.officialRoster?"official_match_roster":"recent_match_rows"},page});}}
  report.binding={games:games.size,...gameStatus,boundOffers:bindings.length};

@@ -56,10 +56,23 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  const get=http({client,pause,report,maxRequests});
  const list=await get("/matches");if(!list){report.status="vlr_list_unavailable";return report;}
  // Upcoming pages in list order until past the latest partner start plus 2 hours.
- const latest=Math.max(...live.map(o=>dt(o.eventStartsAt))),upcoming=[];
- for(const id of VLR.resultIds(list)){const h=await get("/"+id+"/");if(!h)break;let x;try{x=VLR.parseMatch(h,id);}catch{continue;}
-  if(!Number.isFinite(dt(x.match.datetime))||!x.match.team1Id||!x.match.team2Id)continue;upcoming.push(x.match);if(dt(x.match.datetime)>latest+2*3600000)break;}
- report.vlr={upcomingPages:upcoming.length};
+ const latest=Math.max(...live.map(o=>dt(o.eventStartsAt))),upcoming=[];report.listSkips={};
+ for(const id of VLR.resultIds(list)){const h=await get("/"+id+"/");if(!h)break;// Clock check (counts only): hours between the data-utc-ts attribute and the server-rendered time text in the same
+  // element (with its zone label), to tell whether the attribute is UTC.
+  {let m=null,tm=null;for(const x of h.matchAll(/<div\b[^>]*data-utc-ts="(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2}):\d{2}"[^>]*>([\s\S]*?)<\/div>/g)){m??=x;
+     const t=/(\d{1,2}):(\d{2})\s*(AM|PM)\s*([A-Z]{2,4})?/i.exec(x[4].replace(/<[^>]*>/g," ").replace(/\s+/g," "));if(t){m=x;tm=t;break;}}
+   const k=!m?"no_attr":!tm?"no_text_time":"diff:"+(((Number(tm[1])%12+(/pm/i.test(tm[3])?12:0))-Number(m[2])+24)%24)+"|zone:"+(tm[4]??"none");(report.clockCheck??={})[k]=(report.clockCheck[k]??0)+1;}
+  let x;try{x=VLR.parseMatch(h,id);}catch{report.listSkips.parse=(report.listSkips.parse??0)+1;continue;}
+  if(!Number.isFinite(dt(x.match.datetime))){report.listSkips.noTime=(report.listSkips.noTime??0)+1;continue;}
+  if(!x.match.team1Id||!x.match.team2Id){report.listSkips.noTeamIds=(report.listSkips.noTeamIds??0)+1;
+   // Page shape only (counts): header block present, /team/ links in header and page, header link anchors, start delta.
+   const hd=/class="[^"]*match-header-vs"[\s\S]*?(?=class="[^"]*match-header-note|class="[^"]*vm-stats)/.exec(h)?.[0]??"";
+   const k=["header:"+(hd?"yes":"no"),"hdrTeam:"+(hd.match(/href="\/team\/\d+\//g)??[]).length,"pageTeam:"+Math.min(9,(h.match(/href="\/team\/\d+\//g)??[]).length),
+    "hdrLinks:"+(h.match(/class="[^"]*match-header-link\b/g)??[]).length,"start:"+(Number.isFinite(dt(x.match.datetime))?C.nearestBucket(dt(x.match.datetime),live.map(o=>({datetime:o.eventStartsAt}))):"none")].join("|");
+   (report.noTeamIdShapes??={})[k]=(report.noTeamIdShapes[k]??0)+1;continue;}// The list is not strictly chronological (live and far-future entries appear among same-day ones), so a match
+  // beyond the window is skipped, not treated as the end of the list.
+  if(dt(x.match.datetime)>latest+2*3600000){report.skippedBeyondWindow=(report.skippedBeyondWindow??0)+1;continue;}upcoming.push(x.match);}
+ report.vlr={upcomingPages:upcoming.length,listedIds:VLR.resultIds(list).length,upcomingSpanHours:upcoming.length?[Math.round((Math.min(...upcoming.map(m=>dt(m.datetime)))-t)/3600000),Math.round((Math.max(...upcoming.map(m=>dt(m.datetime)))-t)/3600000)]:null};
  const pages=new Map(upcoming.map(m=>[m.matchId,{match:m,maps:[],rows:rosterRows(docs,m,t)}]));
  const games=new Map();for(const o of live)(games.get(o.providerGameId)??games.set(o.providerGameId,[]).get(o.providerGameId)).push(o);
  // Current team-page rosters for candidate matches (within 90 minutes of a partner start); used only when both teams
@@ -68,12 +81,23 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  for(const m of upcoming){if(!starts.some(s=>Math.abs(dt(m.datetime)-s)<=90*60000))continue;const r=[];
   for(const id of [m.team1Id,m.team2Id]){if(!teams.has(id)){const h=await get("/team/"+id+"/");teams.set(id,h?teamRoster(h):[]);}r.push(teams.get(id));}
   if(r[0].length>=5&&r[1].length>=5)pages.get(m.matchId).officialRoster={team1:r[0],team2:r[1]};}
+ // Diagnostics: team-page rosters for the remaining listed matches within 12 hours (request budget permitting), so an
+ // unbound game can be compared with every nearby match. Binding still uses only the 90-minute candidates.
+ for(const m of upcoming){if(pages.get(m.matchId).officialRoster||!starts.some(s=>Math.abs(dt(m.datetime)-s)<=12*3600000)||report.requests>=maxRequests-4)continue;const r=[];
+  for(const id of [m.team1Id,m.team2Id]){if(!teams.has(id)){const h=await get("/team/"+id+"/");teams.set(id,h?teamRoster(h):[]);}r.push(teams.get(id));}
+  if(r[0].length>=5&&r[1].length>=5)pages.get(m.matchId).officialRoster={team1:r[0],team2:r[1]};}
  report.vlr.teamPages=teams.size;report.vlr.teamRosters=[...pages.values()].filter(p=>p.officialRoster).length;
  const changes=[...pages.values()].map(C.rosterChanges).filter(Boolean);
  report.rosterChanges=changes.reduce((s,c)=>{for(const k in c)s[k]=(s[k]??0)+c[k];return s;},{});
  const bindings=[],status={};
  for(const os of games.values()){const s=dt(os[0].eventStartsAt),cands=upcoming.filter(m=>Math.abs(dt(m.datetime)-s)<=90*60000);
-  const b=C.bindGame(os,cands,pages);status[b.status]=(status[b.status]??0)+1;if(b.status!=="bound")continue;const m=pages.get(b.match.matchId).match;
+  const b=C.bindGame(os,cands,pages);status[b.status]=(status[b.status]??0)+1;
+  if(b.status!=="bound"){
+   // Evidence only (never binds): best exact-name hits against every listed upcoming match with a team-page roster.
+   let bestAny=0,bestAnyDelta=null;for(const m of upcoming){const pg=pages.get(m.matchId);if(!pg?.officialRoster)continue;const r=C.rosterOf(pg),names=new Set(os.map(o=>C.norm(o.player)));
+    const hits=r.filter(p=>names.has(p.key)).length;if(hits>bestAny){bestAny=hits;bestAnyDelta=Math.round((dt(m.datetime)-s)/60000);}}
+   (report.unbound??=[]).push({bestAnyHits:bestAny,bestAnyDeltaMinutes:bestAnyDelta,status:b.status,names:b.names,candidates:b.candidates??null,bestHits:b.bestHits??null,rosterSizes:b.rosterSizes??null,
+   teamPageRosters:cands.filter(m=>pages.get(m.matchId)?.officialRoster).length,nearestUpcoming:C.nearestBucket(s,upcoming),startsInHours:Math.round((s-t)/3600000)});continue;}const m=pages.get(b.match.matchId).match;
   for(const o of os){const h=b.hit.get(C.norm(o.player));if(!h){status.offerPlayerNotOnRoster=(status.offerPlayerNotOnRoster??0)+1;continue;}
    bindings.push({o,bp:{source:"vlr.gg",rosterSource:pages.get(b.match.matchId).officialRoster?"team_page_roster":"recent_match_rows",matchId:m.matchId,matchStartAt:m.datetime,playerId:h.playerId,teamId:h.side,opponentId:h.side===m.team1Id?m.team2Id:m.team1Id}});}}
  report.binding={games:games.size,...status,boundOffers:bindings.length};
@@ -88,7 +112,7 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  c.forecast=rows.length;report.forecasts=c;
  if(dry||!rows.length){report.status=dry?"dry_run":"nothing_to_freeze";report.written=0;return report;}
  const doc={kind:"restricted_esports_pregame_forecast_v1",sport:SPORT,platform:"PrizePicks",source:"partner-api.prizepicks.com",captureKey,captureSha256:sha(raw),forecastAt:new Date(t).toISOString(),
-  modelRevision:revision(),identitySource:"VLR.gg upcoming match teams with current team-page rosters, else archived VLR.gg rosters (exact name, one match, consistent sides)",history:report.history,rows};
+  modelRevision:revision(),vlrClock:"utc_from_eastern",identitySource:"VLR.gg upcoming match teams with current team-page rosters, else archived VLR.gg rosters (exact name, one match, consistent sides)",history:report.history,rows};
  const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/"+cap.capturedAt.slice(0,10)+"/VALORANT-"+sha(bytes).slice(0,24)+".json";
  await immutable(a,key,bytes);const readbackAt=Date.now();
  report.prospective=rows.filter(r=>dt(r.startAt)-readbackAt>=MIN_LEAD).length;report.retrospective=rows.length-report.prospective;
@@ -109,6 +133,11 @@ async function grade(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),
   for(const row of doc.rows){out.rows++;
    if(seen.has(row.offerKey)){results.push({offerKey:row.offerKey,status:"duplicate_excluded"});continue;}seen.add(row.offerKey);
    const prospective=dt(row.startAt)-dt(ix.at)>=MIN_LEAD;prospective?out.prospective++:out.retrospective++;
+   // Forecasts frozen before the VLR.gg clock fix bound with Eastern wall time read as UTC. Re-check the binding window
+   // with the corrected start; a row outside 90 minutes is excluded from scoring (its frozen document is unchanged).
+   const vlrStart=doc.vlrClock==="utc_from_eastern"?dt(row.bp?.matchStartAt):dt(VLR.normalizeClock({match:{datetime:row.bp?.matchStartAt}}).match.datetime);
+   if(!(Math.abs(vlrStart-dt(row.startAt))<=90*60000)){out.bindingClockExcluded=(out.bindingClockExcluded??0)+1;
+    const r0=done?.get(row.offerKey);results.push(r0??{offerKey:row.offerKey,status:"excluded",reason:"binding_outside_window_after_clock_fix",resolvedAt:out.at});continue;}
    let res=done?.get(row.offerKey);
    if(!res){if(dt(row.startAt)>T)res={offerKey:row.offerKey,status:"pending",reason:"not_started"};
     else{const g=out.stopped?null:await match(row.bp.matchId);const s=g&&!g.match.completed?{status:"pending",reason:T>dt(row.startAt)+2*DAY?"not_final_after_48h":"not_final"}:C.settle(row,g,{now:T});
@@ -116,7 +145,7 @@ async function grade(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),
    results.push(res);
    if(res.status==="graded"){out.graded[res.outcome]++;scored.push({group:(prospective?"prospective":"retrospective")+":"+(row.tier??"unknown"),result:res,forecast:row.forecast});}
    else if(res.status==="void")out.void[res.reason]=(out.void[res.reason]??0)+1;else if(res.status==="pending")out.pending[res.reason]=(out.pending[res.reason]??0)+1;}
-  if(!done&&results.every(r=>["graded","void","duplicate_excluded"].includes(r.status))){await immutable(a,gkey,Buffer.from(JSON.stringify({kind:"restricted_esports_grade_v1",sport:SPORT,forecastKey:ix.key,gradedAt:out.at,results})+"\n"));out.written++;}
+  if(!done&&results.every(r=>["graded","void","duplicate_excluded","excluded"].includes(r.status))){await immutable(a,gkey,Buffer.from(JSON.stringify({kind:"restricted_esports_grade_v1",sport:SPORT,forecastKey:ix.key,gradedAt:out.at,results})+"\n"));out.written++;}
  }
  out.scores=C.score(scored);return out;
 }

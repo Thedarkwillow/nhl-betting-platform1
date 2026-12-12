@@ -43,3 +43,8 @@ test("stale history blocks freezing",async()=>{
  const r=await S.freeze(a,KEY,{now:()=>new Date("2027-02-01T00:00:00Z"),history:history()});
  assert.ok(["history_stale","nothing_upcoming"].includes(r.status));
 });
+test("full-style dataset names also match on the quoted nickname",()=>{
+ assert.deepEqual(S.nameKeys('Oleksandr "s1mple" Kostyliev').sort(),["oleksandrs1mplekostyliev","s1mple"]);
+ assert.deepEqual(S.nameKeys("Nikola ‘NiKo’ Kovač").includes("niko"),true);
+ assert.deepEqual(S.nameKeys("dev1ce"),["dev1ce"]);
+});

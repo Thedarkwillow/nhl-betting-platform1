@@ -36,12 +36,16 @@ function toDocs(records){
   docs.push({match:{matchId,datetime:maps[0].startAt,team1Id:int(maps[0].team1Id),team2Id:int(maps[0].team2Id)},games,players});}
  return {docs,skipped};
 }
+// Name keys for one dataset name: the whole name, and the nickname when the name carries one in quotes
+// (full-name style such as First "nick" Last). Partner offers use the nickname; both sides are compared exactly.
+const QUOTED=/["\u201c\u201d'\u2018\u2019`]([^"\u201c\u201d\u2018\u2019`]{1,40})["\u201c\u201d'\u2018\u2019`]/;
+function nameKeys(name){const out=new Set(),full=C.norm(name);if(full)out.add(full);const q=QUOTED.exec(String(name??""));if(q){const n=C.norm(q[1]);if(n)out.add(n);}return [...out];}
 // Exact normalized name -> players active in the window, with their latest team.
 function recentIndex(records,names,beforeMs,days=90){
  const latest=new Map();
  for(const r of records){const t=dt(r.startAt);if(!(t<beforeMs)||t<beforeMs-days*DAY)continue;
   for(const p of r.players){const l=latest.get(p.playerId);if(!l||t>l.t)latest.set(p.playerId,{t,teamId:p.teamId});}}
- const idx=new Map();for(const [pid,l] of latest){const n=C.norm(names.get(pid));if(!n)continue;(idx.get(n)??idx.set(n,[]).get(n)).push({playerId:pid,teamId:l.teamId});}
+ const idx=new Map();for(const [pid,l] of latest)for(const n of nameKeys(names.get(pid)))(idx.get(n)??idx.set(n,[]).get(n)).push({playerId:pid,teamId:l.teamId});
  return idx;
 }
 function bindGame(offers,idx){
@@ -79,9 +83,9 @@ async function freeze(a,captureKey,{now=()=>new Date(),dry=false,history}={}){
  report.binding={games:games.size,...status,boundOffers:bindings.length};
  // Identity diagnostics (counts only, no names): partner names found among all dataset names regardless of activity
  // window, and the character shape of both name sets, to tell a naming-convention gap from a coverage gap.
- {const all=new Set([...nm.values()].map(C.norm)),pn=[...new Set(live.map(o=>C.norm(o.player)).filter(Boolean))];
+ {const all=new Set([...nm.values()].flatMap(nameKeys)),pn=[...new Set(live.map(o=>C.norm(o.player)).filter(Boolean))];
   const shape=list=>{const v=[...list];return {n:v.length,withSpace:v.filter(x=>/\s/.test(x)).length,withDigit:v.filter(x=>/\d/.test(x)).length,withHyphen:v.filter(x=>/-/.test(x)).length,
-   nonAscii:v.filter(x=>/[^\x00-\x7f]/.test(x)).length,meanLength:v.length?Math.round(v.reduce((s,x)=>s+x.length,0)/v.length*10)/10:null};};
+   nonAscii:v.filter(x=>/[^\x00-\x7f]/.test(x)).length,quotedNick:v.filter(x=>QUOTED.test(x)).length,meanLength:v.length?Math.round(v.reduce((s,x)=>s+x.length,0)/v.length*10)/10:null};};
   report.identityDiagnostics={partnerNames:pn.length,foundAnyTime:pn.filter(x=>all.has(x)).length,foundRecent:pn.filter(x=>idx.has(x)).length,
    datasetNameShape:shape(new Set(nm.values())),partnerNameShape:shape(new Set(live.map(o=>o.player).filter(Boolean)))};}
  const {docs,skipped}=toDocs(recs),matches=C.historyMatches(docs,[],t,SPORT),fit=C.fitState(matches,SPORT);
@@ -154,4 +158,4 @@ if(require.main===module)(async()=>{
   console.log(JSON.stringify(await freeze(a,key,{dry:process.argv.includes("--dry")})));}
  else if(mode==="grade")console.log(JSON.stringify(await grade(a)));else throw Error("invalid_mode");
 })().catch(e=>{console.error(JSON.stringify({status:"esports_cs2_offers_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={toDocs,recentIndex,bindGame,freeze,findMatch,settle,grade,latestCapture,offerKey,BASE};
+module.exports={nameKeys,toDocs,recentIndex,bindGame,freeze,findMatch,settle,grade,latestCapture,offerKey,BASE};

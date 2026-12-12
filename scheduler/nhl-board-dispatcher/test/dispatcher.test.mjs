@@ -221,3 +221,18 @@ test("Elite Strikers backup dispatches delivery only outside protected windows, 
  }
  await assert.rejects(()=>discordTick({env:token,now:at,client:client([],[],{totalCount:101})}),/truncated/);
 });
+
+// Prior-night finals recovery must run before the primary morning grade, across both Pacific offsets.
+test("finals recovery backup runs at 02 Pacific before grading and deduplicates",async()=>{
+ const {contextTick}=await import("../src/index.mjs"),workflow="independent-traditional-history-validation.yml";
+ for(const at of ["2026-12-12T10:20:00Z","2026-07-08T09:20:00Z"]){
+  const calls=[];const result=await contextTick({env:token,now:at,client:client([],calls),workflow});
+  assert.equal(result.decision,"context_dispatched");assert.equal(result.providerRequests,0);
+  assert.match(calls[1].url,/independent-traditional-history-validation\.yml\/dispatches$/);
+  const seen=run(new Date(Date.parse(at)-60000).toISOString(),{event:"workflow_dispatch"});
+  assert.equal((await contextTick({env:token,now:at,client:client([seen],[]),workflow})).decision,"context_already_current");
+ }
+ for(const at of ["2026-12-12T09:20:00Z","2026-12-12T11:20:00Z","2026-12-12T14:20:00Z","2026-12-12T17:20:00Z"]){
+  const calls=[];assert.equal((await contextTick({env:token,now:at,client:client([],calls),workflow})).decision,"outside_context_hour");assert.equal(calls.length,0);
+ }
+});

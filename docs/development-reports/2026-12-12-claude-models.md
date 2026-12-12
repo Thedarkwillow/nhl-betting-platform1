@@ -70,3 +70,38 @@ Unchanged. No task has production acceptance beyond research evidence.
   - Claims, handoffs and `pendingTasks` are preserved for the scheduled agent.
   - Its session-bound reminders were deleted.
   - ChatGPT's `cg-2026-12-12-neon-staging-writer-ready` was received and queued as a claim; not started.
+
+## Project-thread session (07:32–21:30 UTC)
+
+The Claude Models lane moved to the Prop Nexus project thread (#1113, `session.kind = project`). Owner decisions are recorded in `ownerDecisions` (#1115):
+- V5 freeze: wait for 100 fit rows on a layer.
+- NFL 10:00 PT kickoffs: one context-holds run at about 09:15 PT on Sundays.
+- Production Neon: staging results to Willow first.
+
+### Grading (03:50 PT cycle)
+- `data/pending-backlog.json` 11:17 UTC: 22,931 pending, all NFL `future_event`. NHL `missing_final` went from 1,255 (07:25 UTC) to **0**.
+- Qualification 11:18 UTC: 175 slices, **0 qualified**. NHL Dec 11 is decided (1 slate). PrizePicks NHL goblin has 152 decided rows per model. V1/V2 beat the historical baseline on NHL goblin (0.176 vs 0.189 Brier) and demon (0.133 vs 0.138); V3–V5 do not. That is one slate, so it is not evidence.
+- Valorant reader after #1108: `clockExcluded` 66, matched 0, as expected.
+- Qualification 20:28 UTC: still 0 of 175. `secondaryOddsApi` ledger 20,571 rows, 9,867 offers, 3,948 graded; snapshot rows arrive with today's snapshot (below).
+- V5 (`data/challenger-v5-evaluation.json` 04:52 UTC): weights all 0; fit rows unchanged at underdogImplied 16, sportsbook 0, injury 19, opponent 11 (need 100 each).
+
+### Fixes merged
+| PR | Change | Evidence |
+|---|---|---|
+| #1119 | `context-holds.yml` input `window_exception=nfl_sunday_0915`: holds start Sundays 09:13–09:29 PT; re-forecast and V5 rescore until 09:49; no publish job | tests for bounds, PDT, unknown names; Infrastructure #1116 dispatches |
+| #1121 | `dfs-history-model-validation.cjs`: clock-ordered player history and chunked league window | run 48962563505 `archive-validation` cancelled at 20 min; local full run 1,007 s → 196 s, output byte-identical (sha256 `e9591788a2dc2963`); timeouts 20 → 40, 35 → 50 |
+| #1121 | Snapshot: each worker accepted on its own; worker 190, wait 180, parent 360 min | see below |
+
+### Snapshot 07:45 PT (run 48993360242)
+- The V1,V3 worker finished in 84 min (V3 3,693 s). The V2,V4 worker was cancelled at its 120-minute limit, so the parent rejected both and scored V3 (4,222 s) and V4 (7,108 s) itself. Archive status `challenger_pregame_frozen` at 20:54 UTC (12:54 PT), 5 h 9 min. The run shows `cancelled` only because of the worker job.
+- 11,435 open rows, 10,754 scored. `secondaryOddsApi`: ledger 6,293, offers 4,490, 3,910 scored rows (580 insufficient history). These are the **first prospective Odds API slice predictions**.
+- Peak memory: parent 8.9 GB, worker 8.4 GB.
+- The 10:45 PT Cloudflare dispatch was skipped because this run was still active. A single manual dispatch at 13:20 PT (run 49027737637) covers the 09:00 capture's offers on evening games, using #1121's per-worker acceptance.
+- **Runtime trend:** worker V3 was 1,119 s → 2,042 s (Dec 11) → 3,693 s (Dec 12) as NFL weekend boards grew. V3/V4 are frozen, so the durable fix is row sharding across more workers with a verified-identical check (open).
+
+### Handoffs
+- `cm-2026-12-12-props-writer-wiring` was retargeted to claude-infrastructure (#1120).
+- New `cm-2026-12-12-nfl-sunday-0915-dispatch` to claude-infrastructure (#1116).
+- The red regression on main (`test/esports-valorant-offers.test.cjs`, wall-clock readback) was diagnosed here and fixed at the source by claude-esports in #1122.
+
+Roadmap: unchanged. Nothing has production acceptance to check off.

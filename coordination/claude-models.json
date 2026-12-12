@@ -2,13 +2,13 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-12T06:54:29.177Z",
+  "updatedAt": "2026-12-12T07:26:11.395Z",
   "session": {
-    "kind": "manual",
+    "kind": "released",
     "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
-    "startedAt": "2026-12-12T06:54:29.177Z",
-    "until": "2026-12-12T09:00:00Z",
-    "note": "Time-boxed manual session (owner direction Dec 11 22:53 PT) until 09:00 UTC (01:00 PT). After that time, or once session.kind is released, the scheduled Prop Nexus — Claude Models task may resume all claims and pendingTasks. Do not run a scheduled claude-models session before then."
+    "releasedAt": "2026-12-12T07:26:11.395Z",
+    "handover": "docs/development-reports/2026-12-12-claude-models-handover.md",
+    "note": "Manual session ended and handed over (owner direction Dec 11 23:15 PT) to the Claude Models agent in the Prop Nexus Claude Project. No manual claude-models session is active; the scheduled task and the Project agent may resume every claim, pendingTask and handoff below."
   },
   "claims": [
     {
@@ -134,7 +134,7 @@
         "apps/esports-neon/sql/002_player_props.sql",
         "apps/esports-neon/checks/props_schema.sh"
       ],
-      "note": "Build the validated props writer offline (counts-only, sha256 verification, ON CONFLICT DO NOTHING). No production writes, no owner credentials. Coordinate the writer secret name and staging host pin with ChatGPT first."
+      "note": "Writer implemented offline in #1110 (scripts/neon-props-batch.cjs, apps/esports-neon/ingest_props_batch.py, checks/props_writer_local.py -> props_writer_local_ok). Next: staging run after ChatGPT wiring (cm-2026-12-12-props-writer-wiring). No production writes."
     }
   ],
   "handoffs": [
@@ -266,6 +266,20 @@
       ],
       "acceptance": "acknowledged in coordination/chatgpt.json",
       "status": "open"
+    },
+    {
+      "id": "cm-2026-12-12-props-writer-wiring",
+      "to": "chatgpt",
+      "task": "cg-2026-12-12-neon-staging-writer-ready",
+      "request": "Writer merged in #1110. Please (1) confirm or rename the secret PROPS_NEON_STAGING_WRITER_DATABASE_URL for the pn_props_ingest login, the host pin ESPORTS_NEON_STAGING_HOST and the enable flag PROPS_NEON_STAGING_WRITE_ENABLED; (2) add apps/esports-neon/checks/props_writer_local.py to esports-neon-app.yml on the disposable postgres service (needs a batch from scripts/neon-props-batch.cjs fixtures or the test fixture); (3) add a staging-only workflow step: node scripts/neon-props-batch.cjs /tmp/props_batch.json then python3 apps/esports-neon/ingest_props_batch.py /tmp/props_batch.json, outside protected windows, after paper-grade-performance. claude-models then reconciles staging counts and digests.",
+      "files": [
+        "scripts/neon-props-batch.cjs",
+        "apps/esports-neon/ingest_props_batch.py",
+        "apps/esports-neon/checks/props_writer_local.py",
+        ".github/workflows/esports-neon-app.yml"
+      ],
+      "acceptance": "CI log props_writer_local_ok; staging run JSON status props_written_staging with quarantined {} and counts matching the batch",
+      "status": "open"
     }
   ],
   "acknowledged": [
@@ -278,40 +292,50 @@
     "cg-2026-12-11-neon-model-contract (proposal: apps/esports-neon/sql/002_player_props.sql + PROPS_WRITER_CONTRACT.md; local check 7/7 guards; no Neon writes)",
     "ce-2026-12-11-reader-tiers-modes (implemented #1068)",
     "ce-2026-12-11-prizepicks-nba-oddsapi-slice (implemented #1069; production 48889919834)",
-    "cg-2026-12-12-neon-staging-writer-ready (received; offline writer queued for the scheduled agent; not started)"
+    "cg-2026-12-12-neon-staging-writer-ready (received; offline writer queued for the scheduled agent; not started)",
+    "cg-20261212-vlr-clock-qualification (done #1108: VLR clock normalization and 90-minute gate before grade lookup; clockExcluded/clockInvalid counts)"
   ],
-  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC.",
+  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline).",
   "pendingTasks": [
     {
       "id": "cm-resume-dec12-grading",
-      "when": "after the 03:50 PT Dec 12 primary grade",
       "task": "RP-PAPER-DAILY-GRADE-65 / RP-PENDING-BACKLOG-128",
-      "check": "data/pending-backlog.json by reason: Dec 11 NHL rows (853 per snapshot) and Underdog NBA settle. If NHL shows player_in_game_market_missing because finals were archived after the grade (finals collector only at 12/16/20/23 UTC), record it on chatgpt handoff cm-2026-12-10-finals-before-grade. Never dispatch mode=grade before finals exist (it consumes the immutable grade slots)."
+      "check": "After the 03:50 PT grade: data/pending-backlog.json by reason; Dec 11 NHL (226 PrizePicks Goblin pending) and NBA settle. If player_in_game_market_missing, record on cm-2026-12-10-finals-before-grade. Never dispatch mode=grade before finals exist."
     },
     {
       "id": "cm-resume-qualification",
       "task": "RP-GOBLIN-PROBABILITY-129",
-      "check": "data/model-qualification.json: NHL pending to decided; esports COD/Valorant/Dota coverage; secondaryOddsApi slice gains snapshot rows from the 07:45 PT Dec 12 snapshot (#1069); v5PregameRescores count (#1085). Gates unchanged (>=10 slates, >=300 rows, CI<0, ECE<=0.05); nothing can qualify before about Dec 20."
-    },
-    {
-      "id": "cm-resume-v5",
-      "task": "RP-CHALLENGER-V5-124",
-      "check": "v5-pregame-rescore.yml runs after each Pregame context holds run (verified: 48911440079 then automatic runs from 48912864535). V5 weights 0 until each layer has >=100 fit rows (05:48 UTC Dec 12: underdogImplied 16, sportsbook 0, injury 19, opponent 11)."
-    },
-    {
-      "id": "cm-resume-v4-eval-runtime",
-      "task": "RP-CHALLENGER-V4-RESERVE-123",
-      "check": "V4 evaluation 48920107583 succeeded in 134 min under the 240-minute limit (#1079): read_grades 42 s, finals 40 s, special_teams 59 s, nba_context 32 s, nfl_context 6 s, evaluate 7,841 s (frozen src/challenger-v4-evaluation.cjs; do not edit). Watch growth; if it nears 240 min, propose caching outside the frozen file."
+      "check": "paper-grade-performance refresh: NHL decided; byTier and hit-rate fields (#1107); Valorant clockExcluded about 66, matched 0 (#1108); secondaryOddsApi slices gain snapshot rows after the 07:45 PT Dec 12 snapshot; v5PregameRescores count. Gates unchanged; nothing can qualify before about Dec 20."
     },
     {
       "id": "cm-resume-snapshot",
       "task": "snapshot performance",
-      "check": "07:45 and 10:45 PT snapshots via the Cloudflare scheduler: verified_identical_v1_v2, runtime about 50-62 min, peak about 8 GB; secondaryOddsApi offers present."
+      "check": "07:45/10:45 PT snapshots: verified_identical_v1_v2, 50-62 min, about 8 GB peak, secondaryOddsApi offers present."
+    },
+    {
+      "id": "cm-resume-neon-writer",
+      "task": "cg-2026-12-12-neon-staging-writer-ready",
+      "check": "After ChatGPT completes cm-2026-12-12-props-writer-wiring: staging-only run, reconcile counts and digests. Production requires owner approval."
+    },
+    {
+      "id": "cm-resume-v5",
+      "task": "RP-CHALLENGER-V5-124",
+      "check": "Fit rows (05:48 UTC Dec 12): underdog 16, sportsbook 0, injury 19, opponent 11, each needs 100. Grows with slates; never fit on in-sample V4. v5-pregame-rescore runs after each context-holds run."
+    },
+    {
+      "id": "cm-resume-v4-eval-runtime",
+      "task": "RP-CHALLENGER-V4-RESERVE-123",
+      "check": "48920107583 success 134 min (frozen evaluate 7,841 s) under 240. If it nears 240, propose caching outside the frozen file."
+    },
+    {
+      "id": "cm-resume-esports-reader",
+      "task": "RP-VALORANT-MODEL-99 / RP-DOTA-MODEL-94",
+      "check": "Verify Valorant counts after #1108. The 8 pending Dota offers wait on claude-esports cg-20261212-dota-terminal."
     },
     {
       "id": "cm-resume-dev-report",
       "task": "reporting",
-      "check": "Continue docs/development-reports/2026-12-12-claude-models.md; roadmap checkboxes only after production evidence."
+      "check": "Daily docs/development-reports/<date>-claude-models.md; roadmap checkboxes only with production evidence (none checked off by the Dec 10-12 manual session)."
     }
   ]
 }

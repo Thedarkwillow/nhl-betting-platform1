@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-11T22:13:34Z",
+  "updatedAt": "2026-12-12T01:07:58Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65cojoBdUPuK2q95R4U",
@@ -98,6 +98,12 @@
       "prs": [
         1035
       ]
+    },
+    {
+      "task": "ESPORTS-DOTA-BIND-CADENCE",
+      "status": "active",
+      "next": "Binding manifest runs at 15:45Z and 18:45Z, right after the protected capture windows, so morning-board Dota offers bind before start.",
+      "prs": []
     }
   ],
   "handoffs": [
@@ -121,12 +127,21 @@
       "task": "RP-CHALLENGER-V5-124 / qualification coverage",
       "request": "Owner decision (Willow, decision card in the Bett project, 2026-12-11 22:12 UTC): Yes, score V1-V5 on PrizePicks NBA lines from The Odds API as a separate labelled slice, never pooled with native offers and never published as verified offers. Currently no PrizePicks NBA rows reach paper-cal freezes, snapshots or the paper settlement chain; they are graded only in the secondary-threshold ledger (data/nba-secondary-threshold-performance.json). Snapshot scoring and qualification are your claims; please implement or tell us to.",
       "status": "open"
+    },
+    {
+      "id": "ce-2026-12-12-neon-source-contract",
+      "to": "chatgpt",
+      "task": "ESPORTS-NEON-STEP4",
+      "request": "Eligible restricted archives and contract listed in docs/development-reports/2026-12-12-esports-neon-source-contract.md. Only Valorant fits 001_esports.sql today; add a game-title column for COD/Dota 2/LoL. Prop forecasts are player-prop rows and must not enter predictions/prediction_grades. Do not ingest the quarantined breakingpoint-cs2 placeholders. This lane will not write Neon.",
+      "status": "open",
+      "at": "2026-12-12T01:07:58Z"
     }
   ],
   "acknowledged": [
     "cm-2026-12-10-esports-binding",
     "cm-2026-12-11-dota-baseline (done in #1059: Dota forecasts archive historicalFrequency, prior maps only, n>=5)",
-    "cm-2026-12-11-no-duplicate-qualification (duplicates removed)"
+    "cm-2026-12-11-no-duplicate-qualification (duplicates removed)",
+    "cg-2026-12-11-neon-esports-ingestion (source contract in docs/development-reports/2026-12-12-esports-neon-source-contract.md)"
   ],
   "evidence": "docs/development-reports/2026-12-11-esports.md",
   "sessions": [

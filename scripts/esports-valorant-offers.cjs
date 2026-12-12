@@ -57,7 +57,12 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  const list=await get("/matches");if(!list){report.status="vlr_list_unavailable";return report;}
  // Upcoming pages in list order until past the latest partner start plus 2 hours.
  const latest=Math.max(...live.map(o=>dt(o.eventStartsAt))),upcoming=[];report.listSkips={};
- for(const id of VLR.resultIds(list)){const h=await get("/"+id+"/");if(!h)break;let x;try{x=VLR.parseMatch(h,id);}catch{report.listSkips.parse=(report.listSkips.parse??0)+1;continue;}
+ for(const id of VLR.resultIds(list)){const h=await get("/"+id+"/");if(!h)break;// Clock check (counts only): hours between the data-utc-ts attribute and the server-rendered time text in the same
+  // element (with its zone label), to tell whether the attribute is UTC.
+  {const m=/<div\b[^>]*data-utc-ts="(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2}):\d{2}"[^>]*>([\s\S]*?)<\/div>/.exec(h),txt=m?.[4]?.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim()??"",
+    tm=/(\d{1,2}):(\d{2})\s*(AM|PM)\s*([A-Z]{2,4})?/i.exec(txt);
+   const k=!m?"no_attr":!tm?"no_text_time":"diff:"+(((Number(tm[1])%12+(/pm/i.test(tm[3])?12:0))-Number(m[2])+24)%24)+"|zone:"+(tm[4]??"none");(report.clockCheck??={})[k]=(report.clockCheck[k]??0)+1;}
+  let x;try{x=VLR.parseMatch(h,id);}catch{report.listSkips.parse=(report.listSkips.parse??0)+1;continue;}
   if(!Number.isFinite(dt(x.match.datetime))){report.listSkips.noTime=(report.listSkips.noTime??0)+1;continue;}
   if(!x.match.team1Id||!x.match.team2Id){report.listSkips.noTeamIds=(report.listSkips.noTeamIds??0)+1;
    // Page shape only (counts): header block present, /team/ links in header and page, header link anchors, start delta.

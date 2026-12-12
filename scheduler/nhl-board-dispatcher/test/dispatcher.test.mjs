@@ -236,3 +236,23 @@ test("finals recovery backup runs at 02 Pacific before grading and deduplicates"
   const calls=[];assert.equal((await contextTick({env:token,now:at,client:client([],calls),workflow})).decision,"outside_context_hour");assert.equal(calls.length,0);
  }
 });
+test("NFL Sunday 09:15 holds run is the only window exception, once per day, PST and PDT",async()=>{
+ const {nflWindowHoldsTick,NFL_WINDOW_HOLDS_INPUT}=await import("../src/index.mjs");
+ // Sunday 2026-12-13 09:15 PST = 17:15Z; Sunday 2026-07-12 09:15 PDT = 16:15Z.
+ for(const at of ["2026-12-13T17:15:00Z","2026-07-12T16:15:00Z"]){
+  const calls=[],x=await nflWindowHoldsTick({env:token,now:at,client:client([],calls)});
+  assert.equal(x.decision,"nfl_window_holds_dispatched");
+  const post=calls.find(c=>c.method==="POST");
+  assert.match(post.url,/context-holds\.yml\/dispatches$/);
+  assert.deepEqual(JSON.parse(post.body),{ref:"main",inputs:{window_exception:NFL_WINDOW_HOLDS_INPUT}});
+ }
+ // Not Sunday, wrong minute, or wrong hour: no request at all.
+ for(const at of ["2026-12-12T17:15:00Z","2026-12-13T17:05:00Z","2026-12-13T17:25:00Z","2026-12-13T16:15:00Z","2026-12-13T18:15:00Z"]){
+  const calls=[];assert.equal((await nflWindowHoldsTick({env:token,now:at,client:client([],calls)})).decision,"outside_nfl_window_holds_slot");assert.equal(calls.length,0);
+ }
+ // Second tick in the same slot sees the first dispatch and stops.
+ const calls=[],prior=[{...run("2026-12-13T17:15:20Z",{event:"workflow_dispatch"})}];
+ assert.equal((await nflWindowHoldsTick({env:token,now:"2026-12-13T17:16:00Z",client:client(prior,calls)})).decision,"nfl_window_holds_already_dispatched");
+ assert.equal(calls.filter(c=>c.method==="POST").length,0);
+ await assert.rejects(()=>nflWindowHoldsTick({env:token,now:"2026-12-13T17:15:00Z",client:client([],[],{totalCount:101})}),/truncated/);
+});

@@ -259,6 +259,23 @@ export async function holdsTick({env,now=new Date(),client=fetch}={}){
  if(![200,204].includes(r?.status))throw Error("holds dispatch failed");
  return {decision:"holds_backup_dispatched",day:clock.day,slot,providerRequests:0};
 }
+// Owner decision 2026-12-11 23:41 PT: exactly one Pregame context holds run inside the 08:50-10:40 window,
+// at 09:15 PT on Sundays (NFL 10 AM PT kickoffs), after the 09:00 capture dispatches. Nothing else enters the window.
+export const NFL_WINDOW_HOLDS_INPUT="nfl_sunday_0915";
+export async function nflWindowHoldsTick({env,now=new Date(),client=fetch}={}){
+ const clock=pacificClock(now),weekday=new Intl.DateTimeFormat("en-US",{timeZone:TIMEZONE,weekday:"short"}).format(new Date(now));
+ if(weekday!=="Sun"||clock.hour!==9||clock.minute<13||clock.minute>19)return {decision:"outside_nfl_window_holds_slot",providerRequests:0};
+ const headers=dispatchHeaders(env,"public-nfl-window-holds/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+HOLDS_WORKFLOW;
+ const list=await client(base+"/runs?per_page=100&created=>="+new Date(new Date(now).getTime()-3*3600000).toISOString(),{headers});
+ if(!list?.ok)throw Error("nfl window holds audit unavailable");
+ const d=await list.json();
+ if(!Array.isArray(d.workflow_runs)||!Number.isInteger(d.total_count)||d.total_count>d.workflow_runs.length)throw Error("nfl window holds audit truncated");
+ const at=new Date(now).getTime();
+ if(d.workflow_runs.some(r=>{const t=Date.parse(r.created_at);if(!Number.isFinite(t)||t>at)return false;const c=pacificClock(t);return r.event==="workflow_dispatch"&&c.day===clock.day&&c.hour===9;}))return {decision:"nfl_window_holds_already_dispatched",providerRequests:0};
+ const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main",inputs:{window_exception:NFL_WINDOW_HOLDS_INPUT}})});
+ if(![200,204].includes(r?.status))throw Error("nfl window holds dispatch failed HTTP "+Number(r?.status||0));
+ return {decision:"nfl_window_holds_dispatched",day:clock.day,providerRequests:0};
+}
 // Independent backup for Elite Strikers only. Existing Worker ticks, no additional cron or provider requests.
 export const DISCORD_WORKFLOW="discord-bot-destinations.yml";
 export async function discordTick({env,now=new Date(),client=fetch}={}){
@@ -288,6 +305,7 @@ export default {
     console.log(JSON.stringify({workflow:HOLDS_WORKFLOW,...await holdsTick({env,now})}));
     return;
    }
+   if(clock.hour===9){try{console.log(JSON.stringify({workflow:HOLDS_WORKFLOW,...await nflWindowHoldsTick({env,now})}));}catch{console.error(JSON.stringify({workflow:HOLDS_WORKFLOW,decision:"nfl_window_holds_dispatch_failed"}));}}
    if([5,8].includes(clock.hour)){try{console.log(JSON.stringify({workflow:READINESS_WORKFLOW,...await readinessTick({env,now})}));}catch{console.error(JSON.stringify({workflow:READINESS_WORKFLOW,decision:"readiness_dispatch_failed"}));}}
    if(clock.hour===8){try{console.log(JSON.stringify({workflow:SUNDAY_CONTEXT_WORKFLOW,...await sundayContextTick({env,now})}));}catch{console.error(JSON.stringify({workflow:SUNDAY_CONTEXT_WORKFLOW,decision:"sunday_context_dispatch_failed"}));}}
    if([5,8].includes(clock.hour)){try{console.log(JSON.stringify({workflow:SPORTSBOOK_WORKFLOW,...await sportsbookTick({env,now})}));}catch{console.error(JSON.stringify({workflow:SPORTSBOOK_WORKFLOW,decision:"sportsbook_dispatch_failed"}));}}

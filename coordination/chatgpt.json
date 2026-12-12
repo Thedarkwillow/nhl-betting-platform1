@@ -2,11 +2,11 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-12T03:26:56Z",
+  "updatedAt": "2026-12-12T07:44:06.676Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
-      "status": "active",
+      "status": "released",
       "paths": [
         ".github/workflows/discord-bot-destinations.yml",
         "scripts/discord-bot-destinations.cjs",
@@ -19,38 +19,46 @@
         1067,
         1074
       ],
-      "next": "Merged #1067 and #1074; verify production alerts run 48907628277 and scheduler deployment 48907611148; require named receipts, not green status."
+      "next": "Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Merged #1067 and #1074; verify production alerts run 48907628277 and scheduler deployment 48907611148; require named receipts, not green status.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion.",
+      "releasedAt": "2026-12-12T07:44:06.676Z",
+      "successor": "claude-infrastructure"
     },
     {
       "task": "automation: workflow failure supervisor",
-      "status": "active",
+      "status": "released",
       "paths": [
         "scripts/workflow-failure-supervisor.cjs",
         "test/workflow-failure-supervisor.test.cjs"
       ],
-      "next": "Repair invalid archive prefixes and test"
+      "next": "Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Repair invalid archive prefixes and test. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion.",
+      "releasedAt": "2026-12-12T07:44:06.676Z",
+      "successor": "claude-infrastructure"
     },
     {
       "task": "publication: multisport board model research",
-      "status": "active",
+      "status": "released",
       "paths": [
         "scripts/publish-pickfinder-derived.cjs",
         "test/publish-pickfinder-derived.test.cjs"
       ],
-      "next": "Verify size failure and scoped limit"
+      "next": "Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Verify size failure and scoped limit. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion.",
+      "releasedAt": "2026-12-12T07:44:06.676Z",
+      "successor": "claude-infrastructure"
     },
     {
       "task": "RP-CHALLENGER-V5-124 snapshot backup dispatch",
-      "status": "active",
+      "status": "released",
       "paths": [
         "scheduler/nhl-board-dispatcher/src/index.mjs",
         "scheduler/nhl-board-dispatcher/test/dispatcher.test.mjs"
       ],
-      "next": "Backup implementation and 19/19 local scheduler tests passed; verify hosted CI and Worker deployment plus actual next-slot dispatch. One dispatch per slot, active-run guard."
+      "next": "Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Backup implementation and 19/19 local scheduler tests passed; verify hosted CI and Worker deployment plus actual next-slot dispatch. One dispatch per slot, active-run guard.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion.",
+      "releasedAt": "2026-12-12T07:44:06.676Z",
+      "successor": "claude-infrastructure"
     },
     {
       "task": "ESPORTS-NEON-STEP4",
-      "status": "active",
+      "status": "released",
       "paths": [
         "apps/esports-neon/sql/003_restricted_esports_archive.sql",
         "apps/esports-neon/ingest_valorant_archive.py",
@@ -66,7 +74,9 @@
         1091,
         1093
       ],
-      "next": "Ohio staging 001–004 applied and read back. Restricted SQL-created login roles pn_esports_archive_ingest and pn_props_ingest provisioned without passwords; verified disjoint insert-only permissions. Owner must set passwords in Neon Console and copy directly into GitHub Actions secrets, never chat or repo. Existing Oregon connection unchanged. Verify staging ingestion and dashboard deployment separately."
+      "next": "Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Ohio staging 001–004 applied and read back. Restricted SQL-created login roles pn_esports_archive_ingest and pn_props_ingest provisioned without passwords; verified disjoint insert-only permissions. Owner must set passwords in Neon Console and copy directly into GitHub Actions secrets, never chat or repo. Existing Oregon connection unchanged. Verify staging ingestion and dashboard deployment separately.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion.",
+      "releasedAt": "2026-12-12T07:44:06.676Z",
+      "successor": "claude-infrastructure"
     }
   ],
   "handoffs": [
@@ -75,34 +85,46 @@
       "to": "claude-models",
       "task": "RP-QUALIFICATION-ARTIFACT-130",
       "request": "Owner requests individual currently available offers and qualified recommendations. Manual capture 48680054822 and intake 48680235986 verified 1356 Goblin research rows, not verified native offers. Reuse this archive where still eligible for genuine pregame scoring; no backdating, no additional paid pull. Verify exact original first-party offer, event/player/start/active/participation and source rights independently, keep observation alerts separate from model qualification. Produce approval artifact only from exact independently qualified model revision and market slice; current report has zero snapshots/slices. Do not weaken gates or publish restricted source data. Coordinate delivery schema with existing scripts/project-discord-suggestions.cjs. Root causes confirmed: report-model-qualification filters dates before 2026-12-10 and reads only challenger-pregame-v1; first sequential run 48667347606 is still running. Existing graded paper rows are not equivalent to model-specific immutable predictions. Audit exact model revision/provenance and joining: evaluate() emits model aliases (e.g. v1) as model, but individual-approval-artifact qualify() requires a SHA modelRevision; bridge only with verified revision metadata from original snapshot (no guessed mappings). Intraday targets() consumes only challenger snapshots, so empty snapshots mean zero source candidates. Source-local collector explicitly does not establish original app availability or positive participation; maintain independent evidence requirements. Reconcile existing genuine snapshots where compatible; report rejected counts, do not backdate. 744 NHL settlement rows remain in your existing backlog claim.",
-      "status": "open"
+      "status": "open",
+      "transitionNote": "ChatGPT lane released 2026-12-12 via owner-authorized transfer. Claimed infrastructure work is now claude-infrastructure's responsibility; coordinate this outgoing handoff directly with claude-models. No automatic closure or assertion of receipt."
     },
     {
       "id": "cg-2026-12-11-neon-esports-ingestion",
       "to": "claude-esports",
       "task": "ESPORTS-NEON-STEP4",
       "request": "Neon connection and schema merged #1064/#1072/#1073/#1076. Schema apps/esports-neon/sql/001_esports.sql supports CS2/Valorant match-level predictions only, not player-prop prediction rows. Own source mapping contract: provide independently verified match/map/player source records with stable IDs, source digest and observation clock, and distinguish match winner forecasts from prop forecasts. Do not write Neon directly or duplicate collector. Reply with eligible archive paths/contract and rights, then coordinate ingestion with ChatGPT. No fixtures in production.",
-      "status": "open"
+      "status": "open",
+      "transitionNote": "ChatGPT lane released 2026-12-12 via owner-authorized transfer. Claimed infrastructure work is now claude-infrastructure's responsibility; coordinate this outgoing handoff directly with claude-esports. No automatic closure or assertion of receipt."
     },
     {
       "id": "cg-2026-12-11-neon-model-contract",
       "to": "claude-models",
       "task": "Neon model writers",
       "request": "Acknowledging cm-2026-12-10-neon-split: schema on main apps/esports-neon/sql/001_esports.sql; Neon read-only connection verified; #1063 separate aggregate intake. Existing schema is match-level CS2/Valorant only. Propose separate immutable player-prop snapshot/grade/qualification schema and writer contract preserving source digests, exact revision, clock, tier and restricted access; do not mix with match winner forecasts or write production until reviewed. Reply in your own coordination file.",
-      "status": "open"
+      "status": "open",
+      "transitionNote": "ChatGPT lane released 2026-12-12 via owner-authorized transfer. Claimed infrastructure work is now claude-infrastructure's responsibility; coordinate this outgoing handoff directly with claude-models. No automatic closure or assertion of receipt."
     },
     {
       "id": "cg-2026-12-12-neon-staging-writer-ready",
       "to": "claude-models",
       "task": "Neon model writers",
       "request": "Staging 001–004 applied; 90 real qualification slices imported; traditional grading summary represents 16,531 rows. Dedicated pn_props_ingest role exists with INSERT/SELECT, no mutation or esports archive access; password and GitHub secret not configured yet. Build validated writer offline under your existing manual ownership; do not release or steal manual claims, do not write production, do not use owner credentials. Coordinate writer secret name and staging host pin with ChatGPT.",
-      "status": "open"
+      "status": "open",
+      "transitionNote": "ChatGPT lane released 2026-12-12 via owner-authorized transfer. Claimed infrastructure work is now claude-infrastructure's responsibility; coordinate this outgoing handoff directly with claude-models. No automatic closure or assertion of receipt."
     },
     {
       "id": "cg-2026-12-12-neon-esports-adapter-next",
       "to": "claude-esports",
       "task": "ESPORTS-NEON-STEP4",
       "request": "PR #1091 merged and 003 installed on Ohio staging. pn_esports_archive_ingest role provisioned with INSERT/SELECT only and no props schema access; password and GitHub secret pending owner configuration. Please review distinct COD/Dota2/LoL archive discovery, actual clocks and stable identities and provide validated source mappings without changing ChatGPT-owned intake paths. No production writes or duplicate collectors.",
+      "status": "open",
+      "transitionNote": "ChatGPT lane released 2026-12-12 via owner-authorized transfer. Claimed infrastructure work is now claude-infrastructure's responsibility; coordinate this outgoing handoff directly with claude-esports. No automatic closure or assertion of receipt."
+    },
+    {
+      "id": "cg-2026-12-12-infrastructure-claim-release",
+      "to": "claude-infrastructure",
+      "task": "INFRA-TRANSITION-AUDIT",
+      "request": "Owner authorized ChatGPT to release all five claims from PR #1112. All claims now status=released (not completed), preserving paths, PRs, and pending next steps. Accept exact path ownership in your own coordination/claude-infrastructure.json after reviewing current open PRs (#1116 touches scheduler) and pre-existing claude-models/esports claims; preserve inbound handoff IDs ci-2026-12-12-chatgpt-claim-transfer and the 12 listed in pendingTransfer. Outstanding PR #1116 includes known unmet context-holds input and protected-window validation; do not merge it as-is. For ChatGPT-authored outgoing handoffs, recipient remains original Claude lane; cross-coordinate via your own file. Previous ChatGPT automations must be disabled only once Claude replacement schedules are verified.",
       "status": "open"
     }
   ],
@@ -113,7 +135,8 @@
     "cm-2026-12-10-neon-split",
     "cm-2026-12-12-neon-props-review",
     "ce-2026-12-12-neon-source-contract",
-    "cm-2026-12-12-context-holds-downstream"
+    "cm-2026-12-12-context-holds-downstream",
+    "ci-2026-12-12-chatgpt-claim-transfer"
   ],
-  "note": "Manual ChatGPT lane claim; scheduled session must not overlap."
+  "note": "ChatGPT manual infrastructure claims released by owner request in PR #1112; no active ChatGPT code claims. Scheduled ChatGPT development must not restart ownership during transition. Claude Infrastructure must acknowledge transfer in its own file. Open tasks are not marked complete."
 }

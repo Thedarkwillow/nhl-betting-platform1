@@ -83,8 +83,8 @@ test("named archive observations route individual authorized Standard and Goblin
  a.equal(watchlist[0].dest,"goblinWatchlist");
  a.match(watchlist[0].content,/research only/);
  a.match(watchlist[0].content,/Fixture b.*2.*Lower/);
- a.equal(watchlist[0].expiresAt,now+15*60000);
- a.equal(D.namedObservations(doc,inputs,now+15*60000,convert,{watchlist:true}).length,0);
+ a.equal(watchlist[0].expiresAt,Date.parse(newAt)+15*60000);
+ a.equal(D.namedObservations(doc,inputs,Date.parse(newAt)+15*60000,convert,{watchlist:true}).length,0);
 });
 
 test("six separate platform channels are opt-in and fail closed on duplicate IDs",()=>{

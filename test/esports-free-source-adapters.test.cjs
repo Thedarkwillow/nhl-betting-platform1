@@ -49,6 +49,22 @@ test("GRID permission alone still preserves zero-charge gate",async()=>{
  assert.equal(g.report.requests,0);assert.equal(g.report.authorizedNoCharge,false);
 });
 
+test("GRID walk defaults to the Riot titles the open tier serves",()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{gridHistoryPlan,gridTitlesFrom}=require("../scripts/esports-free-source-adapters.cjs");
+ assert.deepEqual(gridTitlesFrom({}).map(([t])=>t),["VALORANT","LOL"]);
+ assert.deepEqual(gridTitlesFrom({GRID_TITLES:"cs2, lol"}).map(([t])=>t),["CS2","LOL"]);
+ assert.equal(gridTitlesFrom({GRID_TITLES:"unknown"}).length,4);
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"grid-riot-")),dir=path.join(root,"research/esports-free-providers");fs.mkdirSync(dir,{recursive:true});
+ try{
+  const titles=gridTitlesFrom({}),first=gridHistoryPlan(root,now,titles);assert.equal(first.queryPlan.title,"VALORANT");
+  const save=(name,queryPlan)=>fs.writeFileSync(path.join(dir,name),JSON.stringify({kind:"restricted_esports_free_provider_observations_v1",grid:{queryPlan}}));
+  // An older CS2 plan from before the change is ignored rather than steering the walk.
+  save("44-1.json",{title:"CS2",titleId:"28",week:0});assert.equal(gridHistoryPlan(root,now,titles).queryPlan.title,"VALORANT");
+  save("45-1.json",first.queryPlan);const next=gridHistoryPlan(root,now,titles);assert.equal(next.queryPlan.title,"LOL");assert.equal(next.queryPlan.week,0);
+  save("46-1.json",next.queryPlan);const back=gridHistoryPlan(root,now,titles);assert.equal(back.queryPlan.title,"VALORANT");assert.equal(back.queryPlan.week,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
 test("GRID historical title rotation and completed-ID exclusion use private archives",()=>{
  const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{gridHistoryPlan}=require("../scripts/esports-free-source-adapters.cjs");
  const root=fs.mkdtempSync(path.join(os.tmpdir(),"grid-plan-")),dir=path.join(root,"research/esports-free-providers");fs.mkdirSync(dir,{recursive:true});

@@ -160,7 +160,10 @@ async function collectPanda(env,client=fetch){
 }
 // Official title IDs: https://grid.helpjuice.com/what-are-the-ids-that-we-can-use-for-the-test-loop-series
 const gridTitles=[["CS2","28"],["DOTA2","2"],["VALORANT","6"],["LOL","3"]];
-function gridHistoryPlan(root,now){
+// GRID's open tier serves only Riot titles (probe, Dec 11: CS2 0 and Dota 2 0 series in total), so the default walk covers
+// Valorant and LoL. GRID_TITLES (comma list) re-enables CS2/DOTA2 if paid access is ever approved.
+function gridTitlesFrom(env){const want=String(env?.GRID_TITLES||"VALORANT,LOL").split(",").map(x=>x.trim().toUpperCase());const t=gridTitles.filter(([k])=>want.includes(k));return t.length?t:gridTitles;}
+function gridHistoryPlan(root,now,titles=gridTitles){
  let last=null;const done=new Set(),attempted=new Set();
  if(root){
   const dir=path.join(root,"research/esports-free-providers");
@@ -168,13 +171,13 @@ function gridHistoryPlan(root,now){
    try{const file=path.join(dir,name);if(fs.lstatSync(file).isSymbolicLink()||fs.statSync(file).size>8_000_000)continue;
     const x=JSON.parse(fs.readFileSync(file,"utf8"));if(x.kind!=="restricted_esports_free_provider_observations_v1")continue;
     const g=x.grid||{},p=g.queryPlan;
-    if(p&&gridTitles.some(([t,i])=>t===p.title&&i===p.titleId)&&Number.isInteger(p.week)&&p.week>=0&&p.week<52)last=p;
+    if(p&&titles.some(([t,i])=>t===p.title&&i===p.titleId)&&Number.isInteger(p.week)&&p.week>=0&&p.week<52)last=p;
     for(const f of g.finals||[])if(f.providerReportedSeriesFinal===true&&text(f.fixture?.providerSeriesId))done.add(f.fixture.providerSeriesId);
     for(const s of g.attemptedSeriesIds||[])if(text(s))attempted.add(s);
    }catch{}
   }
  }
- const pos=last?gridTitles.findIndex(([t])=>t===last.title):-1,next=(pos+1)%gridTitles.length,week=last?(next===0?(last.week+1)%52:last.week):0,[title,titleId]=gridTitles[next],end=now-6*3600000-week*7*86400000;
+ const pos=last?titles.findIndex(([t])=>t===last.title):-1,next=(pos+1)%titles.length,week=last?(next===0?(last.week+1)%52:last.week):0,[title,titleId]=titles[next],end=now-6*3600000-week*7*86400000;
  return {queryPlan:{title,titleId,week,from:iso(end-7*86400000),to:iso(end)},done,attempted};
 }
 async function collectGrid(env,client=fetch,root=null){
@@ -184,7 +187,7 @@ async function collectGrid(env,client=fetch,root=null){
  const headers={"x-api-key":key,"Content-Type":"application/json",Accept:"application/json"};
  const query=async (url,query)=>{report.requests++;const q=await request(url,{method:"POST",headers,body:JSON.stringify({query})},client);if(q.data?.errors?.length||!q.data?.data)throw Error("graphql");return {data:q.data.data,digest:q.digest};};
  try{
-  const now=Date.now(),{queryPlan,done,attempted}=gridHistoryPlan(root,now),{titleId,from,to}=queryPlan;
+  const now=Date.now(),{queryPlan,done,attempted}=gridHistoryPlan(root,now,gridTitlesFrom(env)),{titleId,from,to}=queryPlan;
   data.queryPlan=queryPlan;data.attemptedSeriesIds=[];report.queryPlan=queryPlan;
   const q=await query("https://api-op.grid.gg/central-data/graphql",`query { allSeries(first:20,filter:{titleId:"${titleId}",startTimeScheduled:{gte:"${from}",lte:"${to}"}},orderBy:StartTimeScheduled){ totalCount pageInfo { hasNextPage } edges { node { id startTimeScheduled title { id nameShortened } teams { baseInfo { id name } } tournament { id name } } } } }`);
   if(!Array.isArray(q.data.allSeries?.edges)||q.data.allSeries.edges.length>20)throw Error("fixture list");
@@ -226,4 +229,4 @@ async function main(){
  console.log(JSON.stringify(report));
 }
 if(require.main===module)main().catch(()=>{console.error("Free provider research failed closed");process.exitCode=1;});
-module.exports={request,dotaIndex,dotaDetail,pandaFixture,gridSeries,gridState,collectPanda,collectGrid,gridHistoryPlan};
+module.exports={request,dotaIndex,dotaDetail,pandaFixture,gridSeries,gridState,collectPanda,collectGrid,gridHistoryPlan,gridTitlesFrom};

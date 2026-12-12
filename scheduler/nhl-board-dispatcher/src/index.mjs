@@ -113,7 +113,7 @@ export const CONTEXT_WORKFLOWS=Object.freeze({
  "morning-nfl-upcoming-context.yml":[4],
  "nhl-special-teams-collection.yml":[11,15],
  "public-nfl-native-history.yml":[14,17,20,23],
- "independent-traditional-history-validation.yml":[12,16,20,23],
+ "independent-traditional-history-validation.yml":[2,12,16,20,23],
  "morning-paper-calibration.yml":[1],
  "paper-grade-performance.yml":[2,12,17],
  "model-challenger-evaluation.yml":[2],

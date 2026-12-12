@@ -38,10 +38,25 @@ function playerRow(row){
  const acs=both.map(int).filter(x=>x!==null).pop()??null;
  return {playerId:id?Number(id):null,name,agent,kills:kda[0]??null,deaths:kda[1]??null,assists:kda[2]??null,acs};
 }
+// VLR.gg's data-utc-ts attribute is US Eastern wall time, not UTC: the same element renders it 3 hours earlier as PST
+// (25 of 25 match pages, 2026-12-11). Convert with the America/New_York offset in force at that time (EST or EDT).
+const ET=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+function easternToUtc(wall){
+ const asUtc=Date.parse(wall.replace(" ","T")+"Z");if(!Number.isFinite(asUtc))return null;
+ const off=t=>{const p=Object.fromEntries(ET.formatToParts(new Date(t)).map(x=>[x.type,x.value]));return Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute,+p.second)-t;};
+ let t=asUtc-off(asUtc);t=asUtc-off(t);return new Date(t).toISOString().replace(".000Z","Z");
+}
+// Archived documents written before the clock fix carry the Eastern wall time with a "Z"; documents from the fixed
+// parser record matchClock:"utc_from_eastern". Readers normalize the older ones.
+function normalizeClock(d){
+ if(!d?.match||String(d.matchClock??"").startsWith("utc_from_eastern")||typeof d.match.datetime!=="string")return d;
+ const m=/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})Z$/.exec(d.match.datetime);if(!m)return d;
+ return {...d,matchClock:"utc_from_eastern_normalized",match:{...d.match,datetime:easternToUtc(m[1]+" "+m[2])}};
+}
 // Per-map games and player rows from one match page. Placeholder or incomplete maps are excluded and counted.
 function parseMatch(html,matchId){
  const utc=attr(/<div\b[^>]*data-utc-ts="[^"]+"[^>]*>/.exec(html)?.[0]??"","data-utc-ts");
- const datetime=utc&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(utc)?utc.replace(" ","T")+"Z":null;
+ const datetime=utc&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(utc)?easternToUtc(utc):null;
  const header=/class="[^"]*match-header-vs"[\s\S]*?(?=class="[^"]*match-header-note|class="[^"]*vm-stats)/.exec(html)?.[0]??"";
  const teamIds=[...header.matchAll(/href="\/team\/(\d+)\//g)].map(m=>Number(m[1])).filter((x,i,a)=>a.indexOf(x)===i);
  const eventId=Number(/class="[^"]*match-header-event[^"]*"[^>]*href="\/event\/(\d+)\//.exec(html)?.[1]??/href="\/event\/(\d+)\/[^"]*"[^>]*class="[^"]*match-header-event/.exec(html)?.[1]??NaN);
@@ -82,7 +97,7 @@ async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)
    try{const x=parseMatch(p.html,id);for(const k in x.excluded)report.excluded[k]+=x.excluded[k];
     if(!x.games.length){report.noStatistics++;continue;}if(!x.match.team1Id||!x.match.team2Id){report.noTeamIds++;continue;}
     report.games+=x.games.length;report.playerGames+=x.players.length;if(x.match.final)report.finalMarked++;if(dry)continue;
-    const doc={kind:"vlr_valorant_match_games_v1",source:ORIGIN,sourceUrl:ORIGIN+p.path,observedAt:p.observedAt,responseSha256:p.digest,...x};
+    const doc={kind:"vlr_valorant_match_games_v1",source:ORIGIN,sourceUrl:ORIGIN+p.path,observedAt:p.observedAt,responseSha256:p.digest,matchClock:"utc_from_eastern",...x};
     const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/matches/"+p.observedAt.slice(0,10)+"/"+id+"-"+sha(bytes).slice(0,16)+".json";
     // Index before the done marker: an interrupted run can at worst index a match twice (readers dedupe by match id),
     // never mark a match done without indexing it.
@@ -104,7 +119,7 @@ async function pool(items,n,fn){const out=new Array(items.length);let i=0;await 
 async function readAll(a){
  const n=(await nextIndex(a,BASE+"/index/"))-1,seen=new Set();
  const docs=await pool(Array.from({length:n},(_,i)=>i+1),12,async k=>{const ix=await a.read(BASE+"/index/"+k+".json",{missingOk:true});if(!ix)return null;const e=JSON.parse(ix.toString());
-  const b=await a.read(e.key,{missingOk:true});return b?JSON.parse(b.toString()):null;});
+  const b=await a.read(e.key,{missingOk:true});return b?normalizeClock(JSON.parse(b.toString())):null;});
  return docs.filter(d=>d&&!seen.has(d.match?.matchId)&&seen.add(d.match?.matchId));
 }
 if(require.main===module)(async()=>{
@@ -113,4 +128,4 @@ if(require.main===module)(async()=>{
  const r=await collect(archiveFrom(process.env),{dry,pages,maxRequests:Number(process.env.VLR_MAX_REQUESTS||60),budgetMs:Number(process.env.VLR_TIME_BUDGET_MIN||38)*60000});
  console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_budget")process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"vlr_collection_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={resultIds,parseMatch,playerRow,collect,readAll,nextIndex,BASE};
+module.exports={easternToUtc,normalizeClock,resultIds,parseMatch,playerRow,collect,readAll,nextIndex,BASE};

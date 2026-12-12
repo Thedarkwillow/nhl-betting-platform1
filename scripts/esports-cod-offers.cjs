@@ -43,7 +43,10 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
   tiers:offers.reduce((m,o)=>(m[o.tier??"unknown"]=(m[o.tier??"unknown"]??0)+1,m),{})};
  const get=http({client,pause,report,maxRequests});
  const listHtml=await get("/matches","text/html");if(!listHtml){report.status="breakingpoint_list_unavailable";return report;}
- const list=BP.matchList(BP.nextData(listHtml));report.breakingpoint={upcomingListed:list.upcoming.length};
+ const nd=BP.nextData(listHtml),list=BP.matchList(nd);report.breakingpoint={upcomingListed:list.upcoming.length,completedListed:list.completed.length,
+  // Procedure names and list sizes on the page (no names), to see whether a live or delayed bucket exists.
+  queries:(nd?.props?.pageProps?.trpcState?.json?.queries??[]).map(q=>{const k=JSON.stringify(q.queryKey).match(/[a-zA-Z.]+(?=")/g)?.filter(x=>/^[a-z]+\.[a-zA-Z.]+$/.test(x)).join("/")??"?";const d=q.state?.data,v=d&&!Array.isArray(d)&&Array.isArray(d.data)?d.data:d;return k+":"+(Array.isArray(v)?v.length:typeof v);}).slice(0,15),
+  upcomingStatuses:list.upcoming.reduce((m,x)=>(m[String(x.status).slice(0,16)]=(m[String(x.status).slice(0,16)]??0)+1,m),{})};
  // Partner games -> candidate BreakingPoint matches; fetch each candidate page once.
  const games=new Map();for(const o of offers)(games.get(o.providerGameId)??games.set(o.providerGameId,[]).get(o.providerGameId)).push(o);
  const pages=new Map(),cands=new Map();

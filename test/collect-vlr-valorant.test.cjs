@@ -13,7 +13,7 @@ test("results page lists completed match ids once, in order",()=>{
 });
 test("match pages yield per-map rows for played maps only, skipping the all-maps block and placeholders",()=>{
  const x=V.parseMatch(page(game("all",2,1)+game("9001",13,11)+game("9002",9,13)+game("9003",13,0,0,true)),797972);
- assert.equal(x.match.datetime,"2026-12-09T18:00:00Z");assert.equal(x.match.team1Id,7);assert.equal(x.match.team2Id,8);assert.equal(x.match.eventId,55);
+ assert.equal(x.match.datetime,"2026-12-09T23:00:00Z");assert.equal(x.match.team1Id,7);assert.equal(x.match.team2Id,8);assert.equal(x.match.eventId,55);
  assert.equal(x.games.length,2);assert.deepEqual(x.games.map(g=>[g.gameNum,g.team1Score+g.team2Score,g.vlrGameId]),[[1,24,9001],[2,22,9002]]);
  assert.equal(x.players.length,20);assert.equal(x.excluded.allMaps,1);assert.equal(x.excluded.incompleteRows,1);
  const p=x.players.find(r=>r.playerId===100&&r.gameNum===1);assert.deepEqual([p.kills,p.deaths,p.assists,p.acs,p.agent,p.teamId],[15,10,3,200,"Jett",7]);
@@ -54,4 +54,12 @@ test("collection stops cleanly at the time budget",async()=>{
  const a={read:async()=>null,putIfAbsent:async()=>{}};
  const r=await V.collect(a,{client,pause:async()=>{t+=60000;},now:()=>new Date(t),pages:[1,2,3],budgetMs:90000,dry:true});
  assert.equal(r.stopped,"time_budget");assert.ok(r.requests<=3);
+});
+test("VLR.gg data-utc-ts is Eastern wall time: EST and EDT convert to UTC; old archive documents are normalized once",()=>{
+ const V=require("../scripts/collect-vlr-valorant.cjs");
+ assert.equal(V.easternToUtc("2026-12-11 19:40:00"),"2026-12-12T00:40:00Z");
+ assert.equal(V.easternToUtc("2026-07-01 12:00:00"),"2026-07-01T16:00:00Z");
+ const old={kind:"vlr_valorant_match_games_v1",match:{matchId:1,datetime:"2026-12-11T19:40:00Z"}};
+ const n=V.normalizeClock(old);assert.equal(n.match.datetime,"2026-12-12T00:40:00Z");assert.equal(V.normalizeClock(n).match.datetime,"2026-12-12T00:40:00Z");
+ const fresh={matchClock:"utc_from_eastern",match:{matchId:2,datetime:"2026-12-12T00:40:00Z"}};assert.equal(V.normalizeClock(fresh),fresh);
 });

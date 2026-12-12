@@ -112,7 +112,7 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  c.forecast=rows.length;report.forecasts=c;
  if(dry||!rows.length){report.status=dry?"dry_run":"nothing_to_freeze";report.written=0;return report;}
  const doc={kind:"restricted_esports_pregame_forecast_v1",sport:SPORT,platform:"PrizePicks",source:"partner-api.prizepicks.com",captureKey,captureSha256:sha(raw),forecastAt:new Date(t).toISOString(),
-  modelRevision:revision(),identitySource:"VLR.gg upcoming match teams with current team-page rosters, else archived VLR.gg rosters (exact name, one match, consistent sides)",history:report.history,rows};
+  modelRevision:revision(),vlrClock:"utc_from_eastern",identitySource:"VLR.gg upcoming match teams with current team-page rosters, else archived VLR.gg rosters (exact name, one match, consistent sides)",history:report.history,rows};
  const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/"+cap.capturedAt.slice(0,10)+"/VALORANT-"+sha(bytes).slice(0,24)+".json";
  await immutable(a,key,bytes);const readbackAt=Date.now();
  report.prospective=rows.filter(r=>dt(r.startAt)-readbackAt>=MIN_LEAD).length;report.retrospective=rows.length-report.prospective;
@@ -133,6 +133,11 @@ async function grade(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),
   for(const row of doc.rows){out.rows++;
    if(seen.has(row.offerKey)){results.push({offerKey:row.offerKey,status:"duplicate_excluded"});continue;}seen.add(row.offerKey);
    const prospective=dt(row.startAt)-dt(ix.at)>=MIN_LEAD;prospective?out.prospective++:out.retrospective++;
+   // Forecasts frozen before the VLR.gg clock fix bound with Eastern wall time read as UTC. Re-check the binding window
+   // with the corrected start; a row outside 90 minutes is excluded from scoring (its frozen document is unchanged).
+   const vlrStart=doc.vlrClock==="utc_from_eastern"?dt(row.bp?.matchStartAt):dt(VLR.normalizeClock({match:{datetime:row.bp?.matchStartAt}}).match.datetime);
+   if(!(Math.abs(vlrStart-dt(row.startAt))<=90*60000)){out.bindingClockExcluded=(out.bindingClockExcluded??0)+1;
+    const r0=done?.get(row.offerKey);results.push(r0??{offerKey:row.offerKey,status:"excluded",reason:"binding_outside_window_after_clock_fix",resolvedAt:out.at});continue;}
    let res=done?.get(row.offerKey);
    if(!res){if(dt(row.startAt)>T)res={offerKey:row.offerKey,status:"pending",reason:"not_started"};
     else{const g=out.stopped?null:await match(row.bp.matchId);const s=g&&!g.match.completed?{status:"pending",reason:T>dt(row.startAt)+2*DAY?"not_final_after_48h":"not_final"}:C.settle(row,g,{now:T});
@@ -140,7 +145,7 @@ async function grade(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),
    results.push(res);
    if(res.status==="graded"){out.graded[res.outcome]++;scored.push({group:(prospective?"prospective":"retrospective")+":"+(row.tier??"unknown"),result:res,forecast:row.forecast});}
    else if(res.status==="void")out.void[res.reason]=(out.void[res.reason]??0)+1;else if(res.status==="pending")out.pending[res.reason]=(out.pending[res.reason]??0)+1;}
-  if(!done&&results.every(r=>["graded","void","duplicate_excluded"].includes(r.status))){await immutable(a,gkey,Buffer.from(JSON.stringify({kind:"restricted_esports_grade_v1",sport:SPORT,forecastKey:ix.key,gradedAt:out.at,results})+"\n"));out.written++;}
+  if(!done&&results.every(r=>["graded","void","duplicate_excluded","excluded"].includes(r.status))){await immutable(a,gkey,Buffer.from(JSON.stringify({kind:"restricted_esports_grade_v1",sport:SPORT,forecastKey:ix.key,gradedAt:out.at,results})+"\n"));out.written++;}
  }
  out.scores=C.score(scored);return out;
 }

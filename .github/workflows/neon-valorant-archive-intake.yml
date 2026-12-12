@@ -1,0 +1,75 @@
+name: Restricted Valorant Neon archive intake
+on:
+  pull_request:
+    paths: ['scripts/neon-valorant-archive-intake.cjs','test/neon-valorant-archive-intake.test.cjs','apps/esports-neon/ingest_valorant_archive.py','apps/esports-neon/sql/003_restricted_esports_archive.sql','.github/workflows/neon-valorant-archive-intake.yml','apps/esports-neon/checks/valorant_archive_schema.py']
+  workflow_dispatch:
+    inputs:
+      start_index: {description: 'First restricted archive index', required: true, default: '1', type: string}
+      limit: {description: 'Bounded batch (1–100)', required: true, default: '100', type: string}
+      apply: {description: 'Apply to explicitly configured staging only', required: true, default: false, type: boolean}
+permissions:
+  contents: read
+concurrency:
+  group: neon-valorant-archive-intake
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ci_esports
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres -d ci_esports" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/neon-valorant-archive-intake.test.cjs
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install 'psycopg[binary]==3.2.13'
+      - run: python apps/esports-neon/checks/valorant_archive_schema.py
+  intake:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Read bounded existing archives (counts only)
+        env:
+          START_INDEX: ${{ inputs.start_index }}
+          BATCH_LIMIT: ${{ inputs.limit }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -eu
+          node scripts/neon-valorant-archive-intake.cjs "$START_INDEX" "$BATCH_LIMIT" "$RUNNER_TEMP/restricted-valorant-batch.json"
+      - uses: actions/setup-python@v5
+        if: inputs.apply && vars.ESPORTS_NEON_STAGING_WRITE_ENABLED == '1'
+        with: {python-version: '3.12'}
+      - name: Insert restricted batch to pinned staging target
+        if: inputs.apply && vars.ESPORTS_NEON_STAGING_WRITE_ENABLED == '1'
+        env:
+          ESPORTS_NEON_STAGING_WRITE_ENABLED: ${{ vars.ESPORTS_NEON_STAGING_WRITE_ENABLED }}
+          ESPORTS_NEON_STAGING_HOST: ${{ vars.ESPORTS_NEON_STAGING_HOST }}
+          ESPORTS_NEON_STAGING_WRITER_DATABASE_URL: ${{ secrets.ESPORTS_NEON_STAGING_WRITER_DATABASE_URL }}
+        run: |
+          pip install 'psycopg[binary]==3.2.13'
+          python apps/esports-neon/ingest_valorant_archive.py "$RUNNER_TEMP/restricted-valorant-batch.json"
+      - name: Fail closed if apply was requested but disabled
+        if: inputs.apply && vars.ESPORTS_NEON_STAGING_WRITE_ENABLED != '1'
+        run: exit 1
+      - name: Remove restricted temporary file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/restricted-valorant-batch.json"

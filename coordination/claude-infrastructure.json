@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-12T22:30:00Z",
+  "updatedAt": "2026-12-12T23:35:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -82,7 +82,7 @@
         1091,
         1093
       ],
-      "next": "Blocked on owner: staging branch br-royal-band-beb3c6j5 read back 2026-12-12 22:2xZ: all six pn_* roles still have no password; valorant_match_documents=0, props.offers=0, qualification_slices=90. Apply dispatches fail closed by design (ESPORTS_NEON_STAGING_WRITE_ENABLED != 1)."
+      "next": "Writer passwords set 2026-12-12 ~23:00Z (owner-approved one-time, staging branch only); check run 49038171006 passed for both writers (insert/select only, 0 mutate). Valorant staging ingest applied archive indexes 101-726: 626 inserted, 0 rejected, read back 626 documents. Indexes 1-100 still not_final. Next: re-run batch 1-100 when finals land; props writer ingestion still to wire."
     }
   ],
   "handoffs": [

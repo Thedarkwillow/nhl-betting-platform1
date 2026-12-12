@@ -34,7 +34,7 @@ function weightsAt(root,t0){
 async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const t0=process.env.V5_RESCORE_AT?dt(process.env.V5_RESCORE_AT):now();if(!Number.isFinite(t0))throw Error("rescore_clock_invalid");
  const S=require("./challenger-pregame-snapshot.cjs");
- if(S.protectedWindow(t0))return {status:"protected_window_skip"};
+ if(S.protectedWindow(t0)&&!require("./context-holds.cjs").windowException(t0,process.env.CONTEXT_WINDOW_EXCEPTION,"followup"))return {status:"protected_window_skip"};
  const {date,hour}=dayClock(t0),at=new Date(t0).toISOString();
  const picked=select(await S.readSnapshots(a,date),t0);if(!picked.length)return {status:"no_rows_in_horizon",date};
  const {hold,used}=decisionsFrom(await require("./context-holds.cjs").readHolds(a,date).catch(()=>[]),t0);

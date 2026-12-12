@@ -49,3 +49,15 @@ test("qualification labels v5_pregame as development: reported, never qualified"
  const out=evaluate([{readbackAt:"2026-11-01T15:00:00Z",revisions:{v5_pregame:"0123456789abcdef"},rows}],grades);
  assert.equal(out.length,1);assert.equal(out[0].model,"v5_pregame");assert.equal(out[0].frozen,false);assert.equal(out[0].qualified,false);assert.equal(out[0].rows,360);
 });
+test("V5 rescore: protected window blocks unless the owner-approved Sunday exception is set",async()=>{
+ const {run}=require("../scripts/v5-pregame-rescore.cjs"),prev=process.env.CONTEXT_WINDOW_EXCEPTION;
+ const empty={read:async()=>null,list:async()=>[]};
+ try{
+  delete process.env.CONTEXT_WINDOW_EXCEPTION;
+  require("node:assert/strict").equal((await run(empty,{now:()=>Date.parse("2026-12-13T09:20:00-08:00")})).status,"protected_window_skip");
+  process.env.CONTEXT_WINDOW_EXCEPTION="nfl_sunday_0915";
+  require("node:assert/strict").equal((await run(empty,{now:()=>Date.parse("2026-12-12T09:20:00-08:00")})).status,"protected_window_skip");
+  const r=await run(empty,{now:()=>Date.parse("2026-12-13T09:20:00-08:00")}).catch(e=>({status:"threw:"+e.message}));
+  require("node:assert/strict").notEqual(r.status,"protected_window_skip");
+ }finally{if(prev===undefined)delete process.env.CONTEXT_WINDOW_EXCEPTION;else process.env.CONTEXT_WINDOW_EXCEPTION=prev;}
+});

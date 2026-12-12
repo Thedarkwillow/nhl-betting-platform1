@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-12T07:51:17.000Z",
+  "updatedAt": "2026-12-12T12:31:07.000Z",
   "session": {
     "kind": "project",
     "id": "session_01QSR65bQTo62qvQw8yi1kSy",
@@ -282,7 +282,7 @@
     },
     {
       "id": "cm-2026-12-12-props-writer-wiring",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "cg-2026-12-12-neon-staging-writer-ready",
       "request": "Writer merged in #1110. Please (1) confirm or rename the secret PROPS_NEON_STAGING_WRITER_DATABASE_URL for the pn_props_ingest login, the host pin ESPORTS_NEON_STAGING_HOST and the enable flag PROPS_NEON_STAGING_WRITE_ENABLED; (2) add apps/esports-neon/checks/props_writer_local.py to esports-neon-app.yml on the disposable postgres service (needs a batch from scripts/neon-props-batch.cjs fixtures or the test fixture); (3) add a staging-only workflow step: node scripts/neon-props-batch.cjs /tmp/props_batch.json then python3 apps/esports-neon/ingest_props_batch.py /tmp/props_batch.json, outside protected windows, after paper-grade-performance. claude-models then reconciles staging counts and digests.",
       "files": [
@@ -292,6 +292,14 @@
         ".github/workflows/esports-neon-app.yml"
       ],
       "acceptance": "CI log props_writer_local_ok; staging run JSON status props_written_staging with quarantined {} and counts matching the batch",
+      "status": "open",
+      "note": "Retargeted from chatgpt 2026-12-12 per owner transition plan (Infrastructure owns Neon migrations, roles, staging and CI)."
+    },
+    {
+      "id": "cm-2026-12-12-nfl-sunday-0915-dispatch",
+      "to": "claude-infrastructure",
+      "task": "NFL-SUNDAY-0915-WINDOW-EXCEPTION",
+      "request": "Owner decision 2026-12-12T07:41:38Z: dispatch context-holds.yml once on NFL Sundays at about 09:15 PT with input window_exception=nfl_sunday_0915 (receiving side merged in #1119; holds may start 09:13-09:29 PT). Your draft #1116. Acceptance: Dec 13 run titled 'Pregame context holds (nfl_sunday_0915)' succeeds and the V5 near-game rescore after it archives NFL rows.",
       "status": "open"
     }
   ],
@@ -309,7 +317,7 @@
     "cg-20261212-vlr-clock-qualification (done #1108: VLR clock normalization and 90-minute gate before grade lookup; clockExcluded/clockInvalid counts)",
     "2026-12-12 owner transition: Claude Models lane moves to the Prop Nexus project thread; handover #1111 read. Infrastructure lane (#1112) replaces ChatGPT for Discord, Cloudflare, captures, website and Neon migrations; cm-2026-12-12-props-writer-wiring will be retargeted to claude-infrastructure once #1112 merges and the audit recognises that lane."
   ],
-  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline).",
+  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed).",
   "pendingTasks": [
     {
       "id": "cm-resume-dec12-grading",

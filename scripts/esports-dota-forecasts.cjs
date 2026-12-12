@@ -67,7 +67,18 @@ async function grade(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),
    try{for(const team of [row.teamId]){if(!teamCache.has(team))teamCache.set(team,await get(OD+"/teams/"+team+"/matches")??[]);
      for(const m of teamCache.get(team))if(m.opposing_team_id===row.opponentTeamId&&m.start_time*1000>=dt(row.startAt)-30*60000&&m.start_time*1000<=dt(row.startAt)+12*3600000){
       if(!matchCache.has(m.match_id)){const d=await get(OD+"/matches/"+m.match_id);let doc2=null;try{doc2=d&&matchDoc(d,out.at);}catch{}matchCache.set(m.match_id,doc2);}
-      if(matchCache.get(m.match_id))ms.push(matchCache.get(m.match_id));}}}
+      if(matchCache.get(m.match_id))ms.push(matchCache.get(m.match_id));}}
+    // Fallback when the team's match list shows nothing: the bound player's own recent matches (OpenDota player history),
+    // kept only when the full match document names both bound teams. Same verified match documents, another index.
+    if(!ms.length&&dt(out.at)>dt(row.startAt)+2*3600000&&Number.isSafeInteger(row.accountId)){
+     const days=Math.min(30,Math.ceil((dt(out.at)-dt(row.startAt))/86400000)+1),pk="p"+row.accountId+"|"+days;
+     if(!teamCache.has(pk))teamCache.set(pk,await get(OD+"/players/"+row.accountId+"/matches?date="+days+"&limit=40")??[]);
+     const diag=out.noSeriesDiagnostics??={rows:0,playerMatchesNear:0,withBothTeams:0,withOtherTeamIds:0,teamListNear:0};diag.rows++;
+     diag.teamListNear+=(teamCache.get(row.teamId)??[]).filter(m=>Math.abs(m.start_time*1000-dt(row.startAt))<=24*3600000).length;
+     for(const m of teamCache.get(pk)){if(!(m.start_time*1000>=dt(row.startAt)-30*60000&&m.start_time*1000<=dt(row.startAt)+12*3600000))continue;diag.playerMatchesNear++;
+      if(!matchCache.has(m.match_id)){const d=await get(OD+"/matches/"+m.match_id);let doc2=null;try{doc2=d&&matchDoc(d,out.at);}catch{}matchCache.set(m.match_id,doc2);}
+      const d2=matchCache.get(m.match_id);if(!d2)continue;const ts=new Set([d2.radiantTeamId,d2.direTeamId]);
+      if(ts.has(row.teamId)&&ts.has(row.opponentTeamId)){diag.withBothTeams++;if(!ms.some(x=>x.matchId===d2.matchId))ms.push(d2);}else diag.withOtherTeamIds++;}}}
    catch(e){if(["rate_limited","request_budget"].includes(e.message)){out.stopped=e.message;break;}}
    const s=settle(row,ms,{now:dt(out.at)});results.push({offerId:row.offerId,line:row.line,market:row.market,maps:row.maps,tier:row.tier??null,variant:row.variant??null,pHigher:row.pHigher,pLower:row.pLower,...s,source:"opendota",resolvedAt:out.at});
    // Scored per tier: Underdog alternates (priced multipliers) are never pooled with Standard; rows frozen before tiers

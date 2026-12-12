@@ -21,3 +21,18 @@ test("ambiguity, missing participation, missing maps and incomplete stats are ne
  a.equal(settle(row,[M(1,50,"2026-12-09T15:05:00Z",[P(11,7)],7),M(2,50,"2026-12-09T15:55:00Z",[P(11,4)],8)],{now}).reason,"mixed_league");
  a.equal(settle(row,[],{now:Date.parse("2026-12-11T00:00:00Z")}).reason,"no_series_found_after_24h");
 });
+test("grade falls back to the bound player's own match list when the team list shows nothing",async()=>{
+ const {grade}=require("../scripts/esports-dota-forecasts.cjs");
+ const s=new Map(),arc={read:async(k,{missingOk}={})=>s.has(k)?s.get(k):(missingOk?null:(()=>{throw Error("missing");})()),putIfAbsent:async(k,b)=>{if(s.has(k))return false;s.set(k,Buffer.from(b));return true;}};
+ const key="morning/esports-forecast-v1/2026-12-09/DOTA2-x.json";
+ s.set(key,Buffer.from(JSON.stringify({rows:[{...row,pHigher:0.6,pLower:0.4}]})));
+ s.set("morning/esports-forecast-v1/index/1.json",Buffer.from(JSON.stringify({key,at:"2026-12-09T10:00:00Z"})));
+ const pl=(acc,slot,k)=>({account_id:acc,player_slot:slot,isRadiant:slot<128,hero_id:1,kills:k,deaths:1,assists:2,last_hits:100,denies:1,gold_per_min:400,xp_per_min:500});
+ const od=(id,iso,k)=>({match_id:id,start_time:Date.parse(iso)/1000,duration:2000,radiant_win:true,radiant_team_id:1,dire_team_id:2,series_id:50,leagueid:7,
+  players:[pl(11,0,k),pl(12,1,1),pl(13,2,1),pl(14,3,1),pl(15,4,1),pl(21,128,1),pl(22,129,1),pl(23,130,1),pl(24,131,1),pl(25,132,1)]});
+ const client=async url=>{const body=url.includes("/teams/")?[]:url.includes("/players/11/matches")?[{match_id:1,start_time:Date.parse("2026-12-09T15:05:00Z")/1000},{match_id:2,start_time:Date.parse("2026-12-09T15:55:00Z")/1000}]
+  :url.endsWith("/matches/1")?od(1,"2026-12-09T15:05:00Z",7):url.endsWith("/matches/2")?od(2,"2026-12-09T15:55:00Z",4):null;
+  return {status:body?200:404,text:async()=>JSON.stringify(body)};};
+ const out=await grade(arc,{client,pause:async()=>{},now:()=>new Date("2026-12-10T12:00:00Z")});
+ a.equal(out.graded.higher,1);a.equal(out.written,1);a.equal(out.noSeriesDiagnostics.withBothTeams,2);
+});

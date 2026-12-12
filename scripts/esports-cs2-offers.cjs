@@ -77,6 +77,13 @@ async function freeze(a,captureKey,{now=()=>new Date(),dry=false,history}={}){
   for(const o of os){const p=b.hit.get(C.norm(o.player));if(!p){status.offerPlayerNotMatched=(status.offerPlayerNotMatched??0)+1;continue;}
    const opp=b.teams.find(x=>x!==p.teamId);bindings.push({o,bp:{source:"kaggle:"+K.DATASET,rule:"recent_team_rosters_exact_name",datasetVersion:h.manifest.datasetVersion,playerId:p.playerId,teamId:p.teamId,opponentId:opp}});}}
  report.binding={games:games.size,...status,boundOffers:bindings.length};
+ // Identity diagnostics (counts only, no names): partner names found among all dataset names regardless of activity
+ // window, and the character shape of both name sets, to tell a naming-convention gap from a coverage gap.
+ {const all=new Set([...nm.values()].map(C.norm)),pn=[...new Set(live.map(o=>C.norm(o.player)).filter(Boolean))];
+  const shape=list=>{const v=[...list];return {n:v.length,withSpace:v.filter(x=>/\s/.test(x)).length,withDigit:v.filter(x=>/\d/.test(x)).length,withHyphen:v.filter(x=>/-/.test(x)).length,
+   nonAscii:v.filter(x=>/[^\x00-\x7f]/.test(x)).length,meanLength:v.length?Math.round(v.reduce((s,x)=>s+x.length,0)/v.length*10)/10:null};};
+  report.identityDiagnostics={partnerNames:pn.length,foundAnyTime:pn.filter(x=>all.has(x)).length,foundRecent:pn.filter(x=>idx.has(x)).length,
+   datasetNameShape:shape(new Set(nm.values())),partnerNameShape:shape(new Set(live.map(o=>o.player).filter(Boolean)))};}
  const {docs,skipped}=toDocs(recs),matches=C.historyMatches(docs,[],t,SPORT),fit=C.fitState(matches,SPORT);
  report.history={...report.history,matches:fit.historyMatches,skipped,alpha:fit.alpha};
  const rows=[],c={alreadyFrozen:0,insufficientHistory:0,forecast:0};

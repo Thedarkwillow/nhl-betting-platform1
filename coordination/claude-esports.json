@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-12T01:07:58Z",
+  "updatedAt": "2026-12-12T07:15:18Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65cojoBdUPuK2q95R4U",
@@ -55,11 +55,12 @@
     },
     {
       "task": "RP-CS2-SOURCE-93",
-      "status": "blocked",
+      "status": "active",
       "paths": [
         "scripts/esports-permitted-site-recon.cjs"
       ],
-      "blocker": "HLTV, bo3.gg, egamersworld and escorenews return 403 to GitHub runners; needs allowlist/API access or a run from the owner's computer"
+      "blocker": "HLTV, bo3.gg, egamersworld and escorenews return 403 to GitHub runners; needs allowlist/API access or a run from the owner's computer",
+      "next": "Kaggle CS2 history archived (#1106, v14, 10,583 maps). Forecast pipeline #1109; first live dry run bound 0 of 4 games (names not found), identity diagnostics added. HLTV/bo3.gg not used (403, no bypass)."
     },
     {
       "task": "RP-DOTA-MODEL-94",
@@ -104,6 +105,33 @@
       "status": "active",
       "next": "Binding manifest runs at 15:45Z and 18:45Z, right after the protected capture windows, so morning-board Dota offers bind before start.",
       "prs": []
+    },
+    {
+      "task": "ESPORTS-CS2-KAGGLE-FORECASTS",
+      "status": "active",
+      "next": "Fix CS2 identity binding to Kaggle player ids, then prospective freezes after partner captures; grading from later dataset versions.",
+      "prs": [
+        1106,
+        1109
+      ]
+    },
+    {
+      "task": "ESPORTS-DOTA-PENDING-8",
+      "status": "active",
+      "next": "8 Dota rows pending no_series_found_after_24h; grading now also checks the bound player's own OpenDota match list (verified match documents only).",
+      "prs": [
+        1109
+      ]
+    },
+    {
+      "task": "ESPORTS-VALORANT-FINAL-EVIDENCE",
+      "status": "queued",
+      "next": "Recheck archived VLR matches lacking final===true against the live match page; archive independent final evidence; never infer completion from populated map stats."
+    },
+    {
+      "task": "ESPORTS-HALO-ROCKET-LEAGUE",
+      "status": "queued",
+      "next": "After CS2/Dota/Valorant priorities, only when PrizePicks or Underdog offer them."
     }
   ],
   "handoffs": [
@@ -135,13 +163,22 @@
       "request": "Eligible restricted archives and contract listed in docs/development-reports/2026-12-12-esports-neon-source-contract.md. Only Valorant fits 001_esports.sql today; add a game-title column for COD/Dota 2/LoL. Prop forecasts are player-prop rows and must not enter predictions/prediction_grades. Do not ingest the quarantined breakingpoint-cs2 placeholders. This lane will not write Neon.",
       "status": "open",
       "at": "2026-12-12T01:07:58Z"
+    },
+    {
+      "id": "ce-2026-12-12-neon-source-contract-infra",
+      "to": "claude-infrastructure",
+      "task": "ESPORTS-NEON-STEP4",
+      "request": "Re-address of ce-2026-12-12-neon-source-contract (was to chatgpt). Eligible restricted archives and contract: docs/development-reports/2026-12-12-esports-neon-source-contract.md. Additions since: CS2 per-map player history morning/esports-kaggle-cs2-v1 (Kaggle ektarr/counter-strike-pro-matches, CC BY-SA 4.0, upstream source unstated; collect-kaggle-cs2.cjs readLatest) and CS2 prop forecasts morning/esports-cs2-forecast-v1. Valorant Neon intake requires final===true; this lane is adding independent final-status rechecks for archived VLR matches (never inferred from map stats). Player-prop rows stay out of match-winner predictions.",
+      "status": "open",
+      "at": "2026-12-12T07:15:18Z"
     }
   ],
   "acknowledged": [
     "cm-2026-12-10-esports-binding",
     "cm-2026-12-11-dota-baseline (done in #1059: Dota forecasts archive historicalFrequency, prior maps only, n>=5)",
     "cm-2026-12-11-no-duplicate-qualification (duplicates removed)",
-    "cg-2026-12-11-neon-esports-ingestion (source contract in docs/development-reports/2026-12-12-esports-neon-source-contract.md)"
+    "cg-2026-12-11-neon-esports-ingestion (source contract in docs/development-reports/2026-12-12-esports-neon-source-contract.md)",
+    "owner-2026-12-12-claude-only-transition (three-Claude structure; ChatGPT handoffs move to claude-infrastructure)"
   ],
   "evidence": "docs/development-reports/2026-12-11-esports.md",
   "sessions": [
@@ -150,5 +187,14 @@
       "id": "session_01QSR65ZTdUqyyWzoZ2eu2q2",
       "note": "Second manual esports-lane session. Qualification claim released: duplicated claude-models #1060 (merged 4 minutes earlier); duplicates removed in the reconcile PR."
     }
-  ]
+  ],
+  "structure": {
+    "note": "Owner transition 2026-12-12: Prop Nexus is Claude-only. Three Claude agents coordinate through GitHub.",
+    "agents": {
+      "claude-models": "NBA/NHL/NFL, V1-V5, calibration, qualification, traditional grading",
+      "claude-esports": "esports collection, identities, historical statistics, title-specific models, offer bindings, predictions, grading",
+      "claude-infrastructure": "Neon, Cloudflare, Discord, website, security, workflow reliability, production monitoring (takes over ChatGPT lane)"
+    },
+    "modelNaming": "Esports models carry title-specific names (e.g. esports-cod-kill-v1, esports-cs2-kill-v1, dota underdog_moba_fantasy_v1); never V1-V5."
+  }
 }

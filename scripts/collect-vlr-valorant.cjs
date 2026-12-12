@@ -116,16 +116,56 @@ async function nextIndex(a,prefix){
  while(hi-lo>1){const mid=(lo+hi)>>1;if(await has(mid))lo=mid;else hi=mid;}return hi;
 }
 async function pool(items,n,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const j=i++;out[j]=await fn(items[j]);}}));return out;}
+// Final-status recheck for archived matches whose document is not marked final. The live match page is fetched again
+// and only its own header ("final") counts as evidence; populated map rows never do. A newly final page is archived as a
+// new immutable document (with supersedesKey) and appended to the index; the earlier document is left untouched. Each
+// match is rechecked at most once per UTC day (recheck/<id>-<date>.json). Bounded requests, 3 s apart; counts only.
+async function finalRecheck(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=40,dry=false,scanLimit=5000}={}){
+ const report={kind:"vlr_valorant_final_recheck_v1",dry,scanned:0,notFinal:0,alreadyFinalLater:0,checkedToday:0,requests:0,stopped:null,nowFinal:0,stillNotFinal:0,
+  parseFailed:0,incomplete:0,teamsChanged:0,archived:0,failures:{},namesPrinted:0,paidRequests:0};
+ const n=Math.min((await nextIndex(a,BASE+"/index/"))-1,scanLimit),entries=[];
+ const ixs=await pool(Array.from({length:n},(_,i)=>i+1),12,async k=>{const b=await a.read(BASE+"/index/"+k+".json",{missingOk:true});return b?JSON.parse(b.toString()):null;});
+ const finalSeen=new Set(),docs=new Map();
+ for(const e of ixs){if(!e?.key)continue;report.scanned++;const b=await a.read(e.key,{missingOk:true});if(!b)continue;const d=JSON.parse(b.toString());
+  if(d.match?.final===true)finalSeen.add(d.match.matchId);else if(!docs.has(d.match?.matchId))docs.set(d.match?.matchId,{key:e.key,doc:d});}
+ const day=now().toISOString().slice(0,10);let slot=null;
+ for(const [id,{key,doc}] of docs){report.notFinal++;
+  if(finalSeen.has(id)){report.alreadyFinalLater++;continue;}
+  if(await a.read(BASE+"/recheck/"+id+"-"+day+".json",{missingOk:true})){report.checkedToday++;continue;}
+  if(report.requests>=maxRequests){report.stopped="request_budget";break;}
+  if(report.requests)await pause(3000);report.requests++;
+  const r=await client(ORIGIN+"/"+id+"/",{headers:{"User-Agent":UA,Accept:"text/html"},signal:AbortSignal.timeout(30000)});const body=Buffer.from(await r.arrayBuffer());
+  if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;break;}
+  if(r.status!==200){report.failures["http_"+r.status]=(report.failures["http_"+r.status]??0)+1;continue;}
+  const observedAt=now().toISOString();let x;
+  try{x=parseMatch(body.toString("utf8"),id);}catch{report.parseFailed++;continue;}
+  let result="still_not_final";
+  if(x.match.final!==true)report.stillNotFinal++;
+  else if(!x.games.length||x.players.length!==10*x.games.length){report.incomplete++;result="final_but_incomplete";}
+  else if(x.match.team1Id!==doc.match.team1Id||x.match.team2Id!==doc.match.team2Id){report.teamsChanged++;result="final_but_teams_changed";}
+  else{report.nowFinal++;result="final";
+   if(!dry){const nd={kind:"vlr_valorant_match_games_v1",source:ORIGIN,sourceUrl:ORIGIN+"/"+id+"/",observedAt,responseSha256:sha(body),matchClock:"utc_from_eastern",
+     finalEvidence:"vlr_match_header_final_recheck",supersedesKey:key,...x};
+    const bytes=Buffer.from(JSON.stringify(nd)+"\n"),nk=BASE+"/matches/"+observedAt.slice(0,10)+"/"+id+"-"+sha(bytes).slice(0,16)+".json";
+    await immutable(a,nk,bytes);slot=slot??await nextIndex(a,BASE+"/index/");await immutable(a,BASE+"/index/"+(slot++)+".json",Buffer.from(JSON.stringify({matchId:id,key:nk})+"\n"));report.archived++;}}
+  if(!dry)await immutable(a,BASE+"/recheck/"+id+"-"+day+".json",Buffer.from(JSON.stringify({matchId:id,at:observedAt,result,responseSha256:sha(body)})+"\n"));
+ }
+ return report;
+}
 async function readAll(a){
  const n=(await nextIndex(a,BASE+"/index/"))-1,seen=new Set();
  const docs=await pool(Array.from({length:n},(_,i)=>i+1),12,async k=>{const ix=await a.read(BASE+"/index/"+k+".json",{missingOk:true});if(!ix)return null;const e=JSON.parse(ix.toString());
   const b=await a.read(e.key,{missingOk:true});return b?normalizeClock(JSON.parse(b.toString())):null;});
- return docs.filter(d=>d&&!seen.has(d.match?.matchId)&&seen.add(d.match?.matchId));
+ // One document per match: the first final document when one exists (a later final-status recheck), else the first.
+ const best=new Map();for(const d of docs){if(!d)continue;const id=d.match?.matchId,b=best.get(id);if(!b||(b.match?.final!==true&&d.match?.final===true))best.set(id,d);}
+ return docs.filter(d=>d&&best.get(d.match?.matchId)===d&&!seen.has(d.match?.matchId)&&seen.add(d.match?.matchId));
 }
 if(require.main===module)(async()=>{
- const args=process.argv.slice(2),dry=args.includes("--dry"),from=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[0]??1),to=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[1]??from);
+ const args=process.argv.slice(2),dry=args.includes("--dry");
+ if(args.includes("--final-recheck")){const r=await finalRecheck(archiveFrom(process.env),{dry,maxRequests:Number(process.env.VLR_MAX_REQUESTS||40)});console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_budget")process.exitCode=1;return;}
+ const from=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[0]??1),to=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[1]??from);
  const pages=[];for(let p=from;p<=Math.min(to,from+20);p++)pages.push(p);
  const r=await collect(archiveFrom(process.env),{dry,pages,maxRequests:Number(process.env.VLR_MAX_REQUESTS||60),budgetMs:Number(process.env.VLR_TIME_BUDGET_MIN||38)*60000});
  console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_budget")process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"vlr_collection_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={easternToUtc,normalizeClock,resultIds,parseMatch,playerRow,collect,readAll,nextIndex,BASE};
+module.exports={easternToUtc,normalizeClock,resultIds,parseMatch,playerRow,collect,readAll,finalRecheck,nextIndex,BASE};

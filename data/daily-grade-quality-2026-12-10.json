@@ -1,0 +1,79 @@
+{
+  "kind": "public_daily_six_quality_gates_v1",
+  "slateDate": "2026-12-10",
+  "sourceGeneratedAt": "2026-12-12T03:36:02.915Z",
+  "generatedAt": "2026-12-12T03:36:02.999Z",
+  "tracks": [
+    {
+      "id": "nhl_points",
+      "status": "needs_new_future_challenger",
+      "observed": {
+        "decided": 49,
+        "wins": 20,
+        "losses": 29,
+        "observedHitRate": 0.40816326530612246,
+        "alwaysHigherSameLine": 0.4489795918367347,
+        "alwaysLowerSameLine": 0.5510204081632653
+      },
+      "mustUsePregameEvidence": true,
+      "remedy": "Audit frozen points, TOI, PP, linemates and opponent concessions; test any new policy only on later first-Git games"
+    },
+    {
+      "id": "nhl_standard",
+      "status": "underperformed_same_line_baseline",
+      "observed": {
+        "decided": 119,
+        "wins": 48,
+        "losses": 71,
+        "observedHitRate": 0.40336134453781514,
+        "alwaysHigherSameLine": 0.453781512605042,
+        "alwaysLowerSameLine": 0.5462184873949579
+      },
+      "modelPromotionApproved": false,
+      "remedy": "Require positive paired future game/slate-cluster bounds versus BOTH directional baselines before promotion"
+    },
+    {
+      "id": "nfl_rushing",
+      "status": "monitor_future",
+      "yards": null,
+      "attempts": null,
+      "notIndependentEntries": true,
+      "remedy": "Investigate carries, snaps, injuries, matchup and source identity using past-only evidence; freeze any new filter before games"
+    },
+    {
+      "id": "unresolved",
+      "status": "needs_individual_evidence",
+      "nhlPending": 2,
+      "nflUnresolved": 0,
+      "nflFirstDistinctThresholdUnresolved": 0,
+      "evidenceNeeded": "Official boxscore and exact identity/appearance; do not convert to a loss or a platform refund"
+    },
+    {
+      "id": "probability_payout",
+      "status": "not_verified",
+      "calibratedHigherLowerProbability": false,
+      "originalAppSettlementVerified": false,
+      "authenticatedPlatformPayout": false,
+      "expectedValue": null,
+      "approvedLineups": 0,
+      "remedy": "Withhold wagering-ready confidence, EV and Power/Flex lineup claims until independent held-out calibration and exact platform settlement"
+    },
+    {
+      "id": "automated_grading",
+      "status": "aggregate_evidence_reconciled",
+      "officialNhlFinals": true,
+      "officialNflFinals": true,
+      "privateLedgerPreserved": true,
+      "remedy": "Generate this fail-closed aggregate check each day after final-only original Git grading; never publish player rows"
+    }
+  ],
+  "gradedNhlFinalOnly": true,
+  "gradedNflFinalOnly": true,
+  "notActualBettingROI": true,
+  "officialWagersPlaced": 0,
+  "modelPromoted": false,
+  "originalPlatformSettlementVerified": false,
+  "calibrated": false,
+  "payoutAdjustedEV": null,
+  "rawPropRowsExposed": 0
+}

@@ -20,7 +20,8 @@ function validate(indexKey,ix,bytes,now=Date.now()){
  const d=normalizeClock(raw),m=d.match;
  requireThat(d.kind==="vlr_valorant_match_games_v1"&&d.source==="https://www.vlr.gg"&&d.sourceUrl==="https://www.vlr.gg/"+entry.matchId+"/"&&hex(d.responseSha256)&&m?.matchId===entry.matchId,"source_identity");
  requireThat(["utc_from_eastern","utc_from_eastern_normalized"].includes(d.matchClock)&&clock(m.datetime)&&clock(d.observedAt)&&Date.parse(m.datetime)<Date.parse(d.observedAt)&&Date.parse(d.observedAt)<=now&&d.observedAt.slice(0,10)===key.split("/")[3],"source_clock");
- requireThat(m.final===true&&m.completed===true&&positive(m.team1Id)&&positive(m.team2Id)&&m.team1Id!==m.team2Id,"not_final_or_teams");
+ requireThat(positive(m.team1Id)&&positive(m.team2Id)&&m.team1Id!==m.team2Id,"invalid_teams");
+ requireThat(m.final===true&&m.completed===true,"not_final");
  requireThat(Array.isArray(d.games)&&d.games.length>0&&Array.isArray(d.players)&&d.players.length===10*d.games.length,"map_player_count");
  const seenMaps=new Set(),seenMapIds=new Set(),seenPlayers=new Set(),games=[],players=[];
  for(const g of d.games){
@@ -41,7 +42,7 @@ function validate(indexKey,ix,bytes,now=Date.now()){
 }
 async function readBatch(a,{start=1,limit=100,now=Date.now()}={}){
  requireThat(positive(start)&&positive(limit)&&limit<=100,"invalid_batch");
- const result={kind:"restricted_neon_valorant_batch_v1",start,nextIndex:start,indexed:0,eligible:0,maps:0,playerMaps:0,rejected:{},duplicates:0,paidRequests:0,records:[]};
+ const result={kind:"restricted_neon_valorant_batch_v1",start,nextIndex:start,indexed:0,eligible:0,maps:0,playerMaps:0,rejected:{},skipped:{},duplicates:0,paidRequests:0,records:[]};
  const seen=new Map(),conflicts=new Set();
  for(let i=start;i<start+limit;i++){
   const ik=BASE+"/index/"+i+".json",ix=await a.read(ik,{missingOk:true});
@@ -56,7 +57,7 @@ async function readBatch(a,{start=1,limit=100,now=Date.now()}={}){
     result.duplicates++;continue;
    }
    seen.set(row.source_match_id,row);
-  }catch(e){const code=/^[a-z_]+$/.test(e.message)?e.message:"invalid_archive";result.rejected[code]=(result.rejected[code]??0)+1;}
+  }catch(e){const code=/^[a-z_]+$/.test(e.message)?e.message:"invalid_archive";const counts=code==="not_final"?result.skipped:result.rejected;counts[code]=(counts[code]??0)+1;}
  }
  result.records=[...seen.values()].filter(x=>!conflicts.has(x.source_match_id));
  result.eligible=result.records.length;result.maps=result.records.reduce((n,x)=>n+x.map_count,0);result.playerMaps=result.records.reduce((n,x)=>n+x.player_map_count,0);

@@ -1,0 +1,46 @@
+name: V5 near-game rescore (development, immutable)
+# After each context-hold run: archived morning V4 probabilities plus held availability decisions for offers starting
+# within 3 hours. Write-once restricted archive; nothing published; never qualifies; skips protected capture windows.
+on:
+  pull_request:
+    paths: ['.github/workflows/v5-pregame-rescore.yml','scripts/v5-pregame-rescore.cjs','test/v5-pregame-rescore.test.cjs','src/model-qualification.cjs']
+  workflow_run:
+    workflows: ['Pregame context holds']
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v5-pregame-rescore-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/v5-pregame-rescore.test.cjs test/model-qualification.test.cjs test/challenger-v5.test.cjs
+  rescore:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Rescore V5 near game (counts only in the log)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/v5-pregame-rescore.cjs

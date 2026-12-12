@@ -103,3 +103,20 @@ test("named Underdog observations require exactly the owner-authorized split and
  a.equal(D.namedUnderdogObservations(doc,inputs.slice(1),now,convert,c).length,0);
  a.equal(D.namedUnderdogObservations(doc,inputs,now+7200000,convert,c).length,0);
 });
+
+
+test("counts-only delivery proof distinguishes confirmed named alerts by actual platform route and type",async()=>{
+ const split={PrizePicks:cfg.channels,Underdog:{newProps:"711111111111111111",lineChanges:"811111111111111111",recommendations:"911111111111111111"}};
+ const c=D.config({...env,ELITE_STRIKERS_PLATFORM_ROUTES:JSON.stringify(split)}),store=new Map();
+ const arch={putIfAbsent:async(k,v)=>store.has(k)?false:(store.set(k,v),true),read:async k=>store.get(k)||null};
+ const botId="611111111111111111",opts={now:()=>now,botId,production:true};
+ const client=async(u,o)=>({status:200,json:async()=>({id:"999999999999999999",channel_id:u.split("/channels/")[1].split("/")[0],author:{id:botId},content:JSON.parse(o.body).content})});
+ const items=[{id:"1".repeat(64),platform:"PrizePicks",dest:"newProps",deliveryType:"namedObservation",content:"fixture player 1"},{id:"2".repeat(64),platform:"Underdog",dest:"lineChanges",deliveryType:"namedObservation",content:"fixture player 2"},{id:"3".repeat(64),platform:"Underdog",dest:"newProps",deliveryType:"aggregate",content:"counts"},{id:"4".repeat(64),platform:"PrizePicks",dest:"recommendations",deliveryType:"qualified",content:"fixture approved"}];
+ const out=await D.deliver(arch,env,c,items,client,opts);
+ a.equal(out.routingMode,"split");a.equal(out.sent,4);
+ a.deepEqual(out.byRoute,{"PrizePicks.newProps.namedObservation":1,"Underdog.lineChanges.namedObservation":1,"Underdog.newProps.aggregate":1,"PrizePicks.recommendations.qualified":1});
+ a.ok(!JSON.stringify(out).includes("fixture player"));a.ok(!JSON.stringify(out).includes(split.Underdog.lineChanges));
+ const again=await D.deliver(arch,env,c,items,client,opts);a.equal(again.alreadyClaimed,4);a.deepEqual(again.byRoute,{});
+ const bad=await D.deliver(arch,env,c,[{...items[0],id:"5".repeat(64)}],async()=>({status:200,json:async()=>({id:"999999999999999999",channel_id:split.Underdog.newProps,author:{id:botId},content:items[0].content})}),opts);
+ a.equal(bad.failed,1);a.deepEqual(bad.byRoute,{});
+});

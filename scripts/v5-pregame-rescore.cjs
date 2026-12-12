@@ -1,0 +1,82 @@
+"use strict";
+// Near-game V5 rescore (development model; never frozen, never qualifies, never published as a pick).
+// The 07:45/10:45 PT snapshot rarely sees availability context: context holds decide offers only within about
+// 3 hours of the start. This job, after each context-hold run, takes today's archived snapshot rows that start in
+// (clock+15 min, clock+3 h], keeps each row's archived V4 probability unchanged, applies the V5 layers from the
+// latest held decisions read back before the clock, and archives the result write-once with its own readback clock.
+// Nothing is recomputed for V1-V4, nothing is backdated, and morning snapshots are never modified.
+const fs=require("node:fs"),path=require("node:path"),{createHash}=require("node:crypto");
+const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
+const {dayClock}=require("./public-morning-readiness.cjs");
+const PREFIX="morning/challenger-pregame-v1",dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
+const MODEL="v5_pregame",HORIZON=3*3600000,MIN_LEAD=15*60000;
+const keyOf=x=>JSON.stringify([x.platform,x.offerId,x.asOf]);
+// Pure selection: latest archived snapshot row per offer (snapshot read back before the clock), starting inside the
+// horizon, with an archived V4 probability; secondary Odds API rows are excluded (no availability decisions).
+function select(snaps,t0){
+ const best=new Map();
+ for(const s of snaps){if(!(dt(s.readbackAt)<=t0))continue;
+  for(const x of s.rows??[]){const st=dt(x.startAt);if(x.secondarySource||!(st>t0+MIN_LEAD&&st<=t0+HORIZON)||!Number.isFinite(x.pHigher?.v4))continue;
+   const k=keyOf(x),o=best.get(k);if(!o||dt(s.readbackAt)>dt(o.readbackAt))best.set(k,{row:x,readbackAt:s.readbackAt,snapshotKey:s.key??null});}}
+ return [...best.values()];
+}
+// Latest decision per offer from hold documents read back before the clock.
+function decisionsFrom(docs,t0){
+ const hold=new Map();let used=0;
+ for(const doc of docs){if(!(dt(doc.readbackAt)<=t0))continue;used++;
+  for(const x of doc.decisions??[]){const k=keyOf(x),o=hold.get(k);if(!o||dt(doc.readbackAt)>dt(o.at))hold.set(k,{...x,at:doc.readbackAt});}}
+ return {hold,used};
+}
+function weightsAt(root,t0){
+ try{const e=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8"));if(dt(e.generatedAt)<t0)return {weights:e.development?.weights??{},weightsFrom:e.generatedAt};}catch{}
+ return {weights:{},weightsFrom:null};
+}
+async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
+ const t0=process.env.V5_RESCORE_AT?dt(process.env.V5_RESCORE_AT):now();if(!Number.isFinite(t0))throw Error("rescore_clock_invalid");
+ const S=require("./challenger-pregame-snapshot.cjs");
+ if(S.protectedWindow(t0))return {status:"protected_window_skip"};
+ const {date,hour}=dayClock(t0),at=new Date(t0).toISOString();
+ const picked=select(await S.readSnapshots(a,date),t0);if(!picked.length)return {status:"no_rows_in_horizon",date};
+ const {hold,used}=decisionsFrom(await require("./context-holds.cjs").readHolds(a,date).catch(()=>[]),t0);
+ const withDecision=picked.filter(p=>hold.has(keyOf(p.row)));
+ if(!withDecision.length)return {status:"no_decisions_in_horizon",date,rows:picked.length,holdDocs:used};
+ // Offer rows (player and event identity) from today's verified freezes, joined on the exact offer key.
+ const freezes=new Map((await S.todaysRows(a,date)).map(r=>[keyOf(r),r]));
+ const V5=require("../src/challenger-v5-evaluation.cjs"),TA=require("../src/teammate-absence.cjs");
+ const {finalsAsOfEachFreeze}=require("./evaluate-model-challengers.cjs"),{history}=require("./morning-paper-research.cjs");
+ const gs=withDecision.map(p=>freezes.get(keyOf(p.row))).filter(Boolean);
+ const finals=finalsAsOfEachFreeze(root,gs,at,history),tix=TA.index(finals),{weights,weightsFrom}=weightsAt(root,t0);
+ const decisions=g=>hold.get(keyOf(g))??null,sum={rows:0,abstained:0,injuryLayer:0,opponentLayer:0,missingOffer:0,changedFromV4:0};
+ const rows=[];
+ for(const p of withDecision){const x=p.row,g=freezes.get(keyOf(x));if(!g){sum.missingOffer++;continue;}
+  const p4=x.pHigher.v4,d=decisions(g),info=V5.infoFor(g,null,decisions);let lay={selfOut:false,injury:null,opponent:null};
+  if(info){try{lay=V5.layerInputs(g,tix,finals,info,{},p4);}catch{}}
+  const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""));
+  const v=V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent},weights,abstain);
+  sum.rows++;if(abstain)sum.abstained++;if(Number.isFinite(lay.injury))sum.injuryLayer++;if(Number.isFinite(lay.opponent))sum.opponentLayer++;
+  if(Number.isFinite(v)&&Math.abs(v-p4)>1e-9)sum.changedFromV4++;
+  rows.push({platform:x.platform,sport:x.sport,market:x.market,tier:x.tier,offerId:x.offerId,asOf:x.asOf,startAt:x.startAt,line:x.line,
+   pHigher:Number.isFinite(v)?{[MODEL]:Math.round(v*1e5)/1e5}:{},v4Archived:p4,snapshotReadbackAt:p.readbackAt,
+   v5Inputs:{abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,
+    injury:lay.injury==null?null:Math.round(lay.injury*1e5)/1e5,opponent:lay.opponent==null?null:Math.round(lay.opponent*1e5)/1e5}});}
+ // Rows must still start 15+ minutes after this archive is written.
+ const done=now(),out=rows.filter(r=>dt(r.startAt)>done+MIN_LEAD);
+ if(!out.length)return {status:"no_rows_after_scoring",date,...sum};
+ const revision=require("./evaluate-challenger-v5.cjs").revision(root);
+ const doc=Buffer.from(JSON.stringify({kind:"restricted_v5_pregame_rescore_v1",date,clock:at,completedAt:new Date(done).toISOString(),
+  revisions:{[MODEL]:revision},rule:"development (not frozen): archived V4 probability blended with availability layers from held decisions read back before the clock; weights fitted on earlier slates; abstains when ruled out",
+  weights,weightsFrom,summary:{...sum,holdDocs:used},rows:out})+"\n");
+ const key=PREFIX+"/"+date+"/v5-pregame/"+hour+"-"+sha(doc).slice(0,16)+".json";await immutable(a,key,doc);
+ const readbackAt=new Date(now()).toISOString();
+ for(let i=0;i<500;i++)if(await a.putIfAbsent(PREFIX+"/"+date+"/v5-pregame-index/"+i+".json",Buffer.from(JSON.stringify({key,digest:sha(doc),readbackAt})+"\n")))break;
+ return {status:"v5_pregame_archived",date,archived:out.length,...sum,holdDocs:used,weightsFrom,readbackAt};
+}
+// Rescore documents as snapshot-shaped records for qualification (verified digest; readback clock from the index).
+async function readRescores(a,date){
+ const out=[];for(let i=0;i<500;i++){const b=await a.read(PREFIX+"/"+date+"/v5-pregame-index/"+i+".json",{missingOk:true});if(!b)break;
+  const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),key:x.key,readbackAt:x.readbackAt});}
+ return out;
+}
+if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{
+ console.error(JSON.stringify({status:"v5_pregame_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null}));process.exitCode=1;});
+module.exports={run,select,decisionsFrom,readRescores,MODEL};

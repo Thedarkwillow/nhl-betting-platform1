@@ -6,8 +6,10 @@ const {readSnapshots}=require("./challenger-pregame-snapshot.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const Q=require("../src/model-qualification.cjs");
 async function run(a){
- const {rows,t}=await load(a,{lookbackDays:45}),snaps=[];
- for(let i=0;i<=45;i++){const d=dayClock(t-i*86400000).date;if(d<"2026-12-10")break;snaps.push(...await readSnapshots(a,d));}
+ const {rows,t}=await load(a,{lookbackDays:45}),snaps=[];let rescoreDocs=0;
+ for(let i=0;i<=45;i++){const d=dayClock(t-i*86400000).date;if(d<"2026-12-10")break;snaps.push(...await readSnapshots(a,d));
+  // Near-game V5 rescores (development, own model label v5_pregame; never qualify).
+  try{const r=await require("./v5-pregame-rescore.cjs").readRescores(a,d);rescoreDocs+=r.length;snaps.push(...r);}catch{}}
  // Separate labelled slice: PrizePicks-labelled NBA Odds API thresholds, graded here from official NBA finals with the
  // same grade() as the paper chain. Never mixed with native offers (distinct platform label and offer keys).
  const OT=require("../src/odds-threshold-slice.cjs"),{readLedger}=require("./grade-odds-threshold-ledger.cjs");let secondary={ledgerRows:0,offers:0,graded:0};
@@ -21,7 +23,7 @@ async function run(a){
  let esports;try{esports=await require("./esports-qualification-reader.cjs").run(a,{now:t});}catch(e){esports={researchOnly:true,status:"esports_reader_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"};}
  return {kind:"public_model_qualification_v1",generatedAt:new Date(t).toISOString(),researchOnly:true,modelApproved:false,gates:Q.GATES,
   rule:"Each (model revision, platform, tier, sport, market) qualifies independently, only from predictions archived before games (challenger-pregame-v1) and graded independently. No hit-probability thresholds; payouts collected but not used.",
-  snapshots:snaps.length,qualifiedSlices:slices.filter(s=>s.qualified).length,rejected:slices.rejected,slices,esports,secondaryOddsApi:{platform:OT.PLATFORM,separateSlice:true,nativeOffersVerified:false,...secondary}};
+  snapshots:snaps.length-rescoreDocs,v5PregameRescores:rescoreDocs,qualifiedSlices:slices.filter(s=>s.qualified).length,rejected:slices.rejected,slices,esports,secondaryOddsApi:{platform:OT.PLATFORM,separateSlice:true,nativeOffersVerified:false,...secondary}};
 }
 module.exports={run};
 if(require.main===module)(async()=>{const out=process.argv[2];if(out!=="data/model-qualification.json")throw Error("invalid_output");

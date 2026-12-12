@@ -39,6 +39,9 @@ jobs:
       - run: python -m py_compile apps/esports-neon/backend/api.py apps/esports-neon/check_live.py
       - run: python check_api.py
         working-directory: apps/esports-neon
+      - name: Test immutable player-prop schema in disposable PostgreSQL
+        run: sh checks/props_schema.sh
+        working-directory: apps/esports-neon
       - name: Check the live job invokes only its Python entry point
         run: |
           python - <<'PY'

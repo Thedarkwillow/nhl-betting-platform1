@@ -1,0 +1,37 @@
+name: Kaggle CS2 dataset metadata probe
+on:
+  pull_request:
+    paths: ['scripts/kaggle-cs2-dataset-probe.cjs','test/kaggle-cs2-dataset-probe.test.cjs','.github/workflows/kaggle-cs2-dataset-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kaggle-cs2-dataset-probe
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node --test test/kaggle-cs2-dataset-probe.test.cjs
+  probe:
+    needs: test
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Metadata only (license, last update, file and column names; no rows)
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_TOKEN: ${{ secrets.KAGGLE_TOKEN }}
+          KAGGLE_API_KEY: ${{ secrets.KAGGLE_API_KEY }}
+          KAGGLE: ${{ secrets.KAGGLE }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+        run: node scripts/kaggle-cs2-dataset-probe.cjs

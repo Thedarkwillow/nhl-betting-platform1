@@ -21,7 +21,7 @@ function config(env){
    try{split=JSON.parse(env.ELITE_STRIKERS_PLATFORM_ROUTES);}catch{return {status:"invalid_split_routes"};}
    if(!split||Object.keys(split).sort().join(",")!=="PrizePicks,Underdog"||!["PrizePicks","Underdog"].every(p=>split[p]&&Object.keys(split[p]).sort().join(",")===[...DESTS].sort().join(",")&&DESTS.every(d=>snow(split[p][d])))||new Set([...Object.values(split.PrizePicks),...Object.values(split.Underdog)]).size!==6)return {status:"invalid_split_routes"};
   }
-  return {status:env.ELITE_STRIKERS_ENABLED==="0"?"configured_disabled":"enabled",verifiedSchema:true,guildId:c.guildId,channels:{newProps:c.channels["new-props"],lineChanges:c.channels["line-changes"],recommendations:c.channels.recommendations},split};
+  return {status:env.ELITE_STRIKERS_ENABLED==="0"?"configured_disabled":"enabled",verifiedSchema:true,guildId:c.guildId,channels:{newProps:c.channels["new-props"],lineChanges:c.channels["line-changes"],recommendations:c.channels.recommendations},split,watchlist: snow(env.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID)&&![...Object.values(c.channels),...Object.values(split?.PrizePicks??{}),...Object.values(split?.Underdog??{})].includes(env.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID)?env.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID:null};
  }
  if(!env.ELITE_STRIKERS_DISCORD)return {status:"not_configured"};
  let c;try{c=JSON.parse(env.ELITE_STRIKERS_DISCORD);}catch{return {status:"invalid_config"};}
@@ -56,9 +56,10 @@ async function verify(env,cfg,client=fetch){
  const me=await api(client,token,"GET","/users/@me");if(me.status!==200)return {status:"bot_authentication_failed"};
  const bot=await me.json();if(bot?.bot!==true||!snow(bot.id))return {status:"bot_authentication_failed"};
  const out={},targets=cfg.split?Object.entries(cfg.split).flatMap(([p,channels])=>DESTS.map(d=>[p+"."+d,channels[d]])):DESTS.map(d=>[d,cfg.channels[d]]);
+ if(cfg.watchlist)targets.push(["goblinWatchlist",cfg.watchlist]);
  for(const [d,id] of targets){const r=await api(client,token,"GET","/channels/"+id);const j=r.status===200?await r.json():null;
   out[d]=j&&j.id===id&&j.guild_id===cfg.guildId&&j.type===0?"verified":"unverified_http_"+r.status;}
- return {status:targets.every(([d])=>out[d]==="verified")?"all_destinations_verified":"destination_unverified",destinations:out,botId:bot.id};
+ return {status:targets.every(([d])=>d==="goblinWatchlist"||out[d]==="verified")?"all_destinations_verified":"destination_unverified",destinations:out,botId:bot.id};
 }
 
 // Public aggregates only: never read restricted player-level Underdog rows. The comparison
@@ -128,7 +129,7 @@ function productionItems(report,approval,now,goblinReport=null,qualification=nul
 
 // Named alerts use exact archived partner offer IDs internally, but expose only already
 // authorized derived display fields. The public comparison must match both receipt digests.
-function namedObservations(report,inputs,now,convert){
+function namedObservations(report,inputs,now,convert,{watchlist=false}={}){
  if(report?.ownerApprovedDerivedPartnerPublication!==true||report.researchOnly!==true||report.rawRowsPublished!==0||!Array.isArray(report.rows)||!Array.isArray(report.movement))return [];
  const out=[],seen=new Set(),source="partner-api.prizepicks.com";
  const safe=x=>typeof x==="string"&&x.length>0&&x.length<=100&&!/[\x00-\x1f<>@`]/.test(x);
@@ -147,19 +148,20 @@ function namedObservations(report,inputs,now,convert){
    const p=prior.get(o.offerId);if(!p&&aa[0].d.rows.some(r=>r[0]===o.offerId))continue;
    const scope=x=>JSON.stringify([x.providerPlayerId,x.providerEventId,x.market,x.period,x.identity.startAt]);
    if(p&&scope(p)!==scope(o))continue;
-   const dest=p?"lineChanges":"newProps";
+   const dest=watchlist?"goblinWatchlist":p?"lineChanges":"newProps";
    if(p&&p.line===o.line&&p.tier===o.tier&&JSON.stringify(p.sides)===JSON.stringify(o.sides))continue;
-   const id=hash(JSON.stringify(["es_named_observation_v1",m.sport,o.offerId,o.tier,o.line,o.sides,p?.line,p?.tier,p?.sides,m.laterDigest]));
+   if(watchlist&&(o.tier!=="goblin"||now-dt(m.laterObservedAt)>=15*60000||!o.sides?.some(s=>["Higher","Lower"].includes(s))))continue;
+   const id=hash(JSON.stringify([watchlist?"es_goblin_watchlist_v1":"es_named_observation_v1",m.sport,o.offerId,o.tier,o.line,o.sides,p?.line,p?.tier,p?.sides,m.laterDigest]));
    if(seen.has(id))continue;seen.add(id);
    const change=p?(p.line===o.line?String(o.line):p.line+" → "+o.line)+(p.tier!==o.tier?" ("+p.tier+" → "+o.tier+")":""):String(o.line);
    const directions=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s)).join(" / ");
-   out.push({id,dest,platform:"PrizePicks",deliveryType:"namedObservation",expiresAt:Math.min(dt(o.identity.startAt),dt(m.laterObservedAt)+18*3600000),content:"**PrizePicks "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+o.tier+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+(directions?" · "+directions:"")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
+   out.push({id,dest,platform:"PrizePicks",deliveryType:"namedObservation",expiresAt:Math.min(dt(o.identity.startAt),dt(m.laterObservedAt)+(watchlist?15*60000:18*3600000)),content:watchlist?"**Goblin watchlist — research only**\nPrizePicks "+m.sport+" · "+label(o.identity.player)+" · "+label(o.market)+" "+o.line+" · "+directions+"\nObserved "+m.laterObservedAt+". Availability can change. No model recommendation.":"**PrizePicks "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+o.tier+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+(directions?" · "+directions:"")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
   }
  }
  // Alternate destinations to avoid a large new-prop list starving movement notifications.
  const n=out.filter(x=>x.dest==="newProps"),l=out.filter(x=>x.dest==="lineChanges"),ordered=[];
  for(let i=0;i<Math.max(n.length,l.length);i++){if(n[i])ordered.push(n[i]);if(l[i])ordered.push(l[i]);}
- return ordered;
+ return watchlist?out.slice(0,1):ordered;
 }
 
 // Owner-reported provider permission, Dec 11 PT, issue #907. Discord-only; require exact authorized split destinations.
@@ -206,9 +208,9 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
  for(const it of items){
   if(protectedWindow(now())){res.protectedWindow=true;break;}
   if(production&&res.sent>=4)break;
-  if(!DESTS.includes(it.dest)||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
+  if(!(DESTS.includes(it.dest)||it.dest==="goblinWatchlist"&&cfg.watchlist&&it.platform==="PrizePicks"&&it.deliveryType==="namedObservation")||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
   if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;continue;}
-  const channel=cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
+  const channel=it.dest==="goblinWatchlist"?cfg.watchlist:cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
   if(!snow(channel))throw Error("unverified_platform_route");
   const base="morning/discord-bot-ledger/"+cfg.guildId+"/"+channel+"/"+it.dest+"/"+it.id;
   const confirmedKey=base+"-confirmed.json",reservedKey=base+"-reserved.json";
@@ -261,7 +263,8 @@ if(require.main===module)(async()=>{
     const under=namedUnderdogObservations(report,inputs,now,require("./morning-underdog-paper-input.cjs").offers,cfg);
     const combined=[];for(let i=0;i<Math.max(named.length,under.length);i++){if(named[i])combined.push(named[i]);if(under[i])combined.push(under[i]);}
     const recs=items.filter(x=>x.dest==="recommendations"),summaries=items.filter(x=>x.dest!=="recommendations");
-    items.splice(0,items.length,...recs,...combined,...summaries);
+    const watchlist=v.destinations.goblinWatchlist==="verified"?namedObservations(report,inputs,now,fromPartner,{watchlist:true}):[];
+    items.splice(0,items.length,...recs,...watchlist,...combined,...summaries);
    }catch{console.log(JSON.stringify({namedObservations:"archive_input_unverified"}));}
   }
   const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true});

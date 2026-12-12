@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 export async function GET(req: NextRequest,{params}:{params:Promise<{path:string[]}>}) {
  const {path}=await params;
  const route=path.join("/");
- if (!/^(matches\/(upcoming|finished|[0-9]+)|stats\/accuracy)$/.test(route))
+ if (!/^(matches\/(upcoming|finished|[0-9]+)|stats\/(accuracy|sports))$/.test(route))
   return NextResponse.json({detail:"Not found"},{status:404});
  try {
   const base=process.env.BACKEND_URL;

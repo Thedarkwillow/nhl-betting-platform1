@@ -17,8 +17,8 @@ const SITES={
  // More CS2 per-map player stat candidates (owner direction 2026-12-12: "pull off website", no paid source). Structure only.
  draft5:{origin:"https://draft5.gg",seeds:[],chains:[{start:"/resultados",steps:["^/partida/\\d+-"]}]},
  gosugamers:{origin:"https://www.gosugamers.net",seeds:[],chains:[{start:"/counterstrike/matches/results",steps:["^/counterstrike/tournaments/[^/]+/matches/[^/]+$"]}]},
- cybersport:{origin:"https://www.cybersport.ru",seeds:[],chains:[{start:"/matches/cs2",steps:["^/matches/(?!cs2$)[^/]+$"]}]},
- strafe:{origin:"https://www.strafe.com",seeds:[],chains:[{start:"/csgo",steps:["^/match/[^/]+$"]}]}
+ cybersport:{origin:"https://www.cybersport.ru",seeds:[],chains:[{start:"/matches/cs2",steps:["^/matches/[^/]*\\d{3,}"]}]},
+ strafe:{origin:"https://www.strafe.com",seeds:[],chains:[{start:"/csgo",steps:["^/match/"]}]}
 };
 const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";
 const MAX=12,GAP=2000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -75,6 +75,9 @@ function shape(html,origin,{deep=false,base=origin}={}){
   links.set(t,(links.get(t)||0)+1);
  }
  out.linkPatterns=[...links].sort((a,b)=>b[1]-a[1]).slice(0,20);
+ // Counts of per-player stat tokens anywhere in the page (including streamed Next.js data): shows whether a match page
+ // carries player rows without logging any value.
+ out.statTokens=Object.fromEntries(["kills","deaths","assists","adr","kast","rating","headshot","firstKills","player_stats","playerStats"].map(k=>[k,(html.match(new RegExp("\\b"+k+"\\b","gi"))||[]).length]));
  out.scriptSrcHosts=[...new Set([...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(m=>{try{return new URL(m[1],origin).host;}catch{return null;}}).filter(Boolean))].slice(0,8);
  return out;
 }

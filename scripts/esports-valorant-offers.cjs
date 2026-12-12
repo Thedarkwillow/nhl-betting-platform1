@@ -59,7 +59,12 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  const latest=Math.max(...live.map(o=>dt(o.eventStartsAt))),upcoming=[];report.listSkips={};
  for(const id of VLR.resultIds(list)){const h=await get("/"+id+"/");if(!h)break;let x;try{x=VLR.parseMatch(h,id);}catch{report.listSkips.parse=(report.listSkips.parse??0)+1;continue;}
   if(!Number.isFinite(dt(x.match.datetime))){report.listSkips.noTime=(report.listSkips.noTime??0)+1;continue;}
-  if(!x.match.team1Id||!x.match.team2Id){report.listSkips.noTeamIds=(report.listSkips.noTeamIds??0)+1;continue;}// The list is not strictly chronological (live and far-future entries appear among same-day ones), so a match
+  if(!x.match.team1Id||!x.match.team2Id){report.listSkips.noTeamIds=(report.listSkips.noTeamIds??0)+1;
+   // Page shape only (counts): header block present, /team/ links in header and page, header link anchors, start delta.
+   const hd=/class="[^"]*match-header-vs"[\s\S]*?(?=class="[^"]*match-header-note|class="[^"]*vm-stats)/.exec(h)?.[0]??"";
+   const k=["header:"+(hd?"yes":"no"),"hdrTeam:"+(hd.match(/href="\/team\/\d+\//g)??[]).length,"pageTeam:"+Math.min(9,(h.match(/href="\/team\/\d+\//g)??[]).length),
+    "hdrLinks:"+(h.match(/class="[^"]*match-header-link\b/g)??[]).length,"start:"+(Number.isFinite(dt(x.match.datetime))?C.nearestBucket(dt(x.match.datetime),live.map(o=>({datetime:o.eventStartsAt}))):"none")].join("|");
+   (report.noTeamIdShapes??={})[k]=(report.noTeamIdShapes[k]??0)+1;continue;}// The list is not strictly chronological (live and far-future entries appear among same-day ones), so a match
   // beyond the window is skipped, not treated as the end of the list.
   if(dt(x.match.datetime)>latest+2*3600000){report.skippedBeyondWindow=(report.skippedBeyondWindow??0)+1;continue;}upcoming.push(x.match);}
  report.vlr={upcomingPages:upcoming.length,listedIds:VLR.resultIds(list).length,upcomingSpanHours:upcoming.length?[Math.round((Math.min(...upcoming.map(m=>dt(m.datetime)))-t)/3600000),Math.round((Math.max(...upcoming.map(m=>dt(m.datetime)))-t)/3600000)]:null};

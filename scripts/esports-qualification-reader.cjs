@@ -20,7 +20,13 @@ const TITLES={
   // Mode mismatch is post-game information: counted (modeMismatch) but never used to drop a forecast (no hindsight selection).
   modeMismatch:y=>y.modeMatch===false,gradeOk:()=>true},
  VALORANT:{base:"morning/esports-valorant-forecast-v1",platform:"PrizePicks",source:"vlr_match_page",id:"offerKey",
-  rowOk:x=>x.stat==="kills",model:x=>ratio(x.forecast?.model?.pHigher,x.forecast?.model?.pLower),hist:x=>ratio(x.forecast?.historicalFrequency?.pHigher,x.forecast?.historicalFrequency?.pLower),gradeOk:()=>true},
+  rowOk:x=>x.stat==="kills",model:x=>ratio(x.forecast?.model?.pHigher,x.forecast?.model?.pLower),hist:x=>ratio(x.forecast?.historicalFrequency?.pHigher,x.forecast?.historicalFrequency?.pLower),gradeOk:()=>true,
+  // Same binding rule as the grader (#1075): documents frozen before the VLR.gg clock fix stored Eastern wall time read as
+  // UTC, so normalize them; a binding more than 90 minutes from the offer start is excluded before any grade lookup, and a
+  // malformed clock fails closed. Frozen forecasts are never changed.
+  clock:(d,x)=>{const raw=x.bp?.matchStartAt;if(typeof raw!=="string")return "clockInvalid";
+   const v=d.vlrClock==="utc_from_eastern"?dt(raw):dt(require("./collect-vlr-valorant.cjs").normalizeClock({match:{datetime:raw}}).match.datetime);
+   if(!Number.isFinite(v)||!Number.isFinite(dt(x.startAt)))return "clockInvalid";return Math.abs(v-dt(x.startAt))<=90*60000?null:"clockExcluded";}},
  DOTA2:{base:"morning/esports-forecast-v1",platform:"Underdog",source:"opendota",id:"offerId",
   rowOk:x=>["kills","underdogFantasyPoints"].includes(x.market),model:x=>ratio(x.pHigher,x.pLower),hist:x=>ratio(x.historicalFrequency?.pHigher,x.historicalFrequency?.pLower),gradeOk:()=>true},
  CS2:null,LOL:null};
@@ -29,7 +35,7 @@ async function run(a,{now=Date.now(),maxIndex=5000}={}){
  const snapshots=[],grades=[],coverage={};
  for(const [sport,T] of Object.entries(TITLES)){
   if(!T){coverage[sport]={status:"no_forecast_archive"};continue;}
-  const c=coverage[sport]={documents:0,rows:0,matched:0,modeMismatch:0,unlabelledTier:0,missingGrade:0,invalidEvidence:0,late:0,nonDecided:0,missingBaseline:0,duplicates:0,otherSport:0};
+  const c=coverage[sport]={documents:0,rows:0,matched:0,...(T.clock?{clockExcluded:0,clockInvalid:0}:{}),modeMismatch:0,unlabelledTier:0,missingGrade:0,invalidEvidence:0,late:0,nonDecided:0,missingBaseline:0,duplicates:0,otherSport:0};
   const seen=new Set();
   for(let i=1;i<=maxIndex;i++){
    const ib=await read(a,T.base+"/index/"+i+".json");if(!ib)break;
@@ -40,13 +46,15 @@ async function run(a,{now=Date.now(),maxIndex=5000}={}){
    if(d.kind==="restricted_esports_pregame_forecast_v1"&&d.sport!==sport){c.otherSport++;continue;}
    if(d.kind!=="restricted_esports_pregame_forecast_v1"||d.platform!==T.platform||!/^[a-f0-9]{16}$/.test(d.modelRevision)||!(dt(d.forecastAt)<=dt(ix.at))||!Array.isArray(d.rows)){c.invalidEvidence++;continue;}
    c.documents++;c.rows+=d.rows.length;
-   const gb=await read(a,T.base+"/grades/"+hash(ix.key).slice(0,32)+".json");if(!gb){c.missingGrade+=d.rows.length;continue;}
+   // Clock gate first: excluded rows never count as missing grades and never reuse a prior grade result.
+   const live=T.clock?d.rows.filter(x=>{const why=T.clock(d,x);if(why)c[why]++;return !why;}):d.rows;
+   const gb=await read(a,T.base+"/grades/"+hash(ix.key).slice(0,32)+".json");if(!gb){c.missingGrade+=live.filter(x=>dt(ix.at)<dt(x.startAt)-900000).length;c.late+=live.filter(x=>!(dt(ix.at)<dt(x.startAt)-900000)).length;continue;}
    let g;try{g=JSON.parse(gb);}catch{c.invalidEvidence++;continue;}
    if(g.kind!=="restricted_esports_grade_v1"||(g.sport!=null&&g.sport!==sport)||g.forecastKey!==ix.key||!(dt(g.gradedAt)<=now)||!Array.isArray(g.results)){c.invalidEvidence++;continue;}
    const by=new Map(),conflicts=new Set();
    for(const r of g.results){const k=r[T.id];if(by.has(k))conflicts.add(k);else by.set(k,r);}
    const rs=[];
-   for(const x of d.rows){
+   for(const x of live){
     const id=x[T.id],y=by.get(id);
     if(!(dt(ix.at)<dt(x.startAt)-900000)){c.late++;continue;}
     if(!y){c.missingGrade++;continue;}

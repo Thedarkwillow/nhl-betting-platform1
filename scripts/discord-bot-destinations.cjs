@@ -80,7 +80,7 @@ function goblinResearchItem(report,qualification,now){
  const content="**Prop Nexus | Daily Goblin research status — not a recommendation**\nHistorical development sample: "+n+" rows across "+slates+" slates. Always-Higher historical hit rate: "+(100*h/n).toFixed(1)+"%.\nReport generated "+new Date(dt(report.generatedAt)).toISOString()+". Independently qualified Goblin slices in latest report: "+q+". Historical results are not live offer probabilities. No individual picks or current availability implied.";
  return {id:hash(JSON.stringify(["es_daily_goblin_research_v1",day(now)])),dest:"newProps",content};
 }
-function productionItems(report,approval,now,goblinReport=null,qualification=null){
+function productionItems(report,approval,now,goblinReport=null,qualification=null,allowUnderdog=false){
  const items=[],groups={newProps:[],lineChanges:[]};
  const daily=goblinResearchItem(goblinReport,qualification,now);if(daily)items.push(daily);
  const fresh=(t,max)=>Number.isFinite(t)&&t<=now&&now-t<=max;
@@ -109,17 +109,17 @@ function productionItems(report,approval,now,goblinReport=null,qualification=nul
  // The producer is not yet live. Only existing, validated, fresh approval rows with explicit publication
  // provenance may pass. No Underdog named rows without verified publication rights; owner allows Standard and Goblin.
  if(approval?.kind==="approved_individual_prop_research_v1"&&Array.isArray(approval.rows)&&approval.rows.length<=2000){
-  const permitted=approval.rows.filter(r=>r?.offer?.book==="prizepicks"&&["standard","goblin"].includes(r.offer.tier)&&r.offer.source==="partner-api.prizepicks.com"&&r.offer.derivedPublicationAuthorized===true&&r.offer.restricted!==true);
+  const permitted=approval.rows.filter(r=>(r?.offer?.book==="prizepicks"&&["standard","goblin"].includes(r.offer.tier)&&r.offer.source==="partner-api.prizepicks.com"||allowUnderdog&&r?.offer?.book==="underdog"&&["standard","native_variant"].includes(r.offer.tier)&&r.offer.source==="https://api.underdogfantasy.com/v1/over_under_lines")&&r.offer.derivedPublicationAuthorized===true&&r.offer.restricted!==true);
   // Validate every row together first so a conflicting side cannot be hidden by the publication filter.
   const eligible=new Set(buildSuggestions(approval,now).map(e=>e.id));
   for(const e of buildSuggestions({...approval,rows:permitted},now)){
-   if(!eligible.has(e.id)||!isQualifiedSuggestion(e))continue;
+   if(!eligible.has(e.id)||!isQualifiedSuggestion(e)||allowUnderdog&&e.books[0]!=="underdog")continue;
    // Do not publish provider IDs or unreviewed evidence summaries. The validated display text already
    // excludes IDs and uses safe labels, but omit the evidence summary (could include restricted context).
    const r=permitted.find(r=>{const o=r.offer;return JSON.stringify([o.book,o.sport,o.eventId,o.playerId,o.marketId,o.scope,o.tier])===e.base&&o.line===e.line&&o.side===e.side&&o.evidenceSha256===e.offerEvidence&&r.model.modelRevision===e.modelRevision;});
    if(!r)continue;
    const o=r.offer,m=r.model;
-   items.push({id:e.id,dest:"recommendations",expiresAt:Math.min(dt(o.gameStartAt),dt(o.verifiedAt)+15*60000,dt(approval.generatedAt)+15*60000,dt(m.dataObservedAt)+90*60000,dt(r.qualification.reviewedAt)+15*60000),content:"**Qualified "+(o.tier==="goblin"?"Goblin":"Standard")+" research — PrizePicks "+o.sport.toUpperCase()+"**\n"+o.player+" vs "+o.opponent+" · "+o.market+" "+o.side+" "+o.line+"\nProjection: "+m.projection.toFixed(2)+" · estimated probability: "+(100*m.probability).toFixed(1)+"% · confidence: "+m.confidence+"\nModel estimate, not a guarantee. Verify the current original offer."});
+   items.push({id:e.id,dest:"recommendations",expiresAt:Math.min(dt(o.gameStartAt),dt(o.verifiedAt)+15*60000,dt(approval.generatedAt)+15*60000,dt(m.dataObservedAt)+90*60000,dt(r.qualification.reviewedAt)+15*60000),content:"**Qualified "+(o.tier==="goblin"?"Goblin":o.tier==="native_variant"?"Alternate":"Standard")+" research — "+(o.book==="underdog"?"Underdog":"PrizePicks")+" "+o.sport.toUpperCase()+"**\n"+o.player+" vs "+o.opponent+" · "+o.market+" "+o.side+" "+o.line+"\nProjection: "+m.projection.toFixed(2)+" · estimated probability: "+(100*m.probability).toFixed(1)+"% · confidence: "+m.confidence+"\nModel estimate, not a guarantee. Verify the current original offer."});
   }
  }
  return items;
@@ -246,7 +246,7 @@ if(require.main===module)(async()=>{
   const fs=require("node:fs"),read=f=>{try{return JSON.parse(fs.readFileSync(f,"utf8"));}catch(e){if(e.code==="ENOENT")return null;throw e;}};
   const report=read("data/multisport-board-model-research.json"),now=Date.now();
   const approval=read("data/approved-individual-prop-research.json"),q=read("data/model-qualification.json");
-  const items=cfg.split?["PrizePicks","Underdog"].flatMap(platform=>productionItems(report?{...report,movement:(report.movement??[]).filter(m=>m.platform===platform)}:null,platform==="PrizePicks"?approval:null,now,null,q).map(it=>({...it,platform}))):productionItems(report,approval,now,null,q);
+  const items=cfg.split?["PrizePicks","Underdog"].flatMap(platform=>productionItems(report?{...report,movement:(report.movement??[]).filter(m=>m.platform===platform)}:null,platform==="PrizePicks"?approval:underdogDiscordAllowed(cfg)?approval:null,now,null,q,platform==="Underdog"&&underdogDiscordAllowed(cfg)).map(it=>({...it,platform}))):productionItems(report,approval,now,null,q);
   if((report?.ownerApprovedDerivedPartnerPublication===true||underdogDiscordAllowed(cfg))&&Array.isArray(report?.movement)){
    try{
     const {discover}=require("./multisport-board-model-intake.cjs"),{fromPartner}=require("./morning-paper-research.cjs");

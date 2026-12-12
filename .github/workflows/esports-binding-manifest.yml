@@ -5,6 +5,10 @@ on:
   workflow_dispatch:
     inputs:
       date: {description: 'Pacific capture date YYYY-MM-DD (default today)', required: false, default: ''}
+  # Right after each protected morning capture window (07:45 and 10:45 PST), so offers on the 06:00 and 09:00 Underdog
+  # boards bind and freeze before their matches. The window guard below still applies.
+  schedule:
+    - cron: '45 15,18 * * *'
 permissions:
   contents: read
 concurrency:
@@ -23,7 +27,7 @@ jobs:
       - run: node --test test/esports-binding-manifest.test.cjs test/esports-breakingpoint-binding-dryrun.test.cjs test/esports-dota-forecast.test.cjs test/esports-dota-grading.test.cjs
   bind:
     needs: test
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -155,3 +155,15 @@ def accuracy(game: Game="all"):
         GROUP BY c.game,c.model_name,c.model_version
         ORDER BY c.game,c.model_name,c.model_version
     """,(game,game)).fetchall())
+
+
+@app.get("/api/stats/sports")
+def sport_grading_summary():
+    # Only the explicit sanitized read-model view is exposed. Existing deployments
+    # without migration 004 remain operational and report the endpoint unavailable.
+    return read(lambda c: c.execute("""
+        SELECT generated_at,sport,rows,correct,incorrect,decided,pending,push,void,
+               no_direction,brier,log_loss,probability_rows,directional_hit_rate,
+               research_only,model_approved
+        FROM public_research.sport_grading_summary ORDER BY sport
+    """).fetchall())

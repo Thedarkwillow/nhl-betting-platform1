@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths: ['.github/workflows/esports-free-three-provider-collection.yml','scripts/esports-free-source-adapters.cjs']
   workflow_dispatch:
+    inputs:
+      mode: {description: 'collect (default) or grid-probe (counts only, no writes)', required: false, default: 'collect'}
   schedule:
     - cron: '20 16 * * *'
 permissions:
@@ -24,9 +26,25 @@ jobs:
         with:
           node-version: '22'
       - run: node --test test/esports-free-source-adapters.test.cjs test/esports-research-v1.test.cjs test/esports-lol-count-challenger.test.cjs test/esports-prospective-archive.test.cjs test/dota-series-archive-review.test.cjs
+  grid-probe:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'grid-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: GRID Open Access series counts (no writes)
+        env:
+          GRID_API_KEY: ${{ secrets.GRID_API_KEY || secrets.RIOT_GRID_API_KEY || secrets.GRID }}
+        run: node scripts/grid-open-access-probe.cjs
   collect:
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.mode != 'grid-probe')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

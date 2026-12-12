@@ -2,12 +2,13 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-12T06:31:06.071Z",
+  "updatedAt": "2026-12-12T06:54:29.177Z",
   "session": {
-    "kind": "released",
+    "kind": "manual",
     "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
-    "releasedAt": "2026-12-12T06:31:06.071Z",
-    "note": "Manual Claude Code session released at owner direction (Dec 11 22:24 PT). No manual claude-models session is active. The scheduled Prop Nexus — Claude Models task may resume every claim, pending task and handoff below. Its reminders into the manual session were deleted."
+    "startedAt": "2026-12-12T06:54:29.177Z",
+    "until": "2026-12-12T09:00:00Z",
+    "note": "Time-boxed manual session (owner direction Dec 11 22:53 PT) until 09:00 UTC (01:00 PT). After that time, or once session.kind is released, the scheduled Prop Nexus — Claude Models task may resume all claims and pendingTasks. Do not run a scheduled claude-models session before then."
   },
   "claims": [
     {

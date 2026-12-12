@@ -61,3 +61,45 @@ test("Goblin daily aggregate is deduped by Pacific day and never becomes a recom
  a.equal(D.productionItems(null,null,now+86400000,g,q).length,0);a.equal(D.productionItems(null,null,now,g,null).length,0);
  a.equal(D.productionItems(null,null,now,{...g,modelApproved:true},q).length,0);
 });
+
+test("named archive observations route individual authorized Standard and Goblin with exact prior line",()=>{
+ const oldAt=new Date(now-3600000).toISOString(),newAt=at,start=new Date(now+3600000).toISOString();
+ const o=(id,line,tier="standard",sides=["Higher","Lower"])=>({offerId:id,providerPlayerId:id,providerEventId:"event",identity:{player:"Fixture "+id,startAt:start},market:"points",period:"full_game",line,tier,sides});
+ const before=o("a",10),after=o("a",11),added=o("b",2,"goblin",["Lower"]),demon=o("c",20,"demon"),u=o("d",3);
+ const m={...movement,platform:"PrizePicks",sport:"NBA",earlierObservedAt:oldAt,laterObservedAt:newAt};
+ const input=(obs,digest,rows)=>({platform:"PrizePicks",sport:"NBA",r:{sha256:digest,observedAt:obs},d:{source:"partner-api.prizepicks.com",rows}});
+ const rows=[after,added,demon,u].map(x=>({platform:"PrizePicks",source:"partner-api.prizepicks.com",sport:"NBA",sourceDigest:m.laterDigest,observedAt:newAt,player:x.identity.player,market:x.market,tier:x.tier,line:x.line,gameStartAt:start,researchOnly:true,notRecommendation:true}));
+ rows[3].source="unknown";
+ const doc={...report,ownerApprovedDerivedPartnerPublication:true,rows,movement:[m]};
+ const inputs=[input(oldAt,m.earlierDigest,[before]),input(newAt,m.laterDigest,[after,added,demon,u])],convert=(_s,r)=>r;
+ const items=D.namedObservations(doc,inputs,now,convert);
+ a.equal(items.length,2);a.match(items.find(x=>x.dest==="lineChanges").content,/10 → 11/);a.match(items.find(x=>x.dest==="newProps").content,/Fixture b.*2.*Lower/);
+ a.ok(items.every(x=>x.content.includes("Not a recommendation")&&!x.content.includes("Fixture c")));
+ a.equal(D.namedObservations({...doc,ownerApprovedDerivedPartnerPublication:false},inputs,now,convert).length,0);
+ a.equal(D.namedObservations(doc,inputs.slice(1),now,convert).length,0);
+ a.equal(D.namedObservations(doc,inputs,now+7200000,convert).length,0);
+});
+
+test("six separate platform channels are opt-in and fail closed on duplicate IDs",()=>{
+ const split={PrizePicks:cfg.channels,Underdog:{newProps:"711111111111111111",lineChanges:"811111111111111111",recommendations:"911111111111111111"}};
+ a.deepEqual(D.config({...env,ELITE_STRIKERS_PLATFORM_ROUTES:JSON.stringify(split)}).split,split);
+ a.equal(D.config({...env,ELITE_STRIKERS_PLATFORM_ROUTES:JSON.stringify({...split,Underdog:cfg.channels})}).status,"invalid_split_routes");
+});
+
+test("named Underdog observations require exactly the owner-authorized split and matching archive receipts",()=>{
+ const split={PrizePicks:cfg.channels,Underdog:{newProps:"1581098248381272074",lineChanges:"1581099068061647048",recommendations:"1581099219127632045"}};
+ const c=D.config({...env,ELITE_STRIKERS_PLATFORM_ROUTES:JSON.stringify(split)});
+ const start=new Date(now+3600000).toISOString();
+ const o=(id,line)=>({offerId:id,providerPlayerId:id,providerEventId:"event",identity:{player:"Fixture "+id,startAt:start},market:"shots",period:"full_game",line,tier:"native_variant",sides:["Higher"],nativeOffer:{expiresAt:null}});
+ const old=[o("a",10)],latest=[o("a",11),o("b",2)];
+ const input=(obs,sha256,rows)=>({platform:"Underdog",sport:movement.sport,r:{sha256,observedAt:obs},d:{source:"https://api.underdogfantasy.com/v1/over_under_lines",rows}});
+ const inputs=[input(movement.earlierObservedAt,movement.earlierDigest,old),input(movement.laterObservedAt,movement.laterDigest,latest)];
+ const doc={kind:"public_multisport_board_model_research_v1",researchOnly:true,rawRowsPublished:0,movement:[movement]};
+ const convert=d=>d.rows;
+ const items=D.namedUnderdogObservations(doc,inputs,now,convert,c);
+ a.equal(items.length,2);a.match(items.find(x=>x.dest==="lineChanges").content,/10 → 11/);a.match(items.find(x=>x.dest==="newProps").content,/Fixture b/);
+ a.ok(items.every(x=>x.platform==="Underdog"&&x.content.includes("Not a recommendation")));
+ a.equal(D.namedUnderdogObservations(doc,inputs,now,convert,D.config(env)).length,0);
+ a.equal(D.namedUnderdogObservations(doc,inputs.slice(1),now,convert,c).length,0);
+ a.equal(D.namedUnderdogObservations(doc,inputs,now+7200000,convert,c).length,0);
+});

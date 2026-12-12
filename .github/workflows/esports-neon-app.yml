@@ -36,9 +36,16 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r apps/esports-neon/backend/requirements.txt httpx
-      - run: python -m py_compile apps/esports-neon/backend/api.py
+      - run: python -m py_compile apps/esports-neon/backend/api.py apps/esports-neon/check_live.py
       - run: python check_api.py
         working-directory: apps/esports-neon
+      - name: Check the live job invokes only its Python entry point
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          job = Path(".github/workflows/esports-neon-app.yml").read_text().split("\n  neon-readback:\n")[1]
+          assert job.split("          DATABASE_URL:", 1)[1].split("\n", 1)[1].strip() == "run: python check_live.py"
+          PY
   neon-readback:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -51,19 +58,7 @@ jobs:
       - run: pip install -r apps/esports-neon/backend/requirements.txt httpx
       - working-directory: apps/esports-neon
         env:
+          # Trust the hosted runner CA bundle for libpq verify-full connections.
+          PGSSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
           DATABASE_URL: ${{ secrets.ESPORTS_NEON_READONLY_DATABASE_URL }}
-        run: |
-          python - <<'PY'
-          import os
-          from fastapi.testclient import TestClient
-          from backend.api import app
-          assert os.environ.get("DATABASE_URL"), "Missing read-only Neon connection secret"
-          import psycopg
-          with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-              assert conn.execute("SELECT current_database(), pg_has_role(current_user,'pn_website_read','USAGE'), NOT has_table_privilege('esports.matches','INSERT,UPDATE,DELETE,TRUNCATE'), (SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid())").fetchone() == ("prop_nexus",True,True,True)
-          with TestClient(app) as client:
-              for path in ("matches/upcoming", "matches/finished", "stats/accuracy"):
-                  response = client.get("/api/" + path)
-                  assert response.status_code == 200, f"{path}: HTTP {response.status_code}"
-                  print(path, "rows:", len(response.json()))
-          PY
+        run: python check_live.py

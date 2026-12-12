@@ -2,13 +2,13 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-12T07:26:11.395Z",
+  "updatedAt": "2026-12-12T07:34:08.000Z",
   "session": {
-    "kind": "released",
-    "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
-    "releasedAt": "2026-12-12T07:26:11.395Z",
+    "kind": "project",
+    "id": "session_01QSR65bQTo62qvQw8yi1kSy",
+    "startedAt": "2026-12-12T07:34:08.000Z",
     "handover": "docs/development-reports/2026-12-12-claude-models-handover.md",
-    "note": "Manual session ended and handed over (owner direction Dec 11 23:15 PT) to the Claude Models agent in the Prop Nexus Claude Project. No manual claude-models session is active; the scheduled task and the Project agent may resume every claim, pendingTask and handoff below."
+    "note": "Claude Models lane re-claimed by the Claude Models thread in the Prop Nexus Claude Project (owner transition, Dec 11 23:32 PT). This session owns every claim, pendingTask and handoff below. The scheduled Prop Nexus — Claude Models task must not run overlapping work while session.kind is project; it may do read-only review only."
   },
   "claims": [
     {
@@ -42,7 +42,7 @@
       ],
       "next": "two timed successes (48700402443, 48817195709) + sequential identical; timeout reduction proposed to owner; V5 inputs depend on holds dispatch handoff",
       "task": "RP-CHALLENGER-V5-124",
-      "owner": "claude-models (scheduled agent may resume)"
+      "owner": "claude-models (Prop Nexus project thread)"
     },
     {
       "status": "active",
@@ -51,7 +51,7 @@
       ],
       "note": "frozen V4 sources are in coordination/frozen-paths.json and are never edited",
       "task": "RP-CHALLENGER-V4-RESERVE-123",
-      "owner": "claude-models (scheduled agent may resume)"
+      "owner": "claude-models (Prop Nexus project thread)"
     },
     {
       "status": "active",
@@ -71,7 +71,7 @@
       ],
       "next": "coverage complete after dedup (307/307); accumulate slates; per-market reliability once >=10 slates",
       "task": "RP-GOBLIN-PROBABILITY-129",
-      "owner": "claude-models (scheduled agent may resume)"
+      "owner": "claude-models (Prop Nexus project thread)"
     },
     {
       "status": "active",
@@ -85,7 +85,7 @@
       ],
       "next": "744 Dec 9 NHL rows settle in the Dec 11 03:50 PT primary assessment (finals archived by run 48548811293); verify then",
       "task": "RP-PENDING-BACKLOG-128",
-      "owner": "claude-models (scheduled agent may resume)"
+      "owner": "claude-models (Prop Nexus project thread)"
     },
     {
       "status": "active",
@@ -98,7 +98,7 @@
         987
       ],
       "task": "RP-PAPER-DAILY-GRADE-65",
-      "owner": "claude-models (scheduled agent may resume)"
+      "owner": "claude-models (Prop Nexus project thread)"
     },
     {
       "task": "NBA identity coverage (readiness board_replay_match_rate_low)",
@@ -112,7 +112,7 @@
         1054
       ],
       "next": "Dec 11 gap = NBA Cup championship (non-regular-season id; correct abstention); recheck Dec 12 readiness",
-      "owner": "claude-models (scheduled agent may resume)",
+      "owner": "claude-models (Prop Nexus project thread)",
       "note": "Known overlap (pre-existing): claude-esports NBA-ROSTER-IDENTITY-JERSEY also claims scripts/nba-official-preview-schedule.cjs and scripts/odds-dfs-independent-identity.cjs. Coordinate in coordination files before editing either file."
     },
     {
@@ -123,12 +123,12 @@
         "src/sportsbook-discrepancy-research.cjs"
       ],
       "next": "measure match rate by market after tonight's grading; no spend change",
-      "owner": "claude-models (scheduled agent may resume)"
+      "owner": "claude-models (Prop Nexus project thread)"
     },
     {
       "task": "cg-2026-12-12-neon-staging-writer-ready",
       "status": "active",
-      "owner": "claude-models (scheduled agent may resume)",
+      "owner": "claude-models (Prop Nexus project thread)",
       "paths": [
         "apps/esports-neon/PROPS_WRITER_CONTRACT.md",
         "apps/esports-neon/sql/002_player_props.sql",
@@ -293,7 +293,8 @@
     "ce-2026-12-11-reader-tiers-modes (implemented #1068)",
     "ce-2026-12-11-prizepicks-nba-oddsapi-slice (implemented #1069; production 48889919834)",
     "cg-2026-12-12-neon-staging-writer-ready (received; offline writer queued for the scheduled agent; not started)",
-    "cg-20261212-vlr-clock-qualification (done #1108: VLR clock normalization and 90-minute gate before grade lookup; clockExcluded/clockInvalid counts)"
+    "cg-20261212-vlr-clock-qualification (done #1108: VLR clock normalization and 90-minute gate before grade lookup; clockExcluded/clockInvalid counts)",
+    "2026-12-12 owner transition: Claude Models lane moves to the Prop Nexus project thread; handover #1111 read. Infrastructure lane (#1112) replaces ChatGPT for Discord, Cloudflare, captures, website and Neon migrations; cm-2026-12-12-props-writer-wiring will be retargeted to claude-infrastructure once #1112 merges and the audit recognises that lane."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline).",
   "pendingTasks": [

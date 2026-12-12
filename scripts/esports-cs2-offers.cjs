@@ -39,7 +39,11 @@ function toDocs(records){
 // Name keys for one dataset name: the whole name, and the nickname when the name carries one in quotes
 // (full-name style such as First "nick" Last). Partner offers use the nickname; both sides are compared exactly.
 const QUOTED=/["\u201c\u201d'\u2018\u2019`]([^"\u201c\u201d\u2018\u2019`]{1,40})["\u201c\u201d'\u2018\u2019`]/;
-function nameKeys(name){const out=new Set(),full=C.norm(name);if(full)out.add(full);const q=QUOTED.exec(String(name??""));if(q){const n=C.norm(q[1]);if(n)out.add(n);}return [...out];}
+// Also the "Nick (Real Name)" / "Real Name (Nick)" style: whichever side of the parentheses is a single word is a nickname key.
+function nameKeys(name){const raw=String(name??""),out=new Set(),full=C.norm(raw);if(full)out.add(full);const q=QUOTED.exec(raw);if(q){const n=C.norm(q[1]);if(n)out.add(n);}
+ const p=/^\s*([^()]*?)\s*\(([^()]*)\)\s*$/.exec(raw);
+ if(p)for(const part of [p[1],p[2]]){const w=part.trim();if(w&&!/\s/.test(w)){const n=C.norm(w);if(n)out.add(n);}}
+ return [...out];}
 // Exact normalized name -> players active in the window, with their latest team.
 function recentIndex(records,names,beforeMs,days=90){
  const latest=new Map();

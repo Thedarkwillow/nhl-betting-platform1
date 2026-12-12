@@ -48,3 +48,8 @@ test("full-style dataset names also match on the quoted nickname",()=>{
  assert.deepEqual(S.nameKeys("Nikola ‘NiKo’ Kovač").includes("niko"),true);
  assert.deepEqual(S.nameKeys("dev1ce"),["dev1ce"]);
 });
+test("parenthesised names give the single-word side as a nickname key",()=>{
+ assert.ok(S.nameKeys("s1mple (Oleksandr Kostyliev)").includes("s1mple"));
+ assert.ok(S.nameKeys("Oleksandr Kostyliev (s1mple)").includes("s1mple"));
+ assert.ok(!S.nameKeys("Oleksandr Kostyliev (Ukraine team)").includes("ukraine"));
+});

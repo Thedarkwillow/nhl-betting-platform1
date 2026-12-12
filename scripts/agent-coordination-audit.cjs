@@ -1,6 +1,6 @@
 "use strict";
 const fs=require("node:fs");
-const lanes=["claude-models","claude-esports","chatgpt"];
+const lanes=["claude-models","claude-esports","chatgpt","claude-infrastructure"];
 function protectedWindow(now){const p=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(now));const m=Number(p.find(x=>x.type==="hour").value)*60+Number(p.find(x=>x.type==="minute").value);return (m>=350&&m<=460)||(m>=530&&m<=640);}
 function audit(states,prs=[],runs=[],now=Date.now(),frozen=[]){
  const findings=[],claims=[],handoffs=[],ack=new Map();

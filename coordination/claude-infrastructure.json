@@ -2,17 +2,18 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-12T18:46:06Z",
+  "updatedAt": "2026-12-12T22:30:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
       "status": "active",
       "paths": [
         "coordination/claude-infrastructure.json",
-        "docs/development-reports/2026-12-12-claude-infrastructure-takeover.md"
+        "docs/development-reports/2026-12-12-claude-infrastructure-takeover.md",
+        "docs/development-reports/2026-12-12-claude-infrastructure.md"
       ],
       "prs": [],
-      "next": "Read-only verification of capture dispatch, Discord receipts and Neon dry-run batches. chatgpt claims stay with chatgpt until verifiably idle; transfer recorded per claim via handoff, never automatic."
+      "next": "2026-12-12 22:2xZ run: read-only verification done (see dated report). Remaining: transfer acknowledgement of inbound chatgpt-lane handoffs one by one."
     },
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -29,7 +30,7 @@
         1067,
         1074
       ],
-      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Merged #1067 and #1074; verify production alerts run 48907628277 and scheduler deployment 48907611148; require named receipts, not green status.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion."
+      "next": "Verified 2026-12-12: run 49030792567 production_delivered sent=4, alreadyClaimed=24, failed=0, all 7 destinations verified, rawRowsPublished=0. Named observations only; 0 recommendations (none qualified). Keep monitoring; acceptance still needs a qualified-recommendation receipt."
     },
     {
       "task": "automation: workflow failure supervisor",
@@ -49,7 +50,7 @@
         "test/publish-pickfinder-derived.test.cjs"
       ],
       "prs": [],
-      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Verify size failure and scoped limit. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion."
+      "next": "Relabelled shared publisher commit identity from PickFinder to public research (publish-pickfinder-derived.cjs; 9/9 tests). Size-limit verification still open."
     },
     {
       "task": "RP-CHALLENGER-V5-124 snapshot backup dispatch",
@@ -61,7 +62,7 @@
       "prs": [
         1116
       ],
-      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Backup implementation and 19/19 local scheduler tests passed; verify hosted CI and Worker deployment plus actual next-slot dispatch. One dispatch per slot, active-run guard.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion. | Also: Sunday 09:15 PT NFL context-holds window exception (owner decision 2026-12-11 23:41 PT; owner approved scheduler ownership 2026-12-12) in #1116."
+      "next": "Worker deployed 2026-12-12T18:53Z (run 49012673461, version db3e8ef5), dispatches observed every cron tick since 19:06Z. First Sunday 09:15 PT NFL context-holds slot is 2026-12-13 17:15Z: verify one dispatch, active-run guard and archive readback."
     },
     {
       "task": "ESPORTS-NEON-STEP4",
@@ -81,7 +82,7 @@
         1091,
         1093
       ],
-      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Ohio staging 001\u2013004 applied and read back. Restricted SQL-created login roles pn_esports_archive_ingest and pn_props_ingest provisioned without passwords; verified disjoint insert-only permissions. Owner must set passwords in Neon Console and copy directly into GitHub Actions secrets, never chat or repo. Existing Oregon connection unchanged. Verify staging ingestion and dashboard deployment separately.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion."
+      "next": "Blocked on owner: staging branch br-royal-band-beb3c6j5 read back 2026-12-12 22:2xZ: all six pn_* roles still have no password; valorant_match_documents=0, props.offers=0, qualification_slices=90. Apply dispatches fail closed by design (ESPORTS_NEON_STAGING_WRITE_ENABLED != 1)."
     }
   ],
   "handoffs": [

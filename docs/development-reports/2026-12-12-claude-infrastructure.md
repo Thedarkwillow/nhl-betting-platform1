@@ -1,0 +1,36 @@
+# 2026-12-12 — claude-infrastructure run (manual, 22:15Z / 14:15 PT)
+
+Outside protected windows. No other claude-infrastructure session active (no open lane PR, no non-main lane runs since 19:15Z). The daily briefing is not due: this run started after 13:40 PT.
+
+## Verified production evidence (read-only)
+
+| Area | Evidence | Result |
+|---|---|---|
+| 6 AM capture | Odds API 48983361187, direct PrizePicks 48983361171, Underdog 48983361245 | `scheduledCaptureVerified: true`, `external_in_hour_dispatch`, archive readback verified, 0 raw rows published |
+| 9 AM capture | Odds API 49001557830, direct PrizePicks 49001557583, Underdog 49001557757 | Same; NBA 6/8 events captured (5,714 PP / 1,291 UD rows); morning movement comparable events 6 |
+| Odds API quota | Both slots | 280 credits each (cap 280), reserve 2,000, remaining 13,378. NHL 0/17 and NFL 0/15 events captured (`complete_event_exceeds_budget` / `quota_or_provider_stop`) |
+| Cloudflare backup | Deploy run 49012673461 | Worker `nhl-board-dispatcher` version db3e8ef5 deployed 18:53Z with #1116; dispatches seen every cron tick since 19:06Z |
+| Finals watchdog | 49026033382 | All lanes `slot_already_served` / `grading_already_followed`. The 13 cancellations were pending-queue replacements (`cancel-in-progress: false`), not failures |
+| Discord | Elite Strikers 49030792567 | `production_delivered`, sent 4, alreadyClaimed 24, failed 0, 7/7 destinations verified, paidRequests 0. Named observations only; 0 recommendations |
+| Website | Mobile verification | Last failure 14:09Z; green from 14:29Z on |
+| Neon | Project cool-violet-62265442, staging branch br-royal-band-beb3c6j5 | Schema present; all six `pn_*` roles have no password; valorant docs 0, props offers 0, qualification_slices 90, report snapshots 1 |
+
+## Failures in last 24h (133 failed/cancelled)
+- Morning capture `schedule` failures at 08:30–08:56Z (00:30 PT) came from an old cron trigger. Current workflows have no `schedule` trigger, and Worker dispatches at 6/9 AM succeeded.
+- Restricted Valorant Neon intake: apply requested while writes are disabled, so it fails closed by design. Owner blocker.
+- Partner esports offer collection (18:52Z): claude-esports lane, not touched.
+- Full regression suite failures at 18:45–18:52Z: green on main since 18:57Z.
+
+## Change in this PR
+- `scripts/publish-pickfinder-derived.cjs`: the shared publisher's commit identity is now "Prop Nexus public research reporting" / "Publish validated public research website report". It was labelled "PickFinder" but publishes our own derived research; ~390 commits/day carried a retired-source label. 9/9 publisher tests pass. Logic is unchanged.
+
+## Roadmap status
+Unchanged. Nothing newly meets acceptance criteria.
+
+## Blockers needing owner
+1. Neon: set passwords for `pn_esports_archive_ingest` and `pn_props_ingest` in the Neon Console, then paste them straight into GitHub Actions secrets (never into chat or the repo).
+2. Odds API: the 280-credit per-slot cap covers NBA only. NHL/NFL scheduled captures need an owner budget decision within existing credits.
+
+## Next run
+- Verify the first Sunday 09:15 PT NFL context-holds dispatch (2026-12-13 17:15Z): one dispatch, guard, readback.
+- Acknowledge inbound chatgpt-lane handoffs individually.

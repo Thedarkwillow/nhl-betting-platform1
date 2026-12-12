@@ -41,3 +41,11 @@ Lane: traditional sports, V1–V5 evaluation, V5, Goblin research, grading. Owne
 ## Roadmap
 
 Unchanged. No task has production acceptance beyond research evidence.
+
+## 02:35 UTC follow-up
+
+- **V4 evaluation 48899286445 was cancelled at 170 min (02:27 UTC).** It started before #1079 merged, so it ran under the old limit. This is the second consecutive cancellation (48781212915 was the first).
+- Re-dispatched on main under the 240-minute limit as run 48920107583; its stage timings will show where the time goes. The V5 evaluation refreshes only after a V4 success, so `data/challenger-v5-evaluation.json` is still from 05:09 UTC Dec 11.
+- **V5 near-game rescore fires automatically** after each `Pregame context holds` run: 48912864535, 48914506174, 48916085425, 48917679935, 48919113257, all successful.
+  - Each archived 31 rows from 25–29 hold documents, with `changedFromV4 0` (no layer applied, weights 0).
+  - Rows repeat across runs while still inside the horizon. Qualification counts each offer once per model.

@@ -2,11 +2,13 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-12T01:17:25.552Z",
+  "updatedAt": "2026-12-12T06:24:45.000Z",
   "session": {
-    "kind": "manual",
-    "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
-    "note": "Manual Claude Code session active; no claude-models cloud scheduled task should run until this session releases its claims here."
+    "kind": "scheduled",
+    "id": "routine:Prop Nexus — Claude Models",
+    "releasedManualSession": "session_01QSR65YxBSM6ya7xLJb7fhk",
+    "releasedAt": "2026-12-12T06:24:45.000Z",
+    "note": "Owner-directed release of manual ownership. All claims, PR references, blockers and handoffs below are preserved and now owned by the scheduled claude-models agent, which should resume them per coordination/CLAUDE_TASKS.md."
   },
   "claims": [
     {
@@ -258,5 +260,5 @@
     "ce-2026-12-11-reader-tiers-modes (implemented #1068)",
     "ce-2026-12-11-prizepicks-nba-oddsapi-slice (implemented #1069; production 48889919834)"
   ],
-  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md."
+  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs."
 }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_nhl_nfl_original_git_frozen_model_scorecards_v1",
-  "generatedAt": "2026-12-12T03:35:55.620Z",
+  "generatedAt": "2026-12-12T03:41:31.196Z",
   "sources": {
     "nhlOriginalFrozenBaselineAt": "2026-12-12T03:23:38.444Z",
     "nflFirstGitForecastAuditAt": "2026-12-11T04:45:57.759Z",

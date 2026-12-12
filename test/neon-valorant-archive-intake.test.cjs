@@ -40,3 +40,5 @@ test("bounded archive scan quarantines divergent copies and suppresses identical
  assert.equal(batch.eligible,0);assert.equal(batch.duplicates,1);assert.equal(batch.rejected.conflicting_match_archive,1);assert.equal(batch.nextIndex,4);
  const one=await readBatch({read},{start:1,limit:2,now});assert.equal(one.eligible,1);assert.equal(one.duplicates,1);
 });
+
+test("skip nonfinal records but retain valid completed records",async()=>{const d=fixture();d.match.final=false;d.match.completed=false;const a=pack(d),b=pack(fixture(),2);const map=new Map([[a.ik,a.ix],[b.ik,b.ix],[a.key,a.bytes],[b.key,b.bytes]]);const batch=await readBatch({read:async k=>map.get(k)??null},{start:1,limit:2,now});assert.equal(batch.eligible,1);assert.deepEqual(batch.skipped,{not_final:1});assert.deepEqual(batch.rejected,{});d.match.team1Id=null;assert.throws(()=>run(d),/invalid_teams/);});

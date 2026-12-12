@@ -163,7 +163,7 @@ async function readAll(a){
 if(require.main===module)(async()=>{
  const args=process.argv.slice(2),dry=args.includes("--dry");
  if(args.includes("--final-recheck")){const r=await finalRecheck(archiveFrom(process.env),{dry,maxRequests:Number(process.env.VLR_MAX_REQUESTS||40)});console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_budget")process.exitCode=1;return;}
- constfrom=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[0]??1),to=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[1]??from);
+ const from=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[0]??1),to=Number(args.find(x=>/^--pages=/.test(x))?.split("=")[1]?.split("-")[1]??from);
  const pages=[];for(let p=from;p<=Math.min(to,from+20);p++)pages.push(p);
  const r=await collect(archiveFrom(process.env),{dry,pages,maxRequests:Number(process.env.VLR_MAX_REQUESTS||60),budgetMs:Number(process.env.VLR_TIME_BUDGET_MIN||38)*60000});
  console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_budget")process.exitCode=1;

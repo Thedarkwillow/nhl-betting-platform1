@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "agent": "claude-infrastructure",
+  "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
+  "updatedAt": "2026-12-12T07:32:40Z",
+  "claims": [
+    {
+      "task": "INFRA-TRANSITION-AUDIT",
+      "status": "active",
+      "paths": [
+        "coordination/claude-infrastructure.json",
+        "docs/development-reports/2026-12-12-claude-infrastructure-takeover.md"
+      ],
+      "prs": [],
+      "next": "Read-only verification of capture dispatch, Discord receipts and Neon dry-run batches. chatgpt claims stay with chatgpt until verifiably idle; transfer recorded per claim via handoff, never automatic."
+    }
+  ],
+  "handoffs": [
+    {
+      "id": "ci-2026-12-12-chatgpt-claim-transfer",
+      "to": "chatgpt",
+      "task": "INFRA-TRANSITION-AUDIT",
+      "request": "Owner is moving the chatgpt lane (automation, website, Discord, Neon, quotas, production verification, roadmap) to claude-infrastructure. For each active chatgpt claim (RP-DISCORD-EXTERNAL-127-PRODUCTION, workflow failure supervisor, multisport board publication, RP-CHALLENGER-V5-124 snapshot backup dispatch, ESPORTS-NEON-STEP4) and each open inbound handoff, mark it released (status done with a note) or record why it must stay. claude-infrastructure will not edit claimed paths until released or idle with no open PR or run for 24 hours.",
+      "status": "open"
+    }
+  ],
+  "acknowledged": [],
+  "pendingTransfer": {
+    "fromChatgptClaims": [
+      "RP-DISCORD-EXTERNAL-127-PRODUCTION",
+      "automation: workflow failure supervisor",
+      "publication: multisport board model research",
+      "RP-CHALLENGER-V5-124 snapshot backup dispatch",
+      "ESPORTS-NEON-STEP4"
+    ],
+    "inboundHandoffsAddressedToChatgpt": [
+      "cm-2026-12-10-binding-cadence",
+      "cm-2026-12-10-roadmap-tasks",
+      "cm-2026-12-10-finals-before-grade",
+      "cm-2026-12-10-supervisor-r2-key",
+      "cm-2026-12-10-multisport-publish-cap",
+      "cm-2026-12-10-mobile-player-profiles",
+      "cm-2026-12-10-scheduler-new-workflows",
+      "cm-2026-12-10-neon-split",
+      "cm-2026-12-11-capture-cron-timezone",
+      "cm-2026-12-12-neon-props-review",
+      "cm-2026-12-12-context-holds-downstream",
+      "ce-2026-12-12-neon-source-contract"
+    ]
+  },
+  "note": "Manual claude-infrastructure thread claim; a scheduled infrastructure session must read this file first and must not overlap."
+}

@@ -56,9 +56,10 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  const get=http({client,pause,report,maxRequests});
  const list=await get("/matches");if(!list){report.status="vlr_list_unavailable";return report;}
  // Upcoming pages in list order until past the latest partner start plus 2 hours.
- const latest=Math.max(...live.map(o=>dt(o.eventStartsAt))),upcoming=[];
- for(const id of VLR.resultIds(list)){const h=await get("/"+id+"/");if(!h)break;let x;try{x=VLR.parseMatch(h,id);}catch{continue;}
-  if(!Number.isFinite(dt(x.match.datetime))||!x.match.team1Id||!x.match.team2Id)continue;// The list is not strictly chronological (live and far-future entries appear among same-day ones), so a match
+ const latest=Math.max(...live.map(o=>dt(o.eventStartsAt))),upcoming=[];report.listSkips={};
+ for(const id of VLR.resultIds(list)){const h=await get("/"+id+"/");if(!h)break;let x;try{x=VLR.parseMatch(h,id);}catch{report.listSkips.parse=(report.listSkips.parse??0)+1;continue;}
+  if(!Number.isFinite(dt(x.match.datetime))){report.listSkips.noTime=(report.listSkips.noTime??0)+1;continue;}
+  if(!x.match.team1Id||!x.match.team2Id){report.listSkips.noTeamIds=(report.listSkips.noTeamIds??0)+1;continue;}// The list is not strictly chronological (live and far-future entries appear among same-day ones), so a match
   // beyond the window is skipped, not treated as the end of the list.
   if(dt(x.match.datetime)>latest+2*3600000){report.skippedBeyondWindow=(report.skippedBeyondWindow??0)+1;continue;}upcoming.push(x.match);}
  report.vlr={upcomingPages:upcoming.length,listedIds:VLR.resultIds(list).length,upcomingSpanHours:upcoming.length?[Math.round((Math.min(...upcoming.map(m=>dt(m.datetime)))-t)/3600000),Math.round((Math.max(...upcoming.map(m=>dt(m.datetime)))-t)/3600000)]:null};

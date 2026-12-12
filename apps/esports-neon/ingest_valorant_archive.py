@@ -47,7 +47,9 @@ def write_batch(conn, records, *, enforce_role=True):
                                AND (rolsuper OR rolcreaterole OR rolcreatedb))
                 AND NOT has_schema_privilege('pn_website_read','esports_archive','USAGE')
                 AND NOT has_table_privilege(current_user,'esports_archive.valorant_match_documents','UPDATE,DELETE,TRUNCATE')
-                AND NOT has_table_privilege(current_user,'props.predictions','INSERT')""")
+                AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                               WHERE n.nspname='props' AND c.relkind='r'
+                                 AND has_table_privilege(current_user,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE'))""")
             if cur.fetchone()[0] is not True:
                 raise ValueError("invalid staging permissions")
         for row in records:

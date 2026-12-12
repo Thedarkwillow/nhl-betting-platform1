@@ -18,7 +18,7 @@ const SITES={
  draft5:{origin:"https://draft5.gg",seeds:[],chains:[{start:"/resultados",steps:["^/partida/\\d+-"]}]},
  gosugamers:{origin:"https://www.gosugamers.net",seeds:[],chains:[{start:"/counterstrike/matches/results",steps:["^/counterstrike/tournaments/[^/]+/matches/[^/]+$"]}]},
  cybersport:{origin:"https://www.cybersport.ru",seeds:[],chains:[{start:"/matches/cs2",steps:["^/matches/[^/]*\\d{3,}"]}]},
- strafe:{origin:"https://www.strafe.com",seeds:[],chains:[{start:"/csgo",steps:["^/match/"]}]}
+ strafe:{origin:"https://www.strafe.com",seeds:[],chains:[{start:"/csgo",steps:["^/match/"]}],deepPaths:["legacyMatch.live","legacyMatch.header.players"]}
 };
 const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";
 const MAX=12,GAP=2000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -39,11 +39,11 @@ function robotsStar(text){
   if(key==="crawl-delay"&&Number.isFinite(Number(val)))out.crawlDelay=Number(val);}
  out.disallow=out.disallow.slice(0,40);return out;
 }
-function shape(html,origin,{deep=false,base=origin}={}){
+function shape(html,origin,{deep=false,base=origin,deepPaths=[]}={}){
  base=baseOf(html,base);
  const out={};
  const next=/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
- if(next){try{const d=JSON.parse(next[1]);out.nextData={page:d.page??null,pagePropsKeys:keysOf(d.props?.pageProps,deep?4:2),buildIdPresent:!!d.buildId};}catch{out.nextData="unparsable";}}
+ if(next){try{const d=JSON.parse(next[1]);out.nextData={page:d.page??null,pagePropsKeys:keysOf(d.props?.pageProps,deep?4:2),buildIdPresent:!!d.buildId};if(deep&&deepPaths.length)out.nextDataDeep=Object.fromEntries(deepPaths.map(k=>[k,keysOf(k.split(".").reduce((v,x)=>v?.[x],d.props?.pageProps),6)]));}catch{out.nextData="unparsable";}}
  if(deep&&next){try{const d=JSON.parse(next[1]),q=d.props?.pageProps?.trpcState?.json?.queries??[];out.trpcQueries=q.slice(0,20).map(x=>({key:JSON.stringify(x.queryKey).replace(/\d{3,}/g,"N").slice(0,120),data:keysOf(x.state?.data,3)}));}catch{}}
  out.nuxt=/window\.__NUXT__|__NUXT_DATA__/.test(html);
  out.nextFlight=/self\.__next_f\.push/.test(html);
@@ -81,7 +81,7 @@ function shape(html,origin,{deep=false,base=origin}={}){
  out.scriptSrcHosts=[...new Set([...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(m=>{try{return new URL(m[1],origin).host;}catch{return null;}}).filter(Boolean))].slice(0,8);
  return out;
 }
-async function site(name,{origin,seeds,chains=[]},client=fetch){
+async function site(name,{origin,seeds,chains=[],deepPaths=[]},client=fetch){
  const r={site:name,requests:0,robots:null,pages:[],stopped:null};let gap=GAP;
  const get=async path=>{
   if(r.requests>=MAX||r.stopped)return null;
@@ -103,7 +103,7 @@ async function site(name,{origin,seeds,chains=[]},client=fetch){
     if(!allowed(path)){r.pages.push({path,skipped:"robots_disallow"});break;}
     const p=await get(path);if(!p)break;
     const html=p.status===200&&/html/.test(p.type??"")?p.body:"";
-    r.pages.push({path,chainStep:i,status:p.status,type:p.type,bytes:p.bytes,digest:p.digest,...(html?shape(html,origin,{deep:true,base:origin+path}):{})});
+    r.pages.push({path,chainStep:i,status:p.status,type:p.type,bytes:p.bytes,digest:p.digest,...(html?shape(html,origin,{deep:true,base:origin+path,deepPaths}):{})});
     if(i===c.steps.length||!html)break;
     let next=null;
     // Special step: a completed match id from BreakingPoint's embedded match list.

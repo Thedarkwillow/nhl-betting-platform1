@@ -1,0 +1,39 @@
+"use strict";
+const test=require("node:test"),a=require("node:assert/strict");
+const {buildBatch}=require("../scripts/neon-props-batch.cjs");
+const idx="morning/challenger-pregame-v1/2026-12-11/index/0.json";
+const snap=(rows,extra={})=>({kind:"restricted_challenger_pregame_v1",key:"morning/challenger-pregame-v1/2026-12-11/07-dddddddddddddddd.json",indexKey:idx,indexDigest:"c".repeat(64),digest:"d".repeat(64),startedAt:"2026-12-11T15:45:00Z",completedAt:"2026-12-11T16:35:00Z",readbackAt:"2026-12-11T16:40:00Z",
+ revisions:{v1:"bfc753a139e7ba6e",v2:"137b7706d58d6b6d",v3:"15388355475c7ef7",v4:"62d35e5e7dc4b7cc"},v5:{revision:"0123456789abcdef"},rows,...extra});
+const row=(id,extra={})=>({platform:"PrizePicks",sport:"NHL",market:"sog",line:2.5,tier:"goblin",offerId:id,asOf:"2026-12-11T14:00:00Z",startAt:"2026-12-12T00:00:00Z",
+ pHigher:{v1:0.6,v2:0.55,v3:0.58,v4:0.61,v5:0.61},...extra});
+const settle=(id,outcome,extra={})=>[JSON.stringify(["PrizePicks",id,"2026-12-11T14:00:00Z"]),{r:{platform:"PrizePicks",offerId:id,asOf:"2026-12-11T14:00:00Z",market:"sog",line:2.5,eventId:2025020999,playerId:8478402,outcome,actual:outcome==="higher"?4:outcome==="lower"?1:null,...extra},key:"morning/paper-cal-v1/assessments/2026-12-12.json",digest:"e".repeat(64),at:"2026-12-12T11:55:00Z"}];
+const qual={kind:"public_model_qualification_v1",generatedAt:"2026-12-12T12:10:00Z",rule:"gates",slices:[
+ {model:"v1",modelRevision:"bfc753a139e7ba6e",frozen:true,platform:"PrizePicks",sport:"NHL",tier:"goblin",market:"sog",slates:1,rows:2,brier:0.2,historicalBrier:0.25,calibrationError:0.1,brierDiffVsHistorical:null,qualified:false},
+ {model:"esports_model",modelRevision:"a".repeat(16),frozen:false,platform:"PrizePicks",sport:"VALORANT",tier:"standard",market:"kills",slates:1,rows:1,qualified:false}]};
+
+test("archived pregame rows become offers, five model predictions and independent grades; pending stays ungraded",()=>{
+ const settled=new Map([settle("a","higher"),settle("b","pending"),settle("c","void")]);
+ const b=buildBatch({snaps:[snap([row("a"),row("b"),row("c")])],settled,qualification:qual,qualificationSha:"f".repeat(64),generatedAt:"2026-12-12T12:15:00Z"});
+ const [u]=b.documents;a.equal(b.counts.snapshot_documents,1);a.equal(u.snapshot_document.r2_key,idx);a.equal(u.snapshot_document.index_sha256,"c".repeat(64));a.equal(u.snapshot_document.sha256,"d".repeat(64));
+ a.equal(u.snapshot_document.completed_at,"2026-12-11T16:35:00Z");a.equal(u.snapshot_document.model_revisions.v5,"0123456789abcdef");
+ a.equal(b.counts.offers,3);a.equal(u.offers[0].event_id,"2025020999");a.equal(u.offers[0].native_offer_verified,true);
+ a.equal(b.counts.predictions,15);a.ok(u.predictions.every(p=>p.predicted_at==="2026-12-11T15:45:00Z"));a.equal(u.predictions.find(p=>p.model==="v5").frozen,false);
+ a.deepEqual(u.grades.map(g=>[g.outcome,g.actual]),[["higher",4],["void",null]]);
+ a.equal(b.counts.qualification_slices,1);a.equal(b.qualification.slices[0].sport,"NHL");
+});
+
+test("rejects what the hardened schema would refuse and counts each reason; never invents identity or probability",()=>{
+ const settled=new Map([settle("a","higher"),settle("m","higher",{line:3.5}),settle("late","higher"),settle("obs","higher"),settle("bad","lower",{actual:4})]);
+ settled.set(JSON.stringify(["PrizePicks","obs","2026-12-11T16:00:00Z"]),settle("obs","higher")[1]);
+ const rows=[row("a",{pHigher:{v1:1,v2:0.5}}),row("missing"),row("m"),row("s",{secondarySource:true}),row("e",{sport:"VALORANT"}),
+  row("late",{startAt:"2026-12-11T16:50:00Z"}),row("obs",{asOf:"2026-12-11T16:00:00Z"}),row("bad")];
+ const b=buildBatch({snaps:[snap(rows),snap([],{indexKey:"morning/challenger-pregame-v1/2026-12-11/07-dddddddddddddddd.json"}),snap([],{completedAt:"2026-12-11T17:00:00Z"})],
+  settled,qualification:{kind:"x"},qualificationSha:"f".repeat(64),generatedAt:"2026-12-12T12:15:00Z"});
+ a.deepEqual(b.counts.skipped,{probability_out_of_range:1,no_settlement_row_for_identity:1,identity_mismatch:1,secondary_odds_api_row:1,scope_outside_schema:1,
+  readback_within_15_min_of_start:1,offer_observed_after_snapshot:1,grade_inconsistent_with_line:1,snapshot_evidence_invalid:1,snapshot_clock_invalid:1,qualification_report_unverified:1});
+ a.equal(b.counts.predictions,6);a.equal(b.documents[0].predictions[0].model,"v2");a.equal(b.counts.grades,1);a.equal(b.qualification,null);
+});
+test("qualification slices keep only V1-V5 traditional slices with exact revisions",()=>{
+ const b=buildBatch({snaps:[],settled:new Map(),qualification:qual,qualificationSha:"f".repeat(64),generatedAt:"2026-12-12T12:15:00Z"});
+ a.equal(b.qualification.slices.length,1);a.deepEqual(b.counts.skipped,{slice_outside_schema:1});
+});

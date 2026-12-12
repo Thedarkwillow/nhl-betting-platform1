@@ -15,7 +15,8 @@ function credentials(env){
 function pick(d){
  if(!d||typeof d!=="object")return null;
  return {title:d.title??null,licenseName:d.licenseName??(Array.isArray(d.licenses)?d.licenses.map(l=>l.name).join(","):null),lastUpdated:d.lastUpdated??null,
-  totalBytes:d.totalBytes??null,downloadCount:d.downloadCount??null,currentVersionNumber:d.currentVersionNumber??null,subtitle:d.subtitle??null};
+  totalBytes:d.totalBytes??null,downloadCount:d.downloadCount??null,currentVersionNumber:d.currentVersionNumber??null,subtitle:d.subtitle??null,
+  description:typeof d.description==="string"?d.description.replace(/\s+/g," ").slice(0,1500):null};
 }
 async function run(env=process.env,client=fetch,log=console.log){
  const {present,candidates}=credentials(env);const report={kind:"kaggle_cs2_dataset_probe_v1",present,auth:[],datasets:[]};
@@ -29,6 +30,13 @@ async function run(env=process.env,client=fetch,log=console.log){
    const f=await client(API+"/datasets/list/"+ds,{headers:{...ok.headers,Accept:"application/json"}});x.filesStatus=f.status;
    if(f.ok){const j=await f.json();const files=j.datasetFiles||j.files||[];x.files=files.slice(0,40).map(z=>({name:z.name??z.nameNullable??null,bytes:z.totalBytes??z.totalBytesNullable??null,
     columns:Array.isArray(z.columns)?z.columns.slice(0,80).map(c=>c.name??c.nameNullable):null}));}
+   // Header row only for small CSVs (column names, never rows): stream the first chunk and stop.
+   for(const f of (x.files||[]).filter(z=>/\.csv$/i.test(z.name||"")).slice(0,8)){
+    const h=await client(API+"/datasets/download/"+ds+"/"+encodeURIComponent(f.name),{headers:{...ok.headers}});f.headerStatus=h.status;
+    if(h.ok&&h.body&&!/zip/.test(h.headers?.get?.("content-type")||"")){const rd=h.body.getReader();let buf="";while(!buf.includes("\n")&&buf.length<20000){const {done,value}=await rd.read();if(done)break;buf+=Buffer.from(value).toString("utf8");}
+     try{await rd.cancel();}catch{}f.header=buf.split(/\r?\n/)[0].split(",").slice(0,120);}
+    else if(h.ok)f.headerNote="zipped";
+   }
   }catch(e){x.error=String(e?.name||"error");}
   report.datasets.push(x);
  }

@@ -40,7 +40,7 @@ function evaluate(snapshots,grades){
    const k=JSON.stringify([m,rev,x.platform,x.tier??"standard",x.sport,x.market]);
    const a=slices.get(k)??slices.set(k,new Map()).get(k);a.set(key,{p,h,y,slate:String(x.asOf).slice(0,10)});}}
  const out=[];
- for(const [k,m] of slices){const xs=[...m.values()],[model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=model!=="v5";
+ for(const [k,m] of slices){const xs=[...m.values()],[model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=!/^v5/.test(model);
   const brier=xs.reduce((s,x)=>s+(x.p-x.y)**2,0)/xs.length,base=xs.reduce((s,x)=>s+(x.h-x.y)**2,0)/xs.length,e=ece(xs),d=xs.length>=GATES.rows&&slates>=GATES.slates?clusteredDiff(xs):null;
   const qualified=frozen&&slates>=GATES.slates&&xs.length>=GATES.rows&&!!d&&d.ci95[1]<0&&e<=GATES.maxCalibrationError;
   // Side the model leans to (p>=0.5 Higher, else Lower) and how often that side won; informational only.

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-12T07:34:08.000Z",
+  "updatedAt": "2026-12-12T07:42:04.000Z",
   "session": {
     "kind": "project",
     "id": "session_01QSR65bQTo62qvQw8yi1kSy",
@@ -337,6 +337,23 @@
       "id": "cm-resume-dev-report",
       "task": "reporting",
       "check": "Daily docs/development-reports/<date>-claude-models.md; roadmap checkboxes only with production evidence (none checked off by the Dec 10-12 manual session)."
+    }
+  ],
+  "ownerDecisions": [
+    {
+      "at": "2026-12-12T07:40:31Z",
+      "topic": "V5 freeze",
+      "decision": "Wait. Propose a V5 freeze only after a context layer reaches 100 fit rows and its weight holds up on held-out slates. No freeze proposal before then."
+    },
+    {
+      "at": "2026-12-12T07:41:38Z",
+      "topic": "NFL 10:00 PT kickoff injury context",
+      "decision": "Allow one Pregame context holds run inside the 08:50-10:40 PT window at about 09:15 PT on NFL game days, after the 09:00 capture dispatches; nothing else in the window. Scheduler change belongs to claude-infrastructure (requested 07:42 UTC; formal handoff once #1112 merges)."
+    },
+    {
+      "at": "2026-12-12T07:41:45Z",
+      "topic": "Production Neon props write",
+      "decision": "Staging first. After a clean staging run (row counts and digests reconciled, zero quarantined), bring the results to Willow for explicit approval before any production write."
     }
   ]
 }

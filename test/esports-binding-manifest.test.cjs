@@ -42,3 +42,14 @@ test("Underdog line variants are labelled by tier and keep their multipliers",()
  a.equal(underdogTier({lineType:"balanced",sides:[{id:"a",side:"higher",payoutMultiplier:1.5}]}).tier,"Underdog one-sided");
  a.equal(underdogTier({sides:[{id:"a",side:"higher"}]}).tier,"Underdog unpriced");
 });
+test("Dota same-name opponents resolve from the opponent side's own players in the same event",()=>{
+ const pros=[{account_id:11,name:"Yatoro",team_id:100,team_name:"Team Spirit"},{account_id:21,name:"Opp1",team_id:202,team_name:"Tundra Esports"},{account_id:22,name:"Opp2",team_id:202,team_name:"Tundra Esports"}];
+ const teams=[{team_id:100,name:"Team Spirit"},{team_id:201,name:"Tundra Esports"},{team_id:202,name:"Tundra Esports"}],ev={providerEventId:"e1"};
+ const sides=["Team Spirit","Tundra Esports"];
+ let r=bindDota([o("Yatoro",sides,ev),o("Opp1",sides,ev),o("Opp2",sides,ev)],pros,teams);
+ const y=r.records.find(x=>x.player.accountId===11);a.equal(y.opponent.id,202);a.equal(y.opponent.rule,"opponent_players_same_event");
+ // A different event gives no evidence; disagreeing opponent players leave it ambiguous.
+ r=bindDota([o("Yatoro",sides,ev),o("Opp1",sides,{providerEventId:"e2"})],pros,teams);a.equal(r.records.filter(x=>x.player.accountId===11).length,0);
+ const split=[...pros,{account_id:23,name:"Opp3",team_id:201,team_name:"Tundra Esports"}];
+ r=bindDota([o("Yatoro",sides,ev),o("Opp1",sides,ev),o("Opp3",sides,ev)],split,teams);a.equal(r.records.filter(x=>x.player.accountId===11).length,0);
+});

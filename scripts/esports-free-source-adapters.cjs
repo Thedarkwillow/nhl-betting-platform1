@@ -226,4 +226,4 @@ async function main(){
  console.log(JSON.stringify(report));
 }
 if(require.main===module)main().catch(()=>{console.error("Free provider research failed closed");process.exitCode=1;});
-module.exports={dotaIndex,dotaDetail,pandaFixture,gridSeries,gridState,collectPanda,collectGrid,gridHistoryPlan};
+module.exports={request,dotaIndex,dotaDetail,pandaFixture,gridSeries,gridState,collectPanda,collectGrid,gridHistoryPlan};

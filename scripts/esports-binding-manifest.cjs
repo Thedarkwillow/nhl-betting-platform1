@@ -49,8 +49,13 @@ function bindCs2(offers,upcoming,rosters){
 }
 // Dota 2: pure binder against OpenDota pro player and team directories.
 function bindDota(offers,pros,teams){
- const c={offers:offers.length,noScope:0,noMatchupLabel:0,noPro:0,ambiguousPro:0,proTeamNotInMatchup:0,opponentTeamUnknown:0,ambiguousOpponent:0,opponentByRecentActivity:0,bound:0},out=[];
+ const c={offers:offers.length,noScope:0,noMatchupLabel:0,noPro:0,ambiguousPro:0,proTeamNotInMatchup:0,opponentTeamUnknown:0,ambiguousOpponent:0,opponentByOpponentPlayers:0,opponentByRecentActivity:0,bound:0},out=[];
  const tn=new Map();for(const t of teams){for(const n of [t.name,t.tag].map(norm).filter(Boolean))(tn.get(n)??tn.set(n,[]).get(n)).push(t);}
+ // Event side -> OpenDota team ids of that side's offered players (exact name, unique pro on that team label).
+ const sideTeams=new Map();
+ for(const o of offers){const labels=(o.matchup?.sides??[]).map(norm);if(labels.length!==2||labels.some(x=>!x))continue;
+  const m=pros.filter(p=>norm(p.name)===norm(o.playerLabel)&&Number.isSafeInteger(p.account_id)&&Number.isSafeInteger(p.team_id)&&(labels.includes(norm(p.team_name))||labels.includes(norm(p.team_tag))));
+  if(m.length!==1)continue;const l=labels.find(x=>x===norm(m[0].team_name)||x===norm(m[0].team_tag)),k=o.providerEventId+"|"+l;(sideTeams.get(k)??sideTeams.set(k,new Set()).get(k)).add(m[0].team_id);}
  for(const o of offers){
   if(!o.market||!Array.isArray(o.maps)){c.noScope++;continue;}
   const labels=(o.matchup?.sides??[]).map(norm);if(labels.length!==2||labels.some(x=>!x)){c.noMatchupLabel++;continue;}
@@ -63,6 +68,11 @@ function bindDota(offers,pros,teams){
   // Same-name teams: keep the single candidate with an OpenDota pro match in the 90 days before the offer (directory
   // evidence, observed before the start). Zero or several active candidates stay unbound.
   let oppRule="unique_name";
+  // Same-name teams: first use the opponent side's own players in the same event. An offer on the other side whose
+  // player resolves to exactly one OpenDota pro on that team label gives the opponent team id; it binds only when every
+  // such player agrees on one id that is among the same-name candidates.
+  if(opp.length>1){const ids=new Set(sideTeams.get(o.providerEventId+"|"+oppLabel)??[]),hit=opp.filter(t=>ids.has(t.team_id));
+   if(ids.size===1&&hit.length===1){opp.splice(0,opp.length,hit[0]);oppRule="opponent_players_same_event";c.opponentByOpponentPlayers++;}}
   if(opp.length>1){const st=dt(o.startAt),act=opp.filter(t=>Number.isFinite(t.last_match_time)&&t.last_match_time*1000<=st&&st-t.last_match_time*1000<=90*86400000);
    if(act.length!==1){c.ambiguousOpponent++;continue;}opp.splice(0,opp.length,act[0]);oppRule="only_candidate_active_90d";c.opponentByRecentActivity++;}
   c.bound++;

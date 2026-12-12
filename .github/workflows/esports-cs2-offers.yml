@@ -1,0 +1,64 @@
+name: Esports CS2 offer forecasts and grading
+# PrizePicks partner CS2 offers bound to Kaggle CS2 players: pregame freeze after each partner capture (see
+# partner-esports-collection.yml) and grading from later Kaggle dataset versions. Counts and aggregate scores only.
+on:
+  pull_request:
+    paths: ['.github/workflows/esports-cs2-offers.yml','scripts/esports-cs2-offers.cjs','scripts/collect-kaggle-cs2.cjs','src/esports-cod-offers.cjs','src/esports-kill-model.cjs','test/esports-cs2-offers.test.cjs']
+  workflow_dispatch:
+    inputs:
+      mode: {description: 'grade, freeze or dry (freeze/dry use the latest capture unless key is set)', required: false, default: 'grade'}
+      key: {description: 'Partner CS2 capture key (optional)', required: false, default: 'latest'}
+  schedule:
+    # Hourly at :57 UTC: freeze the latest capture (picks published close to the start are used when they appear), then
+    # grade. The protected 05:50-07:40 and 08:50-10:40 Pacific windows are skipped below.
+    - cron: '57 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: esports-cs2-offers
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/esports-cs2-offers.test.cjs test/collect-kaggle-cs2.test.cjs test/esports-kill-model.test.cjs
+  run:
+    needs: test
+    # Pull requests from this repository run a read-only dry run (no writes) against the latest capture.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Skip protected capture windows
+        id: window
+        run: |
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -lt 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -lt 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo '{"status":"protected_morning_window"}'; fi
+      - name: Freeze, dry run or grade (counts only)
+        if: steps.window.outputs.skip != '1'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
+          KEY: ${{ inputs.key }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then node scripts/esports-cs2-offers.cjs freeze latest --dry; exit 0; fi
+          if [ "$EVENT" = schedule ]; then node scripts/esports-cs2-offers.cjs freeze latest || echo 'freeze failed'; node scripts/esports-cs2-offers.cjs grade; exit 0; fi
+          if [ -z "$MODE" ] || [ "$MODE" = grade ]; then node scripts/esports-cs2-offers.cjs grade; exit 0; fi
+          if [ "$MODE" = dry ]; then node scripts/esports-cs2-offers.cjs freeze "${KEY:-latest}" --dry; exit 0; fi
+          if [ "$MODE" = freeze ]; then node scripts/esports-cs2-offers.cjs freeze "${KEY:-latest}"; exit 0; fi
+          echo "unknown mode"; exit 1

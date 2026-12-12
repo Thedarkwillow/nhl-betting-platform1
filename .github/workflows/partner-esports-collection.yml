@@ -1,7 +1,7 @@
 name: Partner esports original offer collection
 on:
   pull_request:
-    paths: ['.github/workflows/partner-esports-collection.yml','scripts/collect-partner-esports.cjs','test/collect-partner-esports.test.cjs','scripts/esports-dota-bindings.cjs','test/esports-dota-bindings.test.cjs','scripts/esports-cod-offers.cjs','src/esports-cod-offers.cjs','test/esports-cod-offers.test.cjs','scripts/esports-valorant-offers.cjs','test/esports-valorant-offers.test.cjs']
+    paths: ['.github/workflows/partner-esports-collection.yml','scripts/collect-partner-esports.cjs','test/collect-partner-esports.test.cjs','scripts/esports-dota-bindings.cjs','test/esports-dota-bindings.test.cjs','scripts/esports-cod-offers.cjs','src/esports-cod-offers.cjs','test/esports-cod-offers.test.cjs','scripts/esports-valorant-offers.cjs','test/esports-valorant-offers.test.cjs','scripts/esports-cs2-offers.cjs','test/esports-cs2-offers.test.cjs']
   workflow_dispatch:
   schedule:
     # Every 3 hours at :17 UTC; the script itself skips 05:50-07:40 and 08:50-10:40 Pacific.
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/collect-partner-esports.test.cjs test/esports-dota-bindings.test.cjs test/esports-cod-offers.test.cjs test/esports-valorant-offers.test.cjs
+      - run: node --test test/collect-partner-esports.test.cjs test/esports-dota-bindings.test.cjs test/esports-cod-offers.test.cjs test/esports-valorant-offers.test.cjs test/esports-cs2-offers.test.cjs
   collect:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -73,3 +73,14 @@ jobs:
           key=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const r=(d.results||[]).find(x=>x.title==="VALORANT"&&x.key);process.stdout.write(r?r.key:"")' "$RUNNER_TEMP/collection.json")
           if [ -z "$key" ]; then echo "No Valorant capture in this run"; exit 0; fi
           node scripts/esports-valorant-offers.cjs freeze "$key"
+      - name: Bind CS2 offers to Kaggle CS2 players and freeze pregame forecasts, counts only
+        if: ${{ !cancelled() }}
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          key=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const r=(d.results||[]).find(x=>x.title==="CS2"&&x.key);process.stdout.write(r?r.key:"")' "$RUNNER_TEMP/collection.json")
+          if [ -z "$key" ]; then echo "No CS2 capture in this run"; exit 0; fi
+          node scripts/esports-cs2-offers.cjs freeze "$key"

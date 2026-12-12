@@ -1,8 +1,14 @@
 name: Pregame context holds
+run-name: "Pregame context holds${{ inputs.window_exception != '' && format(' ({0})', inputs.window_exception) || '' }}"
 # Every 15 minutes 10:05-18:50 PT (runs inside protected windows exit immediately): free ESPN injury snapshot, then immutable completeness/HOLD decisions for open frozen
 # Standard forecasts, then pregame re-forecasts from the current Underdog board for games starting within 3 hours. Never inside the protected capture windows. Research only.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      window_exception:
+        description: 'Owner-approved protected-window exception (only nfl_sunday_0915, Sundays 09:13-09:29 PT); empty otherwise'
+        required: false
+        default: ''
   schedule:
     - cron: '5,20,35,50 18-23 * * *'
     - cron: '5,20,35,50 0-2 * * *'
@@ -29,6 +35,7 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          CONTEXT_WINDOW_EXCEPTION: ${{ inputs.window_exception }}
         run: node scripts/context-holds.cjs pregame
       - name: Pregame re-forecast (Underdog prices; frozen before start; only after verified context collection)
         env:
@@ -36,11 +43,13 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          CONTEXT_WINDOW_EXCEPTION: ${{ inputs.window_exception }}
         run: node scripts/pregame-reforecast.cjs
   publish:
     needs: holds
     # Hourly public screening (the :50 run), outside protected windows.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule != '')
+    # Never publishes (pushes) from an in-window exception run.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule != '') && inputs.window_exception == ''
     permissions:
       contents: write
     runs-on: ubuntu-latest

@@ -10,7 +10,7 @@
 const {createHash}=require("node:crypto");
 const {archiveFrom,immutable,rosterJoin}=require("./morning-board-identity-join.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
-const {frozenRows,latestSnapshots,statusFor,protectedWindow,freshness,goalieCheck}=require("./context-holds.cjs");
+const {frozenRows,latestSnapshots,statusFor,protectedWindow,windowException,freshness,goalieCheck}=require("./context-holds.cjs");
 const PREFIX="morning/pregame-reforecast-v1",dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 const pH=p=>p&&(p.higher+p.lower)>0?p.higher/(p.higher+p.lower):null;
@@ -47,7 +47,7 @@ function changed(prev,cur){
 }
 async function run(a,{now=()=>Date.now(),identities,readSource=require("./underdog-native-morning.cjs").readSource}={}){
  const startedAt=now(),{date,hour}=dayClock(startedAt);
- if(protectedWindow(startedAt))return {status:"protected_window_skip"};
+ if(protectedWindow(startedAt)&&!windowException(startedAt,process.env.CONTEXT_WINDOW_EXCEPTION,"followup"))return {status:"protected_window_skip"};
  // Optional hard stop (Sunday isolated refresh): never start network reads after this Pacific minute.
  const stop=Number(process.env.REFORECAST_STOP_MINUTE_PT);
  const minute=t=>Number(dayClock(t).hour)*60+Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",minute:"2-digit"}).format(new Date(t)));

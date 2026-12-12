@@ -17,6 +17,15 @@ const dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 const minutePT=t=>{const h=Number(dayClock(t).hour);return h*60+Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",minute:"2-digit"}).format(new Date(t)));};
 const protectedWindow=t=>{const m=minutePT(t);return (m>=350&&m<=460)||(m>=530&&m<=640);};
+// Owner-approved protected-window exceptions (Willow, 2026-12-12 07:41 UTC): one NFL Sunday context run for 10:00 PT
+// kickoffs, dispatched by the scheduler at about 09:15 PT. The holds run may start only 09:13-09:29 PT on a Sunday; its
+// same-job re-forecast and the V5 near-game rescore that follows may start until 09:49 PT. Anything else stays blocked.
+const WINDOW_EXCEPTIONS={nfl_sunday_0915:{weekday:"Sun",start:[553,570],followup:[553,590]}};
+function windowException(t,name,phase="start"){
+ const w=Object.hasOwn(WINDOW_EXCEPTIONS,String(name??""))?WINDOW_EXCEPTIONS[name]:null,r=w?.[phase];if(!r)return false;
+ const wd=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short"}).format(new Date(t)),m=minutePT(t);
+ return wd===w.weekday&&m>=r[0]&&m<r[1];
+}
 // Hold-worthy availability: anything short of a clean status. "Probable" is kept.
 const RISK=/out|doubtful|questionable|day.to.day|game.time|suspend|inactive|injured reserve|\bir\b/i;
 function parseInjuries(payload,observedAt){
@@ -282,7 +291,9 @@ async function readHolds(a,date){
 }
 async function main(){
  const a=archiveFrom(process.env),mode=process.argv[2]??"pregame",t=Date.now();
- if(protectedWindow(t)){console.log(JSON.stringify({status:"protected_window_skip"}));return;}
+ const exception=process.env.CONTEXT_WINDOW_EXCEPTION||null;
+ if(protectedWindow(t)&&!(mode==="pregame"&&windowException(t,exception,"start"))){console.log(JSON.stringify({status:"protected_window_skip"}));return;}
+ if(protectedWindow(t))console.log(JSON.stringify({status:"owner_window_exception",exception}));
  const m=minutePT(t),sunday=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short"}).format(new Date(t))==="Sun";
  // Isolated Sunday refresh: 08:30-08:47 PT, after NFL inactives for 10 AM PT kickoffs and before the 08:50 window.
  const label=mode==="precapture"?(m<348?"06":m<528&&m>=480?"09":null):mode==="sunday"?(sunday&&m>=510&&m<528?"sun-"+dayClock(t).hour+String(m%60).padStart(2,"0"):null):"pg-"+dayClock(t).hour+String(m%60).padStart(2,"0");
@@ -300,5 +311,5 @@ async function main(){
  }
  console.log(JSON.stringify({snapshot:snap,decision}));
 }
-module.exports={freshness,NEEDS,statusFor,parseGoalies,goalieCheck,frozenRows,parseInjuries,statusOf,assess,weakMarkets,decide,snapshot,readHolds,latestSnapshots,RISK,protectedWindow};
+module.exports={freshness,NEEDS,statusFor,parseGoalies,goalieCheck,frozenRows,parseInjuries,statusOf,assess,weakMarkets,decide,snapshot,readHolds,latestSnapshots,RISK,protectedWindow,windowException,WINDOW_EXCEPTIONS};
 if(require.main===module)main().catch(e=>{console.error(JSON.stringify({status:"context_holds_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});

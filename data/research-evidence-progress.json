@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_research_progress_counts_v1",
-  "generatedAt": "2026-12-12T04:39:20.586Z",
+  "generatedAt": "2026-12-12T07:11:12.838Z",
   "sourceReportAt": "2026-11-25T10:01:27.262Z",
   "periodHistory": {
     "accountedDays": 261,
@@ -147,7 +147,7 @@
   },
   "goblinFuture": {
     "kind": "public_goblin_independent_future_research_counts_v1",
-    "sourceReportAt": "2026-12-12T03:34:28.356Z",
+    "sourceReportAt": "2026-12-12T07:06:35.945Z",
     "nhl": {
       "sourceEligible": false,
       "examined": 0,
@@ -204,13 +204,13 @@
         "kind": "public_nhl_goblin_prospective_pending_triage_v1",
         "registered": 4039,
         "abstained": 1924,
-        "decided": 2049,
+        "decided": 2082,
         "pushes": 0,
         "notStarted": 0,
-        "startedNoFinalWithinFourHours": 33,
+        "startedNoFinalWithinFourHours": 0,
         "fourHoursWithoutOfficialPlayerStat": 33,
         "conflictingOrInvalidFinal": 0,
-        "officialGradingNeeded": 66,
+        "officialGradingNeeded": 33,
         "verifiedWinRate": null,
         "approvedPicks": 0
       },
@@ -285,7 +285,7 @@
         "independentlyCalibrated": false,
         "approvedPicks": 0
       },
-      "futureDecided": 2049,
+      "futureDecided": 2082,
       "futureRegistered": 4039
     },
     "nfl": {
@@ -295,7 +295,18 @@
       "gameSchedule": null,
       "conditionalGSIS": null,
       "positiveGameStatements": null,
-      "officialInjuryStatuses": null,
+      "officialInjuryStatuses": {
+        "kind": "public_nfl_explicit_official_injury_status_counts_v1",
+        "reportCapturedAt": "2026-12-12T06:38:49.409498+00:00",
+        "explicitStatuses": 104,
+        "ruledOut": 45,
+        "questionable": 53,
+        "doubtful": 6,
+        "duplicateStatuses": 0,
+        "medicalClearanceVerified": false,
+        "gameDayActiveVerified": false,
+        "bettingEligible": 0
+      },
       "identityInjuryOverlap": null,
       "gamedayOriginal": null,
       "originalGoblinOffersAudited": 1947,
@@ -378,7 +389,7 @@
     "kind": "public_expanded_ml_research_counts_v1",
     "sourceReportAt": "2026-11-24T16:52:59.817419+00:00",
     "marketEvidence": {
-      "sourceReportAt": "2026-12-12T03:35:12.706Z",
+      "sourceReportAt": "2026-12-12T06:50:52.740Z",
       "acceptedArchives": 39,
       "trackedSeries": 2808,
       "repeatedSeries": 370,
@@ -393,7 +404,7 @@
     "testedThresholds": 55,
     "thresholdsBeatingAllBaselines": 16,
     "prospective": {
-      "sourceReportAt": "2026-12-12T03:35:12.706Z",
+      "sourceReportAt": "2026-12-12T06:50:52.740Z",
       "registered": 872,
       "decided": 824,
       "correct": 439

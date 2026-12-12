@@ -3,17 +3,18 @@ const {test}=require("node:test"),a=require("node:assert/strict"),{createHash}=r
 const E=require("../scripts/esports-qualification-reader.cjs");
 const hash=x=>createHash("sha256").update(x).digest("hex");
 const now=Date.parse("2026-12-12T00:00:00Z"),at="2026-12-11T16:00:00Z",start="2026-12-11T19:00:00Z";
-function fixture({sport="COD",row={},grade={},readback="2026-12-11T16:01:00Z",missing=false,duplicate=false,badDigest=false}={}){
+function fixture({sport="COD",row={},doc={},grade={},readback="2026-12-11T16:01:00Z",missing=false,duplicate=false,badDigest=false}={}){
  const base="morning/esports-"+sport.toLowerCase()+"-forecast-v1",store=new Map(),set=(k,x)=>store.set(k,Buffer.from(JSON.stringify(x)+"\n"));
  const offer={offerKey:"offer",tier:"standard",market:"kills",stat:"kills",line:10.5,maps:[1,2],startAt:start,forecast:{model:{pHigher:.6,pLower:.3},historicalFrequency:{pHigher:.5,pLower:.5}},...row};
- const d={kind:"restricted_esports_pregame_forecast_v1",sport,platform:"PrizePicks",source:"partner-api.prizepicks.com",modelRevision:"a".repeat(16),forecastAt:at,rows:[offer]};
+ const d={kind:"restricted_esports_pregame_forecast_v1",sport,platform:"PrizePicks",source:"partner-api.prizepicks.com",modelRevision:"a".repeat(16),forecastAt:at,rows:[offer],...doc};
  const raw=Buffer.from(JSON.stringify(d)+"\n"),key=base+"/2026-12-11/"+sport+"-"+(badDigest?"0".repeat(24):hash(raw).slice(0,24))+".json";
  store.set(key,raw);set(base+"/index/1.json",{key,at:readback});if(duplicate)set(base+"/index/2.json",{key,at:readback});
  if(!missing)set(base+"/grades/"+hash(key).slice(0,32)+".json",{kind:"restricted_esports_grade_v1",sport,forecastKey:key,gradedAt:"2026-12-11T23:00:00Z",results:[{offerKey:"offer",status:"graded",actual:12,outcome:"higher",source:sport==="COD"?"breakingpoint_match_games":"vlr_match_page",modeMatch:true,...grade}]});
  return {read:async k=>store.get(k)??null};
 }
 test("COD valid archive grades as a separate research-only model",async()=>{const r=await E.run(fixture(),{now});a.equal(r.coverage.COD.matched,1);a.equal(r.slices.length,1);a.equal(r.slices[0].qualified,false);a.equal(r.slices[0].frozen,false);a.equal(r.slices[0].model,"esports_model");a.equal(r.slices[0].brier,.11111);});
-test("Valorant example matches independently",async()=>{const r=await E.run(fixture({sport:"VALORANT"}),{now});a.equal(r.coverage.VALORANT.matched,1);a.equal(r.slices[0].sport,"VALORANT");});
+const vlr={doc:{vlrClock:"utc_from_eastern"},row:{bp:{matchStartAt:start}}};
+test("Valorant example matches independently",async()=>{const r=await E.run(fixture({sport:"VALORANT",...vlr}),{now});a.equal(r.coverage.VALORANT.matched,1);a.equal(r.slices[0].sport,"VALORANT");});
 for(const [name,opts,field] of [["late",{readback:"2026-12-11T18:55:00Z"},"late"],["missing grade",{missing:true},"missingGrade"],["wrong outcome",{grade:{outcome:"lower"}},"invalidEvidence"],["invalid digest",{badDigest:true},"invalidEvidence"],["no historical baseline",{row:{forecast:{model:{pHigher:.6,pLower:.3}}}},"missingBaseline"],["push",{grade:{outcome:"push",status:"graded"}},"nonDecided"]])test(name,async()=>{const r=await E.run(fixture(opts),{now});a.equal(r.coverage.COD[field],1);a.equal(r.slices.length,0);});
 test("duplicate archive index is not double counted",async()=>{const r=await E.run(fixture({duplicate:true}),{now});a.equal(r.coverage.COD.matched,1);a.equal(r.coverage.COD.duplicates,1);a.equal(r.slices[0].rows,1);});
 test("Dota 2 Underdog archive: offerId keys, opendota source; missing historical baseline is counted, not scored",async()=>{
@@ -40,4 +41,18 @@ test("rows without a tier form their own unlabelled_pre_tier group, never Standa
  const raw=Buffer.from(JSON.stringify(d)+"\n"),key=base+"/2026-12-11/DOTA2-"+hash(raw).slice(0,24)+".json";store.set(key,raw);set(base+"/index/1.json",{key,at:"2026-12-11T16:01:00Z"});
  set(base+"/grades/"+hash(key).slice(0,32)+".json",{kind:"restricted_esports_grade_v1",forecastKey:key,gradedAt:"2026-12-11T23:00:00Z",results:[{offerId:"u1",status:"graded",actual:12,outcome:"higher",source:"opendota"}]});
  const r=await E.run({read:async k=>store.get(k)??null},{now});a.equal(r.coverage.DOTA2.unlabelledTier,1);a.equal(r.slices[0].tier,"unlabelled_pre_tier");a.ok(r.slices.every(x=>x.tier!=="standard"));
+});
+test("Valorant clock gate (#1075): legacy Eastern clocks normalize; outside 90 min excluded before grades; malformed fails closed",async()=>{
+ // Legacy document (no vlrClock): 14:00 stored as UTC is 14:00 Eastern = 19:00 UTC = offer start -> matched.
+ let r=await E.run(fixture({sport:"VALORANT",row:{bp:{matchStartAt:"2026-12-11T14:00:00Z"}}}),{now});a.equal(r.coverage.VALORANT.matched,1);a.equal(r.coverage.VALORANT.clockExcluded,0);
+ // Normalized document whose binding is 5 h off: excluded, and its prior graded result is never counted.
+ r=await E.run(fixture({sport:"VALORANT",doc:{vlrClock:"utc_from_eastern"},row:{bp:{matchStartAt:"2026-12-11T14:00:00Z"}}}),{now});
+ a.equal(r.coverage.VALORANT.clockExcluded,1);a.equal(r.coverage.VALORANT.matched,0);a.equal(r.slices.length,0);
+ // Excluded rows are not missing grades.
+ r=await E.run(fixture({sport:"VALORANT",missing:true,doc:{vlrClock:"utc_from_eastern"},row:{bp:{matchStartAt:"2026-12-11T09:00:00Z"}}}),{now});
+ a.equal(r.coverage.VALORANT.missingGrade,0);a.equal(r.coverage.VALORANT.clockExcluded,1);
+ // Malformed or missing clock fails closed.
+ for(const bp of [{matchStartAt:"not a time"},{},undefined]){r=await E.run(fixture({sport:"VALORANT",row:{bp}}),{now});a.equal(r.coverage.VALORANT.clockInvalid,1);a.equal(r.coverage.VALORANT.matched,0);}
+ // COD is unaffected by the Valorant clock rule.
+ r=await E.run(fixture(),{now});a.equal(r.coverage.COD.clockExcluded,undefined);a.equal(r.coverage.COD.matched,1);
 });

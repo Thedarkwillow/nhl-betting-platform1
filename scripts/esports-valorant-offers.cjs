@@ -114,7 +114,7 @@ async function freeze(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTim
  const doc={kind:"restricted_esports_pregame_forecast_v1",sport:SPORT,platform:"PrizePicks",source:"partner-api.prizepicks.com",captureKey,captureSha256:sha(raw),forecastAt:new Date(t).toISOString(),
   modelRevision:revision(),vlrClock:"utc_from_eastern",identitySource:"VLR.gg upcoming match teams with current team-page rosters, else archived VLR.gg rosters (exact name, one match, consistent sides)",history:report.history,rows};
  const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/"+cap.capturedAt.slice(0,10)+"/VALORANT-"+sha(bytes).slice(0,24)+".json";
- await immutable(a,key,bytes);const readbackAt=Date.now();
+ await immutable(a,key,bytes);const readbackAt=now().getTime();
  report.prospective=rows.filter(r=>dt(r.startAt)-readbackAt>=MIN_LEAD).length;report.retrospective=rows.length-report.prospective;
  await immutable(a,BASE+"/index/"+(await VLR.nextIndex(a,BASE+"/index/"))+".json",Buffer.from(JSON.stringify({key,at:new Date(readbackAt).toISOString()})+"\n"));
  for(const r of rows)await immutable(a,BASE+"/offers/"+r.offerKey+".json",Buffer.from(JSON.stringify({forecastKey:key})+"\n"));

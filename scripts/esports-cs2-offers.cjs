@@ -114,7 +114,7 @@ async function freeze(a,captureKey,{now=()=>new Date(),dry=false,history}={}){
   modelRevision:revision(),identitySource:"Kaggle "+K.DATASET+" recent team rosters (exact name, one player each, exactly two teams, consistent team labels)",
   historyLicense:h.manifest.license,historyUpstreamSource:h.manifest.upstreamSource,history:report.history,rows};
  const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/"+cap.capturedAt.slice(0,10)+"/CS2-"+sha(bytes).slice(0,24)+".json";
- await immutable(a,key,bytes);const readbackAt=Date.now();
+ await immutable(a,key,bytes);const readbackAt=now().getTime();
  report.prospective=rows.filter(r=>dt(r.startAt)-readbackAt>=MIN_LEAD).length;report.retrospective=rows.length-report.prospective;
  let n=1;while(await a.read(BASE+"/index/"+n+".json",{missingOk:true}))n++;
  await immutable(a,BASE+"/index/"+n+".json",Buffer.from(JSON.stringify({key,at:new Date(readbackAt).toISOString()})+"\n"));

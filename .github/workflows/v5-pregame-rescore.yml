@@ -43,4 +43,6 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           NODE_OPTIONS: --max-old-space-size=12288
+          # The script admits it only Sundays 09:13-09:49 PT (owner-approved NFL early-kickoff run).
+          CONTEXT_WINDOW_EXCEPTION: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.display_title == 'Pregame context holds (nfl_sunday_0915)' && 'nfl_sunday_0915' || '' }}
         run: node scripts/v5-pregame-rescore.cjs

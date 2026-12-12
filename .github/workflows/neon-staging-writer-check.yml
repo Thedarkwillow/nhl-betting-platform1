@@ -1,0 +1,27 @@
+name: Neon staging writer check (read-only)
+# Verifies the restricted staging writer secrets authenticate over TLS as the expected roles with insert-only
+# privileges. Read-only session, no writes, no credentials or hosts printed. Owner: claude-infrastructure.
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: neon-staging-writer-check
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install 'psycopg[binary]==3.2.13'
+      - name: Check writers (counts and booleans only)
+        env:
+          ESPORTS_NEON_STAGING_HOST: ${{ vars.ESPORTS_NEON_STAGING_HOST }}
+          ESPORTS_NEON_STAGING_WRITE_ENABLED: ${{ vars.ESPORTS_NEON_STAGING_WRITE_ENABLED }}
+          ESPORTS_NEON_STAGING_WRITER_DATABASE_URL: ${{ secrets.ESPORTS_NEON_STAGING_WRITER_DATABASE_URL }}
+          PROPS_NEON_STAGING_WRITER_DATABASE_URL: ${{ secrets.PROPS_NEON_STAGING_WRITER_DATABASE_URL }}
+        run: python scripts/neon-staging-writer-check.py

@@ -63,3 +63,28 @@ test("VLR.gg data-utc-ts is Eastern wall time: EST and EDT convert to UTC; old a
  const n=V.normalizeClock(old);assert.equal(n.match.datetime,"2026-12-12T00:40:00Z");assert.equal(V.normalizeClock(n).match.datetime,"2026-12-12T00:40:00Z");
  const fresh={matchClock:"utc_from_eastern",match:{matchId:2,datetime:"2026-12-12T00:40:00Z"}};assert.equal(V.normalizeClock(fresh),fresh);
 });
+test("final recheck: only the live page's final header supersedes a non-final archive document; markers once per day",async()=>{
+ const m=new Map(),a={putIfAbsent:async(k,b)=>{if(!m.has(k))m.set(k,Buffer.from(b));},read:async k=>m.get(k)??null};
+ const res=(st,b)=>({status:st,arrayBuffer:async()=>Buffer.from(b)});
+ const live=page(game("1",13,5)).replace(">final<","><"),fin=page(game("1",13,5));
+ let pages={"/5/":live,"/6/":live};
+ const results=`<a href="/5/a" class="match-item">x</a><a href="/6/b" class="match-item">x</a>`;
+ await V.collect(a,{client:async u=>res(200,new URL(u).pathname==="/matches/results"?results:pages[new URL(u).pathname]),pause:async()=>{},now:()=>new Date("2026-12-10T16:00:00Z")});
+ assert.equal((await V.readAll(a)).filter(d=>d.match.final).length,0);
+ pages={"/5/":fin,"/6/":live};const urls=[];
+ const client=async u=>{urls.push(new URL(u).pathname);return res(200,pages[new URL(u).pathname]);};
+ const dry=await V.finalRecheck(a,{client,pause:async()=>{},now:()=>new Date("2026-12-12T08:00:00Z"),dry:true});
+ assert.deepEqual([dry.notFinal,dry.nowFinal,dry.stillNotFinal,dry.archived],[2,1,1,0]);
+ const r=await V.finalRecheck(a,{client,pause:async()=>{},now:()=>new Date("2026-12-12T08:00:00Z")});
+ assert.deepEqual([r.nowFinal,r.stillNotFinal,r.archived],[1,1,1]);
+ const all=await V.readAll(a);assert.equal(all.length,2);const d5=all.find(d=>d.match.matchId===5);
+ assert.equal(d5.match.final,true);assert.equal(d5.finalEvidence,"vlr_match_header_final_recheck");assert.ok(d5.supersedesKey.includes("/2026-12-10/5-"));
+ assert.ok(m.has(d5.supersedesKey));assert.equal(all.find(d=>d.match.matchId===6).match.final,false);
+ const again=await V.finalRecheck(a,{client,pause:async()=>{},now:()=>new Date("2026-12-12T09:00:00Z")});
+ assert.deepEqual([again.alreadyFinalLater,again.checkedToday,again.requests],[1,1,0]);
+ pages={"/6/":page(game("1",13,5)).replace("/team/8/b","/team/9/c")};
+ const next=await V.finalRecheck(a,{client,pause:async()=>{},now:()=>new Date("2026-12-13T09:00:00Z")});
+ assert.deepEqual([next.teamsChanged,next.archived],[1,0]);
+ assert.ok(!JSON.stringify([r,next]).includes("P100"));
+ const blocked=await V.finalRecheck(a,{client:async()=>res(429,""),pause:async()=>{},now:()=>new Date("2026-12-14T09:00:00Z")});assert.equal(blocked.stopped,"http_429");
+});

@@ -9,6 +9,7 @@ on:
       pages: {description: 'Results pages, e.g. 1 or 2-20 (backfill)', required: false, default: '1-2'}
       max_requests: {description: 'Request cap for this run', required: false, default: '120'}
       dry: {description: 'true for a parse-only dry run', required: false, default: 'false'}
+      mode: {description: 'collect, or final-recheck (re-read archived matches lacking the final header)', required: false, default: 'collect'}
   schedule:
     # Every 3 hours at :37 UTC; protected 05:50-07:40 and 08:50-10:40 Pacific windows are skipped below.
     - cron: '37 */3 * * *'
@@ -55,8 +56,10 @@ jobs:
           PAGES: ${{ inputs.pages }}
           DRY: ${{ inputs.dry }}
           VLR_MAX_REQUESTS: ${{ inputs.max_requests || '60' }}
+          MODE: ${{ inputs.mode }}
         run: |
           if [ "$EVENT" = pull_request ]; then VLR_MAX_REQUESTS=8 node scripts/collect-vlr-valorant.cjs --pages=1 --dry; exit 0; fi
           if [ "$EVENT" = schedule ]; then node scripts/collect-vlr-valorant.cjs --pages=1-2; exit 0; fi
+          if [ "$MODE" = final-recheck ]; then if [ "$DRY" = true ]; then node scripts/collect-vlr-valorant.cjs --final-recheck --dry; else node scripts/collect-vlr-valorant.cjs --final-recheck; fi; exit 0; fi
           if [ "$DRY" = true ]; then node scripts/collect-vlr-valorant.cjs "--pages=${PAGES:-1}" --dry; exit 0; fi
           node scripts/collect-vlr-valorant.cjs "--pages=${PAGES:-1-2}"

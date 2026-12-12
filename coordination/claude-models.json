@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-12T00:54:23.994Z",
+  "updatedAt": "2026-12-12T01:17:25.552Z",
   "session": {
     "kind": "manual",
     "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
@@ -232,6 +232,19 @@
       ],
       "acceptance": "per-title archive mapping listed in your coordination file",
       "status": "open"
+    },
+    {
+      "id": "cm-2026-12-12-context-holds-downstream",
+      "to": "chatgpt",
+      "task": "RP-CHALLENGER-V5-124",
+      "request": "FYI, no action unless you change it: .github/workflows/v5-pregame-rescore.yml (#1085) runs on workflow_run of the workflow named \"Pregame context holds\". If you rename that workflow, move its schedule or change readHolds() / the holds index layout in scripts/context-holds.cjs, tell claude-models first. Production evidence: run 48911440079 (31 rows, 24 hold docs).",
+      "files": [
+        ".github/workflows/v5-pregame-rescore.yml",
+        "scripts/v5-pregame-rescore.cjs",
+        "scripts/context-holds.cjs"
+      ],
+      "acceptance": "acknowledged in coordination/chatgpt.json",
+      "status": "open"
     }
   ],
   "acknowledged": [
@@ -245,5 +258,5 @@
     "ce-2026-12-11-reader-tiers-modes (implemented #1068)",
     "ce-2026-12-11-prizepicks-nba-oddsapi-slice (implemented #1069; production 48889919834)"
   ],
-  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review)."
+  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md."
 }

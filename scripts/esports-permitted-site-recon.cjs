@@ -13,7 +13,13 @@ const SITES={
  // CS2 alternatives to bo3.gg and HLTV (owner direction 2026-12-10): structure only.
  egw:{origin:"https://egamersworld.com",seeds:["/counterstrike/matches/history"]},
  escorenews:{origin:"https://escorenews.com",seeds:["/en/csgo/matches"]},
- liquipedia:{origin:"https://liquipedia.net",seeds:["/counterstrike/Liquipedia:Matches"]}
+ liquipedia:{origin:"https://liquipedia.net",seeds:["/counterstrike/Liquipedia:Matches"]},
+ // More CS2 per-map player stat candidates (owner direction 2026-12-12: "pull off website", no paid source). Structure only.
+ blix:{origin:"https://blix.gg",seeds:["/","/cs2/matches/results"]},
+ draft5:{origin:"https://draft5.gg",seeds:["/","/resultados"]},
+ gosugamers:{origin:"https://www.gosugamers.net",seeds:["/counterstrike/matches/results"]},
+ cybersport:{origin:"https://www.cybersport.ru",seeds:["/","/matches/cs2"]},
+ strafe:{origin:"https://www.strafe.com",seeds:["/","/counter-strike/"]}
 };
 const UA="nhl-betting-platform1-research/1.0 (owner-permitted statistics research; github.com/Thedarkwillow/nhl-betting-platform1)";
 const MAX=12,GAP=2000,sleep=ms=>new Promise(r=>setTimeout(r,ms));

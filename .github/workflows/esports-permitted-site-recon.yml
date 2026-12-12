@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       sites:
-        description: Space-separated site keys (bo3 golgg breakingpoint)
+        description: Space-separated site keys (bo3 golgg breakingpoint hltv vlr egw escorenews liquipedia blix draft5 gosugamers cybersport strafe)
         default: 'bo3 golgg breakingpoint'
 permissions:
   contents: read

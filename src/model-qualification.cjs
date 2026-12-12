@@ -13,6 +13,7 @@ function clusteredDiff(xs,seed=20261210,reps=1000){const by=new Map();for(const 
  for(let i=0;i<reps;i++){let s=0,n=0;for(let j=0;j<cl.length;j++){const c=cl[Math.floor(rnd()*cl.length)];for(const v of c){s+=v;n++;}}d.push(s/n);}d.sort((a,b)=>a-b);
  const all=cl.flat();return {mean:all.reduce((a,b)=>a+b,0)/all.length,ci95:[d[Math.floor(reps*0.025)],d[Math.floor(reps*0.975)-1]]};}
 // snapshots: [{readbackAt, rows:[{platform,sport,market,tier,offerId,asOf,startAt,pHigher:{v1..v4}}]}]; grades: graded rows.
+const r4=v=>Math.round(v*1e4)/1e4;
 function evaluate(snapshots,grades){
  // Every grade row is kept with its status so each archived prediction that does not count is classified, never
  // silently dropped. Identity must agree on sport, market and line whenever both sides record them.
@@ -45,8 +46,22 @@ function evaluate(snapshots,grades){
   const qualified=frozen&&slates>=GATES.slates&&xs.length>=GATES.rows&&!!d&&d.ci95[1]<0&&e<=GATES.maxCalibrationError;
   // Side the model leans to (p>=0.5 Higher, else Lower) and how often that side won; informational only.
   const side=k=>{const v=xs.filter(x=>(x.p>=0.5)===(k==="higher"));return {n:v.length,won:v.filter(x=>x.y===(k==="higher"?1:0)).length};};
-  out.push({model,modelRevision,frozen,platform,tier,sport,market,slates,rows:xs.length,bySide:{higher:side("higher"),lower:side("lower")},brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,calibrationError:e==null?null:Math.round(e*1e4)/1e4,
+  out.push({model,modelRevision,frozen,platform,tier,sport,market,slates,rows:xs.length,bySide:{higher:side("higher"),lower:side("lower")},brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,
+   // Informational baselines (never part of the gate): Always-Higher hit rate is the actual Higher share; picks take the side
+   // with p>=0.5 for the model and h>=0.5 for the historical-frequency baseline.
+   meanP:r4(xs.reduce((t,x)=>t+x.p,0)/xs.length),alwaysHigherHitRate:r4(xs.filter(x=>x.y===1).length/xs.length),
+   modelHitRate:r4(xs.filter(x=>(x.p>=0.5?1:0)===x.y).length/xs.length),historicalHitRate:r4(xs.filter(x=>(x.h>=0.5?1:0)===x.y).length/xs.length),calibrationError:e==null?null:Math.round(e*1e4)/1e4,
    brierDiffVsHistorical:d?{mean:Math.round(d.mean*1e5)/1e5,ci95:d.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,qualified});}
  out.sort((a,b)=>b.rows-a.rows);Object.defineProperty(out,"rejected",{value:rejected});return out;
 }
-module.exports={evaluate,GATES,ece};
+// Informational rollup per (model revision, platform, sport, tier) across markets, so Standard, Goblin, Demon and Underdog
+// alternate tiers are compared separately. Row-weighted means; qualification is still decided per market slice only.
+function rollup(slices){
+ const g=new Map();
+ for(const s of slices){const k=JSON.stringify([s.model,s.modelRevision,s.platform,s.sport,s.tier]);
+  const a=g.get(k)??g.set(k,{model:s.model,modelRevision:s.modelRevision,frozen:s.frozen,platform:s.platform,sport:s.sport,tier:s.tier,markets:0,rows:0,maxSlates:0,qualifiedMarkets:0,w:{brier:0,historicalBrier:0,meanP:0,alwaysHigherHitRate:0,modelHitRate:0,historicalHitRate:0}}).get(k);
+  a.markets++;a.rows+=s.rows;a.maxSlates=Math.max(a.maxSlates,s.slates);if(s.qualified)a.qualifiedMarkets++;for(const f of Object.keys(a.w))a.w[f]+=(s[f]??0)*s.rows;}
+ return [...g.values()].map(({w,...a})=>({...a,...Object.fromEntries(Object.entries(w).map(([f,v])=>[f,a.rows?Math.round(v/a.rows*1e4)/1e4:null])),
+  brierVsHistorical:a.rows?Math.round((w.brier-w.historicalBrier)/a.rows*1e5)/1e5:null})).sort((x,y)=>x.sport.localeCompare(y.sport)||x.tier.localeCompare(y.tier)||x.model.localeCompare(y.model));
+}
+module.exports={evaluate,rollup,GATES,ece};

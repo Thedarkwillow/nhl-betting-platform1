@@ -33,3 +33,13 @@ test("every non-counting prediction is classified by sport/platform/tier; identi
  a.deepEqual(b,{decided:2,missingGrade:1,pending:1,void:1,push:1,missingBaseline:1,identityMismatch:2,lateArchive:1});
  const v1=s.find(x=>x.model==="v1");a.equal(v1.rows,2);a.deepEqual(v1.bySide,{higher:{n:1,won:1},lower:{n:1,won:0}});
 });
+test("baselines and tier rollup are informational: Always-Higher, model and historical hit rates; row-weighted Brier",()=>{
+ const rows=[],grades=[];
+ for(let i=0;i<10;i++){const id="b"+i,asOf="2026-12-11T14:00:00Z";
+  rows.push({platform:"PrizePicks",tier:"goblin",sport:"NHL",market:i<6?"sog":"points",offerId:id,asOf,startAt:"2026-12-11T23:00:00Z",pHigher:{v1:i<7?0.8:0.3}});
+  grades.push({platform:"PrizePicks",offerId:id,asOf,outcome:i<5?"higher":"lower",baseline:{higher:0.6,lower:0.4}});}
+ const s=Q.evaluate([{readbackAt:"2026-12-11T15:45:00Z",revisions:{v1:"bfc753a139e7ba6e"},rows}],grades);
+ const sog=s.find(x=>x.market==="sog");a.equal(sog.alwaysHigherHitRate,0.8333);a.equal(sog.modelHitRate,0.8333);a.equal(sog.historicalHitRate,0.8333);a.equal(sog.meanP,0.8);
+ const [r]=Q.rollup(s);a.equal(r.markets,2);a.equal(r.rows,10);a.equal(r.tier,"goblin");a.equal(r.alwaysHigherHitRate,0.5);a.equal(r.modelHitRate,0.8);a.equal(r.historicalHitRate,0.5);
+ a.equal(r.brier,Math.round(s.reduce((t,x)=>t+x.brier*x.rows,0)/10*1e4)/1e4);a.equal(r.qualifiedMarkets,0);
+});

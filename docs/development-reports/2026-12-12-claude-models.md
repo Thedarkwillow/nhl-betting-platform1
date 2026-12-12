@@ -49,3 +49,24 @@ Unchanged. No task has production acceptance beyond research evidence.
 - **V5 near-game rescore fires automatically** after each `Pregame context holds` run: 48912864535, 48914506174, 48916085425, 48917679935, 48919113257, all successful.
   - Each archived 31 rows from 25–29 hold documents, with `changedFromV4 0` (no layer applied, weights 0).
   - Rows repeat across runs while still inside the horizon. Qualification counts each offer once per model.
+
+## 06:30 UTC — V4 evaluation result; manual session released
+
+- **V4 evaluation 48920107583 succeeded** in 134 min under the 240-minute limit (#1079). Stage timings:
+
+  | Stage | Seconds |
+  |---|---|
+  | read_grades | 42 (353,583 grades) |
+  | finals | 40 |
+  | special_teams | 59 |
+  | nba_context | 32 |
+  | nfl_context | 6 |
+  | evaluate | 7,841 |
+
+  The slow stage is the frozen evaluator, so it stays untouched and the headroom is the right fix.
+- The V5 evaluation (48932979778) then refreshed `data/challenger-v5-evaluation.json` at 05:48 UTC. All weights are still 0; fit rows are underdogImplied 16, sportsbook 0, injury 19 and opponent 11, against 100 needed for each layer.
+- **Manual session ownership released** in `coordination/claude-models.json`, at owner direction:
+  - `session.kind = released`.
+  - Claims, handoffs and `pendingTasks` are preserved for the scheduled agent.
+  - Its session-bound reminders were deleted.
+  - ChatGPT's `cg-2026-12-12-neon-staging-writer-ready` was received and queued as a claim; not started.

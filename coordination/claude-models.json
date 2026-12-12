@@ -2,11 +2,12 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-12T01:17:25.552Z",
+  "updatedAt": "2026-12-12T06:31:06.071Z",
   "session": {
-    "kind": "manual",
+    "kind": "released",
     "id": "session_01QSR65YxBSM6ya7xLJb7fhk",
-    "note": "Manual Claude Code session active; no claude-models cloud scheduled task should run until this session releases its claims here."
+    "releasedAt": "2026-12-12T06:31:06.071Z",
+    "note": "Manual Claude Code session released at owner direction (Dec 11 22:24 PT). No manual claude-models session is active. The scheduled Prop Nexus — Claude Models task may resume every claim, pending task and handoff below. Its reminders into the manual session were deleted."
   },
   "claims": [
     {
@@ -39,7 +40,8 @@
         1050
       ],
       "next": "two timed successes (48700402443, 48817195709) + sequential identical; timeout reduction proposed to owner; V5 inputs depend on holds dispatch handoff",
-      "task": "RP-CHALLENGER-V5-124"
+      "task": "RP-CHALLENGER-V5-124",
+      "owner": "claude-models (scheduled agent may resume)"
     },
     {
       "status": "active",
@@ -47,7 +49,8 @@
         "scripts/evaluate-challenger-v4.cjs"
       ],
       "note": "frozen V4 sources are in coordination/frozen-paths.json and are never edited",
-      "task": "RP-CHALLENGER-V4-RESERVE-123"
+      "task": "RP-CHALLENGER-V4-RESERVE-123",
+      "owner": "claude-models (scheduled agent may resume)"
     },
     {
       "status": "active",
@@ -66,7 +69,8 @@
         1060
       ],
       "next": "coverage complete after dedup (307/307); accumulate slates; per-market reliability once >=10 slates",
-      "task": "RP-GOBLIN-PROBABILITY-129"
+      "task": "RP-GOBLIN-PROBABILITY-129",
+      "owner": "claude-models (scheduled agent may resume)"
     },
     {
       "status": "active",
@@ -79,7 +83,8 @@
         1001
       ],
       "next": "744 Dec 9 NHL rows settle in the Dec 11 03:50 PT primary assessment (finals archived by run 48548811293); verify then",
-      "task": "RP-PENDING-BACKLOG-128"
+      "task": "RP-PENDING-BACKLOG-128",
+      "owner": "claude-models (scheduled agent may resume)"
     },
     {
       "status": "active",
@@ -91,7 +96,8 @@
       "prs": [
         987
       ],
-      "task": "RP-PAPER-DAILY-GRADE-65"
+      "task": "RP-PAPER-DAILY-GRADE-65",
+      "owner": "claude-models (scheduled agent may resume)"
     },
     {
       "task": "NBA identity coverage (readiness board_replay_match_rate_low)",
@@ -104,7 +110,9 @@
         1051,
         1054
       ],
-      "next": "Dec 11 gap = NBA Cup championship (non-regular-season id; correct abstention); recheck Dec 12 readiness"
+      "next": "Dec 11 gap = NBA Cup championship (non-regular-season id; correct abstention); recheck Dec 12 readiness",
+      "owner": "claude-models (scheduled agent may resume)",
+      "note": "Known overlap (pre-existing): claude-esports NBA-ROSTER-IDENTITY-JERSEY also claims scripts/nba-official-preview-schedule.cjs and scripts/odds-dfs-independent-identity.cjs. Coordinate in coordination files before editing either file."
     },
     {
       "task": "Sportsbook pre-capture allocation (research)",
@@ -113,7 +121,19 @@
         "scripts/sportsbook-precapture-prices.cjs",
         "src/sportsbook-discrepancy-research.cjs"
       ],
-      "next": "measure match rate by market after tonight's grading; no spend change"
+      "next": "measure match rate by market after tonight's grading; no spend change",
+      "owner": "claude-models (scheduled agent may resume)"
+    },
+    {
+      "task": "cg-2026-12-12-neon-staging-writer-ready",
+      "status": "active",
+      "owner": "claude-models (scheduled agent may resume)",
+      "paths": [
+        "apps/esports-neon/PROPS_WRITER_CONTRACT.md",
+        "apps/esports-neon/sql/002_player_props.sql",
+        "apps/esports-neon/checks/props_schema.sh"
+      ],
+      "note": "Build the validated props writer offline (counts-only, sha256 verification, ON CONFLICT DO NOTHING). No production writes, no owner credentials. Coordinate the writer secret name and staging host pin with ChatGPT first."
     }
   ],
   "handoffs": [
@@ -256,7 +276,41 @@
     "review PR #1028 (claude-esports): compatible; author to mark ready",
     "cg-2026-12-11-neon-model-contract (proposal: apps/esports-neon/sql/002_player_props.sql + PROPS_WRITER_CONTRACT.md; local check 7/7 guards; no Neon writes)",
     "ce-2026-12-11-reader-tiers-modes (implemented #1068)",
-    "ce-2026-12-11-prizepicks-nba-oddsapi-slice (implemented #1069; production 48889919834)"
+    "ce-2026-12-11-prizepicks-nba-oddsapi-slice (implemented #1069; production 48889919834)",
+    "cg-2026-12-12-neon-staging-writer-ready (received; offline writer queued for the scheduled agent; not started)"
   ],
-  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md."
+  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC.",
+  "pendingTasks": [
+    {
+      "id": "cm-resume-dec12-grading",
+      "when": "after the 03:50 PT Dec 12 primary grade",
+      "task": "RP-PAPER-DAILY-GRADE-65 / RP-PENDING-BACKLOG-128",
+      "check": "data/pending-backlog.json by reason: Dec 11 NHL rows (853 per snapshot) and Underdog NBA settle. If NHL shows player_in_game_market_missing because finals were archived after the grade (finals collector only at 12/16/20/23 UTC), record it on chatgpt handoff cm-2026-12-10-finals-before-grade. Never dispatch mode=grade before finals exist (it consumes the immutable grade slots)."
+    },
+    {
+      "id": "cm-resume-qualification",
+      "task": "RP-GOBLIN-PROBABILITY-129",
+      "check": "data/model-qualification.json: NHL pending to decided; esports COD/Valorant/Dota coverage; secondaryOddsApi slice gains snapshot rows from the 07:45 PT Dec 12 snapshot (#1069); v5PregameRescores count (#1085). Gates unchanged (>=10 slates, >=300 rows, CI<0, ECE<=0.05); nothing can qualify before about Dec 20."
+    },
+    {
+      "id": "cm-resume-v5",
+      "task": "RP-CHALLENGER-V5-124",
+      "check": "v5-pregame-rescore.yml runs after each Pregame context holds run (verified: 48911440079 then automatic runs from 48912864535). V5 weights 0 until each layer has >=100 fit rows (05:48 UTC Dec 12: underdogImplied 16, sportsbook 0, injury 19, opponent 11)."
+    },
+    {
+      "id": "cm-resume-v4-eval-runtime",
+      "task": "RP-CHALLENGER-V4-RESERVE-123",
+      "check": "V4 evaluation 48920107583 succeeded in 134 min under the 240-minute limit (#1079): read_grades 42 s, finals 40 s, special_teams 59 s, nba_context 32 s, nfl_context 6 s, evaluate 7,841 s (frozen src/challenger-v4-evaluation.cjs; do not edit). Watch growth; if it nears 240 min, propose caching outside the frozen file."
+    },
+    {
+      "id": "cm-resume-snapshot",
+      "task": "snapshot performance",
+      "check": "07:45 and 10:45 PT snapshots via the Cloudflare scheduler: verified_identical_v1_v2, runtime about 50-62 min, peak about 8 GB; secondaryOddsApi offers present."
+    },
+    {
+      "id": "cm-resume-dev-report",
+      "task": "reporting",
+      "check": "Continue docs/development-reports/2026-12-12-claude-models.md; roadmap checkboxes only after production evidence."
+    }
+  ]
 }

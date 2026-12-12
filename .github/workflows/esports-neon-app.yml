@@ -79,10 +79,12 @@ jobs:
               assert not conn.execute("SELECT has_column_privilege('esports.players','external_ids','SELECT')").fetchone()[0]
               assert conn.info.get_parameters()["channel_binding"] == "require"
               print("Verified read-only login and required TLS channel binding")
-              print("Database-side TLS behind pooler:", conn.execute("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()").fetchone()[0])
+              backend_tls = conn.execute("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()").fetchone()[0]
+              print("Database-side TLS behind pooler:", backend_tls)
           with TestClient(app) as client:
               for path in ("matches/upcoming", "matches/finished", "stats/accuracy"):
                   response = client.get("/api/" + path)
                   assert response.status_code == 200, f"{path}: HTTP {response.status_code}"
                   print(path, "rows:", len(response.json()))
           PY
+          assert backend_tls is True, "Database-side TLS not confirmed by pg_stat_ssl"

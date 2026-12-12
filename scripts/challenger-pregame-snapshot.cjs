@@ -40,6 +40,12 @@ function spawnWorker(models,t0){
  return new Promise(res=>{const c=require("node:child_process").spawn(process.execPath,[__filename],{env:{...process.env,SNAPSHOT_WORKER_MODELS:models.join(","),SNAPSHOT_AT:new Date(t0).toISOString(),SNAPSHOT_WORKER_OUT:out},stdio:["ignore","ignore","inherit"]});
   c.on("error",()=>res(null));c.on("exit",code=>{if(code!==0)return res(null);try{res(JSON.parse(fs.readFileSync(out,"utf8")));}catch{res(null);}});});
 }
+// Worker pairs [v1,v3] and [v2,v4]: accept a worker's second model only if its row keys and its first model's values
+// are bit-identical to the parent's own. Returns the accepted {i, m} pairs.
+function acceptWorkers(got,keys,own){
+ const same=(x,y)=>Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&x.every((v,i)=>Object.is(v,y[i]));
+ return [[0,"v1","v3"],[1,"v2","v4"]].filter(([i,base,m])=>{const w=got[i];return w&&same(w.keys,keys)&&same(w.values?.[base],own(base))&&Array.isArray(w.values?.[m])&&w.values[m].length===keys.length;}).map(([i,,m])=>({i,m}));
+}
 async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel=process.env.SNAPSHOT_PARALLEL==="remote"?"remote":process.env.SNAPSHOT_PARALLEL==="1"}={}){
  // Parallel scoring (opt-in, SNAPSHOT_PARALLEL=1; off by default after run 48654720120 starved one 16 GB runner of
  // memory with three processes): workers re-run the same deterministic loading with the parent's fixed clock and score
@@ -81,17 +87,17 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
   else await immutable(a,workKey(worker,t0),Buffer.from(body));
   return {status:"worker_done",models:worker,stages};}
  score("v1");score("v2");
- let parallelUsed=false;
+ let accepted=[];
  if(workers.length){const got=await Promise.all(workers);
-  const same=(x,y)=>x.length===y.length&&x.every((v,i)=>Object.is(v,y[i]));
   const own=m=>rows.map(r=>r.c[X.KEYS[m]]??null);
   stages.workerPeakRssMb=got.map(w=>w?.peakRssMb??null);
-  const ok=got.every((w,i)=>w&&same(w.keys,keys)&&same(w.values[["v1","v2"][i]],own(["v1","v2"][i])));
-  if(ok){for(const [i,m] of [[0,"v3"],[1,"v4"]]){const v=got[i].values[m];rows.forEach((r,j)=>{if(v[j]!==null)r.c[X.KEYS[m]]=v[j];});status[m]=got[i].status[m];}
-   parallelUsed=true;mark("score_v3_v4_parallel");}
-  else mark("parallel_rejected");}
- if(!parallelUsed){score("v3");score("v4");}
- status.parallel=parallelUsed?"verified_identical_v1_v2":workers.length?"rejected_sequential_fallback":"off";
+  // Each worker is checked on its own: identical row keys and a bit-identical V1 (or V2). A worker that timed out or
+  // differs is ignored and only its model is scored here; the other verified worker's model is kept.
+  accepted=acceptWorkers(got,keys,own);
+  for(const {i,m} of accepted){const v=got[i].values[m];rows.forEach((r,j)=>{if(v[j]!==null)r.c[X.KEYS[m]]=v[j];});status[m]=got[i].status[m];}
+  mark(accepted.length?"score_"+accepted.map(x=>x.m).join("_")+"_parallel":"parallel_rejected");}
+ for(const m of ["v3","v4"])if(!accepted.some(x=>x.m===m))score(m);
+ status.parallel=accepted.length===2?"verified_identical_v1_v2":accepted.length===1?"partial_"+accepted[0].m+"_verified_"+["v3","v4"].find(m=>m!==accepted[0].m)+"_sequential":workers.length?"rejected_sequential_fallback":"off";
  // V5 live: pregame availability from our own context-hold decisions read back before this snapshot, layer
  // probabilities from the shared V5 code, weights from the latest published V5 evaluation (earlier slates only).
  const V5=require("../src/challenger-v5-evaluation.cjs"),TA=require("../src/teammate-absence.cjs");
@@ -124,6 +130,6 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  return {status:"challenger_pregame_frozen",date,stages,secondaryOddsApi:secondaryStats,open:open.length,eligibleRows:rows.length,scoredRows:out.length,byTier,modelStatus:status,v5,contextSourceCoverage:loaded.counts,coverage,readbackAt};
 }
 async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),key:x.key,indexKey:PREFIX+"/"+date+"/index/"+i+".json",indexDigest:sha(b),digest:x.digest,readbackAt:x.readbackAt});}return out;}
-module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker};
+module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,acceptWorkers};
 if(require.main===module)run(archiveFrom(process.env)).then(o=>console.log(JSON.stringify(o))).catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"challenger_pregame_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});

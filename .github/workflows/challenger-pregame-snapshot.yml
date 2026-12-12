@@ -28,7 +28,7 @@ jobs:
   worker:
     needs: clock
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 190
     strategy:
       fail-fast: false
       matrix:
@@ -51,7 +51,7 @@ jobs:
   snapshot:
     needs: clock
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,6 +67,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=12288
           SNAPSHOT_AT: ${{ needs.clock.outputs.at }}
           SNAPSHOT_PARALLEL: remote
-          # Two parallel production runs completed in 49–52 minutes; retain the 330-minute sequential fallback.
-          SNAPSHOT_WORKER_WAIT_MIN: '120'
+          # Dec 12 07:45: V3 took 62 min and V4 over 100 min on workers as rows grew; each verified worker is now
+          # accepted on its own and only a missing model is scored here (sequential fallback within 360 min).
+          SNAPSHOT_WORKER_WAIT_MIN: '180'
         run: node scripts/challenger-pregame-snapshot.cjs

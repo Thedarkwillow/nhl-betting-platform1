@@ -4,36 +4,44 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2026-12-11",
   "pacificDate": "2026-12-11",
-  "observedAtUTC": "2026-12-11T08:30:46.412Z",
+  "observedAtUTC": "2026-12-12T07:02:24.032Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
       "gameId": 2026020510,
       "startTimeUTC": "2026-12-12T00:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "NYR",
-      "home": "DET"
+      "home": "DET",
+      "awayScore": 5,
+      "homeScore": 4
     },
     {
       "gameId": 2026020511,
       "startTimeUTC": "2026-12-12T00:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "CGY",
-      "home": "PHI"
+      "home": "PHI",
+      "awayScore": 0,
+      "homeScore": 4
     },
     {
       "gameId": 2026020512,
       "startTimeUTC": "2026-12-12T00:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "NYI",
-      "home": "CAR"
+      "home": "CAR",
+      "awayScore": 2,
+      "homeScore": 3
     },
     {
       "gameId": 2026020513,
       "startTimeUTC": "2026-12-12T03:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "LAK",
-      "home": "SJS"
+      "home": "SJS",
+      "awayScore": 2,
+      "homeScore": 5
     }
   ]
 }

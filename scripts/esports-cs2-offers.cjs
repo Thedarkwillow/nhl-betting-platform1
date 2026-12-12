@@ -93,6 +93,8 @@ async function freeze(a,captureKey,{now=()=>new Date(),dry=false,history}={}){
   const tok=new Map();for(const v of new Set(nm.values()))for(const t of String(v).split(/[\s()\[\]{}|\/,]+/).map(C.norm).filter(Boolean))tok.set(t,(tok.get(t)??0)+1);
   const tokens=[...new Set(nm.values())].map(v=>String(v).trim().split(/\s+/).length);
   report.identityDiagnostics={partnerNames:pn.length,foundAnyTime:pn.filter(x=>all.has(x)).length,foundRecent:pn.filter(x=>idx.has(x)).length,
+   tokenPosition:(()=>{const pos={},pset=new Set(pn);for(const v of new Set(nm.values())){const parts=String(v).trim().split(/\s+/);parts.forEach((w,i)=>{const n=C.norm(w);if(!pset.has(n))return;
+     const k="i"+i+"of"+parts.length+(/[()]/.test(w)?"_paren":"")+(/^[A-Z]/.test(w)?"_cap":"");pos[k]=(pos[k]??0)+1;});}return pos;})(),
    foundAsToken:pn.filter(x=>tok.has(x)).length,foundAsUniqueToken:pn.filter(x=>tok.get(x)===1).length,
    datasetTokensPerName:tokens.reduce((m,n)=>(m[Math.min(n,5)]=(m[Math.min(n,5)]??0)+1,m),{}),datasetParens:[...new Set(nm.values())].filter(v=>/[()]/.test(v)).length,
    datasetNameShape:shape(new Set(nm.values())),partnerNameShape:shape(new Set(live.map(o=>o.player).filter(Boolean)))};}

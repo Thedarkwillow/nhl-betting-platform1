@@ -13,7 +13,7 @@ on:
     types: [completed]
   workflow_dispatch:
     inputs:
-      mode: {description: 'verify, test or deliver', required: true, default: 'verify', type: choice, options: [verify, test, deliver]}
+      mode: {description: 'verify, test or deliver', required: true, default: 'verify', type: choice, options: [verify, test, test-watchlist, deliver]}
 permissions:
   contents: read
 concurrency:
@@ -54,4 +54,37 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-        run: node scripts/discord-bot-destinations.cjs
+          WATCHLIST_TEST: ${{ (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Verify Goblin watchlist delivery (#')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'test-watchlist') }}
+        run: |
+          if [[ "$WATCHLIST_TEST" != true ]]; then
+            node scripts/discord-bot-destinations.cjs
+            exit
+          fi
+          node <<'NODE'
+          const { createHash } = require("node:crypto");
+          const { config, verify, deliver } = require("./scripts/discord-bot-destinations.cjs");
+          const { archiveFrom } = require("./scripts/morning-board-identity-join.cjs");
+
+          (async () => {
+            const cfg = config(process.env);
+            if (cfg.status !== "enabled" || !cfg.watchlist) throw Error("watchlist_not_enabled");
+            const verification = await verify(process.env, cfg);
+            if (verification.destinations?.goblinWatchlist !== "verified") throw Error("watchlist_unverified");
+
+            const id = createHash("sha256").update("elite-strikers-watchlist-connectivity-v1").digest("hex");
+            const result = await deliver(archiveFrom(process.env), process.env, cfg, [{
+              id,
+              dest: "goblinWatchlist",
+              platform: "PrizePicks",
+              deliveryType: "namedObservation",
+              content: "**Goblin watchlist — test message**\nSports Research Bot delivery check. No live offer or recommendation."
+            }], fetch, { botId: verification.botId, production: true });
+            console.log(JSON.stringify({ mode: "test-watchlist", ...result }));
+            if (result.failed || result.unconfirmedClaims || result.sent + result.alreadyClaimed !== 1) {
+              process.exitCode = 1;
+            }
+          })().catch(error => {
+            console.error("Watchlist test failed:", /^[a-z_]+$/.test(error.message) ? error.message : "unexpected_error");
+            process.exitCode = 1;
+          });
+          NODE

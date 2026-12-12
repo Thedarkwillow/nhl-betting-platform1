@@ -97,3 +97,31 @@ test("teammate-shift evaluation follows the split direction",()=>{
   docs[0].decisions.push({platform:"PrizePicks",offerId:"o"+i,asOf:r.asOf,hold:false,reasons:[],teammateImpact:{shift:"higher",withoutTeammateHigherRate:0.7}});}
  const e=R.evaluate(rows,docs);a.equal(e.lastBeforeStart.teammateShift.n,4);a.equal(e.lastBeforeStart.teammateShift.hitRate,0.75);
 });
+test("owner-approved NFL Sunday 09:15 PT window exception only",()=>{
+ const sun=(hm)=>Date.parse("2026-12-13T"+hm+":00-08:00"),sat=(hm)=>Date.parse("2026-12-12T"+hm+":00-08:00");
+ a.equal(C.protectedWindow(sun("09:15")),true);
+ a.equal(C.windowException(sun("09:15"),"nfl_sunday_0915"),true);
+ a.equal(C.windowException(sun("09:13"),"nfl_sunday_0915"),true);
+ a.equal(C.windowException(sun("09:12"),"nfl_sunday_0915"),false);
+ a.equal(C.windowException(sun("09:30"),"nfl_sunday_0915"),false);
+ a.equal(C.windowException(sun("09:40"),"nfl_sunday_0915","followup"),true);
+ a.equal(C.windowException(sun("09:50"),"nfl_sunday_0915","followup"),false);
+ a.equal(C.windowException(sat("09:15"),"nfl_sunday_0915"),false);
+ a.equal(C.windowException(sun("06:15"),"nfl_sunday_0915"),false);
+ for(const n of [undefined,null,"","other","toString","__proto__"])a.equal(C.windowException(sun("09:15"),n),false);
+ a.equal(C.windowException(sun("09:15"),"nfl_sunday_0915","bogus"),false);
+ // Summer (PDT) Sunday still maps to Pacific wall time.
+ a.equal(C.windowException(Date.parse("2026-09-13T09:15:00-07:00"),"nfl_sunday_0915"),true);
+});
+test("pregame re-forecast honours the Sunday exception only when set",async()=>{
+ const {run}=require("../scripts/pregame-reforecast.cjs"),prev=process.env.CONTEXT_WINDOW_EXCEPTION,t=Date.parse("2026-12-13T09:20:00-08:00");
+ const empty={read:async()=>null,list:async()=>[]};
+ try{
+  delete process.env.CONTEXT_WINDOW_EXCEPTION;
+  a.equal((await run(empty,{now:()=>t})).status,"protected_window_skip");
+  process.env.CONTEXT_WINDOW_EXCEPTION="nfl_sunday_0915";
+  a.equal((await run(empty,{now:()=>Date.parse("2026-12-13T09:55:00-08:00")})).status,"protected_window_skip");
+  const r=await run(empty,{now:()=>t}).catch(e=>({status:"threw:"+e.message}));
+  a.notEqual(r.status,"protected_window_skip");
+ }finally{if(prev===undefined)delete process.env.CONTEXT_WINDOW_EXCEPTION;else process.env.CONTEXT_WINDOW_EXCEPTION=prev;}
+});

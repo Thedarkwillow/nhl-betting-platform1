@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-12T07:42:04.000Z",
+  "updatedAt": "2026-12-12T07:51:17.000Z",
   "session": {
     "kind": "project",
     "id": "session_01QSR65bQTo62qvQw8yi1kSy",
@@ -135,6 +135,19 @@
         "apps/esports-neon/checks/props_schema.sh"
       ],
       "note": "Writer implemented offline in #1110 (scripts/neon-props-batch.cjs, apps/esports-neon/ingest_props_batch.py, checks/props_writer_local.py -> props_writer_local_ok). Next: staging run after ChatGPT wiring (cm-2026-12-12-props-writer-wiring). No production writes."
+    },
+    {
+      "task": "NFL-SUNDAY-0915-WINDOW-EXCEPTION",
+      "status": "active",
+      "owner": "claude-models (Prop Nexus project thread)",
+      "paths": [
+        ".github/workflows/context-holds.yml",
+        "scripts/context-holds.cjs",
+        "scripts/pregame-reforecast.cjs",
+        ".github/workflows/v5-pregame-rescore.yml",
+        "scripts/v5-pregame-rescore.cjs"
+      ],
+      "note": "Owner decision 2026-12-12T07:41:38Z. Admits window_exception=nfl_sunday_0915: holds start Sundays 09:13-09:29 PT, re-forecast and V5 rescore until 09:49 PT; no publish job. Scheduler dispatch is claude-infrastructure draft #1116. Acceptance: first Sunday run (Dec 13) archives a pg-09xx holds document and a V5 rescore with NFL rows."
     }
   ],
   "handoffs": [

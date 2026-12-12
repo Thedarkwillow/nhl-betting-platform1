@@ -60,9 +60,10 @@ def write_batch(conn, records, *, enforce_role=True):
             compare = [x for x in FIELDS if x not in ("source_match_id","index_key","index_sha256")]
             checks = [x+" IS NOT DISTINCT FROM %s" for x in compare]
             cur.execute("SELECT " + " AND ".join(checks)
+                        + " AND (index_key<>%s OR index_sha256=%s)"
                         + " FROM esports_archive.valorant_match_documents WHERE source_match_id=%s",
                         tuple(Jsonb(row[x]) if x == "document" else row[x] for x in compare)
-                        + (row["source_match_id"],))
+                        + (row["index_key"],row["index_sha256"],row["source_match_id"]))
             got = cur.fetchone()
             if not got or got[0] is not True:
                 raise ValueError("conflicting archived match")

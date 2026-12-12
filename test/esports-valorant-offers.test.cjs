@@ -25,14 +25,10 @@ test("Valorant offers bind to one VLR match, freeze once, and grade only when th
  const rows=["P70","P71","P72","P80","P81"].map(p=>offer(p,p<"P8"?"AAA":"BBB"));rows.push(offer("Unknown","AAA"));
  await a.putIfAbsent(key,Buffer.from(JSON.stringify({kind:"restricted_partner_esports_offer_capture_v1",title:"VALORANT",capturedAt:"2026-12-10T11:23:00Z",rows})));
  const base={pause:async()=>{},now:()=>new Date("2026-12-11T00:00:00Z"),historyDocs:history()};
- // freeze() stamps its readback with the real clock (production behaviour); pin it to the fixture day so the
- // prospective/retrospective split does not depend on when the test runs.
- const realNow=Date.now;Date.now=()=>Date.parse("2026-12-11T00:00:00Z");
- let r;try{r=await S.freeze(a,key,{...base,client:fake({final:false})});
+ const r=await S.freeze(a,key,{...base,client:fake({final:false})});
  assert.equal(r.status,"frozen_immutable_readback_verified");assert.equal(r.binding.bound,1);assert.equal(r.binding.boundOffers,5);assert.equal(r.forecasts.forecast,5);
  assert.ok(!JSON.stringify(r).includes("P70"));
  assert.equal((await S.freeze(a,key,{...base,client:fake({final:false})})).forecasts.alreadyFrozen,5);
- }finally{Date.now=realNow;}
  const live=await S.grade(a,{client:fake({final:false}),pause:async()=>{},now:()=>new Date("2026-12-12T20:00:00Z")});assert.equal(live.pending.not_final,5);assert.equal(live.written,0);
  const g=await S.grade(a,{client:fake({final:true}),pause:async()=>{},now:()=>new Date("2026-12-13T00:00:00Z")});
  assert.equal(g.graded.higher,3);assert.equal(g.graded.lower,2);assert.equal(g.written,1);assert.ok(g.scores["prospective:standard"].model.n===5);

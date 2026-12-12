@@ -78,7 +78,7 @@ function goblinResearchItem(report,qualification,now){
  if(!validCount(n)||n===0||!validCount(slates)||slates===0||slates>n||!validCount(h)||h>n)return null;
  const q=qualification.slices.filter(x=>x?.platform==="PrizePicks"&&x.tier==="goblin"&&x.qualified===true).length;
  const content="**Prop Nexus | Daily Goblin research status — not a recommendation**\nHistorical development sample: "+n+" rows across "+slates+" slates. Always-Higher historical hit rate: "+(100*h/n).toFixed(1)+"%.\nReport generated "+new Date(dt(report.generatedAt)).toISOString()+". Independently qualified Goblin slices in latest report: "+q+". Historical results are not live offer probabilities. No individual picks or current availability implied.";
- return {id:hash(JSON.stringify(["es_daily_goblin_research_v1",day(now)])),dest:"newProps",content};
+ return {id:hash(JSON.stringify(["es_daily_goblin_research_v1",day(now)])),dest:"newProps",deliveryType:"aggregate",content};
 }
 function productionItems(report,approval,now,goblinReport=null,qualification=null,allowUnderdog=false){
  const items=[],groups={newProps:[],lineChanges:[]};
@@ -103,7 +103,7 @@ function productionItems(report,approval,now,goblinReport=null,qualification=nul
   for(const [dest,rows] of Object.entries(groups)){
    // One stable digest per destination and exact set of comparison receipts, regardless of the scheduler clock.
    if(!rows.length)continue;
-   items.push({id:hash(JSON.stringify(["es_public_comparison_v2",dest,rows.map(r=>r.identity)])),dest,content:"📋 **Prop Nexus research update — not a recommendation.**\n"+rows.map(r=>r.text).join("\n")+"\nObserved snapshot comparisons for "+day(now)+" Pacific; counts can overlap and do not establish current native availability. No individual offers or restricted rows shared."});
+   items.push({id:hash(JSON.stringify(["es_public_comparison_v2",dest,rows.map(r=>r.identity)])),dest,deliveryType:"aggregate",content:"📋 **Prop Nexus research update — not a recommendation.**\n"+rows.map(r=>r.text).join("\n")+"\nObserved snapshot comparisons for "+day(now)+" Pacific; counts can overlap and do not establish current native availability. No individual offers or restricted rows shared."});
   }
  }
  // The producer is not yet live. Only existing, validated, fresh approval rows with explicit publication
@@ -119,7 +119,7 @@ function productionItems(report,approval,now,goblinReport=null,qualification=nul
    const r=permitted.find(r=>{const o=r.offer;return JSON.stringify([o.book,o.sport,o.eventId,o.playerId,o.marketId,o.scope,o.tier])===e.base&&o.line===e.line&&o.side===e.side&&o.evidenceSha256===e.offerEvidence&&r.model.modelRevision===e.modelRevision;});
    if(!r)continue;
    const o=r.offer,m=r.model;
-   items.push({id:e.id,dest:"recommendations",expiresAt:Math.min(dt(o.gameStartAt),dt(o.verifiedAt)+15*60000,dt(approval.generatedAt)+15*60000,dt(m.dataObservedAt)+90*60000,dt(r.qualification.reviewedAt)+15*60000),content:"**Qualified "+(o.tier==="goblin"?"Goblin":o.tier==="alternate"?"Alternate":"Standard")+" research — "+(o.book==="underdog"?"Underdog":"PrizePicks")+" "+o.sport.toUpperCase()+"**\n"+o.player+" vs "+o.opponent+" · "+o.market+" "+o.side+" "+o.line+"\nProjection: "+m.projection.toFixed(2)+" · estimated probability: "+(100*m.probability).toFixed(1)+"% · confidence: "+m.confidence+"\nModel estimate, not a guarantee. Verify the current original offer."});
+   items.push({id:e.id,dest:"recommendations",deliveryType:"qualified",expiresAt:Math.min(dt(o.gameStartAt),dt(o.verifiedAt)+15*60000,dt(approval.generatedAt)+15*60000,dt(m.dataObservedAt)+90*60000,dt(r.qualification.reviewedAt)+15*60000),content:"**Qualified "+(o.tier==="goblin"?"Goblin":o.tier==="alternate"?"Alternate":"Standard")+" research — "+(o.book==="underdog"?"Underdog":"PrizePicks")+" "+o.sport.toUpperCase()+"**\n"+o.player+" vs "+o.opponent+" · "+o.market+" "+o.side+" "+o.line+"\nProjection: "+m.projection.toFixed(2)+" · estimated probability: "+(100*m.probability).toFixed(1)+"% · confidence: "+m.confidence+"\nModel estimate, not a guarantee. Verify the current original offer."});
   }
  }
  return items;
@@ -153,7 +153,7 @@ function namedObservations(report,inputs,now,convert){
    if(seen.has(id))continue;seen.add(id);
    const change=p?(p.line===o.line?String(o.line):p.line+" → "+o.line)+(p.tier!==o.tier?" ("+p.tier+" → "+o.tier+")":""):String(o.line);
    const directions=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s)).join(" / ");
-   out.push({id,dest,platform:"PrizePicks",expiresAt:Math.min(dt(o.identity.startAt),dt(m.laterObservedAt)+18*3600000),content:"**PrizePicks "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+o.tier+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+(directions?" · "+directions:"")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
+   out.push({id,dest,platform:"PrizePicks",deliveryType:"namedObservation",expiresAt:Math.min(dt(o.identity.startAt),dt(m.laterObservedAt)+18*3600000),content:"**PrizePicks "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+o.tier+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+(directions?" · "+directions:"")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
   }
  }
  // Alternate destinations to avoid a large new-prop list starving movement notifications.
@@ -191,7 +191,7 @@ function namedUnderdogObservations(report,inputs,now,convert,cfg){
    const change=p?(p.line===o.line?String(o.line):p.line+" → "+o.line):String(o.line);
    const expiry=o.nativeOffer?.expiresAt===null?Infinity:dt(o.nativeOffer?.expiresAt);
    if(!(expiry>now))continue;
-   out.push({id,dest:p?"lineChanges":"newProps",platform:"Underdog",expiresAt:Math.min(dt(o.identity.startAt),later+18*3600000,expiry),content:"**Underdog "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+(o.tier==="standard"?"standard":"alternate")+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+" · "+sides.join(" / ")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
+   out.push({id,dest:p?"lineChanges":"newProps",platform:"Underdog",deliveryType:"namedObservation",expiresAt:Math.min(dt(o.identity.startAt),later+18*3600000,expiry),content:"**Underdog "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+(o.tier==="standard"?"standard":"alternate")+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+" · "+sides.join(" / ")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
   }
  }
  const n=out.filter(x=>x.dest==="newProps"),l=out.filter(x=>x.dest==="lineChanges"),ordered=[];
@@ -201,7 +201,7 @@ function namedUnderdogObservations(report,inputs,now,convert,cfg){
 
 // Reserve in the archive before posting; confirm after a receipt whose channel matches. Ambiguous outcomes are not resent.
 async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false}={}){
- const token=env.DISCORD_BOT_TOKEN,res={sent:0,alreadyClaimed:0,unconfirmedClaims:0,failed:0,expired:0,byDest:{}};
+ const token=env.DISCORD_BOT_TOKEN,res={sent:0,alreadyClaimed:0,unconfirmedClaims:0,failed:0,expired:0,byDest:{},routingMode:cfg.split?"split":"legacy",byRoute:{}};
  if(production&&(!cfg.verifiedSchema||cfg.status!=="enabled"||!snow(botId)))throw Error("production_config_unverified");
  for(const it of items){
   if(protectedWindow(now())){res.protectedWindow=true;break;}
@@ -225,6 +225,11 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   await a.putIfAbsent(confirmedKey,bytes);
   const got=await a.read(confirmedKey);if(!Buffer.isBuffer(got)||!bytes.equals(got))throw Error("delivery_receipt_readback_failed");
   res.sent++;res.byDest[it.dest]=(res.byDest[it.dest]??0)+1;
+  // Only increment after the exact Discord response and immutable receipt readback succeed.
+  // Report fixed enums only, never names, thresholds, channel IDs, message IDs or content.
+  const type=["namedObservation","qualified","aggregate"].includes(it.deliveryType)?it.deliveryType:"other";
+  const routeKey=(cfg.split?it.platform:"legacy")+"."+it.dest+"."+type;
+  res.byRoute[routeKey]=(res.byRoute[routeKey]??0)+1;
  }
  return res;
 }

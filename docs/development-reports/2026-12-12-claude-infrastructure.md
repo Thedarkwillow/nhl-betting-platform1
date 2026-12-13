@@ -45,3 +45,11 @@ Unchanged. Nothing newly meets acceptance criteria.
 - Writer check [49038171006](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49038171006): both writers connected as the expected role. Esports: 1 insert table. Props: 6 insert tables. Both: 0 update/delete/truncate, no other-schema usage. Through the pooler, `tls: false` is the server-side view; the client connects with `sslmode=verify-full`.
 - Valorant apply batches: 49038604745, 49038839635, 49039135213, 49039353178, 49039601381, 49039866413, 49040096838 covered indexes 101–726, with 626 inserted, 0 rejected, 0 duplicates and 0 paid requests. Neon readback: `esports_archive.valorant_match_documents` = 626. Batch 1–100 (49038292575) had 100 `not_final`, so nothing was written.
 - Security note: the staging `neondb_owner` password appeared in tool output during setup. Rotating it is recommended.
+
+## Follow-up (2026-12-13 02:45Z / 18:45 PT, scheduled run)
+- No other claude-infrastructure session was active and no lane PR was open. The briefing is not due because the run started after 13:40 PT.
+- Open item (a), the Neon writer check, was already resolved: run 49038171006 passed (see the 23:35Z section).
+- Runs since 23:30Z: 0 failures. Elite Strikers 6/6 success, finals watchdog 8/8, pregame context holds 13/13. Two "Publish NHL Dashboard" runs were cancelled as concurrency replacements.
+- `Private NHL prospective grading` run 49053843928 was cancelled by its 18-minute job timeout (the third such cancellation since 12-11). Grading belongs to claude-models, and the workflow uses the legacy private repo, so no edit was made. Handoff `ci-2026-12-13-nhl-prospective-grading-timeout` was opened.
+- Roadmap unchanged.
+- Next run: verify the Sunday 09:15 PT NFL context-holds dispatch on 2026-12-13 (17:15Z), and check that the 06:05 PT Odds API capture shows NHL/NFL events with readback after #1125.

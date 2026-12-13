@@ -234,10 +234,12 @@ export async function snapshotTick({env,now=new Date(),client=fetch}={}){
 }
 // Dedicated backup ticks are one minute after native quarter-hour slots; never run capture logic on these ticks.
 export const HOLDS_WORKFLOW="context-holds.yml";
-export const HOLDS_CRONS=Object.freeze(["6,21,36,51 0,1,2,17,18,19,20,21,22,23 * * *","41 17,18 * * *"]);
+export const HOLDS_CRONS=Object.freeze(["6,21,36,51 0,1,2,17,18,19,20,21,22,23 * * *","41 14,15,17,18 * * *"]);
 export function holdsSlot(at){
  const c=pacificClock(at),m=c.hour*60+c.minute;
- // Strictly after the 08:50–10:40 protected capture window.
+ // Strictly after the 05:50–07:40 and 08:50–10:40 protected capture windows. 07:41 gives the 07:45 snapshot
+ // same-morning holds (the snapshot clock waits for a fresh holds run, #1139).
+ if(m===461)return "07:41";
  if(m===641)return "10:41";
  if(m<650||m>1131)return null;
  const q=[5,20,35,50].find(x=>c.minute===x||c.minute===x+1);

@@ -20,3 +20,8 @@ The optional `ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID` channel receives a ran
 - The message id covers the exact selection, so an unchanged game is sent once and a changed selection is resent. Messages expire at game start. Separate 4-send cap per run for the watchlist channel; other destinations keep their own 4-send cap. New-props and line-changes routing is unchanged.
 - Research only: scores are uncalibrated research ranks, never probabilities, and nothing enters `#recommendations`, which remains gated by qualified approval rows.
 - `scripts/goblin-watchlist-replay.cjs` replays committed report revisions against archived captures (read-only, fake Discord client, counts-only logs) on pull requests.
+
+## Daily Goblin watchlist record (owner request, December 13 Pacific)
+Each confirmed watchlist message appends its picks to an immutable per-day manifest (`morning/goblin-watchlist-posts/<date>/<n>.json`). `.github/workflows/goblin-watchlist-record.yml` (hourly 23:33–12:33 PT, outside protected windows) resolves each pick's identity from its archived capture, grades it from official finals only (hit/miss/push; missing or conflicting finals stay pending) and posts one research-only record (summary plus per-game details) to the watchlist channel once every pick is graded, or from noon Pacific the next day with pending picks shown. Not platform settlement and not model qualification.
+
+One-time exception (owner decision card, 2026-12-13 16:49Z): dispatch input `window_exception=goblin_watchlist_20261213` lets the ranked watchlist for games starting within the hour be sent inside the 08:50–10:40 window, only on 2026-12-13 between 09:30 and 09:59 PT and only to the watchlist channel.

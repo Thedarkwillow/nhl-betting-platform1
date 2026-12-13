@@ -1,10 +1,17 @@
 name: Full-context challenger v5 evaluation
 on:
   pull_request:
-    paths: ['.github/workflows/challenger-v5-evaluation.yml','src/challenger-v5-evaluation.cjs','src/v5-injury-layers.cjs','scripts/evaluate-challenger-v5.cjs','config/challenger-v5-reserve.json','test/challenger-v5.test.cjs']
+    paths: ['.github/workflows/challenger-v5-evaluation.yml','src/challenger-v5-evaluation.cjs','src/v5-injury-layers.cjs','scripts/evaluate-challenger-v5.cjs','config/challenger-v5-reserve.json','test/challenger-v5.test.cjs','test/challenger-v5-workflow.test.cjs']
   workflow_run:
     workflows: ['Full-context challenger v4 evaluation']
     types: [completed]
+  # Durable trigger (RP-V5-EVAL-CHAIN). The chain model-challenger -> v2 -> v3 -> v4 -> v5 is four
+  # workflow_run hops; GitHub only follows three, so v5 never fires from a scheduled root. v5
+  # recomputes frozen v4 itself, so it can run on its own clock after the v4 runs usually finish
+  # (~16:50 and ~02:40 UTC). Both times are outside the 05:50-07:40 / 08:50-10:40 PT windows.
+  schedule:
+    - cron: '30 3 * * *'
+    - cron: '0 20 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,10 +28,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/v5-injury-layers.test.cjs test/challenger-v5.test.cjs test/challenger-v4.test.cjs test/publish-pickfinder-derived.test.cjs
+      - run: node --test test/v5-injury-layers.test.cjs test/challenger-v5.test.cjs test/challenger-v5-workflow.test.cjs test/challenger-v4.test.cjs test/publish-pickfinder-derived.test.cjs
   report:
     needs: test
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main')
     permissions:
       contents: write
     runs-on: ubuntu-latest

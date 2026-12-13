@@ -46,14 +46,18 @@
             ".github/workflows/discord-bot-destinations.yml",
             "scripts/goblin-watchlist-replay.cjs",
             "scripts/goblin-watchlist-record.cjs",
-            ".github/workflows/goblin-watchlist-record.yml"
+            ".github/workflows/goblin-watchlist-record.yml",
+            "scripts/multisport-board-model-intake.cjs",
+            "src/public-multisport-research-contract.cjs",
+            "src/opponent-allowed-profile.cjs"
           ],
           "claimedAt": "2026-12-13T16:15:00Z",
           "next": "Ranked watchlist live: automatic runs 49148833935/49150088495 delivered, 49153458100 dedup (0 resent). Remaining: verify first NBA Goblins after the 2026-12-14 6 AM capture (#1133) and the first daily graded record from goblin-watchlist-record.yml; then release.",
           "prs": [
             1132,
             1134
-          ]
+          ],
+          "note": "2026-12-13: opponent-allowed display context (owner request); Models thread confirmed no claims or pending edits on the intake/contract files. Display-only, never a model input; frozen V4 opponentFactor untouched."
         }
       ]
     },

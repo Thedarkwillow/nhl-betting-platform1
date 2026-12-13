@@ -142,9 +142,11 @@ test("Goblin watchlist ranks latest verified offers without movement, freshness 
  a.equal(items.length,1);a.equal(stats.offers,2);a.equal(stats.batches,1);a.equal(stats.selected,2);
  a.deepEqual(stats.excluded,{adverse_availability:1,team_pair_unverified:1,original_offer_not_found:1,original_side_unverified:1,original_offer_ambiguous:1,started:1});
  const it=items[0];a.equal(it.dest,"goblinWatchlist");a.equal(it.platform,"PrizePicks");a.equal(it.deliveryType,"watchlistBatch");a.equal(it.expiresAt,Date.parse(wlStart));
- a.match(it.content,/Goblin Watchlist — PrizePicks NFL/);a.match(it.content,/uncalibrated/);a.match(it.content,/not probabilities or qualified picks/);a.match(it.content,/HOU vs WAS/);
- a.match(it.content,/Fixture One \(WAS\) — Higher 1\.5 receiving yards/);a.match(it.content,/L5 80% · L10 90% · L20 95% · L20 avg 12 · H2H 2\/2 \(avg 15\) · workload 4\.2 targets \(L10\) · injury: none reported/);
- a.match(it.content,/Research score 52\.5\/100 \(uncalibrated\) · inputs: incumbent, history, matchup/);
+ a.match(it.content,/Goblin Watchlist — PrizePicks NFL/);a.match(it.content,/uncalibrated/);a.match(it.content,/not probabilities or qualified picks/);a.ok(!/Opp /.test(it.content.split("Research only")[0]));a.match(it.content,/HOU vs WAS/);
+ a.match(it.content,/Fixture One \(WAS\) — Higher 1\.5 receiving yards/);a.match(it.content,/Hit L5 80% · L10 90% · L20 95% · L20 avg 12 · H2H 2\/2 \(avg 15\) · workload 4\.2 targets \(L10\) · inj: none/);
+ a.match(it.content,/Score 52\.5\/100 \(uncalibrated\) · inputs: incumbent, history, matchup/);
+ const withOpp={...report,rows:report.rows.map(r=>({...r,opponentProfile:{window:10,games:10,perGame:256.1,rank:6,teams:32}}))};
+ a.match(D.goblinWatchlist(withOpp,inputs,now,convert).items[0].content,/Opp HOU allows 256\.1 receiving yards\/g \(L10, 6th most of 32\)/);
  // Higher research score is listed first.
  a.ok(it.content.indexOf("Fixture Two")<it.content.indexOf("Fixture One"));
  for(const name of ["Three","Four","Five","Six","Seven","Eight","Invented"])a.ok(!it.content.includes("Fixture "+name),name);
@@ -238,4 +240,23 @@ test("daily watchlist record grades posted picks from official finals only and w
  a.match(items[1].content,/✅ Fixture One Higher 1\.5 receiving yards — 5/);
  a.deepEqual(R.recordItems("2026-12-13",done).map(x=>x.id),items.map(x=>x.id));
  a.equal(R.gradePicks([{...picks[0],gameStartAt:"2026-12-13T21:00:00.000Z"}],ids,finals,now)[0].outcome,"pending");
+});
+
+test("opponent-allowed profile is as-of, team-level, ranked and validated",()=>{
+ const O=require("../src/opponent-allowed-profile.cjs");
+ const at="2026-12-13T14:00:00.000Z",rows=[];
+ const teams=["AAA","BBB","CCC","LA"];
+ for(let g=0;g<12;g++)teams.forEach((opp,i)=>{const startAt=new Date(Date.parse(at)-(g+1)*7*86400000).toISOString();
+  for(const p of [1,2])rows.push({sport:"NFL",market:"receiving_yards",playerId:opp+p+"x",eventId:"e"+g+opp,startAt,availableAt:new Date(Date.parse(startAt)+86400000).toISOString(),value:10*(i+1)+p,officialFinal:true,opponent:opp,team:"ZZZ"});});
+ // A final not yet available at the offer clock and a duplicate row are ignored.
+ rows.push({...rows[0],availableAt:"2026-12-14T00:00:00.000Z",eventId:"late",value:999},{...rows[0]});
+ const idx=O.opponentIndex(rows,"NFL",at);
+ const p=idx.lookup("receiving_yards","LAR");
+ a.deepEqual(p,{window:10,games:10,perGame:83,rank:1,teams:4});a.ok(O.validOpponentProfile(p));
+ a.deepEqual(idx.lookup("receiving_yards","AAA"),{window:10,games:10,perGame:23,rank:4,teams:4});
+ a.equal(idx.lookup("rushing_yards","AAA"),undefined);
+ // Too few games or stale seasons give no profile rather than a guess.
+ a.equal(O.opponentIndex(rows.filter(r=>!r.eventId.match(/^e([4-9]|1[01])/)),"NFL",at).lookup("receiving_yards","AAA"),undefined);
+ a.equal(O.opponentIndex(rows,"NFL","2027-12-13T14:00:00.000Z").lookup("receiving_yards","AAA"),undefined);
+ a.equal(O.validOpponentProfile({...p,rank:5}),false);a.equal(O.validOpponentProfile({...p,extra:1}),false);
 });

@@ -193,6 +193,9 @@ async function evaluate(a,x,at,revision,deps={}){
    result.availability=v;
   }
   named=namedPartnerRows(x,rows,source,at);
+  // Display-only opponent-allowed research context, as of the capture clock (never a model input).
+  try{const idx=require("../src/opponent-allowed-profile.cjs").opponentIndex(past,sport,obs);
+   named=named.map(r=>{const p=r.opponent?idx.lookup(r.market,r.opponent):undefined;return p?{...r,opponentProfile:p}:r;});}catch{}
   restricted=restrictedUnderdogRows(x,rows,source);
  }else if(platform==="Underdog"){
   const binding=await (deps.bindings??reviewedBindings)(a,()=>obs);

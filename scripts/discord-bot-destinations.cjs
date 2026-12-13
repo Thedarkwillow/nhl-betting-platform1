@@ -227,9 +227,10 @@ function goblinWatchlist(report,inputs,now,convert){
   }
  }
  const pt=t=>new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short",hour:"numeric",minute:"2-digit"}).format(new Date(t))+" PT";
- const pct=(x,limit)=>x?.n?Math.round(100*x.higher/x.n)+"%"+(x.n<limit?" ("+x.n+"g)":""):"n/a";
+ const pct=(x,limit,side)=>x?.n?Math.round(100*(side==="Lower"?x.lower:x.higher)/x.n)+"%"+(x.n<limit?" ("+x.n+"g)":""):"n/a";
  const market=m=>label(({sog:"shots on goal"})[m]??m);
  const num=x=>Number.isFinite(x)?String(Math.round(x*10)/10):"n/a";
+ const ordinal=n=>n+(n%100>=11&&n%100<=13?"th":["th","st","nd","rd"][n%10]??"th");
  const COMPONENTS=["incumbent","history","matchup","historical_workload","weather"];
  const byScore=(a,b)=>b.score-a.score||a.r.player.localeCompare(b.r.player)||a.r.market.localeCompare(b.r.market)||a.r.line-b.r.line;
  for(const g of [...groups.values()].sort((a,b)=>a.start-b.start||a.sport.localeCompare(b.sport)||a.pair.join().localeCompare(b.pair.join()))){
@@ -242,16 +243,17 @@ function goblinWatchlist(report,inputs,now,convert){
   const lines=picks.map(({r,sides,score})=>{
    const h=r.historyProfile,w=h.windows,c=r.contextResearch,hh=h.headToHead,wl=h.workload;
    const used=COMPONENTS.filter((_,i)=>c.components&(1<<i)).map(x=>x.replace("_"," ")).join(", ");
-   const injury=c.availability==="unknown"?"none reported":c.availability;
+   const injury=c.availability==="unknown"?"none":c.availability;
    return "**"+label(r.player)+" ("+r.team+") — "+sides.join(" / ")+" "+r.line+" "+market(r.market)+"**\n"+
-    "Higher hit rate L5 "+pct(w[0],5)+" · L10 "+pct(w[1],10)+" · L20 "+pct(w[3],20)+" · L20 avg "+num(w[3].mean)+
-    " · H2H "+(hh?.n?hh.higher+"/"+hh.n+" (avg "+num(hh.mean)+")":"none")+
-    (wl?" · workload "+num(wl.mean)+" "+label(wl.unit)+" (L"+wl.n+")":"")+" · injury: "+injury+"\n"+
-    "Research score "+(100*score).toFixed(1)+"/100 (uncalibrated) · inputs: "+(used||"n/a");
+    "Hit L5 "+pct(w[0],5,r.side)+" · L10 "+pct(w[1],10,r.side)+" · L20 "+pct(w[3],20,r.side)+" · L20 avg "+num(w[3].mean)+
+    " · H2H "+(hh?.n?(r.side==="Lower"?hh.lower:hh.higher)+"/"+hh.n+" (avg "+num(hh.mean)+")":"none")+
+    (wl?" · workload "+num(wl.mean)+" "+label(wl.unit)+" (L"+wl.n+")":"")+" · inj: "+injury+"\n"+
+    (r.opponentProfile?"Opp "+r.opponent+" allows "+num(r.opponentProfile.perGame)+" "+market(r.market)+"/g (L"+r.opponentProfile.games+", "+ordinal(r.opponentProfile.rank)+" most of "+r.opponentProfile.teams+")\n":"")+
+    "Score "+(100*score).toFixed(1)+"/100 (uncalibrated) · inputs: "+(used||"n/a");
   });
   const head0=n=>"🟢 **Goblin Watchlist — PrizePicks "+g.sport+"** · "+g.pair.join(" vs ")+" · "+pt(g.start)+"\nTop "+n+" of "+best.size+" verified Goblins by research score\n\n";
   const head=head0(picks.length);
-  const footer="\n\nResearch only. Scores are uncalibrated research ranks, not probabilities or qualified picks. Original offer verified in capture "+g.observedAt+" UTC; participation and live availability unverified. Opposing-defense ratings are not yet in the research report.";
+  const footer="\n\nResearch only: uncalibrated scores, not probabilities or qualified picks. Original offer verified in capture "+g.observedAt+" UTC; participation and live availability unverified. Opp = team total allowed to all players, not position-specific.";
   let body=lines.join("\n\n");
   while(lines.length>1&&(head+body+footer).length>1900){lines.pop();body=lines.join("\n\n");}
   const shown=picks.slice(0,lines.length);stats.selected-=picks.length-shown.length;

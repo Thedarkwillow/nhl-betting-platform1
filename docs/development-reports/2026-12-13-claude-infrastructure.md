@@ -91,3 +91,10 @@ Roadmap status unchanged by this run (evidence-only).
   today's run 49157868566 still in that step. Claimed files untouched.
 
 Roadmap status unchanged by this run.
+- **Follow-up 22:58Z**: PR #1153 merged (squash 02d77f31) after `build` (CI log `props_writer_local_ok`), `regression` and `audit` passed.
+  Dry-run dispatch [49175363328](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49175363328) (`apply=false`): `success`,
+  `props_batch_built` with 11 snapshot documents, 88,093 offers, 439,841 predictions, 31,355 grades and 485 qualification slices from 56 settlement documents.
+  Skipped rows: 8,571 `secondary_odds_api_row`, 594 `probability_out_of_range` and 34 `slice_outside_schema`. Result `props_write_skipped`, 0 Neon writes.
+  Next: the next `Paper grade performance summary` run (cron 04:20Z) chains into this intake. It writes to staging only if
+  `vars.PROPS_NEON_STAGING_WRITE_ENABLED=1`. Verify the `props_written_staging` counts and the Neon `props.*` readback, and check that the
+  ~440k-prediction first insert fits the 15-minute timeout.

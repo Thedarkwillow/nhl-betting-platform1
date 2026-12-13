@@ -167,7 +167,9 @@ def write_batch(conn, d, *, enforce_role=True):
                     for k, v in write_document(cur, x).items():
                         out["inserted"][k] += v
             except (Conflict, psycopg.errors.UniqueViolation, psycopg.errors.RaiseException) as e:
-                reason = str(e) if isinstance(e, Conflict) else type(e).__name__
+                # Trigger messages are fixed strings (no row data), so they are safe to count by text.
+                reason = str(e) if isinstance(e, Conflict) else (
+                    type(e).__name__ + ": " + (e.diag.message_primary or "")[:120] if isinstance(e, psycopg.errors.RaiseException) else type(e).__name__)
                 out["quarantined"][reason] = out["quarantined"].get(reason, 0) + 1
         if d.get("qualification"):
             try:

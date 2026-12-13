@@ -70,7 +70,7 @@ def main():
         import psycopg
         url = os.environ["NEON_DATABASE_URL"]
         check_host(url, os.environ.get("NEON_EXPECTED_HOST", ""))
-        with psycopg.connect(url, sslmode="verify-full", connect_timeout=15) as conn:
+        with psycopg.connect(url, sslmode="verify-full", sslrootcert="/etc/ssl/certs/ca-certificates.crt", connect_timeout=15) as conn:
             with conn.cursor() as cur:
                 if args.init:
                     cur.execute(DDL)
@@ -79,8 +79,9 @@ def main():
                     cur.execute(INSERT, row)
                     inserted += cur.rowcount
         print(json.dumps({"mode": "apply", "validated": len(rows), "inserted": inserted}))
-    except Exception:
-        raise SystemExit("Report intake failed; inspect configuration without logging credentials or documents") from None
+    except Exception as e:
+        # Class name only: never log credentials or documents.
+        raise SystemExit("Report intake failed (" + type(e).__name__ + "); inspect configuration without logging credentials or documents") from None
 
 if __name__ == "__main__":
     main()

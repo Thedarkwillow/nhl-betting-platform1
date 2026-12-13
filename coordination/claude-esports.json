@@ -2,11 +2,13 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-12T07:15:18Z",
+  "updatedAt": "2026-12-13T18:45:00Z",
   "session": {
-    "kind": "manual",
-    "id": "session_01QSR65cojoBdUPuK2q95R4U",
-    "note": "Manual Claude Code session active; no claude-esports cloud scheduled task should run until this session releases its claims here."
+    "kind": "scheduled",
+    "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
+    "name": "Prop Nexus — Esports (v2)",
+    "note": "Lane owner is the scheduled task Prop Nexus — Esports (v2) (cron 45 1-23/3 UTC, fresh project thread per run). Manual session session_01QSR65cojoBdUPuK2q95R4U released the lane on 2026-12-13 at Willow's request and stands down from autonomous work. Claims, blockers, branches and handoffs below are kept for the scheduled task to resume. A manual thread takes the lane back only by setting session.kind=manual here.",
+    "previousManual": "session_01QSR65cojoBdUPuK2q95R4U (2026-12-10 to 2026-12-13)"
   },
   "claims": [
     {
@@ -109,7 +111,7 @@
     {
       "task": "ESPORTS-CS2-KAGGLE-FORECASTS",
       "status": "active",
-      "next": "Fix CS2 identity binding to Kaggle player ids, then prospective freezes after partner captures; grading from later dataset versions.",
+      "next": "Binding by Kaggle nickname (word before \"(\") merged #1109; first freeze 2026-12-12 07:35Z: 20 prospective rows, 2 of 4 games bound (2 one_team_only). Resume: watch freezes after partner captures; grade when a Kaggle version after v14 lands (kaggle-cs2-history.yml daily 02:25Z); improve one_team_only without guessing.",
       "prs": [
         1106,
         1109
@@ -118,15 +120,15 @@
     {
       "task": "ESPORTS-DOTA-PENDING-8",
       "status": "active",
-      "next": "8 Dota rows pending no_series_found_after_24h; grading now also checks the bound player's own OpenDota match list (verified match documents only).",
+      "next": "8 Dota rows pending no_series_found_after_24h; grading now also checks the bound player's own OpenDota match list (verified match documents only). Resume: keep pending (no OpenDota team or player match evidence as of run 48947545336); they grade automatically if OpenDota adds the series. Never fabricate.",
       "prs": [
         1109
       ]
     },
     {
       "task": "ESPORTS-VALORANT-FINAL-EVIDENCE",
-      "status": "queued",
-      "next": "Recheck archived VLR matches lacking final===true against the live match page; archive independent final evidence; never infer completion from populated map stats."
+      "status": "done",
+      "next": "Done in #1114: 100 of 100 archived non-final VLR matches showed the live header final on recheck; superseding docs (finalEvidence, supersedesKey) appended to the index; Infrastructure dry-ran Neon intake on indexes 622-721 (100 eligible, 0 rejected). Resume: dispatch vlr-valorant-collection.yml mode=final-recheck after backfills, outside capture windows."
     },
     {
       "task": "ESPORTS-HALO-ROCKET-LEAGUE",
@@ -200,5 +202,13 @@
       "claude-infrastructure": "Neon, Cloudflare, Discord, website, security, workflow reliability, production monitoring (takes over ChatGPT lane)"
     },
     "modelNaming": "Esports models carry title-specific names (e.g. esports-cod-kill-v1, esports-cs2-kill-v1, dota underdog_moba_fantasy_v1); never V1-V5."
-  }
+  },
+  "resumeNotes": [
+    "Branch claude/project-thread-ih06vz has no unmerged work (last merged #1130); start new work from main.",
+    "Capture windows: no pushes, merges or unrelated dispatches 05:50-07:40 and 08:50-10:40 America/Los_Angeles.",
+    "Freezes run after partner-esports-collection captures (scheduled hourly crons fire rarely). Freeze readback uses injected now() (#1122).",
+    "LoL: partner offers none pregame (offseason). Halo/Rocket League queued until PrizePicks or Underdog offer them.",
+    "Neon: apply blocked on writer role passwords (Willow); claude-infrastructure owns intake; source contract docs/development-reports/2026-12-12-esports-neon-source-contract.md.",
+    "CS2: HLTV/bo3.gg 403 to runners; do not bypass. GRID CS2 is paid only (not approved). Kaggle ektarr/counter-strike-pro-matches is the CS2 source."
+  ]
 }

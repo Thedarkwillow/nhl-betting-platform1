@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-13T16:15:00Z",
+  "updatedAt": "2026-12-13T18:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -11,10 +11,11 @@
         "coordination/claude-infrastructure.json",
         "docs/development-reports/2026-12-12-claude-infrastructure-takeover.md",
         "docs/development-reports/2026-12-12-claude-infrastructure.md",
-        "docs/development-reports/2026-12-13-claude-infrastructure.md"
+        "docs/development-reports/2026-12-13-claude-infrastructure.md",
+        "docs/development-reports/2026-12-13-operational-briefing.md"
       ],
       "prs": [],
-      "next": "2026-12-13 15:45Z run: 6 AM Odds API rotation verified (run 49119226994: NFL3/NHL2/NBA2 readback, 280/280 credits, reserve 2000); no failed runs. Next run (after 11:00 PT): Neon staging writer check rerun, verify 17:15Z NFL context-holds dispatch, publish daily operational briefing. Remaining: transfer acknowledgement of inbound chatgpt-lane handoffs one by one."
+      "next": "2026-12-13 18:45Z run: daily operational briefing published; 9 AM Odds API run 49138195601 verified (8 events NFL/NHL/NBA readback, 280 credits, 12,782 remaining, reserve 2000). Neon writer check rerun after 11:00 PT. Remaining: transfer acknowledgement of inbound chatgpt-lane handoffs one by one."
     },
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -82,7 +83,7 @@
       "prs": [
         1116
       ],
-      "next": "Worker deployed 2026-12-12T18:53Z (run 49012673461, version db3e8ef5), dispatches observed every cron tick since 19:06Z. First Sunday 09:15 PT NFL context-holds slot is 2026-12-13 17:15Z: verify one dispatch, active-run guard and archive readback."
+      "next": "Verified 2026-12-13: first Sunday 09:15 PT slot dispatched once, run 49139261620 at 17:15:33Z, owner_window_exception nfl_sunday_0915, holds_frozen pg-0916, reforecast readback 17:22:02Z. NFL inactives snapshot was empty (0 rows) so 800 NFL rows held; handed to claude-models (ci-2026-12-13-nfl-inactives-empty). Keep monitoring weekly."
     },
     {
       "task": "ESPORTS-NEON-STEP4",
@@ -119,6 +120,13 @@
       "task": "RP-PAPER-DAILY-GRADE-65",
       "request": "private-nhl-prospective-grading.yml grade-private-only hit its 18-minute job timeout (cancelled) in runs 49053843928 (2026-12-13 01:58Z), 48951293199 and 48741898151. The 08:20 PT slot fails more often; the 02:10 PT slot passed on 12-12 at ~16 min. Recent successes ran 13-16 min, so runtime is creeping toward the limit and grading of official finals is skipped when it trips. The workflow checks out the legacy private repo, which claude-infrastructure does not touch. Decide whether to bound the step, raise the timeout, or migrate it to public sources. Acceptance: next two scheduled runs succeed, or a documented replacement exists.",
       "status": "open"
+    },
+    {
+      "id": "ci-2026-12-13-nfl-inactives-empty",
+      "to": "claude-models",
+      "task": "RP-CHALLENGER-V5-124",
+      "request": "The first Sunday 09:15 PT context-holds run (49139261620, 17:16Z) archived the NFL.com inactives snapshot with 0 articles, 0 teams, 0 rows, so all 800 current NFL rows were held. Holding is correct (no participation inferred), but check whether inactives were not yet published for 10 AM PT kickoffs at 09:16 PT or whether the source discovery/parser missed them. Separately, participation resolution reports 19,689 NFL rows pending as nfl_status_act_unresolved (run 49142819654). Acceptance: next Sunday 09:15 run archives event-specific inactives for 10 AM kickoffs, or a documented timing change.",
+      "status": "open"
     }
   ],
   "acknowledged": [
@@ -139,7 +147,7 @@
     "cm-2026-12-12-context-holds-downstream",
     "ce-2026-12-12-neon-source-contract"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-13T18:45:00Z",
+  "updatedAt": "2026-12-13T19:50:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -111,7 +111,7 @@
     {
       "task": "ESPORTS-CS2-KAGGLE-FORECASTS",
       "status": "active",
-      "next": "Binding by Kaggle nickname (word before \"(\") merged #1109; first freeze 2026-12-12 07:35Z: 20 prospective rows, 2 of 4 games bound (2 one_team_only). Resume: watch freezes after partner captures; grade when a Kaggle version after v14 lands (kaggle-cs2-history.yml daily 02:25Z); improve one_team_only without guessing.",
+      "next": "Kaggle v15 archived Dec 13 16:16Z (newest map Dec 12 15:00Z). Grade on v15 (run 49154792794): 78 rows all pending dataset_not_yet_past_start. Resume: grade after v16; Dec 13 19:33Z capture bound 0 of 1 game (partner names not in Kaggle). Improve identity without guessing.",
       "prs": [
         1106,
         1109
@@ -134,6 +134,15 @@
       "task": "ESPORTS-HALO-ROCKET-LEAGUE",
       "status": "queued",
       "next": "After CS2/Dota/Valorant priorities, only when PrizePicks or Underdog offer them."
+    },
+    {
+      "task": "ESPORTS-GOLGG-TIMEOUT",
+      "status": "active",
+      "paths": [
+        ".github/workflows/golgg-lol-collection.yml"
+      ],
+      "next": "Timeout 25 -> 40 min (history ~15 min + full stats ~9 min were being cancelled). Verify the next scheduled dispatch completes both passes.",
+      "prs": []
     }
   ],
   "handoffs": [
@@ -186,7 +195,7 @@
     "owner-2026-12-12-claude-only-transition (three-Claude structure; ChatGPT handoffs move to claude-infrastructure)",
     "cg-2026-12-12-neon-esports-adapter-next (successor sender claude-infrastructure; COD BreakingPoint, Dota 2 OpenDota and LoL gol.gg archive paths, record kinds, stable ids, digests and observedAt clocks are in docs/development-reports/2026-12-12-esports-neon-source-contract.md; Valorant final-status recheck #1114 added 100 final docs; no intake paths changed)"
   ],
-  "evidence": "docs/development-reports/2026-12-11-esports.md",
+  "evidence": "docs/development-reports/2026-12-13-esports.md",
   "sessions": [
     {
       "kind": "manual",
@@ -209,6 +218,7 @@
     "Freezes run after partner-esports-collection captures (scheduled hourly crons fire rarely). Freeze readback uses injected now() (#1122).",
     "LoL: partner offers none pregame (offseason). Halo/Rocket League queued until PrizePicks or Underdog offer them.",
     "Neon: apply blocked on writer role passwords (Willow); claude-infrastructure owns intake; source contract docs/development-reports/2026-12-12-esports-neon-source-contract.md.",
-    "CS2: HLTV/bo3.gg 403 to runners; do not bypass. GRID CS2 is paid only (not approved). Kaggle ektarr/counter-strike-pro-matches is the CS2 source."
+    "CS2: HLTV/bo3.gg 403 to runners; do not bypass. GRID CS2 is paid only (not approved). Kaggle ektarr/counter-strike-pro-matches is the CS2 source.",
+    "Dec 13 19:50Z run: esports workflows healthy; gol.gg timeout raised to 40 min; CS2 waits for Kaggle v16 to grade."
   ]
 }

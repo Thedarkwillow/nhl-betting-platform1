@@ -12,12 +12,15 @@ const ndir="research/pickfinder-public-validation-v1/nba-final-history",hdir="re
 const validDay=x=>/^\d{4}-\d\d-\d\d$/.test(x??"")&&Number.isFinite(dt(x));
 function save(root,dir,doc){const b=Buffer.from(JSON.stringify(doc)+"\n"),digest=sha(b),folder=path.join(root,dir),p=path.join(folder,digest+".json");fs.mkdirSync(folder,{recursive:true});if(fs.existsSync(p)){if(sha(fs.readFileSync(p))!==digest)throw Error("archive_conflict");}else fs.writeFileSync(p,b,{flag:"wx"});return digest;}
 function receipts(root){const p=path.join(root,rdir),out=[];if(!fs.existsSync(p))return out;for(const f of fs.readdirSync(p)){if(!/^[a-f0-9]{64}\.json$/.test(f))continue;const b=fs.readFileSync(path.join(p,f));if(sha(b)!==f.slice(0,64))throw Error("receipt_conflict");const d=JSON.parse(b);if(d.kind==="independent_traditional_day_recovery_v1"&&validDay(d.date))out.push(d);}return out;}
-// Use the previous Pacific calendar day, never tonight's unfinished games.
+// Use the previous Pacific calendar day by default. With sameDay (afternoon and evening passes of the active season) today's
+// Pacific date is tried first, so finished games grade the same evening; only verified finals are archived, unfinished games
+// leave the day incomplete and it is retried after 2 hours like any other recent day.
 // Prioritize the regular-season portion of completed seasons, but retain
 // every date in the original search interval (including later April dates).
-function nextDay(s,y,at,rr){
+const SAME_DAY_FROM_HOUR=12;
+function nextDay(s,y,at,rr,{sameDay=false}={}){
  const {date:local}=require("./public-morning-readiness.cjs").dayClock(dt(at));
- const first=Date.UTC(y,8,15),last=Math.min(Date.UTC(y+1,4,1),dt(local)-86400000);
+ const first=Date.UTC(y,8,15),last=Math.min(Date.UTC(y+1,4,1),dt(local)-(sameDay?0:86400000));
  const anchor=last>=Date.UTC(y+1,4,1)?Date.UTC(y+1,3,10):last;
  const dates=[];
  for(let t=anchor;t>=first;t-=86400000)dates.push(t);
@@ -36,11 +39,11 @@ async function run(root,{client=fetch,now=clock}={}){
  const fail=k=>failures[k]=(failures[k]??0)+1;
  async function get(url,accept){const host=new URL(url).hostname;if(denied.has(host)||requests>=MAX)return null;requests++;try{const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{Accept:accept,"User-Agent":"independent-sport-history/1.0"}});if(!r.ok){if([401,403,429].includes(r.status))denied.add(host);throw Error("http_"+r.status);}const b=Buffer.from(await r.arrayBuffer());if(b.length>8e6)throw Error("size");return {b,digest:sha(b),at:now()};}catch(e){fail(host+":"+(/^http_\d+$/.test(e.message)?e.message:"unavailable"));return null;}}
  const known={NBA:new Set(archive(root,"NBA").filter(d=>d.kind==="nba_official_web_final_history_v1"&&d.officialFinalClockVerified===true).map(d=>String(d.gameId))),NHL:new Set(archive(root,"NHL").flatMap(d=>(d.games??[]).filter(g=>g.event?.completed===true&&g.event?.status==="post").map(g=>String(g.event.eventId))))};
- const daily=[];
+ const daily=[],clockNow=require("./public-morning-readiness.cjs").dayClock(dt(at)),today=clockNow.date,sameDay=Number(clockNow.hour)>=SAME_DAY_FROM_HOUR;
  for(let round=0;round<MAX_ROUNDS&&requests<MAX;round++)for(const y of [active,active-1,active-2,active-3])for(const s of ["NBA","NHL"]){
   if(requests+2>MAX||stats[s].games>=MAX_GAMES)continue;
   if(s==="NBA"&&(denied.has("www.nba.com")||denied.has("site.api.espn.com"))||s==="NHL"&&denied.has("api-web.nhle.com"))continue;
-  const date=nextDay(s,y,at,[...rr,...daily]);if(!date)continue;
+  const date=nextDay(s,y,at,[...rr,...daily],{sameDay:sameDay&&y===active});if(!date)continue;
   const receipt={kind:"independent_traditional_day_recovery_v1",sport:s,season:y,date,observedAt:at,scheduleDigests:[],expectedFinals:0,alreadyArchived:0,newGames:0,sourceRows:0,complete:false,paidRequests:0};
   let games=[];
   if(s==="NBA"){
@@ -49,7 +52,7 @@ async function run(root,{client=fetch,now=clock}={}){
    try{const d=JSON.parse(e.b);if(!Array.isArray(d.events)||d.events.length>15)throw Error("schedule");receipt.scheduleDigests=[h.digest,e.digest];const expected=d.events.filter(x=>x.competitions?.[0]?.status?.type?.name==="STATUS_FINAL"&&x.competitions[0].status.type.completed===true).length;const all=datedFinalGames(h.b.toString("utf8"),d,date,{historicalSeasonTypes:true});games=all.filter(g=>season("NBA",g.startAt,g.gameId)===y);receipt.expectedFinals=games.length;receipt.scheduleComplete=all.length===expected&&d.events.every(x=>x.competitions?.[0]?.status?.type?.completed===true);receipt.scheduleDigests=[h.digest,e.digest];}catch{fail("nba_schedule_schema");receipt.status="schedule_unverified";receipt.observedAt=now();save(root,rdir,receipt);daily.push(receipt);continue;}
   }else{
    const v=await get("https://api-web.nhle.com/v1/schedule/"+date,"application/json");if(!v){receipt.status="schedule_unavailable";receipt.observedAt=now();save(root,rdir,receipt);daily.push(receipt);continue;}
-   try{const d=JSON.parse(v.b),matches=d.gameWeek?.filter(x=>x.date===date);if(matches?.length!==1||!Array.isArray(matches[0].games))throw Error("schedule");const one=matches[0],raw=one.games.filter(g=>String(g.id).startsWith(String(y)+"02"));games=nhlEvents({gameWeek:[{games:raw}]}).filter(g=>g.completed===true&&g.status==="post");receipt.expectedFinals=raw.length;receipt.scheduleComplete=games.length===raw.length;receipt.scheduleDigests=[v.digest];}catch{fail("nhl_schedule_schema");receipt.status="schedule_unverified";receipt.observedAt=now();save(root,rdir,receipt);daily.push(receipt);continue;}
+   try{const d=JSON.parse(v.b),matches=d.gameWeek?.filter(x=>x.date===date);if(matches?.length!==1||!Array.isArray(matches[0].games))throw Error("schedule");const one=matches[0],raw=one.games.filter(g=>String(g.id).startsWith(String(y)+"02"));games=nhlEvents({gameWeek:[{games:date===today?raw.filter(g=>g.gameState==="OFF"):raw}]}).filter(g=>g.completed===true&&g.status==="post");receipt.expectedFinals=raw.length;receipt.scheduleComplete=games.length===raw.length;receipt.scheduleDigests=[v.digest];}catch{fail("nhl_schedule_schema");receipt.status="schedule_unverified";receipt.observedAt=now();save(root,rdir,receipt);daily.push(receipt);continue;}
   }
   for(const g of games){
    const id=String(g.gameId??g.eventId);
@@ -78,4 +81,4 @@ async function run(root,{client=fetch,now=clock}={}){
  return {kind:"independent_traditional_history_recovery_v1",observedAt:now(),years,requests,failures,stats,days:daily,paidRequests:0,rawProviderResponsesPublished:0,maxRequests:MAX,maxRounds:MAX_ROUNDS,maxGamesPerSport:MAX_GAMES,completeSeasonClaim:false,modelApproved:false};
 }
 if(require.main===module)run(process.cwd()).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("Independent history recovery failed closed");process.exitCode=1;});
-module.exports={run,nextDay,save};
+module.exports={run,nextDay,save,SAME_DAY_FROM_HOUR};

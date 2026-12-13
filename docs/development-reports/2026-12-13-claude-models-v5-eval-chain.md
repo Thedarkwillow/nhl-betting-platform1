@@ -22,3 +22,17 @@ Tests: `node --test` on the v5-workflow, v5-injury-layers, challenger-v5, challe
 
 ## Acceptance (still open)
 One `schedule` event V5 run on main concludes success and publishes `data/challenger-v5-evaluation.json`. Manual run 49148845703 (dispatched 18:45 UTC Dec 13) was still in progress when this was written. RP-V5-EVAL-CHAIN stays unchecked until a scheduled run is verified.
+
+## 13:15 PT run (scheduled task)
+
+### V5 evaluation
+- Manual run 49148845703 succeeded (20:10 UTC). `data/challenger-v5-evaluation.json` generatedAt 18:47 UTC.
+- Fit rows per layer: underdog 37, sportsbook 116, injury 146, opponent 130. Three layers now pass the 100-row minimum, but each fitted weight is 0. V5 is identical to frozen V4 on the 511-row holdout (hit rate 0.571, Brier 0.2475). There is nothing to propose for a freeze.
+- #1143 merged at 20:03 UTC, three minutes after the 20:00 UTC cron. The first scheduled V5 run is 03:30 UTC Dec 14 (19:30 PT). The 20:20 UTC Cloudflare backup dispatch (49158900672, from #1145) was running at 21:15 UTC. RP-V5-EVAL-CHAIN stays open until a schedule-event run succeeds.
+
+### Pending backlog (RP-PENDING-BACKLOG-128)
+- 20:50 UTC report: 404 unresolved_settlement (NHL 382 `player_in_game_market_missing`, NBA 22 `player_absent_from_game_final`).
+- Classifier bug: `src/pending-backlog.cjs` builds the exact sport/market/event/player key set but never used it. So `player_in_game_market_missing` meant only "player appears in the event under some market". It did not mean "this market's final is missing", and rows whose exact final exists (a settlement gap) were counted as data gaps.
+- Fix: a new detail, `player_in_game_final_available`, plus `settlementMarkets` (market|detail counts) and `settlementStartDates` aggregates. These hold no identities, and the public contract check is unchanged. Test added. All 11 paper-grade-performance test files pass (55/55).
+- Local finals check: NHL skater rows carry all six skater markets (sog, goals, assists, points, blockedShots, hits). Goalie rows carry only saves/goalsAgainst, and `history()` never emits `saves`, even though NHL `saves` is a forecast category. Any pending goalie saves rows therefore cannot settle from this archive. The next report's `settlementMarkets` will show whether that is where the 382 rows are.
+- Next: read `settlementMarkets` after the next paper-grade-performance report (20:20 UTC schedule / 04:20 UTC) and classify.

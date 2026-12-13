@@ -31,7 +31,10 @@ These items have evidence that isn't complete yet.
 - **Models items** (Claude Models review): none ready. RP-CHALLENGER-V2-86, V3-97, V4-102, V4-RESERVE-123, V5-124 and RP-GOBLIN-PROBABILITY-129 each need ≥10 untouched slates and ≥300 rows; the most any slice has is 2 slates. RP-PAPER-DAILY-GRADE-65 and RP-PENDING-BACKLOG-128 still have 404 completed-event rows marked unresolved_settlement (NHL 382, NBA 22).
 - **Esports items** (Claude Esports review): none ready. CS2 needs a chronological backtest, plus grading on a newer Kaggle version. Valorant needs offered-line grading. Dota has 8 pending rows with no OpenDota evidence. LoL has no offers in the offseason. bo3.gg and HLTV return 403.
 
+## BALLDONTLIE items retired (owner answer, Dec 13 12:24 PT)
+
+Willow confirmed that the BALLDONTLIE trial is no longer active. The 14 items that need live trial access are retired: RP-BDL-BULK-TRUSTED-FALLBACK-40 and RP-CURRENT-01-BDL-18, 20–31. These stay open: RP-CURRENT-01-NHL-CREDIT-BDL-SHOT-33, because it also covers PrizePicks credit capture, and RP-BDL-SHOT-PAIR-54 and RP-BDL-SECONDARY-BACKUP-55, which cover the BDL data already archived. Pending count after this change: 438.
+
 ## Needs an owner decision before retiring
 
-- **BALLDONTLIE trial items** (RP-CURRENT-01-BDL-*, RP-BDL-*): there's no verified evidence on whether the trial account is still active. The archive pilot still ran on Dec 13, and the webhook receiver last ran on Dec 8.
-- **KashRock** (ESP-017, ESP-022), **DataSportsAPI** (RP-ESPORTS-SOURCE-MIGRATION-01), and **PandaScore and GRID** (ESP-025): there's no confirmation that these sources were dropped, and KashRock and PandaScore still have cron workflows.
+- **KashRock** (ESP-017, ESP-022), **DataSportsAPI** (RP-ESPORTS-SOURCE-MIGRATION-01), and **PandaScore and GRID** (ESP-025): the owner will keep only the free ones; this is being confirmed.

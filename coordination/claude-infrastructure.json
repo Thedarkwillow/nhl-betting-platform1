@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-13T18:55:00Z",
+  "updatedAt": "2026-12-13T19:56:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -15,7 +15,7 @@
         "docs/development-reports/2026-12-13-operational-briefing.md"
       ],
       "prs": [],
-      "next": "2026-12-13 18:45Z run: daily operational briefing published; 9 AM Odds API run 49138195601 verified (8 events NFL/NHL/NBA readback, 280 credits, 12,782 remaining, reserve 2000). Neon writer check rerun after 11:00 PT. Remaining: transfer acknowledgement of inbound chatgpt-lane handoffs one by one."
+      "next": "2026-12-13 19:45Z run: Neon writer check 49155256047 passed (both writers restricted, insert-only). Remaining: transfer acknowledgement of inbound chatgpt-lane handoffs one by one."
     },
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -107,7 +107,7 @@
         1091,
         1093
       ],
-      "next": "Writer passwords set 2026-12-12 ~23:00Z (owner-approved one-time, staging branch only); check run 49038171006 passed for both writers (insert/select only, 0 mutate). Valorant staging ingest applied archive indexes 101-726: 626 inserted, 0 rejected, read back 626 documents. Indexes 1-100 still not_final. Next: re-run batch 1-100 when finals land; props writer ingestion still to wire."
+      "next": "2026-12-13 19:53Z: apply run 49155860784 inserted 4 Valorant documents (727-730); Neon readback 630. Indexes 1-100 still not_final (dry run 49155379504). Next new index 731; re-dry-run 1-100 when final. Props-writer wiring still open."
     }
   ],
   "handoffs": [

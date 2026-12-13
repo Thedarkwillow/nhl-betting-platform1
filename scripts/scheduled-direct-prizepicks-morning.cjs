@@ -5,13 +5,16 @@ const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const {LEAGUES,fetchLeague}=require("./collect-live-partner-nhl-nfl.cjs");
 const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
 const encode=x=>Buffer.from(JSON.stringify(x)+"\n");
-// NBA is collected by the primary Odds API scheduled workflow.
-const leagues=[...LEAGUES];
+// NBA stays primary on the Odds API workflow. Owner decision 2026-12-13 (Goblin watchlist): also retain one free
+// partner NBA pull per 6/9 AM slot so native PrizePicks offer IDs and Goblin tiers can be verified. NBA is optional:
+// an empty or failed NBA scope never changes NHL/NFL acceptance.
+const NBA={sport:"NBA",leagueId:7,minimumRows:1,optional:true};
+const leagues=[...LEAGUES,NBA];
 async function latePartnerProof(a,date,slot,at){
  const {readScheduled}=require("./independent-nhl-ranking-intake.cjs");
  const scopes=[];
  for(const l of leagues){
-  const x=await readScheduled(a,date,slot,at,l.sport);if(!x)return null;
+  const x=await readScheduled(a,date,slot,at,l.sport);if(!x){if(l.optional)continue;return null;}
   scopes.push({sport:l.sport,priorRunId:x.sourceRun,priorDigest:x.r.sha256,priorRows:x.r.count,scheduledCaptureVerified:false});
  }
  return scopes;
@@ -66,7 +69,8 @@ async function run(env,{clock=()=>new Date().toISOString(),make=archiveFrom,pull
   }catch(e){return fail(/partner endpoint HTTP 429/.test(e?.message??"")?"direct_partner_rate_limited":"source_or_archive_unverified");}
  };
  const scopes=[];for(const l of leagues)scopes.push(await scope(l));
- return {...summary,scopes,status:scopes.every(x=>x.scheduledCaptureVerified)?"scheduled_partner_scopes_verified":"scheduled_partner_scopes_incomplete"};
+ const required=scopes.filter((x,i)=>!leagues[i].optional);
+ return {...summary,scopes,status:required.every(x=>x.scheduledCaptureVerified)?"scheduled_partner_scopes_verified":"scheduled_partner_scopes_incomplete"};
 }
 if(require.main===module)run(process.env).then(x=>{
  console.log(JSON.stringify(x));

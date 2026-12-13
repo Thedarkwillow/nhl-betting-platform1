@@ -4,7 +4,7 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2026-12-12",
   "pacificDate": "2026-12-12",
-  "observedAtUTC": "2026-12-13T05:35:39.434Z",
+  "observedAtUTC": "2026-12-13T06:50:57.040Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
@@ -109,7 +109,7 @@
     {
       "gameId": 2026020525,
       "startTimeUTC": "2026-12-13T03:00:00Z",
-      "state": "FINAL",
+      "state": "OFF",
       "away": "VAN",
       "home": "LAK",
       "awayScore": 3,
@@ -118,7 +118,7 @@
     {
       "gameId": 2026020526,
       "startTimeUTC": "2026-12-13T03:00:00Z",
-      "state": "FINAL",
+      "state": "OFF",
       "away": "NSH",
       "home": "SEA",
       "awayScore": 3,

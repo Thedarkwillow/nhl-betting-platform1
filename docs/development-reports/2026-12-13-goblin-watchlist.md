@@ -11,3 +11,9 @@ See docs/ELITE_STRIKERS_DISCORD_OUTBOUND.md, "Goblin research watchlist". Qualif
 ## Evidence
 - Unit tests: test/discord-bot-destinations.test.cjs (watchlist filters, batching, dedup, separate caps, replay).
 - Archive replay and post-merge automatic delivery: recorded below once available.
+
+## Delivery after #1132
+- Push run 49132893931 (16:15Z) plus 12 owner-requested dispatches 16:34–16:45Z: all 52 per-game batches confirmed (4 per run), 0 failed, 0 unconfirmed; each run's alreadyClaimed rose by the previous sends (dedup verified across runs).
+
+## Ranked shortlist (owner feedback 16:44Z)
+Owner found the full-board batches too cluttered. The watchlist now ranks by the existing uncalibrated research score, keeps one threshold per player and market and posts the top 5 per game with L5/L10/L20, average, head-to-head, workload and injury status. Preview on the 2026-12-13 report: 1,312 verified Goblins → 651 alternate thresholds collapsed → 90 picks in 18 game messages (max 1,739 chars).

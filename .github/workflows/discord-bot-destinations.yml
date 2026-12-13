@@ -2,7 +2,7 @@ name: Elite Strikers Discord production alerts
 # Owner-authorized production; only the verified route secret; explicit variable 0 stops delivery.
 on:
   pull_request:
-    paths: ['scripts/discord-bot-destinations.cjs','scripts/goblin-watchlist-replay.cjs','scripts/elite-strikers-discord-outbound.cjs','scripts/project-discord-suggestions.cjs','test/discord-bot-destinations.test.cjs','test/elite-strikers-discord-outbound.test.cjs','.github/workflows/discord-bot-destinations.yml']
+    paths: ['scripts/discord-bot-destinations.cjs','scripts/goblin-watchlist-replay.cjs','scripts/goblin-watchlist-record.cjs','scripts/elite-strikers-discord-outbound.cjs','scripts/project-discord-suggestions.cjs','test/discord-bot-destinations.test.cjs','test/elite-strikers-discord-outbound.test.cjs','.github/workflows/discord-bot-destinations.yml']
   push:
     branches: [main]
     paths: ['scripts/discord-bot-destinations.cjs','.github/workflows/discord-bot-destinations.yml']
@@ -14,6 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       mode: {description: 'verify, test or deliver', required: true, default: 'verify', type: choice, options: [verify, test, test-watchlist, deliver]}
+      window_exception: {description: 'One-time owner-approved watchlist window exception (script enforces date and time)', required: false, default: '', type: string}
 permissions:
   contents: read
 concurrency:
@@ -27,8 +28,12 @@ jobs:
     steps:
       - name: Protected capture windows
         id: window
+        env:
+          EXCEPTION: ${{ github.event_name == 'workflow_dispatch' && inputs.window_exception || '' }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || '' }}
         run: |
           m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if [ "$EXCEPTION" = goblin_watchlist_20261213 ] && [ "$MODE" = deliver ]; then echo "Owner-approved one-time watchlist exception requested; the script enforces scope, date and time."; exit 0; fi
           if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
@@ -59,6 +64,7 @@ jobs:
           ELITE_STRIKERS_PLATFORM_ROUTES: ${{ secrets.ELITE_STRIKERS_PLATFORM_ROUTES }}
           ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID: ${{ vars.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID }}
           ELITE_STRIKERS_ENABLED: ${{ vars.ELITE_STRIKERS_ENABLED }}
+          ES_WINDOW_EXCEPTION: ${{ github.event_name == 'workflow_dispatch' && inputs.window_exception || '' }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}

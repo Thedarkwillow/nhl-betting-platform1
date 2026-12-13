@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-13T18:50:39.000Z",
+  "updatedAt": "2026-12-13T19:55:00.000Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -24,7 +24,8 @@
         "scripts/report-native-workload-matchup.cjs",
         "scripts/verify-snapshot-parallel.cjs",
         "src/challenger-v5-evaluation.cjs",
-        "src/v5-injury-layers.cjs"
+        "src/v5-injury-layers.cjs",
+        "test/challenger-v5-workflow.test.cjs"
       ],
       "prs": [
         989,
@@ -388,7 +389,7 @@
     {
       "id": "cm-resume-v5",
       "task": "RP-CHALLENGER-V5-124",
-      "check": "V5 evaluation did not run from 2026-12-12 04:52 UTC to 2026-12-13 18:45 UTC although V4 evaluations succeeded (12:32, 23:02, 12:55 UTC): its workflow_run trigger on 'Full-context challenger v4 evaluation' stopped firing (V4 runs are themselves workflow_run-triggered; GitHub chaining limit suspected). Manually dispatched 18:45 UTC Dec 13. Durable fix: add a Cloudflare scheduler dispatch after the V4 evaluation (handoff to claude-infrastructure) or trigger V5 from the same upstream event. Fit rows before the rerun: underdog 16, sportsbook 0, injury 19, opponent 11 (need 100 each); owner decision: propose a freeze only after 100 fit rows and a held-out check."
+      "check": "RP-V5-EVAL-CHAIN: root cause confirmed: model-challenger-evaluation (schedule/dispatch) -> v2 -> v3 -> v4 -> v5 is four workflow_run hops and GitHub follows at most three, so v5 only fired when an upstream run was a PR or dispatch. Fixed on branch claude/project-thread-e88jr4: v5 gets its own crons 03:30 and 20:00 UTC (outside protected windows in PST and PDT); v5 recomputes frozen v4 itself so it needs no v4 artifact. Acceptance: one schedule-event V5 run on main concludes success and publishes data/challenger-v5-evaluation.json (first expected 20:00 UTC Dec 13 or 03:30 UTC Dec 14). Manual run 49148845703 dispatched 18:45 UTC Dec 13. Fit rows before the rerun: underdog 16, sportsbook 0, injury 19, opponent 11 (need 100 each); owner decision: propose a freeze only after 100 fit rows and a held-out check."
     },
     {
       "id": "cm-resume-v4-eval-runtime",

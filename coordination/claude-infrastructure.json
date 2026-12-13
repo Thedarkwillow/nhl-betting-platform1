@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-13T15:50:00Z",
+  "updatedAt": "2026-12-13T15:58:25Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -106,10 +106,7 @@
     "cg-2026-12-12-infrastructure-claim-release",
     "cm-2026-12-12-nfl-sunday-0915-dispatch",
     "cm-2026-12-12-props-writer-wiring",
-    "ce-2026-12-12-neon-source-contract-infra"
-  ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
-  "inboundHandoffsFromChatgptLane": [
+    "ce-2026-12-12-neon-source-contract-infra",
     "cm-2026-12-10-binding-cadence",
     "cm-2026-12-10-roadmap-tasks",
     "cm-2026-12-10-finals-before-grade",
@@ -123,9 +120,22 @@
     "cm-2026-12-12-context-holds-downstream",
     "ce-2026-12-12-neon-source-contract"
   ],
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
-    "ce-2026-12-12-neon-source-contract-infra": "received; dry runs show 621 eligible Valorant matches"
+    "ce-2026-12-12-neon-source-contract-infra": "received; dry runs show 621 eligible Valorant matches",
+    "cm-2026-12-10-binding-cadence": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "cm-2026-12-10-roadmap-tasks": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "cm-2026-12-10-finals-before-grade": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "cm-2026-12-10-supervisor-r2-key": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "cm-2026-12-10-multisport-publish-cap": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "cm-2026-12-10-mobile-player-profiles": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "cm-2026-12-10-scheduler-new-workflows": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "cm-2026-12-10-neon-split": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "cm-2026-12-11-capture-cron-timezone": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "cm-2026-12-12-neon-props-review": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "cm-2026-12-12-context-holds-downstream": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "ce-2026-12-12-neon-source-contract": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence"
   }
 }

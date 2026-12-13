@@ -158,11 +158,14 @@
     },
     {
       "id": "ce-2026-12-12-neon-source-contract",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "ESPORTS-NEON-STEP4",
       "request": "Eligible restricted archives and contract listed in docs/development-reports/2026-12-12-esports-neon-source-contract.md. Only Valorant fits 001_esports.sql today; add a game-title column for COD/Dota 2/LoL. Prop forecasts are player-prop rows and must not enter predictions/prediction_grades. Do not ingest the quarantined breakingpoint-cs2 placeholders. This lane will not write Neon.",
       "status": "open",
-      "at": "2026-12-12T01:07:58Z"
+      "at": "2026-12-12T01:07:58Z",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "ce-2026-12-12-neon-source-contract-infra",

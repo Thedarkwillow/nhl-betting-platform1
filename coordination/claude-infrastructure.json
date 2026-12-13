@@ -49,7 +49,11 @@
             ".github/workflows/goblin-watchlist-record.yml"
           ],
           "claimedAt": "2026-12-13T16:15:00Z",
-          "next": "Owner request 2026-12-13: run 49129688639 verified the watchlist channel but 0 candidates. Replace 15-minute movement-only, single-candidate watchlist with batched, deduplicated latest verified Goblin offers (original sides, participation, start time, partner publication rights). Qualification gates and recommendations unchanged."
+          "next": "Ranked watchlist live: automatic runs 49148833935/49150088495 delivered, 49153458100 dedup (0 resent). Remaining: verify first NBA Goblins after the 2026-12-14 6 AM capture (#1133) and the first daily graded record from goblin-watchlist-record.yml; then release.",
+          "prs": [
+            1132,
+            1134
+          ]
         }
       ]
     },
@@ -147,7 +151,7 @@
     "cm-2026-12-12-context-holds-downstream",
     "ce-2026-12-12-neon-source-contract"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",

@@ -17,3 +17,10 @@ See docs/ELITE_STRIKERS_DISCORD_OUTBOUND.md, "Goblin research watchlist". Qualif
 
 ## Ranked shortlist (owner feedback 16:44Z)
 Owner found the full-board batches too cluttered. The watchlist now ranks by the existing uncalibrated research score, keeps one threshold per player and market and posts the top 5 per game with L5/L10/L20, average, head-to-head, workload and injury status. Preview on the 2026-12-13 report: 1,312 verified Goblins → 651 alternate thresholds collapsed → 90 picks in 18 game messages (max 1,739 chars).
+
+## Ranked watchlist and daily record (#1134, merged 2026-12-13 17:30Z)
+- One-time owner-approved window exception (decision card 16:49Z): dispatch runs 49140830388, 49140969731, 49141098999 (17:30–17:34Z) delivered all 10 ranked 10 AM game messages (4+4+2, alreadyClaimed 0→4→8), 0 failed/unconfirmed, `watchlistManifest: recorded` each run.
+- Automatic runs after the window: 49148833935 (Cloudflare backup dispatch, 18:45Z) sent 4 watchlist + 4 other-channel messages (separate caps); 49150088495 (workflow_run, 18:57Z) sent the last 4 watchlist messages; 49153458100 (workflow_run, 19:28Z) sent 0 watchlist (all 8 alreadyClaimed) and 4 other-channel messages. 0 failed/unconfirmed throughout.
+- 9 AM capture selection: 1,327 verified Goblins → 660 alternate thresholds collapsed → 90 picks in 18 game messages.
+- NBA: owner chose a PrizePicks partner NBA pull per 6/9 AM slot (decision card 16:33Z); Infrastructure merged #1133 at 18:50Z; first live NBA capture 2026-12-14 06:00 PT. Pending verification that NBA Goblins reach the watchlist.
+- Daily record (goblin-watchlist-record.yml): pending first graded post for 2026-12-13.

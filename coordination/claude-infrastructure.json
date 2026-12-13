@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-13T23:05:00Z",
+  "updatedAt": "2026-12-13T23:00:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -112,9 +112,10 @@
       "prs": [
         1083,
         1091,
-        1093
+        1093,
+        1153
       ],
-      "next": "2026-12-13 23:00Z: props-writer wiring (cm-2026-12-12-props-writer-wiring) PR opened: CI props_writer_local proof on a second disposable postgres:17 and staging intake workflow neon-props-staging-intake.yml (workflow_run after Paper grade performance summary + manual dispatch; applies only when vars.PROPS_NEON_STAGING_WRITE_ENABLED=1; protected-window skip). Next: dry-run dispatch, confirm flag; owner/agent sets the flag before staging writes. Valorant: next new index 731; re-dry-run 1-100 when final."
+      "next": "2026-12-13: #1153 merged; dry run 49175363328 built 11 docs/88,093 offers/439,841 predictions/31,355 grades, props_write_skipped. Next: verify first chained intake after Paper grade performance (04:20Z) writes staging only if vars.PROPS_NEON_STAGING_WRITE_ENABLED=1; Neon props.* readback; watch 15-min timeout. Valorant next index 731; re-dry-run 1-100 when final."
     }
   ],
   "handoffs": [

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-13T19:55:00.000Z",
+  "updatedAt": "2026-12-13T21:35:00.000Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -369,7 +369,7 @@
     {
       "id": "cm-resume-dec12-grading",
       "task": "RP-PAPER-DAILY-GRADE-65 / RP-PENDING-BACKLOG-128",
-      "check": "Daily after the 03:50 PT grade: data/pending-backlog.json by reason. 2026-12-13 17:41 UTC: 404 unresolved_settlement (NHL 382, NBA 22) on completed events, not yet investigated; classify (participation void / zero-stat / start-clock mismatch) and document or resolve before RP-PENDING-BACKLOG-128 can close. Never dispatch mode=grade before finals exist."
+      "check": "Daily after the 03:50 PT grade: data/pending-backlog.json by reason. 2026-12-13 17:41 UTC: 404 unresolved_settlement (NHL 382, NBA 22) on completed events, not yet investigated; classify (participation void / zero-stat / start-clock mismatch) and document or resolve before RP-PENDING-BACKLOG-128 can close. Never dispatch mode=grade before finals exist. 2026-12-13 21:30 UTC: the classifier never checked the exact market key, so 'player_in_game_market_missing' also counted rows whose exact final exists. Branch claude/project-thread-7f6oim splits out player_in_game_final_available (settlement gap) and adds settlementMarkets / settlementStartDates. Local finals: NHL skater rows carry all six skater markets; goalies only saves/goalsAgainst, which history() does not emit (NHL saves is a forecast category with no final source). Next run: read data/pending-backlog.json settlementMarkets after the next paper-grade-performance report and classify."
     },
     {
       "id": "cm-resume-qualification",
@@ -389,7 +389,7 @@
     {
       "id": "cm-resume-v5",
       "task": "RP-CHALLENGER-V5-124",
-      "check": "RP-V5-EVAL-CHAIN: root cause confirmed: model-challenger-evaluation (schedule/dispatch) -> v2 -> v3 -> v4 -> v5 is four workflow_run hops and GitHub follows at most three, so v5 only fired when an upstream run was a PR or dispatch. Fixed on branch claude/project-thread-e88jr4: v5 gets its own crons 03:30 and 20:00 UTC (outside protected windows in PST and PDT); v5 recomputes frozen v4 itself so it needs no v4 artifact. Acceptance: one schedule-event V5 run on main concludes success and publishes data/challenger-v5-evaluation.json (first expected 20:00 UTC Dec 13 or 03:30 UTC Dec 14). Manual run 49148845703 dispatched 18:45 UTC Dec 13. Fit rows before the rerun: underdog 16, sportsbook 0, injury 19, opponent 11 (need 100 each); owner decision: propose a freeze only after 100 fit rows and a held-out check."
+      "check": "RP-V5-EVAL-CHAIN: root cause confirmed: model-challenger-evaluation (schedule/dispatch) -> v2 -> v3 -> v4 -> v5 is four workflow_run hops and GitHub follows at most three, so v5 only fired when an upstream run was a PR or dispatch. Fixed on branch claude/project-thread-e88jr4: v5 gets its own crons 03:30 and 20:00 UTC (outside protected windows in PST and PDT); v5 recomputes frozen v4 itself so it needs no v4 artifact. Acceptance: one schedule-event V5 run on main concludes success and publishes data/challenger-v5-evaluation.json (first expected 20:00 UTC Dec 13 or 03:30 UTC Dec 14). Manual run 49148845703 dispatched 18:45 UTC Dec 13. Fit rows before the rerun: underdog 16, sportsbook 0, injury 19, opponent 11 (need 100 each); owner decision: propose a freeze only after 100 fit rows and a held-out check. 2026-12-13 21:20 UTC: manual run 49148845703 succeeded (data/challenger-v5-evaluation.json generatedAt 18:47 UTC). Fit rows now underdog 37, sportsbook 116, injury 146, opponent 130; the three fitted layers all got weight 0, so V5 equals V4 on the 511-row holdout (hit 0.571, Brier 0.2475). Nothing to propose for freeze. #1143 merged 20:03 UTC, after the 20:00 cron, so the first scheduled V5 run is 03:30 UTC Dec 14."
     },
     {
       "id": "cm-resume-v4-eval-runtime",

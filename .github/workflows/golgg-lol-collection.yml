@@ -28,7 +28,9 @@ jobs:
     needs: test
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # History (100 paced pages, ~14-16 min) plus full stats (60 paced pages, ~8-9 min) exceeded 25 minutes:
+    # 5 of the last 9 dispatches were cancelled mid full-stats pass (Dec 11-13).
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:

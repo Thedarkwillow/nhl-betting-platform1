@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-13T19:50:00Z",
+  "updatedAt": "2026-12-13T22:55:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -111,7 +111,7 @@
     {
       "task": "ESPORTS-CS2-KAGGLE-FORECASTS",
       "status": "active",
-      "next": "Kaggle v15 archived Dec 13 16:16Z (newest map Dec 12 15:00Z). Grade on v15 (run 49154792794): 78 rows all pending dataset_not_yet_past_start. Resume: grade after v16; Dec 13 19:33Z capture bound 0 of 1 game (partner names not in Kaggle). Improve identity without guessing.",
+      "next": "Kaggle v15 still latest (history cron 02:25Z daily). 78 rows pending dataset_not_yet_past_start. Dec 13 21:45Z capture: 6 games, 0 bound (3 too_few_exact_names, 3 one_team_only; 19 of 30 partner names in Kaggle at any time). Coverage gap, not a naming bug (norm is case-insensitive). Resume: grade after v16; no guessing.",
       "prs": [
         1106,
         1109
@@ -137,12 +137,14 @@
     },
     {
       "task": "ESPORTS-GOLGG-TIMEOUT",
-      "status": "active",
+      "status": "done",
       "paths": [
         ".github/workflows/golgg-lol-collection.yml"
       ],
-      "next": "Timeout 25 -> 40 min (history ~15 min + full stats ~9 min were being cancelled). Verify the next scheduled dispatch completes both passes.",
-      "prs": []
+      "next": "Verified: run 49171825730 (Dec 13 22:20Z dispatch) completed both passes in 22 min under the 40-minute limit (collect job 22:21:47-22:44:01Z).",
+      "prs": [
+        1142
+      ]
     }
   ],
   "handoffs": [
@@ -219,6 +221,6 @@
     "LoL: partner offers none pregame (offseason). Halo/Rocket League queued until PrizePicks or Underdog offer them.",
     "Neon: apply blocked on writer role passwords (Willow); claude-infrastructure owns intake; source contract docs/development-reports/2026-12-12-esports-neon-source-contract.md.",
     "CS2: HLTV/bo3.gg 403 to runners; do not bypass. GRID CS2 is paid only (not approved). Kaggle ektarr/counter-strike-pro-matches is the CS2 source.",
-    "Dec 13 19:50Z run: esports workflows healthy; gol.gg timeout raised to 40 min; CS2 waits for Kaggle v16 to grade."
+    "Dec 13 22:50Z run: all esports workflows green in last 24h except Infra-owned Valorant Neon intake (19:47Z). gol.gg timeout fix verified. CS2 waits for Kaggle v16; Dota 8 rows still pending."
   ]
 }

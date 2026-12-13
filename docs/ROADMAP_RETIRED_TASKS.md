@@ -12,3 +12,17 @@ These IDs are preserved, not counted as completed, and may not be reused. Origin
 - **[ESP-068]** — Retired 2026-12-13: depends on PickFinder Premium access, which ended Nov 28 2026 (AGENTS.md source policy). Independent replacement work continues under SRC-PF-01.
 - **[ESP-069]** — Retired 2026-12-13: depends on PickFinder Premium access, which ended Nov 28 2026 (AGENTS.md source policy). Independent replacement work continues under SRC-PF-01.
 - **[ESP-071]** — Retired 2026-12-13: depends on PickFinder Premium access, which ended Nov 28 2026 (AGENTS.md source policy). Independent replacement work continues under SRC-PF-01.
+- **[RP-BDL-BULK-TRUSTED-FALLBACK-40]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-RECOVERY-31]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-WEBHOOK-BULK-30]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-PLAYER-HISTORY-LAB-29]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-AUXILIARY-BACKUP-28]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-MULTISPORT-HISTORY-27]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-TRIAL-SCHEDULE-26]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-OWNER-TRIAL-WINDOW-25]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-TRIAL-PROBE-18]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-HISTORY-CHECKPOINT-20]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-DOCS-EXPANSION-21]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-GUIDES-22]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-TRIAL-DIAGNOSTIC-23]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-CURRENT-01-BDL-RESEARCH-CONTRACTS-24]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.

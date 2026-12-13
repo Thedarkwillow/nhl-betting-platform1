@@ -26,3 +26,4 @@ These IDs are preserved, not counted as completed, and may not be reused. Origin
 - **[RP-CURRENT-01-BDL-GUIDES-22]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
 - **[RP-CURRENT-01-BDL-TRIAL-DIAGNOSTIC-23]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
 - **[RP-CURRENT-01-BDL-RESEARCH-CONTRACTS-24]** — Retired 2026-12-13: the BALLDONTLIE trial is no longer active (owner, Dec 13). Data already archived stays usable; new trial access will not return.
+- **[RP-NBA-DATASPORTS-SHOT-01]** — Retired 2026-12-13: owner keeps only free sources, and DataSportsAPI now offers only a 3-day trial before paid plans (the Nov 26 account had 100 free requests/day).

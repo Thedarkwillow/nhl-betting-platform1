@@ -35,6 +35,15 @@ These items have evidence that isn't complete yet.
 
 Willow confirmed that the BALLDONTLIE trial is no longer active. The 14 items that need live trial access are retired: RP-BDL-BULK-TRUSTED-FALLBACK-40 and RP-CURRENT-01-BDL-18, 20–31. These stay open: RP-CURRENT-01-NHL-CREDIT-BDL-SHOT-33, because it also covers PrizePicks credit capture, and RP-BDL-SHOT-PAIR-54 and RP-BDL-SECONDARY-BACKUP-55, which cover the BDL data already archived. Pending count after this change: 438.
 
-## Needs an owner decision before retiring
+## Source decisions (owner, Dec 13 12:44 PT: keep only free sources)
+
+- **GRID:** kept, limited to its no-charge scope. Official LoL and Valorant data is free through Open Access; CS2 is paid. Riot Open Access terms exclude betting use, so only the owner-reported no-charge betting-research scope applies (ESP-025).
+- **KashRock:** kept, limited to the free Sandbox (500 credits/day, CS2 player props and match discovery). Notes added to ESP-017 and ESP-022.
+- **PandaScore:** dropped. The free plan has schedules and pre-match data only, and the pricing page says stats plans are not available for betting-related use. Note added to ESP-025.
+- **DataSportsAPI:** dropped. The public listing now shows a 3-day, 100-request trial before paid plans. RP-NBA-DATASPORTS-SHOT-01 is retired, and RP-ESPORTS-SOURCE-MIGRATION-01 continues with OpenDota and GRID only.
+
+Pending after these changes: 437.
+
+## Earlier open questions (now resolved)
 
 - **KashRock** (ESP-017, ESP-022), **DataSportsAPI** (RP-ESPORTS-SOURCE-MIGRATION-01), and **PandaScore and GRID** (ESP-025): the owner will keep only the free ones; this is being confirmed.

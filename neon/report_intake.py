@@ -48,6 +48,12 @@ def read_reports(root):
         rows.append((kind, generated, hashlib.sha256(canonical.encode()).hexdigest(), canonical))
     return rows
 
+def check_host(url, expected):
+    """Refuse to connect anywhere but the pinned host (staging). An empty pin is refused too."""
+    from urllib.parse import urlsplit
+    if not expected or urlsplit(url).hostname != expected:
+        raise ValueError("Host pin mismatch")
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -62,7 +68,9 @@ def main():
             print(json.dumps({"mode": "dry_run", "validated": len(rows)}))
             return
         import psycopg
-        with psycopg.connect(os.environ["NEON_DATABASE_URL"], sslmode="verify-full", connect_timeout=15) as conn:
+        url = os.environ["NEON_DATABASE_URL"]
+        check_host(url, os.environ.get("NEON_EXPECTED_HOST", ""))
+        with psycopg.connect(url, sslmode="verify-full", connect_timeout=15) as conn:
             with conn.cursor() as cur:
                 if args.init:
                     cur.execute(DDL)

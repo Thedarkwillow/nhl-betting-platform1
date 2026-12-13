@@ -20,5 +20,13 @@ class ReportsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_reports(root)
 
+class HostPinTest(unittest.TestCase):
+    def test_host_pin(self):
+        from report_intake import check_host
+        check_host("postgresql://u:p@ep-x.us-east-2.aws.neon.tech/db", "ep-x.us-east-2.aws.neon.tech")
+        for url, pin in [("postgresql://u:p@ep-y.aws.neon.tech/db", "ep-x.aws.neon.tech"), ("postgresql://u:p@ep-x.aws.neon.tech/db", "")]:
+            with self.assertRaises(ValueError):
+                check_host(url, pin)
+
 if __name__ == "__main__":
     unittest.main()

@@ -29,7 +29,9 @@ jobs:
       - run: python neon/report_intake.py
   ingest:
     needs: validate
-    if: github.ref == 'refs/heads/main' && vars.NEON_PUBLIC_REPORT_INTAKE_ENABLED == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.apply))
+    # Staging only (owner approval Dec 13 2026): one owner flag, PROPS_NEON_STAGING_WRITE_ENABLED, turns on both the
+    # props feed and this report feed. Writes go to the pinned staging host as the insert-only props writer login.
+    if: github.ref == 'refs/heads/main' && (vars.PROPS_NEON_STAGING_WRITE_ENABLED == '1' || vars.NEON_PUBLIC_REPORT_INTAKE_ENABLED == '1') && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.apply))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -42,4 +44,5 @@ jobs:
       - run: pip install 'psycopg[binary]==3.2.13'
       - run: python neon/report_intake.py --apply
         env:
-          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          NEON_DATABASE_URL: ${{ secrets.PROPS_NEON_STAGING_WRITER_DATABASE_URL }}
+          NEON_EXPECTED_HOST: ${{ vars.ESPORTS_NEON_STAGING_HOST }}

@@ -132,6 +132,10 @@ test("scheduled workflows never use capture or audit hours; grading is dispatche
  assert.equal(done.decision,"context_already_current");
  // Weather refresh at 03:20 Pacific in PST and PDT.
  for(const t of ["2026-12-08T11:20:00Z","2026-07-08T10:20:00Z"])assert.equal((await contextTick({env:token,now:t,client:client([],[]),workflow:"morning-nfl-weather-evidence.yml"})).decision,"context_dispatched");
+ // V5 evaluation backup at 12:20 and 19:20 Pacific; a run already in that hour (e.g. the 20:00 UTC cron) suffices.
+ for(const t of ["2026-12-13T20:20:00Z","2026-12-14T03:20:00Z","2026-07-08T19:20:00Z"])assert.equal((await contextTick({env:token,now:t,client:client([],[]),workflow:"challenger-v5-evaluation.yml"})).decision,"context_dispatched");
+ assert.equal((await contextTick({env:token,now:"2026-12-13T20:40:00Z",client:client([run("2026-12-13T20:02:00Z",{event:"schedule"})],[]),workflow:"challenger-v5-evaluation.yml"})).decision,"context_already_current");
+ assert.equal((await contextTick({env:token,now:"2026-12-13T18:20:00Z",client:client([],[]),workflow:"challenger-v5-evaluation.yml"})).decision,"outside_context_hour");
 });
 
 test("a dispatch GitHub never starts stops blocking after 30 minutes but still counts as an attempt",async()=>{

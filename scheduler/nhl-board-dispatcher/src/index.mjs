@@ -123,7 +123,9 @@ export const CONTEXT_WORKFLOWS=Object.freeze({
  "nba-espn-history.yml":[0,3,13,18,21],
  "opendota-pro-history.yml":[1,14,19,22],
  "esports-binding-manifest.yml":[11,16],
- "esports-dota-grading.yml":[0,12,17,22]
+ "esports-dota-grading.yml":[0,12,17,22],
+ // Backup for the V5 evaluation crons (03:30/20:00 UTC, #1143): the 4-hop workflow_run chain exceeds GitHub's limit.
+ "challenger-v5-evaluation.yml":[12,19]
 });
 // Dispatch inputs and which run events count as "already done this hour" (grading must not be satisfied by other modes).
 export const CONTEXT_INPUTS=Object.freeze({"morning-paper-calibration.yml":{mode:"grade"}});

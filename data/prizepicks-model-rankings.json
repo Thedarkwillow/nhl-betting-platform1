@@ -7,8 +7,8 @@
     "sourceSlot": "09",
     "sourceDigest": "25a4190401438dfb75f2aea0f0c039aa8ee35f019760af3773b24bf490cf9b81",
     "sourceObservedAt": "2026-12-12T17:06:10.779Z",
-    "evaluatedAt": "2026-12-13T06:51:38.907Z",
-    "modelRevision": "b3af5eb5177146ec6d08c57402d8aef50d5d1956",
+    "evaluatedAt": "2026-12-13T06:54:33.868Z",
+    "modelRevision": "44009a6ffdd6ea9d2ee22ced3bf407a0d435644b",
     "archivedRows": 3588,
     "byTier": {
       "standard": {
@@ -24,7 +24,7 @@
         "positiveParticipationOffers": 0,
         "calibratedRows": 0,
         "publicRankedRows": 0,
-        "restrictedPacketDigest": "4c622fdcf25ed769471fc3f283f1df738265e1aae6b092aebcf3d39a53897b78"
+        "restrictedPacketDigest": "b2479fbba940942053fd70a4b54f0e8913a47a870a3e50dcdb65823a0678ee54"
       },
       "goblin": {
         "archivedEligibleOffers": 392,
@@ -39,7 +39,7 @@
         "positiveParticipationOffers": 0,
         "calibratedRows": 0,
         "publicRankedRows": 0,
-        "restrictedPacketDigest": "98aae016821f9c75da27510ba42786e4be9334ff32c15f73d941826f2d3c92e2"
+        "restrictedPacketDigest": "abb90a0d7fb3b095cbd45ce8f8905a097336aef93a4f75eefa9e4966e45cf89e"
       },
       "demon": {
         "archivedEligibleOffers": 2274,
@@ -54,7 +54,7 @@
         "positiveParticipationOffers": 0,
         "calibratedRows": 0,
         "publicRankedRows": 0,
-        "restrictedPacketDigest": "6bd8373b2bf48a86b1606da3748d847dbd53fa1883d0f1e427ea0a73e3fda576"
+        "restrictedPacketDigest": "49748bce7e8585850e48cf8dcb346cc2b860c904a976dff6be77a20a657c9f32"
       }
     },
     "reason": "archived_board_stale",
@@ -67,7 +67,7 @@
   },
   "externalPredictionFallback": false,
   "kind": "public_prizepicks_model_ranking_v1",
-  "generatedAt": "2026-12-13T06:52:01.904Z",
+  "generatedAt": "2026-12-13T06:54:55.707Z",
   "rows": [],
   "bySport": {
     "nba": {

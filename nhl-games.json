@@ -4,99 +4,125 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2026-12-12",
   "pacificDate": "2026-12-12",
-  "observedAtUTC": "2026-12-12T08:43:28.720Z",
+  "observedAtUTC": "2026-12-13T06:50:57.040Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
       "gameId": 2026020514,
       "startTimeUTC": "2026-12-12T18:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "NJD",
-      "home": "BOS"
+      "home": "BOS",
+      "awayScore": 5,
+      "homeScore": 3
     },
     {
       "gameId": 2026020515,
       "startTimeUTC": "2026-12-12T18:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "MTL",
-      "home": "CBJ"
+      "home": "CBJ",
+      "awayScore": 5,
+      "homeScore": 2
     },
     {
       "gameId": 2026020516,
       "startTimeUTC": "2026-12-12T20:30:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "PIT",
-      "home": "TBL"
+      "home": "TBL",
+      "awayScore": 2,
+      "homeScore": 1
     },
     {
       "gameId": 2026020517,
       "startTimeUTC": "2026-12-12T20:30:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "WPG",
-      "home": "MIN"
+      "home": "MIN",
+      "awayScore": 1,
+      "homeScore": 3
     },
     {
       "gameId": 2026020518,
       "startTimeUTC": "2026-12-13T00:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "ANA",
-      "home": "BUF"
+      "home": "BUF",
+      "awayScore": 2,
+      "homeScore": 3
     },
     {
       "gameId": 2026020519,
       "startTimeUTC": "2026-12-13T00:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "VGK",
-      "home": "TOR"
+      "home": "TOR",
+      "awayScore": 3,
+      "homeScore": 4
     },
     {
       "gameId": 2026020520,
       "startTimeUTC": "2026-12-13T00:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "EDM",
-      "home": "OTT"
+      "home": "OTT",
+      "awayScore": 1,
+      "homeScore": 0
     },
     {
       "gameId": 2026020521,
       "startTimeUTC": "2026-12-13T00:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "FLA",
-      "home": "DET"
+      "home": "DET",
+      "awayScore": 5,
+      "homeScore": 4
     },
     {
       "gameId": 2026020522,
       "startTimeUTC": "2026-12-13T00:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "UTA",
-      "home": "CHI"
+      "home": "CHI",
+      "awayScore": 7,
+      "homeScore": 1
     },
     {
       "gameId": 2026020523,
       "startTimeUTC": "2026-12-13T01:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "STL",
-      "home": "DAL"
+      "home": "DAL",
+      "awayScore": 4,
+      "homeScore": 8
     },
     {
       "gameId": 2026020524,
       "startTimeUTC": "2026-12-13T02:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "WSH",
-      "home": "COL"
+      "home": "COL",
+      "awayScore": 2,
+      "homeScore": 0
     },
     {
       "gameId": 2026020525,
       "startTimeUTC": "2026-12-13T03:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "VAN",
-      "home": "LAK"
+      "home": "LAK",
+      "awayScore": 3,
+      "homeScore": 2
     },
     {
       "gameId": 2026020526,
       "startTimeUTC": "2026-12-13T03:00:00Z",
-      "state": "FUT",
+      "state": "OFF",
       "away": "NSH",
-      "home": "SEA"
+      "home": "SEA",
+      "awayScore": 3,
+      "homeScore": 2
     }
   ]
 }

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-12T12:31:07.000Z",
+  "updatedAt": "2026-12-12T21:21:38.000Z",
   "session": {
     "kind": "project",
     "id": "session_01QSR65bQTo62qvQw8yi1kSy",
@@ -148,6 +148,17 @@
         "scripts/v5-pregame-rescore.cjs"
       ],
       "note": "Owner decision 2026-12-12T07:41:38Z. Admits window_exception=nfl_sunday_0915: holds start Sundays 09:13-09:29 PT, re-forecast and V5 rescore until 09:49 PT; no publish job. Scheduler dispatch is claude-infrastructure draft #1116. Acceptance: first Sunday run (Dec 13) archives a pg-09xx holds document and a V5 rescore with NFL rows."
+    },
+    {
+      "task": "HISTORY-VALIDATION-SCORING-RUNTIME",
+      "status": "active",
+      "owner": "claude-models (Prop Nexus project thread)",
+      "paths": [
+        "scripts/dfs-history-model-validation.cjs",
+        "test/dfs-history-model-validation.test.cjs",
+        ".github/workflows/independent-traditional-history-validation.yml"
+      ],
+      "note": "Run 48962563505 archive-validation cancelled at its 20-min limit (scoring 12->20 min over ten runs; reported by claude-infrastructure). Fix: clock-ordered player history and chunked league window scan; local full run 1,007 s -> 196 s, output byte-identical (sha256 e9591788a2dc2963). Timeouts 20->40 and 35->50. Acceptance: next three scheduled runs succeed with archive-validation well under the limit."
     }
   ],
   "handoffs": [
@@ -317,7 +328,7 @@
     "cg-20261212-vlr-clock-qualification (done #1108: VLR clock normalization and 90-minute gate before grade lookup; clockExcluded/clockInvalid counts)",
     "2026-12-12 owner transition: Claude Models lane moves to the Prop Nexus project thread; handover #1111 read. Infrastructure lane (#1112) replaces ChatGPT for Discord, Cloudflare, captures, website and Neon migrations; cm-2026-12-12-props-writer-wiring will be retargeted to claude-infrastructure once #1112 merges and the audit recognises that lane."
   ],
-  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed).",
+  "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical).",
   "pendingTasks": [
     {
       "id": "cm-resume-dec12-grading",
@@ -332,7 +343,7 @@
     {
       "id": "cm-resume-snapshot",
       "task": "snapshot performance",
-      "check": "07:45/10:45 PT snapshots: verified_identical_v1_v2, 50-62 min, about 8 GB peak, secondaryOddsApi offers present."
+      "check": "Snapshot runtime grows with rows (V3 worker 3,693 s, V4 >7,100 s on Dec 12). #1121 per-worker acceptance live. Design row sharding across more workers with a bit-identical acceptance check; frozen scorers untouched."
     },
     {
       "id": "cm-resume-neon-writer",

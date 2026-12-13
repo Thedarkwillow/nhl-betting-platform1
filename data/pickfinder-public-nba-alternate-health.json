@@ -1,6 +1,6 @@
 {
   "kind": "public_nba_alternate_history_audit_v1",
-  "generatedAt": "2026-12-12T06:51:03.076614+00:00",
+  "generatedAt": "2026-12-13T05:27:50.773717+00:00",
   "seasons": {
     "2024": {
       "url": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_game_logs/player_game_logs_2024.parquet",
@@ -43,7 +43,7 @@
     },
     "2027": {
       "url": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_game_logs/player_game_logs_2027.parquet",
-      "sha256": "bedd67372e2053456dc7ab4c5c45ccd43426ff2a4536912e73f5bb4393293925",
+      "sha256": "b934142f39ca12ee3a91b2f42ca0a01dc995b8c29b47aa3a867349496232b1e1",
       "sourceRows": 7844,
       "status": "observed",
       "acceptedRows": 7794,
@@ -58,7 +58,7 @@
   "acceptedRows": 86632,
   "nbaNativeCrosswalk": {
     "url": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_crosswalk/nba_player_crosswalk_2027.parquet",
-    "sha256": "9eecdad34f931cd1ea65d303b64e42f1dafcaf5deb86e4c2728feaa044588840",
+    "sha256": "34406393aa870475ba8dc27139cfc16379731c4b4c2fce534101a1ec0988a371",
     "sourceRows": 520,
     "status": "observed",
     "espnRosterPlayers": 531,
@@ -2042,12 +2042,12 @@
         },
         "current_season_replay|pointsReboundsAssists": {
           "n": 5733,
-          "brier": 0.2465180640263065,
-          "baselineBrier": 0.2519530559646454,
-          "adjustedBrier": 0.24605561516445543,
+          "brier": 0.2465880172212597,
+          "baselineBrier": 0.252029368540958,
+          "adjustedBrier": 0.24609515492680864,
           "adjustedN": 5720,
-          "pairedRawBrier": 0.24668968878139425,
-          "logLoss": 0.6861547483683101,
+          "pairedRawBrier": 0.24675980096088143,
+          "logLoss": 0.6863029742973593,
           "distinctGames": 354,
           "distinctDates": 49,
           "bins": [
@@ -2064,7 +2064,7 @@
             {
               "n": 73,
               "meanProbability": 0.28404546256643187,
-              "observed": 0.3150684931506849
+              "observed": 0.3287671232876712
             },
             {
               "n": 857,
@@ -2360,7 +2360,7 @@
   },
   "prospectiveBridge": {
     "kind": "nba_mirror_prospective_bridge_v1",
-    "generatedAt": "2026-12-12T06:50:04.739Z",
+    "generatedAt": "2026-12-13T05:26:41.718Z",
     "reviewedCrosswalkRows": 0,
     "explicitCrosswalkRows": 0,
     "reviewedReceiptScopes": 0,

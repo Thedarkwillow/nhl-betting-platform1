@@ -11,6 +11,14 @@ function scheduleBudget(at,balance){
  // this deliberately conservatively budgets one extra slot in that edge case.
  return Math.max(0,Math.min(SCHEDULE_CAP,Math.floor((balance-SCHEDULE_RESERVE)/(n+1))));
 }
+// Owner decision 2026-12-12 14:3x PT: scheduled captures share the paced credit budget evenly across sports.
+// Today's events rotate one per sport (NBA, NHL, NFL, active esports), then later events, earliest start first.
+function scheduledOrder(queue,date){
+ const fair=arr=>{const groups=new Map();for(const x of arr){if(!groups.has(x.sport))groups.set(x.sport,[]);groups.get(x.sport).push(x);}const result=[];while([...groups.values()].some(v=>v.length))for(const v of groups.values())if(v.length)result.push(v.shift());return result;};
+ const sorted=[...queue].sort((x,y)=>Date.parse(x.e.commence_time)-Date.parse(y.e.commence_time));
+ const today=sorted.filter(x=>dayClock(Date.parse(x.e.commence_time)).date===date),later=sorted.filter(x=>dayClock(Date.parse(x.e.commence_time)).date!==date);
+ return [...fair(today),...fair(later)];
+}
 const API="https://api.the-odds-api.com/v4",CAP=600,RESERVE=350,DEC03_NBA_CAP=120;
 const sports={NBA:"basketball_nba",NHL:"icehockey_nhl",NFL:"americanfootball_nfl"};
 const books=new Set(["prizepicks","underdog"]);
@@ -135,12 +143,7 @@ async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISO
   for(const e of es)queue.push({sport,key,e});
  }
  queue.sort((x,y)=>Date.parse(x.e.commence_time)-Date.parse(y.e.commence_time));
- if(scheduled){
-  const today=queue.filter(x=>dayClock(Date.parse(x.e.commence_time)).date===date),later=queue.filter(x=>dayClock(Date.parse(x.e.commence_time)).date!==date);
-  const fair=arr=>{const groups=new Map();for(const x of arr){if(!groups.has(x.sport))groups.set(x.sport,[]);groups.get(x.sport).push(x);}const result=[];while([...groups.values()].some(v=>v.length))for(const v of groups.values())if(v.length)result.push(v.shift());return result;};
-  const primary=today.filter(x=>x.sport==="NBA");
-  queue.splice(0,queue.length,...primary,...fair(today.filter(x=>x.sport!=="NBA")),...fair(later));
- }
+ if(scheduled)queue.splice(0,queue.length,...scheduledOrder(queue,date));
  for(const {sport,key,e} of queue){
   const b={sport,eventId:e.id,eventStartsAt:e.commence_time};out.events.push(b);
   const root=prefix+"/"+sport+"/"+e.id,rawKey=root+".json",receiptKey=root+"-receipt.json";
@@ -177,4 +180,4 @@ async function run(env,{client=fetch,make=archiveFrom,clock=()=>new Date().toISO
  if(scheduled||nbaPrimaryManual)await immutable(a,prefix+"/run-receipt.json",enc(result));if(fallback)await immutable(a,prefix+"/dec03-nba-owner-receipt.json",enc(result));return result;
 }
 if(require.main===module)run(process.env).then(async r=>{r.modelResearch={status:"deferred_to_archive_model_intake",rawRowsPublished:0};if((r.trigger==="schedule"||r.triggerIdentification==="external_in_hour_dispatch")&&r.targetSlot==="09"&&r.scheduledCaptureVerified)try{r.morningMovement=await require("./odds-dfs-morning-movement.cjs").compare(archiveFrom(process.env),r.date);}catch{r.morningMovement={status:"movement_readback_unverified",paidCredits:0};}console.log(JSON.stringify(r));if(!["dfs_source_observations_archived","scheduled_slot_already_claimed","manual_nba_fallback_already_claimed","manual_nba_primary_already_claimed","late_schedule_existing_verified_capture"].includes(r.status))process.exitCode=1;}).catch(()=>{console.error(JSON.stringify({status:"preflight_or_archive_failed",rawRowsPublished:0}));process.exitCode=1;});
-module.exports={run,discover,normalize,esportsDiscovery,scheduleBudget};
+module.exports={run,discover,normalize,esportsDiscovery,scheduleBudget,scheduledOrder};

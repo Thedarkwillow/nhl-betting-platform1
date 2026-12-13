@@ -2,17 +2,19 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-12T18:46:06Z",
+  "updatedAt": "2026-12-13T15:50:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
       "status": "active",
       "paths": [
         "coordination/claude-infrastructure.json",
-        "docs/development-reports/2026-12-12-claude-infrastructure-takeover.md"
+        "docs/development-reports/2026-12-12-claude-infrastructure-takeover.md",
+        "docs/development-reports/2026-12-12-claude-infrastructure.md",
+        "docs/development-reports/2026-12-13-claude-infrastructure.md"
       ],
       "prs": [],
-      "next": "Read-only verification of capture dispatch, Discord receipts and Neon dry-run batches. chatgpt claims stay with chatgpt until verifiably idle; transfer recorded per claim via handoff, never automatic."
+      "next": "2026-12-13 15:45Z run: 6 AM Odds API rotation verified (run 49119226994: NFL3/NHL2/NBA2 readback, 280/280 credits, reserve 2000); no failed runs. Next run (after 11:00 PT): Neon staging writer check rerun, verify 17:15Z NFL context-holds dispatch, publish daily operational briefing. Remaining: transfer acknowledgement of inbound chatgpt-lane handoffs one by one."
     },
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -29,7 +31,7 @@
         1067,
         1074
       ],
-      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Merged #1067 and #1074; verify production alerts run 48907628277 and scheduler deployment 48907611148; require named receipts, not green status.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion."
+      "next": "Verified 2026-12-12: run 49030792567 production_delivered sent=4, alreadyClaimed=24, failed=0, all 7 destinations verified, rawRowsPublished=0. Named observations only; 0 recommendations (none qualified). Keep monitoring; acceptance still needs a qualified-recommendation receipt."
     },
     {
       "task": "automation: workflow failure supervisor",
@@ -49,7 +51,7 @@
         "test/publish-pickfinder-derived.test.cjs"
       ],
       "prs": [],
-      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Verify size failure and scoped limit. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion."
+      "next": "Relabelled shared publisher commit identity from PickFinder to public research (publish-pickfinder-derived.cjs; 9/9 tests). Size-limit verification still open."
     },
     {
       "task": "RP-CHALLENGER-V5-124 snapshot backup dispatch",
@@ -61,7 +63,7 @@
       "prs": [
         1116
       ],
-      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Backup implementation and 19/19 local scheduler tests passed; verify hosted CI and Worker deployment plus actual next-slot dispatch. One dispatch per slot, active-run guard.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion. | Also: Sunday 09:15 PT NFL context-holds window exception (owner decision 2026-12-11 23:41 PT; owner approved scheduler ownership 2026-12-12) in #1116."
+      "next": "Worker deployed 2026-12-12T18:53Z (run 49012673461, version db3e8ef5), dispatches observed every cron tick since 19:06Z. First Sunday 09:15 PT NFL context-holds slot is 2026-12-13 17:15Z: verify one dispatch, active-run guard and archive readback."
     },
     {
       "task": "ESPORTS-NEON-STEP4",
@@ -81,7 +83,7 @@
         1091,
         1093
       ],
-      "next": "Transferred from chatgpt (released in #1118). Prior next step: Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Ohio staging 001\u2013004 applied and read back. Restricted SQL-created login roles pn_esports_archive_ingest and pn_props_ingest provisioned without passwords; verified disjoint insert-only permissions. Owner must set passwords in Neon Console and copy directly into GitHub Actions secrets, never chat or repo. Existing Oregon connection unchanged. Verify staging ingestion and dashboard deployment separately.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion."
+      "next": "Writer passwords set 2026-12-12 ~23:00Z (owner-approved one-time, staging branch only); check run 49038171006 passed for both writers (insert/select only, 0 mutate). Valorant staging ingest applied archive indexes 101-726: 626 inserted, 0 rejected, read back 626 documents. Indexes 1-100 still not_final. Next: re-run batch 1-100 when finals land; props writer ingestion still to wire."
     }
   ],
   "handoffs": [
@@ -91,6 +93,13 @@
       "task": "INFRA-TRANSITION-AUDIT",
       "request": "Owner is moving the chatgpt lane (automation, website, Discord, Neon, quotas, production verification, roadmap) to claude-infrastructure. For each active chatgpt claim (RP-DISCORD-EXTERNAL-127-PRODUCTION, workflow failure supervisor, multisport board publication, RP-CHALLENGER-V5-124 snapshot backup dispatch, ESPORTS-NEON-STEP4) and each open inbound handoff, mark it released (status done with a note) or record why it must stay. claude-infrastructure will not edit claimed paths until released or idle with no open PR or run for 24 hours.",
       "status": "closed"
+    },
+    {
+      "id": "ci-2026-12-13-nhl-prospective-grading-timeout",
+      "to": "claude-models",
+      "task": "RP-PAPER-DAILY-GRADE-65",
+      "request": "private-nhl-prospective-grading.yml grade-private-only hit its 18-minute job timeout (cancelled) in runs 49053843928 (2026-12-13 01:58Z), 48951293199 and 48741898151. The 08:20 PT slot fails more often; the 02:10 PT slot passed on 12-12 at ~16 min. Recent successes ran 13-16 min, so runtime is creeping toward the limit and grading of official finals is skipped when it trips. The workflow checks out the legacy private repo, which claude-infrastructure does not touch. Decide whether to bound the step, raise the timeout, or migrate it to public sources. Acceptance: next two scheduled runs succeed, or a documented replacement exists.",
+      "status": "open"
     }
   ],
   "acknowledged": [

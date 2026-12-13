@@ -36,3 +36,14 @@ test("an incomplete day among the last three is retried after two hours, ahead o
  // Older than three days: back to the weekly retry.
  a.notEqual(nextDay("NBA",2026,"2026-12-11T23:45:00Z",rr),"2026-12-06");
 });
+test("latest() matches filter + stable descending sort + slice on clock-ordered history",()=>{
+ const {insertByClock,latest}=require("../scripts/dfs-history-model-validation.cjs"),a=require("node:assert/strict");
+ let seed=7;const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
+ for(let trial=0;trial<200;trial++){
+  const rows=[],list=[];
+  for(let i=0;i<Math.floor(rnd()*80);i++){const x={r:{i},t:rnd()<.05?NaN:Math.floor(rnd()*20)*1000,a:Math.floor(rnd()*40)*500,e:String(Math.floor(rnd()*6))};rows.push(x);insertByClock(list,x);}
+  const cutoff=Math.floor(rnd()*22)*1000,lim=Math.floor(rnd()*20)*500,ev=String(Math.floor(rnd()*6)),n=1+Math.floor(rnd()*35);
+  const keep=x=>x.t<=cutoff&&x.a<=lim&&x.e!==ev;
+  a.deepEqual(latest(list,keep,n),rows.filter(keep).sort((x,y)=>y.t-x.t).slice(0,n).map(x=>x.r));
+ }
+});

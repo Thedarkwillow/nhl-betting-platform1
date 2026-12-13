@@ -129,7 +129,7 @@ function productionItems(report,approval,now,goblinReport=null,qualification=nul
 
 // Named alerts use exact archived partner offer IDs internally, but expose only already
 // authorized derived display fields. The public comparison must match both receipt digests.
-function namedObservations(report,inputs,now,convert,{watchlist=false}={}){
+function namedObservations(report,inputs,now,convert){
  if(report?.ownerApprovedDerivedPartnerPublication!==true||report.researchOnly!==true||report.rawRowsPublished!==0||!Array.isArray(report.rows)||!Array.isArray(report.movement))return [];
  const out=[],seen=new Set(),source="partner-api.prizepicks.com";
  const safe=x=>typeof x==="string"&&x.length>0&&x.length<=100&&!/[\x00-\x1f<>@`]/.test(x);
@@ -148,20 +148,97 @@ function namedObservations(report,inputs,now,convert,{watchlist=false}={}){
    const p=prior.get(o.offerId);if(!p&&aa[0].d.rows.some(r=>r[0]===o.offerId))continue;
    const scope=x=>JSON.stringify([x.providerPlayerId,x.providerEventId,x.market,x.period,x.identity.startAt]);
    if(p&&scope(p)!==scope(o))continue;
-   const dest=watchlist?"goblinWatchlist":p?"lineChanges":"newProps";
+   const dest=p?"lineChanges":"newProps";
    if(p&&p.line===o.line&&p.tier===o.tier&&JSON.stringify(p.sides)===JSON.stringify(o.sides))continue;
-   if(watchlist&&(o.tier!=="goblin"||now-dt(m.laterObservedAt)>=15*60000||!o.sides?.some(s=>["Higher","Lower"].includes(s))))continue;
-   const id=hash(JSON.stringify([watchlist?"es_goblin_watchlist_v1":"es_named_observation_v1",m.sport,o.offerId,o.tier,o.line,o.sides,p?.line,p?.tier,p?.sides,m.laterDigest]));
+   const id=hash(JSON.stringify(["es_named_observation_v1",m.sport,o.offerId,o.tier,o.line,o.sides,p?.line,p?.tier,p?.sides,m.laterDigest]));
    if(seen.has(id))continue;seen.add(id);
    const change=p?(p.line===o.line?String(o.line):p.line+" → "+o.line)+(p.tier!==o.tier?" ("+p.tier+" → "+o.tier+")":""):String(o.line);
    const directions=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s)).join(" / ");
-   out.push({id,dest,platform:"PrizePicks",deliveryType:"namedObservation",expiresAt:Math.min(dt(o.identity.startAt),dt(m.laterObservedAt)+(watchlist?15*60000:18*3600000)),content:watchlist?"**Goblin watchlist — research only**\nPrizePicks "+m.sport+" · "+label(o.identity.player)+" · "+label(o.market)+" "+o.line+" · "+directions+"\nObserved "+m.laterObservedAt+". Availability can change. No model recommendation.":"**PrizePicks "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+o.tier+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+(directions?" · "+directions:"")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
+   out.push({id,dest,platform:"PrizePicks",deliveryType:"namedObservation",expiresAt:Math.min(dt(o.identity.startAt),dt(m.laterObservedAt)+18*3600000),content:"**PrizePicks "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+o.tier+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+(directions?" · "+directions:"")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
   }
  }
  // Alternate destinations to avoid a large new-prop list starving movement notifications.
  const n=out.filter(x=>x.dest==="newProps"),l=out.filter(x=>x.dest==="lineChanges"),ordered=[];
  for(let i=0;i<Math.max(n.length,l.length);i++){if(n[i])ordered.push(n[i]);if(l[i])ordered.push(l[i]);}
- return watchlist?out.slice(0,1):ordered;
+ return ordered;
+}
+
+// Goblin research watchlist (owner request Dec 13 PT). Independent of model qualification: it lists every
+// latest verified, currently upcoming PrizePicks Goblin offer, changed or not, and never feeds recommendations.
+// Each public row must match exactly one original partner offer in the archived capture it cites (same digest,
+// clock, player, market, tier, line and start), with original offered sides, a pre-game status (enforced by the
+// converter), a roster-verified team pair and no adverse availability report. Offers are batched per game and
+// deduplicated by their exact member set, so unchanged offers are sent once and a changed game is resent.
+const ADVERSE=new Set(["out","doubtful","questionable"]);
+const WATCHLIST_SPORTS=new Set(["NBA","NHL","NFL"]);
+function goblinWatchlist(report,inputs,now,convert){
+ const stats={snapshots:0,offers:0,batches:0,excluded:{}},miss=k=>{stats.excluded[k]=(stats.excluded[k]??0)+1;};
+ const source="partner-api.prizepicks.com",out=[];
+ if(report?.kind!=="public_multisport_board_model_research_v1"||report.ownerApprovedDerivedPartnerPublication!==true||report.researchOnly!==true||report.rawRowsPublished!==0||!Array.isArray(report.rows)||!Array.isArray(report.results))return {items:out,stats:{...stats,status:"report_unverified"}};
+ const safe=x=>typeof x==="string"&&x.length>0&&x.length<=100&&!/[\x00-\x1f<>@`]/.test(x);
+ const code=x=>typeof x==="string"&&/^[A-Z0-9]{2,5}$/.test(x);
+ const label=x=>x.replace(/[_*~|\\]/g," ");
+ const recent=t=>Number.isFinite(t)&&t<=now&&now-t<=18*3600000&&day(t)===day(now);
+ // Latest evaluated, identity-verified partner capture per sport. A newer capture always wins, even if empty.
+ const latest=new Map();
+ for(const r of report.results){
+  const t=dt(r?.observedAt);
+  if(r?.platform!=="PrizePicks"||r.source!==source||!WATCHLIST_SPORTS.has(r.sport)||r.status!=="evaluated"||!digest(r.sourceDigest)||!recent(t)||r.identityDiagnostics?.localStatus!=="verified"||r.identityDiagnostics?.archiveStatus!=="verified")continue;
+  const p=latest.get(r.sport);
+  if(!p||dt(p.observedAt)<t)latest.set(r.sport,r);else if(dt(p.observedAt)===t&&p.sourceDigest!==r.sourceDigest)latest.set(r.sport,null);
+ }
+ const groups=new Map();
+ for(const [sport,snap] of [...latest].sort(([a],[b])=>a.localeCompare(b))){
+  if(!snap){miss("conflicting_latest_capture");continue;}
+  const archived=inputs.filter(x=>x.platform==="PrizePicks"&&x.sport===sport&&x.d?.source===source&&x.r?.sha256===snap.sourceDigest&&x.r.observedAt===snap.observedAt&&Array.isArray(x.d.rows));
+  if(!archived.length){miss("archive_capture_missing");continue;}
+  stats.snapshots++;
+  const key=(player,market,line,start)=>JSON.stringify([player,market,line,start]);
+  const offers=new Map();
+  for(const o of convert(sport,archived[0].d.rows,snap.observedAt,{allTiers:true})){
+   if(!o?.identity||!o.offerId||o.tier!=="goblin")continue;
+   const k=key(o.identity.player,o.market,o.line,dt(o.identity.startAt));
+   offers.set(k,offers.has(k)?null:o);
+  }
+  const used=new Set();
+  for(const r of report.rows){
+   if(r?.platform!=="PrizePicks"||r.source!==source||r.sport!==sport||r.tier!=="goblin"||r.sourceDigest!==snap.sourceDigest||r.observedAt!==snap.observedAt||r.researchOnly!==true||r.notRecommendation!==true)continue;
+   const start=dt(r.gameStartAt);
+   if(!(start>now)){miss("started");continue;}
+   if(!safe(r.player)||!safe(r.market)||!Number.isFinite(r.line)){miss("unsafe_display");continue;}
+   if(!code(r.team)||!code(r.opponent)||r.team===r.opponent){miss("team_pair_unverified");continue;}
+   const availability=r.contextResearch?.availability??"unknown";
+   if(ADVERSE.has(availability)){miss("adverse_availability");continue;}
+   const o=offers.get(key(r.player,r.market,r.line,start));
+   if(o===undefined){miss("original_offer_not_found");continue;}
+   if(o===null){miss("original_offer_ambiguous");continue;}
+   const sides=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s));
+   if(!sides.length||sides.length!==(o.sides??[]).length||!sides.includes(r.side)){miss("original_side_unverified");continue;}
+   if(used.has(o.offerId))continue;used.add(o.offerId);
+   const pair=[r.team,r.opponent].sort(),g=JSON.stringify([start,sport,pair]);
+   if(!groups.has(g))groups.set(g,{start,sport,pair,observedAt:snap.observedAt,rows:[]});
+   groups.get(g).rows.push({member:[o.offerId,o.tier,o.line,sides],text:label(r.player)+" ("+r.team+") · "+label(r.market)+" "+r.line+" · "+sides.join(" / ")});
+   stats.offers++;
+  }
+ }
+ const pt=t=>new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short",hour:"numeric",minute:"2-digit"}).format(new Date(t))+" PT";
+ for(const g of [...groups.values()].sort((a,b)=>a.start-b.start||a.sport.localeCompare(b.sport)||a.pair.join().localeCompare(b.pair.join()))){
+  g.rows.sort((a,b)=>a.text.localeCompare(b.text));
+  const footer="\nLatest verified PrizePicks capture "+g.observedAt+" UTC. Original offered sides; roster-matched, pre-game, no adverse injury report at capture. Not model-qualified and not a recommendation. Availability can change; verify in the app.";
+  const chunks=[];let cur=[];
+  const head=n=>"**Goblin watchlist — research only** · PrizePicks "+g.sport+" · "+g.pair.join(" vs ")+" · "+pt(g.start)+(n?" (part "+n+")":"")+"\n";
+  for(const row of g.rows){
+   if(cur.length&&(head(99)+[...cur,row].map(x=>x.text).join("\n")+footer).length>1850){chunks.push(cur);cur=[];}
+   cur.push(row);
+  }
+  if(cur.length)chunks.push(cur);
+  chunks.forEach((rows,i)=>{
+   const content=head(chunks.length>1?(i+1)+"/"+chunks.length:0)+rows.map(x=>x.text).join("\n")+footer;
+   out.push({id:hash(JSON.stringify(["es_goblin_watchlist_v2",g.sport,g.start,g.pair,rows.map(x=>x.member)])),dest:"goblinWatchlist",platform:"PrizePicks",deliveryType:"watchlistBatch",expiresAt:g.start,content});
+  });
+ }
+ stats.batches=out.length;
+ return {items:out,stats};
 }
 
 // Owner-reported provider permission, Dec 11 PT, issue #907. Discord-only; require exact authorized split destinations.
@@ -207,8 +284,9 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
  if(production&&(!cfg.verifiedSchema||cfg.status!=="enabled"||!snow(botId)))throw Error("production_config_unverified");
  for(const it of items){
   if(protectedWindow(now())){res.protectedWindow=true;break;}
-  if(production&&res.sent>=4)break;
-  if(!(DESTS.includes(it.dest)||it.dest==="goblinWatchlist"&&cfg.watchlist&&it.platform==="PrizePicks"&&it.deliveryType==="namedObservation")||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
+  // Existing destinations keep the 4-send cap per run; the separate watchlist channel has its own 4-send cap.
+  if(production&&(it.dest==="goblinWatchlist"?(res.byDest.goblinWatchlist??0)>=4:res.sent-(res.byDest.goblinWatchlist??0)>=4))continue;
+  if(!(DESTS.includes(it.dest)||it.dest==="goblinWatchlist"&&cfg.watchlist&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
   if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;continue;}
   const channel=it.dest==="goblinWatchlist"?cfg.watchlist:cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
   if(!snow(channel))throw Error("unverified_platform_route");
@@ -229,13 +307,13 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   res.sent++;res.byDest[it.dest]=(res.byDest[it.dest]??0)+1;
   // Only increment after the exact Discord response and immutable receipt readback succeed.
   // Report fixed enums only, never names, thresholds, channel IDs, message IDs or content.
-  const type=["namedObservation","qualified","aggregate"].includes(it.deliveryType)?it.deliveryType:"other";
+  const type=["namedObservation","watchlistBatch","qualified","aggregate"].includes(it.deliveryType)?it.deliveryType:"other";
   const routeKey=(cfg.split?it.platform:"legacy")+"."+it.dest+"."+type;
   res.byRoute[routeKey]=(res.byRoute[routeKey]??0)+1;
  }
  return res;
 }
-module.exports={config,route,digests,verify,deliver,productionItems,namedObservations,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
+module.exports={config,route,digests,verify,deliver,productionItems,namedObservations,goblinWatchlist,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
 if(require.main===module)(async()=>{
  const mode=process.env.ES_MODE??"verify",cfg=config(process.env);
  if(protectedWindow(Date.now())){console.log(JSON.stringify({status:"protected_window_skip",paidRequests:0}));return;}
@@ -254,6 +332,7 @@ if(require.main===module)(async()=>{
   const report=read("data/multisport-board-model-research.json"),now=Date.now();
   const approval=read("data/approved-individual-prop-research.json"),q=read("data/model-qualification.json");
   const items=cfg.split?["PrizePicks","Underdog"].flatMap(platform=>productionItems(report?{...report,movement:(report.movement??[]).filter(m=>m.platform===platform)}:null,platform==="PrizePicks"?approval:underdogDiscordAllowed(cfg)?approval:null,now,null,q,platform==="Underdog"&&underdogDiscordAllowed(cfg)).map(it=>({...it,platform}))):productionItems(report,approval,now,null,q);
+  let watchlistStats=null;
   if((report?.ownerApprovedDerivedPartnerPublication===true||underdogDiscordAllowed(cfg))&&Array.isArray(report?.movement)){
    try{
     const {discover}=require("./multisport-board-model-intake.cjs"),{fromPartner}=require("./morning-paper-research.cjs");
@@ -263,11 +342,12 @@ if(require.main===module)(async()=>{
     const under=namedUnderdogObservations(report,inputs,now,require("./morning-underdog-paper-input.cjs").offers,cfg);
     const combined=[];for(let i=0;i<Math.max(named.length,under.length);i++){if(named[i])combined.push(named[i]);if(under[i])combined.push(under[i]);}
     const recs=items.filter(x=>x.dest==="recommendations"),summaries=items.filter(x=>x.dest!=="recommendations");
-    const watchlist=v.destinations.goblinWatchlist==="verified"?namedObservations(report,inputs,now,fromPartner,{watchlist:true}):[];
+    const wl=v.destinations.goblinWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner):{items:[],stats:{status:"destination_unverified"}};
+    watchlistStats=wl.stats;const watchlist=wl.items;
     items.splice(0,items.length,...recs,...watchlist,...combined,...summaries);
    }catch{console.log(JSON.stringify({namedObservations:"archive_input_unverified"}));}
   }
   const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true});
-  console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"production_delivery_unconfirmed":out.sent?"production_delivered":items.length?"production_no_new_delivery":"production_no_eligible_events",candidates:items.length,...out,rawRowsPublished:0,paidRequests:0}));
+  console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"production_delivery_unconfirmed":out.sent?"production_delivered":items.length?"production_no_new_delivery":"production_no_eligible_events",candidates:items.length,...out,watchlist:watchlistStats,rawRowsPublished:0,paidRequests:0}));
   if(out.failed||out.unconfirmedClaims)process.exitCode=1;}
 })().catch(e=>{console.error(JSON.stringify({status:"discord_bot_destinations_failed",reason:String(e?.message||"error").replace(/[^a-z_ ]/gi,"").slice(0,60)}));process.exitCode=1;});

@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'apps/esports-neon/**'
+      - 'scripts/neon-props-batch.cjs'
       - '.github/workflows/esports-neon-app.yml'
   workflow_dispatch:
 permissions:
@@ -20,6 +21,16 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U postgres -d ci_esports"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      # Separate disposable cluster for the props writer proof (cluster-wide roles from 001/002 are created fresh).
+      postgres_props:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ci_props_writer
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ci_props_writer"
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
@@ -42,6 +53,15 @@ jobs:
       - name: Test immutable player-prop schema in disposable PostgreSQL
         run: sh checks/props_schema.sh
         working-directory: apps/esports-neon
+      - name: Prove the insert-only props writer on disposable PostgreSQL (idempotent rerun, conflict quarantine, no update/delete)
+        working-directory: apps/esports-neon
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5433'
+          PGUSER: postgres
+        run: |
+          node checks/props_batch_fixture.cjs /tmp/props_batch_fixture.json
+          python checks/props_writer_local.py ci_props_writer /tmp/props_batch_fixture.json
       - name: Check the live job invokes only its Python entry point
         run: |
           python - <<'PY'

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-13T20:04:35Z",
+  "updatedAt": "2026-12-13T23:05:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -104,14 +104,17 @@
         "apps/esports-neon/sql/004_public_sport_summary.sql",
         "apps/esports-neon/backend/api.py",
         "apps/esports-neon/frontend/app/page.tsx",
-        "apps/esports-neon/frontend/app/api/[...path]/route.ts"
+        "apps/esports-neon/frontend/app/api/[...path]/route.ts",
+        ".github/workflows/esports-neon-app.yml",
+        ".github/workflows/neon-props-staging-intake.yml",
+        "apps/esports-neon/checks/props_batch_fixture.cjs"
       ],
       "prs": [
         1083,
         1091,
         1093
       ],
-      "next": "2026-12-13 19:53Z: apply run 49155860784 inserted 4 Valorant documents (727-730); Neon readback 630. Indexes 1-100 still not_final (dry run 49155379504). Next new index 731; re-dry-run 1-100 when final. Props-writer wiring still open."
+      "next": "2026-12-13 23:00Z: props-writer wiring (cm-2026-12-12-props-writer-wiring) PR opened: CI props_writer_local proof on a second disposable postgres:17 and staging intake workflow neon-props-staging-intake.yml (workflow_run after Paper grade performance summary + manual dispatch; applies only when vars.PROPS_NEON_STAGING_WRITE_ENABLED=1; protected-window skip). Next: dry-run dispatch, confirm flag; owner/agent sets the flag before staging writes. Valorant: next new index 731; re-dry-run 1-100 when final."
     }
   ],
   "handoffs": [
@@ -135,6 +138,14 @@
       "task": "RP-CHALLENGER-V5-124",
       "request": "The first Sunday 09:15 PT context-holds run (49139261620, 17:16Z) archived the NFL.com inactives snapshot with 0 articles, 0 teams, 0 rows, so all 800 current NFL rows were held. Holding is correct (no participation inferred), but check whether inactives were not yet published for 10 AM PT kickoffs at 09:16 PT or whether the source discovery/parser missed them. Separately, participation resolution reports 19,689 NFL rows pending as nfl_status_act_unresolved (run 49142819654). Acceptance: next Sunday 09:15 run archives event-specific inactives for 10 AM kickoffs, or a documented timing change.",
       "status": "open"
+    },
+    {
+      "id": "ci-2026-12-13-tier-challenger-timeouts",
+      "to": "claude-models",
+      "task": "RP-GOBLIN-PROBABILITY-129",
+      "request": "tier-challenger-research.yml report job: runs 48909108758 and 48938226293 (2026-12-12) were cancelled at the 170-minute timeout in step 'Frozen V1-V4 on identical Goblin, Demon and Underdog alternate offers'; run 49157868566 has been in that step since 20:12Z today and 49165455928 is queued behind it. Infrastructure did not touch the claimed files; please check runtime growth.",
+      "status": "open",
+      "createdAt": "2026-12-13T23:00:00Z"
     }
   ],
   "acknowledged": [
@@ -155,7 +166,7 @@
     "cm-2026-12-12-context-holds-downstream",
     "ce-2026-12-12-neon-source-contract"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",

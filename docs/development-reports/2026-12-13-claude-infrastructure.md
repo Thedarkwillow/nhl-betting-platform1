@@ -41,3 +41,29 @@ Roadmap status unchanged by this run (evidence-only).
   Valorant indexes 1–100 when finals land; props-writer wiring still open.
 - Open PR #1133 belongs to the manual Goblin-watchlist thread; not touched by the scheduled run.
 - Handoff ci-2026-12-13-nhl-prospective-grading-timeout: timeout raised 18 → 30 min in #1136; close after two scheduled successes.
+
+## Run 3 — 19:45Z (11:45 PT, after 11:00 PT)
+
+### Verified
+- **(a) Neon staging writer check** run [49155256047](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49155256047):
+  `success`, writes 0. Both writers (`esports`, `props`): `userMatches=true`, `connected=true`, `currentUserMatches=true`,
+  host pinned/Ohio, `restricted=true`, `mutateTables=0`, `otherSchemaUsage=0`; esports 1 insert table, props 6 insert tables.
+  The `tls=false` field reads `pg_stat_ssl` on the backend; the client connects with `sslmode=verify-full`, and Neon's proxy
+  terminates TLS before the backend, so it is expected (same value in the passing 49038171006). Open item (a) closed.
+- **Valorant apply batches** (ESPORTS-NEON-STEP4): dry run 1–100 (49155379504) again 100 `not_final`, 0 eligible,
+  exits 1 by design (no write). Dry run from 727 (49155649387) found 4 new eligible documents (7 maps, 70 player-maps);
+  apply run [49155860784](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49155860784):
+  `staging_ingested`, 4 validated, 4 inserted, 0 identical, 0 paid requests.
+  Neon readback (`br-royal-band-beb3c6j5`): `esports_archive.valorant_match_documents` = 630, last ingest 2026-12-13T19:53:28Z.
+  `props.*` and `esports.*` tables still 0 rows (props-writer wiring open).
+- NHL prospective grading after the 30-minute timeout (#1136): push run 49149216615 `success` (~17 min). Waiting for
+  two scheduled successes (02:10Z and 08:20Z) before closing the handoff.
+- Finals ingestion watchdog and Elite Strikers Discord production alerts: all runs since 18:45Z `success`
+  (latest Discord 49153458100). No failed runs on main since run 2 apart from the expected not_final dry run above.
+
+### Pending
+- Valorant indexes 1–100: re-dry-run once those matches are final; next new documents start at index 731.
+- Props-writer wiring into the capture path (Neon `props.*` still empty).
+- NHL grading timeout handoff: two scheduled successes.
+
+Roadmap status unchanged by this run (evidence-only).

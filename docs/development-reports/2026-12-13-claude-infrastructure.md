@@ -67,3 +67,27 @@ Roadmap status unchanged by this run (evidence-only).
 - NHL grading timeout handoff: two scheduled successes.
 
 Roadmap status unchanged by this run (evidence-only).
+
+## Run 4 — 22:45Z (14:45 PT)
+
+### Verified
+- No failed runs on main since run 3. Finals ingestion watchdog cancellation 49168079873 was a concurrency supersession;
+  later watchdog runs (through 49172541903) `success`. Elite Strikers Discord production alerts all `success` (latest 49173453185).
+- Daily operational briefing already published for today (no second briefing).
+
+### Repaired / in progress
+- **Props-writer wiring** (handoff `cm-2026-12-12-props-writer-wiring`, ESPORTS-NEON-STEP4): PR adds
+  (1) a CI proof of `apps/esports-neon/checks/props_writer_local.py` on a second disposable `postgres:17` service, using a
+  synthetic batch built by the real `buildBatch` (`apps/esports-neon/checks/props_batch_fixture.cjs`); locally on PG16:
+  `props_writer_local_ok` (first insert 1/3/15/2/1/1, identical rerun 0, conflict quarantined `prediction_mismatch`, 3/3 update/delete refused);
+  (2) `.github/workflows/neon-props-staging-intake.yml`: after `Paper grade performance summary` (and manual dispatch), builds
+  `/tmp/props_batch.json` from archived evidence and inserts into pinned staging as the insert-only props login. Applies only when
+  `vars.PROPS_NEON_STAGING_WRITE_ENABLED=1`; otherwise logs `props_write_skipped` with counts. Skips protected windows.
+  Secret name `PROPS_NEON_STAGING_WRITER_DATABASE_URL` and host pin `ESPORTS_NEON_STAGING_HOST` confirmed as used by the passing writer check 49155256047.
+  The repo variables API is not reachable from this session, so whether the PROPS flag exists is checked by the first dispatch.
+
+### Handoff
+- `ci-2026-12-13-tier-challenger-timeouts` → claude-models: tier-challenger research report step hit the 170-min timeout twice on 12-12;
+  today's run 49157868566 still in that step. Claimed files untouched.
+
+Roadmap status unchanged by this run.

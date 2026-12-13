@@ -446,7 +446,9 @@ async function settle(a,clock=now,{loadHistory=history}={}){
  return report;
 }
 // Same-day grading of freezes whose events have already finished. Read-only against frozen archives: it never rewrites a freeze,
-// never fits calibration, and writes one immutable assessment per Pacific hour. Unfinished events stay pending.
+// never fits calibration, and writes one immutable assessment per Pacific half hour. Unfinished events stay pending.
+// It covers today's and yesterday's freezes, so late games archived by the 02 PT finals pass grade at once instead of waiting
+// for the next daily primary. Readers deduplicate by gradeKey and a resolved grade is never replaced, so nothing settles twice.
 const hourOf=t=>{const p=new Date(dt(t)).toLocaleString("en-GB",{timeZone:"America/Los_Angeles",hour:"2-digit",minute:"2-digit",hour12:false}).replace(":","");return p.slice(0,2)+(Number(p.slice(2))>=30?"30":"00");};
 // Counts-only reasons a frozen row has no resolvable official final (never exposes identifiers).
 const FINALS_EVENT_ID={NFL:/^\d{4}_\d{2}_[A-Z]{2,3}_[A-Z]{2,3}$/,NHL:/^\d{4}02\d{4}$/,NBA:{test:x=>/^\d{1,10}$/.test(x)&&x.padStart(10,"0").startsWith("002")}};
@@ -488,12 +490,13 @@ async function settleIntraday(a,clock=now,{loadHistory=history}={}){
  try{latest.push(...(await goaliePaper.readGoalie(a,t,[])).history);}catch{}
  const saved=new Map(),states=[],diagnostics={};
  const retain=r=>{const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);};
- const scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>["scheduled","deployment","underdog-scheduled",ALT_PREFIX+"scheduled",ALT_PREFIX+"deployment",ALT_PREFIX+"underdog-scheduled"].map(lane=>({slot,sport,lane}))));
- const x=await Promise.all(scopes.map(async ({slot,sport,lane})=>{
-  const scope={date:today,slot,sport,lane,platform:lane.endsWith("underdog-scheduled")?"Underdog":"PrizePicks"};
+ const freezeDates=[today,cutoffDate(t,1)];
+ const scopes=freezeDates.flatMap(date=>["06","09"].flatMap(slot=>sports.flatMap(sport=>["scheduled","deployment","underdog-scheduled",ALT_PREFIX+"scheduled",ALT_PREFIX+"deployment",ALT_PREFIX+"underdog-scheduled"].map(lane=>({date,slot,sport,lane})))));
+ const x=await Promise.all(scopes.map(async ({date,slot,sport,lane})=>{
+  const scope={date,slot,sport,lane,platform:lane.endsWith("underdog-scheduled")?"Underdog":"PrizePicks"};
   try{
-   const f=await readFrozen(a,freezeKey(today,slot,sport,lane));
-   if(f&&(f.date!==today||f.slot!==slot||f.rows.some(r=>r.platform!==scope.platform||r.sport!==sport)))throw Error("invalid_platform_lane");
+   const f=await readFrozen(a,freezeKey(date,slot,sport,lane));
+   if(f&&(f.date!==date||f.slot!==slot||f.rows.some(r=>r.platform!==scope.platform||r.sport!==sport)))throw Error("invalid_platform_lane");
    return {scope,f};
   }catch{return {scope,invalid:true};}
  }));
@@ -505,7 +508,7 @@ async function settleIntraday(a,clock=now,{loadHistory=history}={}){
   states.push(gradeCoverage(scope,rows.map(r=>saved.get(gradeKey(r)))));
  }
  const grades=[...saved.values()];
- const report={status:"paper_intraday_grading_evaluated",date:today,assessment:"intraday",gradedAt:new Date(dt(t)).toISOString(),
+ const report={status:"paper_intraday_grading_evaluated",date:today,assessment:"intraday",freezeDates,gradedAt:new Date(dt(t)).toISOString(),
   grades:{rows:grades.length,resolved:grades.filter(r=>r.outcome==="higher"||r.outcome==="lower"||r.outcome==="tie").length,pending:grades.filter(r=>r.outcome==="pending").length},
   diagnostics,invalidArchives:states.filter(s=>s.status==="invalid_archive").length,calibrationFitted:false,frozenPredictionsModified:false,operatorSettlementVerified:false};
  await immutable(a,target,bytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));

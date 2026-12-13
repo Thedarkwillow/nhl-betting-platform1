@@ -47,3 +47,38 @@ test("latest() matches filter + stable descending sort + slice on clock-ordered 
   a.deepEqual(latest(list,keep,n),rows.filter(keep).sort((x,y)=>y.t-x.t).slice(0,n).map(x=>x.r));
  }
 });
+test("afternoon and evening passes try today's Pacific date first; the default and older seasons stay on completed days",()=>{
+ const at="2026-12-13T23:00:00Z";
+ a.equal(nextDay("NHL",2026,at,[]),"2026-12-12");
+ a.equal(nextDay("NHL",2026,at,[],{sameDay:true}),"2026-12-13");
+ // An incomplete same-day receipt is retried after 2 hours; meanwhile the pass moves on to yesterday.
+ const partial=[{sport:"NHL",date:"2026-12-13",complete:false,observedAt:"2026-12-13T21:00:00Z"}];
+ a.equal(nextDay("NHL",2026,"2026-12-13T22:30:00Z",partial,{sameDay:true}),"2026-12-12");
+ a.equal(nextDay("NHL",2026,"2026-12-13T23:05:00Z",partial,{sameDay:true}),"2026-12-13");
+ a.equal(nextDay("NHL",2026,at,[{sport:"NHL",date:"2026-12-13",complete:true}],{sameDay:true}),"2026-12-12");
+});
+test("same-day NHL recovery fetches only official (OFF) finals and leaves the day incomplete while games remain",async()=>{
+ const {run,save,SAME_DAY_FROM_HOUR}=require("../scripts/independent-traditional-history-recovery.cjs");
+ a.equal(SAME_DAY_FROM_HOUR,12);
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{execFileSync}=require("node:child_process");
+ // A throwaway git checkout with one committed placeholder per final archive (the recovery reads committed blobs).
+ const repo=()=>{const r=fs.mkdtempSync(path.join(os.tmpdir(),"same-day-")),git=(...x)=>execFileSync("git",x,{cwd:r,stdio:"ignore"});
+  save(r,"research/pickfinder-public-validation-v1/nba-final-history",{kind:"placeholder"});
+  save(r,"research/pickfinder-public-identity-v1/nhl-final-stat-facts",{kind:"placeholder",games:[]});
+  git("init","-q");git("add","-A");git("-c","user.name=t","-c","user.email=t@t","commit","-qm","x");return r;};
+ const root=repo();
+ const g=(id,state)=>({id,startTimeUTC:"2026-12-13T20:00:00Z",gameState:state,homeTeam:{abbrev:"BOS"+id%10,placeName:{default:"A"}},awayTeam:{abbrev:"NYR"+id%10,placeName:{default:"B"}}});
+ const urls=[];
+ const client=async u=>{urls.push(u);const s=String(u);
+  if(s.includes("nba.com")||s.includes("espn.com"))return {ok:false,status:403};
+  if(s.endsWith("/v1/schedule/2026-12-13"))return {ok:true,status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify({gameWeek:[{date:"2026-12-13",games:[g(2026020501,"OFF"),g(2026020502,"FINAL"),g(2026020503,"LIVE")]}]}))};
+  if(s.includes("/v1/schedule/"))return {ok:true,status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify({gameWeek:[{date:s.slice(-10),games:[]}]}))};
+  return {ok:false,status:500};};
+ const r=await run(root,{client,now:()=>"2026-12-13T23:00:00.000Z"});
+ const boxes=urls.filter(u=>u.includes("/gamecenter/"));
+ a.deepEqual(boxes,["https://api-web.nhle.com/v1/gamecenter/2026020501/boxscore"]);
+ const today=r.days.find(d=>d.sport==="NHL"&&d.date==="2026-12-13");
+ a.equal(today.expectedFinals,3);a.equal(today.scheduleComplete,false);a.equal(today.complete,false);
+ const before=await run(repo(),{client,now:()=>"2026-12-13T18:00:00.000Z"});
+ a.ok(!before.days.some(d=>d.date==="2026-12-13"),"morning passes never request today's games");
+});

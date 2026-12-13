@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-13T21:35:00.000Z",
+  "updatedAt": "2026-12-13T21:37:48.000Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -161,6 +161,19 @@
         ".github/workflows/independent-traditional-history-validation.yml"
       ],
       "note": "Run 48962563505 archive-validation cancelled at its 20-min limit (scoring 12->20 min over ten runs; reported by claude-infrastructure). Fix: clock-ordered player history and chunked league window scan; local full run 1,007 s -> 196 s, output byte-identical (sha256 e9591788a2dc2963). Timeouts 20->40 and 35->50. Acceptance: next three scheduled runs succeed with archive-validation well under the limit."
+    },
+    {
+      "task": "RP-PAPER-DAILY-GRADE-65 / SAME-EVENING-GRADING",
+      "status": "active",
+      "owner": "claude-models (Prop Nexus project thread 'Grade props sooner after games end', at owner request 2026-12-13)",
+      "paths": [
+        "scripts/independent-traditional-history-recovery.cjs",
+        "scripts/morning-paper-research.cjs",
+        "test/morning-paper-calibration.test.cjs",
+        "test/dfs-history-model-validation.test.cjs"
+      ],
+      "note": "Owner wants props graded soon after games end. Cause: the NBA/NHL finals recovery only fetched the previous Pacific day, so every intraday grade found no finals (Dec 12 23:35 PT pass: 15,415 rows, 0 resolved, all noFinalForEvent). Fix: passes at 12 PT and later also archive today's verified finals (NHL only gameState OFF; NBA ESPN STATUS_FINAL plus nba.com final box), and grade-intraday also covers yesterday's freezes so the 02 PT finals pass grades late games at once. Existing workflow_run and finals-ingestion-watchdog chains already trigger grade-intraday after each finals pass; no new crons. Test edit in the HISTORY-VALIDATION-SCORING-RUNTIME test file is additive only. Acceptance: tonight's 16/20/23 PT intraday assessments resolve NBA/NHL rows.",
+      "since": "2026-12-13T21:37:48.000Z"
     }
   ],
   "handoffs": [

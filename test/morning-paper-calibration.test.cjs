@@ -165,6 +165,27 @@ test("intraday grading resolves a finished same-day event once per half hour, le
  a.ok([...map.keys()].some(k=>/assessments\/2026-11-29-intraday-1430\.json$/.test(k)));
  a.ok(![...map.keys()].some(k=>k.includes("/fits/")));
 });
+test("intraday grading after midnight resolves yesterday's late finals once, and readers never count a settlement twice",async()=>{
+ const {settleIntraday}=require("../scripts/morning-paper-research.cjs");
+ const {load}=require("../scripts/publish-paper-grade-performance.cjs");
+ const map=new Map(),archive={putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;},read:async k=>map.get(k)};
+ await storeFrame(archive,"morning/paper-cal-v1/2026-11-29/09/NFL/scheduled",frame([o],historic(),options),()=>clock);
+ const freezeBytes=new Map([...map]);
+ const final={...o,value:5,availableAt:"2026-11-30T07:30Z",officialFinal:true};
+ // 02:30 and 03:00 Pacific on Nov 30, after the 02 PT finals pass archived the Nov 29 late game.
+ const first=await settleIntraday(archive,()=>"2026-11-30T10:30:00Z",{loadHistory:()=>[final]});
+ a.deepEqual(first.freezeDates,["2026-11-30","2026-11-29"]);
+ a.equal(first.grades.resolved,1);a.equal(first.frozenPredictionsModified,false);a.equal(first.calibrationFitted,false);
+ const later=await settleIntraday(archive,()=>"2026-11-30T11:00:00Z",{loadHistory:()=>[{...final,value:1}]});
+ a.equal(later.grades.resolved,1);
+ a.ok(map.has("morning/paper-cal-v1/assessments/2026-11-30-intraday-0230.json"));
+ a.ok(map.has("morning/paper-cal-v1/assessments/2026-11-30-intraday-0300.json"));
+ for(const [k,v] of freezeBytes)a.equal(map.get(k),v);
+ a.ok(![...map.keys()].some(k=>k.includes("/fits/")));
+ const {rows}=await load({read:async k=>map.get(k)},{now:()=>new Date("2026-11-30T11:05:00Z"),lookbackDays:1});
+ a.equal(rows.length,1,"one settlement per offer across intraday assessments");
+ a.equal(rows[0].actual,5,"the first resolved grade is kept");a.equal(rows[0].outcome,"higher");
+});
 test("grading diagnostics flag frozen event ids outside the official finals namespaces",()=>{
  const {gradeDiagnostics}=require("../scripts/morning-paper-research.cjs");
  const rows=[{sport:"NFL",eventId:"2026_13_DET_ATL"},{sport:"NFL",eventId:"401772945"},{sport:"NHL",eventId:"2026020411"},

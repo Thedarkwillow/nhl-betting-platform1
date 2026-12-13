@@ -181,7 +181,8 @@
     "cm-2026-12-11-dota-baseline (done in #1059: Dota forecasts archive historicalFrequency, prior maps only, n>=5)",
     "cm-2026-12-11-no-duplicate-qualification (duplicates removed)",
     "cg-2026-12-11-neon-esports-ingestion (source contract in docs/development-reports/2026-12-12-esports-neon-source-contract.md)",
-    "owner-2026-12-12-claude-only-transition (three-Claude structure; ChatGPT handoffs move to claude-infrastructure)"
+    "owner-2026-12-12-claude-only-transition (three-Claude structure; ChatGPT handoffs move to claude-infrastructure)",
+    "cg-2026-12-12-neon-esports-adapter-next (successor sender claude-infrastructure; COD BreakingPoint, Dota 2 OpenDota and LoL gol.gg archive paths, record kinds, stable ids, digests and observedAt clocks are in docs/development-reports/2026-12-12-esports-neon-source-contract.md; Valorant final-status recheck #1114 added 100 final docs; no intake paths changed)"
   ],
   "evidence": "docs/development-reports/2026-12-11-esports.md",
   "sessions": [

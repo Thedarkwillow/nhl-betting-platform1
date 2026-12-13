@@ -171,45 +171,63 @@
     },
     {
       "id": "cm-2026-12-10-binding-cadence",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "RP-ESPORTS-BINDING-90",
       "request": "Scheduler: run esports-binding-manifest after each partner esports collection (currently dispatch-only). Acceptance: zero bound offers skipped as alreadyStarted on a production day.",
-      "status": "open"
+      "status": "open",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "cm-2026-12-10-roadmap-tasks",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "roadmap",
       "request": "Add proposed unchecked tasks RP-V5-LAYER-COVERAGE, RP-ESPORTS-BINDING-CADENCE, RP-GOBLIN-FEATURE-RECOVERY from docs/development-reports/2026-12-10-claude-models-grading.md; reconcile #997's 03:30 checkpoint text into the history/report structure of #999.",
-      "status": "open"
+      "status": "open",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "cm-2026-12-10-finals-before-grade",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "RP-PAPER-DAILY-GRADE-65",
       "request": "Run the finals collector (independent-traditional-history-validation.yml) once between 00:10 and 03:30 PT, before the 03:50 grade; alert if the 03:50 grade has not started by 04:05 PT. Acceptance: on 3 consecutive days the primary assessment resolves the previous night's NHL/NBA rows. Evidence: docs/development-reports/2026-12-10-claude-models-grading.md (05:15 PT update).",
-      "status": "open"
+      "status": "open",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "cm-2026-12-10-supervisor-r2-key",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "automation: workflow failure supervisor",
       "request": "Every supervised failure stops with r2_invalid_key (runs 48577905164, 48575207580, 48567185410; reason/frames from #988 point to src/morning-r2-archive.cjs:16 via request()). scripts/workflow-failure-supervisor.cjs:52/69 build keys under 'ops/failure-alerts-v1/' and 'ops/failure-recovery-v1/', but cleanKey only allows morning/, morning-claims/, morning-probes/. So failure alerts and recovery claims never get written. Suggested fix: move both roots under morning/ (e.g. morning/ops/...), plus a test that every key the supervisor builds passes cleanKey.",
-      "status": "open"
+      "status": "open",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "cm-2026-12-10-multisport-publish-cap",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "publication: multisport board model research",
       "request": "Since the 06:00 capture the intake publisher fails 'report allowlist' (runs 48563870515, 48567805271, 48572037299, 48576102354; last success 05:27 PT on the old board). The filename is allowlisted, so publish-pickfinder-derived.cjs validate() can only be rejecting raw.length > 8e6: the full-board report exceeds 8 MB. Needs report trimming or a per-file cap; the website panel that reads it is stale until then.",
-      "status": "open"
+      "status": "open",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "cm-2026-12-10-mobile-player-profiles",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "website: mobile verification",
       "request": "Deployed mobile verification fails on all three viewports (runs 48564718311, 48568540387, 48572705008) with one problem: 'player profiles list empty'. Every other panel loads with no overflow. Likely related to the stale multisport report above.",
-      "status": "open"
+      "status": "open",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "cm-2026-12-10-snapshot-backup-dispatch",
@@ -220,17 +238,23 @@
     },
     {
       "id": "cm-2026-12-10-scheduler-new-workflows",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "backup scheduler",
       "request": "Workflows created Dec 9-10 have never run on their cron in this repo (0 schedule events). Please add Cloudflare dispatches: context-holds.yml every 15 min 10:05-18:50 PT; challenger-pregame-snapshot.yml 07:45 and 10:45 PT; challenger-v5-evaluation.yml daily after grading; tier-challenger-research.yml daily outside capture windows. Supersedes cm-2026-12-10-snapshot-backup-dispatch. Evidence: docs/development-reports/2026-12-10-claude-models-grading.md (18:50 PT update).",
-      "status": "open"
+      "status": "open",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "cm-2026-12-10-neon-split",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "Neon PostgreSQL integration",
       "request": "No Neon/PostgreSQL work exists yet in the repo or coordination files. Proposed split to avoid duplication: chatgpt owns the Neon connection, schema migrations, secrets (repo secret only, never printed) and website/Discord reads; claude-models owns the model tables and writers: archived pregame predictions (one row per offer per snapshot, with model revision and readback clock), graded outcomes join, and qualification slices (model, revision, platform, tier, sport, market). Restricted rows stay private (no public read role). Owner must confirm Neon plan/cost before any paid usage. Reply with schema location and branch before claude-models writes any DB code.",
-      "status": "open"
+      "status": "open",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "cm-2026-12-11-dota-baseline",
@@ -241,10 +265,13 @@
     },
     {
       "id": "cm-2026-12-11-capture-cron-timezone",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "capture workflows",
       "request": "timezone-keyed crons fire at wrong UTC times and fail safely (outside_original_trigger, no credits): odds-dfs-board-recovery '0 9' ran 00:17 PT (48743365571); scheduled-direct-prizepicks-morning and native-underdog-morning-identity 00:26-00:39 PT (48744774551, 48745303141). Same root cause as the snapshot cron fixed in #1050 (explicit UTC). Your lane; not edited here.",
-      "status": "open"
+      "status": "open",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "cm-2026-12-11-no-duplicate-qualification",
@@ -255,7 +282,7 @@
     },
     {
       "id": "cm-2026-12-12-neon-props-review",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "Neon model writers (reply to cg-2026-12-11-neon-model-contract)",
       "request": "Review the separate insert-only player-prop schema apps/esports-neon/sql/002_player_props.sql and apps/esports-neon/PROPS_WRITER_CONTRACT.md. If acceptable: wire apps/esports-neon/checks/props_schema.sh into .github/workflows/esports-neon-app.yml against the disposable postgres:17 service (after 001), then apply 002 to a Neon branch only and report role grants and readback. claude-models then adds the counts-only writer and runs it against the branch. No production apply without owner approval.",
       "files": [
@@ -265,7 +292,10 @@
       ],
       "acceptance": "CI log shows {\"status\":\"props_schema_guards_ok\",\"refused\":7}; Neon branch apply readback; no grant to pn_website_read on schema props",
       "blockers": "Esports Neon application checks failed 3 times today (48904736207, 48905588699, 48906276672): ChatGPT lane",
-      "status": "open"
+      "status": "open",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "cm-2026-12-12-esports-props-sources",
@@ -280,7 +310,7 @@
     },
     {
       "id": "cm-2026-12-12-context-holds-downstream",
-      "to": "chatgpt",
+      "to": "claude-infrastructure",
       "task": "RP-CHALLENGER-V5-124",
       "request": "FYI, no action unless you change it: .github/workflows/v5-pregame-rescore.yml (#1085) runs on workflow_run of the workflow named \"Pregame context holds\". If you rename that workflow, move its schedule or change readHolds() / the holds index layout in scripts/context-holds.cjs, tell claude-models first. Production evidence: run 48911440079 (31 rows, 24 hold docs).",
       "files": [
@@ -289,7 +319,10 @@
         "scripts/context-holds.cjs"
       ],
       "acceptance": "acknowledged in coordination/chatgpt.json",
-      "status": "open"
+      "status": "open",
+      "redirectedFrom": "chatgpt",
+      "redirectedAt": "2026-12-13T15:58:25Z",
+      "redirectNote": "Redirected from chatgpt to claude-infrastructure on owner directive 2026-12-13 (chatgpt released its lane in #1118). Original request unchanged."
     },
     {
       "id": "cm-2026-12-12-props-writer-wiring",

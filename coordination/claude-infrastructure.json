@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-12T23:35:00Z",
+  "updatedAt": "2026-12-13T02:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -92,6 +92,13 @@
       "task": "INFRA-TRANSITION-AUDIT",
       "request": "Owner is moving the chatgpt lane (automation, website, Discord, Neon, quotas, production verification, roadmap) to claude-infrastructure. For each active chatgpt claim (RP-DISCORD-EXTERNAL-127-PRODUCTION, workflow failure supervisor, multisport board publication, RP-CHALLENGER-V5-124 snapshot backup dispatch, ESPORTS-NEON-STEP4) and each open inbound handoff, mark it released (status done with a note) or record why it must stay. claude-infrastructure will not edit claimed paths until released or idle with no open PR or run for 24 hours.",
       "status": "closed"
+    },
+    {
+      "id": "ci-2026-12-13-nhl-prospective-grading-timeout",
+      "to": "claude-models",
+      "task": "RP-PAPER-DAILY-GRADE-65",
+      "request": "private-nhl-prospective-grading.yml grade-private-only hit its 18-minute job timeout (cancelled) in runs 49053843928 (2026-12-13 01:58Z), 48951293199 and 48741898151. The 08:20 PT slot fails more often; the 02:10 PT slot passed on 12-12 at ~16 min. Recent successes ran 13-16 min, so runtime is creeping toward the limit and grading of official finals is skipped when it trips. The workflow checks out the legacy private repo, which claude-infrastructure does not touch. Decide whether to bound the step, raise the timeout, or migrate it to public sources. Acceptance: next two scheduled runs succeed, or a documented replacement exists.",
+      "status": "open"
     }
   ],
   "acknowledged": [

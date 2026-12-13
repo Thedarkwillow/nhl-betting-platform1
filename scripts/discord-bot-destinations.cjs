@@ -163,12 +163,15 @@ function namedObservations(report,inputs,now,convert){
  return ordered;
 }
 
-// Goblin research watchlist (owner request Dec 13 PT). Independent of model qualification: it lists every
-// latest verified, currently upcoming PrizePicks Goblin offer, changed or not, and never feeds recommendations.
-// Each public row must match exactly one original partner offer in the archived capture it cites (same digest,
-// clock, player, market, tier, line and start), with original offered sides, a pre-game status (enforced by the
-// converter), a roster-verified team pair and no adverse availability report. Offers are batched per game and
-// deduplicated by their exact member set, so unchanged offers are sent once and a changed game is resent.
+// Goblin research watchlist (owner requests Dec 13 PT). A ranked shortlist, not the whole board, and never a
+// recommendation: it ranks verified Goblins by the existing uncalibrated research score and never feeds
+// #recommendations or qualification. Each public row must match exactly one original partner offer in the
+// archived capture it cites (same digest, clock, player, market, tier, line and start), with original offered
+// sides, a pre-game status (enforced by the converter), a roster-verified team pair and no adverse availability
+// report. Per game: one threshold per player and market (the highest research score), then the top
+// WATCHLIST_PER_GAME by score, posted as one message per game. The message id covers the exact selection, so an
+// unchanged game is sent once and a changed selection is resent.
+const WATCHLIST_PER_GAME=5;
 const ADVERSE=new Set(["out","doubtful","questionable"]);
 const WATCHLIST_SPORTS=new Set(["NBA","NHL","NFL"]);
 function goblinWatchlist(report,inputs,now,convert){
@@ -217,25 +220,44 @@ function goblinWatchlist(report,inputs,now,convert){
    if(used.has(o.offerId))continue;used.add(o.offerId);
    const pair=[r.team,r.opponent].sort(),g=JSON.stringify([start,sport,pair]);
    if(!groups.has(g))groups.set(g,{start,sport,pair,observedAt:snap.observedAt,rows:[]});
-   groups.get(g).rows.push({member:[o.offerId,o.tier,o.line,sides],text:label(r.player)+" ("+r.team+") · "+label(r.market)+" "+r.line+" · "+sides.join(" / ")});
+   const c=r.contextResearch,h=r.historyProfile;
+   if(c?.status!=="paper_challenger"||!Number.isFinite(c.score)||c.score<0||c.score>1||!Array.isArray(h?.windows)||h.windows.length!==4){miss("research_score_unavailable");continue;}
+   groups.get(g).rows.push({r,o,sides,score:c.score,member:[o.offerId,o.tier,o.line,sides]});
    stats.offers++;
   }
  }
  const pt=t=>new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short",hour:"numeric",minute:"2-digit"}).format(new Date(t))+" PT";
+ const pct=(x,limit)=>x?.n?Math.round(100*x.higher/x.n)+"%"+(x.n<limit?" ("+x.n+"g)":""):"n/a";
+ const market=m=>label(({sog:"shots on goal"})[m]??m);
+ const num=x=>Number.isFinite(x)?String(Math.round(x*10)/10):"n/a";
+ const COMPONENTS=["incumbent","history","matchup","historical_workload","weather"];
+ const byScore=(a,b)=>b.score-a.score||a.r.player.localeCompare(b.r.player)||a.r.market.localeCompare(b.r.market)||a.r.line-b.r.line;
  for(const g of [...groups.values()].sort((a,b)=>a.start-b.start||a.sport.localeCompare(b.sport)||a.pair.join().localeCompare(b.pair.join()))){
-  g.rows.sort((a,b)=>a.text.localeCompare(b.text));
-  const footer="\nLatest verified PrizePicks capture "+g.observedAt+" UTC. Original offered sides; roster-matched, pre-game, no adverse injury report at capture. Not model-qualified and not a recommendation. Availability can change; verify in the app.";
-  const chunks=[];let cur=[];
-  const head=n=>"**Goblin watchlist — research only** · PrizePicks "+g.sport+" · "+g.pair.join(" vs ")+" · "+pt(g.start)+(n?" (part "+n+")":"")+"\n";
-  for(const row of g.rows){
-   if(cur.length&&(head(99)+[...cur,row].map(x=>x.text).join("\n")+footer).length>1850){chunks.push(cur);cur=[];}
-   cur.push(row);
-  }
-  if(cur.length)chunks.push(cur);
-  chunks.forEach((rows,i)=>{
-   const content=head(chunks.length>1?(i+1)+"/"+chunks.length:0)+rows.map(x=>x.text).join("\n")+footer;
-   out.push({id:hash(JSON.stringify(["es_goblin_watchlist_v2",g.sport,g.start,g.pair,rows.map(x=>x.member)])),dest:"goblinWatchlist",platform:"PrizePicks",deliveryType:"watchlistBatch",expiresAt:g.start,content});
+  // One threshold per player and market: keep the best-scored line, then the top picks for the game.
+  const best=new Map();
+  for(const x of [...g.rows].sort(byScore)){const k=JSON.stringify([x.r.player,x.r.market]);if(!best.has(k))best.set(k,x);else stats.excluded.alternate_threshold=(stats.excluded.alternate_threshold??0)+1;}
+  const picks=[...best.values()].sort(byScore).slice(0,WATCHLIST_PER_GAME);
+  if(!picks.length)continue;
+  stats.selected=(stats.selected??0)+picks.length;
+  const lines=picks.map(({r,sides,score})=>{
+   const h=r.historyProfile,w=h.windows,c=r.contextResearch,hh=h.headToHead,wl=h.workload;
+   const used=COMPONENTS.filter((_,i)=>c.components&(1<<i)).map(x=>x.replace("_"," ")).join(", ");
+   const injury=c.availability==="unknown"?"none reported":c.availability;
+   return "**"+label(r.player)+" ("+r.team+") — "+sides.join(" / ")+" "+r.line+" "+market(r.market)+"**\n"+
+    "Higher hit rate L5 "+pct(w[0],5)+" · L10 "+pct(w[1],10)+" · L20 "+pct(w[3],20)+" · L20 avg "+num(w[3].mean)+
+    " · H2H "+(hh?.n?hh.higher+"/"+hh.n+" (avg "+num(hh.mean)+")":"none")+
+    (wl?" · workload "+num(wl.mean)+" "+label(wl.unit)+" (L"+wl.n+")":"")+" · injury: "+injury+"\n"+
+    "Research score "+(100*score).toFixed(1)+"/100 (uncalibrated) · inputs: "+(used||"n/a");
   });
+  const head0=n=>"🟢 **Goblin Watchlist — PrizePicks "+g.sport+"** · "+g.pair.join(" vs ")+" · "+pt(g.start)+"\nTop "+n+" of "+best.size+" verified Goblins by research score\n\n";
+  const head=head0(picks.length);
+  const footer="\n\nResearch only. Scores are uncalibrated research ranks, not probabilities or qualified picks. Original offer verified in capture "+g.observedAt+" UTC; participation and live availability unverified. Opposing-defense ratings are not yet in the research report.";
+  let body=lines.join("\n\n");
+  while(lines.length>1&&(head+body+footer).length>1900){lines.pop();body=lines.join("\n\n");}
+  const shown=picks.slice(0,lines.length);stats.selected-=picks.length-shown.length;
+  const content=head0(shown.length)+body+footer;
+  out.push({id:hash(JSON.stringify(["es_goblin_watchlist_v3",g.sport,g.start,g.pair,shown.map(x=>x.member)])),dest:"goblinWatchlist",platform:"PrizePicks",deliveryType:"watchlistBatch",expiresAt:g.start,content,
+   members:shown.map(({r,o})=>({offerId:o.offerId,sport:g.sport,sourceDigest:r.sourceDigest,observedAt:r.observedAt,player:r.player,team:r.team,opponent:r.opponent,market:r.market,line:r.line,side:r.side,gameStartAt:r.gameStartAt,score:r.contextResearch.score}))});
  }
  stats.batches=out.length;
  return {items:out,stats};

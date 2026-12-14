@@ -24,10 +24,15 @@ const baseKey=date=>PREFIX+"/"+date+"/base.json",eventKey=(date,i)=>PREFIX+"/"+d
 async function readJson(a,key){const b=await a.read(key,{missingOk:true});return b?JSON.parse(b):null;}
 async function readEvents(a,date,limit=2000){const docs=[];for(let i=0;i<limit;i++){const d=await readJson(a,eventKey(date,i));if(!d)break;docs.push(d);}return docs;}
 
-async function pollBoards({pullPartner=fetchLeague,pullUnderdog=require("./underdog-native-morning.cjs").readSource,now=Date.now}={}){
+// Spacing between partner league reads: the first live poll (run 49194579485) got HTTP 429 on the third league read
+// made back to back, so the reads are spread out instead of retried.
+const GAP_MS=15000;
+async function pollBoards({pullPartner=fetchLeague,pullUnderdog=require("./underdog-native-morning.cjs").readSource,now=Date.now,
+ pause=ms=>new Promise(r=>setTimeout(r,ms)),gapMs=GAP_MS}={}){
  const observations=[],scopes=[];
- for(const league of PARTNER){
+ for(const [i,league] of PARTNER.entries()){
   const scope="PrizePicks|"+league.sport;
+  if(i>0)await pause(gapMs);
   if(protectedWindow(now())){scopes.push({scope,status:"protected_window_stop"});continue;}
   try{const x=await pullPartner(league,{maxAttempts:1});let n=0;
    for(const t of x.rows){const o=L.fromPartnerTuple(league.sport,t,COLUMNS,x.receivedAt);if(o){observations.push({...o,observedAt:x.receivedAt});n++;}}

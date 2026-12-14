@@ -50,6 +50,10 @@ The owner captured two $10 previews at displayed device times 7:28 and 7:31. Bot
 
 The displayed quote changed by +$12.50, +$10 and +$2.50 respectively at a $10 entry fee. The Less quote matched the published base four-pick schedule in this observation. Both previews retained the same game, thresholds and displayed tiers. This shows a side-specific quote difference for this combination. It does not establish the operator's pricing algorithm or the payout for either side in another lineup.
 
+## Owner-reported four-game side flip
+
+In the follow-up on the four-game NFL/NHL slip, the owner reported that flipping the side left the displayed payouts unchanged. The conversation referred to Rudolph's 182.5 Standard selection with the three NHL Goblins fixed. The Less preview was not supplied, so this observation has no independently verified Less multipliers. Keep it separate from the screenshot-verified same-game side flip. The difference between the two observations does not isolate game overlap from sport mix or companion tiers.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

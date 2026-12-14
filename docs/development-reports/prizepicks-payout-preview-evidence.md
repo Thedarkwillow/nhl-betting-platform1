@@ -215,6 +215,14 @@ The observed Power multiplier rose 4%, compared with 50% for Nugent-Hopkins in t
 
 Related roadmap items: RP-LIVE-PAYOUT-01, P05-03 and EDGE-09. [Master roadmap](../MASTER_BETTING_PLATFORM_ROADMAP.md)
 
+## Third-party math check — Betravon
+
+[Betravon's DFS payout calculator](https://www.betravon.com/tools/dfs-payout-calculator) provides standard payout schedules by platform, entry format and pick count. Its Goblins & Demons mode takes the lineup multiplier as an input. Use it to cross-check gross return, net profit and break-even calculations after recording a first-party quote.
+
+For example, at a $10 entry fee and a quoted 2.6× Power payout, the gross return is $26, net profit on an all-hit result is $16, and the all-hit break-even probability is 38.46% if all other outcomes return zero. This is a slip-level break-even rate. An equal per-leg conversion requires an independence and equal-probability assumption and should not be used for correlated or heterogeneous picks without a model.
+
+For adjusted lineups, record each displayed Power or Flex outcome from the operator preview. The calculator's standard schedule or multiplier-input flow does not generate a verified custom quote, supply missing Flex outcomes, or verify settlement. Preserve absent or unreadable quote fields as unknown. Use the earlier matched screenshots as regression examples for arithmetic checks.
+
 ## Published rules and capture priority
 
 | Platform | Base four-pick full-hit payout | Base Flex 4/4 | Base Flex 3/4 |

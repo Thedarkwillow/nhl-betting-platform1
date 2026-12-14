@@ -108,6 +108,17 @@ def write_document(cur, x):
                    JOIN props.predictions x ON x.offer_pk=o.id AND x.snapshot_pk=%s AND x.model=t.model WHERE """ + diff(PRED_COLS), (snap_pk,))
     if cur.fetchone()[0]:
         raise Conflict("prediction_mismatch")
+    # Counts-only clock precheck (mirrors trigger check_pregame) so a rejected document reports why, without row data.
+    cur.execute("""SELECT count(*) FILTER (WHERE t.predicted_at IS DISTINCT FROM s.snapshot_at),
+                          count(*) FILTER (WHERE o.as_of > t.predicted_at),
+                          extract(epoch FROM max(o.as_of - t.predicted_at)),
+                          extract(epoch FROM max(t.predicted_at - s.snapshot_at))
+                   FROM t_preds t JOIN props.offers o ON (o.platform,o.offer_id,o.as_of)=(t.platform,t.offer_id,t.as_of)
+                   JOIN props.snapshot_documents s ON s.id=%s""", (snap_pk,))
+    clock_mismatch, offer_after, max_after, max_shift = cur.fetchone()
+    if clock_mismatch or offer_after:
+        raise Conflict(f"pregame_clock: predicted_ne_snapshot={clock_mismatch} offer_after_prediction={offer_after} "
+                       f"max_offer_lead_s={max_after} max_pred_shift_s={max_shift}")
     cur.execute(f"""INSERT INTO props.predictions(offer_pk,snapshot_pk,{",".join(PRED_COLS)})
                    SELECT o.id,%s,{",".join("t." + c for c in PRED_COLS)} FROM t_preds t JOIN props.offers o ON (o.platform,o.offer_id,o.as_of)=(t.platform,t.offer_id,t.as_of)
                    WHERE NOT EXISTS (SELECT 1 FROM props.predictions x WHERE x.offer_pk=o.id AND x.snapshot_pk=%s AND x.model=t.model)""", (snap_pk, snap_pk))

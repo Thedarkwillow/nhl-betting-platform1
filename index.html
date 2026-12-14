@@ -209,6 +209,30 @@
 <form class="rp-card" data-research-calc="middle"><h3>Middle scenario</h3><p>Use one integer stat with half-point lines and identical settlement. Pushes are excluded by design. Fees, limits and voids are not included.</p><label>Over threshold<input name="lo" value="24.5" required></label><label>Under threshold<input name="hi" value="26.5" required></label><label>Side A odds<input name="a" value="+105" required></label><label>Side B odds<input name="b" value="-105" required></label><label>Total stake<input name="stake" value="100" required></label><button type="submit">Calculate</button><output aria-live="polite"></output></form>
 <form class="rp-card" data-research-calc="payout"><h3>Payout calculator</h3><p>Enter your own gross multiplier for the outcome. Use 0 for a loss or 1 for a full return. No operator quote assumed.</p><label>Entry stake<input name="stake" value="10" required></label><label>Gross-return multiplier<input name="multiplier" value="3" required></label><button type="submit">Calculate</button><output aria-live="polite"></output></form>
 </div>
+<section class="rp-card" aria-labelledby="payout-quote-heading">
+<h3 id="payout-quote-heading">Lineup payout quotes</h3>
+<p>Check the math on an exact app preview. Record Power and Flex separately. Your screenshot stays on this device. Saved quotes stay in this browser.</p>
+<form id="payout-quote-check">
+<label>Preview screenshot (optional)<input type="file" name="screenshot" accept="image/*"></label>
+<img data-quote-preview hidden alt="Operator payout preview for reference" width="320" style="max-width:100%;height:auto">
+<div class="rp-grid">
+<label>Platform<select name="platform"><option>PrizePicks</option><option>Underdog</option></select></label>
+<label>Entry format<select name="format"><option value="Power">Power / Standard</option><option>Flex</option></select></label>
+<label>Slate date<input name="date" type="date" required></label>
+<label>Entry fee ($)<input name="stake" inputmode="decimal" required></label>
+</div>
+<label>Exact picks, one per line<textarea name="legs" rows="4" maxlength="1800" required placeholder="Player, game, stat, period, line, side, tier"></textarea></label>
+<label>Quoted outcomes, one per line<textarea name="outcomes" rows="3" maxlength="280" required placeholder="4 2.6 26.00"></textarea></label>
+<p class="minor">Enter correct picks, multiplier and gross dollars, separated by spaces. Use a dash when only the multiplier is shown. Enter the displayed dollar amount for all correct. Missing outcomes stay unknown.</p>
+<button type="submit" value="check">Check payout</button>
+<label><input type="checkbox" name="confirmed"> I checked the exact picks and quoted outcomes against the app.</label>
+<button type="submit" value="save">Save quote</button>
+<p data-quote-result role="status"></p>
+<div class="rp-scroll"><table hidden><caption>Entered quote calculation</caption><thead><tr><th scope="col">Correct</th><th scope="col">Multiplier</th><th scope="col">Gross</th><th scope="col">Net</th><th scope="col">Check</th></tr></thead><tbody data-quote-rows></tbody></table></div>
+</form>
+<h4>Saved on this device</h4>
+<ul id="payout-quote-history"></ul>
+</section>
 <section class="rp-card" id="rp-live-desk" aria-labelledby="rp-live-heading">
 <h3 id="rp-live-heading">Game day and line timeline</h3>
 <p>Schedule and event state update from the public ESPN scoreboard when opened. This does not establish a player's availability, minutes, or starter role.</p>
@@ -1102,6 +1126,7 @@ setInterval(()=>{
 <script defer src="./assets/accuracy-platform-evidence.js"></script>
 <script src="assets/nfl-independent-coverage.js" defer></script>
 <script defer src="./assets/independent-research.js"></script>
+<script defer src="./assets/payout-quote-check.js"></script>
 <script defer src="./assets/independent-live-desk.js"></script>
 <script defer src="./assets/current-prop-native-history.js"></script>
 <script defer src="./assets/current-prop-research.js"></script>

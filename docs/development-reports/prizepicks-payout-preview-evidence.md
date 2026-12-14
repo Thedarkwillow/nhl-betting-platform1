@@ -80,6 +80,18 @@ Two views of the $10 four-pick lineup preserve Misa, Barkov, Nugent-Hopkins and 
 
 Adding Doan increased the observed perfect-slip Power return by $2 and Flex return by $1, with one more result required for each. The observed Power quote ratio was 1.8 / 1.6 = 1.125. The swap changes both the pick count and the selected legs. This ratio applies to the compared quotes and does not establish a standalone Doan modifier. The Power full-hit break-even probabilities are 62.5% for four picks and 55.6% for five if other outcomes return zero.
 
+## Four-pick NHL Goblin threshold change
+
+The owner confirmed that only Vincent Trocheck changed from Goblin More 0.5 to Goblin More 1.5 shots on goal, with Misa, Barkov and Nugent-Hopkins held at More 0.5. The 1.5 preview shows Trocheck, Misa and Barkov; the payout panel obscures Nugent-Hopkins in that view. The earlier full lineup shows all four baseline legs. Both previews use $10.
+
+| Quoted outcome | Trocheck More 0.5 | Trocheck More 1.5 |
+|---|---:|---:|
+| Power 4/4 | 1.6× ($16) | 2.4× ($24) |
+| Flex 4/4 | 1.3× ($13) | 1.8× ($18) |
+| Flex 3/4 | 0.5× ($5) | 0.5× ($5) |
+
+The higher threshold requires two shots instead of one. Power increased 50% and Flex 4/4 increased about 38.5%, with Flex 3/4 unchanged. The observed ratios describe this lineup swap. They do not provide a universal Goblin modifier or establish which quote has better expected value.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

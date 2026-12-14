@@ -104,6 +104,18 @@ The $10 four-pick preview at displayed time 7:49 shows Barkov Goblin More 1.5 sh
 
 The estimate multiplies the displayed single-upgrade quotes and divides by the baseline for each outcome. It uses rounded display values. The paired 7:51 previews confirm Barkov and Trocheck at Goblin More 1.5, and Misa and Nugent-Hopkins at Goblin More 0.5, at $10. The observed Power and Flex 4/4 quotes were close to the estimates. Flex 3/4 increased despite appearing unchanged in each single-upgrade preview. Display precision and a single matched set cannot establish the underlying algorithm.
 
+## Misa Goblin-to-Standard swap
+
+The 7:53 device-time preview shows Michael Misa More 1.5 shots on goal as Standard, replacing Goblin More 0.5 in the combined Barkov/Trocheck upgrade lineup. Barkov and Trocheck remain More 1.5 Goblins in the carried-forward setup. Nugent-Hopkins More 0.5 Goblin is assumed unchanged because the payout panel obscures the leg in this view.
+
+| $10 preview outcome | Misa More 0.5 Goblin | Misa More 1.5 Standard | Gross change |
+|---|---:|---:|---:|
+| Power 4/4 | 3.5× ($35) | 5.75× ($57.50) | +$22.50 |
+| Flex 4/4 | 2.5× ($25) | 4× ($40) | +$15 |
+| Flex 3/4 | 0.75× ($7.50) | 0.75× ($7.50) | $0 |
+
+The swap changes threshold and tier together. It establishes the quoted difference for this lineup and does not isolate the effect of either change by itself.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

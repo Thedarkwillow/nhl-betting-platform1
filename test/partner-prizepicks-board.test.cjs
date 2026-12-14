@@ -1,6 +1,6 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
-const {COLUMNS,offeredSides,normalizeArchive}=require("../src/partner-prizepicks-board.cjs");
+const {COLUMNS,offeredSides,sideTier,normalizeArchive}=require("../src/partner-prizepicks-board.cjs");
 const {buildOfflineReport}=require("../scripts/build-partner-board-preview.cjs");
 const start="2026-11-08T15:30:53.669Z",captured="2026-11-08T15:30:57.037Z",
  end="2026-11-08T15:30:57.149Z",now="2026-11-08T15:32:00Z";
@@ -36,6 +36,13 @@ test("Goblin/Demon Lower is offered only on boards observed after the cutover",(
  assert.deepEqual(offeredSides("standard","under_or_over",after),["Higher","Lower"]);
  assert.deepEqual(offeredSides("flex","under_or_over",after),[]);
 });
+test("Lower side of a two-sided alternate takes the opposite tier",()=>{
+ assert.equal(sideTier("goblin","Higher"),"goblin");
+ assert.equal(sideTier("goblin","Lower"),"demon");
+ assert.equal(sideTier("Demon","Lower"),"goblin");
+ assert.equal(sideTier("demon","Higher"),"demon");
+ assert.equal(sideTier("standard","Lower"),"standard");
+});
 test("normalizeArchive emits Goblin Lower rows only for post-cutover boards",()=>{
  const shift=x=>new Date(Date.parse(x)+36*86400000).toISOString();
  const g=[...row];g[11]="goblin";
@@ -46,7 +53,9 @@ test("normalizeArchive emits Goblin Lower rows only for post-cutover boards",()=
  const g2=[...g];g2[7]=shift(g[7]);g2[13]=shift(g[13]);g2[14]=shift(g[14]);
  const fresh=normalizeArchive(m,[{...chunk,observedAtUTC:inf.sourceObservedAt,rows:[g2]}],{sport:"NHL",now:shift(now)});
  assert.ok(inf.sourceObservedAt>="2026-12-14T08:00:00.000Z");
- assert.deepEqual(fresh.rows.map(r=>[r.tier,r.side]),[["Goblin","Higher"],["Goblin","Lower"]]);
+ // The Lower side of a Goblin line pays as a Demon (tier is per side, not per line).
+ assert.deepEqual(fresh.rows.map(r=>[r.tier,r.side,r.boardTier]),[["Goblin","Higher",undefined],["Demon","Lower","Goblin"]]);
+ assert.ok(!("boardTier" in old.rows[0]));
 });
 test("Complete live partner snapshot permits old unchanged lines only with actual board membership",()=>{
  const b=normalizeArchive(manifest,[chunk],{sport:"NHL",now});

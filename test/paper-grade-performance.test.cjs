@@ -83,3 +83,13 @@ test("no-direction rows carry a reason and how the only offered side resolved; t
  a.deepEqual(s.byTier.standard.noDirectionReasons,{tied_probability:1,no_probability:1,offered_sides_unknown:1});
  a.ok(validatePublic(s,Date.parse("2026-12-07T01:00:00Z")).t);
 });
+test("a Lower lean on a two-sided Goblin line is scored as a Demon pick; a Higher lean stays Goblin",()=>{
+ const two={...base,tier:"goblin",sides:["Higher","Lower"],sideTiers:{Higher:"goblin",Lower:"demon"}};
+ const rows=[{...two,playerId:"a",probability:{higher:0.3,lower:0.7,tie:0},outcome:"lower"},
+  {...two,playerId:"b",probability:{higher:0.8,lower:0.2,tie:0},outcome:"lower"},
+  {...base,playerId:"c",tier:"goblin",sides:["Higher"],probability:{higher:0.3,lower:0.7,tie:0},outcome:"lower"}];
+ const s=summarize(rows,{generatedAt:"2026-12-07T00:00:00Z"});
+ a.equal(s.byTier.demon.rows,1);a.equal(s.byTier.demon.correct,1);
+ a.equal(s.byTier.goblin.rows,2);a.equal(s.byTier.goblin.incorrect,1);a.equal(s.byTier.goblin.noDirection,1);
+ a.equal(s.overallExcludingDemons.rows,2);
+});

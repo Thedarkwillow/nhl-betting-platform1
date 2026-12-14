@@ -8,7 +8,7 @@ const {ROOT,readDocs}=require("./build-current-prop-nfl-rush-context.cjs");
 const {archive}=require("./report-native-workload-matchup.cjs");
 const {build}=require("./build-current-prop-identity-context.cjs");
 const {LEAGUES,fetchLeague}=require("./collect-live-partner-nhl-nfl.cjs");
-const {COLUMNS,offeredSides}=require("../src/partner-prizepicks-board.cjs");
+const {COLUMNS,offeredSides,sideTier}=require("../src/partner-prizepicks-board.cjs");
 const {classify}=require("../src/operator-prop-research-scope.cjs");
 const {hash,dt,MODEL,categories,isSport,frame,grade,organize,fit,evaluate}=require("../src/morning-paper-calibration.cjs");
 const {values:marketValues,operatorLabel}=require("../src/morning-prop-market-history.cjs");
@@ -99,9 +99,12 @@ function fromPartner(sport,rows,at,{allTiers=false}={}){
   if(c.status!=="mapped_scope"||c.segment!=="full_game"||!isSport(sport,mapping(c.market))||
    (!allTiers?r.tier!=="standard":!["standard","goblin","demon"].includes(r.tier)||!offeredSides(r.tier,r.offeredWagerTypes,at).length||r.combo!==false||!Number.isFinite(r.line)||!Number.isInteger(r.line*2))||r.status!=="pre_game"||r.inGame===true||r.isLive===true||
    ![r.projectionId,r.providerPlayerId,r.providerGameId].every(x=>typeof x==="string"&&x)||!Number.isFinite(dt(r.eventStartsAt))||!Number.isFinite(dt(r.lineUpdatedAt))||dt(r.lineUpdatedAt)>dt(at))return {};
+  const sides=offeredSides(r.tier,r.offeredWagerTypes,at);
+  // A two-sided alternate pays a different tier per side (Lower on a Goblin line is a Demon pick).
+  const sideTiers=sides.includes("Lower")&&r.tier!=="standard"?{sideTiers:Object.fromEntries(sides.map(s=>[s,sideTier(r.tier,s)]))}:{};
   return {offerId:r.projectionId,providerPlayerId:r.providerPlayerId,providerEventId:r.providerGameId,
    identity:{sport,player:r.player,team:r.team,opponent:r.opponent,position:r.position??undefined,startAt:iso(r.eventStartsAt),observedAt:at},
-   market:mapping(c.market),period:c.segment,line:r.line,tier:r.tier,sides:offeredSides(r.tier,r.offeredWagerTypes,at)};
+   market:mapping(c.market),period:c.segment,line:r.line,tier:r.tier,sides,...sideTiers};
  });
 }
 function fromArchive(sport,rows,at){
@@ -121,7 +124,7 @@ function exactOffers(offers,sport,identities,at,platform="PrizePicks"){
   const r=nativeOffers.get(m.offerId);
   return {offerId:m.offerId,providerPlayerId:m.providerPlayerId,providerEventId:m.providerEventId,platform,sport,
    playerId:m.playerId,eventId:m.eventId,team:m.team,opponent:m.opponent,startAt:r.identity.startAt,market:r.market,
-   period:r.period,line:r.line,tier:r.tier,sides:r.sides,...(r.nativeOffer?{nativeOffer:r.nativeOffer}:{})};
+   period:r.period,line:r.line,tier:r.tier,sides:r.sides,...(r.sideTiers?{sideTiers:r.sideTiers}:{}),...(r.nativeOffer?{nativeOffer:r.nativeOffer}:{})};
  });
 }
 const decode=b=>b?JSON.parse(b):null;
@@ -338,11 +341,13 @@ const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 function directionalDiagnostics(rows){
  const groups=new Map();
  for(const row of rows){
-  const tier=typeof row.tier==="string"&&["standard","goblin","demon","native_variant"].includes(row.tier)?row.tier:"unclassified";
-  const c=groups.get(tier)??{rows:0,correct:0,incorrect:0,push:0,void:0,pending:0,noDirection:0};
-  c.rows++;
   const p=row.probability,valid=p&&["higher","lower","tie"].every(k=>typeof p[k]==="number"&&Number.isFinite(p[k])&&p[k]>=0&&p[k]<=1)&&Math.abs(p.higher+p.lower+p.tie-1)<1e-9;
   const side=valid&&p.higher!==p.lower?(p.higher>p.lower?"higher":"lower"):null;
+  // Tier of the side the diagnostic picks (two-sided alternates pay a different tier per side).
+  const own=side&&row.sideTiers?row.sideTiers[side==="higher"?"Higher":"Lower"]:row.tier;
+  const tier=typeof own==="string"&&["standard","goblin","demon","native_variant"].includes(own)?own:"unclassified";
+  const c=groups.get(tier)??{rows:0,correct:0,incorrect:0,push:0,void:0,pending:0,noDirection:0};
+  c.rows++;
   if(!side||!Array.isArray(row.sides)||!row.sides.includes(side==="higher"?"Higher":"Lower"))c.noDirection++;
   else if(row.outcome==="tie")c.push++;
   else if(row.outcome==="void")c.void++;

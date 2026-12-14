@@ -152,6 +152,12 @@ Fixed companion legs: Aleksander Barkov Goblin More 0.5 shots on goal (FLA–PHI
 
 Record each exact leg's outcome from verified final box scores, then compare the two versions within each pair using the captured gross quote for each format. Record $0 for a completed outcome with no quoted return. Leave the payout unresolved if participation, void/reversion terms, or the app-displayed player-to-game mapping cannot be verified. Preserve app labels as displayed and do not reassign a leg to a different fixture. These are paper results only. A single slate is one comparison and does not establish expected value.
 
+## Two-Standard NHL lineup preview
+
+The 8:03 device-time $10 previews show Barkov and Nugent-Hopkins as Goblin More 0.5 shots on goal and Trocheck and Misa as Standard More 1.5 shots on goal. Power 4/4 quoted 4× ($40), Flex 4/4 quoted 3× ($30), and Flex 3/4 quoted 0.5× ($5).
+
+The earlier Misa Standard setup quoted 5.75×, 4×, and 0.75×, respectively. The new preview has Barkov More 0.5 instead of More 1.5 and shows Trocheck More 1.5 as Standard instead of Goblin. The comparison changes more than one offer attribute and cannot isolate the effect of adding a second Standard.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

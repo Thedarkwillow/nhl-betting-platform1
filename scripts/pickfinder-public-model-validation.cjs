@@ -23,9 +23,13 @@ async function nbaSources(root,clock){
 }
 // Public NBA CDN final box scores are an independent fallback for unavailable
 // LeagueGameLog. Keep their provenance distinct; never label them season-complete.
-function finalHistory(doc,g,observedAt,digest){
+// By default a final is archived only once its Eastern game date has passed. The same-evening recovery pass (sameDay) may
+// archive an official final (gameStatus 3, ESPN STATUS_FINAL upstream) on its own date, but never sooner than 3 hours after tip.
+const SAME_DAY_MIN_MS=3*3600000;
+function finalHistory(doc,g,observedAt,digest,{sameDay=false}={}){
  const stats=official(doc,g.gameId,g.startAt,observedAt);
- if(!stats||! /^[a-f0-9]{64}$/.test(digest)||g.status!==3||et(g.startAt)>=et(observedAt))return null;
+ const early=sameDay?!(dt(observedAt)-dt(g.startAt)>=SAME_DAY_MIN_MS):et(g.startAt)>=et(observedAt);
+ if(!stats||! /^[a-f0-9]{64}$/.test(digest)||g.status!==3||early)return null;
  const game=doc.game,rows=[];
  const sides=[game.homeTeam,game.awayTeam];
  if(sides[0].teamTricode!==g.home||sides[1].teamTricode!==g.away||!Number.isInteger(sides[0].score)||!Number.isInteger(sides[1].score)||sides[0].score===sides[1].score)return null;

@@ -211,6 +211,19 @@
 </div>
 <section class="rp-card" aria-labelledby="payout-quote-heading">
 <h3 id="payout-quote-heading">Lineup payout quotes</h3>
+<form id="payout-reference">
+<h4>Standard payout and break-even</h4>
+<div class="rp-grid">
+<label>Platform<select name="platform"><option>PrizePicks</option><option>Underdog</option></select></label>
+<label>Entry format<select name="format"><option value="Power">Power / Standard</option><option>Flex</option></select></label>
+<label>Pick count<input name="count" type="number" min="2" max="8" step="1" value="4" required></label>
+<label>Entry fee ($)<input name="stake" inputmode="decimal" value="10" required></label>
+</div>
+<output aria-live="polite"></output>
+<p class="minor">Published base rates for Standard projections. Break-even assumes independent picks with the same hit rate and no ties or voids.</p>
+<p class="minor"><a href="https://www.prizepicks.com/help-center/payouts">PrizePicks rates</a> · <a href="https://help.underdogsports.com/en/articles/13780101-pick-em-standard-flex-entry-payouts">Underdog rates</a></p>
+</form>
+<h4>Exact app quote</h4>
 <p>Check the math on an exact app preview. Record Power and Flex separately. Your screenshot stays on this device. Saved quotes stay in this browser.</p>
 <form id="payout-quote-check">
 <label>Preview screenshot (optional)<input type="file" name="screenshot" accept="image/*"></label>
@@ -229,6 +242,8 @@
 <button type="submit" value="save">Save quote</button>
 <p data-quote-result role="status"></p>
 <div class="rp-scroll"><table hidden><caption>Entered quote calculation</caption><thead><tr><th scope="col">Correct</th><th scope="col">Multiplier</th><th scope="col">Gross</th><th scope="col">Net</th><th scope="col">Check</th></tr></thead><tbody data-quote-rows></tbody></table></div>
+<p data-quote-break-even></p>
+<ul data-quote-comparisons aria-live="polite"></ul>
 </form>
 <h4>Saved on this device</h4>
 <ul id="payout-quote-history"></ul>

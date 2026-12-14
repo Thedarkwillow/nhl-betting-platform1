@@ -31,7 +31,7 @@
  function shell(state){
   return '<details class="lrc"><summary>Research check: expected return with verified payouts (what-if)</summary>'+
    '<p class="pp-note">Enter your own probability for each leg. This uses published payout tables and treats unknown correlations conservatively. The model estimates on this site are not calibrated, so they are not suitable inputs here; this is not a recommendation.</p>'+
-   '<div class="lrc-controls"><label>Platform<select id="lrcPlatform"><option value="PrizePicks|power">PrizePicks Power</option><option value="PrizePicks|flex">PrizePicks Flex</option><option value="Underdog|power">Underdog 2-pick</option></select></label>'+
+   '<div class="lrc-controls"><label>Platform<select id="lrcPlatform"><option value="PrizePicks|power">PrizePicks Power</option><option value="PrizePicks|flex">PrizePicks Flex</option><option value="Underdog|standard">Underdog 2-pick</option></select></label>'+
    '<label>Picks<select id="lrcSize">'+[2,3,4,5,6].map(n=>'<option'+(n===state.size?' selected':'')+'>'+n+'</option>').join("")+'</select></label></div>'+
    '<div id="lrcLegs"></div><button type="button" id="lrcRun">Run research check</button><div id="lrcOut" aria-live="polite"></div></details>';
  }

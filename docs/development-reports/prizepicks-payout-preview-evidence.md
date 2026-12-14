@@ -194,9 +194,17 @@ The 8:13 device-time preview holds Barkov and Misa at Goblin More 0.5 shots on g
 
 The observed Power ratio (2.1 / 1.4 = 1.5) matches the displayed ratio in the separate four-pick comparison (2.4 / 1.6 = 1.5). These are two contexts for the same two offers and do not separate market type from offer difficulty. For the displayed Power full-hit payouts, points has higher expected return if its conditional hit probability exceeds two-thirds of the shots probability given the fixed companion legs hit, ignoring other settlement outcomes.
 
-## Two-pick NHL shots-and-points Goblin baseline
+## Two-pick NHL Sanderson shots-to-points comparison
 
-The 8:25 device-time $10 preview shows Jake Sanderson Goblin More 1.5 shots on goal (BUF–OTT) and Travis Konecny Goblin More 0.5 points (FLA–PHI). The displayed quotes are Power 2/2 at 2.5× ($25), Flex 2/2 at 1.8× ($18), and Flex 1/2 at 0.5× ($5). This is one mixed-market lineup. To compare markets, hold one leg fixed and quote a different market on the same player, matching the side and displayed tier. A matched market-swap quote has not been observed for this pair.
+The 8:25 device-time $10 preview shows Jake Sanderson Goblin More 1.5 shots on goal (BUF–OTT) and Travis Konecny Goblin More 0.5 points (FLA–PHI). The displayed quotes are Power 2/2 at 2.5× ($25), Flex 2/2 at 1.8× ($18), and Flex 1/2 at 0.5× ($5). This is one mixed-market lineup. To compare markets, hold one leg fixed and quote a different market on the same player, matching the side and displayed tier. The 8:28 device-time $10 preview completes the pair by switching only Sanderson to Goblin More 0.5 full-game points, with Konecny unchanged.
+
+| Outcome | Sanderson More 1.5 shots | Sanderson More 0.5 points | Gross change on $10 |
+|---|---:|---:|---:|
+| Power 2/2 | 2.5× ($25) | 2.6× ($26) | +$1 |
+| Flex 2/2 | 1.8× ($18) | 1.9× ($19) | +$1 |
+| Flex 1/2 | 0.5× ($5) | 0.5× ($5) | $0 |
+
+The observed Power multiplier rose 4%, compared with 50% for Nugent-Hopkins in the separate three- and four-pick examples. Different players, quote contexts, and unverified relative hit probabilities preclude a fixed market multiplier.
 
 ## Capture and validation
 

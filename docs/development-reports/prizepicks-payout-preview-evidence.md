@@ -48,4 +48,13 @@ The same Rudolph swap produced different quoted adjustments in the two lineups. 
 
 Related roadmap items: RP-LIVE-PAYOUT-01, P05-03 and EDGE-09. [Master roadmap](../MASTER_BETTING_PLATFORM_ROADMAP.md)
 
-Platform context: [PrizePicks payout help](https://www.prizepicks.com/help-center/payouts).
+## Published rules and capture priority
+
+| Platform | Base four-pick full-hit payout | Base Flex 4/4 | Base Flex 3/4 |
+|---|---:|---:|---:|
+| PrizePicks | 10× Power | 6× | 1.5× |
+| Underdog | 12× Standard | 6× | 1.4× |
+
+- [PrizePicks payout help](https://www.prizepicks.com/help-center/payouts) publishes base schedules and explains that lineup format, special projections and pick combinations can affect the quote. Its [Goblin and Demon guide](https://www.prizepicks.com/demons-and-goblins) explains alternate thresholds and sides. These pages supply no per-offer pricing formula. Use the exact entry preview for adjusted Power and Flex outcomes.
+- [Underdog Standard and Flex payout help](https://help.underdogsports.com/en/articles/13780101-pick-em-standard-flex-entry-payouts) documents per-pick modifiers. Its [correlated picks guide](https://help.underdogsports.com/en/articles/11010091-correlated-picks-how-stacking-players-affects-your-payout-multiplier) explains that correlated selections can change the final quote. Capture leg modifiers when displayed and the final entry quote separately.
+- Use the published tables as references. For the next field sample, capture one Underdog alternate's displayed modifier and the final quote from the same preview session. For any further PrizePicks test, choose an exact lineup comparison that answers a specific open question.

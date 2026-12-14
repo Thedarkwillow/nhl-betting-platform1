@@ -2,7 +2,7 @@
 
 ## Observed comparison
 
-Source: owner-provided PrizePicks app previews for the Dec. 14, 2026 Pittsburgh–Jacksonville game. Seven unique same-game configurations and two repeat previews. All four legs came from the same game. The fixed legs were Rico Dowdle More 30.5 rushing yards, Travis Hunter More 5.5 rushing yards, and Trevor Lawrence More 229.5 passing yards. Only Mason Rudolph's passing-yards selection changed.
+Source: owner-provided PrizePicks app previews for the Dec. 14, 2026 Pittsburgh–Jacksonville game. Seven unique configurations in the alternate-line comparison, plus the Standard side comparison below. All four legs came from the same game. The fixed legs were Rico Dowdle More 30.5 rushing yards, Travis Hunter More 5.5 rushing yards, and Trevor Lawrence More 229.5 passing yards. Only Mason Rudolph's passing-yards selection changed.
 
 | Rudolph selection | Displayed tier | Yards below Standard (More only) | Power 4/4 | Flex 4/4 | Flex 3/4 |
 |---|---|---:|---:|---:|---:|
@@ -38,6 +38,17 @@ The chart is a general reference. The mixed slip has three Goblins and one Stand
 | Three NHL Goblins from separate games | 2.5× → 2.3× | 92.0% | 1.9× → 1.8× | 0.5× → 0.5× |
 
 The same Rudolph swap produced different quoted adjustments in the two lineups. Companion players, tiers, game overlap and sports changed together, so this sample cannot attribute the difference to any one of them. Quotes were captured across several minutes.
+
+## Same-line Standard side flip
+
+The owner captured two $10 previews at displayed device times 7:28 and 7:31. Both used the same three all-NFL companion lines above, with only Rudolph's direction at Standard 182.5 passing yards changing.
+
+| Rudolph selection | Power 4/4 | Flex 4/4 | Flex 3/4 |
+|---|---:|---:|---:|
+| More 182.5 | 8.75× ($87.50) | 5× ($50) | 1.25× ($12.50) |
+| Less 182.5 | 10× ($100) | 6× ($60) | 1.5× ($15) |
+
+The displayed quote changed by +$12.50, +$10 and +$2.50 respectively at a $10 entry fee. The Less quote matched the published base four-pick schedule in this observation. Both previews retained the same game, thresholds and displayed tiers. This shows a side-specific quote difference for this combination. It does not establish the operator's pricing algorithm or the payout for either side in another lineup.
 
 ## Capture and validation
 

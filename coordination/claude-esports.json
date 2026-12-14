@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-14T02:30:00Z",
+  "updatedAt": "2026-12-14T02:20:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -156,7 +156,10 @@
         "test/esports-edge-challenger.test.cjs",
         ".github/workflows/esports-edge-challenger-evaluation.yml"
       ],
-      "next": "Research-only challenger (win probability, map pool, role, pace, roster/patch, event tier) over the current esports models for COD/CS2/Valorant/Dota 2/LoL; rolling-origin ablation plus graded offer replay. Frozen forecasts and esports-kill-model.cjs untouched. Promotion stays an owner decision."
+      "next": "Merged #1164; run 49194073872: no feature promotable. Dota role and LoL pace/roster/tier small positive on proxy lines; COD/CS2/Valorant none; graded replay no improvement. COD base replica differs from frozen model (open). Rerun after CS2 Kaggle v16 grades. Report docs/development-reports/2026-12-14-esports-edge-challenger.md.",
+      "prs": [
+        1164
+      ]
     },
     {
       "task": "ESPORTS-NEW-PROP-WATCH",
@@ -167,7 +170,10 @@
         "test/esports-new-prop-watch.test.cjs",
         ".github/workflows/esports-new-prop-watch.yml"
       ],
-      "next": "30-minute partner board poll (:07/:37 UTC, outside protected windows) that captures only changed boards, records first-seen lines and line movement under morning/esports-partner-offers-v1/watch/, and runs the existing freeze steps for titles with newly listed props. GitHub cron may fire late; a Cloudflare cron dispatch would be an Infrastructure handoff."
+      "next": "Merged #1164; first run 49194076366 captured CS2/Valorant baselines and froze; COD got 429 on request 4. Recheck pacing on scheduled runs; measure early-line edge once first-seen rows are graded. Sports thread's src/early-line-ledger.cjs (#1165) could replace the diff later.",
+      "prs": [
+        1164
+      ]
     }
   ],
   "handoffs": [

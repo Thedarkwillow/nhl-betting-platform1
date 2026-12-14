@@ -19,3 +19,8 @@ Owner request: grade props sooner than the next morning.
 
 ## Acceptance (pending)
 Tonight's 16/20/23 PT intraday assessments resolve NBA/NHL rows for games already final.
+
+## First evening pass (16:20 PT, run 49184314985) and follow-up
+- The recovery tried 2026-12-13 first. NHL archived 1 official (OFF) game of 4, and the day stays incomplete for retry. NBA found 2 ESPN finals, but both were refused as `nba_box_unverified`.
+- Grade-intraday run 49185211613 (16:31 PT, freezeDates Dec 13 + Dec 12) resolved 17,501 of 26,993 rows. Today's NBA rows (1,039) stayed pending.
+- Cause of the NBA refusal: `finalHistory` only accepts a box score once its Eastern game date has passed. Follow-up: the same-evening pass may accept an official final (gameStatus 3, ESPN STATUS_FINAL) on its own date, but no sooner than 3 hours after tip. The default path is unchanged.

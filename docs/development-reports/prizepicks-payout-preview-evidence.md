@@ -92,17 +92,17 @@ The owner confirmed that only Vincent Trocheck changed from Goblin More 0.5 to G
 
 The higher threshold requires two shots instead of one. Power increased 50% and Flex 4/4 increased about 38.5%, with Flex 3/4 unchanged. The observed ratios describe this lineup swap. They do not provide a universal Goblin modifier or establish which quote has better expected value.
 
-## Barkov-only NHL Goblin upgrade
+## Barkov and Trocheck NHL Goblin upgrade test
 
 The $10 four-pick preview at displayed time 7:49 shows Barkov Goblin More 1.5 shots with Trocheck and Misa back at More 0.5. Nugent-Hopkins is obscured in this view. Under the test setup, his More 0.5 selection is assumed unchanged.
 
-| Outcome | Baseline | Trocheck-only upgrade | Barkov-only upgrade | Both upgrades, multiplication estimate |
-|---|---:|---:|---:|---:|
-| Power 4/4 | 1.6× | 2.4× | 2.4× | 3.6× |
-| Flex 4/4 | 1.3× | 1.8× | 1.8× | about 2.49× |
-| Flex 3/4 | 0.5× | 0.5× | 0.5× | 0.5× |
+| Outcome | Baseline | Trocheck-only upgrade | Barkov-only upgrade | Both upgrades, multiplication estimate | Both upgrades, observed |
+|---|---:|---:|---:|---:|---:|
+| Power 4/4 | 1.6× | 2.4× | 2.4× | 3.6× | 3.5× ($35) |
+| Flex 4/4 | 1.3× | 1.8× | 1.8× | about 2.49× | 2.5× ($25) |
+| Flex 3/4 | 0.5× | 0.5× | 0.5× | 0.5× | 0.75× ($7.50) |
 
-The estimate multiplies the displayed single-upgrade quotes and divides by the baseline for each outcome. It uses rounded display values. No quote for both upgrades has been observed yet.
+The estimate multiplies the displayed single-upgrade quotes and divides by the baseline for each outcome. It uses rounded display values. The paired 7:51 previews confirm Barkov and Trocheck at Goblin More 1.5, and Misa and Nugent-Hopkins at Goblin More 0.5, at $10. The observed Power and Flex 4/4 quotes were close to the estimates. Flex 3/4 increased despite appearing unchanged in each single-upgrade preview. Display precision and a single matched set cannot establish the underlying algorithm.
 
 ## Capture and validation
 

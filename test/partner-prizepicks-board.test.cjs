@@ -21,6 +21,33 @@ test("Never guess an absent or restricted side",()=>{
  assert.deepEqual(offeredSides("goblin",null),[]);
  assert.deepEqual(offeredSides("standard",null),[]);
 });
+test("Goblin/Demon Lower is offered only on boards observed after the cutover",()=>{
+ const before="2026-12-14T07:59:59.999Z",after="2026-12-14T08:00:00.000Z";
+ for(const t of ["goblin","demon","Goblin"]){
+  assert.deepEqual(offeredSides(t,"under_or_over",before),["Higher"]);
+  assert.deepEqual(offeredSides(t,"under",before),[]);
+  assert.deepEqual(offeredSides(t,"under_or_over",after),["Higher","Lower"]);
+  assert.deepEqual(offeredSides(t,"under",after),["Lower"]);
+  assert.deepEqual(offeredSides(t,"over",after),["Higher"]);
+  assert.deepEqual(offeredSides(t,null,after),[]);
+  assert.deepEqual(offeredSides(t,"under_or_over","not a time"),["Higher"]);
+ }
+ assert.deepEqual(offeredSides("standard","under",before),["Lower"]);
+ assert.deepEqual(offeredSides("standard","under_or_over",after),["Higher","Lower"]);
+ assert.deepEqual(offeredSides("flex","under_or_over",after),[]);
+});
+test("normalizeArchive emits Goblin Lower rows only for post-cutover boards",()=>{
+ const shift=x=>new Date(Date.parse(x)+36*86400000).toISOString();
+ const g=[...row];g[11]="goblin";
+ const old=normalizeArchive(manifest,[{...chunk,rows:[g]}],{sport:"NHL",now});
+ assert.deepEqual(old.rows.map(r=>r.side),["Higher"]);
+ const inf={...info,sourceObservedAt:shift(captured)};
+ const m={...manifest,captureStartedUTC:shift(start),captureFinishedUTC:shift(end),sports:[inf]};
+ const g2=[...g];g2[7]=shift(g[7]);g2[13]=shift(g[13]);g2[14]=shift(g[14]);
+ const fresh=normalizeArchive(m,[{...chunk,observedAtUTC:inf.sourceObservedAt,rows:[g2]}],{sport:"NHL",now:shift(now)});
+ assert.ok(inf.sourceObservedAt>="2026-12-14T08:00:00.000Z");
+ assert.deepEqual(fresh.rows.map(r=>[r.tier,r.side]),[["Goblin","Higher"],["Goblin","Lower"]]);
+});
 test("Complete live partner snapshot permits old unchanged lines only with actual board membership",()=>{
  const b=normalizeArchive(manifest,[chunk],{sport:"NHL",now});
  assert.equal(b.provider,"partner-api.prizepicks.com");

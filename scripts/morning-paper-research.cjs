@@ -97,11 +97,11 @@ function fromPartner(sport,rows,at,{allTiers=false}={}){
   const r=Object.fromEntries(COLUMNS.map((k,i)=>[k,tuple[i]]));
   const c=classify({sport,platform:"PrizePicks",market:operatorLabel(sport,r.market),period:r.period,participantCount:r.combo===true?2:1});
   if(c.status!=="mapped_scope"||c.segment!=="full_game"||!isSport(sport,mapping(c.market))||
-   (!allTiers?r.tier!=="standard":!["standard","goblin","demon"].includes(r.tier)||!offeredSides(r.tier,r.offeredWagerTypes).length||r.combo!==false||!Number.isFinite(r.line)||!Number.isInteger(r.line*2))||r.status!=="pre_game"||r.inGame===true||r.isLive===true||
+   (!allTiers?r.tier!=="standard":!["standard","goblin","demon"].includes(r.tier)||!offeredSides(r.tier,r.offeredWagerTypes,at).length||r.combo!==false||!Number.isFinite(r.line)||!Number.isInteger(r.line*2))||r.status!=="pre_game"||r.inGame===true||r.isLive===true||
    ![r.projectionId,r.providerPlayerId,r.providerGameId].every(x=>typeof x==="string"&&x)||!Number.isFinite(dt(r.eventStartsAt))||!Number.isFinite(dt(r.lineUpdatedAt))||dt(r.lineUpdatedAt)>dt(at))return {};
   return {offerId:r.projectionId,providerPlayerId:r.providerPlayerId,providerEventId:r.providerGameId,
    identity:{sport,player:r.player,team:r.team,opponent:r.opponent,position:r.position??undefined,startAt:iso(r.eventStartsAt),observedAt:at},
-   market:mapping(c.market),period:c.segment,line:r.line,tier:r.tier,sides:offeredSides(r.tier,r.offeredWagerTypes)};
+   market:mapping(c.market),period:c.segment,line:r.line,tier:r.tier,sides:offeredSides(r.tier,r.offeredWagerTypes,at)};
  });
 }
 function fromArchive(sport,rows,at){

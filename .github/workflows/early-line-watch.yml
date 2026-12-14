@@ -7,8 +7,9 @@ on:
   pull_request:
     paths: ['src/early-line-ledger.cjs','scripts/early-line-watch.cjs','scripts/early-line-score.cjs','test/early-line.test.cjs','.github/workflows/early-line-watch.yml']
   schedule:
-    - cron: '5,20,35 * * * *'
-    - cron: '50 * * * *'
+    # Offset from the esports new-prop watch (:07/:37) so the two PrizePicks partner pollers don't overlap.
+    - cron: '12,27,42 * * * *'
+    - cron: '57 * * * *'
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -48,7 +49,7 @@ jobs:
   score:
     # Runs when this poll found new offers, plus an hourly sweep for anything left pending.
     needs: watch
-    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (needs.watch.outputs.new_offers != '0' && needs.watch.outputs.new_offers != '' || github.event.schedule == '50 * * * *' || github.event_name == 'workflow_dispatch')
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (needs.watch.outputs.new_offers != '0' && needs.watch.outputs.new_offers != '' || github.event.schedule == '57 * * * *' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 150
     concurrency:

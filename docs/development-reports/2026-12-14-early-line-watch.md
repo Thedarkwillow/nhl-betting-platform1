@@ -6,7 +6,7 @@ Owner decision (2026-12-14 01:39 UTC): the free PrizePicks partner NBA board may
 watcher (recorded in AGENTS.md). Task ID: EARLY-LINE-WATCH (coordination/claude-models.json).
 
 ## What runs
-- `.github/workflows/early-line-watch.yml`, every 15 minutes (UTC :05/:20/:35/:50), skipped inside 05:50-07:40 and
+- `.github/workflows/early-line-watch.yml`, every 15 minutes (UTC :12/:27/:42/:57), skipped inside 05:50-07:40 and
   08:50-10:40 PT.
 - **watch** (`scripts/early-line-watch.cjs`, `src/early-line-ledger.cjs`): one free read each of the PrizePicks partner
   NHL, NFL and NBA boards and one native Underdog read per poll; one attempt each, no retries. Compares the pregame

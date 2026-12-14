@@ -50,18 +50,18 @@ test("watcher seeds, then records only new offers; failed sources are not remova
  const arc=memArchive();let board=[tuple("a")],calls=0,fail=false;
  const pullPartner=async l=>{calls++;if(fail||l.sport!=="NHL")throw Error("NHL partner endpoint HTTP 503 after 1 attempts");return {rows:board,receivedAt:iso(T)};};
  const pullUnderdog=async()=>{throw Error("native_source_unavailable");};
- let r=await W.run(arc,{now:()=>T,pullPartner,pullUnderdog});
+ let r=await W.run(arc,{pause:async()=>{},now:()=>T,pullPartner,pullUnderdog});
  a.equal(r.status,"seeded_baseline");a.equal(r.offers,1);a.equal(r.paidRequests,0);
  board=[tuple("a"),tuple("b",{player:"p2"})];
- r=await W.run(arc,{now:()=>T+900000,pullPartner,pullUnderdog});
+ r=await W.run(arc,{pause:async()=>{},now:()=>T+900000,pullPartner,pullUnderdog});
  a.equal(r.status,"recorded");a.equal(r.newOffers,1);a.equal(r.newFamilies,1);
- fail=true;r=await W.run(arc,{now:()=>T+1800000,pullPartner,pullUnderdog});
+ fail=true;r=await W.run(arc,{pause:async()=>{},now:()=>T+1800000,pullPartner,pullUnderdog});
  a.equal(r.status,"all_sources_unavailable");
  fail=false;board=[tuple("b",{player:"p2"})];
- r=await W.run(arc,{now:()=>T+2700000,pullPartner,pullUnderdog});
+ r=await W.run(arc,{pause:async()=>{},now:()=>T+2700000,pullPartner,pullUnderdog});
  a.deepEqual(r.summary["PrizePicks|NHL"],{new_offer:0,newFamily:0,line_change:0,removed:1,reposted:0});
  const before=calls;
- r=await W.run(arc,{now:()=>Date.parse("2026-12-15T14:00:00Z"),pullPartner,pullUnderdog});
+ r=await W.run(arc,{pause:async()=>{},now:()=>Date.parse("2026-12-15T14:00:00Z"),pullPartner,pullUnderdog});
  a.equal(r.status,"protected_window_skip");a.equal(calls,before);
  // NBA is polled from the partner feed (owner decision Dec 14 2026).
  a.ok(W.PARTNER.some(l=>l.sport==="NBA"&&l.leagueId===7));
@@ -71,9 +71,9 @@ test("next Pacific day carries yesterday's state, so yesterday's offers are not 
  const arc=memArchive(),pullUnderdog=async()=>{throw Error("x");};
  const T2=Date.parse("2026-12-15T20:00:00Z"),later=iso(T2+6*3600000);
  const rows=[tuple("a"),tuple("z",{player:"p9"}),tuple("old",{player:"p8"})].map((t,i)=>{const x=[...t];if(i<2)x[COLUMNS.indexOf("eventStartsAt")]=later;return x;});
- await W.run(arc,{now:()=>T,pullPartner:async l=>{if(l.sport!=="NHL")throw Error("x");return {rows:[rows[0],rows[2]],receivedAt:iso(T)};},pullUnderdog});
+ await W.run(arc,{pause:async()=>{},now:()=>T,pullPartner:async l=>{if(l.sport!=="NHL")throw Error("x");return {rows:[rows[0],rows[2]],receivedAt:iso(T)};},pullUnderdog});
  rows.pop();
- const r=await W.run(arc,{now:()=>T2,pullPartner:async l=>{if(l.sport!=="NHL")throw Error("x");return {rows,receivedAt:iso(T2)};},pullUnderdog});
+ const r=await W.run(arc,{pause:async()=>{},now:()=>T2,pullPartner:async l=>{if(l.sport!=="NHL")throw Error("x");return {rows,receivedAt:iso(T2)};},pullUnderdog});
  a.equal(r.newOffers,1);
  const base=JSON.parse(await arc.read(W.baseKey("2026-12-15")));a.equal(base.carriedFrom,"2026-12-14");a.equal(base.seeded,false);
 });
@@ -96,4 +96,9 @@ test("pending skips handled, started and future-clock events; toOffers keeps fir
  const r=S.toOffers(p,{fromPartner:(sport,rows)=>rows.map(()=>({offerId:"a",identity:{sport}})),underdogOffers:()=>[],
   exactOffers:(offers,sport,ids,at,platform)=>offers.map(o=>({offerId:o.offerId,platform,sport})),identities:()=>[],at:iso(T)});
  a.equal(r.offers.length,1);a.equal(r.offers[0].firstSeenAt,e.at);a.equal(r.offers[0].lineObservedAt,e.observedAt);a.equal(r.offers[0].newFamily,true);
+});
+
+test("partner league reads are spaced out, not retried",async()=>{
+ const waits=[],r=await W.pollBoards({now:()=>T,pause:async ms=>{waits.push(ms);},pullPartner:async(l,o)=>{a.equal(o.maxAttempts,1);throw Error("HTTP 429");},pullUnderdog:async()=>{throw Error("x");}});
+ a.deepEqual(waits,[15000,15000]);a.ok(r.scopes.filter(s=>s.scope.startsWith("PrizePicks")).every(s=>s.status==="rate_limited"));
 });

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_research_progress_counts_v1",
-  "generatedAt": "2026-12-14T02:09:10.997Z",
+  "generatedAt": "2026-12-14T02:12:06.182Z",
   "sourceReportAt": "2026-11-25T10:01:27.262Z",
   "periodHistory": {
     "accountedDays": 261,
@@ -147,7 +147,7 @@
   },
   "goblinFuture": {
     "kind": "public_goblin_independent_future_research_counts_v1",
-    "sourceReportAt": "2026-12-13T23:13:44.337Z",
+    "sourceReportAt": "2026-12-14T02:07:38.682Z",
     "nhl": {
       "sourceEligible": false,
       "examined": 0,
@@ -206,8 +206,8 @@
         "abstained": 2122,
         "decided": 2220,
         "pushes": 0,
-        "notStarted": 14,
-        "startedNoFinalWithinFourHours": 10,
+        "notStarted": 0,
+        "startedNoFinalWithinFourHours": 24,
         "fourHoursWithoutOfficialPlayerStat": 50,
         "conflictingOrInvalidFinal": 0,
         "officialGradingNeeded": 74,
@@ -378,7 +378,7 @@
     "kind": "public_expanded_ml_research_counts_v1",
     "sourceReportAt": "2026-11-24T16:52:59.817419+00:00",
     "marketEvidence": {
-      "sourceReportAt": "2026-12-13T19:07:55.028Z",
+      "sourceReportAt": "2026-12-14T02:08:02.318Z",
       "acceptedArchives": 44,
       "trackedSeries": 2877,
       "repeatedSeries": 422,
@@ -393,7 +393,7 @@
     "testedThresholds": 55,
     "thresholdsBeatingAllBaselines": 16,
     "prospective": {
-      "sourceReportAt": "2026-12-13T19:07:55.028Z",
+      "sourceReportAt": "2026-12-14T02:08:02.318Z",
       "registered": 991,
       "decided": 948,
       "correct": 496

@@ -7,6 +7,8 @@ on:
   schedule:
     - cron: '33 7-20 * * *'
   workflow_dispatch:
+    inputs:
+      preview: {description: 'Print the provisional graded record without posting', type: boolean, default: false}
 permissions:
   contents: read
 concurrency:
@@ -46,4 +48,5 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          RECORD_PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview && '1' || '' }}
         run: node scripts/goblin-watchlist-record.cjs

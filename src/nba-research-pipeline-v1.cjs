@@ -1,6 +1,6 @@
 "use strict";
 // Separate NBA research pipeline. No wagering, payout, or app settlement claims.
-const {offeredSides,COLUMNS}=require("./partner-prizepicks-board.cjs");
+const {offeredSides,sideTier,COLUMNS}=require("./partner-prizepicks-board.cjs");
 const {offer,MARKETS}=require("./nba-phase-zero-contract.cjs");
 const {assess:injury}=require("./nba-official-injury-preflight.cjs");
 const dt=Date.parse, finite=Number.isFinite, norm=s=>String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -92,7 +92,7 @@ function board(raw,h,sc,now){
   const ids=names.get(norm(r.player)+"|"+team)||[],gs=sc.games.filter(g=>g.status===1&&Math.abs(dt(g.startAt)-dt(r.eventStartsAt))<=300000&&[g.home,g.away].includes(team)&&[g.home,g.away].includes(opp)&&team!==opp);
   if(ids.length!==1||gs.length!==1)continue;
   for(const side of offeredSides(r.tier,r.offeredWagerTypes,raw.capturedAt)){
-   const o={platform:"PrizePicks",sourceOfferId:r.projectionId,player:r.player,playerId:ids[0],gameId:gs[0].gameId,gameStartAt:gs[0].startAt,team,opponent:opp,market:m,line:r.line,tier:r.tier[0].toUpperCase()+r.tier.slice(1),offeredSide:side,period:"full_game",sourceObservedAt:raw.capturedAt,originalBoardPageComplete:true,playerIdentityVerified:true,gameIdentityVerified:true,identityMethod:"exact full name plus current historical team and official schedule, conditional"};
+   const o={platform:"PrizePicks",sourceOfferId:r.projectionId,player:r.player,playerId:ids[0],gameId:gs[0].gameId,gameStartAt:gs[0].startAt,team,opponent:opp,market:m,line:r.line,tier:(t=>t[0].toUpperCase()+t.slice(1))(sideTier(r.tier,side)),offeredSide:side,period:"full_game",sourceObservedAt:raw.capturedAt,originalBoardPageComplete:true,playerIdentityVerified:true,gameIdentityVerified:true,identityMethod:"exact full name plus current historical team and official schedule, conditional"};
    if(offer(o,now).validForResearch)result.push(o);
   }
  }

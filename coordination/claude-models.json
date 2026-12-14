@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-14T01:55:00Z",
+  "updatedAt": "2026-12-14T03:05:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -184,10 +184,16 @@
         "test/partner-prizepicks-board.test.cjs",
         "src/nba-research-pipeline-v1.cjs",
         "scripts/morning-prop-evidence-audit.cjs",
-        "scripts/morning-paper-research.cjs (fromPartner offeredSides calls only; coordinated with 'Grade props sooner after games end')"
+        "scripts/morning-paper-research.cjs (fromPartner/exactOffers sideTiers, directional diagnostic tier)",
+        "src/paper-grade-performance.cjs",
+        "scripts/partner-side-access-audit.cjs"
       ],
-      "note": "offeredSides(tier,access,observedAt) returns Higher+Lower for Goblin/Demon under_or_over (Lower for under) only for boards observed on/after 2026-12-14T08:00:00Z (00:00 PT). Without a time, or before the cutover, the legacy Higher-only rule stays, so replays and frozen predictions are unchanged. Evidence: audit run 49192480061 (#1162); owner confirmation in thread. Qualification gates unchanged (Brier on pHigher); paper grading now scores Lower leans on Goblin/Demon instead of preferred_side_not_offered.",
-      "next": "verify the first post-cutover capture (Dec 14 06:00 PT) carries Goblin/Demon Lower rows and that grading scores them; then release this claim"
+      "note": "offeredSides(tier,access,observedAt) returns Higher+Lower for Goblin/Demon under_or_over (Lower for under) only for boards observed on/after 2026-12-14T08:00:00Z (00:00 PT). Without a time, or before the cutover, the legacy Higher-only rule stays, so replays and frozen predictions are unchanged. Evidence: audit run 49192480061 (#1162); owner confirmation in thread. Qualification gates unchanged (Brier on pHigher); paper grading now scores Lower leans on Goblin/Demon instead of preferred_side_not_offered. #1170: tier is per side. Audit (run 49199858753) shows each two-sided alternate is one partner row whose tier is the Higher side's (Goblin under_or_over lines below Standard 2,843/2,868; Demon above 3,056/3,067), so Lower flips Goblin<->Demon: normalizeArchive labels Lower rows with the flipped tier (boardTier keeps the line's), morning research carries sideTiers, paper grading tier splits follow the scored side. Qualification (pHigher Brier) keeps the line's tier = Higher side.",
+      "next": "verify the first post-cutover capture (Dec 14 06:00 PT) carries Goblin/Demon Lower rows and that grading scores them; then release this claim",
+      "prs": [
+        1163,
+        1170
+      ]
     },
     {
       "task": "EARLY-LINE-WATCH (new props on drop)",

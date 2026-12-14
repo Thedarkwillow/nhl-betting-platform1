@@ -9,6 +9,9 @@ const sideOf=(p,sides)=>{
  const s=p.higher>p.lower?"higher":"lower";
  return Array.isArray(sides)&&sides.includes(s==="higher"?"Higher":"Lower")?s:null;
 };
+// Tier of the scored side: a two-sided alternate (sideTiers) pays a different tier per side, e.g. Lower on a
+// Goblin line is a Demon pick. Rows without sideTiers, or without a scored side, keep the offer's tier.
+const tierOf=r=>{const s=r.sideTiers?sideOf(r.probability,r.sides):null;return (s&&r.sideTiers[s==="higher"?"Higher":"Lower"])||r.tier;};
 // Why a decided forecast has no scored direction. These rows are graded (their probabilities are scored); they are never voids.
 function noDirectionReason(p,sides){
  if(!p||!["higher","lower"].every(k=>finite(p[k])&&p[k]>=0&&p[k]<=1))return "no_probability";
@@ -93,8 +96,8 @@ function summarize(grades,{generatedAt,sources=null}={}){
   kept.set(k,resolved(first)||!resolved(second)?first:{...first,outcome:second.outcome,actual:second.actual,officialFinalAt:second.officialFinalAt});
  }
  for(const k of conflicts)kept.delete(k);
- const dims={overall:()=>"all",overallExcludingDemons:r=>r.tier==="demon"?null:"all",bySport:r=>r.sport,byPlatform:r=>r.platform,byMarket:r=>r.sport+"|"+r.market,byTier:r=>r.tier??"unclassified",
-  byModel:r=>r.model??"unknown",byDirection:r=>r.sport+"|"+(sideOf(r.probability,r.sides)??"none"),byMarketDirection:r=>r.sport+"|"+r.market+"|"+(sideOf(r.probability,r.sides)??"none"),byConfidence:r=>r.sport+"|"+confidenceBin(r),bySportPlatformTier:r=>[r.sport,r.platform,r.tier??"unclassified"].join("|")};
+ const dims={overall:()=>"all",overallExcludingDemons:r=>tierOf(r)==="demon"?null:"all",bySport:r=>r.sport,byPlatform:r=>r.platform,byMarket:r=>r.sport+"|"+r.market,byTier:r=>tierOf(r)??"unclassified",
+  byModel:r=>r.model??"unknown",byDirection:r=>r.sport+"|"+(sideOf(r.probability,r.sides)??"none"),byMarketDirection:r=>r.sport+"|"+r.market+"|"+(sideOf(r.probability,r.sides)??"none"),byConfidence:r=>r.sport+"|"+confidenceBin(r),bySportPlatformTier:r=>[r.sport,r.platform,tierOf(r)??"unclassified"].join("|")};
  const cells={};
  for(const d of Object.keys(dims))cells[d]=new Map();
  for(const r of kept.values())for(const [d,f] of Object.entries(dims)){
@@ -112,7 +115,7 @@ function summarize(grades,{generatedAt,sources=null}={}){
   if(!old||(old.outcome==="pending"&&r.outcome!=="pending"&&Date.parse(r.asOf)===Date.parse(old.asOf))||Date.parse(r.asOf)<Date.parse(old.asOf))m.set(k,r);
   cohortRows.set(c,m);
  }
- const cohortDims={overall:()=>"all",overallExcludingDemons:r=>r.tier==="demon"?null:"all",standardOnly:r=>(r.tier??"standard")==="standard"?"all":null,
+ const cohortDims={overall:()=>"all",overallExcludingDemons:r=>tierOf(r)==="demon"?null:"all",standardOnly:r=>(r.tier??"standard")==="standard"?"all":null,
   bySport:dims.bySport,byPlatform:dims.byPlatform,byTier:dims.byTier,byMarket:dims.byMarket,byDirection:dims.byDirection,byModel:dims.byModel,byConfidence:dims.byConfidence};
  result.byCohort=Object.fromEntries([...cohortRows].sort(([a],[b])=>a<b?-1:1).map(([c,m])=>{
   const out={};
@@ -140,4 +143,4 @@ function validateSecondary(x,at){
   !Number.isFinite(t)||t>at||!x.overall||!x.deduplication||/offerId|playerId|providerPlayer|nativePlayer/.test(JSON.stringify(x)))throw Error("secondary threshold performance contract");
  return {t};
 }
-module.exports={cohortOf,SECONDARY_KIND,validateSecondary,KIND,summarize,validatePublic,dedupeKey,sideOf};
+module.exports={cohortOf,SECONDARY_KIND,validateSecondary,KIND,summarize,validatePublic,dedupeKey,sideOf,tierOf};

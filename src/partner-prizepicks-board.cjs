@@ -32,6 +32,15 @@ function offeredSides(tier,access,observedAt) {
  if(access==="under")return both?["Lower"]:[];
  return [];
 }
+// PrizePicks attaches the tier to the side, not the line: a two-sided alternate is one partner row whose
+// tier is the Higher side's tier (Goblin lines sit below the Standard line, Demon lines above: archived
+// Dec 5-13 captures, 2,843 of 2,868 Goblin and 3,056 of 3,067 Demon under_or_over rows with a Standard
+// line). Its Lower side is the opposite alternate, e.g. SOG 2.5 More = Goblin, Less = Demon.
+function sideTier(tier,side) {
+ const t=String(tier||"").toLowerCase();
+ if(side!=="Lower"||!["goblin","demon"].includes(t))return t;
+ return t==="goblin"?"demon":"goblin";
+}
 function verifiedSlot(manifest){
  // Manual archives and genuine 06/09 Pacific archives have different proof.
  // Never label an out-of-hour, stale or below-inventory manual observation as
@@ -121,11 +130,13 @@ function normalizeArchive(manifest,parts,{sport,now=new Date().toISOString()}={}
   const sides=offeredSides(r.tier,r.offeredWagerTypes,info.sourceObservedAt);
   if(!sides.length){skip("unverified_offered_side");continue;}
   for(const side of sides){
+   const own=sideTier(r.tier,side),flipped=own!==String(r.tier).toLowerCase();
    (partial?periodResearchRows:rows).push({
     projectionId:r.projectionId,providerPlayerId:r.providerPlayerId,
     providerGameId:r.providerGameId,player:r.player,team:r.team,
     matchup:r.opponent,market:r.market,line:r.line,
-    period:partial?period:"Full game",tier:r.tier[0].toUpperCase()+r.tier.slice(1),
+    period:partial?period:"Full game",tier:own[0].toUpperCase()+own.slice(1),
+    ...(flipped?{boardTier:r.tier[0].toUpperCase()+r.tier.slice(1)}:{}),
     side,isLive:false,capturedAt:info.sourceObservedAt,
     observedAt:r.lineUpdatedAt,eventStartsAt:r.eventStartsAt,
     source:"prizepicks_partner_direct",provider:SOURCE,
@@ -151,4 +162,4 @@ function normalizeArchive(manifest,parts,{sport,now=new Date().toISOString()}={}
   caveat:"Partner endpoint original-time source; actual 6/9 Pacific archive only when manifest provenance verified. Not an authenticated region-specific app offer, payout quote, or frozen model selection."
  };
 }
-module.exports={COLUMNS,SOURCE,ALTERNATE_LOWER_FROM,offeredSides,verifiedSlot,normalizeArchive};
+module.exports={COLUMNS,SOURCE,ALTERNATE_LOWER_FROM,offeredSides,sideTier,verifiedSlot,normalizeArchive};

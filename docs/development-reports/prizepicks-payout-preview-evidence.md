@@ -158,6 +158,18 @@ The 8:03 device-time $10 previews show Barkov and Nugent-Hopkins as Goblin More 
 
 The earlier Misa Standard setup quoted 5.75×, 4×, and 0.75×, respectively. The new preview has Barkov More 0.5 instead of More 1.5 and shows Trocheck More 1.5 as Standard instead of Goblin. The comparison changes more than one offer attribute and cannot isolate the effect of adding a second Standard.
 
+## Matched one-Standard versus two-Standard NHL quotes
+
+The 8:06 device-time previews show the same $10 four-game lineup as the 8:03 two-Standard preview, with only Misa changed. The fixed legs were Trocheck Standard More 1.5 shots on goal, Barkov Goblin More 0.5 shots on goal, and Nugent-Hopkins Goblin More 0.5 shots on goal.
+
+| Outcome | Misa Goblin More 0.5 (one Standard) | Misa Standard More 1.5 (two Standards) | Gross change on $10 |
+|---|---:|---:|---:|
+| Power 4/4 | 2.6× ($26) | 4× ($40) | +$14 |
+| Flex 4/4 | 1.9× ($19) | 3× ($30) | +$11 |
+| Flex 3/4 | 0.5× ($5) | 0.5× ($5) | $0 |
+
+The swap changes Misa's threshold and tier together. On the displayed Power schedules, the Standard version has higher expected return only if the conditional chance of two or more Misa shots exceeds 65% of the chance of one or more, given the other three hits and ignoring other settlement outcomes.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

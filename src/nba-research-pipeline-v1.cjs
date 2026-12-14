@@ -91,7 +91,7 @@ function board(raw,h,sc,now){
   if(!m||r.period!=="Full"||r.status!=="pre_game"||r.inGame||r.isLive||r.combo||r.eventType==="combo"||!finite(dt(r.lineUpdatedAt))||dt(r.lineUpdatedAt)>dt(raw.capturedAt)+1000)continue;
   const ids=names.get(norm(r.player)+"|"+team)||[],gs=sc.games.filter(g=>g.status===1&&Math.abs(dt(g.startAt)-dt(r.eventStartsAt))<=300000&&[g.home,g.away].includes(team)&&[g.home,g.away].includes(opp)&&team!==opp);
   if(ids.length!==1||gs.length!==1)continue;
-  for(const side of offeredSides(r.tier,r.offeredWagerTypes)){
+  for(const side of offeredSides(r.tier,r.offeredWagerTypes,raw.capturedAt)){
    const o={platform:"PrizePicks",sourceOfferId:r.projectionId,player:r.player,playerId:ids[0],gameId:gs[0].gameId,gameStartAt:gs[0].startAt,team,opponent:opp,market:m,line:r.line,tier:r.tier[0].toUpperCase()+r.tier.slice(1),offeredSide:side,period:"full_game",sourceObservedAt:raw.capturedAt,originalBoardPageComplete:true,playerIdentityVerified:true,gameIdentityVerified:true,identityMethod:"exact full name plus current historical team and official schedule, conditional"};
    if(offer(o,now).validForResearch)result.push(o);
   }

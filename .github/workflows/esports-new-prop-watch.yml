@@ -1,0 +1,106 @@
+name: Esports new prop watch
+on:
+  pull_request:
+    paths: ['.github/workflows/esports-new-prop-watch.yml','scripts/esports-new-prop-watch.cjs','test/esports-new-prop-watch.test.cjs']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'watch (default) or summary (line movement counts)'
+        required: false
+        default: watch
+  schedule:
+    # Every 30 minutes at :07 and :37 UTC (the 3-hour full collector runs at :17). The script skips
+    # 05:50-07:40 and 08:50-10:40 Pacific. One request per league, one attempt, stops on 429/403.
+    # Freezes run only for titles with newly listed props (line moves are recorded, and the 3-hour run freezes them).
+    - cron: '7,37 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: esports-new-prop-watch
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/esports-new-prop-watch.test.cjs test/collect-partner-esports.test.cjs
+  watch:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Line movement summary (counts only)
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'summary'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/esports-new-prop-watch.cjs summary
+      - name: Poll partner esports boards; capture only when a board changed (counts only)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          node scripts/esports-new-prop-watch.cjs > "$RUNNER_TEMP/watch.json"
+          node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const r of d.results||[])delete r.key;console.log(JSON.stringify(d))' "$RUNNER_TEMP/watch.json"
+      - name: Bind Dota 2 offers to OpenDota professional identities and map statistics, counts only
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          key=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const r=(d.results||[]).find(x=>x.title==="DOTA2"&&x.key&&(x.firstSeen>0||x.baseline));process.stdout.write(r?r.key:"")' "$RUNNER_TEMP/watch.json")
+          if [ -z "$key" ]; then echo "No Dota 2 capture in this run"; exit 0; fi
+          node scripts/esports-dota-bindings.cjs "$key"
+      - name: Bind COD offers to BreakingPoint players and freeze pregame forecasts, counts only
+        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          key=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const r=(d.results||[]).find(x=>x.title==="COD"&&x.key&&(x.firstSeen>0||x.baseline));process.stdout.write(r?r.key:"")' "$RUNNER_TEMP/watch.json")
+          if [ -z "$key" ]; then echo "No COD capture in this run"; exit 0; fi
+          node scripts/esports-cod-offers.cjs freeze "$key"
+      - name: Bind Valorant offers to VLR.gg players and freeze pregame forecasts, counts only
+        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          key=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const r=(d.results||[]).find(x=>x.title==="VALORANT"&&x.key&&(x.firstSeen>0||x.baseline));process.stdout.write(r?r.key:"")' "$RUNNER_TEMP/watch.json")
+          if [ -z "$key" ]; then echo "No Valorant capture in this run"; exit 0; fi
+          node scripts/esports-valorant-offers.cjs freeze "$key"
+      - name: Bind CS2 offers to Kaggle CS2 players and freeze pregame forecasts, counts only
+        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          key=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const r=(d.results||[]).find(x=>x.title==="CS2"&&x.key&&(x.firstSeen>0||x.baseline));process.stdout.write(r?r.key:"")' "$RUNNER_TEMP/watch.json")
+          if [ -z "$key" ]; then echo "No CS2 capture in this run"; exit 0; fi
+          node scripts/esports-cs2-offers.cjs freeze "$key"

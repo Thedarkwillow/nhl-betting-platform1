@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-13T22:55:00Z",
+  "updatedAt": "2026-12-14T02:30:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -145,6 +145,29 @@
       "prs": [
         1142
       ]
+    },
+    {
+      "task": "ESPORTS-EDGE-CHALLENGER",
+      "status": "active",
+      "owner": "manual project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyAwcE4NbM4vYegMqroPxf7X (Willow 2026-12-14: apply edge features to all esports titles)",
+      "paths": [
+        "src/esports-edge-challenger.cjs",
+        "scripts/evaluate-esports-edge-challenger.cjs",
+        "test/esports-edge-challenger.test.cjs",
+        ".github/workflows/esports-edge-challenger-evaluation.yml"
+      ],
+      "next": "Research-only challenger (win probability, map pool, role, pace, roster/patch, event tier) over the current esports models for COD/CS2/Valorant/Dota 2/LoL; rolling-origin ablation plus graded offer replay. Frozen forecasts and esports-kill-model.cjs untouched. Promotion stays an owner decision."
+    },
+    {
+      "task": "ESPORTS-NEW-PROP-WATCH",
+      "status": "active",
+      "owner": "manual project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyAwcE4NbM4vYegMqroPxf7X (Willow 2026-12-14: forecast new props as soon as they drop)",
+      "paths": [
+        "scripts/esports-new-prop-watch.cjs",
+        "test/esports-new-prop-watch.test.cjs",
+        ".github/workflows/esports-new-prop-watch.yml"
+      ],
+      "next": "30-minute partner board poll (:07/:37 UTC, outside protected windows) that captures only changed boards, records first-seen lines and line movement under morning/esports-partner-offers-v1/watch/, and runs the existing freeze steps for titles with newly listed props. GitHub cron may fire late; a Cloudflare cron dispatch would be an Infrastructure handoff."
     }
   ],
   "handoffs": [

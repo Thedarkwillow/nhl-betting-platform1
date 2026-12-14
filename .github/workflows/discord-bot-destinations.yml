@@ -2,7 +2,7 @@ name: Elite Strikers Discord production alerts
 # Owner-authorized production; only the verified route secret; explicit variable 0 stops delivery.
 on:
   pull_request:
-    paths: ['scripts/discord-bot-destinations.cjs','scripts/goblin-watchlist-replay.cjs','scripts/goblin-watchlist-record.cjs','scripts/elite-strikers-discord-outbound.cjs','scripts/project-discord-suggestions.cjs','test/discord-bot-destinations.test.cjs','test/elite-strikers-discord-outbound.test.cjs','.github/workflows/discord-bot-destinations.yml']
+    paths: ['scripts/discord-bot-destinations.cjs','scripts/goblin-watchlist-replay.cjs','scripts/partner-side-access-audit.cjs','scripts/goblin-watchlist-record.cjs','scripts/elite-strikers-discord-outbound.cjs','scripts/project-discord-suggestions.cjs','test/discord-bot-destinations.test.cjs','test/elite-strikers-discord-outbound.test.cjs','.github/workflows/discord-bot-destinations.yml']
   push:
     branches: [main]
     paths: ['scripts/discord-bot-destinations.cjs','.github/workflows/discord-bot-destinations.yml']
@@ -54,6 +54,14 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: node scripts/goblin-watchlist-replay.cjs
+      - name: Partner side-access audit (read-only, counts only)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.window.outputs.skip != '1'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/partner-side-access-audit.cjs
       - name: Bot destinations
         if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_run') && steps.window.outputs.skip != '1'
         env:

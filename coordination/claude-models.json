@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-14T01:44:48Z",
+  "updatedAt": "2026-12-14T01:55:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -174,6 +174,20 @@
       ],
       "note": "Owner wants props graded soon after games end. Cause: the NBA/NHL finals recovery only fetched the previous Pacific day, so every intraday grade found no finals (Dec 12 23:35 PT pass: 15,415 rows, 0 resolved, all noFinalForEvent). Fix: passes at 12 PT and later also archive today's verified finals (NHL only gameState OFF; NBA ESPN STATUS_FINAL plus nba.com final box), and grade-intraday also covers yesterday's freezes so the 02 PT finals pass grades late games at once. Existing workflow_run and finals-ingestion-watchdog chains already trigger grade-intraday after each finals pass; no new crons. Test edit in the HISTORY-VALIDATION-SCORING-RUNTIME test file is additive only. Acceptance: tonight's 16/20/23 PT intraday assessments resolve NBA/NHL rows.",
       "since": "2026-12-13T21:37:48.000Z"
+    },
+    {
+      "task": "GOBLIN-DEMON-LOWER-SIDE",
+      "status": "active",
+      "owner": "claude-models (Prop Nexus project thread 'Score Lower side on Goblin and Demon props', at owner request 2026-12-14)",
+      "paths": [
+        "src/partner-prizepicks-board.cjs",
+        "test/partner-prizepicks-board.test.cjs",
+        "src/nba-research-pipeline-v1.cjs",
+        "scripts/morning-prop-evidence-audit.cjs",
+        "scripts/morning-paper-research.cjs (fromPartner offeredSides calls only; coordinated with 'Grade props sooner after games end')"
+      ],
+      "note": "offeredSides(tier,access,observedAt) returns Higher+Lower for Goblin/Demon under_or_over (Lower for under) only for boards observed on/after 2026-12-14T08:00:00Z (00:00 PT). Without a time, or before the cutover, the legacy Higher-only rule stays, so replays and frozen predictions are unchanged. Evidence: audit run 49192480061 (#1162); owner confirmation in thread. Qualification gates unchanged (Brier on pHigher); paper grading now scores Lower leans on Goblin/Demon instead of preferred_side_not_offered.",
+      "next": "verify the first post-cutover capture (Dec 14 06:00 PT) carries Goblin/Demon Lower rows and that grading scores them; then release this claim"
     },
     {
       "task": "EARLY-LINE-WATCH (new props on drop)",

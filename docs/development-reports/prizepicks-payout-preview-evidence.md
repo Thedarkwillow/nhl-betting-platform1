@@ -67,6 +67,19 @@ Three views of one $10 five-pick lineup from the Dec. 14 NHL slate. All five wer
 
 For reference, the published base five-pick schedule is 20× Power and 10× / 2× / 0.4× Flex. This is one all-Goblin quote across five distinct games. It establishes neither a general all-Goblin payout nor each leg's individual adjustment. The Power 5/5 payout alone implies a 55.6% break-even all-hit probability if other outcomes return zero.
 
+## Matched four- and five-pick NHL Goblin previews
+
+Two views of the $10 four-pick lineup preserve Misa, Barkov, Nugent-Hopkins and Trocheck from the five-game preview. All four remain Goblin More 0.5 shots on goal in separate games. Josh Doan (BUF–OTT) was the only removed leg. The device displays 7:39 and 7:42 for the five- and four-pick observations, respectively.
+
+| Quoted outcome | Four picks without Doan | Five picks with Doan |
+|---|---:|---:|
+| Power, all correct | 1.6× ($16) | 1.8× ($18) |
+| Flex, all correct | 1.3× ($13) | 1.4× ($14) |
+| Flex, one miss | 0.5× ($5) | 0.5× ($5) |
+| Flex, two misses | Not shown | 0.25× ($2.50) |
+
+Adding Doan increased the observed perfect-slip Power return by $2 and Flex return by $1, with one more result required for each. The observed Power quote ratio was 1.8 / 1.6 = 1.125. The swap changes both the pick count and the selected legs. This ratio applies to the compared quotes and does not establish a standalone Doan modifier. The Power full-hit break-even probabilities are 62.5% for four picks and 55.6% for five if other outcomes return zero.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

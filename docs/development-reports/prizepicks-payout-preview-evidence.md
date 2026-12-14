@@ -27,13 +27,13 @@ Two four-game configurations, each shown in Power and Flex views at a $10 entry 
 | Mixed lineup with Rudolph Goblin More 170.5 | 2.3× ($23) | 1.8× ($18) | 0.5× ($5) |
 | In-app standard four-pick payout chart | 10× | 6× | 1.5× |
 
-The chart is a general reference. The mixed slip has three Goblins and one Standard, so its comparison with the chart cannot isolate a sport-mix adjustment. The 170.5 swap retained 92% of the mixed Standard Power multiplier and reduced gross returns by $2 at Power 4/4 and $1 at Flex 4/4. Flex 3/4 was unchanged. The earlier same-game swap used 171.5 and retained about 82.9%. The different alternate threshold and companion legs prevent isolating the effect of same-game overlap or mixing sports. An exact mixed-lineup quote for More 171.5 remains unobserved.
+The chart is a general reference. The mixed slip has three Goblins and one Standard, so its comparison with the chart cannot isolate a sport-mix adjustment. The 170.5 swap retained 92% of the mixed Standard Power multiplier and reduced gross returns by $2 at Power 4/4 and $1 at Flex 4/4. Flex 3/4 was unchanged. The earlier same-game swap used 171.5 and retained about 82.9%. The different alternate threshold and companion legs prevent isolating the effect of same-game overlap or mixing sports. The owner reported that More 171.5 was no longer visible on their board, so the exact mixed-lineup repeat is unavailable. The 170.5 quote remains a separate observation.
 
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.
 - Save the exact lineup, entry type, fee, any displayed promotion or guarantee, and each quoted payout outcome. Record a standalone leg multiplier only when the operator displays it explicitly.
-- Repeat Standard More 182.5 and Goblin More 171.5 with an identical set of three legs from other games. Compare each payout outcome and the Power ratio against 7.25 / 8.75 ≈ 0.829 from this sample. If the original board has closed, use a fresh, matched pair and record it as separate evidence.
+- For a future comparison, capture a currently available exact Standard/Goblin pair in both same-game and cross-game lineups. Hold the three companion legs fixed within each pair, match companion tiers and sports across the two setups where possible, and compare each quoted outcome. Record the new test separately from the Rudolph evidence.
 - Use previews only. This sample provides payout observations. It supplies no settlement evidence, probability estimates, model qualification or live expected value.
 
 Related roadmap items: RP-LIVE-PAYOUT-01, P05-03 and EDGE-09. [Master roadmap](../MASTER_BETTING_PLATFORM_ROADMAP.md)

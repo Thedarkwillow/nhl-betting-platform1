@@ -170,6 +170,18 @@ The 8:06 device-time previews show the same $10 four-game lineup as the 8:03 two
 
 The swap changes Misa's threshold and tier together. On the displayed Power schedules, the Standard version has higher expected return only if the conditional chance of two or more Misa shots exceeds 65% of the chance of one or more, given the other three hits and ignoring other settlement outcomes.
 
+## Matched three- and four-pick NHL previews
+
+The 8:10 device-time three-pick preview retains Barkov, Nugent-Hopkins, and Misa at Goblin More 0.5 shots on goal. The matched four-pick preview adds Trocheck Standard More 1.5 shots on goal. Compare the displayed schedules at a common $10 entry fee.
+
+| Outcome | Three picks | Four picks |
+|---|---:|---:|
+| Power, all correct | 1.4× ($14) | 2.6× ($26) |
+| Flex, all correct | 1.2× ($12) | 1.9× ($19) |
+| Flex, one miss | 0.5× ($5) | 0.5× ($5) |
+
+For Power, adding Trocheck improves expected gross return if his conditional hit probability given all three companion hits exceeds 1.4 / 2.6 ≈ 53.85%, considering only the displayed all-hit payout and zero for other outcomes. This is a relative threshold, not an estimate of Trocheck's probability or absolute profitability. For Flex, the equal one-miss payouts refer to different underlying results: if exactly two of the shared three hit, the three-pick slip returns $5 while the four-pick slip needs Trocheck to hit to return $5. No actual settlement is recorded.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

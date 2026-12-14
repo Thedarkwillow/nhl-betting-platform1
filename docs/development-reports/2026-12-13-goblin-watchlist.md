@@ -24,3 +24,4 @@ Owner found the full-board batches too cluttered. The watchlist now ranks by the
 - 9 AM capture selection: 1,327 verified Goblins → 660 alternate thresholds collapsed → 90 picks in 18 game messages.
 - NBA: owner chose a PrizePicks partner NBA pull per 6/9 AM slot (decision card 16:33Z); Infrastructure merged #1133 at 18:50Z; first live NBA capture 2026-12-14 06:00 PT. Pending verification that NBA Goblins reach the watchlist.
 - Daily record (goblin-watchlist-record.yml): pending first graded post for 2026-12-13.
+- Standard watchlist (owner request 2026-12-13 PM): Standard tier added with its own channel variable, caps, ids and daily record. Preview on the 17:20Z report: 990 verified Standard offers → 18 game messages, 90 picks, longest 1,893 characters. Inactive until ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID is set.

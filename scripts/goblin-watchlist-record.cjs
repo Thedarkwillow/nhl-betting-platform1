@@ -50,7 +50,8 @@ function gradePicks(picks,identities,finals,now){
  });
 }
 const label=x=>String(x).replace(/[_*~|\\]/g," ").replace(/^sog$/,"shots on goal");
-function recordItems(date,graded){
+function recordItems(date,graded,tier="goblin"){
+ const TIER=tier==="goblin"?"Goblin":"Standard";
  if(!graded.length)return [];
  const c=o=>graded.filter(g=>g.outcome===o).length,hits=c("hit"),misses=c("miss"),pushes=c("push"),pending=c("pending");
  const rate=(h,m)=>h+m?(100*h/(h+m)).toFixed(1)+"%":"n/a";
@@ -58,7 +59,7 @@ function recordItems(date,graded){
  const games=new Map();for(const g of graded){const k=key([g.sport,g.gameStartAt,[g.team,g.opponent].sort()]);if(!games.has(k))games.set(k,[]);games.get(k).push(g);}
  const tops=[...games.values()].map(x=>[...x].sort((a,b)=>(b.score??0)-(a.score??0))[0]),th=tops.filter(g=>g.outcome==="hit").length,tm=tops.filter(g=>g.outcome==="miss").length;
  const pretty=new Intl.DateTimeFormat("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric"}).format(new Date(date+"T12:00:00Z"));
- const summary="📊 **Goblin Watchlist record — "+pretty+"** · research only\n"+
+ const summary="📊 **"+TIER+" Watchlist record — "+pretty+"** · research only\n"+
   "Posted picks: "+graded.length+" · ✅ "+hits+" hits · ❌ "+misses+" misses · ➖ "+pushes+" pushes"+(pending?" · ⏳ "+pending+" pending":"")+"\n"+
   "Hit rate (pushes excluded): "+rate(hits,misses)+"\n"+sports.join(" · ")+"\n"+
   "Top-ranked pick per game: "+th+"/"+(th+tm)+" ("+rate(th,tm)+")\n"+
@@ -72,8 +73,8 @@ function recordItems(date,graded){
  const chunks=[];let cur="";
  for(const l of lines){if(cur&&(cur+"\n"+l).length>1800){chunks.push(cur);cur="";}cur=cur?cur+"\n"+l:l;}
  if(cur)chunks.push(cur);
- const parts=[summary,...chunks.map((t,i)=>"**Goblin Watchlist record — "+pretty+" (details "+(i+1)+"/"+chunks.length+")**\n"+t)];
- return parts.map((content,i)=>({id:hash(key(["es_goblin_watchlist_record_v1",date,i])),dest:"goblinWatchlist",platform:"PrizePicks",deliveryType:"watchlistRecord",content}));
+ const parts=[summary,...chunks.map((t,i)=>"**"+TIER+" Watchlist record — "+pretty+" (details "+(i+1)+"/"+chunks.length+")**\n"+t)];
+ return parts.map((content,i)=>({id:hash(key(tier==="goblin"?["es_goblin_watchlist_record_v1",date,i]:["es_standard_watchlist_record_v1",date,i])),dest:tier+"Watchlist",platform:"PrizePicks",deliveryType:"watchlistRecord",content}));
 }
 // Post when every pick is graded, or from noon Pacific on the following day with pending picks shown.
 function ready(date,graded,now){
@@ -94,14 +95,19 @@ async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOff
  return out;
 }
 async function build(a,date,now,deps){
- const picks=await readPosts(a,date);
- if(!picks.length)return {date,picks:0,items:[],ready:false};
- const identities=await resolveIdentities(a,picks,deps,date,now);
- const finals=[...new Set(picks.map(p=>p.sport))].flatMap(sport=>deps.history(deps.root,new Date(now).toISOString(),{sport}));
- const graded=gradePicks(picks,identities,finals,now);
- const counts={};for(const g of graded)counts[g.outcome]=(counts[g.outcome]??0)+1;
- const reasons={};for(const g of graded)if(g.reason)reasons[g.reason]=(reasons[g.reason]??0)+1;
- return {date,picks:picks.length,counts,pendingReasons:reasons,ready:ready(date,graded,now),items:recordItems(date,graded)};
+ const all=await readPosts(a,date);
+ if(!all.length)return [];
+ const identities=await resolveIdentities(a,all,deps,date,now);
+ const finals=[...new Set(all.map(p=>p.sport))].flatMap(sport=>deps.history(deps.root,new Date(now).toISOString(),{sport}));
+ const out=[];
+ for(const tier of ["goblin","standard"]){
+  const picks=all.filter(p=>(p.tier??"goblin")===tier);if(!picks.length)continue;
+  const graded=gradePicks(picks,identities,finals,now);
+  const counts={};for(const g of graded)counts[g.outcome]=(counts[g.outcome]??0)+1;
+  const reasons={};for(const g of graded)if(g.reason)reasons[g.reason]=(reasons[g.reason]??0)+1;
+  out.push({tier,date,picks:picks.length,counts,pendingReasons:reasons,ready:ready(date,graded,now),items:recordItems(date,graded,tier)});
+ }
+ return out;
 }
 module.exports={recordPosts,readPosts,gradePicks,recordItems,ready,build,PREFIX};
 if(require.main===module)(async()=>{
@@ -109,20 +115,22 @@ if(require.main===module)(async()=>{
  const now=Date.now();
  if(protectedWindow(now)){console.log(JSON.stringify({status:"protected_window_skip"}));return;}
  const cfg=D.config(process.env);
- if(cfg.status!=="enabled"||!cfg.watchlist){console.log(JSON.stringify({status:"watchlist_not_enabled"}));return;}
+ if(cfg.status!=="enabled"||!cfg.watchlist&&!cfg.standardWatchlist){console.log(JSON.stringify({status:"watchlist_not_enabled"}));return;}
  const {archiveFrom}=require("./morning-board-identity-join.cjs"),a=archiveFrom(process.env);
  const deps={discover:require("./multisport-board-model-intake.cjs").discover,convert:require("./morning-paper-research.cjs").fromPartner,exactOffers:require("./morning-paper-research.cjs").exactOffers,
   history:require("./morning-paper-research.cjs").history,asOfIdentity:require("./current-independent-identity.cjs").asOfIdentity,root:require("node:path").resolve(__dirname,"..")};
  const v=await D.verify(process.env,cfg);
- if(v.destinations?.goblinWatchlist!=="verified"){console.log(JSON.stringify({status:"watchlist_unverified"}));process.exitCode=1;return;}
+ if(![v.destinations?.goblinWatchlist,v.destinations?.standardWatchlist].includes("verified")){console.log(JSON.stringify({status:"watchlist_unverified"}));process.exitCode=1;return;}
  for(const date of [day(now-86400000),day(now)]){
-  const r=await build(a,date,now,deps);
-  const summary={date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,ready:r.ready};
+  for(const r of await build(a,date,now,deps)){
+  const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,ready:r.ready};
   // Preview: print the provisional pick-by-pick record (owner-authorized derived names) without posting anything.
   if(process.env.RECORD_PREVIEW==="1"){console.log(JSON.stringify({status:"record_preview",...summary}));for(const it of r.items)console.log(it.content);continue;}
   if(!r.ready){console.log(JSON.stringify({status:"record_not_ready",...summary}));continue;}
+  if(v.destinations?.[r.tier+"Watchlist"]!=="verified"){console.log(JSON.stringify({status:"record_channel_unverified",...summary}));continue;}
   const out=await D.deliver(a,process.env,cfg,r.items,fetch,{botId:v.botId,production:true});
   console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"record_delivery_unconfirmed":out.sent?"record_delivered":"record_already_delivered",...summary,messages:r.items.length,sent:out.sent,alreadyClaimed:out.alreadyClaimed,failed:out.failed,unconfirmedClaims:out.unconfirmedClaims}));
   if(out.failed||out.unconfirmedClaims)process.exitCode=1;
+  }
  }
 })().catch(e=>{console.error(JSON.stringify({status:"goblin_watchlist_record_failed",reason:String(e?.message||"error").replace(/[^a-z_ ]/gi,"").slice(0,60)}));process.exitCode=1;});

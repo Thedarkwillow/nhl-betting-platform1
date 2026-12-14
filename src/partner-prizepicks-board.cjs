@@ -15,13 +15,21 @@ const COLUMNS=Object.freeze([
 const SOURCE="partner-api.prizepicks.com";
 const MAX_AGE_MS=30*60*1000;
 const validTime=x=>typeof x==="string"&&Number.isFinite(Date.parse(x));
-function offeredSides(tier,access) {
+// Goblin/Demon rows the partner feed marks under_or_over (or under) are playable Lower
+// (owner-confirmed 2026-12-13; audit run 49192480061: ~18% of Goblin, ~14% of Demon rows).
+// Applied only to boards observed on/after this instant (2026-12-14 00:00 PT) so that
+// replays of earlier archives, frozen predictions and their acceptance checks stay
+// bit-identical. Callers that pass no observation time keep the legacy Higher-only rule.
+const ALTERNATE_LOWER_FROM="2026-12-14T08:00:00.000Z";
+const alternateLowerAt=at=>validTime(at)&&Date.parse(at)>=Date.parse(ALTERNATE_LOWER_FROM);
+function offeredSides(tier,access,observedAt) {
  const t=String(tier||"").toLowerCase();
  if(!["standard","goblin","demon"].includes(t))return [];
+ const both=t==="standard"||alternateLowerAt(observedAt);
  // Missing/unknown field is NOT evidence both sides are available.
- if(access==="under_or_over")return t==="standard"?["Higher","Lower"]:["Higher"];
+ if(access==="under_or_over")return both?["Higher","Lower"]:["Higher"];
  if(access==="over")return ["Higher"];
- if(access==="under")return t==="standard"?["Lower"]:[];
+ if(access==="under")return both?["Lower"]:[];
  return [];
 }
 function verifiedSlot(manifest){
@@ -110,7 +118,7 @@ function normalizeArchive(manifest,parts,{sport,now=new Date().toISOString()}={}
    r.opponent===r.team||typeof r.market!=="string"||!r.market.trim()){
    skip("unresolved_player_or_opponent");continue;
   }
-  const sides=offeredSides(r.tier,r.offeredWagerTypes);
+  const sides=offeredSides(r.tier,r.offeredWagerTypes,info.sourceObservedAt);
   if(!sides.length){skip("unverified_offered_side");continue;}
   for(const side of sides){
    (partial?periodResearchRows:rows).push({
@@ -143,4 +151,4 @@ function normalizeArchive(manifest,parts,{sport,now=new Date().toISOString()}={}
   caveat:"Partner endpoint original-time source; actual 6/9 Pacific archive only when manifest provenance verified. Not an authenticated region-specific app offer, payout quote, or frozen model selection."
  };
 }
-module.exports={COLUMNS,SOURCE,offeredSides,verifiedSlot,normalizeArchive};
+module.exports={COLUMNS,SOURCE,ALTERNATE_LOWER_FROM,offeredSides,verifiedSlot,normalizeArchive};

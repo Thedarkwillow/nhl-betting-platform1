@@ -116,6 +116,18 @@ The 7:53 device-time preview shows Michael Misa More 1.5 shots on goal as Standa
 
 The swap changes threshold and tier together. It establishes the quoted difference for this lineup and does not isolate the effect of either change by itself.
 
+## Nugent-Hopkins shots-to-points swap
+
+The paired 7:58 previews show one $10 four-game lineup with Barkov, Trocheck and Misa fixed at Goblin More 0.5 shots on goal. Ryan Nugent-Hopkins changes from Goblin More 0.5 shots on goal in the earlier full lineup to Goblin More 0.5 points. The player, game, numerical threshold, side, and displayed tier are matched.
+
+| Outcome | More 0.5 shots | More 0.5 points | Gross change on $10 |
+|---|---:|---:|---:|
+| Power 4/4 | 1.6× ($16) | 2.4× ($24) | +$8 |
+| Flex 4/4 | 1.3× ($13) | 1.8× ($18) | +$5 |
+| Flex 3/4 | 0.5× ($5) | 0.5× ($5) | $0 |
+
+The market swap increased Power 4/4 by 50% and left Flex 3/4 unchanged. This does not isolate a universal market-category adjustment from the difficulty of these specific offers. For the displayed Power payouts alone, the points leg needs more than two-thirds of the shots leg's hit probability conditional on the three companion legs hitting to have greater expected return.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

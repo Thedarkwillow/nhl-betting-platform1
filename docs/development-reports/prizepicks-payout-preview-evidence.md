@@ -128,6 +128,30 @@ The paired 7:58 previews show one $10 four-game lineup with Barkov, Trocheck and
 
 The market swap increased Power 4/4 by 50% and left Flex 3/4 unchanged. This does not isolate a universal market-category adjustment from the difficulty of these specific offers. For the displayed Power payouts alone, the points leg needs more than two-thirds of the shots leg's hit probability conditional on the three companion legs hitting to have greater expected return.
 
+## Paper-grading pairs — Dec. 14, 2026 NHL slate
+
+Both comparisons use owner-provided $10 app previews captured before the scheduled games. Preserve the original selections and quotes when recording results. Both pairs are pending independent finals.
+
+### Pair 1 — Michael Misa shots threshold and tier
+
+Fixed companion legs: Aleksander Barkov Goblin More 1.5 shots on goal (FLA–PHI), Vincent Trocheck Goblin More 1.5 shots on goal (UTA–COL), and Ryan Nugent-Hopkins Goblin More 0.5 shots on goal (EDM–MTL). Nugent-Hopkins is visible in the earlier complete lineup and assumed unchanged in the Standard preview, where the payout panel covers his line.
+
+| Misa selection (VAN–SJ) | Power 4/4 | Flex 4/4 | Flex 3/4 |
+|---|---:|---:|---:|
+| Goblin More 0.5 shots on goal | 3.5× ($35) | 2.5× ($25) | 0.75× ($7.50) |
+| Standard More 1.5 shots on goal | 5.75× ($57.50) | 4× ($40) | 0.75× ($7.50) |
+
+### Pair 2 — Ryan Nugent-Hopkins shots versus points
+
+Fixed companion legs: Aleksander Barkov Goblin More 0.5 shots on goal (FLA–PHI), Vincent Trocheck Goblin More 0.5 shots on goal (UTA–COL), and Michael Misa Goblin More 0.5 shots on goal (VAN–SJ).
+
+| Nugent-Hopkins selection (EDM–MTL) | Power 4/4 | Flex 4/4 | Flex 3/4 |
+|---|---:|---:|---:|
+| Goblin More 0.5 shots on goal | 1.6× ($16) | 1.3× ($13) | 0.5× ($5) |
+| Goblin More 0.5 points | 2.4× ($24) | 1.8× ($18) | 0.5× ($5) |
+
+Record each exact leg's outcome from verified final box scores, then compare the two versions within each pair using the captured gross quote for each format. Record $0 for a completed outcome with no quoted return. Leave the payout unresolved if participation, void/reversion terms, or the app-displayed player-to-game mapping cannot be verified. Preserve app labels as displayed and do not reassign a leg to a different fixture. These are paper results only. A single slate is one comparison and does not establish expected value.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

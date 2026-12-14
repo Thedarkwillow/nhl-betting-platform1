@@ -17,6 +17,17 @@ In the matched $10 previews, swapping More 182.5 for More 171.5 changed the gros
 
 For the four observed More Goblins, Power increased as the threshold approached Standard. The increments were uneven, and the Flex 4/4 and 3/4 schedules differed. Less 191.5 changes the direction, so exclude it from that comparison. These observations describe one fixed four-leg lineup and cannot isolate same-game pricing or establish a universal multiplier for a leg. No Demon or Underdog comparisons are available in this sample.
 
+## Mixed NHL/NFL preview
+
+One four-game lineup shown in both Power and Flex views at a $10 entry fee. The legs were Josh Doan (BUF–OTT), Aleksander Barkov (FLA–PHI) and Ryan Nugent-Hopkins (EDM–MTL), all Goblin More 0.5 shots on goal, plus Mason Rudolph (PIT–JAC) Standard More 182.5 passing yards. The owner confirmed the lineup was identical between the views.
+
+| Reference | Power 4/4 | Flex 4/4 | Flex 3/4 |
+|---|---:|---:|---:|
+| Exact mixed lineup preview | 2.5× ($25) | 1.9× ($19) | 0.5× ($5) |
+| In-app standard four-pick payout chart | 10× | 6× | 1.5× |
+
+The chart is a general reference. The mixed slip has three Goblins and one Standard, so its comparison with the chart cannot isolate a sport-mix adjustment. A mixed-lineup quote with Rudolph More 171.5 and the same three NHL legs is still missing.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

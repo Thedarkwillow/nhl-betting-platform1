@@ -109,7 +109,7 @@ async function build(a,date,now,deps){
  }
  return out;
 }
-module.exports={recordPosts,readPosts,gradePicks,recordItems,ready,build,PREFIX};
+module.exports={recordPosts,readPosts,gradePicks,recordItems,ready,build,resolveIdentities,PREFIX};
 if(require.main===module)(async()=>{
  const D=require("./discord-bot-destinations.cjs"),{protectedWindow}=require("./elite-strikers-discord-outbound.cjs");
  const now=Date.now();

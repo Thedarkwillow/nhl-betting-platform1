@@ -179,7 +179,7 @@ function namedObservations(report,inputs,now,convert){
 const WATCHLIST_PER_GAME=5;
 const ADVERSE=new Set(["out","doubtful","questionable"]);
 const WATCHLIST_SPORTS=new Set(["NBA","NHL","NFL"]);
-function goblinWatchlist(report,inputs,now,convert,{tier="goblin"}={}){
+function goblinWatchlist(report,inputs,now,convert,{tier="goblin",candidatesOnly=false}={}){
  if(!["goblin","standard"].includes(tier))throw Error("watchlist_tier");
  const TIER=tier==="goblin"?"Goblin":"Standard",dest=tier+"Watchlist";
  const stats={snapshots:0,offers:0,batches:0,excluded:{}},miss=k=>{stats.excluded[k]=(stats.excluded[k]??0)+1;};
@@ -233,6 +233,8 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin"}={}){
    stats.offers++;
   }
  }
+ // Read-only evaluation hook: every verified, scored row per game before line choice.
+ if(candidatesOnly)return {groups:[...groups.values()],stats};
  const pt=t=>new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short",hour:"numeric",minute:"2-digit"}).format(new Date(t))+" PT";
  const pct=(x,limit,side)=>x?.n?Math.round(100*(side==="Lower"?x.lower:x.higher)/x.n)+"%"+(x.n<limit?" ("+x.n+"g)":""):"n/a";
  const market=m=>label(({sog:"shots on goal"})[m]??m);

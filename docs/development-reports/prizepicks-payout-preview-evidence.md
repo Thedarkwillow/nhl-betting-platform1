@@ -182,6 +182,18 @@ The 8:10 device-time three-pick preview retains Barkov, Nugent-Hopkins, and Misa
 
 For Power, adding Trocheck improves expected gross return if his conditional hit probability given all three companion hits exceeds 1.4 / 2.6 ≈ 53.85%, considering only the displayed all-hit payout and zero for other outcomes. This is a relative threshold, not an estimate of Trocheck's probability or absolute profitability. For Flex, the equal one-miss payouts refer to different underlying results: if exactly two of the shared three hit, the three-pick slip returns $5 while the four-pick slip needs Trocheck to hit to return $5. No actual settlement is recorded.
 
+## Three-pick Nugent-Hopkins shots-to-points comparison
+
+The 8:13 device-time preview holds Barkov and Misa at Goblin More 0.5 shots on goal and swaps Nugent-Hopkins from Goblin More 0.5 shots to Goblin More 0.5 points, compared with the 8:10 preview.
+
+| Outcome | Shots quote | Points quote | Difference on $10 |
+|---|---:|---:|---:|
+| Power 3/3 | 1.4× ($14) | 2.1× ($21) | +$7 |
+| Flex 3/3 | 1.2× ($12) | 1.7× ($17) | +$5 |
+| Flex 2/3 | 0.5× ($5) | 0.5× ($5) | $0 |
+
+The observed Power ratio (2.1 / 1.4 = 1.5) matches the displayed ratio in the separate four-pick comparison (2.4 / 1.6 = 1.5). These are two contexts for the same two offers and do not separate market type from offer difficulty. For the displayed Power full-hit payouts, points has higher expected return if its conditional hit probability exceeds two-thirds of the shots probability given the fixed companion legs hit, ignoring other settlement outcomes.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

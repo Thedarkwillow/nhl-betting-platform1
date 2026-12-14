@@ -6,7 +6,9 @@ Task checklist only. Checked means the existing acceptance requirements were ver
 
 Development history and evidence: [archived roadmap](./ROADMAP_HISTORY_2026-12-10.md) · [ongoing development reports](./development-reports/README.md).
 
-## Outstanding tasks (437)
+## Outstanding tasks (438)
+
+- [ ] **[RP-BETA-READINESS-30]** Verify 30 consecutive Pacific calendar days of unattended production reliability, independently graded model performance and free beta readiness; preserve all existing qualification, rights, security and cost gates. ([acceptance criteria](./BETA_READINESS_ACCEPTANCE.md))
 
 - [ ] **[RP-V5-EVAL-CHAIN]** V5 evaluation has not run since 2026-12-12 04:52 UTC while V4 evaluations succeed; its workflow_run trigger no longer fires, so V5 fit rows cannot grow. Add a durable trigger and verify V5 evaluations resume. (Claude Models, Dec 13)
 - [ ] **[RP-MULTISPORT-QUALIFICATION-EVIDENCE-47]** Owner requests all remaining qualification repairs Dec 3. ([full task](./ROADMAP_HISTORY_2026-12-10.md#L300))

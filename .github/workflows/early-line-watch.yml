@@ -1,0 +1,69 @@
+name: Early-line watch (new props and line moves)
+# Owner request (Dec 14 2026 UTC): catch new NBA/NHL/NFL PrizePicks and Underdog props as soon as they drop, forecast
+# them at the opening line, and keep the line history. Separate labelled slice under morning/early-line-v1; never
+# touches the 6/9 AM captures, freezes, snapshots, frozen models or qualification. Free sources only, one attempt per
+# source per poll, skipped inside the protected windows (05:50-07:40 and 08:50-10:40 PT). Logs carry counts only.
+on:
+  pull_request:
+    paths: ['src/early-line-ledger.cjs','scripts/early-line-watch.cjs','scripts/early-line-score.cjs','test/early-line.test.cjs','.github/workflows/early-line-watch.yml']
+  schedule:
+    - cron: '5,20,35 * * * *'
+    - cron: '50 * * * *'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node --test test/early-line.test.cjs
+  watch:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency:
+      group: early-line-watch
+      cancel-in-progress: false
+    outputs:
+      new_offers: ${{ steps.w.outputs.new_offers }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - id: w
+        name: Poll free boards and record new offers and line moves (restricted archive; counts only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/early-line-watch.cjs
+  score:
+    # Runs when this poll found new offers, plus an hourly sweep for anything left pending.
+    needs: watch
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (needs.watch.outputs.new_offers != '0' && needs.watch.outputs.new_offers != '' || github.event.schedule == '50 * * * *' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    concurrency:
+      group: early-line-score
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Forecast new offers with frozen V1-V4 and development V5 (restricted archive; counts only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/early-line-score.cjs

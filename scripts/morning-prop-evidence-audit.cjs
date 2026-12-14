@@ -124,7 +124,7 @@ function normalize(board) {
         observedAt: board.observedAt, position: row.position ?? undefined
       } : null,
       market: scope.status === "mapped_scope" ? scope.market : null, period: scope.segment, tier: row.tier, line: row.line,
-      sides: pregame ? offeredSides(row.tier, row.offeredWagerTypes).map(side => ({side: side.toLowerCase(), modifier: null})) : []
+      sides: pregame ? offeredSides(row.tier, row.offeredWagerTypes, board.observedAt).map(side => ({side: side.toLowerCase(), modifier: null})) : []
     };
   });
 }

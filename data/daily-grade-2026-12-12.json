@@ -1,14 +1,14 @@
 {
   "kind": "public_original_daily_grade_v1",
   "slateDate": "2026-12-12",
-  "generatedAt": "2026-12-13T19:08:39.309Z",
+  "generatedAt": "2026-12-14T02:09:10.912Z",
   "nhl": {
     "status": "official_final_slate_graded",
     "scheduledGames": 13,
     "finalGames": 13,
     "officialPlayerRows": 520,
-    "statsFetchedAt": "2026-12-13T18:50:59.187Z",
-    "ledgerBuiltAt": "2026-12-13T18:54:40.869Z",
+    "statsFetchedAt": "2026-12-14T01:51:54.907Z",
+    "ledgerBuiltAt": "2026-12-14T01:55:26.184Z",
     "all": {
       "registered": 465,
       "correct": 257,

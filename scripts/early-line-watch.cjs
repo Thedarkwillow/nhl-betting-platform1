@@ -30,7 +30,10 @@ const GAP_MS=15000;
 async function pollBoards({pullPartner=fetchLeague,pullUnderdog=require("./underdog-native-morning.cjs").readSource,now=Date.now,
  pause=ms=>new Promise(r=>setTimeout(r,ms)),gapMs=GAP_MS}={}){
  const observations=[],scopes=[];
- for(const [i,league] of PARTNER.entries()){
+ // Rotate which league is read first each poll (by 15-minute slot): runs 49194579485 and 49196452349 got HTTP 429 on
+ // the league read last, so a fixed order would starve the same league every time.
+ const k=Math.floor(now()/900000)%PARTNER.length,order=[...PARTNER.slice(k),...PARTNER.slice(0,k)];
+ for(const [i,league] of order.entries()){
   const scope="PrizePicks|"+league.sport;
   if(i>0)await pause(gapMs);
   if(protectedWindow(now())){scopes.push({scope,status:"protected_window_stop"});continue;}

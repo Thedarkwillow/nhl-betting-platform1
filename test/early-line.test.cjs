@@ -102,3 +102,9 @@ test("partner league reads are spaced out, not retried",async()=>{
  const waits=[],r=await W.pollBoards({now:()=>T,pause:async ms=>{waits.push(ms);},pullPartner:async(l,o)=>{a.equal(o.maxAttempts,1);throw Error("HTTP 429");},pullUnderdog:async()=>{throw Error("x");}});
  a.deepEqual(waits,[15000,15000]);a.ok(r.scopes.filter(s=>s.scope.startsWith("PrizePicks")).every(s=>s.status==="rate_limited"));
 });
+
+test("partner league order rotates every 15-minute slot",async()=>{
+ const firsts=[];for(const t of [T,T+900000,T+1800000]){const seen=[];
+  await W.pollBoards({now:()=>t,pause:async()=>{},pullPartner:async l=>{seen.push(l.sport);throw Error("HTTP 429");},pullUnderdog:async()=>{throw Error("x");}});firsts.push(seen[0]);}
+ a.equal(new Set(firsts).size,3);
+});

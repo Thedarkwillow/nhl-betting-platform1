@@ -2,7 +2,7 @@
 
 ## Observed comparison
 
-Source: owner-provided PrizePicks app previews for the Dec. 14, 2026 Pittsburgh–Jacksonville game. Six unique configurations and two repeat previews. All four legs came from the same game. The fixed legs were Rico Dowdle More 30.5 rushing yards, Travis Hunter More 5.5 rushing yards, and Trevor Lawrence More 229.5 passing yards. Only Mason Rudolph's passing-yards selection changed.
+Source: owner-provided PrizePicks app previews for the Dec. 14, 2026 Pittsburgh–Jacksonville game. Seven unique same-game configurations and two repeat previews. All four legs came from the same game. The fixed legs were Rico Dowdle More 30.5 rushing yards, Travis Hunter More 5.5 rushing yards, and Trevor Lawrence More 229.5 passing yards. Only Mason Rudolph's passing-yards selection changed.
 
 | Rudolph selection | Displayed tier | Yards below Standard (More only) | Power 4/4 | Flex 4/4 | Flex 3/4 |
 |---|---|---:|---:|---:|---:|
@@ -10,12 +10,13 @@ Source: owner-provided PrizePicks app previews for the Dec. 14, 2026 Pittsburgh�
 | More 124.5 | Goblin | 58 | 5.5× | 4× | 0.75× |
 | More 149.5 | Goblin | 33 | 6.25× | 5× | 0.5× |
 | More 151.5 | Goblin | 31 | 6.5× | 5× | 0.5× |
+| More 170.5 | Goblin | 12 | 7.25× | 6× | 0.5× |
 | More 171.5 | Goblin | 11 | 7.25× | 6× | 0.5× |
 | Less 191.5 | Goblin | — | 9× | 6× | 1× |
 
 In the matched $10 previews, swapping More 182.5 for More 171.5 changed the gross Power 4/4 return from $87.50 to $72.50 (−17.1%), the Flex 4/4 return from $50 to $60, and the Flex 3/4 return from $12.50 to $5. The Standard Power and Flex multipliers also matched between its $5 and $10 previews.
 
-For the four observed More Goblins, Power increased as the threshold approached Standard. The increments were uneven, and the Flex 4/4 and 3/4 schedules differed. Less 191.5 changes the direction, so exclude it from that comparison. These observations describe one fixed four-leg lineup and cannot isolate same-game pricing or establish a universal multiplier for a leg. No Demon or Underdog comparisons are available in this sample.
+Across the five observed More Goblins, Power generally increased as the threshold approached Standard. More 170.5 and More 171.5 quoted identical payouts in this same-game lineup. The increments were uneven, and the Flex 4/4 and 3/4 schedules differed. Less 191.5 changes the direction, so exclude it from that comparison. These observations describe one fixed four-leg lineup and cannot isolate same-game pricing or establish a universal multiplier for a leg. No Demon or Underdog comparisons are available in this sample.
 
 ## Mixed NHL/NFL preview
 
@@ -28,6 +29,15 @@ Two four-game configurations, each shown in Power and Flex views at a $10 entry 
 | In-app standard four-pick payout chart | 10× | 6× | 1.5× |
 
 The chart is a general reference. The mixed slip has three Goblins and one Standard, so its comparison with the chart cannot isolate a sport-mix adjustment. The 170.5 swap retained 92% of the mixed Standard Power multiplier and reduced gross returns by $2 at Power 4/4 and $1 at Flex 4/4. Flex 3/4 was unchanged. The earlier same-game swap used 171.5 and retained about 82.9%. The different alternate threshold and companion legs prevent isolating the effect of same-game overlap or mixing sports. The owner reported that More 171.5 was no longer visible on their board, so the exact mixed-lineup repeat is unavailable. The 170.5 quote remains a separate observation.
+
+## Matched 182.5 to 170.5 comparison
+
+| Fixed companion legs | Power 4/4, Standard → Goblin | Share of Standard Power retained | Flex 4/4, Standard → Goblin | Flex 3/4, Standard → Goblin |
+|---|---|---:|---|---|
+| Three same-game NFL Standard legs | 8.75× → 7.25× | 82.9% | 5× → 6× | 1.25× → 0.5× |
+| Three NHL Goblins from separate games | 2.5× → 2.3× | 92.0% | 1.9× → 1.8× | 0.5× → 0.5× |
+
+The same Rudolph swap produced different quoted adjustments in the two lineups. Companion players, tiers, game overlap and sports changed together, so this sample cannot attribute the difference to any one of them. Quotes were captured across several minutes.
 
 ## Capture and validation
 

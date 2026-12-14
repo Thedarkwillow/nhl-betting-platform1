@@ -5,6 +5,13 @@
   const formats = ['Power', 'Flex'];
   const platforms = ['PrizePicks', 'Underdog'];
   const money = cents => new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'}).format(cents / 100);
+  const percent = probability => (probability * 100).toFixed(2) + '%';
+  // Published Underdog Fantasy Pick'em base rates, listed from all correct down.
+  // https://help.underdogsports.com/en/articles/13780101-pick-em-standard-flex-entry-payouts
+  const underdog = {
+    Power: {2: [3.5], 3: [6.5], 4: [12], 5: [20], 6: [35], 7: [65], 8: [120]},
+    Flex: {3: [3.25, 1.09], 4: [6, 1.4], 5: [10, 2.5], 6: [25, 2.6, 0.25], 7: [40, 2.75, 0.5], 8: [80, 3, 1]}
+  };
 
   function decimalUnits(value, precision, label) {
     const input = String(value).trim();
@@ -13,6 +20,42 @@
     }
     const [whole, fraction = ''] = input.split('.');
     return Number(whole + fraction.padEnd(precision, '0'));
+  }
+
+  function breakEven(payouts) {
+    const count = payouts.length - 1;
+    let lower = 0;
+    let upper = 1;
+    for (let iteration = 0; iteration < 45; iteration++) {
+      const p = (lower + upper) / 2;
+      let expected = 0;
+      let combinations = 1;
+      for (let hits = 0; hits <= count; hits++) {
+        expected += combinations * p ** hits * (1 - p) ** (count - hits) * payouts[hits];
+        combinations *= (count - hits) / (hits + 1);
+      }
+      if (expected < 1) lower = p;
+      else upper = p;
+    }
+    return upper;
+  }
+
+  function standardReference(values, engine) {
+    const {platform, format} = values;
+    const count = Number(values.count);
+    if (!platforms.includes(platform) || !formats.includes(format) || !Number.isInteger(count) || count < 2 || count > 8) return null;
+    const stake = decimalUnits(values.stake, 2, 'entry fee');
+    if (stake === 0) throw new Error('Enter a positive entry fee.');
+    const udRates = underdog[format][count];
+    const payouts = Array.from({length: count + 1}, (_, hits) => platform === 'Underdog'
+      ? udRates && (udRates[count - hits] ?? 0)
+      : engine.multiplier(platform, format.toLowerCase(), count, hits, [])?.value);
+    if (!payouts[count]) return null;
+    const outcomes = payouts.map((multiplier, hits) => {
+      const gross = Math.round(stake * Math.round(multiplier * 100) / 100);
+      return {hits, multiplier, gross, net: gross - stake};
+    }).filter(outcome => outcome.multiplier > 0).reverse();
+    return {outcomes, breakEven: breakEven(payouts)};
   }
 
   function checkQuote(values) {
@@ -56,8 +99,44 @@
       quote.legs.map(leg => leg.toLowerCase()).sort(), quote.outcomes.map(({hits, multiplier}) => [hits, multiplier])]);
   }
 
-  if (typeof module === 'object' && module.exports) module.exports = {checkQuote, quoteKey};
+  function onePickComparison(previous, current) {
+    if (previous.platform !== current.platform || previous.format !== current.format ||
+        previous.date !== current.date || previous.stake !== current.stake || previous.legs.length !== current.legs.length) return null;
+    const oldKeys = new Set(previous.legs.map(leg => leg.toLowerCase()));
+    const newKeys = new Set(current.legs.map(leg => leg.toLowerCase()));
+    const oldLegs = previous.legs.filter(leg => !newKeys.has(leg.toLowerCase()));
+    const newLegs = current.legs.filter(leg => !oldKeys.has(leg.toLowerCase()));
+    if (oldLegs.length !== 1 || newLegs.length !== 1) return null;
+    const oldPayouts = new Map(previous.outcomes.map(outcome => [outcome.hits, outcome.multiplier]));
+    const matched = current.outcomes.filter(outcome => oldPayouts.has(outcome.hits));
+    const outcomes = matched.map(({hits, multiplier}) => ({hits, before: oldPayouts.get(hits), after: multiplier}));
+    return {oldLeg: oldLegs[0], newLeg: newLegs[0], outcomes};
+  }
+
+  if (typeof module === 'object' && module.exports) module.exports = {checkQuote, quoteKey, standardReference, onePickComparison};
   if (typeof document === 'undefined') return;
+
+  const reference = document.querySelector('#payout-reference');
+  if (reference) {
+    const output = reference.querySelector('output');
+    const renderReference = () => {
+      try {
+        const calculation = standardReference(Object.fromEntries(new FormData(reference)), window.ResearchLineupEngine);
+        if (!calculation) {
+          output.textContent = 'No published base rate for these selections.';
+          return;
+        }
+        const lines = calculation.outcomes.map(({hits, multiplier, gross, net}) =>
+          hits + ' correct: ' + multiplier + '×, ' + money(gross) + ' gross, ' + money(net) + ' net');
+        output.textContent = lines.join(' · ') + ' · Break-even per pick: ' + percent(calculation.breakEven);
+      } catch (error) {
+        output.textContent = error.message;
+      }
+    };
+    reference.addEventListener('submit', event => event.preventDefault());
+    reference.addEventListener('input', renderReference);
+    renderReference();
+  }
 
   const form = document.querySelector('#payout-quote-check');
   if (!form) return;
@@ -67,6 +146,8 @@
   const history = document.querySelector('#payout-quote-history');
   const screenshot = form.elements.screenshot;
   const preview = form.querySelector('[data-quote-preview]');
+  const quoteBreakEven = form.querySelector('[data-quote-break-even]');
+  const comparisons = form.querySelector('[data-quote-comparisons]');
   let screenshotUrl;
   function savedQuotes() {
     return JSON.parse(localStorage.getItem(storageKey) || '[]');
@@ -90,6 +171,22 @@
     }
   }
 
+  function renderComparisons(quote) {
+    let saved;
+    try {
+      saved = savedQuotes();
+    } catch {
+      return;
+    }
+    const pairs = saved.slice().reverse().map(previous => onePickComparison(previous, quote)).filter(Boolean);
+    for (const {oldLeg, newLeg, outcomes} of pairs.slice(0, 5)) {
+      const item = document.createElement('li');
+      const changes = outcomes.map(({hits, before, after}) => hits + ' correct: ' + before + '× → ' + after + '×');
+      item.textContent = 'Compared with saved quote: ' + oldLeg + ' → ' + newLeg + '. ' + changes.join(' · ');
+      comparisons.append(item);
+    }
+  }
+
   screenshot.addEventListener('change', () => {
     if (screenshotUrl) URL.revokeObjectURL(screenshotUrl);
     const file = screenshot.files[0];
@@ -107,6 +204,8 @@
     rows.replaceChildren();
     table.hidden = true;
     result.textContent = '';
+    quoteBreakEven.textContent = '';
+    comparisons.replaceChildren();
     form.elements.confirmed.checked = false;
   });
 
@@ -114,6 +213,8 @@
     event.preventDefault();
     rows.replaceChildren();
     table.hidden = true;
+    quoteBreakEven.textContent = '';
+    comparisons.replaceChildren();
     try {
       const quote = checkQuote(Object.fromEntries(new FormData(form)));
       if (event.submitter?.value === 'save') {
@@ -136,6 +237,11 @@
         }
       }
       table.hidden = false;
+      const allHit = quote.outcomes[0].multiplier;
+      if (quote.format === 'Power' && allHit >= 1) {
+        quoteBreakEven.textContent = 'All-hit break-even: ' + percent(1 / allHit) + ' if all other outcomes return zero.';
+      }
+      renderComparisons(quote);
     } catch (error) {
       result.textContent = 'Needs review: ' + error.message;
     }

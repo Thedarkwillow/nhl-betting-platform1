@@ -92,6 +92,18 @@ The owner confirmed that only Vincent Trocheck changed from Goblin More 0.5 to G
 
 The higher threshold requires two shots instead of one. Power increased 50% and Flex 4/4 increased about 38.5%, with Flex 3/4 unchanged. The observed ratios describe this lineup swap. They do not provide a universal Goblin modifier or establish which quote has better expected value.
 
+## Barkov-only NHL Goblin upgrade
+
+The $10 four-pick preview at displayed time 7:49 shows Barkov Goblin More 1.5 shots with Trocheck and Misa back at More 0.5. Nugent-Hopkins is obscured in this view. Under the test setup, his More 0.5 selection is assumed unchanged.
+
+| Outcome | Baseline | Trocheck-only upgrade | Barkov-only upgrade | Both upgrades, multiplication estimate |
+|---|---:|---:|---:|---:|
+| Power 4/4 | 1.6× | 2.4× | 2.4× | 3.6× |
+| Flex 4/4 | 1.3× | 1.8× | 1.8× | about 2.49× |
+| Flex 3/4 | 0.5× | 0.5× | 0.5× | 0.5× |
+
+The estimate multiplies the displayed single-upgrade quotes and divides by the baseline for each outcome. It uses rounded display values. No quote for both upgrades has been observed yet.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

@@ -1,0 +1,99 @@
+"use strict";
+const {test}=require("node:test"),a=require("node:assert/strict");
+const L=require("../src/early-line-ledger.cjs"),W=require("../scripts/early-line-watch.cjs"),S=require("../scripts/early-line-score.cjs");
+const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
+const {frame,hash}=require("../src/morning-paper-calibration.cjs");
+const iso=t=>new Date(t).toISOString();
+// 2026-12-14 15:00 PT (outside both protected windows).
+const T=Date.parse("2026-12-14T23:00:00Z"),start=iso(T+6*3600000);
+function memArchive(){const m=new Map();return {m,async putIfAbsent(k,b){if(m.has(k))return false;m.set(k,Buffer.from(b));return true;},
+ async read(k,{missingOk=false}={}){if(m.has(k))return m.get(k);if(missingOk)return null;throw Error("missing "+k);}};}
+const tuple=(id,{line=2.5,tier="standard",player="p1",market="Shots On Goal",status="pre_game"}={})=>{
+ const r={projectionId:id,providerPlayerId:player,player:"Player "+player,team:"BOS",position:"C",providerGameId:"g1",gameExternalId:"x",
+  eventStartsAt:start,opponent:"TOR",market,line,tier,offeredWagerTypes:"under_or_over",boardTime:iso(T-60000),lineUpdatedAt:iso(T-60000),
+  status,inGame:false,isLive:false,eventType:"team",period:"Full",groupKey:null,combo:false};return COLUMNS.map(k=>r[k]);};
+const obs=(id,o={})=>({...L.fromPartnerTuple("NHL",tuple(id,o),COLUMNS,iso(T)),observedAt:iso(T)});
+
+test("diff marks opening lines, alternate rungs, line moves, removals and reposts",()=>{
+ const at0=iso(T),at1=iso(T+900000),at2=iso(T+1800000),at3=iso(T+2700000);
+ let s=L.seed([obs("a")],at0);
+ let r=L.diff(s,[obs("a"),obs("b",{player:"p2"}),obs("c",{tier:"goblin",line:1.5}),obs("d",{tier:"goblin",line:0.5})],["PrizePicks|NHL"],at1);
+ const news=r.events.filter(e=>e.type==="new_offer");
+ a.deepEqual(news.map(e=>[e.offerId,e.newFamily]),[["b",true],["c",true],["d",false]]);
+ a.equal(news[0].observedAt,iso(T));
+ r=L.diff(r.state,[obs("a",{line:3.5}),obs("b",{player:"p2"}),obs("c",{tier:"goblin",line:1.5})],["PrizePicks|NHL"],at2);
+ a.deepEqual(r.events.map(e=>[e.type,e.offerId]),[["line_change","a"],["removed","d"]]);
+ a.equal(r.events[0].previousLine,2.5);a.equal(r.events[0].line,3.5);
+ // A failed scope never produces removals; a reappearing ID is a repost, not a new drop.
+ a.equal(L.diff(r.state,[],[],at3).events.length,0);
+ const back=L.diff(r.state,[obs("a",{line:3.5}),obs("b",{player:"p2"}),obs("c",{tier:"goblin",line:1.5}),obs("d",{tier:"goblin",line:0.5})],["PrizePicks|NHL"],at3);
+ a.deepEqual(back.events.map(e=>[e.type,e.offerId]),[["reposted","d"]]);
+});
+
+test("replay of event docs rebuilds the diffed state",()=>{
+ const base={state:L.seed([obs("a")],iso(T))};
+ const r1=L.diff(base.state,[obs("a",{line:3}),obs("b",{player:"p2"})],["PrizePicks|NHL"],iso(T+900000));
+ const r2=L.diff(r1.state,[obs("b",{player:"p2"})],["PrizePicks|NHL"],iso(T+1800000));
+ const st=L.replay(base,[{events:r1.events},{events:r2.events}]);
+ for(const k of Object.keys(r2.state.offers)){const x=r2.state.offers[k],y=st.offers[k];
+  a.equal(y.line,x.line);a.equal(y.removedAt,x.removedAt);a.equal(y.firstSeenAt,x.firstSeenAt);a.equal(y.family,x.family);}
+ a.deepEqual(Object.keys(st.families).sort(),Object.keys(r2.state.families).sort());
+});
+
+test("partner tuples exclude live, started and combo offers",()=>{
+ a.equal(L.fromPartnerTuple("NHL",tuple("x",{status:"in_progress"}),COLUMNS,iso(T)),null);
+ a.equal(L.fromPartnerTuple("NHL",tuple("x"),COLUMNS,iso(Date.parse(start)+1)),null);
+ a.ok(L.fromPartnerTuple("NHL",tuple("x"),COLUMNS,iso(T)));
+});
+
+test("watcher seeds, then records only new offers; failed sources are not removals; windows skip",async()=>{
+ const arc=memArchive();let board=[tuple("a")],calls=0,fail=false;
+ const pullPartner=async l=>{calls++;if(fail||l.sport!=="NHL")throw Error("NHL partner endpoint HTTP 503 after 1 attempts");return {rows:board,receivedAt:iso(T)};};
+ const pullUnderdog=async()=>{throw Error("native_source_unavailable");};
+ let r=await W.run(arc,{now:()=>T,pullPartner,pullUnderdog});
+ a.equal(r.status,"seeded_baseline");a.equal(r.offers,1);a.equal(r.paidRequests,0);
+ board=[tuple("a"),tuple("b",{player:"p2"})];
+ r=await W.run(arc,{now:()=>T+900000,pullPartner,pullUnderdog});
+ a.equal(r.status,"recorded");a.equal(r.newOffers,1);a.equal(r.newFamilies,1);
+ fail=true;r=await W.run(arc,{now:()=>T+1800000,pullPartner,pullUnderdog});
+ a.equal(r.status,"all_sources_unavailable");
+ fail=false;board=[tuple("b",{player:"p2"})];
+ r=await W.run(arc,{now:()=>T+2700000,pullPartner,pullUnderdog});
+ a.deepEqual(r.summary["PrizePicks|NHL"],{new_offer:0,newFamily:0,line_change:0,removed:1,reposted:0});
+ const before=calls;
+ r=await W.run(arc,{now:()=>Date.parse("2026-12-15T14:00:00Z"),pullPartner,pullUnderdog});
+ a.equal(r.status,"protected_window_skip");a.equal(calls,before);
+ // NBA is polled from the partner feed (owner decision Dec 14 2026).
+ a.ok(W.PARTNER.some(l=>l.sport==="NBA"&&l.leagueId===7));
+});
+
+test("next Pacific day carries yesterday's state, so yesterday's offers are not new",async()=>{
+ const arc=memArchive(),pullUnderdog=async()=>{throw Error("x");};
+ const T2=Date.parse("2026-12-15T20:00:00Z"),later=iso(T2+6*3600000);
+ const rows=[tuple("a"),tuple("z",{player:"p9"}),tuple("old",{player:"p8"})].map((t,i)=>{const x=[...t];if(i<2)x[COLUMNS.indexOf("eventStartsAt")]=later;return x;});
+ await W.run(arc,{now:()=>T,pullPartner:async l=>{if(l.sport!=="NHL")throw Error("x");return {rows:[rows[0],rows[2]],receivedAt:iso(T)};},pullUnderdog});
+ rows.pop();
+ const r=await W.run(arc,{now:()=>T2,pullPartner:async l=>{if(l.sport!=="NHL")throw Error("x");return {rows,receivedAt:iso(T2)};},pullUnderdog});
+ a.equal(r.newOffers,1);
+ const base=JSON.parse(await arc.read(W.baseKey("2026-12-15")));a.equal(base.carriedFrom,"2026-12-14");a.equal(base.seeded,false);
+});
+
+test("early rows use the morning freeze rule and probabilities",()=>{
+ const clock=iso(T),o={platform:"PrizePicks",sport:"NFL",market:"rushing_yards",offerId:"o1",playerId:"pl",eventId:"ev",team:"BUF",opponent:"NYJ",
+  startAt:start,period:"full_game",line:4,tier:"standard",sides:["Higher","Lower"]};
+ const h=[0,1,2,3,4,5,6,7,8].map((value,i)=>({...o,eventId:"old-"+i,value,startAt:"2026-11-"+String(i+1).padStart(2,"0")+"T18:00:00Z",availableAt:"2026-11-16T18:00:00Z"}));
+ const ref=frame([o],h,{clock,obs:clock,sourceDigest:hash("x"),source:"t",slot:"06",date:"2026-12-14",trigger:"schedule",revision:"0".repeat(40)});
+ const got=S.earlyRows([o,{...o,offerId:"g",tier:"goblin",sides:["Higher"]},{...o,offerId:"few",playerId:"new"}],h,clock);
+ a.deepEqual(got.rows[0].probability,ref.rows[0].probability);a.deepEqual(got.rows[0].baseline,ref.rows[0].baseline);
+ a.equal(got.rows[0].slot,"early");a.equal(got.rows.length,2);a.equal(got.states.insufficient_prior_appearances,1);
+});
+
+test("pending skips handled, started and future-clock events; toOffers keeps first-seen provenance",async()=>{
+ const arc=memArchive(),e={type:"new_offer",newFamily:true,at:iso(T-60000),observedAt:iso(T-61000),platform:"PrizePicks",sport:"NHL",offerId:"a",startAt:start,source:tuple("a")};
+ await arc.putIfAbsent(W.eventKey("2026-12-14",0),Buffer.from(JSON.stringify({events:[e,{...e,offerId:"b"},{...e,offerId:"late",startAt:iso(T+60000)},{...e,offerId:"future",at:iso(T+60000)}]})));
+ await arc.putIfAbsent("morning/early-line-v1/2026-12-14/scores/index/0.json",Buffer.from(JSON.stringify({handled:[JSON.stringify(["PrizePicks","NHL","b"])]})));
+ const p=await S.pending(arc,T);a.deepEqual(p.map(x=>x.offerId),["a"]);
+ const r=S.toOffers(p,{fromPartner:(sport,rows)=>rows.map(()=>({offerId:"a",identity:{sport}})),underdogOffers:()=>[],
+  exactOffers:(offers,sport,ids,at,platform)=>offers.map(o=>({offerId:o.offerId,platform,sport})),identities:()=>[],at:iso(T)});
+ a.equal(r.offers.length,1);a.equal(r.offers[0].firstSeenAt,e.at);a.equal(r.offers[0].lineObservedAt,e.observedAt);a.equal(r.offers[0].newFamily,true);
+});

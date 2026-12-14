@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-13T21:37:48.000Z",
+  "updatedAt": "2026-12-14T01:44:48Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -174,6 +174,22 @@
       ],
       "note": "Owner wants props graded soon after games end. Cause: the NBA/NHL finals recovery only fetched the previous Pacific day, so every intraday grade found no finals (Dec 12 23:35 PT pass: 15,415 rows, 0 resolved, all noFinalForEvent). Fix: passes at 12 PT and later also archive today's verified finals (NHL only gameState OFF; NBA ESPN STATUS_FINAL plus nba.com final box), and grade-intraday also covers yesterday's freezes so the 02 PT finals pass grades late games at once. Existing workflow_run and finals-ingestion-watchdog chains already trigger grade-intraday after each finals pass; no new crons. Test edit in the HISTORY-VALIDATION-SCORING-RUNTIME test file is additive only. Acceptance: tonight's 16/20/23 PT intraday assessments resolve NBA/NHL rows.",
       "since": "2026-12-13T21:37:48.000Z"
+    },
+    {
+      "task": "EARLY-LINE-WATCH (new props on drop)",
+      "status": "active",
+      "owner": "claude-models (Prop Nexus project thread 'Forecast new NHL, NFL, NBA props on drop', at owner request 2026-12-14)",
+      "paths": [
+        "src/early-line-ledger.cjs",
+        "scripts/early-line-watch.cjs",
+        "scripts/early-line-score.cjs",
+        "test/early-line.test.cjs",
+        ".github/workflows/early-line-watch.yml",
+        "docs/development-reports/2026-12-14-early-line-watch.md"
+      ],
+      "claimedAt": "2026-12-14T01:44:48Z",
+      "note": "Owner wants new NBA/NHL/NFL PrizePicks (Standard/Goblin/Demon) and Underdog props forecast as soon as they drop, with first-seen line/time and later line moves recorded. Separate labelled slice (R2 morning/early-line-v1). Calls frozen V1-V4/V5 code read-only (same calls as challenger-pregame-snapshot.cjs, which is NOT edited). Does not write paper-cal-v1 freezes, challenger-pregame-v1 snapshots or qualification inputs. Owner approved a 15-min free PrizePicks NBA partner poll for this watcher (2026-12-14 01:39 UTC).",
+      "next": "Verify first scheduled watch (seed), first recorded new offers, and first scored early-line doc on main; then build the opening-vs-later-line edge report once early rows are graded."
     }
   ],
   "handoffs": [
@@ -359,6 +375,13 @@
       "to": "claude-infrastructure",
       "task": "NFL-SUNDAY-0915-WINDOW-EXCEPTION",
       "request": "Owner decision 2026-12-12T07:41:38Z: dispatch context-holds.yml once on NFL Sundays at about 09:15 PT with input window_exception=nfl_sunday_0915 (receiving side merged in #1119; holds may start 09:13-09:29 PT). Your draft #1116. Acceptance: Dec 13 run titled 'Pregame context holds (nfl_sunday_0915)' succeeds and the V5 near-game rescore after it archives NFL rows.",
+      "status": "open"
+    },
+    {
+      "id": "cm-2026-12-14-early-line-watch-fyi",
+      "to": "claude-infrastructure",
+      "task": "EARLY-LINE-WATCH",
+      "request": "FYI: new scheduled workflow early-line-watch.yml (crons :05/:20/:35/:50 UTC every hour) makes free partner-api.prizepicks.com NHL/NFL/NBA reads and one native Underdog read per poll, skipped in the protected windows, one attempt each, no retries; restricted R2 writes under morning/early-line-v1 only. Please include it in the workflow failure supervisor and scheduler monitoring; no Cloudflare backup requested. Owner approved the 15-min NBA partner poll (AGENTS.md).",
       "status": "open"
     }
   ],

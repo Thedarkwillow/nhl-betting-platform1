@@ -1,0 +1,33 @@
+"use strict";
+// Read-only, counts-only audit of which sides PrizePicks partner captures offer per tier. Reads archived
+// scheduled 6/9 AM partner captures only: no provider, Discord or paid requests, no names or IDs logged.
+// Purpose: check the Goblin/Demon "Higher only" assumption in src/partner-prizepicks-board.cjs offeredSides().
+const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
+const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
+const TIER=COLUMNS.indexOf("tier"),ACCESS=COLUMNS.indexOf("offeredWagerTypes"),STATUS=COLUMNS.indexOf("status");
+function tally(rows,out){
+ for(const t of rows??[]){
+  if(!Array.isArray(t)||t.length!==COLUMNS.length)continue;
+  const tier=String(t[TIER]??"none").toLowerCase().replace(/[^a-z_]/g,"").slice(0,16)||"none";
+  const access=typeof t[ACCESS]==="string"?t[ACCESS].replace(/[^a-z_]/gi,"").slice(0,24):t[ACCESS]==null?"missing":"non_string";
+  const k=tier+"|"+access+"|"+(t[STATUS]==="pre_game"?"pre_game":"other");
+  out[k]=(out[k]??0)+1;
+ }
+ return out;
+}
+module.exports={tally};
+if(require.main===module)(async()=>{
+ const e=process.env;
+ if(!e.MORNING_R2_ACCESS_KEY_ID||!e.MORNING_R2_SECRET_ACCESS_KEY||!e.MORNING_R2_BUCKET){console.log(JSON.stringify({status:"audit_skipped_no_archive_credentials"}));return;}
+ const {archiveFrom}=require("./morning-board-identity-join.cjs"),{discover}=require("./multisport-board-model-intake.cjs");
+ const archive=archiveFrom(e),days=Number(e.SIDE_AUDIT_DAYS||10),total={};
+ for(let i=days-1;i>=0;i--){
+  const date=day(Date.now()-i*86400000),at=new Date(Math.min(Date.now(),Date.parse(date+"T23:59:00-08:00"))).toISOString();
+  let inputs=[];try{inputs=await discover(archive,date,at,null,[]);}catch{console.log(JSON.stringify({date,status:"discover_failed"}));continue;}
+  for(const x of inputs.filter(x=>x.platform==="PrizePicks"&&x.lane==="scheduled"&&Array.isArray(x.d?.rows))){
+   const c=tally(x.d.rows,{});tally(x.d.rows,total);
+   console.log(JSON.stringify({date,sport:x.sport,counts:c}));
+  }
+ }
+ console.log(JSON.stringify({status:"side_access_totals",days,counts:total,providerRequests:0,discordRequests:0,paidRequests:0}));
+})().catch(err=>{console.error(JSON.stringify({status:"audit_failed",reason:String(err?.message||"error").replace(/[^a-z0-9_ ]/gi,"").slice(0,80)}));process.exitCode=1;});

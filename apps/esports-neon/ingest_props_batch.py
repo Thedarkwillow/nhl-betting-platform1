@@ -78,6 +78,10 @@ def diff(cols, a="t", b="x"):
 
 def write_document(cur, x):
     """One snapshot document, all-or-nothing. Returns rows inserted per table."""
+    # The per-document savepoints run inside one session transaction, so ON COMMIT DELETE ROWS never fires between
+    # documents. Clear the scratch tables explicitly so one document never sees another document's rows.
+    for t in ("t_offers", "t_preds", "t_grades"):
+        cur.execute("DELETE FROM " + t)
     d = x["snapshot_document"]
     n = dict.fromkeys(("snapshot_documents", "offers", "predictions", "grades"), 0)
     cur.execute("SELECT " + ",".join(DOC_COLS) + " FROM props.snapshot_documents WHERE r2_key=%s OR document_key=%s", (d["r2_key"], d["document_key"]))

@@ -118,6 +118,8 @@ if(require.main===module)(async()=>{
  for(const date of [day(now-86400000),day(now)]){
   const r=await build(a,date,now,deps);
   const summary={date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,ready:r.ready};
+  // Preview: print the provisional pick-by-pick record (owner-authorized derived names) without posting anything.
+  if(process.env.RECORD_PREVIEW==="1"){console.log(JSON.stringify({status:"record_preview",...summary}));for(const it of r.items)console.log(it.content);continue;}
   if(!r.ready){console.log(JSON.stringify({status:"record_not_ready",...summary}));continue;}
   const out=await D.deliver(a,process.env,cfg,r.items,fetch,{botId:v.botId,production:true});
   console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"record_delivery_unconfirmed":out.sent?"record_delivered":"record_already_delivered",...summary,messages:r.items.length,sent:out.sent,alreadyClaimed:out.alreadyClaimed,failed:out.failed,unconfirmedClaims:out.unconfirmedClaims}));

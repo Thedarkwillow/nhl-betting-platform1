@@ -19,14 +19,15 @@ For the four observed More Goblins, Power increased as the threshold approached 
 
 ## Mixed NHL/NFL preview
 
-One four-game lineup shown in both Power and Flex views at a $10 entry fee. The legs were Josh Doan (BUF–OTT), Aleksander Barkov (FLA–PHI) and Ryan Nugent-Hopkins (EDM–MTL), all Goblin More 0.5 shots on goal, plus Mason Rudolph (PIT–JAC) Standard More 182.5 passing yards. The owner confirmed the lineup was identical between the views.
+Two four-game configurations, each shown in Power and Flex views at a $10 entry fee. The baseline legs were Josh Doan (BUF–OTT), Aleksander Barkov (FLA–PHI) and Ryan Nugent-Hopkins (EDM–MTL), all Goblin More 0.5 shots on goal, plus Mason Rudolph (PIT–JAC) Standard More 182.5 passing yards. The owner confirmed the baseline lineup was identical between the views. The second configuration changed only Rudolph to Goblin More 170.5.
 
 | Reference | Power 4/4 | Flex 4/4 | Flex 3/4 |
 |---|---:|---:|---:|
-| Exact mixed lineup preview | 2.5× ($25) | 1.9× ($19) | 0.5× ($5) |
+| Mixed lineup with Rudolph Standard More 182.5 | 2.5× ($25) | 1.9× ($19) | 0.5× ($5) |
+| Mixed lineup with Rudolph Goblin More 170.5 | 2.3× ($23) | 1.8× ($18) | 0.5× ($5) |
 | In-app standard four-pick payout chart | 10× | 6× | 1.5× |
 
-The chart is a general reference. The mixed slip has three Goblins and one Standard, so its comparison with the chart cannot isolate a sport-mix adjustment. A mixed-lineup quote with Rudolph More 171.5 and the same three NHL legs is still missing.
+The chart is a general reference. The mixed slip has three Goblins and one Standard, so its comparison with the chart cannot isolate a sport-mix adjustment. The 170.5 swap retained 92% of the mixed Standard Power multiplier and reduced gross returns by $2 at Power 4/4 and $1 at Flex 4/4. Flex 3/4 was unchanged. The earlier same-game swap used 171.5 and retained about 82.9%. The different alternate threshold and companion legs prevent isolating the effect of same-game overlap or mixing sports. An exact mixed-lineup quote for More 171.5 remains unobserved.
 
 ## Capture and validation
 

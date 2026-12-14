@@ -54,6 +54,19 @@ The displayed quote changed by +$12.50, +$10 and +$2.50 respectively at a $10 en
 
 In the follow-up on the four-game NFL/NHL slip, the owner reported that flipping the side left the displayed payouts unchanged. The conversation referred to Rudolph's 182.5 Standard selection with the three NHL Goblins fixed. The Less preview was not supplied, so this observation has no independently verified Less multipliers. Keep it separate from the screenshot-verified same-game side flip. The difference between the two observations does not isolate game overlap from sport mix or companion tiers.
 
+## Five-game NHL all-Goblin preview
+
+Three views of one $10 five-pick lineup from the Dec. 14 NHL slate. All five were Goblin More 0.5 shots on goal. The app displayed Josh Doan (BUF–OTT), Michael Misa (VAN–SJ), Aleksander Barkov (FLA–PHI), Ryan Nugent-Hopkins (EDM–MTL), and Vincent Trocheck (UTA–COL). Matchup labels are transcribed from the preview.
+
+| Format | Correct | Quoted multiplier | Gross return on $10 |
+|---|---:|---:|---:|
+| Power | 5/5 | 1.8× | $18.00 |
+| Flex | 5/5 | 1.4× | $14.00 |
+| Flex | 4/5 | 0.5× | $5.00 |
+| Flex | 3/5 | 0.25× | $2.50 |
+
+For reference, the published base five-pick schedule is 20× Power and 10× / 2× / 0.4× Flex. This is one all-Goblin quote across five distinct games. It establishes neither a general all-Goblin payout nor each leg's individual adjustment. The Power 5/5 payout alone implies a 55.6% break-even all-hit probability if other outcomes return zero.
+
 ## Capture and validation
 
 - Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.

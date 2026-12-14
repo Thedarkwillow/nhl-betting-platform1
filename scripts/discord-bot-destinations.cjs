@@ -11,6 +11,9 @@ const {config:verifiedConfig,protectedWindow}=require("./elite-strikers-discord-
 const {buildSuggestions,isQualifiedSuggestion}=require("./project-discord-suggestions.cjs");
 const API="https://discord.com/api/v10",snow=x=>typeof x==="string"&&/^\d{17,20}$/.test(x);
 const DESTS=["newProps","lineChanges","recommendations"];
+// Optional research watchlist channels (Goblin and Standard), each with its own channel, cap and dedup ledger.
+const WATCHLIST_DESTS=new Set(["goblinWatchlist","standardWatchlist"]);
+const watchlistChannel=(cfg,dest)=>dest==="goblinWatchlist"?cfg.watchlist:dest==="standardWatchlist"?cfg.standardWatchlist:null;
 const hash=x=>createHash("sha256").update(x).digest("hex");
 function config(env){
  // Prefer the exact secret verified by live run 48502083062. The older schema is retained only for compatibility.
@@ -21,7 +24,8 @@ function config(env){
    try{split=JSON.parse(env.ELITE_STRIKERS_PLATFORM_ROUTES);}catch{return {status:"invalid_split_routes"};}
    if(!split||Object.keys(split).sort().join(",")!=="PrizePicks,Underdog"||!["PrizePicks","Underdog"].every(p=>split[p]&&Object.keys(split[p]).sort().join(",")===[...DESTS].sort().join(",")&&DESTS.every(d=>snow(split[p][d])))||new Set([...Object.values(split.PrizePicks),...Object.values(split.Underdog)]).size!==6)return {status:"invalid_split_routes"};
   }
-  return {status:env.ELITE_STRIKERS_ENABLED==="0"?"configured_disabled":"enabled",verifiedSchema:true,guildId:c.guildId,channels:{newProps:c.channels["new-props"],lineChanges:c.channels["line-changes"],recommendations:c.channels.recommendations},split,watchlist: snow(env.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID)&&![...Object.values(c.channels),...Object.values(split?.PrizePicks??{}),...Object.values(split?.Underdog??{})].includes(env.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID)?env.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID:null};
+  return {status:env.ELITE_STRIKERS_ENABLED==="0"?"configured_disabled":"enabled",verifiedSchema:true,guildId:c.guildId,channels:{newProps:c.channels["new-props"],lineChanges:c.channels["line-changes"],recommendations:c.channels.recommendations},split,watchlist: snow(env.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID)&&![...Object.values(c.channels),...Object.values(split?.PrizePicks??{}),...Object.values(split?.Underdog??{})].includes(env.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID)?env.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID:null,
+   standardWatchlist:snow(env.ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID)&&![...Object.values(c.channels),...Object.values(split?.PrizePicks??{}),...Object.values(split?.Underdog??{}),env.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID].includes(env.ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID)?env.ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID:null};
  }
  if(!env.ELITE_STRIKERS_DISCORD)return {status:"not_configured"};
  let c;try{c=JSON.parse(env.ELITE_STRIKERS_DISCORD);}catch{return {status:"invalid_config"};}
@@ -57,9 +61,10 @@ async function verify(env,cfg,client=fetch){
  const bot=await me.json();if(bot?.bot!==true||!snow(bot.id))return {status:"bot_authentication_failed"};
  const out={},targets=cfg.split?Object.entries(cfg.split).flatMap(([p,channels])=>DESTS.map(d=>[p+"."+d,channels[d]])):DESTS.map(d=>[d,cfg.channels[d]]);
  if(cfg.watchlist)targets.push(["goblinWatchlist",cfg.watchlist]);
+ if(cfg.standardWatchlist)targets.push(["standardWatchlist",cfg.standardWatchlist]);
  for(const [d,id] of targets){const r=await api(client,token,"GET","/channels/"+id);const j=r.status===200?await r.json():null;
   out[d]=j&&j.id===id&&j.guild_id===cfg.guildId&&j.type===0?"verified":"unverified_http_"+r.status;}
- return {status:targets.every(([d])=>d==="goblinWatchlist"||out[d]==="verified")?"all_destinations_verified":"destination_unverified",destinations:out,botId:bot.id};
+ return {status:targets.every(([d])=>WATCHLIST_DESTS.has(d)||out[d]==="verified")?"all_destinations_verified":"destination_unverified",destinations:out,botId:bot.id};
 }
 
 // Public aggregates only: never read restricted player-level Underdog rows. The comparison
@@ -174,7 +179,9 @@ function namedObservations(report,inputs,now,convert){
 const WATCHLIST_PER_GAME=5;
 const ADVERSE=new Set(["out","doubtful","questionable"]);
 const WATCHLIST_SPORTS=new Set(["NBA","NHL","NFL"]);
-function goblinWatchlist(report,inputs,now,convert){
+function goblinWatchlist(report,inputs,now,convert,{tier="goblin"}={}){
+ if(!["goblin","standard"].includes(tier))throw Error("watchlist_tier");
+ const TIER=tier==="goblin"?"Goblin":"Standard",dest=tier+"Watchlist";
  const stats={snapshots:0,offers:0,batches:0,excluded:{}},miss=k=>{stats.excluded[k]=(stats.excluded[k]??0)+1;};
  const source="partner-api.prizepicks.com",out=[];
  if(report?.kind!=="public_multisport_board_model_research_v1"||report.ownerApprovedDerivedPartnerPublication!==true||report.researchOnly!==true||report.rawRowsPublished!==0||!Array.isArray(report.rows)||!Array.isArray(report.results))return {items:out,stats:{...stats,status:"report_unverified"}};
@@ -199,13 +206,13 @@ function goblinWatchlist(report,inputs,now,convert){
   const key=(player,market,line,start)=>JSON.stringify([player,market,line,start]);
   const offers=new Map();
   for(const o of convert(sport,archived[0].d.rows,snap.observedAt,{allTiers:true})){
-   if(!o?.identity||!o.offerId||o.tier!=="goblin")continue;
+   if(!o?.identity||!o.offerId||o.tier!==tier)continue;
    const k=key(o.identity.player,o.market,o.line,dt(o.identity.startAt));
    offers.set(k,offers.has(k)?null:o);
   }
   const used=new Set();
   for(const r of report.rows){
-   if(r?.platform!=="PrizePicks"||r.source!==source||r.sport!==sport||r.tier!=="goblin"||r.sourceDigest!==snap.sourceDigest||r.observedAt!==snap.observedAt||r.researchOnly!==true||r.notRecommendation!==true)continue;
+   if(r?.platform!=="PrizePicks"||r.source!==source||r.sport!==sport||r.tier!==tier||r.sourceDigest!==snap.sourceDigest||r.observedAt!==snap.observedAt||r.researchOnly!==true||r.notRecommendation!==true)continue;
    const start=dt(r.gameStartAt);
    if(!(start>now)){miss("started");continue;}
    if(!safe(r.player)||!safe(r.market)||!Number.isFinite(r.line)){miss("unsafe_display");continue;}
@@ -217,7 +224,7 @@ function goblinWatchlist(report,inputs,now,convert){
    if(o===null){miss("original_offer_ambiguous");continue;}
    const sides=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s));
    if(!sides.length||sides.length!==(o.sides??[]).length||!sides.includes(r.side)){miss("original_side_unverified");continue;}
-   if(used.has(o.offerId))continue;used.add(o.offerId);
+   const usedKey=o.offerId+"|"+r.side;if(used.has(usedKey))continue;used.add(usedKey);
    const pair=[r.team,r.opponent].sort(),g=JSON.stringify([start,sport,pair]);
    if(!groups.has(g))groups.set(g,{start,sport,pair,observedAt:snap.observedAt,rows:[]});
    const c=r.contextResearch,h=r.historyProfile;
@@ -244,22 +251,22 @@ function goblinWatchlist(report,inputs,now,convert){
    const h=r.historyProfile,w=h.windows,c=r.contextResearch,hh=h.headToHead,wl=h.workload;
    const used=COMPONENTS.filter((_,i)=>c.components&(1<<i)).map(x=>x.replace("_"," ")).join(", ");
    const injury=c.availability==="unknown"?"none":c.availability;
-   return "**"+label(r.player)+" ("+r.team+") — "+sides.join(" / ")+" "+r.line+" "+market(r.market)+"**\n"+
+   return "**"+label(r.player)+" ("+r.team+") — "+(tier==="goblin"?sides.join(" / "):r.side)+" "+r.line+" "+market(r.market)+"**\n"+
     "Hit L5 "+pct(w[0],5,r.side)+" · L10 "+pct(w[1],10,r.side)+" · L20 "+pct(w[3],20,r.side)+" · L20 avg "+num(w[3].mean)+
     " · H2H "+(hh?.n?(r.side==="Lower"?hh.lower:hh.higher)+"/"+hh.n+" (avg "+num(hh.mean)+")":"none")+
     (wl?" · workload "+num(wl.mean)+" "+label(wl.unit)+" (L"+wl.n+")":"")+" · inj: "+injury+"\n"+
     (r.opponentProfile?"Opp "+r.opponent+" allows "+num(r.opponentProfile.perGame)+" "+market(r.market)+"/g (L"+r.opponentProfile.games+", "+ordinal(r.opponentProfile.rank)+" most of "+r.opponentProfile.teams+")\n":"")+
     "Score "+(100*score).toFixed(1)+"/100 (uncalibrated) · inputs: "+(used||"n/a");
   });
-  const head0=n=>"🟢 **Goblin Watchlist — PrizePicks "+g.sport+"** · "+g.pair.join(" vs ")+" · "+pt(g.start)+"\nTop "+n+" of "+best.size+" verified Goblins by research score\n\n";
+  const head0=n=>(tier==="goblin"?"🟢":"🔵")+" **"+TIER+" Watchlist — PrizePicks "+g.sport+"** · "+g.pair.join(" vs ")+" · "+pt(g.start)+"\nTop "+n+" of "+best.size+" verified "+TIER+" offers by research score"+(tier==="standard"?" (best side per player and market)":"")+"\n\n";
   const head=head0(picks.length);
   const footer="\n\nResearch only: uncalibrated scores, not probabilities or qualified picks. Original offer verified in capture "+g.observedAt+" UTC; participation and live availability unverified. Opp = team total allowed to all players, not position-specific.";
   let body=lines.join("\n\n");
   while(lines.length>1&&(head+body+footer).length>1900){lines.pop();body=lines.join("\n\n");}
   const shown=picks.slice(0,lines.length);stats.selected-=picks.length-shown.length;
   const content=head0(shown.length)+body+footer;
-  out.push({id:hash(JSON.stringify(["es_goblin_watchlist_v3",g.sport,g.start,g.pair,shown.map(x=>x.member)])),dest:"goblinWatchlist",platform:"PrizePicks",deliveryType:"watchlistBatch",expiresAt:g.start,content,
-   members:shown.map(({r,o})=>({offerId:o.offerId,sport:g.sport,sourceDigest:r.sourceDigest,observedAt:r.observedAt,player:r.player,team:r.team,opponent:r.opponent,market:r.market,line:r.line,side:r.side,gameStartAt:r.gameStartAt,score:r.contextResearch.score}))});
+  out.push({id:hash(JSON.stringify([tier==="goblin"?"es_goblin_watchlist_v3":"es_standard_watchlist_v1",g.sport,g.start,g.pair,shown.map(x=>x.member)])),dest,platform:"PrizePicks",deliveryType:"watchlistBatch",expiresAt:g.start,content,
+   members:shown.map(({r,o})=>({...(tier==="goblin"?{}:{tier}),offerId:o.offerId,sport:g.sport,sourceDigest:r.sourceDigest,observedAt:r.observedAt,player:r.player,team:r.team,opponent:r.opponent,market:r.market,line:r.line,side:r.side,gameStartAt:r.gameStartAt,score:r.contextResearch.score}))});
  }
  stats.batches=out.length;
  return {items:out,stats};
@@ -322,10 +329,11 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
  for(const it of items){
   if(blocked(now())){res.protectedWindow=true;break;}
   // Existing destinations keep the 4-send cap per run; the separate watchlist channel has its own 4-send cap.
-  if(production&&(it.dest==="goblinWatchlist"?(res.byDest.goblinWatchlist??0)>=4:res.sent-(res.byDest.goblinWatchlist??0)>=4))continue;
-  if(!(DESTS.includes(it.dest)||it.dest==="goblinWatchlist"&&cfg.watchlist&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch","watchlistRecord"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
+  const watchSent=(res.byDest.goblinWatchlist??0)+(res.byDest.standardWatchlist??0);
+  if(production&&(WATCHLIST_DESTS.has(it.dest)?(res.byDest[it.dest]??0)>=4:res.sent-watchSent>=4))continue;
+  if(!(DESTS.includes(it.dest)||WATCHLIST_DESTS.has(it.dest)&&watchlistChannel(cfg,it.dest)&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch","watchlistRecord"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
   if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;continue;}
-  const channel=it.dest==="goblinWatchlist"?cfg.watchlist:cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
+  const channel=WATCHLIST_DESTS.has(it.dest)?watchlistChannel(cfg,it.dest):cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
   if(!snow(channel))throw Error("unverified_platform_route");
   const base="morning/discord-bot-ledger/"+cfg.guildId+"/"+channel+"/"+it.dest+"/"+it.id;
   const confirmedKey=base+"-confirmed.json",reservedKey=base+"-reserved.json";
@@ -351,7 +359,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
  }
  return res;
 }
-module.exports={watchlistWindowException,config,route,digests,verify,deliver,productionItems,namedObservations,goblinWatchlist,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
+module.exports={WATCHLIST_DESTS,watchlistWindowException,config,route,digests,verify,deliver,productionItems,namedObservations,goblinWatchlist,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
 if(require.main===module)(async()=>{
  const mode=process.env.ES_MODE??"verify",cfg=config(process.env);
  const exception=mode==="deliver"&&watchlistWindowException(Date.now(),process.env.ES_WINDOW_EXCEPTION)?process.env.ES_WINDOW_EXCEPTION:null;
@@ -382,7 +390,8 @@ if(require.main===module)(async()=>{
     const combined=[];for(let i=0;i<Math.max(named.length,under.length);i++){if(named[i])combined.push(named[i]);if(under[i])combined.push(under[i]);}
     const recs=items.filter(x=>x.dest==="recommendations"),summaries=items.filter(x=>x.dest!=="recommendations");
     const wl=v.destinations.goblinWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner):{items:[],stats:{status:"destination_unverified"}};
-    watchlistStats=wl.stats;const watchlist=wl.items;
+    const sw=v.destinations.standardWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{tier:"standard"}):{items:[],stats:{status:"destination_unverified"}};
+    watchlistStats={goblin:wl.stats,standard:sw.stats};const watchlist=[...wl.items,...sw.items];
     // Window exception: only the watchlist for games starting within the next hour.
     if(exception)items.splice(0,items.length,...watchlist.filter(x=>x.expiresAt<=now+3600000));
     else items.splice(0,items.length,...recs,...watchlist,...combined,...summaries);

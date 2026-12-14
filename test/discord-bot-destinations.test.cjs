@@ -173,7 +173,7 @@ test("Goblin watchlist keeps one threshold per player and market and only the to
  const doc={...report,rows:offers.map(o=>wlRow(o))},inp=[{...inputs[0],d:{...inputs[0].d,rows:offers}}];
  const {items,stats}=D.goblinWatchlist(doc,inp,now,convert);
  a.equal(items.length,1);a.equal(stats.offers,24);a.equal(stats.excluded.alternate_threshold,16);a.equal(stats.selected,5);
- const c=items[0].content;a.match(c,/Top 5 of 8 verified Goblins/);a.ok(c.length<=1900);
+ const c=items[0].content;a.match(c,/Top 5 of 8 verified Goblin offers/);a.ok(c.length<=1900);
  for(let p=0;p<8;p++)a.equal((c.match(new RegExp("Batch Player "+p+" "))??[]).length,p>=3?1:0);
  // The best-scored (here the highest) threshold is the one kept.
  a.match(c,/Batch Player 7 \(WAS\) — Higher 23\.5/);
@@ -259,4 +259,29 @@ test("opponent-allowed profile is as-of, team-level, ranked and validated",()=>{
  a.equal(O.opponentIndex(rows.filter(r=>!r.eventId.match(/^e([4-9]|1[01])/)),"NFL",at).lookup("receiving_yards","AAA"),undefined);
  a.equal(O.opponentIndex(rows,"NFL","2027-12-13T14:00:00.000Z").lookup("receiving_yards","AAA"),undefined);
  a.equal(O.validOpponentProfile({...p,rank:5}),false);a.equal(O.validOpponentProfile({...p,extra:1}),false);
+});
+test("Standard watchlist picks the best-scored side per player and market and uses its own channel and cap",async()=>{
+ const {report,inputs,convert}=wlFixture();
+ const both=(id,player,line)=>wlOffer(id,player,line,{tier:"standard",sides:["Higher","Lower"]});
+ const offers=[both("s1","Std One",10.5),both("s2","Std Two",20.5),wlOffer("g1","Gob One",1.5)];
+ const row=(o,side,score)=>{const r=wlRow(o);return {...r,side,contextResearch:{...r.contextResearch,score}};};
+ const rows=[row(offers[0],"Higher",0.6),row(offers[0],"Lower",0.8),row(offers[1],"Higher",0.7),row(offers[1],"Lower",0.65),wlRow(offers[2])];
+ const doc={...report,rows},inp=[{...inputs[0],d:{...inputs[0].d,rows:offers}}];
+ const {items,stats}=D.goblinWatchlist(doc,inp,now,convert,{tier:"standard"});
+ a.equal(items.length,1);a.equal(stats.offers,4);a.equal(stats.selected,2);a.equal(items[0].dest,"standardWatchlist");
+ const c=items[0].content;a.match(c,/Standard Watchlist — PrizePicks NFL/);a.match(c,/Std One \(WAS\) — Lower 10\.5/);a.match(c,/Std Two \(WAS\) — Higher 20\.5/);a.ok(!c.includes("Gob One"));
+ a.match(c,/best side per player and market/);a.equal(items[0].members[0].tier,"standard");
+ a.ok(D.goblinWatchlist(doc,inp,now,convert).items[0].content.includes("Gob One"));
+ a.notEqual(D.goblinWatchlist(doc,inp,now,convert).items[0].id,items[0].id);
+ const cfgS=D.config({...env,ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID:"1011111111111111111",ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID:"1211111111111111111"});
+ a.equal(cfgS.standardWatchlist,"1211111111111111111");
+ a.equal(D.config({...env,ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID:"1011111111111111111",ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID:"1011111111111111111"}).standardWatchlist,null);
+ const store=new Map(),arch={putIfAbsent:async(k,v)=>store.has(k)?false:(store.set(k,v),true),read:async k=>store.get(k)||null};let posts=[];
+ const client=async(u,o)=>{posts.push(u);return {status:200,json:async()=>({id:String(100000000000000000+posts.length),channel_id:u.split("/channels/")[1].split("/")[0],author:{id:"611111111111111111"},content:JSON.parse(o.body).content})};};
+ const mk=(dest,i)=>({id:require("node:crypto").createHash("sha256").update(dest+i).digest("hex"),dest,platform:"PrizePicks",deliveryType:"watchlistBatch",content:dest+i});
+ const r=await D.deliver(arch,env,cfgS,[...[0,1,2,3,4].map(i=>mk("goblinWatchlist",i)),...[0,1,2,3,4].map(i=>mk("standardWatchlist",i))],client,{now:()=>now,botId:"611111111111111111",production:true});
+ a.equal(r.byDest.goblinWatchlist,4);a.equal(r.byDest.standardWatchlist,4);a.equal(posts.filter(u=>u.includes("1211111111111111111")).length,4);
+ const R=require("../scripts/goblin-watchlist-record.cjs");
+ a.equal(R.recordItems("2026-12-13",[{...items[0].members[0],outcome:"hit",actual:9}],"standard")[0].dest,"standardWatchlist");
+ a.match(R.recordItems("2026-12-13",[{...items[0].members[0],outcome:"hit",actual:9}],"standard")[0].content,/Standard Watchlist record/);
 });

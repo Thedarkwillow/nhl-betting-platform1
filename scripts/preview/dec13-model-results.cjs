@@ -22,7 +22,7 @@ const date=process.env.PREVIEW_DATE||"2026-12-13";
    let f;if(late)f="late";else if(!r)f="noGrade";else if(["pending","void","push"].includes(r.outcome))f=r.outcome;
    else if(!["higher","lower"].includes(r.outcome))f="other";else f=((p>=0.5)===(r.outcome==="higher"))?"hit":"miss";
    const tier=x.tier??"standard";
-   for(const k of [m+"|ALL",m+"|"+x.sport,m+"|"+x.sport+"|"+x.platform+"|"+tier,m+"|"+x.platform+"|"+tier])bump(k,f);}}
+   for(const k of [m+"|ALL",m+"|"+x.sport,m+"|"+x.sport+"|"+x.platform+"|"+tier,m+"|"+x.platform+"|"+tier,"SIDE|"+m+"|"+x.sport+"|"+x.platform+"|"+tier+"|"+(p>=0.5?"higher":"lower")])bump(k,f);}}
  console.log(JSON.stringify({date,snapshots:snaps.map(s=>({readbackAt:s.readbackAt,rows:s.rows.length,v5:s.v5?.revision??null})),uniqueProps:props,gradedRowsLoaded:rows.length}));
  for(const k of Object.keys(out).sort()){const b=out[k],d=b.hit+b.miss;console.log("RESULT\t"+k+"\t"+JSON.stringify({...b,decided:d,hitRate:d?Math.round(b.hit/d*1000)/10:null}));}
 })().catch(e=>{console.error("preview_failed",String(e?.message).slice(0,200));process.exitCode=1;});

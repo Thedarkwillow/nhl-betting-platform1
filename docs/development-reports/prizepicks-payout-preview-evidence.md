@@ -1,0 +1,29 @@
+# PrizePicks alternate-line payout previews
+
+## Observed comparison
+
+Source: owner-provided PrizePicks app previews for the Dec. 14, 2026 Pittsburgh–Jacksonville game. Six unique configurations and two repeat previews. All four legs came from the same game. The fixed legs were Rico Dowdle More 30.5 rushing yards, Travis Hunter More 5.5 rushing yards, and Trevor Lawrence More 229.5 passing yards. Only Mason Rudolph's passing-yards selection changed.
+
+| Rudolph selection | Displayed tier | Yards below Standard (More only) | Power 4/4 | Flex 4/4 | Flex 3/4 |
+|---|---|---:|---:|---:|---:|
+| More 182.5 | Standard | 0 | 8.75× | 5× | 1.25× |
+| More 124.5 | Goblin | 58 | 5.5× | 4× | 0.75× |
+| More 149.5 | Goblin | 33 | 6.25× | 5× | 0.5× |
+| More 151.5 | Goblin | 31 | 6.5× | 5× | 0.5× |
+| More 171.5 | Goblin | 11 | 7.25× | 6× | 0.5× |
+| Less 191.5 | Goblin | — | 9× | 6× | 1× |
+
+In the matched $10 previews, swapping More 182.5 for More 171.5 changed the gross Power 4/4 return from $87.50 to $72.50 (−17.1%), the Flex 4/4 return from $50 to $60, and the Flex 3/4 return from $12.50 to $5. The Standard Power and Flex multipliers also matched between its $5 and $10 previews.
+
+For the four observed More Goblins, Power increased as the threshold approached Standard. The increments were uneven, and the Flex 4/4 and 3/4 schedules differed. Less 191.5 changes the direction, so exclude it from that comparison. These observations describe one fixed four-leg lineup and cannot isolate same-game pricing or establish a universal multiplier for a leg. No Demon or Underdog comparisons are available in this sample.
+
+## Capture and validation
+
+- Record each offer by platform, event, player, exact stat and period, threshold, side, tier and observation timestamp with timezone. Record the matched Standard threshold and distance when available for the same player, market, period and side. Keep unavailable values unknown.
+- Save the exact lineup, entry type, fee, any displayed promotion or guarantee, and each quoted payout outcome. Record a standalone leg multiplier only when the operator displays it explicitly.
+- Repeat Standard More 182.5 and Goblin More 171.5 with an identical set of three legs from other games. Compare each payout outcome and the Power ratio against 7.25 / 8.75 ≈ 0.829 from this sample. If the original board has closed, use a fresh, matched pair and record it as separate evidence.
+- Use previews only. This sample provides payout observations. It supplies no settlement evidence, probability estimates, model qualification or live expected value.
+
+Related roadmap items: RP-LIVE-PAYOUT-01, P05-03 and EDGE-09. [Master roadmap](../MASTER_BETTING_PLATFORM_ROADMAP.md)
+
+Platform context: [PrizePicks payout help](https://www.prizepicks.com/help-center/payouts).

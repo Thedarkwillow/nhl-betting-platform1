@@ -355,3 +355,31 @@ manifests, 71 events (each priced in both slots). Database size 171 MB (164 MB b
 
 Next: load each new capture date after 11:00 PT; then the Odds API secondary rows family. Roadmap item NEON-SPORTSBOOK-LINES stays
 open until that family is designed and loaded.
+
+## 23:50Z run (15:50 PT) — NEON-SPORTSBOOK-LINES migration 009 (Odds API DFS-region quotes)
+
+No new handoffs to this lane; no failed runs since 21:00Z apart from superseded `Early-line forecasts` cancellations. Today's
+pre-capture date (2026-12-15) was already loaded. Stats handoffs `ci-2026-12-15-nba-boxscore-collector-403` and
+`ci-2026-12-15-nhl-stats-r2-archive` are not yet acknowledged by claude-models.
+
+### Migration 009 — restricted Odds API us_dfs quotes
+The props batch skips 10,325 `secondary_odds_api_row` rows; their source is the Odds API us_dfs archive written by
+`scripts/odds-dfs-board-recovery.cjs` at `morning/<date>/<slot>/odds-dfs-scheduled/` (immutable run receipt, per-event receipt and
+event document; e.g. 12-15 06 slot: NBA 1,139 / 1,210 rows, NHL 381 / 393 rows per event). Migration
+`apps/esports-neon/sql/009_odds_api_dfs_quotes.sql` adds, in schema `sportsbook_quotes` (apart from native offers in `props`):
+- `odds_api_dfs_events` — archive key and sha256, per-event receipt key and sha256, run receipt key and sha256, date, slot,
+  sport (NBA/NHL/NFL or the five esports titles), sport key, event, teams as archived, commence time, observed_at, markets,
+  quote counts per provider book, provider, `native_offer_verified` (CHECK false), rights label. Keys must equal date/slot/sport/event.
+- `odds_api_dfs_quotes` — `provider_book` (`prizepicks`/`underdog`, the provider's own label, never a native offer), market,
+  player name as archived, side Over/Under, line, price and multiplier exactly as reported (multiplier nullable; never turned
+  into a tier or payout), provider update ≤ observed_at and within 30 minutes; composite FK to its document.
+- Insert-only triggers; existing `pn_sportsbook_quotes_writer` gets SELECT/INSERT only; no website or public grant.
+
+Loader `scripts/neon-odds-dfs-intake.cjs` reads only events that the slot's run receipt lists as archived and read back,
+checks every document against both its per-event receipt and the run receipt sha256, and quarantines by code; no provider calls.
+`ingest_odds_dfs.py` inserts in one transaction and reads back count and exact sums of line, price and multiplier per document.
+Workflow `neon-odds-dfs-intake.yml` (dispatch: date/offset/limit ≤100/apply) uses the same pinned-staging gate.
+
+Evidence (local): `node --test test/neon-odds-dfs-intake.test.cjs` 3/3; `checks/odds_dfs_schema.py` ok on disposable PostgreSQL 16.
+Size note: about 20 events × ~800 quotes × 2 slots per day — the dry runs will give exact counts; the per-date load plan and
+size check (DB 171 MB, propose retention before 600 MB) come before any bulk apply.

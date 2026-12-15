@@ -104,3 +104,33 @@
 
 ## Handoffs acknowledged
 - cg-20261214-shard-deadline, cg-20261214-nba-direction-audit, cg-20261214-continuity-models (see lane file).
+
+# Claude Models — 2026-12-15 (scheduled run, 13:15 PT)
+
+## Verified
+- Early-line scoring (#1202, #1215) accepted: run 49618201805 handled the whole pending list (pending 1,729, batch
+  1,729, deferred 0; the earlier run 49542561430 deferred 861). Model jobs V1 27, V2 23, V3 73, V4+V5 101 minutes, all
+  under 210; combine `early_forecasts_frozen`, 621 events scored.
+- Sharded snapshot (#1197) at the 07:45 PT slot (run 49580130463) succeeded: `parallel=verified_identical_v1_v2`,
+  `shards=4`, 7,383 rows, every model scored. V3/V4 stage 7,882 s. Shard workers took 98 to 177 minutes against a
+  190-minute limit, so sharding cut much less than 4x: each shard repeats the loading (about 25 min) and the full V1/V2
+  check (about 30 min). The 10:45 PT run 49618813484 was still running at 21:15 UTC.
+- V3 evaluation reports on main after #1186: 148 and 173 minutes (limit 240), still growing.
+
+## Change (branch claude/project-thread-yd0tc7; handoff cg-20261214-shard-deadline)
+- `scripts/challenger-pregame-snapshot.cjs`: the parent reads its own run's job list (read-only Actions metadata,
+  cached one minute across the eight pollers). It no longer falls back to scoring a shard at a fixed deadline while
+  that shard's worker job is still active. A completed worker gets one final readback; if the result is still missing
+  the parent scores that shard (as before). If a worker is still active, or its state is unknown, 240 minutes after the
+  clock, the parent fails closed instead of scoring a shard twice. Without job state (local runs) behaviour is unchanged.
+- `.github/workflows/challenger-pregame-snapshot.yml`: snapshot job gets `actions: read`, `GITHUB_TOKEN`,
+  `SNAPSHOT_WORKER_HARD_MIN=240`.
+- Tests: `test/snapshot-remote-workers.test.cjs` (late result found by the final readback, completed-without-result
+  fallback, fail-closed when active or unknown, cached job-state lookup).
+
+## Acceptance (pending)
+- Dec 16 07:45 PT slot, no restart or replay: snapshot `challenger_pregame_frozen`, `parallel=verified_identical_v1_v2`.
+- Then a `verify-snapshot-parallel.yml` sequential reproduction with verdict identical (still outstanding for #1197).
+
+## Next
+- If V4 shards keep nearing 190 minutes, raise the worker limit or use more shards (the bit-identical check stays).

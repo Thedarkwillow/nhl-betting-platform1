@@ -75,6 +75,10 @@ jobs:
     needs: clock
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    # actions: read lets the parent see its own worker jobs' state (it never scores a shard whose worker is still active).
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -94,5 +98,10 @@ jobs:
           # Dec 12 07:45: V3 took 62 min and V4 over 100 min on workers as rows grew; each verified worker is now
           # accepted on its own and only a missing model is scored here (sequential fallback within 360 min).
           # With shards, only a missing shard is scored here (about a quarter of a model's time).
+          # Fallback gating (handoff cg-20261214-shard-deadline): with job state available the parent waits while a
+          # worker job is active, gives a completed job one final readback before scoring its shard, and fails closed if
+          # a worker is still active (or its state unknown) 240 min after the clock. WAIT_MIN applies only without job state.
           SNAPSHOT_WORKER_WAIT_MIN: '180'
+          SNAPSHOT_WORKER_HARD_MIN: '240'
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/challenger-pregame-snapshot.cjs

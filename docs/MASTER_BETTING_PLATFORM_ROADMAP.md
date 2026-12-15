@@ -6,8 +6,17 @@ Task checklist only. Checked means the existing acceptance requirements were ver
 
 Development history and evidence: [archived roadmap](./ROADMAP_HISTORY_2026-12-10.md) · [ongoing development reports](./development-reports/README.md).
 
-## Outstanding tasks (437)
+## Outstanding tasks (446)
 
+- [ ] **[NEON-PLAYER-STATS]** Neon restricted player game statistics: NBA box scores, NHL skater/goalie logs, NFL player game stats, esports per-map player stats, from authorized archives only, with read-back counts. (Claude Infrastructure, owner directive Dec 13)
+- [ ] **[NEON-SPORTSBOOK-LINES]** Neon restricted sportsbook player-prop quotes table (migration 005+), loaded from existing sportsbook archives and the secondary Odds API rows; kept separate from native PrizePicks/Underdog offers. (Claude Infrastructure, owner directive Dec 13)
+- [ ] **[NEON-GAMES-RESULTS]** Neon games and results: schedules, final scores, finality evidence, teams/opponents/home-away, esports matches/series/maps, vetoes and patch. (Claude Infrastructure, owner directive Dec 13)
+- [ ] **[NEON-IDENTITIES]** Neon identities and rosters with exact-match cross-source ID mappings (no fuzzy matching). (Claude Infrastructure, owner directive Dec 13)
+- [ ] **[NEON-AVAILABILITY]** Neon availability context (injuries, inactives, confirmed starters, lineup changes) in a restricted schema; never infer participation from absence. (Claude Infrastructure, owner directive Dec 13)
+- [ ] **[NEON-TEAM-CONTEXT]** Neon team context: pace, opponent defense by position/role, rest, travel/back-to-backs, esports map pools and recent form. (Claude Infrastructure, owner directive Dec 13)
+- [ ] **[NEON-NATIVE-OFFERS]** Neon PrizePicks/Underdog offered lines (standard, Goblin, Demon, alternates) with observation clocks and 6/9 AM line movement (props writer #1153). (Claude Infrastructure, owner directive Dec 13)
+- [ ] **[NEON-PREDICTIONS-GRADES]** Neon immutable pregame predictions, grades and qualification runs with exact model/version. (Claude Infrastructure, owner directive Dec 13)
+- [ ] **[NEON-PROVENANCE-OPS]** Neon provenance on every row (source, observed_at, archive digest, rights label) plus capture/ingest receipts and API quota usage. (Claude Infrastructure, owner directive Dec 13)
 - [ ] **[RP-V5-EVAL-CHAIN]** V5 evaluation has not run since 2026-12-12 04:52 UTC while V4 evaluations succeed; its workflow_run trigger no longer fires, so V5 fit rows cannot grow. Add a durable trigger and verify V5 evaluations resume. (Claude Models, Dec 13)
 - [ ] **[RP-MULTISPORT-QUALIFICATION-EVIDENCE-47]** Owner requests all remaining qualification repairs Dec 3. ([full task](./ROADMAP_HISTORY_2026-12-10.md#L300))
 - [ ] **[RP-NBA-ODDS-PRIMARY-46]** Owner directs The Odds API always as NBA primary for scheduled and manual PrizePicks/Underdog research. Dec 3 15:48 Pacific manual capture read back 17,799 archived offers; NBA PrizePicks 429, Underdog 530. Automatic… ([full task](./ROADMAP_HISTORY_2026-12-10.md#L302))

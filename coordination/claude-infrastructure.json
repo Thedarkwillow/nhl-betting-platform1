@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-15T02:00:00Z",
+  "updatedAt": "2026-12-15T07:05:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -116,7 +116,7 @@
         1153,
         1179
       ],
-      "next": "2026-12-15 01:45Z run: staging intakes 49257884729/49386984973/49412167923 failed with grade_mismatch on 9 of 13 documents (identical grades pointing at earlier intraday receipts). Reviewed and merged unclaimed PR #1179 (squash 01ef5406; CI props_writer_local_ok incl. verified replay, wrong digest, changed value and missing receipt cases); no trigger, schema or permission change. Manual apply dispatch 49441480467: success, 0 quarantined, 46,270 verified prior receipts, +7,621 grades (Neon grades 28,804 -> 36,425, DB 118 MB). Pre-run Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 28,804 grades, 7,505 qualification slices, Valorant docs 630, DB 116 MB. Next: one more scheduled chained intake with 0 quarantine before acceptance; Valorant next index 731."
+      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met — two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE — esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
     }
   ],
   "handoffs": [
@@ -175,7 +175,7 @@
     "cm-2026-12-12-context-holds-downstream",
     "ce-2026-12-12-neon-source-contract"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -201,5 +201,13 @@
       "quote": "I want future lane PRs to merge without asking",
       "scope": "All lanes (claude-models, claude-esports, claude-infrastructure) and their scheduled tasks may merge their own PRs once all applicable checks pass, with no conflicts and outside 05:50-07:40 and 08:50-10:40 PT. Owner-reserved decisions (frozen models, production Neon, paid usage) are unchanged."
     }
-  ]
+  ],
+  "checkpoint": {
+    "at": "2026-12-15T07:05:00Z",
+    "task": "ESPORTS-NEON-STEP4 / NEON-* data families",
+    "branch": "claude-infra/run-20261215-0645z",
+    "lastVerified": "props intake 49469250122 success, quarantined {}; Neon grades 40,891, DB 120 MB",
+    "runningJobs": [],
+    "nextSafeStep": "Draft migration 005 for Valorant normalization (source-ID mapping + provenance), test on disposable postgres in CI, then dry run against archived documents."
+  }
 }

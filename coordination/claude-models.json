@@ -6,7 +6,7 @@
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
-    "name": "Prop Nexus \u2014 Claude Models (v2)",
+    "name": "Prop Nexus — Claude Models (v2)",
     "since": "2026-12-13T18:46:04.000Z",
     "previous": "Prop Nexus project thread session_01QSR65bQTo62qvQw8yi1kSy (Dec 12 07:32 UTC to Dec 13 18:50 UTC)",
     "note": "Owner direction (Willow, 2026-12-13 16:32 UTC via the Infrastructure thread): the scheduled task owns the lane. The project thread stood down; read pendingTasks for resume points. All branches of the thread (claude/project-thread-s1uajl) are merged."
@@ -523,7 +523,7 @@
     {
       "at": "2026-12-13T16:32:38Z",
       "topic": "Lane ownership",
-      "decision": "Models lane handed from the project thread to the scheduled task Prop Nexus \u2014 Claude Models (v2)."
+      "decision": "Models lane handed from the project thread to the scheduled task Prop Nexus — Claude Models (v2)."
     }
   ]
 }

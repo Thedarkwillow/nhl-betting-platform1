@@ -48,3 +48,43 @@ Next: confirm the next scheduled chained intake (after `Paper grade performance 
 checking off props-writer staging acceptance.
 
 Roadmap status unchanged by this run (evidence-only).
+
+## Run 2 — 06:45Z (22:45 PT Dec 14, outside protected windows)
+
+### Findings (runs since 01:30Z)
+- **Restricted props Neon staging intake**: both scheduled chained runs after #1179 succeeded with `quarantined: {}`:
+  [49465850340](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49465850340) (+4,466 grades, +1 qualification run / 650 slices)
+  and [49469250122](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49469250122) (0 new grades, +1 run / 650 slices);
+  46,270 verified prior grade receipts each. The 01:45Z acceptance condition (a scheduled chained intake with 0 quarantine) is met.
+- Early-line forecasts: 20+ `cancelled` runs had no started jobs — pending runs superseded in the `early-line-score`
+  concurrency group (GitHub keeps one pending run). Claimed by other lanes (#1202 merged 06:22Z); not touched.
+- Full regression suite / Goblin challenger cancellations: superseded by newer pushes/runs; no action.
+- No open claude-infrastructure PR or other session in this lane.
+
+### Neon staging readback (`br-royal-band-beb3c6j5`, read-only SQL)
+| family | rows |
+|---|---|
+| props.snapshot_documents | 13 |
+| props.offers | 48,699 |
+| props.predictions | 484,413 |
+| props.grades | 40,891 (36,425 + 4,466, matches run log) |
+| props.qualification_runs | 18 |
+| props.qualification_slices | 8,805 (7,505 + 650 + 650) |
+| esports_archive.valorant_match_documents | 630 |
+| esports.matches / match_maps / players / teams / player_map_stats | 0 / 0 / 0 / 0 / 0 |
+
+Database size 120 MB (118 MB at 01:45Z). Each chained intake adds one qualification run of ~650 slices; growth is small
+but should be watched against the 600 MB proposal threshold.
+
+### Roadmap
+Added the owner directive's nine Neon data families as unchecked tasks `NEON-PLAYER-STATS`, `NEON-SPORTSBOOK-LINES`,
+`NEON-GAMES-RESULTS`, `NEON-IDENTITIES`, `NEON-AVAILABILITY`, `NEON-TEAM-CONTEXT`, `NEON-NATIVE-OFFERS`,
+`NEON-PREDICTIONS-GRADES`, `NEON-PROVENANCE-OPS` (none checked).
+
+### Next: Valorant normalization (first data family)
+Archived Valorant documents hold `sourceMatchId`, `sourceEventId`, `team1Id/team2Id`, `finalObserved`, per-map
+`map/team1Score/team2Score/sourceMapId`, and per-player `sourcePlayerId/playerTag/sourceTeamId/agent/kills/deaths/assists/acs`.
+They carry no team names, and 001 `esports.*` has no provenance columns or unique source-ID mapping. Loading into 001 as is
+would require inventing team names or risking duplicate identities, so the next step is migration 005: exact source-ID mapping
+tables (unique per source), provenance (source, observed_at, archive_sha256, rights label) and insert-only writer grants;
+test on disposable PostgreSQL in CI, then a dry run against the 630 documents before any staging apply.

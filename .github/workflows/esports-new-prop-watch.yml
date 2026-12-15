@@ -13,8 +13,20 @@ on:
     # 05:50-07:40 and 08:50-10:40 Pacific. One request per league, one attempt, stops on 429/403.
     # Freezes run only for titles with newly listed props (line moves are recorded, and the 3-hour run freezes them).
     - cron: '7,37 * * * *'
+  # GitHub dropped almost every :07/:37 slot (1 scheduled run in the 24h to 2026-12-15 01:00Z). The esports collectors
+  # below are dispatched by the Cloudflare scheduler worker at most non-capture Pacific hours, so each completion also
+  # starts a poll. The guard step skips a poll when another one started in the last 25 minutes.
+  workflow_run:
+    workflows:
+      - BreakingPoint COD per-map collection
+      - gol.gg LoL per-game collection
+      - OpenDota professional match history
+      - Esports Dota 2 independent grading
+      - Esports offer binding manifests
+    types: [completed]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: esports-new-prop-watch
   cancel-in-progress: false
@@ -32,7 +44,9 @@ jobs:
       - run: node --test test/esports-new-prop-watch.test.cjs test/collect-partner-esports.test.cjs
   watch:
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || (github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -42,6 +56,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Skip chained poll when another poll started in the last 25 minutes
+        id: guard
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(date -u -d '25 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/esports-new-prop-watch.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[]|select(.id != ${{ github.run_id }} and .event != \"pull_request\" and .created_at >= \"$since\")]|length")
+          if [ "$n" -gt 0 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Another poll started since $since; skipping"; fi
       - name: Line movement summary (counts only)
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'summary'
         env:
@@ -51,7 +75,7 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: node scripts/esports-new-prop-watch.cjs summary
       - name: Poll partner esports boards; capture only when a board changed (counts only)
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        if: ${{ steps.guard.outputs.skip != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -61,7 +85,7 @@ jobs:
           node scripts/esports-new-prop-watch.cjs > "$RUNNER_TEMP/watch.json"
           node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const r of d.results||[])delete r.key;console.log(JSON.stringify(d))' "$RUNNER_TEMP/watch.json"
       - name: Bind Dota 2 offers to OpenDota professional identities and map statistics, counts only
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        if: ${{ steps.guard.outputs.skip != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -72,7 +96,7 @@ jobs:
           if [ -z "$key" ]; then echo "No Dota 2 capture in this run"; exit 0; fi
           node scripts/esports-dota-bindings.cjs "$key"
       - name: Bind COD offers to BreakingPoint players and freeze pregame forecasts, counts only
-        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        if: ${{ !cancelled() && steps.guard.outputs.skip != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -83,7 +107,7 @@ jobs:
           if [ -z "$key" ]; then echo "No COD capture in this run"; exit 0; fi
           node scripts/esports-cod-offers.cjs freeze "$key"
       - name: Bind Valorant offers to VLR.gg players and freeze pregame forecasts, counts only
-        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        if: ${{ !cancelled() && steps.guard.outputs.skip != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -94,7 +118,7 @@ jobs:
           if [ -z "$key" ]; then echo "No Valorant capture in this run"; exit 0; fi
           node scripts/esports-valorant-offers.cjs freeze "$key"
       - name: Bind CS2 offers to Kaggle CS2 players and freeze pregame forecasts, counts only
-        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        if: ${{ !cancelled() && steps.guard.outputs.skip != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}

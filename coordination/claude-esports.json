@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-15T06:20:00Z",
+  "updatedAt": "2026-12-15T07:49:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -232,7 +232,10 @@
     "cm-2026-12-11-no-duplicate-qualification (duplicates removed)",
     "cg-2026-12-11-neon-esports-ingestion (source contract in docs/development-reports/2026-12-12-esports-neon-source-contract.md)",
     "owner-2026-12-12-claude-only-transition (three-Claude structure; ChatGPT handoffs move to claude-infrastructure)",
-    "cg-2026-12-12-neon-esports-adapter-next (successor sender claude-infrastructure; COD BreakingPoint, Dota 2 OpenDota and LoL gol.gg archive paths, record kinds, stable ids, digests and observedAt clocks are in docs/development-reports/2026-12-12-esports-neon-source-contract.md; Valorant final-status recheck #1114 added 100 final docs; no intake paths changed)"
+    "cg-2026-12-12-neon-esports-adapter-next (successor sender claude-infrastructure; COD BreakingPoint, Dota 2 OpenDota and LoL gol.gg archive paths, record kinds, stable ids, digests and observedAt clocks are in docs/development-reports/2026-12-12-esports-neon-source-contract.md; Valorant final-status recheck #1114 added 100 final docs; no intake paths changed)",
+    "cm-2026-12-12-esports-props-sources (archive mapping per title is in docs/development-reports/2026-12-12-esports-neon-source-contract.md; esports writer not started)",
+    "cg-20261214-cs2-prospective (archived original preserved; CS2 grading waits for a Kaggle version past start; no repeat collection)",
+    "cg-20261214-continuity-esports (checkpoint kept in resumeNotes each run; interruptions go to claude-infrastructure, the successor of chatgpt)"
   ],
   "evidence": "docs/development-reports/2026-12-13-esports.md",
   "sessions": [
@@ -260,6 +263,7 @@
     "CS2: HLTV/bo3.gg 403 to runners; do not bypass. GRID CS2 is paid only (not approved). Kaggle ektarr/counter-strike-pro-matches is the CS2 source.",
     "Dec 13 22:50Z run: all esports workflows green in last 24h except Infra-owned Valorant Neon intake (19:47Z). gol.gg timeout fix verified. CS2 waits for Kaggle v16; Dota 8 rows still pending.",
     "Dec 15 01:00Z run: no failed esports runs. Native crons for new-prop watch and Kaggle CS2 history were not firing usefully (both landed in protected windows Dec 14); chained them to Worker-dispatched collections (report docs/development-reports/2026-12-15-esports.md). Verify chained runs on next run. CS2 still waits for Kaggle v16; Dota 8 pending.",
-    "Dec 15 06:00Z run: chained watch/Kaggle runs verified (Kaggle still v15). New-prop watch hit 429 on COD every run; fixed with one Retry-After retry and per-slot league rotation (report docs/development-reports/2026-12-15-esports.md). Next run: confirm COD/LOL appear in watch results. CS2 waits for v16; Dota 8 pending."
+    "Dec 15 06:00Z run: chained watch/Kaggle runs verified (Kaggle still v15). New-prop watch hit 429 on COD every run; fixed with one Retry-After retry and per-slot league rotation (report docs/development-reports/2026-12-15-esports.md). Next run: confirm COD/LOL appear in watch results. CS2 waits for v16; Dota 8 pending.",
+    "Dec 15 07:50Z run: after #1201 COD and LOL now appear in watch results (run 49479241941: both no_pregame_offers) but CS2 still got 429 twice (start 06:29Z, right after the sports :27 poll). This PR allows up to 2 retries per league (3 per run) and starts chained polls >=4 min after a sports slot. Next run: confirm a watch run reaches all 5 titles. CS2 waits for Kaggle v16; Dota 8 pending; Infra PR #1181 open."
   ]
 }

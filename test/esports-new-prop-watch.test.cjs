@@ -22,7 +22,16 @@ test("skips protected windows and stops on 429",async()=>{
  let r=await W.watch(s,{client:client(board({1:1})),now:()=>new Date("2026-12-14T14:30:00Z"),pause:async()=>{},leagues});// 06:30 PT
  a.equal(r.status,"skipped_protected_morning_window");a.equal(s.m.size,0);
  r=await W.watch(s,{client:async()=>({ok:false,status:429}),now:()=>new Date("2026-12-14T21:00:00Z"),pause:async()=>{},leagues:[...leagues,{title:"COD",leagueId:145}]});
- a.equal(r.status,"stopped_http_429");a.equal(r.requests,2);a.equal(r.retries,1);
+ a.equal(r.status,"stopped_http_429");a.equal(r.requests,3);a.equal(r.retries,2);
+});
+test("a 429 is retried up to twice per league and three times per run",async()=>{
+ const s=store();let calls=0;const ok={ok:true,status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(board({1:30.5})))};
+ const c=async()=>(++calls<=2||calls===4||calls===5?{ok:false,status:429,headers:{get:()=>null}}:ok);
+ const L=[{title:"VALORANT",leagueId:159},{title:"COD",leagueId:145}];
+ const r=await W.watch(s,{client:c,now:()=>new Date("2026-12-14T21:00:00Z"),pause:async()=>{},leagues:L});
+ // VALORANT: 429, 429, ok (2 retries). COD: 429, then the run budget (3) allows one retry, which is 429 again: stop.
+ a.equal(r.status,"stopped_http_429");a.equal(r.retries,3);a.equal(r.requests,5);
+ a.deepEqual(r.results.map(x=>x.status),["changed_captured","http_429"]);
 });
 test("a 429 is retried once after Retry-After, then the poll continues; order rotates by half-hour slot",async()=>{
  const s=store();let calls=0;const waits=[];

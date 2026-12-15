@@ -67,7 +67,8 @@ jobs:
         run: |
           # Chained runs start at arbitrary minutes: stay clear of the sports early-line polls (:12/:27/:42/:57 UTC),
           # since the partner API rate-limits across leagues per burst.
-          while [ "$GH_EVENT" = workflow_run ] && [ $(( (10#$(date -u +%M) + 4) % 15 )) -le 2 ]; do sleep 20; done
+          # Start no earlier than 4 minutes after a sports slot (Dec 15 06:29Z start, 2 min after :27, still hit 429).
+          while [ "$GH_EVENT" = workflow_run ] && [ $(( (10#$(date -u +%M) + 4) % 15 )) -le 4 ]; do sleep 20; done
           node scripts/esports-new-prop-watch.cjs > "$RUNNER_TEMP/watch.json"
           node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const r of d.results||[])delete r.key;console.log(JSON.stringify(d))' "$RUNNER_TEMP/watch.json"
       - name: Bind Dota 2 offers to OpenDota professional identities and map statistics, counts only

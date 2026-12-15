@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-15T10:10:00Z",
+  "updatedAt": "2026-12-15T10:05:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -133,7 +133,7 @@
     },
     {
       "task": "NEON-PLAYER-STATS (nba)",
-      "status": "active",
+      "status": "active (schema on staging, data load pending)",
       "paths": [
         "apps/esports-neon/sql/006_sports_nba_boxscores.sql",
         "apps/esports-neon/ingest_nba_boxscores.py",
@@ -142,9 +142,11 @@
         "test/neon-nba-boxscore-intake.test.cjs",
         ".github/workflows/neon-nba-boxscore-intake.yml"
       ],
-      "prs": [],
+      "prs": [
+        1209
+      ],
       "dependsOn": "read-only use of claude-models archive morning/nba-official-boxscore/v1 (collector not edited)",
-      "next": "Merge PR, apply 006 to staging, GRANT pn_sports_stats_writer TO pn_esports_archive_ingest, then after 11:00 PT dispatch neon-nba-boxscore-intake.yml dry run (apply=false) for season 2026 in ranges of 100, then apply and read back counts."
+      "next": "PR #1209 merged 2026-12-15T09:58Z (0789a5a3). 006 applied to staging br-royal-band-beb3c6j5 in one atomic statement with GRANT pn_sports_stats_writer TO pn_esports_archive_ingest (no new credentials). Readback: 3 tables, 6 insert-only triggers, ingest member+INSERT, no UPDATE/DELETE, pn_website_read and pn_props_read no USAGE, 0 rows. DB 128 MB. Next: after 11:00 PT dispatch neon-nba-boxscore-intake.yml season=2026 apply=false over game numbers 1-1230 in ranges of 100, then apply=true and read back counts."
     }
   ],
   "handoffs": [
@@ -239,9 +241,9 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-15T10:10:00Z",
-    "task": "NEON-PLAYER-STATS (nba) migration 006",
-    "branch": "claude-infra/neon-006-nba-boxscores",
+    "at": "2026-12-15T10:05:00Z",
+    "task": "NEON-PLAYER-STATS (nba) data load",
+    "branch": null,
     "paths": [
       "apps/esports-neon/sql/006_sports_nba_boxscores.sql",
       "apps/esports-neon/ingest_nba_boxscores.py",
@@ -250,8 +252,8 @@
       "test/neon-nba-boxscore-intake.test.cjs",
       ".github/workflows/neon-nba-boxscore-intake.yml"
     ],
-    "lastVerified": "Local disposable PostgreSQL 16: nba_boxscore_schema.py guards ok; node tests 3/3. Staging dry run on br-royal-band-beb3c6j5: 006 created 3 tables + writer role inside a DO block ending in a raised exception; afterwards sports_stats schema and pn_sports_stats_writer absent (rollback confirmed). DB 128 MB.",
+    "lastVerified": "PR #1209 merged 2026-12-15T09:58Z (0789a5a3). 006 applied to staging br-royal-band-beb3c6j5 in one atomic statement with GRANT pn_sports_stats_writer TO pn_esports_archive_ingest (no new credentials). Readback: 3 tables, 6 insert-only triggers, ingest member+INSERT, no UPDATE/DELETE, pn_website_read and pn_props_read no USAGE, 0 rows. DB 128 MB.",
     "runningJobs": [],
-    "nextSafeStep": "After merge: apply 006 to staging and grant the writer role to pn_esports_archive_ingest; after 11:00 PT dispatch neon-nba-boxscore-intake.yml dry run then apply in batches of 100 game numbers; read back counts."
+    "nextSafeStep": "After 11:00 PT: dispatch neon-nba-boxscore-intake.yml (season 2026, start 1, limit 100, apply=false), check rejected={} and counts, then apply=true per range; read back sports_stats counts by read-only SQL."
   }
 }

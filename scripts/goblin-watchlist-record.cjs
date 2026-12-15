@@ -136,8 +136,9 @@ if(require.main===module)(async()=>{
   if(!r.ready){console.log(JSON.stringify({status:"record_not_ready",...summary}));continue;}
   if(v.destinations?.[r.tier+"Watchlist"]!=="verified"){console.log(JSON.stringify({status:"record_channel_unverified",...summary}));continue;}
   const out=await D.deliver(a,process.env,cfg,r.items,fetch,{botId:v.botId,production:true});
-  console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"record_delivery_unconfirmed":out.sent?"record_delivered":"record_already_delivered",...summary,messages:r.items.length,sent:out.sent,alreadyClaimed:out.alreadyClaimed,failed:out.failed,unconfirmedClaims:out.unconfirmedClaims}));
+  console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"record_delivery_unconfirmed":out.sent?"record_delivered":"record_already_delivered",...summary,messages:r.items.length,byRoute:out.byRoute,sent:out.sent,alreadyClaimed:out.alreadyClaimed,failed:out.failed,unconfirmedClaims:out.unconfirmedClaims}));
   if(out.failed||out.unconfirmedClaims)process.exitCode=1;
   }
  }
 })().catch(e=>{console.error(JSON.stringify({status:"goblin_watchlist_record_failed",reason:String(e?.message||"error").replace(/[^a-z_ ]/gi,"").slice(0,60)}));process.exitCode=1;});
+

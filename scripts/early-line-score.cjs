@@ -28,6 +28,16 @@ async function pending(a,t0){
  return [...out.values()];
 }
 
+// One run scores at most `max` pending events, soonest game first (those lapse first), then earliest first-seen. The
+// rest stay pending (not marked handled) for the next run. An unbounded batch timed out at 150 minutes on Dec 15 UTC
+// (run 49453115193); a full backlog of 8,865 events took 132 minutes (run 49436254928).
+const MAX_PENDING=3000;
+function batch(todo,max=MAX_PENDING){
+ const n=Number.isSafeInteger(max)&&max>0?max:MAX_PENDING;
+ const sorted=[...todo].sort((x,y)=>dt(x.startAt)-dt(y.startAt)||dt(x.at)-dt(y.at)||(handledKey(x)<handledKey(y)?-1:handledKey(x)>handledKey(y)?1:0));
+ return {now:sorted.slice(0,n),deferred:sorted.length-Math.min(n,sorted.length)};
+}
+
 // New-offer events -> identity-joined offers, using the same adapters as the morning freeze.
 function toOffers(events,{fromPartner,underdogOffers,exactOffers,identities,at}){
  const out=[],states={};const skip=k=>states[k]=(states[k]??0)+1;
@@ -117,12 +127,14 @@ async function score(a,open,t0,{root=ROOT,mark=()=>{}}={}){
  return {rows:out,status,weightsFrom,contextSourceCoverage:loaded.counts};
 }
 
-async function run(a,{now=Date.now,root=ROOT}={}){
+async function run(a,{now=Date.now,root=ROOT,maxPending=Number(process.env.EARLY_LINE_MAX_PENDING)||MAX_PENDING,progress=()=>{}}={}){
  const t0=now(),{date}=dayClock(t0),at=iso(t0);
  const base={kind:"early_line_score_v1",at,date,paidRequests:0,rawRowsPublished:0,slice:"early-line (separate; not a qualification input)"};
  if(W.protectedWindow(t0))return {...base,status:"protected_window_skip"};
- const todo=await pending(a,t0);if(!todo.length)return {...base,status:"no_pending_new_offers"};
- const stages={},mark=k=>{stages[k]=Math.round((Date.now()-(mark.last??t0))/1000);mark.last=Date.now();};
+ const all=await pending(a,t0);if(!all.length)return {...base,status:"no_pending_new_offers"};
+ const {now:todo,deferred}=batch(all,maxPending);progress({stage:"pending",pending:all.length,batch:todo.length,deferred});
+ // Counts-only stage lines on stderr, so a run that hits its time limit still shows where it stopped.
+ const stages={},mark=k=>{stages[k]=Math.round((Date.now()-(mark.last??t0))/1000);mark.last=Date.now();progress({stage:k,seconds:stages[k]});};
  const M=require("./morning-paper-research.cjs");
  const {offers:underdogOffers}=require("./morning-underdog-paper-input.cjs");
  const identity=await require("./current-independent-identity.cjs").asOfIdentity(a,at);mark("identity");
@@ -132,18 +144,18 @@ async function run(a,{now=Date.now,root=ROOT}={}){
  const scored=rows.length?await score(a,rows,t0,{root,mark}):{rows:[],status:{},weightsFrom:null,contextSourceCoverage:null};
  const doc=Buffer.from(JSON.stringify({kind:"restricted_early_line_forecasts_v1",date,startedAt:at,completedAt:iso(now()),revisions:REVISIONS,
   rule:"Separate early-line slice: frozen V1-V4 and development V5 on offers first seen by the early-line watcher, at the first-seen line. Not a qualification input.",
-  pending:todo.length,joinStates,rowStates:states,modelStatus:scored.status,v5WeightsFrom:scored.weightsFrom,contextSourceCoverage:scored.contextSourceCoverage,rows:scored.rows,stages})+"\n");
+  pending:all.length,batch:todo.length,deferred,joinStates,rowStates:states,modelStatus:scored.status,v5WeightsFrom:scored.weightsFrom,contextSourceCoverage:scored.contextSourceCoverage,rows:scored.rows,stages})+"\n");
  const key=PREFIX+"/"+date+"/scores/"+sha(doc).slice(0,16)+".json";const digest=await immutable(a,key,doc);
  // Every pending event is marked handled (scored or not eligible) so it is never re-forecast at a later clock.
  const idx=Buffer.from(JSON.stringify({key,digest,readbackAt:iso(now()),handled:todo.map(handledKey)})+"\n");
  let i=0;for(;i<2000;i++)if(await a.putIfAbsent(indexKey(date,i),idx))break;
  const byScope={};for(const r of scored.rows){const k=r.platform+"|"+r.sport+"|"+r.tier;byScope[k]=(byScope[k]??0)+1;}
- return {...base,status:"early_forecasts_frozen",pending:todo.length,joined:offers.length,eligible:rows.length,scored:scored.rows.length,
+ return {...base,status:"early_forecasts_frozen",pending:all.length,batch:todo.length,deferred,joined:offers.length,eligible:rows.length,scored:scored.rows.length,
   newFamilies:scored.rows.filter(r=>r.newFamily).length,byScope,joinStates,rowStates:states,modelStatus:scored.status,stages};
 }
-module.exports={run,pending,toOffers,earlyRows,score,REVISIONS};
+module.exports={run,pending,batch,MAX_PENDING,toOffers,earlyRows,score,REVISIONS};
 if(require.main===module){
  if(process.env.GITHUB_REF!=="refs/heads/main"||!["schedule","workflow_dispatch","workflow_run"].includes(process.env.GITHUB_EVENT_NAME)){
   console.log(JSON.stringify({status:"unauthorized_trigger",paidRequests:0}));
- }else run(archiveFrom(process.env)).then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error(JSON.stringify({status:"early_line_score_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null}));process.exitCode=1;});
+ }else run(archiveFrom(process.env),{progress:x=>console.error(JSON.stringify(x))}).then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error(JSON.stringify({status:"early_line_score_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null}));process.exitCode=1;});
 }

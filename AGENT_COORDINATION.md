@@ -7,6 +7,12 @@ Claude models: traditional sports, Goblins, V5, grading. Claude esports: title-s
 ## Protocol
 Each lane owns its own JSON file. Set updatedAt to actual UTC, claim exact roadmap task IDs (or coordination-specific IDs), exact paths, PR numbers, status and dependencies. Submit a small coordination PR before substantive overlapping work; re-read main and competing claim PRs after merge. Claims are advisory, not atomic locks; do not proceed on unresolved overlaps. Never automatically steal stale claims. Write handoffs in your own file with unique ID, recipient, task, request and status. Recipient records acknowledgment in its own file; sender closes only after evidence. HANDOFFS.md is the protocol, not a second status store. Record blockers and actual evidence, not guessed progress. Refresh claims each session, release when finished.
 
+## Interrupted work and return
+
+During normal updates, each Claude lane should leave a short checkpoint in its own coordination file with the current task, paths, branch or PR, last verified check, any running jobs and next safe action. If a usage limit is approaching and work must pause, use the existing handoff format to tell chatgpt exactly which work is released. If already blocked, stop. Do not start an extra session to report the interruption. Keep account details, private chats and credentials out of GitHub.
+
+ChatGPT checks these signals during its existing review. If an interruption prevents a final update, review open PRs, commits and workflow activity for unfinished work. Silence alone does not establish a usage limit or release a claim. Continue independent checks while ownership is unclear. Use the normal claim protocol for any temporary transfer. On return, the original lane records resumption and checks current claims before editing. ChatGPT pauses overlapping work and hands back the last verified result and next step. Keep all capture, cost and publication safeguards in force.
+
 ## Safety
 Outside protected windows only: pushes, merges and unrelated workflow dispatch. Windows 05:50–07:40 and 08:50–10:40 America/Los_Angeles inclusive; follow stricter existing policies. Recheck at mutation time. Read-only work during windows. Preserve frozen source, archives and qualification gates. No direct main writes or automatic merges by the monitor. Do not expose secrets or restricted data. The monitor uses GitHub read-only metadata; findings are advisory and not acceptance proof. A missing check or partial API response is not success.
 

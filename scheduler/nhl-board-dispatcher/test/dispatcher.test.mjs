@@ -14,7 +14,7 @@ const client=(runs=[],calls=[],options={})=>async(url,init={})=>{
 test("Cloudflare existing Worker cron covers Pacific DST/PST 6AM and 9AM while staying off peak",()=>{
  const config=JSON.parse(fs.readFileSync(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
  assert.equal(config.name,"nhl-board-dispatcher");
- assert.deepEqual(config.triggers.crons,["5,15,25,35,45 13,14,15,16,17,18 * * *","20,40 11,12,18,19,22,23 * * *","20,40 0,1,2,3,4,5,6,7,8,9,10,20,21 * * *","6,21,36,51 0,1,2,17,18,19,20,21,22,23 * * *","41 14,15,17,18 * * *"]);
+ assert.deepEqual(config.triggers.crons,["5,15,25,35,45 13,14,15,16,17,18 * * *","20,40 0,1,2,3,4,5,6,7,8,9,10,11,12,18,19,20,21,22,23 * * *","7,37 * * * *","6,21,36,51 0,1,2,17,18,19,20,21,22,23 * * *","41 14,15,17,18 * * *"]);
  // The added evening and overnight ticks never land in the 05:00 to 10:59 Pacific capture and audit hours (PST or PDT).
  for(const h of [0,1,2,3,4,5,6,7,8,9,10,20,21])for(const d of ["2026-11-11","2026-07-08"]){const c=pacificClock(d+"T"+String(h).padStart(2,"0")+":20:00Z");assert.ok(c.hour<5||c.hour>10,d+" "+h);}
  assert.equal(pacificClock("2026-07-08T13:05:00Z").slot,"06:00");
@@ -261,4 +261,23 @@ test("NFL Sunday 09:15 holds run is the only window exception, once per day, PST
  assert.equal((await nflWindowHoldsTick({env:token,now:"2026-12-13T17:16:00Z",client:client(prior,calls)})).decision,"nfl_window_holds_already_dispatched");
  assert.equal(calls.filter(c=>c.method==="POST").length,0);
  await assert.rejects(()=>nflWindowHoldsTick({env:token,now:"2026-12-13T17:15:00Z",client:client([],[],{totalCount:101})}),/truncated/);
+});
+test("esports new-prop watch: own :07/:37 cron, skips windows, suppresses duplicates, dispatches main",async()=>{
+ const {esportsWatchTick,ESPORTS_WATCH_WORKFLOW,ESPORTS_WATCH_CRON}=await import("../src/index.mjs");
+ const config=JSON.parse(fs.readFileSync(new URL("../wrangler.jsonc",import.meta.url),"utf8").replace(/^\s*\/\/.*$/gm,""));
+ assert.ok(config.triggers.crons.includes(ESPORTS_WATCH_CRON));
+ assert.ok(config.triggers.crons.length<=5);
+ const at=new Date("2026-12-15T01:07:00Z");// 17:07 PT
+ const main=(created_at,o={})=>({created_at,head_branch:"main",status:"completed",conclusion:"success",event:"workflow_dispatch",...o});
+ let calls=[];
+ assert.equal((await esportsWatchTick({env:token,now:at,client:client([],calls)})).decision,"esports_watch_dispatched");
+ assert.equal(calls.length,2);assert.match(calls[1].url,new RegExp(ESPORTS_WATCH_WORKFLOW+"/dispatches$"));
+ assert.deepEqual(JSON.parse(calls[1].body),{ref:"main"});
+ calls=[];assert.equal((await esportsWatchTick({env:token,now:at,client:client([main("2026-12-15T00:52:00Z")],calls)})).decision,"esports_watch_recent");assert.equal(calls.length,1);
+ calls=[];assert.equal((await esportsWatchTick({env:token,now:at,client:client([main("2026-12-15T00:37:00Z",{status:"in_progress",conclusion:null})],calls)})).decision,"esports_watch_active");
+ calls=[];assert.equal((await esportsWatchTick({env:token,now:at,client:client([main("2026-12-15T00:37:00Z")],calls)})).decision,"esports_watch_dispatched");
+ for(const tm of ["2026-12-15T13:50:00Z","2026-12-15T15:37:00Z","2026-12-15T16:50:00Z","2026-12-15T18:37:00Z"]){
+  const c=[];assert.equal((await esportsWatchTick({env:token,now:new Date(tm),client:client([],c)})).decision,"esports_watch_protected_window");assert.equal(c.length,0);
+ }
+ assert.equal((await esportsWatchTick({env:token,now:new Date("2026-12-15T18:41:00Z"),client:client([],[])})).decision,"esports_watch_dispatched");
 });

@@ -285,3 +285,15 @@ test("Standard watchlist picks the best-scored side per player and market and us
  a.equal(R.recordItems("2026-12-13",[{...items[0].members[0],outcome:"hit",actual:9}],"standard")[0].dest,"standardWatchlist");
  a.match(R.recordItems("2026-12-13",[{...items[0].members[0],outcome:"hit",actual:9}],"standard")[0].content,/Standard Watchlist record/);
 });
+test("daily record reads archived captures with a clock on the capture's Pacific date when built the next day",async()=>{
+ const {resolveIdentities}=require("../scripts/goblin-watchlist-record.cjs");
+ const seen=[];
+ const deps={discover:async(a,date,at)=>{seen.push([date,at]);return [];},convert:()=>[],exactOffers:()=>[],asOfIdentity:async()=>({events:[]})};
+ const picks=[{offerId:"o1",sport:"NFL",sourceDigest:"a".repeat(64),observedAt:"2026-12-13T17:20:00.000Z"}];
+ await resolveIdentities({},picks,deps,"2026-12-13",Date.parse("2026-12-15T01:05:00Z"));
+ a.equal(seen.length,1);a.equal(seen[0][0],"2026-12-13");
+ const at=Date.parse(seen[0][1]),pd=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles"}).format(new Date(at));
+ a.equal(pd,"2026-12-13");a.ok(at>=Date.parse(picks[0].observedAt));
+ seen.length=0;await resolveIdentities({},picks,deps,"2026-12-13",Date.parse("2026-12-13T20:00:00Z"));
+ a.equal(seen[0][1],"2026-12-13T20:00:00.000Z");
+});

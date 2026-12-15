@@ -6,6 +6,10 @@ on:
     paths: ['scripts/goblin-watchlist-record.cjs','.github/workflows/goblin-watchlist-record.yml']
   schedule:
     - cron: '33 7-20 * * *'
+  # GitHub often skips or delays the hourly cron (one scheduled run on Dec 14), so also run after each board update.
+  workflow_run:
+    workflows: ['Multisport archived board model research']
+    types: [completed]
   workflow_dispatch:
     inputs:
       preview: {description: 'Print the provisional graded record without posting', type: boolean, default: false}

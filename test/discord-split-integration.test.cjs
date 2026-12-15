@@ -33,7 +33,12 @@ test("split destinations respect legacy claims and block partial verification",a
   assert.equal(result.byRoute["goblin."+sport+".watchlistBatch"],1);
  }
  await send({...item,dest:"standardWatchlist",deliveryType:"watchlistRecord",id:"0".repeat(64)});
+ const probe={...item,id:"9".repeat(64),deliveryType:"watchlistTest",members:undefined};
+ const result=await send(probe);
+ assert.equal(result.byRoute["goblin.results.watchlistTest"],1);
+ assert.equal(result.sentMembers.length,0);
+ assert.equal((await send(probe)).alreadyClaimed,1);
  wrong=true;assert.equal((await D.verify(env,cfg,client)).status,"destination_unverified");
  await assert.rejects(send(pending),/routes_unverified/);
- assert.deepEqual(posted,[cfg.watchlist,routes.NHL,routes.results,routes.NFL,routes.NBA,cfg.standardWatchlist]);
+ assert.deepEqual(posted,[cfg.watchlist,routes.NHL,routes.results,routes.NFL,routes.NBA,cfg.standardWatchlist,routes.results]);
 });

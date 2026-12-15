@@ -6,10 +6,10 @@ const VIEWPORTS=[{name:"android_small_360x640",width:360,height:640},{name:"pixe
 const UA="Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36";
 async function checkViewport(browser,vp,dir){
  const ctx=await browser.newContext({viewport:{width:vp.width,height:vp.height},userAgent:UA,isMobile:true,hasTouch:true,deviceScaleFactor:2}),page=await ctx.newPage();
- const consoleErrors=[],failedRequests=[];
+ const consoleErrors=[],failedRequests=[];let siteServerErrors=0;
  page.on("console",m=>{if(m.type()==="error")consoleErrors.push(m.text().slice(0,120));});
  page.on("requestfailed",r=>failedRequests.push(r.url().replace(/\?.*/,"").slice(-80)));
- page.on("response",r=>{if(r.status()>=400)failedRequests.push(r.status()+" "+r.url().replace(/\?.*/,"").slice(-80));});
+ page.on("response",r=>{if(r.status()>=500&&isSiteUrl(r.url()))siteServerErrors++;if(r.status()>=400)failedRequests.push(r.status()+" "+r.url().replace(/\?.*/,"").slice(-80));});
  await page.goto(URL_ROOT+"?mobile="+Date.now(),{waitUntil:"networkidle",timeout:60000});
  const r={viewport:vp.name};
  r.horizontalOverflowPx=await page.evaluate(()=>Math.max(0,document.documentElement.scrollWidth-window.innerWidth));
@@ -61,10 +61,13 @@ async function checkViewport(browser,vp,dir){
  r.smallTapTargets=small.length;r.smallTapTargetGroups=small.reduce((o,k)=>{o[k]=(o[k]||0)+1;return o;},{});
  await page.waitForTimeout(3000);
  r.liveScoreboardStatus=await page.locator("[data-event-status]").first().innerText().then(t=>/Checking/.test(t)?"stuck_checking":/unavailable|could not|failed|offline/i.test(t)?"reported_unavailable":"ok").catch(()=>"absent");
- r.consoleErrors=consoleErrors.length;r.failedRequests=failedRequests.length;r.failedRequestSamples=failedRequests.slice(0,5);
+ r.consoleErrors=consoleErrors.length;r.failedRequests=failedRequests.length;r.failedRequestSamples=failedRequests.slice(0,5);r.siteServerErrors=siteServerErrors;
  if(dir)await page.screenshot({path:dir+"/"+vp.name+".png",fullPage:false});
  await ctx.close();return r;
 }
+// A viewport whose own GitHub Pages assets returned 5xx is re-checked once; the retry must pass on its own.
+function isSiteUrl(u){try{return new URL(u).hostname==="thedarkwillow.github.io";}catch{return false;}}
+function shouldRetry(r){return (r.siteServerErrors||0)>0&&problemsFor([r]).length>0;}
 function emptyBoardAccepted(r){return !r.playerProfilesListed&&r.publishedBoardRows===0&&r.playerProfilesEmptyStateShown===true;}
 function problemsFor(results){
  const problems=[];
@@ -88,10 +91,12 @@ async function main(){
  const {chromium}=require("playwright"),dir=process.env.SHOT_DIR||null;
  if(dir)require("fs").mkdirSync(dir,{recursive:true});
  const browser=await chromium.launch(),results=[];
- try{for(const vp of VIEWPORTS)results.push(await checkViewport(browser,vp,dir));}finally{await browser.close();}
+ try{for(const vp of VIEWPORTS){let r=await checkViewport(browser,vp,dir);
+  if(shouldRetry(r)){const first={siteServerErrors:r.siteServerErrors,problems:problemsFor([r]),failedRequestSamples:r.failedRequestSamples};r=await checkViewport(browser,vp,dir);r.retriedAfterSiteServerError=first;}
+  results.push(r);}}finally{await browser.close();}
  const problems=problemsFor(results);
  console.log(JSON.stringify({kind:"mobile_site_verification_v1",site:"deployed_github_pages",viewports:results,problems,ok:problems.length===0}));
  if(problems.length)process.exitCode=1;
 }
 if(require.main===module)main().catch(e=>{console.log(JSON.stringify({kind:"mobile_site_verification_v1",ok:false,error:String(e?.message||e).slice(0,200)}));process.exitCode=1;});
-module.exports={VIEWPORTS,checkViewport,problemsFor,emptyBoardAccepted};
+module.exports={VIEWPORTS,checkViewport,problemsFor,emptyBoardAccepted,shouldRetry,isSiteUrl};

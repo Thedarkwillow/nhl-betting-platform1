@@ -245,3 +245,17 @@ Observed, not changed: GitHub cron fired ~5 h late today (cron `27 6 * * *` / `3
 `odds-dfs-board-recovery.yml`, `native-underdog-morning-identity.yml` and `scheduled-direct-prizepicks-morning.yml`; each
 correctly failed closed as `outside_original_trigger` with 0 paid/source requests. Primary capture is the Cloudflare dispatcher;
 left unchanged this close to the 05:50 PT window. Neon staging: 129 MB, NBA/NFL player-game rows 0 (loads wait for 11:00 PT).
+
+## 12:45Z run (04:45 PT) — mobile verification after #1214
+
+Readback of #1214 on the deployed site, run 49538254034 (12:18Z, main 36afdc2a): `pixel_5_393x851` and `galaxy_s20_412x915`
+passed with `publishedBoardRows` 0 and the empty state shown. `android_small_360x640` failed only because GitHub Pages returned
+503 for `assets/player-profiles.js`, so the profile script never rendered its empty state; the check was right to fail that load.
+
+Fix: a viewport whose own `thedarkwillow.github.io` responses included a 5xx and which has a problem is re-checked once; the retry
+must pass on its own, and the first attempt's problems and failed-request samples are kept in the output as
+`retriedAfterSiteServerError`. Third-party failures (ESPN scoreboard) never trigger a retry; a persistent Pages outage still fails.
+
+Evidence: `node --test test/mobile-site-verification.test.cjs` 5/5. Readback is the next deployed run.
+Other findings: no failed runs besides this one; cancellations are superseded `Early-line forecasts` and `Publish NHL Dashboard`
+runs. No new handoffs for this lane. Neon loads still wait for the 11:00 PT dispatch rule.

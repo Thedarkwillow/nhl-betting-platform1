@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-15T11:55:00Z",
+  "updatedAt": "2026-12-15T12:58:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -260,15 +260,15 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-15T11:55:00Z",
-    "task": "website mobile verification empty-board fix; then NEON-PLAYER-STATS data loads (NBA 006, NFL 007)",
-    "branch": "infra/mobile-empty-board-20261215",
+    "at": "2026-12-15T12:58:00Z",
+    "task": "mobile verification: one retry after a GitHub Pages 5xx; then NEON-PLAYER-STATS data loads (NBA 006, NFL 007)",
+    "branch": "claude-infra/mobile-verify-pages-5xx-retry",
     "paths": [
       "scripts/mobile-site-verification.cjs",
       "test/mobile-site-verification.test.cjs"
     ],
-    "lastVerified": "Unit 4/4; real Chromium against local main (0 rows) and the 12-14 17:36Z board (7,319 rows) both problems []. Neon staging 129 MB, nba/nfl player games 0.",
+    "lastVerified": "#1214 empty-board fix live: run 49538254034 passed pixel_5 and galaxy_s20 with publishedBoardRows 0 and empty state shown; android_small failed only because assets/player-profiles.js returned 503 from GitHub Pages. Unit 5/5. Neon staging 129 MB, nba/nfl player games 0.",
     "runningJobs": [],
-    "nextSafeStep": "Confirm next deployed mobile verification run passes. After 11:00 PT: dispatch neon-nba-boxscore-intake.yml (season 2026, start 1, apply=false) and neon-nfl-player-game-intake.yml (season 2022, offset 0, apply=false); check rejected={} then apply per batch and read back sports_stats counts."
+    "nextSafeStep": "Confirm next deployed mobile verification passes (or records retriedAfterSiteServerError). After 11:00 PT: dispatch neon-nba-boxscore-intake.yml (season 2026, start 1, apply=false) and neon-nfl-player-game-intake.yml (season 2022, offset 0, apply=false); check rejected={} then apply per batch and read back sports_stats counts."
   }
 }

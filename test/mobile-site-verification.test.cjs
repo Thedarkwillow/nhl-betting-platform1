@@ -19,3 +19,13 @@ test("listed profiles keep the open, expand and labelling checks",()=>{
  const p=problemsFor([{...base,playerProfilesListed:5,playerProfileProps:0}]);
  a.ok(p.includes("v: player profile did not open"));a.ok(p.includes("v: profile history not labelled as past results"));
 });
+const {shouldRetry,isSiteUrl}=require("../scripts/mobile-site-verification.cjs");
+test("one retry only after a GitHub Pages server error that coincides with a problem",()=>{
+ const bad={...base,playerProfilesListed:0,publishedBoardRows:0,playerProfilesEmptyStateShown:false};
+ a.equal(shouldRetry({...bad,siteServerErrors:1}),true);
+ a.equal(shouldRetry({...bad,siteServerErrors:0}),false);
+ a.equal(shouldRetry({...base,playerProfilesListed:0,publishedBoardRows:0,playerProfilesEmptyStateShown:true,siteServerErrors:2}),false);
+ a.equal(isSiteUrl("https://thedarkwillow.github.io/nhl-betting-platform1/assets/player-profiles.js"),true);
+ a.equal(isSiteUrl("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"),false);
+ a.deepEqual(problemsFor([{...bad,siteServerErrors:1}]),["v: player profiles list empty"]);
+});

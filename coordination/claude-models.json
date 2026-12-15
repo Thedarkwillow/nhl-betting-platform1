@@ -205,7 +205,9 @@
         "scripts/early-line-score.cjs",
         "test/early-line.test.cjs",
         ".github/workflows/early-line-watch.yml",
-        "docs/development-reports/2026-12-14-early-line-watch.md"
+        "docs/development-reports/2026-12-14-early-line-watch.md",
+        "scripts/early-line-keeper.cjs",
+        ".github/workflows/early-line-score.yml"
       ],
       "claimedAt": "2026-12-14T01:44:48Z",
       "note": "Owner wants new NBA/NHL/NFL PrizePicks (Standard/Goblin/Demon) and Underdog props forecast as soon as they drop, with first-seen line/time and later line moves recorded. Separate labelled slice (R2 morning/early-line-v1). Calls frozen V1-V4/V5 code read-only (same calls as challenger-pregame-snapshot.cjs, which is NOT edited). Does not write paper-cal-v1 freezes, challenger-pregame-v1 snapshots or qualification inputs. Owner approved a 15-min free PrizePicks NBA partner poll for this watcher (2026-12-14 01:39 UTC).",

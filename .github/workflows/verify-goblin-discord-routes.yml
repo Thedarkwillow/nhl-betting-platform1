@@ -1,0 +1,74 @@
+name: Verify new Goblin Discord routes
+# Read-only connectivity proof; no messages, archive writes, paid requests or schedule.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-goblin-discord-routes.yml','src/goblin-discord-routing.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-goblin-discord-routes
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact owner-configured channels without sending
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          ELITE_STRIKERS_DISCORD_ROUTES: ${{ secrets.ELITE_STRIKERS_DISCORD_ROUTES }}
+          PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}
+          ELITE_STRIKERS_PLATFORM_ROUTES: ${{ secrets.ELITE_STRIKERS_PLATFORM_ROUTES }}
+          ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID: ${{ vars.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID }}
+          ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID: ${{ vars.ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID || '1581841149180780554' }}
+          ELITE_STRIKERS_ENABLED: ${{ vars.ELITE_STRIKERS_ENABLED }}
+          ELITE_STRIKERS_GOBLIN_ROUTES: ${{ secrets.ELITE_STRIKERS_GOBLIN_ROUTES }}
+        run: |
+          node <<'NODE'
+          const D = require("./scripts/discord-bot-destinations.cjs");
+          const R = require("./src/goblin-discord-routing.cjs");
+          const {protectedWindow} = require("./scripts/elite-strikers-discord-outbound.cjs");
+          (async () => {
+            if (protectedWindow(Date.now())) {
+              console.log(JSON.stringify({status:"protected_window_skip"}));
+              return;
+            }
+            const cfg = D.config(process.env);
+            if (cfg.status !== "enabled" || !cfg.verifiedSchema || !cfg.watchlist) throw Error("legacy_configuration_unverified");
+            const used = [...Object.values(cfg.channels), ...Object.values(cfg.split?.PrizePicks ?? {}), ...Object.values(cfg.split?.Underdog ?? {}), cfg.watchlist, cfg.standardWatchlist];
+            const configured = R.parseRoutes(process.env.ELITE_STRIKERS_GOBLIN_ROUTES, used);
+            if (configured.status !== "configured") throw Error("new_route_configuration_missing_or_invalid");
+            const token = process.env.DISCORD_BOT_TOKEN;
+            if (!token) throw Error("bot_token_missing");
+            const get = async path => {
+              for (let i=0;i<3;i++) {
+                const res = await fetch("https://discord.com/api/v10"+path,{method:"GET",headers:{Authorization:"Bot "+token},redirect:"error",signal:AbortSignal.timeout(15000)});
+                if(res.status!==429) return res;
+                const body=await res.json().catch(()=>({}));
+                await new Promise(resolve=>setTimeout(resolve,Math.min(10000,1000*(Number(body.retry_after)||1))));
+              }
+              return {status:429};
+            };
+            const me = await get("/users/@me");
+            const bot=me.status===200?await me.json():null;
+            if(bot?.bot!==true) throw Error("bot_authentication_failed");
+            const verification = {};
+            for(const key of R.KEYS){
+              const id=configured.routes[key],res=await get("/channels/"+id);
+              const ch=res.status===200?await res.json():null;
+              verification[key]=ch?.id===id&&ch.guild_id===cfg.guildId&&ch.type===0?"verified":"unverified_http_"+res.status;
+            }
+            const active=R.activateRoutes(configured,verification);
+            console.log(JSON.stringify({status:active.status,destinations:verification,messagesSent:0,paidRequests:0}));
+            if(active.status!=="verified")process.exitCode=1;
+          })().catch(e=>{console.error(JSON.stringify({status:"verification_failed",reason:/^[a-z_]+$/.test(e.message)?e.message:"unexpected_error"}));process.exitCode=1;});
+          NODE

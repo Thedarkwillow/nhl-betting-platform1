@@ -3,14 +3,22 @@ name: Early-line watch (new props and line moves)
 # them at the opening line, and keep the line history. Separate labelled slice under morning/early-line-v1; never
 # touches the 6/9 AM captures, freezes, snapshots, frozen models or qualification. Free sources only, one attempt per
 # source per poll, skipped inside the protected windows (05:50-07:40 and 08:50-10:40 PT). Logs carry counts only.
+#
+# GitHub cron fired only 2 of ~88 planned polls in the first 22 hours, so one long-running keeper job polls at UTC
+# :12/:27/:42/:57 (offset from the esports new-prop watch at :07/:37), dispatches early-line-score.yml when a poll
+# finds new offers (and hourly at :57), and dispatches its own successor before the job limit. The cron below is
+# only a backup that restarts the chain; a run that finds a live keeper exits at once.
 on:
   pull_request:
-    paths: ['src/early-line-ledger.cjs','scripts/early-line-watch.cjs','scripts/early-line-score.cjs','test/early-line.test.cjs','.github/workflows/early-line-watch.yml']
+    paths: ['src/early-line-ledger.cjs','scripts/early-line-watch.cjs','scripts/early-line-score.cjs','scripts/early-line-keeper.cjs','test/early-line.test.cjs','.github/workflows/early-line-watch.yml','.github/workflows/early-line-score.yml']
   schedule:
-    # Offset from the esports new-prop watch (:07/:37) so the two PrizePicks partner pollers don't overlap.
-    - cron: '12,27,42 * * * *'
-    - cron: '57 * * * *'
-  workflow_dispatch: {}
+    - cron: '12,42 * * * *'
+  workflow_dispatch:
+    inputs:
+      predecessor:
+        description: Run ID of the keeper that dispatched this one (set automatically)
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -24,47 +32,24 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: node --test test/early-line.test.cjs
-  watch:
+  keeper:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
-    concurrency:
-      group: early-line-watch
-      cancel-in-progress: false
-    outputs:
-      new_offers: ${{ steps.w.outputs.new_offers }}
+    timeout-minutes: 345
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - id: w
-        name: Poll free boards and record new offers and line moves (restricted archive; counts only)
+      - name: Poll free boards every 15 minutes and record new offers and line moves (restricted archive; counts only)
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-        run: node scripts/early-line-watch.cjs
-  score:
-    # Runs when this poll found new offers, plus an hourly sweep for anything left pending.
-    needs: watch
-    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (needs.watch.outputs.new_offers != '0' && needs.watch.outputs.new_offers != '' || github.event.schedule == '57 * * * *' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
-    concurrency:
-      group: early-line-score
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/setup-node@v4
-        with: {node-version: 22}
-      - name: Forecast new offers with frozen V1-V4 and development V5 (restricted archive; counts only)
-        env:
-          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
-          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
-          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-          NODE_OPTIONS: --max-old-space-size=12288
-        run: node scripts/early-line-score.cjs
+          GITHUB_TOKEN: ${{ github.token }}
+          KEEPER_PREDECESSOR: ${{ github.event.inputs.predecessor }}
+        run: node scripts/early-line-keeper.cjs

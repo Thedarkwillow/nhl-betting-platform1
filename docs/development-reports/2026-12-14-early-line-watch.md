@@ -20,6 +20,20 @@ watcher (recorded in AGENTS.md). Task ID: EARLY-LINE-WATCH (coordination/claude-
   development V5 through the same frozen calls the 07:45/10:45 snapshot makes. Writes
   `morning/early-line-v1/<date>/scores/<digest>.json` plus an index marking every pending offer handled.
 
+## Scheduling fix (2026-12-15 UTC)
+GitHub cron fired only 2 of ~88 planned polls between 2026-12-14 02:12 and 2026-12-15 01:00 UTC (runs 49354743271 and
+49356628225, both inside a protected window). `scripts/early-line-keeper.cjs` now runs as one long job that polls at
+UTC :12/:27/:42/:57, dispatches `early-line-score.yml` when a poll finds new offers (and hourly at :57), and dispatches
+its own successor after about 5.5 hours. A cron at :12/:42 restarts the chain if it breaks; a run that finds a live
+keeper exits at once.
+
+## Live evidence so far
+- Run 49194579485 (dispatch): baseline seeded with 1,964 pregame offers.
+- Run 49196452349 (dispatch): 2 new Underdog NBA offers (1 opening line) recorded; score job 151343986806 froze both
+  with V1-V4 and V5 in 45 minutes (setup ~7 minutes, V1 6, V2 6.5, V3 10, V4 14.5 minutes).
+- PrizePicks NBA returned HTTP 429 on both live polls (read last, right after NHL/NFL); reads are now spaced 15 s,
+  rotated (#1166, #1168) and offset from the esports watch (#1169).
+
 ## What it never touches
 6/9 AM captures, paper-cal-v1 freezes, challenger-pregame-v1 snapshots, frozen model code, qualification inputs, the
 Odds API budget. No paid requests. Logs carry counts only; raw rows stay in the restricted archive.

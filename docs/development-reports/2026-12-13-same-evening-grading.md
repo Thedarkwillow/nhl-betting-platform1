@@ -24,3 +24,12 @@ Tonight's 16/20/23 PT intraday assessments resolve NBA/NHL rows for games alread
 - The recovery tried 2026-12-13 first. NHL archived 1 official (OFF) game of 4, and the day stays incomplete for retry. NBA found 2 ESPN finals, but both were refused as `nba_box_unverified`.
 - Grade-intraday run 49185211613 (16:31 PT, freezeDates Dec 13 + Dec 12) resolved 17,501 of 26,993 rows. Today's NBA rows (1,039) stayed pending.
 - Cause of the NBA refusal: `finalHistory` only accepts a box score once its Eastern game date has passed. Follow-up: the same-evening pass may accept an official final (gameStatus 3, ESPN STATUS_FINAL) on its own date, but no sooner than 3 hours after tip. The default path is unchanged.
+
+## Acceptance (verified 2026-12-14 PT)
+- Run 49211555342 (20:20 PT Dec 13) archived 5 same-day NBA finals and 3 NHL finals. Run 49234320025 (23:20 PT) archived the last NBA game, and both days closed complete.
+- Intraday grading of the Dec 13 slate, as resolved rows of 26,993:
+  - 16:31 PT: 17,501
+  - 20:23 PT: 21,353
+  - 20:41 PT: 23,032. NHL had 0 rows without a final and NBA had 158.
+  - 23:06 PT: 24,440
+- Before this change every evening pass resolved 0. Rows still pending are mostly NFL markets without a final and player-market gaps, which the pending-backlog work tracks.

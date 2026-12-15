@@ -1,7 +1,7 @@
 name: Restricted Valorant Neon archive intake
 on:
   pull_request:
-    paths: ['scripts/neon-valorant-archive-intake.cjs','test/neon-valorant-archive-intake.test.cjs','apps/esports-neon/ingest_valorant_archive.py','apps/esports-neon/sql/003_restricted_esports_archive.sql','.github/workflows/neon-valorant-archive-intake.yml','apps/esports-neon/checks/valorant_archive_schema.py']
+    paths: ['scripts/neon-valorant-archive-intake.cjs','test/neon-valorant-archive-intake.test.cjs','apps/esports-neon/ingest_valorant_archive.py','apps/esports-neon/sql/003_restricted_esports_archive.sql','.github/workflows/neon-valorant-archive-intake.yml','apps/esports-neon/checks/valorant_archive_schema.py','apps/esports-neon/sql/005_esports_valorant_stats.sql','apps/esports-neon/checks/valorant_stats_schema.py','apps/esports-neon/sql/001_esports.sql','apps/esports-neon/sql/002_player_props.sql','apps/esports-neon/sql/004_public_sport_summary.sql']
   workflow_dispatch:
     inputs:
       start_index: {description: 'First restricted archive index', required: true, default: '1', type: string}
@@ -24,6 +24,13 @@ jobs:
           POSTGRES_PASSWORD: ci
         ports: ['5432:5432']
         options: --health-cmd "pg_isready -U postgres -d ci_esports" --health-interval 5s --health-timeout 5s --health-retries 10
+      postgres_stats:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ci_esports
+          POSTGRES_PASSWORD: ci
+        ports: ['5433:5432']
+        options: --health-cmd "pg_isready -U postgres -d ci_esports" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -34,6 +41,8 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install 'psycopg[binary]==3.2.13'
       - run: python apps/esports-neon/checks/valorant_archive_schema.py
+      - run: python apps/esports-neon/checks/valorant_stats_schema.py
+        env: {CI_STATS_PGPORT: '5433'}
   intake:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: test

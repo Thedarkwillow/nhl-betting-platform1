@@ -88,3 +88,32 @@ They carry no team names, and 001 `esports.*` has no provenance columns or uniqu
 would require inventing team names or risking duplicate identities, so the next step is migration 005: exact source-ID mapping
 tables (unique per source), provenance (source, observed_at, archive_sha256, rights label) and insert-only writer grants;
 test on disposable PostgreSQL in CI, then a dry run against the 630 documents before any staging apply.
+
+## Run 3 — 07:45Z (23:45 PT Dec 14, outside protected windows)
+
+### Findings since 06:45Z
+- No failed runs. Cancelled runs are only superseded `Early-line forecasts` pending runs (other lane, known pattern).
+- No open claude-infrastructure PR or other session in this lane.
+
+### NEON-PLAYER-STATS — Valorant migration 005
+`apps/esports-neon/sql/005_esports_valorant_stats.sql` adds a restricted `esports_stats` schema (no website/public grants):
+`source_teams`, `source_players` (exact `(source, game, source id)` keys, no invented names), `matches`, `match_maps`,
+`player_map_stats` (kills, deaths, assists, ACS, agent, tag). Every row carries `source`, `observed_at`, `archive_sha256` and
+`rights_label`; all tables are insert-only (UPDATE/DELETE/TRUNCATE triggers). `esports_stats.load_valorant_from_archive(n)`
+derives rows only from the immutable `esports_archive.valorant_match_documents` jsonb, 1–100 documents per call, with team
+identity and per-match readback guards (any failure aborts the batch). Writer role `pn_esports_stats_writer`: SELECT on the
+archive table, SELECT/INSERT on `esports_stats`, EXECUTE on the loader.
+
+Evidence:
+- Disposable PostgreSQL check `apps/esports-neon/checks/valorant_stats_schema.py` (synthetic fixtures; wired into the
+  `Restricted Valorant Neon archive intake` test job on a separate postgres:17 service) passes locally: bounded batches,
+  idempotent reruns, shared identities, null ACS, writer cannot mutate, owner mutations refused, foreign-team document
+  aborts the batch, website role cannot read.
+- Staging dry run on `br-royal-band-beb3c6j5` (migration + 8 loader calls inside one statement ending in a raised exception,
+  so nothing persisted): 630 matches, 1,582 maps, 15,820 player-map rows, 283 teams, 1,448 players — equal to the
+  read-only jsonb counts of the 630 archived documents (all map/player keys unique, all team IDs consistent). Afterward
+  `esports_stats` schema and `pn_esports_stats_writer` role absent (rollback confirmed).
+
+Next: after CI and merge, apply 005 to staging, grant `pn_esports_stats_writer` to the existing `pn_esports_archive_ingest`
+login role (no new credentials), load in batches of 100 as that role, and read back counts. Other titles stay blocked
+until their archives are ingested into `esports_archive`.

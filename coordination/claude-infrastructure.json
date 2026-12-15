@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-15T07:05:00Z",
+  "updatedAt": "2026-12-15T08:05:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -116,7 +116,18 @@
         1153,
         1179
       ],
-      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met — two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE — esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
+      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met \u2014 two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE \u2014 esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
+    },
+    {
+      "task": "NEON-PLAYER-STATS (esports/valorant)",
+      "status": "active",
+      "paths": [
+        "apps/esports-neon/sql/005_esports_valorant_stats.sql",
+        "apps/esports-neon/checks/valorant_stats_schema.py",
+        ".github/workflows/neon-valorant-archive-intake.yml"
+      ],
+      "prs": [],
+      "next": "Migration 005 restricted esports_stats schema: local disposable postgres guards pass; staging dry run (rolled back) normalized 630 docs -> 630 matches, 1,582 maps, 15,820 player-map rows, 283 teams, 1,448 players. After merge + CI: apply 005 to staging, grant pn_esports_stats_writer to pn_esports_archive_ingest, load in batches of 100 as that role, read back counts."
     }
   ],
   "handoffs": [
@@ -175,7 +186,7 @@
     "cm-2026-12-12-context-holds-downstream",
     "ce-2026-12-12-neon-source-contract"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -203,11 +214,16 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-15T07:05:00Z",
-    "task": "ESPORTS-NEON-STEP4 / NEON-* data families",
-    "branch": "claude-infra/run-20261215-0645z",
-    "lastVerified": "props intake 49469250122 success, quarantined {}; Neon grades 40,891, DB 120 MB",
+    "at": "2026-12-15T08:05:00Z",
+    "task": "NEON-PLAYER-STATS (esports/valorant) migration 005",
+    "branch": "claude-infra/run-20261215-0745z",
+    "paths": [
+      "apps/esports-neon/sql/005_esports_valorant_stats.sql",
+      "apps/esports-neon/checks/valorant_stats_schema.py",
+      ".github/workflows/neon-valorant-archive-intake.yml"
+    ],
+    "lastVerified": "005 staging dry run rolled back (schema/role absent after); counts equal archive jsonb counts",
     "runningJobs": [],
-    "nextSafeStep": "Draft migration 005 for Valorant normalization (source-ID mapping + provenance), test on disposable postgres in CI, then dry run against archived documents."
+    "nextSafeStep": "Merge PR once Restricted Valorant Neon archive intake test job passes; then apply 005 to staging and load as pn_esports_archive_ingest (7 batches)."
   }
 }

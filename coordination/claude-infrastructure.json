@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-15T10:05:00Z",
+  "updatedAt": "2026-12-15T11:05:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -147,6 +147,21 @@
       ],
       "dependsOn": "read-only use of claude-models archive morning/nba-official-boxscore/v1 (collector not edited)",
       "next": "PR #1209 merged 2026-12-15T09:58Z (0789a5a3). 006 applied to staging br-royal-band-beb3c6j5 in one atomic statement with GRANT pn_sports_stats_writer TO pn_esports_archive_ingest (no new credentials). Readback: 3 tables, 6 insert-only triggers, ingest member+INSERT, no UPDATE/DELETE, pn_website_read and pn_props_read no USAGE, 0 rows. DB 128 MB. Next: after 11:00 PT dispatch neon-nba-boxscore-intake.yml season=2026 apply=false over game numbers 1-1230 in ranges of 100, then apply=true and read back counts."
+    },
+    {
+      "task": "NEON-PLAYER-STATS (nfl)",
+      "status": "active (migration 007 in review; staging apply and data load pending)",
+      "paths": [
+        "apps/esports-neon/sql/007_sports_nfl_player_games.sql",
+        "apps/esports-neon/ingest_nfl_player_games.py",
+        "apps/esports-neon/checks/nfl_player_game_schema.py",
+        "scripts/neon-nfl-player-game-intake.cjs",
+        "test/neon-nfl-player-game-intake.test.cjs",
+        ".github/workflows/neon-nfl-player-game-intake.yml"
+      ],
+      "prs": [],
+      "dependsOn": "read-only use of the attributed in-repo archive research/pickfinder-public-nfl-v1/season (public-nfl-native-history.py, claude-models; collector not edited)",
+      "next": "Merge 007 PR, apply 007 to staging atomically (pn_sports_stats_writer already granted to pn_esports_archive_ingest), then after 11:00 PT dispatch neon-nfl-player-game-intake.yml per season (offsets 0/100/200, apply=false then apply=true) and read back counts. Expected from local full load: 1,281 games, 2,562 team rows, 85,826 player rows, about 27 MB."
     }
   ],
   "handoffs": [
@@ -241,19 +256,19 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-15T10:05:00Z",
-    "task": "NEON-PLAYER-STATS (nba) data load",
-    "branch": null,
+    "at": "2026-12-15T11:05:00Z",
+    "task": "NEON-PLAYER-STATS (nfl) migration 007; NBA load still pending",
+    "branch": "claude-infra/neon-007-nfl-player-games",
     "paths": [
-      "apps/esports-neon/sql/006_sports_nba_boxscores.sql",
-      "apps/esports-neon/ingest_nba_boxscores.py",
-      "apps/esports-neon/checks/nba_boxscore_schema.py",
-      "scripts/neon-nba-boxscore-intake.cjs",
-      "test/neon-nba-boxscore-intake.test.cjs",
-      ".github/workflows/neon-nba-boxscore-intake.yml"
+      "apps/esports-neon/sql/007_sports_nfl_player_games.sql",
+      "apps/esports-neon/ingest_nfl_player_games.py",
+      "apps/esports-neon/checks/nfl_player_game_schema.py",
+      "scripts/neon-nfl-player-game-intake.cjs",
+      "test/neon-nfl-player-game-intake.test.cjs",
+      ".github/workflows/neon-nfl-player-game-intake.yml"
     ],
-    "lastVerified": "PR #1209 merged 2026-12-15T09:58Z (0789a5a3). 006 applied to staging br-royal-band-beb3c6j5 in one atomic statement with GRANT pn_sports_stats_writer TO pn_esports_archive_ingest (no new credentials). Readback: 3 tables, 6 insert-only triggers, ingest member+INSERT, no UPDATE/DELETE, pn_website_read and pn_props_read no USAGE, 0 rows. DB 128 MB.",
+    "lastVerified": "Local disposable PostgreSQL 16: nfl_player_game_schema.py and nba_boxscore_schema.py pass; full local load of the real archive (5 seasons, latest snapshot each, games >=72h after kickoff) 1,281 games / 85,826 player rows, replay identical, 0 rejected. Staging dry run on br-royal-band-beb3c6j5: 3 tables, 6 triggers, writer INSERT, website no USAGE, rolled back (no nfl tables remain). DB 129 MB.",
     "runningJobs": [],
-    "nextSafeStep": "After 11:00 PT: dispatch neon-nba-boxscore-intake.yml (season 2026, start 1, limit 100, apply=false), check rejected={} and counts, then apply=true per range; read back sports_stats counts by read-only SQL."
+    "nextSafeStep": "After the PR merges: apply 007 to staging. After 11:00 PT: NBA intake (neon-nba-boxscore-intake.yml season 2026 start 1 apply=false) and NFL intake (season 2022 offset 0 apply=false), then apply per batch and read back."
   }
 }

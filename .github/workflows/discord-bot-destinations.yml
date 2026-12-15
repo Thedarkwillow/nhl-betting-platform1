@@ -80,7 +80,7 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-          WATCHLIST_TEST: ${{ (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Verify Goblin watchlist delivery (#')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'test-watchlist') }}
+          WATCHLIST_TEST: ${{ (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Verify Goblin Results delivery (#')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'test-watchlist') }}
         run: |
           if [[ "$WATCHLIST_TEST" != true ]]; then
             node scripts/discord-bot-destinations.cjs
@@ -95,15 +95,15 @@ jobs:
             const cfg = config(process.env);
             if (cfg.status !== "enabled" || !cfg.watchlist) throw Error("watchlist_not_enabled");
             const verification = await verify(process.env, cfg);
-            if (verification.destinations?.goblinWatchlist !== "verified") throw Error("watchlist_unverified");
+            if (verification.status !== "all_destinations_verified" || verification.destinations?.["goblin.results"] !== "verified") throw Error("watchlist_unverified");
 
-            const id = createHash("sha256").update("elite-strikers-watchlist-connectivity-v1").digest("hex");
+            const id = createHash("sha256").update("elite-strikers-goblin-results-connectivity-v1").digest("hex");
             const result = await deliver(archiveFrom(process.env), process.env, cfg, [{
               id,
               dest: "goblinWatchlist",
               platform: "PrizePicks",
-              deliveryType: "namedObservation",
-              content: "**Goblin watchlist — test message**\nSports Research Bot delivery check. No live offer or recommendation."
+              deliveryType: "watchlistTest",
+              content: "**Prop Nexus • Test message**\nGoblin Results is connected. This is a delivery check only."
             }], fetch, { botId: verification.botId, production: true });
             console.log(JSON.stringify({ mode: "test-watchlist", ...result }));
             if (result.failed || result.unconfirmedClaims || result.sent + result.alreadyClaimed !== 1) {

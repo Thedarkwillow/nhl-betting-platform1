@@ -345,12 +345,13 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   // Existing destinations keep the 4-send cap per run; the separate watchlist channel has its own 4-send cap.
   const watchSent=(res.byDest.goblinWatchlist??0)+(res.byDest.standardWatchlist??0);
   if(production&&(WATCHLIST_DESTS.has(it.dest)?(res.byDest[it.dest]??0)>=4:res.sent-watchSent>=4))continue;
-  if(!(DESTS.includes(it.dest)||WATCHLIST_DESTS.has(it.dest)&&watchlistChannel(cfg,it.dest)&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch","watchlistRecord"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
+  if(!(DESTS.includes(it.dest)||WATCHLIST_DESTS.has(it.dest)&&watchlistChannel(cfg,it.dest)&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch","watchlistRecord","watchlistTest"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
   if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;continue;}
   const verified=verifiedRoutes.get(cfg);
   if(WATCHLIST_DESTS.has(it.dest)&&(env.REQUIRE_GOBLIN_ROUTES==="1"&&!verified||verified?.raw!==(env.ELITE_STRIKERS_GOBLIN_ROUTES||undefined)))throw Error("routes_unverified");
   const target=verified?routing.selectRoute(it,verified.active):{status:"legacy"};
   if(target.status==="standard_suppressed")continue;
+  if(it.deliveryType==="watchlistTest"&&target.key!=="results")throw Error("test_route_unverified");
   if(target.status==="blocked")throw Error("invalid_goblin_route");
   const channel=target.status==="routed"?target.channel:WATCHLIST_DESTS.has(it.dest)?watchlistChannel(cfg,it.dest):cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
   if(!snow(channel))throw Error("unverified_platform_route");
@@ -384,7 +385,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   if(it.members)sentMembers.push(...it.members);
   // Only increment after the exact Discord response and immutable receipt readback succeed.
   // Report fixed enums only, never names, thresholds, channel IDs, message IDs or content.
-  const type=["namedObservation","watchlistBatch","watchlistRecord","qualified","aggregate"].includes(it.deliveryType)?it.deliveryType:"other";
+  const type=["namedObservation","watchlistBatch","watchlistRecord","watchlistTest","qualified","aggregate"].includes(it.deliveryType)?it.deliveryType:"other";
   const routeKey=target.status==="routed"?"goblin."+target.key+"."+type:(cfg.split?it.platform:"legacy")+"."+it.dest+"."+type;
   res.byRoute[routeKey]=(res.byRoute[routeKey]??0)+1;
  }

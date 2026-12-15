@@ -176,3 +176,9 @@ Evidence:
 Next: merge, apply 006 to staging, grant `pn_sports_stats_writer` to the existing `pn_esports_archive_ingest` login (no new
 credentials), then after 11:00 PT dispatch `neon-nba-boxscore-intake.yml` with apply=false, then apply in ranges of 100 game numbers
 and read back counts.
+
+### Staging apply (after #1209 merged, 09:58Z)
+006 applied to `br-royal-band-beb3c6j5` in one atomic statement, with `GRANT pn_sports_stats_writer TO pn_esports_archive_ingest`
+(no new credentials). Read-only checks: 3 tables, 6 insert-only triggers; ingest login has INSERT and no UPDATE/DELETE;
+`pn_website_read` and `pn_props_read` have no USAGE on `sports_stats`; 0 rows so far. Database size 128 MB.
+Data load waits for the intake dispatch after 11:00 PT (dry run first).

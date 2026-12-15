@@ -34,6 +34,19 @@ keeper exits at once.
 - PrizePicks NBA returned HTTP 429 on both live polls (read last, right after NHL/NFL); reads are now spaced 15 s,
   rotated (#1166, #1168) and offset from the esports watch (#1169).
 
+## Keeper evidence (2026-12-15 UTC)
+- Keeper run 49436065785: 23 polls on time from 01:13 to 06:42 UTC, 0 failures, 23 score dispatches, handed off to
+  run 49481546755. PrizePicks NBA read OK on 16 of 23 polls (7 HTTP 429); NFL also hit 429 on some polls.
+- Poll 1 (01:13 UTC) came about 23 hours after the previous successful poll, so its 9,290 "new" offers (6,986 new
+  families) may have opened at any time in that gap. It ran before #1195, so these events carry no afterGapMinutes
+  label: edge analysis must exclude event doc 0 of 2026-12-14 (Pacific) by its timestamp. Later polls found 14 to
+  1,776 new offers each (median about 170).
+- Score run 49436254928 (132 min): 8,865 pending, 4,511 identity-joined, 3,976 scored with V1-V4 and V5
+  (PrizePicks NHL/NFL standard, goblin, demon; Underdog NBA/NHL/NFL standard and alternates). Not joined: 3,863
+  unmapped or unsupported markets, 491 identity not resolved; 526 had fewer than 7 prior appearances. V4 took 66
+  minutes and V3 39 minutes of the run. A later run hit the 150-minute limit; the Models lane capped a run at 3,000
+  pending events, soonest game first (#1202).
+
 ## What it never touches
 6/9 AM captures, paper-cal-v1 freezes, challenger-pregame-v1 snapshots, frozen model code, qualification inputs, the
 Odds API budget. No paid requests. Logs carry counts only; raw rows stay in the restricted archive.
@@ -45,7 +58,8 @@ Odds API budget. No paid requests. Logs carry counts only; raw rows stay in the 
 - GitHub cron can start late; a late poll only delays detection, it never back-dates a first-seen clock.
 
 ## Acceptance (pending)
-- [ ] First scheduled watch on main seeds the baseline.
-- [ ] A later poll records new offers and line changes.
-- [ ] A score run archives early-line forecasts with V1-V4 and V5 values.
+- [x] Baseline seeded on main (run 49194579485).
+- [x] Polls record new offers, line changes, removals and reposts (keeper run 49436065785).
+- [x] Score runs archive early-line forecasts with V1-V4 and V5 (runs 49196452349, 49436254928).
+- [ ] Keeper chain keeps running across handoffs for 2 days.
 - [ ] Opening-line vs later-line edge report once early rows are graded (follow-up).

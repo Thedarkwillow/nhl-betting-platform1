@@ -2,6 +2,7 @@ name: Early-line forecasts (new props at the opening line)
 # Dispatched by the early-line keeper (early-line-watch.yml) when a poll finds new offers and hourly at :57. Frozen
 # V1-V4 and development V5 on offers first seen by the watcher, at the first-seen line. Separate labelled slice under
 # morning/early-line-v1/<date>/scores; never a qualification input. Reads R2 and free context only. Counts-only logs.
+# Each run scores at most 3,000 pending new-offer events (soonest game first); the rest stay pending for the next run.
 on:
   workflow_dispatch: {}
   schedule:

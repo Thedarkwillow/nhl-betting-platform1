@@ -125,3 +125,15 @@ test("keeper polls on :12/:27/:42/:57, dispatches scoring and its successor, and
  a.equal(r.status,"handed_off");a.equal(r.polls,5);
  a.equal((await K.keep({}, {gh:{runs:async()=>[{id:9,status:"queued",event:"schedule"}]},self:7})).status,"keeper_already_running");
 });
+
+test("score batch is bounded: soonest game first, the rest stay pending and are not marked handled",async()=>{
+ const ev=(id,startH,atM)=>({type:"new_offer",at:iso(T-atM*60000),observedAt:iso(T-atM*60000),platform:"PrizePicks",sport:"NHL",offerId:id,startAt:iso(T+startH*3600000),source:tuple(id)});
+ const todo=[ev("late",9,5),ev("soon-b",2,3),ev("soon-a",2,4),ev("mid",4,1)];
+ const b=S.batch(todo,2);a.deepEqual(b.now.map(x=>x.offerId),["soon-a","soon-b"]);a.equal(b.deferred,2);
+ a.equal(S.batch(todo,0).now.length,4);a.equal(S.batch(todo).deferred,0);
+ // run(): only the batch is written to the handled index; the deferred events are still pending afterwards.
+ const arc=memArchive();await arc.putIfAbsent(W.eventKey("2026-12-14",0),Buffer.from(JSON.stringify({events:todo})));
+ const seen=[];const r=await S.run(arc,{now:()=>T,maxPending:2,progress:x=>seen.push(x.stage)});
+ a.equal(r.status,"early_forecasts_frozen");a.equal(r.pending,4);a.equal(r.batch,2);a.equal(r.deferred,2);a.equal(seen[0],"pending");
+ a.deepEqual((await S.pending(arc,T)).map(x=>x.offerId).sort(),["late","mid"]);
+});

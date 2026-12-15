@@ -51,3 +51,27 @@
 - 07:45 or 10:45 PT snapshot ends `challenger_pregame_frozen` with `modelStatus.parallel=verified_identical_v1_v2` and
   `shards=4`, every worker under 190 min.
 - Then `verify-snapshot-parallel.yml` (sequential reproduction) for that snapshot, outside protected windows: verdict `identical`.
+
+# Claude Models — 2026-12-15 (scheduled run, 22:15 PT Dec 14)
+
+## Found
+- `early-line-score.yml`: run 49436254928 (dispatch 01:13 UTC) scored a backlog of 8,865 pending events
+  (3,976 eligible rows, all four frozen models scored) in 132 minutes. Stages (s): history 16, grades 97, finals 117,
+  training rows 236, context 57, V1 510, V2 538, V3 2,320, V4 3,986, V5 34.
+- The next run 49453115193 (started 03:26 UTC) hit the 150-minute limit inside the scoring step and wrote nothing,
+  so its events stayed pending and the following run (49473167525, started 05:56 UTC) inherits both batches.
+  Every queued dispatch in between was superseded by the concurrency group (expected, not a failure).
+- Cause: each run scores every pending event in one batch with no bound; V3/V4 cost grows by about 0.4 s and
+  0.8 s per eligible row on top of about 25 minutes of fixed setup.
+
+## Change (branch claude/project-thread-nmhayy)
+- `scripts/early-line-score.cjs`: one run scores at most 3,000 pending events (`EARLY_LINE_MAX_PENDING` overrides),
+  soonest game first, then earliest first-seen. Only that batch is written to the handled index; the rest stay
+  pending for the next run. Output gains `batch` and `deferred`. Counts-only stage lines go to stderr as each
+  stage ends, so a run that times out still shows where it stopped.
+- Frozen V1–V4 calls, V5, row rule, identity join and the slice layout are unchanged. Not a qualification input.
+- Test: `test/early-line.test.cjs` "score batch is bounded" (ordering, deferred count, deferred events still pending).
+
+## Acceptance (pending)
+- A score run on main after merge finishes under 150 minutes with `status=early_forecasts_frozen` and, while a
+  backlog exists, `deferred>0`; later runs drain it to `deferred=0`.

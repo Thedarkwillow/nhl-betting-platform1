@@ -1,12 +1,13 @@
 "use strict";
 // Early esports prop watch (owner request 2026-12-14: forecast new props as soon as they drop). A lightweight poll of the
-// same free partner endpoint as collect-partner-esports.cjs (one request per league, 20 s apart, one attempt, stops on
-// 429/403), never inside the 05:50-07:40 / 08:50-10:40 Pacific windows. For each league it compares the board with the
+// same free partner endpoint as collect-partner-esports.cjs (one request per league, 20 s apart; a 429 gets one retry after
+// Retry-After, 60-180 s, then the poll stops; 403 stops at once), never inside the 05:50-07:40 / 08:50-10:40 Pacific windows. For each league it compares the board with the
 // previous watch observation and only when something changed it:
 //  - writes a normal capture document (same key layout and shape, so the existing freeze steps accept it);
 //  - writes a movement document: projections first seen now (first-seen line and clock), line or tier changes since the
 //    previous observation (previous and new line), and projections removed;
 //  - appends to the watch index (title, capture key, fingerprint, clock).
+// The start league rotates by half-hour slot (Dec 15: COD was 4th and hit 429 on every run, so COD/LoL were never watched).
 // Unchanged boards write nothing. The first observation of a title is labelled a baseline, not first-seen.
 // Counts only in logs; immutable writes with readback.
 const {createHash}=require("node:crypto");
@@ -31,12 +32,18 @@ function diff(prev,rows,at){
 async function latest(a,title){const n=(await nextIndex(a,WATCH+title+"/index/"))-1;if(!n)return null;
  const ix=JSON.parse((await a.read(WATCH+title+"/index/"+n+".json")).toString());const cap=await a.read(ix.captureKey,{missingOk:true});
  return {...ix,rows:cap?JSON.parse(cap.toString()).rows:null};}
+// Rotate the league order by half-hour slot so a rate limit late in the burst does not always drop the same titles.
+const rotate=(leagues,t)=>{const k=Math.floor(t.getTime()/1800000)%leagues.length;return [...leagues.slice(k),...leagues.slice(0,k)];};
+const retryAfterMs=res=>{const h=Number(res.headers?.get?.("retry-after"));return Math.max(60000,Math.min(180000,Number.isFinite(h)&&h>0?h*1000:60000));};
 async function watch(a,{client=fetch,now=()=>new Date(),pause=ms=>new Promise(r=>setTimeout(r,ms)),gapMs=20000,leagues=P.LEAGUES}={}){
  if(P.protectedWindow(now()))return {kind:"esports_new_prop_watch_v1",status:"skipped_protected_morning_window",requests:0,results:[]};
- const results=[];let requests=0,stopped=null;
- for(const [i,l] of leagues.entries()){
+ const results=[];let requests=0,retries=0,stopped=null;const order=rotate(leagues,now());
+ const get=l=>client(url(l.leagueId),{headers:{Accept:"application/json","User-Agent":"NHL-NFL-private-research-collector/1.0"},signal:AbortSignal.timeout(45000)});
+ for(const [i,l] of order.entries()){
   if(stopped)break;if(i)await pause(gapMs);if(P.protectedWindow(now())){stopped="protected_window_reached";break;}
-  requests++;let res;try{res=await client(url(l.leagueId),{headers:{Accept:"application/json","User-Agent":"NHL-NFL-private-research-collector/1.0"},signal:AbortSignal.timeout(45000)});}catch{results.push({title:l.title,status:"unavailable"});continue;}
+  requests++;let res;try{res=await get(l);}catch{results.push({title:l.title,status:"unavailable"});continue;}
+  if(res.status===429){await pause(retryAfterMs(res));if(P.protectedWindow(now())){stopped="protected_window_reached";break;}
+   requests++;retries++;try{res=await get(l);}catch{results.push({title:l.title,status:"unavailable"});continue;}}
   if([403,429].includes(res.status)){stopped="http_"+res.status;results.push({title:l.title,status:stopped});break;}
   if(!res.ok){results.push({title:l.title,status:"http_"+res.status});continue;}
   const body=Buffer.from(await res.arrayBuffer());let parsed;
@@ -55,7 +62,7 @@ async function watch(a,{client=fetch,now=()=>new Date(),pause=ms=>new Promise(r=
   await immutable(a,WATCH+l.title+"/index/"+(await nextIndex(a,WATCH+l.title+"/index/"))+".json",Buffer.from(JSON.stringify({captureKey,movementKey:mkey,fingerprint:fp,at})+"\n"));
   results.push({title:l.title,status:"changed_captured",key:captureKey,rows:parsed.rows.length,baseline:!d,firstSeen:d?.firstSeen.length??0,lineChanges:d?.changed.length??0,removed:d?.removed.length??0});
  }
- return {kind:"esports_new_prop_watch_v1",status:stopped?"stopped_"+stopped:"completed",requests,results,paidCredits:0,rawRowsPublished:0};
+ return {kind:"esports_new_prop_watch_v1",status:stopped?"stopped_"+stopped:"completed",requests,retries,order:order.map(l=>l.title),results,paidCredits:0,rawRowsPublished:0};
 }
 // Aggregate line movement for one title from the watch archive (counts and line deltas only).
 async function movementSummary(a,title){
@@ -71,4 +78,4 @@ if(require.main===module)(async()=>{
  if(process.argv[2]==="summary"){const out={};for(const l of P.LEAGUES)out[l.title]=await movementSummary(a,l.title);console.log(JSON.stringify(out));return;}
  const x=await watch(a);console.log(JSON.stringify(x));if(x.status==="stopped_http_429"||x.status==="stopped_http_403")process.exitCode=0;
 })().catch(e=>{console.error(JSON.stringify({status:"esports_new_prop_watch_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={watch,diff,fingerprint,movementSummary,WATCH};
+module.exports={watch,diff,fingerprint,movementSummary,rotate,WATCH};

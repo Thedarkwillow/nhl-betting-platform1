@@ -137,3 +137,30 @@ test("score batch is bounded: soonest game first, the rest stay pending and are 
  a.equal(r.status,"early_forecasts_frozen");a.equal(r.pending,4);a.equal(r.batch,2);a.equal(r.deferred,2);a.equal(seen[0],"pending");
  a.deepEqual((await S.pending(arc,T)).map(x=>x.offerId).sort(),["late","mid"]);
 });
+
+test("parallel model jobs: same fixed clock, combine merges and only then marks the batch handled",async()=>{
+ const ev=(id,startH)=>({type:"new_offer",at:iso(T-60000),observedAt:iso(T-60000),platform:"PrizePicks",sport:"NHL",offerId:id,startAt:iso(T+startH*3600000),source:tuple(id)});
+ const arc=memArchive();await arc.putIfAbsent(W.eventKey("2026-12-14",0),Buffer.from(JSON.stringify({events:[ev("x",3),ev("y",5)]})));
+ const at=iso(T),later=()=>T+3600000;
+ // A missing worker: combine throws and nothing is handled.
+ for(const m of ["v1","v2","v3"])a.equal((await S.run(arc,{at,now:later,models:m})).status,"early_line_worker_written");
+ await a.rejects(S.run(arc,{at,now:later,combine:"v1;v2;v3;v4"}),/early_line_worker_missing/);
+ a.equal((await S.pending(arc,T)).length,2);
+ a.equal((await S.run(arc,{at,now:later,models:"v4"})).status,"early_line_worker_written");
+ const r=await S.run(arc,{at,now:later,combine:"v1;v2;v3;v4"});
+ a.equal(r.status,"early_forecasts_frozen");a.equal(r.batch,2);a.equal((await S.pending(arc,T)).length,0);
+ await a.rejects(S.run(arc,{at:"bad",models:"v1"}),/early_line_at_invalid/);
+ a.throws(()=>S.modelList("v5"),/early_line_models_invalid/);a.throws(()=>S.groupList("v1;v2;v3"),/early_line_combine_groups_invalid/);
+});
+
+test("mergeWorkers takes each model from its own job and rejects workers that saw different rows",()=>{
+ const row=(p,ab=null)=>({platform:"PrizePicks",sport:"NHL",offerId:"o",line:1.5,frozenModel:0.5,pHigher:p,v5Abstain:ab});
+ const w=(models,p,ab)=>({kind:"early_line_score_work_v1",models,todo:["k"],rows:[row(p,ab)],modelStatus:Object.fromEntries(models.map(m=>[m,"scored"])),stages:{},v5WeightsFrom:models.includes("v4")?"t":null});
+ const g=[["v1"],["v2"],["v3"],["v4"]];
+ const m=S.mergeWorkers([w(["v1"],{v1:0.1}),w(["v2"],{v2:0.2}),w(["v3"],{v3:0.3}),w(["v4"],{v4:0.4,v5:0.45},false)],g,["k"]);
+ a.deepEqual(m.rows[0].pHigher,{v1:0.1,v2:0.2,v3:0.3,v4:0.4,v5:0.45});a.equal(m.rows[0].v5Abstain,false);a.equal(m.weightsFrom,"t");
+ a.deepEqual(m.status,{v1:"scored",v2:"scored",v3:"scored",v4:"scored"});
+ const bad=w(["v2"],{v2:0.2});bad.rows[0].line=2.5;
+ a.throws(()=>S.mergeWorkers([w(["v1"],{v1:0.1}),bad,w(["v3"],{}),w(["v4"],{})],g,["k"]),/early_line_worker_mismatch/);
+ a.throws(()=>S.mergeWorkers([w(["v1"],{v1:0.1}),w(["v2"],{}),w(["v3"],{}),w(["v4"],{})],g,["other"]),/early_line_worker_mismatch/);
+});

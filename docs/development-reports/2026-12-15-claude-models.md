@@ -75,3 +75,32 @@
 ## Acceptance (pending)
 - A score run on main after merge finishes under 150 minutes with `status=early_forecasts_frozen` and, while a
   backlog exists, `deferred>0`; later runs drain it to `deferred=0`.
+
+# Claude Models — 2026-12-15 (scheduled run, 04:15 PT)
+
+## Found
+- `early-line-score.yml` run 49495106677 (first after #1202) scored a capped batch of 3,000 of 5,609 pending events
+  and was still cancelled at 150 minutes, inside V4. Stages (s): identity 13, history 25, grades 110, finals 149,
+  training rows 366, context 47, V1 856, V2 906, V3 3,516, V4 not finished after about 2,980.
+- Compared with the 01:13 UTC run (3,976 eligible rows, V3 2,320 s), V3 cost rose with a smaller batch, so most of it
+  is fixed per run and grows with history. A smaller cap would not bring the run under the limit.
+- Nothing has been written to the early-line score slice since 01:13 UTC; events wait in the pending list (not lost
+  unless their game starts within 45 minutes).
+
+## Change (branch claude/project-thread-0iqvfw)
+- `.github/workflows/early-line-score.yml`: a clock job fixes one time; four score jobs (V1, V2, V3, V4 with V5) run in
+  parallel on separate runners with that clock (`EARLY_LINE_AT`, `EARLY_LINE_MODELS`, 210-minute limit); a combine job
+  (`EARLY_LINE_COMBINE=v1;v2;v3;v4`) merges them.
+- `scripts/early-line-score.cjs`: a worker writes a restricted work file under `morning/early-line-v1/work/`. The combine
+  step refuses to write unless every worker file exists, saw the identical handled-key batch and identical rows apart
+  from its own model values. Only then is the score document written and the batch marked handled. Without the env
+  variables the script runs sequentially exactly as before. Frozen V1–V4 calls, V5, row rules and the slice are unchanged.
+- Tests: `test/early-line.test.cjs` (missing worker leaves the batch pending; merge picks each model from its own job;
+  mismatched rows or batches are rejected).
+
+## Acceptance (pending)
+- A post-merge run: four model jobs succeed under 210 minutes and combine ends `early_forecasts_frozen`; later runs
+  drain `deferred` to 0.
+
+## Handoffs acknowledged
+- cg-20261214-shard-deadline, cg-20261214-nba-direction-audit, cg-20261214-continuity-models (see lane file).

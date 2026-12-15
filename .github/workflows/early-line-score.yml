@@ -3,6 +3,7 @@ name: Early-line forecasts (new props at the opening line)
 # V1-V4 and development V5 on offers first seen by the watcher, at the first-seen line. Separate labelled slice under
 # morning/early-line-v1/<date>/scores; never a qualification input. Reads R2 and free context only. Counts-only logs.
 # Each run scores at most 3,000 pending new-offer events (soonest game first); the rest stay pending for the next run.
+# One job per model (V5 with V4) on the same fixed clock, then a combine job merges them and marks the batch handled.
 on:
   workflow_dispatch: {}
   schedule:
@@ -13,20 +14,55 @@ concurrency:
   group: early-line-score
   cancel-in-progress: false
 jobs:
-  score:
+  clock:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 5
+    outputs:
+      at: ${{ steps.c.outputs.at }}
+    steps:
+      - id: c
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" >> "$GITHUB_OUTPUT"
+  score:
+    needs: clock
+    runs-on: ubuntu-latest
+    # V4 alone took 66 min for ~4k rows on Dec 15 01:13 UTC and V3 59 min for 3,000 events at 08:26 UTC (growing).
+    timeout-minutes: 210
+    strategy:
+      fail-fast: true
+      matrix:
+        models: [v1, v2, v3, v4]
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - name: Forecast new offers with frozen V1-V4 and development V5 (restricted archive; counts only)
+      - name: Forecast new offers with frozen ${{ matrix.models }}${{ matrix.models == 'v4' && ' and development V5' || '' }} (restricted archive; counts only)
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          EARLY_LINE_AT: ${{ needs.clock.outputs.at }}
+          EARLY_LINE_MODELS: ${{ matrix.models }}
           NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/early-line-score.cjs
+  combine:
+    needs: [clock, score]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Merge the model jobs and freeze the early-line forecasts (restricted archive; counts only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          EARLY_LINE_AT: ${{ needs.clock.outputs.at }}
+          EARLY_LINE_COMBINE: v1;v2;v3;v4
+          NODE_OPTIONS: --max-old-space-size=8192
         run: node scripts/early-line-score.cjs

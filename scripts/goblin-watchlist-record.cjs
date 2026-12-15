@@ -131,6 +131,8 @@ if(require.main===module)(async()=>{
   const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,ready:r.ready};
   // Preview: print the provisional pick-by-pick record (owner-authorized derived names) without posting anything.
   if(process.env.RECORD_PREVIEW==="1"){console.log(JSON.stringify({status:"record_preview",...summary}));for(const it of r.items)console.log(it.content);continue;}
+  // Fail closed: never publish while any posted pick can't be tied back to its original archived offer.
+  if(r.pendingReasons.identity_unresolved){console.log(JSON.stringify({status:"record_identity_unresolved_suppressed",...summary}));process.exitCode=1;continue;}
   if(!r.ready){console.log(JSON.stringify({status:"record_not_ready",...summary}));continue;}
   if(v.destinations?.[r.tier+"Watchlist"]!=="verified"){console.log(JSON.stringify({status:"record_channel_unverified",...summary}));continue;}
   const out=await D.deliver(a,process.env,cfg,r.items,fetch,{botId:v.botId,production:true});

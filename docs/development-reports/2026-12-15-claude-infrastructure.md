@@ -117,3 +117,22 @@ Evidence:
 Next: after CI and merge, apply 005 to staging, grant `pn_esports_stats_writer` to the existing `pn_esports_archive_ingest`
 login role (no new credentials), load in batches of 100 as that role, and read back counts. Other titles stay blocked
 until their archives are ingested into `esports_archive`.
+
+### Staging apply (after #1206 merged, 08:00Z)
+005 applied to `br-royal-band-beb3c6j5` in one atomic statement; `pn_esports_stats_writer` granted to the existing
+`pn_esports_archive_ingest` login role (no new credentials). Loaded in 7 bounded calls (100×6 + 30) as `pn_esports_archive_ingest`;
+an 8th call returned 0 documents (idempotent).
+
+| esports_stats (valorant, source vlr) | rows |
+|---|---|
+| matches | 630 |
+| match_maps | 1,582 |
+| player_map_stats | 15,820 |
+| source_teams | 283 |
+| source_players | 1,448 |
+
+Checks (read-only SQL): 0 `archive_sha256` mismatches against `esports_archive`; total kills equal the archive jsonb total;
+`pn_website_read` and `pn_props_read` have no USAGE on `esports_stats`; the ingest role has no UPDATE/DELETE on stats or
+archive tables. Database size 127 MB (120 MB at 06:45Z).
+
+`NEON-PLAYER-STATS` stays unchecked in the roadmap: Valorant is done on staging; CS2, Dota 2, LoL, CoD and NBA/NHL/NFL are outstanding.

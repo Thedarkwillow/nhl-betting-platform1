@@ -3,9 +3,13 @@ name: Goblin watchlist daily record
 # research-only record to the watchlist channel once every pick is graded (or from noon PT next day).
 on:
   pull_request:
-    paths: ['scripts/goblin-watchlist-record.cjs','.github/workflows/goblin-watchlist-record.yml']
+    paths: ['scripts/goblin-watchlist-record.cjs','.github/workflows/goblin-watchlist-record.yml','test/discord-bot-destinations.test.cjs']
   schedule:
     - cron: '33 7-20 * * *'
+  # GitHub often skips or delays the hourly cron (one scheduled run on Dec 14), so also run after each board update.
+  workflow_run:
+    workflows: ['Multisport archived board model research']
+    types: [completed]
   workflow_dispatch:
     inputs:
       preview: {description: 'Print the provisional graded record without posting', type: boolean, default: false}
@@ -16,6 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   record:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && contains(fromJSON('["push","schedule","workflow_dispatch","workflow_run"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -50,4 +55,20 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           RECORD_PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview && '1' || '' }}
+        run: node scripts/goblin-watchlist-record.cjs
+      - name: Record replay preview (read-only, no posts)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.window.outputs.skip != '1'
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          ELITE_STRIKERS_DISCORD_ROUTES: ${{ secrets.ELITE_STRIKERS_DISCORD_ROUTES }}
+          PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}
+          ELITE_STRIKERS_PLATFORM_ROUTES: ${{ secrets.ELITE_STRIKERS_PLATFORM_ROUTES }}
+          ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID: ${{ vars.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID }}
+          ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID: ${{ vars.ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID || '1581841149180780554' }}
+          ELITE_STRIKERS_ENABLED: ${{ vars.ELITE_STRIKERS_ENABLED }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          RECORD_PREVIEW: '1'
         run: node scripts/goblin-watchlist-record.cjs

@@ -85,7 +85,12 @@ function ready(date,graded,now){
 async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOffers},date,now){
  const out=new Map(),groups=new Map();
  for(const p of picks){const k=key([p.sport,p.sourceDigest,p.observedAt]);if(!groups.has(k))groups.set(k,p);}
- const inputs=groups.size?await discover(a,date,new Date(now).toISOString(),null,[]):[];
+ // Archived captures are only readable with a clock on the same Pacific date as the capture, so a record built
+ // the next day reads them as of the end of that date (never later than now).
+ const latest=Math.max(...[...groups.values()].map(p=>dt(p.observedAt)));
+ let at=now;
+ if(day(at)!==date){at=latest;for(const step of [12*3600000,6*3600000,3600000,600000,60000])while(at+step<now&&day(at+step)===date)at+=step;}
+ const inputs=groups.size?await discover(a,date,new Date(at).toISOString(),null,[]):[];
  for(const p of groups.values()){
   const x=inputs.find(i=>i.platform==="PrizePicks"&&i.sport===p.sport&&i.r?.sha256===p.sourceDigest&&i.r.observedAt===p.observedAt&&Array.isArray(i.d?.rows));
   if(!x)continue;
@@ -109,7 +114,7 @@ async function build(a,date,now,deps){
  }
  return out;
 }
-module.exports={recordPosts,readPosts,gradePicks,recordItems,ready,build,PREFIX};
+module.exports={recordPosts,readPosts,gradePicks,recordItems,ready,build,resolveIdentities,PREFIX};
 if(require.main===module)(async()=>{
  const D=require("./discord-bot-destinations.cjs"),{protectedWindow}=require("./elite-strikers-discord-outbound.cjs");
  const now=Date.now();
@@ -126,6 +131,8 @@ if(require.main===module)(async()=>{
   const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,ready:r.ready};
   // Preview: print the provisional pick-by-pick record (owner-authorized derived names) without posting anything.
   if(process.env.RECORD_PREVIEW==="1"){console.log(JSON.stringify({status:"record_preview",...summary}));for(const it of r.items)console.log(it.content);continue;}
+  // Fail closed: never publish while any posted pick can't be tied back to its original archived offer.
+  if(r.pendingReasons.identity_unresolved){console.log(JSON.stringify({status:"record_identity_unresolved_suppressed",...summary}));process.exitCode=1;continue;}
   if(!r.ready){console.log(JSON.stringify({status:"record_not_ready",...summary}));continue;}
   if(v.destinations?.[r.tier+"Watchlist"]!=="verified"){console.log(JSON.stringify({status:"record_channel_unverified",...summary}));continue;}
   const out=await D.deliver(a,process.env,cfg,r.items,fetch,{botId:v.botId,production:true});

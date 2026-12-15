@@ -221,3 +221,27 @@ Next: merge, apply 007 to staging, then after 11:00 PT dispatch `neon-nfl-player
 `nfl_player_games`; 6 insert-only triggers; `pn_esports_archive_ingest` has INSERT and no UPDATE/DELETE; `pn_website_read` and
 `pn_props_read` have no USAGE on `sports_stats`; 0 rows. Database size 129 MB. Data loads (NBA and NFL) wait for the 11:00 PT
 dispatch rule, dry run first.
+
+## 11:45Z run (03:45 PT) — website mobile verification on an empty pre-capture board
+
+`Deployed website mobile verification` run 49529001211 (11:25Z) failed on all three viewports with only
+`player profiles list empty`; the same failure occurred 2026-12-14 14:09Z (run 49305438887), and it is the open handoff
+`cm-2026-12-10-mobile-player-profiles`. Cause: after the overnight slate rollover the published
+`data/multisport-board-model-research.json` has 0 rows until the 6 AM capture (rows went 7,319 → 0 at 10:11Z today and
+4,861 → 0 at 08:43Z yesterday), so the page correctly shows "0 players / No players match." and the check counted that as broken.
+
+Fix (`scripts/mobile-site-verification.cjs`): an empty list is accepted only when the deployed data file, fetched by the browser
+from the same origin, has exactly 0 rows and the page shows the explicit empty state. An empty list while rows exist, an
+unreadable data file or a missing empty state still fails; listed profiles keep every open/expand/labelling check.
+
+Evidence:
+- `node --test test/mobile-site-verification.test.cjs`: 4/4 (new: accepted only for 0 rows plus empty state; fails for rows>0,
+  unreadable data or no empty state; listed-profile checks unchanged).
+- Real Chromium against a local copy of current main (0 rows): problems [] with publishedBoardRows 0 and empty state shown.
+- Real Chromium against the 2026-12-14 17:36Z board (7,319 rows): 30 players listed, 41 props opened, problems [].
+- The deployed site is not reachable from this session's network, so the post-merge readback is the next automatic run.
+
+Observed, not changed: GitHub cron fired ~5 h late today (cron `27 6 * * *` / `33 6 * * *` fired 11:01–11:36Z) for
+`odds-dfs-board-recovery.yml`, `native-underdog-morning-identity.yml` and `scheduled-direct-prizepicks-morning.yml`; each
+correctly failed closed as `outside_original_trigger` with 0 paid/source requests. Primary capture is the Cloudflare dispatcher;
+left unchanged this close to the 05:50 PT window. Neon staging: 129 MB, NBA/NFL player-game rows 0 (loads wait for 11:00 PT).

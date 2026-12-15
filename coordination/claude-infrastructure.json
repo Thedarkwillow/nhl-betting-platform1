@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-15T11:15:00Z",
+  "updatedAt": "2026-12-15T11:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -12,7 +12,9 @@
         "docs/development-reports/2026-12-12-claude-infrastructure-takeover.md",
         "docs/development-reports/2026-12-12-claude-infrastructure.md",
         "docs/development-reports/2026-12-13-claude-infrastructure.md",
-        "docs/development-reports/2026-12-13-operational-briefing.md"
+        "docs/development-reports/2026-12-13-operational-briefing.md",
+        "scripts/mobile-site-verification.cjs",
+        "test/mobile-site-verification.test.cjs"
       ],
       "prs": [],
       "next": "2026-12-13 19:45Z run: Neon writer check 49155256047 passed (both writers restricted, insert-only). Remaining: transfer acknowledgement of inbound chatgpt-lane handoffs one by one."
@@ -116,7 +118,7 @@
         1153,
         1179
       ],
-      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met — two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE — esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
+      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met \u2014 two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE \u2014 esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
     },
     {
       "task": "NEON-PLAYER-STATS (esports/valorant)",
@@ -226,7 +228,7 @@
     "cg-20261214-continuity-infrastructure",
     "ce-2026-12-15-new-prop-watch-dispatch"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -236,7 +238,7 @@
     "cm-2026-12-10-finals-before-grade": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
     "cm-2026-12-10-supervisor-r2-key": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
     "cm-2026-12-10-multisport-publish-cap": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
-    "cm-2026-12-10-mobile-player-profiles": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
+    "cm-2026-12-10-mobile-player-profiles": "redirected from chatgpt 2026-12-13; accepted. 2026-12-15T11:55Z: cause is the 0-row pre-capture board after slate rollover; fix in PR (infra/mobile-empty-board-20261215) accepts an empty list only with 0 published rows plus explicit empty state. Still open with sender until a passing deployed run on an empty and a populated board.",
     "cm-2026-12-10-scheduler-new-workflows": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
     "cm-2026-12-10-neon-split": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
     "cm-2026-12-11-capture-cron-timezone": "redirected from chatgpt 2026-12-13; accepted, request and acceptance criteria unchanged; still open with sender until evidence",
@@ -258,16 +260,15 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-15T11:15:00Z",
-    "task": "NEON-PLAYER-STATS data loads (NBA 006, NFL 007)",
-    "branch": null,
+    "at": "2026-12-15T11:55:00Z",
+    "task": "website mobile verification empty-board fix; then NEON-PLAYER-STATS data loads (NBA 006, NFL 007)",
+    "branch": "infra/mobile-empty-board-20261215",
     "paths": [
-      "apps/esports-neon/sql/007_sports_nfl_player_games.sql",
-      ".github/workflows/neon-nfl-player-game-intake.yml",
-      ".github/workflows/neon-nba-boxscore-intake.yml"
+      "scripts/mobile-site-verification.cjs",
+      "test/mobile-site-verification.test.cjs"
     ],
-    "lastVerified": "PR #1212 merged; 007 applied to staging and read back (3 tables, 6 triggers, least privilege, 0 rows). DB 129 MB.",
+    "lastVerified": "Unit 4/4; real Chromium against local main (0 rows) and the 12-14 17:36Z board (7,319 rows) both problems []. Neon staging 129 MB, nba/nfl player games 0.",
     "runningJobs": [],
-    "nextSafeStep": "After 11:00 PT: dispatch neon-nba-boxscore-intake.yml (season 2026, start 1, apply=false) and neon-nfl-player-game-intake.yml (season 2022, offset 0, apply=false); check rejected={} then apply per batch and read back sports_stats counts."
+    "nextSafeStep": "Confirm next deployed mobile verification run passes. After 11:00 PT: dispatch neon-nba-boxscore-intake.yml (season 2026, start 1, apply=false) and neon-nfl-player-game-intake.yml (season 2022, offset 0, apply=false); check rejected={} then apply per batch and read back sports_stats counts."
   }
 }

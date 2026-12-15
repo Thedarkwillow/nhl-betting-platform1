@@ -41,8 +41,11 @@ jobs:
           at=$(node scripts/snapshot-wait-for-holds.cjs) || at=""
           [[ "$at" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           echo "at=$at" >> "$GITHUB_OUTPUT"
-  # V3 and V4 each take about an hour; they run on their own runners (16 GB each) and write their results to the
-  # restricted archive (write-once). The snapshot job uses them only if bit-identical checks pass.
+  # V3 and V4 run on their own runners (16 GB each), split into 4 row shards each (row j -> shard j % 4), and write
+  # their results to the restricted archive (write-once). Each shard worker scores its check model (V1 or V2) on every
+  # row and V3 or V4 on its shard only. The snapshot job uses a shard only if its row keys and check model are
+  # bit-identical to its own, and scores any missing shard itself. Dec 14 10:45 PT (run 49364112593, 10,064 rows): the
+  # unsharded V4 worker passed 190 min; V3/V4 time grows with rows (about 0.7 s per row).
   worker:
     needs: clock
     runs-on: ubuntu-latest
@@ -51,12 +54,13 @@ jobs:
       fail-fast: false
       matrix:
         models: ['v1,v3', 'v2,v4']
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Score ${{ matrix.models }} (restricted archive; counts only)
+      - name: Score ${{ matrix.models }} shard ${{ matrix.shard }} of 4 (restricted archive; counts only)
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -65,6 +69,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=12288
           SNAPSHOT_AT: ${{ needs.clock.outputs.at }}
           SNAPSHOT_WORKER_MODELS: ${{ matrix.models }}
+          SNAPSHOT_WORKER_SHARD: ${{ matrix.shard }}/4
         run: node scripts/challenger-pregame-snapshot.cjs
   snapshot:
     needs: clock
@@ -75,7 +80,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/tier-challenger-evaluation.test.cjs test/challenger-v4.test.cjs test/snapshot-remote-workers.test.cjs test/snapshot-wait-for-holds.test.cjs
+      - run: node --test test/tier-challenger-evaluation.test.cjs test/challenger-v4.test.cjs test/snapshot-remote-workers.test.cjs test/snapshot-wait-for-holds.test.cjs test/snapshot-shards.test.cjs
       - name: Freeze challenger predictions (restricted archive; counts only)
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -85,7 +90,9 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=12288
           SNAPSHOT_AT: ${{ needs.clock.outputs.at }}
           SNAPSHOT_PARALLEL: remote
+          SNAPSHOT_SHARDS: '4'
           # Dec 12 07:45: V3 took 62 min and V4 over 100 min on workers as rows grew; each verified worker is now
           # accepted on its own and only a missing model is scored here (sequential fallback within 360 min).
+          # With shards, only a missing shard is scored here (about a quarter of a model's time).
           SNAPSHOT_WORKER_WAIT_MIN: '180'
         run: node scripts/challenger-pregame-snapshot.cjs

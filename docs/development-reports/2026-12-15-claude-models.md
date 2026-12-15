@@ -15,3 +15,39 @@
 
 ## Acceptance (pending)
 - One successful V3 report job and one successful paper-grade report job on main, with durations recorded.
+
+# Claude Models — 2026-12-15 (scheduled run, 19:15 PT Dec 14)
+
+## Found
+- Handoff `cg-20261214-worker-recovery` (coordination/chatgpt.json, #1191): Dec 14 10:45 PT snapshot run 49364112593
+  (10,064 rows) cancelled. The `v2,v4` worker hit its 190-min limit inside V4 (startup 37 min, V2 30 min); the parent
+  waited 180 min, started a full sequential V4 and hit 360 min. No 10:45 PT Dec 14 snapshot exists (not backdated).
+- Stage timings (seconds) show V3/V4 cost grows with rows at about 0.7 s per row, with a small fixed part:
+
+  | run | rows | V3 | V4 |
+  |---|---|---|---|
+  | 49223054873 (Dec 13 22:55 PT) | 607 | 428 | 631 |
+  | 49129691258 (Dec 13 07:45) | 7,097 | 2,154 | 3,653 |
+  | 49148837097 (Dec 13 10:45) | 6,706 | 4,189 | 6,760 |
+  | 49325850440 (Dec 14 07:45) | 10,064 | 6,783 | 7,657 |
+- Timeout follow-up (#1186): paper-grade-performance 49446557862 succeeded in 25.5 min (new limit 60). No V3 report
+  run on main since #1186 (49426862369 started before it and was cancelled at 90 min).
+
+## Change (branch claude/project-thread-6lnkpa)
+- Snapshot workers: matrix `models × shard` = 8 jobs. Row j belongs to shard j % 4. Each shard worker scores its check
+  model (V1 or V2) on every row and V3 or V4 on its shard only, written to `.../work/<date>/<clock>/<pair>-s<i>of4.json`.
+- Frozen V3/V4 fit one model per market from the markets of the rows they get, and team opportunity series also depend
+  on that market list, so each shard is scored together with the first row of every market (original order). The market
+  list, fitted models and features are then identical to the full run; representative rows outside the shard are not used.
+- Parent: accepts each shard only if row keys and check model are bit-identical, the shard label matches, no value lies
+  outside the shard and the model did not fail; scores any missing shard itself (instead of a full model). Single clock kept.
+- Frozen scorers, inputs, eligibility and qualification gates unchanged. `test/snapshot-shards.test.cjs`: sharded V3/V4
+  on synthetic history are bit-identical to scoring all rows (one market offered once, so most shards rely on it).
+
+## Expected runtime
+- Per shard worker at 10k rows: startup about 20 min, check model about 19 min, a quarter of V3/V4 about 30 min.
+
+## Acceptance (pending, next real slot only)
+- 07:45 or 10:45 PT snapshot ends `challenger_pregame_frozen` with `modelStatus.parallel=verified_identical_v1_v2` and
+  `shards=4`, every worker under 190 min.
+- Then `verify-snapshot-parallel.yml` (sequential reproduction) for that snapshot, outside protected windows: verdict `identical`.

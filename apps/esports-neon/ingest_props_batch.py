@@ -7,6 +7,7 @@ changed; the schema's triggers refuse UPDATE/DELETE/TRUNCATE and non-pregame pre
 import argparse
 import json
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -50,6 +51,19 @@ def load_batch(path):
             seen.add(u)
         if any(tuple(g["offer"]) not in offers for g in x["grades"]) or len({tuple(g["offer"]) for g in x["grades"]}) != len(x["grades"]):
             raise ValueError("invalid grade")
+        for g in x["grades"]:
+            alternatives = g.get("alternate_evidence", [])
+            if not isinstance(alternatives, list):
+                raise ValueError("invalid alternate grade receipts")
+            for e in alternatives:
+                if not isinstance(e, dict) or set(e) != {"settlement_r2_key", "settlement_sha256", "graded_at"}:
+                    raise ValueError("invalid alternate grade receipt fields")
+                if not isinstance(e["settlement_r2_key"], str) or not re.fullmatch(r"morning/paper-cal-v1/assessments/[A-Za-z0-9_-]+\.json", e["settlement_r2_key"]):
+                    raise ValueError("invalid alternate grade receipt key")
+                if not isinstance(e["settlement_sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", e["settlement_sha256"]):
+                    raise ValueError("invalid alternate grade receipt digest")
+                if not isinstance(e["graded_at"], str) or datetime.fromisoformat(e["graded_at"].replace("Z", "+00:00")).tzinfo is None:
+                    raise ValueError("invalid alternate grade receipt clock")
     return d
 
 
@@ -57,7 +71,9 @@ def load_batch(path):
 DOC_COLS = ("r2_key", "index_sha256", "document_key", "sha256", "snapshot_at", "completed_at", "readback_at", "model_revisions")
 OFFER_COLS = ("platform", "sport", "tier", "market", "offer_id", "as_of", "line", "start_at", "event_id", "player_id", "secondary_source", "native_offer_verified")
 PRED_COLS = ("model", "model_revision", "frozen", "predicted_at", "p_higher", "historical_higher")
-GRADE_COLS = ("outcome", "actual", "final_source", "settlement_rule", "settlement_r2_key", "settlement_sha256", "graded_at")
+GRADE_VALUE_COLS = ("outcome", "actual", "final_source", "settlement_rule")
+GRADE_EVIDENCE_COLS = ("settlement_r2_key", "settlement_sha256", "graded_at")
+GRADE_COLS = GRADE_VALUE_COLS + GRADE_EVIDENCE_COLS
 TEMP = """
 CREATE TEMP TABLE IF NOT EXISTS t_offers (platform text, sport text, tier text, market text, offer_id text, as_of timestamptz, line numeric,
   start_at timestamptz, event_id text, player_id text, secondary_source boolean, native_offer_verified boolean) ON COMMIT DELETE ROWS;
@@ -65,11 +81,16 @@ CREATE TEMP TABLE IF NOT EXISTS t_preds (platform text, offer_id text, as_of tim
   frozen boolean, predicted_at timestamptz, p_higher numeric, historical_higher numeric) ON COMMIT DELETE ROWS;
 CREATE TEMP TABLE IF NOT EXISTS t_grades (platform text, offer_id text, as_of timestamptz, outcome text, actual numeric, final_source text,
   settlement_rule text, settlement_r2_key text, settlement_sha256 text, graded_at timestamptz) ON COMMIT DELETE ROWS;
+CREATE TEMP TABLE IF NOT EXISTS t_grade_evidence (platform text, offer_id text, as_of timestamptz,
+  settlement_r2_key text, settlement_sha256 text, graded_at timestamptz) ON COMMIT DELETE ROWS;
+CREATE INDEX IF NOT EXISTS t_grade_evidence_offer_idx ON t_grade_evidence(platform, offer_id, as_of);
 """
 
 
 class Conflict(Exception):
-    pass
+    def __init__(self, reason, **details):
+        super().__init__(reason)
+        self.details = details
 
 
 def diff(cols, a="t", b="x"):
@@ -80,7 +101,7 @@ def write_document(cur, x):
     """One snapshot document, all-or-nothing. Returns rows inserted per table."""
     # The per-document savepoints run inside one session transaction, so ON COMMIT DELETE ROWS never fires between
     # documents. Clear the scratch tables explicitly so one document never sees another document's rows.
-    for t in ("t_offers", "t_preds", "t_grades"):
+    for t in ("t_offers", "t_preds", "t_grades", "t_grade_evidence"):
         cur.execute("DELETE FROM " + t)
     d = x["snapshot_document"]
     n = dict.fromkeys(("snapshot_documents", "offers", "predictions", "grades"), 0)
@@ -101,6 +122,8 @@ def write_document(cur, x):
     cur.executemany("INSERT INTO t_offers VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", [tuple(o[c] for c in OFFER_COLS) for o in x["offers"]])
     cur.executemany("INSERT INTO t_preds VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", [(*p["offer"], *(p[c] for c in PRED_COLS)) for p in x["predictions"]])
     cur.executemany("INSERT INTO t_grades VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", [(*g["offer"], *(g[c] for c in GRADE_COLS)) for g in x["grades"]])
+    cur.executemany("INSERT INTO t_grade_evidence VALUES (%s,%s,%s,%s,%s,%s)",
+                    [(*g["offer"], *(e[c] for c in GRADE_EVIDENCE_COLS)) for g in x["grades"] for e in g.get("alternate_evidence", [])])
     key = "(x.platform,x.offer_id,x.as_of)=(t.platform,t.offer_id,t.as_of)"
     cur.execute(f"SELECT count(*) FROM t_offers t JOIN props.offers x ON {key} WHERE " + diff(OFFER_COLS))
     if cur.fetchone()[0]:
@@ -127,10 +150,22 @@ def write_document(cur, x):
                    SELECT o.id,%s,{",".join("t." + c for c in PRED_COLS)} FROM t_preds t JOIN props.offers o ON (o.platform,o.offer_id,o.as_of)=(t.platform,t.offer_id,t.as_of)
                    WHERE NOT EXISTS (SELECT 1 FROM props.predictions x WHERE x.offer_pk=o.id AND x.snapshot_pk=%s AND x.model=t.model)""", (snap_pk, snap_pk))
     n["predictions"] = cur.rowcount
-    cur.execute(f"""SELECT count(*) FROM t_grades t JOIN props.offers o ON (o.platform,o.offer_id,o.as_of)=(t.platform,t.offer_id,t.as_of)
+    # An existing immutable grade may reference an earlier receipt for the same exact result.
+    # Require byte-digest/key/clock equality with an independently reread matching archive receipt;
+    # equal outcomes alone never excuse a mismatch. Never update an existing grade.
+    value_diff = "(" + diff(GRADE_VALUE_COLS) + ")"
+    prior = ("EXISTS (SELECT 1 FROM t_grade_evidence e WHERE "
+             "(e.platform,e.offer_id,e.as_of)=(t.platform,t.offer_id,t.as_of) "
+             "AND e.graded_at >= o.start_at AND NOT (" + diff(GRADE_EVIDENCE_COLS, "e", "x") + "))")
+    cur.execute(f"""SELECT count(*) FILTER (WHERE {value_diff}),
+                   count(*) FILTER (WHERE NOT {value_diff} AND NOT {prior}),
+                   count(*) FILTER (WHERE NOT {value_diff} AND {prior})
+                   FROM t_grades t JOIN props.offers o ON (o.platform,o.offer_id,o.as_of)=(t.platform,t.offer_id,t.as_of)
                    JOIN props.grades x ON x.offer_pk=o.id WHERE """ + diff(GRADE_COLS))
-    if cur.fetchone()[0]:
-        raise Conflict("grade_mismatch")
+    changed_value, unverified_receipt, verified_prior = cur.fetchone()
+    if changed_value or unverified_receipt:
+        raise Conflict("grade_mismatch", changed_value=changed_value, unverified_receipt=unverified_receipt)
+    n["verified_prior_grade_receipts"] = verified_prior
     cur.execute(f"""INSERT INTO props.grades(offer_pk,{",".join(GRADE_COLS)})
                    SELECT o.id,{",".join("t." + c for c in GRADE_COLS)} FROM t_grades t JOIN props.offers o ON (o.platform,o.offer_id,o.as_of)=(t.platform,t.offer_id,t.as_of)
                    WHERE NOT EXISTS (SELECT 1 FROM props.grades x WHERE x.offer_pk=o.id)""")
@@ -167,7 +202,7 @@ def write_qualification(cur, q):
 
 def write_batch(conn, d, *, enforce_role=True):
     out = {"inserted": dict.fromkeys(("snapshot_documents", "offers", "predictions", "grades", "qualification_runs", "qualification_slices"), 0),
-           "quarantined": {}, "documents": len(d["documents"])}
+           "quarantined": {}, "grade_mismatch_details": {}, "verified_prior_grade_receipts": 0, "documents": len(d["documents"])}
     with conn.cursor() as cur:
         if enforce_role:
             cur.execute("SELECT has_table_privilege(current_user,'props.offers','UPDATE'), has_table_privilege(current_user,'props.offers','INSERT')")
@@ -179,13 +214,18 @@ def write_batch(conn, d, *, enforce_role=True):
         for x in d["documents"]:
             try:
                 with conn.transaction():
-                    for k, v in write_document(cur, x).items():
-                        out["inserted"][k] += v
+                    inserted = write_document(cur, x)
+                out["verified_prior_grade_receipts"] += inserted.pop("verified_prior_grade_receipts")
+                for k, v in inserted.items():
+                    out["inserted"][k] += v
             except (Conflict, psycopg.errors.UniqueViolation, psycopg.errors.RaiseException) as e:
                 # Trigger messages are fixed strings (no row data), so they are safe to count by text.
                 reason = str(e) if isinstance(e, Conflict) else (
                     type(e).__name__ + ": " + (e.diag.message_primary or "")[:120] if isinstance(e, psycopg.errors.RaiseException) else type(e).__name__)
                 out["quarantined"][reason] = out["quarantined"].get(reason, 0) + 1
+                if isinstance(e, Conflict) and reason == "grade_mismatch":
+                    for k, v in e.details.items():
+                        out["grade_mismatch_details"][k] = out["grade_mismatch_details"].get(k, 0) + v
         if d.get("qualification"):
             try:
                 with conn.transaction():

@@ -8,14 +8,30 @@ const dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const SETTLE="morning/paper-cal-v1/assessments/",MODELS=["v1","v2","v3","v4","v5"],SPORTS=new Set(["NBA","NHL","NFL"]);
 const okKey=(r)=>JSON.stringify([r.platform,String(r.offerId),r.asOf]);
 const prob=v=>Number.isFinite(v)&&v>0&&v<1;
-// Settlement documents with their key and digest (latest non-pending wins per offer, like the published summary).
+// Preserve the selected settlement and independently read alternative receipts for exactly the same grade.
+// A daily or recovery document may appear after an intraday receipt was already inserted into Neon.
+// Only identical scope, identity, outcome and actual can supply alternative receipt metadata.
+const DECIDED=new Set(["higher","lower","push","void"]);
+const sameGrade=(a,b)=>DECIDED.has(a.outcome)&&a.outcome===b.outcome&&
+ a.eventId!=null&&a.playerId!=null&&b.eventId!=null&&b.playerId!=null&&
+ JSON.stringify([okKey(a),a.sport??null,a.market,a.line,String(a.eventId),String(a.playerId),a.startAt??null,a.actual??null])===
+ JSON.stringify([okKey(b),b.sport??null,b.market,b.line,String(b.eventId),String(b.playerId),b.startAt??null,b.actual??null]);
 async function settlements(a,dates){
  const by=new Map();let docs=0;
  for(const d of dates){const intraday=Array.from({length:48},(_,h)=>SETTLE+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json");
   for(const key of [SETTLE+d+".json",SETTLE+d+"-recovery.json",...intraday]){const raw=await a.read(key,{missingOk:true});if(!raw)continue;
    const doc=JSON.parse(raw.toString());if(doc?.kind!=="restricted_morning_paper_settlement_v1"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
    docs++;const digest=sha(raw);
-   for(const r of doc.grades){const k=okKey(r),old=by.get(k);if(!old||old.r.outcome==="pending"&&r.outcome!=="pending")by.set(k,{r,key,digest,at:doc.generatedAt??r.officialFinalAt??null});}}}
+   for(const r of doc.grades){
+    const k=okKey(r),old=by.get(k),at=doc.generatedAt??r.officialFinalAt??null;
+    if(!old||old.r.outcome==="pending"&&r.outcome!=="pending"){by.set(k,{r,key,digest,at});continue;}
+    if(sameGrade(old.r,r)&&key!==old.key){
+     const evidence=old.alternates??(old.alternates=[]);
+     if(!evidence.some(e=>e.key===key&&e.digest===digest&&e.at===at))evidence.push({key,digest,at});
+    }
+   }
+  }
+ }
  return {by,docs};
 }
 // Pure: archived snapshots + settlements + qualification report -> one insert unit per snapshot document (the inserter
@@ -50,8 +66,11 @@ function buildBatch({snaps,settled,qualification,qualificationSha,generatedAt}){
     const exp=r.actual>x.line?"higher":r.actual<x.line?"lower":"push";
     if(r.outcome!=="void"&&(!Number.isFinite(r.actual)||exp!==r.outcome)){skip("grade_inconsistent_with_line");continue;}
     if(!(dt(g.at)>=dt(x.startAt))||!/^morning\/paper-cal-v1\/assessments\/[A-Za-z0-9_-]+\.json$/.test(g.key)){skip("grade_evidence_invalid");continue;}
+    const alternate_evidence=(g.alternates??[]).filter(e=>dt(e.at)>=dt(x.startAt)&&/^[0-9a-f]{64}$/.test(e.digest??"")&&/^morning\/paper-cal-v1\/assessments\/[A-Za-z0-9_-]+\.json$/.test(e.key??""))
+     .map(e=>({settlement_r2_key:e.key,settlement_sha256:e.digest,graded_at:e.at}));
     grades.set(k,{offer:JSON.parse(k),outcome:r.outcome,actual:r.outcome==="void"?null:r.actual,final_source:"official_finals_"+x.sport.toLowerCase(),
-     settlement_rule:"official final value vs line (equal is push); verified void",settlement_r2_key:g.key,settlement_sha256:g.digest,graded_at:g.at});}
+     settlement_rule:"official final value vs line (equal is push); verified void",settlement_r2_key:g.key,settlement_sha256:g.digest,graded_at:g.at,
+     ...(alternate_evidence.length?{alternate_evidence}:{})});}
   }
   documents.push({snapshot_document:doc,offers:[...offers.values()],predictions,grades:[...grades.values()]});
  }

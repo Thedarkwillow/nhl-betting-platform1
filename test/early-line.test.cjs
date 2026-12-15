@@ -108,3 +108,19 @@ test("partner league order rotates every 15-minute slot",async()=>{
   await W.pollBoards({now:()=>t,pause:async()=>{},pullPartner:async l=>{seen.push(l.sport);throw Error("HTTP 429");},pullUnderdog:async()=>{throw Error("x");}});firsts.push(seen[0]);}
  a.equal(new Set(firsts).size,3);
 });
+
+test("keeper polls on :12/:27/:42/:57, dispatches scoring and its successor, and yields to a live keeper",async()=>{
+ const K=require("../scripts/early-line-keeper.cjs");
+ a.equal(new Date(K.nextSlot(Date.parse("2026-12-15T01:12:00Z"))).toISOString(),"2026-12-15T01:27:00.000Z");
+ a.equal(new Date(K.nextSlot(Date.parse("2026-12-15T01:57:30Z"))).toISOString(),"2026-12-15T02:12:00.000Z");
+ a.equal(K.otherKeeper([{id:1,status:"in_progress",event:"workflow_dispatch"}],{self:2,predecessor:1}),false);
+ a.equal(K.otherKeeper([{id:3,status:"in_progress",event:"schedule"}],{self:2,predecessor:1}),true);
+ let t=Date.parse("2026-12-15T01:05:00Z");const dispatched=[],polls=[];
+ const gh={runs:async()=>[],dispatch:async(f,i)=>{dispatched.push([f,i?.predecessor??null]);return true;}};
+ const r=await K.keep({}, {gh,self:7,now:()=>t,sleep:async ms=>{t+=ms;},lifetime:60*60000,log:()=>{},
+  watch:async()=>{polls.push(new Date(t).toISOString().slice(11,16));return {status:"recorded",newOffers:polls.length===2?3:0};}});
+ a.deepEqual(polls,["01:05","01:12","01:27","01:42","01:57"]);
+ a.deepEqual(dispatched,[["early-line-score.yml",null],["early-line-score.yml",null],["early-line-watch.yml","7"]]);
+ a.equal(r.status,"handed_off");a.equal(r.polls,5);
+ a.equal((await K.keep({}, {gh:{runs:async()=>[{id:9,status:"queued",event:"schedule"}]},self:7})).status,"keeper_already_running");
+});

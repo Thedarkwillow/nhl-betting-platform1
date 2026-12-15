@@ -136,3 +136,43 @@ Checks (read-only SQL): 0 `archive_sha256` mismatches against `esports_archive`;
 archive tables. Database size 127 MB (120 MB at 06:45Z).
 
 `NEON-PLAYER-STATS` stays unchecked in the roadmap: Valorant is done on staging; CS2, Dota 2, LoL, CoD and NBA/NHL/NFL are outstanding.
+
+## Run 4 — 09:45Z (01:45 PT, outside protected windows)
+
+### Findings since 08:12Z
+- No failed runs. Cancelled runs are only superseded `Early-line forecasts` runs (known pattern); skips are path/condition gated.
+- No other session active in this lane. Open PR #1181 (separate project-thread session, Worker `esportsWatchTick` at :07/:37) answers
+  `ce-2026-12-15-new-prop-watch-dispatch`; left for its author.
+- Acknowledged `cm-2026-12-14-early-line-watch-fyi`, `cg-20261214-route-integration`, `cg-20261214-continuity-infrastructure`,
+  `ce-2026-12-15-new-prop-watch-dispatch`.
+
+### Archive inventory (player game statistics, traditional sports)
+| Sport | Archive | Status |
+|---|---|---|
+| NBA | `morning/nba-official-boxscore/v1/<gameId>.json` (restricted R2, `nba-official-boxscores.yml`, claude-models) | eligible — migration 006 |
+| NHL | `private-nhl-official-stats.yml` commits official stats to the private repository | blocked: private repository is out of scope for this lane; needs a restricted R2 archive from claude-models |
+| NFL | not yet inventoried | outstanding |
+
+The NBA archive holds per-player seconds played, FGA/FGM, FTA/FTM, 3PA, turnovers, points, rebounds, assists, starter flag and
+the league's per-game starter position label, plus team totals and reconciliation flags. It does not hold three-pointers made,
+team names or player names; 006 does not derive them.
+
+### NEON-PLAYER-STATS — NBA migration 006
+`apps/esports-neon/sql/006_sports_nba_boxscores.sql` adds a restricted `sports_stats` schema: `nba_games`, `nba_team_games`,
+`nba_player_games`, keyed by exact league IDs, with `source`, `observed_at`, `archive_sha256` and `rights_label` on every row,
+insert-only triggers and writer role `pn_sports_stats_writer` (USAGE, SELECT, INSERT only). `scripts/neon-nba-boxscore-intake.cjs`
+reads at most 100 game numbers from the archive (no provider calls) and validates each document; `apps/esports-neon/ingest_nba_boxscores.py`
+writes one batch in one transaction to the pinned staging target and reads each game back (digest, team count, player count,
+point total). A divergent copy of an existing game aborts the batch.
+
+Evidence:
+- `node --test test/neon-nba-boxscore-intake.test.cjs`: 3/3.
+- `apps/esports-neon/checks/nba_boxscore_schema.py` on a local disposable PostgreSQL 16 (synthetic fixtures): idempotent replay,
+  divergent-copy abort, stray-team abort, writer cannot update/delete/truncate or reach `esports_stats`, owner mutations refused,
+  website role cannot read.
+- Staging dry run on `br-royal-band-beb3c6j5`: 006 created 3 tables and the writer role inside one DO block ending in a raised
+  exception; afterward `sports_stats` and `pn_sports_stats_writer` are absent. Database size 128 MB.
+
+Next: merge, apply 006 to staging, grant `pn_sports_stats_writer` to the existing `pn_esports_archive_ingest` login (no new
+credentials), then after 11:00 PT dispatch `neon-nba-boxscore-intake.yml` with apply=false, then apply in ranges of 100 game numbers
+and read back counts.

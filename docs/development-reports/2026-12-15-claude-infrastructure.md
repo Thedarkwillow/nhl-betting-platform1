@@ -329,3 +329,29 @@ Evidence (local): `node --test test/neon-sportsbook-precapture-intake.test.cjs` 
 Next: CI and merge, apply 008 to `br-royal-band-beb3c6j5` atomically with `GRANT pn_sportsbook_quotes_writer TO
 pn_esports_archive_ingest`, then dry runs per capture date and bounded applies with read-only count readback. Odds API secondary
 rows from the props batch are a separate follow-up.
+
+### NEON-SPORTSBOOK-LINES — pre-capture quotes loaded on staging
+#1219 merged (879e3fdd) after all checks passed. 008 was first rehearsed on `br-royal-band-beb3c6j5` inside a block ending in a
+raised exception (4 triggers; ingest login INSERT yes / UPDATE no; `pn_website_read` and `pn_props_read` no USAGE; schema and role
+absent afterwards), then applied in one transaction with `GRANT pn_sportsbook_quotes_writer TO pn_esports_archive_ingest`.
+
+Dry runs [49645632412](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49645632412) (12-15) and
+[49645636608](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49645636608) (12-14): `rejected: {}`. Then one
+apply per capture date (each fail-closed on any rejection), every one `staging_ingested`, `identical_existing: 0`, 0 paid requests.
+2026-12-09 has no manifest (first pre-capture was 12-10).
+
+| Capture date | NBA docs / quotes | NHL docs / quotes | NFL docs / quotes | Total docs / quotes |
+|---|---|---|---|---|
+| 2026-12-10 | 18 / 1,138 | 22 / 1,367 | 2 / 122 | 42 / 2,627 |
+| 2026-12-11 | 2 / 132 | 8 / 500 | 11 / 593 | 21 / 1,225 |
+| 2026-12-12 | 6 / 405 | 18 / 1,181 | — | 24 / 1,586 |
+| 2026-12-13 | 2 / 70 | 2 / 157 | 18 / 1,108 | 22 / 1,335 |
+| 2026-12-14 | 14 / 803 | 6 / 320 | 2 / 136 | 22 / 1,259 |
+| 2026-12-15 | 2 / 128 | 20 / 1,153 | — | 22 / 1,281 |
+| **Total** | | | | **153 / 9,313** |
+
+Read-only SQL returned these counts; for every date and sport the declared `quote_rows` equal the stored quote rows, 12 distinct
+manifests, 71 events (each priced in both slots). Database size 171 MB (164 MB before).
+
+Next: load each new capture date after 11:00 PT; then the Odds API secondary rows family. Roadmap item NEON-SPORTSBOOK-LINES stays
+open until that family is designed and loaded.

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-15T21:05:00Z",
+  "updatedAt": "2026-12-15T21:35:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -169,7 +169,7 @@
     },
     {
       "task": "NEON-SPORTSBOOK-LINES (sportsbook pre-capture quotes)",
-      "status": "active",
+      "status": "active (pre-capture family loaded on staging 2026-12-10..15)",
       "paths": [
         "apps/esports-neon/sql/008_sportsbook_precapture_quotes.sql",
         "apps/esports-neon/ingest_sportsbook_precapture.py",
@@ -178,9 +178,11 @@
         "test/neon-sportsbook-precapture-intake.test.cjs",
         ".github/workflows/neon-sportsbook-precapture-intake.yml"
       ],
-      "prs": [],
+      "prs": [
+        1219
+      ],
       "dependsOn": "Reads (never edits) scripts/sportsbook-precapture-prices.cjs and its restricted archive morning/sportsbook-precapture-v1 (claude-models).",
-      "next": "Migration 008: schema sportsbook_quotes (precapture_events, player_prop_quotes), insert-only, role pn_sportsbook_quotes_writer; separate from native props. Local: node 3/3, disposable PostgreSQL guards ok, JS->Python round trip keeps exact decimal prices. After merge: apply 008 to br-royal-band-beb3c6j5 atomically with GRANT pn_sportsbook_quotes_writer TO pn_esports_archive_ingest, dry-run per capture date, then bounded applies with read-back counts. Odds API secondary rows (secondary_odds_api_row in props batch) are a follow-up family."
+      "next": "Migration 008 merged in #1219 (879e3fdd) and applied to br-royal-band-beb3c6j5 in one transaction with GRANT pn_sportsbook_quotes_writer TO pn_esports_archive_ingest. Dry runs 49645632412 (12-15) and 49645636608 (12-14) rejected {}; applies 2026-12-15..10 (runs 49646666062..49650624753) all staging_ingested, identical_existing 0, 0 paid requests; 2026-12-09 has no manifest (first capture 12-10). Read-only SQL: 153 documents (71 events x 2 slots), 9,313 quotes, declared = stored for every date/sport; DB 171 MB. Remaining: load each new capture date daily after 11:00 PT (dispatch date=YYYY-MM-DD apply=true); Odds API secondary rows (props batch secondary_odds_api_row) as a separate family."
     }
   ],
   "handoffs": [
@@ -289,21 +291,15 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-15T21:05:00Z",
-    "task": "NEON-SPORTSBOOK-LINES migration 008 (sportsbook pre-capture quotes)",
-    "branch": "claude-infra/neon-sportsbook-precapture-008",
+    "at": "2026-12-15T21:35:00Z",
+    "task": "NEON-SPORTSBOOK-LINES pre-capture quotes loaded on staging",
+    "branch": "claude-infra/sportsbook-load-evidence-1215",
     "paths": [
-      "apps/esports-neon/sql/008_sportsbook_precapture_quotes.sql",
-      "apps/esports-neon/ingest_sportsbook_precapture.py",
-      "apps/esports-neon/checks/sportsbook_precapture_schema.py",
-      "scripts/neon-sportsbook-precapture-intake.cjs",
-      "test/neon-sportsbook-precapture-intake.test.cjs",
-      ".github/workflows/neon-sportsbook-precapture-intake.yml",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-15-claude-infrastructure.md"
     ],
-    "lastVerified": "Local tests pass (node 3/3; disposable PostgreSQL schema guards ok). Staging untouched so far this run; DB 158 MiB at 19:32Z.",
+    "lastVerified": "sportsbook_quotes on staging: 153 documents / 9,313 quotes (2026-12-10..15), declared = stored; DB 171 MB.",
     "runningJobs": [],
-    "nextSafeStep": "Merge PR once CI passes, apply 008 to staging in one statement, dry-run neon-sportsbook-precapture-intake.yml for 2026-12-15 (apply=false), then apply per date with read-only SQL count readback. NBA waits for ci-2026-12-15-nba-boxscore-collector-403; NHL waits for ci-2026-12-15-nhl-stats-r2-archive."
+    "nextSafeStep": "Daily after 11:00 PT: dispatch neon-sportsbook-precapture-intake.yml for the new capture date (apply=true; fail-closed on any rejection) and read back counts. Then Odds API secondary rows family. NBA stats wait for ci-2026-12-15-nba-boxscore-collector-403; NHL stats wait for ci-2026-12-15-nhl-stats-r2-archive."
   }
 }

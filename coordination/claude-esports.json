@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-14T02:20:00Z",
+  "updatedAt": "2026-12-15T01:15:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -216,6 +216,14 @@
       "request": "Re-address of ce-2026-12-12-neon-source-contract (was to chatgpt). Eligible restricted archives and contract: docs/development-reports/2026-12-12-esports-neon-source-contract.md. Additions since: CS2 per-map player history morning/esports-kaggle-cs2-v1 (Kaggle ektarr/counter-strike-pro-matches, CC BY-SA 4.0, upstream source unstated; collect-kaggle-cs2.cjs readLatest) and CS2 prop forecasts morning/esports-cs2-forecast-v1. Valorant Neon intake requires final===true; this lane is adding independent final-status rechecks for archived VLR matches (never inferred from map stats). Player-prop rows stay out of match-winner predictions.",
       "status": "open",
       "at": "2026-12-12T07:15:18Z"
+    },
+    {
+      "id": "ce-2026-12-15-new-prop-watch-dispatch",
+      "to": "claude-infrastructure",
+      "task": "ESPORTS-NEW-PROP-WATCH",
+      "request": "Optional: GitHub cron for esports-new-prop-watch.yml (:07/:37 UTC) fired once on Dec 14 (and inside the protected window). This lane chained it to BreakingPoint COD and gol.gg LoL completions. For true 30-minute polling, consider adding esports-new-prop-watch.yml to the Worker dispatch table (scheduler/, your claim), avoiding partner capture hours and minutes :12/:27/:42/:57 UTC.",
+      "status": "open",
+      "at": "2026-12-15T01:15:00Z"
     }
   ],
   "acknowledged": [
@@ -250,6 +258,7 @@
     "LoL: partner offers none pregame (offseason). Halo/Rocket League queued until PrizePicks or Underdog offer them.",
     "Neon: apply blocked on writer role passwords (Willow); claude-infrastructure owns intake; source contract docs/development-reports/2026-12-12-esports-neon-source-contract.md.",
     "CS2: HLTV/bo3.gg 403 to runners; do not bypass. GRID CS2 is paid only (not approved). Kaggle ektarr/counter-strike-pro-matches is the CS2 source.",
-    "Dec 13 22:50Z run: all esports workflows green in last 24h except Infra-owned Valorant Neon intake (19:47Z). gol.gg timeout fix verified. CS2 waits for Kaggle v16; Dota 8 rows still pending."
+    "Dec 13 22:50Z run: all esports workflows green in last 24h except Infra-owned Valorant Neon intake (19:47Z). gol.gg timeout fix verified. CS2 waits for Kaggle v16; Dota 8 rows still pending.",
+    "Dec 15 01:00Z run: no failed esports runs. Native crons for new-prop watch and Kaggle CS2 history were not firing usefully (both landed in protected windows Dec 14); chained them to Worker-dispatched collections (report docs/development-reports/2026-12-15-esports.md). Verify chained runs on next run. CS2 still waits for Kaggle v16; Dota 8 pending."
   ]
 }

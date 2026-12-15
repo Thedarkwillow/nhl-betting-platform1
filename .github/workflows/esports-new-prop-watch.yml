@@ -13,6 +13,11 @@ on:
     # 05:50-07:40 and 08:50-10:40 Pacific. One request per league, one attempt, stops on 429/403.
     # Freezes run only for titles with newly listed props (line moves are recorded, and the 3-hour run freezes them).
     - cron: '7,37 * * * *'
+  # Native crons here fire rarely (one scheduled run on Dec 14). Also poll after the Worker-dispatched BreakingPoint COD
+  # (01/04/13/16/19/22 PT) and gol.gg LoL (02/14/20/23 PT) collections, which fall between the 3-hour partner captures.
+  workflow_run:
+    workflows: ['BreakingPoint COD per-map collection', 'gol.gg LoL per-game collection']
+    types: [completed]
 permissions:
   contents: read
 concurrency:
@@ -20,6 +25,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   test:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -53,11 +59,15 @@ jobs:
       - name: Poll partner esports boards; capture only when a board changed (counts only)
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
         env:
+          GH_EVENT: ${{ github.event_name }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: |
+          # Chained runs start at arbitrary minutes: stay clear of the sports early-line polls (:12/:27/:42/:57 UTC),
+          # since the partner API rate-limits across leagues per burst.
+          while [ "$GH_EVENT" = workflow_run ] && [ $(( (10#$(date -u +%M) + 4) % 15 )) -le 2 ]; do sleep 20; done
           node scripts/esports-new-prop-watch.cjs > "$RUNNER_TEMP/watch.json"
           node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const r of d.results||[])delete r.key;console.log(JSON.stringify(d))' "$RUNNER_TEMP/watch.json"
       - name: Bind Dota 2 offers to OpenDota professional identities and map statistics, counts only

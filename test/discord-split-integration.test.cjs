@@ -38,7 +38,17 @@ test("split destinations respect legacy claims and block partial verification",a
  assert.equal(result.byRoute["goblin.results.watchlistTest"],1);
  assert.equal(result.sentMembers.length,0);
  assert.equal((await send(probe)).alreadyClaimed,1);
+ const before=posted.length;
+ for(const [sport,key] of [["NBA","1"],["NHL","2"],["NFL","3"]]){
+  const testItem={...probe,id:key.repeat(64),testSport:sport};
+  const receipt=await send(testItem);
+  assert.equal(receipt.byRoute["goblin."+sport+".watchlistTest"],1);
+  assert.equal(receipt.sentMembers.length,0);
+  assert.equal((await send(testItem)).alreadyClaimed,1);
+ }
+ await assert.rejects(send({...probe,testSport:"results"}),/test_route_unverified/);
+ assert.deepEqual(posted.slice(before),[routes.NBA,routes.NHL,routes.NFL]);
  wrong=true;assert.equal((await D.verify(env,cfg,client)).status,"destination_unverified");
  await assert.rejects(send(pending),/routes_unverified/);
- assert.deepEqual(posted,[cfg.watchlist,routes.NHL,routes.results,routes.NFL,routes.NBA,cfg.standardWatchlist,routes.results]);
+ assert.deepEqual(posted.slice(0,before),[cfg.watchlist,routes.NHL,routes.results,routes.NFL,routes.NBA,cfg.standardWatchlist,routes.results]);
 });

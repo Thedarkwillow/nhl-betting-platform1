@@ -351,7 +351,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   if(WATCHLIST_DESTS.has(it.dest)&&(env.REQUIRE_GOBLIN_ROUTES==="1"&&!verified||verified?.raw!==(env.ELITE_STRIKERS_GOBLIN_ROUTES||undefined)))throw Error("routes_unverified");
   const target=verified?routing.selectRoute(it,verified.active):{status:"legacy"};
   if(target.status==="standard_suppressed")continue;
-  if(it.deliveryType==="watchlistTest"&&target.key!=="results")throw Error("test_route_unverified");
+  if(it.deliveryType==="watchlistTest"&&(target.status!=="routed"||target.key!==(it.testSport??"results")))throw Error("test_route_unverified");
   if(target.status==="blocked")throw Error("invalid_goblin_route");
   const channel=target.status==="routed"?target.channel:WATCHLIST_DESTS.has(it.dest)?watchlistChannel(cfg,it.dest):cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
   if(!snow(channel))throw Error("unverified_platform_route");

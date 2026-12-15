@@ -35,6 +35,13 @@ async function checkViewport(browser,vp,dir){
    const tabs=page.locator("#ppProfile .pp-tab");r.playerProfileTierTabs=await tabs.count();
    if(r.playerProfileTierTabs>1){await press(tabs.nth(1));await page.waitForTimeout(200);r.playerProfileTabSwitched=true;}
    r.playerProfileHistoryLabelled=/past results, not probabilities/.test(await pp.innerText());}
+  else{
+   // An empty list is only acceptable when the deployed board itself has zero rows (before the
+   // day's first capture) and the page says so; a list that is empty while rows exist still fails.
+   r.publishedBoardRows=await page.evaluate(async()=>{try{const x=await fetch("./data/multisport-board-model-research.json?v="+Date.now(),{cache:"no-store"});if(!x.ok)return null;const d=await x.json();return Array.isArray(d.rows)?d.rows.length:null;}catch{return null;}});
+   const fresh=await page.locator("#ppFreshness").innerText().catch(()=>"");
+   r.playerProfilesEmptyStateShown=/\b0 players\b/.test(fresh)&&/No players match/.test(await page.locator("#ppList").innerText().catch(()=>""));
+  }
   r.playerProfilesHorizontalOverflow=await pp.evaluate(el=>el.scrollWidth>el.clientWidth+1);
  }
  // Research lineup check: panel present, runs, shows the worst-case headline, no horizontal overflow.
@@ -58,17 +65,14 @@ async function checkViewport(browser,vp,dir){
  if(dir)await page.screenshot({path:dir+"/"+vp.name+".png",fullPage:false});
  await ctx.close();return r;
 }
-async function main(){
- const {chromium}=require("playwright"),dir=process.env.SHOT_DIR||null;
- if(dir)require("fs").mkdirSync(dir,{recursive:true});
- const browser=await chromium.launch(),results=[];
- try{for(const vp of VIEWPORTS)results.push(await checkViewport(browser,vp,dir));}finally{await browser.close();}
+function emptyBoardAccepted(r){return !r.playerProfilesListed&&r.publishedBoardRows===0&&r.playerProfilesEmptyStateShown===true;}
+function problemsFor(results){
  const problems=[];
  for(const r of results){
   if(r.horizontalOverflowPx>1)problems.push(r.viewport+": page scrolls horizontally by "+r.horizontalOverflowPx+"px");
   if(!r.navAnchorExists)problems.push(r.viewport+": main navigation anchor missing");
   if(!r.gradePanelLoaded)problems.push(r.viewport+": graded performance panel not loaded");
-  if(r.playerProfilesPresent&&!r.playerProfilesListed)problems.push(r.viewport+": player profiles list empty");
+  if(r.playerProfilesPresent&&!r.playerProfilesListed&&!emptyBoardAccepted(r))problems.push(r.viewport+": player profiles list empty");
   if(r.playerProfilesPresent&&r.playerProfilesListed&&!r.playerProfileProps)problems.push(r.viewport+": player profile did not open");
   if(r.playerProfilesPresent&&r.playerProfileProps&&!r.playerProfileCardExpanded)problems.push(r.viewport+": profile prop card does not expand");
   if(r.playerProfilesPresent&&r.playerProfilesHorizontalOverflow)problems.push(r.viewport+": player profiles overflow horizontally");
@@ -76,10 +80,18 @@ async function main(){
   if(r.lineupCheckPresent&&!r.lineupCheckWorstCase)problems.push(r.viewport+": lineup research check did not run");
   if(r.lineupCheckPresent&&r.lineupCheckOverflow)problems.push(r.viewport+": lineup research check overflows");
   if(!r.tierFilterPresent)problems.push(r.viewport+": tier filter missing");
-  if((r.smallTapTargetGroups["a@nav"]??0)>0)problems.push(r.viewport+": navigation links below 24px tall ("+r.smallTapTargetGroups["a@nav"]+")");
+  if(((r.smallTapTargetGroups||{})["a@nav"]??0)>0)problems.push(r.viewport+": navigation links below 24px tall ("+r.smallTapTargetGroups["a@nav"]+")");
  }
+ return problems;
+}
+async function main(){
+ const {chromium}=require("playwright"),dir=process.env.SHOT_DIR||null;
+ if(dir)require("fs").mkdirSync(dir,{recursive:true});
+ const browser=await chromium.launch(),results=[];
+ try{for(const vp of VIEWPORTS)results.push(await checkViewport(browser,vp,dir));}finally{await browser.close();}
+ const problems=problemsFor(results);
  console.log(JSON.stringify({kind:"mobile_site_verification_v1",site:"deployed_github_pages",viewports:results,problems,ok:problems.length===0}));
  if(problems.length)process.exitCode=1;
 }
 if(require.main===module)main().catch(e=>{console.log(JSON.stringify({kind:"mobile_site_verification_v1",ok:false,error:String(e?.message||e).slice(0,200)}));process.exitCode=1;});
-module.exports={VIEWPORTS,checkViewport};
+module.exports={VIEWPORTS,checkViewport,problemsFor,emptyBoardAccepted};

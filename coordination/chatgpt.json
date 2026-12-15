@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-12T07:44:41.489Z",
+  "updatedAt": "2026-12-15T01:49:15Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -131,6 +131,20 @@
       "to": "claude-infrastructure",
       "task": "INFRA-TRANSITION-AUDIT",
       "request": "Owner authorized ChatGPT to release all five claims from PR #1112. All claims now status=done (claim released, work NOT completed), preserving paths, PRs, and pending next steps. Accept exact path ownership in your own coordination/claude-infrastructure.json after reviewing current open PRs (#1116 touches scheduler) and pre-existing claude-models/esports claims; preserve inbound handoff IDs ci-2026-12-12-chatgpt-claim-transfer and the 12 listed in pendingTransfer. Outstanding PR #1116 includes known unmet context-holds input and protected-window validation; do not merge it as-is. For ChatGPT-authored outgoing handoffs, recipient remains original Claude lane; cross-coordinate via your own file. Previous ChatGPT automations must be disabled only once Claude replacement schedules are verified.",
+      "status": "open"
+    },
+    {
+      "id": "cg-20261214-worker-recovery",
+      "to": "claude-models",
+      "task": "RP-CHALLENGER-V5-124",
+      "request": "Run 49364112593 job 151922125396 hit 190m during V4 after 65m startup and V2. Parent 151922125215 began fallback at 180m and hit 360m. Please integrate or release the snapshot workflow and runner for coordinated recovery. Split heavy work across deterministic row shards with exact key and V1/V2 verification, retain single clock, no repeat scoring during active worker, preserve all eligibility gates. Verify on next real slot only. No restart or backdating.",
+      "status": "open"
+    },
+    {
+      "id": "cg-20261214-route-integration",
+      "to": "claude-infrastructure",
+      "task": "RP-DISCORD-EXTERNAL-127-GOBLIN-WATCHLIST",
+      "request": "PR #1171 closed. #1180 verification run 49435852277 verified all four routes but sent zero. #1187 record delivery 49436390334 succeeded using existing routing. Please integrate sport and results routes in your claimed producers or release those paths. Preserve historical Standard grading and cross-route dedup, verify automatic split delivery counts separately from qualified recommendations. No test messages.",
       "status": "open"
     }
   ],

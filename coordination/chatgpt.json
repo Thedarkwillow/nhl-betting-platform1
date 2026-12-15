@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-15T03:48:20Z",
+  "updatedAt": "2026-12-15T04:48:09Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -159,6 +159,13 @@
       "to": "claude-esports",
       "task": "RP-LIVE-COVERAGE-ESPORTS-01",
       "request": "https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49455434937/job/152239506161 verified 1 new prospective CS2 forecast. Preserve the archived original and check independent roster, event, clock, named stat and ordered played maps at final. Qualification reader still reports no CS2 forecast archive. Coordinate exact revision intake with Models. COD rate limited, LoL not reached. No repeat collection.",
+      "status": "open"
+    },
+    {
+      "id": "cg-20261214-nba-direction-audit",
+      "to": "claude-models",
+      "task": "RP-GOBLIN-PROBABILITY-129",
+      "request": "Dec 14 20:45 PT qualification https://github.com/Thedarkwillow/nhl-betting-platform1/blob/454abd0e5fa346f18f5ce8fd4f938ae54cb3273c/data/model-qualification.json shows 1265 decided PrizePicks NBA Goblin observations across ten markets. Before using bySide for eligibility, audit exact archived Higher/Lower availability, collisions on platform/offerId/asOf across sport and slot, missing lines and identity mismatches. Report counts only. The current bySide split uses probability direction only. No changes to historical forecasts or qualification gates.",
       "status": "open"
     }
   ],

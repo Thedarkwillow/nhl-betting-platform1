@@ -80,7 +80,7 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-          WATCHLIST_TEST: ${{ (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Verify Goblin Results delivery (#')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'test-watchlist') }}
+          WATCHLIST_TEST: ${{ (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Verify Goblin sport watchlist delivery (#')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'test-watchlist') }}
         run: |
           if [[ "$WATCHLIST_TEST" != true ]]; then
             node scripts/discord-bot-destinations.cjs
@@ -95,19 +95,24 @@ jobs:
             const cfg = config(process.env);
             if (cfg.status !== "enabled" || !cfg.watchlist) throw Error("watchlist_not_enabled");
             const verification = await verify(process.env, cfg);
-            if (verification.status !== "all_destinations_verified" || verification.destinations?.["goblin.results"] !== "verified") throw Error("watchlist_unverified");
-
-            const id = createHash("sha256").update("elite-strikers-goblin-results-connectivity-v1").digest("hex");
-            const result = await deliver(archiveFrom(process.env), process.env, cfg, [{
-              id,
-              dest: "goblinWatchlist",
-              platform: "PrizePicks",
-              deliveryType: "watchlistTest",
-              content: "**Prop Nexus • Test message**\nGoblin Results is connected. This is a delivery check only."
-            }], fetch, { botId: verification.botId, production: true });
-            console.log(JSON.stringify({ mode: "test-watchlist", ...result }));
-            if (result.failed || result.unconfirmedClaims || result.sent + result.alreadyClaimed !== 1) {
-              process.exitCode = 1;
+            const sports = ["NBA", "NHL", "NFL"];
+            if (verification.status !== "all_destinations_verified" ||
+                !sports.every(sport => verification.destinations?.["goblin."+sport] === "verified")) {
+              throw Error("watchlist_unverified");
+            }
+            const archive = archiveFrom(process.env);
+            for (const sport of sports) {
+              const id = createHash("sha256").update("elite-strikers-goblin-sport-connectivity-v1:"+sport).digest("hex");
+              const result = await deliver(archive, process.env, cfg, [{
+                id, testSport: sport,
+                dest: "goblinWatchlist",
+                platform: "PrizePicks",
+                deliveryType: "watchlistTest",
+                content: "**Prop Nexus • Test message**\n"+sport+" Goblin Watchlist is connected. This is a delivery check only."
+              }], fetch, { botId: verification.botId, production: true });
+              console.log(JSON.stringify({ mode: "test-watchlist", sport, ...result }));
+              if (result.failed || result.unconfirmedClaims || result.sent + result.alreadyClaimed !== 1 ||
+                  result.sent !== (result.byRoute["goblin."+sport+".watchlistTest"] ?? 0)) process.exitCode = 1;
             }
           })().catch(error => {
             console.error("Watchlist test failed:", /^[a-z_]+$/.test(error.message) ? error.message : "unexpected_error");

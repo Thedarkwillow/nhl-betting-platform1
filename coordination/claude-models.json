@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-14T03:05:00Z",
+  "updatedAt": "2026-12-15T01:10:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -210,6 +210,17 @@
       "claimedAt": "2026-12-14T01:44:48Z",
       "note": "Owner wants new NBA/NHL/NFL PrizePicks (Standard/Goblin/Demon) and Underdog props forecast as soon as they drop, with first-seen line/time and later line moves recorded. Separate labelled slice (R2 morning/early-line-v1). Calls frozen V1-V4/V5 code read-only (same calls as challenger-pregame-snapshot.cjs, which is NOT edited). Does not write paper-cal-v1 freezes, challenger-pregame-v1 snapshots or qualification inputs. Owner approved a 15-min free PrizePicks NBA partner poll for this watcher (2026-12-14 01:39 UTC).",
       "next": "Verify first scheduled watch (seed), first recorded new offers, and first scored early-line doc on main; then build the opening-vs-later-line edge report once early rows are graded."
+    },
+    {
+      "status": "active",
+      "paths": [
+        ".github/workflows/challenger-v3-evaluation.yml",
+        ".github/workflows/paper-grade-performance.yml"
+      ],
+      "task": "RP-EVAL-RUNTIME-TIMEOUTS",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-bfs3k5",
+      "next": "Workflow-config-only timeouts: V3 report 90->240 min (every report run since Dec 12 cancelled at 90: 48966270662, 49028678296, 49103503848, 49162839434, 49266853524, 49269352644, 49409409163; last success 48889686880 64 min, 48768056605 84 min). Paper grade performance report 20->60 min (cancelled at 20 in 49430176614, 49391029923; success runs take 17-18 min, so qualification/pending-backlog steps were skipped). Close after one successful report run of each on main."
     }
   ],
   "handoffs": [
@@ -422,6 +433,11 @@
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run.",
   "pendingTasks": [
+    {
+      "id": "cm-resume-eval-timeouts",
+      "task": "RP-EVAL-RUNTIME-TIMEOUTS",
+      "check": "After merge: confirm next challenger-v3-evaluation report job and paper-grade-performance report job succeed on main and record durations. If V3 nears 240, propose caching outside frozen src/challenger-v3-evaluation.cjs. V2/chronological heap repair is PR #1178 (not this lane's branch; do not duplicate)."
+    },
     {
       "id": "cm-resume-dec12-grading",
       "task": "RP-PAPER-DAILY-GRADE-65 / RP-PENDING-BACKLOG-128",

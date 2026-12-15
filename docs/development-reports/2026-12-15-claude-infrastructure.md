@@ -36,4 +36,15 @@
 Database size 116 MB (21 MB on 12-13), under the 600 MB retention-proposal threshold. `qualification_slices` grows by
 ~500 per intake run; watch it.
 
+### Intake result after #1179
+Run [49441480467](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49441480467) (manual apply, head 01ef5406): `success`,
+`props_written_staging`, 13 documents, **0 quarantined**, 46,270 existing grades matched to verified original receipts,
+7,621 new grades inserted, 0 new offers/predictions/qualification rows (identical). Skipped: 10,325 `secondary_odds_api_row`,
+607 `probability_out_of_range`, 35 `slice_outside_schema`; 73 settlement documents read.
+Neon readback after the run: grades 28,804 → **36,425** (+7,621, matches), other props tables unchanged, latest `graded_at`
+2026-12-15T00:22:01Z, database 118 MB.
+
+Next: confirm the next scheduled chained intake (after `Paper grade performance summary`) also succeeds with 0 quarantine before
+checking off props-writer staging acceptance.
+
 Roadmap status unchanged by this run (evidence-only).

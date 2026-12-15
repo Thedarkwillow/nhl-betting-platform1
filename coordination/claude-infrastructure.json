@@ -116,7 +116,7 @@
         1153,
         1179
       ],
-      "next": "2026-12-15 01:45Z run: staging intakes 49257884729/49386984973/49412167923 failed with grade_mismatch on 9 of 13 documents (identical grades pointing at earlier intraday receipts). Reviewed and merged unclaimed PR #1179 (squash 01ef5406; CI props_writer_local_ok incl. verified replay, wrong digest, changed value and missing receipt cases); no trigger, schema or permission change. Manual apply dispatch 49441480467. Pre-run Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 28,804 grades, 7,505 qualification slices, Valorant docs 630, DB 116 MB. Next: verify readback after 49441480467; watch qualification_slices growth (500 per intake run). Valorant next index 731."
+      "next": "2026-12-15 01:45Z run: staging intakes 49257884729/49386984973/49412167923 failed with grade_mismatch on 9 of 13 documents (identical grades pointing at earlier intraday receipts). Reviewed and merged unclaimed PR #1179 (squash 01ef5406; CI props_writer_local_ok incl. verified replay, wrong digest, changed value and missing receipt cases); no trigger, schema or permission change. Manual apply dispatch 49441480467: success, 0 quarantined, 46,270 verified prior receipts, +7,621 grades (Neon grades 28,804 -> 36,425, DB 118 MB). Pre-run Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 28,804 grades, 7,505 qualification slices, Valorant docs 630, DB 116 MB. Next: one more scheduled chained intake with 0 quarantine before acceptance; watch qualification_slices growth (500 per intake run). Valorant next index 731."
     }
   ],
   "handoffs": [

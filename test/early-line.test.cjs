@@ -54,7 +54,7 @@ test("watcher seeds, then records only new offers; failed sources are not remova
  a.equal(r.status,"seeded_baseline");a.equal(r.offers,1);a.equal(r.paidRequests,0);
  board=[tuple("a"),tuple("b",{player:"p2"})];
  r=await W.run(arc,{pause:async()=>{},now:()=>T+900000,pullPartner,pullUnderdog});
- a.equal(r.status,"recorded");a.equal(r.newOffers,1);a.equal(r.newFamilies,1);
+ a.equal(r.status,"recorded");a.equal(r.newOffers,1);a.equal(r.newFamilies,1);a.equal(r.afterGapMinutes,null);
  fail=true;r=await W.run(arc,{pause:async()=>{},now:()=>T+1800000,pullPartner,pullUnderdog});
  a.equal(r.status,"all_sources_unavailable");
  fail=false;board=[tuple("b",{player:"p2"})];
@@ -74,7 +74,8 @@ test("next Pacific day carries yesterday's state, so yesterday's offers are not 
  await W.run(arc,{pause:async()=>{},now:()=>T,pullPartner:async l=>{if(l.sport!=="NHL")throw Error("x");return {rows:[rows[0],rows[2]],receivedAt:iso(T)};},pullUnderdog});
  rows.pop();
  const r=await W.run(arc,{pause:async()=>{},now:()=>T2,pullPartner:async l=>{if(l.sport!=="NHL")throw Error("x");return {rows,receivedAt:iso(T2)};},pullUnderdog});
- a.equal(r.newOffers,1);
+ a.equal(r.newOffers,1);a.equal(r.afterGapMinutes,1260);
+ const ev=JSON.parse(await arc.read(W.eventKey("2026-12-15",0))).events.find(e=>e.type==="new_offer");a.equal(ev.afterGapMinutes,1260);
  const base=JSON.parse(await arc.read(W.baseKey("2026-12-15")));a.equal(base.carriedFrom,"2026-12-14");a.equal(base.seeded,false);
 });
 

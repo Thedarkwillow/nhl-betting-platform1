@@ -54,7 +54,7 @@ function seed(observations,at,okScopes=[...new Set(observations.map(scopeOf))]){
 }
 
 // Compare one poll with the state. okScopes lists "Platform|Sport" scopes fetched successfully at `at`.
-function diff(state,observations,okScopes,at){
+function diff(state,observations,okScopes,at,{afterGapMinutes=null}={}){
  const ok=new Set(okScopes),next={offers:{...state.offers},families:{...state.families},scopes:[...new Set([...(state.scopes??[]),...okScopes])]},events=[],seen=new Set();
  for(const o of observations){
   if(!ok.has(scopeOf(o)))continue;
@@ -62,7 +62,7 @@ function diff(state,observations,okScopes,at){
   const f=familyKey(o),prev=next.offers[k];
   if(!prev){
    const newFamily=!Object.hasOwn(next.families,f);
-   events.push({type:"new_offer",newFamily,at,platform:o.platform,sport:o.sport,offerId:o.offerId,family:f,player:o.player,market:o.market,
+   events.push({type:"new_offer",newFamily,...(afterGapMinutes?{afterGapMinutes}:{}),at,platform:o.platform,sport:o.sport,offerId:o.offerId,family:f,player:o.player,market:o.market,
     tier:o.tier,line:o.line,startAt:o.startAt,observedAt:o.observedAt??at,boardTime:o.boardTime,lineUpdatedAt:o.lineUpdatedAt,source:o.source});
    if(newFamily)next.families[f]=at;
    next.offers[k]={family:f,platform:o.platform,sport:o.sport,offerId:o.offerId,line:o.line,firstLine:o.line,firstSeenAt:at,lastSeenAt:at,

@@ -25,6 +25,11 @@ function selectRoute(item,active){
  if(item?.dest!=="goblinWatchlist")return {status:"unrelated"};
  if(active.status==="legacy")return {status:"legacy",id:item.id};
  if(active.status!=="verified")return {status:"blocked"};
+ if(item.deliveryType==="watchlistTest"&&item.testSport!==undefined){
+  const key=item.testSport;
+  if(!SPORTS.includes(key)||item.members!==undefined)return {status:"blocked"};
+  return {status:"routed",key,channel:active.routes[key],id:item.id};
+ }
  if(item.deliveryType==="watchlistRecord"||item.deliveryType==="watchlistTest")return {status:"routed",key:"results",channel:active.routes.results,id:item.id};
  if(item.deliveryType!=="watchlistBatch"||!Array.isArray(item.members)||!item.members.length)return {status:"blocked"};
  const sport=item.members[0]?.sport;

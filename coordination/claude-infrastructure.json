@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-15T08:05:00Z",
+  "updatedAt": "2026-12-15T08:12:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -120,14 +120,16 @@
     },
     {
       "task": "NEON-PLAYER-STATS (esports/valorant)",
-      "status": "active",
+      "status": "completed (valorant staging)",
       "paths": [
         "apps/esports-neon/sql/005_esports_valorant_stats.sql",
         "apps/esports-neon/checks/valorant_stats_schema.py",
         ".github/workflows/neon-valorant-archive-intake.yml"
       ],
-      "prs": [],
-      "next": "Migration 005 restricted esports_stats schema: local disposable postgres guards pass; staging dry run (rolled back) normalized 630 docs -> 630 matches, 1,582 maps, 15,820 player-map rows, 283 teams, 1,448 players. After merge + CI: apply 005 to staging, grant pn_esports_stats_writer to pn_esports_archive_ingest, load in batches of 100 as that role, read back counts."
+      "prs": [
+        1206
+      ],
+      "next": "Staging applied 2026-12-15 ~08:00Z after PR #1206 (b617e197): 005 applied atomically; GRANT pn_esports_stats_writer TO pn_esports_archive_ingest; 7 loader batches (<=100) as pn_esports_archive_ingest. Readback: matches 630, match_maps 1,582, player_map_stats 15,820, source_teams 283, source_players 1,448; archive_sha256 mismatches 0; kill totals equal archive jsonb; website/props readers no USAGE; ingest has no UPDATE/DELETE. DB 127 MB. Next: other esports titles are blocked until their per-map archives exist in esports_archive (claude-esports owns collectors); NBA/NHL/NFL player stats need a sport migration (006+) from claude-models archives."
     }
   ],
   "handoffs": [
@@ -214,16 +216,12 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-15T08:05:00Z",
-    "task": "NEON-PLAYER-STATS (esports/valorant) migration 005",
-    "branch": "claude-infra/run-20261215-0745z",
-    "paths": [
-      "apps/esports-neon/sql/005_esports_valorant_stats.sql",
-      "apps/esports-neon/checks/valorant_stats_schema.py",
-      ".github/workflows/neon-valorant-archive-intake.yml"
-    ],
-    "lastVerified": "005 staging dry run rolled back (schema/role absent after); counts equal archive jsonb counts",
+    "at": "2026-12-15T08:12:00Z",
+    "task": "NEON-PLAYER-STATS next family",
+    "branch": null,
+    "paths": [],
+    "lastVerified": "Staging applied 2026-12-15 ~08:00Z after PR #1206 (b617e197): 005 applied atomically; GRANT pn_esports_stats_writer TO pn_esports_archive_ingest; 7 loader batches (<=100) as pn_esports_archive_ingest. Readback: matches 630, match_maps 1,582, player_map_stats 15,820, source_teams 283, source_players 1,448; archive_sha256 mismatches 0; kill totals equal archive jsonb; website/props readers no USAGE; ingest has no UPDATE/DELETE. DB 127 MB.",
     "runningJobs": [],
-    "nextSafeStep": "Merge PR once Restricted Valorant Neon archive intake test job passes; then apply 005 to staging and load as pn_esports_archive_ingest (7 batches)."
+    "nextSafeStep": "Inventory authorized archives for NHL/NBA/NFL player game logs and CS2/Dota/LoL/CoD per-map stats (read-only); draft migration 006 for the first sport with an archive; or start NEON-SPORTSBOOK-LINES design."
   }
 }

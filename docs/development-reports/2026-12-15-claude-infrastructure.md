@@ -299,3 +299,33 @@ Handoff `ci-2026-12-15-nba-boxscore-collector-403`. NHL remains blocked; handoff
 NEON-SPORTSBOOK-LINES: migration 008 for restricted sportsbook player-prop quotes from the `sportsbook-precapture-prices` archive
 (`restricted_sportsbook_precapture_v1` documents plus digest manifest) and the Odds API secondary rows, kept separate from native
 offers. Test on disposable PostgreSQL, then do a staging dry run before any apply.
+
+## 20:45Z run (12:45 PT) — NEON-SPORTSBOOK-LINES migration 008
+
+Briefing for today already merged (#1217). No new handoffs to this lane; no failed runs since 19:00Z (only superseded
+`Early-line forecasts` cancellations). No open claude-infrastructure PRs before this one.
+
+### Migration 008 — restricted sportsbook pre-capture quotes
+`apps/esports-neon/sql/008_sportsbook_precapture_quotes.sql` adds schema `sportsbook_quotes`, kept apart from the native
+PrizePicks/Underdog offers in `props`:
+- `precapture_events` — one row per archived document: archive key and sha256, manifest key and sha256, capture date and slot
+  (06/09), sport and Odds API sport key, event ID, home/away team names as archived, commence time, observed_at, requested
+  markets, quote count, provider, rights label. Checks: observed before commence, key equals date/slot/sport/event, sport key
+  agrees with sport.
+- `player_prop_quotes` — bookmaker (the seven archived books only), market, player name exactly as the provider gave it (a label,
+  never an identity), line, over/under decimal prices, provider `last_update`, observed_at, archive digest. Composite foreign key
+  ties every quote to its document's event, clock and digest; provider update must be ≤ observed_at and within 6 h.
+- Insert-only triggers on both tables; `pn_sportsbook_quotes_writer` (NOLOGIN) has SELECT/INSERT only; no website/public grant.
+
+Loader: `scripts/neon-sportsbook-precapture-intake.cjs` reads only manifest-listed `captured` documents for one date (both slots),
+verifies each against its manifest sha256 and quarantines by code; no provider calls. `ingest_sportsbook_precapture.py` parses
+with exact decimals, checks the writer role, inserts in one transaction and reads back count and exact sums of line/prices per
+document; an existing document that differs aborts the batch. Workflow `neon-sportsbook-precapture-intake.yml` (dispatch:
+date/offset/limit ≤100/apply), same pinned-staging gate as the NBA/NFL intakes.
+
+Evidence (local): `node --test test/neon-sportsbook-precapture-intake.test.cjs` 3/3; `test/sportsbook-precapture-prices.test.cjs`
+4/4; `checks/sportsbook_precapture_schema.py` ok on disposable PostgreSQL; a JS→Python round trip kept price 1.8695652 exactly.
+
+Next: CI and merge, apply 008 to `br-royal-band-beb3c6j5` atomically with `GRANT pn_sportsbook_quotes_writer TO
+pn_esports_archive_ingest`, then dry runs per capture date and bounded applies with read-only count readback. Odds API secondary
+rows from the props batch are a separate follow-up.

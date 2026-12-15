@@ -27,11 +27,20 @@ async function todaysRows(a,date){
  }
  return rows;
 }
-// Restricted work file for one worker job's results at one snapshot clock (write-once; never public).
-const workKey=(models,t0)=>PREFIX+"/work/"+dayClock(t0).date+"/"+new Date(t0).toISOString().replace(/[:.]/g,"-")+"/"+models.join("-")+".json";
+// Restricted work file for one worker job's results at one snapshot clock (write-once; never public). A row shard
+// {index,count} (count>1) gets its own file; without one the key is unchanged.
+const workKey=(models,t0,shard=null)=>PREFIX+"/work/"+dayClock(t0).date+"/"+new Date(t0).toISOString().replace(/[:.]/g,"-")+"/"+models.join("-")+(shard&&shard.count>1?"-s"+shard.index+"of"+shard.count:"")+".json";
+// Row shards (Dec 14 10:45 PT run 49364112593: the V4 worker passed 190 min on 10k+ rows; V3/V4 time grows with rows).
+// Row j belongs to shard j % count. The frozen V3/V4 scorers fit one model per market from the market list of the
+// rows they are given, and team opportunity series are built from that market list too, so a shard is scored together
+// with the first row of every market (in the original order): the market list, and so every fitted model and feature,
+// is the same as for the full row set. Representative rows outside the shard are scored but never used from the shard.
+const shardOf=v=>{const m=/^(\d+)\/(\d+)$/.exec(String(v??""));if(!m)return null;const index=Number(m[1]),count=Number(m[2]);return count>1&&index<count?{index,count}:null;};
+function shardRows(rows,{index,count}){const first=new Map();rows.forEach((r,j)=>{const k=r.sport+"|"+r.market;if(!first.has(k))first.set(k,j);});
+ const reps=new Set(first.values());return rows.filter((r,j)=>j%count===index||reps.has(j));}
 // Poll the archive for a remote worker's result until the deadline (default 150 min after the clock); null on timeout.
-async function pollWorker(a,models,t0,{deadline=t0+Number(process.env.SNAPSHOT_WORKER_WAIT_MIN||150)*60000,every=60000,sleep=ms=>new Promise(r=>setTimeout(r,ms)),clock=Date.now}={}){
- for(;;){const b=await a.read(workKey(models,t0),{missingOk:true}).catch(()=>null);if(b){try{return JSON.parse(b);}catch{return null;}}
+async function pollWorker(a,models,t0,{deadline=t0+Number(process.env.SNAPSHOT_WORKER_WAIT_MIN||150)*60000,every=60000,sleep=ms=>new Promise(r=>setTimeout(r,ms)),clock=Date.now,shard=null}={}){
+ for(;;){const b=await a.read(workKey(models,t0,shard),{missingOk:true}).catch(()=>null);if(b){try{return JSON.parse(b);}catch{return null;}}
   if(clock()+every>deadline)return null;await sleep(every);}
 }
 // Worker process for parallel scoring: same script, fixed clock, writes only a temp result file (never the archive).
@@ -41,10 +50,17 @@ function spawnWorker(models,t0){
   c.on("error",()=>res(null));c.on("exit",code=>{if(code!==0)return res(null);try{res(JSON.parse(fs.readFileSync(out,"utf8")));}catch{res(null);}});});
 }
 // Worker pairs [v1,v3] and [v2,v4]: accept a worker's second model only if its row keys and its first model's values
-// are bit-identical to the parent's own. Returns the accepted {i, m} pairs.
-function acceptWorkers(got,keys,own){
+// (always scored on every row) are bit-identical to the parent's own. Returns the accepted {i, m} pairs. With shards
+// (count>1), got[i] is the list of shard results for pair i; each shard is accepted on its own (also checking its
+// shard label and that it holds no value outside its shard) and is returned as {i, m, shard}.
+function acceptWorkers(got,keys,own,count=1){
  const same=(x,y)=>Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&x.every((v,i)=>Object.is(v,y[i]));
- return [[0,"v1","v3"],[1,"v2","v4"]].filter(([i,base,m])=>{const w=got[i];return w&&same(w.keys,keys)&&same(w.values?.[base],own(base))&&Array.isArray(w.values?.[m])&&w.values[m].length===keys.length;}).map(([i,,m])=>({i,m}));
+ const ok=(w,base,m)=>w&&same(w.keys,keys)&&same(w.values?.[base],own(base))&&Array.isArray(w.values?.[m])&&w.values[m].length===keys.length&&!String(w.status?.[m]??"").startsWith("failed");
+ const pairs=[[0,"v1","v3"],[1,"v2","v4"]];
+ if(!(count>1))return pairs.filter(([i,base,m])=>ok(got[i],base,m)).map(([i,,m])=>({i,m}));
+ const out=[];for(const [i,base,m] of pairs)for(let s=0;s<count;s++){const w=got[i]?.[s];
+  if(ok(w,base,m)&&w.shard?.index===s&&w.shard?.count===count&&w.values[m].every((v,j)=>v===null||j%count===s))out.push({i,m,shard:s});}
+ return out;
 }
 async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel=process.env.SNAPSHOT_PARALLEL==="remote"?"remote":process.env.SNAPSHOT_PARALLEL==="1"}={}){
  // Parallel scoring (opt-in, SNAPSHOT_PARALLEL=1; off by default after run 48654720120 starved one 16 GB runner of
@@ -52,11 +68,13 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  // [v1,v3] and [v2,v4]; results are used only when their row keys and their v1/v2 outputs are bit-identical to the
  // parent's own. Otherwise (or if a worker fails) the parent scores sequentially, exactly as before.
  const worker=process.env.SNAPSHOT_WORKER_MODELS?process.env.SNAPSHOT_WORKER_MODELS.split(","):null;
+ // Remote shards: SNAPSHOT_SHARDS=<count> on the parent; SNAPSHOT_WORKER_SHARD=<index>/<count> on each worker job.
+ const shardCount=parallel==="remote"&&!worker?Math.max(1,Math.floor(Number(process.env.SNAPSHOT_SHARDS)||1)):1,myShard=worker?shardOf(process.env.SNAPSHOT_WORKER_SHARD):null;
  const t0=process.env.SNAPSHOT_AT?dt(process.env.SNAPSHOT_AT):now();if(!Number.isFinite(t0))throw Error("snapshot_clock_invalid");
  if(protectedWindow(t0))return {status:"protected_window_skip"};
  // remote: worker jobs on separate runners (own 16 GB each) put their results in the restricted archive; the parent
  // polls for them. local: child processes on this runner (opt-in only; one runner's memory is shared).
- const workers=worker||!parallel?[]:[["v1","v3"],["v2","v4"]].map(ms=>parallel==="remote"?pollWorker(a,ms,t0):spawnWorker(ms,t0));
+ const workers=worker||!parallel?[]:[["v1","v3"],["v2","v4"]].map(ms=>parallel!=="remote"?spawnWorker(ms,t0):shardCount>1?Promise.all(Array.from({length:shardCount},(_,i)=>pollWorker(a,ms,t0,{shard:{index:i,count:shardCount}}))):pollWorker(a,ms,t0));
  // Stage timings (seconds, counts only) so a slow run shows where the time goes.
  const stages={},mark=(k,s=Date.now())=>{stages[k]=Math.round((Date.now()-(mark.last??s))/1000);mark.last=Date.now();const rssMb=Math.round(process.resourceUsage().maxRSS/1024);stages.peakRssMb=Math.max(stages.peakRssMb??0,rssMb);console.error(JSON.stringify({stage:k,seconds:stages[k],peakRssMb:rssMb,...(process.env.SNAPSHOT_WORKER_MODELS?{worker:process.env.SNAPSHOT_WORKER_MODELS}:{})}));};mark.last=Date.now();
  if(require("./evaluate-challenger-v4.cjs").revision(root)!==REVISIONS.v4)throw Error("v4_revision_changed");
@@ -79,25 +97,38 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  const rows=open.filter(r=>C.eligible(r,t0)).map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:cut,t:dt(r.asOf),y:NaN,g:r,c:{...frozen.challengers(r,idx)}}));
  mark("index_and_training_rows");const loaded=await C.load(a,finals,open,{at:t0});mark("context_load");
  const ctx={nba:loaded.nba,nhl:require("../src/nhl-context-v4.cjs").buildNhlContext(finals),nfl:loaded.nfl};
- const status={},score=name=>{try{X.scoreModel(name,rows,std,finals,idx,cut,ctx);status[name]=rows.some(r=>Number.isFinite(r.c[X.KEYS[name]]))?"scored":"no_predictions";}catch(e){status[name]="failed:"+String(e?.name??"error");}mark("score_"+name);};
+ const status={},score=(name,shard=null)=>{const k=X.KEYS[name],inShard=(r,j)=>!shard||j%shard.count===shard.index;
+  // A shard writes only its own rows: values of representative rows outside it are restored afterwards.
+  const keep=shard?rows.map((r,j)=>inShard(r,j)?undefined:[r.c[k]]):null;
+  try{X.scoreModel(name,shard?shardRows(rows,shard):rows,std,finals,idx,cut,ctx);status[name]=rows.some((r,j)=>inShard(r,j)&&Number.isFinite(r.c[k]))?"scored":"no_predictions";}catch(e){status[name]="failed:"+String(e?.name??"error");}
+  if(keep)rows.forEach((r,j)=>{if(keep[j]){if(keep[j][0]===undefined)delete r.c[k];else r.c[k]=keep[j][0];}});
+  mark("score_"+name+(shard?"_s"+shard.index+"of"+shard.count:""));};
  const keys=rows.map(r=>JSON.stringify([r.g.platform,r.g.offerId,r.g.asOf,r.g.market,r.g.line,r.g.playerId]));
- if(worker){for(const m of worker)score(m);
-  const body=JSON.stringify({keys,status,peakRssMb:stages.peakRssMb,stages,values:Object.fromEntries(worker.map(m=>[m,rows.map(r=>r.c[X.KEYS[m]]??null)]))});
+ if(worker){
+  // A shard worker scores its first model (the check model) on every row and the others on its shard only.
+  worker.forEach((m,i)=>score(m,myShard&&i>0?myShard:null));
+  const body=JSON.stringify({keys,status,peakRssMb:stages.peakRssMb,stages,...(myShard?{shard:myShard}:{}),values:Object.fromEntries(worker.map((m,i)=>[m,rows.map((r,j)=>myShard&&i>0&&j%myShard.count!==myShard.index?null:r.c[X.KEYS[m]]??null)]))});
   if(process.env.SNAPSHOT_WORKER_OUT)fs.writeFileSync(process.env.SNAPSHOT_WORKER_OUT,body);
-  else await immutable(a,workKey(worker,t0),Buffer.from(body));
-  return {status:"worker_done",models:worker,stages};}
+  else await immutable(a,workKey(worker,t0,myShard),Buffer.from(body));
+  return {status:"worker_done",models:worker,...(myShard?{shard:myShard}:{}),stages};}
  score("v1");score("v2");
  let accepted=[];
  if(workers.length){const got=await Promise.all(workers);
   const own=m=>rows.map(r=>r.c[X.KEYS[m]]??null);
-  stages.workerPeakRssMb=got.map(w=>w?.peakRssMb??null);
-  // Each worker is checked on its own: identical row keys and a bit-identical V1 (or V2). A worker that timed out or
-  // differs is ignored and only its model is scored here; the other verified worker's model is kept.
-  accepted=acceptWorkers(got,keys,own);
-  for(const {i,m} of accepted){const v=got[i].values[m];rows.forEach((r,j)=>{if(v[j]!==null)r.c[X.KEYS[m]]=v[j];});status[m]=got[i].status[m];}
-  mark(accepted.length?"score_"+accepted.map(x=>x.m).join("_")+"_parallel":"parallel_rejected");}
- for(const m of ["v3","v4"])if(!accepted.some(x=>x.m===m))score(m);
- status.parallel=accepted.length===2?"verified_identical_v1_v2":accepted.length===1?"partial_"+accepted[0].m+"_verified_"+["v3","v4"].find(m=>m!==accepted[0].m)+"_sequential":workers.length?"rejected_sequential_fallback":"off";
+  const peak=w=>w?.peakRssMb??null;stages.workerPeakRssMb=got.map(w=>shardCount>1?(w??[]).map(peak):peak(w));
+  // Each worker (or shard) is checked on its own: identical row keys and a bit-identical V1 (or V2). One that timed
+  // out or differs is ignored and only its model (or shard) is scored here; verified ones are kept.
+  accepted=acceptWorkers(got,keys,own,shardCount);
+  for(const {i,m,shard} of accepted){const w=shardCount>1?got[i][shard]:got[i],v=w.values[m];rows.forEach((r,j)=>{if(v[j]!==null)r.c[X.KEYS[m]]=v[j];});
+   if(shardCount<=1||status[m]!=="scored")status[m]=w.status[m];}
+  mark(accepted.length?"score_"+[...new Set(accepted.map(x=>x.m))].join("_")+"_parallel":"parallel_rejected");}
+ const ms=["v3","v4"],done=m=>shardCount>1?accepted.filter(x=>x.m===m).map(x=>x.shard):accepted.some(x=>x.m===m)?[0]:[];
+ const missing=Object.fromEntries(ms.map(m=>[m,shardCount>1?Array.from({length:shardCount},(_,s)=>s).filter(s=>!done(m).includes(s)):done(m).length?[]:[0]]));
+ for(const m of ms){if(shardCount>1&&missing[m].length&&missing[m].length<shardCount){const before=status[m];for(const s of missing[m])score(m,{index:s,count:shardCount});if(before==="scored")status[m]="scored";}
+  else if(missing[m].length)score(m);}
+ const full=ms.filter(m=>!missing[m].length);
+ status.parallel=!workers.length?"off":full.length===2?"verified_identical_v1_v2":shardCount>1&&ms.some(m=>missing[m].length<shardCount)?"partial_shards_"+ms.map(m=>m+"_"+(shardCount-missing[m].length)+"of"+shardCount).join("_")+"_rest_sequential":full.length===1?"partial_"+full[0]+"_verified_"+ms.find(m=>m!==full[0])+"_sequential":"rejected_sequential_fallback";
+ if(shardCount>1)status.shards=shardCount;
  // V5 live: pregame availability from our own context-hold decisions read back before this snapshot, layer
  // probabilities from the shared V5 code, weights from the latest published V5 evaluation (earlier slates only).
  const V5=require("../src/challenger-v5-evaluation.cjs"),TA=require("../src/teammate-absence.cjs");
@@ -130,6 +161,6 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  return {status:"challenger_pregame_frozen",date,stages,secondaryOddsApi:secondaryStats,open:open.length,eligibleRows:rows.length,scoredRows:out.length,byTier,modelStatus:status,v5,contextSourceCoverage:loaded.counts,coverage,readbackAt};
 }
 async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),key:x.key,indexKey:PREFIX+"/"+date+"/index/"+i+".json",indexDigest:sha(b),digest:x.digest,readbackAt:x.readbackAt});}return out;}
-module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,acceptWorkers};
+module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,acceptWorkers,shardOf,shardRows};
 if(require.main===module)run(archiveFrom(process.env)).then(o=>console.log(JSON.stringify(o))).catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"challenger_pregame_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});

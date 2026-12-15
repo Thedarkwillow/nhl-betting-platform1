@@ -44,7 +44,7 @@ function toOffers(events,{fromPartner,underdogOffers,exactOffers,identities,at})
   const joined=offers.length?exactOffers(offers,sport,identities(sport),at,platform):[];
   const ids=new Set(joined.map(x=>x.offerId));
   for(const o of offers)if(!ids.has(o.offerId))skip("identity_not_resolved");
-  for(const x of joined){const e=meta.get(x.offerId);out.push({...x,firstSeenAt:e.at,lineObservedAt:e.observedAt,newFamily:e.newFamily===true,boardTime:e.boardTime??null});}
+  for(const x of joined){const e=meta.get(x.offerId);out.push({...x,firstSeenAt:e.at,lineObservedAt:e.observedAt,newFamily:e.newFamily===true,afterGapMinutes:e.afterGapMinutes??null,boardTime:e.boardTime??null});}
  }
  return {offers:out,states};
 }
@@ -112,7 +112,7 @@ async function score(a,open,t0,{root=ROOT,mark=()=>{}}={}){
  const round=x=>Math.round(x*1e5)/1e5;
  const out=rows.map(r=>{const p={};for(const [n,k] of Object.entries(X.KEYS))if(Number.isFinite(r.c[k]))p[n]=round(r.c[k]);if(Number.isFinite(r.v5?.p))p.v5=round(r.v5.p);
   return {platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.g.offerId,playerId:r.g.playerId,eventId:r.g.eventId,asOf:r.g.asOf,startAt:r.g.startAt,line:r.g.line,
-   firstSeenAt:r.g.firstSeenAt,lineObservedAt:r.g.lineObservedAt,newFamily:r.g.newFamily,boardTime:r.g.boardTime,
+   firstSeenAt:r.g.firstSeenAt,lineObservedAt:r.g.lineObservedAt,newFamily:r.g.newFamily,afterGapMinutes:r.g.afterGapMinutes,boardTime:r.g.boardTime,
    frozenModel:Number.isFinite(r.c.champion)?round(r.c.champion):null,pHigher:p,v5Abstain:r.v5?.abstain??null};});
  return {rows:out,status,weightsFrom,contextSourceCoverage:loaded.counts};
 }

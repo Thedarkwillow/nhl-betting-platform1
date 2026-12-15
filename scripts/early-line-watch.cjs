@@ -26,7 +26,7 @@ async function readEvents(a,date,limit=2000){const docs=[];for(let i=0;i<limit;i
 
 // Spacing between partner league reads: the first live poll (run 49194579485) got HTTP 429 on the third league read
 // made back to back, so the reads are spread out instead of retried.
-const GAP_MS=15000;
+const GAP_MS=15000,GAP_LIMIT_MIN=40;
 async function pollBoards({pullPartner=fetchLeague,pullUnderdog=require("./underdog-native-morning.cjs").readSource,now=Date.now,
  pause=ms=>new Promise(r=>setTimeout(r,ms)),gapMs=GAP_MS}={}){
  const observations=[],scopes=[];
@@ -54,13 +54,14 @@ async function pollBoards({pullPartner=fetchLeague,pullUnderdog=require("./under
 // event docs. With no usable earlier state the current board is seeded: nothing on it counts as new.
 async function loadState(a,date,at){
  const base=await readJson(a,baseKey(date));
- if(base){const docs=await readEvents(a,date);return {state:L.replay(base,docs),next:docs.length,baseReady:true};}
+ const lastAt=(b,docs)=>docs.length?docs[docs.length-1].at:(b.previousPollAt??b.at);
+ if(base){const docs=await readEvents(a,date);return {state:L.replay(base,docs),next:docs.length,baseReady:true,lastPollAt:lastAt(base,docs)};}
  const y=prevDate(date),yb=await readJson(a,baseKey(y));
  if(!yb)return {state:null,next:0,baseReady:false};
- const carried=L.prune(L.replay(yb,await readEvents(a,y)),at);
- await a.putIfAbsent(baseKey(date),enc({kind:L.KIND_BASE,date,at,carriedFrom:y,seeded:false,state:carried}));
+ const ydocs=await readEvents(a,y),carried=L.prune(L.replay(yb,ydocs),at);
+ await a.putIfAbsent(baseKey(date),enc({kind:L.KIND_BASE,date,at,carriedFrom:y,seeded:false,previousPollAt:lastAt(yb,ydocs),state:carried}));
  const now=await readJson(a,baseKey(date)),docs=await readEvents(a,date);
- return {state:L.replay(now,docs),next:docs.length,baseReady:true};
+ return {state:L.replay(now,docs),next:docs.length,baseReady:true,lastPollAt:lastAt(now,docs)};
 }
 
 async function run(a,{now=Date.now,...sources}={}){
@@ -81,14 +82,18 @@ async function run(a,{now=Date.now,...sources}={}){
  // new. Seed such scopes silently instead of emitting events for them.
  const known=new Set(loaded.state.scopes??[]);
  const freshScopes=okScopes.filter(s=>!known.has(s));
- const {events}=L.diff(loaded.state,observations,okScopes.filter(s=>known.has(s)),at);
+ // After a polling gap (missed runs), a "new" offer may have appeared at any time since the last poll, so its
+ // first-seen clock is not an opening-line clock. Such events are labelled afterGapMinutes and excluded from
+ // early-line edge analysis; they are still forecast.
+ const gapMin=Math.round((t-dt(loaded.lastPollAt))/60000),afterGap=Number.isFinite(gapMin)&&gapMin>GAP_LIMIT_MIN?gapMin:null;
+ const {events}=L.diff(loaded.state,observations,okScopes.filter(s=>known.has(s)),at,{afterGapMinutes:afterGap});
  const seededScope=L.seed(observations.filter(o=>freshScopes.includes(o.platform+"|"+o.sport)),at,freshScopes);
  const doc={kind:L.KIND_EVENTS,date,at,okScopes,seededScopes:freshScopes,seededOffers:Object.values(seededScope.offers).map(o=>({platform:o.platform,sport:o.sport,offerId:o.offerId,family:o.family,line:o.line,startAt:o.startAt})),
   scopes:scopes.map(s=>({scope:s.scope,status:s.status,observedAt:s.at??null})),events};
  let i=loaded.next;for(;i<loaded.next+20;i++)if(await a.putIfAbsent(eventKey(date,i),enc(doc)))break;
  if(i===loaded.next+20)throw Error("early_line_event_slot_unavailable");
  const newOffers=events.filter(e=>e.type==="new_offer").length;
- return {...out,status:"recorded",eventDoc:i,newOffers,newFamilies:events.filter(e=>e.type==="new_offer"&&e.newFamily).length,
+ return {...out,status:"recorded",eventDoc:i,newOffers,afterGapMinutes:afterGap,newFamilies:events.filter(e=>e.type==="new_offer"&&e.newFamily).length,
   summary:L.summarize(events),seededScopes:freshScopes,scopes:scopeCounts};
 }
 module.exports={run,pollBoards,loadState,protectedWindow,PREFIX,PARTNER,baseKey,eventKey,readEvents,readJson,prevDate};

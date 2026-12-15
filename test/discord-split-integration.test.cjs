@@ -1,0 +1,39 @@
+"use strict";
+const {test}=require("node:test"),assert=require("node:assert/strict");
+const D=require("../scripts/discord-bot-destinations.cjs");
+test("split destinations respect legacy claims and block partial verification",async()=>{
+ const id=n=>String(n).padStart(18,"1"),routes={NFL:id(1),NHL:id(2),NBA:id(3),results:id(4)};
+ const cfg={guildId:id(5),watchlist:id(6),standardWatchlist:id(7),channels:{newProps:id(8),recommendations:id(9),lineChanges:id(10)},verifiedSchema:true,status:"enabled"};
+ const env={DISCORD_BOT_TOKEN:"fixture",ELITE_STRIKERS_GOBLIN_ROUTES:JSON.stringify(routes)};
+ const map=new Map(),posted=[],a={read:async k=>map.get(k),putIfAbsent:async(k,v)=>!map.has(k)&&!!map.set(k,v)};
+ let wrong=false;
+ const client=async(url,opt)=>{
+  const channel=url.split("/channels/")[1]?.split("/")[0];
+  if(opt.method==="POST"){
+   posted.push(channel);
+   return {status:200,json:async()=>({id:id(11),author:{id:id(12)},channel_id:channel,content:JSON.parse(opt.body).content})};
+  }
+  return {status:200,json:async()=>channel?{id:channel,guild_id:wrong&&channel===routes.NBA?id(13):cfg.guildId,type:0}:{id:id(12),bot:true}};
+ };
+ const item={dest:"goblinWatchlist",platform:"PrizePicks",members:[{sport:"NHL"}],deliveryType:"watchlistBatch",content:"fixture",id:"a".repeat(64)};
+ const send=(it,e=env)=>D.deliver(a,e,cfg,[it],client,{now:()=>Date.parse("2026-12-15T01:00:00Z"),botId:id(12),production:true});
+ await send(item,{});
+ assert.equal((await D.verify({...env,REQUIRE_GOBLIN_ROUTES:"1",ELITE_STRIKERS_GOBLIN_ROUTES:""},cfg,client)).status,"missing_goblin_routes");
+ assert.equal((await D.verify(env,cfg,client)).status,"all_destinations_verified");
+ assert.equal((await send(item)).alreadyClaimed,1);
+ const next={...item,id:"b".repeat(64)};
+ await send(next);assert.equal((await send(next)).alreadyClaimed,1);
+ await send({...item,id:"c".repeat(64),deliveryType:"watchlistRecord"});
+ await send({...item,dest:"standardWatchlist"});
+ const pending={...item,id:"d".repeat(64)};
+ map.set("morning/discord-bot-ledger/"+cfg.guildId+"/"+routes.NHL+"/goblinWatchlist/"+pending.id+"-reserved.json",Buffer.from("{}"));
+ assert.equal((await send(pending)).unconfirmedClaims,1);
+ for(const [sport,key] of [["NFL","e"],["NBA","f"]]){
+  const result=await send({...item,members:[{sport}],id:key.repeat(64)});
+  assert.equal(result.byRoute["goblin."+sport+".watchlistBatch"],1);
+ }
+ await send({...item,dest:"standardWatchlist",deliveryType:"watchlistRecord",id:"0".repeat(64)});
+ wrong=true;assert.equal((await D.verify(env,cfg,client)).status,"destination_unverified");
+ await assert.rejects(send(pending),/routes_unverified/);
+ assert.deepEqual(posted,[cfg.watchlist,routes.NHL,routes.results,routes.NFL,routes.NBA,cfg.standardWatchlist]);
+});

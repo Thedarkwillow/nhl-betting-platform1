@@ -2,7 +2,7 @@ name: Elite Strikers Discord production alerts
 # Owner-authorized production; only the verified route secret; explicit variable 0 stops delivery.
 on:
   pull_request:
-    paths: ['scripts/discord-bot-destinations.cjs','scripts/goblin-watchlist-replay.cjs','scripts/partner-side-access-audit.cjs','scripts/goblin-watchlist-record.cjs','scripts/elite-strikers-discord-outbound.cjs','scripts/project-discord-suggestions.cjs','test/discord-bot-destinations.test.cjs','test/elite-strikers-discord-outbound.test.cjs','.github/workflows/discord-bot-destinations.yml']
+    paths: ['src/goblin-discord-routing.cjs','test/discord-split-integration.test.cjs','scripts/discord-bot-destinations.cjs','scripts/goblin-watchlist-replay.cjs','scripts/partner-side-access-audit.cjs','scripts/goblin-watchlist-record.cjs','scripts/elite-strikers-discord-outbound.cjs','scripts/project-discord-suggestions.cjs','test/discord-bot-destinations.test.cjs','test/elite-strikers-discord-outbound.test.cjs','.github/workflows/discord-bot-destinations.yml']
   push:
     branches: [main]
     paths: ['scripts/discord-bot-destinations.cjs','.github/workflows/discord-bot-destinations.yml']
@@ -43,7 +43,7 @@ jobs:
         if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
         with:
           node-version: '22'
-      - run: node --test test/discord-bot-destinations.test.cjs test/elite-strikers-discord-outbound.test.cjs
+      - run: node --test test/discord-bot-destinations.test.cjs test/elite-strikers-discord-outbound.test.cjs test/discord-split-integration.test.cjs test/goblin-discord-routing.test.cjs
         if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
       - name: Goblin watchlist archive replay (read-only, no Discord or paid requests)
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.window.outputs.skip != '1'
@@ -70,6 +70,8 @@ jobs:
           ELITE_STRIKERS_DISCORD_ROUTES: ${{ secrets.ELITE_STRIKERS_DISCORD_ROUTES }}
           PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}
           ELITE_STRIKERS_PLATFORM_ROUTES: ${{ secrets.ELITE_STRIKERS_PLATFORM_ROUTES }}
+          REQUIRE_GOBLIN_ROUTES: '1'
+          ELITE_STRIKERS_GOBLIN_ROUTES: ${{ secrets.ELITE_STRIKERS_GOBLIN_ROUTES }}
           ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID: ${{ vars.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID }}
           ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID: ${{ vars.ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID || '1581841149180780554' }}
           ELITE_STRIKERS_ENABLED: ${{ vars.ELITE_STRIKERS_ENABLED }}

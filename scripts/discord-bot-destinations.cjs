@@ -12,6 +12,8 @@ const {buildSuggestions,isQualifiedSuggestion}=require("./project-discord-sugges
 const API="https://discord.com/api/v10",snow=x=>typeof x==="string"&&/^\d{17,20}$/.test(x);
 const DESTS=["newProps","lineChanges","recommendations"];
 // Optional research watchlist channels (Goblin and Standard), each with its own channel, cap and dedup ledger.
+const routing=require("../src/goblin-discord-routing.cjs");
+const verifiedRoutes=new WeakMap();
 const WATCHLIST_DESTS=new Set(["goblinWatchlist","standardWatchlist"]);
 const watchlistChannel=(cfg,dest)=>dest==="goblinWatchlist"?cfg.watchlist:dest==="standardWatchlist"?cfg.standardWatchlist:null;
 const hash=x=>createHash("sha256").update(x).digest("hex");
@@ -56,14 +58,26 @@ async function api(client,token,method,path,body){
  return {status:429,ok:false};
 }
 async function verify(env,cfg,client=fetch){
+ verifiedRoutes.delete(cfg);
  const token=env.DISCORD_BOT_TOKEN;if(!token)return {status:"bot_token_missing"};
  const me=await api(client,token,"GET","/users/@me");if(me.status!==200)return {status:"bot_authentication_failed"};
  const bot=await me.json();if(bot?.bot!==true||!snow(bot.id))return {status:"bot_authentication_failed"};
  const out={},targets=cfg.split?Object.entries(cfg.split).flatMap(([p,channels])=>DESTS.map(d=>[p+"."+d,channels[d]])):DESTS.map(d=>[d,cfg.channels[d]]);
- if(cfg.watchlist)targets.push(["goblinWatchlist",cfg.watchlist]);
+ if(cfg.watchlist&&!env.ELITE_STRIKERS_GOBLIN_ROUTES)targets.push(["goblinWatchlist",cfg.watchlist]);
  if(cfg.standardWatchlist)targets.push(["standardWatchlist",cfg.standardWatchlist]);
+ if(env.REQUIRE_GOBLIN_ROUTES==="1"&&!env.ELITE_STRIKERS_GOBLIN_ROUTES)return {status:"missing_goblin_routes",destinations:{}};
+ const parsed=routing.parseRoutes(env.ELITE_STRIKERS_GOBLIN_ROUTES,[cfg.watchlist,...targets.map(([,id])=>id),...Object.values(cfg.channels)]);
+ if(parsed.status==="configured"&&cfg.watchlist){
+  for(const k of routing.KEYS)targets.push(["goblin."+k,parsed.routes[k]]);
+ }else if(parsed.status!=="legacy")return {status:"invalid_goblin_routes",destinations:{}};
  for(const [d,id] of targets){const r=await api(client,token,"GET","/channels/"+id);const j=r.status===200?await r.json():null;
   out[d]=j&&j.id===id&&j.guild_id===cfg.guildId&&j.type===0?"verified":"unverified_http_"+r.status;}
+ if(parsed.status==="configured"){
+  const active=routing.activateRoutes(parsed,Object.fromEntries(routing.KEYS.map(k=>[k,out["goblin."+k]])));
+  if(active.status!=="verified")return {status:"destination_unverified",destinations:out};
+  out.goblinWatchlist="verified";
+  verifiedRoutes.set(cfg,{active,raw:env.ELITE_STRIKERS_GOBLIN_ROUTES});
+ }
  return {status:targets.every(([d])=>WATCHLIST_DESTS.has(d)||out[d]==="verified")?"all_destinations_verified":"destination_unverified",destinations:out,botId:bot.id};
 }
 
@@ -333,9 +347,26 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   if(production&&(WATCHLIST_DESTS.has(it.dest)?(res.byDest[it.dest]??0)>=4:res.sent-watchSent>=4))continue;
   if(!(DESTS.includes(it.dest)||WATCHLIST_DESTS.has(it.dest)&&watchlistChannel(cfg,it.dest)&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch","watchlistRecord"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
   if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;continue;}
-  const channel=WATCHLIST_DESTS.has(it.dest)?watchlistChannel(cfg,it.dest):cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
+  const verified=verifiedRoutes.get(cfg);
+  if(WATCHLIST_DESTS.has(it.dest)&&(env.REQUIRE_GOBLIN_ROUTES==="1"&&!verified||verified?.raw!==(env.ELITE_STRIKERS_GOBLIN_ROUTES||undefined)))throw Error("routes_unverified");
+  const target=verified?routing.selectRoute(it,verified.active):{status:"legacy"};
+  if(target.status==="standard_suppressed")continue;
+  if(target.status==="blocked")throw Error("invalid_goblin_route");
+  const channel=target.status==="routed"?target.channel:WATCHLIST_DESTS.has(it.dest)?watchlistChannel(cfg,it.dest):cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
   if(!snow(channel))throw Error("unverified_platform_route");
-  const base="morning/discord-bot-ledger/"+cfg.guildId+"/"+channel+"/"+it.dest+"/"+it.id;
+  // Keep one atomic claim across legacy, split and rollback runs. Also honor preexisting destination claims.
+  const ledger=id=>"morning/discord-bot-ledger/"+cfg.guildId+"/"+id+"/"+it.dest+"/"+it.id;
+  const base=ledger(target.status==="routed"?cfg.watchlist:channel);
+  if(target.status==="routed"){
+   const prior=await a.read(ledger(channel)+"-confirmed.json",{missingOk:true});
+   if(prior){
+    let receipt;try{receipt=JSON.parse(prior.toString());}catch{}
+    if(receipt?.kind==="discord_delivery_receipt_v2"&&digest(receipt.proof))res.alreadyClaimed++;
+    else res.unconfirmedClaims++;
+    continue;
+   }
+   if(await a.read(ledger(channel)+"-reserved.json",{missingOk:true})){res.unconfirmedClaims++;continue;}
+  }
   const confirmedKey=base+"-confirmed.json",reservedKey=base+"-reserved.json";
   if(!await a.putIfAbsent(reservedKey,Buffer.from(JSON.stringify({at:new Date(now()).toISOString()})+"\n"))){
    const existing=await a.read(confirmedKey,{missingOk:true});
@@ -354,7 +385,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   // Only increment after the exact Discord response and immutable receipt readback succeed.
   // Report fixed enums only, never names, thresholds, channel IDs, message IDs or content.
   const type=["namedObservation","watchlistBatch","watchlistRecord","qualified","aggregate"].includes(it.deliveryType)?it.deliveryType:"other";
-  const routeKey=(cfg.split?it.platform:"legacy")+"."+it.dest+"."+type;
+  const routeKey=target.status==="routed"?"goblin."+target.key+"."+type:(cfg.split?it.platform:"legacy")+"."+it.dest+"."+type;
   res.byRoute[routeKey]=(res.byRoute[routeKey]??0)+1;
  }
  return res;
@@ -390,7 +421,7 @@ if(require.main===module)(async()=>{
     const combined=[];for(let i=0;i<Math.max(named.length,under.length);i++){if(named[i])combined.push(named[i]);if(under[i])combined.push(under[i]);}
     const recs=items.filter(x=>x.dest==="recommendations"),summaries=items.filter(x=>x.dest!=="recommendations");
     const wl=v.destinations.goblinWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner):{items:[],stats:{status:"destination_unverified"}};
-    const sw=v.destinations.standardWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{tier:"standard"}):{items:[],stats:{status:"destination_unverified"}};
+    const sw=verifiedRoutes.has(cfg)?{items:[],stats:{status:"standard_suppressed"}}:v.destinations.standardWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{tier:"standard"}):{items:[],stats:{status:"destination_unverified"}};
     watchlistStats={goblin:wl.stats,standard:sw.stats};const watchlist=[...wl.items,...sw.items];
     // Window exception: only the watchlist for games starting within the next hour.
     if(exception)items.splice(0,items.length,...watchlist.filter(x=>x.expiresAt<=now+3600000));

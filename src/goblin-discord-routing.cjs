@@ -25,7 +25,7 @@ function selectRoute(item,active){
  if(item?.dest!=="goblinWatchlist")return {status:"unrelated"};
  if(active.status==="legacy")return {status:"legacy",id:item.id};
  if(active.status!=="verified")return {status:"blocked"};
- if(item.deliveryType==="watchlistRecord")return {status:"routed",key:"results",channel:active.routes.results,id:item.id};
+ if(item.deliveryType==="watchlistRecord"||item.deliveryType==="watchlistTest")return {status:"routed",key:"results",channel:active.routes.results,id:item.id};
  if(item.deliveryType!=="watchlistBatch"||!Array.isArray(item.members)||!item.members.length)return {status:"blocked"};
  const sport=item.members[0]?.sport;
  if(!SPORTS.includes(sport)||!item.members.every(m=>m?.sport===sport&&(m.tier??"goblin")==="goblin"))return {status:"blocked"};

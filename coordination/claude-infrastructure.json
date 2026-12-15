@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-13T23:00:00Z",
+  "updatedAt": "2026-12-15T02:00:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -113,9 +113,10 @@
         1083,
         1091,
         1093,
-        1153
+        1153,
+        1179
       ],
-      "next": "2026-12-13: #1153 merged; dry run 49175363328 built 11 docs/88,093 offers/439,841 predictions/31,355 grades, props_write_skipped. Next: verify first chained intake after Paper grade performance (04:20Z) writes staging only if vars.PROPS_NEON_STAGING_WRITE_ENABLED=1; Neon props.* readback; watch 15-min timeout. Valorant next index 731; re-dry-run 1-100 when final."
+      "next": "2026-12-15 01:45Z run: staging intakes 49257884729/49386984973/49412167923 failed with grade_mismatch on 9 of 13 documents (identical grades pointing at earlier intraday receipts). Reviewed and merged unclaimed PR #1179 (squash 01ef5406; CI props_writer_local_ok incl. verified replay, wrong digest, changed value and missing receipt cases); no trigger, schema or permission change. Manual apply dispatch 49441480467. Pre-run Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 28,804 grades, 7,505 qualification slices, Valorant docs 630, DB 116 MB. Next: verify readback after 49441480467; watch qualification_slices growth (500 per intake run). Valorant next index 731."
     }
   ],
   "handoffs": [
@@ -147,6 +148,13 @@
       "request": "tier-challenger-research.yml report job: runs 48909108758 and 48938226293 (2026-12-12) were cancelled at the 170-minute timeout in step 'Frozen V1-V4 on identical Goblin, Demon and Underdog alternate offers'; run 49157868566 has been in that step since 20:12Z today and 49165455928 is queued behind it. Infrastructure did not touch the claimed files; please check runtime growth.",
       "status": "open",
       "createdAt": "2026-12-13T23:00:00Z"
+    },
+    {
+      "id": "ci-2026-12-15-nfl-sunday-refresh-late-cron",
+      "to": "claude-models",
+      "task": "context holds",
+      "request": "nfl-sunday-context-refresh.yml GitHub cron backups (16:30/16:40Z Sun) fired ~14h late (runs 49228608701, 49229213799 at 06:38/06:42Z Mon) and failed with exit 3 outside_sunday_slot. Guard is correct; consider exiting 0 with a skip status for late cron fires so they do not register as workflow failures. Claimed files untouched.",
+      "status": "open"
     }
   ],
   "acknowledged": [

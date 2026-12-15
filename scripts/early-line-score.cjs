@@ -13,6 +13,7 @@ const {dayClock}=require("./public-morning-readiness.cjs");
 const W=require("./early-line-watch.cjs");
 const PREFIX=W.PREFIX,dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex"),iso=t=>new Date(t).toISOString();
 const ROOT=path.join(__dirname,"..");
+const MODELS=["v1","v2","v3","v4"];
 const REVISIONS={v1:"bfc753a139e7ba6e",v2:"137b7706d58d6b6d",v3:"15388355475c7ef7",v4:"62d35e5e7dc4b7cc"};
 const handledKey=e=>JSON.stringify([e.platform,e.sport,e.offerId]);
 const indexKey=(date,i)=>PREFIX+"/"+date+"/scores/index/"+i+".json";
@@ -89,8 +90,9 @@ function earlyRows(offers,history,clock){
  return {rows,states};
 }
 
-// Frozen V1-V4 plus development V5, mirroring scripts/challenger-pregame-snapshot.cjs (sequential, no workers).
-async function score(a,open,t0,{root=ROOT,mark=()=>{}}={}){
+// Frozen V1-V4 plus development V5, mirroring scripts/challenger-pregame-snapshot.cjs. `models` limits a worker job
+// to some of V1-V4 (V5 runs with V4, since it blends V4); default all, sequentially.
+async function score(a,open,t0,{root=ROOT,mark=()=>{},models=MODELS}={}){
  const {readGrades,finalsAsOfEachFreeze,attachSpecialTeams}=require("./evaluate-model-challengers.cjs");
  const {history}=require("./morning-paper-research.cjs");
  const frozen=require("../src/model-challenger-evaluation.cjs"),X=require("../src/tier-challenger-evaluation.cjs"),C=require("./pregame-context-inputs.cjs");
@@ -103,7 +105,7 @@ async function score(a,open,t0,{root=ROOT,mark=()=>{}}={}){
  mark("index_and_training_rows");const loaded=await C.load(a,finals,open,{at:t0});mark("context_load");
  const ctx={nba:loaded.nba,nhl:require("../src/nhl-context-v4.cjs").buildNhlContext(finals),nfl:loaded.nfl};
  const status={};
- for(const m of ["v1","v2","v3","v4"]){try{X.scoreModel(m,rows,std,finals,idx,cut,ctx);status[m]=rows.some(r=>Number.isFinite(r.c[X.KEYS[m]]))?"scored":"no_predictions";}catch(e){status[m]="failed:"+String(e?.name??"error");}mark("score_"+m);}
+ for(const m of models){try{X.scoreModel(m,rows,std,finals,idx,cut,ctx);status[m]=rows.some(r=>Number.isFinite(r.c[X.KEYS[m]]))?"scored":"no_predictions";}catch(e){status[m]="failed:"+String(e?.name??"error");}mark("score_"+m);}
  const V5=require("../src/challenger-v5-evaluation.cjs"),TA=require("../src/teammate-absence.cjs");
  let weights={},weightsFrom=null;try{const e=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8"));if(dt(e.generatedAt)<t0){weights=e.development?.weights??{};weightsFrom=e.generatedAt;}}catch{}
  const hold=new Map();
@@ -113,12 +115,12 @@ async function score(a,open,t0,{root=ROOT,mark=()=>{}}={}){
  // Holds are keyed by the morning freeze clock; an early offer has its own clock, so match by platform and offer ID.
  const decisions=g=>hold.get(JSON.stringify([g.platform,g.offerId]))??null;
  const tix=TA.index(finals);
- for(const r of rows){const p4=r.c[X.KEYS.v4];if(!Number.isFinite(p4))continue;
+ if(models.includes("v4"))for(const r of rows){const p4=r.c[X.KEYS.v4];if(!Number.isFinite(p4))continue;
   const d=decisions(r.g),info=V5.infoFor(r.g,null,decisions);let lay={selfOut:false,injury:null,opponent:null};
   if(info){try{lay=V5.layerInputs(r.g,tix,finals,info,{},p4);}catch{}}
   const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""));
   r.v5={p:V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent},weights,abstain),abstain,decisionAt:d?.at??null};}
- mark("v5");
+ if(models.includes("v4"))mark("v5");
  const round=x=>Math.round(x*1e5)/1e5;
  const out=rows.map(r=>{const p={};for(const [n,k] of Object.entries(X.KEYS))if(Number.isFinite(r.c[k]))p[n]=round(r.c[k]);if(Number.isFinite(r.v5?.p))p.v5=round(r.v5.p);
   return {platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.g.offerId,playerId:r.g.playerId,eventId:r.g.eventId,asOf:r.g.asOf,startAt:r.g.startAt,line:r.g.line,
@@ -127,12 +129,46 @@ async function score(a,open,t0,{root=ROOT,mark=()=>{}}={}){
  return {rows:out,status,weightsFrom,contextSourceCoverage:loaded.counts};
 }
 
-async function run(a,{now=Date.now,root=ROOT,maxPending=Number(process.env.EARLY_LINE_MAX_PENDING)||MAX_PENDING,progress=()=>{}}={}){
- const t0=now(),{date}=dayClock(t0),at=iso(t0);
+// Parallel model jobs (Dec 15 UTC: run 49495106677 hit 150 min with 3,000 events; setup 12 min, V1 14, V2 15, V3 59,
+// V4 50+ and not done). Each worker job gets the same fixed clock (EARLY_LINE_AT), so it sees the same pending batch,
+// scores only its models and writes a restricted work file. The combine job checks that every worker saw the same
+// batch and the same rows, merges the model values into the usual score document and only then marks the batch
+// handled. A missing or mismatched worker writes nothing, so the batch stays pending for the next run.
+const workKey=(date,at,models)=>PREFIX+"/work/"+date+"/"+at.replace(/[:.]/g,"-")+"/"+models.join("-")+".json";
+const modelList=v=>{const xs=String(v??"").split(/[,;\s]+/).filter(Boolean);if(!xs.length||!xs.every(m=>MODELS.includes(m))||new Set(xs).size!==xs.length)throw Error("early_line_models_invalid");return MODELS.filter(m=>xs.includes(m));};
+const groupList=v=>{const gs=String(v??"").split(";").filter(Boolean).map(modelList),all=gs.flat();
+ if(all.length!==MODELS.length||new Set(all).size!==MODELS.length)throw Error("early_line_combine_groups_invalid");return gs;};
+// Model values a worker owns in its rows: its own models, plus v5 with v4.
+const owned=models=>models.includes("v4")?[...models,"v5"]:models;
+const identityOf=r=>{const {pHigher,v5Abstain,...rest}=r;return JSON.stringify(rest);};
+function mergeWorkers(works,groups,todoKeys){
+ const base=works[0];
+ for(const [i,w] of works.entries()){
+  if(w?.kind!=="early_line_score_work_v1"||JSON.stringify(w.models)!==JSON.stringify(groups[i]))throw Error("early_line_worker_mismatch");
+  if(JSON.stringify(w.todo)!==JSON.stringify(todoKeys)||w.rows.length!==base.rows.length||w.rows.some((r,j)=>identityOf(r)!==identityOf(base.rows[j])))throw Error("early_line_worker_mismatch");
+ }
+ const rows=base.rows.map((r,j)=>{const p={...r.pHigher};let v5Abstain=null;
+  for(const w of works){for(const m of owned(w.models)){const v=w.rows[j].pHigher?.[m];if(Number.isFinite(v))p[m]=v;else delete p[m];}if(w.models.includes("v4"))v5Abstain=w.rows[j].v5Abstain??null;}
+  return {...r,pHigher:p,v5Abstain};});
+ const status={},stages={};for(const w of works){for(const m of w.models)status[m]=w.modelStatus?.[m]??"missing";stages[w.models.join("-")]=w.stages;}
+ const v4=works.find(w=>w.models.includes("v4"));
+ return {rows,status,weightsFrom:v4?.v5WeightsFrom??null,contextSourceCoverage:base.contextSourceCoverage,joinStates:base.joinStates,rowStates:base.rowStates,stages};
+}
+
+async function run(a,{now=Date.now,at:fixedAt=null,models=null,combine=null,root=ROOT,maxPending=Number(process.env.EARLY_LINE_MAX_PENDING)||MAX_PENDING,progress=()=>{}}={}){
+ if(fixedAt!==null&&!Number.isFinite(dt(fixedAt)))throw Error("early_line_at_invalid");
+ const t0=fixedAt!==null?dt(fixedAt):now(),{date}=dayClock(t0),at=iso(t0);
  const base={kind:"early_line_score_v1",at,date,paidRequests:0,rawRowsPublished:0,slice:"early-line (separate; not a qualification input)"};
  if(W.protectedWindow(t0))return {...base,status:"protected_window_skip"};
  const all=await pending(a,t0);if(!all.length)return {...base,status:"no_pending_new_offers"};
  const {now:todo,deferred}=batch(all,maxPending);progress({stage:"pending",pending:all.length,batch:todo.length,deferred});
+ if(combine){
+  const groups=groupList(combine),works=[];
+  for(const g of groups){const b=await a.read(workKey(date,at,g),{missingOk:true});if(!b)throw Error("early_line_worker_missing");works.push(JSON.parse(b));}
+  const m=mergeWorkers(works,groups,todo.map(handledKey));
+  return write(a,{base,all,todo,deferred,date,at,now,joinStates:m.joinStates,rowStates:m.rowStates,joined:works[0].joined,eligible:works[0].eligible,
+   scored:{rows:m.rows,status:m.status,weightsFrom:m.weightsFrom,contextSourceCoverage:m.contextSourceCoverage},stages:m.stages,parallel:groups.map(g=>g.join("-"))});
+ }
  // Counts-only stage lines on stderr, so a run that hits its time limit still shows where it stopped.
  const stages={},mark=k=>{stages[k]=Math.round((Date.now()-(mark.last??t0))/1000);mark.last=Date.now();progress({stage:k,seconds:stages[k]});};
  const M=require("./morning-paper-research.cjs");
@@ -141,21 +177,32 @@ async function run(a,{now=Date.now,root=ROOT,maxPending=Number(process.env.EARLY
  const {offers,states:joinStates}=toOffers(todo,{fromPartner:M.fromPartner,underdogOffers,exactOffers:M.exactOffers,identities:()=>identity.events,at});
  const hist=M.history(root,at,{context:true});mark("history");
  const {rows,states}=earlyRows(offers,hist,at);
- const scored=rows.length?await score(a,rows,t0,{root,mark}):{rows:[],status:{},weightsFrom:null,contextSourceCoverage:null};
+ const mine=models?modelList(models):MODELS;
+ const scored=rows.length?await score(a,rows,t0,{root,mark,models:mine}):{rows:[],status:{},weightsFrom:null,contextSourceCoverage:null};
+ if(models){
+  const work=Buffer.from(JSON.stringify({kind:"early_line_score_work_v1",at,date,models:mine,todo:todo.map(handledKey),joinStates,rowStates:states,joined:offers.length,eligible:rows.length,
+   modelStatus:scored.status,v5WeightsFrom:scored.weightsFrom,contextSourceCoverage:scored.contextSourceCoverage,rows:scored.rows,stages})+"\n");
+  await immutable(a,workKey(date,at,mine),work);
+  return {...base,status:"early_line_worker_written",models:mine,pending:all.length,batch:todo.length,deferred,joined:offers.length,eligible:rows.length,scored:scored.rows.length,modelStatus:scored.status,stages};
+ }
+ return write(a,{base,all,todo,deferred,date,at,now,joinStates,rowStates:states,joined:offers.length,eligible:rows.length,scored,stages,parallel:null});
+}
+
+async function write(a,{base,all,todo,deferred,date,at,now,joinStates,rowStates:states,joined,eligible,scored,stages,parallel}){
  const doc=Buffer.from(JSON.stringify({kind:"restricted_early_line_forecasts_v1",date,startedAt:at,completedAt:iso(now()),revisions:REVISIONS,
   rule:"Separate early-line slice: frozen V1-V4 and development V5 on offers first seen by the early-line watcher, at the first-seen line. Not a qualification input.",
-  pending:all.length,batch:todo.length,deferred,joinStates,rowStates:states,modelStatus:scored.status,v5WeightsFrom:scored.weightsFrom,contextSourceCoverage:scored.contextSourceCoverage,rows:scored.rows,stages})+"\n");
+  pending:all.length,batch:todo.length,deferred,joinStates,rowStates:states,modelStatus:scored.status,v5WeightsFrom:scored.weightsFrom,contextSourceCoverage:scored.contextSourceCoverage,rows:scored.rows,stages,...(parallel?{parallel}:{})})+"\n");
  const key=PREFIX+"/"+date+"/scores/"+sha(doc).slice(0,16)+".json";const digest=await immutable(a,key,doc);
  // Every pending event is marked handled (scored or not eligible) so it is never re-forecast at a later clock.
  const idx=Buffer.from(JSON.stringify({key,digest,readbackAt:iso(now()),handled:todo.map(handledKey)})+"\n");
  let i=0;for(;i<2000;i++)if(await a.putIfAbsent(indexKey(date,i),idx))break;
  const byScope={};for(const r of scored.rows){const k=r.platform+"|"+r.sport+"|"+r.tier;byScope[k]=(byScope[k]??0)+1;}
- return {...base,status:"early_forecasts_frozen",pending:all.length,batch:todo.length,deferred,joined:offers.length,eligible:rows.length,scored:scored.rows.length,
+ return {...base,status:"early_forecasts_frozen",pending:all.length,batch:todo.length,deferred,joined,eligible,scored:scored.rows.length,
   newFamilies:scored.rows.filter(r=>r.newFamily).length,byScope,joinStates,rowStates:states,modelStatus:scored.status,stages};
 }
-module.exports={run,pending,batch,MAX_PENDING,toOffers,earlyRows,score,REVISIONS};
+module.exports={run,pending,batch,MAX_PENDING,toOffers,earlyRows,score,REVISIONS,MODELS,workKey,modelList,groupList,mergeWorkers};
 if(require.main===module){
  if(process.env.GITHUB_REF!=="refs/heads/main"||!["schedule","workflow_dispatch","workflow_run"].includes(process.env.GITHUB_EVENT_NAME)){
   console.log(JSON.stringify({status:"unauthorized_trigger",paidRequests:0}));
- }else run(archiveFrom(process.env),{progress:x=>console.error(JSON.stringify(x))}).then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error(JSON.stringify({status:"early_line_score_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null}));process.exitCode=1;});
+ }else run(archiveFrom(process.env),{at:process.env.EARLY_LINE_AT||null,models:process.env.EARLY_LINE_MODELS||null,combine:process.env.EARLY_LINE_COMBINE||null,progress:x=>console.error(JSON.stringify(x))}).then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error(JSON.stringify({status:"early_line_score_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null}));process.exitCode=1;});
 }

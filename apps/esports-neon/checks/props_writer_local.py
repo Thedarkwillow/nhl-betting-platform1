@@ -6,7 +6,7 @@ import copy, json, sys
 from pathlib import Path
 import psycopg
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ingest_props_batch import load_batch, write_batch, counts
+from ingest_props_batch import load_batch, write_batch, counts, GRADE_COLS, GRADE_EVIDENCE_COLS
 
 db, batch_path = sys.argv[1], sys.argv[2]
 root = Path(__file__).resolve().parents[1]
@@ -18,14 +18,36 @@ with psycopg.connect(dbname=db, autocommit=True) as admin:
 d = load_batch(batch_path)
 bad = copy.deepcopy(d)
 bad["documents"][0]["predictions"][0]["p_higher"] = 0.42
+# A later archive contains exactly the same grade, but a different receipt.
+replay = copy.deepcopy(d)
+grade = replay["documents"][0]["grades"][0]
+prior = {k: grade[k] for k in GRADE_EVIDENCE_COLS}
+grade["alternate_evidence"] = [prior]
+grade["settlement_r2_key"] = "morning/paper-cal-v1/assessments/2026-12-12-recovery.json"
+grade["settlement_sha256"] = "a" * 64
+grade["graded_at"] = "2026-12-12T12:00:00Z"
+unverified = copy.deepcopy(replay)
+unverified["documents"][0]["grades"][0]["alternate_evidence"][0]["settlement_sha256"] = "b" * 64
+changed = copy.deepcopy(replay)
+changed["documents"][0]["grades"][0]["actual"] += 1 if grade["outcome"] == "higher" else -1
+missing = copy.deepcopy(replay)
+del missing["documents"][0]["grades"][0]["alternate_evidence"]
 with psycopg.connect(dbname=db, user="props_writer_local", autocommit=True) as conn:
     first = write_batch(conn, d)
     with conn.cursor() as cur:
         after_first = counts(cur)
+        cur.execute("SELECT offer_pk," + ",".join(GRADE_COLS) + " FROM props.grades ORDER BY offer_pk")
+        grades_before = cur.fetchall()
     second = write_batch(conn, d)
     third = write_batch(conn, bad)
+    fourth = write_batch(conn, replay)
+    fifth = write_batch(conn, unverified)
+    sixth = write_batch(conn, changed)
+    seventh = write_batch(conn, missing)
     with conn.cursor() as cur:
         after_all = counts(cur)
+        cur.execute("SELECT offer_pk," + ",".join(GRADE_COLS) + " FROM props.grades ORDER BY offer_pk")
+        grades_after = cur.fetchall()
         cur.execute("SELECT p_higher FROM props.predictions ORDER BY id LIMIT 1")
         kept = float(cur.fetchone()[0])
     refused = 0
@@ -38,7 +60,11 @@ with psycopg.connect(dbname=db, user="props_writer_local", autocommit=True) as c
 c = d["counts"]
 ok = (first["inserted"]["predictions"] == c["predictions"] and first["inserted"]["grades"] == c["grades"] and first["inserted"]["offers"] == c["offers"]
       and not first["quarantined"] and all(v == 0 for v in second["inserted"].values()) and not second["quarantined"]
-      and third["quarantined"] == {"prediction_mismatch": 1} and after_all == after_first
+      and third["quarantined"] == {"prediction_mismatch": 1} and after_all == after_first and grades_before == grades_after
+      and not fourth["quarantined"] and fourth["verified_prior_grade_receipts"] == 1 and all(v == 0 for v in fourth["inserted"].values())
+      and fifth["quarantined"] == {"grade_mismatch": 1} and fifth["grade_mismatch_details"]["unverified_receipt"] == 1
+      and sixth["quarantined"] == {"grade_mismatch": 1} and sixth["grade_mismatch_details"]["changed_value"] == 1
+      and seventh["quarantined"] == {"grade_mismatch": 1} and seventh["grade_mismatch_details"]["unverified_receipt"] == 1
       and kept == d["documents"][0]["predictions"][0]["p_higher"] and refused == 3)
-print(json.dumps({"status": "props_writer_local_ok" if ok else "props_writer_local_failed", "first": first, "second": second, "conflict": third, "refused": refused}))
+print(json.dumps({"status": "props_writer_local_ok" if ok else "props_writer_local_failed", "first": first, "second": second, "conflict": third, "verified_replay": fourth, "wrong_digest": fifth, "changed_value": sixth, "missing_receipt": seventh, "refused": refused}))
 sys.exit(0 if ok else 1)

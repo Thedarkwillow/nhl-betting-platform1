@@ -1,0 +1,21 @@
+name: Read-only PrizePicks partner payout field census
+on:
+  push:
+    branches: [claude/project-thread-r9prl4]
+    paths: ['scripts/partner-payout-field-census.cjs','.github/workflows/partner-payout-field-census.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Key-only field census (NHL, NFL; one request each, no retries)
+        run: node scripts/partner-payout-field-census.cjs

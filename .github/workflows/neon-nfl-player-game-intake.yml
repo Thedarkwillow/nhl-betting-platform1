@@ -1,0 +1,83 @@
+name: NFL player-game Neon intake
+on:
+  pull_request:
+    paths: ['scripts/neon-nfl-player-game-intake.cjs','test/neon-nfl-player-game-intake.test.cjs','apps/esports-neon/ingest_nfl_player_games.py','apps/esports-neon/ingest_nba_boxscores.py','apps/esports-neon/checks/nfl_player_game_schema.py','apps/esports-neon/sql/007_sports_nfl_player_games.sql','apps/esports-neon/sql/006_sports_nba_boxscores.sql','.github/workflows/neon-nfl-player-game-intake.yml','apps/esports-neon/sql/001_esports.sql','apps/esports-neon/sql/002_player_props.sql','apps/esports-neon/sql/003_restricted_esports_archive.sql','apps/esports-neon/sql/004_public_sport_summary.sql','apps/esports-neon/sql/005_esports_valorant_stats.sql']
+  workflow_dispatch:
+    inputs:
+      season: {description: 'NFL season (2022-2026)', required: true, default: '2025', type: string}
+      offset: {description: 'Offset into settled games sorted by game ID', required: true, default: '0', type: string}
+      limit: {description: 'Bounded batch (1–100)', required: true, default: '100', type: string}
+      apply: {description: 'Apply to explicitly configured staging only', required: true, default: false, type: boolean}
+permissions:
+  contents: read
+concurrency:
+  group: neon-nfl-player-game-intake
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ci_esports
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres -d ci_esports" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            test
+            apps/esports-neon
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/neon-nfl-player-game-intake.test.cjs
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install 'psycopg[binary]==3.2.13'
+      - run: python apps/esports-neon/checks/nfl_player_game_schema.py
+  intake:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            apps/esports-neon
+            research/pickfinder-public-nfl-v1/season
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Read bounded existing archive (counts only)
+        env:
+          SEASON: ${{ inputs.season }}
+          OFFSET: ${{ inputs.offset }}
+          BATCH_LIMIT: ${{ inputs.limit }}
+        run: |
+          set -eu
+          node --max-old-space-size=4096 scripts/neon-nfl-player-game-intake.cjs "$SEASON" "$OFFSET" "$BATCH_LIMIT" "$RUNNER_TEMP/nfl-player-game-batch.json"
+      - uses: actions/setup-python@v5
+        if: inputs.apply && vars.ESPORTS_NEON_STAGING_WRITE_ENABLED == '1'
+        with: {python-version: '3.12'}
+      - name: Insert batch to pinned staging target
+        if: inputs.apply && vars.ESPORTS_NEON_STAGING_WRITE_ENABLED == '1'
+        env:
+          ESPORTS_NEON_STAGING_WRITE_ENABLED: ${{ vars.ESPORTS_NEON_STAGING_WRITE_ENABLED }}
+          ESPORTS_NEON_STAGING_HOST: ${{ vars.ESPORTS_NEON_STAGING_HOST }}
+          ESPORTS_NEON_STAGING_WRITER_DATABASE_URL: ${{ secrets.ESPORTS_NEON_STAGING_WRITER_DATABASE_URL }}
+        run: |
+          pip install 'psycopg[binary]==3.2.13'
+          python apps/esports-neon/ingest_nfl_player_games.py "$RUNNER_TEMP/nfl-player-game-batch.json"
+      - name: Fail closed if apply was requested but disabled
+        if: inputs.apply && vars.ESPORTS_NEON_STAGING_WRITE_ENABLED != '1'
+        run: exit 1
+      - name: Remove temporary file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/nfl-player-game-batch.json"

@@ -182,3 +182,36 @@ and read back counts.
 (no new credentials). Read-only checks: 3 tables, 6 insert-only triggers; ingest login has INSERT and no UPDATE/DELETE;
 `pn_website_read` and `pn_props_read` have no USAGE on `sports_stats`; 0 rows so far. Database size 128 MB.
 Data load waits for the intake dispatch after 11:00 PT (dry run first).
+
+## Run 5 — 10:45Z (02:45 PT, outside protected windows)
+
+### Findings since 09:45Z
+- No failed runs; cancellations are only superseded `Early-line forecasts` runs (known pattern). No new handoffs addressed to this lane.
+- No other session active in this lane (last lane activity was this lane's own #1210 at 10:05Z, which ended with an empty
+  running-jobs checkpoint). The NBA box-score load still waits for the 11:00 PT dispatch rule.
+
+### NFL archive inventory (player game statistics)
+`research/pickfinder-public-nfl-v1/season/<sha256>.json` (written by `public-nfl-native-history.py`, claude-models; nflverse-data via
+nflreadpy, CC BY 4.0, regular season) holds 76 content-addressed season snapshots: one each for 2022–2025 and 72 for 2026.
+Each has schedule rows and per-player game statistics keyed by GSIS ID: completions, attempts, passing yards/TDs/INTs, carries,
+rushing yards/TDs, receptions, targets, receiving yards/TDs, FG and PAT made/attempted. No snap counts. Eligible.
+Across all 2026 snapshots, no game observed at least 72 hours after kickoff differs from the latest snapshot.
+
+### NEON-PLAYER-STATS — NFL migration 007
+`apps/esports-neon/sql/007_sports_nfl_player_games.sql` adds `sports_stats.nfl_games`, `nfl_team_games` and `nfl_player_games`
+(exact nflverse game IDs and GSIS IDs, no names, team and opponent tied to the game by foreign keys, completions ≤ attempts,
+observed at least 72 hours after kickoff, archive key bound to the snapshot digest, rights label `cc_by_4_0_nflverse_attributed`),
+insert-only triggers, and SELECT/INSERT for the existing `pn_sports_stats_writer`. `scripts/neon-nfl-player-game-intake.cjs` reads
+the latest snapshot for one season from the checkout (no provider calls), verifies its digest and attribution, and emits at most
+100 settled games from an offset; `apps/esports-neon/ingest_nfl_player_games.py` writes one batch in one transaction and reads each
+game back (digest, team and player counts, total yardage). A later stat correction for a loaded game aborts the batch.
+
+Evidence:
+- `node --test test/neon-nfl-player-game-intake.test.cjs`: 4/4.
+- `apps/esports-neon/checks/nfl_player_game_schema.py` and `nba_boxscore_schema.py` on a local disposable PostgreSQL 16: pass.
+- Full local load of the real archive (latest snapshot per season): 1,281 games, 2,562 team rows, 85,826 player rows,
+  0 rejected, replay all identical; `nfl_player_games` about 27 MB.
+- Staging dry run on `br-royal-band-beb3c6j5`: 3 tables, 6 triggers, writer INSERT, website no USAGE, then rolled back by the
+  raised exception; afterward no `nfl_*` tables. Database size 129 MB.
+
+Next: merge, apply 007 to staging, then after 11:00 PT dispatch `neon-nfl-player-game-intake.yml` per season (apply=false first).

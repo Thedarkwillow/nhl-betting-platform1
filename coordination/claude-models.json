@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-14T03:05:00Z",
+  "updatedAt": "2026-12-15T01:10:00.000Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -164,7 +164,7 @@
     },
     {
       "task": "RP-PAPER-DAILY-GRADE-65 / SAME-EVENING-GRADING",
-      "status": "active",
+      "status": "completed",
       "owner": "claude-models (Prop Nexus project thread 'Grade props sooner after games end', at owner request 2026-12-13)",
       "paths": [
         "scripts/independent-traditional-history-recovery.cjs",
@@ -173,7 +173,13 @@
         "test/dfs-history-model-validation.test.cjs"
       ],
       "note": "Owner wants props graded soon after games end. Cause: the NBA/NHL finals recovery only fetched the previous Pacific day, so every intraday grade found no finals (Dec 12 23:35 PT pass: 15,415 rows, 0 resolved, all noFinalForEvent). Fix: passes at 12 PT and later also archive today's verified finals (NHL only gameState OFF; NBA ESPN STATUS_FINAL plus nba.com final box), and grade-intraday also covers yesterday's freezes so the 02 PT finals pass grades late games at once. Existing workflow_run and finals-ingestion-watchdog chains already trigger grade-intraday after each finals pass; no new crons. Test edit in the HISTORY-VALIDATION-SCORING-RUNTIME test file is additive only. Acceptance: tonight's 16/20/23 PT intraday assessments resolve NBA/NHL rows.",
-      "since": "2026-12-13T21:37:48.000Z"
+      "since": "2026-12-13T21:37:48.000Z",
+      "prs": [
+        1150,
+        1161
+      ],
+      "evidence": "Dec 13 PT: recovery run 49211555342 (20:20) archived 5 same-day NBA + 3 NHL finals, run 49234320025 (23:20) the last NBA game. Intraday grades resolved 17,501 (16:31), 21,353 (20:23), 23,032 (20:41; NHL Dec 13 no-final 0, NBA 158), 24,440 of 26,993 (23:06). Before: 0 resolved on every evening pass.",
+      "completedAt": "2026-12-15T01:10:00.000Z"
     },
     {
       "task": "GOBLIN-DEMON-LOWER-SIDE",

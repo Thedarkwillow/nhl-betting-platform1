@@ -38,6 +38,15 @@ function census(records){
   const data=Array.isArray(doc?.data)?doc.data:[],inc=Array.isArray(doc?.included)?doc.included:[];
   const byType={};for(const x of inc)(byType[x?.type]??=[]).push(x);
   const relKeys={};for(const r of data)for(const k of Object.keys(r?.relationships??{}))relKeys[k]=(relKeys[k]??0)+1;
+  const pm={};
+  for(const r of data){const a=r?.attributes??{};if(typeof a.probability_of_more!=="number")continue;
+   const k=String(a.odds_type)+"|"+String(a.allowed_wager_types??"missing");(pm[k]??=[]).push(a.probability_of_more);}
+  const q=(xs,f)=>xs[Math.min(xs.length-1,Math.floor(f*(xs.length-1)))];
+  const probabilityOfMore=Object.fromEntries(Object.entries(pm).map(([k,xs])=>{xs.sort((a,b)=>a-b);
+   const hist={};for(const x of xs){const b=(Math.floor(x*20)/20).toFixed(2);hist[b]=(hist[b]??0)+1;}
+   return [k,{n:xs.length,distinct:new Set(xs).size,min:xs[0],p10:q(xs,.1),p25:q(xs,.25),median:q(xs,.5),p75:q(xs,.75),p90:q(xs,.9),max:xs[xs.length-1],
+    decimals:Math.max(...xs.map(x=>(String(x).split(".")[1]??"").length)),hist}];}));
+  console.log(JSON.stringify({sport,probabilityOfMore}));
   console.log(JSON.stringify({sport,status:"ok",topLevelKeys:Object.keys(doc??{}),metaKeys:Object.keys(doc?.meta??{}),projections:data.length,relationshipKeys:relKeys,
    projectionAttributes:census(data),
    included:Object.fromEntries(Object.entries(byType).map(([t,xs])=>[t,{count:xs.length,attributeKeys:Object.fromEntries(Object.entries(census(xs)).map(([k,e])=>[k,{present:e.present,types:e.types,signalName:e.signalName,...(e.signalName&&e.values?{values:e.values}:{})}]))}]))},null,1));

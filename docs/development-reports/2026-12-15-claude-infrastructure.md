@@ -215,3 +215,9 @@ Evidence:
   raised exception; afterward no `nfl_*` tables. Database size 129 MB.
 
 Next: merge, apply 007 to staging, then after 11:00 PT dispatch `neon-nfl-player-game-intake.yml` per season (apply=false first).
+
+### Staging apply (after #1212 merged)
+007 applied to `br-royal-band-beb3c6j5` in one atomic statement. Read-only checks: `nfl_games`, `nfl_team_games`,
+`nfl_player_games`; 6 insert-only triggers; `pn_esports_archive_ingest` has INSERT and no UPDATE/DELETE; `pn_website_read` and
+`pn_props_read` have no USAGE on `sports_stats`; 0 rows. Database size 129 MB. Data loads (NBA and NFL) wait for the 11:00 PT
+dispatch rule, dry run first.

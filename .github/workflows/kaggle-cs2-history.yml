@@ -5,6 +5,11 @@ on:
   # Daily version check (one metadata request); a download happens only when the dataset publishes a new version.
   schedule:
     - cron: '25 2 * * *'
+  # The native cron is often delayed by hours (Dec 14: it started 17:43Z, inside the 09:43 PT protected window, and
+  # skipped). Also check after each Worker-dispatched partner esports capture (00/03/12/15/18/21 PT), which runs reliably.
+  workflow_run:
+    workflows: ['Partner esports original offer collection']
+    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +18,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   test:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

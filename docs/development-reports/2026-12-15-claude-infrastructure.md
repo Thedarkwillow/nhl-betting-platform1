@@ -356,7 +356,7 @@ manifests, 71 events (each priced in both slots). Database size 171 MB (164 MB b
 Next: load each new capture date after 11:00 PT; then the Odds API secondary rows family. Roadmap item NEON-SPORTSBOOK-LINES stays
 open until that family is designed and loaded.
 
-## 00:20Z run (16:20 PT) — NEON-SPORTSBOOK-LINES migration 009 (Odds API DFS-region quotes)
+## 23:50Z run (15:50 PT) — NEON-SPORTSBOOK-LINES migration 009 (Odds API DFS-region quotes)
 
 No new handoffs to this lane; no failed runs since 21:00Z apart from superseded `Early-line forecasts` cancellations. Today's
 pre-capture date (2026-12-15) was already loaded. Stats handoffs `ci-2026-12-15-nba-boxscore-collector-403` and

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-15T11:05:00Z",
+  "updatedAt": "2026-12-15T11:15:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -150,7 +150,7 @@
     },
     {
       "task": "NEON-PLAYER-STATS (nfl)",
-      "status": "active (migration 007 in review; staging apply and data load pending)",
+      "status": "active (schema on staging, data load pending)",
       "paths": [
         "apps/esports-neon/sql/007_sports_nfl_player_games.sql",
         "apps/esports-neon/ingest_nfl_player_games.py",
@@ -159,9 +159,11 @@
         "test/neon-nfl-player-game-intake.test.cjs",
         ".github/workflows/neon-nfl-player-game-intake.yml"
       ],
-      "prs": [],
+      "prs": [
+        1212
+      ],
       "dependsOn": "read-only use of the attributed in-repo archive research/pickfinder-public-nfl-v1/season (public-nfl-native-history.py, claude-models; collector not edited)",
-      "next": "Merge 007 PR, apply 007 to staging atomically (pn_sports_stats_writer already granted to pn_esports_archive_ingest), then after 11:00 PT dispatch neon-nfl-player-game-intake.yml per season (offsets 0/100/200, apply=false then apply=true) and read back counts. Expected from local full load: 1,281 games, 2,562 team rows, 85,826 player rows, about 27 MB."
+      "next": "PR #1212 merged 2026-12-15 (24d43b2c). 007 applied to staging br-royal-band-beb3c6j5 in one atomic statement. Readback: 3 nfl tables, 6 insert-only triggers, ingest INSERT and no UPDATE/DELETE, pn_website_read/pn_props_read no USAGE, 0 rows, DB 129 MB. Next: after 11:00 PT dispatch neon-nfl-player-game-intake.yml per season 2022-2026 at offsets 0/100/200 (apply=false, then apply=true) and read back; expected 1,281 games / 85,826 player rows."
     }
   ],
   "handoffs": [
@@ -256,19 +258,16 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-15T11:05:00Z",
-    "task": "NEON-PLAYER-STATS (nfl) migration 007; NBA load still pending",
-    "branch": "claude-infra/neon-007-nfl-player-games",
+    "at": "2026-12-15T11:15:00Z",
+    "task": "NEON-PLAYER-STATS data loads (NBA 006, NFL 007)",
+    "branch": null,
     "paths": [
       "apps/esports-neon/sql/007_sports_nfl_player_games.sql",
-      "apps/esports-neon/ingest_nfl_player_games.py",
-      "apps/esports-neon/checks/nfl_player_game_schema.py",
-      "scripts/neon-nfl-player-game-intake.cjs",
-      "test/neon-nfl-player-game-intake.test.cjs",
-      ".github/workflows/neon-nfl-player-game-intake.yml"
+      ".github/workflows/neon-nfl-player-game-intake.yml",
+      ".github/workflows/neon-nba-boxscore-intake.yml"
     ],
-    "lastVerified": "Local disposable PostgreSQL 16: nfl_player_game_schema.py and nba_boxscore_schema.py pass; full local load of the real archive (5 seasons, latest snapshot each, games >=72h after kickoff) 1,281 games / 85,826 player rows, replay identical, 0 rejected. Staging dry run on br-royal-band-beb3c6j5: 3 tables, 6 triggers, writer INSERT, website no USAGE, rolled back (no nfl tables remain). DB 129 MB.",
+    "lastVerified": "PR #1212 merged; 007 applied to staging and read back (3 tables, 6 triggers, least privilege, 0 rows). DB 129 MB.",
     "runningJobs": [],
-    "nextSafeStep": "After the PR merges: apply 007 to staging. After 11:00 PT: NBA intake (neon-nba-boxscore-intake.yml season 2026 start 1 apply=false) and NFL intake (season 2022 offset 0 apply=false), then apply per batch and read back."
+    "nextSafeStep": "After 11:00 PT: dispatch neon-nba-boxscore-intake.yml (season 2026, start 1, apply=false) and neon-nfl-player-game-intake.yml (season 2022, offset 0, apply=false); check rejected={} then apply per batch and read back sports_stats counts."
   }
 }

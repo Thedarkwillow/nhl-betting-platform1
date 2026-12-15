@@ -1,8 +1,5 @@
 name: Read-only PrizePicks partner payout field census
 on:
-  push:
-    branches: [claude/project-thread-r9prl4]
-    paths: ['scripts/partner-payout-field-census.cjs','.github/workflows/partner-payout-field-census.yml']
   workflow_dispatch:
 permissions:
   contents: read

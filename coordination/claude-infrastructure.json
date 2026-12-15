@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-15T12:58:00Z",
+  "updatedAt": "2026-12-15T19:32:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -118,7 +118,7 @@
         1153,
         1179
       ],
-      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met \u2014 two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE \u2014 esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
+      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met — two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE — esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
     },
     {
       "task": "NEON-PLAYER-STATS (esports/valorant)",
@@ -135,7 +135,7 @@
     },
     {
       "task": "NEON-PLAYER-STATS (nba)",
-      "status": "active (schema on staging, data load pending)",
+      "status": "blocked (archive empty for probed ranges)",
       "paths": [
         "apps/esports-neon/sql/006_sports_nba_boxscores.sql",
         "apps/esports-neon/ingest_nba_boxscores.py",
@@ -148,11 +148,11 @@
         1209
       ],
       "dependsOn": "read-only use of claude-models archive morning/nba-official-boxscore/v1 (collector not edited)",
-      "next": "PR #1209 merged 2026-12-15T09:58Z (0789a5a3). 006 applied to staging br-royal-band-beb3c6j5 in one atomic statement with GRANT pn_sports_stats_writer TO pn_esports_archive_ingest (no new credentials). Readback: 3 tables, 6 insert-only triggers, ingest member+INSERT, no UPDATE/DELETE, pn_website_read and pn_props_read no USAGE, 0 rows. DB 128 MB. Next: after 11:00 PT dispatch neon-nba-boxscore-intake.yml season=2026 apply=false over game numbers 1-1230 in ranges of 100, then apply=true and read back counts."
+      "next": "Dry runs 49621765926 (season 2026, games 1-100) and 49623974511 (301-400): scanned 100, missing 100, rejected {}. The claude-models collector nba-official-boxscores.yml stops with stoppedBy=schedule_http_403 and stores 0 games (runs 49517109726, 49256822704, 49158884052). Handoff ci-2026-12-15-nba-boxscore-collector-403 to claude-models. Schema 006 stays on staging with 0 rows; resume when archived games exist."
     },
     {
       "task": "NEON-PLAYER-STATS (nfl)",
-      "status": "active (schema on staging, data load pending)",
+      "status": "completed (nfl staging, seasons 2022-2026 settled games)",
       "paths": [
         "apps/esports-neon/sql/007_sports_nfl_player_games.sql",
         "apps/esports-neon/ingest_nfl_player_games.py",
@@ -165,7 +165,7 @@
         1212
       ],
       "dependsOn": "read-only use of the attributed in-repo archive research/pickfinder-public-nfl-v1/season (public-nfl-native-history.py, claude-models; collector not edited)",
-      "next": "PR #1212 merged 2026-12-15 (24d43b2c). 007 applied to staging br-royal-band-beb3c6j5 in one atomic statement. Readback: 3 nfl tables, 6 insert-only triggers, ingest INSERT and no UPDATE/DELETE, pn_website_read/pn_props_read no USAGE, 0 rows, DB 129 MB. Next: after 11:00 PT dispatch neon-nfl-player-game-intake.yml per season 2022-2026 at offsets 0/100/200 (apply=false, then apply=true) and read back; expected 1,281 games / 85,826 player rows."
+      "next": "Loaded 2026-12-15 19:12-19:29Z by 14 bounded apply dispatches of neon-nfl-player-game-intake.yml (dry run 49621771338 first, rejected {}). Neon readback (read-only SQL): nfl_games 1,281 (2022 271, 2023 272, 2024 272, 2025 272, 2026 194 settled), nfl_team_games 2,562, nfl_player_games 85,826 (17,963 / 17,788 / 18,112 / 18,522 / 13,441), one archive digest per season; equals the local full-archive load. 0 paid requests. DB 158 MiB. Next: 2026 games settling later load from offset 194 of the latest snapshot (later corrections of loaded games abort, by design)."
     }
   ],
   "handoffs": [
@@ -204,6 +204,20 @@
       "task": "context holds",
       "request": "nfl-sunday-context-refresh.yml GitHub cron backups (16:30/16:40Z Sun) fired ~14h late (runs 49228608701, 49229213799 at 06:38/06:42Z Mon) and failed with exit 3 outside_sunday_slot. Guard is correct; consider exiting 0 with a skip status for late cron fires so they do not register as workflow failures. Claimed files untouched.",
       "status": "open"
+    },
+    {
+      "id": "ci-2026-12-15-nba-boxscore-collector-403",
+      "to": "claude-models",
+      "task": "NEON-PLAYER-STATS (nba)",
+      "request": "nba-official-boxscores.yml runs 49517109726 (Dec 15), 49256822704 (Dec 14) and 49158884052 (Dec 13) each ended stoppedBy=schedule_http_403 with 0 games stored, and Neon intake dry runs over 2026 game numbers 1-100 and 301-400 found 0 archived documents. Please check the official schedule fetch (403) or say which archive range exists; infrastructure will load it into sports_stats.nba_* once archived. Collector paths untouched.",
+      "status": "open"
+    },
+    {
+      "id": "ci-2026-12-15-nhl-stats-r2-archive",
+      "to": "claude-models",
+      "task": "NEON-PLAYER-STATS (nhl)",
+      "request": "NHL skater/goalie game logs are only committed by private-nhl-official-stats.yml to the private repository, which this lane cannot read. To load NHL player statistics into Neon, please also write them (or point to an existing copy) in the restricted R2 archive with a stable key and digest, as the NBA box-score archive does. No collector change made by infrastructure.",
+      "status": "open"
     }
   ],
   "acknowledged": [
@@ -228,7 +242,7 @@
     "cg-20261214-continuity-infrastructure",
     "ce-2026-12-15-new-prop-watch-dispatch"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -260,15 +274,15 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-15T12:58:00Z",
-    "task": "mobile verification: one retry after a GitHub Pages 5xx; then NEON-PLAYER-STATS data loads (NBA 006, NFL 007)",
-    "branch": "claude-infra/mobile-verify-pages-5xx-retry",
+    "at": "2026-12-15T19:32:00Z",
+    "task": "Daily briefing (PR #1217 merged) and NEON-PLAYER-STATS NFL load; NBA blocked",
+    "branch": "claude-infra/nfl-load-evidence-1215",
     "paths": [
-      "scripts/mobile-site-verification.cjs",
-      "test/mobile-site-verification.test.cjs"
+      "coordination/claude-infrastructure.json",
+      "docs/development-reports/2026-12-15-claude-infrastructure.md"
     ],
-    "lastVerified": "#1214 empty-board fix live: run 49538254034 passed pixel_5 and galaxy_s20 with publishedBoardRows 0 and empty state shown; android_small failed only because assets/player-profiles.js returned 503 from GitHub Pages. Unit 5/5. Neon staging 129 MB, nba/nfl player games 0.",
+    "lastVerified": "NFL player games on staging: 1,281 games / 2,562 team rows / 85,826 player rows, matches archive; props intake 0 quarantine; DB 158 MiB.",
     "runningJobs": [],
-    "nextSafeStep": "Confirm next deployed mobile verification passes (or records retriedAfterSiteServerError). After 11:00 PT: dispatch neon-nba-boxscore-intake.yml (season 2026, start 1, apply=false) and neon-nfl-player-game-intake.yml (season 2022, offset 0, apply=false); check rejected={} then apply per batch and read back sports_stats counts."
+    "nextSafeStep": "NEON-SPORTSBOOK-LINES: design migration 008 for restricted sportsbook player-prop quotes from sportsbook-precapture-prices archive (restricted_sportsbook_precapture_v1 docs + manifest with sha256: book, market, player name as given, line, over/under decimal prices, sourceUpdatedAt, observedAt, event id/teams/commence) and Odds API secondary rows; dry run on disposable postgres and staging rollback first. NBA waits for ci-2026-12-15-nba-boxscore-collector-403; NHL waits for ci-2026-12-15-nhl-stats-r2-archive."
   }
 }

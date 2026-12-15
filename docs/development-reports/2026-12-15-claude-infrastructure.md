@@ -259,3 +259,43 @@ must pass on its own, and the first attempt's problems and failed-request sample
 Evidence: `node --test test/mobile-site-verification.test.cjs` 5/5. Readback is the next deployed run.
 Other findings: no failed runs besides this one; cancellations are superseded `Early-line forecasts` and `Publish NHL Dashboard`
 runs. No new handoffs for this lane. Neon loads still wait for the 11:00 PT dispatch rule.
+
+## 18:45Z run (10:45 PT) — daily briefing, NFL player-game load, NBA archive blocked
+
+### Daily briefing
+`docs/development-reports/2026-12-15-operational-briefing.md` merged in #1217 (captures 6 AM/9 AM verified at 280 credits each,
+11,592 Odds API credits left, props intake 0 quarantine, Discord 133 sent / 0 failed, 0 qualified slices, no owner decisions).
+
+### Findings
+- No new failures since 12:45Z apart from known items: late GitHub backup crons for the three morning capture workflows fail
+  closed with 0 requests (Cloudflare dispatcher captured every slot); challenger V2/chronological heap failures await open PR #1178
+  (other session).
+- Mobile verification after #1216: 7 runs, all success.
+
+### NEON-PLAYER-STATS — NFL loaded on staging
+Dry run [49621771338](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49621771338) (2022 offset 0): 100 eligible,
+`rejected: {}`. Then 14 bounded apply dispatches of `neon-nfl-player-game-intake.yml` (≤100 games each, 19:12–19:29Z), every one
+`staging_ingested` with `identical_existing: 0`, `rejected: {}` and 0 paid requests.
+
+| Season | games | team rows | player rows |
+|---|---|---|---|
+| 2022 | 271 | 542 | 17,963 |
+| 2023 | 272 | 544 | 17,788 |
+| 2024 | 272 | 544 | 18,112 |
+| 2025 | 272 | 544 | 18,522 |
+| 2026 (settled ≥72 h) | 194 | 388 | 13,441 |
+| **Total** | **1,281** | **2,562** | **85,826** |
+
+Read-only SQL on `br-royal-band-beb3c6j5` returned these counts, one archive digest per season, and they equal the earlier local
+full-archive load. Database size 158 MiB (130 MiB before the load).
+
+### NEON-PLAYER-STATS — NBA blocked
+Dry runs [49621765926](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49621765926) (2026 games 1–100) and
+[49623974511](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49623974511) (301–400): 100 scanned, 100 missing.
+The collector `nba-official-boxscores.yml` (claude-models) ends every run with `stoppedBy: schedule_http_403` and 0 stored games.
+Handoff `ci-2026-12-15-nba-boxscore-collector-403`. NHL remains blocked; handoff `ci-2026-12-15-nhl-stats-r2-archive`.
+
+### Next
+NEON-SPORTSBOOK-LINES: migration 008 for restricted sportsbook player-prop quotes from the `sportsbook-precapture-prices` archive
+(`restricted_sportsbook_precapture_v1` documents plus digest manifest) and the Odds API secondary rows, kept separate from native
+offers. Test on disposable PostgreSQL, then do a staging dry run before any apply.

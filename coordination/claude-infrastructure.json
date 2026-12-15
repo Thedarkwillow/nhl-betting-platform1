@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-15T19:32:00Z",
+  "updatedAt": "2026-12-15T21:05:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -166,6 +166,21 @@
       ],
       "dependsOn": "read-only use of the attributed in-repo archive research/pickfinder-public-nfl-v1/season (public-nfl-native-history.py, claude-models; collector not edited)",
       "next": "Loaded 2026-12-15 19:12-19:29Z by 14 bounded apply dispatches of neon-nfl-player-game-intake.yml (dry run 49621771338 first, rejected {}). Neon readback (read-only SQL): nfl_games 1,281 (2022 271, 2023 272, 2024 272, 2025 272, 2026 194 settled), nfl_team_games 2,562, nfl_player_games 85,826 (17,963 / 17,788 / 18,112 / 18,522 / 13,441), one archive digest per season; equals the local full-archive load. 0 paid requests. DB 158 MiB. Next: 2026 games settling later load from offset 194 of the latest snapshot (later corrections of loaded games abort, by design)."
+    },
+    {
+      "task": "NEON-SPORTSBOOK-LINES (sportsbook pre-capture quotes)",
+      "status": "active",
+      "paths": [
+        "apps/esports-neon/sql/008_sportsbook_precapture_quotes.sql",
+        "apps/esports-neon/ingest_sportsbook_precapture.py",
+        "apps/esports-neon/checks/sportsbook_precapture_schema.py",
+        "scripts/neon-sportsbook-precapture-intake.cjs",
+        "test/neon-sportsbook-precapture-intake.test.cjs",
+        ".github/workflows/neon-sportsbook-precapture-intake.yml"
+      ],
+      "prs": [],
+      "dependsOn": "Reads (never edits) scripts/sportsbook-precapture-prices.cjs and its restricted archive morning/sportsbook-precapture-v1 (claude-models).",
+      "next": "Migration 008: schema sportsbook_quotes (precapture_events, player_prop_quotes), insert-only, role pn_sportsbook_quotes_writer; separate from native props. Local: node 3/3, disposable PostgreSQL guards ok, JS->Python round trip keeps exact decimal prices. After merge: apply 008 to br-royal-band-beb3c6j5 atomically with GRANT pn_sportsbook_quotes_writer TO pn_esports_archive_ingest, dry-run per capture date, then bounded applies with read-back counts. Odds API secondary rows (secondary_odds_api_row in props batch) are a follow-up family."
     }
   ],
   "handoffs": [
@@ -274,15 +289,21 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-15T19:32:00Z",
-    "task": "Daily briefing (PR #1217 merged) and NEON-PLAYER-STATS NFL load; NBA blocked",
-    "branch": "claude-infra/nfl-load-evidence-1215",
+    "at": "2026-12-15T21:05:00Z",
+    "task": "NEON-SPORTSBOOK-LINES migration 008 (sportsbook pre-capture quotes)",
+    "branch": "claude-infra/neon-sportsbook-precapture-008",
     "paths": [
+      "apps/esports-neon/sql/008_sportsbook_precapture_quotes.sql",
+      "apps/esports-neon/ingest_sportsbook_precapture.py",
+      "apps/esports-neon/checks/sportsbook_precapture_schema.py",
+      "scripts/neon-sportsbook-precapture-intake.cjs",
+      "test/neon-sportsbook-precapture-intake.test.cjs",
+      ".github/workflows/neon-sportsbook-precapture-intake.yml",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-15-claude-infrastructure.md"
     ],
-    "lastVerified": "NFL player games on staging: 1,281 games / 2,562 team rows / 85,826 player rows, matches archive; props intake 0 quarantine; DB 158 MiB.",
+    "lastVerified": "Local tests pass (node 3/3; disposable PostgreSQL schema guards ok). Staging untouched so far this run; DB 158 MiB at 19:32Z.",
     "runningJobs": [],
-    "nextSafeStep": "NEON-SPORTSBOOK-LINES: design migration 008 for restricted sportsbook player-prop quotes from sportsbook-precapture-prices archive (restricted_sportsbook_precapture_v1 docs + manifest with sha256: book, market, player name as given, line, over/under decimal prices, sourceUpdatedAt, observedAt, event id/teams/commence) and Odds API secondary rows; dry run on disposable postgres and staging rollback first. NBA waits for ci-2026-12-15-nba-boxscore-collector-403; NHL waits for ci-2026-12-15-nhl-stats-r2-archive."
+    "nextSafeStep": "Merge PR once CI passes, apply 008 to staging in one statement, dry-run neon-sportsbook-precapture-intake.yml for 2026-12-15 (apply=false), then apply per date with read-only SQL count readback. NBA waits for ci-2026-12-15-nba-boxscore-collector-403; NHL waits for ci-2026-12-15-nhl-stats-r2-archive."
   }
 }

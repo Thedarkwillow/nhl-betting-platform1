@@ -1,7 +1,7 @@
 "use strict";
 // Early esports prop watch (owner request 2026-12-14: forecast new props as soon as they drop). A lightweight poll of the
-// same free partner endpoint as collect-partner-esports.cjs (one request per league, 20 s apart; a 429 gets one retry after
-// Retry-After, 60-180 s, then the poll stops; 403 stops at once), never inside the 05:50-07:40 / 08:50-10:40 Pacific windows. For each league it compares the board with the
+// same free partner endpoint as collect-partner-esports.cjs (one request per league, 20 s apart; a 429 gets up to two retries
+// after Retry-After, 60-180 s, at most three per run, then the poll stops; 403 stops at once), never inside the 05:50-07:40 / 08:50-10:40 Pacific windows. For each league it compares the board with the
 // previous watch observation and only when something changed it:
 //  - writes a normal capture document (same key layout and shape, so the existing freeze steps accept it);
 //  - writes a movement document: projections first seen now (first-seen line and clock), line or tier changes since the
@@ -34,6 +34,9 @@ async function latest(a,title){const n=(await nextIndex(a,WATCH+title+"/index/")
  return {...ix,rows:cap?JSON.parse(cap.toString()).rows:null};}
 // Rotate the league order by half-hour slot so a rate limit late in the burst does not always drop the same titles.
 const rotate=(leagues,t)=>{const k=Math.floor(t.getTime()/1800000)%leagues.length;return [...leagues.slice(k),...leagues.slice(0,k)];};
+// Up to two retries per league and three per run (the 3-hourly collector needs 2 of 3 attempts on most runs;
+// Dec 15 06:29Z a single retry still got 429 right after the sports :27 poll). Bounded so a poll stays a few minutes.
+const MAX_LEAGUE_RETRIES=2,MAX_RUN_RETRIES=3;
 const retryAfterMs=res=>{const h=Number(res.headers?.get?.("retry-after"));return Math.max(60000,Math.min(180000,Number.isFinite(h)&&h>0?h*1000:60000));};
 async function watch(a,{client=fetch,now=()=>new Date(),pause=ms=>new Promise(r=>setTimeout(r,ms)),gapMs=20000,leagues=P.LEAGUES}={}){
  if(P.protectedWindow(now()))return {kind:"esports_new_prop_watch_v1",status:"skipped_protected_morning_window",requests:0,results:[]};
@@ -42,8 +45,10 @@ async function watch(a,{client=fetch,now=()=>new Date(),pause=ms=>new Promise(r=
  for(const [i,l] of order.entries()){
   if(stopped)break;if(i)await pause(gapMs);if(P.protectedWindow(now())){stopped="protected_window_reached";break;}
   requests++;let res;try{res=await get(l);}catch{results.push({title:l.title,status:"unavailable"});continue;}
-  if(res.status===429){await pause(retryAfterMs(res));if(P.protectedWindow(now())){stopped="protected_window_reached";break;}
-   requests++;retries++;try{res=await get(l);}catch{results.push({title:l.title,status:"unavailable"});continue;}}
+  let tries=0,gone=false;
+  while(res.status===429&&tries<MAX_LEAGUE_RETRIES&&retries<MAX_RUN_RETRIES){await pause(retryAfterMs(res));if(P.protectedWindow(now())){stopped="protected_window_reached";break;}
+   tries++;requests++;retries++;try{res=await get(l);}catch{results.push({title:l.title,status:"unavailable"});gone=true;break;}}
+  if(stopped)break;if(gone)continue;
   if([403,429].includes(res.status)){stopped="http_"+res.status;results.push({title:l.title,status:stopped});break;}
   if(!res.ok){results.push({title:l.title,status:"http_"+res.status});continue;}
   const body=Buffer.from(await res.arrayBuffer());let parsed;

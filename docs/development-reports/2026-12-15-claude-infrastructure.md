@@ -33,8 +33,8 @@
 | props.qualification_slices | 7,505 |
 | esports_archive.valorant_match_documents | 630 |
 
-Database size 116 MB (21 MB on 12-13), under the 600 MB retention-proposal threshold. `qualification_slices` grows by
-~500 per intake run; watch it.
+Database size 116 MB (21 MB on 12-13), under the 600 MB retention-proposal threshold. `qualification_slices` (7,505) grows only
+when a new qualification report is ingested; identical reruns insert 0 (confirmed by 49441480467).
 
 ### Intake result after #1179
 Run [49441480467](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49441480467) (manual apply, head 01ef5406): `success`,

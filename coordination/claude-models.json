@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-14T03:05:00Z",
+  "updatedAt": "2026-12-15T01:15:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -430,7 +430,7 @@
     {
       "id": "cm-resume-qualification",
       "task": "RP-GOBLIN-PROBABILITY-129",
-      "check": "paper-grade-performance refresh: NHL decided; byTier and hit-rate fields (#1107); Valorant clockExcluded about 66, matched 0 (#1108); secondaryOddsApi slices gain snapshot rows after the 07:45 PT Dec 12 snapshot; v5PregameRescores count. Gates unchanged; nothing can qualify before about Dec 20."
+      "check": "paper-grade-performance refresh: NHL decided; byTier and hit-rate fields (#1107); Valorant clockExcluded about 66, matched 0 (#1108); secondaryOddsApi slices gain snapshot rows after the 07:45 PT Dec 12 snapshot; v5PregameRescores count. Gates unchanged; nothing can qualify before about Dec 20. 2026-12-15 01:10 UTC: paper-grade-performance report hit its 20 min job timeout on 17 of 34 runs since Dec 14 00:00 UTC (successes took 13-20 min; slow steps are cross-platform and sportsbook discrepancy), so context holds, pending backlog and model qualification often did not refresh. Branch claude/project-thread-te16bf raises the report timeout to 45 min. Acceptance: next scheduled/workflow_run report succeeds and data/model-qualification.json + data/pending-backlog.json refresh."
     },
     {
       "id": "cm-resume-snapshot",
@@ -445,7 +445,7 @@
     {
       "id": "cm-resume-v5",
       "task": "RP-CHALLENGER-V5-124",
-      "check": "RP-V5-EVAL-CHAIN: root cause confirmed: model-challenger-evaluation (schedule/dispatch) -> v2 -> v3 -> v4 -> v5 is four workflow_run hops and GitHub follows at most three, so v5 only fired when an upstream run was a PR or dispatch. Fixed on branch claude/project-thread-e88jr4: v5 gets its own crons 03:30 and 20:00 UTC (outside protected windows in PST and PDT); v5 recomputes frozen v4 itself so it needs no v4 artifact. Acceptance: one schedule-event V5 run on main concludes success and publishes data/challenger-v5-evaluation.json (first expected 20:00 UTC Dec 13 or 03:30 UTC Dec 14). Manual run 49148845703 dispatched 18:45 UTC Dec 13. Fit rows before the rerun: underdog 16, sportsbook 0, injury 19, opponent 11 (need 100 each); owner decision: propose a freeze only after 100 fit rows and a held-out check. 2026-12-13 21:20 UTC: manual run 49148845703 succeeded (data/challenger-v5-evaluation.json generatedAt 18:47 UTC). Fit rows now underdog 37, sportsbook 116, injury 146, opponent 130; the three fitted layers all got weight 0, so V5 equals V4 on the 511-row holdout (hit 0.571, Brier 0.2475). Nothing to propose for freeze. #1143 merged 20:03 UTC, after the 20:00 cron, so the first scheduled V5 run is 03:30 UTC Dec 14."
+      "check": "RP-V5-EVAL-CHAIN: root cause confirmed: model-challenger-evaluation (schedule/dispatch) -> v2 -> v3 -> v4 -> v5 is four workflow_run hops and GitHub follows at most three, so v5 only fired when an upstream run was a PR or dispatch. Fixed on branch claude/project-thread-e88jr4: v5 gets its own crons 03:30 and 20:00 UTC (outside protected windows in PST and PDT); v5 recomputes frozen v4 itself so it needs no v4 artifact. Acceptance: one schedule-event V5 run on main concludes success and publishes data/challenger-v5-evaluation.json (first expected 20:00 UTC Dec 13 or 03:30 UTC Dec 14). Manual run 49148845703 dispatched 18:45 UTC Dec 13. Fit rows before the rerun: underdog 16, sportsbook 0, injury 19, opponent 11 (need 100 each); owner decision: propose a freeze only after 100 fit rows and a held-out check. 2026-12-13 21:20 UTC: manual run 49148845703 succeeded (data/challenger-v5-evaluation.json generatedAt 18:47 UTC). Fit rows now underdog 37, sportsbook 116, injury 146, opponent 130; the three fitted layers all got weight 0, so V5 equals V4 on the 511-row holdout (hit 0.571, Brier 0.2475). Nothing to propose for freeze. #1143 merged 20:03 UTC, after the 20:00 cron, so the first scheduled V5 run is 03:30 UTC Dec 14. 2026-12-15 01:10 UTC: acceptance met: schedule-event run 49378625904 (Dec 14 19:56 UTC) concluded success; data/challenger-v5-evaluation.json generatedAt 2026-12-14T21:41Z, v5VsV4 n=1240 over 2 slates, brierDiff 0 (V5 still equals V4). RP-V5-EVAL-CHAIN closed. V2/chronological report OOMs (runs 49408557382, 49268385657) are addressed by another session's PR #1178 (heap 12288, checks green); not this lane's PR, left for its author."
     },
     {
       "id": "cm-resume-v4-eval-runtime",

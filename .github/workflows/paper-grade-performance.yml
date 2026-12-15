@@ -32,7 +32,8 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Dec 14: successful reports took 13-20 min and 17 of 34 report jobs (Dec 14-15 UTC) hit the old 20 min limit before qualification refreshed.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:

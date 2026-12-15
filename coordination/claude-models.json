@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-15T06:18:11Z",
+  "updatedAt": "2026-12-15T09:25:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -448,17 +448,17 @@
     {
       "id": "cm-resume-early-line-batch",
       "task": "EARLY-LINE-WATCH score runtime",
-      "check": "2026-12-15 06:40 UTC: early-line-score run 49453115193 hit its 150-min limit (unbounded pending batch; previous run 49436254928 took 132 min for 8,865 events). Branch claude/project-thread-nmhayy caps one run at 3,000 pending events, soonest game first; rest stay pending. Acceptance: a post-merge score run on main finishes under 150 min with status early_forecasts_frozen, deferred>0 while a backlog exists, later deferred=0. Run 49473167525 (started 05:56 UTC, pre-fix) may also time out; that is expected."
+      "check": "2026-12-15 06:40 UTC: early-line-score run 49453115193 hit its 150-min limit (unbounded pending batch; previous run 49436254928 took 132 min for 8,865 events). Branch claude/project-thread-nmhayy caps one run at 3,000 pending events, soonest game first; rest stay pending. Acceptance: a post-merge score run on main finishes under 150 min with status early_forecasts_frozen, deferred>0 while a backlog exists, later deferred=0. Run 49473167525 (started 05:56 UTC, pre-fix) may also time out; that is expected. 2026-12-15 09:20 UTC: pre-fix run 49473167525 cancelled at its limit as expected. First post-#1202 score run 49495106677 (sha 1d0bd3a9) started its score job 08:26 UTC and was still in progress at 09:20 UTC; queued dispatches every 15 min are superseded by the concurrency group (cancelled while pending, expected). Next run: read 49495106677 result (status, deferred, duration)."
     },
     {
       "id": "cm-resume-eval-timeouts",
       "task": "RP-EVAL-RUNTIME-TIMEOUTS",
-      "check": "After #1186: confirm next challenger-v3-evaluation and paper-grade-performance report jobs succeed on main and record durations. If V3 nears 240, propose caching outside frozen src/challenger-v3-evaluation.cjs. V2/chronological heap repair is PR #1178 (do not duplicate). 2026-12-15 03:50 UTC: paper-grade-performance 49446557862 (dispatch, after #1186) succeeded in 25.5 min under the new 60-min limit. No V3 report run on main since #1186 yet (49426862369 started before #1186 and was cancelled at 90 min)."
+      "check": "After #1186: confirm next challenger-v3-evaluation and paper-grade-performance report jobs succeed on main and record durations. If V3 nears 240, propose caching outside frozen src/challenger-v3-evaluation.cjs. V2/chronological heap repair is PR #1178 (do not duplicate). 2026-12-15 03:50 UTC: paper-grade-performance 49446557862 (dispatch, after #1186) succeeded in 25.5 min under the new 60-min limit. No V3 report run on main since #1186 yet (49426862369 started before #1186 and was cancelled at 90 min). 2026-12-15 09:20 UTC: paper-grade-performance runs 49472500035, 49488201954, 49488421927, 49498837073 all succeeded (22 to 44 min, under 60). Still no workflow_run V3 report on main since #1186."
     },
     {
       "id": "cm-resume-dec12-grading",
       "task": "RP-PAPER-DAILY-GRADE-65 / RP-PENDING-BACKLOG-128",
-      "check": "Daily after the 03:50 PT grade: data/pending-backlog.json by reason. 2026-12-13 17:41 UTC: 404 unresolved_settlement (NHL 382, NBA 22) on completed events, not yet investigated; classify (participation void / zero-stat / start-clock mismatch) and document or resolve before RP-PENDING-BACKLOG-128 can close. Never dispatch mode=grade before finals exist. 2026-12-13 21:30 UTC: the classifier never checked the exact market key, so 'player_in_game_market_missing' also counted rows whose exact final exists. Branch claude/project-thread-7f6oim splits out player_in_game_final_available (settlement gap) and adds settlementMarkets / settlementStartDates. Local finals: NHL skater rows carry all six skater markets; goalies only saves/goalsAgainst, which history() does not emit (NHL saves is a forecast category with no final source). Next run: read data/pending-backlog.json settlementMarkets after the next paper-grade-performance report and classify."
+      "check": "Daily after the 03:50 PT grade: data/pending-backlog.json by reason. 2026-12-13 17:41 UTC: 404 unresolved_settlement (NHL 382, NBA 22) on completed events, not yet investigated; classify (participation void / zero-stat / start-clock mismatch) and document or resolve before RP-PENDING-BACKLOG-128 can close. Never dispatch mode=grade before finals exist. 2026-12-13 21:30 UTC: the classifier never checked the exact market key, so 'player_in_game_market_missing' also counted rows whose exact final exists. Branch claude/project-thread-7f6oim splits out player_in_game_final_available (settlement gap) and adds settlementMarkets / settlementStartDates. Local finals: NHL skater rows carry all six skater markets; goalies only saves/goalsAgainst, which history() does not emit (NHL saves is a forecast category with no final source). Next run: read data/pending-backlog.json settlementMarkets after the next paper-grade-performance report and classify. 2026-12-15 09:20 UTC (data/pending-backlog.json generatedAt 08:53 UTC): the NHL 382 / NBA 22 unresolved rows are gone. Now 343 unresolved_settlement, all player_absent_from_game_final with start date 2026-12-13 (NFL 331, incl. 48 kicking_points and 48 fg_made; NBA 12). Kicker markets grade normally on earlier slates (e.g. PrizePicks demon fg_made 409 rows over 4 slates), so this is not a missing kicker source. NFL rows depend on nflverse week-15 weekly roster/snap counts (resolver returns nfl_participation_not_published until then). Next run: recheck after nflverse publishes; investigate any NFL rows still absent after that, and the 12 NBA rows."
     },
     {
       "id": "cm-resume-qualification",

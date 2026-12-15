@@ -38,10 +38,35 @@ const workKey=(models,t0,shard=null)=>PREFIX+"/work/"+dayClock(t0).date+"/"+new 
 const shardOf=v=>{const m=/^(\d+)\/(\d+)$/.exec(String(v??""));if(!m)return null;const index=Number(m[1]),count=Number(m[2]);return count>1&&index<count?{index,count}:null;};
 function shardRows(rows,{index,count}){const first=new Map();rows.forEach((r,j)=>{const k=r.sport+"|"+r.market;if(!first.has(k))first.set(k,j);});
  const reps=new Set(first.values());return rows.filter((r,j)=>j%count===index||reps.has(j));}
-// Poll the archive for a remote worker's result until the deadline (default 150 min after the clock); null on timeout.
-async function pollWorker(a,models,t0,{deadline=t0+Number(process.env.SNAPSHOT_WORKER_WAIT_MIN||150)*60000,every=60000,sleep=ms=>new Promise(r=>setTimeout(r,ms)),clock=Date.now,shard=null}={}){
- for(;;){const b=await a.read(workKey(models,t0,shard),{missingOk:true}).catch(()=>null);if(b){try{return JSON.parse(b);}catch{return null;}}
-  if(clock()+every>deadline)return null;await sleep(every);}
+// Worker job state from this run's own GitHub Actions job list (read-only metadata), so the parent never scores a
+// shard itself while its worker job is still running (handoff cg-20261214-shard-deadline). Matrix job names look like
+// "worker (v2,v4, 1)". One shared lookup is cached for a minute (eight pollers, GITHUB_TOKEN rate limit).
+// Returns state(models,shard) -> "completed" | "active" | null (unknown); null when not configured.
+const jobName=(models,shard)=>"worker ("+models.join(",")+(shard&&shard.count>1?", "+shard.index:"")+")";
+function workerJobStates({repo=process.env.GITHUB_REPOSITORY,runId=process.env.GITHUB_RUN_ID,token=process.env.GITHUB_TOKEN,client=fetch,clock=Date.now,ttl=55000}={}){
+ if(!repo||!runId||!token)return null;
+ let cache=null,at=-Infinity,pending=null;
+ const load=async()=>{const jobs=[];for(let page=1;page<=3;page++){const r=await client("https://api.github.com/repos/"+repo+"/actions/runs/"+runId+"/jobs?per_page=100&page="+page,{headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","User-Agent":"snapshot-worker-gate/1.0"},signal:AbortSignal.timeout(20000)});
+  if(!r.ok)throw Error("jobs_http_"+r.status);const b=await r.json();jobs.push(...(b.jobs??[]));if(jobs.length>=(b.total_count??0)||!(b.jobs??[]).length)break;}
+  return new Map(jobs.map(j=>[j.name,j.status]));};
+ return async(models,shard)=>{
+  if(clock()-at>=ttl&&!pending)pending=load().then(m=>{cache=m;at=clock();},()=>{cache=null;at=clock();}).finally(()=>{pending=null;});
+  if(pending)await pending;
+  const st=cache?.get(jobName(models,shard));return st==="completed"?"completed":st?"active":null;};
+}
+// Poll the archive for a remote worker's result. Without job states (local or tests without them): null after the
+// deadline (default 150 min after the clock), as before. With job states (remote workflow) the soft deadline does not
+// apply: a completed worker job gets one final readback and then null (fallback allowed); while the job is active or
+// its state is unknown the parent keeps waiting, and at the hard deadline (default 240 min after the clock) it fails
+// closed (throws) instead of scoring a shard that a live worker may still write.
+async function pollWorker(a,models,t0,{deadline=t0+Number(process.env.SNAPSHOT_WORKER_WAIT_MIN||150)*60000,hardDeadline=t0+Number(process.env.SNAPSHOT_WORKER_HARD_MIN||240)*60000,every=60000,sleep=ms=>new Promise(r=>setTimeout(r,ms)),clock=Date.now,shard=null,jobState=null}={}){
+ const readOnce=async()=>{const b=await a.read(workKey(models,t0,shard),{missingOk:true}).catch(()=>null);if(!b)return undefined;try{return JSON.parse(b);}catch{return null;}};
+ for(;;){const r=await readOnce();if(r!==undefined)return r;
+  if(jobState){const st=await jobState(models,shard).catch(()=>null);
+   if(st==="completed"){const f=await readOnce();return f===undefined?null:f;}
+   if(clock()+every>hardDeadline)throw Error("snapshot_worker_still_active:"+jobName(models,shard)+":"+(st??"unknown"));}
+  else if(clock()+every>deadline)return null;
+  await sleep(every);}
 }
 // Worker process for parallel scoring: same script, fixed clock, writes only a temp result file (never the archive).
 function spawnWorker(models,t0){
@@ -74,7 +99,10 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  if(protectedWindow(t0))return {status:"protected_window_skip"};
  // remote: worker jobs on separate runners (own 16 GB each) put their results in the restricted archive; the parent
  // polls for them. local: child processes on this runner (opt-in only; one runner's memory is shared).
- const workers=worker||!parallel?[]:[["v1","v3"],["v2","v4"]].map(ms=>parallel!=="remote"?spawnWorker(ms,t0):shardCount>1?Promise.all(Array.from({length:shardCount},(_,i)=>pollWorker(a,ms,t0,{shard:{index:i,count:shardCount}}))):pollWorker(a,ms,t0));
+ const jobState=parallel==="remote"&&!worker?workerJobStates():null;
+ const workers=worker||!parallel?[]:[["v1","v3"],["v2","v4"]].map(ms=>parallel!=="remote"?spawnWorker(ms,t0):shardCount>1?Promise.all(Array.from({length:shardCount},(_,i)=>pollWorker(a,ms,t0,{shard:{index:i,count:shardCount},jobState}))):pollWorker(a,ms,t0,{jobState}));
+ // A fail-closed poller can reject before the parent awaits it (still thrown at the await); avoid an unhandled rejection.
+ workers.forEach(p=>p.catch?.(()=>{}));
  // Stage timings (seconds, counts only) so a slow run shows where the time goes.
  const stages={},mark=(k,s=Date.now())=>{stages[k]=Math.round((Date.now()-(mark.last??s))/1000);mark.last=Date.now();const rssMb=Math.round(process.resourceUsage().maxRSS/1024);stages.peakRssMb=Math.max(stages.peakRssMb??0,rssMb);console.error(JSON.stringify({stage:k,seconds:stages[k],peakRssMb:rssMb,...(process.env.SNAPSHOT_WORKER_MODELS?{worker:process.env.SNAPSHOT_WORKER_MODELS}:{})}));};mark.last=Date.now();
  if(require("./evaluate-challenger-v4.cjs").revision(root)!==REVISIONS.v4)throw Error("v4_revision_changed");
@@ -161,6 +189,6 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  return {status:"challenger_pregame_frozen",date,stages,secondaryOddsApi:secondaryStats,open:open.length,eligibleRows:rows.length,scoredRows:out.length,byTier,modelStatus:status,v5,contextSourceCoverage:loaded.counts,coverage,readbackAt};
 }
 async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),key:x.key,indexKey:PREFIX+"/"+date+"/index/"+i+".json",indexDigest:sha(b),digest:x.digest,readbackAt:x.readbackAt});}return out;}
-module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,acceptWorkers,shardOf,shardRows};
+module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,workerJobStates,jobName,acceptWorkers,shardOf,shardRows};
 if(require.main===module)run(archiveFrom(process.env)).then(o=>console.log(JSON.stringify(o))).catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"challenger_pregame_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});

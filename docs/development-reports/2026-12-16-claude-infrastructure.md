@@ -153,3 +153,24 @@ Read-only SQL counts equal the workflow totals; one archive digest per game. Dat
 ### Next
 - Watch the props Neon intake after 11:00 PT: it reads the same settlement keys and may fail the same way.
 - Unchanged: after 11:00 PT, one dispatch at a time for sportsbook capture date 2026-12-16, NHL 2026 and NBA web 2026 top-ups.
+
+## 15:45Z run (07:45 PT Dec 16, between protected windows)
+
+### Findings
+- No open claude-infrastructure PR, no lane branch activity in the last hour, no new handoffs to this lane.
+- 6 AM capture succeeded: direct PrizePicks partner receipts 49823612502, native Underdog roster 49823612640, Odds API DFS
+  recovery 49823613081 (all `success`).
+- Props Neon intake is healthy: 49807148452 (13:24Z) `props_written_staging`, `quarantined: {}`, 96,355 verified prior grade
+  receipts, 101 settlement documents read without error. Intake runs inside the window skip with `protected_capture_window`,
+  by design.
+- claude-models acknowledged `ci-2026-12-16-paper-cal-read-failures` and has a ranged-read repair on
+  `claude/project-thread-9jkizo` (`cm-settlement-read-guard`); the early-line and grade-summary runs since 12:57Z are
+  cancellations, not new failures.
+- Weekly NFL snap research jobs (`nfl-participation-research.yml` 49832852836, `nfl-bdl-snap-research.yml` 49834674863) failed
+  with a Node heap OOM at 4 GB. `evaluate-nfl-bdl-snaps.cjs` reads 45 days of settlement documents, which are the same documents
+  growing without bound in `cm-settlement-read-guard`; recorded as evidence for that claude-models task (paths not touched).
+- Neon staging (read-only SQL): 351 MB, props.grades 52,751 (latest graded_at 07:23Z), 46 qualification runs.
+
+### Next
+- Unchanged: after 11:00 PT, one dispatch at a time for sportsbook capture date 2026-12-16, NHL 2026 and NBA web 2026 top-ups;
+  daily operational briefing in the 10:40–13:40 PT run.

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-16T11:00:00Z",
+  "updatedAt": "2026-12-16T15:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -361,15 +361,15 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-16T11:00:00Z",
-    "task": "Workflow failure triage (paper-cal settlement readers) and handoff",
-    "branch": "claude-infra/grade-read-failure-handoff-1216",
+    "at": "2026-12-16T15:55:00Z",
+    "task": "Post-capture triage (07:45 PT run, before the 08:50 PT window)",
+    "branch": "claude-infra/checkpoint-1216-1550z",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-16-claude-infrastructure.md"
     ],
-    "lastVerified": "Actions logs: early-line-score r2_object_too_large after history stage (4 runs since 10:12Z); challenger/paper-grade readers failing since 09:32Z. Neon unchanged (350 MB).",
+    "lastVerified": "6 AM capture jobs succeeded (direct PrizePicks receipts 49823612502, Underdog roster 49823612640, Odds API DFS recovery 49823613081). Props Neon intake 49807148452 props_written_staging, quarantined {}, 96,355 verified prior receipts (read 101 settlement docs without error). claude-models acknowledged ci-2026-12-16-paper-cal-read-failures (repair branch claude/project-thread-9jkizo, cm-settlement-read-guard). Neon: 351 MB, props.grades 52,751, 46 qualification runs.",
     "runningJobs": [],
-    "nextSafeStep": "Check claude-models acknowledgment of ci-2026-12-16-paper-cal-read-failures; check whether props Neon intake (reads the same settlements) fails after 11:00 PT. Then, one dispatch at a time after 11:00 PT: both sportsbook families for capture date 2026-12-16, NHL season 2026 batches=15 apply=true, NBA web season 2026 batches=15 apply=true. Watch DB size (350 MB)."
+    "nextSafeStep": "After 11:00 PT, one dispatch at a time: both sportsbook families for capture date 2026-12-16, NHL season 2026 batches=15 apply=true, NBA web season 2026 batches=15 apply=true. Publish the 2026-12-16 operational briefing in the 10:40-13:40 PT run. Watch DB size (351 MB)."
   }
 }

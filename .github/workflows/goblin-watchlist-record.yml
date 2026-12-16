@@ -3,9 +3,9 @@ name: Goblin watchlist daily record
 # research-only record to the watchlist channel once every pick is graded (or from noon PT next day).
 on:
   pull_request:
-    paths: ['scripts/goblin-watchlist-record.cjs','.github/workflows/goblin-watchlist-record.yml','test/discord-bot-destinations.test.cjs']
+    paths: ['scripts/goblin-watchlist-record.cjs','.github/workflows/goblin-watchlist-record.yml','test/discord-bot-destinations.test.cjs','test/watchlist-rolling-record.test.cjs']
   schedule:
-    - cron: '33 7-20 * * *'
+    - cron: '33 * * * *'
   # GitHub often skips or delays the hourly cron (one scheduled run on Dec 14), so also run after each board update.
   workflow_run:
     workflows: ['Multisport archived board model research']
@@ -38,7 +38,7 @@ jobs:
         if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
         with:
           node-version: '22'
-      - run: node --test test/discord-bot-destinations.test.cjs
+      - run: node --test test/discord-bot-destinations.test.cjs test/watchlist-rolling-record.test.cjs
         if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
       - name: Daily record
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.window.outputs.skip != '1'

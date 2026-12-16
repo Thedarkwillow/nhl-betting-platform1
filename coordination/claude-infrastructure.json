@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-16T15:55:00Z",
+  "updatedAt": "2026-12-16T17:50:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -118,7 +118,7 @@
         1153,
         1179
       ],
-      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met — two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE — esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
+      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met \u2014 two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE \u2014 esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
     },
     {
       "task": "NEON-PLAYER-STATS (esports/valorant)",
@@ -319,7 +319,7 @@
     "ce-2026-12-15-new-prop-watch-dispatch",
     "cg-20261215-restore-standard-watchlist"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -358,6 +358,11 @@
       "id": "owner-2026-12-15-admin-console-access",
       "decision": "Private admin console (OPS-09) is protected by Cloudflare Access (free plan). v1 is a separate read-only Worker, prop-nexus-admin, that verifies the Access token itself and fails closed.",
       "source": "Willow decision card, Dec 15 16:33 PT"
+    },
+    {
+      "id": "owner-2026-12-16-rolling-watchlist-results",
+      "decision": "Goblin and Standard watchlist results: provisional record with settled picks the next morning, updates as more settle, final record when none pending; pending split into not started, awaiting official final, official stats missing and grading errors. 9 AM is inside the protected window, so provisional posts start at 08:00 PT.",
+      "source": "Willow via coordinator, Dec 16 09:30 PT"
     }
   ],
   "checkpoint": {

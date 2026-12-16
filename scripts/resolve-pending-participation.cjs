@@ -169,7 +169,8 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  const names=new Map();
  for(const d of require("./report-native-workload-matchup.cjs").archive(root,"NBA"))for(const x of d.rows??[]){
   if(x.identityVerified!==true||!x.player)continue;const id=String(x.playerId),old=names.get(id);
-  names.set(id,old===undefined||old===x.player?x.player:null);}
+  // Spelling variants of one name (accents, "Jr." suffix) are the same identity; a different name is a conflict.
+  names.set(id,old===undefined?x.player:old!==null&&canon(old)===canon(x.player)?old:null);}
  const nbaIds=[...new Set(pending.filter(r=>r.sport==="NBA").map(r=>String(r.eventId)))];
  for(const id of nbaIds){const mk=await a.read(ESPN+"/done/"+id+".json",{missingOk:true});if(!mk)continue;const k=JSON.parse(mk.toString()).key;const b=k&&await a.read(k,{missingOk:true});if(b)espn.set(id,JSON.parse(b.toString()));}
  // NFL participation: nflverse public release files (GitHub), one roster and one snap-count file per needed season.
@@ -203,7 +204,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
    boxes.set(String(d.gameId),{playerIds:new Set(d.rows.filter(p=>p.appeared===true).map(p=>String(p.playerId)))});
    // Name fallback for players missing from the workload archive: the same official, identity-verified final rows.
    // A conflicting name for one id makes it unverified (null), as above.
-   for(const p of d.rows){if(!p.player)continue;const id=String(p.playerId);if(names.has(id)&&names.get(id)!==p.player){names.set(id,null);continue;}names.set(id,p.player);}}}catch{}
+   for(const p of d.rows){if(!p.player)continue;const id=String(p.playerId);if(!names.has(id)){names.set(id,p.player);continue;}const old=names.get(id);if(old!==null&&canon(old)!==canon(p.player))names.set(id,null);}}}catch{}
  const officialBox=id=>boxes.get(String(id))??boxes.get(String(id).padStart(10,"0"))??null;
  const out=[],counts={},diag={byCohort:{},eventIdShape:{},nbaNotFound:{}};
  // Official NBA injury reports (public league PDFs) for started NBA games whose absent players are unexplained.

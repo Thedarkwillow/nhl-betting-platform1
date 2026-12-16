@@ -1,0 +1,56 @@
+# Private read-only admin console (OPS-09 v1) on Cloudflare Workers, protected by Cloudflare Access (owner decision
+# 2026-12-15). The Worker refuses every request until ADMIN_ACCESS_TEAM_DOMAIN and ADMIN_ACCESS_AUD repository
+# variables are set (neither is a secret) and then accepts only valid Access tokens. No secrets are uploaded to it.
+name: Deploy private admin console
+on:
+  pull_request:
+    paths: ['admin/prop-nexus-admin/**','.github/workflows/deploy-prop-nexus-admin.yml']
+  push:
+    branches: [main]
+    paths: ['admin/prop-nexus-admin/**','.github/workflows/deploy-prop-nexus-admin.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-prop-nexus-admin
+  cancel-in-progress: false
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test admin/prop-nexus-admin/test/admin.test.mjs
+      - name: Skip protected capture windows (05:50-07:40 and 08:50-10:40 PT)
+        id: window
+        if: github.event_name != 'pull_request'
+        run: |
+          m=$(( 10#$(TZ=America/Los_Angeles date +%H) * 60 + 10#$(TZ=America/Los_Angeles date +%M) ))
+          if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "::notice::Protected window; deploy skipped."; fi
+      - name: Deploy (fails closed if Access variables are unset)
+        if: github.event_name != 'pull_request' && steps.window.outputs.skip != '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TEAM: ${{ vars.ADMIN_ACCESS_TEAM_DOMAIN }}
+          AUD: ${{ vars.ADMIN_ACCESS_AUD }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Cloudflare deploy secrets missing"; exit 1; }
+          if test -n "$TEAM" && test -n "$AUD"; then echo "Access variables present: Worker will accept valid Access tokens only."; else echo "::notice::Access variables not set yet: Worker deploys in refuse-all mode."; fi
+          npx --yes wrangler@4 deploy --config admin/prop-nexus-admin/wrangler.jsonc --var "ACCESS_TEAM_DOMAIN:${TEAM}" --var "ACCESS_AUD:${AUD}"
+      - name: Verify the public URL refuses unauthenticated requests
+        if: github.event_name != 'pull_request' && steps.window.outputs.skip != '1'
+        env:
+          URL: ${{ vars.ADMIN_CONSOLE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$URL" || { echo "::notice::ADMIN_CONSOLE_URL not set; skipping the external refusal check."; exit 0; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$URL")
+          echo "unauthenticated status: $code"
+          case "$code" in 302|401|403) echo "PASS: refused or redirected to Access login";; *) echo "::error::Admin console answered $code without Access"; exit 1;; esac

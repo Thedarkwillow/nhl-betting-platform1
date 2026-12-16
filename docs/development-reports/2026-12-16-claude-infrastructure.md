@@ -104,3 +104,34 @@ PostgreSQL 16; full archive load on a separate disposable cluster: 38 batches, 0
 
 Not loaded: 115 games of 2026-27 observed less than 72 h after start (only one observation each; they load if a later capture
 arrives), 5 preseason and 1 playoff game. Season completeness is not verified by the archive (2023-24 has 1,019 of 1,230 games).
+
+## 09:45Z run (01:45 PT Dec 16, outside protected windows)
+
+### Findings
+- No open claude-infrastructure PR, no lane branch activity in the last hour, no new handoffs to this lane.
+- Failures since 07:45Z are outside this lane: `Verified morning paper calibration` and `Paper grade performance summary`
+  (owner-dispatched models runs, `participation_resolution_failed` / `settlement_audit_failed` reason `unclassified`) and one
+  `Refresh allowlisted NHL public research rankings` push race (`Public data changed concurrently; no overwrite`), superseded by
+  the successful refresh at 09:42Z.
+
+### NEON-PLAYER-STATS — NBA official-web finals loaded (migration 011, PR #1238)
+Migration 011 is on staging with the intended grants (`pn_sports_stats_writer` SELECT/INSERT only). The archive grew append-only
+since the local test (3,781 → 3,830 files), so season totals are slightly above the local figures. Dry run
+[49767510930](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49767510930) returned `rejected: {}`; then one
+fail-closed apply per season, one dispatch at a time, all `staging_ingested`, `identical_existing: 0`, 0 paid requests:
+
+| Season | Run | games | team rows | player rows |
+|---|---|---|---|---|
+| 2023-24 | [49767683137](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49767683137) | 1,054 | 2,108 | 22,620 |
+| 2024-25 | [49768210140](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49768210140) | 1,191 | 2,382 | 25,439 |
+| 2025-26 | [49768710605](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49768710605) | 1,198 | 2,396 | 25,945 |
+| 2026-27 (settled ≥72 h) | [49769544947](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49769544947) | 266 | 532 | 5,924 |
+| **Total** | | **3,709** | **7,418** | **79,928** |
+
+Read-only SQL counts equal the workflow totals; one archive digest per game. Database size 350 MB (323 MB before). 115 unsettled
+2026-27 games and 5 preseason games were not loaded.
+
+### Next
+- After 11:00 PT, one dispatch at a time: both sportsbook families for capture date 2026-12-16, NHL season 2026 and NBA web season
+  2026 with `batches=15 apply=true` (loaded games replay as `identical_existing`).
+- Size: 350 MB of the 1 GiB branch limit; retention options go to Willow before 600 MB.

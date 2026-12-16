@@ -39,3 +39,25 @@
 - Follow-up (durable): documents still grow without bound and readers re-read every daily document in their lookback
   (V4 evaluation read 1.27M graded rows). Readers should take only the newest daily or recovery document plus later
   intraday documents, or the writer should stop carrying grades past its lookback.
+
+## 21:15 UTC (13:15 PT) run: 07:45 PT snapshot V4 shards past 190 min
+
+- Acceptance: **#1237 accepted** (V2 report run 49847104046 succeeded in 70 min under the 180-min limit). #1239 V4 report
+  and V3 report after 12:30 UTC finished in about 1 min (49863357064, 49862757576); full-length acceptance still open.
+- Finding: the Dec 16 07:45 PT snapshot (run 49836902786) lost two V4 shard workers (v2,v4 shards 0 and 1) to the
+  190-min job limit at 18:58 UTC; the parent then started sequential V4 re-scoring of both shards, which cannot finish
+  before its 360-min limit (~21:48 UTC). Because that run was still active, the 10:45 PT slot was never dispatched.
+- Stage timings (worker logs, counts only): setup 25 min (index_and_training_rows 17-23 min), V2 check 20-23 min,
+  V4 shard 95-120 min (5,671 s and 7,205 s on the shards that finished). Dec 15 V4 shards took 5,566-7,903 s on 7,383
+  rows and 5,615-7,007 s on 14,198 rows: shard cost does not fall with rows, because every shard fits every market
+  from history (frozen V4). Row sharding gives no V4 speed-up; cost grows with graded history.
+- Repair (branch `claude/project-thread-8qvr6u`): worker limit 190 -> 300 min, parent hard wait 240 -> 310 min, and a
+  new `SNAPSHOT_FALLBACK_LAST_MIN=180`: past 180 min after the clock a missing model or shard is left null and the
+  verified rest is frozen (status `..._rest_unscored`, `status.unscored`), instead of the parent timing out with no
+  snapshot. No frozen source, scorer, prediction or gate changed. Tests: 44 pass (snapshot shards/workers/holds/verify
+  plus workflow safety).
+- Acceptance: Dec 17 07:45 PT snapshot completes with shards=4 and every worker accepted (or a labelled partial).
+- Outstanding (needs a design or owner decision): V4 per-run cost grows daily and a 07:45 run now lasts 3-5 h, so the
+  Cloudflare tick skips the 10:45 slot while it is active. Durable options: market-level V4 sharding with a
+  bit-identical check (team series depend on the market list, so needs proof), or a dated V4 fit cache outside frozen
+  `src/`. Handoff to claude-infrastructure: snapshotTick could queue the 10:45 dispatch instead of skipping.

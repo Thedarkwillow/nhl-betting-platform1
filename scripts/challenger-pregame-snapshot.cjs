@@ -87,6 +87,8 @@ function acceptWorkers(got,keys,own,count=1){
   if(ok(w,base,m)&&w.shard?.index===s&&w.shard?.count===count&&w.values[m].every((v,j)=>v===null||j%count===s))out.push({i,m,shard:s});}
  return out;
 }
+// True while a sequential fallback may start: unset/invalid limit = always (earlier behaviour).
+const fallbackAllowed=(nowMs,t0,lastMin)=>{const n=Number(lastMin);return !(lastMin!==undefined&&lastMin!==""&&Number.isFinite(n)&&n>=0)||nowMs<=t0+n*60000;};
 async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel=process.env.SNAPSHOT_PARALLEL==="remote"?"remote":process.env.SNAPSHOT_PARALLEL==="1"}={}){
  // Parallel scoring (opt-in, SNAPSHOT_PARALLEL=1; off by default after run 48654720120 starved one 16 GB runner of
  // memory with three processes): workers re-run the same deterministic loading with the parent's fixed clock and score
@@ -152,10 +154,17 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
   mark(accepted.length?"score_"+[...new Set(accepted.map(x=>x.m))].join("_")+"_parallel":"parallel_rejected");}
  const ms=["v3","v4"],done=m=>shardCount>1?accepted.filter(x=>x.m===m).map(x=>x.shard):accepted.some(x=>x.m===m)?[0]:[];
  const missing=Object.fromEntries(ms.map(m=>[m,shardCount>1?Array.from({length:shardCount},(_,s)=>s).filter(s=>!done(m).includes(s)):done(m).length?[]:[0]]));
- for(const m of ms){if(shardCount>1&&missing[m].length&&missing[m].length<shardCount){const before=status[m];for(const s of missing[m])score(m,{index:s,count:shardCount});if(before==="scored")status[m]="scored";}
-  else if(missing[m].length)score(m);}
+ // Sequential fallback only while it can still finish inside the parent job (Dec 16 07:45 PT run 49836902786: two V4
+ // shard workers hit their limit and the parent began re-scoring them at 190 min; one frozen V4 shard costs about as
+ // much as the whole model because every shard fits every market). Past SNAPSHOT_FALLBACK_LAST_MIN after the clock a
+ // missing model or shard is left unscored (null) and the snapshot freezes what was verified, labelled "rest_unscored".
+ const fallbackOk=()=>fallbackAllowed(now(),t0,process.env.SNAPSHOT_FALLBACK_LAST_MIN),unscored=[];
+ for(const m of ms){if(!missing[m].length)continue;if(!fallbackOk()){unscored.push(m);if(missing[m].length===(shardCount>1?shardCount:1))status[m]="unscored_fallback_deadline";continue;}
+  if(shardCount>1&&missing[m].length<shardCount){const before=status[m];for(const s of missing[m])score(m,{index:s,count:shardCount});if(before==="scored")status[m]="scored";}
+  else score(m);}
  const full=ms.filter(m=>!missing[m].length);
- status.parallel=!workers.length?"off":full.length===2?"verified_identical_v1_v2":shardCount>1&&ms.some(m=>missing[m].length<shardCount)?"partial_shards_"+ms.map(m=>m+"_"+(shardCount-missing[m].length)+"of"+shardCount).join("_")+"_rest_sequential":full.length===1?"partial_"+full[0]+"_verified_"+ms.find(m=>m!==full[0])+"_sequential":"rejected_sequential_fallback";
+ status.parallel=!workers.length?"off":full.length===2?"verified_identical_v1_v2":shardCount>1&&ms.some(m=>missing[m].length<shardCount)?"partial_shards_"+ms.map(m=>m+"_"+(shardCount-missing[m].length)+"of"+shardCount).join("_")+(unscored.length?"_rest_unscored":"_rest_sequential"):full.length===1?"partial_"+full[0]+"_verified_"+ms.find(m=>m!==full[0])+(unscored.length?"_unscored":"_sequential"):unscored.length?"rejected_unscored":"rejected_sequential_fallback";
+ if(unscored.length)status.unscored=Object.fromEntries(unscored.map(m=>[m,missing[m]]));
  if(shardCount>1)status.shards=shardCount;
  // V5 live: pregame availability from our own context-hold decisions read back before this snapshot, layer
  // probabilities from the shared V5 code, weights from the latest published V5 evaluation (earlier slates only).
@@ -189,6 +198,6 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  return {status:"challenger_pregame_frozen",date,stages,secondaryOddsApi:secondaryStats,open:open.length,eligibleRows:rows.length,scoredRows:out.length,byTier,modelStatus:status,v5,contextSourceCoverage:loaded.counts,coverage,readbackAt};
 }
 async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),key:x.key,indexKey:PREFIX+"/"+date+"/index/"+i+".json",indexDigest:sha(b),digest:x.digest,readbackAt:x.readbackAt});}return out;}
-module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,workerJobStates,jobName,acceptWorkers,shardOf,shardRows};
+module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,workerJobStates,jobName,acceptWorkers,shardOf,shardRows,fallbackAllowed};
 if(require.main===module)run(archiveFrom(process.env)).then(o=>console.log(JSON.stringify(o))).catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"challenger_pregame_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});

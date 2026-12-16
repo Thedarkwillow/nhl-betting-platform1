@@ -1,73 +1,8 @@
 {
-  "independentNhl": {
-    "source": "partner-api.prizepicks.com",
-    "sourceRun": "49597828825",
-    "sourceLane": "scheduled_partner",
-    "sourceDate": "2026-12-15",
-    "sourceSlot": "09",
-    "sourceDigest": "230bdeae044692e323d933ecba04bb57be5e3a05bb749bf7c090738869ea8bc9",
-    "sourceObservedAt": "2026-12-15T17:06:28.013Z",
-    "evaluatedAt": "2026-12-16T07:13:08.433Z",
-    "modelRevision": "3a36db9842723cd45734868d3626947c1b6e5c7e",
-    "archivedRows": 3162,
-    "byTier": {
-      "standard": {
-        "archivedEligibleOffers": 137,
-        "identityMatchedOffers": 137,
-        "historyReadyOffers": 95,
-        "researchSideRows": 187,
-        "stillFutureOffers": 0,
-        "projectedRoleOffers": 0,
-        "reportedUnavailableOffers": 0,
-        "unknownAvailabilityOffers": 0,
-        "currentVerifiedOffers": 0,
-        "positiveParticipationOffers": 0,
-        "calibratedRows": 0,
-        "publicRankedRows": 0,
-        "restrictedPacketDigest": "c457f1c6c05cc34ea38f7b68d1973918b9a929c2511940926f2614b9171cc8bf"
-      },
-      "goblin": {
-        "archivedEligibleOffers": 321,
-        "identityMatchedOffers": 320,
-        "historyReadyOffers": 104,
-        "researchSideRows": 104,
-        "stillFutureOffers": 0,
-        "projectedRoleOffers": 0,
-        "reportedUnavailableOffers": 0,
-        "unknownAvailabilityOffers": 0,
-        "currentVerifiedOffers": 0,
-        "positiveParticipationOffers": 0,
-        "calibratedRows": 0,
-        "publicRankedRows": 0,
-        "restrictedPacketDigest": "569d45c39c9f830f8f00658ae34060f0def97a98edc233fad19e8c9c5b04beb8"
-      },
-      "demon": {
-        "archivedEligibleOffers": 2037,
-        "identityMatchedOffers": 2022,
-        "historyReadyOffers": 1203,
-        "researchSideRows": 1203,
-        "stillFutureOffers": 0,
-        "projectedRoleOffers": 0,
-        "reportedUnavailableOffers": 0,
-        "unknownAvailabilityOffers": 0,
-        "currentVerifiedOffers": 0,
-        "positiveParticipationOffers": 0,
-        "calibratedRows": 0,
-        "publicRankedRows": 0,
-        "restrictedPacketDigest": "7481ea4415d11b1e2296f4aeaaba15c5a375436887831ff1958611a58a8f9bcf"
-      }
-    },
-    "reason": "archived_board_stale",
-    "researchOnly": true,
-    "calibrated": false,
-    "originalPlatformVerified": false,
-    "prospectiveFreeze": false,
-    "playerPublicationApproved": false,
-    "playerPublicationReason": "partner_feed_redistribution_rights_not_documented"
-  },
+  "independentNhl": null,
   "externalPredictionFallback": false,
   "kind": "public_prizepicks_model_ranking_v1",
-  "generatedAt": "2026-12-16T07:13:27.039Z",
+  "generatedAt": "2026-12-16T08:00:44.378Z",
   "rows": [],
   "bySport": {
     "nba": {
@@ -78,9 +13,9 @@
     },
     "nhl": {
       "freshOffers": 0,
-      "archivedModelRows": 1494,
+      "archivedModelRows": 0,
       "rankedRows": 0,
-      "reason": "archived_board_stale"
+      "reason": "no_public_model_adapter_output"
     },
     "nfl": {
       "freshOffers": 0,

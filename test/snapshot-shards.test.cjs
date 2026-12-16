@@ -46,3 +46,8 @@ test("sharded V3/V4 scoring is bit-identical to scoring every row",()=>{
   X.scoreModel(m,S.shardRows(sh,{index:i,count}),[],finals,idx,cut,ctx);sh.forEach((r,j)=>{if(keep[j]){if(keep[j][0]===undefined)delete r.c[K[m]];else r.c[K[m]]=keep[j][0];}});}
  for(let j=0;j<full.length;j++)for(const m of ["v3","v4"])a.ok(Object.is(full[j].c[K[m]],sh[j].c[K[m]]),"row "+j+" "+m);
 });
+test("sequential fallback stops at SNAPSHOT_FALLBACK_LAST_MIN",()=>{
+ const t0=Date.parse("2026-12-16T15:45:00Z"),min=60000;
+ a.equal(S.fallbackAllowed(t0+400*min,t0,undefined),true);a.equal(S.fallbackAllowed(t0+400*min,t0,""),true);a.equal(S.fallbackAllowed(t0+400*min,t0,"x"),true);
+ a.equal(S.fallbackAllowed(t0+200*min,t0,"200"),true);a.equal(S.fallbackAllowed(t0+200*min+1,t0,"200"),false);a.equal(S.fallbackAllowed(t0,t0,"0"),true);
+});

@@ -49,7 +49,9 @@ jobs:
   worker:
     needs: clock
     runs-on: ubuntu-latest
-    timeout-minutes: 190
+    # Dec 16 07:45 PT (run 49836902786): V4 shards need 25 min setup + 20 min V2 check + 95-145 min frozen V4, so two
+    # passed 190 min. Shard V4 time does not fall with rows (same on 7,383 and 14,198 rows): it grows with history.
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
@@ -101,7 +103,10 @@ jobs:
           # Fallback gating (handoff cg-20261214-shard-deadline): with job state available the parent waits while a
           # worker job is active, gives a completed job one final readback before scoring its shard, and fails closed if
           # a worker is still active (or its state unknown) 240 min after the clock. WAIT_MIN applies only without job state.
-          SNAPSHOT_WORKER_WAIT_MIN: '180'
-          SNAPSHOT_WORKER_HARD_MIN: '240'
+          SNAPSHOT_WORKER_WAIT_MIN: '300'
+          SNAPSHOT_WORKER_HARD_MIN: '310'
+          # A sequential fallback starts only within 180 min of the clock (a V4 shard alone costs ~2-2.5 h); after that
+          # a missing shard stays unscored and the verified rest is frozen instead of the parent hitting 360 min.
+          SNAPSHOT_FALLBACK_LAST_MIN: '180'
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/challenger-pregame-snapshot.cjs

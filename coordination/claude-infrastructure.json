@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-16T23:50:00Z",
+  "updatedAt": "2026-12-17T00:00:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -303,6 +303,14 @@
       "request": "The Neon loaders (migrations 010/011) only accept a game observed at least 72 h after its start (settled-final rule; not to be weakened). The in-repo archives research/pickfinder-public-identity-v1/nhl-final-stat-facts and research/pickfinder-public-validation-v1/nba-final-history observe recent games only within hours of the final, so no 2026-27 game after 2026-12-02 has a settled observation (NHL: 0 of ~107 games 12-03..12-16; NBA: 1 of ~71 games 12-03..12-16; NBA also 11-25..12-01 mostly unsettled). Today's top-ups (NHL 49889719165: 382 identical_existing, 0 inserted) therefore add nothing. Request: a bounded re-observation pass of the same free official box score for games whose only observation is <72 h after start, once they are >=72 h old (append-only new observation files; no change to existing files). Infrastructure will not edit the collectors. Acceptance: next daily top-up inserts the 12-03+ games.",
       "status": "open",
       "createdAt": "2026-12-16T20:00:00Z"
+    },
+    {
+      "id": "ci-2026-12-16-morning-audit-oom",
+      "to": "claude-models",
+      "task": "scripts/morning-prop-evidence-audit.cjs (morning-prop-evidence-audit.yml)",
+      "request": "Run 49919807854 attempt 1 (22:22Z) failed with an R2 readback TimeoutError on the NBA Underdog 06 slot (11/12 slots verified); the single permitted re-run (attempt 2, 23:54Z) failed with a Node heap OOM at ~4 GB (exit 134). Same signature as the 15:45Z NFL snap-research OOMs: unbounded in-memory reads of growing archive documents. Please bound/stream the audit's reads (cf. #1243 ranged-read repair). Infrastructure did not edit the script and will not raise the heap limit as a workaround.",
+      "status": "open",
+      "openedAt": "2026-12-17T00:00:00Z"
     }
   ],
   "acknowledged": [
@@ -406,8 +414,8 @@
     "at": "2026-12-16T23:50:00Z",
     "task": "scheduled monitoring run",
     "branch": "claude-infra/checkpoint-1216-2345z",
-    "lastVerified": "Neon staging 362 MiB, props intake 49932134132 success; 2 transient failures (apt 403 in 49889540652; R2 readback timeout in 49919807854, failed job re-run as attempt 2)",
-    "running": "re-run of 49919807854",
+    "lastVerified": "PR #1248 merged; audit 49919807854 re-run failed (heap OOM) -> handoff ci-2026-12-16-morning-audit-oom",
+    "running": "none",
     "next": "2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing"
   }
 }

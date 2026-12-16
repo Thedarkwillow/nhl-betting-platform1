@@ -205,3 +205,26 @@ Handoff `ci-2026-12-16-final-stats-reobservation` asks claude-models for an appe
 ### Next
 - 2026-12-17 after 11:00 PT: both sportsbook families for capture date 2026-12-17, then NHL/NBA top-ups (useful once the
   re-observation lands).
+
+## 23:45Z run (15:45 PT Dec 16, outside protected windows)
+
+### Findings
+- No open claude-infrastructure PR and no lane branch activity in the last hour; no new handoffs to this lane.
+- Failed runs since 19:45Z: two.
+  - `Pregame context holds` 49889540652 (19:51Z): `apt-get update` hit a 403 from the runner image's packages.microsoft.com
+    source while installing `pdftotext`. Transient runner-image issue: the next six `context-holds.yml` runs (22:06–23:21Z) and
+    every other `pdftotext` workflow since (sportsbook pre-capture 21:53Z/23:12Z, NBA official availability 23:17Z) succeeded.
+    No change made.
+  - `Audit retained morning prop evidence` 49919807854 (22:22Z, delayed schedule): one R2 readback (NBA Underdog 06 slot)
+    hit the 25 s `TimeoutError`; all other 11 slots `restricted_audit_readback_verified`, 0 raw rows published, 0 paid requests.
+    The 6 AM Underdog roster capture itself (49823612640) succeeded. Failed job re-run once (attempt 2) to confirm the readback;
+    script belongs to claude-models and was not edited.
+- The many `cancelled` runs (Publish NHL Dashboard, finals watchdog, paper grade summary) are `workflow_run` supersessions
+  from the frequent public report commits; later runs of each succeed.
+- Props Neon intake 49932134132 (23:30Z) `success`. Neon staging (read-only SQL): 379,789,312 bytes (362 MiB), props.grades
+  52,751 (latest graded_at 07:23Z; tonight's finals not yet graded), 55 qualification runs (+9 since 15:45Z, ~650 slices each:
+  the main growth driver, still well under the 600 MB review point).
+
+### Next
+- 2026-12-17 after 11:00 PT: both sportsbook families for capture date 2026-12-17, then NHL/NBA top-ups (useful once
+  `ci-2026-12-16-final-stats-reobservation` lands); daily briefing in the 10:40–13:40 PT run.

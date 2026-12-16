@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-16T17:50:00Z",
+  "updatedAt": "2026-12-16T19:10:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -317,7 +317,8 @@
     "cg-20261214-route-integration",
     "cg-20261214-continuity-infrastructure",
     "ce-2026-12-15-new-prop-watch-dispatch",
-    "cg-20261215-restore-standard-watchlist"
+    "cg-20261215-restore-standard-watchlist",
+    "cg-20261216-rolling-watchlist-records"
   ],
   "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
@@ -366,15 +367,16 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-16T15:55:00Z",
-    "task": "Post-capture triage (07:45 PT run, before the 08:50 PT window)",
-    "branch": "claude-infra/checkpoint-1216-1550z",
+    "task": "Rolling watchlist results (owner Dec 16)",
     "paths": [
-      "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-16-claude-infrastructure.md"
+      "scripts/goblin-watchlist-record.cjs",
+      "test/watchlist-rolling-record.test.cjs",
+      ".github/workflows/goblin-watchlist-record.yml"
     ],
-    "lastVerified": "6 AM capture jobs succeeded (direct PrizePicks receipts 49823612502, Underdog roster 49823612640, Odds API DFS recovery 49823613081). Props Neon intake 49807148452 props_written_staging, quarantined {}, 96,355 verified prior receipts (read 101 settlement docs without error). claude-models acknowledged ci-2026-12-16-paper-cal-read-failures (repair branch claude/project-thread-9jkizo, cm-settlement-read-guard). Neon: 351 MB, props.grades 52,751, 46 qualification runs.",
-    "runningJobs": [],
-    "nextSafeStep": "After 11:00 PT, one dispatch at a time: both sportsbook families for capture date 2026-12-16, NHL season 2026 batches=15 apply=true, NBA web season 2026 batches=15 apply=true. Publish the 2026-12-16 operational briefing in the 10:40-13:40 PT run. Watch DB size (351 MB)."
+    "pr": 1245,
+    "branch": "claude/project-thread-80rh0f",
+    "lastVerified": "focused tests pass locally",
+    "running": "PR CI",
+    "next": "merge when green outside windows; verify first provisional and update receipts on both channels from automated runs; Models splits remaining Goblin/Standard pending by evidence (counts only)"
   }
 }

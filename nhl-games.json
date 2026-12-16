@@ -4,7 +4,7 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2026-12-16",
   "pacificDate": "2026-12-16",
-  "observedAtUTC": "2026-12-16T22:09:49.851Z",
+  "observedAtUTC": "2026-12-16T23:26:26.855Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {

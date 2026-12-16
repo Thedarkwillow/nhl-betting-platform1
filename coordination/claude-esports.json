@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-15T10:55:00Z",
+  "updatedAt": "2026-12-16T10:55:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -265,6 +265,7 @@
     "Dec 15 01:00Z run: no failed esports runs. Native crons for new-prop watch and Kaggle CS2 history were not firing usefully (both landed in protected windows Dec 14); chained them to Worker-dispatched collections (report docs/development-reports/2026-12-15-esports.md). Verify chained runs on next run. CS2 still waits for Kaggle v16; Dota 8 pending.",
     "Dec 15 06:00Z run: chained watch/Kaggle runs verified (Kaggle still v15). New-prop watch hit 429 on COD every run; fixed with one Retry-After retry and per-slot league rotation (report docs/development-reports/2026-12-15-esports.md). Next run: confirm COD/LOL appear in watch results. CS2 waits for v16; Dota 8 pending.",
     "Dec 15 07:50Z run: after #1201 COD and LOL now appear in watch results (run 49479241941: both no_pregame_offers) but CS2 still got 429 twice (start 06:29Z, right after the sports :27 poll). This PR allows up to 2 retries per league (3 per run) and starts chained polls >=4 min after a sports slot. Next run: confirm a watch run reaches all 5 titles. CS2 waits for Kaggle v16; Dota 8 pending; Infra PR #1181 open.",
-    "Dec 15 10:45Z run: #1205 verified (watch runs 49491658700 and 49507244329 reached all 5 titles, <=1 retry). Kaggle still v15; Dota 12 graded/8 pending; no failed esports runs. Next: CS2 grading on Kaggle v16; Dota 8 pending; Infra PR #1181 open."
+    "Dec 15 10:45Z run: #1205 verified (watch runs 49491658700 and 49507244329 reached all 5 titles, <=1 retry). Kaggle still v15; Dota 12 graded/8 pending; no failed esports runs. Next: CS2 grading on Kaggle v16; Dota 8 pending; Infra PR #1181 open.",
+    "Dec 16 10:50Z run: no failed esports runs in 24h. New-prop watch now dispatched every 30 min (e.g. 49776959806: all 5 titles, CS2 10 first-seen frozen with readback; CS2 freeze bound 5 of 17 games, mostly one_team_only/too_few_exact_names against Kaggle v15). Kaggle still v15 (49753044591). Dota 12 graded/8 pending unchanged. No code change. Next: CS2 grading and binding coverage on Kaggle v16; Dota 8 pending."
   ]
 }

@@ -23,7 +23,7 @@ const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 const canon=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b/g,"").replace(/[^a-z0-9]/g,"");
 const nameOf=r=>r.player??r.identity?.player??null,teamOf=r=>r.team??r.identity?.team??null;
 
-const standing=r=>r.outcome==="void"||r.settlement?.verification==="espn_category_absent_team_total_reconciled";
+const standing=r=>r.outcome==="void"||ZERO_VERIFIED.has(r.settlement?.verification);
 async function pendingRows(a,t,lookbackDays){
  const saved=new Map();
  for(let i=0;i<=lookbackDays;i++){const d=dayClock(t-i*86400000).date;
@@ -88,8 +88,11 @@ function classify(r,{nbaGame,nhlGame,nflGame=null,names=new Map(),now=Infinity,n
    const z=g.zeroCheck?g.zeroCheck(r,st?.espnId??null):{ok:false,reason:"nfl_zero_unverified"};
    if(!z.ok)return {status:"pending",reason:z.reason,zeroDiff:Number.isFinite(z.teamTotal)&&Number.isFinite(z.officialTotal)?z.teamTotal-z.officialTotal:null};
    return {status:"settled_zero",reason:"participated_no_stat_recorded",evidence:{source:"nflverse_snap_counts",offenseSnaps:snaps.offense,defenseSnaps:snaps.defense,specialTeamsSnaps:snaps.st,week:g.week,
-    verification:"espn_category_absent_team_total_reconciled",espnTeamTotal:z.teamTotal,officialTeamTotal:z.officialTotal,period:"full_game"}};}
+    verification:z.verification??"espn_category_absent_team_total_reconciled",espnTeamTotal:z.teamTotal,officialTeamTotal:z.officialTotal,period:"full_game"}};}
   if(st?.status==="ACT"&&g.teamSnapRows>=30)return {status:"void",reason:"active_no_snap",evidence:{source:"nflverse_weekly_roster_status_and_snap_counts",status:"ACT",teamSnapRows:g.teamSnapRows,week:g.week}};
+  // Reserve (RES) or practice squad (DEV) for that game week and no snap while the team's snap list is populated: the
+  // player did not take part at all, which both platforms void (PrizePicks DNP, Underdog no participation).
+  if(["RES","DEV"].includes(st?.status)&&g.teamSnapRows>=30)return {status:"void",reason:"not_on_game_day_roster_no_snap",evidence:{source:"nflverse_weekly_roster_status_and_snap_counts",status:st.status,teamSnapRows:g.teamSnapRows,week:g.week}};
   return {status:"pending",reason:st?"nfl_status_"+st.status.toLowerCase()+"_unresolved":"nfl_player_not_on_weekly_roster"};
  }
  return {status:"pending",reason:"unsupported_sport"};
@@ -103,9 +106,22 @@ function csv(text){const rows=[];let row=[],f="",q=false;for(let i=0;i<text.leng
 // ESPN box-score category and key for each supported full-game NFL market; other markets are never zero-settled.
 const NFL_ZERO_MARKETS={receptions:["receiving","receptions"],receiving_yards:["receiving","receivingYards"],receiving_targets:["receiving","receivingTargets"],
  receiving_touchdowns:["receiving","receivingTouchdowns"],rushing_attempts:["rushing","rushingAttempts"],rushing_yards:["rushing","rushingYards"],rushing_touchdowns:["rushing","rushingTouchdowns"]};
+// Kicking markets: a team that scored fewer than 3 points made no field goal and no extra point (an extra point needs a
+// touchdown), so every kicker of that team has 0 field goals and 0 kicking points. Checked against ESPN's final score.
+const NFL_KICKING_ZERO=new Set(["kicking_points","fg_made"]);
+const ZERO_VERIFIED=new Set(["espn_category_absent_team_total_reconciled","espn_team_score_below_three_official_total_zero"]);
+function verifyKickingZero(summary,{team,officialTotal}){
+ const comp=summary?.header?.competitions?.[0];if(comp?.status?.type?.completed!==true)return {ok:false,reason:"nfl_zero_espn_not_final"};
+ const side=(comp.competitors??[]).find(c=>canonicalTeam("NFL",c?.team?.abbreviation)===team);if(!side)return {ok:false,reason:"nfl_zero_espn_team_missing"};
+ const score=Number(side.score);if(!Number.isFinite(score)||side.score===""||side.score==null)return {ok:false,reason:"nfl_zero_espn_score_unreadable"};
+ if(score>=3)return {ok:false,reason:"nfl_zero_kicking_team_scored",teamTotal:score};
+ if(officialTotal!==0)return {ok:false,reason:Number.isFinite(officialTotal)?"nfl_zero_team_total_mismatch":"nfl_zero_official_team_total_missing",teamTotal:0,officialTotal};
+ return {ok:true,teamTotal:0,officialTotal:0,teamScore:score,verification:"espn_team_score_below_three_official_total_zero"};
+}
 // Pure check of one zero against an ESPN summary. officialTotal: our official final's team total for the market.
 function verifyZero(summary,{market,team,espnId,officialTotal,period}){
  if(period&&period!=="full_game")return {ok:false,reason:"nfl_zero_period_not_full_game"};
+ if(NFL_KICKING_ZERO.has(market))return verifyKickingZero(summary,{team,officialTotal:Number.isFinite(officialTotal)?officialTotal:officialTotal===undefined?0:officialTotal});
  const spec=NFL_ZERO_MARKETS[market];if(!spec)return {ok:false,reason:"nfl_zero_market_unsupported"};
  if(!espnId)return {ok:false,reason:"nfl_zero_espn_identity_missing"};
  if(summary?.header?.competitions?.[0]?.status?.type?.completed!==true)return {ok:false,reason:"nfl_zero_espn_not_final"};
@@ -174,7 +190,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  const summary=async id=>{if(summaries.has(id))return summaries.get(id);let d=null;const e=espnOf.get(id);
   if(e){try{requests++;const res=await client("https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event="+e,{signal:AbortSignal.timeout(20000)});if(res.status===200)d=JSON.parse(Buffer.from(await res.arrayBuffer()).toString());}catch{}}
   summaries.set(id,d);return d;};
- for(const r of nflRows)if(NFL_ZERO_MARKETS[r.market]&&nfl.game(r)?.snaps.get(String(r.playerId))?.total>0)await summary(String(r.eventId));
+ for(const r of nflRows)if((NFL_ZERO_MARKETS[r.market]||NFL_KICKING_ZERO.has(r.market))&&nfl.game(r)?.snaps.get(String(r.playerId))?.total>0)await summary(String(r.eventId));
  const nflGame=r=>{const g=nfl.game(r);return g&&{...g,marketFinals:nflFinals.get(String(r.eventId))??new Set(),
   zeroCheck:(row,espnId)=>verifyZero(summaries.get(String(row.eventId)),{market:row.market,team:g.team,espnId,period:row.period,officialTotal:incomplete.has(row.eventId+"|"+row.market)?NaN:teamTot.get(row.eventId+"|"+row.market+"|"+g.team)})};};
  // Complete official NBA boxes (committed official final history): appearance set per game, only when every row is a
@@ -184,7 +200,10 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
    if(d?.kind!=="nba_official_web_final_history_v1"||!Array.isArray(d.rows)||!d.rows.length)continue;
    if(!d.rows.every(p=>p.officialGameFinalVerified===true&&p.identityVerified===true))continue;
    if(!(Date.parse(d.capturedAt)<=t))continue;
-   boxes.set(String(d.gameId),{playerIds:new Set(d.rows.filter(p=>p.appeared===true).map(p=>String(p.playerId)))});}}catch{}
+   boxes.set(String(d.gameId),{playerIds:new Set(d.rows.filter(p=>p.appeared===true).map(p=>String(p.playerId)))});
+   // Name fallback for players missing from the workload archive: the same official, identity-verified final rows.
+   // A conflicting name for one id makes it unverified (null), as above.
+   for(const p of d.rows){if(!p.player)continue;const id=String(p.playerId);if(names.has(id)&&names.get(id)!==p.player){names.set(id,null);continue;}names.set(id,p.player);}}}catch{}
  const officialBox=id=>boxes.get(String(id))??boxes.get(String(id).padStart(10,"0"))??null;
  const out=[],counts={},diag={byCohort:{},eventIdShape:{},nbaNotFound:{}};
  // Official NBA injury reports (public league PDFs) for started NBA games whose absent players are unexplained.
@@ -224,4 +243,4 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
   officialRequests:requests,nbaOfficialReportRequests:officialRequests,originalForecastsMutated:false,originalAssessmentsMutated:false,paidRequests:0,rawRowsPublished:0};
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"participation_resolution_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={classify,run,readParticipation,canon,PART,csv,RULES,verifyZero,standing,NFL_ZERO_MARKETS};
+module.exports={classify,run,readParticipation,canon,PART,csv,RULES,verifyZero,standing,NFL_ZERO_MARKETS,ZERO_VERIFIED};

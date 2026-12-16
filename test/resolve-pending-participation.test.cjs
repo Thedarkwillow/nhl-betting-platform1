@@ -32,7 +32,11 @@ test("NFL: inactive and no-snap void, participation without the stat settles at 
  a.equal(classify({...base,playerId:"b"},o).reason,"active_no_snap");
  a.equal(classify({...base,playerId:"c",market:"receptions"},o).status,"settled_zero");
  a.equal(classify({...base,playerId:"c",market:"rushing_yards"},o).reason,"nfl_participated_market_final_not_archived");
- a.equal(classify({...base,playerId:"d"},o).status,"pending");
+ // Reserve / practice squad for the week with no snap on a populated team snap list: did not take part, void.
+ a.equal(classify({...base,playerId:"d"},o).reason,"not_on_game_day_roster_no_snap");
+ a.equal(classify({...base,playerId:"d"},{...ev,nflGame:()=>({...g,teamSnapRows:5})}).status,"pending");
+ a.equal(classify({...base,playerId:"e"},{...ev,nflGame:()=>({...g,roster:new Map([["e",{status:"DEV"}]])})}).reason,"not_on_game_day_roster_no_snap");
+ a.equal(classify({...base,playerId:"f"},{...ev,nflGame:()=>({...g,roster:new Map([["f",{status:"CUT"}]])})}).reason,"nfl_status_cut_unresolved");
  a.equal(classify({...base,playerId:"z"},o).reason,"nfl_player_not_on_weekly_roster");
  a.equal(classify({...base,playerId:"b"},{...ev,nflGame:()=>({...g,teamSnapRows:5})}).status,"pending");
  a.equal(classify({...base,playerId:"a"},{...ev,nflGame:()=>null}).reason,"nfl_participation_not_published");
@@ -69,4 +73,19 @@ test("NBA without ESPN reconciliation: official box plus official report Out voi
  a.equal(classify({...base,playerId:"77"},{...ev,nbaOfficialBox:box,nbaOfficial:()=>null}).reason,"nba_espn_unavailable_not_on_official_report");
  a.equal(classify({...base,playerId:"1"},{...ev,nbaOfficialBox:box,nbaOfficial:off("Out")}).reason,"nba_played_market_not_settled");
  a.equal(classify({...base,eventId:"g8",playerId:"77"},{...ev,nbaOfficialBox:box,nbaOfficial:off("Out")}).reason,"nba_reconciled_game_not_collected");
+});
+
+test("NFL kicking zero only when ESPN shows the team scored under 3 and the official kicking total is 0",()=>{
+ const sum=(score,completed=true)=>({header:{competitions:[{status:{type:{completed}},competitors:[{team:{abbreviation:"PHI"},score},{team:{abbreviation:"IND"},score:"27"}]}]}});
+ const o={market:"kicking_points",team:"PHI",espnId:null,officialTotal:undefined,period:"full_game"};
+ const ok=verifyZero(sum("0"),o);a.equal(ok.ok,true);a.equal(ok.verification,"espn_team_score_below_three_official_total_zero");
+ a.equal(verifyZero(sum("2"),{...o,market:"fg_made",officialTotal:0}).ok,true);
+ a.equal(verifyZero(sum("3"),o).reason,"nfl_zero_kicking_team_scored");
+ a.equal(verifyZero(sum("0"),{...o,officialTotal:3}).reason,"nfl_zero_team_total_mismatch");
+ a.equal(verifyZero(sum("0"),{...o,officialTotal:NaN}).reason,"nfl_zero_official_team_total_missing");
+ a.equal(verifyZero(sum(""),o).reason,"nfl_zero_espn_score_unreadable");
+ a.equal(verifyZero(sum("0",false),o).reason,"nfl_zero_espn_not_final");
+ a.equal(verifyZero(sum("0"),{...o,team:"KC"}).reason,"nfl_zero_espn_team_missing");
+ a.equal(verifyZero(sum("0"),{...o,period:"first_half"}).reason,"nfl_zero_period_not_full_game");
+ a.equal(standing({outcome:"lower",settlement:{verification:"espn_team_score_below_three_official_total_zero"}}),true);
 });

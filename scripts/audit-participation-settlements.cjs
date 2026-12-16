@@ -3,7 +3,7 @@
 // Reads the same immutable settlement and participation chains as the grade publisher; prints no identifiers.
 const {archiveFrom}=require("./morning-board-identity-join.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
-const {readParticipation}=require("./resolve-pending-participation.cjs");
+const {readParticipation,ZERO_VERIFIED}=require("./resolve-pending-participation.cjs");
 const BASE="morning/paper-cal-v1/assessments/";
 const appearanceKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 // Early records (2026-12-08 chains 1-2) carry the reason only through their evidence source.
@@ -28,9 +28,9 @@ async function run(a,{now=()=>new Date(),lookbackDays=7}={}){
  const out={kind:"public_participation_settlement_audit_v1",at:new Date(t).toISOString(),rules:RULES,participationRecords:part.length,byPlatformSport:{},
   appearances:{preexistingVoids:0,participationVoids:0,participationRecordsWithoutPendingAppearance:0},uniqueForecasts:{preexistingVoids:{},participationVoids:{},voidInBothSources:0},unsupported:[]};
  for(const r of part){const why=reasonOf(r);inc(out.byPlatformSport,r.platform+":"+r.sport+":"+why+":"+r.outcome);
-  const voidOk=r.outcome==="void"&&["did_not_play","did_not_dress","officially_inactive","active_no_snap"].includes(why),zeroOk=r.outcome!=="void"&&why==="participated_no_stat_recorded"&&r.actual===0;
+  const voidOk=r.outcome==="void"&&["did_not_play","did_not_dress","officially_inactive","active_no_snap","not_on_game_day_roster_no_snap"].includes(why),zeroOk=r.outcome!=="void"&&why==="participated_no_stat_recorded"&&r.actual===0;
   // Correction (2026-12-09): zeros without independent player-level verification are withdrawn from publication.
-  if(zeroOk&&r.settlement?.verification!=="espn_category_absent_team_total_reconciled"){out.withdrawnUnverifiedZero=(out.withdrawnUnverifiedZero??0)+1;continue;}
+  if(zeroOk&&!ZERO_VERIFIED.has(r.settlement?.verification)){out.withdrawnUnverifiedZero=(out.withdrawnUnverifiedZero??0)+1;continue;}
   if(!RULES[r.platform]||!(voidOk||zeroOk))out.unsupported.push({platform:r.platform,sport:r.sport,reason:why,outcome:r.outcome});
   if(apps.get(appearanceKey(r))?.outcome!=="pending")out.appearances.participationRecordsWithoutPendingAppearance++;}
  const uniq=new Map();

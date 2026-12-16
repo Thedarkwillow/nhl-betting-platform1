@@ -5,6 +5,7 @@
   "name": "prop-nexus-admin",
   "main": "src/index.mjs",
   "workers_dev": true,
+  "preview_urls": false,
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
   "vars": { "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" }

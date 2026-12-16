@@ -33,6 +33,7 @@ jobs:
           m=$(( 10#$(TZ=America/Los_Angeles date +%H) * 60 + 10#$(TZ=America/Los_Angeles date +%M) ))
           if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "::notice::Protected window; deploy skipped."; fi
       - name: Deploy (fails closed if Access variables are unset)
+        id: deploy
         if: github.event_name != 'pull_request' && steps.window.outputs.skip != '1'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -43,14 +44,19 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Cloudflare deploy secrets missing"; exit 1; }
           if test -n "$TEAM" && test -n "$AUD"; then echo "Access variables present: Worker will accept valid Access tokens only."; else echo "::notice::Access variables not set yet: Worker deploys in refuse-all mode."; fi
-          npx --yes wrangler@4 deploy --config admin/prop-nexus-admin/wrangler.jsonc --var "ACCESS_TEAM_DOMAIN:${TEAM}" --var "ACCESS_AUD:${AUD}"
+          npx --yes wrangler@4 deploy --config admin/prop-nexus-admin/wrangler.jsonc --var "ACCESS_TEAM_DOMAIN:${TEAM}" --var "ACCESS_AUD:${AUD}" > /tmp/deploy.log 2>&1 || { sed -E 's#[a-z0-9-]+\.workers\.dev#<account>.workers.dev#g' /tmp/deploy.log; exit 1; }
+          # Do not print the account's workers.dev subdomain in public logs.
+          sed -E 's#[a-z0-9-]+\.workers\.dev#<account>.workers.dev#g' /tmp/deploy.log
+          url=$(grep -oE 'https://prop-nexus-admin\.[a-z0-9-]+\.workers\.dev' /tmp/deploy.log | head -1 || true)
+          test -z "$url" || echo "::add-mask::$url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Verify the public URL refuses unauthenticated requests
         if: github.event_name != 'pull_request' && steps.window.outputs.skip != '1'
         env:
-          URL: ${{ vars.ADMIN_CONSOLE_URL }}
+          URL: ${{ vars.ADMIN_CONSOLE_URL || steps.deploy.outputs.url }}
         run: |
           set -euo pipefail
-          test -n "$URL" || { echo "::notice::ADMIN_CONSOLE_URL not set; skipping the external refusal check."; exit 0; }
+          test -n "$URL" || { echo "::notice::admin console URL unknown; skipping the external refusal check."; exit 0; }
           code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$URL")
           echo "unauthenticated status: $code"
           case "$code" in 302|401|403) echo "PASS: refused or redirected to Access login";; *) echo "::error::Admin console answered $code without Access"; exit 1;; esac

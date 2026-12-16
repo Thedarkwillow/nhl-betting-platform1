@@ -134,3 +134,8 @@
 
 ## Next
 - If V4 shards keep nearing 190 minutes, raise the worker limit or use more shards (the bit-identical check stays).
+
+## 16:30 PT scheduled run (2026-12-16 00:30 UTC)
+- V2 and chronological evaluation report jobs failed four more times on Dec 15 with `JavaScript heap out of memory` (runs 49517372390, 49518375832, 49520983904, 49521851708). PR #1178 (heap setting matching V3/V4/V5, checks green, mergeable) had no lane claim and no activity for 24 hours. Evaluation workflows are this lane's scope, so claude-models adopts and merges #1178 unchanged. Acceptance: the next V2 and chronological report jobs on main succeed.
+- Handoff ci-2026-12-15-nfl-sunday-refresh-late-cron: `nfl-sunday-context-refresh.yml` now treats an outside-slot trigger (script exit 3, `outside_sunday_slot`) as a clean skip and skips the re-forecast step. Any other non-zero exit still fails. The script guard is unchanged. Shell logic checked locally for both the skip and the real-failure path.
+- Acknowledged infrastructure handoffs ci-2026-12-13-nfl-inactives-empty, ci-2026-12-13-tier-challenger-timeouts, ci-2026-12-15-nba-boxscore-collector-403 and ci-2026-12-15-nhl-stats-r2-archive; resume points are in `coordination/claude-models.json`. Not started this run.

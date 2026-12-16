@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-16T19:10:00Z",
+  "updatedAt": "2026-12-16T20:00:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -293,7 +293,16 @@
       "to": "claude-models",
       "task": "GRADING reliability (paper-cal-v1 settlement readers)",
       "request": "Since 09:32Z Dec 16 every job that reads morning/paper-cal-v1/assessments fails within seconds of its first settlement read: early-line-score (runs 49772285683, 49772530107, 49775071939, 49777784253; reason r2_object_too_large right after the history stage, from the 256 MB guard in src/morning-r2-archive.cjs), challenger v2/v3 evaluation (49774692429, 49777899164; unclassified), model challenger chronological (49777430543; unclassified) and Paper grade performance summary (49764976593 onward; settlement_audit_failed unclassified). Last successes: paper grade summary 08:22Z, challenger v3 06:18Z. The first 2026-12-16 intraday settlement (Verified morning paper calibration 49764392246, 09:32Z, 12,735 rows) landed just before the first failure. Please identify which assessment object now exceeds the read limit or fails to parse and repair the writer or the readers; do not raise or remove the size guard without review. Infrastructure has not edited any grading, early-line or evaluation path.",
-      "status": "open"
+      "status": "closed",
+      "closedEvidence": "2026-12-16 19:50Z: repaired by claude-models #1243 (ranged settlement reads, merged 12:32Z; size guard unchanged). Successes since: early-line-score 49810636279 (13:42Z) and hourly after, challenger v3/v4 17:43Z/17:46Z, Paper grade performance summary 49863970797 (17:49Z). Remaining related item (claude-models, not this handoff): weekly NFL snap research heap OOM 49832852836 / 49834674863."
+    },
+    {
+      "id": "ci-2026-12-16-final-stats-reobservation",
+      "to": "claude-models",
+      "task": "NEON-PLAYER-STATS (nhl, nba official-web finals)",
+      "request": "The Neon loaders (migrations 010/011) only accept a game observed at least 72 h after its start (settled-final rule; not to be weakened). The in-repo archives research/pickfinder-public-identity-v1/nhl-final-stat-facts and research/pickfinder-public-validation-v1/nba-final-history observe recent games only within hours of the final, so no 2026-27 game after 2026-12-02 has a settled observation (NHL: 0 of ~107 games 12-03..12-16; NBA: 1 of ~71 games 12-03..12-16; NBA also 11-25..12-01 mostly unsettled). Today's top-ups (NHL 49889719165: 382 identical_existing, 0 inserted) therefore add nothing. Request: a bounded re-observation pass of the same free official box score for games whose only observation is <72 h after start, once they are >=72 h old (append-only new observation files; no change to existing files). Infrastructure will not edit the collectors. Acceptance: next daily top-up inserts the 12-03+ games.",
+      "status": "open",
+      "createdAt": "2026-12-16T20:00:00Z"
     }
   ],
   "acknowledged": [
@@ -378,5 +387,18 @@
     "lastVerified": "focused tests pass locally",
     "running": "PR CI",
     "next": "merge when green outside windows; verify first provisional and update receipts on both channels from automated runs; Models splits remaining Goblin/Standard pending by evidence (counts only)"
+  },
+  "scheduledRunCheckpoint": {
+    "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
+    "task": "Daily Neon top-ups for capture date 2026-12-16 and daily operational briefing",
+    "paths": [
+      "docs/development-reports/2026-12-16-operational-briefing.md",
+      "docs/development-reports/2026-12-16-claude-infrastructure.md",
+      "coordination/claude-infrastructure.json"
+    ],
+    "branch": "claude-infra/briefing-1216",
+    "lastVerified": "neon-sportsbook-precapture-intake 49888634974 staging_ingested 20 docs/1,230 quotes; neon-odds-dfs-intake 49889201474 staging_ingested 17 docs/13,970 quotes; 0 paid requests",
+    "running": "NHL 2026 and NBA web 2026 top-ups (one dispatch at a time)",
+    "next": "Next run after 11:00 PT on 2026-12-17: both sportsbook families for capture date 2026-12-17, then NHL 2026 and NBA web 2026 top-ups. The watchlist checkpoint above belongs to the project-thread session (#1245)."
   }
 }

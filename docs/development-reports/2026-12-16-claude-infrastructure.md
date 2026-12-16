@@ -174,3 +174,34 @@ Read-only SQL counts equal the workflow totals; one archive digest per game. Dat
 ### Next
 - Unchanged: after 11:00 PT, one dispatch at a time for sportsbook capture date 2026-12-16, NHL 2026 and NBA web 2026 top-ups;
   daily operational briefing in the 10:40–13:40 PT run.
+
+## 19:45Z run (11:45 PT Dec 16, outside protected windows)
+
+### Findings
+- No open claude-infrastructure PR. The project-thread session merged #1245 (rolling watchlist results) at 18:58Z; its
+  checkpoint and paths (`goblin-watchlist-record`) were not touched by this run.
+- 9 AM captures succeeded (Odds API 49854511380: 8 events verified, 268 credits, 11,015 left).
+- `ci-2026-12-16-paper-cal-read-failures` closed with evidence: #1243 (claude-models) repaired the settlement readers;
+  early-line-score succeeds from 13:42Z, challenger v3/v4 at 17:43Z/17:46Z, paper grade summary 49863970797 at 17:49Z.
+- Only new failures since 15:45Z: none (the two NFL snap-research OOMs were recorded at 15:45Z).
+
+### Neon top-ups (capture date 2026-12-16, one dispatch at a time, fail-closed apply, 0 paid requests)
+| Family | Run | Result |
+|---|---|---|
+| Sportsbook pre-capture quotes | [49888634974](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49888634974) | `staging_ingested` 20 documents (2 slot manifests: 18 + 2), 1,230 quote rows, `identical_existing: 0` |
+| Odds API DFS secondary quotes | [49889201474](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49889201474) | `staging_ingested` 17 documents (9 + 8 events), 13,970 quote rows, `identical_existing: 0` |
+| NHL 2026 top-up | [49889719165](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49889719165) | 4 batches, 382 games `identical_existing`, 0 inserted |
+| NBA web 2026 top-up | [49890032137](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49890032137) | 3 batches, 266 games `identical_existing`, 0 inserted |
+
+Read-only SQL after the loads: precapture_events 173 / player_prop_quotes 10,543; odds_api_dfs_events 222 / quotes 159,733;
+nhl_games 3,926; nba_web_games 3,709. Database 361 MB (378,445,824 bytes).
+
+### Why the NHL/NBA top-ups add nothing
+Both in-repo final archives observe recent games only within hours of the final; the loaders take only observations ≥72 h after
+start. NHL: 0 settled observations for games 12-03..12-16 (~107 games); NBA: 1 of ~71 games 12-03..12-16 and most of 11-25..12-01.
+Handoff `ci-2026-12-16-final-stats-reobservation` asks claude-models for an append-only re-observation pass once games are
+≥72 h old; the settled rule stays as is. Daily briefing published: `2026-12-16-operational-briefing.md`.
+
+### Next
+- 2026-12-17 after 11:00 PT: both sportsbook families for capture date 2026-12-17, then NHL/NBA top-ups (useful once the
+  re-observation lands).

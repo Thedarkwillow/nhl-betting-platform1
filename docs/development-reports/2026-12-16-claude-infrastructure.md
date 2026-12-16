@@ -40,3 +40,29 @@ Evidence (local): `node --test test/neon-nhl-player-game-intake.test.cjs` 5/5; `
 PostgreSQL 16; full archive load on a separate disposable cluster: 41 batches, 3,926 games (2023 1,068 / 2024 1,237 / 2025 1,239 /
 2026 382), 7,852 team rows, 93,743 skater rows, 8,304 goalie rows, 0 rejections, replay of a batch `identical_existing: 100`;
 tables ~33 MB, so staging would go from 282 MB to about 315 MB.
+
+### NEON-PLAYER-STATS — NHL loaded on staging
+#1235 merged (77f0a810) after all checks passed. 010 was applied to `br-royal-band-beb3c6j5` in one transaction; read-only SQL then
+showed the four tables with two insert-only triggers each, `pn_esports_archive_ingest` INSERT yes / UPDATE and DELETE no, and
+`pn_website_read` no SELECT.
+
+Dry run [49730993332](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49730993332) (2023, 11 batches) returned
+`rejected: {}`. Then one fail-closed apply per season, one dispatch at a time (41 batches of ≤100 games, each its own transaction),
+all `staging_ingested`, `identical_existing: 0`, 0 paid requests:
+
+| Season | Run | games | team rows | skater rows | goalie rows |
+|---|---|---|---|---|---|
+| 2023-24 | [49731180843](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49731180843) | 1,068 | 2,136 | 25,462 | 2,273 |
+| 2024-25 | [49732203295](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49732203295) | 1,237 | 2,474 | 29,547 | 2,605 |
+| 2025-26 | [49732566889](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49732566889) | 1,239 | 2,478 | 29,625 | 2,621 |
+| 2026-27 (settled ≥72 h, through 2026-12-02) | [49732995396](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49732995396) | 382 | 764 | 9,109 | 805 |
+| **Total** | | **3,926** | **7,852** | **93,743** | **8,304** |
+
+Read-only SQL returned these counts per season; the archive key equals the stored digest on every game, and the totals equal the
+local full-archive load. Database size 316 MB (284 MB before).
+
+### Next
+- Daily after 11:00 PT, one dispatch at a time: both sportsbook families for the new capture date, then NHL season 2026 with
+  `batches=15 apply=true` (games already loaded replay as `identical_existing`).
+- NBA: the in-repo `research/pickfinder-public-validation-v1/nba-final-history` archive (official nba.com box scores, 3,773 files,
+  includes 3PM) looks usable while the `cdn.nba.com` collector is blocked; it needs its own migration since 006 has no 3PM column.

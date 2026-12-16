@@ -169,7 +169,7 @@
     },
     {
       "task": "NEON-PLAYER-STATS (nhl)",
-      "status": "active (migration 010 in review)",
+      "status": "completed (nhl staging, 2023-24..2026-27 settled games)",
       "paths": [
         "apps/esports-neon/sql/010_sports_nhl_player_games.sql",
         "apps/esports-neon/ingest_nhl_player_games.py",
@@ -178,9 +178,11 @@
         "test/neon-nhl-player-game-intake.test.cjs",
         ".github/workflows/neon-nhl-player-game-intake.yml"
       ],
-      "prs": [],
+      "prs": [
+        1235
+      ],
       "dependsOn": "read-only use of the in-repo archive research/pickfinder-public-identity-v1/nhl-final-stat-facts (official api-web.nhle.com box scores, scripts/pickfinder-public-identity.cjs, claude-models; collector not edited; no PickFinder data)",
-      "next": "Archive found this run (3,701 digest-verified files, 4,088 regular-season games 2023-24..2026-27). Local full load on disposable PostgreSQL 16: 3,926 settled games (>=72 h), 7,852 team rows, 93,743 skater rows, 8,304 goalie rows, 0 rejections, replay identical; ~33 MB. After merge: apply 010 on br-royal-band-beb3c6j5 in one transaction, dry run, then bounded applies (<=100 games per transaction, batches input) and read-only SQL readback. Archive lacks PP time/PIM/plus-minus."
+      "next": "Migration 010 merged in #1235 (77f0a810) and applied to br-royal-band-beb3c6j5 in one transaction (4 tables x 2 insert-only triggers; pn_esports_archive_ingest INSERT yes / UPDATE, DELETE no; pn_website_read no SELECT). Dry run 49730993332 (2023, 11 batches) rejected {}. Fail-closed applies 49731180843 (2023), 49732203295 (2024), 49732566889 (2025), 49732995396 (2026), 41 batches of <=100, all staging_ingested, identical_existing 0, 0 paid requests. Read-only SQL: nhl_games 3,926 (1,068 / 1,237 / 1,239 / 382), nhl_team_games 7,852, nhl_skater_games 93,743, nhl_goalie_games 8,304, archive key = digest on every game; equals the local full-archive load. DB 316 MB. Next: games settling later load by re-dispatching season 2026 from offset 0 (loaded games replay as identical_existing). PP time/PIM/plus-minus not archived."
     },
     {
       "task": "NEON-SPORTSBOOK-LINES (sportsbook pre-capture quotes)",
@@ -336,20 +338,14 @@
   ],
   "checkpoint": {
     "at": "2026-12-16T06:30:00Z",
-    "task": "NEON-PLAYER-STATS (nhl) migration 010",
-    "branch": "claude-infra/neon-nhl-player-games-010",
+    "task": "NEON-PLAYER-STATS (nhl) loaded on staging",
+    "branch": "claude-infra/nhl-load-evidence-1216",
     "paths": [
-      "apps/esports-neon/sql/010_sports_nhl_player_games.sql",
-      "apps/esports-neon/ingest_nhl_player_games.py",
-      "apps/esports-neon/checks/nhl_player_game_schema.py",
-      "scripts/neon-nhl-player-game-intake.cjs",
-      "test/neon-nhl-player-game-intake.test.cjs",
-      ".github/workflows/neon-nhl-player-game-intake.yml",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-16-claude-infrastructure.md"
     ],
-    "lastVerified": "node --test test/neon-nhl-player-game-intake.test.cjs 5/5; checks/nhl_player_game_schema.py ok on disposable PostgreSQL 16; full local archive load 3,926 games, 0 rejections.",
+    "lastVerified": "sports_stats.nhl_* on staging: 3,926 games / 93,743 skater rows / 8,304 goalie rows, equal to dispatched loader totals; DB 316 MB.",
     "runningJobs": [],
-    "nextSafeStep": "Merge PR once checks pass (outside protected windows), apply 010 to staging in one transaction, dry run, bounded applies, readback. Daily after 11:00 PT: sportsbook pre-capture and Odds API DFS loads for the new capture date (one dispatch at a time)."
+    "nextSafeStep": "Daily after 11:00 PT, one dispatch at a time: neon-sportsbook-precapture-intake.yml and neon-odds-dfs-intake.yml for the new capture date, and neon-nhl-player-game-intake.yml season 2026 batches 15 apply (new settled games). Size ~12 MB/day; propose retention to Willow before 600 MB. NBA stats: claude-models handoff ci-2026-12-15-nba-boxscore-collector-403 open; check whether research/pickfinder-public-validation-v1/nba-final-history (official nba.com box scores, 3,773 files, has 3PM) can serve as the NBA source next (needs its own migration; 006 has no 3PM)."
   }
 }

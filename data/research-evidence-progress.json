@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_research_progress_counts_v1",
-  "generatedAt": "2026-12-16T05:04:00.832Z",
+  "generatedAt": "2026-12-16T05:21:59.890Z",
   "sourceReportAt": "2026-11-25T10:01:27.262Z",
   "periodHistory": {
     "accountedDays": 261,
@@ -92,7 +92,7 @@
   "selectiveAccuracy": {
     "kind": "public_selective_accuracy_first_git_counts_v1",
     "nhlReportAt": "2026-12-16T02:43:49.326Z",
-    "nflReportAt": "2026-12-15T08:59:41.343Z",
+    "nflReportAt": "2026-12-16T05:17:15.967Z",
     "nhl": {
       "registered": 1588,
       "eligible": 405,
@@ -147,7 +147,7 @@
   },
   "goblinFuture": {
     "kind": "public_goblin_independent_future_research_counts_v1",
-    "sourceReportAt": "2026-12-16T03:16:27.672Z",
+    "sourceReportAt": "2026-12-16T05:02:01.031Z",
     "nhl": {
       "sourceEligible": false,
       "examined": 0,
@@ -207,8 +207,8 @@
         "decided": 2309,
         "pushes": 0,
         "notStarted": 0,
-        "startedNoFinalWithinFourHours": 131,
-        "fourHoursWithoutOfficialPlayerStat": 35,
+        "startedNoFinalWithinFourHours": 29,
+        "fourHoursWithoutOfficialPlayerStat": 137,
         "conflictingOrInvalidFinal": 0,
         "officialGradingNeeded": 166,
         "verifiedWinRate": null,
@@ -362,14 +362,14 @@
   },
   "matchupEvidence": {
     "kind": "public_matchup_evidence_counts_v1",
-    "sourceReportAt": "2026-12-15T09:00:44.248Z",
+    "sourceReportAt": "2026-12-16T05:18:23.283Z",
     "rankingTables": 70,
     "completeRankingTables": 70,
     "teamGames": 1504,
     "reconciledPuntTeamGames": 1504,
     "reconciledKickTeamGames": 1504,
-    "punterAppearances": 1160,
-    "kickerAppearances": 1212,
+    "punterAppearances": 1500,
+    "kickerAppearances": 1508,
     "historicalOnly": true,
     "modelPromoted": false,
     "approvedPicks": 0
@@ -378,7 +378,7 @@
     "kind": "public_expanded_ml_research_counts_v1",
     "sourceReportAt": "2026-11-24T16:52:59.817419+00:00",
     "marketEvidence": {
-      "sourceReportAt": "2026-12-15T16:11:35.985Z",
+      "sourceReportAt": "2026-12-16T05:04:46.544Z",
       "acceptedArchives": 48,
       "trackedSeries": 2945,
       "repeatedSeries": 479,
@@ -393,7 +393,7 @@
     "testedThresholds": 55,
     "thresholdsBeatingAllBaselines": 16,
     "prospective": {
-      "sourceReportAt": "2026-12-15T16:11:35.985Z",
+      "sourceReportAt": "2026-12-16T05:04:46.544Z",
       "registered": 1112,
       "decided": 1008,
       "correct": 536

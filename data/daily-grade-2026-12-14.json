@@ -1,7 +1,7 @@
 {
   "kind": "public_original_daily_grade_v1",
   "slateDate": "2026-12-14",
-  "generatedAt": "2026-12-16T05:04:00.417Z",
+  "generatedAt": "2026-12-16T05:21:59.715Z",
   "nhl": {
     "status": "official_final_slate_graded",
     "scheduledGames": 5,
@@ -152,15 +152,11 @@
     },
     "distinctByMarket": {},
     "originalIdsReconciled": true,
-    "sourceReportGeneratedAt": "2026-12-15T08:58:26.329Z",
+    "sourceReportGeneratedAt": "2026-12-16T05:15:58.305Z",
     "appearanceReconciliation": {
-      "status": "identity_diagnostic_archived",
-      "sourceGradeReconciled": true,
+      "status": "awaiting_exact_id_evidence",
+      "sourceGradeReconciled": false,
       "originalUnresolved": 0,
-      "distinctThresholds": 0,
-      "distinctPlayerGames": 0,
-      "genericReasonCounts": {},
-      "otherUnclassifiedCount": 0,
       "gradeChanged": 0,
       "platformVoidsAuthenticated": false
     }

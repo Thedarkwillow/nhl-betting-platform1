@@ -350,7 +350,6 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   const verified=verifiedRoutes.get(cfg);
   if(WATCHLIST_DESTS.has(it.dest)&&(env.REQUIRE_GOBLIN_ROUTES==="1"&&!verified||verified?.raw!==(env.ELITE_STRIKERS_GOBLIN_ROUTES||undefined)))throw Error("routes_unverified");
   const target=verified?routing.selectRoute(it,verified.active):{status:"legacy"};
-  if(target.status==="standard_suppressed")continue;
   if(it.deliveryType==="watchlistTest"&&(target.status!=="routed"||target.key!==(it.testSport??"results")))throw Error("test_route_unverified");
   if(target.status==="blocked")throw Error("invalid_goblin_route");
   const channel=target.status==="routed"?target.channel:WATCHLIST_DESTS.has(it.dest)?watchlistChannel(cfg,it.dest):cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
@@ -422,7 +421,7 @@ if(require.main===module)(async()=>{
     const combined=[];for(let i=0;i<Math.max(named.length,under.length);i++){if(named[i])combined.push(named[i]);if(under[i])combined.push(under[i]);}
     const recs=items.filter(x=>x.dest==="recommendations"),summaries=items.filter(x=>x.dest!=="recommendations");
     const wl=v.destinations.goblinWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner):{items:[],stats:{status:"destination_unverified"}};
-    const sw=verifiedRoutes.has(cfg)?{items:[],stats:{status:"standard_suppressed"}}:v.destinations.standardWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{tier:"standard"}):{items:[],stats:{status:"destination_unverified"}};
+    const sw=v.destinations.standardWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{tier:"standard"}):{items:[],stats:{status:"destination_unverified"}};
     watchlistStats={goblin:wl.stats,standard:sw.stats};const watchlist=[...wl.items,...sw.items];
     // Window exception: only the watchlist for games starting within the next hour.
     if(exception)items.splice(0,items.length,...watchlist.filter(x=>x.expiresAt<=now+3600000));

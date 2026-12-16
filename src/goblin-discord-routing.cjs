@@ -21,7 +21,6 @@ function activateRoutes(config,verification){
 // The immutable message ID is never changed here. The integration must check prior claims against the
 // legacy channel and the new destination before reserving, and fail closed on unconfirmed legacy claims.
 function selectRoute(item,active){
- if(item?.dest==="standardWatchlist"&&item.deliveryType==="watchlistBatch")return {status:"standard_suppressed"};
  if(item?.dest!=="goblinWatchlist")return {status:"unrelated"};
  if(active.status==="legacy")return {status:"legacy",id:item.id};
  if(active.status!=="verified")return {status:"blocked"};

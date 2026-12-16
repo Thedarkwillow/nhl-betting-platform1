@@ -24,7 +24,10 @@ test("split destinations respect legacy claims and block partial verification",a
  const next={...item,id:"b".repeat(64)};
  await send(next);assert.equal((await send(next)).alreadyClaimed,1);
  await send({...item,id:"c".repeat(64),deliveryType:"watchlistRecord"});
- await send({...item,dest:"standardWatchlist"});
+ // Standard batches restored (owner, Dec 15): own verified channel, never a Goblin route, own ledger path.
+ const std=await send({...item,dest:"standardWatchlist"});
+ assert.equal(std.byRoute["legacy.standardWatchlist.watchlistBatch"],1);
+ assert.equal((await send({...item,dest:"standardWatchlist"})).alreadyClaimed,1);
  const pending={...item,id:"d".repeat(64)};
  map.set("morning/discord-bot-ledger/"+cfg.guildId+"/"+routes.NHL+"/goblinWatchlist/"+pending.id+"-reserved.json",Buffer.from("{}"));
  assert.equal((await send(pending)).unconfirmedClaims,1);
@@ -50,5 +53,5 @@ test("split destinations respect legacy claims and block partial verification",a
  assert.deepEqual(posted.slice(before),[routes.NBA,routes.NHL,routes.NFL]);
  wrong=true;assert.equal((await D.verify(env,cfg,client)).status,"destination_unverified");
  await assert.rejects(send(pending),/routes_unverified/);
- assert.deepEqual(posted.slice(0,before),[cfg.watchlist,routes.NHL,routes.results,routes.NFL,routes.NBA,cfg.standardWatchlist,routes.results]);
+ assert.deepEqual(posted.slice(0,before),[cfg.watchlist,routes.NHL,routes.results,cfg.standardWatchlist,routes.NFL,routes.NBA,cfg.standardWatchlist,routes.results]);
 });

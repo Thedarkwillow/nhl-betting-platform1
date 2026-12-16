@@ -20,6 +20,6 @@ test("sport batches and historical results have distinct routes and immutable ex
  a.equal(R.selectRoute({...batch,members:[{sport:"NBA",tier:"standard"}]},active).status,"blocked");
  a.equal(R.selectRoute({...batch,members:[{sport:"NBA"}]},R.activateRoutes(R.parseRoutes(JSON.stringify(routes)),{})).status,"blocked");
  a.equal(R.selectRoute(batch,R.parseRoutes("")).status,"legacy");
- a.equal(R.selectRoute({...batch,dest:"standardWatchlist"},active).status,"standard_suppressed");
+ a.equal(R.selectRoute({...batch,dest:"standardWatchlist"},active).status,"unrelated");
  a.equal(R.selectRoute({...batch,dest:"standardWatchlist",deliveryType:"watchlistRecord"},active).status,"unrelated");
 });

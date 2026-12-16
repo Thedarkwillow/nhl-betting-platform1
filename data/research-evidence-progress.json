@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_research_progress_counts_v1",
-  "generatedAt": "2026-12-16T20:33:43.172Z",
+  "generatedAt": "2026-12-16T22:17:45.092Z",
   "sourceReportAt": "2026-11-25T10:01:27.262Z",
   "periodHistory": {
     "accountedDays": 261,
@@ -91,14 +91,14 @@
   },
   "selectiveAccuracy": {
     "kind": "public_selective_accuracy_first_git_counts_v1",
-    "nhlReportAt": "2026-12-16T17:40:58.564Z",
+    "nhlReportAt": "2026-12-16T21:51:34.718Z",
     "nflReportAt": "2026-12-16T20:29:16.372Z",
     "nhl": {
       "registered": 1623,
       "eligible": 414,
       "abstained": 1209,
-      "pending": 43,
-      "decided": 371
+      "pending": 19,
+      "decided": 395
     },
     "nfl": {
       "included": 0,
@@ -115,15 +115,15 @@
   },
   "modelIdeas": {
     "kind": "public_open_model_research_coverage_v1",
-    "sourceReportAt": "2026-12-16T17:40:59.810Z",
+    "sourceReportAt": "2026-12-16T21:51:35.906Z",
     "nhl": {
       "fullRosterAuditAvailable": true,
-      "completeOfficialGames": 1807,
-      "zeroShotAppearancesRetained": 17719,
+      "completeOfficialGames": 1818,
+      "zeroShotAppearancesRetained": 17814,
       "missingShotRows": 0,
       "fullRosterAuditPass": false,
-      "syntheticShotsPredicted": 13587,
-      "syntheticBlockedShotsPredicted": 13587,
+      "syntheticShotsPredicted": 13970,
+      "syntheticBlockedShotsPredicted": 13970,
       "realPlatformLinesEvaluated": false
     },
     "nfl": {
@@ -147,7 +147,7 @@
   },
   "goblinFuture": {
     "kind": "public_goblin_independent_future_research_counts_v1",
-    "sourceReportAt": "2026-12-16T20:17:48.267Z",
+    "sourceReportAt": "2026-12-16T22:14:16.662Z",
     "nhl": {
       "sourceEligible": false,
       "examined": 0,
@@ -378,7 +378,7 @@
     "kind": "public_expanded_ml_research_counts_v1",
     "sourceReportAt": "2026-11-24T16:52:59.817419+00:00",
     "marketEvidence": {
-      "sourceReportAt": "2026-12-16T20:20:28.103Z",
+      "sourceReportAt": "2026-12-16T22:00:26.784Z",
       "acceptedArchives": 50,
       "trackedSeries": 2980,
       "repeatedSeries": 484,
@@ -393,7 +393,7 @@
     "testedThresholds": 55,
     "thresholdsBeatingAllBaselines": 16,
     "prospective": {
-      "sourceReportAt": "2026-12-16T20:20:28.103Z",
+      "sourceReportAt": "2026-12-16T22:00:26.784Z",
       "registered": 1143,
       "decided": 1095,
       "correct": 581

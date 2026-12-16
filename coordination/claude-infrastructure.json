@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-16T00:40:00Z",
+  "updatedAt": "2026-12-16T00:45:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -309,6 +309,11 @@
       "id": "owner-2026-12-15-restore-standard-watchlist",
       "decision": "Re-enable Standard watchlist batches on their own verified Standard channel, independent of the Goblin sport routes (supersedes only the Standard batch suppression in #1193).",
       "source": "Willow via coordinator, Dec 15 PT; handoff cg-20261215-restore-standard-watchlist (#1223)"
+    },
+    {
+      "id": "owner-2026-12-15-admin-console-access",
+      "decision": "Private admin console (OPS-09) is protected by Cloudflare Access (free plan). v1 is a separate read-only Worker, prop-nexus-admin, that verifies the Access token itself and fails closed.",
+      "source": "Willow decision card, Dec 15 16:33 PT"
     }
   ],
   "checkpoint": {

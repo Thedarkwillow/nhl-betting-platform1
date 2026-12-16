@@ -299,11 +299,35 @@ export async function discordTick({env,now=new Date(),client=fetch}={}){
  if(![200,204].includes(res?.status))throw Error("discord dispatch failed");
  return {decision:"discord_backup_dispatched",providerRequests:0};
 }
+// Esports new-prop watch every 30 minutes at :07/:37 (GitHub's own schedule rarely fires). Own cron, nothing else runs
+// on it; never inside the protected capture windows; a run active or started in the last 20 minutes suppresses it.
+export const ESPORTS_WATCH_WORKFLOW="esports-new-prop-watch.yml";
+export const ESPORTS_WATCH_CRON="7,37 * * * *";
+export async function esportsWatchTick({env,now=new Date(),client=fetch}={}){
+ const clock=pacificClock(now),minute=clock.hour*60+clock.minute;
+ if((minute>=350&&minute<=460)||(minute>=530&&minute<=640))return {decision:"esports_watch_protected_window",providerRequests:0};
+ const headers=dispatchHeaders(env,"esports-new-prop-watch-cron/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+ESPORTS_WATCH_WORKFLOW;
+ const at=new Date(now).getTime();
+ const list=await client(base+"/runs?per_page=100&created=>="+new Date(at-60*60000).toISOString(),{headers});
+ if(!list?.ok)throw Error("esports watch audit unavailable");
+ const d=await list.json();
+ if(!Array.isArray(d.workflow_runs)||!Number.isInteger(d.total_count)||d.total_count>d.workflow_runs.length)throw Error("esports watch audit truncated");
+ const recent=d.workflow_runs.filter(r=>r.head_branch==="main"&&["schedule","workflow_dispatch"].includes(r.event)&&Number.isFinite(Date.parse(r.created_at))&&Date.parse(r.created_at)<=at);
+ if(recent.some(r=>r.status==="in_progress"||(["queued","waiting","pending","requested"].includes(r.status)&&at-Date.parse(r.created_at)<STALE_QUEUE_MS)))return {decision:"esports_watch_active",providerRequests:0};
+ if(recent.some(r=>at-Date.parse(r.created_at)<20*60000))return {decision:"esports_watch_recent",providerRequests:0};
+ const res=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main"})});
+ if(![200,204].includes(res?.status))throw Error("esports watch dispatch failed HTTP "+Number(res?.status||0));
+ return {decision:"esports_watch_dispatched",day:clock.day,providerRequests:0};
+}
 export default {
  async scheduled(_controller,env,ctx){
   ctx.waitUntil((async()=>{
    const now=new Date();
    const clock=pacificClock(now);
+   if(_controller?.cron===ESPORTS_WATCH_CRON){
+    console.log(JSON.stringify({workflow:ESPORTS_WATCH_WORKFLOW,...await esportsWatchTick({env,now})}));
+    return;
+   }
    try{console.log(JSON.stringify({workflow:DISCORD_WORKFLOW,...await discordTick({env,now})}));}catch{console.error(JSON.stringify({workflow:DISCORD_WORKFLOW,decision:"discord_dispatch_failed"}));}
    if(HOLDS_CRONS.includes(_controller?.cron)){
     console.log(JSON.stringify({workflow:HOLDS_WORKFLOW,...await holdsTick({env,now})}));

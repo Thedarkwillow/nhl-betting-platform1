@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-16T09:30:00Z",
+  "updatedAt": "2026-12-16T12:30:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -450,10 +450,19 @@
     "ci-2026-12-13-tier-challenger-timeouts: acknowledged 2026-12-16; runtime review of the frozen V1-V4 alternate-offer step is queued in pendingTasks (no frozen file edits).",
     "ci-2026-12-15-nfl-sunday-refresh-late-cron: acknowledged 2026-12-16; branch claude/project-thread-ffmb1s makes an outside-slot trigger a clean skip (exit 0, re-forecast step skipped); script guard unchanged.",
     "ci-2026-12-15-nba-boxscore-collector-403: acknowledged 2026-12-16; cdn.nba.com scheduleLeagueV2 returns 403 to the runner. No protection bypass; next run checks whether another official schedule file is served and which archive range exists.",
-    "ci-2026-12-15-nhl-stats-r2-archive: acknowledged 2026-12-16; needs a public-source NHL game-log archive in R2 (private repo is off limits). Queued; not started."
+    "ci-2026-12-15-nhl-stats-r2-archive: acknowledged 2026-12-16; needs a public-source NHL game-log archive in R2 (private repo is off limits). Queued; not started.",
+    "ci-2026-12-16-paper-cal-read-failures: acknowledged 2026-12-16 12:30 UTC; cause found and repaired on branch claude/project-thread-9jkizo (see pendingTasks cm-settlement-read-guard)."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min.",
   "pendingTasks": [
+    {
+      "id": "cm-settlement-read-guard",
+      "task": "GRADING reliability: paper-cal-v1 settlement documents over the 256 MB read guard",
+      "check": "2026-12-16 12:20 UTC read-only size probe (branch push run 49794721132 and follow-up): daily settlement documents retain every earlier grade and grew 0.4 MB (Dec 6) -> 244 MB (Dec 15) -> 276.6 MB (Dec 16 primary). The Dec 16 primary was written by the 08:59 UTC scheduled grade run, whose readback then failed (r2_object_too_large) and the run timed out; every later reader of that key failed. No Dec 16 recovery exists. Intraday documents are <= 68 MB. Repair: src/settlement-archive.cjs reads a settlement document over the guard as 32 MB signed byte ranges (new archive.readRange, each call <= 64 MB) and parses grades one row at a time; result and digest identical to a whole read; hard ceiling 1.5 GB fails closed. archive.read() guard unchanged. Writers build bytes row by row (identical to JSON.stringify) and verify large writes by ranged readback. All 7 settlement readers switched.",
+      "acceptance": "After merge: next grade run writes 2026-12-16-recovery.json with a verified readback; Paper grade performance summary, early-line score, challenger v2/v3 and chronological runs succeed again.",
+      "followUp": "Durable: settlement documents still grow without bound (each daily doc carries all earlier grades, and readers re-read every daily doc in the lookback: V4 eval read 1.27M graded rows). Next step: readers use only the newest daily/recovery doc plus later intraday docs, or the writer stops carrying grades older than its lookback. Needed before ~1.5 GB, but the runtime cost is already large.",
+      "status": "in_progress"
+    },
     {
       "id": "cm-resume-v4-eval-timeout",
       "task": "RP-CHALLENGER-V5-124 evaluation chain (V4 report runtime)",
@@ -548,17 +557,23 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-16T09:30:00Z",
-    "task": "cm-resume-v4-eval-timeout",
+    "at": "2026-12-16T12:30:00Z",
+    "task": "cm-settlement-read-guard",
     "paths": [
-      ".github/workflows/challenger-v4-evaluation.yml"
+      "src/settlement-archive.cjs",
+      "src/morning-r2-archive.cjs",
+      "scripts/morning-paper-research.cjs",
+      "scripts/evaluate-model-challengers.cjs",
+      "scripts/publish-paper-grade-performance.cjs",
+      "scripts/neon-props-batch.cjs",
+      "scripts/audit-participation-settlements.cjs",
+      "scripts/report-lineup-correlations.cjs",
+      "scripts/resolve-pending-participation.cjs",
+      "test/settlement-archive.test.cjs"
     ],
-    "branch": "claude/project-thread-ytrdun",
-    "lastVerified": "node --test test/challenger-v4.test.cjs pass; window-hold logic checked for 05:49/05:50/07:39/07:40/08:50/10:39/10:40",
-    "running": [
-      "challenger-v4-evaluation 49733947058",
-      "challenger-v5-evaluation 49759017237"
-    ],
-    "nextSafeStep": "merge PR once checks pass outside protected windows; verify first post-merge V4 report"
+    "branch": "claude/project-thread-9jkizo",
+    "lastVerified": "node --test on 18 settlement/early-line/evaluation test files: 121 pass, 0 fail",
+    "running": [],
+    "nextSafeStep": "Merge the PR outside protected windows once checks pass; then (after 07:40 PT) confirm a grade run writes the Dec 16 recovery and the failing readers recover. Do not dispatch during 05:50-07:40 or 08:50-10:40 PT."
   }
 }

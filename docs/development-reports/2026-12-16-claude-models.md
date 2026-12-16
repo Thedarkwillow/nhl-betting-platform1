@@ -20,3 +20,22 @@
 - Outstanding: evaluate time grows with graded history; within about a week it may pass 355 min. A durable fix splits the
   development and reserve evaluations into separate jobs, which needs a non-frozen wrapper or an owner decision.
 - Still pending from earlier runs: V2 report acceptance under 180 min (#1237), Dec 16 07:45 PT snapshot shard acceptance (#1220).
+
+## 12:20 UTC run (04:20 PT): settlement documents over the 256 MB read guard
+
+- Handoff `ci-2026-12-16-paper-cal-read-failures` (claude-infrastructure) acknowledged.
+- Read-only size probe (temporary branch-push workflow, removed before the PR): daily settlement documents in
+  `morning/paper-cal-v1/assessments/` retain every earlier grade and grew 0.4 MB (Dec 6), 47.5 MB (Dec 10), 174 MB
+  (Dec 13), 244 MB (Dec 15) to **276.6 MB (Dec 16 primary)**. Intraday documents are at most 67.8 MB.
+- Sequence: the 08:59 UTC scheduled grade run wrote the Dec 16 primary, its immutable readback failed on the 256 MB
+  guard and the job hit its 10-minute limit. Every later reader of that key failed (early-line score `r2_object_too_large`;
+  challenger v2/v3, chronological, paper grade summary and the 09:20/09:22/09:40 grade dispatches). No Dec 16 recovery exists.
+- Repair (branch `claude/project-thread-9jkizo`): `src/settlement-archive.cjs` reads a settlement document over the guard as
+  32 MB signed byte ranges (`archive.readRange`, at most 64 MB per call) and parses the grades array one row at a time.
+  Parsed result and sha256 equal a whole-object read; any other layout, truncation or a document over 1.5 GB fails closed.
+  `archive.read()` keeps its 256 MB guard. Writers build identical bytes row by row and verify large writes by ranged
+  readback. All seven settlement readers use it. Tests: `test/settlement-archive.test.cjs` plus 17 related files, 121 pass.
+- Acceptance: next grade run writes the Dec 16 recovery with a verified readback; the failing readers succeed again.
+- Follow-up (durable): documents still grow without bound and readers re-read every daily document in their lookback
+  (V4 evaluation read 1.27M graded rows). Readers should take only the newest daily or recovery document plus later
+  intraday documents, or the writer should stop carrying grades past its lookback.

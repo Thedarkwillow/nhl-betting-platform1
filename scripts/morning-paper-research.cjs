@@ -128,6 +128,9 @@ function exactOffers(offers,sport,identities,at,platform="PrizePicks"){
  });
 }
 const decode=b=>b?JSON.parse(b):null;
+// Settlement documents can exceed the 256 MB whole-object read guard; these read them as bounded ranges.
+const {readSettlement,immutableSettlement,settlementBytes}=require("../src/settlement-archive.cjs");
+const settlement=async(a,k)=>(await readSettlement(a,k))?.doc??null;
 const bytes=d=>Buffer.from(JSON.stringify(d)+"\n");
 const get=async(a,k)=>a.read(k,{missingOk:true});
 function nativeOfferValid(row,at){
@@ -386,8 +389,8 @@ async function diagnosePending(a,clock=now,{loadHistory=history}={}){
 async function settle(a,clock=now,{loadHistory=history}={}){
  const t=clock(),today=dayClock(dt(t)).date,grades=[],states=[];
  const base=archBase+"/assessments/";
- const primary=decode(await get(a,base+today+".json"));
- const recovery=decode(await get(a,base+today+"-recovery.json"));
+ const primary=await settlement(a,base+today+".json");
+ const recovery=await settlement(a,base+today+"-recovery.json");
  // One immutable primary assessment and one independent same-day recovery.
  // Never overwrite either; future dates retain their first verified outcomes.
  if(recovery)return recovery.report;
@@ -399,8 +402,8 @@ async function settle(a,clock=now,{loadHistory=history}={}){
  const retain=r=>{const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);};
  for(let i=1;i<=14;i++){
   const d=cutoffDate(t,i);
-  const [older,retry]=await Promise.all([get(a,base+d+".json"),get(a,base+d+"-recovery.json")]);
-  if(older||retry){for(const record of [decode(older),decode(retry)])for(const r of record?.grades??[])retain(r);break;}
+  const [older,retry]=await Promise.all([settlement(a,base+d+".json"),settlement(a,base+d+"-recovery.json")]);
+  if(older||retry){for(const record of [older,retry])for(const r of record?.grades??[])retain(r);break;}
  }
  for(const r of primary?.grades??[])retain(r);
  for(let day=1;day<=14;day++){
@@ -447,7 +450,7 @@ async function settle(a,clock=now,{loadHistory=history}={}){
   dailyCoverage:{dateBasis:"Pacific freeze date, not official game slate date",lookbackDays:14,scopes:states,
    unsupportedSports:["CS2","Valorant","Dota 2","League of Legends","Call of Duty","MLB","WNBA","College basketball","College football","Soccer","Tennis"].map(sport=>({sport,status:"not_covered_by_this_paper_grader",frozenRows:null})),
    directionDiagnostic:"larger frozen Higher/Lower probability if unequal and offered; per-frame rows, not user picks; not deduplicated across slots or lanes",originalDirectionalLedgerIncluded:false,operatorSettlementVerified:false}};
- await immutable(a,target,bytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));
+ await immutableSettlement(a,target,settlementBytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));
  return report;
 }
 // Same-day grading of freezes whose events have already finished. Read-only against frozen archives: it never rewrites a freeze,
@@ -489,7 +492,7 @@ function gradeDiagnostics(f,finals,now){
 }
 async function settleIntraday(a,clock=now,{loadHistory=history}={}){
  const t=clock(),today=dayClock(dt(t)).date,base=archBase+"/assessments/",target=base+today+"-intraday-"+hourOf(t)+".json";
- const existing=decode(await get(a,target));
+ const existing=await settlement(a,target);
  if(existing)return existing.report;
  const latest=loadHistory(ROOT,t);
  try{latest.push(...(await goaliePaper.readGoalie(a,t,[])).history);}catch{}
@@ -516,7 +519,7 @@ async function settleIntraday(a,clock=now,{loadHistory=history}={}){
  const report={status:"paper_intraday_grading_evaluated",date:today,assessment:"intraday",freezeDates,gradedAt:new Date(dt(t)).toISOString(),
   grades:{rows:grades.length,resolved:grades.filter(r=>r.outcome==="higher"||r.outcome==="lower"||r.outcome==="tie").length,pending:grades.filter(r=>r.outcome==="pending").length},
   diagnostics,invalidArchives:states.filter(s=>s.status==="invalid_archive").length,calibrationFitted:false,frozenPredictionsModified:false,operatorSettlementVerified:false};
- await immutable(a,target,bytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));
+ await immutableSettlement(a,target,settlementBytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));
  return report;
 }
 if(require.main===module)(async()=>{

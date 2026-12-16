@@ -9,7 +9,7 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
  if(!/^[a-f0-9]{32}$/.test(account??"")||!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket??"")||
   !/^[A-Za-z0-9]{12,128}$/.test(access??"")||typeof secret!=="string"||secret.length<16)throw Error("r2_configuration_missing");
  const host=account+".r2.cloudflarestorage.com";
- async function request(method,key,bytes){
+ async function request(method,key,bytes,extra={}){
   // Existing authorized esports final manifest is outside the morning namespace.
   // Permit the exact read-only keys; do not broaden write access.
   const esportsFinalRead=method==="GET"&&typeof key==="string"&&/^esports\/authorized-finals\/v1\/(?:latest\.json|batches\/[a-f0-9]{64}\.json)$/.test(key);
@@ -18,7 +18,7 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
   const stamp=clock().toISOString().replace(/[:-]|\.\d{3}/g,"");
   const date=stamp.slice(0,8), scope=date+"/auto/s3/aws4_request";
   const content=hash(bytes??"");
-  const headers={host,"x-amz-content-sha256":content,"x-amz-date":stamp};
+  const headers={host,"x-amz-content-sha256":content,"x-amz-date":stamp,...extra};
   if(method==="PUT"){headers["if-none-match"]="*";headers["content-type"]="application/json";}
   const names=Object.keys(headers).sort(), signed=names.join(";");
   const canonical=[method,path,"",names.map(n=>n+":"+headers[n]+"\n").join(""),signed,content].join("\n");
@@ -32,10 +32,10 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
  // If-None-Match:*, so a retry after an unseen success returns 412 (putIfAbsent -> false) and callers that need
  // the bytes verify them by readback. Each attempt is signed afresh.
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
- async function requestWithRetry(method,key,bytes,attempts=3){
+ async function requestWithRetry(method,key,bytes,attempts=3,extra={}){
   let last;
   for(let i=0;i<attempts;i++){
-   try{const r=await request(method,key,bytes);if(r.status===429||r.status>=500){last=r;if(i<attempts-1){await sleep(400*2**i);continue;}return r;}return r;}
+   try{const r=await request(method,key,bytes,extra);if(r.status===429||r.status>=500){last=r;if(i<attempts-1){await sleep(400*2**i);continue;}return r;}return r;}
    catch(e){if(e.message!=="r2_transport_failed")throw e;last=e;if(i<attempts-1){await sleep(400*2**i);continue;}throw e;}
   }
   if(last instanceof Error)throw last;return last;
@@ -54,6 +54,18 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
    if(Number(r.headers.get("content-length"))>256_000_000)throw Error("r2_object_too_large");
    const b=Buffer.from(await r.arrayBuffer());if(b.length>256_000_000)throw Error("r2_object_too_large");
    return b;
+  },
+  // One bounded byte range (each call still holds at most 64 MB). Used only by readers that stream a large
+  // immutable document piece by piece; read() keeps its 256 MB whole-object guard unchanged.
+  async readRange(key,start,end){
+   if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<start||end-start+1>64_000_000)throw Error("r2_invalid_range");
+   const r=await requestWithRetry("GET",key,undefined,3,{range:"bytes="+start+"-"+end});
+   if(r.status===404)return null;
+   if(r.status!==206)throw Error("r2_read_denied");
+   const total=Number(String(r.headers.get("content-range")??"").split("/")[1]);
+   const b=Buffer.from(await r.arrayBuffer());
+   if(!Number.isInteger(total)||b.length!==Math.min(end,total-1)-start+1)throw Error("r2_range_mismatch");
+   return {bytes:b,total};
   }
  };
 }

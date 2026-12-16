@@ -397,8 +397,9 @@
       "coordination/claude-infrastructure.json"
     ],
     "branch": "claude-infra/briefing-1216",
-    "lastVerified": "neon-sportsbook-precapture-intake 49888634974 staging_ingested 20 docs/1,230 quotes; neon-odds-dfs-intake 49889201474 staging_ingested 17 docs/13,970 quotes; 0 paid requests",
-    "running": "NHL 2026 and NBA web 2026 top-ups (one dispatch at a time)",
-    "next": "Next run after 11:00 PT on 2026-12-17: both sportsbook families for capture date 2026-12-17, then NHL 2026 and NBA web 2026 top-ups. The watchlist checkpoint above belongs to the project-thread session (#1245)."
+    "lastVerified": "neon-sportsbook-precapture-intake 49888634974 staging_ingested 20 docs/1,230 quotes; neon-odds-dfs-intake 49889201474 staging_ingested 17 docs/13,970 quotes; 0 paid requests; NHL 2026 49889719165 and NBA web 2026 49890032137 replay identical_existing (0 new settled games, see ci-2026-12-16-final-stats-reobservation); DB 361 MB",
+    "running": "none",
+    "next": "Next run after 11:00 PT on 2026-12-17: both sportsbook families for capture date 2026-12-17, then NHL 2026 and NBA web 2026 top-ups. The watchlist checkpoint above belongs to the project-thread session (#1245).",
+    "pr": "briefing PR (this branch)"
   }
 }

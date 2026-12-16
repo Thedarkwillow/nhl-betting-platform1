@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-16T06:30:00Z",
+  "updatedAt": "2026-12-16T09:30:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -455,6 +455,11 @@
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min.",
   "pendingTasks": [
     {
+      "id": "cm-resume-v4-eval-timeout",
+      "task": "RP-CHALLENGER-V5-124 evaluation chain (V4 report runtime)",
+      "check": "2026-12-16 09:30 UTC: challenger-v4-evaluation.yml report hit its 240-min limit on every full run since Dec 14 (runs 49282794762, 49425297263, 49545831467, 49721747382; last full report Dec 13 12:55 UTC run 49112179200). Stage logs: setup ~6 min, evaluate stage 12,612 s (Dec 12) and 13,911 s (Dec 13); graded rows read grew 374k->1.27M. The evaluate code (src/challenger-v4-evaluation.cjs and the frozen V1-V4 modules) is frozen, so branch claude/project-thread-ytrdun changes the workflow only: timeout 240->355 (GitHub hosted max 360) and a step that holds the publish push until any protected window ends. Acceptance: next workflow_run V4 report on main succeeds and publishes outside protected windows. Next safe step: read run 49733947058 (in progress, started 06:20 UTC on the old 240 limit, likely cancelled ~10:20 UTC) and the first post-merge run. Durable fix (evaluate stage will pass ~300 min within about a week) needs development and reserve splits in separate jobs, which needs a non-frozen wrapper or an owner decision on the frozen evaluator."
+    },
+    {
       "id": "cm-resume-eval-heap-1178",
       "task": "RP-CHALLENGER-V5-124 evaluation chain (V2 + chronological report heap)",
       "check": "2026-12-16 00:30 UTC: challenger-v2-evaluation.yml and model-challenger-evaluation.yml report jobs keep failing with 'JavaScript heap out of memory' (runs 49517372390, 49518375832, 49520983904, 49521851708 on Dec 15). Open PR #1178 (fix/evaluation-heap-dec14, NODE_OPTIONS --max-old-space-size=12288 matching V3/V4/V5; checks green, mergeable clean) had no lane claim and no activity for 24h; every lane report deferred it to 'another session'. Evaluation workflows are this lane's scope, so claude-models adopts #1178 and merges it as-is (no new edits). Acceptance: next scheduled/dispatched V2 and chronological report jobs on main succeed. 2026-12-16 06:30 UTC: chronological ACCEPTED (schedule run 49688962380 success, 33 min). V2 report run 49693953712 got past the heap limit but was cancelled by its 45-min timeout (report durations Dec 10-13: 11, 17, 20, 27, 30, 37, 42 min). Branch claude/project-thread-j2hq0t raises the report timeout 45->180 (workflow only, no model or frozen file change). Acceptance: next workflow_run V2 report on main succeeds under 180 min. Next safe step: read that run; if it passes ~150 min, propose caching outside frozen src."
@@ -541,5 +546,19 @@
       "topic": "Lane ownership",
       "decision": "Models lane handed from the project thread to the scheduled task Prop Nexus — Claude Models (v2)."
     }
-  ]
+  ],
+  "checkpoint": {
+    "at": "2026-12-16T09:30:00Z",
+    "task": "cm-resume-v4-eval-timeout",
+    "paths": [
+      ".github/workflows/challenger-v4-evaluation.yml"
+    ],
+    "branch": "claude/project-thread-ytrdun",
+    "lastVerified": "node --test test/challenger-v4.test.cjs pass; window-hold logic checked for 05:49/05:50/07:39/07:40/08:50/10:39/10:40",
+    "running": [
+      "challenger-v4-evaluation 49733947058",
+      "challenger-v5-evaluation 49759017237"
+    ],
+    "nextSafeStep": "merge PR once checks pass outside protected windows; verify first post-merge V4 report"
+  }
 }

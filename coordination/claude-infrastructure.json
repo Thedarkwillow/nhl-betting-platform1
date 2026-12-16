@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-16T20:00:00Z",
+  "updatedAt": "2026-12-16T23:50:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -401,5 +401,13 @@
     "running": "none",
     "next": "Next run after 11:00 PT on 2026-12-17: both sportsbook families for capture date 2026-12-17, then NHL 2026 and NBA web 2026 top-ups. The watchlist checkpoint above belongs to the project-thread session (#1245).",
     "pr": "briefing PR (this branch)"
+  },
+  "scheduledCheckpoint": {
+    "at": "2026-12-16T23:50:00Z",
+    "task": "scheduled monitoring run",
+    "branch": "claude-infra/checkpoint-1216-2345z",
+    "lastVerified": "Neon staging 362 MiB, props intake 49932134132 success; 2 transient failures (apt 403 in 49889540652; R2 readback timeout in 49919807854, failed job re-run as attempt 2)",
+    "running": "re-run of 49919807854",
+    "next": "2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing"
   }
 }

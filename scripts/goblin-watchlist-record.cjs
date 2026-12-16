@@ -1,13 +1,21 @@
 "use strict";
-// Daily Goblin watchlist record (owner request, Dec 13 PT). Grades exactly the picks the watchlist posted on a
-// Pacific day, from official finals only, and posts one research-only record to the same watchlist channel.
+// Daily Goblin and Standard watchlist record (owner request, Dec 13 PT). Grades exactly the picks the watchlist
+// posted on a Pacific day, from official finals only, and posts research-only records to the same channel.
 // Not platform settlement, not model qualification and never a recommendation. Pending results stay pending.
+// Rolling reporting (owner request, Dec 16 PT): from 08:00 PT the next day, post a provisional record with every
+// settled pick and the pending ones classified; afterwards post an update only for newly settled picks; post the
+// final record once nothing is pending. Each update is content-addressed, so reruns never duplicate a post.
 const {createHash}=require("node:crypto");
 const PREFIX="morning/goblin-watchlist-posts/";
+const REPORTS="morning/goblin-watchlist-reports/";
+const PROVISIONAL_HOUR=8;// 9 AM falls inside the 08:50-10:40 PT protected window, so provisional posts start at 08:00.
+const AWAIT_FINAL_MS=8*3600000;
+const LOOKBACK_DAYS=7;// open dates stay in scope until their final record is confirmed, at most this many days
 const dt=Date.parse,hash=x=>createHash("sha256").update(x).digest("hex");
 const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
 const pacificHour=t=>Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hourCycle:"h23"}).format(new Date(t)));
 const key=x=>JSON.stringify(x);
+const pickKey=m=>key([m.sport,m.offerId,m.line,m.side]);
 const validDay=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d);
 
 // Append-only manifest of posted picks: one immutable object per delivery run, numbered 0, 1, 2...
@@ -26,7 +34,7 @@ async function readPosts(a,date){
   const b=await a.read(PREFIX+date+"/"+n+".json",{missingOk:true});if(!b)break;
   const d=JSON.parse(b.toString("utf8"));
   if(d?.kind!=="goblin_watchlist_posts_v1"||d.date!==date||!Array.isArray(d.members))throw Error("watchlist_manifest_invalid");
-  for(const m of d.members){const k=key([m.sport,m.offerId,m.line,m.side]);if(!picks.has(k))picks.set(k,m);}
+  for(const m of d.members){const k=pickKey(m);if(!picks.has(k))picks.set(k,m);}
  }
  return [...picks.values()];
 }
@@ -40,19 +48,32 @@ function gradePicks(picks,identities,finals,now){
  }
  return picks.map(p=>{
   const id=identities.get(p.offerId);
-  if(!id||dt(id.startAt)!==dt(p.gameStartAt))return {...p,outcome:"pending",reason:"identity_unresolved"};
+  const notStarted=!(dt(p.gameStartAt)<=now);
+  if(!id||dt(id.startAt)!==dt(p.gameStartAt))return {...p,outcome:"pending",reason:"identity_unresolved",pendingKind:"grading_error"};
   const f=by.get(key([p.sport,p.market,String(id.playerId),String(id.eventId)]));
-  if(f===null)return {...p,outcome:"pending",reason:"conflicting_finals"};
-  if(!f||dt(f.startAt)!==dt(p.gameStartAt)||!(dt(f.availableAt)>dt(f.startAt)))return {...p,outcome:"pending",reason:"final_missing"};
+  if(f===null)return {...p,outcome:"pending",reason:"conflicting_finals",pendingKind:"grading_error"};
+  if(!f||dt(f.startAt)!==dt(p.gameStartAt)||!(dt(f.availableAt)>dt(f.startAt)))return {...p,outcome:"pending",reason:"final_missing",
+   pendingKind:notStarted?"not_started":now-dt(p.gameStartAt)<AWAIT_FINAL_MS?"awaiting_final":"final_overdue"};
   const higher=f.value>p.line,lower=f.value<p.line;
   const outcome=!higher&&!lower?"push":(p.side==="Higher"?higher:lower)?"hit":"miss";
   return {...p,outcome,actual:f.value};
  });
 }
 const label=x=>String(x).replace(/[_*~|\\]/g," ").replace(/^sog$/,"shots on goal");
-function recordItems(date,graded,tier="goblin"){
+// final_overdue only says no official final has arrived 8+ hours after start; it does not claim the stats are missing.
+const PENDING_LABEL=Object.freeze({not_started:"not started",awaiting_final:"awaiting official final",final_overdue:"official final overdue",grading_error:"grading errors"});
+function pendingLine(graded){
+ const c={};for(const g of graded)if(g.outcome==="pending"){const k=g.pendingKind??"grading_error";c[k]=(c[k]??0)+1;}
+ const parts=Object.keys(PENDING_LABEL).filter(k=>c[k]).map(k=>c[k]+" "+PENDING_LABEL[k]);
+ return parts.length?"⏳ Pending: "+parts.join(" · "):"";
+}
+// mode "final" keeps the original record IDs unless revised; "provisional" and "update" list only newly settled picks.
+// A provisional record may have no settled picks yet (counts only). Updates need at least one newly settled pick.
+function recordItems(date,graded,tier="goblin",{mode="final",fresh=null,revised=false}={}){
  const TIER=tier==="goblin"?"Goblin":"Standard";
  if(!graded.length)return [];
+ if(mode==="update"&&(!Array.isArray(fresh)||!fresh.length))return [];
+ if(mode!=="final"&&!Array.isArray(fresh))return [];
  const c=o=>graded.filter(g=>g.outcome===o).length,hits=c("hit"),misses=c("miss"),pushes=c("push"),pending=c("pending");
  const rate=(h,m)=>h+m?(100*h/(h+m)).toFixed(1)+"%":"n/a";
  const sports=[...new Set(graded.map(g=>g.sport))].sort().map(s=>{const x=graded.filter(g=>g.sport===s),h=x.filter(g=>g.outcome==="hit").length,m=x.filter(g=>g.outcome==="miss").length;return s+" "+h+"/"+(h+m)+" ("+rate(h,m)+")";});
@@ -64,23 +85,79 @@ function recordItems(date,graded,tier="goblin"){
   "Hit rate (pushes excluded): "+rate(hits,misses)+"\n"+sports.join(" · ")+"\n"+
   "Top-ranked pick per game: "+th+"/"+(th+tm)+" ("+rate(th,tm)+")\n"+
   "Graded from official finals, not platform settlement. Research scores are uncalibrated; past results are not probabilities.";
+ const pend=pendingLine(graded);
+ const head=mode==="final"?summary.replace("record — "+pretty+"**","final record — "+pretty+"**"):
+  summary.replace("**"+TIER+" Watchlist record — "+pretty+"**","**"+TIER+" Watchlist "+(mode==="provisional"?"provisional record":"update")+" — "+pretty+"**")+
+  (pend?"\n"+pend:"")+"\n"+(mode==="provisional"?"Provisional: listing the "+fresh.length+" settled picks; pending picks are reported as they settle.":"Newly settled since the last post: "+fresh.length+".");
+ const finalHead=revised?summary.replace("**"+TIER+" Watchlist record — "+pretty+"**","**"+TIER+" Watchlist final record (revision) — "+pretty+"**")+"\nSupersedes the earlier partial record for this date; earlier grades are unchanged.":summary;
  const icon={hit:"✅",miss:"❌",push:"➖",pending:"⏳"};
  const lines=[];
  for(const x of [...games.values()].sort((a,b)=>dt(a[0].gameStartAt)-dt(b[0].gameStartAt)||a[0].sport.localeCompare(b[0].sport))){
+  if(mode!=="final"&&!x.some(g=>fresh.includes(g)))continue;
   lines.push("**"+x[0].sport+" · "+[x[0].team,x[0].opponent].sort().join(" vs ")+"**");
-  for(const g of [...x].sort((a,b)=>(b.score??0)-(a.score??0)))lines.push(icon[g.outcome]+" "+label(g.player)+" "+g.side+" "+g.line+" "+label(g.market)+(Number.isFinite(g.actual)?" — "+g.actual:""));
+  for(const g of [...x].sort((a,b)=>(b.score??0)-(a.score??0)).filter(g=>mode==="final"||fresh.includes(g)))lines.push(icon[g.outcome]+" "+label(g.player)+" "+g.side+" "+g.line+" "+label(g.market)+(Number.isFinite(g.actual)?" — "+g.actual:""));
  }
  const chunks=[];let cur="";
  for(const l of lines){if(cur&&(cur+"\n"+l).length>1800){chunks.push(cur);cur="";}cur=cur?cur+"\n"+l:l;}
  if(cur)chunks.push(cur);
- const parts=[summary,...chunks.map((t,i)=>"**"+TIER+" Watchlist record — "+pretty+" (details "+(i+1)+"/"+chunks.length+")**\n"+t)];
- return parts.map((content,i)=>({id:hash(key(tier==="goblin"?["es_goblin_watchlist_record_v1",date,i]:["es_standard_watchlist_record_v1",date,i])),dest:tier+"Watchlist",platform:"PrizePicks",deliveryType:"watchlistRecord",content}));
+ const title=mode==="final"?(revised?"final record (revision)":"record"):mode==="provisional"?"provisional record":"update";
+ const parts=[mode==="final"?finalHead:head,...chunks.map((t,i)=>"**"+TIER+" Watchlist "+title+" — "+pretty+" (details "+(i+1)+"/"+chunks.length+")**\n"+t)];
+ // Final records keep their original stable IDs. Provisional/update IDs are derived from the exact set of newly
+ // settled picks, so a rerun with the same state reuses the same IDs and the ledger suppresses duplicates.
+ // Revision identity covers the verified outcomes and the whole content, so a changed grade can never reuse an ID.
+ const rev=hash(key([(mode==="final"?graded:fresh).map(g=>[pickKey(g),g.outcome,g.actual??null]).sort((x,y)=>x[0].localeCompare(y[0])),parts]));
+ const original=mode==="final"&&!revised;
+ return parts.map((content,i)=>({id:hash(key(original?(tier==="goblin"?["es_goblin_watchlist_record_v1",date,i]:["es_standard_watchlist_record_v1",date,i]):["es_watchlist_rolling_record_v1",tier,date,mode,rev,i])),dest:tier+"Watchlist",platform:"PrizePicks",deliveryType:"watchlistRecord",content}));
 }
-// Post when every pick is graded, or from noon Pacific on the following day with pending picks shown.
+// Final once every pick is graded. Provisional reporting from 08:00 Pacific on the following day.
 function ready(date,graded,now){
  if(!graded.length)return false;
  if(graded.every(g=>g.outcome!=="pending"))return true;
- return day(now)>date&&pacificHour(now)>=12;
+ return day(now)>date&&pacificHour(now)>=PROVISIONAL_HOUR;
+}
+// Per date and tier, append-only: plan/<n>.json is written before delivery with the exact items; done/<n>.json is
+// written only once every item of plan n is confirmed. A run first finishes an unconfirmed plan exactly as stored
+// (same IDs and content), so a grade that changes mid-delivery can never alter a half-sent revision.
+const planKey=(date,tier,n)=>REPORTS+date+"/"+tier+"/plan/"+n+".json",doneKey=(date,tier,n)=>REPORTS+date+"/"+tier+"/done/"+n+".json";
+async function readState(a,date,tier){
+ const reported=new Set();let plans=0,done=0,open=null,final=false;
+ for(let n=0;n<1000;n++){
+  const b=await a.read(planKey(date,tier,n),{missingOk:true});if(!b)break;
+  const d=JSON.parse(b.toString("utf8"));
+  if(d?.kind!=="watchlist_report_plan_v1"||d.date!==date||d.tier!==tier||d.n!==n||!Array.isArray(d.settled)||!Array.isArray(d.items))throw Error("watchlist_report_manifest_invalid");
+  plans++;
+  if(await a.read(doneKey(date,tier,n),{missingOk:true})){done++;for(const k of d.settled)reported.add(k);if(d.mode==="final")final=true;}
+  else if(open)throw Error("watchlist_report_manifest_gap");
+  else open=d;
+ }
+ return {reported,plans,done,open,final};
+}
+async function putOnce(a,k,obj){
+ const bytes=Buffer.from(JSON.stringify(obj)+"\n");
+ if(!await a.putIfAbsent(k,bytes)){const got=await a.read(k);if(!Buffer.isBuffer(got)||!bytes.equals(got))throw Error("watchlist_report_conflict");return false;}
+ const got=await a.read(k);if(!Buffer.isBuffer(got)||!bytes.equals(got))throw Error("watchlist_report_readback_failed");return true;
+}
+async function savePlan(a,date,tier,n,p,items,at){
+ const obj={kind:"watchlist_report_plan_v1",date,tier,n,mode:p.mode,plannedAt:new Date(at).toISOString(),settled:p.fresh.map(pickKey).sort(),items:items.map(({id,dest,platform,deliveryType,content})=>({id,dest,platform,deliveryType,content}))};
+ await putOnce(a,planKey(date,tier,n),obj);
+ return JSON.parse((await a.read(planKey(date,tier,n))).toString("utf8"));
+}
+const markDone=(a,date,tier,n,at)=>putOnce(a,doneKey(date,tier,n),{kind:"watchlist_report_done_v1",date,tier,n,confirmedAt:new Date(at).toISOString()});
+// Final once every pick is graded (posted immediately). Provisional reporting from 08:00 Pacific the next day.
+function ready(date,graded,now){
+ if(!graded.length)return false;
+ if(graded.every(g=>g.outcome!=="pending"))return true;
+ return day(now)>date&&pacificHour(now)>=PROVISIONAL_HOUR;
+}
+// state: {reported:Set of settled pick keys already confirmed, done:number of confirmed posts, final:boolean}
+function plan(date,graded,state,now){
+ const st=state instanceof Set?{reported:state,done:state.size?1:0,final:false}:state;
+ if(!graded.length||st.final)return {mode:null,fresh:[]};
+ const fresh=graded.filter(g=>g.outcome!=="pending"&&!st.reported.has(pickKey(g)));
+ if(graded.every(g=>g.outcome!=="pending"))return {mode:"final",fresh};
+ if(!ready(date,graded,now))return {mode:null,fresh:[]};
+ if(!st.done)return {mode:"provisional",fresh};
+ return fresh.length?{mode:"update",fresh}:{mode:null,fresh:[]};
 }
 async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOffers},date,now){
  const out=new Map(),groups=new Map();
@@ -99,9 +176,19 @@ async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOff
  }
  return out;
 }
+// True when the original record's first part already has a delivery claim (confirmed or reserved) on any channel.
+async function legacyPartial(a,date,tier,deps){
+ if(typeof deps.legacyClaimed!=="function")return false;
+ const id=hash(key(tier==="goblin"?["es_goblin_watchlist_record_v1",date,0]:["es_standard_watchlist_record_v1",date,0]));
+ return await deps.legacyClaimed(tier+"Watchlist",id);
+}
 async function build(a,date,now,deps){
  const all=await readPosts(a,date);
  if(!all.length)return [];
+ // Closed dates (final confirmed for every tier that posted) cost no grading work.
+ const tiers=[...new Set(all.map(p=>p.tier??"goblin"))];
+ const states=new Map();for(const t of tiers)states.set(t,await readState(a,date,t));
+ if(tiers.every(t=>states.get(t).final))return tiers.map(tier=>({tier,date,picks:all.filter(p=>(p.tier??"goblin")===tier).length,closed:true,items:[]}));
  const identities=await resolveIdentities(a,all,deps,date,now);
  const finals=[...new Set(all.map(p=>p.sport))].flatMap(sport=>deps.history(deps.root,new Date(now).toISOString(),{sport}));
  const out=[];
@@ -110,11 +197,44 @@ async function build(a,date,now,deps){
   const graded=gradePicks(picks,identities,finals,now);
   const counts={};for(const g of graded)counts[g.outcome]=(counts[g.outcome]??0)+1;
   const reasons={};for(const g of graded)if(g.reason)reasons[g.reason]=(reasons[g.reason]??0)+1;
-  out.push({tier,date,picks:picks.length,counts,pendingReasons:reasons,ready:ready(date,graded,now),items:recordItems(date,graded,tier)});
+  const kinds={};for(const g of graded)if(g.pendingKind)kinds[g.pendingKind]=(kinds[g.pendingKind]??0)+1;
+  const state=states.get(tier);let p=plan(date,graded,state,now);
+  // Before rolling reports, the original final IDs could already hold a partial (pending) record for this date.
+  // Such a date gets no new provisional or update; only a labelled final revision once everything is graded.
+  const legacy=state.done===0&&p.mode!==null&&await legacyPartial(a,date,tier,deps);
+  if(legacy&&p.mode!=="final")p={mode:null,fresh:[],legacyPartial:true};
+  const revised=p.mode==="final"&&(state.done>0||legacy);
+  out.push({tier,date,picks:picks.length,counts,pendingReasons:reasons,pendingKinds:kinds,mode:p.mode,fresh:p.fresh.length,ready:p.mode!==null,
+   state:{plans:state.plans,done:state.done,final:state.final},open:state.open,plan:p,
+   items:p.mode?recordItems(date,graded,tier,{mode:p.mode,fresh:p.fresh,revised}):[]});
  }
  return out;
 }
-module.exports={recordPosts,readPosts,gradePicks,recordItems,ready,build,resolveIdentities,PREFIX};
+// Dates still open: the last LOOKBACK_DAYS Pacific dates (oldest first), so a date pending at midnight is kept.
+function openDates(now){const out=[];for(let i=LOOKBACK_DAYS;i>=0;i--){const d=day(now-i*86400000);if(!out.includes(d))out.push(d);}return out;}
+// One pass over every open date. send(r,items,label) delivers and returns true only when every item is confirmed.
+async function run(a,now,deps,{send,verified=()=>true,preview=false}){
+ const log=[];
+ for(const date of openDates(now)){
+  for(const r of await build(a,date,now,deps)){
+  if(r.closed)continue;
+  const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,pendingKinds:r.pendingKinds,mode:r.mode,newlySettled:r.fresh,ready:r.ready,reports:r.state};
+  // Preview: print the planned record (owner-authorized derived names) without posting anything.
+  if(preview){log.push({status:"record_preview",...summary,text:r.items.map(it=>it.content)});continue;}
+  if(!verified(r.tier)){log.push(({status:"record_channel_unverified",...summary}));continue;}
+  // Finish a stored, partly confirmed plan exactly as planned before planning anything new.
+  if(r.open){const ok=await send(r,r.open.items,r.open.n);if(ok)await markDone(a,date,r.tier,r.open.n,now);log.push({status:ok?"record_plan_resumed":"record_plan_incomplete",...summary,plan:r.open.n});continue;}
+  // Fail closed: never publish while any posted pick can't be tied back to its original archived offer.
+  if(r.pendingReasons.identity_unresolved){log.push(({status:"record_identity_unresolved_suppressed",...summary}));continue;}
+  if(!r.mode||!r.items.length){log.push(({status:"record_not_ready",...summary}));continue;}
+  const n=r.state.plans,stored=await savePlan(a,date,r.tier,n,r.plan,r.items,now);
+  log.push(({status:"record_planned",...summary,plan:n,messages:stored.items.length}));
+  if(await send(r,stored.items,n)){await markDone(a,date,r.tier,n,now);log.push({status:"record_plan_confirmed",tier:r.tier,date,plan:n});}
+  }
+ }
+ return log;
+}
+module.exports={run,recordPosts,readPosts,gradePicks,recordItems,ready,plan,readState,savePlan,markDone,pickKey,build,resolveIdentities,openDates,PREFIX,REPORTS};
 if(require.main===module)(async()=>{
  const D=require("./discord-bot-destinations.cjs"),{protectedWindow}=require("./elite-strikers-discord-outbound.cjs");
  const now=Date.now();
@@ -126,19 +246,18 @@ if(require.main===module)(async()=>{
   history:require("./morning-paper-research.cjs").history,asOfIdentity:require("./current-independent-identity.cjs").asOfIdentity,root:require("node:path").resolve(__dirname,"..")};
  const v=await D.verify(process.env,cfg);
  if(![v.destinations?.goblinWatchlist,v.destinations?.standardWatchlist].includes("verified")){console.log(JSON.stringify({status:"watchlist_unverified"}));process.exitCode=1;return;}
- for(const date of [day(now-86400000),day(now)]){
-  for(const r of await build(a,date,now,deps)){
-  const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,ready:r.ready};
-  // Preview: print the provisional pick-by-pick record (owner-authorized derived names) without posting anything.
-  if(process.env.RECORD_PREVIEW==="1"){console.log(JSON.stringify({status:"record_preview",...summary}));for(const it of r.items)console.log(it.content);continue;}
-  // Fail closed: never publish while any posted pick can't be tied back to its original archived offer.
-  if(r.pendingReasons.identity_unresolved){console.log(JSON.stringify({status:"record_identity_unresolved_suppressed",...summary}));process.exitCode=1;continue;}
-  if(!r.ready){console.log(JSON.stringify({status:"record_not_ready",...summary}));continue;}
-  if(v.destinations?.[r.tier+"Watchlist"]!=="verified"){console.log(JSON.stringify({status:"record_channel_unverified",...summary}));continue;}
-  const out=await D.deliver(a,process.env,cfg,r.items,fetch,{botId:v.botId,production:true});
-  console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"record_delivery_unconfirmed":out.sent?"record_delivered":"record_already_delivered",...summary,messages:r.items.length,byRoute:out.byRoute,sent:out.sent,alreadyClaimed:out.alreadyClaimed,failed:out.failed,unconfirmedClaims:out.unconfirmedClaims}));
+ // Claims made under the original record IDs (before rolling reports) on the watchlist ledger paths.
+ deps.legacyClaimed=async(dest,id)=>{for(const ch of [cfg.watchlist,cfg.standardWatchlist].filter(Boolean))for(const sfx of ["-confirmed.json","-reserved.json"])
+  if(await a.read("morning/discord-bot-ledger/"+cfg.guildId+"/"+ch+"/"+dest+"/"+id+sfx,{missingOk:true}))return true;return false;};
+ const send=async(r,items,label)=>{
+  const out=await D.deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true});
+  console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"record_delivery_unconfirmed":out.sent?"record_delivered":"record_already_delivered",plan:label,tier:r.tier,date:r.date,messages:items.length,byRoute:out.byRoute,sent:out.sent,alreadyClaimed:out.alreadyClaimed,failed:out.failed,unconfirmedClaims:out.unconfirmedClaims}));
   if(out.failed||out.unconfirmedClaims)process.exitCode=1;
-  }
+  return !out.failed&&!out.unconfirmedClaims&&out.sent+out.alreadyClaimed===items.length;
+ };
+ for(const line of await run(a,now,deps,{send,verified:t=>v.destinations?.[t+"Watchlist"]==="verified",preview:process.env.RECORD_PREVIEW==="1"})){
+  console.log(JSON.stringify(line.status?line:{status:"record_preview_text"}));if(line.text)for(const t of line.text)console.log(t);
+  if(line.status==="record_identity_unresolved_suppressed")process.exitCode=1;
  }
 })().catch(e=>{console.error(JSON.stringify({status:"goblin_watchlist_record_failed",reason:String(e?.message||"error").replace(/[^a-z_ ]/gi,"").slice(0,60)}));process.exitCode=1;});
 

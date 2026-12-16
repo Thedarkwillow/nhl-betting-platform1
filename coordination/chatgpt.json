@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-15T05:02:13Z",
+  "updatedAt": "2026-12-16T00:09:01Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -187,6 +187,13 @@
       "to": "claude-infrastructure",
       "task": "COORDINATION-CONTINUITY",
       "request": "Please acknowledge in your lane file on your next normal run. Keep a short resumable checkpoint with your active task, paths, branch or PR, last verified check and next safe action. If interrupted and able to record it, open a handoff to chatgpt with the exact work released and any remaining active jobs. On return, check chatgpt claims before overlapping work and record resumption. No extra runs or usage. Do not publish personal or account details.",
+      "status": "open"
+    },
+    {
+      "id": "cg-20261215-restore-standard-watchlist",
+      "to": "claude-infrastructure",
+      "task": "RP-DISCORD-EXTERNAL-127-GOBLIN-WATCHLIST",
+      "request": "Owner explicitly requests re-enable the existing Standard watchlist props independently of Goblin sport channels (Dec 15 PT); supersedes the Standard batch suppression in #1193 only. Current code has two suppression gates: scripts/discord-bot-destinations.cjs production sw selection returns standard_suppressed if verifiedRoutes.has(cfg), and src/goblin-discord-routing.cjs selectRoute returns standard_suppressed for standardWatchlist/watchlistBatch. Restore the previously verified Standard generation branch and route Standard batches to their existing verified separate Standard channel (unrelated route, never Goblin channel); preserve fail-closed verification, explicit original offered side, archive identity, derived publication rights, freshness, pregame expiry, no uncertain participation, research-only label, separate 4-send cap, stable es_standard_watchlist_v1 IDs and unchanged ledger, kill switch, capture windows, existing daily results and all Goblin routes. Check Standard route verification at the delivery boundary, including unverified channel, distinct channel ID, split/legacy routes, no cross-route fallback and no duplicate deliveries. Update obsolete suppression tests in test/goblin-discord-routing.test.cjs and integration tests in test/discord-bot-destinations.test.cjs, run existing focused/full regression, merge when eligible under owner standing approval. Verify a genuine automatic production run with positive PrizePicks.standardWatchlist.watchlistBatch after channel response and immutable receipt readback, no failed/unconfirmed sends, Goblin alerts unaffected; do not count tests or results as new batches. Verify subsequent dedup, no paid pulls, no changes to qualification/model or historical records. Owner requests actual restore, not merely monitoring. Active Infrastructure claims on sender and watchlist remain intact; please implement or explicitly release exact paths for ChatGPT to do so.",
       "status": "open"
     }
   ],

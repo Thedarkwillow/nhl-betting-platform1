@@ -1,0 +1,94 @@
+name: NBA official-web final Neon intake
+on:
+  pull_request:
+    paths: ['scripts/neon-nba-web-final-intake.cjs','test/neon-nba-web-final-intake.test.cjs','apps/esports-neon/ingest_nba_web_finals.py','apps/esports-neon/ingest_nba_boxscores.py','apps/esports-neon/checks/nba_web_final_schema.py','apps/esports-neon/sql/011_sports_nba_web_finals.sql','.github/workflows/neon-nba-web-final-intake.yml','apps/esports-neon/sql/010_sports_nhl_player_games.sql','apps/esports-neon/sql/001_esports.sql','apps/esports-neon/sql/002_player_props.sql','apps/esports-neon/sql/003_restricted_esports_archive.sql','apps/esports-neon/sql/004_public_sport_summary.sql','apps/esports-neon/sql/005_esports_valorant_stats.sql','apps/esports-neon/sql/006_sports_nba_boxscores.sql','apps/esports-neon/sql/007_sports_nfl_player_games.sql','apps/esports-neon/sql/008_sportsbook_precapture_quotes.sql','apps/esports-neon/sql/009_odds_api_dfs_quotes.sql']
+  workflow_dispatch:
+    inputs:
+      season: {description: 'NBA season start year (2023-2026)', required: true, default: '2025', type: string}
+      offset: {description: 'Offset into settled games sorted by game ID', required: true, default: '0', type: string}
+      limit: {description: 'Bounded batch (1–100)', required: true, default: '100', type: string}
+      batches: {description: 'Consecutive bounded batches in this run (1–15), each its own transaction; stops on the first failure', required: true, default: '1', type: string}
+      apply: {description: 'Apply to explicitly configured staging only', required: true, default: false, type: boolean}
+permissions:
+  contents: read
+concurrency:
+  group: neon-nba-web-final-intake
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ci_esports
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres -d ci_esports" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            test
+            apps/esports-neon
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/neon-nba-web-final-intake.test.cjs
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install 'psycopg[binary]==3.2.13'
+      - run: python apps/esports-neon/checks/nba_web_final_schema.py
+  intake:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            apps/esports-neon
+            research/pickfinder-public-validation-v1/nba-final-history
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/setup-python@v5
+        if: inputs.apply && vars.ESPORTS_NEON_STAGING_WRITE_ENABLED == '1'
+        with: {python-version: '3.12'}
+      - name: Install staging client
+        if: inputs.apply && vars.ESPORTS_NEON_STAGING_WRITE_ENABLED == '1'
+        run: pip install 'psycopg[binary]==3.2.13'
+      - name: Fail closed if apply was requested but disabled
+        if: inputs.apply && vars.ESPORTS_NEON_STAGING_WRITE_ENABLED != '1'
+        run: exit 1
+      - name: Read bounded existing archive (counts only) and insert each batch to pinned staging target
+        env:
+          SEASON: ${{ inputs.season }}
+          OFFSET: ${{ inputs.offset }}
+          BATCH_LIMIT: ${{ inputs.limit }}
+          BATCHES: ${{ inputs.batches }}
+          APPLY: ${{ inputs.apply && vars.ESPORTS_NEON_STAGING_WRITE_ENABLED == '1' }}
+          ESPORTS_NEON_STAGING_WRITE_ENABLED: ${{ vars.ESPORTS_NEON_STAGING_WRITE_ENABLED }}
+          ESPORTS_NEON_STAGING_HOST: ${{ vars.ESPORTS_NEON_STAGING_HOST }}
+          ESPORTS_NEON_STAGING_WRITER_DATABASE_URL: ${{ secrets.ESPORTS_NEON_STAGING_WRITER_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          case "$BATCHES" in [1-9]|1[0-5]) ;; *) echo '{"status":"invalid_batches"}'; exit 1;; esac
+          offset="$OFFSET"
+          for i in $(seq 1 "$BATCHES"); do
+            out="$RUNNER_TEMP/nba-web-final-batch-$i.json"
+            node --max-old-space-size=4096 scripts/neon-nba-web-final-intake.cjs "$SEASON" "$offset" "$BATCH_LIMIT" "$out" | tee "$RUNNER_TEMP/summary.json"
+            if [ "$APPLY" = "true" ]; then python apps/esports-neon/ingest_nba_web_finals.py "$out"; fi
+            rm -f "$out"
+            scanned=$(node -e 'console.log(require(process.argv[1]).scanned)' "$RUNNER_TEMP/summary.json")
+            offset=$(node -e 'console.log(require(process.argv[1]).nextOffset)' "$RUNNER_TEMP/summary.json")
+            [ "$scanned" -lt "$BATCH_LIMIT" ] && break
+          done
+          echo "{\"nextOffset\":$offset}"
+      - name: Remove temporary files
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/nba-web-final-batch-*.json "$RUNNER_TEMP/summary.json"

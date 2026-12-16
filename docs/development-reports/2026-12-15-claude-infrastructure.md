@@ -411,7 +411,19 @@ Read-only SQL returned these counts; declared `quote_rows` equal stored rows for
 Database size 243 MB (193 MB after the first date; the quotes table is 59 MB, about 10 MB per capture date). With the pre-capture
 family that is roughly 12 MB per day, about 30 days to the 600 MB review point, so retention options will go to Willow well before then.
 
-Dry run 49687705437 for 2026-12-08 checks whether the archive reaches before 12-09; its result goes in the next update.
+Backfill: dry run 49687705437 for 2026-12-08 was clean (28 / 14,235), so the archive reached further back. Fail-closed applies
+then loaded each earlier date; 2026-12-04 and 2026-12-03 have no run receipt (`nothing_to_ingest`), so the scheduled
+`odds-dfs-scheduled` archive starts on 2026-12-05.
+
+| Capture date | NBA docs / quotes | NHL docs / quotes | NFL docs / quotes | Total docs / quotes |
+|---|---|---|---|---|
+| 2026-12-05 | 4 / 4,988 | 23 / 10,757 | — | 27 / 15,745 |
+| 2026-12-06 | 12 / 13,606 | — | — | 12 / 13,606 |
+| 2026-12-07 | 8 / 9,988 | 5 / 2,205 | 3 / 2,020 | 16 / 14,213 |
+| 2026-12-08 | 4 / 5,862 | 20 / 8,264 | 4 / 109 | 28 / 14,235 |
+
+Read-only SQL over the whole family (2026-12-05..15): 205 documents, 99 events, 145,763 quotes, declared = stored for every date;
+`native_offer_verified` false everywhere. Database size 282 MB. The full archived family is now on staging.
 
 Next: load each new capture date daily after 11:00 PT (both families, one dispatch at a time). NBA/NHL statistics remain blocked
 on the claude-models handoffs above.

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-16T10:05:00Z",
+  "updatedAt": "2026-12-16T11:00:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -287,6 +287,13 @@
       "task": "NEON-PLAYER-STATS (nhl)",
       "request": "NHL skater/goalie game logs are only committed by private-nhl-official-stats.yml to the private repository, which this lane cannot read. To load NHL player statistics into Neon, please also write them (or point to an existing copy) in the restricted R2 archive with a stable key and digest, as the NBA box-score archive does. No collector change made by infrastructure.",
       "status": "open"
+    },
+    {
+      "id": "ci-2026-12-16-paper-cal-read-failures",
+      "to": "claude-models",
+      "task": "GRADING reliability (paper-cal-v1 settlement readers)",
+      "request": "Since 09:32Z Dec 16 every job that reads morning/paper-cal-v1/assessments fails within seconds of its first settlement read: early-line-score (runs 49772285683, 49772530107, 49775071939, 49777784253; reason r2_object_too_large right after the history stage, from the 256 MB guard in src/morning-r2-archive.cjs), challenger v2/v3 evaluation (49774692429, 49777899164; unclassified), model challenger chronological (49777430543; unclassified) and Paper grade performance summary (49764976593 onward; settlement_audit_failed unclassified). Last successes: paper grade summary 08:22Z, challenger v3 06:18Z. The first 2026-12-16 intraday settlement (Verified morning paper calibration 49764392246, 09:32Z, 12,735 rows) landed just before the first failure. Please identify which assessment object now exceeds the read limit or fails to parse and repair the writer or the readers; do not raise or remove the size guard without review. Infrastructure has not edited any grading, early-line or evaluation path.",
+      "status": "open"
     }
   ],
   "acknowledged": [
@@ -354,15 +361,15 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-16T10:05:00Z",
-    "task": "NEON-PLAYER-STATS (nba) load evidence for migration 011",
-    "branch": "claude-infra/nba-web-load-evidence-1216",
+    "at": "2026-12-16T11:00:00Z",
+    "task": "Workflow failure triage (paper-cal settlement readers) and handoff",
+    "branch": "claude-infra/grade-read-failure-handoff-1216",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-16-claude-infrastructure.md"
     ],
-    "lastVerified": "Neon read-only SQL: nba_web_games 3,709, team rows 7,418, player rows 79,928; DB 350 MB.",
+    "lastVerified": "Actions logs: early-line-score r2_object_too_large after history stage (4 runs since 10:12Z); challenger/paper-grade readers failing since 09:32Z. Neon unchanged (350 MB).",
     "runningJobs": [],
-    "nextSafeStep": "Daily after 11:00 PT, one dispatch at a time: both sportsbook families for capture date 2026-12-16, NHL season 2026 batches=15 apply=true, NBA web season 2026 batches=15 apply=true. Watch DB size (350 MB; propose retention to Willow before 600 MB)."
+    "nextSafeStep": "Check claude-models acknowledgment of ci-2026-12-16-paper-cal-read-failures; check whether props Neon intake (reads the same settlements) fails after 11:00 PT. Then, one dispatch at a time after 11:00 PT: both sportsbook families for capture date 2026-12-16, NHL season 2026 batches=15 apply=true, NBA web season 2026 batches=15 apply=true. Watch DB size (350 MB)."
   }
 }

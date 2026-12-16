@@ -135,3 +135,21 @@ Read-only SQL counts equal the workflow totals; one archive digest per game. Dat
 - After 11:00 PT, one dispatch at a time: both sportsbook families for capture date 2026-12-16, NHL season 2026 and NBA web season
   2026 with `batches=15 apply=true` (loaded games replay as `identical_existing`).
 - Size: 350 MB of the 1 GiB branch limit; retention options go to Willow before 600 MB.
+
+## 10:45Z run (02:45 PT Dec 16, outside protected windows)
+
+### Findings
+- No open claude-infrastructure PR and no other lane branch on these paths; claude-models branch `claude/project-thread-ytrdun`
+  (V4 evaluation timeout) was merged as #1239.
+- New failure family since 09:32Z: every reader of `morning/paper-cal-v1/assessments` fails within seconds of its first
+  settlement read. `Early-line forecasts` score jobs (49772285683, 49772530107, 49775071939, 49777784253) stop with
+  `r2_object_too_large` (256 MB guard in `src/morning-r2-archive.cjs`) right after the history stage; challenger v2/v3
+  (49774692429, 49777899164), chronological (49777430543) and `Paper grade performance summary` (since 49764976593) stop
+  `unclassified`. Last successes: paper grade summary 08:22Z, challenger v3 06:18Z. The first Dec 16 intraday settlement
+  (49764392246, 09:32Z, 12,735 rows) landed just before the first failure.
+- These paths belong to claude-models; handoff `ci-2026-12-16-paper-cal-read-failures` opened. No grading, early-line or
+  evaluation code changed by infrastructure; the size guard is not to be weakened without review.
+
+### Next
+- Watch the props Neon intake after 11:00 PT: it reads the same settlement keys and may fail the same way.
+- Unchanged: after 11:00 PT, one dispatch at a time for sportsbook capture date 2026-12-16, NHL 2026 and NBA web 2026 top-ups.

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-16T00:45:00Z",
+  "updatedAt": "2026-12-16T01:00:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -186,7 +186,7 @@
     },
     {
       "task": "NEON-SPORTSBOOK-LINES (Odds API DFS-region secondary quotes)",
-      "status": "active (migration 009 in review)",
+      "status": "active (loaded on staging 2026-12-09..15)",
       "paths": [
         "apps/esports-neon/sql/009_odds_api_dfs_quotes.sql",
         "apps/esports-neon/ingest_odds_dfs.py",
@@ -195,9 +195,11 @@
         "test/neon-odds-dfs-intake.test.cjs",
         ".github/workflows/neon-odds-dfs-intake.yml"
       ],
-      "prs": [],
+      "prs": [
+        1222
+      ],
       "dependsOn": "Reads (never edits) scripts/odds-dfs-board-recovery.cjs and its restricted archive morning/<date>/<slot>/odds-dfs-scheduled/ (run-receipt, per-event receipt, event document).",
-      "next": "CI and merge; rehearse 009 on br-royal-band-beb3c6j5 inside a rolled-back block, then apply in one transaction; dry run per capture date; bounded applies with read-only count readback; report DB size."
+      "next": "Migration 009 merged in #1222 (f41a5b7d); rehearsed on br-royal-band-beb3c6j5 in a rolled-back block, then applied in one transaction (4 triggers; ingest INSERT yes / UPDATE no; pn_website_read no SELECT). Dry runs 12-15/12-14/12-09/12-13 rejected {}; fail-closed applies 12-09..15 all staging_ingested, identical_existing 0, 0 paid requests. Read-only SQL: 122 documents, 57 events, 14 run receipts, 87,964 quotes (64,730 prizepicks / 23,234 underdog labels), declared = stored per date and sport; native_offer_verified false on every row. DB 243 MB (quotes table 59 MB, ~10 MB per capture date). Remaining: load each new capture date daily after 11:00 PT together with the pre-capture family; dispatch one run at a time (the concurrency group cancels pending runs)."
     }
   ],
   "handoffs": [
@@ -317,19 +319,15 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-15T23:50:00Z",
-    "task": "NEON-SPORTSBOOK-LINES Odds API DFS-region quotes (migration 009)",
-    "branch": "claude-infra/neon-odds-dfs-009",
+    "at": "2026-12-16T01:00:00Z",
+    "task": "NEON-SPORTSBOOK-LINES Odds API DFS-region quotes loaded on staging",
+    "branch": "claude-infra/odds-dfs-load-evidence-1215",
     "paths": [
-      "apps/esports-neon/sql/009_odds_api_dfs_quotes.sql",
-      "apps/esports-neon/ingest_odds_dfs.py",
-      "apps/esports-neon/checks/odds_dfs_schema.py",
-      "scripts/neon-odds-dfs-intake.cjs",
-      "test/neon-odds-dfs-intake.test.cjs",
-      ".github/workflows/neon-odds-dfs-intake.yml"
+      "coordination/claude-infrastructure.json",
+      "docs/development-reports/2026-12-15-claude-infrastructure.md"
     ],
-    "lastVerified": "Local: node --test test/neon-odds-dfs-intake.test.cjs 3/3; checks/odds_dfs_schema.py ok on disposable PostgreSQL 16.",
+    "lastVerified": "sportsbook_quotes.odds_api_dfs_* on staging: 122 documents / 87,964 quotes (2026-12-09..15), declared = stored; DB 243 MB.",
     "runningJobs": [],
-    "nextSafeStep": "Merge after CI; staging rehearsal then apply of 009; dry runs per date before any apply. Daily pre-capture loads continue after 11:00 PT."
+    "nextSafeStep": "Daily after 11:00 PT, one dispatch at a time: neon-sportsbook-precapture-intake.yml and neon-odds-dfs-intake.yml for the new capture date (apply=true; fail-closed). Watch size: ~12 MB/day across both families; propose retention to Willow before 600 MB. NBA/NHL stats still wait on claude-models handoffs ci-2026-12-15-nba-boxscore-collector-403 and ci-2026-12-15-nhl-stats-r2-archive."
   }
 }

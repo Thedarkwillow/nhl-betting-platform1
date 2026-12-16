@@ -383,3 +383,35 @@ Workflow `neon-odds-dfs-intake.yml` (dispatch: date/offset/limit ≤100/apply) u
 Evidence (local): `node --test test/neon-odds-dfs-intake.test.cjs` 3/3; `checks/odds_dfs_schema.py` ok on disposable PostgreSQL 16.
 Size note: about 20 events × ~800 quotes × 2 slots per day — the dry runs will give exact counts; the per-date load plan and
 size check (DB 171 MB, propose retention before 600 MB) come before any bulk apply.
+
+### NEON-SPORTSBOOK-LINES — Odds API DFS-region quotes loaded on staging
+#1222 merged (f41a5b7d) after all checks passed. 009 was first rehearsed on `br-royal-band-beb3c6j5` inside a block ending in a
+raised exception (4 triggers; ingest login INSERT yes / UPDATE no; `pn_website_read` no SELECT; tables absent afterwards), then
+applied in one transaction. The existing `pn_sportsbook_quotes_writer` grant to `pn_esports_archive_ingest` covers the new tables.
+
+Dry runs 12-15, 12-14, 12-09 and 12-13 returned `rejected: {}`. Every date was then applied by a fail-closed run (the loader step
+validates the whole date and exits before any insert on a rejection); all `staging_ingested`, `identical_existing: 0`, 0 paid
+requests. Note: this workflow's concurrency group cancels pending runs, so dispatch one run at a time (five early dispatches were
+cancelled before running and re-dispatched).
+
+| Capture date | NBA docs / quotes | NHL docs / quotes | NFL docs / quotes | Total docs / quotes |
+|---|---|---|---|---|
+| 2026-12-09 | 5 / 2,120 | 6 / 2,727 | 7 / 4,664 | 18 / 9,511 |
+| 2026-12-10 | 12 / 14,069 | — | — | 12 / 14,069 |
+| 2026-12-11 | 2 / 2,504 | 8 / 3,765 | 7 / 5,115 | 17 / 11,384 |
+| 2026-12-12 | 12 / 13,643 | 1 / 409 | — | 13 / 14,052 |
+| 2026-12-13 | 4 / 4,138 | 6 / 2,712 | 5 / 4,952 | 15 / 11,802 |
+| 2026-12-14 | 6 / 6,519 | 10 / 4,158 | 3 / 2,093 | 19 / 12,770 |
+| 2026-12-15 | 4 / 4,870 | 22 / 9,463 | 2 / 43 | 28 / 14,376 |
+| **Total** | | | | **122 / 87,964** |
+
+Read-only SQL returned these counts; declared `quote_rows` equal stored rows for every date and sport; 57 events, 14 run receipts;
+64,730 rows labelled `prizepicks` and 23,234 `underdog` by the provider (multiplier present on the 23,234 underdog rows only);
+`native_offer_verified` is false on every document. No esports events appeared in these run receipts.
+Database size 243 MB (193 MB after the first date; the quotes table is 59 MB, about 10 MB per capture date). With the pre-capture
+family that is roughly 12 MB per day, about 30 days to the 600 MB review point, so retention options will go to Willow well before then.
+
+Dry run 49687705437 for 2026-12-08 checks whether the archive reaches before 12-09; its result goes in the next update.
+
+Next: load each new capture date daily after 11:00 PT (both families, one dispatch at a time). NBA/NHL statistics remain blocked
+on the claude-models handoffs above.

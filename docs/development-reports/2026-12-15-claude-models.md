@@ -144,3 +144,10 @@
 - All 2,152 new rows are NFL `player_in_game_final_available` with start date 2026-12-15 UTC (the Monday night game). The official final for that exact player and market exists, so these are ungraded rows, not missing data.
 - Timing: the Dec 15 primary and recovery daily assessments were both written by 14:50 UTC (run 49567903353), before the week-14 finals reached the history archive (public-nfl-native-history runs 49632286326 and 49662055013, commit f51940fe at 22:23 UTC). Intraday grading covers only today's and yesterday's freezes, so rows frozen on earlier boards wait for the next daily assessment, which regrades 14 freeze days.
 - Acceptance: the Dec 16 03:50 PT primary assessment and the next backlog refresh bring this group to about 0. The remaining 343 (NFL 331 absent on Dec 13 waiting on nflverse participation, NBA 12) are unchanged.
+
+## 17:00 PT: settling the Dec 13 unresolved rows (owner request)
+Participation receipt from paper-grade-performance run 49663345684 (22:29 UTC):
+- 235 NFL rows: weekly roster status RES (159) or DEV (76) and no snap, while the team's snap list is populated. These players did not take part. PrizePicks removes a player who plays no snap and Underdog voids a player who does not participate, so they now void as `not_on_game_day_roster_no_snap`. Before this change only INA and ACT-without-snap were voided.
+- 96 NFL kicker rows (48 kicking_points, 48 fg_made) for one PHI kicker in 2026_14_IND_PHI. The official final has no PHI touchdown and no PHI kick. A zero settles only if ESPN's final shows PHI scored under 3 points (no field goal and no extra point possible) and the official team kicking total is 0. Otherwise the row stays pending as `nfl_zero_kicking_team_scored`.
+- 12 NBA rows: `nba_player_name_unverified`. Names now fall back to the identity-verified official final rows, so the official injury report check can run. A void still needs "Out" plus absence from the official box.
+- Tests: resolve-pending-participation (8), the paper-grade-performance suite (57) and the publisher/calibration/backlog tests (30) pass.

@@ -1,6 +1,6 @@
 {
   "kind": "public_nfl_native_history_health_v1",
-  "generatedAt": "2026-12-16T21:58:32.796169Z",
+  "generatedAt": "2026-12-16T22:23:21.647617Z",
   "seasons": {
     "2022": {
       "status": "cached",
@@ -41,7 +41,7 @@
       "playerRows": 14405,
       "rosterIds": 36440,
       "completeHistoricalSeason": false,
-      "archiveDigest": "59485e6ac55364521d17433921a3f9484c01f04418af62a172ae00c3dc004747"
+      "archiveDigest": "facbd92dbb4acd9435b2c6b3fa57e174a90131b7e12924dfcf77bbb3f26f543d"
     }
   },
   "gameOddsFieldCoverage": {

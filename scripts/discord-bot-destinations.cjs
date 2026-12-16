@@ -339,12 +339,16 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
  const blocked=t=>protectedWindow(t)&&!watchlistWindowException(t,windowException);
  const token=env.DISCORD_BOT_TOKEN,res={sent:0,alreadyClaimed:0,unconfirmedClaims:0,failed:0,expired:0,byDest:{},routingMode:cfg.split?"split":"legacy",byRoute:{}};
  const sentMembers=[];Object.defineProperty(res,"sentMembers",{value:sentMembers,enumerable:false});
+ const capSent={};
  if(production&&(!cfg.verifiedSchema||cfg.status!=="enabled"||!snow(botId)))throw Error("production_config_unverified");
  for(const it of items){
   if(blocked(now())){res.protectedWindow=true;break;}
-  // Existing destinations keep the 4-send cap per run; the separate watchlist channel has its own 4-send cap.
+  // Existing destinations keep the 4-send cap per run; each watchlist channel has its own 4-send cap. With verified
+  // Goblin sport routes the cap is per routed channel (NFL, NHL, NBA, results), so one sport cannot starve another.
   const watchSent=(res.byDest.goblinWatchlist??0)+(res.byDest.standardWatchlist??0);
-  if(production&&(WATCHLIST_DESTS.has(it.dest)?(res.byDest[it.dest]??0)>=4:res.sent-watchSent>=4))continue;
+  const early=WATCHLIST_DESTS.has(it.dest)?verifiedRoutes.get(cfg):null,pre=early?routing.selectRoute(it,early.active):null;
+  const capKey=pre?.status==="routed"?"goblin."+pre.key:it.dest;
+  if(production&&(WATCHLIST_DESTS.has(it.dest)?(capSent[capKey]??0)>=4:res.sent-watchSent>=4))continue;
   if(!(DESTS.includes(it.dest)||WATCHLIST_DESTS.has(it.dest)&&watchlistChannel(cfg,it.dest)&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch","watchlistRecord","watchlistTest"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
   if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;continue;}
   const verified=verifiedRoutes.get(cfg);
@@ -381,6 +385,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   await a.putIfAbsent(confirmedKey,bytes);
   const got=await a.read(confirmedKey);if(!Buffer.isBuffer(got)||!bytes.equals(got))throw Error("delivery_receipt_readback_failed");
   res.sent++;res.byDest[it.dest]=(res.byDest[it.dest]??0)+1;
+  capSent[capKey]=(capSent[capKey]??0)+1;
   if(it.members)sentMembers.push(...it.members);
   // Only increment after the exact Discord response and immutable receipt readback succeed.
   // Report fixed enums only, never names, thresholds, channel IDs, message IDs or content.

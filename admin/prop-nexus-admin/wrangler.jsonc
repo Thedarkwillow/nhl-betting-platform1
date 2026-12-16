@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/wrangler.json",
+  // Private, read-only admin console (OPS-09 v1). Every request must carry a valid Cloudflare Access token;
+  // until ACCESS_TEAM_DOMAIN and ACCESS_AUD are set the Worker refuses all requests (fail closed).
+  "name": "prop-nexus-admin",
+  "main": "src/index.mjs",
+  "workers_dev": true,
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "vars": { "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" }
+}

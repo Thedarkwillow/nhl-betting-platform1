@@ -66,3 +66,41 @@ local full-archive load. Database size 316 MB (284 MB before).
   `batches=15 apply=true` (games already loaded replay as `identical_existing`).
 - NBA: the in-repo `research/pickfinder-public-validation-v1/nba-final-history` archive (official nba.com box scores, 3,773 files,
   includes 3PM) looks usable while the `cdn.nba.com` collector is blocked; it needs its own migration since 006 has no 3PM column.
+
+## 07:45Z run (23:45 PT Dec 15, outside protected windows)
+
+### Findings since 06:30Z
+- No new failed runs; cancellations are superseded `Early-line forecasts`, `Paper grade performance summary`, `Finals ingestion
+  watchdog` and `Publish NHL Dashboard` runs (known pattern). No open claude-infrastructure PR and no lane branch activity in the
+  last hour; no unacknowledged handoffs addressed to this lane. The 12-15 sportsbook capture date is already loaded; the next
+  capture date is 12-16 (after the morning captures).
+
+### NEON-PLAYER-STATS — NBA migration 011 (official nba.com final box scores)
+The cdn.nba.com collector behind 006 is still blocked (HTTP 403, handoff `ci-2026-12-15-nba-boxscore-collector-403`). The
+in-repo archive `research/pickfinder-public-validation-v1/nba-final-history` (3,781 files, kind `nba_official_web_final_history_v1`,
+publisher nba.com, classified `independent_declared_publisher` by `research/provenance-audit-v1/legacy-named-archives.json`; no
+PickFinder data) has three-pointers made, so it gets its own migration rather than being merged into 006.
+
+`apps/esports-neon/sql/011_sports_nba_web_finals.sql` adds `sports_stats.nba_web_games`, `nba_web_team_games`,
+`nba_web_player_games`: exact NBA game and player IDs, no names, no derived combos or fantasy scores, regular season only, observed
+≥72 h after start, provider response digest plus both schedule-evidence digests, archive key/sha256 and rights label on every row.
+Shooting splits are all-or-none and must reconcile (FGM = 2PM + 3PM, FGA = 2PA + 3PA, PTS = 2·2PM + 3·3PM + FTM, made ≤ attempted).
+One winner per game, team points = sum of player points and must agree with W/L. Insert-only triggers; SELECT/INSERT for the
+existing `pn_sports_stats_writer` only; no website or public grant. Loader `scripts/neon-nba-web-final-intake.cjs` (≤100 games per
+batch, conflicting settled observations quarantined), writer `ingest_nba_web_finals.py` (one transaction per batch, per-game
+readback of counts, team totals and a stat checksum), workflow `neon-nba-web-final-intake.yml` (same pinned-staging gate as NHL).
+
+Evidence (local): `node --test test/neon-nba-web-final-intake.test.cjs` 6/6; `checks/nba_web_final_schema.py` ok on disposable
+PostgreSQL 16; full archive load on a separate disposable cluster: 38 batches, 0 rejections, replay of a batch
+`identical_existing: 100`, tables ~27 MB (staging would go from 316 MB to about 343 MB).
+
+| Season | games | player rows | rows with shooting splits |
+|---|---|---|---|
+| 2023-24 | 1,019 | 21,865 | 21,865 |
+| 2024-25 | 1,177 | 25,128 | 25,128 |
+| 2025-26 | 1,198 | 25,945 | 25,945 |
+| 2026-27 (settled ≥72 h) | 266 | 5,924 | 5,006 |
+| **Total** | **3,660** | **78,862** | **77,944** |
+
+Not loaded: 115 games of 2026-27 observed less than 72 h after start (only one observation each; they load if a later capture
+arrives), 5 preseason and 1 playoff game. Season completeness is not verified by the archive (2023-24 has 1,019 of 1,230 games).

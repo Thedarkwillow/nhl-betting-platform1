@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-16T06:30:00Z",
+  "updatedAt": "2026-12-16T08:20:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -118,7 +118,7 @@
         1153,
         1179
       ],
-      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met — two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE — esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
+      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met \u2014 two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE \u2014 esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
     },
     {
       "task": "NEON-PLAYER-STATS (esports/valorant)",
@@ -218,6 +218,21 @@
       ],
       "dependsOn": "Reads (never edits) scripts/odds-dfs-board-recovery.cjs and its restricted archive morning/<date>/<slot>/odds-dfs-scheduled/ (run-receipt, per-event receipt, event document).",
       "next": "Migration 009 merged in #1222 (f41a5b7d); rehearsed on br-royal-band-beb3c6j5 in a rolled-back block, then applied in one transaction (4 triggers; ingest INSERT yes / UPDATE no; pn_website_read no SELECT). Dry runs 12-15/12-14/12-09/12-13 rejected {}; fail-closed applies 12-09..15 all staging_ingested, identical_existing 0, 0 paid requests. Backfill 12-05..08 by fail-closed applies (all staging_ingested, 0 rejections); 12-04 and 12-03 have no run receipts (archive starts 12-05). Read-only SQL: 205 documents, 99 events, 145,763 quotes (12-05..15), declared = stored per date; native_offer_verified false on every row. DB 282 MB. Remaining: load each new capture date daily after 11:00 PT together with the pre-capture family; dispatch one run at a time (the concurrency group cancels pending runs)."
+    },
+    {
+      "task": "NEON-PLAYER-STATS (nba, official web finals)",
+      "status": "active (migration 011 in PR; not yet applied)",
+      "paths": [
+        "apps/esports-neon/sql/011_sports_nba_web_finals.sql",
+        "apps/esports-neon/ingest_nba_web_finals.py",
+        "apps/esports-neon/checks/nba_web_final_schema.py",
+        "scripts/neon-nba-web-final-intake.cjs",
+        "test/neon-nba-web-final-intake.test.cjs",
+        ".github/workflows/neon-nba-web-final-intake.yml"
+      ],
+      "prs": [],
+      "dependsOn": "read-only use of research/pickfinder-public-validation-v1/nba-final-history (nba.com official box scores; classified independent_declared_publisher in research/provenance-audit-v1/legacy-named-archives.json; archive paths not edited)",
+      "next": "After merge: apply 011 to br-royal-band-beb3c6j5 in one transaction, verify grants by read-only SQL, dry run season 2023, then one apply dispatch per season (2023-2026, batches=15). Local full-archive load: 3,660 games / 7,320 team rows / 78,862 player rows, 0 rejections, ~27 MB."
     }
   ],
   "handoffs": [
@@ -295,7 +310,7 @@
     "ce-2026-12-15-new-prop-watch-dispatch",
     "cg-20261215-restore-standard-watchlist"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -337,15 +352,19 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-16T06:30:00Z",
-    "task": "NEON-PLAYER-STATS (nhl) loaded on staging",
-    "branch": "claude-infra/nhl-load-evidence-1216",
+    "at": "2026-12-16T08:20:00Z",
+    "task": "NEON-PLAYER-STATS (nba) migration 011 from official nba.com final box scores",
+    "branch": "claude-infra/nba-web-finals-011",
     "paths": [
+      "apps/esports-neon/sql/011_sports_nba_web_finals.sql",
+      "scripts/neon-nba-web-final-intake.cjs",
+      "apps/esports-neon/ingest_nba_web_finals.py",
+      ".github/workflows/neon-nba-web-final-intake.yml",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-16-claude-infrastructure.md"
     ],
-    "lastVerified": "sports_stats.nhl_* on staging: 3,926 games / 93,743 skater rows / 8,304 goalie rows, equal to dispatched loader totals; DB 316 MB.",
+    "lastVerified": "node test 6/6; checks/nba_web_final_schema.py ok on disposable PostgreSQL 16; local full-archive load 3,660 games, 78,862 player rows, 0 rejections, replay identical_existing 100. Staging DB 316 MB before.",
     "runningJobs": [],
-    "nextSafeStep": "Daily after 11:00 PT, one dispatch at a time: neon-sportsbook-precapture-intake.yml and neon-odds-dfs-intake.yml for the new capture date, and neon-nhl-player-game-intake.yml season 2026 batches 15 apply (new settled games). Size ~12 MB/day; propose retention to Willow before 600 MB. NBA stats: claude-models handoff ci-2026-12-15-nba-boxscore-collector-403 open; check whether research/pickfinder-public-validation-v1/nba-final-history (official nba.com box scores, 3,773 files, has 3PM) can serve as the NBA source next (needs its own migration; 006 has no 3PM)."
+    "nextSafeStep": "Merge PR once CI passes (outside protected windows), apply 011 to staging atomically, then dry run and per-season apply dispatches of neon-nba-web-final-intake.yml. Daily after 11:00 PT: sportsbook families for the new capture date and NHL season 2026 batches 15 apply."
   }
 }

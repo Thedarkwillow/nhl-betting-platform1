@@ -1,4 +1,5 @@
 "use strict";
+const {readSettlement}=require("../src/settlement-archive.cjs");
 // Restricted batch for the Neon props schema (apps/esports-neon/sql/002_player_props.sql), written by claude-models.
 // Reads only archived, digest-verified documents (pregame snapshots, paper settlements, the published qualification
 // report); never recomputes or reconstructs a prediction. Output is a local restricted file for the pinned inserter
@@ -19,9 +20,9 @@ const sameGrade=(a,b)=>DECIDED.has(a.outcome)&&a.outcome===b.outcome&&
 async function settlements(a,dates){
  const by=new Map();let docs=0;
  for(const d of dates){const intraday=Array.from({length:48},(_,h)=>SETTLE+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json");
-  for(const key of [SETTLE+d+".json",SETTLE+d+"-recovery.json",...intraday]){const raw=await a.read(key,{missingOk:true});if(!raw)continue;
-   const doc=JSON.parse(raw.toString());if(doc?.kind!=="restricted_morning_paper_settlement_v1"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
-   docs++;const digest=sha(raw);
+  for(const key of [SETTLE+d+".json",SETTLE+d+"-recovery.json",...intraday]){const got=await readSettlement(a,key);if(!got)continue;
+   const doc=got.doc;if(doc?.kind!=="restricted_morning_paper_settlement_v1"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
+   docs++;const digest=got.digest;
    for(const r of doc.grades){
     const k=okKey(r),old=by.get(k),at=doc.generatedAt??r.officialFinalAt??null;
     if(!old||old.r.outcome==="pending"&&r.outcome!=="pending"){by.set(k,{r,key,digest,at});continue;}

@@ -5,6 +5,7 @@ const {archiveFrom}=require("./morning-board-identity-join.cjs");
 const {summarize}=require("../src/paper-grade-performance.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const base="morning/paper-cal-v1/assessments/";
+const {readSettlement}=require("../src/settlement-archive.cjs");
 const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 // Loads deduplicated-by-appearance grade rows (settlements plus evidenced participation settlements).
 async function load(a,{now=()=>new Date(),lookbackDays=7}={}){
@@ -13,9 +14,9 @@ async function load(a,{now=()=>new Date(),lookbackDays=7}={}){
   const d=dayClock(t-i*86400000).date;
   const intraday=i<=1?Array.from({length:48},(_,h)=>base+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json"):[];
   for(const key of [base+d+".json",base+d+"-recovery.json",...intraday]){
-   const raw=await a.read(key,{missingOk:true});
-   if(!raw)continue;
-   const doc=JSON.parse(raw.toString());
+   const got=await readSettlement(a,key);
+   if(!got)continue;
+   const doc=got.doc;
    if(doc?.kind!=="restricted_morning_paper_settlement_v1"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
    docs++;
    for(const r of doc.grades){const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);}

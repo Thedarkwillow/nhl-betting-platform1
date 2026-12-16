@@ -1,4 +1,5 @@
 "use strict";
+const {readSettlement}=require("../src/settlement-archive.cjs");
 // Counts-only audit reconciling participation evidence records, forecast appearances and unique settlements.
 // Reads the same immutable settlement and participation chains as the grade publisher; prints no identifiers.
 const {archiveFrom}=require("./morning-board-identity-join.cjs");
@@ -20,7 +21,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=7}={}){
  const t=Date.parse(now().toISOString()),apps=new Map();
  for(let i=0;i<=lookbackDays;i++){const d=dayClock(t-i*86400000).date;
   const intraday=i<=1?Array.from({length:48},(_,h)=>BASE+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json"):[];
-  for(const key of [BASE+d+".json",BASE+d+"-recovery.json",...intraday]){const raw=await a.read(key,{missingOk:true});if(!raw)continue;const doc=JSON.parse(raw.toString());
+  for(const key of [BASE+d+".json",BASE+d+"-recovery.json",...intraday]){let got;try{got=await readSettlement(a,key);}catch(e){if(e?.message==="invalid_settlement_archive")continue;throw e;}if(!got)continue;const doc=got.doc;
    if(doc?.kind!=="restricted_morning_paper_settlement_v1")continue;
    for(const r of doc.grades??[]){const k=appearanceKey(r),o=apps.get(k);if(!o||o.outcome==="pending"&&r.outcome!=="pending")apps.set(k,r);}}}
  const part=await readParticipation(a,t,lookbackDays),partKeys=new Map(part.map(r=>[appearanceKey(r),r]));

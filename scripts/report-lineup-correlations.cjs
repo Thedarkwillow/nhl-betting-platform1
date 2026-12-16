@@ -1,4 +1,5 @@
 "use strict";
+const {readSettlement}=require("../src/settlement-archive.cjs");
 // Empirical outcome correlations between graded research forecasts, by lineup relation, for the research lineup engine.
 // Reads the immutable settlement chain (restricted), deduplicates forecasts, and publishes aggregates only.
 // Residual r = (y - p)/sqrt(p(1-p)) with p the frozen P(Higher) and y = 1 when the outcome was Higher; pushes and voids
@@ -43,7 +44,7 @@ function analyze(rows,{seed=20261209,reps=400,maxDiff=4000}={}){
 async function run(a,{now=()=>new Date(),lookbackDays=30}={}){
  const t=Date.parse(now().toISOString()),kept=new Map();let docs=0;
  for(let i=0;i<=lookbackDays;i++){const d=dayClock(t-i*86400000).date;
-  for(const key of [BASE+d+".json",BASE+d+"-recovery.json"]){const raw=await a.read(key,{missingOk:true});if(!raw)continue;const doc=JSON.parse(raw.toString());
+  for(const key of [BASE+d+".json",BASE+d+"-recovery.json"]){let got;try{got=await readSettlement(a,key);}catch(e){if(e?.message==="invalid_settlement_archive")continue;throw e;}if(!got)continue;const doc=got.doc;
    if(doc?.kind!=="restricted_morning_paper_settlement_v1")continue;docs++;
    for(const r of doc.grades??[]){if(!["higher","lower"].includes(r.outcome)||!Number.isFinite(pHigher(r.probability)))continue;const k=fKey(r);if(!kept.has(k))kept.set(k,r);}}}
  const rows=[...kept.values()].map(r=>({sport:r.sport,market:r.market,eventId:String(r.eventId),playerId:String(r.playerId),team:r.team??r.identity?.team??null,

@@ -57,3 +57,13 @@
 - New failures since 15:45Z (claude-models workflows, not edited): NFL archived pregame forecast and finals grading
   50112295007 ("NFL source refresh incomplete", fail-closed), Verified morning paper calibration 50112576136 (grade step exit 1).
 - Neon staging 398,827,520 bytes (380 MiB); props.grades 52,751; qualification run 67: 650 slices, 0 qualified.
+
+### Neon top-ups (capture date 2026-12-17, after 11:00 PT, one dispatch at a time, fail-closed apply, 0 paid requests)
+| Family | Run | Result |
+|---|---|---|
+| Sportsbook pre-capture quotes | [50133433126](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50133433126) | `staging_ingested` 20 documents, 1,254 quotes (NBA 254, NHL 894, NFL 106), `identical_existing: 0`, `rejected: {}` |
+| Odds API DFS secondary quotes | [50134508144](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50134508144) | `staging_ingested` 19 documents, 14,696 quotes (NBA 7,390, NHL 5,268, NFL 2,038), `identical_existing: 0`, `rejected: {}` |
+
+Read-back by read-only SQL: precapture_events 193 / player_prop_quotes 11,797 (+20 / +1,254); odds_api_dfs_events 241 /
+odds_api_dfs_quotes 174,429 (+19 / +14,696). Database 409,567,232 bytes (391 MiB). NHL/NBA stats top-ups skipped: no new
+games pass the ≥72 h observation rule until `ci-2026-12-16-final-stats-reobservation` is handled.

@@ -35,7 +35,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,6 +59,14 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           NODE_OPTIONS: --max-old-space-size=12288
         run: node scripts/evaluate-challenger-v5.cjs data/challenger-v5-evaluation.json
+      - name: Hold the publish push until any protected capture window has ended
+        if: steps.window.outputs.skip != '1'
+        run: |
+          # A long evaluation can finish inside 05:50-07:40 or 08:50-10:40 Pacific; publishing pushes to main, so wait.
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          end=0
+          if [ "$m" -ge 350 ] && [ "$m" -lt 460 ]; then end=460; elif [ "$m" -ge 530 ] && [ "$m" -lt 640 ]; then end=640; fi
+          if [ "$end" -gt 0 ]; then echo "{\"status\":\"publish_held_for_protected_window\",\"minutes\":$((end-m+1))}"; sleep $(( (end-m+1)*60 )); fi
       - name: Validate and publish only the approved derived report
         if: steps.window.outputs.skip != '1'
         run: node scripts/publish-pickfinder-derived.cjs data/challenger-v5-evaluation.json

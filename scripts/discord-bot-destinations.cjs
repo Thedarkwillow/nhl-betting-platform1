@@ -13,7 +13,7 @@ const API="https://discord.com/api/v10",snow=x=>typeof x==="string"&&/^\d{17,20}
 const DESTS=["newProps","lineChanges","recommendations"];
 // Optional research watchlist channels (Goblin and Standard), each with its own channel, cap and dedup ledger.
 const routing=require("../src/goblin-discord-routing.cjs");
-const verifiedRoutes=new WeakMap();
+const verifiedRoutes=new WeakMap(),verifiedStandardRoutes=new WeakMap();
 const WATCHLIST_DESTS=new Set(["goblinWatchlist","standardWatchlist"]);
 const watchlistChannel=(cfg,dest)=>dest==="goblinWatchlist"?cfg.watchlist:dest==="standardWatchlist"?cfg.standardWatchlist:null;
 const hash=x=>createHash("sha256").update(x).digest("hex");
@@ -58,18 +58,21 @@ async function api(client,token,method,path,body){
  return {status:429,ok:false};
 }
 async function verify(env,cfg,client=fetch){
- verifiedRoutes.delete(cfg);
+ verifiedRoutes.delete(cfg);verifiedStandardRoutes.delete(cfg);
  const token=env.DISCORD_BOT_TOKEN;if(!token)return {status:"bot_token_missing"};
  const me=await api(client,token,"GET","/users/@me");if(me.status!==200)return {status:"bot_authentication_failed"};
  const bot=await me.json();if(bot?.bot!==true||!snow(bot.id))return {status:"bot_authentication_failed"};
  const out={},targets=cfg.split?Object.entries(cfg.split).flatMap(([p,channels])=>DESTS.map(d=>[p+"."+d,channels[d]])):DESTS.map(d=>[d,cfg.channels[d]]);
  if(cfg.watchlist&&!env.ELITE_STRIKERS_GOBLIN_ROUTES)targets.push(["goblinWatchlist",cfg.watchlist]);
- if(cfg.standardWatchlist)targets.push(["standardWatchlist",cfg.standardWatchlist]);
+ if(cfg.standardWatchlist&&!env.ELITE_STRIKERS_STANDARD_ROUTES&&env.REQUIRE_STANDARD_ROUTES!=="1")targets.push(["standardWatchlist",cfg.standardWatchlist]);
  if(env.REQUIRE_GOBLIN_ROUTES==="1"&&!env.ELITE_STRIKERS_GOBLIN_ROUTES)return {status:"missing_goblin_routes",destinations:{}};
- const parsed=routing.parseRoutes(env.ELITE_STRIKERS_GOBLIN_ROUTES,[cfg.watchlist,...targets.map(([,id])=>id),...Object.values(cfg.channels)]);
+ const parsed=routing.parseRoutes(env.ELITE_STRIKERS_GOBLIN_ROUTES,[cfg.watchlist,cfg.standardWatchlist,...targets.map(([,id])=>id),...Object.values(cfg.channels)]);
  if(parsed.status==="configured"&&cfg.watchlist){
   for(const k of routing.KEYS)targets.push(["goblin."+k,parsed.routes[k]]);
  }else if(parsed.status!=="legacy")return {status:"invalid_goblin_routes",destinations:{}};
+ const standard=routing.parseRoutes(env.ELITE_STRIKERS_STANDARD_ROUTES,[cfg.watchlist,cfg.standardWatchlist,...targets.map(([,id])=>id),...Object.values(cfg.channels)],"standard");
+ if(standard.status==="configured"&&cfg.standardWatchlist){for(const k of routing.KEYS)targets.push(["standard."+k,standard.routes[k]]);}
+ else if(standard.status!=="legacy"||env.REQUIRE_STANDARD_ROUTES==="1")out.standardWatchlist=standard.status==="legacy"?"missing_standard_routes":"invalid_standard_routes";
  for(const [d,id] of targets){const r=await api(client,token,"GET","/channels/"+id);const j=r.status===200?await r.json():null;
   out[d]=j&&j.id===id&&j.guild_id===cfg.guildId&&j.type===0?"verified":"unverified_http_"+r.status;}
  if(parsed.status==="configured"){
@@ -78,7 +81,14 @@ async function verify(env,cfg,client=fetch){
   out.goblinWatchlist="verified";
   verifiedRoutes.set(cfg,{active,raw:env.ELITE_STRIKERS_GOBLIN_ROUTES});
  }
- return {status:targets.every(([d])=>WATCHLIST_DESTS.has(d)||out[d]==="verified")?"all_destinations_verified":"destination_unverified",destinations:out,botId:bot.id};
+ if(standard.status==="configured"&&cfg.standardWatchlist){
+  const active=routing.activateRoutes(standard,Object.fromEntries(routing.KEYS.map(k=>[k,out["standard."+k]])),"standard");
+  out.standardWatchlist=active.status==="verified"?"verified":"standard_routes_unverified";
+  if(active.status==="verified")verifiedStandardRoutes.set(cfg,{active,raw:env.ELITE_STRIKERS_STANDARD_ROUTES});
+ }
+ const baseVerified=targets.every(([d])=>WATCHLIST_DESTS.has(d)||d.startsWith("standard.")||out[d]==="verified");
+ const standardExpected=env.REQUIRE_STANDARD_ROUTES==="1"||!!env.ELITE_STRIKERS_STANDARD_ROUTES;
+ return {status:!baseVerified?"destination_unverified":standardExpected&&out.standardWatchlist!=="verified"?"standard_destination_unverified":"all_destinations_verified",destinations:out,botId:bot.id};
 }
 
 // Public aggregates only: never read restricted player-level Underdog rows. The comparison
@@ -346,21 +356,24 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   // Existing destinations keep the 4-send cap per run; each watchlist channel has its own 4-send cap. With verified
   // Goblin sport routes the cap is per routed channel (NFL, NHL, NBA, results), so one sport cannot starve another.
   const watchSent=(res.byDest.goblinWatchlist??0)+(res.byDest.standardWatchlist??0);
-  const early=WATCHLIST_DESTS.has(it.dest)?verifiedRoutes.get(cfg):null,pre=early?routing.selectRoute(it,early.active):null;
-  const capKey=pre?.status==="routed"?"goblin."+pre.key:it.dest;
+  const tier=it.dest==="standardWatchlist"?"standard":"goblin";
+  const early=WATCHLIST_DESTS.has(it.dest)?(tier==="standard"?verifiedStandardRoutes:verifiedRoutes).get(cfg):null,pre=early?routing.selectRoute(it,early.active,tier):null;
+  const capKey=pre?.status==="routed"?tier+"."+pre.key:it.dest;
   if(production&&(WATCHLIST_DESTS.has(it.dest)?(capSent[capKey]??0)>=4:res.sent-watchSent>=4))continue;
   if(!(DESTS.includes(it.dest)||WATCHLIST_DESTS.has(it.dest)&&watchlistChannel(cfg,it.dest)&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch","watchlistRecord","watchlistTest"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
   if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;continue;}
   const verified=verifiedRoutes.get(cfg);
   if(WATCHLIST_DESTS.has(it.dest)&&(env.REQUIRE_GOBLIN_ROUTES==="1"&&!verified||verified?.raw!==(env.ELITE_STRIKERS_GOBLIN_ROUTES||undefined)))throw Error("routes_unverified");
-  const target=verified?routing.selectRoute(it,verified.active):{status:"legacy"};
+  const std=verifiedStandardRoutes.get(cfg);
+  if(it.dest==="standardWatchlist"&&((env.REQUIRE_STANDARD_ROUTES==="1"||env.ELITE_STRIKERS_STANDARD_ROUTES)&&!std||std?.raw!==(env.ELITE_STRIKERS_STANDARD_ROUTES||undefined)))throw Error("standard_routes_unverified");
+  const target=early?routing.selectRoute(it,early.active,tier):{status:"legacy"};
   if(it.deliveryType==="watchlistTest"&&(target.status!=="routed"||target.key!==(it.testSport??"results")))throw Error("test_route_unverified");
-  if(target.status==="blocked")throw Error("invalid_goblin_route");
+  if(target.status==="blocked")throw Error("invalid_"+tier+"_route");
   const channel=target.status==="routed"?target.channel:WATCHLIST_DESTS.has(it.dest)?watchlistChannel(cfg,it.dest):cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
   if(!snow(channel))throw Error("unverified_platform_route");
   // Keep one atomic claim across legacy, split and rollback runs. Also honor preexisting destination claims.
   const ledger=id=>"morning/discord-bot-ledger/"+cfg.guildId+"/"+id+"/"+it.dest+"/"+it.id;
-  const base=ledger(target.status==="routed"?cfg.watchlist:channel);
+  const base=ledger(target.status==="routed"?watchlistChannel(cfg,it.dest):channel);
   if(target.status==="routed"){
    const prior=await a.read(ledger(channel)+"-confirmed.json",{missingOk:true});
    if(prior){
@@ -390,7 +403,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   // Only increment after the exact Discord response and immutable receipt readback succeed.
   // Report fixed enums only, never names, thresholds, channel IDs, message IDs or content.
   const type=["namedObservation","watchlistBatch","watchlistRecord","watchlistTest","qualified","aggregate"].includes(it.deliveryType)?it.deliveryType:"other";
-  const routeKey=target.status==="routed"?"goblin."+target.key+"."+type:(cfg.split?it.platform:"legacy")+"."+it.dest+"."+type;
+  const routeKey=target.status==="routed"?tier+"."+target.key+"."+type:(cfg.split?it.platform:"legacy")+"."+it.dest+"."+type;
   res.byRoute[routeKey]=(res.byRoute[routeKey]??0)+1;
  }
  return res;
@@ -403,7 +416,10 @@ if(require.main===module)(async()=>{
  if(!["verify","test","deliver"].includes(mode))throw Error("unsupported_mode");
  if(!["enabled","configured_disabled"].includes(cfg.status)){console.log(JSON.stringify({status:cfg.status,delivery:"inactive"}));if(mode==="deliver")process.exitCode=1;return;}
  const v=await verify(process.env,cfg);console.log(JSON.stringify({verify:{status:v.status,destinations:v.destinations}}));
- if(v.status!=="all_destinations_verified"){process.exitCode=1;return;}
+ if(v.status!=="all_destinations_verified"){
+  process.exitCode=1;
+  if(v.status!=="standard_destination_unverified"||mode!=="deliver")return;
+ }
  if(mode==="verify")return;
  const {archiveFrom}=require("./morning-board-identity-join.cjs"),a=archiveFrom(process.env);
  if(mode==="test"){const run=process.env.GITHUB_RUN_ID??"local";

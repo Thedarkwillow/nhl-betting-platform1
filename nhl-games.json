@@ -2,38 +2,66 @@
   "schemaVersion": 1,
   "kind": "public_official_nhl_game_status_not_prop_lines",
   "source": "NHL Web API",
-  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-16",
-  "pacificDate": "2026-12-16",
-  "observedAtUTC": "2026-12-16T23:26:26.855Z",
+  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-17",
+  "pacificDate": "2026-12-17",
+  "observedAtUTC": "2026-12-17T18:57:41.242Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
-      "gameId": 2026020547,
-      "startTimeUTC": "2026-12-17T00:30:00Z",
+      "gameId": 2026020551,
+      "startTimeUTC": "2026-12-18T00:00:00Z",
       "state": "FUT",
-      "away": "NYR",
-      "home": "PHI"
+      "away": "STL",
+      "home": "BOS"
     },
     {
-      "gameId": 2026020548,
-      "startTimeUTC": "2026-12-17T02:00:00Z",
+      "gameId": 2026020552,
+      "startTimeUTC": "2026-12-18T00:00:00Z",
       "state": "FUT",
-      "away": "NYI",
-      "home": "COL"
+      "away": "CGY",
+      "home": "TBL"
     },
     {
-      "gameId": 2026020549,
-      "startTimeUTC": "2026-12-17T02:00:00Z",
+      "gameId": 2026020554,
+      "startTimeUTC": "2026-12-18T00:00:00Z",
       "state": "FUT",
-      "away": "VAN",
-      "home": "ANA"
+      "away": "LAK",
+      "home": "PIT"
     },
     {
-      "gameId": 2026020550,
-      "startTimeUTC": "2026-12-17T03:00:00Z",
+      "gameId": 2026020555,
+      "startTimeUTC": "2026-12-18T00:00:00Z",
       "state": "FUT",
-      "away": "SJS",
-      "home": "VGK"
+      "away": "DET",
+      "home": "WSH"
+    },
+    {
+      "gameId": 2026020556,
+      "startTimeUTC": "2026-12-18T00:00:00Z",
+      "state": "FUT",
+      "away": "SEA",
+      "home": "CBJ"
+    },
+    {
+      "gameId": 2026020553,
+      "startTimeUTC": "2026-12-18T00:30:00Z",
+      "state": "FUT",
+      "away": "TOR",
+      "home": "NJD"
+    },
+    {
+      "gameId": 2026020557,
+      "startTimeUTC": "2026-12-18T01:00:00Z",
+      "state": "FUT",
+      "away": "DAL",
+      "home": "EDM"
+    },
+    {
+      "gameId": 2026020558,
+      "startTimeUTC": "2026-12-18T02:00:00Z",
+      "state": "FUT",
+      "away": "CAR",
+      "home": "UTA"
     }
   ]
 }

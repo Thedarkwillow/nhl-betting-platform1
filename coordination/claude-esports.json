@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-17T01:55:00Z",
+  "updatedAt": "2026-12-17T04:50:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -267,6 +267,7 @@
     "Dec 15 07:50Z run: after #1201 COD and LOL now appear in watch results (run 49479241941: both no_pregame_offers) but CS2 still got 429 twice (start 06:29Z, right after the sports :27 poll). This PR allows up to 2 retries per league (3 per run) and starts chained polls >=4 min after a sports slot. Next run: confirm a watch run reaches all 5 titles. CS2 waits for Kaggle v16; Dota 8 pending; Infra PR #1181 open.",
     "Dec 15 10:45Z run: #1205 verified (watch runs 49491658700 and 49507244329 reached all 5 titles, <=1 retry). Kaggle still v15; Dota 12 graded/8 pending; no failed esports runs. Next: CS2 grading on Kaggle v16; Dota 8 pending; Infra PR #1181 open.",
     "Dec 16 10:50Z run: no failed esports runs in 24h. New-prop watch now dispatched every 30 min (e.g. 49776959806: all 5 titles, CS2 10 first-seen frozen with readback; CS2 freeze bound 5 of 17 games, mostly one_team_only/too_few_exact_names against Kaggle v15). Kaggle still v15 (49753044591). Dota 12 graded/8 pending unchanged. No code change. Next: CS2 grading and binding coverage on Kaggle v16; Dota 8 pending.",
-    "Dec 17 01:50Z run: no failed esports runs in 24h. Kaggle still v15 (upstream lastUpdated 2026-12-12T23:50Z; run 49940174387 version_already_archived). CS2 run 49944177791: 2 of 10 games bound, 18 offers already frozen; 233 rows pending (213 dataset_not_yet_past_start, 20 not_started); 2 games team_label_conflict (Kaggle latest team disagrees with partner label, likely roster moves; gate kept, no guessing). Dota run 49949739883: 12 graded (8 correct, Brier 0.2559), 8 still no_series_found_after_24h. No code change. Next: CS2 grading on Kaggle v16; Dota 8 pending."
+    "Dec 17 01:50Z run: no failed esports runs in 24h. Kaggle still v15 (upstream lastUpdated 2026-12-12T23:50Z; run 49940174387 version_already_archived). CS2 run 49944177791: 2 of 10 games bound, 18 offers already frozen; 233 rows pending (213 dataset_not_yet_past_start, 20 not_started); 2 games team_label_conflict (Kaggle latest team disagrees with partner label, likely roster moves; gate kept, no guessing). Dota run 49949739883: 12 graded (8 correct, Brier 0.2559), 8 still no_series_found_after_24h. No code change. Next: CS2 grading on Kaggle v16; Dota 8 pending.",
+    "Dec 17 04:50Z run: no failed esports runs since 01:50Z (new-prop watch 49977204138, COD 49968586077, BreakingPoint 49966817243, OpenDota 49966817296 all success; gol.gg 49974916851 in progress). No new handoffs to claude-esports. No code change. Next: CS2 grading on Kaggle v16 (still v15 at last check); Dota 8 pending."
   ]
 }

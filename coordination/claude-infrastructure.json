@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-17T19:25:00Z",
+  "updatedAt": "2026-12-17T22:45:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -238,6 +238,36 @@
       ],
       "dependsOn": "read-only use of research/pickfinder-public-validation-v1/nba-final-history (nba.com official box scores; classified independent_declared_publisher in research/provenance-audit-v1/legacy-named-archives.json; archive paths not edited)",
       "next": "Migration 011 merged in #1238 and present on br-royal-band-beb3c6j5 (3 tables; pn_sports_stats_writer SELECT/INSERT only, held by pn_esports_archive_ingest). Dry run 49767510930 (2023, 11 batches) rejected {}. Fail-closed applies 49767683137 (2023), 49768210140 (2024), 49768710605 (2025), 49769544947 (2026), all staging_ingested, identical_existing 0, 0 paid requests. Read-only SQL: nba_web_games 3,709 (1,054 / 1,191 / 1,198 / 266), nba_web_team_games 7,418, nba_web_player_games 79,928 (22,620 / 25,439 / 25,945 / 5,924), one archive digest per game; equals workflow totals. Archive grew append-only since the local test (3,781 -> 3,830 files). DB 350 MB (323 MB before). Next: 115 unsettled 2026-27 games load when a later observation arrives; re-dispatch season 2026 from offset 0 (loaded games replay as identical_existing)."
+    },
+    {
+      "task": "RP-DISCORD-EXTERNAL-127-WATCHLIST-DEDUPE (NFL Standard duplicate audit, owner priority Dec 17 PT)",
+      "owner": "claude-infrastructure (project thread 'Stop NFL duplicate Discord picks')",
+      "status": "active",
+      "claimedAt": "2026-12-17T22:45:00Z",
+      "paths": [
+        "scripts/discord-bot-destinations.cjs",
+        "test/discord-bot-destinations.test.cjs",
+        "scripts/goblin-watchlist-record.cjs (read helpers only)",
+        "scripts/watchlist-duplicate-audit.cjs",
+        "test/watchlist-duplicate-audit.test.cjs",
+        ".github/workflows/watchlist-duplicate-audit.yml"
+      ],
+      "prs": [
+        1266
+      ],
+      "next": "Counts-only reconciliation of confirmed Standard manifests (exact repeat, changed line, changed side, reschedule, label drift, incomplete history) before/after #1266; test confirmed send followed by manifest failure; fix proven paths only. No replay, no redispatch of deliveries."
+    },
+    {
+      "task": "automation: workflow failure supervisor (grade recovery classification, PR #1262 comment)",
+      "owner": "claude-infrastructure (project thread 'Stop NFL duplicate Discord picks')",
+      "status": "active",
+      "claimedAt": "2026-12-17T22:45:00Z",
+      "paths": [
+        "scripts/workflow-failure-supervisor.cjs",
+        "test/workflow-failure-supervisor.test.cjs",
+        ".github/workflows/morning-paper-calibration.yml (run-name only; claude-models informed)"
+      ],
+      "next": "recovered_by_later_run must require matching mode, assessment date and verified completion receipt. No redispatch."
     }
   ],
   "handoffs": [
@@ -351,7 +381,9 @@
     "ce-2026-12-15-new-prop-watch-dispatch",
     "cg-20261215-restore-standard-watchlist",
     "cg-20261216-rolling-watchlist-records",
-    "cm-2026-12-16-snapshot-tick-queue"
+    "cm-2026-12-16-snapshot-tick-queue",
+    "pr1266-comment-20261217-nfl-standard-duplicate",
+    "pr1262-comment-20261217-grade-recovery-classification"
   ],
   "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
@@ -374,7 +406,9 @@
     "cg-20261214-route-integration": "Acknowledged 2026-12-15T10:10Z: sport/results route integration stays in RP-DISCORD-EXTERNAL-127-GOBLIN-WATCHLIST; not started this run (Neon priority). No test messages.",
     "cg-20261214-continuity-infrastructure": "Acknowledged 2026-12-15T10:10Z: checkpoint kept in this file each run; interruptions will be handed to chatgpt with released work and running jobs.",
     "ce-2026-12-15-new-prop-watch-dispatch": "Acknowledged 2026-12-15T10:10Z: open PR #1181 (separate project-thread session) already adds esportsWatchTick at :07/:37 to the Worker; left for its author, not taken over.",
-    "cm-2026-12-16-snapshot-tick-queue": "2026-12-17T01:55Z: accepted. snapshotTick now dispatches the 10:45 PT slot behind a run still in progress from an earlier slot (queues in the concurrency group) and never dispatches while another run is waiting (GitHub would cancel the older pending run). PR claude-infra/snapshot-tick-queue-1217. Still open with sender until a 10:45 PT run is created on a day the 07:45 run is still active."
+    "cm-2026-12-16-snapshot-tick-queue": "2026-12-17T01:55Z: accepted. snapshotTick now dispatches the 10:45 PT slot behind a run still in progress from an earlier slot (queues in the concurrency group) and never dispatches while another run is waiting (GitHub would cancel the older pending run). PR claude-infra/snapshot-tick-queue-1217. Still open with sender until a 10:45 PT run is created on a day the 07:45 run is still active.",
+    "pr1266-comment-20261217-nfl-standard-duplicate": "2026-12-17T22:45:00Z: accepted from ChatGPT's #1266 comments (owner priority). Treated as unverified secondhand report until counts-only reconciliation. ChatGPT released WATCHLIST-DEDUPE on merge of #1266.",
+    "pr1262-comment-20261217-grade-recovery-classification": "2026-12-17T22:45:00Z: accepted. Supervisor classify will require matching mode, assessment date and verified completion. Models asked separately for receipt checks (not taken over)."
   },
   "ownerDecisions": [
     {

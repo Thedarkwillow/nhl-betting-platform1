@@ -245,6 +245,8 @@ if(require.main===module)(async()=>{
  const deps={discover:require("./multisport-board-model-intake.cjs").discover,convert:require("./morning-paper-research.cjs").fromPartner,exactOffers:require("./morning-paper-research.cjs").exactOffers,
   history:require("./morning-paper-research.cjs").history,asOfIdentity:require("./current-independent-identity.cjs").asOfIdentity,root:require("node:path").resolve(__dirname,"..")};
  const v=await D.verify(process.env,cfg);
+ // Report Standard configuration failure without starving verified Goblin records or failing a preview.
+ if(v.status==="standard_destination_unverified"&&process.env.RECORD_PREVIEW!=="1")process.exitCode=1;
  if(![v.destinations?.goblinWatchlist,v.destinations?.standardWatchlist].includes("verified")){console.log(JSON.stringify({status:"watchlist_unverified"}));process.exitCode=1;return;}
  // Claims made under the original record IDs (before rolling reports) on the watchlist ledger paths.
  deps.legacyClaimed=async(dest,id)=>{for(const ch of [cfg.watchlist,cfg.standardWatchlist].filter(Boolean))for(const sfx of ["-confirmed.json","-reserved.json"])

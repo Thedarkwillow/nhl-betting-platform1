@@ -1,0 +1,124 @@
+{
+  "kind": "public_original_daily_grade_v1",
+  "slateDate": "2026-12-16",
+  "generatedAt": "2026-12-17T16:58:53.488Z",
+  "nhl": {
+    "status": "official_final_slate_graded",
+    "scheduledGames": 4,
+    "finalGames": 4,
+    "officialPlayerRows": 160,
+    "statsFetchedAt": "2026-12-17T16:31:19.635Z",
+    "ledgerBuiltAt": "2026-12-17T16:35:51.798Z",
+    "all": {
+      "registered": 161,
+      "correct": 104,
+      "incorrect": 54,
+      "push": 0,
+      "pending": 3,
+      "decided": 158,
+      "hitRate": 0.6582278481012658,
+      "alwaysHigher": 0.6708860759493671,
+      "alwaysLower": 0.3291139240506329,
+      "distinctGradedGames": 4
+    },
+    "byTier": {
+      "Standard": {
+        "registered": 43,
+        "correct": 21,
+        "incorrect": 21,
+        "push": 0,
+        "pending": 1,
+        "decided": 42,
+        "hitRate": 0.5,
+        "alwaysHigher": 0.5476190476190477,
+        "alwaysLower": 0.4523809523809524,
+        "distinctGradedGames": 4
+      },
+      "Goblin": {
+        "registered": 99,
+        "correct": 72,
+        "incorrect": 25,
+        "push": 0,
+        "pending": 2,
+        "decided": 97,
+        "hitRate": 0.7422680412371134,
+        "alwaysHigher": 0.7422680412371134,
+        "alwaysLower": 0.25773195876288657,
+        "distinctGradedGames": 4
+      },
+      "Demon": {
+        "registered": 19,
+        "correct": 11,
+        "incorrect": 8,
+        "push": 0,
+        "pending": 0,
+        "decided": 19,
+        "hitRate": 0.5789473684210527,
+        "alwaysHigher": 0.5789473684210527,
+        "alwaysLower": 0.42105263157894735,
+        "distinctGradedGames": 3
+      }
+    },
+    "standardByMarket": {
+      "assists": {
+        "registered": 6,
+        "correct": 2,
+        "incorrect": 4,
+        "push": 0,
+        "pending": 0,
+        "decided": 6,
+        "hitRate": 0.3333333333333333,
+        "alwaysHigher": 0.8333333333333334,
+        "alwaysLower": 0.16666666666666666,
+        "distinctGradedGames": 4
+      },
+      "points": {
+        "registered": 17,
+        "correct": 8,
+        "incorrect": 8,
+        "push": 0,
+        "pending": 1,
+        "decided": 16,
+        "hitRate": 0.5,
+        "alwaysHigher": 0.5,
+        "alwaysLower": 0.5,
+        "distinctGradedGames": 4
+      },
+      "shotsOnGoal": {
+        "registered": 20,
+        "correct": 11,
+        "incorrect": 9,
+        "push": 0,
+        "pending": 0,
+        "decided": 20,
+        "hitRate": 0.55,
+        "alwaysHigher": 0.5,
+        "alwaysLower": 0.5,
+        "distinctGradedGames": 4
+      }
+    },
+    "gamesWithOriginalSelections": 4,
+    "officialBoxscoreAppearanceAudit": {
+      "originallyPending": 3,
+      "absentFromOfficialFinalPlayerRows": 3,
+      "playerPresentButMarketUnresolved": 0,
+      "source": "Same-game NHL final official player ID, never same-name guess",
+      "confirmedDnp": 0,
+      "confirmedPlatformVoids": 0,
+      "automaticGradeChanges": 0,
+      "playerIdentityExposed": false,
+      "originalSelectionsImmutable": true,
+      "absentRowNotProofOfPlatformVoid": true,
+      "requiresIndependentRosterAndSettlementProof": true
+    }
+  },
+  "nfl": {
+    "status": "no_games_on_archived_schedule",
+    "scheduledGames": 0,
+    "finalGames": 0
+  },
+  "platformSettlementVerified": false,
+  "payoutROI": null,
+  "modelPromoted": false,
+  "rawPropRowsExposed": 0
+}

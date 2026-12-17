@@ -215,12 +215,17 @@ function archiveWake(env){
  return env.GITHUB_EVENT_NAME==="workflow_run"&&env.PAPER_UPSTREAM_BRANCH==="main"&&["schedule","workflow_dispatch"].includes(env.PAPER_UPSTREAM_EVENT)&&
  ["Scheduled direct PrizePicks partner morning receipts","Native Underdog morning roster research"].includes(env.PAPER_UPSTREAM_NAME);
 }
+const EXTERNAL_FREEZE_ATTEMPTS=Object.freeze([25,35]);
 async function makeFreeze(a,env,clock=now){
  const t=clock(),{date,hour}=dayClock(dt(t)),trigger=env.GITHUB_EVENT_NAME;
  const timing=require("./public-morning-readiness.cjs").actualMorningTrigger(env.GITHUB_EVENT_SCHEDULE,dt(t),[19],{recover:env.ACTUAL_HOUR_RECOVERY==="true"}),planned=timing.slot;
- const wake=archiveWake(env),archiveOnly=trigger==="schedule"||wake;
- const slot=trigger==="schedule"?planned:hour;
- const deployment=trigger==="push"||trigger==="workflow_dispatch";
+ // Cloudflare scheduler backup for the 06:19/09:19 cron (GitHub skips or delays it): an in-hour dispatch with the
+ // external date/slot/attempt inputs runs the scheduled archive-only freeze. A malformed external request fails closed.
+ const readiness=require("./public-morning-readiness.cjs"),ext=readiness.externalMorningTrigger(env,dt(t),EXTERNAL_FREEZE_ATTEMPTS),external=ext.slot!==null;
+ if(readiness.externalRequested(env)&&!external)return {status:"not_in_authorized_capture_window",date,slot:null,trigger,triggerIdentification:"external_request_rejected",results:[]};
+ const wake=archiveWake(env),archiveOnly=trigger==="schedule"||wake||external;
+ const slot=trigger==="schedule"?planned:external?ext.slot:hour;
+ const deployment=(trigger==="push"||trigger==="workflow_dispatch")&&!external;
  if(env.GITHUB_REF!=="refs/heads/main"||env.GITHUB_RUN_ATTEMPT!=="1"||(!deployment&&!archiveOnly)||
     !sameSlot(t,date,slot))return {status:"not_in_authorized_capture_window",date,slot,trigger,results:[]};
  const lane=deployment?"deployment":"scheduled", revision=env.GITHUB_SHA;
@@ -326,7 +331,7 @@ async function makeFreeze(a,env,clock=now){
     ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,platform,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));
- return {status:"pregame_freeze_evaluated",date,slot,trigger,triggerIdentification:deployment?"manual":wake?"verified_archive_wake":timing.mode,results};
+ return {status:"pregame_freeze_evaluated",date,slot,trigger,triggerIdentification:deployment?"manual":wake?"verified_archive_wake":external?ext.mode:timing.mode,results};
 }
 async function readFrozen(a,base){
  const r=decode(await get(a,base+"/receipt.json"));

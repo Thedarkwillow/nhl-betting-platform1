@@ -299,3 +299,22 @@ test("esports new-prop watch: own :07/:37 cron, skips windows, suppresses duplic
  }
  assert.equal((await esportsWatchTick({env:token,now:new Date("2026-12-15T18:41:00Z"),client:client([],[])})).decision,"esports_watch_dispatched");
 });
+test("calibration freeze backup: :25 dispatch and :35 retry in the 06/09 PT hours with external inputs",async()=>{
+ const {calibrationTick,CALIBRATION_WORKFLOW}=await import("../src/index.mjs");
+ const r=(created_at,o={})=>({created_at,head_branch:"main",status:"completed",conclusion:"success",event:"workflow_dispatch",...o});
+ const at=new Date("2026-12-17T14:25:20Z");// 06:25 PST
+ let calls=[];
+ const d=await calibrationTick({env:token,now:at,client:client([],calls)});
+ assert.equal(d.decision,"calibration_freeze_dispatched");assert.match(calls[1].url,new RegExp(CALIBRATION_WORKFLOW+"/dispatches$"));
+ assert.deepEqual(JSON.parse(calls[1].body),{ref:"main",inputs:{mode:"freeze",external_date:"2026-12-17",external_slot:"06",external_attempt:"25"}});
+ // Archive wakes (workflow_run) don't certify the slot, so they don't suppress the backup.
+ assert.equal((await calibrationTick({env:token,now:at,client:client([r("2026-12-17T14:15:00Z",{event:"workflow_run"})],[])})).decision,"calibration_freeze_dispatched");
+ assert.equal((await calibrationTick({env:token,now:at,client:client([r("2026-12-17T14:19:30Z",{event:"schedule"})],[])})).decision,"calibration_schedule_ran");
+ const at35=new Date("2026-12-17T14:35:20Z");
+ assert.equal((await calibrationTick({env:token,now:at35,client:client([r("2026-12-17T14:25:21Z")],[])})).decision,"calibration_dispatch_current");
+ calls=[];assert.equal((await calibrationTick({env:token,now:at35,client:client([r("2026-12-17T14:25:21Z",{conclusion:"failure"})],calls)})).decision,"calibration_freeze_dispatched");
+ assert.equal(JSON.parse(calls[1].body).inputs.external_attempt,"35");
+ assert.equal((await calibrationTick({env:token,now:at35,client:client([r("2026-12-17T14:25:21Z",{conclusion:"failure"}),r("2026-12-17T14:35:01Z",{conclusion:"failure"})],[])})).decision,"calibration_attempt_used");
+ assert.equal((await calibrationTick({env:token,now:new Date("2026-12-17T17:25:10Z"),client:client([],[])})).decision,"calibration_freeze_dispatched");// 09:25 PST
+ for(const t of ["2026-12-17T14:15:00Z","2026-12-17T14:45:00Z","2026-12-17T15:25:00Z","2026-12-17T16:25:00Z"])assert.equal((await calibrationTick({env:token,now:new Date(t),client:client([],[])})).decision,"outside_calibration_slot");
+});

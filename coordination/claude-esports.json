@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-17T22:50:00Z",
+  "updatedAt": "2026-12-17T23:55:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -105,8 +105,16 @@
     {
       "task": "ESPORTS-DOTA-BIND-CADENCE",
       "status": "active",
-      "next": "Binding manifest runs at 15:45Z and 18:45Z, right after the protected capture windows, so morning-board Dota offers bind before start.",
-      "prs": []
+      "next": "Manual thread: GitHub cron 45 15,18 fires hours late and Worker dispatches are 11:20/16:20 PT, so morning-board Dota offers start before binding. Chain the manifest after the 30-minute new-prop watch and freeze each offer once (offer marker), keeping the window guard.",
+      "prs": [],
+      "owner": "manual project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyVNgF8zhbWstHYRGwm4r4kV (Willow 2026-12-17 'Fix everything'), branch claude/project-thread-kag0cv",
+      "paths": [
+        "scripts/esports-binding-manifest.cjs",
+        "scripts/esports-dota-forecasts.cjs",
+        ".github/workflows/esports-binding-manifest.yml",
+        "test/esports-binding-manifest.test.cjs",
+        "test/esports-dota-forecast.test.cjs"
+      ]
     },
     {
       "task": "ESPORTS-CS2-KAGGLE-FORECASTS",
@@ -120,9 +128,15 @@
     {
       "task": "ESPORTS-DOTA-PENDING-8",
       "status": "active",
-      "next": "8 Dota rows pending no_series_found_after_24h; grading now also checks the bound player's own OpenDota match list (verified match documents only). Resume: keep pending (no OpenDota team or player match evidence as of run 48947545336); they grade automatically if OpenDota adds the series. Never fabricate.",
+      "next": "Manual thread: persist per-row terminal Dota grades (12 graded rows are recomputed but never written because 8 rows are pending), add counts-only diagnostics for the 28 nearby player matches whose documents name other team ids, then settle only on verified evidence.",
       "prs": [
         1109
+      ],
+      "owner": "manual project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyVNgF8zhbWstHYRGwm4r4kV (Willow 2026-12-17 'Fix everything'), branch claude/project-thread-kag0cv",
+      "paths": [
+        "scripts/esports-dota-forecasts.cjs",
+        "test/esports-dota-grading.test.cjs",
+        ".github/workflows/esports-dota-grading.yml"
       ]
     },
     {
@@ -174,6 +188,12 @@
       "prs": [
         1164
       ]
+    },
+    {
+      "task": "ESPORTS-CS2-LOL-FORECAST-ARCHIVE",
+      "status": "active",
+      "owner": "manual project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyVNgF8zhbWstHYRGwm4r4kV (Willow 2026-12-17 'Fix everything'), branch claude/project-thread-kag0cv",
+      "next": "Manual thread: look for an authorized free CS2 per-player result source besides Kaggle (KashRock free Sandbox, GRID no-charge scope) for grading the 233 pending CS2 rows; LoL forecast freeze path from gol.gg/GRID ready for when offers appear. No HLTV bypass, no paid sources."
     }
   ],
   "handoffs": [
@@ -272,6 +292,7 @@
     "Dec 17 07:50Z run: no failed esports runs since 04:50Z (new-prop watch 50002444171, CS2 offers 49995843190, Dota grading 49991131444, BreakingPoint 49991131445, OpenDota 49991131467 all success; gol.gg 49999843990 in progress). Kaggle still v15 (49988840880 version_already_archived, upstream lastUpdated 2026-12-12T23:50Z). Dota 12 graded/8 no_series_found_after_24h unchanged. No new handoffs. No code change. Next: CS2 grading on Kaggle v16; Dota 8 pending.",
     "Dec 17 10:45Z run: no failed esports runs since 07:50Z (new-prop watch 50033377793, Valorant offers 50033340228, COD offers 50032742365, VLR 50031219557, OpenDota 50019414105, BreakingPoint 50019414307, final-evidence audit 50020529267 all success; gol.gg 50030264113 in progress). No new handoffs to claude-esports. No code change. Next: CS2 grading on Kaggle v16 (v15 at last check); Dota 8 pending.",
     "Dec 17 19:45Z run: binding-manifest run 50136903661 hit the 20-min limit (Dota freeze read OpenDota history serially). Fixed and merged in #1267 (readAll concurrency 16). Verified by run 50145399331: success in seconds; Dota 6 of 20 bound, freeze 6 alreadyStarted (board 14:06Z, bound 20:27Z), 0 frozen; CS2 102 noEvent. Next: Dota offers bind too late to freeze (handoff cm-2026-12-10-binding-cadence with claude-infrastructure); CS2 waits for Kaggle v16; Dota 8 pending.",
-    "Dec 17 22:45Z run: no failed esports runs since 19:45Z (new-prop watch 50172826596, VLR 50172458586, OpenDota 50171699124, binding manifest 50145399331 all success; gol.gg 50171703222 in progress). Kaggle still v15 (50150614466 version_already_archived, upstream lastUpdated 2026-12-12T23:50Z). No new handoffs to claude-esports. No code change. Next: Dota offers bind too late to freeze (cm-2026-12-10-binding-cadence); CS2 grading on Kaggle v16; Dota 8 pending."
+    "Dec 17 22:45Z run: no failed esports runs since 19:45Z (new-prop watch 50172826596, VLR 50172458586, OpenDota 50171699124, binding manifest 50145399331 all success; gol.gg 50171703222 in progress). Kaggle still v15 (50150614466 version_already_archived, upstream lastUpdated 2026-12-12T23:50Z). No new handoffs to claude-esports. No code change. Next: Dota offers bind too late to freeze (cm-2026-12-10-binding-cadence); CS2 grading on Kaggle v16; Dota 8 pending.",
+    "Dec 17 23:55Z: manual thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyVNgF8zhbWstHYRGwm4r4kV (Willow 'Fix everything') claims ESPORTS-DOTA-PENDING-8, ESPORTS-DOTA-BIND-CADENCE and ESPORTS-CS2-LOL-FORECAST-ARCHIVE and their paths on branch claude/project-thread-kag0cv. Scheduled runs: monitor only, do not edit those paths; read this thread's checkpoint below before acting."
   ]
 }

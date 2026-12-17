@@ -188,6 +188,24 @@ test("snapshot backup respects Pacific slots and suppresses active or already su
  }
  const calls=[];assert.equal((await snapshotTick({env:token,now:"2026-12-11T15:35:00Z",client:client([],calls)})).decision,"outside_snapshot_slot");assert.equal(calls.length,0);
 });
+test("10:45 PT snapshot queues behind a long 07:45 run but never displaces a waiting run",async()=>{
+ const {snapshotTick}=await import("../src/index.mjs");
+ const at="2026-12-16T18:46:00Z",morning={...run("2026-12-16T15:45:35Z",{status:"in_progress",conclusion:null,event:"workflow_dispatch"}),head_branch:"main"};
+ const calls=[];assert.equal((await snapshotTick({env:token,now:at,client:client([morning],calls)})).decision,"snapshot_backup_queued_behind_active");
+ assert.equal(calls.filter(c=>c.method==="POST").length,1);assert.deepEqual(JSON.parse(calls.at(-1).body),{ref:"main"});
+ for(const status of ["pending","queued","waiting","requested"]){
+  const waiting={...run("2026-12-16T18:45:10Z",{status,conclusion:null}),head_branch:"main"},c2=[];
+  assert.equal((await snapshotTick({env:token,now:at,client:client([morning,waiting],c2)})).decision,"snapshot_waiting");
+  assert.equal(c2.filter(c=>c.method==="POST").length,0);
+ }
+ const ours={...run("2026-12-16T18:46:01Z",{status:"pending",conclusion:null,event:"workflow_dispatch"}),head_branch:"main"};
+ assert.equal((await snapshotTick({env:token,now:"2026-12-16T18:50:00Z",client:client([morning,ours])})).decision,"snapshot_waiting");
+ const started={...ours,status:"in_progress"};
+ assert.equal((await snapshotTick({env:token,now:"2026-12-16T18:50:00Z",client:client([started])})).decision,"snapshot_active");
+ const other={...morning,head_branch:"feature"},c3=[];
+ assert.equal((await snapshotTick({env:token,now:at,client:client([other],c3)})).decision,"snapshot_backup_dispatched");
+ assert.equal((await snapshotTick({env:token,now:"2026-12-16T17:46:00Z",client:client([morning])})).decision,"outside_snapshot_slot");
+});
 
 test("holds backup runs at quarter-hour slots in PST and PDT, never inside capture protection",async()=>{
  const {holdsTick,holdsSlot,HOLDS_WORKFLOW}=await import("../src/index.mjs");

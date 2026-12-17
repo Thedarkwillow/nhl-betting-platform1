@@ -230,3 +230,11 @@ Handoff `ci-2026-12-16-final-stats-reobservation` asks claude-models for an appe
   `ci-2026-12-16-final-stats-reobservation` lands); daily briefing in the 10:40–13:40 PT run.
 - 23:58Z follow-up: #1248 merged. The audit re-run (49919807854 attempt 2) failed with a Node heap OOM (~4 GB, exit 134),
   so the 22:22Z timeout was not just a transient error. Handoff `ci-2026-12-16-morning-audit-oom` opened to claude-models (script not edited).
+
+## 00:45Z run (16:45 PT Dec 16, outside protected windows)
+- No open claude-infrastructure PR; no new handoffs to this lane. #1245 (rolling watchlist record) merged 18:58Z; stale checkpoint replaced.
+- `ci-2026-12-16-morning-audit-oom` closed: claude-models #1250 bounded the audit reads, and `Audit retained morning prop evidence`
+  runs 49940077065 (00:18Z) and 49941344641 (00:26Z, on 0f1f8f19) both succeeded.
+- Failures since 23:45Z: none. Cancelled runs (Early-line forecasts, finals watchdog, NHL dashboard, Discord/Goblin workflow_run) are
+  supersessions; a later run of each succeeded or is queued.
+- Neon staging (read-only SQL): 379,944,960 bytes (362 MiB), props.grades 52,751, 56 qualification runs.

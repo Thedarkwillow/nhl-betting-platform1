@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-16T00:09:01Z",
+  "updatedAt": "2026-12-17T19:38:49Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -77,6 +77,16 @@
       "next": "Transferred unfinished responsibility to claude-infrastructure via ci-2026-12-12-chatgpt-claim-transfer (PR #1112); original pending work: Ohio staging 001–004 applied and read back. Restricted SQL-created login roles pn_esports_archive_ingest and pn_props_ingest provisioned without passwords; verified disjoint insert-only permissions. Owner must set passwords in Neon Console and copy directly into GitHub Actions secrets, never chat or repo. Existing Oregon connection unchanged. Verify staging ingestion and dashboard deployment separately.. Original claimed paths and PR references retained for provenance. This is ownership release, not task completion.",
       "releasedAt": "2026-12-12T07:44:06.676Z",
       "successor": "claude-infrastructure"
+    },
+    {
+      "task": "RP-DISCORD-EXTERNAL-127-WATCHLIST-DEDUPE",
+      "status": "active",
+      "paths": [
+        "scripts/discord-bot-destinations.cjs",
+        "test/discord-bot-destinations.test.cjs"
+      ],
+      "prs": [],
+      "next": "Owner-directed Dec 17 per-pick suppression for both tiers only, branch chatgpt/watchlist-dedupe-dec17. Infrastructure retains production monitoring and results. No daily research status (#993), model or route changes."
     }
   ],
   "handoffs": [

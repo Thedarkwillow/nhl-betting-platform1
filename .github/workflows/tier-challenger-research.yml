@@ -1,7 +1,7 @@
 name: Goblin and alternate-line challenger research
 on:
   pull_request:
-    paths: ['.github/workflows/tier-challenger-research.yml','test/eval-workflow-publish-hold.test.cjs','src/tier-challenger-evaluation.cjs','scripts/evaluate-tier-challengers.cjs','test/tier-challenger-evaluation.test.cjs']
+    paths: ['.github/workflows/tier-challenger-research.yml','test/eval-workflow-publish-hold.test.cjs','src/tier-challenger-evaluation.cjs','src/tier-challenger-parts.cjs','src/tier-input-snapshot.cjs','scripts/evaluate-tier-challengers.cjs','test/tier-challenger-evaluation.test.cjs','test/tier-challenger-parts.test.cjs']
   workflow_run:
     workflows: ['Full-context challenger v5 evaluation']
     types: [completed]
@@ -14,23 +14,120 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/tier-challenger-evaluation.test.cjs test/challenger-v4.test.cjs test/publish-pickfinder-derived.test.cjs
-  report:
+      - run: node --test test/tier-challenger-evaluation.test.cjs test/tier-challenger-parts.test.cjs test/challenger-v4.test.cjs test/publish-pickfinder-derived.test.cjs
+  # The serial report passed GitHub's 360-minute job limit (run 50091545586 cancelled at 355 min, Dec 17), so the
+  # frozen V1-V4 scoring runs as six parallel jobs (three tiers x development/prospective) on one pinned input
+  # snapshot. prepare loads every input once (the only provider reads) into the restricted archive (write-once) and
+  # hands the digest on; each job re-verifies the digest, code revision and as-of cutoff. parity reproduces the serial
+  # report on a real one-sport sample. report merges only a complete, consistent set (no partial publication).
+  prepare:
     needs: test
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    outputs:
+      skip: ${{ steps.window.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Skip protected capture hours (05-10 PT)
+        id: window
+        run: |
+          # Protected capture windows: 05:50-07:40 and 08:50-10:40 Pacific.
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -lt 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -lt 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo '{"status":"protected_morning_window"}'; fi
+      - name: Pin one restricted input snapshot (grades, finals, context, cutoff)
+        if: steps.window.outputs.skip != '1'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/evaluate-tier-challengers.cjs prepare tier-inputs.json
+      - if: steps.window.outputs.skip != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tier-inputs
+          path: tier-inputs.json
+          retention-days: 3
+  worker:
+    needs: prepare
+    if: needs.prepare.outputs.skip != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [goblin, demon, underdogAlternate]
+        phase: [development, prospective]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: tier-inputs
+      - name: Frozen V1-V4 ${{ matrix.phase }} on ${{ matrix.tier }} offers (aggregates and counts-only timings)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/evaluate-tier-challengers.cjs part tier-inputs.json ${{ matrix.tier }} ${{ matrix.phase }} tier-part.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tier-part-${{ matrix.tier }}-${{ matrix.phase }}
+          path: tier-part.json
+          retention-days: 3
+  parity:
+    needs: prepare
+    if: needs.prepare.outputs.skip != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: tier-inputs
+      - name: Serial vs parallel parity on a real one-sport sample (fitted scores required)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/evaluate-tier-challengers.cjs parity tier-inputs.json tier-parity.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tier-parity
+          path: tier-parity.json
+          retention-days: 3
+  report:
+    needs: [prepare, worker, parity]
+    if: needs.prepare.outputs.skip != '1'
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    # Full runs have hit 170 minutes on every attempt since Dec 12 (frozen V1-V4 rescoring grows with
-    # history); 355 leaves room for the longest publish hold under GitHub's 360-minute job limit.
-    timeout-minutes: 355
+    # Merge takes minutes; 180 leaves room for the longest publish hold (05:50-07:40 = 111 minutes).
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,18 +137,16 @@ jobs:
       - name: Skip protected capture hours (05-10 PT)
         id: window
         run: |
-          # Protected capture windows: 05:50-07:40 and 08:50-10:40 Pacific.
-          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
-          if { [ "$m" -ge 350 ] && [ "$m" -lt 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -lt 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo '{"status":"protected_morning_window"}'; fi
-      - name: Frozen V1-V4 on identical Goblin, Demon and Underdog alternate offers (aggregates only)
+          # The protected-window start check ran in prepare (needs.prepare.outputs.skip). The parts can finish inside
+          # 05:50-07:40 or 08:50-10:40 Pacific; this job then merges and holds the publish push below instead.
+          echo '{"status":"window_checked_at_prepare"}'
+      - if: steps.window.outputs.skip != '1'
+        uses: actions/download-artifact@v4
+        with:
+          path: tier-artifacts
+      - name: Merge the complete parallel parts and validate the assembled report
         if: steps.window.outputs.skip != '1'
-        env:
-          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
-          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
-          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-          NODE_OPTIONS: --max-old-space-size=12288
-        run: node scripts/evaluate-tier-challengers.cjs data/tier-challenger-research.json
+        run: node scripts/evaluate-tier-challengers.cjs merge tier-artifacts/tier-inputs/tier-inputs.json tier-artifacts/tier-parity/tier-parity.json tier-artifacts/tier-part-*/tier-part.json data/tier-challenger-research.json
       - name: Hold the publish push until any protected capture window has ended
         if: steps.window.outputs.skip != '1'
         run: |

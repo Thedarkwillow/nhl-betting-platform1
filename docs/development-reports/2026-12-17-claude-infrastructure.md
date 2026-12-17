@@ -46,3 +46,14 @@
   five runs succeeded). Not in this lane's claims; watching the 22:35Z run before changing anything.
 - Neon staging 398,532,608 bytes (380 MiB); props.grades 52,751, latest graded_at 2026-12-16T07:23Z (no new grades due yet).
 - The 07:45 PT pregame snapshot run (Challenger pregame predictions 50092432540) is in progress; NBA/NHL coverage to be confirmed after 11:00 PT.
+
+## 18:45Z run (10:45 PT, first run after the 08:50 PT window)
+- No open claude-infrastructure PR; no new handoffs to this lane. Daily briefing published:
+  `docs/development-reports/2026-12-17-operational-briefing.md`.
+- 9 AM Odds API run 50109240876 verified: 9 events (NBA 3, NHL 5, NFL 1), `archiveReadbackVerified=true`, 27 requests,
+  280 credits, 10,424 remaining. NFL 2026-12-18 01:15Z kickoff captured in both slots.
+- #1253 verified: the 10:45 PT snapshot run 50129855732 was created and is queued behind the 07:45 PT run 50092432540,
+  whose v2/v4 shards 0, 1 and 3 are still running (~3 h, inside the 300-minute limit from #1247).
+- New failures since 15:45Z (claude-models workflows, not edited): NFL archived pregame forecast and finals grading
+  50112295007 ("NFL source refresh incomplete", fail-closed), Verified morning paper calibration 50112576136 (grade step exit 1).
+- Neon staging 398,827,520 bytes (380 MiB); props.grades 52,751; qualification run 67: 650 slices, 0 qualified.

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-17T15:55:00Z",
+  "updatedAt": "2026-12-17T18:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -353,7 +353,7 @@
     "cg-20261216-rolling-watchlist-records",
     "cm-2026-12-16-snapshot-tick-queue"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -401,13 +401,18 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-17T15:55:00Z",
-    "task": "ESPORTS-NEON-STEP4 grade coverage; capture reliability check",
-    "branch": "coordination/infra-checkpoint-20261217-1545z",
+    "at": "2026-12-17T18:55:00Z",
+    "task": "Daily operational briefing 2026-12-17; sportsbook families for capture date 2026-12-17",
+    "paths": [
+      "docs/development-reports/2026-12-17-operational-briefing.md",
+      "docs/development-reports/2026-12-17-claude-infrastructure.md",
+      "coordination/claude-infrastructure.json"
+    ],
+    "branch": "claude-infra/briefing-1217",
     "pr": null,
-    "lastVerified": "6 AM Odds API run 50071232179: 10 events captured, archiveReadbackVerified=true, 35 requests, 280 credits; follow-up slots scheduled_slot_already_claimed (0 credits). Neon staging 398,532,608 bytes; props.grades 52,751 (latest graded_at 2026-12-16T07:23Z)",
-    "running": "none started by this lane; Challenger pregame predictions (immutable) 50092432540 in progress (07:45 PT snapshot)",
-    "next": "After 11:00 PT: confirm 50092432540 produced NBA/NHL snapshot predictions and that the next props intake grades them; sportsbook families for 2026-12-17; daily briefing in the 10:40-13:40 PT run. Watch Private witnessed forecast cohort grading 50066420203 (fail-closed, no reason printed; next scheduled 22:35Z)"
+    "lastVerified": "9 AM Odds API run 50109240876: 9 events (NBA 3, NHL 5, NFL 1) archiveReadbackVerified=true, 27 requests, 280 credits, 10,424 left; 10:45 PT snapshot run 50129855732 queued behind 07:45 run 50092432540 (3 v2/v4 shards still running, #1253 behaving as designed); Neon 398,827,520 bytes",
+    "running": "Challenger pregame predictions 50092432540 (claude-models workflow, not started by this lane)",
+    "next": "After 11:00 PT: neon-sportsbook-precapture-intake and neon-odds-dfs-intake for 2026-12-17 (one at a time, apply), read back counts; then confirm 50092432540 finished and the next props intake writes NBA/NHL Dec 17 snapshot predictions"
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

@@ -2,11 +2,11 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-17T09:40:00Z",
+  "updatedAt": "2026-12-17T21:25:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
-    "name": "Prop Nexus \u2014 Claude Models (v2)",
+    "name": "Prop Nexus — Claude Models (v2)",
     "since": "2026-12-13T18:46:04.000Z",
     "previous": "Prop Nexus project thread session_01QSR65bQTo62qvQw8yi1kSy (Dec 12 07:32 UTC to Dec 13 18:50 UTC)",
     "note": "Owner direction (Willow, 2026-12-13 16:32 UTC via the Infrastructure thread): the scheduled task owns the lane. The project thread stood down; read pendingTasks for resume points. All branches of the thread (claude/project-thread-s1uajl) are merged."
@@ -568,24 +568,22 @@
     {
       "at": "2026-12-13T16:32:38Z",
       "topic": "Lane ownership",
-      "decision": "Models lane handed from the project thread to the scheduled task Prop Nexus \u2014 Claude Models (v2)."
+      "decision": "Models lane handed from the project thread to the scheduled task Prop Nexus — Claude Models (v2)."
     }
   ],
   "checkpoint": {
-    "at": "2026-12-17T09:40:00Z",
-    "task": "cm-tier-report-timeout-and-r2-body-retry (RP-GOBLIN-PROBABILITY-129, RP-EVAL-RUNTIME-TIMEOUTS)",
+    "at": "2026-12-17T21:25:00Z",
+    "task": "acceptance review (RP-EVAL-RUNTIME-TIMEOUTS, RP-GOBLIN-PROBABILITY-129, snapshot #1247/#1253, morning audit #1250)",
     "paths": [
-      ".github/workflows/tier-challenger-research.yml",
-      "test/eval-workflow-publish-hold.test.cjs",
-      "src/morning-r2-archive.cjs",
-      "test/morning-r2-archive-retry.test.cjs",
+      "coordination/claude-models.json",
       "docs/development-reports/2026-12-17-claude-models.md"
     ],
-    "branch": "claude/project-thread-ot3rmr",
-    "lastVerified": "Goblin/alternate tier report job hit its 170-min limit on every full run since Dec 12 (last success 48621307784, Dec 10; latest 49987831233 cancelled at 170 min), so data/tier-challenger-research.json is stale. V4 report 49996112940 failed after 90 s with TypeError 'terminated' (R2 body dropped mid-stream; retry only covered the request). Tests: publish-hold 6/6, archive/settlement/tier 37/37.",
+    "branch": "claude/project-thread-jjw4nx",
+    "lastVerified": "#1255 accepted: chronological 50043603915 (53 min), V2 50037010561 (78 min), V3 50064389366 (4h45m), V5 50030857493 (5h18m) all succeeded past their old limits. #1250 accepted: morning audit 50136613082 verified 12/12 slots (restricted_audit_readback_verified). Dec 17 07:45 PT snapshot 50092432540 succeeded: parallel verified_identical_v1_v2, shards 4, 10114/10114 rows scored by V1-V5, V3/V4 stage 7965 s. No failed main runs in the last 24 h (two Goblin watchlist failures were on an infrastructure PR branch).",
     "running": [
-      "challenger-v5-evaluation 50011892103 (post-#1255 chain, started 08:37 UTC)"
+      "tier-challenger-research 50091545586 (post-#1260 full report, started 15:42 UTC; 355-min limit at about 21:37 UTC)",
+      "challenger-pregame-snapshot 50129855732 (10:45 PT slot dispatch, started 18:45 UTC)"
     ],
-    "nextSafeStep": "Merge outside protected windows. Accept when a full tier-challenger report run succeeds and publishes, and no R2 'terminated' failures recur. Still pending from earlier: #1255 acceptance (chronological/V2/V3/V5 reports on main), #1250 morning audit 12/12, #1247/#1253 snapshot slots Dec 17 07:45/10:45 PT."
+    "nextSafeStep": "Check 50091545586. If it succeeded and published, accept #1260 and close RP-GOBLIN-PROBABILITY-129 staleness. If it timed out at 355 min, the job cannot be raised further (GitHub max 360): split the frozen V1-V4 tier evaluation into per-sport or per-tier jobs with a non-frozen wrapper and an identical-output check. Also confirm 50129855732 verifies identical (#1247/#1253 10:45 slot)."
   }
 }

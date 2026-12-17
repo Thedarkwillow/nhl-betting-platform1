@@ -49,3 +49,21 @@ dropped mid-stream, and the existing bounded retry covered only the request, not
 **Tests.** Publish-hold 6/6; archive, settlement and tier tests 37/37.
 
 **Acceptance (pending).** A full tier report run succeeds and publishes, and no V4 or other report fails with `terminated`.
+
+## 21:25 UTC run: acceptance review (no code change)
+
+**Accepted.**
+
+- #1255 (evaluation report limits): chronological 50043603915 (53 min), V2 50037010561 (78 min), V3 50064389366
+  (4 h 45 min) and V5 50030857493 (5 h 18 min) all succeeded on main, each past its old limit.
+- #1250 (morning audit memory): scheduled audit 50136613082 verified all 12 slots (NBA, NHL and NFL on PrizePicks and
+  Underdog, 06 and 09) as `restricted_audit_readback_verified`.
+- #1247/#1253 (snapshot shards), 07:45 PT slot: run 50092432540 succeeded with `parallel: verified_identical_v1_v2`,
+  `shards: 4` and 10,114 of 10,114 rows scored by V1–V5. The V3/V4 stage took 7,965 s.
+
+**Still pending.** Post-#1260 full tier report 50091545586 (started 15:42 UTC, reaches its 355-minute limit at about
+21:37 UTC) and the 10:45 PT snapshot dispatch 50129855732. If the tier report times out again, the limit cannot rise
+further (GitHub's maximum is 360 minutes), so the next step is to split the frozen tier evaluation into parallel jobs
+through a non-frozen wrapper, with an identical-output check.
+
+**Failures.** None on main in the last 24 hours. Two Goblin watchlist failures were on an infrastructure PR branch.

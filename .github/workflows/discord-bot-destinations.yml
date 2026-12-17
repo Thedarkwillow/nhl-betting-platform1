@@ -13,7 +13,7 @@ on:
     types: [completed]
   workflow_dispatch:
     inputs:
-      mode: {description: 'verify, test or deliver', required: true, default: 'verify', type: choice, options: [verify, test, test-watchlist, deliver]}
+      mode: {description: 'verify, test or deliver', required: true, default: 'verify', type: choice, options: [verify, test, test-watchlist, test-standard-watchlist, deliver]}
       window_exception: {description: 'One-time owner-approved watchlist window exception (script enforces date and time)', required: false, default: '', type: string}
 permissions:
   contents: read
@@ -72,6 +72,8 @@ jobs:
           ELITE_STRIKERS_PLATFORM_ROUTES: ${{ secrets.ELITE_STRIKERS_PLATFORM_ROUTES }}
           REQUIRE_GOBLIN_ROUTES: '1'
           ELITE_STRIKERS_GOBLIN_ROUTES: ${{ secrets.ELITE_STRIKERS_GOBLIN_ROUTES }}
+          ELITE_STRIKERS_STANDARD_ROUTES: ${{ secrets.ELITE_STRIKERS_STANDARD_ROUTES }}
+          REQUIRE_STANDARD_ROUTES: '1'
           ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID: ${{ vars.ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID }}
           ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID: ${{ vars.ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID || '1581841149180780554' }}
           ELITE_STRIKERS_ENABLED: ${{ vars.ELITE_STRIKERS_ENABLED }}
@@ -80,9 +82,10 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          STANDARD_WATCHLIST_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'test-standard-watchlist' }}
           WATCHLIST_TEST: ${{ (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Verify Goblin sport watchlist delivery (#')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'test-watchlist') }}
         run: |
-          if [[ "$WATCHLIST_TEST" != true ]]; then
+          if [[ "$WATCHLIST_TEST" != true && "$STANDARD_WATCHLIST_TEST" != true ]]; then
             node scripts/discord-bot-destinations.cjs
             exit
           fi
@@ -93,26 +96,28 @@ jobs:
 
           (async () => {
             const cfg = config(process.env);
-            if (cfg.status !== "enabled" || !cfg.watchlist) throw Error("watchlist_not_enabled");
+            const standard = process.env.STANDARD_WATCHLIST_TEST === "true";
+            const tier = standard ? "standard" : "goblin";
+            if (cfg.status !== "enabled" || !(standard ? cfg.standardWatchlist : cfg.watchlist)) throw Error("watchlist_not_enabled");
             const verification = await verify(process.env, cfg);
-            const sports = ["NBA", "NHL", "NFL"];
+            const sports = standard ? ["NBA", "NHL", "NFL", "results"] : ["NBA", "NHL", "NFL"];
             if (verification.status !== "all_destinations_verified" ||
-                !sports.every(sport => verification.destinations?.["goblin."+sport] === "verified")) {
+                !sports.every(sport => verification.destinations?.[tier+"."+sport] === "verified")) {
               throw Error("watchlist_unverified");
             }
             const archive = archiveFrom(process.env);
             for (const sport of sports) {
-              const id = createHash("sha256").update("elite-strikers-goblin-sport-connectivity-v1:"+sport).digest("hex");
+              const id = createHash("sha256").update("elite-strikers-"+tier+"-sport-connectivity-v1:"+sport).digest("hex");
               const result = await deliver(archive, process.env, cfg, [{
-                id, testSport: sport,
-                dest: "goblinWatchlist",
+                id, ...(sport === "results" ? {} : { testSport: sport }),
+                dest: tier+"Watchlist",
                 platform: "PrizePicks",
                 deliveryType: "watchlistTest",
-                content: "**Prop Nexus • Test message**\n"+sport+" Goblin Watchlist is connected. This is a delivery check only."
+                content: "**Prop Nexus • Test message**\n"+sport+" "+(standard?"Standard":"Goblin")+" Watchlist is connected. This is a delivery check only."
               }], fetch, { botId: verification.botId, production: true });
               console.log(JSON.stringify({ mode: "test-watchlist", sport, ...result }));
               if (result.failed || result.unconfirmedClaims || result.sent + result.alreadyClaimed !== 1 ||
-                  result.sent !== (result.byRoute["goblin."+sport+".watchlistTest"] ?? 0)) process.exitCode = 1;
+                  result.sent !== (result.byRoute[tier+"."+sport+".watchlistTest"] ?? 0)) process.exitCode = 1;
             }
           })().catch(error => {
             console.error("Watchlist test failed:", /^[a-z_]+$/.test(error.message) ? error.message : "unexpected_error");

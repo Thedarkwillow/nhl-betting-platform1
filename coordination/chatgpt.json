@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-17T19:38:49Z",
+  "updatedAt": "2026-12-17T19:46:59Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -80,13 +80,17 @@
     },
     {
       "task": "RP-DISCORD-EXTERNAL-127-WATCHLIST-DEDUPE",
-      "status": "active",
+      "status": "done",
       "paths": [
         "scripts/discord-bot-destinations.cjs",
         "test/discord-bot-destinations.test.cjs"
       ],
-      "prs": [],
-      "next": "Owner-directed Dec 17 per-pick suppression for both tiers only, branch chatgpt/watchlist-dedupe-dec17. Infrastructure retains production monitoring and results. No daily research status (#993), model or route changes."
+      "prs": [
+        1265,
+        1266
+      ],
+      "next": "Scoped code and 83/83 focused checks complete. Release on merge of #1266. Check automatic production already_posted exclusions, sent, failed and unconfirmed after deployment. No live acceptance claimed.",
+      "releasedAt": "2026-12-17T19:46:59Z"
     }
   ],
   "handoffs": [

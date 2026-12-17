@@ -228,3 +228,5 @@ Handoff `ci-2026-12-16-final-stats-reobservation` asks claude-models for an appe
 ### Next
 - 2026-12-17 after 11:00 PT: both sportsbook families for capture date 2026-12-17, then NHL/NBA top-ups (useful once
   `ci-2026-12-16-final-stats-reobservation` lands); daily briefing in the 10:40–13:40 PT run.
+- 23:58Z follow-up: #1248 merged. The audit re-run (49919807854 attempt 2) failed with a Node heap OOM (~4 GB, exit 134),
+  so the 22:22Z timeout was not just a transient error. Handoff `ci-2026-12-16-morning-audit-oom` opened to claude-models (script not edited).

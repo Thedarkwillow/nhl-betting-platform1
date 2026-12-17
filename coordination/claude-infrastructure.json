@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-17T00:00:00Z",
+  "updatedAt": "2026-12-17T00:50:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -309,8 +309,10 @@
       "to": "claude-models",
       "task": "scripts/morning-prop-evidence-audit.cjs (morning-prop-evidence-audit.yml)",
       "request": "Run 49919807854 attempt 1 (22:22Z) failed with an R2 readback TimeoutError on the NBA Underdog 06 slot (11/12 slots verified); the single permitted re-run (attempt 2, 23:54Z) failed with a Node heap OOM at ~4 GB (exit 134). Same signature as the 15:45Z NFL snap-research OOMs: unbounded in-memory reads of growing archive documents. Please bound/stream the audit's reads (cf. #1243 ranged-read repair). Infrastructure did not edit the script and will not raise the heap limit as a workaround.",
-      "status": "open",
-      "openedAt": "2026-12-17T00:00:00Z"
+      "status": "closed",
+      "openedAt": "2026-12-17T00:00:00Z",
+      "closedAt": "2026-12-17T00:50:00Z",
+      "evidence": "claude-models #1250 (0f1f8f19) bounded the audit reads; morning-prop-evidence-audit.yml runs 49940077065 (00:18Z) and 49941344641 (00:26Z, on 0f1f8f19) both success."
     }
   ],
   "acknowledged": [
@@ -384,17 +386,16 @@
     }
   ],
   "checkpoint": {
-    "task": "Rolling watchlist results (owner Dec 16)",
+    "task": "Routine 00:45Z Dec 17 watch: failure triage, handoff closure, Neon size",
     "paths": [
-      "scripts/goblin-watchlist-record.cjs",
-      "test/watchlist-rolling-record.test.cjs",
-      ".github/workflows/goblin-watchlist-record.yml"
+      "coordination/claude-infrastructure.json",
+      "docs/development-reports/2026-12-16-claude-infrastructure.md"
     ],
-    "pr": 1245,
-    "branch": "claude/project-thread-80rh0f",
-    "lastVerified": "focused tests pass locally",
-    "running": "PR CI",
-    "next": "merge when green outside windows; verify first provisional and update receipts on both channels from automated runs; Models splits remaining Goblin/Standard pending by evidence (counts only)"
+    "pr": null,
+    "branch": "claude-infra/status-20261217-0050z",
+    "lastVerified": "#1245 merged 18:58Z; audit OOM fixed (runs 49940077065, 49941344641 success); Neon staging 379,944,960 bytes, props.grades 52,751, 56 qualification runs",
+    "running": "none owned by this lane",
+    "next": "2026-12-17 after 11:00 PT: both sportsbook families for capture date 2026-12-17, then NHL/NBA top-ups once ci-2026-12-16-final-stats-reobservation lands; daily briefing in the 10:40-13:40 PT run"
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

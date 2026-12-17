@@ -67,3 +67,9 @@
 Read-back by read-only SQL: precapture_events 193 / player_prop_quotes 11,797 (+20 / +1,254); odds_api_dfs_events 241 /
 odds_api_dfs_quotes 174,429 (+19 / +14,696). Database 409,567,232 bytes (391 MiB). NHL/NBA stats top-ups skipped: no new
 games pass the ≥72 h observation rule until `ci-2026-12-16-final-stats-reobservation` is handled.
+
+## NFL Standard duplicate audit and grade recovery classification (PR #1272)
+- Counts-only reconciliation of confirmed Standard manifests, Dec 13–17 PT, split at the #1266 merge (20:07:25Z). Run 50175960289 (NFL): before, 19 manifests and 286 members, of which 147 new, 96 exact repeats of a pick confirmed in an earlier message, 43 changed lines, 0 reissued-offer, label-drift, reschedule, changed-side or incomplete members; after, 0 Standard manifests. Run 50175964523 (all sports): before, 686 members, 177 exact repeats, 1 reissued-offer repeat, 52 changed lines. No unreadable dates.
+- Cause: before #1266 a changed top 5 resent the whole batch. Remaining paths closed in #1272: each confirmed batch is recorded before the next send, prior picks also match by exact offer or normalized labels at the same clock, and suppression reads every confirmed member uncollapsed.
+- Delivery logs since Dec 16 20:51Z: 0 failed, 0 unconfirmed, no failed manifest. Post-merge push run 50175954530: Standard batches 0, already_posted 132.
+- Supervisor: calibration failures clear only on a later run of the same mode and Pacific date (and slot for freezes) with a verified receipt artifact; PR smoke parsed a real receipt.

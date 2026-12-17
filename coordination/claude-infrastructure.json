@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-17T22:45:00Z",
+  "updatedAt": "2026-12-17T22:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -242,7 +242,7 @@
     {
       "task": "RP-DISCORD-EXTERNAL-127-WATCHLIST-DEDUPE (NFL Standard duplicate audit, owner priority Dec 17 PT)",
       "owner": "claude-infrastructure (project thread 'Stop NFL duplicate Discord picks')",
-      "status": "active",
+      "status": "done",
       "claimedAt": "2026-12-17T22:45:00Z",
       "paths": [
         "scripts/discord-bot-destinations.cjs",
@@ -253,21 +253,26 @@
         ".github/workflows/watchlist-duplicate-audit.yml"
       ],
       "prs": [
-        1266
+        1266,
+        1270,
+        1272
       ],
-      "next": "Counts-only reconciliation of confirmed Standard manifests (exact repeat, changed line, changed side, reschedule, label drift, incomplete history) before/after #1266; test confirmed send followed by manifest failure; fix proven paths only. No replay, no redispatch of deliveries."
+      "next": "Merged #1272. Audit runs 50175960289 (NFL) / 50175964523 (all): before #1266, 96 of 286 confirmed NFL Standard members (177 of 686 all sports) were exact repeats in later distinct messages, 43 changed lines, 0 label drift/reschedule/side/incomplete; after #1266, 0 Standard manifests. Post-merge push run 50175954530: Standard batches 0, already_posted 132, failed 0, unconfirmed 0. Released."
     },
     {
       "task": "automation: workflow failure supervisor (grade recovery classification, PR #1262 comment)",
       "owner": "claude-infrastructure (project thread 'Stop NFL duplicate Discord picks')",
-      "status": "active",
+      "status": "done",
       "claimedAt": "2026-12-17T22:45:00Z",
       "paths": [
         "scripts/workflow-failure-supervisor.cjs",
         "test/workflow-failure-supervisor.test.cjs",
         ".github/workflows/morning-paper-calibration.yml (run-name only; claude-models informed)"
       ],
-      "next": "recovered_by_later_run must require matching mode, assessment date and verified completion receipt. No redispatch."
+      "next": "Merged #1272: calibration failures clear only on same mode + Pacific date (+ slot for freeze) + verified receipt artifact; run-name carries mode; PR smoke parsed a real receipt. Acceptance: next calibration failure classified correctly in production. Released.",
+      "prs": [
+        1272
+      ]
     }
   ],
   "handoffs": [
@@ -435,18 +440,21 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-17T19:25:00Z",
-    "task": "Daily operational briefing 2026-12-17; sportsbook families for capture date 2026-12-17",
+    "at": "2026-12-17T22:55:00Z",
+    "task": "NFL Standard duplicate audit and grade recovery classification (owner priority Dec 17 PT)",
     "paths": [
-      "docs/development-reports/2026-12-17-operational-briefing.md",
-      "docs/development-reports/2026-12-17-claude-infrastructure.md",
-      "coordination/claude-infrastructure.json"
+      "scripts/discord-bot-destinations.cjs",
+      "scripts/goblin-watchlist-record.cjs",
+      "scripts/watchlist-duplicate-audit.cjs",
+      ".github/workflows/watchlist-duplicate-audit.yml",
+      "scripts/workflow-failure-supervisor.cjs",
+      ".github/workflows/morning-paper-calibration.yml"
     ],
-    "branch": "claude-infra/sportsbook-1217",
-    "pr": null,
-    "lastVerified": "Sportsbook pre-capture 50133433126 staging_ingested 20 docs/1,254 quotes; Odds API DFS 50134508144 staging_ingested 19 docs/14,696 quotes; readback precapture 193/11,797, dfs 241/174,429; DB 409,567,232 bytes; briefing #1263 merged",
-    "running": "Challenger pregame predictions 50092432540 and queued 50129855732 (claude-models workflow, not started by this lane)",
-    "next": "Next run: confirm 50092432540/50129855732 completed and the next props intake writes Dec 17 NBA/NHL snapshot predictions; then grades after finals. Sportsbook families for 2026-12-18 after 11:00 PT on Dec 18. Watch Private witnessed cohort grading 22:35Z run."
+    "branch": "claude/project-thread-pi6je9",
+    "pr": 1272,
+    "lastVerified": "push run 50175954530: Standard batches 0, already_posted 132, failed 0; audit 50175960289 counts recorded",
+    "running": "none",
+    "next": "Next genuine new Standard pick after a board update should send only new/changed picks with one manifest per batch (watchlistManifest recorded). Prior checkpoint (briefing/sportsbook) next steps still apply."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

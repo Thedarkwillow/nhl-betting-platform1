@@ -297,3 +297,42 @@ test("daily record reads archived captures with a clock on the capture's Pacific
  seen.length=0;await resolveIdentities({},picks,deps,"2026-12-13",Date.parse("2026-12-13T20:00:00Z"));
  a.equal(seen[0][1],"2026-12-13T20:00:00.000Z");
 });
+
+for(const tier of ["standard","goblin"])test(tier+" watchlist filters confirmed picks after ranking and before rendering",async()=>{
+ const {report,inputs,convert}=wlFixture();
+ const offers=Array.from({length:7},(_,i)=>wlOffer("p"+i,"Player "+i,i+.5,{tier,sides:tier==="standard"?["Higher","Lower"]:["Higher"]}));
+ inputs[0].d.rows=offers;
+ const run=posted=>{
+  const rows=offers.map(o=>wlRow(o));
+  if(offers[3].score)rows[3].contextResearch.score=offers[3].score;
+  return D.goblinWatchlist({...report,rows},inputs,now,convert,{tier,posted});
+ };
+ const first=run().items[0];a.equal(first.members.length,5);
+ const store=new Map(),archive={read:async k=>store.get(k),putIfAbsent:async(k,v)=>!store.has(k)&&!!store.set(k,v)};
+ const R=require("../scripts/goblin-watchlist-record.cjs");
+ await R.recordPosts(archive,"2026-12-09",first.members,now-86400000);
+ const posted=await D.watchlistHistory(archive,now);
+ offers[6].offerId="replacement";
+ offers[3].score=.95;
+ const again=run(posted);
+ a.equal(again.items.length,0);a.equal(again.stats.excluded.already_posted,5);
+ offers[6].line=4.75;
+ const change=run(posted).items[0];
+ a.deepEqual(change.members.map(m=>m.line),[4.75]);
+ a.match(change.content,/Player 6 .*4\.75/);a.doesNotMatch(change.content,/Player [0-5]/);
+ a.match(change.content,/Update/);
+ await R.recordPosts(archive,"2026-12-10",change.members,now);
+ a.equal(run(await D.watchlistHistory(archive,now)).items.length,0);
+ await a.rejects(D.watchlistHistory({read:async()=>Buffer.from("invalid")},now));
+});
+test("Standard side flips stay distinct, even with the same two-sided offer ID",()=>{
+ const {report,inputs,convert}=wlFixture();
+ const o=wlOffer("s","One",5.5,{tier:"standard",sides:["Higher","Lower"]});
+ inputs[0].d.rows=[o];
+ const build=(side,posted)=>D.goblinWatchlist({...report,rows:[wlRow(o,{side})]},inputs,now,convert,{tier:"standard",posted}).items[0];
+ const first=build("Higher"),second=build("Lower",first.members);
+ a.notEqual(first.id,second.id);a.match(second.content,/Lower 5\.5/);
+ a.equal(build("Higher",[...first.members,...second.members]),undefined);
+ a.ok(build("Higher",[{...first.members[0],tier:"goblin"}]));
+ a.ok(build("Higher",[{...first.members[0],gameStartAt:new Date(now+86400000).toISOString()}]));
+});

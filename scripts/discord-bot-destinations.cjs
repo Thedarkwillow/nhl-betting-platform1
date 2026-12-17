@@ -198,12 +198,27 @@ function namedObservations(report,inputs,now,convert){
 // archived capture it cites (same digest, clock, player, market, tier, line and start), with original offered
 // sides, a pre-game status (enforced by the converter), a roster-verified team pair and no adverse availability
 // report. Per game: one threshold per player and market (the highest research score), then the top
-// WATCHLIST_PER_GAME by score, posted as one message per game. The message id covers the exact selection, so an
-// unchanged game is sent once and a changed selection is resent.
+// WATCHLIST_PER_GAME by score, posted as one message per game. Suppress already posted picks only after
+// ranking, so reruns never work their way down the board.
 const WATCHLIST_PER_GAME=5;
 const ADVERSE=new Set(["out","doubtful","questionable"]);
 const WATCHLIST_SPORTS=new Set(["NBA","NHL","NFL"]);
-function goblinWatchlist(report,inputs,now,convert,{tier="goblin"}={}){
+// Use the same confirmed, append-only posts as grading, including legacy Goblins
+// with no explicit tier. Reissued offer IDs and score changes are not new picks.
+async function watchlistHistory(archive,now){
+ const {readPosts,openDates}=require("./goblin-watchlist-record.cjs");
+ const history=[];
+ for(const date of openDates(now)){
+  for(const m of await readPosts(archive,date))if(Date.parse(m.gameStartAt)>now)history.push(m);
+ }
+ return history;
+}
+const gameKey=(r,tier)=>JSON.stringify([tier,r.sport,Date.parse(r.gameStartAt),...[r.team,r.opponent].sort()]);
+const selectionKey=(r,tier)=>JSON.stringify([gameKey(r,tier),r.team,r.player,r.market,r.line,r.side]);
+function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={}){
+ const previous=posted.filter(m=>(m.tier??"goblin")===tier);
+ const seen=new Set(previous.map(m=>selectionKey(m,tier)));
+ const games=new Set(previous.map(m=>gameKey(m,tier)));
  if(!["goblin","standard"].includes(tier))throw Error("watchlist_tier");
  const TIER=tier==="goblin"?"Goblin":"Standard",dest=tier+"Watchlist";
  const stats={snapshots:0,offers:0,batches:0,excluded:{}},miss=k=>{stats.excluded[k]=(stats.excluded[k]??0)+1;};
@@ -268,7 +283,10 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin"}={}){
   // One threshold per player and market: keep the best-scored line, then the top picks for the game.
   const best=new Map();
   for(const x of [...g.rows].sort(byScore)){const k=JSON.stringify([x.r.player,x.r.market]);if(!best.has(k))best.set(k,x);else stats.excluded.alternate_threshold=(stats.excluded.alternate_threshold??0)+1;}
-  const picks=[...best.values()].sort(byScore).slice(0,WATCHLIST_PER_GAME);
+  const picks=[...best.values()].sort(byScore).slice(0,WATCHLIST_PER_GAME).filter(({r})=>{
+   if(!seen.has(selectionKey(r,tier)))return true;
+   miss("already_posted");return false;
+  });
   if(!picks.length)continue;
   stats.selected=(stats.selected??0)+picks.length;
   const lines=picks.map(({r,sides,score})=>{
@@ -282,14 +300,15 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin"}={}){
     (r.opponentProfile?"Opp "+r.opponent+" allows "+num(r.opponentProfile.perGame)+" "+market(r.market)+"/g (L"+r.opponentProfile.games+", "+ordinal(r.opponentProfile.rank)+" most of "+r.opponentProfile.teams+")\n":"")+
     "Score "+(100*score).toFixed(1)+"/100 (uncalibrated) · inputs: "+(used||"n/a");
   });
-  const head0=n=>(tier==="goblin"?"🟢":"🔵")+" **"+TIER+" Watchlist — PrizePicks "+g.sport+"** · "+g.pair.join(" vs ")+" · "+pt(g.start)+"\nTop "+n+" of "+best.size+" verified "+TIER+" offers by research score"+(tier==="standard"?" (best side per player and market)":"")+"\n\n";
+  const update=games.has(gameKey(picks[0].r,tier));
+  const head0=n=>(tier==="goblin"?"🟢":"🔵")+" **"+TIER+" Watchlist — PrizePicks "+g.sport+"** · "+g.pair.join(" vs ")+" · "+pt(g.start)+(update?"\nUpdate · "+n+" new or changed "+TIER+" pick"+(n===1?"":"s"):"\nTop "+n+" of "+best.size+" verified "+TIER+" offers by research score")+(tier==="standard"?" (best side per player and market)":"")+"\n\n";
   const head=head0(picks.length);
   const footer="\n\nResearch only: uncalibrated scores, not probabilities or qualified picks. Original offer verified in capture "+g.observedAt+" UTC; participation and live availability unverified. Opp = team total allowed to all players, not position-specific.";
   let body=lines.join("\n\n");
   while(lines.length>1&&(head+body+footer).length>1900){lines.pop();body=lines.join("\n\n");}
   const shown=picks.slice(0,lines.length);stats.selected-=picks.length-shown.length;
   const content=head0(shown.length)+body+footer;
-  out.push({id:hash(JSON.stringify([tier==="goblin"?"es_goblin_watchlist_v3":"es_standard_watchlist_v1",g.sport,g.start,g.pair,shown.map(x=>x.member)])),dest,platform:"PrizePicks",deliveryType:"watchlistBatch",expiresAt:g.start,content,
+  out.push({id:hash(JSON.stringify([tier==="goblin"?"es_goblin_watchlist_v3":"es_standard_watchlist_v1",g.sport,g.start,g.pair,update?["update",...shown.map(x=>selectionKey(x.r,tier)).sort()]:shown.map(x=>x.member)])),dest,platform:"PrizePicks",deliveryType:"watchlistBatch",expiresAt:g.start,content,
    members:shown.map(({r,o})=>({...(tier==="goblin"?{}:{tier}),offerId:o.offerId,sport:g.sport,sourceDigest:r.sourceDigest,observedAt:r.observedAt,player:r.player,team:r.team,opponent:r.opponent,market:r.market,line:r.line,side:r.side,gameStartAt:r.gameStartAt,score:r.contextResearch.score}))});
  }
  stats.batches=out.length;
@@ -408,7 +427,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
  }
  return res;
 }
-module.exports={WATCHLIST_DESTS,watchlistWindowException,config,route,digests,verify,deliver,productionItems,namedObservations,goblinWatchlist,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
+module.exports={watchlistHistory,WATCHLIST_DESTS,watchlistWindowException,config,route,digests,verify,deliver,productionItems,namedObservations,goblinWatchlist,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
 if(require.main===module)(async()=>{
  const mode=process.env.ES_MODE??"verify",cfg=config(process.env);
  const exception=mode==="deliver"&&watchlistWindowException(Date.now(),process.env.ES_WINDOW_EXCEPTION)?process.env.ES_WINDOW_EXCEPTION:null;
@@ -441,8 +460,15 @@ if(require.main===module)(async()=>{
     const under=namedUnderdogObservations(report,inputs,now,require("./morning-underdog-paper-input.cjs").offers,cfg);
     const combined=[];for(let i=0;i<Math.max(named.length,under.length);i++){if(named[i])combined.push(named[i]);if(under[i])combined.push(under[i]);}
     const recs=items.filter(x=>x.dest==="recommendations"),summaries=items.filter(x=>x.dest!=="recommendations");
-    const wl=v.destinations.goblinWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner):{items:[],stats:{status:"destination_unverified"}};
-    const sw=v.destinations.standardWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{tier:"standard"}):{items:[],stats:{status:"destination_unverified"}};
+    // Never treat an unreadable delivery history as an empty watchlist.
+    let posted;
+    try{posted=await watchlistHistory(a,now);}
+    catch{
+     process.exitCode=1;
+     console.log(JSON.stringify({watchlist:"history_unavailable"}));
+    }
+    const wl=!posted?{items:[],stats:{status:"history_unavailable"}}:v.destinations.goblinWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{posted}):{items:[],stats:{status:"destination_unverified"}};
+    const sw=!posted?{items:[],stats:{status:"history_unavailable"}}:v.destinations.standardWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{tier:"standard",posted}):{items:[],stats:{status:"destination_unverified"}};
     watchlistStats={goblin:wl.stats,standard:sw.stats};const watchlist=[...wl.items,...sw.items];
     // Window exception: only the watchlist for games starting within the next hour.
     if(exception)items.splice(0,items.length,...watchlist.filter(x=>x.expiresAt<=now+3600000));

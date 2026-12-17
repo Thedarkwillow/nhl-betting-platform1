@@ -35,3 +35,14 @@
 - Minor: 232 offers carry the grader's `tie` outcome (actual equals line). The batch accepts only `push`, so these stay ungraded. Left
   unchanged for now; any mapping needs a reviewed change.
 - Handoff `ci-2026-12-17-props-grade-stall` closed (no action needed from claude-models). Database 397,795,328 bytes (379 MiB).
+
+## 15:45Z run (07:45 PT, before the 08:50 PT window)
+- No open claude-infrastructure PR; no new handoffs to this lane.
+- 6 AM Odds API capture verified: run 50071232179 captured 10 events with `archiveReadbackVerified=true`, 35 requests, 280 credits;
+  11 events `complete_event_exceeds_budget`, 6 `quota_or_provider_stop` (paced slot budget, PR #1125), 5 `not_listed_by_provider`.
+  Follow-up slots 50075351136 and 50079542754: `scheduled_slot_already_claimed`, 0 credits. Direct PrizePicks and native Underdog runs succeeded.
+- Failures since 09:15Z: `Verified morning paper calibration` (3 runs 09:20–09:40Z, later runs succeeded 14:46Z) and
+  `Private witnessed forecast cohort grading` 50066420203 (13:41Z, "failed closed" after ~40 s; the script prints no reason; prior
+  five runs succeeded). Not in this lane's claims; watching the 22:35Z run before changing anything.
+- Neon staging 398,532,608 bytes (380 MiB); props.grades 52,751, latest graded_at 2026-12-16T07:23Z (no new grades due yet).
+- The 07:45 PT pregame snapshot run (Challenger pregame predictions 50092432540) is in progress; NBA/NHL coverage to be confirmed after 11:00 PT.

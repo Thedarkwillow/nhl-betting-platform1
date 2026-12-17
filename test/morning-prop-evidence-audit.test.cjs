@@ -79,6 +79,27 @@ test("scheduled archive validates both digests and exports only aggregate covera
   await assert.rejects(readScheduledBoard(store,"PrizePicks","NBA",date,"06",at),/bad_board_digest/);
 });
 
+test("history is loaded per sport, one board at a time (bounded memory)", async () => {
+  const store = storage();
+  seed(store,"06",opened,19.5);
+  seed(store,"09",later,20.5);
+  let live = 0, peak = 0;
+  const calls = [];
+  const historical = async (at, sport) => {
+    calls.push(sport); live++; peak = Math.max(peak, live);
+    await new Promise(r => setTimeout(r, 5));
+    live--;
+    return [past, {...past, sport: "NHL"}];
+  };
+  const result = await audit(store,date+"T17:45:00.000Z",{identities:()=>identities,historical,checks:()=>({})});
+  assert.equal(peak,1);
+  assert.deepEqual([...new Set(calls)],["NBA"]);
+  const pp=result.results.find(r=>r.sport==="NBA"&&r.platform==="PrizePicks");
+  assert.equal(pp.slots[0].offers,1);
+  assert.deepEqual(result.results.map(r=>r.platform+"/"+r.sport),
+    ["PrizePicks/NBA","PrizePicks/NHL","PrizePicks/NFL","Underdog/NBA","Underdog/NHL","Underdog/NFL"]);
+});
+
 test("archived native modifiers remain separate from sportsbook prices and exact payouts", async () => {
   const store = storage();
   const sourceDigest = "a".repeat(64);

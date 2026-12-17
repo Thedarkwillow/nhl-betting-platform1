@@ -383,12 +383,17 @@ function summarize(rows) {
 
 async function audit(archive, auditAt, {
   identities = async at => (await require("./current-independent-identity.cjs").asOfIdentity(archive,at)).events,
-  historical = at => history(ROOT, at, {context: true}),
+  // Per-sport history (identical to filtering the full history by sport; checked on the Dec 16 archive) keeps one
+  // sport's rows in memory instead of all 1.7M. Run 49919807854 attempt 2 hit the 4 GB heap loading full history
+  // once per board for all six scopes in parallel (ci-2026-12-16-morning-audit-oom).
+  historical = (at, sport) => history(ROOT, at, {context: true, sport}),
   checks = defaultChecks
 } = {}) {
   const {date} = dayClock(dt(auditAt));
   const cache = new Map();
-  const results = await Promise.all(platforms.flatMap(platform => sports.map(async sport => {
+  // Scopes run one at a time so at most one sport history is live; identities are cached per board time.
+  const results = [];
+  for (const platform of platforms) for (const sport of sports) results.push(await (async () => {
     const slots = [];
     const packets = new Map();
     for (const slot of ["06", "09"]) {
@@ -398,11 +403,11 @@ async function audit(archive, auditAt, {
         // NBA PrizePicks is collected through The Odds API by owner policy (Dec 3); no direct scheduled receipt exists.
         if (!board) { slots.push({...scope, status: platform === "PrizePicks" && sport === "NBA" ? "not_collected_directly_by_policy" : "missing_scheduled_receipt"}); continue; }
         if (!cache.has(board.observedAt)) {
-          if (cache.size >= 3) cache.delete(cache.keys().next().value);
-          cache.set(board.observedAt, Promise.resolve().then(async()=>({events: await identities(board.observedAt), prior: await historical(board.observedAt)})));
+          if (cache.size >= 2) cache.delete(cache.keys().next().value);
+          cache.set(board.observedAt, Promise.resolve().then(() => identities(board.observedAt)));
         }
-        const {events, prior} = await cache.get(board.observedAt);
-        const input = prior.filter(r => r.sport === sport);
+        const events = await cache.get(board.observedAt);
+        const input = (await historical(board.observedAt, sport)).filter(r => r.sport === sport);
         const context = await checks(archive, board, events, input);
         const rows = evaluate(board, events, [...input, ...(context.goalieHistory ?? [])], context);
         const proof = {kind: "restricted_morning_prop_evidence_v1", date, slot, sport, platform,
@@ -435,7 +440,7 @@ async function audit(archive, auditAt, {
       } catch { lineHistory = {status: "line_history_readback_unverified"}; }
     }
     return {sport, platform, slots, lineHistory};
-  })));
+  })());
   return {kind: "public_morning_prop_evidence_audit_v1", date, auditAt, results,
     liveOffersQualified: 0, sportsbookQuotesVerified: 0, exactEntryPayoutsVerified: 0,
     rawRowsPublished: 0, paidRequests: 0};

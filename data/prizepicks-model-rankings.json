@@ -7,8 +7,8 @@
     "sourceSlot": "09",
     "sourceDigest": "326de8aeaf7e54678ee254367f43777b77c29dc378d8fb06ccfc74f5cf610465",
     "sourceObservedAt": "2026-12-17T17:06:26.354Z",
-    "evaluatedAt": "2026-12-17T19:22:43.250Z",
-    "modelRevision": "4368cb58859b525772d985beb7919e0d052d7b59",
+    "evaluatedAt": "2026-12-17T21:26:22.758Z",
+    "modelRevision": "6073cc6080245b3c85920a191084772d212d6057",
     "archivedRows": 2560,
     "byTier": {
       "standard": {
@@ -17,14 +17,14 @@
         "historyReadyOffers": 49,
         "researchSideRows": 98,
         "stillFutureOffers": 49,
-        "projectedRoleOffers": 31,
-        "reportedUnavailableOffers": 1,
-        "unknownAvailabilityOffers": 17,
+        "projectedRoleOffers": 0,
+        "reportedUnavailableOffers": 0,
+        "unknownAvailabilityOffers": 49,
         "currentVerifiedOffers": 0,
         "positiveParticipationOffers": 0,
         "calibratedRows": 0,
         "publicRankedRows": 0,
-        "restrictedPacketDigest": "f56d772de5c236f1ffacf30225fb392f58e36ce9d0c00b1bba5a2be44400628d"
+        "restrictedPacketDigest": "c5b416276364cc5c0e771b5790a27c54d9a52224dc2807c042320b7ed5040ee1"
       },
       "goblin": {
         "archivedEligibleOffers": 243,
@@ -32,14 +32,14 @@
         "historyReadyOffers": 76,
         "researchSideRows": 76,
         "stillFutureOffers": 76,
-        "projectedRoleOffers": 52,
-        "reportedUnavailableOffers": 1,
-        "unknownAvailabilityOffers": 23,
+        "projectedRoleOffers": 0,
+        "reportedUnavailableOffers": 0,
+        "unknownAvailabilityOffers": 76,
         "currentVerifiedOffers": 0,
         "positiveParticipationOffers": 0,
         "calibratedRows": 0,
         "publicRankedRows": 0,
-        "restrictedPacketDigest": "5db4d020ff22dfb67b90e95319d55af5ea90635c1ae5ed322c6f80fbf858fb1d"
+        "restrictedPacketDigest": "20f296548ca04e9acbcf435c63759aef44bec4f024f3d3a213dff4bde70e9b68"
       },
       "demon": {
         "archivedEligibleOffers": 1733,
@@ -47,14 +47,14 @@
         "historyReadyOffers": 870,
         "researchSideRows": 870,
         "stillFutureOffers": 870,
-        "projectedRoleOffers": 582,
-        "reportedUnavailableOffers": 15,
-        "unknownAvailabilityOffers": 273,
+        "projectedRoleOffers": 0,
+        "reportedUnavailableOffers": 0,
+        "unknownAvailabilityOffers": 870,
         "currentVerifiedOffers": 0,
         "positiveParticipationOffers": 0,
         "calibratedRows": 0,
         "publicRankedRows": 0,
-        "restrictedPacketDigest": "8ef6729244eba0617a24f34fa6c2b9450c4bc9d8b156e29532898b2475671578"
+        "restrictedPacketDigest": "496f8d93c8943a6afddc733d69ffe19c5b6978395d24d06a8d8402549c19783d"
       }
     },
     "reason": "archived_board_stale",
@@ -67,7 +67,7 @@
   },
   "externalPredictionFallback": false,
   "kind": "public_prizepicks_model_ranking_v1",
-  "generatedAt": "2026-12-17T19:23:04.834Z",
+  "generatedAt": "2026-12-17T21:26:55.923Z",
   "rows": [],
   "bySport": {
     "nba": {

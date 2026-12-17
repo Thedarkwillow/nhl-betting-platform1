@@ -23,3 +23,15 @@
 ### Next
 - Merge #1258 after checks, dispatch one props intake, read the diagnostics and fix the cause.
 - After 11:00 PT: sportsbook families for capture date 2026-12-17, NHL/NBA top-ups; daily briefing in the 10:40–13:40 PT run.
+
+## 09:15Z follow-up: not a writer stall
+- #1258 merged 08:58Z (all checks passed). Intake 50015449766 on b9d8017d: `props_written_staging`, 0 new rows, quarantined `{}`.
+- `counts.ungraded`: `2026-12-16.json:pending` 20,123, `2026-12-17-intraday-0030.json:pending` 16,006, `2026-12-16.json:tie` 232.
+- Read-only SQL by snapshot, sport and platform: the Dec 16 snapshot documents (07:29Z, 22:47Z, 03:48Z) contain only NFL week 15 offers
+  (kickoffs 2026-12-18..22) and 53 NHL offers for 2026-12-18, all future. The Dec 15 snapshots' NBA/NHL offers are graded 95–99%
+  (for example 18:48Z: NBA PrizePicks 2,349/2,456, NHL PrizePicks 3,346/3,388). The 0 new grades are correct.
+- Real gap (upstream, already addressed by #1253): no pregame V1–V5 snapshot predictions exist for the Dec 16 NBA/NHL slate, because the
+  07:45 PT run was cancelled after six hours and no 10:45 PT run was created.
+- Minor: 232 offers carry the grader's `tie` outcome (actual equals line). The batch accepts only `push`, so these stay ungraded. Left
+  unchanged for now; any mapping needs a reviewed change.
+- Handoff `ci-2026-12-17-props-grade-stall` closed (no action needed from claude-models). Database 397,795,328 bytes (379 MiB).

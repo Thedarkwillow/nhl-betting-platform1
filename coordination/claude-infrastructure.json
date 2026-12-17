@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-17T18:55:00Z",
+  "updatedAt": "2026-12-17T19:25:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -401,18 +401,18 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-17T18:55:00Z",
+    "at": "2026-12-17T19:25:00Z",
     "task": "Daily operational briefing 2026-12-17; sportsbook families for capture date 2026-12-17",
     "paths": [
       "docs/development-reports/2026-12-17-operational-briefing.md",
       "docs/development-reports/2026-12-17-claude-infrastructure.md",
       "coordination/claude-infrastructure.json"
     ],
-    "branch": "claude-infra/briefing-1217",
+    "branch": "claude-infra/sportsbook-1217",
     "pr": null,
-    "lastVerified": "9 AM Odds API run 50109240876: 9 events (NBA 3, NHL 5, NFL 1) archiveReadbackVerified=true, 27 requests, 280 credits, 10,424 left; 10:45 PT snapshot run 50129855732 queued behind 07:45 run 50092432540 (3 v2/v4 shards still running, #1253 behaving as designed); Neon 398,827,520 bytes",
-    "running": "Challenger pregame predictions 50092432540 (claude-models workflow, not started by this lane)",
-    "next": "After 11:00 PT: neon-sportsbook-precapture-intake and neon-odds-dfs-intake for 2026-12-17 (one at a time, apply), read back counts; then confirm 50092432540 finished and the next props intake writes NBA/NHL Dec 17 snapshot predictions"
+    "lastVerified": "Sportsbook pre-capture 50133433126 staging_ingested 20 docs/1,254 quotes; Odds API DFS 50134508144 staging_ingested 19 docs/14,696 quotes; readback precapture 193/11,797, dfs 241/174,429; DB 409,567,232 bytes; briefing #1263 merged",
+    "running": "Challenger pregame predictions 50092432540 and queued 50129855732 (claude-models workflow, not started by this lane)",
+    "next": "Next run: confirm 50092432540/50129855732 completed and the next props intake writes Dec 17 NBA/NHL snapshot predictions; then grades after finals. Sportsbook families for 2026-12-18 after 11:00 PT on Dec 18. Watch Private witnessed cohort grading 22:35Z run."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

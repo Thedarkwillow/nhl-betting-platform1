@@ -29,3 +29,23 @@ workflows (4 of 5) and passes now. The evaluator tests pass (27).
 
 **Other pending checks.** #1250 morning audit verifying 12 of 12 slots (Dec 17 06:45/09:45 PT). #1247/#1253
 snapshot acceptance at the Dec 17 07:45 and 10:45 PT slots.
+
+## 09:40 UTC run: Goblin tier report timeout and R2 body retry
+
+**Found.** The Goblin, Demon and Underdog alternate-tier report (`tier-challenger-research.yml`, RP-GOBLIN-PROBABILITY-129)
+has hit its 170-minute job limit on every full run since Dec 12. The last full success was run 48621307784 on Dec 10
+(2 h 27 min); the latest, 49987831233, was cancelled at 170 minutes. The published tier report is therefore six days
+stale. Separately, V4 report run 49996112940 failed 90 seconds in with `TypeError: terminated`: an R2 response body
+dropped mid-stream, and the existing bounded retry covered only the request, not the body read.
+
+**Changed (no evaluator, frozen model or qualification change).**
+
+- `tier-challenger-research.yml`: report timeout 170 → 355 and the same publish hold as the other evaluation reports.
+  `test/eval-workflow-publish-hold.test.cjs` now also checks this workflow.
+- `src/morning-r2-archive.cjs`: `read()` and `readRange()` re-issue the whole GET (at most 3 tries) when reading the body
+  fails. Status checks and the 256 MB / 64 MB guards are unchanged. A new test covers a dropped body, recovery, and
+  persistent failure as `r2_transport_failed`.
+
+**Tests.** Publish-hold 6/6; archive, settlement and tier tests 37/37.
+
+**Acceptance (pending).** A full tier report run succeeds and publishes, and no V4 or other report fails with `terminated`.

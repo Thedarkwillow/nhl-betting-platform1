@@ -40,6 +40,19 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
   }
   if(last instanceof Error)throw last;return last;
  }
+ // The body of a large GET can still drop mid-stream after the headers arrived (undici reports
+ // TypeError "terminated"; run 49996112940 lost a whole V4 report that way). Retry the whole GET a bounded
+ // number of times when reading the body fails; status checks and size guards are unchanged.
+ async function getWithBodyRetry(key,extra,check,attempts=3){
+  for(let i=0;;i++){
+   const r=await requestWithRetry("GET",key,undefined,3,extra);
+   const c=await check(r);if("done" in c)return c.done;
+   let b;
+   try{b=Buffer.from(await r.arrayBuffer());}
+   catch{if(i<attempts-1){await sleep(400*2**i);continue;}throw Error("r2_transport_failed");}
+   return c.body(b);
+  }
+ }
  return {
   async putIfAbsent(key,bytes){
    const r=await requestWithRetry("PUT",key,bytes);
@@ -48,24 +61,26 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
    return true;
   },
   async read(key,{missingOk=false}={}){
-   const r=await requestWithRetry("GET",key);
-   if(missingOk&&r.status===404)return null;
-   if(!r.ok)throw Error("r2_read_denied");
-   if(Number(r.headers.get("content-length"))>256_000_000)throw Error("r2_object_too_large");
-   const b=Buffer.from(await r.arrayBuffer());if(b.length>256_000_000)throw Error("r2_object_too_large");
-   return b;
+   return getWithBodyRetry(key,{},async r=>{
+    if(missingOk&&r.status===404)return {done:null};
+    if(!r.ok)throw Error("r2_read_denied");
+    if(Number(r.headers.get("content-length"))>256_000_000)throw Error("r2_object_too_large");
+    return {body:b=>{if(b.length>256_000_000)throw Error("r2_object_too_large");return b;}};
+   });
   },
   // One bounded byte range (each call still holds at most 64 MB). Used only by readers that stream a large
   // immutable document piece by piece; read() keeps its 256 MB whole-object guard unchanged.
   async readRange(key,start,end){
    if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<start||end-start+1>64_000_000)throw Error("r2_invalid_range");
-   const r=await requestWithRetry("GET",key,undefined,3,{range:"bytes="+start+"-"+end});
-   if(r.status===404)return null;
-   if(r.status!==206)throw Error("r2_read_denied");
-   const total=Number(String(r.headers.get("content-range")??"").split("/")[1]);
-   const b=Buffer.from(await r.arrayBuffer());
-   if(!Number.isInteger(total)||b.length!==Math.min(end,total-1)-start+1)throw Error("r2_range_mismatch");
-   return {bytes:b,total};
+   return getWithBodyRetry(key,{range:"bytes="+start+"-"+end},async r=>{
+    if(r.status===404)return {done:null};
+    if(r.status!==206)throw Error("r2_read_denied");
+    const total=Number(String(r.headers.get("content-range")??"").split("/")[1]);
+    return {body:b=>{
+     if(!Number.isInteger(total)||b.length!==Math.min(end,total-1)-start+1)throw Error("r2_range_mismatch");
+     return {bytes:b,total};
+    }};
+   });
   }
  };
 }

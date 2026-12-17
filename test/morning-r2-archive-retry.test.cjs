@@ -9,3 +9,15 @@ test("transient transport errors and 5xx are retried; 412 after an unseen succes
  a.equal(await put.putIfAbsent("morning/y.json",Buffer.from("x")),false);a.equal(m,2);
  const dead=makeArchive(cfg,{client:async()=>{throw Error("down");}});await a.rejects(dead.read("morning/z.json"),/r2_transport_failed/);
 });
+test("a body that drops mid-stream is re-read; persistent body failures are transport failures",async()=>{
+ let n=0;const ok=(status,body,h)=>({status,ok:status<300,headers:new Map(h),arrayBuffer:async()=>body});
+ const drop=()=>({status:206,ok:true,headers:new Map([["content-range","bytes 0-1/4"]]),arrayBuffer:async()=>{throw new TypeError("terminated");}});
+ const ar=makeArchive(cfg,{client:async()=>{n++;return n===1?drop():ok(206,Buffer.from("ab"),[["content-range","bytes 0-1/4"]]);}});
+ a.deepEqual(await ar.readRange("morning/x.json",0,1),{bytes:Buffer.from("ab"),total:4});a.equal(n,2);
+ let m=0;const full=makeArchive(cfg,{client:async()=>{m++;return m===1?{...drop(),status:200}:ok(200,Buffer.from("{}"),[["content-length","2"]]);}});
+ a.equal((await full.read("morning/y.json")).toString(),"{}");a.equal(m,2);
+ let d=0;const dead=makeArchive(cfg,{client:async()=>{d++;return drop();}});
+ await a.rejects(dead.readRange("morning/z.json",0,1),/r2_transport_failed/);a.equal(d,3);
+ a.equal(await makeArchive(cfg,{client:async()=>ok(404,null,[])}).read("morning/q.json",{missingOk:true}),null);
+ await a.rejects(makeArchive(cfg,{client:async()=>ok(403,null,[])}).read("morning/q.json"),/r2_read_denied/);
+});

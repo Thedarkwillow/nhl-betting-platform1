@@ -4,7 +4,7 @@
 // inside a window and hold the publish push until any window it finishes in has ended, with enough
 // timeout headroom for the longest hold (05:50-07:40 = 111 minutes).
 const test=require("node:test");const assert=require("node:assert/strict");const fs=require("fs");const path=require("path");
-const files=["model-challenger-evaluation","challenger-v2-evaluation","challenger-v3-evaluation","challenger-v4-evaluation","challenger-v5-evaluation"];
+const files=["model-challenger-evaluation","challenger-v2-evaluation","challenger-v3-evaluation","challenger-v4-evaluation","challenger-v5-evaluation","tier-challenger-research"];
 for(const f of files)test(`${f} report skips windows and holds publish`,()=>{
   const s=fs.readFileSync(path.join(__dirname,"..",".github","workflows",`${f}.yml`),"utf8");
   const report=s.slice(s.indexOf("\n  report:"));assert.ok(report.length>20,"report job present");

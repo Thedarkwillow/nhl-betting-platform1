@@ -205,19 +205,27 @@ const ADVERSE=new Set(["out","doubtful","questionable"]);
 const WATCHLIST_SPORTS=new Set(["NBA","NHL","NFL"]);
 // Use the same confirmed, append-only posts as grading, including legacy Goblins
 // with no explicit tier. Reissued offer IDs and score changes are not new picks.
+// Every confirmed member of every open date is kept (not collapsed, not filtered by start time), so a pick
+// whose display label drifted, or that sat behind a later duplicate in one manifest, still matches.
 async function watchlistHistory(archive,now){
- const {readPosts,openDates}=require("./goblin-watchlist-record.cjs");
+ const {readManifests,openDates}=require("./goblin-watchlist-record.cjs");
  const history=[];
- for(const date of openDates(now)){
-  for(const m of await readPosts(archive,date))if(Date.parse(m.gameStartAt)>now)history.push(m);
- }
+ for(const date of openDates(now))for(const d of await readManifests(archive,date))history.push(...d.members);
  return history;
 }
 const gameKey=(r,tier)=>JSON.stringify([tier,r.sport,Date.parse(r.gameStartAt),...[r.team,r.opponent].sort()]);
 const selectionKey=(r,tier)=>JSON.stringify([gameKey(r,tier),r.team,r.player,r.market,r.line,r.side]);
+// The same pick can also be recognised by its exact offer (same offer ID, start clock, line and side), or by the
+// exact start clock with case, accent and punctuation differences in names removed. Neither key relaxes timing gates or
+// guesses event identity: a different line, side, market, player or clock is still a new pick.
+const label=x=>typeof x==="string"?x.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,""):x;
+const lineOf=x=>typeof x==="string"&&x.trim()!==""&&Number.isFinite(Number(x))?Number(x):x;
+const sideOf=x=>typeof x==="string"?x.toLowerCase():x;
+const offerKey=(m,tier)=>m.offerId==null?null:JSON.stringify([tier,m.sport,Date.parse(m.gameStartAt),String(m.offerId),lineOf(m.line),sideOf(m.side)]);
+const labelKey=(r,tier)=>JSON.stringify([tier,r.sport,Date.parse(r.gameStartAt),...[label(r.team),label(r.opponent)].sort(),label(r.team),label(r.player),r.market,lineOf(r.line),sideOf(r.side)]);
 function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={}){
  const previous=posted.filter(m=>(m.tier??"goblin")===tier);
- const seen=new Set(previous.map(m=>selectionKey(m,tier)));
+ const seen=new Set(previous.flatMap(m=>[selectionKey(m,tier),labelKey(m,tier),offerKey(m,tier)]).filter(Boolean));
  const games=new Set(previous.map(m=>gameKey(m,tier)));
  if(!["goblin","standard"].includes(tier))throw Error("watchlist_tier");
  const TIER=tier==="goblin"?"Goblin":"Standard",dest=tier+"Watchlist";
@@ -283,8 +291,8 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={})
   // One threshold per player and market: keep the best-scored line, then the top picks for the game.
   const best=new Map();
   for(const x of [...g.rows].sort(byScore)){const k=JSON.stringify([x.r.player,x.r.market]);if(!best.has(k))best.set(k,x);else stats.excluded.alternate_threshold=(stats.excluded.alternate_threshold??0)+1;}
-  const picks=[...best.values()].sort(byScore).slice(0,WATCHLIST_PER_GAME).filter(({r})=>{
-   if(!seen.has(selectionKey(r,tier)))return true;
+  const picks=[...best.values()].sort(byScore).slice(0,WATCHLIST_PER_GAME).filter(({r,o})=>{
+   if(!seen.has(selectionKey(r,tier))&&!seen.has(labelKey(r,tier))&&!seen.has(offerKey({...r,offerId:o.offerId},tier)))return true;
    miss("already_posted");return false;
   });
   if(!picks.length)continue;
@@ -363,7 +371,7 @@ function watchlistWindowException(t,flag){
  return p.year+"-"+p.month+"-"+p.day==="2026-12-13"&&m>=570&&m<=599;
 }
 // Reserve in the archive before posting; confirm after a receipt whose channel matches. Ambiguous outcomes are not resent.
-async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false,windowException=null}={}){
+async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false,windowException=null,record=null}={}){
  if(windowException!==null&&items.some(it=>it.dest!=="goblinWatchlist"))throw Error("window_exception_scope");
  const blocked=t=>protectedWindow(t)&&!watchlistWindowException(t,windowException);
  const token=env.DISCORD_BOT_TOKEN,res={sent:0,alreadyClaimed:0,unconfirmedClaims:0,failed:0,expired:0,byDest:{},routingMode:cfg.split?"split":"legacy",byRoute:{}};
@@ -419,6 +427,12 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   res.sent++;res.byDest[it.dest]=(res.byDest[it.dest]??0)+1;
   capSent[capKey]=(capSent[capKey]??0)+1;
   if(it.members)sentMembers.push(...it.members);
+  // Record each confirmed watchlist batch before sending the next one, so a later failure in this run can never
+  // leave a confirmed pick out of the history that suppresses repeats. A failed record stops all further sends.
+  if(it.members?.length&&record){
+   try{await record(it.members);res.manifests=(res.manifests??0)+1;}
+   catch{res.manifestFailed=true;res.failed++;break;}
+  }
   // Only increment after the exact Discord response and immutable receipt readback succeed.
   // Report fixed enums only, never names, thresholds, channel IDs, message IDs or content.
   const type=["namedObservation","watchlistBatch","watchlistRecord","watchlistTest","qualified","aggregate"].includes(it.deliveryType)?it.deliveryType:"other";
@@ -476,10 +490,11 @@ if(require.main===module)(async()=>{
    }catch{console.log(JSON.stringify({namedObservations:"archive_input_unverified"}));}
   }
   if(exception&&items.some(x=>x.dest!=="goblinWatchlist"))items.splice(0,items.length);
-  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true,windowException:exception});
-  // Record exactly which watchlist picks were confirmed, for the daily graded record.
-  let watchlistManifest=null;
-  if(out.sentMembers.length){try{watchlistManifest=await require("./goblin-watchlist-record.cjs").recordPosts(a,day(now),out.sentMembers,now)===null?"skipped":"recorded";}catch{watchlistManifest="failed";process.exitCode=1;}}
+  // Record exactly which watchlist picks were confirmed, for the daily graded record, one manifest per confirmed batch.
+  const {recordPosts}=require("./goblin-watchlist-record.cjs");
+  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true,windowException:exception,record:m=>recordPosts(a,day(now),m,now)});
+  const watchlistManifest=out.manifestFailed?"failed":out.manifests?"recorded":null;
+  if(out.manifestFailed)process.exitCode=1;
   console.log(JSON.stringify({watchlistManifest}));
   console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"production_delivery_unconfirmed":out.sent?"production_delivered":items.length?"production_no_new_delivery":"production_no_eligible_events",candidates:items.length,...out,watchlist:watchlistStats,rawRowsPublished:0,paidRequests:0}));
   if(out.failed||out.unconfirmedClaims)process.exitCode=1;}

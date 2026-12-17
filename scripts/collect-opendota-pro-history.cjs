@@ -58,7 +58,14 @@ async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)
  return report;
 }
 // Storage has no list API: each run appends an immutable index part (index/1, index/2, ...) naming its archived keys.
-async function readAll(a,{maxParts=5000}={}){const docs=[];for(let k=1;k<=maxParts;k++){const p=await a.read(BASE+"/index/"+k+".json",{missingOk:true});if(!p)break;
- for(const key of JSON.parse(p.toString()).keys??[]){const b=await a.read(key,{missingOk:true});if(b)docs.push(JSON.parse(b.toString()));}}return docs;}
+// Reads every archived match document in index order. Documents are fetched with bounded concurrency: one serial
+// GET per match grew past the 20-minute binding-manifest step limit once history reached thousands of maps
+// (run 50136903661 was cancelled inside the Dota forecast freeze). Output order and contents are unchanged.
+async function readAll(a,{maxParts=5000,concurrency=16}={}){const keys=[];for(let k=1;k<=maxParts;k++){const p=await a.read(BASE+"/index/"+k+".json",{missingOk:true});if(!p)break;
+ keys.push(...(JSON.parse(p.toString()).keys??[]));}
+ const out=new Array(keys.length);let next=0;
+ const worker=async()=>{while(next<keys.length){const i=next++;const b=await a.read(keys[i],{missingOk:true});out[i]=b?JSON.parse(b.toString()):undefined;}};
+ await Promise.all(Array.from({length:Math.max(1,Math.min(concurrency,keys.length))},worker));
+ return out.filter(d=>d!==undefined);}
 if(require.main===module)collect(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"opendota_history_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={matchDoc,collect,readAll,BASE};

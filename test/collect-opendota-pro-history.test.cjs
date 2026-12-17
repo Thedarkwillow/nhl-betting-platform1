@@ -19,3 +19,15 @@ test("collect advances below its checkpoint, never refetches, and indexes what i
  const r2=await m.collect(arc,{client,pause:async()=>{},gap:0});a.equal(r2.archived,0);a.equal(r2.cursorFrom,2996);a.equal(details,5);
  const docs=await m.readAll(arc);a.equal(docs.length,5);
 });
+test("readAll keeps index order and skips missing documents while reading concurrently",async()=>{
+ const store=new Map();let inFlight=0,peak=0;
+ const keys=Array.from({length:40},(_,i)=>m.BASE+"/matches/2026-12/"+i+".json");
+ store.set(m.BASE+"/index/1.json",Buffer.from(JSON.stringify({keys:keys.slice(0,25)})));
+ store.set(m.BASE+"/index/2.json",Buffer.from(JSON.stringify({keys:keys.slice(25)})));
+ keys.forEach((k,i)=>{if(i!==7)store.set(k,Buffer.from(JSON.stringify({matchId:i})));});
+ const arc={read:async(k,{missingOk}={})=>{inFlight++;peak=Math.max(peak,inFlight);await new Promise(r=>setTimeout(r,(k.length*7)%5));inFlight--;
+  return store.has(k)?store.get(k):(missingOk?null:(()=>{throw Error("missing")})());}};
+ const docs=await m.readAll(arc,{concurrency:8});
+ a.deepEqual(docs.map(d=>d.matchId),Array.from({length:40},(_,i)=>i).filter(i=>i!==7));
+ a.ok(peak>1&&peak<=8);
+});

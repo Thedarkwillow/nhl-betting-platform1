@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-17T10:50:00Z",
+  "updatedAt": "2026-12-17T19:58:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -237,7 +237,7 @@
     "cg-20261214-cs2-prospective (archived original preserved; CS2 grading waits for a Kaggle version past start; no repeat collection)",
     "cg-20261214-continuity-esports (checkpoint kept in resumeNotes each run; interruptions go to claude-infrastructure, the successor of chatgpt)"
   ],
-  "evidence": "docs/development-reports/2026-12-13-esports.md",
+  "evidence": "docs/development-reports/2026-12-17-esports.md",
   "sessions": [
     {
       "kind": "manual",
@@ -270,6 +270,7 @@
     "Dec 17 01:50Z run: no failed esports runs in 24h. Kaggle still v15 (upstream lastUpdated 2026-12-12T23:50Z; run 49940174387 version_already_archived). CS2 run 49944177791: 2 of 10 games bound, 18 offers already frozen; 233 rows pending (213 dataset_not_yet_past_start, 20 not_started); 2 games team_label_conflict (Kaggle latest team disagrees with partner label, likely roster moves; gate kept, no guessing). Dota run 49949739883: 12 graded (8 correct, Brier 0.2559), 8 still no_series_found_after_24h. No code change. Next: CS2 grading on Kaggle v16; Dota 8 pending.",
     "Dec 17 04:50Z run: no failed esports runs since 01:50Z (new-prop watch 49977204138, COD 49968586077, BreakingPoint 49966817243, OpenDota 49966817296 all success; gol.gg 49974916851 in progress). No new handoffs to claude-esports. No code change. Next: CS2 grading on Kaggle v16 (still v15 at last check); Dota 8 pending.",
     "Dec 17 07:50Z run: no failed esports runs since 04:50Z (new-prop watch 50002444171, CS2 offers 49995843190, Dota grading 49991131444, BreakingPoint 49991131445, OpenDota 49991131467 all success; gol.gg 49999843990 in progress). Kaggle still v15 (49988840880 version_already_archived, upstream lastUpdated 2026-12-12T23:50Z). Dota 12 graded/8 no_series_found_after_24h unchanged. No new handoffs. No code change. Next: CS2 grading on Kaggle v16; Dota 8 pending.",
-    "Dec 17 10:45Z run: no failed esports runs since 07:50Z (new-prop watch 50033377793, Valorant offers 50033340228, COD offers 50032742365, VLR 50031219557, OpenDota 50019414105, BreakingPoint 50019414307, final-evidence audit 50020529267 all success; gol.gg 50030264113 in progress). No new handoffs to claude-esports. No code change. Next: CS2 grading on Kaggle v16 (v15 at last check); Dota 8 pending."
+    "Dec 17 10:45Z run: no failed esports runs since 07:50Z (new-prop watch 50033377793, Valorant offers 50033340228, COD offers 50032742365, VLR 50031219557, OpenDota 50019414105, BreakingPoint 50019414307, final-evidence audit 50020529267 all success; gol.gg 50030264113 in progress). No new handoffs to claude-esports. No code change. Next: CS2 grading on Kaggle v16 (v15 at last check); Dota 8 pending.",
+    "Dec 17 19:45Z run: esports-binding-manifest run 50136903661 cancelled at 20-min step limit. Cause: Dota 2 board present today, forecast freeze calls OpenDota readAll which read ~46 index parts of match docs serially. Fix on branch claude/project-thread-ojyvc1 (readAll bounded concurrency 16, order kept, new test). Next: after merge re-dispatch esports-binding-manifest.yml and confirm receipt with DOTA2_forecasts; CS2 waits for Kaggle v16; Dota 8 pending."
   ]
 }

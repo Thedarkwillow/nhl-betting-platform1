@@ -19,14 +19,33 @@ const CRITICAL=Object.freeze({
  "NFL upcoming slate context (shadow, restricted archive)":{file:"morning-nfl-upcoming-context.yml",platforms:["PrizePicks","Underdog"],recover:true}
 });
 const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+// Paper calibration runs several modes under one workflow, so a later success clears a failure only when it ran the
+// same mode for the same Pacific assessment date (and, for a freeze, the same slot) and its receipt artifact proves
+// the work completed. The mode comes from the run name; an unknown mode never clears a failure.
+const CAL_STATUS={grade:"paper_grading_and_calibration_evaluated","grade-intraday":"paper_intraday_grading_evaluated",freeze:"pregame_freeze_evaluated"};
+const calMode=r=>{const m=/\((grade|grade-intraday|freeze|diagnose)\)$/.exec(r?.display_title??"");return m?m[1]:null;};
+const pacific=t=>{const p=dayClock(dt(t));return {date:p.date,hour:p.hour};};
+function calibrationMatch(run,x){
+ const mode=calMode(run);
+ if(!mode||calMode(x)!==mode)return false;
+ const a=pacific(run.run_started_at??run.created_at),b=pacific(x.run_started_at??x.created_at);
+ return a.date===b.date&&(mode!=="freeze"||a.hour===b.hour);
+}
+function receiptVerifies(run,receipt){
+ const mode=calMode(run),p=pacific(run.run_started_at??run.created_at);
+ if(!receipt||receipt.kind!=="public_morning_paper_calibration_receipt_v1"||!CAL_STATUS[mode]||receipt.status!==CAL_STATUS[mode]||receipt.date!==p.date)return false;
+ return mode!=="freeze"||receipt.slot===p.hour;
+}
 function classify(run,later,now){
  if(!run||run.head_branch!=="main"||!["schedule","workflow_dispatch","workflow_run","push"].includes(run.event))return "out_of_scope";
  const spec=CRITICAL[run.name];if(!spec)return "not_critical";
  if(run.conclusion==="cancelled")return "cancelled_not_a_failure";
  if(run.conclusion==="skipped")return "skipped_not_a_failure";
  if(!["failure","timed_out"].includes(run.conclusion))return "not_failed";
- if(later.some(x=>x.id!==run.id&&dt(x.created_at)>dt(run.created_at)&&x.conclusion==="success"))return "recovered_by_later_run";
- if(later.some(x=>x.id!==run.id&&dt(x.created_at)>dt(run.created_at)&&["queued","in_progress","waiting","pending","requested"].includes(x.status)))return "retry_pending";
+ const cal=spec.recover==="calibration";
+ const after=later.filter(x=>x.id!==run.id&&dt(x.created_at)>dt(run.created_at)&&(!cal||calibrationMatch(run,x)));
+ if(after.some(x=>x.conclusion==="success"&&(!cal||receiptVerifies(run,x.receipt))))return "recovered_by_later_run";
+ if(after.some(x=>["queued","in_progress","waiting","pending","requested"].includes(x.status)))return "retry_pending";
  if(dt(now)-dt(run.created_at)>6*3600000)return "stale_failure_not_acted_on";
  return "genuine_failure";
 }
@@ -39,6 +58,26 @@ async function laterRuns(client,token,run){
  if(!r.ok)throw Error("run_listing_unavailable");
  const d=await r.json();if(!Array.isArray(d.workflow_runs))throw Error("run_listing_invalid");
  return d.workflow_runs;
+}
+// Minimal reader for the single JSON file in a GitHub artifact zip (stored or deflated), via the central directory.
+function unzipOnly(buf){
+ const zlib=require("node:zlib");let e=-1;
+ for(let i=buf.length-22;i>=Math.max(0,buf.length-65557);i--)if(buf.readUInt32LE(i)===0x06054b50){e=i;break;}
+ if(e<0||buf.readUInt16LE(e+10)!==1)throw Error("artifact_zip_invalid");
+ const c=buf.readUInt32LE(e+16);if(buf.readUInt32LE(c)!==0x02014b50)throw Error("artifact_zip_invalid");
+ const method=buf.readUInt16LE(c+10),size=buf.readUInt32LE(c+20),off=buf.readUInt32LE(c+42);
+ if(buf.readUInt32LE(off)!==0x04034b50||size>1_000_000)throw Error("artifact_zip_invalid");
+ const data=buf.subarray(off+30+buf.readUInt16LE(off+26)+buf.readUInt16LE(off+28)).subarray(0,size);
+ return method===0?data:method===8?zlib.inflateRawSync(data,{maxOutputLength:5_000_000}):(()=>{throw Error("artifact_zip_invalid");})();
+}
+// Receipt artifact of a later calibration run; null when absent, expired or unreadable (never treated as success).
+async function calibrationReceipt(client,token,id){
+ try{
+  const r=await gh(client,token,"/repos/"+REPO+"/actions/runs/"+id+"/artifacts?per_page=20");if(!r.ok)return null;
+  const art=(await r.json()).artifacts?.find(x=>x.name==="morning-paper-calibration-receipt"&&!x.expired);if(!art)return null;
+  const z=await gh(client,token,"/repos/"+REPO+"/actions/artifacts/"+art.id+"/zip");if(!z.ok)return null;
+  return JSON.parse(unzipOnly(Buffer.from(await z.arrayBuffer())).toString("utf8"));
+ }catch{return null;}
 }
 async function notify(a,env,{key,platform,text},client=fetch){
  if(env.PROJECT_DISCORD_ALERTS_ENABLED!=="1"||env.PROJECT_DISCORD_PLATFORM_ROUTING_ENABLED!=="1")return "disabled";
@@ -61,7 +100,14 @@ async function supervise(env,{client=fetch,make=archiveFrom,clock=()=>new Date()
  const run=JSON.parse(env.SUPERVISED_RUN??"null"),now=clock(),out={kind:"workflow_failure_supervision_v1",at:now,workflow:run?.name??null,runId:run?.id??null,paidRequests:0};
  const spec=run&&CRITICAL[run.name];
  if(!spec)return {...out,status:classify(run,[],now)};
- const status=classify(run,await laterRuns(client,env.GITHUB_TOKEN,run),now);
+ let later=await laterRuns(client,env.GITHUB_TOKEN,run);
+ if(spec.recover==="calibration"){
+  // Fetch receipts only for later successful runs of the same mode and date (at most three).
+  const cands=later.filter(x=>x.id!==run.id&&dt(x.created_at)>dt(run.created_at)&&x.conclusion==="success"&&calibrationMatch(run,x)).slice(0,3);
+  const receipts=new Map();for(const x of cands)receipts.set(x.id,await calibrationReceipt(client,env.GITHUB_TOKEN,x.id));
+  later=later.map(x=>receipts.has(x.id)?{...x,receipt:receipts.get(x.id)}:x);
+ }
+ const status=classify(run,later,now);
  if(status!=="genuine_failure")return {...out,status};
  const a=make(env),p=dayClock(dt(now)),key=p.date+"/"+p.hour+"/"+slug(run.name);
  out.recovery="not_applicable";
@@ -99,8 +145,16 @@ async function auditFreezes(env,{make=archiveFrom,clock=()=>new Date().toISOStri
  return out;
 }
 if(require.main===module)(async()=>{
+ if(process.argv[2]==="receipt-smoke"){
+  // Read-only check that a real receipt artifact of a recent successful calibration run parses (no archive access).
+  const r=await gh(fetch,process.env.GITHUB_TOKEN,"/repos/"+REPO+"/actions/workflows/morning-paper-calibration.yml/runs?per_page=20&branch=main&status=success");
+  const runs=r.ok?(await r.json()).workflow_runs??[]:[];let parsed=null;
+  for(const x of runs.filter(x=>x.event!=="push").slice(0,5)){parsed=await calibrationReceipt(fetch,process.env.GITHUB_TOKEN,x.id);if(parsed)break;}
+  console.log(JSON.stringify({receiptSmoke:parsed?.kind==="public_morning_paper_calibration_receipt_v1"?"parsed":"unavailable",status:parsed?.status??null}));
+  if(parsed?.kind!=="public_morning_paper_calibration_receipt_v1")process.exitCode=1;return;
+ }
  const r=process.argv[2]==="audit"?await auditFreezes(process.env):await supervise(process.env);
  console.log(JSON.stringify(r));
 })().catch(e=>{const at=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).filter(Boolean).slice(0,3).map(f=>f[1]+"/"+f[2]+":"+f[3]);
  console.error("Workflow supervision stopped safely.");console.error(JSON.stringify({reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,at}));process.exitCode=1;});
-module.exports={CRITICAL,classify,supervise,auditFreezes,notify};
+module.exports={CRITICAL,classify,supervise,auditFreezes,notify,unzipOnly,calMode};

@@ -336,3 +336,35 @@ test("Standard side flips stay distinct, even with the same two-sided offer ID",
  a.ok(build("Higher",[{...first.members[0],tier:"goblin"}]));
  a.ok(build("Higher",[{...first.members[0],gameStartAt:new Date(now+86400000).toISOString()}]));
 });
+
+// Dec 17 PT duplicate audit: label drift on the same offer, and a confirmed send followed by a later failure.
+test("watchlist suppresses the same confirmed pick across offer reissues and label drift, never across clock, line or side",()=>{
+ const {report,inputs,convert}=wlFixture();
+ const o=wlOffer("s","D.J. Moore",5.5,{tier:"standard",sides:["Higher","Lower"]});
+ inputs[0].d.rows=[o];
+ const build=(posted,extra={})=>D.goblinWatchlist({...report,rows:[wlRow(o,extra)]},inputs,now,convert,{tier:"standard",posted}).items[0];
+ const first=build([]);const m=first.members[0];
+ a.equal(build([{...m,player:"DJ Moore"}]),undefined);// punctuation-only label drift, same clock
+ a.equal(build([{...m,player:"Moore, DJ",offerId:"s"}]),undefined);// different label, same exact offer, clock, line and side
+ a.equal(build([{...m,offerId:"reissued",player:"dj moore"}]),undefined);// reissued offer ID with label drift
+ a.equal(build([{...m,line:"5.5"}]),undefined);// string line in a legacy manifest
+ a.ok(build([{...m,offerId:"reissued",player:"DJ Moore",gameStartAt:new Date(Date.parse(m.gameStartAt)+3600000).toISOString()}]));// different clock
+ a.ok(build([{...m,offerId:"reissued",player:"DJ Moore Jr"}]));// a different name is not guessed to be the same player
+ a.ok(build([{...m,line:6.5}]));a.ok(build([{...m,side:"Lower"}]));
+});
+test("each confirmed watchlist batch is recorded before the next send, so a later failure cannot cause a resend",async()=>{
+ const c=D.config({...env,ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID:"1011111111111111111"});
+ const store=new Map(),arch={putIfAbsent:async(k,v)=>store.has(k)?false:(store.set(k,v),true),read:async k=>store.get(k)||null};let posts=0;
+ const client=async(u,o)=>{posts++;return {status:200,json:async()=>({id:String(100000000000000000+posts),channel_id:u.split("/channels/")[1].split("/")[0],author:{id:"611111111111111111"},content:JSON.parse(o.body).content})};};
+ const wl=(id,offerId)=>({id:id.repeat(64),dest:"goblinWatchlist",platform:"PrizePicks",deliveryType:"watchlistBatch",content:"Goblin "+id,members:[{offerId}]});
+ const opts={now:()=>Date.parse("2026-12-13T21:00:00Z"),botId:"611111111111111111",production:true};
+ const recorded=[];
+ // Confirmed send, then the next item throws before the run could finish: the first batch is already recorded.
+ await a.rejects(D.deliver(arch,env,c,[wl("a","1"),{...wl("b","2"),content:""}],client,{...opts,record:async m=>{recorded.push(m);}}),/invalid_delivery_item/);
+ a.equal(posts,1);a.deepEqual(recorded,[[{offerId:"1"}]]);
+ // Confirmed send, then the record itself fails: the run reports a failure and sends nothing further.
+ const r=await D.deliver(arch,env,c,[wl("c","3"),wl("d","4")],client,{...opts,record:async()=>{throw Error("r2");}});
+ a.equal(posts,2);a.equal(r.sent,1);a.equal(r.failed,1);a.equal(r.manifestFailed,true);
+ const ok=await D.deliver(arch,env,c,[wl("e","5"),wl("f","6")],client,{...opts,record:async m=>{recorded.push(m);}});
+ a.equal(ok.sent,2);a.equal(ok.manifests,2);a.deepEqual(recorded.slice(1),[[{offerId:"5"}],[{offerId:"6"}]]);
+});

@@ -1,0 +1,50 @@
+name: Watchlist duplicate audit (counts only)
+# Read-only reconciliation of confirmed watchlist manifests. Never posts, replays or writes; publishes counts only.
+on:
+  pull_request:
+    paths: ['scripts/watchlist-duplicate-audit.cjs','test/watchlist-duplicate-audit.test.cjs','scripts/goblin-watchlist-record.cjs','.github/workflows/watchlist-duplicate-audit.yml']
+  workflow_dispatch:
+    inputs:
+      from: {description: 'First Pacific date (YYYY-MM-DD)', required: true, type: string}
+      to: {description: 'Last Pacific date (YYYY-MM-DD)', required: true, type: string}
+      tier: {description: 'Watchlist tier', required: true, default: standard, type: choice, options: [standard, goblin]}
+      sport: {description: 'Sport', required: true, default: NFL, type: choice, options: [NFL, NBA, NHL, all]}
+      cutoff: {description: 'Optional UTC time splitting before/after counts (e.g. a deployment)', required: false, default: '', type: string}
+permissions:
+  contents: read
+concurrency:
+  group: watchlist-duplicate-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Protected capture windows
+        id: window
+        run: |
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/watchlist-duplicate-audit.test.cjs test/watchlist-rolling-record.test.cjs
+      - name: Counts-only reconciliation
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && steps.window.outputs.skip != '1'
+        env:
+          AUDIT_FROM: ${{ inputs.from }}
+          AUDIT_TO: ${{ inputs.to }}
+          AUDIT_TIER: ${{ inputs.tier }}
+          AUDIT_SPORT: ${{ inputs.sport }}
+          AUDIT_CUTOFF: ${{ inputs.cutoff }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          node scripts/watchlist-duplicate-audit.cjs | tee "$RUNNER_TEMP/audit.json"
+          { echo '```json'; cat "$RUNNER_TEMP/audit.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

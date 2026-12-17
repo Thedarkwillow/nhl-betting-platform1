@@ -28,14 +28,20 @@ async function recordPosts(a,date,members,at){
  }
  throw Error("watchlist_manifest_full");
 }
-async function readPosts(a,date){
- const picks=new Map();
+// Every confirmed manifest for a date, in order, uncollapsed. Throws on any unreadable or invalid manifest.
+async function readManifests(a,date){
+ const out=[];
  for(let n=0;n<1000;n++){
   const b=await a.read(PREFIX+date+"/"+n+".json",{missingOk:true});if(!b)break;
   const d=JSON.parse(b.toString("utf8"));
   if(d?.kind!=="goblin_watchlist_posts_v1"||d.date!==date||!Array.isArray(d.members))throw Error("watchlist_manifest_invalid");
-  for(const m of d.members){const k=pickKey(m);if(!picks.has(k))picks.set(k,m);}
+  out.push({n,postedAt:d.postedAt,members:d.members});
  }
+ return out;
+}
+async function readPosts(a,date){
+ const picks=new Map();
+ for(const d of await readManifests(a,date))for(const m of d.members){const k=pickKey(m);if(!picks.has(k))picks.set(k,m);}
  return [...picks.values()];
 }
 // identities: Map offerId -> {playerId,eventId,startAt}; finals: history() rows (official finals only).
@@ -234,7 +240,7 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false}){
  }
  return log;
 }
-module.exports={run,recordPosts,readPosts,gradePicks,recordItems,ready,plan,readState,savePlan,markDone,pickKey,build,resolveIdentities,openDates,PREFIX,REPORTS};
+module.exports={readManifests,run,recordPosts,readPosts,gradePicks,recordItems,ready,plan,readState,savePlan,markDone,pickKey,build,resolveIdentities,openDates,PREFIX,REPORTS};
 if(require.main===module)(async()=>{
  const D=require("./discord-bot-destinations.cjs"),{protectedWindow}=require("./elite-strikers-discord-outbound.cjs");
  const now=Date.now();

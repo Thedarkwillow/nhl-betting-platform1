@@ -54,3 +54,53 @@ test("supervisor recovery claim passes real R2 key validation",async()=>{
  a.equal(keys.length,1);
  a.match(keys[0],/\/morning\/ops\/failure-recovery-v1\//);
 });
+
+// PR #1262 review: a paper calibration failure is cleared only by a later run of the same mode and Pacific date
+// whose receipt proves completion. Dec 17 PT: a failed 03:50 grade was wrongly cleared by slot-09 freezes.
+const cal=(o={})=>run({name:"Verified morning paper calibration",display_title:"Verified morning paper calibration (grade)",created_at:"2026-12-17T11:50:30Z",...o});
+const ok=(id,mode,created_at,receipt)=>({id,display_title:"Verified morning paper calibration ("+mode+")",created_at,status:"completed",conclusion:"success",receipt});
+const rc=(status,date,extra={})=>({kind:"public_morning_paper_calibration_receipt_v1",status,date,...extra});
+test("calibration failures need a matching mode, assessment date and verified receipt",()=>{
+ const at="2026-12-17T17:45:00Z",G="paper_grading_and_calibration_evaluated";
+ // Unrelated freezes, even successful and verified, never clear a failed grade.
+ a.equal(classify(cal(),[ok(2,"freeze","2026-12-17T17:20:00Z",rc("pregame_freeze_evaluated","2026-12-17",{slot:"09"}))],at),"genuine_failure");
+ // A freeze that returned not_in_authorized_capture_window is not a completed freeze.
+ const fz=cal({display_title:"Verified morning paper calibration (freeze)",created_at:"2026-12-17T17:19:00Z"});
+ a.equal(classify(fz,[ok(3,"freeze","2026-12-17T17:30:00Z",rc("not_in_authorized_capture_window","2026-12-17",{slot:"09"}))],at),"genuine_failure");
+ a.equal(classify(fz,[ok(3,"freeze","2026-12-17T17:30:00Z",rc("pregame_freeze_evaluated","2026-12-17",{slot:"09"}))],at),"recovered_by_later_run");
+ // Intraday grading is not the daily grade, and vice versa.
+ a.equal(classify(cal(),[ok(4,"grade-intraday","2026-12-17T12:30:00Z",rc("paper_intraday_grading_evaluated","2026-12-17"))],at),"genuine_failure");
+ a.equal(classify(cal({display_title:"Verified morning paper calibration (grade-intraday)"}),[ok(4,"grade","2026-12-17T12:30:00Z",rc(G,"2026-12-17"))],at),"genuine_failure");
+ // A matching grade with a verified receipt for the same Pacific date clears it; another date or no receipt does not.
+ a.equal(classify(cal(),[ok(5,"grade","2026-12-17T17:40:00Z",rc(G,"2026-12-17"))],at),"recovered_by_later_run");
+ a.equal(classify(cal(),[ok(5,"grade","2026-12-18T11:50:00Z",rc(G,"2026-12-18"))],"2026-12-18T12:00:00Z"),"stale_failure_not_acted_on");
+ a.equal(classify(cal(),[ok(5,"grade","2026-12-17T17:40:00Z",null)],at),"genuine_failure");
+ a.equal(classify(cal(),[ok(5,"grade","2026-12-17T17:40:00Z",rc(G,"2026-12-16"))],at),"genuine_failure");
+ // Only a same-mode run counts as a pending retry; an unknown mode never clears.
+ a.equal(classify(cal(),[{...ok(6,"freeze","2026-12-17T12:00:00Z"),status:"in_progress",conclusion:null}],at),"genuine_failure");
+ a.equal(classify(cal(),[{...ok(6,"grade","2026-12-17T12:00:00Z"),status:"in_progress",conclusion:null}],at),"retry_pending");
+ a.equal(classify(cal({display_title:"Verified morning paper calibration"}),[ok(5,"grade","2026-12-17T17:40:00Z",rc(G,"2026-12-17"))],at),"genuine_failure");
+});
+test("supervise reads the later run's receipt artifact before clearing a calibration failure",async()=>{
+ const zlib=require("node:zlib"),{unzipOnly}=require("../scripts/workflow-failure-supervisor.cjs");
+ const zip=(name,body)=>{// one deflated entry with a data descriptor, as upload-artifact writes it
+  const d=zlib.deflateRawSync(body),n=Buffer.from(name),loc=Buffer.alloc(30),cen=Buffer.alloc(46),end=Buffer.alloc(22);
+  loc.writeUInt32LE(0x04034b50,0);loc.writeUInt16LE(8,6);loc.writeUInt16LE(8,8);loc.writeUInt16LE(n.length,26);
+  cen.writeUInt32LE(0x02014b50,0);cen.writeUInt16LE(8,10);cen.writeUInt32LE(d.length,20);cen.writeUInt32LE(body.length,24);cen.writeUInt16LE(n.length,28);cen.writeUInt32LE(0,42);
+  const cOff=30+n.length+d.length;end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(1,8);end.writeUInt16LE(1,10);end.writeUInt32LE(46+n.length,12);end.writeUInt32LE(cOff,16);
+  return Buffer.concat([loc,n,d,cen,n,end]);
+ };
+ const receipt=Buffer.from(JSON.stringify(rc("paper_grading_and_calibration_evaluated","2026-12-17"))+"\n");
+ a.deepEqual(unzipOnly(zip("r.json",receipt)),receipt);
+ const later=[{id:7,name:"Verified morning paper calibration",display_title:"Verified morning paper calibration (grade)",created_at:"2026-12-17T17:40:00Z",status:"completed",conclusion:"success"}];
+ const calls=[],client=async(url,init={})=>{calls.push(url);
+  if(url.includes("/runs?"))return {ok:true,status:200,json:async()=>({workflow_runs:later})};
+  if(url.endsWith("/runs/7/artifacts?per_page=20"))return {ok:true,status:200,json:async()=>({artifacts:[{id:70,name:"morning-paper-calibration-receipt",expired:false}]})};
+  if(url.endsWith("/artifacts/70/zip"))return {ok:true,status:200,arrayBuffer:async()=>zip("morning-paper-calibration-receipt.json",receipt)};
+  return {ok:false,status:404};};
+ const r=await supervise({SUPERVISED_RUN:JSON.stringify(cal()),GITHUB_TOKEN:"t"},{client,make:()=>store(),clock:()=>"2026-12-17T17:45:00Z",send:async()=>"confirmed"});
+ a.equal(r.status,"recovered_by_later_run");a.equal(calls.filter(u=>u.includes("/dispatches")).length,0);
+ const bad=async(url,init)=>url.endsWith("/zip")?{ok:false,status:410}:client(url,init);
+ const r2=await supervise({SUPERVISED_RUN:JSON.stringify(cal()),GITHUB_TOKEN:"t"},{client:bad,make:()=>store(),clock:()=>"2026-12-17T17:45:00Z",send:async()=>"confirmed"});
+ a.equal(r2.status,"genuine_failure");
+});

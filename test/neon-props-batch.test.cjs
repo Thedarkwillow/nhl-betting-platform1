@@ -16,7 +16,7 @@ test("archived pregame rows become offers, five model predictions and independen
  const b=buildBatch({snaps:[snap([row("a"),row("b"),row("c")])],settled,qualification:qual,qualificationSha:"f".repeat(64),generatedAt:"2026-12-12T12:15:00Z"});
  const [u]=b.documents;a.equal(b.counts.snapshot_documents,1);a.equal(u.snapshot_document.r2_key,idx);a.equal(u.snapshot_document.index_sha256,"c".repeat(64));a.equal(u.snapshot_document.sha256,"d".repeat(64));
  a.equal(u.snapshot_document.completed_at,"2026-12-11T16:35:00Z");a.equal(u.snapshot_document.model_revisions.v5,"0123456789abcdef");
- a.equal(b.counts.offers,3);a.equal(u.offers[0].event_id,"2025020999");a.equal(u.offers[0].native_offer_verified,true);
+ a.equal(b.counts.offers,3);a.equal(Object.values(b.counts.ungraded).reduce((t,v)=>t+v,0),1);a.ok(Object.keys(b.counts.ungraded)[0].endsWith(":pending"));a.equal(u.offers[0].event_id,"2025020999");a.equal(u.offers[0].native_offer_verified,true);
  a.equal(b.counts.predictions,15);a.ok(u.predictions.every(p=>p.predicted_at==="2026-12-11T15:45:00Z"));a.equal(u.predictions.find(p=>p.model==="v5").frozen,false);
  a.deepEqual(u.grades.map(g=>[g.outcome,g.actual]),[["higher",4],["void",null]]);
  a.equal(b.counts.qualification_slices,1);a.equal(b.qualification.slices[0].sport,"NHL");

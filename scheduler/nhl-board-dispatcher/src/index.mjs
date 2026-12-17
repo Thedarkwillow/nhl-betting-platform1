@@ -216,7 +216,10 @@ export async function sundayContextTick({env,now=new Date(),client=fetch}={}){
  if(![200,204].includes(r?.status))throw Error("sunday context dispatch failed HTTP "+Number(r?.status||0));
  return {decision:"sunday_context_dispatched",day:clock.day,providerRequests:0};
 }
-// Backup only: native schedule or any active run suppresses a duplicate; never enter protected windows.
+// Backup only: a native schedule, a waiting run or an attempt in this slot suppresses a duplicate; never enter protected
+// windows. A run still in progress from an earlier slot (the 07:45 PT snapshot now runs 3-5 h) no longer suppresses the
+// 10:45 PT slot: the dispatch waits in the workflow's concurrency group and its clock job sets the actual freeze time.
+// Never dispatch while another run is already waiting: GitHub keeps one pending run per group and cancels the older one.
 export const SNAPSHOT_WORKFLOW="challenger-pregame-snapshot.yml";
 export async function snapshotTick({env,now=new Date(),client=fetch}={}){
  const clock=pacificClock(now);
@@ -227,12 +230,14 @@ export async function snapshotTick({env,now=new Date(),client=fetch}={}){
  const d=await list.json();
  if(!Array.isArray(d.workflow_runs)||!Number.isInteger(d.total_count)||d.total_count>d.workflow_runs.length)throw Error("snapshot audit truncated");
  const runs=d.workflow_runs.filter(r=>r.head_branch==="main"&&["schedule","workflow_dispatch"].includes(r.event));
- if(runs.some(r=>["in_progress","queued","waiting","pending","requested"].includes(r.status)))return {decision:"snapshot_active",providerRequests:0};
+ if(runs.some(r=>["queued","waiting","pending","requested"].includes(r.status)))return {decision:"snapshot_waiting",providerRequests:0};
  const same=runs.filter(r=>{const at=Date.parse(r.created_at);return Number.isFinite(at)&&at<=new Date(now).getTime()&&pacificClock(at).day===clock.day&&pacificClock(at).hour===clock.hour;});
+ if(same.some(r=>r.status==="in_progress"))return {decision:"snapshot_active",providerRequests:0};
  if(same.some(r=>r.conclusion==="success")||same.filter(r=>r.event==="workflow_dispatch").length>=1)return {decision:"snapshot_existing_attempt",providerRequests:0};
+ const behind=runs.some(r=>r.status==="in_progress");
  const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main"})});
  if(![200,204].includes(r?.status))throw Error("snapshot dispatch failed");
- return {decision:"snapshot_backup_dispatched",providerRequests:0};
+ return {decision:behind?"snapshot_backup_queued_behind_active":"snapshot_backup_dispatched",providerRequests:0};
 }
 // Dedicated backup ticks are one minute after native quarter-hour slots; never run capture logic on these ticks.
 export const HOLDS_WORKFLOW="context-holds.yml";

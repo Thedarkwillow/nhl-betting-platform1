@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-17T00:50:00Z",
+  "updatedAt": "2026-12-17T01:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -93,7 +93,7 @@
       "prs": [
         1116
       ],
-      "next": "Verified 2026-12-13: first Sunday 09:15 PT slot dispatched once, run 49139261620 at 17:15:33Z, owner_window_exception nfl_sunday_0915, holds_frozen pg-0916, reforecast readback 17:22:02Z. NFL inactives snapshot was empty (0 rows) so 800 NFL rows held; handed to claude-models (ci-2026-12-13-nfl-inactives-empty). Keep monitoring weekly."
+      "next": "Verified 2026-12-13: first Sunday 09:15 PT slot dispatched once, run 49139261620 at 17:15:33Z, owner_window_exception nfl_sunday_0915, holds_frozen pg-0916, reforecast readback 17:22:02Z. NFL inactives snapshot was empty (0 rows) so 800 NFL rows held; handed to claude-models (ci-2026-12-13-nfl-inactives-empty). Keep monitoring weekly. 2026-12-17: queue-behind-active change for cm-2026-12-16-snapshot-tick-queue (branch claude-infra/snapshot-tick-queue-1217); verify decision snapshot_backup_queued_behind_active and a 10:45 PT run on the next day the 07:45 run is still active."
     },
     {
       "task": "ESPORTS-NEON-STEP4",
@@ -118,7 +118,7 @@
         1153,
         1179
       ],
-      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met \u2014 two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE \u2014 esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
+      "next": "2026-12-15 06:45Z run: props-writer staging acceptance evidence met — two scheduled chained intakes after #1179, 49465850340 (head 6a09735f, +4,466 grades, +1 qualification run/650 slices) and 49469250122 (head aa88dea5, 0 new grades, +1 run/650 slices), both props_written_staging with quarantined={} and 46,270 verified prior receipts. Neon readback: 13 docs, 48,699 offers, 484,413 predictions, 40,891 grades (36,425+4,466), 18 qualification runs, 8,805 slices, latest graded_at 2026-12-15T04:22:04Z, Valorant docs 630, DB 120 MB. Note: each chained intake adds one qualification run (650 slices); watch growth vs size. Next: NEON-ESPORTS-VALORANT-NORMALIZE — esports.matches/match_maps/players/teams/player_map_stats are all 0. Documents carry source team/player IDs, playerTag, agent, kills/deaths/assists/acs, map scores, finalObserved but no team names; 001 lacks provenance columns and a unique source-ID mapping, so design migration 005 (source ID mapping tables with exact-match uniqueness, provenance: source, observed_at, archive_sha256, rights label) before loading. Valorant archive next index 731."
     },
     {
       "task": "NEON-PLAYER-STATS (esports/valorant)",
@@ -337,9 +337,10 @@
     "cg-20261214-continuity-infrastructure",
     "ce-2026-12-15-new-prop-watch-dispatch",
     "cg-20261215-restore-standard-watchlist",
-    "cg-20261216-rolling-watchlist-records"
+    "cg-20261216-rolling-watchlist-records",
+    "cm-2026-12-16-snapshot-tick-queue"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -359,7 +360,8 @@
     "cm-2026-12-14-early-line-watch-fyi": "Acknowledged 2026-12-15T10:10Z: early-line-watch.yml added to supervisor/scheduler monitoring scope; recent runs succeed, cancellations are only superseded Early-line forecasts runs.",
     "cg-20261214-route-integration": "Acknowledged 2026-12-15T10:10Z: sport/results route integration stays in RP-DISCORD-EXTERNAL-127-GOBLIN-WATCHLIST; not started this run (Neon priority). No test messages.",
     "cg-20261214-continuity-infrastructure": "Acknowledged 2026-12-15T10:10Z: checkpoint kept in this file each run; interruptions will be handed to chatgpt with released work and running jobs.",
-    "ce-2026-12-15-new-prop-watch-dispatch": "Acknowledged 2026-12-15T10:10Z: open PR #1181 (separate project-thread session) already adds esportsWatchTick at :07/:37 to the Worker; left for its author, not taken over."
+    "ce-2026-12-15-new-prop-watch-dispatch": "Acknowledged 2026-12-15T10:10Z: open PR #1181 (separate project-thread session) already adds esportsWatchTick at :07/:37 to the Worker; left for its author, not taken over.",
+    "cm-2026-12-16-snapshot-tick-queue": "2026-12-17T01:55Z: accepted. snapshotTick now dispatches the 10:45 PT slot behind a run still in progress from an earlier slot (queues in the concurrency group) and never dispatches while another run is waiting (GitHub would cancel the older pending run). PR claude-infra/snapshot-tick-queue-1217. Still open with sender until a 10:45 PT run is created on a day the 07:45 run is still active."
   },
   "ownerDecisions": [
     {
@@ -412,11 +414,17 @@
     "pr": "briefing PR (this branch)"
   },
   "scheduledCheckpoint": {
-    "at": "2026-12-16T23:50:00Z",
-    "task": "scheduled monitoring run",
-    "branch": "claude-infra/checkpoint-1216-2345z",
-    "lastVerified": "PR #1248 merged; audit 49919807854 re-run failed (heap OOM) -> handoff ci-2026-12-16-morning-audit-oom",
-    "running": "none",
-    "next": "2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing"
+    "at": "2026-12-17T01:55:00Z",
+    "task": "scheduled monitoring run: snapshot 10:45 slot queueing (cm-2026-12-16-snapshot-tick-queue)",
+    "paths": [
+      "scheduler/nhl-board-dispatcher/src/index.mjs",
+      "scheduler/nhl-board-dispatcher/test/dispatcher.test.mjs",
+      "coordination/claude-infrastructure.json",
+      "docs/development-reports/2026-12-16-claude-infrastructure.md"
+    ],
+    "branch": "claude-infra/snapshot-tick-queue-1217",
+    "lastVerified": "dispatcher tests 26/26 locally; no failed runs since 00:40Z",
+    "running": "none owned by this lane",
+    "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
   }
 }

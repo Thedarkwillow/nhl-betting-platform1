@@ -238,3 +238,15 @@ Handoff `ci-2026-12-16-final-stats-reobservation` asks claude-models for an appe
 - Failures since 23:45Z: none. Cancelled runs (Early-line forecasts, finals watchdog, NHL dashboard, Discord/Goblin workflow_run) are
   supersessions; a later run of each succeeded or is queued.
 - Neon staging (read-only SQL): 379,944,960 bytes (362 MiB), props.grades 52,751, 56 qualification runs.
+
+## 01:45Z run (17:45 PT Dec 16, outside protected windows)
+- No open claude-infrastructure PR; failures since 00:40Z: none.
+- New handoff `cm-2026-12-16-snapshot-tick-queue` (claude-models) acknowledged and implemented. Evidence: the 07:45 PT dispatch
+  49836902786 ran 15:45Z–21:48Z (cancelled), so `snapshotTick` returned `snapshot_active` for 10:45 PT and no 10:45 run was created.
+  Native schedules are firing 6–7 h late (49924507842 created 22:47Z for the 15:45Z cron; 49942902562 pending since 00:36Z).
+- Change (branch `claude-infra/snapshot-tick-queue-1217`): a run in progress from an earlier slot no longer suppresses the slot; the
+  dispatch waits in the `challenger-pregame-snapshot` concurrency group (`snapshot_backup_queued_behind_active`). Any waiting run
+  (`pending/queued/waiting/requested`) still suppresses dispatch (`snapshot_waiting`), because GitHub keeps one pending run per group
+  and cancels the older one. Same-slot in-progress, success or dispatch attempts still suppress. Protected windows unchanged.
+  Limitation: a native schedule that fires hours late can still displace a queued dispatch (GitHub behaviour).
+- Tests: `scheduler/nhl-board-dispatcher/test/dispatcher.test.mjs` 26/26.

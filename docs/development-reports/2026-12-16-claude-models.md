@@ -61,3 +61,11 @@
   Cloudflare tick skips the 10:45 slot while it is active. Durable options: market-level V4 sharding with a
   bit-identical check (team series depend on the market list, so needs proof), or a dated V4 fit cache outside frozen
   `src/`. Handoff to claude-infrastructure: snapshotTick could queue the 10:45 dispatch instead of skipping.
+
+## Dec 17 00:30 UTC run: morning evidence audit heap OOM (ci-2026-12-16-morning-audit-oom)
+
+- Run 49919807854 (scheduled 09:45 PT, fired 22:22 UTC): attempt 1 verified 11/12 slots (NBA Underdog 06 R2 TimeoutError); attempt 2 died at the 4 GB heap after 168 s.
+- Cause: the audit ran all six platform/sport scopes in parallel and loaded the full multi-sport `history(ROOT, at, {context: true})` (1,765,629 rows, ~1.4 GB heap, 13 s) once per board time, so up to six full copies were live. CPU contention from those loads also stalls the event loop, a likely cause of the 25 s R2 read timeout in attempt 1.
+- Fix (branch claude/project-thread-3w4saz): scopes run one at a time; history is loaded per sport (`history(..., {sport})`), which is byte-identical to filtering the full history (sha256 match for NBA 908,292, NHL 605,262 and NFL 252,075 rows at 2026-12-16T14:00Z) and takes 1–3 s; identities stay cached per board time (cap 2). Job timeout 12 → 20 min as headroom for serial scopes. No change to evaluation, outputs, archive reads or heap limit.
+- Tests: new test asserts at most one history load is live and history is requested by sport (fails on old code); 48 pass across the audit, identity, calibration and research suites; workflow safety suites pass.
+- Acceptance: the push run on main and the next scheduled audit verify all 12 slots with no OOM.

@@ -4,17 +4,17 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2026-12-18",
   "pacificDate": "2026-12-18",
-  "observedAtUTC": "2026-12-18T18:48:45.141Z",
+  "observedAtUTC": "2026-12-18T21:06:19.491Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
       "gameId": 2026020560,
       "startTimeUTC": "2026-12-18T18:00:00Z",
-      "state": "LIVE",
+      "state": "FINAL",
       "away": "CHI",
       "home": "OTT",
-      "awayScore": 1,
-      "homeScore": 0
+      "awayScore": 5,
+      "homeScore": 1
     },
     {
       "gameId": 2026020561,

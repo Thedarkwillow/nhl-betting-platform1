@@ -1,6 +1,6 @@
 {
   "kind": "public_model_accuracy_challenger_research_v1",
-  "generatedAt": "2026-12-18T16:42:57.916Z",
+  "generatedAt": "2026-12-18T17:06:07.362Z",
   "nhl": {
     "kind": "nhl_fixed_half_shrink_all_tier_research_v1",
     "policyFirstGitAt": "2026-11-26T15:39:41-08:00",
@@ -1199,7 +1199,7 @@
       }
     ],
     "exclusions": {
-      "ineligibleSlate": 18
+      "ineligibleSlate": 17
     },
     "retrospectiveOnly": true,
     "originalOutcomeAvailabilityBeforeHistoricalKickoffVerified": false,

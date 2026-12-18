@@ -304,6 +304,31 @@ export async function discordTick({env,now=new Date(),client=fetch}={}){
  if(![200,204].includes(res?.status))throw Error("discord dispatch failed");
  return {decision:"discord_backup_dispatched",providerRequests:0};
 }
+// Backup for the 06:19/09:19 PT calibration freeze cron, which GitHub skips or delays (Dec 17: no 06:19 run, the
+// 09:19 run started at 13:15). One in-hour dispatch at :25 and one retry at :35 with the external date/slot/attempt
+// inputs, which the freeze script accepts only for that exact Pacific date and slot. A successful native schedule
+// run or an earlier successful or active dispatch in the same hour suppresses it.
+export const CALIBRATION_WORKFLOW="morning-paper-calibration.yml";
+export function calibrationAttempt(clock){
+ if(![6,9].includes(clock.hour))return null;
+ return clock.minute>=25&&clock.minute<=34?"25":clock.minute>=35&&clock.minute<=44?"35":null;
+}
+export async function calibrationTick({env,now=new Date(),client=fetch}={}){
+ const clock=pacificClock(now),attempt=calibrationAttempt(clock);
+ if(!attempt)return {decision:"outside_calibration_slot",providerRequests:0};
+ const headers=dispatchHeaders(env,"calibration-freeze-backup/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+CALIBRATION_WORKFLOW;
+ const at=new Date(now).getTime();
+ const same=(await runsToday(base,now,headers,client)).filter(r=>{const t=Date.parse(r.created_at);return Number.isFinite(t)&&t<=at&&(r.head_branch===undefined||r.head_branch==="main");})
+  .filter(r=>{const t=Date.parse(r.created_at),c=pacificClock(t);return c.day===clock.day&&c.hour===clock.hour;});
+ if(same.some(r=>r.event==="schedule"&&r.conclusion==="success"))return {decision:"calibration_schedule_ran",providerRequests:0};
+ const dispatched=same.filter(r=>r.event==="workflow_dispatch");
+ if(dispatched.some(r=>r.conclusion==="success"||r.status==="in_progress"||(["queued","waiting","pending","requested"].includes(r.status)&&at-Date.parse(r.created_at)<STALE_QUEUE_MS)))return {decision:"calibration_dispatch_current",providerRequests:0};
+ if(dispatched.length>=(attempt==="25"?1:2))return {decision:"calibration_attempt_used",providerRequests:0};
+ const slot=String(clock.hour).padStart(2,"0");
+ const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main",inputs:{mode:"freeze",external_date:clock.day,external_slot:slot,external_attempt:attempt}})});
+ if(![200,204].includes(r?.status))throw Error("calibration dispatch failed HTTP "+Number(r?.status||0));
+ return {decision:"calibration_freeze_dispatched",day:clock.day,slot,attempt,providerRequests:0};
+}
 // Esports new-prop watch every 30 minutes at :07/:37 (GitHub's own schedule rarely fires). Own cron, nothing else runs
 // on it; never inside the protected capture windows; a run active or started in the last 20 minutes suppresses it.
 export const ESPORTS_WATCH_WORKFLOW="esports-new-prop-watch.yml";
@@ -339,6 +364,7 @@ export default {
     return;
    }
    if(clock.hour===9){try{console.log(JSON.stringify({workflow:HOLDS_WORKFLOW,...await nflWindowHoldsTick({env,now})}));}catch{console.error(JSON.stringify({workflow:HOLDS_WORKFLOW,decision:"nfl_window_holds_dispatch_failed"}));}}
+   if([6,9].includes(clock.hour)){try{console.log(JSON.stringify({workflow:CALIBRATION_WORKFLOW,...await calibrationTick({env,now})}));}catch{console.error(JSON.stringify({workflow:CALIBRATION_WORKFLOW,decision:"calibration_dispatch_failed"}));}}
    if([5,8].includes(clock.hour)){try{console.log(JSON.stringify({workflow:READINESS_WORKFLOW,...await readinessTick({env,now})}));}catch{console.error(JSON.stringify({workflow:READINESS_WORKFLOW,decision:"readiness_dispatch_failed"}));}}
    if(clock.hour===8){try{console.log(JSON.stringify({workflow:SUNDAY_CONTEXT_WORKFLOW,...await sundayContextTick({env,now})}));}catch{console.error(JSON.stringify({workflow:SUNDAY_CONTEXT_WORKFLOW,decision:"sunday_context_dispatch_failed"}));}}
    if([5,8].includes(clock.hour)){try{console.log(JSON.stringify({workflow:SPORTSBOOK_WORKFLOW,...await sportsbookTick({env,now})}));}catch{console.error(JSON.stringify({workflow:SPORTSBOOK_WORKFLOW,decision:"sportsbook_dispatch_failed"}));}}

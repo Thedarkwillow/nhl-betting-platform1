@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_research_progress_counts_v1",
-  "generatedAt": "2026-12-18T16:42:55.333Z",
+  "generatedAt": "2026-12-18T17:06:04.279Z",
   "sourceReportAt": "2026-11-25T10:01:27.262Z",
   "periodHistory": {
     "accountedDays": 261,
@@ -92,7 +92,7 @@
   "selectiveAccuracy": {
     "kind": "public_selective_accuracy_first_git_counts_v1",
     "nhlReportAt": "2026-12-18T13:59:48.571Z",
-    "nflReportAt": "2026-12-17T17:25:03.847Z",
+    "nflReportAt": "2026-12-18T17:00:07.154Z",
     "nhl": {
       "registered": 1690,
       "eligible": 427,
@@ -362,14 +362,14 @@
   },
   "matchupEvidence": {
     "kind": "public_matchup_evidence_counts_v1",
-    "sourceReportAt": "2026-12-17T17:26:19.839Z",
+    "sourceReportAt": "2026-12-18T17:01:22.646Z",
     "rankingTables": 70,
     "completeRankingTables": 70,
-    "teamGames": 1504,
-    "reconciledPuntTeamGames": 1504,
-    "reconciledKickTeamGames": 1504,
-    "punterAppearances": 1500,
-    "kickerAppearances": 1508,
+    "teamGames": 1506,
+    "reconciledPuntTeamGames": 1506,
+    "reconciledKickTeamGames": 1506,
+    "punterAppearances": 1502,
+    "kickerAppearances": 1510,
     "historicalOnly": true,
     "modelPromoted": false,
     "approvedPicks": 0
@@ -378,12 +378,12 @@
     "kind": "public_expanded_ml_research_counts_v1",
     "sourceReportAt": "2026-11-24T16:52:59.817419+00:00",
     "marketEvidence": {
-      "sourceReportAt": "2026-12-18T05:59:14.579Z",
+      "sourceReportAt": "2026-12-18T16:52:42.742Z",
       "acceptedArchives": 54,
       "trackedSeries": 3013,
       "repeatedSeries": 515,
       "changedLines": 44,
-      "matchedOutcomes": 24,
+      "matchedOutcomes": 25,
       "trainedCombinedMarkets": 0,
       "authenticatedClosing": false,
       "conditionalOnly": true
@@ -393,10 +393,10 @@
     "testedThresholds": 55,
     "thresholdsBeatingAllBaselines": 16,
     "prospective": {
-      "sourceReportAt": "2026-12-18T05:59:14.579Z",
+      "sourceReportAt": "2026-12-18T16:52:42.742Z",
       "registered": 1199,
-      "decided": 1129,
-      "correct": 597
+      "decided": 1166,
+      "correct": 618
     },
     "historicalSyntheticOnly": true,
     "calibrationApproved": false,

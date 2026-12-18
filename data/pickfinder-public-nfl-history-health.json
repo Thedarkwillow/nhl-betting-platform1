@@ -1,6 +1,6 @@
 {
   "kind": "public_nfl_native_history_health_v1",
-  "generatedAt": "2026-12-18T04:23:16.588288Z",
+  "generatedAt": "2026-12-18T05:58:01.430262Z",
   "seasons": {
     "2022": {
       "status": "cached",
@@ -37,11 +37,11 @@
     "2026": {
       "status": "observed",
       "games": 272,
-      "finalGames": 208,
-      "playerRows": 14405,
+      "finalGames": 209,
+      "playerRows": 14476,
       "rosterIds": 36464,
       "completeHistoricalSeason": false,
-      "archiveDigest": "17686cd1f633ac578182be2235addfc7367fdd97c5eea80339c655988a3beb6a"
+      "archiveDigest": "9a7686ec4a1806439112975f2e22e074dd7c102d6792915f3787dd8ca9a6bba9"
     }
   },
   "gameOddsFieldCoverage": {
@@ -78,10 +78,10 @@
       "originalPlayerProps": 0
     },
     "2026": {
-      "finalGames": 208,
-      "twoSidedMoneyline": 208,
-      "spreadLineWithBothPrices": 208,
-      "totalLineWithBothPrices": 208,
+      "finalGames": 209,
+      "twoSidedMoneyline": 209,
+      "spreadLineWithBothPrices": 209,
+      "totalLineWithBothPrices": 209,
       "namedBookAndQuoteTimeVerified": 0,
       "originalPlayerProps": 0
     }

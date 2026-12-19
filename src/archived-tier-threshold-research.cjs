@@ -17,9 +17,9 @@ function historicalProfile(h,line,opponent){
  streak:state?{outcome:state,n}:null,workload:units.size===1?{unit:latest[0].workload.unit,n:latest.length,mean:latest.reduce((s,x)=>s+x.workload.value,0)/latest.length}:null};
 }
 const {sideTier,ALTERNATE_LOWER_FROM}=require("./partner-prizepicks-board.cjs");
-// Split only after verifying the native side map. Other archived lanes retain their original eligibility.
-function splitNhlSides(o,at){
- if(o.sport!=="NHL"||o.platform!=="PrizePicks"||!["assists","powerPlayPoints"].includes(o.market)||
+// Split only after verifying the native side map for a supported market.
+function splitVerifiedAlternateSides(o,at){
+ if(o.platform!=="PrizePicks"||!isSport(o.sport,o.market)||
    !["goblin","demon"].includes(o.tier)||!(dt(at)>=dt(ALTERNATE_LOWER_FROM))||
    !Array.isArray(o.sides)||!o.sides.includes("Lower")||new Set(o.sides).size!==o.sides.length||
    !o.sides.every(s=>["Higher","Lower"].includes(s)&&o.sideTiers?.[s]===sideTier(o.tier,s)))return null;
@@ -30,7 +30,7 @@ function tierResearch(offers,history,at){
  const index=historyIndex(history,at),rows=[],counts={},states={},seen=new Set();
  const skip=k=>states[k]=(states[k]??0)+1;
  for(const o of offers){
-  const split=splitNhlSides(o,at);
+  const split=splitVerifiedAlternateSides(o,at);
   const knownTier=o.platform==="PrizePicks"?["standard","goblin","demon"].includes(o.tier):
     o.platform==="Underdog"&&["standard","native_variant"].includes(o.tier);
   if(!knownTier||!isSport(o.sport,o.market)||o.period!=="full_game"||
@@ -76,4 +76,4 @@ function tierResearch(offers,history,at){
  }
  return {rows,counts,states,retrospectiveOnly:true,modelCalibrated:false,entryPayoutVerified:false};
 }
-module.exports={splitNhlSides,tierResearch,historicalProfile};
+module.exports={splitVerifiedAlternateSides,tierResearch,historicalProfile};

@@ -368,3 +368,25 @@ test("each confirmed watchlist batch is recorded before the next send, so a late
  const ok=await D.deliver(arch,env,c,[wl("e","5"),wl("f","6")],client,{...opts,record:async m=>{recorded.push(m);}});
  a.equal(ok.sent,2);a.equal(ok.manifests,2);a.deepEqual(recorded.slice(1),[[{offerId:"5"}],[{offerId:"6"}]]);
 });
+
+test("production reconciles an ambiguous delivery only from a unique matching bot message, without a second POST",async()=>{
+ const c=D.config(env),store=new Map(),arch={putIfAbsent:async(k,v)=>store.has(k)?false:(store.set(k,v),true),read:async k=>store.get(k)||null};
+ const item={id:"c".repeat(64),dest:"newProps",content:"Recovered research"},botId="611111111111111111";
+ let clock=now,posts=0,reads=0,mode="wrong";
+ const message={id:"711111111111111111",channel_id:c.channels.newProps,author:{id:botId},content:item.content,timestamp:new Date(now+1000).toISOString()};
+ const client=async(url,opts)=>{
+  if(opts.method==="POST"){posts++;return {status:500};}
+  reads++;a.match(url,/\/messages\?after=\d+&limit=100$/);
+  const rows=mode==="wrong"?[{...message,author:{id:"811111111111111111"}}]:mode==="ambiguous"?[message,{...message,id:"711111111111111112"}]:[message];
+  return {status:200,json:async()=>rows};
+ };
+ const opts={now:()=>clock,botId,production:true};
+ a.equal((await D.deliver(arch,env,c,[item],client,opts)).failed,1);
+ clock+=121000;
+ a.equal((await D.deliver(arch,env,c,[item],client,opts)).unconfirmedClaims,1);
+ mode="ambiguous";a.equal((await D.deliver(arch,env,c,[item],client,opts)).unconfirmedClaims,1);
+ mode="match";const r=await D.deliver(arch,env,c,[item],client,opts);
+ a.equal(r.recoveredClaims,1);a.equal(r.alreadyClaimed,1);a.equal(r.unconfirmedClaims,0);
+ a.equal((await D.deliver(arch,env,c,[item],client,opts)).alreadyClaimed,1);
+ a.equal(posts,1);a.equal(reads,3);
+});

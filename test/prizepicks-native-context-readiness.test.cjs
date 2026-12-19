@@ -34,3 +34,20 @@ t('NBA and history-deficient NHL retain identity-only scopes without model promo
  const nba=wrap({sport:'nba',source:'espn:nba',events:[{...game,teams:[{id:'AAA',abbr:'AAA',homeAway:'away'},{id:'BBB',abbr:'BBB',homeAway:'home'}]}],roster:[player],proofs:[{url:'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261125',observedAt,digest:h},{url:'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/AAA/roster',observedAt,digest:h,teamId:'AAA'}]});
  const ctx=build({...args,facts:[...facts,nba],nhlFinals:[]});a.equal(ctx.scopes.length,0);a.equal(ctx.identityScopes.length,2);a.equal(ctx.identityScopes.find(s=>s.sport==='NBA').historyVerified,false);a.equal(ctx.status.NBA.eligibleContextScopes,0);
 });
+
+t('batched clocks preserve immutable exact-path receipts and reject modifications and dirty files',()=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process'),{receipts}=require('../scripts/prizepicks-native-context-readiness.cjs');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'receipt-clock-')),dir='facts';
+ const git=(...args)=>execFileSync('git',args,{cwd:root,env:{...process.env,GIT_AUTHOR_DATE:first,GIT_COMMITTER_DATE:first},stdio:'pipe'});
+ try{
+  git('init','-q');git('config','user.name','Fixture');git('config','user.email','test@example.invalid');fs.mkdirSync(path.join(root,dir));
+  const save=i=>{const raw=JSON.stringify({kind:'fixture',observedAt,i}),digest=crypto.createHash('sha256').update(raw).digest('hex'),p=path.join(dir,digest+'.json');fs.writeFileSync(path.join(root,p),raw);return p;};
+  const p=save(1),q=save(2);git('add','.');git('commit','-qm','original');
+  a.equal(receipts(root,dir,'fixture',clock).length,2);
+  const original=fs.readFileSync(path.join(root,p));fs.writeFileSync(path.join(root,p),'changed');git('add','.');git('commit','-qm','change');
+  fs.writeFileSync(path.join(root,p),original);git('add','.');git('commit','-qm','restore');
+  a.equal(receipts(root,dir,'fixture',clock).length,1);
+  fs.appendFileSync(path.join(root,q),' ');save(3);
+  a.equal(receipts(root,dir,'fixture',clock).length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

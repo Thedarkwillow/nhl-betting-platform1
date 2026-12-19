@@ -1,6 +1,6 @@
 {
   "kind": "public_nba_alternate_history_audit_v1",
-  "generatedAt": "2026-12-19T07:05:29.635238+00:00",
+  "generatedAt": "2026-12-19T18:00:31.870456+00:00",
   "seasons": {
     "2024": {
       "url": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_game_logs/player_game_logs_2024.parquet",
@@ -58,7 +58,7 @@
   "acceptedRows": 87580,
   "nbaNativeCrosswalk": {
     "url": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_crosswalk/nba_player_crosswalk_2027.parquet",
-    "sha256": "d5d1813a4a0bc4ebbb300e7d04e280bd7747cc477a24d1fc8e34e5ee5f8bd317",
+    "sha256": "0d7cf3ec59c30dc6871955e13e13bee532b829a8cbcf1dc4a60ff484d45e8cf7",
     "sourceRows": 527,
     "status": "observed",
     "espnRosterPlayers": 531,
@@ -2360,7 +2360,7 @@
   },
   "prospectiveBridge": {
     "kind": "nba_mirror_prospective_bridge_v1",
-    "generatedAt": "2026-12-19T07:04:25.084Z",
+    "generatedAt": "2026-12-19T17:59:06.841Z",
     "reviewedCrosswalkRows": 0,
     "explicitCrosswalkRows": 0,
     "reviewedReceiptScopes": 0,

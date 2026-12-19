@@ -148,6 +148,44 @@ function stagedReceipts(root){
  }
  return result;
 }
+// Only called on the full report after contract validation. Never read a sidecar from disk.
+const boardPath='data/multisport-board-model-research.json';
+const digestPath='data/prop-nexus-shortlist.json';
+function shortlist(report,blob){
+ const board=JSON.parse(report), groups=new Map(), latest=new Map();
+ for(const r of board.results){
+  if(r.platform==='PrizePicks'&&r.source==='partner-api.prizepicks.com'&&Number.isFinite(Date.parse(r.observedAt)))
+   latest.set(r.sport,Math.max(latest.get(r.sport)||0,Date.parse(r.observedAt)));
+ }
+ for(const r of board.rows){
+  const c=r.contextResearch;
+  if(!r.team||!r.opponent||!['standard','goblin'].includes(r.tier)||
+    Date.parse(r.observedAt)!==latest.get(r.sport)||Date.parse(r.gameStartAt)<=Date.parse(board.generatedAt)||
+    c?.status!=='paper_challenger'||['out','doubtful'].includes(c.availability))continue;
+  const key=JSON.stringify([r.sport,r.gameStartAt,...[r.team,r.opponent].sort(),r.tier]);
+  if(!groups.has(key))groups.set(key,new Map());
+  const group=groups.get(key), id=JSON.stringify([r.team,r.player,r.market]);
+  if(group.has(id)&&group.get(id).score>=c.score)continue;
+  const sample=s=>s?[s[r.side.toLowerCase()],s.n]:null;
+  group.set(id,{sport:r.sport,gameStartAt:r.gameStartAt,observedAt:r.observedAt,team:r.team,opponent:r.opponent,
+   player:r.player,market:r.market,line:r.line,side:r.side,tier:r.tier,score:c.score,availability:c.availability,
+   last10:sample(r.historyProfile?.windows.find(w=>w.limit===10)),h2h:sample(r.historyProfile?.headToHead)});
+ }
+ const byScore=(a,b)=>b.score-a.score||a.player.localeCompare(b.player);
+ const ranked=[...groups.values()].flatMap(g=>[...g.values()].sort(byScore).slice(0,8)).sort(byScore);
+ const meta={kind:'prop_nexus_shortlist_v1',platform:'PrizePicks',generatedAt:board.generatedAt,boardBlob:blob,
+  researchOnly:true,calibrated:false,modelApproved:false,liveAvailabilityVerified:false,positiveParticipationVerified:false,
+  scope:'Top 8 per game and tier at generation. Check gameStartAt and observedAt before use. Samples are [hits,games].',
+  shortlisted:ranked.length};
+ // Keep the summary small even on large slates. Each row is separately addressable by line.
+ const lines=[];let bytes=0;
+ for(const r of ranked){
+  const line=JSON.stringify(r);bytes+=Buffer.byteLength(line)+2;
+  if(bytes>320000)break;
+  lines.push(line);
+ }
+ return JSON.stringify({...meta,truncated:lines.length<ranked.length}).slice(0,-1)+',"rows":[\n'+lines.join(',\n')+'\n]}\n';
+}
 async function publish(root,file,{now=Date.now,backoff=ms=>sleep(ms),beforePush=()=>{}}={}){
  if(!Object.hasOwn(files,file))throw Error('report allowlist');
  const report=fs.readFileSync(path.join(root,file));
@@ -165,11 +203,17 @@ async function publish(root,file,{now=Date.now,backoff=ms=>sleep(ms),beforePush=
  };
  try{
   const blob=git(root,['hash-object','-w','--stdin'],{input:report,stdio:['pipe','pipe','pipe']}).toString().trim();
+  const summary=file===boardPath?{file:digestPath,kind:'shortlist',blob:git(root,['hash-object','-w','--stdin'],
+    {input:shortlist(report,blob),stdio:['pipe','pipe','pipe']}).toString().trim()}:null;
   for(let i=0;i<8;i++){
    const parent=remote();
    if(!sha(parent)||!sha(blob))throw Error('git revision');
    git(root,['merge-base','--is-ancestor',checkout,parent]);
    const publishReport=!equivalentOrNewer(read(parent)), adds=[];
+   if(summary&&publishReport){
+    const prior=git(root,['ls-tree',parent,'--',digestPath]).toString().trim();
+    if(!prior.startsWith('100644 blob '+summary.blob+'\t'))adds.push(summary);
+   }
    for(const receipt of receipts){
     const entry=git(root,['ls-tree',parent,'--',receipt.file]).toString().trim();
     if(!entry)adds.push(receipt);
@@ -196,6 +240,7 @@ async function publish(root,file,{now=Date.now,backoff=ms=>sleep(ms),beforePush=
    const confirmed=remote();
    git(root,['merge-base','--is-ancestor',commit,confirmed]);
    if(!equivalentOrNewer(read(confirmed)))throw Error('remote report changed after publication');
+   if(summary&&git(root,['ls-tree',commit,'--',digestPath]).toString().trim().split(/\s+/)[2]!==summary.blob)throw Error('shortlist readback');
    for(const a of receipts)if(!git(root,['ls-tree',confirmed,'--',a.file]).toString().startsWith('100644 blob '+a.blob+'\t'))throw Error('remote receipt changed after publication');
    return {status:'published_and_verified',commit};
   }

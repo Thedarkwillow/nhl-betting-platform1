@@ -4,17 +4,17 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2026-12-19",
   "pacificDate": "2026-12-19",
-  "observedAtUTC": "2026-12-19T18:17:08.737Z",
+  "observedAtUTC": "2026-12-19T20:17:00.194Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
       "gameId": 2026020567,
       "startTimeUTC": "2026-12-19T17:00:00Z",
-      "state": "LIVE",
+      "state": "OFF",
       "away": "BOS",
       "home": "NJD",
-      "awayScore": 1,
-      "homeScore": 2
+      "awayScore": 2,
+      "homeScore": 5
     },
     {
       "gameId": 2026020568,
@@ -22,13 +22,13 @@
       "state": "LIVE",
       "away": "CGY",
       "home": "FLA",
-      "awayScore": 0,
-      "homeScore": 1
+      "awayScore": 1,
+      "homeScore": 4
     },
     {
       "gameId": 2026020569,
       "startTimeUTC": "2026-12-19T20:30:00Z",
-      "state": "FUT",
+      "state": "PRE",
       "away": "UTA",
       "home": "EDM"
     },

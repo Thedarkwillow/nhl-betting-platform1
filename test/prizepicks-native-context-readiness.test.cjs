@@ -44,6 +44,8 @@ t('batched clocks preserve immutable exact-path receipts and reject modification
   const save=i=>{const raw=JSON.stringify({kind:'fixture',observedAt,i}),digest=crypto.createHash('sha256').update(raw).digest('hex'),p=path.join(dir,digest+'.json');fs.writeFileSync(path.join(root,p),raw);return p;};
   const p=save(1),q=save(2);git('add','.');git('commit','-qm','original');
   a.equal(receipts(root,dir,'fixture',clock).length,2);
+  a.equal(receipts(root,dir,'fixture',clock,()=>1).length,1);
+  a.equal(receipts(root,dir,'fixture',clock,d=>d.i===2?d.i:null)[0].doc.i,2);
   const original=fs.readFileSync(path.join(root,p));fs.writeFileSync(path.join(root,p),'changed');git('add','.');git('commit','-qm','change');
   fs.writeFileSync(path.join(root,p),original);git('add','.');git('commit','-qm','restore');
   a.equal(receipts(root,dir,'fixture',clock).length,1);

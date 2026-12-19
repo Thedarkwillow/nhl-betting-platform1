@@ -102,7 +102,8 @@ async function fromCommitted(root,payload,clock,revision,{refreshSchedule=false}
  const schedules=history(root,'nba-schedule').filter(x=>dt(x.first)<=dt(clock)&&dt(x.doc.capturedAt)<=dt(x.first)+999).sort((a,b)=>dt(b.doc.capturedAt)-dt(a.doc.capturedAt));
  let schedule=schedules[0]?.doc;
  if(refreshSchedule&&!fresh(schedule?.capturedAt,dt(clock),3600000)){schedule=await require('./nba-official-preview-schedule.cjs').collect(eastern(clock),clock);clock=new Date().toISOString();}
- const archive=load(root);
+ // Only latest per sport/book is consumed by this bridge and the readiness report.
+ const archive=load(root,null,{latestOnly:true,batchedClocks:true});
  const context=prepare({historyRows:payload.rows,historyDigests:payload.digests,schedule,receipts:gameReviewReceipts(root,clock),archive,clock,revision});
  context.other=require('./prizepicks-native-context-readiness.cjs').fromArchive(root,clock,revision,archive);
  return context;

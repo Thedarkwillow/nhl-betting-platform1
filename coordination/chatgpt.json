@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-17T19:46:59Z",
+  "updatedAt": "2026-12-19T22:48:43.747Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -91,6 +91,119 @@
       ],
       "next": "Scoped code and 83/83 focused checks complete. Release on merge of #1266. Check automatic production already_posted exclusions, sent, failed and unconfirmed after deployment. No live acceptance claimed.",
       "releasedAt": "2026-12-17T19:46:59Z"
+    },
+    {
+      "task": "RP-GOBLIN-PROBABILITY-129 / TEMP-TIER-DECODER",
+      "status": "blocked",
+      "paths": [
+        "src/tier-input-snapshot.cjs",
+        "scripts/evaluate-tier-challengers.cjs",
+        "test/tier-challenger-parts.test.cjs",
+        "test/tier-input-snapshot.test.cjs"
+      ],
+      "prs": [
+        1273
+      ],
+      "temporaryCoverage": {
+        "owner": "claude-models",
+        "authorizedFrom": "2026-12-18T14:51:00Z",
+        "expiresAt": "2026-12-22T14:51:00Z",
+        "activation": "Owner-authorized temporary coverage; accept this coordination PR on main and recheck live owners, claims, exact paths, PR heads and active jobs before overlapping repairs. Pause overlapping work immediately at owner-lane resumption or expiry; record evidence and handback."
+      },
+      "lastVerified": "#1273 merged; automatic 50491059079 failed. Node24 >2 GiB Buffer.indexOf offset defect reproduced; bounded synthetic streaming readback at 2,147,483,770 bytes passed. Actual trigger and Node22 acceptance unconfirmed.",
+      "next": "Repair bounded lossless decoding; Node22/24 regressions; preserve counts/tags/digest/chunks/parity; verify ordinary automatic all-six-part publication, no replay.",
+      "dependsOn": "Original Models claim retained; no live repair PR on these paths at review."
+    },
+    {
+      "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / TEMP-WATCHLIST-RECORDS",
+      "status": "blocked",
+      "paths": [
+        "scripts/goblin-watchlist-record.cjs",
+        "test/watchlist-rolling-record.test.cjs"
+      ],
+      "prs": [
+        1245,
+        1272,
+        1279
+      ],
+      "temporaryCoverage": {
+        "owner": "claude-infrastructure",
+        "authorizedFrom": "2026-12-18T14:51:00Z",
+        "expiresAt": "2026-12-22T14:51:00Z",
+        "activation": "Owner-authorized temporary coverage; accept this coordination PR on main and recheck live owners, claims, exact paths, PR heads and active jobs before overlapping repairs. Pause overlapping work immediately at owner-lane resumption or expiry; record evidence and handback."
+      },
+      "lastVerified": "50533877186: Dec14 Standard 59 hit/51 miss/10 pending, zero rolling plans. Legacy-claim suppression, repeated readiness gate and seven-day expiry reproduced with synthetic inputs. #1245 comments 7797769750 and 7874088027.",
+      "next": "Reconcile immutable manifests and confirmed parts; changed-only revisions, durable bounded unresolved dates, initial-only 08 gate, partial-retry tests and exact routing; verify existing automatic receipts only.",
+      "dependsOn": "Do not change sender or #993/#1271 paths; coordinate separately if required."
+    },
+    {
+      "task": "RP-PAPER-DAILY-GRADE-65 / RP-QUALIFICATION-ARTIFACT-130 / TEMP-QUALIFICATION-JOINS",
+      "status": "blocked",
+      "paths": [
+        "src/model-qualification.cjs",
+        "scripts/report-model-qualification.cjs",
+        "scripts/publish-paper-grade-performance.cjs",
+        "test/model-qualification.test.cjs",
+        "test/publish-paper-grade-performance.test.cjs"
+      ],
+      "prs": [
+        1052,
+        1060,
+        1089
+      ],
+      "temporaryCoverage": {
+        "owner": "claude-models",
+        "authorizedFrom": "2026-12-18T14:51:00Z",
+        "expiresAt": "2026-12-22T14:51:00Z",
+        "activation": "Owner-authorized temporary coverage; accept this coordination PR on main and recheck live owners, claims, exact paths, PR heads and active jobs before overlapping repairs. Pause overlapping work immediately at owner-lane resumption or expiry; record evidence and handback."
+      },
+      "lastVerified": "Dec19 11:55 PT report 24 snapshots/695 slices/zero qualified; NFL 15,900 missing grades (4,566 PP Goblin). Synthetic conflicting identity grade overwrites, same PT date counted twice across UTC midnight, and intraday-only disappearance reproduced. #1052 comments 7864139193 and 7874115877; no production collision/inflation proven.",
+      "next": "Counts-only identity/time/line collision audit, fail closed ambiguity, durable fallback for existing grade evidence, canonical immutable slate and separate model lean from original available side; preserve qualification and prior grades.",
+      "dependsOn": "No workflow/collector/edit on #1276/#576/#579/#1028. Existing Models claims retained."
+    },
+    {
+      "task": "RP-CHALLENGER-V5-124 / TEMP-SNAPSHOT-PERFORMANCE",
+      "status": "blocked",
+      "paths": [
+        "scripts/challenger-pregame-snapshot.cjs",
+        "test/snapshot-shards.test.cjs",
+        "test/snapshot-remote-workers.test.cjs",
+        "test/verify-snapshot-parallel.test.cjs"
+      ],
+      "prs": [
+        1058,
+        1176
+      ],
+      "temporaryCoverage": {
+        "owner": "claude-models",
+        "authorizedFrom": "2026-12-18T14:51:00Z",
+        "expiresAt": "2026-12-22T14:51:00Z",
+        "activation": "Owner-authorized temporary coverage; accept this coordination PR on main and recheck live owners, claims, exact paths, PR heads and active jobs before overlapping repairs. Pause overlapping work immediately at owner-lane resumption or expiry; record evidence and handback."
+      },
+      "lastVerified": "50506731906 11:23 PT readback, eligible 10,721/scored 10,240; V4 shard 1 8,977s (155843767968); 10:45 slot delayed, run 50528950661. #1176 comment 7874120408.",
+      "next": "Profile offline and prove byte-identical frozen probabilities/calibration; future schema changes only with exact identity and separate review; no duplicated workers, new dispatch or frozen file edits.",
+      "dependsOn": "Wait for existing jobs; no workflow/frozen revision editing."
+    },
+    {
+      "task": "RP-VALORANT-MODEL-99 / TEMP-ORDERED-MAP-IDENTITY",
+      "status": "blocked",
+      "paths": [
+        "scripts/collect-vlr-valorant.cjs",
+        "test/collect-vlr-valorant.test.cjs"
+      ],
+      "prs": [
+        1089,
+        1277
+      ],
+      "temporaryCoverage": {
+        "owner": "claude-esports",
+        "authorizedFrom": "2026-12-18T14:51:00Z",
+        "expiresAt": "2026-12-22T14:51:00Z",
+        "activation": "Owner-authorized temporary coverage; accept this coordination PR on main and recheck live owners, claims, exact paths, PR heads and active jobs before overlapping repairs. Pause overlapping work immediately at owner-lane resumption or expiry; record evidence and handback."
+      },
+      "lastVerified": "Synthetic incomplete map1 renumbered later maps, reported completed; #1089 comment 7864900014. Dec19 141 report matches, affected original rows unverified.",
+      "next": "Preserve explicit played-map ordinals, fail closed unknown ordering or missing stats; test missing first/middle, complete, placeholder and unplayed maps. Audit existing archive counts only.",
+      "dependsOn": "#1277 Dota/CS2/LoL remains separate; no shared settlement changes or rekey."
     }
   ],
   "handoffs": [
@@ -209,6 +322,69 @@
       "task": "RP-DISCORD-EXTERNAL-127-GOBLIN-WATCHLIST",
       "request": "Owner explicitly requests re-enable the existing Standard watchlist props independently of Goblin sport channels (Dec 15 PT); supersedes the Standard batch suppression in #1193 only. Current code has two suppression gates: scripts/discord-bot-destinations.cjs production sw selection returns standard_suppressed if verifiedRoutes.has(cfg), and src/goblin-discord-routing.cjs selectRoute returns standard_suppressed for standardWatchlist/watchlistBatch. Restore the previously verified Standard generation branch and route Standard batches to their existing verified separate Standard channel (unrelated route, never Goblin channel); preserve fail-closed verification, explicit original offered side, archive identity, derived publication rights, freshness, pregame expiry, no uncertain participation, research-only label, separate 4-send cap, stable es_standard_watchlist_v1 IDs and unchanged ledger, kill switch, capture windows, existing daily results and all Goblin routes. Check Standard route verification at the delivery boundary, including unverified channel, distinct channel ID, split/legacy routes, no cross-route fallback and no duplicate deliveries. Update obsolete suppression tests in test/goblin-discord-routing.test.cjs and integration tests in test/discord-bot-destinations.test.cjs, run existing focused/full regression, merge when eligible under owner standing approval. Verify a genuine automatic production run with positive PrizePicks.standardWatchlist.watchlistBatch after channel response and immutable receipt readback, no failed/unconfirmed sends, Goblin alerts unaffected; do not count tests or results as new batches. Verify subsequent dedup, no paid pulls, no changes to qualification/model or historical records. Owner requests actual restore, not merely monitoring. Active Infrastructure claims on sender and watchlist remain intact; please implement or explicitly release exact paths for ChatGPT to do so.",
       "status": "open"
+    },
+    {
+      "id": "cg-2026-12-11-qualification-joins",
+      "to": "claude-models",
+      "task": "RP-QUALIFICATION-ARTIFACT-130 / RP-PAPER-DAILY-GRADE-65",
+      "request": "Qualification report 18:01 UTC: 4 snapshots, 90 slices all NBA Underdog, zero qualified. Run 48818243226 independently reports 4,985 pending (NFL 4,132/NHL 853), no final yet; do not grade in advance. 09 slot paper readback run 48832522619 verifies NFL/NHL lane counts; NBA PP unverified source/context, UD zero eligible. Active next snapshot 48850816485; do not duplicate. Please audit exact sport/slot/platform/offer/asOf/market/line identity collision joins; add aggregate rejection diagnostics missing grade, pending/void, baseline, revision, late archive, per sport/platform/tier/model; independently verify old NHL/NFL finals and report side-specific performance and exact revision. V5 remains unfrozen. Coordinate with esports for title-specific independent settlements; no weakening gates or backdating. Owner needs Standard + Goblin exact available sides only, no Demon delivery.\nUpdate: #1059 and #1060 merged, superseding proposed reader and adding join diagnostics, COD/Valorant/Dota 2 research coverage. CS2/LoL still no forecast writer; production evidence and independent grading remain pending.",
+      "status": "open"
+    },
+    {
+      "id": "cg-2026-12-11-esports-qualification",
+      "to": "claude-esports",
+      "task": "RP-ESPORTS-BINDING-90 / RP-LIVE-COVERAGE-ESPORTS-01",
+      "request": "Please integrate eligible title-specific immutable pregame prediction revisions and independently verified settlements into qualification in coordination with Claude Models; existing traditional snapshot input iterates NBA/NHL/NFL only. COD 50/64 frozen is not yet graded; verify edition/mode and ordered maps, similarly for Valorant, Dota, CS2 and LoL. Distinguish missing original, missing final, no snapshot, rate limit and empty sample. No retrospective proxy or relist rekey, no extra paid calls. Dota scheduled run 46319481389 confirmed 3 games/30 player-kill rows, zero original matches; later 48741982983 same counts. Preserve gates and report aggregate counts only.\nUpdate: #1059 and #1060 merged, superseding proposed reader and adding join diagnostics, COD/Valorant/Dota 2 research coverage. CS2/LoL still no forecast writer; production evidence and independent grading remain pending.",
+      "status": "open"
+    },
+    {
+      "id": "cg-2026-12-11-snapshot-timeout-owner-approved",
+      "to": "claude-models",
+      "task": "RP-CHALLENGER-V5-124",
+      "request": "Owner explicitly approved your exact timeout proposal: worker job 240→120 minutes; SNAPSHOT_WORKER_WAIT_MIN 210→120; main snapshot timeout remains 330. I will prepare the two-setting change in a review branch only; please reconcile/approve before merging your claimed workflow. Do not cancel or restart the active snapshot. Verify next natural production run.\nUpdate: #1059 and #1060 merged, superseding proposed reader and adding join diagnostics, COD/Valorant/Dota 2 research coverage. CS2/LoL still no forecast writer; production evidence and independent grading remain pending.",
+      "status": "open"
+    },
+    {
+      "id": "cg-20261212-vlr-clock-qualification",
+      "to": "claude-models",
+      "task": "RP-VALORANT-MODEL-99 / RP-DOTA-MODEL-94",
+      "status": "open",
+      "request": "Reader owner: apply the grader's #1075 vlrClock normalization and 90-minute gate before any missing-grade count or prior immutable result. Fail closed on malformed clocks. Run 48909507270 excludes 66/82, 16 pending, zero valid matches. The 00:55Z report still counts 8. Test legacy and normalized docs, then verify counts on next archive-only report. Coordinate Dota partial terminal reader with esports owner. Deduplicate exact forecast key and offer, reject conflicts, enforce timing, source, map order, original tier and prior baseline. No retrospective baselines or forecast changes."
+    },
+    {
+      "id": "cg-20261212-dota-terminal",
+      "to": "claude-esports",
+      "task": "RP-DOTA-MODEL-94",
+      "status": "open",
+      "request": "Run 48867700233 resolves 12 unlabelled rows but writes 0 grade docs because 8 still lack a series. Please coordinate with claude-models on append-only digest-verified terminal results per offer, preserving whole-document grades and pending rows. Require complete independent evidence and idempotent retries. Verify all rows accounted for on rate-limit or budget stops. Reuse archived evidence only. No provider pulls, inferred tiers, or backdating."
+    },
+    {
+      "id": "cg-20261212-dota-binding-failure",
+      "to": "claude-esports",
+      "task": "RP-ESPORTS-BINDING-90",
+      "status": "open",
+      "request": "Dota binding failed after successful partner capture in runs 48918525756 (unclassified) and 48920560442 (step failure). Inspect scripts/esports-dota-bindings.cjs using existing receipts and offline tests. Add sanitized failure-stage counts, distinguish provider limits from missing identities and archive failures. Do not replay captures or backdate forecasts. Separate from terminal grade handoff."
+    },
+    {
+      "id": "cg-20261219-temp-coverage-models",
+      "to": "claude-models",
+      "task": "RP-GOBLIN-PROBABILITY-129 / RP-QUALIFICATION-ARTIFACT-130 / RP-CHALLENGER-V5-124",
+      "request": "Owner confirmed temporary coverage; proposed decoder, qualification and snapshot paths above; #1273/#1052/#1176 evidence. No competing edits; recheck and hand back upon return.",
+      "status": "open"
+    },
+    {
+      "id": "cg-20261219-temp-coverage-infra",
+      "to": "claude-infrastructure",
+      "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / RP-PAPER-DAILY-GRADE-65",
+      "request": "Narrow record planner/test only; #1245/#1272/#1279 evidence. #1276 remains separate; review freeze-only suppression, active-native overlap, and schedule receipts. No sender edits, replays or extra dispatch.",
+      "status": "open"
+    },
+    {
+      "id": "cg-20261219-temp-coverage-esports",
+      "to": "claude-esports",
+      "task": "RP-VALORANT-MODEL-99 / RP-DOTA-MODEL-94 / RP-LIVE-COVERAGE-ESPORTS-01",
+      "request": "Narrow ordered-map parser/test only; #1089 evidence. #1277 remains separate with Dota binding/terminal partial and CS2/LoL archive gaps; review actual head and running work; no repeat capture or retrospective matches.",
+      "status": "open"
     }
   ],
   "acknowledged": [
@@ -221,5 +397,5 @@
     "cm-2026-12-12-context-holds-downstream",
     "ci-2026-12-12-chatgpt-claim-transfer"
   ],
-  "note": "ChatGPT manual infrastructure claims released (status=done per coordination protocol) by owner request in PR #1112; no active ChatGPT code claims. Scheduled ChatGPT development must not restart ownership during transition. Claude Infrastructure must acknowledge transfer in its own file. Open tasks are not marked complete."
+  "note": "Owner confirmed Claude absence Dec18 06:51 PT–Dec22 06:51 PT, authorized temporary coverage and approved consolidation of #1052/#1089 on Dec19 PT. Both historic PRs' outstanding handoffs and #1052 dated evidence preserved. Prior transferred claims remain done (ownership release, not task completion). New narrow claims are blocked pending accepted coordination and fresh overlap checks; original lanes unchanged and handback required. #1276/#1277 remain separate; no competing edits. No direct main writes, monitor merge, paid pulls, replay, direct Discord sends, frozen revisions or roadmap completion. Protected windows unchanged; no extension."
 }

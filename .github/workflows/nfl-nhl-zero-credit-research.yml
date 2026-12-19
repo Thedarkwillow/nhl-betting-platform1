@@ -1,10 +1,10 @@
 name: NFL probability replay and NHL history readiness
 on:
   pull_request:
-    paths: ['scripts/replay-nfl-empirical-probabilities.cjs','test/replay-nfl-empirical-probabilities.test.cjs','scripts/pickfinder-public-identity.cjs','.github/workflows/nfl-nhl-zero-credit-research.yml']
+    paths: ['scripts/replay-nfl-empirical-probabilities.cjs','test/replay-nfl-empirical-probabilities.test.cjs','scripts/pickfinder-public-identity.cjs','scripts/prizepicks-native-context-readiness.cjs','src/committed-receipt-clock.cjs','scripts/pickfinder-public-evidence-audit.cjs','test/prizepicks-native-context-readiness.test.cjs','.github/workflows/nfl-nhl-zero-credit-research.yml']
   push:
     branches: [main]
-    paths: ['scripts/replay-nfl-empirical-probabilities.cjs','test/replay-nfl-empirical-probabilities.test.cjs','scripts/pickfinder-public-identity.cjs','.github/workflows/nfl-nhl-zero-credit-research.yml']
+    paths: ['scripts/replay-nfl-empirical-probabilities.cjs','test/replay-nfl-empirical-probabilities.test.cjs','scripts/pickfinder-public-identity.cjs','scripts/prizepicks-native-context-readiness.cjs','src/committed-receipt-clock.cjs','scripts/pickfinder-public-evidence-audit.cjs','test/prizepicks-native-context-readiness.test.cjs','.github/workflows/nfl-nhl-zero-credit-research.yml']
   workflow_dispatch:
 permissions:
   contents: read

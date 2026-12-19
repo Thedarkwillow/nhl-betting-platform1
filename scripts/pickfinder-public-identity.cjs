@@ -96,7 +96,7 @@ function nhlFinal(d,event){
  if(String(d.id)!==event.eventId||!['FINAL','OFF'].includes(d.gameState)||!validTime(d.startTimeUTC)||Math.abs(dt(d.startTimeUTC)-dt(event.startAt))>300000)throw Error('final event mismatch');
  const rows=[];for(const side of ['home','away']){
   const team=d[side+'Team']?.abbrev,roster=d.playerByGameStats?.[side+'Team'];if(!event.teams.some(t=>t.abbr===team)||!roster)throw Error('final team');
-  for(const k of ['forwards','defensemen','goalies'])for(const p of roster[k]||[]){
+  for(const k of ['forwards',Array.isArray(roster.defense)?'defense':'defensemen','goalies'])for(const p of roster[k]||[]){
    if(!Number.isSafeInteger(p.playerId)||typeof p.toi!=='string'||!/^\d+:[0-5]\d$/.test(p.toi)||p.toi==='00:00'||p.toi==='0:00')continue;
    const stats={};for(const v of ['goals','assists','points','sog','hits','blockedShots','saves','goalsAgainst'])if(Number.isInteger(p[v])&&p[v]>=0)stats[v]=p[v];
    if(Object.keys(stats).length)rows.push({playerId:String(p.playerId),team,stats,toi:p.toi,appeared:true});

@@ -182,7 +182,7 @@ function namedObservations(report,inputs,now,convert){
    const id=hash(JSON.stringify(["es_named_observation_v1",m.sport,o.offerId,o.tier,o.line,o.sides,p?.line,p?.tier,p?.sides,m.laterDigest]));
    if(seen.has(id))continue;seen.add(id);
    const change=p?(p.line===o.line?String(o.line):p.line+" → "+o.line)+(p.tier!==o.tier?" ("+p.tier+" → "+o.tier+")":""):String(o.line);
-   const directions=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s)).join(" / ");
+   const directions=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s)&&(o.sideTiers?.[s]??o.tier)===o.tier).join(" / ");
    out.push({id,dest,platform:"PrizePicks",deliveryType:"namedObservation",expiresAt:Math.min(dt(o.identity.startAt),dt(m.laterObservedAt)+18*3600000),content:"**PrizePicks "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+o.tier+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+(directions?" · "+directions:"")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
   }
  }
@@ -253,9 +253,12 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={})
   const key=(player,market,line,start)=>JSON.stringify([player,market,line,start]);
   const offers=new Map();
   for(const o of convert(sport,archived[0].d.rows,snap.observedAt,{allTiers:true})){
-   if(!o?.identity||!o.offerId||o.tier!==tier)continue;
+   if(!o?.identity||!o.offerId)continue;
+   const allowed=require("../src/archived-tier-threshold-research.cjs").splitNhlSides({...o,sport,platform:"PrizePicks"},snap.observedAt);
+   const selection=allowed?allowed.find(x=>x.tier===tier):o;
+   if(!selection||selection.tier!==tier)continue;
    const k=key(o.identity.player,o.market,o.line,dt(o.identity.startAt));
-   offers.set(k,offers.has(k)?null:o);
+   offers.set(k,offers.has(k)?null:selection);
   }
   const used=new Set();
   for(const r of report.rows){
@@ -270,7 +273,7 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={})
    if(o===undefined){miss("original_offer_not_found");continue;}
    if(o===null){miss("original_offer_ambiguous");continue;}
    const sides=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s));
-   if(!sides.length||sides.length!==(o.sides??[]).length||!sides.includes(r.side)){miss("original_side_unverified");continue;}
+   if(!sides.length||sides.length!==(o.sides??[]).length||!sides.includes(r.side)||tier==="goblin"&&r.side==="Lower"&&o.boardTier!=="demon"){miss("original_side_unverified");continue;}
    const usedKey=o.offerId+"|"+r.side;if(used.has(usedKey))continue;used.add(usedKey);
    const pair=[r.team,r.opponent].sort(),g=JSON.stringify([start,sport,pair]);
    if(!groups.has(g))groups.set(g,{start,sport,pair,observedAt:snap.observedAt,rows:[]});
@@ -282,7 +285,7 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={})
  }
  const pt=t=>new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short",hour:"numeric",minute:"2-digit"}).format(new Date(t))+" PT";
  const pct=(x,limit,side)=>x?.n?Math.round(100*(side==="Lower"?x.lower:x.higher)/x.n)+"%"+(x.n<limit?" ("+x.n+"g)":""):"n/a";
- const market=m=>label(({sog:"shots on goal"})[m]??m);
+ const market=m=>label(({sog:"shots on goal",powerPlayPoints:"power play points"})[m]??m);
  const num=x=>Number.isFinite(x)?String(Math.round(x*10)/10):"n/a";
  const ordinal=n=>n+(n%100>=11&&n%100<=13?"th":["th","st","nd","rd"][n%10]??"th");
  const COMPONENTS=["incumbent","history","matchup","historical_workload","weather"];
@@ -301,7 +304,7 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={})
    const h=r.historyProfile,w=h.windows,c=r.contextResearch,hh=h.headToHead,wl=h.workload;
    const used=COMPONENTS.filter((_,i)=>c.components&(1<<i)).map(x=>x.replace("_"," ")).join(", ");
    const injury=c.availability==="unknown"?"none":c.availability;
-   return "**"+label(r.player)+" ("+r.team+") — "+(tier==="goblin"?sides.join(" / "):r.side)+" "+r.line+" "+market(r.market)+"**\n"+
+   return "**"+label(r.player)+" ("+r.team+") — "+r.side+" "+r.line+" "+market(r.market)+"**\n"+
     "Hit L5 "+pct(w[0],5,r.side)+" · L10 "+pct(w[1],10,r.side)+" · L20 "+pct(w[3],20,r.side)+" · L20 avg "+num(w[3].mean)+
     " · H2H "+(hh?.n?(r.side==="Lower"?hh.lower:hh.higher)+"/"+hh.n+" (avg "+num(hh.mean)+")":"none")+
     (wl?" · workload "+num(wl.mean)+" "+label(wl.unit)+" (L"+wl.n+")":"")+" · inj: "+injury+"\n"+

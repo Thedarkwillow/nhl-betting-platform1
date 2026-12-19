@@ -72,12 +72,23 @@ function history(root,at,{context=false,sport=null}={}){
    for(const [m,v] of Object.entries(marketValues("NBA",p)))add("NBA",m,p.playerId,d.gameId,d.startAt,d.capturedAt,v,context?{opponent:p.opponent,team:p.team??null,
     workload:Number.isFinite(p.minutes)&&p.minutes>0?{unit:"minutes",value:p.minutes}:null,venueV2:typeof p.home==="boolean"?(p.home?"home":"away"):venueOfTeam(p.team)}:null);
  }
+ const pp=(!sport||sport==="NHL")?require("../src/nhl-power-play-history.cjs").index(root,at):null;
  if(!sport||sport==="NHL")for(const d of finalArchive(root,"NHL")){
   if(d.kind!=="nhl_official_recent_final_stats_v1"||dt(d.observedAt)>dt(at))continue;
   for(const g of d.games??[]){
    const e=g.event;
    if(e?.namespace!=="nhl:official"||e.status!=="post"||e.completed!==true||!/^\d{4}02\d{4}$/.test(String(e.eventId))||
     !/^[a-f0-9]{64}$/.test(g.sourceDigest??"")||dt(g.observedAt)>dt(d.observedAt))continue;
+   const proof=pp(g);
+   if(proof&&dt(g.observedAt)<=dt(proof.observedAt))for(const p of proof.skaters){
+    const time=/^(\d{1,2}):([0-5]\d)$/.exec(p.toi??""),v=proof.values[p.playerId];
+    if(!time||!(+time[1]*60+ +time[2]>0)||!Number.isSafeInteger(v)||v<0||!e.teams.some(t=>t.abbr===p.team))continue;
+    const details=context?{team:p.team,
+     opponent:e.teams.find(t=>t.abbr!==p.team)?.abbr,workload:{unit:"ice_minutes",value:+time[1]+ +time[2]/60}}:null;
+    add("NHL","powerPlayPoints",p.playerId,e.eventId,e.startAt,proof.observedAt,v,details);
+    if(!g.rows.some(x=>x.playerId===p.playerId)&&Number.isSafeInteger(p.assists)&&p.assists>=0)
+     add("NHL","assists",p.playerId,e.eventId,e.startAt,proof.observedAt,p.assists,details);
+   }
    for(const p of g.rows??[])if(p.appeared===true&&e.teams?.some(t=>t.abbr===p.team))
     for(const [m,v] of Object.entries(marketValues("NHL",p))){
      const time=context?/^(\d{1,2}):([0-5]\d)$/.exec(p.toi??""):null;

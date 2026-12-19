@@ -9,7 +9,7 @@ const {asOfIdentity}=require("./current-independent-identity.cjs");
 const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
 const {history,fromPartner,exactOffers}=require("./morning-paper-research.cjs");
 const {offers:underOffers}=require("./morning-underdog-paper-input.cjs");
-const {tierResearch}=require("../src/archived-tier-threshold-research.cjs");
+const {tierResearch,splitNhlSides}=require("../src/archived-tier-threshold-research.cjs");
 const allTierContext=require("./archived-all-tier-context.cjs");
 const {season}=require("./dfs-research-history.cjs");
 const {rankTier}=require("./independent-nhl-ranking-recovery-dec03.cjs");
@@ -173,10 +173,12 @@ async function evaluate(a,x,at,revision,deps={}){
   }
   const past=(deps.history??history)(ROOT,obs,{context:true,sport}).filter(x=>x.sport===sport).map(x=>({...x,season:x.season??season(x.sport,x.startAt,x.eventId)}));
   const t=tierResearch(matched,past,obs);
+  const selections=offers=>offers.flatMap(o=>splitNhlSides({...o,sport,platform},obs)??[o]);
+  const eligibleSides=selections(source.filter(o=>o.identity)),matchedSides=selections(matched);
   result.contextTrial=await (deps.contextTrial??allTierContext.attach)(a,{sport,date:clockDate(obs),observedAt:obs},t.rows,ctx.events,past);
   for(const tier of platform==="PrizePicks"?["standard","goblin","demon"]:["standard","native_variant"]){
    const ranked=rankTier(t.rows,tier);
-   result.byTier[tier]={eligible:source.filter(o=>o.identity&&o.tier===tier).length,matched:matched.filter(o=>o.tier===tier).length,historyReady:t.rows.filter(o=>o.tier===tier).length,modelRows:ranked.length};
+   result.byTier[tier]={eligible:eligibleSides.filter(o=>o.tier===tier).length,matched:matchedSides.filter(o=>o.tier===tier).length,historyReady:t.rows.filter(o=>o.tier===tier).length,modelRows:ranked.length};
    allTierContext.rankShadow(ranked);
    rows.push(...ranked);
   }

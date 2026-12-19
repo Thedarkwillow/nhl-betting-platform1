@@ -65,7 +65,7 @@ function gradePicks(picks,identities,finals,now){
   return {...p,outcome,actual:f.value};
  });
 }
-const label=x=>String(x).replace(/[_*~|\\]/g," ").replace(/^sog$/,"shots on goal");
+const label=x=>String(x).replace(/[_*~|\\]/g," ").replace(/^sog$/,"shots on goal").replace(/^powerPlayPoints$/,"power play points");
 // final_overdue only says no official final has arrived 8+ hours after start; it does not claim the stats are missing.
 const PENDING_LABEL=Object.freeze({not_started:"not started",awaiting_final:"awaiting official final",final_overdue:"official final overdue",grading_error:"grading errors"});
 function pendingLine(graded){

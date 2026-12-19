@@ -59,7 +59,24 @@ function nbaQuarter(root,at){
 }
 function load(root,at,sport=null){
  if(sport!==null&&!["NBA","NHL","NFL"].includes(sport))throw Error("history_sport");
- return [...history(root,at,{context:true,sport}),...supplemental(root,at,sport),
+ const rows=[...history(root,at,{context:true,sport}),...supplemental(root,at,sport)];
+ // A direct box value and a reconciled landing credit can describe the same appearance.
+ // Keep the first evidence time and retain conflicting values for downstream quarantine.
+ const pp=new Map();let next=0;
+ for(const x of rows){
+  if(x.sport==="NHL"&&x.market==="powerPlayPoints"){
+   const k=JSON.stringify([x.eventId,x.startAt,x.playerId,x.team,x.opponent,x.value]);
+   if(pp.has(k)){
+    const i=pp.get(k);
+    if(dt(x.availableAt)<dt(rows[i].availableAt))rows[i]=x;
+    continue;
+   }
+   pp.set(k,next);
+  }
+  rows[next++]=x;
+ }
+ rows.length=next;
+ return [...rows,
   ...(!sport||sport==="NFL"?nflSpecialist(root,at):[]),...(!sport||sport==="NBA"?nbaQuarter(root,at):[]),
   ...(!sport||sport==="NHL"?require("./independent-nhl-regulation-toi.cjs").load(root,at):[]),
   ...(!sport||sport==="NFL"?require("./independent-nfl-fantasy-history.cjs").load(root,at):[])].map(r=>({...r,season:r.season??season(r.sport,r.startAt,r.eventId)}));

@@ -31,11 +31,23 @@ test("credit both assists and scorer, distinguish explicit zero, reject missing 
 test("digest verified history respects receipt time, idempotency and exact box identity",async()=>{
  const {g,d}=fixture(),root=fs.mkdtempSync(path.join(os.tmpdir(),"pp-history-"));
  try{
+  g.rows[0].stats.powerPlayPoints=1;
   const b=Buffer.from(JSON.stringify(d)),digest=require("node:crypto").createHash("sha256").update(b).digest("hex");
   const result=await recover(root,[g],obs,async()=>({b,digest,at:obs}),save);
   a.equal(result.verified,1);a.equal(index(root,g.observedAt)(g),undefined);
   a.equal(index(root,obs)(g).values["4"],0);a.equal(index(root,obs)({...g,sourceDigest:"b".repeat(64)}),undefined);
   a.equal((await recover(root,[g],obs,()=>a.fail("duplicate fetch"),save)).attempted,0);
+  save(root,"research/pickfinder-public-identity-v1/nhl-final-stat-facts",
+   {kind:"nhl_official_recent_final_stats_v1",observedAt:g.observedAt,games:[g]});
+  const git=(...args)=>require("node:child_process").execFileSync("git",args,{cwd:root,stdio:"pipe"});
+  git("init","-q");git("add","-f","research");
+  git("-c","user.name=Fixture","-c","user.email=test@example.invalid","commit","-qm","fixture");
+  const {history}=require("../scripts/morning-paper-research.cjs"),{load}=require("../scripts/dfs-research-history.cjs");
+  const onlyPP=x=>x.market==="powerPlayPoints";
+  a.equal(history(root,g.observedAt,{sport:"NHL"}).filter(onlyPP).length,0);
+  a.equal(history(root,obs,{sport:"NHL"}).filter(onlyPP).length,12);
+  const dfs=load(root,obs,"NHL").filter(onlyPP);
+  a.equal(dfs.length,12);a.equal(Date.parse(dfs.find(x=>x.playerId==="1").availableAt),Date.parse(g.observedAt));
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 for(const market of ["Power Play Points","Assists"])test(market+" Lower is side-scored, routed once and graded only from a matching final",async()=>{

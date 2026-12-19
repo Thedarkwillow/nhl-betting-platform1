@@ -50,13 +50,13 @@ test("digest verified history respects receipt time, idempotency and exact box i
   a.equal(dfs.length,12);a.equal(Date.parse(dfs.find(x=>x.playerId==="1").availableAt),Date.parse(g.observedAt));
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
-for(const market of ["Power Play Points","Assists"])test(market+" Lower is side-scored, routed once and graded only from a matching final",async()=>{
+for(const [sport,market,canonical] of [["NHL","Power Play Points","powerPlayPoints"],["NHL","Assists","assists"],["NBA","Points","points"],["NFL","Rush Yards","rushing_yards"]])test(sport+" "+market+" Lower is side-scored, routed once and graded only from a matching final",async()=>{
  const raw={projectionId:"p",providerPlayerId:"skater",providerGameId:"game",player:"Test Player",team:"AAA",opponent:"BBB",
   market,line:.5,period:"Full",tier:"demon",offeredWagerTypes:"under_or_over",combo:false,status:"pre_game",eventStartsAt:start,lineUpdatedAt:obs};
- const tuple=COLUMNS.map(k=>raw[k]??null),offers=fromPartner("NHL",[tuple],obs,{allTiers:true}),o=offers[0];
- a.equal(o.market,market==="Assists"?"assists":"powerPlayPoints");a.equal(o.sideTiers.Lower,"goblin");
- const exact={...o,sport:"NHL",platform:"PrizePicks",eventId:"e",playerId:"1",team:"AAA",opponent:"BBB",startAt:start};
- const h=Array.from({length:10},(_,i)=>({officialFinal:true,playerId:"1",eventId:String(i),sport:"NHL",market:o.market,team:"AAA",opponent:"BBB",
+ const tuple=COLUMNS.map(k=>raw[k]??null),offers=fromPartner(sport,[tuple],obs,{allTiers:true}),o=offers[0];
+ a.equal(o.market,canonical);a.equal(o.sideTiers.Lower,"goblin");
+ const exact={...o,sport,platform:"PrizePicks",eventId:"e",playerId:"1",team:"AAA",opponent:"BBB",startAt:start};
+ const h=Array.from({length:10},(_,i)=>({officialFinal:true,playerId:"1",eventId:String(i),sport,market:o.market,team:"AAA",opponent:"BBB",
   startAt:new Date(Date.parse(obs)-(i+2)*86400000).toISOString(),availableAt:obs,value:+(i===0)}));
  const score=(x,at=obs)=>tierResearch([x],h,at).rows;
  a.equal(score({...exact,sideTiers:undefined}).length,0);
@@ -64,12 +64,12 @@ for(const market of ["Power Play Points","Assists"])test(market+" Lower is side-
  a.equal(score({...exact,sides:["Lower"]}).length,1);
  a.equal(score({...exact,sides:["Higher"]})[0].tier,"demon");
  const rows=score(exact);a.equal(rows.length,2);
- await attach(null,{sport:"NHL",observedAt:obs},rows,[],h,{prepareContext:()=>({})});
+ await attach(null,{sport,observedAt:obs},rows,[],h,{prepareContext:()=>({})});
  const ranked=rankTier(rows,"goblin");rankShadow(ranked);a.equal(ranked.length,1);a.equal(ranked[0].side,"Lower");
  a.equal(ranked[0].rawOutcomeMass,ranked[0].estimatedOutcomeMass.lower);
- const x={sport:"NHL",platform:"PrizePicks",d:{source,rows:[tuple]},r:{observedAt:obs,sha256:"c".repeat(64)}};
+ const x={sport,platform:"PrizePicks",d:{source,rows:[tuple]},r:{observedAt:obs,sha256:"c".repeat(64)}};
  const report={kind:"public_multisport_board_model_research_v1",ownerApprovedDerivedPartnerPublication:true,researchOnly:true,rawRowsPublished:0,
-  results:[{sport:"NHL",platform:x.platform,source,observedAt:obs,sourceDigest:x.r.sha256,status:"evaluated",identityDiagnostics:{localStatus:"verified",archiveStatus:"verified"}}],
+  results:[{sport,platform:x.platform,source,observedAt:obs,sourceDigest:x.r.sha256,status:"evaluated",identityDiagnostics:{localStatus:"verified",archiveStatus:"verified"}}],
   rows:namedPartnerRows(x,ranked,offers,obs)};
  const build=posted=>goblinWatchlist(report,[x],Date.parse(obs)+60000,fromPartner,{posted}).items;
  const [item]=build([]);a.equal(item.dest,"goblinWatchlist");a.match(item.content,/Lower 0\.5/);a.doesNotMatch(item.content,/Higher/);
@@ -79,4 +79,15 @@ for(const market of ["Power Play Points","Assists"])test(market+" Lower is side-
  a.equal(grade([]),"pending");a.equal(grade([final]),"hit");a.equal(grade([{...final,value:1}]),"miss");
  a.equal(grade([final,{...final,value:1}]),"pending");
  tuple[COLUMNS.indexOf("offeredWagerTypes")]="over";a.equal(build([]).length,0);
+});
+
+test("verified alternate Lower tier works across every supported traditional market",()=>{
+ const {splitVerifiedAlternateSides:split}=require("../src/archived-tier-threshold-research.cjs");
+ const {categories}=require("../src/morning-prop-market-history.cjs");
+ for(const [sport,markets] of Object.entries(categories))for(const market of markets){
+  const o={sport,market,platform:"PrizePicks",tier:"demon",sides:["Higher","Lower"],sideTiers:{Higher:"demon",Lower:"goblin"}};
+  a.equal(split(o,obs)[1].tier,"goblin");a.deepEqual(split(o,obs)[1].sides,["Lower"]);
+  a.equal(split({...o,sideTiers:undefined},obs),null);a.equal(split(o,"2026-12-13T08:00:00Z"),null);
+  a.equal(split({...o,platform:"Underdog"},obs),null);
+ }
 });

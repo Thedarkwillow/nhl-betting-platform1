@@ -16,7 +16,7 @@ function list(root,kind){
  const d=path.join(root,ROOT,kind);if(!fs.existsSync(d))return [];
  return fs.readdirSync(d).filter(n=>/^[a-f0-9]{64}\.json$/.test(n)).map(n=>n.slice(0,-5));
 }
-function* walkBoards(root,sport=null,digests=list(root,'boards')){
+function* walkBoards(root,sport=null,digests=list(root,'boards'),batch=null){
  for(const digest of digests)try{
   const m=read(root,'boards',digest);
   if(sport&&m.sport!==sport)continue;
@@ -24,14 +24,16 @@ function* walkBoards(root,sport=null,digests=list(root,'boards')){
   const rows={offers:[],researchObservations:[],unpricedTierObservations:[],sportsbookQuotes:[]};
   for(const p of m.partDigests){const x=read(root,'board-parts',p);if(x.schema!=='pickfinder-public-board-part-v1'||x.sourceDigest!==m.sourceDigest||x.sport!==m.sport||x.book!==m.book||!(x.field in fields)||!Array.isArray(x.rows))throw Error('part');rows[x.field].push(...x.rows);}
   for(const [f,k] of Object.entries(fields))if(rows[f].length!==m.health?.[k])throw Error('count');
-  const rel=ROOT+'/boards/'+digest+'.json',commits=git(root,['log','--format=%H','--',rel]).split('\n');if(commits.length!==1||!/^[a-f0-9]{40}$/.test(commits[0]))throw Error('immutable manifest');
-  const first=git(root,['show','-s','--format=%cI',commits[0]]);if(!valid(first)||dt(first)+999<dt(m.lastObservedAt))throw Error('archive clock');
+  const rel=ROOT+'/boards/'+digest+'.json';let first;
+  if(batch){const evidence=batch.get(rel);if(!evidence)throw Error('immutable manifest');first=evidence.first;}
+  else {const commits=git(root,['log','--format=%H','--',rel]).split('\n');if(commits.length!==1||!/^[a-f0-9]{40}$/.test(commits[0]))throw Error('immutable manifest');first=git(root,['show','-s','--format=%cI',commits[0]]);}if(!valid(first)||dt(first)+999<dt(m.lastObservedAt))throw Error('archive clock');
   yield {entry:{digest,m,first,...rows}};
  }catch{yield {invalidDigest:digest};}
 }
-function load(root,sport=null,{latestOnly=false,digests}={}){
+function load(root,sport=null,{latestOnly=false,digests,batchedClocks=false}={}){
  const manifests=[],invalid=[],latest=new Map();
- for(const {entry,invalidDigest} of walkBoards(root,sport,digests)){
+ const batch=batchedClocks?require('../src/committed-receipt-clock.cjs').clocks(root,ROOT+'/boards'):null;
+ for(const {entry,invalidDigest} of walkBoards(root,sport,digests,batch)){
   if(!entry){invalid.push(invalidDigest);continue;}
   if(entry.m.samplingPurpose==='displayed_game_clock')continue;
   if(!latestOnly)manifests.push(entry);

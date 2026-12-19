@@ -2,7 +2,7 @@
 // Outbound Discord delivery with the existing bot token to an additional, owner-authorized server (Elite Strikers,
 // PROP NEXUS channels). Production uses only the already verified ELITE_STRIKERS_DISCORD_ROUTES secret.
 // Owner authorized enablement; ELITE_STRIKERS_ENABLED=0 disables production immediately. Needs only View Channel, Send Messages, Embed Links (no Administrator, Manage Webhooks,
-// Manage Messages or Manage Channels). Never reads messages. Separate claim ledger per server and destination in the
+// Manage Messages or Manage Channels). Reads only a bounded destination history for unconfirmed delivery reconciliation. Separate claim ledger per server and destination in the
 // restricted archive (reserve before send, confirm after). Personal-server webhooks are untouched.
 // Content: research digests (counts only, no player-level or restricted Underdog data) to #new-props and
 // #line-changes; #recommendations receives only independently qualified suggestions (none until a model qualifies).
@@ -254,7 +254,7 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={})
   const offers=new Map();
   for(const o of convert(sport,archived[0].d.rows,snap.observedAt,{allTiers:true})){
    if(!o?.identity||!o.offerId)continue;
-   const allowed=require("../src/archived-tier-threshold-research.cjs").splitNhlSides({...o,sport,platform:"PrizePicks"},snap.observedAt);
+   const allowed=require("../src/archived-tier-threshold-research.cjs").splitVerifiedAlternateSides({...o,sport,platform:"PrizePicks"},snap.observedAt);
    const selection=allowed?allowed.find(x=>x.tier===tier):o;
    if(!selection||selection.tier!==tier)continue;
    const k=key(o.identity.player,o.market,o.line,dt(o.identity.startAt));
@@ -374,12 +374,39 @@ function watchlistWindowException(t,flag){
  return p.year+"-"+p.month+"-"+p.day==="2026-12-13"&&m>=570&&m<=599;
 }
 // Reserve in the archive before posting; confirm after a receipt whose channel matches. Ambiguous outcomes are not resent.
+// A previous reservation is never replayed. Confirm only a uniquely matching bot message in the exact
+// authorized destination, after the reservation and within the original HTTP retry horizon.
+async function recoverDelivery(a,token,channel,base,it,client,botId,now,record){
+ try{
+  const raw=await a.read(base+"-reserved.json",{missingOk:true});
+  const at=Date.parse(JSON.parse(raw?.toString()??"null")?.at);
+  if(!Number.isFinite(at)||at>now()-60000||!snow(botId))return false;
+  const after=((BigInt(Math.max(0,at-1420070400000-1)))<<22n).toString();
+  const response=await api(client,token,"GET","/channels/"+channel+"/messages?after="+after+"&limit=100");
+  if(response.status!==200)return false;
+  const data=await response.json();
+  if(!Array.isArray(data)||data.length>=100)return false;
+  const nonce=hash(base).slice(0,24);
+  const hits=data.filter(j=>snow(j?.id)&&j.channel_id===channel&&j.author?.id===botId&&j.content===it.content&&
+   Number.isFinite(Date.parse(j.timestamp))&&Date.parse(j.timestamp)>=at&&Date.parse(j.timestamp)<=Math.min(now(),at+120000)&&
+   (j.nonce==null||String(j.nonce)===nonce));
+  if(hits.length!==1)return false;
+  const j=hits[0],key=base+"-confirmed.json",bytes=Buffer.from(JSON.stringify({kind:"discord_delivery_receipt_v2",proof:hash(channel+"|"+j.id)})+"\n");
+  // If delivery was interrupted before confirmation, register the actually delivered picks with the original clock.
+  if(it.members?.length){if(!record)return false;await record(it.members,Date.parse(j.timestamp));}
+  await a.putIfAbsent(key,bytes);
+  const got=await a.read(key);return Buffer.isBuffer(got)&&got.equals(bytes);
+ }catch{return false;}
+}
 async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false,windowException=null,record=null}={}){
  if(windowException!==null&&items.some(it=>it.dest!=="goblinWatchlist"))throw Error("window_exception_scope");
  const blocked=t=>protectedWindow(t)&&!watchlistWindowException(t,windowException);
  const token=env.DISCORD_BOT_TOKEN,res={sent:0,alreadyClaimed:0,unconfirmedClaims:0,failed:0,expired:0,byDest:{},routingMode:cfg.split?"split":"legacy",byRoute:{}};
  const sentMembers=[];Object.defineProperty(res,"sentMembers",{value:sentMembers,enumerable:false});
- const capSent={};
+ const capSent={};let recoveryAttempts=0;
+ const recover=async (channel,base,it)=>{if(!production||recoveryAttempts>=10)return false;recoveryAttempts++;
+  if(!await recoverDelivery(a,token,channel,base,it,client,botId,now,record))return false;
+  res.recoveredClaims=(res.recoveredClaims??0)+1;return true;};
  if(production&&(!cfg.verifiedSchema||cfg.status!=="enabled"||!snow(botId)))throw Error("production_config_unverified");
  for(const it of items){
   if(blocked(now())){res.protectedWindow=true;break;}
@@ -412,13 +439,13 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
     else res.unconfirmedClaims++;
     continue;
    }
-   if(await a.read(ledger(channel)+"-reserved.json",{missingOk:true})){res.unconfirmedClaims++;continue;}
+   if(await a.read(ledger(channel)+"-reserved.json",{missingOk:true})){if(await recover(channel,ledger(channel),it))res.alreadyClaimed++;else res.unconfirmedClaims++;continue;}
   }
   const confirmedKey=base+"-confirmed.json",reservedKey=base+"-reserved.json";
   if(!await a.putIfAbsent(reservedKey,Buffer.from(JSON.stringify({at:new Date(now()).toISOString()})+"\n"))){
    const existing=await a.read(confirmedKey,{missingOk:true});
    if(existing){let receipt;try{receipt=JSON.parse(existing.toString("utf8"));}catch{}if(receipt?.kind==="discord_delivery_receipt_v2"&&digest(receipt.proof)){res.alreadyClaimed++;continue;}}
-   res.unconfirmedClaims++;continue;
+   if(await recover(channel,base,it))res.alreadyClaimed++;else res.unconfirmedClaims++;continue;
   }
   if(blocked(now())||(it.expiresAt!==undefined&&!(it.expiresAt>now()))){res.expired++;continue;}
   const r=await api(client,token,"POST","/channels/"+channel+"/messages",{content:it.content,nonce:hash(base).slice(0,24),enforce_nonce:true,allowed_mentions:{parse:[]}});
@@ -495,7 +522,7 @@ if(require.main===module)(async()=>{
   if(exception&&items.some(x=>x.dest!=="goblinWatchlist"))items.splice(0,items.length);
   // Record exactly which watchlist picks were confirmed, for the daily graded record, one manifest per confirmed batch.
   const {recordPosts}=require("./goblin-watchlist-record.cjs");
-  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true,windowException:exception,record:m=>recordPosts(a,day(now),m,now)});
+  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true,windowException:exception,record:(m,postedAt=now)=>recordPosts(a,day(postedAt),m,postedAt)});
   const watchlistManifest=out.manifestFailed?"failed":out.manifests?"recorded":null;
   if(out.manifestFailed)process.exitCode=1;
   console.log(JSON.stringify({watchlistManifest}));

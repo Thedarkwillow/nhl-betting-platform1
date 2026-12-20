@@ -40,3 +40,14 @@ test("individual frozen component comparisons use same official final, preserve 
  const results=evaluateComponents([graded,graded,{...graded,eventId:"late",parityContextShadow:{...shadow,knownThrough:"2026-12-06T20:00:00Z"}},{...graded,eventId:"retrospective",parityContextShadow:{...shadow,revision:ARCHIVED_REV}}]);
  a.ok(results.some(z=>z.feature==="teamMatchupShadow"&&z.decisions===1&&z.scores.challenger.brier<z.scores.incumbent.brier));a.ok(results.every(z=>z.approved===false));
 });
+test("rushing weather from independently verified script packet enters the archived tier score",async()=>{
+ const o={...base,tier:"goblin",offerId:"r"};
+ const rush={revision:"nfl_rush_efficiency_forward_shadow_v1",knownThrough:at,receipts:[digest],approved:false,researchOnly:true,probability:{higher:.55,lower:.45,tie:0},
+  weather:{packet:digest,knownThrough:at,issuedAt:"2026-12-05T16:00:00Z",probability:{higher:.75,lower:.25,tie:0}}};
+ const count=await attach({},board,[o],[],hist,{prepareContext:async()=>({history:hist,rushEfficiencyShadow:()=>rush})});
+ a.equal(count.features.rushEfficiencyShadow,1);a.equal(count.features.weatherShadow,1);a.equal(count.features.family_weather,1);
+ a.deepEqual(o.estimatedOutcomeMass,base.estimatedOutcomeMass);
+ const late={...base,tier:"standard",offerId:"late"};
+ const c=await attach({},board,[late],[],hist,{prepareContext:async()=>({history:hist,rushEfficiencyShadow:()=>({...rush,weather:{...rush.weather,issuedAt:"2026-12-05T18:00:00Z"}})})});
+ a.equal(c.features.weatherShadow,undefined);
+});

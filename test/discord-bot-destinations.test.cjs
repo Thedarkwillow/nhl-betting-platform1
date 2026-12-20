@@ -143,7 +143,7 @@ test("Goblin watchlist ranks latest verified offers without movement, freshness 
  a.deepEqual(stats.excluded,{adverse_availability:1,team_pair_unverified:1,original_offer_not_found:1,original_side_unverified:1,original_offer_ambiguous:1,started:1});
  const it=items[0];a.equal(it.dest,"goblinWatchlist");a.equal(it.platform,"PrizePicks");a.equal(it.deliveryType,"watchlistBatch");a.equal(it.expiresAt,Date.parse(wlStart));
  a.match(it.content,/Goblin Watchlist — PrizePicks NFL/);a.match(it.content,/uncalibrated/);a.match(it.content,/not probabilities or qualified picks/);a.ok(!/Opp /.test(it.content.split("Research only")[0]));a.match(it.content,/HOU vs WAS/);
- a.match(it.content,/Fixture One \(WAS\) — Higher 1\.5 receiving yards/);a.match(it.content,/Hit L5 80% · L10 90% · L20 95% · L20 avg 12 · H2H 2\/2 \(avg 15\) · workload 4\.2 targets \(L10\) · inj: none/);
+ a.match(it.content,/Fixture One \(WAS\) — Higher 1\.5 receiving yards/);a.match(it.content,/Hit L5 80% · L10 90% · L20 95% · L20 avg 12 · H2H 2\/2 \(avg 15\) · workload 4\.2 targets \(L10\) · inj: unknown/);
  a.match(it.content,/Score 52\.5\/100 \(uncalibrated\) · inputs: incumbent, history, matchup/);
  const withOpp={...report,rows:report.rows.map(r=>({...r,opponentProfile:{window:10,games:10,perGame:256.1,rank:6,teams:32}}))};
  a.match(D.goblinWatchlist(withOpp,inputs,now,convert).items[0].content,/Opp HOU allows 256\.1 receiving yards\/g \(L10, 6th most of 32\)/);
@@ -389,4 +389,18 @@ test("production reconciles an ambiguous delivery only from a unique matching bo
  a.equal(r.recoveredClaims,1);a.equal(r.alreadyClaimed,1);a.equal(r.unconfirmedClaims,0);
  a.equal((await D.deliver(arch,env,c,[item],client,opts)).alreadyClaimed,1);
  a.equal(posts,1);a.equal(reads,3);
+});
+
+test("production watchlists require NFL full context for both tiers and leave NBA unchanged",async()=>{
+ const {report,inputs,convert}=wlFixture();
+ const g=wlOffer("g","Gob One",1.5),s=wlOffer("s","Std One",5.5,{tier:"standard",sides:["Higher","Lower"]});
+ const doc={...report,rows:[wlRow(g),wlRow(s)]},inp=[{...inputs[0],d:{...inputs[0].d,rows:[g,s]}}];
+ const dest={goblinWatchlist:"verified",standardWatchlist:"verified"}, archive={read:async()=>null};
+ const result=await D.productionWatchlists(archive,doc,inp,now,convert,[],dest);
+ a.equal(result.goblin.items.length,0);a.equal(result.standard.items.length,0);
+ a.equal(result.goblin.stats.excluded.nfl_full_context_hold,1);
+ a.equal(result.standard.stats.excluded.nfl_context_packet_missing,1);
+ const nba={...doc,rows:doc.rows.map(r=>({...r,sport:"NBA"})),results:doc.results.map(r=>({...r,sport:"NBA"}))};
+ const n=await D.productionWatchlists(archive,nba,inp.map(i=>({...i,sport:"NBA"})),now,convert,[],dest);
+ a.equal(n.goblin.items.length,1);a.equal(n.standard.items.length,1);
 });

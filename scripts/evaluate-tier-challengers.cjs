@@ -43,7 +43,9 @@ const SNAP_PREFIX="morning/tier-challenger-inputs-v1";
 const log=x=>console.error(JSON.stringify(x));
 // Every job must run the same code revision and as-of cutoff as the job that pinned the inputs.
 async function loadPinned(a,manifestKey,digest,{generatedAt=null,codeRevision=null}={}){
- const t=Date.now(),{bytes}=await S.readSnapshot(a,manifestKey,digest);const input=S.decodeSnapshot(bytes);
+ let t=Date.now();const {bytes}=await S.readSnapshot(a,manifestKey,digest);
+ log({stage:"snapshot_digest_verified",seconds:Math.round((Date.now()-t)/1000),bytes:bytes.length});
+ t=Date.now();const input=await S.decodeSnapshot(bytes,{onStats:stats=>log({stage:"snapshot_decode",seconds:Math.round((Date.now()-t)/1000),...stats})});
  if(generatedAt!==null&&input.header.generatedAt!==generatedAt)throw Error("tier_snapshot_cutoff_mismatch");
  if(codeRevision!==null&&(input.header.codeRevision??null)!==codeRevision)throw Error("tier_snapshot_code_revision_mismatch");
  log({stage:"snapshot_read",seconds:Math.round((Date.now()-t)/1000),bytes:bytes.length,counts:Object.fromEntries(S.SECTIONS.map(k=>[k,input[k]?.length??null]))});

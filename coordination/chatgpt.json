@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-20T18:53:43Z",
+  "updatedAt": "2026-12-20T19:11:05.255Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -94,25 +94,26 @@
     },
     {
       "task": "RP-GOBLIN-PROBABILITY-129 / TEMP-TIER-DECODER",
-      "status": "blocked",
+      "status": "active",
       "paths": [
         "src/tier-input-snapshot.cjs",
         "scripts/evaluate-tier-challengers.cjs",
         "test/tier-challenger-parts.test.cjs",
-        "test/tier-input-snapshot.test.cjs"
+        "docs/development-reports/2026-12-20-tier-decoder-recovery.md"
       ],
       "prs": [
-        1273
+        1273,
+        1283
       ],
       "temporaryCoverage": {
         "owner": "claude-models",
         "authorizedFrom": "2026-12-18T14:51:00Z",
         "expiresAt": "2026-12-22T14:51:00Z",
-        "activation": "Owner-authorized temporary coverage; accept this coordination PR on main and recheck live owners, claims, exact paths, PR heads and active jobs before overlapping repairs. Pause overlapping work immediately at owner-lane resumption or expiry; record evidence and handback."
+        "activation": "Owner-authorized temporary coverage; accept this coordination PR on main and recheck live owners, claims, exact paths, PR heads and active jobs before overlapping repairs. Pause overlapping work immediately at owner-lane resumption or expiry; record evidence and handback. #1283 merged 8b4f4bb0; owner reaffirmed go ahead Dec 20 PT; no new competing PR or active/queued tier run, original lane files untouched; activated for these exact paths only."
       },
-      "lastVerified": "#1273 merged; automatic 50491059079 failed. Node24 >2 GiB Buffer.indexOf offset defect reproduced; bounded synthetic streaming readback at 2,147,483,770 bytes passed. Actual trigger and Node22 acceptance unconfirmed.",
-      "next": "Repair bounded lossless decoding; Node22/24 regressions; preserve counts/tags/digest/chunks/parity; verify ordinary automatic all-six-part publication, no replay.",
-      "dependsOn": "Original Models claim retained; no live repair PR on these paths at review."
+      "lastVerified": "Local Node24.24.0 24/24 targeted tests passed incl. all six parts byte-identical, frozen revisions, tagged values and >2 GiB expanded payload. Exact final integrated test layout running; production Node22 and next real pinned-input report pending.",
+      "next": "Review hosted PR checks, merge only outside protected windows, then verify ordinary automatic tier prepare, all six workers, real parity and published report. No new paid usage, no replay, no frozen model edit.",
+      "dependsOn": "Owner-authorized temporary coverage accepted in #1283; original Models claim retained for handback by expiry."
     },
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / TEMP-WATCHLIST-RECORDS",

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-20T19:11:05.255Z",
+  "updatedAt": "2026-12-20T19:35:02.125Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -103,7 +103,8 @@
       ],
       "prs": [
         1273,
-        1283
+        1283,
+        1285
       ],
       "temporaryCoverage": {
         "owner": "claude-models",
@@ -111,8 +112,8 @@
         "expiresAt": "2026-12-22T14:51:00Z",
         "activation": "Owner-authorized temporary coverage; accept this coordination PR on main and recheck live owners, claims, exact paths, PR heads and active jobs before overlapping repairs. Pause overlapping work immediately at owner-lane resumption or expiry; record evidence and handback. #1283 merged 8b4f4bb0; owner reaffirmed go ahead Dec 20 PT; no new competing PR or active/queued tier run, original lane files untouched; activated for these exact paths only."
       },
-      "lastVerified": "Local Node24.24.0 24/24 targeted tests passed incl. all six parts byte-identical, frozen revisions, tagged values and >2 GiB expanded payload. Exact final integrated test layout running; production Node22 and next real pinned-input report pending.",
-      "next": "Review hosted PR checks, merge only outside protected windows, then verify ordinary automatic tier prepare, all six workers, real parity and published report. No new paid usage, no replay, no frozen model edit.",
+      "lastVerified": "#1285 merged 0824ef3791fd05e4488e610f3e38e39165accf8d; hosted Node22 stress test and full regression passed. Ordinary six-worker production publication still pending.",
+      "next": "Read actual scheduled run, six worker and parity receipts plus renewed data/tier-challenger-research.json; no duplicate dispatch.",
       "dependsOn": "Owner-authorized temporary coverage accepted in #1283; original Models claim retained for handback by expiry."
     },
     {
@@ -295,6 +296,82 @@
       "lastVerified": "Dec 20 10:53 PT: Four owner-specified chronological checkpoint versions 1/0/0/2 SHA-256 matched. 43 distinct changed paths; all original main blob prefixes and patch chains matched at bef97f84, 12 existing blobs still identical at af39cb4e. Applied in order to isolated local source copies only, node --check passed all 41 code files as applicable, 107/107 targeted Node 24 tests passed. No remote implementation edits or source/provider requests. New exact mocked quota regression: at 101 remaining first quarter-hour call returns 100; next quarter-hour collector issues request, returns 99, no durable quota hold. New lineup role evidence workflow directly adds cron ('5,20,35,50 * * * *') and main push collection; must reconcile with existing eligible slots/no new schedule before any deployment. Approval gate remains held by incomplete positive participation/injury/source receipts and absent validated segment weight; no live proof or promotion.",
       "next": "Request explicit scoped handoff/overlap reconciliation on this PR before substantive remote edits. Resolve #1276/#1028/#579/#576 morning-paper-research overlap, #646 intake workflow and #993 Discord sender/tests; Models owns snapshot, V5, report and sportsbook, Infra owns Discord/intake. Preserve 07:45 active 50645784479 and pending 10:45 50665095391. Enforce durable verified quota readback/reset and reserve across eligible slots; reuse existing authorized trigger and do not add cron/tasks or push collection; rerun quota across invocations and full suite on Node 22; exact archived-source joins and actual nonzero same-offer scored movement per sport/position/market/tier/side, calibrated exact model approval proof for both platforms, real independently graded segment comparisons and automatic receipts, no production writes before ownership. V5 lineup separate revision and no frozen edits. Hand back by Dec22 06:51 PT.",
       "dependsOn": "Temporary coverage owner directive through Dec22 06:51 PT; existing lane claims and six overlapping PR paths are not released by silence. No automatic merge, no provider pull, no new schedule/credit, no raw data or direct Discord. Main coordination PR must be accepted or scoped overlap resolved."
+    },
+    {
+      "task": "RP-CURRENT-01-TRAD-CONTEXT-READINESS-03 / HISTORY-VALIDATION-SCORING-RUNTIME — TEMP-HISTORY-HEAP",
+      "status": "blocked",
+      "paths": [
+        "scripts/dfs-history-model-validation.cjs",
+        "test/dfs-history-model-validation.test.cjs",
+        "docs/development-reports/2026-12-20-history-heap-repair.md"
+      ],
+      "prs": [],
+      "temporaryCoverage": {
+        "owner": "claude-models",
+        "authorizedFrom": "2026-12-18T14:51:00Z",
+        "expiresAt": "2026-12-22T14:51:00Z",
+        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job."
+      },
+      "lastVerified": "Confirmed historical 4 GiB process OOM; #1287 exact candidate patch and 17/17 tests include sport partition parity.",
+      "next": "After this PR merges and fresh overlap check, isolate sequential per-sport child heaps for history only. Keep output contract and evidence unchanged; check hosted and ordinary scheduled output. Readiness script is NOT included.",
+      "dependsOn": "Open #646 overlaps independent-current-context-readiness.cjs; retain that hold. No workflow change or duplicate run."
+    },
+    {
+      "task": "RP-CURRENT-01-TRAD-CONTEXT-READINESS-03 — TEMP-READINESS-HEAP",
+      "status": "blocked",
+      "paths": [
+        "scripts/independent-current-context-readiness.cjs",
+        "test/independent-current-context-readiness.test.cjs"
+      ],
+      "prs": [],
+      "temporaryCoverage": {
+        "owner": "claude-models",
+        "authorizedFrom": "2026-12-18T14:51:00Z",
+        "expiresAt": "2026-12-22T14:51:00Z",
+        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job."
+      },
+      "lastVerified": "Readiness OOM observed; candidate patch in issue #1287.",
+      "next": "Reconcile #646 path ownership before any remote code. Verify actual readiness counts after successful production.",
+      "dependsOn": "Open #646 unresolved; no substantive edit."
+    },
+    {
+      "task": "NEON-NATIVE-OFFERS / NEON-PREDICTIONS-GRADES — TEMP-NEON-BATCH",
+      "status": "blocked",
+      "paths": [
+        "scripts/neon-props-batch.cjs",
+        "test/neon-props-batch.test.cjs",
+        ".github/workflows/neon-props-staging-intake.yml",
+        "docs/development-reports/2026-12-20-neon-intake-repair.md"
+      ],
+      "prs": [],
+      "temporaryCoverage": {
+        "owner": "claude-infrastructure",
+        "authorizedFrom": "2026-12-18T14:51:00Z",
+        "expiresAt": "2026-12-22T14:51:00Z",
+        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job."
+      },
+      "lastVerified": "Issue #1286 documents candidate atomic streaming and 5/5 safety/parity tests; actual failure stage unconfirmed.",
+      "next": "After current run completes, inspect exact failure and stage; apply bounded diagnostics/repair only if root cause consistent. No production Neon writes or replays; existing staging controls unchanged.",
+      "dependsOn": "50669816489 active; do not compete. Confirm existing staging writer scope, no unauthorized dispatch."
+    },
+    {
+      "task": "RP-LIVE-LINEUPS-01 / RP-LIVE-INJURIES-01 — TEMP-PROPLINE-DURABLE-RESERVE",
+      "status": "blocked",
+      "paths": [
+        "src/propline-quota-reserve.cjs",
+        "test/propline-quota-reserve.test.cjs",
+        "docs/development-reports/2026-12-20-propline-durable-reserve.md"
+      ],
+      "prs": [],
+      "temporaryCoverage": {
+        "owner": "claude-models",
+        "authorizedFrom": "2026-12-18T14:51:00Z",
+        "expiresAt": "2026-12-22T14:51:00Z",
+        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job."
+      },
+      "lastVerified": "Prior patch candidate independently reproduced reserve breach across invocations; provider counts all authenticated requests. No verified live seed or zero-cost quota metadata bootstrap.",
+      "next": "Develop and test isolated fail-closed reserve guard using immutable verified account-scope UTC-day seed and conservative cross-invocation allocation; no collector enablement, new request, cron or publication. Integrate only after larger source handoff resolves and actual account quota and source rights verified.",
+      "dependsOn": "The 43-path multisport bridge remains blocked on shared pipeline PRs and acquisition evidence; this is isolated guard only."
     }
   ],
   "handoffs": [

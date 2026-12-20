@@ -1,11 +1,12 @@
 "use strict";
-// Use only PropLine's documented FREE lineup endpoint. Never use prop/odds
-// endpoints. Existing lineup source workflow; bounded by immutable claim.
+// Documented FREE lineups, injuries and current conventional sportsbook odds.
+// Shared immutable quota ledger. Never access paid or redacted history/projection routes.
 const {createHash}=require("node:crypto"),S=require("../src/propline-lineup-source.cjs");
+const C=require("../src/propline-consensus.cjs");
 const dt=Date.parse,H=3600000,now=()=>new Date().toISOString(),sha=b=>createHash("sha256").update(b).digest("hex"),bytes=x=>Buffer.from(JSON.stringify(x)+"\n"),valid=x=>/^[a-f0-9]{64}$/.test(x??"");
 const Q=15*60000,prefix="morning/propline-lineups-v1/",slot=(s,t)=>prefix+s+"/"+new Date(Math.floor(dt(t)/Q)*Q).toISOString().slice(0,16).replace("T","/").replace(":","/");
-const endpoint=(s,kind="lineups")=>"https://api.prop-line.com/v1/sports/"+S.sportKeys[s]+"/"+kind;
-const captureSlot=(s,t,kind="lineups")=>kind==="lineups"?slot(s,t):slot(s,t).replace("propline-lineups-v1","propline-injuries-v1");
+const endpoint=(s,kind="lineups")=>kind==="odds"?C.endpoint(s):"https://api.prop-line.com/v1/sports/"+S.sportKeys[s]+"/"+kind;
+const captureSlot=(s,t,kind="lineups")=>kind==="lineups"?slot(s,t):slot(s,t).replace("propline-lineups-v1",kind==="odds"?"propline-sportsbook-odds-v1":"propline-injuries-v1");
 const day=t=>new Date(dt(t)).toISOString().slice(0,10);
 const protectedWindow=t=>{
  const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(dt(t))).map(x=>[x.type,x.value])),m=60*Number(p.hour)+Number(p.minute);
@@ -19,8 +20,9 @@ function quota(h,at){
  const num=k=>/^\d+$/.test(h.get(k)??"")?Number(h.get(k)):null,limit=num("x-daily-limit"),used=num("x-daily-used"),left=num("x-daily-remaining"),reset=num("x-daily-reset");
  return limit===1000&&Number.isSafeInteger(used)&&Number.isSafeInteger(left)&&used+left===limit&&used>=1&&left>=0&&reset*1000>dt(at)&&reset*1000<=dt(at)+24*H?{limit,used,left,reset}:null;
 }
-async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KEY||process.env.PROPLINEAPI,identity=async at=>(await require("./current-independent-identity.cjs").read(a,at)).events,nfl=nflDocs,store=null,autoBootstrap=process.env.PROPLINE_AUTO_BOOTSTRAP==="1",includeInjuries=process.env.PROPLINE_INJURIES==="1"}={}){
+async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KEY||process.env.PROPLINEAPI,identity=async at=>(await require("./current-independent-identity.cjs").read(a,at)).events,nfl=nflDocs,store=null,autoBootstrap=process.env.PROPLINE_AUTO_BOOTSTRAP==="1",includeInjuries=process.env.PROPLINE_INJURIES==="1",includeOdds=process.env.PROPLINE_CONSENSUS==="1"}={}){
  const started=clock(),summary={status:"completed",requests:0,paidRequests:0,rawRowsPublished:0,sports:{},injuries:{}};
+ if(includeOdds)summary.odds={};
  if(protectedWindow(started))return {...summary,status:"protected_window_skip"};
  if(!key)return {...summary,status:"credential_missing"};
  store??=require("./morning-board-identity-join.cjs").immutable;
@@ -85,9 +87,9 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
  if(index===900||priorQuota.left<=100)return {...summary,status:"daily_reserve"};
  if(observation&&index===0&&dt(started)-dt(observation.observedAt)>15*60000)return {...summary,status:"quota_seed_stale"};
  const games=await identity(started),docs=games.some(e=>e.sport==="NFL")?await nfl(started):[];
- for(const kind of includeInjuries?["lineups","injuries"]:["lineups"])for(const sport of Object.keys(S.sportKeys)){
+ for(const kind of ["lineups",...(includeInjuries?["injuries"]:[]),...(includeOdds?["odds"]:[])])for(const sport of Object.keys(S.sportKeys)){
   if(summary.status!=="completed"&&summary.status!=="source_schema_unverified")break;
-  const results=kind==="lineups"?summary.sports:summary.injuries;
+  const results=kind==="lineups"?summary.sports:kind==="injuries"?summary.injuries:summary.odds;
   const before=clock(),k=captureSlot(sport,before,kind);if(protectedWindow(before)||day(before)!==day(started))break;
   if(!games.some(e=>e.sport===sport&&dt(e.startAt)>dt(before)+900000&&dt(e.startAt)<=dt(before)+6*H)){results[sport]={status:"no_upcoming_identity"};continue;}
   if(priorQuota.left<=100||index>=900){summary.status="daily_reserve";break;}
@@ -106,15 +108,15 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
   const nextQuota=quota(r.headers,observedAt);
   if(!nextQuota||nextQuota.reset!==priorQuota.reset||nextQuota.used<=priorQuota.used||nextQuota.left>=priorQuota.left){summary.status="free_quota_unverified";await a.putIfAbsent(daily,bytes({status:summary.status,observedAt}));break;}
   await store(a,qk+"/response.json",bytes({kind:"provider_quota_readback_v1",claimDigest:sha(claim),observedAt,quota:nextQuota}));priorQuota=nextQuota;index++;
-  let result,raw;try{raw=Buffer.from(await r.arrayBuffer());if(!raw.length||raw.length>5e6)throw Error("size");result=(kind==="lineups"?S.normalize:S.normalizeInjuries)(JSON.parse(raw),sport,games,docs,observedAt);}catch{results[sport]={status:"schema_unverified"};summary.status="source_schema_unverified";continue;}
+  let result,raw;try{raw=Buffer.from(await r.arrayBuffer());if(!raw.length||raw.length>5e6)throw Error("size");result=(kind==="lineups"?S.normalize:kind==="injuries"?S.normalizeInjuries:C.normalize)(JSON.parse(raw),sport,games,docs,observedAt);}catch{results[sport]={status:"schema_unverified"};summary.status="source_schema_unverified";continue;}
   if(protectedWindow(clock()))break;
   const rows=result.rows.filter(x=>dt(clock())<dt(x.startAt)-900000);
   const sourceDigest=sha(raw);await store(a,k+"/raw-"+sourceDigest+".json",raw);
   if(protectedWindow(clock()))break;
-  const doc={kind:kind==="lineups"?"restricted_propline_lineups_v1":"restricted_propline_injuries_v1",sport,observedAt,sourceUrl:endpoint(sport,kind),sourceDigest,rows,quota:priorQuota,positiveParticipationVerified:false,sourceRights:"internal_modeling_only"};
+  const doc={kind:kind==="lineups"?"restricted_propline_lineups_v1":kind==="injuries"?"restricted_propline_injuries_v1":"restricted_propline_sportsbook_odds_v1",sport,observedAt,sourceUrl:endpoint(sport,kind),sourceDigest,rows,quota:priorQuota,positiveParticipationVerified:false,sourceRights:"internal_modeling_only"};
   const b=bytes(doc),digest=sha(b);await store(a,k+"/"+digest+".json",b);
   const retainedAt=clock();if(protectedWindow(retainedAt)||!(dt(observedAt)<=dt(retainedAt)))break;
-  await store(a,k+"/receipt.json",bytes({kind:kind==="lineups"?"restricted_propline_lineup_receipt_v1":"restricted_propline_injury_receipt_v1",digest,retainedAt}));
+  await store(a,k+"/receipt.json",bytes({kind:kind==="lineups"?"restricted_propline_lineup_receipt_v1":kind==="injuries"?"restricted_propline_injury_receipt_v1":"restricted_propline_sportsbook_odds_receipt_v1",digest,retainedAt}));
   results[sport]={status:"readback_verified",sourceGames:result.sourceGames,sourcePlayers:result.sourcePlayers??null,matchedGames:result.matched,rows:rows.length,actionable:rows.filter(x=>x.kind&&x.kind!=="available"&&dt(retainedAt)<dt(x.startAt)-900000).length,expected:rows.filter(x=>x.providerStatus==="expected").length,explicitPregameRoster:rows.filter(x=>x.positivePregameRosterVerified===true).length,quotaRemaining:priorQuota.left};
  }
  return summary;

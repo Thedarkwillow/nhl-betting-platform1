@@ -102,4 +102,4 @@ function normalizeInjuries(doc,sport,events,nfl,at){
  }
  return {rows,matched:new Set(rows.map(x=>x.eventId)).size,sourceGames:0,sourcePlayers:doc.players.length};
 }
-module.exports={normalize,normalizeInjuries,sportKeys,team};
+module.exports={normalize,normalizeInjuries,sportKeys,team,exactPlayer};

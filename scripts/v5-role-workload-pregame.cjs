@@ -150,7 +150,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  if(!kept.length)return {status:"no_supported_prospective_rows",date,summary,paidRequests:0};
  let archived=0;const revisions=new Map();
  // Code and source parent version identify genuine comparator revisions.
- const own=sha(Buffer.concat([__filename,require.resolve("../src/lineup-conditioned-research.cjs"),require.resolve("../src/nfl-depth-chart-context.cjs"),require.resolve("./lineup-conditioned-receipts.cjs"),require.resolve("./lineup-position-history.cjs"),require.resolve("./role-propline-archive-reader.cjs"),require.resolve("../src/lineup-position-evidence.cjs"),require.resolve("../src/nfl-position-snap-evidence.cjs"),require.resolve("../src/nhl-power-play-evidence.cjs"),require.resolve("./collect-nhl-power-play-workload.cjs")].map(f=>fs.readFileSync(f))));
+ const own=sha(Buffer.concat([__filename,require.resolve("../src/lineup-conditioned-research.cjs"),require.resolve("../src/nfl-depth-chart-context.cjs"),require.resolve("./lineup-conditioned-receipts.cjs"),require.resolve("./lineup-position-history.cjs"),require.resolve("./role-propline-archive-reader.cjs"),require.resolve("../src/lineup-position-evidence.cjs"),require.resolve("../src/nfl-position-snap-evidence.cjs"),require.resolve("../src/nhl-power-play-evidence.cjs"),require.resolve("./collect-nhl-power-play-workload.cjs"),require.resolve("./nhl-pp-final-schedule.cjs")].map(f=>fs.readFileSync(f))));
  for(const r of kept){const a=revisions.get(r.parentRevision)??[];a.push(r);revisions.set(r.parentRevision,a);}
  for(const [parentRevision,rows] of revisions){
   if(S.protectedWindow(clock()))break;

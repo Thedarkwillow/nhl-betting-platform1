@@ -5,7 +5,7 @@ const hash=x=>createHash("sha256").update(x).digest("hex");
 const now=Date.parse("2026-12-12T00:00:00Z"),at="2026-12-11T16:00:00Z",start="2026-12-11T19:00:00Z";
 function fixture({sport="COD",row={},doc={},grade={},readback="2026-12-11T16:01:00Z",missing=false,duplicate=false,badDigest=false}={}){
  const base="morning/esports-"+sport.toLowerCase()+"-forecast-v1",store=new Map(),set=(k,x)=>store.set(k,Buffer.from(JSON.stringify(x)+"\n"));
- const offer={offerKey:"offer",tier:"standard",market:"kills",stat:"kills",line:10.5,maps:[1,2],startAt:start,bp:{matchId:"match-1",playerId:"player-1"},forecast:{model:{pHigher:.6,pLower:.3},historicalFrequency:{pHigher:.5,pLower:.5}},...row};
+ const offer={offerKey:"offer",tier:"standard",market:"kills",stat:"kills",line:10.5,maps:[1,2],startAt:start,forecast:{model:{pHigher:.6,pLower:.3},historicalFrequency:{pHigher:.5,pLower:.5}},...row,bp:{matchId:"match-1",playerId:"player-1",...(row.bp??{})}};
  const d={kind:"restricted_esports_pregame_forecast_v1",sport,platform:"PrizePicks",source:"partner-api.prizepicks.com",modelRevision:"a".repeat(16),forecastAt:at,rows:[offer],...doc};
  const raw=Buffer.from(JSON.stringify(d)+"\n"),key=base+"/2026-12-11/"+sport+"-"+(badDigest?"0".repeat(24):hash(raw).slice(0,24))+".json";
  store.set(key,raw);set(base+"/index/1.json",{key,at:readback});if(duplicate)set(base+"/index/2.json",{key,at:readback});

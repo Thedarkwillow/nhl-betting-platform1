@@ -1,0 +1,71 @@
+"use strict";
+const roles=require("../src/lineup-position-evidence.cjs"),dt=Date.parse,H=3600000,digest=x=>/^[a-f0-9]{64}$/.test(x??"");
+const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
+const cached=new WeakMap();
+async function nhlHistorical(a,at,{days=21,validate=null,sha=null}={}){
+ // Existing R2 archive only. No external calls. A bounded lookback; never
+ // backfill a past pregame role from a postgame boxscore.
+ validate??=require("./collect-independent-nhl-preview.cjs").validate;
+ sha??=require("./morning-board-identity-join.cjs").sha;
+ const memo=cached.get(a)??new Map();cached.set(a,memo);
+ const packets=[];
+ for(let i=0;i<=days;i++){
+  const date=day(dt(at)-i*24*H);
+  const results=await Promise.all(["early","midday","afternoon","manual","repair"].map(async slot=>{
+   const k="morning/nhl-official-preview-v1/"+date+"/"+slot;
+   let raw=memo.get(k);if(raw===undefined){const b=await a.read(k+"/receipt.json",{missingOk:true});raw=b?JSON.parse(b):null;memo.set(k,raw);}
+   if(!raw||raw.kind!=="restricted_nhl_preview_receipt_v1"||!digest(raw.sha256)||!(dt(raw.readbackAt)<=dt(at)))return null;
+   let d=memo.get(k+"/"+raw.sha256);
+   if(!d){const b=await a.read(k+"/"+raw.sha256+".json");if(sha(b)!==raw.sha256)throw Error("preview_historical_digest");d=validate(JSON.parse(b));memo.set(k+"/"+raw.sha256,d);}
+   if(!(dt(d.capturedAt)<=dt(raw.readbackAt))||d.sources.some(s=>dt(raw.readbackAt)>=dt(s.startAt)-900000))throw Error("preview_historical_clock");
+   return {...d,receiptDigest:raw.sha256,readbackAt:raw.readbackAt};
+  }));
+  packets.push(...results.filter(Boolean));
+ }
+ return roles.nhlHistory(packets,at);
+}
+function presenceRows(sport,rp){
+ if(sport!=="NHL"||!rp?.packetSha256)return [];
+ return rp.rows.map(r=>({sport,market:"__lineup_presence",eventId:r.eventId,playerId:r.playerId,team:r.team,opponent:r.opponent,startAt:r.startAt,availableAt:rp.readbackAt,officialFinal:true,value:0,positionV2:r.position==="D"?"D":"F",workload:{unit:"ice_minutes",value:r.minutes}}));
+}
+
+async function goalieInputs(a,at,events){
+ const k="morning/goalie-saves-paper-v1/"+at.slice(0,10),raw=await a.read(k+"/receipt.json",{missingOk:true});
+ if(!raw)return {};
+ const r=JSON.parse(raw);if(r.kind!=="restricted_nhl_goalie_paper_receipt_v1"||!digest(r.sha256)||!(dt(r.readbackAt)<=dt(at)))return {};
+ const b=await a.read(k+"/"+r.sha256+".json");
+ if(require("./morning-board-identity-join.cjs").sha(b)!==r.sha256)throw Error("goalie_receipt_digest");
+ const d=JSON.parse(b);if(d.kind!=="restricted_nhl_goalie_paper_evidence_v1"||!Array.isArray(d.finals)||!Array.isArray(d.starts))return {};
+ const {KIND,confirm}=require("../src/official-lineup-confirmation.cjs"),proof=d.starts.filter(x=>x.official===true&&digest(x.sourceSha256)).map(x=>({...x,kind:KIND,sport:"NHL",role:"starting_goalie",retainedAt:r.readbackAt,immutableReadbackVerified:true,explicitOfficialEventClaimVerified:true}));
+ const goalieClaims=[],goalieHistory=[];
+ for(const e of events??[])if(e.sport==="NHL"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000&&e.teams?.length===2){
+  for(const p of e.roster??[])if(p.position==="G"){
+   const tm=p.team,op=e.teams.find(t=>t.code!==tm)?.code;
+   if(!op||!e.teams.some(t=>t.code===tm))continue;
+   const target={sport:"NHL",eventId:String(e.eventId),playerId:String(p.playerId),team:tm,opponent:op,startAt:e.startAt};
+   const q=confirm(target,proof,at);
+   if(q.confirmed)goalieClaims.push({...target,kind:"confirmed_goalie",reportedAt:q.observedAt,retainedAt:r.readbackAt,digest:r.sha256});
+  }
+ }
+ const m=new Map();
+ for(const x of d.finals){
+  if(x.official!==true||!digest(x.sourceSha256)||x.started!==true||!/^\d{4}02\d{4}$/.test(x.eventId)||!/^\d+$/.test(x.playerId)||x.team===x.opponent||
+    !(dt(x.startAt)<dt(x.availableAt)&&dt(x.availableAt)<=dt(r.readbackAt))||!Number.isSafeInteger(x.shotsAgainst)||x.shotsAgainst<=0||!Number.isSafeInteger(x.saves)||x.saves<0||x.saves>x.shotsAgainst)continue;
+  const k=JSON.stringify([x.eventId,x.team]),v={...x,retainedAt:r.readbackAt,digest:r.sha256};
+  m.set(k,m.has(k)?null:v);
+ }
+ goalieHistory.push(...[...m.values()].filter(Boolean));return {goalieClaims,goalieHistory};
+}
+
+function marketRows(sport,rp){
+ if(sport!=="NHL"||!rp?.packetSha256||rp.kind!=="independent_court_ice_position_packet_v2")return [];
+ return rp.rows.filter(r=>r.position==="D").flatMap(r=>Object.entries(r.stats??{}).filter(([,v])=>Number.isSafeInteger(v)&&v>=0).map(([market,value])=>({sport,market,eventId:r.eventId,playerId:r.playerId,team:r.team,opponent:r.opponent,startAt:r.startAt,availableAt:rp.readbackAt,officialFinal:true,value,positionV2:r.position==="D"?"D":"F",workload:{unit:"ice_minutes",value:r.minutes}})));
+}
+async function prepare(a,sport,at,rp,events=[],{includeNhlHistory=true}={}){
+ const providerClaims=await require("./role-propline-archive-reader.cjs").read(a,sport,at).catch(()=>[]);
+ if(sport==="NBA")return {providerClaims,publishedFive:[],nbaHistoryRoles:roles.nbaHistory(rp,at)};
+ if(sport==="NHL")return {providerClaims,nhlHistoryRoles:includeNhlHistory?await nhlHistorical(a,at).catch(()=>[]):[],lineupPresenceRows:presenceRows(sport,rp),lineupMarketRows:marketRows(sport,rp),...await goalieInputs(a,at,events).catch(()=>({}))};
+ if(sport==="NFL")return {providerClaims,nflSnapPacket:null};
+ return {};
+}
+module.exports={prepare,nhlHistorical,presenceRows,marketRows};

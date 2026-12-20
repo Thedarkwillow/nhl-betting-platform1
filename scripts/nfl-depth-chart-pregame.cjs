@@ -99,7 +99,14 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,".."),readSo
  const d=D.hash(doc),k=PREFIX+"/"+date+"/predictions/"+d+".json";
  await immutable(a,k,doc);const readbackAt=new Date(clock()).toISOString();
  const timely=rows.filter(r=>dt(r.startAt)>dt(readbackAt)+MIN_LEAD);
- await immutable(a,PREFIX+"/"+date+"/receipts/"+d+".json",bytes({kind:"restricted_nfl_depth_chart_research_receipt_v1",key:k,digest:d,readbackAt,rows:rows.length,timelyRows:timely.length}));
+ const receiptKey=PREFIX+"/"+date+"/receipts/"+d+".json",receipt=bytes({kind:"restricted_nfl_depth_chart_research_receipt_v1",key:k,digest:d,readbackAt,rows:rows.length,timelyRows:timely.length});
+ await immutable(a,receiptKey,receipt);
+ let indexed=false;
+ for(let i=0;i<200;i++){
+  const indexKey=PREFIX+"/"+date+"/index/"+i+".json",pointer=bytes({receiptKey,receiptDigest:D.hash(receipt),digest:d});
+  if(await a.putIfAbsent(indexKey,pointer)){const check=await a.read(indexKey);if(!check||D.hash(check)!==D.hash(pointer))throw Error("depth_index_readback");indexed=true;break;}
+ }
+ if(!indexed)throw Error("depth_index_capacity");
  return {status:!charts.size?"sources_unavailable_held":failed.length?"partial_depth_chart_readback_held":"depth_chart_research_readback_verified",date,readbackAt,archiveDigest:d,...counts,archived:rows.length,timelyRows:timely.length,paidRequests:0};
 }
 if(require.main===module){

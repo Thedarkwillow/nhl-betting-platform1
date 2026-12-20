@@ -82,3 +82,25 @@ test("same-day NHL recovery fetches only official (OFF) finals and leaves the da
  const before=await run(repo(),{client,now:()=>"2026-12-13T18:00:00.000Z"});
  a.ok(!before.days.some(d=>d.date==="2026-12-13"),"morning passes never request today's games");
 });
+
+test("sport-partitioned history validation preserves full-group comparisons and conflict counts",()=>{
+ const {validate,validateSport}=require("../scripts/dfs-history-model-validation.cjs"),{withSums}=require("../scripts/odds-dfs-model-input.cjs");
+ const at="2026-12-20T20:00:00Z";
+ const rows=["NFL","NBA","NHL"].flatMap(sport=>Array.from({length:16},(_,i)=>({
+  sport,market:sport==="NFL"?"rushing_yards":sport==="NBA"?"points":"sog",playerId:"p",
+  eventId:sport==="NFL"?"2026_"+String(i+1).padStart(2,"0")+"_ABC_DEF":String(i),
+  season:2026,officialFinal:true,startAt:new Date(Date.parse("2026-08-01T00:00:00Z")+i*7*86400000).toISOString(),
+  availableAt:new Date(Date.parse("2026-08-02T00:00:00Z")+i*7*86400000).toISOString(),value:10+i%3,opponent:"B"
+ })));
+ rows.push({...rows[17],value:99});
+ const all=clean(withSums(rows),at),expected={};
+ for(const r of all.rows){const m=expected[r.sport]??={};(m[r.market]??=[]).push(r);}
+ for(const markets of Object.values(expected))for(const [market,rs] of Object.entries(markets)){
+  markets[market]={...compareMarket(rs,2026,false),archiveClockMetrics:compareMarket(rs,2026,true).metrics};
+ }
+ const loaded=[];
+ const result=validate("/unused",at,{evaluateSport:(root,clock,sport)=>validateSport(root,clock,sport,(_r,_a,s)=>{loaded.push(s);return rows.filter(x=>x.sport===s);})});
+ a.deepEqual(result.sports,expected);a.equal(result.conflictingFactsExcluded,all.conflicts);
+ a.deepEqual(loaded,["NFL","NBA","NHL"]);
+ a.throws(()=>validateSport("/unused",at,"NBA",()=>rows),/scope_mismatch/);
+});

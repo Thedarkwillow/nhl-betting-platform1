@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-20T19:35:02.125Z",
+  "updatedAt": "2026-12-20T19:44:06.773Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -299,7 +299,7 @@
     },
     {
       "task": "RP-CURRENT-01-TRAD-CONTEXT-READINESS-03 / HISTORY-VALIDATION-SCORING-RUNTIME — TEMP-HISTORY-HEAP",
-      "status": "blocked",
+      "status": "active",
       "paths": [
         "scripts/dfs-history-model-validation.cjs",
         "test/dfs-history-model-validation.test.cjs",
@@ -310,10 +310,10 @@
         "owner": "claude-models",
         "authorizedFrom": "2026-12-18T14:51:00Z",
         "expiresAt": "2026-12-22T14:51:00Z",
-        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job."
+        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job. #1288 merged a968bd7b; exact paths checked against all open PRs, no unresolved overlap for history-only and Neon batch; original lane updates remain Dec17; no active history validation or Neon intake run at check."
       },
-      "lastVerified": "Confirmed historical 4 GiB process OOM; #1287 exact candidate patch and 17/17 tests include sport partition parity.",
-      "next": "After this PR merges and fresh overlap check, isolate sequential per-sport child heaps for history only. Keep output contract and evidence unchanged; check hosted and ordinary scheduled output. Readiness script is NOT included.",
+      "lastVerified": "13/13 targeted history tests passed. Independent real public sample parity: same full output on 420 NBA + 256 NHL history rows, 20/8 markets, NFL sample not present; new child process stages worked. #1287; no production proof.",
+      "next": "Open scoped PR, hosted checks, verify actual ordinary scheduled history validation; readiness #646 remains excluded.",
       "dependsOn": "Open #646 overlaps independent-current-context-readiness.cjs; retain that hold. No workflow change or duplicate run."
     },
     {
@@ -336,7 +336,7 @@
     },
     {
       "task": "NEON-NATIVE-OFFERS / NEON-PREDICTIONS-GRADES — TEMP-NEON-BATCH",
-      "status": "blocked",
+      "status": "active",
       "paths": [
         "scripts/neon-props-batch.cjs",
         "test/neon-props-batch.test.cjs",
@@ -348,10 +348,10 @@
         "owner": "claude-infrastructure",
         "authorizedFrom": "2026-12-18T14:51:00Z",
         "expiresAt": "2026-12-22T14:51:00Z",
-        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job."
+        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job. #1288 merged a968bd7b; exact paths checked against all open PRs, no unresolved overlap for history-only and Neon batch; original lane updates remain Dec17; no active history validation or Neon intake run at check."
       },
-      "lastVerified": "Issue #1286 documents candidate atomic streaming and 5/5 safety/parity tests; actual failure stage unconfirmed.",
-      "next": "After current run completes, inspect exact failure and stage; apply bounded diagnostics/repair only if root cause consistent. No production Neon writes or replays; existing staging controls unchanged.",
+      "lastVerified": "5/5 local tests passed, v2 byte-equivalent bounded document writer; 50669816489 failed at build, exact unknown reason, DB insert skipped. #1286.",
+      "next": "Merge tested phase/error diagnostics and bounded writer after hosted checks; verify ordinary existing staging run, no new insert dispatch or production writes. If different stage fails, root-cause using new diagnostics.",
       "dependsOn": "50669816489 active; do not compete. Confirm existing staging writer scope, no unauthorized dispatch."
     },
     {

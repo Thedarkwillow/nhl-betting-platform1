@@ -58,6 +58,14 @@ function assess(row,at){
   put("starting_qb",role&&scenario(x.qb)&&n?.asOf===at&&n.checks?.starting_qb==="verified");
   put("nfl_official_lineup",n?.asOf===at&&["current_lineup","player_participation","injury_status"].every(k=>n.checks?.[k]==="verified"));
  }
+ // Even-strength projected lines and a dressed roster do not establish
+ // power-play assignment or PP-specific workload. This check deliberately
+ // stays closed until an explicit current unit evidence producer exists.
+ if(row.sport==="NHL"&&/^(?:player)?powerplaypoints?$|^ppp$/i.test(String(row.market).replace(/[^a-zA-Z]/g,""))){
+  const p=x?.powerPlayRole,w=x?.powerPlayWorkload;
+  put("current_power_play_unit",scored&&p?.status==="explicit_pregame_unit"&&[1,2].includes(p.unit)&&ids(p.sourceDigests)&&clock(p.reportedAt,at,75)&&exact(p,row));
+  put("power_play_workload",scored&&w?.status==="measured_power_play_workload"&&w.n>=12&&Number.isFinite(w.expectedMinutes)&&w.expectedMinutes>=0&&ids(w.sourceDigests)&&dt(w.knownThrough)<=dt(at));
+ }
  // There is no complete exact-line consensus proof in current all-tier packets.
  // Never interpret a secondary DFS threshold or V5's bare number as that proof.
  // The producer must preserve exact two-sided odds, source digests, timestamps,
@@ -131,3 +139,4 @@ function deliveryBoundary(){
 // independently qualified model. Until approval carries its own verified
 // model-specific full-context scoring packet, this path must stay closed.
 module.exports={assess,decode,readProofs,match,deliveryBoundary};
+

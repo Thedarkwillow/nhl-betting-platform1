@@ -83,7 +83,7 @@ function currentClaims(o,ctx,at){
  for(const x of valid){
   // A secondary confirmed roster entry is not a medical clearance and may
   // not silently overturn a primary adverse status.
-  if(x.kind==="available"&&x.source==="PropLine"&&valid.some(y=>y.team===x.team&&y.playerId===x.playerId&&y.source!=="PropLine"&&["out","doubtful","questionable"].includes(y.kind)))continue;
+  if(x.kind==="available"&&x.source==="PropLine"&&valid.some(y=>y.team===x.team&&y.playerId===x.playerId&&(y.source!=="PropLine"||y.reportScope==="current_team_injury_report"||y.reportScope==="nba_official_game_injury_report")&&["out","doubtful","questionable"].includes(y.kind)))continue;
   const k=key(x.team,x.playerId,["confirmed_goalie","projected_goalie"].includes(x.kind)?"goalie": ["announced_qb","announced_starter","nba_published_starter","nba_not_listed_starter","nhl_projected_role"].includes(x.kind)?"role":"health"),old=m.get(k);
   if(!old||dt(x.reportedAt)>dt(old.reportedAt))m.set(k,x);
   else if(dt(x.reportedAt)===dt(old.reportedAt)&&(x.kind!==old.kind||x.role!==old.role))m.set(k,{...old,kind:"conflict"});

@@ -57,11 +57,11 @@ const immutable=async(a,k,b)=>{await a.putIfAbsent(k,b);const got=await a.read(k
 test("input snapshot is lossless, chunked, digest-checked and refuses non-plain values",async()=>{
  const odd={a:NaN,b:Infinity,c:-Infinity,d:-0,e:undefined,f:[1,undefined,null],g:{h:"x"}};
  const input={header:{generatedAt:"2026-12-20T00:00:00.000Z",lookbackDays:45,v5Weights:{},sources:{n:1}},grades:[odd,{k:1}],finals:[],espn:[{deep:{x:[1,2]}}],nflSnaps:null,nflRosters:[]};
- const gz=await S.encodeSnapshot(input),back=S.decodeSnapshot(gz);
+ const gz=await S.encodeSnapshot(input),back=await S.decodeSnapshot(gz);
  a.deepStrictEqual(back,input);a.ok(Object.is(back.grades[0].d,-0));a.ok("e" in back.grades[0]);
  const arch=memArchive();
  const w=await S.writeSnapshot(arch,"morning/tier-challenger-inputs-v1/2026-12-20/1-1",gz,{immutable});
- a.deepStrictEqual(S.decodeSnapshot((await S.readSnapshot(arch,w.manifestKey,w.digest)).bytes),input);
+ a.deepStrictEqual(await S.decodeSnapshot((await S.readSnapshot(arch,w.manifestKey,w.digest)).bytes),input);
  await a.rejects(S.readSnapshot(arch,w.manifestKey,"b".repeat(64)));
  await a.rejects(S.readSnapshot(arch,w.manifestKey,"short"));
  const chunkKey=[...arch.m.keys()].find(k=>k.includes("-part-0000"));arch.m.set(chunkKey,Buffer.concat([arch.m.get(chunkKey),Buffer.from("x")]));
@@ -86,4 +86,41 @@ test("workflow modes: parts from the pinned snapshot merge to the serial report;
  fs.writeFileSync(pf,JSON.stringify({...v,inputDigest:"b".repeat(64)}));a.throws(()=>E.mergeFiles(meta,files,pf),/parity_not_verified/);
  fs.writeFileSync(pf,JSON.stringify(v));a.throws(()=>E.mergeFiles(meta,files.slice(1),pf));
  a.throws(()=>E.mergeFiles({...meta,generatedAt:"2026-12-21T00:00:00.000Z"},files,pf),/cutoff/);
+});
+
+const zlib=require("node:zlib");
+const streamFixture={header:{generatedAt:"2026-12-20T00:00:00Z"},grades:[null,{text:"雪😀",a:undefined,b:NaN,c:Infinity,d:-Infinity,e:-0}],finals:[],espn:[null],nflSnaps:null,nflRosters:[]};
+test("streamed snapshot preserves exact tagged values, literal null and null sections at chunk boundaries",async()=>{
+ const gz=await S.encodeSnapshot(streamFixture);
+ for(const chunkSize of [64,128,1024,65536]){
+  let stats;
+  a.deepStrictEqual(await S.decodeSnapshot(gz,{chunkSize,onStats:s=>stats=s}),streamFixture);
+  a.ok(stats.expandedBytes>0&&stats.maxLineBytes>0&&stats.lines===5);
+ }
+});
+test("stream decoder rejects truncated gzip, malformed counts, oversized lines and duplicate null sentinel",async()=>{
+ const gz=await S.encodeSnapshot(streamFixture);
+ await a.rejects(S.decodeSnapshot(gz.subarray(0,-3)));
+ await a.rejects(S.decodeSnapshot(gz,{maxLineBytes:8}),/line_limit/);
+ const raw=zlib.gunzipSync(gz).toString();
+ const [header,...rest]=raw.trimEnd().split("\n");
+ const h=JSON.parse(header);h.counts.grades=99;
+ await a.rejects(S.decodeSnapshot(zlib.gzipSync([JSON.stringify(h),...rest].join("\n")+"\n")),/count_mismatch/);
+ await a.rejects(S.decodeSnapshot(zlib.gzipSync(raw+'["nflSnaps",null]\n')),/count_mismatch/);
+});
+test("over 2^31 expanded bytes without a whole-buffer string conversion",async()=>{
+ // Whitespace is legal JSON. Padding gives an actual >2 GiB expanded gzip with small parsed records.
+ const n=2050,header={kind:S.KIND,counts:{grades:n,finals:0,espn:0,nflSnaps:null,nflRosters:null}};
+ const gz=zlib.createGzip({level:1}),chunks=[];
+ gz.on("data",c=>chunks.push(c));
+ const done=new Promise((resolve,reject)=>{gz.on("end",resolve);gz.on("error",reject);});
+ const put=async v=>{if(!gz.write(v))await new Promise(resolve=>gz.once("drain",resolve));};
+ await put(JSON.stringify(header)+"\n");
+ const padding=" ".repeat(1024*1024);
+ for(let i=0;i<n;i++)await put(JSON.stringify(["grades",i])+padding+"\n");
+ await put('["nflSnaps",null]\n["nflRosters",null]\n');gz.end();await done;
+ let stats;const out=await S.decodeSnapshot(Buffer.concat(chunks),{onStats:s=>stats=s});
+ a.ok(stats.expandedBytes>2**31);a.equal(out.grades.length,n);
+ a.deepStrictEqual(out.grades,Array.from({length:n},(_,i)=>i));
+ console.log(JSON.stringify(stats));
 });

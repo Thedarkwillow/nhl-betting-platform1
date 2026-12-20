@@ -37,17 +37,62 @@ async function encodeSnapshot(input){
  gz.end();await done;
  return Buffer.concat(out);
 }
-function decodeSnapshot(gzBytes){
- const raw=zlib.gunzipSync(gzBytes),input={};let header=null,at=0;
- while(at<raw.length){const nl=raw.indexOf(10,at);const end=nl<0?raw.length:nl;const line=raw.subarray(at,end).toString("utf8");at=end+1;if(!line)continue;
-  const v=dec(JSON.parse(line));
-  if(!header){if(v?.kind!==KIND)throw Error("tier_snapshot_kind");header=v;continue;}
-  const [s,x]=v;if(!SECTIONS.includes(s))throw Error("tier_snapshot_section");
-  if(x===null&&!(s in input)){input[s]=null;continue;}(input[s]??=[]).push(x);}
+// Scan decompressed chunks rather than building one potentially multi-gigabyte Buffer. In particular,
+// never pass an absolute offset beyond 2^31 to Buffer.indexOf or convert the full payload to a string.
+async function decodeSnapshot(gzBytes,{chunkSize=64*1024,onStats=()=>{},maxLineBytes=128*1024*1024}={}){
+ const {Readable}=require("node:stream"),{TextDecoder}=require("node:util");
+ if(!Number.isSafeInteger(maxLineBytes)||maxLineBytes<1)throw Error("tier_snapshot_line_limit");
+ const input={},seenNull=new Set(),decoder=new TextDecoder("utf-8",{fatal:true});
+ let header=null,pieces=[],lineBytes=0,expandedBytes=0,maxObservedLineBytes=0,lines=0;
+ function append(part){
+  if(!part.length)return;
+  lineBytes+=part.length;
+  if(lineBytes>maxLineBytes)throw Error("tier_snapshot_line_limit");
+  pieces.push(part);
+ }
+ function consume(){
+  if(!lineBytes)return;
+  maxObservedLineBytes=Math.max(maxObservedLineBytes,lineBytes);lines++;
+  const b=pieces.length===1?pieces[0]:Buffer.concat(pieces,lineBytes);
+  pieces=[];lineBytes=0;
+  const v=dec(JSON.parse(decoder.decode(b)));
+  if(!header){
+   if(v?.kind!==KIND)throw Error("tier_snapshot_kind");
+   if(!v.counts||SECTIONS.some(s=>!Object.hasOwn(v.counts,s)||
+   (v.counts[s]!==null&&(!Number.isSafeInteger(v.counts[s])||v.counts[s]<0))))throw Error("tier_snapshot_header_counts");
+   header=v;
+   for(const s of SECTIONS)input[s]=header.counts[s]===null?null:[];
+   return;
+  }
+  if(!Array.isArray(v)||v.length!==2||!SECTIONS.includes(v[0]))throw Error("tier_snapshot_section");
+  const [s,x]=v;
+  if(header.counts[s]===null){
+   if(x!==null||seenNull.has(s))throw Error("tier_snapshot_count_mismatch:"+s);
+   seenNull.add(s);return;
+  }
+  if(input[s].length>=header.counts[s])throw Error("tier_snapshot_count_mismatch:"+s);
+  input[s].push(x);
+ }
+ const gunzip=Readable.from([gzBytes]).pipe(zlib.createGunzip({chunkSize}));
+ try{
+  for await(const chunk of gunzip){
+   expandedBytes+=chunk.length;
+   let at=0;
+   while(at<chunk.length){
+    const nl=chunk.indexOf(10,at),end=nl<0?chunk.length:nl;
+    append(chunk.subarray(at,end));
+    if(nl<0)break;
+    consume();at=nl+1;
+   }
+  }
+  consume();
+ }finally{gunzip.destroy();}
  if(!header)throw Error("tier_snapshot_empty");
- for(const s of SECTIONS){if(!(s in input))input[s]=header.counts[s]===null?null:[];
-  const n=input[s]===null?null:input[s].length;if(n!==header.counts[s])throw Error("tier_snapshot_count_mismatch:"+s);}
+ for(const s of SECTIONS){
+  if(header.counts[s]===null?!seenNull.has(s):input[s].length!==header.counts[s])throw Error("tier_snapshot_count_mismatch:"+s);
+ }
  const {kind,counts,...rest}=header;
+ onStats({expandedBytes,maxLineBytes:maxObservedLineBytes,lines});
  return {header:rest,...input};
 }
 // Write-once chunks plus a manifest under prefix (restricted archive). Returns the manifest key and input digest.

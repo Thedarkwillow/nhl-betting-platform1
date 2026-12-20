@@ -14,6 +14,7 @@ function index(rows,at,sport,{qbRows=[],nflDocs=[],nbaHistoryRoles=[],nhlHistory
  for(const r of rows??[]){
   if(r.sport!==sport||r.officialFinal!==true||!Number.isSafeInteger(r.value)||!r.team||!r.opponent||!r.playerId||!r.eventId||
      !(dt(r.startAt)<dt(r.availableAt)&&dt(r.availableAt)<=cutoff))continue;
+  if(sport==="NHL"&&r.market==="powerPlayPoints"&&(!(r.workload?.unit==="power_play_minutes")||!digest(r.ppEvidenceDigest)||!Number.isFinite(r.workload.value)||r.workload.value<0||r.workload.value===0&&r.value!==0))continue;
   const x={...r,workload:r.workload??r.lineupWorkload??null,team:team(sport,r.team),opponent:team(sport,r.opponent)},k=key(x.playerId,x.market,x.eventId),old=exact.get(k);
   const sig=v=>key(v.team,v.opponent,v.startAt,v.value,v.workload??null);
   if(!exact.has(k))exact.set(k,x);else if(!old||sig(old)!==sig(x))exact.set(k,null);else if(dt(x.availableAt)<dt(old.availableAt))exact.set(k,x);
@@ -265,11 +266,36 @@ function opposingGoalieProjection(ix,o,own,c){
  return cohortProjection(own,same,other,"nhl_confirmed_opposing_goalie_cohort",ds,{historicalStarterVerified:true,currentStarterConfirmed:true});
 }
 
+// Power play: use only official final strength-specific usage and actual
+// PP points. Zero-PP games remain in the denominator. Current even-strength
+// lines and dressed status never substitute for today's explicit PP unit.
+function powerPlayContext(ix,o,c,at,base,flags){
+ const tm=team(o.sport,o.team),own=(ix.byPlayer.get(key(o.playerId,o.market,tm))??[]).filter(r=>r.eventId!==o.eventId&&r.workload?.unit==="power_play_minutes"&&Number.isFinite(r.workload.value)&&r.workload.value>=0&&digest(r.ppEvidenceDigest)).slice(0,82),recent=own.slice(0,20);
+ if(recent.length<12)return {...flags,status:"insufficient_power_play_workload_history"};
+ const neutral=empirical(recent,o.line,r=>r.value),bw=mean(recent.map(r=>r.workload.value)),components=[],scenarios=[];
+ const compare=(t,refs)=>{
+  const ids=[...new Set(c.filter(x=>x.team===t&&x.kind==="out"&&x.playerId!==o.playerId).map(x=>x.playerId))];if(!ids.length)return;
+  const without=[],withAll=[];
+  for(const r of refs){const state=ids.map(id=>presence(ix,r,id,t));if(state.every(x=>x===0))without.push(r);else if(state.every(x=>x===1))withAll.push(r);}
+  if(without.length<3||withAll.length<3)return;
+  const p=empirical(without,o.line,r=>r.value),w=without.length/(without.length+8);
+  const probability=Object.fromEntries(["higher","lower","tie"].map(k=>[k,neutral[k]+w*(p[k]-neutral[k])]));
+  const expected=bw+w*(mean(without.map(r=>r.workload.value))-bw),sourceDigests=[...new Set([...without,...withAll].map(r=>r.ppEvidenceDigest).concat(c.filter(q=>q.team===t&&ids.includes(q.playerId)).map(q=>q.digest)))].sort();
+  const scenario={kind:t===tm?"nhl_pp_joint_teammate_absence":"nhl_pp_joint_opponent_absence",expected,matchedGames:without.length,comparisonGames:withAll.length,sourceDigests,historicalCauseVerified:false};
+  scenarios.push(scenario);components.push({kind:scenario.kind,probability});
+ };
+ compare(tm,own);compare(o.opponent,own.filter(r=>r.opponent===o.opponent));
+ const coverage={status:"measured_power_play_workload",n:recent.length,expectedMinutes:scenarios.length?mean(scenarios.map(x=>x.expected)):bw,knownThrough:at,sourceDigests:[...new Set(recent.map(r=>r.ppEvidenceDigest))].sort(),zeroExposureGames:recent.filter(r=>r.workload.value===0).length};
+ if(!components.length)return {...flags,status:"no_supported_current_condition",powerPlayWorkload:coverage};
+ const keys=["higher","lower","tie"],shifted=Object.fromEntries(keys.map(k=>[k,Math.max(0,base[k]+.5*(mean(components.map(x=>x.probability[k]))-neutral[k]))])),total=keys.reduce((s,k)=>s+shifted[k],0),probability=Object.fromEntries(keys.map(k=>[k,shifted[k]/total]));
+ return {...flags,status:"scored",baselineAsOf:o.archivedContextShadow.knownThrough,baseline:base,probability,changed:keys.some(k=>Math.abs(base[k]-probability[k])>1e-8),components,neutralWorkloadDistribution:neutral,powerPlayWorkload:coverage,baselineWorkload:bw,expectedWorkload:coverage.expectedMinutes,injury:scenarios.find(x=>x.kind==="nhl_pp_joint_teammate_absence")??null,opponentInjury:scenarios.find(x=>x.kind==="nhl_pp_joint_opponent_absence")??null,completeInjuryContextVerified:false,playerParticipationVerified:false,currentLineupVerified:false};
+}
 function evaluate(ix,o,claims,at,{allowEarlierBaseline=false}={}){
  const base=o.archivedContextShadow?.probability,flags={revision:REV,knownThrough:at,researchOnly:true,calibrated:false,approved:false};
  if(o.archivedContextShadow?.status!=="paper_challenger"||!validMass(base)||!(o.archivedContextShadow.knownThrough===at||allowEarlierBaseline&&dt(o.archivedContextShadow.knownThrough)<=dt(at))||!(dt(at)<dt(o.startAt)-900000)||!Number.isFinite(o.line)||!Number.isSafeInteger(o.line*2))return {...flags,status:"no_archived_baseline"};
  const c=currentClaims(o,claims,at),tm=team(o.sport,o.team);
  if(c.some(x=>x.team===tm&&x.playerId===o.playerId&&["out","doubtful","questionable","conflict"].includes(x.kind)))return {...flags,status:"withheld_player_availability"};
+ if(o.sport==="NHL"&&o.market==="powerPlayPoints")return powerPlayContext(ix,o,c,at,base,flags);
  const own=workloadRows(ix,o).slice(0,82),recent=own.slice(0,20);if(recent.length<10)return {...flags,status:"insufficient_workload_history"};
  // Do not silently drop an out teammate to make a joint sample appear sufficient.
  const relevant=x=>o.sport!=="NFL"||["QB","RB","FB","WR","TE"].includes(String(x.position??"").toUpperCase());

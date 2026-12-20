@@ -15,6 +15,7 @@ async function run(a,{clock=()=>Date.now()}={}){
   await collect("nflSnaps",()=>require("./collect-nfl-position-snaps.cjs").collect(a,{clock:()=>new Date(clock()).toISOString()}));
  }
  await collect("propLine",()=>require("./collect-propline-lineups.cjs").collect(a,{clock:()=>new Date(clock()).toISOString()}));
+ if(eligible.some(e=>e.sport==="NHL"))await collect("nhlPowerPlayWorkload",async()=>{const rp=await require("./morning-court-ice-role-shadow.cjs").readPacket(a,"NHL",at);return require("./collect-nhl-power-play-workload.cjs").collect(a,rp,events,{clock:()=>new Date(clock()).toISOString()});});
  return out;
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("role source context failed");process.exitCode=1;});

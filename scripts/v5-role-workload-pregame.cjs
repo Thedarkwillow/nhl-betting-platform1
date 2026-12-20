@@ -118,6 +118,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   const rp=sport==="NFL"?null:await require("./morning-court-ice-role-shadow.cjs").readPacket(a,sport,at).catch(()=>null);
   const inputs=await P.prepare(a,sport,at,rp,events,{includeNhlHistory:pv.length>0});
   const roleEvidence=sport==="NFL"?await require("./collect-nfl-lineup-role-evidence.cjs").read(a,at):{claims:[]};
+  count.powerPlayHistory=(inputs.lineupMarketRows??[]).filter(r=>r.workload?.unit==="power_play_minutes").length;
   count.startingQbHistory=roleEvidence.history?.doc.rows.length??0;count.snapHistory=inputs.nflSnapPacket?.rows.length??0;
   const bind=A.bind({board,events,statusFn:statusLookup(board,statuses,events,sportsSchedule(events,sport)),previewPackets:pv,previewLookup:preview.lookup,goalieClaims:inputs.goalieClaims,providerClaims:inputs.providerClaims,roleEvidence});
   const squads=new Set(pp.flatMap(p=>[p.offer.team,p.offer.opponent]).map(t=>sport==="NFL"?D.canon(t):t)),markets=new Set(pp.map(p=>p.offer.market));markets.add(sport==="NBA"?"points":sport==="NHL"?"sog":"passing_attempts");markets.add("__lineup_presence");
@@ -149,7 +150,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  if(!kept.length)return {status:"no_supported_prospective_rows",date,summary,paidRequests:0};
  let archived=0;const revisions=new Map();
  // Code and source parent version identify genuine comparator revisions.
- const own=sha(Buffer.concat([__filename,require.resolve("../src/lineup-conditioned-research.cjs"),require.resolve("../src/nfl-depth-chart-context.cjs"),require.resolve("./lineup-conditioned-receipts.cjs"),require.resolve("./lineup-position-history.cjs"),require.resolve("./role-propline-archive-reader.cjs"),require.resolve("../src/lineup-position-evidence.cjs"),require.resolve("../src/nfl-position-snap-evidence.cjs")].map(f=>fs.readFileSync(f))));
+ const own=sha(Buffer.concat([__filename,require.resolve("../src/lineup-conditioned-research.cjs"),require.resolve("../src/nfl-depth-chart-context.cjs"),require.resolve("./lineup-conditioned-receipts.cjs"),require.resolve("./lineup-position-history.cjs"),require.resolve("./role-propline-archive-reader.cjs"),require.resolve("../src/lineup-position-evidence.cjs"),require.resolve("../src/nfl-position-snap-evidence.cjs"),require.resolve("../src/nhl-power-play-evidence.cjs"),require.resolve("./collect-nhl-power-play-workload.cjs")].map(f=>fs.readFileSync(f))));
  for(const r of kept){const a=revisions.get(r.parentRevision)??[];a.push(r);revisions.set(r.parentRevision,a);}
  for(const [parentRevision,rows] of revisions){
   if(S.protectedWindow(clock()))break;

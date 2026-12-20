@@ -64,7 +64,7 @@ function marketRows(sport,rp){
 async function prepare(a,sport,at,rp,events=[],{includeNhlHistory=true}={}){
  const providerClaims=await require("./role-propline-archive-reader.cjs").read(a,sport,at).catch(()=>[]);
  if(sport==="NBA")return {providerClaims,publishedFive:[],nbaHistoryRoles:roles.nbaHistory(rp,at)};
- if(sport==="NHL")return {providerClaims,nhlHistoryRoles:includeNhlHistory?await nhlHistorical(a,at).catch(()=>[]):[],lineupPresenceRows:presenceRows(sport,rp),lineupMarketRows:marketRows(sport,rp),...await goalieInputs(a,at,events).catch(()=>({}))};
+ if(sport==="NHL")return {providerClaims,nhlHistoryRoles:includeNhlHistory?await nhlHistorical(a,at).catch(()=>[]):[],lineupPresenceRows:presenceRows(sport,rp),lineupMarketRows:[...marketRows(sport,rp),...await require("./collect-nhl-power-play-workload.cjs").read(a,rp,events,at).catch(()=>[])],...await goalieInputs(a,at,events).catch(()=>({}))};
  if(sport==="NFL")return {providerClaims,nflSnapPacket:await require("./collect-nfl-position-snaps.cjs").read(a,at).catch(()=>null)};
  return {};
 }

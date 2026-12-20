@@ -1,0 +1,58 @@
+"use strict";
+const t=require("node:test"),a=require("node:assert/strict"),P=require("../src/nhl-power-play-evidence.cjs"),M=require("../src/lineup-conditioned-research.cjs"),C=require("../scripts/collect-nhl-power-play-workload.cjs");
+const h="a".repeat(64),at="2026-12-20T22:00:00Z",startAt="2026-12-19T17:00:00Z",eventId="2026020567";
+function fixture(){
+ const teams=["AAA","BBB"],game={id:Number(eventId),startTimeUTC:startAt,gameDate:"2026-12-19",gameState:"OFF",periodDescriptor:{periodType:"REG"},playerByGameStats:{}},landing={...game,summary:{scoring:[{goals:[]}]}};
+ let html="<html>Event Summary<p>Game 0567</p><p>Final</p><p>Saturday, December 19, 2026</p>",roster=[];
+ for(const [i,side] of ["away","home"].entries()){
+  const tm={abbrev:teams[i],score:i===0?1:0,placeName:{default:"Test"},commonName:{default:teams[i]}};
+  game[side+"Team"]=tm;landing[side+"Team"]=tm;
+  const ps={forwards:[],defense:[]};game.playerByGameStats[side+"Team"]=ps;
+  const cls=i===0?"visitorsectionheading":"homesectionheading";
+  html+='<tr><td colspan="3" rowspan="2" class="'+cls+'">Test '+teams[i]+'</td></tr><tr>'+["TOT","SHF","AVG","PP","SH","EV"].map(x=>"<td>"+x+"</td>").join("")+"</tr>";
+  for(let j=1;j<=18;j++){
+   const id=i*100+j,pp=j===1?"02:00":"00:00",position=j<=12?"C":"D",goals=i===0&&j===1?1:0;
+   ps[j<=12?"forwards":"defense"].push({playerId:id,sweaterNumber:j,name:{default:"P. Test"+j},position,toi:"20:00",powerPlayGoals:goals});roster.push({playerId:String(id),team:teams[i],minutes:20});
+   const row=[j,position,"TEST"+j+", PLAYER",goals,"","",0,"","","20:00","20","01:00",pp,"00:00",j===1?"18:00":"20:00",...Array(10).fill("")];html+="<tr>"+row.map(x=>"<td>"+x+"</td>").join("")+"</tr>";
+  }
+  html+="<tr><td>TEAM TOTALS</td></tr>";
+ }
+ landing.summary.scoring[0].goals.push({playerId:1,teamAbbrev:{default:"AAA"},strength:"pp",assists:[]});
+ return {game,landing,html,expected:{eventId,startAt,teams,roster}};
+}
+t("reports reconcile exact PP TOI, PPP and zero-usage roster rows; malformed data rejected",()=>{
+ const f=fixture(),r=P.parse(f.html,f.game,f.landing,f.expected);a.equal(r.length,36);a.equal(r.filter(x=>x.ppSeconds===0).length,34);a.equal(r.reduce((s,x)=>s+x.powerPlayPoints,0),1);
+ a.throws(()=>P.parse(f.html.replace("02:00","05:00"),f.game,f.landing,f.expected),/toi_reconcile/);
+ a.throws(()=>P.parse(f.html,f.game,{...f.landing,gameState:"LIVE"},f.expected),/final_identity/);
+ a.throws(()=>P.parse(f.html,f.game,{...f.landing,summary:{scoring:[]}},f.expected),/score_reconcile/);
+ a.throws(()=>P.parse(f.html,f.game,f.landing,{...f.expected,eventId:"2026020568"}),/final_identity/);
+});
+t("bounded archive claims, immutable raw data and reparse; reject tampered source",async()=>{
+ const f=fixture(),m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
+ const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const opts={clock:()=>at,store,protectedWindow:()=>false,client:async url=>new Response(url.endsWith("boxscore")?JSON.stringify(f.game):url.endsWith("landing")?JSON.stringify(f.landing):f.html)};
+ const x=await C.collect(archive,rp,events,opts);a.equal(x.readbackGames,1);a.equal(x.requests,3);a.equal(x.rows,36);
+ a.equal((await C.collect(archive,rp,events,opts)).requests,0);
+ const rows=await C.read(archive,rp,events,at);a.equal(rows.length,36);a.equal(rows.filter(r=>r.workload.value===0).length,34);a.ok(rows.every(r=>r.workload.unit==="power_play_minutes"));
+ const k=[...m.keys()].find(k=>k.includes("/event-"));m.set(k,Buffer.from("tampered"));await a.rejects(C.read(archive,rp,events,at),/source_readback/);
+});
+t("research uses zero exposure and measured PP only, not generic even-strength ice time",()=>{
+ const o={sport:"NHL",team:"AAA",opponent:"BBB",playerId:"1",eventId:"next",startAt:"2026-12-21T01:00:00Z",market:"powerPlayPoints",line:.5,archivedContextShadow:{status:"paper_challenger",knownThrough:at,probability:{higher:.4,lower:.6,tie:0}}};
+ const rows=Array.from({length:14},(_,i)=>({...o,eventId:"past"+i,startAt:new Date(Date.parse(at)-(i+2)*864e5).toISOString(),availableAt:new Date(Date.parse(at)-(i+1)*864e5).toISOString(),value:i%2,officialFinal:true,workload:{unit:"power_play_minutes",value:i%2?2:0},ppEvidenceDigest:h}));
+ const claims=[{eventId:"next",startAt:o.startAt,team:"AAA",playerId:"1",kind:"nhl_projected_role",role:"F1",reportedAt:at,retainedAt:at,digest:h}];
+ const x=M.evaluate(M.index(rows,at,"NHL"),o,claims,at);a.equal(x.status,"no_supported_current_condition");a.equal(x.powerPlayWorkload.zeroExposureGames,7);a.equal(x.powerPlayWorkload.expectedMinutes,1);
+ const bad=rows.map(r=>({...r,workload:{unit:"ice_minutes",value:20}}));a.equal(M.evaluate(M.index(bad,at,"NHL"),o,claims,at).status,"insufficient_power_play_workload_history");
+});
+t("joint reported teammate absence changes separate PPP research score only with real-shaped historical comparison contract",()=>{
+ const o={sport:"NHL",team:"AAA",opponent:"BBB",playerId:"1",eventId:"next",startAt:"2026-12-21T01:00:00Z",market:"powerPlayPoints",line:.5,archivedContextShadow:{status:"paper_challenger",knownThrough:at,probability:{higher:.4,lower:.6,tie:0}}},rows=[];
+ for(let i=0;i<14;i++){
+  const st=new Date(Date.parse(at)-(i+2)*864e5).toISOString(),av=new Date(Date.parse(st)+4*3600000).toISOString(),g="past"+i,absent=i>=2&&i<=8;
+  rows.push({...o,eventId:g,startAt:st,availableAt:av,value:absent?1:0,officialFinal:true,workload:{unit:"power_play_minutes",value:absent?4:0},ppEvidenceDigest:h});
+  // Complete historical participation cohort; absent teammate is bracketed
+  // by same-team actual participation on earlier and later dates.
+  for(let j=1;j<=19;j++)if(absent?j!==2:j!==19)rows.push({...o,market:"__lineup_presence",playerId:String(j),eventId:g,startAt:st,availableAt:av,value:0,officialFinal:true,workload:{unit:"ice_minutes",value:15},positionV2:j<=12?"F":"D"});
+ }
+ const q={eventId:"next",startAt:o.startAt,team:"AAA",playerId:"2",kind:"out",reportedAt:at,retainedAt:at,digest:h};
+ const result=M.evaluate(M.index(rows,at,"NHL"),o,[q],at);
+ a.equal(result.status,"scored");a.equal(result.changed,true);a.equal(result.approved,false);a.ok(result.expectedWorkload>result.baselineWorkload);a.ok(result.probability.higher>.4);
+});

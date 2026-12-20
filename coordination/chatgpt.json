@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-19T22:48:43.747Z",
+  "updatedAt": "2026-12-20T00:00:40Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -204,6 +204,22 @@
       "lastVerified": "Synthetic incomplete map1 renumbered later maps, reported completed; #1089 comment 7864900014. Dec19 141 report matches, affected original rows unverified.",
       "next": "Preserve explicit played-map ordinals, fail closed unknown ordering or missing stats; test missing first/middle, complete, placeholder and unplayed maps. Audit existing archive counts only.",
       "dependsOn": "#1277 Dota/CS2/LoL remains separate; no shared settlement changes or rekey."
+    },
+    {
+      "task": "RP-PUBLIC-MATCHUP-DETAIL-63 / NFL-WATCHLIST-FULL-CONTEXT-ISOLATED",
+      "status": "blocked",
+      "paths": [
+        "src/nfl-watchlist-live-context.cjs",
+        "scripts/audit-nfl-watchlist-context-coverage.cjs",
+        "test/nfl-watchlist-live-context.test.cjs",
+        "docs/development-reports/2026-12-19-nfl-watchlist-full-context.md"
+      ],
+      "prs": [
+        1284
+      ],
+      "lastVerified": "9/9 local isolated tests passed, 224 upcoming NFL shortlist rows (216 unknown availability; 224 full context unverified); no production changes.",
+      "next": "Await review and merge eligibility of isolated adapter; coordinate full-context receipts, scoring and Discord gate integration with the active lane owners. No shared file edits until accepted ownership.",
+      "dependsOn": "Existing Claude Models and Infrastructure claims; #1283 scope acceptance and exact path review."
     }
   ],
   "handoffs": [
@@ -384,6 +400,20 @@
       "to": "claude-esports",
       "task": "RP-VALORANT-MODEL-99 / RP-DOTA-MODEL-94 / RP-LIVE-COVERAGE-ESPORTS-01",
       "request": "Narrow ordered-map parser/test only; #1089 evidence. #1277 remains separate with Dota binding/terminal partial and CS2/LoL archive gaps; review actual head and running work; no repeat capture or retrospective matches.",
+      "status": "open"
+    },
+    {
+      "id": "cg-20261219-nfl-watchlist-full-context-models",
+      "to": "claude-models",
+      "task": "RP-ALL-TIER-CONTEXT-60 / RP-CHALLENGER-V5-124 / RP-NFL-SNAPS-TARGETS-115",
+      "request": "Owner explicitly requires complete applicable context for both NFL watchlist tiers. Review #1284 isolated adapter for verified starting-QB changes and affected teammates. Wire exact-game official active roster, starting lineup/depth chart, injuries and joint absence, H2H, opponent and position defense, snaps/routes/targets/carries, projected workload, game script/weather and verified venue exposure into separate V5 evaluation and the all-tier context pipeline; validate real pregame coverage and same-row outcome evidence; no frozen edits or unsupported adjustments. Use exact event/identity/receipt clocks and explicit missing/insufficient/inapplicable states. Coordinate required publication receipts with Infrastructure. No new provider cost.",
+      "status": "open"
+    },
+    {
+      "id": "cg-20261219-nfl-watchlist-full-context-infra",
+      "to": "claude-infrastructure",
+      "task": "RP-PUBLIC-MATCHUP-DETAIL-63 / RP-DISCORD-EXTERNAL-127-PRODUCTION",
+      "request": "Owner requires all applicable context, no silent optional fallback. Review #1284; consume trusted restricted as-of complete-context receipts in both Standard and Goblin watchlists, recheck near game/start and after official QB/lineup changes; hold rows with stale/conflicting/unverified material information, report explicit missing reasons (unknown injury must not display as none), never infer sparse H2H or weather inapplicability. Show actual used inputs and support. Preserve route dedup and original frozen forecasts. Verify scheduled production output and exact delivery/hold/withdrawal receipts. Coordinate with Models on producer and do not duplicate active work/replay.",
       "status": "open"
     }
   ],

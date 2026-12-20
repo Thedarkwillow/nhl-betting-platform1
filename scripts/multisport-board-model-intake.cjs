@@ -176,6 +176,7 @@ async function evaluate(a,x,at,revision,deps={}){
   const selections=offers=>offers.flatMap(o=>splitVerifiedAlternateSides({...o,sport,platform},obs)??[o]);
   const eligibleSides=selections(source.filter(o=>o.identity)),matchedSides=selections(matched);
   result.contextTrial=await (deps.contextTrial??allTierContext.attach)(a,{sport,date:clockDate(obs),observedAt:obs},t.rows,ctx.events,past);
+  if(sport==="NFL"&&platform==="PrizePicks")result.requiredNflContext=await require("./nfl-watchlist-context-receipts.cjs").attach(a,{sport,date:clockDate(obs),observedAt:obs},t.rows,{...(deps.nflContextInputs?{loadInputs:deps.nflContextInputs}:{})});
   for(const tier of platform==="PrizePicks"?["standard","goblin","demon"]:["standard","native_variant"]){
    const ranked=rankTier(t.rows,tier);
    result.byTier[tier]={eligible:eligibleSides.filter(o=>o.tier===tier).length,matched:matchedSides.filter(o=>o.tier===tier).length,historyReady:t.rows.filter(o=>o.tier===tier).length,modelRows:ranked.length};

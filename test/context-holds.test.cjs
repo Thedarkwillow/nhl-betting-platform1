@@ -75,17 +75,17 @@ test("official NBA report wins; not-yet-submitted team is unknown, never healthy
  a.equal(C.statusFor(snaps,"NBA","Some Wizard","WAS",["was"]).known,false);
  a.equal(C.statusFor(snaps,"NBA","Healthy Rocket","HOU",["hou"]).status,"not_listed");
 });
-test("NFL inactives must be event-specific and fresh before anyone is presumed active; news needs the player as subject",()=>{
+test("NFL inactives never prove positive participation by omission; news needs the player as subject",()=>{
  const art={teams:["CHI","DET"],countsByTeam:{CHI:1,DET:5},publishedAt:"2026-12-13T16:31:00Z",fetchedAt:"2026-12-13T16:35:00Z"};
  const snaps={NFLInactives:{observedAt:"2026-12-13T16:35:00Z",teams:["CHI","DET"],articles:[art],rows:[{team:"CHI",name:"Tyler Scott"}]},NFL:{observedAt:"t",rows:[]},
   NewsNBA:{observedAt:"t",articles:[{published:"2026-12-10T20:00:00Z",headline:"Jalen Smith ruled out vs. Suns",description:"",athletes:["Jalen Smith"],teams:[]},
    {published:"2026-12-10T20:05:00Z",headline:"Star Guard ruled out; Bench Wing set to start",description:"",athletes:["Star Guard","Bench Wing"],teams:[]}]},NBA:{observedAt:"t",rows:[]}};
  const at={opponent:"DET",startAt:"2026-12-13T18:00:00Z"};
  a.equal(C.statusFor(snaps,"NFL","Tyler Scott","CHI",["chi"],at).status,"Inactive");
- const act=C.statusFor(snaps,"NFL","Other Bear","CHI",["chi"],at);a.equal(act.status,"official_active");a.ok(!C.RISK.test(act.status));
+ const act=C.statusFor(snaps,"NFL","Other Bear","CHI",["chi"],at);a.equal(act.status,"not_listed_on_official_inactives");a.equal(act.known,false);
  a.equal(C.statusFor(snaps,"NFL","Other Bear","CHI",["chi"],{opponent:"GB",startAt:at.startAt}).status,"not_listed","different game: not presumed active");
  a.equal(C.statusFor(snaps,"NFL","Other Bear","CHI",["chi"],{opponent:"DET",startAt:"2026-12-14T01:25:00Z"}).status,"not_listed","published too early for this kickoff");
- a.equal(C.statusFor(snaps,"NFL","Some Lion","DET",["det"],{opponent:"CHI",startAt:at.startAt}).status,"official_active");
+ a.equal(C.statusFor(snaps,"NFL","Some Lion","DET",["det"],{opponent:"CHI",startAt:at.startAt}).status,"not_listed_on_official_inactives");
  snaps.NFLInactives.articles=[{...art,publishedAt:null}];a.equal(C.statusFor(snaps,"NFL","Other Bear","CHI",["chi"],at).status,"not_listed","no publication time: not complete");
  const n=C.statusFor(snaps,"NBA","Jalen Smith","CHI",["chi"],{since:"2026-12-10T14:00:00Z"});a.equal(n.status,"news_ruled_out");
  a.equal(C.statusFor(snaps,"NBA","Star Guard","CHI",["chi"],{since:"2026-12-10T14:00:00Z"}).status,"news_ruled_out");

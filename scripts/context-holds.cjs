@@ -166,9 +166,9 @@ function statusOf(snap,name,team,teamAliases){
 // NFL.com inactives count as complete and event-specific only when one article lists BOTH this team and its
 // opponent, the team has 1-12 named inactives, and the article was read within 3 hours before kickoff.
 // Otherwise a listed player is still Inactive (positive evidence) but nobody is presumed active.
-// NFL.com inactives presume unlisted players active only when ONE article: lists both this team and its opponent,
+// Even a complete event-specific NFL.com inactives article is negative-only. One article lists both teams,
 // names 1-12 inactives for each, carries its own publication time within 4 hours before kickoff, and was read
-// before kickoff. Otherwise a listed player is still Inactive (positive evidence) but nobody is presumed active.
+// before kickoff. An explicitly listed inactive is known; omission never confirms participation.
 function nflInactives(snaps,team,opponent,startAt){
  const d=snaps.NFLInactives;if(!d)return null;
  const k=Date.parse(startAt),n=(x,t)=>x.countsByTeam?.[t]??0;
@@ -179,7 +179,7 @@ function nflInactives(snaps,team,opponent,startAt){
 function baseStatus(snaps,sport,name,team,aliases,{opponent=null,startAt=null}={}){
  if(sport==="NFL"){const x=nflInactives(snaps,team,opponent,startAt);
   if(x?.rows.some(r=>norm(r.name)===norm(name)))return {status:"Inactive",known:true,observedAt:x.observedAt,source:"nfl_official_inactives"};
-  if(x?.complete)return {status:"official_active",known:true,observedAt:x.observedAt,source:"nfl_official_inactives"};}
+  if(x?.complete)return {status:"not_listed_on_official_inactives",known:false,observedAt:x.observedAt,source:"nfl_official_inactives"};}
  const o=sport==="NBA"?snaps.NBAOfficial:null;
  if(o){const hits=o.rows.filter(r=>norm(r.name)===norm(name)&&r.team===team);
   if(hits.length===1)return {status:hits[0].status,known:true,observedAt:o.observedAt,source:"official"};
@@ -187,7 +187,8 @@ function baseStatus(snaps,sport,name,team,aliases,{opponent=null,startAt=null}={
   if(o.notSubmitted.includes(team))return {status:"official_not_yet_submitted",known:false,observedAt:o.observedAt};
   const espn=statusOf(snaps[sport],name,team,aliases);
   return espn.status==="not_listed"?{status:"not_listed",known:true,observedAt:o.observedAt,source:"official"}:espn;}
- return statusOf(snaps[sport],name,team,aliases);
+ const fallback=statusOf(snaps[sport],name,team,aliases);
+ return sport==="NFL"&&fallback.status==="not_listed"?{...fallback,known:false}:fallback;
 }
 // NFL: official inactives win once a team has filed. NBA: official report, ESPN backup. Then news since the freeze:
 // a strong availability headline naming the player (ruled out, scratched, inactive...) is treated as a risk status.

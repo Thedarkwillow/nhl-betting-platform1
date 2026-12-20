@@ -223,7 +223,7 @@ const lineOf=x=>typeof x==="string"&&x.trim()!==""&&Number.isFinite(Number(x))?N
 const sideOf=x=>typeof x==="string"?x.toLowerCase():x;
 const offerKey=(m,tier)=>m.offerId==null?null:JSON.stringify([tier,m.sport,Date.parse(m.gameStartAt),String(m.offerId),lineOf(m.line),sideOf(m.side)]);
 const labelKey=(r,tier)=>JSON.stringify([tier,r.sport,Date.parse(r.gameStartAt),...[label(r.team),label(r.opponent)].sort(),label(r.team),label(r.player),r.market,lineOf(r.line),sideOf(r.side)]);
-function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={}){
+function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[],requireNflContext=false,nflProof=null}={}){
  const previous=posted.filter(m=>(m.tier??"goblin")===tier);
  const seen=new Set(previous.flatMap(m=>[selectionKey(m,tier),labelKey(m,tier),offerKey(m,tier)]).filter(Boolean));
  const games=new Set(previous.map(m=>gameKey(m,tier)));
@@ -279,6 +279,13 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={})
    if(!groups.has(g))groups.set(g,{start,sport,pair,observedAt:snap.observedAt,rows:[]});
    const c=r.contextResearch,h=r.historyProfile;
    if(c?.status!=="paper_challenger"||!Number.isFinite(c.score)||c.score<0||c.score>1||!Array.isArray(h?.windows)||h.windows.length!==4){miss("research_score_unavailable");continue;}
+   if(requireNflContext&&sport==="NFL"){
+    const guard=require("../src/nfl-watchlist-full-context.cjs"),reason=guard.matchProof(nflProof,r,o,now);
+    if(reason){miss("nfl_full_context_hold");miss(reason);
+     const q=nflProof?.rows?.get(guard.key(o.offerId,r.tier,r.side,r.market,r.line,r.gameStartAt));
+     for(const code of new Set([...guard.publicReasons(r),...(q?.nflWatchlistContext?.reasons??[])]))if(/^[a-z0-9_]{1,80}$/.test(code))miss(code);
+     continue;}
+   }
    groups.get(g).rows.push({r,o,sides,score:c.score,member:[o.offerId,o.tier,o.line,sides]});
    stats.offers++;
   }
@@ -303,7 +310,7 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={})
   const lines=picks.map(({r,sides,score})=>{
    const h=r.historyProfile,w=h.windows,c=r.contextResearch,hh=h.headToHead,wl=h.workload;
    const used=COMPONENTS.filter((_,i)=>c.components&(1<<i)).map(x=>x.replace("_"," ")).join(", ");
-   const injury=c.availability==="unknown"?"none":c.availability;
+   const injury=c.availability==="unknown"?"unknown":c.availability;
    return "**"+label(r.player)+" ("+r.team+") — "+r.side+" "+r.line+" "+market(r.market)+"**\n"+
     "Hit L5 "+pct(w[0],5,r.side)+" · L10 "+pct(w[1],10,r.side)+" · L20 "+pct(w[3],20,r.side)+" · L20 avg "+num(w[3].mean)+
     " · H2H "+(hh?.n?(r.side==="Lower"?hh.lower:hh.higher)+"/"+hh.n+" (avg "+num(hh.mean)+")":"none")+
@@ -471,7 +478,14 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
  }
  return res;
 }
-module.exports={watchlistHistory,WATCHLIST_DESTS,watchlistWindowException,config,route,digests,verify,deliver,productionItems,namedObservations,goblinWatchlist,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
+async function productionWatchlists(a,report,inputs,now,convert,posted,verifiedDestinations){
+ const guard=require("../src/nfl-watchlist-full-context.cjs");
+ const nflProof=await guard.readProofs(a,report,now,day);
+ const build=tier=>!posted?{items:[],stats:{status:"history_unavailable"}}:verifiedDestinations[tier+"Watchlist"]==="verified"?
+   goblinWatchlist(report,inputs,now,convert,{tier,posted,requireNflContext:true,nflProof}):{items:[],stats:{status:"destination_unverified"}};
+ return {goblin:build("goblin"),standard:build("standard")};
+}
+module.exports={productionWatchlists,watchlistHistory,WATCHLIST_DESTS,watchlistWindowException,config,route,digests,verify,deliver,productionItems,namedObservations,goblinWatchlist,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
 if(require.main===module)(async()=>{
  const mode=process.env.ES_MODE??"verify",cfg=config(process.env);
  const exception=mode==="deliver"&&watchlistWindowException(Date.now(),process.env.ES_WINDOW_EXCEPTION)?process.env.ES_WINDOW_EXCEPTION:null;
@@ -511,8 +525,7 @@ if(require.main===module)(async()=>{
      process.exitCode=1;
      console.log(JSON.stringify({watchlist:"history_unavailable"}));
     }
-    const wl=!posted?{items:[],stats:{status:"history_unavailable"}}:v.destinations.goblinWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{posted}):{items:[],stats:{status:"destination_unverified"}};
-    const sw=!posted?{items:[],stats:{status:"history_unavailable"}}:v.destinations.standardWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{tier:"standard",posted}):{items:[],stats:{status:"destination_unverified"}};
+    const {goblin:wl,standard:sw}=await productionWatchlists(a,report,inputs,Date.now(),fromPartner,posted,v.destinations);
     watchlistStats={goblin:wl.stats,standard:sw.stats};const watchlist=[...wl.items,...sw.items];
     // Window exception: only the watchlist for games starting within the next hour.
     if(exception)items.splice(0,items.length,...watchlist.filter(x=>x.expiresAt<=now+3600000));

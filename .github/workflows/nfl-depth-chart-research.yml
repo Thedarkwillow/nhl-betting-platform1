@@ -1,0 +1,51 @@
+name: NFL depth-chart context research
+on:
+  pull_request:
+    paths:
+      - .github/workflows/nfl-depth-chart-research.yml
+      - scripts/nfl-depth-chart-pregame.cjs
+      - src/nfl-depth-chart-context.cjs
+      - test/nfl-depth-chart-context.test.cjs
+  workflow_run:
+    workflows: ['Pregame context holds']
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nfl-depth-chart-research-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/nfl-depth-chart-context.test.cjs
+      - if: github.event_name == 'pull_request'
+        name: Read real team-published sources (counts and digests only)
+        run: node scripts/nfl-depth-chart-pregame.cjs --audit
+  research:
+    needs: validation
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Archive independent depth and workload research with exact receipt readbacks
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: node scripts/nfl-depth-chart-pregame.cjs

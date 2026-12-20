@@ -5,6 +5,65 @@
 // model's Brier must beat the identical-row historical-frequency baseline with a slate-clustered 95% interval below
 // zero; calibration error (binned) <= 0.05. No hit-probability thresholds; no payout ranking (collected only).
 const dt=Date.parse;
+const ptDay=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"});
+const pacificSlate=at=>ptDay.format(new Date(at));
+const gradeJoinKey=r=>JSON.stringify([r.platform,r.offerId,r.asOf]);
+const present=v=>v!==null&&v!==undefined&&String(v).trim()!=="";
+const same=(a,b)=>present(a)&&present(b)&&String(a)===String(b);
+const sameClock=(a,b)=>Number.isFinite(dt(a))&&dt(a)===dt(b);
+const sameLine=(a,b)=>typeof a==="number"&&Number.isFinite(a)&&typeof b==="number"&&a===b;
+const normalizedOutcome=r=>r.outcome==="tie"?"push":r.outcome;
+const terminal=r=>["higher","lower","push","void"].includes(normalizedOutcome(r));
+const sameOptional=(a,b)=>a==null&&b==null||same(a,b);
+const sideKey=r=>JSON.stringify(Array.isArray(r.sides)?[...r.sides].sort():null);
+const tierKey=r=>JSON.stringify([r.sideTiers?.Higher??null,r.sideTiers?.Lower??null]);
+const baseKey=r=>JSON.stringify([r.baseline?.higher??null,r.baseline?.lower??null,r.baseline?.tie??null]);
+// Compare full grade identities, not merely the compact prediction key. The historic snapshot stores no
+// player/event identifiers, so any competing grade-side identity for its exact offer clock is quarantined.
+function sameGradeIdentity(a,b){
+ return ["platform","offerId","asOf","sport","market","eventId","playerId","period"].every(k=>sameOptional(a[k],b[k]))&&
+  (a.line==null&&b.line==null||sameLine(a.line,b.line))&&(a.startAt==null&&b.startAt==null||sameClock(a.startAt,b.startAt))&&
+  sameOptional(a.tier,b.tier)&&sideKey(a)===sideKey(b)&&tierKey(a)===tierKey(b)&&baseKey(a)===baseKey(b);
+}
+function conflictingGrades(a,b){
+ return !sameGradeIdentity(a,b)||(terminal(a)&&terminal(b)&&
+  (normalizedOutcome(a)!==normalizedOutcome(b)||!sameOptional(a.actual,b.actual)));
+}
+function indexGrades(grades){
+ const g=new Map();
+ for(const r of grades){
+  const k=gradeJoinKey(r),old=g.get(k);
+  if(r.outcome==="conflict"||old?.conflict||old&&conflictingGrades(old.row,r)){g.set(k,{conflict:true});continue;}
+  if(!old||!terminal(old.row)&&terminal(r)||terminal(old.row)&&terminal(r)&&
+   dt(r.officialFinalAt)<dt(old.row.officialFinalAt))g.set(k,{row:r});
+ }
+ return g;
+}
+function gradeIdentityReason(x,r){
+ if(!["sport","market","platform","offerId","asOf"].every(k=>present(x[k])&&present(r[k]))||
+  !present(r.eventId)||!present(r.playerId)||!present(r.period)||!Number.isFinite(x.line)||!Number.isFinite(r.line)||
+  !Number.isFinite(dt(x.startAt))||!Number.isFinite(dt(r.startAt)))return "identityMissing";
+ if(!["sport","market","platform","offerId","asOf"].every(k=>same(x[k],r[k]))||!sameLine(x.line,r.line)||
+  !sameClock(x.startAt,r.startAt)||["eventId","playerId","period","tier"].some(k=>present(x[k])&&!same(x[k],r[k])))return "identityMismatch";
+ return null;
+}
+function gradeOutcomeReason(x,r){
+ const o=normalizedOutcome(r);
+ if(o==="pending"||o==="void")return o;
+ if(!["higher","lower","push"].includes(o))return "otherOutcome";
+ const verifiedZero=r.actual===0&&r.settlement?.reason==="participated_no_stat_recorded"&&
+  r.settlement?.rule==="participated_stat_absent_from_complete_official_final_is_zero"&&
+  ["espn_category_absent_team_total_reconciled","espn_team_score_below_three_official_total_zero"].includes(r.settlement?.verification);
+ const finalAt=verifiedZero?r.settlement.resolvedAt:r.officialFinalAt;
+ if(!(dt(x.asOf)<dt(x.startAt)&&dt(x.startAt)<dt(finalAt)))return "invalidGradeClock";
+ if(!Number.isFinite(r.actual)||(r.actual>x.line?"higher":r.actual<x.line?"lower":"push")!==o)return "invalidGradeOutcome";
+ return o==="push"?"push":null;
+}
+function baselineOf(x,r){
+ const b=r.baseline;
+ if(b&&[b.higher,b.lower].every(v=>Number.isFinite(v)&&v>=0)&&b.higher+b.lower>0)return b.higher/(b.higher+b.lower);
+ return x.secondarySource===true&&Number.isFinite(x.historicalHigher)&&x.historicalHigher>0&&x.historicalHigher<1?x.historicalHigher:null;
+}
 const GATES={slates:10,rows:300,maxCalibrationError:0.05};
 function ece(xs){const b=Array.from({length:10},()=>({n:0,p:0,y:0}));for(const x of xs){const k=Math.min(9,Math.floor(x.p*10));b[k].n++;b[k].p+=x.p;b[k].y+=x.y;}
  return xs.length?b.reduce((s,v)=>s+(v.n?v.n*Math.abs(v.p/v.n-v.y/v.n):0),0)/xs.length:null;}
@@ -17,31 +76,33 @@ const r4=v=>Math.round(v*1e4)/1e4;
 function evaluate(snapshots,grades){
  // Every grade row is kept with its status so each archived prediction that does not count is classified, never
  // silently dropped. Identity must agree on sport, market and line whenever both sides record them.
- const g=new Map();for(const r of grades)g.set(JSON.stringify([r.platform,r.offerId,r.asOf]),r);
- const slices=new Map(),rejected={noRevision:0,byGroup:{}},seen=new Set();
+ const g=indexGrades(grades);
+ const slices=new Map(),rejected={noRevision:0,conflictingForecasts:0,byGroup:{}},seen=new Set();
  const bump=(x,why)=>{const k=[x.platform,x.sport,x.tier??"standard"].join("|"),b=rejected.byGroup[k]??={};b[why]=(b[why]??0)+1;};
- const same=(a,b)=>a==null||b==null||String(a)===String(b);
  for(const s of snapshots)for(const x of s.rows){
-  const key=JSON.stringify([x.platform,x.offerId,x.asOf]);
+  const key=gradeJoinKey(x);
   if(!(dt(s.readbackAt)<dt(x.startAt)-15*60000)){bump(x,"lateArchive");continue;}
-  const r=g.get(key);if(!r){bump(x,"missingGrade");continue;}
-  if(!same(x.sport,r.sport)||!same(x.market,r.market)||!(x.line==null||r.line==null||Number(x.line)===Number(r.line))){bump(x,"identityMismatch");continue;}
-  if(r.outcome==="pending"){bump(x,"pending");continue;}if(r.outcome==="void"){bump(x,"void");continue;}if(r.outcome==="push"){bump(x,"push");continue;}
-  if(!["higher","lower"].includes(r.outcome)){bump(x,"otherOutcome");continue;}
-  // Secondary (Odds API) offers carry no grade-side baseline: use the historical frequency the snapshot archived
-  // pregame on the row itself (never recomputed after the game).
-  const y=r.outcome==="higher"?1:0,h=r.baseline&&(r.baseline.higher+r.baseline.lower)>0?r.baseline.higher/(r.baseline.higher+r.baseline.lower):
-   x.secondarySource===true&&Number.isFinite(x.historicalHigher)&&x.historicalHigher>0&&x.historicalHigher<1?x.historicalHigher:null;
+  if(!(dt(x.asOf)<=dt(s.readbackAt))){bump(x,"invalidArchiveClock");continue;}
+  const v=g.get(key);if(!v){bump(x,"missingGrade");continue;}
+  if(v.conflict){bump(x,"gradeConflict");continue;}
+  const r=v.row,identity=gradeIdentityReason(x,r);
+  if(identity){bump(x,identity);continue;}
+  const reason=gradeOutcomeReason(x,r);if(reason){bump(x,reason);continue;}
+  // Use only the archived baseline, or the secondary threshold's own pregame historical frequency.
+  const y=r.outcome==="higher"?1:0,h=baselineOf(x,r);
   if(h==null){bump(x,"missingBaseline");continue;}
   if(!seen.has(key)){seen.add(key);bump(x,"decided");}
-  for(const [m,p] of Object.entries(x.pHigher)){if(!Number.isFinite(p))continue;
+  for(const [m,p] of Object.entries(x.pHigher)){if(!Number.isFinite(p)||p<0||p>1)continue;
    // Exact revision from the archived snapshot document itself (never inferred from the alias). V5 is development
    // (layer weights refit daily), so its slices are reported but never qualify until it is frozen with a reserve.
    const rev=m==="v5"?s.v5?.revision:s.revisions?.[m];if(!/^[0-9a-f]{16}$/.test(String(rev??""))){rejected.noRevision++;continue;}
    const k=JSON.stringify([m,rev,x.platform,x.tier??"standard",x.sport,x.market]);
-   const a=slices.get(k)??slices.set(k,new Map()).get(k);a.set(key,{p,h,y,slate:String(x.asOf).slice(0,10)});}}
+   const a=slices.get(k)??slices.set(k,new Map()).get(k),old=a.get(key),readback=dt(s.readbackAt);
+   if(old?.conflict)continue;
+   if(old&&!/^v5/.test(m)&&old.p!==p){a.set(key,{conflict:true});rejected.conflictingForecasts++;continue;}
+   if(!old||readback<old.readback)a.set(key,{p,h,y,slate:pacificSlate(x.startAt),readback});}}
  const out=[];
- for(const [k,m] of slices){const xs=[...m.values()],[model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=!/^v5/.test(model);
+ for(const [k,m] of slices){const xs=[...m.values()].filter(x=>!x.conflict);if(!xs.length)continue;const [model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=!/^v5/.test(model);
   const brier=xs.reduce((s,x)=>s+(x.p-x.y)**2,0)/xs.length,base=xs.reduce((s,x)=>s+(x.h-x.y)**2,0)/xs.length,e=ece(xs),d=xs.length>=GATES.rows&&slates>=GATES.slates?clusteredDiff(xs):null;
   const qualified=frozen&&slates>=GATES.slates&&xs.length>=GATES.rows&&!!d&&d.ci95[1]<0&&e<=GATES.maxCalibrationError;
   // Side the model leans to (p>=0.5 Higher, else Lower) and how often that side won; informational only.
@@ -64,4 +125,79 @@ function rollup(slices){
  return [...g.values()].map(({w,...a})=>({...a,...Object.fromEntries(Object.entries(w).map(([f,v])=>[f,a.rows?Math.round(v/a.rows*1e4)/1e4:null])),
   brierVsHistorical:a.rows?Math.round((w.brier-w.historicalBrier)/a.rows*1e5)/1e5:null})).sort((x,y)=>x.sport.localeCompare(y.sport)||x.tier.localeCompare(y.tier)||x.model.localeCompare(y.model));
 }
-module.exports={evaluate,rollup,GATES,ece};
+// Descriptive research only. Rank a common, genuinely pregame universe before examining settlements.
+// Separate exact model revisions, original platforms, sports and markets. Do not rank only decided rows;
+// unresolved/invalid/side-ineligible selections stay in the denominator of selected candidates.
+const BANDS=[1,5,10,20,100];
+const validP=p=>Number.isFinite(p)&&p>=0&&p<=1;
+const direction=p=>p>0.5?"higher":p<0.5?"lower":null;
+const offeredStandard=(r,side)=>!!side&&Array.isArray(r.sides)&&r.sides.includes(side==="higher"?"Higher":"Lower")&&
+ (r.sideTiers?.[side==="higher"?"Higher":"Lower"]??r.tier)==="standard";
+function wilson(w,n){
+ if(!n)return null;const z=1.959963984540054,p=w/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,m=z*Math.sqrt((p*(1-p)+z*z/(4*n))/n)/d;
+ return [r4(Math.max(0,c-m)),r4(Math.min(1,c+m))];
+}
+const newMetrics=()=>({v3:{hits:0,brier:0},v5:{hits:0,brier:0},historical:{hits:0,brier:0},alwaysHigher:{hits:0}});
+const finishMetrics=(acc,n)=>n?Object.fromEntries(Object.entries(acc).map(([k,v])=>[k,{hits:v.hits,hitRate:r4(v.hits/n),wilson95:wilson(v.hits,n),...(v.brier!=null?{brier:Math.round(v.brier/n*1e5)/1e5}:{})}])):null;
+const sideCell=()=>({selected:0,decided:0,hits:0,acc:newMetrics()});
+const finishSide=({acc,...c})=>({...c,hitRate:c.decided?r4(c.hits/c.decided):null,wilson95:wilson(c.hits,c.decided),metrics:finishMetrics(acc,c.decided)});
+function addMetrics(acc,x,r,h,y){
+ for(const [model,p] of [["v3",x.pHigher.v3],["v5",x.pHigher.v5],["historical",h]]){acc[model].hits+=Number(direction(p)===r.outcome);acc[model].brier+=(p-y)**2;}
+ acc.alwaysHigher.hits+=y;
+}
+function pairedStandardBands(snapshots,grades){
+ const groups=new Map(),g=indexGrades(grades);
+ for(const s of snapshots){
+  const v3=s.revisions?.v3,v5=s.v5?.revision;
+  if(!/^[a-f0-9]{16}$/.test(v3??"")||!/^[a-f0-9]{16}$/.test(v5??""))continue;
+  for(const x of s.rows){
+   if(x.tier!=="standard"||x.secondarySource===true||!["PrizePicks","Underdog"].includes(x.platform)||
+    !["NBA","NHL","NFL"].includes(x.sport)||!present(x.market)||!present(x.offerId)||!Number.isFinite(x.line)||
+    !(dt(x.asOf)<=dt(s.readbackAt)&&dt(s.readbackAt)<dt(x.startAt)-15*60000)||
+    !validP(x.pHigher?.v3)||!validP(x.pHigher?.v5))continue;
+   const key=JSON.stringify([v3,v5,x.platform,x.sport,x.market]),m=groups.get(key)??groups.set(key,new Map()).get(key);
+   // Earliest immutable appearance of each exact offered threshold/event clock, not one observation per rescore.
+   const id=JSON.stringify([x.offerId,x.line,x.startAt]),o=m.get(id),at=dt(x.asOf),readback=dt(s.readbackAt);
+   if(o&&at===o.at&&(x.pHigher.v3!==o.x.pHigher.v3||readback===o.readback&&x.pHigher.v5!==o.x.pHigher.v5)){o.conflict=true;continue;}
+   if(!o||at<o.at||at===o.at&&readback<o.readback&&!o.conflict)m.set(id,{x,at,readback,slate:pacificSlate(x.startAt),id});
+  }
+ }
+ const out=[];
+ for(const [key,offers] of groups){
+  const [v3Revision,v5Revision,platform,sport,market]=JSON.parse(key),bySlate=new Map(),bands=[];
+  for(const v of offers.values())if(!v.conflict)(bySlate.get(v.slate)??bySlate.set(v.slate,[]).get(v.slate)).push(v);
+  const candidates=[...bySlate.values()].reduce((n,x)=>n+x.length,0);
+  for(const rankModel of ["v3","v5"]){
+   const sorted=[...bySlate.values()].map(a=>[...a].sort((u,v)=>Math.abs(v.x.pHigher[rankModel]-.5)-Math.abs(u.x.pHigher[rankModel]-.5)||u.id.localeCompare(v.id)));
+   for(const topPercent of BANDS){
+    const selected=sorted.flatMap(a=>a.slice(0,Math.ceil(a.length*topPercent/100)));
+    const b={rankModel,topPercent,selected:selected.length,slates:sorted.length,pairedDecided:0,missingGrade:0,gradeConflict:0,identityMissing:0,identityMismatch:0,
+     pending:0,void:0,push:0,invalidGradeClock:0,invalidGradeOutcome:0,otherOutcome:0,missingBaseline:0,sideUnavailable:0,tiedDirection:0};
+    const side={higher:sideCell(),lower:sideCell(),none:sideCell()},acc=newMetrics();
+    for(const {x} of selected){
+     const rankSide=direction(x.pHigher[rankModel]);side[rankSide??"none"].selected++;
+     const v=g.get(gradeJoinKey(x));if(!v){b.missingGrade++;continue;}if(v.conflict){b.gradeConflict++;continue;}
+     const r=v.row,reason=gradeIdentityReason(x,r)??gradeOutcomeReason(x,r);
+     if(reason){b[reason]=(b[reason]??0)+1;continue;}
+     const h=baselineOf(x,r),d3=direction(x.pHigher.v3),d5=direction(x.pHigher.v5);
+     if(!offeredStandard(r,"higher")||d3&&!offeredStandard(r,d3)||d5&&!offeredStandard(r,d5)){b.sideUnavailable++;continue;}
+     if(h==null){b.missingBaseline++;continue;}
+     const dh=direction(h);
+     if(!d3||!d5||!dh){b.tiedDirection++;continue;}
+     if(!offeredStandard(r,dh)){b.sideUnavailable++;continue;}
+     const y=r.outcome==="higher"?1:0;
+     b.pairedDecided++;side[rankSide].decided++;side[rankSide].hits+=Number(rankSide===r.outcome);
+     addMetrics(acc,x,r,h,y);addMetrics(side[rankSide].acc,x,r,h,y);
+    }
+    const n=b.pairedDecided;
+    b.metrics=finishMetrics(acc,n);
+    b.bySide=Object.fromEntries(Object.entries(side).map(([k,v])=>[k,finishSide(v)]));
+    bands.push(b);
+   }
+  }
+  out.push({sport,platform,market,tier:"standard",v3Revision,v5Revision,candidates,conflictingForecasts:offers.size-candidates,slates:bySlate.size,bands});
+ }
+ return {researchOnly:true,modelApproved:false,selection:"earliest timely same-snapshot V3/V5 per offer threshold and event clock; rank absolute probability distance from 0.5 within Pacific game slate and exact revision/platform/sport/market; ceil quota, stable offer tie-break; outcomes never select rows",comparison:"all four directions on identical independently decided selections with verified available Standard sides and pregame historical baseline; missing grades/side evidence remain held; Wilson intervals descriptive, not slate-clustered qualification",groups:out};
+}
+module.exports={evaluate,rollup,GATES,ece,gradeJoinKey,gradeIdentityReason,gradeOutcomeReason,baselineOf,indexGrades,conflictingGrades,terminal,pacificSlate,pairedStandardBands};
+

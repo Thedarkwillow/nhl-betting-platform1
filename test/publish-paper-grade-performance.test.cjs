@@ -15,3 +15,46 @@ test("missing or invalid settlements stop safely",async()=>{
  await a.rejects(run(store({}),{now:()=>new Date("2026-12-07T20:00:00Z")}),/no_settlement_archive/);
  await a.rejects(run(store({"morning/paper-cal-v1/assessments/2026-12-07.json":{kind:"x"}}),{now:()=>new Date("2026-12-07T20:00:00Z")}),/invalid_settlement_archive/);
 });
+
+
+test("historical requested forecasts discover immutable intraday-only grades after Pacific midnight and two-day rollover",async()=>{
+ const {load}=require("../scripts/publish-paper-grade-performance.cjs");
+ const original=row({asOf:"2026-12-07T01:00:00Z",startAt:"2026-12-07T04:00:00Z"});
+ const resolved={...original,outcome:"higher",actual:25,officialFinalAt:"2026-12-07T07:00:00Z"};
+ const doc=g=>({kind:"restricted_morning_paper_settlement_v1",grades:g});
+ const archive=store({"morning/paper-cal-v1/assessments/2026-12-10.json":doc([original]),
+  "morning/paper-cal-v1/assessments/2026-12-07-intraday-2330.json":doc([resolved])});
+ const result=await load(archive,{now:()=>new Date("2026-12-10T20:00:00Z"),lookbackDays:7,historicalTargets:[original]});
+ a.equal(result.rows.length,1);a.equal(result.rows[0].outcome,"higher");
+ a.equal(result.sources.historicalIntraday.recoveredTargets,1);a.equal(result.sources.historicalIntraday.unresolvedTargets,0);
+ a.equal(result.sources.historicalIntraday.completeDiscovery,false);
+});
+
+test("conflicting terminal archive grades are quarantined instead of overwritten or treated as pending",async()=>{
+ const {load}=require("../scripts/publish-paper-grade-performance.cjs");
+ const r=row({startAt:"2026-12-06T23:00:00Z",officialFinalAt:"2026-12-07T02:00:00Z",outcome:"higher",actual:25});
+ const doc=g=>({kind:"restricted_morning_paper_settlement_v1",grades:g});
+ const result=await load(store({"morning/paper-cal-v1/assessments/2026-12-06.json":doc([r]),
+  "morning/paper-cal-v1/assessments/2026-12-07.json":doc([{...r,outcome:"lower",actual:18}])}),{now:()=>new Date("2026-12-07T20:00:00Z")});
+ a.equal(result.rows.length,0);a.equal(result.conflictedRows.length,1);a.equal(result.sources.conflictingGradeAppearances,1);
+});
+
+test("qualification report connects retained older intraday grade and exact paired bands without any source collection",async()=>{
+ const {createHash}=require("node:crypto"),{run:qualification}=require("../scripts/report-model-qualification.cjs");
+ const day="2026-12-10",base="morning/challenger-pregame-v1/"+day;
+ const original=row({asOf:day+"T14:00:00Z",startAt:day+"T23:00:00Z",baseline:{higher:.6,lower:.4,tie:0}});
+ const x={sport:original.sport,platform:original.platform,tier:original.tier,market:original.market,line:original.line,
+  offerId:original.offerId,asOf:original.asOf,startAt:original.startAt,pHigher:{v3:.7,v5:.6}};
+ const doc={kind:"restricted_challenger_pregame_v1",date:day,revisions:{v3:"aaaaaaaaaaaaaaaa"},v5:{revision:"bbbbbbbbbbbbbbbb"},rows:[x]};
+ const key=base+"/snapshot.json",digest=createHash("sha256").update(JSON.stringify(doc)).digest("hex");
+ const settled={...original,outcome:"higher",actual:25,officialFinalAt:"2026-12-11T02:00:00Z"};
+ const archive=store({[key]:doc,[base+"/index/0.json"]:{key,digest,readbackAt:day+"T15:00:00Z"},
+  "morning/paper-cal-v1/assessments/2026-12-14.json":{kind:"restricted_morning_paper_settlement_v1",grades:[original]},
+  "morning/paper-cal-v1/assessments/2026-12-11-intraday-2330.json":{kind:"restricted_morning_paper_settlement_v1",grades:[settled]}});
+ const q=await qualification(archive,{now:()=>new Date("2026-12-14T20:00:00Z")});
+ a.equal(q.snapshots,1);a.equal(q.qualifiedSlices,0);a.equal(q.slices.length,2);
+ a.equal(q.gradeSources.historicalIntraday.recoveredTargets,1);
+ a.equal(q.standardConfidenceBands.groups[0].bands[0].pairedDecided,1);
+ a.equal(q.standardConfidenceBands.groups[0].bands[0].metrics.v5.hitRate,1);
+ a.doesNotMatch(JSON.stringify(q),/secret|"offerId"|"playerId"|"eventId"/);
+});

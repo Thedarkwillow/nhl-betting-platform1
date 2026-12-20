@@ -117,14 +117,16 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   const statuses=await readStatuses(a,board),pv=sport==="NHL"?await preview.read(a,at):[];
   const rp=sport==="NFL"?null:await require("./morning-court-ice-role-shadow.cjs").readPacket(a,sport,at).catch(()=>null);
   const inputs=await P.prepare(a,sport,at,rp,events,{includeNhlHistory:pv.length>0});
-  const bind=A.bind({board,events,statusFn:statusLookup(board,statuses,events,sportsSchedule(events,sport)),previewPackets:pv,previewLookup:preview.lookup,goalieClaims:inputs.goalieClaims,providerClaims:inputs.providerClaims});
+  const roleEvidence=sport==="NFL"?await require("./collect-nfl-lineup-role-evidence.cjs").read(a,at):{claims:[]};
+  count.startingQbHistory=roleEvidence.history?.doc.rows.length??0;count.snapHistory=inputs.nflSnapPacket?.rows.length??0;
+  const bind=A.bind({board,events,statusFn:statusLookup(board,statuses,events,sportsSchedule(events,sport)),previewPackets:pv,previewLookup:preview.lookup,goalieClaims:inputs.goalieClaims,providerClaims:inputs.providerClaims,roleEvidence});
   const squads=new Set(pp.flatMap(p=>[p.offer.team,p.offer.opponent]).map(t=>sport==="NFL"?D.canon(t):t)),markets=new Set(pp.map(p=>p.offer.market));markets.add(sport==="NBA"?"points":sport==="NHL"?"sog":"passing_attempts");markets.add("__lineup_presence");
   const claims=new Map(),claimIds=new Set(),claimDigests=new Set();
   for(const p of pp){const c=bind(p.offer);claims.set(key(p.row),c);for(const x of c){claimIds.add(x.playerId);if(hash(x.digest))claimDigests.add(x.digest);}}
   count.sourceClaims=[...claims.values()].filter(x=>x.length).length;count.sourceDigests=claimDigests.size;
   const hist=[...history(root,at,{context:true,sport}),...(inputs.lineupPresenceRows??[]),...(inputs.lineupMarketRows??[])].filter(r=>markets.has(r.market)&&(squads.has(sport==="NFL"?D.canon(r.team):r.team)||claimIds.has(String(r.playerId))));
   const nflDocs=sport==="NFL"&&count.sourceClaims?readDocs(root,[year-1,year],{notAfter:at,allowMissing:true}):[];
-  const ix=M.index(hist,at,sport,{...inputs,nflDocs});
+  const ix=M.index(hist,at,sport,{...inputs,nflDocs,qbRows:roleEvidence.history?.doc.rows??[]});
   for(const p of pp){
    if(!(dt(p.offer.startAt)>clock()+15*MIN))continue;
    const parent=p.row.pHigher.v5_pregame,ctx=claims.get(key(p.row))??[],dp=depth.get(key(p.row)),d=dp?.row&&String(dp.row.playerId)===String(p.offer.playerId)&&String(dp?.row?.eventId)===String(p.offer.eventId)&&dp.row.team===p.offer.team?dp.row:null;
@@ -139,7 +141,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
    count.scored++;if(Math.abs(result-parent)>1e-9)count.changed++;
    output.push({platform:p.row.platform,sport,market:p.row.market,tier:p.row.tier,offerId:p.row.offerId,asOf:p.row.asOf,startAt:p.row.startAt,line:p.row.line,
     playerId:p.offer.playerId,eventId:p.offer.eventId,pHigher:{[CONTROL]:parent,[MODEL]:result},sourceParent:p.doc.key,parentReadbackAt:p.doc.readbackAt,parentRevision:p.doc.revisions.v5_pregame,
-    evidence:{identityDigests:digests,claimDigests:[...new Set(ctx.map(x=>x.digest))],depthDigest:d?dp.digest:null,depthSource:d?.source?.digest??null,context:contextual,adjusted},approved:false,calibrated:false});
+    evidence:{identityDigests:digests,claimDigests:[...new Set(ctx.map(x=>x.digest))],depthDigest:d?dp.digest:null,depthSource:d?.source?.digest??null,startingQbHistoryDigest:roleEvidence.history?.digest??null,snapHistoryDigest:inputs.nflSnapPacket?.packetDigest??null,context:contextual,adjusted},approved:false,calibrated:false});
   }
  }
  if(S.protectedWindow(clock()))return {status:"protected_window_skip",date,summary};

@@ -7,6 +7,14 @@ on:
       - "scripts/lineup-position-history.cjs"
       - "scripts/lineup-conditioned-receipts.cjs"
       - "scripts/role-propline-archive-reader.cjs"
+      - "scripts/collect-role-source-context.cjs"
+      - "scripts/collect-nfl-lineup-role-evidence.cjs"
+      - "scripts/collect-nfl-position-snaps.cjs"
+      - "scripts/collect-propline-lineups.cjs"
+      - "src/nfl-lineup-role-source.cjs"
+      - "src/propline-lineup-source.cjs"
+      - "test/propline-lineups.test.cjs"
+      - "test/nfl-lineup-role-source.test.cjs"
       - "src/lineup-conditioned-research.cjs"
       - "src/lineup-position-evidence.cjs"
       - "src/nfl-position-snap-evidence.cjs"
@@ -16,6 +24,15 @@ on:
     workflows: ['V5 near-game rescore (development, immutable)', 'NFL depth-chart context research']
     types: [completed]
   workflow_dispatch:
+    inputs:
+      propline_remaining:
+        description: 'Optional free-tier remaining requests actually observed on dashboard'
+        type: string
+        required: false
+      propline_observed_at:
+        description: 'UTC ISO timestamp of that dashboard observation (not credentials)'
+        type: string
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -30,7 +47,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/v5-role-workload-pregame.test.cjs test/lineup-conditioned-research.test.cjs test/nfl-depth-chart-context.test.cjs
+      - run: node --test test/v5-role-workload-pregame.test.cjs test/lineup-conditioned-research.test.cjs test/nfl-depth-chart-context.test.cjs test/propline-lineups.test.cjs test/nfl-lineup-role-source.test.cjs
   archive:
     needs: regression
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success')
@@ -41,6 +58,16 @@ jobs:
         with: {ref: main, persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
+      - name: Capture and read back actual public source context (no paid route)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
+          PROPLINE_QUOTA_SEED_REMAINING: ${{ inputs.propline_remaining }}
+          PROPLINE_QUOTA_SEED_OBSERVED_AT: ${{ inputs.propline_observed_at }}
+        run: node scripts/collect-role-source-context.cjs
       - name: Read actual immutable data and score matched prospective development rows
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}

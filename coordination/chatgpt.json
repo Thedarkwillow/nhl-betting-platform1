@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-20T00:00:40Z",
+  "updatedAt": "2026-12-20T00:18:08Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -206,20 +206,33 @@
       "dependsOn": "#1277 Dota/CS2/LoL remains separate; no shared settlement changes or rekey."
     },
     {
-      "task": "RP-PUBLIC-MATCHUP-DETAIL-63 / NFL-WATCHLIST-FULL-CONTEXT-ISOLATED",
-      "status": "blocked",
+      "task": "RP-PUBLIC-MATCHUP-DETAIL-63 / NFL-WATCHLIST-FULL-CONTEXT-PRODUCTION",
+      "status": "active",
       "paths": [
         "src/nfl-watchlist-live-context.cjs",
         "scripts/audit-nfl-watchlist-context-coverage.cjs",
         "test/nfl-watchlist-live-context.test.cjs",
-        "docs/development-reports/2026-12-19-nfl-watchlist-full-context.md"
+        "docs/development-reports/2026-12-19-nfl-watchlist-full-context.md",
+        "src/nfl-watchlist-full-context.cjs",
+        "scripts/nfl-watchlist-context-receipts.cjs",
+        "test/nfl-watchlist-full-context.test.cjs",
+        "docs/development-reports/2026-12-19-nfl-watchlist-production-context.md",
+        "scripts/discord-bot-destinations.cjs",
+        "scripts/multisport-board-model-intake.cjs",
+        "scripts/archived-all-tier-context.cjs",
+        "scripts/context-holds.cjs",
+        "test/discord-bot-destinations.test.cjs",
+        "test/context-holds.test.cjs",
+        "test/archived-all-tier-context.test.cjs",
+        ".github/workflows/discord-bot-destinations.yml",
+        ".github/workflows/multisport-board-model-intake.yml"
       ],
       "prs": [
         1284
       ],
-      "lastVerified": "9/9 local isolated tests passed, 224 upcoming NFL shortlist rows (216 unknown availability; 224 full context unverified); no production changes.",
-      "next": "Await review and merge eligibility of isolated adapter; coordinate full-context receipts, scoring and Discord gate integration with the active lane owners. No shared file edits until accepted ownership.",
-      "dependsOn": "Existing Claude Models and Infrastructure claims; #1283 scope acceptance and exact path review."
+      "lastVerified": "Owner explicitly authorized ChatGPT takeover for this scope regardless of prior ownership. PR #1284 updated to production integration commit 6fcf999e39d548b06f264e4e601770e415561873; 12 local tests pass, hosted tests queued; no production deployment yet.",
+      "next": "Check hosted tests, repair any regression, merge only when all applicable checks pass and outside protected windows. Verify genuine post-merge model and Discord readbacks. Complete actual lineup/workload/injury source producer; no claims of full coverage.",
+      "dependsOn": "No ownership blocker for this scope per owner. Do not cancel running jobs or alter frozen revisions. Underlying current/ historical context evidence, hosted checks and live readback still required."
     }
   ],
   "handoffs": [

@@ -44,7 +44,31 @@ test("collect archives once per game with done markers, quarantines failures and
  const before=calls;const r2=await m.collect(arc,{root,client,pause:async()=>{},maxRequests:4,minGap:0});
  a.ok(r2.alreadyDone>=r.archived);
 });
+// Synthetic official box: uniqueness is intentional, not an accidental property of a moving archive.
+function signatureFixture({ambiguous=false}={}){
+ const player=(playerId,player,team,home,points,rebounds,assists,threePointersMade,minutes)=>({playerId,player,team,home,appeared:true,points,rebounds,assists,threePointersMade,minutes});
+ const rows=[
+  player("101","Home Alpha","BOS",true,18,6,4,2,30),
+  player("102","Home Beta","BOS",true,10,3,2,0,24),
+  player("201","Away Alpha","NYK",false,16,5,3,2,29),
+  player("202","Away Beta","NYK",false,12,4,1,0,25)
+ ];
+ if(ambiguous)for(const k of ["points","rebounds","assists","threePointersMade","minutes"])rows[1][k]=rows[0][k];
+ return {gameId:"0022600001",startAt:"2026-11-01T00:00:00Z",home:"BOS",away:"NYK",doc:{rows}};
+}
 test("a name variant binds only through a unique identical box signature",()=>{
- const s=summary(t);const blk=s.boxscore.players[0].statistics[0];blk.athletes[0].athlete.displayName="Totally Different Name";
- const g=m.reconcileGame(s,t);a.equal(g.players.filter(p=>p.identityMethod==="box_signature").length,1);
+ const target=signatureFixture(),s=summary(target);
+ s.boxscore.players[0].statistics[0].athletes[0].athlete.displayName="Totally Different Name";
+ const g=m.reconcileGame(s,target),matched=g.players.filter(p=>p.identityMethod==="box_signature");
+ a.equal(matched.length,1);a.equal(matched[0].playerId,"101");
+ a.equal(g.players.length,target.doc.rows.length);
+});
+test("ambiguous and mismatched box signatures quarantine rather than guess identity",()=>{
+ const target=signatureFixture({ambiguous:true}),s=summary(target);
+ s.boxscore.players[0].statistics[0].athletes[0].athlete.displayName="Totally Different Name";
+ a.throws(()=>m.reconcileGame(s,target),/espn_player_identity/);
+ const unique=signatureFixture(),bad=summary(unique),blk=bad.boxscore.players[0].statistics[0];
+ blk.athletes[0].athlete.displayName="Totally Different Name";
+ blk.athletes[0].stats[blk.labels.indexOf("REB")]="99";
+ a.throws(()=>m.reconcileGame(bad,unique),/espn_player_identity/);
 });

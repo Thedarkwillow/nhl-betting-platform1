@@ -60,3 +60,11 @@ test("all model recommendations denied absent approved exact contextual proof; o
  a.equal(gate.admit(it,[{status:"complete",packetDigest:d,validUntil:now+1000}]),true);
  a.equal(gate.allowed(it,now),true);a.equal(gate.allowed({...it,content:"altered"},now),false);a.equal(gate.allowed(it,now+1000),false);
 });
+
+
+test("NHL power-play markets require explicit power-play unit and historical PP-specific workload",()=>{
+ const q=fixture("NHL","goblin","Lower");
+ q.market="powerPlayPoints";q.fullContextSportsbook.market=q.market;q.fullContextSportsbook.fit.market=q.market;
+ const r=G.assess(q,at);a.equal(r.status,"hold");a.equal(r.score,null);
+ a.ok(r.missing.includes("current_power_play_unit"));a.ok(r.missing.includes("power_play_workload"));
+});

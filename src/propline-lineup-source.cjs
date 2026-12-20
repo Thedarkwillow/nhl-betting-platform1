@@ -69,4 +69,37 @@ function normalize(doc,sport,events,nfl,at){
  }
  return {rows,matched,sourceGames:doc.games.length};
 }
-module.exports={normalize,sportKeys,team};
+// PropLine injury report is a current team-level adverse-status source,
+// NOT a complete event roster or medical clearance. Bind only exact IDs
+// to a unique current event and roster. NBA official game claims must
+// explicitly match the target game, and override older ESPN evidence.
+function normalizeInjuries(doc,sport,events,nfl,at){
+ if(doc?.sport!==sportKeys[sport]||!Array.isArray(doc.players)||doc.players.length>5000||doc.count!==doc.players.length)throw Error("propline_injury_schema");
+ const rows=[],seen=new Set();
+ const codes={out:"out",doubtful:"doubtful",questionable:"questionable",game_time_decision:"questionable",day_to_day:"questionable",out_first_half:"questionable",injured_list:"questionable",suspended:"questionable"};
+ for(const p of doc.players){
+  const tm=team(sport,p.team_abbr);
+  if(typeof p.player_id!=="string"||!tm||doc.players.filter(x=>x.player_id===p.player_id&&team(sport,x.team_abbr)===tm).length!==1)continue;
+  const eligible=events.filter(e=>e.sport===sport&&e.teams?.length===2&&e.teams.some(t=>team(sport,t.code)===tm)&&Array.isArray(e.roster)&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(at)<dt(e.startAt)-900000&&dt(e.startAt)<=dt(at)+6*3600000);
+  if(eligible.length!==1)continue;
+  const e=eligible[0],id=String(e.eventId);
+  let match={event:e,nflGame:null,nfl:null};
+  if(sport==="NFL"){
+   const found=nfl.flatMap(x=>hash(x.digest)&&dt(x.doc?.observedAt)<=dt(at)?(x.doc.games??[]).filter(g=>String(g.gameId)===id&&dt(g.startAt)===dt(e.startAt)&&g.completedScoreObserved===false&&e.teams.every(t=>team(sport,t.code)===team(sport,t.homeAway==="home"?g.home:g.away))).map(g=>({event:e,nflGame:g,nfl:x})):[]);
+   if(found.length!==1)continue;match=found[0];
+  }
+  const player=exactPlayer(sport,p,tm,match);if(!player)continue;
+  let kind=codes[p.status_code],reportedAt=p.source_updated_at,scope="current_team_injury_report";
+  const official=sport==="NBA"&&dt(p.official_game_at)===dt(e.startAt)&&dt(p.official_report_at)<=dt(at)&&dt(at)-dt(p.official_report_at)<=12*3600000&&dt(p.official_report_at)>=dt(reportedAt);
+  if(official){
+   kind=codes[String(p.official_status).toLowerCase()];reportedAt=p.official_report_at;scope="nba_official_game_injury_report";
+  }else if(sport==="NBA"&&p.official_status&&["available","probable"].includes(String(p.official_status).toLowerCase())&&dt(p.official_report_at)>=dt(reportedAt))continue;
+  // A stale or not-yet-published report does not support an actionable role.
+  if(!kind||!(dt(reportedAt)<=dt(at)&&dt(at)-dt(reportedAt)<=72*3600000))continue;
+  const k=JSON.stringify([id,tm,player.playerId]);if(seen.has(k))continue;seen.add(k);
+  rows.push({sport,eventId:id,startAt:e.startAt,team:tm,playerId:String(player.playerId),position:player.position??null,
+   kind,providerStatus:"reported",providerRole:null,reportScope:scope,providerRawStatus:p.status_code,positivePregameRosterVerified:false,positiveParticipationVerified:false,reportedAt,observedAt:at,identityDigests:e.identityProofs,...(match.nfl?{nflIdentityDigest:match.nfl.digest}:{})});
+ }
+ return {rows,matched:new Set(rows.map(x=>x.eventId)).size,sourceGames:0,sourcePlayers:doc.players.length};
+}
+module.exports={normalize,normalizeInjuries,sportKeys,team};

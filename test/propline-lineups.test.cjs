@@ -123,3 +123,47 @@ test("NFL PropLine QB switch reaches receiver model through current verified cro
 });
 
 test("near-reserve seed blocks all requests",async()=>{const {a,map,store}=mem();seed(map,100);const r=await C.collect(a,{clock:()=>at,key:"fixture",store,client:async()=>{throw Error("must not call")}});assert.equal(r.requests,0);assert.equal(r.status,"quota_seed_invalid");});
+test("daily bootstrap makes one documented free request, persists actual quota, resumes same ledger without operator input",async()=>{
+ const {a,map,store}=mem(),x=nba(),calls=[];
+ const opts={clock:()=>at,key:"fixture-only",autoBootstrap:true,identity:async()=>[x.e],nfl:async()=>[],store,
+  client:async(url)=>{calls.push(url);return new Response(JSON.stringify(url.endsWith("/sports")?[]:x.doc),{headers:headers(9+calls.length)});}};
+ const s=await C.collect(a,opts);assert.equal(s.requests,2);assert.equal(s.bootstrapQuotaRemaining,990);assert.equal(s.sports.NBA.quotaRemaining,989);
+ assert.ok(map.has("morning/propline-lineups-v1/quota/2026-12-20/bootstrap/response.json"));
+ assert.equal((await C.collect(a,opts)).requests,0);assert.equal(calls.length,2);
+});
+test("daily bootstrap does not retry unknown, non-free or reserve-exhausted responses",async()=>{
+ const x=nba();
+ for(const [response,status] of [[new Response("",{status:429}),"quota_bootstrap_http_429"],[new Response("",{headers:headers(900)}),"daily_reserve"],[new Response("",{headers:new Headers()}),"quota_bootstrap_unverified"]]){
+  const {a,store}=mem();let calls=0;const opts={clock:()=>at,key:"fixture-only",autoBootstrap:true,identity:async()=>[x.e],nfl:async()=>[],store,client:async()=>{calls++;return response;}};
+  assert.equal((await C.collect(a,opts)).status,status);
+  assert.equal((await C.collect(a,opts)).requests,0);assert.equal(calls,1);
+ }
+});
+test("PropLine adverse injuries bind exact roster for all sports; NBA official status and time are honored",()=>{
+ for(const f of [nba(),nfl(),nhl()]){
+  const p=f.doc.games[0].teams[0].players[0],tm=f.doc.games[0].teams[0].team_abbr;
+  const d={sport:f.doc.sport,count:1,players:[{player_name:p.player_name,player_id:p.player_id,team_abbr:tm,position:p.position,status_code:"out",source_updated_at:obs}]};
+  const r=S.normalizeInjuries(d,f.e.sport,[f.e],f.nfl??[],at);assert.equal(r.rows.length,1);assert.equal(r.rows[0].kind,"out");assert.equal(r.rows[0].positiveParticipationVerified,false);
+  assert.equal(S.normalizeInjuries(d,f.e.sport,[{...f.e,roster:[]}],f.nfl??[],at).rows.length,0);
+  if(f.e.sport==="NBA"){
+   Object.assign(d.players[0],{official_game_at:startAt,official_report_at:at,official_status:"Available"});
+   assert.equal(S.normalizeInjuries(d,"NBA",[f.e],[],at).rows.length,0);
+   d.players[0].official_status="Questionable";assert.equal(S.normalizeInjuries(d,"NBA",[f.e],[],at).rows[0].kind,"questionable");
+  }
+ }
+});
+test("injury source archived and raw readback changes availability hold without treating roster report as actual participation",async()=>{
+ const {a,map,store}=mem(),f=nba(),p=f.doc.games[0].teams[0].players[0],calls=[];
+ const injury={sport:f.doc.sport,count:1,players:[{player_name:p.player_name,player_id:p.player_id,team_abbr:"AAA",status_code:"out",source_updated_at:obs}]};
+ seed(map);
+ const opts={clock:()=>at,key:"fixture-only",includeInjuries:true,identity:async()=>[f.e],nfl:async()=>[],store,client:async(url)=>{calls.push(url);return new Response(JSON.stringify(url.endsWith("/injuries")?injury:f.doc),{headers:headers(9+calls.length)});}};
+ const s=await C.collect(a,opts);assert.equal(s.requests,2);assert.equal(s.injuries.NBA.rows,1);
+ const R=require("../scripts/role-propline-archive-reader.cjs"),providerClaims=await R.read(a,"NBA",at);
+ const board={sport:"NBA",observedAt:at},o={sport:"NBA",market:"points",playerId:"1",team:"AAA",opponent:"BBB",eventId:f.e.eventId,startAt,line:11.5,tier:"standard",archivedContextShadow:{status:"paper_challenger",knownThrough:at,probability:{higher:.45,lower:.55,tie:0}}};
+ const lookup=A.bind({board,events:[f.e],providerClaims}),claims=lookup(o);assert.ok(claims.some(x=>x.playerId==="1"&&x.kind==="out"&&x.reportScope==="current_team_injury_report"));
+ assert.ok(M.currentClaims===undefined||!M.currentClaims(o,claims,at).some(x=>x.playerId==="1"&&x.kind==="available"));
+ const summary=A.attach(board,[o],[],{lineupClaims:lookup});assert.equal(summary.states.withheld_player_availability,1);
+ const k=C.slot("NBA",at).replace("propline-lineups-v1","propline-injuries-v1"),r=JSON.parse(map.get(k+"/receipt.json"));
+ const data=JSON.parse(map.get(k+"/"+r.digest+".json"));map.set(k+"/raw-"+data.sourceDigest+".json",Buffer.from("tampered"));
+ await assert.rejects(R.read(a,"NBA",at),/propline_injury_raw_digest/);
+});

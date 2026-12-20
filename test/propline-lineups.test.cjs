@@ -1,0 +1,169 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const S=require("../src/propline-lineup-source.cjs"),C=require("../scripts/collect-propline-lineups.cjs"),A=require("../scripts/lineup-conditioned-receipts.cjs"),M=require("../src/lineup-conditioned-research.cjs");
+const at="2026-12-20T19:05:00Z",obs="2026-12-20T18:55:00Z",startAt="2026-12-20T22:00:00Z",since="2026-12-20T18:50:00Z",h="a".repeat(64),j="b".repeat(64),teams=[{code:"AAA",homeAway:"home"},{code:"BBB",homeAway:"away"}];
+const nba=()=>{
+ const e={sport:"NBA",eventId:"22600123",startAt,observedAt:obs,teams,identityProofs:[h,j],roster:[]};
+ const g={event_id:369,source_game_id:"0022600123",game_date:"2026-12-20",teams:[]};
+ for(const [k,tm] of ["AAA","BBB"].entries()){
+  const t={team_abbr:tm,home:k===0,status:"confirmed",updated_at:obs,players:[]};
+  for(let i=0;i<7;i++){
+   const id=String(k*10+i+1),name="Test Player "+id,position=["PG","SG","SF","PF","C","SG","PF"][i];
+   e.roster.push({playerId:id,name,position,team:tm});
+   t.players.push({player_id:"nba:"+id,player_name:name,position,status:"confirmed",since,role:i<5?"starter":i===5?"bench":"inactive"});
+  }
+  g.teams.push(t);
+ }
+ return {e,doc:{sport:"basketball_nba",count:1,games:[g]}};
+};
+const nfl=()=>{
+ const tc=[{code:"BUF",homeAway:"home"},{code:"MIA",homeAway:"away"}],gameId="2026_15_MIA_BUF",e={sport:"NFL",eventId:gameId,startAt,observedAt:obs,teams:tc,identityProofs:[h,j],roster:[]};
+ const g={event_id:444,source_game_id:"401777111",game_date:"2026-12-20",teams:[]};
+ const rosters=[];
+ for(const [k,{code:tm}] of tc.entries()){
+  const t={team_abbr:tm,home:k===0,status:"confirmed",updated_at:obs,players:[]};
+  for(let i=0;i<3;i++){
+   const n=k*10+i+1,id="00-"+String(n).padStart(7,"0"),name="Example "+n,position=["QB","G","CB"][i],espnId=String(n+100);
+   e.roster.push({playerId:id,name,position,team:tm});rosters.push({gsisId:id,espnId,name,week:15,team:tm});
+   t.players.push({player_id:"espn:"+espnId,player_name:name,position,status:"confirmed",since,role:i===2?"inactive":"starter"});
+  }
+  g.teams.push(t);
+ }
+ return {e,doc:{sport:"football_nfl",games:[g]},nfl:[{digest:h,doc:{observedAt:obs,games:[{gameId,espnEventId:"401777111",startAt,home:"BUF",away:"MIA",week:15,completedScoreObserved:false}],rosters}}]};
+};
+const nhl=()=>{
+ const e={sport:"NHL",eventId:"2026020123",startAt,observedAt:obs,teams,identityProofs:[h,j],roster:[]};
+ const g={source_game_id:e.eventId,game_date:"2026-12-20",teams:[]};
+ for(const [k,tm] of ["AAA","BBB"].entries()){
+  const t={team_abbr:tm,home:k===0,status:"confirmed",updated_at:obs,players:[]};
+  for(let i=0;i<3;i++){const id=String(k*10+i+1),name="Hockey "+id,position=i===0?"G":"D";e.roster.push({playerId:id,name,position,team:tm});t.players.push({player_id:"nhl:"+id,player_name:name,position,status:"confirmed",since,role:["starting_goalie","active","scratched"][i]});}
+  g.teams.push(t);
+ }
+ return {e,doc:{sport:"hockey_nhl",games:[g]}};
+};
+test("NBA verified 5 each, confirmed bench and inactive; keep expected without promoting",()=>{
+ const {e,doc}=nba(),r=S.normalize(doc,"NBA",[e],[],at);
+ assert.equal(r.matched,1);assert.equal(r.rows.filter(x=>x.kind==="nba_published_starter").length,10);
+ assert.equal(r.rows.filter(x=>x.kind==="nba_not_listed_starter").length,2);assert.equal(r.rows.filter(x=>x.kind==="out").length,2);
+ doc.games[0].teams[0].status="expected";assert.equal(S.normalize(doc,"NBA",[e],[],at).rows.filter(x=>x.team==="AAA"&&x.kind).length,0);
+});
+test("partial/mismatched five, changed team, missing player, duplicate game and late clock rejected",()=>{
+ const {e,doc}=nba();doc.games[0].teams[0].players[0].player_name="Wrong";
+ assert.equal(S.normalize(doc,"NBA",[e],[],at).rows.filter(x=>x.team==="AAA"&&x.kind==="nba_published_starter").length,0);
+ assert.equal(S.normalize(doc,"NBA",[{...e,startAt:at}],[],at).rows.length,0);
+ assert.equal(S.normalize(doc,"NBA",[{...e,identityProofs:[h]}],[],at).rows.length,0);
+ doc.games.push(structuredClone(doc.games[0]));assert.equal(S.normalize(doc,"NBA",[e],[],at).rows.length,0);
+});
+test("NFL exact ESPN-to-GSIS game and weekly roster crosswalk supports QB, OL and defensive inactive",()=>{
+ const x=nfl(),r=S.normalize(x.doc,"NFL",[x.e],x.nfl,at);
+ assert.equal(r.rows.filter(y=>y.kind==="announced_qb").length,2);assert.equal(r.rows.filter(y=>y.kind==="announced_starter").length,2);
+ assert.equal(r.rows.filter(y=>y.kind==="out").length,2);
+ assert.equal(S.normalize(x.doc,"NFL",[x.e],[],at).rows.length,0);
+ x.nfl[0].doc.rosters[0].week=14;assert.equal(S.normalize(x.doc,"NFL",[x.e],x.nfl,at).rows.filter(y=>y.kind==="announced_qb").length,1);
+});
+test("NHL scratches and confirmed starting goalie, no projective forward lines or inferred out status",()=>{
+ const x=nhl(),r=S.normalize(x.doc,"NHL",[x.e],[],at);
+ assert.equal(r.rows.filter(y=>y.kind==="confirmed_goalie").length,2);assert.equal(r.rows.filter(y=>y.kind==="out").length,2);
+ assert.equal(r.rows.filter(y=>y.providerRole==="active"&&y.kind==="available"&&y.positivePregameRosterVerified===true&&y.positiveParticipationVerified===false).length,2);
+ assert.equal(r.rows.filter(y=>y.providerRole==="active"&&y.kind!=="available").length,0);
+});
+function mem(){
+ const map=new Map(),a={read:async k=>map.get(k)??null,putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;}};
+ return {a,map,store:async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");assert.deepEqual(await a.read(k),b);}};
+}
+const headers=(used=10)=>new Headers({"X-Daily-Limit":"1000","X-Daily-Used":String(used),"X-Daily-Remaining":String(1000-used),"X-Daily-Reset":String(Date.parse("2026-12-21T00:00:00Z")/1000)});
+function seed(map,remaining=991){map.set("morning/propline-lineups-v1/quota/2026-12-20/operator-seed.json",Buffer.from(JSON.stringify({kind:"operator_dashboard_quota_observation_v1",day:"2026-12-20",remaining,observedAt:at,providerVerified:false})));}
+test("all three free endpoint calls, immutable source/receipt readback, dedup and scorer consumption",async()=>{
+ const f=[nba(),nfl(),nhl()],{a,map,store}=mem(),events=f.map(x=>x.e),seen=[];
+ seed(map);const opts={clock:()=>at,key:"fixture-only",identity:async()=>events,nfl:async()=>f[1].nfl,store,client:async(url,options)=>{seen.push(url);assert.equal(options.headers["X-API-Key"],"fixture-only");const x=f.find(x=>url.endsWith("/"+x.doc.sport+"/lineups"));return new Response(JSON.stringify(x.doc),{headers:headers(9+seen.length)});}};
+ const summary=await C.collect(a,opts);assert.equal(summary.requests,3);assert.equal(summary.sports.NBA.actionable,14);assert.equal(summary.sports.NFL.actionable,6);assert.equal(summary.sports.NHL.actionable,4);
+ assert.equal((await C.collect(a,opts)).requests,0);assert.equal(seen.length,3);
+ const providerClaims=await C.read(a,"NBA",at),board={sport:"NBA",observedAt:at},o={sport:"NBA",market:"points",playerId:"1",team:"AAA",opponent:"BBB",eventId:f[0].e.eventId,startAt,line:11.5,tier:"standard",archivedContextShadow:{status:"paper_challenger",knownThrough:at,probability:{higher:.45,lower:.55,tie:0}}};
+ const lookup=A.bind({board,events,providerClaims}),claims=lookup(o);assert.equal(claims.filter(x=>x.source==="PropLine").length,26);
+ assert.equal(claims.filter(x=>x.source==="PropLine"&&x.kind==="available"&&x.positivePregameRosterVerified===true).length,12);
+ assert.ok(claims.every(x=>x.positiveParticipationVerified!==true));
+ const hist=[],rows=[];
+ for(let i=0;i<18;i++){const st=new Date(Date.parse(at)-(24-i)*86400000).toISOString(),starter=i%2===0;rows.push({...o,eventId:"past"+i,startAt:st,availableAt:new Date(Date.parse(st)+4*3600000).toISOString(),officialFinal:true,value:starter?22:7,workload:{unit:"minutes",value:starter?36:16}});hist.push({eventId:"past"+i,team:"AAA",startAt:st,retainedAt:obs,digest:h,starterIds:[starter?"1":"6","2","3","4","5"]});}
+ const result=A.attach(board,[o],rows,{lineupClaims:lookup,nbaHistoryRoles:hist});
+ assert.equal(result.changed,1);assert.equal(o.lineupConditionedShadow.status,"scored");assert.notEqual(o.lineupConditionedShadow.probability.higher,.45);assert.equal(o.lineupConditionedShadow.approved,false);
+ assert.equal((await C.read(a,"NBA","2026-12-20T20:30:00Z")).length,0);
+ const rec=JSON.parse(map.get(C.slot("NBA",at)+"/receipt.json"));map.set(C.slot("NBA",at)+"/"+rec.digest+".json",Buffer.from("tampered"));
+ await assert.rejects(C.read(a,"NBA",at),/propline_digest/);
+});
+test("protected window, missing key, quota proof, durable hold on 403 and no repeated source access",async()=>{
+ const {a,map,store}=mem(),x=nba(),opts={clock:()=>at,key:"fixture",store,identity:async()=>[x.e],nfl:async()=>[],client:async()=>new Response("",{status:403})};
+ assert.equal((await C.collect(a,{...opts,clock:()=>"2026-12-20T17:00:00Z"})).requests,0);
+ assert.equal((await C.collect(a,{...opts,key:""})).status,"credential_missing");
+ assert.equal(C.quota(new Headers(),at),null);assert.equal(C.quota(headers(),at).left,990);
+ assert.equal((await C.collect(a,opts)).status,"quota_seed_required");seed(map);assert.equal((await C.collect(a,opts)).requests,1);assert.equal((await C.collect(a,opts)).status,"provider_hold");
+});
+test("NHL PropLine-confirmed opposing starter changes independent goalie cohort projection",()=>{
+ const x=nhl(),board={sport:"NHL",observedAt:at},offer={sport:"NHL",market:"sog",eventId:x.e.eventId,playerId:"2",team:"AAA",opponent:"BBB",startAt,line:3.5,tier:"standard",archivedContextShadow:{status:"paper_challenger",knownThrough:at,probability:{higher:.45,lower:.55,tie:0}}};
+ const claims=S.normalize(x.doc,"NHL",[x.e],[],at).rows.filter(r=>r.kind==="confirmed_goalie").map(r=>({...r,digest:h,retainedAt:at})),lookup=A.bind({board,events:[x.e],providerClaims:claims});
+ const rows=[],goalieHistory=[];
+ for(let i=0;i<18;i++){const st=new Date(Date.parse(at)-(24-i)*86400000).toISOString(),final=new Date(Date.parse(st)+4*3600000).toISOString(),same=i%2===0;rows.push({...offer,eventId:"past"+i,startAt:st,availableAt:final,officialFinal:true,value:same?2:4,workload:{unit:"ice_minutes",value:18}});goalieHistory.push({eventId:"past"+i,team:"BBB",playerId:same?"11":"15",startAt:st,availableAt:final,retainedAt:obs,digest:h,started:true});}
+ const res=A.attach(board,[offer],rows,{lineupClaims:lookup,goalieHistory});assert.equal(res.changed,1);assert.ok(offer.lineupConditionedShadow.goalieRole);assert.equal(offer.lineupConditionedShadow.approved,false);
+});
+test("NFL PropLine QB switch reaches receiver model through current verified crosswalk",()=>{
+ const x=nfl(),board={sport:"NFL",observedAt:at},p="00-0000002",qb="00-0000001",old="00-0000100";
+ // Add a fictional receiver to the verified fixture roster; the forecast is
+ // intentionally made on the same mock event and not a real betting offer.
+ x.e.roster.find(r=>r.playerId===p).position="WR";
+ const o={sport:"NFL",market:"receiving_yards",eventId:x.e.eventId,playerId:p,team:"BUF",opponent:"MIA",startAt,line:15.5,tier:"standard",archivedContextShadow:{status:"paper_challenger",knownThrough:at,probability:{higher:.45,lower:.55,tie:0}}};
+ const claims=S.normalize(x.doc,"NFL",[x.e],x.nfl,at).rows.filter(r=>r.kind==="announced_qb").map(r=>({...r,digest:h,retainedAt:at})),lookup=A.bind({board,events:[x.e],providerClaims:claims});
+ const rows=[],games=[],rosters=[],playerRows=[],qbRows=[],fmt=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+ for(let i=0;i<18;i++){const st=new Date(Date.parse(at)-(24-i)*86400000).toISOString(),final=new Date(Date.parse(st)+4*3600000).toISOString(),g="past"+i,starting=i>=12?qb:old,targets=starting===qb?12:4,parts=Object.fromEntries(fmt.formatToParts(new Date(st)).map(x=>[x.type,x.value]));
+  rows.push({...o,eventId:g,startAt:st,availableAt:final,officialFinal:true,value:targets*2,workload:{unit:"targets",value:targets}});
+  games.push({gameId:g,week:i+1,season:2026,home:"BUF",away:"MIA",startAt:st,completedScoreObserved:true});
+  for(const id of [p,starting])rosters.push({week:i+1,gsisId:id,team:"BUF"});
+  playerRows.push({gameId:g,playerId:p,team:"BUF",opponent:"MIA",gameStartAt:st,stats:{attempts:0,carries:0,targets}},{gameId:g,playerId:starting,team:"BUF",opponent:"MIA",gameStartAt:st,stats:{attempts:30,carries:0,targets:0}});
+  qbRows.push({eventId:g,season:2026,week:i+1,home:"BUF",away:"MIA",day:parts.year+"-"+parts.month+"-"+parts.day,time:parts.hour+":"+parts.minute,homeQB:starting,awayQB:"00-0000999"});
+ }
+ const res=A.attach(board,[o],rows,{lineupClaims:lookup,qbRows,nflDocs:[{digest:h,doc:{season:2026,observedAt:obs,games,rosters,playerRows}}]});assert.equal(res.changed,1);assert.equal(o.lineupConditionedShadow.qb.kind,"same_team_announced_qb_cohort");assert.equal(o.lineupConditionedShadow.approved,false);
+});
+
+test("near-reserve seed blocks all requests",async()=>{const {a,map,store}=mem();seed(map,100);const r=await C.collect(a,{clock:()=>at,key:"fixture",store,client:async()=>{throw Error("must not call")}});assert.equal(r.requests,0);assert.equal(r.status,"quota_seed_invalid");});
+test("daily bootstrap makes one documented free request, persists actual quota, resumes same ledger without operator input",async()=>{
+ const {a,map,store}=mem(),x=nba(),calls=[];
+ const opts={clock:()=>at,key:"fixture-only",autoBootstrap:true,identity:async()=>[x.e],nfl:async()=>[],store,
+  client:async(url)=>{calls.push(url);return new Response(JSON.stringify(url.endsWith("/sports")?[]:x.doc),{headers:headers(9+calls.length)});}};
+ const s=await C.collect(a,opts);assert.equal(s.requests,2);assert.equal(s.bootstrapQuotaRemaining,990);assert.equal(s.sports.NBA.quotaRemaining,989);
+ assert.ok(map.has("morning/propline-lineups-v1/quota/2026-12-20/bootstrap/response.json"));
+ assert.equal((await C.collect(a,opts)).requests,0);assert.equal(calls.length,2);
+});
+test("daily bootstrap does not retry unknown, non-free or reserve-exhausted responses",async()=>{
+ const x=nba();
+ for(const [response,status] of [[new Response("",{status:429}),"quota_bootstrap_http_429"],[new Response("",{headers:headers(900)}),"daily_reserve"],[new Response("",{headers:new Headers()}),"quota_bootstrap_unverified"]]){
+  const {a,store}=mem();let calls=0;const opts={clock:()=>at,key:"fixture-only",autoBootstrap:true,identity:async()=>[x.e],nfl:async()=>[],store,client:async()=>{calls++;return response;}};
+  assert.equal((await C.collect(a,opts)).status,status);
+  assert.equal((await C.collect(a,opts)).requests,0);assert.equal(calls,1);
+ }
+});
+test("PropLine adverse injuries bind exact roster for all sports; NBA official status and time are honored",()=>{
+ for(const f of [nba(),nfl(),nhl()]){
+  const p=f.doc.games[0].teams[0].players[0],tm=f.doc.games[0].teams[0].team_abbr;
+  const d={sport:f.doc.sport,count:1,players:[{player_name:p.player_name,player_id:p.player_id,team_abbr:tm,position:p.position,status_code:"out",source_updated_at:obs}]};
+  const r=S.normalizeInjuries(d,f.e.sport,[f.e],f.nfl??[],at);assert.equal(r.rows.length,1);assert.equal(r.rows[0].kind,"out");assert.equal(r.rows[0].positiveParticipationVerified,false);
+  assert.equal(S.normalizeInjuries(d,f.e.sport,[{...f.e,roster:[]}],f.nfl??[],at).rows.length,0);
+  if(f.e.sport==="NBA"){
+   Object.assign(d.players[0],{official_game_at:startAt,official_report_at:at,official_status:"Available"});
+   assert.equal(S.normalizeInjuries(d,"NBA",[f.e],[],at).rows.length,0);
+   d.players[0].official_status="Questionable";assert.equal(S.normalizeInjuries(d,"NBA",[f.e],[],at).rows[0].kind,"questionable");
+  }
+ }
+});
+test("injury source archived and raw readback changes availability hold without treating roster report as actual participation",async()=>{
+ const {a,map,store}=mem(),f=nba(),p=f.doc.games[0].teams[0].players[0],calls=[];
+ const injury={sport:f.doc.sport,count:1,players:[{player_name:p.player_name,player_id:p.player_id,team_abbr:"AAA",status_code:"out",source_updated_at:obs}]};
+ seed(map);
+ const opts={clock:()=>at,key:"fixture-only",includeInjuries:true,identity:async()=>[f.e],nfl:async()=>[],store,client:async(url)=>{calls.push(url);return new Response(JSON.stringify(url.endsWith("/injuries")?injury:f.doc),{headers:headers(9+calls.length)});}};
+ const s=await C.collect(a,opts);assert.equal(s.requests,2);assert.equal(s.injuries.NBA.rows,1);
+ const R=require("../scripts/role-propline-archive-reader.cjs"),providerClaims=await R.read(a,"NBA",at);
+ const board={sport:"NBA",observedAt:at},o={sport:"NBA",market:"points",playerId:"1",team:"AAA",opponent:"BBB",eventId:f.e.eventId,startAt,line:11.5,tier:"standard",archivedContextShadow:{status:"paper_challenger",knownThrough:at,probability:{higher:.45,lower:.55,tie:0}}};
+ const lookup=A.bind({board,events:[f.e],providerClaims}),claims=lookup(o);assert.ok(claims.some(x=>x.playerId==="1"&&x.kind==="out"&&x.reportScope==="current_team_injury_report"));
+ assert.ok(M.currentClaims===undefined||!M.currentClaims(o,claims,at).some(x=>x.playerId==="1"&&x.kind==="available"));
+ const summary=A.attach(board,[o],[],{lineupClaims:lookup});assert.equal(summary.states.withheld_player_availability,1);
+ const k=C.slot("NBA",at).replace("propline-lineups-v1","propline-injuries-v1"),r=JSON.parse(map.get(k+"/receipt.json"));
+ const data=JSON.parse(map.get(k+"/"+r.digest+".json"));map.set(k+"/raw-"+data.sourceDigest+".json",Buffer.from("tampered"));
+ await assert.rejects(R.read(a,"NBA",at),/propline_injury_raw_digest/);
+});

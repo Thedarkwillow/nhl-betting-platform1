@@ -3,7 +3,7 @@
 // partner captures. No Discord, provider or paid requests: archive reads only, an in-memory delivery ledger and a
 // fake Discord client that echoes messages. Logs fixed counts only, never names or channel IDs.
 const {createHash}=require("node:crypto");
-const {goblinWatchlist,deliver,config}=require("./discord-bot-destinations.cjs");
+const {productionWatchlists,deliver,config}=require("./discord-bot-destinations.cjs");
 const REPO="Thedarkwillow/nhl-betting-platform1",PATH="data/multisport-board-model-research.json";
 const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
 async function json(url,headers={}){
@@ -30,12 +30,12 @@ async function replay({archive,revs,load,discover,convert}){
   const report=await load(rev),now=rev.at+5*60000;
   const priorRuns=(report?.results??[]).filter(r=>r.lane==="manual"&&/^\d+$/.test(r.sourceRun??"")).map(r=>r.sourceRun);
   const inputs=await discover(archive,day(now),new Date(now).toISOString(),null,priorRuns);
-  const {items,stats}=goblinWatchlist(report,inputs,now,convert);
+  const {goblin:{items,stats}}=await productionWatchlists(archive,report,inputs,now,convert,[],{goblinWatchlist:"verified"});
   const oldMovement=(report?.movement??[]).filter(m=>m?.platform==="PrizePicks"&&now-Date.parse(m.laterObservedAt)<15*60000).length;
   // Delivery runs outside protected windows only, as in production; the replay clock is the report commit clock.
   const sim=await deliver(ledger,env,cfg,items,client,{now:()=>now,botId:"811111111111111111",production:true});
   out.push({rev:rev.sha.slice(0,9),at:new Date(rev.at).toISOString(),pacificDay:day(now),previousMovementEntriesWithin15Min:oldMovement,snapshots:stats.snapshots,offers:stats.offers,batches:stats.batches,excluded:stats.excluded,status:stats.status??"ok",
-   simulated:{sent:sim.sent,alreadyClaimed:sim.alreadyClaimed,expired:sim.expired,protectedWindow:sim.protectedWindow===true,maxContentLength:Math.max(0,...items.map(x=>x.content.length))},
+   simulated:{sent:sim.sent,alreadyClaimed:sim.alreadyClaimed,expired:sim.expired,fullContextHeld:sim.fullContextHeld??0,protectedWindow:sim.protectedWindow===true,maxContentLength:Math.max(0,...items.map(x=>x.content.length))},
    distinctBatchIds:new Set(items.map(x=>x.id)).size,contentDigest:createHash("sha256").update(items.map(x=>x.id).join()).digest("hex").slice(0,12)});
  }
  return out;

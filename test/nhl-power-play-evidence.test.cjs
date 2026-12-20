@@ -56,3 +56,12 @@ t("joint reported teammate absence changes separate PPP research score only with
  const result=M.evaluate(M.index(rows,at,"NHL"),o,[q],at);
  a.equal(result.status,"scored");a.equal(result.changed,true);a.equal(result.approved,false);a.ok(result.expectedWorkload>result.baselineWorkload);a.ok(result.probability.higher>.4);
 });
+t("official historical schedule fallback verifies full final independently when position archive has no eligible games",async()=>{
+ const f=fixture(),m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
+ const events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const schedule={gameWeek:[{games:[{id:Number(eventId),gameState:"OFF",startTimeUTC:startAt,homeTeam:{abbrev:"BBB"},awayTeam:{abbrev:"AAA"}}]}]};
+ const opts={clock:()=>at,store,protectedWindow:()=>false,client:async url=>new Response(url.includes("/schedule/")?JSON.stringify(schedule):url.endsWith("boxscore")?JSON.stringify(f.game):url.endsWith("landing")?JSON.stringify(f.landing):f.html)};
+ const x=await C.collect(archive,null,events,opts);a.equal(x.scheduleDiscovered,1);a.equal(x.readbackGames,1);a.equal(x.rows,36);a.equal(x.requests,5);
+ const r=await C.read(archive,null,events,at);a.equal(r.length,36);a.equal(r.filter(x=>x.workload.value===0).length,34);
+ const k=[...m.keys()].find(k=>k.includes("/schedules/")&&/\/[a-f0-9]{64}\.json$/.test(k));m.set(k,Buffer.from("tampered"));await a.rejects(C.read(archive,null,events,at),/schedule_digest/);
+});

@@ -58,3 +58,11 @@ t("NBA native ID and exact NFL weekly crosswalk are required for consensus",()=>
   if(sport==="NFL")a.equal(C.normalize([gg],sport,[ee],[],at).rows.length,0);
  }
 });
+
+t("bounded odds body accepts an NBA-size payload above the lineup limit and fails closed over its own ceiling",async()=>{
+ const {boundedBody}=require("../scripts/collect-propline-lineups.cjs");
+ const size=5*1024*1024+100,body=JSON.stringify([{padding:"x".repeat(size)}]);
+ a.equal((await boundedBody(new Response(body),32*1024*1024)).length,Buffer.byteLength(body));
+ await a.rejects(boundedBody(new Response(body),5e6),/payload_too_large/);
+ await a.rejects(boundedBody(new Response("[]",{headers:{"content-length":"40000000"}}),32*1024*1024),/payload_too_large/);
+});

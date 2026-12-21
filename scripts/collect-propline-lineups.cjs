@@ -20,7 +20,17 @@ function quota(h,at){
  const num=k=>/^\d+$/.test(h.get(k)??"")?Number(h.get(k)):null,limit=num("x-daily-limit"),used=num("x-daily-used"),left=num("x-daily-remaining"),reset=num("x-daily-reset");
  return limit===1000&&Number.isSafeInteger(used)&&Number.isSafeInteger(left)&&used+left===limit&&used>=1&&left>=0&&reset*1000>dt(at)&&reset*1000<=dt(at)+24*H?{limit,used,left,reset}:null;
 }
-async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KEY||process.env.PROPLINEAPI,identity=async at=>(await require("./current-independent-identity.cjs").read(a,at)).events,nfl=nflDocs,store=null,autoBootstrap=process.env.PROPLINE_AUTO_BOOTSTRAP==="1",includeInjuries=process.env.PROPLINE_INJURIES==="1",includeOdds=process.env.PROPLINE_CONSENSUS==="1"}={}){
+async function boundedBody(response,limit){
+ const declared=response.headers.get("content-length");
+ if(declared!==null&&/^\d+$/.test(declared)&&Number(declared)>limit){await response.body?.cancel?.().catch(()=>{});throw Error("payload_too_large");}
+ if(!response.body?.getReader){const b=Buffer.from(await response.arrayBuffer());if(!b.length||b.length>limit)throw Error(b.length?"payload_too_large":"payload_empty");return b;}
+ const reader=response.body.getReader(),parts=[];let size=0;
+ try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel().catch(()=>{});throw Error("payload_too_large");}parts.push(Buffer.from(value));}}
+ finally{reader.releaseLock();}
+ if(!size)throw Error("payload_empty");
+ return Buffer.concat(parts,size);
+}
+async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KEY||process.env.PROPLINEAPI,identity=async at=>(await require("./current-independent-identity.cjs").read(a,at)).events,nfl=nflDocs,store=null,autoBootstrap=process.env.PROPLINE_AUTO_BOOTSTRAP==="1",includeInjuries=process.env.PROPLINE_INJURIES==="1",includeOdds=process.env.PROPLINE_CONSENSUS==="1",includeShotZones=process.env.PROPLINE_NBA_SHOT_ZONES==="1"}={}){
  const started=clock(),summary={status:"completed",requests:0,paidRequests:0,rawRowsPublished:0,sports:{},injuries:{}};
  if(includeOdds)summary.odds={};
  if(protectedWindow(started))return {...summary,status:"protected_window_skip"};
@@ -108,7 +118,14 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
   const nextQuota=quota(r.headers,observedAt);
   if(!nextQuota||nextQuota.reset!==priorQuota.reset||nextQuota.used<=priorQuota.used||nextQuota.left>=priorQuota.left){summary.status="free_quota_unverified";await a.putIfAbsent(daily,bytes({status:summary.status,observedAt}));break;}
   await store(a,qk+"/response.json",bytes({kind:"provider_quota_readback_v1",claimDigest:sha(claim),observedAt,quota:nextQuota}));priorQuota=nextQuota;index++;
-  let result,raw;try{raw=Buffer.from(await r.arrayBuffer());if(!raw.length||raw.length>5e6)throw Error("size");result=(kind==="lineups"?S.normalize:kind==="injuries"?S.normalizeInjuries:C.normalize)(JSON.parse(raw),sport,games,docs,observedAt);}catch{results[sport]={status:"schema_unverified"};summary.status="source_schema_unverified";continue;}
+  let result,raw,parsed;
+  try{
+   // A whole NBA slate with seven books and alternate ladders can exceed
+   // the earlier lineup-size guard. Keep a separate bounded odds limit.
+   raw=await boundedBody(r,kind==="odds"?32*1024*1024:5e6);
+   try{parsed=JSON.parse(raw);}catch{throw Error("payload_invalid_json");}
+   result=(kind==="lineups"?S.normalize:kind==="injuries"?S.normalizeInjuries:C.normalize)(parsed,sport,games,docs,observedAt);
+  }catch(e){results[sport]={status:"schema_unverified",reason:/^(payload_(too_large|empty|invalid_json)|propline_(odds_schema|schema|injury_schema))$/.test(e.message)?e.message:"payload_transport_or_contract",payloadBytes:raw?.length??null};summary.status="source_schema_unverified";continue;}
   if(protectedWindow(clock()))break;
   const rows=result.rows.filter(x=>dt(clock())<dt(x.startAt)-900000);
   const sourceDigest=sha(raw);await store(a,k+"/raw-"+sourceDigest+".json",raw);
@@ -117,7 +134,33 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
   const b=bytes(doc),digest=sha(b);await store(a,k+"/"+digest+".json",b);
   const retainedAt=clock();if(protectedWindow(retainedAt)||!(dt(observedAt)<=dt(retainedAt)))break;
   await store(a,k+"/receipt.json",bytes({kind:kind==="lineups"?"restricted_propline_lineup_receipt_v1":kind==="injuries"?"restricted_propline_injury_receipt_v1":"restricted_propline_sportsbook_odds_receipt_v1",digest,retainedAt}));
-  results[sport]={status:"readback_verified",sourceGames:result.sourceGames,sourcePlayers:result.sourcePlayers??null,matchedGames:result.matched,rows:rows.length,actionable:rows.filter(x=>x.kind&&x.kind!=="available"&&dt(retainedAt)<dt(x.startAt)-900000).length,expected:rows.filter(x=>x.providerStatus==="expected").length,explicitPregameRoster:rows.filter(x=>x.positivePregameRosterVerified===true).length,quotaRemaining:priorQuota.left};
+  results[sport]={status:"readback_verified",payloadBytes:raw.length,sourceGames:result.sourceGames,sourcePlayers:result.sourcePlayers??null,matchedGames:result.matched,rows:rows.length,actionable:rows.filter(x=>x.kind&&x.kind!=="available"&&dt(retainedAt)<dt(x.startAt)-900000).length,expected:rows.filter(x=>x.providerStatus==="expected").length,explicitPregameRoster:rows.filter(x=>x.positivePregameRosterVerified===true).length,quotaRemaining:priorQuota.left};
+ }
+ if(includeShotZones&&["completed","source_schema_unverified"].includes(summary.status)&&games.some(e=>e.sport==="NBA"&&dt(e.startAt)>dt(clock())+900000&&dt(e.startAt)<=dt(clock())+6*H)){
+  // Same atomic ledger and reserve as the current board, with an explicit
+  // URL allowlist of documented free historical endpoints.
+  const request=async url=>{
+   if(!/^https:\/\/api\.prop-line\.com\/v1\/sports\/basketball_nba\/(scores\?date_from=\d{4}-\d{2}-\d{2}&date_to=\d{4}-\d{2}-\d{2}|events\/\d+\/(plays|stats))$/.test(url))throw Error("historical_endpoint_denied");
+   const before=clock();
+   if(protectedWindow(before)||day(before)!==day(started)||index>=900||priorQuota.left<=100)throw Error("historical_quota_or_window");
+   const qk=ledger+"/"+index,claim=bytes({kind:"prop_line_quota_claim_v1",startedAt:before,sport:"NBA",sourceKind:"historical_shot_rotation",priorRemaining:priorQuota.left});
+   if(!await a.putIfAbsent(qk+"/claim.json",claim))throw Error("historical_quota_claim_conflict");
+   const cr=await a.read(qk+"/claim.json");if(!cr||sha(cr)!==sha(claim))throw Error("historical_claim_readback");
+   summary.requests++;
+   let r;try{r=await client(url,{headers:{"X-API-Key":key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(12000)});}catch{throw Error("historical_transport_failed");}
+   const observedAt=clock();
+   if(!r.ok){
+    if([401,403].includes(r.status))await a.putIfAbsent(deny,bytes({status:r.status,observedAt}));
+    if(r.status===429)await a.putIfAbsent(daily,bytes({status:r.status,observedAt}));
+    throw Error("historical_http_"+r.status);
+   }
+   const q=quota(r.headers,observedAt);
+   if(!q||q.reset!==priorQuota.reset||q.used<=priorQuota.used||q.left>=priorQuota.left||day(observedAt)!==day(started)){await a.putIfAbsent(daily,bytes({status:"free_quota_unverified",observedAt}));throw Error("historical_quota_unverified");}
+   await store(a,qk+"/response.json",bytes({kind:"provider_quota_readback_v1",claimDigest:sha(claim),observedAt,quota:q}));priorQuota=q;index++;
+   return boundedBody(r,8e6);
+  };
+  try{summary.nbaShotRotation=await require("./propline-nba-shot-rotation.cjs").collect(a,{request,store,clock,events:games,protectedWindow});}
+  catch(e){summary.nbaShotRotation={status:"historical_source_unverified",reason:/^[a-z_0-9]+$/.test(e?.message??"")?e.message:"unclassified"};}
  }
  return summary;
 }
@@ -134,4 +177,5 @@ async function read(a,sport,at){
  return [];
 }
 if(require.main===module)collect(require("./morning-board-identity-join.cjs").archiveFrom(process.env)).then(x=>console.log(JSON.stringify(x))).catch(()=>{console.error("PropLine lineup source failed");process.exitCode=1;});
-module.exports={collect,read,quota,protectedWindow,slot};
+module.exports={collect,read,quota,protectedWindow,slot,boundedBody};
+

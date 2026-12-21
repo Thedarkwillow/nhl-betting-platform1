@@ -6,14 +6,22 @@
 // an approved reserve, so every slice is research-only and never qualified.
 const {createHash}=require("node:crypto");
 const Q=require("../src/model-qualification.cjs");
+const PARTIAL=require("./esports-grade-row-receipts.cjs");
 const hash=x=>createHash("sha256").update(x).digest("hex");
 const dt=Date.parse;
 // Rows frozen before tier labelling (#1035) may be Underdog alternates: their own group, never pooled with Standard.
 const tiers=new Set(["standard","goblin","demon","native_variant","unlabelled_pre_tier"]);
-const tierOf=x=>x.tier??"unlabelled_pre_tier";
+// The native Underdog binder retains original display tier labels. Normalize only
+// explicitly recognized two-sided labels for the research grouping; do not
+// silently pool one-sided or unpriced variants with Standard or alternates.
+const tierOf=(x,sport)=>sport==="DOTA2"&&x.tier==="Standard"?"standard":
+ sport==="DOTA2"&&x.tier==="Underdog alternate"?"native_variant":x.tier??"unlabelled_pre_tier";
+const exactIdentity=(sport,x)=>{const eventId=sport==="DOTA2"?x.providerEventId:sport==="CS2"?x.providerGameId:x.bp?.matchId,playerId=sport==="DOTA2"?x.accountId:x.bp?.playerId;
+ if(!["string","number"].includes(typeof eventId)||!["string","number"].includes(typeof playerId)||!String(eventId).trim()||!String(playerId).trim())return null;
+ return {eventId:String(eventId),playerId:String(playerId),period:"maps:"+x.maps.join("-")};};
 const ratio=(h,l)=>Number.isFinite(h)&&Number.isFinite(l)&&h>=0&&l>=0&&h<=1&&l<=1&&h+l>0&&h+l<=1.001?h/(h+l):null;
 // Per-title archive contracts (from the writers: scripts/esports-cod-offers.cjs, esports-valorant-offers.cjs,
-// esports-dota-forecasts.cjs). CS2 and LoL have no pregame forecast writer yet.
+// esports-dota-forecasts.cjs, esports-cs2-offers.cjs). LoL has no pregame forecast writer yet.
 const TITLES={
  COD:{base:"morning/esports-cod-forecast-v1",platform:"PrizePicks",source:"breakingpoint_match_games",id:"offerKey",
   rowOk:x=>x.stat==="kills",model:x=>ratio(x.forecast?.model?.pHigher,x.forecast?.model?.pLower),hist:x=>ratio(x.forecast?.historicalFrequency?.pHigher,x.forecast?.historicalFrequency?.pLower),
@@ -29,7 +37,8 @@ const TITLES={
    if(!Number.isFinite(v)||!Number.isFinite(dt(x.startAt)))return "clockInvalid";return Math.abs(v-dt(x.startAt))<=90*60000?null:"clockExcluded";}},
  DOTA2:{base:"morning/esports-forecast-v1",platform:"Underdog",source:"opendota",id:"offerId",
   rowOk:x=>["kills","underdogFantasyPoints"].includes(x.market),model:x=>ratio(x.pHigher,x.pLower),hist:x=>ratio(x.historicalFrequency?.pHigher,x.historicalFrequency?.pLower),gradeOk:()=>true},
- CS2:null,LOL:null};
+ CS2:{base:"morning/esports-cs2-forecast-v1",platform:"PrizePicks",source:"kaggle:ektarr/counter-strike-pro-matches",id:"offerKey",
+  rowOk:x=>x.stat==="kills"&&x.bp?.rule==="recent_team_rosters_exact_name",model:x=>ratio(x.forecast?.model?.pHigher,x.forecast?.model?.pLower),hist:x=>ratio(x.forecast?.historicalFrequency?.pHigher,x.forecast?.historicalFrequency?.pLower),gradeOk:y=>Number.isSafeInteger(y.matchId)&&Number.isSafeInteger(y.datasetVersion)&&y.datasetVersion>0},LOL:null};
 async function read(a,key){const b=await a.read(key,{missingOk:true});return b?Buffer.from(b):null;}
 async function run(a,{now=Date.now(),maxIndex=5000}={}){
  const snapshots=[],grades=[],coverage={};
@@ -48,24 +57,26 @@ async function run(a,{now=Date.now(),maxIndex=5000}={}){
    c.documents++;c.rows+=d.rows.length;
    // Clock gate first: excluded rows never count as missing grades and never reuse a prior grade result.
    const live=T.clock?d.rows.filter(x=>{const why=T.clock(d,x);if(why)c[why]++;return !why;}):d.rows;
-   const gb=await read(a,T.base+"/grades/"+hash(ix.key).slice(0,32)+".json");if(!gb){c.missingGrade+=live.filter(x=>dt(ix.at)<dt(x.startAt)-900000).length;c.late+=live.filter(x=>!(dt(ix.at)<dt(x.startAt)-900000)).length;continue;}
-   let g;try{g=JSON.parse(gb);}catch{c.invalidEvidence++;continue;}
-   if(g.kind!=="restricted_esports_grade_v1"||(g.sport!=null&&g.sport!==sport)||g.forecastKey!==ix.key||!(dt(g.gradedAt)<=now)||!Array.isArray(g.results)){c.invalidEvidence++;continue;}
+   const gb=await read(a,T.base+"/grades/"+hash(ix.key).slice(0,32)+".json");
+   let g=null;if(gb){try{g=JSON.parse(gb);}catch{c.invalidEvidence++;continue;}
+   if(g.kind!=="restricted_esports_grade_v1"||(g.sport!=null&&g.sport!==sport)||g.forecastKey!==ix.key||!(dt(g.gradedAt)<=now)||!Array.isArray(g.results)){c.invalidEvidence++;continue;}}
    const by=new Map(),conflicts=new Set();
-   for(const r of g.results){const k=r[T.id];if(by.has(k))conflicts.add(k);else by.set(k,r);}
+   for(const r of g?.results??[]){const k=r[T.id];if(by.has(k))conflicts.add(k);else by.set(k,r);}
    const rs=[];
    for(const x of live){
-    const id=x[T.id],y=by.get(id);
+    const id=x[T.id];let y=by.get(id),gradeAt=g?.gradedAt;
     if(!(dt(ix.at)<dt(x.startAt)-900000)){c.late++;continue;}
+    if(!g&&["DOTA2","CS2"].includes(sport)){try{const p=await PARTIAL.read(a,{base:T.base,sport,forecastKey:ix.key,raw,row:x,now});if(p){y=p.result;gradeAt=p.gradedAt;}}catch{c.invalidEvidence++;continue;}}
     if(!y){c.missingGrade++;continue;}
-    if(conflicts.has(id)||typeof id!=="string"&&typeof id!=="number"||!tiers.has(tierOf(x))||!T.rowOk(x)||typeof x.market!=="string"||!Number.isFinite(x.line)||!Array.isArray(x.maps)||!x.maps.length||!x.maps.every(n=>Number.isSafeInteger(n)&&n>0)||new Set(x.maps).size!==x.maps.length||y.source!==T.source||!(dt(g.gradedAt)>dt(x.startAt))){c.invalidEvidence++;continue;}
+    if(conflicts.has(id)||typeof id!=="string"&&typeof id!=="number"||!tiers.has(tierOf(x,sport))||!T.rowOk(x)||typeof x.market!=="string"||!Number.isFinite(x.line)||!Array.isArray(x.maps)||!x.maps.length||!x.maps.every(n=>Number.isSafeInteger(n)&&n>0)||new Set(x.maps).size!==x.maps.length||y.source!==T.source||!(dt(gradeAt)>dt(x.startAt))){c.invalidEvidence++;continue;}
     if(y.status!=="graded"||!["higher","lower"].includes(y.outcome)){c.nonDecided++;continue;}
     if(!Number.isFinite(y.actual)||(y.actual>x.line?"higher":y.actual<x.line?"lower":"push")!==y.outcome||!T.gradeOk(y)){c.invalidEvidence++;continue;}
+    const identity=exactIdentity(sport,x);if(!identity){c.invalidEvidence++;continue;}
     const p=T.model(x),h=T.hist(x);if(p===null||h===null){c.missingBaseline++;continue;}
     const offerId=sport+":"+id;if(seen.has(offerId)){c.duplicates++;continue;}seen.add(offerId);
     if(T.modeMismatch?.(y))c.modeMismatch++;if(x.tier==null)c.unlabelledTier++;
-    const row={platform:d.platform,sport,tier:tierOf(x),market:x.market,line:x.line,offerId,asOf:d.forecastAt,startAt:x.startAt};
-    rs.push({...row,pHigher:{esports_model:p}});grades.push({...row,outcome:y.outcome,baseline:{higher:h,lower:1-h}});c.matched++;
+    const row={platform:d.platform,sport,tier:tierOf(x,sport),market:x.market,line:x.line,offerId,asOf:d.forecastAt,startAt:x.startAt,...identity};
+    rs.push({...row,pHigher:{esports_model:p}});grades.push({...row,outcome:y.outcome,actual:y.actual,officialFinalAt:gradeAt,baseline:{higher:h,lower:1-h}});c.matched++;
    }
    if(rs.length)snapshots.push({rows:rs,readbackAt:ix.at,revisions:{esports_model:d.modelRevision}});
   }

@@ -2,10 +2,10 @@ name: Elite Strikers Discord production alerts
 # Owner-authorized production; only the verified route secret; explicit variable 0 stops delivery.
 on:
   pull_request:
-    paths: ['src/nfl-watchlist-full-context.cjs','src/nfl-watchlist-live-context.cjs','test/nfl-watchlist-full-context.test.cjs','test/nfl-watchlist-live-context.test.cjs','src/goblin-discord-routing.cjs','test/discord-split-integration.test.cjs','scripts/discord-bot-destinations.cjs','scripts/goblin-watchlist-replay.cjs','scripts/partner-side-access-audit.cjs','scripts/goblin-watchlist-record.cjs','scripts/elite-strikers-discord-outbound.cjs','scripts/project-discord-suggestions.cjs','test/discord-bot-destinations.test.cjs','test/elite-strikers-discord-outbound.test.cjs','.github/workflows/discord-bot-destinations.yml']
+    paths: ['scripts/fresh-watchlist-board.cjs','scripts/fresh-watchlist-context.cjs','test/fresh-watchlist-context.test.cjs','src/nfl-watchlist-full-context.cjs','src/nfl-watchlist-live-context.cjs','test/nfl-watchlist-full-context.test.cjs','test/nfl-watchlist-live-context.test.cjs','src/goblin-discord-routing.cjs','test/discord-split-integration.test.cjs','scripts/discord-bot-destinations.cjs','scripts/goblin-watchlist-replay.cjs','scripts/partner-side-access-audit.cjs','scripts/goblin-watchlist-record.cjs','scripts/elite-strikers-discord-outbound.cjs','scripts/project-discord-suggestions.cjs','test/discord-bot-destinations.test.cjs','test/elite-strikers-discord-outbound.test.cjs','.github/workflows/discord-bot-destinations.yml']
   push:
     branches: [main]
-    paths: ['src/nfl-watchlist-full-context.cjs','src/nfl-watchlist-live-context.cjs','scripts/discord-bot-destinations.cjs','.github/workflows/discord-bot-destinations.yml']
+    paths: ['scripts/fresh-watchlist-board.cjs','scripts/fresh-watchlist-context.cjs','test/fresh-watchlist-context.test.cjs','src/nfl-watchlist-full-context.cjs','src/nfl-watchlist-live-context.cjs','scripts/discord-bot-destinations.cjs','.github/workflows/discord-bot-destinations.yml']
   schedule:
     - cron: '12,27,42,57 * * * *'
   workflow_run:
@@ -24,7 +24,7 @@ jobs:
   run:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && contains(fromJSON('["push","schedule","workflow_dispatch","workflow_run"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 13
     steps:
       - name: Protected capture windows
         id: window
@@ -43,7 +43,7 @@ jobs:
         if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
         with:
           node-version: '22'
-      - run: node --test test/nfl-watchlist-full-context.test.cjs test/nfl-watchlist-live-context.test.cjs test/discord-bot-destinations.test.cjs test/elite-strikers-discord-outbound.test.cjs test/discord-split-integration.test.cjs test/goblin-discord-routing.test.cjs
+      - run: node --test test/fresh-watchlist-context.test.cjs test/nfl-watchlist-full-context.test.cjs test/nfl-watchlist-live-context.test.cjs test/discord-bot-destinations.test.cjs test/elite-strikers-discord-outbound.test.cjs test/discord-split-integration.test.cjs test/goblin-discord-routing.test.cjs
         if: github.event_name == 'pull_request' || steps.window.outputs.skip != '1'
       - name: Goblin watchlist archive replay (read-only, no Discord or paid requests)
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.window.outputs.skip != '1'

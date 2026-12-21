@@ -1,12 +1,16 @@
 "use strict";
 const {test}=require("node:test"),a=require("node:assert/strict");
 const Q=require("../src/model-qualification.cjs");
+const gradeFor=(x,outcome,extra={})=>({platform:x.platform,sport:x.sport,market:x.market,line:x.line,offerId:x.offerId,asOf:x.asOf,startAt:x.startAt,
+ eventId:"event-"+x.offerId,playerId:"player-"+x.offerId,period:"full_game",sides:["Higher","Lower"],tier:x.tier,
+ outcome,actual:outcome==="higher"?x.line+0.5:outcome==="lower"?x.line-0.5:outcome==="push"?x.line:undefined,
+ officialFinalAt:new Date(Date.parse(x.startAt)+3*3600000).toISOString(),baseline:{higher:0.5,lower:0.5},...extra});
 const REV={v1:"bfc753a139e7ba6e",v4:"62d35e5e7dc4b7cc"};
 test("slices qualify independently; only archived pregame predictions read back 15+ min before start count",()=>{
  const snaps=[],grades=[];
  for(let d=0;d<12;d++)for(let i=0;i<30;i++){const asOf="2026-12-"+String(10+d).padStart(2,"0")+"T14:00:00Z",start="2026-12-"+String(10+d).padStart(2,"0")+"T23:00:00Z",y=(i%10)<7;
-  const id="o"+d+"_"+i;snaps.push({readbackAt:"2026-12-"+String(10+d).padStart(2,"0")+"T15:45:00Z",revisions:REV,rows:[{platform:"PrizePicks",tier:"goblin",sport:"NHL",market:"sog",offerId:id,asOf,startAt:start,pHigher:{v4:0.7,v1:0.5}}]});
-  grades.push({platform:"PrizePicks",offerId:id,asOf,outcome:y?"higher":"lower",baseline:{higher:0.5,lower:0.5}});}
+  const id="o"+d+"_"+i;snaps.push({readbackAt:"2026-12-"+String(10+d).padStart(2,"0")+"T15:45:00Z",revisions:REV,rows:[{platform:"PrizePicks",tier:"goblin",sport:"NHL",market:"sog",line:1.5,offerId:id,asOf,startAt:start,pHigher:{v4:0.7,v1:0.5}}]});
+  grades.push(gradeFor(snaps.at(-1).rows[0],y?"higher":"lower"));}
  const s=Q.evaluate(snaps,grades),v4=s.find(x=>x.model==="v4"),v1=s.find(x=>x.model==="v1");
  a.equal(v4.modelRevision,REV.v4);a.equal(v4.rows,360);a.equal(v4.slates,12);a.equal(v4.qualified,true);a.equal(v1.qualified,false);
  const late=Q.evaluate(snaps.map(x=>({...x,readbackAt:"2026-12-31T00:00:00Z"})),grades);a.equal(late.length,0);
@@ -16,8 +20,8 @@ test("slices are keyed by the snapshot's exact revision; missing revisions are r
  const snaps=[],grades=[];
  for(let d=0;d<12;d++)for(let i=0;i<30;i++){const day="2026-12-"+String(10+d).padStart(2,"0"),asOf=day+"T14:00:00Z",id="o"+d+"_"+i;
   const revisions={v4:d<6?"62d35e5e7dc4b7cc":"aaaaaaaaaaaaaaaa"};
-  snaps.push({readbackAt:day+"T15:45:00Z",revisions,v5:{revision:"bbbbbbbbbbbbbbbb"},rows:[{platform:"PrizePicks",tier:"goblin",sport:"NHL",market:"sog",offerId:id,asOf,startAt:day+"T23:00:00Z",pHigher:{v4:0.7,v5:0.7,v9:0.7}}]});
-  grades.push({platform:"PrizePicks",offerId:id,asOf,outcome:(i%10)<7?"higher":"lower",baseline:{higher:0.5,lower:0.5}});}
+  snaps.push({readbackAt:day+"T15:45:00Z",revisions,v5:{revision:"bbbbbbbbbbbbbbbb"},rows:[{platform:"PrizePicks",tier:"goblin",sport:"NHL",market:"sog",line:1.5,offerId:id,asOf,startAt:day+"T23:00:00Z",pHigher:{v4:0.7,v5:0.7,v9:0.7}}]});
+  grades.push(gradeFor(snaps.at(-1).rows[0],(i%10)<7?"higher":"lower"));}
  const s=Q.evaluate(snaps,grades),v4=s.filter(x=>x.model==="v4");
  a.equal(v4.length,2);a.ok(v4.every(x=>x.slates===6&&x.qualified===false));
  const v5=s.find(x=>x.model==="v5");a.equal(v5.frozen,false);a.equal(v5.qualified,false);a.equal(v5.slates,12);
@@ -25,10 +29,10 @@ test("slices are keyed by the snapshot's exact revision; missing revisions are r
 });
 test("every non-counting prediction is classified by sport/platform/tier; identity must agree",()=>{
  const asOf="2026-12-11T14:00:00Z",start="2026-12-11T23:00:00Z",row=(id,extra={})=>({platform:"PrizePicks",sport:"NHL",tier:"goblin",market:"sog",line:1.5,offerId:id,asOf,startAt:start,pHigher:{v1:0.7},...extra});
- const snaps=[{readbackAt:"2026-12-11T16:00:00Z",revisions:{v1:"bfc753a139e7ba6e"},rows:[row("ok"),row("ok2",{pHigher:{v1:0.3}}),row("miss"),row("pend"),row("void"),row("push"),row("nobase"),row("badline"),row("badsport")]},
+ const snaps=[{readbackAt:"2026-12-11T16:00:00Z",revisions:{v1:"bfc753a139e7ba6e"},rows:[row("ok"),row("ok2",{pHigher:{v1:0.3}}),row("miss"),row("pend"),row("void"),row("push",{line:2}),row("nobase"),row("badline"),row("badsport")]},
   {readbackAt:"2026-12-11T22:50:00Z",revisions:{v1:"bfc753a139e7ba6e"},rows:[row("late")]}];
- const G=(id,o,extra={})=>({platform:"PrizePicks",sport:"NHL",market:"sog",line:1.5,offerId:id,asOf,outcome:o,baseline:{higher:0.5,lower:0.5},...extra});
- const grades=[G("ok","higher"),G("ok2","higher"),G("pend","pending"),G("void","void"),G("push","push"),G("nobase","higher",{baseline:null}),G("badline","higher",{line:2.5}),G("badsport","higher",{sport:"NFL"}),G("late","higher")];
+ const G=(id,o,extra={})=>({...gradeFor(row(id),o),...extra});
+ const grades=[G("ok","higher"),G("ok2","higher"),G("pend","pending"),G("void","void"),G("push","push",{line:2,actual:2}),G("nobase","higher",{baseline:null}),G("badline","higher",{line:2.5}),G("badsport","higher",{sport:"NFL"}),G("late","higher")];
  const s=Q.evaluate(snaps,grades),b=s.rejected.byGroup["PrizePicks|NHL|goblin"];
  a.deepEqual(b,{decided:2,missingGrade:1,pending:1,void:1,push:1,missingBaseline:1,identityMismatch:2,lateArchive:1});
  const v1=s.find(x=>x.model==="v1");a.equal(v1.rows,2);a.deepEqual(v1.bySide,{higher:{n:1,won:1},lower:{n:1,won:0}});
@@ -36,10 +40,99 @@ test("every non-counting prediction is classified by sport/platform/tier; identi
 test("baselines and tier rollup are informational: Always-Higher, model and historical hit rates; row-weighted Brier",()=>{
  const rows=[],grades=[];
  for(let i=0;i<10;i++){const id="b"+i,asOf="2026-12-11T14:00:00Z";
-  rows.push({platform:"PrizePicks",tier:"goblin",sport:"NHL",market:i<6?"sog":"points",offerId:id,asOf,startAt:"2026-12-11T23:00:00Z",pHigher:{v1:i<7?0.8:0.3}});
-  grades.push({platform:"PrizePicks",offerId:id,asOf,outcome:i<5?"higher":"lower",baseline:{higher:0.6,lower:0.4}});}
+  rows.push({platform:"PrizePicks",tier:"goblin",sport:"NHL",market:i<6?"sog":"points",line:1.5,offerId:id,asOf,startAt:"2026-12-11T23:00:00Z",pHigher:{v1:i<7?0.8:0.3}});
+  grades.push({...gradeFor(rows.at(-1),i<5?"higher":"lower"),baseline:{higher:0.6,lower:0.4}});}
  const s=Q.evaluate([{readbackAt:"2026-12-11T15:45:00Z",revisions:{v1:"bfc753a139e7ba6e"},rows}],grades);
  const sog=s.find(x=>x.market==="sog");a.equal(sog.alwaysHigherHitRate,0.8333);a.equal(sog.modelHitRate,0.8333);a.equal(sog.historicalHitRate,0.8333);a.equal(sog.meanP,0.8);
  const [r]=Q.rollup(s);a.equal(r.markets,2);a.equal(r.rows,10);a.equal(r.tier,"goblin");a.equal(r.alwaysHigherHitRate,0.5);a.equal(r.modelHitRate,0.8);a.equal(r.historicalHitRate,0.5);
  a.equal(r.brier,Math.round(s.reduce((t,x)=>t+x.brier*x.rows,0)/10*1e4)/1e4);a.equal(r.qualifiedMarkets,0);
+});
+
+
+test("colliding compact grade keys quarantine incompatible identities and terminal outcomes regardless of order",()=>{
+ const day="2026-12-11",x={sport:"NHL",platform:"PrizePicks",tier:"standard",market:"sog",line:1.5,offerId:"shared",asOf:day+"T14:00:00Z",startAt:day+"T23:00:00Z",pHigher:{v1:0.7}};
+ const s=[{readbackAt:day+"T15:00:00Z",revisions:REV,rows:[x]}],r=gradeFor(x,"higher");
+ for(const other of [{...r,eventId:"other"},{...r,market:"points"},gradeFor(x,"lower"),{...r,startAt:day+"T23:30:00Z"}]){
+  for(const gs of [[r,other],[other,r]]){
+   const q=Q.evaluate(s,gs);a.equal(q.length,0);a.equal(q.rejected.byGroup["PrizePicks|NHL|standard"].gradeConflict,1);
+  }
+ }
+ const ok=Q.evaluate(s,[{...r,outcome:"pending",actual:undefined},r,{...r}]);a.equal(ok[0].rows,1);
+});
+
+test("incomplete exact grade identity and invalid terminal value or clock cannot count",()=>{
+ const day="2026-12-11",x={sport:"NHL",platform:"PrizePicks",tier:"standard",market:"sog",line:1.5,offerId:"id",asOf:day+"T14:00:00Z",startAt:day+"T23:00:00Z",pHigher:{v1:0.7}};
+ const s=[{readbackAt:day+"T15:00:00Z",revisions:REV,rows:[x]}],r=gradeFor(x,"higher");
+ for(const [g,reason] of [[{...r,playerId:null},"identityMissing"],[{...r,line:null},"identityMissing"],[{...r,actual:0},"invalidGradeOutcome"],[{...r,officialFinalAt:x.asOf},"invalidGradeClock"]]){
+  const q=Q.evaluate(s,[g]);a.equal(q.length,0);a.equal(q.rejected.byGroup["PrizePicks|NHL|standard"][reason],1);
+ }
+});
+
+test("same Pacific game slate across UTC midnight counts once",()=>{
+ const startAt="2026-12-12T04:00:00Z";
+ const rows=["2026-12-11T16:00:00Z","2026-12-12T01:00:00Z"].map((asOf,i)=>({sport:"NHL",platform:"PrizePicks",tier:"standard",market:"sog",line:1.5,offerId:"pt"+i,asOf,startAt,pHigher:{v1:.7}}));
+ const s=Q.evaluate([{readbackAt:"2026-12-12T01:30:00Z",revisions:REV,rows}],rows.map(x=>gradeFor(x,"higher")));
+ a.equal(s[0].rows,2);a.equal(s[0].slates,1);
+});
+
+test("paired Standard percentile selections are fixed before grading and count missing, pending, void and unavailable sides separately",()=>{
+ const day="2026-12-11",startAt=day+"T23:00:00Z",asOf=day+"T14:00:00Z";
+ const rows=Array.from({length:20},(_,i)=>({sport:"NHL",platform:"PrizePicks",tier:"standard",market:"sog",line:1.5,
+  offerId:"rank"+i,startAt,asOf,pHigher:{v3:0.99-i*.02,v5:0.01+i*.02}}));
+ const snap={readbackAt:day+"T15:00:00Z",revisions:{v3:"aaaaaaaaaaaaaaaa"},v5:{revision:"bbbbbbbbbbbbbbbb"},rows};
+ const gs=rows.slice(1).map((x,i)=>gradeFor(x,i===0?"pending":i===1?"void":"higher",i===2?{sides:["Higher"]}:{}));
+ const q=Q.pairedStandardBands([snap],gs),g=q.groups[0],v=g.bands.find(x=>x.rankModel==="v3"&&x.topPercent===20);
+ a.equal(g.candidates,20);a.equal(v.selected,4);a.equal(v.missingGrade,1);a.equal(v.pending,1);a.equal(v.void,1);
+ a.equal(v.sideUnavailable,1);a.equal(v.pairedDecided,0);a.equal(v.metrics,null);
+ const a2=Q.pairedStandardBands([snap],rows.map(x=>gradeFor(x,"higher",{baseline:{higher:.6,lower:.4}})));
+ const b=a2.groups[0].bands.find(x=>x.rankModel==="v3"&&x.topPercent===20);
+ a.equal(b.selected,4);a.equal(b.pairedDecided,4);a.equal(b.metrics.v3.hitRate,1);a.equal(b.metrics.v5.hitRate,0);a.equal(b.metrics.alwaysHigher.hitRate,1);
+ a.equal(b.bySide.higher.decided,4);a.equal(b.bySide.lower.decided,0);
+ a.equal(b.bySide.higher.metrics.v5.hitRate,0);a.equal(b.bySide.higher.metrics.historical.hitRate,1);
+ a.equal(JSON.stringify(a2).includes("rank0"),false);
+});
+
+test("paired Standard bands keep earliest timely appearance, separate exact revision and original platform, and exclude secondary thresholds and Demons",()=>{
+ const day="2026-12-11",x={sport:"NBA",platform:"Underdog",tier:"standard",market:"points",line:15.5,
+  offerId:"original",startAt:day+"T23:00:00Z",asOf:day+"T14:00:00Z",pHigher:{v3:.8,v5:.7}};
+ const a1={readbackAt:day+"T15:00:00Z",revisions:{v3:"aaaaaaaaaaaaaaaa"},v5:{revision:"bbbbbbbbbbbbbbbb"},rows:[x]};
+ const later={...x,asOf:day+"T16:00:00Z",pHigher:{v3:.1,v5:.1}};
+ const alt={...x,offerId:"alt",tier:"demon"},secondary={...x,offerId:"secondary",secondarySource:true};
+ const a2={...a1,readbackAt:day+"T17:00:00Z",rows:[later,alt,secondary]};
+ const q=Q.pairedStandardBands([a2,a1,{...a1,readbackAt:day+"T22:55:00Z"},{...a1,v5:{revision:"cccccccccccccccc"}}],
+  [gradeFor(x,"higher",{baseline:{higher:.6,lower:.4}}),gradeFor(later,"lower",{baseline:{higher:.6,lower:.4}})]);
+ a.equal(q.groups.length,2);a.ok(q.groups.every(g=>g.candidates===1));
+ a.ok(q.groups.every(g=>g.bands.find(b=>b.rankModel==="v3"&&b.topPercent===100).metrics.v3.hitRate===1));
+});
+
+test("conflicting frozen probabilities for one exact revision are excluded; development rescores use earliest readback rather than iteration order",()=>{
+ const day="2026-12-11",x={sport:"NHL",platform:"PrizePicks",tier:"standard",market:"sog",line:1.5,offerId:"id",asOf:day+"T14:00:00Z",startAt:day+"T23:00:00Z",pHigher:{v1:.7,v5:.7}};
+ const s={readbackAt:day+"T15:00:00Z",revisions:REV,v5:{revision:"bbbbbbbbbbbbbbbb"},rows:[x]};
+ const later={...s,readbackAt:day+"T16:00:00Z",rows:[{...x,pHigher:{v1:.3,v5:.3}}]};
+ const q=Q.evaluate([later,s],[gradeFor(x,"higher")]);
+ a.equal(q.find(v=>v.model==="v1"),undefined);
+ a.equal(q.rejected.conflictingForecasts,1);
+ a.equal(q.find(v=>v.model==="v5").meanP,.7);
+});
+
+
+test("independent confidence calibration uses exact-tier rows, prior known finals and chronological held-out slates",()=>{
+ const C=require("../src/model-independent-calibration.cjs"),rs=[];
+ const base=Date.parse("2026-10-01T12:00:00Z"),day=86400000;
+ for(let i=0;i<30;i++)for(let j=0;j<30;j++){
+  const asOf=base+i*day,game="g"+i+"-"+Math.floor(j/10),key=game+"-"+j;
+  rs.push({p:j%2?.8:.2,h:.5,y:j%3?1:0,asOf,readback:asOf+60000,start:asOf+6*3600000,final:asOf+10*3600000,slate:new Date(asOf).toISOString().slice(0,10),game,key,sides:["Higher","Lower"]});
+ }
+ // One earlier game's result arrives only after the first held-out quote.
+ rs[0].final=base+20*day+3600000;
+ const now=base+31*day,r=C.evaluate(rs,{asOf:now});
+ a.equal(r.available.rows,900);a.equal(r.heldOut.rows,300);a.equal(r.heldOut.slates,10);
+ a.equal(r.fitSlates[0].training.rows,599);a.equal(r.fitSlates[0].training.slates,20);
+ a.equal(r.comparison.againstRaw.decisionCount,300);
+ a.equal(r.calibratedProbabilityApproved,false);a.equal(r.prospectiveFit.approved,false);
+ a.equal(C.evaluate(rs.slice(0,300),{asOf:now}).prospectiveFit,null);
+ const later={...rs[1],asOf:rs[1].asOf+120000,readback:rs[1].readback+120000,p:.99};
+ a.equal(C.dedup([...rs,later]).length,900);
+ a.equal(C.dedup([...rs,later]).find(x=>x.key===later.key).p,rs[1].p);
+ const late={...rs[2],readback:rs[2].start-300000};a.equal(C.dedup([late]).length,0);
 });

@@ -72,6 +72,11 @@ async function run(a,{now=Date.now,...sources}={}){
  const {observations,scopes}=await pollBoards({now,...sources});
  const okScopes=scopes.filter(s=>s.status==="ok").map(s=>s.scope);
  const scopeCounts=scopes.map(({at:_,...s})=>s);
+ // Archive the exact current native pregame subset, including unchanged
+ // offers and empty/failed scopes. This uses the same already-fetched poll.
+ try{if(!protectedWindow(now()))out.watchlistBoard=await require("./fresh-watchlist-board.cjs").capture(a,{startedAt:at,observations,scopes,now});}
+ catch{out.watchlistBoard={status:"fresh_watchlist_board_unverified"};}
+
  if(!okScopes.length)return {...out,status:"all_sources_unavailable",scopes:scopeCounts};
  if(!loaded.baseReady){
   const seeded=L.seed(observations.filter(o=>okScopes.includes(o.platform+"|"+o.sport)),at,okScopes);
@@ -104,3 +109,4 @@ if(require.main===module){
   if(process.env.GITHUB_OUTPUT)require("node:fs").appendFileSync(process.env.GITHUB_OUTPUT,"new_offers="+(x.newOffers??0)+"\n");})
   .catch(e=>{console.error(JSON.stringify({status:"early_line_watch_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 }
+

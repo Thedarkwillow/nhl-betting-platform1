@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-20T20:51:42.913Z",
+  "updatedAt": "2026-12-21T08:02:40Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -305,7 +305,9 @@
         "test/dfs-history-model-validation.test.cjs",
         "docs/development-reports/2026-12-20-history-heap-repair.md"
       ],
-      "prs": [],
+      "prs": [
+        1290
+      ],
       "temporaryCoverage": {
         "owner": "claude-models",
         "authorizedFrom": "2026-12-18T14:51:00Z",
@@ -313,7 +315,7 @@
         "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job. #1288 merged a968bd7b; exact paths checked against all open PRs, no unresolved overlap for history-only and Neon batch; original lane updates remain Dec17; no active history validation or Neon intake run at check."
       },
       "lastVerified": "13/13 targeted history tests passed. Independent real public sample parity: same full output on 420 NBA + 256 NHL history rows, 20/8 markets, NFL sample not present; new child process stages worked. #1287; no production proof.",
-      "next": "Open scoped PR, hosted checks, verify actual ordinary scheduled history validation; readiness #646 remains excluded.",
+      "next": "Reconcile #1290 with current main; require fresh hosted checks and ordinary scheduled readback. No new dispatch, production write or frozen-model change. Stop overnight mutations by Dec 21 05:40 PT.",
       "dependsOn": "Open #646 overlaps independent-current-context-readiness.cjs; retain that hold. No workflow change or duplicate run."
     },
     {
@@ -343,7 +345,9 @@
         ".github/workflows/neon-props-staging-intake.yml",
         "docs/development-reports/2026-12-20-neon-intake-repair.md"
       ],
-      "prs": [],
+      "prs": [
+        1290
+      ],
       "temporaryCoverage": {
         "owner": "claude-infrastructure",
         "authorizedFrom": "2026-12-18T14:51:00Z",
@@ -351,7 +355,7 @@
         "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job. #1288 merged a968bd7b; exact paths checked against all open PRs, no unresolved overlap for history-only and Neon batch; original lane updates remain Dec17; no active history validation or Neon intake run at check."
       },
       "lastVerified": "5/5 local tests passed, v2 byte-equivalent bounded document writer; 50669816489 failed at build, exact unknown reason, DB insert skipped. #1286.",
-      "next": "Merge tested phase/error diagnostics and bounded writer after hosted checks; verify ordinary existing staging run, no new insert dispatch or production writes. If different stage fails, root-cause using new diagnostics.",
+      "next": "Reconcile #1290 with current main; require fresh hosted checks and ordinary scheduled readback. No new dispatch, production write or frozen-model change. Stop overnight mutations by Dec 21 05:40 PT.",
       "dependsOn": "50669816489 active; do not compete. Confirm existing staging writer scope, no unauthorized dispatch."
     },
     {
@@ -372,6 +376,50 @@
       "lastVerified": "Prior patch candidate independently reproduced reserve breach across invocations; provider counts all authenticated requests. No verified live seed or zero-cost quota metadata bootstrap.",
       "next": "Develop and test isolated fail-closed reserve guard using immutable verified account-scope UTC-day seed and conservative cross-invocation allocation; no collector enablement, new request, cron or publication. Integrate only after larger source handoff resolves and actual account quota and source rights verified.",
       "dependsOn": "The 43-path multisport bridge remains blocked on shared pipeline PRs and acquisition evidence; this is isolated guard only."
+    },
+    {
+      "task": "ESPORTS-DOTA-BIND-CADENCE",
+      "paths": [
+        "scripts/esports-dota-bindings.cjs",
+        "scripts/esports-dota-forecasts.cjs",
+        ".github/workflows/esports-new-prop-watch.yml"
+      ],
+      "next": "Inspect post-capture timing and exact binding coverage; preserve freeze clocks.",
+      "status": "active",
+      "prs": [
+        1277
+      ],
+      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence."
+    },
+    {
+      "task": "ESPORTS-DOTA-PENDING-8",
+      "paths": [
+        "scripts/esports-dota-forecasts.cjs",
+        "test/esports-dota-grading.test.cjs",
+        "scripts/esports-qualification-reader.cjs",
+        "test/esports-qualification-reader.test.cjs"
+      ],
+      "next": "Persist terminal rows independently of pending rows, digest/readback validation, retain exact identities and unlabelled tiers; verify the production grader and qualification.",
+      "status": "active",
+      "prs": [
+        1277
+      ],
+      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence."
+    },
+    {
+      "task": "ESPORTS-CS2-LOL-FORECAST-ARCHIVE",
+      "paths": [
+        "scripts/esports-cs2-offers.cjs",
+        "scripts/esports-qualification-reader.cjs",
+        "test/esports-qualification-reader.test.cjs",
+        "test/esports-cs2-offers.test.cjs"
+      ],
+      "next": "Integrate exact CS2 archive coverage without pretending missing results are final; evaluate authorized timely alternate source, inspect LoL writer and offer availability.",
+      "status": "active",
+      "prs": [
+        1277
+      ],
+      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence."
     }
   ],
   "handoffs": [
@@ -581,6 +629,14 @@
       "task": "TEMP-MULTISPORT-FULL-CONTEXT / RP-DISCORD-EXTERNAL-127-PRODUCTION",
       "request": "Reconcile/release exact Discord and intake paths; #993 sender/test and #646 intake workflow overlap. Four checkpoint local 107/107 tests are synthetic only. New proposed cron/main-push collection conflicts with owner no-new-schedule; use existing allowed slot and enforce durable PropLine quota reserve across invocations (mock regression 101→100→99 without hold). Keep all incomplete ranked sends fail-closed and exact original side/source rights/dedup rules, immutable real receipts for both platforms and all sports, no artificial qualified items or duplicate production jobs.",
       "status": "open"
+    },
+    {
+      "id": "cg-20261220-esports-owner-transfer",
+      "to": "claude-esports",
+      "task": "PR #1277 claims",
+      "request": "Owner explicitly transferred Dota bind cadence, Dota pending grading, and CS2/LoL forecast/archive work to ChatGPT now. Do not modify these paths during ChatGPT ownership; await handback.",
+      "status": "open",
+      "at": "2026-12-21T04:48:46.856Z"
     },
     {
       "id": "cg-20261220-snapshot-pending-replacement",

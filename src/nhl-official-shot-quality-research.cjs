@@ -1,0 +1,51 @@
+"use strict";
+// Prop Nexus own coordinate-based research, NOT a MoneyPuck/NST xG or danger label.
+// Only official, final, box-reconciled play-by-play. No provider calls or live use.
+const dt=Date.parse,finite=Number.isFinite,integer=x=>Number.isSafeInteger(x)&&x>=0;
+const final=x=>["OFF","FINAL"].includes(x?.gameState);
+const types=new Set(["goal","shot-on-goal","missed-shot","blocked-shot"]);
+const hash=x=>/^[a-f0-9]{64}$/.test(x??"");
+function parse(box,pbp,{eventId,startAt,boxDigest,pbpDigest,readbackAt}){
+ if(!hash(boxDigest)||!hash(pbpDigest)||!final(box)||!final(pbp)||String(box.id)!==String(eventId)||String(pbp.id)!==String(eventId)||dt(box.startTimeUTC)!==dt(startAt)||dt(pbp.startTimeUTC)!==dt(startAt)||!(dt(startAt)<dt(readbackAt))||!Array.isArray(pbp.plays)||!pbp.plays.length||[box,pbp].some(x=>x.periodDescriptor?.periodType==="SO"))throw Error("shot_game_identity");
+ const roster=new Map(),teams=new Map(),shots=[],events=new Set();let missingCoordinates=0,missingBlockedShooter=0;
+ for(const side of ["home","away"]){const t=box[side+"Team"],v=pbp[side+"Team"],p=box.playerByGameStats?.[side+"Team"];
+  if(!integer(t?.id)||t.id===0||t.id!==v?.id||t.abbrev!==v.abbrev||!integer(t.score)||t.score!==v.score||teams.has(t.id)||!Array.isArray(p?.forwards)||!Array.isArray(p?.defense))throw Error("shot_team_identity");
+  teams.set(t.id,{id:t.id,code:t.abbrev,side,goals:t.score});
+  const skaters=[...p.forwards,...p.defense];if(!skaters.length)throw Error("shot_roster_empty");
+  for(const r of skaters){if(!integer(r.playerId)||r.playerId===0||roster.has(r.playerId)||!integer(r.sog)||!integer(r.goals))throw Error("shot_roster_stats");roster.set(r.playerId,{id:r.playerId,team:t.id,side,sog:r.sog,goals:r.goals,actualSog:0,actualGoals:0,blocked:0,missed:0,unblocked:0});}
+ }
+ for(const e of pbp.plays){if(!types.has(e.typeDescKey))continue;
+  if(!integer(e.eventId)||events.has(e.eventId)||e.periodDescriptor?.periodType==="SO")throw Error("shot_event_identity");events.add(e.eventId);
+  const d=e.details??{},type=e.typeDescKey,goal=type==="goal",block=type==="blocked-shot",id=goal?d.scoringPlayerId:d.shootingPlayerId,r=roster.get(id);
+  if(block&&!r){missingBlockedShooter++;continue;}
+  if(!r||(!block&&d.eventOwnerTeamId!==r.team))throw Error("shot_player_identity");
+  if(block){r.blocked++;continue;}
+  r.unblocked++;if(goal){r.actualGoals++;r.actualSog++;}else if(type==="shot-on-goal")r.actualSog++;else r.missed++;
+  const x=d.xCoord,y=d.yCoord,def=e.homeTeamDefendingSide;
+  if(!finite(x)||!finite(y)||Math.abs(x)>100||Math.abs(y)>42.5||!["left","right"].includes(def)){missingCoordinates++;continue;}
+  const sign=(r.side==="home"?def==="left":def==="right")?1:-1,dx=89-sign*x,distance=Math.hypot(dx,y),angle=Math.atan2(Math.abs(y),Math.max(0,dx))*180/Math.PI;
+  // Explicit fixed geometric research definition. Not a standard vendor metric.
+  const danger=dx>=0&&distance<=25&&angle<=45;
+  shots.push({eventId:String(eventId),event:e.eventId,playerId:id,teamId:r.team,startAt,readbackAt,goal:goal?1:0,distance,angle,highDangerGeometry:danger,goalieId:integer(d.goalieInNetId)&&d.goalieInNetId>0?d.goalieInNetId:null});
+ }
+ for(const p of roster.values())if(p.actualSog!==p.sog||p.actualGoals!==p.goals)throw Error("shot_player_totals");
+ for(const t of teams.values())if([...roster.values()].filter(r=>r.team===t.id).reduce((s,r)=>s+r.actualGoals,0)!==t.goals)throw Error("shot_goal_totals");
+ return {kind:"nhl_official_shot_quality_research_v1",eventId:String(eventId),startAt,readbackAt,boxDigest,pbpDigest,missingCoordinates,missingBlockedShooter,completeCoordinates:missingCoordinates===0,completeAttempts:missingBlockedShooter===0,roster:[...roster.values()],teams:[...teams.values()],shots};
+}
+const bucket=s=>JSON.stringify([Math.min(8,Math.floor(s.distance/15)),Math.min(3,Math.floor(s.angle/22.5))]);
+function fit(games,asOf){
+ const eligible=games.filter(g=>g.kind==="nhl_official_shot_quality_research_v1"&&hash(g.boxDigest)&&hash(g.pbpDigest)&&dt(g.startAt)<dt(g.readbackAt)&&dt(g.readbackAt)<dt(asOf));
+ const unique=new Map(),conflicts=new Set();for(const g of eligible){const k=g.eventId,old=unique.get(k);if(old&&(old.boxDigest!==g.boxDigest||old.pbpDigest!==g.pbpDigest))conflicts.add(k);else if(!old||dt(g.readbackAt)<dt(old.readbackAt))unique.set(k,g);}
+ const cohort=[...unique.values()].filter(g=>!conflicts.has(g.eventId)&&g.completeCoordinates&&Array.isArray(g.shots)),dates=new Set(cohort.map(g=>g.startAt.slice(0,10))),bins=new Map();let n=0,y=0;
+ for(const g of cohort)for(const s of g.shots){if(s.goalieId===null||!finite(s.distance)||!finite(s.angle)||![0,1].includes(s.goal))continue;const k=bucket(s),b=bins.get(k)??{n:0,goals:0};b.n++;b.goals+=s.goal;bins.set(k,b);n++;y+=s.goal;}
+ if(n<3000||cohort.length<30||dates.size<10||y===0||y===n)return null;
+ const rate=y/n;return {asOf,events:new Set(cohort.map(g=>g.eventId)),n,rate,bins};
+}
+function score(game,trained){
+ if(!trained||!game.completeCoordinates||trained.events.has(game.eventId)||!(dt(trained.asOf)<dt(game.startAt)))return null;
+ const by=new Map();let n=0,brier=0,baseline=0,excluded=0;
+ for(const s of game.shots){if(s.goalieId===null){excluded++;continue;}const b=trained.bins.get(bucket(s))??{n:0,goals:0},p=(b.goals+30*trained.rate)/(b.n+30),a=by.get(s.playerId)??{playerId:s.playerId,teamId:s.teamId,qualifiedAttempts:0,xg:0,highDangerGeometry:0};a.qualifiedAttempts++;a.xg+=p;a.highDangerGeometry+=Number(s.highDangerGeometry);by.set(s.playerId,a);n++;brier+=(p-s.goal)**2;baseline+=(trained.rate-s.goal)**2;}
+ if(!n)return null;
+ return {eventId:game.eventId,n,excluded,brier:brier/n,baselineBrier:baseline/n,players:[...by.values()],scope:"coordinate-and-confirmed-goalie unblocked attempts only; not total official xG",researchOnly:true};
+}
+module.exports={parse,fit,score};

@@ -10,7 +10,9 @@ const PREFIX="morning/goblin-watchlist-posts/";
 const REPORTS="morning/goblin-watchlist-reports/";
 const PROVISIONAL_HOUR=8;// 9 AM falls inside the 08:50-10:40 PT protected window, so provisional posts start at 08:00.
 const AWAIT_FINAL_MS=8*3600000;
-const LOOKBACK_DAYS=7;// open dates stay in scope until their final record is confirmed, at most this many days
+const LOOKBACK_DAYS=7;// recent discovery window; older unresolved dates carry forward via immutable checkpoints
+const PENDING_INDEX=REPORTS+"pending-dates-v1/",MIGRATION_START="2026-12-13";// first watchlist manifest writer (#1134)
+const MAX_CATCHUP_DAYS=31,MAX_PENDING_DATES=128;
 const dt=Date.parse,hash=x=>createHash("sha256").update(x).digest("hex");
 const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
 const pacificHour=t=>Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hourCycle:"h23"}).format(new Date(t)));
@@ -132,7 +134,13 @@ async function readState(a,date,tier){
   const d=JSON.parse(b.toString("utf8"));
   if(d?.kind!=="watchlist_report_plan_v1"||d.date!==date||d.tier!==tier||d.n!==n||!Array.isArray(d.settled)||!Array.isArray(d.items))throw Error("watchlist_report_manifest_invalid");
   plans++;
-  if(await a.read(doneKey(date,tier,n),{missingOk:true})){done++;for(const k of d.settled)reported.add(k);if(d.mode==="final")final=true;}
+  const receipt=await a.read(doneKey(date,tier,n),{missingOk:true});
+  if(receipt){
+   let c;try{c=JSON.parse(receipt.toString("utf8"));}catch{throw Error("watchlist_report_done_invalid");}
+   if(c?.kind!=="watchlist_report_done_v1"||c.date!==date||c.tier!==tier||c.n!==n||!(dt(c.confirmedAt)>=dt(d.plannedAt)))throw Error("watchlist_report_done_invalid");
+   if(open)throw Error("watchlist_report_manifest_gap");
+   done++;for(const k of d.settled)reported.add(k);if(d.mode==="final")final=true;
+  }
   else if(open)throw Error("watchlist_report_manifest_gap");
   else open=d;
  }
@@ -161,9 +169,8 @@ function plan(date,graded,state,now){
  if(!graded.length||st.final)return {mode:null,fresh:[]};
  const fresh=graded.filter(g=>g.outcome!=="pending"&&!st.reported.has(pickKey(g)));
  if(graded.every(g=>g.outcome!=="pending"))return {mode:"final",fresh};
- if(!ready(date,graded,now))return {mode:null,fresh:[]};
- if(!st.done)return {mode:"provisional",fresh};
- return fresh.length?{mode:"update",fresh}:{mode:null,fresh:[]};
+ if(st.done)return fresh.length?{mode:"update",fresh}:{mode:null,fresh:[]};
+ return ready(date,graded,now)?{mode:"provisional",fresh}:{mode:null,fresh:[]};
 }
 async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOffers},date,now){
  const out=new Map(),groups=new Map();
@@ -175,7 +182,8 @@ async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOff
  if(day(at)!==date){at=latest;for(const step of [12*3600000,6*3600000,3600000,600000,60000])while(at+step<now&&day(at+step)===date)at+=step;}
  const inputs=groups.size?await discover(a,date,new Date(at).toISOString(),null,[]):[];
  for(const p of groups.values()){
-  const x=inputs.find(i=>i.platform==="PrizePicks"&&i.sport===p.sport&&i.r?.sha256===p.sourceDigest&&i.r.observedAt===p.observedAt&&Array.isArray(i.d?.rows));
+  const x=inputs.find(i=>i.platform==="PrizePicks"&&i.sport===p.sport&&i.r?.sha256===p.sourceDigest&&i.r.observedAt===p.observedAt&&Array.isArray(i.d?.rows))??
+   await require("./fresh-watchlist-board.cjs").findArchived(a,p,now);
   if(!x)continue;
   const ctx=await asOfIdentity(a,p.observedAt);
   for(const m of exactOffers(convert(p.sport,x.d.rows,p.observedAt,{allTiers:true}),p.sport,ctx.events,p.observedAt,"PrizePicks"))out.set(m.offerId,{playerId:m.playerId,eventId:m.eventId,startAt:m.startAt});
@@ -216,13 +224,41 @@ async function build(a,date,now,deps){
  }
  return out;
 }
-// Dates still open: the last LOOKBACK_DAYS Pacific dates (oldest first), so a date pending at midnight is kept.
-function openDates(now){const out=[];for(let i=LOOKBACK_DAYS;i>=0;i--){const d=day(now-i*86400000);if(!out.includes(d))out.push(d);}return out;}
+// The short discovery window is supplemented by a single immutable checkpoint per Pacific day.
+// Only dates with actual posted manifests and a non-final tier are retained. A checkpoint may
+// conservatively retain dates that close later that day; the following day prunes them. If a run
+// was missed, scan the bounded gap from the latest checkpoint, not an arbitrary historical window.
+const shiftDay=(d,n)=>new Date(dt(d+"T12:00:00Z")+n*86400000).toISOString().slice(0,10);
+const validCalendarDay=d=>validDay(d)&&Number.isFinite(dt(d+"T12:00:00Z"))&&shiftDay(d,0)===d;
+function openDates(now){const today=day(now),out=[];for(let i=LOOKBACK_DAYS;i>=0;i--)out.push(shiftDay(today,-i));return out;}
+const pendingKey=d=>PENDING_INDEX+d+".json";
+async function readPendingIndex(a,date){
+ const b=await a.read(pendingKey(date),{missingOk:true});if(!b)return null;
+ const x=JSON.parse(b.toString("utf8")),ds=x?.pendingDates;
+ if(x?.kind!=="watchlist_pending_dates_v1"||x.date!==date||!Array.isArray(ds)||ds.length>MAX_PENDING_DATES||
+  ds.some((d,i)=>!validCalendarDay(d)||d<MIGRATION_START||d>date||(i>0&&ds[i-1]>=d)))throw Error("watchlist_pending_index_invalid");
+ return x;
+}
+async function pendingScope(a,now){
+ const today=day(now),dates=new Set(openDates(now));
+ let checkpoint=null;
+ for(let i=0;i<=MAX_CATCHUP_DAYS;i++){
+  const d=shiftDay(today,-i);if(d<MIGRATION_START)break;
+  checkpoint=await readPendingIndex(a,d);if(checkpoint)break;
+ }
+ const start=checkpoint?.date??MIGRATION_START;
+ if(start<shiftDay(today,-MAX_CATCHUP_DAYS))throw Error("watchlist_pending_index_gap");
+ for(const d of checkpoint?.pendingDates??[])dates.add(d);
+ for(let d=start;d<=today;d=shiftDay(d,1))dates.add(d);
+ return {today,existing:checkpoint?.date===today,dates:[...dates].filter(d=>d>=MIGRATION_START).sort()};
+}
 // One pass over every open date. send(r,items,label) delivers and returns true only when every item is confirmed.
 async function run(a,now,deps,{send,verified=()=>true,preview=false}){
- const log=[];
- for(const date of openDates(now)){
-  for(const r of await build(a,date,now,deps)){
+ const log=[],scope=await pendingScope(a,now),pendingDates=[];
+ for(const date of scope.dates){
+  const records=await build(a,date,now,deps);
+  if(records.some(r=>!r.closed&&!r.state?.final))pendingDates.push(date);
+  for(const r of records){
   if(r.closed)continue;
   const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,pendingKinds:r.pendingKinds,mode:r.mode,newlySettled:r.fresh,ready:r.ready,reports:r.state};
   // Preview: print the planned record (owner-authorized derived names) without posting anything.
@@ -237,6 +273,13 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false}){
   log.push(({status:"record_planned",...summary,plan:n,messages:stored.items.length}));
   if(await send(r,stored.items,n)){await markDone(a,date,r.tier,n,now);log.push({status:"record_plan_confirmed",tier:r.tier,date,plan:n});}
   }
+ }
+ // Preview must remain read-only. Never overwrite the day's first checkpoint or silently
+ // drop an unresolved date when the bounded index is full. The next run can retry safely.
+ if(!preview&&!scope.existing){
+  if(pendingDates.length>MAX_PENDING_DATES)throw Error("watchlist_pending_index_full");
+  await putOnce(a,pendingKey(scope.today),{kind:"watchlist_pending_dates_v1",date:scope.today,pendingDates});
+  log.push({status:"pending_dates_checkpoint_verified",date:scope.today,dates:pendingDates.length});
  }
  return log;
 }
@@ -268,4 +311,5 @@ if(require.main===module)(async()=>{
   if(line.status==="record_identity_unresolved_suppressed")process.exitCode=1;
  }
 })().catch(e=>{console.error(JSON.stringify({status:"goblin_watchlist_record_failed",reason:String(e?.message||"error").replace(/[^a-z_ ]/gi,"").slice(0,60)}));process.exitCode=1;});
+
 

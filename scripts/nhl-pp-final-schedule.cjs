@@ -1,0 +1,51 @@
+"use strict";
+// Discover completed games from the same official public NHL schedule endpoint
+// used by existing identity collection. Full Event Summary + box + landing
+// independently reconcile every accepted skater; the schedule is not a grade.
+const {createHash}=require("node:crypto"),dt=Date.parse,H=3600000,sha=b=>createHash("sha256").update(b).digest("hex"),hash=x=>/^[a-f0-9]{64}$/.test(x??""),bytes=x=>Buffer.from(JSON.stringify(x)+"\n");
+const prefix="morning/nhl-pp-workload-v1/schedules/";
+const day=t=>new Date(t).toISOString().slice(0,10);
+const url=d=>"https://api-web.nhle.com/v1/schedule/"+d;
+function anchors(at){const t=new Date(dt(at));t.setUTCHours(0,0,0,0);t.setUTCDate(t.getUTCDate()-t.getUTCDay());return [0,1,2,3,4,5,6].map(n=>day(t.getTime()-n*7*24*H));}
+function parse(doc,at){
+ if(!Array.isArray(doc?.gameWeek)||doc.gameWeek.length>8)throw Error("nhl_pp_schedule_schema");
+ const m=new Map();
+ for(const d of doc.gameWeek)for(const g of d.games??[]){
+  const id=String(g.id),startAt=g.startTimeUTC,teams=[g.awayTeam?.abbrev,g.homeTeam?.abbrev].sort();
+  if(!/^\d{4}02\d{4}$/.test(id)||!["OFF","FINAL"].includes(g.gameState)||!(dt(startAt)<dt(at)-4*H&&dt(startAt)>dt(at)-45*24*H)||!teams.every(t=>/^[A-Z]{2,3}$/.test(t??""))||teams[0]===teams[1])continue;
+  const v={eventId:id,startAt,teams,roster:[]};
+  if(m.has(id)&&JSON.stringify(m.get(id))!==JSON.stringify(v))m.set(id,null);else if(!m.has(id))m.set(id,v);
+ }
+ return [...m.values()].filter(Boolean);
+}
+async function read(a,events,at){
+ const clubs=new Set(events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=dt(at)&&dt(at)+900000<dt(e.startAt)&&dt(e.startAt)<=dt(at)+6*H).flatMap(e=>e.teams.map(t=>t.code))),out=new Map();
+ if(!clubs.size)return [];
+ for(const d of anchors(at)){
+  const k=prefix+d,rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;
+  const r=JSON.parse(rb);if(r.kind!=="nhl_pp_official_schedule_receipt_v1"||!hash(r.digest)||!(dt(r.observedAt)<=dt(r.readbackAt)&&dt(r.readbackAt)<=dt(at)))continue;
+  const raw=await a.read(k+"/"+r.digest+".json");if(!raw||sha(raw)!==r.digest)throw Error("nhl_pp_schedule_digest");
+  for(const g of parse(JSON.parse(raw),r.observedAt))if(dt(g.startAt)>dt(at)-45*24*H&&g.teams.some(t=>clubs.has(t))){if(out.has(g.eventId)&&out.get(g.eventId)?.startAt!==g.startAt)out.set(g.eventId,null);else if(!out.has(g.eventId))out.set(g.eventId,{...g,scheduleDigest:r.digest,scheduleAnchor:d});}
+ }
+ return [...out.values()].filter(Boolean).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
+}
+async function collect(a,at,{clock,client,store,protectedWindow}){
+ // Prior weeks are immutable complete schedule snapshots; avoid freezing the
+ // present unfinished week: anchor by seven days preceding today's UTC date.
+ // Each run fetches at most two previously unseen anchors, then reuses.
+ let requests=0;const failures={};
+ for(const d of anchors(at).slice(1)){
+  if(requests>=2||protectedWindow(dt(clock())))break;const k=prefix+d;
+  if(await a.read(k+"/receipt.json",{missingOk:true}))continue;
+  if(!await a.putIfAbsent(k+"/attempts/"+day(dt(at))+".json",bytes({date:d,observedAt:clock()})))continue;
+  try{requests++;const r=await client(url(d),{redirect:"error",signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("http_"+r.status);
+   const b=Buffer.from(await r.arrayBuffer());if(!b.length||b.length>3e6)throw Error("nhl_pp_schedule_size");
+   const observedAt=clock(),games=parse(JSON.parse(b),observedAt);if(!games.length)throw Error("nhl_pp_schedule_no_completed_games");
+   const digest=sha(b);await store(a,k+"/"+digest+".json",b);
+   const readbackAt=clock();if(protectedWindow(dt(readbackAt)))break;
+   await store(a,k+"/receipt.json",bytes({kind:"nhl_pp_official_schedule_receipt_v1",digest,observedAt,readbackAt}));
+  }catch(e){const reason=/^[a-z_0-9]+$/.test(e.message)?e.message:"unclassified";failures[reason]=(failures[reason]??0)+1;if(reason==="http_403"||reason==="http_429")break;}
+ }
+ return {requests,failures};
+}
+module.exports={collect,read,parse,anchors};

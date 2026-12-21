@@ -89,3 +89,67 @@ test("run: unresolved identity stays fail-closed; legacy partial dates only get 
  await runWith(arch2,Date.parse("2026-12-16T18:05:00Z"),id2,[fin("p1",12),fin("p2",8)],send,legacy);
  a.ok(sent.length>0&&/final record \(revision\)/.test(sent[0].content));
 });
+
+test("a confirmed provisional record accepts newly settled picks before the next 08:00 PT gate",()=>{
+ const now=Date.parse("2026-12-17T13:45:00Z"); // 05:45 PT, outside protected capture
+ const g=R.gradePicks([m("1"),m("2"),m("3")],ids,[fin("p1",12),fin("p2",8)],now);
+ const state={reported:new Set([R.pickKey(g[0])]),done:1,final:false};
+ const p=R.plan("2026-12-15",g,state,now);
+ a.equal(p.mode,"update");a.deepEqual(p.fresh.map(x=>x.offerId),["2"]);
+ a.equal(R.plan("2026-12-15",g,{reported:new Set(g.slice(0,2).map(R.pickKey)),done:2,final:false},now).mode,null);
+ a.equal(R.plan("2026-12-15",g,{reported:new Set(),done:0,final:false},now).mode,null);
+});
+
+test("unresolved posted dates remain eligible after the seven-day boundary and close without duplicate sends",async()=>{
+ const arch=memory();
+ await R.recordPosts(arch,"2026-12-15",[m("1"),m("2"),m("3",{tier:"standard"})],Date.parse(start)-3600000);
+ const idMap=new Map([ ["1",ids.get("1")],["2",ids.get("2")],["3",ids.get("3")] ]);
+ const sent=[];const send=async(r,items)=>{sent.push(...items.map(x=>x.id));return true;};
+ // First record execution exactly at the old lookback boundary.
+ await runWith(arch,Date.parse("2026-12-22T16:05:00Z"),idMap,[fin("p1",12),fin("p3",11)],send);
+ a.equal((await R.readState(arch,"2026-12-15","standard")).final,true);
+ a.equal((await R.readState(arch,"2026-12-15","goblin")).final,false);
+ const n=sent.length;
+ // The next day Dec 15 is outside the seven-day window. Its late final still gets a revision.
+ const log=await runWith(arch,Date.parse("2026-12-23T13:45:00Z"),idMap,[fin("p1",12),fin("p2",8),fin("p3",11)],send);
+ a.ok(log.some(x=>x.date==="2026-12-15"&&x.tier==="goblin"&&x.status==="record_plan_confirmed"));
+ a.equal((await R.readState(arch,"2026-12-15","goblin")).final,true);
+ a.ok(sent.length>n);a.equal(new Set(sent).size,sent.length);
+ const n2=sent.length;
+ await runWith(arch,Date.parse("2026-12-24T16:05:00Z"),idMap,[fin("p1",12),fin("p2",8),fin("p3",11)],send);
+ a.equal(sent.length,n2);
+});
+
+test("first migration can find an older posted date after it falls out of the short scan",async()=>{
+ const arch=memory();await R.recordPosts(arch,"2026-12-15",[m("1")],Date.parse(start)-3600000);
+ const log=await runWith(arch,Date.parse("2026-12-23T16:05:00Z"),new Map([["1",ids.get("1")]]),[fin("p1",12)],async()=>true);
+ a.ok(log.some(x=>x.date==="2026-12-15"&&x.status==="record_plan_confirmed"));
+ a.equal((await R.readState(arch,"2026-12-15","goblin")).final,true);
+});
+
+test("pending date checkpoints are immutable, previews do not write, and corruption fails closed",async()=>{
+ const arch=memory(),now=Date.parse("2026-12-20T16:05:00Z"),deps={};
+ const failSend=async()=>{throw Error("unexpected_send");};
+ await R.run(arch,now,deps,{send:failSend,preview:true});a.equal(arch.store.size,0);
+ await R.run(arch,now,deps,{send:failSend});
+ const k="morning/goblin-watchlist-reports/pending-dates-v1/2026-12-20.json",first=arch.store.get(k);
+ a.deepEqual(JSON.parse(first),{kind:"watchlist_pending_dates_v1",date:"2026-12-20",pendingDates:[]});
+ await R.run(arch,now+3600000,deps,{send:failSend});a.equal(arch.store.get(k),first);
+ arch.store.set(k,Buffer.from(JSON.stringify({kind:"watchlist_pending_dates_v1",date:"2026-12-20",pendingDates:["2026-12-21"]})));
+ await a.rejects(R.run(arch,now,deps,{send:failSend}),/watchlist_pending_index_invalid/);
+});
+
+test("a missing checkpoint beyond the bounded migration window is an explicit error",async()=>{
+ const arch=memory();
+ await a.rejects(R.run(arch,Date.parse("2027-01-20T16:05:00Z"),{},{send:async()=>{throw Error("unexpected_send");}}),/watchlist_pending_index_gap/);
+ a.equal(arch.store.size,0);
+});
+
+test("a malformed done receipt never closes a date or removes it from follow-up",async()=>{
+ const arch=memory(),date="2026-12-15",now=Date.parse("2026-12-16T16:05:00Z");
+ const g=R.gradePicks([m("1")],ids,[fin("p1",12)],now),p={mode:"final",fresh:g};
+ await R.savePlan(arch,date,"goblin",0,p,R.recordItems(date,g),now);
+ arch.store.set(R.REPORTS+date+"/goblin/done/0.json",Buffer.from(JSON.stringify({kind:"watchlist_report_done_v1",date,tier:"standard",n:0,confirmedAt:new Date(now).toISOString()})));
+ await a.rejects(R.readState(arch,date,"goblin"),/watchlist_report_done_invalid/);
+});
+

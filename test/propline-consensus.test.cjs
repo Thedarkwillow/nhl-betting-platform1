@@ -1,0 +1,68 @@
+"use strict";
+const t=require("node:test"),a=require("node:assert/strict"),C=require("../src/propline-consensus.cjs"),R=require("../scripts/read-propline-consensus.cjs"),Schedule=require("../scripts/nhl-pp-final-schedule.cjs"),{createHash}=require("node:crypto");
+const at="2026-12-20T22:45:00Z",game="2026-12-21T02:00:00Z",fresh="2026-12-20T22:42:00Z",h="a".repeat(64),j="b".repeat(64);
+function fixture(){
+ const e={sport:"NHL",eventId:"2026020584",startAt:game,observedAt:fresh,identityProofs:[h,j],teams:[{homeAway:"home",code:"COL",aliases:["Colorado Avalanche"]},{homeAway:"away",code:"SEA",aliases:["Seattle Kraken"]}],roster:[{playerId:"12345",name:"Test Skater",team:"SEA",position:"C"}]};
+ const outcomes=[["Over",-120],["Under",110]].map(([name,price])=>({name,price,point:.5,description:"Test Skater",player_id:"nhl:12345",player_team:"Seattle Kraken",last_seen_at:fresh}));
+ const g={id:"provider-game",sport_key:"hockey_nhl",commence_time:game,live:false,home_team:"Colorado Avalanche",away_team:"Seattle Kraken",bookmakers:["draftkings","fanduel","prizepicks","betrivers"].map(key=>({key,markets:[{key:"player_power_play_points",period:null,line_type:"alternate",last_update:fresh,suspended_at:null,outcomes:structuredClone(outcomes)}]}))};
+ return {e,g,o:{sport:"NHL",eventId:e.eventId,startAt:game,market:"powerPlayPoints",line:.5,team:"SEA",playerId:"12345",period:"full_game"}};
+}
+t("exact fresh conventional two-sided sports book pairs, no DFS, no invented prices",()=>{
+ const {e,g,o}=fixture(),x=C.normalize([g],"NHL",[e],[],at);a.equal(x.rows.length,3);
+ const p=C.forOffer(x.rows.map(q=>({...q,digest:h,retainedAt:at})),o,at);
+ a.equal(p.bookCount,3);a.ok(Math.abs(p.probabilityHigher-((1/(1+100/120))/(1/(1+100/120)+1/2.1)))<1e-12);a.equal(p.fit,null);a.equal(p.approved,false);
+ for(const change of [{period:"p1"},{line:1.5},{team:"COL"},{playerId:"999"},{eventId:"different"}])a.equal(C.forOffer(x.rows.map(q=>({...q,digest:h,retainedAt:at})),{...o,...change},at),null);
+ a.equal(C.forOffer(x.rows.slice(0,1).map(q=>({...q,digest:h,retainedAt:at})),o,at),null);
+});
+t("reject duplicate event, suspended, stale/withdrawn, one-sided, wrong exact ID, milestone, partial periods",()=>{
+ for(const change of [m=>m.suspended_at=fresh,m=>m.last_update="2026-12-20T22:00:00Z",m=>m.outcomes[0].last_seen_at="2026-12-20T22:41:00Z",m=>m.outcomes.pop(),m=>m.outcomes[0].player_id="nhl:999",m=>m.outcomes.push(m.outcomes[0]),m=>m.line_type="milestone",m=>m.period="p1"]){
+  const {e,g}=fixture();g.bookmakers.forEach(b=>change(b.markets[0]));a.equal(C.normalize([g],"NHL",[e],[],at).rows.length,0);
+ }
+ const {e,g}=fixture();a.equal(C.normalize([g,g],"NHL",[e],[],at).rows.length,0);
+ a.equal(C.normalize([{...g,commence_time:"2026-12-21T02:05:00Z"}],"NHL",[e],[],at).rows.length,0);
+});
+t("receipt and raw digests, no fallback to prior stale odds, no model fit fabricated",async()=>{
+ const {e,g,o}=fixture(),rows=C.normalize([g],"NHL",[e],[],at).rows,m=new Map(),sha=b=>createHash("sha256").update(b).digest("hex");
+ const k=R.path("NHL",at),raw=Buffer.from(JSON.stringify([g])),sourceDigest=sha(raw),doc=Buffer.from(JSON.stringify({kind:"restricted_propline_sportsbook_odds_v1",sport:"NHL",sourceUrl:C.endpoint("NHL"),sourceDigest,sourceRights:"internal_modeling_only",observedAt:at,rows})),digest=sha(doc);
+ m.set(k+"/receipt.json",Buffer.from(JSON.stringify({kind:"restricted_propline_sportsbook_odds_receipt_v1",digest,retainedAt:at})));m.set(k+"/"+digest+".json",doc);m.set(k+"/raw-"+sourceDigest+".json",raw);
+ const archive={read:async k=>m.get(k)??null};const q=await R.read(archive,"NHL",at);a.equal(q.length,3);a.equal(C.forOffer(q,o,at).fit,null);
+ m.set(k+"/raw-"+sourceDigest+".json",Buffer.from("tampered"));await a.rejects(R.read(archive,"NHL",at),/raw_digest/);
+});
+t("historical official schedule only completed games before cutoff, never infer played or postgame PP unit",()=>{
+ const g={id:2026020567,gameState:"OFF",startTimeUTC:"2026-12-19T17:00:00Z",awayTeam:{abbrev:"BOS"},homeTeam:{abbrev:"NJD"}};
+ const v=Schedule.parse({gameWeek:[{games:[g,{...g,id:2026020568,gameState:"LIVE"}]}]},at);
+ a.equal(v.length,1);a.equal(v[0].eventId,"2026020567");a.deepEqual(v[0].roster,[]);
+ a.equal(Schedule.parse({gameWeek:[{games:[g,{...g,startTimeUTC:"2026-12-19T18:00:00Z"}]}]},at).length,0);
+});
+t("odds endpoint shares existing free quota ledger, one call per sport/slot with no retries",async()=>{
+ const {e,g}=fixture(),map=new Map(),a0={read:async k=>map.get(k)??null,putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
+ let calls=[];const client=async url=>{
+  calls.push(String(url));const used=calls.length,headers={"x-daily-limit":"1000","x-daily-used":String(used),"x-daily-remaining":String(1000-used),"x-daily-reset":String(Date.parse("2026-12-21T00:00:00Z")/1000)};
+  const v=url.endsWith("/sports")?[]:url.includes("/lineups")?{sport:"hockey_nhl",games:[]}:url.includes("/injuries")?{sport:"hockey_nhl",count:0,players:[]}:[g];
+  return new Response(JSON.stringify(v),{headers});
+ };
+ const opts={clock:()=>at,client,key:"fixture",identity:async()=>[e],nfl:async()=>[],store,autoBootstrap:true,includeInjuries:true,includeOdds:true};
+ const Q=require("../scripts/collect-propline-lineups.cjs"),r=await Q.collect(a0,opts);
+ a.equal(r.requests,4);a.equal(r.odds.NHL.rows,3);a.equal(r.odds.NHL.quotaRemaining,996);a.equal(calls.filter(x=>x.includes("/odds?")).length,1);
+ const again=await Q.collect(a0,opts);a.equal(again.requests,0);a.equal((await R.read(a0,"NHL",at)).length,3);
+});
+t("NBA native ID and exact NFL weekly crosswalk are required for consensus",()=>{
+ const {e,g}=fixture();
+ const team=e.teams.map((x,i)=>({...x,code:i?"AWY":"HOM",aliases:[i?"Away Name":"Home Name"]}));
+ for(const sport of ["NBA","NFL"]){
+  const id=sport==="NBA"?"1620000":"00-0000001",pid=sport==="NBA"?"nba:1620000":"espn:1234",sportKey=sport==="NBA"?"basketball_nba":"football_nfl",eventId=sport==="NBA"?"22600123":"2026_15_AWY_HOM";
+  const ee={...e,sport,eventId,teams:team,roster:[{playerId:id,name:"Test Skater",team:"AWY",position:sport==="NFL"?"WR":"SG"}]};
+  const gg={...g,sport_key:sportKey,home_team:"Home Name",away_team:"Away Name",bookmakers:g.bookmakers.map(b=>({...b,markets:b.markets.map(m=>({...m,key:sport==="NBA"?"player_points":"player_reception_yds",outcomes:m.outcomes.map(q=>({...q,player_id:pid,player_team:"Away Name"}))}))}))};
+  const docs=[{digest:h,doc:{observedAt:fresh,games:[{gameId:eventId,startAt:game,home:"HOM",away:"AWY",week:15,completedScoreObserved:false}],rosters:[{espnId:"1234",gsisId:id,week:15,team:"AWY",name:"Test Skater"}]}}];
+  a.equal(C.normalize([gg],sport,[ee],docs,at).rows.length,3);
+  if(sport==="NFL")a.equal(C.normalize([gg],sport,[ee],[],at).rows.length,0);
+ }
+});
+
+t("bounded odds body accepts an NBA-size payload above the lineup limit and fails closed over its own ceiling",async()=>{
+ const {boundedBody}=require("../scripts/collect-propline-lineups.cjs");
+ const size=5*1024*1024+100,body=JSON.stringify([{padding:"x".repeat(size)}]);
+ a.equal((await boundedBody(new Response(body),32*1024*1024)).length,Buffer.byteLength(body));
+ await a.rejects(boundedBody(new Response(body),5e6),/payload_too_large/);
+ await a.rejects(boundedBody(new Response("[]",{headers:{"content-length":"40000000"}}),32*1024*1024),/payload_too_large/);
+});

@@ -7,29 +7,77 @@ const {dayClock}=require("./public-morning-readiness.cjs");
 const base="morning/paper-cal-v1/assessments/";
 const {readSettlement}=require("../src/settlement-archive.cjs");
 const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
+const Q=require("../src/model-qualification.cjs");
+const intradayKeys=d=>Array.from({length:48},(_,h)=>base+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json");
+const nextDate=d=>new Date(Date.parse(d+"T12:00:00Z")+86400000).toISOString().slice(0,10);
+const MAX_OLDER_DOCUMENTS_PER_DATE=8, RECOVERY_BUDGET_MS=12*60*1000;
+// No listing or extra provider calls. Inspect bounded newest existing half-hour archives only for older
+// Pacific dates that contain a still-unresolved exact snapshot. Re-evaluate the same dates every run:
+// a result cannot disappear merely because the date has aged out of the regular two-day scan.
+// The scan is bounded by time and document count; only fully probed targeted dates certify discovery.
+async function recoverHistorical(a,{t,lookbackDays,targets,saved,conflicts,retain}){
+ const diagnostics={completeDiscovery:false,maxDocumentsPerDate:MAX_OLDER_DOCUMENTS_PER_DATE,targetedDays:0,keysProbed:0,documents:0,recoveredTargets:0,unresolvedTargets:0,fullyProbedDays:0,budgetLimited:false,bytesRead:0};
+ const unique=new Map(targets.filter(x=>!x.secondarySource&&Number.isFinite(Date.parse(x.asOf))).map(x=>[Q.gradeJoinKey(x),x]));
+ const oldDates=new Set(Array.from({length:Math.max(0,lookbackDays-1)},(_,i)=>dayClock(t-(i+2)*86400000).date));
+ const index=()=>Q.indexGrades([...saved.values(),...conflicts.values()]);
+ const resolved=(x,g)=>{const v=g.get(Q.gradeJoinKey(x));return !!v?.row&&!v.conflict&&!Q.gradeIdentityReason(x,v.row)&&Q.terminal(v.row)&&
+  [null,"push","void"].includes(Q.gradeOutcomeReason(x,v.row));};
+ const initial=index(),byDate=new Map(),needs=new Map();
+ for(const [k,x] of unique){
+  if(resolved(x,initial)||initial.get(k)?.conflict)continue;
+  const d=dayClock(Date.parse(x.asOf)).date,st=Number.isFinite(Date.parse(x.startAt))?dayClock(Date.parse(x.startAt)).date:d;
+  const dates=[...new Set([d,nextDate(d),st,nextDate(st)])].filter(v=>oldDates.has(v));
+  if(!dates.length)continue;
+  needs.set(k,x);
+  for(const date of dates)(byDate.get(date)??byDate.set(date,new Set()).get(date)).add(k);
+ }
+ diagnostics.targetedDays=byDate.size;
+ const began=Date.now();
+ outer:for(const [date,keys] of [...byDate].sort(([a],[b])=>b.localeCompare(a))){
+  let docs=0,probed=0;
+  for(const key of intradayKeys(date).reverse()){
+   if(Date.now()-began>=RECOVERY_BUDGET_MS){diagnostics.budgetLimited=true;break outer;}
+   diagnostics.keysProbed++;probed++;
+   const got=await readSettlement(a,key);if(!got)continue;
+   diagnostics.documents++;docs++;diagnostics.bytesRead+=got.bytes;
+   for(const r of got.doc.grades)if(keys.has(Q.gradeJoinKey(r)))retain(r);
+   if(docs>=MAX_OLDER_DOCUMENTS_PER_DATE)break;
+  }
+  if(probed===48)diagnostics.fullyProbedDays++;
+ }
+ diagnostics.completeDiscovery=diagnostics.targetedDays===diagnostics.fullyProbedDays&&!diagnostics.budgetLimited;
+ const after=index();
+ for(const x of needs.values())if(resolved(x,after))diagnostics.recoveredTargets++;else diagnostics.unresolvedTargets++;
+ return diagnostics;
+}
 // Loads deduplicated-by-appearance grade rows (settlements plus evidenced participation settlements).
-async function load(a,{now=()=>new Date(),lookbackDays=7}={}){
- const t=Date.parse(now().toISOString()),saved=new Map();let docs=0;
+async function load(a,{now=()=>new Date(),lookbackDays=7,historicalTargets=[]}={}){
+ const t=Date.parse(now().toISOString()),saved=new Map(),conflicts=new Map();let docs=0;
+ const retain=r=>{const k=gradeKey(r),old=saved.get(k);
+  if(conflicts.has(k))return;
+  if(old&&Q.conflictingGrades(old,r)){conflicts.set(k,{...old,outcome:"conflict"});saved.delete(k);return;}
+  if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);
+ };
  for(let i=0;i<=lookbackDays;i++){
   const d=dayClock(t-i*86400000).date;
-  const intraday=i<=1?Array.from({length:48},(_,h)=>base+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json"):[];
+  const intraday=i<=1?intradayKeys(d):[];
   for(const key of [base+d+".json",base+d+"-recovery.json",...intraday]){
    const got=await readSettlement(a,key);
    if(!got)continue;
-   const doc=got.doc;
-   if(doc?.kind!=="restricted_morning_paper_settlement_v1"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
    docs++;
-   for(const r of doc.grades){const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);}
+   for(const r of got.doc.grades)retain(r);
   }
  }
+ const historicalIntraday=historicalTargets.length?await recoverHistorical(a,{t,lookbackDays,targets:historicalTargets,saved,conflicts,retain}):null;
+ docs+=historicalIntraday?.documents??0;
  if(!docs)throw Error("no_settlement_archive");
- // Participation settlements (separate immutable chain): replace a pending row only with an evidenced void.
- const part=await require("./resolve-pending-participation.cjs").readParticipation(a,t,lookbackDays);let participationVoids=0;
- let participationZeroSettlements=0;
- for(const r of part){const k=gradeKey(r),old=saved.get(k);if(old?.outcome!=="pending"||!r.settlement?.rule)continue;
-  if(r.outcome==="void"){saved.set(k,r);participationVoids++;}
-  else if(["higher","lower","push"].includes(r.outcome)&&r.actual===0&&r.settlement.reason==="participated_no_stat_recorded"&&require("./resolve-pending-participation.cjs").ZERO_VERIFIED.has(r.settlement.verification)){saved.set(k,r);participationZeroSettlements++;}}
- return {rows:[...saved.values()],t,sources:{settlementDocuments:docs,lookbackDays,participationVoids,participationZeroSettlements}};
+ // Participation settlements (separate immutable chain). Do not replace an existing terminal grade.
+ // A conflicting independently evidenced terminal result is held for review, never silently overwritten.
+ const part=await require("./resolve-pending-participation.cjs").readParticipation(a,t,lookbackDays);let participationVoids=0,participationZeroSettlements=0;
+ for(const r of part){const k=gradeKey(r),old=saved.get(k);if(!old||!r.settlement?.rule)continue;
+  if(r.outcome==="void"){retain(r);if(old.outcome==="pending"&&saved.get(k)===r)participationVoids++;}
+  else if(["higher","lower","push"].includes(r.outcome)&&r.actual===0&&r.settlement.reason==="participated_no_stat_recorded"&&require("./resolve-pending-participation.cjs").ZERO_VERIFIED.has(r.settlement.verification)){retain(r);if(old.outcome==="pending"&&saved.get(k)===r)participationZeroSettlements++;}}
+ return {rows:[...saved.values()],conflictedRows:[...conflicts.values()],t,sources:{settlementDocuments:docs,lookbackDays,participationVoids,participationZeroSettlements,conflictingGradeAppearances:conflicts.size,...(historicalIntraday?{historicalIntraday}:{})}};
 }
 async function run(a,opts={}){const {rows,t,sources}=await load(a,opts);return summarize(rows,{generatedAt:new Date(t).toISOString(),sources});}
 if(require.main===module)(async()=>{
@@ -41,3 +89,5 @@ if(require.main===module)(async()=>{
   byCohort:Object.fromEntries(Object.entries(s.byCohort??{}).map(([k,v])=>[k,{rows:v.overall.rows,correct:v.overall.correct,incorrect:v.overall.incorrect,push:v.overall.push,void:v.overall.void,pending:v.overall.pending,hitRate:v.overall.hitRate,brier:v.overall.brier,logLoss:v.overall.logLoss}]))}));
 })().catch(()=>{console.error("Paper grade performance stopped safely.");process.exitCode=1;});
 module.exports={run,load};
+
+

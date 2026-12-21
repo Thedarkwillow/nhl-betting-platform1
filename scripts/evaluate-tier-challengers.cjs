@@ -9,6 +9,13 @@ const X=require("../src/tier-challenger-evaluation.cjs");
 const {phaseTracker}=require("./evaluator-phase-diagnostics.cjs");
 const ESPN="morning/nba-espn-history-v1";
 async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length)await fn(items[i++]);}));}
+// The V5 evaluator already projects unique NFL archive clocks, preserving
+// exact date discovery. Do the same for tier prepare; the pinned grade rows
+// and contents of the resulting PBP packet list remain unchanged.
+async function loadPbpArchive(a,grades){
+ const clocks=require("./evaluate-challenger-v5.cjs").distinctNflArchiveClocks(grades);
+ return {pbp:await require("./v5-nfl-pbp-archive.cjs").load(a,clocks),distinctOfferClocks:clocks.length};
+}
 // Loads every input once (the only provider and archive reads of a report). Returned values are plain data, so the
 // parallel jobs can pin them in one restricted snapshot.
 async function loadInputs(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirname,"..")}={}){
@@ -27,8 +34,8 @@ async function loadInputs(a,{now=()=>new Date(),lookbackDays=45,root=path.join(_
  done();done=phase("tier_denominators");const tiers=grades.reduce((m,g)=>(m[g.platform+"|"+g.tier]=(m[g.platform+"|"+g.tier]??0)+1,m),{});
  let v5Weights={};try{v5Weights=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8")).development?.weights??{};}catch{}
  const sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,gradedRowsByPlatformTier:tiers,tierDenominators:require("./pregame-context-inputs.cjs").audit(grades,X.TIERS)};
- done();done=phase("nfl_play_by_play");const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,grades);sources.nflPbp=pbp.diagnostics;
- done();done=phase("nba_tracking");const tracking=await require("./v5-nba-tracking-archive.cjs").load(a,grades,at);sources.nbaTracking=tracking.diagnostics;
+ done();done=phase("nfl_play_by_play");const {pbp,distinctOfferClocks}=await loadPbpArchive(a,grades);sources.nflPbp=pbp.diagnostics;
+ done({distinctOfferClocks,targetDates:pbp.diagnostics.targetDates,packets:pbp.diagnostics.packets,unreadable:pbp.diagnostics.unreadable,bytes:pbp.diagnostics.bytes});done=phase("nba_tracking");const tracking=await require("./v5-nba-tracking-archive.cjs").load(a,grades,at);sources.nbaTracking=tracking.diagnostics;
  done();return {header:{generatedAt:at,lookbackDays,v5Weights,sources,nflPbp:pbp.packets,nbaTracking:tracking.packets},grades,finals,espn,nflSnaps,nflRosters};
 }
 // Evaluation options from loaded inputs (contexts are rebuilt deterministically from the pinned data in every job).
@@ -132,5 +139,5 @@ if(require.main===module)(async()=>{
  throw Error("invalid_mode");
 })().catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"tier_research_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});
-module.exports={run,loadInputs,evalOptions,finish,prepare,loadPinned,runPart,paritySample,parity,mergeFiles,SNAP_PREFIX};
+module.exports={run,loadInputs,loadPbpArchive,evalOptions,finish,prepare,loadPinned,runPart,paritySample,parity,mergeFiles,SNAP_PREFIX};
 

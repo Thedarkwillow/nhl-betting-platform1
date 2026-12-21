@@ -70,6 +70,7 @@ function inputs(g,c,idx,contexts){
  if(g.sport==="NHL"&&c?.specialTeamsGames>=5)add("nhlStrengthExposure",c.specialTeamsExposure);
  for(const k of Object.keys(SHADOWS[g.sport]))add(k,fromShadow(g,k));
  for(const [k,p] of Object.entries(opportunity.inputs(g,idx,contexts)))add(k,p);
+ if(contexts?.nbaTracking&&g.sport==="NBA")for(const [k,p] of Object.entries(contexts.nbaTracking(g,prior,contexts.nbaAvailability?.(g))))add(k,p);
  if(contexts?.nflPbp&&g.sport==="NFL")for(const [k,p] of Object.entries(contexts.nflPbp(g,prior)))add(k,p);
  return out;
 }

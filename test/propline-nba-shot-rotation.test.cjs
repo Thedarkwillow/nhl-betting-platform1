@@ -68,3 +68,9 @@ test("tracking shot-zone opponent adjustment is compared to the same neutral est
  const legacy={...p,games:p.games.slice(8).map(g=>({...g,coordinateFrame:"geometric"}))};
  a.equal(P.prepare([{...p,games:p.games.slice(0,8)},legacy],at)(offer),null);
 });
+test("existing source collector writes documented tracking only after full game reconciliation",()=>{
+ const d=data();d.stats.stats.push({player_id:"nba:1",team_abbr:"AAA",stat_type:"touches",stat_value:42},{player_id:"nba:1",team_abbr:"AAA",stat_type:"potential_assists",stat_value:9});
+ const result=reconcile(d.target,d.score,raw(d.play),raw(d.stats),at);a.equal(result.tracking.rows.length,1);a.equal(result.tracking.rows[0].metrics.touches,42);a.equal(result.tracking.rows[0].metrics.potential_assists,9);a.equal(result.tracking.roster.length,10);
+ a.match(result.tracking.statsDigest,/^[a-f0-9]{64}$/);
+ d.play.plays[0].shot_result="missed";a.throws(()=>reconcile(d.target,d.score,raw(d.play),raw(d.stats),at));
+});

@@ -175,9 +175,10 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  const hold=new Map();let holdDocs=0;
  for(const doc of await require("./context-holds.cjs").readHolds(a,date).catch(()=>[])){if(!(dt(doc.readbackAt)<=t0))continue;holdDocs++;
   for(const x of doc.decisions??[]){const k=JSON.stringify([x.platform,x.offerId,x.asOf]),o=hold.get(k);if(!o||dt(doc.readbackAt)>dt(o.at))hold.set(k,{...x,at:doc.readbackAt});}}
- const decisions=g=>hold.get(JSON.stringify([g.platform,g.offerId,g.asOf]))??null;
+ const decisions=g=>hold.get(JSON.stringify([g.platform,g.offerId,g.asOf]))??null;ctx.nbaAvailability=decisions;
  const advancedIndex=V5.advanced.historyIndex(finals);
  const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,rows.map(r=>r.g));ctx.nflPbp=pbp.forOffer;loaded.counts.nflPbp=pbp.diagnostics;
+ const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,rows.map(r=>r.g),at);ctx.nbaTracking=nbaTracking.forOffer;loaded.counts.nbaTracking=nbaTracking.diagnostics;
  const propLine=await require("./v5-propline-context.cjs").lookup(a,rows.map(r=>r.g),()=>at);
  const tix=TA.index(finals),v5={rows:0,withDecision:0,abstained:0,teammateOut:0,opponentOut:0,injuryLayer:0,opponentLayer:0,decisionDocs:holdDocs,weightsFrom,advancedCoverage:{},advancedChanged:0};
  for(const r of rows){const p4=r.c[X.KEYS.v4];if(!Number.isFinite(p4))continue;v5.rows++;

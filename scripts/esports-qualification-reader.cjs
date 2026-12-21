@@ -11,7 +11,11 @@ const hash=x=>createHash("sha256").update(x).digest("hex");
 const dt=Date.parse;
 // Rows frozen before tier labelling (#1035) may be Underdog alternates: their own group, never pooled with Standard.
 const tiers=new Set(["standard","goblin","demon","native_variant","unlabelled_pre_tier"]);
-const tierOf=x=>x.tier??"unlabelled_pre_tier";
+// The native Underdog binder retains original display tier labels. Normalize only
+// explicitly recognized two-sided labels for the research grouping; do not
+// silently pool one-sided or unpriced variants with Standard or alternates.
+const tierOf=(x,sport)=>sport==="DOTA2"&&x.tier==="Standard"?"standard":
+ sport==="DOTA2"&&x.tier==="Underdog alternate"?"native_variant":x.tier??"unlabelled_pre_tier";
 const exactIdentity=(sport,x)=>{const eventId=sport==="DOTA2"?x.providerEventId:sport==="CS2"?x.providerGameId:x.bp?.matchId,playerId=sport==="DOTA2"?x.accountId:x.bp?.playerId;
  if(!["string","number"].includes(typeof eventId)||!["string","number"].includes(typeof playerId)||!String(eventId).trim()||!String(playerId).trim())return null;
  return {eventId:String(eventId),playerId:String(playerId),period:"maps:"+x.maps.join("-")};};
@@ -64,14 +68,14 @@ async function run(a,{now=Date.now(),maxIndex=5000}={}){
     if(!(dt(ix.at)<dt(x.startAt)-900000)){c.late++;continue;}
     if(!g&&["DOTA2","CS2"].includes(sport)){try{const p=await PARTIAL.read(a,{base:T.base,sport,forecastKey:ix.key,raw,row:x,now});if(p){y=p.result;gradeAt=p.gradedAt;}}catch{c.invalidEvidence++;continue;}}
     if(!y){c.missingGrade++;continue;}
-    if(conflicts.has(id)||typeof id!=="string"&&typeof id!=="number"||!tiers.has(tierOf(x))||!T.rowOk(x)||typeof x.market!=="string"||!Number.isFinite(x.line)||!Array.isArray(x.maps)||!x.maps.length||!x.maps.every(n=>Number.isSafeInteger(n)&&n>0)||new Set(x.maps).size!==x.maps.length||y.source!==T.source||!(dt(gradeAt)>dt(x.startAt))){c.invalidEvidence++;continue;}
+    if(conflicts.has(id)||typeof id!=="string"&&typeof id!=="number"||!tiers.has(tierOf(x,sport))||!T.rowOk(x)||typeof x.market!=="string"||!Number.isFinite(x.line)||!Array.isArray(x.maps)||!x.maps.length||!x.maps.every(n=>Number.isSafeInteger(n)&&n>0)||new Set(x.maps).size!==x.maps.length||y.source!==T.source||!(dt(gradeAt)>dt(x.startAt))){c.invalidEvidence++;continue;}
     if(y.status!=="graded"||!["higher","lower"].includes(y.outcome)){c.nonDecided++;continue;}
     if(!Number.isFinite(y.actual)||(y.actual>x.line?"higher":y.actual<x.line?"lower":"push")!==y.outcome||!T.gradeOk(y)){c.invalidEvidence++;continue;}
     const identity=exactIdentity(sport,x);if(!identity){c.invalidEvidence++;continue;}
     const p=T.model(x),h=T.hist(x);if(p===null||h===null){c.missingBaseline++;continue;}
     const offerId=sport+":"+id;if(seen.has(offerId)){c.duplicates++;continue;}seen.add(offerId);
     if(T.modeMismatch?.(y))c.modeMismatch++;if(x.tier==null)c.unlabelledTier++;
-    const row={platform:d.platform,sport,tier:tierOf(x),market:x.market,line:x.line,offerId,asOf:d.forecastAt,startAt:x.startAt,...identity};
+    const row={platform:d.platform,sport,tier:tierOf(x,sport),market:x.market,line:x.line,offerId,asOf:d.forecastAt,startAt:x.startAt,...identity};
     rs.push({...row,pHigher:{esports_model:p}});grades.push({...row,outcome:y.outcome,actual:y.actual,officialFinalAt:gradeAt,baseline:{higher:h,lower:1-h}});c.matched++;
    }
    if(rs.length)snapshots.push({rows:rs,readbackAt:ix.at,revisions:{esports_model:d.modelRevision}});

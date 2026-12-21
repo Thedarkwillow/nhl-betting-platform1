@@ -76,3 +76,17 @@ test("partial Dota receipts recover decided rows without settling pending siblin
  const k=P.key(base,key,q.offerId),tampered=JSON.parse(store.get(k));tampered.identity.line=11.5;set(k,tampered);
  r=await E.run(arc,{now});a.equal(r.coverage.DOTA2.matched,0);a.equal(r.coverage.DOTA2.invalidEvidence,1);a.equal(r.slices.length,0);
 });
+
+test("native Dota Standard and alternate display tiers remain separate; one-sided and unpriced are excluded",async()=>{
+ const base="morning/esports-forecast-v1",store=new Map(),set=(k,x)=>store.set(k,Buffer.from(JSON.stringify(x)+"\n"));
+ const q={providerEventId:"evt",accountId:1,market:"kills",maps:[1,2],line:10.5,startAt:start,pHigher:.6,pLower:.35,historicalFrequency:{pHigher:.5,pLower:.5}};
+ const labels=["Standard","Underdog alternate","Underdog one-sided","Underdog unpriced"];
+ const rows=labels.map((tier,i)=>({...q,offerId:"u"+i,tier}));
+ const d={kind:"restricted_esports_pregame_forecast_v1",sport:"DOTA2",platform:"Underdog",date:"2026-12-11",forecastAt:at,modelRevision:"b".repeat(16),rows};
+ const raw=Buffer.from(JSON.stringify(d)+"\n"),key=base+"/2026-12-11/DOTA2-"+hash(raw).slice(0,24)+".json";
+ store.set(key,raw);set(base+"/index/1.json",{key,at:"2026-12-11T16:01:00Z"});
+ set(base+"/grades/"+hash(key).slice(0,32)+".json",{kind:"restricted_esports_grade_v1",sport:"DOTA2",forecastKey:key,gradedAt:"2026-12-11T23:00:00Z",results:rows.map(x=>({offerId:x.offerId,status:"graded",actual:12,outcome:"higher",source:"opendota"}))});
+ const r=await E.run({read:async k=>store.get(k)??null},{now});
+ a.equal(r.coverage.DOTA2.matched,2);a.equal(r.coverage.DOTA2.invalidEvidence,2);
+ a.deepEqual(r.slices.map(x=>x.tier).sort(),["native_variant","standard"]);a.ok(r.slices.every(x=>!x.qualified));
+});

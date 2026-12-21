@@ -12,3 +12,5 @@ Persist independently verified, decided Dota/CS2 rows in immutable per-row recei
 
 ## Verification
 Targeted local unit tests exercise mixed decided/pending batches, idempotency, CS2 discovery and receipt tampering; synthetic fixtures are not independently graded production outcomes. A post-merge grade and qualification readback is still required. CS2 actual results coverage, timely Dota binding cadence, LoL prospective capture, and COD/Valorant production result coverage remain outstanding. No new paid calls or source-rights exception. Existing protected capture windows still apply. Relevant roadmap items ESP-023/024/026, RP-LIVE-COVERAGE-ESPORTS-01, RP-ESPORTS-BINDING-90 and RP-ESPORTS-PRODUCTION-SOURCES-132 remain open.
+
+Native Dota tier labels Standard and Underdog alternate now normalize to distinct research cohorts; one-sided/unpriced labels are not pooled. Fixture added for the four labels.

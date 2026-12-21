@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-21T19:03:59Z",
+  "updatedAt": "2026-12-21T19:15:20Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -500,6 +500,18 @@
       "dependsOn": "Existing free early-line manifest/immutable restricted model packets, existing confirmed per-sport routes and delivery ledger; #993 retired as stale/superseded, existing Infrastructure lane claim covered by express owner transfer. No other lane files modified. Existing own TEMP-WATCHLIST-RECORDS claim covers record reader exact identity and result label. Preserve legacy record IDs and original immutable posts.",
       "lastVerified": "Claim #1318 merged 212e3a39; 68 local targeted tests passed on actual sender, new isolated admission, sport routing and rolling record code (mocked source/Discord/archive). No actual new receipt or qualified selection verified. #993 closed superseded.",
       "next": "Branch chatgpt/2026-12-21-incomplete-context-research: await exact hosted checks; verify ordinary postmerge fresh packet, counts-only ledger readback, route-specific Discord response+receipt and exact initial/revised results, no new jobs or pulls. Missing full context/fit remains held for qualified delivery."
+    },
+    {
+      "task": "RP-CHALLENGER-V5-124 / NBA-FOUL-ARCHIVE-NUMERIC-MINUTES",
+      "status": "active",
+      "paths": [
+        "scripts/research-nba-reconciled-fouls.cjs",
+        "test/research-nba-reconciled-fouls.test.cjs",
+        "docs/development-reports/2026-12-21-nba-foul-minute-recovery.md"
+      ],
+      "lastVerified": "Dec21 11:02 PT role archive run 50874506057 reported 59 foul_player_identity rejections of 60 targeted archived games, 1 missing archive, 0 readbacks. Three verified official NBA final documents at main contain 63 fractional numeric minutes of 64 appearing rows; current parser rejects decimals. Exact in-memory candidate tests 3/3 pass, no live recovery as yet.",
+      "next": "Repair official numeric minute parser with unchanged one-minute tolerance, exact identities/points/threes/team totals/digests and source labels. Check actual readbacks and rates on ordinary role workflow; no new provider calls, no promotion.",
+      "dependsOn": "Owner standing transfer Dec21; no overlapping open PR paths or active competing claims, no edit to shared role scorer, frozen predictions or workflows."
     }
   ],
   "handoffs": [

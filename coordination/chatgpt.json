@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-21T08:02:40Z",
+  "updatedAt": "2026-12-21T09:58:03Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -314,8 +314,8 @@
         "expiresAt": "2026-12-22T14:51:00Z",
         "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job. #1288 merged a968bd7b; exact paths checked against all open PRs, no unresolved overlap for history-only and Neon batch; original lane updates remain Dec17; no active history validation or Neon intake run at check."
       },
-      "lastVerified": "13/13 targeted history tests passed. Independent real public sample parity: same full output on 420 NBA + 256 NHL history rows, 20/8 markets, NFL sample not present; new child process stages worked. #1287; no production proof.",
-      "next": "Reconcile #1290 with current main; require fresh hosted checks and ordinary scheduled readback. No new dispatch, production write or frozen-model change. Stop overnight mutations by Dec 21 05:40 PT.",
+      "lastVerified": "PR #1290 merged 2a13f35ef433a1a8615d76224d11888e7db155cc; hosted regression 50756835332 passed. Ordinary scheduled production readback not yet verified.",
+      "next": "Verify ordinary scheduled postmerge output; no new dispatch, production write or frozen-model change. Stop overnight mutations by Dec 21 05:40 PT.",
       "dependsOn": "Open #646 overlaps independent-current-context-readiness.cjs; retain that hold. No workflow change or duplicate run."
     },
     {
@@ -354,8 +354,8 @@
         "expiresAt": "2026-12-22T14:51:00Z",
         "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job. #1288 merged a968bd7b; exact paths checked against all open PRs, no unresolved overlap for history-only and Neon batch; original lane updates remain Dec17; no active history validation or Neon intake run at check."
       },
-      "lastVerified": "5/5 local tests passed, v2 byte-equivalent bounded document writer; 50669816489 failed at build, exact unknown reason, DB insert skipped. #1286.",
-      "next": "Reconcile #1290 with current main; require fresh hosted checks and ordinary scheduled readback. No new dispatch, production write or frozen-model change. Stop overnight mutations by Dec 21 05:40 PT.",
+      "lastVerified": "PR #1290 merged 2a13f35ef433a1a8615d76224d11888e7db155cc; hosted regression 50756835332 passed. Ordinary scheduled production readback not yet verified.",
+      "next": "Verify ordinary scheduled postmerge output; no new dispatch, production write or frozen-model change. Stop overnight mutations by Dec 21 05:40 PT.",
       "dependsOn": "50669816489 active; do not compete. Confirm existing staging writer scope, no unauthorized dispatch."
     },
     {
@@ -420,6 +420,27 @@
         1277
       ],
       "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence."
+    },
+    {
+      "task": "ESPORTS-DOTA-BIND-CADENCE / TEMP-ESPORTS-MORNING-DISPATCH",
+      "status": "blocked",
+      "paths": [
+        "scheduler/nhl-board-dispatcher/src/index.mjs",
+        "scheduler/nhl-board-dispatcher/test/dispatcher.test.mjs"
+      ],
+      "prs": [
+        1276,
+        1308
+      ],
+      "temporaryCoverage": {
+        "owner": "claude-infrastructure",
+        "authorizedFrom": "2026-12-20T00:00:00-08:00",
+        "expiresAt": "2026-12-21T13:40:00Z",
+        "activation": "Owner explicitly authorized temporary transfer Dec 20 PT. Coordination-only proposal; before substantive edits require this claim merged, reconcile overlapping #1276 and verify exact reviewed heads, current claims and active/queued binding/dispatcher jobs; stop overlapping work on original lane resumption. No change to morning protection or existing capture exceptions."
+      },
+      "lastVerified": "Dec 21 01:58 PT: main scheduler context binding only 11/16 PT; dedicated 7/10 hour branch only late recovery, audit, snapshot. Native binding cron 45 15,18 UTC is fixed PST and shifts to 08:45/11:45 PDT. Workflow guard uses exclusive upper bounds 460/640 while repository policy is inclusive. #1276 head c81266ad still open/conflicting; all 29 open PR changed-path lists reviewed, no other dispatcher overlaps found.",
+      "next": "Reconcile #1276 without adding unapproved protected-window dispatch; implement dedicated backup 07:45–07:54/10:45–10:54 Pacific on existing ticks, exact same-slot native/dispatch guard, all active/queued main runs excluded, fail closed truncated listing, DST and boundaries. Verify actual production scheduling separately; no new cron/provider calls. Workflow guard upper-bound discrepancy requires separate exact path claim if edited.",
+      "dependsOn": "Open #1276 overlap, live run listing not verified; claim proposal is not permission to bypass either. No deployment or dispatch until safe."
     }
   ],
   "handoffs": [

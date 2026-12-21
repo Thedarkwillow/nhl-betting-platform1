@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-21T15:50:25Z",
+  "updatedAt": "2026-12-21T16:15:33Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -326,9 +326,12 @@
         "test/independent-current-context-readiness.test.cjs",
         "docs/development-reports/2026-12-21-readiness-heap.md"
       ],
-      "prs": [],
-      "lastVerified": "Dec 21 07:49 PT: main ede9e580d, #646 exact head bcbea81f touches readiness script only with a distinct targeted NBA refresh hunk (not the history-memory repair); no active readiness job found. Earlier local parity of sport-scoped historical cleaning passed; no live proof.",
-      "next": "After this coordination PR is accepted, scope to per-sport load/clean and tests only; retain #646's distinct NBA refresh hunk for separate reconciliation, do not merge its stale branch or add calls. Compare counts with original, check hosted tests and next genuine readiness run.",
+      "prs": [
+        1314,
+        1315
+      ],
+      "lastVerified": "Dec 21 08:14 PT #1315 merged bd604341 after seven applicable offline checks passed, bulk skipped. Hosted readiness 50840967975 passed 58 tests, full regression 50840968201 passed; real prior OOM 50713269678. Sport-scoped load/clean preserves synthetic parity; actual ordinary readiness memory/readback not yet measured.",
+      "next": "Inspect next genuine scheduled readiness; do not rerun/dispatch. Preserve #646 distinct targeted NBA refresh until separately reconciled. No roadmap acceptance until real same-sample parity/readback.",
       "dependsOn": "Dec 21 standing owner transfer, #646 path explicitly reconciled as a distinct nonoverlapping hunk; recheck #646 head and all claims/jobs immediately before repair. No schedule changes."
     },
     {
@@ -349,9 +352,9 @@
         "expiresAt": "2026-12-22T14:51:00Z",
         "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job. #1288 merged a968bd7b; exact paths checked against all open PRs, no unresolved overlap for history-only and Neon batch; original lane updates remain Dec17; no active history validation or Neon intake run at check."
       },
-      "lastVerified": "PR #1290 merged 2a13f35ef433a1a8615d76224d11888e7db155cc; hosted regression 50756835332 passed. Ordinary scheduled production readback not yet verified.",
-      "next": "Verify ordinary scheduled postmerge output; no new dispatch, production write or frozen-model change. Stop overnight mutations by Dec 21 05:40 PT.",
-      "dependsOn": "50669816489 active; do not compete. Confirm existing staging writer scope, no unauthorized dispatch."
+      "lastVerified": "Dec 21 08:12 PT existing ordinary staging run 50840816599 job 156912185020 succeeded props_written_staging: 29 docs, 108695 prior grade receipts verified, 1 new qualification run/675 slices inserted, 0 new offers, predictions or grades; quarantine empty; no production DB write. Batch 206 slices outside staging schema, 1095 probabilities out of range, 20565 secondary odds rows skipped. This is staging receipt evidence, not full ingestion or approval.",
+      "next": "Verify subsequent ordinary staging batches and reconcile counts-only skip reasons/schema acceptance without weakening validation or writing production. No replays or extra dispatch.",
+      "dependsOn": "Existing staging flag and pinned staging roles only; main #1290 already merged. Standing owner transfer Dec21; production DB remains protected."
     },
     {
       "task": "RP-LIVE-LINEUPS-01 / RP-LIVE-INJURIES-01 — TEMP-PROPLINE-DURABLE-RESERVE",
@@ -382,9 +385,12 @@
       "next": "Inspect post-capture timing and exact binding coverage; preserve freeze clocks.",
       "status": "active",
       "prs": [
-        1277
+        1277,
+        1308,
+        1309
       ],
-      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence."
+      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence.",
+      "lastVerified": "Dec 21 #1277 closed as superseded by own checked transfer #1308 and partial-grade implementation #1309, both preserved. Current qualification Dota 20 rows, 8 missing grade and 12 missing historical baseline; CS2 622 missing grade, LoL no forecast archive. No fabricated outcomes."
     },
     {
       "task": "ESPORTS-DOTA-PENDING-8",
@@ -394,12 +400,15 @@
         "scripts/esports-qualification-reader.cjs",
         "test/esports-qualification-reader.test.cjs"
       ],
-      "next": "Persist terminal rows independently of pending rows, digest/readback validation, retain exact identities and unlabelled tiers; verify the production grader and qualification.",
+      "next": "Proven duplicate/tied-start ordering defect and elapsed-time-only missing-map void; do not certify chronological index as organizer order. Existing reviewed BLAST proof verifies only one ordinal, 0 original offers. Require immutable exact ordered-map and terminal evidence, hold unknown maps, retain old grades as immutable. Existing live esports capture 50841045040/new prop watch 50842149349: no duplicate pulls or edits while competing. Continue after current job/claims check.",
       "status": "active",
       "prs": [
-        1277
+        1277,
+        1308,
+        1309
       ],
-      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence."
+      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence.",
+      "lastVerified": "Dec 21 #1277 closed as superseded by own checked transfer #1308 and partial-grade implementation #1309, both preserved. Current qualification Dota 20 rows, 8 missing grade and 12 missing historical baseline; CS2 622 missing grade, LoL no forecast archive. No fabricated outcomes."
     },
     {
       "task": "ESPORTS-CS2-LOL-FORECAST-ARCHIVE",
@@ -412,9 +421,12 @@
       "next": "Integrate exact CS2 archive coverage without pretending missing results are final; evaluate authorized timely alternate source, inspect LoL writer and offer availability.",
       "status": "active",
       "prs": [
-        1277
+        1277,
+        1308,
+        1309
       ],
-      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence."
+      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence.",
+      "lastVerified": "Dec 21 #1277 closed as superseded by own checked transfer #1308 and partial-grade implementation #1309, both preserved. Current qualification Dota 20 rows, 8 missing grade and 12 missing historical baseline; CS2 622 missing grade, LoL no forecast archive. No fabricated outcomes."
     },
     {
       "task": "ESPORTS-DOTA-BIND-CADENCE / TEMP-ESPORTS-MORNING-DISPATCH",
@@ -447,10 +459,27 @@
         "scripts/evaluator-phase-diagnostics.cjs",
         "docs/development-reports/2026-12-21-evaluator-runtime.md"
       ],
-      "prs": [],
-      "lastVerified": "V5 50805948726 and tier prepare 50799599860 stopped with exit 143; current report has no independent advanced fit. No matching open source PR or currently running V5/tier job on Dec 21 07:49 PT. Latest active snapshot 50837673799 and grade 50826577492 unaffected.",
-      "next": "Count-only phase start/completion elapsed and heap logging; exact pregame NBA injury-report mapping memo by game start with parity; preserve evaluator outputs, revisions, thresholds and quotas. Verify existing scheduled successor; do not dispatch duplicates or force nonzero weights.",
+      "prs": [
+        1314,
+        1315
+      ],
+      "lastVerified": "Dec 21 08:14 PT #1315 merged bd604341: counts-only phase instrumentation and exact game-start NBA injury mapping memo, all applicable CI passed. V5 and tier PR checks are offline (production report/prepare intentionally skipped). Actual old tier run 50842077546 pinned f86adea3 active; no duplicate dispatch. V5 latest matched 4625 (3 slates) with no independently supported advanced factor weight; no qualification.",
+      "next": "Follow current old-head tier run without interference, then inspect ordinary postmerge V5/tier phase and exact archive report. Do not increase timeout blindly, force weights, or change frozen V1–V4. Diagnose measured phase if failure.",
       "dependsOn": "Standing owner transfer Dec 21 06:23 PT; prior Claude Models evaluator claims superseded only for these paths. Own lane only; after checked coordination PR merge, recheck all claims/jobs."
+    },
+    {
+      "task": "RP-PENDING-BACKLOG-128 — EXACT-FINAL-RECOVERY-DIAGNOSTICS",
+      "status": "active",
+      "paths": [
+        "src/pending-backlog.cjs",
+        "scripts/report-pending-backlog.cjs",
+        "test/pending-backlog.test.cjs",
+        "docs/development-reports/2026-12-21-pending-exact-final-audit.md"
+      ],
+      "prs": [],
+      "lastVerified": "Dec 21 07:53 PT backlog: 5408 overdue NFL, 5406 exact final key exists, 2 absent player in game final, 2062 future/recent separate. Qualification at 07:55 19689 recovered exact historical targets/33437 unresolved; 0 qualified. Current backlog classifier uses a Set and last event clock, not official grader conflict/validity/timing checks. 50792970227 intraday 23659 decided/1557 pending across 3 sports; not a current full backlog recovery. No open PR touches these four files; prior Claude Models scope preserved.",
+      "next": "Use actual unchanged official grade() in read-only pending report on exact overdue candidates, counts by sport/market/platform/tier/date and terminal-ready versus held (conflicting/invalid/missing clock), preserve legacy counters and never write grades in this diagnostic. Test exact values, conflict, zero, void, future, clock, missing. Then design append-only recovery via approved existing grade path once actual reason known. No duplicate archive discovery, no extra provider use.",
+      "dependsOn": "Standing owner transfer Dec21 06:23 PT supersedes prior Claude Models claim only for exact paths above. Checked coordination PR before scoped edits; no scripts/morning-paper-research.cjs edits while #1276/#1028/#579/#576 overlap unresolved. Recheck all lanes/PRs/main/jobs immediately before writes."
     }
   ],
   "handoffs": [

@@ -49,7 +49,8 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const finals=finalsAsOfEachFreeze(root,gs,at,history),tix=TA.index(finals),w=weightsAt(root,t0),weightsFrom=w.weightsFrom;
  let weights=w.weights;try{weights=V5.advanced.mergeReports(weights,JSON.parse(fs.readFileSync(path.join(root,"data/tier-challenger-research.json"),"utf8")),t0);}catch{}
  const advancedIndex=V5.advanced.historyIndex(finals),frozen=require("../src/model-challenger-evaluation.cjs");
- let frozenIndex=null;const propLine=await require("./v5-propline-context.cjs").lookup(a,gs,()=>at);
+ const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,gs);
+ let frozenIndex=null,nhl=null;const propLine=await require("./v5-propline-context.cjs").lookup(a,gs,()=>at);
  const decisions=g=>hold.get(keyOf(g))??null,sum={rows:0,abstained:0,injuryLayer:0,opponentLayer:0,missingOffer:0,changedFromV4:0,advancedCoverage:{},advancedChanged:0};
  const rows=[];
  for(const p of withDecision){const x=p.row,g=freezes.get(keyOf(x));if(!g){sum.missingOffer++;continue;}
@@ -58,7 +59,8 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""));
   const previouslyFrozen=x.v5Inputs?.advancedRevision===V5.advanced.REV&&x.v5Inputs.advanced;
   if(!previouslyFrozen&&!frozenIndex)frozenIndex=frozen.indexHistory(finals);
-  const advanced=previouslyFrozen?{...previouslyFrozen}:V5.advanced.inputs(g,frozen.challengers(g,frozenIndex),advancedIndex),q=propLine.forOffer(g);
+  if(!previouslyFrozen&&g.sport==="NHL"&&!nhl)nhl=require("../src/nhl-context-v4.cjs").buildNhlContext(finals);
+  const advanced=previouslyFrozen?{...previouslyFrozen}:V5.advanced.inputs(g,frozen.challengers(g,frozenIndex),advancedIndex,{nhl,nflPbp:pbp.forOffer}),researchProfile=previouslyFrozen?x.v5Inputs.researchProfile:V5.advanced.profile(g,advancedIndex),q=propLine.forOffer(g);
   delete advanced.propLineConsensus;
   if(Number.isFinite(q?.probabilityHigher))advanced.propLineConsensus=q.probabilityHigher;
   for(const name of Object.keys(advanced))sum.advancedCoverage[name]=(sum.advancedCoverage[name]??0)+1;
@@ -71,10 +73,10 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   if(Number.isFinite(v)&&Math.abs(v-p4)>1e-9)sum.changedFromV4++;
   rows.push({platform:x.platform,sport:x.sport,market:x.market,tier:x.tier,offerId:x.offerId,asOf:x.asOf,startAt:x.startAt,line:x.line,...offerSideEvidence(g),
    pHigher:Number.isFinite(v)?{[MODEL]:Math.round(v*1e5)/1e5}:{},v4Archived:p4,snapshotReadbackAt:p.readbackAt,
-   v5Inputs:{scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,
+   v5Inputs:{researchProfile,scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,
     injury:lay.injury==null?null:Math.round(lay.injury*1e5)/1e5,opponent:lay.opponent==null?null:Math.round(lay.opponent*1e5)/1e5}});}
  // Rows must still start 15+ minutes after this archive is written.
- sum.propLine=propLine.diagnostics;
+ sum.propLine=propLine.diagnostics;sum.nflPbp=pbp.diagnostics;
  const done=now(),out=rows.filter(r=>dt(r.startAt)>done+MIN_LEAD);
  if(!out.length)return {status:"no_rows_after_scoring",date,...sum};
  const revision=require("./evaluate-challenger-v5.cjs").revision(root);
@@ -95,4 +97,5 @@ async function readRescores(a,date){
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{
  console.error(JSON.stringify({status:"v5_pregame_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null}));process.exitCode=1;});
 module.exports={run,select,decisionsFrom,readRescores,MODEL};
+
 

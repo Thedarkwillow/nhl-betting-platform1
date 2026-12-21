@@ -4,6 +4,9 @@ on:
     paths:
       - ".github/workflows/v5-role-workload-pregame.yml"
       - "scripts/v5-role-workload-pregame.cjs"
+      - "scripts/v5-nfl-pbp-archive.cjs"
+      - "src/v5-nfl-pbp-context.cjs"
+      - "test/v5-opportunity-research.test.cjs"
       - "scripts/lineup-position-history.cjs"
       - "scripts/lineup-conditioned-receipts.cjs"
       - "scripts/role-propline-archive-reader.cjs"
@@ -58,7 +61,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/v5-role-workload-pregame.test.cjs test/lineup-conditioned-research.test.cjs test/nfl-depth-chart-context.test.cjs test/propline-lineups.test.cjs test/nfl-lineup-role-source.test.cjs test/nhl-power-play-evidence.test.cjs test/propline-consensus.test.cjs test/propline-nba-shot-rotation.test.cjs test/nba-shot-zone-paper.test.cjs
+      - run: node --test test/v5-opportunity-research.test.cjs test/v5-role-workload-pregame.test.cjs test/lineup-conditioned-research.test.cjs test/nfl-depth-chart-context.test.cjs test/propline-lineups.test.cjs test/nfl-lineup-role-source.test.cjs test/nhl-power-play-evidence.test.cjs test/propline-consensus.test.cjs test/propline-nba-shot-rotation.test.cjs test/nba-shot-zone-paper.test.cjs
   archive:
     needs: regression
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success')
@@ -83,6 +86,13 @@ jobs:
           PROPLINE_QUOTA_SEED_REMAINING: ${{ inputs.propline_remaining }}
           PROPLINE_QUOTA_SEED_OBSERVED_AT: ${{ inputs.propline_observed_at }}
         run: node scripts/collect-role-source-context.cjs
+      - name: Capture actual public NFL play-by-play opportunities (once daily, free)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/v5-nfl-pbp-archive.cjs || echo '{"status":"nfl_pbp_unavailable","paidRequests":0}'
       - name: Read exact actual sportsbook quotes and archive prospective market benchmark
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -99,4 +109,5 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           NODE_OPTIONS: --max-old-space-size=8192
         run: node scripts/v5-role-workload-pregame.cjs
+
 

@@ -170,19 +170,29 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  // probabilities from the shared V5 code, weights from the latest published V5 evaluation (earlier slates only).
  const V5=require("../src/challenger-v5-evaluation.cjs"),TA=require("../src/teammate-absence.cjs");
  let weights={},weightsFrom=null;try{const e=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8"));if(dt(e.generatedAt)<t0){weights=e.development?.weights??{};weightsFrom=e.generatedAt;}}catch{}
+ try{weights=V5.advanced.mergeReports(weights,JSON.parse(fs.readFileSync(path.join(root,"data/tier-challenger-research.json"),"utf8")),t0);}catch{}
  const hold=new Map();let holdDocs=0;
  for(const doc of await require("./context-holds.cjs").readHolds(a,date).catch(()=>[])){if(!(dt(doc.readbackAt)<=t0))continue;holdDocs++;
   for(const x of doc.decisions??[]){const k=JSON.stringify([x.platform,x.offerId,x.asOf]),o=hold.get(k);if(!o||dt(doc.readbackAt)>dt(o.at))hold.set(k,{...x,at:doc.readbackAt});}}
  const decisions=g=>hold.get(JSON.stringify([g.platform,g.offerId,g.asOf]))??null;
- const tix=TA.index(finals),v5={rows:0,withDecision:0,abstained:0,teammateOut:0,opponentOut:0,injuryLayer:0,opponentLayer:0,decisionDocs:holdDocs,weightsFrom};
+ const advancedIndex=V5.advanced.historyIndex(finals);
+ const propLine=await require("./v5-propline-context.cjs").lookup(a,rows.map(r=>r.g),()=>at);
+ const tix=TA.index(finals),v5={rows:0,withDecision:0,abstained:0,teammateOut:0,opponentOut:0,injuryLayer:0,opponentLayer:0,decisionDocs:holdDocs,weightsFrom,advancedCoverage:{},advancedChanged:0};
  for(const r of rows){const p4=r.c[X.KEYS.v4];if(!Number.isFinite(p4))continue;v5.rows++;
   const d=decisions(r.g),info=V5.infoFor(r.g,null,decisions);let lay={selfOut:false,injury:null,opponent:null};
   if(info){v5.withDecision++;try{lay=V5.layerInputs(r.g,tix,finals,info,{},p4);}catch{}if(info.teammatesOut.length)v5.teammateOut++;if(info.opponentOut.length)v5.opponentOut++;}
   const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""));if(abstain)v5.abstained++;
   if(Number.isFinite(lay.injury))v5.injuryLayer++;if(Number.isFinite(lay.opponent))v5.opponentLayer++;
   for(const [k,x] of [["injuryUnavailable",lay.injuryReason],["opponentUnavailable",lay.opponentReason]])if(x){v5[k]??={};v5[k][x]=(v5[k][x]??0)+1;}
-  r.v5={p:V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent},weights,abstain),abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,
+  const advanced=V5.advanced.inputs(r.g,r.c,advancedIndex),q=propLine.forOffer(r.g);
+  if(Number.isFinite(q?.probabilityHigher))advanced.propLineConsensus=q.probabilityHigher;
+  for(const name of Object.keys(advanced))v5.advancedCoverage[name]=(v5.advancedCoverage[name]??0)+1;
+  const neutral=V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent},weights,abstain);
+  const contextual=V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent,offer:r.g,advanced},weights,abstain);
+  if(Number.isFinite(contextual)&&Math.abs(contextual-neutral)>1e-9)v5.advancedChanged++;
+  r.v5={p:contextual,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,
    teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,injury:lay.injury,opponent:lay.opponent};}
+ v5.propLine=propLine.diagnostics;
  status.v5=v5.rows?"scored":"no_predictions";mark("v5");
  const completedAt=now();
  const out=rows.filter(r=>dt(r.g.startAt)>completedAt+15*60000).map(r=>{const p={};for(const [n,k] of Object.entries(X.KEYS))if(Number.isFinite(r.c[k]))p[n]=Math.round(r.c[k]*1e5)/1e5;if(Number.isFinite(r.v5?.p))p.v5=Math.round(r.v5.p*1e5)/1e5;

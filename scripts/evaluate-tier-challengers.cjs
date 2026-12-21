@@ -6,6 +6,7 @@ const {readGrades,finalsAsOfEachFreeze,attachSpecialTeams}=require("./evaluate-m
 const {history}=require("./morning-paper-research.cjs");
 const {buildNbaContext}=require("../src/nba-context-v4.cjs");
 const X=require("../src/tier-challenger-evaluation.cjs");
+const {phaseTracker}=require("./evaluator-phase-diagnostics.cjs");
 const ESPN="morning/nba-espn-history-v1";
 async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length)await fn(items[i++]);}));}
 // Loads every input once (the only provider and archive reads of a report). Returned values are plain data, so the
@@ -13,20 +14,22 @@ async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},
 async function loadInputs(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirname,"..")}={}){
  if(require("./evaluate-challenger-v4.cjs").revision(root)!=="62d35e5e7dc4b7cc")throw Error("v4_revision_changed");
  const t=Date.parse(now().toISOString()),at=new Date(t).toISOString();
- const {grades,docs}=await readGrades(a,t,lookbackDays);if(!docs)throw Error("no_settlement_archive");
- const finals=finalsAsOfEachFreeze(root,grades,at,history);await attachSpecialTeams(a,finals,at);
- const ids=[...new Set(finals.filter(v=>v.sport==="NBA").map(v=>String(v.eventId)))],espn=[];
+ const phase=phaseTracker("tier_prepare");let done=phase("read_grades");
+ const {grades,docs}=await readGrades(a,t,lookbackDays);if(!docs)throw Error("no_settlement_archive");done({grades:grades.length,documents:docs});
+ done=phase("historical_finals");const finals=finalsAsOfEachFreeze(root,grades,at,history);done({finals:finals.length});
+ done=phase("special_teams");await attachSpecialTeams(a,finals,at);done({finals:finals.length});
+ done=phase("nba_archives");const ids=[...new Set(finals.filter(v=>v.sport==="NBA").map(v=>String(v.eventId)))],espn=[];
  await pool(ids,16,async id=>{const mk=await a.read(ESPN+"/done/"+id+".json",{missingOk:true});if(!mk)return;try{const k=JSON.parse(mk.toString()).key;const b=k&&await a.read(k,{missingOk:true});if(b)espn.push(JSON.parse(b.toString()));}catch{}});
- let nflSnaps=null,nflRosters=null;
+ done({events:ids.length,documents:espn.length});done=phase("nfl_context");let nflSnaps=null,nflRosters=null;
  try{const {csv}=require("./resolve-pending-participation.cjs"),seasons=[...new Set(finals.filter(v=>v.sport==="NFL").map(v=>/^(\d{4})_/.exec(String(v.eventId))?.[1]).filter(Boolean))].sort().slice(-4),snaps=[],ros=[];
   for(const y of seasons)for(const [f,into] of [["snap_counts/snap_counts_"+y+".csv",snaps],["weekly_rosters/roster_weekly_"+y+".csv",ros]]){const r=await fetch("https://github.com/nflverse/nflverse-data/releases/download/"+f,{signal:AbortSignal.timeout(60000)});if(r.status===200)into.push(...csv(Buffer.from(await r.arrayBuffer()).toString()));}
   nflSnaps=snaps;nflRosters=ros;}catch{}
- const tiers=grades.reduce((m,g)=>(m[g.platform+"|"+g.tier]=(m[g.platform+"|"+g.tier]??0)+1,m),{});
+ done();done=phase("tier_denominators");const tiers=grades.reduce((m,g)=>(m[g.platform+"|"+g.tier]=(m[g.platform+"|"+g.tier]??0)+1,m),{});
  let v5Weights={};try{v5Weights=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8")).development?.weights??{};}catch{}
  const sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,gradedRowsByPlatformTier:tiers,tierDenominators:require("./pregame-context-inputs.cjs").audit(grades,X.TIERS)};
- const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,grades);sources.nflPbp=pbp.diagnostics;
- const tracking=await require("./v5-nba-tracking-archive.cjs").load(a,grades,at);sources.nbaTracking=tracking.diagnostics;
- return {header:{generatedAt:at,lookbackDays,v5Weights,sources,nflPbp:pbp.packets,nbaTracking:tracking.packets},grades,finals,espn,nflSnaps,nflRosters};
+ done();done=phase("nfl_play_by_play");const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,grades);sources.nflPbp=pbp.diagnostics;
+ done();done=phase("nba_tracking");const tracking=await require("./v5-nba-tracking-archive.cjs").load(a,grades,at);sources.nbaTracking=tracking.diagnostics;
+ done();return {header:{generatedAt:at,lookbackDays,v5Weights,sources,nflPbp:pbp.packets,nbaTracking:tracking.packets},grades,finals,espn,nflSnaps,nflRosters};
 }
 // Evaluation options from loaded inputs (contexts are rebuilt deterministically from the pinned data in every job).
 function evalOptions(input){

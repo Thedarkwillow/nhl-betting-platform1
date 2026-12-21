@@ -124,3 +124,15 @@ test("over 2^31 expanded bytes without a whole-buffer string conversion",async()
  a.deepStrictEqual(out.grades,Array.from({length:n},(_,i)=>i));
  console.log(JSON.stringify(stats));
 });
+
+test("tier prepare PBP archive discovery matches the original exact grade-clock reads across DST and repeated grades",async()=>{
+ const tier=require("../scripts/evaluate-tier-challengers.cjs"),reader=require("../scripts/v5-nfl-pbp-archive.cjs");
+ const clocks=["2026-03-08T09:59:59Z","2026-03-08T10:00:00Z","2026-11-01T08:59:59Z","2026-12-21T20:00:00Z"];
+ const input=Array.from({length:10000},(_,i)=>({sport:"NFL",asOf:clocks[i%4]}));
+ input.push({sport:"NBA",asOf:"2026-01-01T00:00:00Z"},{sport:"NFL",asOf:"invalid"},{sport:"NFL"});
+ const keys=[],baselineKeys=[],baseline=await reader.load({read:async k=>{baselineKeys.push(k);return null;}},clocks.map(asOf=>({sport:"NFL",asOf})));
+ const snapshot=await tier.loadPbpArchive({read:async k=>{keys.push(k);return null;}},input);
+ a.equal(snapshot.distinctOfferClocks,4);a.deepStrictEqual(keys,baselineKeys);
+ a.deepStrictEqual(snapshot.pbp.diagnostics,baseline.diagnostics);a.deepStrictEqual(snapshot.pbp.packets,baseline.packets);
+ a.deepStrictEqual(snapshot.pbp.forOffer(input[0]),baseline.forOffer(input[0]));a.equal(input.length,10003);
+});

@@ -42,11 +42,18 @@ test("skips protected capture windows",async()=>{
 });
 
 test("qualification labels v5_pregame as development: reported, never qualified",()=>{
- const rows=[],grades=[];
- for(let d=1;d<=12;d++)for(let i=0;i<30;i++){const asOf=`2026-11-${String(d).padStart(2,"0")}T14:00:00Z`,id=d+"-"+i;
-  rows.push({platform:"PrizePicks",sport:"NHL",market:"sog",tier:"goblin",offerId:id,asOf,startAt:`2026-11-${String(d).padStart(2,"0")}T23:00:00Z`,line:1.5,pHigher:{v5_pregame:i%2?0.9:0.1}});
-  grades.push({platform:"PrizePicks",sport:"NHL",market:"sog",offerId:id,asOf,line:1.5,outcome:i%2?"higher":"lower",baseline:{higher:1,lower:1}});}
- const out=evaluate([{readbackAt:"2026-11-01T15:00:00Z",revisions:{v5_pregame:"0123456789abcdef"},rows}],grades);
+ // Each slate has its own real pregame readback clock and independently graded exact offer identity.
+ const snapshots=[],grades=[];
+ for(let d=1;d<=12;d++){
+  const day=`2026-11-${String(d).padStart(2,"0")}`,asOf=day+"T14:00:00Z",startAt=day+"T23:00:00Z",rows=[];
+  for(let i=0;i<30;i++){const id=d+"-"+i;
+   rows.push({platform:"PrizePicks",sport:"NHL",market:"sog",tier:"goblin",offerId:id,asOf,startAt,line:1.5,pHigher:{v5_pregame:i%2?0.9:0.1}});
+   grades.push({platform:"PrizePicks",sport:"NHL",market:"sog",tier:"goblin",offerId:id,asOf,startAt,line:1.5,period:"full_game",
+    eventId:"event-"+d,playerId:"player-"+i,sides:["Higher"],outcome:i%2?"higher":"lower",actual:i%2?2:1,
+    officialFinalAt:new Date(Date.parse(startAt)+3*3600000).toISOString(),baseline:{higher:1,lower:1}});}
+  snapshots.push({readbackAt:day+"T15:00:00Z",revisions:{v5_pregame:"0123456789abcdef"},rows});
+ }
+ const out=evaluate(snapshots,grades);
  assert.equal(out.length,1);assert.equal(out[0].model,"v5_pregame");assert.equal(out[0].frozen,false);assert.equal(out[0].qualified,false);assert.equal(out[0].rows,360);
 });
 test("V5 rescore: protected window blocks unless the owner-approved Sunday exception is set",async()=>{
@@ -61,3 +68,4 @@ test("V5 rescore: protected window blocks unless the owner-approved Sunday excep
   require("node:assert/strict").notEqual(r.status,"protected_window_skip");
  }finally{if(prev===undefined)delete process.env.CONTEXT_WINDOW_EXCEPTION;else process.env.CONTEXT_WINDOW_EXCEPTION=prev;}
 });
+

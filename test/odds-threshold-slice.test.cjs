@@ -18,7 +18,8 @@ test("qualification uses the snapshot-archived pregame baseline for secondary ro
  const snaps=[{readbackAt:"2026-12-11T16:00:00Z",revisions:{v1:"bfc753a139e7ba6e"},rows:[
   {platform:OT.PLATFORM,sport:"NBA",tier:"unclassified",market:"points",line:24.5,offerId:"oddsapi-x",asOf,startAt:start,pHigher:{v1:.6},secondarySource:true,historicalHigher:.4},
   {platform:"PrizePicks",sport:"NBA",tier:"standard",market:"points",line:24.5,offerId:"native",asOf,startAt:start,pHigher:{v1:.6},historicalHigher:.4}]}];
- const grades=[{platform:OT.PLATFORM,sport:"NBA",market:"points",line:24.5,offerId:"oddsapi-x",asOf,outcome:"higher"},{platform:"PrizePicks",sport:"NBA",market:"points",line:24.5,offerId:"native",asOf,outcome:"higher"}];
+ const grade=(platform,offerId,tier)=>({platform,sport:"NBA",market:"points",line:24.5,offerId,asOf,startAt:start,eventId:"0022600100",playerId:"1629029",period:"full_game",tier,outcome:"higher",actual:30,officialFinalAt:"2026-12-12T06:00:00Z"});
+ const grades=[grade(OT.PLATFORM,"oddsapi-x","unclassified"),grade("PrizePicks","native","standard")];
  const s=Q.evaluate(snaps,grades);a.equal(s.length,1);a.equal(s[0].platform,OT.PLATFORM);a.equal(s[0].historicalBrier,0.36);
  a.equal(s.rejected.byGroup["PrizePicks|NBA|standard"].missingBaseline,1);
 });

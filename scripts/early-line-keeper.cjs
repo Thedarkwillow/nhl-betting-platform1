@@ -21,7 +21,7 @@ function otherKeeper(runs,{self,predecessor}){
 function github(token,client=fetch){
  const h={Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"};
  return {
-  async runs(){const r=await client("https://api.github.com/repos/"+REPO+"/actions/workflows/early-line-watch.yml/runs?per_page=20",{headers:h});
+  async runs(file="early-line-watch.yml"){if(!["early-line-watch.yml","discord-bot-destinations.yml"].includes(file))throw Error("unsupported_workflow");const r=await client("https://api.github.com/repos/"+REPO+"/actions/workflows/"+file+"/runs?per_page=20",{headers:h});
    if(!r.ok)throw Error("runs_unreadable");return (await r.json()).workflow_runs??[];},
   async dispatch(file,inputs){const r=await client("https://api.github.com/repos/"+REPO+"/actions/workflows/"+file+"/dispatches",
    {method:"POST",headers:{...h,"Content-Type":"application/json"},body:JSON.stringify({ref:"main",...(inputs?{inputs}:{})})});return r.status===204;}
@@ -30,19 +30,27 @@ function github(token,client=fetch){
 
 async function keep(a,{gh,self,predecessor=null,now=Date.now,sleep=ms=>new Promise(r=>setTimeout(r,ms)),watch=W.run,lifetime=LIFETIME_MS,log=x=>console.log(JSON.stringify(x))}){
  if(otherKeeper(await gh.runs(),{self,predecessor}))return {status:"keeper_already_running"};
- const start=now(),deadline=start+lifetime;let polls=0,scoreDispatches=0,failures=0;
+ const start=now(),deadline=start+lifetime;let polls=0,scoreDispatches=0,watchlistDispatches=0,failures=0;
  // First poll right away (a fresh keeper should not wait up to 15 minutes), then on the slots.
  for(let at=start;;){
   const slotMinute=new Date(at).getUTCMinutes();
   try{const r=await watch(a,{now});polls++;
-   log({poll:polls,status:r.status,newOffers:r.newOffers??0,newFamilies:r.newFamilies??0,summary:r.summary??null,scopes:r.scopes?.map(s=>s.scope+":"+s.status)});
-   if(r.status!=="protected_window_skip"&&((r.newOffers??0)>0||slotMinute===57)){if(await gh.dispatch("early-line-score.yml"))scoreDispatches++;}}
+   log({poll:polls,status:r.status,newOffers:r.newOffers??0,newFamilies:r.newFamilies??0,summary:r.summary??null,watchlistBoard:r.watchlistBoard??null,scopes:r.scopes?.map(s=>s.scope+":"+s.status)});
+   if(r.status!=="protected_window_skip"&&((r.newOffers??0)>0||slotMinute===57)){if(await gh.dispatch("early-line-score.yml"))scoreDispatches++;}
+   // Existing Discord workflow, dispatched only after a verified current
+   // pregame board and only if no production delivery is queued/running.
+   if(r.watchlistBoard?.status==="fresh_watchlist_board_readback_verified"&&r.watchlistBoard.entries?.some(q=>q.status==="archive_readback_verified"&&q.count>0)&&!W.protectedWindow(now())){
+    const runs=await gh.runs("discord-bot-destinations.yml");
+    if(!runs.some(x=>x.event!=="pull_request"&&["in_progress","queued","pending","waiting","requested"].includes(x.status))){
+     if(await gh.dispatch("discord-bot-destinations.yml",{mode:"deliver"}))watchlistDispatches++;
+    }
+   }}
   catch(e){failures++;log({poll:polls+1,status:"poll_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"});}
   const next=nextSlot(now());if(next>deadline)break;
   await sleep(Math.max(0,next-now()));at=next;
  }
  const handedOff=await gh.dispatch("early-line-watch.yml",{predecessor:String(self)});
- return {status:handedOff?"handed_off":"handoff_failed",polls,scoreDispatches,failures};
+ return {status:handedOff?"handed_off":"handoff_failed",polls,scoreDispatches,watchlistDispatches,failures};
 }
 module.exports={keep,nextSlot,otherKeeper,github,SLOTS};
 if(require.main===module){

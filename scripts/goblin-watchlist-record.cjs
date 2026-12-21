@@ -182,7 +182,8 @@ async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOff
  if(day(at)!==date){at=latest;for(const step of [12*3600000,6*3600000,3600000,600000,60000])while(at+step<now&&day(at+step)===date)at+=step;}
  const inputs=groups.size?await discover(a,date,new Date(at).toISOString(),null,[]):[];
  for(const p of groups.values()){
-  const x=inputs.find(i=>i.platform==="PrizePicks"&&i.sport===p.sport&&i.r?.sha256===p.sourceDigest&&i.r.observedAt===p.observedAt&&Array.isArray(i.d?.rows));
+  const x=inputs.find(i=>i.platform==="PrizePicks"&&i.sport===p.sport&&i.r?.sha256===p.sourceDigest&&i.r.observedAt===p.observedAt&&Array.isArray(i.d?.rows))??
+   await require("./fresh-watchlist-board.cjs").findArchived(a,p,now);
   if(!x)continue;
   const ctx=await asOfIdentity(a,p.observedAt);
   for(const m of exactOffers(convert(p.sport,x.d.rows,p.observedAt,{allTiers:true}),p.sport,ctx.events,p.observedAt,"PrizePicks"))out.set(m.offerId,{playerId:m.playerId,eventId:m.eventId,startAt:m.startAt});

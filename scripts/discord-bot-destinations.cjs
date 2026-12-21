@@ -515,11 +515,11 @@ if(require.main===module)(async()=>{
   const approval=read("data/approved-individual-prop-research.json"),q=read("data/model-qualification.json");
   const items=cfg.split?["PrizePicks","Underdog"].flatMap(platform=>productionItems(report?{...report,movement:(report.movement??[]).filter(m=>m.platform===platform)}:null,platform==="PrizePicks"?approval:underdogDiscordAllowed(cfg)?approval:null,now,null,q,platform==="Underdog"&&underdogDiscordAllowed(cfg)).map(it=>({...it,platform}))):productionItems(report,approval,now,null,q);
   let watchlistStats=null;
-  if((report?.ownerApprovedDerivedPartnerPublication===true||underdogDiscordAllowed(cfg))&&Array.isArray(report?.movement)){
+  if(cfg.verifiedSchema){
    try{
     const {discover}=require("./multisport-board-model-intake.cjs"),{fromPartner}=require("./morning-paper-research.cjs");
-    const priorRuns=(report.results??[]).filter(r=>r.lane==="manual"&&/^\d+$/.test(r.sourceRun??"")).map(r=>r.sourceRun);
-    const inputs=await discover(a,day(now),new Date(now).toISOString(),null,priorRuns);
+    const priorRuns=(report?.results??[]).filter(r=>r.lane==="manual"&&/^\d+$/.test(r.sourceRun??"")).map(r=>r.sourceRun);
+    const inputs=report?await discover(a,day(now),new Date(now).toISOString(),null,priorRuns):[];
     const named=namedObservations(report,inputs,now,fromPartner);
     const under=namedUnderdogObservations(report,inputs,now,require("./morning-underdog-paper-input.cjs").offers,cfg);
     const combined=[];for(let i=0;i<Math.max(named.length,under.length);i++){if(named[i])combined.push(named[i]);if(under[i])combined.push(under[i]);}
@@ -531,7 +531,18 @@ if(require.main===module)(async()=>{
      process.exitCode=1;
      console.log(JSON.stringify({watchlist:"history_unavailable"}));
     }
-    const {goblin:wl,standard:sw}=await productionWatchlists(a,report,inputs,Date.now(),fromPartner,posted,v.destinations);
+    // Archived 6/9 AM report still drives movement notices. Current watchlists
+    // use the fresh, exact native offer subset and its own restricted score
+    // packet. Do not silently rank an older board when a fresh poll supersedes it.
+    let watchReport=report,watchInputs=inputs;
+    if(posted&&!exception){
+     try{
+      const fresh=await require("./fresh-watchlist-context.cjs").runBounded(a);
+      console.log(JSON.stringify({freshWatchlist:fresh.status,scopes:fresh.stats,evidence:fresh.evidence??{},paidRequests:0}));
+      if(fresh.status!=="manifest_missing"){watchReport=fresh.report??null;watchInputs=fresh.inputs??[];}
+     }catch{watchReport=null;watchInputs=[];console.log(JSON.stringify({freshWatchlist:"source_or_context_unverified"}));}
+    }
+    const {goblin:wl,standard:sw}=await productionWatchlists(a,watchReport,watchInputs,Date.now(),fromPartner,posted,v.destinations);
     watchlistStats={goblin:wl.stats,standard:sw.stats};const watchlist=[...wl.items,...sw.items];
     // Window exception: only the watchlist for games starting within the next hour.
     if(exception)items.splice(0,items.length,...watchlist.filter(x=>x.expiresAt<=now+3600000));
@@ -541,7 +552,7 @@ if(require.main===module)(async()=>{
   if(exception&&items.some(x=>x.dest!=="goblinWatchlist"))items.splice(0,items.length);
   // Record exactly which watchlist picks were confirmed, for the daily graded record, one manifest per confirmed batch.
   const {recordPosts}=require("./goblin-watchlist-record.cjs");
-  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true,windowException:exception,record:(m,postedAt=now)=>recordPosts(a,day(postedAt),m,postedAt)});
+  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true,windowException:exception,record:(m,postedAt=Date.now())=>recordPosts(a,day(postedAt),m,postedAt)});
   const watchlistManifest=out.manifestFailed?"failed":out.manifests?"recorded":null;
   if(out.manifestFailed)process.exitCode=1;
   console.log(JSON.stringify({watchlistManifest}));

@@ -10,7 +10,7 @@ name: Early-line watch (new props and line moves)
 # only a backup that restarts the chain; a run that finds a live keeper exits at once.
 on:
   pull_request:
-    paths: ['src/early-line-ledger.cjs','scripts/early-line-watch.cjs','scripts/early-line-score.cjs','scripts/early-line-keeper.cjs','test/early-line.test.cjs','.github/workflows/early-line-watch.yml','.github/workflows/early-line-score.yml']
+    paths: ['scripts/fresh-watchlist-board.cjs','test/fresh-watchlist-context.test.cjs','src/early-line-ledger.cjs','scripts/early-line-watch.cjs','scripts/early-line-score.cjs','scripts/early-line-keeper.cjs','test/early-line.test.cjs','.github/workflows/early-line-watch.yml','.github/workflows/early-line-score.yml']
   schedule:
     - cron: '12,42 * * * *'
   workflow_dispatch:
@@ -31,7 +31,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - run: node --test test/early-line.test.cjs
+      - run: node --test test/early-line.test.cjs test/fresh-watchlist-context.test.cjs
   keeper:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -53,3 +53,4 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           KEEPER_PREDECESSOR: ${{ github.event.inputs.predecessor }}
         run: node scripts/early-line-keeper.cjs
+

@@ -87,8 +87,9 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  // identity rosters of that date. Box scores are not used to decide target-game availability.
  const {injuryFor,statusPairs,officialReports}=await nbaPregameAvailability(a,grades,finals);
  const reg=JSON.parse(fs.readFileSync(path.join(root,"config/challenger-v5-reserve.json"),"utf8"));
- const out=evaluateV5(grades,finals,{generatedAt:at,nba,nfl,quotes,decisions,injuryFor,statusPairs,reserve:{...reg,currentRevision:revision(root)}});
- out.challenger.revision=revision(root);out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,sportsbookDocs:sbDocs.length,pregameDecisions:hold.size,officialNbaReports:officialReports};
+ const propLine=await require("./v5-propline-context.cjs").lookup(a,grades);
+ const out=evaluateV5(grades,finals,{propLineQuotes:propLine.forOffer,generatedAt:at,nba,nfl,quotes,decisions,injuryFor,statusPairs,reserve:{...reg,currentRevision:revision(root)}});
+ out.challenger.revision=revision(root);out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,sportsbookDocs:sbDocs.length,pregameDecisions:hold.size,officialNbaReports:officialReports,propLineConsensus:propLine.diagnostics};
  validatePublic(out);return out;
 }
 if(require.main===module)(async()=>{

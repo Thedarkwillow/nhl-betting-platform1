@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-21T22:04:56Z",
+  "updatedAt": "2026-12-21T22:41:11Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -545,6 +545,24 @@
       "lastVerified": "Dec21 12:04 PT #1324 merged 2068d288 after five applicable hosted checks passed (two skips) and 18 local tests including actual grader and verifyRead. Actual 19:02:51Z backlog: 5,408 overdue NFL, 5,406 unchanged grader ready_decided (not recovered grades), 2 absent exact final, 14,812 recent/future separate. PP Goblin 1,397, PP Standard 432, UD Standard 624 ready. Exact recovery is explicitly opted in only within existing serialized paper-grade workflow; bounded verified append-only chain, no frozen changes or new pulls. No production append/readback yet. Dec21 12:25:47 PT actual pending-backlog report exactRecovery recovery_protected_or_overlap, zero writes, 5,406 ready/2 absent/14,812 future-recent unchanged. Serialized grade run 50890427713 active in report after guarded step; 50893842738 pending. Do not bypass/retry overlap guard. Dec21 12:58 PT actual grade-report 50890427713 finished; 30 snapshots, 881 slices, 0 qualification/calibration and zero exactOverdueDocuments. exactRecovery guard held due protected or concurrent morning workflow; next 50893842738 skipped, no safe new recovery evidence. Dota now 12 legacy orderUnverified and missing historical baseline, 8 missing terminal grades, no independently matched Dota; unchanged CS2/LoL gaps. Dec21 13:19 PT actual #1324 ordinary immutable append/readback: 3,360 resolved grade appearances, overdue NFL 5,408→2,048, 2,046 older exact-ready and 2 absent exact finals; future/recent 20,280 separate. Published qualification at 13:40:05 PT via 50899666373 / commit 8da990a7: exactOverdueDocuments 1 (prior 0), NFL PP Goblin decided 11,948→12,722, PP Standard 3,869→4,108, UD Standard 3,641→4,060; zero qualified/independently calibrated across 881 slices. Current older exhaustive proof candidate 24/24 focused local tests; no remote code change because 50908260234 is queued. Historical discovery remains incomplete (80 documents, 0 fully probed days, 30,105 unresolved joins, not unique offers).",
       "next": "Recheck current 50908260234 and any successor before mutation, then open scoped tested PR for bounded exhaustive historical relevant Pacific 48-key date readbacks; no new grade if partial date/error/corruption/existing terminal or conflict. Preserve existing exact-frame and unchanged official grader; actual first readback plus qualification acceptance remains open for 2,046 older-ready and 2 absent. Existing terminal must be separately rejoined, never overwritten; no new provider calls.",
       "dependsOn": "All 27 open PR changed paths re-read; no proposed path overlap. Existing Claude Models #1001 pending report and #1186 runtime claims covered by explicit standing transfer only for these exact paths, original lanes preserved; same own earlier TEMP qualification reader and backlog diagnostics scope. Current ordinary paper grade report finished 50862364961; check concurrent active/pending grade job each mutation/runtime. Reconcile main and claims immediately before every write; no protected window exceptions for new recovery."
+    },
+    {
+      "task": "RP-FULL-CONTEXT-MODEL-78 / SHARP-01 — SAME-SCORE-CONSENSUS-FIT-RESEARCH",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "src/full-context-consensus-fit.cjs",
+        "scripts/full-context-consensus-fit-archive.cjs",
+        "scripts/full-context-consensus-fit-finals.cjs",
+        "test/full-context-consensus-fit.test.cjs",
+        "docs/development-reports/2026-12-21-same-score-consensus-fit-research.md"
+      ],
+      "prs": [
+        1331
+      ],
+      "lastVerified": "Dec21 14:40 PT: 10/10 targeted local fixture regressions on same-score exact original source, readback/clock/digest, independent official NHL PPP/assists (separate from unsupported PP assists), NBA/NFL unchanged grader, chronology, dedup, positive heldout or zero weight and immutable fit receipt lookup. No actual new eligible fit or changed qualified result; local memory archive only. #1331 merged fd249c87 after all applicable CI.",
+      "next": "Review scoped isolated code PR and hosted regression. Before wiring: implement independently verified append-only exact final/grade receipt index and strict reader, bind a stable exact score implementation digest, counts-only bounded actual discovery and real prospective fit publication. Existing fresh-context keeper and paper grade active/queued: do not modify consumers or duplicate jobs; recheck ownership. No fit attached, no recommendation, no calibration or frozen changes until actual real receipt and separate gate/qualification evidence.",
+      "dependsOn": "Owner Dec21 same-score fit directive; exact separate source rights and archival evidence. Only new isolated source/test/report files in this PR, no existing scorer, workflow, gate or frozen paths. Other lane files unchanged; no new capture, paid call, schedule, or Discord send."
     }
   ],
   "handoffs": [

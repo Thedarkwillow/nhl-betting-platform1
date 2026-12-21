@@ -37,3 +37,24 @@ test("qualification slices keep only V1-V5 traditional slices with exact revisio
  const b=buildBatch({snaps:[],settled:new Map(),qualification:qual,qualificationSha:"f".repeat(64),generatedAt:"2026-12-12T12:15:00Z"});
  a.equal(b.qualification.slices.length,1);a.deepEqual(b.counts.skipped,{slice_outside_schema:1});
 });
+
+
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+const {writeBatch,batchFailure}=require("../scripts/neon-props-batch.cjs");
+test("bounded document writer preserves exact v2 batch bytes without whole-batch stringify",()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"props-batch-test-"));
+ try{
+  const b=buildBatch({snaps:[snap([row("a"),row("b")])],settled:new Map([settle("a","higher"),settle("b","pending")]),qualification:qual,qualificationSha:"f".repeat(64),generatedAt:"2026-12-12T12:15:00Z"});
+  const out=path.join(dir,"batch.json"),expected=JSON.stringify(b);let documents=0;
+  writeBatch(out,b,{encode:x=>{a.notEqual(x,b);a.notEqual(x,b.documents);if(x?.snapshot_document)documents++;return JSON.stringify(x);}});
+  a.equal(documents,b.documents.length);a.equal(fs.readFileSync(out,"utf8"),expected);a.equal(fs.statSync(out).mode&0o777,0o600);
+  a.throws(()=>writeBatch(out,b,{encode:x=>{if(x?.snapshot_document)throw new RangeError("Invalid string length");return JSON.stringify(x);}}),/Invalid string length/);
+  a.equal(fs.readFileSync(out,"utf8"),expected);a.deepEqual(fs.readdirSync(dir),["batch.json"]);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+test("failure diagnostics disclose only fixed phases and allowlisted error categories",()=>{
+ a.deepEqual(batchFailure(new RangeError("Invalid string length"),"write_batch"),{status:"props_batch_failed",reason:"invalid_string_length",errorClass:"RangeError",stage:"write_batch"});
+ a.deepEqual(batchFailure(new Error("https://restricted.example/?token=abc"),"read_settlements"),{status:"props_batch_failed",reason:"unclassified",errorClass:"Error",stage:"read_settlements"});
+ a.equal(batchFailure(Object.assign(new Error("private message"),{code:"ENOSPC"}),"write_batch").reason,"ENOSPC");
+ a.equal(batchFailure(new Error("x"),"private_path").stage,"setup");
+});

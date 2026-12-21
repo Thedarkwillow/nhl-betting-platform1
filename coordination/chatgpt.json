@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-21T04:48:46.856Z",
+  "updatedAt": "2026-12-21T08:02:40Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -182,9 +182,9 @@
         "expiresAt": "2026-12-22T14:51:00Z",
         "activation": "Owner-authorized temporary coverage; accept this coordination PR on main and recheck live owners, claims, exact paths, PR heads and active jobs before overlapping repairs. Pause overlapping work immediately at owner-lane resumption or expiry; record evidence and handback."
       },
-      "lastVerified": "50506731906 11:23 PT readback, eligible 10,721/scored 10,240; V4 shard 1 8,977s (155843767968); 10:45 slot delayed, run 50528950661. #1176 comment 7874120408.",
-      "next": "Profile offline and prove byte-identical frozen probabilities/calibration; future schema changes only with exact identity and separate review; no duplicated workers, new dispatch or frozen file edits.",
-      "dependsOn": "Wait for existing jobs; no workflow/frozen revision editing."
+      "lastVerified": "Dec 20 12:26 PT: 07:45 dispatch run 50645784479 completed successfully. Immutable byte-identical readback at 12:26:46 PT for snapshot clock 07:54:06 PT retained 8,206 rows (NBA 5,136; NHL 1,507; NFL 1,563) from 13,714 input/eligible scoring rows; 5,508 rows were excluded by the completion-time >15-minute pregame filter. All eight remote shards and parent succeeded; v2/v4 shards took about 10,495–11,725s and worker peaks were about 10.6–11.0 GiB, parent peak about 11.5 GiB. This is real immutable nonempty evidence for surviving rows, not on-time full-board 07:45 acceptance. Qualification generated 12:07 PT predates it and still reports 26 snapshots / 170 V5 / zero qualified. Delayed schedule run 50670477955 is now active/queued; no duplicate dispatch.",
+      "next": "Let existing delayed scheduled run 50670477955 finish without retry, but label it delayed and do not count it as 10:45 acceptance. Await a subsequent grade/qualification report before counting the new snapshot. Profile/isolate snapshot scoring only under Models ownership; preserve byte-identical frozen outputs. Infrastructure handoff remains open for durable slot-specific queue/skip so a late cron cannot replace an on-time pending dispatch.",
+      "dependsOn": "Existing delayed run and downstream qualification; no workflow/frozen revision editing, dispatch, cancel or replay."
     },
     {
       "task": "RP-VALORANT-MODEL-99 / TEMP-ORDERED-MAP-IDENTITY",
@@ -299,21 +299,23 @@
     },
     {
       "task": "RP-CURRENT-01-TRAD-CONTEXT-READINESS-03 / HISTORY-VALIDATION-SCORING-RUNTIME — TEMP-HISTORY-HEAP",
-      "status": "blocked",
+      "status": "active",
       "paths": [
         "scripts/dfs-history-model-validation.cjs",
         "test/dfs-history-model-validation.test.cjs",
         "docs/development-reports/2026-12-20-history-heap-repair.md"
       ],
-      "prs": [],
+      "prs": [
+        1290
+      ],
       "temporaryCoverage": {
         "owner": "claude-models",
         "authorizedFrom": "2026-12-18T14:51:00Z",
         "expiresAt": "2026-12-22T14:51:00Z",
-        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job."
+        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job. #1288 merged a968bd7b; exact paths checked against all open PRs, no unresolved overlap for history-only and Neon batch; original lane updates remain Dec17; no active history validation or Neon intake run at check."
       },
-      "lastVerified": "Confirmed historical 4 GiB process OOM; #1287 exact candidate patch and 17/17 tests include sport partition parity.",
-      "next": "After this PR merges and fresh overlap check, isolate sequential per-sport child heaps for history only. Keep output contract and evidence unchanged; check hosted and ordinary scheduled output. Readiness script is NOT included.",
+      "lastVerified": "13/13 targeted history tests passed. Independent real public sample parity: same full output on 420 NBA + 256 NHL history rows, 20/8 markets, NFL sample not present; new child process stages worked. #1287; no production proof.",
+      "next": "Reconcile #1290 with current main; require fresh hosted checks and ordinary scheduled readback. No new dispatch, production write or frozen-model change. Stop overnight mutations by Dec 21 05:40 PT.",
       "dependsOn": "Open #646 overlaps independent-current-context-readiness.cjs; retain that hold. No workflow change or duplicate run."
     },
     {
@@ -336,22 +338,24 @@
     },
     {
       "task": "NEON-NATIVE-OFFERS / NEON-PREDICTIONS-GRADES — TEMP-NEON-BATCH",
-      "status": "blocked",
+      "status": "active",
       "paths": [
         "scripts/neon-props-batch.cjs",
         "test/neon-props-batch.test.cjs",
         ".github/workflows/neon-props-staging-intake.yml",
         "docs/development-reports/2026-12-20-neon-intake-repair.md"
       ],
-      "prs": [],
+      "prs": [
+        1290
+      ],
       "temporaryCoverage": {
         "owner": "claude-infrastructure",
         "authorizedFrom": "2026-12-18T14:51:00Z",
         "expiresAt": "2026-12-22T14:51:00Z",
-        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job."
+        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job. #1288 merged a968bd7b; exact paths checked against all open PRs, no unresolved overlap for history-only and Neon batch; original lane updates remain Dec17; no active history validation or Neon intake run at check."
       },
-      "lastVerified": "Issue #1286 documents candidate atomic streaming and 5/5 safety/parity tests; actual failure stage unconfirmed.",
-      "next": "After current run completes, inspect exact failure and stage; apply bounded diagnostics/repair only if root cause consistent. No production Neon writes or replays; existing staging controls unchanged.",
+      "lastVerified": "5/5 local tests passed, v2 byte-equivalent bounded document writer; 50669816489 failed at build, exact unknown reason, DB insert skipped. #1286.",
+      "next": "Reconcile #1290 with current main; require fresh hosted checks and ordinary scheduled readback. No new dispatch, production write or frozen-model change. Stop overnight mutations by Dec 21 05:40 PT.",
       "dependsOn": "50669816489 active; do not compete. Confirm existing staging writer scope, no unauthorized dispatch."
     },
     {
@@ -633,6 +637,22 @@
       "request": "Owner explicitly transferred Dota bind cadence, Dota pending grading, and CS2/LoL forecast/archive work to ChatGPT now. Do not modify these paths during ChatGPT ownership; await handback.",
       "status": "open",
       "at": "2026-12-21T04:48:46.856Z"
+    },
+    {
+      "id": "cg-20261220-snapshot-pending-replacement",
+      "to": "claude-infrastructure",
+      "task": "RP-CHALLENGER-V5-124 snapshot backup dispatch",
+      "request": "Dec20 timely 10:45 workflow_dispatch 50665095391 was pending with zero jobs, then cancelled at 11:35:46 PT as delayed genuine schedule 50670477955 entered the same concurrency group while 07:45 50645784479 remained active. cancel-in-progress:false preserves active but GitHub replaces an older pending run with a newer pending run. Reconcile scheduler/backup ownership and implement durable slot-specific queue/skip without duplicate dispatch, new schedule, paid calls or retry; acceptance is a genuine 10:45 slot immutable nonempty snapshot, and a delayed cron must not displace it. Do not touch active runs.",
+      "status": "open",
+      "at": "2026-12-20T19:46:27Z"
+    },
+    {
+      "id": "cg-20261220-snapshot-runtime-models",
+      "to": "claude-models",
+      "task": "RP-CHALLENGER-V5-124 snapshot performance",
+      "request": "07:45 run 50645784479 completed successfully at 12:26 PT: immutable readback retained 8,206 rows (NBA 5,136, NHL 1,507, NFL 1,563) from 13,714 input rows; 5,508 were correctly excluded by completion-time >15-minute pregame filter. All shards/parent succeeded, but v2/v4 shards took 10,495–11,725s with ~10.6–11.0 GiB worker peaks and ~11.5 GiB parent peak. Treat as late immutable evidence for surviving rows, not on-time full-board capture. Qualification at 12:07 predates it and remains zero qualified. Coordinate performance isolation with byte-identical frozen outputs after existing delayed run; no replay, frozen changes or duplicate scoring.",
+      "status": "open",
+      "at": "2026-12-20T20:51:42.913Z"
     }
   ],
   "acknowledged": [

@@ -64,9 +64,11 @@ async function run(a,{now=clock,recover=true,slot="manual"}={}){
   }
  }
  const sourceArchiveAudit=recover?await safe("archived_source_evidence",()=>require("./archived-source-evidence-readiness.cjs").audit(a,current(),now())):null;
- const at=now(),history=clean(withSums(load(ROOT,at)),at).rows,result={};
+ const at=now(),result={};
  const eligible=events.filter(e=>dt(e.startAt)>dt(at)+900000);
  for(const s of sports){
+  // All downstream history lookups are sport-keyed. Keep one expanded history at a time.
+  const history=clean(withSums(load(ROOT,at,s)),at).rows;
   const board={sport:s,date:dayClock(dt(at)).date,observedAt:at},e=eligible.filter(e=>e.sport===s);
   const rows=scopes(e,history,at,s);
   const [t,p,z,i]=await Promise.all([safe(s+"_team",()=>team.readPacket(a,s,at)),s==="NFL"?null:safe(s+"_position",()=>position.readPacket(a,s,at)),s==="NBA"?safe("NBA_shot",()=>shot.readPackets(a,at)):null,s==="NHL"?null:safe(s+"_injury",()=>readStatuses(a,board))]);

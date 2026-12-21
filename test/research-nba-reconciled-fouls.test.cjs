@@ -17,3 +17,12 @@ test("archived receipts yield prior-only rates and reject invalid digests withou
  a.equal(r.readbackGames,5);a.equal(r.invalid.foul_digest,1);a.equal(r.playersWithFiveGames,2);a.equal(r.paidRequests,0);
  const receipt=JSON.parse([...mem.entries()].find(([k])=>k.startsWith("morning/nba-espn-foul-research-v1/"))[1]);a.equal(receipt.rates.find(x=>x.team==="BOS").personalFoulsPer36,3.6);a.equal(receipt.rates[0].foulsDrawnPer36,null);a.equal(receipt.researchOnly,true);
 });
+
+test("official archived fractional numeric minutes stay exact; no tolerance or identity relaxation",()=>{
+ const makeFractional=()=>{const {d,target}=make(0);target.doc.rows[0].minutes=30.15;target.doc.rows[1].minutes=19.75;d.players[0].minutes=30;d.players[1].minutes=20;return {d,target};};
+ let {d,target}=makeFractional();a.equal(F.reconcile(d,target,at).length,2);
+ for(const invalid of [null,NaN,Infinity,-1,true,"30.15","30:99"]){({d,target}=makeFractional());target.doc.rows[0].minutes=invalid;a.throws(()=>F.reconcile(d,target,at),/foul_player_identity/);}
+ ({d,target}=makeFractional());target.doc.rows[0].minutes=31.01;a.throws(()=>F.reconcile(d,target,at),/foul_player_identity/);
+ ({d,target}=makeFractional());target.doc.rows[0].minutes="30:09";a.equal(F.reconcile(d,target,at).length,2);
+ ({d,target}=makeFractional());target.doc.rows[0].minutes=30.15;d.players[0].pts=11;a.throws(()=>F.reconcile(d,target,at),/foul_player_identity/);
+});

@@ -4,7 +4,12 @@
 const {createHash}=require("node:crypto"),dt=Date.parse;
 const sha=b=>createHash("sha256").update(b).digest("hex"),buf=x=>Buffer.from(JSON.stringify(x)+"\n"),base="morning/nba-espn-history-v1",outBase="morning/nba-espn-foul-research-v1";
 const count=x=>Number.isSafeInteger(x)&&x>=0,hash=x=>/^[a-f0-9]{64}$/.test(x??"");
-function minutes(x){const m=/^(\d+):(\d{2})$/.exec(String(x??""));return m&&+m[2]<60?+m[1]+ +m[2]/60:/^\d+$/.test(String(x??""))?+x:null;}
+function minutes(x){
+ // Official archived boxes use numeric minute totals, including fractional
+ // minutes. Do not coerce null/booleans/ambiguous strings into a measured value.
+ if(typeof x==="number")return Number.isFinite(x)&&x>=0?x:null;
+ const m=/^(\d+):(\d{2})$/.exec(String(x??""));return m&&+m[2]<60?+m[1]+ +m[2]/60:/^\d+$/.test(String(x??""))?+x:null;
+}
 function reconcile(d,t,asOf){
  if(d.kind!=="nba_espn_reconciled_game_v1"||String(d.gameId)!==String(t.gameId)||dt(d.startAt)!==dt(t.startAt)||!(dt(d.startAt)<dt(d.observedAt)&&dt(d.observedAt)<dt(asOf))||!hash(d.responseSha256)||d.home!==t.home||d.away!==t.away||!Array.isArray(d.players)||t.doc?.kind!=="nba_official_web_final_history_v1"||!Array.isArray(t.doc.rows))throw Error("foul_game_identity");
  const rows=[],seen=new Set(),off=t.doc.rows.filter(x=>x.appeared===true);

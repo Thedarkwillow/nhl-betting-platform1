@@ -8,6 +8,7 @@ const base="morning/paper-cal-v1/assessments/";
 const {readSettlement}=require("../src/settlement-archive.cjs");
 const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 const Q=require("../src/model-qualification.cjs");
+const {readExactRecoveries}=require("../src/overdue-exact-grade-recovery.cjs");
 const intradayKeys=d=>Array.from({length:48},(_,h)=>base+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json");
 const nextDate=d=>new Date(Date.parse(d+"T12:00:00Z")+86400000).toISOString().slice(0,10);
 const MAX_OLDER_DOCUMENTS_PER_DATE=8, RECOVERY_BUDGET_MS=12*60*1000;
@@ -52,7 +53,7 @@ async function recoverHistorical(a,{t,lookbackDays,targets,saved,conflicts,retai
 }
 // Loads deduplicated-by-appearance grade rows (settlements plus evidenced participation settlements).
 async function load(a,{now=()=>new Date(),lookbackDays=7,historicalTargets=[]}={}){
- const t=Date.parse(now().toISOString()),saved=new Map(),conflicts=new Map();let docs=0;
+ const t=Date.parse(now().toISOString()),saved=new Map(),conflicts=new Map();let docs=0,exactOverdueDocuments=0;
  const retain=r=>{const k=gradeKey(r),old=saved.get(k);
   if(conflicts.has(k))return;
   if(old&&Q.conflictingGrades(old,r)){conflicts.set(k,{...old,outcome:"conflict"});saved.delete(k);return;}
@@ -67,6 +68,11 @@ async function load(a,{now=()=>new Date(),lookbackDays=7,historicalTargets=[]}={
    docs++;
    for(const r of got.doc.grades)retain(r);
   }
+  // Exact, append-only recovery is indexed by actual settlement date, not the original freeze date.
+  for(const got of await readExactRecoveries(a,d,t)){
+   docs++;exactOverdueDocuments++;
+   for(const r of got.doc.grades)retain(r);
+  }
  }
  const historicalIntraday=historicalTargets.length?await recoverHistorical(a,{t,lookbackDays,targets:historicalTargets,saved,conflicts,retain}):null;
  docs+=historicalIntraday?.documents??0;
@@ -77,7 +83,7 @@ async function load(a,{now=()=>new Date(),lookbackDays=7,historicalTargets=[]}={
  for(const r of part){const k=gradeKey(r),old=saved.get(k);if(!old||!r.settlement?.rule)continue;
   if(r.outcome==="void"){retain(r);if(old.outcome==="pending"&&saved.get(k)===r)participationVoids++;}
   else if(["higher","lower","push"].includes(r.outcome)&&r.actual===0&&r.settlement.reason==="participated_no_stat_recorded"&&require("./resolve-pending-participation.cjs").ZERO_VERIFIED.has(r.settlement.verification)){retain(r);if(old.outcome==="pending"&&saved.get(k)===r)participationZeroSettlements++;}}
- return {rows:[...saved.values()],conflictedRows:[...conflicts.values()],t,sources:{settlementDocuments:docs,lookbackDays,participationVoids,participationZeroSettlements,conflictingGradeAppearances:conflicts.size,...(historicalIntraday?{historicalIntraday}:{})}};
+ return {rows:[...saved.values()],conflictedRows:[...conflicts.values()],t,sources:{settlementDocuments:docs,lookbackDays,participationVoids,participationZeroSettlements,conflictingGradeAppearances:conflicts.size,exactOverdueDocuments,...(historicalIntraday?{historicalIntraday}:{})}};
 }
 async function run(a,opts={}){const {rows,t,sources}=await load(a,opts);return summarize(rows,{generatedAt:new Date(t).toISOString(),sources});}
 if(require.main===module)(async()=>{

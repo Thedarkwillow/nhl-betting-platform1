@@ -52,7 +52,7 @@ test("exact strict 15 minute gate and board expiry",()=>{
 });
 test("immutable pending ledger, attestation, routes, duplicate suppression, protected recheck",async()=>{
  const z=setup("NHL","goblin"),a=archive(),b=I.boundary(),ops=options(z);
- const out=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);assert.equal(out.stats.status,"pending_context_ledger_readback_verified");assert.equal(a.m.size,3);assert.equal(out.items.length,1);
+ const out=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);assert.equal(out.stats.status,"pending_context_ledger_readback_verified");assert.equal(a.m.size,2);assert.equal(out.items.length,1);
  const it=out.items[0];assert.equal(it.deliveryType,"incompleteContextResearch");assert.ok(it.content.includes(I.LABEL));assert.ok(it.content.includes("Participation: unconfirmed"));assert.ok(!it.content.includes("%"));
  assert.equal(await b.allowed(a,it,now,ops),true);assert.equal(await b.allowed(a,{...it,content:"altered"},now,ops),false);
  assert.equal(await b.allowed(a,{...it,dest:"recommendations"},now,ops),false);
@@ -63,7 +63,7 @@ test("immutable pending ledger, attestation, routes, duplicate suppression, prot
  assert.equal(routes.selectRoute(it,{status:"legacy"}).status,"blocked");
  assert.equal(routes.selectRoute(it,{status:"verified",routes:{NHL:"channel"}}).key,"NHL");
  assert.equal(routes.selectRoute(it,{status:"verified",routes:{NHL:"channel"}},"standard").status,"unrelated");
- assert.equal((await b.prepare(a,z.fresh,z.proofs,now,convert,it.members,ops)).items.length,0);assert.equal(a.m.size,3);
+ assert.equal((await b.prepare(a,z.fresh,z.proofs,now,convert,it.members,ops)).items.length,0);assert.equal(a.m.size,2);
  assert.equal((await b.prepare(a,z.fresh,z.proofs,now,convert,[],{...ops,protectedWindow:()=>true})).items.length,0);
 });
 test("changed evidence revisions and complete status never enter incomplete route",async()=>{
@@ -133,10 +133,8 @@ test("approaching cutoff gets priority within cohort; opposing sides and unchang
 
 
 
-// The cap counts unique candidates across tiers and repeated runs, including
-// reserved but not yet confirmed sends; changed evidence for an admitted ID
-// can still be revised and the pending ledger retains the unposted universe.
-test("daily quota survives separate executions and permits existing revisions",async()=>{
+// Owner correction: no numeric Discord cap; immutable post history still deduplicates.
+test("all eligible research survives separate executions and permits existing revisions",async()=>{
  const a=archive(),used=[],first=setup();
  for(let i=0;i<7;i++){
   const z=setup(i%2?"NFL":"NBA",i%2?"goblin":"standard");
@@ -145,35 +143,35 @@ test("daily quota survives separate executions and permits existing revisions",a
   z.q.eventId="event-"+i;z.q.providerEventId=z.o.providerEventId="provider-event-"+i;z.r.player=z.o.identity.player="Verified "+i;
   p.rows.set(JSON.stringify([z.o.offerId,z.r.tier,z.r.side,z.r.market,z.r.line,Date.parse(start)]),z.q);
   const result=await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,[],options(z));
-  assert.equal(result.items.length,i<6?1:0);
-  assert.equal(result.stats.dailyAdmitted,Math.min(i+1,6));
-  if(i<6)used.push({z,item:result.items[0]});
+  assert.equal(result.items.length,1);
+  assert.equal(result.stats.dailyCapApplied,false);
+  used.push({z,item:result.items[0]});
  }
  const {z,item}=used[0];
  z.q.archivedContextShadow.availability={status:"available",positiveParticipationVerified:true,reportedAt:at,digest:D};
  z.q.lineupConditionedShadow.playerParticipationVerified=true;
  const update=await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,item.members,options(z));
- assert.equal(update.items.length,1);assert.equal(update.stats.dailyAdmitted,6);
+ assert.equal(update.items.length,1);assert.equal(update.stats.dailyCapApplied,false);
  assert.equal(update.items[0].members[0].candidateId,item.members[0].candidateId);
 });
-test("confirmed earlier daily candidates consume all slots before new admission",async()=>{
+test("six earlier daily candidates do not suppress additional eligible offers",async()=>{
  const z=setup(),a=archive(),rows=collect(z).rows,history=Array.from({length:6},(_,i)=>({researchContext:"incomplete",candidateId:i.toString(16).repeat(64),gameStartAt:start}));
- assert.equal(I.select(rows,history,6,now).length,0);
+ assert.equal(I.select(rows,history,Infinity,now).length,1);
  const r=await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,history,options(z));
- assert.equal(r.items.length,0);assert.equal(r.stats.dailyAdmitted,6);assert.equal(r.stats.dailyRemaining,0);
- assert.equal(a.m.size,8);
+ assert.equal(r.items.length,1);assert.equal(r.stats.dailyCapApplied,false);
+ assert.equal(a.m.size,2);
 });
-test("invalid admission receipt fails closed; no protected reservation",async()=>{
+test("legacy cap slots are untouched; no protected reservation",async()=>{
  const z=setup(),a=archive();
  const key="morning/early-line-v1/pending-context-v1/2026-12-21/daily-admission/0.json";
  a.m.set(key,Buffer.from("{}"));
- await assert.rejects(I.boundary().prepare(a,z.fresh,z.proofs,now,convert,[],options(z)),/daily_admission_invalid/);
+ assert.equal((await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,[],options(z))).items.length,1);assert.equal(a.m.get(key).toString(),"{}");
  const fresh=archive();
  assert.equal((await I.boundary().prepare(fresh,z.fresh,z.proofs,now,convert,[],{...options(z),protectedWindow:()=>true})).items.length,0);
  assert.equal(fresh.m.size,0);
 });
 
-test("direct Goblin reader ignores delivery cap and exposes only sanitized derived fields",async()=>{
+test("direct Goblin reader remains independent of Discord delivery and exposes only sanitized derived fields",async()=>{
  const z=setup("NHL","goblin","Lower"),a=archive(),b=I.boundary(),ops=options(z);
  const out=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);
  assert.equal(out.stats.directLocator,"locator_readback_verified");
@@ -199,10 +197,10 @@ test("direct lookup rejects missing locator, changed board, corrupt ledger, expi
  assert.equal((await I.readDirectGoblins(a2,options(standard))).entries.length,0);
 });
 
-test("direct lookup limits to six distinct games even when all daily slots are occupied",async()=>{
+test("direct lookup limits to six distinct games with six previous Discord posts",async()=>{
  const z=setup("NHL","goblin"),a=archive(),ops=options(z),history=Array.from({length:6},(_,i)=>({researchContext:"incomplete",candidateId:i.toString(16).repeat(64),gameStartAt:start}));
  const first=await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,history,ops);
- assert.equal(first.items.length,0);
+ assert.equal(first.items.length,1);
  const crypto=require("node:crypto"),H=x=>crypto.createHash("sha256").update(x).digest("hex");
  // Synthetic independently collected candidates in a single manifest. No live facts.
  const rows=Array.from({length:9},(_,i)=>{
@@ -260,4 +258,21 @@ test("direct read runs after ordinary deliver dispatch, not test/verify or prote
  assert.equal(check("workflow_dispatch","read-goblins","1"),false);
  assert.equal(check("workflow_dispatch","deliver","0","refs/heads/other"),false);
  assert.equal(check("pull_request","deliver"),false);
+});
+
+test("one poll selects every distinct exact threshold, not only six",()=>{
+ const v=collect(setup()).rows[0],H=require("node:crypto").createHash;
+ const rows=Array.from({length:12},(_,i)=>({...v,line:v.line+i,candidateId:H("sha256").update("fixture"+i).digest("hex")}));
+ assert.equal(I.select(rows,[],Infinity,now).length,12);
+});
+test("manifest append uses verified cursor and exact recovery without a 1000-post cap",async()=>{
+ const a=archive(),R=require("../scripts/goblin-watchlist-record.cjs"),date="2026-12-21",v=collect(setup()).rows[0];
+ const m={researchContext:"incomplete",candidateId:v.candidateId};
+ const bytes=Buffer.from(JSON.stringify({kind:"goblin_watchlist_posts_v1",date,postedAt:at,members:[m]})+"\n");
+ for(let i=0;i<1000;i++)a.m.set("morning/goblin-watchlist-posts/"+date+"/"+i+".json",bytes);
+ assert.equal((await R.readManifests(a,date)).length,1000);
+ const next={...m,candidateId:"e".repeat(64)};
+ assert.equal(await R.recordPosts(a,date,[next],now),1000);
+ assert.equal(await R.recordPosts(a,date,[next],now),1000);
+ assert.equal((await R.readManifests(a,date)).length,1001);
 });

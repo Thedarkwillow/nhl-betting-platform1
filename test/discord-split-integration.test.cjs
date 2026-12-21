@@ -57,7 +57,7 @@ test("split destinations respect legacy claims and block partial verification",a
  await assert.rejects(send(pending),/routes_unverified/);
  assert.deepEqual(posted.slice(0,before),[cfg.watchlist,routes.NHL,routes.results,cfg.standardWatchlist,routes.NFL,routes.NBA,cfg.standardWatchlist,routes.results]);
 });
-test("verified Goblin sport routes each get their own 4-send cap, so one sport cannot starve another",async()=>{
+test("verified Goblin sport routes deliver every eligible batch without numeric caps",async()=>{
  const id=n=>String(n).padStart(18,"1"),routes={NFL:id(1),NHL:id(2),NBA:id(3),results:id(4)};
  const cfg={guildId:id(5),watchlist:id(6),standardWatchlist:id(7),channels:{newProps:id(8),recommendations:id(9),lineChanges:id(10)},verifiedSchema:true,status:"enabled"};
  const env={DISCORD_BOT_TOKEN:"fixture",ELITE_STRIKERS_GOBLIN_ROUTES:JSON.stringify(routes)};
@@ -71,13 +71,13 @@ test("verified Goblin sport routes each get their own 4-send cap, so one sport c
  const items=await Promise.all([...Array.from({length:6},(_,i)=>batch("NHL",String(i),time1)),...Array.from({length:2},(_,i)=>batch("NFL",String(i),time1)),...Array.from({length:5},(_,i)=>batch("NHL",String(i),time1,"standardWatchlist"))]);
  const r=await D.deliver(a,env,cfg,items,client,{now:()=>Date.parse("2026-12-15T01:00:00Z"),botId:id(12),production:true});
 assert.equal(r.failed,0);assert.equal(r.unconfirmedClaims,0);
- assert.equal(r.byRoute["goblin.NHL.watchlistBatch"],4);
+ assert.equal(r.byRoute["goblin.NHL.watchlistBatch"],6);
  assert.equal(r.byRoute["goblin.NFL.watchlistBatch"],2);
- assert.equal(r.byDest.standardWatchlist,4);
- assert.equal(posted.filter(c=>c===routes.NHL).length,4);assert.equal(posted.filter(c=>c===routes.NFL).length,2);
- // Next run sends the remaining NHL and Standard batch and resends nothing.
+ assert.equal(r.byDest.standardWatchlist,5);
+ assert.equal(posted.filter(c=>c===routes.NHL).length,6);assert.equal(posted.filter(c=>c===routes.NFL).length,2);
+ // Next run resends nothing.
  const r2=await D.deliver(a,env,cfg,items,client,{now:()=>Date.parse("2026-12-15T01:15:00Z"),botId:id(12),production:true});
- assert.equal(r2.sent,3);assert.equal(r2.alreadyClaimed,10);
+ assert.equal(r2.sent,0);assert.equal(r2.alreadyClaimed,13);
 });
 
 test("Standard sport routes and results are isolated, verified, and preserve legacy dedup",async()=>{
@@ -101,12 +101,12 @@ test("Standard sport routes and results are isolated, verified, and preserve leg
  assert.equal((await send([legacy])).alreadyClaimed,1);
  const picks=await Promise.all([...Array.from({length:5},(_,i)=>make("NHL",i)),make("NBA",1),make("NFL",1),make("NFL",1,"goblinWatchlist")]);
  const first=await send(picks);
- assert.equal(first.byRoute["standard.NHL.watchlistBatch"],4);
+ assert.equal(first.byRoute["standard.NHL.watchlistBatch"],5);
  assert.equal(first.byRoute["standard.NBA.watchlistBatch"],1);
  assert.equal(first.byRoute["standard.NFL.watchlistBatch"],1);
  assert.equal(first.byRoute["goblin.NFL.watchlistBatch"],1);
  const second=await send(picks);
- assert.equal(second.sent,1);assert.equal(second.alreadyClaimed,7);
+ assert.equal(second.sent,0);assert.equal(second.alreadyClaimed,8);
  const record={...await make("NHL",8),members:undefined,deliveryType:"watchlistRecord"};
  assert.equal((await send([record])).byRoute["standard.results.watchlistRecord"],1);
  assert.equal((await send([record])).alreadyClaimed,1);

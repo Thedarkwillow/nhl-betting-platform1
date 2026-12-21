@@ -22,28 +22,48 @@ const pickKey=m=>candidateId(m)?key(["exact_context_v1",m.candidateId]):key([m.s
 const identityKey=m=>candidateId(m)?pickKey(m):m.offerId;
 const validDay=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d);
 
-// Append-only manifest of posted picks: one immutable object per delivery run, numbered 0, 1, 2...
+// Append-only manifests. Cache the verified contiguous append cursor within a
+// single archive client, not across executions. Existing objects are immutable;
+// collisions are still read and verified. Recovery of an exact original post
+// returns its existing manifest, including when the original writer crashed.
+const cursors=new WeakMap();
+function cursorMap(a){let m=cursors.get(a);if(!m){m=new Map();cursors.set(a,m);}return m;}
+function decodeManifest(b,date){
+ const d=JSON.parse(b.toString("utf8"));
+ if(d?.kind!=="goblin_watchlist_posts_v1"||d.date!==date||!Array.isArray(d.members))throw Error("watchlist_manifest_invalid");
+ return d;
+}
 async function recordPosts(a,date,members,at){
  if(!validDay(date)||!Array.isArray(members)||!members.length)return null;
  const bytes=Buffer.from(JSON.stringify({kind:"goblin_watchlist_posts_v1",date,postedAt:new Date(at).toISOString(),members})+"\n");
- for(let n=0;n<1000;n++){
-  const k=PREFIX+date+"/"+n+".json";
-  if(await a.putIfAbsent(k,bytes)){const got=await a.read(k);if(!Buffer.isBuffer(got)||!bytes.equals(got))throw Error("watchlist_manifest_readback_failed");return n;}
-  // Exact repeat of a recovered incomplete-context message must retain its
-  // original manifest rather than append the same actual post twice.
-  if(members.every(m=>m.researchContext==="incomplete"&&candidateId(m))){const got=await a.read(k);if(Buffer.isBuffer(got)&&bytes.equals(got))return n;}
+ const repeat=members.every(m=>m.researchContext==="incomplete"&&candidateId(m)),digest=hash(bytes);
+ const map=cursorMap(a);if(!map.has(date))await readManifests(a,date);
+ const cur=map.get(date);
+ if(repeat&&cur.digests.has(digest)){
+  const n=cur.digests.get(digest),got=await a.read(PREFIX+date+"/"+n+".json");
+  if(!Buffer.isBuffer(got)||!bytes.equals(got))throw Error("watchlist_manifest_readback_failed");
+  return n;
  }
- throw Error("watchlist_manifest_full");
+ for(let n=cur.next;;n++){
+  const k=PREFIX+date+"/"+n+".json";
+  if(await a.putIfAbsent(k,bytes)){
+   const got=await a.read(k);if(!Buffer.isBuffer(got)||!bytes.equals(got))throw Error("watchlist_manifest_readback_failed");
+   cur.next=n+1;cur.digests.set(digest,n);return n;
+  }
+  const got=await a.read(k);if(!Buffer.isBuffer(got))throw Error("watchlist_manifest_readback_failed");
+  decodeManifest(got,date);cur.next=n+1;cur.digests.set(hash(got),n);
+  if(repeat&&bytes.equals(got))return n;
+ }
 }
 // Every confirmed manifest for a date, in order, uncollapsed. Throws on any unreadable or invalid manifest.
 async function readManifests(a,date){
- const out=[];
- for(let n=0;n<1000;n++){
+ const out=[],digests=new Map();
+ for(let n=0;;n++){
   const b=await a.read(PREFIX+date+"/"+n+".json",{missingOk:true});if(!b)break;
-  const d=JSON.parse(b.toString("utf8"));
-  if(d?.kind!=="goblin_watchlist_posts_v1"||d.date!==date||!Array.isArray(d.members))throw Error("watchlist_manifest_invalid");
-  out.push({n,postedAt:d.postedAt,members:d.members});
+  const d=decodeManifest(b,date);
+  out.push({n,postedAt:d.postedAt,members:d.members});digests.set(hash(b),n);
  }
+ cursorMap(a).set(date,{next:out.length,digests});
  return out;
 }
 async function readPosts(a,date){

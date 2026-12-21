@@ -126,7 +126,7 @@ jobs:
           NODE
 
       - name: Direct current Goblin research lookup (read-only)
-        if: github.ref == 'refs/heads/main' && steps.window.outputs.skip != '1' && (github.event_name == 'workflow_dispatch' && inputs.mode == 'read-goblins' || github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'push')
+        if: github.ref == 'refs/heads/main' && steps.window.outputs.skip != '1' && (github.event_name == 'workflow_dispatch' && (inputs.mode == 'read-goblins' || inputs.mode == 'deliver') || github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'push')
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}

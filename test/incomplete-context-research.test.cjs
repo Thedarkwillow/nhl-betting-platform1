@@ -245,3 +245,19 @@ test("direct read abstains if same-manifest revision changes while reading",asyn
  }});
  assert.equal(read.status,"candidate_revision_superseded");assert.equal(read.entries.length,0);
 });
+
+// Exercise the actual workflow predicate for automated keeper dispatches.
+test("direct read runs after ordinary deliver dispatch, not test/verify or protected/PR runs",()=>{
+ const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+ const workflow=fs.readFileSync(path.resolve(__dirname,"../.github/workflows/discord-bot-destinations.yml"),"utf8");
+ const condition=workflow.match(/- name: Direct current Goblin research lookup \(read-only\)\n\s+if: ([^\n]+)/)?.[1];
+ assert.ok(condition);
+ const check=(event,mode,skip="0",ref="refs/heads/main")=>vm.runInNewContext(condition,{github:{ref,event_name:event},inputs:{mode},steps:{window:{outputs:{skip}}}});
+ for(const e of ["schedule","workflow_run","push"])assert.equal(check(e,""),true,e);
+ for(const m of ["deliver","read-goblins"])assert.equal(check("workflow_dispatch",m),true,m);
+ for(const m of ["verify","test","test-watchlist","test-standard-watchlist",""])assert.equal(check("workflow_dispatch",m),false,m);
+ assert.equal(check("workflow_dispatch","deliver","1"),false);
+ assert.equal(check("workflow_dispatch","read-goblins","1"),false);
+ assert.equal(check("workflow_dispatch","deliver","0","refs/heads/other"),false);
+ assert.equal(check("pull_request","deliver"),false);
+});

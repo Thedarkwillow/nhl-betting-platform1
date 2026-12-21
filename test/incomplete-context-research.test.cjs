@@ -52,7 +52,7 @@ test("exact strict 15 minute gate and board expiry",()=>{
 });
 test("immutable pending ledger, attestation, routes, duplicate suppression, protected recheck",async()=>{
  const z=setup("NHL","goblin"),a=archive(),b=I.boundary(),ops=options(z);
- const out=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);assert.equal(out.stats.status,"pending_context_ledger_readback_verified");assert.equal(a.m.size,2);assert.equal(out.items.length,1);
+ const out=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);assert.equal(out.stats.status,"pending_context_ledger_readback_verified");assert.equal(a.m.size,3);assert.equal(out.items.length,1);
  const it=out.items[0];assert.equal(it.deliveryType,"incompleteContextResearch");assert.ok(it.content.includes(I.LABEL));assert.ok(it.content.includes("Participation: unconfirmed"));assert.ok(!it.content.includes("%"));
  assert.equal(await b.allowed(a,it,now,ops),true);assert.equal(await b.allowed(a,{...it,content:"altered"},now,ops),false);
  assert.equal(await b.allowed(a,{...it,dest:"recommendations"},now,ops),false);
@@ -63,7 +63,7 @@ test("immutable pending ledger, attestation, routes, duplicate suppression, prot
  assert.equal(routes.selectRoute(it,{status:"legacy"}).status,"blocked");
  assert.equal(routes.selectRoute(it,{status:"verified",routes:{NHL:"channel"}}).key,"NHL");
  assert.equal(routes.selectRoute(it,{status:"verified",routes:{NHL:"channel"}},"standard").status,"unrelated");
- assert.equal((await b.prepare(a,z.fresh,z.proofs,now,convert,it.members,ops)).items.length,0);assert.equal(a.m.size,2);
+ assert.equal((await b.prepare(a,z.fresh,z.proofs,now,convert,it.members,ops)).items.length,0);assert.equal(a.m.size,3);
  assert.equal((await b.prepare(a,z.fresh,z.proofs,now,convert,[],{...ops,protectedWindow:()=>true})).items.length,0);
 });
 test("changed evidence revisions and complete status never enter incomplete route",async()=>{
@@ -161,7 +161,7 @@ test("confirmed earlier daily candidates consume all slots before new admission"
  assert.equal(I.select(rows,history,6,now).length,0);
  const r=await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,history,options(z));
  assert.equal(r.items.length,0);assert.equal(r.stats.dailyAdmitted,6);assert.equal(r.stats.dailyRemaining,0);
- assert.equal(a.m.size,7);
+ assert.equal(a.m.size,8);
 });
 test("invalid admission receipt fails closed; no protected reservation",async()=>{
  const z=setup(),a=archive();
@@ -171,4 +171,51 @@ test("invalid admission receipt fails closed; no protected reservation",async()=
  const fresh=archive();
  assert.equal((await I.boundary().prepare(fresh,z.fresh,z.proofs,now,convert,[],{...options(z),protectedWindow:()=>true})).items.length,0);
  assert.equal(fresh.m.size,0);
+});
+
+test("direct Goblin reader ignores delivery cap and exposes only sanitized derived fields",async()=>{
+ const z=setup("NHL","goblin","Lower"),a=archive(),b=I.boundary(),ops=options(z);
+ const out=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);
+ assert.equal(out.stats.directLocator,"locator_readback_verified");
+ const before=a.m.size,read=await I.readDirectGoblins(a,ops);
+ assert.equal(a.m.size,before);assert.equal(read.status,"current_research_available");assert.equal(read.entries.length,1);
+ const v=read.entries[0];assert.equal(v.player,"Verified Player");assert.equal(v.side,"Lower");assert.equal(v.context,"incomplete_research");assert.equal(v.tier,"goblin");
+ assert.ok(v.missing.includes("sportsbook_consensus"));assert.equal(read.calibrated,false);assert.equal(read.qualified,false);
+ for(const key of ["score","offerId","eventId","playerId","candidateId","providerPlayerId","manifestDigest","packetDigest","historyDigest","sourceDigest"])assert.ok(!(key in v),key);
+ await b.prepare(a,z.fresh,z.proofs,now,convert,out.items[0].members,ops);
+ assert.deepEqual((await I.readDirectGoblins(a,ops)).entries,[v]);
+});
+test("direct lookup rejects missing locator, changed board, corrupt ledger, expired rows and standards",async()=>{
+ const z=setup("NBA","goblin"),a=archive(),ops=options(z);
+ assert.equal((await I.readDirectGoblins(a,ops)).status,"current_board_not_scored_or_locator_unverified");
+ await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,[],ops);
+ let n=0;const superseded=await I.readDirectGoblins(a,{...ops,load:async()=>({status:"manifest_verified",manifestDigest:n++?D:M,inputs:z.fresh.inputs})});
+ assert.equal(superseded.status,"current_board_superseded");assert.equal(superseded.entries.length,0);
+ assert.equal((await I.readDirectGoblins(a,{...ops,clock:()=>Date.parse(at)+30*60000})).entries.length,0);
+ const locator=[...a.m.keys()].find(k=>k.includes("/read-index/")),l=JSON.parse(a.m.get(locator));
+ const ledger=[...a.m.keys()].find(k=>k.endsWith(l.ledgerDigest+".json"));a.m.set(ledger,Buffer.from("{}"));
+ assert.equal((await I.readDirectGoblins(a,ops)).status,"candidate_readback_unverified");
+ const standard=setup("NBA","standard"),a2=archive();await I.boundary().prepare(a2,standard.fresh,standard.proofs,now,convert,[],options(standard));
+ assert.equal((await I.readDirectGoblins(a2,options(standard))).entries.length,0);
+});
+
+test("direct lookup limits to six distinct games even when all daily slots are occupied",async()=>{
+ const z=setup("NHL","goblin"),a=archive(),ops=options(z),history=Array.from({length:6},(_,i)=>({researchContext:"incomplete",candidateId:i.toString(16).repeat(64),gameStartAt:start}));
+ const first=await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,history,ops);
+ assert.equal(first.items.length,0);
+ const crypto=require("node:crypto"),H=x=>crypto.createHash("sha256").update(x).digest("hex");
+ // Synthetic independently collected candidates in a single manifest. No live facts.
+ const rows=Array.from({length:9},(_,i)=>{
+  const q=setup("NHL","goblin"),p=q.proofs.get("PrizePicks|NHL");p.rows.delete(q.key);
+  q.q.offerId=q.o.offerId="native-"+i;q.q.playerId="official-"+i;q.q.providerPlayerId=q.o.providerPlayerId="player-"+i;
+  q.q.eventId="event-"+Math.min(i,6);q.q.providerEventId=q.o.providerEventId="provider-event-"+Math.min(i,6);q.r.player=q.o.identity.player="Fixture "+i;
+  p.rows.set(JSON.stringify([q.o.offerId,q.r.tier,q.r.side,q.r.market,q.r.line,Date.parse(start)]),q.q);
+  return collect(q).rows[0];
+ });
+ const key=[...a.m.keys()].find(k=>k.includes("/read-index/")),loc=JSON.parse(a.m.get(key));
+ const old=[...a.m.keys()].find(k=>k.endsWith(loc.ledgerDigest+".json")),ledger=JSON.parse(a.m.get(old));ledger.rows=rows;
+ const bytes=Buffer.from(JSON.stringify(ledger)+"\n");loc.ledgerDigest=H(bytes);a.m.set(old.replace(/[^/]+$/,loc.ledgerDigest+".json"),bytes);a.m.set(key,Buffer.from(JSON.stringify(loc)+"\n"));
+ const before=a.m.size,r=await I.readDirectGoblins(a,ops);assert.equal(a.m.size,before);
+ assert.equal(r.entries.length,6);assert.equal(r.eligibleBySport.NHL,9);
+ const events=new Set(r.entries.map(x=>rows.find(v=>v.player===x.player).eventId));assert.equal(events.size,6);
 });

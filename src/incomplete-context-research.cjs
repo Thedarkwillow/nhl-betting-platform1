@@ -187,6 +187,90 @@ function select(rows,posted,limit=6,now=Date.now(),reserved=new Set()){
   return claim(id);
  }};
 }
+
+// Direct retrieval reuses the exact immutable candidate manifest, not Discord
+// posts or stale morning snapshots. The locator contains no raw offer rows.
+const directPrefix=date=>"morning/early-line-v1/pending-context-v1/"+date+"/";
+const directKey=(date,manifest)=>directPrefix(date)+"read-index/"+manifest+".json";
+function decodeLocator(raw,date,manifest){
+ if(!Buffer.isBuffer(raw)||raw.length>2048)return null;
+ try{const x=JSON.parse(raw);
+  return x?.kind==="restricted_current_goblin_locator_v1"&&x.date===date&&x.manifestDigest===manifest&&digest(x.ledgerDigest)?x:null;
+ }catch{return null;}
+}
+async function indexDirect(a,date,manifest,ledgerDigest){
+ const k=directKey(date,manifest);
+ await a.putIfAbsent(k,Buffer.from(JSON.stringify({kind:"restricted_current_goblin_locator_v1",date,manifestDigest:manifest,ledgerDigest})+"\n"));
+ const x=decodeLocator(await a.read(k,{missingOk:true}),date,manifest);
+ if(!x)return "locator_unverified";
+ if(x.ledgerDigest===ledgerDigest)return "locator_readback_verified";
+ // The first verified locator for an immutable source manifest wins.
+ const previous=await a.read(directPrefix(date)+x.ledgerDigest+".json",{missingOk:true});
+ return Buffer.isBuffer(previous)&&previous.length<=32*1024*1024&&H(previous)===x.ledgerDigest?"locator_readback_verified":"locator_unverified";
+}
+function directEligible(v,fresh,now){
+ if(!v||v.platform!=="PrizePicks"||v.source!==SOURCE||v.tier!=="goblin"||!SPORTS.includes(v.sport)||
+  !["pending","complete"].includes(v.status)||v.model!==REV||!digest(v.candidateId)||!digest(v.revision)||
+  v.manifestDigest!==fresh.manifestDigest||![v.packetDigest,v.historyDigest,v.sourceDigest].every(digest)||
+  !["Higher","Lower"].includes(v.side)||!safe(v.player)||!safe(v.market)||!code(v.team)||!code(v.opponent)||v.team===v.opponent||
+  !Number.isFinite(v.line)||!Number.isSafeInteger(v.line*2)||!Number.isFinite(v.score)||v.score<0||v.score>1||
+  ![v.offerId,v.providerPlayerId,v.providerEventId,v.playerId,v.eventId].every(id)||
+  !Array.isArray(v.missing)||v.missing.length>40||!v.missing.every(x=>typeof x==="string"&&/^[a-z_]{1,80}$/.test(x))||
+  !["verified","unconfirmed"].includes(v.participation)||v.status==="complete"&&(v.missing.length||v.participation!=="verified")||
+  H(JSON.stringify([v.candidateId,v.status,v.missing,v.participation]))!==v.revision)return false;
+ const obs=dt(v.observedAt),start=dt(v.gameStartAt),read=dt(v.sourceReadbackAt),evaluated=dt(v.evaluatedBy);
+ return obs<=read&&read<=evaluated&&evaluated<=now&&now-obs<30*M&&start>now+15*M&&day(start)===day(now)&&
+  v.validUntil===Math.min(obs+30*M,start-15*M)&&now<v.validUntil&&
+  fresh.inputs.some(x=>x.platform==="PrizePicks"&&x.sport===v.sport&&x.r.sha256===v.sourceDigest&&x.r.observedAt===v.observedAt&&x.r.readbackAt===v.sourceReadbackAt);
+}
+function rankDirect(rows,now){
+ // No cross-sport comparison of uncalibrated scores. Complete-context
+ // research first, then approaching cutoff and within-sport shadow score.
+ const g=new Map(),used=new Set(),out=[];
+ const urgent=v=>dt(v.gameStartAt)-now<=30*M?0:1;
+ for(const v of rows){const k=v.sport+"|"+v.status,a=g.get(k)??[];a.push(v);g.set(k,a);}
+ for(const a of g.values())a.sort((x,y)=>urgent(x)-urgent(y)||y.score-x.score||dt(x.gameStartAt)-dt(y.gameStartAt)||x.candidateId.localeCompare(y.candidateId));
+ for(const status of ["complete","pending"]){
+  let progress=true;
+  while(progress&&out.length<6){
+   progress=false;
+   const groups=[...g.entries()].filter(([k,a])=>k.endsWith("|"+status)&&a.length).map(([,a])=>a).sort((a,b)=>dt(a[0].gameStartAt)-dt(b[0].gameStartAt)||a[0].candidateId.localeCompare(b[0].candidateId));
+   for(const a of groups){const i=a.findIndex(v=>!used.has(v.sport+"|"+v.eventId));if(i<0)continue;
+    const [v]=a.splice(i,1);out.push(v);used.add(v.sport+"|"+v.eventId);progress=true;if(out.length===6)break;}
+  }
+ }
+ return out;
+}
+async function readDirectGoblins(a,{load,clock=Date.now}={}){
+ const empty=(status,now,scope={})=>({kind:"current_goblin_derived_research_v1",status,asOf:new Date(now).toISOString(),date:day(now),
+  source:SOURCE,sourceScope:"partner_pregame_single_player_subset",originalAppVerified:false,
+  researchOnly:true,notRecommendation:true,calibrated:false,qualified:false,rawRowsPublished:0,paidRequests:0,scope,entries:[]});
+ const started=clock();
+ try{
+  if(typeof load!=="function")return empty("current_reader_unconfigured",started);
+  const fresh=await load(a,new Date(started).toISOString());
+  if(fresh.status!=="manifest_verified"||!digest(fresh.manifestDigest)||!Array.isArray(fresh.inputs))return empty("current_board_unverified",started,fresh.states??{});
+  const date=day(started),pointer=decodeLocator(await a.read(directKey(date,fresh.manifestDigest),{missingOk:true}),date,fresh.manifestDigest);
+  if(!pointer)return empty("current_board_not_scored_or_locator_unverified",started,fresh.states??{});
+  const raw=await a.read(directPrefix(date)+pointer.ledgerDigest+".json",{missingOk:true});
+  if(!Buffer.isBuffer(raw)||raw.length>32*1024*1024||H(raw)!==pointer.ledgerDigest)return empty("candidate_readback_unverified",started,fresh.states??{});
+  const ledger=JSON.parse(raw);
+  if(ledger.kind!=="restricted_incomplete_context_candidates_v1"||ledger.manifestDigest!==fresh.manifestDigest||ledger.researchOnly!==true||
+    ledger.approved!==false||ledger.calibrated!==false||!Array.isArray(ledger.rows)||ledger.rows.length>150000)return empty("candidate_contract_unverified",started,fresh.states??{});
+  const latest=await load(a,new Date(clock()).toISOString()),now=clock();
+  if(day(now)!==date||latest.status!=="manifest_verified"||latest.manifestDigest!==fresh.manifestDigest||!Array.isArray(latest.inputs))return empty("current_board_superseded",now,latest.states??{});
+  const seen=new Map();
+  for(const v of ledger.rows)if(directEligible(v,latest,now))seen.set(v.candidateId,seen.has(v.candidateId)?null:v);
+  const rows=[...seen.values()].filter(Boolean),eligibleBySport=Object.fromEntries(SPORTS.map(s=>[s,rows.filter(v=>v.sport===s).length]));
+  const result=empty(rows.length?"current_research_available":"no_current_eligible_goblins",now,latest.states??{});
+  return {...result,eligibleBySport,ranking:"within_sport_historical_shadow_only; distinct_games; not_calibrated_confidence",entries:rankDirect(rows,now).map((v,i)=>({
+    rank:i+1,platform:"PrizePicks",sport:v.sport,tier:"goblin",player:v.player,team:v.team,opponent:v.opponent,market:v.market,line:v.line,side:v.side,
+    gameStartAt:v.gameStartAt,observedAt:v.observedAt,validUntil:new Date(v.validUntil).toISOString(),context:v.status==="complete"?"complete_research":"incomplete_research",
+    missing:v.missing,participation:v.participation,notice:"Research only; exact partner offer at observation, recheck app before use; no calibrated probability."
+  }))};
+ }catch{return empty("current_read_failed",clock());}
+}
+
 function boundary(){
  const admissions=new Map(),signature=x=>H(JSON.stringify([x.id,x.dest,x.platform,x.deliveryType,x.expiresAt,x.content,x.members]));
  return {
@@ -204,13 +288,15 @@ function boundary(){
    const d=H(bytes),key="morning/early-line-v1/pending-context-v1/"+day(now)+"/"+d+".json";
    await a.putIfAbsent(key,bytes);
    const got=await a.read(key,{missingOk:true});if(!Buffer.isBuffer(got)||!got.equals(bytes))throw Error("pending_context_ledger_readback");
+   let directLocator="locator_unverified";
+   try{if(!protectedWindow(clock())&&day(clock())===day(now))directLocator=await indexDirect(a,day(now),fresh.manifestDigest,d);}catch{/* Direct read failure must not suppress existing delivery. */}
    const items=[],daily=await dailyAdmission(a,posted,now,clock,protectedWindow);
    for(const v of select(rows,posted,limit,now,daily.reserved)){
     if(v.validUntil<=clock()||protectedWindow(clock())||!await daily.admit(v.candidateId))continue;
     const it=item(v);admissions.set(signature(it),{manifestDigest:fresh.manifestDigest,validUntil:v.validUntil,sport:v.sport,sourceDigest:v.sourceDigest,observedAt:v.observedAt,ledgerDigest:d});
     items.push(it);
    }
-   return {items,stats:{...stats,status:"pending_context_ledger_readback_verified",selected:items.length,dailyAdmitted:new Set([...daily.known,...daily.reserved]).size,dailyRemaining:Math.max(0,DAILY_LIMIT-new Set([...daily.known,...daily.reserved]).size),readbackAt:new Date(clock()).toISOString()}};
+   return {items,stats:{...stats,status:"pending_context_ledger_readback_verified",selected:items.length,directLocator,dailyAdmitted:new Set([...daily.known,...daily.reserved]).size,dailyRemaining:Math.max(0,DAILY_LIMIT-new Set([...daily.known,...daily.reserved]).size),readbackAt:new Date(clock()).toISOString()}};
   },
   async allowed(a,it,now,{load,protectedWindow=()=>true}={}){
    const p=admissions.get(signature(it));
@@ -220,5 +306,5 @@ function boundary(){
   }
  };
 }
-module.exports={collect,select,boundary,LABEL};
+module.exports={collect,select,boundary,LABEL,readDirectGoblins};
 

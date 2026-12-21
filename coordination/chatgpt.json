@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-21T20:15:00Z",
+  "updatedAt": "2026-12-21T20:34:30.898Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -502,7 +502,7 @@
       ],
       "dependsOn": "Existing free early-line manifest/immutable restricted model packets, existing confirmed per-sport routes and delivery ledger; #993 retired as stale/superseded, existing Infrastructure lane claim covered by express owner transfer. No other lane files modified. Existing own TEMP-WATCHLIST-RECORDS claim covers record reader exact identity and result label. Preserve legacy record IDs and original immutable posts.",
       "lastVerified": "Dec21 11:20 PT #1319 merged 9b632bdf; all 8 applicable hosted checks passed. Actual ordinary push production 50878059281 immutable readback 3479 pending/0 complete; confirmed six distinct incompleteContextResearch messages: NBA Goblin 3, NFL Goblin 1, NBA Standard 2, zero failed/unconfirmed. Four ordinary observations separate. No qualified/full-context batches. NHL current scope unavailable. Second ordinary 50880583558 11:32 PT (pre-cap) readback 3604 pending/0 complete, six further confirmed messages: NBA Goblin 1, NHL Goblin 2, NBA Standard 2, NHL Standard 1; four ordinary observations, zero failed/unconfirmed. This is 12 confirmed research messages across two executions, not a proof of 12 distinct candidates. #1321 merged 69e29c1c after four applicable hosted checks; one intentional skip; live cap run 50882483136 on post-cap main active. Dec21 11:45:53 PT actual 50883362932: ledger readback 549 pending, 0 complete/selected, dailyAdmitted12 dailyRemaining0; four ordinary observations only, no delivery failure/unconfirmed, 917 Goblin and 465 Standard full-context held. Cap correctly prevented new entries. Ordinary 50882483042 11:48 PT daily record tracks exact 7 Goblin and 5 Standard previously posted today, all not-started/pending, no decided outcomes yet.",
-      "next": "Keep immutable previously delivered research rows and daily cap, only independently verified exact context upgrades before cutoff. Verify automatic independent grading after actual finals and separate full-context/qualification evidence. No repeat or direct send."
+      "next": "Keep immutable previously delivered research rows and daily cap, only independently verified exact context upgrades before cutoff. Verify automatic independent grading after actual finals and separate full-context/qualification evidence. No repeat or direct send. Owner 12:xx PT requested direct Goblin access without Discord sign-in. Within already claimed ledger/test/report and workflow scope, add an immutable exact-current locator and read-only mode read-goblins; 35/35 local regression tests; production verification pending. No new Discord admissions, no stale fallback or raw rows."
     },
     {
       "task": "RP-CHALLENGER-V5-124 / NBA-FOUL-ARCHIVE-NUMERIC-MINUTES",

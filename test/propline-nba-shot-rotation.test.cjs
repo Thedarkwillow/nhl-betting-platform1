@@ -54,7 +54,7 @@ test("tracking shot-zone opponent adjustment is compared to the same neutral est
   return {eventId:"00226"+String(i+1).padStart(5,"0"),startAt:new Date(Date.UTC(2026,10,i%28+2,18)).toISOString(),home,away,officialDigest:"a".repeat(64),independentDigest:"b".repeat(64),coordinateFrame:F,starters:Object.fromEntries([home,away].map(t=>[t,rows.filter(r=>r.team===t).map(r=>r.playerId)])),rows};
  });
  const p={kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:at,readbackAt:at,sha256:"a".repeat(64),games};P.validate(p);
- const offer={sport:"NBA",period:"full_game",market:"points",team:"ORL",opponent:"WAS",playerId:"111",eventId:"22600999",startAt:"2026-12-21T03:00:00Z",line:15.5};
+ const offer={sport:"NBA",period:"full_game",market:"points",team:"ORL",opponent:"WAS",playerId:"111",eventId:"22600999",startAt:"2026-12-21T03:00:00Z",line:16.5};
  const x=P.prepareTracking([p],at)(offer);a.ok(x);a.equal(x.revision,"nba_tracking_zone_reconciled_shadow_v1");a.notDeepEqual(x.probability,x.neutralProbability);a.equal(x.approved,false);
  const {adjustment}=require("../scripts/v5-role-workload-pregame.cjs"),y=adjustment(.5,null,null,null,x);
  a.equal(y.status,"scored");a.notEqual(y.result,.5);a.equal(y.ingredients[0].kind,"nba_tracking_zone_defense_delta");

@@ -14,6 +14,7 @@ async function run(a,{clock=()=>Date.now()}={}){
   await collect("nflRole",()=>require("./collect-nfl-lineup-role-evidence.cjs").run(a,{clock:()=>new Date(clock()).toISOString()}));
   await collect("nflSnaps",()=>require("./collect-nfl-position-snaps.cjs").collect(a,{clock:()=>new Date(clock()).toISOString()}));
  }
+ if(eligible.some(e=>e.sport==="NBA"))await collect("nbaReconciledFouls",()=>require("./research-nba-reconciled-fouls.cjs").run(a,eligible,{clock:()=>new Date(clock()).toISOString(),protectedWindow}));
  await collect("propLine",()=>require("./collect-propline-lineups.cjs").collect(a,{clock:()=>new Date(clock()).toISOString()}));
  if(eligible.some(e=>e.sport==="NHL")){
   const PP=require("./collect-nhl-power-play-workload.cjs");let rp=null;

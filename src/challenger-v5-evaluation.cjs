@@ -91,7 +91,7 @@ function evaluateV5(grades,finals,{generatedAt,holdoutShare=0.4,nba=null,nfl=nul
  const report=set=>Object.fromEntries(Object.entries(MODELS).map(([n,k])=>[n,frozen.metrics(set.filter(r=>finite(r.c[k])).map(r=>({p:r.c[k],y:r.y})))]));
  const priced=both.filter(r=>finite(r.c[MODELS.underdog]));
  out.development={label:"development evidence (retrospective; not a test)",cut:devCut,fitCut,rows:{train:train.length,holdout:holdout.length,fit:fit.length,test:test.length,paired:both.length,abstained},
-  weights:{underdogImplied:wU,sportsbookConsensus:wS,injuryRedistribution:wI,opponentAbsence:wO,advancedContext:advancedWeights},advancedContext:advanced.report(test,MODELS.v4,advancedWeights),injuryLayers:{...injStats,statusMissRates:missRates,source:"official NBA injury report read before tip-off (timestamped); box scores only for earlier-game splits"},
+  weights:{underdogImplied:wU,sportsbookConsensus:wS,injuryRedistribution:wI,opponentAbsence:wO,advancedContext:advancedWeights},advancedContext:advanced.report(test,MODELS.v4,advancedWeights),correlationResearch:advanced.correlationReport(test,advancedIndex),injuryLayers:{...injStats,statusMissRates:missRates,source:"official NBA injury report read before tip-off (timestamped); box scores only for earlier-game splits"},
   models:report(both),v5VsV4:v2eval.pairedDiff(both,MODELS.v4,MODELS.v5),
   rowsWithInjuryLayer:(()=>{const x=both.filter(r=>finite(r.c[MODELS.injury]));return {rows:x.length,models:report(x),v5VsV4:v2eval.pairedDiff(x,MODELS.v4,MODELS.v5)};})(),
   rowsWithUnderdogPrice:{rows:priced.length,models:report(priced),v5VsV4:v2eval.pairedDiff(priced,MODELS.v4,MODELS.v5)},

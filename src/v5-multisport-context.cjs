@@ -2,7 +2,7 @@
 // V5-only contextual layers. No provider requests, no changes to frozen models.
 // Each estimate is a pregame candidate, never an approved probability.
 const opportunity=require("./v5-opportunity-research.cjs");
-const REV="v5_multisport_context_v2",dt=Date.parse,finite=Number.isFinite;
+const REV="v5_multisport_context_v3",dt=Date.parse,finite=Number.isFinite;
 const prob=x=>finite(x)&&x>=0&&x<=1,clamp=x=>Math.max(.01,Math.min(.99,x));
 const digest=x=>/^[a-f0-9]{64}$/.test(x??"");
 const scope=g=>JSON.stringify([g.sport,g.platform,g.tier,g.market]);
@@ -92,7 +92,10 @@ function paired(a,baseKey,predict){
  const games=new Map();
  for(const r of a){const p=r.c[baseKey],q=predict(r);if(!prob(q))continue;
   const b=loss(p,r.y),c=loss(q,r.y),id=String(r.g.eventId),ls=games.get(id)??[];ls.push({brier:c.brier-b.brier,logLoss:c.logLoss-b.logLoss});games.set(id,ls);}
- const groups=[...games.values()];return groups.length?{brierDelta:mean(groups.map(a=>mean(a.map(x=>x.brier)))),logLossDelta:mean(groups.map(a=>mean(a.map(x=>x.logLoss))))}:null;
+ const groups=[...games.values()];if(!groups.length)return null;
+ const deltas=k=>groups.map(a=>mean(a.map(x=>x[k]))),b=deltas("brier"),l=deltas("logLoss");
+ const ci=a=>{if(a.length<30)return null;const m=mean(a),se=Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1)/a.length);return [m-1.96*se,m+1.96*se];};
+ return {brierDelta:mean(b),logLossDelta:mean(l),gameClusters:groups.length,brierClusterCI95:ci(b),logLossClusterCI95:ci(l)};
 }
 function fit(rows,baseKey,testBefore){
  const by=new Map();
@@ -135,7 +138,7 @@ function apply(base,g,advanced,weights){
 function report(rows,baseKey,weights){
  const result={},sets=new Map();
  for(const r of rows){if(!prob(r.c?.[baseKey]))continue;const key=scope(r.g),x=result[key]??={rows:0,withInputs:0,changed:0,coverage:{},pairedFactors:{},profileRows:0,profileSummary:{}};x.rows++;
-  if(r.researchProfile){x.profileRows++;for(const k of ["rows","effectiveRows","standardDeviation","medianAbsoluteDeviation","observedPushRate","lineSensitivityHalfPoint"]){const v=r.researchProfile[k];if(finite(v)){const m=x.profileSummary[k]??={sum:0,rows:0};m.sum+=v;m.rows++;}}}
+  if(r.researchProfile){x.profileRows++;for(const k of ["rows","effectiveRows","standardDeviation","medianAbsoluteDeviation","observedPushRate","lineSensitivityHalfPoint","lineSensitivityLowerHalfPoint","lineSensitivityHigherHalfPoint","lineSensitivityLowerOnePoint","lineSensitivityHigherOnePoint","p10","p25","p75","p90"]){const v=r.researchProfile[k];if(finite(v)){const m=x.profileSummary[k]??={sum:0,rows:0};m.sum+=v;m.rows++;}}}
   const names=Object.keys(r.advanced??{});if(names.length)x.withInputs++;
   const group=sets.get(key)??sets.set(key,new Map()).get(key);
   for(const k of names){x.coverage[k]=(x.coverage[k]??0)+1;(group.get(k)??group.set(k,[]).get(k)).push(r);}
@@ -145,7 +148,9 @@ function report(rows,baseKey,weights){
  // Zero eligible rows are omitted, not fabricated or interpreted as improvement.
  for(const [key,group] of sets)for(const [name,rs] of group){
   const a=clean(rs,baseKey,Infinity),f=weights?.groups?.[key]?.factors?.[name],w=f?.status==="validated_development_weight"?f.w:0;
-  result[key].pairedFactors[name]={...counts(a),rawDifference:paired(a,baseKey,r=>r.advanced[name]),weightedDifference:paired(a,baseKey,r=>clamp((1-w)*r.c[baseKey]+w*r.advanced[name])),weight:w};
+  const ablation=w>0?a.map(r=>({...r,c:{...r.c,fullContext:apply(r.c[baseKey],r.g,r.advanced,weights)}})):[];
+  result[key].pairedFactors[name]={...counts(a),rawDifference:paired(a,baseKey,r=>r.advanced[name]),weightedDifference:paired(a,baseKey,r=>clamp((1-w)*r.c[baseKey]+w*r.advanced[name])),weight:w,
+   leaveOneOutDifference:paired(ablation,"fullContext",r=>apply(r.c[baseKey],r.g,Object.fromEntries(Object.entries(r.advanced).filter(([k])=>k!==name)),weights))};
  }
  for(const x of Object.values(result))for(const m of Object.values(x.profileSummary)){m.mean=m.sum/m.rows;delete m.sum;}
  return result;
@@ -164,5 +169,5 @@ function mergeReports(base,tierReport,at){
  }
  return {...weights,advancedContext:{...existing,groups}};
 }
-module.exports={REV,LIMITS,historyIndex,inputs,profile:opportunity.profile,fit,apply,report,fromShadow,mergeReports};
+module.exports={REV,LIMITS,historyIndex,inputs,profile:opportunity.profile,correlationReport:opportunity.correlationReport,fit,apply,report,fromShadow,mergeReports};
 

@@ -79,7 +79,7 @@ function evaluateTier(tier,grades,finals,{nba=null,nhl,nfl=null,nflPbp=null,std,
   const paired=test.filter(r=>finite(r.c[KEYS.v4]));
   for(const r of paired)r.c.v5Advanced=A.apply(r.c[KEYS.v4],r.g,r.advanced,aw);
   t.development.advancedWeights=aw;
-  t.development.advancedContext={testCut:next,rows:paired.length,v4:summary(paired,KEYS.v4),v5:summary(paired,"v5Advanced"),coverage:A.report(paired,KEYS.v4,aw),researchOnly:true};
+  t.development.advancedContext={testCut:next,rows:paired.length,v4:summary(paired,KEYS.v4),v5:summary(paired,"v5Advanced"),coverage:A.report(paired,KEYS.v4,aw),correlationResearch:A.correlationReport(paired,aix),researchOnly:true};
 
   for(const [name,k] of Object.entries(KEYS))t.development.models[name]=summary(dev,k);
   t.development.models.historicalFrequency=summary(dev,"historicalFrequency");t.development.models.v5=summary(dev,"fullContextV5");t.development.identicalRows=dev.length;

@@ -40,3 +40,47 @@ test("free source captures exact immutable digest once, not during protected win
  const packets=await R.load(archive,[{...g,sport:"NFL",asOf:day(21)}]);a.equal(packets.diagnostics.packets,1);
  a.deepEqual(packets.forOffer({...g,sport:"NFL",asOf:day(19)},[]),{});
 });
+test("short-rest candidate requires a completed team game before the actual offer cutoff, not an inferred absence",()=>{
+ const hist=rows("NBA","points","minutes","BOS","LAL"),offer={...g,asOf:day(19),startAt:day(19,13)};
+ const idx=A.historyIndex(hist),rs=O.prior(offer,idx);
+ a.ok(Number.isFinite(O.shortRest(offer,idx,rs)));
+ a.equal(O.shortRest({...offer,asOf:day(18,22)},idx,rs),null);
+ a.equal(O.shortRest({...offer,startAt:day(20,21)},idx,rs),null);
+ const profile=A.profile(offer,idx);a.ok(profile.p10<=profile.p25&&profile.p25<=profile.median&&profile.median<=profile.p75&&profile.p75<=profile.p90);
+ a.ok(profile.lineSensitivityLowerOnePoint>=profile.lineSensitivityLowerHalfPoint);
+ a.ok(profile.lineSensitivityHigherOnePoint>=profile.lineSensitivityHigherHalfPoint);
+});
+test("NFL actual EPA and goal-line presence are read only from explicit source columns",()=>{
+ const p=P.aggregate(Buffer.from([header+",epa",lines[1].replace(",10,2,1,0,",",3,2,1,0,")+",-0.42",lines[2]+",0.21",lines[3].replace(",15,2,1,0,",",2,2,1,0,")+",0.8"].join("\n")),finals,day(20));
+ const receiver=p.players.find(x=>x.playerId===id),passer=p.players.find(x=>x.playerId===qb),runner=p.players.find(x=>x.playerId===other);
+ a.equal(receiver.goalTargets,1);a.equal(receiver.targetLocationObserved,2);a.equal(passer.passEpaN,2);a.equal(passer.passEpa,-.21);
+ a.equal(runner.goalCarries,1);a.equal(runner.rushEpa,.8);
+ const old=P.aggregate(Buffer.from(lines.join("\n")),finals,day(20));
+ a.equal(old.players.find(x=>x.playerId===qb).passEpaN,0);
+});
+test("NFL share and EPA candidates require reconciled explicit denominators, prior receipt and complete observations",()=>{
+ const off=Array.from({length:10},(_,i)=>({eventId:"off"+i,startAt:day(i+1),team:"KC",opponent:"DEN",targets:30,carries:30,attempts:30,dropbacks:32,passEpa:-6,passEpaN:32,rushEpa:3,rushEpaN:30,scoreObserved:62,leadPass:10,leadRush:6,trailPass:6,trailRush:8,neutralPass:12,neutralRush:10,qbHits:4,targetTotalVerified:true}));
+ const def=off.map((x,i)=>({...x,eventId:"def"+i,team:"NYJ",opponent:"BUF",passEpa:12,rushEpa:10}));
+ const ps=off.map((x,i)=>({eventId:x.eventId,startAt:x.startAt,team:x.team,playerId:id,targets:i>=5?15:7,carries:i>=5?18:10,reconciled:{targets:true,carries:true},targetLocationObserved:i>=5?15:7,goalTargets:i>=5?3:1,carryLocationObserved:i>=5?18:10,goalCarries:i>=5?4:0}));
+ const packet={kind:P.KIND,source:P.SOURCE+"2026.csv.gz",season:2026,sourceDigest:"a".repeat(64),observedAt:day(17),readbackAt:day(18),teams:[...off,...def],players:ps};
+ const offer={...g,sport:"NFL",team:"KC",opponent:"BUF",playerId:id,market:"rushing_yards",line:34.5};
+ const rs=Array.from({length:12},(_,i)=>({value:30+i}));
+ const get=P.lookup([packet]),x=get(offer,rs);
+ a.ok(Number.isFinite(x.nflObservedCarryShare));a.ok(Number.isFinite(x.nflObservedOpponentRushEpa));a.ok(Number.isFinite(x.nflObservedNonNeutralPlayMix));
+ a.ok(Number.isFinite(get({...offer,market:"receiving_yards"},rs).nflObservedTargetShare));
+ a.ok(Number.isFinite(get({...offer,market:"rushing_touchdowns",line:.5},rs.map((_,i)=>({value:i%2}))).nflObservedGoalLineOpportunity));
+ const unverified=P.lookup([{...packet,teams:packet.teams.map(t=>({...t,targetTotalVerified:false,rushEpaN:0}))}]);
+ a.equal(unverified({...offer,market:"receiving_yards"},rs).nflObservedTargetShare,undefined);
+ a.equal(unverified(offer,rs).nflObservedOpponentRushEpa,undefined);
+ a.deepEqual(get({...offer,asOf:day(17)},rs),{});
+});
+test("same-game correlation uses exact prior paired outcomes, not fabricated independent multi-pick probabilities",()=>{
+ const one=rows("NBA","points","minutes","BOS","LAL"),two=one.map(r=>({...r,playerId:"q"}));
+ const aOffer={...g,line:12.5},bOffer={...g,playerId:"q",line:12.5};
+ const ix=A.historyIndex([...one,...two]);
+ const pair=O.pairDependence(aOffer,bOffer,ix);a.ok(pair.n>=12);a.ok(pair.joint[3]>pair.independent[3]);a.ok(Math.abs(pair.joint.reduce((s,x)=>s+x,0)-1)<1e-9);
+ a.equal(O.pairDependence(aOffer,{...bOffer,eventId:"different"},ix),null);
+ a.equal(O.pairDependence(aOffer,bOffer,A.historyIndex([...one,...two.map(r=>({...r,availableAt:day(21)}))])),null);
+ const report=O.correlationReport([{g:aOffer,y:1},{g:bOffer,y:1}],ix),summary=report.bySport[JSON.stringify(["NBA","PrizePicks","standard"])];
+ a.equal(summary.matched,1);a.ok(Number.isFinite(summary.jointBrier));a.equal(report.approved,false);
+});

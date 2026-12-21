@@ -56,5 +56,6 @@ test("V5 actual blend applies exact fitted layers and retains availability abste
  assert.equal(V5.combineV5(.5,c,{advancedContext:w},true),null);
  assert.equal(V5.combineV5(.5,{...c,offer:{...offer,tier:"goblin"}},{advancedContext:w},false),.5);
  const report=A.report(rows,"v4",w)[key(offer)];
- assert.equal(report.pairedFactors.last5.rows,720);assert.ok(report.pairedFactors.last5.rawDifference.brierDelta<0);
+ assert.equal(report.pairedFactors.last5.rows,720);assert.ok(report.pairedFactors.last5.rawDifference.brierDelta<0);assert.ok(report.pairedFactors.last5.leaveOneOutDifference.brierDelta>0);assert.equal(report.pairedFactors.last5.rawDifference.brierClusterCI95.length,2);
 });
+

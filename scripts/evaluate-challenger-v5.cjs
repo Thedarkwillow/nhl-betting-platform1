@@ -10,6 +10,13 @@ const {buildNbaContext}=require("../src/nba-context-v4.cjs");
 const {phaseTracker,memoizeMappedRows}=require("./evaluator-phase-diagnostics.cjs");
 const ESPN="morning/nba-espn-history-v1",dt=Date.parse;
 const revision=(root=path.join(__dirname,".."))=>require("node:crypto").createHash("sha256").update(Buffer.concat(V5_FILES.map(f=>fs.readFileSync(path.join(root,f))))).digest("hex").slice(0,16);
+// PBP archive date discovery uses only sport and parsed asOf. Keep
+// the complete grade rows for scoring, and do not change the shared reader.
+function distinctNflArchiveClocks(rows){
+ const clocks=new Map();
+ for(const r of rows)if(r.sport==="NFL"){const t=dt(r.asOf);if(Number.isFinite(t)&&!clocks.has(t))clocks.set(t,{sport:"NFL",asOf:r.asOf});}
+ return [...clocks.values()];
+}
 async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length)await fn(items[i++]);}));}
 const ALIAS={GS:"GSW",NY:"NYK",NO:"NOP",SA:"SAS",UTAH:"UTA",WSH:"WAS",PHO:"PHX",BRK:"BKN",NOR:"NOP"};
 const tcode=x=>ALIAS[String(x??"").toUpperCase()]??String(x??"").toUpperCase();
@@ -98,8 +105,9 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  done=phase("nba_pregame_availability");const {injuryFor,statusPairs,officialReports}=await nbaPregameAvailability(a,grades,finals);done({statusPairs:statusPairs.length,reports:officialReports.reportsFound});
  const reg=JSON.parse(fs.readFileSync(path.join(root,"config/challenger-v5-reserve.json"),"utf8"));
  done=phase("propline_context");const propLine=await require("./v5-propline-context.cjs").lookup(a,grades);
- done();done=phase("nfl_play_by_play");const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,grades);
- done();done=phase("nba_tracking");const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,grades,at);
+ done();done=phase("nfl_play_by_play");const pbpClocks=distinctNflArchiveClocks(grades);
+ const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,pbpClocks);
+ done({distinctOfferClocks:pbpClocks.length,targetDates:pbp.diagnostics.targetDates,packets:pbp.diagnostics.packets,unreadable:pbp.diagnostics.unreadable,bytes:pbp.diagnostics.bytes});done=phase("nba_tracking");const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,grades,at);
  done();done=phase("fit_and_evaluate");const out=evaluateV5(grades,finals,{propLineQuotes:propLine.forOffer,generatedAt:at,nba,nfl,nflPbp:pbp.forOffer,nbaTracking:nbaTracking.forOffer,quotes,decisions,injuryFor,statusPairs,reserve:{...reg,currentRevision:revision(root)}});
  out.challenger.revision=revision(root);out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,sportsbookDocs:sbDocs.length,pregameDecisions:hold.size,officialNbaReports:officialReports,propLineConsensus:propLine.diagnostics,nflPbp:pbp.diagnostics,nbaTracking:nbaTracking.diagnostics};
  validatePublic(out);done();return out;
@@ -110,5 +118,5 @@ if(require.main===module)(async()=>{
  const d=out.development;console.log(JSON.stringify({sources:out.sources,revision:out.challenger.revision,development:d&&{cut:d.cut,fitCut:d.fitCut,rows:d.rows,weights:d.weights,models:Object.fromEntries(Object.entries(d.models).map(([k,v])=>[k,v&&{n:v.n,brier:v.brier,logLoss:v.logLoss,hit:v.hitRate}])),v5VsV4:d.v5VsV4,injuryLayers:d.injuryLayers,underdog:d.rowsWithUnderdogPrice&&{rows:d.rowsWithUnderdogPrice.rows,v5VsV4:d.rowsWithUnderdogPrice.v5VsV4}}}));
 })().catch(e=>{const fr=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).filter(Boolean).slice(0,3).map(f=>f[1]+"/"+f[2]+":"+f[3]);
  console.error(JSON.stringify({status:"challenger_v5_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,at:fr}));process.exitCode=1;});
-module.exports={run,revision};
+module.exports={run,revision,distinctNflArchiveClocks};
 

@@ -131,3 +131,15 @@ test("Standard sport routes and results are isolated, verified, and preserve leg
  await assert.rejects(send([await make("NBA",10)],missing),/standard_routes_unverified/);
  assert.equal(posted.filter(c=>c===cfg.standardWatchlist).length,1);
 });
+
+test("PR-only workflow validation cannot join or displace the unchanged live delivery lock",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ for(const name of ["discord-bot-destinations","goblin-watchlist-record"]){
+  const wf=fs.readFileSync(path.join(__dirname,"..",".github","workflows",name+".yml"),"utf8");
+  const concurrency=wf.slice(wf.indexOf("concurrency:"),wf.indexOf("\njobs:"));
+  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && format('"+name+"-pr-{0}', github.event.pull_request.number) || '"+name+"' }}"));
+  assert.ok(concurrency.includes("cancel-in-progress: false"));
+  // Keep the original production job itself behind the main-only condition.
+  assert.ok(wf.includes("github.ref == 'refs/heads/main' &&"));
+ }
+});

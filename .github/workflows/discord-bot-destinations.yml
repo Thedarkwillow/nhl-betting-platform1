@@ -18,7 +18,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: discord-bot-destinations
+  # PR validation is read-only and must not occupy the live delivery queue.
+  group: ${{ github.event_name == 'pull_request' && format('discord-bot-destinations-pr-{0}', github.event.pull_request.number) || 'discord-bot-destinations' }}
   cancel-in-progress: false
 jobs:
   run:

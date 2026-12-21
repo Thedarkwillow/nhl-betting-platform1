@@ -16,7 +16,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: goblin-watchlist-record
+  # PR validation is read-only and must not occupy the live delivery queue.
+  group: ${{ github.event_name == 'pull_request' && format('goblin-watchlist-record-pr-{0}', github.event.pull_request.number) || 'goblin-watchlist-record' }}
   cancel-in-progress: false
 jobs:
   record:

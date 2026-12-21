@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-21T16:15:33Z",
+  "updatedAt": "2026-12-21T18:50:45Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -480,6 +480,23 @@
       "lastVerified": "Dec 21 07:53 PT backlog: 5408 overdue NFL, 5406 exact final key exists, 2 absent player in game final, 2062 future/recent separate. Qualification at 07:55 19689 recovered exact historical targets/33437 unresolved; 0 qualified. Current backlog classifier uses a Set and last event clock, not official grader conflict/validity/timing checks. 50792970227 intraday 23659 decided/1557 pending across 3 sports; not a current full backlog recovery. No open PR touches these four files; prior Claude Models scope preserved.",
       "next": "Use actual unchanged official grade() in read-only pending report on exact overdue candidates, counts by sport/market/platform/tier/date and terminal-ready versus held (conflicting/invalid/missing clock), preserve legacy counters and never write grades in this diagnostic. Test exact values, conflict, zero, void, future, clock, missing. Then design append-only recovery via approved existing grade path once actual reason known. No duplicate archive discovery, no extra provider use.",
       "dependsOn": "Standing owner transfer Dec21 06:23 PT supersedes prior Claude Models claim only for exact paths above. Checked coordination PR before scoped edits; no scripts/morning-paper-research.cjs edits while #1276/#1028/#579/#576 overlap unresolved. Recheck all lanes/PRs/main/jobs immediately before writes."
+    },
+    {
+      "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / INCOMPLETE-CONTEXT-RESEARCH",
+      "status": "active",
+      "owner": "chatgpt (standing owner authority Dec 21 06:23 PT; explicit incomplete-context authorization 09:27 PT)",
+      "paths": [
+        "src/incomplete-context-research.cjs",
+        "scripts/discord-bot-destinations.cjs",
+        "src/goblin-discord-routing.cjs",
+        "test/incomplete-context-research.test.cjs",
+        "test/discord-bot-destinations.test.cjs",
+        "docs/development-reports/2026-12-21-incomplete-context-research.md"
+      ],
+      "prs": [],
+      "dependsOn": "Existing free early-line manifest/immutable restricted model packets, existing confirmed per-sport routes and delivery ledger; #993 retired as stale/superseded, existing Infrastructure lane claim covered by express owner transfer. No other lane files modified.",
+      "lastVerified": "08:45 PT run 50849124557 withheld 761 Goblins and 377 Standards, no matched sportsbook or verified fit. Dec21 10:45 slot 50872716532 queued behind 50837673799, no extra dispatch. No overlap with other open PR paths after #993 retirement.",
+      "next": "Strict separately typed research-only pending ledger and delivery admission bound to exact verified current manifest/offer/side/tier/identity/clocks and missing factors, no adverse/unverified offers, no full-context/qualification bypass, 15-minute cutoff, preserve immutable record receipts and dedup. Test and verify real automatic readback and separately qualified delivery. Recheck claims/active runs/head before all changes."
     }
   ],
   "handoffs": [

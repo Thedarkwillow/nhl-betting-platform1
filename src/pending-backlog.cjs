@@ -35,4 +35,61 @@ function classify(pending,finals,now){
  }
  return out;
 }
-module.exports={classify};
+
+// Diagnostic only: use the actual immutable morning grader, without writing
+// or replacing any assessment, to distinguish exact-key presence from a
+// currently gradeable result. Narrow finals to the exact overdue keys before
+// grading; no new archive reads, provider calls or participation inference.
+function auditExactFinals(pending,finals,now){
+ const {grade,isSport}=require("./morning-paper-calibration.cjs");
+ const parse=x=>typeof x==="string"?dt(x):NaN,t=parse(now),key=v=>JSON.stringify([v.sport,v.market,v.eventId,v.playerId]);
+ if(!Number.isFinite(t))throw Error("invalid_pending_audit_clock");
+ const out={rule:"Read-only current official grader readiness, not a published settlement; exact keys, clocks and terminal conflicts checked.",rows:0,counts:{},bySport:{},byMarket:{},byPlatformTier:{},byStartDate:{}};
+ const add=(r,reason)=>{
+  out.rows++;out.counts[reason]=(out.counts[reason]??0)+1;
+  for(const [group,k] of [[out.bySport,r.sport],[out.byMarket,r.sport+"|"+r.market],[out.byPlatformTier,r.sport+"|"+r.platform+"|"+(r.tier??"standard")],[out.byStartDate,r.sport+"|"+(Number.isFinite(parse(r.startAt))?new Date(parse(r.startAt)).toISOString().slice(0,10):"invalid")]]){
+   const v=group[k]??={};v[reason]=(v[reason]??0)+1;
+  }
+ };
+ const candidates=[],wanted=new Set();
+ for(const r of pending){
+  const start=parse(r.startAt),asOf=parse(r.asOf);
+  if(!Number.isFinite(start)){add(r,"invalid_forecast_clock_or_line");continue;}
+  if(start>=t-6*3600000){add(r,"future_or_recent_event");continue;}
+  if(!isSport(r.sport,r.market)){add(r,"unsupported_market");continue;}
+  if(!NS[r.sport]?.test(String(r.eventId))||r.playerId===null||r.playerId===undefined||String(r.playerId)===""){add(r,"invalid_identity");continue;}
+  if(!Number.isFinite(asOf)||asOf>=start||!Number.isFinite(r.line)){add(r,"invalid_forecast_clock_or_line");continue;}
+  candidates.push(r);wanted.add(key(r));
+ }
+ const exact=new Map(),eligible=[];
+ for(const v of finals){
+  const k=key(v);if(!wanted.has(k)||v.officialFinal!==true||!(parse(v.availableAt)<=t))continue;
+  const x=exact.get(k)??{usable:0,signature:null,conflict:false,earliest:null};
+  if(v.disposition==="verified_void"||Number.isSafeInteger(v.value)){
+   // Identical to the official grade() fingerprint; duplicates with an
+   // earlier availability clock are evidence, not terminal conflicts.
+   const sig=JSON.stringify([v.value,v.disposition,v.startAt]);x.usable++;eligible.push(v);
+   if(x.signature!==null&&x.signature!==sig)x.conflict=true;
+   if(x.signature===null)x.signature=sig;
+   if(!x.earliest||parse(v.availableAt)<parse(x.earliest.availableAt))x.earliest=v;
+  }
+  exact.set(k,x);
+ }
+ const graded=grade({rows:candidates},eligible,now);
+ for(let i=0;i<candidates.length;i++){
+  const r=candidates[i],g=graded[i],x=exact.get(key(r));
+  let reason;
+  if(g.outcome==="higher"||g.outcome==="lower")reason="ready_decided";
+  else if(g.outcome==="tie")reason="ready_tie";
+  else if(g.outcome==="void")reason="ready_verified_void";
+  else if(!x)reason="missing_exact_official_final";
+  else if(!x.usable)reason="invalid_exact_final_value";
+  else if(x.conflict)reason="conflicting_exact_finals";
+  else if(parse(x.earliest.startAt)!==parse(r.startAt))reason="exact_start_clock_mismatch";
+  else if(!(parse(r.asOf)<parse(x.earliest.startAt)&&parse(x.earliest.startAt)<parse(x.earliest.availableAt)))reason="exact_final_timing_rule";
+  else reason="grader_pending_unclassified";
+  add(r,reason);
+ }
+ return out;
+}
+module.exports={classify,auditExactFinals};

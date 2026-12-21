@@ -1,4 +1,5 @@
 "use strict";
+const {offerSideEvidence,effectEvidence}=require("../src/v5-confidence-audit.cjs");
 // Immutable pregame predictions from every frozen challenger (V1-V4) and development V5 (= V4 blended with layers
 // whose weights were fitted on earlier slates; weight 0 keeps V5 equal to V4). V5's pregame inputs are archived too
 // for today's frozen offers whose games have not started. Runs after each protected capture window (07:45 and
@@ -188,15 +189,17 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
   if(Number.isFinite(q?.probabilityHigher))advanced.propLineConsensus=q.probabilityHigher;
   for(const name of Object.keys(advanced))v5.advancedCoverage[name]=(v5.advancedCoverage[name]??0)+1;
   const neutral=V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent},weights,abstain);
-  const contextual=V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent,offer:r.g,advanced},weights,abstain);
+  const context={injury:lay.injury,opponent:lay.opponent,offer:r.g,advanced};
+  const contextual=V5.combineV5(p4,context,weights,abstain);
+  const scoreWithout=effectEvidence(context,contextual,c=>V5.combineV5(p4,c,weights,abstain));
   if(Number.isFinite(contextual)&&Math.abs(contextual-neutral)>1e-9)v5.advancedChanged++;
-  r.v5={p:contextual,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,
+  r.v5={p:contextual,scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,
    teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,injury:lay.injury,opponent:lay.opponent};}
  v5.propLine=propLine.diagnostics;
  status.v5=v5.rows?"scored":"no_predictions";mark("v5");
  const completedAt=now();
  const out=rows.filter(r=>dt(r.g.startAt)>completedAt+15*60000).map(r=>{const p={};for(const [n,k] of Object.entries(X.KEYS))if(Number.isFinite(r.c[k]))p[n]=Math.round(r.c[k]*1e5)/1e5;if(Number.isFinite(r.v5?.p))p.v5=Math.round(r.v5.p*1e5)/1e5;
-  return {platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.g.offerId,asOf:r.g.asOf,startAt:r.g.startAt,line:r.g.line,frozenModel:Number.isFinite(r.c.champion)?Math.round(r.c.champion*1e5)/1e5:null,pHigher:p,...(r.g.secondarySource?{secondarySource:true,historicalHigher:Math.round(r.g.baseline.higher/(r.g.baseline.higher+r.g.baseline.lower)*1e5)/1e5}:{}),v5Inputs:r.v5?{...r.v5,p:undefined,injury:r.v5.injury==null?null:Math.round(r.v5.injury*1e5)/1e5,opponent:r.v5.opponent==null?null:Math.round(r.v5.opponent*1e5)/1e5}:null};})
+  return {platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.g.offerId,asOf:r.g.asOf,startAt:r.g.startAt,line:r.g.line,...offerSideEvidence(r.g),frozenModel:Number.isFinite(r.c.champion)?Math.round(r.c.champion*1e5)/1e5:null,pHigher:p,...(r.g.secondarySource?{secondarySource:true,historicalHigher:Math.round(r.g.baseline.higher/(r.g.baseline.higher+r.g.baseline.lower)*1e5)/1e5}:{}),v5Inputs:r.v5?{...r.v5,p:undefined,injury:r.v5.injury==null?null:Math.round(r.v5.injury*1e5)/1e5,opponent:r.v5.opponent==null?null:Math.round(r.v5.opponent*1e5)/1e5}:null};})
   .filter(x=>Object.keys(x.pHigher).length);
  const coverage=C.coverage(open,rows,X.KEYS,out);
  const doc=Buffer.from(JSON.stringify({kind:"restricted_challenger_pregame_v1",date,startedAt:at,completedAt:new Date(completedAt).toISOString(),revisions:REVISIONS,
@@ -211,3 +214,4 @@ async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b
 module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,workerJobStates,jobName,acceptWorkers,shardOf,shardRows,fallbackAllowed};
 if(require.main===module)run(archiveFrom(process.env)).then(o=>console.log(JSON.stringify(o))).catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"challenger_pregame_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});
+

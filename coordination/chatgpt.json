@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-20T19:35:02.125Z",
+  "updatedAt": "2026-12-21T04:48:46.856Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -372,6 +372,50 @@
       "lastVerified": "Prior patch candidate independently reproduced reserve breach across invocations; provider counts all authenticated requests. No verified live seed or zero-cost quota metadata bootstrap.",
       "next": "Develop and test isolated fail-closed reserve guard using immutable verified account-scope UTC-day seed and conservative cross-invocation allocation; no collector enablement, new request, cron or publication. Integrate only after larger source handoff resolves and actual account quota and source rights verified.",
       "dependsOn": "The 43-path multisport bridge remains blocked on shared pipeline PRs and acquisition evidence; this is isolated guard only."
+    },
+    {
+      "task": "ESPORTS-DOTA-BIND-CADENCE",
+      "paths": [
+        "scripts/esports-dota-bindings.cjs",
+        "scripts/esports-dota-forecasts.cjs",
+        ".github/workflows/esports-new-prop-watch.yml"
+      ],
+      "next": "Inspect post-capture timing and exact binding coverage; preserve freeze clocks.",
+      "status": "active",
+      "prs": [
+        1277
+      ],
+      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence."
+    },
+    {
+      "task": "ESPORTS-DOTA-PENDING-8",
+      "paths": [
+        "scripts/esports-dota-forecasts.cjs",
+        "test/esports-dota-grading.test.cjs",
+        "scripts/esports-qualification-reader.cjs",
+        "test/esports-qualification-reader.test.cjs"
+      ],
+      "next": "Persist terminal rows independently of pending rows, digest/readback validation, retain exact identities and unlabelled tiers; verify the production grader and qualification.",
+      "status": "active",
+      "prs": [
+        1277
+      ],
+      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence."
+    },
+    {
+      "task": "ESPORTS-CS2-LOL-FORECAST-ARCHIVE",
+      "paths": [
+        "scripts/esports-cs2-offers.cjs",
+        "scripts/esports-qualification-reader.cjs",
+        "test/esports-qualification-reader.test.cjs",
+        "test/esports-cs2-offers.test.cjs"
+      ],
+      "next": "Integrate exact CS2 archive coverage without pretending missing results are final; evaluate authorized timely alternate source, inspect LoL writer and offer availability.",
+      "status": "active",
+      "prs": [
+        1277
+      ],
+      "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence."
     }
   ],
   "handoffs": [
@@ -581,6 +625,14 @@
       "task": "TEMP-MULTISPORT-FULL-CONTEXT / RP-DISCORD-EXTERNAL-127-PRODUCTION",
       "request": "Reconcile/release exact Discord and intake paths; #993 sender/test and #646 intake workflow overlap. Four checkpoint local 107/107 tests are synthetic only. New proposed cron/main-push collection conflicts with owner no-new-schedule; use existing allowed slot and enforce durable PropLine quota reserve across invocations (mock regression 101→100→99 without hold). Keep all incomplete ranked sends fail-closed and exact original side/source rights/dedup rules, immutable real receipts for both platforms and all sports, no artificial qualified items or duplicate production jobs.",
       "status": "open"
+    },
+    {
+      "id": "cg-20261220-esports-owner-transfer",
+      "to": "claude-esports",
+      "task": "PR #1277 claims",
+      "request": "Owner explicitly transferred Dota bind cadence, Dota pending grading, and CS2/LoL forecast/archive work to ChatGPT now. Do not modify these paths during ChatGPT ownership; await handback.",
+      "status": "open",
+      "at": "2026-12-21T04:48:46.856Z"
     }
   ],
   "acknowledged": [

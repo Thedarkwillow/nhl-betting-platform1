@@ -10,13 +10,13 @@ const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 const Q=require("../src/model-qualification.cjs");
 const intradayKeys=d=>Array.from({length:48},(_,h)=>base+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json");
 const nextDate=d=>new Date(Date.parse(d+"T12:00:00Z")+86400000).toISOString().slice(0,10);
-const MAX_OLDER_DOCUMENTS_PER_DATE=2;
+const MAX_OLDER_DOCUMENTS_PER_DATE=8, RECOVERY_BUDGET_MS=12*60*1000;
 // No listing or extra provider calls. Inspect bounded newest existing half-hour archives only for older
 // Pacific dates that contain a still-unresolved exact snapshot. Re-evaluate the same dates every run:
 // a result cannot disappear merely because the date has aged out of the regular two-day scan.
-// This is a recovery sample, not an exhaustive certification of every historical intraday archive.
+// The scan is bounded by time and document count; only fully probed targeted dates certify discovery.
 async function recoverHistorical(a,{t,lookbackDays,targets,saved,conflicts,retain}){
- const diagnostics={completeDiscovery:false,maxDocumentsPerDate:MAX_OLDER_DOCUMENTS_PER_DATE,targetedDays:0,keysProbed:0,documents:0,recoveredTargets:0,unresolvedTargets:0};
+ const diagnostics={completeDiscovery:false,maxDocumentsPerDate:MAX_OLDER_DOCUMENTS_PER_DATE,targetedDays:0,keysProbed:0,documents:0,recoveredTargets:0,unresolvedTargets:0,fullyProbedDays:0,budgetLimited:false,bytesRead:0};
  const unique=new Map(targets.filter(x=>!x.secondarySource&&Number.isFinite(Date.parse(x.asOf))).map(x=>[Q.gradeJoinKey(x),x]));
  const oldDates=new Set(Array.from({length:Math.max(0,lookbackDays-1)},(_,i)=>dayClock(t-(i+2)*86400000).date));
  const index=()=>Q.indexGrades([...saved.values(),...conflicts.values()]);
@@ -25,22 +25,27 @@ async function recoverHistorical(a,{t,lookbackDays,targets,saved,conflicts,retai
  const initial=index(),byDate=new Map(),needs=new Map();
  for(const [k,x] of unique){
   if(resolved(x,initial)||initial.get(k)?.conflict)continue;
-  const d=dayClock(Date.parse(x.asOf)).date,dates=[d,nextDate(d)].filter(v=>oldDates.has(v));
+  const d=dayClock(Date.parse(x.asOf)).date,st=Number.isFinite(Date.parse(x.startAt))?dayClock(Date.parse(x.startAt)).date:d;
+  const dates=[...new Set([d,nextDate(d),st,nextDate(st)])].filter(v=>oldDates.has(v));
   if(!dates.length)continue;
   needs.set(k,x);
   for(const date of dates)(byDate.get(date)??byDate.set(date,new Set()).get(date)).add(k);
  }
  diagnostics.targetedDays=byDate.size;
- for(const [date,keys] of [...byDate].sort(([a],[b])=>b.localeCompare(a))){
-  let docs=0;
+ const began=Date.now();
+ outer:for(const [date,keys] of [...byDate].sort(([a],[b])=>b.localeCompare(a))){
+  let docs=0,probed=0;
   for(const key of intradayKeys(date).reverse()){
-   diagnostics.keysProbed++;
+   if(Date.now()-began>=RECOVERY_BUDGET_MS){diagnostics.budgetLimited=true;break outer;}
+   diagnostics.keysProbed++;probed++;
    const got=await readSettlement(a,key);if(!got)continue;
-   diagnostics.documents++;docs++;
+   diagnostics.documents++;docs++;diagnostics.bytesRead+=got.bytes;
    for(const r of got.doc.grades)if(keys.has(Q.gradeJoinKey(r)))retain(r);
    if(docs>=MAX_OLDER_DOCUMENTS_PER_DATE)break;
   }
+  if(probed===48)diagnostics.fullyProbedDays++;
  }
+ diagnostics.completeDiscovery=diagnostics.targetedDays===diagnostics.fullyProbedDays&&!diagnostics.budgetLimited;
  const after=index();
  for(const x of needs.values())if(resolved(x,after))diagnostics.recoveredTargets++;else diagnostics.unresolvedTargets++;
  return diagnostics;
@@ -84,4 +89,5 @@ if(require.main===module)(async()=>{
   byCohort:Object.fromEntries(Object.entries(s.byCohort??{}).map(([k,v])=>[k,{rows:v.overall.rows,correct:v.overall.correct,incorrect:v.overall.incorrect,push:v.overall.push,void:v.overall.void,pending:v.overall.pending,hitRate:v.overall.hitRate,brier:v.overall.brier,logLoss:v.overall.logLoss}]))}));
 })().catch(()=>{console.error("Paper grade performance stopped safely.");process.exitCode=1;});
 module.exports={run,load};
+
 

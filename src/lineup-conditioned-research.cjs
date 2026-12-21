@@ -1,7 +1,7 @@
 "use strict";
 // Separate, explicitly uncalibrated challenger. Never mutates incumbent scores.
 // Only archived final observations and exact pregame claims enter this model.
-const REV="lineup_conditioned_workload_research_v2", dt=Date.parse,H=3600000,D=24*H;
+const REV="lineup_conditioned_workload_research_v3", dt=Date.parse,H=3600000,D=24*H;
 const key=(...x)=>JSON.stringify(x),digest=x=>/^[a-f0-9]{64}$/.test(x??"");
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
 const validMass=p=>p&&["higher","lower","tie"].every(k=>Number.isFinite(p[k])&&p[k]>=0&&p[k]<=1)&&Math.abs(p.higher+p.lower+p.tie-1)<1e-8;
@@ -204,22 +204,57 @@ function snapPositionProjection(ix,o,own,c,tm,mode){
  if(o.sport!=="NFL")return null;
  const inputs=c.filter(x=>x.team===tm&&(mode==="out"?x.kind==="out":x.kind==="announced_starter")&&(mode!=="out"||x.playerId!==o.playerId));
  if(!inputs.length)return null;
- const refs=own.filter(r=>tm===team(o.sport,o.team)||r.opponent===tm),ids=[...new Set(inputs.map(x=>x.playerId))],ds=inputs.map(x=>x.digest);
+ const refs=own.filter(r=>tm===team(o.sport,o.team)||r.opponent===tm),ids=[...new Set(inputs.map(x=>x.playerId))];
  const amount=(r,id)=>ix.nflSnaps.get(key(r.eventId,tm,id));
  const thresholds=new Map();
+ // Observe the player's primary phase rather than count special-teams snaps
+ // as offensive/defensive opportunities. An ambiguous phase is unsupported.
  for(const id of ids){
-  const n=refs.map(r=>amount(r,id)?.snaps).filter(Number.isFinite).sort((a,b)=>a-b);
-  if(n.length<6)return null;
-  const top=n[Math.floor((n.length-1)*.8)];if(top<3)return null;
-  thresholds.set(id,{low:.35*top,high:.65*top});
+  const observed=refs.map(r=>amount(r,id)).filter(Boolean);
+  if(observed.length<6)continue;
+  const phases=["offense","defense","special"].map(k=>({k,total:observed.reduce((s,x)=>s+x[k],0)})).sort((a,b)=>b.total-a.total);
+  if(!(phases[0].total>phases[1].total))continue;
+  const phase=phases[0].k,n=observed.map(x=>x[phase]).sort((a,b)=>a-b),top=n[Math.floor((n.length-1)*.8)];
+  if(top<3)continue;
+  const positions=[...new Set(observed.map(x=>x.position))].sort();
+  thresholds.set(id,{low:.35*top,high:.65*top,phase,positions});
  }
- const low=[],high=[];
- for(const r of refs){
-  const values=ids.map(id=>amount(r,id));if(values.some(x=>!x))continue;
-  if(values.every((x,i)=>x.snaps<=thresholds.get(ids[i]).low)){low.push(r);ds.push(...values.map(x=>x.digest));}
-  else if(values.every((x,i)=>x.snaps>=thresholds.get(ids[i]).high)){high.push(r);ds.push(...values.map(x=>x.digest));}
+ const project=(members)=>{
+  if(!members.length||members.some(id=>!thresholds.has(id)))return null;
+  const low=[],high=[],ds=inputs.filter(x=>members.includes(x.playerId)).map(x=>x.digest);
+  for(const r of refs){
+   const values=members.map(id=>amount(r,id));if(values.some(x=>!x))continue;
+   const levels=values.map((x,i)=>x[thresholds.get(members[i]).phase]);
+   if(levels.every((x,i)=>x<=thresholds.get(members[i]).low)){low.push(r);ds.push(...values.map(x=>x.digest));}
+   else if(levels.every((x,i)=>x>=thresholds.get(members[i]).high)){high.push(r);ds.push(...values.map(x=>x.digest));}
+  }
+  return cohortProjection(own,mode==="out"?low:high,mode==="out"?high:low,"nfl_"+(mode==="out"?"reported_out_low_snap_analogue":"announced_role_high_snap_analogue"),ds,{positionGroups:[...new Set(inputs.filter(x=>members.includes(x.playerId)).map(x=>x.position??"unknown"))].sort(),joint:members.length>1,absenceCount:mode==="out"?members.length:0,historicalAbsenceVerified:false});
+ };
+ const joint=project(ids);if(joint)return {...joint,reportedPlayers:ids.length,supportedPlayers:ids.length,completeGroupCoverage:true};
+ // A full lineup rarely has a historical joint high/low contrast. Retain
+ // separately supported position/phase groups, without treating unsupported
+ // players as absent, averaging rather than adding correlated effects.
+ const groups=new Map();
+ for(const id of ids){
+  const t=thresholds.get(id);if(!t)continue;
+  const k=key(t.phase,t.positions),a=groups.get(k)??[];a.push(id);groups.set(k,a);
  }
- return cohortProjection(own,mode==="out"?low:high,mode==="out"?high:low,"nfl_"+(mode==="out"?"reported_out_low_snap_analogue":"announced_role_high_snap_analogue"),ds,{positionGroups:[...new Set(inputs.map(x=>x.position??"unknown"))].sort(),joint:ids.length>1,absenceCount:mode==="out"?ids.length:0,historicalAbsenceVerified:false});
+ const supported=[];
+ for(const [g,members] of groups){
+  const together=project(members);
+  if(together)supported.push({group:g,members,scenarios:[together]});
+  else{
+   const singles=members.flatMap(id=>{const p=project([id]);return p?[{id,p}]:[];});
+   if(singles.length)supported.push({group:g,members:singles.map(x=>x.id),scenarios:singles.map(x=>x.p)});
+  }
+ }
+ if(!supported.length)return null;
+ const scenarios=supported.flatMap(g=>g.scenarios),supportedPlayers=supported.reduce((n,g)=>n+g.members.length,0);
+ return {kind:"nfl_position_group_snap_analogue",mode,expected:mean(supported.map(g=>mean(g.scenarios.map(s=>s.expected)))),rateDelta:mean(supported.map(g=>mean(g.scenarios.map(s=>s.rateDelta)))),base:scenarios[0].base,
+  sourceDigests:[...new Set(scenarios.flatMap(s=>s.sourceDigests))].sort(),positionGroups:[...new Set(scenarios.flatMap(s=>s.positionGroups))].sort(),
+  matchedGames:Math.min(...scenarios.map(s=>s.matchedGames)),comparisonGames:Math.min(...scenarios.map(s=>s.comparisonGames)),
+  groupCount:supported.length,reportedPlayers:ids.length,supportedPlayers,completeGroupCoverage:supportedPlayers===ids.length,joint:false,historicalAbsenceVerified:false};
+
 }
 
 
@@ -229,12 +264,23 @@ function nbaUnitProjection(ix,o,own,c){
  if(o.sport!=="NBA")return null;
  const tm=o.team,chosen=c.filter(x=>x.team===tm&&x.kind==="nba_published_starter");
  if(chosen.length!==5||new Set(chosen.map(x=>x.playerId)).size!==5||chosen.some(x=>c.some(y=>y.team===tm&&y.playerId===x.playerId&&["out","doubtful","questionable","conflict"].includes(y.kind))))return null;
- const cur=chosen.map(x=>x.playerId).sort().join("|"),ownStarter=chosen.some(x=>x.playerId===o.playerId),same=[],other=[],ds=chosen.map(x=>x.digest);
+ const cur=chosen.map(x=>x.playerId).sort(),ownStarter=chosen.some(x=>x.playerId===o.playerId),same=[],other=[],ds=chosen.map(x=>x.digest),near=[],far=[],nearDs=[...ds];
+ // A rotation comparison must distinguish a confirmed nonstarter from a
+ // player merely omitted. Never infer the target is available from omission.
+ if(!ownStarter&&!c.some(x=>x.team===tm&&x.playerId===o.playerId&&x.kind==="nba_not_listed_starter"))return null;
  for(const r of own){
   const d=ix.nbaRoles.get(key(r.eventId,tm,r.startAt));if(!d||d.starterIds.includes(o.playerId)!==ownStarter)continue;
-  (d.starterIds.slice().sort().join("|")===cur?same:other).push(r);ds.push(d.digest);
+  const overlap=d.starterIds.filter(id=>cur.includes(id)).length;
+  (overlap===5?same:other).push(r);ds.push(d.digest);
+  // Match at least four of five current starters; compare at most two.
+  // Intermediate overlap is excluded rather than silently called different.
+  if(overlap>=4){near.push(r);nearDs.push(d.digest);}
+  else if(overlap<=2){far.push(r);nearDs.push(d.digest);}
  }
- return cohortProjection(own,same,other,"nba_published_five_joint_lineup_cohort",ds,{role:ownStarter?"starter":"nonstarter",positiveParticipationVerified:false});
+ const meta={role:ownStarter?"starter":"nonstarter",positiveParticipationVerified:false};
+ return cohortProjection(own,same,other,"nba_published_five_joint_lineup_cohort",ds,meta)??
+  cohortProjection(own,near,far,"nba_confirmed_rotation_overlap_cohort",nearDs,{...meta,minMatchingStarters:4,maxComparisonOverlap:2,exactStartingFiveRepeated:false});
+
 }
 
 function lineUnitProjection(ix,o,own,c){
@@ -327,3 +373,4 @@ function evaluate(ix,o,claims,at,{allowEarlierBaseline=false}={}){
   completeInjuryContextVerified:false,playerParticipationVerified:false,explicitPregameRosterClaim:c.some(x=>x.team===tm&&x.playerId===o.playerId&&x.kind==="available"&&x.positivePregameRosterVerified===true),expectedWorkload:mean([injury,qb,opp,positionRole,snapOwn,snapOpponent,snapRole,snapOpponentRole,goalieRole,lineUnitRole].filter(Boolean).map(x=>x.expected)),baselineWorkload:bw};
 }
 module.exports={REV,index,evaluate,currentClaims,presence,empirical};
+

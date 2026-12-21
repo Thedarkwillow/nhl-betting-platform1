@@ -95,3 +95,41 @@ test("new-clock rescore explicitly permits earlier archived baseline without cha
  const r=M.evaluate(ix,offer,[claim("a")],at,{allowEarlierBaseline:true});
  assert.equal(r.status,"scored");assert.equal(r.baselineAsOf,older);assert.equal(r.knownThrough,at);assert.deepEqual(offer.archivedContextShadow.probability,baseline);
 });
+
+
+test("NBA nearly matching confirmed rotation supports minutes without an exact five repeat",()=>{
+ const offer={...o("NBA","points"),line:15.5},rows=[],nbaHistoryRoles=[];
+ for(let i=0;i<18;i++){
+  const similar=i%2===0;
+  rows.push(observation("NBA","points","p",i,similar?24:7,similar?35:15));
+  nbaHistoryRoles.push({eventId:"e"+i,team:"AAA",startAt:clock(i),retainedAt:available(i),digest:h,starterIds:similar?["p","a","b","c","x"+i]:["p","y"+i,"z"+i,"u"+i,"v"+i]});
+ }
+ const claims=["p","a","b","c","d"].map(id=>({...claim(id,"nba_published_starter"),role:"starter"}));
+ const ix=M.index(rows,at,"NBA",{nbaHistoryRoles}),x=M.evaluate(ix,offer,claims,at);
+ assert.equal(x.lineUnitRole?.kind,"nba_confirmed_rotation_overlap_cohort");
+ assert.equal(x.lineUnitRole.matchedGames,9);assert.equal(x.lineUnitRole.comparisonGames,9);
+ assert.ok(x.lineUnitRole.expected>x.baselineWorkload);assert.equal(x.changed,true);
+ const incomplete=M.evaluate(ix,offer,claims.slice(0,4),at);
+ assert.equal(incomplete.lineUnitRole??null,null);
+});
+test("NFL independent position cohorts survive unsupported announced players without claiming complete coverage",()=>{
+ const offer={...o("NFL","rushing_yards"),playerId:"00-0000001",team:"BUF",opponent:"MIA",eventId:"2026_18_MIA_BUF",line:15.5};
+ const mate="00-0000002",unsupported="00-0000003",rows=[],games=[],rosters=[],snaps=[];
+ for(let i=0;i<16;i++){
+  const eventId="2026_"+String(i+1).padStart(2,"0")+"_MIA_BUF",low=i%2===0;
+  rows.push({...observation("NFL","rushing_yards",offer.playerId,i,low?25:7,low?20:6,"BUF","MIA",eventId),workload:{unit:"carries",value:low?20:6}});
+  games.push({gameId:eventId,week:i+1,home:"BUF",away:"MIA",startAt:clock(i),completedScoreObserved:true});
+  rosters.push({week:i+1,team:"BUF",gsisId:mate},{week:i+1,team:"BUF",gsisId:unsupported});
+  snaps.push([eventId,"BUF","MIA",mate,"G",low?5:55,0,5]);
+  if(i<2)snaps.push([eventId,"BUF","MIA",unsupported,"K",0,0,4]);
+ }
+ const nflDocs=[{digest:h,doc:{season:2026,observedAt:"2026-12-20T12:00:00Z",games,rosters,playerRows:[]}}];
+ const nflSnapPacket={kind:"restricted_nfl_position_snap_evidence_v1",observedAt:"2026-12-20T12:00:00Z",readbackAt:"2026-12-20T13:00:00Z",packetDigest:h,rows:snaps};
+ const claims=[{...claim(mate,"out","BUF"),eventId:offer.eventId,position:"G"},{...claim(unsupported,"out","BUF"),eventId:offer.eventId,position:"K"}];
+ const x=M.evaluate(M.index(rows,at,"NFL",{nflDocs,nflSnapPacket}),offer,claims,at);
+ assert.equal(x.status,"scored");assert.equal(x.changed,true);
+ assert.equal(x.snapOwn.kind,"nfl_position_group_snap_analogue");
+ assert.equal(x.snapOwn.supportedPlayers,1);assert.equal(x.snapOwn.reportedPlayers,2);
+ assert.equal(x.snapOwn.completeGroupCoverage,false);assert.equal(x.snapOwn.historicalAbsenceVerified,false);
+ assert.equal(x.completeInjuryContextVerified,false);
+});

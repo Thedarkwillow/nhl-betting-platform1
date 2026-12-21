@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-21T18:50:45Z",
+  "updatedAt": "2026-12-21T19:03:59Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -491,12 +491,15 @@
         "src/goblin-discord-routing.cjs",
         "test/incomplete-context-research.test.cjs",
         "test/discord-bot-destinations.test.cjs",
-        "docs/development-reports/2026-12-21-incomplete-context-research.md"
+        "docs/development-reports/2026-12-21-incomplete-context-research.md",
+        "scripts/goblin-watchlist-record.cjs"
       ],
-      "prs": [],
-      "dependsOn": "Existing free early-line manifest/immutable restricted model packets, existing confirmed per-sport routes and delivery ledger; #993 retired as stale/superseded, existing Infrastructure lane claim covered by express owner transfer. No other lane files modified.",
-      "lastVerified": "08:45 PT run 50849124557 withheld 761 Goblins and 377 Standards, no matched sportsbook or verified fit. Dec21 10:45 slot 50872716532 queued behind 50837673799, no extra dispatch. No overlap with other open PR paths after #993 retirement.",
-      "next": "Strict separately typed research-only pending ledger and delivery admission bound to exact verified current manifest/offer/side/tier/identity/clocks and missing factors, no adverse/unverified offers, no full-context/qualification bypass, 15-minute cutoff, preserve immutable record receipts and dedup. Test and verify real automatic readback and separately qualified delivery. Recheck claims/active runs/head before all changes."
+      "prs": [
+        1318
+      ],
+      "dependsOn": "Existing free early-line manifest/immutable restricted model packets, existing confirmed per-sport routes and delivery ledger; #993 retired as stale/superseded, existing Infrastructure lane claim covered by express owner transfer. No other lane files modified. Existing own TEMP-WATCHLIST-RECORDS claim covers record reader exact identity and result label. Preserve legacy record IDs and original immutable posts.",
+      "lastVerified": "Claim #1318 merged 212e3a39; 68 local targeted tests passed on actual sender, new isolated admission, sport routing and rolling record code (mocked source/Discord/archive). No actual new receipt or qualified selection verified. #993 closed superseded.",
+      "next": "Branch chatgpt/2026-12-21-incomplete-context-research: await exact hosted checks; verify ordinary postmerge fresh packet, counts-only ledger readback, route-specific Discord response+receipt and exact initial/revised results, no new jobs or pulls. Missing full context/fit remains held for qualified delivery."
     }
   ],
   "handoffs": [

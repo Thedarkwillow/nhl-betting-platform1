@@ -17,7 +17,9 @@ const dt=Date.parse,hash=x=>createHash("sha256").update(x).digest("hex");
 const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
 const pacificHour=t=>Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hourCycle:"h23"}).format(new Date(t)));
 const key=x=>JSON.stringify(x);
-const pickKey=m=>key([m.sport,m.offerId,m.line,m.side]);
+const candidateId=m=>typeof m.candidateId==="string"&&/^[a-f0-9]{64}$/.test(m.candidateId)&&(m.researchContext==="incomplete"||m.researchContext==="complete");
+const pickKey=m=>candidateId(m)?key(["exact_context_v1",m.candidateId]):key([m.sport,m.offerId,m.line,m.side]);
+const identityKey=m=>candidateId(m)?pickKey(m):m.offerId;
 const validDay=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d);
 
 // Append-only manifest of posted picks: one immutable object per delivery run, numbered 0, 1, 2...
@@ -27,6 +29,9 @@ async function recordPosts(a,date,members,at){
  for(let n=0;n<1000;n++){
   const k=PREFIX+date+"/"+n+".json";
   if(await a.putIfAbsent(k,bytes)){const got=await a.read(k);if(!Buffer.isBuffer(got)||!bytes.equals(got))throw Error("watchlist_manifest_readback_failed");return n;}
+  // Exact repeat of a recovered incomplete-context message must retain its
+  // original manifest rather than append the same actual post twice.
+  if(members.every(m=>m.researchContext==="incomplete"&&candidateId(m))){const got=await a.read(k);if(Buffer.isBuffer(got)&&bytes.equals(got))return n;}
  }
  throw Error("watchlist_manifest_full");
 }
@@ -55,7 +60,7 @@ function gradePicks(picks,identities,finals,now){
   if(!by.has(k))by.set(k,v);else if(u&&(u.value!==v.value||dt(u.startAt)!==dt(v.startAt)))by.set(k,null);
  }
  return picks.map(p=>{
-  const id=identities.get(p.offerId);
+  const id=identities.get(identityKey(p));
   const notStarted=!(dt(p.gameStartAt)<=now);
   if(!id||dt(id.startAt)!==dt(p.gameStartAt))return {...p,outcome:"pending",reason:"identity_unresolved",pendingKind:"grading_error"};
   const f=by.get(key([p.sport,p.market,String(id.playerId),String(id.eventId)]));
@@ -86,12 +91,15 @@ function recordItems(date,graded,tier="goblin",{mode="final",fresh=null,revised=
  const rate=(h,m)=>h+m?(100*h/(h+m)).toFixed(1)+"%":"n/a";
  const sports=[...new Set(graded.map(g=>g.sport))].sort().map(s=>{const x=graded.filter(g=>g.sport===s),h=x.filter(g=>g.outcome==="hit").length,m=x.filter(g=>g.outcome==="miss").length;return s+" "+h+"/"+(h+m)+" ("+rate(h,m)+")";});
  const games=new Map();for(const g of graded){const k=key([g.sport,g.gameStartAt,[g.team,g.opponent].sort()]);if(!games.has(k))games.set(k,[]);games.get(k).push(g);}
- const tops=[...games.values()].map(x=>[...x].sort((a,b)=>(b.score??0)-(a.score??0))[0]),th=tops.filter(g=>g.outcome==="hit").length,tm=tops.filter(g=>g.outcome==="miss").length;
+ const topLine=(x,label)=>{const buckets=new Map();for(const g of x){const k=key([g.sport,g.gameStartAt,[g.team,g.opponent].sort()]),v=buckets.get(k)??[];v.push(g);buckets.set(k,v);}
+  const tops=[...buckets.values()].map(v=>v.sort((a,b)=>(b.score??0)-(a.score??0))[0]),h=tops.filter(g=>g.outcome==="hit").length,m=tops.filter(g=>g.outcome==="miss").length;return label+h+"/"+(h+m)+" ("+rate(h,m)+")";};
+ const incomplete=graded.filter(g=>g.researchContext==="incomplete"),other=graded.filter(g=>g.researchContext!=="incomplete");
+ const contexts=incomplete.length?["Incomplete-context research: "+incomplete.length+" posted · "+incomplete.filter(g=>g.outcome==="hit").length+" hits · "+incomplete.filter(g=>g.outcome==="miss").length+" misses · "+incomplete.filter(g=>g.outcome==="push").length+" pushes · "+incomplete.filter(g=>g.outcome==="pending").length+" pending",topLine(incomplete,"Incomplete-context top per game: "),...(other.length?[topLine(other,"Other research top per game: ")]:[])].join("\n"):topLine(graded,"Top-ranked pick per game: ");
  const pretty=new Intl.DateTimeFormat("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric"}).format(new Date(date+"T12:00:00Z"));
  const summary="📊 **"+TIER+" Watchlist record — "+pretty+"** · research only\n"+
   "Posted picks: "+graded.length+" · ✅ "+hits+" hits · ❌ "+misses+" misses · ➖ "+pushes+" pushes"+(pending?" · ⏳ "+pending+" pending":"")+"\n"+
   "Hit rate (pushes excluded): "+rate(hits,misses)+"\n"+sports.join(" · ")+"\n"+
-  "Top-ranked pick per game: "+th+"/"+(th+tm)+" ("+rate(th,tm)+")\n"+
+  contexts+"\n"+
   "Graded from official finals, not platform settlement. Research scores are uncalibrated; past results are not probabilities.";
  const pend=pendingLine(graded);
  const head=mode==="final"?summary.replace("record — "+pretty+"**","final record — "+pretty+"**"):
@@ -103,7 +111,7 @@ function recordItems(date,graded,tier="goblin",{mode="final",fresh=null,revised=
  for(const x of [...games.values()].sort((a,b)=>dt(a[0].gameStartAt)-dt(b[0].gameStartAt)||a[0].sport.localeCompare(b[0].sport))){
   if(mode!=="final"&&!x.some(g=>fresh.includes(g)))continue;
   lines.push("**"+x[0].sport+" · "+[x[0].team,x[0].opponent].sort().join(" vs ")+"**");
-  for(const g of [...x].sort((a,b)=>(b.score??0)-(a.score??0)).filter(g=>mode==="final"||fresh.includes(g)))lines.push(icon[g.outcome]+" "+label(g.player)+" "+g.side+" "+g.line+" "+label(g.market)+(Number.isFinite(g.actual)?" — "+g.actual:""));
+  for(const g of [...x].sort((a,b)=>(b.score??0)-(a.score??0)).filter(g=>mode==="final"||fresh.includes(g)))lines.push(icon[g.outcome]+" "+label(g.player)+" "+g.side+" "+g.line+" "+label(g.market)+(g.researchContext==="incomplete"?" [incomplete context]":"")+(Number.isFinite(g.actual)?" — "+g.actual:""));
  }
  const chunks=[];let cur="";
  for(const l of lines){if(cur&&(cur+"\n"+l).length>1800){chunks.push(cur);cur="";}cur=cur?cur+"\n"+l:l;}
@@ -186,7 +194,15 @@ async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOff
    await require("./fresh-watchlist-board.cjs").findArchived(a,p,now);
   if(!x)continue;
   const ctx=await asOfIdentity(a,p.observedAt);
-  for(const m of exactOffers(convert(p.sport,x.d.rows,p.observedAt,{allTiers:true}),p.sport,ctx.events,p.observedAt,"PrizePicks"))out.set(m.offerId,{playerId:m.playerId,eventId:m.eventId,startAt:m.startAt});
+  const matched=exactOffers(convert(p.sport,x.d.rows,p.observedAt,{allTiers:true}),p.sport,ctx.events,p.observedAt,"PrizePicks");
+  for(const m of matched)out.set(m.offerId,{playerId:m.playerId,eventId:m.eventId,startAt:m.startAt});
+  // New context-research posts retain exact immutable source identity. Do not
+  // let a later reused offer ID substitute a different grade identity.
+  const by=new Map();for(const m of matched)by.set(m.offerId,by.has(m.offerId)?null:m);
+  for(const q of picks.filter(q=>candidateId(q)&&q.sport===p.sport&&q.sourceDigest===p.sourceDigest&&q.observedAt===p.observedAt)){
+   const m=by.get(q.offerId);if(!m||m.playerId!==q.playerId||m.eventId!==q.eventId||m.providerPlayerId!==q.providerPlayerId||m.providerEventId!==q.providerEventId||m.market!==q.market||m.line!==q.line||dt(m.startAt)!==dt(q.gameStartAt)||m.period!=="full_game"||!m.sides?.includes(q.side)||(m.sideTiers?.[q.side]??m.tier)!==(q.tier??"goblin"))continue;
+   out.set(identityKey(q),{playerId:m.playerId,eventId:m.eventId,startAt:m.startAt});
+  }
  }
  return out;
 }

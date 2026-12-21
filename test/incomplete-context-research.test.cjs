@@ -1,0 +1,132 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const I=require("../src/incomplete-context-research.cjs"),F=require("../src/discord-full-context-gate.cjs"),routes=require("../src/goblin-discord-routing.cjs");
+const {fixture}=require("./helpers/discord-full-context-fixture.cjs");
+const D="a".repeat(64),P="b".repeat(64),M="c".repeat(64);
+const at="2026-12-21T19:00:00.000Z",now=Date.parse(at)+60000,start="2026-12-21T22:00:00.000Z",source="partner-api.prizepicks.com";
+const setup=(sport="NBA",tier="standard",side="Higher")=>{
+ const q=fixture(sport,tier,side,{at,start,offerId:"native",playerId:"official-player",eventId:"official-game"});
+ Object.assign(q,{platform:"PrizePicks",providerPlayerId:"native-player",providerEventId:"native-game",period:"full_game",researchAsOf:at,model:"archived-tier-threshold-distribution-v1",modelCalibrated:false,sides:[side]});
+ const c=q.archivedContextShadow;Object.assign(c,{approved:false,availability:{status:"unknown",positiveParticipationVerified:false}});
+ q.fullContextSportsbook.fit=null;
+ const o={offerId:q.offerId,providerPlayerId:q.providerPlayerId,providerEventId:q.providerEventId,period:"full_game",market:q.market,line:q.line,tier:tier==="goblin"&&side==="Lower"?"demon":tier,sides:[side],identity:{player:"Verified Player",team:q.team,opponent:q.opponent,startAt:start}};
+ if(o.tier==="demon")Object.assign(o,{sides:["Higher","Lower"],sideTiers:{Higher:"demon",Lower:"goblin"}});
+ const r={platform:"PrizePicks",source,sport,tier,side,market:q.market,line:q.line,player:o.identity.player,team:q.team,opponent:q.opponent,gameStartAt:start,observedAt:at,sourceDigest:D,model:q.model,calibrated:false,researchOnly:true,notRecommendation:true,contextResearch:{score:c.probability[side.toLowerCase()],status:"paper_challenger",availability:"unknown"}};
+ const snap={platform:"PrizePicks",sport,source,status:"evaluated",sourceDigest:D,observedAt:at,packetDigest:P,identityDiagnostics:{localStatus:"verified",archiveStatus:"verified"}};
+ const input={platform:"PrizePicks",sport,lane:"early_line_watchlist",d:{source,rows:[o]},r:{sha256:D,observedAt:at,readbackAt:at}};
+ const fresh={status:"fresh_evaluated",manifestDigest:M,inputs:[input],report:{kind:"public_multisport_board_model_research_v1",generatedAt:at,ownerApprovedDerivedPartnerPublication:true,researchOnly:true,modelApproved:false,calibrated:false,rawRowsPublished:0,rows:[r],results:[snap]}};
+ const key=JSON.stringify([o.offerId,tier,side,r.market,r.line,Date.parse(start)]);
+ const proofs=new Map([["PrizePicks|"+sport,{sourceDigest:D,observedAt:at,packetDigest:P,rows:new Map([[key,q]])}]]);
+ return {q,r,o,fresh,proofs,key,input};
+};
+const convert=(s,rows)=>rows,collect=(z,t=now)=>I.collect(z.fresh,z.proofs,t,convert);
+function archive(){const m=new Map();return {m,putIfAbsent:async(k,v)=>{if(m.has(k))return false;m.set(k,v);return true},read:async k=>m.get(k)??null};}
+const options=z=>({clock:()=>now,protectedWindow:()=>false,load:async()=>({status:"manifest_verified",manifestDigest:M,inputs:z.fresh.inputs})});
+for(const sport of ["NBA","NHL","NFL"])for(const tier of ["goblin","standard"])test("strict pending "+sport+" "+tier,()=>{
+ const z=setup(sport,tier);const {rows}=collect(z);assert.equal(rows.length,1);assert.equal(rows[0].status,"pending");assert.ok(rows[0].missing.includes("sportsbook_consensus"));assert.ok(rows[0].missing.includes("positive_participation"));assert.equal(rows[0].participation,"unconfirmed");
+});
+test("native lower Goblin requires explicit opposite-tier mapping",()=>{
+ let z=setup("NHL","goblin","Lower");assert.equal(collect(z).rows.length,1);
+ delete z.o.sideTiers;assert.equal(collect(z).rows.length,0);
+});
+for(const [name,mutate] of [
+ ["rights",z=>z.fresh.report.ownerApprovedDerivedPartnerPublication=false],
+ ["wrong lane",z=>z.input.lane="scheduled"],
+ ["bad packet digest",z=>z.proofs.get("PrizePicks|NBA").packetDigest="bad"],
+ ["bad source identity",z=>z.q.providerEventId="other"],
+ ["ambiguous original",z=>z.input.d.rows.push({...z.o})],
+ ["wrong threshold scope",z=>z.q.period="first_half"],
+ ["wrong source team",z=>z.o.identity.team="ZZZ"],
+ ["late readback",z=>z.input.r.readbackAt=start],
+ ["score tampering",z=>z.r.contextResearch.score=0.999],
+ ["bad historical digest",z=>z.q.archivedContextShadow.history.historyDigest="bad"],
+ ["out",z=>z.q.archivedContextShadow.availability.status="out"],
+ ["doubtful",z=>z.q.archivedContextShadow.availability.status="doubtful"],
+ ["questionable",z=>z.q.archivedContextShadow.availability.status="questionable"],
+ ["lineup conflict/withheld",z=>z.q.lineupConditionedShadow.status="withheld_player_availability"],
+ ["Demon",z=>{z.r.tier="demon";z.o.tier="demon";z.q.tier="demon"}],
+])test("hard hold "+name,()=>{const z=setup();mutate(z);assert.equal(collect(z).rows.length,0);});
+test("exact strict 15 minute gate and board expiry",()=>{
+ const z=setup();assert.equal(collect(z,Date.parse(at)+30*60000).rows.length,0);
+ const cut=setup();const s=new Date(now+15*60000).toISOString();cut.r.gameStartAt=cut.o.identity.startAt=cut.q.startAt=s;const p=cut.proofs.get("PrizePicks|NBA");p.rows=new Map([[JSON.stringify([cut.o.offerId,cut.r.tier,cut.r.side,cut.r.market,cut.r.line,Date.parse(s)]),cut.q]]);assert.equal(collect(cut).rows.length,0);
+});
+test("immutable pending ledger, attestation, routes, duplicate suppression, protected recheck",async()=>{
+ const z=setup("NHL","goblin"),a=archive(),b=I.boundary(),ops=options(z);
+ const out=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);assert.equal(out.stats.status,"pending_context_ledger_readback_verified");assert.equal(a.m.size,1);assert.equal(out.items.length,1);
+ const it=out.items[0];assert.equal(it.deliveryType,"incompleteContextResearch");assert.ok(it.content.includes(I.LABEL));assert.ok(it.content.includes("Participation: unconfirmed"));assert.ok(!it.content.includes("%"));
+ assert.equal(await b.allowed(a,it,now,ops),true);assert.equal(await b.allowed(a,{...it,content:"altered"},now,ops),false);
+ assert.equal(await b.allowed(a,{...it,dest:"recommendations"},now,ops),false);
+ assert.equal(F.deliveryBoundary().allowed(it,now),false);
+ assert.equal(await b.allowed(a,it,now,{...ops,protectedWindow:()=>true}),false);
+ assert.equal(await b.allowed(a,it,it.expiresAt,ops),false);
+ assert.equal(await b.allowed(a,it,now,{...ops,load:async()=>({status:"manifest_verified",manifestDigest:"d".repeat(64),inputs:z.fresh.inputs})}),false);
+ assert.equal(routes.selectRoute(it,{status:"legacy"}).status,"blocked");
+ assert.equal(routes.selectRoute(it,{status:"verified",routes:{NHL:"channel"}}).key,"NHL");
+ assert.equal(routes.selectRoute(it,{status:"verified",routes:{NHL:"channel"}},"standard").status,"unrelated");
+ assert.equal((await b.prepare(a,z.fresh,z.proofs,now,convert,it.members,ops)).items.length,0);assert.equal(a.m.size,1);
+ assert.equal((await b.prepare(a,z.fresh,z.proofs,now,convert,[],{...ops,protectedWindow:()=>true})).items.length,0);
+});
+test("changed evidence revisions and complete status never enter incomplete route",async()=>{
+ const z=setup(),a=archive(),b=I.boundary(),ops=options(z),first=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);
+ // Independently verified availability arrives, but the fit remains missing.
+ z.q.archivedContextShadow.availability={status:"available",positiveParticipationVerified:true,reportedAt:at,digest:D};
+ z.q.lineupConditionedShadow.playerParticipationVerified=true;
+ const second=await b.prepare(a,z.fresh,z.proofs,now,convert,first.items[0].members,ops);
+ assert.equal(second.items.length,1);assert.notEqual(second.items[0].id,first.items[0].id);assert.equal(second.items[0].members[0].candidateId,first.items[0].members[0].candidateId);
+ z.q.fullContextSportsbook=fixture("NBA","standard","Higher",{at,start,offerId:"native",playerId:"official-player",eventId:"official-game"}).fullContextSportsbook;
+ const third=collect(z);assert.equal(third.rows[0]?.status,"complete");assert.equal(I.select(third.rows,[]).length,0);
+});
+test("ledger readback failure exposes no admitted item",async()=>{
+ const z=setup(),a=archive(),b=I.boundary();a.read=async()=>Buffer.from("corrupted");
+ await assert.rejects(b.prepare(a,z.fresh,z.proofs,now,convert,[],options(z)),/readback/);
+});
+
+test("exact incomplete sender routes and receipts, never a qualified or legacy route",async()=>{
+ const D=require("../scripts/discord-bot-destinations.cjs"),B=require("../scripts/fresh-watchlist-board.cjs"),C=require("../src/partner-prizepicks-board.cjs").COLUMNS;
+ const L=require("../src/early-line-ledger.cjs"),crypto=require("node:crypto"),z=setup("NHL","goblin"),a=archive();
+ const native={projectionId:z.o.offerId,providerPlayerId:z.o.providerPlayerId,providerGameId:z.o.providerEventId,player:z.o.identity.player,team:z.o.identity.team,opponent:z.o.identity.opponent,market:z.o.market,line:z.o.line,tier:z.o.tier,offeredWagerTypes:"over",eventStartsAt:start,lineUpdatedAt:at,status:"pre_game",inGame:false,isLive:false,combo:false,period:"full_game"};
+ const observation={...L.fromPartnerTuple("NHL",C.map(k=>native[k]??null),C,at),observedAt:at};
+ await B.capture(a,{startedAt:at,observations:[observation],scopes:[{scope:"PrizePicks|NHL",status:"ok",at,sourceRows:1,pregame:1}],now:()=>now});
+ const actual=await B.load(a,new Date(now).toISOString()),x=actual.inputs[0];
+ z.fresh.inputs=actual.inputs;z.fresh.report.generatedAt=new Date(now).toISOString();z.fresh.manifestDigest=actual.manifestDigest;z.r.sourceDigest=x.r.sha256;z.fresh.report.results[0].sourceDigest=x.r.sha256;
+ const packet={kind:"restricted_multisport_board_model_v1",platform:"PrizePicks",sport:"NHL",sourceDigest:x.r.sha256,observedAt:at,evaluatedAt:at,retrospectiveOnly:true,prospectiveFreeze:false,calibrated:false,rows:[z.q]};
+ const bytes=Buffer.from(JSON.stringify(packet)+"\n"),packetDigest=crypto.createHash("sha256").update(bytes).digest("hex");
+ z.fresh.report.results[0].packetDigest=packetDigest;
+ a.m.set("morning/multisport-board-model-v1/2026-12-21/PrizePicks/NHL/"+packetDigest+".json",bytes);
+ const guild="111111111111111111",botId="211111111111111111",watch="311111111111111111",sportRoutes={NBA:"411111111111111111",NHL:"411111111111111112",NFL:"411111111111111113",results:"411111111111111114"};
+ const env={ELITE_STRIKERS_DISCORD_ROUTES:JSON.stringify({guildId:guild,ownerConfirmed:true,channels:{"new-props":"511111111111111111","line-changes":"511111111111111112",recommendations:"511111111111111113"}}),
+  PROJECT_DISCORD_GUILD_ID:"611111111111111111",DISCORD_BOT_TOKEN:"fixture",ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID:watch,ELITE_STRIKERS_GOBLIN_ROUTES:JSON.stringify(sportRoutes)};
+ const cfg=D.config(env);let posts=0,recorded=[];
+ const client=async(url,o)=>{if(url.endsWith("/users/@me"))return {status:200,json:async()=>({bot:true,id:botId})};const channel=url.split("/channels/")[1].split("/")[0];
+  if(o.method==="GET")return {status:200,json:async()=>({id:channel,guild_id:guild,type:0})};
+  posts++;assert.equal(channel,sportRoutes.NHL);return {status:200,json:async()=>({id:"711111111111111111",channel_id:channel,author:{id:botId},content:JSON.parse(o.body).content,timestamp:new Date(now).toISOString()})};};
+ const verified=await D.verify(env,cfg,client);assert.equal(verified.status,"all_destinations_verified");
+ const out=await D.productionIncompleteResearch(a,z.fresh,now,()=>[z.o],[],verified.destinations,{clock:()=>now});assert.equal(out.items.length,1);
+ const it=out.items[0],opts={now:()=>now,botId,production:true,record:async m=>recorded.push(...m)};
+ assert.equal((await D.deliver(a,env,cfg,[{...it,dest:"recommendations"}],client,opts)).sent,0);
+ assert.equal((await D.deliver(a,env,cfg,[{...it,deliveryType:"watchlistBatch"}],client,opts)).sent,0);
+ const result=await D.deliver(a,env,cfg,[it],client,opts);assert.equal(result.byRoute["goblin.NHL.incompleteContextResearch"],1);assert.equal(result.sent,1);assert.equal(recorded.length,1);
+ assert.equal((await D.deliver(a,env,cfg,[it],client,opts)).alreadyClaimed,1);assert.equal(posts,1);
+});
+test("new incomplete record requires exact archived identity, and upgrades do not duplicate original results",async()=>{
+ const R=require("../scripts/goblin-watchlist-record.cjs"),z=setup(),a=archive(),b=I.boundary();
+ const o=await b.prepare(a,z.fresh,z.proofs,now,convert,[],options(z)),m=o.items[0].members[0];
+ await R.recordPosts(a,"2026-12-21",[m],now);await R.recordPosts(a,"2026-12-21",[{...m,researchContext:"complete",score:.8}],now+60000);
+ const p=await R.readPosts(a,"2026-12-21");assert.equal(p.length,1);assert.equal(p[0].researchContext,"incomplete");
+ const exact={...z.q,sideTiers:null};
+ const deps={discover:async()=>z.fresh.inputs,convert,asOfIdentity:async()=>({events:[]}),exactOffers:()=>[exact]};
+ const ids=await R.resolveIdentities(a,p,deps,"2026-12-21",Date.parse(start)+6*3600000);
+ const finals=[{sport:"NBA",market:m.market,playerId:m.playerId,eventId:m.eventId,startAt:start,availableAt:new Date(Date.parse(start)+3*3600000).toISOString(),officialFinal:true,value:Math.floor(m.line)+1}];
+ const graded=R.gradePicks(p,ids,finals,Date.parse(start)+6*3600000);assert.equal(graded[0].outcome,"hit");
+ const items=R.recordItems("2026-12-21",graded,"standard");assert.match(items[0].content,/Incomplete-context research: 1 posted/);assert.match(items[1].content,/\[incomplete context\]/);
+ const mismatch=await R.resolveIdentities(a,p,{...deps,exactOffers:()=>[{...exact,providerPlayerId:"wrong"}]},"2026-12-21",Date.parse(start)+6*3600000);
+ assert.equal(R.gradePicks(p,mismatch,finals,Date.parse(start)+6*3600000)[0].reason,"identity_unresolved");
+});
+
+test("approaching cutoff gets priority within cohort; opposing sides and unchanged lines do not duplicate",()=>{
+ const z=setup(),v=collect(z).rows[0],urgent={...v,playerId:"near",eventId:"nearEvent",candidateId:"e".repeat(64),score:.4,gameStartAt:new Date(now+25*60000).toISOString()},high={...v,score:.9};
+ const secondSide={...urgent,candidateId:"f".repeat(64),side:"Lower",score:.3};
+ const chosen=I.select([high,urgent,secondSide],[],6,now);assert.equal(chosen.length,2);assert.equal(chosen[0].candidateId,urgent.candidateId);
+ const moved=setup();moved.r.line=moved.o.line=moved.q.line=11.5;const p=moved.proofs.get("PrizePicks|NBA");p.rows=new Map([[JSON.stringify([moved.o.offerId,moved.r.tier,moved.r.side,moved.r.market,11.5,Date.parse(start)]),moved.q]]);
+ assert.notEqual(collect(moved).rows[0].candidateId,v.candidateId);
+});

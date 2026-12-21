@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-21T19:39:09.069Z",
+  "updatedAt": "2026-12-21T20:15:00Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -134,8 +134,8 @@
         "expiresAt": "2026-12-22T14:51:00Z",
         "activation": "Owner-authorized temporary coverage; accept this coordination PR on main and recheck live owners, claims, exact paths, PR heads and active jobs before overlapping repairs. Pause overlapping work immediately at owner-lane resumption or expiry; record evidence and handback."
       },
-      "lastVerified": "50533877186: Dec14 Standard 59 hit/51 miss/10 pending, zero rolling plans. Legacy-claim suppression, repeated readiness gate and seven-day expiry reproduced with synthetic inputs. #1245 comments 7797769750 and 7874088027.",
-      "next": "Reconcile immutable manifests and confirmed parts; changed-only revisions, durable bounded unresolved dates, initial-only 08 gate, partial-retry tests and exact routing; verify existing automatic receipts only.",
+      "lastVerified": "50533877186: Dec14 Standard 59 hit/51 miss/10 pending, zero rolling plans. Legacy-claim suppression, repeated readiness gate and seven-day expiry reproduced with synthetic inputs. #1245 comments 7797769750 and 7874088027. Dec21 11:48 PT actual 50882483042: durable date discovery retains Dec13 with 5 Goblin/2 Standard final_overdue (no plans/done), Dec14 Goblin final done 77 hit/25 miss, Standard 7 overdue/no plans/done. Current day exact previously posted 7 Goblin/5 Standard all not-started; no grade yet.",
+      "next": "Reconcile legacy prior confirmed parts versus reservations and immutable original content/status before any changed-only labeled revision; do not infer changed results from reservation. Current legacy provisional suppression remains unresolved; preserve old messages, original manifests, per-part receipt dedup and independent results.",
       "dependsOn": "Do not change sender or #993/#1271 paths; coordinate separately if required."
     },
     {
@@ -182,8 +182,8 @@
         "expiresAt": "2026-12-22T14:51:00Z",
         "activation": "Owner-authorized temporary coverage; accept this coordination PR on main and recheck live owners, claims, exact paths, PR heads and active jobs before overlapping repairs. Pause overlapping work immediately at owner-lane resumption or expiry; record evidence and handback."
       },
-      "lastVerified": "Dec 20 12:26 PT: 07:45 dispatch run 50645784479 completed successfully. Immutable byte-identical readback at 12:26:46 PT for snapshot clock 07:54:06 PT retained 8,206 rows (NBA 5,136; NHL 1,507; NFL 1,563) from 13,714 input/eligible scoring rows; 5,508 rows were excluded by the completion-time >15-minute pregame filter. All eight remote shards and parent succeeded; v2/v4 shards took about 10,495–11,725s and worker peaks were about 10.6–11.0 GiB, parent peak about 11.5 GiB. This is real immutable nonempty evidence for surviving rows, not on-time full-board 07:45 acceptance. Qualification generated 12:07 PT predates it and still reports 26 snapshots / 170 V5 / zero qualified. Delayed schedule run 50670477955 is now active/queued; no duplicate dispatch.",
-      "next": "Let existing delayed scheduled run 50670477955 finish without retry, but label it delayed and do not count it as 10:45 acceptance. Await a subsequent grade/qualification report before counting the new snapshot. Profile/isolate snapshot scoring only under Models ownership; preserve byte-identical frozen outputs. Infrastructure handoff remains open for durable slot-specific queue/skip so a late cron cannot replace an on-time pending dispatch.",
+      "lastVerified": "Dec21 12:02 PT actual 07:45 dispatch 50837673799: V4 shards 7254s and 8975s scoring, V2 1417s/1862s, index 1084s/1125s; V3 shard0 7014s, peaks ~10.4–10.9GiB. Six of eight shards finished, parent active; 10:45 dispatch 50872716532 pending. Local candidate only: existing frozen scoreV3/scoreV4 exports, identical anchor/calibration loops and ordered sample; skip unused ablation reporting in snapshot only. 4 parity tests pass including 73 holdout/864 calibration fixture rows, raw/anchored/headline identical all models; local V3 3843→1275ms, V4 6365→1176ms not production timing. No remote edit.",
+      "next": "Wait current pinned snapshot jobs; no restart or duplicate. Verify final immutable actual pregame rows and completion-time exclusions, follow queued 10:45. Recheck exact revision guards and source parity and all claims/paths/jobs before proposed snapshot-only scoped PR; no frozen change. Keep V5 and tier production reports separate from CI and old runs; 50786522913 old head failed, log blob unavailable, #1315 phase instrumentation not yet validated on a genuine evaluation.",
       "dependsOn": "Existing delayed run and downstream qualification; no workflow/frozen revision editing, dispatch, cancel or replay."
     },
     {
@@ -400,15 +400,16 @@
         "scripts/esports-qualification-reader.cjs",
         "test/esports-qualification-reader.test.cjs"
       ],
-      "next": "Proven duplicate/tied-start ordering defect and elapsed-time-only missing-map void; do not certify chronological index as organizer order. Existing reviewed BLAST proof verifies only one ordinal, 0 original offers. Require immutable exact ordered-map and terminal evidence, hold unknown maps, retain old grades as immutable. Existing live esports capture 50841045040/new prop watch 50842149349: no duplicate pulls or edits while competing. Continue after current job/claims check.",
+      "next": "Verify ordinary postmerge result/readback and counts-only orderUnverified diagnostics. Independently establish full authoritative ordered-series/terminal proof and exact native pregame player/event crosswalk; reviewed BLAST proof establishes one ordinal only, zero original offers. No inferred maps, baseline or result. Continue CS2/LoL forecast/result gaps separately.",
       "status": "active",
       "prs": [
         1277,
         1308,
-        1309
+        1309,
+        1325
       ],
       "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence.",
-      "lastVerified": "Dec 21 #1277 closed as superseded by own checked transfer #1308 and partial-grade implementation #1309, both preserved. Current qualification Dota 20 rows, 8 missing grade and 12 missing historical baseline; CS2 622 missing grade, LoL no forecast archive. No fabricated outcomes."
+      "lastVerified": "Dec21 12:14 PT #1325 merged e0b1960e after six applicable hosted checks green (three skips), 29 local targeted/shared reader tests. Require immutable reviewed ordered-series organizer proof, exact original clock/team/roster identity, explicit map ordinals, verified terminal non-play evidence, native match digest and donemarker. No new OpenDota calls. No duplicate/tied-start maps or elapsed-time-only void. Legacy order-unverified grades retained immutable, excluded from independently matched qualification. Reviewed proof registry deliberately empty pending evidence. Prior Dota 12 graded legacy/missing baseline, 8 missing grades, not new independently matched offers."
     },
     {
       "task": "ESPORTS-CS2-LOL-FORECAST-ARCHIVE",
@@ -500,8 +501,8 @@
         1321
       ],
       "dependsOn": "Existing free early-line manifest/immutable restricted model packets, existing confirmed per-sport routes and delivery ledger; #993 retired as stale/superseded, existing Infrastructure lane claim covered by express owner transfer. No other lane files modified. Existing own TEMP-WATCHLIST-RECORDS claim covers record reader exact identity and result label. Preserve legacy record IDs and original immutable posts.",
-      "lastVerified": "Dec21 11:20 PT #1319 merged 9b632bdf; all 8 applicable hosted checks passed. Actual ordinary push production 50878059281 immutable readback 3479 pending/0 complete; confirmed six distinct incompleteContextResearch messages: NBA Goblin 3, NFL Goblin 1, NBA Standard 2, zero failed/unconfirmed. Four ordinary observations separate. No qualified/full-context batches. NHL current scope unavailable. Second ordinary 50880583558 11:32 PT (pre-cap) readback 3604 pending/0 complete, six further confirmed messages: NBA Goblin 1, NHL Goblin 2, NBA Standard 2, NHL Standard 1; four ordinary observations, zero failed/unconfirmed. This is 12 confirmed research messages across two executions, not a proof of 12 distinct candidates. #1321 merged 69e29c1c after four applicable hosted checks; one intentional skip; live cap run 50882483136 on post-cap main active.",
-      "next": "Inspect genuine post-cap run 50882483136 dailyAdmitted/dailyRemaining and zero new distinct admissions when full; future same exact ID revisions only. Verify independent grading, live complete-context upgrade, no full-context/qualification bypass. No additional sends/replays. Late pre-cap extra entries already delivered; preserve original receipts."
+      "lastVerified": "Dec21 11:20 PT #1319 merged 9b632bdf; all 8 applicable hosted checks passed. Actual ordinary push production 50878059281 immutable readback 3479 pending/0 complete; confirmed six distinct incompleteContextResearch messages: NBA Goblin 3, NFL Goblin 1, NBA Standard 2, zero failed/unconfirmed. Four ordinary observations separate. No qualified/full-context batches. NHL current scope unavailable. Second ordinary 50880583558 11:32 PT (pre-cap) readback 3604 pending/0 complete, six further confirmed messages: NBA Goblin 1, NHL Goblin 2, NBA Standard 2, NHL Standard 1; four ordinary observations, zero failed/unconfirmed. This is 12 confirmed research messages across two executions, not a proof of 12 distinct candidates. #1321 merged 69e29c1c after four applicable hosted checks; one intentional skip; live cap run 50882483136 on post-cap main active. Dec21 11:45:53 PT actual 50883362932: ledger readback 549 pending, 0 complete/selected, dailyAdmitted12 dailyRemaining0; four ordinary observations only, no delivery failure/unconfirmed, 917 Goblin and 465 Standard full-context held. Cap correctly prevented new entries. Ordinary 50882483042 11:48 PT daily record tracks exact 7 Goblin and 5 Standard previously posted today, all not-started/pending, no decided outcomes yet.",
+      "next": "Keep immutable previously delivered research rows and daily cap, only independently verified exact context upgrades before cutoff. Verify automatic independent grading after actual finals and separate full-context/qualification evidence. No repeat or direct send."
     },
     {
       "task": "RP-CHALLENGER-V5-124 / NBA-FOUL-ARCHIVE-NUMERIC-MINUTES",
@@ -511,8 +512,8 @@
         "test/research-nba-reconciled-fouls.test.cjs",
         "docs/development-reports/2026-12-21-nba-foul-minute-recovery.md"
       ],
-      "lastVerified": "Dec21 11:02 PT role archive run 50874506057 reported 59 foul_player_identity rejections of 60 targeted archived games, 1 missing archive, 0 readbacks. Three verified official NBA final documents at main contain 63 fractional numeric minutes of 64 appearing rows; current parser rejects decimals. Exact in-memory candidate tests 3/3 pass, no live recovery as yet. Checked #1320 coordination-only merged ccd9ff63. Exact original source and test unchanged on main. Local 3/3 passed. #1322 merged 73db4155 after all five applicable hosted checks success, one intentional skip. Production runs 50879042921 and 50879038232 were premerge and still report 59 identity rejects; verify actual next postmerge exact checkout.",
-      "next": "Check ordinary postmerge role source readback and counts, independently verified exact PF history/training; no new requests or claimed live recovery until evidence.",
+      "lastVerified": "Dec21 11:42:11 PT ordinary role production 50881937470 job157059312706: research_receipt_readback_verified after #1322 (56 of 60 candidate games, 824 player-game rows, 79 players with five games; three foul_player_identity rejects, one missing archive, zero additional requests in foul module, zero paid). Before fix 59 identity rejects/zero readbacks. NBA foul source only; separate role NHL historical PP 180 skaters/114 positive/66 zero from five verified games, shot quality 398 unblocked attempts with coordinates in five games.",
+      "next": "Diagnose remaining three identity rejects and one absent archive under existing cadence; consume exact availability-limited historical PF source into prospective research and independent grading/fit. No score improvement or qualification claim from source count.",
       "dependsOn": "Owner standing transfer Dec21; no overlapping open PR paths or active competing claims, no edit to shared role scorer, frozen predictions or workflows.",
       "prs": [
         1320,
@@ -531,9 +532,12 @@
         ".github/workflows/paper-grade-performance.yml",
         "docs/development-reports/2026-12-21-exact-overdue-grade-recovery.md"
       ],
-      "prs": [],
-      "lastVerified": "Latest actual pending backlog 19:02:51Z: 5,408 overdue NFL, 5,406 unchanged official grader ready_decided, 2 missing exact official finals; 14,812 recent/future separate. PP Goblin 1,397 and Standard 432, UD Standard 624 ready; no recovered grade publication. Prior daily grade 50768761859/50772260988 canceled around 9 min in actual grade step; job cap10m. Local sample 45,003 finals x 60 frames/7,202 rows: original grade vs exact-key narrowed final index deep-identical (5.137s vs .128s measured synthetic only). Exact recovery test prototype 5/5 in local scratch: replay prior verified frame digest+scope with unchanged grade, strict conflict/clock/current terminal quarantine, signed integer zero/valid push/void, immutable append receipt chain/readback, protected guard. verifyRead mocked in local prototype, real archive join/hosted tests pending.",
-      "next": "After this checked claim merges, implement narrowly using existing report-pending-backlog workflow command only, explicit --recover-exact opt-in and exact protected time/active main morning-grader checks (fail closed unavailable/truncated listing). Re-read original Pacific capture slot and platform/sport lane receipts, verify actual frame digest and existing verifyRead, strict full original pending row parity and compact grade join conflict; keep absent original/identity/final separately held. Batch grade once with exact-key filtered official final list, unchanged grade, only terminal-ready. Append a bounded content-addressed restricted settlement chain with per-day index/digest/actual readback, no original edits. Reader publish-paper-grade-performance loads separate verified chain and retains conflict quarantine; default pending audit stays read-only. Counts-only aggregate output after confirmed immutable append; actual subsequent qualification and exact independently graded rows required. Add regression tests on late/replay, midnight, competing active jobs, protected windows, same-key conflicts and corrupt receipts. No source/provider calls, new schedules, direct Discord, production database writes or freeze alterations. Keep shared scripts/morning-paper-research.cjs untouched until #1276/#1028/#579/#576 reconciliation.",
+      "prs": [
+        1323,
+        1324
+      ],
+      "lastVerified": "Dec21 12:04 PT #1324 merged 2068d288 after five applicable hosted checks passed (two skips) and 18 local tests including actual grader and verifyRead. Actual 19:02:51Z backlog: 5,408 overdue NFL, 5,406 unchanged grader ready_decided (not recovered grades), 2 absent exact final, 14,812 recent/future separate. PP Goblin 1,397, PP Standard 432, UD Standard 624 ready. Exact recovery is explicitly opted in only within existing serialized paper-grade workflow; bounded verified append-only chain, no frozen changes or new pulls. No production append/readback yet.",
+      "next": "Await next ordinary scheduled paper-grade execution, inspect exactRecovery.status, recovered/readback counts, exactOverdueDocuments join and qualification. Recovery currently permits today/yesterday Pacific starts only (existing two-day intraday discovery); hold older as older_intraday_discovery_required until verified complete discovery. Keep old and missing exact finals separate, no duplicate dispatch, no editing original frames. Shared morning-paper-research remains untouched pending #1276/#1028/#579/#576 reconciliation.",
       "dependsOn": "All 27 open PR changed paths re-read; no proposed path overlap. Existing Claude Models #1001 pending report and #1186 runtime claims covered by explicit standing transfer only for these exact paths, original lanes preserved; same own earlier TEMP qualification reader and backlog diagnostics scope. Current ordinary paper grade report finished 50862364961; check concurrent active/pending grade job each mutation/runtime. Reconcile main and claims immediately before every write; no protected window exceptions for new recovery."
     }
   ],

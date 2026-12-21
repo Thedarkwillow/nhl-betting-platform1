@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-21T23:45:20Z",
+  "updatedAt": "2026-12-21T23:49:00Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -565,14 +565,18 @@
         "test/fresh-nfl-positive-evidence.test.cjs",
         "test/full-context-score-revision.test.cjs",
         "test/nfl-public-source-coverage.test.cjs",
-        "docs/development-reports/2026-12-21-fresh-context-evidence-bridge.md"
+        "docs/development-reports/2026-12-21-fresh-context-evidence-bridge.md",
+        ".github/workflows/discord-bot-destinations.yml",
+        ".github/workflows/goblin-watchlist-record.yml",
+        "test/discord-split-integration.test.cjs"
       ],
       "prs": [
         1331,
-        1333
+        1333,
+        1334
       ],
-      "lastVerified": "Dec21 14:40 PT: 10/10 targeted local fixture regressions on same-score exact original source, readback/clock/digest, independent official NHL PPP/assists (separate from unsupported PP assists), NBA/NFL unchanged grader, chronology, dedup, positive heldout or zero weight and immutable fit receipt lookup. No actual new eligible fit or changed qualified result; local memory archive only. #1331 merged fd249c87 after all applicable CI. Dec21 15:42 PT: #1332 merged a6f9dd13 exact reviewed head d4e13977; full offline regression 3,507 tests, 3,477 passed, 30 pinned skips, zero failures; six other applicable checks green. Ordinary post-merge live workflow successors pending; no verified uncapped delivery yet. Dec21 15:36 PT role/workload run 50923112099: 24 timely changed NFL research rows out of 64 selected, 12 held; NBA 689 selected/27 held/zero changed, NHL 38 selected/zero changed; 0 paid. NBA roster new source 157 rows, 12 explicit pregame roster; independent consensus quotes zero on this run. Actual public first-Git NFL roster and starter directories absent; no observed positive receipt, no participation promotion. 53 focused local regression passes for exact NFL archived evidence bridge, bounded fresh retry and prospective same-score receipt attempt; not production acceptance.",
-      "next": "Open scoped checked PR on current source blobs for fresh context serial retry, exact positive and adverse NFL proof, conservative executable score revision, optional <=20 s same-score archive receipt inside original 8 min worker budget. Verify real ordinary pregame readbacks by sport and counts/deferred/holds. Separate grade ledger (3 local tests) not yet deployed; integrate bounded durable current-day/slot indexes in existing serialized grade flow after receipt discovery, independent final and grade clock, cross-slot conflict quarantine. Same-score fit only after real independent chronology; no qualified recommendations from research. No new schedule/pulls, paid usage, raw rows or frozen changes.",
+      "lastVerified": "Dec21 14:40 PT: 10/10 targeted local fixture regressions on same-score exact original source, readback/clock/digest, independent official NHL PPP/assists (separate from unsupported PP assists), NBA/NFL unchanged grader, chronology, dedup, positive heldout or zero weight and immutable fit receipt lookup. No actual new eligible fit or changed qualified result; local memory archive only. #1331 merged fd249c87 after all applicable CI. Dec21 15:42 PT: #1332 merged a6f9dd13 exact reviewed head d4e13977; full offline regression 3,507 tests, 3,477 passed, 30 pinned skips, zero failures; six other applicable checks green. Ordinary post-merge live workflow successors pending; no verified uncapped delivery yet. Dec21 15:36 PT role/workload run 50923112099: 24 timely changed NFL research rows out of 64 selected, 12 held; NBA 689 selected/27 held/zero changed, NHL 38 selected/zero changed; 0 paid. NBA roster new source 157 rows, 12 explicit pregame roster; independent consensus quotes zero on this run. Actual public first-Git NFL roster and starter directories absent; no observed positive receipt, no participation promotion. 53 focused local regression passes for exact NFL archived evidence bridge, bounded fresh retry and prospective same-score receipt attempt; not production acceptance. Dec21 15:46 PT postmerge Discord push 50927763696 was cancelled without jobs; workflow_run 50927802896 replaced it then was cancelled by 50928054707, which skipped without delivery after cancelled parent board run 50927793850. Existing top-level production concurrency includes ineligible workflow_run events before the job guard. This is a concrete queue collision; scoped proposed change isolates ineligible parents by unique ignored run key for both research alerts and daily record. Local grouping test covers successful main parents, schedule/push/manual, cancelled/failed/skipped, wrong branch/repo and PR parent. Actual automatic uncapped deliveries still unverified.",
+      "next": "Open scoped checked PR on current source blobs for fresh context serial retry, exact positive and adverse NFL proof, conservative executable score revision, optional <=20 s same-score archive receipt inside original 8 min worker budget. Verify real ordinary pregame readbacks by sport and counts/deferred/holds. Separate grade ledger (3 local tests) not yet deployed; integrate bounded durable current-day/slot indexes in existing serialized grade flow after receipt discovery, independent final and grade clock, cross-slot conflict quarantine. Same-score fit only after real independent chronology; no qualified recommendations from research. No new schedule/pulls, paid usage, raw rows or frozen changes. Verify #1334 exact new head hosted full/specialized checks, and after eligible merge confirm skipped upstream runs cannot evict the actual queued production run, without any direct dispatch. Current 15:35 source quota hold remains in force; the next UTC day bootstrap, on existing eligible cadence only, is no earlier than 16:00 PT.",
       "dependsOn": "Owner Dec21 same-score fit directive; exact separate source rights and archival evidence. Only new isolated source/test/report files in this PR, no existing scorer, workflow, gate or frozen paths. Other lane files unchanged; no new capture, paid call, schedule, or Discord send."
     }
   ],

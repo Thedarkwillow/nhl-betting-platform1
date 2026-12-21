@@ -19,7 +19,8 @@ permissions:
   contents: read
 concurrency:
   # PR validation is read-only and must not occupy the live delivery queue.
-  group: ${{ github.event_name == 'pull_request' && format('discord-bot-destinations-pr-{0}', github.event.pull_request.number) || 'discord-bot-destinations' }}
+  # Rejected workflow_run events must never replace an eligible pending live run.
+  group: ${{ github.event_name == 'pull_request' && format('discord-bot-destinations-pr-{0}', github.event.pull_request.number) || (github.event_name == 'workflow_run' && !(github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && contains(fromJSON('["push","schedule","workflow_dispatch","workflow_run"]'), github.event.workflow_run.event))) && format('discord-bot-destinations-ignored-{0}', github.run_id) || 'discord-bot-destinations' }}
   cancel-in-progress: false
 jobs:
   run:

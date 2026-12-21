@@ -114,3 +114,25 @@ test("conflicting frozen probabilities for one exact revision are excluded; deve
  a.equal(q.rejected.conflictingForecasts,1);
  a.equal(q.find(v=>v.model==="v5").meanP,.7);
 });
+
+
+test("independent confidence calibration uses exact-tier rows, prior known finals and chronological held-out slates",()=>{
+ const C=require("../src/model-independent-calibration.cjs"),rs=[];
+ const base=Date.parse("2026-10-01T12:00:00Z"),day=86400000;
+ for(let i=0;i<30;i++)for(let j=0;j<30;j++){
+  const asOf=base+i*day,game="g"+i+"-"+Math.floor(j/10),key=game+"-"+j;
+  rs.push({p:j%2?.8:.2,h:.5,y:j%3?1:0,asOf,readback:asOf+60000,start:asOf+6*3600000,final:asOf+10*3600000,slate:new Date(asOf).toISOString().slice(0,10),game,key,sides:["Higher","Lower"]});
+ }
+ // One earlier game's result arrives only after the first held-out quote.
+ rs[0].final=base+20*day+3600000;
+ const now=base+31*day,r=C.evaluate(rs,{asOf:now});
+ a.equal(r.available.rows,900);a.equal(r.heldOut.rows,300);a.equal(r.heldOut.slates,10);
+ a.equal(r.fitSlates[0].training.rows,599);a.equal(r.fitSlates[0].training.slates,20);
+ a.equal(r.comparison.againstRaw.decisionCount,300);
+ a.equal(r.calibratedProbabilityApproved,false);a.equal(r.prospectiveFit.approved,false);
+ a.equal(C.evaluate(rs.slice(0,300),{asOf:now}).prospectiveFit,null);
+ const later={...rs[1],asOf:rs[1].asOf+120000,readback:rs[1].readback+120000,p:.99};
+ a.equal(C.dedup([...rs,later]).length,900);
+ a.equal(C.dedup([...rs,later]).find(x=>x.key===later.key).p,rs[1].p);
+ const late={...rs[2],readback:rs[2].start-300000};a.equal(C.dedup([late]).length,0);
+});

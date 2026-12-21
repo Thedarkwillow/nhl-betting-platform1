@@ -73,7 +73,7 @@ function clusteredDiff(xs,seed=20261210,reps=1000){const by=new Map();for(const 
  const all=cl.flat();return {mean:all.reduce((a,b)=>a+b,0)/all.length,ci95:[d[Math.floor(reps*0.025)],d[Math.floor(reps*0.975)-1]]};}
 // snapshots: [{readbackAt, rows:[{platform,sport,market,tier,offerId,asOf,startAt,pHigher:{v1..v4}}]}]; grades: graded rows.
 const r4=v=>Math.round(v*1e4)/1e4;
-function evaluate(snapshots,grades){
+function evaluate(snapshots,grades,{now=Date.now()}={}){
  // Every grade row is kept with its status so each archived prediction that does not count is classified, never
  // silently dropped. Identity must agree on sport, market and line whenever both sides record them.
  const g=indexGrades(grades);
@@ -100,7 +100,12 @@ function evaluate(snapshots,grades){
    const a=slices.get(k)??slices.set(k,new Map()).get(k),old=a.get(key),readback=dt(s.readbackAt);
    if(old?.conflict)continue;
    if(old&&!/^v5/.test(m)&&old.p!==p){a.set(key,{conflict:true});rejected.conflictingForecasts++;continue;}
-   if(!old||readback<old.readback)a.set(key,{p,h,y,slate:pacificSlate(x.startAt),readback});}}
+   if(!old||readback<old.readback){
+    const slate=pacificSlate(x.startAt),tier=x.tier??"standard",sides=(Array.isArray(r.sides)?r.sides:[]).filter(side=>["Higher","Lower"].includes(side)&&(r.sideTiers?.[side]??r.tier)===tier);
+    const final=r.actual===0&&r.settlement?.reason==="participated_no_stat_recorded"?r.settlement.resolvedAt:r.officialFinalAt;
+    const calibration=x.secondarySource!==true&&["PrizePicks","Underdog"].includes(x.platform)&&["NBA","NFL","NHL"].includes(x.sport)&&sides.length?{p,h,y,slate,readback,asOf:dt(x.asOf),start:dt(x.startAt),final:dt(final),game:String(r.eventId),key:JSON.stringify([r.eventId,r.playerId,r.period,x.line]),sides:[...new Set(sides)]}:null;
+    a.set(key,{p,h,y,slate,readback,calibration});
+   }}}
  const out=[];
  for(const [k,m] of slices){const xs=[...m.values()].filter(x=>!x.conflict);if(!xs.length)continue;const [model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=!/^v5/.test(model);
   const brier=xs.reduce((s,x)=>s+(x.p-x.y)**2,0)/xs.length,base=xs.reduce((s,x)=>s+(x.h-x.y)**2,0)/xs.length,e=ece(xs),d=xs.length>=GATES.rows&&slates>=GATES.slates?clusteredDiff(xs):null;
@@ -112,7 +117,8 @@ function evaluate(snapshots,grades){
    // with p>=0.5 for the model and h>=0.5 for the historical-frequency baseline.
    meanP:r4(xs.reduce((t,x)=>t+x.p,0)/xs.length),alwaysHigherHitRate:r4(xs.filter(x=>x.y===1).length/xs.length),
    modelHitRate:r4(xs.filter(x=>(x.p>=0.5?1:0)===x.y).length/xs.length),historicalHitRate:r4(xs.filter(x=>(x.h>=0.5?1:0)===x.y).length/xs.length),calibrationError:e==null?null:Math.round(e*1e4)/1e4,
-   brierDiffVsHistorical:d?{mean:Math.round(d.mean*1e5)/1e5,ci95:d.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,qualified});}
+   brierDiffVsHistorical:d?{mean:Math.round(d.mean*1e5)/1e5,ci95:d.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,qualified,
+   independentCalibration:require("./model-independent-calibration.cjs").evaluate(xs.flatMap(x=>x.calibration?[x.calibration]:[]),{asOf:now})});}
  out.sort((a,b)=>b.rows-a.rows);Object.defineProperty(out,"rejected",{value:rejected});return out;
 }
 // Informational rollup per (model revision, platform, sport, tier) across markets, so Standard, Goblin, Demon and Underdog
@@ -200,4 +206,5 @@ function pairedStandardBands(snapshots,grades){
  return {researchOnly:true,modelApproved:false,selection:"earliest timely same-snapshot V3/V5 per offer threshold and event clock; rank absolute probability distance from 0.5 within Pacific game slate and exact revision/platform/sport/market; ceil quota, stable offer tie-break; outcomes never select rows",comparison:"all four directions on identical independently decided selections with verified available Standard sides and pregame historical baseline; missing grades/side evidence remain held; Wilson intervals descriptive, not slate-clustered qualification",groups:out};
 }
 module.exports={evaluate,rollup,GATES,ece,gradeJoinKey,gradeIdentityReason,gradeOutcomeReason,baselineOf,indexGrades,conflictingGrades,terminal,pacificSlate,pairedStandardBands};
+
 

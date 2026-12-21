@@ -191,22 +191,36 @@ function select(rows,posted,limit=6,now=Date.now(),reserved=new Set()){
 // Direct retrieval reuses the exact immutable candidate manifest, not Discord
 // posts or stale morning snapshots. The locator contains no raw offer rows.
 const directPrefix=date=>"morning/early-line-v1/pending-context-v1/"+date+"/";
-const directKey=(date,manifest)=>directPrefix(date)+"read-index/"+manifest+".json";
-function decodeLocator(raw,date,manifest){
+const DIRECT_REVISIONS=32;
+const directKey=(date,manifest,i)=>directPrefix(date)+"read-index/"+manifest+"/"+i+".json";
+function decodeLocator(raw,date,manifest,i){
  if(!Buffer.isBuffer(raw)||raw.length>2048)return null;
  try{const x=JSON.parse(raw);
-  return x?.kind==="restricted_current_goblin_locator_v1"&&x.date===date&&x.manifestDigest===manifest&&digest(x.ledgerDigest)?x:null;
+  return x?.kind==="restricted_current_goblin_locator_v2"&&x.date===date&&x.manifestDigest===manifest&&x.index===i&&digest(x.ledgerDigest)?x:null;
  }catch{return null;}
 }
+// A new evaluation of the SAME board may resolve or invalidate context.
+// Read the latest contiguous revision, never fall back past a corrupt or
+// exhausted index. The existing workflow serializes the writer.
+async function latestLocator(a,date,manifest){
+ let pointer=null;
+ for(let i=0;i<DIRECT_REVISIONS;i++){
+  const raw=await a.read(directKey(date,manifest,i),{missingOk:true});
+  if(raw==null)return {pointer,next:i};
+  pointer=decodeLocator(raw,date,manifest,i);
+  if(!pointer)return null;
+ }
+ return null;
+}
 async function indexDirect(a,date,manifest,ledgerDigest){
- const k=directKey(date,manifest);
- await a.putIfAbsent(k,Buffer.from(JSON.stringify({kind:"restricted_current_goblin_locator_v1",date,manifestDigest:manifest,ledgerDigest})+"\n"));
- const x=decodeLocator(await a.read(k,{missingOk:true}),date,manifest);
- if(!x)return "locator_unverified";
- if(x.ledgerDigest===ledgerDigest)return "locator_readback_verified";
- // The first verified locator for an immutable source manifest wins.
- const previous=await a.read(directPrefix(date)+x.ledgerDigest+".json",{missingOk:true});
- return Buffer.isBuffer(previous)&&previous.length<=32*1024*1024&&H(previous)===x.ledgerDigest?"locator_readback_verified":"locator_unverified";
+ const old=await latestLocator(a,date,manifest);
+ if(!old)return "locator_unverified";
+ if(old.pointer?.ledgerDigest===ledgerDigest)return "locator_readback_verified";
+ const i=old.next,k=directKey(date,manifest,i);
+ const bytes=Buffer.from(JSON.stringify({kind:"restricted_current_goblin_locator_v2",date,manifestDigest:manifest,index:i,ledgerDigest})+"\n");
+ await a.putIfAbsent(k,bytes);
+ const got=await a.read(k,{missingOk:true});
+ return Buffer.isBuffer(got)&&got.equals(bytes)&&i<DIRECT_REVISIONS-1?"locator_readback_verified":"locator_unverified";
 }
 function directEligible(v,fresh,now){
  if(!v||v.platform!=="PrizePicks"||v.source!==SOURCE||v.tier!=="goblin"||!SPORTS.includes(v.sport)||
@@ -250,14 +264,16 @@ async function readDirectGoblins(a,{load,clock=Date.now}={}){
   if(typeof load!=="function")return empty("current_reader_unconfigured",started);
   const fresh=await load(a,new Date(started).toISOString());
   if(fresh.status!=="manifest_verified"||!digest(fresh.manifestDigest)||!Array.isArray(fresh.inputs))return empty("current_board_unverified",started,fresh.states??{});
-  const date=day(started),pointer=decodeLocator(await a.read(directKey(date,fresh.manifestDigest),{missingOk:true}),date,fresh.manifestDigest);
+  const date=day(started),pointer=(await latestLocator(a,date,fresh.manifestDigest))?.pointer;
   if(!pointer)return empty("current_board_not_scored_or_locator_unverified",started,fresh.states??{});
   const raw=await a.read(directPrefix(date)+pointer.ledgerDigest+".json",{missingOk:true});
   if(!Buffer.isBuffer(raw)||raw.length>32*1024*1024||H(raw)!==pointer.ledgerDigest)return empty("candidate_readback_unverified",started,fresh.states??{});
   const ledger=JSON.parse(raw);
   if(ledger.kind!=="restricted_incomplete_context_candidates_v1"||ledger.manifestDigest!==fresh.manifestDigest||ledger.researchOnly!==true||
     ledger.approved!==false||ledger.calibrated!==false||!Array.isArray(ledger.rows)||ledger.rows.length>150000)return empty("candidate_contract_unverified",started,fresh.states??{});
-  const latest=await load(a,new Date(clock()).toISOString()),now=clock();
+  const latest=await load(a,new Date(clock()).toISOString());
+  const confirmed=(await latestLocator(a,date,fresh.manifestDigest))?.pointer,now=clock();
+  if(!confirmed||confirmed.index!==pointer.index||confirmed.ledgerDigest!==pointer.ledgerDigest)return empty("candidate_revision_superseded",now,latest.states??{});
   if(day(now)!==date||latest.status!=="manifest_verified"||latest.manifestDigest!==fresh.manifestDigest||!Array.isArray(latest.inputs))return empty("current_board_superseded",now,latest.states??{});
   const seen=new Map();
   for(const v of ledger.rows)if(directEligible(v,latest,now))seen.set(v.candidateId,seen.has(v.candidateId)?null:v);
@@ -277,7 +293,7 @@ function boundary(){
   async prepare(a,fresh,proofs,now,convert,posted,{load,clock=Date.now,protectedWindow=()=>true,limit=6}={}){
    if(protectedWindow(clock())||!Array.isArray(posted)||typeof load!=="function")return {items:[],stats:{status:"protected_or_history_unverified"}};
    const {rows,stats}=collect(fresh,proofs,now,convert);
-   if(!rows.length)return {items:[],stats};
+   if(fresh?.status!=="fresh_evaluated"||!digest(fresh.manifestDigest))return {items:[],stats};
    // A single restricted content-addressed manifest records the exact
    // candidate set (including unposted/pending and context-complete upgrades).
    // Snapshot/packet digests retain the actual evidence clocks.
@@ -290,6 +306,7 @@ function boundary(){
    const got=await a.read(key,{missingOk:true});if(!Buffer.isBuffer(got)||!got.equals(bytes))throw Error("pending_context_ledger_readback");
    let directLocator="locator_unverified";
    try{if(!protectedWindow(clock())&&day(clock())===day(now))directLocator=await indexDirect(a,day(now),fresh.manifestDigest,d);}catch{/* Direct read failure must not suppress existing delivery. */}
+   if(!rows.length)return {items:[],stats:{...stats,directLocator,readbackAt:new Date(clock()).toISOString()}};
    const items=[],daily=await dailyAdmission(a,posted,now,clock,protectedWindow);
    for(const v of select(rows,posted,limit,now,daily.reserved)){
     if(v.validUntil<=clock()||protectedWindow(clock())||!await daily.admit(v.candidateId))continue;

@@ -219,3 +219,29 @@ test("direct lookup limits to six distinct games even when all daily slots are o
  assert.equal(r.entries.length,6);assert.equal(r.eligibleBySport.NHL,9);
  const events=new Set(r.entries.map(x=>rows.find(v=>v.player===x.player).eventId));assert.equal(events.size,6);
 });
+
+test("same-manifest evidence revisions replace direct view; zero eligible clears prior candidates",async()=>{
+ const z=setup("NBA","goblin"),a=archive(),b=I.boundary(),ops=options(z);
+ const first=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);
+ assert.equal((await I.readDirectGoblins(a,ops)).entries[0].participation,"unconfirmed");
+ z.q.archivedContextShadow.availability={status:"available",positiveParticipationVerified:true,reportedAt:at,digest:D};
+ z.q.lineupConditionedShadow.playerParticipationVerified=true;
+ await b.prepare(a,z.fresh,z.proofs,now,convert,first.items[0].members,ops);
+ assert.equal((await I.readDirectGoblins(a,ops)).entries[0].participation,"verified");
+ z.q.archivedContextShadow.availability.status="out";
+ const held=await b.prepare(a,z.fresh,z.proofs,now,convert,first.items[0].members,ops);
+ assert.equal(held.items.length,0);assert.equal(held.stats.directLocator,"locator_readback_verified");
+ const zero=await I.readDirectGoblins(a,ops);assert.equal(zero.status,"no_current_eligible_goblins");assert.equal(zero.entries.length,0);
+ const newest=[...a.m.keys()].filter(k=>k.includes("/read-index/")).at(-1);a.m.set(newest,Buffer.from("{}"));
+ assert.equal((await I.readDirectGoblins(a,ops)).status,"current_board_not_scored_or_locator_unverified");
+});
+test("direct read abstains if same-manifest revision changes while reading",async()=>{
+ const z=setup("NBA","goblin"),a=archive(),b=I.boundary(),ops=options(z);
+ const first=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);
+ let n=0;
+ const read=await I.readDirectGoblins(a,{...ops,load:async()=>{
+  if(n++===1){z.q.archivedContextShadow.availability.status="out";await b.prepare(a,z.fresh,z.proofs,now,convert,first.items[0].members,ops);}
+  return ops.load();
+ }});
+ assert.equal(read.status,"candidate_revision_superseded");assert.equal(read.entries.length,0);
+});

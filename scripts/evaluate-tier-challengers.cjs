@@ -24,12 +24,13 @@ async function loadInputs(a,{now=()=>new Date(),lookbackDays=45,root=path.join(_
  const tiers=grades.reduce((m,g)=>(m[g.platform+"|"+g.tier]=(m[g.platform+"|"+g.tier]??0)+1,m),{});
  let v5Weights={};try{v5Weights=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8")).development?.weights??{};}catch{}
  const sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,gradedRowsByPlatformTier:tiers,tierDenominators:require("./pregame-context-inputs.cjs").audit(grades,X.TIERS)};
- return {header:{generatedAt:at,lookbackDays,v5Weights,sources},grades,finals,espn,nflSnaps,nflRosters};
+ const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,grades);sources.nflPbp=pbp.diagnostics;
+ return {header:{generatedAt:at,lookbackDays,v5Weights,sources,nflPbp:pbp.packets},grades,finals,espn,nflSnaps,nflRosters};
 }
 // Evaluation options from loaded inputs (contexts are rebuilt deterministically from the pinned data in every job).
 function evalOptions(input){
  let nfl=null;if(input.nflSnaps&&input.nflRosters){try{nfl=require("../src/nfl-context-v4.cjs").buildNflContext(input.nflSnaps,input.nflRosters);}catch{}}
- return {generatedAt:input.header.generatedAt,nba:buildNbaContext(input.espn),nfl,v5Weights:input.header.v5Weights};
+ return {generatedAt:input.header.generatedAt,nba:buildNbaContext(input.espn),nfl,nflPbp:require("../src/v5-nfl-pbp-context.cjs").lookup(input.header.nflPbp??[]),v5Weights:input.header.v5Weights};
 }
 function finish(out,input){out.sources=input.header.sources;X.validatePublic(out);return out;}
 // Serial report (local use and the parity check); the workflow runs the parallel parts.
@@ -128,3 +129,4 @@ if(require.main===module)(async()=>{
 })().catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"tier_research_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});
 module.exports={run,loadInputs,evalOptions,finish,prepare,loadPinned,runPart,paritySample,parity,mergeFiles,SNAP_PREFIX};
+

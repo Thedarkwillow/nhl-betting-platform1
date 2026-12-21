@@ -1,7 +1,8 @@
 "use strict";
 // V5-only contextual layers. No provider requests, no changes to frozen models.
 // Each estimate is a pregame candidate, never an approved probability.
-const REV="v5_multisport_context_v1",dt=Date.parse,finite=Number.isFinite;
+const opportunity=require("./v5-opportunity-research.cjs");
+const REV="v5_multisport_context_v2",dt=Date.parse,finite=Number.isFinite;
 const prob=x=>finite(x)&&x>=0&&x<=1,clamp=x=>Math.max(.01,Math.min(.99,x));
 const digest=x=>/^[a-f0-9]{64}$/.test(x??"");
 const scope=g=>JSON.stringify([g.sport,g.platform,g.tier,g.market]);
@@ -31,16 +32,16 @@ function historyIndex(rows){
   if(!sports.has(r.sport)||r.officialFinal!==true||r.disposition==="verified_void"||!finite(r.value)||r.playerId==null||r.eventId==null||
    !(dt(r.startAt)<dt(r.availableAt)))continue;
   const k=JSON.stringify([r.sport,r.market,String(r.playerId)]),games=m.get(k)??new Map(),id=String(r.eventId),old=games.get(id);
-  const signature=x=>JSON.stringify([x.value,x.startAt,x.team,x.opponent,x.venue??x.venueV2??null,x.workload??null]);
+  const signature=x=>JSON.stringify([x.value,x.startAt,x.team,x.opponent,x.venue??x.venueV2??null,x.workload??null,x.positionV2??x.position??null]);
   if(old===null||(old&&signature(old)!==signature(r)))games.set(id,null);
   else if(!old||dt(r.availableAt)<dt(old.availableAt))games.set(id,r);
   m.set(k,games);
  }
- return m;
+ return opportunity.attach(m);
 }
 const venue=x=>["home","away"].includes(x.venue??x.venueV2)?(x.venue??x.venueV2):null;
 const empirical=(rows,line)=>{const h=rows.filter(x=>x.value>line).length,l=rows.filter(x=>x.value<line).length;return h+l>0?(h+1)/(h+l+2):null;};
-function inputs(g,c,idx){
+function inputs(g,c,idx,contexts){
  const out={};
  if(!sports.has(g.sport)||!finite(g.line)||!(dt(g.asOf)<dt(g.startAt))||g.playerId==null||g.eventId==null)return out;
  const add=(k,p)=>{if(prob(p))out[k]=p;};
@@ -68,6 +69,8 @@ function inputs(g,c,idx){
  if(g.sport==="NFL"&&c?.snapGames>=5)add("nflSnapShare",c.snapShareFTN);
  if(g.sport==="NHL"&&c?.specialTeamsGames>=5)add("nhlStrengthExposure",c.specialTeamsExposure);
  for(const k of Object.keys(SHADOWS[g.sport]))add(k,fromShadow(g,k));
+ for(const [k,p] of Object.entries(opportunity.inputs(g,idx,contexts)))add(k,p);
+ if(contexts?.nflPbp&&g.sport==="NFL")for(const [k,p] of Object.entries(contexts.nflPbp(g,prior)))add(k,p);
  return out;
 }
 const identity=r=>JSON.stringify([scope(r.g),String(r.g.eventId),String(r.g.playerId),r.g.line,r.g.period??null]);
@@ -131,7 +134,8 @@ function apply(base,g,advanced,weights){
 }
 function report(rows,baseKey,weights){
  const result={},sets=new Map();
- for(const r of rows){if(!prob(r.c?.[baseKey]))continue;const key=scope(r.g),x=result[key]??={rows:0,withInputs:0,changed:0,coverage:{},pairedFactors:{}};x.rows++;
+ for(const r of rows){if(!prob(r.c?.[baseKey]))continue;const key=scope(r.g),x=result[key]??={rows:0,withInputs:0,changed:0,coverage:{},pairedFactors:{},profileRows:0,profileSummary:{}};x.rows++;
+  if(r.researchProfile){x.profileRows++;for(const k of ["rows","effectiveRows","standardDeviation","medianAbsoluteDeviation","observedPushRate","lineSensitivityHalfPoint"]){const v=r.researchProfile[k];if(finite(v)){const m=x.profileSummary[k]??={sum:0,rows:0};m.sum+=v;m.rows++;}}}
   const names=Object.keys(r.advanced??{});if(names.length)x.withInputs++;
   const group=sets.get(key)??sets.set(key,new Map()).get(key);
   for(const k of names){x.coverage[k]=(x.coverage[k]??0)+1;(group.get(k)??group.set(k,[]).get(k)).push(r);}
@@ -143,6 +147,7 @@ function report(rows,baseKey,weights){
   const a=clean(rs,baseKey,Infinity),f=weights?.groups?.[key]?.factors?.[name],w=f?.status==="validated_development_weight"?f.w:0;
   result[key].pairedFactors[name]={...counts(a),rawDifference:paired(a,baseKey,r=>r.advanced[name]),weightedDifference:paired(a,baseKey,r=>clamp((1-w)*r.c[baseKey]+w*r.advanced[name])),weight:w};
  }
+ for(const x of Object.values(result))for(const m of Object.values(x.profileSummary)){m.mean=m.sum/m.rows;delete m.sum;}
  return result;
 }
 function mergeReports(base,tierReport,at){
@@ -159,4 +164,5 @@ function mergeReports(base,tierReport,at){
  }
  return {...weights,advancedContext:{...existing,groups}};
 }
-module.exports={REV,LIMITS,historyIndex,inputs,fit,apply,report,fromShadow,mergeReports};
+module.exports={REV,LIMITS,historyIndex,inputs,profile:opportunity.profile,fit,apply,report,fromShadow,mergeReports};
+

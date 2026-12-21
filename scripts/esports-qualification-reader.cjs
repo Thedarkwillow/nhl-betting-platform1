@@ -7,6 +7,7 @@
 const {createHash}=require("node:crypto");
 const Q=require("../src/model-qualification.cjs");
 const PARTIAL=require("./esports-grade-row-receipts.cjs");
+const {readOrderedProof,orderedGradeVerified}=require("./esports-dota-forecasts.cjs");
 const hash=x=>createHash("sha256").update(x).digest("hex");
 const dt=Date.parse;
 // Rows frozen before tier labelling (#1035) may be Underdog alternates: their own group, never pooled with Standard.
@@ -40,11 +41,11 @@ const TITLES={
  CS2:{base:"morning/esports-cs2-forecast-v1",platform:"PrizePicks",source:"kaggle:ektarr/counter-strike-pro-matches",id:"offerKey",
   rowOk:x=>x.stat==="kills"&&x.bp?.rule==="recent_team_rosters_exact_name",model:x=>ratio(x.forecast?.model?.pHigher,x.forecast?.model?.pLower),hist:x=>ratio(x.forecast?.historicalFrequency?.pHigher,x.forecast?.historicalFrequency?.pLower),gradeOk:y=>Number.isSafeInteger(y.matchId)&&Number.isSafeInteger(y.datasetVersion)&&y.datasetVersion>0},LOL:null};
 async function read(a,key){const b=await a.read(key,{missingOk:true});return b?Buffer.from(b):null;}
-async function run(a,{now=Date.now(),maxIndex=5000}={}){
+async function run(a,{now=Date.now(),maxIndex=5000,readDotaOrder=readOrderedProof}={}){
  const snapshots=[],grades=[],coverage={};
  for(const [sport,T] of Object.entries(TITLES)){
   if(!T){coverage[sport]={status:"no_forecast_archive"};continue;}
-  const c=coverage[sport]={documents:0,rows:0,matched:0,...(T.clock?{clockExcluded:0,clockInvalid:0}:{}),modeMismatch:0,unlabelledTier:0,missingGrade:0,invalidEvidence:0,late:0,nonDecided:0,missingBaseline:0,duplicates:0,otherSport:0};
+  const c=coverage[sport]={documents:0,rows:0,matched:0,...(T.clock?{clockExcluded:0,clockInvalid:0}:{}),...(sport==="DOTA2"?{orderUnverified:0,invalidOrderEvidence:0,legacyOrderMissingBaseline:0,originalOfferClockUnverified:0}:{}),modeMismatch:0,unlabelledTier:0,missingGrade:0,invalidEvidence:0,late:0,nonDecided:0,missingBaseline:0,duplicates:0,otherSport:0};
   const seen=new Set();
   for(let i=1;i<=maxIndex;i++){
    const ib=await read(a,T.base+"/index/"+i+".json");if(!ib)break;
@@ -72,7 +73,13 @@ async function run(a,{now=Date.now(),maxIndex=5000}={}){
     if(y.status!=="graded"||!["higher","lower"].includes(y.outcome)){c.nonDecided++;continue;}
     if(!Number.isFinite(y.actual)||(y.actual>x.line?"higher":y.actual<x.line?"lower":"push")!==y.outcome||!T.gradeOk(y)){c.invalidEvidence++;continue;}
     const identity=exactIdentity(sport,x);if(!identity){c.invalidEvidence++;continue;}
-    const p=T.model(x),h=T.hist(x);if(p===null||h===null){c.missingBaseline++;continue;}
+    const p=T.model(x),h=T.hist(x);
+    if(sport==="DOTA2"){
+     let order=null;try{order=await readDotaOrder(a,x,dt(gradeAt));}catch{c.invalidOrderEvidence++;}
+     if(!orderedGradeVerified(x,y,order,dt(gradeAt))){c.orderUnverified++;if(p===null||h===null){c.missingBaseline++;c.legacyOrderMissingBaseline++;}continue;}
+     if(!(dt(x.observedAt)<=dt(d.forecastAt))){c.originalOfferClockUnverified++;continue;}
+    }
+    if(p===null||h===null){c.missingBaseline++;continue;}
     const offerId=sport+":"+id;if(seen.has(offerId)){c.duplicates++;continue;}seen.add(offerId);
     if(T.modeMismatch?.(y))c.modeMismatch++;if(x.tier==null)c.unlabelledTier++;
     const row={platform:d.platform,sport,tier:tierOf(x,sport),market:x.market,line:x.line,offerId,asOf:d.forecastAt,startAt:x.startAt,...identity};

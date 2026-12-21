@@ -1,0 +1,97 @@
+"use strict";
+const {test}=require("node:test"),a=require("node:assert/strict"),B=require("../scripts/fresh-watchlist-board.cjs"),F=require("../scripts/fresh-watchlist-context.cjs"),L=require("../src/early-line-ledger.cjs"),{COLUMNS}=require("../src/partner-prizepicks-board.cjs");
+const T=Date.parse("2026-12-21T03:42:00Z"),Q=900000,iso=t=>new Date(t).toISOString();
+const revision="a".repeat(40);
+function archive(){const m=new Map();return {m,async read(k){return m.get(k)??null;},async putIfAbsent(k,v){if(m.has(k))return false;m.set(k,Buffer.from(v));return true;}};}
+function observation(s,t,id="p",line=2.5){
+ const q={projectionId:id,providerPlayerId:"player",providerGameId:"game",player:"Player",team:"BOS",opponent:"TOR",period:"Full",market:"Points",tier:"standard",status:"pre_game",offeredWagerTypes:"under_or_over",
+  eventStartsAt:iso(T+4*3600000),line,inGame:false,isLive:false,combo:false};
+ const row=COLUMNS.map(k=>q[k]??null);
+ return {...L.fromPartnerTuple(s,row,COLUMNS,iso(t)),observedAt:iso(t)};
+}
+async function capture(arc,t,observations,special={}){
+ const scopes=B.SPORTS.map(s=>({scope:"PrizePicks|"+s,status:special[s]??"ok",at:iso(t),sourceRows:observations.filter(o=>o.sport===s).length,pregame:observations.filter(o=>o.sport===s).length}));
+ return B.capture(arc,{startedAt:iso(t),observations,scopes,now:()=>t+1000});
+}
+test("fresh board archives exact original tuples for all three sports, unchanged offers included",async()=>{
+ const arc=archive(),obs=B.SPORTS.map(s=>observation(s,T));const cap=await capture(arc,T,obs);
+ a.equal(cap.status,"fresh_watchlist_board_readback_verified");a.equal(cap.entries.length,3);
+ const got=await B.load(arc,iso(T+5000));
+ a.equal(got.status,"manifest_verified");a.equal(got.inputs.length,3);
+ for(const x of got.inputs){a.deepEqual(x.d.rows,[obs.find(o=>o.sport===x.sport).source]);a.equal(x.r.observedAt,iso(T));a.equal(x.d.originalAppVerified,false);a.equal(x.lane,"early_line_watchlist");}
+ const next=await capture(arc,T+Q,B.SPORTS.map(s=>observation(s,T+Q)));
+ a.equal(next.entries.reduce((n,x)=>n+x.count,0),3);
+ a.equal((await B.load(arc,iso(T+Q+5000))).inputs[0].r.observedAt,iso(T+Q));
+});
+test("latest failed or empty scope supersedes previous offer; changed line is kept exactly",async()=>{
+ const arc=archive();await capture(arc,T,B.SPORTS.map(s=>observation(s,T)));
+ await capture(arc,T+Q,[observation("NBA",T+Q,"p",3.5)],{NFL:"rate_limited"});
+ const f=await B.load(arc,iso(T+Q+3000));
+ a.deepEqual(f.states,{NBA:"verified",NHL:"verified_empty",NFL:"source_unavailable"});
+ a.equal(f.inputs.length,1);a.equal(f.inputs[0].d.rows[0][COLUMNS.indexOf("line")],3.5);
+});
+test("digest corruption and expired/future clocks cannot authorize a capture",async()=>{
+ const arc=archive();await capture(arc,T,[observation("NBA",T)]);
+ const key=[...arc.m.keys()].find(k=>k.includes("/NBA-"));arc.m.set(key,Buffer.from("{}"));
+ const bad=await B.load(arc,iso(T+3000));a.equal(bad.states.NBA,"archive_unverified");a.equal(bad.inputs.length,0);
+ a.equal((await B.load(arc,iso(T+3*Q))).status,"manifest_missing");
+ await a.rejects(B.load(arc,iso(T-1000)),/fresh_manifest_contract/);
+});
+test("duplicate offer identity is held, never deduplicated into apparently valid proof",async()=>{
+ const arc=archive();const o=observation("NHL",T);await capture(arc,T,[o,o]);
+ const f=await B.load(arc,iso(T+4000));a.equal(f.states.NHL,"archive_unverified");a.equal(f.inputs.length,0);
+});
+test("source snapshot uses no overwrite on repeated slots",async()=>{
+ const arc=archive();await capture(arc,T,[observation("NBA",T)]);
+ const twice=await capture(arc,T+2000,[observation("NBA",T+2000,"new")]);a.equal(twice.status,"slot_already_archived");
+ a.equal((await B.load(arc,iso(T+3000))).inputs[0].d.rows[0][COLUMNS.indexOf("projectionId")],"p");
+});
+test("fresh model intake receives same digest and exact quote clock and never claims approval",async()=>{
+ const arc=archive();await capture(arc,T,B.SPORTS.map(s=>observation(s,T)));
+ const v=await F.build(arc,{now:()=>T+5000,revision,evaluate:async(_a,x,at,rev,deps)=>{
+  a.equal(rev,revision);a.equal(at,iso(T+5000));a.equal(typeof deps.contextTrial,"function");
+  return {result:{sport:x.sport,platform:x.platform,status:"evaluated",sourceDigest:x.r.sha256,observedAt:x.r.observedAt,
+    contextTrial:{eligible:1,lineupConditioned:{scored:1,changed:1,maxDelta:0.04},sportsbook:{matched:1,verifiedFit:0}}},named:[{sport:x.sport,sourceDigest:x.r.sha256,observedAt:x.r.observedAt}]};
+ }});
+ a.equal(v.status,"fresh_evaluated");a.equal(v.report.rows.length,3);a.equal(v.report.modelApproved,false);a.equal(v.report.calibrated,false);a.equal(v.evidence.NFL.lineupChanged,1);a.equal(v.evidence.NFL.verifiedFits,0);
+});
+test("score result that arrives after source age expires stays held",async()=>{
+ const arc=archive();await capture(arc,T,[observation("NBA",T)]);let t=T+5000;
+ const v=await F.build(arc,{now:()=>t,revision,evaluate:async(_a,x)=>{t=T+31*60000;return {result:{status:"evaluated",sourceDigest:x.r.sha256,observedAt:x.r.observedAt,platform:x.platform,sport:x.sport},named:[]};}});
+ a.notEqual(v.report?.rows?.length,1);a.equal(v.stats.NBA,"scoring_expired");
+});
+test("newer manifest during evaluation invalidates older score instead of publishing",async()=>{
+ const arc=archive();await capture(arc,T,[observation("NBA",T)]);let t=T+5000;
+ const v=await F.build(arc,{now:()=>t,revision,evaluate:async(_a,x)=>{await capture(arc,T+Q,[observation("NBA",T+Q,"p",3.5)]);t=T+Q+5000;
+  return {result:{status:"evaluated",sourceDigest:x.r.sha256,observedAt:x.r.observedAt,platform:x.platform,sport:x.sport},named:[{}]};}});
+ a.equal(v.status,"snapshot_superseded");a.equal(v.report,undefined);
+});
+test("keeper requests existing Discord delivery only after nonempty verified snapshot and no active run",async()=>{
+ const K=require("../scripts/early-line-keeper.cjs");const dispatched=[];let calls=0,active=false,t=T;
+ const gh={runs:async file=>file==="discord-bot-destinations.yml"&&active?[{status:"in_progress",event:"schedule"}]:[],dispatch:async(f,i)=>{dispatched.push([f,i]);return true;}};
+ const watch=async()=>{calls++;return {status:"recorded",watchlistBoard:{status:"fresh_watchlist_board_readback_verified",entries:[{sport:"NBA",status:"archive_readback_verified",count:5}]}};};
+ const r=await K.keep({}, {gh,self:7,now:()=>t,sleep:async ms=>{t+=ms;active=true;},lifetime:Q,watch,log:()=>{}});
+ a.equal(calls,2);a.equal(r.watchlistDispatches,1);a.equal(dispatched.filter(x=>x[0]==="discord-bot-destinations.yml").length,1);
+});
+test("bounded scoring failure leaves ordinary delivery process alive with no admitted report",async()=>{
+ const arc=archive();await capture(arc,T,[observation("NBA",T)]);
+ const v=await F.runBounded(arc,{now:()=>T+5000,runChild:async()=>{throw Error("timeout");}});
+ a.equal(v.status,"scoring_timeout_or_unverified");a.deepEqual(v.inputs,[]);a.equal(v.report,undefined);
+});
+test("bounded child returns only derived research and original board is re-read by parent",async()=>{
+ const arc=archive();await capture(arc,T,[observation("NBA",T)]);
+ const v=await F.runBounded(arc,{now:()=>T+5000,runChild:async(p)=>{
+  const f=await B.load(arc,iso(T+5000));require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:f.manifestDigest,report:{results:[],rows:[]}}));
+ }});
+ a.equal(v.inputs.length,1);a.equal(v.inputs[0].r.observedAt,iso(T));a.equal(v.status,"fresh_evaluated");
+});
+test("posted fresh offers remain exactly recoverable next day for official-final grading",async()=>{
+ const arc=archive();await capture(arc,T,[observation("NBA",T)]);const old=(await B.load(arc,iso(T+5000))).inputs[0];
+ await capture(arc,T+Q,[observation("NBA",T+Q,"p",3.5)]);
+ const pick={sport:"NBA",sourceDigest:old.r.sha256,observedAt:old.r.observedAt};
+ const x=await B.findArchived(arc,pick,T+86400000);a.equal(x.r.sha256,old.r.sha256);a.equal(x.d.rows[0][COLUMNS.indexOf("line")],2.5);
+ a.equal(await B.findArchived(arc,{...pick,sourceDigest:"f".repeat(64)},T+86400000),null);
+ const record=require("../scripts/goblin-watchlist-record.cjs");
+ const ids=await record.resolveIdentities(arc,[{...pick,offerId:"p"}],{discover:async()=>[],convert:()=>[{offerId:"p"}],asOfIdentity:async()=>({events:[]}),exactOffers:()=>[{offerId:"p",playerId:"official",eventId:"g",startAt:iso(T+4*3600000)}]},"2026-12-20",T+86400000);
+ a.equal(ids.get("p").playerId,"official");
+});

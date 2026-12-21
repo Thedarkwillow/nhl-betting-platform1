@@ -52,7 +52,7 @@ test("exact strict 15 minute gate and board expiry",()=>{
 });
 test("immutable pending ledger, attestation, routes, duplicate suppression, protected recheck",async()=>{
  const z=setup("NHL","goblin"),a=archive(),b=I.boundary(),ops=options(z);
- const out=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);assert.equal(out.stats.status,"pending_context_ledger_readback_verified");assert.equal(a.m.size,1);assert.equal(out.items.length,1);
+ const out=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);assert.equal(out.stats.status,"pending_context_ledger_readback_verified");assert.equal(a.m.size,2);assert.equal(out.items.length,1);
  const it=out.items[0];assert.equal(it.deliveryType,"incompleteContextResearch");assert.ok(it.content.includes(I.LABEL));assert.ok(it.content.includes("Participation: unconfirmed"));assert.ok(!it.content.includes("%"));
  assert.equal(await b.allowed(a,it,now,ops),true);assert.equal(await b.allowed(a,{...it,content:"altered"},now,ops),false);
  assert.equal(await b.allowed(a,{...it,dest:"recommendations"},now,ops),false);
@@ -63,7 +63,7 @@ test("immutable pending ledger, attestation, routes, duplicate suppression, prot
  assert.equal(routes.selectRoute(it,{status:"legacy"}).status,"blocked");
  assert.equal(routes.selectRoute(it,{status:"verified",routes:{NHL:"channel"}}).key,"NHL");
  assert.equal(routes.selectRoute(it,{status:"verified",routes:{NHL:"channel"}},"standard").status,"unrelated");
- assert.equal((await b.prepare(a,z.fresh,z.proofs,now,convert,it.members,ops)).items.length,0);assert.equal(a.m.size,1);
+ assert.equal((await b.prepare(a,z.fresh,z.proofs,now,convert,it.members,ops)).items.length,0);assert.equal(a.m.size,2);
  assert.equal((await b.prepare(a,z.fresh,z.proofs,now,convert,[],{...ops,protectedWindow:()=>true})).items.length,0);
 });
 test("changed evidence revisions and complete status never enter incomplete route",async()=>{
@@ -129,4 +129,46 @@ test("approaching cutoff gets priority within cohort; opposing sides and unchang
  const chosen=I.select([high,urgent,secondSide],[],6,now);assert.equal(chosen.length,2);assert.equal(chosen[0].candidateId,urgent.candidateId);
  const moved=setup();moved.r.line=moved.o.line=moved.q.line=11.5;const p=moved.proofs.get("PrizePicks|NBA");p.rows=new Map([[JSON.stringify([moved.o.offerId,moved.r.tier,moved.r.side,moved.r.market,11.5,Date.parse(start)]),moved.q]]);
  assert.notEqual(collect(moved).rows[0].candidateId,v.candidateId);
+});
+
+
+
+// The cap counts unique candidates across tiers and repeated runs, including
+// reserved but not yet confirmed sends; changed evidence for an admitted ID
+// can still be revised and the pending ledger retains the unposted universe.
+test("daily quota survives separate executions and permits existing revisions",async()=>{
+ const a=archive(),used=[],first=setup();
+ for(let i=0;i<7;i++){
+  const z=setup(i%2?"NFL":"NBA",i%2?"goblin":"standard");
+  const p=z.proofs.get("PrizePicks|"+z.q.sport);p.rows.delete(z.key);
+  z.q.offerId=z.o.offerId="native-"+i;z.q.playerId="official-"+i;z.q.providerPlayerId=z.o.providerPlayerId="player-"+i;
+  z.q.eventId="event-"+i;z.q.providerEventId=z.o.providerEventId="provider-event-"+i;z.r.player=z.o.identity.player="Verified "+i;
+  p.rows.set(JSON.stringify([z.o.offerId,z.r.tier,z.r.side,z.r.market,z.r.line,Date.parse(start)]),z.q);
+  const result=await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,[],options(z));
+  assert.equal(result.items.length,i<6?1:0);
+  assert.equal(result.stats.dailyAdmitted,Math.min(i+1,6));
+  if(i<6)used.push({z,item:result.items[0]});
+ }
+ const {z,item}=used[0];
+ z.q.archivedContextShadow.availability={status:"available",positiveParticipationVerified:true,reportedAt:at,digest:D};
+ z.q.lineupConditionedShadow.playerParticipationVerified=true;
+ const update=await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,item.members,options(z));
+ assert.equal(update.items.length,1);assert.equal(update.stats.dailyAdmitted,6);
+ assert.equal(update.items[0].members[0].candidateId,item.members[0].candidateId);
+});
+test("confirmed earlier daily candidates consume all slots before new admission",async()=>{
+ const z=setup(),a=archive(),rows=collect(z).rows,history=Array.from({length:6},(_,i)=>({researchContext:"incomplete",candidateId:i.toString(16).repeat(64),gameStartAt:start}));
+ assert.equal(I.select(rows,history,6,now).length,0);
+ const r=await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,history,options(z));
+ assert.equal(r.items.length,0);assert.equal(r.stats.dailyAdmitted,6);assert.equal(r.stats.dailyRemaining,0);
+ assert.equal(a.m.size,7);
+});
+test("invalid admission receipt fails closed; no protected reservation",async()=>{
+ const z=setup(),a=archive();
+ const key="morning/early-line-v1/pending-context-v1/2026-12-21/daily-admission/0.json";
+ a.m.set(key,Buffer.from("{}"));
+ await assert.rejects(I.boundary().prepare(a,z.fresh,z.proofs,now,convert,[],options(z)),/daily_admission_invalid/);
+ const fresh=archive();
+ assert.equal((await I.boundary().prepare(fresh,z.fresh,z.proofs,now,convert,[],{...options(z),protectedWindow:()=>true})).items.length,0);
+ assert.equal(fresh.m.size,0);
 });

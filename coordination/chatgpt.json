@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-21T09:58:03Z",
+  "updatedAt": "2026-12-21T15:50:25Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -320,21 +320,16 @@
     },
     {
       "task": "RP-CURRENT-01-TRAD-CONTEXT-READINESS-03 — TEMP-READINESS-HEAP",
-      "status": "blocked",
+      "status": "active",
       "paths": [
         "scripts/independent-current-context-readiness.cjs",
-        "test/independent-current-context-readiness.test.cjs"
+        "test/independent-current-context-readiness.test.cjs",
+        "docs/development-reports/2026-12-21-readiness-heap.md"
       ],
       "prs": [],
-      "temporaryCoverage": {
-        "owner": "claude-models",
-        "authorizedFrom": "2026-12-18T14:51:00Z",
-        "expiresAt": "2026-12-22T14:51:00Z",
-        "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job."
-      },
-      "lastVerified": "Readiness OOM observed; candidate patch in issue #1287.",
-      "next": "Reconcile #646 path ownership before any remote code. Verify actual readiness counts after successful production.",
-      "dependsOn": "Open #646 unresolved; no substantive edit."
+      "lastVerified": "Dec 21 07:49 PT: main ede9e580d, #646 exact head bcbea81f touches readiness script only with a distinct targeted NBA refresh hunk (not the history-memory repair); no active readiness job found. Earlier local parity of sport-scoped historical cleaning passed; no live proof.",
+      "next": "After this coordination PR is accepted, scope to per-sport load/clean and tests only; retain #646's distinct NBA refresh hunk for separate reconciliation, do not merge its stale branch or add calls. Compare counts with original, check hosted tests and next genuine readiness run.",
+      "dependsOn": "Dec 21 standing owner transfer, #646 path explicitly reconciled as a distinct nonoverlapping hunk; recheck #646 head and all claims/jobs immediately before repair. No schedule changes."
     },
     {
       "task": "NEON-NATIVE-OFFERS / NEON-PREDICTIONS-GRADES — TEMP-NEON-BATCH",
@@ -441,6 +436,21 @@
       "lastVerified": "Dec 21 01:58 PT: main scheduler context binding only 11/16 PT; dedicated 7/10 hour branch only late recovery, audit, snapshot. Native binding cron 45 15,18 UTC is fixed PST and shifts to 08:45/11:45 PDT. Workflow guard uses exclusive upper bounds 460/640 while repository policy is inclusive. #1276 head c81266ad still open/conflicting; all 29 open PR changed-path lists reviewed, no other dispatcher overlaps found.",
       "next": "Reconcile #1276 without adding unapproved protected-window dispatch; implement dedicated backup 07:45–07:54/10:45–10:54 Pacific on existing ticks, exact same-slot native/dispatch guard, all active/queued main runs excluded, fail closed truncated listing, DST and boundaries. Verify actual production scheduling separately; no new cron/provider calls. Workflow guard upper-bound discrepancy requires separate exact path claim if edited.",
       "dependsOn": "Open #1276 overlap, live run listing not verified; claim proposal is not permission to bypass either. No deployment or dispatch until safe."
+    },
+    {
+      "task": "RP-CHALLENGER-V5-124 / RP-GOBLIN-PROBABILITY-129 — EVALUATOR-PHASE-DIAGNOSTICS",
+      "status": "active",
+      "paths": [
+        "scripts/evaluate-challenger-v5.cjs",
+        "scripts/evaluate-tier-challengers.cjs",
+        "test/evaluator-phase-diagnostics.test.cjs",
+        "scripts/evaluator-phase-diagnostics.cjs",
+        "docs/development-reports/2026-12-21-evaluator-runtime.md"
+      ],
+      "prs": [],
+      "lastVerified": "V5 50805948726 and tier prepare 50799599860 stopped with exit 143; current report has no independent advanced fit. No matching open source PR or currently running V5/tier job on Dec 21 07:49 PT. Latest active snapshot 50837673799 and grade 50826577492 unaffected.",
+      "next": "Count-only phase start/completion elapsed and heap logging; exact pregame NBA injury-report mapping memo by game start with parity; preserve evaluator outputs, revisions, thresholds and quotas. Verify existing scheduled successor; do not dispatch duplicates or force nonzero weights.",
+      "dependsOn": "Standing owner transfer Dec 21 06:23 PT; prior Claude Models evaluator claims superseded only for these paths. Own lane only; after checked coordination PR merge, recheck all claims/jobs."
     }
   ],
   "handoffs": [
@@ -686,5 +696,5 @@
     "cm-2026-12-12-context-holds-downstream",
     "ci-2026-12-12-chatgpt-claim-transfer"
   ],
-  "note": "Owner confirmed Claude absence Dec18 06:51 PT–Dec22 06:51 PT, authorized temporary coverage and approved consolidation of #1052/#1089 on Dec19 PT. Both historic PRs' outstanding handoffs and #1052 dated evidence preserved. Prior transferred claims remain done (ownership release, not task completion). New narrow claims are blocked pending accepted coordination and fresh overlap checks; original lanes unchanged and handback required. #1276/#1277 remain separate; no competing edits. No direct main writes, monitor merge, paid pulls, replay, direct Discord sends, frozen revisions or roadmap completion. Protected windows unchanged; no extension."
+  "note": "Owner confirmed Claude absence Dec18 06:51 PT–Dec22 06:51 PT, authorized temporary coverage and approved consolidation of #1052/#1089 on Dec19 PT. Both historic PRs' outstanding handoffs and #1052 dated evidence preserved. Prior transferred claims remain done (ownership release, not task completion). New narrow claims are blocked pending accepted coordination and fresh overlap checks; original lanes unchanged and handback required. #1276/#1277 remain separate; no competing edits. No direct main writes, monitor merge, paid pulls, replay, direct Discord sends, frozen revisions or roadmap completion. Protected windows unchanged; no extension.\nOwner directive Dec 21 06:23 PT supersedes the temporary coverage expiry/monitor-only restriction: ChatGPT has standing project development ownership; only scoped nonoverlapping branches/eligible own PR merges outside capture windows, no paid calls, extra schedules, frozen changes, direct Discord or production database writes. Historical Claude claims are preserved as provenance; exact scopes below are rechecked with all open PRs and jobs before mutation."
 }

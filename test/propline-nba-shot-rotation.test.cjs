@@ -1,0 +1,70 @@
+"use strict";
+const {test}=require("node:test"),a=require("node:assert/strict");
+const {reconcile,scoreMatch,historicalRoles,F}=require("../scripts/propline-nba-shot-rotation.cjs");
+const P=require("../scripts/nba-shot-zone-paper.cjs");
+const at="2026-12-20T23:00:00.000Z",startAt="2026-12-18T01:00:00.000Z",raw=x=>Buffer.from(JSON.stringify(x));
+function data(){
+ const rows=[],players=[],stats=[],plays=[],starters={home:[],away:[]};
+ const score={id:"123",sport_key:"basketball_nba",status:"final",completed:true,commence_time:startAt,home_team:"Test Home",away_team:"Test Away",home_score:20,away_score:20};
+ let action=0;
+ for(const [side,tm,opp] of [["home","AAA","BBB"],["away","BBB","AAA"]])for(let i=0;i<5;i++){
+  const id=String(rows.length+1),pid="nba:"+id;
+  rows.push({playerId:Number(id),team:tm,opponent:opp,home:side==="home",appeared:true,identityVerified:true,officialGameFinalVerified:true,minutes:48,points:4,threePointersMade:0,fieldGoalsAttempted:3,fieldGoalsMade:2,threePointersAttempted:0,freeThrowsMade:0});
+  players.push({player_id:pid,nba_person_id:Number(id),team:side,team_tricode:tm,played:true,starter:true});starters[side].push(pid);
+  for(const result of ["made","made","missed"])plays.push({id:++action,type:"2pt",team:side,team_tricode:tm,player_id:pid,shot_result:result});
+  for(const [stat_type,stat_value] of Object.entries({points:4,threes:0,minutes:48,shot_rim_fga:3,shot_rim_fgm:2}))stats.push({player_id:pid,team_abbr:tm,stat_type,stat_value});
+ }
+ while(plays.length<60)plays.push({id:++action,type:"timeout"});
+ const doc={startAt,capturedAt:"2026-12-18T04:00:00Z",rows},target={id:"0022600123",doc,raw:raw(doc),home:"AAA",away:"BBB"};
+ return {target,score,play:{...score,event_id:"123",nba_game_id:target.id,final:true,players,plays,starters},stats:{...score,stats}};
+}
+test("reconciles native game/player, complete starters, official tracking zones, play totals and retained final",()=>{
+ const d=data(),g=reconcile(d.target,d.score,raw(d.play),raw(d.stats),at);
+ a.equal(g.coordinateFrame,F);a.equal(g.rows.length,10);a.deepEqual(g.rows[0].zones,[[3,2],[0,0],[0,0],[0,0],[0,0]]);a.equal(g.starters.AAA.length,5);
+ a.equal(scoreMatch([d.score,{...d.score,id:"124"}],d.target),null);
+ const role=historicalRoles([{readbackAt:at,sha256:"a".repeat(64),games:[g]}],at);
+ a.equal(role[0].eventId,"22600123");a.equal(role[0].startAt,startAt);a.equal(role.length,2);
+ a.equal(historicalRoles([{readbackAt:"2026-12-21T00:00:00Z",games:[g]}],at).length,0);
+});
+test("rejects missing/mismatched native identity, unverified totals, partial tracking and nonfinal rows",()=>{
+ for(const mutate of [
+  d=>d.play.nba_game_id="0022609999",
+  d=>d.play.final=false,
+  d=>d.play.starters.home.pop(),
+  d=>d.play.players[0].played=false,
+  d=>d.stats.stats.find(x=>x.stat_type==="shot_rim_fga").stat_value=4,
+  d=>d.stats.stats=d.stats.stats.filter(x=>x.stat_type!=="shot_rim_fga"),
+  d=>d.stats.stats=d.stats.stats.filter(x=>!x.stat_type.startsWith("shot_")),
+  d=>d.play.plays[0].shot_result="missed",
+  d=>d.target.doc.rows[0].identityVerified=false,
+  d=>d.score.home_score=19
+ ]){const d=data();mutate(d);a.throws(()=>reconcile(d.target,d.score,raw(d.play),raw(d.stats),at));}
+});
+test("shot-zone packet enforces complete starter IDs for the distinct tracking frame",()=>{
+ const d=data(),g=reconcile(d.target,d.score,raw(d.play),raw(d.stats),at);
+ a.throws(()=>P.validate({kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:at,games:[{...g,starters:{...g.starters,AAA:["6","1","2","3","4"]}}]}),/starters/);
+});
+test("tracking shot-zone opponent adjustment is compared to the same neutral estimator and never mixes geometric zones",()=>{
+ const games=Array.from({length:35},(_,i)=>{
+  const home=i<8?"ORL":"LAL",away=i>=8&&i<13?"WAS":"CHI";
+  const rows=[[home,away],[away,home]].flatMap(([team,opponent],j)=>Array.from({length:5},(_,l)=>{
+   const m=opponent==="WAS"?4:2,t=opponent==="WAS"?3:1;
+   return {playerId:String(i<8&&j===0&&l===0?111:200+i*10+j*5+l),team,opponent,zones:[[5,m],[2,1],[2,1],[4,t],[2,1]],ft:2,points:2+(m+2)*2+(t+1)*3,threes:t+1};
+  }));
+  return {eventId:"00226"+String(i+1).padStart(5,"0"),startAt:new Date(Date.UTC(2026,10,i%28+2,18)).toISOString(),home,away,officialDigest:"a".repeat(64),independentDigest:"b".repeat(64),coordinateFrame:F,starters:Object.fromEntries([home,away].map(t=>[t,rows.filter(r=>r.team===t).map(r=>r.playerId)])),rows};
+ });
+ const p={kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:at,readbackAt:at,sha256:"a".repeat(64),games};P.validate(p);
+ const offer={sport:"NBA",period:"full_game",market:"points",team:"ORL",opponent:"WAS",playerId:"111",eventId:"22600999",startAt:"2026-12-21T03:00:00Z",line:16.5};
+ const x=P.prepareTracking([p],at)(offer);a.ok(x);a.equal(x.revision,"nba_tracking_zone_reconciled_shadow_v1");a.notDeepEqual(x.probability,x.neutralProbability);a.equal(x.approved,false);
+ const {adjustment}=require("../scripts/v5-role-workload-pregame.cjs"),y=adjustment(.5,null,null,null,x);
+ a.equal(y.status,"scored");a.notEqual(y.result,.5);a.equal(y.ingredients[0].kind,"nba_tracking_zone_defense_delta");
+ a.equal(adjustment(.5,{status:"withheld_player_availability"},null,null,x).status,"availability_hold");
+ const {evaluate}=require("../src/morning-paper-calibration.cjs");
+ const graded={...offer,asOf:at,eventId:"22600999",outcome:"higher",officialFinalAt:"2026-12-21T06:00:00Z",platform:"PrizePicks",tier:"standard",probability:{higher:.5,lower:.5},baseline:{higher:.5,lower:.5},trackingShotZoneShadow:x};
+ const result=evaluate([graded],null).defensiveMatchupValidation.shotZoneTracking;
+ a.equal(result.length,1);a.equal(result[0].paired.decisionCount,1);a.equal(result[0].status,"insufficient_independent_sample");a.equal(result[0].approved,false);
+ a.equal(evaluate([{...graded,trackingShotZoneShadow:{...x,knownThrough:"2026-12-21T04:00:00Z"}}],null).defensiveMatchupValidation.shotZoneTracking.length,0);
+
+ const legacy={...p,games:p.games.slice(8).map(g=>({...g,coordinateFrame:"geometric"}))};
+ a.equal(P.prepare([{...p,games:p.games.slice(0,8)},legacy],at)(offer),null);
+});

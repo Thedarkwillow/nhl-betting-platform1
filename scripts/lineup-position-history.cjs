@@ -63,9 +63,21 @@ function marketRows(sport,rp){
 }
 async function prepare(a,sport,at,rp,events=[],{includeNhlHistory=true}={}){
  const providerClaims=await require("./role-propline-archive-reader.cjs").read(a,sport,at).catch(()=>[]);
- if(sport==="NBA")return {providerClaims,publishedFive:[],nbaHistoryRoles:roles.nbaHistory(rp,at)};
+ if(sport==="NBA"){
+  const shot=await require("./nba-shot-zone-paper.cjs").readPackets(a,at).catch(()=>[]);
+  const additional=require("./propline-nba-shot-rotation.cjs").historicalRoles(shot,at),m=new Map();
+  for(const evidence of [...roles.nbaHistory(rp,at),...additional]){
+   if(!/^\d+$/.test(String(evidence.eventId))||!Number.isFinite(dt(evidence.startAt)))continue;
+   const r={...evidence,eventId:String(Number(evidence.eventId)),startAt:new Date(dt(evidence.startAt)).toISOString()};
+   const k=JSON.stringify([r.eventId,r.team,dt(r.startAt)]),prior=m.get(k);
+   if(!m.has(k))m.set(k,r);
+   else if(!prior||JSON.stringify(prior.starterIds.slice().sort())!==JSON.stringify(r.starterIds.slice().sort()))m.set(k,null);
+  }
+  return {providerClaims,publishedFive:[],nbaHistoryRoles:[...m.values()].filter(Boolean),shotZoneLookup:require("./nba-shot-zone-paper.cjs").prepareTracking(shot,at)};
+ }
  if(sport==="NHL")return {providerClaims,nhlHistoryRoles:includeNhlHistory?await nhlHistorical(a,at).catch(()=>[]):[],lineupPresenceRows:presenceRows(sport,rp),lineupMarketRows:[...marketRows(sport,rp),...await require("./collect-nhl-power-play-workload.cjs").read(a,rp,events,at).catch(()=>[])],...await goalieInputs(a,at,events).catch(()=>({}))};
  if(sport==="NFL")return {providerClaims,nflSnapPacket:await require("./collect-nfl-position-snaps.cjs").read(a,at).catch(()=>null)};
  return {};
 }
 module.exports={prepare,nhlHistorical,presenceRows,marketRows};
+

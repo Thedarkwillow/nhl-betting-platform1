@@ -72,7 +72,7 @@ function rankContrast(history,offer,at,current,roles){
  return {kind:"nfl_exact_archived_listed_rank_split",delta:shrink*(c-b),matchedGames:same.length,otherGames:other.length,rank:current.depth.rank,sourceDigests:[...digests].sort(),baseline:b,conditioned:c};
 }
 function sportsSchedule(events,sport){return {games:events.filter(e=>e.sport===sport&&e.teams?.length===2&&e.teams.some(t=>t.homeAway==="home")&&e.teams.some(t=>t.homeAway==="away")).map(e=>({eventId:String(e.eventId),startAt:e.startAt,home:e.teams.find(t=>t.homeAway==="home").code,away:e.teams.find(t=>t.homeAway==="away").code,status:1}))};}
-function adjustment(parent,context,depth,rank=null){
+function adjustment(parent,context,depth,rank=null,shot=null){
  if(context?.status==="withheld_player_availability"||/^(out|inactive|doubtful|questionable|news_ruled_out)$/i.test(depth?.availability?.status??""))return {status:"availability_hold"};
  const ingredients=[];
  // Workload scenario contrasts are centered on their own neutral distribution,
@@ -88,6 +88,12 @@ function adjustment(parent,context,depth,rank=null){
   if(Number.isFinite(base)&&Number.isFinite(next))ingredients.push({kind:"nfl_listed_depth_recent_workload_kernel",delta:.5*(next-base)});
  }
  if(rank&&Number.isFinite(rank.delta)){ingredients.push(rank);}
+ // Separate source-backed tracking-zone adjustment, centered on the
+ // identical unadjusted historical shot estimator (not a new base model).
+ if(shot?.revision==="nba_tracking_zone_reconciled_shadow_v1"&&shot.researchOnly===true&&shot.approved===false&&shot.packets?.length&&shot.packets.every(hash)){
+  const base=conditional(shot.neutralProbability),next=conditional(shot.probability);
+  if([base,next].every(x=>Number.isFinite(x)&&x>=0&&x<=1))ingredients.push({kind:"nba_tracking_zone_defense_delta",delta:.5*(next-base)});
+ }
  if(!ingredients.length)return {status:"no_supported_context"};
  const result=clamp(parent+ingredients.reduce((s,x)=>s+x.delta,0)/ingredients.length);
  return {status:"scored",result,ingredients,delta:result-parent};
@@ -111,12 +117,13 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  for(const sport of sports){
   if(S.protectedWindow(clock()))return {status:"protected_window_skip",date};
   const pp=parents.filter(p=>p.row.sport===sport&&!seen.has(key(p.row))).flatMap(p=>{const g=offered.get(key(p.row));return g?[{...p,offer:g}]:[];});
-  const count=summary[sport]={selected:pp.length,sourceClaims:0,sourceDigests:0,changed:0,scored:0,held:0,noSupportedContext:0,depthRows:0};
+  const count=summary[sport]={selected:pp.length,sourceClaims:0,sourceDigests:0,changed:0,scored:0,held:0,noSupportedContext:0,depthRows:0,nbaStarterHistory:0,shotZoneSupported:0};
   if(!pp.length)continue;
   const board={sport,date,observedAt:at};
   const statuses=await readStatuses(a,board),pv=sport==="NHL"?await preview.read(a,at):[];
   const rp=sport==="NFL"?null:await require("./morning-court-ice-role-shadow.cjs").readPacket(a,sport,at).catch(()=>null);
   const inputs=await P.prepare(a,sport,at,rp,events,{includeNhlHistory:pv.length>0});
+  count.nbaStarterHistory=inputs.nbaHistoryRoles?.length??0;
   const roleEvidence=sport==="NFL"?await require("./collect-nfl-lineup-role-evidence.cjs").read(a,at):{claims:[]};
   count.powerPlayHistory=(inputs.lineupMarketRows??[]).filter(r=>r.workload?.unit==="power_play_minutes").length;
   count.startingQbHistory=roleEvidence.history?.doc.rows.length??0;count.snapHistory=inputs.nflSnapPacket?.rows.length??0;
@@ -135,14 +142,15 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
    const base={higher:parent,lower:1-parent,tie:0};
    const contextual=M.evaluate(ix,{...p.offer,archivedContextShadow:{status:"paper_challenger",knownThrough:p.doc.clock,probability:base}},ctx,at,{allowEarlierBaseline:true});
    const rank=d?rankContrast(hist,p.offer,at,d,priorDepth):null;
-   const adjusted=adjustment(parent,contextual,d,rank);
+   const shot=inputs.shotZoneLookup?.(p.offer)??null;if(shot)count.shotZoneSupported++;
+   const adjusted=adjustment(parent,contextual,d,rank,shot);
    if(adjusted.status==="availability_hold"){count.held++;continue;}
    if(adjusted.status!=="scored"){count.noSupportedContext++;continue;}
    const result=Math.round(adjusted.result*1e5)/1e5;
    count.scored++;if(Math.abs(result-parent)>1e-9)count.changed++;
    output.push({platform:p.row.platform,sport,market:p.row.market,tier:p.row.tier,offerId:p.row.offerId,asOf:p.row.asOf,startAt:p.row.startAt,line:p.row.line,
     playerId:p.offer.playerId,eventId:p.offer.eventId,pHigher:{[CONTROL]:parent,[MODEL]:result},sourceParent:p.doc.key,parentReadbackAt:p.doc.readbackAt,parentRevision:p.doc.revisions.v5_pregame,
-    evidence:{identityDigests:digests,claimDigests:[...new Set(ctx.map(x=>x.digest))],depthDigest:d?dp.digest:null,depthSource:d?.source?.digest??null,startingQbHistoryDigest:roleEvidence.history?.digest??null,snapHistoryDigest:inputs.nflSnapPacket?.packetDigest??null,context:contextual,adjusted},approved:false,calibrated:false});
+    evidence:{identityDigests:digests,claimDigests:[...new Set(ctx.map(x=>x.digest))],depthDigest:d?dp.digest:null,depthSource:d?.source?.digest??null,startingQbHistoryDigest:roleEvidence.history?.digest??null,snapHistoryDigest:inputs.nflSnapPacket?.packetDigest??null,context:contextual,shotZone:shot,adjusted},approved:false,calibrated:false});
   }
  }
  if(S.protectedWindow(clock()))return {status:"protected_window_skip",date,summary};
@@ -150,7 +158,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  if(!kept.length)return {status:"no_supported_prospective_rows",date,summary,paidRequests:0};
  let archived=0;const revisions=new Map();
  // Code and source parent version identify genuine comparator revisions.
- const own=sha(Buffer.concat([__filename,require.resolve("../src/lineup-conditioned-research.cjs"),require.resolve("../src/nfl-depth-chart-context.cjs"),require.resolve("./lineup-conditioned-receipts.cjs"),require.resolve("./lineup-position-history.cjs"),require.resolve("./role-propline-archive-reader.cjs"),require.resolve("../src/lineup-position-evidence.cjs"),require.resolve("../src/nfl-position-snap-evidence.cjs"),require.resolve("../src/nhl-power-play-evidence.cjs"),require.resolve("./collect-nhl-power-play-workload.cjs"),require.resolve("./nhl-pp-final-schedule.cjs")].map(f=>fs.readFileSync(f))));
+ const own=sha(Buffer.concat([__filename,require.resolve("../src/lineup-conditioned-research.cjs"),require.resolve("../src/nfl-depth-chart-context.cjs"),require.resolve("./lineup-conditioned-receipts.cjs"),require.resolve("./lineup-position-history.cjs"),require.resolve("./nba-shot-zone-paper.cjs"),require.resolve("./propline-nba-shot-rotation.cjs"),require.resolve("./role-propline-archive-reader.cjs"),require.resolve("../src/lineup-position-evidence.cjs"),require.resolve("../src/nfl-position-snap-evidence.cjs"),require.resolve("../src/nhl-power-play-evidence.cjs"),require.resolve("./collect-nhl-power-play-workload.cjs"),require.resolve("./nhl-pp-final-schedule.cjs")].map(f=>fs.readFileSync(f))));
  for(const r of kept){const a=revisions.get(r.parentRevision)??[];a.push(r);revisions.set(r.parentRevision,a);}
  for(const [parentRevision,rows] of revisions){
   if(S.protectedWindow(clock()))break;
@@ -166,3 +174,4 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
 }
 if(require.main===module)run(require("./morning-board-identity-join.cjs").archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"role_workload_failed",reason:/^[a-z_]+$/.test(e?.message??"")?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={run,adjustment,latestParents,uniqueOffers,readDepth,rankContrast};
+

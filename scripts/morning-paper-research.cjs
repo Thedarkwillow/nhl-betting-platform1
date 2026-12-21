@@ -207,8 +207,8 @@ async function storeFrame(a,base,f,clock){
  await immutable(a,base+"/receipt.json",bytes({kind:"morning_paper_freeze_receipt_v1",digest,readbackAt,rows:f.rows.length}));
  const byMarket={};
  for(const row of f.rows){
-  const m=byMarket[row.market]??={frozen:0,positionShadow:0,shotZoneShadow:0,teamMatchupShadow:0,weatherShadow:0,weatherAdjusted:0,rushEfficiencyShadow:0,rushSevereWeather:0};
-  m.frozen++;if(row.positionShadow)m.positionShadow++;if(row.shotZoneShadow)m.shotZoneShadow++;if(row.teamMatchupShadow)m.teamMatchupShadow++;
+  const m=byMarket[row.market]??={frozen:0,positionShadow:0,shotZoneShadow:0,trackingShotZoneShadow:0,teamMatchupShadow:0,weatherShadow:0,weatherAdjusted:0,rushEfficiencyShadow:0,rushSevereWeather:0};
+  m.frozen++;if(row.positionShadow)m.positionShadow++;if(row.shotZoneShadow)m.shotZoneShadow++;if(row.trackingShotZoneShadow)m.trackingShotZoneShadow++;if(row.teamMatchupShadow)m.teamMatchupShadow++;
   if(row.weatherShadow){m.weatherShadow++;if(row.weatherShadow.adjustment<1)m.weatherAdjusted++;}
   if(row.rushEfficiencyShadow){m.rushEfficiencyShadow++;if(row.rushEfficiencyShadow.weather?.severe)m.rushSevereWeather++;}
  }
@@ -272,13 +272,14 @@ async function makeFreeze(a,env,clock=now){
     }
    }catch{for(const row of f.rows)delete row.positionShadow;positionStatus="position_archive_or_evidence_unverified";}
    for(const row of f.rows)if(goalieRows.has(row.offerId)&&row.market==="saves")row.positionShadow=goalieRows.get(row.offerId);
-   let shotZoneStatus;
+   let shotZoneStatus,trackingShotZoneStatus;
    if(sport==="NBA"&&f.rows.some(r=>["points","threePointersMade"].includes(r.market)))try{
-    const packets=await shotPaper.readPackets(a,s.obs),shot=shotPaper.prepare(packets,s.obs);
-    for(const r of f.rows){const x=shot(r);if(x)r.shotZoneShadow=x;}
+    const packets=await shotPaper.readPackets(a,s.obs),shot=shotPaper.prepare(packets,s.obs),tracking=shotPaper.prepareTracking(packets,s.obs);
+    for(const r of f.rows){const x=shot(r),y=tracking(r);if(x)r.shotZoneShadow=x;if(y)r.trackingShotZoneShadow=y;}
+    trackingShotZoneStatus=f.rows.some(r=>r.trackingShotZoneShadow)?"tracking_shot_zone_shadow_attached":"insufficient_verified_tracking_zone_sample";
     shotZoneStatus=!packets.length?"verified_shot_packet_unavailable_as_of_board":f.rows.some(r=>r.shotZoneShadow)?
       "shot_zone_shadow_attached":"insufficient_reconciled_shot_matchup_sample";
-   }catch{for(const row of f.rows)delete row.shotZoneShadow;shotZoneStatus="shot_evidence_unverified";}
+   }catch{for(const row of f.rows){delete row.shotZoneShadow;delete row.trackingShotZoneShadow;}shotZoneStatus="shot_evidence_unverified";trackingShotZoneStatus="tracking_evidence_unverified";}
    let teamPacket=null;
    let teamMatchupStatus="no_eligible_frozen_offers";
    if(f.rows.length)try{
@@ -333,7 +334,7 @@ async function makeFreeze(a,env,clock=now){
     if(!sameSlot(clock(),date,slot))return {sport,platform,status:"closed_slot",sourceRequests:0};
     if(!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
    }
-   return {sport,platform,lane:targetLane,source:s.source,sourceRequests:s.requests,identityContext:identityContext.diagnostics,positionStatus,teamMatchupStatus,parityCounts,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
+   return {sport,platform,lane:targetLane,source:s.source,sourceRequests:s.requests,identityContext:identityContext.diagnostics,positionStatus,teamMatchupStatus,parityCounts,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),...(trackingShotZoneStatus?{trackingShotZoneStatus}:{}),
     ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,platform,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));
@@ -543,3 +544,4 @@ if(require.main===module)(async()=>{
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
 })().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
 module.exports={diagnosePending,mergeCounts,gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};
+

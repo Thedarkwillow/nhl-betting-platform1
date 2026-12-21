@@ -58,7 +58,7 @@ const PHASES=["development","prospective"];
 // functions write only their own r.c keys for the rows they score, and the prospective block deletes every model key
 // before each model, so the prospective block on fresh rows equals the prospective block after development (checked
 // by test/tier-challenger-parts.test.cjs and the workflow's parity job). onStage receives counts-only timings.
-function evaluateTier(tier,grades,finals,{nba=null,nhl,nfl=null,nflPbp=null,std,v5Weights={}},{phases=PHASES,onStage=null}={}){
+function evaluateTier(tier,grades,finals,{nba=null,nhl,nfl=null,nflPbp=null,nbaTracking=null,std,v5Weights={}},{phases=PHASES,onStage=null}={}){
  const t0=Date.now(),stage=(phase,model,rows,s)=>{if(onStage)onStage({tier,phase,model,rows,seconds:Math.round((Date.now()-s)/1000)});};
  const {rows,idx,funnel}=buildTierRows(grades,finals,tier);stage("build",null,rows.length,t0);if(!rows.length)return {rows:0,funnel};
  const slates=[...new Set(rows.map(r=>r.slate))].sort(),devCut=slates[Math.max(0,Math.floor(slates.length*0.6))]??slates[0];
@@ -73,13 +73,13 @@ function evaluateTier(tier,grades,finals,{nba=null,nhl,nfl=null,nflPbp=null,std,
   // Separate test of V5 contextual layers. Do not rewrite earlier V1-V4
   // metrics or count a retrospective fit as a genuine prospective forecast.
   const A=require("./v5-multisport-context.cjs"),aix=A.historyIndex(finals);
-  for(const r of dev){r.advanced=A.inputs(r.g,r.c,aix,{nba,nhl,nflPbp});r.researchProfile=A.profile(r.g,aix);}
+  for(const r of dev){r.advanced=A.inputs(r.g,r.c,aix,{nba,nhl,nflPbp,nbaTracking});r.researchProfile=A.profile(r.g,aix);}
   const ds=[...new Set(dev.map(r=>r.slate))].sort(),next=ds[Math.floor(ds.length/2)],fit=dev.filter(r=>r.slate<next),test=dev.filter(r=>r.slate>=next);
   const cut=test.reduce((n,r)=>Math.min(n,r.t),Infinity),aw=A.fit(fit,KEYS.v4,cut);
   const paired=test.filter(r=>finite(r.c[KEYS.v4]));
   for(const r of paired)r.c.v5Advanced=A.apply(r.c[KEYS.v4],r.g,r.advanced,aw);
   t.development.advancedWeights=aw;
-  t.development.advancedContext={testCut:next,rows:paired.length,v4:summary(paired,KEYS.v4),v5:summary(paired,"v5Advanced"),coverage:A.report(paired,KEYS.v4,aw),researchOnly:true};
+  t.development.advancedContext={testCut:next,rows:paired.length,v4:summary(paired,KEYS.v4),v5:summary(paired,"v5Advanced"),coverage:A.report(paired,KEYS.v4,aw),correlationResearch:A.correlationReport(paired,aix),researchOnly:true};
 
   for(const [name,k] of Object.entries(KEYS))t.development.models[name]=summary(dev,k);
   t.development.models.historicalFrequency=summary(dev,"historicalFrequency");t.development.models.v5=summary(dev,"fullContextV5");t.development.identicalRows=dev.length;
@@ -95,13 +95,13 @@ function evaluateTier(tier,grades,finals,{nba=null,nhl,nfl=null,nflPbp=null,std,
  }
  return t;
 }
-function tierInputs(grades,finals,{nba=null,nfl=null,nflPbp=null,stdRows=null,v5Weights={}}){
+function tierInputs(grades,finals,{nba=null,nfl=null,nflPbp=null,nbaTracking=null,stdRows=null,v5Weights={}}){
  const nhl=require("./nhl-context-v4.cjs").buildNhlContext(finals);
  const std=stdRows??require("./challenger-v2-evaluation.cjs").buildRows(grades,finals).rows;
- return {nba,nhl,nfl,nflPbp,std,v5Weights};
+ return {nba,nhl,nfl,nflPbp,nbaTracking,std,v5Weights};
 }
-function evaluateTiers(grades,finals,{generatedAt,nba=null,nfl=null,nflPbp=null,stdRows=null,v5Weights={},onStage=null}){
- const ctx=tierInputs(grades,finals,{nba,nfl,nflPbp,stdRows,v5Weights});
+function evaluateTiers(grades,finals,{generatedAt,nba=null,nfl=null,nflPbp=null,nbaTracking=null,stdRows=null,v5Weights={},onStage=null}){
+ const ctx=tierInputs(grades,finals,{nba,nfl,nflPbp,nbaTracking,stdRows,v5Weights});
  const out=reportMeta(generatedAt);
  for(const tier of Object.keys(TIERS))out.tiers[tier]=evaluateTier(tier,grades,finals,ctx,{onStage});
  return out;

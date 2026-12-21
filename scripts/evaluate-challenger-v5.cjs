@@ -89,8 +89,9 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  const reg=JSON.parse(fs.readFileSync(path.join(root,"config/challenger-v5-reserve.json"),"utf8"));
  const propLine=await require("./v5-propline-context.cjs").lookup(a,grades);
  const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,grades);
- const out=evaluateV5(grades,finals,{propLineQuotes:propLine.forOffer,generatedAt:at,nba,nfl,nflPbp:pbp.forOffer,quotes,decisions,injuryFor,statusPairs,reserve:{...reg,currentRevision:revision(root)}});
- out.challenger.revision=revision(root);out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,sportsbookDocs:sbDocs.length,pregameDecisions:hold.size,officialNbaReports:officialReports,propLineConsensus:propLine.diagnostics,nflPbp:pbp.diagnostics};
+ const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,grades,at);
+ const out=evaluateV5(grades,finals,{propLineQuotes:propLine.forOffer,generatedAt:at,nba,nfl,nflPbp:pbp.forOffer,nbaTracking:nbaTracking.forOffer,quotes,decisions,injuryFor,statusPairs,reserve:{...reg,currentRevision:revision(root)}});
+ out.challenger.revision=revision(root);out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,sportsbookDocs:sbDocs.length,pregameDecisions:hold.size,officialNbaReports:officialReports,propLineConsensus:propLine.diagnostics,nflPbp:pbp.diagnostics,nbaTracking:nbaTracking.diagnostics};
  validatePublic(out);return out;
 }
 if(require.main===module)(async()=>{

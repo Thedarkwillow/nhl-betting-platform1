@@ -33,9 +33,15 @@ function distribution(rows,line,project=r=>r.value,{decay=0,minimum=5}={}){
 function profile(g,idx){
  const rs=prior(g,idx).slice(0,20);if(rs.length<5)return null;
  const vs=rs.map(r=>r.value),m=mean(vs),med=median(vs),sd=Math.sqrt(vs.reduce((s,v)=>s+(v-m)**2,0)/Math.max(1,vs.length-1));
- const q=distribution(rs,g.line),near=distribution(rs,g.line-.5),far=distribution(rs,g.line+.5);
+ const q=distribution(rs,g.line),near=distribution(rs,g.line-.5),far=distribution(rs,g.line+.5),lower=distribution(rs,g.line-1),upper=distribution(rs,g.line+1);
+ const sorted=[...vs].sort((a,b)=>a-b),quantile=p=>{const i=(sorted.length-1)*p,l=Math.floor(i);return sorted[l]+(i-l)*(sorted[Math.min(l+1,sorted.length-1)]-sorted[l]);};
  return {rows:rs.length,median:round(med),mean:round(m),standardDeviation:round(sd),medianAbsoluteDeviation:round(median(vs.map(v=>Math.abs(v-med)))),
   observedPushRate:round(q?.push),lineSensitivityHalfPoint:near&&far?round(near.higher-far.higher):null,
+  lineSensitivityLowerHalfPoint:near&&q?round(near.higher-q.higher):null,
+  lineSensitivityHigherHalfPoint:q&&far?round(q.higher-far.higher):null,
+  lineSensitivityLowerOnePoint:lower&&q?round(lower.higher-q.higher):null,
+  lineSensitivityHigherOnePoint:q&&upper?round(q.higher-upper.higher):null,
+  p10:round(quantile(.1)),p25:round(quantile(.25)),p75:round(quantile(.75)),p90:round(quantile(.9)),
   effectiveRows:round(distribution(rs,g.line,undefined,{decay:8})?.effectiveRows),
   lastFinalAvailableAt:rs.reduce((max,r)=>dt(r.availableAt)>dt(max)?r.availableAt:max,rs[0].availableAt)};
 }
@@ -89,8 +95,16 @@ const pos=(sport,p)=>{
 // Read only the already deduplicated rows. Reuse references rather than clone
 // the history; cache exact pregame clocks to bound repeated per-offer scans.
 function attach(idx){
- const byOpponent=new Map(),league=new Map();
+ const byOpponent=new Map(),league=new Map(),teamGames=new Map();
  for(const games of idx.values())for(const r of games.values()){
+  const t=r&&canonicalTeam(r.sport,r.team),opp=r&&canonicalTeam(r.sport,r.opponent);
+  if(t&&opp&&t!==opp&&r.officialFinal===true&&r.disposition!=="verified_void"&&dt(r.startAt)<dt(r.availableAt)&&r.eventId!=null){
+   const k=key(r.sport,t),m=teamGames.get(k)??new Map(),id=String(r.eventId),old=m.get(id);
+   if(!old)m.set(id,{eventId:id,startAt:r.startAt,availableAt:r.availableAt,opponent:opp});
+   else if(old.startAt!==r.startAt||old.opponent!==opp)old.conflict=true;
+   else if(dt(r.availableAt)<dt(old.availableAt))old.availableAt=r.availableAt;
+   teamGames.set(k,m);
+  }
   const w=observedWorkload(r),op=r&&canonicalTeam(r.sport,r.opponent),p=r&&pos(r.sport,r.positionV2??r.position);
   if(!r||!w||w.value<=0||!op||!p)continue;
   const l=key(r.sport,r.market,w.unit,p);
@@ -98,7 +112,9 @@ function attach(idx){
   const k=key(l,op);(byOpponent.get(k)??byOpponent.set(k,[]).get(k)).push(r);
  }
  for(const m of [league,byOpponent])for(const xs of m.values())xs.sort((a,b)=>dt(b.startAt)-dt(a.startAt));
- Object.defineProperty(idx,"opportunity",{value:{byOpponent,league,cache:new Map()},enumerable:false});
+ const schedules=new Map();
+ for(const [k,m] of teamGames)schedules.set(k,[...m.values()].filter(x=>!x.conflict).sort((a,b)=>dt(b.startAt)-dt(a.startAt)));
+ Object.defineProperty(idx,"opportunity",{value:{byOpponent,league,schedules,cache:new Map()},enumerable:false});
  return idx;
 }
 function positionDefense(g,idx,projected,rs){
@@ -120,6 +136,32 @@ function positionDefense(g,idx,projected,rs){
  // generic positional penalty or invented matchup stat.
  const wk=rs.filter(r=>observedWorkload(r)?.unit===projected.unit&&r.workload.value>0).slice(0,20);
  return distribution(wk,g.line,r=>r.value/r.workload.value*projected.projected*ratio,{minimum:8,decay:8})?.higher??null;
+}
+// Positive evidence only: a recorded same-team completed game within
+// the short-rest threshold. Never label missing history as long rest;
+// the comparator is the player's unconditioned prior distribution.
+function shortRest(g,idx,rs){
+ const team=canonicalTeam(g.sport,g.team),schedule=idx?.opportunity?.schedules.get(key(g.sport,team));
+ const maxHours=g.sport==="NFL"?120:["NBA","NHL"].includes(g.sport)?30:null;
+ const cutoff=dt(g.asOf),start=dt(g.startAt);
+ if(!team||!schedule||!maxHours||!finite(cutoff)||!finite(start)||cutoff>start)return null;
+ const previous=(r,clock)=>{
+  const at=dt(r.startAt);if(!finite(at)||!finite(clock))return false;
+  let lo=0,hi=schedule.length;while(lo<hi){const i=(lo+hi)>>1;if(dt(schedule[i].startAt)>=at)lo=i+1;else hi=i;}
+  for(let i=lo;i<schedule.length;i++){const e=schedule[i];
+   const then=dt(e.startAt),hours=(at-then)/3600000;
+   if(hours<=0||String(e.eventId)===String(r.eventId)||dt(e.availableAt)>clock)continue;
+   if(hours>maxHours)return false;
+   return true;
+  }
+  return false;
+ };
+ if(!previous(g,cutoff))return null;
+ const own=rs.filter(r=>canonicalTeam(g.sport,r.team)===team);
+ const analogs=own.filter(r=>previous(r,dt(r.startAt))).slice(0,20);
+ if(own.length<10||analogs.length<5)return null;
+ const base=distribution(own.slice(0,30),g.line,undefined,{minimum:10,decay:8}),conditioned=distribution(analogs,g.line,undefined,{minimum:5,decay:8});
+ return base&&conditioned?base.higher+(conditioned.higher-base.higher)*analogs.length/(analogs.length+8):null;
 }
 const nbaUsageMarkets=new Set(["points","threePointersMade","pra","pr","pa","turnovers"]),
  nbaPaceMarkets=new Set(["points","rebounds","assists","pra","pr","pa","ra","threePointersMade","turnovers","steals","blocks"]);
@@ -159,6 +201,7 @@ function inputs(g,idx,contexts){
  const projected=workloadProjection(rs,g);
  if(projected){add("projectedRecordedOpportunity",projected.probability);add("positionSpecificOpportunityDefense",positionDefense(g,idx,projected,rs));}
  add("historicalRoleAnalogs",roleAnalogs(rs,g));
+ add("historicalRecordedShortRest",shortRest(g,idx,rs));
  // Retain actual shot-on-goal opportunity separately from shot attempts or xG.
  if(g.sport==="NHL"&&["goals","points"].includes(g.market)){
   const shot=prior(g,idx,"sog").slice(0,20),byEvent=new Map(shot.map(r=>[String(r.eventId),r.value]));
@@ -170,4 +213,50 @@ function inputs(g,idx,contexts){
  }
  return {...out,...specialist(g,rs,contexts)};
 }
-module.exports={attach,inputs,profile,prior,distribution,workloadProjection,roleAnalogs};
+// Same-event pair dependence from exact prior co-observations. Separate
+// from individual ranking; no change to any prop probability or lineup rule.
+function pairDependence(a,b,idx){
+ if(a.sport!==b.sport||a.platform!==b.platform||a.tier!==b.tier||String(a.eventId)!==String(b.eventId)||String(a.playerId)===String(b.playerId)||
+ !finite(a.line)||!finite(b.line)||a.startAt!==b.startAt)return null;
+ const clock=dt(a.asOf)<=dt(b.asOf)?a.asOf:b.asOf;
+ if(!(dt(clock)<dt(a.startAt)))return null;
+ const ta=canonicalTeam(a.sport,a.team),tb=canonicalTeam(b.sport,b.team);
+ if(!ta||!tb)return null;
+ const own=(g,t)=>prior({...g,asOf:clock},idx).filter(r=>canonicalTeam(g.sport,r.team)===t);
+ const rb=new Map(own(b,tb).map(r=>[String(r.eventId),r]));
+ const counts=[0,0,0,0];
+ for(const r of own(a,ta)){const q=rb.get(String(r.eventId));if(!q||q.startAt!==r.startAt||r.value===a.line||q.value===b.line)continue;
+  counts[(r.value>a.line?2:0)+(q.value>b.line?1:0)]++;}
+ const n=counts.reduce((x,y)=>x+y,0);if(n<12)return null;
+ const pa=(counts[2]+counts[3]+1)/(n+2),pb=(counts[1]+counts[3]+1)/(n+2);
+ const independent=[(1-pa)*(1-pb),(1-pa)*pb,pa*(1-pb),pa*pb],joint=counts.map((v,i)=>(v+12*independent[i])/(n+12));
+ return {n,independent,joint};
+}
+// Deterministic bounded prospective-clock research on held-out graded rows;
+// compare all four decisive Higher/Lower combinations on exactly the same
+// pairs. Public output is aggregated only. No rank/selection or payout claim.
+function correlationReport(rows,idx){
+ const groups=new Map(),out={researchOnly:true,approved:false,pairBudgetPerGame:48,minPriorPairs:12,bySport:{}};
+ for(const r of rows){const g=r.g;if(!g||![0,1].includes(r.y)||!finite(g.line)||!(dt(g.asOf)<dt(g.startAt)))continue;
+  const k=key(g.sport,g.platform,g.tier,String(g.eventId)),group=groups.get(k)??new Map(),id=key(String(g.playerId),g.market);
+  const old=group.get(id);if(!old||dt(g.asOf)<dt(old.g.asOf)||(g.asOf===old.g.asOf&&g.line<old.g.line))group.set(id,r);
+  groups.set(k,group);
+ }
+ for(const [k,group] of groups){
+  const [sport,platform,tier]=JSON.parse(k),scope=key(sport,platform,tier),sum=out.bySport[scope]??={games:0,examined:0,matched:0,priorPairs:0,independentBrierSum:0,jointBrierSum:0};
+  const rs=[...group.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,r])=>r);
+  let examined=0,matched=0;
+  // Round-robin over offsets instead of exhausting the first player's pairs.
+  for(let offset=1;offset<rs.length&&examined<48;offset++)for(let i=0;i+offset<rs.length&&examined<48;i++){
+   const a=rs[i],b=rs[i+offset];if(String(a.g.playerId)===String(b.g.playerId))continue;
+   examined++;const p=pairDependence(a.g,b.g,idx);if(!p)continue;
+   matched++;sum.priorPairs+=p.n;
+   const actual=2*a.y+b.y;
+   for(let j=0;j<4;j++){const y=Number(j===actual);sum.independentBrierSum+=(p.independent[j]-y)**2/4;sum.jointBrierSum+=(p.joint[j]-y)**2/4;}
+  }
+  sum.examined+=examined;sum.matched+=matched;if(matched)sum.games++;
+ }
+ for(const x of Object.values(out.bySport)){x.meanPriorPairs=x.matched?x.priorPairs/x.matched:null;x.independentBrier=x.matched?x.independentBrierSum/x.matched:null;x.jointBrier=x.matched?x.jointBrierSum/x.matched:null;x.brierDelta=x.matched?x.jointBrier-x.independentBrier:null;delete x.independentBrierSum;delete x.jointBrierSum;delete x.priorPairs;}
+ return out;
+}
+module.exports={attach,inputs,profile,prior,distribution,workloadProjection,roleAnalogs,shortRest,pairDependence,correlationReport};

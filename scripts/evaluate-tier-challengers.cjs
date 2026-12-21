@@ -25,12 +25,13 @@ async function loadInputs(a,{now=()=>new Date(),lookbackDays=45,root=path.join(_
  let v5Weights={};try{v5Weights=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8")).development?.weights??{};}catch{}
  const sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,gradedRowsByPlatformTier:tiers,tierDenominators:require("./pregame-context-inputs.cjs").audit(grades,X.TIERS)};
  const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,grades);sources.nflPbp=pbp.diagnostics;
- return {header:{generatedAt:at,lookbackDays,v5Weights,sources,nflPbp:pbp.packets},grades,finals,espn,nflSnaps,nflRosters};
+ const tracking=await require("./v5-nba-tracking-archive.cjs").load(a,grades,at);sources.nbaTracking=tracking.diagnostics;
+ return {header:{generatedAt:at,lookbackDays,v5Weights,sources,nflPbp:pbp.packets,nbaTracking:tracking.packets},grades,finals,espn,nflSnaps,nflRosters};
 }
 // Evaluation options from loaded inputs (contexts are rebuilt deterministically from the pinned data in every job).
 function evalOptions(input){
  let nfl=null;if(input.nflSnaps&&input.nflRosters){try{nfl=require("../src/nfl-context-v4.cjs").buildNflContext(input.nflSnaps,input.nflRosters);}catch{}}
- return {generatedAt:input.header.generatedAt,nba:buildNbaContext(input.espn),nfl,nflPbp:require("../src/v5-nfl-pbp-context.cjs").lookup(input.header.nflPbp??[]),v5Weights:input.header.v5Weights};
+ return {generatedAt:input.header.generatedAt,nba:buildNbaContext(input.espn),nfl,nflPbp:require("../src/v5-nfl-pbp-context.cjs").lookup(input.header.nflPbp??[]),nbaTracking:require("../src/v5-nba-tracking-context.cjs").lookup(input.header.nbaTracking??[]),v5Weights:input.header.v5Weights};
 }
 function finish(out,input){out.sources=input.header.sources;X.validatePublic(out);return out;}
 // Serial report (local use and the parity check); the workflow runs the parallel parts.

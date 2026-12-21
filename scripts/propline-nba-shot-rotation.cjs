@@ -66,7 +66,10 @@ function reconcile(t,score,playRaw,statsRaw,at){
      [["fieldGoalsAttempted",c.fg[0]],["fieldGoalsMade",c.fg[1]],["threePointersAttempted",c.three[0]],["freeThrowsMade",c.ft]].some(([k,x])=>r[k]!==undefined&&r[k]!==x))throw Error("tracking_play_box_disagreement");
   out.push({playerId:id,team:tm,opponent:opp,zones:chart,ft:c.ft,points:r.points,threes:r.threePointersMade});
  }
- const game={eventId:t.id,startAt:d.startAt,home:t.home,away:t.away,officialDigest:sha(t.raw),independentDigest:sha(Buffer.concat([playRaw,statsRaw])),source:"PropLine NBA tracking and play-by-play reconciled to retained final",coordinateFrame:F,starters,rows:out};
+ const T=require("../src/v5-nba-tracking-context.cjs"),tracking=T.extract(s.stats,rows),late=T.lateMinutes(p,rows,score),roster=T.explicitRoster(p.players,rows);
+ if(late){for(const [id,v] of late){let r=tracking.find(x=>x.playerId===id);if(!r){const m=rows.get(id);r={playerId:id,team:m.tm,minutes:m.r.minutes,metrics:{}};tracking.push(r);}r.q4Minutes=v.q4/60;r.blowoutQ4Minutes=v.blowout/60;}}
+ const game={eventId:t.id,startAt:d.startAt,home:t.home,away:t.away,officialDigest:sha(t.raw),independentDigest:sha(Buffer.concat([playRaw,statsRaw])),source:"PropLine NBA tracking and play-by-play reconciled to retained final",coordinateFrame:F,starters,rows:out,...(tracking.length?{tracking:{statsDigest:sha(statsRaw),playsDigest:sha(playRaw),rows:tracking,...(roster?{roster}:{})}}:{})};
+ if(!T.validate(game))throw Error("invalid_tracking_metrics");
  P.validate({kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:at,games:[game]});return game;
 }
 async function collect(archive,{request,store,clock,events=[],root=require("./build-current-prop-nfl-rush-context.cjs").ROOT,protectedWindow=()=>false,cap=8}){
@@ -94,7 +97,7 @@ async function collect(archive,{request,store,clock,events=[],root=require("./bu
   // A failed quota receipt or denied request stops the entire batch; not
   // silently retried under a different route or key.
   try{
-   playRaw=await request(url+"/plays");await store(archive,k+"/raw-plays-"+sha(playRaw)+".json",playRaw);
+   playRaw=await request(url+"/plays?include_on_court=true");await store(archive,k+"/raw-plays-"+sha(playRaw)+".json",playRaw);
    statsRaw=await request(url+"/stats");await store(archive,k+"/raw-stats-"+sha(statsRaw)+".json",statsRaw);
   }catch(e){report.stopped=/^[a-z_0-9]+$/.test(e.message)?e.message:"historical_source_unverified";break;}
   try{games.push(reconcile(t,score,playRaw,statsRaw,clock()));}catch(e){const x=/^[a-z_]+$/.test(e.message)?e.message:"unverified";report.rejected[x]=(report.rejected[x]??0)+1;}

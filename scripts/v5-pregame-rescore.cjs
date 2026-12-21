@@ -50,6 +50,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  let weights=w.weights;try{weights=V5.advanced.mergeReports(weights,JSON.parse(fs.readFileSync(path.join(root,"data/tier-challenger-research.json"),"utf8")),t0);}catch{}
  const advancedIndex=V5.advanced.historyIndex(finals),frozen=require("../src/model-challenger-evaluation.cjs");
  const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,gs);
+ const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,gs,at);
  let frozenIndex=null,nhl=null;const propLine=await require("./v5-propline-context.cjs").lookup(a,gs,()=>at);
  const decisions=g=>hold.get(keyOf(g))??null,sum={rows:0,abstained:0,injuryLayer:0,opponentLayer:0,missingOffer:0,changedFromV4:0,advancedCoverage:{},advancedChanged:0};
  const rows=[];
@@ -60,7 +61,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   const previouslyFrozen=x.v5Inputs?.advancedRevision===V5.advanced.REV&&x.v5Inputs.advanced;
   if(!previouslyFrozen&&!frozenIndex)frozenIndex=frozen.indexHistory(finals);
   if(!previouslyFrozen&&g.sport==="NHL"&&!nhl)nhl=require("../src/nhl-context-v4.cjs").buildNhlContext(finals);
-  const advanced=previouslyFrozen?{...previouslyFrozen}:V5.advanced.inputs(g,frozen.challengers(g,frozenIndex),advancedIndex,{nhl,nflPbp:pbp.forOffer}),researchProfile=previouslyFrozen?x.v5Inputs.researchProfile:V5.advanced.profile(g,advancedIndex),q=propLine.forOffer(g);
+  const advanced=previouslyFrozen?{...previouslyFrozen}:V5.advanced.inputs(g,frozen.challengers(g,frozenIndex),advancedIndex,{nhl,nflPbp:pbp.forOffer,nbaTracking:nbaTracking.forOffer,nbaAvailability:decisions}),researchProfile=previouslyFrozen?x.v5Inputs.researchProfile:V5.advanced.profile(g,advancedIndex),q=propLine.forOffer(g);
   delete advanced.propLineConsensus;
   if(Number.isFinite(q?.probabilityHigher))advanced.propLineConsensus=q.probabilityHigher;
   for(const name of Object.keys(advanced))sum.advancedCoverage[name]=(sum.advancedCoverage[name]??0)+1;
@@ -76,7 +77,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
    v5Inputs:{researchProfile,scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,
     injury:lay.injury==null?null:Math.round(lay.injury*1e5)/1e5,opponent:lay.opponent==null?null:Math.round(lay.opponent*1e5)/1e5}});}
  // Rows must still start 15+ minutes after this archive is written.
- sum.propLine=propLine.diagnostics;sum.nflPbp=pbp.diagnostics;
+ sum.propLine=propLine.diagnostics;sum.nflPbp=pbp.diagnostics;sum.nbaTracking=nbaTracking.diagnostics;
  const done=now(),out=rows.filter(r=>dt(r.startAt)>done+MIN_LEAD);
  if(!out.length)return {status:"no_rows_after_scoring",date,...sum};
  const revision=require("./evaluate-challenger-v5.cjs").revision(root);

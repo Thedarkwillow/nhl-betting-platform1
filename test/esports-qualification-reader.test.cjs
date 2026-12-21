@@ -28,7 +28,7 @@ test("Dota 2 Underdog archive: offerId keys, opendota source; missing historical
  set(base+"/grades/"+hash(k2).slice(0,32)+".json",{kind:"restricted_esports_grade_v1",forecastKey:k2,gradedAt:"2026-12-11T23:00:00Z",results:[{offerId:"u2",status:"graded",actual:12,outcome:"higher",source:"opendota"}]});
  const r=await E.run({read:async k=>store.get(k)??null},{now});
  a.equal(r.coverage.DOTA2.matched,1);a.equal(r.coverage.DOTA2.missingBaseline,1);a.equal(r.slices[0].platform,"Underdog");a.equal(r.slices[0].qualified,false);
- a.deepEqual(r.coverage.CS2,{status:"no_forecast_archive"});a.deepEqual(r.coverage.LOL,{status:"no_forecast_archive"});
+ a.equal(r.coverage.CS2.documents,0);a.equal(r.coverage.CS2.rows,0);a.deepEqual(r.coverage.LOL,{status:"no_forecast_archive"});
 });
 
 test("COD mode mismatch is counted but never drops the forecast (no hindsight selection)",async()=>{
@@ -55,4 +55,24 @@ test("Valorant clock gate (#1075): legacy Eastern clocks normalize; outside 90 m
  for(const bp of [{matchStartAt:"not a time"},{},undefined]){r=await E.run(fixture({sport:"VALORANT",row:{bp}}),{now});a.equal(r.coverage.VALORANT.clockInvalid,1);a.equal(r.coverage.VALORANT.matched,0);}
  // COD is unaffected by the Valorant clock rule.
  r=await E.run(fixture(),{now});a.equal(r.coverage.COD.clockExcluded,undefined);a.equal(r.coverage.COD.matched,1);
+});
+
+test("CS2 native archive is counted, and exact result remains research-only",async()=>{
+ const r=await E.run(fixture({sport:"CS2",row:{providerGameId:"p-event",bp:{rule:"recent_team_rosters_exact_name",playerId:"123"}},grade:{source:"kaggle:ektarr/counter-strike-pro-matches",matchId:99,datasetVersion:16}}),{now});
+ a.equal(r.coverage.CS2.documents,1);a.equal(r.coverage.CS2.matched,1);
+ a.equal(r.slices[0].sport,"CS2");a.equal(r.slices[0].qualified,false);
+ const pending=await E.run(fixture({sport:"CS2",missing:true}),{now});a.equal(pending.coverage.CS2.missingGrade,1);a.equal(pending.slices.length,0);
+});
+test("partial Dota receipts recover decided rows without settling pending siblings, and reject tampering",async()=>{
+ const P=require("../scripts/esports-grade-row-receipts.cjs"),base="morning/esports-forecast-v1",store=new Map(),set=(k,x)=>store.set(k,Buffer.from(JSON.stringify(x)+"\n"));
+ const q={offerId:"u1",providerEventId:"evt",accountId:1,market:"kills",maps:[1,2],line:10.5,startAt:start,pHigher:.6,pLower:.35,historicalFrequency:{pHigher:.5,pLower:.5}};
+ const d={kind:"restricted_esports_pregame_forecast_v1",sport:"DOTA2",platform:"Underdog",date:"2026-12-11",forecastAt:at,modelRevision:"b".repeat(16),rows:[q,{...q,offerId:"u2"}]};
+ const raw=Buffer.from(JSON.stringify(d)+"\n"),key=base+"/2026-12-11/DOTA2-"+hash(raw).slice(0,24)+".json",arc={read:async k=>store.get(k)??null,putIfAbsent:async(k,b)=>{if(store.has(k))return false;store.set(k,b);return true;}};
+ store.set(key,raw);set(base+"/index/1.json",{key,at:"2026-12-11T16:01:00Z"});
+ const gradedAt="2026-12-11T23:00:00Z",result={offerId:"u1",status:"graded",actual:12,outcome:"higher",source:"opendota",resolvedAt:gradedAt};
+ a.equal(await P.write(arc,{base,sport:"DOTA2",forecastKey:key,raw,row:q,result,gradedAt}),true);
+ a.equal(await P.write(arc,{base,sport:"DOTA2",forecastKey:key,raw,row:q,result,gradedAt}),false);
+ let r=await E.run(arc,{now});a.equal(r.coverage.DOTA2.matched,1);a.equal(r.coverage.DOTA2.missingGrade,1);a.equal(r.slices[0].tier,"unlabelled_pre_tier");
+ const k=P.key(base,key,q.offerId),tampered=JSON.parse(store.get(k));tampered.identity.line=11.5;set(k,tampered);
+ r=await E.run(arc,{now});a.equal(r.coverage.DOTA2.matched,0);a.equal(r.coverage.DOTA2.invalidEvidence,1);a.equal(r.slices.length,0);
 });

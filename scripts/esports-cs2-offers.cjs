@@ -14,6 +14,7 @@ const crypto=require("node:crypto"),fs=require("node:fs"),path=require("node:pat
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const K=require("./collect-kaggle-cs2.cjs");
 const C=require("../src/esports-cod-offers.cjs");
+const PARTIAL=require("./esports-grade-row-receipts.cjs");
 const BASE="morning/esports-cs2-forecast-v1",SPORT="CS2",dt=Date.parse,MIN_LEAD=15*60000,DAY=86400000;
 const revision=()=>crypto.createHash("sha256").update(Buffer.concat(["src/esports-cod-offers.cjs","src/esports-kill-model.cjs","scripts/esports-cs2-offers.cjs","scripts/collect-kaggle-cs2.cjs"].map(f=>fs.readFileSync(path.join(__dirname,"..",f))))).digest("hex").slice(0,16);
 const offerKey=o=>sha(Buffer.from([SPORT,o.projectionId,o.line,o.tier??""].join("|"))).slice(0,32);
@@ -137,7 +138,7 @@ function settle(row,d,{now,asOf}){
  return {status:"graded",actual:total,outcome:total>row.line?"higher":total<row.line?"lower":"push",matchId:d.match.matchId};
 }
 async function grade(a,{now=()=>new Date(),history}={}){
- const out={kind:"esports_cs2_offer_grading_v1",at:now().toISOString(),forecastDocs:0,rows:0,prospective:0,retrospective:0,graded:{higher:0,lower:0,push:0},void:{},pending:{},written:0,alreadyGraded:0,paidRequests:0,namesPrinted:0};
+ const out={kind:"esports_cs2_offer_grading_v1",at:now().toISOString(),forecastDocs:0,rows:0,prospective:0,retrospective:0,graded:{higher:0,lower:0,push:0},void:{},pending:{},written:0,partialWritten:0,partialRead:0,alreadyGraded:0,paidRequests:0,namesPrinted:0};
  const T=dt(out.at),h=history??await K.readLatest(a);if(!h){out.status="history_missing";return out;}
  const {docs}=toDocs(h.records),asOf=h.records.reduce((m,r)=>Math.max(m,dt(r.startAt)),0);out.datasetVersion=h.manifest.datasetVersion;out.historyAsOf=asOf?new Date(asOf).toISOString():null;
  const scored=[],seen=new Set();
@@ -149,7 +150,10 @@ async function grade(a,{now=()=>new Date(),history}={}){
    if(seen.has(row.offerKey)){results.push({offerKey:row.offerKey,status:"duplicate_excluded"});continue;}seen.add(row.offerKey);
    const prospective=dt(row.startAt)-dt(ix.at)>=MIN_LEAD;prospective?out.prospective++:out.retrospective++;
    let res=done?.get(row.offerKey);
+   const partialArgs={base:BASE,sport:SPORT,forecastKey:ix.key,raw,row};
+   if(!res){const prior=await PARTIAL.read(a,{...partialArgs,now:T});if(prior){res=prior.result;out.partialRead++;}}
    if(!res)res=dt(row.startAt)>T?{offerKey:row.offerKey,status:"pending",reason:"not_started"}:{offerKey:row.offerKey,...settle(row,findMatch(row,docs),{now:T,asOf}),source:"kaggle:"+K.DATASET,datasetVersion:h.manifest.datasetVersion,resolvedAt:out.at};
+   if(!done&&prospective&&res.status==="graded"&&res.resolvedAt===out.at&&PARTIAL.identity(SPORT,row)&&await PARTIAL.write(a,{...partialArgs,result:res,gradedAt:out.at}))out.partialWritten++;
    results.push(res);
    if(res.status==="graded"){out.graded[res.outcome]++;scored.push({group:(prospective?"prospective":"retrospective")+":"+(row.tier??"unknown"),result:res,forecast:row.forecast});}
    else if(res.status==="void")out.void[res.reason]=(out.void[res.reason]??0)+1;else if(res.status==="pending")out.pending[res.reason]=(out.pending[res.reason]??0)+1;}

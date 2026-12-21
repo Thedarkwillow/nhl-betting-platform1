@@ -192,7 +192,7 @@ test("Goblin watchlist keeps one threshold per player and market and only the to
  // The best-scored (here the highest) threshold is the one kept.
  a.match(c,/Batch Player 7 \(WAS\) — Higher 23\.5/);
 });
-test("watchlist batches deliver with their own cap, deduplicate on rerun and leave other destinations' cap intact",async()=>{
+test("all watchlist batches deliver, deduplicate on rerun and leave other destinations' cap intact",async()=>{
  const split={PrizePicks:cfg.channels,Underdog:{newProps:"711111111111111111",lineChanges:"811111111111111111",recommendations:"911111111111111111"}};
  const c=D.config({...env,ELITE_STRIKERS_PLATFORM_ROUTES:JSON.stringify(split),ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID:"1011111111111111111"});
  a.equal(c.watchlist,"1011111111111111111");
@@ -202,9 +202,9 @@ test("watchlist batches deliver with their own cap, deduplicate on rerun and lea
  const other=Array.from({length:5},(_,i)=>({id:require("node:crypto").createHash("sha256").update("np"+i).digest("hex"),dest:"newProps",platform:"PrizePicks",deliveryType:"namedObservation",content:"Named "+i}));
  const opts={now:()=>now,botId:"611111111111111111",production:true};
  const first=await D.deliver(arch,env,c,[...wl,...other],client,opts);
- a.equal(first.byDest.goblinWatchlist,4);a.equal(first.byDest.newProps,4);a.equal(first.failed,0);
+ a.equal(first.byDest.goblinWatchlist,6);a.equal(first.byDest.newProps,4);a.equal(first.failed,0);
  const second=await D.deliver(arch,env,c,[...wl,...other],client,opts);
- a.equal(second.byDest.goblinWatchlist,2);a.equal(second.byDest.newProps,1);a.equal(second.alreadyClaimed,8);
+ a.equal(second.byDest.goblinWatchlist,undefined);a.equal(second.byDest.newProps,1);a.equal(second.alreadyClaimed,10);
  const third=await D.deliver(arch,env,c,[...wl,...other],client,opts);
  a.equal(third.sent,0);a.equal(third.alreadyClaimed,11);a.equal(posts,11);
 });
@@ -271,7 +271,7 @@ test("opponent-allowed profile is as-of, team-level, ranked and validated",()=>{
  a.equal(O.opponentIndex(rows,"NFL","2027-12-13T14:00:00.000Z").lookup("receiving_yards","AAA"),undefined);
  a.equal(O.validOpponentProfile({...p,rank:5}),false);a.equal(O.validOpponentProfile({...p,extra:1}),false);
 });
-test("Standard watchlist picks the best-scored side per player and market and uses its own channel and cap",async()=>{
+test("Standard watchlist picks the best-scored side and sends all eligible batches to its own channel",async()=>{
  const {report,inputs,convert}=wlFixture();
  const both=(id,player,line)=>wlOffer(id,player,line,{tier:"standard",sides:["Higher","Lower"]});
  const offers=[both("s1","Std One",10.5),both("s2","Std Two",20.5),wlOffer("g1","Gob One",1.5)];
@@ -291,7 +291,7 @@ test("Standard watchlist picks the best-scored side per player and market and us
  const client=async(u,o)=>{posts.push(u);return {status:200,json:async()=>({id:String(100000000000000000+posts.length),channel_id:u.split("/channels/")[1].split("/")[0],author:{id:"611111111111111111"},content:JSON.parse(o.body).content})};};
  const batch=await Promise.all(["goblin","standard"].flatMap(tier=>[0,1,2,3,4].map(i=>admittedWatchlist(tier,"tier"+i))));
  const r=await D.deliver(arch,env,cfgS,batch,client,{now:()=>now,botId:"611111111111111111",production:true});
- a.equal(r.byDest.goblinWatchlist,4);a.equal(r.byDest.standardWatchlist,4);a.equal(posts.filter(u=>u.includes("1211111111111111111")).length,4);
+ a.equal(r.byDest.goblinWatchlist,5);a.equal(r.byDest.standardWatchlist,5);a.equal(posts.filter(u=>u.includes("1211111111111111111")).length,5);
  const R=require("../scripts/goblin-watchlist-record.cjs");
  a.equal(R.recordItems("2026-12-13",[{...items[0].members[0],outcome:"hit",actual:9}],"standard")[0].dest,"standardWatchlist");
  a.match(R.recordItems("2026-12-13",[{...items[0].members[0],outcome:"hit",actual:9}],"standard")[0].content,/Standard Watchlist record/);
@@ -414,4 +414,14 @@ test("production watchlists require full context for both tiers across NBA NHL N
    const item=await admittedWatchlist(tier,"all"+sport,now,sport);a.match(item.content,/full-context score verified/);a.ok(Math.abs(item.members[0].score-.66)<1e-8);
   }
  }
+});
+
+test("research deadline defers without reserving; next poll can send",async()=>{
+ const c=D.config({...env,ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID:"1011111111111111111"}),store=new Map();
+ const arch={putIfAbsent:async(k,v)=>store.has(k)?false:(store.set(k,v),true),read:async k=>store.get(k)||null};
+ const items=[await admittedWatchlist("goblin","deadline")];let posts=0;
+ const client=async(u,o)=>{posts++;return {status:200,json:async()=>({id:"100000000000000001",channel_id:u.split("/channels/")[1].split("/")[0],author:{id:"611111111111111111"},content:JSON.parse(o.body).content})};};
+ const opts={now:()=>now,botId:"611111111111111111",production:true};
+ const held=await D.deliver(arch,env,c,items,client,{...opts,researchDeadline:now});a.equal(held.deferredResearch,1);a.equal(store.size,0);a.equal(posts,0);
+ a.equal((await D.deliver(arch,env,c,items,client,opts)).sent,1);a.equal(posts,1);
 });

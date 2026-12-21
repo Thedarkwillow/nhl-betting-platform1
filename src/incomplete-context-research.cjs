@@ -104,7 +104,6 @@ function item(v){
  const content="**"+LABEL+"**\nPrizePicks "+v.sport+" "+(v.tier==="goblin"?"Goblin":"Standard")+" · "+v.team+" vs "+v.opponent+" · "+time+" PT\n**"+clean(v.player)+" — "+v.side+" "+v.line+" "+clean(v.market)+"**\nMissing: "+v.missing.map(x=>x.replaceAll("_"," ")).join(", ")+".\nParticipation: "+v.participation+". Historical shadow ranking only; no calibrated probability or confidence claim. Partner receipt observed "+v.observedAt+". Recheck availability before start.";
  return {id:H(JSON.stringify(["incomplete-context-research-v1",v.candidateId,v.revision])),dest:v.tier+"Watchlist",platform:"PrizePicks",deliveryType:"incompleteContextResearch",expiresAt:v.validUntil,content,members:[m]};
 }
-const DAILY_LIMIT=6;
 function dailyIds(posted,now){
  const ids=new Set();
  for(const m of posted??[]){
@@ -115,16 +114,15 @@ function dailyIds(posted,now){
  }
  return ids;
 }
-function select(rows,posted,limit=6,now=Date.now(),reserved=new Set()){
- const existing=dailyIds(posted,now);for(const id of reserved)existing.add(id);
- const selectedNew=new Set();
- limit=Math.max(0,Math.min(limit,DAILY_LIMIT));
+function select(rows,posted,limit=Infinity,now=Date.now()){
+ dailyIds(posted,now); // Preserve fail-closed validation of actual post history.
+ limit=Math.max(0,limit);
 
  // One model/sport/tier cohort at a time; no scores compared across cohorts.
  // Within each cohort choose best eligible exact game; rotate cohorts by
  // approaching start clock, selecting distinct games before a second pass.
  const groups=new Map(),out=[],used=new Set(),usedMarket=new Set(),old=new Map();
- const marketKey=v=>JSON.stringify([v.sport,v.tier,v.playerId,v.eventId,v.market]);
+ const marketKey=v=>JSON.stringify([v.sport,v.tier,v.playerId,v.eventId,v.market,v.line]);
  const urgent=v=>dt(v.gameStartAt)-now<=30*M?0:1;
  for(const m of posted??[]){for(const k of [postKey(m),displayKey(m),...(m.playerId&&m.eventId?[familyKey(m)]:[])]){const a=old.get(k)??[];a.push(m);old.set(k,a);}}
  for(const v of rows){
@@ -139,54 +137,14 @@ function select(rows,posted,limit=6,now=Date.now(),reserved=new Set()){
    progress=false;
    const queues=[...groups.values()].filter(a=>a.length).sort((a,b)=>dt(a[0].gameStartAt)-dt(b[0].gameStartAt)||a[0].candidateId.localeCompare(b[0].candidateId));
    for(const a of queues){
-    const i=a.findIndex(v=>(existing.has(v.candidateId)||existing.size+selectedNew.size<DAILY_LIMIT)&&!usedMarket.has(marketKey(v))&&(!distinct||!used.has(v.sport+"|"+v.eventId)));if(i<0)continue;
-    const [v]=a.splice(i,1);if(!existing.has(v.candidateId))selectedNew.add(v.candidateId);out.push(v);used.add(v.sport+"|"+v.eventId);usedMarket.add(marketKey(v));progress=true;if(out.length===limit)break;
+    const i=a.findIndex(v=>!usedMarket.has(marketKey(v))&&(!distinct||!used.has(v.sport+"|"+v.eventId)));if(i<0)continue;
+    const [v]=a.splice(i,1);out.push(v);used.add(v.sport+"|"+v.eventId);usedMarket.add(marketKey(v));progress=true;if(out.length===limit)break;
    }
   }
  }
  return out;
 }
-// Shared immutable per-Pacific-day admission slots, not delivery counters.
- // An ambiguous reservation consumes its slot for the day: it is never recycled.
- // Seed confirmed pre-deployment manifests first; a partial or conflicting
- // receipt fails closed rather than reopening capacity.
- async function dailyAdmission(a,posted,now,clock,protectedWindow){
- const date=day(now),prefix="morning/early-line-v1/pending-context-v1/"+date+"/daily-admission/";
- const known=dailyIds(posted,now),reserved=new Set(),slots=[];
- const bytesFor=id=>Buffer.from(JSON.stringify({kind:"restricted_incomplete_context_daily_admission_v1",date,candidateId:id})+"\n");
- function decode(b){
-  if(!b)return null;
-  if(!Buffer.isBuffer(b))throw Error("pending_context_daily_admission_invalid");
-  const d=JSON.parse(b.toString("utf8"));
-  if(!digest(d?.candidateId)||!bytesFor(d.candidateId).equals(b))throw Error("pending_context_daily_admission_invalid");
-  return d.candidateId;
- }
- for(let i=0;i<DAILY_LIMIT;i++){
-  const id=decode(await a.read(prefix+i+".json",{missingOk:true}));slots.push(id);
-  if(id){if(reserved.has(id))throw Error("pending_context_daily_admission_duplicate");reserved.add(id);}
- }
- async function claim(id){
-  if(reserved.has(id))return true;
-  for(let i=0;i<DAILY_LIMIT;i++){
-   if(slots[i])continue;
-   if(protectedWindow(clock())||day(clock())!==date)return false;
-   const key=prefix+i+".json",bytes=bytesFor(id);
-   await a.putIfAbsent(key,bytes);
-   const actual=decode(await a.read(key,{missingOk:true}));
-   if(!actual)throw Error("pending_context_daily_admission_readback");
-   if(reserved.has(actual))throw Error("pending_context_daily_admission_duplicate");
-   slots[i]=actual;reserved.add(actual);
-   if(actual===id)return true;
-  }
-  return false;
- }
- for(const id of [...known].sort())if(!reserved.has(id)&&!await claim(id))break;
- return {reserved,known,async admit(id){
-  if(reserved.has(id)||known.has(id))return true;
-  if(new Set([...known,...reserved]).size>=DAILY_LIMIT)return false;
-  return claim(id);
- }};
-}
+// Historical daily admission objects are retained, but no longer gate delivery.
 
 // Direct retrieval reuses the exact immutable candidate manifest, not Discord
 // posts or stale morning snapshots. The locator contains no raw offer rows.
@@ -290,7 +248,7 @@ async function readDirectGoblins(a,{load,clock=Date.now}={}){
 function boundary(){
  const admissions=new Map(),signature=x=>H(JSON.stringify([x.id,x.dest,x.platform,x.deliveryType,x.expiresAt,x.content,x.members]));
  return {
-  async prepare(a,fresh,proofs,now,convert,posted,{load,clock=Date.now,protectedWindow=()=>true,limit=6}={}){
+  async prepare(a,fresh,proofs,now,convert,posted,{load,clock=Date.now,protectedWindow=()=>true,limit=Infinity}={}){
    if(protectedWindow(clock())||!Array.isArray(posted)||typeof load!=="function")return {items:[],stats:{status:"protected_or_history_unverified"}};
    const {rows,stats}=collect(fresh,proofs,now,convert);
    if(fresh?.status!=="fresh_evaluated"||!digest(fresh.manifestDigest))return {items:[],stats};
@@ -307,13 +265,13 @@ function boundary(){
    let directLocator="locator_unverified";
    try{if(!protectedWindow(clock())&&day(clock())===day(now))directLocator=await indexDirect(a,day(now),fresh.manifestDigest,d);}catch{/* Direct read failure must not suppress existing delivery. */}
    if(!rows.length)return {items:[],stats:{...stats,directLocator,readbackAt:new Date(clock()).toISOString()}};
-   const items=[],daily=await dailyAdmission(a,posted,now,clock,protectedWindow);
-   for(const v of select(rows,posted,limit,now,daily.reserved)){
-    if(v.validUntil<=clock()||protectedWindow(clock())||!await daily.admit(v.candidateId))continue;
+   const items=[];
+   for(const v of select(rows,posted,limit,now)){
+    if(v.validUntil<=clock()||protectedWindow(clock())||day(clock())!==day(now))continue;
     const it=item(v);admissions.set(signature(it),{manifestDigest:fresh.manifestDigest,validUntil:v.validUntil,sport:v.sport,sourceDigest:v.sourceDigest,observedAt:v.observedAt,ledgerDigest:d});
     items.push(it);
    }
-   return {items,stats:{...stats,status:"pending_context_ledger_readback_verified",selected:items.length,directLocator,dailyAdmitted:new Set([...daily.known,...daily.reserved]).size,dailyRemaining:Math.max(0,DAILY_LIMIT-new Set([...daily.known,...daily.reserved]).size),readbackAt:new Date(clock()).toISOString()}};
+   return {items,stats:{...stats,status:"pending_context_ledger_readback_verified",selected:items.length,directLocator,dailyCapApplied:false,readbackAt:new Date(clock()).toISOString()}};
   },
   async allowed(a,it,now,{load,protectedWindow=()=>true}={}){
    const p=admissions.get(signature(it));

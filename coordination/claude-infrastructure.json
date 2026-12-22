@@ -282,7 +282,9 @@
         "scripts/goblin-watchlist-record.cjs",
         "test/watchlist-rolling-record.test.cjs"
       ],
-      "prs": [],
+      "prs": [
+        1387
+      ],
       "branch": "claude-infra/2026-12-22-watchlist-record-labels-priority",
       "dependsOn": "cg-20261222-watchlist-record-handback (chatgpt.json, PR #1385). Sender scripts/discord-bot-destinations.cjs and .github/workflows/goblin-watchlist-record.yml are NOT claimed and not edited.",
       "next": "After merge, verify the next ordinary scheduled record run: Dec21 plan0 labels record_delivery_partial with remaining parts until done; Dec21 processed first; checkpoint sorted. Remaining after 51022526708: 22 Goblin / 12 Standard Dec21 parts at the unchanged 4-per-route-per-plan cap (about 6 Goblin and 3 Standard runs)."
@@ -474,7 +476,7 @@
       "docs/development-reports/2026-12-22-claude-infrastructure.md"
     ],
     "branch": "claude-infra/2026-12-22-watchlist-record-labels-priority",
-    "pr": null,
+    "pr": 1387,
     "lastVerified": "Local: 136/136 related tests pass (record, sender, split integration, fresh context, incomplete context, duplicate audit, consensus fit). Production 51022526708 (01:29 PT): Dec21 plan0 sent 4/26 Goblin, 4/16 Standard but logged record_delivered; Daily record step took 12m48s of the 20 min job, Dec21 reached after about 11 min. Neon 519 MB.",
     "running": "none started by this lane",
     "next": "Merge if CI passes and before 05:50 PT; else next run after 07:40 PT. Then verify ordinary scheduled runs (no dispatch)."

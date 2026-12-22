@@ -15,6 +15,20 @@ const {archiveFrom}=require("./morning-board-identity-join.cjs");
 const K=require("./collect-kaggle-cs2.cjs");
 const CS2=require("./esports-cs2-offers.cjs");
 const HOUR=3600000,DAY=24*HOUR,NEAR=12*HOUR,dt=Date.parse;
+// Lineup evidence for one series: matches within 12 hours where at least two bound players of each side appear on opposite
+// sides and no bound player appears on the wrong side. Uses player ids only; it settles nothing. rowsGradeable counts rows
+// whose every listed map is in the usable match with that player on the expected side.
+function lineup(s,{records,docs}){
+ const by=new Map();for(const r of records){if(Math.abs(dt(r.startAt)-s.startMs)>NEAR)continue;(by.get(r.matchId)??by.set(r.matchId,[]).get(r.matchId)).push(r);}
+ const [A,B]=s.teams.map(t=>new Set(s.list.filter(r=>String(r.bp.teamId)===t).map(r=>String(r.bp.playerId)))),found=[];let oneSide=false;
+ for(const [matchId,maps] of by){const ids=[maps[0].team1Id,maps[0].team2Id].map(String),on=(set,t)=>new Set(maps.flatMap(m=>m.players).filter(p=>String(p.teamId)===t&&set.has(String(p.playerId))).map(p=>p.playerId)).size;
+  for(const [x,y] of [ids,[ids[1],ids[0]]]){const a=on(A,x),b=on(B,y);if(on(A,y)||on(B,x))continue;if(a>=2&&b>=2)found.push({matchId,x,y,maps});else if(a>=3||b>=3)oneSide=true;}}
+ if(found.length!==1)return {status:found.length?"several_matches":oneSide?"one_side_only":"unclear"};
+ const f=found[0],d=docs.find(d=>String(d.match.matchId)===f.matchId),seen=new Set(records.filter(r=>dt(r.startAt)<s.startMs-NEAR).flatMap(r=>[String(r.team1Id),String(r.team2Id)]));
+ return {status:d?"both_sides_one_match":"both_sides_incomplete_match",changedTeamIds:[f.x,f.y].filter((t,i)=>t!==s.teams[i]).length,newTeamIds:[f.x,f.y].filter((t,i)=>t!==s.teams[i]&&!seen.has(t)).length,
+  hours:Math.round((dt(f.maps[0].startAt)-s.startMs)/HOUR),
+  rowsGradeable:d?s.list.filter(r=>r.maps.every(n=>d.players.some(p=>p.gameNum===n&&String(p.playerId)===String(r.bp.playerId)&&String(p.teamId)===(String(r.bp.teamId)===s.teams[0]?f.x:f.y)))).length:0};
+}
 const bump=(o,k,n=1)=>{o[k]=(o[k]??0)+n;};
 const pairOf=(a,b)=>[String(a),String(b)].sort().join("|");
 // Team pair and clock of every raw row, including rows the collector rejects.
@@ -26,7 +40,7 @@ function rawRows(text){
 }
 function seriesOf(docs){
  const m=new Map();
- for(const d of docs)for(const r of d.rows){const k=pairOf(r.bp.teamId,r.bp.opponentId)+"|"+r.startAt;const s=m.get(k)??m.set(k,{startMs:dt(r.startAt),teams:[String(r.bp.teamId),String(r.bp.opponentId)],players:new Set(),rows:0,row:r}).get(k);s.rows++;s.players.add(String(r.bp.playerId));}
+ for(const d of docs)for(const r of d.rows){const k=pairOf(r.bp.teamId,r.bp.opponentId)+"|"+r.startAt;const s=m.get(k)??m.set(k,{startMs:dt(r.startAt),teams:[String(r.bp.teamId),String(r.bp.opponentId)],players:new Set(),rows:0,list:[],row:r}).get(k);s.rows++;s.list.push(r);s.players.add(String(r.bp.playerId));}
  return [...m.values()];
 }
 function classify(s,{records,raw,docs,asOf}){
@@ -44,9 +58,11 @@ function classify(s,{records,raw,docs,asOf}){
 function audit(forecastDocs,{records,raw,manifest}){
  const {docs,skipped}=CS2.toDocs(records),asOf=records.reduce((m,r)=>Math.max(m,dt(r.startAt)),0),series=seriesOf(forecastDocs);
  const out={kind:"esports_cs2_grade_gap_audit_v1",datasetVersion:manifest.datasetVersion,datasetAsOf:asOf?new Date(asOf).toISOString():null,rejected:manifest.rejected??null,skipped,
-  forecastRows:series.reduce((n,s)=>n+s.rows,0),series:series.length,categories:{},pairOtherTimeHours:{},teamsAbsentSeenLater:0,byDay:{},requests:0,written:0,namesPrinted:0};
+  forecastRows:series.reduce((n,s)=>n+s.rows,0),series:series.length,categories:{},pairOtherTimeHours:{},teamsAbsentSeenLater:0,lineups:{},byDay:{},requests:0,written:0,namesPrinted:0};
  for(const s of series){const c=classify(s,{records,raw,docs,asOf}),x=out.categories[c.category]??={series:0,rows:0};x.series++;x.rows+=s.rows;
   if(c.hours!==undefined)bump(out.pairOtherTimeHours,String(c.hours));if(c.teamSeenLater)out.teamsAbsentSeenLater++;
+  if(!["dataset_ends_before","match_usable"].includes(c.category)){const l=lineup(s,{records,docs}),y=out.lineups[l.status]??={series:0,rows:0,rowsGradeable:0,changedTeamIds:0,newTeamIds:0,startHours:{}};
+   y.series++;y.rows+=s.rows;for(const k of ["rowsGradeable","changedTeamIds","newTeamIds"])y[k]+=l[k]??0;if(l.hours!==undefined)bump(y.startHours,String(l.hours));}
   const d=out.byDay[new Date(s.startMs).toISOString().slice(0,10)]??={forecastSeries:0};d.forecastSeries++;}
  // Dataset coverage for the same UTC days (and the two weeks before the first forecast), to show how full each day is.
  const first=Math.min(...series.map(s=>s.startMs)),from=new Date((Number.isFinite(first)?first:asOf)-14*DAY).toISOString().slice(0,10),ids={};
@@ -62,4 +78,4 @@ async function run(a){
  return audit(docs,{...h,raw});
 }
 if(require.main===module)run(archiveFrom(process.env)).then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error(JSON.stringify({status:"cs2_grade_gap_audit_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={rawRows,seriesOf,classify,audit,run};
+module.exports={rawRows,lineup,seriesOf,classify,audit,run};

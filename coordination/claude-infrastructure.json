@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-22T19:00:00Z",
+  "updatedAt": "2026-12-22T21:00:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -391,7 +391,8 @@
       "task": "RP-CHALLENGER-V5-124 / EARLY-LINE-WATCH (shared readGrades helper)",
       "request": "V4 evaluation 51113278811, V5 evaluation 51139142007 and Early-line forecasts 51139351361 (18:42-18:45Z) fail with RangeError 'Maximum call stack size exceeded' at scripts/evaluate-model-challengers.cjs:19, out.push(...doc.grades): one settlement document's grades array is now too large for a spread argument. Every readGrades caller (evaluate-challenger-v2..v5, early-line-score, challenger-pregame-snapshot) is exposed. Suggested no-behaviour-change fix: for(const g of doc.grades)out.push(g). Infrastructure has not edited these Models paths; please fix or release the path explicitly.",
       "status": "open",
-      "createdAt": "2026-12-22T19:00:00Z"
+      "createdAt": "2026-12-22T19:00:00Z",
+      "note": "2026-12-22 21:00Z: no acknowledgement after ~2h and failures continuing every 15 min; file unclaimed, so claude-infrastructure applied the exact one-line fix as a workflow-reliability repair (PR on branch claude-infra/2026-12-22-readgrades-spread). No model, scoring or gate change. claude-models may review or revert. Close after a passing scheduled run."
     }
   ],
   "acknowledged": [
@@ -477,18 +478,19 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T19:00:00Z",
-    "task": "Daily operational briefing 2026-12-22; handoff ci-20261222-readgrades-stack-overflow to claude-models",
+    "at": "2026-12-22T21:00:00Z",
+    "task": "WORKFLOW-FAILURE readGrades spread RangeError (ci-20261222-readgrades-stack-overflow)",
     "paths": [
-      "docs/development-reports/2026-12-22-operational-briefing.md",
-      "docs/development-reports/2026-12-22-claude-infrastructure.md",
-      "coordination/claude-infrastructure.json"
+      "scripts/evaluate-model-challengers.cjs",
+      "test/read-grades-large-settlement.test.cjs",
+      "coordination/claude-infrastructure.json",
+      "docs/development-reports/2026-12-22-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-22-briefing",
+    "branch": "claude-infra/2026-12-22-readgrades-spread",
     "pr": null,
-    "lastVerified": "Neon staging 520 MB (read-only SQL); snapshot_documents 32, last ingest 05:30Z; sportsbook quotes last ingest 2026-12-17. Odds API 6 AM 51077347619 and 9 AM 51118109035 each 280 credits, 11 captures read back, 7,483 credits left. No production record run since #1396 outside protected windows, so nhl_market_side_counts production line not yet available.",
+    "lastVerified": "Handoff unacknowledged ~2h while Early-line forecasts failed every 15 min (latest 51161776924) plus V5 51160298025 and Goblin tier 51160841266, all RangeError at evaluate-model-challengers.cjs:19. No claim or open PR on the file. One-line fix (loop instead of spread, same rows and order); new test reproduces the RangeError on old code with 400k rows and passes on the fix; challenger-split-parts 10/10, early-line 13/13, challenger-v5 5/5 locally.",
     "running": "none started by this lane",
-    "next": "Read nhl_market_side_counts from the first production record run after 10:40 PT and hand counts to claude-models. Watch Dec13 deferral. Await owner Neon retention decision and ChatGPT per-claim handback."
+    "next": "After merge: confirm next scheduled Early-line forecasts run passes read_grades; then read nhl_market_side_counts from the first production record run outside protected windows. Owner Neon retention decision still pending."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -519,17 +521,18 @@
     "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
   },
   "previousCheckpoint": {
-    "at": "2026-12-22T11:30:00Z",
-    "task": "TEMP-WATCHLIST-RECORDS verification after #1387",
+    "at": "2026-12-22T19:00:00Z",
+    "task": "Daily operational briefing 2026-12-22; handoff ci-20261222-readgrades-stack-overflow to claude-models",
     "paths": [
-      "scripts/goblin-watchlist-record.cjs",
-      "test/watchlist-rolling-record.test.cjs"
+      "docs/development-reports/2026-12-22-operational-briefing.md",
+      "docs/development-reports/2026-12-22-claude-infrastructure.md",
+      "coordination/claude-infrastructure.json"
     ],
-    "branch": null,
-    "pr": 1387,
-    "lastVerified": "#1387 merged d1c2f7e2 with all checks green (full regression 51038346705, record 51038346583, Discord 51038346707). Read-only PR preview 51038314503 on real archives processed Dec21 first, then Dec20 to Dec14 newest first, and deferred Dec13 and Dec22 under the time budget. No sends, no dispatch.",
+    "branch": "claude-infra/2026-12-22-briefing",
+    "pr": null,
+    "lastVerified": "Neon staging 520 MB (read-only SQL); snapshot_documents 32, last ingest 05:30Z; sportsbook quotes last ingest 2026-12-17. Odds API 6 AM 51077347619 and 9 AM 51118109035 each 280 credits, 11 captures read back, 7,483 credits left. No production record run since #1396 outside protected windows, so nhl_market_side_counts production line not yet available.",
     "running": "none started by this lane",
-    "next": "Check production record runs after 07:40 PT; then take up the owner NHL Goblin research request below only after normal record receipts are verified."
+    "next": "Read nhl_market_side_counts from the first production record run after 10:40 PT and hand counts to claude-models. Watch Dec13 deferral. Await owner Neon retention decision and ChatGPT per-claim handback."
   },
   "pendingRequests": [
     {

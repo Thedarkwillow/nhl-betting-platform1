@@ -5,8 +5,29 @@
 const B=require("./fresh-watchlist-board.cjs"),dt=Date.parse,AGE=30*60000;
 async function contextTrial(a,board,offers,events,hist){
  const all=require("./archived-all-tier-context.cjs");
- let prepared=null;
- const stats=await all.attach(a,board,offers,events,hist,{prepareContext:async(...args)=>(prepared=await all.prepare(...args))});
+ let prepared=null,participation=null;
+ const proofs=new Map();
+ const stats=await all.attach(a,board,offers,events,hist,{prepareContext:async(...args)=>{
+  prepared=await all.prepare(...args);
+  if(board.sport==="NFL"){
+   // Existing restricted/first-Git source readers only. Never query providers.
+   const reader=require("./nfl-watchlist-context-receipts.cjs"),bridge=require("../src/fresh-nfl-positive-evidence.cjs");
+   const inputs=await reader.load(a,board).catch(()=>null),prior=prepared.availability;
+   if(inputs){
+    participation={bridge,inputs};
+    const key=o=>JSON.stringify([o.eventId,o.playerId,o.team,o.opponent,o.startAt]);
+    participation.key=key;
+    prepared.availability=o=>{
+     const k=key(o);if(!proofs.has(k)){
+      const injury=reader.exactInjury(o,inputs.statuses,board.observedAt);
+      proofs.set(k,bridge.status(o,board.observedAt,inputs,prior(o),injury));
+     }
+     return proofs.get(k);
+    };
+   }
+  }
+  return prepared;
+ }});
  if(!prepared||!offers.length)return stats;
  const at=board.observedAt,sport=board.sport,known=events.filter(e=>e.sport===sport&&dt(e.observedAt)<=dt(at));
  try{
@@ -23,6 +44,20 @@ async function contextTrial(a,board,offers,events,hist){
   const nflDocs=sport==="NFL"?readDocs(ROOT,[year-1,year],{notAfter:at,allowMissing:true}):[];
   stats.lineupConditioned=A.attach(board,offers,prepared.history??hist,{...position,lineupClaims,qbRows:roleEvidence?.history?.doc?.rows??[],nflDocs});
  }catch{stats.lineupConditioned={status:"source_or_scoring_unavailable"};}
+ if(sport==="NFL"){
+  const counts={status:participation?"existing_archive_readback":"source_unavailable",rosters:participation?.inputs.rosters?.length??0,sourceCoverage:participation?.inputs.source??{},
+   exactPositive:0,positiveBoundToScore:0,adverse:0,conflicting:0,unknown:0};
+  for(const o of offers){
+   const q=participation?proofs.get(participation.key(o)):null;
+   if(q?.positiveParticipationVerified===true){
+    counts.exactPositive++;
+    if(participation.bridge.attach(o,q,at))counts.positiveBoundToScore++;
+   }else if(q?.status==="conflict")counts.conflicting++;
+   else if(["out","doubtful","questionable","inactive"].includes(q?.status))counts.adverse++;
+   else counts.unknown++;
+  }
+  stats.nflParticipation=counts;
+ }
  try{
   const rows=await require("./read-propline-consensus.cjs").read(a,sport,at),{forOffer}=require("../src/propline-consensus.cjs");
   let matched=0;
@@ -53,13 +88,13 @@ async function build(a,{now=Date.now,revision=process.env.GITHUB_SHA,load=B.load
    const c=z.result.contextTrial??{};
    evidence[x.sport]={namedRows:z.named.length,lookups:c.eligible??0,lineupScored:c.lineupConditioned?.scored??0,
     lineupChanged:c.lineupConditioned?.changed??0,lineupMaxDelta:c.lineupConditioned?.maxDelta??0,
-    sportsbookMatched:c.sportsbook?.matched??0,verifiedFits:c.sportsbook?.verifiedFit??0};
+    sportsbookMatched:c.sportsbook?.matched??0,verifiedFits:c.sportsbook?.verifiedFit??0,...(c.nflParticipation?{nflParticipation:c.nflParticipation}:{})};
   }catch{states[x.sport]="model_or_archive_unverified";}
  }
  // Do not allow a superseded snapshot to post, even if within 30 minutes.
  const latest=await load(a,new Date(now()).toISOString());
  if(latest.status!=="manifest_verified"||latest.manifestDigest!==fresh.manifestDigest){
-  return {status:"snapshot_superseded",inputs:[],stats:states};
+  return {status:"snapshot_superseded",manifestDigest:fresh.manifestDigest,inputs:[],stats:states};
  }
  const report={kind:"public_multisport_board_model_research_v1",generatedAt:new Date(now()).toISOString(),revision,results,rows,
   ownerApprovedDerivedPartnerPublication:true,researchOnly:true,modelApproved:false,calibrated:false,rawRowsPublished:0,paidRequests:0,movement:[]};
@@ -67,27 +102,72 @@ async function build(a,{now=Date.now,revision=process.env.GITHUB_SHA,load=B.load
 }
 // Isolate expensive historical scoring from ordinary Discord notices. A
 // timeout never turns missing context into eligibility or kills alerts.
-async function runBounded(a,{now=Date.now,load=B.load,runChild=null,timeout=8*60000}={}){
+const localMinute=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(t)).map(x=>[x.type,x.value]));return Number(p.hour)*60+Number(p.minute);};
+const protectedAt=t=>{const m=localMinute(t);return m>=350&&m<=460||m>=530&&m<=640;};
+async function runBounded(a,{now=Date.now,load=B.load,runChild=null,runFitCapture=null,timeout=8*60000}={}){
  const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
- // Avoid starting the worker when there is no current verified board.
+ if(!Number.isFinite(timeout)||timeout<=0||timeout>8*60000)throw Error("fresh_context_budget");
+ const deadline=now()+timeout;
  const initial=await load(a,new Date(now()).toISOString());
  if(initial.status!=="manifest_verified")return {status:initial.status,inputs:[],stats:initial.states};
  if(!initial.inputs.length)return {status:"fresh_no_verified_offers",inputs:[],stats:initial.states};
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),"pn-watchlist-")),out=path.join(dir,"context.json");
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"pn-watchlist-"));
+ const superseded=stats=>({status:"snapshot_superseded",inputs:[],stats});
  try{
-  runChild??=p=>require("node:util").promisify(require("node:child_process").execFile)(process.execPath,[__filename,p],{timeout,killSignal:"SIGKILL",maxBuffer:1024*1024});
-  await runChild(out);
-  const z=JSON.parse(fs.readFileSync(out,"utf8"));
-  if(z.status!=="fresh_evaluated")return {...z,inputs:[]};
-  const latest=await load(a,new Date(now()).toISOString());
-  if(latest.status!=="manifest_verified"||latest.manifestDigest!==z.manifestDigest)return {status:"snapshot_superseded",inputs:[],stats:z.stats};
-  return {...z,inputs:latest.inputs};
+  // The optional receipt writer is an isolated read/archive-only child. It
+  // never delays the primary path past its original eight-minute deadline.
+  // Test-injected scoring cannot implicitly enable a real archive writer.
+  const exec=require("node:util").promisify(require("node:child_process").execFile);
+  if(runChild===null)runFitCapture??=(p,{timeout})=>exec(process.execPath,[__filename,"--retain-fit",p],{timeout,killSignal:"SIGKILL",maxBuffer:64*1024}).then(x=>JSON.parse(x.stdout));
+  runChild??=(p,{timeout})=>require("node:util").promisify(require("node:child_process").execFile)(process.execPath,[__filename,p],{timeout,killSignal:"SIGKILL",maxBuffer:1024*1024});
+  for(let attempt=0;attempt<2;attempt++){
+   const remaining=deadline-now(),out=path.join(dir,"context-"+attempt+".json");
+   if(remaining<=0)return {status:"scoring_timeout_or_unverified",inputs:[],stats:initial.states};
+   await runChild(out,{timeout:remaining});
+   const z=JSON.parse(fs.readFileSync(out,"utf8"));
+   if(now()>=deadline)return {status:"scoring_timeout_or_unverified",inputs:[],stats:initial.states};
+   if(!["fresh_evaluated","snapshot_superseded"].includes(z.status))return {...z,inputs:[]};
+   if(!/^[a-f0-9]{64}$/.test(z.manifestDigest??""))return superseded(z.stats);
+   const latest=await load(a,new Date(now()).toISOString());
+   if(z.status==="fresh_evaluated"&&latest.status==="manifest_verified"&&latest.manifestDigest===z.manifestDigest){
+    let fitCapture={status:"not_attempted",paidRequests:0},verified=latest;
+    // Preserve original research delivery even when a fit-archive write is
+    // missing, slow, rejected, or out of time. Never extend the deadline.
+    const remaining=Math.min(20000,deadline-now()-5000);
+    if(runFitCapture&&remaining>=5000&&!protectedAt(now())&&!protectedAt(now()+remaining)){
+     try{
+      const result=await runFitCapture(out,{timeout:remaining});
+      if(result?.paidRequests===0&&typeof result.status==="string")fitCapture=result;
+      else fitCapture={status:"capture_unverified",paidRequests:0};
+     }catch{fitCapture={status:"capture_timeout_or_unverified",paidRequests:0};}
+     verified=await load(a,new Date(now()).toISOString());
+     if(verified.status!=="manifest_verified"||verified.manifestDigest!==z.manifestDigest)return superseded(z.stats);
+    }
+    return {...z,inputs:verified.inputs,evidence:{...z.evidence,consensusFitCapture:fitCapture}};
+   }
+   // At most one serial recheck, on a different genuinely verified board.
+   // No extra source call or new workflow; same total deadline and all
+   // current-board checks apply. Do not start new work that could enter a
+   // protected capture window, or fall back to a superseded score.
+   if(attempt||latest.status!=="manifest_verified"||!latest.inputs.length||latest.manifestDigest===z.manifestDigest||
+     deadline-now()<60000||protectedAt(now())||protectedAt(deadline))return superseded(z.stats);
+  }
+  return superseded(initial.states);
  }catch{return {status:"scoring_timeout_or_unverified",inputs:[],stats:initial.states};}
  finally{fs.rmSync(dir,{recursive:true,force:true});}
 }
 if(require.main===module){
  const fs=require("node:fs"),f=process.argv[2];
  const a=require("./morning-board-identity-join.cjs").archiveFrom(process.env);
- build(a).then(({inputs,...result})=>fs.writeFileSync(f,JSON.stringify(result),{mode:0o600,flag:"wx"})).catch(()=>{process.exitCode=1;});
+ if(f==="--retain-fit"){
+  const run=async()=>{
+   const fresh=JSON.parse(fs.readFileSync(process.argv[3],"utf8"));
+   const {scoreRevision,checkout,sourceFiles}=require("../src/full-context-score-revision.cjs").scoreRevision(require("node:path").resolve(__dirname,".."));
+   if(checkout!==fresh.report?.revision)return {status:"score_checkout_unverified",paidRequests:0};
+   const result=await require("./full-context-consensus-fit-archive.cjs").retain(a,fresh,{load:B.load,protectedWindow:protectedAt,scoreRevision});
+   return {...result,sourceFiles,paidRequests:0};
+  };
+  run().then(x=>console.log(JSON.stringify(x))).catch(()=>{console.log(JSON.stringify({status:"capture_unverified",paidRequests:0}));});
+ }else build(a).then(({inputs,...result})=>fs.writeFileSync(f,JSON.stringify(result),{mode:0o600,flag:"wx"})).catch(()=>{process.exitCode=1;});
 }
 module.exports={build,contextTrial,runBounded};

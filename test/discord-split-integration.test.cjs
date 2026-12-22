@@ -132,12 +132,25 @@ test("Standard sport routes and results are isolated, verified, and preserve leg
  assert.equal(posted.filter(c=>c===cfg.standardWatchlist).length,1);
 });
 
-test("PR-only workflow validation cannot join or displace the unchanged live delivery lock",()=>{
+test("PR-only and ineligible parent validation cannot displace the unchanged live delivery lock",()=>{
  const fs=require("node:fs"),path=require("node:path");
  for(const name of ["discord-bot-destinations","goblin-watchlist-record"]){
   const wf=fs.readFileSync(path.join(__dirname,"..",".github","workflows",name+".yml"),"utf8");
   const concurrency=wf.slice(wf.indexOf("concurrency:"),wf.indexOf("\njobs:"));
-  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && format('"+name+"-pr-{0}', github.event.pull_request.number) || '"+name+"' }}"));
+  const valid=wf.match(/    if: github\.event_name != 'workflow_run' \|\| \((.*)\)/)?.[1];
+  assert.ok(valid,"production job must keep the main, successful parent gate");
+  const expression="github.event_name == 'pull_request' && format('"+name+"-pr-{0}', github.event.pull_request.number) || (github.event_name == 'workflow_run' && !("+valid+")) && format('"+name+"-ignored-{0}', github.run_id) || '"+name+"'";
+  assert.ok(concurrency.includes("group: ${{ "+expression+" }}"));
+  // Check grouping for the exact same event predicate, including failed,
+  // cancelled, test-only, wrong-branch and wrong-repository parents.
+  const group=new Function("github","format","contains","fromJSON","return "+expression);
+  const format=(s,x)=>s.replace("{0}",x),contains=(xs,x)=>xs.includes(x);
+  const base={repository:"owner/repo",run_id:123,event:{pull_request:{number:7},workflow_run:{conclusion:"success",head_branch:"main",head_repository:{full_name:"owner/repo"},event:"schedule"}}};
+  const key=(event_name,overrides={})=>group({...base,event_name,event:{...base.event,workflow_run:{...base.event.workflow_run,...overrides}}},format,contains,JSON.parse);
+  assert.equal(key("pull_request"),name+"-pr-7");
+  for(const event of ["schedule","push","workflow_dispatch"])assert.equal(key(event),name);
+  for(const event of ["schedule","push","workflow_dispatch","workflow_run"])assert.equal(key("workflow_run",{event}),name);
+  for(const bad of [{conclusion:"cancelled"},{conclusion:"failure"},{conclusion:"skipped"},{head_branch:"feature"},{head_repository:{full_name:"other/repo"}},{event:"pull_request"}])assert.equal(key("workflow_run",bad),name+"-ignored-123");
   assert.ok(concurrency.includes("cancel-in-progress: false"));
   // Keep the original production job itself behind the main-only condition.
   assert.ok(wf.includes("github.ref == 'refs/heads/main' &&"));

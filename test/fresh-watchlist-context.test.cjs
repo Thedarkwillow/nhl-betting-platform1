@@ -95,3 +95,74 @@ test("posted fresh offers remain exactly recoverable next day for official-final
  const ids=await record.resolveIdentities(arc,[{...pick,offerId:"p"}],{discover:async()=>[],convert:()=>[{offerId:"p"}],asOfIdentity:async()=>({events:[]}),exactOffers:()=>[{offerId:"p",playerId:"official",eventId:"g",startAt:iso(T+4*3600000)}]},"2026-12-20",T+86400000);
  a.equal(ids.get("p").playerId,"official");
 });
+
+test("one bounded serial retry uses a new verified manifest and never reuses superseded scores",async()=>{
+ const arc=archive(),start=T+Q-5000;await capture(arc,T,[observation("NBA",T)]);
+ let t=start,calls=0,budgets=[];
+ const first=(await B.load(arc,iso(t))).manifestDigest;
+ const outcome=await F.runBounded(arc,{now:()=>t,runChild:async(p,opt)=>{
+  calls++;budgets.push(opt.timeout);
+  if(calls===1){
+   await capture(arc,T+Q,[observation("NBA",T+Q,"new",3.5)]);t=T+Q+10000;
+   require("node:fs").writeFileSync(p,JSON.stringify({status:"snapshot_superseded",manifestDigest:first,stats:{NBA:"evaluated"}}));
+  }else{
+   const f=await B.load(arc,iso(t));a.notEqual(f.manifestDigest,first);
+   require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:f.manifestDigest,report:{results:[],rows:[]}}));
+  }
+ }});
+ a.equal(calls,2);a.equal(outcome.status,"fresh_evaluated");a.equal(outcome.inputs[0].d.rows[0][COLUMNS.indexOf("line")],3.5);
+ a.ok(budgets[1]<budgets[0]);
+});
+test("empty, unchanged, second superseded or out-of-budget retry stays held",async()=>{
+ for(const variant of ["empty","same","second","budget"]){
+  const arc=archive(),start=T+Q-5000;await capture(arc,T,[observation("NBA",T)]);
+  let t=start,calls=0;const first=(await B.load(arc,iso(t))).manifestDigest;
+  const outcome=await F.runBounded(arc,{now:()=>t,runChild:async(p)=>{
+   calls++;
+   if(variant!=="same"&&calls===1){await capture(arc,T+Q,variant==="empty"?[]:[observation("NBA",T+Q)]);t=T+Q+10000;}
+   if(variant==="budget")t=start+450000;
+   const f=await B.load(arc,iso(t));
+   require("node:fs").writeFileSync(p,JSON.stringify({status:"snapshot_superseded",manifestDigest:calls===1?first:f.manifestDigest}));
+  }});
+  a.equal(outcome.status,"snapshot_superseded");a.equal(outcome.report,undefined);a.deepEqual(outcome.inputs,[]);
+  a.equal(calls,variant==="second"?2:1);
+ }
+});
+test("supersession retry never starts within or across inclusive Pacific capture protection",async()=>{
+ for(const at of ["2026-12-21T13:47:00Z","2026-12-21T15:40:00Z","2026-12-21T16:47:00Z","2026-12-21T18:40:00Z","2026-07-21T12:47:00Z"]){
+  const t=Date.parse(at);let calls=0,loads=0;
+  const v=await F.runBounded({}, {now:()=>t,load:async()=>({status:"manifest_verified",manifestDigest:(++loads===1?"a":"b").repeat(64),inputs:[{sport:"NBA"}]}),runChild:async p=>{
+   calls++;require("node:fs").writeFileSync(p,JSON.stringify({status:"snapshot_superseded",manifestDigest:"a".repeat(64)}));
+  }});
+  a.equal(calls,1);a.equal(v.status,"snapshot_superseded");a.deepEqual(v.inputs,[]);
+ }
+});
+test("parent recheck also retries a newly superseded child report, never publishing the first report",async()=>{
+ const arc=archive();let t=T+Q-5000,calls=0;await capture(arc,T,[observation("NHL",T)]);
+ const old=(await B.load(arc,iso(t))).manifestDigest;
+ const v=await F.runBounded(arc,{now:()=>t,runChild:async p=>{
+  calls++;
+  if(calls===1){
+   require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:old,report:{rows:[{old:true}]}}));
+   await capture(arc,T+Q,[observation("NHL",T+Q,"replacement",4.5)]);t=T+Q+5000;
+  }else{
+   const f=await B.load(arc,iso(t));
+   require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:f.manifestDigest,report:{rows:[{current:true}]}}));
+  }
+ }});
+ a.equal(calls,2);a.deepEqual(v.report.rows,[{current:true}]);a.equal(v.inputs[0].d.rows[0][COLUMNS.indexOf("line")],4.5);
+});
+test("same-score retention runs only inside remaining deadline; failure leaves genuine research available",async()=>{
+ const arc=archive();await capture(arc,T,[observation("NBA",T)]);let t=T+5000,called=0;
+ const v=await F.runBounded(arc,{now:()=>t,runChild:async p=>{
+  const f=await B.load(arc,iso(t));require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:f.manifestDigest,report:{results:[],rows:[]}}));
+ },runFitCapture:async(_p,opt)=>{called++;a.ok(opt.timeout<=20000);throw Error("fixture timeout");}});
+ a.equal(called,1);a.equal(v.status,"fresh_evaluated");a.equal(v.inputs.length,1);a.equal(v.evidence.consensusFitCapture.status,"capture_timeout_or_unverified");
+});
+test("receipt retention may not authorize a superseded board",async()=>{
+ const arc=archive(),start=T+Q-5000;await capture(arc,T,[observation("NBA",T)]);let t=start;
+ const v=await F.runBounded(arc,{now:()=>t,runChild:async p=>{
+  const f=await B.load(arc,iso(t));require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:f.manifestDigest,report:{results:[],rows:[]}}));
+ },runFitCapture:async()=>{await capture(arc,T+Q,[observation("NBA",T+Q,"new",3.5)]);t=T+Q+1000;return {status:"archive_only_research_receipts",paidRequests:0,verified:1};}});
+ a.equal(v.status,"snapshot_superseded");a.deepEqual(v.inputs,[]);
+});

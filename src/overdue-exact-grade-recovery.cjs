@@ -13,27 +13,118 @@ const validId=x=>typeof x==="string"&&x.length>0;
 const fp=r=>{const {outcome,officialFinalAt,actual,...original}=r;return original;};
 const overdue=r=>Number.isFinite(dt(r.startAt))&&Number.isFinite(dt(r.asOf))&&dt(r.asOf)<dt(r.startAt);
 const priorSame=(a,b)=>isDeepStrictEqual(fp(a),fp(b));
-async function prepare(a,{rows,conflictedRows=[],finals,now,verifyRead,maxTargets=12000}){
+
+const nextDay=d=>new Date(dt(d+"T12:00:00Z")+86400000).toISOString().slice(0,10);
+const intradaySource=(d,n)=>PREFIX+"/assessments/"+d+"-intraday-"+String(Math.floor(n/2)).padStart(2,"0")+(n%2?"30":"00")+".json";
+const oldProbeBase=(d,digest,n)=>PREFIX+"/assessments/exact-overdue-discovery-v1/"+d+"/"+digest+"/"+n+"/";
+const encode=x=>Buffer.from(JSON.stringify(x)+"\n");
+const historicalProofs=new WeakMap();
+// The existing grader reads only two freeze dates for each intraday assessment.
+// Scan both actual freeze and event dates and their following day, rather than
+// assuming game date is the freeze date. The normal loader already exhaustively
+// probes today and yesterday and reads the 21-day primary/recovery history.
+// All other relevant closed days need 48 successful probes before admission.
+// Cache only real immutable source receipts, not missing-key assumptions.
+async function discoverOlder(a,targets,{now,clock=Date.now,allowed=async()=>false,
+ deadlineMs=180000,maxNewDocuments=6,read=(a,k)=>require("./settlement-archive.cjs").readSettlement(a,k,{maxBytes:256000000})}={}){
+ const t=dt(now),before=day(dt(day(t)+"T12:00:00Z")-86400000),floor=day(dt(day(t)+"T12:00:00Z")-21*86400000);
+ const result={rows:[],complete:new Set(),counts:{targetDates:0,completeDates:0,keysProbed:0,missing:0,sourceReads:0,cached:0,projectionRows:0,rejected:0,budgetLimited:0,resourceLimited:0}};
+ const c=result.counts;
+ if(!Number.isFinite(t)||!Number.isInteger(maxNewDocuments)||maxNewDocuments<1||maxNewDocuments>48||!(deadlineMs>0&&deadlineMs<=300000)||!await allowed())return result;
+ const deadline=clock()+deadlineMs,needed=new Map(),byDate=new Map(),passed=new Set();
+ for(const r of targets){
+  const frozen=day(dt(r.asOf)),game=day(dt(r.startAt));
+  if(frozen<floor||game<floor)continue;
+  const ds=[...new Set([frozen,nextDay(frozen),game,nextDay(game)])].filter(d=>d<before);
+  if(!ds.length)continue;
+  const k=Q.gradeJoinKey(r);needed.set(k,ds);
+  for(const d of ds)(byDate.get(d)??byDate.set(d,new Set()).get(d)).add(k);
+ }
+ c.targetDates=byDate.size;
+ const safe=()=>clock()<deadline&&!protectedWindow(clock());
+ for(const [date,wanted] of [...byDate].sort(([a],[b])=>a.localeCompare(b))){
+  const scopeDigest=sha(encode([...wanted].sort()));let complete=true,projected=[];
+  for(let n=0;n<48;n++){
+   if(!safe()){c.budgetLimited++;complete=false;break;}
+   const source=intradaySource(date,n),base=oldProbeBase(date,scopeDigest,n);
+   try{
+    const ib=await a.read(base+"receipt.json",{missingOk:true});let x;
+    if(ib){
+     if(!Buffer.isBuffer(ib)||ib.length>4096)throw Error("old_discovery_receipt");
+     const i=JSON.parse(ib);
+     if(i.kind!=="restricted_exact_overdue_discovery_index_v1"||i.date!==date||i.source!==source||i.scopeDigest!==scopeDigest||
+       !hex(i.digest)||!(dt(i.readbackAt)<=t)||day(dt(i.readbackAt))<=date)throw Error("old_discovery_receipt");
+     const b=await a.read(base+i.digest+".json",{missingOk:true});
+     if(!Buffer.isBuffer(b)||b.length>16*1024*1024||sha(b)!==i.digest)throw Error("old_discovery_digest");
+     x=JSON.parse(b);
+     if(x.kind!=="restricted_exact_overdue_discovery_v1"||x.date!==date||x.source!==source||x.scopeDigest!==scopeDigest||
+       !hex(x.sourceDigest)||!Number.isSafeInteger(x.sourceBytes)||x.sourceBytes<1||!Number.isSafeInteger(x.sourceRows)||x.sourceRows<0||
+       !Array.isArray(x.rows)||x.rows.length>x.sourceRows||x.rows.some(r=>!wanted.has(Q.gradeJoinKey(r))))throw Error("old_discovery_projection");
+     c.cached++;
+    }else{
+     // Once the read budget is exhausted, do not fetch an unknown large object.
+     // Cached receipts earlier in the date were still re-read and verified.
+     if(c.sourceReads>=maxNewDocuments){c.budgetLimited++;complete=false;break;}
+     // The normal 21-day loader and official history are already resident.
+     // Leave ample headroom for one decoded 256 MB document; never grow the
+     // existing report runner timeout or heap to force a recovery.
+     if(process.memoryUsage().rss>4*1024**3){c.resourceLimited++;complete=false;break;}
+     const got=await read(a,source);
+     if(!got){c.keysProbed++;c.missing++;continue;}
+     c.sourceReads++;
+     if(!hex(got.digest)||!Number.isSafeInteger(got.bytes)||got.bytes<1||!Array.isArray(got.doc?.grades))throw Error("old_discovery_source");
+     x={kind:"restricted_exact_overdue_discovery_v1",date,source,scopeDigest,sourceDigest:got.digest,sourceBytes:got.bytes,
+       sourceRows:got.doc.grades.length,rows:got.doc.grades.filter(r=>wanted.has(Q.gradeJoinKey(r)))};
+     const b=encode(x),d=sha(b);
+     if(b.length>16*1024*1024||!safe()||!await allowed())throw Error("old_discovery_budget");
+     await a.putIfAbsent(base+d+".json",b);
+     const rb=await a.read(base+d+".json",{missingOk:true});
+     if(!Buffer.isBuffer(rb)||!b.equals(rb)||!safe()||!await allowed())throw Error("old_discovery_readback");
+     const i=encode({kind:"restricted_exact_overdue_discovery_index_v1",date,source,scopeDigest,digest:d,readbackAt:new Date(clock()).toISOString()});
+     await a.putIfAbsent(base+"receipt.json",i);
+     const ir=await a.read(base+"receipt.json",{missingOk:true});
+     if(!Buffer.isBuffer(ir)||!ir.equals(i))throw Error("old_discovery_index_readback");
+    }
+    c.keysProbed++;projected.push(...x.rows);
+    if(projected.length+result.rows.length>100000){complete=false;c.resourceLimited++;break;}
+   }catch(e){if(e?.message==="settlement_archive_too_large")c.resourceLimited++;else c.rejected++;complete=false;break;}
+  }
+  if(complete){passed.add(date);c.completeDates++;result.rows.push(...projected);c.projectionRows+=projected.length;}
+  if(!safe()||c.sourceReads>=maxNewDocuments)break;
+ }
+ for(const [k,ds] of needed)if(ds.every(d=>passed.has(d)))result.complete.add(k);
+ // In-process provenance: no caller-provided boolean can waive older discovery.
+ historicalProofs.set(result,t);
+ return result;
+}
+
+async function prepare(a,{rows,conflictedRows=[],finals,now,verifyRead,maxTargets=12000,historical=null}){
  if(!Array.isArray(rows)||!Array.isArray(finals)||!Number.isFinite(dt(now))||typeof verifyRead!=="function")throw Error("invalid_exact_recovery_input");
  const t=dt(now),count={},bump=k=>count[k]=(count[k]??0)+1,targets=new Map(),groups=new Map(),selected=[],proofs=new Map();
  // A compact qualification key collision must never be silently resolved.
- const blocked=new Set(),index=new Map(),previousDay=day(dt(day(t)+"T12:00:00Z")-86400000);
+ const blocked=new Set(),index=new Map(),older=[],previousDay=day(dt(day(t)+"T12:00:00Z")-86400000);
+ const addTarget=r=>{const k=key(r);if(targets.has(k)){if(!priorSame(targets.get(k),r))blocked.add(Q.gradeJoinKey(r));return;}targets.set(k,r);};
  for(const r of rows){
   if(r.outcome!=="pending"||!overdue(r)||dt(r.startAt)>=t-6*3600000)continue;
-  // The existing loader has exhaustively probed every named intraday key
-  // only for today/yesterday. Older events could have a terminal intraday
-  // result absent from the daily archive: do not create a competing grade.
-  // Hold those until complete older-date discovery is independently proved.
-  if(day(dt(r.startAt))<previousDay){bump("older_intraday_discovery_required");continue;}
   if(!isSport(r.sport,r.market)||!["NBA","NHL","NFL"].includes(r.sport)||!["06","09"].includes(r.slot)||!["PrizePicks","Underdog"].includes(r.platform)||
      ![r.offerId,r.eventId,r.playerId,r.tier,r.period].every(validId)||!Number.isFinite(r.line)||!Array.isArray(r.sides)||!r.sides.length){bump("invalid_pending_identity");continue;}
-  let k=key(r);if(targets.has(k)){if(!priorSame(targets.get(k),r))blocked.add(Q.gradeJoinKey(r));continue;}
-  targets.set(k,r);
+  if(day(dt(r.startAt))<previousDay||day(dt(r.asOf))<previousDay){older.push(r);continue;}
+  addTarget(r);
  }
+ let historicalRows=[];
+ if(older.length&&older.length+targets.size<=maxTargets){
+  // The only production caller is the existing 21-day report with its
+  // guarded exact-recovery mode. Unit tests and non-main consumers do not
+  // acquire archive write authority implicitly.
+  const opts=historical??(process.env.GITHUB_REPOSITORY==="Thedarkwillow/nhl-betting-platform1"?{allowed:recoveryGuard()}:null);
+  const discovery=opts?await discoverOlder(a,older,{...opts,now}):null;
+  if(discovery&&historicalProofs.get(discovery)===t){historicalRows=discovery.rows;count.olderDiscovery=discovery.counts;}
+  for(const r of older){if(discovery&&historicalProofs.get(discovery)===t&&discovery.complete.has(Q.gradeJoinKey(r)))addTarget(r);else bump("older_intraday_discovery_required");}
+ }else for(const r of older)bump("older_intraday_discovery_required");
  if(targets.size>maxTargets)throw Error("exact_recovery_target_limit");
  const wantedJoin=new Set([...targets.values()].map(Q.gradeJoinKey));
  for(const r of conflictedRows)if(wantedJoin.has(Q.gradeJoinKey(r)))blocked.add(Q.gradeJoinKey(r));
- for(const r of rows){
+ for(const r of [...rows,...historicalRows]){
   const k=Q.gradeJoinKey(r);if(!wantedJoin.has(k))continue;
   const u=index.get(k);
   if(u&&(Q.conflictingGrades(u,r)||u.slot!==r.slot||!priorSame(u,r)))blocked.add(k);
@@ -157,4 +248,4 @@ function recoveryGuard({env=process.env,client=fetch,clock=Date.now}={}){
   }catch{return false;}
  };
 }
-module.exports={prepare,append,readExactRecoveries,recoveryGuard,protectedWindow};
+module.exports={prepare,append,readExactRecoveries,recoveryGuard,protectedWindow,discoverOlder};

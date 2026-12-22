@@ -25,7 +25,9 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
   const key1=hmac("AWS4"+secret,date), key2=hmac(key1,"auto"), key3=hmac(key2,"s3"), key4=hmac(key3,"aws4_request");
   const sig=hmac(key4,["AWS4-HMAC-SHA256",stamp,scope,hash(canonical)].join("\n")).toString("hex");
   headers.authorization="AWS4-HMAC-SHA256 Credential="+access+"/"+scope+", SignedHeaders="+signed+", Signature="+sig;
-  try{return await client("https://"+host+path,{method,headers,body:bytes,redirect:"error",signal:AbortSignal.timeout(25000)});}
+  // Daily settlement documents are several hundred MB. Large uploads get one more second per 4 MB; the rest keep 25 s.
+  const limit=25000+(method==="PUT"?Math.floor((bytes?.length??0)/4e6)*1000:0);
+  try{return await client("https://"+host+path,{method,headers,body:bytes,redirect:"error",signal:AbortSignal.timeout(limit)});}
   catch{throw Error("r2_transport_failed");}
  }
  // Bounded retry for transport errors, 429 and 5xx. Safe for both methods: GET is idempotent, and PUT carries

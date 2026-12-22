@@ -424,19 +424,30 @@ function gradeCoverage(scope,rows){
 // Read-only: for every frozen cohort in the last 14 days, counts why rows cannot be graded yet against the latest
 // official finals. Writes nothing; never changes an assessment.
 async function diagnosePending(a,clock=now,{loadHistory=history}={}){
- const t=clock(),latest=loadHistory(ROOT,t),byDate={};
+ const t=clock(),latest=loadHistory(ROOT,t),byDate={},index=diagnosticIndex(latest,t);
  for(let day=0;day<=14;day++){
   const date=cutoffDate(t,day);
   for(const slot of ["06","09"])for(const sport of sports)for(const lane of ["scheduled","deployment","underdog-scheduled",ALT_PREFIX+"scheduled",ALT_PREFIX+"deployment",ALT_PREFIX+"underdog-scheduled"]){
    let f;try{f=await readFrozen(a,freezeKey(date,slot,sport,lane));}catch{continue;}
    if(!f?.rows?.length)continue;
-   const g=gradeDiagnostics(f,latest,t),k=date+"T"+slot;byDate[k]??={};byDate[k][sport]=mergeCounts(byDate[k][sport]??{},g);
+   const g=gradeDiagnostics(f,latest,t,index),k=date+"T"+slot;byDate[k]??={};byDate[k][sport]=mergeCounts(byDate[k][sport]??{},g);
   }
  }
  return {mode:"diagnose",diagnosedAt:dt(t)?new Date(dt(t)).toISOString():null,byCohort:byDate};
 }
+// grade() indexes every final it is given (about 2 million rows), and a grading run calls it once per frozen frame. Index
+// the finals once and pass each frame only the finals for its own stat keys, in their original order. grade() looks up
+// nothing else, so its result is identical.
+const statKey=r=>JSON.stringify([r.sport,r.market,r.eventId,r.playerId]);
+function finalsLookup(finals){
+ const by=new Map();
+ for(const v of finals){const k=statKey(v),x=by.get(k);if(x===undefined)by.set(k,v);else if(Array.isArray(x))x.push(v);else by.set(k,[x,v]);}
+ return f=>[...new Set((f?.rows??[]).map(statKey))].flatMap(k=>by.get(k)??[]);
+}
+// Counts and elapsed time only, so a stopped or timed-out run shows how far it got.
+const stage=(name,since,counts={})=>{console.error(JSON.stringify({stage:"paper_"+name,ms:Date.now()-since,...counts}));return Date.now();};
 async function settle(a,clock=now,{loadHistory=history}={}){
- const t=clock(),today=dayClock(dt(t)).date,grades=[],states=[];
+ const t=clock(),today=dayClock(dt(t)).date,grades=[],states=[];let s0=Date.now();
  const base=archBase+"/assessments/";
  const primary=await settlement(a,base+today+".json");
  const recovery=await settlement(a,base+today+"-recovery.json");
@@ -445,6 +456,7 @@ async function settle(a,clock=now,{loadHistory=history}={}){
  if(recovery)return recovery.report;
  const latest=loadHistory(ROOT,t);
  try{latest.push(...(await goaliePaper.readGoalie(a,t,[])).history);}catch{}
+ const finalsFor=finalsLookup(latest);s0=stage("finals",s0,{finals:latest.length,assessment:primary?"recovery":"primary"});
  // Read the last available daily assessment and its recovery, then today's
  // primary assessment if present. Never replace an already-resolved grade.
  const saved=new Map();
@@ -455,6 +467,7 @@ async function settle(a,clock=now,{loadHistory=history}={}){
   if(older||retry){for(const record of [older,retry])for(const r of record?.grades??[])retain(r);break;}
  }
  for(const r of primary?.grades??[])retain(r);
+ s0=stage("earlier_grades",s0,{rows:saved.size});
  for(let day=1;day<=14;day++){
   const date=cutoffDate(t,day),scopes=["06","09"].flatMap(slot=>sports.flatMap(sport=>["scheduled","deployment","underdog-scheduled",ALT_PREFIX+"scheduled",ALT_PREFIX+"deployment",ALT_PREFIX+"underdog-scheduled"].map(lane=>({slot,sport,lane}))));
   const x=await Promise.all(scopes.map(async ({slot,sport,lane})=>{
@@ -468,12 +481,13 @@ async function settle(a,clock=now,{loadHistory=history}={}){
   }));
   for(const {scope,f,invalid} of x){
    if(invalid){states.push({...scope,status:"invalid_archive",frozenRows:null,officialStatResolved:null,outcomes:null,platformSettlementVerified:false});continue;}
-   const rows=f?grade(f,latest,t):[];
+   const rows=f?grade(f,finalsFor(f),t):[];
    for(const r of rows)retain(r);
    states.push(gradeCoverage(scope,rows.map(r=>saved.get(gradeKey(r)))));
   }
  }
- grades.push(...saved.values());
+ for(const r of saved.values())grades.push(r);
+ s0=stage("graded",s0,{rows:grades.length});
  const counts=[];
  for(const [k,rows] of organize(grades)){
   const key=archBase+"/fits/"+hash(k)+".json";
@@ -491,6 +505,7 @@ async function settle(a,clock=now,{loadHistory=history}={}){
       c.coefficients.length!==2||!c.coefficients.every(Number.isFinite)||dt(c.fitAt)>=dt(c.effectiveAt)))throw Error("invalid_fit_archive");
   counts.push({cohort:JSON.parse(k),...evaluate(rows,c)});
  }
+ s0=stage("cohorts",s0,{cohorts:counts.length});
  const target=base+today+(primary?"-recovery":"")+".json";
  // Count-only reconciliation preserves capture date, slot and lane. A missing
  // receipt is unknown, never proof of zero forecasts or no games.
@@ -499,7 +514,8 @@ async function settle(a,clock=now,{loadHistory=history}={}){
   dailyCoverage:{dateBasis:"Pacific freeze date, not official game slate date",lookbackDays:14,scopes:states,
    unsupportedSports:["CS2","Valorant","Dota 2","League of Legends","Call of Duty","MLB","WNBA","College basketball","College football","Soccer","Tennis"].map(sport=>({sport,status:"not_covered_by_this_paper_grader",frozenRows:null})),
    directionDiagnostic:"larger frozen Higher/Lower probability if unequal and offered; per-frame rows, not user picks; not deduplicated across slots or lanes",originalDirectionalLedgerIncluded:false,operatorSettlementVerified:false}};
- await immutableSettlement(a,target,settlementBytes({kind:"restricted_morning_paper_settlement_v1",grades,report}));
+ const doc=settlementBytes({kind:"restricted_morning_paper_settlement_v1",grades,report});s0=stage("encoded",s0,{bytes:doc.length});
+ await immutableSettlement(a,target,doc);stage("stored_and_read_back",s0,{bytes:doc.length});
  return report;
 }
 // Same-day grading of freezes whose events have already finished. Read-only against frozen archives: it never rewrites a freeze,
@@ -511,11 +527,13 @@ const hourOf=t=>{const p=new Date(dt(t)).toLocaleString("en-GB",{timeZone:"Ameri
 const FINALS_EVENT_ID={NFL:/^\d{4}_\d{2}_[A-Z]{2,3}_[A-Z]{2,3}$/,NHL:/^\d{4}02\d{4}$/,NBA:{test:x=>/^\d{1,10}$/.test(x)&&x.padStart(10,"0").startsWith("002")}};
 // Adds numeric counts, recursing into nested count objects (lanes of one sport are summed).
 function mergeCounts(a,b){for(const [n,v] of Object.entries(b))a[n]=v&&typeof v==="object"?mergeCounts(a[n]&&typeof a[n]==="object"?a[n]:{},v):typeof v==="number"?(a[n]??0)+v:(a[n]??v);return a;}
-function gradeDiagnostics(f,finals,now){
- const t=dt(now),keys=new Map(),loose=new Map();
- const inEvent=new Set(),seenPlayer=new Set();
+function diagnosticIndex(finals,now){
+ const t=dt(now),keys=new Map(),loose=new Map(),inEvent=new Set(),seenPlayer=new Set();
  for(const v of finals){if(v.officialFinal!==true||!(dt(v.availableAt)<=t))continue;keys.set(JSON.stringify([v.sport,v.market,v.eventId,v.playerId]),v);loose.set(JSON.stringify([v.sport,v.eventId]),true);
   inEvent.add(JSON.stringify([v.sport,v.eventId,v.playerId]));seenPlayer.add(JSON.stringify([v.sport,v.playerId]));}
+ return {keys,loose,inEvent,seenPlayer};
+}
+function gradeDiagnostics(f,finals,now,{keys,loose,inEvent,seenPlayer}=diagnosticIndex(finals,now)){
  const out={rows:0,noFinalForEvent:0,eventFinalButNoPlayerMarket:0,startClockMismatch:0,timingRule:0,resolvable:0,eventIdOutsideFinalsNamespace:0,
   // Why a final game has no row for this player and market. None of these is treated as a void or a loss.
   missingStat:{playerHasOtherStatsInGame:0,playerNoStatsInGameButSeenInOtherGames:0,playerIdNeverSeenInFinals:0,byMarket:{}}};
@@ -545,6 +563,7 @@ async function settleIntraday(a,clock=now,{loadHistory=history}={}){
  if(existing)return existing.report;
  const latest=loadHistory(ROOT,t);
  try{latest.push(...(await goaliePaper.readGoalie(a,t,[])).history);}catch{}
+ const finalsFor=finalsLookup(latest),index=diagnosticIndex(latest,t);
  const saved=new Map(),states=[],diagnostics={};
  const retain=r=>{const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);};
  const freezeDates=[today,cutoffDate(t,1)];
@@ -559,8 +578,8 @@ async function settleIntraday(a,clock=now,{loadHistory=history}={}){
  }));
  for(const {scope,f,invalid} of x){
   if(invalid){states.push({...scope,status:"invalid_archive",frozenRows:null,officialStatResolved:null,outcomes:null,platformSettlementVerified:false});continue;}
-  const rows=f?grade(f,latest,t):[];
-  if(f){const g=gradeDiagnostics(f,latest,t),k=scope.sport;diagnostics[k]=mergeCounts(diagnostics[k]??{},g);}
+  const rows=f?grade(f,finalsFor(f),t):[];
+  if(f){const g=gradeDiagnostics(f,latest,t,index),k=scope.sport;diagnostics[k]=mergeCounts(diagnostics[k]??{},g);}
   for(const r of rows)retain(r);
   states.push(gradeCoverage(scope,rows.map(r=>saved.get(gradeKey(r)))));
  }
@@ -579,5 +598,8 @@ if(require.main===module)(async()=>{
  const out={kind:"public_morning_paper_calibration_receipt_v1",generatedAt:now(),model:MODEL,
   ...result,paidCredits:0,rawRowsPublished:0,calibrationApproved:false};
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
-})().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
-module.exports={existingFreezeCounts,freezeCounts,diagnosePending,mergeCounts,gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};
+})().catch(e=>{
+ // Only fixed reason codes and the error class are printed; other messages could carry storage details.
+ console.error(JSON.stringify({status:"paper_calibration_stopped",reason:/^[a-z0-9_]+$/.test(e?.message??"")?e.message:"unclassified",errorClass:e?.name??null}));
+ console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
+module.exports={finalsLookup,existingFreezeCounts,freezeCounts,diagnosePending,mergeCounts,gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};

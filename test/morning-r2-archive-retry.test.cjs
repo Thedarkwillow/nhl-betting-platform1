@@ -21,3 +21,9 @@ test("a body that drops mid-stream is re-read; persistent body failures are tran
  a.equal(await makeArchive(cfg,{client:async()=>ok(404,null,[])}).read("morning/q.json",{missingOk:true}),null);
  await a.rejects(makeArchive(cfg,{client:async()=>ok(403,null,[])}).read("morning/q.json"),/r2_read_denied/);
 });
+test("large uploads get more time; reads and small writes keep 25 seconds",async t=>{
+ const real=AbortSignal.timeout,limits=[];AbortSignal.timeout=ms=>{limits.push(ms);return real.call(AbortSignal,ms);};t.after(()=>{AbortSignal.timeout=real;});
+ const ar=makeArchive(cfg,{client:async()=>({status:200,ok:true,headers:new Map([["content-length","2"]]),arrayBuffer:async()=>Buffer.from("{}")})});
+ await ar.putIfAbsent("morning/s.json",Buffer.from("{}"));await ar.read("morning/s.json");await ar.putIfAbsent("morning/b.json",Buffer.alloc(40_000_000));
+ a.deepEqual(limits,[25000,25000,35000]);
+});

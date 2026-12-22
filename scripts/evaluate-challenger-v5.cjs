@@ -8,6 +8,7 @@ const {dayClock}=require("./public-morning-readiness.cjs");
 const {evaluateV5,validatePublic,V5_FILES,V4_REVISION}=require("../src/challenger-v5-evaluation.cjs");
 const {buildNbaContext}=require("../src/nba-context-v4.cjs");
 const {phaseTracker,memoizeMappedRows}=require("./evaluator-phase-diagnostics.cjs");
+const {withoutAblation}=require("../src/ablation-skip.cjs");
 const ESPN="morning/nba-espn-history-v1",dt=Date.parse;
 const revision=(root=path.join(__dirname,".."))=>require("node:crypto").createHash("sha256").update(Buffer.concat(V5_FILES.map(f=>fs.readFileSync(path.join(root,f))))).digest("hex").slice(0,16);
 // PBP archive date discovery uses only sport and parsed asOf. Keep
@@ -67,6 +68,8 @@ async function nbaPregameAvailability(a,grades,finals){
  const rosterSizes=[...idx.values()].map(m=>m.size);
  return {injuryFor,statusPairs,officialReports:{gameTimes:starts.length,reportsFound:found,requests,listedPlayers:listed,mappedToIds:mapped,mappedBy:mapSrc,rosterKeysPerDate:rosterSizes,statusPairs:statusPairs.length}};
 }
+// evaluateV5 discards V4's ablation table, so the refits that only fill it are skipped. Probabilities are unchanged.
+const evaluateReport=(grades,finals,options,{skipDiscarded=true}={})=>withoutAblation(skipDiscarded?["v4"]:[],()=>evaluateV5(grades,finals,options));
 async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirname,"..")}={}){
  if(require("./evaluate-challenger-v4.cjs").revision(root)!==V4_REVISION)throw Error("v4_revision_changed");
  const t=Date.parse(now().toISOString()),at=new Date(t).toISOString();
@@ -108,7 +111,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  done();done=phase("nfl_play_by_play");const pbpClocks=distinctNflArchiveClocks(grades);
  const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,pbpClocks);
  done({distinctOfferClocks:pbpClocks.length,targetDates:pbp.diagnostics.targetDates,packets:pbp.diagnostics.packets,unreadable:pbp.diagnostics.unreadable,bytes:pbp.diagnostics.bytes});done=phase("nba_tracking");const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,grades,at);
- done();done=phase("fit_and_evaluate");const out=evaluateV5(grades,finals,{propLineQuotes:propLine.forOffer,generatedAt:at,nba,nfl,nflPbp:pbp.forOffer,nbaTracking:nbaTracking.forOffer,quotes,decisions,injuryFor,statusPairs,reserve:{...reg,currentRevision:revision(root)}});
+ done();done=phase("fit_and_evaluate");const out=evaluateReport(grades,finals,{propLineQuotes:propLine.forOffer,generatedAt:at,nba,nfl,nflPbp:pbp.forOffer,nbaTracking:nbaTracking.forOffer,quotes,decisions,injuryFor,statusPairs,reserve:{...reg,currentRevision:revision(root)}});
  out.challenger.revision=revision(root);out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,sportsbookDocs:sbDocs.length,pregameDecisions:hold.size,officialNbaReports:officialReports,propLineConsensus:propLine.diagnostics,nflPbp:pbp.diagnostics,nbaTracking:nbaTracking.diagnostics};
  validatePublic(out);done();return out;
 }
@@ -118,5 +121,5 @@ if(require.main===module)(async()=>{
  const d=out.development;console.log(JSON.stringify({sources:out.sources,revision:out.challenger.revision,development:d&&{cut:d.cut,fitCut:d.fitCut,rows:d.rows,weights:d.weights,models:Object.fromEntries(Object.entries(d.models).map(([k,v])=>[k,v&&{n:v.n,brier:v.brier,logLoss:v.logLoss,hit:v.hitRate}])),v5VsV4:d.v5VsV4,injuryLayers:d.injuryLayers,underdog:d.rowsWithUnderdogPrice&&{rows:d.rowsWithUnderdogPrice.rows,v5VsV4:d.rowsWithUnderdogPrice.v5VsV4}}}));
 })().catch(e=>{const fr=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).filter(Boolean).slice(0,3).map(f=>f[1]+"/"+f[2]+":"+f[3]);
  console.error(JSON.stringify({status:"challenger_v5_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,at:fr}));process.exitCode=1;});
-module.exports={run,revision,distinctNflArchiveClocks};
+module.exports={run,revision,evaluateReport,distinctNflArchiveClocks};
 

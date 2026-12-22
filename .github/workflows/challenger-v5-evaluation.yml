@@ -1,7 +1,7 @@
 name: Full-context challenger v5 evaluation
 on:
   pull_request:
-    paths: ['.github/workflows/challenger-v5-evaluation.yml','src/challenger-v5-evaluation.cjs','src/v5-injury-layers.cjs','scripts/evaluate-challenger-v5.cjs','config/challenger-v5-reserve.json','test/challenger-v5.test.cjs','test/challenger-v5-workflow.test.cjs']
+    paths: ['.github/workflows/challenger-v5-evaluation.yml','src/challenger-v5-evaluation.cjs','src/v5-injury-layers.cjs','src/ablation-skip.cjs','scripts/evaluate-challenger-v5.cjs','config/challenger-v5-reserve.json','test/challenger-v5.test.cjs','test/challenger-v5-workflow.test.cjs']
   workflow_run:
     workflows: ['Full-context challenger v4 evaluation']
     types: [completed]

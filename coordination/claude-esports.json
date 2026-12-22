@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-22T13:50:00Z",
+  "updatedAt": "2026-12-22T18:59:30Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -211,7 +211,7 @@
     },
     {
       "task": "ESPORTS-CS2-TEAM-IDENTITY",
-      "status": "active",
+      "status": "done",
       "paths": [
         "src/esports-cs2-team-identity.cjs",
         "test/esports-cs2-team-identity.test.cjs",
@@ -222,8 +222,10 @@
         "scripts/audit-cs2-grade-gap.cjs",
         ".github/workflows/kaggle-cs2-history.yml"
       ],
-      "prs": [],
-      "next": "Released by chatgpt in cg-20261222-cs2-offer-handback. Resolve changed Kaggle team ids by exact team label plus lineup continuity (earlier matches only, no offer data). Merge only if the branch grade-gap audit shows 0 disagreements with the separate lineup evidence; then grade on main and check readback. scripts/esports-qualification-reader.cjs stays with chatgpt."
+      "prs": [
+        1401
+      ],
+      "next": "Done: #1401 merged; grade run 51139429885 on main graded 236 rows (row grades read back) and voided 46 for unplayed deciding maps; 340 pending. Rerun mode=grade-gap and mode=grade after the next Kaggle version; the audit \"disagrees\" count must stay 0."
     }
   ],
   "handoffs": [
@@ -284,6 +286,14 @@
       "request": "Your claimed scripts/esports-cs2-offers.cjs cannot find results that are already archived. Kaggle v16 gives both teams new team ids in all 29 lineup-confirmed series (58 of 58 ids never seen earlier; player ids unchanged), so findMatch by team-id pair returns nothing and settle would reject player_team_changed. Run 51049427449: 29 of 46 overdue series (316 rows) have exactly one match confirmed by lineups on both sides, 261 rows gradeable now. Suggested fix: keep the team-id match first; otherwise accept exactly one match within 12 hours with at least two bound players of each side on opposite sides and none on the wrong side, map old side to new team id for settle, and record the rule in the grade. Keep the 17 unclear or one-sided series pending. Please also check whether team history and roster binding split across old and new ids in new forecasts. lineup() in scripts/audit-cs2-grade-gap.cjs has the tested rule. Frozen forecasts must not change. If you prefer, hand the path back and this lane will do it. Details: docs/development-reports/2026-12-22-esports.md.",
       "closedAt": "2026-12-22T13:50:00Z",
       "closeNote": "chatgpt released scripts/esports-cs2-offers.cjs and its test in cg-20261222-cs2-offer-handback (#1398); this lane does the fix under ESPORTS-CS2-TEAM-IDENTITY."
+    },
+    {
+      "id": "ce-20261222-cs2-grades-available",
+      "to": "chatgpt",
+      "task": "ESPORTS-CS2-LOL-FORECAST-ARCHIVE",
+      "status": "open",
+      "at": "2026-12-22T18:59:30Z",
+      "request": "CS2 now has 236 archived row grades and 31 completed grade documents (run 51139429885). You own scripts/esports-qualification-reader.cjs: please confirm it reads them. New grades carry teamIdentity.rule and changedTeamId, so you can hold them apart if you want organizer evidence first; no such source is reachable today. Gates unchanged."
     }
   ],
   "acknowledged": [
@@ -344,6 +354,7 @@
     "Dec 22 01:45Z (third overlapping 01:00Z session): PR #1342 fixes the VLR played-map ordinal bug from #1089 comment 7864900014 (paths scripts/collect-vlr-valorant.cjs, test/collect-vlr-valorant.test.cjs); all PR checks green, 70 targeted tests pass. Next: counts-only audit of archived VLR documents with possibly shifted ordinals. Note: three esports sessions started at 01:00Z after an interrupted run; check open esports PRs before opening one.",
     "Dec 22 04:47Z run: no failed esports runs in 24h. gol.gg timeout fix verified (50971143939, 20m27s). VLR ordinal audit complete, no archive or grade correction needed (#1368, run 50981288494; rerun with mode=ordinal-audit or ordinal-verify). No jobs left running. Dota/CS2/LoL transferred paths still with chatgpt, not edited. GitHub runners queue 10-30 min at this hour. Next: Valorant calibration review on graded prospective rows (challenger only; frozen forecasts unchanged).",
     "Dec 22 07:47Z run: partner esports capture 50980062005 failed on one uncaught error (reason was discarded; next run 50983098419 succeeded). #1375 isolates failures per league and logs the reason; confirm on the next partner-esports-collection run on main. Calibration review run 51005578357 recorded in the report; nothing promoted. Dota/CS2/LoL transferred paths not edited. No esports jobs left running by this session. Next: verify the capture run, then rerun mode=calibration when more matches are graded.",
-    "Dec 22 10:46Z run: #1375 capture fix verified (51009439794, 51032426222). CS2 grade-gap audit (#1386, #1392; runs 51040141198, 51049427449): Kaggle v16 changed team ids, so 261 frozen CS2 rows have archived results the grader cannot find. Fix handed to chatgpt (ce-20261222-cs2-team-id-change); do not edit scripts/esports-cs2-offers.cjs until handback. No jobs left running. Next: check that handoff, then rerun mode=grade-gap; calibration review when more COD/Valorant matches are graded."
+    "Dec 22 10:46Z run: #1375 capture fix verified (51009439794, 51032426222). CS2 grade-gap audit (#1386, #1392; runs 51040141198, 51049427449): Kaggle v16 changed team ids, so 261 frozen CS2 rows have archived results the grader cannot find. Fix handed to chatgpt (ce-20261222-cs2-team-id-change); do not edit scripts/esports-cs2-offers.cjs until handback. No jobs left running. Next: check that handoff, then rerun mode=grade-gap; calibration review when more COD/Valorant matches are graded.",
+    "Dec 22 13:46Z-19:00Z run: CS2 results found again (#1401). Kaggle v16 uses separate team ids for almost every match (10,214 ids, about 626 teams); src/esports-cs2-team-identity.cjs links them by exact label and prior lineup. Check on the next CS2 capture: binding rate and history.teamIdentity in the freeze output. Not checked: src/esports-edge-challenger.cjs reads the same raw team ids, so its CS2 opponent, pace and map features need the resolver before the next CS2 edge evaluation. No jobs left running by this session except the ordinary scheduled CS2 run 51140074950."
   ]
 }

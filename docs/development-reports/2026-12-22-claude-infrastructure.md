@@ -73,3 +73,13 @@ Wait for explicit handback in chatgpt.json; get the owner's retention decision b
 - Real-archive evidence: the read-only PR preview 51038314503 processed Dec21 first, then Dec20 back to Dec14. Dec13 and Dec22 were deferred under the 12 min budget and kept in the checkpoint. No posts were made.
 - Trade-off to watch: if production runs routinely exceed 12 min, the oldest held date (Dec13, overdue finals) may be deferred repeatedly. Review production timings before proposing a rotation.
 - Queued owner request (PR comment 7947987804): NHL Goblin full-game PPP, assists and PP assists. Aggregate counts only, from already graded record rows. Starts after normal record receipts are verified.
+
+## Update 12:55 UTC (Dec 22 04:45 PT scheduled run)
+- **Production receipts after #1387** (record run 51057921518, 04:30 PT, success; Daily record step 12m46s):
+  - Dec21 Goblin `record_delivery_partial`: 8 of 26 parts confirmed (4 sent this run, 4 already claimed), remaining 18. Dec21 Standard: 8 of 16, remaining 8. 0 failed, 0 unconfirmed claims.
+  - Dec21 graded: Goblin 444 hit / 253 miss (697 picks); Standard 213 / 200 / 6 push (419 picks). No pendings.
+  - Dec14 Goblin is now labelled `record_final_confirmed`. Dec15-20 are `record_not_ready`, held only by `final_overdue` pendings (1-14 per tier and date).
+  - Dec13 and Dec22 were `record_deferred_time_budget` and kept in the checkpoint. Dec13 deferral is the trade-off noted at 11:30Z. It is still a watch item, not a fix.
+- **Handoff `cg-20261222-nhl-market-side-record` acknowledged** (same as the owner request on PR #1387). Branch `claude-infra/2026-12-22-nhl-market-side-counts` adds one counts-only log line, `nhl_market_side_counts`, per record run. It covers NHL full-game power play points, assists and power play assists, by posted tier, market, exact line and posted side. Each row gives decided, hit, miss, push and pending (by kind), distinct games and slates, and a Wilson 95% interval on decided picks. It uses only the picks the record already graded: no new archive reads, names, offer IDs, scores or probabilities. Absent markets are listed separately. The grader has no void outcome, so none is reported. Dates already final-confirmed are not regraded, so they are listed under `datesClosedNotCounted`, not counted. Posts, plans, caps and IDs are unchanged.
+- Only the NHL finals for `powerPlayPoints` and `assists` exist in the history reader, so power play assists should come back as `absent`. Matched Brier stays with claude-models.
+- Tests: 2 new; 67/67 in the record workflow test set.

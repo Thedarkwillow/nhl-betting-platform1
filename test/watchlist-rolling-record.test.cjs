@@ -201,3 +201,26 @@ test("not-ready labels: a confirmed final tier and a held legacy partial date ar
  const log2=await runWith(arch2,t,idMap,[fin("p1",12)],send,{legacyClaimed:async()=>true});
  a.ok(log2.some(x=>x.tier==="goblin"&&x.status==="record_legacy_partial_held"&&x.legacyPartial===true));
 });
+test("NHL market/side counts: counts only by tier, market, line and posted side, with games, slates and Wilson intervals",()=>{
+ const acc=new Map(),g=(o,extra)=>({sport:"NHL",market:"powerPlayPoints",line:0.5,side:"Lower",gameStartAt:start,team:"AAA",opponent:"BBB",outcome:o,...extra});
+ R.marketSideAdd(acc,"2026-12-15","goblin",[g("hit"),g("hit",{team:"BBB",opponent:"AAA"}),g("miss",{gameStartAt:late,team:"CCC",opponent:"DDD"}),
+  g("pending",{pendingKind:"final_overdue"}),g("hit",{market:"assists"}),g("hit",{sport:"NBA",market:"assists"}),g("hit",{market:"points"})]);
+ R.marketSideAdd(acc,"2026-12-16","goblin",[g("push")]);
+ const s=R.marketSideSummary(acc,new Set(["2026-12-16","2026-12-15"]));
+ a.equal(s.countsOnly,true);a.deepEqual(s.datesGraded,["2026-12-15","2026-12-16"]);a.deepEqual(s.absent,["powerPlayAssists"]);
+ const ppp=s.rows.find(r=>r.market==="powerPlayPoints");
+ a.deepEqual({...ppp,hitRateWilson95:undefined},{tier:"goblin",market:"powerPlayPoints",line:0.5,side:"Lower",decided:3,hit:2,miss:1,push:1,pending:1,
+  pendingKinds:{final_overdue:1},games:2,slates:2,hitRateWilson95:undefined});
+ a.deepEqual(ppp.hitRateWilson95,R.wilson(2,3));a.ok(ppp.hitRateWilson95[0]<2/3&&ppp.hitRateWilson95[1]>2/3);
+ a.equal(s.rows.length,2);// NBA assists and NHL points are excluded
+ for(const r of s.rows)for(const k of Object.keys(r))a.ok(!/player|offer|name|score|prob/i.test(k));
+ a.equal(R.wilson(0,0),null);
+});
+test("run: the NHL market/side summary is logged once over graded dates",async()=>{
+ const arch=memory(),now=Date.parse("2026-12-16T17:00:00Z");
+ await R.recordPosts(arch,"2026-12-15",[m("1",{sport:"NHL",market:"powerPlayPoints",line:0.5,side:"Lower"})],Date.parse(start)-3600000);
+ const log=await runWith(arch,now,new Map([["1",ids.get("1")]]),[{...fin("p1",0),sport:"NHL",market:"powerPlayPoints"}],async()=>true);
+ const s=log.filter(x=>x.status==="nhl_market_side_counts");
+ a.equal(s.length,1);// The NBA-only discovery fixture leaves this NHL pick unresolved, so it is counted as pending, never as a result.
+ a.deepEqual(s[0].rows.map(r=>[r.market,r.side,r.decided,r.pending]),[["powerPlayPoints","Lower",0,1]]);a.deepEqual(s[0].datesGraded,["2026-12-15"]);
+});

@@ -91,3 +91,49 @@ test("guard disallows index publication if capture protection starts after data 
  a.equal(result.status,"recovery_protected_or_overlap");a.equal(result.rows,0);
  a.equal((await readExactRecoveries(arc,"2026-12-21")).length,0);
 });
+
+function olderFixture(){
+ const r={...row,asOf:"2026-12-18T14:00:00Z",startAt:"2026-12-18T20:00:00Z"};
+ const f={...final,startAt:r.startAt,availableAt:"2026-12-19T01:00:00Z"};
+ const frame={date:"2026-12-18",slot:"06",rows:[r]},fb=Buffer.from(JSON.stringify(frame)),digest=hash(fb);
+ const b="morning/paper-cal-v1/2026-12-18/06/NFL/alltier-scheduled";
+ const m=new Map([[b+"/receipt.json",Buffer.from(JSON.stringify({digest}))],[b+"/frames/"+digest+".json",fb]]);
+ const reads=new Map();
+ const arc={m,reads,read:async k=>{reads.set(k,(reads.get(k)??0)+1);return m.get(k)??null;},
+   putIfAbsent:async(k,v)=>{if(m.has(k))return false;m.set(k,v);return true;}};
+ const source=(date,slot,grades)=>{const k="morning/paper-cal-v1/assessments/"+date+"-intraday-"+slot+".json";
+  m.set(k,Buffer.from(JSON.stringify({kind:"restricted_morning_paper_settlement_v1",grades})));return k;};
+ const prepareOlder=(now=t,options={})=>prepare(arc,{rows:[{...r,outcome:"pending"}],finals:[f],now,verifyRead:()=>true,
+  historical:{allowed:async()=>true,clock:()=>Date.parse(now),...options}});
+ return {r,f,arc,source,prepareOlder};
+}
+test("older exact recovery requires both closed Pacific days, reuses verified immutable projections and never writes a duplicate grade",async()=>{
+ const x=olderFixture(),k=x.source("2026-12-18","0000",[]),j=x.source("2026-12-18","0030",[]);
+ const a1=await x.prepareOlder(t,{maxNewDocuments:1});a.equal(a1.recovered.length,0);a.equal(a1.count.older_intraday_discovery_required,1);
+ a.equal(a1.count.olderDiscovery.sourceReads,1);a.equal(a1.count.olderDiscovery.completeDates,0);
+ const t2="2026-12-21T19:01:00Z",a2=await x.prepareOlder(t2,{maxNewDocuments:1});
+ a.equal(a2.recovered.length,0);a.equal(a2.count.olderDiscovery.sourceReads,1);a.equal(a2.count.olderDiscovery.cached,1);
+ const t3="2026-12-21T19:02:00Z",a3=await x.prepareOlder(t3,{maxNewDocuments:1});
+ a.equal(a3.count.olderDiscovery.cached,2);a.equal(a3.count.olderDiscovery.completeDates,2);
+ a.equal(a3.count.olderDiscovery.keysProbed,96);a.equal(a3.recovered.length,1);
+ a.equal(x.arc.reads.get(k),1);a.equal(x.arc.reads.get(j),1);
+ const o=await append(x.arc,a3,{now:t3,clock:()=>Date.parse(t3)+1000,allowed:async()=>true});
+ a.equal(o.status,"exact_overdue_grade_recovery_readback_verified");a.equal(o.rows,1);
+});
+test("older terminal or conflicting evidence in the final slot blocks append, even when original final is known",async()=>{
+ for(const rows of [[{outcome:"higher",actual:10}],[{outcome:"lower",actual:2,line:11.5}]]){
+  const x=olderFixture();x.source("2026-12-19","2330",rows.map(r=>({...x.r,...r,officialFinalAt:x.f.availableAt})));
+  const p=await x.prepareOlder();a.equal(p.count.olderDiscovery.completeDates,2);a.equal(p.recovered.length,0);a.equal(p.count.existing_conflict_or_terminal,1);
+ }
+});
+test("corrupted projected receipt, denied protected write, and partial source failure never certify older coverage",async()=>{
+ const x=olderFixture();x.source("2026-12-18","0000",[]);
+ const first=await x.prepareOlder();a.equal(first.recovered.length,1);
+ const idx=[...x.arc.m.keys()].find(k=>k.includes("exact-overdue-discovery-v1")&&k.endsWith("receipt.json"));
+ x.arc.m.set(idx,Buffer.from("{}"));const bad=await x.prepareOlder("2026-12-21T19:01:00Z");a.equal(bad.recovered.length,0);a.equal(bad.count.olderDiscovery.rejected,1);
+ const y=olderFixture();y.source("2026-12-18","0000",[]);
+ let calls=0;const denied=await y.prepareOlder(t,{allowed:async()=>++calls===1});a.equal(denied.recovered.length,0);
+ a.equal([...y.arc.m.keys()].filter(k=>k.includes("exact-overdue-discovery-v1")).length,0);
+ const z=olderFixture(),read=z.arc.read;z.arc.read=async k=>{if(k.endsWith("2026-12-19-intraday-2330.json"))throw Error("source_unavailable");return read(k);};
+ const nope=await z.prepareOlder();a.equal(nope.recovered.length,0);a.equal(nope.count.olderDiscovery.rejected,1);
+});

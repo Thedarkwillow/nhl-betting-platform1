@@ -153,3 +153,51 @@ test("a malformed done receipt never closes a date or removes it from follow-up"
  await a.rejects(R.readState(arch,date,"goblin"),/watchlist_report_done_invalid/);
 });
 
+test("delivery labels: a capped or partly confirmed plan is never reported as delivered",()=>{
+ const o=(sent,alreadyClaimed,extra={})=>({sent,alreadyClaimed,failed:0,unconfirmedClaims:0,...extra});
+ a.equal(R.deliveryStatus(o(4,0),26),"record_delivery_partial");
+ a.equal(R.deliveryStatus(o(0,4),26),"record_delivery_partial");
+ a.equal(R.deliveryStatus(o(4,22),26),"record_delivered");
+ a.equal(R.deliveryStatus(o(0,26),26),"record_already_delivered");
+ a.equal(R.deliveryStatus(o(0,4,{protectedWindow:true}),26),"record_delivery_deferred_protected_window");
+ a.equal(R.deliveryStatus(o(3,0,{failed:1}),26),"record_delivery_unconfirmed");
+ a.equal(R.deliveryStatus(o(2,0,{unconfirmedClaims:1}),26),"record_delivery_unconfirmed");
+});
+test("priority: the most recent completed day first, older dates newest first, today last",()=>{
+ a.deepEqual(R.priorityOrder(["2026-12-13","2026-12-15","2026-12-21","2026-12-22"],"2026-12-22"),["2026-12-21","2026-12-15","2026-12-13","2026-12-22"]);
+ a.deepEqual(R.priorityOrder(["2026-12-13","2026-12-14"],"2026-12-22"),["2026-12-14","2026-12-13"]);
+});
+test("run: yesterday's record is sent before an older update, the checkpoint stays sorted, a time budget keeps unstarted dates",async()=>{
+ const arch=memory(),now=Date.parse("2026-12-17T17:00:00Z");
+ await R.recordPosts(arch,"2026-12-15",[m("1"),m("2")],Date.parse(start)-3600000);
+ const s16="2026-12-16T18:00:00.000Z";
+ await R.recordPosts(arch,"2026-12-16",[m("7",{gameStartAt:s16})],Date.parse(s16)-3600000);
+ const idMap=new Map([["1",ids.get("1")],["2",ids.get("2")],["7",{playerId:"p7",eventId:"e"+s16,startAt:s16}]]);
+ const order=[];const send=async(r,items)=>{order.push(r.date);return true;};
+ const log=await runWith(arch,now,idMap,[fin("p1",12),fin("p7",3,s16)],send);
+ a.deepEqual(order,["2026-12-16","2026-12-15"]);
+ a.ok(log.some(x=>x.date==="2026-12-16"&&x.status==="record_plan_confirmed"));
+ const cp=JSON.parse(arch.store.get(R.REPORTS+"pending-dates-v1/2026-12-17.json"));
+ // Processed newest first, written sorted; Dec 16 closed during this run and is conservatively retained until tomorrow.
+ a.deepEqual(cp.pendingDates,["2026-12-15","2026-12-16"]);
+ // A spent budget starts no date and conservatively keeps every scope date in the checkpoint.
+ const arch2=memory();await R.recordPosts(arch2,"2026-12-15",[m("1")],Date.parse(start)-3600000);
+ const d={discover:async()=>{throw Error("unexpected_build");},history:()=>{throw Error("unexpected_build");},root:"."};
+ const log2=await R.run(arch2,now,d,{send:async()=>{throw Error("unexpected_send");},deadline:0,clock:()=>1});
+ a.ok(log2.every(x=>x.status==="record_deferred_time_budget"||x.status==="pending_dates_checkpoint_verified"));
+ const cp2=JSON.parse(arch2.store.get(R.REPORTS+"pending-dates-v1/2026-12-17.json")).pendingDates;
+ a.ok(cp2.includes("2026-12-15"));a.deepEqual(cp2,[...cp2].sort());
+});
+test("not-ready labels: a confirmed final tier and a held legacy partial date are named, not 'not ready'",async()=>{
+ const arch=memory();
+ await R.recordPosts(arch,"2026-12-15",[m("1"),m("2"),m("3",{tier:"standard"})],Date.parse(start)-3600000);
+ const idMap=new Map([["1",ids.get("1")],["2",ids.get("2")],["3",ids.get("3")]]),send=async()=>true;
+ const t=Date.parse("2026-12-16T16:05:00Z");
+ await runWith(arch,t,idMap,[fin("p3",11)],send,{legacyClaimed:async()=>false});// Standard final; Goblin provisional
+ const log=await runWith(arch,t+3600000,idMap,[fin("p3",11)],send);
+ a.ok(log.some(x=>x.tier==="standard"&&x.status==="record_final_confirmed"));
+ a.ok(log.some(x=>x.tier==="goblin"&&x.status==="record_not_ready"));
+ const arch2=memory();await R.recordPosts(arch2,"2026-12-15",[m("1"),m("2")],Date.parse(start)-3600000);
+ const log2=await runWith(arch2,t,idMap,[fin("p1",12)],send,{legacyClaimed:async()=>true});
+ a.ok(log2.some(x=>x.tier==="goblin"&&x.status==="record_legacy_partial_held"&&x.legacyPartial===true));
+});

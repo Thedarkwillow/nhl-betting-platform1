@@ -288,15 +288,31 @@ async function pendingScope(a,now){
  for(let d=start;d<=today;d=shiftDay(d,1))dates.add(d);
  return {today,existing:checkpoint?.date===today,dates:[...dates].filter(d=>d>=MIGRATION_START).sort()};
 }
+// Processing order only (each date and tier is independent and append-only): the most recent completed day first,
+// because its record is the one readers wait for, then older open dates newest first, and today last (it can only
+// close early when every pick is already graded). The written checkpoint stays sorted.
+function priorityOrder(dates,today){
+ const past=dates.filter(d=>d!==today).sort().reverse();
+ return dates.includes(today)?[...past,today]:past;
+}
+// Exact delivery label for one plan: never report a capped or partly confirmed plan as delivered.
+function deliveryStatus(out,total){
+ const confirmed=out.sent+out.alreadyClaimed;
+ if(out.failed||out.unconfirmedClaims)return "record_delivery_unconfirmed";
+ if(confirmed<total)return out.protectedWindow?"record_delivery_deferred_protected_window":"record_delivery_partial";
+ return out.sent?"record_delivered":"record_already_delivered";
+}
 // One pass over every open date. send(r,items,label) delivers and returns true only when every item is confirmed.
-async function run(a,now,deps,{send,verified=()=>true,preview=false}){
+// deadline/clock bound the wall time: dates not started before the deadline are kept in the checkpoint, never dropped.
+async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Infinity,clock=Date.now}){
  const log=[],scope=await pendingScope(a,now),pendingDates=[];
- for(const date of scope.dates){
+ for(const date of priorityOrder(scope.dates,scope.today)){
+  if(clock()>=deadline){pendingDates.push(date);log.push({status:"record_deferred_time_budget",date});continue;}
   const records=await build(a,date,now,deps);
   if(records.some(r=>!r.closed&&!r.state?.final))pendingDates.push(date);
   for(const r of records){
   if(r.closed)continue;
-  const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,pendingKinds:r.pendingKinds,mode:r.mode,newlySettled:r.fresh,ready:r.ready,reports:r.state};
+  const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,pendingKinds:r.pendingKinds,mode:r.mode,newlySettled:r.fresh,ready:r.ready,reports:r.state,...(r.plan?.legacyPartial?{legacyPartial:true}:{})};
   // Preview: print the planned record (owner-authorized derived names) without posting anything.
   if(preview){log.push({status:"record_preview",...summary,text:r.items.map(it=>it.content)});continue;}
   if(!verified(r.tier)){log.push(({status:"record_channel_unverified",...summary}));continue;}
@@ -304,7 +320,7 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false}){
   if(r.open){const ok=await send(r,r.open.items,r.open.n);if(ok)await markDone(a,date,r.tier,r.open.n,now);log.push({status:ok?"record_plan_resumed":"record_plan_incomplete",...summary,plan:r.open.n});continue;}
   // Fail closed: never publish while any posted pick can't be tied back to its original archived offer.
   if(r.pendingReasons.identity_unresolved){log.push(({status:"record_identity_unresolved_suppressed",...summary}));continue;}
-  if(!r.mode||!r.items.length){log.push(({status:"record_not_ready",...summary}));continue;}
+  if(!r.mode||!r.items.length){log.push(({status:r.state?.final?"record_final_confirmed":r.plan?.legacyPartial?"record_legacy_partial_held":"record_not_ready",...summary}));continue;}
   const n=r.state.plans,stored=await savePlan(a,date,r.tier,n,r.plan,r.items,now);
   log.push(({status:"record_planned",...summary,plan:n,messages:stored.items.length}));
   if(await send(r,stored.items,n)){await markDone(a,date,r.tier,n,now);log.push({status:"record_plan_confirmed",tier:r.tier,date,plan:n});}
@@ -314,12 +330,13 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false}){
  // drop an unresolved date when the bounded index is full. The next run can retry safely.
  if(!preview&&!scope.existing){
   if(pendingDates.length>MAX_PENDING_DATES)throw Error("watchlist_pending_index_full");
+  pendingDates.sort();
   await putOnce(a,pendingKey(scope.today),{kind:"watchlist_pending_dates_v1",date:scope.today,pendingDates});
   log.push({status:"pending_dates_checkpoint_verified",date:scope.today,dates:pendingDates.length});
  }
  return log;
 }
-module.exports={readManifests,run,recordPosts,readPosts,gradePicks,recordItems,ready,plan,readState,savePlan,markDone,pickKey,build,resolveIdentities,openDates,PREFIX,REPORTS};
+module.exports={readManifests,run,priorityOrder,deliveryStatus,recordPosts,readPosts,gradePicks,recordItems,ready,plan,readState,savePlan,markDone,pickKey,build,resolveIdentities,openDates,PREFIX,REPORTS};
 if(require.main===module)(async()=>{
  const D=require("./discord-bot-destinations.cjs"),{protectedWindow}=require("./elite-strikers-discord-outbound.cjs");
  const now=Date.now();
@@ -338,11 +355,12 @@ if(require.main===module)(async()=>{
   if(await a.read("morning/discord-bot-ledger/"+cfg.guildId+"/"+ch+"/"+dest+"/"+id+sfx,{missingOk:true}))return true;return false;};
  const send=async(r,items,label)=>{
   const out=await D.deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true});
-  console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"record_delivery_unconfirmed":out.sent?"record_delivered":"record_already_delivered",plan:label,tier:r.tier,date:r.date,messages:items.length,byRoute:out.byRoute,sent:out.sent,alreadyClaimed:out.alreadyClaimed,failed:out.failed,unconfirmedClaims:out.unconfirmedClaims}));
+  console.log(JSON.stringify({status:deliveryStatus(out,items.length),plan:label,tier:r.tier,date:r.date,messages:items.length,remaining:Math.max(0,items.length-out.sent-out.alreadyClaimed),byRoute:out.byRoute,sent:out.sent,alreadyClaimed:out.alreadyClaimed,failed:out.failed,unconfirmedClaims:out.unconfirmedClaims}));
   if(out.failed||out.unconfirmedClaims)process.exitCode=1;
   return !out.failed&&!out.unconfirmedClaims&&out.sent+out.alreadyClaimed===items.length;
  };
- for(const line of await run(a,now,deps,{send,verified:t=>v.destinations?.[t+"Watchlist"]==="verified",preview:process.env.RECORD_PREVIEW==="1"})){
+ // The job has 20 minutes, including checkout and the 3-minute archive-only step: stop starting new dates after 12.
+ for(const line of await run(a,now,deps,{send,verified:t=>v.destinations?.[t+"Watchlist"]==="verified",preview:process.env.RECORD_PREVIEW==="1",deadline:now+12*60000})){
   console.log(JSON.stringify(line.status?line:{status:"record_preview_text"}));if(line.text)for(const t of line.text)console.log(t);
   if(line.status==="record_identity_unresolved_suppressed")process.exitCode=1;
  }

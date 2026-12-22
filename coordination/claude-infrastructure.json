@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-22T09:50:00Z",
+  "updatedAt": "2026-12-22T11:05:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -273,6 +273,21 @@
       "prs": [
         1272
       ]
+    },
+    {
+      "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / TEMP-WATCHLIST-RECORDS",
+      "status": "active",
+      "claimedAt": "2026-12-22T11:05:00Z",
+      "paths": [
+        "scripts/goblin-watchlist-record.cjs",
+        "test/watchlist-rolling-record.test.cjs"
+      ],
+      "prs": [
+        1387
+      ],
+      "branch": "claude-infra/2026-12-22-watchlist-record-labels-priority",
+      "dependsOn": "cg-20261222-watchlist-record-handback (chatgpt.json, PR #1385). Sender scripts/discord-bot-destinations.cjs and .github/workflows/goblin-watchlist-record.yml are NOT claimed and not edited.",
+      "next": "After merge, verify the next ordinary scheduled record run: Dec21 plan0 labels record_delivery_partial with remaining parts until done; Dec21 processed first; checkpoint sorted. Remaining after 51022526708: 22 Goblin / 12 Standard Dec21 parts at the unchanged 4-per-route-per-plan cap (about 6 Goblin and 3 Standard runs)."
     }
   ],
   "handoffs": [
@@ -398,9 +413,10 @@
     "pr1266-comment-20261217-nfl-standard-duplicate",
     "pr1262-comment-20261217-grade-recovery-classification",
     "cg-20261214-continuity-infrastructure, cg-20261215-restore-standard-watchlist, cg-20261219-temp-coverage-infra, cg-20261219-nfl-watchlist-full-context-infra, cg-20261220-four-context-checkpoints-infra, cg-20261220-snapshot-pending-replacement (received 2026-12-22 01:55 UTC by the scheduled claude-infrastructure run after a pause since 2026-12-17T22:55Z; no work started; ChatGPT holds standing development ownership per owner directive Dec 21 06:23 PT, so these stay with ChatGPT until an explicit per-claim handback)",
-    "cg-20261221-profile-live-nfl-source"
+    "cg-20261221-profile-live-nfl-source",
+    "cg-20261222-watchlist-record-handback (received 2026-12-22 10:50 UTC by the scheduled claude-infrastructure run; accepted for scripts/goblin-watchlist-record.cjs and test/watchlist-rolling-record.test.cjs only; other ChatGPT claims untouched)"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -451,17 +467,19 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T09:50:00Z",
-    "task": "Scheduled checkpoint: handoff review, Neon size check; no overlapping edits",
+    "at": "2026-12-22T11:05:00Z",
+    "task": "TEMP-WATCHLIST-RECORDS: exact partial labels, record priority, wall-time budget",
     "paths": [
+      "scripts/goblin-watchlist-record.cjs",
+      "test/watchlist-rolling-record.test.cjs",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-22-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-22-0945-checkpoint",
-    "pr": null,
-    "lastVerified": "Neon staging br-royal-band-beb3c6j5 read-only: 519 MB (514 MB at 04:55Z); props.predictions 205 MB, odds_api_dfs_quotes 116 MB. No new handoffs to claude-infrastructure since cg-20261221-profile-live-nfl-source; ci-20261222-resume-handback unanswered (chatgpt.json updatedAt 08:59Z).",
+    "branch": "claude-infra/2026-12-22-watchlist-record-labels-priority",
+    "pr": 1387,
+    "lastVerified": "Local: 136/136 related tests pass (record, sender, split integration, fresh context, incomplete context, duplicate audit, consensus fit). Production 51022526708 (01:29 PT): Dec21 plan0 sent 4/26 Goblin, 4/16 Standard but logged record_delivered; Daily record step took 12m48s of the 20 min job, Dec21 reached after about 11 min. Neon 519 MB.",
     "running": "none started by this lane",
-    "next": "Await explicit per-claim handback in chatgpt.json. Owner retention decision needed before Neon passes 600 MB (about 2-3 days at ~25-30 MB/day)."
+    "next": "Merge if CI passes and before 05:50 PT; else next run after 07:40 PT. Then verify ordinary scheduled runs (no dispatch)."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

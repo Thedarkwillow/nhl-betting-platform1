@@ -197,6 +197,10 @@ async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeagu
  await immutable(a,prefix+"/paper-prizepicks-source/"+sport+"-"+hash(data)+".json",data);
  return {obs:remote.receivedAt,sourceDigest:hash(data),source:"zero_credit_direct_prizepicks_partner",rows:fromPartner(sport,remote.rows,remote.receivedAt,{allTiers}),requests:1};
 }
+// Counts-only freeze holds (e.g. NHL saves offers withheld without a confirmed starter), keyed by frame object so the
+// frame bytes and the storeFrame call stay unchanged.
+const freezeHolds=new WeakMap();
+const SUMMARY_KIND="morning_paper_freeze_summary_v1";
 async function storeFrame(a,base,f,clock){
  if(!f.rows.length)return {status:"no_eligible_forecasts",frozenRows:0,excluded:f.states};
  const b=bytes(f),digest=hash(b);
@@ -205,6 +209,14 @@ async function storeFrame(a,base,f,clock){
  if(!sameSlot(readbackAt,f.date,f.slot)||!f.rows.every(r=>dt(readbackAt)<dt(r.startAt)-900000&&nativeOfferValid(r,readbackAt)))
   return {status:"pregame_readback_not_verified",frozenRows:0};
  await immutable(a,base+"/receipt.json",bytes({kind:"morning_paper_freeze_receipt_v1",digest,readbackAt,rows:f.rows.length}));
+ const counts=freezeCounts(f),holds=freezeHolds.get(f)??null;
+ // Sidecar so later wakes for the same slot can report the frozen counts. Optional: the receipt above is the proof.
+ let summaryStatus="summary_retained";
+ try{await immutable(a,base+"/summary.json",bytes({kind:SUMMARY_KIND,digest,readbackAt,rows:f.rows.length,...counts,...(holds?{holds}:{})}));}
+ catch{summaryStatus="summary_not_retained";}
+ return {status:"immutable_pregame_freeze_verified",...counts,readbackAt,digest,excluded:f.states,summaryStatus};
+}
+function freezeCounts(f){
  const byMarket={};
  for(const row of f.rows){
   const m=byMarket[row.market]??={frozen:0,positionShadow:0,shotZoneShadow:0,trackingShotZoneShadow:0,teamMatchupShadow:0,weatherShadow:0,weatherAdjusted:0,rushEfficiencyShadow:0,rushSevereWeather:0};
@@ -212,10 +224,24 @@ async function storeFrame(a,base,f,clock){
   if(row.weatherShadow){m.weatherShadow++;if(row.weatherShadow.adjustment<1)m.weatherAdjusted++;}
   if(row.rushEfficiencyShadow){m.rushEfficiencyShadow++;if(row.rushEfficiencyShadow.weather?.severe)m.rushSevereWeather++;}
  }
- return {status:"immutable_pregame_freeze_verified",frozenRows:f.rows.length,positionShadowRows:f.rows.filter(r=>r.positionShadow).length,
+ return {frozenRows:f.rows.length,positionShadowRows:f.rows.filter(r=>r.positionShadow).length,
+  shotZoneShadowRows:f.rows.filter(r=>r.shotZoneShadow).length,trackingShotZoneShadowRows:f.rows.filter(r=>r.trackingShotZoneShadow).length,
   teamMatchupShadowRows:f.rows.filter(r=>r.teamMatchupShadow).length,weatherShadowRows:f.rows.filter(r=>r.weatherShadow).length,
   rushEfficiencyRows:f.rows.filter(r=>r.rushEfficiencyShadow).length,rushSevereWeatherRows:f.rows.filter(r=>r.rushEfficiencyShadow?.weather?.severe).length,
-  weatherAdjustedRows:f.rows.filter(r=>r.weatherShadow?.adjustment<1).length,byMarket,readbackAt,digest,excluded:f.states};
+  weatherAdjustedRows:f.rows.filter(r=>r.weatherShadow?.adjustment<1).length,byMarket};
+}
+// Read-only counts for a slot that is already frozen: the summary sidecar when present, otherwise the verified frame.
+async function existingFreezeCounts(a,base){
+ try{
+  const r=decode(await get(a,base+"/receipt.json")),s=decode(await get(a,base+"/summary.json"));
+  if(s?.kind===SUMMARY_KIND&&r?.digest===s.digest&&r.rows===s.rows){
+   const {kind,digest,readbackAt,rows,holds,...counts}=s;
+   return {countsSource:"immutable_summary",...counts,...(holds?{holds}:{}),readbackAt,digest};
+  }
+  const f=await readFrozen(a,base);
+  if(!f)return {countsSource:"no_receipt"};
+  return {countsSource:"verified_frame_readback",...freezeCounts(f),readbackAt:r.readbackAt,digest:r.digest,holds:null};
+ }catch{return {countsSource:"unverified_readback"};}
 }
 function verifyRead(f,r){
  return f?.kind==="restricted_morning_paper_freeze_v1"&&r?.kind==="morning_paper_freeze_receipt_v1"&&
@@ -249,7 +275,7 @@ async function makeFreeze(a,env,clock=now){
  const results=await Promise.all(scopes.map(async ({sport,platform,targetLane,allTiers})=>{
   const base=freezeKey(date,slot,sport,targetLane);
   try{
-   if(await get(a,base+"/receipt.json"))return {sport,platform,status:"immutable_freeze_already_exists",lane:targetLane};
+   if(await get(a,base+"/receipt.json"))return {sport,platform,status:"immutable_freeze_already_exists",lane:targetLane,...await existingFreezeCounts(a,base)};
    const separate=platform==="Underdog"?await readUnderdogPaper(a,date,slot,clock(),sport,{allTiers}):null;
    if(platform==="Underdog"&&!separate)return {sport,platform,status:"no_scheduled_native_underdog_receipt",sourceRequests:0};
    // Claim this slot before the optional direct network read. Never pull twice on replay.
@@ -266,6 +292,12 @@ async function makeFreeze(a,env,clock=now){
    const selected=pregame.filter(o=>o.market!=="saves"||goalieRows.has(o.offerId));
    const f=frame(selected,[...hist.filter(h=>h.sport===sport),...(goalie?.history??[])],{clock:asOf,obs:s.obs,sourceDigest:s.sourceDigest,source:s.source,slot,date,trigger,revision,tierMode:allTiers?"alternate":"standard"});
    const goalieOffersWithheld=pregame.filter(o=>o.market==="saves").length-goalieRows.size;
+   if(sport==="NHL"){
+    const reasons=goalie?{...goalie.holds}:{};
+    const unexplained=goalieOffersWithheld-Object.values(reasons).reduce((n,v)=>n+v,0);
+    if(unexplained>0)reasons[goalie?"unclassified":"goalie_evidence_unverified"]=unexplained;
+    freezeHolds.set(f,{goalieOffersWithheld,goalieHoldReasons:reasons});
+   }
    let positionStatus="no_eligible_position_samples";
    try{
     const packet=sport==="NFL"?null:await courtIce.readPacket(a,sport,s.obs);
@@ -340,7 +372,7 @@ async function makeFreeze(a,env,clock=now){
     if(!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
    }
    return {sport,platform,lane:targetLane,source:s.source,sourceRequests:s.requests,identityContext:identityContext.diagnostics,positionStatus,teamMatchupStatus,parityCounts,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),...(trackingShotZoneStatus?{trackingShotZoneStatus}:{}),
-    ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
+    ...(sport==="NHL"?{goalieOffersWithheld,goalieHoldReasons:freezeHolds.get(f).goalieHoldReasons}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,platform,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));
  return {status:"pregame_freeze_evaluated",date,slot,trigger,triggerIdentification:deployment?"manual":wake?"verified_archive_wake":external?ext.mode:timing.mode,results};
@@ -548,5 +580,4 @@ if(require.main===module)(async()=>{
   ...result,paidCredits:0,rawRowsPublished:0,calibrationApproved:false};
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
 })().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
-module.exports={diagnosePending,mergeCounts,gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};
-
+module.exports={existingFreezeCounts,freezeCounts,diagnosePending,mergeCounts,gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};

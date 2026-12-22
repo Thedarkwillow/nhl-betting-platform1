@@ -67,3 +67,9 @@ Wait for explicit handback in chatgpt.json; get the owner's retention decision b
 - No dispatch, no schedule change, no sender or workflow edits, no direct sends.
 - Remaining Dec21 parts: 22 Goblin and 12 Standard. They will go out through ordinary scheduled or board-triggered runs at the unchanged cap: about 6 more Goblin runs, outside 05:50-07:40 and 08:50-10:40 PT.
 - Neon staging (read-only SQL): **519 MB**, unchanged since 09:50Z. The retention decision is still pending with the owner.
+
+## Update 11:30 UTC (Dec 22 03:30 PT)
+- **#1387 merged** (d1c2f7e2, 03:25 PT) after all checks passed: full regression 51038346705, record 51038346583 and Discord 51038346707.
+- Real-archive evidence: the read-only PR preview 51038314503 processed Dec21 first, then Dec20 back to Dec14. Dec13 and Dec22 were deferred under the 12 min budget and kept in the checkpoint. No posts were made.
+- Trade-off to watch: if production runs routinely exceed 12 min, the oldest held date (Dec13, overdue finals) may be deferred repeatedly. Review production timings before proposing a rotation.
+- Queued owner request (PR comment 7947987804): NHL Goblin full-game PPP, assists and PP assists. Aggregate counts only, from already graded record rows. Starts after normal record receipts are verified.

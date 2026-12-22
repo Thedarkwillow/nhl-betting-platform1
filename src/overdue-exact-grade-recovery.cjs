@@ -43,7 +43,7 @@ async function discoverOlder(a,targets,{now,clock=Date.now,allowed=async()=>fals
  c.targetDates=byDate.size;
  const safe=()=>clock()<deadline&&!protectedWindow(clock());
  const reject=reason=>{c.rejected++;c.rejectionReasons[reason]=(c.rejectionReasons[reason]??0)+1;};
- for(const [date,wanted] of [...byDate].sort(([a],[b])=>a.localeCompare(b))){
+ dates: for(const [date,wanted] of [...byDate].sort(([a],[b])=>a.localeCompare(b))){
   const scopeDigest=sha(encode([...wanted].sort()));let complete=true,projected=[];
   for(let n=0;n<48;n++){
    if(!safe()){c.budgetLimited++;complete=false;break;}
@@ -111,7 +111,11 @@ async function discoverOlder(a,targets,{now,clock=Date.now,allowed=async()=>fals
     else reject(["old_discovery_receipt","old_discovery_digest","old_discovery_projection","old_discovery_source",
       "old_discovery_readback","old_discovery_index_readback","old_discovery_admission_held","old_discovery_presence_contract",
       "invalid_settlement_archive","r2_range_mismatch","r2_read_denied"].includes(reason)?reason:"source_or_archive_read_failed");
-    complete=false;break;
+    complete=false;
+    // A failed admission check is a global hold, not a reason to start
+    // another large document under the same invalidated guard.
+    if(reason==="old_discovery_admission_held")break dates;
+    break;
    }
   }
   if(complete){passed.add(date);c.completeDates++;result.rows.push(...projected);c.projectionRows+=projected.length;}
@@ -269,7 +273,11 @@ function recoveryGuard({env=process.env,client=fetch,clock=Date.now,onHold=info=
   if(!env.GITHUB_TOKEN)return hold("actions_read_token_unavailable");
   if(!["schedule","workflow_run","workflow_dispatch"].includes(env.GITHUB_EVENT_NAME))return hold("event_not_admitted");
   for(const status of ["in_progress","queued","pending","waiting","requested"]){
-   const url="https://api.github.com/repos/"+env.GITHUB_REPOSITORY+"/actions/runs?branch=main&per_page=100&status="+status;
+   // The same five nonterminal statuses, but request only the protected
+   // workflow. Repository-wide status listings race unrelated job transitions
+   // (observed count/array disagreement). A failed or incomplete scoped
+   // listing still holds, and every nonempty result must be the exact workflow.
+   const url="https://api.github.com/repos/"+env.GITHUB_REPOSITORY+"/actions/workflows/morning-paper-calibration.yml/runs?branch=main&per_page=100&status="+status;
    let response,j;
    try{
     response=await client(url,{headers:{Authorization:"Bearer "+env.GITHUB_TOKEN,Accept:"application/vnd.github+json","User-Agent":"exact-overdue-grade-recovery/1"},signal:AbortSignal.timeout(10000)});
@@ -281,6 +289,7 @@ function recoveryGuard({env=process.env,client=fetch,clock=Date.now,onHold=info=
    if(j.total_count!==runs.length||runs.length>=100)return hold("actions_listing_incomplete",{runStatus:status,totalCount:j.total_count,returnedCount:runs.length});
    if(runs.some(r=>!r||typeof r!=="object"||typeof r.path!=="string"&&!Number.isSafeInteger(r.workflow_id)))return hold("actions_listing_identity_unverified",{runStatus:status});
    if(runs.some(r=>(typeof r.path==="string"&&r.path.split("@")[0]===".github/workflows/morning-paper-calibration.yml")||r.workflow_id===434818902))return hold("morning_calibration_overlap",{runStatus:status});
+   if(runs.length)return hold("actions_listing_identity_unverified",{runStatus:status});
   }
   if(protectedWindow(clock()))return hold("protected_capture_window_after_listing");
   return true;

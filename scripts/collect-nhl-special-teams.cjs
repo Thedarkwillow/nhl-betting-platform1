@@ -55,40 +55,76 @@ function reconcileOfficial(allPlayers,official){
 const SEASON_GAMES=1312,FINAL=new Set(["FINAL","OFF"]);
 const gameKey=id=>BASE+"/"+id+".json";
 async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=40,maxRequests=200,delayMs=2500,now=()=>new Date().toISOString()}){
- const out={kind:"nhl_special_teams_archive_run_v1",stored:0,alreadyArchived:0,notFinal:0,shiftsNotPublished:0,recentlyUnpublishedSkipped:0,seasonsSkippedForUnpublishedShifts:[],failures:{},requests:0,stoppedBy:null,perSeason:{}};
- // Games whose shift charts were not published are rechecked only after RETRY_DAYS (dated marker), and a season with
- // UNPUBLISHED_STREAK consecutive unpublished games yields the remaining budget to the next season.
- const RETRY_DAYS=3,UNPUBLISHED_STREAK=10,day=d=>String(d).slice(0,10);
+ const out={kind:"nhl_special_teams_archive_run_v1",stored:0,alreadyArchived:0,notFinal:0,shiftsNotPublished:0,recentlyUnpublishedSkipped:0,seasonsSkippedForUnpublishedShifts:[],failures:{},requests:0,stoppedBy:null,perSeason:{},
+  requestsByStage:{},failuresByStage:{},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
+ // Unpublished shifts and HTTP 400 have different evidence. A 400 is not proof a game or stat is absent.
+ const RETRY_DAYS=3,UNPUBLISHED_STREAK=10,BAD_REQUEST_LIMIT=3,BAD_REQUEST_MS=72*3600000,day=d=>String(d).slice(0,10);
+ const sourceStages=new Set(["pbp","shifts","official_toi"]);
  const recentNoShifts=async id=>{for(let k=0;k<RETRY_DAYS;k++){const d=day(new Date(Date.parse(now())-k*86400000).toISOString());if(await archive.read(BASE+"/noshifts/"+id+"-"+d+".json",{missingOk:true}))return true;}return false;};
+ const badKey=(id,d)=>BASE+"/http400/"+id+"-"+d+".json";
+ const badReceipt=async id=>{
+  const ts=Date.parse(now());if(!Number.isFinite(ts))throw Error("invalid_archive_clock");
+  // Check the four UTC dates that could intersect the last 72 hours. No marker is a game archive.
+  for(let k=0;k<=RETRY_DAYS;k++){
+   const d=day(new Date(ts-k*86400000).toISOString()),b=await archive.read(badKey(id,d),{missingOk:true});if(b===null||b===undefined)continue;
+   try{
+    if(!Buffer.isBuffer(b)||b.length>4096)throw Error("invalid_marker");
+    const r=JSON.parse(b),checked=Date.parse(r.checkedAt),retry=Date.parse(r.retryAfter);
+    if(r.kind!=="nhl_special_teams_http400_hold_v1"||r.gameId!==String(id)||r.status!==400||!sourceStages.has(r.stage)||
+     !Number.isFinite(checked)||checked>ts||day(r.checkedAt)!==d||day(new Date(checked).toISOString())!==d||retry!==checked+BAD_REQUEST_MS)throw Error("invalid_marker");
+    if(ts<retry)return "recent";
+   }catch{return "invalid";}
+  }
+  return null;
+ };
+ const writeBadReceipt=async(id,stage)=>{
+  const checkedAt=now(),checked=Date.parse(checkedAt);if(!Number.isFinite(checked))throw Error("invalid_archive_clock");
+  const retryAfter=new Date(checked+BAD_REQUEST_MS).toISOString();
+  await immutable(archive,badKey(id,day(new Date(checked).toISOString())),Buffer.from(JSON.stringify({kind:"nhl_special_teams_http400_hold_v1",gameId:String(id),stage,status:400,checkedAt,retryAfter})+"\n"));
+  out.http400MarkersVerified++;
+ };
  const pause=ms=>new Promise(r=>setTimeout(r,ms));
- const call=async url=>{if(out.requests>=maxRequests){out.stoppedBy="request_cap";throw new Diag("request_cap",{});}
-  if(out.requests&&delayMs)await pause(delayMs);out.requests++;return getJson(client,url);};
- const guarded=async f=>{try{return await f();}catch(e){if(/^http_(401|403|429)$/.test(e.message))out.stoppedBy=e.message;throw e;}};
+ const call=async(stage,url)=>{if(out.requests>=maxRequests){out.stoppedBy="request_cap";throw new Diag("request_cap",{});}
+  if(out.requests&&delayMs)await pause(delayMs);out.requests++;out.requestsByStage[stage]=(out.requestsByStage[stage]??0)+1;
+  try{return await getJson(client,url);}catch(e){if(/^http_(401|403|429)$/.test(e.message))out.stoppedBy=e.message;throw e;}};
+ const failure=(stage,k)=>{out.failures[k]=(out.failures[k]??0)+1;const s=out.failuresByStage[stage]??={};s[k]=(s[k]??0)+1;};
  for(const season of seasons){
-  const ps=out.perSeason[season]={stored:0,already:0};let nonFinal=0,unpublished=0;
+  const ps=out.perSeason[season]={stored:0,already:0};let nonFinal=0,unpublished=0,bad=0;
   for(let n=1;n<=SEASON_GAMES;n++){
    if(out.stoppedBy||out.stored>=maxGames)return out;
    const id=season*1e6+20000+n;
    if(await archive.read(gameKey(id),{missingOk:true})){out.alreadyArchived++;ps.already++;continue;}
    if(await recentNoShifts(id)){out.recentlyUnpublishedSkipped++;if(++unpublished>=UNPUBLISHED_STREAK){out.seasonsSkippedForUnpublishedShifts.push(season);break;}continue;}
+   const hold=await badReceipt(id);
+   if(hold==="recent"){out.recentBadRequestSkipped++;continue;}
+   if(hold==="invalid"){out.badRequestMarkerInvalid++;failure("archive","http400_marker_invalid");continue;}
+   let stage="pbp";
    try{
-    const pbp=await guarded(()=>call(officialPbpUrl(id)));
+    const pbp=await call(stage,officialPbpUrl(id));
     if(!FINAL.has(pbp.gameState)){out.notFinal++;if(++nonFinal>=2)break;continue;}
     nonFinal=0;
     const pages=[];let loaded=0,total=null;
-    for(let i=0;i<10;i++){const p=await guarded(()=>call(officialShiftsUrl(id,{start:loaded,limit:500})));
+    for(let i=0;i<10;i++){stage="shifts";const p=await call(stage,officialShiftsUrl(id,{start:loaded,limit:500}));
      if(!Number.isSafeInteger(p.total)||!Array.isArray(p.data))throw new Diag("shift_schema",{});
-     if(total===0){break;}total=p.total;if(total===0){out.shiftsNotPublished++;pages.length=0;
+     if(total===0){break;}total=p.total;if(total===0){out.shiftsNotPublished++;pages.length=0;stage="archive";
       await immutable(archive,BASE+"/noshifts/"+id+"-"+day(now())+".json",Buffer.from(JSON.stringify({gameId:String(id),checkedAt:now()})+"\n"));break;}
      loaded+=p.data.length;pages.push(p);if(p.data.length===0||loaded>=total)break;}
     if(!pages.length){if(++unpublished>=UNPUBLISHED_STREAK){out.seasonsSkippedForUnpublishedShifts.push(season);break;}continue;}
-    unpublished=0;
+    unpublished=0;stage="shift_validation";
     const rows=validateShiftPages(pages,id).filter(r=>r.typeCode===517),rec=reconstruct(pbp,rows);
-    let rc;try{rc=reconcileOfficial(rec.players,parseToi(await guarded(()=>call(toiUrl(id)))));}catch(e){rc={error:/^(http_\d+|toi_incomplete|request_cap)$/.test(e.message)?e.message:"toi_failed"};}
-    if(rc.error){out.failures[rc.error]=(out.failures[rc.error]??0)+1;if(out.stoppedBy)return out;continue;}
-    const bytes=Buffer.from(JSON.stringify({kind:"nhl_special_teams_game_v1",gameId:String(id),observedAt:now(),source:"official NHL play-by-play, shiftcharts and skater timeonice",...rec,reconciliation:rc})+"\n");
+    stage="official_toi";const rc=reconcileOfficial(rec.players,parseToi(await call(stage,toiUrl(id))));
+    stage="archive";const bytes=Buffer.from(JSON.stringify({kind:"nhl_special_teams_game_v1",gameId:String(id),observedAt:now(),source:"official NHL play-by-play, shiftcharts and skater timeonice",...rec,reconciliation:rc})+"\n");
     await immutable(archive,gameKey(id),bytes);out.stored++;ps.stored++;
-   }catch(e){if(out.stoppedBy)return out;const k=/^(http_\d+|shift_schema|request_cap)$/.test(e.message)?e.message:/Incomplete|Unverified|Invalid|Changing/.test(e.message)?"shift_validation":"collection_failed";out.failures[k]=(out.failures[k]??0)+1;}
+   }catch(e){
+    if(e.message==="request_cap"&&out.stoppedBy)return out;
+    const k=/^http_\d+$/.test(e.message)&&sourceStages.has(stage)?e.message:stage==="official_toi"?(e.message==="toi_incomplete"?e.message:"toi_failed"):
+     e.message==="shift_schema"?e.message:stage==="shift_validation"&&/Incomplete|Unverified|Invalid|Changing/.test(e.message)?"shift_validation":"collection_failed";
+    failure(stage,k);if(out.stoppedBy)return out;
+    if(k==="http_400"){
+     try{await writeBadReceipt(id,stage);}catch{failure("archive","http400_marker_write_failed");}
+     if(++bad>=BAD_REQUEST_LIMIT){out.seasonsYieldedForBadRequests.push(season);break;}
+    }
+   }
   }
  }
  return out;

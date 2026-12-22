@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-22T12:51:33Z",
+  "updatedAt": "2026-12-22T13:02:03Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -725,9 +725,11 @@
         "scripts/collect-nhl-special-teams.cjs",
         "test/collect-nhl-special-teams.test.cjs"
       ],
-      "prs": [],
-      "lastVerified": "Ordinary 51049616786 at 03:59 PT: 943 already archived, 0 stored, 50 HTTP 400 and 200 requests at cap; 10 recently unpublished skipped; no actual failed endpoint identified by code (PBP, shift pages and official skater TOI collapse into one counter). Exact root at endpoint not yet known.",
-      "next": "After this exact claim PR passes and merges, test fixed bounded stage/request/error counters and source-specific 400 per-game cooldown under original request cap. Preserve finality, order, independent official totals, immutable archive and existing 401/403/429 global stop. No provider calls in local tests, new schedule, source rights relaxation or frozen changes; ordinary existing run required.",
+      "prs": [
+        1398
+      ],
+      "lastVerified": "Ordinary 51049616786 at 03:59 PT: 943 already archived, 0 stored, 50 HTTP 400 and 200 requests at cap; 10 recently unpublished skipped; no actual failed endpoint identified by code (PBP, shift pages and official skater TOI collapse into one counter). Exact root at endpoint not yet known. Claim #1398 merged fed00c91 after audit and regression. Four local regression tests failed on unchanged collector, including 200 synthetic HTTP400 attempts at cap, then all 24/24 collector and special-teams tests passed with the proposed repair.",
+      "next": "Scoped implementation branch chatgpt/nhl-special-teams-http400-stage-holds-20261222; inspect all applicable hosted CI, merge only exact clean reviewed head outside protections, then verify genuine ordinary collector stage counts, marker readbacks and actual successful games; no new dispatch or paid provider calls.",
       "dependsOn": "Existing public official NHL collector/readback only, no overlapping claims; source response not assumed missing or zero."
     }
   ],

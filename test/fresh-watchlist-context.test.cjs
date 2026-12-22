@@ -181,3 +181,45 @@ test("fresh context diagnostic retains zero-score causes and only bounded aggreg
  a.equal(v.evidence.NHL.lineupStatus,"source_or_scoring_unavailable");a.equal(v.evidence.NHL.lineupFailureStage,"position_history");a.deepEqual(v.evidence.NHL.lineupInputs,{knownEvents:2,previewPackets:1});
  a.equal(v.evidence.NFL.lineupStatus,"not_available");a.equal(v.evidence.NFL.lineupFailureStage,null);a.deepEqual(v.evidence.NFL.lineupStates,{});a.deepEqual(v.evidence.NFL.lineupInputs,{});
 });
+
+function sportsbookSideFixture({tier="standard",sides=["Higher","Lower"],sideTiers,side}={}){
+ const at=iso(T),prob={higher:.55,lower:.45,tie:0};
+ return {platform:"PrizePicks",sport:"NHL",market:"powerPlayPoints",period:"full_game",tier,offerId:"p",eventId:"e",playerId:"1",line:.5,startAt:iso(T+4*3600000),
+  sides,...(sideTiers?{sideTiers}:{}),...(side?{side}:{}),estimatedOutcomeMass:prob,offeredSideMass:{Higher:.55,Lower:.45},
+  lineupConditionedShadow:{revision:require("../src/full-context-consensus-fit.cjs").KEY,status:"scored",knownThrough:at,baselineAsOf:at,researchOnly:true,approved:false,calibrated:false,probability:{higher:.6,lower:.4,tie:0},baseline:prob},
+  archivedContextShadow:{revision:"independent_all_tier_context_archive_v1",knownThrough:at,probability:prob,history:{historyDigest:"b".repeat(64)}}};
+}
+async function sideLookup(rows,{positive=true}={}){
+ const seen=[];
+ const result=await F.attachSportsbook(archive(),"NHL",iso(T),rows,{
+  read:async()=>[],forOffer:()=>({quotes:[]}),revisionFor:()=>"a".repeat(64),
+  lookup:async()=>Object.assign(o=>{seen.push([o.tier,o.side]);return positive&&o.side==="Lower"?{platform:o.platform,sport:o.sport,market:o.market,tier:o.tier,side:o.side,status:"positive_heldout_research_fit",researchOnly:true,approved:false,calibrated:false,digest:"f".repeat(64)}:null;},{status:"prior_fit_document_verified"})
+ });
+ return {result,seen};
+}
+test("unsided two-sided offer gets independent exact side lookup and only its matching ranked side fit",async()=>{
+ const row=sportsbookSideFixture(),{result,seen}=await sideLookup([row]);
+ a.deepEqual(seen,[["standard","Higher"],["standard","Lower"]]);
+ a.equal(result.sameScoreEligible,1);a.equal(result.sameScoreEligibleSides,2);a.equal(result.verifiedFit,1);a.equal(result.verifiedFitSides,1);
+ a.equal(row.fullContextSportsbook.fit,null);
+ const ranked=require("../scripts/independent-nhl-ranking-recovery-dec03.cjs").rankTier([row],"standard");
+ a.equal(ranked.find(x=>x.side==="Higher").fullContextSportsbook.fit,null);
+ a.equal(ranked.find(x=>x.side==="Lower").fullContextSportsbook.fit.side,"Lower");
+ a.ok(ranked.every(x=>!Object.hasOwn(x.fullContextSportsbook,"fitByOfferedSide")&&x.calibrated===false));
+});
+test("split alternate Lower is eligible only for the exact tier and no other side",async()=>{
+ const row=sportsbookSideFixture({tier:"goblin",sides:["Lower"],sideTiers:{Higher:"demon",Lower:"goblin"}});
+ const {result,seen}=await sideLookup([row]);a.deepEqual(seen,[["goblin","Lower"]]);a.equal(result.sameScoreEligibleSides,1);
+ const ranked=require("../scripts/independent-nhl-ranking-recovery-dec03.cjs").rankTier([row],"goblin");
+ a.equal(ranked.length,1);a.equal(ranked[0].fullContextSportsbook.fit.tier,"goblin");
+ const wrong=sportsbookSideFixture({tier:"goblin",sides:["Lower"],sideTiers:{Lower:"demon"}});
+ const bad=await sideLookup([wrong]);a.equal(bad.result.sameScoreEligible,0);a.deepEqual(bad.seen,[]);
+});
+test("no positive independent fit and unverified score remain held on every ranked side",async()=>{
+ const row=sportsbookSideFixture(),{result,seen}=await sideLookup([row],{positive:false});
+ a.equal(seen.length,2);a.equal(result.verifiedFit,0);a.equal(result.fitReadStatus,"no_positive_exact_fit");
+ const ranked=require("../scripts/independent-nhl-ranking-recovery-dec03.cjs").rankTier([row],"standard");
+ a.ok(ranked.every(x=>x.fullContextSportsbook.fit===null&&x.fullContextSportsbook.approved===false));
+ row.lineupConditionedShadow.knownThrough=iso(T-1000);
+ const bad=await sideLookup([row]);a.equal(bad.result.sameScoreEligible,0);a.deepEqual(bad.seen,[]);
+});

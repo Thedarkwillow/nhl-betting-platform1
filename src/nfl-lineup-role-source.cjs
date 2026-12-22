@@ -44,16 +44,41 @@ function article(html,url,observedAt){
  const headline=entity(h[1]);if(!headline||!paragraphs.length)return null;
  return {url,publishedAt,modifiedAt,observedAt,headline,paragraphs,sourceSha256:sha(Buffer.from(html))};
 }
+function verifyRawArticle(raw,stored){
+ if(!Buffer.isBuffer(raw)||!stored||!digest(stored.sourceSha256)||sha(raw)!==stored.sourceSha256)return false;
+ const parsed=article(raw.toString("utf8"),stored.url,stored.observedAt);
+ return !!parsed&&JSON.stringify(parsed)===JSON.stringify(stored);
+}
 function links(html,base){
  const out=new Set();
  for(const m of String(html).matchAll(/href\s*=\s*["']([^"']+)["']/gi)){
   try{const u=new URL(m[1],base);u.search="";u.hash="";
    if(u.hostname!==new URL(base).hostname||!allowed(u.href))continue;
-   if(!/(?:start|quarterback|ruled-out|inactiv|injur|workload|running-back|offensive-line|defensive-line|cornerback|linebacker|safety|kicker|punter|long-snapper|depth-chart|blitz|friday-news|saturday-news|game-status)/i.test(u.pathname))continue;
+   if(!/(?:start|quarterback|ruled-out|inactiv|injur|workload|running-back|offensive-line|defensive-line|cornerback|linebacker|safety|kicker|punter|long-snapper|depth-chart|blitz|friday-news|saturday-news|game-status)/i.test(u.pathname)&&!/(?:^|[-/])(?:active|qb|rb|wr|te)(?:-|\/|$)/i.test(u.pathname))continue;
    out.add(u.href);
   }catch{}
  }
  return [...out];
+}
+// Favor explicit game-day status of the nearest verified games over generic
+// football headlines, without requesting additional pages or trusting slugs
+// as source claims. Exact claim/body/clock binding still happens below.
+function targetTeams(events,at){
+ const upcoming=events.filter(e=>dt(e.startAt)>dt(at)+900000);
+ const near=[...new Set(upcoming.filter(e=>dt(e.startAt)<=dt(at)+6*H).flatMap(x=>x.teams))].sort();
+ const distant=[...new Set(upcoming.flatMap(x=>x.teams))].filter(t=>!near.includes(t)).sort();
+ const rotate=ts=>{const offset=(new Date(dt(at)).getUTCHours()*4)%Math.max(1,ts.length);return [...ts.slice(offset),...ts.slice(0,offset)];};
+ return [...rotate(near),...rotate(distant)].slice(0,4);
+}
+function prioritizeLinks(urls,events,at){
+ const near=events.filter(e=>dt(e.startAt)>dt(at)+900000&&dt(e.startAt)<=dt(at)+6*H);
+ const score=url=>{const p=new URL(url).pathname.toLowerCase(),tokens=p.split(/[-/]+/),own=owner(url);
+  const matchTeam=t=>t===own||tokens.includes(clubs[t][0].toLowerCase());
+  const match=near.reduce((n,e)=>Math.max(n,e.teams.filter(matchTeam).length),0);
+  const role=/(?:^|[-/])(?:active|start|starts|starter|starting|inactives|inactive)(?:-|\/|$)/i.test(p)?1:0;
+  return 4*match+role;
+ };
+ return [...urls].map((url,i)=>({url,i,n:score(url)})).sort((a,b)=>b.n-a.n||a.i-b.i).map(x=>x.url);
 }
 function exactEvents(events,at){
  const m=new Map(),bad=new Set();
@@ -89,7 +114,8 @@ function claims(a,events){
   const qb=new RegExp(exact+tail+String.raw`(?:will (?:start|make (?:his |the )?(?:first )?start)|has been named (?:the )?(?:starting quarterback|starter)|is (?:the |officially the )?starting quarterback for)\b`,"i");
   const pos=positionNames[p.position],start=pos?new RegExp(exact+tail+String.raw`(?:will start (?:at|as) (?:the )?(?:`+pos+String.raw`)|(?:has been|was) named (?:the |a )?starting (?:`+pos+String.raw`)|is the starting (?:`+pos+String.raw`)|will start (?:against|versus|for) )\b`,"i"):null;
   const absent=new RegExp(exact+tail+String.raw`(?:will not play|won't play|was ruled out|has been ruled out|is ruled out|will be inactive|is inactive|is out for)\b`,"i");
-  const active=new RegExp(exact+tail+String.raw`(?:is (?:officially )?active for|has been declared active for)\b`,"i");
+  const active=new RegExp(exact+tail+String.raw`(?:is (?:officially )?active (?:for|against|to start for)|has been declared active (?:for|against|and will start for))\b`,"i");
+  const activeStart=new RegExp(exact+tail+String.raw`(?:is (?:officially )?active to start for|has been declared active and will start for)\b`,"i");
   const increased=new RegExp(String.raw`\b(?:heavier|increased|larger) workload for\s+`+name+String.raw`\b`,"i");
   const add=(kind,s)=>out.push({kind,eventId:e.eventId,startAt:e.startAt,team:p.team,opponent:e.teams.find(t=>t!==p.team),playerId:p.playerId,position:p.position,sourceUrl:a.url,sourceSha256:a.sourceSha256,publishedAt:a.publishedAt,observedAt:a.observedAt,statement:s});
   for(const s of sentences){
@@ -97,7 +123,12 @@ function claims(a,events){
    if(["QB","QUARTERBACK"].includes(p.position)&&qb.test(s)&&!/\b(?:not|never)\s+(?:start|make)\b/i.test(s))add("announced_qb",s);
    if(p.position!=="QB"&&start?.test(s))add("announced_starter",s);
    if(absent.test(s))add("reported_out",s);
-   if(!club&&active.test(s)&&!/\binactive\b/i.test(s))add("explicit_active",s);
+   // A first-party positive statement must concern this exact game, not
+   // an earlier game mentioned in the article. This is an explicit news
+   // report, not a signed whole-team active roster or actual participation.
+   const currentActive=!club&&active.test(s)&&!/\binactive\b/i.test(s)&&
+     e.teams.every(t=>word(clubs[t][0]).test(s))&&dt(e.startAt)-dt(a.publishedAt)<=6*H;
+   if(currentActive){add("explicit_active",s);if(["QB","QUARTERBACK"].includes(p.position)&&activeStart.test(s))add("announced_qb",s);}
    if(increased.test(s))add("qualitative_workload_increase",s);
   }
  }
@@ -117,4 +148,4 @@ function scheduleRows(parsed,at){
  }
  return [...out.values()].filter(Boolean);
 }
-module.exports={clubs,canon,allowed,owner,article,links,exactEvents,claims,scheduleRows,sha,digest};
+module.exports={clubs,canon,allowed,owner,article,verifyRawArticle,links,targetTeams,prioritizeLinks,exactEvents,claims,scheduleRows,sha,digest};

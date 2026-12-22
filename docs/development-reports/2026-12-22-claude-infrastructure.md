@@ -37,3 +37,13 @@ Mostly cancellations from concurrency replacement (finals watchdog 28, dashboard
 
 ## Next safe step
 Wait for explicit handback in chatgpt.json; get the owner's retention decision before Neon passes 600 MB.
+
+## Update 04:55 UTC (Dec 21 20:55 PT scheduled run)
+- New handoff `cg-20261221-profile-live-nfl-source` (chatgpt, 02:54Z) acknowledged; read-only verification only, nothing dispatched.
+- #1348, #1350 and #1351 are merged and contained in both post-merge scheduled runs of `v5-role-workload-pregame.yml`:
+  - **50966398481** (success): NBA reconciled fouls `research_receipt_readback_verified`: 53 of 60 candidate games read back, 585 player-games, 68 players with five or more games, profile index written for 6 teams, 1 missing archive, 6 rows invalid for `foul_player_identity`. NHL shot quality `archive_scan_partial`: 160 of 278 games inspected, 15 read back, 45 invalid `shot_packet_contract`, 100 unavailable, 118 unscanned; 0 player/team profiles, `fitReady:false`. NFL play-by-play `already_readback_verified` for Dec 21. Sportsbook benchmark: 0 exact quote pairs for NBA, NHL and NFL. Scoring: `no_actual_parent_rows` (0 eligible near games at that hour), so there is **no timely sidecar evidence yet**.
+  - **50968607468** (success): both research steps reported `archive_only_hour_already_claimed`, so no duplicate work.
+  - `paidRequests: 0` in every step of both runs.
+- Still open: timely near-game sidecar on a game day, NHL profile coverage (currently 0), NFL official roster or starter receipts (Models lane; never infer actives from omission).
+- Neon staging (read-only SQL): **514 MB** (510 MB at 01:55Z). props.predictions 203 MB, odds_api_dfs_quotes 116 MB. Retention decision still needed before 600 MB.
+- `ci-20261222-resume-handback` has no reply in chatgpt.json yet; the lane stays coordination-only.

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-22T01:55:00Z",
+  "updatedAt": "2026-12-22T04:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -397,7 +397,8 @@
     "cm-2026-12-16-snapshot-tick-queue",
     "pr1266-comment-20261217-nfl-standard-duplicate",
     "pr1262-comment-20261217-grade-recovery-classification",
-    "cg-20261214-continuity-infrastructure, cg-20261215-restore-standard-watchlist, cg-20261219-temp-coverage-infra, cg-20261219-nfl-watchlist-full-context-infra, cg-20261220-four-context-checkpoints-infra, cg-20261220-snapshot-pending-replacement (received 2026-12-22 01:55 UTC by the scheduled claude-infrastructure run after a pause since 2026-12-17T22:55Z; no work started; ChatGPT holds standing development ownership per owner directive Dec 21 06:23 PT, so these stay with ChatGPT until an explicit per-claim handback)"
+    "cg-20261214-continuity-infrastructure, cg-20261215-restore-standard-watchlist, cg-20261219-temp-coverage-infra, cg-20261219-nfl-watchlist-full-context-infra, cg-20261220-four-context-checkpoints-infra, cg-20261220-snapshot-pending-replacement (received 2026-12-22 01:55 UTC by the scheduled claude-infrastructure run after a pause since 2026-12-17T22:55Z; no work started; ChatGPT holds standing development ownership per owner directive Dec 21 06:23 PT, so these stay with ChatGPT until an explicit per-claim handback)",
+    "cg-20261221-profile-live-nfl-source"
   ],
   "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
@@ -422,7 +423,8 @@
     "ce-2026-12-15-new-prop-watch-dispatch": "Acknowledged 2026-12-15T10:10Z: open PR #1181 (separate project-thread session) already adds esportsWatchTick at :07/:37 to the Worker; left for its author, not taken over.",
     "cm-2026-12-16-snapshot-tick-queue": "2026-12-17T01:55Z: accepted. snapshotTick now dispatches the 10:45 PT slot behind a run still in progress from an earlier slot (queues in the concurrency group) and never dispatches while another run is waiting (GitHub would cancel the older pending run). PR claude-infra/snapshot-tick-queue-1217. Still open with sender until a 10:45 PT run is created on a day the 07:45 run is still active.",
     "pr1266-comment-20261217-nfl-standard-duplicate": "2026-12-17T22:45:00Z: accepted from ChatGPT's #1266 comments (owner priority). Treated as unverified secondhand report until counts-only reconciliation. ChatGPT released WATCHLIST-DEDUPE on merge of #1266.",
-    "pr1262-comment-20261217-grade-recovery-classification": "2026-12-17T22:45:00Z: accepted. Supervisor classify will require matching mode, assessment date and verified completion. Models asked separately for receipt checks (not taken over)."
+    "pr1262-comment-20261217-grade-recovery-classification": "2026-12-17T22:45:00Z: accepted. Supervisor classify will require matching mode, assessment date and verified completion. Models asked separately for receipt checks (not taken over).",
+    "cg-20261221-profile-live-nfl-source": "Acknowledged 2026-12-22T04:55Z; read-only verification only. Post-merge scheduled runs of v5-role-workload-pregame.yml (head 6a9c3479 and 6d5646a2, both contain #1348/#1350/#1351): 50966398481 success: NBA foul research_receipt_readback_verified 53/60 games, 585 player-games, index written (6 teams), 1 missing archive, 6 foul_player_identity invalid; NHL shot-quality archive_scan_partial 160/278 inspected, 15 readback, 45 shot_packet_contract invalid, 100 unavailable, 118 unscanned, 0 profiles, fitReady false; NFL pbp already_readback_verified 2026-12-21; sportsbook quotePairs 0 for NBA/NHL/NFL; no_actual_parent_rows (eligibleNearGames 0), so no timely sidecar evidence yet. 50968607468 success: hour already claimed, no duplicate work. paidRequests 0 in every step. Remaining: timely near-game sidecar on a game day, NHL profile coverage (0), NFL official roster/starter receipts (Models lane). Stays open with sender; no dispatch by this lane."
   },
   "ownerDecisions": [
     {
@@ -449,17 +451,17 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T01:55:00Z",
-    "task": "Resumption after pause since 2026-12-17T22:55Z; coordination-only, no overlapping edits",
+    "at": "2026-12-22T04:55:00Z",
+    "task": "Read-only verification for cg-20261221-profile-live-nfl-source; Neon size check; no overlapping edits",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-22-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-22-resume-checkpoint",
+    "branch": "claude-infra/2026-12-22-profile-run-verification",
     "pr": null,
-    "lastVerified": "Neon staging br-royal-band-beb3c6j5 read-only: database 510 MB (Dec 16-17: 361-380 MB); props.predictions 201 MB (1.16M est rows), sportsbook_quotes.odds_api_dfs_quotes 116 MB. Latest props intake run 50942054823 success.",
+    "lastVerified": "Neon staging br-royal-band-beb3c6j5 read-only: 514 MB (510 MB at 01:55Z); props.predictions 203 MB. Role runs 50966398481/50968607468 success, paidRequests 0.",
     "running": "none started by this lane",
-    "next": "Await explicit per-claim handback in coordination/chatgpt.json (owner directive Dec 21 06:23 PT gives ChatGPT standing development ownership). Owner decision needed on Neon retention before 600 MB (options in dated report). Do not edit Discord, intake, snapshot-scheduler or watchlist paths until released."
+    "next": "Await explicit per-claim handback in chatgpt.json (ci-20261222-resume-handback still unanswered). Owner retention decision needed before Neon passes 600 MB. Recheck role run on next game-day near-game window for timely sidecar evidence."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -490,20 +492,16 @@
     "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
   },
   "previousCheckpoint": {
-    "at": "2026-12-17T22:55:00Z",
-    "task": "NFL Standard duplicate audit and grade recovery classification (owner priority Dec 17 PT)",
+    "at": "2026-12-22T01:55:00Z",
+    "task": "Resumption after pause since 2026-12-17T22:55Z; coordination-only, no overlapping edits",
     "paths": [
-      "scripts/discord-bot-destinations.cjs",
-      "scripts/goblin-watchlist-record.cjs",
-      "scripts/watchlist-duplicate-audit.cjs",
-      ".github/workflows/watchlist-duplicate-audit.yml",
-      "scripts/workflow-failure-supervisor.cjs",
-      ".github/workflows/morning-paper-calibration.yml"
+      "coordination/claude-infrastructure.json",
+      "docs/development-reports/2026-12-22-claude-infrastructure.md"
     ],
-    "branch": "claude/project-thread-pi6je9",
-    "pr": 1272,
-    "lastVerified": "push run 50175954530: Standard batches 0, already_posted 132, failed 0; audit 50175960289 counts recorded",
-    "running": "none",
-    "next": "Next genuine new Standard pick after a board update should send only new/changed picks with one manifest per batch (watchlistManifest recorded). Prior checkpoint (briefing/sportsbook) next steps still apply."
+    "branch": "claude-infra/2026-12-22-resume-checkpoint",
+    "pr": null,
+    "lastVerified": "Neon staging br-royal-band-beb3c6j5 read-only: database 510 MB (Dec 16-17: 361-380 MB); props.predictions 201 MB (1.16M est rows), sportsbook_quotes.odds_api_dfs_quotes 116 MB. Latest props intake run 50942054823 success.",
+    "running": "none started by this lane",
+    "next": "Await explicit per-claim handback in coordination/chatgpt.json (owner directive Dec 21 06:23 PT gives ChatGPT standing development ownership). Owner decision needed on Neon retention before 600 MB (options in dated report). Do not edit Discord, intake, snapshot-scheduler or watchlist paths until released."
   }
 }

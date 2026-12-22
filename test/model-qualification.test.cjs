@@ -149,3 +149,18 @@ test("each slice shows how much of its lean was actually offered; the gate itsel
  a.deepEqual(none.offeredLean,{rows:0,slates:0,won:0,hitRate:null,higherRows:0,alwaysHigherHitRate:null});
  for(const s of [moreOnly,none])a.deepEqual([s.rows,s.brier,s.qualified,s.modelHitRate],[both.rows,both.brier,both.qualified,both.modelHitRate]);
 });
+
+test("a slice can pass the gate and still be no better than a 50% forecast; the comparison is reported, not gated",()=>{
+ const make=(p,h)=>{const snaps=[],grades=[];
+  for(let d=0;d<12;d++)for(let i=0;i<30;i++){const day="2026-12-"+String(10+d).padStart(2,"0"),x={platform:"Underdog",tier:"standard",sport:"NBA",market:"pra",line:20.5,offerId:"o"+d+"_"+i,asOf:day+"T14:00:00Z",startAt:day+"T23:00:00Z",pHigher:{v4:p(i)}};
+   snaps.push({readbackAt:day+"T15:45:00Z",revisions:REV,rows:[x]});grades.push(gradeFor(x,i%2?"higher":"lower",{baseline:{higher:h(i),lower:1-h(i)}}));}
+  return Q.evaluate(snaps,grades).find(s=>s.model==="v4");};
+ // Outcomes split 50/50. A flat .48 beats a poor historical rate of .2 but not a coin flip.
+ const weak=make(()=>.48,()=>.2);
+ a.equal(weak.qualified,true);a.equal(weak.beatsNeutral,false);a.deepEqual(weak.brierDiffVsNeutral,{mean:.0004,ci95:[.0004,.0004]});
+ const strong=make(i=>i%2?.97:.03,()=>.2);
+ a.equal(strong.qualified,true);a.equal(strong.beatsNeutral,true);a.ok(strong.brierDiffVsNeutral.ci95[1]<0);
+ // Better than a coin flip but not than the historical rate: the gate still rejects it.
+ const behind=make(i=>i%2?.97:.03,i=>i%2?.99:.01);
+ a.equal(behind.qualified,false);a.equal(behind.beatsNeutral,true);
+});

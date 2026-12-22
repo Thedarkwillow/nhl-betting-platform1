@@ -3,9 +3,10 @@ const {createHash}=require("node:crypto"),P=require("../src/nhl-power-play-evide
 const sha=b=>createHash("sha256").update(b).digest("hex"),bytes=o=>Buffer.from(JSON.stringify(o)+"\n"),hash=x=>/^[a-f0-9]{64}$/.test(x??""),now=()=>new Date().toISOString();
 const root="morning/nhl-pp-workload-v1/";
 const gameKey=id=>root+"games/"+id;
-function eligible(rp,events,at){
+function eligible(rp,events,at,{lookaheadHours=6}={}){
+ if(![6,24].includes(lookaheadHours))throw Error("nhl_profile_lookahead");
  if(!hash(rp?.packetSha256)||!(dt(rp.readbackAt)<=dt(at)))return [];
- const club=new Set(events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000&&dt(e.startAt)<=dt(at)+6*H).flatMap(e=>e.teams.map(t=>t.code)));
+ const club=new Set(events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000&&dt(e.startAt)<=dt(at)+lookaheadHours*H).flatMap(e=>e.teams.map(t=>t.code)));
  const m=new Map();
  for(const r of rp.rows??[]){
   if(!/^\d{4}02\d{4}$/.test(r.eventId)||!(dt(r.startAt)<dt(at)-4*H&&dt(r.startAt)>dt(at)-45*24*H))continue;

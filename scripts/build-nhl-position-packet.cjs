@@ -38,24 +38,26 @@ function archiveIndex(docs){
  }
  return m;
 }
-function agrees(rows,index){
+// Returns null when every retained value matches, else the first disagreeing field.
+function disagreement(rows,index){
  for(const r of rows)for(const x of index.get(r.eventId+"\0"+r.playerId)??[]){
-  if(x.team!==r.team)return false;
-  for(const k of STATS)if(Object.hasOwn(x.stats,k)&&x.stats[k]!==r.stats[k])return false;
+  if(x.team!==r.team)return "team";
+  for(const k of STATS)if(Object.hasOwn(x.stats,k)&&x.stats[k]!==r.stats[k])return k;
  }
- return true;
+ return null;
 }
 // boxes: [{raw:Buffer}] official boxscores. Returns {packet,diagnostics}; packet passes role.validate().
 function build(boxes,at,docs=[],{days=60}={}){
  if(!Number.isFinite(dt(at)))throw Error("invalid_packet_clock");
- const index=archiveIndex(docs),diagnostics={boxes:boxes.length,incomplete:0,archiveDisagreement:0,outsideWindow:0,kept:0},seen=new Set(),rows=[],digests=[];
+ const index=archiveIndex(docs),diagnostics={boxes:boxes.length,incomplete:0,archiveDisagreement:0,disagreementBy:{},outsideWindow:0,kept:0},seen=new Set(),rows=[],digests=[];
  for(const {raw} of boxes){
   let d;try{d=JSON.parse(raw);}catch{diagnostics.incomplete++;continue;}
   const r=boxRows(d);
   if(!r){diagnostics.incomplete++;continue;}
   if(seen.has(r[0].eventId))continue;
   if(!(dt(r[0].startAt)<dt(at))||dt(at)-dt(r[0].startAt)>days*DAY){diagnostics.outsideWindow++;continue;}
-  if(!agrees(r,index)){diagnostics.archiveDisagreement++;continue;}
+  const bad=disagreement(r,index);
+  if(bad){diagnostics.archiveDisagreement++;diagnostics.disagreementBy[bad]=(diagnostics.disagreementBy[bad]??0)+1;continue;}
   seen.add(r[0].eventId);rows.push(...r);digests.push(sha(raw));diagnostics.kept++;
  }
  if(!rows.length)throw Error("no_complete_nhl_games");

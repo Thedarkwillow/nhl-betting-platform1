@@ -313,18 +313,25 @@ export function calibrationAttempt(clock){
  if(![6,9].includes(clock.hour))return null;
  return clock.minute>=25&&clock.minute<=34?"25":clock.minute>=35&&clock.minute<=44?"35":null;
 }
+// Only freeze runs for this Pacific date and slot count. A native freeze is a schedule run named "(freeze)" created
+// in this hour; a backup attempt is a dispatch named "external <date> <slot> <attempt> (freeze)". Grade, diagnose
+// and manual dispatches never suppress or use up an attempt. Native proof and backup success stay separate.
 export async function calibrationTick({env,now=new Date(),client=fetch}={}){
  const clock=pacificClock(now),attempt=calibrationAttempt(clock);
  if(!attempt)return {decision:"outside_calibration_slot",providerRequests:0};
  const headers=dispatchHeaders(env,"calibration-freeze-backup/1.0"),base=API+"/repos/"+REPO+"/actions/workflows/"+CALIBRATION_WORKFLOW;
- const at=new Date(now).getTime();
- const same=(await runsToday(base,now,headers,client)).filter(r=>{const t=Date.parse(r.created_at);return Number.isFinite(t)&&t<=at&&(r.head_branch===undefined||r.head_branch==="main");})
-  .filter(r=>{const t=Date.parse(r.created_at),c=pacificClock(t);return c.day===clock.day&&c.hour===clock.hour;});
- if(same.some(r=>r.event==="schedule"&&r.conclusion==="success"))return {decision:"calibration_schedule_ran",providerRequests:0};
- const dispatched=same.filter(r=>r.event==="workflow_dispatch");
- if(dispatched.some(r=>r.conclusion==="success"||r.status==="in_progress"||(["queued","waiting","pending","requested"].includes(r.status)&&at-Date.parse(r.created_at)<STALE_QUEUE_MS)))return {decision:"calibration_dispatch_current",providerRequests:0};
- if(dispatched.length>=(attempt==="25"?1:2))return {decision:"calibration_attempt_used",providerRequests:0};
- const slot=String(clock.hour).padStart(2,"0");
+ const at=new Date(now).getTime(),slot=String(clock.hour).padStart(2,"0");
+ const inHour=(await runsToday(base,now,headers,client)).filter(r=>{const t=Date.parse(r.created_at);if(!Number.isFinite(t)||t>at||(r.head_branch!==undefined&&r.head_branch!=="main"))return false;
+  const c=pacificClock(t);return c.day===clock.day&&c.hour===clock.hour;});
+ const title=r=>typeof r.display_title==="string"?r.display_title:"";
+ const active=r=>r.status==="in_progress"||(["queued","waiting","pending","requested"].includes(r.status)&&at-Date.parse(r.created_at)<STALE_QUEUE_MS);
+ const native=inHour.filter(r=>r.event==="schedule"&&/\(freeze\)$/.test(title(r)));
+ if(native.some(r=>r.conclusion==="success"))return {decision:"calibration_native_freeze_ran",providerRequests:0};
+ if(native.some(active))return {decision:"calibration_native_freeze_active",providerRequests:0};
+ const tag=" external "+clock.day+" "+slot+" ";
+ const backups=inHour.filter(r=>r.event==="workflow_dispatch"&&title(r).includes(tag)&&/\(freeze\)$/.test(title(r)));
+ if(backups.some(r=>r.conclusion==="success"||active(r)))return {decision:"calibration_dispatch_current",providerRequests:0};
+ if(backups.some(r=>title(r).includes(tag+attempt+" ")))return {decision:"calibration_attempt_used",providerRequests:0};
  const r=await client(base+"/dispatches",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({ref:"main",inputs:{mode:"freeze",external_date:clock.day,external_slot:slot,external_attempt:attempt}})});
  if(![200,204].includes(r?.status))throw Error("calibration dispatch failed HTTP "+Number(r?.status||0));
  return {decision:"calibration_freeze_dispatched",day:clock.day,slot,attempt,providerRequests:0};

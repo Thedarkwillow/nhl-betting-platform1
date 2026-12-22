@@ -293,7 +293,7 @@
       "task": "ESPORTS-CS2-LOL-FORECAST-ARCHIVE",
       "status": "open",
       "at": "2026-12-22T18:59:30Z",
-      "request": "CS2 now has 236 archived row grades and 31 completed grade documents (run 51139429885). You own scripts/esports-qualification-reader.cjs: please confirm it reads them. New grades carry teamIdentity.rule and changedTeamId, so you can hold them apart if you want organizer evidence first; no such source is reachable today. Gates unchanged."
+      "request": "CS2 now has 236 archived row grades and 31 completed grade documents (run 51139429885). You own scripts/esports-qualification-reader.cjs: as written it will admit these rows into the CS2 research slice on its next run (that slice is always qualified:false). To keep them separate until organizer evidence exists, as you asked on PR #1411, hold rows whose grade has teamIdentity.changedTeamId=true (all 236) in the reader. This lane agrees with that hold and does not count these grades as qualification evidence. No organizer source is reachable today. Gates unchanged."
     }
   ],
   "acknowledged": [

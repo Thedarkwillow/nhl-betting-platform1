@@ -106,6 +106,12 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  if(!parents.length)return {status:"no_actual_parent_rows",date};
  const {events,digests}=await I.read(a,at);if(!digests.length)return {status:"identity_readback_missing",date};
  const offered=uniqueOffers(await S.todaysRows(a,date));
+ // Feature evidence is retained independently even when no adjustment has
+ // enough prospective validation. Never turn raw rates into a probability.
+ const profileParents=parents.flatMap(p=>{const g=offered.get(key(p.row));return g?[{...p,offer:g}]:[];});
+ let priorProfiles;
+ try{priorProfiles=await require("./v5-prior-profile-evidence.cjs").capture(a,profileParents,events,at,{clock,protectedWindow:S.protectedWindow,immutable});}
+ catch(e){priorProfiles={status:"prior_profile_evidence_failed",reason:/^[a-z_]+$/.test(e?.message??"")?e.message:"unclassified",paidRequests:0};}
  const {readStatuses,statusLookup}=require("./morning-prop-evidence-audit.cjs"),preview=require("./collect-independent-nhl-preview.cjs");
  const {history}=require("./morning-paper-research.cjs"),{readDocs}=require("./build-current-prop-nfl-rush-context.cjs");
  const P=require("./lineup-position-history.cjs"),summary={},output=[],year=Number(date.slice(0,4));
@@ -155,7 +161,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  }
  if(S.protectedWindow(clock()))return {status:"protected_window_skip",date,summary};
  const done=clock(),kept=output.filter(r=>dt(r.startAt)>done+15*MIN);
- if(!kept.length)return {status:"no_supported_prospective_rows",date,summary,paidRequests:0};
+ if(!kept.length)return {status:"no_supported_prospective_rows",date,summary,priorProfiles,paidRequests:0};
  let archived=0;const revisions=new Map();
  // Code and source parent version identify genuine comparator revisions.
  const own=sha(Buffer.concat([__filename,require.resolve("../src/lineup-conditioned-research.cjs"),require.resolve("../src/nfl-depth-chart-context.cjs"),require.resolve("./lineup-conditioned-receipts.cjs"),require.resolve("./lineup-position-history.cjs"),require.resolve("./nba-shot-zone-paper.cjs"),require.resolve("./propline-nba-shot-rotation.cjs"),require.resolve("./role-propline-archive-reader.cjs"),require.resolve("../src/lineup-position-evidence.cjs"),require.resolve("../src/nfl-position-snap-evidence.cjs"),require.resolve("../src/nhl-power-play-evidence.cjs"),require.resolve("./collect-nhl-power-play-workload.cjs"),require.resolve("./nhl-pp-final-schedule.cjs")].map(f=>fs.readFileSync(f))));
@@ -170,7 +176,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   if(!indexed)throw Error("role_index_capacity");
   archived+=JSON.parse(doc).rows.filter(r=>dt(r.startAt)>dt(readbackAt)+15*MIN).length;
  }
- return {status:"role_workload_archive_readback",date,summary,timelyRows:archived,paidRequests:0,researchOnly:true};
+ return {status:"role_workload_archive_readback",date,summary,priorProfiles,timelyRows:archived,paidRequests:0,researchOnly:true};
 }
 if(require.main===module)run(require("./morning-board-identity-join.cjs").archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"role_workload_failed",reason:/^[a-z_]+$/.test(e?.message??"")?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={run,adjustment,latestParents,uniqueOffers,readDepth,rankContrast};

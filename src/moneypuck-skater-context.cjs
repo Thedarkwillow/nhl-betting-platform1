@@ -52,4 +52,29 @@ async function write(a,result,{clock=()=>new Date().toISOString(),immutable,prot
  else {if(protectedWindow(dt(clock())))throw Error("protected_before_receipt");const receipt={kind:"restricted_moneypuck_skater_context_receipt_v1",key:k,digest,readbackAt:clock()};if(!(dt(result.sourceObservedAt)<=dt(receipt.readbackAt)))throw Error("archive_clock");await immutable(a,prefix+"receipts/"+digest+".json",Buffer.from(JSON.stringify(receipt)+"\n"));}
  return {status:"restricted_moneypuck_context_readback_verified",season:result.season,sourceSha256:result.sourceSha256,normalizedDigest:digest,counts:result.counts,paidRequests:0,independentXgTruthVerified:false,productionWeightsApproved:false};
 }
-module.exports={reconcile,write};
+// The two completed legacy archives predate the global guard. Do not redownload them.
+// A new authorized refresh would require a reviewed scope/revision rather than resetting a claim.
+const LEGACY_COMPLETED=Object.freeze({2025:"2026-12-22",2026:"2026-12-21"});
+const SEASONS=[2024,2025,2026];
+async function claimDownload(a,season,{clock=()=>Date.now(),protectedWindow}){
+ if(!SEASONS.includes(season))throw Error("invalid_season");
+ const now=clock(),date=pt.format(new Date(now));
+ const held=reason=>({claimed:false,reason,date});
+ const safe=()=>{const t=clock();return !protectedWindow(t)&&pt.format(new Date(t))===date;};
+ if(!safe())return held("protected_or_day_changed");
+ if(Object.hasOwn(LEGACY_COMPLETED,season))return held("season_archive_already_verified");
+ const seasonKey=BASE+"attempts-v2/seasons/"+season+".json";
+ if(await a.read(seasonKey,{missingOk:true}))return held("season_already_attempted");
+ // The legacy main job is serialized with this job, and could have consumed today's
+ // budget before deployment. Read all admitted legacy season keys for this date.
+ if(Object.values(LEGACY_COMPLETED).includes(date))return held("legacy_day_already_claimed");
+ for(const s of SEASONS)if(await a.read(BASE+"attempts/"+s+"/"+date+".json",{missingOk:true}))return held("legacy_day_already_claimed");
+ if(!safe())return held("protected_or_day_changed");
+ const payload=Buffer.from(JSON.stringify({kind:"restricted_moneypuck_download_claim_v2",season,date,observedAt:new Date(now).toISOString()})+"\n");
+ if(!await a.putIfAbsent(BASE+"attempts-v2/days/"+date+".json",payload))return held("day_already_claimed");
+ if(!safe())return held("protected_or_day_changed");
+ if(!await a.putIfAbsent(seasonKey,payload))return held("season_already_attempted");
+ if(!safe())return held("protected_or_day_changed");
+ return {claimed:true,date,reason:"source_attempt_claimed"};
+}
+module.exports={reconcile,write,claimDownload};

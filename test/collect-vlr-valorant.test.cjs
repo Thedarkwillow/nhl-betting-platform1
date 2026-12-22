@@ -14,7 +14,8 @@ test("results page lists completed match ids once, in order",()=>{
 test("match pages yield per-map rows for played maps only, skipping the all-maps block and placeholders",()=>{
  const x=V.parseMatch(page(game("all",2,1)+game("9001",13,11)+game("9002",9,13)+game("9003",13,0,0,true)),797972);
  assert.equal(x.match.datetime,"2026-12-09T23:00:00Z");assert.equal(x.match.team1Id,7);assert.equal(x.match.team2Id,8);assert.equal(x.match.eventId,55);
- assert.equal(x.games.length,2);assert.deepEqual(x.games.map(g=>[g.gameNum,g.team1Score+g.team2Score,g.vlrGameId]),[[1,24,9001],[2,22,9002]]);
+ assert.equal(x.games.length,3);assert.deepEqual(x.games.map(g=>[g.gameNum,g.team1Score+g.team2Score,g.vlrGameId,g.playerStatsStatus]),[[1,24,9001,"populated"],[2,22,9002,"populated"],[3,13,9003,"placeholder"]]);
+ assert.equal(x.match.statsComplete,false);assert.equal(x.match.orderVerified,true);
  assert.equal(x.players.length,20);assert.equal(x.excluded.allMaps,1);assert.equal(x.excluded.incompleteRows,1);
  const p=x.players.find(r=>r.playerId===100&&r.gameNum===1);assert.deepEqual([p.kills,p.deaths,p.assists,p.acs,p.agent,p.teamId],[15,10,3,200,"Jett",7]);
  assert.equal(x.players.find(r=>r.playerId===200).teamId,8);
@@ -87,4 +88,46 @@ test("final recheck: only the live page's final header supersedes a non-final ar
  assert.deepEqual([next.teamsChanged,next.archived],[1,0]);
  assert.ok(!JSON.stringify([r,next]).includes("P100"));
  const blocked=await V.finalRecheck(a,{client:async()=>res(429,""),pause:async()=>{},now:()=>new Date("2026-12-14T09:00:00Z")});assert.equal(blocked.stopped,"http_429");
+});
+
+// Ordered played maps (RP-VALORANT-MODEL-99, #1089 comment): an unusable map keeps its ordinal and never shifts later maps.
+const broken=(gid,s1,s2)=>game(gid,s1,s2).replace(/<div class="ovw-row"><div class="ovw-cell mod-player">[\s\S]*?<\/div><\/div><\/div>(?=<div class="ovw-row"|<\/div>)/,"");
+const unplayed=gid=>`<div class="vm-stats-game" data-game-id="${gid}"><div class="vm-stats-game-header"><div class="team"><div class="score">0</div></div><div class="map"><div class="map-name"><span>Split</span></div></div><div class="team mod-right"><div class="score">0</div></div></div></div>`;
+const shape=x=>x.games.map(g=>[g.gameNum,g.vlrGameId,g.playerStatsStatus,x.players.filter(p=>p.gameNum===g.gameNum).length]);
+test("complete control keeps played maps 1, 2, 3",()=>{
+ const x=V.parseMatch(page(game("all",2,1)+game("1",13,11)+game("2",9,13)+game("3",13,7)),1);
+ assert.deepEqual(shape(x),[[1,1,"populated",10],[2,2,"populated",10],[3,3,"populated",10]]);
+ assert.equal(x.match.completed,true);assert.equal(x.match.statsComplete,true);assert.equal(x.match.orderVerified,true);
+});
+test("incomplete first map keeps ordinal 1 and later maps stay 2 and 3",()=>{
+ const x=V.parseMatch(page(game("all",2,1)+broken("1",13,11)+game("2",9,13)+game("3",13,7)),1);
+ assert.deepEqual(shape(x),[[1,1,"incomplete",0],[2,2,"populated",10],[3,3,"populated",10]]);
+ assert.equal(x.match.statsComplete,false);assert.equal(x.excluded.incompleteRows,1);
+});
+test("incomplete middle map and placeholder map keep their ordinals",()=>{
+ const x=V.parseMatch(page(game("1",13,11)+broken("2",9,13)+game("3",13,7)),1);
+ assert.deepEqual(shape(x),[[1,1,"populated",10],[2,2,"incomplete",0],[3,3,"populated",10]]);
+ const y=V.parseMatch(page(game("1",13,0,0,true)+game("2",9,13)),1);
+ assert.deepEqual(shape(y),[[1,1,"placeholder",0],[2,2,"populated",10]]);
+});
+test("a genuinely unplayed trailing map takes no ordinal; an unscored map before a played one abstains",()=>{
+ const x=V.parseMatch(page(game("1",13,11)+game("2",13,9)+unplayed("3")),1);
+ assert.deepEqual(shape(x),[[1,1,"populated",10],[2,2,"populated",10]]);assert.equal(x.match.statsComplete,true);assert.equal(x.excluded.noScore,1);
+ const y=V.parseMatch(page(unplayed("1")+game("2",13,11)+game("3",13,9)),1);
+ assert.deepEqual([y.games.length,y.players.length,y.match.orderVerified,y.match.completed,y.excluded.orderUnverified],[0,0,false,false,1]);
+});
+test("a MAPS 1-2 line stays pending when map 1 statistics are missing; the complete control grades",()=>{
+ const C=require("../src/esports-cod-offers.cjs");
+ const row={maps:[1,2],line:30.5,startAt:"2026-12-09T23:00:00Z",bp:{matchId:1,playerId:100,teamId:7}};
+ const now=Date.parse("2026-12-10T12:00:00Z");
+ assert.deepEqual(C.settle(row,V.parseMatch(page(broken("1",13,11)+game("2",9,13)+game("3",13,7)),1),{now}),{status:"pending",reason:"map_statistics_not_populated"});
+ const ok=C.settle(row,V.parseMatch(page(game("1",13,11)+game("2",9,13)+game("3",13,7)),1),{now});
+ assert.equal(ok.status,"graded");assert.equal(ok.actual,30);
+});
+test("final recheck treats a final page with a missing played map as incomplete, not final",async()=>{
+ const m=new Map(),a={putIfAbsent:async(k,b)=>{if(!m.has(k))m.set(k,Buffer.from(b));},read:async k=>m.get(k)??null};
+ const old=page(game("1",13,5)).replace(">final<",">live<");
+ await V.collect(a,{client:async u=>({status:200,arrayBuffer:async()=>Buffer.from(new URL(u).pathname==="/matches/results"?'<a href="/5/a" class="match-item">x</a>':old)}),pause:async()=>{},now:()=>new Date("2026-12-10T16:00:00Z")});
+ const r=await V.finalRecheck(a,{client:async()=>({status:200,arrayBuffer:async()=>Buffer.from(page(broken("1",13,5)+game("2",13,9)))}),pause:async()=>{},now:()=>new Date("2026-12-11T16:00:00Z")});
+ assert.equal(r.incomplete,1);assert.equal(r.nowFinal,0);assert.equal(r.archived,0);
 });

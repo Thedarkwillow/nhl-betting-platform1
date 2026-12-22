@@ -21,9 +21,12 @@ async function run(a,{clock=()=>Date.now()}={}){
   await collect("nhlPowerPlayWorkload",async()=>{rp=await require("./morning-court-ice-role-shadow.cjs").readPacket(a,"NHL",at);return PP.collect(a,rp,events,{clock:()=>new Date(clock()).toISOString()});});
   // Reuse the same prior-final game scope and existing box receipts. One bounded,
   // free PBP call per not-yet-retained game; no extra schedule or board request.
-  await collect("nhlShotQuality",async()=>{const readyAt=new Date(clock()).toISOString(),games=[...PP.eligible(rp,events,readyAt),...await require("./nhl-pp-final-schedule.cjs").read(a,events,readyAt)];return require("./collect-nhl-shot-quality-context.cjs").collect(a,games,{clock:()=>new Date(clock()).toISOString(),protectedWindow});});
+  let shotGames=[];
+  await collect("nhlShotQuality",async()=>{const readyAt=new Date(clock()).toISOString();shotGames=[...PP.eligible(rp,events,readyAt),...await require("./nhl-pp-final-schedule.cjs").read(a,events,readyAt)];return require("./collect-nhl-shot-quality-context.cjs").collect(a,shotGames,{clock:()=>new Date(clock()).toISOString(),protectedWindow});});
+  if(shotGames.length)await collect("nhlShotQualityResearch",()=>require("./audit-nhl-shot-quality-context.cjs").run(a,shotGames,{clock:()=>new Date(clock()).toISOString(),protectedWindow}));
  }
  return out;
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("role source context failed");process.exitCode=1;});
 module.exports={run};
+

@@ -34,12 +34,17 @@ async function collect(a,games,{clock=()=>new Date().toISOString(),client=fetch,
 }
 async function read(a,games,asOf){
  const out=[];for(const game of games){const k=root+game.eventId,p=pp+game.eventId,rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;const r=JSON.parse(rb);
-  if(r.kind!=="nhl_official_shot_quality_receipt_v1"||!hash(r.digest)||!hash(r.ppDigest)||!(dt(r.readbackAt)<=dt(asOf)))continue;
+  if(r.kind!=="nhl_official_shot_quality_receipt_v1"||!hash(r.digest)||!hash(r.ppDigest)||!Number.isFinite(dt(r.readbackAt)))throw Error("shot_archive_receipt");if(!(dt(r.readbackAt)<=dt(asOf)))continue;
   const raw=await a.read(k+"/"+r.digest+".json");if(!raw||sha(raw)!==r.digest)throw Error("shot_packet_digest");const n=JSON.parse(raw);
   if(n.eventId!==game.eventId||n.startAt!==game.startAt||n.ppDigest!==r.ppDigest||!hash(n.boxDigest)||!hash(n.pbpDigest)||!(dt(n.readbackAt)<=dt(r.readbackAt)))throw Error("shot_packet_contract");
+  const ppReceipt=await a.read(p+"/receipt.json",{missingOk:true});if(!ppReceipt)throw Error("shot_pp_readback_missing");
+  const pr=JSON.parse(ppReceipt);if(pr.kind!=="restricted_nhl_pp_workload_receipt_v1"||pr.digest!==r.ppDigest||!(dt(pr.readbackAt)<=dt(n.readbackAt)))throw Error("shot_pp_readback_receipt");
+  const pkt=await a.read(p+"/"+pr.digest+".json");if(!pkt||sha(pkt)!==pr.digest)throw Error("shot_pp_readback_digest");
+  const pd=JSON.parse(pkt);if(pd.kind!=="restricted_nhl_pp_workload_v1"||pd.gameId!==game.eventId||pd.startAt!==game.startAt||pd.digests?.box!==n.boxDigest||!(dt(pd.observedAt)<=dt(pr.readbackAt))||!Array.isArray(pd.rows)||pd.rows.length!==36)throw Error("shot_pp_readback_contract");
   const box=await a.read(p+"/box-"+n.boxDigest),pbp=await a.read(k+"/pbp-"+n.pbpDigest);if(!box||!pbp||sha(box)!==n.boxDigest||sha(pbp)!==n.pbpDigest)throw Error("shot_source_readback");
   const fresh=S.parse(JSON.parse(box),JSON.parse(pbp),{eventId:game.eventId,startAt:game.startAt,boxDigest:n.boxDigest,pbpDigest:n.pbpDigest,readbackAt:n.readbackAt});
-  if(JSON.stringify({...fresh,ppDigest:r.ppDigest})!==JSON.stringify(n))throw Error("shot_normalized_readback");out.push({...fresh,readbackAt:r.readbackAt});
+  if(JSON.stringify({...fresh,ppDigest:r.ppDigest})!==JSON.stringify(n))throw Error("shot_normalized_readback");if(fresh.roster.length!==36||!fresh.roster.every(x=>pd.rows.some(v=>v.playerId===String(x.id)&&fresh.teams.some(t=>t.id===x.team&&t.code===v.team))))throw Error("shot_pp_readback_roster");out.push({...fresh,ppDigest:r.ppDigest,readbackAt:r.readbackAt});
  }return out;
 }
 module.exports={collect,read};
+

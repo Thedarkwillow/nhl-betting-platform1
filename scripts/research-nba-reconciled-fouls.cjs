@@ -20,7 +20,17 @@ function reconcile(d,t,asOf){
   if(!ps.length||ps.length!==os.length||d.teams?.[side]?.team!==team)throw Error("foul_roster");
   let pf=0,pts=0;
   for(const p of ps){const id=String(p.playerId),matches=os.filter(x=>String(x.playerId)===id),o=matches[0],m=minutes(o?.minutes);
-   if(!/^\d+$/.test(id)||seen.has(id)||matches.length!==1||!count(p.pf)||!count(p.pts)||p.pts!==o.points||!count(p.tpm)||p.tpm!==o.threePointersMade||!Number.isFinite(p.minutes)||!(p.minutes>0)||m===null||Math.abs(m-p.minutes)>1)throw Error("foul_player_identity");
+   // Same fail-closed conditions, but distinguish the actual mismatch so an
+   // archived receipt is not blindly retried or treated as absent evidence.
+   if(!/^\d+$/.test(id))throw Error("foul_player_identity_id_invalid");
+   if(seen.has(id))throw Error("foul_player_identity_duplicate");
+   if(matches.length!==1)throw Error("foul_player_identity_official_member_count");
+   if(!count(p.pf))throw Error("foul_player_identity_pf_invalid");
+   if(!count(p.pts)||p.pts!==o.points)throw Error("foul_player_identity_points");
+   if(!count(p.tpm)||p.tpm!==o.threePointersMade)throw Error("foul_player_identity_threes");
+   if(!Number.isFinite(p.minutes)||!(p.minutes>0))throw Error("foul_player_identity_espn_minutes");
+   if(m===null)throw Error("foul_player_identity_official_minutes");
+   if(Math.abs(m-p.minutes)>1)throw Error("foul_player_identity_minutes_mismatch");
    seen.add(id);pf+=p.pf;pts+=p.pts;
    rows.push({playerId:id,team,minutes:p.minutes,personalFouls:p.pf,foulsDrawn:null,eventId:String(t.gameId),startAt:t.startAt,observedAt:d.observedAt});
   }

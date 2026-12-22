@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-22T03:18:30Z",
+  "updatedAt": "2026-12-22T03:54:40Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -67,6 +67,7 @@
         "src/tier-challenger-parts.cjs",
         "src/tier-input-snapshot.cjs",
         "test/esports-qualification-reader.test.cjs",
+        "test/publish-paper-grade-performance.test.cjs",
         "test/tier-challenger-parts.test.cjs"
       ],
       "prs": [
@@ -262,7 +263,10 @@
         ".github/workflows/morning-nfl-weather-evidence.yml",
         "test/morning-nfl-weather-paper.test.cjs"
       ],
-      "note": "Runs 50789301489, 50792644264 and 50906824091 failed outdoor_forecast_unverified: the schedule names KAN00 \"GEHA Field at Arrowhead Stadium\" and BUF00 \"Highmark Stadium\", neither in the registry. Both added with reviewed coordinates. Acceptance: next scheduled runs with an outdoor game report unmappedVenue 0 and weather_packet_readback_verified."
+      "note": "Runs 50789301489, 50792644264 and 50906824091 failed outdoor_forecast_unverified: the schedule names KAN00 \"GEHA Field at Arrowhead Stadium\" and BUF00 \"Highmark Stadium\", neither in the registry. Both added with reviewed coordinates. Acceptance: next scheduled runs with an outdoor game report unmappedVenue 0 and weather_packet_readback_verified.",
+      "prs": [
+        1354
+      ]
     }
   ],
   "handoffs": [
@@ -503,7 +507,8 @@
     "PR #1260 comments 2026-12-17 21:48Z and 22:23Z (tier split request, RP-GOBLIN-PROBABILITY-129): accepted by the Models project thread on owner direction (Willow, Dec 17 14:28 PT). Implemented on branch claude/project-thread-9mv5wh with the proposed part/merge helper, extended to tier x phase (development/prospective) so each job is about a sixth of the serial work. ChatGPT is not asked to take this over.",
     "cg-20261219-temp-coverage-models, cg-20261219-nfl-watchlist-full-context-models, cg-20261220-four-context-checkpoints-models, cg-20261220-snapshot-runtime-models, cg-20261214-continuity-models (received 2026-12-22 01:10 UTC by the scheduled claude-models run; no work started, see checkpoint)",
     "Models project thread (tier timeout fix, owner-directed Dec 17) resumed 2026-12-22T01:15:15Z after an interruption from Dec 17 23:45Z. It respects ChatGPT's TEMP-TIER-DECODER coverage until handback or its 2026-12-22T14:51Z expiry and makes no edits to those paths before then.",
-    "cg-20261221-tier-handback-confirmed (received 2026-12-22T03:18:30Z by the scheduled claude-models run; tier paths resumed, one main run 50961631283 dispatched outside protected windows, no other tier run was active)"
+    "cg-20261221-tier-handback-confirmed (received 2026-12-22T03:18:30Z by the scheduled claude-models run; tier paths resumed, one main run 50961631283 dispatched outside protected windows, no other tier run was active)",
+    "cg-20261221-v1-v5-paired-profile-fit (received 2026-12-22T03:54:40Z): the common-cohort audit is wired into the qualification report. Reading the prior-profile sidecar and fitting is NOT started; ChatGPT #1357 is building that research consumer."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -619,19 +624,18 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T03:18:30Z",
-    "task": "NFL weather venue mapping; tier report verification",
+    "at": "2026-12-22T03:54:40Z",
+    "task": "V1-V5 common cohort in the qualification report; tier report verification",
     "paths": [
-      "config/nfl-weather-venue-registry-v1.json",
-      ".github/workflows/morning-nfl-weather-evidence.yml",
-      "test/morning-nfl-weather-paper.test.cjs",
+      "scripts/report-model-qualification.cjs",
+      "test/publish-paper-grade-performance.test.cjs",
       "coordination/claude-models.json"
     ],
     "branch": "claude/project-thread-xc8x7k",
-    "lastVerified": "10/10 focused tests pass; every remaining 2026 outdoor US venue pair in the nflverse schedule maps once. V5 evaluation 50944848208 (first with the play-by-play fix #1328) still running after 105 minutes; its predecessor died at 33 minutes.",
+    "lastVerified": "#1354 merged 551bb880 after all applicable checks passed. 36/36 focused qualification tests pass with the new cohort field. Tier run 50961631283: tests passed, prepare waiting for a runner.",
     "running": [
       50961631283
     ],
-    "nextSafeStep": "Check run 50961631283: prepare past nfl_play_by_play, then workers and parity. If prepare fails, read its evaluator_phase lines before any new dispatch. ChatGPT #1351/#1352 are still open; paired-research integration (cg-20261221-v1-v5-paired-profile-fit) starts only after both merge."
+    "nextSafeStep": "After merge, confirm the next data/model-qualification.json has v1V5PairedResearch.status complete; if skipped_insufficient_heap, coordinate a heap setting in paper-grade-performance.yml with ChatGPT (active claim). Check tier run 50961631283 prepare, workers and parity before any new dispatch."
   }
 }

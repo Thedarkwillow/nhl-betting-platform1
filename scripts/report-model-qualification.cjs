@@ -5,9 +5,20 @@ const {load}=require("./publish-paper-grade-performance.cjs");
 const {readSnapshots}=require("./challenger-pregame-snapshot.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const Q=require("../src/model-qualification.cjs");
+const P=require("../src/v1-v5-paired-research.cjs");
+// V1-V5 on identical original-snapshot offers (research only). A production-size synthetic audit (31 snapshots, 263k
+// rows) held about 600 MB, so it runs only with that much heap free; it must never cost the qualification report itself.
+const PAIRED_HEAP_BYTES=1.2e9;
+function collectGarbage(){try{const v8=require("node:v8");v8.setFlagsFromString("--expose-gc");require("node:vm").runInNewContext("gc")();}catch{}}
+function pairedCohort(snaps,rows,{available=()=>require("node:v8").getHeapStatistics().total_available_size,collect=collectGarbage,audit=P.audit}={}){
+ if(available()<PAIRED_HEAP_BYTES)collect();
+ const availableHeapMiB=Math.floor(available()/1048576),held=status=>({kind:"public_v1_v5_common_snapshot_research_v1",researchOnly:true,modelApproved:false,status,availableHeapMiB,groups:[]});
+ if(available()<PAIRED_HEAP_BYTES)return held("skipped_insufficient_heap");
+ try{return {...audit(snaps,rows),status:"complete",availableHeapMiB};}catch{return held("paired_research_failed");}
+}
 async function run(a,{now=()=>new Date()}={}){
- const t=Date.parse(now().toISOString()),snaps=[];let rescoreDocs=0;
- for(let i=0;i<=45;i++){const d=dayClock(t-i*86400000).date;if(d<"2026-12-10")break;snaps.push(...await readSnapshots(a,d));
+ const t=Date.parse(now().toISOString()),snaps=[],originals=[];let rescoreDocs=0;
+ for(let i=0;i<=45;i++){const d=dayClock(t-i*86400000).date;if(d<"2026-12-10")break;const own=await readSnapshots(a,d);snaps.push(...own);originals.push(...own);
   // Near-game V5 rescores (development, own model label v5_pregame; never qualify).
   try{const r=await require("./v5-pregame-rescore.cjs").readRescores(a,d);rescoreDocs+=r.length;snaps.push(...r);}catch{}}
  // Only the qualification consumer requests bounded historical discovery, using the exact already
@@ -25,17 +36,19 @@ async function run(a,{now=()=>new Date()}={}){
    const g=require("../src/morning-paper-calibration.cjs").grade({rows:offers},finals,new Date(t).toISOString());secondary.graded=g.filter(r=>r.outcome!=="pending").length;rows.push(...g);}}
  catch(e){secondary.status="secondary_grading_failed";secondary.reason=/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified";}
  const slices=Q.evaluate(snaps,rows,{now:t}),standardConfidenceBands=Q.pairedStandardBands(snaps,rows),v4V5ConfidenceAudit=require("../src/v5-confidence-audit.cjs").audit(snaps,rows);
+ // Original snapshots only: near-game rescores carry their own model labels and never enter the common cohort.
+ const v1V5PairedResearch=pairedCohort(originals,rows);
  // Esports title-specific models: separate archives and graders, research-only (no frozen esports reserve).
  let esports;try{esports=await require("./esports-qualification-reader.cjs").run(a,{now:t});}catch(e){esports={researchOnly:true,status:"esports_reader_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"};}
  return {kind:"public_model_qualification_v1",generatedAt:new Date(t).toISOString(),researchOnly:true,modelApproved:false,gates:Q.GATES,
   rule:"Each (model revision, platform, tier, sport, market) qualifies independently, only from predictions archived before games (challenger-pregame-v1) and graded independently. No hit-probability thresholds; payouts collected but not used.",
   independentlyCalibratedSlices:0,calibrationResearch:{slicesWithHoldout:slices.filter(s=>s.independentCalibration?.heldOut.rows>0).length,slicesWithCandidateFit:slices.filter(s=>s.independentCalibration?.prospectiveFit).length,slicesAwaitingReview:slices.filter(s=>s.independentCalibration?.status==="independent_review_required").length,approved:false},
-  snapshots:snaps.length-rescoreDocs,v5PregameRescores:rescoreDocs,qualifiedSlices:slices.filter(s=>s.qualified).length,rejected:slices.rejected,byTier:Q.rollup(slices),slices,gradeSources,standardConfidenceBands,v4V5ConfidenceAudit,esports,secondaryOddsApi:{platform:OT.PLATFORM,separateSlice:true,nativeOffersVerified:false,...secondary}};
+  snapshots:snaps.length-rescoreDocs,v5PregameRescores:rescoreDocs,qualifiedSlices:slices.filter(s=>s.qualified).length,rejected:slices.rejected,byTier:Q.rollup(slices),slices,gradeSources,standardConfidenceBands,v4V5ConfidenceAudit,v1V5PairedResearch,esports,secondaryOddsApi:{platform:OT.PLATFORM,separateSlice:true,nativeOffersVerified:false,...secondary}};
 }
-module.exports={run};
+module.exports={run,pairedCohort};
 if(require.main===module)(async()=>{const out=process.argv[2];if(out!=="data/model-qualification.json")throw Error("invalid_output");
  const r=await run(archiveFrom(process.env));if(/"(playerId|eventId|offerId|player)"/.test(JSON.stringify(r)))throw Error("qualification_contract");
- fs.writeFileSync(out,JSON.stringify(r)+"\n");console.log(JSON.stringify({snapshots:r.snapshots,slices:r.slices.length,qualifiedSlices:r.qualifiedSlices,rejected:r.rejected,esports:{coverage:r.esports?.coverage,status:r.esports?.status,slices:r.esports?.slices?.length},top:r.slices.slice(0,5)}));
+ fs.writeFileSync(out,JSON.stringify(r)+"\n");console.log(JSON.stringify({snapshots:r.snapshots,slices:r.slices.length,qualifiedSlices:r.qualifiedSlices,rejected:r.rejected,paired:{status:r.v1V5PairedResearch.status,groups:r.v1V5PairedResearch.groups.length,rejected:r.v1V5PairedResearch.rejected,availableHeapMiB:r.v1V5PairedResearch.availableHeapMiB},esports:{coverage:r.esports?.coverage,status:r.esports?.status,slices:r.esports?.slices?.length},top:r.slices.slice(0,5)}));
 })().catch(e=>{console.error(JSON.stringify({status:"model_qualification_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 
 

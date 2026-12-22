@@ -62,6 +62,32 @@ test("qualification report connects retained older intraday grade and exact pair
 
 
 
+test("qualification report adds the V1-V5 common cohort from original snapshots without changing slices",async()=>{
+ const {createHash}=require("node:crypto"),R=require("../scripts/report-model-qualification.cjs"),rev=c=>c.repeat(16);
+ const day="2026-12-10",base="morning/challenger-pregame-v1/"+day,sha=d=>createHash("sha256").update(JSON.stringify(d)).digest("hex");
+ const settled=row({asOf:day+"T14:00:00Z",startAt:day+"T23:00:00Z",baseline:{higher:.6,lower:.4,tie:0},outcome:"higher",actual:25,officialFinalAt:"2026-12-11T02:00:00Z"});
+ const x={sport:settled.sport,platform:settled.platform,tier:settled.tier,market:settled.market,line:settled.line,offerId:settled.offerId,asOf:settled.asOf,startAt:settled.startAt};
+ const doc={kind:"restricted_challenger_pregame_v1",date:day,revisions:{v1:rev("1"),v2:rev("2"),v3:rev("a"),v4:rev("c")},v5:{revision:rev("b")},rows:[{...x,pHigher:{v1:.55,v2:.45,v3:.7,v4:.65,v5:.6}}]};
+ const rescore={kind:"restricted_v5_pregame_rescore_v1",date:day,revisions:{v5_pregame:rev("d")},rows:[{...x,pHigher:{v5_pregame:.62}}]};
+ const key=base+"/snapshot.json",rkey=base+"/rescore.json";
+ const archive=store({[key]:doc,[base+"/index/0.json"]:{key,digest:sha(doc),readbackAt:day+"T15:00:00Z"},
+  [rkey]:rescore,[base+"/v5-pregame-index/0.json"]:{key:rkey,digest:sha(rescore),readbackAt:day+"T21:00:00Z"},
+  "morning/paper-cal-v1/assessments/2026-12-11.json":{kind:"restricted_morning_paper_settlement_v1",grades:[settled]}});
+ const q=await R.run(archive,{now:()=>new Date("2026-12-14T20:00:00Z")}),v=q.v1V5PairedResearch;
+ a.equal(q.v5PregameRescores,1);a.equal(q.qualifiedSlices,0);a.equal(v.status,"complete");a.equal(v.modelApproved,false);
+ a.equal(v.groups.length,1);a.equal(v.groups[0].decided,1);a.equal(v.rejected.incomplete,0);
+ a.equal(v.groups[0].allDecisionProbability.v2.hitRate,0);a.equal(v.groups[0].allDecisionProbability.v5.hitRate,1);
+ a.doesNotMatch(JSON.stringify(q),/"(playerId|eventId|offerId|player)"/);
+});
+
+test("the common cohort never risks the qualification report: low heap skips it and an audit error is contained",()=>{
+ const {pairedCohort}=require("../scripts/report-model-qualification.cjs");let collected=0,ran=0;
+ const low=pairedCohort([],[],{available:()=>1e8,collect:()=>{collected++;},audit:()=>{ran++;}});
+ a.deepEqual([low.status,low.groups.length,collected,ran],["skipped_insufficient_heap",0,1,0]);
+ let free=1e8;a.equal(pairedCohort([],[],{available:()=>free,collect:()=>{free=2e9;}}).status,"complete");
+ a.equal(pairedCohort([],[],{available:()=>2e9,audit:()=>{throw Error("x");}}).status,"paired_research_failed");
+});
+
 test("expanded recovery locates grades in an older third settlement and targets game day rather than only capture day",async()=>{
  const {load}=require("../scripts/publish-paper-grade-performance.cjs");
  const original=row({asOf:"2026-12-03T17:00:00Z",startAt:"2026-12-06T23:00:00Z"});

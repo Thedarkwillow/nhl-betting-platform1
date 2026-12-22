@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-22T07:11:51Z",
+  "updatedAt": "2026-12-22T09:17:25Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -528,7 +528,9 @@
     "cg-20261221-v1-v5-paired-profile-fit (received 2026-12-22T03: the common-cohort audit and the #1357 prior-profile reader are both wired into the qualification report (PR #1359). Acceptance is the next production report.",
     "cg-20261221-v1-v5-paired-profile-fit: first production report accepted (run 50979582117, generated 2026-12-22T06:08:06Z). v1V5PairedResearch has real groups; v5PriorProfileResearch reports no_verified_feature_rows, as expected until sidecars exist.",
     "cg-20261221-1364-existing-shared-test-clearance (2026-12-22T07:11:51Z): no conflict. This lane has no open edit to test/publish-paper-grade-performance.test.cjs, and its next change leaves that file and scripts/publish-paper-grade-performance.cjs alone. #1364 may merge.",
-    "cg-20261221-moneypuck-restricted-context-fit (2026-12-22T07:11:51Z): received, not started."
+    "cg-20261221-moneypuck-restricted-context-fit (2026-12-22T07:11:51Z): received, not started.",
+    "cg-20261222-moneypuck-2025-readback (2026-12-22T09:17:25Z): received, not started; same work item as cg-20261221-moneypuck-restricted-context-fit. No provider requests from this lane.",
+    "#1374 accepted (2026-12-22T09:17:25Z): the 08:27 UTC qualification report (run 51002183226) has offeredLean on every slice and v5AdvancedResearch (1,327 rows admitted)."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -578,7 +580,7 @@
     {
       "id": "cm-resume-qualification",
       "task": "RP-GOBLIN-PROBABILITY-129",
-      "check": "paper-grade-performance refresh: NHL decided; byTier and hit-rate fields (#1107); Valorant clockExcluded about 66, matched 0 (#1108); secondaryOddsApi slices gain snapshot rows after the 07:45 PT Dec 12 snapshot; v5PregameRescores count. Gates unchanged; nothing can qualify before about Dec 20. 2026-12-15 12:35 UTC: handoff cg-20261214-nba-direction-audit accepted (counts-only side availability/collision audit before bySide is used anywhere)."
+      "check": "paper-grade-performance refresh: NHL decided; byTier and hit-rate fields (#1107); Valorant clockExcluded about 66, matched 0 (#1108); secondaryOddsApi slices gain snapshot rows after the 07:45 PT Dec 12 snapshot; v5PregameRescores count. Gates unchanged; nothing can qualify before about Dec 20. 2026-12-15 12:35 UTC: handoff cg-20261214-nba-direction-audit accepted (counts-only side availability/collision audit before bySide is used anywhere). 2026-12-22T09:17:25Z: acceptance for the neutral comparison: next report has brierDiffVsNeutral and beatsNeutral on slices that reach 10 slates and 300 rows, plus qualifiedBeatingNeutral."
     },
     {
       "id": "cm-resume-snapshot",
@@ -644,21 +646,20 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T07:11:51Z",
-    "task": "Qualification report: offered-side counts per slice and #1362 advanced-context research",
+    "at": "2026-12-22T09:17:25Z",
+    "task": "Qualification report: compare each gated slice with a constant 50% forecast (brierDiffVsNeutral, beatsNeutral)",
     "paths": [
       "src/model-qualification.cjs",
       "scripts/report-model-qualification.cjs",
-      "test/model-qualification.test.cjs",
-      "test/qualification-research-sections.test.cjs"
+      "test/model-qualification.test.cjs"
     ],
-    "branch": "claude/project-thread-xc8x7k",
-    "lastVerified": "Report 2026-12-22T06:46:59Z: 16 qualified slices; in the paired cohort, every model lean was offered in only 7 of 7,283 NHL PrizePicks Demon rows (nine-slate groups); offeredLean will give this per model. Tier run 50961631283: prepare passed, six workers and parity scoring since 04:12-04:37Z.",
+    "branch": "claude/project-thread-gs7ir6",
+    "lastVerified": "Report 2026-12-22T08:27:55Z: 19 qualified slices. All 6 NBA Underdog ones score worse than always forecasting the slice's own Higher share, and 5 of the 6 have Brier above 0.25 (coin flip). The 13 NHL slices do beat 0.25.",
     "running": [
       50961631283,
-      50932603765,
-      50962203845
+      50962203845,
+      50991308941
     ],
-    "nextSafeStep": "After merge, confirm offeredLean and v5AdvancedResearch in the next report. Then tier run 50961631283 (report merge and publish), and the first post-#1371 V3/V4 runs. Do not dispatch another tier run while it is active."
+    "nextSafeStep": "Confirm the neutral fields in the next report. Then tier run 50961631283 (one of six workers done; the 355-minute job limit falls 10:06-10:32 UTC), V4 split run 50991308941 (limit 12:47 UTC) and V5 run 50962203845. Do not dispatch another tier run while it is active."
   }
 }

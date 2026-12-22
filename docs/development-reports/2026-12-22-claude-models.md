@@ -88,3 +88,24 @@ Changes, both informational:
 - `v5AdvancedResearch` adds the #1362 audit of archived context candidates, using the loaded data and the same heap guard.
 
 Gates, qualification and frozen models are unchanged. No slice is independently calibrated and nothing is promoted.
+
+## The qualified NBA slices do not beat a coin flip (01:20 PT)
+
+The [08:27 UTC report](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51002183226) has 19 qualified slices. Six are NBA Underdog slices (V3 and V4). They pass because the player's historical rate is a poor forecast in those markets, not because the model is good:
+
+| Slice | Rows | Model Brier | Historical Brier | Model hit rate | Always Higher |
+| --- | --- | --- | --- | --- | --- |
+| V3 Standard pra | 744 | 0.2523 | 0.2721 | 48.1% | 52.4% |
+| V3 Standard points | 577 | 0.2509 | 0.2675 | 52.3% | 48.7% |
+| V4 Standard points | 564 | 0.2511 | 0.2688 | 51.4% | 49.1% |
+| V3 alternate ra | 448 | 0.2498 | 0.2662 | 48.7% | 53.3% |
+| V4 alternate ra | 435 | 0.2503 | 0.2670 | 49.7% | 54.0% |
+| V3 Standard pa | 368 | 0.2515 | 0.2677 | 47.5% | 52.4% |
+
+A forecast of 50% on every row scores 0.2500. Five of the six score worse than that, and the sixth is level with it. The 13 qualified NHL slices all score below 0.2500, although most Demon leans there are not offered (see above).
+
+Each slice that reaches 10 slates and 300 rows now also has `brierDiffVsNeutral` and `beatsNeutral`: the same paired comparison, resampled by slate, against a constant 50%. The report adds `qualifiedBeatingNeutral`. These fields are informational. The gate, frozen models and existing results are unchanged; adding the comparison to the gate is an owner decision.
+
+Acceptance is open: the next production report must show the new fields.
+
+`offeredLean` and `v5AdvancedResearch` from #1374 are confirmed in the 08:27 UTC report.

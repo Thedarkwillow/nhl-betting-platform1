@@ -25,3 +25,22 @@ test("audit joins original results by match id, reads only and prints no identif
  assert.deepEqual([r.matches,r.gradeDocs,r.matchesNeedingReviewWithResults,r.written,r.requests],[2,1,1,0,0]);
  assert.ok(!/98765/.test(JSON.stringify(r)));
 });
+test("compare detects shifted ordinals by VLR map id and abstains when the page is not usable",()=>{
+ const old={games:[{gameNum:1,vlrGameId:12},{gameNum:2,vlrGameId:13}]},live=(games,m={})=>({match:{final:true,orderVerified:true,...m},games});
+ const three=[{gameNum:1,vlrGameId:11},{gameNum:2,vlrGameId:12},{gameNum:3,vlrGameId:13}];
+ assert.equal(A.compare(old,live(three)),"ordinals_shifted");
+ assert.equal(A.compare({games:[three[0],three[1]]},live(three)),"ordinals_same_extra_maps");
+ assert.equal(A.compare({games:three},live(three)),"ordinals_same");
+ assert.equal(A.compare({games:[{gameNum:1,vlrGameId:99}]},live(three)),"map_ids_differ");
+ assert.equal(A.compare(old,live([],{orderVerified:false})),"live_order_unverified");
+ assert.equal(A.compare(old,live(three,{final:false})),"live_not_final");
+});
+test("live verification is bounded, stops on 429 and writes nothing",async()=>{
+ const m=new Map(),put=(k,v)=>m.set(k,Buffer.from(JSON.stringify(v)));
+ [1,2,3].forEach(i=>{put("d"+i,doc(i,[g(1,13,5)],{incompleteRows:1}));put(V.BASE+"/index/"+i+".json",{matchId:i,key:"d"+i});});
+ const size=m.size,a={read:async k=>m.get(k)??null},res=s=>({status:s,arrayBuffer:async()=>Buffer.from("")});
+ const one=await A.audit(a,{live:true,pause:async()=>{},maxRequests:1,client:async()=>res(404)});
+ assert.deepEqual([one.live.requests,one.live.stopped,one.live.failures.http_404],[1,"request_budget",1]);
+ const r=await A.audit(a,{live:true,pause:async()=>{},client:async()=>res(429)});
+ assert.deepEqual([r.live.requests,r.live.stopped,m.size],[1,"http_429",size]);
+});

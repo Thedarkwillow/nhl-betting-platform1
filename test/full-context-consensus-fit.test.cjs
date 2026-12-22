@@ -167,3 +167,39 @@ test("local memory archive fit receipt lookup rejects wrong exact side/revision/
  const z=await A.publishFit(a.archive,subset,{clock:()=>at+2*T,protectedWindow:()=>false});
  assert.equal(z.positive,0);assert.equal(await A.fittedFor(a.archive,x,x.scoreRevision,iso(at+3*T)),null);
 });
+
+test("one batch lookup uses the verified fit only for the exact same unapproved pregame score",async()=>{
+ const d=Array.from({length:35},(_,i)=>fixture(i,40)),at=Date.parse(d.at(-1).fitAt),pairs=C.pair(d.flatMap(x=>x.observed.rows),d.flatMap(x=>x.final),iso(at)).pairs;
+ const a=adapterFixture();await A.publishFit(a.archive,pairs,{clock:()=>at,protectedWindow:()=>false});
+ let reads=0;const arc={...a.archive,read:async(...args)=>{reads++;return a.archive.read(...args);}};
+ const current=fixture(0,1).p.rows[0],now=iso(at+T);
+ // Simulated fresh row at a new event/clock. The previous fit has only
+ // historical results, and the exact offered side and threshold are retained.
+ const o={...current,line:.5,startAt:iso(at+120*T),
+  archivedContextShadow:{...current.archivedContextShadow,knownThrough:now},
+  lineupConditionedShadow:{...current.lineupConditionedShadow,knownThrough:now,baselineAsOf:now}};
+ const {BOOKS,forOffer}=require("../src/propline-consensus.cjs");
+ const quotes=BOOKS.slice(0,2).map(book=>({sport:o.sport,eventId:o.eventId,playerId:o.playerId,team:o.team,market:o.market,line:o.line,startAt:o.startAt,
+  book,sourceUpdatedAt:now,retainedAt:now,digest:h(book),higherDecimal:1.25,lowerDecimal:5}));
+ const F=require("../scripts/fresh-watchlist-context.cjs"),other={...o,side:"Higher",sides:["Higher"]},
+   missing={...o,lineupConditionedShadow:null},dup={...o},revision=pairs[0].scoreRevision;
+ let z=await F.attachSportsbook(arc,o.sport,now,[o,other,missing,dup],{read:async()=>quotes,forOffer,revisionFor:()=>revision,lookup:A.fitLookup});
+ assert.equal(z.matched,4);assert.equal(z.sameScoreEligible,3);assert.equal(z.verifiedFit,2);assert.ok(o.fullContextSportsbook.fit.weight>0);
+ assert.equal(o.fullContextSportsbook.fit.approved,false);assert.equal(other.fullContextSportsbook.fit,null);assert.equal(missing.fullContextSportsbook.fit,null);
+ assert.equal(reads,3); // one index, one digest document, first absent index
+ z=await F.attachSportsbook(arc,o.sport,now,[o],{read:async()=>quotes,forOffer,revisionFor:()=>h("wrong score"),lookup:A.fitLookup});
+ assert.equal(z.verifiedFit,0);assert.equal(o.fullContextSportsbook.fit,null);
+ z=await F.attachSportsbook(arc,o.sport,now,[o],{read:async()=>quotes,forOffer,revisionFor:()=>null,lookup:A.fitLookup});
+ assert.equal(z.fitReadStatus,"score_checkout_unverified");assert.equal(o.fullContextSportsbook.fit,null);
+});
+test("actual empty capture reports the distinct row reason without retaining a false sample",async()=>{
+ const a=adapterFixture();
+ const p=JSON.parse(a.a.pb);delete p.rows[0].fullContextSportsbook;
+ const raw=bytes(p),digest=sha(raw);
+ const key=[...a.s.keys()][0];a.s.delete(key);a.s.set(key.replace(a.a.r.packetDigest,digest),raw);
+ a.fresh.report.results[0].packetDigest=digest;
+ const v=await A.retain(a.archive,a.fresh,a.deps);
+ assert.equal(v.verified,0);assert.equal(v.rows,0);assert.equal(v.rowRejected.exact_quotes_missing,1);
+ assert.equal(v.bySport.NHL.rowRejected.exact_quotes_missing,1);
+ assert.equal(v.receiptRejected.no_eligible_same_score_rows,1);assert.equal(a.s.size,1);
+});

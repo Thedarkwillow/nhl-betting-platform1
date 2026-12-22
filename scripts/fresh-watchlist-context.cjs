@@ -3,7 +3,49 @@
 // newer lineup/workload and sportsbook inputs. Never promote or calibrate a
 // research score. Raw source/packet stays in restricted R2.
 const B=require("./fresh-watchlist-board.cjs"),dt=Date.parse,AGE=30*60000;
-async function contextTrial(a,board,offers,events,hist){
+const validDigest=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+const mass=x=>!!x&&["higher","lower","tie"].every(k=>Number.isFinite(x[k])&&x[k]>=0&&x[k]<=1)&&Math.abs(x.higher+x.lower+x.tie-1)<1e-8;
+function exactLineupScore(o,at){
+ const x=o.lineupConditionedShadow,c=o.archivedContextShadow;
+ return x?.revision==="lineup_conditioned_workload_research_v2"&&x.status==="scored"&&x.knownThrough===at&&x.baselineAsOf===at&&
+  x.researchOnly===true&&x.approved===false&&x.calibrated===false&&mass(x.probability)&&mass(x.baseline)&&mass(c?.probability)&&
+  ["higher","lower","tie"].every(k=>Math.abs(x.baseline[k]-c.probability[k])<1e-8)&&
+  c.revision==="independent_all_tier_context_archive_v1"&&c.knownThrough===at&&validDigest(c.history?.historyDigest)&&
+  ["standard","goblin"].includes(o.tier)&&["Higher","Lower"].includes(o.side)&&Array.isArray(o.sides)&&o.sides.includes(o.side)&&
+  (!o.sideTiers||o.sideTiers[o.side]===o.tier)&&o.period==="full_game";
+}
+async function attachSportsbook(a,sport,at,offers,{read,forOffer,revisionFor,lookup}={}){
+ const rows=await read(a,sport,at),matched=[];
+ for(const o of offers){
+  const q=forOffer(rows,o,at);if(!q)continue;
+  o.fullContextSportsbook={kind:"exact_line_two_sided_sportsbook_consensus_v1",sport:o.sport,market:o.market,eventId:o.eventId,
+   playerId:o.playerId,line:o.line,startAt:o.startAt,knownThrough:at,quotes:q.quotes,fit:null,
+   fitStatus:"independent_same_score_market_tier_fit_required",researchOnly:true,approved:false,calibrated:false};
+  matched.push(o);
+ }
+ const scored=matched.filter(o=>exactLineupScore(o,at));let verifiedFit=0,fitReadStatus="no_matching_lineup_score";
+ if(scored.length){
+  // Only the checkout which produced the same lineup-conditioned score may
+  // consume an earlier immutable fit. Unavailable proof does not suppress
+  // independently permitted incomplete-context research.
+  const scoreRevision=await Promise.resolve().then(revisionFor).catch(()=>null);
+  if(validDigest(scoreRevision)){
+   let timer;
+   const noFit=status=>Object.assign(()=>null,{status});
+   const fitted=await Promise.race([Promise.resolve().then(()=>lookup(a,scoreRevision,at)).catch(()=>noFit("fit_archive_unverified")),
+    new Promise(resolve=>{timer=setTimeout(()=>resolve(noFit("fit_read_budget")),5000);})]).finally(()=>clearTimeout(timer));
+   fitReadStatus=fitted.status==="prior_fit_document_verified"?"no_positive_exact_fit":(fitted.status??"fit_archive_unverified");
+   for(const o of scored){
+    const fit=fitted(o);if(!fit)continue;
+    o.fullContextSportsbook.fit=fit;o.fullContextSportsbook.fitStatus="verified_positive_exact_same_score_fit";
+    verifiedFit++;
+   }
+   if(verifiedFit)fitReadStatus="verified_positive_exact_fit";
+  }else fitReadStatus="score_checkout_unverified";
+ }
+ return {source:"PropLine",matched:matched.length,sameScoreEligible:scored.length,verifiedFit,fitReadStatus,paidRequests:0};
+}
+async function contextTrial(a,board,offers,events,hist,{revisionFor=()=>null}={}){
  const all=require("./archived-all-tier-context.cjs");
  let prepared=null,participation=null;
  const proofs=new Map();
@@ -59,15 +101,8 @@ async function contextTrial(a,board,offers,events,hist){
   stats.nflParticipation=counts;
  }
  try{
-  const rows=await require("./read-propline-consensus.cjs").read(a,sport,at),{forOffer}=require("../src/propline-consensus.cjs");
-  let matched=0;
-  for(const o of offers){
-   const q=forOffer(rows,o,at);if(!q)continue;
-   o.fullContextSportsbook={kind:"exact_line_two_sided_sportsbook_consensus_v1",sport:o.sport,market:o.market,eventId:o.eventId,
-    playerId:o.playerId,line:o.line,startAt:o.startAt,knownThrough:at,quotes:q.quotes,fit:null,
-    fitStatus:"independent_same_score_market_tier_fit_required",researchOnly:true,approved:false,calibrated:false};matched++;
-  }
-  stats.sportsbook={source:"PropLine",matched,verifiedFit:0,paidRequests:0};
+  stats.sportsbook=await attachSportsbook(a,sport,at,offers,{read:require("./read-propline-consensus.cjs").read,
+   forOffer:require("../src/propline-consensus.cjs").forOffer,revisionFor,lookup:require("./full-context-consensus-fit-archive.cjs").fitLookup});
  }catch{stats.sportsbook={status:"source_unavailable",matched:0,verifiedFit:0,paidRequests:0};}
  return stats;
 }
@@ -76,19 +111,28 @@ async function build(a,{now=Date.now,revision=process.env.GITHUB_SHA,load=B.load
  if(fresh.status!=="manifest_verified")return {status:fresh.status,inputs:[],stats:fresh.states};
  if(!/^[a-f0-9]{40}$/.test(revision??""))throw Error("fresh_model_revision");
  evaluate??=require("./multisport-board-model-intake.cjs").evaluate;
+ let scoreIdentity;
+ const revisionFor=()=>{
+  if(scoreIdentity!==undefined)return scoreIdentity;
+  try{
+   const v=require("../src/full-context-score-revision.cjs").scoreRevision(require("node:path").resolve(__dirname,".."));
+   return scoreIdentity=v.checkout===revision?v.scoreRevision:null;
+  }catch{return scoreIdentity=null;}
+ };
  const results=[],rows=[],states={...fresh.states},evidence={};
  const inputs=fresh.inputs;
  for(const x of inputs){
   if(now()-started>=budgetMs||now()-dt(x.r.observedAt)>=AGE){states[x.sport]="scoring_deadline";continue;}
   try{
-   const z=await evaluate(a,x,new Date(now()).toISOString(),revision,{contextTrial});
+   const z=await evaluate(a,x,new Date(now()).toISOString(),revision,{contextTrial:(...args)=>contextTrial(...args,{revisionFor})});
    if(now()-dt(x.r.observedAt)>=AGE){states[x.sport]="scoring_expired";continue;}
    if(z.result?.status!=="evaluated"||z.result.sourceDigest!==x.r.sha256||z.result.observedAt!==x.r.observedAt||z.result.platform!==x.platform||z.result.sport!==x.sport||!Array.isArray(z.named))throw Error("fresh_result_contract");
    results.push(z.result);rows.push(...z.named);states[x.sport]="evaluated";
    const c=z.result.contextTrial??{};
    evidence[x.sport]={namedRows:z.named.length,lookups:c.eligible??0,lineupScored:c.lineupConditioned?.scored??0,
     lineupChanged:c.lineupConditioned?.changed??0,lineupMaxDelta:c.lineupConditioned?.maxDelta??0,
-    sportsbookMatched:c.sportsbook?.matched??0,verifiedFits:c.sportsbook?.verifiedFit??0,...(c.nflParticipation?{nflParticipation:c.nflParticipation}:{})};
+    sportsbookMatched:c.sportsbook?.matched??0,sportsbookSameScoreEligible:c.sportsbook?.sameScoreEligible??0,verifiedFits:c.sportsbook?.verifiedFit??0,
+    sportsbookFitReadStatus:c.sportsbook?.fitReadStatus??"not_available",...(c.nflParticipation?{nflParticipation:c.nflParticipation}:{})};
   }catch{states[x.sport]="model_or_archive_unverified";}
  }
  // Do not allow a superseded snapshot to post, even if within 30 minutes.
@@ -170,4 +214,4 @@ if(require.main===module){
   run().then(x=>console.log(JSON.stringify(x))).catch(()=>{console.log(JSON.stringify({status:"capture_unverified",paidRequests:0}));});
  }else build(a).then(({inputs,...result})=>fs.writeFileSync(f,JSON.stringify(result),{mode:0o600,flag:"wx"})).catch(()=>{process.exitCode=1;});
 }
-module.exports={build,contextTrial,runBounded};
+module.exports={build,contextTrial,runBounded,attachSportsbook};

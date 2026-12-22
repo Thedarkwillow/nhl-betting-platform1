@@ -1,7 +1,7 @@
 name: Esports edge challenger evaluation
 on:
   pull_request:
-    paths: ['src/esports-calibration-review.cjs','scripts/review-esports-calibration.cjs','test/esports-calibration-review.test.cjs','src/esports-edge-challenger.cjs','scripts/evaluate-esports-edge-challenger.cjs','test/esports-edge-challenger.test.cjs','.github/workflows/esports-edge-challenger-evaluation.yml']
+    paths: ['src/esports-calibration-review.cjs','scripts/review-esports-calibration.cjs','test/esports-calibration-review.test.cjs','src/esports-edge-challenger.cjs','src/esports-cs2-team-identity.cjs','scripts/evaluate-esports-edge-challenger.cjs','test/esports-edge-challenger.test.cjs','.github/workflows/esports-edge-challenger-evaluation.yml']
   workflow_dispatch:
     inputs:
       mode: {description: 'edge (ablation and offer replay) or calibration (review of graded frozen forecasts)', required: false, default: 'edge'}

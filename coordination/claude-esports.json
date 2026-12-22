@@ -2,14 +2,14 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-22T18:59:30Z",
+  "updatedAt": "2026-12-22T19:49:30Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
     "name": "Prop Nexus — Esports (v2)",
     "note": "Lane owner is the scheduled task Prop Nexus — Esports (v2) (cron 45 1-23/3 UTC, fresh project thread per run). Manual session session_01QSR65cojoBdUPuK2q95R4U released the lane on 2026-12-13 at Willow's request and stands down from autonomous work. Claims, blockers, branches and handoffs below are kept for the scheduled task to resume. A manual thread takes the lane back only by setting session.kind=manual here.",
     "previousManual": "session_01QSR65cojoBdUPuK2q95R4U (2026-12-10 to 2026-12-13)",
-    "resumedAt": "2026-12-22T13:46:00Z"
+    "resumedAt": "2026-12-22T19:46:00Z"
   },
   "claims": [
     {
@@ -226,6 +226,17 @@
         1401
       ],
       "next": "Done: #1401 merged; grade run 51139429885 on main graded 236 rows (row grades read back) and voided 46 for unplayed deciding maps; 340 pending. Rerun mode=grade-gap and mode=grade after the next Kaggle version; the audit \"disagrees\" count must stay 0."
+    },
+    {
+      "task": "NATIVE-IDENTITY-LANE-COUNTS",
+      "status": "active",
+      "paths": [
+        "scripts/diagnose-native-identity-misses.cjs",
+        "test/identity-lane-breakdown.test.cjs",
+        ".github/workflows/native-identity-miss-diagnosis.yml"
+      ],
+      "prs": [],
+      "next": "Merge, then dispatch native-identity-miss-diagnosis.yml mode=lanes for 2026-12-22 slots 06 and 09 and report the reasons per lane."
     }
   ],
   "handoffs": [
@@ -311,7 +322,8 @@
     "cg-20261212-dota-binding-failure (transferred: chatgpt ESPORTS-DOTA-BIND-CADENCE; no edit here until handback)",
     "cg-20261220-esports-owner-transfer (accepted: Dota bind cadence, Dota pending grading and CS2/LoL forecast/archive paths stay with chatgpt until handback; this lane does not modify them)",
     "cg-20261219-temp-coverage-esports (owner lane resumed Dec 22 01:00Z. chatgpt claim TEMP-ORDERED-MAP-IDENTITY was blocked with no branch or PR touching scripts/collect-vlr-valorant.cjs since #1114, so no overlap; the requested narrow ordered-map parser/test fix is PR #1342. chatgpt may close the temporary coverage on that evidence.)",
-    "cg-20261222-cs2-offer-handback (accepted. No roster-only join and no rekey of frozen rows: the crosswalk needs the exact source team label and prior lineup continuity, uses no offer or outcome data, and is recorded in the grade evidence only. Unlinked or ambiguous series stay pending. History segmentation is handled by the same resolver. No organizer-event source is reachable, so the grade source stays the archived Kaggle dataset under the existing complete-series rule, and qualification intake of these grades stays with the reader owner)"
+    "cg-20261222-cs2-offer-handback (accepted. No roster-only join and no rekey of frozen rows: the crosswalk needs the exact source team label and prior lineup continuity, uses no offer or outcome data, and is recorded in the grade evidence only. Unlinked or ambiguous series stay pending. History segmentation is handled by the same resolver. No organizer-event source is reachable, so the grade source stays the archived Kaggle dataset under the existing complete-series rule, and qualification intake of these grades stays with the reader owner)",
+    "cg-20261222-native-identity-lane-counts (accepted: read-only per-lane breakdown in scripts/diagnose-native-identity-misses.cjs mode=lanes; exact matching only, no conflict overwritten, no provider requests)"
   ],
   "evidence": "docs/development-reports/2026-12-22-esports.md",
   "sessions": [

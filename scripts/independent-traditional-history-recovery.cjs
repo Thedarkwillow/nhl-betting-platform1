@@ -18,6 +18,19 @@ function receipts(root){const p=path.join(root,rdir),out=[];if(!fs.existsSync(p)
 // Prioritize the regular-season portion of completed seasons, but retain
 // every date in the original search interval (including later April dates).
 const SAME_DAY_FROM_HOUR=12;
+// ESPN moves its clock to the actual tip when a game starts late (Dec 16 2026 LAL at MIN: scheduled 02:30Z, ESPN 02:47Z), while
+// the official page and our frozen forecasts keep the scheduled time. Use the official clock when the page's own game ID,
+// both teams and both final scores match ESPN's final and the start was at most 2 hours late. Anything else stays refused.
+const MAX_LATE_START_MS=2*3600000;
+function lateStartGame(parsed,g,espn){
+ const p=parsed?.game,late=dt(g.startAt)-dt(p?.gameTimeUTC);
+ if(!(late>300000&&late<=MAX_LATE_START_MS)||Number(p.gameId)!==g.gameId||p.gameStatus!==3)return null;
+ const teams=require("../src/nba-research-pipeline-v1.cjs").teams;
+ const same=(espn?.events??[]).filter(e=>{const c=e.competitions?.[0],s=c?.status?.type,side=h=>c.competitors?.filter(x=>x.homeAway===h)??[];
+  return c?.date===g.startAt&&s?.name==="STATUS_FINAL"&&s.completed===true&&[["home",g.home,p.homeTeam],["away",g.away,p.awayTeam]].every(([h,team,t])=>{const x=side(h);
+   return x.length===1&&teams(x[0].team?.abbreviation)===team&&t?.teamTricode===team&&/^\d+$/.test(String(x[0].score))&&Number(x[0].score)===t.score;});});
+ return same.length===1?{...g,startAt:new Date(dt(p.gameTimeUTC)).toISOString().replace(":00.000Z","Z")}:null;
+}
 function nextDay(s,y,at,rr,{sameDay=false}={}){
  const {date:local}=require("./public-morning-readiness.cjs").dayClock(dt(at));
  const first=Date.UTC(y,8,15),last=Math.min(Date.UTC(y+1,4,1),dt(local)-(sameDay?0:86400000));
@@ -26,10 +39,10 @@ function nextDay(s,y,at,rr,{sameDay=false}={}){
  for(let t=anchor;t>=first;t-=86400000)dates.push(t);
  for(let t=last;t>anchor;t-=86400000)dates.push(t);
  let retry=null;
- // Incomplete days are retried after 7 days, except the last 3 completed days, which grading needs: those
+ // Incomplete days are retried after 7 days, except the last 7 days, which grading needs: those
  // are retried after 2 hours and ahead of older retries.
  for(const t of dates){const date=day(t),old=rr.filter(r=>r.sport===s&&r.date===date);if(!old.length)return date;if(old.some(r=>r.complete===true))continue;
-  const age=dt(at)-Math.max(...old.map(r=>dt(r.observedAt))),fresh=dt(local)-t<=3*86400000;
+  const age=dt(at)-Math.max(...old.map(r=>dt(r.observedAt))),fresh=dt(local)-t<=7*86400000;
   if(fresh&&age>=2*3600000)return date;
   if(age<7*86400000)continue;retry??=date;}
  return retry;
@@ -47,11 +60,11 @@ async function run(root,{client=fetch,now=clock}={}){
   if(s==="NBA"&&(denied.has("www.nba.com")||denied.has("site.api.espn.com"))||s==="NHL"&&denied.has("api-web.nhle.com"))continue;
   const date=nextDay(s,y,at,[...rr,...daily],{sameDay:sameDay&&y===active});if(!date)continue;
   const receipt={kind:"independent_traditional_day_recovery_v1",sport:s,season:y,date,observedAt:at,scheduleDigests:[],expectedFinals:0,alreadyArchived:0,newGames:0,sourceRows:0,complete:false,paidRequests:0};
-  let games=[];
+  let games=[],espn=null;
   if(s==="NBA"){
    const h=await get("https://www.nba.com/games?date="+date,"text/html"),e=await get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates="+date.replaceAll("-","")+"&limit=100","application/json");
    if(!h||!e){receipt.status="schedule_unavailable";receipt.observedAt=now();save(root,rdir,receipt);daily.push(receipt);continue;}
-   try{const d=JSON.parse(e.b);if(!Array.isArray(d.events)||d.events.length>15)throw Error("schedule");receipt.scheduleDigests=[h.digest,e.digest];const expected=d.events.filter(x=>x.competitions?.[0]?.status?.type?.name==="STATUS_FINAL"&&x.competitions[0].status.type.completed===true).length;const all=datedFinalGames(h.b.toString("utf8"),d,date,{historicalSeasonTypes:true});games=all.filter(g=>season("NBA",g.startAt,g.gameId)===y);receipt.expectedFinals=games.length;receipt.scheduleComplete=all.length===expected&&d.events.every(x=>x.competitions?.[0]?.status?.type?.completed===true);receipt.scheduleDigests=[h.digest,e.digest];}catch{fail("nba_schedule_schema");receipt.status="schedule_unverified";receipt.observedAt=now();save(root,rdir,receipt);daily.push(receipt);continue;}
+   try{const d=espn=JSON.parse(e.b);if(!Array.isArray(d.events)||d.events.length>15)throw Error("schedule");receipt.scheduleDigests=[h.digest,e.digest];const expected=d.events.filter(x=>x.competitions?.[0]?.status?.type?.name==="STATUS_FINAL"&&x.competitions[0].status.type.completed===true).length;const all=datedFinalGames(h.b.toString("utf8"),d,date,{historicalSeasonTypes:true});games=all.filter(g=>season("NBA",g.startAt,g.gameId)===y);receipt.expectedFinals=games.length;receipt.scheduleComplete=all.length===expected&&d.events.every(x=>x.competitions?.[0]?.status?.type?.completed===true);receipt.scheduleDigests=[h.digest,e.digest];}catch{fail("nba_schedule_schema");receipt.status="schedule_unverified";receipt.observedAt=now();save(root,rdir,receipt);daily.push(receipt);continue;}
   }else{
    const v=await get("https://api-web.nhle.com/v1/schedule/"+date,"application/json");if(!v){receipt.status="schedule_unavailable";receipt.observedAt=now();save(root,rdir,receipt);daily.push(receipt);continue;}
    try{const d=JSON.parse(v.b),matches=d.gameWeek?.filter(x=>x.date===date);if(matches?.length!==1||!Array.isArray(matches[0].games))throw Error("schedule");const one=matches[0],raw=one.games.filter(g=>String(g.id).startsWith(String(y)+"02"));games=nhlEvents({gameWeek:[{games:date===today?raw.filter(g=>g.gameState==="OFF"):raw}]}).filter(g=>g.completed===true&&g.status==="post");receipt.expectedFinals=raw.length;receipt.scheduleComplete=games.length===raw.length;receipt.scheduleDigests=[v.digest];}catch{fail("nhl_schedule_schema");receipt.status="schedule_unverified";receipt.observedAt=now();save(root,rdir,receipt);daily.push(receipt);continue;}
@@ -63,9 +76,9 @@ async function run(root,{client=fetch,now=clock}={}){
    try{
     if(s==="NBA"){
      const u=boxUrl(g),q=await get(u,"text/html");if(!q)continue;const pw={},parsed=parsePage(q.b.toString("utf8"),pw);if(!parsed){if(pw.minutesShape)(receipt.minutesShapes??=[]).push({gameId:id,...pw.minutesShape});throw Error("nba_box_schema_"+(pw.reason??"unknown"));}
-     const d=finalHistory(parsed,g,q.at,q.digest,{sameDay:date===today});if(!d)throw Error("nba_box_unverified");
+     const why={},late=lateStartGame(parsed,g,espn),d=finalHistory(parsed,late??g,q.at,q.digest,{sameDay:date===today,why});if(!d){(receipt.refusedGames??=[]).push({gameId:id,...why});throw Error("nba_box_unverified");}
      const raw=new Map([parsed.game.homeTeam,parsed.game.awayTeam].flatMap(t=>t.players.map(p=>[p.personId,p.statistics])));
-     d.kind="nba_official_web_final_history_v1";d.source="nba.com official game box score";d.sourceUrl=u;d.scheduleEvidence={source:"NBA dated game route plus ESPN final",routeResponseSha256:receipt.scheduleDigests[0],independentResponseSha256:receipt.scheduleDigests[1]};
+     d.kind="nba_official_web_final_history_v1";d.source="nba.com official game box score";d.sourceUrl=u;d.scheduleEvidence={source:"NBA dated game route plus ESPN final",routeResponseSha256:receipt.scheduleDigests[0],independentResponseSha256:receipt.scheduleDigests[1],...(late?{lateStartObservedAt:g.startAt}:{})};
      d.rows=d.rows.map(p=>({...p,...extraNBA(raw.get(p.playerId))}));save(root,ndir,d);receipt.sourceRows+=d.rows.length;
     }else{
      const q=await get("https://api-web.nhle.com/v1/gamecenter/"+id+"/boxscore","application/json");if(!q)continue;const raw=JSON.parse(q.b);
@@ -87,4 +100,4 @@ async function run(root,{client=fetch,now=clock}={}){
  return {kind:"independent_traditional_history_recovery_v1",observedAt:now(),years,requests,failures,stats,days:daily,paidRequests:0,rawProviderResponsesPublished:0,maxRequests:MAX,maxRounds:MAX_ROUNDS,maxGamesPerSport:MAX_GAMES,completeSeasonClaim:false,modelApproved:false};
 }
 if(require.main===module)run(process.cwd()).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("Independent history recovery failed closed");process.exitCode=1;});
-module.exports={run,nextDay,save,SAME_DAY_FROM_HOUR};
+module.exports={run,nextDay,save,lateStartGame,SAME_DAY_FROM_HOUR};

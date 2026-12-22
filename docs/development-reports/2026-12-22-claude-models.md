@@ -175,3 +175,28 @@ ChatGPT released the script (`cg-20261222-v5-ablation-handback`). The V5 report 
 ## NHL position data in the 6 AM freeze
 
 The Dec 22 06:00 PT freeze has position data on 101 of 108 NHL PrizePicks rows; it was 0 before #1345. The packet came from the 01:49 UTC run. The new 03:10 and 04:40 PT schedule had not fired by 07:20 PT, so that part is still open.
+
+## Production results for the morning's repairs (10:45 PT)
+
+| Repair | Evidence | Status |
+| --- | --- | --- |
+| Daily settlement grade (#1402) | [Run 51101857625](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51101857625) stored and read back 231,923 rows. The 2,675 ready NFL rows cleared; 58 NFL kicker rows remain | Accepted |
+| V3 report split and refit skip (#1371, #1395) | [Run 51066487457](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51066487457) published | Accepted |
+| V4 report split and refit skip | [Run 51061957966](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51061957966) published, the first since Dec 17. Parts took 244 and 302 minutes | Accepted |
+| V3 values without refits | [Run 51055705306](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51055705306): identical on all 10,836 rows, 1,961 s against 10,918 s | Proven |
+| V4 values without refits | Same run, cancelled at 350 minutes with no verdict | Open |
+| Goblin tier report | Run 51107112729 is green but skipped every scoring job | Open |
+
+The V4 check now runs one job per sport ([run 51139375610](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51139375610)). Snapshots and early-line scoring stay unchanged until all three sports match.
+
+The settlement document is now 570 MB against a 1.5 GB hard limit, so the earlier follow-up to stop it growing still matters.
+
+## 1,236 NBA rows from Dec 16 could not be graded
+
+The collector refused the official Lakers at Timberwolves final (game 22600380) on every pass from Dec 17 to Dec 20, then moved the day to a weekly retry. A read-only check on this branch found the cause. The official page and all 1,236 frozen rows say the game started at 02:30 UTC. ESPN changed its clock to the actual tip, 02:47 UTC. The collector allows a 5-minute difference.
+
+- A late start is now accepted when the official game ID, both teams and both final scores match ESPN's final and the start was at most two hours late. The archived clock is the official one, and ESPN's clock is kept beside it. Any other mismatch is still refused.
+- A refused final now records a reason code in the day receipt.
+- Incomplete days are retried every two hours for seven days instead of three, so Dec 16 is retried at the next pass.
+
+No forecast, grading rule or gate changed. Acceptance is open: the next pass must archive the game, and the NBA missing-final count must drop to 0.

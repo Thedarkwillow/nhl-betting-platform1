@@ -27,14 +27,14 @@ test("current published NBA fantasy scoring and book-scoped defensive market map
  a.equal(withSums([rows[0],{...rows[1],value:2},rows[1]]).some(r=>r.market==="soloPlusAssists"),false);
 });
 
-test("an incomplete day among the last three is retried after two hours, ahead of unvisited older dates",()=>{
+test("an incomplete day among the last seven is retried after two hours, ahead of unvisited older dates",()=>{
  const rr=[{sport:"NBA",date:"2026-12-06",observedAt:"2026-12-07T08:07:59Z",complete:false}];
  // 09:00 Pacific Dec 7: only 1 hour after the attempt, so the older unvisited date is next.
  a.notEqual(nextDay("NBA",2026,"2026-12-07T09:00:00Z",rr),"2026-12-06");
  // 15:45 Pacific Dec 7: retry Dec 6 first.
  a.equal(nextDay("NBA",2026,"2026-12-07T23:45:00Z",rr),"2026-12-06");
- // Older than three days: back to the weekly retry.
- a.notEqual(nextDay("NBA",2026,"2026-12-11T23:45:00Z",rr),"2026-12-06");
+ // Older than seven days: back to the weekly retry.
+ a.notEqual(nextDay("NBA",2026,"2026-12-15T23:45:00Z",rr),"2026-12-06");
 });
 test("latest() matches filter + stable descending sort + slice on clock-ordered history",()=>{
  const {insertByClock,latest}=require("../scripts/dfs-history-model-validation.cjs"),a=require("node:assert/strict");
@@ -103,4 +103,18 @@ test("sport-partitioned history validation preserves full-group comparisons and 
  a.deepEqual(result.sports,expected);a.equal(result.conflictingFactsExcluded,all.conflicts);
  a.deepEqual(loaded,["NFL","NBA","NHL"]);
  a.throws(()=>validateSport("/unused",at,"NBA",()=>rows),/scope_mismatch/);
+});
+test("a late NBA start keeps the official scheduled clock only when ID, teams and both scores match",()=>{
+ const {lateStartGame}=require("../scripts/independent-traditional-history-recovery.cjs");
+ const g={gameId:22600380,startAt:"2026-12-17T02:47Z",home:"MIN",away:"LAL",status:3};
+ const page=(x={})=>({game:{gameId:"0022600380",gameStatus:3,gameTimeUTC:"2026-12-17T02:30:00Z",homeTeam:{teamTricode:"MIN",score:118},awayTeam:{teamTricode:"LAL",score:121},...x}});
+ const espn=(home="118")=>({events:[{competitions:[{date:g.startAt,status:{type:{name:"STATUS_FINAL",completed:true}},competitors:[{homeAway:"home",team:{abbreviation:"MIN"},score:home},{homeAway:"away",team:{abbreviation:"LAL"},score:"121"}]}]}]});
+ a.deepEqual(lateStartGame(page(),g,espn()),{...g,startAt:"2026-12-17T02:30Z"});
+ a.equal(lateStartGame(page(),g,espn("117")),null);
+ a.equal(lateStartGame(page({gameId:"0022600381"}),g,espn()),null);
+ a.equal(lateStartGame(page({awayTeam:{teamTricode:"LAC",score:121}}),g,espn()),null);
+ a.equal(lateStartGame(page({gameTimeUTC:"2026-12-17T00:30:00Z"}),g,espn()),null);// over two hours
+ a.equal(lateStartGame(page({gameTimeUTC:"2026-12-17T03:30:00Z"}),g,espn()),null);// official clock later
+ a.equal(lateStartGame(page({gameTimeUTC:g.startAt}),g,espn()),null);// no gap: ordinary path
+ a.equal(lateStartGame(null,g,espn()),null);
 });

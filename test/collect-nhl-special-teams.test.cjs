@@ -117,3 +117,80 @@ test("invalid or future HTTP 400 marker cannot certify a retry hold or trigger a
  const r=await runArchive({archive,client,seasons:[2026],delayMs:0,maxGames:1,now:()=>t});
  assert.equal(r.badRequestMarkerInvalid,1);assert.equal(r.recentBadRequestSkipped,0);assert.equal(r.stored,1);assert.ok(seen.every(id=>id===2026020002));
 });
+
+function fullToiFallbackFixture(id=2026020001){
+ const startAt="2026-10-08T00:00:00Z",date="2026-10-07",game={id,startTimeUTC:startAt,gameDate:date,gameState:"OFF",periodDescriptor:{periodType:"REG"},playerByGameStats:{}};
+ const landing={...game,summary:{scoring:[{goals:[]}]}},rosterSpots=[],shiftRows=[];
+ const pretty=new Date(date+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",weekday:"long",month:"long",day:"numeric",year:"numeric"});
+ let html="<html>Event Summary<p>Game "+String(id).slice(-4)+"</p><p>Final</p><p>"+pretty+"</p>";
+ for(const [i,side] of ["away","home"].entries()){
+  const teamId=i+1,abbrev=i===0?"AAA":"BBB",tm={id:teamId,abbrev,score:i===0?1:0,placeName:{default:"Test"},commonName:{default:abbrev}};
+  game[side+"Team"]=tm;landing[side+"Team"]=tm;const ps={forwards:[],defense:[]};game.playerByGameStats[side+"Team"]=ps;
+  const cls=i===0?"visitorsectionheading":"homesectionheading";
+  html+='<tr><td colspan="3" rowspan="2" class="'+cls+'">Test '+abbrev+'</td></tr><tr>'+["TOT","SHF","AVG","PP","SH","EV"].map(x=>"<td>"+x+"</td>").join("")+"</tr>";
+  for(let j=1;j<=18;j++){
+   const playerId=i*100+j,position=j<=12?"C":"D";
+   ps[j<=12?"forwards":"defense"].push({playerId,sweaterNumber:j,name:{default:"P. Test"+j},position,toi:"20:00",powerPlayGoals:0});
+   rosterSpots.push({playerId,teamId,positionCode:position});
+   shiftRows.push({id:playerId,gameId:id,playerId,teamId,period:1,typeCode:517,startTime:"00:00",endTime:"20:00",duration:"20:00"});
+   const row=[j,position,"TEST"+j+", PLAYER",0,"","",0,"","","20:00","20","01:00","00:00","00:00","20:00",...Array(10).fill("")];
+   html+="<tr>"+row.map(x=>"<td>"+x+"</td>").join("")+"</tr>";
+  }
+  html+="<tr><td>TEAM TOTALS</td></tr>";
+ }
+ landing.summary.scoring[0].goals.push({playerId:1,teamAbbrev:{default:"AAA"},strength:"ev",assists:[]});
+ const plays=[];for(let p=1;p<=3;p++){plays.push({typeDescKey:"period-start",periodDescriptor:{number:p,periodType:"REG"},timeInPeriod:"00:00"});
+  if(p===1)plays.push({typeDescKey:"goal",periodDescriptor:{number:p,periodType:"REG"},timeInPeriod:"10:00",details:{eventOwnerTeamId:1,scoringPlayerId:1}});
+  plays.push({typeDescKey:"period-end",periodDescriptor:{number:p,periodType:"REG"},timeInPeriod:"20:00"});}
+ return {game,landing,html,pbp:{...game,rosterSpots,plays},shifts:{total:36,data:shiftRows}};
+}
+function fallbackClient(f,seen){
+ return async u=>{seen.push(String(u));if(u.includes("play-by-play"))return j(f.pbp);if(u.includes("shiftcharts"))return j(f.shifts);
+  if(u.includes("timeonice"))return {ok:false,status:400};if(u.endsWith("/boxscore"))return j(f.game);if(u.endsWith("/landing"))return j(f.landing);
+  if(u.includes("/scores/htmlreports/"))return new Response(f.html);return {ok:false,status:404};};
+}
+test("official TOI 400 can recover via independently reconciled exact official Event Summary with existing request cap",async()=>{
+ const f=fullToiFallbackFixture(),seen=[],archive=fakeArchive();
+ const r=await runArchive({archive,client:fallbackClient(f,seen),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});
+ assert.equal(r.stored,1);assert.equal(r.requests,6);assert.equal(r.officialToiFallback.verified,1);assert.equal(r.officialToiFallback.liveSources,1);assert.equal(r.http400MarkersVerified,0);
+ const rec=JSON.parse(archive.m.get(gameKey(2026020001)));assert.equal(rec.reconciliation.matched,36);assert.equal(rec.reconciliation.exact,36);assert.equal(rec.officialTotalsSource,"nhl_verified_event_summary");
+ assert.equal(Object.keys(rec.officialTotalsEvidence.digests).length,3);
+ for(const [name,digest] of Object.entries(rec.officialTotalsEvidence.digests))assert.ok(archive.m.has("morning/nhl-special-teams/v1/official-totals/2026020001/"+name+"-"+digest));
+});
+test("fallback never admits wrong official final or mismatched reconstructed workload, and stops at the cap",async()=>{
+ for(const mutation of [
+  f=>{f.landing.id+=1;},
+  f=>{f.shifts.data[0].endTime="19:00";f.shifts.data[0].duration="19:00";},
+  f=>{f.html=f.html.replace("20:00","19:00");}
+ ]){
+  const f=fullToiFallbackFixture();mutation(f);const archive=fakeArchive(),seen=[];
+  const r=await runArchive({archive,client:fallbackClient(f,seen),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});
+  assert.equal(r.stored,0);assert.equal(archive.m.has(gameKey(2026020001)),false);assert.equal(r.officialToiFallback.verified,0);assert.ok(r.requests<=6);
+ }
+ const f=fullToiFallbackFixture(),r=await runArchive({archive:fakeArchive(),client:fallbackClient(f,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:4,now:()=>"2026-12-22T12:00:00Z"});
+ assert.equal(r.stored,0);assert.equal(r.requests,4);assert.equal(r.stoppedBy,"request_cap");
+});
+
+async function retainedToiFixture(archive,f){
+ const P=require("../src/nhl-power-play-evidence.cjs"),{sha}=require("../scripts/morning-board-identity-join.cjs");
+ const id=String(f.game.id),key="morning/nhl-pp-workload-v1/games/"+id,at="2026-12-21T12:00:00Z",expected={eventId:id,startAt:f.game.startTimeUTC,teams:["AAA","BBB"]};
+ const raw={event:Buffer.from(f.html),box:Buffer.from(JSON.stringify(f.game)),landing:Buffer.from(JSON.stringify(f.landing))};
+ const digests=Object.fromEntries(Object.entries(raw).map(([k,v])=>[k,sha(v)]));for(const [k,v] of Object.entries(raw))archive.m.set(key+"/"+k+"-"+digests[k],v);
+ const b=Buffer.from(JSON.stringify({kind:"restricted_nhl_pp_workload_v1",gameId:id,startAt:expected.startAt,teams:expected.teams,observedAt:at,positionDigest:"a".repeat(64),digests,rows:P.parse(f.html,f.game,f.landing,expected)}));
+ const digest=sha(b);archive.m.set(key+"/"+digest+".json",b);archive.m.set(key+"/receipt.json",Buffer.from(JSON.stringify({kind:"restricted_nhl_pp_workload_receipt_v1",digest,readbackAt:at})));
+ return {key,digest,digests};
+}
+test("retained verified PP/SH receipt avoids three duplicate live source requests; corrupt evidence stays held",async()=>{
+ const f=fullToiFallbackFixture(),archive=fakeArchive(),existing=await retainedToiFixture(archive,f),seen=[];
+ const r=await runArchive({archive,client:fallbackClient(f,seen),seasons:[2026],delayMs:0,maxGames:1,maxRequests:3,now:()=>"2026-12-22T12:00:00Z"});
+ assert.equal(r.stored,1);assert.equal(r.officialToiFallback.retainedSources,1);assert.equal(r.requests,3);
+ assert.equal(JSON.parse(archive.m.get(gameKey(2026020001))).officialTotalsEvidence.receiptDigest,existing.digest);
+ const corrupt=fakeArchive(),r2=await retainedToiFixture(corrupt,f);corrupt.m.set(r2.key+"/event-"+r2.digests.event,Buffer.from("wrong"));
+ const bad=await runArchive({archive:corrupt,client:fallbackClient(f,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:3,now:()=>"2026-12-22T12:00:00Z"});
+ assert.equal(bad.stored,0);assert.equal(bad.requests,3);assert.equal(bad.officialToiFallback.failures.fallback_source_readback,1);
+});
+test("fallback access denial stops globally and does not try more sources",async()=>{
+ const f=fullToiFallbackFixture(),seen=[],base=fallbackClient(f,seen);
+ const r=await runArchive({archive:fakeArchive(),client:async u=>u.includes("/scores/htmlreports/")?{ok:false,status:403}:base(u),seasons:[2026,2025],delayMs:0,maxGames:1,maxRequests:20,now:()=>"2026-12-22T12:00:00Z"});
+ assert.equal(r.stored,0);assert.equal(r.requests,4);assert.equal(r.stoppedBy,"http_403");assert.equal(r.officialToiFallback.failures.http_403,1);
+});

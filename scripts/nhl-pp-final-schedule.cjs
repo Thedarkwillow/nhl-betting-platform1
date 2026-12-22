@@ -18,8 +18,9 @@ function parse(doc,at){
  }
  return [...m.values()].filter(Boolean);
 }
-async function read(a,events,at){
- const clubs=new Set(events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=dt(at)&&dt(at)+900000<dt(e.startAt)&&dt(e.startAt)<=dt(at)+6*H).flatMap(e=>e.teams.map(t=>t.code))),out=new Map();
+async function read(a,events,at,{lookaheadHours=6}={}){
+ if(![6,24].includes(lookaheadHours))throw Error("nhl_profile_lookahead");
+ const clubs=new Set(events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=dt(at)&&dt(at)+900000<dt(e.startAt)&&dt(e.startAt)<=dt(at)+lookaheadHours*H).flatMap(e=>e.teams.map(t=>t.code))),out=new Map();
  if(!clubs.size)return [];
  for(const d of anchors(at)){
   const k=prefix+d,rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;

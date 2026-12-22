@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-22T06:58:04Z",
+  "updatedAt": "2026-12-22T08:59:11Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -550,10 +550,11 @@
         1323,
         1324,
         1360,
-        1370
+        1370,
+        1379
       ],
-      "lastVerified": "Dec21 12:04 PT #1324 merged 2068d288 after five applicable hosted checks passed (two skips) and 18 local tests including actual grader and verifyRead. Actual 19:02:51Z backlog: 5,408 overdue NFL, 5,406 unchanged grader ready_decided (not recovered grades), 2 absent exact final, 14,812 recent/future separate. PP Goblin 1,397, PP Standard 432, UD Standard 624 ready. Exact recovery is explicitly opted in only within existing serialized paper-grade workflow; bounded verified append-only chain, no frozen changes or new pulls. No production append/readback yet. Dec21 12:25:47 PT actual pending-backlog report exactRecovery recovery_protected_or_overlap, zero writes, 5,406 ready/2 absent/14,812 future-recent unchanged. Serialized grade run 50890427713 active in report after guarded step; 50893842738 pending. Do not bypass/retry overlap guard. Dec21 12:58 PT actual grade-report 50890427713 finished; 30 snapshots, 881 slices, 0 qualification/calibration and zero exactOverdueDocuments. exactRecovery guard held due protected or concurrent morning workflow; next 50893842738 skipped, no safe new recovery evidence. Dota now 12 legacy orderUnverified and missing historical baseline, 8 missing terminal grades, no independently matched Dota; unchanged CS2/LoL gaps. Dec21 13:19 PT actual #1324 ordinary immutable append/readback: 3,360 resolved grade appearances, overdue NFL 5,408→2,048, 2,046 older exact-ready and 2 absent exact finals; future/recent 20,280 separate. Published qualification at 13:40:05 PT via 50899666373 / commit 8da990a7: exactOverdueDocuments 1 (prior 0), NFL PP Goblin decided 11,948→12,722, PP Standard 3,869→4,108, UD Standard 3,641→4,060; zero qualified/independently calibrated across 881 slices. Current older exhaustive proof candidate 24/24 focused local tests; no remote code change because 50908260234 is queued. Historical discovery remains incomplete (80 documents, 0 fully probed days, 30,105 unresolved joins, not unique offers).; Dec21 21:32 PT actual data/pending-backlog.json: 2,046 exact official-final-ready NFL unresolved and 2 absent, 8,121 future/recent (separate); #1360 merged e956fa6e, no postrepair grade acceptance yet. Paper report 50979582117 active, 50984388796 queued, neither duplicate. #1370 merged 66dfb68f after two applicable checks passed per Models handoff cm-2026-12-22-paper-grade-job-limit; actual postmerge headroom acceptance pending.",
-      "next": "Verify existing paper report/next eligible main result and exactRecovery, report still-unresolved rather than counting ready as graded. Separate #1364 scope and Models shared test claim; no duplicate dispatch.",
+      "lastVerified": "Dec21 12:04 PT #1324 merged 2068d288 after five applicable hosted checks passed (two skips) and 18 local tests including actual grader and verifyRead. Actual 19:02:51Z backlog: 5,408 overdue NFL, 5,406 unchanged grader ready_decided (not recovered grades), 2 absent exact final, 14,812 recent/future separate. PP Goblin 1,397, PP Standard 432, UD Standard 624 ready. Exact recovery is explicitly opted in only within existing serialized paper-grade workflow; bounded verified append-only chain, no frozen changes or new pulls. No production append/readback yet. Dec21 12:25:47 PT actual pending-backlog report exactRecovery recovery_protected_or_overlap, zero writes, 5,406 ready/2 absent/14,812 future-recent unchanged. Serialized grade run 50890427713 active in report after guarded step; 50893842738 pending. Do not bypass/retry overlap guard. Dec21 12:58 PT actual grade-report 50890427713 finished; 30 snapshots, 881 slices, 0 qualification/calibration and zero exactOverdueDocuments. exactRecovery guard held due protected or concurrent morning workflow; next 50893842738 skipped, no safe new recovery evidence. Dota now 12 legacy orderUnverified and missing historical baseline, 8 missing terminal grades, no independently matched Dota; unchanged CS2/LoL gaps. Dec21 13:19 PT actual #1324 ordinary immutable append/readback: 3,360 resolved grade appearances, overdue NFL 5,408→2,048, 2,046 older exact-ready and 2 absent exact finals; future/recent 20,280 separate. Published qualification at 13:40:05 PT via 50899666373 / commit 8da990a7: exactOverdueDocuments 1 (prior 0), NFL PP Goblin decided 11,948→12,722, PP Standard 3,869→4,108, UD Standard 3,641→4,060; zero qualified/independently calibrated across 881 slices. Current older exhaustive proof candidate 24/24 focused local tests; no remote code change because 50908260234 is queued. Historical discovery remains incomplete (80 documents, 0 fully probed days, 30,105 unresolved joins, not unique offers).; Dec21 21:32 PT actual data/pending-backlog.json: 2,046 exact official-final-ready NFL unresolved and 2 absent, 8,121 future/recent (separate); #1360 merged e956fa6e, no postrepair grade acceptance yet. Paper report 50979582117 active, 50984388796 queued, neither duplicate. #1370 merged 66dfb68f after two applicable checks passed per Models handoff cm-2026-12-22-paper-grade-job-limit; actual postmerge headroom acceptance pending. Actual 51002183226 prior to #1364: 3,383 exact official-final-ready, 20 missing exact final, 1,936 future/recent, zero appended recovery_protected_or_overlap. Guard reason unclassified; local exact helper two tests incl 13 new subcases, #1379 head 2a7e474e; hosted pending.",
+      "next": "Review exact PR #1379 hosted CI; merge only clean green and no overlaps outside capture protections. Verify final grade guard reason, exact original recovery, readback and no duplicated active jobs in next existing report. Report job already 90m from prior authorized repair; no blind increase.",
       "dependsOn": "All 27 open PR changed paths re-read; no proposed path overlap. Existing Claude Models #1001 pending report and #1186 runtime claims covered by explicit standing transfer only for these exact paths, original lanes preserved; same own earlier TEMP qualification reader and backlog diagnostics scope. Current ordinary paper grade report finished 50862364961; check concurrent active/pending grade job each mutation/runtime. Reconcile main and claims immediately before every write; no protected window exceptions for new recovery."
     },
     {
@@ -651,24 +652,23 @@
       "prs": [
         1369
       ],
-      "lastVerified": "Owner reported permission for internal research Dec21; no redundant inquiries sent. #1369 merged c4cf50df after five applicable CI successes. Actual main-only authorized season=2026 run 50984786272 verified restricted digest readback at 2026-12-22 05:54Z: 21,023 valid source player-games/584 games, 14,336 official final rows, 14,146 matched across 584 games, 6,795 missing official, 82 stat mismatch, zero identity conflicts/invalid/duplicate, all 14,146 defensive xG and danger context covered. Source xG independently verified false, production weights false, zero paid requests. Read-only sample of 27 public-completed official fact documents for seasons 2023–25 showed 668 exact skater stat/TOI rows across 27 games, plus 55 goalie rows without skater goals/SOG. These older sampled games have incomplete retained skater populations relative to a full roster; actual 2026 missing membership still requires per-game completeness and source-clock audit, not a reason to assume zeros or widen gates.",
-      "next": "No same-day second season download; distinguish missing official versus mismatching stats and reconcile only genuine exact independent final/readback. Models may consume restricted evidence chronologically with exact pregame availability—no backdating, raw data publication, xG truth claims or weight activation; distinct older years only at future authorized eligible opportunity.",
+      "lastVerified": "Owner reported permission for internal research Dec21; no redundant inquiries sent. #1369 merged c4cf50df after five applicable CI successes. Actual main-only authorized season=2026 run 50984786272 verified restricted digest readback at 2026-12-22 05:54Z: 21,023 valid source player-games/584 games, 14,336 official final rows, 14,146 matched across 584 games, 6,795 missing official, 82 stat mismatch, zero identity conflicts/invalid/duplicate, all 14,146 defensive xG and danger context covered. Source xG independently verified false, production weights false, zero paid requests. Read-only sample of 27 public-completed official fact documents for seasons 2023–25 showed 668 exact skater stat/TOI rows across 27 games, plus 55 goalie rows without skater goals/SOG. These older sampled games have incomplete retained skater populations relative to a full roster; actual 2026 missing membership still requires per-game completeness and source-clock audit, not a reason to assume zeros or widen gates. Dec22 00:54 PT authorized distinct season=2025 main run 51015315806 actual restricted digest readback: 47,212 source/1,312 games, 31,715 official final rows, 31,674 matched player-games across 1,304 games, 15,509 missing official, 29 stat mismatch, zero identity/conflict/invalid/duplicate; all 31,674 defensive xG/danger fields present. Source digest 358d4fe42277ddbd7489152cb0f0d1033abf2a9df305b77ac65a9cffeedb62d1; normalized digest 6e8cc453e099e6c85d1ab25b9909f7276604e93ff60813f3224ac4362abb7654. Zero paid, independent xG truth false, production weights false.",
+      "next": "No same-day further download; next 2024 distinct season only when appropriate, not repeated 2025/2026. Coordinate actual historical official membership completeness, missing vs unsupported and exact restricted chronological use with Models; no backdating or public raw/commercial use.",
       "dependsOn": "Reported internal data research permission does not establish commercial/public raw redistribution rights or unknown endpoint costs. Sportradar/Fantasy Points credential scope unverified; no requests to unknown-cost endpoints."
     },
     {
       "task": "RP-QUALIFICATION-ARTIFACT-130 / bounded historical discovery continuation",
-      "status": "blocked",
+      "status": "active",
       "paths": [
         "scripts/publish-paper-grade-performance.cjs",
         "src/historical-intraday-discovery.cjs",
-        "test/historical-intraday-discovery.test.cjs",
-        "test/publish-paper-grade-performance.test.cjs"
+        "test/historical-intraday-discovery.test.cjs"
       ],
       "prs": [
         1364
       ],
-      "lastVerified": "#1364 exact f59d2363 all five applicable CI green, one intentional skip; no open PR overlaps or changed base files. Current qualification 05:08Z 19,689 recovered and 30,105 unresolved, zero of ten days fully probed. Models active RP-GOBLIN-PROBABILITY-129 includes shared test/publish-paper-grade-performance.test.cjs.",
-      "next": "Request explicit scoped clearance for existing #1364 shared test change, no competing PR and no code edit since checked head. Hold merge until acknowledgment or reconciled scope; then verify fresh main and exact checks. No extra archive scan or paid call."
+      "lastVerified": "Models explicitly cleared #1364 shared test at 07:11:51Z; all five applicable CI green, merged 39b883a0 at Dec22 00:48 PT. Prior actual qualification 08:27:55Z (before merge) 33,076 recovered / 30,385 unresolved of 63,461 targets, 1/11 dates fully probed, 6.439GB; 32 snapshots, 215 near-game rescores, 19 internally gate-passing, 0 independently calibrated. Not distinct games.",
+      "next": "Verify first actual normal main report after #1364; report comparable cohort and chronological qualification, not implied recovery from altered target denominator. Shared test changes complete, no further edit without Models coordination."
     },
     {
       "task": "RP-CHALLENGER-V5-124 / NFL FTN source lineage",
@@ -695,10 +695,12 @@
         "scripts/collect-nba-espn-history.cjs",
         "test/collect-nba-espn-history.test.cjs"
       ],
-      "lastVerified": "Current pure reconcileGame on synthetic fixtures actually accepts unsupported numeric 37.25 vs ESPN 30 both name and unique-signature match, and missing official minutes; legitimate 30.15 vs 30 accepted. In-memory corrected parser/rejection 5/5, #1372 comment 7940455222. Production residual cause not proven.",
-      "next": "After claim merges, check all lane claims and PRs; implement strict finite numeric official minutes and valid MM:SS, fail closed on missing or incompatible minutes, preserve ambiguous unknown-minute competitors in uniqueness screen, offline actual archived test and malformed cases; no live recapture/inferred PF or frozen edits. Coordinate Models before consuming derived archive.",
+      "lastVerified": "8 focused local tests passed; five applicable hosted CI green, #1376 merged 81d080f6 at Dec22 00:48 PT. Actual premerge recovery 51009439630: 200 requests existing slot, 2 archives verified, 93 espn_box_values, 11 espn_player_identity, 4 espn_box_totals quarantined; no paid calls.",
+      "next": "Next ordinary eligible NBA ESPN recovery on postmerge main; classify actual identity/box-value holds and measure source readback. No additional requests or inferred minutes.",
       "dependsOn": "Existing owner standing scope; unclaimed exact paths; no competing source workflow or new paid request. No edit to Models native-workload report.",
-      "prs": []
+      "prs": [
+        1376
+      ]
     },
     {
       "task": "P06-04 / RP-LINEUP-UNKNOWN-CORRELATION-84 — PAPER-LINEUP-CORRELATION-RUNTIME",
@@ -707,10 +709,12 @@
         "scripts/report-lineup-correlations.cjs",
         "test/report-lineup-correlations.test.cjs"
       ],
-      "lastVerified": "Actual paper summary 50984388796 report job 157415029907 at 22:29 PT lineup_correlation_failed reason unclassified, skip while other report steps published. Pure current analyze with 2 slates × 550 same-game synthetic rows reproduced RangeError Maximum call stack size exceeded at variadic bootstrap spread. Specific production exception still unconfirmed.",
-      "next": "After claim merges, reproduce wide-cluster exact reducer and replace variadic bootstrap with bounded sufficient-statistic accumulation preserving clustered RNG, sample counts and deterministic rounding; test parity and stress; inspect actual counts-only report on next ordinary scheduled run. Do not change frozen scores, workflow schedule, selection correlation semantics or publish unsupported picks.",
+      "lastVerified": "3 focused local parity/stress tests passed; five applicable hosted CI green, #1377 merged 05ce1b04 Dec22 00:49 PT. Actual premerge 51002183226 continued to skip correlation (unclassified); production fix unverified.",
+      "next": "Verify first normal postmerge report; if still unclassified diagnose safe reason rather than infer prior synthetic spread RangeError was the actual cause. Preserve existing correlation semantics and frozen scores.",
       "dependsOn": "No active lane/PR overlap; no workflow edits because Models owns paper-grade workflow; use existing report step.",
-      "prs": []
+      "prs": [
+        1377
+      ]
     }
   ],
   "handoffs": [
@@ -974,8 +978,9 @@
       "to": "claude-models",
       "task": "RP-QUALIFICATION-ARTIFACT-130 / bounded historical discovery continuation",
       "request": "Please explicitly clear or identify a conflict with existing #1364 exact f59d2363 (all five applicable CI passed; no competing open PR/path diff). Shared test/publish-paper-grade-performance.test.cjs is listed under your active tier claim. The intervention only tests bounded older-grade discovery and exact join validation; no tier scorer/core/reporting ownership transfer. Hold merge until clarified; no overlapping edits.",
-      "status": "open",
-      "at": "2026-12-22T05:55:26Z"
+      "status": "closed",
+      "at": "2026-12-22T05:55:26Z",
+      "resolution": "Models clearance 07:11:51Z; exact #1364 merged 39b883a0 with all applicable CI, no subsequent shared test edit; live report pending."
     },
     {
       "id": "cg-20261221-moneypuck-restricted-context-fit",
@@ -984,6 +989,14 @@
       "request": "Actual 50984786272 immutable restricted 2026 readback 14,146 matched player-game rows across 584 games, 6,795 missing official, 82 stat mismatch; xG/danger not independently verified. Coordinate exact restricted as-of readers and chronology through existing archive/profile fit; do not backdate historical source receipt or treat as prospective original offer. No additional requests/exposure of raw rows/weights without gates.",
       "status": "open",
       "at": "2026-12-22T05:55:26Z"
+    },
+    {
+      "id": "cg-20261222-moneypuck-2025-readback",
+      "to": "claude-models",
+      "task": "RP-CHALLENGER-V5-124 / NHL Moneypuck exact official-final historical context",
+      "request": "2025 season 51015315806 completed actual immutable restricted digest readback: 31,674/47,212 exact matched player-games across 1,304/1,312 source games, 15,509 missing official, 29 stat mismatch; all matched defensive xG and danger fields. Prior 2026 14,146 matched/584 games. Use only exact archived, clocked historical research controls, never backdate source receipt, distinguish candidate coverage from independent xG truth/weight or prospective reserve. Coordinate prior-profile fit rather than duplicate restricted archive scans; report missing official membership and actual sample admission. No provider re-download or public raw data.",
+      "status": "open",
+      "at": "2026-12-22T08:59:11Z"
     }
   ],
   "acknowledged": [
@@ -996,7 +1009,8 @@
     "cm-2026-12-12-context-holds-downstream",
     "ci-2026-12-12-chatgpt-claim-transfer",
     "cm-20261222-tier-handback",
-    "Claude Esports resumed Dec 21 PT, #1342/#1344; TEMP-ORDERED-MAP-IDENTITY ownership released; Dota/CS2/LoL expressly transferred paths remain with ChatGPT pending explicit separate handback."
+    "Claude Esports resumed Dec 21 PT, #1342/#1344; TEMP-ORDERED-MAP-IDENTITY ownership released; Dota/CS2/LoL expressly transferred paths remain with ChatGPT pending explicit separate handback.",
+    "cm-2026-12-22-paper-grade-job-limit: current main already has measured 90-minute report job (no new timeout change). Actual report 51002183226 completed 47m, correlation step skipped unclassified and #1377 now merged; actual qualification published. Review ordinary postmerge run before further runtime decisions."
   ],
-  "note": "Owner confirmed Claude absence Dec18 06:51 PT–Dec22 06:51 PT, authorized temporary coverage and approved consolidation of #1052/#1089 on Dec19 PT. Both historic PRs' outstanding handoffs and #1052 dated evidence preserved. Prior transferred claims remain done (ownership release, not task completion). New narrow claims are blocked pending accepted coordination and fresh overlap checks; original lanes unchanged and handback required. #1276/#1277 remain separate; no competing edits. No direct main writes, monitor merge, paid pulls, replay, direct Discord sends, frozen revisions or roadmap completion. Protected windows unchanged; no extension.\nOwner directive Dec 21 06:23 PT supersedes the temporary coverage expiry/monitor-only restriction: ChatGPT has standing project development ownership; only scoped nonoverlapping branches/eligible own PR merges outside capture windows, no paid calls, extra schedules, frozen changes, direct Discord or production database writes. Historical Claude claims are preserved as provenance; exact scopes below are rechecked with all open PRs and jobs before mutation.\nDec 21 17:49 PT confirmed actual Models and Esports resumption in lane files. Explicit tier and Valorant handback, no overlapping edits, retain current independent same-score fit and delivery scope; existing Dota/CS2/LoL transfer acknowledged separately. Remaining acceptance stays open; no new schedules or paid calls.\nDec21 21:54 PT: previous #1361 coordination audit cancelled before job and GitHub returned 403 cannot retry; this material checkpoint updates the same branch to rerun applicable CI. Model/Esports/Infrastructure lane claims retained. Owner-reported permission for four vendor internal data research accepted; existing four drafts remain unsent and redundant. No repeated source download, no new schedule."
+  "note": "Owner confirmed Claude absence Dec18 06:51 PT–Dec22 06:51 PT, authorized temporary coverage and approved consolidation of #1052/#1089 on Dec19 PT. Both historic PRs' outstanding handoffs and #1052 dated evidence preserved. Prior transferred claims remain done (ownership release, not task completion). New narrow claims are blocked pending accepted coordination and fresh overlap checks; original lanes unchanged and handback required. #1276/#1277 remain separate; no competing edits. No direct main writes, monitor merge, paid pulls, replay, direct Discord sends, frozen revisions or roadmap completion. Protected windows unchanged; no extension.\nOwner directive Dec 21 06:23 PT supersedes the temporary coverage expiry/monitor-only restriction: ChatGPT has standing project development ownership; only scoped nonoverlapping branches/eligible own PR merges outside capture windows, no paid calls, extra schedules, frozen changes, direct Discord or production database writes. Historical Claude claims are preserved as provenance; exact scopes below are rechecked with all open PRs and jobs before mutation.\nDec 21 17:49 PT confirmed actual Models and Esports resumption in lane files. Explicit tier and Valorant handback, no overlapping edits, retain current independent same-score fit and delivery scope; existing Dota/CS2/LoL transfer acknowledged separately. Remaining acceptance stays open; no new schedules or paid calls.\nDec21 21:54 PT: previous #1361 coordination audit cancelled before job and GitHub returned 403 cannot retry; this material checkpoint updates the same branch to rerun applicable CI. Model/Esports/Infrastructure lane claims retained. Owner-reported permission for four vendor internal data research accepted; existing four drafts remain unsent and redundant. No repeated source download, no new schedule.\nDec22 00:58 PT: #1364/#1376/#1377 merged with exact green checks; latest combined main regression 51014756217 succeeded. #1379 scoped recovery guard diagnosis pending. 2025 MoneyPuck verified; next distinct season only after daily bound. Existing tier worker/parity and V4/V5 runs still active/pending; no duplicate dispatch. Neon staging 51012630736 verified prior grades 108,695 and 811 newly inserted qualification slices (research only, no production DB writes). See dated report; roadmap unchanged pending production and independent validation."
 }

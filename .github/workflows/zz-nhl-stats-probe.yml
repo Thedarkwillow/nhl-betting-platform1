@@ -1,0 +1,33 @@
+name: zz NHL stats API probe (temporary, read-only)
+on:
+  push:
+    branches: [claude/project-thread-y8wp2q]
+    paths: ['.github/workflows/zz-nhl-stats-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          ids=$(curl -s https://api-web.nhle.com/v1/score/2026-12-20 | python3 -c 'import json,sys;print(",".join(str(g["id"]) for g in json.load(sys.stdin)["games"][:2]))')
+          echo "ids=$ids"; one=${ids%%,*}
+          b="https://api.nhle.com/stats/rest/en/skater/summary"
+          for q in "isAggregate=false&isGame=true&limit=100&cayenneExp=gameId%20in%20($ids)" \
+                   "isAggregate=false&isGame=true&limit=100&cayenneExp=gameId=$one" \
+                   "isAggregate=false&isGame=true&limit=100&sort=playerId&cayenneExp=gameId%20in%20($ids)" \
+                   "isAggregate=false&isGame=true&start=0&limit=100&cayenneExp=gameId%20in%20($ids)" \
+                   "isAggregate=false&isGame=true&limit=100&cayenneExp=seasonId=20262027%20and%20gameId%20in%20($ids)"; do
+            code=$(curl -s -o /tmp/r -w '%{http_code}' "$b?$q"); echo "$code $q"; head -c 300 /tmp/r; echo
+          done
+          python3 - <<PY
+          import urllib.request,urllib.parse
+          ids="$ids"
+          u="https://api.nhle.com/stats/rest/en/skater/summary?"+urllib.parse.urlencode(dict(isAggregate="false",isGame="true",limit=100,cayenneExp="gameId in ("+ids+")"))
+          print(u)
+          try:
+            r=urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0","Accept":"*/*"}),timeout=15);print(r.status,r.read(200))
+          except Exception as e:
+            print("ERR",e, getattr(e,"read",lambda:b"")()[:300])
+          PY

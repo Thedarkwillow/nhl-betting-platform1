@@ -30,8 +30,12 @@ async function boundedBody(response,limit){
  if(!size)throw Error("payload_empty");
  return Buffer.concat(parts,size);
 }
-async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KEY||process.env.PROPLINEAPI,identity=async at=>(await require("./current-independent-identity.cjs").read(a,at)).events,nfl=nflDocs,store=null,autoBootstrap=process.env.PROPLINE_AUTO_BOOTSTRAP==="1",includeInjuries=process.env.PROPLINE_INJURIES==="1",includeOdds=process.env.PROPLINE_CONSENSUS==="1",includeShotZones=process.env.PROPLINE_NBA_SHOT_ZONES==="1"}={}){
+async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KEY||process.env.PROPLINEAPI,identity=async at=>(await require("./current-independent-identity.cjs").read(a,at)).events,nfl=nflDocs,store=null,autoBootstrap=process.env.PROPLINE_AUTO_BOOTSTRAP==="1",includeInjuries=process.env.PROPLINE_INJURIES==="1",includeOdds=process.env.PROPLINE_CONSENSUS==="1",includeShotZones=process.env.PROPLINE_NBA_SHOT_ZONES==="1",earlyNBAInjuriesOnly=false}={}){
  const started=clock(),summary={status:"completed",requests:0,paidRequests:0,rawRowsPublished:0,sports:{},injuries:{}};
+ // A separately opted-in early-only caller may not expand to another
+ // endpoint if identity changes between planning and collection.
+ if(earlyNBAInjuriesOnly){includeInjuries=true;includeOdds=false;includeShotZones=false;}
+ const sports=earlyNBAInjuriesOnly?["NBA"]:Object.keys(S.sportKeys);
  if(includeOdds)summary.odds={};
  if(protectedWindow(started))return {...summary,status:"protected_window_skip"};
  if(!key)return {...summary,status:"credential_missing"};
@@ -62,7 +66,7 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
   let cb=await a.read(bootstrapClaimKey,{missingOk:true}),rb=await a.read(bootstrapReceiptKey,{missingOk:true});
   if(!cb){
    const eligible=await identity(started);
-   if(!eligible.some(e=>Object.keys(S.sportKeys).includes(e.sport)&&dt(e.startAt)>dt(started)+900000&&dt(e.startAt)<=dt(started)+6*H))return {...summary,status:"no_upcoming_identity"};
+   if(!eligible.some(e=>sports.includes(e.sport)&&(!earlyNBAInjuriesOnly&&S.eligibleWindow(e,e.sport,started)||includeInjuries&&S.eligibleWindow(e,e.sport,started,"injuries"))))return {...summary,status:"no_upcoming_identity"};
    if(protectedWindow(clock())||day(clock())!==day(started))return {...summary,status:"protected_window_skip"};
    cb=bytes({kind:"free_provider_bootstrap_claim_v1",day:day(started),startedAt:clock(),endpoint:"https://api.prop-line.com/v1/sports"});
    if(!await a.putIfAbsent(bootstrapClaimKey,cb))return {...summary,status:"quota_bootstrap_conflict"};
@@ -96,12 +100,12 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
  }
  if(index===900||priorQuota.left<=100)return {...summary,status:"daily_reserve"};
  if(observation&&index===0&&dt(started)-dt(observation.observedAt)>15*60000)return {...summary,status:"quota_seed_stale"};
- const games=await identity(started),docs=games.some(e=>e.sport==="NFL")?await nfl(started):[];
- for(const kind of ["lineups",...(includeInjuries?["injuries"]:[]),...(includeOdds?["odds"]:[])])for(const sport of Object.keys(S.sportKeys)){
+ const games=await identity(started),docs=!earlyNBAInjuriesOnly&&games.some(e=>e.sport==="NFL")?await nfl(started):[];
+ for(const kind of (earlyNBAInjuriesOnly?["injuries"]:["lineups",...(includeInjuries?["injuries"]:[]),...(includeOdds?["odds"]:[])]))for(const sport of sports){
   if(summary.status!=="completed"&&summary.status!=="source_schema_unverified")break;
   const results=kind==="lineups"?summary.sports:kind==="injuries"?summary.injuries:summary.odds;
   const before=clock(),k=captureSlot(sport,before,kind);if(protectedWindow(before)||day(before)!==day(started))break;
-  if(!games.some(e=>e.sport===sport&&dt(e.startAt)>dt(before)+900000&&dt(e.startAt)<=dt(before)+6*H)){results[sport]={status:"no_upcoming_identity"};continue;}
+  if(!games.some(e=>S.eligibleWindow(e,sport,before,kind))){results[sport]={status:"no_upcoming_identity"};continue;}
   if(priorQuota.left<=100||index>=900){summary.status="daily_reserve";break;}
   if(!await a.putIfAbsent(k+"/claim.json",bytes({startedAt:before,source:"PropLine",sport,kind}))){results[sport]={status:"already_claimed"};continue;}
   const qk=ledger+"/"+index,claim=bytes({kind:"prop_line_quota_claim_v1",startedAt:before,sport,sourceKind:kind,priorRemaining:priorQuota.left});

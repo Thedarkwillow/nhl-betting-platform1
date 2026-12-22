@@ -18,4 +18,10 @@ function scopes(events,at){
  }
  return {near,history};
 }
-module.exports={scopes};
+// Only the opt-in exact NBA injury feed can run before the near-game window.
+// Other provider routes stay disabled when there are no near games.
+function propLinePlan(scope,includeInjuries){
+ if(scope.near.length)return {};
+ return includeInjuries===true&&scope.history.NBA.mode==="archive_only"&&scope.history.NBA.events.length?{earlyNBAInjuriesOnly:true,includeInjuries:true,includeOdds:false,includeShotZones:false}:null;
+}
+module.exports={scopes,propLinePlan};

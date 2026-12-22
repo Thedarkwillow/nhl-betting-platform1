@@ -3,6 +3,11 @@
 // https://prop-line.com/docs#starting-lineups ; https://prop-line.com/terms
 const sportKeys={NBA:"basketball_nba",NFL:"football_nfl",NHL:"hockey_nhl"};
 const dt=Date.parse,hash=x=>/^[a-f0-9]{64}$/.test(x??"");
+// The early collection exception is restricted to NBA official event-specific
+// injuries. Lineups, other injury reports and sportsbook calls stay near-game.
+const eligibleWindow=(e,sport,at,kind="lineups")=>e.sport===sport&&dt(at)<dt(e.startAt)-900000&&dt(e.startAt)<=dt(at)+(kind==="injuries"&&sport==="NBA"?24:6)*3600000;
+const exactOfficialInjury=(p,e,at)=>e.sport==="NBA"&&dt(p.official_game_at)===dt(e.startAt)&&dt(p.official_report_at)<=dt(at)&&dt(at)-dt(p.official_report_at)<=12*3600000&&dt(p.official_report_at)>=dt(p.source_updated_at);
+
 const eastern=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
 const team=(s,t)=>(s==="NFL"?{LA:"LAR",JAC:"JAX",WSH:"WAS",AZ:"ARI"}:s==="NBA"?{NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",UTAH:"UTA",WSH:"WAS",PHO:"PHX",BRK:"BKN"}:s==="NHL"?{TB:"TBL",LA:"LAK",NJ:"NJD",SJ:"SJS"}:{})[t]??t;
 const canonName=x=>typeof x==="string"?x.normalize("NFC").trim().replace(/\s+/g," ").toLowerCase():null;
@@ -84,7 +89,7 @@ function normalizeInjuries(doc,sport,events,nfl,at){
  for(const p of doc.players){
   const tm=team(sport,p.team_abbr);
   if(typeof p.player_id!=="string"||!tm||doc.players.filter(x=>x.player_id===p.player_id&&team(sport,x.team_abbr)===tm).length!==1){count("duplicate_or_invalid_player");continue;}
-  const eligible=events.filter(e=>e.sport===sport&&e.teams?.length===2&&e.teams.some(t=>team(sport,t.code)===tm)&&Array.isArray(e.roster)&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(at)<dt(e.startAt)-900000&&dt(e.startAt)<=dt(at)+6*3600000);
+  const eligible=events.filter(e=>e.sport===sport&&e.teams?.length===2&&e.teams.some(t=>team(sport,t.code)===tm)&&Array.isArray(e.roster)&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&eligibleWindow(e,sport,at,"injuries")&&(eligibleWindow(e,sport,at)||exactOfficialInjury(p,e,at)));
   if(eligible.length!==1){count(eligible.length?"current_event_ambiguous":"current_event_missing");continue;}
   const e=eligible[0],id=String(e.eventId);
   let match={event:e,nflGame:null,nfl:null};
@@ -94,7 +99,7 @@ function normalizeInjuries(doc,sport,events,nfl,at){
   }
   const player=exactPlayer(sport,p,tm,match);if(!player){count("exact_player_identity_unmatched");continue;}
   let kind=codes[p.status_code],reportedAt=p.source_updated_at,scope="current_team_injury_report";
-  const official=sport==="NBA"&&dt(p.official_game_at)===dt(e.startAt)&&dt(p.official_report_at)<=dt(at)&&dt(at)-dt(p.official_report_at)<=12*3600000&&dt(p.official_report_at)>=dt(reportedAt);
+  const official=exactOfficialInjury(p,e,at);
   if(official){
    kind=codes[String(p.official_status).toLowerCase()];reportedAt=p.official_report_at;scope="nba_official_game_injury_report";
   }else if(sport==="NBA"&&p.official_status&&["available","probable"].includes(String(p.official_status).toLowerCase())&&dt(p.official_report_at)>=dt(reportedAt)){count("official_available_not_adverse");continue;}
@@ -107,4 +112,4 @@ function normalizeInjuries(doc,sport,events,nfl,at){
  diagnostics.retained_rows=rows.length;
  return {rows,matched:new Set(rows.map(x=>x.eventId)).size,sourceGames:0,sourcePlayers:doc.players.length,diagnostics:{counts:diagnostics}};
 }
-module.exports={normalize,normalizeInjuries,sportKeys,team,exactPlayer};
+module.exports={normalize,normalizeInjuries,sportKeys,team,exactPlayer,eligibleWindow};

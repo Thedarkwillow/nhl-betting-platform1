@@ -18,3 +18,13 @@ test("NHL existing archive selectors default to six hours; only explicit archive
  const arc={read:async path=>path===k+"/receipt.json"?Buffer.from(JSON.stringify({kind:"nhl_pp_official_schedule_receipt_v1",digest:hash,observedAt:"2026-12-20T02:00:00Z",readbackAt:"2026-12-20T02:01:00Z"})):path===k+"/"+hash+".json"?raw:null};
  a.equal((await N.read(arc,[event],at)).length,0);a.equal((await N.read(arc,[event],at,{lookaheadHours:24})).length,1);
 });
+
+test("only explicitly enabled early NBA injury scope invokes PropLine when no game is near",()=>{
+ const nba=S.scopes([e("NBA",15),e("NHL",17),e("NFL",18)],clock);
+ a.equal(nba.near.length,0);
+ a.equal(S.propLinePlan(nba,false),null);
+ a.deepEqual(S.propLinePlan(nba,true),{earlyNBAInjuriesOnly:true,includeInjuries:true,includeOdds:false,includeShotZones:false});
+ a.equal(S.propLinePlan(S.scopes([e("NBA",25),e("NHL",15),e("NFL",17)],clock),true),null);
+ a.equal(S.propLinePlan(S.scopes([e("NBA",15),e("NFL",3)],clock),true).includeOdds,undefined);
+ a.deepEqual(S.propLinePlan(S.scopes([e("NBA",3)],clock),false),{});
+});

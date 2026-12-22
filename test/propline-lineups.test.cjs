@@ -181,3 +181,37 @@ test("counts-only NHL event and player diagnostics preserve the exact roster gat
  assert.equal(partial.rows.length,good.rows.length-1);
  assert.ok(!JSON.stringify(partial.diagnostics).includes("Unmatched"));
 });
+
+test("early NBA injury collection permits only exact timely official event reports, not generic team news",async()=>{
+ const f=nba(),early="2026-12-21T03:30:00Z";f.e.startAt=early;
+ const p=f.doc.games[0].teams[0].players[0],claim={player_name:p.player_name,player_id:p.player_id,team_abbr:"AAA",status_code:"out",source_updated_at:obs,official_game_at:early,official_report_at:at,official_status:"Questionable"};
+ const doc={sport:f.doc.sport,count:1,players:[claim]};
+ assert.equal(S.normalizeInjuries(doc,"NBA",[f.e],[],at).rows[0]?.kind,"questionable");
+ for(const bad of [{official_game_at:startAt},{official_report_at:"2026-12-20T19:06:00Z"},{official_status:"Available"},{official_report_at:"2026-12-19T20:00:00Z"},{official_game_at:null}]){
+   assert.equal(S.normalizeInjuries({...doc,players:[{...claim,...bad}]},"NBA",[f.e],[],at).rows.length,0);
+ }
+ assert.equal(S.normalizeInjuries(doc,"NBA",[{...f.e,identityProofs:[h]}],[],at).rows.length,0);
+ const other={...f.e,eventId:"22600124",startAt:"2026-12-22T03:30:00Z"};
+ assert.equal(S.normalizeInjuries({...doc,players:[{...claim,official_game_at:other.startAt}]},"NBA",[other],[],at).rows.length,0);
+ const {a,map,store}=mem(),calls=[];
+ const opts={clock:()=>at,key:"fixture",includeInjuries:true,includeOdds:true,autoBootstrap:true,includeShotZones:false,identity:async()=>[f.e],nfl:async()=>[],store,client:async url=>{
+   calls.push(url);return new Response(JSON.stringify(url.endsWith("/sports")?[]:doc),{headers:headers(9+calls.length)});
+ }};
+ const s=await C.collect(a,opts);assert.equal(s.requests,2);
+ assert.equal(s.injuries.NBA.rows,1);assert.equal(s.sports.NBA.status,"no_upcoming_identity");assert.equal(s.odds.NBA.status,"no_upcoming_identity");
+ assert.equal(s.paidRequests,0);
+ assert.deepEqual(calls,["https://api.prop-line.com/v1/sports","https://api.prop-line.com/v1/sports/basketball_nba/injuries"]);
+ const rows=await require("../scripts/role-propline-archive-reader.cjs").read(a,"NBA",at);
+ assert.equal(rows.length,1);assert.equal(rows[0].reportScope,"nba_official_game_injury_report");assert.equal(rows[0].positiveParticipationVerified,false);
+ assert.equal((await C.collect(a,opts)).requests,0);
+});
+
+test("early-only trigger cannot call other endpoints when new near-game identities arrive",async()=>{
+ const f=nba(),n=nfl(),{a,map,store}=mem(),calls=[],p=f.doc.games[0].teams[0].players[0];
+ const doc={sport:f.doc.sport,count:1,players:[{player_name:p.player_name,player_id:p.player_id,team_abbr:"AAA",status_code:"out",source_updated_at:obs}]};
+ seed(map);
+ const r=await C.collect(a,{clock:()=>at,key:"fixture-only",earlyNBAInjuriesOnly:true,includeOdds:true,includeShotZones:true,identity:async()=>[f.e,n.e],nfl:async()=>{throw Error("unexpected NFL lookup")},store,client:async url=>{calls.push(url);return new Response(JSON.stringify(doc),{headers:headers(9+calls.length)});}});
+ assert.equal(r.requests,1);
+ assert.deepEqual(calls,["https://api.prop-line.com/v1/sports/basketball_nba/injuries"]);
+ assert.equal(r.paidRequests,0);
+});

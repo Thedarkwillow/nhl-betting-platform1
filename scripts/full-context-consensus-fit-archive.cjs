@@ -36,7 +36,8 @@ async function readSlot(a,slot,sport){
  return F.observations(packet,receiptBytes,digest);
 }
 async function retain(a,fresh,{load,clock=Date.now,protectedWindow=()=>true,scoreRevision}={}){
- const out={verified:0,existing:0,rows:0,rejected:0};
+ const out={verified:0,existing:0,rows:0,rejected:0,bySport:{},rowRejected:{},receiptRejected:{}};
+ const bump=(m,k,n=1)=>m[k]=(m[k]??0)+n;
  if(fresh?.status!=="fresh_evaluated"||!hash(fresh.manifestDigest)||!hash(scoreRevision)||
   typeof load!=="function"||protectedWindow(clock())||fresh.report?.kind!=="public_multisport_board_model_research_v1"||
   fresh.report?.modelApproved!==false||fresh.report?.calibrated!==false)return {...out,status:"not_current_or_unverified"};
@@ -67,7 +68,9 @@ async function retain(a,fresh,{load,clock=Date.now,protectedWindow=()=>true,scor
     manifestDigest:fresh.manifestDigest,observedAt:r.observedAt,sourceReadbackAt:r.readbackAt,evaluatedAt:doc.evaluatedAt,
     readbackAt:iso(at),modelRevision:doc.revision,scoreRevision};
    const rb=enc(receipt),d=sha(rb),v=F.observations(raw,rb,d);
-   if(!v.rows.length){out.rejected++;continue;}
+   const counts=out.bySport[x.sport]??={rows:0,rowRejected:{}};
+   for(const [reason,n] of Object.entries(v.rejected)){bump(out.rowRejected,reason,n);bump(counts.rowRejected,reason,n);}
+   if(!v.rows.length){out.rejected++;bump(out.receiptRejected,"no_eligible_same_score_rows");continue;}
    // Check the live current manifest again, before publishing the pointer.
    const latest=await load(a,iso(clock()));
    if(latest.status!=="manifest_verified"||latest.manifestDigest!==fresh.manifestDigest||protectedWindow(clock())||
@@ -76,8 +79,8 @@ async function retain(a,fresh,{load,clock=Date.now,protectedWindow=()=>true,scor
    await write(a,index,enc({kind:"restricted_same_score_pregame_index_v1",slot,sport:x.sport,digest:d}));
    const got=await readSlot(a,slot,x.sport);
    if(!got||got.rows.length!==v.rows.length)throw Error("consensus_fit_index_readback");
-   out.verified++;out.rows+=got.rows.length;
-  }catch{out.rejected++;}
+   out.verified++;out.rows+=got.rows.length;counts.rows+=got.rows.length;
+  }catch(err){out.rejected++;const reason=String(err?.message??"");bump(out.receiptRejected,["consensus_fit_packet_readback","consensus_fit_late","consensus_fit_superseded","consensus_fit_index_readback","consensus_fit_immutable_readback","consensus_fit_receipt","consensus_fit_bound_receipt","consensus_fit_index","consensus_fit_digest","consensus_fit_packet_contract"].includes(reason)?reason:"archive_or_receipt_unverified");}
  }
  return {...out,status:"archive_only_research_receipts",paidRequests:0,rawRowsPublished:0};
 }
@@ -138,22 +141,34 @@ async function publishFit(a,paired,{clock=Date.now,protectedWindow=()=>true}={})
  if(verified.at(-1)?.digest!==d)throw Error("consensus_fit_result_readback");
  return {status:"same_score_fit_readback_verified",slices:slices.length,positive:slices.filter(x=>x.weight>0).length,readbackAt,paidRequests:0,rawRowsPublished:0};
 }
-async function fittedFor(a,row,scoreRevision,at){
- if(!hash(scoreRevision)||!Number.isFinite(dt(at)))return null;
+// Read the latest actually available fit document exactly once per observation
+// clock. No older fallback through a newer absent, conflicting or abstaining slice.
+// This keeps archive IO bounded independently of the number of offers.
+async function fitLookup(a,scoreRevision,at){
+ const none=status=>Object.assign(()=>null,{status});
+ if(!hash(scoreRevision)||!Number.isFinite(dt(at)))return none("invalid_fit_scope_or_clock");
  const t=dt(at);
  try{for(let i=0;i<7;i++){
   const date=new Date(dt(day(t)+"T12:00:00Z")-i*86400000).toISOString().slice(0,10),states=(await fitState(a,date)).filter(x=>dt(x.readbackAt)<=t);
   if(!states.length)continue;
-  const newest=states.at(-1),rows=newest.doc.slices.filter(x=>fitGroup(x,{...row,scoreRevision}));
-  if(rows.length!==1)return null;// never fall back through a newer missing/abstaining slice
-  const x=rows[0],s=x.validation,tr=x.training,h=x.heldout;
-  if(x.researchOnly!==true||x.approved!==false||x.calibrated!==false||x.status!=="positive_heldout_research_fit"||
-   x.fitAt!==newest.doc.fitAt||!hash(x.inputDigest)||!(x.weight>0&&x.weight<1)||
-   ![s,tr].every(v=>v?.decisions>=300&&v.distinctGames>=30&&v.slates>=10)||
-   x.rows!==s.decisions||x.distinctGames!==s.distinctGames||!(h?.candidate?.brier<h?.incumbent?.brier&&h?.candidate?.logLoss<h?.incumbent?.logLoss&&h?.gameClusterCI95?.[1]<0)||
-   !(dt(x.lastFinalAt)<=dt(x.lastGradeReadbackAt)&&dt(x.lastGradeReadbackAt)<=dt(x.fitAt)&&dt(x.fitAt)<=dt(newest.readbackAt)&&dt(newest.readbackAt)<=t&&dt(x.lastFinalAt)<t))return null;
-  return {...x,digest:newest.digest,fitReadbackAt:newest.readbackAt};
- }}catch{return null;}
- return null;
+  const newest=states.at(-1),byKey=new Map();
+  const key=x=>JSON.stringify(["scoreRevision","platform","sport","market","tier","side"].map(k=>x[k]));
+  for(const x of newest.doc.slices){
+   if(x.scoreRevision!==scoreRevision)continue;
+   const k=key(x);byKey.set(k,byKey.has(k)?null:x);
+  }
+  return Object.assign(row=>{
+   const x=byKey.get(key({...row,scoreRevision}));if(!x)return null;
+   const s=x.validation,tr=x.training,h=x.heldout;
+   if(!fitGroup(x,{...row,scoreRevision})||x.researchOnly!==true||x.approved!==false||x.calibrated!==false||x.status!=="positive_heldout_research_fit"||
+    x.fitAt!==newest.doc.fitAt||!hash(x.inputDigest)||!(x.weight>0&&x.weight<1)||
+    ![s,tr].every(v=>v?.decisions>=300&&v.distinctGames>=30&&v.slates>=10)||
+    x.rows!==s.decisions||x.distinctGames!==s.distinctGames||!(h?.candidate?.brier<h?.incumbent?.brier&&h?.candidate?.logLoss<h?.incumbent?.logLoss&&h?.gameClusterCI95?.[1]<0)||
+    !(dt(x.lastFinalAt)<=dt(x.lastGradeReadbackAt)&&dt(x.lastGradeReadbackAt)<=dt(x.fitAt)&&dt(x.fitAt)<=dt(newest.readbackAt)&&dt(newest.readbackAt)<=t&&dt(x.lastFinalAt)<t))return null;
+   return {...x,digest:newest.digest,fitReadbackAt:newest.readbackAt};
+  },{status:"prior_fit_document_verified"});
+ }}catch{return none("fit_archive_unverified");}
+ return none("no_prior_fit_document");
 }
-module.exports={retain,readSlot,discover,publishFit,fittedFor};
+async function fittedFor(a,row,scoreRevision,at){return (await fitLookup(a,scoreRevision,at))(row);}
+module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup};

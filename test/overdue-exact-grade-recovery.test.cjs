@@ -181,3 +181,26 @@ test("presence errors and damaged cache are classified without leaking arbitrary
  const y=olderFixture();const r=y.arc.read;y.arc.read=async k=>{if(k.endsWith("intraday-0000.json"))throw Error("fixture-untrusted-message");return r(k);};
  const held=await y.prepareOlder();a.equal(held.recovered.length,0);a.ok(held.count.olderDiscovery.rejectionReasons.source_or_archive_read_failed>=1);a.ok(!JSON.stringify(held.count).includes("fixture-untrusted-message"));
 });
+
+test("guard scopes all five nonterminal status checks to the protected calibration workflow",async()=>{
+ const env={GITHUB_REPOSITORY:"Thedarkwillow/nhl-betting-platform1",GITHUB_REF:"refs/heads/main",GITHUB_TOKEN:"fixture",GITHUB_EVENT_NAME:"workflow_run"};
+ const calls=[],holds=[],clock=()=>Date.parse(t);
+ const check=async client=>recoveryGuard({env,clock,client,onHold:x=>holds.push(x)})();
+ a.equal(await check(async url=>{calls.push(url);return {ok:true,json:async()=>({total_count:0,workflow_runs:[]})};}),true);
+ a.deepEqual(calls.map(u=>new URL(u).searchParams.get("status")),["in_progress","queued","pending","waiting","requested"]);
+ for(const u of calls){const x=new URL(u);a.equal(x.pathname,"/repos/Thedarkwillow/nhl-betting-platform1/actions/workflows/morning-paper-calibration.yml/runs");a.equal(x.searchParams.get("branch"),"main");a.equal(x.searchParams.get("per_page"),"100");}
+ a.equal(await check(async()=>({ok:true,json:async()=>({total_count:1,workflow_runs:[{path:".github/workflows/unrelated.yml",workflow_id:123}]})})),false);
+ a.equal(holds.at(-1).reason,"actions_listing_identity_unverified");
+ a.equal(await check(async()=>({ok:true,json:async()=>({total_count:2,workflow_runs:[{workflow_id:434818902}]})})),false);
+ a.equal(holds.at(-1).reason,"actions_listing_incomplete");
+ a.equal(await check(async()=>({ok:false,status:404})),false);
+ a.equal(holds.at(-1).reason,"actions_listing_http_error");
+});
+test("a global archive admission hold stops later discovery reads and cannot certify a date",async()=>{
+ const x=olderFixture(),first=x.source("2026-12-18","0000",[]),second=x.source("2026-12-19","0000",[]);
+ let calls=0;const p=await x.prepareOlder(t,{allowed:async()=>++calls===1});
+ a.equal(p.recovered.length,0);a.equal(p.count.olderDiscovery.completeDates,0);
+ a.equal(p.count.olderDiscovery.rejectionReasons.old_discovery_admission_held,1);
+ a.equal(x.arc.reads.get(first),1);a.equal(x.arc.reads.get(second),undefined);
+ a.equal([...x.arc.m.keys()].filter(k=>k.includes("exact-overdue-discovery-v1")).length,0);
+});

@@ -23,9 +23,37 @@ function verifiedGames(primary,fallback){
 }
 const rosterReconciles=(g,parsed)=>g.roster.length===36?parsed.every(p=>g.roster.some(r=>r.playerId===p.playerId&&r.team===p.team&&Math.abs(r.minutes-p.totalSeconds/60)<=1/30)):g.roster.length===0&&hash(g.scheduleDigest)&&parsed.length===36;
 function urls(id){if(!/^\d{4}02\d{4}$/.test(id))throw Error("nhl_pp_game_id");const y=Number(id.slice(0,4));return {event:"https://www.nhl.com/scores/htmlreports/"+y+(y+1)+"/ES"+id.slice(4)+".HTM",box:"https://api-web.nhle.com/v1/gamecenter/"+id+"/boxscore",landing:"https://api-web.nhle.com/v1/gamecenter/"+id+"/landing"};}
+// The independently reconciled special-teams collector may already have
+// archived the exact same Event Summary/box/landing bytes after TOI HTTP400.
+// Rehash and reparse all three sources plus the 36 verified reconstructed
+// skaters before reusing them. A bad retained fallback never prompts a replay.
+async function retainedSpecialTeams(a,g,at){
+ const base="morning/nhl-special-teams/v1",b=await a.read(base+"/"+g.eventId+".json",{missingOk:true});if(!b)return null;
+ const d=JSON.parse(b),proof=d.officialTotalsEvidence;
+ if(d.officialTotalsSource!=="nhl_verified_event_summary")return null;
+ const r=d.reconciliation;
+ if(d.kind!=="nhl_special_teams_game_v1"||d.gameId!==g.eventId||!(dt(g.startAt)<dt(d.observedAt)&&dt(d.observedAt)<=dt(at))||
+   proof?.source!=="official_event_summary_box_landing"||!Array.isArray(d.issues)||d.issues.length||
+   r?.players!==36||r.matched!==36||r.within2s!==36||r.missingOfficial!==0||r.badOfficial!==0||r.unknownPosition!==0||
+   !Array.isArray(d.players))throw Error("special_teams_archive_contract");
+ const raw={},digests={};
+ for(const name of Object.keys(urls(g.eventId))){
+  const digest=proof.digests?.[name];if(!hash(digest))throw Error("special_teams_source_digest");
+  const v=await a.read(base+"/official-totals/"+g.eventId+"/"+name+"-"+digest);
+  if(!v||!v.length||v.length>2e6||sha(v)!==digest)throw Error("special_teams_source_readback");
+  raw[name]=v;digests[name]=digest;
+ }
+ const parsed=P.parse(raw.event.toString("utf8"),JSON.parse(raw.box),JSON.parse(raw.landing),g);
+ const skaters=d.players.filter(p=>p.pos!=="G"),byId=new Map(skaters.map(p=>[String(p.playerId),p]));
+ if(parsed.length!==36||skaters.length!==36||byId.size!==36||parsed.some(p=>{
+  const q=byId.get(p.playerId);return !q||q.pos!==p.position||
+    ![[q.total,p.totalSeconds],[q.pp,p.ppSeconds],[q.pk,p.shSeconds],[q.ev,p.evSeconds]].every(([x,y])=>Number.isSafeInteger(x)&&Math.abs(x-y)<=1);
+ }))throw Error("special_teams_workload_reconcile");
+ return {raw,digests,parsed,sourceEvidence:{kind:"retained_verified_special_teams_summary_v1",archiveDigest:sha(b),observedAt:d.observedAt}};
+}
 async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedWindow=null,maxGames=8}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,failures:{}};
+ const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,failures:{}};
  if(protectedWindow(dt(at)))return {...out,status:"protected_window_skip"};
  const primary=eligible(rp,events,at);
  if(!primary.length){const schedule=await Schedule.collect(a,at,{clock,client,store,protectedWindow});out.scheduleRequests=schedule.requests;out.requests+=schedule.requests;out.scheduleFailures=schedule.failures;}
@@ -40,22 +68,22 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
   if(!await a.putIfAbsent(claim,bytes({observedAt:clock(),positionDigest:g.scheduleDigest?null:rp.packetSha256,scheduleDigest:g.scheduleDigest??null})))continue;
   attempted++;
   try{
-   const sourceUrls=urls(g.eventId),raw={},digests={};
-   for(const [name,url] of Object.entries(sourceUrls)){
+   const retained=await retainedSpecialTeams(a,g,clock()),sourceUrls=urls(g.eventId),raw=retained?.raw??{},digests=retained?.digests??{};
+   if(!retained)for(const [name,url] of Object.entries(sourceUrls)){
     if(protectedWindow(dt(clock())))throw Error("protected_window");
     out.requests++;const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("http_"+r.status);
     const b=Buffer.from(await r.arrayBuffer());if(!b.length||b.length>2e6)throw Error("source_size");raw[name]=b;digests[name]=sha(b);
    }
-   const parsed=P.parse(raw.event.toString("utf8"),JSON.parse(raw.box),JSON.parse(raw.landing),g);
+   const parsed=retained?.parsed??P.parse(raw.event.toString("utf8"),JSON.parse(raw.box),JSON.parse(raw.landing),g);
    if(!rosterReconciles(g,parsed))throw Error("position_roster_mismatch");
    if(protectedWindow(dt(clock())))break;
    for(const [name,b] of Object.entries(raw))await store(a,k+"/"+name+"-"+digests[name],b);
-   const observedAt=clock(),d=bytes({kind:"restricted_nhl_pp_workload_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,positionDigest:g.scheduleDigest?null:rp.packetSha256,scheduleDigest:g.scheduleDigest??null,digests,rows:parsed});
+   const observedAt=clock(),d=bytes({kind:"restricted_nhl_pp_workload_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,positionDigest:g.scheduleDigest?null:rp.packetSha256,scheduleDigest:g.scheduleDigest??null,digests,rows:parsed,...(retained?{sourceEvidence:retained.sourceEvidence}:{})});
    const digest=sha(d);await store(a,k+"/"+digest+".json",d);
    const readbackAt=clock();if(protectedWindow(dt(readbackAt)))break;
    await store(a,k+"/receipt.json",bytes({kind:"restricted_nhl_pp_workload_receipt_v1",digest,readbackAt}));
-   out.readbackGames++;out.rows+=parsed.length;out.positivePp+=parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=parsed.filter(r=>r.ppSeconds===0).length;
-  }catch(e){const code=/^[a-z_0-9]+$/.test(e.message)?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;if(code==="http_403"||code==="http_429")break;}
+   out.readbackGames++;if(retained)out.reusedSpecialTeams++;out.rows+=parsed.length;out.positivePp+=parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=parsed.filter(r=>r.ppSeconds===0).length;
+  }catch(e){const code=/^[a-z_0-9]+$/.test(e.message)?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;if(["http_401","http_403","http_429"].includes(code))break;}
  }
  return out;
 }

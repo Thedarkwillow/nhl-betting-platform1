@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-22T18:50:32Z",
+  "updatedAt": "2026-12-22T19:57:26Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -778,6 +778,16 @@
       "lastVerified": "Dec22 owner 10:02 PT supplied two exact locally tested repairs (13/13). NBA 50936972985 had zero selected tracking targets; code query parameter denied by existing quota allowlist, not proven cause of zero targets. NHL PP 68 eligible, 8 attempted, five final-identity and three goal-identity rejections; shootout handling defect verified in fixture, actual rejected finals not established as shootouts. Current main and all active claims/open PR changed paths reconciled; no overlap.",
       "next": "After checked claim merge, apply exact scoped patches, repeat focused tests, open narrow PR, require all applicable CI. Verify ordinary readback counts and stage reasons, no forced same-day refetch; no gate loosening, invented strength scoring or qualification.",
       "dependsOn": "Existing documented free PropLine plays route with on_court by default; existing official NHL final sources and original immutable receipts, no additional paid calls, no source rights expansion."
+    },
+    {
+      "task": "RP-FULL-CONTEXT-MODEL-78 / SHARP-01 — EXACT OFFER SIDE BEFORE RANKING",
+      "status": "active",
+      "paths": [
+        "scripts/independent-nhl-ranking-recovery-dec03.cjs"
+      ],
+      "lastVerified": "Dec22 11:39 PT actual run 51149074879 job 157964477161: NHL 218 lineup scores, 209 changed, 178 matched sportsbook offers, zero sameScoreEligible and no fit; restricted same-clock receipt independently retained 17 NHL side observations, one verified receipt. Source trace: contextTrial executes before rankTier assigns row.side, so exactLineupScore rejects unsided t.rows even when later retained ranked side passes; generic score or source receipt not sufficient for fit. Three focused red→green local tests on extracted exact main functions: two-sided, exact alternate Lower side and no positive proof; no remote production source readback for proposed repair.",
+      "next": "After claim merge and fresh overlap check, add per-offered-side eligibility and lookup in existing active fresh-watchlist-context claim. Leave unsided offer fit null until existing rankTier expands each actual offered side; bind only exact same side/tier positive independent fit, strip intermediate map, keep no-proof fit null. Report distinct offers and side rows separately. Tests full suite and genuine normal postmerge readback, do not activate any unvalidated weight or modify frozen V1–V4. Scope only this unowned rank helper and existing ChatGPT fit/test paths; no new collection, dispatch or schedule.",
+      "dependsOn": "Existing SHARP-01 same-score fit active claim. #1410 merged 4d041988; #1412 merged 1d668e2b; #1414 Esports owner identity diagnostics and CS2 edge work separate. All current open PR changed paths and all lane active claims checked with no overlap at claim preparation."
     }
   ],
   "handoffs": [

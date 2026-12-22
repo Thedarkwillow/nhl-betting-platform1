@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       independent_finals:
-        description: Read restricted exact-digest official-final controls (counts only)
+        description: Read restricted exact-digest same-publisher controls (not independent; counts only)
         type: boolean
         required: false
         default: false
@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - run: python3 test/test_nfl_ftn_charting_source_audit.py
       - run: node --test test/nfl-ftn-official-final-controls.test.cjs
-      - name: Read official-final reconciliation controls (manual only)
+      - name: Read same-publisher reconciliation controls (manual only)
         if: github.event_name == 'workflow_dispatch' && inputs.independent_finals && github.ref == 'refs/heads/main'
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}

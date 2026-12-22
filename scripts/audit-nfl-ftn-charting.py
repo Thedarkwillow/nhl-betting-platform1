@@ -7,6 +7,7 @@ import csv,gzip,hashlib,io,json,urllib.request,sys
 from collections import Counter
 from datetime import datetime,timezone
 BASE="https://github.com/nflverse/nflverse-data/releases/download/"
+CONTROL_LINEAGE="nflverse_player_team_stats_same_pbp_workflow"
 def download(path,cap):
     url=BASE+path
     with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"Prop-Nexus-source-coverage-research/1.0"}),timeout=60) as r:
@@ -25,12 +26,12 @@ def rows(data,required):
     return r
 def audit(pbp,ftn,controls=None,pbp_digest=None):
     expected=set();bad=set();chart={};dupes=set();counts=Counter();official=set()
-    # A matching digest links the exact PBP source previously reconciled to
-    # official final passing and rushing totals for BOTH teams. Chart tags
-    # themselves are not independently verified by those box-score totals.
+    # A matching digest establishes consistency with the exact archived PBP source.
+    # The archived player/team controls come from the same nflverse PBP workflow;
+    # neither a separately published official final nor FTN tag truth is established.
     aliases={};pairs={}
     if controls is not None:
-        if controls.get("kind")!="restricted_ftn_official_final_controls_v1" or controls.get("researchOnly") is not True or controls.get("modelApproved") is not False: raise ValueError("control_contract")
+        if controls.get("kind")!="restricted_ftn_official_final_controls_v1" or controls.get("researchOnly") is not True or controls.get("modelApproved") is not False or controls.get("controlLineage")!=CONTROL_LINEAGE or controls.get("independentOfficialFinalVerified") is not False: raise ValueError("control_contract")
         aliases=controls["aliases"]
         for packet in controls["packets"]:
             if packet["sourceDigest"]!=pbp_digest:continue
@@ -67,7 +68,7 @@ def audit(pbp,ftn,controls=None,pbp_digest=None):
         if not 0<=bl<=ru<=11:counts["impossibleField"]+=1;continue
         counts["validJoinedFields"]+=1
         if k in official:counts["officialSubsetValidJoinedFields"]+=1
-    return {"officialFinalGameTeamReconciliation":{"status":"matching_source_digest_and_reconciled_game_team_subset" if official else ("no_matching_verified_subset" if controls is not None else "not_requested"),"games":len({k[0] for k in official}),"expectedDropbacks":len(official),"validJoinedFields":counts["officialSubsetValidJoinedFields"],"coverageFraction":counts["officialSubsetValidJoinedFields"]/len(official) if official else None,"chartTagsIndependentlyVerified":False},"expectedPbpDropbacks":len(expected),**{k:counts[k] for k in ["chartRows","duplicateOrConflict","missingChart","missingField","impossibleField","validJoinedFields"]},"coverageFraction":counts["validJoinedFields"]/len(expected) if expected else None}
+    return {"officialFinalGameTeamReconciliation":{"status":"matching_source_digest_same_publisher_game_team_subset" if official else ("no_matching_verified_subset" if controls is not None else "not_requested"),"controlLineage":CONTROL_LINEAGE if controls is not None else None,"independentOfficialFinalVerified":False,"games":len({k[0] for k in official}),"expectedDropbacks":len(official),"validJoinedFields":counts["officialSubsetValidJoinedFields"],"coverageFraction":counts["officialSubsetValidJoinedFields"]/len(official) if official else None,"chartTagsIndependentlyVerified":False},"expectedPbpDropbacks":len(expected),**{k:counts[k] for k in ["chartRows","duplicateOrConflict","missingChart","missingField","impossibleField","validJoinedFields"]},"coverageFraction":counts["validJoinedFields"]/len(expected) if expected else None}
 def main():
     ftn=download("ftn_charting/ftn_charting_2026.csv",20_000_000)
     pbp=download("pbp/play_by_play_2026.csv.gz",30_000_000)

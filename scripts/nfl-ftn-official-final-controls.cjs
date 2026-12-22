@@ -1,5 +1,5 @@
 "use strict";
-// Manual research-only control export; no chart data, model score, or write
+// Manual research-only same-publisher consistency control export; no chart data, model score, or write
 // to the archive. Source digest must match the FTN audit's PBP download.
 const dt=Date.parse,day=86400000,hash=x=>/^[a-f0-9]{64}$/.test(x??"");
 const pt=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"});
@@ -21,7 +21,7 @@ function controls(packet,canonical,now){
 async function collect(a,{now=Date.now(),readDay,canonical,aliases}){
  const packets=[];
  for(let i=0;i<8;i++){const p=await readDay(a,pt.format(new Date(now-i*day)));if(p)packets.push(controls(p,canonical,now));}
- return {kind:"restricted_ftn_official_final_controls_v1",researchOnly:true,modelApproved:false,aliases,packets};
+ return {kind:"restricted_ftn_official_final_controls_v1",researchOnly:true,modelApproved:false,controlLineage:"nflverse_player_team_stats_same_pbp_workflow",independentOfficialFinalVerified:false,aliases,packets};
 }
 if(require.main===module)(async()=>{
  const fs=require("node:fs"),{archiveFrom}=require("./morning-board-identity-join.cjs"),{readDay}=require("./v5-nfl-pbp-archive.cjs"),{canonicalTeam,registry}=require("../src/team-identity-registry.cjs"),{protectedWindow}=require("./challenger-pregame-snapshot.cjs"),now=Date.now();
@@ -31,6 +31,6 @@ if(require.main===module)(async()=>{
  const doc=await collect(archiveFrom(process.env),{now,readDay,canonical:x=>canonicalTeam("NFL",x),aliases:lookup});
  if(protectedWindow(Date.now()))return;
  fs.writeFileSync(output,JSON.stringify(doc),{mode:0o600,flag:"wx"});
- console.log(JSON.stringify({status:"official_final_controls_readback",packets:doc.packets.length,gamePairs:doc.packets.reduce((n,p)=>n+p.pairs.length,0),paidRequests:0}));
-})().catch(()=>{console.error(JSON.stringify({status:"official_final_controls_held",paidRequests:0}));process.exitCode=1;});
+ console.log(JSON.stringify({status:"same_publisher_final_controls_readback",controlLineage:doc.controlLineage,independentOfficialFinalVerified:false,packets:doc.packets.length,gamePairs:doc.packets.reduce((n,p)=>n+p.pairs.length,0),paidRequests:0}));
+})().catch(()=>{console.error(JSON.stringify({status:"same_publisher_final_controls_held",paidRequests:0}));process.exitCode=1;});
 module.exports={controls,collect};

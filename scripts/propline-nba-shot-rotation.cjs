@@ -6,6 +6,10 @@ const {createHash}=require("node:crypto"),P=require("./nba-shot-zone-paper.cjs")
 const dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex"),n=x=>Number.isSafeInteger(x)&&x>=0;
 const SPORT="basketball_nba",BASE="https://api.prop-line.com/v1/sports/"+SPORT,F="propline_nba_tracking_zones_v1",zones=["rim","paint","mid","corner3","atb3","backcourt"];
 const decoded=b=>JSON.parse(b.toString("utf8"));
+// Provider JSON can encode the same exact opaque decimal identifier as a
+// number or string. Never coerce arrays, unsafe numbers, or rounded IDs.
+const providerEventId=x=>typeof x==="string"&&/^\d+$/.test(x)&&!/^[0]+$/.test(x)?x:
+ typeof x==="number"&&Number.isSafeInteger(x)&&x>0?String(x):null;
 function scoreMatch(scores,t,count=()=>{}){
  const r=t.doc.rows,hs=r.filter(x=>x.home===true).reduce((s,x)=>s+x.points,0),as=r.filter(x=>x.home===false).reduce((s,x)=>s+x.points,0);
  // Preserve the exact final acceptance gate; report which stage prevents a
@@ -16,7 +20,7 @@ function scoreMatch(scores,t,count=()=>{}){
  if(!sport.length){count("sport_field_unverified");return null;}
  const final=sport.filter(s=>s.status==="final"&&s.completed===true);
  if(!final.length){count("final_status_unverified");return null;}
- const ids=final.filter(s=>/^\d+$/.test(s.id));
+ const ids=final.filter(s=>providerEventId(s.id)!==null);
  if(!ids.length){count("source_id_unverified");return null;}
  const a=ids.filter(s=>s.home_score===hs&&s.away_score===as);
  if(!a.length)count("exact_score_unmatched");
@@ -24,8 +28,8 @@ function scoreMatch(scores,t,count=()=>{}){
  return a.length===1?a[0]:null;
 }
 function reconcile(t,score,playRaw,statsRaw,at){
- const p=decoded(playRaw),s=decoded(statsRaw),d=t.doc;
- if(!scoreMatch([score],t)||p.final!==true||String(p.event_id)!==score.id||String(s.id)!==score.id||
+ const p=decoded(playRaw),s=decoded(statsRaw),d=t.doc,sourceId=providerEventId(score.id);
+ if(!scoreMatch([score],t)||!sourceId||p.final!==true||providerEventId(p.event_id)!==sourceId||providerEventId(s.id)!==sourceId||
   String(p.nba_game_id).padStart(10,"0")!==t.id||s.sport_key!==SPORT||s.status!=="final"||
   ![p.commence_time,s.commence_time].every(x=>dt(x)===dt(d.startAt))||!(dt(d.capturedAt)<=dt(at)&&dt(d.startAt)<dt(at))||
   p.home_team!==score.home_team||p.away_team!==score.away_team||s.home_team!==score.home_team||s.away_team!==score.away_team||
@@ -89,26 +93,37 @@ async function collect(archive,{request,store,clock,events=[],root=require("./bu
  if(protectedWindow(at))return {...report,status:"protected_window_skip"};
  const k="morning/nba-shot-zone-paper-v1/"+at.slice(0,10)+"/propline";
  if(await archive.read(k+"/receipt.json",{missingOk:true}))return {...report,status:"existing_shot_packet_no_refetch"};
+ if(await archive.read(k+"/source-claim.json",{missingOk:true}))return {...report,status:"already_claimed"};
+ // Check independent local finals before claiming the one daily discovery.
+ // An empty/missing local archive cannot select a genuine game. It should
+ // not consume a provider request or prevent later recovery that same day.
+ const start=new Date(dt(at)-30*86400000).toISOString().slice(0,10);
+ let retained;try{retained=P.retained(root,at);}catch(e){if(e.code!=="ENOENT")throw e;retained=[];}
+ const inside=retained.filter(t=>dt(t.doc.startAt)>=dt(start));
+ Object.assign(report,{retainedFinals:retained.length,retainedInside30d:inside.length});
+ if(!inside.length)return {...report,status:"no_verified_retained_final_targets",targets:0};
+ const past=await P.readPackets(archive,at),trackingPast=past.map(p=>({...p,games:p.games.filter(g=>g.coordinateFrame===F)}));
+ if(!P.prioritize(inside,trackingPast,events,at).length)return {...report,status:"no_verified_retained_final_targets",targets:0};
  // One source discovery per UTC day, no repeated source calls after a
  // completed or ambiguous batch. All HTTP uses caller's shared quota ledger.
+ if(protectedWindow(clock()))return {...report,status:"protected_window_skip"};
  const claim=Buffer.from(JSON.stringify({at}));
  if(!await archive.putIfAbsent(k+"/source-claim.json",claim))return {...report,status:"already_claimed"};
  const back=await archive.read(k+"/source-claim.json");if(!back||sha(back)!==sha(claim))throw Error("source_claim_readback");
- const past=await P.readPackets(archive,at),start=new Date(dt(at)-30*86400000).toISOString().slice(0,10);
  const raw=await request(BASE+"/scores?date_from="+start+"&date_to="+at.slice(0,10));
  await store(archive,k+"/raw-scores-"+sha(raw)+".json",raw);
  const scores=decoded(raw);if(!Array.isArray(scores)||scores.length>1000)throw Error("scores_schema");
  // Use tracking-frame history only when choosing targets; an old geometric
  // zone packet must not prevent a new official tracking-zone observation.
- const retained=P.retained(root,at),inside=retained.filter(t=>dt(t.doc.startAt)>=dt(start)),diagnostics={};
+ const diagnostics={};
  const matched=inside.filter(t=>scoreMatch(scores,t,k=>{diagnostics[k]=(diagnostics[k]??0)+1;}));
- const prioritized=P.prioritize(matched,past.map(p=>({...p,games:p.games.filter(g=>g.coordinateFrame===F)})),events,at);
+ const prioritized=P.prioritize(matched,trackingPast,events,at);
  Object.assign(report,{retainedFinals:retained.length,retainedInside30d:inside.length,sourceScores:scores.length,matchedFinals:matched.length,eligibleUnretained:prioritized.length,scoreMatchDiagnostics:diagnostics});
  const targets=prioritized.slice(0,cap);
  report.targets=targets.length;const games=[];
  for(const t of targets){
   if(protectedWindow(clock()))break;
-  const score=scoreMatch(scores,t),url=BASE+"/events/"+score.id;
+  const score=scoreMatch(scores,t),url=BASE+"/events/"+providerEventId(score.id);
   let playRaw,statsRaw;
   // A failed quota receipt or denied request stops the entire batch; not
   // silently retried under a different route or key.

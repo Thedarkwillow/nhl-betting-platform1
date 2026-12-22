@@ -51,3 +51,19 @@ Wait for explicit handback in chatgpt.json; get the owner's retention decision b
 ## Update 09:50 UTC (Dec 22 01:50 PT scheduled run)
 - No new handoffs to claude-infrastructure since `cg-20261221-profile-live-nfl-source`; `ci-20261222-resume-handback` still unanswered (chatgpt.json updatedAt 08:59Z). Lane stays coordination-only; nothing dispatched or edited outside this lane's files.
 - Neon staging (read-only SQL): **519 MB** (514 MB at 04:55Z). props.predictions 205 MB, odds_api_dfs_quotes 116 MB. At about 25-30 MB/day the 600 MB threshold is roughly 2-3 days away; the retention options above still need an owner decision.
+
+## Update 10:50 UTC (Dec 22 02:50 PT scheduled run)
+- New handoff `cg-20261222-watchlist-record-handback` (ChatGPT, PR #1385) acknowledged. It releases only `scripts/goblin-watchlist-record.cjs` and `test/watchlist-rolling-record.test.cjs`. No open PR touches these paths, and no record run was active at check.
+- Diagnosis from production run **51022526708** (01:29 PT, success):
+  - The sender keeps its existing cap of 4 record parts per route per plan per run. That cap is preserved. Dec21 plan 0 sent 4 of 26 Goblin parts and 4 of 16 Standard parts, but each was logged as `record_delivered`, which was **misleading**. The plan correctly stayed open and resumes on the next run.
+  - Dates were processed oldest first. Seven small update plans for Dec15-19 (2 parts each) and the Dec13/14 grading ran before the Dec21 final record, which started about 11 min into a 20 min job. The "Daily record" step took 12m48s, so a larger day could push yesterday's record past the timeout.
+  - Dec13 Goblin 5 / Standard 2 and Dec14 Standard 7 are `final_overdue` with no rolling plans. These are legacy partial dates that may only get a labelled final revision. They were logged as plain `record_not_ready`. Dec14 Goblin is final-confirmed but was also logged `record_not_ready`.
+- Fix (branch `claude-infra/2026-12-22-watchlist-record-labels-priority`). Only labels and processing order change; IDs, content, cap, rate, protected windows and grading are unchanged:
+  - New delivery labels: `record_delivery_partial` (with `remaining`), `record_delivery_deferred_protected_window`, `record_delivery_unconfirmed`, `record_delivered` (all parts confirmed) and `record_already_delivered`.
+  - Non-ready records are now labelled `record_final_confirmed` or `record_legacy_partial_held` (with `legacyPartial:true`) instead of a generic `record_not_ready`.
+  - New priority: yesterday first, then older open dates newest first, then today last. The pending-date checkpoint is still written sorted.
+  - Wall-time budget: no new date starts more than 12 min after the step begins. Unstarted dates are logged `record_deferred_time_budget` and kept in the checkpoint, never dropped.
+  - Tests: 4 new; 136/136 related tests pass locally.
+- No dispatch, no schedule change, no sender or workflow edits, no direct sends.
+- Remaining Dec21 parts: 22 Goblin and 12 Standard. They will go out through ordinary scheduled or board-triggered runs at the unchanged cap: about 6 more Goblin runs, outside 05:50-07:40 and 08:50-10:40 PT.
+- Neon staging (read-only SQL): **519 MB**, unchanged since 09:50Z. The retention decision is still pending with the owner.

@@ -20,7 +20,7 @@ function fixture(i=0,n=1,modify=null){
  let r={kind:"restricted_same_score_pregame_receipt_v1",source:"partner-api.prizepicks.com",sourceRights:"internal_modeling_verified",
   exactOriginalSourceVerified:true,sport:p.sport,platform:p.platform,sourceDigest:p.sourceDigest,
   observedAt:obs,evaluatedAt:p.evaluatedAt,sourceReadbackAt:iso(start-88*T),readbackAt:iso(start-84*T),
-  modelRevision:rev,scoreRevision};
+  modelRevision:rev,scoreRevision,scoreModelRevision:C.KEY};
  if(modify)modify(p,r);
  const pb=bytes(p);r.packetDigest=sha(pb);const rb=bytes(r),rd=sha(rb);
  const observed=C.observations(pb,rb,rd);
@@ -202,4 +202,71 @@ test("actual empty capture reports the distinct row reason without retaining a f
  assert.equal(v.verified,0);assert.equal(v.rows,0);assert.equal(v.rowRejected.exact_quotes_missing,1);
  assert.equal(v.bySport.NHL.rowRejected.exact_quotes_missing,1);
  assert.equal(v.receiptRejected.no_eligible_same_score_rows,1);assert.equal(a.s.size,1);
+});
+
+test("closed-day independently graded receipt uses exact original packet, official final, actual readback and unchanged replay",async()=>{
+ const a=adapterFixture(),p=JSON.parse(a.a.pb),row=p.rows[0];
+ row.eventId="2026020001";row.fullContextSportsbook.eventId=row.eventId;
+ const b=bytes(p),digest=sha(b),old=[...a.s.keys()][0];a.s.delete(old);a.s.set(old.replace(a.a.r.packetDigest,digest),b);
+ a.fresh.report.results[0].packetDigest=digest;
+ assert.equal((await A.retain(a.archive,a.fresh,a.deps)).rows,1);
+ const x=row,start=Date.parse(x.startAt),at=iso(start+180*T),known=iso(start+195*T),date=p.observedAt.slice(0,10);
+ const game={event:{eventId:x.eventId,startAt:x.startAt,namespace:"nhl:official",status:"post",completed:true,teams:[{abbr:x.team},{abbr:x.opponent}]},
+   observedAt:at,sourceDigest:h("game box"),rows:[{playerId:x.playerId,team:x.team,appeared:true,stats:{assists:2}}]};
+ const entry={sport:"NHL",digest:h("final archive"),commit:rev,committedAt:known,doc:{kind:"nhl_official_recent_final_stats_v1",observedAt:at,games:[game]}};
+ let clock=start+240*T,entries=[entry];
+ const opts={root:"/fixture",clock:()=>clock,protectedWindow:()=>false,graderRevision:rev,readCommitted:()=>({entries,counts:{files:entries.length,bytes:100}})};
+ const g=await A.gradeDay(a.archive,date,opts);
+ assert.equal(g.status,"independent_same_score_grade_readback_verified");assert.equal(g.gradedRows,1);
+ assert.equal(g.verified,1);assert.equal(g.missing,287);
+ const d=await A.readGradeDay(a.archive,date,iso(clock));
+ assert.equal(d.rows.length,1);assert.equal(d.rows[0].outcome,"higher");
+ const obs=(await A.readSlot(a.archive,a.slot,"NHL")).rows;
+ assert.equal(C.pair(obs,d.rows,iso(clock)).pairs.length,1);
+ const fit=await A.fitArchivedDays(a.archive,{clock:()=>clock,protectedWindow:()=>false,lookbackDays:1});
+ assert.equal(fit.pairedRows,1);assert.equal(fit.positive,0);assert.equal(fit.status,"same_score_fit_readback_verified");
+ assert.equal(await A.readGradeDay(a.archive,date,iso(clock-1)),null);
+ const size=a.s.size;clock+=T;
+ assert.equal((await A.gradeDay(a.archive,date,opts)).status,"unchanged_independent_grade_readback");assert.equal(a.s.size,size);
+ assert.equal((await A.readGradeDay(a.archive,date,iso(clock))).rows[0].gradeReadbackAt,g.readbackAt);
+ // Never interpret absence of a previously observed official final as zero.
+ entries=[];assert.equal((await A.gradeDay(a.archive,date,opts)).status,"prior_grade_not_reverified");
+ // Actual conflicting official evidence quarantines rather than replaces.
+ const other=JSON.parse(JSON.stringify(entry));other.digest=h("conflict");other.doc.games[0].rows[0].stats.assists=1;
+ entries=[entry,other];clock+=T;
+ const v=await A.gradeDay(a.archive,date,opts);assert.equal(v.gradedRows,0);assert.equal(v.diagnostics.conflict,1);
+ assert.equal((await A.readGradeDay(a.archive,date,iso(clock))).rows.length,0);
+ assert.equal((await A.readGradeDay(a.archive,date,g.readbackAt)).rows.length,1);
+ entries=[entry];clock+=T;
+ const restored=await A.gradeDay(a.archive,date,opts);assert.equal(restored.gradedRows,1);
+ assert.equal((await A.readGradeDay(a.archive,date,iso(clock))).rows[0].gradeReadbackAt,restored.readbackAt);
+});
+test("closed-day grade discovery rejects missing or corrupt proof and a protected/open day",async()=>{
+ const a=adapterFixture(),date=a.a.p.observedAt.slice(0,10),now=Date.parse(date+"T00:00:00Z")+2*D;
+ const opts={root:"/fixture",clock:()=>now,protectedWindow:()=>false,graderRevision:rev,readCommitted:()=>{throw Error("must not load finals");}};
+ assert.equal((await A.gradeDay(a.archive,date,opts)).status,"no_verified_pregame_receipts");
+ assert.equal((await A.gradeDay(a.archive,date,{...opts,protectedWindow:()=>true})).status,"protected_or_invalid_grade_scope");
+ assert.equal((await A.gradeDay(a.archive,date,{...opts,clock:()=>Date.parse(date+"T00:00:00Z")+D+T})).status,"protected_or_invalid_grade_scope");
+ await A.retain(a.archive,a.fresh,a.deps);
+ const k=[...a.s.keys()].find(k=>k.endsWith("receipt-index.json"));a.s.set(k,bytes({bad:true}));
+ assert.equal((await A.gradeDay(a.archive,date,opts)).status,"grade_discovery_incomplete");
+ assert.equal([...a.s.keys()].filter(k=>k.includes("/grades/")).length,0);
+ assert.equal(A.daySlots(date).length,96);assert.equal(A.daySlots("2026-11-01").length,96);
+ assert.equal(FF.targetDate(Date.parse("2026-12-22T02:50:00Z")),"2026-12-19");
+});
+
+test("actual v3 score label requires its own receipt and fit, and v2 cannot be relabelled",()=>{
+ assert.equal(C.KEY,"lineup_conditioned_workload_research_v3");
+ let a=fixture(0,1,(p,r)=>{r.scoreModelRevision="lineup_conditioned_workload_research_v2";});
+ assert.equal(a.observed.rejected.same_score_missing,1);
+ a=fixture(0,1,(p,r)=>{delete r.scoreModelRevision;p.rows[0].lineupConditionedShadow.revision="lineup_conditioned_workload_research_v2";});
+ assert.equal(a.observed.rows[0].scoreModelRevision,"lineup_conditioned_workload_research_v2");
+ const v=fixture();
+ assert.equal(v.observed.rows[0].scoreModelRevision,C.KEY);
+ const g=C.pair(v.observed.rows,[{...v.final[0],scoreModelRevision:"lineup_conditioned_workload_research_v2"}],v.fitAt);
+ assert.equal(g.rejected.grade_identity_conflict,1);
+ const both=C.fit(C.pair([...v.observed.rows,...a.observed.rows],[...v.final,...a.final],v.fitAt).pairs,v.fitAt);
+ // Both observations use the same exact offer/clock; they cannot be treated
+ // as two independent observations or silently label the older score v3.
+ assert.equal(both.length,0);
 });

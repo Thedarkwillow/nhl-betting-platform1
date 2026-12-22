@@ -2,9 +2,9 @@ name: NHL verified workload and position model
 on:
   workflow_dispatch:
     inputs:
-      packet_only: {description: 'Build and retain only the NHL position packet (skip the market evaluation)', type: boolean, required: false, default: false}
+      evaluate: {description: 'Also run the stats-REST market evaluation (scripts/nhl-role-usage-challenger.py; the NHL stats API rejects game-level queries since Dec 2026)', type: boolean, required: false, default: false}
   # Daily NHL position packet before the 06:00/09:00 PT freezes. readPacket only looks back 7 days, so without a
-  # schedule every NHL positionShadow stays empty once the last manual packet ages out.
+  # schedule every NHL positionShadow stays empty once the last packet ages out. 04:40 is a backup (no-op once retained).
   schedule:
     - cron: '10 3 * * *'
       timezone: America/Los_Angeles
@@ -13,9 +13,11 @@ on:
   pull_request:
     paths: &paths
       - 'scripts/nhl-role-usage-challenger.py'
+      - 'scripts/build-nhl-position-packet.cjs'
       - 'scripts/morning-court-ice-role-shadow.cjs'
       - 'scripts/verified-auxiliary-prop-features.py'
       - 'test/test_nhl_role_usage_challenger.py'
+      - 'test/build-nhl-position-packet.test.cjs'
       - '.github/workflows/nhl-role-usage-model.yml'
   push:
     branches: [main]
@@ -28,14 +30,18 @@ concurrency:
 jobs:
   research:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 30
     env:
       OPENBLAS_NUM_THREADS: 1
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: python3 -m unittest discover -s test -p test_nhl_role_usage_challenger.py
+      - run: node --test test/build-nhl-position-packet.test.cjs test/morning-court-ice-role-shadow.test.cjs
       - name: Protected capture window gate
         id: gate
         if: github.event_name != 'pull_request'
@@ -45,28 +51,27 @@ jobs:
           if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then
             echo '{"status":"protected_window_skip"}'; echo "run=false" >> "$GITHUB_OUTPUT"
           else echo "run=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Reconcile public reports and score all supported markets
+      - name: Build (and on main retain) the NHL position packet from official boxscores
         if: github.event_name != 'pull_request' && steps.gate.outputs.run == 'true'
-        run: |
-          set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/nhl-model"
-          "$RUNNER_TEMP/nhl-model/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5
-          mode=""; if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.packet_only }}" = true ]; then mode="--packet-only"; fi
-          "$RUNNER_TEMP/nhl-model/bin/python" scripts/nhl-role-usage-challenger.py $mode --position-packet "$RUNNER_TEMP/nhl-position-restricted.json" | tee "$RUNNER_TEMP/summary.json"
-      - name: Retain verified positions in restricted storage
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.gate.outputs.run == 'true'
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: |
-          f="$RUNNER_TEMP/nhl-position-restricted.json"
-          trap 'rm -f "$f"' EXIT
-          node scripts/morning-court-ice-role-shadow.cjs "$f"
+          set -o pipefail
+          if [ "${{ github.ref }}" = refs/heads/main ]; then p=--persist; else p=""; fi
+          node scripts/build-nhl-position-packet.cjs $p | tee "$RUNNER_TEMP/packet.json"
+      - name: Stats-REST market evaluation (manual only)
+        if: github.event_name == 'workflow_dispatch' && inputs.evaluate && steps.gate.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/nhl-model"
+          "$RUNNER_TEMP/nhl-model/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5
+          "$RUNNER_TEMP/nhl-model/bin/python" scripts/nhl-role-usage-challenger.py | tee "$RUNNER_TEMP/summary.json"
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request' && steps.gate.outputs.run == 'true'
         with:
           name: nhl-workload-position-market-results
-          path: ${{ runner.temp }}/summary.json
+          path: ${{ runner.temp }}/*.json
           if-no-files-found: error

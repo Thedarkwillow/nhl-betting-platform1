@@ -213,21 +213,11 @@ def main():
     p.add_argument("--ref",default="HEAD")
     p.add_argument("--limit",type=int,default=192,choices=range(1,193))
     p.add_argument("--position-packet",type=Path)
-    # Scheduled packet refresh: the morning position shadow needs only the reconciled packet, not the
-    # market evaluation (which needs 20+ league days in the retained window).
-    p.add_argument("--packet-only",action="store_true")
     a=p.parse_args()
-    if a.packet_only and not a.position_packet:p.error("--packet-only needs --position-packet")
     if a.position_packet and a.position_packet.resolve().is_relative_to(a.git_dir.resolve()):p.error("keep row evidence outside checkout")
     hashes=[]
     rows,defense,receipt=load(a.git_dir,a.ref,a.limit,evidence_digests=hashes)
     observed=datetime.now(timezone.utc).isoformat().replace("+00:00","Z")
-    if a.packet_only:
-        print(json.dumps(dict(kind="nhl_position_packet_build_v1",**receipt,appearances=len(rows),
-               teams=len({r["team"] for r in rows}),byRole=dict(Counter(r["role"] for r in rows)),paidRequests=0,productionApproved=False),indent=2))
-        if len({r["team"] for r in rows})!=32:raise ValueError("league coverage insufficient")
-        write_position_packet(a.position_packet,defense,hashes,observed)
-        return
     result=evaluate(rows,defense)
     print(json.dumps(dict(kind="nhl_role_usage_challenger_v1",**receipt,appearances=len(rows),
            players=len({r["id"] for r in rows}),teams=len({r["team"] for r in rows}),

@@ -18,7 +18,7 @@ function summary(target,{scoreDelta=0,badPlayer=false,frameNoise=false}={}){
   const three=k%3===0,x=three?(k%2?2:25):25+(k%5),y=three?(k%2?3:26):1+(k%4)*3,dist=Math.hypot(x-25,y-1);
   plays.push({id:String(id++),shootingPlay:true,pointsAttempted:three?3:2,scoringPlay:k%2===0,scoreValue:k%2===0?(three?3:2):0,coordinate:{x,y},participants:[{athlete:{id:ath.athlete.id}}],team:{id:String(ti+1)},
    text:Math.round(frameNoise?dist+10:dist)+"-foot shot"});}
- return {header:{id:"401",competitions:[{status:{type:{completed:true}},competitors:[{homeAway:"home",team:{abbreviation:target.home},score:String(sum(true)+scoreDelta)},{homeAway:"away",team:{abbreviation:target.away},score:String(sum(false))}]}]},
+ return {header:{id:"401",competitions:[{id:"401",date:target.startAt,status:{type:{completed:true}},competitors:[{homeAway:"home",team:{abbreviation:target.home},score:String(sum(true)+scoreDelta)},{homeAway:"away",team:{abbreviation:target.away},score:String(sum(false))}]}]},
   boxscore:{players},plays};
 }
 test("reconciles to the official box, records did-not-play flags, verifies zones and labels derived stats",()=>{
@@ -37,7 +37,7 @@ test("collect archives once per game with done markers, quarantines failures and
  const store=new Map(),arc={read:async(k,{missingOk}={})=>store.has(k)?store.get(k):(missingOk?null:(()=>{throw Error("missing")})()),putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);}};
  const only=[t];const root=require("node:path").join(__dirname,"..");
  const orig=m.targets;
- let calls=0;const client=async url=>{calls++;const body=url.includes("scoreboard")?{events:[{id:"401",competitions:[{competitors:[{homeAway:"home",team:{abbreviation:tNewest.home}},{homeAway:"away",team:{abbreviation:tNewest.away}}]}]}]}:summary(tNewest);
+ let calls=0;const client=async url=>{calls++;const body=url.includes("scoreboard")?{events:[{id:"401",competitions:summary(tNewest).header.competitions}]}:summary(tNewest);
   return {status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(body))};};
  const r=await m.collect(arc,{root,client,pause:async()=>{},maxRequests:4,minGap:0});
  a.ok(r.archived>=1);a.ok([...store.keys()].some(k=>k.startsWith(m.BASE+"/done/"+tNewest.gameId)));a.equal(r.bdlRequests,0);
@@ -100,4 +100,52 @@ test("unknown-minute compatible competitor does not create a false unique fallba
  s.boxscore.players[0].statistics[0].athletes[0].athlete.displayName="Different Name";
  target.doc.rows[1].minutes=null;
  a.throws(()=>m.reconcileGame(s,target),/espn_player_identity/);
+});
+
+
+test("ESPN scoreboard and summary require the same exact official game clock, final scores, team and event ID",()=>{
+ const target=signatureFixture(),s=summary(target),event={id:"401",competitions:s.header.competitions};
+ a.equal(m.exactScoreboardEvent([event],target),event);
+ a.equal(m.exactSummary(s,target,"401"),true);
+ a.equal(m.exactScoreboardEvent([event,structuredClone(event)],target),null);
+ for(const change of [
+  q=>{q.competitions[0].date="2026-11-01T00:01:00Z"},
+  q=>{delete q.competitions[0].date},
+  q=>{q.competitions[0].status.type.completed=false},
+  q=>{q.competitions[0].competitors[0].score="0"},
+  q=>{q.competitions[0].id="402"},
+  q=>{q.id="402"}
+ ]){
+  const q=structuredClone(event);change(q);
+  a.equal(m.exactScoreboardEvent([q],target),null);
+  a.equal(m.exactSummary({header:q},target,"401"),false);
+ }
+ const sameInstant=structuredClone(event);sameInstant.competitions[0].date="2026-10-31T20:00:00-04:00";
+ a.equal(m.exactScoreboardEvent([sameInstant],target),sameInstant);
+});
+test("ESPN scoreboard date follows Eastern daylight and standard time",()=>{
+ a.equal(m.etDate("2026-07-01T04:30:00Z"),"20260701");
+ a.equal(m.etDate("2026-12-01T04:30:00Z"),"20261130");
+});
+test("collection cannot fetch a wrong-clock summary or archive a mismatched event, and 401 stops the batch",async()=>{
+ const root=require("node:path").join(__dirname,".."),good=summary(tNewest);
+ for(const mode of ["wrong_scoreboard_clock","wrong_summary_id","denied"]){
+  const store=new Map(),calls=[],arc={read:async(k,{missingOk}={})=>store.get(k)??null,putIfAbsent:async(k,b)=>{if(store.has(k))return false;store.set(k,b);return true;}};
+  const client=async url=>{
+   calls.push(url);
+   if(mode==="denied")return {status:401};
+   const s=structuredClone(good);
+   if(url.includes("/scoreboard")){
+    if(mode==="wrong_scoreboard_clock")s.header.competitions[0].date=new Date(Date.parse(tNewest.startAt)+60000).toISOString();
+    return {status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify({events:[{id:"401",competitions:s.header.competitions}]}))};
+   }
+   s.header.id="402";return {status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(s))};
+  };
+  const r=await m.collect(arc,{root,client,pause:async()=>{},maxRequests:2,minGap:0});
+  a.equal(r.archived,0);
+  a.ok(![...store.keys()].some(k=>k.startsWith(m.BASE+"/done/")));
+  if(mode==="wrong_scoreboard_clock"){a.ok(calls.every(u=>u.includes("/scoreboard")));a.ok(r.scoreboardRejects.no_exact_game_clock>=1);}
+  if(mode==="wrong_summary_id")a.equal(r.quarantined.espn_summary_event_unverified,1);
+  if(mode==="denied"){a.equal(calls.length,1);a.equal(r.stopped,"http_401");}
+ }
 });

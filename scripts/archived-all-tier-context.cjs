@@ -24,12 +24,13 @@ async function prepare(a,board,offers,identities,hist){
  const teamFn=await safe(()=>team.prepare(tp,at,h));
  const roleFn=await safe(()=>s==="NFL"?makeRoleShadow(ROOT,at,known):role.prepare(rp,at,known));
  const shotFn=await safe(()=>sp?.length?shot.prepare(sp,at):null);
+ const trackingShotFn=await safe(()=>sp?.length?shot.prepareTracking(sp,at):null);
  const weatherFn=await safe(()=>wp?.length?weather.prepare(wp,at,h):null);
  const rushFn=await safe(()=>tp&&script?rush.prepare(tp,script,wp??[],h,known,at):null);
  const schedule={games:known.filter(e=>e.sport===s&&e.teams?.length===2&&e.teams.some(t=>t.homeAway==="home")&&e.teams.some(t=>t.homeAway==="away")).map(e=>({eventId:e.eventId,startAt:e.startAt,home:e.teams.find(t=>t.homeAway==="home").code,away:e.teams.find(t=>t.homeAway==="away").code,status:1}))};
  const statusFn=await safe(()=>statusLookup(board,st??[],known,schedule));
  return {history:h,positionShadow:o=>s==="NHL"&&o.market==="saves"?gp?.prediction(o):roleFn?.(o),
-  teamMatchupShadow:teamFn,shotZoneShadow:shotFn,weatherShadow:weatherFn,rushEfficiencyShadow:rushFn,
+  teamMatchupShadow:teamFn,shotZoneShadow:o=>trackingShotFn?.(o)??shotFn?.(o),weatherShadow:weatherFn,rushEfficiencyShadow:rushFn,
   availability:o=>{const q=s==="NHL"?preview.lookup(pv??[],o,at):null;
    if(["injured","scratched"].includes(q?.status))return {status:"out",reportedAt:q.knownAt,receiptDigest:q.receiptDigest,positiveParticipationVerified:false};
    const x=statusFn?.(o);return x?{...x,reportedAt:x.reportedAt??x.reportPublishedAt}:null;}};
@@ -66,7 +67,13 @@ async function attach(a,board,offers,identities,hist,{prepareContext=prepare}={}
    o.archivedContextShadow={...x,status:"withheld_unconfirmed_goalie",probability:null};counts.withheld++;tier.withheld++;continue;
   }
   counts.eligible++;tier.eligible++;
-  for(const v of x.verifiedSpecialists)counts.features[v.name]=(counts.features[v.name]??0)+1;
+  for(const v of x.verifiedSpecialists){
+   counts.features[v.name]=(counts.features[v.name]??0)+1;
+   if(v.name==="shotZoneShadow"){
+    const frame=v.revision==="nba_tracking_zone_reconciled_shadow_v1"?"nbaTrackingShotZone":"nbaGeometricShotZone";
+    counts.features[frame]=(counts.features[frame]??0)+1;
+   }
+  }
   for(const v of x.components)counts.features["family_"+v.name]=(counts.features["family_"+v.name]??0)+1;
   if(x.history.headToHead.n>=5)counts.features.headToHead=(counts.features.headToHead??0)+1;
   for(const reason of x.missing)counts.missing[reason]=(counts.missing[reason]??0)+1;

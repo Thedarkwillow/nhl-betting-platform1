@@ -299,3 +299,36 @@ test("esports new-prop watch: own :07/:37 cron, skips windows, suppresses duplic
  }
  assert.equal((await esportsWatchTick({env:token,now:new Date("2026-12-15T18:41:00Z"),client:client([],[])})).decision,"esports_watch_dispatched");
 });
+test("calibration freeze backup: only same-slot freeze runs count; native freezes are guarded; :35 retry once",async()=>{
+ const {calibrationTick,CALIBRATION_WORKFLOW}=await import("../src/index.mjs");
+ const T="Verified morning paper calibration";
+ const r=(created_at,o={})=>({created_at,head_branch:"main",status:"completed",conclusion:"success",event:"workflow_dispatch",display_title:T+" (grade)",...o});
+ const ext=(day,slot,att,o={})=>r(o.created_at??"2026-12-17T14:25:21Z",{display_title:T+" external "+day+" "+slot+" "+att+" (freeze)",...o});
+ const at=new Date("2026-12-17T14:25:20Z"),at35=new Date("2026-12-17T14:35:20Z");// 06:25 and 06:35 PST
+ let calls=[];
+ assert.equal((await calibrationTick({env:token,now:at,client:client([],calls)})).decision,"calibration_freeze_dispatched");
+ assert.match(calls[1].url,new RegExp(CALIBRATION_WORKFLOW+"/dispatches$"));
+ assert.deepEqual(JSON.parse(calls[1].body),{ref:"main",inputs:{mode:"freeze",external_date:"2026-12-17",external_slot:"06",external_attempt:"25"}});
+ // Review cases: a successful scheduled grade or a dispatched diagnose in the hour must not suppress the backup.
+ assert.equal((await calibrationTick({env:token,now:at,client:client([r("2026-12-17T14:19:01Z",{event:"schedule",display_title:T+" (grade)"})],[])})).decision,"calibration_freeze_dispatched");
+ assert.equal((await calibrationTick({env:token,now:at,client:client([r("2026-12-17T14:19:01Z",{display_title:T+" (diagnose)"})],[])})).decision,"calibration_freeze_dispatched");
+ // Archive wakes (workflow_run) and manual freezes without external inputs don't certify the slot.
+ assert.equal((await calibrationTick({env:token,now:at,client:client([r("2026-12-17T14:15:00Z",{event:"workflow_run",display_title:T+" (freeze)"}),r("2026-12-17T14:16:00Z",{display_title:T+" (freeze)"})],[])})).decision,"calibration_freeze_dispatched");
+ // Native freeze: success suppresses; in progress is guarded at :25 and at :35.
+ assert.equal((await calibrationTick({env:token,now:at,client:client([r("2026-12-17T14:19:01Z",{event:"schedule",display_title:T+" (freeze)"})],[])})).decision,"calibration_native_freeze_ran");
+ const running=r("2026-12-17T14:19:01Z",{event:"schedule",display_title:T+" (freeze)",status:"in_progress",conclusion:null});
+ assert.equal((await calibrationTick({env:token,now:at,client:client([running],[])})).decision,"calibration_native_freeze_active");
+ assert.equal((await calibrationTick({env:token,now:at35,client:client([running],[])})).decision,"calibration_native_freeze_active");
+ // A native freeze from the previous hour (e.g. a late 05:19 run) doesn't count for this slot.
+ assert.equal((await calibrationTick({env:token,now:at,client:client([r("2026-12-17T13:59:00Z",{event:"schedule",display_title:T+" (freeze)"})],[])})).decision,"calibration_freeze_dispatched");
+ // Backup attempts: success or active suppresses; a failed :25 allows one :35 retry; then stop.
+ assert.equal((await calibrationTick({env:token,now:at35,client:client([ext("2026-12-17","06","25")],[])})).decision,"calibration_dispatch_current");
+ assert.equal((await calibrationTick({env:token,now:at35,client:client([ext("2026-12-17","06","25",{status:"in_progress",conclusion:null})],[])})).decision,"calibration_dispatch_current");
+ calls=[];assert.equal((await calibrationTick({env:token,now:at35,client:client([ext("2026-12-17","06","25",{conclusion:"failure"})],calls)})).decision,"calibration_freeze_dispatched");
+ assert.equal(JSON.parse(calls[1].body).inputs.external_attempt,"35");
+ assert.equal((await calibrationTick({env:token,now:at35,client:client([ext("2026-12-17","06","25",{conclusion:"failure"}),ext("2026-12-17","06","35",{conclusion:"failure",created_at:"2026-12-17T14:35:01Z"})],[])})).decision,"calibration_attempt_used");
+ // A second tick inside the :25 window after a failed :25 attempt doesn't spend another attempt.
+ assert.equal((await calibrationTick({env:token,now:new Date("2026-12-17T14:30:00Z"),client:client([ext("2026-12-17","06","25",{conclusion:"failure"})],[])})).decision,"calibration_attempt_used");
+ assert.equal((await calibrationTick({env:token,now:new Date("2026-12-17T17:25:10Z"),client:client([ext("2026-12-17","06","25")],[])})).decision,"calibration_freeze_dispatched");// 09:25 PST, other slot
+ for(const t of ["2026-12-17T14:15:00Z","2026-12-17T14:45:00Z","2026-12-17T15:25:00Z","2026-12-17T16:25:00Z"])assert.equal((await calibrationTick({env:token,now:new Date(t),client:client([],[])})).decision,"outside_calibration_slot");
+});

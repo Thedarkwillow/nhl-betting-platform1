@@ -215,3 +215,16 @@ test("diagnose mode is read-only and returns per-cohort causes",async()=>{
  a.equal(r.mode,"diagnose");a.deepEqual(r.byCohort,{});a.deepEqual(writes,[]);
  a.match(require("node:fs").readFileSync(".github/workflows/morning-paper-calibration.yml","utf8"),/options: \[grade, freeze, grade-intraday, diagnose\]/);
 });
+test("Cloudflare in-hour calibration freeze dispatch: malformed or out-of-slot external requests fail closed",async()=>{
+ const {makeFreeze}=require("../scripts/morning-paper-research.cjs");
+ const R=require("../scripts/public-morning-readiness.cjs");
+ const base={GITHUB_EVENT_NAME:"workflow_dispatch",GITHUB_REF:"refs/heads/main",GITHUB_RUN_ATTEMPT:"1",GITHUB_RUN_ID:"123"};
+ const at="2026-12-17T14:25:30.000Z";// 06:25 PST
+ const ok={...base,EXTERNAL_MORNING_DATE:"2026-12-17",EXTERNAL_MORNING_SLOT:"06",EXTERNAL_MORNING_ATTEMPT:"25"};
+ a.equal(R.externalMorningTrigger(ok,Date.parse(at),[25,35]).mode,"external_in_hour_dispatch");
+ const noArchive={read:async()=>{throw Error("archive must not be touched");},putIfAbsent:async()=>{throw Error("archive must not be touched");}};
+ for(const env of [{...ok,EXTERNAL_MORNING_SLOT:"09"},{...ok,EXTERNAL_MORNING_ATTEMPT:"19"},{...ok,EXTERNAL_MORNING_DATE:"2026-12-16"},{...ok,GITHUB_RUN_ATTEMPT:"2"}]){
+  const r=await makeFreeze(noArchive,env,()=>at);
+  a.equal(r.status,"not_in_authorized_capture_window");a.equal(r.triggerIdentification,"external_request_rejected");
+ }
+});

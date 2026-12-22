@@ -4,6 +4,7 @@ on:
     paths: &scope
       - 'scripts/morning-nfl-weather-paper.cjs'
       - 'src/nfl-nws-pregame-weather-v1.cjs'
+      - 'config/nfl-weather-venue-registry-v1.json'
       - 'test/morning-nfl-weather-paper.test.cjs'
       - '.github/workflows/morning-nfl-weather-evidence.yml'
   push:

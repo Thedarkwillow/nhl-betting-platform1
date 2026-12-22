@@ -1,6 +1,6 @@
 {
   "kind": "reviewed_nfl_weather_venue_registry_v1",
-  "reviewedAt": "2026-11-24",
+  "reviewedAt": "2026-12-22",
   "venues": [
     {
       "stadiumId": "PIT00",
@@ -367,6 +367,34 @@
       "coordinateSource": "https://github.com/greerreNFL/Stadiums/blob/main/data/stadiums.csv",
       "coordinateCrosscheck": "https://github.com/ThompsonJamesBliss/WeatherData/blob/master/data/stadium_coordinates.csv",
       "renameSource": "https://www.chiefs.com/news/chiefs-and-g-e-h-a-announce-return-of-arrowhead-stadium-branding-beginning-with-2026-season",
+      "nwsGeographicCoverage": true
+    },
+    {
+      "stadiumId": "KAN00",
+      "stadiumName": "GEHA Field at Arrowhead Stadium",
+      "lat": 39.0489275,
+      "lon": -94.4839962,
+      "verified": true,
+      "reviewScope": "Same building as KAN00 Arrowhead Stadium (club dropped the GEHA prefix for 2026); the 2026 nflverse schedule still uses this exact name. Same reviewed coordinates. Exact schedule identity still mandatory.",
+      "priorName": "Arrowhead Stadium",
+      "priorLat": 39.048889,
+      "priorLon": -94.483889,
+      "identitySource": "https://github.com/greerreNFL/Stadiums/blob/main/data/stadiums.csv",
+      "coordinateSource": "https://github.com/greerreNFL/Stadiums/blob/main/data/stadiums.csv",
+      "coordinateCrosscheck": "https://github.com/ThompsonJamesBliss/WeatherData/blob/master/data/stadium_coordinates.csv",
+      "renameSource": "https://www.chiefs.com/news/chiefs-and-g-e-h-a-announce-return-of-arrowhead-stadium-branding-beginning-with-2026-season",
+      "nwsGeographicCoverage": true
+    },
+    {
+      "stadiumId": "BUF00",
+      "stadiumName": "Highmark Stadium",
+      "lat": 42.772999,
+      "lon": -78.792305,
+      "verified": true,
+      "reviewScope": "New Highmark Stadium opened for the 2026 season, across the street from the prior venue (nflverse name through 2025: New Era Field). Two independent location datasets agree within approximately 10 meters. Exact schedule identity and outdoor roof still mandatory.",
+      "identitySource": "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv",
+      "coordinateSource": "https://www.latlong.net/place/new-highmark-stadium-new-york-34252.html",
+      "coordinateCrosscheck": "https://www.thesportsdb.com/venue/33904-highmark-stadium",
       "nwsGeographicCoverage": true
     },
     {

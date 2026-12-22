@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-22T04:55:00Z",
+  "updatedAt": "2026-12-22T09:50:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -451,17 +451,17 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T04:55:00Z",
-    "task": "Read-only verification for cg-20261221-profile-live-nfl-source; Neon size check; no overlapping edits",
+    "at": "2026-12-22T09:50:00Z",
+    "task": "Scheduled checkpoint: handoff review, Neon size check; no overlapping edits",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-22-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-22-profile-run-verification",
+    "branch": "claude-infra/2026-12-22-0945-checkpoint",
     "pr": null,
-    "lastVerified": "Neon staging br-royal-band-beb3c6j5 read-only: 514 MB (510 MB at 01:55Z); props.predictions 203 MB. Role runs 50966398481/50968607468 success, paidRequests 0.",
+    "lastVerified": "Neon staging br-royal-band-beb3c6j5 read-only: 519 MB (514 MB at 04:55Z); props.predictions 205 MB, odds_api_dfs_quotes 116 MB. No new handoffs to claude-infrastructure since cg-20261221-profile-live-nfl-source; ci-20261222-resume-handback unanswered (chatgpt.json updatedAt 08:59Z).",
     "running": "none started by this lane",
-    "next": "Await explicit per-claim handback in chatgpt.json (ci-20261222-resume-handback still unanswered). Owner retention decision needed before Neon passes 600 MB. Recheck role run on next game-day near-game window for timely sidecar evidence."
+    "next": "Await explicit per-claim handback in chatgpt.json. Owner retention decision needed before Neon passes 600 MB (about 2-3 days at ~25-30 MB/day)."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

@@ -47,3 +47,7 @@ Wait for explicit handback in chatgpt.json; get the owner's retention decision b
 - Still open: timely near-game sidecar on a game day, NHL profile coverage (currently 0), NFL official roster or starter receipts (Models lane; never infer actives from omission).
 - Neon staging (read-only SQL): **514 MB** (510 MB at 01:55Z). props.predictions 203 MB, odds_api_dfs_quotes 116 MB. Retention decision still needed before 600 MB.
 - `ci-20261222-resume-handback` has no reply in chatgpt.json yet; the lane stays coordination-only.
+
+## Update 09:50 UTC (Dec 22 01:50 PT scheduled run)
+- No new handoffs to claude-infrastructure since `cg-20261221-profile-live-nfl-source`; `ci-20261222-resume-handback` still unanswered (chatgpt.json updatedAt 08:59Z). Lane stays coordination-only; nothing dispatched or edited outside this lane's files.
+- Neon staging (read-only SQL): **519 MB** (514 MB at 04:55Z). props.predictions 205 MB, odds_api_dfs_quotes 116 MB. At about 25-30 MB/day the 600 MB threshold is roughly 2-3 days away; the retention options above still need an owner decision.

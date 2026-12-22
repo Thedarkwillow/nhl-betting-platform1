@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-22T12:22:58Z",
+  "updatedAt": "2026-12-22T12:51:09Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -243,7 +243,7 @@
       "prs": [
         1186
       ],
-      "next": "V3 and V4 reports run development and reserve as separate jobs (branch claude/project-thread-yb8z83). Acceptance: one full V4 and one full V3 run on main where prepare pins the inputs, both parts pass the digest check and the report publishes a new generatedAt. paper-grade-performance.yml is not edited here while ChatGPT holds its active claim (handoff cm-2026-12-22-paper-grade-job-limit).",
+      "next": "First V4 split run 50991308941 (older code): prepare 10 min, reserve part 256 min, development part cancelled at its 355-min limit, nothing published. #1395 has since removed the discarded refits. V4 run 51061957966 was dispatched on main at that code. Acceptance: that run and one full V3 run publish a new generatedAt. If a part still passes about 300 min, split it by model group outside the frozen files.",
       "note": "Every full V4 report since Dec 17 08:37 UTC was cancelled at the 355-minute limit (for example 50871927453, 50706012876, 50704044565). V3 took 338 minutes on Dec 21 (50806557765)."
     },
     {
@@ -667,11 +667,11 @@
       ".github/workflows/verify-snapshot-parallel.yml"
     ],
     "branch": "claude/project-thread-w4oz9o",
-    "lastVerified": "#1382 accepted: the 10:48 UTC qualification report has brierDiffVsNeutral (13 of 19 qualified slices beat a constant 50%). V4 split run 50991308941: reserve part succeeded in 256 min; development part still running at 12:20 UTC against a 355-min limit (ends about 12:47 UTC).",
+    "lastVerified": "#1382 accepted: the 10:48 UTC qualification report has brierDiffVsNeutral (13 of 19 qualified slices beat a constant 50%). V4 split run 50991308941: reserve part succeeded in 256 min; development part still running at 12:20 UTC against a 355-min limit (ends about 12:47 UTC). Update 2026-12-22T12:51:09Z: the development part timed out at 12:47 UTC, so 50991308941 published nothing; run 51061957966 replaces it.",
     "running": [
       51055705306,
-      50991308941,
-      51021229262
+      51021229262,
+      51061957966
     ],
     "nextSafeStep": "Read run 51055705306 (jobs verify v3 and v4; status ablation_parity). If both verdicts are identical, pass skipAblation:true to scoreModel in scripts/challenger-pregame-snapshot.cjs and scripts/early-line-score.cjs in one PR. If either differs, do not enable it. Then confirm one full V4, V3 and tier run on the new code publishes; dispatch a tier run only if none is active."
   }

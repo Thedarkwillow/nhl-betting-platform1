@@ -72,3 +72,32 @@ test("ambiguous and mismatched box signatures quarantine rather than guess ident
  blk.athletes[0].stats[blk.labels.indexOf("REB")]="99";
  a.throws(()=>m.reconcileGame(bad,unique),/espn_player_identity/);
 });
+
+test("numeric official fractional minutes reconcile only within the original tolerance",()=>{
+ for(const nameVariant of [false,true]){
+  const target=signatureFixture(),s=summary(target),p=s.boxscore.players[0].statistics[0].athletes[0];
+  if(nameVariant)p.athlete.displayName="Different Name";
+  target.doc.rows[0].minutes=30.15;a.equal(m.reconcileGame(s,target).players[0].playerId,"101");
+  target.doc.rows[0].minutes=31;a.equal(m.reconcileGame(s,target).players[0].playerId,"101");
+  target.doc.rows[0].minutes=31.01;a.throws(()=>m.reconcileGame(s,target),nameVariant?/espn_player_identity/:/espn_box_totals/);
+ }
+});
+test("missing or malformed official minutes never certify name or fallback signatures",()=>{
+ for(const invalid of [null,undefined,NaN,Infinity,-0.1,true,"30:60","1e3",""]){
+  for(const nameVariant of [false,true]){
+   const target=signatureFixture(),s=summary(target);
+   if(nameVariant)s.boxscore.players[0].statistics[0].athletes[0].athlete.displayName="Different Name";
+   target.doc.rows[0].minutes=invalid;
+   a.throws(()=>m.reconcileGame(s,target),/espn_official_minutes_invalid/);
+  }
+ }
+ const target=signatureFixture(),s=summary(target);
+ target.doc.rows[0].minutes="30:15";a.equal(m.reconcileGame(s,target).players[0].playerId,"101");
+ s.boxscore.players[0].statistics[0].athletes[0].stats[0]="29:60";a.throws(()=>m.reconcileGame(s,target),/espn_box_values/);
+});
+test("unknown-minute compatible competitor does not create a false unique fallback",()=>{
+ const target=signatureFixture({ambiguous:true}),s=summary(target);
+ s.boxscore.players[0].statistics[0].athletes[0].athlete.displayName="Different Name";
+ target.doc.rows[1].minutes=null;
+ a.throws(()=>m.reconcileGame(s,target),/espn_player_identity/);
+});

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-17T22:43:41Z",
+  "updatedAt": "2026-12-22T01:05:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -235,6 +235,21 @@
         1186
       ],
       "next": "Workflow-config-only timeouts: V3 report 90->240 min (every report run since Dec 12 cancelled at 90: 48966270662, 49028678296, 49103503848, 49162839434, 49266853524, 49269352644, 49409409163; last success 48889686880 64 min, 48768056605 84 min). Paper grade performance report 20->60 min (cancelled at 20 in 49430176614, 49391029923; successes take 17-18 min). Close after one successful report run of each on main."
+    },
+    {
+      "task": "MODELS-FREEZE-GAPS-20261217",
+      "status": "active",
+      "owner": "claude-models (project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyKVkQrg5SuEpRn5fHRFCMSP)",
+      "paths": [
+        ".github/workflows/nhl-role-usage-model.yml",
+        "scripts/morning-paper-research.cjs (storeFrame/freezeCounts/existingFreezeCounts and NHL goalie hold counts only)",
+        "scripts/morning-goalie-saves-shadow.cjs",
+        "test/morning-paper-calibration.test.cjs",
+        "test/morning-expanded-markets.test.cjs"
+      ],
+      "branch": "claude/project-thread-y8wp2q",
+      "finding": "Dec 17 06/09 receipts: the first archive wake per slot carried NFL/NHL byMarket counts; later wakes returned immutable_freeze_already_exists with no counts. NHL positionShadow is 0 because the only NHL position packet producer (nhl-role-usage-model.yml) had no schedule; last packet Nov 29, readPacket looks back 7 days. NHL saves: every saves offer is withheld unless an official confirmed starter is retained; the goalie evidence retainer covers one reviewed Nov 29 game only. NBA position/shot collectors were held at source_rights_review_required; #1301 (merged) added tracking shot zones separately.",
+      "next": "Acceptance: (1) a scheduled nhl-role-usage-model run on main persists a same-day NHL position packet and the next 06/09 NHL freeze shows positionStatus position_shadow_attached with positionShadow>0; (2) a later wake for an existing slot shows countsSource immutable_summary with byMarket; (3) NHL receipts carry goalieHoldReasons. No frozen model, forecast or threshold change."
     }
   ],
   "handoffs": [

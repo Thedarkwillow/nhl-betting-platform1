@@ -54,3 +54,28 @@ test("goalie saves needs a confirmed source-timed starter, true prior starts and
  a.equal(goalies.prepare({...d,starts:[...starts,{...starts[0],playerId:"5678"}]},at,events).prediction(o),null);
  a.equal(goalies.prepare({...d,readbackAt:tip},at,events).prediction(o),null);
 });
+test("goalie saves holds are counted by reason without changing any forecast",()=>{
+ const o={sport:"NHL",market:"saves",period:"full_game",eventId:"2026020099",playerId:"1234",team:"BUF",opponent:"NYR",startAt:tip,line:25.5};
+ const starts=[{...o,official:true,status:"confirmed",sourceSha256:h,sourceUrl:"https://www.nhl.com/sabres/news/starting-goalie",observedAt:"2026-11-29T17:00:00Z"}];
+ const events=[{sport:"NHL",eventId:o.eventId,startAt:tip,observedAt:starts[0].observedAt,
+  teams:[{code:"BUF"},{code:"NYR"}],roster:[{playerId:o.playerId,team:"BUF",position:"G"}]}];
+ const old=Array.from({length:8},(_,i)=>({eventId:"202602000"+(i+1),startAt:new Date(Date.UTC(2026,10,i+4,17)).toISOString(),
+  availableAt:new Date(Date.UTC(2026,10,i+4,23)).toISOString(),official:true,sourceSha256:h}));
+ const d={kind:"restricted_nhl_goalie_paper_evidence_v1",readbackAt:at,starts,
+  finals:old.map(x=>({...x,playerId:o.playerId,team:"BUF",opponent:"CAR",started:true,saves:27,shotsAgainst:29})),
+  teamShots:old.map(x=>({...x,team:"NYR",opponent:"PIT",shotsOnGoal:31}))};
+ const none=goalies.prepare(null,at,events);
+ a.equal(none.prediction(o),null);a.equal(none.prediction({...o,market:"sog"}),null);
+ a.deepEqual(none.holds,{no_goalie_evidence_as_of_board:1});
+ a.deepEqual(goalies.prepare({...d,readbackAt:tip},at,events).prediction(o),null);
+ const g=goalies.prepare(d,at,events);
+ a.equal(g.prediction(o).confirmedStarter,true);
+ a.equal(g.prediction({...o,playerId:"999"}),null);
+ const p=goalies.prepare({...d,starts:[{...starts[0],status:"projected"}]},at,events);p.prediction(o);
+ const f=goalies.prepare({...d,finals:d.finals.slice(1)},at,events);f.prediction(o);
+ const s=goalies.prepare({...d,teamShots:d.teamShots.slice(4)},at,events);s.prediction(o);
+ a.deepEqual(g.holds,{goalie_not_on_verified_roster:1});
+ a.deepEqual(p.holds,{official_starter_not_confirmed:1});
+ a.deepEqual(f.holds,{insufficient_goalie_starts:1});
+ a.deepEqual(s.holds,{insufficient_opponent_games:1});
+});

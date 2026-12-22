@@ -1,7 +1,7 @@
 "use strict";
 const {test}=require("node:test"),a=require("node:assert/strict");
 const {frame,grade,fit,evaluate,organize,hash}=require("../src/morning-paper-calibration.cjs");
-const {storeFrame,verifyRead,settle,gradeCoverage}=require("../scripts/morning-paper-research.cjs");
+const {storeFrame,verifyRead,settle,gradeCoverage,existingFreezeCounts}=require("../scripts/morning-paper-research.cjs");
 const obs="2026-11-29T17:07:00.000Z",clock="2026-11-29T17:09:00.000Z",tip="2026-11-29T18:00:00.000Z";
 const o={platform:"PrizePicks",sport:"NFL",market:"rushing_yards",offerId:"private",playerId:"player",
  eventId:"event",team:"BUF",opponent:"NYJ",startAt:tip,period:"full_game",line:4,tier:"standard",sides:["Higher","Lower"]};
@@ -214,4 +214,23 @@ test("diagnose mode is read-only and returns per-cohort causes",async()=>{
  const r=await diagnosePending(arc,()=>"2026-12-07T20:00:00.000Z",{loadHistory:()=>[]});
  a.equal(r.mode,"diagnose");a.deepEqual(r.byCohort,{});a.deepEqual(writes,[]);
  a.match(require("node:fs").readFileSync(".github/workflows/morning-paper-calibration.yml","utf8"),/options: \[grade, freeze, grade-intraday, diagnose\]/);
+});
+
+test("a later wake for an already frozen slot reports the frozen counts from the summary or the verified frame",async()=>{
+ const f=frame([o],historic(),options),map=new Map(),arch={putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;},read:async k=>map.get(k)};
+ const stored=await storeFrame(arch,"slot",f,()=>clock);
+ a.equal(stored.summaryStatus,"summary_retained");
+ const before=map.get("slot/frames/"+stored.digest+".json");
+ const viaSummary=await existingFreezeCounts(arch,"slot");
+ a.equal(viaSummary.countsSource,"immutable_summary");a.equal(viaSummary.frozenRows,1);
+ a.deepEqual(viaSummary.byMarket,stored.byMarket);a.equal(viaSummary.digest,stored.digest);
+ map.delete("slot/summary.json");
+ const viaFrame=await existingFreezeCounts(arch,"slot");
+ a.equal(viaFrame.countsSource,"verified_frame_readback");a.deepEqual(viaFrame.byMarket,stored.byMarket);a.equal(viaFrame.holds,null);
+ a.equal(map.get("slot/frames/"+stored.digest+".json"),before);
+ map.set("slot/summary.json",Buffer.from(JSON.stringify({kind:"morning_paper_freeze_summary_v1",digest:"0".repeat(64),rows:1,frozenRows:99})));
+ a.equal((await existingFreezeCounts(arch,"slot")).countsSource,"verified_frame_readback");
+ a.equal((await existingFreezeCounts(arch,"missing")).countsSource,"no_receipt");
+ map.set("bad/receipt.json",Buffer.from("{}"));
+ a.equal((await existingFreezeCounts(arch,"bad")).countsSource,"unverified_readback");
 });

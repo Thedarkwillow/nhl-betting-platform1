@@ -1,6 +1,13 @@
 name: NHL verified workload and position model
 on:
   workflow_dispatch:
+  # Daily NHL position packet before the 06:00/09:00 PT freezes. readPacket only looks back 7 days, so without a
+  # schedule every NHL positionShadow stays empty once the last manual packet ages out.
+  schedule:
+    - cron: '10 3 * * *'
+      timezone: America/Los_Angeles
+    - cron: '40 4 * * *'
+      timezone: America/Los_Angeles
   pull_request:
     paths: &paths
       - 'scripts/nhl-role-usage-challenger.py'
@@ -13,6 +20,9 @@ on:
     paths: *paths
 permissions:
   contents: read
+concurrency:
+  group: nhl-role-usage-model
+  cancel-in-progress: false
 jobs:
   research:
     runs-on: ubuntu-latest
@@ -24,15 +34,24 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s test -p test_nhl_role_usage_challenger.py
-      - name: Reconcile public reports and score all supported markets
+      - name: Protected capture window gate
+        id: gate
         if: github.event_name != 'pull_request'
+        run: |
+          # Late or manual runs do not fetch or write during the protected windows (05:50-07:40, 08:50-10:40 PT).
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then
+            echo '{"status":"protected_window_skip"}'; echo "run=false" >> "$GITHUB_OUTPUT"
+          else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Reconcile public reports and score all supported markets
+        if: github.event_name != 'pull_request' && steps.gate.outputs.run == 'true'
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/nhl-model"
           "$RUNNER_TEMP/nhl-model/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5
           "$RUNNER_TEMP/nhl-model/bin/python" scripts/nhl-role-usage-challenger.py --position-packet "$RUNNER_TEMP/nhl-position-restricted.json" | tee "$RUNNER_TEMP/summary.json"
       - name: Retain verified positions in restricted storage
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.gate.outputs.run == 'true'
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -43,7 +62,7 @@ jobs:
           trap 'rm -f "$f"' EXIT
           node scripts/morning-court-ice-role-shadow.cjs "$f"
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.gate.outputs.run == 'true'
         with:
           name: nhl-workload-position-market-results
           path: ${{ runner.temp }}/summary.json

@@ -182,11 +182,23 @@ test("counts-only NHL event and player diagnostics preserve the exact roster gat
  assert.ok(!JSON.stringify(partial.diagnostics).includes("Unmatched"));
 });
 
+test("lineup rejections distinguish current identity, explicit team-pair conflict and exact date conflict",()=>{
+ const f=nhl(),badDate=structuredClone(f.doc),badTeam=structuredClone(f.doc);
+ badDate.games[0].game_date="2026-12-19";
+ badTeam.games[0].teams[0].team_abbr="CCC";
+ const cases=[[f.doc,[],"no_current_sport_identity"],[f.doc,[{...f.e,identityProofs:[h]}],"current_identity_proof_or_clock_unverified"],[badTeam,[f.e],"source_game_id_team_pair_conflict"],[badDate,[f.e],"source_game_id_game_date_conflict"]];
+ for(const [doc,events,reason] of cases){const r=S.normalize(doc,"NHL",events,[],at);assert.equal(r.rows.length,0);assert.equal(r.diagnostics.counts.no_current_exact_team_date_identity,1);assert.equal(r.diagnostics.counts[reason],1);}
+ const good=S.normalize(f.doc,"NHL",[f.e],[],at);assert.equal(good.diagnostics.counts.matched_event,1);
+});
+
 test("early NBA injury collection permits only exact timely official event reports, not generic team news",async()=>{
  const f=nba(),early="2026-12-21T03:30:00Z";f.e.startAt=early;
  const p=f.doc.games[0].teams[0].players[0],claim={player_name:p.player_name,player_id:p.player_id,team_abbr:"AAA",status_code:"out",source_updated_at:obs,official_game_at:early,official_report_at:at,official_status:"Questionable"};
  const doc={sport:f.doc.sport,count:1,players:[claim]};
- assert.equal(S.normalizeInjuries(doc,"NBA",[f.e],[],at).rows[0]?.kind,"questionable");
+ const exact=S.normalizeInjuries(doc,"NBA",[f.e],[],at);
+ assert.equal(exact.rows[0]?.kind,"questionable");assert.equal(exact.diagnostics.counts.retained_official_game_rows,1);assert.equal(exact.diagnostics.counts.retained_early_official_game_rows,1);
+ const missingReport=S.normalizeInjuries({...doc,players:[{...claim,official_game_at:null}]},"NBA",[f.e],[],at);
+ assert.equal(missingReport.rows.length,0);assert.equal(missingReport.diagnostics.counts.early_nba_official_game_or_report_clock_unverified,1);
  for(const bad of [{official_game_at:startAt},{official_report_at:"2026-12-20T19:06:00Z"},{official_status:"Available"},{official_report_at:"2026-12-19T20:00:00Z"},{official_game_at:null}]){
    assert.equal(S.normalizeInjuries({...doc,players:[{...claim,...bad}]},"NBA",[f.e],[],at).rows.length,0);
  }
@@ -215,3 +227,4 @@ test("early-only trigger cannot call other endpoints when new near-game identiti
  assert.deepEqual(calls,["https://api.prop-line.com/v1/sports/basketball_nba/injuries"]);
  assert.equal(r.paidRequests,0);
 });
+

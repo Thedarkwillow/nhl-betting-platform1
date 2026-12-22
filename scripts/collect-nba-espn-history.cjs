@@ -20,7 +20,14 @@ const alias=x=>({NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",WSH:"WAS",UTAH:"UTA"}[x]??x
 const ZONES=["rim","paint","midrange","corner3","other3"];
 const num=x=>{const v=Number(x);return Number.isFinite(v)?v:null;};
 const pair=x=>{const m=/^(\d+)-(\d+)$/.exec(String(x??""));return m&&+m[1]<=+m[2]?[+m[1],+m[2]]:null;};
-const minutesOf=x=>{const s=String(x??"");if(/^\d+$/.test(s))return +s;const m=/^(\d+):(\d{2})$/.exec(s);return m?+m[1]+(+m[2])/60:null;};
+// Official archives store finite nonnegative numeric decimal minutes; ESPN often uses integer or MM:SS text.
+// Never interpret an invalid clock as a compatible observation.
+const minutesOf=x=>{
+ if(typeof x==="number")return Number.isFinite(x)&&x>=0?x:null;
+ if(typeof x!=="string")return null;
+ const m=/^(\d+)(?::(\d{2}))?$/.exec(x);if(!m||m[2]!==undefined&&+m[2]>=60)return null;
+ const v=+m[1]+(m[2]===undefined?0:+m[2]/60);return Number.isFinite(v)?v:null;
+};
 
 function zoneOf(x,y,v){// ESPN feet: basket at (25,1); same mapping as the existing reconciled fallback.
  const dist=Math.hypot(x-25,y-1),xl=(x-25)*10,yl=(y-1)*10;
@@ -67,12 +74,14 @@ function reconcileGame(summary,target){
    // Identity: unique normalized name on the team; otherwise exactly one not-yet-matched official player with the
    // identical box signature (points, rebounds, assists, threes, minutes within 1). Anything else quarantines.
    let found=off.filter(r=>canon(r.player)===canon(name)&&!used.has(r.playerId)),identityMethod="name";
+   // Unknown-minute competitors remain ambiguous: do not discard them to force a unique identity.
    if(found.length!==1){identityMethod="box_signature";found=off.filter(r=>!used.has(r.playerId)&&r.points===v.pts&&r.rebounds===v.reb&&r.assists===v.ast&&r.threePointersMade===tp[0]&&
     (minutesOf(r.minutes)===null||Math.abs(minutesOf(r.minutes)-min)<=1));}
    if(found.length!==1)throw Error("espn_player_identity");
    const r=found[0];used.add(r.playerId);
    const offMin=minutesOf(r.minutes);
-   if(v.pts!==r.points||v.reb!==r.rebounds||v.ast!==r.assists||tp[0]!==r.threePointersMade||(offMin!==null&&Math.abs(offMin-min)>1))throw Error("espn_box_totals");
+   if(offMin===null)throw Error("espn_official_minutes_invalid");
+   if(v.pts!==r.points||v.reb!==r.rebounds||v.ast!==r.assists||tp[0]!==r.threePointersMade||Math.abs(offMin-min)>1)throw Error("espn_box_totals");
    const row={playerId:String(r.playerId),espnId,identityMethod,team,starter:p.starter===true,minutes:Math.round(min*100)/100,fgm:fg[0],fga:fg[1],tpm:tp[0],tpa:tp[1],ftm:ft[0],fta:ft[1],
     oreb:v.oreb,dreb:v.dreb,tov:v.tov,pf:v.pf,pts:v.pts,zones:null};
    players.push(row);byEspn.set(espnId,row);

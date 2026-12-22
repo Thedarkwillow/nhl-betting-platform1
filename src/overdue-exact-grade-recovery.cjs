@@ -28,7 +28,7 @@ const historicalProofs=new WeakMap();
 async function discoverOlder(a,targets,{now,clock=Date.now,allowed=async()=>false,
  deadlineMs=180000,maxNewDocuments=6,read=(a,k)=>require("./settlement-archive.cjs").readSettlement(a,k,{maxBytes:256000000})}={}){
  const t=dt(now),before=day(dt(day(t)+"T12:00:00Z")-86400000),floor=day(dt(day(t)+"T12:00:00Z")-21*86400000);
- const result={rows:[],complete:new Set(),counts:{targetDates:0,completeDates:0,keysProbed:0,missing:0,sourceReads:0,cached:0,projectionRows:0,rejected:0,budgetLimited:0,resourceLimited:0}};
+ const result={rows:[],complete:new Set(),counts:{targetDates:0,completeDates:0,keysProbed:0,missing:0,sourceReads:0,cached:0,projectionRows:0,rejected:0,budgetLimited:0,resourceLimited:0,afterCapMissing:0,presenceProbes:0,rejectionReasons:{}}};
  const c=result.counts;
  if(!Number.isFinite(t)||!Number.isInteger(maxNewDocuments)||maxNewDocuments<1||maxNewDocuments>48||!(deadlineMs>0&&deadlineMs<=300000)||!await allowed())return result;
  const deadline=clock()+deadlineMs,needed=new Map(),byDate=new Map(),passed=new Set();
@@ -42,6 +42,7 @@ async function discoverOlder(a,targets,{now,clock=Date.now,allowed=async()=>fals
  }
  c.targetDates=byDate.size;
  const safe=()=>clock()<deadline&&!protectedWindow(clock());
+ const reject=reason=>{c.rejected++;c.rejectionReasons[reason]=(c.rejectionReasons[reason]??0)+1;};
  for(const [date,wanted] of [...byDate].sort(([a],[b])=>a.localeCompare(b))){
   const scopeDigest=sha(encode([...wanted].sort()));let complete=true,projected=[];
   for(let n=0;n<48;n++){
@@ -64,7 +65,19 @@ async function discoverOlder(a,targets,{now,clock=Date.now,allowed=async()=>fals
     }else{
      // Once the read budget is exhausted, do not fetch an unknown large object.
      // Cached receipts earlier in the date were still re-read and verified.
-     if(c.sourceReads>=maxNewDocuments){c.budgetLimited++;complete=false;break;}
+     if(c.sourceReads>=maxNewDocuments){
+      // Do not fetch another large settlement. A bounded one-byte range
+      // is enough to distinguish a real 404 from an existing unprobed object.
+      // Never retain presence-only bodies or certify a nonempty object here.
+      if(typeof a.readRange==="function"){
+       const presence=await a.readRange(source,0,0);c.presenceProbes++;
+       if(!safe()){c.budgetLimited++;complete=false;break;}
+       if(presence===null){c.keysProbed++;c.missing++;c.afterCapMissing++;continue;}
+       if(!presence||!Number.isSafeInteger(presence.total)||presence.total<1||
+         !Buffer.isBuffer(presence.bytes)||presence.bytes.length!==1)throw Error("old_discovery_presence_contract");
+      }
+      c.budgetLimited++;complete=false;break;
+     }
      // The normal 21-day loader and official history are already resident.
      // Leave ample headroom for one decoded 256 MB document; never grow the
      // existing report runner timeout or heap to force a recovery.
@@ -76,10 +89,14 @@ async function discoverOlder(a,targets,{now,clock=Date.now,allowed=async()=>fals
      x={kind:"restricted_exact_overdue_discovery_v1",date,source,scopeDigest,sourceDigest:got.digest,sourceBytes:got.bytes,
        sourceRows:got.doc.grades.length,rows:got.doc.grades.filter(r=>wanted.has(Q.gradeJoinKey(r)))};
      const b=encode(x),d=sha(b);
-     if(b.length>16*1024*1024||!safe()||!await allowed())throw Error("old_discovery_budget");
+     if(b.length>16*1024*1024)throw Error("old_discovery_projection_too_large");
+     if(!safe())throw Error("old_discovery_deadline_or_protection");
+     if(!await allowed())throw Error("old_discovery_admission_held");
      await a.putIfAbsent(base+d+".json",b);
      const rb=await a.read(base+d+".json",{missingOk:true});
-     if(!Buffer.isBuffer(rb)||!b.equals(rb)||!safe()||!await allowed())throw Error("old_discovery_readback");
+     if(!Buffer.isBuffer(rb)||!b.equals(rb))throw Error("old_discovery_readback");
+     if(!safe())throw Error("old_discovery_deadline_or_protection");
+     if(!await allowed())throw Error("old_discovery_admission_held");
      const i=encode({kind:"restricted_exact_overdue_discovery_index_v1",date,source,scopeDigest,digest:d,readbackAt:new Date(clock()).toISOString()});
      await a.putIfAbsent(base+"receipt.json",i);
      const ir=await a.read(base+"receipt.json",{missingOk:true});
@@ -87,10 +104,18 @@ async function discoverOlder(a,targets,{now,clock=Date.now,allowed=async()=>fals
     }
     c.keysProbed++;projected.push(...x.rows);
     if(projected.length+result.rows.length>100000){complete=false;c.resourceLimited++;break;}
-   }catch(e){if(e?.message==="settlement_archive_too_large")c.resourceLimited++;else c.rejected++;complete=false;break;}
+   }catch(e){
+    const reason=e?.message;
+    if(["settlement_archive_too_large","old_discovery_projection_too_large","r2_object_too_large"].includes(reason))c.resourceLimited++;
+    else if(reason==="old_discovery_deadline_or_protection")c.budgetLimited++;
+    else reject(["old_discovery_receipt","old_discovery_digest","old_discovery_projection","old_discovery_source",
+      "old_discovery_readback","old_discovery_index_readback","old_discovery_admission_held","old_discovery_presence_contract",
+      "invalid_settlement_archive","r2_range_mismatch","r2_read_denied"].includes(reason)?reason:"source_or_archive_read_failed");
+    complete=false;break;
+   }
   }
   if(complete){passed.add(date);c.completeDates++;result.rows.push(...projected);c.projectionRows+=projected.length;}
-  if(!safe()||c.sourceReads>=maxNewDocuments)break;
+  if(!safe())break;
  }
  for(const [k,ds] of needed)if(ds.every(d=>passed.has(d)))result.complete.add(k);
  // In-process provenance: no caller-provided boolean can waive older discovery.

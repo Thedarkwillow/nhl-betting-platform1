@@ -161,3 +161,23 @@ test("recovery guard classifies actual admission blockers without leaking reques
  await run({client:async()=>({ok:true,json:async()=>({total_count:1,workflow_runs:[{workflow_id:434818902}]})})},"morning_calibration_overlap",{runStatus:"in_progress"});
  let calls=0;await run({clock:()=>Date.parse(calls++?"2026-12-21T18:40:00Z":"2026-12-21T16:49:00Z")},"protected_capture_window_after_listing");
 });
+
+test("after the document cap, authoritative one-byte 404 probes finish closed dates without reading more large settlements",async()=>{
+ const x=olderFixture(),k=x.source("2026-12-18","0000",[]);let probes=0;
+ x.arc.readRange=async(key,start,end)=>{a.equal(start,0);a.equal(end,0);probes++;const b=x.arc.m.get(key);return b?{total:b.length,bytes:b.subarray(0,1)}:null;};
+ const p=await x.prepareOlder(t,{maxNewDocuments:1});
+ a.equal(p.recovered.length,1);a.equal(p.count.olderDiscovery.sourceReads,1);a.equal(p.count.olderDiscovery.completeDates,2);
+ a.equal(p.count.olderDiscovery.afterCapMissing,95);a.equal(probes,95);a.equal(x.arc.reads.get(k),1);
+ // An existing unscanned document is never interpreted as missing or certified.
+ const y=olderFixture();y.source("2026-12-18","0000",[]);const second=y.source("2026-12-18","0030",[]);
+ y.arc.readRange=async k=>{const b=y.arc.m.get(k);return b?{total:b.length,bytes:b.subarray(0,1)}:null;};
+ const held=await y.prepareOlder(t,{maxNewDocuments:1});
+ a.equal(held.recovered.length,0);a.equal(held.count.olderDiscovery.completeDates,1);a.equal(held.count.olderDiscovery.sourceReads,1);
+ a.equal(y.arc.reads.get(second),undefined);a.equal(held.count.olderDiscovery.budgetLimited,1);
+});
+test("presence errors and damaged cache are classified without leaking arbitrary messages or marking complete",async()=>{
+ const x=olderFixture();x.source("2026-12-18","0000",[]);x.arc.readRange=async()=>({total:100,bytes:Buffer.alloc(2)});
+ const p=await x.prepareOlder(t,{maxNewDocuments:1});a.equal(p.recovered.length,0);a.ok(p.count.olderDiscovery.rejectionReasons.old_discovery_presence_contract>=1);
+ const y=olderFixture();const r=y.arc.read;y.arc.read=async k=>{if(k.endsWith("intraday-0000.json"))throw Error("fixture-untrusted-message");return r(k);};
+ const held=await y.prepareOlder();a.equal(held.recovered.length,0);a.ok(held.count.olderDiscovery.rejectionReasons.source_or_archive_read_failed>=1);a.ok(!JSON.stringify(held.count).includes("fixture-untrusted-message"));
+});

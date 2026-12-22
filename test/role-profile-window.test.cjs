@@ -1,0 +1,20 @@
+"use strict";
+const {test}=require("node:test"),a=require("node:assert/strict"),S=require("../src/role-profile-window.cjs");
+const PP=require("../scripts/collect-nhl-power-play-workload.cjs"),N=require("../scripts/nhl-pp-final-schedule.cjs"),{createHash}=require("node:crypto");
+const at="2026-12-22T03:00:00Z",clock=Date.parse(at),e=(sport,h)=>({sport,startAt:new Date(clock+h*3600000).toISOString(),observedAt:"2026-12-22T02:50:00Z",teams:[{code:"BOS"},{code:"TOR"}]});
+test("no near games still prepares only the next verified slate within 24h; never makes distant NFL live",()=>{
+ const events=[e("NBA",20),e("NBA",22),e("NBA",30),e("NHL",17),e("NHL",23),e("NFL",17),e("NBA",-.5),{...e("NHL",19),observedAt:"2026-12-22T04:00:00Z"}];
+ const q=S.scopes(events,clock);a.equal(q.near.length,0);a.equal(q.history.NBA.mode,"archive_only");a.equal(q.history.NBA.events.length,2);a.equal(q.history.NHL.events.length,2);
+});
+test("near-game collection retains original six-hour scope; no added tomorrow live calls",()=>{
+ const q=S.scopes([e("NBA",1),e("NBA",21),e("NHL",23),e("NFL",4)],clock);
+ a.equal(q.near.length,2);a.equal(q.history.NBA.mode,"near_game");a.equal(q.history.NBA.events.length,1);a.equal(q.history.NHL.mode,"archive_only");
+});
+test("NHL existing archive selectors default to six hours; only explicit archive mode admits next-day teams",async()=>{
+ const event=e("NHL",20),digest="a".repeat(64),startAt="2026-12-14T00:00:00Z",eventId="2026020123";
+ const rp={packetSha256:digest,readbackAt:"2026-12-22T02:00:00Z",rows:Array.from({length:36},(_,i)=>({eventId,startAt,team:i<18?"BOS":"TOR",opponent:i<18?"TOR":"BOS",playerId:String(i+1),minutes:15}))};
+ a.equal(PP.eligible(rp,[event],at).length,0);a.equal(PP.eligible(rp,[event],at,{lookaheadHours:24}).length,1);a.throws(()=>PP.eligible(rp,[event],at,{lookaheadHours:48}),/nhl_profile_lookahead/);
+ const day=N.anchors(at)[1],k="morning/nhl-pp-workload-v1/schedules/"+day,raw=Buffer.from(JSON.stringify({gameWeek:[{games:[{id:Number(eventId),startTimeUTC:startAt,gameState:"OFF",awayTeam:{abbrev:"BOS"},homeTeam:{abbrev:"TOR"}}]}]})),hash=createHash("sha256").update(raw).digest("hex");
+ const arc={read:async path=>path===k+"/receipt.json"?Buffer.from(JSON.stringify({kind:"nhl_pp_official_schedule_receipt_v1",digest:hash,observedAt:"2026-12-20T02:00:00Z",readbackAt:"2026-12-20T02:01:00Z"})):path===k+"/"+hash+".json"?raw:null};
+ a.equal((await N.read(arc,[event],at)).length,0);a.equal((await N.read(arc,[event],at,{lookaheadHours:24})).length,1);
+});

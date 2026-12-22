@@ -432,9 +432,16 @@ async function recoverDelivery(a,token,channel,base,it,client,botId,now,record){
 async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false,windowException=null,record=null,researchDeadline=Infinity}={}){
  if(windowException!==null&&items.some(it=>it.dest!=="goblinWatchlist"||it.deliveryType==="incompleteContextResearch"))throw Error("window_exception_scope");
  const blocked=t=>protectedWindow(t)&&!watchlistWindowException(t,windowException);
- const token=env.DISCORD_BOT_TOKEN,res={sent:0,alreadyClaimed:0,unconfirmedClaims:0,failed:0,expired:0,byDest:{},routingMode:cfg.split?"split":"legacy",byRoute:{}};
+ const token=env.DISCORD_BOT_TOKEN,res={sent:0,alreadyClaimed:0,unconfirmedClaims:0,failed:0,expired:0,byDest:{},routingMode:cfg.split?"split":"legacy",byRoute:{},researchDispositionByRoute:{}};
  const sentMembers=[];Object.defineProperty(res,"sentMembers",{value:sentMembers,enumerable:false});
  const capSent={};let recoveryAttempts=0;
+ const markResearch=(it,outcome)=>{
+  if(!["watchlistBatch","incompleteContextResearch"].includes(it.deliveryType))return;
+  const tier=it.dest==="standardWatchlist"?"standard":it.dest==="goblinWatchlist"?"goblin":"unverified";
+  const members=it.members??[],sport=members[0]?.sport;
+  const key=tier!=="unverified"&&["NBA","NHL","NFL"].includes(sport)&&members.every(m=>m.sport===sport)?tier+"."+sport+"."+it.deliveryType:"unverified";
+  const by=res.researchDispositionByRoute[key]??(res.researchDispositionByRoute[key]={});by[outcome]=(by[outcome]??0)+1;
+ };
  const recover=async (channel,base,it)=>{if(!production||recoveryAttempts>=10)return false;recoveryAttempts++;
   if(!await recoverDelivery(a,token,channel,base,it,client,botId,now,record))return false;
   res.recoveredClaims=(res.recoveredClaims??0)+1;return true;};
@@ -443,9 +450,9 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   if(blocked(now())){res.protectedWindow=true;break;}
   const incomplete=it.deliveryType==="incompleteContextResearch";
   const research=incomplete||it.deliveryType==="watchlistBatch";
-  if(production&&research&&now()>=researchDeadline){res.deferredResearch=(res.deferredResearch??0)+1;continue;}
-  if(incomplete){if(!production||!record||!await incompleteDelivery.allowed(a,it,now(),{load:freshBoard.load,protectedWindow})){res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;continue;}}
-  else if(production&&!fullContextDelivery.allowed(it,now())){res.fullContextHeld=(res.fullContextHeld??0)+1;continue;}
+  if(production&&research&&now()>=researchDeadline){res.deferredResearch=(res.deferredResearch??0)+1;markResearch(it,"deferred");continue;}
+  if(incomplete){if(!production||!record||!await incompleteDelivery.allowed(a,it,now(),{load:freshBoard.load,protectedWindow})){res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;markResearch(it,"held");continue;}}
+  else if(production&&!fullContextDelivery.allowed(it,now())){res.fullContextHeld=(res.fullContextHeld??0)+1;markResearch(it,"held");continue;}
   // No numeric cap on research watchlists. Normal movement/recommendation and results routes retain their existing caps.
   const watchSent=(res.byDest.goblinWatchlist??0)+(res.byDest.standardWatchlist??0);
   const tier=it.dest==="standardWatchlist"?"standard":"goblin";
@@ -453,14 +460,14 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   const capKey=pre?.status==="routed"?tier+"."+pre.key:it.dest;
   if(production&&!research&&(WATCHLIST_DESTS.has(it.dest)?(capSent[capKey]??0)>=4:res.sent-watchSent>=4))continue;
   if(!(DESTS.includes(it.dest)||WATCHLIST_DESTS.has(it.dest)&&watchlistChannel(cfg,it.dest)&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch","watchlistRecord","watchlistTest","incompleteContextResearch"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
-  if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;continue;}
+  if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;markResearch(it,"expired");continue;}
   const verified=verifiedRoutes.get(cfg);
   if(WATCHLIST_DESTS.has(it.dest)&&(env.REQUIRE_GOBLIN_ROUTES==="1"&&!verified||verified?.raw!==(env.ELITE_STRIKERS_GOBLIN_ROUTES||undefined)))throw Error("routes_unverified");
   const std=verifiedStandardRoutes.get(cfg);
   if(it.dest==="standardWatchlist"&&((env.REQUIRE_STANDARD_ROUTES==="1"||env.ELITE_STRIKERS_STANDARD_ROUTES)&&!std||std?.raw!==(env.ELITE_STRIKERS_STANDARD_ROUTES||undefined)))throw Error("standard_routes_unverified");
   const target=early?routing.selectRoute(it,early.active,tier):{status:"legacy"};
   if(it.deliveryType==="watchlistTest"&&(target.status!=="routed"||target.key!==(it.testSport??"results")))throw Error("test_route_unverified");
-  if(incomplete&&(target.status!=="routed"||target.key!==it.members?.[0]?.sport)){res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;continue;}
+  if(incomplete&&(target.status!=="routed"||target.key!==it.members?.[0]?.sport)){res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;markResearch(it,"held");continue;}
   if(target.status==="blocked")throw Error("invalid_"+tier+"_route");
   const channel=target.status==="routed"?target.channel:WATCHLIST_DESTS.has(it.dest)?watchlistChannel(cfg,it.dest):cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
   if(!snow(channel))throw Error("unverified_platform_route");
@@ -471,33 +478,33 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
    const prior=await a.read(ledger(channel)+"-confirmed.json",{missingOk:true});
    if(prior){
     let receipt;try{receipt=JSON.parse(prior.toString());}catch{}
-    if(receipt?.kind==="discord_delivery_receipt_v2"&&digest(receipt.proof))res.alreadyClaimed++;
-    else res.unconfirmedClaims++;
+    if(receipt?.kind==="discord_delivery_receipt_v2"&&digest(receipt.proof)){res.alreadyClaimed++;markResearch(it,"alreadyClaimed");}
+    else{res.unconfirmedClaims++;markResearch(it,"unconfirmedClaims");}
     continue;
    }
-   if(await a.read(ledger(channel)+"-reserved.json",{missingOk:true})){if(await recover(channel,ledger(channel),it))res.alreadyClaimed++;else res.unconfirmedClaims++;continue;}
+   if(await a.read(ledger(channel)+"-reserved.json",{missingOk:true})){if(await recover(channel,ledger(channel),it)){res.alreadyClaimed++;markResearch(it,"alreadyClaimed");}else{res.unconfirmedClaims++;markResearch(it,"unconfirmedClaims");}continue;}
   }
   const confirmedKey=base+"-confirmed.json",reservedKey=base+"-reserved.json",reservedAt=now();
   const reservation={at:new Date(reservedAt).toISOString(),...(incomplete?{item:it,itemDigest:hash(JSON.stringify(it))}:{})};
   if(!await a.putIfAbsent(reservedKey,Buffer.from(JSON.stringify(reservation)+"\n"))){
    const existing=await a.read(confirmedKey,{missingOk:true});
-   if(existing){let receipt;try{receipt=JSON.parse(existing.toString("utf8"));}catch{}if(receipt?.kind==="discord_delivery_receipt_v2"&&digest(receipt.proof)){res.alreadyClaimed++;continue;}}
-   if(await recover(channel,base,it))res.alreadyClaimed++;else res.unconfirmedClaims++;continue;
+   if(existing){let receipt;try{receipt=JSON.parse(existing.toString("utf8"));}catch{}if(receipt?.kind==="discord_delivery_receipt_v2"&&digest(receipt.proof)){res.alreadyClaimed++;markResearch(it,"alreadyClaimed");continue;}}
+   if(await recover(channel,base,it)){res.alreadyClaimed++;markResearch(it,"alreadyClaimed");}else{res.unconfirmedClaims++;markResearch(it,"unconfirmedClaims");}continue;
   }
-  if(blocked(now())||(it.expiresAt!==undefined&&!(it.expiresAt>now()))){res.expired++;continue;}
-  if(!incomplete&&production&&!fullContextDelivery.allowed(it,now())){res.fullContextHeld=(res.fullContextHeld??0)+1;continue;}
+  if(blocked(now())||(it.expiresAt!==undefined&&!(it.expiresAt>now()))){res.expired++;markResearch(it,"expired");continue;}
+  if(!incomplete&&production&&!fullContextDelivery.allowed(it,now())){res.fullContextHeld=(res.fullContextHeld??0)+1;markResearch(it,"held");continue;}
   const r=await api(client,token,"POST","/channels/"+channel+"/messages",{content:it.content,nonce:hash(base).slice(0,24),enforce_nonce:true,allowed_mentions:{parse:[]}},incomplete?()=>incompleteDelivery.allowed(a,it,now(),{load:freshBoard.load,protectedWindow}):null);
-  if(r.stopped){res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;continue;}
+  if(r.stopped){res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;markResearch(it,"held");continue;}
   const j=r.status===200||r.status===201?await r.json():null;
-  if(!j||!snow(j.id)||j.channel_id!==channel||(botId&&j.author?.id!==botId)||j.content!==it.content){res.failed++;break;}
+  if(!j||!snow(j.id)||j.channel_id!==channel||(botId&&j.author?.id!==botId)||j.content!==it.content){res.failed++;markResearch(it,"failed");break;}
   const deliveredAt=Date.parse(j.timestamp);
   if(incomplete){
    // Never certify a late/ambiguous post as a timely candidate. Confirm the
    // exact immutable post manifest before the delivery receipt; a failed
    // manifest can then recover from the reserved original message safely.
-   if(!(deliveredAt>=reservedAt-2000&&deliveredAt<=now()+2000&&deliveredAt<it.expiresAt)){res.failed++;break;}
+   if(!(deliveredAt>=reservedAt-2000&&deliveredAt<=now()+2000&&deliveredAt<it.expiresAt)){res.failed++;markResearch(it,"failed");break;}
    try{await record(it.members,deliveredAt);res.manifests=(res.manifests??0)+1;}
-   catch{res.manifestFailed=true;res.failed++;break;}
+   catch{res.manifestFailed=true;res.failed++;markResearch(it,"failed");break;}
   }
   const bytes=Buffer.from(JSON.stringify({kind:"discord_delivery_receipt_v2",proof:hash(channel+"|"+j.id)})+"\n");
   await a.putIfAbsent(confirmedKey,bytes);
@@ -509,13 +516,13 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   // leave a confirmed pick out of the history that suppresses repeats. A failed record stops all further sends.
   if(!incomplete&&it.members?.length&&record){
    try{await record(it.members);res.manifests=(res.manifests??0)+1;}
-   catch{res.manifestFailed=true;res.failed++;break;}
+   catch{res.manifestFailed=true;res.failed++;markResearch(it,"failed");break;}
   }
   // Only increment after the exact Discord response and immutable receipt readback succeed.
   // Report fixed enums only, never names, thresholds, channel IDs, message IDs or content.
   const type=["namedObservation","watchlistBatch","watchlistRecord","watchlistTest","qualified","aggregate","incompleteContextResearch"].includes(it.deliveryType)?it.deliveryType:"other";
   const routeKey=target.status==="routed"?tier+"."+target.key+"."+type:(cfg.split?it.platform:"legacy")+"."+it.dest+"."+type;
-  res.byRoute[routeKey]=(res.byRoute[routeKey]??0)+1;
+  res.byRoute[routeKey]=(res.byRoute[routeKey]??0)+1;markResearch(it,"confirmed");
  }
  return res;
 }

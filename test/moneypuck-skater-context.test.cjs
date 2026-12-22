@@ -22,3 +22,32 @@ test("restricted digest readback receipt is idempotent; no writes for no final o
  a.equal((await M.write(archive,{...r,rows:[]},opt)).status,"no_exact_official_matches");
  a.equal((await M.write(archive,r,{...opt,protectedWindow:()=>true})).status,"protected_window_skip");a.equal(s.size,2);
 });
+
+test("global Pacific day claim respects completed legacy seasons, legacy day and persistent season locks",async()=>{
+ const objects=new Map(),archive={read:async k=>objects.get(k)??null,putIfAbsent:async(k,b)=>{if(objects.has(k))return false;objects.set(k,b);return true;}};
+ let t=Date.parse("2026-12-22T09:00:00Z");
+ const opt={clock:()=>t,protectedWindow:()=>false};
+ a.equal((await M.claimDownload(archive,2025,opt)).reason,"season_archive_already_verified");
+ a.equal((await M.claimDownload(archive,2026,opt)).reason,"season_archive_already_verified");
+ a.equal((await M.claimDownload(archive,2024,opt)).reason,"legacy_day_already_claimed");a.equal(objects.size,0);
+ t=Date.parse("2026-12-23T08:00:00Z");
+ const prefix="morning/moneypuck-skater-context-v1/";
+ objects.set(prefix+"attempts/2026/2026-12-23.json",Buffer.from("legacy"));
+ a.equal((await M.claimDownload(archive,2024,opt)).reason,"legacy_day_already_claimed");
+ objects.clear();
+ objects.set(prefix+"attempts-v2/days/2026-12-23.json",Buffer.from("other season"));
+ a.equal((await M.claimDownload(archive,2024,opt)).reason,"day_already_claimed");
+ objects.clear();
+ const [x,y]=await Promise.all([M.claimDownload(archive,2024,opt),M.claimDownload(archive,2024,opt)]);
+ a.equal([x,y].filter(v=>v.claimed).length,1);a.equal(objects.size,2);
+ t=Date.parse("2026-12-24T08:00:00Z");
+ a.equal((await M.claimDownload(archive,2024,opt)).reason,"season_already_attempted");a.equal(objects.size,2);
+});
+test("claim fails closed on protected clock or day crossing without authorizing a download",async()=>{
+ let puts=0;const archive={read:async()=>null,putIfAbsent:async()=>{puts++;return true;}};
+ const t=Date.parse("2026-12-23T08:00:00Z");
+ a.equal((await M.claimDownload(archive,2024,{clock:()=>t,protectedWindow:()=>true})).claimed,false);
+ a.equal(puts,0);
+ let i=0;const now=()=>++i>2?t+86400000:t;
+ a.equal((await M.claimDownload(archive,2024,{clock:now,protectedWindow:()=>false})).claimed,false);a.equal(puts,0);
+});

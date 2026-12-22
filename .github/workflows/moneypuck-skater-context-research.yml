@@ -33,7 +33,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - name: Claim at most one authorized source download per Pacific day and season
+      - name: Claim globally at most one authorized download per Pacific day; never repeat a season
         id: claim
         env:
           SEASON: ${{ inputs.season }}
@@ -45,14 +45,16 @@ jobs:
       - name: Collect authorized public download and reconcile to official NHL finals
         if: steps.claim.outputs.claimed == 'true'
         env:
+          CLAIMED_DATE: ${{ steps.claim.outputs.claimed_date }}
           SEASON: ${{ inputs.season }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: |
+          if [ "$(TZ=America/Los_Angeles date +%F)" != "$CLAIMED_DATE" ]; then echo '{"status":"claim_day_changed"}'; exit 0; fi
           m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
-          if { [ "$m" -ge 350 ] && [ "$m" -lt 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -lt 640 ]; }; then echo '{"status":"protected_window_skip"}'; exit 0; fi
+          if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then echo '{"status":"protected_window_skip"}'; exit 0; fi
           umask 077
           python3 scripts/collect-moneypuck-skater-context.py --season "$SEASON" --output "$RUNNER_TEMP/moneypuck-context.json"
           NODE_OPTIONS=--max-old-space-size=6144 node scripts/archive-moneypuck-skater-context.cjs "$RUNNER_TEMP/moneypuck-context.json"

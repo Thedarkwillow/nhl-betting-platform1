@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-22T01:15:00Z",
+  "updatedAt": "2026-12-22T01:40:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -107,26 +107,29 @@
     },
     {
       "task": "ESPORTS-DOTA-BIND-CADENCE",
-      "status": "active",
-      "next": "Binding manifest runs at 15:45Z and 18:45Z, right after the protected capture windows, so morning-board Dota offers bind before start.",
-      "prs": []
+      "status": "transferred",
+      "next": "Transferred to chatgpt by owner on Dec 20 PT (handoff cg-20261220-esports-owner-transfer, #1308). This lane does not edit these paths until chatgpt hands back with evidence.",
+      "prs": [],
+      "transferredTo": "chatgpt"
     },
     {
       "task": "ESPORTS-CS2-KAGGLE-FORECASTS",
-      "status": "active",
-      "next": "Kaggle v15 still latest (history cron 02:25Z daily). 78 rows pending dataset_not_yet_past_start. Dec 13 21:45Z capture: 6 games, 0 bound (3 too_few_exact_names, 3 one_team_only; 19 of 30 partner names in Kaggle at any time). Coverage gap, not a naming bug (norm is case-insensitive). Resume: grade after v16; no guessing.",
+      "status": "transferred",
+      "next": "Transferred to chatgpt by owner on Dec 20 PT (handoff cg-20261220-esports-owner-transfer, #1308). This lane does not edit these paths until chatgpt hands back with evidence.",
       "prs": [
         1106,
         1109
-      ]
+      ],
+      "transferredTo": "chatgpt"
     },
     {
       "task": "ESPORTS-DOTA-PENDING-8",
-      "status": "active",
-      "next": "8 Dota rows pending no_series_found_after_24h; grading now also checks the bound player's own OpenDota match list (verified match documents only). Resume: keep pending (no OpenDota team or player match evidence as of run 48947545336); they grade automatically if OpenDota adds the series. Never fabricate.",
+      "status": "transferred",
+      "next": "Transferred to chatgpt by owner on Dec 20 PT (handoff cg-20261220-esports-owner-transfer, #1308). This lane does not edit these paths until chatgpt hands back with evidence.",
       "prs": [
         1109
-      ]
+      ],
+      "transferredTo": "chatgpt"
     },
     {
       "task": "ESPORTS-VALORANT-FINAL-EVIDENCE",
@@ -140,13 +143,15 @@
     },
     {
       "task": "ESPORTS-GOLGG-TIMEOUT",
-      "status": "done",
+      "status": "active",
       "paths": [
-        ".github/workflows/golgg-lol-collection.yml"
+        "scripts/collect-golgg-lol.cjs",
+        "test/collect-golgg-lol.test.cjs"
       ],
-      "next": "Verified: run 49171825730 (Dec 13 22:20Z dispatch) completed both passes in 22 min under the 40-minute limit (collect job 22:21:47-22:44:01Z).",
+      "next": "Reopened Dec 22: collect job grew from ~31 to ~39 min (serial R2 reads of 5,500+ history and 3,000+ full-stats done markers) and hit the 40-minute limit in runs 50400556008, 50727387407, 50913164049. PR #1344 reads done markers 16-way concurrently in 64-entry chunks; gol.gg requests stay serial and paced. Verify the next scheduled collect finishes well under 40 min.",
       "prs": [
-        1142
+        1142,
+        1344
       ]
     },
     {
@@ -281,6 +286,7 @@
     "Dec 17 10:45Z run: no failed esports runs since 07:50Z (new-prop watch 50033377793, Valorant offers 50033340228, COD offers 50032742365, VLR 50031219557, OpenDota 50019414105, BreakingPoint 50019414307, final-evidence audit 50020529267 all success; gol.gg 50030264113 in progress). No new handoffs to claude-esports. No code change. Next: CS2 grading on Kaggle v16 (v15 at last check); Dota 8 pending.",
     "Dec 17 19:45Z run: binding-manifest run 50136903661 hit the 20-min limit (Dota freeze read OpenDota history serially). Fixed and merged in #1267 (readAll concurrency 16). Verified by run 50145399331: success in seconds; Dota 6 of 20 bound, freeze 6 alreadyStarted (board 14:06Z, bound 20:27Z), 0 frozen; CS2 102 noEvent. Next: Dota offers bind too late to freeze (handoff cm-2026-12-10-binding-cadence with claude-infrastructure); CS2 waits for Kaggle v16; Dota 8 pending.",
     "Dec 17 22:45Z run: no failed esports runs since 19:45Z (new-prop watch 50172826596, VLR 50172458586, OpenDota 50171699124, binding manifest 50145399331 all success; gol.gg 50171703222 in progress). Kaggle still v15 (50150614466 version_already_archived, upstream lastUpdated 2026-12-12T23:50Z). No new handoffs to claude-esports. No code change. Next: Dota offers bind too late to freeze (cm-2026-12-10-binding-cadence); CS2 grading on Kaggle v16; Dota 8 pending.",
-    "Dec 22 01:15Z run (resumption after Dec 18-22 absence): lane resumed by scheduled task. Esports workflows healthy in last 24h: COD offers 50880573795, Valorant offers 50867192392, VLR 50900864268, new-prop watch 50939244366 all success (one watch dispatch 50926994120 cancelled, superseded). Transferred to chatgpt and NOT edited here: Dota bind cadence/pending grading, CS2/LoL forecast/archive (scripts/esports-dota-*.cjs, scripts/esports-cs2-offers.cjs, scripts/esports-qualification-reader.cjs, esports-new-prop-watch.yml); temporary Valorant ordered-map coverage of scripts/collect-vlr-valorant.cjs until 2026-12-22T14:51Z. This lane keeps COD, Valorant offers, NBA roster identity. No code change this run; no running jobs. Next safe step: after chatgpt hands back (or temporary coverage expires and chatgpt records handback), re-read chatgpt.json claims and PRs before touching those paths."
+    "Dec 22 01:15Z run (resumption after Dec 18-22 absence): lane resumed by scheduled task. Esports workflows healthy in last 24h: COD offers 50880573795, Valorant offers 50867192392, VLR 50900864268, new-prop watch 50939244366 all success (one watch dispatch 50926994120 cancelled, superseded). Transferred to chatgpt and NOT edited here: Dota bind cadence/pending grading, CS2/LoL forecast/archive (scripts/esports-dota-*.cjs, scripts/esports-cs2-offers.cjs, scripts/esports-qualification-reader.cjs, esports-new-prop-watch.yml); temporary Valorant ordered-map coverage of scripts/collect-vlr-valorant.cjs until 2026-12-22T14:51Z. This lane keeps COD, Valorant offers, NBA roster identity. No code change this run; no running jobs. Next safe step: after chatgpt hands back (or temporary coverage expires and chatgpt records handback), re-read chatgpt.json claims and PRs before touching those paths.",
+    "Dec 22 01:40Z (second scheduled session overlapped the 01:15Z one; coordination merged in #1339 first): gol.gg LoL collect timed out at 40 min in 3 runs since Dec 18 (serial R2 done-marker reads). PR #1344 makes those reads concurrent; also marks the three #1277 claims transferred. Next: confirm next gol.gg collect (cron :20 at 04/07/10/22 UTC) finishes well under 40 min."
   ]
 }

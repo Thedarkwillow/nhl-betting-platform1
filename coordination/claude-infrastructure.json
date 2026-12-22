@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-22T11:05:00Z",
+  "updatedAt": "2026-12-22T11:30:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -276,7 +276,7 @@
     },
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / TEMP-WATCHLIST-RECORDS",
-      "status": "active",
+      "status": "active (verification)",
       "claimedAt": "2026-12-22T11:05:00Z",
       "paths": [
         "scripts/goblin-watchlist-record.cjs",
@@ -287,7 +287,7 @@
       ],
       "branch": "claude-infra/2026-12-22-watchlist-record-labels-priority",
       "dependsOn": "cg-20261222-watchlist-record-handback (chatgpt.json, PR #1385). Sender scripts/discord-bot-destinations.cjs and .github/workflows/goblin-watchlist-record.yml are NOT claimed and not edited.",
-      "next": "After merge, verify the next ordinary scheduled record run: Dec21 plan0 labels record_delivery_partial with remaining parts until done; Dec21 processed first; checkpoint sorted. Remaining after 51022526708: 22 Goblin / 12 Standard Dec21 parts at the unchanged 4-per-route-per-plan cap (about 6 Goblin and 3 Standard runs)."
+      "next": "#1387 merged d1c2f7e2 (2026-12-22 03:25 PT). Verify the next ordinary scheduled record run on main: Dec21 plan0 logs record_delivery_partial with remaining until done, Dec21 first, checkpoint sorted. Remaining after 51022526708: 22 Goblin / 12 Standard parts at the unchanged cap. Known trade-off: PR preview 51038314503 reached the 12 min budget and deferred Dec13 and Dec22 (kept in checkpoint). If runs routinely exceed 12 min, the oldest held date (Dec13 legacy, overdue finals) can be deferred repeatedly; propose a fair rotation only after reviewing production timings."
     }
   ],
   "handoffs": [
@@ -467,19 +467,17 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T11:05:00Z",
-    "task": "TEMP-WATCHLIST-RECORDS: exact partial labels, record priority, wall-time budget",
+    "at": "2026-12-22T11:30:00Z",
+    "task": "TEMP-WATCHLIST-RECORDS verification after #1387",
     "paths": [
       "scripts/goblin-watchlist-record.cjs",
-      "test/watchlist-rolling-record.test.cjs",
-      "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-22-claude-infrastructure.md"
+      "test/watchlist-rolling-record.test.cjs"
     ],
-    "branch": "claude-infra/2026-12-22-watchlist-record-labels-priority",
+    "branch": null,
     "pr": 1387,
-    "lastVerified": "Local: 136/136 related tests pass (record, sender, split integration, fresh context, incomplete context, duplicate audit, consensus fit). Production 51022526708 (01:29 PT): Dec21 plan0 sent 4/26 Goblin, 4/16 Standard but logged record_delivered; Daily record step took 12m48s of the 20 min job, Dec21 reached after about 11 min. Neon 519 MB.",
+    "lastVerified": "#1387 merged d1c2f7e2 with all checks green (full regression 51038346705, record 51038346583, Discord 51038346707). Read-only PR preview 51038314503 on real archives processed Dec21 first, then Dec20 to Dec14 newest first, and deferred Dec13 and Dec22 under the time budget. No sends, no dispatch.",
     "running": "none started by this lane",
-    "next": "Merge if CI passes and before 05:50 PT; else next run after 07:40 PT. Then verify ordinary scheduled runs (no dispatch)."
+    "next": "Check production record runs after 07:40 PT; then take up the owner NHL Goblin research request below only after normal record receipts are verified."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -521,5 +519,13 @@
     "lastVerified": "Neon staging br-royal-band-beb3c6j5 read-only: database 510 MB (Dec 16-17: 361-380 MB); props.predictions 201 MB (1.16M est rows), sportsbook_quotes.odds_api_dfs_quotes 116 MB. Latest props intake run 50942054823 success.",
     "running": "none started by this lane",
     "next": "Await explicit per-claim handback in coordination/chatgpt.json (owner directive Dec 21 06:23 PT gives ChatGPT standing development ownership). Owner decision needed on Neon retention before 600 MB (options in dated report). Do not edit Discord, intake, snapshot-scheduler or watchlist paths until released."
-  }
+  },
+  "pendingRequests": [
+    {
+      "id": "owner-20261222-nhl-goblin-pp-assists-aggregate",
+      "source": "PR #1387 comment 7947987804 (Thedarkwillow, 2026-12-22T10:55Z)",
+      "status": "queued, not started",
+      "request": "After the partial-priority repair passes and normal record receipts are verified: NHL PrizePicks Goblin exact original full-game power-play points (especially actual Lower 0.5), full-game assists and separate power-play assists. Aggregate counts only, by exact archived offer tier, actually delivered side, market and line, from the record's already-loaded independently graded rows. Distinguish pending/void/push/decided and independent games/slates. No new archive scan, inferred side, model probability or raw rows; coordinate with claude-models for matched Brier; qualifications unchanged."
+    }
+  ]
 }

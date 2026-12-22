@@ -33,7 +33,8 @@ jobs:
       contents: write
       actions: read
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Measured report runtime reached 53m; allow bounded recovery and qualification to finish.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:

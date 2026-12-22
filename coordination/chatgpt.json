@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-22T16:05:30Z",
+  "updatedAt": "2026-12-22T18:50:32Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -745,7 +745,7 @@
         1403,
         1404
       ],
-      "lastVerified": "05:14/05:32 PT fresh context: NBA 2,251 lookups, no provider claims or scored rows; confirmed unchanged six-hour collector and wrapper admission rejects official early adverse reports. Owner supplied six-file repair with 28 focused local tests passing; latest main and all 28 open PR paths reconciled, no competing active lane claims on these files. Claim #1403 merged 5ef6f19e, actual 25/28 red, all 28/28 green with exact six files, PR #1404 head d96edb24 pending hosted checks. No live source proof yet.",
+      "lastVerified": "05:14/05:32 PT fresh context: NBA 2,251 lookups, no provider claims or scored rows; confirmed unchanged six-hour collector and wrapper admission rejects official early adverse reports. Owner supplied six-file repair with 28 focused local tests passing; latest main and all 28 open PR paths reconciled, no competing active lane claims on these files. Claim #1403 merged 5ef6f19e, actual 25/28 red, all 28/28 green with exact six files, PR #1404 head d96edb24 pending hosted checks. No live source proof yet. #1404 merged 7301fcc8 at 10:49 PT after five applicable hosted checks passed; ordinary source readback still required.",
       "next": "After claim is checked and merged, implement with the existing active PropLine context claim (src/propline-lineup-source.cjs, scripts/collect-propline-lineups.cjs, test/propline-lineups.test.cjs). Exact timely NBA official injury-only availability at 6–24h; keep all other early endpoints closed, quota/100 reserve, no new schedule, no participation inference. Verify hosted checks and genuine ordinary readback, resolve actual source or publication clock holds.",
       "dependsOn": "Owner Dec 22 priority; existing documented free PropLine authorization and PROPLINE_INJURIES=1. No changes to Models-owned paths, weights, frozen forecasts, qualification or production database."
     },
@@ -757,10 +757,27 @@
         "scripts/morning-court-ice-role-shadow.cjs",
         "test/morning-court-ice-role-shadow.test.cjs"
       ],
-      "prs": [],
+      "prs": [
+        1405
+      ],
       "lastVerified": "Dec22 08:05 PT: NBA role packets unavailable at 05:14 and 05:32; existing independent NBA position collector fails closed under source rights review. Current fresh reader discards missing/late/corrupt/failed archive distinctions. Two new focused tests fail on untouched main and pass after diagnostics patch; 22/22 targeted full tests pass locally.",
       "next": "After scoped claim merge, open diagnostic PR across these paths plus current ChatGPT SHARP-01 fresh-watchlist-context paths. Counts only, preserve original acceptance and digests, no additional pulls, no exact position or participation fabrication. Verify ordinary live receipt classifications and repair eligible archived source issue if established.",
       "dependsOn": "Existing role packet archive and source-specific rights; no other lane active paths, no new paid requests, no frozen model edits."
+    },
+    {
+      "task": "RP-CHALLENGER-V5-124 / RP-FULL-CONTEXT-MODEL-78 — NBA TRACKING ROUTE AND NHL PP SHOOTOUT RECONCILIATION",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/propline-nba-shot-rotation.cjs",
+        "test/propline-nba-shot-rotation.test.cjs",
+        "src/nhl-power-play-evidence.cjs",
+        "test/nhl-power-play-evidence.test.cjs"
+      ],
+      "prs": [],
+      "lastVerified": "Dec22 owner 10:02 PT supplied two exact locally tested repairs (13/13). NBA 50936972985 had zero selected tracking targets; code query parameter denied by existing quota allowlist, not proven cause of zero targets. NHL PP 68 eligible, 8 attempted, five final-identity and three goal-identity rejections; shootout handling defect verified in fixture, actual rejected finals not established as shootouts. Current main and all active claims/open PR changed paths reconciled; no overlap.",
+      "next": "After checked claim merge, apply exact scoped patches, repeat focused tests, open narrow PR, require all applicable CI. Verify ordinary readback counts and stage reasons, no forced same-day refetch; no gate loosening, invented strength scoring or qualification.",
+      "dependsOn": "Existing documented free PropLine plays route with on_court by default; existing official NHL final sources and original immutable receipts, no additional paid calls, no source rights expansion."
     }
   ],
   "handoffs": [
@@ -1074,6 +1091,22 @@
       "status": "open",
       "at": "2026-12-22T12:51:33Z",
       "request": "Explicitly released scripts/esports-cs2-offers.cjs and test/esports-cs2-offers.test.cjs, retained qualification-reader paths. Audit 51049427449: 29 unique candidate series /316 rows, 261 potentially gradeable; no grades. Need independently authorized organizer event, both teams/rosters, exact clock and authoritative ordered map/terminal evidence (no flexible 12-hour roster-only join, no guessed rekey). Preserve old frozen offer IDs and provenance; exact independently verified alias crosswalk may be append-only in grade evidence, ambiguous 17 series pending. Also check current roster and history segmentation. No duplicate pulls or raw publication."
+    },
+    {
+      "id": "cg-20261222-native-identity-lane-counts",
+      "to": "claude-esports",
+      "task": "Exact native and independent board identity source-lane diagnosis",
+      "status": "open",
+      "at": "2026-12-22T18:50:32Z",
+      "request": "Run 51109095006 job 157824341880 identity readiness: NBA 412/432, 20 roster conflicts; NHL 1498/1504, 6 player unmatched; NFL 2399/2663, 244 unmatched and 20 roster conflicts. All schedule games verified. Please isolate exact per-lane source IDs/roster/team/start clocks and denominator on current board; native UD-only diagnostics do not cover other board lanes. Never fuzzy match or overwrite conflicts; no protected-window pulls."
+    },
+    {
+      "id": "cg-20261222-nba-finals-kicker-participation",
+      "to": "claude-models",
+      "task": "Exact overdue NBA final and NFL kicker grade recovery",
+      "status": "open",
+      "at": "2026-12-22T18:50:32Z",
+      "request": "09:42 PT report 1,236 NBA Dec17 UTC missing exact finals, 58 NFL Dec20 UTC (29 FG made, 29 kicking points); 1,936 future NFL separate. #1406/#1407 are your active scope, no duplicate changes. Verify canonical IDs/startAt, primary exact final clocks (SDV alternate mirror not official-final-clock evidence). For kicker zero require independently verified positive game participation and complete kicking category, never absence or team score; audit classify undefined-to-zero path against actual retained exact evidence. Immutable appended grades and DNP safety rather than backlog shrinkage alone. Coordinate exact V1–V5 paired group results; weights unchanged absent validated sample."
     }
   ],
   "acknowledged": [

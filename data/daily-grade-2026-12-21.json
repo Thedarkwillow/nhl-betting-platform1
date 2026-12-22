@@ -1,7 +1,7 @@
 {
   "kind": "public_original_daily_grade_v1",
   "slateDate": "2026-12-21",
-  "generatedAt": "2026-12-22T18:05:19.867Z",
+  "generatedAt": "2026-12-22T18:26:06.581Z",
   "nhl": {
     "status": "official_final_slate_graded",
     "scheduledGames": 5,
@@ -115,7 +115,7 @@
   "nfl": {
     "status": "archived_official_stat_outcomes_only",
     "scheduledGames": 1,
-    "finalGames": 0,
+    "finalGames": 1,
     "registered": 0,
     "decided": 0,
     "correct": 0,
@@ -152,7 +152,7 @@
     },
     "distinctByMarket": {},
     "originalIdsReconciled": true,
-    "sourceReportGeneratedAt": "2026-12-21T20:29:27.443Z",
+    "sourceReportGeneratedAt": "2026-12-22T18:18:39.876Z",
     "appearanceReconciliation": {
       "status": "awaiting_exact_id_evidence",
       "sourceGradeReconciled": false,

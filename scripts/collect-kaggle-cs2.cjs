@@ -20,7 +20,7 @@ const num=x=>{if(x===undefined||x===null||String(x).trim()===""||/^nan$/i.test(x
 const id=x=>{const s=String(x??"").trim().replace(/\.0$/,"");return /^-?\d+$/.test(s)?s:null;};
 const STATS=["kills","deaths","assists","adr","kast","kddiff"];
 // One map per record; aggregated match rows (is_total) and rows without 10 identified players with kills are rejected.
-function mapRecords(text,{version=null,names=null}={}){
+function mapRecords(text,{version=null,names=null,teamLabels=null}={}){
  const rows=parseCsv(text),head=rows.shift()||[],ix=Object.fromEntries(head.map((h,i)=>[h.trim(),i])),out=[],reject={};
  const need=["match_id","game_id","team1_id","team2_id","map_name","datetime","is_total","score1_game","score2_game"];
  if(need.some(k=>!(k in ix)))throw Error("schema_changed");
@@ -38,6 +38,8 @@ function mapRecords(text,{version=null,names=null}={}){
    // Names stay in memory for exact-name identity binding only; they are never written to records or logs.
    if(names&&ix[pre]!==undefined){const nm=String(g(r,pre)??"").trim();if(nm)names.set(pid,nm);}}
   if(players.length!==10||new Set(players.map(p=>p.playerId)).size!==10){bad("players_incomplete");continue;}
+  // Team labels also stay in memory only, for team continuity across changed source team ids (esports-cs2-team-identity.cjs).
+  if(teamLabels)for(const [t,k] of [[t1,"team1"],[t2,"team2"]])if(ix[k]!==undefined&&!teamLabels.has(matchId+"|"+t))teamLabels.set(matchId+"|"+t,String(g(r,k)??"").trim());
   const s1=num(g(r,"score1_game")),s2=num(g(r,"score2_game"));
   out.push({source:"kaggle:"+DATASET,datasetVersion:version,matchId,gameId,tournament:g(r,"tournament")??null,tier:null,bestOf:num(g(r,"bestOf")),
    score1Match:num(g(r,"score1_match")),score2Match:num(g(r,"score2_match")),mapName:String(g(r,"map_name")||"").trim()||null,startAt:new Date(at).toISOString(),team1Id:t1,team2Id:t2,score1:s1,score2:s2,rounds:s1!==null&&s2!==null?s1+s2:null,players});
@@ -74,11 +76,11 @@ async function collect(a,env=process.env,{client=fetch,now=()=>new Date()}={}){
  return report;
 }
 // Newest archived version, parsed into per-map records.
-async function readLatest(a,{names=null}={}){
+async function readLatest(a,{names=null,teamLabels=null}={}){
  let n=1,last=null;for(;;){const p=await a.read(BASE+"/index/"+n+".json",{missingOk:true});if(!p)break;last=JSON.parse(p.toString());n++;}
  if(!last)return null;const m=JSON.parse((await a.read(last.manifest)).toString()),raw=await a.read(m.rawKey);
  if(sha(raw)!==m.responseSha256)throw Error("raw_digest_mismatch");
- return {manifest:m,...mapRecords(raw.toString("utf8"),{version:m.datasetVersion,names})};
+ return {manifest:m,...mapRecords(raw.toString("utf8"),{version:m.datasetVersion,names,teamLabels})};
 }
 if(require.main===module)collect(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"kaggle_cs2_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={parseCsv,mapRecords,collect,readLatest,BASE,DATASET};

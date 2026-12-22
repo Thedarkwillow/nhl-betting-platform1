@@ -1,6 +1,8 @@
 name: NHL verified workload and position model
 on:
   workflow_dispatch:
+    inputs:
+      packet_only: {description: 'Build and retain only the NHL position packet (skip the market evaluation)', type: boolean, required: false, default: false}
   # Daily NHL position packet before the 06:00/09:00 PT freezes. readPacket only looks back 7 days, so without a
   # schedule every NHL positionShadow stays empty once the last manual packet ages out.
   schedule:
@@ -49,7 +51,8 @@ jobs:
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/nhl-model"
           "$RUNNER_TEMP/nhl-model/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5
-          "$RUNNER_TEMP/nhl-model/bin/python" scripts/nhl-role-usage-challenger.py --position-packet "$RUNNER_TEMP/nhl-position-restricted.json" | tee "$RUNNER_TEMP/summary.json"
+          mode=""; if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.packet_only }}" = true ]; then mode="--packet-only"; fi
+          "$RUNNER_TEMP/nhl-model/bin/python" scripts/nhl-role-usage-challenger.py $mode --position-packet "$RUNNER_TEMP/nhl-position-restricted.json" | tee "$RUNNER_TEMP/summary.json"
       - name: Retain verified positions in restricted storage
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.gate.outputs.run == 'true'
         env:

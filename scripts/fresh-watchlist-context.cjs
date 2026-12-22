@@ -48,7 +48,7 @@ async function attachSportsbook(a,sport,at,offers,{read,forOffer,revisionFor,loo
 // Bounded, counts-only diagnostics. No source/player IDs, raw errors or scores
 // are added here; zero admitted inputs does not prove provider unavailability.
 const LINEUP_STATES=["no_supported_current_condition","no_archived_baseline","insufficient_workload_history","insufficient_power_play_workload_history","withheld_player_availability","invalid_conditioned_distribution","scored","no_source_reader"];
-const LINEUP_INPUTS=["knownEvents","rolePacketRows","previewPackets","nflRoleClaims","providerClaims","publishedFiveClaims","goalieClaims","nbaHistoricalRoles","nhlHistoricalRoles","nflSnapPacketPresent"];
+const LINEUP_INPUTS=["knownEvents","rolePacketRows","rolePacketInvalidScope","rolePacketArchiveReadFailed","rolePacketReceiptMissing","rolePacketReceiptInvalid","rolePacketReceiptClockInvalid","rolePacketReceiptLate","rolePacketPayloadMissing","rolePacketDigestInvalid","rolePacketPayloadInvalid","rolePacketBindingInvalid","rolePacketVerified", "previewPackets","nflRoleClaims","providerClaims","publishedFiveClaims","goalieClaims","nbaHistoricalRoles","nhlHistoricalRoles","nflSnapPacketPresent"];
 const LINEUP_STAGES=["archived_context_prepare","archive_inputs","position_history","identity_bind","nfl_history","conditioned_scoring"];
 const aggregateCounts=(v,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(v??{},k)&&Number.isSafeInteger(v[k])&&v[k]>=0&&v[k]<=1000000).map(k=>[k,v[k]]));
 function lineupDiagnostics(c){
@@ -90,7 +90,7 @@ async function contextTrial(a,board,offers,events,hist,{revisionFor=()=>null}={}
  try{
   const A=require("./lineup-conditioned-receipts.cjs"),P=require("./lineup-position-history.cjs"),V=require("./collect-independent-nhl-preview.cjs");
   const [rp,pv,roleEvidence]=await Promise.all([
-   sport==="NFL"?null:require("./morning-court-ice-role-shadow.cjs").readPacket(a,sport,at).catch(()=>null),
+   sport==="NFL"?null:require("./morning-court-ice-role-shadow.cjs").readPacket(a,sport,at,{diagnostics:inputs}).catch(()=>null),
    sport==="NHL"?V.read(a,at).catch(()=>[]):[],
    sport==="NFL"?require("./collect-nfl-lineup-role-evidence.cjs").read(a,at).catch(()=>({claims:[]})):{claims:[]}
   ]);

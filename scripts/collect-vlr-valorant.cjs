@@ -53,36 +53,46 @@ function normalizeClock(d){
  const m=/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})Z$/.exec(d.match.datetime);if(!m)return d;
  return {...d,matchClock:"utc_from_eastern_normalized",match:{...d.match,datetime:easternToUtc(m[1]+" "+m[2])}};
 }
-// Per-map games and player rows from one match page. Placeholder or incomplete maps are excluded and counted.
+// Per-map games and player rows from one match page. gameNum is the explicit played-map ordinal: every scored map block
+// (after the all-maps block) takes the next ordinal whether or not its statistics are usable, so a missing or placeholder
+// map 1 never renumbers maps 2 and 3. Such a map is kept as a game with playerStatsStatus "incomplete" or "placeholder" and
+// no player rows (settlement then stays pending for any line that lists it). An unscored block before a scored one means
+// the played order is uncertain: the whole page abstains (no games, orderVerified false).
 function parseMatch(html,matchId){
  const utc=attr(/<div\b[^>]*data-utc-ts="[^"]+"[^>]*>/.exec(html)?.[0]??"","data-utc-ts");
  const datetime=utc&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(utc)?easternToUtc(utc):null;
  const header=/class="[^"]*match-header-vs"[\s\S]*?(?=class="[^"]*match-header-note|class="[^"]*vm-stats)/.exec(html)?.[0]??"";
  const teamIds=[...header.matchAll(/href="\/team\/(\d+)\//g)].map(m=>Number(m[1])).filter((x,i,a)=>a.indexOf(x)===i);
  const eventId=Number(/class="[^"]*match-header-event[^"]*"[^>]*href="\/event\/(\d+)\//.exec(html)?.[1]??/href="\/event\/(\d+)\/[^"]*"[^>]*class="[^"]*match-header-event/.exec(html)?.[1]??NaN);
- const games=[],players=[],excluded={allMaps:0,noScore:0,incompleteRows:0};let n=0;
+ let games=[],players=[];const excluded={allMaps:0,noScore:0,incompleteRows:0,orderUnverified:0};let n=0,gap=false,orderVerified=true;
+ const [t1,t2]=teamIds.length===2?teamIds:[null,null];
  for(const b of blocks(html,"vm-stats-game")){
   const gid=attr(b.tag,"data-game-id");if(gid==="all"){excluded.allMaps++;continue;}
   const head=/class="vm-stats-game-header"[\s\S]*?(?=class="[^"]*ovw-|class="vlr-rounds)/.exec(b.html)?.[0]??"";
   const scores=[...head.matchAll(/class="score[^"]*"[^>]*>\s*(\d+)\s*</g)].map(m=>Number(m[1]));
   const map=text(/class="map-name"[^>]*>\s*<span>([^<]*)/.exec(head)?.[1]??/class="map-name"[^>]*>([\s\S]*?)<\/div>/.exec(head)?.[1]);
-  if(scores.length!==2||scores[0]+scores[1]<=0){excluded.noScore++;continue;}
-  const tables=blocks(b.html,"ovw-table");if(tables.length<2){excluded.incompleteRows++;continue;}
-  const rows=tables.slice(0,2).map(t=>blocks(t.html,"ovw-row").filter(r=>!/mod-head/.test(r.tag)).map(r=>playerRow(r.html)));
-  const ok=rows.every(r=>r.length===5&&r.every(p=>p.playerId&&[p.kills,p.deaths,p.assists].every(Number.isSafeInteger)));
-  // A map whose ten rows are all zero kills and zero deaths while it has a score is a placeholder: never stored.
-  if(!ok||rows.flat().every(p=>p.kills===0&&p.deaths===0)){excluded.incompleteRows++;continue;}
-  n++;const [t1,t2]=teamIds.length===2?teamIds:[null,null];
-  games.push({matchId,gameNum:n,vlrGameId:gid&&/^\d+$/.test(gid)?Number(gid):null,map:map||null,modeId:map||null,team1Id:t1,team2Id:t2,team1Score:scores[0],team2Score:scores[1],playerStatsStatus:"populated"});
+  if(scores.length!==2||scores[0]+scores[1]<=0){excluded.noScore++;gap=true;continue;}
+  if(gap)orderVerified=false;
+  n++;const game={matchId,gameNum:n,vlrGameId:gid&&/^\d+$/.test(gid)?Number(gid):null,map:map||null,modeId:map||null,team1Id:t1,team2Id:t2,team1Score:scores[0],team2Score:scores[1],playerStatsStatus:"populated"};
+  const tables=blocks(b.html,"ovw-table");
+  const rows=tables.length<2?null:tables.slice(0,2).map(t=>blocks(t.html,"ovw-row").filter(r=>!/mod-head/.test(r.tag)).map(r=>playerRow(r.html)));
+  const ok=rows&&rows.every(r=>r.length===5&&r.every(p=>p.playerId&&[p.kills,p.deaths,p.assists].every(Number.isSafeInteger)));
+  // A map whose ten rows are all zero kills and zero deaths while it has a score is a placeholder: never stored as stats.
+  if(!ok){excluded.incompleteRows++;games.push({...game,playerStatsStatus:"incomplete"});continue;}
+  if(rows.flat().every(p=>p.kills===0&&p.deaths===0)){excluded.incompleteRows++;games.push({...game,playerStatsStatus:"placeholder"});continue;}
+  games.push(game);
   rows.forEach((list,side)=>{for(const p of list)players.push({matchId,gameNum:n,teamId:side===0?t1:t2,playerId:p.playerId,playerTag:p.name,identity:"provider_player_id",agent:p.agent,kills:p.kills,deaths:p.deaths,assists:p.assists,acs:p.acs});});
  }
+ if(!orderVerified){excluded.orderUnverified++;games=[];players=[];}
  const seen=new Set();for(const p of players){const k=p.gameNum+"|"+p.playerId;if(seen.has(k))throw Error("duplicate_player_game");seen.add(k);}
  // "final" in the header note marks a finished series; a live series also shows per-map rows and is never final.
  const final=/class="[^"]*match-header-vs-note[^"]*"[^>]*>\s*final\s*</i.test(html);
- return {match:{matchId,datetime,eventId:Number.isSafeInteger(eventId)?eventId:null,team1Id:teamIds[0]??null,team2Id:teamIds[1]??null,final,completed:final&&games.length>0},games,players,excluded};
+ const populated=games.filter(g=>g.playerStatsStatus==="populated").length;
+ return {match:{matchId,datetime,eventId:Number.isSafeInteger(eventId)?eventId:null,team1Id:teamIds[0]??null,team2Id:teamIds[1]??null,final,completed:final&&populated>0,
+  orderVerified,statsComplete:games.length>0&&populated===games.length},games,players,excluded};
 }
 async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),pages=[1],maxRequests=60,dry=false,budgetMs=Infinity}={}){
- const report={kind:"vlr_valorant_collection_v1",source:ORIGIN,dry,requests:0,stopped:null,failures:{},listed:0,alreadyDone:0,archived:0,games:0,playerGames:0,noTeamIds:0,excluded:{allMaps:0,noScore:0,incompleteRows:0},noStatistics:0,finalMarked:0,namesPrinted:0,paidRequests:0};
+ const report={kind:"vlr_valorant_collection_v1",source:ORIGIN,dry,requests:0,stopped:null,failures:{},listed:0,alreadyDone:0,archived:0,games:0,playerGames:0,noTeamIds:0,excluded:{allMaps:0,noScore:0,incompleteRows:0,orderUnverified:0},noStatistics:0,finalMarked:0,namesPrinted:0,paidRequests:0};
  const fail=k=>report.failures[k]=(report.failures[k]??0)+1;
  const until=now().getTime()+budgetMs;let slot=null;
  const get=async p=>{if(report.stopped)return null;if(report.requests>=maxRequests){report.stopped="request_budget";return null;}if(now().getTime()>=until){report.stopped="time_budget";return null;}if(report.requests)await pause(3000);report.requests++;
@@ -95,8 +105,8 @@ async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)
    if(await a.read(BASE+"/done/"+id+".json",{missingOk:true})){report.alreadyDone++;continue;}
    const p=await get("/"+id+"/");if(!p)break;
    try{const x=parseMatch(p.html,id);for(const k in x.excluded)report.excluded[k]+=x.excluded[k];
-    if(!x.games.length){report.noStatistics++;continue;}if(!x.match.team1Id||!x.match.team2Id){report.noTeamIds++;continue;}
-    report.games+=x.games.length;report.playerGames+=x.players.length;if(x.match.final)report.finalMarked++;if(dry)continue;
+    if(!x.games.some(g=>g.playerStatsStatus==="populated")){report.noStatistics++;continue;}if(!x.match.team1Id||!x.match.team2Id){report.noTeamIds++;continue;}
+    report.games+=x.games.length;if(!x.match.statsComplete)report.statsIncomplete=(report.statsIncomplete??0)+1;report.playerGames+=x.players.length;if(x.match.final)report.finalMarked++;if(dry)continue;
     const doc={kind:"vlr_valorant_match_games_v1",source:ORIGIN,sourceUrl:ORIGIN+p.path,observedAt:p.observedAt,responseSha256:p.digest,matchClock:"utc_from_eastern",...x};
     const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/matches/"+p.observedAt.slice(0,10)+"/"+id+"-"+sha(bytes).slice(0,16)+".json";
     // Index before the done marker: an interrupted run can at worst index a match twice (readers dedupe by match id),
@@ -141,7 +151,7 @@ async function finalRecheck(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(
   try{x=parseMatch(body.toString("utf8"),id);}catch{report.parseFailed++;continue;}
   let result="still_not_final";
   if(x.match.final!==true)report.stillNotFinal++;
-  else if(!x.games.length||x.players.length!==10*x.games.length){report.incomplete++;result="final_but_incomplete";}
+  else if(!x.games.length||!x.match.statsComplete||x.players.length!==10*x.games.length){report.incomplete++;result="final_but_incomplete";}
   else if(x.match.team1Id!==doc.match.team1Id||x.match.team2Id!==doc.match.team2Id){report.teamsChanged++;result="final_but_teams_changed";}
   else{report.nowFinal++;result="final";
    if(!dry){const nd={kind:"vlr_valorant_match_games_v1",source:ORIGIN,sourceUrl:ORIGIN+"/"+id+"/",observedAt,responseSha256:sha(body),matchClock:"utc_from_eastern",

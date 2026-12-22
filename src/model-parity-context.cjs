@@ -46,9 +46,18 @@ const spec={
  NBA:{positionShadow:["nba_exact_starter_position_shadow_v1",x=>[x.packetSha256]],teamMatchupShadow:["verified_team_workload_matchup_shadow_v1",x=>[x.packet]],shotZoneShadow:["nba_box_reconciled_shot_zone_shadow_v1",x=>x.packets]},
  NHL:{positionShadow:["nhl_exact_skater_position_shadow_v1",x=>[x.packetSha256]],teamMatchupShadow:["verified_team_workload_matchup_shadow_v1",x=>[x.packet]]}
 };
-function specialist(o,name,at){
- const x=o[name],s=o.sport==="NHL"&&o.market==="saves"&&name==="positionShadow"?
+function specialist(o,name,at,{archivedTiers=false}={}){
+ const x=o[name];let s=o.sport==="NHL"&&o.market==="saves"&&name==="positionShadow"?
   ["nhl_confirmed_starter_saves_shadow_v1",x=>[x.starterSourceSha256]]:spec[o.sport]?.[name];
+ // Tracking zones are a different coordinate frame, never combined with
+ // legacy geometric zones. Only the archived research lane may use them.
+ const tracking=archivedTiers&&o.sport==="NBA"&&name==="shotZoneShadow"&&x?.revision==="nba_tracking_zone_reconciled_shadow_v1";
+ if(tracking){
+  if(x.coordinateFrame!=="propline_nba_tracking_zones_v1"||x.knownThrough!==at||
+   ![[x.playerGames,8],[x.opponentGames,5],[x.referenceGames,20]].every(([n,min])=>Number.isSafeInteger(n)&&n>=min)||
+   !mass(x.neutralProbability)||!Array.isArray(x.zones)||!x.zones.length)return null;
+  s=["nba_tracking_zone_reconciled_shadow_v1",x=>x.packets];
+ }
  if(!s||!x||x.revision!==s[0]||x.researchOnly!==true||x.approved!==false||!clockOK(x.knownThrough,at)||!mass(x.probability))return null;
  const ids=s[1](x);
  if(!Array.isArray(ids)||!ids.length||!ids.every(digest))return null;
@@ -57,7 +66,7 @@ function specialist(o,name,at){
  if(name==="weatherShadow"&&(o.sport!=="NFL"||!clockOK(x.issuedAt,at)))return null;
  if(name==="rushEfficiencyShadow"&&!["rushing_yards","rushing_attempts"].includes(o.market))return null;
  if(o.sport==="NHL"&&o.market==="saves"&&name==="positionShadow"&&x.confirmedStarter!==true)return null;
- return {name,revision:x.revision,knownThrough:x.knownThrough,digests:[...new Set(ids)].sort(),probability:x.probability};
+ return {name,revision:x.revision,knownThrough:x.knownThrough,digests:[...new Set(ids)].sort(),probability:x.probability,...(tracking?{coordinateFrame:x.coordinateFrame,neutralProbability:x.neutralProbability,playerGames:x.playerGames,opponentGames:x.opponentGames,referenceGames:x.referenceGames}:{})};
 }
 function statusEvidence(x,at){
  if(!x)return {status:"unknown",positiveParticipationVerified:false};
@@ -95,7 +104,7 @@ function candidate(o,index,at,status=null,{archivedTiers=false}={}){
   }
  }
  if(!workload)missing.push("compatible_workload_history");
- const verified=Object.keys(spec[o.sport]).map(k=>specialist(o,k,at)).filter(Boolean);
+ const verified=Object.keys(spec[o.sport]).map(k=>specialist(o,k,at,{archivedTiers})).filter(Boolean);
  const find=k=>verified.find(x=>x.name===k);
  // Context family: position, team, shot, and rushing efficiency overlap.
  // Pool those forecasts rather than multiplying their scaling factors.

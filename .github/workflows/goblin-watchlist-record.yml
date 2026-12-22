@@ -62,17 +62,6 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           RECORD_PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview && '1' || '' }}
         run: node scripts/goblin-watchlist-record.cjs
-      - name: Independent same-score research grade receipt (archive-only)
-        # The result record is attempted first. This separate bounded step
-        # cannot delay that delivery or access any betting provider.
-        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.window.outputs.skip != '1' && !(github.event_name == 'workflow_dispatch' && inputs.preview)
-        timeout-minutes: 3
-        env:
-          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
-          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
-          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-        run: node scripts/full-context-consensus-fit-finals.cjs
       - name: Record replay preview (read-only, no posts)
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.window.outputs.skip != '1'
         env:
@@ -93,3 +82,36 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           RECORD_PREVIEW: '1'
         run: node scripts/goblin-watchlist-record.cjs
+  same-score-grade:
+    # Same workflow/concurrency and existing archive-only step. The record
+    # can time out independently without starving exact final/fit readback.
+    # No extra trigger, provider pull, or Discord credential is involved.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.preview) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && contains(fromJSON('["push","schedule","workflow_dispatch","workflow_run"]'), github.event.workflow_run.event)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Protected capture windows
+        id: window
+        run: |
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.window.outputs.skip != '1'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        if: steps.window.outputs.skip != '1'
+        with:
+          node-version: '22'
+      - run: node --test test/full-context-consensus-fit.test.cjs test/full-context-score-revision.test.cjs
+        if: steps.window.outputs.skip != '1'
+      - name: Independent same-score research grade receipt (archive-only)
+        if: steps.window.outputs.skip != '1'
+        timeout-minutes: 3
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/full-context-consensus-fit-finals.cjs

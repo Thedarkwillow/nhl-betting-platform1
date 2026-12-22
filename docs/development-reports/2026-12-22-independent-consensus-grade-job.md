@@ -1,0 +1,10 @@
+# Independent same-score grade job — December 22, 2026
+
+## Production evidence
+Ordinary record workflow [51185612046 / job 158091197887](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51185612046/job/158091197887) passed regression. Daily record execution began at 22:42:05 UTC and was cancelled at 23:01:18 UTC (19m13s), without a completed record summary or independent same-score grade step. The cancellation reason and any partial delivery are not established. The existing grade step required success of the record job and therefore could not reach its archive-only work on this run. This is an orchestration dependency, not evidence of missing final stats or a positive fit.
+
+## Narrow correction
+Move only the existing independent same-score archive grade step to an independent bounded sibling job. Retain the same workflow triggers and concurrency, read permissions, command, archive environment, three-minute step cap, original record steps and guards. The sibling checks main-only authorized event, non-preview dispatch, successful same-repository main parent, and protected Pacific windows; it runs the existing offline consensus/revision tests before the grade command. The outer sibling job has ten minutes for checkout, tests and the existing bounded grade step. No new schedule, manual dispatch, paid or free provider requests, Discord credentials, changed frozen model, grade rule or fit gate.
+
+## Verification
+Red structural test reproduced the missing independent job. Post-change local targeted consensus and score-revision suites: 21 passed, zero failed. YAML parse and structural comparisons verified identical workflow triggers, permissions, concurrency and record job except relocation, and identical grade environment, command and step timeout. Hosted applicable checks are required before merge. Ordinary subsequent production must show actual immutable exact-final grade receipt and eligible pairs; absence of fit remains absence. Record runtime remains a separately owned issue: evidence and request for bounded stage diagnosis sent in #1427. No roadmap closure or recommendation approval.

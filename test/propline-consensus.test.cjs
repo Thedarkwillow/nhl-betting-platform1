@@ -78,3 +78,21 @@ t("counts-only diagnostics distinguish exact event, market and pair rejections, 
  reject(g=>g.bookmakers.forEach(b=>b.markets[0].outcomes.pop()),"missing_two_sided_pair",3);
  a.ok(!JSON.stringify(ok.diagnostics).includes("Test Skater"));
 });
+
+t("exact verified event-team codes and retained aliases bind the same quote, not missing or conflicting teams",()=>{
+ const {e,g}=fixture();e.teams[1].aliases.push("SEA Kraken");
+ const mutate=label=>g.bookmakers.forEach(b=>b.markets[0].outcomes.forEach(q=>{q.player_team=label;}));
+ const original=C.normalize([g],"NHL",[e],[],at).rows;
+ for(const label of ["SEA","SEA Kraken"," seattle kraken "]){
+  mutate(label);const r=C.normalize([g],"NHL",[e],[],at);
+  a.deepEqual(r.rows,original);a.equal(r.diagnostics.byMarket.powerPlayPoints.player_team_exact_alias_matched,6);
+ }
+ for(const [label,reason] of [[undefined,"player_team_missing"],["Seattle","player_team_label_unrecognized"],["COL","exact_player_identity_unmatched"]]){
+  mutate(label);const r=C.normalize([g],"NHL",[e],[],at);a.equal(r.rows.length,0);a.equal(r.diagnostics.byMarket.powerPlayPoints[reason],6);
+ }
+ e.teams[0].aliases.push("SEA Kraken");mutate("SEA Kraken");
+ const amb=C.normalize([g],"NHL",[e],[],at);a.equal(amb.rows.length,0);a.equal(amb.diagnostics.byMarket.powerPlayPoints.player_team_alias_ambiguous,6);
+ mutate("SEA");g.bookmakers.forEach(b=>b.markets[0].outcomes.forEach(q=>q.player_id="nhl:999"));
+ a.equal(C.normalize([g],"NHL",[e],[],at).rows.length,0);
+});
+

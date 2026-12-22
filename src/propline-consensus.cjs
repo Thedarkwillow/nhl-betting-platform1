@@ -48,9 +48,14 @@ function normalize(doc,sport,events,nfl,at){
      if(!["Over","Under"].includes(q.name)||!half(q.point)||q.line_type==="milestone"){count("side_or_half_point_unverified",market);continue;}
      if(dt(q.last_seen_at)!==dt(m.last_update)){count("outcome_clock_mismatch",market);continue;}
      if(!decimal(q.price)||!norm(q.description)){count("price_or_player_label_unverified",market);continue;}
-     const side=q.player_team===g.home_team?"home":q.player_team===g.away_team?"away":null;if(!side){count("player_team_unmatched",market);continue;}
-     const tm=e.teams.find(t=>t.homeAway===side).code,player=S.exactPlayer(sport,{player_id:q.player_id,player_name:q.description},S.team(sport,tm),bind);
+     // The outcome can use a code or a retained exact alias instead of the
+     // event's full team label. Resolve only within the independently bound
+     // event; do not infer a missing team from a player or fuzzy-match labels.
+     const label=norm(q.player_team),teamMatches=label?e.teams.filter(t=>[t.code,...(t.aliases??[])].some(x=>norm(x)===label)):[];
+     if(teamMatches.length!==1){count("player_team_unmatched",market);count(!label?"player_team_missing":teamMatches.length?"player_team_alias_ambiguous":"player_team_label_unrecognized",market);continue;}
+     const tm=teamMatches[0].code,player=S.exactPlayer(sport,{player_id:q.player_id,player_name:q.description},S.team(sport,tm),bind);
      if(!player){count("exact_player_identity_unmatched",market);continue;}
+     if(q.player_team!==g.home_team&&q.player_team!==g.away_team)count("player_team_exact_alias_matched",market);
      const row={sport,eventId:String(e.eventId),startAt:e.startAt,team:tm,playerId:String(player.playerId),market,line:q.point,book:b.key,sourceUpdatedAt:m.last_update,providerEventId:g.id,identityDigests:e.identityProofs,...(bind.nfl?{nflIdentityDigest:bind.nfl.digest}:{})};
      const key=JSON.stringify([k(row),b.key]),v=bookGroups.get(key)??{row,Over:null,Under:null};
      if(v[q.name]!==null||v.row.sourceUpdatedAt!==m.last_update){count("conflicting_quote",market);invalid.add(key);continue;}
@@ -76,3 +81,4 @@ function forOffer(rows,o,at){
  return {kind:"exact_line_two_sided_sportsbook_benchmark_v1",observedAt:at,bookCount:xs.length,probabilityHigher:prob,quotes:xs.map(q=>({book:q.book,higherDecimal:q.higherDecimal,lowerDecimal:q.lowerDecimal,observedAt:q.sourceUpdatedAt,digest:q.digest})),fit:null,method:"median_of_book_no_vig_binary_probabilities",approved:false,calibrated:false};
 }
 module.exports={normalize,endpoint,forOffer,BOOKS,MARKET,decimal};
+

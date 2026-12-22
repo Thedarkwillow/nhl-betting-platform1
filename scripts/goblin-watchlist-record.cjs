@@ -92,6 +92,27 @@ function gradePicks(picks,identities,finals,now){
   return {...p,outcome,actual:f.value};
  });
 }
+// Owner request (PR #1387 comment 7947987804, handoff cg-20261222-nhl-market-side-record): counts only for NHL
+// full-game power play points, assists and power play assists, by posted tier, market, exact line and posted side,
+// from the picks this record already graded. No raw rows, names, probabilities or new archive reads.
+const NHL_MARKET_SIDE=Object.freeze(["powerPlayPoints","assists","powerPlayAssists"]);
+function wilson(h,n,z=1.96){if(!n)return null;const p=h/n,d=1+z*z/n,c=p+z*z/(2*n),r=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n));
+ return [Number(((c-r)/d).toFixed(4)),Number(((c+r)/d).toFixed(4))];}
+function marketSideAdd(acc,date,tier,graded){
+ for(const g of graded){
+  if(g.sport!=="NHL"||!NHL_MARKET_SIDE.includes(g.market))continue;
+  const k=key([tier,g.market,g.line,g.side]);let b=acc.get(k);
+  if(!b)acc.set(k,b={tier,market:g.market,line:g.line,side:g.side,hit:0,miss:0,push:0,pending:0,pendingKinds:{},games:new Set(),slates:new Set()});
+  b[g.outcome]=(b[g.outcome]??0)+1;if(g.outcome==="pending"){const pk=g.pendingKind??"grading_error";b.pendingKinds[pk]=(b.pendingKinds[pk]??0)+1;}
+  b.games.add(key([g.gameStartAt,[g.team,g.opponent].sort()]));b.slates.add(date);
+ }
+}
+function marketSideSummary(acc,dates){
+ const rows=[...acc.values()].map(b=>({tier:b.tier,market:b.market,line:b.line,side:b.side,decided:b.hit+b.miss,hit:b.hit,miss:b.miss,push:b.push,pending:b.pending,
+  pendingKinds:b.pendingKinds,games:b.games.size,slates:b.slates.size,hitRateWilson95:wilson(b.hit,b.hit+b.miss)})).sort((x,y)=>key([x.tier,x.market,x.line,x.side])<key([y.tier,y.market,y.line,y.side])?-1:1);
+ const present=new Set(rows.map(r=>r.market));
+ return {status:"nhl_market_side_counts",countsOnly:true,datesGraded:[...dates].sort(),absent:NHL_MARKET_SIDE.filter(m=>!present.has(m)),rows};
+}
 const label=x=>String(x).replace(/[_*~|\\]/g," ").replace(/^sog$/,"shots on goal").replace(/^powerPlayPoints$/,"power play points");
 // final_overdue only says no official final has arrived 8+ hours after start; it does not claim the stats are missing.
 const PENDING_LABEL=Object.freeze({not_started:"not started",awaiting_final:"awaiting official final",final_overdue:"official final overdue",grading_error:"grading errors"});
@@ -256,7 +277,7 @@ async function build(a,date,now,deps){
   const revised=p.mode==="final"&&(state.done>0||legacy);
   out.push({tier,date,picks:picks.length,counts,pendingReasons:reasons,pendingKinds:kinds,mode:p.mode,fresh:p.fresh.length,ready:p.mode!==null,
    state:{plans:state.plans,done:state.done,final:state.final},open:state.open,plan:p,
-   items:p.mode?recordItems(date,graded,tier,{mode:p.mode,fresh:p.fresh,revised}):[]});
+   items:p.mode?recordItems(date,graded,tier,{mode:p.mode,fresh:p.fresh,revised}):[],graded});
  }
  return out;
 }
@@ -305,13 +326,14 @@ function deliveryStatus(out,total){
 // One pass over every open date. send(r,items,label) delivers and returns true only when every item is confirmed.
 // deadline/clock bound the wall time: dates not started before the deadline are kept in the checkpoint, never dropped.
 async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Infinity,clock=Date.now}){
- const log=[],scope=await pendingScope(a,now),pendingDates=[];
+ const log=[],scope=await pendingScope(a,now),pendingDates=[],marketSide=new Map(),gradedDates=new Set(),closedDates=new Set();
  for(const date of priorityOrder(scope.dates,scope.today)){
   if(clock()>=deadline){pendingDates.push(date);log.push({status:"record_deferred_time_budget",date});continue;}
   const records=await build(a,date,now,deps);
   if(records.some(r=>!r.closed&&!r.state?.final))pendingDates.push(date);
   for(const r of records){
-  if(r.closed)continue;
+  if(r.closed){closedDates.add(date);continue;}
+  marketSideAdd(marketSide,date,r.tier,r.graded);gradedDates.add(date);
   const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,pendingKinds:r.pendingKinds,mode:r.mode,newlySettled:r.fresh,ready:r.ready,reports:r.state,...(r.plan?.legacyPartial?{legacyPartial:true}:{})};
   // Preview: print the planned record (owner-authorized derived names) without posting anything.
   if(preview){log.push({status:"record_preview",...summary,text:r.items.map(it=>it.content)});continue;}
@@ -326,6 +348,8 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Inf
   if(await send(r,stored.items,n)){await markDone(a,date,r.tier,n,now);log.push({status:"record_plan_confirmed",tier:r.tier,date,plan:n});}
   }
  }
+ // Closed (final-confirmed) dates are not regraded, so they are listed rather than counted.
+ if(gradedDates.size)log.push({...marketSideSummary(marketSide,gradedDates),datesClosedNotCounted:[...closedDates].filter(d=>!gradedDates.has(d)).sort()});
  // Preview must remain read-only. Never overwrite the day's first checkpoint or silently
  // drop an unresolved date when the bounded index is full. The next run can retry safely.
  if(!preview&&!scope.existing){
@@ -336,7 +360,7 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Inf
  }
  return log;
 }
-module.exports={readManifests,run,priorityOrder,deliveryStatus,recordPosts,readPosts,gradePicks,recordItems,ready,plan,readState,savePlan,markDone,pickKey,build,resolveIdentities,openDates,PREFIX,REPORTS};
+module.exports={readManifests,run,marketSideAdd,marketSideSummary,wilson,priorityOrder,deliveryStatus,recordPosts,readPosts,gradePicks,recordItems,ready,plan,readState,savePlan,markDone,pickKey,build,resolveIdentities,openDates,PREFIX,REPORTS};
 if(require.main===module)(async()=>{
  const D=require("./discord-bot-destinations.cjs"),{protectedWindow}=require("./elite-strikers-discord-outbound.cjs");
  const now=Date.now();

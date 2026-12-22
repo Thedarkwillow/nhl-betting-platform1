@@ -74,3 +74,46 @@ test("existing source collector writes documented tracking only after full game 
  a.match(result.tracking.statsDigest,/^[a-f0-9]{64}$/);
  d.play.plays[0].shot_result="missed";a.throws(()=>reconcile(d.target,d.score,raw(d.play),raw(d.stats),at));
 });
+
+test("documented queryless NBA plays route passes the existing quota allowlist and retains tracking receipt",async()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{createHash}=require("node:crypto");
+ const {collect}=require("../scripts/propline-nba-shot-rotation.cjs"),{immutable}=require("../scripts/morning-board-identity-join.cjs");
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"nba-tracking-route-"));
+ try{
+  const d=data(),dir=path.join(root,"research/pickfinder-public-validation-v1/nba-final-history");
+  fs.mkdirSync(dir,{recursive:true});
+  const final=raw({...d.target.doc,kind:"nba_official_web_final_history_v1",gameId:Number(d.target.id),officialFinalClockVerified:true,sourceUrl:"https://www.nba.com/game/bbb-vs-aaa-"+d.target.id+"/box-score",scheduleEvidence:{independentResponseSha256:"a".repeat(64)}});
+  fs.writeFileSync(path.join(dir,createHash("sha256").update(final).digest("hex")+".json"),final);
+  d.stats.stats.push({player_id:"nba:1",team_abbr:"AAA",stat_type:"touches",stat_value:42});
+  const saved=new Map(),archive={read:async key=>saved.get(key)??null,putIfAbsent:async(key,b)=>{if(saved.has(key))return false;saved.set(key,b);return true;}};
+  const calls=[],base="https://api.prop-line.com/v1/sports/basketball_nba";
+  const s=await collect(archive,{root,clock:()=>at,store:immutable,request:async url=>{
+   calls.push(url);
+   // Exact existing shared quota allowlist, no extra query or endpoint.
+   if(!/^https:\/\/api\.prop-line\.com\/v1\/sports\/basketball_nba\/(scores\?date_from=\d{4}-\d{2}-\d{2}&date_to=\d{4}-\d{2}-\d{2}|events\/\d+\/(plays|stats))$/.test(url))throw Error("historical_endpoint_denied");
+   return raw(url.includes("/scores?")?[d.score]:url.endsWith("/plays")?d.play:d.stats);
+  }});
+  a.equal(s.status,"restricted_shot_packet_readback_verified");
+  a.equal(s.games,1);a.equal(s.paidRequests,0);
+  a.equal(s.retainedFinals,1);a.equal(s.retainedInside30d,1);a.equal(s.sourceScores,1);a.equal(s.matchedFinals,1);a.equal(s.eligibleUnretained,1);a.deepEqual(s.scoreMatchDiagnostics,{});
+  a.deepEqual(calls,[base+"/scores?date_from=2026-11-20&date_to=2026-12-20",base+"/events/123/plays",base+"/events/123/stats"]);
+  const packets=await P.readPackets(archive,at);
+  a.equal(packets.length,1);a.equal(packets[0].games[0].tracking.rows[0].metrics.touches,42);
+  const repeat=await collect(archive,{root,clock:()=>at,store:immutable,request:async()=>{throw Error("duplicate request");}});
+  a.equal(repeat.status,"existing_shot_packet_no_refetch");
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("score target diagnostics distinguish rejection stages without accepting unverified scores",()=>{
+ const {target,score}=data();
+ const cases=[
+  [[], "no_exact_clock_candidate"],
+  [[{...score,sport_key:undefined}], "sport_field_unverified"],
+  [[{...score,status:undefined}], "final_status_unverified"],
+  [[{...score,id:"unknown"}], "source_id_unverified"],
+  [[{...score,away_score:1}], "exact_score_unmatched"],
+  [[score,{...score,id:"124"}], "ambiguous_score_event"]
+ ];
+ for(const [rows,expected] of cases){const reasons=[];a.equal(scoreMatch(rows,target,x=>reasons.push(x)),null);a.deepEqual(reasons,[expected]);}
+ const reasons=[];a.equal(scoreMatch([score],target,x=>reasons.push(x)),score);a.deepEqual(reasons,[]);
+});

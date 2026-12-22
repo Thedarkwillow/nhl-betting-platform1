@@ -65,3 +65,33 @@ t("official historical schedule fallback verifies full final independently when 
  const r=await C.read(archive,null,events,at);a.equal(r.length,36);a.equal(r.filter(x=>x.workload.value===0).length,34);
  const k=[...m.keys()].find(k=>k.includes("/schedules/")&&/\/[a-f0-9]{64}\.json$/.test(k));m.set(k,Buffer.from("tampered"));await a.rejects(C.read(archive,null,events,at),/schedule_digest/);
 });
+
+t("official shootout finals retain regulation/OT PP workload without granting a shootout point",()=>{
+ const f=fixture();
+ f.game.periodDescriptor={number:5,periodType:"SO"};f.landing.periodDescriptor={number:5,periodType:"SO"};
+ f.game.gameOutcome={lastPeriodType:"SO"};f.landing.gameOutcome={lastPeriodType:"SO"};
+ f.game.awayTeam.score=2;f.game.homeTeam.score=1;
+ const first=f.landing.summary.scoring[0].goals;
+ f.landing.summary.scoring=[
+  {periodDescriptor:{number:1,periodType:"REG"},goals:first},
+  {periodDescriptor:{number:2,periodType:"REG"},goals:[{playerId:101,teamAbbrev:{default:"BBB"},strength:"ev",assists:[]}]},
+  {periodDescriptor:{number:3,periodType:"REG"},goals:[]},
+  {periodDescriptor:{number:4,periodType:"OT"},goals:[]}
+ ];
+ const r=P.parse(f.html,f.game,f.landing,f.expected);
+ a.equal(r.length,36);a.equal(r.reduce((s,x)=>s+x.powerPlayPoints,0),1);a.equal(r.find(x=>x.playerId==="101").powerPlayPoints,0);
+ // Conflicting explicit outcome, missing periods, unknown score difference,
+ // a shootout scoring record in the ordinary goals array, and untied end of
+ // overtime must all remain held; never simply subtract a score blindly.
+ for(const mutate of [
+  q=>{q.landing.periodDescriptor.periodType="OT"},
+  q=>{q.landing.gameOutcome.lastPeriodType="OT"},
+  q=>{q.landing.summary.scoring.pop()},
+  q=>{q.landing.summary.scoring[2].periodDescriptor.periodType="SO"},
+  q=>{q.game.awayTeam.score=3},
+  q=>{q.landing.summary.scoring[1].goals=[]},
+  q=>{q.landing.summary.scoring[3].goals=[{playerId:1,teamAbbrev:{default:"AAA"},strength:"ev",assists:[]}]}
+ ]){
+  const q=structuredClone(f);mutate(q);a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));
+ }
+});

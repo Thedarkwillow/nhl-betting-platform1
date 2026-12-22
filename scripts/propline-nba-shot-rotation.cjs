@@ -6,9 +6,21 @@ const {createHash}=require("node:crypto"),P=require("./nba-shot-zone-paper.cjs")
 const dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex"),n=x=>Number.isSafeInteger(x)&&x>=0;
 const SPORT="basketball_nba",BASE="https://api.prop-line.com/v1/sports/"+SPORT,F="propline_nba_tracking_zones_v1",zones=["rim","paint","mid","corner3","atb3","backcourt"];
 const decoded=b=>JSON.parse(b.toString("utf8"));
-function scoreMatch(scores,t){
+function scoreMatch(scores,t,count=()=>{}){
  const r=t.doc.rows,hs=r.filter(x=>x.home===true).reduce((s,x)=>s+x.points,0),as=r.filter(x=>x.home===false).reduce((s,x)=>s+x.points,0);
- const a=scores.filter(s=>s.sport_key===SPORT&&s.status==="final"&&s.completed===true&&/^\d+$/.test(s.id)&&dt(s.commence_time)===dt(t.doc.startAt)&&s.home_score===hs&&s.away_score===as);
+ // Preserve the exact final acceptance gate; report which stage prevents a
+ // target from being selected. These counts expose no source rows or IDs.
+ const clock=scores.filter(s=>dt(s.commence_time)===dt(t.doc.startAt));
+ if(!clock.length){count("no_exact_clock_candidate");return null;}
+ const sport=clock.filter(s=>s.sport_key===SPORT);
+ if(!sport.length){count("sport_field_unverified");return null;}
+ const final=sport.filter(s=>s.status==="final"&&s.completed===true);
+ if(!final.length){count("final_status_unverified");return null;}
+ const ids=final.filter(s=>/^\d+$/.test(s.id));
+ if(!ids.length){count("source_id_unverified");return null;}
+ const a=ids.filter(s=>s.home_score===hs&&s.away_score===as);
+ if(!a.length)count("exact_score_unmatched");
+ else if(a.length>1)count("ambiguous_score_event");
  return a.length===1?a[0]:null;
 }
 function reconcile(t,score,playRaw,statsRaw,at){
@@ -88,7 +100,11 @@ async function collect(archive,{request,store,clock,events=[],root=require("./bu
  const scores=decoded(raw);if(!Array.isArray(scores)||scores.length>1000)throw Error("scores_schema");
  // Use tracking-frame history only when choosing targets; an old geometric
  // zone packet must not prevent a new official tracking-zone observation.
- const targets=P.prioritize(P.retained(root,at).filter(t=>dt(t.doc.startAt)>=dt(start)&&scoreMatch(scores,t)),past.map(p=>({...p,games:p.games.filter(g=>g.coordinateFrame===F)})),events,at).slice(0,cap);
+ const retained=P.retained(root,at),inside=retained.filter(t=>dt(t.doc.startAt)>=dt(start)),diagnostics={};
+ const matched=inside.filter(t=>scoreMatch(scores,t,k=>{diagnostics[k]=(diagnostics[k]??0)+1;}));
+ const prioritized=P.prioritize(matched,past.map(p=>({...p,games:p.games.filter(g=>g.coordinateFrame===F)})),events,at);
+ Object.assign(report,{retainedFinals:retained.length,retainedInside30d:inside.length,sourceScores:scores.length,matchedFinals:matched.length,eligibleUnretained:prioritized.length,scoreMatchDiagnostics:diagnostics});
+ const targets=prioritized.slice(0,cap);
  report.targets=targets.length;const games=[];
  for(const t of targets){
   if(protectedWindow(clock()))break;
@@ -97,7 +113,9 @@ async function collect(archive,{request,store,clock,events=[],root=require("./bu
   // A failed quota receipt or denied request stops the entire batch; not
   // silently retried under a different route or key.
   try{
-   playRaw=await request(url+"/plays?include_on_court=true");await store(archive,k+"/raw-plays-"+sha(playRaw)+".json",playRaw);
+   // The documented free NBA plays response includes on_court by default.
+   // Keep the exact queryless path allowed by the shared quota ledger.
+   playRaw=await request(url+"/plays");await store(archive,k+"/raw-plays-"+sha(playRaw)+".json",playRaw);
    statsRaw=await request(url+"/stats");await store(archive,k+"/raw-stats-"+sha(statsRaw)+".json",statsRaw);
   }catch(e){report.stopped=/^[a-z_0-9]+$/.test(e.message)?e.message:"historical_source_unverified";break;}
   try{games.push(reconcile(t,score,playRaw,statsRaw,clock()));}catch(e){const x=/^[a-z_]+$/.test(e.message)?e.message:"unverified";report.rejected[x]=(report.rejected[x]??0)+1;}

@@ -247,3 +247,21 @@ test("a later wake for an already frozen slot reports the frozen counts from the
  map.set("bad/receipt.json",Buffer.from("{}"));
  a.equal((await existingFreezeCounts(arch,"bad")).countsSource,"unverified_readback");
 });
+
+test("finals lookup gives grade() the same answer as the full finals list, including conflicts and duplicates",()=>{
+ const {finalsLookup,gradeDiagnostics}=require("../scripts/morning-paper-research.cjs"),{grade}=require("../src/morning-paper-calibration.cjs");
+ const v=(playerId,value,extra={})=>({sport:"NHL",market:"sog",eventId:"e1",playerId,startAt:"2026-12-01T20:00:00Z",availableAt:"2026-12-01T23:00:00Z",value,officialFinal:true,...extra});
+ const finals=[v("one",3),v("dup",2),v("dup",2,{availableAt:"2026-12-01T22:30:00Z"}),v("conflict",1),v("conflict",4),v("late",1,{availableAt:"2026-12-03T00:00:00Z"}),
+  v("void",null,{disposition:"verified_void"}),v("other",5,{eventId:"e2"}),{...v("one",9),market:"points"}];
+ const row=playerId=>({sport:"NHL",market:"sog",eventId:"e1",playerId,startAt:"2026-12-01T20:00:00Z",asOf:"2026-12-01T17:00:00Z",line:2.5});
+ const f={rows:["one","dup","conflict","late","void","other","missing","one"].map(row)},now="2026-12-02T00:00:00Z",pick=finalsLookup(finals)(f);
+ a.deepEqual(grade(f,pick,now),grade(f,finals,now));
+ a.deepEqual(grade(f,finals,now).map(r=>r.outcome),["higher","lower","pending","pending","void","pending","pending","higher"]);
+ a.equal(pick.length,7);a.deepEqual(finalsLookup(finals)(null),[]);
+ a.equal(gradeDiagnostics(f,finals,now).rows,8);
+});
+test("the daily grade has its own time limit and freezes keep ten minutes",()=>{
+ const wf=require("node:fs").readFileSync(require.resolve("../.github/workflows/morning-paper-calibration.yml"),"utf8");
+ a.match(wf,/timeout-minutes: \$\{\{ .*'50 11 \* \* \*'.*'50 19 \* \* \*'.*\(inputs\.mode \|\| 'grade'\) == 'grade'\)\) && 45 \|\| 10 \}\}/);
+ a.match(wf,/group: morning-paper-calibration-.*inputs\.mode/);
+});

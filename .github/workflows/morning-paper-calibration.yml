@@ -48,13 +48,15 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: morning-paper-calibration-${{ github.ref }}-${{ github.event_name }}-${{ github.event.schedule || 'manual' }}
+  # The mode keeps a longer grade dispatch from holding back an external backup freeze.
+  group: morning-paper-calibration-${{ github.ref }}-${{ github.event_name }}-${{ github.event.schedule || inputs.mode || 'manual' }}
   cancel-in-progress: false
 jobs:
   research:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && (github.event.workflow_run.name == 'Independent traditional history coverage and model validation' || github.event.workflow_run.name == 'Public NFL native history and ID evidence'))))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The daily grade reads and writes the cumulative settlement document (several hundred MB). Freezes keep 10 minutes.
+    timeout-minutes: ${{ ((github.event_name == 'schedule' && (github.event.schedule == '50 11 * * *' || github.event.schedule == '50 19 * * *')) || (github.event_name == 'workflow_dispatch' && (inputs.mode || 'grade') == 'grade')) && 45 || 10 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,6 +69,7 @@ jobs:
       - name: Freeze or grade in restricted storage, publish counts only
         if: github.event_name != 'pull_request' && github.event_name != 'push' && github.ref == 'refs/heads/main'
         env:
+          NODE_OPTIONS: --max-old-space-size=10240
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
           ACTUAL_HOUR_RECOVERY: "true"
           PAPER_UPSTREAM_BRANCH: ${{ github.event.workflow_run.head_branch }}

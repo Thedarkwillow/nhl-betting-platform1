@@ -144,3 +144,34 @@ Acceptance is open for three things: both verdicts identical in that run, a publ
 The V5 report also drops V4's table. Its script is in ChatGPT's active claim, so that change is handed off as `cm-2026-12-22-v5-ablation-skip`.
 
 #1382 is accepted: the 10:48 UTC qualification report has the 50% comparison, and 13 of 19 qualified slices beat it.
+
+## No daily grade had completed since Dec 16 (07:30 PT)
+
+The daily settlement grade last succeeded on Dec 16 at 23:26 UTC. Every daily grade run from Dec 17 09:20 UTC on failed: the first ones stopped after 6 to 9 minutes ([50019415541](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50019415541)), and most since Dec 18 hit the 10-minute limit ([50948804463](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50948804463)). Same-day grading kept working, but it covers only the last two freeze dates. That is why 2,675 NFL rows stay pending although their official finals are archived.
+
+Cause of the timeout: the grader built an index of about 2 million finals again for every frozen frame. It now builds it once and gives each frame its own finals.
+
+| Local test | Old code | New code |
+| --- | --- | --- |
+| 24 frames, 6,704 rows, 3,000 earlier grades | 56 s | 4 s |
+| 336 frames, 291,808 rows, 230,000 earlier grades (637 MB document) | not run; about 2.2 s per frame for the index alone | 49 s |
+
+The frames in both tests are synthetic; the finals are the real archive. In the first test the stored settlement document is byte-identical. The archive was in memory, so network time is not included.
+
+Cause of the earlier failures: not known. Those logs only say "stopped safely". The document was close to 300 MB by then and an upload had 25 seconds, so a slow upload is the most likely reason. Changes for that:
+
+- Uploads get one extra second per 4 MB. Reads and small writes keep 25 seconds.
+- A stopped run now prints a fixed reason code, and each stage prints its time and counts.
+- The daily grade has a 45-minute limit and more memory. Freezes keep 10 minutes, and a grade dispatch no longer shares a queue with the backup freeze.
+
+No frozen forecast, grading rule or gate changed.
+
+Acceptance is open: a daily grade on main must store its document with a verified readback, and the next backlog report must drop the ready NFL rows.
+
+## V5 report skips V4's discarded refits
+
+ChatGPT released the script (`cg-20261222-v5-ablation-handback`). The V5 report drops V4's ablation table, so those refits are now skipped. A synthetic development report is byte-identical, and its time fell from 1.9 s to 0.4 s. The V5 revision files, gates and time limit are unchanged. Acceptance is the next ordinary V5 report on this code.
+
+## NHL position data in the 6 AM freeze
+
+The Dec 22 06:00 PT freeze has position data on 101 of 108 NHL PrizePicks rows; it was 0 before #1345. The packet came from the 01:49 UTC run. The new 03:10 and 04:40 PT schedule had not fired by 07:20 PT, so that part is still open.

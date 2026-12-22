@@ -94,6 +94,9 @@ function classify(r,{nbaGame,nhlGame,nflGame=null,names=new Map(),now=Infinity,n
   // Reserve (RES) or practice squad (DEV) for that game week and no snap while the team's snap list is populated: the
   // player did not take part at all, which both platforms void (PrizePicks DNP, Underdog no participation).
   if(["RES","DEV"].includes(st?.status)&&g.teamSnapRows>=30)return {status:"void",reason:"not_on_game_day_roster_no_snap",evidence:{source:"nflverse_weekly_roster_status_and_snap_counts",status:st.status,teamSnapRows:g.teamSnapRows,week:g.week}};
+  // Released (CUT) that game week: off the team, so he cannot have played for it. Void only when he is also on no other
+  // roster that week and has no snap in any game that week, matched by player id and by name.
+  if(st?.status==="CUT"&&st.releasedNoSnapAnywhere===true&&g.teamSnapRows>=30)return {status:"void",reason:"not_on_game_day_roster_no_snap",evidence:{source:"nflverse_weekly_roster_status_and_snap_counts",status:"CUT",teamSnapRows:g.teamSnapRows,week:g.week,otherRosterThatWeek:false,snapInAnyGameThatWeek:false}};
   return {status:"pending",reason:st?"nfl_status_"+st.status.toLowerCase()+"_unresolved":"nfl_player_not_on_weekly_roster"};
  }
  return {status:"pending",reason:"unsupported_sport"};
@@ -147,6 +150,9 @@ async function nflEvidence(rows,client){
   const pfr=new Map(ros.map(x=>[x.pfr_id,x.gsis_id])),snapRows=d.snaps.filter(x=>x.game_id===r.eventId&&canonicalTeam("NFL",x.team)===team);
   const g={week:Number(week),team,roster:new Map(ros.map(x=>[x.gsis_id,{status:x.status,espnId:x.espn_id||null}])),teamSnapRows:snapRows.length,snaps:new Map()};
   for(const x of snapRows){const id=pfr.get(x.pfr_player_id);if(!id)continue;const o=+x.offense_snaps||0,de=+x.defense_snaps||0,st=+x.st_snaps||0;g.snaps.set(id,{offense:o,defense:de,st,total:o+de+st});}
+  for(const x of ros)if(x.status==="CUT"&&x.gsis_id){const nm=canon(x.full_name);
+   g.roster.get(x.gsis_id).releasedNoSnapAnywhere=!!x.pfr_id&&!!nm&&!d.roster.some(y=>y!==x&&y.week===week&&y.gsis_id===x.gsis_id)&&
+    !d.snaps.some(y=>y.week===week&&(y.pfr_player_id===x.pfr_id||canon(y.player)===nm));}
   cache.set(k,g);return g;};
  // Team of a player in a season week from the weekly roster (recent official finals rows carry no team).
  const teamIdx=new Map();
@@ -245,4 +251,4 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
   officialRequests:requests,nbaOfficialReportRequests:officialRequests,originalForecastsMutated:false,originalAssessmentsMutated:false,paidRequests:0,rawRowsPublished:0};
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"participation_resolution_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={classify,run,readParticipation,canon,PART,csv,RULES,verifyZero,standing,NFL_ZERO_MARKETS,ZERO_VERIFIED};
+module.exports={classify,run,nflEvidence,readParticipation,canon,PART,csv,RULES,verifyZero,standing,NFL_ZERO_MARKETS,ZERO_VERIFIED};

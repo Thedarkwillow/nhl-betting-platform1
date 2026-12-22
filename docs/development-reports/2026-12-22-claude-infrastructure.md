@@ -113,3 +113,8 @@ No pushes and no pending picks. These samples are small and the slates overlap, 
 - New test `test/read-grades-large-settlement.test.cjs` (400k rows) fails with RangeError on the old line and passes on the fix. Related suites locally: challenger-split-parts 10/10, early-line 13/13, challenger-v5 5/5.
 - Same spread pattern exists in `scripts/resolve-pending-participation.cjs:42` (participation settlements); not failing today, left to claude-models.
 - Goblin watchlist record: no production run outside protected windows since #1396 has completed (recent runs skipped), so `nhl_market_side_counts` is still pending.
+
+## Update 21:30 UTC (Dec 22 13:30 PT)
+- **#1420 merged** (6fe47ef5, 12:59 PT) after all checks passed (Full regression 51166638924).
+- On merged code, V4 evaluation 51169328054 completed its `prepare` step, which reads every settlement row through `readGrades`. Early-line forecasts 51171224457 is past 15 min; pre-fix runs failed at about 6 min. Failures 51168026753 and 51166924050 ran on SHAs from before the merge.
+- Neon staging (read-only SQL): **529 MB** at 20:55Z (520 MB at 19:00Z). The 600 MB threshold is near, and the retention decision is still with the owner.

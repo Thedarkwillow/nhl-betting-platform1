@@ -16,7 +16,20 @@ function exactEvent(g,sport,events,nfl,at,count=()=>{}){
  if(!g||!g.source_game_id||!/^\d+$/.test(String(g.source_game_id))||!/^\d{4}-\d{2}-\d{2}$/.test(g.game_date??"")||!Array.isArray(g.teams)||g.teams.length!==2||g.teams.filter(t=>t.home===true).length!==1||g.teams.filter(t=>t.home===false).length!==1){count("game_contract_unverified");return null;}
  const pair=side=>team(sport,g.teams.find(t=>t.home===side).team_abbr);
  const matches=events.filter(e=>e.sport===sport&&Array.isArray(e.roster)&&e.teams?.length===2&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(at)<dt(e.startAt)-900000&&eastern.format(new Date(e.startAt))===g.game_date&&["home","away"].every(side=>team(sport,e.teams.find(t=>t.homeAway===side)?.code)===pair(side==="home")));
- if(!matches.length){count("no_current_exact_team_date_identity");return null;}
+ if(!matches.length){
+  count("no_current_exact_team_date_identity");
+  // Keep the original exact event gate. Classify the first missing stage
+  // without exposing any team, source ID or clock, or repairing a conflict.
+  const sameSport=events.filter(e=>e.sport===sport),verified=sameSport.filter(e=>Array.isArray(e.roster)&&e.teams?.length===2&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(at)<dt(e.startAt)-900000);
+  const samePair=verified.filter(e=>["home","away"].every(side=>team(sport,e.teams.find(t=>t.homeAway===side)?.code)===pair(side==="home")));
+  const sameId=sport==="NFL"?[]:verified.filter(e=>ids(sport,e.eventId)===ids(sport,g.source_game_id));
+  if(!sameSport.length)count("no_current_sport_identity");
+  else if(!verified.length)count("current_identity_proof_or_clock_unverified");
+  else if(sameId.length===1&&!samePair.includes(sameId[0]))count("source_game_id_team_pair_conflict");
+  else if(!samePair.length)count("current_team_pair_unmatched");
+  else count(sameId.length===1?"source_game_id_game_date_conflict":"current_team_date_unmatched");
+  return null;
+ }
  const possible=matches.flatMap(e=>{
   if(sport!=="NFL")return ids(sport,e.eventId)===ids(sport,g.source_game_id)?[{event:e,nflGame:null,nfl:null}]:[];
   const found=nfl.flatMap(x=>hash(x.digest)&&dt(x.doc?.observedAt)<=dt(at)?(x.doc.games??[]).filter(z=>String(z.espnEventId)===String(g.source_game_id)&&String(z.gameId)===String(e.eventId)&&dt(z.startAt)===dt(e.startAt)&&z.completedScoreObserved===false&&team(sport,z.home)===pair(true)&&team(sport,z.away)===pair(false)).map(z=>({event:e,nflGame:z,nfl:x})):[]);
@@ -89,8 +102,9 @@ function normalizeInjuries(doc,sport,events,nfl,at){
  for(const p of doc.players){
   const tm=team(sport,p.team_abbr);
   if(typeof p.player_id!=="string"||!tm||doc.players.filter(x=>x.player_id===p.player_id&&team(sport,x.team_abbr)===tm).length!==1){count("duplicate_or_invalid_player");continue;}
-  const eligible=events.filter(e=>e.sport===sport&&e.teams?.length===2&&e.teams.some(t=>team(sport,t.code)===tm)&&Array.isArray(e.roster)&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&eligibleWindow(e,sport,at,"injuries")&&(eligibleWindow(e,sport,at)||exactOfficialInjury(p,e,at)));
-  if(eligible.length!==1){count(eligible.length?"current_event_ambiguous":"current_event_missing");continue;}
+  const candidates=events.filter(e=>e.sport===sport&&e.teams?.length===2&&e.teams.some(t=>team(sport,t.code)===tm)&&Array.isArray(e.roster)&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&eligibleWindow(e,sport,at,"injuries"));
+  const eligible=candidates.filter(e=>eligibleWindow(e,sport,at)||exactOfficialInjury(p,e,at));
+  if(eligible.length!==1){count(eligible.length?"current_event_ambiguous":"current_event_missing");if(!eligible.length&&sport==="NBA"&&candidates.length)count("early_nba_official_game_or_report_clock_unverified");continue;}
   const e=eligible[0],id=String(e.eventId);
   let match={event:e,nflGame:null,nfl:null};
   if(sport==="NFL"){
@@ -108,8 +122,10 @@ function normalizeInjuries(doc,sport,events,nfl,at){
   const k=JSON.stringify([id,tm,player.playerId]);if(seen.has(k)){count("duplicate_player_event");continue;}seen.add(k);
   rows.push({sport,eventId:id,startAt:e.startAt,team:tm,playerId:String(player.playerId),position:player.position??null,
    kind,providerStatus:"reported",providerRole:null,reportScope:scope,providerRawStatus:p.status_code,positivePregameRosterVerified:false,positiveParticipationVerified:false,reportedAt,observedAt:at,identityDigests:e.identityProofs,...(match.nfl?{nflIdentityDigest:match.nfl.digest}:{})});
+  if(official){count("retained_official_game_rows");if(!eligibleWindow(e,sport,at))count("retained_early_official_game_rows");}else count("retained_generic_team_rows");
  }
  diagnostics.retained_rows=rows.length;
  return {rows,matched:new Set(rows.map(x=>x.eventId)).size,sourceGames:0,sourcePlayers:doc.players.length,diagnostics:{counts:diagnostics}};
 }
 module.exports={normalize,normalizeInjuries,sportKeys,team,exactPlayer,eligibleWindow};
+

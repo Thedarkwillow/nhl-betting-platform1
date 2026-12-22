@@ -200,3 +200,15 @@ The collector refused the official Lakers at Timberwolves final (game 22600380) 
 - Incomplete days are retried every two hours for seven days instead of three, so Dec 16 is retried at the next pass.
 
 No forecast, grading rule or gate changed. Acceptance is open: the next pass must archive the game, and the NBA missing-final count must drop to 0.
+
+## Cut kicker rows and tier rerun (13:20 PT)
+
+**58 NFL kicker rows.** The last overdue NFL rows (29 field goals made, 29 kicking points, Dec 20 game) belong to a player nflverse lists as `CUT` that week. The [participation receipt](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51149068318) left them pending as `nfl_status_cut_unresolved`. The resolver now voids a cut player only when all of these hold:
+
+- his team's snap list for the game is populated;
+- he is on no other roster that week;
+- he has no snap in any game that week, by player id and by name.
+
+Anything else stays pending. No zero is inferred. On the real week 15 files, all 17 cut players meet the rule. Across the season, none of the 764 cut rows has a snap that week by player id. Acceptance: the next receipt voids 58 rows and the settlement audit lists nothing unsupported.
+
+**Reports broken by the large settlement file.** #1420 (Infrastructure) fixed the crash that stopped the early-line, V3, V5, tier and 10:45 PT snapshot jobs. On that code, V4 report run [51169328054](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51169328054) passed the step that had crashed. The tier report was last published on Dec 10, so one full run was dispatched: [51172410223](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51172410223). Its result is pending.

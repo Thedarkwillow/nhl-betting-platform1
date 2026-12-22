@@ -6,9 +6,10 @@ const protectedWindow=require("./challenger-pregame-snapshot.cjs").protectedWind
 async function run(a,{clock=()=>Date.now()}={}){
  const t=clock(),at=new Date(t).toISOString();if(protectedWindow(t))return {status:"protected_window_skip",paidRequests:0};
  const {events}=await require("./current-independent-identity.cjs").read(a,at);
- const {near:eligible,history}=require("../src/role-profile-window.cjs").scopes(events,t);
+ const P=require("../src/role-profile-window.cjs"),scope=P.scopes(events,t),{near:eligible,history}=scope;
+ const propLinePlan=P.propLinePlan(scope,process.env.PROPLINE_INJURIES==="1");
  if(!eligible.length&&!history.NBA.events.length&&!history.NHL.events.length)return {status:"no_verified_upcoming_events",paidRequests:0};
- const out={status:eligible.length?"source_attempts_completed":"archive_only_profile_preparation",eligibleNearGames:eligible.length,prewarmNBA:history.NBA.mode==="archive_only"?history.NBA.events.length:0,prewarmNHL:history.NHL.mode==="archive_only"?history.NHL.events.length:0,paidRequests:0};
+ const out={status:eligible.length||propLinePlan?"source_attempts_completed":"archive_only_profile_preparation",eligibleNearGames:eligible.length,earlyNBAInjurySource:!eligible.length&&!!propLinePlan,prewarmNBA:history.NBA.mode==="archive_only"?history.NBA.events.length:0,prewarmNHL:history.NHL.mode==="archive_only"?history.NHL.events.length:0,paidRequests:0};
  // Archive-only refreshes are bounded once per sport per actual UTC hour.
  // No near-game collector runs here and no extra underlying source calls.
  const claim=async sport=>{const now=clock();if(protectedWindow(now))return false;const hour=new Date(now).toISOString().slice(0,13).replace("T","/");return a.putIfAbsent("morning/role-profile-prewarm-v1/"+hour+"/"+sport+".json",Buffer.from(JSON.stringify({at:new Date(now).toISOString(),sport,archiveOnly:true})+"\n"));}; 
@@ -21,7 +22,7 @@ async function run(a,{clock=()=>Date.now()}={}){
   if(history.NBA.mode==="archive_only"&&!await claim("NBA"))return {status:"archive_only_hour_already_claimed",paidRequests:0};
   return require("./research-nba-reconciled-fouls.cjs").run(a,history.NBA.events,{clock:()=>new Date(clock()).toISOString(),protectedWindow});
  });
- if(eligible.length)await collect("propLine",()=>require("./collect-propline-lineups.cjs").collect(a,{clock:()=>new Date(clock()).toISOString()}));
+ if(propLinePlan)await collect("propLine",()=>require("./collect-propline-lineups.cjs").collect(a,{clock:()=>new Date(clock()).toISOString(),...propLinePlan}));
  if(history.NHL.mode==="near_game"&&history.NHL.events.length){
   const PP=require("./collect-nhl-power-play-workload.cjs");let rp=null;
   await collect("nhlPowerPlayWorkload",async()=>{rp=await require("./morning-court-ice-role-shadow.cjs").readPacket(a,"NHL",at);return PP.collect(a,rp,events,{clock:()=>new Date(clock()).toISOString()});});

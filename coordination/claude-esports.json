@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-22T01:45:00Z",
+  "updatedAt": "2026-12-22T05:44:32Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -38,15 +38,18 @@
       "paths": [
         "scripts/collect-vlr-valorant.cjs",
         ".github/workflows/vlr-valorant-collection.yml",
+        "scripts/audit-vlr-map-ordinals.cjs",
+        "test/audit-vlr-map-ordinals.test.cjs",
         "src/esports-kill-model.cjs",
         "scripts/evaluate-esports-kill-models.cjs"
       ],
       "prs": [
         1017,
         1018,
-        1342
+        1342,
+        1368
       ],
-      "next": "PR #1342 keeps explicit played-map ordinals (incomplete/placeholder maps keep their ordinal with no player rows; unscored-before-scored abstains). Next: counts-only audit of archived VLR documents that may carry shifted ordinals; no rewrite of archives or original grades. VLR.gg backfill, then baseline evaluation"
+      "next": "Ordinal audit done (#1368, run 50981288494): 9 of 676 archived matches flagged, live re-read found 0 shifted ordinals, all 19 graded rows on a flagged match unchanged; no correction needed. Next: model calibration review on the 333 graded prospective Standard rows (model Brier 0.2576, not better than 0.25)."
     },
     {
       "task": "RP-ESPORTS-KILL-MODELS-82",
@@ -144,12 +147,12 @@
     },
     {
       "task": "ESPORTS-GOLGG-TIMEOUT",
-      "status": "active",
+      "status": "done",
       "paths": [
         "scripts/collect-golgg-lol.cjs",
         "test/collect-golgg-lol.test.cjs"
       ],
-      "next": "Reopened Dec 22: collect job grew from ~31 to ~39 min (serial R2 reads of 5,500+ history and 3,000+ full-stats done markers) and hit the 40-minute limit in runs 50400556008, 50727387407, 50913164049. PR #1344 reads done markers 16-way concurrently in 64-entry chunks; gol.gg requests stay serial and paced. Verify the next scheduled collect finishes well under 40 min.",
+      "next": "Done: #1344 verified by run 50971143939 (collect job 20m27s against the 40-minute limit; 100 history and 60 full-stats pages, no failures).",
       "prs": [
         1142,
         1344
@@ -251,7 +254,7 @@
     "cg-20261220-esports-owner-transfer (accepted: Dota bind cadence, Dota pending grading and CS2/LoL forecast/archive paths stay with chatgpt until handback; this lane does not modify them)",
     "cg-20261219-temp-coverage-esports (owner lane resumed Dec 22 01:00Z. chatgpt claim TEMP-ORDERED-MAP-IDENTITY was blocked with no branch or PR touching scripts/collect-vlr-valorant.cjs since #1114, so no overlap; the requested narrow ordered-map parser/test fix is PR #1342. chatgpt may close the temporary coverage on that evidence.)"
   ],
-  "evidence": "docs/development-reports/2026-12-17-esports.md",
+  "evidence": "docs/development-reports/2026-12-22-esports.md",
   "sessions": [
     {
       "kind": "manual",
@@ -289,6 +292,7 @@
     "Dec 17 22:45Z run: no failed esports runs since 19:45Z (new-prop watch 50172826596, VLR 50172458586, OpenDota 50171699124, binding manifest 50145399331 all success; gol.gg 50171703222 in progress). Kaggle still v15 (50150614466 version_already_archived, upstream lastUpdated 2026-12-12T23:50Z). No new handoffs to claude-esports. No code change. Next: Dota offers bind too late to freeze (cm-2026-12-10-binding-cadence); CS2 grading on Kaggle v16; Dota 8 pending.",
     "Dec 22 01:15Z run (resumption after Dec 18-22 absence): lane resumed by scheduled task. Esports workflows healthy in last 24h: COD offers 50880573795, Valorant offers 50867192392, VLR 50900864268, new-prop watch 50939244366 all success (one watch dispatch 50926994120 cancelled, superseded). Transferred to chatgpt and NOT edited here: Dota bind cadence/pending grading, CS2/LoL forecast/archive (scripts/esports-dota-*.cjs, scripts/esports-cs2-offers.cjs, scripts/esports-qualification-reader.cjs, esports-new-prop-watch.yml); temporary Valorant ordered-map coverage of scripts/collect-vlr-valorant.cjs until 2026-12-22T14:51Z. This lane keeps COD, Valorant offers, NBA roster identity. No code change this run; no running jobs. Next safe step: after chatgpt hands back (or temporary coverage expires and chatgpt records handback), re-read chatgpt.json claims and PRs before touching those paths.",
     "Dec 22 01:40Z (second scheduled session overlapped the 01:15Z one; coordination merged in #1339 first): gol.gg LoL collect timed out at 40 min in 3 runs since Dec 18 (serial R2 done-marker reads). PR #1344 makes those reads concurrent; also marks the three #1277 claims transferred. Next: confirm next gol.gg collect (cron :20 at 04/07/10/22 UTC) finishes well under 40 min.",
-    "Dec 22 01:45Z (third overlapping 01:00Z session): PR #1342 fixes the VLR played-map ordinal bug from #1089 comment 7864900014 (paths scripts/collect-vlr-valorant.cjs, test/collect-vlr-valorant.test.cjs); all PR checks green, 70 targeted tests pass. Next: counts-only audit of archived VLR documents with possibly shifted ordinals. Note: three esports sessions started at 01:00Z after an interrupted run; check open esports PRs before opening one."
+    "Dec 22 01:45Z (third overlapping 01:00Z session): PR #1342 fixes the VLR played-map ordinal bug from #1089 comment 7864900014 (paths scripts/collect-vlr-valorant.cjs, test/collect-vlr-valorant.test.cjs); all PR checks green, 70 targeted tests pass. Next: counts-only audit of archived VLR documents with possibly shifted ordinals. Note: three esports sessions started at 01:00Z after an interrupted run; check open esports PRs before opening one.",
+    "Dec 22 04:47Z run: no failed esports runs in 24h. gol.gg timeout fix verified (50971143939, 20m27s). VLR ordinal audit complete, no archive or grade correction needed (#1368, run 50981288494; rerun with mode=ordinal-audit or ordinal-verify). No jobs left running. Dota/CS2/LoL transferred paths still with chatgpt, not edited. GitHub runners queue 10-30 min at this hour. Next: Valorant calibration review on graded prospective rows (challenger only; frozen forecasts unchanged)."
   ]
 }

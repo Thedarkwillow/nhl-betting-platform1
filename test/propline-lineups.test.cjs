@@ -167,3 +167,17 @@ test("injury source archived and raw readback changes availability hold without 
  const data=JSON.parse(map.get(k+"/"+r.digest+".json"));map.set(k+"/raw-"+data.sourceDigest+".json",Buffer.from("tampered"));
  await assert.rejects(R.read(a,"NBA",at),/propline_injury_raw_digest/);
 });
+
+test("counts-only NHL event and player diagnostics preserve the exact roster gate",()=>{
+ const f=nhl(),good=S.normalize(f.doc,"NHL",[f.e],[],at);
+ assert.equal(good.diagnostics.counts.matched_event,1);
+ assert.equal(good.diagnostics.counts.retained_rows,good.rows.length);
+ const bad=structuredClone(f.doc);bad.games[0].source_game_id="2026029999";
+ const missing=S.normalize(bad,"NHL",[f.e],[],at);
+ assert.equal(missing.rows.length,0);assert.equal(missing.diagnostics.counts.event_source_id_crosswalk_missing,1);
+ const wrong=structuredClone(f.doc);wrong.games[0].teams[0].players[0].player_name="Unmatched";
+ const partial=S.normalize(wrong,"NHL",[f.e],[],at);
+ assert.equal(partial.diagnostics.counts.exact_player_identity_unmatched,1);
+ assert.equal(partial.rows.length,good.rows.length-1);
+ assert.ok(!JSON.stringify(partial.diagnostics).includes("Unmatched"));
+});

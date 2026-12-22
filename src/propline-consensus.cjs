@@ -17,40 +17,55 @@ const decimal=p=>Number.isSafeInteger(p)&&Math.abs(p)>=100&&Math.abs(p)<=100000?
 const half=x=>Number.isFinite(x)&&Number.isSafeInteger(x*2)&&!Number.isInteger(x);
 const validTime=(x,at)=>(dt(x)<=dt(at)&&dt(at)-dt(x)<=30*60000);
 const pair=(event,side,name)=>event.teams.filter(t=>t.homeAway===side&&t.aliases?.some(a=>norm(a)===norm(name))).length===1;
-function exact(g,sport,events,nfl,at){
- if(g?.sport_key!==S.sportKeys[sport]||g.live!==false||g.is_outright===true||typeof g.id!=="string"||!norm(g.home_team)||!norm(g.away_team)||norm(g.home_team)===norm(g.away_team)||!(dt(at)+900000<dt(g.commence_time)&&dt(g.commence_time)<=dt(at)+6*H))return null;
+function exact(g,sport,events,nfl,at,count=()=>{}){
+ if(g?.sport_key!==S.sportKeys[sport]||g.live!==false||g.is_outright===true||typeof g.id!=="string"||!norm(g.home_team)||!norm(g.away_team)||norm(g.home_team)===norm(g.away_team)){count("event_contract");return null;}
+ if(!(dt(at)+900000<dt(g.commence_time)&&dt(g.commence_time)<=dt(at)+6*H)){count("event_outside_pregame_horizon");return null;}
  const m=events.filter(e=>e.sport===sport&&String(e.eventId)&&e.teams?.length===2&&Array.isArray(e.roster)&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)===dt(g.commence_time)&&pair(e,"home",g.home_team)&&pair(e,"away",g.away_team));
- if(m.length!==1)return null;const event=m[0];if(sport!=="NFL")return {event};
+ if(m.length!==1){count(m.length?"event_identity_ambiguous":"event_identity_or_clock_unmatched");return null;}const event=m[0];if(sport!=="NFL")return {event};
  const cross=nfl.flatMap(x=>hash(x.digest)&&dt(x.doc?.observedAt)<=dt(at)?(x.doc.games??[]).filter(z=>String(z.gameId)===String(event.eventId)&&dt(z.startAt)===dt(event.startAt)&&z.completedScoreObserved===false&&event.teams.every(t=>S.team(sport,t.code)===S.team(sport,t.homeAway==="home"?z.home:z.away))).map(z=>({event,nflGame:z,nfl:x})):[]);
- return cross.length===1?cross[0]:null;
+ if(cross.length!==1){count(cross.length?"nfl_crosswalk_ambiguous":"nfl_crosswalk_missing");return null;}return cross[0];
 }
 const k=(x)=>JSON.stringify([String(x.eventId),String(x.playerId),x.team,x.market,x.line]);
 function normalize(doc,sport,events,nfl,at){
  if(!Array.isArray(doc)||doc.length>300)throw Error("propline_odds_schema");
- const rows=[],matches=new Map();
- for(const g of doc){const bind=exact(g,sport,events,nfl,at);if(!bind)continue;const id=String(bind.event.eventId);if(matches.has(id))matches.set(id,null);else matches.set(id,{g,bind});}
+ const rows=[],matches=new Map(),diagnostics={},byMarket={};
+ const count=(reason,market=null)=>{diagnostics[reason]=(diagnostics[reason]??0)+1;
+  if(market){const a=byMarket[market]??={};a[reason]=(a[reason]??0)+1;}};
+ for(const g of doc){const bind=exact(g,sport,events,nfl,at,count);if(!bind)continue;const id=String(bind.event.eventId);if(matches.has(id)){count("duplicate_event");matches.set(id,null);}else matches.set(id,{g,bind});}
  for(const item of matches.values()){
-  if(!item)continue;const {g,bind}=item,e=bind.event;if(!Array.isArray(g.bookmakers)||g.bookmakers.length>100)continue;
+  if(!item)continue;const {g,bind}=item,e=bind.event;if(!Array.isArray(g.bookmakers)||g.bookmakers.length>100){count("book_array_unverified");continue;}
   const bookGroups=new Map(),invalid=new Set();
   for(const b of g.bookmakers){
-   if(!BOOKS.includes(b.key)||g.bookmakers.filter(x=>x.key===b.key).length!==1||!Array.isArray(b.markets))continue;
+   if(!BOOKS.includes(b.key)||g.bookmakers.filter(x=>x.key===b.key).length!==1||!Array.isArray(b.markets)){count("book_identity_or_schema");continue;}
    for(const m of b.markets){
-    const market=MARKET[sport][m.key];if(!market||m.period!=null||m.suspended_at!=null||!["main","alternate"].includes(m.line_type)||!validTime(m.last_update,at)||!Array.isArray(m.outcomes))continue;
+    const market=Object.hasOwn(MARKET[sport],m.key)?MARKET[sport][m.key]:null;if(!market){count("unsupported_market");continue;}
+    if(m.period!=null){count("period_not_full_game",market);continue;}
+    if(m.suspended_at!=null){count("suspended_market",market);continue;}
+    if(!["main","alternate"].includes(m.line_type)){count("line_type_unverified",market);continue;}
+    if(!validTime(m.last_update,at)){count("market_clock_stale_or_invalid",market);continue;}
+    if(!Array.isArray(m.outcomes)){count("outcome_array_unverified",market);continue;}
     for(const q of m.outcomes){
-     if(!["Over","Under"].includes(q.name)||!half(q.point)||q.line_type==="milestone"||dt(q.last_seen_at)!==dt(m.last_update)||!decimal(q.price)||!norm(q.description))continue;
-     const side=q.player_team===g.home_team?"home":q.player_team===g.away_team?"away":null;if(!side)continue;
+     if(!["Over","Under"].includes(q.name)||!half(q.point)||q.line_type==="milestone"){count("side_or_half_point_unverified",market);continue;}
+     if(dt(q.last_seen_at)!==dt(m.last_update)){count("outcome_clock_mismatch",market);continue;}
+     if(!decimal(q.price)||!norm(q.description)){count("price_or_player_label_unverified",market);continue;}
+     const side=q.player_team===g.home_team?"home":q.player_team===g.away_team?"away":null;if(!side){count("player_team_unmatched",market);continue;}
      const tm=e.teams.find(t=>t.homeAway===side).code,player=S.exactPlayer(sport,{player_id:q.player_id,player_name:q.description},S.team(sport,tm),bind);
-     if(!player)continue;
+     if(!player){count("exact_player_identity_unmatched",market);continue;}
      const row={sport,eventId:String(e.eventId),startAt:e.startAt,team:tm,playerId:String(player.playerId),market,line:q.point,book:b.key,sourceUpdatedAt:m.last_update,providerEventId:g.id,identityDigests:e.identityProofs,...(bind.nfl?{nflIdentityDigest:bind.nfl.digest}:{})};
      const key=JSON.stringify([k(row),b.key]),v=bookGroups.get(key)??{row,Over:null,Under:null};
-     if(v[q.name]!==null||v.row.sourceUpdatedAt!==m.last_update){invalid.add(key);continue;}
+     if(v[q.name]!==null||v.row.sourceUpdatedAt!==m.last_update){count("conflicting_quote",market);invalid.add(key);continue;}
      v[q.name]=decimal(q.price);bookGroups.set(key,v);
     }
    }
   }
-  for(const [key,v] of bookGroups)if(!invalid.has(key)&&v.Over&&v.Under){const h=1/v.Over,l=1/v.Under;if(h+l>=.95&&h+l<=1.30)rows.push({...v.row,higherDecimal:v.Over,lowerDecimal:v.Under});}
+  for(const [key,v] of bookGroups){
+   if(invalid.has(key)){count("conflicted_pair",v.row.market);continue;}
+   if(!v.Over||!v.Under){count("missing_two_sided_pair",v.row.market);continue;}
+   const h=1/v.Over,l=1/v.Under;if(h+l>=.95&&h+l<=1.30){rows.push({...v.row,higherDecimal:v.Over,lowerDecimal:v.Under});count("verified_quote_pair",v.row.market);}
+   else count("overround_unverified",v.row.market);
+  }
  }
- return {rows,matched:[...matches.values()].filter(Boolean).length,sourceGames:doc.length,sourcePlayers:null};
+ return {rows,matched:[...matches.values()].filter(Boolean).length,sourceGames:doc.length,sourcePlayers:null,diagnostics:{counts:diagnostics,byMarket}};
 }
 function forOffer(rows,o,at){
  if(!half(o.line)||!(dt(at)<dt(o.startAt)-900000)||!(o.period==null||["full","full_game","game"].includes(o.period)))return null;

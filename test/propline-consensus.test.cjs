@@ -66,3 +66,15 @@ t("bounded odds body accepts an NBA-size payload above the lineup limit and fail
  await a.rejects(boundedBody(new Response(body),5e6),/payload_too_large/);
  await a.rejects(boundedBody(new Response("[]",{headers:{"content-length":"40000000"}}),32*1024*1024),/payload_too_large/);
 });
+
+t("counts-only diagnostics distinguish exact event, market and pair rejections, without changing acceptance",()=>{
+ const {e,g}=fixture(),ok=C.normalize([g],"NHL",[e],[],at);
+ a.equal(ok.diagnostics.byMarket.powerPlayPoints.verified_quote_pair,3);
+ a.equal(ok.diagnostics.counts.book_identity_or_schema,1);
+ const reject=(mut,reason,n,market=true)=>{const {e,g}=fixture();mut(g);const r=C.normalize([g],"NHL",[e],[],at);a.equal(r.rows.length,0);a.equal((market?r.diagnostics.byMarket.powerPlayPoints:r.diagnostics.counts)[reason],n);};
+ reject(g=>g.commence_time="2026-12-21T02:05:00Z","event_identity_or_clock_unmatched",1,false);
+ reject(g=>g.bookmakers.forEach(b=>b.markets[0].last_update="2026-12-20T22:00:00Z"),"market_clock_stale_or_invalid",3);
+ reject(g=>g.bookmakers.forEach(b=>b.markets[0].outcomes[0].last_seen_at="2026-12-20T22:41:00Z"),"outcome_clock_mismatch",3);
+ reject(g=>g.bookmakers.forEach(b=>b.markets[0].outcomes.pop()),"missing_two_sided_pair",3);
+ a.ok(!JSON.stringify(ok.diagnostics).includes("Test Skater"));
+});

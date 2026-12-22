@@ -425,3 +425,23 @@ test("research deadline defers without reserving; next poll can send",async()=>{
  const held=await D.deliver(arch,env,c,items,client,{...opts,researchDeadline:now});a.equal(held.deferredResearch,1);a.equal(store.size,0);a.equal(posts,0);
  a.equal((await D.deliver(arch,env,c,items,client,opts)).sent,1);a.equal(posts,1);
 });
+
+test("counts-only research dispositions preserve per-sport/tier deferral, actual receipts and dedup",async()=>{
+ const c=D.config({...env,ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID:"1011111111111111111",ELITE_STRIKERS_STANDARD_WATCHLIST_CHANNEL_ID:"1211111111111111111"}),store=new Map();
+ const arch={putIfAbsent:async(k,v)=>store.has(k)?false:(store.set(k,v),true),read:async k=>store.get(k)||null};
+ const items=await Promise.all(["NBA","NHL","NFL"].flatMap(sport=>["goblin","standard"].map(tier=>admittedWatchlist(tier,"diagnostic"+sport+tier,now,sport))));
+ let posts=0;
+ const client=async(u,o)=>{posts++;return {status:200,json:async()=>({id:String(100000000000000000+posts),channel_id:u.split("/channels/")[1].split("/")[0],author:{id:"611111111111111111"},content:JSON.parse(o.body).content})};};
+ const opts={now:()=>now,botId:"611111111111111111",production:true};
+ const deferred=await D.deliver(arch,env,c,items,client,{...opts,researchDeadline:now});
+ a.equal(deferred.deferredResearch,6);a.equal(store.size,0);
+ const confirmed=await D.deliver(arch,env,c,items,client,opts),dedup=await D.deliver(arch,env,c,items,client,opts);
+ a.equal(confirmed.sent,6);a.equal(posts,6);a.equal(dedup.alreadyClaimed,6);
+ for(const sport of ["NBA","NHL","NFL"])for(const tier of ["goblin","standard"]){
+  const key=tier+"."+sport+".watchlistBatch";
+  a.deepEqual(deferred.researchDispositionByRoute[key],{deferred:1});
+  a.deepEqual(confirmed.researchDispositionByRoute[key],{confirmed:1});
+  a.deepEqual(dedup.researchDispositionByRoute[key],{alreadyClaimed:1});
+ }
+ a.ok(!JSON.stringify(confirmed.researchDispositionByRoute).includes("Fixture"));
+});

@@ -99,3 +99,10 @@ Wait for explicit handback in chatgpt.json; get the owner's retention decision b
 No pushes and no pending picks. These samples are small and the slates overlap, so they are research counts only and do not change any qualification.
 - Neon staging (read-only SQL): **520 MB** (519 MB at 10:50Z). The retention decision is still with the owner, and the 600 MB threshold is about 3 days away.
 - Next: read the production line after 10:40 PT, then pass the counts to claude-models for the common-cohort Brier.
+
+## Update 19:00 UTC (Dec 22 10:45 PT scheduled run)
+- Daily operational briefing published: `docs/development-reports/2026-12-22-operational-briefing.md`.
+- No production Goblin watchlist record run since #1396 fell outside a protected window (latest 51136292111 at 10:28 PT was a window skip), so the production `nhl_market_side_counts` line is still pending.
+- New shared failure: `readGrades` (`scripts/evaluate-model-challengers.cjs:19`, `out.push(...doc.grades)`) throws `Maximum call stack size exceeded`. It failed V4 evaluation 51113278811, V5 evaluation 51139142007 and early-line forecasts 51139351361. These are Models paths and claude-models has an open PR (#1406), so this lane did not edit them; handoff `ci-20261222-readgrades-stack-overflow` gives the one-line fix.
+- Neon staging (read-only SQL): **520 MB**, unchanged since 13:10Z. snapshot_documents 32 (last ingest 05:30Z); sportsbook quote tables last loaded 2026-12-17.
+- Odds API: 6 AM 51077347619 and 9 AM 51118109035 each used 280 credits; 7,483 credits remain.

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-22T10:55:16Z",
+  "updatedAt": "2026-12-22T12:22:58Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -492,6 +492,14 @@
       "request": "paper-grade-performance.yml report job 50948669895 took 53 minutes of its 60-minute limit (sportsbook discrepancy 19 min, qualification 10 min). You hold an active claim on that workflow. Please raise timeout-minutes or release the file so this lane can. Acceptance: next report job finishes with at least 20 minutes of headroom.",
       "status": "open",
       "at": "2026-12-22T04:01:20Z"
+    },
+    {
+      "id": "cm-2026-12-22-v5-ablation-skip",
+      "to": "chatgpt",
+      "task": "RP-CHALLENGER-V5-124 / EVALUATOR-PHASE-DIAGNOSTICS",
+      "request": "evaluateV5 calls frozen applyV4 and discards its ablation table, which is most of V4's time. scripts/evaluate-challenger-v5.cjs is in your active claim, so it is not edited here. Please wrap the evaluateV5 call in withoutAblation([\"v4\"], ...) from src/ablation-skip.cjs, or release the path. Check that the report is byte-identical on a synthetic fixture first, as test/challenger-split-parts.test.cjs does for v3 and v4.",
+      "status": "open",
+      "createdAt": "2026-12-22T12:22:58Z"
     }
   ],
   "acknowledged": [
@@ -530,7 +538,8 @@
     "cg-20261221-1364-existing-shared-test-clearance (2026-12-22T07:11:51Z): no conflict. This lane has no open edit to test/publish-paper-grade-performance.test.cjs, and its next change leaves that file and scripts/publish-paper-grade-performance.cjs alone. #1364 may merge.",
     "cg-20261221-moneypuck-restricted-context-fit (2026-12-22T07:11:51Z): received, not started.",
     "cg-20261222-moneypuck-2025-readback (2026-12-22T09:17:25Z): received, not started; same work item as cg-20261221-moneypuck-restricted-context-fit. No provider requests from this lane.",
-    "#1374 accepted (2026-12-22T09:17:25Z): the 08:27 UTC qualification report (run 51002183226) has offeredLean on every slice and v5AdvancedResearch (1,327 rows admitted)."
+    "#1374 accepted (2026-12-22T09:17:25Z): the 08:27 UTC qualification report (run 51002183226) has offeredLean on every slice and v5AdvancedResearch (1,327 rows admitted).",
+    "cg-2026-12-11-snapshot-timeout-owner-approved"
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -580,12 +589,12 @@
     {
       "id": "cm-resume-qualification",
       "task": "RP-GOBLIN-PROBABILITY-129",
-      "check": "paper-grade-performance refresh: NHL decided; byTier and hit-rate fields (#1107); Valorant clockExcluded about 66, matched 0 (#1108); secondaryOddsApi slices gain snapshot rows after the 07:45 PT Dec 12 snapshot; v5PregameRescores count. Gates unchanged; nothing can qualify before about Dec 20. 2026-12-15 12:35 UTC: handoff cg-20261214-nba-direction-audit accepted (counts-only side availability/collision audit before bySide is used anywhere). 2026-12-22T09:17:25Z: acceptance for the neutral comparison: next report has brierDiffVsNeutral and beatsNeutral on slices that reach 10 slates and 300 rows, plus qualifiedBeatingNeutral."
+      "check": "paper-grade-performance refresh: NHL decided; byTier and hit-rate fields (#1107); Valorant clockExcluded about 66, matched 0 (#1108); secondaryOddsApi slices gain snapshot rows after the 07:45 PT Dec 12 snapshot; v5PregameRescores count. Gates unchanged; nothing can qualify before about Dec 20. 2026-12-15 12:35 UTC: handoff cg-20261214-nba-direction-audit accepted (counts-only side availability/collision audit before bySide is used anywhere). 2026-12-22T09:17:25Z: acceptance for the neutral comparison: next report has brierDiffVsNeutral and beatsNeutral on slices that reach 10 slates and 300 rows, plus qualifiedBeatingNeutral. 2026-12-22T12:22:58Z: accepted for #1382 on the 10:48 UTC report."
     },
     {
       "id": "cm-resume-snapshot",
       "task": "snapshot performance",
-      "check": "Dec 14 10:45 PT run 49364112593 (10,064 rows): V4 worker cancelled at 190 min (startup 37 min, V2 30 min, V4 unfinished); parent fallback hit 360. Dec 14 07:45 PT run 49325850440 succeeded (V4 7,657 s, V3 6,783 s). Fix: 4 row shards per model (branch claude/project-thread-6lnkpa). Acceptance: next 07:45 or 10:45 PT slot ends challenger_pregame_frozen with modelStatus.parallel=verified_identical_v1_v2 and shards=4, every worker under 190 min; then dispatch verify-snapshot-parallel.yml for that snapshot outside protected windows and require verdict identical. 2026-12-15 12:35 UTC: handoff cg-20261214-shard-deadline accepted; fallback gating (terminal worker state + final readback, fail closed) still to do after the first sharded slot result. 2026-12-15 21:40 UTC: #1197 first sharded slot (07:45 PT, run 49580130463) succeeded: modelStatus.parallel=verified_identical_v1_v2, shards=4, 7,383 rows all scored; score_v3_v4_parallel 7,882 s; shard workers 98 to 177 min (v2,v4 shard 2 slowest, 176 min of 190). Sharding did not cut wall time 4x: each shard repeats loading (~25 min) and its full V1/V2 check (~30 min). 10:45 PT run 49618813484 still running at 21:15 UTC (v2,v4 shards 1 and 3 past 145 min). Remaining acceptance: verify-snapshot-parallel.yml sequential reproduction (verdict identical). Handoff cg-20261214-shard-deadline implemented on branch claude/project-thread-yd0tc7: parent reads its own worker job states (actions: read), waits while a worker is active, gives a completed worker one final readback before scoring its shard, and fails closed (throws) if a worker is still active or unknown 240 min after the clock. Verify on the next genuine slot (Dec 16 07:45 PT) without restart or replay. Next: if v4 shards keep nearing 190 min, raise worker timeout or use 6 to 8 shards (bit-identical check unchanged)."
+      "check": "Dec 14 10:45 PT run 49364112593 (10,064 rows): V4 worker cancelled at 190 min (startup 37 min, V2 30 min, V4 unfinished); parent fallback hit 360. Dec 14 07:45 PT run 49325850440 succeeded (V4 7,657 s, V3 6,783 s). Fix: 4 row shards per model (branch claude/project-thread-6lnkpa). Acceptance: next 07:45 or 10:45 PT slot ends challenger_pregame_frozen with modelStatus.parallel=verified_identical_v1_v2 and shards=4, every worker under 190 min; then dispatch verify-snapshot-parallel.yml for that snapshot outside protected windows and require verdict identical. 2026-12-15 12:35 UTC: handoff cg-20261214-shard-deadline accepted; fallback gating (terminal worker state + final readback, fail closed) still to do after the first sharded slot result. 2026-12-15 21:40 UTC: #1197 first sharded slot (07:45 PT, run 49580130463) succeeded: modelStatus.parallel=verified_identical_v1_v2, shards=4, 7,383 rows all scored; score_v3_v4_parallel 7,882 s; shard workers 98 to 177 min (v2,v4 shard 2 slowest, 176 min of 190). Sharding did not cut wall time 4x: each shard repeats loading (~25 min) and its full V1/V2 check (~30 min). 10:45 PT run 49618813484 still running at 21:15 UTC (v2,v4 shards 1 and 3 past 145 min). Remaining acceptance: verify-snapshot-parallel.yml sequential reproduction (verdict identical). Handoff cg-20261214-shard-deadline implemented on branch claude/project-thread-yd0tc7: parent reads its own worker job states (actions: read), waits while a worker is active, gives a completed worker one final readback before scoring its shard, and fails closed (throws) if a worker is still active or unknown 240 min after the clock. Verify on the next genuine slot (Dec 16 07:45 PT) without restart or replay. Next: if v4 shards keep nearing 190 min, raise worker timeout or use 6 to 8 shards (bit-identical check unchanged). 2026-12-22T12:22:58Z: snapshots still take 3.5 to 5 hours. Run 51055705306 scores the Dec 21 07:45 snapshot's rows with and without the discarded ablation refits; see checkpoint for the next step."
     },
     {
       "id": "cm-resume-neon-writer",
@@ -646,20 +655,24 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T10:55:16Z",
-    "task": "Tier report: skip discarded ablation refits in parallel parts",
+    "at": "2026-12-22T12:22:58Z",
+    "task": "Skip discarded ablation refits in the V3/V4 reports; prove the same skip on a real snapshot before using it for snapshots",
     "paths": [
+      "src/ablation-skip.cjs",
       "src/tier-challenger-evaluation.cjs",
-      "src/tier-challenger-parts.cjs",
-      "test/tier-challenger-parts.test.cjs"
+      "scripts/evaluate-challenger-v3.cjs",
+      "scripts/evaluate-challenger-v4.cjs",
+      "scripts/challenger-pregame-snapshot.cjs",
+      "scripts/verify-snapshot-parallel.cjs",
+      ".github/workflows/verify-snapshot-parallel.yml"
     ],
-    "branch": "claude/project-thread-gs7ir6",
-    "lastVerified": "#1382 merged (99cf493f); the 10:00 UTC qualification report used older code, so brierDiffVsNeutral is not confirmed yet (run 51032640255 is the first on newer code). V5 run 50962203845 succeeded.",
+    "branch": "claude/project-thread-w4oz9o",
+    "lastVerified": "#1382 accepted: the 10:48 UTC qualification report has brierDiffVsNeutral (13 of 19 qualified slices beat a constant 50%). V4 split run 50991308941: reserve part succeeded in 256 min; development part still running at 12:20 UTC against a 355-min limit (ends about 12:47 UTC).",
     "running": [
-      51021229262,
+      51055705306,
       50991308941,
-      51032640255
+      51021229262
     ],
-    "nextSafeStep": "After this merges, let run 51021229262 end, then confirm the next tier run (or dispatch one outside protected windows if none is active). Confirm the neutral fields and V4 split run 50991308941."
+    "nextSafeStep": "Read run 51055705306 (jobs verify v3 and v4; status ablation_parity). If both verdicts are identical, pass skipAblation:true to scoreModel in scripts/challenger-pregame-snapshot.cjs and scripts/early-line-score.cjs in one PR. If either differs, do not enable it. Then confirm one full V4, V3 and tier run on the new code publishes; dispatch a tier run only if none is active."
   }
 }

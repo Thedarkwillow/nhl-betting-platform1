@@ -125,3 +125,22 @@ Acceptance is open: the first full run on this code must publish a new report. R
 The pregame snapshots and early-line scoring call the same function and also discard the table. They are unchanged here because they write immutable forecasts. They can use the same skip once parity passes on real data.
 
 The V5 report ([run 50962203845](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50962203845)) succeeded.
+
+## The same discarded work in the V3/V4 reports and snapshots (04:25 PT)
+
+The V4 report has not published since Dec 17. In split run [50991308941](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50991308941) the reserve part finished in 256 minutes, but the development part was still scoring at 04:20 PT with a 355-minute limit.
+
+The V4 report publishes only V4's ablation table. It also runs V1, V2 and V3, and each refits every market for a table the report drops. The V3 report does the same for V1 and V2. Both reports now skip those refits. V3 and V4 keep their own tables.
+
+- On the synthetic league, both reports are byte-identical with and without the skip. The V4 development part fell from 4.4 s to 2.3 s and the V3 part from 2.1 s to 1.7 s. Production timing is not measured yet.
+- The helper moved to `src/ablation-skip.cjs`. No frozen file changed.
+
+Pregame snapshots and early-line scoring drop every ablation table, and snapshots take 3.5 to 5 hours. They write immutable forecasts, so they stay unchanged until the skip is proven on real rows. `verify-snapshot-parallel.yml` has a new `ablation_parity` input for that. It scores one archived snapshot's rows without the refits and then with them, and requires every V3 and V4 value to be bit-identical. It writes nothing, and it no longer shares a queue with the scheduled snapshots.
+
+[Run 51055705306](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51055705306) is checking the Dec 21 07:45 PT snapshot.
+
+Acceptance is open for three things: both verdicts identical in that run, a published V4 report on the new code, and a published tier report.
+
+The V5 report also drops V4's table. Its script is in ChatGPT's active claim, so that change is handed off as `cm-2026-12-22-v5-ablation-skip`.
+
+#1382 is accepted: the 10:48 UTC qualification report has the 50% comparison, and 13 of 19 qualified slices beat it.

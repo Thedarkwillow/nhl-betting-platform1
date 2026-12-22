@@ -11,9 +11,11 @@ class Audit(unittest.TestCase):
         ftn=b"nflverse_game_id,nflverse_play_id,n_blitzers,n_pass_rushers\ng,1,1,5\ng,2,1,5\nh,3,1,5\n"
         a={"team":"A","opponent":"B","startAt":"at","attempts":30,"carries":20}
         b={**a,"team":"B","opponent":"A"}
-        c={"kind":"restricted_ftn_official_final_controls_v1","researchOnly":True,"modelApproved":False,"aliases":{"A":"A","B":"B","C":"C"},"packets":[{"sourceDigest":"digest","pairs":[{"game":"g","teams":[a,b]}]}]}
+        c={"kind":"restricted_ftn_official_final_controls_v1","researchOnly":True,"modelApproved":False,"controlLineage":m.CONTROL_LINEAGE,"independentOfficialFinalVerified":False,"aliases":{"A":"A","B":"B","C":"C"},"packets":[{"sourceDigest":"digest","pairs":[{"game":"g","teams":[a,b]}]}]}
         r=m.audit(pbp,ftn,c,"digest")["officialFinalGameTeamReconciliation"]
-        self.assertEqual(r["expectedDropbacks"],1);self.assertEqual(r["validJoinedFields"],1);self.assertEqual(r["games"],1);self.assertFalse(r["chartTagsIndependentlyVerified"])
+        self.assertEqual(r["expectedDropbacks"],1);self.assertEqual(r["validJoinedFields"],1);self.assertEqual(r["games"],1);self.assertFalse(r["chartTagsIndependentlyVerified"]);self.assertFalse(r["independentOfficialFinalVerified"]);self.assertEqual(r["controlLineage"],m.CONTROL_LINEAGE);self.assertEqual(r["status"],"matching_source_digest_same_publisher_game_team_subset")
+        for changed in ({"controlLineage":"unproven_external"},{"independentOfficialFinalVerified":True}):
+            with self.assertRaises(ValueError):m.audit(pbp,ftn,{**c,**changed},"digest")
         self.assertEqual(m.audit(pbp,ftn,c,"stale")["officialFinalGameTeamReconciliation"]["expectedDropbacks"],0)
         c["packets"].append({"sourceDigest":"digest","pairs":[{"game":"g","teams":[{**a,"attempts":31},b]}]})
         with self.assertRaises(ValueError):m.audit(pbp,ftn,c,"digest")

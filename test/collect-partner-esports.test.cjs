@@ -32,3 +32,20 @@ test("a response without included records is parsed, and missing players are cou
  const u=c.parse({data:[{id:"y",type:"projection",attributes:{status:"pre_game",stat_type:"MAPS 1-2 AWP Kills"},relationships:{new_player:{data:{id:"n"}}}}],included:[{type:"new_player",id:"n",attributes:{}}]},"CS2");
  a.deepEqual(u.counts.unknownLabels,{"MAPS 1-2 AWP Kills":1});
 });
+test("a storage failure on one league is reported and later leagues are still captured",async()=>{
+ const arc=fakeArchive(),put=arc.putIfAbsent;let tries=0;arc.putIfAbsent=async(k,b)=>{if(k.endsWith("-CS2.json")){tries++;throw Error("R2 request failed 503");}return put(k,b);};
+ const client=async()=>({ok:true,status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(doc))});
+ const r=await c.collect(arc,{client,now:()=>new Date("2026-12-07T01:00:00Z"),pause:async()=>{},leagues:c.LEAGUES.slice(0,2)});
+ a.equal(tries,2);a.equal(r.results[0].status,"archive_failed");a.equal(r.results[0].reason,"unclassified");
+ a.equal(r.results[1].status,"captured_immutable_readback_verified");a.equal(c.failed(r),true);
+});
+test("dropped connections are retried within the attempt limit, then only that league is unavailable",async()=>{
+ let n=0;const ok={ok:true,status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(doc))};
+ const once=await c.fetchLeague(c.LEAGUES[0],{client:async()=>{if(!n++)throw Error("socket");return ok;},pause:async()=>{}});a.equal(once.attempts,2);a.ok(once.body);
+ const r=await c.collect(fakeArchive(),{client:async u=>{if(u.includes("league_id=265"))throw Error("socket");return ok;},now:()=>new Date("2026-12-07T01:00:00Z"),pause:async()=>{},leagues:c.LEAGUES.slice(0,2)});
+ a.deepEqual([r.results[0].status,r.results[0].httpStatus,r.requests],["unavailable","network_error",4]);a.equal(r.results[1].status,"captured_immutable_readback_verified");a.equal(c.failed(r),false);
+});
+test("the command always prints one JSON result, also when it cannot start",()=>{
+ const p=require("node:child_process").spawnSync(process.execPath,[require.resolve("../scripts/collect-partner-esports.cjs")],{env:{PATH:process.env.PATH},encoding:"utf8"});
+ const x=JSON.parse(p.stdout);a.equal(c.failed(x)||x.status==="skipped_protected_morning_window",true);
+});

@@ -51,8 +51,11 @@ function parse(doc,title){
 }
 async function fetchLeague(league,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),maxAttempts=3}={}){
  for(let attempt=1;attempt<=maxAttempts;attempt++){
-  const res=await client(url(league.leagueId),{headers:{Accept:"application/json","User-Agent":"NHL-NFL-private-research-collector/1.0"},signal:AbortSignal.timeout(45000)});
-  if(res?.ok){const body=Buffer.from(await res.arrayBuffer());return {body,status:res.status,attempts:attempt};}
+  let res;
+  // A dropped connection or timeout uses the same bounded attempts as a 5xx answer.
+  try{res=await client(url(league.leagueId),{headers:{Accept:"application/json","User-Agent":"NHL-NFL-private-research-collector/1.0"},signal:AbortSignal.timeout(45000)});
+   if(res?.ok){const body=Buffer.from(await res.arrayBuffer());return {body,status:res.status,attempts:attempt};}
+  }catch{if(attempt===maxAttempts)return {body:null,status:"network_error",attempts:attempt};await pause(30000*2**(attempt-1));continue;}
   if(res?.status!==429&&!(res?.status>=500)||attempt===maxAttempts)return {body:null,status:res?.status??0,attempts:attempt};
   const hint=Number(res.headers?.get?.("retry-after"));
   await pause(Math.max(20000,Math.min(180000,Number.isFinite(hint)&&hint>0?hint*1000:30000*2**(attempt-1))));
@@ -72,12 +75,19 @@ async function collect(a,{client=fetch,now=()=>new Date(),pause=ms=>new Promise(
   const doc={kind:"restricted_partner_esports_offer_capture_v1",title:l.title,leagueId:l.leagueId,source:"partner-api.prizepicks.com",capturedAt,
    sourceResponseSha256:createHash("sha256").update(f.body).digest("hex"),originalPlatformOffers:true,identityBoundToIndependentStats:false,rows:parsed.rows};
   const key=PREFIX+c.date+"/"+c.hhmm+"-"+l.title+".json";
-  const digest=await immutable(a,key,Buffer.from(JSON.stringify(doc)+"\n"));
+  // One league's storage failure must not lose the leagues after it. The write is create-only, so one repeat is safe.
+  const bytes=Buffer.from(JSON.stringify(doc)+"\n");let digest=null,failure=null;
+  for(let i=0;i<2&&!digest;i++){if(i)await pause(5000);try{digest=await immutable(a,key,bytes);}catch(e){failure=/^[a-z0-9_]+$/.test(e?.message)?e.message:"unclassified";}}
+  if(!digest){results.push({title:l.title,status:"archive_failed",reason:failure,...parsed.counts});continue;}
   results.push({title:l.title,status:"captured_immutable_readback_verified",keyDate:c.date,key,objectSha256:digest,rows:parsed.rows.length,
    withMapScope:parsed.rows.filter(r=>r.maps&&r.stat).length,distinctSeries:new Set(parsed.rows.map(r=>r.providerGameId)).size,...parsed.counts});
  }
  return {kind:"partner_esports_collection_v1",status:"completed",requests,results,paidCredits:0,rawRowsPublished:0};
 }
-if(require.main===module)collect(archiveFrom(process.env)).then(x=>{console.log(JSON.stringify(x));if(x.status==="completed"&&!x.results.some(r=>r.status.startsWith("captured")||r.status==="no_pregame_offers"))process.exitCode=1;})
- .catch(()=>{console.error("Partner esports collection stopped safely");process.exitCode=1;});
-module.exports={LEAGUES,PREFIX,scope,parse,collect,protectedWindow};
+// Failed when any league could not be archived, or when no league answered.
+const failed=x=>x.status==="failed"||x.status==="completed"&&(x.results.some(r=>r.status==="archive_failed")||!x.results.some(r=>r.status.startsWith("captured")||r.status==="no_pregame_offers"));
+// Always prints one JSON result: the workflow's freeze steps read it, and its last step reports the failure.
+if(require.main===module)Promise.resolve().then(()=>collect(archiveFrom(process.env)))
+ .catch(e=>({kind:"partner_esports_collection_v1",status:"failed",reason:/^[a-z0-9_]+$/.test(e?.message)?e.message:"unclassified",results:[]}))
+ .then(x=>{console.log(JSON.stringify(x));if(failed(x))process.exitCode=1;});
+module.exports={LEAGUES,PREFIX,scope,parse,fetchLeague,collect,failed,protectedWindow};

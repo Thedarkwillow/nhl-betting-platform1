@@ -84,3 +84,6 @@ jobs:
           key=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const r=(d.results||[]).find(x=>x.title==="CS2"&&x.key);process.stdout.write(r?r.key:"")' "$RUNNER_TEMP/collection.json")
           if [ -z "$key" ]; then echo "No CS2 capture in this run"; exit 0; fi
           node scripts/esports-cs2-offers.cjs freeze "$key"
+      - name: Report a failed capture after every captured title has been frozen
+        if: ${{ !cancelled() }}
+        run: node -e 'const c=require("./scripts/collect-partner-esports.cjs"),x=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(c.failed(x)){console.error("Partner capture failed for at least one title; see the capture step");process.exit(1);}' "$RUNNER_TEMP/collection.json"

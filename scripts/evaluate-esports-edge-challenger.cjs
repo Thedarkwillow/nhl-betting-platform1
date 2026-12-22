@@ -8,12 +8,13 @@
 const fs=require("node:fs");
 const {archiveFrom,sha}=require("./morning-board-identity-join.cjs");
 const E=require("../src/esports-edge-challenger.cjs");
-const MIN_LEAD=15*60000;
+const {normalizeClock}=require("./collect-vlr-valorant.cjs");
+const MIN_LEAD=15*60000,BINDING_WINDOW=90*60000;
 const FORECASTS={COD:"morning/esports-cod-forecast-v1",VALORANT:"morning/esports-valorant-forecast-v1",CS2:"morning/esports-cs2-forecast-v1"};
 
 // Prospective graded rows of one title's frozen forecast archive, as replay queries.
 async function gradedQueries(a,title,{maxIndex=5000}={}){
- const base=FORECASTS[title],out=[],seen=new Set(),report={forecastDocs:0,rows:0,graded:0,retrospective:0,notGradedYet:0,duplicates:0};
+ const base=FORECASTS[title],out=[],seen=new Set(),report={forecastDocs:0,rows:0,graded:0,retrospective:0,notGradedYet:0,duplicates:0,bindingClockExcluded:0};
  for(let k=1;k<=maxIndex;k++){const p=await a.read(base+"/index/"+k+".json",{missingOk:true});if(!p)break;const ix=JSON.parse(p.toString());
   const raw=await a.read(ix.key,{missingOk:true});if(!raw)continue;const doc=JSON.parse(raw.toString());report.forecastDocs++;
   const g=await a.read(base+"/grades/"+sha(Buffer.from(ix.key)).slice(0,32)+".json",{missingOk:true});
@@ -22,11 +23,14 @@ async function gradedQueries(a,title,{maxIndex=5000}={}){
   for(const row of doc.rows??[]){report.rows++;
    if(seen.has(row.offerKey)){report.duplicates++;continue;}seen.add(row.offerKey);
    if(Date.parse(row.startAt)-Date.parse(ix.at)<MIN_LEAD){report.retrospective++;continue;}
+   // Valorant rows bound before the VLR.gg clock fix are re-checked against the corrected start, as the grader does.
+   if(title==="VALORANT"&&row.bp?.matchStartAt){const s=doc.vlrClock==="utc_from_eastern"?row.bp.matchStartAt:normalizeClock({match:{datetime:row.bp.matchStartAt}}).match.datetime;
+    if(!(Math.abs(Date.parse(s)-Date.parse(row.startAt))<=BINDING_WINDOW)){report.bindingClockExcluded++;continue;}}
    const r=res.get(row.offerKey);if(r?.status!=="graded"){report.notGradedYet++;continue;}report.graded++;
    const num=x=>{const n=Number(x);return Number.isSafeInteger(n)?n:x;};
    out.push({t,player:"id:"+num(row.bp.playerId),teamId:num(row.bp.teamId),oppId:num(row.bp.opponentId),
     modes:title==="COD"?row.modes:row.maps.map(()=>title==="CS2"?"cs2":"valorant"),line:row.line,tier:row.tier??"unknown",
-    outcome:r.outcome,frozen:row.forecast?.model??null});}}
+    outcome:r.outcome,actual:r.actual,startMs:Date.parse(row.startAt),matchId:row.bp.matchId??null,forecast:row.forecast??null,frozen:row.forecast?.model??null});}}
  return {queries:out,report};
 }
 async function history(a){

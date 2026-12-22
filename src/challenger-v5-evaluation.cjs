@@ -14,10 +14,10 @@ const v2eval=require("./challenger-v2-evaluation.cjs");
 const v4eval=require("./challenger-v4-evaluation.cjs");
 const v4=require("./full-context-v4.cjs");
 const KIND="full_context_challenger_v5_evaluation_v1",V4_REVISION="62d35e5e7dc4b7cc";
-const V5_FILES=["src/challenger-v5-evaluation.cjs","src/v5-injury-layers.cjs","src/teammate-absence.cjs"];
+const V5_FILES=["src/challenger-v5-evaluation.cjs","src/v5-injury-layers.cjs","src/teammate-absence.cjs","src/v5-multisport-context.cjs","src/v5-opportunity-research.cjs","src/v5-nfl-pbp-context.cjs","src/v5-nba-tracking-context.cjs","scripts/v5-nba-tracking-archive.cjs","scripts/v5-nfl-pbp-archive.cjs","scripts/v5-propline-context.cjs","src/propline-consensus.cjs","scripts/read-propline-consensus.cjs"];
 const dt=Date.parse,finite=Number.isFinite,r5=x=>finite(x)?Math.round(x*1e5)/1e5:null,clamp=p=>Math.min(0.99,Math.max(0.01,p));
 const MODELS={v4:v4eval.MODELS.v3,v5:"fullContextV5",underdog:"underdogImplied",sportsbook:"sportsbookConsensus",injury:"injuryRedistribution",opponent:"opponentAbsence"};
-const L=require("./v5-injury-layers.cjs"),TA=require("./teammate-absence.cjs");
+const L=require("./v5-injury-layers.cjs"),TA=require("./teammate-absence.cjs"),advanced=require("./v5-multisport-context.cjs");
 function implied(r){const s=r.nativeOffer?.selections;if(r.platform!=="Underdog"||!Array.isArray(s)||s.length!==2)return null;
  const h=s.find(x=>x.side==="higher"),l=s.find(x=>x.side==="lower");if(!(h?.payoutMultiplier>0&&l?.payoutMultiplier>0)||h.payoutMultiplier===l.payoutMultiplier)return null;
  return (1/h.payoutMultiplier)/((1/h.payoutMultiplier)+(1/l.payoutMultiplier));}
@@ -42,12 +42,12 @@ function layerInputs(g,ix,finals,info,missRates,p4){
 // V5 = V4 blended with each layer by its fitted weight (0 until validated on earlier slates); null = abstain.
 function combineV5(p4,c,w,abstain){if(!finite(p4)||abstain)return null;let p=p4;
  for(const [k,m] of [["injuryRedistribution","injury"],["opponentAbsence","opponent"],["underdogImplied","underdog"],["sportsbookConsensus","sportsbook"]]){const wk=w?.[k]?.w;if(wk&&finite(c[m]))p=(1-wk)*p+wk*c[m];}
- return clamp(p);}
-function evaluateV5(grades,finals,{generatedAt,holdoutShare=0.4,nba=null,nfl=null,quotes=null,decisions=null,reserve=null,injuryFor=null,statusPairs=null}){
+ return clamp(c.offer?advanced.apply(p,c.offer,c.advanced,w?.advancedContext):p);}
+function evaluateV5(grades,finals,{generatedAt,holdoutShare=0.4,nba=null,nfl=null,nflPbp=null,nbaTracking=null,quotes=null,decisions=null,reserve=null,injuryFor=null,statusPairs=null,propLineQuotes=null}){
  const {rows,idx}=v2eval.buildRows(grades,finals),slates=[...new Set(rows.map(r=>r.slate))].sort();
  const out={kind:KIND,generatedAt,researchOnly:true,modelApproved:false,promotionEligible:false,paidRequests:0,
   frozenRevisions:{v1:"bfc753a139e7ba6e",v2:"137b7706d58d6b6d",v3:"15388355475c7ef7",v4:V4_REVISION},
-  challenger:{label:"full-context-v5",base:"frozen v4 probability (all v4 features retained)",layers:["Underdog multiplier-implied probability (same slot, exact line)","sportsbook consensus at the exact line (observed before freeze)","availability abstention (official pregame report; pregame decisions)","workload and usage redistribution for teammates out (joint when several; minutes and per-minute rate, shrunk)","questionable teammates as a plays/sits mixture with empirical miss rates","opponent absences (production allowed with/without, shrunk)"]},
+  challenger:{label:"full-context-v5",base:"frozen v4 probability (all v4 features retained)",layers:["Underdog multiplier-implied probability (same slot, exact line)","sportsbook consensus at the exact line (observed before freeze)","availability abstention (official pregame report; pregame decisions)","workload and usage redistribution for teammates out (joint when several; minutes and per-minute rate, shrunk)","questionable teammates as a plays/sits mixture with empirical miss rates","opponent absences (production allowed with/without, shrunk)","V5 multisport past-only form, matchup, workload, rest and verified archive specialists; exact market/platform/tier weights"]},
   rule:"Development only: weights are fitted on earlier holdout slates and scored on later ones. Retrospective results never count toward prospective qualification; V5 needs its own frozen revision and reserve (10 untouched slates, 300 rows).",
   reserve:reserve?{opensFrom:reserve.opensFrom??null,frozenRevision:reserve.frozenRevision??null,status:reserve.opensFrom?"configured":"not_open_in_development"}:null,development:null};
  const devCut=slates[Math.max(1,Math.floor(slates.length*(1-holdoutShare)))]??null;if(!devCut)return out;
@@ -60,6 +60,9 @@ function evaluateV5(grades,finals,{generatedAt,holdoutShare=0.4,nba=null,nfl=nul
   const sb=quotes?.(r.g);if(finite(sb))r.c[MODELS.sportsbook]=sb;}
  const hs=[...new Set(holdout.map(r=>r.slate))].sort(),fitCut=hs[Math.floor(hs.length/2)]??hs[0];
  const fit=holdout.filter(r=>r.slate<fitCut),test=holdout.filter(r=>r.slate>=fitCut);
+ const advancedIndex=advanced.historyIndex(finals);
+ for(const r of holdout){r.advanced=advanced.inputs(r.g,r.c,advancedIndex,{nba,nhl,nflPbp,nbaTracking,nbaAvailability:decisions});r.researchProfile=advanced.profile(r.g,advancedIndex);const q=propLineQuotes?.(r.g);if(finite(q?.probabilityHigher))r.advanced.propLineConsensus=q.probabilityHigher;}
+ const advancedWeights=advanced.fit(fit,MODELS.v4,test.reduce((n,r)=>Math.min(n,r.t),Infinity));
  // Injury and workload layers from pregame availability only (injuryFor reads timestamped pregame reports).
  const injStats={rowsWithPregameReport:0,teammateOut:0,joint:0,questionable:0,opponentOut:0,selfOut:0};
  const missRates=L.statusMissRates((statusPairs??[]).filter(x=>dt(x.startAt)<dt(fitCut+"T08:00:00Z")));
@@ -83,12 +86,12 @@ function evaluateV5(grades,finals,{generatedAt,holdoutShare=0.4,nba=null,nfl=nul
  let abstained=0;
  for(const r of test){let p=r.c[MODELS.v4];if(!finite(p))continue;
   const d=decisions?.(r.g);if(r.selfOut||d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??"")){abstained++;continue;}
-  r.c[MODELS.v5]=combineV5(p,{injury:r.c[MODELS.injury],opponent:r.c[MODELS.opponent],underdog:r.c[MODELS.underdog],sportsbook:r.c[MODELS.sportsbook]},{injuryRedistribution:wI,opponentAbsence:wO,underdogImplied:wU,sportsbookConsensus:wS},false);}
+  r.c[MODELS.v5]=combineV5(p,{injury:r.c[MODELS.injury],opponent:r.c[MODELS.opponent],underdog:r.c[MODELS.underdog],sportsbook:r.c[MODELS.sportsbook],offer:r.g,advanced:r.advanced},{injuryRedistribution:wI,opponentAbsence:wO,underdogImplied:wU,sportsbookConsensus:wS,advancedContext:advancedWeights},false);}
  const both=test.filter(r=>finite(r.c[MODELS.v4])&&finite(r.c[MODELS.v5]));
  const report=set=>Object.fromEntries(Object.entries(MODELS).map(([n,k])=>[n,frozen.metrics(set.filter(r=>finite(r.c[k])).map(r=>({p:r.c[k],y:r.y})))]));
  const priced=both.filter(r=>finite(r.c[MODELS.underdog]));
  out.development={label:"development evidence (retrospective; not a test)",cut:devCut,fitCut,rows:{train:train.length,holdout:holdout.length,fit:fit.length,test:test.length,paired:both.length,abstained},
-  weights:{underdogImplied:wU,sportsbookConsensus:wS,injuryRedistribution:wI,opponentAbsence:wO},injuryLayers:{...injStats,statusMissRates:missRates,source:"official NBA injury report read before tip-off (timestamped); box scores only for earlier-game splits"},
+  weights:{underdogImplied:wU,sportsbookConsensus:wS,injuryRedistribution:wI,opponentAbsence:wO,advancedContext:advancedWeights},advancedContext:advanced.report(test,MODELS.v4,advancedWeights),correlationResearch:advanced.correlationReport(test,advancedIndex),injuryLayers:{...injStats,statusMissRates:missRates,source:"official NBA injury report read before tip-off (timestamped); box scores only for earlier-game splits"},
   models:report(both),v5VsV4:v2eval.pairedDiff(both,MODELS.v4,MODELS.v5),
   rowsWithInjuryLayer:(()=>{const x=both.filter(r=>finite(r.c[MODELS.injury]));return {rows:x.length,models:report(x),v5VsV4:v2eval.pairedDiff(x,MODELS.v4,MODELS.v5)};})(),
   rowsWithUnderdogPrice:{rows:priced.length,models:report(priced),v5VsV4:v2eval.pairedDiff(priced,MODELS.v4,MODELS.v5)},
@@ -100,4 +103,5 @@ function validatePublic(x){
   /"(playerId|eventId|offerId|player)"/.test(JSON.stringify(x)))throw Error("challenger_v5_contract");return true;}
 // Feature parity: V5 never redefines V4's feature set; it calls the frozen V4 modules.
 const parity=()=>({v4ModelNames:v4.MODEL_NAMES.length,v4Groups:Object.keys(v4.GROUPS).length,usesFrozenApplyV4:typeof v4eval.applyV4==="function"});
-module.exports={KIND,MODELS,V5_FILES,V4_REVISION,evaluateV5,infoFor,layerInputs,combineV5,validatePublic,fitWeight,implied,marketIndex,parity};
+module.exports={KIND,MODELS,V5_FILES,V4_REVISION,evaluateV5,infoFor,layerInputs,combineV5,validatePublic,fitWeight,implied,marketIndex,parity,advanced};
+

@@ -1,0 +1,139 @@
+name: Elite Strikers history permissions (metadata only)
+on:
+  pull_request:
+    paths: ['.github/workflows/elite-strikers-history-check.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/elite-strikers-history-check.yml']
+  workflow_dispatch:
+permissions: {}
+concurrency: elite-strikers-history-check
+jobs:
+  permissions-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Test permission precedence and route safety offline
+        run: |
+          cat > "$RUNNER_TEMP/permissions.cjs" <<'JS'
+          'use strict';
+          const assert = require('node:assert/strict');
+          const snow = x => typeof x === 'string' && /^\d{17,20}$/.test(x);
+          const bits = x => {
+            assert(typeof x === 'string' && /^\d+$/.test(x));
+            return BigInt(x);
+          };
+          const view = 1024n, history = 65536n;
+          function effective(base, guild, roles, user, overrides) {
+            assert(Array.isArray(overrides));
+            if (base & 8n) return {view:true, history:true};
+            const layers = [[0n,0n],[0n,0n],[0n,0n]];
+            for (const o of overrides) {
+              assert(snow(o.id) && [0,1].includes(o.type));
+              const layer = o.type === 1 ? (o.id === user ? 2 : -1)
+                : o.id === guild ? 0 : roles.includes(o.id) ? 1 : -1;
+              if (layer < 0) continue;
+              layers[layer][0] |= bits(o.deny);
+              layers[layer][1] |= bits(o.allow);
+            }
+            for (const [deny, allow] of layers) base = (base & ~deny) | allow;
+            return {view:!!(base & view), history:!!(base & view && base & history)};
+          }
+          function blocked(now) {
+            const t = new Intl.DateTimeFormat('en-GB',{timeZone:'America/Los_Angeles',
+              hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
+            return (t >= '05:50' && t <= '07:40') || (t >= '08:50' && t <= '10:40');
+          }
+          async function audit(env, get) {
+            const read = name => JSON.parse(env['ELITE_STRIKERS_'+name+'_ROUTES']);
+            const {guildId:g,ownerConfirmed} = read('DISCORD');
+            assert(ownerConfirmed === true && snow(g) && snow(env.PROJECT_DISCORD_GUILD_ID)
+              && g !== env.PROJECT_DISCORD_GUILD_ID);
+            const platforms = read('PLATFORM'), targets = [];
+            for (const p of ['PrizePicks','Underdog'])
+              for (const d of ['newProps','lineChanges','recommendations'])
+                targets.push([p+'.'+d, platforms[p][d]]);
+            for (const tier of ['GOBLIN','STANDARD']) {
+              const routes = read(tier);
+              for (const d of ['NFL','NHL','NBA','results'])
+                targets.push([tier.toLowerCase()+'.'+d,routes[d]]);
+            }
+            assert(targets.every(([,id])=>snow(id)) && new Set(targets.map(x=>x[1])).size === 14);
+            const me = await get('/users/@me');
+            assert(me.bot === true && snow(me.id));
+            const member = await get('/guilds/'+g+'/members/'+me.id);
+            assert(member.user.id === me.id && Array.isArray(member.roles) && member.roles.every(snow));
+            const roles = await get('/guilds/'+g+'/roles');
+            let base = 0n;
+            for (const id of [g,...member.roles]) base |= bits(roles.find(r=>r.id===id).permissions);
+            const result = {};
+            for (const [label,id] of targets) {
+              const channel = await get('/channels/'+id);
+              assert(channel.id === id && channel.guild_id === g && channel.type === 0);
+              result[label] = effective(base,g,member.roles,me.id,channel.permission_overwrites);
+            }
+            return result;
+          }
+          async function test() {
+            const id = n => String(n).padStart(18,'1');
+            const g=id(1), bot=id(2), roles=[id(3),id(4)];
+            const check = (list,b=view|history) => effective(b,g,roles,bot,list);
+            const rule = (id,deny,allow=0n) => ({id,type:id===bot?1:0,deny:String(deny),allow:String(allow)});
+            assert(!check([rule(g,view)]).history);
+            assert(check([rule(roles[0],history),rule(roles[1],0n,history)]).history);
+            assert(!check([rule(bot,history),rule(roles[1],0n,history)]).history);
+            assert(check([rule(bot,view)],8n).history);
+            assert(!check([],view).history);
+            assert(blocked(new Date('2026-12-17T16:50Z')));
+            assert(!blocked(new Date('2026-12-17T18:41Z')));
+            const env={PROJECT_DISCORD_GUILD_ID:id(5)};
+            let n=10;
+            const group = names => Object.fromEntries(names.map(k=>[k,id(n++)]));
+            const platform = () => group(['newProps','lineChanges','recommendations']);
+            const sports = () => group(['NFL','NHL','NBA','results']);
+            for (const [key,val] of Object.entries({DISCORD:{guildId:g,ownerConfirmed:true},
+              PLATFORM:{PrizePicks:platform(),Underdog:platform()},GOBLIN:sports(),STANDARD:sports()}))
+              env['ELITE_STRIKERS_'+key+'_ROUTES']=JSON.stringify(val);
+            const mock = async path => {
+              if (path==='/users/@me') return {bot:true,id:bot};
+              if (path==='/guilds/'+g+'/members/'+bot) return {user:{id:bot},roles:[]};
+              if (path==='/guilds/'+g+'/roles') return [{id:g,permissions:String(view|history)}];
+              assert(/^\/channels\/\d+$/.test(path));
+              return {id:path.slice(10),guild_id:g,type:0,permission_overwrites:[]};
+            };
+            assert.equal(Object.keys(await audit(env,mock)).length,14);
+            await assert.rejects(audit(env,async path=>path.startsWith('/channels/') ? {...await mock(path),guild_id:bot} : mock(path)));
+            await assert.rejects(audit({...env,ELITE_STRIKERS_STANDARD_ROUTES:env.ELITE_STRIKERS_GOBLIN_ROUTES},mock));
+          }
+          async function live() {
+            const token = process.env.DISCORD_BOT_TOKEN;
+            assert(token && process.env.GITHUB_REF === 'refs/heads/main');
+            const results = await audit(process.env,async path=>{
+              if (blocked(new Date())) throw Error('protected_window');
+              const r = await fetch('https://discord.com/api/v10'+path,{
+                method:'GET',redirect:'error',signal:AbortSignal.timeout(8000),
+                headers:{Authorization:'Bot '+token}
+              });
+              if (!r.ok) throw Error('http_'+r.status);
+              return r.json();
+            });
+            const passed = Object.values(results).filter(x=>x.view && x.history).length;
+            console.log(JSON.stringify({passed,results}));
+            if (passed !== 14) process.exitCode = 1;
+          }
+          (process.argv[2] === 'live' ? live() : test()).catch(e=>{
+            console.error(/^(protected_window|http_\d{3})$/.test(e.message) ? e.message : 'audit_unverified');
+            process.exitCode = 1;
+          });
+          JS
+          node "$RUNNER_TEMP/permissions.cjs" test
+      - name: Check effective permissions without reading messages
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          PROJECT_DISCORD_GUILD_ID: ${{ vars.PROJECT_DISCORD_GUILD_ID }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          ELITE_STRIKERS_DISCORD_ROUTES: ${{ secrets.ELITE_STRIKERS_DISCORD_ROUTES }}
+          ELITE_STRIKERS_PLATFORM_ROUTES: ${{ secrets.ELITE_STRIKERS_PLATFORM_ROUTES }}
+          ELITE_STRIKERS_GOBLIN_ROUTES: ${{ secrets.ELITE_STRIKERS_GOBLIN_ROUTES }}
+          ELITE_STRIKERS_STANDARD_ROUTES: ${{ secrets.ELITE_STRIKERS_STANDARD_ROUTES }}
+        run: node "$RUNNER_TEMP/permissions.cjs" live

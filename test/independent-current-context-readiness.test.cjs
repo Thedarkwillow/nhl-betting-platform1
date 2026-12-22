@@ -28,3 +28,34 @@ test("archive readiness refuses to imply independent esports bindings from a pro
  const x=await audit({},[],"2026-12-03T22:00:00Z",{scan:async()=>({complete:false,rows:0})});
  a.equal(x.bindingsProduced,0);a.equal(x.paidRequests,0);a.equal(x.esports.CS2.independentReviewVerified,false);a.equal(x.esports.COD.status,"not_in_bdl_archive_contract");
 });
+
+test("readiness expands, cleans and attaches one sport at a time with former all-sport parity",async()=>{
+ const fs=require("node:fs"),vm=require("node:vm"),{createRequire}=require("node:module"),file=require.resolve("../scripts/independent-current-context-readiness.cjs");
+ const actual=createRequire(file),{clean}=actual("./dfs-history-model-validation.cjs"),{withSums,historyContext}=actual("./odds-dfs-model-input.cjs");
+ const at="2026-12-21T15:00:00Z",sports=["NBA","NHL","NFL"],events=sports.map(sport=>({sport,eventId:sport+"-g",startAt:"2026-12-21T23:00:00Z",observedAt:at,teams:[{code:"AAA"},{code:"BBB"}],roster:[{playerId:"shared",team:"AAA"}]}));
+ const markets={NBA:["points","points_q1"],NHL:["powerPlayPoints","regulationToiHundredths"],NFL:["passing_yards","rushing_yards","receiving_yards","solo_tackles","def_tackle_assists"]};
+ const history=sports.flatMap(sport=>markets[sport].flatMap(market=>Array.from({length:8},(_,i)=>({sport,market,playerId:"shared",eventId:"old"+i,startAt:new Date(Date.parse(at)-(i+2)*86400000).toISOString(),availableAt:"2026-12-20T20:00:00Z",officialFinal:true,value:i+1,team:"AAA",opponent:"BBB",season:2026,participationBasis:"positive_reconciled_defensive_action",workload:{unit:"minutes",value:i+3}}))));
+ // A duplicate, a conflicting exact event and a future observation must retain old cleaning behavior.
+ history.push({...history[0]},{...history[8],value:99},{...history[1],availableAt:"2026-12-22T20:00:00Z"});
+ const expected=clean(withSums(history),at).rows,loads=[],seen=[];
+ const noop=async()=>null,stub={
+ "./morning-board-identity-join.cjs":{},"./build-current-prop-nfl-rush-context.cjs":{ROOT:"unused"},"./build-current-prop-identity-context.cjs":{},
+ "./dfs-research-history.cjs":{load:(r,t,s)=>{loads.push(s);a.equal(t,at);return history.filter(x=>x.sport===s);}},
+ "./dfs-history-model-validation.cjs":{clean},"./odds-dfs-model-input.cjs":{withSums,historyContext},
+ "./morning-goalie-saves-shadow.cjs":{readGoalie:noop},"./odds-dfs-context-features.cjs":{attach:async(a0,board,rows,e,h)=>{
+  a.deepEqual(h,expected.filter(x=>x.sport===board.sport));a.deepEqual(rows,scopes(events,expected,at,board.sport));seen.push(board.sport);return {rows:rows.length};
+ }},
+ "./public-morning-readiness.cjs":{dayClock:()=>({date:"2026-12-21"})},"./morning-team-matchup-paper.cjs":{readPacket:noop},
+ "./morning-court-ice-role-shadow.cjs":{readPacket:noop},"./nba-shot-zone-paper.cjs":{readPackets:noop},"./morning-prop-evidence-audit.cjs":{readStatuses:noop},
+ "./collect-independent-nhl-preview.cjs":{pinnedEvents:async()=>[]},"./current-independent-identity.cjs":{read:async()=>({events,digests:[]}),current:x=>x},
+ "./collect-independent-nba-position.cjs":{},"./collect-independent-nba-injury-morning.cjs":{},"./collect-independent-nfl-status.cjs":{}
+ };
+ const m={exports:{}},req=x=>{if(!(x in stub))throw Error("unexpected_test_dependency");return stub[x];};
+ vm.runInThisContext("(function(require,module,exports){"+fs.readFileSync(file,"utf8")+"\n})",{filename:file})(req,m,m.exports);
+ const report=await m.exports.run({}, {now:()=>at,recover:false});
+ a.deepEqual(loads,sports);a.deepEqual(seen,sports);a.deepEqual(report.failures,{});
+ for(const s of sports)a.equal(report.sports[s].syntheticScopes,scopes(events,expected,at,s).length);
+ a.ok(report.sports.NHL.markets.powerPlayPoints);a.ok(report.sports.NHL.markets.regulationToiHundredths);
+ a.ok(report.sports.NFL.markets.pass_rush_yards);a.ok(report.sports.NFL.markets.soloPlusAssists);
+ a.equal(report.syntheticOnly,true);a.equal(report.prospectiveFreeze,false);a.equal(report.modelApproved,false);
+});

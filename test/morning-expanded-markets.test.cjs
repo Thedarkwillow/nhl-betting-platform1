@@ -9,7 +9,9 @@ const {makeRoleShadow}=require("../scripts/morning-nfl-role-shadow.cjs");
 const {classify}=require("../src/operator-prop-research-scope.cjs");
 const at="2026-11-29T17:23:43.921Z",tip="2026-11-29T18:00:00Z",h="a".repeat(64);
 test("expanded markets preserve same-game totals and participation rules",()=>{
- a.deepEqual(Object.fromEntries(Object.entries(m.categories).map(([s,x])=>[s,x.size])),{NFL:17,NBA:11,NHL:7});
+ a.deepEqual(Object.fromEntries(Object.entries(m.categories).map(([s,x])=>[s,x.size])),{NFL:17,NBA:11,NHL:8});
+ a.deepEqual([...m.categories.NHL].sort(),["assists","blockedShots","goals","hits","points","powerPlayPoints","saves","sog"]);
+ a.equal(m.values("NHL",{stats:{points:1,assists:1,powerPlayPoints:1}}).powerPlayPoints,undefined);
  a.equal(m.values("NBA",{points:20,rebounds:7,assists:3,pointsReboundsAssists:99}).pra,30);
  a.equal(m.values("NBA",{points:20,rebounds:7}).pra,undefined);
  a.equal(m.values("NFL",{stats:{attempts:0,carries:0,targets:0,rushing_yards:0}}).rushing_yards,undefined);

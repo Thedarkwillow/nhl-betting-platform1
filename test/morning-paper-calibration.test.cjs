@@ -182,9 +182,10 @@ test("intraday grading after midnight resolves yesterday's late finals once, and
  a.ok(map.has("morning/paper-cal-v1/assessments/2026-11-30-intraday-0300.json"));
  for(const [k,v] of freezeBytes)a.equal(map.get(k),v);
  a.ok(![...map.keys()].some(k=>k.includes("/fits/")));
- const {rows}=await load({read:async k=>map.get(k)},{now:()=>new Date("2026-11-30T11:05:00Z"),lookbackDays:1});
- a.equal(rows.length,1,"one settlement per offer across intraday assessments");
- a.equal(rows[0].actual,5,"the first resolved grade is kept");a.equal(rows[0].outcome,"higher");
+ const {rows,conflictedRows}=await load({read:async k=>map.get(k)},{now:()=>new Date("2026-11-30T11:05:00Z"),lookbackDays:1});
+ a.equal(rows.length,0,"conflicting terminal evidence is never silently selected");
+ a.equal(conflictedRows.length,1,"one exact offer identity is quarantined");
+ a.equal(conflictedRows[0].outcome,"conflict");
 });
 test("grading diagnostics flag frozen event ids outside the official finals namespaces",()=>{
  const {gradeDiagnostics}=require("../scripts/morning-paper-research.cjs");

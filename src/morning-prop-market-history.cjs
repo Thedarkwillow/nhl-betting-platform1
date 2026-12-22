@@ -5,7 +5,7 @@ const NBA_FIELDS={points:"points",rebounds:"rebounds",assists:"assists",threePoi
 const NBA_SUMS={pra:["points","rebounds","assists"],pr:["points","rebounds"],pa:["points","assists"],ra:["rebounds","assists"]};
 const NHL_FIELDS={sog:"sog",goals:"goals",assists:"assists",points:"points",blockedShots:"blockedShots",hits:"hits"};
 const categories={NFL:new Set(Object.keys(NFL_STATS)),NBA:new Set([...Object.keys(NBA_FIELDS),...Object.keys(NBA_SUMS)]),
- NHL:new Set([...Object.keys(NHL_FIELDS),"saves"])};
+ NHL:new Set([...Object.keys(NHL_FIELDS),"saves","powerPlayPoints"])};
 const courtIce={NBA:new Set(categories.NBA),NHL:new Set(Object.keys(NHL_FIELDS))};
 const count=x=>Number.isSafeInteger(x)&&x>=0;
 function operatorLabel(sport,label){

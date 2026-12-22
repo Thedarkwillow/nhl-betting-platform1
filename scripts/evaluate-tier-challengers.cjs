@@ -6,30 +6,42 @@ const {readGrades,finalsAsOfEachFreeze,attachSpecialTeams}=require("./evaluate-m
 const {history}=require("./morning-paper-research.cjs");
 const {buildNbaContext}=require("../src/nba-context-v4.cjs");
 const X=require("../src/tier-challenger-evaluation.cjs");
+const {phaseTracker}=require("./evaluator-phase-diagnostics.cjs");
 const ESPN="morning/nba-espn-history-v1";
 async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length)await fn(items[i++]);}));}
+// The V5 evaluator already projects unique NFL archive clocks, preserving
+// exact date discovery. Do the same for tier prepare; the pinned grade rows
+// and contents of the resulting PBP packet list remain unchanged.
+async function loadPbpArchive(a,grades){
+ const clocks=require("./evaluate-challenger-v5.cjs").distinctNflArchiveClocks(grades);
+ return {pbp:await require("./v5-nfl-pbp-archive.cjs").load(a,clocks),distinctOfferClocks:clocks.length};
+}
 // Loads every input once (the only provider and archive reads of a report). Returned values are plain data, so the
 // parallel jobs can pin them in one restricted snapshot.
 async function loadInputs(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirname,"..")}={}){
  if(require("./evaluate-challenger-v4.cjs").revision(root)!=="62d35e5e7dc4b7cc")throw Error("v4_revision_changed");
  const t=Date.parse(now().toISOString()),at=new Date(t).toISOString();
- const {grades,docs}=await readGrades(a,t,lookbackDays);if(!docs)throw Error("no_settlement_archive");
- const finals=finalsAsOfEachFreeze(root,grades,at,history);await attachSpecialTeams(a,finals,at);
- const ids=[...new Set(finals.filter(v=>v.sport==="NBA").map(v=>String(v.eventId)))],espn=[];
+ const phase=phaseTracker("tier_prepare");let done=phase("read_grades");
+ const {grades,docs}=await readGrades(a,t,lookbackDays);if(!docs)throw Error("no_settlement_archive");done({grades:grades.length,documents:docs});
+ done=phase("historical_finals");const finals=finalsAsOfEachFreeze(root,grades,at,history);done({finals:finals.length});
+ done=phase("special_teams");await attachSpecialTeams(a,finals,at);done({finals:finals.length});
+ done=phase("nba_archives");const ids=[...new Set(finals.filter(v=>v.sport==="NBA").map(v=>String(v.eventId)))],espn=[];
  await pool(ids,16,async id=>{const mk=await a.read(ESPN+"/done/"+id+".json",{missingOk:true});if(!mk)return;try{const k=JSON.parse(mk.toString()).key;const b=k&&await a.read(k,{missingOk:true});if(b)espn.push(JSON.parse(b.toString()));}catch{}});
- let nflSnaps=null,nflRosters=null;
+ done({events:ids.length,documents:espn.length});done=phase("nfl_context");let nflSnaps=null,nflRosters=null;
  try{const {csv}=require("./resolve-pending-participation.cjs"),seasons=[...new Set(finals.filter(v=>v.sport==="NFL").map(v=>/^(\d{4})_/.exec(String(v.eventId))?.[1]).filter(Boolean))].sort().slice(-4),snaps=[],ros=[];
   for(const y of seasons)for(const [f,into] of [["snap_counts/snap_counts_"+y+".csv",snaps],["weekly_rosters/roster_weekly_"+y+".csv",ros]]){const r=await fetch("https://github.com/nflverse/nflverse-data/releases/download/"+f,{signal:AbortSignal.timeout(60000)});if(r.status===200)into.push(...csv(Buffer.from(await r.arrayBuffer()).toString()));}
   nflSnaps=snaps;nflRosters=ros;}catch{}
- const tiers=grades.reduce((m,g)=>(m[g.platform+"|"+g.tier]=(m[g.platform+"|"+g.tier]??0)+1,m),{});
+ done();done=phase("tier_denominators");const tiers=grades.reduce((m,g)=>(m[g.platform+"|"+g.tier]=(m[g.platform+"|"+g.tier]??0)+1,m),{});
  let v5Weights={};try{v5Weights=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8")).development?.weights??{};}catch{}
  const sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,gradedRowsByPlatformTier:tiers,tierDenominators:require("./pregame-context-inputs.cjs").audit(grades,X.TIERS)};
- return {header:{generatedAt:at,lookbackDays,v5Weights,sources},grades,finals,espn,nflSnaps,nflRosters};
+ done();done=phase("nfl_play_by_play");const {pbp,distinctOfferClocks}=await loadPbpArchive(a,grades);sources.nflPbp=pbp.diagnostics;
+ done({distinctOfferClocks,targetDates:pbp.diagnostics.targetDates,packets:pbp.diagnostics.packets,unreadable:pbp.diagnostics.unreadable,bytes:pbp.diagnostics.bytes});done=phase("nba_tracking");const tracking=await require("./v5-nba-tracking-archive.cjs").load(a,grades,at);sources.nbaTracking=tracking.diagnostics;
+ done();return {header:{generatedAt:at,lookbackDays,v5Weights,sources,nflPbp:pbp.packets,nbaTracking:tracking.packets},grades,finals,espn,nflSnaps,nflRosters};
 }
 // Evaluation options from loaded inputs (contexts are rebuilt deterministically from the pinned data in every job).
 function evalOptions(input){
  let nfl=null;if(input.nflSnaps&&input.nflRosters){try{nfl=require("../src/nfl-context-v4.cjs").buildNflContext(input.nflSnaps,input.nflRosters);}catch{}}
- return {generatedAt:input.header.generatedAt,nba:buildNbaContext(input.espn),nfl,v5Weights:input.header.v5Weights};
+ return {generatedAt:input.header.generatedAt,nba:buildNbaContext(input.espn),nfl,nflPbp:require("../src/v5-nfl-pbp-context.cjs").lookup(input.header.nflPbp??[]),nbaTracking:require("../src/v5-nba-tracking-context.cjs").lookup(input.header.nbaTracking??[]),v5Weights:input.header.v5Weights};
 }
 function finish(out,input){out.sources=input.header.sources;X.validatePublic(out);return out;}
 // Serial report (local use and the parity check); the workflow runs the parallel parts.
@@ -43,7 +55,9 @@ const SNAP_PREFIX="morning/tier-challenger-inputs-v1";
 const log=x=>console.error(JSON.stringify(x));
 // Every job must run the same code revision and as-of cutoff as the job that pinned the inputs.
 async function loadPinned(a,manifestKey,digest,{generatedAt=null,codeRevision=null}={}){
- const t=Date.now(),{bytes}=await S.readSnapshot(a,manifestKey,digest);const input=S.decodeSnapshot(bytes);
+ let t=Date.now();const {bytes}=await S.readSnapshot(a,manifestKey,digest);
+ log({stage:"snapshot_digest_verified",seconds:Math.round((Date.now()-t)/1000),bytes:bytes.length});
+ t=Date.now();const input=await S.decodeSnapshot(bytes,{onStats:stats=>log({stage:"snapshot_decode",seconds:Math.round((Date.now()-t)/1000),...stats})});
  if(generatedAt!==null&&input.header.generatedAt!==generatedAt)throw Error("tier_snapshot_cutoff_mismatch");
  if(codeRevision!==null&&(input.header.codeRevision??null)!==codeRevision)throw Error("tier_snapshot_code_revision_mismatch");
  log({stage:"snapshot_read",seconds:Math.round((Date.now()-t)/1000),bytes:bytes.length,counts:Object.fromEntries(S.SECTIONS.map(k=>[k,input[k]?.length??null]))});
@@ -125,4 +139,5 @@ if(require.main===module)(async()=>{
  throw Error("invalid_mode");
 })().catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"tier_research_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});
-module.exports={run,loadInputs,evalOptions,finish,prepare,loadPinned,runPart,paritySample,parity,mergeFiles,SNAP_PREFIX};
+module.exports={run,loadInputs,loadPbpArchive,evalOptions,finish,prepare,loadPinned,runPart,paritySample,parity,mergeFiles,SNAP_PREFIX};
+

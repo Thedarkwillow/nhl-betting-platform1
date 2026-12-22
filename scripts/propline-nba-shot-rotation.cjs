@@ -1,0 +1,112 @@
+"use strict";
+// PropLine's documented free scores, NBA final play-by-play and tracking
+// stats. Restricted modeling only. Native final identity is reconciled to
+// an independently retained official box before any derived row is used.
+const {createHash}=require("node:crypto"),P=require("./nba-shot-zone-paper.cjs");
+const dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex"),n=x=>Number.isSafeInteger(x)&&x>=0;
+const SPORT="basketball_nba",BASE="https://api.prop-line.com/v1/sports/"+SPORT,F="propline_nba_tracking_zones_v1",zones=["rim","paint","mid","corner3","atb3","backcourt"];
+const decoded=b=>JSON.parse(b.toString("utf8"));
+function scoreMatch(scores,t){
+ const r=t.doc.rows,hs=r.filter(x=>x.home===true).reduce((s,x)=>s+x.points,0),as=r.filter(x=>x.home===false).reduce((s,x)=>s+x.points,0);
+ const a=scores.filter(s=>s.sport_key===SPORT&&s.status==="final"&&s.completed===true&&/^\d+$/.test(s.id)&&dt(s.commence_time)===dt(t.doc.startAt)&&s.home_score===hs&&s.away_score===as);
+ return a.length===1?a[0]:null;
+}
+function reconcile(t,score,playRaw,statsRaw,at){
+ const p=decoded(playRaw),s=decoded(statsRaw),d=t.doc;
+ if(!scoreMatch([score],t)||p.final!==true||String(p.event_id)!==score.id||String(s.id)!==score.id||
+  String(p.nba_game_id).padStart(10,"0")!==t.id||s.sport_key!==SPORT||s.status!=="final"||
+  ![p.commence_time,s.commence_time].every(x=>dt(x)===dt(d.startAt))||!(dt(d.capturedAt)<=dt(at)&&dt(d.startAt)<dt(at))||
+  p.home_team!==score.home_team||p.away_team!==score.away_team||s.home_team!==score.home_team||s.away_team!==score.away_team||
+  s.home_score!==score.home_score||s.away_score!==score.away_score||!Array.isArray(p.players)||!Array.isArray(p.plays)||p.plays.length<50||p.plays.length>2500||!Array.isArray(s.stats)||s.stats.length>20000)throw Error("game_identity_or_final");
+ const rows=new Map(),count=new Map(),source=new Map(),starters={};
+ for(const r of d.rows){
+  const id=String(r.playerId),side=r.home===true?"home":r.home===false?"away":null,tm=side==="home"?t.home:t.away,opp=side==="home"?t.away:t.home;
+  if(!side||r.team!==tm||r.opponent!==opp||r.appeared!==true||r.identityVerified!==true||r.officialGameFinalVerified!==true||!n(r.points)||!n(r.threePointersMade)||!(r.minutes>0)||rows.has(id)||!/^\d+$/.test(id))throw Error("retained_roster");
+  const found=p.players.filter(x=>x.player_id==="nba:"+id&&String(x.nba_person_id)===id&&x.team===side&&x.team_tricode===tm&&x.played===true);
+  if(found.length!==1)throw Error("play_roster");
+  rows.set(id,{r,side,tm,opp,starter:found[0].starter});count.set(id,{fg:[0,0],three:[0,0],ft:0});source.set(id,new Map());
+ }
+ if(p.players.filter(x=>x.played===true).length!==rows.size)throw Error("incomplete_native_roster");
+ for(const side of ["home","away"]){
+  const ids=p.starters?.[side];if(!Array.isArray(ids)||ids.length!==5||new Set(ids).size!==5)throw Error("historical_starters");
+  const expected=[...rows].filter(([,r])=>r.side===side&&r.starter===true).map(([id])=>"nba:"+id).sort();
+  if(JSON.stringify([...ids].sort())!==JSON.stringify(expected))throw Error("historical_starters");
+  starters[side==="home"?t.home:t.away]=ids.map(x=>x.slice(4)).sort();
+ }
+ const seen=new Set();
+ for(const a of p.plays){
+  if(!["2pt","3pt","freethrow"].includes(a.type))continue;
+  const id=String(a.player_id??"").replace(/^nba:/,""),m=rows.get(id),c=count.get(id),k=String(a.id);
+  if(!/^nba:\d+$/.test(a.player_id??"")||!m||a.team_tricode!==m.tm||a.team!==m.side||!/^\d+$/.test(k)||seen.has(k)||!["made","missed"].includes(a.shot_result))throw Error("play_shot");
+  seen.add(k);const made=Number(a.shot_result==="made");
+  if(a.type==="freethrow"){c.ft+=made;continue;}
+  c.fg[0]++;c.fg[1]+=made;if(a.type==="3pt"){c.three[0]++;c.three[1]+=made;}
+ }
+ const required=new Set(["points","threes","minutes",...zones.flatMap(z=>["shot_"+z+"_fga","shot_"+z+"_fgm"])]);
+ for(const x of s.stats){
+  if(!required.has(x.stat_type)||!/^nba:\d+$/.test(x.player_id??""))continue;
+  const id=x.player_id.slice(4),m=rows.get(id);if(!m)continue;
+  const vals=source.get(id);if(x.team_abbr!==m.tm||vals.has(x.stat_type)||!Number.isFinite(x.stat_value)||x.stat_value<0)throw Error("stats_row");
+  vals.set(x.stat_type,x.stat_value);
+ }
+ const out=[];
+ for(const [id,{r,tm,opp}] of rows){
+  const v=source.get(id),c=count.get(id);
+  if(!["points","threes","minutes"].every(k=>v.has(k))||v.get("points")!==r.points||v.get("threes")!==r.threePointersMade||Math.abs(v.get("minutes")-r.minutes)>.12)throw Error("incomplete_tracking_or_box");
+  // Provider may omit both fields for a zero-attempt zone. They can
+  // be zero only when exhaustive, nonnegative zone attempts and makes
+  // exactly reconcile to the separately observed play totals below.
+  const a=zones.map(z=>{const f=v.get("shot_"+z+"_fga"),m=v.get("shot_"+z+"_fgm");return f===undefined&&m===undefined?[0,0]:[f,m];});
+  if(c.fg[0]>0&&!zones.some(z=>v.has("shot_"+z+"_fga")))throw Error("tracking_not_present");
+  if(a.some(pair=>!pair.every(n)||pair[1]>pair[0]))throw Error("zone_values");
+  const chart=[...a.slice(0,4),[a[4][0]+a[5][0],a[4][1]+a[5][1]]];
+  const sum=(i,k)=>chart.slice(i).reduce((t,z)=>t+z[k],0);
+  if(sum(0,0)!==c.fg[0]||sum(0,1)!==c.fg[1]||sum(3,0)!==c.three[0]||sum(3,1)!==c.three[1]||
+     c.three[1]!==r.threePointersMade||2*(c.fg[1]-c.three[1])+3*c.three[1]+c.ft!==r.points||
+     [["fieldGoalsAttempted",c.fg[0]],["fieldGoalsMade",c.fg[1]],["threePointersAttempted",c.three[0]],["freeThrowsMade",c.ft]].some(([k,x])=>r[k]!==undefined&&r[k]!==x))throw Error("tracking_play_box_disagreement");
+  out.push({playerId:id,team:tm,opponent:opp,zones:chart,ft:c.ft,points:r.points,threes:r.threePointersMade});
+ }
+ const T=require("../src/v5-nba-tracking-context.cjs"),tracking=T.extract(s.stats,rows),late=T.lateMinutes(p,rows,score),roster=T.explicitRoster(p.players,rows);
+ if(late){for(const [id,v] of late){let r=tracking.find(x=>x.playerId===id);if(!r){const m=rows.get(id);r={playerId:id,team:m.tm,minutes:m.r.minutes,metrics:{}};tracking.push(r);}r.q4Minutes=v.q4/60;r.blowoutQ4Minutes=v.blowout/60;}}
+ const game={eventId:t.id,startAt:d.startAt,home:t.home,away:t.away,officialDigest:sha(t.raw),independentDigest:sha(Buffer.concat([playRaw,statsRaw])),source:"PropLine NBA tracking and play-by-play reconciled to retained final",coordinateFrame:F,starters,rows:out,...(tracking.length?{tracking:{statsDigest:sha(statsRaw),playsDigest:sha(playRaw),rows:tracking,...(roster?{roster}:{})}}:{})};
+ if(!T.validate(game))throw Error("invalid_tracking_metrics");
+ P.validate({kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:at,games:[game]});return game;
+}
+async function collect(archive,{request,store,clock,events=[],root=require("./build-current-prop-nfl-rush-context.cjs").ROOT,protectedWindow=()=>false,cap=8}){
+ const at=clock(),report={status:"source_attempts_completed",games:0,rejected:{},paidRequests:0,rawRowsPublished:0};
+ if(protectedWindow(at))return {...report,status:"protected_window_skip"};
+ const k="morning/nba-shot-zone-paper-v1/"+at.slice(0,10)+"/propline";
+ if(await archive.read(k+"/receipt.json",{missingOk:true}))return {...report,status:"existing_shot_packet_no_refetch"};
+ // One source discovery per UTC day, no repeated source calls after a
+ // completed or ambiguous batch. All HTTP uses caller's shared quota ledger.
+ const claim=Buffer.from(JSON.stringify({at}));
+ if(!await archive.putIfAbsent(k+"/source-claim.json",claim))return {...report,status:"already_claimed"};
+ const back=await archive.read(k+"/source-claim.json");if(!back||sha(back)!==sha(claim))throw Error("source_claim_readback");
+ const past=await P.readPackets(archive,at),start=new Date(dt(at)-30*86400000).toISOString().slice(0,10);
+ const raw=await request(BASE+"/scores?date_from="+start+"&date_to="+at.slice(0,10));
+ await store(archive,k+"/raw-scores-"+sha(raw)+".json",raw);
+ const scores=decoded(raw);if(!Array.isArray(scores)||scores.length>1000)throw Error("scores_schema");
+ // Use tracking-frame history only when choosing targets; an old geometric
+ // zone packet must not prevent a new official tracking-zone observation.
+ const targets=P.prioritize(P.retained(root,at).filter(t=>dt(t.doc.startAt)>=dt(start)&&scoreMatch(scores,t)),past.map(p=>({...p,games:p.games.filter(g=>g.coordinateFrame===F)})),events,at).slice(0,cap);
+ report.targets=targets.length;const games=[];
+ for(const t of targets){
+  if(protectedWindow(clock()))break;
+  const score=scoreMatch(scores,t),url=BASE+"/events/"+score.id;
+  let playRaw,statsRaw;
+  // A failed quota receipt or denied request stops the entire batch; not
+  // silently retried under a different route or key.
+  try{
+   playRaw=await request(url+"/plays?include_on_court=true");await store(archive,k+"/raw-plays-"+sha(playRaw)+".json",playRaw);
+   statsRaw=await request(url+"/stats");await store(archive,k+"/raw-stats-"+sha(statsRaw)+".json",statsRaw);
+  }catch(e){report.stopped=/^[a-z_0-9]+$/.test(e.message)?e.message:"historical_source_unverified";break;}
+  try{games.push(reconcile(t,score,playRaw,statsRaw,clock()));}catch(e){const x=/^[a-z_]+$/.test(e.message)?e.message:"unverified";report.rejected[x]=(report.rejected[x]??0)+1;}
+ }
+ if(protectedWindow(clock()))return {...report,status:"protected_window_skip"};
+ if(!games.length)return {...report,status:"no_verified_tracking_games"};
+ return {...report,...await P.persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:clock(),games},clock,"propline")};
+}
+function historicalRoles(packets,at){
+ return packets.flatMap(p=>dt(p.readbackAt)<=dt(at)?p.games.flatMap(g=>g.coordinateFrame===F&&g.starters?Object.entries(g.starters).map(([team,starterIds])=>({eventId:String(Number(g.eventId)),team,startAt:new Date(dt(g.startAt)).toISOString(),retainedAt:p.readbackAt,digest:p.sha256,starterIds})):[]):[]);
+}
+module.exports={F,scoreMatch,reconcile,collect,historicalRoles};

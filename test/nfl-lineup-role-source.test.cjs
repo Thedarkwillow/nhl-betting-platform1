@@ -1,0 +1,24 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),S=require("../src/nfl-lineup-role-source.cjs");
+const at="2026-12-20T14:00:00Z",startAt="2026-12-20T20:00:00Z",url="https://www.jaguars.com/news/quarterback-update";
+const event={sport:"NFL",eventId:"2026_16_HOU_JAX",observedAt:"2026-12-20T10:00:00Z",startAt,teams:[{code:"JAX"},{code:"HOU"}],roster:[{team:"JAX",playerId:"00-0000001",name:"Example Quarterback",position:"QB"},{team:"JAX",playerId:"00-0000002",name:"Example Runner",position:"RB"}]};
+const make=(body,pub="2026-12-19T22:00:00Z")=>S.article('<meta property="article:published_time" content="'+pub+'"><h1>Jaguars vs Texans</h1><p>'+body+'</p>',url,at);
+test("explicit QB announcement and ruled-out report bind only to exact roster and event",()=>{
+ const events=S.exactEvents([event],at);assert.equal(events.length,1);
+ const x=S.claims(make("Example Quarterback will start against the Texans. Example Runner has been ruled out."),events);
+ assert.deepEqual(new Set(x.map(r=>r.kind)),new Set(["announced_qb","reported_out"]));
+ assert.ok(x.every(r=>r.eventId===event.eventId&&r.sourceSha256.length===64));
+});
+test("conditional/negated, future and wrong opponent reports fail closed",()=>{
+ const ev=S.exactEvents([event],at);
+ assert.equal(S.claims(make("Example Quarterback could start if the Jaguars need him against the Texans."),ev).length,0);
+ assert.equal(S.claims(make("Example Quarterback will not start against the Texans."),ev).length,0);
+ assert.equal(make("Example Quarterback will start.","2026-12-20T15:00:00Z"),null);
+ assert.equal(S.claims(make("Example Quarterback will start against the Texans."),S.exactEvents([{...event,teams:[{code:"JAX"},{code:"TEN"}]}],at)).length,0);
+});
+test("historical schedule uses completed games only, never a future starter",()=>{
+ const headers=["season","game_type","week","game_id","gameday","gametime","home_team","away_team","home_score","away_score","home_qb_id","away_qb_id"];
+ const old=["2026","REG","15","2026_15_HOU_JAX","2026-12-13","13:00","JAX","HOU","21","20","00-0000001","00-0000003"];
+ const future=["2026","REG","16","2026_16_HOU_JAX","2026-12-20","13:00","JAX","HOU","","","00-0000001","00-0000003"];
+ assert.equal(S.scheduleRows({headers,rows:[old,future]},at).length,1);
+});

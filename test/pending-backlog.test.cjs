@@ -18,3 +18,17 @@ test("unresolved settlement separates an available exact final from a missing ma
  a.deepEqual(out.settlementStartDates.NHL,{"2026-12-09":5});
  a.equal(/"(playerId|eventId|offerId|player|team)"/.test(JSON.stringify(out)),false);
 });
+
+test("official-grader readiness separates usable finals from conflicts, clocks, invalid values, and future rows without settling",()=>{
+ const {auditExactFinals}=require("../src/pending-backlog.cjs");
+ const now="2026-12-21T16:00:00Z",start="2026-12-20T19:00:00Z",asOf="2026-12-20T14:00:00Z",availableAt="2026-12-21T00:00:00Z";
+ const row=(id,over={})=>({sport:"NFL",platform:"PrizePicks",tier:"goblin",eventId:"2026_16_NE_KC",playerId:id,market:"receiving_yards",startAt:start,asOf,line:1.5,outcome:"pending",...over});
+ const fin=(id,value,over={})=>({sport:"NFL",eventId:"2026_16_NE_KC",playerId:id,market:"receiving_yards",startAt:start,availableAt,officialFinal:true,value,...over});
+ const rows=[row("zero"),row("tie",{line:2}),row("void"),row("conflict"),row("bad"),row("clock"),row("timing"),row("late",{asOf:start}),row("missing"),row("future",{startAt:"2026-12-21T20:00:00Z"}),row("unsupported",{market:"fake_market"}),row("invalid",{eventId:"x"}),row("dedup")];
+ const fs=[fin("zero",0),fin("tie",2),fin("void",null,{disposition:"verified_void"}),fin("conflict",2),fin("conflict",3),fin("bad",null),fin("clock",2,{startAt:"2026-12-20T19:05:00Z"}),fin("timing",2,{availableAt:start}),fin("late",2),fin("future",2),fin("dedup",4),fin("dedup",4,{availableAt:"2026-12-21T01:00:00Z"}),fin("dedup",null)];
+ const before=JSON.stringify({rows,fs}),out=auditExactFinals(rows,fs,now);
+ a.equal(out.rows,13);a.deepEqual(out.counts,{invalid_forecast_clock_or_line:1,future_or_recent_event:1,unsupported_market:1,invalid_identity:1,ready_decided:2,ready_tie:1,ready_verified_void:1,conflicting_exact_finals:1,invalid_exact_final_value:1,exact_start_clock_mismatch:1,exact_final_timing_rule:1,missing_exact_official_final:1});
+ a.equal(out.bySport.NFL.ready_decided,2);a.equal(out.byMarket["NFL|receiving_yards"].conflicting_exact_finals,1);a.equal(out.byPlatformTier["NFL|PrizePicks|goblin"].ready_verified_void,1);
+ a.equal(out.byStartDate["NFL|2026-12-20"].ready_decided,2);a.equal(JSON.stringify({rows,fs}),before);
+ a.equal(/"(playerId|eventId|offerId|player|team)"/.test(JSON.stringify(out)),false);
+});

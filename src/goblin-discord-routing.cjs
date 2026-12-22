@@ -22,7 +22,7 @@ function activateRoutes(config,verification,tier="goblin"){
 // legacy channel and the new destination before reserving, and fail closed on unconfirmed legacy claims.
 function selectRoute(item,active,tier="goblin"){
  if(item?.dest!==tier+"Watchlist")return {status:"unrelated"};
- if(active.status==="legacy")return {status:"legacy",id:item.id};
+ if(active.status==="legacy")return item.deliveryType==="incompleteContextResearch"?{status:"blocked"}:{status:"legacy",id:item.id};
  if(active.status!=="verified")return {status:"blocked"};
  if(item.deliveryType==="watchlistTest"&&item.testSport!==undefined){
   const key=item.testSport;
@@ -30,7 +30,8 @@ function selectRoute(item,active,tier="goblin"){
   return {status:"routed",key,channel:active.routes[key],id:item.id};
  }
  if(item.deliveryType==="watchlistRecord"||item.deliveryType==="watchlistTest")return {status:"routed",key:"results",channel:active.routes.results,id:item.id};
- if(item.deliveryType!=="watchlistBatch"||!Array.isArray(item.members)||!item.members.length)return {status:"blocked"};
+ if(!["watchlistBatch","incompleteContextResearch"].includes(item.deliveryType)||!Array.isArray(item.members)||!item.members.length)return {status:"blocked"};
+ if(item.deliveryType==="incompleteContextResearch"&&(item.members.length!==1||item.members[0]?.researchContext!=="incomplete"||item.platform!=="PrizePicks"))return {status:"blocked"};
  const sport=item.members[0]?.sport;
  if(!SPORTS.includes(sport)||!item.members.every(m=>m?.sport===sport&&(m.tier??"goblin")===tier))return {status:"blocked"};
  return {status:"routed",key:sport,channel:active.routes[sport],id:item.id};

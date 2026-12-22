@@ -43,6 +43,18 @@ async function attach(a,board,offers,identities,hist,{prepareContext=prepare}={}
  for(const o of offers){
   const input={...o};
   for(const name of names){const fn=ctx[name];if(typeof fn==="function"){const x=await safe(()=>fn(input));if(x)input[name]=x;}}
+  // Existing rushing specialist contains a separately computed weather/game-
+  // script forecast. Expose that actual component to the all-tier pool rather
+  // than silently using only the nonweather rushing baseline.
+  const rw=input.rushEfficiencyShadow,wx=rw?.weather;
+  if(!input.weatherShadow&&o.sport==="NFL"&&["rushing_attempts","rushing_yards"].includes(o.market)&&
+     rw?.revision==="nfl_rush_efficiency_forward_shadow_v1"&&rw.researchOnly===true&&rw.approved===false&&
+     Array.isArray(rw.receipts)&&rw.receipts.length&&rw.receipts.every(x=>/^[a-f0-9]{64}$/.test(x))&&
+     wx&&/^[a-f0-9]{64}$/.test(wx.packet)&&dt(wx.issuedAt)<=dt(wx.knownThrough)&&
+     dt(wx.knownThrough)<=dt(rw.knownThrough)&&dt(rw.knownThrough)<=dt(board.observedAt)&&wx.probability){
+   input.weatherShadow={revision:"verified_nfl_kickoff_weather_shadow_v1",researchOnly:true,approved:false,
+    knownThrough:rw.knownThrough,issuedAt:wx.issuedAt,packet:wx.packet,probability:wx.probability};
+  }
   const status=await safe(()=>ctx.availability?.(input));
   const x=parity.archivedCandidate(input,index,board.observedAt,status);
   const tier=counts.byTier[o.tier]??={eligible:0,withheld:0,unavailable:0};

@@ -97,11 +97,38 @@ function compareMarket(rows,active,strict){
  }
  return {coverage:Object.fromEntries(Object.entries(coverage).map(([k,c])=>[k,{...c,events:c.events.size,players:c.players.size}])),metrics};
 }
-function validate(root,at=new Date().toISOString()){
- const active=new Date(dt(at)).getUTCFullYear()-(new Date(dt(at)).getUTCMonth()<6?1:0),all=clean(withSums(load(root,at)),at),groups=new Map();
- for(const r of all.rows){if(![active-3,active-2,active-1,active].includes(r.season??season(r.sport,r.startAt,r.eventId)))continue;const k=key(r.sport,r.market),g=groups.get(k)??[];g.push(r);groups.set(k,g);}
- const sports={};for(const [k,rows] of groups){const [sport,market]=JSON.parse(k);const retrospective=compareMarket(rows,active,false),asOf=compareMarket(rows,active,true);(sports[sport]??={})[market]={...retrospective,archiveClockMetrics:asOf.metrics};}
- return {kind:"independent_dfs_history_model_validation_v1",at,activeSeason:active,completedSeasons:[active-3,active-2,active-1],conflictingFactsExcluded:all.conflicts,sports,policy:"Fixed candidates, earlier date/week blocks and 24h/48h embargo; synthetic thresholds; archive-clock comparisons separate from reconstructed history; appearance conditional. No target-game workload. Opponent sample rate is NOT complete defense-v-position.",missingFeatureValidation:["confirmedGameDayAvailability","exactPositionDefense","shotZoneDefense"],untouchedHoldout:false,modelApproved:false,rawRowsPublished:0,paidRequests:0};
+const VALID_SPORTS=["NFL","NBA","NHL"];
+const activeSeason=at=>new Date(dt(at)).getUTCFullYear()-(new Date(dt(at)).getUTCMonth()<6?1:0);
+function validateSport(root,at,sport,loader=load,onStage=()=>{}){
+ if(!VALID_SPORTS.includes(sport))throw Error("history_validation_sport");
+ const active=activeSeason(at),started=Date.now(),all=clean(withSums(loader(root,at,sport)),at),groups=new Map();
+ // Sport is in the deduplication key and every fitted market. Cross-sport
+ // facts cannot influence a score. Reject an unexpectedly unscoped loader.
+ if(all.rows.some(r=>r.sport!==sport))throw Error("history_validation_scope_mismatch");
+ onStage({stage:"history_loaded",sport,rows:all.rows.length,conflicts:all.conflicts,seconds:Math.round((Date.now()-started)/1000)});
+ for(const r of all.rows){if(![active-3,active-2,active-1,active].includes(r.season??season(r.sport,r.startAt,r.eventId)))continue;const k=r.market,g=groups.get(k)??[];g.push(r);groups.set(k,g);}
+ const markets={};for(const [market,rows] of groups){const retrospective=compareMarket(rows,active,false),asOf=compareMarket(rows,active,true);markets[market]={...retrospective,archiveClockMetrics:asOf.metrics};}
+ onStage({stage:"history_scored",sport,markets:groups.size,seconds:Math.round((Date.now()-started)/1000)});
+ return {sport,conflicts:all.conflicts,markets};
 }
-if(require.main===module){const r=validate(process.cwd());const raw=JSON.stringify(r);if(process.argv[2])require("node:fs").writeFileSync(process.argv[2],raw+"\n",{flag:"wx"});console.log(JSON.stringify({kind:r.kind,at:r.at,activeSeason:r.activeSeason,conflictingFactsExcluded:r.conflictingFactsExcluded,sports:Object.fromEntries(Object.entries(r.sports).map(([s,mm])=>[s,Object.fromEntries(Object.entries(mm).map(([m,v])=>[m,{coverage:v.coverage,evaluation:Object.fromEntries(Object.entries(v.metrics.evaluation??{}).map(([a,x])=>[a,{n:x.decisions,events:x.events,baseBrier:x.incumbent.brier,candidateBrier:x.candidate.brier,baseLogLoss:x.incumbent.logLoss,candidateLogLoss:x.candidate.logLoss,minimumEvidenceMet:x.minimumEvidenceMet,eventCluster95:x.eventCluster95}])),archiveClockEvaluated:Object.keys(v.archiveClockMetrics.evaluation??{}).length}]))])),modelApproved:false,paidRequests:0,rawRowsPublished:0}));}
-module.exports={clean,batch,compareMarket,validate,insertByClock,latest};
+function validate(root,at=new Date().toISOString(),{evaluateSport=validateSport}={}){
+ const active=activeSeason(at),sports={};let conflicts=0;
+ for(const sport of VALID_SPORTS){
+  const result=evaluateSport(root,at,sport);
+  if(result?.sport!==sport||!Number.isSafeInteger(result.conflicts)||result.conflicts<0||!result.markets||Array.isArray(result.markets))throw Error("history_validation_worker_contract");
+  conflicts+=result.conflicts;if(Object.keys(result.markets).length)sports[sport]=result.markets;
+ }
+ return {kind:"independent_dfs_history_model_validation_v1",at,activeSeason:active,completedSeasons:[active-3,active-2,active-1],conflictingFactsExcluded:conflicts,sports,policy:"Fixed candidates, earlier date/week blocks and 24h/48h embargo; synthetic thresholds; archive-clock comparisons separate from reconstructed history; appearance conditional. No target-game workload. Opponent sample rate is NOT complete defense-v-position.",missingFeatureValidation:["confirmedGameDayAvailability","exactPositionDefense","shotZoneDefense"],untouchedHoldout:false,modelApproved:false,rawRowsPublished:0,paidRequests:0};
+}
+// CLI workers run sequentially with fresh heaps. The historical archive
+// parser uses process-local memoization, so sequential functions alone do
+// not release those large caches. Only aggregated results cross the pipe.
+function isolatedSport(root,at,sport){
+ const raw=require("node:child_process").execFileSync(process.execPath,[__filename,"--sport-worker",sport,at],{cwd:root,encoding:"utf8",maxBuffer:32*1024*1024,stdio:["ignore","pipe","inherit"]});
+ return JSON.parse(raw);
+}
+if(require.main===module&&process.argv[2]==="--sport-worker"){
+ const result=validateSport(process.cwd(),process.argv[4],process.argv[3],load,x=>console.error(JSON.stringify(x)));
+ process.stdout.write(JSON.stringify(result));
+}else if(require.main===module){const r=validate(process.cwd(),new Date().toISOString(),{evaluateSport:isolatedSport});const raw=JSON.stringify(r);if(process.argv[2])require("node:fs").writeFileSync(process.argv[2],raw+"\n",{flag:"wx"});console.log(JSON.stringify({kind:r.kind,at:r.at,activeSeason:r.activeSeason,conflictingFactsExcluded:r.conflictingFactsExcluded,sports:Object.fromEntries(Object.entries(r.sports).map(([s,mm])=>[s,Object.fromEntries(Object.entries(mm).map(([m,v])=>[m,{coverage:v.coverage,evaluation:Object.fromEntries(Object.entries(v.metrics.evaluation??{}).map(([a,x])=>[a,{n:x.decisions,events:x.events,baseBrier:x.incumbent.brier,candidateBrier:x.candidate.brier,baseLogLoss:x.incumbent.logLoss,candidateLogLoss:x.candidate.logLoss,minimumEvidenceMet:x.minimumEvidenceMet,eventCluster95:x.eventCluster95}])),archiveClockEvaluated:Object.keys(v.archiveClockMetrics.evaluation??{}).length}]))])),modelApproved:false,paidRequests:0,rawRowsPublished:0}));}
+module.exports={clean,batch,compareMarket,validate,validateSport,isolatedSport,insertByClock,latest};

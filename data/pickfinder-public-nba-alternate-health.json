@@ -1,6 +1,6 @@
 {
   "kind": "public_nba_alternate_history_audit_v1",
-  "generatedAt": "2026-12-17T22:38:03.823711+00:00",
+  "generatedAt": "2026-12-21T22:11:58.421965+00:00",
   "seasons": {
     "2024": {
       "url": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_game_logs/player_game_logs_2024.parquet",
@@ -43,26 +43,26 @@
     },
     "2027": {
       "url": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_game_logs/player_game_logs_2027.parquet",
-      "sha256": "b8b8161a7825faa92d8edf5e6af87af1ed5899c299524bef5dd02f67fd12e737",
-      "sourceRows": 8738,
+      "sha256": "65650caae88fefcdae257c0bff56873fa07bbbf46bbed11fe8d486e20cdd1c5b",
+      "sourceRows": 9332,
       "status": "observed",
-      "acceptedRows": 8682,
-      "games": 394,
+      "acceptedRows": 9276,
+      "games": 423,
       "excludedRegularSeasonRows": 56,
       "firstGame": "2026-10-20",
-      "lastGame": "2026-12-16",
+      "lastGame": "2026-12-20",
       "expectedCompletedSeasonGames": null,
       "allExpectedGamesObserved": false
     }
   },
-  "acceptedRows": 87520,
+  "acceptedRows": 88114,
   "nbaNativeCrosswalk": {
     "url": "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_crosswalk/nba_player_crosswalk_2027.parquet",
-    "sha256": "f30431701fcd8870b9bc0996a9365e49f80d182384a541206b2da57e9dd1e275",
-    "sourceRows": 527,
+    "sha256": "2528148f56a1f24ecad555eddd8b61b09e7f08ffa01d41ea91dbb586efaa0a90",
+    "sourceRows": 534,
     "status": "observed",
     "espnRosterPlayers": 531,
-    "nativeIdentityCandidates": 487,
+    "nativeIdentityCandidates": 483,
     "pickfinderIdentityVerified": false
   },
   "nflNativeCrosswalk": {
@@ -73,9 +73,9 @@
   "modelEvaluation": {
     "kind": "nba_alternate_mirror_model_evaluation_v1",
     "status": "observed",
-    "inputPlayerGames": 87520,
+    "inputPlayerGames": 88114,
     "uniquePlayers": 867,
-    "uniqueGames": 4074,
+    "uniqueGames": 4103,
     "source": "NBA Stats-derived SportsDataverse mirror, owner-attested permission",
     "rawRowsPublished": 0,
     "officialFinalClockVerified": false,
@@ -1600,15 +1600,15 @@
           ]
         },
         "current_season_replay|points": {
-          "n": 6490,
-          "brier": 0.24452443870236867,
-          "baselineBrier": 0.2482952191683228,
-          "adjustedBrier": 0.2444754893025666,
-          "adjustedN": 6483,
-          "pairedRawBrier": 0.24449905996551516,
-          "logLoss": 0.6820511764715874,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 7015,
+          "brier": 0.24524503474036,
+          "baselineBrier": 0.24881039624097304,
+          "adjustedBrier": 0.24493878909983594,
+          "adjustedN": 7008,
+          "pairedRawBrier": 0.24522227700937319,
+          "logLoss": 0.6835521752285886,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
               "n": 0,
@@ -1621,29 +1621,29 @@
               "observed": null
             },
             {
-              "n": 107,
-              "meanProbability": 0.27700298691811925,
-              "observed": 0.2523364485981308
+              "n": 121,
+              "meanProbability": 0.2773261213712565,
+              "observed": 0.2975206611570248
             },
             {
-              "n": 1067,
-              "meanProbability": 0.3634189718052339,
-              "observed": 0.3570759137769447
+              "n": 1161,
+              "meanProbability": 0.363340284542796,
+              "observed": 0.363479758828596
             },
             {
-              "n": 3048,
-              "meanProbability": 0.450146230603624,
-              "observed": 0.41732283464566927
+              "n": 3308,
+              "meanProbability": 0.45019384937446366,
+              "observed": 0.42321644498186217
             },
             {
-              "n": 2043,
-              "meanProbability": 0.5364752294610805,
-              "observed": 0.46059716103768966
+              "n": 2191,
+              "meanProbability": 0.5362579149179709,
+              "observed": 0.46097672295755365
             },
             {
-              "n": 218,
-              "meanProbability": 0.6307558495153031,
-              "observed": 0.5
+              "n": 227,
+              "meanProbability": 0.6301323289635606,
+              "observed": 0.4977973568281938
             },
             {
               "n": 7,
@@ -1663,15 +1663,15 @@
           ]
         },
         "current_season_replay|rebounds": {
-          "n": 6490,
-          "brier": 0.24556091711637923,
-          "baselineBrier": 0.24776528817410087,
-          "adjustedBrier": 0.24422757160941505,
-          "adjustedN": 6484,
-          "pairedRawBrier": 0.2456642080458692,
-          "logLoss": 0.6843107244861067,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 7015,
+          "brier": 0.2457487873789632,
+          "baselineBrier": 0.24789489224581318,
+          "adjustedBrier": 0.24448969268307086,
+          "adjustedN": 7009,
+          "pairedRawBrier": 0.24584450226102747,
+          "logLoss": 0.6846570203047601,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
               "n": 0,
@@ -1684,29 +1684,29 @@
               "observed": 0
             },
             {
-              "n": 223,
-              "meanProbability": 0.27030819782677584,
-              "observed": 0.336322869955157
+              "n": 245,
+              "meanProbability": 0.2706948090192048,
+              "observed": 0.3142857142857143
             },
             {
-              "n": 1421,
-              "meanProbability": 0.3590857868937267,
-              "observed": 0.37227304714989445
+              "n": 1516,
+              "meanProbability": 0.3593977773669882,
+              "observed": 0.379287598944591
             },
             {
-              "n": 2620,
-              "meanProbability": 0.44841566153749285,
-              "observed": 0.42938931297709926
+              "n": 2850,
+              "meanProbability": 0.44840445121097156,
+              "observed": 0.43333333333333335
             },
             {
-              "n": 1934,
-              "meanProbability": 0.5409207261057863,
-              "observed": 0.4855222337125129
+              "n": 2089,
+              "meanProbability": 0.540884843201165,
+              "observed": 0.488750598372427
             },
             {
-              "n": 275,
-              "meanProbability": 0.6281750686998598,
-              "observed": 0.4727272727272727
+              "n": 298,
+              "meanProbability": 0.6280572519556982,
+              "observed": 0.4697986577181208
             },
             {
               "n": 11,
@@ -1726,15 +1726,15 @@
           ]
         },
         "current_season_replay|assists": {
-          "n": 6490,
-          "brier": 0.239869393297424,
-          "baselineBrier": 0.24241599490980367,
-          "adjustedBrier": 0.23934016864206206,
-          "adjustedN": 6490,
-          "pairedRawBrier": 0.239869393297424,
-          "logLoss": 0.6726091738839219,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 7015,
+          "brier": 0.24021169817052804,
+          "baselineBrier": 0.24274783913505307,
+          "adjustedBrier": 0.23979164849783532,
+          "adjustedN": 7015,
+          "pairedRawBrier": 0.24021169817052804,
+          "logLoss": 0.6733406009506996,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
               "n": 0,
@@ -1742,39 +1742,39 @@
               "observed": null
             },
             {
-              "n": 18,
-              "meanProbability": 0.17074663475085386,
-              "observed": 0.2222222222222222
+              "n": 19,
+              "meanProbability": 0.1716722504657212,
+              "observed": 0.21052631578947367
             },
             {
-              "n": 429,
-              "meanProbability": 0.26709050963641173,
-              "observed": 0.29836829836829837
+              "n": 465,
+              "meanProbability": 0.2674308939946623,
+              "observed": 0.3118279569892473
             },
             {
-              "n": 1584,
-              "meanProbability": 0.3577824579943678,
-              "observed": 0.3434343434343434
+              "n": 1728,
+              "meanProbability": 0.3578393500146674,
+              "observed": 0.34837962962962965
             },
             {
-              "n": 2471,
-              "meanProbability": 0.4481018813826388,
-              "observed": 0.42533387292594094
+              "n": 2670,
+              "meanProbability": 0.44764110369992643,
+              "observed": 0.4254681647940075
             },
             {
-              "n": 1629,
-              "meanProbability": 0.5397367003338577,
-              "observed": 0.4892572130141191
+              "n": 1751,
+              "meanProbability": 0.5400856833053277,
+              "observed": 0.4934323243860651
             },
             {
-              "n": 345,
-              "meanProbability": 0.63298423730602,
-              "observed": 0.5710144927536231
+              "n": 367,
+              "meanProbability": 0.6333515780176612,
+              "observed": 0.5776566757493188
             },
             {
-              "n": 14,
-              "meanProbability": 0.7236979166666666,
-              "observed": 0.7142857142857143
+              "n": 15,
+              "meanProbability": 0.7254513888888888,
+              "observed": 0.7333333333333333
             },
             {
               "n": 0,
@@ -1789,50 +1789,50 @@
           ]
         },
         "current_season_replay|threePointersMade": {
-          "n": 6490,
-          "brier": 0.21493704187720203,
-          "baselineBrier": 0.21573422803922723,
-          "adjustedBrier": 0.2154356852733965,
-          "adjustedN": 6490,
-          "pairedRawBrier": 0.21493704187720203,
-          "logLoss": 0.6125380005232539,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 7015,
+          "brier": 0.2155390227199348,
+          "baselineBrier": 0.21620057537032658,
+          "adjustedBrier": 0.21607413879224663,
+          "adjustedN": 7015,
+          "pairedRawBrier": 0.2155390227199348,
+          "logLoss": 0.6139673704364359,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
-              "n": 489,
-              "meanProbability": 0.0583199370166592,
-              "observed": 0.026584867075664622
+              "n": 534,
+              "meanProbability": 0.05843787475618184,
+              "observed": 0.0299625468164794
             },
             {
-              "n": 239,
-              "meanProbability": 0.15343849390776776,
-              "observed": 0.13807531380753138
+              "n": 256,
+              "meanProbability": 0.152586196973701,
+              "observed": 0.13671875
             },
             {
-              "n": 639,
-              "meanProbability": 0.263419240037367,
-              "observed": 0.2863849765258216
+              "n": 702,
+              "meanProbability": 0.26350633162913556,
+              "observed": 0.2905982905982906
             },
             {
-              "n": 1628,
-              "meanProbability": 0.35570795216126827,
-              "observed": 0.3396805896805897
+              "n": 1762,
+              "meanProbability": 0.3555293834845515,
+              "observed": 0.3444948921679909
             },
             {
-              "n": 1920,
-              "meanProbability": 0.44498794529755087,
-              "observed": 0.3953125
+              "n": 2053,
+              "meanProbability": 0.444910722212451,
+              "observed": 0.40136385776911837
             },
             {
-              "n": 1245,
-              "meanProbability": 0.5435357757674905,
-              "observed": 0.5277108433734939
+              "n": 1356,
+              "meanProbability": 0.5434977739493448,
+              "observed": 0.5302359882005899
             },
             {
-              "n": 311,
-              "meanProbability": 0.637778481485869,
-              "observed": 0.5337620578778135
+              "n": 333,
+              "meanProbability": 0.6376138031460085,
+              "observed": 0.5405405405405406
             },
             {
               "n": 19,
@@ -1852,15 +1852,15 @@
           ]
         },
         "current_season_replay|steals": {
-          "n": 6490,
-          "brier": 0.23038518979445521,
-          "baselineBrier": 0.23115055094276196,
-          "adjustedBrier": 0.22947842445268588,
-          "adjustedN": 6485,
-          "pairedRawBrier": 0.23029992745697023,
-          "logLoss": 0.6537063136960928,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 7015,
+          "brier": 0.2312260536607172,
+          "baselineBrier": 0.23180907402606576,
+          "adjustedBrier": 0.22998573877160525,
+          "adjustedN": 7010,
+          "pairedRawBrier": 0.23114777663657185,
+          "logLoss": 0.6555628830850166,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
               "n": 5,
@@ -1868,39 +1868,39 @@
               "observed": 0.4
             },
             {
-              "n": 221,
-              "meanProbability": 0.16373157172656183,
-              "observed": 0.25339366515837103
+              "n": 236,
+              "meanProbability": 0.16435953642874662,
+              "observed": 0.2627118644067797
             },
             {
-              "n": 1147,
-              "meanProbability": 0.26070039036192777,
-              "observed": 0.28945074106364427
+              "n": 1242,
+              "meanProbability": 0.26079110832755065,
+              "observed": 0.2938808373590982
             },
             {
-              "n": 1668,
-              "meanProbability": 0.3510044911168351,
-              "observed": 0.3087529976019185
+              "n": 1817,
+              "meanProbability": 0.3508772137352681,
+              "observed": 0.3104017611447441
             },
             {
-              "n": 1517,
-              "meanProbability": 0.4467851954179017,
-              "observed": 0.4258404746209624
+              "n": 1633,
+              "meanProbability": 0.44681586685407737,
+              "observed": 0.42498469075321493
             },
             {
-              "n": 1393,
-              "meanProbability": 0.5438025414748077,
-              "observed": 0.5104091888011486
+              "n": 1508,
+              "meanProbability": 0.5437373358566846,
+              "observed": 0.5119363395225465
             },
             {
-              "n": 499,
-              "meanProbability": 0.6372021771237006,
-              "observed": 0.5811623246492986
+              "n": 526,
+              "meanProbability": 0.6375089877574163,
+              "observed": 0.5760456273764258
             },
             {
-              "n": 40,
-              "meanProbability": 0.7193973444501409,
-              "observed": 0.65
+              "n": 48,
+              "meanProbability": 0.7207350073349938,
+              "observed": 0.6666666666666666
             },
             {
               "n": 0,
@@ -1915,55 +1915,55 @@
           ]
         },
         "current_season_replay|blocks": {
-          "n": 6490,
-          "brier": 0.19313009198150494,
-          "baselineBrier": 0.19281187559271648,
-          "adjustedBrier": 0.19181398937939376,
-          "adjustedN": 6478,
-          "pairedRawBrier": 0.19299194999717625,
-          "logLoss": 0.57058030188957,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 7015,
+          "brier": 0.19233722962395283,
+          "baselineBrier": 0.19213736009500557,
+          "adjustedBrier": 0.1911537838792356,
+          "adjustedN": 7002,
+          "pairedRawBrier": 0.19222510026936784,
+          "logLoss": 0.5687005868519525,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
-              "n": 314,
-              "meanProbability": 0.0749219455819522,
-              "observed": 0.09554140127388536
+              "n": 347,
+              "meanProbability": 0.0751690328638462,
+              "observed": 0.09798270893371758
             },
             {
-              "n": 1149,
-              "meanProbability": 0.1544367931066321,
-              "observed": 0.16884247171453437
+              "n": 1234,
+              "meanProbability": 0.15445053996558136,
+              "observed": 0.16531604538087522
             },
             {
-              "n": 1714,
-              "meanProbability": 0.25114563214166086,
-              "observed": 0.21878646441073513
+              "n": 1849,
+              "meanProbability": 0.2509055052054071,
+              "observed": 0.21741481882098432
             },
             {
-              "n": 1477,
-              "meanProbability": 0.3504629828050628,
-              "observed": 0.31008801624915366
+              "n": 1601,
+              "meanProbability": 0.35029200360494694,
+              "observed": 0.30855715178013743
             },
             {
-              "n": 1016,
-              "meanProbability": 0.4419815280592751,
-              "observed": 0.390748031496063
+              "n": 1100,
+              "meanProbability": 0.44213183506811027,
+              "observed": 0.3936363636363636
             },
             {
-              "n": 619,
-              "meanProbability": 0.5457208030351752,
-              "observed": 0.5040387722132472
+              "n": 667,
+              "meanProbability": 0.5454198183168099,
+              "observed": 0.5007496251874063
             },
             {
-              "n": 189,
-              "meanProbability": 0.6356290818059334,
-              "observed": 0.5079365079365079
+              "n": 204,
+              "meanProbability": 0.6356080251918836,
+              "observed": 0.5196078431372549
             },
             {
-              "n": 12,
-              "meanProbability": 0.7330469531316212,
-              "observed": 0.5833333333333334
+              "n": 13,
+              "meanProbability": 0.7327885336599581,
+              "observed": 0.6153846153846154
             },
             {
               "n": 0,
@@ -1978,15 +1978,15 @@
           ]
         },
         "current_season_replay|turnovers": {
-          "n": 6490,
-          "brier": 0.23710858043356095,
-          "baselineBrier": 0.2385349443119431,
-          "adjustedBrier": 0.23744617809822618,
-          "adjustedN": 6487,
-          "pairedRawBrier": 0.2370881052974552,
-          "logLoss": 0.6668847320315793,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 7015,
+          "brier": 0.23790753671682818,
+          "baselineBrier": 0.23922688353660757,
+          "adjustedBrier": 0.2382030441402936,
+          "adjustedN": 7012,
+          "pairedRawBrier": 0.23788893641176997,
+          "logLoss": 0.6685058212778564,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
               "n": 3,
@@ -1994,39 +1994,39 @@
               "observed": 0.3333333333333333
             },
             {
-              "n": 56,
-              "meanProbability": 0.1658078856542618,
-              "observed": 0.23214285714285715
+              "n": 60,
+              "meanProbability": 0.1661949988328666,
+              "observed": 0.23333333333333334
             },
             {
-              "n": 646,
-              "meanProbability": 0.26474580411899573,
-              "observed": 0.28792569659442724
+              "n": 694,
+              "meanProbability": 0.2644910690534568,
+              "observed": 0.2896253602305475
             },
             {
-              "n": 1778,
-              "meanProbability": 0.35572351650680806,
-              "observed": 0.36501687289088863
+              "n": 1919,
+              "meanProbability": 0.35537689986578586,
+              "observed": 0.36946326211568525
             },
             {
-              "n": 2055,
-              "meanProbability": 0.44693383320676355,
-              "observed": 0.429683698296837
+              "n": 2215,
+              "meanProbability": 0.44669209116492686,
+              "observed": 0.4343115124153499
             },
             {
-              "n": 1407,
-              "meanProbability": 0.5421037225520783,
-              "observed": 0.5031982942430704
+              "n": 1547,
+              "meanProbability": 0.5422625703785816,
+              "observed": 0.49838396897220427
             },
             {
-              "n": 489,
-              "meanProbability": 0.6360738050276789,
-              "observed": 0.6114519427402862
+              "n": 516,
+              "meanProbability": 0.635810905385053,
+              "observed": 0.6065891472868217
             },
             {
-              "n": 56,
-              "meanProbability": 0.7311387837481486,
-              "observed": 0.6964285714285714
+              "n": 61,
+              "meanProbability": 0.7300541331930964,
+              "observed": 0.6721311475409836
             },
             {
               "n": 0,
@@ -2041,15 +2041,15 @@
           ]
         },
         "current_season_replay|pointsReboundsAssists": {
-          "n": 6490,
-          "brier": 0.24650705231456316,
-          "baselineBrier": 0.2520194302984481,
-          "adjustedBrier": 0.24612897595112335,
-          "adjustedN": 6477,
-          "pairedRawBrier": 0.24665859630820977,
-          "logLoss": 0.6861464047108088,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 7015,
+          "brier": 0.24708950821981088,
+          "baselineBrier": 0.25238742834762495,
+          "adjustedBrier": 0.24646880575040964,
+          "adjustedN": 7002,
+          "pairedRawBrier": 0.24723077105523183,
+          "logLoss": 0.6873561036262215,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
               "n": 0,
@@ -2062,29 +2062,29 @@
               "observed": null
             },
             {
-              "n": 88,
-              "meanProbability": 0.28159717739189527,
-              "observed": 0.3181818181818182
+              "n": 97,
+              "meanProbability": 0.2811830296363485,
+              "observed": 0.32989690721649484
             },
             {
-              "n": 971,
-              "meanProbability": 0.36332319183794093,
-              "observed": 0.37384140061791965
+              "n": 1073,
+              "meanProbability": 0.36357630692645665,
+              "observed": 0.38397017707362535
             },
             {
-              "n": 2881,
-              "meanProbability": 0.4511128618181626,
-              "observed": 0.417910447761194
+              "n": 3112,
+              "meanProbability": 0.45110852512157384,
+              "observed": 0.4232005141388175
             },
             {
-              "n": 2244,
-              "meanProbability": 0.5385027344272144,
-              "observed": 0.4590017825311943
+              "n": 2405,
+              "meanProbability": 0.5386519108015771,
+              "observed": 0.4627858627858628
             },
             {
-              "n": 293,
-              "meanProbability": 0.6283750900297354,
-              "observed": 0.5221843003412969
+              "n": 315,
+              "meanProbability": 0.6286271297777499,
+              "observed": 0.5142857142857142
             },
             {
               "n": 13,
@@ -2104,15 +2104,15 @@
           ]
         },
         "current_season_replay|pointsRebounds": {
-          "n": 6490,
-          "brier": 0.24587234712026373,
-          "baselineBrier": 0.25109830864019567,
-          "adjustedBrier": 0.24562036135049048,
-          "adjustedN": 6477,
-          "pairedRawBrier": 0.24602832192123858,
-          "logLoss": 0.6848913670455327,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 7015,
+          "brier": 0.24661030525353683,
+          "baselineBrier": 0.2515651677593476,
+          "adjustedBrier": 0.24599930549111323,
+          "adjustedN": 7002,
+          "pairedRawBrier": 0.24675595538801934,
+          "logLoss": 0.6864209106082849,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
               "n": 0,
@@ -2125,29 +2125,29 @@
               "observed": null
             },
             {
-              "n": 94,
-              "meanProbability": 0.2800596527653992,
-              "observed": 0.3723404255319149
+              "n": 102,
+              "meanProbability": 0.2801947008669656,
+              "observed": 0.39215686274509803
             },
             {
-              "n": 1060,
-              "meanProbability": 0.3629364243744752,
-              "observed": 0.35188679245283017
+              "n": 1168,
+              "meanProbability": 0.3630809469500932,
+              "observed": 0.3621575342465753
             },
             {
-              "n": 2983,
-              "meanProbability": 0.45163868261691303,
-              "observed": 0.41770030170968825
+              "n": 3221,
+              "meanProbability": 0.4515288940332264,
+              "observed": 0.4222291213908724
             },
             {
-              "n": 2109,
-              "meanProbability": 0.537146340921359,
-              "observed": 0.4566145092460882
+              "n": 2263,
+              "meanProbability": 0.5368937078308569,
+              "observed": 0.46000883782589486
             },
             {
-              "n": 231,
-              "meanProbability": 0.6285353803625117,
-              "observed": 0.4935064935064935
+              "n": 248,
+              "meanProbability": 0.6278547784511597,
+              "observed": 0.4879032258064516
             },
             {
               "n": 13,
@@ -2167,15 +2167,15 @@
           ]
         },
         "current_season_replay|pointsAssists": {
-          "n": 6490,
-          "brier": 0.2442999232064689,
-          "baselineBrier": 0.2490754303478474,
-          "adjustedBrier": 0.24484611670247963,
-          "adjustedN": 6475,
-          "pairedRawBrier": 0.24448135454497535,
-          "logLoss": 0.6816059944732069,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 7015,
+          "brier": 0.2452259046377281,
+          "baselineBrier": 0.24977505200779243,
+          "adjustedBrier": 0.24535321720874373,
+          "adjustedN": 6999,
+          "pairedRawBrier": 0.24535653513472644,
+          "logLoss": 0.683540418442129,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
               "n": 0,
@@ -2188,34 +2188,34 @@
               "observed": null
             },
             {
-              "n": 91,
-              "meanProbability": 0.2815274719860597,
-              "observed": 0.26373626373626374
+              "n": 103,
+              "meanProbability": 0.28121456243490506,
+              "observed": 0.3106796116504854
             },
             {
-              "n": 1055,
-              "meanProbability": 0.36538694552847767,
-              "observed": 0.34881516587677724
+              "n": 1146,
+              "meanProbability": 0.3654394144495596,
+              "observed": 0.3612565445026178
             },
             {
-              "n": 2929,
-              "meanProbability": 0.44944364284512645,
-              "observed": 0.4086719016729259
+              "n": 3178,
+              "meanProbability": 0.4496033463406417,
+              "observed": 0.4122089364380113
             },
             {
-              "n": 2123,
-              "meanProbability": 0.537220173415595,
-              "observed": 0.47574187470560525
+              "n": 2281,
+              "meanProbability": 0.5369794862822065,
+              "observed": 0.4778605874616396
             },
             {
-              "n": 277,
-              "meanProbability": 0.6287096930038111,
-              "observed": 0.5126353790613718
+              "n": 291,
+              "meanProbability": 0.6284690758879355,
+              "observed": 0.5085910652920962
             },
             {
-              "n": 15,
-              "meanProbability": 0.7292819311536417,
-              "observed": 0.8
+              "n": 16,
+              "meanProbability": 0.7287538937898724,
+              "observed": 0.75
             },
             {
               "n": 0,
@@ -2230,15 +2230,15 @@
           ]
         },
         "current_season_replay|reboundsAssists": {
-          "n": 6490,
-          "brier": 0.24385013874591063,
-          "baselineBrier": 0.24754074476812452,
-          "adjustedBrier": 0.24396325704904923,
-          "adjustedN": 6481,
-          "pairedRawBrier": 0.243852522279599,
-          "logLoss": 0.6807444260049182,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 7015,
+          "brier": 0.24452190280216224,
+          "baselineBrier": 0.2482015122224409,
+          "adjustedBrier": 0.2443241472703232,
+          "adjustedN": 7004,
+          "pairedRawBrier": 0.24450447792643312,
+          "logLoss": 0.682114125753693,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
               "n": 0,
@@ -2251,34 +2251,34 @@
               "observed": null
             },
             {
-              "n": 137,
-              "meanProbability": 0.2749738996304244,
-              "observed": 0.31386861313868614
+              "n": 153,
+              "meanProbability": 0.2756326797361067,
+              "observed": 0.3202614379084967
             },
             {
-              "n": 1190,
-              "meanProbability": 0.3635537679351634,
-              "observed": 0.3663865546218487
+              "n": 1286,
+              "meanProbability": 0.3640212436863954,
+              "observed": 0.37558320373250387
             },
             {
-              "n": 2920,
-              "meanProbability": 0.4488587745139948,
-              "observed": 0.41678082191780824
+              "n": 3162,
+              "meanProbability": 0.44869317369046335,
+              "observed": 0.4196710942441493
             },
             {
-              "n": 1988,
-              "meanProbability": 0.5385134714658628,
-              "observed": 0.4869215291750503
+              "n": 2133,
+              "meanProbability": 0.5385999316639113,
+              "observed": 0.4866385372714487
             },
             {
-              "n": 246,
-              "meanProbability": 0.6307130895385845,
-              "observed": 0.556910569105691
+              "n": 270,
+              "meanProbability": 0.6304523925698715,
+              "observed": 0.5666666666666667
             },
             {
-              "n": 8,
-              "meanProbability": 0.7247165561798882,
-              "observed": 0.75
+              "n": 10,
+              "meanProbability": 0.7263312159584033,
+              "observed": 0.7
             },
             {
               "n": 1,
@@ -2293,15 +2293,15 @@
           ]
         },
         "current_season_replay|prizePicksFantasyScore": {
-          "n": 6466,
-          "brier": 0.2467601952273096,
-          "baselineBrier": 0.251817928850531,
-          "adjustedBrier": 0.24625874235931428,
-          "adjustedN": 6462,
-          "pairedRawBrier": 0.2468777115533373,
-          "logLoss": 0.686689722683416,
-          "distinctGames": 394,
-          "distinctDates": 54,
+          "n": 6990,
+          "brier": 0.2472029476198158,
+          "baselineBrier": 0.25207154116712804,
+          "adjustedBrier": 0.24657543856314412,
+          "adjustedN": 6986,
+          "pairedRawBrier": 0.24731190288869082,
+          "logLoss": 0.6876170387977238,
+          "distinctGames": 423,
+          "distinctDates": 58,
           "bins": [
             {
               "n": 0,
@@ -2314,29 +2314,29 @@
               "observed": 0
             },
             {
-              "n": 64,
-              "meanProbability": 0.2769686123829741,
-              "observed": 0.34375
+              "n": 70,
+              "meanProbability": 0.27598142179776675,
+              "observed": 0.37142857142857144
             },
             {
-              "n": 932,
-              "meanProbability": 0.3642574810128149,
-              "observed": 0.3594420600858369
+              "n": 1003,
+              "meanProbability": 0.36449349947036536,
+              "observed": 0.36689930209371885
             },
             {
-              "n": 2845,
-              "meanProbability": 0.45198478952070753,
-              "observed": 0.42460456942003516
+              "n": 3101,
+              "meanProbability": 0.45175770551421074,
+              "observed": 0.4292163818123186
             },
             {
-              "n": 2313,
-              "meanProbability": 0.5381705506667442,
-              "observed": 0.4721141374837873
+              "n": 2479,
+              "meanProbability": 0.538146026455288,
+              "observed": 0.4792254941508673
             },
             {
-              "n": 308,
-              "meanProbability": 0.631146050527347,
-              "observed": 0.4935064935064935
+              "n": 333,
+              "meanProbability": 0.6304776663467276,
+              "observed": 0.4924924924924925
             },
             {
               "n": 2,
@@ -2360,7 +2360,7 @@
   },
   "prospectiveBridge": {
     "kind": "nba_mirror_prospective_bridge_v1",
-    "generatedAt": "2026-12-17T22:36:20.484Z",
+    "generatedAt": "2026-12-21T22:10:51.195Z",
     "reviewedCrosswalkRows": 0,
     "explicitCrosswalkRows": 0,
     "reviewedReceiptScopes": 0,

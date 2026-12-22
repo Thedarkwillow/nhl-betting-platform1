@@ -1,0 +1,9 @@
+# NBA rotation and NFL position-cohort coverage — 2026-12-20
+
+Scope: research challenger only; no change to frozen V1–V4, incumbent V5, probability promotion, Discord qualification, board captures or schedules.
+
+The previous NBA lineup contrast required a fully repeated starting five. The new fallback compares a complete, confirmed five with historical fours/fives that share at least four starters, against historical lineups sharing at most two. Both cohorts must retain the offered player's same starter/nonstarter role. An unlisted target is not treated as a verified bench player. Model expected workload is shrunk toward measured recent minutes and never assumes the player will participate based on the lineup alone.
+
+The previous NFL joint snap contrast required all announced or out players to have jointly high/low snap samples. If that exact contrast is unsupported, group independently observed players by their historical positions and primary measured snap phase (offense/defense/special teams). Use only exact verified player/game/roster data, require both minimum cohort sizes, and pool supported group contrasts rather than adding their effects. Unknown snap rows are not zero, low snaps are not verified absence, and partially supported scenarios report explicit supported/total counts. No clinical or participation clearance is inferred.
+
+Local regression: 11 tests passed, including two new contract tests that failed on the prior implementation. These are deterministic code tests, not actual performance data. The existing production role-workload workflow will archive current exact matched rows and independent paired outcomes when timely evidence is available. The existing shot-zone and consensus pipelines are separate; no claim of full coverage or improvement is made here. Production readback and held-out grade validation are outstanding.

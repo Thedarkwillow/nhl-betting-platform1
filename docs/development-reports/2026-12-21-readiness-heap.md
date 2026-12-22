@@ -1,0 +1,9 @@
+# 2026-12-21 — traditional readiness heap repair (Pacific morning)
+
+Task: RP-CURRENT-01-TRAD-CONTEXT-READINESS-03. Production acceptance remains open.
+
+Evidence: [scheduled failure 50713269678](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50713269678), audit job 156488411032, Dec 20 18:39 PT: V8 reached 3,943 MiB live heap, allocation failed, exit 134. The script loaded expanded NBA+NHL+NFL history and cleaned all before doing any per-sport work. Existing history reader supports strict sport scope. Move load, NFL combined stats expansion, and cleaning into the existing sport loop at the same fixed clock. Scope selection, context attachment, goalie and all synthetic-only labels remain unchanged. Team matchup preparation and threshold indexing already include sport. No source/collector/timeout/cron changes.
+
+[Coordination #1314](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1314) merged after coordination audit and full regression passed. #646 exact head bcbea81f847d14cfad052627912f52c35500999b has a separate targeted NBA identity refresh hunk, not a heap repair. Do not merge that stale branch or treat this PR as acceptance of its other work.
+
+Local syntax and 3 focused tests passed using exact current clean/withSums/historyContext functions and mocked archive/context boundaries. Existing full and quarter selection tested; new regression compares all-sport vs sport-scoped cleaned rows and scopes for NBA, NHL PPP/regulation ice time, NFL combination and defensive-tackle markets with duplicate/conflicting/future facts. It verifies one sport per attach call. Hosted full regression is required. Real archived-data parity and heap reduction still need verification on the next existing run; per-process parsed history caches may retain data even after expanded rows leave scope. No roadmap checklist completion, no provider call or frozen-artifact change.

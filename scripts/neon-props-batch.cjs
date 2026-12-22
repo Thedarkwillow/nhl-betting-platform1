@@ -94,19 +94,72 @@ function buildBatch({snaps,settled,qualification,qualificationSha,generatedAt}){
  return {kind:"restricted_neon_props_batch_v2",generatedAt,paidRequests:0,documents,qualification:qual,
   counts:{snapshot_documents:documents.length,offers:sum("offers"),predictions:sum("predictions"),grades:sum("grades"),qualification_slices:qual?.slices.length??0,skipped,ungraded}};
 }
-async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),since="2026-12-10",out}={}){
+// Serialize one snapshot document at a time: JSON.stringify of the entire growing batch can
+// exceed V8's maximum string length. Keep the v2 file contract and publish only a complete
+// file. No restricted row or arbitrary exception message is printed.
+function writeBatch(out,batch,{encode=JSON.stringify}={}){
+ if(!/^\/tmp\/|^\.\/?tmp\//.test(out))throw Error("batch_must_stay_outside_repo");
+ const dir=path.dirname(path.resolve(out)),tempDir=fs.mkdtempSync(path.join(dir,".neon-props-"));
+ const file=path.join(tempDir,"batch.json");let fd;
+ try{
+  fd=fs.openSync(file,"wx",0o600);
+  const put=s=>fs.writeFileSync(fd,s);
+  put("{");let first=true;
+  for(const k of Object.keys(batch)){
+   const value=batch[k];
+   if(value===undefined)continue;
+   if(!first)put(",");first=false;
+   put(JSON.stringify(k)+":");
+   if(k!=="documents"){put(encode(value));continue;}
+   if(!Array.isArray(value))throw Error("invalid_batch_documents");
+   put("[");
+   for(let i=0;i<value.length;i++){
+    if(i)put(",");
+    put(encode(value[i])??"null");
+   }
+   put("]");
+  }
+  put("}");fs.closeSync(fd);fd=undefined;
+  fs.renameSync(file,out);
+ }finally{
+  if(fd!==undefined)fs.closeSync(fd);
+  fs.rmSync(tempDir,{recursive:true,force:true});
+ }
+}
+const SAFE_ERRORS=new Set(["invalid_settlement_archive","r2_object_too_large","settlement_archive_too_large","r2_range_mismatch","immutable_readback_mismatch","batch_must_stay_outside_repo","invalid_batch_documents"]);
+const SAFE_CODES=new Set(["ENOMEM","ENOSPC","EACCES","ENOENT","EIO","EMFILE","ETIMEDOUT","ECONNRESET","EPIPE","ERR_BUFFER_TOO_LARGE","ERR_STRING_TOO_LONG"]);
+const STAGES=new Set(["read_snapshots","read_settlements","read_qualification","build_batch","write_batch"]);
+function batchFailure(e,phase){
+ const reason=e?.message==="Invalid string length"?"invalid_string_length":SAFE_ERRORS.has(e?.message)?e.message:SAFE_CODES.has(e?.code)?e.code:"unclassified";
+ const errorClass=["Error","RangeError","TypeError","SyntaxError","AbortError"].includes(e?.name)?e.name:"unknown";
+ return {status:"props_batch_failed",reason,errorClass,stage:STAGES.has(phase)?phase:"setup"};
+}
+async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),since="2026-12-10",out,onStage=()=>{},onFailure=()=>{}}={}){
  const {readSnapshots}=require("./challenger-pregame-snapshot.cjs"),{dayClock}=require("./public-morning-readiness.cjs");
  const t=now(),dates=[];for(let i=0;i<=45;i++){const d=dayClock(t-i*86400000).date;if(d<since)break;dates.push(d);}
+ let phase="read_snapshots",started=Date.now();const done=counts=>{onStage({stage:phase,seconds:Math.round((Date.now()-started)/1000),...counts});started=Date.now();};
+ try{
  const snaps=[];for(const d of dates)snaps.push(...await readSnapshots(a,d));
+ done({snapshotDocuments:snaps.length});phase="read_settlements";
  const {by,docs,stats}=await settlements(a,[...dates,...[1,2,3].map(i=>dayClock(dt(dates[0]+"T12:00:00Z")+i*86400000).date)].filter((d,i,xs)=>xs.indexOf(d)===i));
+ done({settlementDocuments:docs,settlementKeys:by.size});phase="read_qualification";
  const qraw=fs.readFileSync(path.join(root,"data/model-qualification.json"));
+ done({qualificationBytes:qraw.length});phase="build_batch";
  const batch=buildBatch({snaps,settled:by,qualification:JSON.parse(qraw),qualificationSha:sha(qraw),generatedAt:new Date(t).toISOString()});
  batch.counts.settlementDocuments=docs;
  // Recent settlement documents only (the last three snapshot dates and later), to keep the log line bounded.
  batch.counts.recentSettlements=Object.fromEntries(Object.entries(stats).filter(([k])=>k.slice(0,10)>=dates[Math.min(2,dates.length-1)]));
- if(out){if(!/^\/tmp\/|^\.\/?tmp\//.test(out))throw Error("batch_must_stay_outside_repo");fs.writeFileSync(out,JSON.stringify(batch));}
+ done({snapshotDocuments:batch.counts.snapshot_documents,offers:batch.counts.offers,predictions:batch.counts.predictions,grades:batch.counts.grades});phase="write_batch";
+ if(out)writeBatch(out,batch);
+ done({outputWritten:!!out});
  return batch.counts;
+ }catch(e){onFailure(batchFailure(e,phase));throw e;}
 }
-if(require.main===module)run(require("./morning-board-identity-join.cjs").archiveFrom(process.env),{out:process.argv[2]}).then(c=>console.log(JSON.stringify({status:"props_batch_built",...c})))
- .catch(e=>{console.error(JSON.stringify({status:"props_batch_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={buildBatch,settlements,run};
+if(require.main===module){
+ let logged=false;
+ Promise.resolve().then(()=>run(require("./morning-board-identity-join.cjs").archiveFrom(process.env),{out:process.argv[2],
+ onStage:x=>console.error(JSON.stringify(x)),onFailure:x=>{logged=true;console.error(JSON.stringify(x));}}))
+ .then(c=>console.log(JSON.stringify({status:"props_batch_built",...c})))
+ .catch(e=>{if(!logged)console.error(JSON.stringify(batchFailure(e,"setup")));process.exitCode=1;});
+}
+module.exports={buildBatch,settlements,run,writeBatch,batchFailure};

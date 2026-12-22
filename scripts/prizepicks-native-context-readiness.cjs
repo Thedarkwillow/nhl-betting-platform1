@@ -3,26 +3,29 @@
 // human review, active-status verification or permission to retain restricted API data.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {git,load}=require('./pickfinder-public-evidence-audit.cjs');
+const {clocks}=require('../src/committed-receipt-clock.cjs');
 const dt=Date.parse,hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x),rev=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const fresh=(x,t,age)=>Number.isFinite(dt(x))&&dt(x)<=t&&t-dt(x)<=age;
 const team=x=>({JAC:'JAX',WSH:'WAS',LA:'LAR',AZ:'ARI'}[x]||x);
 const name=x=>typeof x==='string'?x.trim().toLowerCase():'';
-function receipts(root,rel,kind,clock){
+function receipts(root,rel,kind,clock,latestKey=null){
  const dir=path.join(root,rel),out=[];if(!fs.existsSync(dir))return out;
+ const committed=clocks(root,rel),latest=new Map();
  for(const n of fs.readdirSync(dir).filter(x=>/^[a-f0-9]{64}\.json$/.test(x))){
   try{
    const file=path.join(dir,n),st=fs.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||st.size>32e6)continue;
    const raw=fs.readFileSync(file),digest=crypto.createHash('sha256').update(raw).digest('hex');
    if(digest!==n.slice(0,-5))continue;
    const relFile=rel+'/'+n;
-   if(git(root,['status','--porcelain','--',relFile]))continue;
-   const commits=git(root,['log','--format=%H','--',relFile]).split('\n');if(commits.length!==1||!rev(commits[0]))continue;
-   const first=git(root,['show','-s','--format=%cI',commits[0]]),doc=JSON.parse(raw);
+   const evidence=committed.get(relFile);if(!evidence)continue;
+   const {first,commit}=evidence,doc=JSON.parse(raw);
    if(doc.kind!==kind||!Number.isFinite(dt(doc.observedAt))||!Number.isFinite(dt(first))||dt(doc.observedAt)>dt(first)+999||dt(first)>dt(clock))continue;
-   out.push({doc,digest,first,commit:commits[0]});
+   const receipt={doc,digest,first,commit};
+   if(latestKey){const key=latestKey(doc);if(key===null)continue;const old=latest.get(key);if(!old||dt(old.doc.observedAt)<dt(doc.observedAt))latest.set(key,receipt);}
+   else out.push(receipt);
   }catch{}
  }
- return out;
+ return latestKey?[...latest.values()]:out;
 }
 const newest=a=>[...a].sort((x,y)=>dt(y.doc.observedAt)-dt(x.doc.observedAt))[0];
 function unique(rows,key){const m=new Map(),bad=new Set();for(const x of rows){const k=key(x);if(m.has(k)&&JSON.stringify(m.get(k))!==JSON.stringify(x))bad.add(k);else m.set(k,x);}return [...m].filter(([k])=>!bad.has(k)).map(([,v])=>v);}
@@ -48,6 +51,19 @@ function build({facts,nhlFinals,nflSeasons,archive,clock,revision}){
   if(!f||!fresh(f.doc.observedAt,at,3600000))continue;
   if(!validProof(f.doc,sport==='NHL'?/^https:\/\/api-web\.nhle\.com\/v1\/schedule\//:{test:u=>u.startsWith(espn+leagues[sport]+'/scoreboard?')}))continue;
   st.reason='no_verified_prior_history';
+  const nhlByPlayer=new Map();
+  if(sport==='NHL')for(const h of nhlFinals)for(const q of h.doc.games||[]){
+   if(!hash(q.sourceDigest)||q.event?.completed!==true||q.event?.status!=='post'||!Number.isFinite(dt(q.observedAt))||dt(q.observedAt)>dt(h.first)+999||dt(q.event.startAt)>=dt(q.observedAt)||dt(q.observedAt)>at||q.event.startAt.slice(0,10)>=clock.slice(0,10))continue;
+   const players=new Map();
+   for(const x of q.rows||[])if(x.appeared===true){if(players.has(x.playerId))players.set(x.playerId,null);else players.set(x.playerId,x);}
+   for(const [id,x] of players){
+    if(!x)continue;
+    const z=x.stats||{},stats=Object.fromEntries(Object.entries({shotsOnGoal:z.sog,goals:z.goals,assists:z.assists,points:z.points,blockedShots:z.blockedShots}).filter(([,v])=>Number.isInteger(v)&&v>=0));
+    if(!Object.keys(stats).length)continue;
+    if(!nhlByPlayer.has(id))nhlByPlayer.set(id,[]);
+    nhlByPlayer.get(id).push({receipt:h,row:{gameId:Number(q.event.eventId),gameDate:q.event.startAt.slice(0,10),knownAt:q.observedAt,finalVerified:true,...stats}});
+   }
+  }
   const seasonDocs=[2024,2025,2026].map(y=>newest(nflSeasons.filter(x=>x.doc.season===y))).filter(Boolean);
   const current=newest(seasonDocs.filter(x=>x.doc.season===2026));
   for(const g of games.filter(g=>g.status==='pre'&&dt(g.startAt)>at+900000&&g.teams?.length===2&&g.teams.every(t=>t.id&&t.abbr)&&g.teams[0].id!==g.teams[1].id)){
@@ -61,16 +77,7 @@ function build({facts,nhlFinals,nflSeasons,archive,clock,revision}){
     if(sport==='NBA'||!core.includes(sport))continue;
     if(sport==='NHL'){
      if(!/^\d+$/.test(p.playerId)||p.position==='G')continue; // no starting-goalie evidence
-     const hist=[],used=[];
-     for(const h of nhlFinals)for(const q of h.doc.games||[]){
-      if(!hash(q.sourceDigest)||q.event?.completed!==true||q.event?.status!=='post'||!Number.isFinite(dt(q.observedAt))||dt(q.observedAt)>dt(h.first)+999||dt(q.event.startAt)>=dt(q.observedAt)||dt(q.observedAt)>at||q.event.startAt.slice(0,10)>=clock.slice(0,10))continue;
-      const rows=(q.rows||[]).filter(x=>x.playerId===p.playerId&&x.appeared===true);
-      if(rows.length!==1)continue;
-      const x=rows[0],z=x.stats||{};
-      const stats=Object.fromEntries(Object.entries({shotsOnGoal:z.sog,goals:z.goals,assists:z.assists,points:z.points,blockedShots:z.blockedShots}).filter(([,v])=>Number.isInteger(v)&&v>=0));
-      if(!Object.keys(stats).length)continue;
-      hist.push({gameId:Number(q.event.eventId),gameDate:q.event.startAt.slice(0,10),knownAt:q.observedAt,finalVerified:true,...stats});used.push(h);
-     }
+     const prior=nhlByPlayer.get(p.playerId)??[],hist=prior.map(x=>x.row),used=prior.map(x=>x.receipt);
      const rows=unique(hist.map(({knownAt,...x})=>x),x=>x.gameId).map(x=>({...x,knownAt:hist.find(y=>y.gameId===x.gameId).knownAt}));
      if(rows.length<5)continue;
      const s=baseScope(sport,f,used,g,{...p,playerId:Number(p.playerId)},opp.abbr,clock);if(s)scopes.push({...s,history:{playerId:Number(p.playerId),name:p.name,team:p.team,type:'skater',games:rows}});
@@ -101,9 +108,12 @@ function build({facts,nhlFinals,nflSeasons,archive,clock,revision}){
  for(const s of ['CS2','VALORANT','DOTA2','LOL','COD'])status[s]={eligibleContextScopes:0,reason:'independent_player_series_map_scope_receipts_missing'};
  return {revision,preparedAt:clock,scopes,identityScopes,archive,status};
 }
-function fromArchive(root,clock,revision,archive=load(root)){
+function fromArchive(root,clock,revision,archive=load(root,null,{latestOnly:true,batchedClocks:true})){
  const base='research/pickfinder-public-identity-v1/';
- return build({facts:receipts(root,base+'native-facts','independent_public_sport_identity_facts_v1',clock),nhlFinals:receipts(root,base+'nhl-final-stat-facts','nhl_official_recent_final_stats_v1',clock),nflSeasons:receipts(root,'research/pickfinder-public-nfl-v1/season','nflverse_public_native_history_v1',clock),archive,clock,revision});
+ const facts=receipts(root,base+'native-facts','independent_public_sport_identity_facts_v1',clock,d=>JSON.stringify([d.sport,d.source]));
+ const active=(sport,source)=>facts.some(x=>x.doc.sport===sport&&x.doc.source===source&&fresh(x.doc.observedAt,dt(clock),3600000));
+ return build({facts,nhlFinals:active('nhl','nhl:official')?receipts(root,base+'nhl-final-stat-facts','nhl_official_recent_final_stats_v1',clock):[],
+  nflSeasons:active('nfl','espn:nfl')?receipts(root,'research/pickfinder-public-nfl-v1/season','nflverse_public_native_history_v1',clock,d=>[2024,2025,2026].includes(d.season)?d.season:null):[],archive,clock,revision});
 }
 function report(ctx){
  const at=dt(ctx.preparedAt),bySport={};

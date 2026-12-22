@@ -72,12 +72,23 @@ function history(root,at,{context=false,sport=null}={}){
    for(const [m,v] of Object.entries(marketValues("NBA",p)))add("NBA",m,p.playerId,d.gameId,d.startAt,d.capturedAt,v,context?{opponent:p.opponent,team:p.team??null,
     workload:Number.isFinite(p.minutes)&&p.minutes>0?{unit:"minutes",value:p.minutes}:null,venueV2:typeof p.home==="boolean"?(p.home?"home":"away"):venueOfTeam(p.team)}:null);
  }
+ const pp=(!sport||sport==="NHL")?require("../src/nhl-power-play-history.cjs").index(root,at):null;
  if(!sport||sport==="NHL")for(const d of finalArchive(root,"NHL")){
   if(d.kind!=="nhl_official_recent_final_stats_v1"||dt(d.observedAt)>dt(at))continue;
   for(const g of d.games??[]){
    const e=g.event;
    if(e?.namespace!=="nhl:official"||e.status!=="post"||e.completed!==true||!/^\d{4}02\d{4}$/.test(String(e.eventId))||
     !/^[a-f0-9]{64}$/.test(g.sourceDigest??"")||dt(g.observedAt)>dt(d.observedAt))continue;
+   const proof=pp(g);
+   if(proof&&dt(g.observedAt)<=dt(proof.observedAt))for(const p of proof.skaters){
+    const time=/^(\d{1,2}):([0-5]\d)$/.exec(p.toi??""),v=proof.values[p.playerId];
+    if(!time||!(+time[1]*60+ +time[2]>0)||!Number.isSafeInteger(v)||v<0||!e.teams.some(t=>t.abbr===p.team))continue;
+    const details=context?{team:p.team,
+     opponent:e.teams.find(t=>t.abbr!==p.team)?.abbr,workload:{unit:"ice_minutes",value:+time[1]+ +time[2]/60}}:null;
+    add("NHL","powerPlayPoints",p.playerId,e.eventId,e.startAt,proof.observedAt,v,details);
+    if(!g.rows.some(x=>x.playerId===p.playerId)&&Number.isSafeInteger(p.assists)&&p.assists>=0)
+     add("NHL","assists",p.playerId,e.eventId,e.startAt,proof.observedAt,p.assists,details);
+   }
    for(const p of g.rows??[])if(p.appeared===true&&e.teams?.some(t=>t.abbr===p.team))
     for(const [m,v] of Object.entries(marketValues("NHL",p))){
      const time=context?/^(\d{1,2}):([0-5]\d)$/.exec(p.toi??""):null;
@@ -196,8 +207,8 @@ async function storeFrame(a,base,f,clock){
  await immutable(a,base+"/receipt.json",bytes({kind:"morning_paper_freeze_receipt_v1",digest,readbackAt,rows:f.rows.length}));
  const byMarket={};
  for(const row of f.rows){
-  const m=byMarket[row.market]??={frozen:0,positionShadow:0,shotZoneShadow:0,teamMatchupShadow:0,weatherShadow:0,weatherAdjusted:0,rushEfficiencyShadow:0,rushSevereWeather:0};
-  m.frozen++;if(row.positionShadow)m.positionShadow++;if(row.shotZoneShadow)m.shotZoneShadow++;if(row.teamMatchupShadow)m.teamMatchupShadow++;
+  const m=byMarket[row.market]??={frozen:0,positionShadow:0,shotZoneShadow:0,trackingShotZoneShadow:0,teamMatchupShadow:0,weatherShadow:0,weatherAdjusted:0,rushEfficiencyShadow:0,rushSevereWeather:0};
+  m.frozen++;if(row.positionShadow)m.positionShadow++;if(row.shotZoneShadow)m.shotZoneShadow++;if(row.trackingShotZoneShadow)m.trackingShotZoneShadow++;if(row.teamMatchupShadow)m.teamMatchupShadow++;
   if(row.weatherShadow){m.weatherShadow++;if(row.weatherShadow.adjustment<1)m.weatherAdjusted++;}
   if(row.rushEfficiencyShadow){m.rushEfficiencyShadow++;if(row.rushEfficiencyShadow.weather?.severe)m.rushSevereWeather++;}
  }
@@ -266,13 +277,14 @@ async function makeFreeze(a,env,clock=now){
     }
    }catch{for(const row of f.rows)delete row.positionShadow;positionStatus="position_archive_or_evidence_unverified";}
    for(const row of f.rows)if(goalieRows.has(row.offerId)&&row.market==="saves")row.positionShadow=goalieRows.get(row.offerId);
-   let shotZoneStatus;
+   let shotZoneStatus,trackingShotZoneStatus;
    if(sport==="NBA"&&f.rows.some(r=>["points","threePointersMade"].includes(r.market)))try{
-    const packets=await shotPaper.readPackets(a,s.obs),shot=shotPaper.prepare(packets,s.obs);
-    for(const r of f.rows){const x=shot(r);if(x)r.shotZoneShadow=x;}
+    const packets=await shotPaper.readPackets(a,s.obs),shot=shotPaper.prepare(packets,s.obs),tracking=shotPaper.prepareTracking(packets,s.obs);
+    for(const r of f.rows){const x=shot(r),y=tracking(r);if(x)r.shotZoneShadow=x;if(y)r.trackingShotZoneShadow=y;}
+    trackingShotZoneStatus=f.rows.some(r=>r.trackingShotZoneShadow)?"tracking_shot_zone_shadow_attached":"insufficient_verified_tracking_zone_sample";
     shotZoneStatus=!packets.length?"verified_shot_packet_unavailable_as_of_board":f.rows.some(r=>r.shotZoneShadow)?
       "shot_zone_shadow_attached":"insufficient_reconciled_shot_matchup_sample";
-   }catch{for(const row of f.rows)delete row.shotZoneShadow;shotZoneStatus="shot_evidence_unverified";}
+   }catch{for(const row of f.rows){delete row.shotZoneShadow;delete row.trackingShotZoneShadow;}shotZoneStatus="shot_evidence_unverified";trackingShotZoneStatus="tracking_evidence_unverified";}
    let teamPacket=null;
    let teamMatchupStatus="no_eligible_frozen_offers";
    if(f.rows.length)try{
@@ -327,7 +339,7 @@ async function makeFreeze(a,env,clock=now){
     if(!sameSlot(clock(),date,slot))return {sport,platform,status:"closed_slot",sourceRequests:0};
     if(!await a.putIfAbsent(base+"/claim.json",bytes({slot,date,t,trigger})))return {sport,platform,status:"capture_already_claimed"};
    }
-   return {sport,platform,lane:targetLane,source:s.source,sourceRequests:s.requests,identityContext:identityContext.diagnostics,positionStatus,teamMatchupStatus,parityCounts,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),
+   return {sport,platform,lane:targetLane,source:s.source,sourceRequests:s.requests,identityContext:identityContext.diagnostics,positionStatus,teamMatchupStatus,parityCounts,...(rushStatus?{rushStatus}:{}),...(weatherStatus?{weatherStatus}:{}),...(shotZoneStatus?{shotZoneStatus}:{}),...(trackingShotZoneStatus?{trackingShotZoneStatus}:{}),
     ...(sport==="NHL"?{goalieOffersWithheld}:{}),...await storeFrame(a,base,f,clock)};
   }catch(e){return {sport,platform,status:"freeze_unavailable",reason:/^(invalid_|late_|r2_|closed_)[a-z_]+$/.test(e.message)?e.message:"unverified_source_or_context"};}
  }));
@@ -537,3 +549,4 @@ if(require.main===module)(async()=>{
  fs.writeFileSync(target,JSON.stringify(out)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(out));
 })().catch(()=>{console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
 module.exports={diagnosePending,mergeCounts,gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};
+

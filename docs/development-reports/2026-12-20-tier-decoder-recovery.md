@@ -1,0 +1,9 @@
+# Tier decoder recovery — Dec 20 Pacific
+
+RP-GOBLIN-PROBABILITY-129 remains outstanding. Owner authorized temporary coverage; coordination PR #1283 accepted on main. The original Models claim is retained for handback. No competing head or live tier worker was observed before the scoped branch, and the protected morning windows have ended. No frozen model or prediction changes.
+
+Production [run 50623664041](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50623664041) prepared a verified 285,786,382-byte compressed snapshot; all six worker jobs and parity failed with exit 133 (V8 kMaxInt >= len), and publication was skipped. The real expanded size and precise causal stack are still unconfirmed.
+
+The reader now scans bounded gunzip chunks rather than using absolute offsets into one multi-GB buffer. It preserves complete compressed digest/chunk verification, exact tagged values and section counts, handles literal null values separately from null-section sentinels, and fails closed on malformed counts, invalid UTF-8, or a single line over 128 MiB. Counts-only digest and decode timings are recorded before evaluation. No provider requests. The large regression is included in the existing explicitly executed tier-parts test (no new workflow or schedule).
+
+Local Node24.24.0: 24/24 tests passed with the standalone test arrangement, including 2,149,612,655 expanded bytes across 2,053 lines and exact 2,050 ordered records; all six fitted-score parts byte-identical to serial, pinned sample parity true (2,850 scored model rows), frozen V4 revision verified. Synthetic data is a software-boundary test, not sports evidence. Final integrated test arrangement and hosted Node22/full regression must pass. Real pinned archive readback, parity, all six workers and published report still require ordinary scheduled production evidence. No qualification or roadmap checkbox changed.

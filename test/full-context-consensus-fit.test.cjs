@@ -1,0 +1,169 @@
+"use strict";
+const assert=require("node:assert/strict"),test=require("node:test");
+const {createHash}=require("node:crypto"),C=require("../src/full-context-consensus-fit.cjs");
+const bytes=x=>Buffer.from(JSON.stringify(x)),sha=b=>createHash("sha256").update(b).digest("hex"),h=x=>sha(Buffer.from(x)),rev="a".repeat(40);
+const iso=t=>new Date(t).toISOString(),D=86400000,T=60000;
+function fixture(i=0,n=1,modify=null){
+ const start=Date.parse("2026-10-01T23:00:00Z")+i*D,obs=iso(start-90*T),scoreRevision=h("scorer closure"),m={higher:.35,lower:.55,tie:.1},b={higher:.4,lower:.5,tie:.1};
+ const rows=Array.from({length:n},(_,j)=>{
+  const row={offerId:"offer-"+i+"-"+j,playerId:"p"+j,eventId:"game-"+i+"-"+j%4,providerPlayerId:"pp"+j,providerEventId:"pg"+i+"-"+j%4,
+   sport:"NHL",platform:"PrizePicks",market:"assists",period:"full_game",tier:"goblin",sides:["Lower"],side:"Lower",
+   team:"BOS",opponent:"NYR",line:1,startAt:iso(start),archivedContextShadow:{revision:"independent_all_tier_context_archive_v1",
+    knownThrough:obs,probability:b,history:{historyDigest:h("history")}},lineupConditionedShadow:{revision:C.KEY,
+    status:"scored",knownThrough:obs,baselineAsOf:obs,researchOnly:true,approved:false,calibrated:false,probability:m,baseline:b}};
+  row.fullContextSportsbook={kind:"exact_line_two_sided_sportsbook_consensus_v1",sport:row.sport,market:row.market,eventId:row.eventId,playerId:row.playerId,
+    line:row.line,startAt:row.startAt,knownThrough:obs,quotes:["A","B"].map(book=>({book,observedAt:obs,digest:h("quote"+book),higherDecimal:1.25,lowerDecimal:5}))};
+  return row;
+ });
+ const p={kind:"restricted_multisport_board_model_v1",sport:"NHL",platform:"PrizePicks",sourceDigest:h("source"+i),
+  observedAt:obs,evaluatedAt:iso(start-85*T),revision:rev,retrospectiveOnly:true,prospectiveFreeze:false,calibrated:false,rows};
+ let r={kind:"restricted_same_score_pregame_receipt_v1",source:"partner-api.prizepicks.com",sourceRights:"internal_modeling_verified",
+  exactOriginalSourceVerified:true,sport:p.sport,platform:p.platform,sourceDigest:p.sourceDigest,
+  observedAt:obs,evaluatedAt:p.evaluatedAt,sourceReadbackAt:iso(start-88*T),readbackAt:iso(start-84*T),
+  modelRevision:rev,scoreRevision};
+ if(modify)modify(p,r);
+ const pb=bytes(p);r.packetDigest=sha(pb);const rb=bytes(r),rd=sha(rb);
+ const observed=C.observations(pb,rb,rd);
+ const grades={kind:"restricted_same_score_independent_grades_v1",graderRevision:rev,gradedAt:iso(start+240*T),rows:observed.rows.map((x,j)=>({...x,
+  officialFinal:true,actual:j%10===0?0:2,outcome:j%10===0?"lower":"higher",officialFinalAt:iso(start+180*T),
+  finalReadbackAt:iso(start+181*T),finalDigest:h("final"+i+"-"+j)}))};
+ let gb=bytes(grades),g={kind:"restricted_same_score_independent_grade_receipt_v1",source:"independent_official_final_archive",gradeDigest:sha(gb),
+  gradedAt:grades.gradedAt,readbackAt:iso(start+241*T),graderRevision:rev};let gbr=bytes(g);
+ return {p,r,pb,rb,rd,observed,grades,g,gb,gbr,fitAt:iso(start+90*D),final:C.finalRows(gb,gbr,sha(gbr),iso(start+90*D))};
+}
+test("exact same-score packet accepts only the verified original side and two unique exact books",()=>{
+ const a=fixture();assert.equal(a.observed.rows.length,1);assert.equal(a.observed.rows[0].pHigher,.8);
+ assert.equal(a.observed.rows[0].side,"Lower");assert.equal(C.mix(a.observed.rows[0],.5).tie,.1);
+ assert.equal(fixture(0,1,p=>p.rows[0].sides=["Higher"]).observed.rows.length,0);
+ assert.equal(fixture(0,1,p=>p.rows[0].sideTiers={Lower:"demon"}).observed.rows.length,0);
+ assert.equal(fixture(0,1,p=>p.rows[0].fullContextSportsbook.quotes[1].book="A").observed.rejected.exact_quotes_missing,1);
+ assert.equal(fixture(0,1,p=>p.rows[0].fullContextSportsbook.line=1.5).observed.rejected.exact_quotes_missing,1);
+ assert.equal(fixture(0,1,p=>p.rows[0].lineupConditionedShadow.baseline.higher=.8).observed.rejected.same_score_missing,1);
+});
+test("no retrofit source clock or digest; late archive and rights hold",()=>{
+ const a=fixture();assert.throws(()=>C.observations(a.pb,a.rb,h("tampered")),/digest/);
+ assert.throws(()=>fixture(0,1,(_,r)=>r.sourceRights="unverified"),/contract/);
+ assert.throws(()=>fixture(0,1,(_,r)=>r.readbackAt=r.observedAt),/contract/);
+ assert.throws(()=>fixture(0,1,(_,r)=>r.readbackAt=iso(Date.parse(r.observedAt)+40*T)),/contract/);
+ assert.equal(fixture(0,1,p=>p.rows[0].startAt=iso(Date.parse(p.evaluatedAt)+10*T)).observed.rejected.source_identity_tier_or_clock,1);
+});
+test("independently graded exact receipt, conflict, future and missing are distinguished",()=>{
+ const a=fixture(),f=a.fitAt,x=a.observed.rows[0],g=a.final[0];
+ assert.equal(C.pair([x],[g],f).pairs.length,1);
+ assert.equal(C.pair([x],[],f).rejected.missing_grade,1);
+ assert.equal(C.pair([x],[{...g,line:1.5}],f).rejected.grade_identity_conflict,1);
+ assert.equal(C.pair([x],[g,{...g,actual:2,outcome:"higher"}],f).rejected.conflicted_identity_or_final,1);
+ assert.equal(C.pair([x],[{...g,outcome:"void",actual:undefined}],f).rejected.void,1);
+ assert.equal(C.pair([x],[{...g,gradeReadbackAt:iso(Date.parse(f)+T)}],f).rejected.grade_clock,1);
+ assert.throws(()=>C.finalRows(a.gb,a.gbr,sha(a.gbr),a.r.observedAt),/contract/);
+ assert.equal(C.pair([x,x],[g],f).pairs.length,1);
+ assert.equal(C.pair([x,{...x,mass:{higher:.4,lower:.5,tie:.1}}],[g],f).pairs.length,0);
+});
+test("insufficient observed samples abstain; no proxy or weight forced",()=>{
+ const a=fixture(),p=C.pair(a.observed.rows,a.final,a.fitAt).pairs;
+ const [g]=C.fit(p,a.fitAt);assert.equal(g.status,"insufficient_chronological_sample");assert.equal(g.weight,0);
+ assert.equal(g.approved,false);
+});
+test("synthetic chronological fit separates exact segment; holdout must improve and preserve tie mass",()=>{
+ const inputs=Array.from({length:35},(_,i)=>fixture(i,40));
+ const f=inputs.at(-1).fitAt,p=C.pair(inputs.flatMap(a=>a.observed.rows),inputs.flatMap(a=>a.final),f).pairs;
+ const [g]=C.fit(p,f);assert.equal(g.status,"positive_heldout_research_fit");assert.ok(g.weight>0);
+ assert.ok(g.validation.decisions>=300&&g.validation.distinctGames>=30&&g.validation.slates>=10);
+ assert.ok(g.heldout.gameClusterCI95[1]<0);assert.equal(g.approved,false);assert.equal(g.calibrated,false);
+ const reversed=p.map(x=>Date.parse(x.startAt)>=Date.parse("2026-10-23T23:00:00Z")?{...x,outcome:"lower",actual:0}:x);
+ const [bad]=C.fit(reversed,f);assert.equal(bad.status,"no_positive_heldout_fit");assert.equal(bad.weight,0);
+ const split=p.map(x=>x.playerId==="p0"?{...x,side:"Higher"}:x);
+ assert.equal(C.fit(split,f).length,2);
+ assert.equal(C.fit(split,f).find(x=>x.side==="Higher").weight,0);
+ const unavailable=p.map(x=>({...x,gradeReadbackAt:iso(Date.parse(f)-T)}));
+ assert.equal(C.fit(unavailable,f)[0].status,"insufficient_chronological_sample");
+});
+const A=require("../scripts/full-context-consensus-fit-archive.cjs");
+function adapterFixture(){
+ const a=fixture(),obs=Date.parse(a.p.observedAt),slot=Math.floor(obs/(15*T)),day=a.p.observedAt.slice(0,10),s=new Map();
+ const p="morning/multisport-board-model-v1/"+day+"/PrizePicks/NHL/"+a.r.packetDigest+".json";
+ s.set(p,a.pb);
+ const archive={read:async k=>s.get(k)??null,putIfAbsent:async(k,b)=>s.has(k)?false:(s.set(k,b),true)};
+ const input={platform:"PrizePicks",sport:"NHL",base:"morning/early-line-v1/watchlist-board-v1/"+slot,
+  d:{kind:"restricted_early_line_pregame_partner_board_v1",source:a.r.source,scope:"pregame_single_player_subset",originalAppVerified:false},
+  r:{observedAt:a.r.observedAt,readbackAt:a.r.sourceReadbackAt,sha256:a.r.sourceDigest,count:1}};
+ const x={status:"manifest_verified",manifestDigest:h("manifest"),inputs:[input]};
+ const fresh={status:"fresh_evaluated",manifestDigest:x.manifestDigest,report:{kind:"public_multisport_board_model_research_v1",
+  revision:rev,modelApproved:false,calibrated:false,results:[{platform:"PrizePicks",sport:"NHL",source:a.r.source,status:"evaluated",
+   sourceDigest:a.r.sourceDigest,observedAt:a.r.observedAt,packetDigest:a.r.packetDigest}]}};
+ const deps={load:async()=>x,clock:()=>Date.parse(a.r.readbackAt),protectedWindow:()=>false,scoreRevision:a.r.scoreRevision};
+ return {archive,s,x,fresh,deps,slot,a};
+}
+test("archive-only producer verifies current packet, actual timed readback, dedup and bounded discovery",async()=>{
+ const a=adapterFixture();
+ let v=await A.retain(a.archive,a.fresh,a.deps);assert.equal(v.verified,1);assert.equal(v.rows,1);assert.equal(v.paidRequests,0);
+ v=await A.retain(a.archive,a.fresh,a.deps);assert.equal(v.existing,1);assert.equal(v.verified,0);
+ const d=await A.discover(a.archive,[a.slot]);assert.equal(d.verified,1);assert.equal(d.missing,2);assert.equal(d.rows.length,1);
+ const keys=[...a.s.keys()].filter(k=>k.includes("receipt-index"));
+ assert.equal(keys.length,1);a.s.set(keys[0],bytes({bad:true}));
+ assert.equal((await A.discover(a.archive,[a.slot])).rejected,1);
+});
+test("archive-only producer never backdates late, superseded, protected, or invalid-source packets",async()=>{
+ let a=adapterFixture();
+ assert.equal((await A.retain(a.archive,a.fresh,{...a.deps,protectedWindow:()=>true})).verified,0);
+ assert.equal(a.s.size,1);
+ a=adapterFixture();assert.equal((await A.retain(a.archive,a.fresh,{...a.deps,clock:()=>Date.parse(a.r?.observedAt??a.a.r.observedAt)+31*T})).verified,0);
+ assert.equal(a.s.size,1);
+ a=adapterFixture();let n=0;const v=await A.retain(a.archive,a.fresh,{...a.deps,load:async()=>++n===1?a.x:{...a.x,manifestDigest:h("newer")}});
+ assert.equal(v.verified,0);assert.equal(a.s.size,1);
+ a=adapterFixture();a.x.inputs[0].d.source="not-original";
+ assert.equal((await A.retain(a.archive,a.fresh,a.deps)).verified,0);assert.equal(a.s.size,1);
+});
+const FF=require("../scripts/full-context-consensus-fit-finals.cjs");
+test("independent NHL official full-game assists and power-play points stay distinct; no absent-as-zero",()=>{
+ const start="2026-10-01T23:00:00.000Z",at="2026-10-02T03:00:00.000Z",known="2026-10-02T03:10:00.000Z",now="2026-10-03T00:00:00.000Z";
+ const base={sport:"NHL",eventId:"2026020001",team:"BOS",opponent:"NYR",playerId:"p",startAt:start,period:"full_game",
+   observedAt:"2026-10-01T21:00:00.000Z",readbackAt:"2026-10-01T21:05:00.000Z",line:.5};
+ const goals={...base,market:"powerPlayPoints"},assists={...base,market:"assists"},ppAssist={...base,market:"powerPlayAssists"};
+ const event={eventId:base.eventId,startAt:start,namespace:"nhl:official",status:"post",completed:true,teams:[{abbr:"BOS"},{abbr:"NYR"}]};
+ const game={event,observedAt:at,sourceDigest:h("nhl box"),rows:[{playerId:"p",team:"BOS",appeared:true,stats:{assists:2,points:3}}]};
+ const final={sport:"NHL",digest:h("official final doc"),commit:rev,committedAt:known,doc:{kind:"nhl_official_recent_final_stats_v1",observedAt:at,games:[game]}};
+ let f=FF.facts([final],[goals,assists,ppAssist],now);assert.deepEqual(f.map(x=>[x.market,x.value]),[["assists",2]]);
+ const pp={sport:"PPP",digest:h("reconcile"),commit:rev,committedAt:known,doc:{kind:"nhl_reconciled_power_play_v1",
+  eventId:base.eventId,startAt:start,observedAt:at,boxDigest:game.sourceDigest,landingDigest:h("landing"),verifiedBoxDigest:h("box"),
+  source:"https://api-web.nhle.com/v1/gamecenter/"+base.eventId+"/landing",values:{p:0},skaters:[{playerId:"p",team:"BOS",toi:"10:00",assists:2}]}};
+ f=FF.facts([final,pp],[goals,assists,ppAssist],now);assert.deepEqual(f.map(x=>[x.market,x.value]),[["assists",2],["powerPlayPoints",0]]);
+ const g=FF.gradeExact([goals,assists,ppAssist],f,now);assert.deepEqual(g.rows.map(x=>[x.market,x.actual,x.outcome]),[["powerPlayPoints",0,"lower"],["assists",2,"higher"]]);
+ assert.equal(g.diagnostics.missing,1);
+ assert.equal(FF.gradeExact([goals],f.map(x=>x.market==="powerPlayPoints"?{...x,opponent:"TBL"}:x),now).diagnostics.invalid,1);
+ assert.equal(FF.gradeExact([goals],[...f,{...f[1],value:1}],now).diagnostics.conflict,1);
+ assert.equal(FF.facts([final,{...pp,committedAt:"2026-10-04T00:00:00.000Z"}],[goals],now).length,0);
+});
+test("actual unchanged grader uses NFL measured opportunities and NBA official appearance; no guessed zero or identity",()=>{
+ const start="2026-10-01T23:00:00.000Z",at="2026-10-02T03:00:00.000Z",known="2026-10-02T03:10:00.000Z",now="2026-10-03T00:00:00.000Z";
+ const nf={sport:"NFL",eventId:"2026_04_WAS_NYG",playerId:"00-1234567",team:"WSH",opponent:"NYG",market:"receiving_yards",period:"full_game",
+  startAt:start,observedAt:"2026-10-01T21:00:00.000Z",readbackAt:"2026-10-01T21:05:00.000Z",line:25.5};
+ const nb={...nf,sport:"NBA",eventId:"0022600011",playerId:"p2",team:"BOS",opponent:"NYK",market:"points",line:10.5};
+ const nfl={sport:"NFL",digest:h("nfl doc"),commit:rev,committedAt:known,doc:{kind:"nflverse_public_native_history_v1",
+  attribution:{url:"https://github.com/nflverse/nflverse-data",licenseUrl:"https://creativecommons.org/licenses/by/4.0/"},
+  observedAt:at,games:[{gameId:nf.eventId,startAt:start,home:"WAS",away:"NYG",completedScoreObserved:true}],
+  playerRows:[{gameId:nf.eventId,playerId:nf.playerId,gameStartAt:start,team:"WAS",opponent:"NYG",stats:{targets:3,receptions:1,receiving_yards:12}}]}};
+ const nba={sport:"NBA",digest:h("nba doc"),commit:rev,committedAt:known,doc:{kind:"nba_official_web_final_history_v1",source:"nba.com official game box score",
+  sourceResponseSha256:h("nba box"),officialFinalClockVerified:true,gameId:nb.eventId,startAt:start,capturedAt:at,
+  rows:[{gameId:nb.eventId,playerId:nb.playerId,team:"BOS",opponent:"NYK",appeared:true,identityVerified:true,officialGameFinalVerified:true,points:15}]}};
+ const f=FF.facts([nfl,nba],[nf,nb],now),g=FF.gradeExact([nf,nb],f,now);
+ assert.deepEqual(g.rows.map(x=>[x.sport,x.actual,x.outcome]),[["NFL",12,"lower"],["NBA",15,"higher"]]);
+ nfl.doc.playerRows[0].stats={targets:0,receptions:0,receiving_yards:0};nba.doc.rows[0].appeared=false;
+ assert.equal(FF.facts([nfl,nba],[nf,nb],now).length,0);
+});
+test("local memory archive fit receipt lookup rejects wrong exact side/revision/clock and newer zero weight",async()=>{
+ const d=Array.from({length:35},(_,i)=>fixture(i,40)),at=Date.parse(d.at(-1).fitAt),pairs=C.pair(d.flatMap(x=>x.observed.rows),d.flatMap(x=>x.final),iso(at)).pairs;
+ const a=adapterFixture(),clock=()=>at;
+ const v=await A.publishFit(a.archive,pairs,{clock,protectedWindow:()=>false});
+ assert.equal(v.positive,1);assert.equal(v.status,"same_score_fit_readback_verified");
+ const x=pairs[0],f=await A.fittedFor(a.archive,x,x.scoreRevision,iso(at+T));
+ assert.ok(f.weight>0);assert.equal(f.approved,false);assert.equal(f.calibrated,false);
+ assert.equal(await A.fittedFor(a.archive,{...x,side:"Higher"},x.scoreRevision,iso(at+T)),null);
+ assert.equal(await A.fittedFor(a.archive,x,h("other"),iso(at+T)),null);
+ assert.equal(await A.fittedFor(a.archive,x,x.scoreRevision,iso(at-T)),null);
+ assert.equal((await A.publishFit(a.archive,pairs,{clock:()=>at+T,protectedWindow:()=>false})).status,"unchanged_fit");
+ assert.equal((await A.publishFit(a.archive,pairs.slice(0,30),{clock:()=>at+2*T,protectedWindow:()=>false})).status,"protected_or_unverified");
+ const subset=C.pair(d[0].observed.rows,d[0].final,iso(at)).pairs;
+ const z=await A.publishFit(a.archive,subset,{clock:()=>at+2*T,protectedWindow:()=>false});
+ assert.equal(z.positive,0);assert.equal(await A.fittedFor(a.archive,x,x.scoreRevision,iso(at+3*T)),null);
+});

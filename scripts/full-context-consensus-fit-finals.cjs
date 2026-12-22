@@ -1,0 +1,141 @@
+"use strict";
+// Independent archived facts only; separate research grading of the exact
+// new same-score observation. No source requests or existing grade mutation.
+// Existing public history directories are legacy-named; the checks below
+// verify the actual independent publisher, kind, content digest and clocks.
+const fs=require("node:fs"),path=require("node:path"),{createHash}=require("node:crypto");
+const sha=b=>createHash("sha256").update(b).digest("hex"),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+const dt=Date.parse,key=x=>JSON.stringify(x),ident=x=>typeof x==="string"&&x.length>0;
+const DIR={NBA:"research/pickfinder-public-validation-v1/nba-final-history",NHL:"research/pickfinder-public-identity-v1/nhl-final-stat-facts",
+ NFL:"research/pickfinder-public-nfl-v1/season",PPP:"research/independent-traditional-history/day-receipts/nhl-power-play"};
+const stat=x=>key([x.sport,x.market,x.playerId,x.eventId]);
+const team=(s,t)=>s==="NFL"?({JAC:"JAX",LA:"LAR",WSH:"WAS",AZ:"ARI"}[t]??t):t;
+function valuesFor(s,doc,p,values){return values(s,p);}
+// A source-bound fact has actual independent observation clock as well as
+// the verifiable public Git commit clock; no final without real participation.
+function facts(entries,targets,fitAt,{values=require("../src/morning-prop-market-history.cjs").values}={}){
+ const desired=new Set(targets.map(stat)),wantedEvents=new Set(targets.map(x=>key([x.sport,x.eventId]))),out=[],pp=[];
+ const time=dt(fitAt);
+ const add=(s,m,p,e,startAt,observedAt,v,tm,opp,entry,extra={})=>{
+  const x={sport:s,market:m,playerId:String(p),eventId:String(e),startAt,availableAt:observedAt,value:v,team:team(s,tm),opponent:team(s,opp),
+   officialFinal:true,finalDigest:entry.digest,finalReadbackAt:entry.committedAt,...extra};
+  if(desired.has(stat(x))&&Number.isSafeInteger(v)&&ident(tm)&&ident(opp)&&tm!==opp&&
+   dt(startAt)<dt(observedAt)&&dt(observedAt)<=dt(entry.committedAt)&&dt(entry.committedAt)<=time)out.push(x);
+ };
+ for(const entry of entries){
+  const d=entry.doc,s=entry.sport;
+  if(!hash(entry.digest)||!/^[a-f0-9]{40}$/.test(entry.commit??"")||!(dt(entry.committedAt)<=time))continue;
+  if(s==="NBA"&&d?.kind==="nba_official_web_final_history_v1"&&d.source==="nba.com official game box score"&&
+    d.officialFinalClockVerified===true&&String(d.gameId).padStart(10,"0").startsWith("002")&&hash(d.sourceResponseSha256)&&wantedEvents.has(key([s,String(d.gameId)]))){
+   for(const p of d.rows??[])if(p.gameId===d.gameId&&p.appeared===true&&p.identityVerified===true&&p.officialGameFinalVerified===true)
+    for(const [m,v] of Object.entries(valuesFor(s,d,p,values)))add(s,m,p.playerId,d.gameId,d.startAt,d.capturedAt,v,p.team,p.opponent,entry);
+  }else if(s==="NFL"&&d?.kind==="nflverse_public_native_history_v1"&&
+   d.attribution?.url==="https://github.com/nflverse/nflverse-data"&&d.attribution?.licenseUrl==="https://creativecommons.org/licenses/by/4.0/"){
+   const games=new Map((d.games??[]).filter(g=>g.completedScoreObserved===true&&wantedEvents.has(key([s,String(g.gameId)]))).map(g=>[g.gameId,g]));
+   for(const p of d.playerRows??[]){
+    const g=games.get(p.gameId);if(!g||p.gameStartAt!==g.startAt||p.team===p.opponent||
+     ![[g.home,g.away],[g.away,g.home]].some(([a,b])=>a===p.team&&b===p.opponent))continue;
+    for(const [m,v] of Object.entries(valuesFor(s,d,p,values)))add(s,m,p.playerId,g.gameId,g.startAt,d.observedAt,v,p.team,p.opponent,entry);
+   }
+  }else if(s==="NHL"&&d?.kind==="nhl_official_recent_final_stats_v1"&&dt(d.observedAt)<=dt(entry.committedAt)){
+   for(const g of d.games??[]){
+    const e=g.event;
+    if(e?.namespace!=="nhl:official"||e.completed!==true||e.status!=="post"||!/^\d{4}02\d{4}$/.test(String(e.eventId))||
+      !wantedEvents.has(key([s,String(e.eventId)]))||!hash(g.sourceDigest)||!(dt(g.observedAt)<=dt(d.observedAt))||
+      !Array.isArray(e.teams)||e.teams.length!==2||e.teams[0].abbr===e.teams[1].abbr)continue;
+    pp.push({g,entry});
+    for(const p of g.rows??[])if(p.appeared===true&&e.teams.some(t=>t.abbr===p.team))
+     for(const [m,v] of Object.entries(valuesFor(s,d,p,values)))add(s,m,p.playerId,e.eventId,e.startAt,g.observedAt,v,p.team,e.teams.find(t=>t.abbr!==p.team)?.abbr,entry);
+   }
+  }
+ }
+ // Explicit PPP reconciliation only; full-game assists from reconciled
+ // skaters remain their own market. Never substitute regular points/assists
+ // for PP values or assign a zero to a missing skater/stat.
+ const ppBy=new Map();
+ for(const e of entries)if(e.sport==="PPP"&&e.doc?.kind==="nhl_reconciled_power_play_v1"&&hash(e.digest)&&
+   /^[a-f0-9]{40}$/.test(e.commit??"")&&hash(e.doc.boxDigest)&&hash(e.doc.landingDigest)&&hash(e.doc.verifiedBoxDigest)&&
+   e.doc.source==="https://api-web.nhle.com/v1/gamecenter/"+e.doc.eventId+"/landing"&&
+   dt(e.doc.startAt)<dt(e.doc.observedAt)&&dt(e.doc.observedAt)<=dt(e.committedAt)&&dt(e.committedAt)<=time&&e.doc.values&&Array.isArray(e.doc.skaters))
+  (ppBy.get(key([e.doc.eventId,e.doc.startAt,e.doc.boxDigest]))??ppBy.set(key([e.doc.eventId,e.doc.startAt,e.doc.boxDigest]),[]).get(key([e.doc.eventId,e.doc.startAt,e.doc.boxDigest]))).push(e);
+ for(const {g,entry} of pp){
+  const e=g.event,receipts=ppBy.get(key([e.eventId,e.startAt,g.sourceDigest]))??[];
+  for(const r of receipts){
+   const d=r.doc;
+   if(dt(d.observedAt)<dt(g.observedAt)||dt(entry.committedAt)>time)continue;
+   const knownAt=new Date(Math.max(dt(r.committedAt),dt(entry.committedAt))).toISOString();
+   const bound={...r,committedAt:knownAt};
+   for(const p of d.skaters){
+    const t=/^(\d{1,2}):([0-5]\d)$/.exec(p.toi??"");
+    if(!t||+t[1]*60+ +t[2]<=0||!e.teams.some(x=>x.abbr===p.team))continue;
+    const opp=e.teams.find(x=>x.abbr!==p.team)?.abbr,v=d.values[p.playerId];
+    if(Number.isSafeInteger(v)&&v>=0)add("NHL","powerPlayPoints",p.playerId,e.eventId,e.startAt,d.observedAt,v,p.team,opp,bound,{boxDigest:entry.digest});
+    if(Number.isSafeInteger(p.assists)&&p.assists>=0&&!g.rows.some(x=>x.playerId===p.playerId))add("NHL","assists",p.playerId,e.eventId,e.startAt,d.observedAt,p.assists,p.team,opp,bound,{boxDigest:entry.digest});
+   }
+  }
+ }
+ return out;
+}
+// Reads only committed digest-addressed files in the existing official source
+// directories. Bound time/bytes; incomplete discovery must not yield a fit.
+function readCommitted(root,targets,fitAt,{clock=Date.now,deadlineMs=120000,maxBytes=1500000000,
+ clocks=require("../src/committed-receipt-clock.cjs").clocks}={}){
+ const deadline=clock()+deadlineMs,need=new Set(targets.map(x=>x.sport)),counts={files:0,bytes:0},result=[];
+ if(targets.some(x=>x.sport==="NHL"&&["powerPlayPoints","assists"].includes(x.market)))need.add("PPP");
+ for(const sport of need){
+  if(!Object.hasOwn(DIR,sport))throw Error("consensus_fit_final_scope");
+  const dir=DIR[sport],map=clocks(root,dir),actualSport=sport==="PPP"?"NHL":sport;
+  const ids=new Set(targets.filter(x=>x.sport===actualSport).map(x=>x.eventId));
+  const players=new Set(targets.filter(x=>x.sport===actualSport).map(x=>key([x.eventId,x.playerId])));
+  for(const [file,v] of map){
+   if(clock()>=deadline)throw Error("consensus_fit_final_budget");
+   if(!v||!(dt(v.first)<=dt(fitAt)))continue;
+   const digest=file.split("/").at(-1).replace(/\.json$/,""),f=path.join(root,file),size=fs.statSync(f).size;
+   if(!hash(digest)||size>64*1024*1024||counts.bytes+size>maxBytes)throw Error("consensus_fit_final_budget");
+   const raw=fs.readFileSync(f);counts.bytes+=raw.length;counts.files++;
+   if(sha(raw)!==digest)throw Error("consensus_fit_final_digest");
+   const doc=JSON.parse(raw);
+   // Project strictly AFTER hashing the original committed document.
+   // Keep only target game/player facts; do not retain repeated multi-year
+   // NFL season files or large full-sport arrays across the fit.
+   const wanted=(e,p)=>players.has(key([String(e),String(p)]));
+   let projected=null;
+   if(sport==="NBA"&&ids.has(String(doc.gameId)))projected={...doc,rows:(doc.rows??[]).filter(p=>wanted(doc.gameId,p.playerId))};
+   else if(sport==="PPP"&&ids.has(String(doc.eventId)))projected={...doc,skaters:(doc.skaters??[]).filter(p=>wanted(doc.eventId,p.playerId)),
+     values:doc.values?Object.fromEntries(Object.entries(doc.values).filter(([p])=>wanted(doc.eventId,p))):null};
+   else if(sport==="NHL"){
+    const games=(doc.games??[]).filter(g=>ids.has(String(g.event?.eventId))).map(g=>({...g,rows:(g.rows??[]).filter(p=>wanted(g.event.eventId,p.playerId))}));
+    if(games.length)projected={...doc,games};
+   }else if(sport==="NFL"){
+    const games=(doc.games??[]).filter(g=>ids.has(String(g.gameId)));
+    if(games.length)projected={...doc,games,playerRows:(doc.playerRows??[]).filter(p=>wanted(p.gameId,p.playerId))};
+   }
+   if(projected)result.push({sport,digest,commit:v.commit,committedAt:v.first,doc:projected});
+  }
+ }
+ return {entries:result,counts};
+}
+function gradeExact(observations,finals,now,{grader=require("../src/morning-paper-calibration.cjs").grade}={}){
+ const m=new Map(),conflicts=new Set();
+ for(const f of finals){
+  const k=stat(f),old=m.get(k);
+  if(old&&(old.value!==f.value||dt(old.startAt)!==dt(f.startAt)||old.team!==f.team||old.opponent!==f.opponent)){conflicts.add(k);continue;}
+  if(!old||dt(f.finalReadbackAt)<dt(old.finalReadbackAt))m.set(k,f);
+ }
+ const rows=[],diagnostics={missing:0,conflict:0,invalid:0};
+ for(const x of observations){
+  const k=stat(x);if(conflicts.has(k)){diagnostics.conflict++;continue;}
+  const f=m.get(k);
+  if(!f){diagnostics.missing++;continue;}
+  if(team(x.sport,x.team)!==f.team||team(x.sport,x.opponent)!==f.opponent||dt(x.startAt)!==dt(f.startAt)||
+   !(dt(x.readbackAt)<dt(f.startAt)-900000&&dt(f.availableAt)<=dt(f.finalReadbackAt)&&dt(f.finalReadbackAt)<=dt(now))){
+   diagnostics.invalid++;continue;
+  }
+  const g=grader({rows:[{...x,asOf:x.observedAt}]},[f],now)[0];
+  if(!g||!["higher","lower","push","tie"].includes(g.outcome)||g.actual!==f.value||g.officialFinalAt!==f.availableAt){diagnostics.invalid++;continue;}
+  rows.push({...x,officialFinal:true,actual:g.actual,outcome:g.outcome==="push"?"tie":g.outcome,
+   officialFinalAt:f.availableAt,finalReadbackAt:f.finalReadbackAt,finalDigest:f.finalDigest,...(f.boxDigest?{boxDigest:f.boxDigest}:{})});
+ }
+ return {rows,diagnostics};
+}
+module.exports={facts,readCommitted,gradeExact};

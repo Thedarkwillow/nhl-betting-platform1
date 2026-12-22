@@ -138,3 +138,27 @@ t('larger multisport reports retain schema validation and a scoped byte cap',()=
  a.throws(()=>validate('{}'+' '.repeat(24_000_001),multi,at),/report size limit/);
  a.throws(()=>validate(invalid,'data/unlisted.json',at),/allowlist/);
 });
+
+t('publish the browser-free shortlist atomically from validated board rows only',fixture(async({primary,remote})=>{
+ const full='data/multisport-board-model-research.json',small='data/prop-nexus-shortlist.json';
+ const r={sport:'NHL',platform:'PrizePicks',source:'partner-api.prizepicks.com',team:'AAA',opponent:'BBB',player:'Example',
+  market:'assists',line:0.5,side:'Lower',tier:'goblin',observedAt:'2026-11-27T06:00:00Z',gameStartAt:'2026-11-27T09:00:00Z',
+  sourceDigest:'f'.repeat(64),rawOutcomeMass:.8,model:'archived-tier-threshold-distribution-v1',calibrated:false,
+  originalPlatformVerified:false,positiveParticipationVerified:false,researchOnly:true,archivalOnly:true,notRecommendation:true,
+  contextResearch:{status:'paper_challenger',score:.8,rank:1,features:0,components:3,missing:0,availability:'unknown'}};
+ const board={...JSON.parse(ranking()),kind:'public_multisport_board_model_research_v1',ownerApprovedDerivedPartnerPublication:true,
+  externalPredictionFallback:false,prospectiveFreeze:false,rawRowsPublished:0,providerRequests:0,coverage:Array(16).fill({}),
+  results:[{sport:r.sport,platform:r.platform,source:r.source,observedAt:r.observedAt}],
+  rows:[r,{...r,line:1.5,contextResearch:{...r.contextResearch,score:.6}},{...r,tier:'demon'},
+   {...r,player:'Started',gameStartAt:'2026-11-27T07:30:00Z'},{...r,player:'Old',observedAt:'2026-11-27T05:00:00Z'},
+   {...r,player:'Out',contextResearch:{...r.contextResearch,availability:'out'}}]};
+ write(primary,small,'untrusted');write(primary,full,JSON.stringify(board));
+ const pub=await publish(primary,full,{now:()=>at});
+ const short=JSON.parse(git(remote,'show','main:'+small));
+ a.equal(short.boardBlob,git(remote,'rev-parse','main:'+full));a.equal(short.rows.length,1);
+ a.equal(short.rows[0].side,'Lower');a.equal(short.rows[0].line,.5);a.equal(short.rows[0].score,.8);
+ a.equal(short.rows[0].sourceDigest,undefined);a.equal(short.calibrated,false);
+ a.equal(pub.commit,git(remote,'rev-parse','main'));
+ board.rows=[];board.generatedAt='2026-11-27T07:58:00Z';write(primary,full,JSON.stringify(board));
+ await publish(primary,full,{now:()=>at});a.deepEqual(JSON.parse(git(remote,'show','main:'+small)).rows,[]);
+}));

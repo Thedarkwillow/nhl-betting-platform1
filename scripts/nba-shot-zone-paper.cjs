@@ -110,6 +110,9 @@ function validate(p){
    !digest(g.officialDigest)||!digest(g.independentDigest)||!Array.isArray(g.rows)||g.rows.length>40||
    ![g.home,g.away].every(t=>g.rows.filter(r=>r.team===t).length>=5))throw Error("invalid_shot_game");
   indexed(g.rows,r=>r.playerId);
+  if(g.coordinateFrame==="propline_nba_tracking_zones_v1"){
+   if(!g.starters||Object.keys(g.starters).length!==2||![g.home,g.away].every(t=>Array.isArray(g.starters[t])&&g.starters[t].length===5&&new Set(g.starters[t]).size===5&&g.starters[t].every(id=>g.rows.some(r=>r.playerId===id&&r.team===t))))throw Error("invalid_tracking_starters");
+  }
   for(const r of g.rows)if(!/^\d{1,12}$/.test(r.playerId)||![[g.home,g.away],[g.away,g.home]].some(([t,o])=>r.team===t&&r.opponent===o)||
    !n(r.ft)||!n(r.points)||!n(r.threes)||!Array.isArray(r.zones)||r.zones.length!==Z.length||
    !r.zones.every(a=>a.length===2&&a.every(n)&&a[1]<=a[0])||
@@ -118,7 +121,7 @@ function validate(p){
  }
  return p;
 }
-const slots=["daily","midday","evening"];
+const slots=["daily","midday","evening","propline"];
 const base=(at,slot="daily")=>{if(!slots.includes(slot))throw Error("invalid_shot_slot");return "morning/nba-shot-zone-paper-v1/"+at.slice(0,10)+(slot==="daily"?"":"/"+slot);};
 async function persist(archive,d,now=clock,slot="daily"){
  validate(d);
@@ -134,7 +137,7 @@ async function persist(archive,d,now=clock,slot="daily"){
 }
 async function readPackets(archive,at){
  const packets=[];
- const keys=[];for(let i=0;i<60;i++)for(const slot of slots){const day=new Date(dt(at)-i*86400000).toISOString();if(day.slice(0,10)>="2026-11-28")keys.push({day,k:base(day,slot)});}
+ const keys=[];for(let i=0;i<60;i++)for(const slot of slots){const day=new Date(dt(at)-i*86400000).toISOString();if(day.slice(0,10)>=(slot==="propline"?"2026-12-20":"2026-11-28"))keys.push({day,k:base(day,slot)});}
  for(let i=0;i<keys.length;i+=6)for(const {day,k,b} of await Promise.all(keys.slice(i,i+6).map(async x=>({...x,b:await archive.read(x.k+"/receipt.json",{missingOk:true})})))){
   if(!b)continue;
   const r=JSON.parse(b);
@@ -149,6 +152,14 @@ async function readPackets(archive,at){
  return packets;
 }
 function prepare(packets,at,diagnostics=null){
+ // Preserve the incumbent's geometric-zone evidence. New official
+ // tracking zones are a separate prospective challenger, never mixed.
+ return prepareFrame(packets.map(p=>({...p,games:p.games.filter(g=>g.coordinateFrame!=="propline_nba_tracking_zones_v1")})),at,diagnostics,false);
+}
+function prepareTracking(packets,at){
+ return prepareFrame(packets.map(p=>({...p,games:p.games.filter(g=>g.coordinateFrame==="propline_nba_tracking_zones_v1")})),at,null,true);
+}
+function prepareFrame(packets,at,diagnostics=null,tracking=false){
  const miss=k=>{if(diagnostics)diagnostics[k]=(diagnostics[k]??0)+1;return null;};
  const season=String(Number(at.slice(0,4))-(Number(at.slice(5,7))<8?1:0)).slice(-2);
  const games=new Map(),conflicts=new Set();
@@ -185,9 +196,10 @@ function prepare(packets,at,diagnostics=null){
   const weights=o.market==="points"?zVal:[0,0,0,1,1],origin=own.map(r=>({
     value:r.zones.reduce((s,z,i)=>s+z[1]*weights[i]*(contexts.find(x=>x.i===i)?.factor??1),o.market==="points"?r.ft:0)
   }));
-  return {revision:REV,researchOnly:true,approved:false,knownThrough:at,playerGames:own.length,opponentGames:opp.length,
+  return {revision:tracking?"nba_tracking_zone_reconciled_shadow_v1":REV,coordinateFrame:tracking?"propline_nba_tracking_zones_v1":"geometric_shot_zones",researchOnly:true,approved:false,knownThrough:at,playerGames:own.length,opponentGames:opp.length,
    referenceGames:other.length,packets:[...new Set(past.map(g=>g.packet))],zones:contexts.map(({i,...x})=>x),
-   probability:scaleMass(origin,o.line,1)};
+   probability:scaleMass(origin,o.line,1),
+   ...(tracking?{neutralProbability:scaleMass(own.map(r=>({value:r.zones.reduce((s,z,i)=>s+z[1]*weights[i],o.market==="points"?r.ft:0)})),o.line,1)}:{})};
  };
 }
 async function fetchBytes(url){
@@ -306,4 +318,5 @@ if(require.main===module)(async()=>{
  const message=/^(no_independent_box_reconciled_games|r2_[a-z_]+|invalid_shot_[a-z_]+)$/.test(e.message)?e.message:"shot_intake_unverified";
  console.error(JSON.stringify({status:message,rawRowsPublished:0,paidRequests:0}));process.exitCode=1;
 });
-module.exports={REV,Z,zone,reconcile,reconcileCdn,validate,persist,readPackets,prepare,collect,prioritize,retained,fetchBytes};
+module.exports={REV,Z,zone,reconcile,reconcileCdn,validate,persist,readPackets,prepare,prepareTracking,collect,prioritize,retained,fetchBytes};
+

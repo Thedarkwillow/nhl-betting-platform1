@@ -2,7 +2,7 @@
 // Outbound Discord delivery with the existing bot token to an additional, owner-authorized server (Elite Strikers,
 // PROP NEXUS channels). Production uses only the already verified ELITE_STRIKERS_DISCORD_ROUTES secret.
 // Owner authorized enablement; ELITE_STRIKERS_ENABLED=0 disables production immediately. Needs only View Channel, Send Messages, Embed Links (no Administrator, Manage Webhooks,
-// Manage Messages or Manage Channels). Never reads messages. Separate claim ledger per server and destination in the
+// Manage Messages or Manage Channels). Reads only a bounded destination history for unconfirmed delivery reconciliation. Separate claim ledger per server and destination in the
 // restricted archive (reserve before send, confirm after). Personal-server webhooks are untouched.
 // Content: research digests (counts only, no player-level or restricted Underdog data) to #new-props and
 // #line-changes; #recommendations receives only independently qualified suggestions (none until a model qualifies).
@@ -13,6 +13,9 @@ const API="https://discord.com/api/v10",snow=x=>typeof x==="string"&&/^\d{17,20}
 const DESTS=["newProps","lineChanges","recommendations"];
 // Optional research watchlist channels (Goblin and Standard), each with its own channel, cap and dedup ledger.
 const routing=require("../src/goblin-discord-routing.cjs");
+const fullContext=require("../src/discord-full-context-gate.cjs"),fullContextDelivery=fullContext.deliveryBoundary();
+const incompleteContext=require("../src/incomplete-context-research.cjs"),incompleteDelivery=incompleteContext.boundary();
+const freshBoard=require("./fresh-watchlist-board.cjs");
 const verifiedRoutes=new WeakMap(),verifiedStandardRoutes=new WeakMap();
 const WATCHLIST_DESTS=new Set(["goblinWatchlist","standardWatchlist"]);
 const watchlistChannel=(cfg,dest)=>dest==="goblinWatchlist"?cfg.watchlist:dest==="standardWatchlist"?cfg.standardWatchlist:null;
@@ -50,8 +53,9 @@ function digests(events,now){
  return Object.entries(c).filter(([,v])=>Object.keys(v).length).map(([dest,v])=>({id:hash(JSON.stringify(["es_digest_v1",dest,block])),dest,
   content:"📋 **Research update — not a recommendation.** "+(dest==="newProps"?"New and reposted props":"Line changes")+" tracked this period: "+Object.entries(v).map(([k,n])=>n+" "+k).join(" · ")+". Collected and graded internally; no model is qualified yet."}));
 }
-async function api(client,token,method,path,body){
+async function api(client,token,method,path,body,beforeAttempt=null){
  for(let i=0;i<3;i++){
+  if(beforeAttempt&&!await beforeAttempt())return {status:409,ok:false,stopped:true};
   const r=await client(API+path,{method,headers:{Authorization:"Bot "+token,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,redirect:"error",signal:AbortSignal.timeout(15000)});
   if(r.status===429){const j=await r.json().catch(()=>({}));await new Promise(s=>setTimeout(s,Math.min(10000,1000*(Number(j.retry_after)||1))));continue;}
   return r;}
@@ -182,7 +186,7 @@ function namedObservations(report,inputs,now,convert){
    const id=hash(JSON.stringify(["es_named_observation_v1",m.sport,o.offerId,o.tier,o.line,o.sides,p?.line,p?.tier,p?.sides,m.laterDigest]));
    if(seen.has(id))continue;seen.add(id);
    const change=p?(p.line===o.line?String(o.line):p.line+" → "+o.line)+(p.tier!==o.tier?" ("+p.tier+" → "+o.tier+")":""):String(o.line);
-   const directions=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s)).join(" / ");
+   const directions=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s)&&(o.sideTiers?.[s]??o.tier)===o.tier).join(" / ");
    out.push({id,dest,platform:"PrizePicks",deliveryType:"namedObservation",expiresAt:Math.min(dt(o.identity.startAt),dt(m.laterObservedAt)+18*3600000),content:"**PrizePicks "+m.sport+" | "+(p?"Line / offer change":"Newly observed prop")+" — "+o.tier+"**\n"+label(o.identity.player)+" · "+label(o.market)+" · "+change+(directions?" · "+directions:"")+"\nObserved "+m.laterObservedAt+" UTC. Research observation; check original app for availability. Not a recommendation."});
   }
  }
@@ -223,9 +227,10 @@ const lineOf=x=>typeof x==="string"&&x.trim()!==""&&Number.isFinite(Number(x))?N
 const sideOf=x=>typeof x==="string"?x.toLowerCase():x;
 const offerKey=(m,tier)=>m.offerId==null?null:JSON.stringify([tier,m.sport,Date.parse(m.gameStartAt),String(m.offerId),lineOf(m.line),sideOf(m.side)]);
 const labelKey=(r,tier)=>JSON.stringify([tier,r.sport,Date.parse(r.gameStartAt),...[label(r.team),label(r.opponent)].sort(),label(r.team),label(r.player),r.market,lineOf(r.line),sideOf(r.side)]);
-function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={}){
+function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[],requireNflContext=false,nflProof=null,requireFullContext=false,fullContextProofs=null}={}){
  const previous=posted.filter(m=>(m.tier??"goblin")===tier);
- const seen=new Set(previous.flatMap(m=>[selectionKey(m,tier),labelKey(m,tier),offerKey(m,tier)]).filter(Boolean));
+ // A prior incomplete research posting never certifies complete context. A genuine complete proof can upgrade it once.
+ const seen=new Set(previous.filter(m=>!requireFullContext||m.researchContext!=="incomplete").flatMap(m=>[selectionKey(m,tier),labelKey(m,tier),offerKey(m,tier)]).filter(Boolean));
  const games=new Set(previous.map(m=>gameKey(m,tier)));
  if(!["goblin","standard"].includes(tier))throw Error("watchlist_tier");
  const TIER=tier==="goblin"?"Goblin":"Standard",dest=tier+"Watchlist";
@@ -253,9 +258,12 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={})
   const key=(player,market,line,start)=>JSON.stringify([player,market,line,start]);
   const offers=new Map();
   for(const o of convert(sport,archived[0].d.rows,snap.observedAt,{allTiers:true})){
-   if(!o?.identity||!o.offerId||o.tier!==tier)continue;
+   if(!o?.identity||!o.offerId)continue;
+   const allowed=require("../src/archived-tier-threshold-research.cjs").splitVerifiedAlternateSides({...o,sport,platform:"PrizePicks"},snap.observedAt);
+   const selection=allowed?allowed.find(x=>x.tier===tier):o;
+   if(!selection||selection.tier!==tier)continue;
    const k=key(o.identity.player,o.market,o.line,dt(o.identity.startAt));
-   offers.set(k,offers.has(k)?null:o);
+   offers.set(k,offers.has(k)?null:selection);
   }
   const used=new Set();
   for(const r of report.rows){
@@ -270,19 +278,28 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={})
    if(o===undefined){miss("original_offer_not_found");continue;}
    if(o===null){miss("original_offer_ambiguous");continue;}
    const sides=(o.sides??[]).filter(s=>["Higher","Lower"].includes(s));
-   if(!sides.length||sides.length!==(o.sides??[]).length||!sides.includes(r.side)){miss("original_side_unverified");continue;}
+   if(!sides.length||sides.length!==(o.sides??[]).length||!sides.includes(r.side)||tier==="goblin"&&r.side==="Lower"&&o.boardTier!=="demon"){miss("original_side_unverified");continue;}
    const usedKey=o.offerId+"|"+r.side;if(used.has(usedKey))continue;used.add(usedKey);
    const pair=[r.team,r.opponent].sort(),g=JSON.stringify([start,sport,pair]);
    if(!groups.has(g))groups.set(g,{start,sport,pair,observedAt:snap.observedAt,rows:[]});
    const c=r.contextResearch,h=r.historyProfile;
    if(c?.status!=="paper_challenger"||!Number.isFinite(c.score)||c.score<0||c.score>1||!Array.isArray(h?.windows)||h.windows.length!==4){miss("research_score_unavailable");continue;}
-   groups.get(g).rows.push({r,o,sides,score:c.score,member:[o.offerId,o.tier,o.line,sides]});
+   const context= requireFullContext?fullContext.match(fullContextProofs,r,o,now):null;
+   if(requireFullContext&&context.status!=="complete"){miss("all_model_full_context_hold");for(const reason of context.missing)miss(reason);continue;}
+   if(!requireFullContext&&requireNflContext&&sport==="NFL"){
+    const guard=require("../src/nfl-watchlist-full-context.cjs"),reason=guard.matchProof(nflProof,r,o,now);
+    if(reason){miss("nfl_full_context_hold");miss(reason);
+     const q=nflProof?.rows?.get(guard.key(o.offerId,r.tier,r.side,r.market,r.line,r.gameStartAt));
+     for(const code of new Set([...guard.publicReasons(r),...(q?.nflWatchlistContext?.reasons??[])]))if(/^[a-z0-9_]{1,80}$/.test(code))miss(code);
+     continue;}
+   }
+   groups.get(g).rows.push({r,o,sides,context,score:context?.score??c.score,member:[o.offerId,o.tier,o.line,sides]});
    stats.offers++;
   }
  }
  const pt=t=>new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short",hour:"numeric",minute:"2-digit"}).format(new Date(t))+" PT";
  const pct=(x,limit,side)=>x?.n?Math.round(100*(side==="Lower"?x.lower:x.higher)/x.n)+"%"+(x.n<limit?" ("+x.n+"g)":""):"n/a";
- const market=m=>label(({sog:"shots on goal"})[m]??m);
+ const market=m=>label(({sog:"shots on goal",powerPlayPoints:"power play points"})[m]??m);
  const num=x=>Number.isFinite(x)?String(Math.round(x*10)/10):"n/a";
  const ordinal=n=>n+(n%100>=11&&n%100<=13?"th":["th","st","nd","rd"][n%10]??"th");
  const COMPONENTS=["incumbent","history","matchup","historical_workload","weather"];
@@ -290,34 +307,45 @@ function goblinWatchlist(report,inputs,now,convert,{tier="goblin",posted=[]}={})
  for(const g of [...groups.values()].sort((a,b)=>a.start-b.start||a.sport.localeCompare(b.sport)||a.pair.join().localeCompare(b.pair.join()))){
   // One threshold per player and market: keep the best-scored line, then the top picks for the game.
   const best=new Map();
-  for(const x of [...g.rows].sort(byScore)){const k=JSON.stringify([x.r.player,x.r.market]);if(!best.has(k))best.set(k,x);else stats.excluded.alternate_threshold=(stats.excluded.alternate_threshold??0)+1;}
-  const picks=[...best.values()].sort(byScore).slice(0,WATCHLIST_PER_GAME).filter(({r,o})=>{
+  for(const x of [...g.rows].sort(byScore)){const k=JSON.stringify([x.r.player,x.r.market,...(requireFullContext?[x.r.line]:[])]);if(!best.has(k))best.set(k,x);else stats.excluded.alternate_threshold=(stats.excluded.alternate_threshold??0)+1;}
+  const eligible=(requireFullContext?[...best.values()].sort(byScore):[...best.values()].sort(byScore).slice(0,WATCHLIST_PER_GAME)).filter(({r,o})=>{
    if(!seen.has(selectionKey(r,tier))&&!seen.has(labelKey(r,tier))&&!seen.has(offerKey({...r,offerId:o.offerId},tier)))return true;
    miss("already_posted");return false;
   });
-  if(!picks.length)continue;
+  if(!eligible.length)continue;
+  for(let offset=0;offset<eligible.length;){
+  const picks=eligible.slice(offset,offset+WATCHLIST_PER_GAME);
   stats.selected=(stats.selected??0)+picks.length;
-  const lines=picks.map(({r,sides,score})=>{
+  const lines=picks.map(({r,sides,score,context})=>{
    const h=r.historyProfile,w=h.windows,c=r.contextResearch,hh=h.headToHead,wl=h.workload;
    const used=COMPONENTS.filter((_,i)=>c.components&(1<<i)).map(x=>x.replace("_"," ")).join(", ");
-   const injury=c.availability==="unknown"?"none":c.availability;
-   return "**"+label(r.player)+" ("+r.team+") — "+(tier==="goblin"?sides.join(" / "):r.side)+" "+r.line+" "+market(r.market)+"**\n"+
+   const injury=c.availability==="unknown"?"unknown":c.availability;
+   return "**"+label(r.player)+" ("+r.team+") — "+r.side+" "+r.line+" "+market(r.market)+"**\n"+
     "Hit L5 "+pct(w[0],5,r.side)+" · L10 "+pct(w[1],10,r.side)+" · L20 "+pct(w[3],20,r.side)+" · L20 avg "+num(w[3].mean)+
     " · H2H "+(hh?.n?(r.side==="Lower"?hh.lower:hh.higher)+"/"+hh.n+" (avg "+num(hh.mean)+")":"none")+
     (wl?" · workload "+num(wl.mean)+" "+label(wl.unit)+" (L"+wl.n+")":"")+" · inj: "+injury+"\n"+
     (r.opponentProfile?"Opp "+r.opponent+" allows "+num(r.opponentProfile.perGame)+" "+market(r.market)+"/g (L"+r.opponentProfile.games+", "+ordinal(r.opponentProfile.rank)+" most of "+r.opponentProfile.teams+")\n":"")+
-    "Score "+(100*score).toFixed(1)+"/100 (uncalibrated) · inputs: "+(used||"n/a");
+    "Score "+(100*score).toFixed(1)+"/100 (uncalibrated) · inputs: "+(context?used+", lineup, injuries, projected workload, exact-line sportsbook consensus":used||"n/a");
   });
+  const priorIncomplete=({r,o})=>{
+   if(!requireFullContext)return null;
+   const exact=fullContextProofs?.get(r.platform+"|"+r.sport)?.rows.get(JSON.stringify([String(o.offerId),r.tier,r.side,r.market,r.line,dt(r.gameStartAt)]));
+   return previous.find(m=>m.researchContext==="incomplete"&&offerKey(m,tier)===offerKey({...r,offerId:o.offerId},tier)&&m.playerId===exact?.playerId&&m.eventId===exact?.eventId&&m.providerPlayerId===exact?.providerPlayerId&&m.providerEventId===exact?.providerEventId);
+  };
+  const upgrade=picks.some(priorIncomplete);
   const update=games.has(gameKey(picks[0].r,tier));
-  const head0=n=>(tier==="goblin"?"🟢":"🔵")+" **"+TIER+" Watchlist — PrizePicks "+g.sport+"** · "+g.pair.join(" vs ")+" · "+pt(g.start)+(update?"\nUpdate · "+n+" new or changed "+TIER+" pick"+(n===1?"":"s"):"\nTop "+n+" of "+best.size+" verified "+TIER+" offers by research score")+(tier==="standard"?" (best side per player and market)":"")+"\n\n";
+  const head0=n=>(tier==="goblin"?"🟢":"🔵")+" **"+TIER+" Watchlist — PrizePicks "+g.sport+"** · "+g.pair.join(" vs ")+" · "+pt(g.start)+(update?(upgrade?"\nContext completed · ":"\nUpdate · ")+n+" new or changed "+TIER+" pick"+(n===1?"":"s"):"\nTop "+n+" of "+best.size+" verified "+TIER+" offers by research score")+(tier==="standard"?(requireFullContext?" (best side per exact threshold)":" (best side per player and market)"):"")+"\n\n";
   const head=head0(picks.length);
-  const footer="\n\nResearch only: uncalibrated scores, not probabilities or qualified picks. Original offer verified in capture "+g.observedAt+" UTC; participation and live availability unverified. Opp = team total allowed to all players, not position-specific.";
+  const footer="\n\nResearch only: uncalibrated scores, not probabilities or qualified picks. Original offer verified in capture "+g.observedAt+" UTC; "+(requireFullContext?"full-context score verified as of capture; recheck current availability.":"participation and live availability unverified.")+" Opp = team total allowed to all players, not position-specific.";
   let body=lines.join("\n\n");
   while(lines.length>1&&(head+body+footer).length>1900){lines.pop();body=lines.join("\n\n");}
-  const shown=picks.slice(0,lines.length);stats.selected-=picks.length-shown.length;
+  const shown=picks.slice(0,lines.length);offset+=requireFullContext?shown.length:eligible.length;stats.selected-=picks.length-shown.length;
   const content=head0(shown.length)+body+footer;
-  out.push({id:hash(JSON.stringify([tier==="goblin"?"es_goblin_watchlist_v3":"es_standard_watchlist_v1",g.sport,g.start,g.pair,update?["update",...shown.map(x=>selectionKey(x.r,tier)).sort()]:shown.map(x=>x.member)])),dest,platform:"PrizePicks",deliveryType:"watchlistBatch",expiresAt:g.start,content,
-   members:shown.map(({r,o})=>({...(tier==="goblin"?{}:{tier}),offerId:o.offerId,sport:g.sport,sourceDigest:r.sourceDigest,observedAt:r.observedAt,player:r.player,team:r.team,opponent:r.opponent,market:r.market,line:r.line,side:r.side,gameStartAt:r.gameStartAt,score:r.contextResearch.score}))});
+  const item={id:hash(JSON.stringify([tier==="goblin"?"es_goblin_watchlist_v3":"es_standard_watchlist_v1",g.sport,g.start,g.pair,update?["update",...shown.map(x=>selectionKey(x.r,tier)).sort()]:shown.map(x=>x.member)])),dest,platform:"PrizePicks",deliveryType:"watchlistBatch",expiresAt:g.start,content,
+   members:shown.map(({r,o,score})=>({...(tier==="goblin"?{}:{tier}),offerId:o.offerId,sport:g.sport,sourceDigest:r.sourceDigest,observedAt:r.observedAt,player:r.player,team:r.team,opponent:r.opponent,market:r.market,line:r.line,side:r.side,gameStartAt:r.gameStartAt,score,...((priorIncomplete({r,o}))?{researchContext:"complete",candidateId:priorIncomplete({r,o}).candidateId,playerId:priorIncomplete({r,o}).playerId,eventId:priorIncomplete({r,o}).eventId,providerPlayerId:priorIncomplete({r,o}).providerPlayerId,providerEventId:priorIncomplete({r,o}).providerEventId}:{})}))};
+  if(requireFullContext&&!fullContextDelivery.admit(item,shown.map(x=>x.context))){miss("context_admission_failed");continue;}
+  out.push(item);
+  }
  }
  stats.batches=out.length;
  return {items:out,stats};
@@ -371,23 +399,60 @@ function watchlistWindowException(t,flag){
  return p.year+"-"+p.month+"-"+p.day==="2026-12-13"&&m>=570&&m<=599;
 }
 // Reserve in the archive before posting; confirm after a receipt whose channel matches. Ambiguous outcomes are not resent.
-async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false,windowException=null,record=null}={}){
- if(windowException!==null&&items.some(it=>it.dest!=="goblinWatchlist"))throw Error("window_exception_scope");
+// A previous reservation is never replayed. Confirm only a uniquely matching bot message in the exact
+// authorized destination, after the reservation and within the original HTTP retry horizon.
+async function recoverDelivery(a,token,channel,base,it,client,botId,now,record){
+ try{
+  const raw=await a.read(base+"-reserved.json",{missingOk:true});
+  const reservation=JSON.parse(raw?.toString()??"null"),at=Date.parse(reservation?.at);
+  if(it.deliveryType==="incompleteContextResearch"){
+   const saved=reservation?.item;
+   if(saved?.id!==it.id||saved.dest!==it.dest||saved.platform!==it.platform||saved.deliveryType!==it.deliveryType||reservation.itemDigest!==hash(JSON.stringify(saved)))return false;
+   it=saved; // Use the original admitted content and source clock, not a later board revision.
+  }
+  if(!Number.isFinite(at)||at>now()-60000||!snow(botId))return false;
+  const after=((BigInt(Math.max(0,at-1420070400000-1)))<<22n).toString();
+  const response=await api(client,token,"GET","/channels/"+channel+"/messages?after="+after+"&limit=100");
+  if(response.status!==200)return false;
+  const data=await response.json();
+  if(!Array.isArray(data)||data.length>=100)return false;
+  const nonce=hash(base).slice(0,24);
+  const hits=data.filter(j=>snow(j?.id)&&j.channel_id===channel&&j.author?.id===botId&&j.content===it.content&&
+   Number.isFinite(Date.parse(j.timestamp))&&Date.parse(j.timestamp)>=at&&Date.parse(j.timestamp)<=Math.min(now(),at+120000)&&
+   (it.deliveryType!=="incompleteContextResearch"||Date.parse(j.timestamp)<it.expiresAt)&&
+   (j.nonce==null||String(j.nonce)===nonce));
+  if(hits.length!==1)return false;
+  const j=hits[0],key=base+"-confirmed.json",bytes=Buffer.from(JSON.stringify({kind:"discord_delivery_receipt_v2",proof:hash(channel+"|"+j.id)})+"\n");
+  // If delivery was interrupted before confirmation, register the actually delivered picks with the original clock.
+  if(it.members?.length){if(!record)return false;await record(it.members,Date.parse(j.timestamp));}
+  await a.putIfAbsent(key,bytes);
+  const got=await a.read(key);return Buffer.isBuffer(got)&&got.equals(bytes);
+ }catch{return false;}
+}
+async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false,windowException=null,record=null,researchDeadline=Infinity}={}){
+ if(windowException!==null&&items.some(it=>it.dest!=="goblinWatchlist"||it.deliveryType==="incompleteContextResearch"))throw Error("window_exception_scope");
  const blocked=t=>protectedWindow(t)&&!watchlistWindowException(t,windowException);
  const token=env.DISCORD_BOT_TOKEN,res={sent:0,alreadyClaimed:0,unconfirmedClaims:0,failed:0,expired:0,byDest:{},routingMode:cfg.split?"split":"legacy",byRoute:{}};
  const sentMembers=[];Object.defineProperty(res,"sentMembers",{value:sentMembers,enumerable:false});
- const capSent={};
+ const capSent={};let recoveryAttempts=0;
+ const recover=async (channel,base,it)=>{if(!production||recoveryAttempts>=10)return false;recoveryAttempts++;
+  if(!await recoverDelivery(a,token,channel,base,it,client,botId,now,record))return false;
+  res.recoveredClaims=(res.recoveredClaims??0)+1;return true;};
  if(production&&(!cfg.verifiedSchema||cfg.status!=="enabled"||!snow(botId)))throw Error("production_config_unverified");
  for(const it of items){
   if(blocked(now())){res.protectedWindow=true;break;}
-  // Existing destinations keep the 4-send cap per run; each watchlist channel has its own 4-send cap. With verified
-  // Goblin sport routes the cap is per routed channel (NFL, NHL, NBA, results), so one sport cannot starve another.
+  const incomplete=it.deliveryType==="incompleteContextResearch";
+  const research=incomplete||it.deliveryType==="watchlistBatch";
+  if(production&&research&&now()>=researchDeadline){res.deferredResearch=(res.deferredResearch??0)+1;continue;}
+  if(incomplete){if(!production||!record||!await incompleteDelivery.allowed(a,it,now(),{load:freshBoard.load,protectedWindow})){res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;continue;}}
+  else if(production&&!fullContextDelivery.allowed(it,now())){res.fullContextHeld=(res.fullContextHeld??0)+1;continue;}
+  // No numeric cap on research watchlists. Normal movement/recommendation and results routes retain their existing caps.
   const watchSent=(res.byDest.goblinWatchlist??0)+(res.byDest.standardWatchlist??0);
   const tier=it.dest==="standardWatchlist"?"standard":"goblin";
   const early=WATCHLIST_DESTS.has(it.dest)?(tier==="standard"?verifiedStandardRoutes:verifiedRoutes).get(cfg):null,pre=early?routing.selectRoute(it,early.active,tier):null;
   const capKey=pre?.status==="routed"?tier+"."+pre.key:it.dest;
-  if(production&&(WATCHLIST_DESTS.has(it.dest)?(capSent[capKey]??0)>=4:res.sent-watchSent>=4))continue;
-  if(!(DESTS.includes(it.dest)||WATCHLIST_DESTS.has(it.dest)&&watchlistChannel(cfg,it.dest)&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch","watchlistRecord","watchlistTest"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
+  if(production&&!research&&(WATCHLIST_DESTS.has(it.dest)?(capSent[capKey]??0)>=4:res.sent-watchSent>=4))continue;
+  if(!(DESTS.includes(it.dest)||WATCHLIST_DESTS.has(it.dest)&&watchlistChannel(cfg,it.dest)&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch","watchlistRecord","watchlistTest","incompleteContextResearch"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
   if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;continue;}
   const verified=verifiedRoutes.get(cfg);
   if(WATCHLIST_DESTS.has(it.dest)&&(env.REQUIRE_GOBLIN_ROUTES==="1"&&!verified||verified?.raw!==(env.ELITE_STRIKERS_GOBLIN_ROUTES||undefined)))throw Error("routes_unverified");
@@ -395,6 +460,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   if(it.dest==="standardWatchlist"&&((env.REQUIRE_STANDARD_ROUTES==="1"||env.ELITE_STRIKERS_STANDARD_ROUTES)&&!std||std?.raw!==(env.ELITE_STRIKERS_STANDARD_ROUTES||undefined)))throw Error("standard_routes_unverified");
   const target=early?routing.selectRoute(it,early.active,tier):{status:"legacy"};
   if(it.deliveryType==="watchlistTest"&&(target.status!=="routed"||target.key!==(it.testSport??"results")))throw Error("test_route_unverified");
+  if(incomplete&&(target.status!=="routed"||target.key!==it.members?.[0]?.sport)){res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;continue;}
   if(target.status==="blocked")throw Error("invalid_"+tier+"_route");
   const channel=target.status==="routed"?target.channel:WATCHLIST_DESTS.has(it.dest)?watchlistChannel(cfg,it.dest):cfg.split?cfg.split[it.platform]?.[it.dest]:cfg.channels[it.dest];
   if(!snow(channel))throw Error("unverified_platform_route");
@@ -409,18 +475,30 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
     else res.unconfirmedClaims++;
     continue;
    }
-   if(await a.read(ledger(channel)+"-reserved.json",{missingOk:true})){res.unconfirmedClaims++;continue;}
+   if(await a.read(ledger(channel)+"-reserved.json",{missingOk:true})){if(await recover(channel,ledger(channel),it))res.alreadyClaimed++;else res.unconfirmedClaims++;continue;}
   }
-  const confirmedKey=base+"-confirmed.json",reservedKey=base+"-reserved.json";
-  if(!await a.putIfAbsent(reservedKey,Buffer.from(JSON.stringify({at:new Date(now()).toISOString()})+"\n"))){
+  const confirmedKey=base+"-confirmed.json",reservedKey=base+"-reserved.json",reservedAt=now();
+  const reservation={at:new Date(reservedAt).toISOString(),...(incomplete?{item:it,itemDigest:hash(JSON.stringify(it))}:{})};
+  if(!await a.putIfAbsent(reservedKey,Buffer.from(JSON.stringify(reservation)+"\n"))){
    const existing=await a.read(confirmedKey,{missingOk:true});
    if(existing){let receipt;try{receipt=JSON.parse(existing.toString("utf8"));}catch{}if(receipt?.kind==="discord_delivery_receipt_v2"&&digest(receipt.proof)){res.alreadyClaimed++;continue;}}
-   res.unconfirmedClaims++;continue;
+   if(await recover(channel,base,it))res.alreadyClaimed++;else res.unconfirmedClaims++;continue;
   }
   if(blocked(now())||(it.expiresAt!==undefined&&!(it.expiresAt>now()))){res.expired++;continue;}
-  const r=await api(client,token,"POST","/channels/"+channel+"/messages",{content:it.content,nonce:hash(base).slice(0,24),enforce_nonce:true,allowed_mentions:{parse:[]}});
+  if(!incomplete&&production&&!fullContextDelivery.allowed(it,now())){res.fullContextHeld=(res.fullContextHeld??0)+1;continue;}
+  const r=await api(client,token,"POST","/channels/"+channel+"/messages",{content:it.content,nonce:hash(base).slice(0,24),enforce_nonce:true,allowed_mentions:{parse:[]}},incomplete?()=>incompleteDelivery.allowed(a,it,now(),{load:freshBoard.load,protectedWindow}):null);
+  if(r.stopped){res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;continue;}
   const j=r.status===200||r.status===201?await r.json():null;
   if(!j||!snow(j.id)||j.channel_id!==channel||(botId&&j.author?.id!==botId)||j.content!==it.content){res.failed++;break;}
+  const deliveredAt=Date.parse(j.timestamp);
+  if(incomplete){
+   // Never certify a late/ambiguous post as a timely candidate. Confirm the
+   // exact immutable post manifest before the delivery receipt; a failed
+   // manifest can then recover from the reserved original message safely.
+   if(!(deliveredAt>=reservedAt-2000&&deliveredAt<=now()+2000&&deliveredAt<it.expiresAt)){res.failed++;break;}
+   try{await record(it.members,deliveredAt);res.manifests=(res.manifests??0)+1;}
+   catch{res.manifestFailed=true;res.failed++;break;}
+  }
   const bytes=Buffer.from(JSON.stringify({kind:"discord_delivery_receipt_v2",proof:hash(channel+"|"+j.id)})+"\n");
   await a.putIfAbsent(confirmedKey,bytes);
   const got=await a.read(confirmedKey);if(!Buffer.isBuffer(got)||!bytes.equals(got))throw Error("delivery_receipt_readback_failed");
@@ -429,20 +507,32 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   if(it.members)sentMembers.push(...it.members);
   // Record each confirmed watchlist batch before sending the next one, so a later failure in this run can never
   // leave a confirmed pick out of the history that suppresses repeats. A failed record stops all further sends.
-  if(it.members?.length&&record){
+  if(!incomplete&&it.members?.length&&record){
    try{await record(it.members);res.manifests=(res.manifests??0)+1;}
    catch{res.manifestFailed=true;res.failed++;break;}
   }
   // Only increment after the exact Discord response and immutable receipt readback succeed.
   // Report fixed enums only, never names, thresholds, channel IDs, message IDs or content.
-  const type=["namedObservation","watchlistBatch","watchlistRecord","watchlistTest","qualified","aggregate"].includes(it.deliveryType)?it.deliveryType:"other";
+  const type=["namedObservation","watchlistBatch","watchlistRecord","watchlistTest","qualified","aggregate","incompleteContextResearch"].includes(it.deliveryType)?it.deliveryType:"other";
   const routeKey=target.status==="routed"?tier+"."+target.key+"."+type:(cfg.split?it.platform:"legacy")+"."+it.dest+"."+type;
   res.byRoute[routeKey]=(res.byRoute[routeKey]??0)+1;
  }
  return res;
 }
-module.exports={watchlistHistory,WATCHLIST_DESTS,watchlistWindowException,config,route,digests,verify,deliver,productionItems,namedObservations,goblinWatchlist,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
+async function productionWatchlists(a,report,inputs,now,convert,posted,verifiedDestinations,proofs=null){
+ const fullContextProofs=proofs??await fullContext.readProofs(a,report,now,day);
+ const build=tier=>!posted?{items:[],stats:{status:"history_unavailable"}}:verifiedDestinations[tier+"Watchlist"]==="verified"?
+   goblinWatchlist(report,inputs,now,convert,{tier,posted,requireFullContext:true,fullContextProofs}):{items:[],stats:{status:"destination_unverified"}};
+ return {goblin:build("goblin"),standard:build("standard")};
+}
+async function productionIncompleteResearch(a,fresh,now,convert,posted,verifiedDestinations,{clock=Date.now}={}){
+ const proofs=await fullContext.readProofs(a,fresh?.report,now,day);
+ const result=await incompleteDelivery.prepare(a,fresh,proofs,now,convert,posted,{load:freshBoard.load,clock,protectedWindow});
+ return {...result,items:result.items.filter(x=>verifiedDestinations[x.dest]==="verified")};
+}
+module.exports={productionIncompleteResearch,productionWatchlists,watchlistHistory,WATCHLIST_DESTS,watchlistWindowException,config,route,digests,verify,deliver,productionItems,namedObservations,goblinWatchlist,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
 if(require.main===module)(async()=>{
+ const researchDeadline=Date.now()+10.5*60000;
  const mode=process.env.ES_MODE??"verify",cfg=config(process.env);
  const exception=mode==="deliver"&&watchlistWindowException(Date.now(),process.env.ES_WINDOW_EXCEPTION)?process.env.ES_WINDOW_EXCEPTION:null;
  if(protectedWindow(Date.now())&&!exception){console.log(JSON.stringify({status:"protected_window_skip",paidRequests:0}));return;}
@@ -465,11 +555,11 @@ if(require.main===module)(async()=>{
   const approval=read("data/approved-individual-prop-research.json"),q=read("data/model-qualification.json");
   const items=cfg.split?["PrizePicks","Underdog"].flatMap(platform=>productionItems(report?{...report,movement:(report.movement??[]).filter(m=>m.platform===platform)}:null,platform==="PrizePicks"?approval:underdogDiscordAllowed(cfg)?approval:null,now,null,q,platform==="Underdog"&&underdogDiscordAllowed(cfg)).map(it=>({...it,platform}))):productionItems(report,approval,now,null,q);
   let watchlistStats=null;
-  if((report?.ownerApprovedDerivedPartnerPublication===true||underdogDiscordAllowed(cfg))&&Array.isArray(report?.movement)){
+  if(cfg.verifiedSchema){
    try{
     const {discover}=require("./multisport-board-model-intake.cjs"),{fromPartner}=require("./morning-paper-research.cjs");
-    const priorRuns=(report.results??[]).filter(r=>r.lane==="manual"&&/^\d+$/.test(r.sourceRun??"")).map(r=>r.sourceRun);
-    const inputs=await discover(a,day(now),new Date(now).toISOString(),null,priorRuns);
+    const priorRuns=(report?.results??[]).filter(r=>r.lane==="manual"&&/^\d+$/.test(r.sourceRun??"")).map(r=>r.sourceRun);
+    const inputs=report?await discover(a,day(now),new Date(now).toISOString(),null,priorRuns):[];
     const named=namedObservations(report,inputs,now,fromPartner);
     const under=namedUnderdogObservations(report,inputs,now,require("./morning-underdog-paper-input.cjs").offers,cfg);
     const combined=[];for(let i=0;i<Math.max(named.length,under.length);i++){if(named[i])combined.push(named[i]);if(under[i])combined.push(under[i]);}
@@ -481,18 +571,36 @@ if(require.main===module)(async()=>{
      process.exitCode=1;
      console.log(JSON.stringify({watchlist:"history_unavailable"}));
     }
-    const wl=!posted?{items:[],stats:{status:"history_unavailable"}}:v.destinations.goblinWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{posted}):{items:[],stats:{status:"destination_unverified"}};
-    const sw=!posted?{items:[],stats:{status:"history_unavailable"}}:v.destinations.standardWatchlist==="verified"?goblinWatchlist(report,inputs,now,fromPartner,{tier:"standard",posted}):{items:[],stats:{status:"destination_unverified"}};
-    watchlistStats={goblin:wl.stats,standard:sw.stats};const watchlist=[...wl.items,...sw.items];
+    // Archived 6/9 AM report still drives movement notices. Current watchlists
+    // use the fresh, exact native offer subset and its own restricted score
+    // packet. Do not silently rank an older board when a fresh poll supersedes it.
+    let watchReport=report,watchInputs=inputs,freshContext=null;
+    if(posted&&!exception){
+     try{
+      const fresh=await require("./fresh-watchlist-context.cjs").runBounded(a);
+      console.log(JSON.stringify({freshWatchlist:fresh.status,scopes:fresh.stats,evidence:fresh.evidence??{},paidRequests:0}));
+      if(fresh.status!=="manifest_missing"){watchReport=fresh.report??null;watchInputs=fresh.inputs??[];}
+      if(fresh.status==="fresh_evaluated")freshContext=fresh;
+     }catch{watchReport=null;watchInputs=[];console.log(JSON.stringify({freshWatchlist:"source_or_context_unverified"}));}
+    }
+    const proofs=await fullContext.readProofs(a,watchReport,Date.now(),day);
+    const {goblin:wl,standard:sw}=await productionWatchlists(a,watchReport,watchInputs,Date.now(),fromPartner,posted,v.destinations,proofs);
+    let partial={items:[],stats:{status:"fresh_context_unavailable"}};
+    if(freshContext&&posted&&!exception){
+     try{partial=await productionIncompleteResearch(a,freshContext,Date.now(),fromPartner,posted,v.destinations);}
+     catch{partial={items:[],stats:{status:"pending_context_ledger_unverified"}};}
+    }
+    const partialItems=partial.items.filter(x=>v.destinations[x.dest]==="verified");
+    watchlistStats={goblin:wl.stats,standard:sw.stats,incompleteContextResearch:partial.stats};const watchlist=[...wl.items,...sw.items,...partialItems];
     // Window exception: only the watchlist for games starting within the next hour.
     if(exception)items.splice(0,items.length,...watchlist.filter(x=>x.expiresAt<=now+3600000));
-    else items.splice(0,items.length,...recs,...watchlist,...combined,...summaries);
+    else items.splice(0,items.length,...recs,...combined,...summaries,...watchlist);
    }catch{console.log(JSON.stringify({namedObservations:"archive_input_unverified"}));}
   }
   if(exception&&items.some(x=>x.dest!=="goblinWatchlist"))items.splice(0,items.length);
   // Record exactly which watchlist picks were confirmed, for the daily graded record, one manifest per confirmed batch.
   const {recordPosts}=require("./goblin-watchlist-record.cjs");
-  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true,windowException:exception,record:m=>recordPosts(a,day(now),m,now)});
+  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true,windowException:exception,researchDeadline,record:(m,postedAt=Date.now())=>recordPosts(a,day(postedAt),m,postedAt)});
   const watchlistManifest=out.manifestFailed?"failed":out.manifests?"recorded":null;
   if(out.manifestFailed)process.exitCode=1;
   console.log(JSON.stringify({watchlistManifest}));

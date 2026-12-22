@@ -62,7 +62,7 @@ function specialist(o,name,at){
 function statusEvidence(x,at){
  if(!x)return {status:"unknown",positiveParticipationVerified:false};
  const status=String(x.status??"").toLowerCase();
- if(!["out","doubtful","questionable","probable","available","active"].includes(status)||!clockOK(x.reportedAt,at)||!digest(x.receiptDigest))return {status:"unknown",positiveParticipationVerified:false};
+ if(!["out","doubtful","questionable","probable","available","active","conflict","inactive"].includes(status)||!clockOK(x.reportedAt,at)||!digest(x.receiptDigest))return {status:"unknown",positiveParticipationVerified:false};
  return {status,reportedAt:x.reportedAt,digest:x.receiptDigest,positiveParticipationVerified:x.positiveParticipationVerified===true};
 }
 function candidate(o,index,at,status=null,{archivedTiers=false}={}){
@@ -71,7 +71,7 @@ function candidate(o,index,at,status=null,{archivedTiers=false}={}){
  const h=past(index,o,at);if(h.length<7)return null;
  const long=h.slice(0,80),h2h=long.filter(r=>r.opponent===o.opponent),recent=h.slice(0,20);
  const availability=statusEvidence(status,at),missing=[];
- if(["out","doubtful"].includes(availability.status))return {revision:REV,status:"withheld_official_status",availability,knownThrough:at,approved:false,researchOnly:true};
+ if(["out","doubtful","conflict","inactive"].includes(availability.status))return {revision:REV,status:"withheld_official_status",availability,knownThrough:at,approved:false,researchOnly:true};
  const components=[{name:"incumbent",probability:o.probability}];
  // Long history and H2H are independently shrunk toward the recent baseline.
  const historical=empirical(long,o.line);

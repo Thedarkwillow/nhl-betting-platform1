@@ -53,19 +53,31 @@ async function persist(raw,archive,clock=()=>new Date().toISOString()){
  return {status:"restricted_position_packet_readback_verified",...proof,markets:[...new Set(d.rows.flatMap(r=>Object.keys(marketStats(d,r))))].sort(),
   games:new Set(d.rows.map(x=>x.eventId)).size,rawRowsPublished:0,paidRequests:0};
 }
-async function readPacket(archive,sport,at){
- if(!settings[sport]||!time(at))return null;
+async function readPacket(archive,sport,at,{diagnostics=null}={}){
+ // Count-only diagnostics; do not relax acceptance or fall back on corrupt
+ // retained evidence. Late receipts still cannot supply a historical cutoff.
+ const count=k=>{if(diagnostics)diagnostics[k]=(diagnostics[k]??0)+1;};
+ const read=async(k,opt)=>{try{return await archive.read(k,opt);}catch(e){count("rolePacketArchiveReadFailed");throw e;}};
+ if(!settings[sport]||!time(at)){count("rolePacketInvalidScope");return null;}
  for(let i=0;i<=7;i++)for(const version of ["2","1"]){
   const date=new Date(dt(at)-86400000*i).toISOString().slice(0,10),k=base(sport,date,version);
-  const raw=await archive.read(k+"/receipt.json",{missingOk:true});
-  if(!raw)continue;
-  const p=JSON.parse(raw);
-  if(p.kind!=="restricted_position_packet_receipt_v1"||p.sport!==sport||p.day!==date||!time(p.readbackAt)||!digest(p.sha256))throw Error("bad_position_receipt");
-  if(dt(p.readbackAt)>dt(at))continue;
-  const b=await archive.read(k+"/"+p.sha256+".json");
-  if(sha(b)!==p.sha256)throw Error("bad_position_packet_digest");
-  const d=validate(JSON.parse(b));
-  if(d.rows.length!==p.rows||!d.kind.endsWith("_v"+version)||d.sport!==sport||d.observedAt.slice(0,10)!==date||dt(d.observedAt)>dt(p.readbackAt))throw Error("bad_position_packet_binding");
+  const raw=await read(k+"/receipt.json",{missingOk:true});
+  if(!raw){count("rolePacketReceiptMissing");continue;}
+  let p;try{p=JSON.parse(raw);}catch(e){count("rolePacketReceiptInvalid");throw e;}
+  if(!p||p.kind!=="restricted_position_packet_receipt_v1"||p.sport!==sport||p.day!==date||!digest(p.sha256)){
+   count("rolePacketReceiptInvalid");throw Error("bad_position_receipt");
+  }
+  if(!time(p.readbackAt)){count("rolePacketReceiptClockInvalid");throw Error("bad_position_receipt");}
+  if(dt(p.readbackAt)>dt(at)){count("rolePacketReceiptLate");continue;}
+  const b=await read(k+"/"+p.sha256+".json",{missingOk:true});
+  if(!b){count("rolePacketPayloadMissing");throw Error("missing_position_packet");}
+  if(sha(b)!==p.sha256){count("rolePacketDigestInvalid");throw Error("bad_position_packet_digest");}
+  let d;
+  try{d=validate(JSON.parse(b));}catch(e){count("rolePacketPayloadInvalid");throw e;}
+  if(d.rows.length!==p.rows||!d.kind.endsWith("_v"+version)||d.sport!==sport||d.observedAt.slice(0,10)!==date||dt(d.observedAt)>dt(p.readbackAt)){
+   count("rolePacketBindingInvalid");throw Error("bad_position_packet_binding");
+  }
+  count("rolePacketVerified");
   return {...d,readbackAt:p.readbackAt,packetSha256:p.sha256};
  }
  return null;

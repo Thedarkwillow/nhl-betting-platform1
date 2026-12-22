@@ -42,3 +42,28 @@ for(const sport of ["NBA","NHL"])test(sport+" uses proven full position cohorts 
  bucket.m.set(packetKey,Buffer.from("corruption"));
  await a.rejects(readPacket(bucket,sport,at),/bad_position_packet_digest/);
 });
+
+test("role packet diagnostics distinguish missing, late, invalid clock, corrupt and read failure without weakening replay",async()=>{
+ const {doc}=fixture("NBA"),bucket=store(),diag={};
+ a.equal(await readPacket(bucket,"NBA",at,{diagnostics:diag}),null);
+ a.deepEqual(diag,{rolePacketReceiptMissing:16});
+ const raw=Buffer.from(JSON.stringify(doc)),r=await persist(raw,bucket,()=>readAt);
+ const late={};a.equal(await readPacket(bucket,"NBA",observedAt,{diagnostics:late}),null);
+ a.deepEqual(late,{rolePacketReceiptMissing:15,rolePacketReceiptLate:1});
+ const good={};a.ok(await readPacket(bucket,"NBA",at,{diagnostics:good}));
+ a.deepEqual(good,{rolePacketReceiptMissing:1,rolePacketVerified:1});
+ const receiptKey=[...bucket.m.keys()].find(k=>k.endsWith("/receipt.json")),receipt=bucket.m.get(receiptKey);
+ bucket.m.set(receiptKey,Buffer.from(JSON.stringify({...JSON.parse(receipt),readbackAt:"unverified"})));
+ const badClock={};await a.rejects(readPacket(bucket,"NBA",at,{diagnostics:badClock}),/bad_position_receipt/);
+ a.equal(badClock.rolePacketReceiptClockInvalid,1);a.equal(badClock.rolePacketVerified,undefined);
+ bucket.m.set(receiptKey,Buffer.from("{"));const badReceipt={};
+ await a.rejects(readPacket(bucket,"NBA",at,{diagnostics:badReceipt}));a.equal(badReceipt.rolePacketReceiptInvalid,1);
+ bucket.m.set(receiptKey,receipt);
+ const bodyKey=[...bucket.m.keys()].find(k=>k.endsWith(r.sha256+".json"));
+ bucket.m.delete(bodyKey);const missingBody={};
+ const strictArchive={read:async(k,{missingOk=false}={})=>{if(!bucket.m.has(k)&&!missingOk)throw Error("fixture 404");return bucket.m.get(k)??null;}};
+ await a.rejects(readPacket(strictArchive,"NBA",at,{diagnostics:missingBody}),/missing_position_packet/);a.equal(missingBody.rolePacketPayloadMissing,1);a.equal(missingBody.rolePacketArchiveReadFailed,undefined);
+ const badDigest={};bucket.m.set(bodyKey,Buffer.from("corrupt"));
+ await a.rejects(readPacket(bucket,"NBA",at,{diagnostics:badDigest}),/bad_position_packet_digest/);a.equal(badDigest.rolePacketDigestInvalid,1);
+ const unavailable={};await a.rejects(readPacket({read:async()=>{throw Error("fixture unavailable");}},"NBA",at,{diagnostics:unavailable}),/fixture unavailable/);a.equal(unavailable.rolePacketArchiveReadFailed,1);
+});

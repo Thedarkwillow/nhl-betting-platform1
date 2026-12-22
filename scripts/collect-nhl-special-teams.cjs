@@ -14,7 +14,8 @@ function gameIds(root,limit){
  const ids=new Set();for(const f of fs.readdirSync(dir)){try{const d=JSON.parse(fs.readFileSync(path.join(dir,f)));if(/^\d{4}02\d{4}$/.test(d.eventId??""))ids.add(d.eventId);}catch{}}
  return [...ids].sort().reverse().slice(0,limit);
 }
-async function getJson(client,url){const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error("http_"+r.status);return JSON.parse(Buffer.from(await r.arrayBuffer()));}
+async function getRaw(client,url){const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error("http_"+r.status);return Buffer.from(await r.arrayBuffer());}
+async function getJson(client,url){return JSON.parse(await getRaw(client,url));}
 class Diag extends Error{constructor(code,detail){super(code);this.detail=detail;}}
 async function shifts(client,id){const pages=[];let loaded=0,total=null;
  for(let i=0;i<10;i++){const p=await getJson(client,officialShiftsUrl(id,{start:loaded,limit:500}));
@@ -49,6 +50,48 @@ function reconcileOfficial(allPlayers,official){
  return {players:players.length,goaliesExcluded:goalies,unknownPosition:unknownPos,matched,missingOfficial:missing,badOfficial:bad,exact,within2s:within2,meanAbsSeconds:matched?Math.round(absSum/matched*100)/100:null,p95AbsSeconds:diffs.length?diffs[Math.floor(diffs.length*.95)]:null};
 }
 
+// Only reuse the existing authorized and independently reconciled Event
+// Summary/boxscore/landing route for an exact *final* PBP game. It is not a
+// retry of a denied endpoint and never substitutes a missing count with zero.
+const digestOk=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+function toiExpected(pbp,id){
+ const teams=[pbp.awayTeam?.abbrev,pbp.homeTeam?.abbrev].sort(),t=Date.parse(pbp.startTimeUTC);
+ if(String(pbp.id)!==String(id)||!["OFF","FINAL"].includes(pbp.gameState)||!Number.isFinite(t)||
+  !teams.every(x=>typeof x==="string"&&/^[A-Z]{2,3}$/.test(x))||teams[0]===teams[1]||
+  !/^\d{4}-\d{2}-\d{2}$/.test(pbp.gameDate??"")||
+  ![pbp.awayTeam,pbp.homeTeam].every(x=>Number.isSafeInteger(x.id)&&Number.isSafeInteger(x.score)&&x.score>=0)||
+  pbp.awayTeam.id===pbp.homeTeam.id||!Array.isArray(pbp.rosterSpots))return null;
+ return {eventId:String(id),startAt:pbp.startTimeUTC,teams};
+}
+function verifiedSummary(raw,pbp,expected,rec,shifts){
+ const P=require("../src/nhl-power-play-evidence.cjs"),box=JSON.parse(raw.box),landing=JSON.parse(raw.landing);
+ if([box,landing].some(x=>x.gameDate!==pbp.gameDate||["awayTeam","homeTeam"].some(k=>x[k]?.abbrev!==pbp[k].abbrev||x[k]?.score!==pbp[k].score)))throw Error("fallback_game_identity");
+ const rows=P.parse(raw.event.toString("utf8"),box,landing,expected);
+ const skaters=rec.players.filter(x=>x.pos!=="G"),roster=new Map();
+ for(const r of pbp.rosterSpots){if(roster.has(r.playerId))throw Error("fallback_duplicate_roster");roster.set(r.playerId,r);}
+ const sideById=new Map([[pbp.awayTeam.id,pbp.awayTeam.abbrev],[pbp.homeTeam.id,pbp.homeTeam.abbrev]]);
+ const byId=new Map(rows.map(r=>[Number(r.playerId),r]));
+ if(rows.length!==36||skaters.length!==36||byId.size!==36||rec.issues.length||skaters.some(p=>{
+  const r=byId.get(p.playerId),ro=roster.get(p.playerId);
+  return !r||!ro||sideById.get(ro.teamId)!==r.team||ro.positionCode!==p.pos||p.pos!==r.position||
+   ![p.total,p.pp,p.pk,p.ev].every(Number.isSafeInteger)||Math.abs(p.total-r.totalSeconds)>1||
+   Math.abs(p.pp-r.ppSeconds)>1||Math.abs(p.pk-r.shSeconds)>1||Math.abs(p.ev-r.evSeconds)>1;
+ })||shifts.some(s=>byId.has(s.playerId)&&roster.get(s.playerId)?.teamId!==s.teamId))throw Error("fallback_strength_reconcile");
+ return {rows,reconciliation:reconcileOfficial(rec.players,new Map(rows.map(r=>[Number(r.playerId),{pp:r.ppSeconds,sh:r.shSeconds}])))};
+}
+async function retainedSummary(a,expected,at){
+ const k="morning/nhl-pp-workload-v1/games/"+expected.eventId,rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)return null;
+ const r=JSON.parse(rb),t=Date.parse(at);
+ if(r.kind!=="restricted_nhl_pp_workload_receipt_v1"||!digestOk(r.digest)||!(Date.parse(r.readbackAt)<=t))throw Error("fallback_receipt_unverified");
+ const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest)throw Error("fallback_archive_digest");
+ const p=JSON.parse(b);
+ if(p.kind!=="restricted_nhl_pp_workload_v1"||p.gameId!==expected.eventId||Date.parse(p.startAt)!==Date.parse(expected.startAt)||
+  JSON.stringify(p.teams)!==JSON.stringify(expected.teams)||!(digestOk(p.positionDigest)||digestOk(p.scheduleDigest))||
+  !(Date.parse(expected.startAt)<Date.parse(p.observedAt)&&Date.parse(p.observedAt)<=Date.parse(r.readbackAt)))throw Error("fallback_archive_contract");
+ const raw={};for(const name of ["event","box","landing"]){const d=p.digests?.[name];if(!digestOk(d))throw Error("fallback_source_digest");const v=await a.read(k+"/"+name+"-"+d);
+  if(!v||v.length>2e6||sha(v)!==d)throw Error("fallback_source_readback");raw[name]=v;}
+ return {raw,p,receiptDigest:r.digest,readbackAt:r.readbackAt};
+}
 // Incremental restricted-storage collection. Regular-season IDs are sequential (YYYY02NNNN). A game is stored once (immutable,
 // readback-verified) and never re-requested. Unfinished games and shift charts that are not yet published (total 0) are skipped
 // without storing, and a season frontier ends after two consecutive non-final games. Stops on 401/403/429.
@@ -56,7 +99,7 @@ const SEASON_GAMES=1312,FINAL=new Set(["FINAL","OFF"]);
 const gameKey=id=>BASE+"/"+id+".json";
 async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=40,maxRequests=200,delayMs=2500,now=()=>new Date().toISOString()}){
  const out={kind:"nhl_special_teams_archive_run_v1",stored:0,alreadyArchived:0,notFinal:0,shiftsNotPublished:0,recentlyUnpublishedSkipped:0,seasonsSkippedForUnpublishedShifts:[],failures:{},requests:0,stoppedBy:null,perSeason:{},
-  requestsByStage:{},failuresByStage:{},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
+  requestsByStage:{},failuresByStage:{},officialToiFallback:{attempted:0,verified:0,retainedSources:0,liveSources:0,failures:{}},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
  // Unpublished shifts and HTTP 400 have different evidence. A 400 is not proof a game or stat is absent.
  const RETRY_DAYS=3,UNPUBLISHED_STREAK=10,BAD_REQUEST_LIMIT=3,BAD_REQUEST_MS=72*3600000,day=d=>String(d).slice(0,10);
  const sourceStages=new Set(["pbp","shifts","official_toi"]);
@@ -84,9 +127,9 @@ async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],ma
   out.http400MarkersVerified++;
  };
  const pause=ms=>new Promise(r=>setTimeout(r,ms));
- const call=async(stage,url)=>{if(out.requests>=maxRequests){out.stoppedBy="request_cap";throw new Diag("request_cap",{});}
+ const call=async(stage,url,{raw=false}={})=>{if(out.requests>=maxRequests){out.stoppedBy="request_cap";throw new Diag("request_cap",{});}
   if(out.requests&&delayMs)await pause(delayMs);out.requests++;out.requestsByStage[stage]=(out.requestsByStage[stage]??0)+1;
-  try{return await getJson(client,url);}catch(e){if(/^http_(401|403|429)$/.test(e.message))out.stoppedBy=e.message;throw e;}};
+  try{return await (raw?getRaw:getJson)(client,url);}catch(e){if(/^http_(401|403|429)$/.test(e.message))out.stoppedBy=e.message;throw e;}};
  const failure=(stage,k)=>{out.failures[k]=(out.failures[k]??0)+1;const s=out.failuresByStage[stage]??={};s[k]=(s[k]??0)+1;};
  for(const season of seasons){
   const ps=out.perSeason[season]={stored:0,already:0};let nonFinal=0,unpublished=0,bad=0;
@@ -112,8 +155,30 @@ async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],ma
     if(!pages.length){if(++unpublished>=UNPUBLISHED_STREAK){out.seasonsSkippedForUnpublishedShifts.push(season);break;}continue;}
     unpublished=0;stage="shift_validation";
     const rows=validateShiftPages(pages,id).filter(r=>r.typeCode===517),rec=reconstruct(pbp,rows);
-    stage="official_toi";const rc=reconcileOfficial(rec.players,parseToi(await call(stage,toiUrl(id))));
-    stage="archive";const bytes=Buffer.from(JSON.stringify({kind:"nhl_special_teams_game_v1",gameId:String(id),observedAt:now(),source:"official NHL play-by-play, shiftcharts and skater timeonice",...rec,reconciliation:rc})+"\n");
+    stage="official_toi";let rc,officialTotalsSource="nhl_skater_timeonice",officialTotalsEvidence=null;
+    try{rc=reconcileOfficial(rec.players,parseToi(await call(stage,toiUrl(id))));}catch(e){
+     const expected=toiExpected(pbp,id);
+     if(e.message!=="http_400"||out.stoppedBy||!expected||!(Date.parse(expected.startAt)<Date.parse(now())))throw e;
+     const diag=out.officialToiFallback;diag.attempted++;
+     try{
+      const existing=await retainedSummary(archive,expected,now());let raw;
+      if(existing)raw=existing.raw;
+      else{
+       raw={};const urls=require("./collect-nhl-power-play-workload.cjs").urls(String(id));
+       for(const [name,url] of Object.entries(urls)){
+        const b=await call("official_toi_fallback_"+name,url,{raw:true});if(!b.length||b.length>2e6)throw Error("fallback_source_size");raw[name]=b;
+       }
+      }
+      const proof=verifiedSummary(raw,pbp,expected,rec,rows);
+      if(existing&&JSON.stringify(existing.p.rows)!==JSON.stringify(proof.rows))throw Error("fallback_archive_reparse");
+      const digests=Object.fromEntries(Object.entries(raw).map(([name,b])=>[name,sha(b)]));
+      if(!existing)for(const [name,b] of Object.entries(raw))await immutable(archive,BASE+"/official-totals/"+id+"/"+name+"-"+digests[name],b);
+      rc=proof.reconciliation;officialTotalsSource="nhl_verified_event_summary";
+      officialTotalsEvidence={digests,...(existing?{receiptDigest:existing.receiptDigest,receiptReadbackAt:existing.readbackAt}:{}),source:existing?"retained_verified_pp_workload":"official_event_summary_box_landing"};
+      diag.verified++;diag[existing?"retainedSources":"liveSources"]++;failure("official_toi","http_400");
+     }catch(f){const k=/^[a-z0-9_]+$/.test(f.message)?f.message:"fallback_unverified";diag.failures[k]=(diag.failures[k]??0)+1;if(out.stoppedBy)throw f;throw e;}
+    }
+    stage="archive";const bytes=Buffer.from(JSON.stringify({kind:"nhl_special_teams_game_v1",gameId:String(id),observedAt:now(),source:officialTotalsSource==="nhl_skater_timeonice"?"official NHL play-by-play, shiftcharts and skater timeonice":"official NHL play-by-play, shiftcharts and exact verified Event Summary",...rec,reconciliation:rc,officialTotalsSource,...(officialTotalsEvidence?{officialTotalsEvidence}:{})})+"\n");
     await immutable(archive,gameKey(id),bytes);out.stored++;ps.stored++;
    }catch(e){
     if(e.message==="request_cap"&&out.stoppedBy)return out;

@@ -10,6 +10,12 @@ on:
       timezone: America/Los_Angeles
     - cron: '40 4 * * *'
       timezone: America/Los_Angeles
+    # GitHub fires these hours late (the 03:10/04:40 runs of Dec 22 arrived at 09:56, inside a protected window, and
+    # skipped). Afternoon and evening runs land outside the windows; their packet serves the next day's freezes.
+    - cron: '10 13 * * *'
+      timezone: America/Los_Angeles
+    - cron: '10 18 * * *'
+      timezone: America/Los_Angeles
   pull_request:
     paths: &paths
       - 'scripts/nhl-role-usage-challenger.py'

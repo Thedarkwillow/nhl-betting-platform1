@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-22T05:55:26Z",
+  "updatedAt": "2026-12-22T05:57:18Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -640,15 +640,17 @@
       "status": "active",
       "paths": [
         ".github/workflows/moneypuck-skater-context-research.yml",
+        "docs/development-reports/2026-12-21-moneypuck-authorized-research.md",
+        "scripts/archive-moneypuck-skater-context.cjs",
         "scripts/collect-moneypuck-skater-context.py",
-        "scripts/moneypuck-skater-context-research.cjs",
-        "test/test_moneypuck_skater_context.py",
-        "test/moneypuck-skater-context.test.cjs"
+        "src/moneypuck-skater-context.cjs",
+        "test/moneypuck-skater-context.test.cjs",
+        "test/test_moneypuck_skater_context.py"
       ],
       "prs": [
         1369
       ],
-      "lastVerified": "Owner reported permission for internal research Dec21; no redundant inquiries sent. #1369 merged c4cf50df after five applicable CI successes. Actual main-only authorized season=2026 run 50984786272 verified restricted digest readback at 2026-12-22 05:54Z: 21,023 valid source player-games/584 games, 14,336 official final rows, 14,146 matched across 584 games, 6,795 missing official, 82 stat mismatch, zero identity conflicts/invalid/duplicate, all 14,146 defensive xG and danger context covered. Source xG independently verified false, production weights false, zero paid requests.",
+      "lastVerified": "Owner reported permission for internal research Dec21; no redundant inquiries sent. #1369 merged c4cf50df after five applicable CI successes. Actual main-only authorized season=2026 run 50984786272 verified restricted digest readback at 2026-12-22 05:54Z: 21,023 valid source player-games/584 games, 14,336 official final rows, 14,146 matched across 584 games, 6,795 missing official, 82 stat mismatch, zero identity conflicts/invalid/duplicate, all 14,146 defensive xG and danger context covered. Source xG independently verified false, production weights false, zero paid requests. Read-only sample of 27 public-completed official fact documents for seasons 2023–25 showed 668 exact skater stat/TOI rows across 27 games, plus 55 goalie rows without skater goals/SOG. These older sampled games have incomplete retained skater populations relative to a full roster; actual 2026 missing membership still requires per-game completeness and source-clock audit, not a reason to assume zeros or widen gates.",
       "next": "No same-day second season download; distinguish missing official versus mismatching stats and reconcile only genuine exact independent final/readback. Models may consume restricted evidence chronologically with exact pregame availability—no backdating, raw data publication, xG truth claims or weight activation; distinct older years only at future authorized eligible opportunity.",
       "dependsOn": "Reported internal data research permission does not establish commercial/public raw redistribution rights or unknown endpoint costs. Sportradar/Fantasy Points credential scope unverified; no requests to unknown-cost endpoints."
     },

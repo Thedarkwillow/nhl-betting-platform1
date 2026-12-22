@@ -45,6 +45,18 @@ async function attachSportsbook(a,sport,at,offers,{read,forOffer,revisionFor,loo
  }
  return {source:"PropLine",matched:matched.length,sameScoreEligible:scored.length,verifiedFit,fitReadStatus,paidRequests:0};
 }
+// Bounded, counts-only diagnostics. No source/player IDs, raw errors or scores
+// are added here; zero admitted inputs does not prove provider unavailability.
+const LINEUP_STATES=["no_supported_current_condition","no_archived_baseline","insufficient_workload_history","insufficient_power_play_workload_history","withheld_player_availability","invalid_conditioned_distribution","scored","no_source_reader"];
+const LINEUP_INPUTS=["knownEvents","rolePacketRows","previewPackets","nflRoleClaims","providerClaims","publishedFiveClaims","goalieClaims","nbaHistoricalRoles","nhlHistoricalRoles","nflSnapPacketPresent"];
+const LINEUP_STAGES=["archived_context_prepare","archive_inputs","position_history","identity_bind","nfl_history","conditioned_scoring"];
+const aggregateCounts=(v,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(v??{},k)&&Number.isSafeInteger(v[k])&&v[k]>=0&&v[k]<=1000000).map(k=>[k,v[k]]));
+function lineupDiagnostics(c){
+ const status=["evaluated","source_or_scoring_unavailable","no_eligible_offers"].includes(c?.status)?c.status:"not_available";
+ return {lineupStatus:status,lineupFailureStage:status==="source_or_scoring_unavailable"&&LINEUP_STAGES.includes(c.failureStage)?c.failureStage:null,
+  lineupStates:aggregateCounts(c?.states,LINEUP_STATES),lineupInputs:aggregateCounts(c?.inputs,LINEUP_INPUTS)};
+}
+const rowCount=v=>Array.isArray(v)?v.length:0;
 async function contextTrial(a,board,offers,events,hist,{revisionFor=()=>null}={}){
  const all=require("./archived-all-tier-context.cjs");
  let prepared=null,participation=null;
@@ -70,8 +82,11 @@ async function contextTrial(a,board,offers,events,hist,{revisionFor=()=>null}={}
   }
   return prepared;
  }});
- if(!prepared||!offers.length)return stats;
+ if(!offers.length){stats.lineupConditioned={status:"no_eligible_offers"};return stats;}
+ if(!prepared){stats.lineupConditioned={status:"source_or_scoring_unavailable",failureStage:"archived_context_prepare"};return stats;}
  const at=board.observedAt,sport=board.sport,known=events.filter(e=>e.sport===sport&&dt(e.observedAt)<=dt(at));
+ let stage="archive_inputs";
+ const inputs={knownEvents:known.length};
  try{
   const A=require("./lineup-conditioned-receipts.cjs"),P=require("./lineup-position-history.cjs"),V=require("./collect-independent-nhl-preview.cjs");
   const [rp,pv,roleEvidence]=await Promise.all([
@@ -79,13 +94,21 @@ async function contextTrial(a,board,offers,events,hist,{revisionFor=()=>null}={}
    sport==="NHL"?V.read(a,at).catch(()=>[]):[],
    sport==="NFL"?require("./collect-nfl-lineup-role-evidence.cjs").read(a,at).catch(()=>({claims:[]})):{claims:[]}
   ]);
+  Object.assign(inputs,{rolePacketRows:rowCount(rp?.rows),previewPackets:rowCount(pv),nflRoleClaims:rowCount(roleEvidence?.claims)});
+  stage="position_history";
   const position=await P.prepare(a,sport,at,rp,known,{includeNhlHistory:pv.length>0});
+  Object.assign(inputs,{providerClaims:rowCount(position.providerClaims),publishedFiveClaims:rowCount(position.publishedFive),
+   goalieClaims:rowCount(position.goalieClaims),nbaHistoricalRoles:rowCount(position.nbaHistoryRoles),nhlHistoricalRoles:rowCount(position.nhlHistoryRoles),
+   nflSnapPacketPresent:position.nflSnapPacket?1:0});
+  stage="identity_bind";
   const lineupClaims=A.bind({board,events:known,statusFn:prepared.availability,previewPackets:pv,previewLookup:V.lookup,roleEvidence,
    publishedFive:position.publishedFive??[],goalieClaims:position.goalieClaims??[],providerClaims:position.providerClaims??[]});
+  stage="nfl_history";
   const {ROOT,readDocs}=require("./build-current-prop-nfl-rush-context.cjs"),year=Number(board.date.slice(0,4));
   const nflDocs=sport==="NFL"?readDocs(ROOT,[year-1,year],{notAfter:at,allowMissing:true}):[];
-  stats.lineupConditioned=A.attach(board,offers,prepared.history??hist,{...position,lineupClaims,qbRows:roleEvidence?.history?.doc?.rows??[],nflDocs});
- }catch{stats.lineupConditioned={status:"source_or_scoring_unavailable"};}
+  stage="conditioned_scoring";
+  stats.lineupConditioned={...A.attach(board,offers,prepared.history??hist,{...position,lineupClaims,qbRows:roleEvidence?.history?.doc?.rows??[],nflDocs}),status:"evaluated",inputs:aggregateCounts(inputs,LINEUP_INPUTS)};
+ }catch{stats.lineupConditioned={status:"source_or_scoring_unavailable",failureStage:stage,inputs:aggregateCounts(inputs,LINEUP_INPUTS)};}
  if(sport==="NFL"){
   const counts={status:participation?"existing_archive_readback":"source_unavailable",rosters:participation?.inputs.rosters?.length??0,sourceCoverage:participation?.inputs.source??{},
    exactPositive:0,positiveBoundToScore:0,adverse:0,conflicting:0,unknown:0};
@@ -130,7 +153,7 @@ async function build(a,{now=Date.now,revision=process.env.GITHUB_SHA,load=B.load
    results.push(z.result);rows.push(...z.named);states[x.sport]="evaluated";
    const c=z.result.contextTrial??{};
    evidence[x.sport]={namedRows:z.named.length,lookups:c.eligible??0,lineupScored:c.lineupConditioned?.scored??0,
-    lineupChanged:c.lineupConditioned?.changed??0,lineupMaxDelta:c.lineupConditioned?.maxDelta??0,
+    lineupChanged:c.lineupConditioned?.changed??0,lineupMaxDelta:c.lineupConditioned?.maxDelta??0,...lineupDiagnostics(c.lineupConditioned),
     sportsbookMatched:c.sportsbook?.matched??0,sportsbookSameScoreEligible:c.sportsbook?.sameScoreEligible??0,verifiedFits:c.sportsbook?.verifiedFit??0,
     sportsbookFitReadStatus:c.sportsbook?.fitReadStatus??"not_available",...(c.nflParticipation?{nflParticipation:c.nflParticipation}:{})};
   }catch{states[x.sport]="model_or_archive_unverified";}

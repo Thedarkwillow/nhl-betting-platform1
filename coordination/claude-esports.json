@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-22T05:44:32Z",
+  "updatedAt": "2026-12-22T08:03:18Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -20,12 +20,16 @@
         "scripts/esports-cod-offers.cjs",
         "scripts/esports-valorant-offers.cjs",
         ".github/workflows/esports-cod-offers.yml",
-        ".github/workflows/esports-valorant-offers.yml"
+        ".github/workflows/esports-valorant-offers.yml",
+        "scripts/collect-partner-esports.cjs",
+        "test/collect-partner-esports.test.cjs",
+        ".github/workflows/partner-esports-collection.yml"
       ],
       "prs": [
         1000,
         1009,
-        1018
+        1018,
+        1375
       ],
       "next": "COD 50/64 bound and frozen; grade after Dec 11 19:00-23:30Z matches. Valorant binding in #1018. CS2 noEvent and Dota noPro findings from handoff cm-2026-12-10-esports-binding.",
       "dependsOn": [
@@ -41,15 +45,19 @@
         "scripts/audit-vlr-map-ordinals.cjs",
         "test/audit-vlr-map-ordinals.test.cjs",
         "src/esports-kill-model.cjs",
-        "scripts/evaluate-esports-kill-models.cjs"
+        "scripts/evaluate-esports-kill-models.cjs",
+        "src/esports-calibration-review.cjs",
+        "scripts/review-esports-calibration.cjs",
+        "test/esports-calibration-review.test.cjs"
       ],
       "prs": [
         1017,
         1018,
         1342,
-        1368
+        1368,
+        1375
       ],
-      "next": "Ordinal audit done (#1368, run 50981288494): 9 of 676 archived matches flagged, live re-read found 0 shifted ordinals, all 19 graded rows on a flagged match unchanged; no correction needed. Next: model calibration review on the 333 graded prospective Standard rows (model Brier 0.2576, not better than 0.25)."
+      "next": "Calibration review done (#1375, run 51005578357): Valorant 333 rows/28 matches, Brier 0.2576, overconfident (slope 0.25), not better than the offered line or 50%; no challenger clearly better. COD 191 rows/10 matches: model 2.3 kills high; walk-forward recalibration beats the frozen model but the sample is 10 matches. Nothing promoted. Rerun mode=calibration unchanged once there are clearly more graded matches; do not retune on these rows."
     },
     {
       "task": "RP-ESPORTS-KILL-MODELS-82",
@@ -293,6 +301,7 @@
     "Dec 22 01:15Z run (resumption after Dec 18-22 absence): lane resumed by scheduled task. Esports workflows healthy in last 24h: COD offers 50880573795, Valorant offers 50867192392, VLR 50900864268, new-prop watch 50939244366 all success (one watch dispatch 50926994120 cancelled, superseded). Transferred to chatgpt and NOT edited here: Dota bind cadence/pending grading, CS2/LoL forecast/archive (scripts/esports-dota-*.cjs, scripts/esports-cs2-offers.cjs, scripts/esports-qualification-reader.cjs, esports-new-prop-watch.yml); temporary Valorant ordered-map coverage of scripts/collect-vlr-valorant.cjs until 2026-12-22T14:51Z. This lane keeps COD, Valorant offers, NBA roster identity. No code change this run; no running jobs. Next safe step: after chatgpt hands back (or temporary coverage expires and chatgpt records handback), re-read chatgpt.json claims and PRs before touching those paths.",
     "Dec 22 01:40Z (second scheduled session overlapped the 01:15Z one; coordination merged in #1339 first): gol.gg LoL collect timed out at 40 min in 3 runs since Dec 18 (serial R2 done-marker reads). PR #1344 makes those reads concurrent; also marks the three #1277 claims transferred. Next: confirm next gol.gg collect (cron :20 at 04/07/10/22 UTC) finishes well under 40 min.",
     "Dec 22 01:45Z (third overlapping 01:00Z session): PR #1342 fixes the VLR played-map ordinal bug from #1089 comment 7864900014 (paths scripts/collect-vlr-valorant.cjs, test/collect-vlr-valorant.test.cjs); all PR checks green, 70 targeted tests pass. Next: counts-only audit of archived VLR documents with possibly shifted ordinals. Note: three esports sessions started at 01:00Z after an interrupted run; check open esports PRs before opening one.",
-    "Dec 22 04:47Z run: no failed esports runs in 24h. gol.gg timeout fix verified (50971143939, 20m27s). VLR ordinal audit complete, no archive or grade correction needed (#1368, run 50981288494; rerun with mode=ordinal-audit or ordinal-verify). No jobs left running. Dota/CS2/LoL transferred paths still with chatgpt, not edited. GitHub runners queue 10-30 min at this hour. Next: Valorant calibration review on graded prospective rows (challenger only; frozen forecasts unchanged)."
+    "Dec 22 04:47Z run: no failed esports runs in 24h. gol.gg timeout fix verified (50971143939, 20m27s). VLR ordinal audit complete, no archive or grade correction needed (#1368, run 50981288494; rerun with mode=ordinal-audit or ordinal-verify). No jobs left running. Dota/CS2/LoL transferred paths still with chatgpt, not edited. GitHub runners queue 10-30 min at this hour. Next: Valorant calibration review on graded prospective rows (challenger only; frozen forecasts unchanged).",
+    "Dec 22 07:47Z run: partner esports capture 50980062005 failed on one uncaught error (reason was discarded; next run 50983098419 succeeded). #1375 isolates failures per league and logs the reason; confirm on the next partner-esports-collection run on main. Calibration review run 51005578357 recorded in the report; nothing promoted. Dota/CS2/LoL transferred paths not edited. No esports jobs left running by this session. Next: verify the capture run, then rerun mode=calibration when more matches are graded."
   ]
 }

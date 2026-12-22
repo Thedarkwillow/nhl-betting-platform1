@@ -23,7 +23,14 @@ async function attachSportsbook(a,sport,at,offers,{read,forOffer,revisionFor,loo
    fitStatus:"independent_same_score_market_tier_fit_required",researchOnly:true,approved:false,calibrated:false};
   matched.push(o);
  }
- const scored=matched.filter(o=>exactLineupScore(o,at));let verifiedFit=0,fitReadStatus="no_matching_lineup_score";
+ // Intake rows have not had rankTier expand the individual offered side yet.
+ // Check the unchanged exact-score contract on each genuine offered side.
+ const scored=matched.flatMap(o=>{
+  const sides=Array.isArray(o.sides)&&new Set(o.sides).size===o.sides.length?o.sides:[];
+  return sides.filter(side=>(o.side===undefined||o.side===side)&&exactLineupScore({...o,side},at)).map(side=>({o,side}));
+ });
+ const scoredOffers=new Set(scored.map(({o})=>o)),fittedOffers=new Set();
+ let verifiedFitSides=0,fitReadStatus="no_matching_lineup_score";
  if(scored.length){
   // Only the checkout which produced the same lineup-conditioned score may
   // consume an earlier immutable fit. Unavailable proof does not suppress
@@ -35,15 +42,20 @@ async function attachSportsbook(a,sport,at,offers,{read,forOffer,revisionFor,loo
    const fitted=await Promise.race([Promise.resolve().then(()=>lookup(a,scoreRevision,at)).catch(()=>noFit("fit_archive_unverified")),
     new Promise(resolve=>{timer=setTimeout(()=>resolve(noFit("fit_read_budget")),5000);})]).finally(()=>clearTimeout(timer));
    fitReadStatus=fitted.status==="prior_fit_document_verified"?"no_positive_exact_fit":(fitted.status??"fit_archive_unverified");
-   for(const o of scored){
-    const fit=fitted(o);if(!fit)continue;
-    o.fullContextSportsbook.fit=fit;o.fullContextSportsbook.fitStatus="verified_positive_exact_same_score_fit";
-    verifiedFit++;
+   for(const {o,side} of scored){
+    const fit=fitted({...o,side});if(!fit)continue;
+    // Keep interim fits side-bound until ranking. Never place a side-specific
+    // fit on the shared unsided offer or activate an unvalidated weight.
+    if(fit.side!==side||fit.tier!==o.tier||fit.platform!==o.platform||fit.sport!==o.sport||fit.market!==o.market)continue;
+    if(o.side===side){
+     o.fullContextSportsbook.fit=fit;o.fullContextSportsbook.fitStatus="verified_positive_exact_same_score_fit";
+    }else (o.fullContextSportsbook.fitByOfferedSide??={})[side]=fit;
+    fittedOffers.add(o);verifiedFitSides++;
    }
-   if(verifiedFit)fitReadStatus="verified_positive_exact_fit";
+   if(verifiedFitSides)fitReadStatus="verified_positive_exact_fit";
   }else fitReadStatus="score_checkout_unverified";
  }
- return {source:"PropLine",matched:matched.length,sameScoreEligible:scored.length,verifiedFit,fitReadStatus,paidRequests:0};
+ return {source:"PropLine",matched:matched.length,sameScoreEligible:scoredOffers.size,sameScoreEligibleSides:scored.length,verifiedFit:fittedOffers.size,verifiedFitSides,fitReadStatus,paidRequests:0};
 }
 // Bounded, counts-only diagnostics. No source/player IDs, raw errors or scores
 // are added here; zero admitted inputs does not prove provider unavailability.
@@ -154,7 +166,7 @@ async function build(a,{now=Date.now,revision=process.env.GITHUB_SHA,load=B.load
    const c=z.result.contextTrial??{};
    evidence[x.sport]={namedRows:z.named.length,lookups:c.eligible??0,lineupScored:c.lineupConditioned?.scored??0,
     lineupChanged:c.lineupConditioned?.changed??0,lineupMaxDelta:c.lineupConditioned?.maxDelta??0,...lineupDiagnostics(c.lineupConditioned),
-    sportsbookMatched:c.sportsbook?.matched??0,sportsbookSameScoreEligible:c.sportsbook?.sameScoreEligible??0,verifiedFits:c.sportsbook?.verifiedFit??0,
+    sportsbookMatched:c.sportsbook?.matched??0,sportsbookSameScoreEligible:c.sportsbook?.sameScoreEligible??0,sportsbookSameScoreEligibleSides:c.sportsbook?.sameScoreEligibleSides??0,verifiedFits:c.sportsbook?.verifiedFit??0,verifiedFitSides:c.sportsbook?.verifiedFitSides??0,
     sportsbookFitReadStatus:c.sportsbook?.fitReadStatus??"not_available",...(c.nflParticipation?{nflParticipation:c.nflParticipation}:{})};
   }catch{states[x.sport]="model_or_archive_unverified";}
  }

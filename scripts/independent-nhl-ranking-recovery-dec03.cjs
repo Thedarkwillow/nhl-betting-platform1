@@ -44,7 +44,15 @@ function rankTier(rows,tier){
   for(const side of row.sides){
    const value=mass[side.toLowerCase()];
    if(row.offeredSideMass?.[side]!==value)throw Error("invalid_model_side");
-   ranked.push({...row,side,rawOutcomeMass:value,calibrated:false,originalPlatformVerified:false});
+   const rankedRow={...row,side,rawOutcomeMass:value,calibrated:false,originalPlatformVerified:false};
+   if(row.fullContextSportsbook){
+    const {fitByOfferedSide,fit:prior,fitStatus:priorStatus,...sportsbook}=row.fullContextSportsbook;
+    const candidate=fitByOfferedSide?.[side]??(row.side===side?prior:null);
+    const fit=candidate&&candidate.side===side&&candidate.tier===tier&&candidate.platform===row.platform&&candidate.sport===row.sport&&candidate.market===row.market&&
+     (!row.sideTiers||row.sideTiers[side]===tier)?candidate:null;
+    rankedRow.fullContextSportsbook={...sportsbook,fit,fitStatus:fit?"verified_positive_exact_same_score_fit":"independent_same_score_market_tier_fit_required"};
+   }
+   ranked.push(rankedRow);
   }
  }
  return ranked.sort((a,b)=>b.rawOutcomeMass-a.rawOutcomeMass||a.offerId.localeCompare(b.offerId)||a.side.localeCompare(b.side))

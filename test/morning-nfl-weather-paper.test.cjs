@@ -57,3 +57,23 @@ t("weather identity bridge deduplicates exact same-clock receipts and excludes c
  a.deepEqual(await resolver([local,{...copy,teams:[{code:"CLE"},{code:"NE"}]}]),[]);
  a.equal(m.select(Buffer.from(CSV),await resolver([local,copy]),obs).length,1);
 });
+
+t("venue registry maps the exact 2026 schedule names for Kansas City and Buffalo and never holds an ambiguous pair",async()=>{
+ const {venues}=require("../config/nfl-weather-venue-registry-v1.json"),pairs=venues.map(x=>JSON.stringify([x.stadiumId,x.stadiumName]));
+ a.equal(new Set(pairs).size,pairs.length);
+ const header=CSV.slice(0,CSV.indexOf("\n")+1);
+ const cases=[["2026_12_NE_KC","KC","NE","KAN00","GEHA Field at Arrowhead Stadium",39.05,-94.48],["2026_12_NYJ_BUF","BUF","NYJ","BUF00","Highmark Stadium",42.77,-78.79]];
+ const run=async(eventId,home,away,stadium,name)=>{
+  const box=new Map(),a0={read:async k=>box.get(k),putIfAbsent:async(k,b)=>!box.has(k)&&!!box.set(k,b)},seen=[];
+  const r=await m.collect(a0,{schedule:async()=>Buffer.from(header+`2026,REG,${eventId},2026-11-29,20:20,${home},${away},,,outdoors,${stadium},${name},,,,,,,,\n`),
+   resolve:async()=>[ident(eventId,start,[home,away])],clock:()=>obs,provider:async(g,venue)=>{seen.push(venue);return {...w,stadiumId:stadium,team:home,opponent:away};}});
+  return {r,seen};
+ };
+ for(const [eventId,home,away,stadium,name,lat,lon] of cases){
+  const {r,seen}=await run(eventId,home,away,stadium,name);
+  a.equal(r.outdoorForecasts,1);a.equal(r.unmappedVenue,0);
+  a.ok(Math.abs(seen[0].lat-lat)<.01&&Math.abs(seen[0].lon-lon)<.01);
+ }
+ // The pre-2026 Buffalo building is a different location and stays unmapped.
+ a.equal((await run("2026_12_NYJ_BUF","BUF","NYJ","BUF00","New Era Field")).r.unmappedVenue,1);
+});

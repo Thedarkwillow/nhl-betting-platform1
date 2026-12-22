@@ -136,3 +136,16 @@ test("independent confidence calibration uses exact-tier rows, prior known final
  a.equal(C.dedup([...rs,later]).find(x=>x.key===later.key).p,rs[1].p);
  const late={...rs[2],readback:rs[2].start-300000};a.equal(C.dedup([late]).length,0);
 });
+
+test("each slice shows how much of its lean was actually offered; the gate itself does not change",()=>{
+ const make=sides=>{const snaps=[],grades=[];
+  for(let d=0;d<12;d++)for(let i=0;i<30;i++){const day="2026-12-"+String(10+d).padStart(2,"0"),x={platform:"PrizePicks",tier:"demon",sport:"NHL",market:"points",line:1.5,offerId:"o"+d+"_"+i,asOf:day+"T14:00:00Z",startAt:day+"T23:00:00Z",pHigher:{v4:i<3?.6:.2}};
+   snaps.push({readbackAt:day+"T15:45:00Z",revisions:REV,rows:[x]});grades.push(gradeFor(x,i%5===0?"higher":"lower",{sides}));}
+  return Q.evaluate(snaps,grades).find(s=>s.model==="v4");};
+ const moreOnly=make(["Higher"]),both=make(["Higher","Lower"]),none=make(null);
+ // 3 Higher leans a day are offered (the first one wins); the 27 Lower leans are not.
+ a.deepEqual(moreOnly.offeredLean,{rows:36,slates:12,won:12,hitRate:.3333,higherRows:36,alwaysHigherHitRate:.3333});
+ a.equal(both.offeredLean.rows,360);a.equal(both.offeredLean.hitRate,both.modelHitRate);
+ a.deepEqual(none.offeredLean,{rows:0,slates:0,won:0,hitRate:null,higherRows:0,alwaysHigherHitRate:null});
+ for(const s of [moreOnly,none])a.deepEqual([s.rows,s.brier,s.qualified,s.modelHitRate],[both.rows,both.brier,both.qualified,both.modelHitRate]);
+});

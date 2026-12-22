@@ -104,7 +104,7 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
     const slate=pacificSlate(x.startAt),tier=x.tier??"standard",sides=(Array.isArray(r.sides)?r.sides:[]).filter(side=>["Higher","Lower"].includes(side)&&(r.sideTiers?.[side]??r.tier)===tier);
     const final=r.actual===0&&r.settlement?.reason==="participated_no_stat_recorded"?r.settlement.resolvedAt:r.officialFinalAt;
     const calibration=x.secondarySource!==true&&["PrizePicks","Underdog"].includes(x.platform)&&["NBA","NFL","NHL"].includes(x.sport)&&sides.length?{p,h,y,slate,readback,asOf:dt(x.asOf),start:dt(x.startAt),final:dt(final),game:String(r.eventId),key:JSON.stringify([r.eventId,r.playerId,r.period,x.line]),sides:[...new Set(sides)]}:null;
-    a.set(key,{p,h,y,slate,readback,calibration});
+    a.set(key,{p,h,y,slate,readback,calibration,sides});
    }}}
  const out=[];
  for(const [k,m] of slices){const xs=[...m.values()].filter(x=>!x.conflict);if(!xs.length)continue;const [model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=!/^v5/.test(model);
@@ -112,7 +112,13 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
   const qualified=frozen&&slates>=GATES.slates&&xs.length>=GATES.rows&&!!d&&d.ci95[1]<0&&e<=GATES.maxCalibrationError;
   // Side the model leans to (p>=0.5 Higher, else Lower) and how often that side won; informational only.
   const side=k=>{const v=xs.filter(x=>(x.p>=0.5)===(k==="higher"));return {n:v.length,won:v.filter(x=>x.y===(k==="higher"?1:0)).length};};
-  out.push({model,modelRevision,frozen,platform,tier,sport,market,slates,rows:xs.length,bySide:{higher:side("higher"),lower:side("lower")},brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,
+  // How much of the slice could actually be entered: the leaned side was offered in this tier at the graded offer.
+  // PrizePicks Demon and Goblin rows are often More-only, so a Lower lean there counts for the gate but is not playable.
+  // Informational only, never part of the gate.
+  const playable=xs.filter(x=>x.sides.includes(x.p>=0.5?"Higher":"Lower")),playableWon=playable.filter(x=>(x.p>=0.5?1:0)===x.y).length;
+  const offeredLean={rows:playable.length,slates:new Set(playable.map(x=>x.slate)).size,won:playableWon,hitRate:playable.length?r4(playableWon/playable.length):null,
+   higherRows:playable.filter(x=>x.p>=0.5).length,alwaysHigherHitRate:playable.length?r4(playable.filter(x=>x.y===1).length/playable.length):null};
+  out.push({model,modelRevision,frozen,platform,tier,sport,market,slates,rows:xs.length,bySide:{higher:side("higher"),lower:side("lower")},offeredLean,brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,
    // Informational baselines (never part of the gate): Always-Higher hit rate is the actual Higher share; picks take the side
    // with p>=0.5 for the model and h>=0.5 for the historical-frequency baseline.
    meanP:r4(xs.reduce((t,x)=>t+x.p,0)/xs.length),alwaysHigherHitRate:r4(xs.filter(x=>x.y===1).length/xs.length),

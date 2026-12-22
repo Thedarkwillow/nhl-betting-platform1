@@ -73,3 +73,18 @@ What this does and does not show:
 - No model was approved or promoted. Individual picks still need their own offer, forecast and review evidence.
 
 The same report is the first with V1–V5 compared on identical offers. The prior-profile section reports `no_verified_feature_rows`, as expected.
+
+## First qualified slices, and how many are playable (23:10 PT)
+
+The 06:46 UTC report shows 16 qualified slices, up from 0, because the tenth slate was graded. The gate compares each model's Brier score with the player's historical rate. It does not check that the leaned side was on offer.
+
+That matters most for PrizePicks Demon. The eight qualified Demon slices lean Lower almost every time (V1 points: 3,358 of 3,401 rows), and most Demon rows are More-only. In the paired V1–V5 cohort, all five models leaned to an offered side in only 7 of 7,283 decided NHL Demon rows (the nine-slate groups).
+
+For the two qualified NHL Goblin points slices, always taking Higher did as well as the model (61.4% and 61.6%).
+
+Changes, both informational:
+
+- Each slice now has `offeredLean`: rows where the model's side was offered, wins, hit rate, and the always-Higher rate on those rows. PrizePicks boards captured before Dec 14 recorded Goblin and Demon as Higher-only, so earlier Lower leans count as not offered.
+- `v5AdvancedResearch` adds the #1362 audit of archived context candidates, using the loaded data and the same heap guard.
+
+Gates, qualification and frozen models are unchanged. No slice is independently calibrated and nothing is promoted.

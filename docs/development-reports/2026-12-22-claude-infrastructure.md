@@ -83,3 +83,19 @@ Wait for explicit handback in chatgpt.json; get the owner's retention decision b
 - **Handoff `cg-20261222-nhl-market-side-record` acknowledged** (same as the owner request on PR #1387). Branch `claude-infra/2026-12-22-nhl-market-side-counts` adds one counts-only log line, `nhl_market_side_counts`, per record run. It covers NHL full-game power play points, assists and power play assists, by posted tier, market, exact line and posted side. Each row gives decided, hit, miss, push and pending (by kind), distinct games and slates, and a Wilson 95% interval on decided picks. It uses only the picks the record already graded: no new archive reads, names, offer IDs, scores or probabilities. Absent markets are listed separately. The grader has no void outcome, so none is reported. Dates already final-confirmed are not regraded, so they are listed under `datesClosedNotCounted`, not counted. Posts, plans, caps and IDs are unchanged.
 - Only the NHL finals for `powerPlayPoints` and `assists` exist in the history reader, so power play assists should come back as `absent`. Matched Brier stays with claude-models.
 - Tests: 2 new; 67/67 in the record workflow test set.
+
+## Update 13:10 UTC (Dec 22 05:10 PT)
+- **#1396 merged** (f83f7f98, 05:06 PT) after all checks passed.
+- Real-archive evidence from read-only PR preview run 51061425416 (no posts). Dates graded were Dec16-21; Dec13-15 and Dec22 fell outside that preview's time budget. Power play assists: **absent**.
+
+| Tier | Market | Line | Side | Decided | Hit | Miss | Games | Slates | Wilson 95% |
+|---|---|---|---|---|---|---|---|---|---|
+| Goblin | PPP | 0.5 | Lower | 42 | 34 | 8 | 14 | 3 | 0.667-0.900 |
+| Goblin | Assists | 0.5 | Lower | 18 | 14 | 4 | 12 | 4 | 0.548-0.910 |
+| Goblin | Assists | 1.5 | Lower | 4 | 2 | 2 | 4 | 3 | 0.150-0.850 |
+| Standard | Assists | 0.5 | Higher | 18 | 11 | 7 | 16 | 5 | 0.386-0.797 |
+| Standard | Assists | 0.5 | Lower | 11 | 5 | 6 | 8 | 5 | 0.213-0.720 |
+
+No pushes and no pending picks. These samples are small and the slates overlap, so they are research counts only and do not change any qualification.
+- Neon staging (read-only SQL): **520 MB** (519 MB at 10:50Z). The retention decision is still with the owner, and the 600 MB threshold is about 3 days away.
+- Next: read the production line after 10:40 PT, then pass the counts to claude-models for the common-cohort Brier.

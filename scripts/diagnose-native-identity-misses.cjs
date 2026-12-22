@@ -75,6 +75,91 @@ async function jerseyReplay(a,{date,slot,client=fetch,pause=ms=>new Promise(r=>s
  }
  return out;
 }
+// Per-lane breakdown (counts only, read-only archive, no provider requests) for handoff cg-20261222-native-identity-lane-counts.
+// Every offer of one archived board is resolved with the shared matcher; each unmatched offer gets exactly one reason, so
+// matched + reasons = offers. A near name or a listing on another team is reported, never used as a match.
+const SUFFIX=/(jr|sr|ii|iii|iv|v)$/;
+const words=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const withoutSuffix=x=>{const w=words(x);if(w.length>2&&SUFFIX.test(w.at(-1))&&w.at(-1).length<=3)w.pop();return w.join("");};
+const initialAndSurname=x=>{const w=words(x);if(w.length>2&&SUFFIX.test(w.at(-1))&&w.at(-1).length<=3)w.pop();return w.length>1?w[0][0]+"|"+w.at(-1):null;};
+function missReason(sport,o,status,events){
+ if(status==="identity_event_not_matched"){
+  const t=teamIdentityKey(sport,o.team),v=teamIdentityKey(sport,o.opponent);if(!t||!v)return "event: team code unknown";
+  const pair=events.filter(e=>{const k=e.teams.map(x=>teamIdentityKey(sport,x.code));return k.includes(t)&&k.includes(v);});
+  if(!pair.length)return "event: no identity event for the team pair";
+  return pair.some(e=>dt(e.startAt)===dt(o.startAt))?"event: same pair and start, identity older than 36 h or newer than the board":"event: same pair, different start";
+ }
+ const own=M.teamIdentityKey(sport,o.team),rows=events.flatMap(e=>e.roster.map(p=>({p,team:M.teamIdentityKey(sport,p.team)}))),name=M.identityKey(sport,o.player);
+ if(status==="identity_player_not_matched"){
+  const mine=rows.filter(x=>x.team===own),others=rows.filter(x=>x.team!==own);
+  if(!mine.length)return "player: team roster empty";
+  if(others.some(x=>M.identityKey(sport,x.p.name)===name))return "player: listed on another team";
+  if(mine.some(x=>withoutSuffix(x.p.name)===withoutSuffix(o.player)))return "player: same name apart from a suffix";
+  const k=initialAndSurname(o.player);if(k&&mine.some(x=>initialAndSurname(x.p.name)===k))return "player: same initial and surname on the team";
+  return "player: not listed on any roster";
+ }
+ if(status==="identity_roster_fields_conflict"){
+  const c=rows.filter(x=>x.team===own&&M.identityKey(sport,x.p.name)===name).map(x=>x.p);
+  const jersey=c.some(p=>o.jersey==null||p.jersey==null||M.jersey(o.jersey)===M.jersey(p.jersey)),position=c.some(p=>o.position==null||!p.position||M.matchingPosition(sport,o.position,p.position));
+  return !jersey&&!position?"fields: jersey and position differ":!jersey?"fields: jersey differs":!position?"fields: position differs":"fields: no single row fits both";
+ }
+ return "other: "+(status??"unmatched");
+}
+function laneCounts(sport,offers,events,at){
+ const own=events.filter(e=>e.sport===sport),usable=offers.filter(Boolean),res=usable.length?M.prepareIdentities({identityEvents:own,offers:usable},at):[];
+ const out={offers:offers.length,withoutIdentityFields:offers.length-usable.length,matched:0,unmatched:0,reasons:{}};
+ res.forEach((x,i)=>{if(x.evidence){out.matched++;return;}out.unmatched++;const o=usable[i],k=missReason(sport,o,x.status,own),r=out.reasons[k]??={offers:0,players:new Set(),teams:new Set(),games:new Set(),positions:{}};
+  r.offers++;r.players.add(M.teamIdentityKey(sport,o.team)+"|"+M.identityKey(sport,o.player));r.teams.add(M.teamIdentityKey(sport,o.team));r.games.add([M.teamIdentityKey(sport,o.team),M.teamIdentityKey(sport,o.opponent)].sort()+"|"+o.startAt);
+  if(k.startsWith("fields: ")&&k.includes("position")){const p=own.flatMap(e=>e.roster).find(p=>M.teamIdentityKey(sport,p.team)===M.teamIdentityKey(sport,o.team)&&M.identityKey(sport,p.name)===M.identityKey(sport,o.player)),q=M.position(sport,o.position)+"->"+M.position(sport,p?.position);r.positions[q]=(r.positions[q]??0)+1;}
+  else if(k.startsWith("player: ")){const q=M.position(sport,o.position)||"none";r.positions[q]=(r.positions[q]??0)+1;}});
+ for(const r of Object.values(out.reasons)){r.players=r.players.size;r.teams=r.teams.size;r.games=r.games.size;}
+ return out;
+}
+const PARTNER_COLUMNS=require("../src/partner-prizepicks-board.cjs").COLUMNS;
+// Every pregame single-player row, whatever its market: identity does not depend on whether a market is mapped.
+function partnerOffers(sport,rows,at){
+ const skipped={combo:0,notPregame:0},offers=[];
+ for(const tuple of rows){const r=Object.fromEntries(PARTNER_COLUMNS.map((k,i)=>[k,tuple[i]]));
+  if(r.combo!==false){skipped.combo++;continue;}
+  if(r.status!=="pre_game"||!(dt(r.eventStartsAt)>dt(at))){skipped.notPregame++;continue;}
+  offers.push(r.player&&r.team&&r.opponent?{sport,player:r.player,team:r.team,opponent:r.opponent,position:r.position??undefined,startAt:new Date(dt(r.eventStartsAt)).toISOString(),observedAt:at}:null);}
+ return {offers,skipped};
+}
+async function lanes(a,{date,slot}){
+ const identity=new Map(),as=async at=>{if(!identity.has(at))identity.set(at,(await require("./current-independent-identity.cjs").asOfIdentity(a,at)).events);return identity.get(at);};
+ const root=["morning",date,slot].join("/"),sha=b=>require("node:crypto").createHash("sha256").update(b).digest("hex"),out={kind:"public_identity_lane_breakdown_v1",date,slot,identityClock:"board observation time",namesPrinted:0,paidRequests:0,sports:{}};
+ for(const sport of ["NBA","NHL","NFL"]){
+  const s=out.sports[sport]={};
+  const rec=await a.read(root+"/underdog-native/scheduled/"+sport+"-receipt.json",{missingOk:true});
+  if(!rec)s.underdogNative={status:"no_receipt"};
+  else{const raw=await a.read(root+"/underdog-native/scheduled/"+sport+"-"+JSON.parse(rec.toString()).archiveDigest+".json",{missingOk:true});
+   if(!raw)s.underdogNative={status:"board_not_found"};
+   else{const d=JSON.parse(raw.toString());s.underdogNative={observedAt:d.at,...laneCounts(sport,d.rows.map(r=>r.identity??null),await as(d.at),d.at)};}}
+  const pr=await a.read(root+"/partner-prizepicks/"+sport+"-scheduled-receipt.json",{missingOk:true}),pb=pr&&await a.read(root+"/partner-prizepicks/"+sport+".json",{missingOk:true});
+  if(!pb)s.prizePicksPartner={status:pr?"board_not_found":"no_receipt"};
+  else if(sha(pb)!==JSON.parse(pr.toString()).sha256)s.prizePicksPartner={status:"board_digest_mismatch"};
+  else{const d=JSON.parse(pb.toString());if(JSON.stringify(d.columns)!==JSON.stringify(PARTNER_COLUMNS))s.prizePicksPartner={status:"columns_changed"};
+   else{const {offers,skipped}=partnerOffers(sport,d.rows,d.observedAt);s.prizePicksPartner={observedAt:d.observedAt,boardRows:d.rows.length,skipped,...laneCounts(sport,offers,await as(d.observedAt),d.observedAt)};}}
+ }
+ // The Odds API rows carry no team, jersey or position, so that lane is matched by event and exact name only.
+ const run=await a.read(root+"/odds-dfs-scheduled/run-receipt.json",{missingOk:true});
+ if(!run)out.oddsApi={status:"no_receipt"};
+ else{const {matchEvent}=require("./odds-dfs-model-input.cjs"),{lookup}=require("./nba-player-alias-registry.cjs"),by={};
+  for(const e of JSON.parse(run.toString()).events??[]){if(!e.archiveReadbackVerified)continue;
+   const c=by[e.sport]??={events:0,eventsMatched:0,offers:0,matched:0,reasons:{}},add=(k,name)=>{const r=c.reasons[k]??={offers:0,players:new Set()};r.offers++;r.players.add(e.eventId+"|"+name);};
+   const b=await a.read([root,"odds-dfs-scheduled",e.sport,e.eventId+".json"].join("/"),{missingOk:true});c.events++;
+   if(!b||sha(b)!==e.sha256){c.eventsUnverified=(c.eventsUnverified??0)+1;continue;}
+   const d=JSON.parse(b.toString()),ev=matchEvent(d,e.sport,await as(d.observedAt));if(ev)c.eventsMatched++;
+   for(const r of d.rows){c.offers++;const n=M.identityKey(e.sport,r.player);
+    if(!ev){add("event: not matched",n);continue;}
+    const hit=e.sport==="NBA"?lookup(e.sport,r.player,d.observedAt,{laterPath:false}):null;
+    const ids=new Set(ev.roster.filter(p=>M.identityKey(e.sport,p.name)===n||hit&&String(p.playerId)===hit.playerId).map(p=>p.playerId+"|"+p.team));
+    if(ids.size===1)c.matched++;else if(ids.size)add("player: more than one roster row",n);
+    else add(ev.roster.some(p=>withoutSuffix(p.name)===withoutSuffix(r.player))?"player: same name apart from a suffix":ev.roster.some(p=>initialAndSurname(p.name)!==null&&initialAndSurname(p.name)===initialAndSurname(r.player))?"player: same initial and surname":"player: not listed on either roster",n);}}
+  for(const c of Object.values(by))for(const r of Object.values(c.reasons))r.players=r.players.size;
+  out.oddsApi=by;}
+ return out;
+}
 // Read-only probe of the official NBA preview fallback for today and the next two Eastern dates (no archive writes).
 async function previewProbe({client=fetch,now=new Date().toISOString()}={}){
  const P=require("./nba-official-preview-schedule.cjs"),et=t=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
@@ -96,6 +181,8 @@ async function previewProbe({client=fetch,now=new Date().toISOString()}={}){
 if(require.main===module&&process.argv[2]==="nba-preview")previewProbe().then(r=>console.log(JSON.stringify(r))).catch(()=>{process.exitCode=1;});
 else if(require.main===module&&process.argv[2]==="jersey-replay")(async()=>{const [,date,slot]=process.argv.slice(2);if(!/^\d{4}-\d{2}-\d{2}$/.test(date??"")||!["06","09"].includes(slot))throw Error("invalid_args");
  console.log(JSON.stringify(await jerseyReplay(archiveFrom(process.env),{date,slot})));})().catch(e=>{console.error(JSON.stringify({status:"jersey_replay_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
+else if(require.main===module&&process.argv[2]==="lanes")(async()=>{const [,date,slot]=process.argv.slice(2);if(!/^\d{4}-\d{2}-\d{2}$/.test(date??"")||!["06","09"].includes(slot))throw Error("invalid_args");
+ console.log(JSON.stringify(await lanes(archiveFrom(process.env),{date,slot})));})().catch(e=>{console.error(JSON.stringify({status:"identity_lanes_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 else if(require.main===module)(async()=>{const [date,slot]=process.argv.slice(2);if(!/^\d{4}-\d{2}-\d{2}$/.test(date??"")||!["06","09"].includes(slot))throw Error("invalid_args");
  console.log(JSON.stringify(await run(archiveFrom(process.env),{date,slot})));})().catch(e=>{console.error(JSON.stringify({status:"diagnosis_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={run,previewProbe,jerseyReplay};
+module.exports={run,previewProbe,jerseyReplay,laneCounts,missReason,partnerOffers,lanes};

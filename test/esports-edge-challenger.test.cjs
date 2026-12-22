@@ -56,3 +56,15 @@ test("graded offer replay reads only prospective graded rows and never writes",a
  require("node:assert/strict").equal(queries.length,1);require("node:assert/strict").deepEqual(queries[0].modes,["valorant","valorant"]);
  require("node:assert/strict").deepEqual({graded:report.graded,retro:report.retrospective,dup:report.duplicates,notGraded:report.notGradedYet},{graded:1,retro:1,dup:1,notGraded:1});
 });
+test("CS2 replay uses team-resolved ids and grades kept in row receipts",async()=>{
+ const {gradedQueries}=require("../scripts/evaluate-esports-edge-challenger.cjs"),{sha}=require("../scripts/morning-board-identity-join.cjs"),P=require("../scripts/esports-grade-row-receipts.cjs");
+ const store=new Map(),B="morning/esports-cs2-forecast-v1",start="2026-12-15T12:00:00Z",source="kaggle:ektarr/counter-strike-pro-matches",gradedAt="2026-12-22T00:00:00.000Z";
+ const row=k=>({offerKey:k,projectionId:k,providerGameId:"g",market:"MAPS 1-2 Kills",startAt:start,line:30.5,maps:[1,2],tier:"standard",bp:{playerId:"5",teamId:"901",opponentId:"902"},forecast:{model:{pHigher:0.6,pLower:0.4}}});
+ const raw=Buffer.from(JSON.stringify({forecastAt:"2026-12-15T10:00:00Z",rows:[row("a"),row("b")]})),key=B+"/2026-12-15/CS2-"+sha(raw).slice(0,24)+".json";
+ store.set(B+"/index/1.json",Buffer.from(JSON.stringify({key,at:"2026-12-15T10:00:00Z"})));store.set(key,raw);
+ const ar={read:async(k,o)=>store.has(k)?store.get(k):(o?.missingOk?null:(()=>{throw Error("missing")})()),putIfAbsent:async(k,b)=>{store.set(k,b);return true;}};
+ await P.write(ar,{base:B,sport:"CS2",forecastKey:key,raw,row:row("a"),gradedAt,result:{offerKey:"a",status:"graded",actual:33,outcome:"higher",source,resolvedAt:gradedAt}});
+ const {queries,report}=await gradedQueries({read:ar.read},"CS2",{canon:id=>({901:"1",902:"2"})[id]??id,now:Date.parse("2026-12-22T01:00:00Z")});
+ a.deepEqual(queries.map(q=>[q.teamId,q.oppId,q.outcome]),[[1,2,"higher"]]);
+ a.deepEqual({graded:report.graded,fromReceipt:report.gradedFromRowReceipt,open:report.notGradedYet},{graded:1,fromReceipt:1,open:1});
+});

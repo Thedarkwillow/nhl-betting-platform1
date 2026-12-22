@@ -8,12 +8,13 @@
 const fs=require("node:fs");
 const {archiveFrom,sha}=require("./morning-board-identity-join.cjs");
 const E=require("../src/esports-edge-challenger.cjs");
+const TEAMS=require("../src/esports-cs2-team-identity.cjs"),PARTIAL=require("./esports-grade-row-receipts.cjs");
 const {normalizeClock}=require("./collect-vlr-valorant.cjs");
 const MIN_LEAD=15*60000,BINDING_WINDOW=90*60000;
 const FORECASTS={COD:"morning/esports-cod-forecast-v1",VALORANT:"morning/esports-valorant-forecast-v1",CS2:"morning/esports-cs2-forecast-v1"};
 
 // Prospective graded rows of one title's frozen forecast archive, as replay queries.
-async function gradedQueries(a,title,{maxIndex=5000}={}){
+async function gradedQueries(a,title,{maxIndex=5000,canon=x=>x,now=Date.now()}={}){
  const base=FORECASTS[title],out=[],seen=new Set(),report={forecastDocs:0,rows:0,graded:0,retrospective:0,notGradedYet:0,duplicates:0,bindingClockExcluded:0};
  for(let k=1;k<=maxIndex;k++){const p=await a.read(base+"/index/"+k+".json",{missingOk:true});if(!p)break;const ix=JSON.parse(p.toString());
   const raw=await a.read(ix.key,{missingOk:true});if(!raw)continue;const doc=JSON.parse(raw.toString());report.forecastDocs++;
@@ -26,9 +27,12 @@ async function gradedQueries(a,title,{maxIndex=5000}={}){
    // Valorant rows bound before the VLR.gg clock fix are re-checked against the corrected start, as the grader does.
    if(title==="VALORANT"&&row.bp?.matchStartAt){const s=doc.vlrClock==="utc_from_eastern"?row.bp.matchStartAt:normalizeClock({match:{datetime:row.bp.matchStartAt}}).match.datetime;
     if(!(Math.abs(Date.parse(s)-Date.parse(row.startAt))<=BINDING_WINDOW)){report.bindingClockExcluded++;continue;}}
-   const r=res.get(row.offerKey);if(r?.status!=="graded"){report.notGradedYet++;continue;}report.graded++;
+   let r=res.get(row.offerKey);
+   // A CS2 row can be graded while other rows of its document are still pending; that grade is in its own receipt.
+   if(!g&&title==="CS2"){r=(await PARTIAL.read(a,{base,sport:title,forecastKey:ix.key,raw,row,now}))?.result;if(r)report.gradedFromRowReceipt=(report.gradedFromRowReceipt??0)+1;}
+   if(r?.status!=="graded"){report.notGradedYet++;continue;}report.graded++;
    const num=x=>{const n=Number(x);return Number.isSafeInteger(n)?n:x;};
-   out.push({t,player:"id:"+num(row.bp.playerId),teamId:num(row.bp.teamId),oppId:num(row.bp.opponentId),
+   out.push({t,player:"id:"+num(row.bp.playerId),teamId:num(canon(row.bp.teamId)),oppId:num(canon(row.bp.opponentId)),
     modes:title==="COD"?row.modes:row.maps.map(()=>title==="CS2"?"cs2":"valorant"),line:row.line,tier:row.tier??"unknown",
     outcome:r.outcome,actual:r.actual,startMs:Date.parse(row.startAt),matchId:row.bp.matchId??null,forecast:row.forecast??null,frozen:row.forecast?.model??null});}}
  return {queries:out,report};
@@ -38,10 +42,12 @@ async function history(a){
  const cod=await K.codDocs(a),lol=await K.lolDocs(a);
  const vlr=await require("./collect-vlr-valorant.cjs").readAll(a).catch(()=>[]);
  const dota=await require("./collect-opendota-pro-history.cjs").readAll(a).catch(()=>[]);
- const cs2=await require("./collect-kaggle-cs2.cjs").readLatest(a).catch(()=>null);
+ // Kaggle v16 gives almost every CS2 match its own team ids. Resolve them to one id per team (label and earlier lineups
+ // only; no results), otherwise opponent, pace, team and map features see almost no history.
+ const teamLabels=new Map(),cs2=await require("./collect-kaggle-cs2.cjs").readLatest(a,{teamLabels}).catch(()=>null),teams=cs2?TEAMS.resolve(cs2.records,teamLabels):null;
  return {
   COD:{matches:E.fromKillModelDocs(cod.docs,"COD"),source:"BreakingPoint"},
-  CS2:{matches:cs2?E.fromKillModelDocs(E.cs2DocsFromRecords(cs2.records),"CS2"):[],source:"Kaggle ektarr/counter-strike-pro-matches",datasetVersion:cs2?.manifest?.datasetVersion??null},
+  CS2:{matches:cs2?E.fromKillModelDocs(E.cs2DocsFromRecords(TEAMS.apply(cs2.records,teams)),"CS2"):[],source:"Kaggle ektarr/counter-strike-pro-matches",datasetVersion:cs2?.manifest?.datasetVersion??null,...(teams?{canon:teams.canon,teamIdentity:{rule:TEAMS.RULE,...teams.counts}}:{})},
   VALORANT:{matches:E.fromKillModelDocs(vlr,"VALORANT"),source:"VLR.gg"},
   DOTA2:{matches:E.fromOpenDota(dota),source:"OpenDota"},
   LOL:{matches:E.fromGolgg(lol.docs),source:"gol.gg"}};
@@ -50,11 +56,11 @@ async function run(a,{now=()=>new Date()}={}){
  const h=await history(a),results={};
  for(const [title,x] of Object.entries(h)){
   if(x.matches.length<50){results[title]={status:"insufficient_history",matches:x.matches.length,source:x.source};continue;}
-  const g=FORECASTS[title]?await gradedQueries(a,title):null;
+  const g=FORECASTS[title]?await gradedQueries(a,title,x.canon?{canon:x.canon}:{}):null;
   const r=E.backtest(x.matches,title,{queries:g?.queries??[]});
   const replay=g?{report:g.report,overall:E.scoreReplay(r.answers),byTier:Object.fromEntries([...new Set(g.queries.map(q=>q.tier))].map(t=>[t,E.scoreReplay(r.answers.filter(z=>z.q.tier===t))]))}:{status:"no_offer_archive_for_title"};
   delete r.answers;
-  results[title]={source:x.source,...(x.datasetVersion?{datasetVersion:x.datasetVersion}:{}),...r,verdicts:E.verdicts(r),gradedOfferReplay:replay};
+  results[title]={source:x.source,...(x.datasetVersion?{datasetVersion:x.datasetVersion}:{}),...(x.teamIdentity?{teamIdentity:x.teamIdentity}:{}),...r,verdicts:E.verdicts(r),gradedOfferReplay:replay};
  }
  const out={kind:E.KIND,generatedAt:now().toISOString(),researchOnly:true,modelApproved:false,promotionEligible:false,paidRequests:0,
   method:{split:"rolling origin; first 30% of matches only build history; date-only sources predicted a whole date at a time",

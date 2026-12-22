@@ -3,10 +3,10 @@ name: Esports CS2 offer forecasts and grading
 # partner-esports-collection.yml) and grading from later Kaggle dataset versions. Counts and aggregate scores only.
 on:
   pull_request:
-    paths: ['.github/workflows/esports-cs2-offers.yml','scripts/esports-cs2-offers.cjs','scripts/collect-kaggle-cs2.cjs','src/esports-cod-offers.cjs','src/esports-kill-model.cjs','test/esports-cs2-offers.test.cjs']
+    paths: ['.github/workflows/esports-cs2-offers.yml','scripts/esports-cs2-offers.cjs','scripts/collect-kaggle-cs2.cjs','src/esports-cod-offers.cjs','src/esports-kill-model.cjs','src/esports-cs2-team-identity.cjs','test/esports-cs2-offers.test.cjs','test/esports-cs2-team-identity.test.cjs']
   workflow_dispatch:
     inputs:
-      mode: {description: 'grade, freeze or dry (freeze/dry use the latest capture unless key is set)', required: false, default: 'grade'}
+      mode: {description: 'grade, grade-dry, freeze or dry (freeze/dry use the latest capture unless key is set)', required: false, default: 'grade'}
       key: {description: 'Partner CS2 capture key (optional)', required: false, default: 'latest'}
   schedule:
     # Hourly at :57 UTC: freeze the latest capture (picks published close to the start are used when they appear), then
@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/esports-cs2-offers.test.cjs test/collect-kaggle-cs2.test.cjs test/esports-kill-model.test.cjs
+      - run: node --test test/esports-cs2-offers.test.cjs test/esports-cs2-team-identity.test.cjs test/collect-kaggle-cs2.test.cjs test/esports-kill-model.test.cjs
   run:
     needs: test
     # Pull requests from this repository run a read-only dry run (no writes) against the latest capture.
@@ -56,9 +56,10 @@ jobs:
           MODE: ${{ inputs.mode }}
           KEY: ${{ inputs.key }}
         run: |
-          if [ "$EVENT" = pull_request ]; then node scripts/esports-cs2-offers.cjs freeze latest --dry; exit 0; fi
+          if [ "$EVENT" = pull_request ]; then node scripts/esports-cs2-offers.cjs freeze latest --dry; node scripts/esports-cs2-offers.cjs grade --dry; exit 0; fi
           if [ "$EVENT" = schedule ]; then node scripts/esports-cs2-offers.cjs freeze latest || echo 'freeze failed'; node scripts/esports-cs2-offers.cjs grade; exit 0; fi
           if [ -z "$MODE" ] || [ "$MODE" = grade ]; then node scripts/esports-cs2-offers.cjs grade; exit 0; fi
+          if [ "$MODE" = grade-dry ]; then node scripts/esports-cs2-offers.cjs grade --dry; exit 0; fi
           if [ "$MODE" = dry ]; then node scripts/esports-cs2-offers.cjs freeze "${KEY:-latest}" --dry; exit 0; fi
           if [ "$MODE" = freeze ]; then node scripts/esports-cs2-offers.cjs freeze "${KEY:-latest}"; exit 0; fi
           echo "unknown mode"; exit 1

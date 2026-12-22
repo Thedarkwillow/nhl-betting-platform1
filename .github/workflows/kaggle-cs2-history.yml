@@ -1,7 +1,7 @@
 name: Kaggle CS2 per-map history
 on:
   pull_request:
-    paths: ['.github/workflows/kaggle-cs2-history.yml','scripts/collect-kaggle-cs2.cjs','test/collect-kaggle-cs2.test.cjs','scripts/audit-cs2-grade-gap.cjs','test/audit-cs2-grade-gap.test.cjs']
+    paths: ['.github/workflows/kaggle-cs2-history.yml','scripts/collect-kaggle-cs2.cjs','test/collect-kaggle-cs2.test.cjs','scripts/audit-cs2-grade-gap.cjs','src/esports-cs2-team-identity.cjs','test/audit-cs2-grade-gap.test.cjs']
   # Daily version check (one metadata request); a download happens only when the dataset publishes a new version.
   schedule:
     - cron: '25 2 * * *'

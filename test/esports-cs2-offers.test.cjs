@@ -54,3 +54,23 @@ test("parenthesised names give the single-word side as a nickname key",()=>{
  assert.ok(!S.nameKeys("Oleksandr Kostyliev (Ukraine team)").includes("ukraine"));
 });
 test("nickname before the first parenthesis even with trailing text",()=>{assert.ok(S.nameKeys("ZywOo (Mathieu Herbaut) FR").includes("zywoo"));});
+test("results under changed team ids grade the original forecast, and a dry run writes nothing",async()=>{
+ const a=memArchive();a.s.set(KEY,capture([offer("101","alpha0","A"),offer("102","alpha1","A"),offer("201","bravo0","B")]));
+ const frozen=(await S.freeze(a,KEY,{now:()=>NOW,history:history()})).key,original=a.s.get(frozen).toString();
+ const changed=history(match(9999,Date.parse(START)+1800000,"77","88",P2,P1,20)),at={now:()=>new Date("2026-12-05T12:00:00Z")};
+ changed.records.push(...match(9998,Date.parse(START)+3*DAY,"30","40",P3,["401","402","403","404","405"]));
+ assert.equal((await S.grade(a,{...at,history:changed,dry:true})).pending.match_absent_from_dataset_after_start,3);
+ const label={"10":"Alpha","88":"Alpha","20":"Bravo","77":"Bravo","30":"Charlie","40":"Delta"};
+ changed.teamLabels=new Map(changed.records.flatMap(r=>[r.team1Id,r.team2Id].map(t=>[r.matchId+"|"+t,label[t]])));
+ const size=a.s.size,dry=await S.grade(a,{...at,history:changed,dry:true});assert.equal(a.s.size,size);assert.equal(dry.written+dry.partialWritten,0);assert.equal(dry.gradedUnderChangedTeamId,3);
+ const g=await S.grade(a,{...at,history:changed});assert.equal(g.graded.higher+g.graded.lower,3);assert.equal(g.written,1);assert.equal(g.teamIdentity.linked,2);
+ const doc=JSON.parse([...a.s].find(([k])=>/\/grades\/[0-9a-f]+\.json$/.test(k))[1].toString());assert.ok(doc.results.every(r=>r.teamIdentity.changedTeamId===true&&r.matchId===9999));
+ assert.equal(a.s.get(frozen).toString(),original);assert.equal((await S.grade(a,{...at,history:changed})).alreadyGraded,1);
+});
+test("new forecasts bind teams across changed ids",async()=>{
+ const h=history(match(9990,Date.parse("2026-11-24T18:00:00Z"),"77","30",P1,P3));
+ h.teamLabels=new Map(h.records.flatMap(r=>[r.team1Id,r.team2Id].map(t=>[r.matchId+"|"+t,{"10":"Alpha","77":"Alpha","20":"Bravo","30":"Charlie"}[t]])));
+ const a=memArchive();a.s.set(KEY,capture([offer("101","alpha0","A"),offer("102","alpha1","A"),offer("201","bravo0","B")]));
+ const r=await S.freeze(a,KEY,{now:()=>NOW,history:h});assert.equal(r.history.teamIdentity.linked,1);assert.equal(r.binding.boundOffers,3);
+ assert.ok(JSON.parse(a.s.get(r.key).toString()).rows.every(x=>["10","20"].includes(String(x.bp.teamId))));
+});

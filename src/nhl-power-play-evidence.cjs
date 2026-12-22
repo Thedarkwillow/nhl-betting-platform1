@@ -9,8 +9,15 @@ const rows=s=>[...s.matchAll(/<tr(?:\s[^>]*)?>((?:(?!<tr\b).)*?)<\/tr>/gis)].map
 const final=d=>["OFF","FINAL"].includes(d?.gameState);
 function parse(html,box,landing,expected){
  const id=String(expected.eventId),start=expected.startAt;
+ const boxPeriod=box?.periodDescriptor?.periodType,landPeriod=landing?.periodDescriptor?.periodType;
+ const shootout=boxPeriod==="SO"&&landPeriod==="SO";
+ // Treat the final-score tiebreaker as a team result, never a player goal.
+ // Both official final feeds must explicitly agree on the ending period.
+ const shootoutMentioned=[boxPeriod,landPeriod,box?.gameOutcome?.lastPeriodType,landing?.gameOutcome?.lastPeriodType].includes("SO");
+ if(shootoutMentioned&&(!shootout||[box,landing].some(d=>d.gameOutcome?.lastPeriodType!==undefined&&d.gameOutcome.lastPeriodType!=="SO")))throw Error("nhl_pp_final_identity");
+
  if(!/^\d{4}02\d{4}$/.test(id)||String(box?.id)!==id||String(landing?.id)!==id||!final(box)||!final(landing)||dt(box.startTimeUTC)!==dt(start)||dt(landing.startTimeUTC)!==dt(start)||
-    box.gameDate!==landing.gameDate||box.periodDescriptor?.periodType==="SO"||landing.periodDescriptor?.periodType==="SO")throw Error("nhl_pp_final_identity");
+    box.gameDate!==landing.gameDate)throw Error("nhl_pp_final_identity");
  if(typeof html!=="string"||html.length>2000000||!html.includes("Event Summary")||!new RegExp("Game\\s+(?:0*)"+Number(id.slice(-4))+"<","i").test(html)||!/>\s*Final\s*</i.test(html))throw Error("nhl_pp_summary_identity");
  const date=new Date(box.gameDate+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",weekday:"long",month:"long",day:"numeric",year:"numeric"});
  if(!html.includes(date))throw Error("nhl_pp_summary_date");
@@ -38,16 +45,29 @@ function parse(html,box,landing,expected){
   }
  }
  const scored=new Map(sides.map(s=>[box[s+"Team"].abbrev,0]));
- for(const period of landing.summary?.scoring??[]){
+ const periods=landing.summary?.scoring??[];
+ // Shootout must follow three regulation periods and a scoreless overtime.
+ // Require explicit period metadata; do not count shootout attempts as goals.
+ if(shootout&&(!Array.isArray(periods)||periods.length!==4||
+   periods.some((p,i)=>p.periodDescriptor?.number!==i+1||p.periodDescriptor?.periodType!==(i===3?"OT":"REG")||!Array.isArray(p.goals))||
+   periods[3].goals.length!==0))throw Error("nhl_pp_shootout_periods");
+ for(const period of periods){
   if(!Array.isArray(period.goals))throw Error("nhl_pp_goal_rows");
   for(const g of period.goals){
    const tm=g.teamAbbrev?.default,ids=[g.playerId,...(g.assists??[]).map(a=>a.playerId)];
-   if(!scored.has(tm)||new Set(ids).size!==ids.length||ids.some(p=>byId.get(p)!==tm)||!["pp","ev","sh"].includes(g.strength))throw Error("nhl_pp_goal_identity");
+   if(!scored.has(tm))throw Error("nhl_pp_goal_identity_team");
+   if(new Set(ids).size!==ids.length)throw Error("nhl_pp_goal_identity_duplicate");
+   if(ids.some(p=>byId.get(p)!==tm))throw Error("nhl_pp_goal_identity_roster");
+   if(!["pp","ev","sh"].includes(g.strength))throw Error("nhl_pp_goal_identity_strength");
    scored.set(tm,scored.get(tm)+1);
    if(g.strength==="pp"){for(const p of ids)points.set(p,points.get(p)+1);goals.set(g.playerId,goals.get(g.playerId)+1);}
   }
  }
- for(const side of sides)if(scored.get(box[side+"Team"].abbrev)!==box[side+"Team"].score)throw Error("nhl_pp_score_reconcile");
+ if(shootout){
+  const a=box.awayTeam,h=box.homeTeam,ga=scored.get(a.abbrev),gh=scored.get(h.abbrev);
+  if(ga!==gh||!Number.isSafeInteger(a.score)||!Number.isSafeInteger(h.score)||
+     !((a.score===ga+1&&h.score===gh)||(a.score===ga&&h.score===gh+1)))throw Error("nhl_pp_shootout_score_reconcile");
+ }else for(const side of sides)if(scored.get(box[side+"Team"].abbrev)!==box[side+"Team"].score)throw Error("nhl_pp_score_reconcile");
  for(const r of result){const id=Number(r.playerId);if(!Number.isSafeInteger(r.powerPlayGoals)||goals.get(id)!==r.powerPlayGoals||points.get(id)>0&&r.ppSeconds===0)throw Error("nhl_pp_points_reconcile");r.powerPlayPoints=points.get(id);}
  return result;
 }

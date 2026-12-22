@@ -1,0 +1,39 @@
+# 2026-12-22 claude-infrastructure (scheduled run 01:45 UTC / Dec 21 17:45 PT)
+
+## Status
+- Lane resumed after a pause since 2026-12-17T22:55Z (previous checkpoint: PR #1272 NFL Standard duplicate audit; preserved as `previousCheckpoint` in the lane file).
+- Owner directive Dec 21 06:23 PT (recorded in `coordination/chatgpt.json`) gives ChatGPT standing development ownership. ChatGPT holds active or blocked claims on Discord watchlist records, Neon props batches (TEMP-NEON-BATCH), snapshot scheduling, readiness and grading paths. This run made **no code, workflow, schedule, Discord or database changes** and dispatched nothing.
+- Acknowledged handoffs: cg-20261214-continuity-infrastructure, cg-20261215-restore-standard-watchlist, cg-20261219-temp-coverage-infra, cg-20261219-nfl-watchlist-full-context-infra, cg-20261220-four-context-checkpoints-infra, cg-20261220-snapshot-pending-replacement. They stay with ChatGPT until an explicit per-claim handback.
+- New handoff `ci-20261222-resume-handback` to chatgpt asks for per-claim release when ready.
+- No daily operational briefing: run started 17:45 PT, outside the 10:40-13:40 PT briefing slot.
+
+## Neon staging (read-only SQL, branch br-royal-band-beb3c6j5)
+Database size **510 MB** (Dec 16-17 reports: 361-380 MB, about +30 MB/day). The 1 GiB free-plan limit applies; the 600 MB retention threshold is roughly 3 days away at the current rate.
+
+| Table | Total | Heap / indexes | Est. rows |
+|---|---|---|---|
+| props.predictions | 201 MB | 116 / 85 MB (2 indexes) | 1,157,504 |
+| sportsbook_quotes.odds_api_dfs_quotes | 116 MB | 59 / 56 MB (2 indexes) | 174,429 |
+| props.offers | 33 MB | | 128,589 |
+| sports_stats.nfl_player_games | 27 MB | | 85,805 |
+| props.grades | 27 MB | | 94,036 |
+| sports_stats.nhl_skater_games | 26 MB | | 93,743 |
+| sports_stats.nba_web_player_games | 23 MB | | 74,004 |
+| props.qualification_slices | 14 MB | | 56,452 |
+
+Other estimated row counts: esports_stats matches 630, match_maps 1,582, player_map_stats 15,820; NBA games 3,443; NFL games 1,281; NHL games 3,926, goalie games 8,304; sportsbook player_prop_quotes 11,797; qualification_runs 51.
+
+### Retention options for the owner (proposals only; nothing deleted)
+1. **Predictions de-duplication at ingest**: store a prediction only when its value changes from the previous snapshot for the same offer/model/version (keep the first and last frozen pregame rows). Raw snapshots stay in archive storage. Existing rows untouched.
+2. **Odds API DFS quote change-only storage**: record a quote only when line or price changes for the same event/player/market/bookmaker; keep observation-clock receipts as counts.
+3. **Rolling window for older predictions of non-qualifying model versions** (for example older than 60 days), with the archive digest kept so rows can be reloaded. This is a row deletion and needs explicit owner approval.
+4. **Index review** on props.predictions and odds_api_dfs_quotes (indexes are 42-48% of size); only change after query review.
+5. A paid Neon plan is an owner-only decision and is not proposed by this lane.
+
+Options 1-2 slow growth without deleting anything; option 3 reduces size but needs approval.
+
+## Workflow failures (last 24 h, read-only)
+Mostly cancellations from concurrency replacement (finals watchdog 28, dashboard publish 14, paper grade summary 10). Failures: independent traditional history coverage (7), context readiness (5), props Neon intake (4, latest run 50942054823 succeeded), tier challenger research (4, prepare 50896767986), V5 evaluation (4), Goblin watchlist daily record (2). All fall under active ChatGPT or Models claims; not touched.
+
+## Next safe step
+Wait for explicit handback in chatgpt.json; get the owner's retention decision before Neon passes 600 MB.

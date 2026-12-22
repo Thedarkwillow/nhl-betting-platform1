@@ -16,9 +16,13 @@ function compare(snapshot,worker){
  out.verdict=out.unmatchedRows===0&&MODELS.every(m=>out.byModel[m].different===0&&out.byModel[m].archivedOnly===0&&out.byModel[m].sequentialOnly===0)?"identical":"differs";
  return out;
 }
-async function run(a,{date,index=null}){
+async function run(a,{date,index=null,ablation=null}){
  const snaps=await readSnapshots(a,date);if(!snaps.length)return {status:"no_snapshot",date};
  const s=snaps[index==null?snaps.length-1:Number(index)];if(!s)return {status:"no_snapshot_at_index",date,snapshots:snaps.length};
+ // Ablation parity on the snapshot's own rows and clock; see ablationParity in challenger-pregame-snapshot.cjs.
+ if(ablation){const r=spawnSync(process.execPath,[path.join(__dirname,"challenger-pregame-snapshot.cjs")],{env:{...process.env,SNAPSHOT_ABLATION_PARITY:ablation,SNAPSHOT_AT:s.startedAt},stdio:["ignore","pipe","inherit"],maxBuffer:1e7,encoding:"utf8"});
+  if(r.status!==0)return {status:"ablation_parity_failed",date,exitCode:r.status};
+  return {date,startedAt:s.startedAt,archivedRows:s.rows.length,models:ablation,...JSON.parse(r.stdout.trim().split("\n").at(-1))};}
  const out=path.join(os.tmpdir(),"verify-snapshot-"+process.pid+".json"),t=Date.now();
  const r=spawnSync(process.execPath,[path.join(__dirname,"challenger-pregame-snapshot.cjs")],{env:{...process.env,SNAPSHOT_WORKER_MODELS:MODELS.join(","),SNAPSHOT_AT:s.startedAt,SNAPSHOT_WORKER_OUT:out},stdio:["ignore","ignore","inherit"],maxBuffer:1e6});
  if(r.status!==0)return {status:"sequential_worker_failed",date,exitCode:r.status};
@@ -26,5 +30,5 @@ async function run(a,{date,index=null}){
  return {status:"compared",date,startedAt:s.startedAt,sequentialSeconds:Math.round((Date.now()-t)/1000),sequentialPeakRssMb:w.peakRssMb??null,...compare(s,w)};
 }
 module.exports={compare,run};
-if(require.main===module)run(archiveFrom(process.env),{date:process.env.SNAPSHOT_DATE,index:process.env.SNAPSHOT_INDEX||null}).then(o=>console.log(JSON.stringify(o)))
+if(require.main===module)run(archiveFrom(process.env),{date:process.env.SNAPSHOT_DATE,index:process.env.SNAPSHOT_INDEX||null,ablation:process.env.VERIFY_ABLATION||null}).then(o=>{console.log(JSON.stringify(o));if(process.env.VERIFY_ABLATION&&o.verdict!=="identical")process.exitCode=1;})
  .catch(e=>{console.error(JSON.stringify({status:"verify_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});

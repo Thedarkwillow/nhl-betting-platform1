@@ -88,6 +88,17 @@ function acceptWorkers(got,keys,own,count=1){
   if(ok(w,base,m)&&w.shard?.index===s&&w.shard?.count===count&&w.values[m].every((v,j)=>v===null||j%count===s))out.push({i,m,shard:s});}
  return out;
 }
+// Read-only check (SNAPSHOT_ABLATION_PARITY=<models>, verify-snapshot-parallel.yml): score the same rows first without the
+// frozen ablation refits, whose result this script discards, and then with them, and compare every value bit for bit.
+// The run without refits goes first, so nothing the full path leaves behind can reach it. Never writes to the archive.
+function ablationParity(models,rows,scoreAll,keys){
+ const names=models.split(",");if(!names.length||names.some(m=>!keys[m]))throw Error("ablation_parity_models_invalid");
+ const pass=skip=>{for(const r of rows)for(const m of names)delete r.c[keys[m]];const s=Date.now();scoreAll(skip);return {seconds:Math.round((Date.now()-s)/1000),values:names.map(m=>rows.map(r=>r.c[keys[m]]))};};
+ const fast=pass(true),full=pass(false),byModel={};
+ for(const [i,m] of names.entries()){const b=byModel[m]={identical:0,different:0,unscored:0};
+  rows.forEach((_,j)=>{const x=fast.values[i][j],y=full.values[i][j];if(!Object.is(x,y))b.different++;else if(Number.isFinite(x))b.identical++;else b.unscored++;});}
+ return {verdict:names.every(m=>byModel[m].different===0&&byModel[m].identical>0)?"identical":"differs",byModel,skipSeconds:fast.seconds,fullSeconds:full.seconds};
+}
 // True while a sequential fallback may start: unset/invalid limit = always (earlier behaviour).
 const fallbackAllowed=(nowMs,t0,lastMin)=>{const n=Number(lastMin);return !(lastMin!==undefined&&lastMin!==""&&Number.isFinite(n)&&n>=0)||nowMs<=t0+n*60000;};
 async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel=process.env.SNAPSHOT_PARALLEL==="remote"?"remote":process.env.SNAPSHOT_PARALLEL==="1"}={}){
@@ -128,6 +139,10 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  const rows=open.filter(r=>C.eligible(r,t0)).map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:cut,t:dt(r.asOf),y:NaN,g:r,c:{...frozen.challengers(r,idx)}}));
  mark("index_and_training_rows");const loaded=await C.load(a,finals,open,{at:t0});mark("context_load");
  const ctx={nba:loaded.nba,nhl:require("../src/nhl-context-v4.cjs").buildNhlContext(finals),nfl:loaded.nfl};
+ if(process.env.SNAPSHOT_ABLATION_PARITY){
+  const parity=ablationParity(process.env.SNAPSHOT_ABLATION_PARITY,rows,skipAblation=>process.env.SNAPSHOT_ABLATION_PARITY.split(",").forEach(m=>X.scoreModel(m,rows,std,finals,idx,cut,{...ctx,skipAblation})),X.KEYS);
+  const bySport={};for(const x of rows)bySport[x.sport]=(bySport[x.sport]??0)+1;
+  return {status:"ablation_parity",rows:rows.length,bySport,...parity,stages};}
  const status={},score=(name,shard=null)=>{const k=X.KEYS[name],inShard=(r,j)=>!shard||j%shard.count===shard.index;
   // A shard writes only its own rows: values of representative rows outside it are restored afterwards.
   const keep=shard?rows.map((r,j)=>inShard(r,j)?undefined:[r.c[k]]):null;
@@ -213,7 +228,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  return {status:"challenger_pregame_frozen",date,stages,secondaryOddsApi:secondaryStats,open:open.length,eligibleRows:rows.length,scoredRows:out.length,byTier,modelStatus:status,v5,contextSourceCoverage:loaded.counts,coverage,readbackAt};
 }
 async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),key:x.key,indexKey:PREFIX+"/"+date+"/index/"+i+".json",indexDigest:sha(b),digest:x.digest,readbackAt:x.readbackAt});}return out;}
-module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,workerJobStates,jobName,acceptWorkers,shardOf,shardRows,fallbackAllowed};
+module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,workerJobStates,jobName,acceptWorkers,shardOf,shardRows,fallbackAllowed,ablationParity};
 if(require.main===module)run(archiveFrom(process.env)).then(o=>console.log(JSON.stringify(o))).catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"challenger_pregame_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});
 

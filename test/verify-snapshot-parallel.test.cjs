@@ -16,3 +16,13 @@ test("entry point resolves the restricted archive factory",()=>{
  a.equal(typeof require("../scripts/morning-board-identity-join.cjs").archiveFrom,"function");
  a.match(require("node:fs").readFileSync(require.resolve("../scripts/verify-snapshot-parallel.cjs"),"utf8"),/archiveFrom\}=require\("\.\/morning-board-identity-join\.cjs"\)/);
 });
+test("ablation parity compares every value bit for bit and scores without the refits first",()=>{
+ const {ablationParity}=require("../scripts/challenger-pregame-snapshot.cjs"),keys={v3:"k3",v4:"k4"},order=[];
+ const mk=()=>[0.1,0.2,NaN].map(p=>({p,c:{}}));
+ const run=(rows,off=0)=>ablationParity("v3,v4",rows,skip=>{order.push(skip);for(const r of rows)if(Number.isFinite(r.p)){r.c.k3=r.p;r.c.k4=r.p+(skip?0:off);}},keys);
+ const same=run(mk());a.equal(same.verdict,"identical");a.deepEqual(same.byModel.v4,{identical:2,different:0,unscored:1});a.deepEqual(order,[true,false]);
+ const diff=run(mk(),1e-15);a.equal(diff.verdict,"differs");a.equal(diff.byModel.v4.different,2);a.equal(diff.byModel.v3.different,0);
+ // Nothing scored is not proof.
+ a.equal(ablationParity("v3",mk(),()=>{},keys).verdict,"differs");
+ a.throws(()=>ablationParity("v9",[],()=>{},keys),/ablation_parity_models_invalid/);
+});

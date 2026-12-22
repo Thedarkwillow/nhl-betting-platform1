@@ -1,7 +1,7 @@
 name: Goblin and alternate-line challenger research
 on:
   pull_request:
-    paths: ['.github/workflows/tier-challenger-research.yml','test/eval-workflow-publish-hold.test.cjs','src/tier-challenger-evaluation.cjs','src/tier-challenger-parts.cjs','src/tier-input-snapshot.cjs','scripts/evaluate-tier-challengers.cjs','test/tier-challenger-evaluation.test.cjs','test/tier-challenger-parts.test.cjs']
+    paths: ['.github/workflows/tier-challenger-research.yml','test/eval-workflow-publish-hold.test.cjs','src/tier-challenger-evaluation.cjs','src/ablation-skip.cjs','src/tier-challenger-parts.cjs','src/tier-input-snapshot.cjs','scripts/evaluate-tier-challengers.cjs','test/tier-challenger-evaluation.test.cjs','test/tier-challenger-parts.test.cjs']
   workflow_run:
     workflows: ['Full-context challenger v5 evaluation']
     types: [completed]

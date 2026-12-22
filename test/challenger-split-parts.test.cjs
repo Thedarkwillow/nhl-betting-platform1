@@ -35,6 +35,15 @@ for(const v of ["v3","v4"])test(v+" splits join to the serial report byte for by
  // Dropping the other tiers before scoring changes nothing.
  const all=league();a.equal(JSON.stringify(V[v].evaluateInputs({...i,grades:all.grades})),JSON.stringify(serial));
 });
+for(const v of ["v3","v4"])test(v+" report is byte-identical when the older models' discarded ablation refits are skipped",()=>{
+ const {GROUP_LISTS,withoutAblation}=require("../src/ablation-skip.cjs"),before=JSON.stringify(GROUP_LISTS),i=input(league());
+ const full=V[v].evaluateInputs(i,{skipDiscarded:false}),fast=V[v].evaluateInputs(i);
+ a.equal(JSON.stringify(fast),JSON.stringify(full));a.ok(full.reserve.rows.tripleScored>50);
+ a.equal(JSON.stringify(GROUP_LISTS),before);
+ // The lists come back after an error too, and an unknown model never runs.
+ a.throws(()=>withoutAblation(["v1","v3"],()=>{a.equal(Object.keys(GROUP_LISTS.v1).length,0);throw Error("x");}),/^Error: x$/);a.equal(JSON.stringify(GROUP_LISTS),before);
+ a.throws(()=>withoutAblation(["v1","v9"],()=>1),/ablation_skip_unknown_model/);
+});
 test("join rejects missing, duplicate, mixed or inconsistent splits",()=>{
  const ps=partsOf("v3",input(league({players:8,games:45}))),bad=(fn,re)=>{const c=json(ps);const r=fn(c)??c;a.throws(()=>P.merge(r,D,validate.v3),re);};
  bad(c=>c.slice(1),/count/);bad(c=>[c[0],c[0]],/duplicate/);

@@ -1,7 +1,7 @@
 name: Full-context challenger v3 evaluation
 on:
   pull_request:
-    paths: ['.github/workflows/challenger-v3-evaluation.yml','src/full-context-v3.cjs','src/challenger-v3-evaluation.cjs','scripts/evaluate-challenger-v3.cjs','src/challenger-split-parts.cjs','scripts/challenger-split-report.cjs','test/challenger-split-parts.test.cjs','test/eval-workflow-publish-hold.test.cjs','config/challenger-v3-reserve.json','test/challenger-v3.test.cjs']
+    paths: ['.github/workflows/challenger-v3-evaluation.yml','src/full-context-v3.cjs','src/challenger-v3-evaluation.cjs','scripts/evaluate-challenger-v3.cjs','src/challenger-split-parts.cjs','src/ablation-skip.cjs','scripts/challenger-split-report.cjs','test/challenger-split-parts.test.cjs','test/eval-workflow-publish-hold.test.cjs','config/challenger-v3-reserve.json','test/challenger-v3.test.cjs']
   workflow_run:
     workflows: ['Full-context challenger v2 evaluation']
     types: [completed]

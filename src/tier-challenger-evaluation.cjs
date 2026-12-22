@@ -28,15 +28,7 @@ function buildTierRows(grades,finals,tier){
  const rows=all.filter(r=>finite(r.c.champion)).sort((a,b)=>a.t-b.t);
  return {rows,idx,funnel};
 }
-// The frozen apply functions finish by refitting every market without each feature group. That only fills the ablation
-// table of their return value, which scoreModel discards, and takes most of the V3 and V4 time. Running them with an
-// empty group list skips it: every probability is written before that step. The list is always restored, and the
-// frozen files are unchanged. Synchronous only.
-const GROUP_LISTS={v1:v1.GROUPS,v2:v2.GROUPS,v3:require("./full-context-v3.cjs").GROUPS,v4:require("./full-context-v4.cjs").GROUPS};
-function withoutAblation(name,fn){
- const g=GROUP_LISTS[name],saved=Object.entries(g);for(const [k] of saved)delete g[k];
- try{return fn();}finally{for(const k of Object.keys(g))delete g[k];for(const [k,v] of saved)g[k]=v;}
-}
+const {GROUP_LISTS,withoutAblation}=require("./ablation-skip.cjs");
 // Score one model on rows at/after `cut`, trained on graded STANDARD rows before the cut (calibration rows), as in
 // that model's own evaluation. Each model call is the frozen function.
 function scoreModel(name,rows,stdTrain,finals,idx,cut,{nba,nhl,nfl,skipAblation=false}){

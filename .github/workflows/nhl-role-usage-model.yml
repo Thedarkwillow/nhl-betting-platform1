@@ -4,8 +4,14 @@ on:
     inputs:
       evaluate: {description: 'Also run the stats-REST market evaluation (scripts/nhl-role-usage-challenger.py; the NHL stats API rejects game-level queries since Dec 2026)', type: boolean, required: false, default: false}
   # Daily NHL position packet before the 06:00/09:00 PT freezes. readPacket only looks back 7 days, so without a
-  # schedule every NHL positionShadow stays empty once the last packet ages out. 04:40 is a backup (no-op once retained).
+  # schedule every NHL positionShadow stays empty once the last packet ages out. Packets are keyed by UTC date and kept
+  # once per date, so the evening crons (after 16:00 PT = next UTC date) build the next morning's packet early; the
+  # 03:10/04:40 PT crons are backups (no-op once retained). GitHub fired Dec 22's 04:40 cron at 09:56 PT and dropped 03:10.
   schedule:
+    - cron: '10 20 * * *'
+      timezone: America/Los_Angeles
+    - cron: '40 22 * * *'
+      timezone: America/Los_Angeles
     - cron: '10 3 * * *'
       timezone: America/Los_Angeles
     - cron: '40 4 * * *'

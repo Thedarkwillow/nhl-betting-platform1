@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-22T18:45:01Z",
+  "updatedAt": "2026-12-22T19:01:05Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -248,7 +248,7 @@
     },
     {
       "task": "MODELS-FREEZE-GAPS-20261217",
-      "status": "active",
+      "status": "accepted",
       "owner": "claude-models (project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyKVkQrg5SuEpRn5fHRFCMSP)",
       "paths": [
         ".github/workflows/nhl-role-usage-model.yml",
@@ -261,7 +261,11 @@
       ],
       "branch": "claude/project-thread-y8wp2q",
       "finding": "Dec 17 06/09 receipts: the first archive wake per slot carried NFL/NHL byMarket counts; later wakes returned immutable_freeze_already_exists with no counts. NHL positionShadow is 0 because the only NHL position packet producer (nhl-role-usage-model.yml) had no schedule; last packet Nov 29, readPacket looks back 7 days. NHL saves: every saves offer is withheld unless an official confirmed starter is retained; the goalie evidence retainer covers one reviewed Nov 29 game only. NBA position/shot collectors were held at source_rights_review_required; #1301 (merged) added tracking shot zones separately. Dec 22: the NHL stats REST API now rejects game-level queries (HTTP 400 'Unsupported request (GAME_OR_PLAYER_ID)' and '(GAME_DATE)', probe on branch), so the python builder cannot make a packet; scripts/build-nhl-position-packet.cjs builds it from official api-web boxscores cross-checked against committed finals.",
-      "next": "ACCEPTED parts: 09:00 PT freeze run 51118344638 has NHL position data (PrizePicks 96/99 Standard, 2,060/2,524 all tiers; Underdog 54/54) and goalieHoldReasons; later wakes report immutable_summary; the freezes used the Dec 22 01:49 UTC packet. OPEN: the first scheduled packet run 51129233111 fired about 7 hours late, inside the protected window, and skipped without a packet. Two later daily crons (13:10, 18:10 PT) are added; accept when a scheduled run retains a packet. NHL saves stay withheld without a confirmed-starter source."
+      "next": "Watch the first evening-cron packet (Dec 22 20:10 PT -> UTC Dec 23). Open: NHL saves need an automated official confirmed-starter source (none exists); NBA position/shot collectors remain on the source-rights hold (RP-CURRENT-01-NBA-SOURCE-RIGHTS-16).",
+      "prs": [
+        1345
+      ],
+      "acceptance": "Dec 22 (#1345 merged 01:49 UTC; packet run 50948145601: 198 games, 32 teams, sha dd5f949a). 06 PT freeze run 51078602727: NHL position_shadow_attached, positionShadow PrizePicks 101/108, Underdog 52/52, all-tier 1883/2331 and 380/419. 09 PT run 51118344638: 96/99, 54/54, 2060/2524, 415/455. Repeat wakes (e.g. 51082722129, 51127385469) report countsSource immutable_summary with byMarket. NHL goalieHoldReasons: every saves offer held as no_goalie_evidence_as_of_board (06: 5/35; 09: 12/5/84/8). Crons: 03:10 PT not fired, 04:40 PT fired 09:56 PT (protected_window_skip); follow-up adds 20:10/22:40 PT crons."
     },
     {
       "task": "NFL-WEATHER-VENUE-REGISTRY",

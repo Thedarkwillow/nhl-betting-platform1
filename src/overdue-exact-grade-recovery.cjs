@@ -231,21 +231,34 @@ function protectedWindow(t){
 }
 // The existing serialized paper-grade report may recover only if no morning
 // capture/grader is active or queued. No new job or provider request.
-function recoveryGuard({env=process.env,client=fetch,clock=Date.now}={}){
+function recoveryGuard({env=process.env,client=fetch,clock=Date.now,onHold=info=>console.log(JSON.stringify(info))}={}){
+ // Only fixed reason/status labels and aggregate HTTP metadata. Never emit
+ // request headers, response bodies, workflow IDs, credentials or raw rows.
+ const hold=(reason,extra={})=>{
+  try{onHold({status:"exact_overdue_recovery_guard_held",reason,...extra});}catch{}
+  return false;
+ };
  return async()=>{
-  if(protectedWindow(clock())||env.GITHUB_REPOSITORY!=="Thedarkwillow/nhl-betting-platform1"||env.GITHUB_REF!=="refs/heads/main"||!env.GITHUB_TOKEN||
-    !["schedule","workflow_run","workflow_dispatch"].includes(env.GITHUB_EVENT_NAME))return false;
-  try{
-   for(const status of ["in_progress","queued","pending","waiting","requested"]){
-    const url="https://api.github.com/repos/"+env.GITHUB_REPOSITORY+"/actions/runs?branch=main&per_page=100&status="+status;
-    const response=await client(url,{headers:{Authorization:"Bearer "+env.GITHUB_TOKEN,Accept:"application/vnd.github+json","User-Agent":"exact-overdue-grade-recovery/1"},signal:AbortSignal.timeout(10000)});
-    if(!response.ok)return false;
-    const j=await response.json(),runs=j.workflow_runs;
-    if(!Number.isSafeInteger(j.total_count)||!Array.isArray(runs)||j.total_count!==runs.length||runs.length>=100)return false;
-    if(runs.some(r=>r.path?.split("@")[0]===".github/workflows/morning-paper-calibration.yml"||r.workflow_id===434818902))return false;
-   }
-   return !protectedWindow(clock());
-  }catch{return false;}
+  if(protectedWindow(clock()))return hold("protected_capture_window");
+  if(env.GITHUB_REPOSITORY!=="Thedarkwillow/nhl-betting-platform1"||env.GITHUB_REF!=="refs/heads/main")return hold("repository_or_branch_unverified");
+  if(!env.GITHUB_TOKEN)return hold("actions_read_token_unavailable");
+  if(!["schedule","workflow_run","workflow_dispatch"].includes(env.GITHUB_EVENT_NAME))return hold("event_not_admitted");
+  for(const status of ["in_progress","queued","pending","waiting","requested"]){
+   const url="https://api.github.com/repos/"+env.GITHUB_REPOSITORY+"/actions/runs?branch=main&per_page=100&status="+status;
+   let response,j;
+   try{
+    response=await client(url,{headers:{Authorization:"Bearer "+env.GITHUB_TOKEN,Accept:"application/vnd.github+json","User-Agent":"exact-overdue-grade-recovery/1"},signal:AbortSignal.timeout(10000)});
+    if(!response.ok)return hold("actions_listing_http_error",{runStatus:status,...(Number.isInteger(response.status)&&response.status>=100&&response.status<=599?{httpStatus:response.status}:{})});
+    j=await response.json();
+   }catch{return hold("actions_listing_unavailable",{runStatus:status});}
+   const runs=j?.workflow_runs;
+   if(!Number.isSafeInteger(j?.total_count)||!Array.isArray(runs))return hold("actions_listing_invalid",{runStatus:status});
+   if(j.total_count!==runs.length||runs.length>=100)return hold("actions_listing_incomplete",{runStatus:status,totalCount:j.total_count,returnedCount:runs.length});
+   if(runs.some(r=>!r||typeof r!=="object"||typeof r.path!=="string"&&!Number.isSafeInteger(r.workflow_id)))return hold("actions_listing_identity_unverified",{runStatus:status});
+   if(runs.some(r=>(typeof r.path==="string"&&r.path.split("@")[0]===".github/workflows/morning-paper-calibration.yml")||r.workflow_id===434818902))return hold("morning_calibration_overlap",{runStatus:status});
+  }
+  if(protectedWindow(clock()))return hold("protected_capture_window_after_listing");
+  return true;
  };
 }
 module.exports={prepare,append,readExactRecoveries,recoveryGuard,protectedWindow,discoverOlder};

@@ -137,3 +137,27 @@ test("corrupted projected receipt, denied protected write, and partial source fa
  const z=olderFixture(),read=z.arc.read;z.arc.read=async k=>{if(k.endsWith("2026-12-19-intraday-2330.json"))throw Error("source_unavailable");return read(k);};
  const nope=await z.prepareOlder();a.equal(nope.recovered.length,0);a.equal(nope.count.olderDiscovery.rejected,1);
 });
+
+test("recovery guard classifies actual admission blockers without leaking request metadata or changing protection",async()=>{
+ const env={GITHUB_REPOSITORY:"Thedarkwillow/nhl-betting-platform1",GITHUB_REF:"refs/heads/main",GITHUB_TOKEN:"fixture-never-log",GITHUB_EVENT_NAME:"workflow_run"};
+ const safe=()=>Date.parse(t),empty=async()=>({ok:true,json:async()=>({total_count:0,workflow_runs:[]})});
+ const run=async(opts,reason,extra={})=>{
+  const seen=[],result=await recoveryGuard({env,client:empty,clock:safe,onHold:x=>seen.push(x),...opts})();
+  a.equal(result,reason==null);
+  a.deepEqual(seen,reason==null?[]:[{status:"exact_overdue_recovery_guard_held",reason,...extra}]);
+  a.ok(!JSON.stringify(seen).includes("fixture-never-log"));
+ };
+ await run({},null);
+ await run({env:{...env,GITHUB_TOKEN:""}},"actions_read_token_unavailable");
+ await run({env:{...env,GITHUB_REF:"refs/heads/other"}},"repository_or_branch_unverified");
+ await run({env:{...env,GITHUB_EVENT_NAME:"push"}},"event_not_admitted");
+ await run({clock:()=>Date.parse("2026-12-21T18:40:59Z")},"protected_capture_window");
+ await run({client:async()=>({ok:false,status:403})},"actions_listing_http_error",{runStatus:"in_progress",httpStatus:403});
+ await run({client:async()=>{throw Error("fixture-never-log");}},"actions_listing_unavailable",{runStatus:"in_progress"});
+ await run({client:async()=>({ok:true,json:async()=>null})},"actions_listing_invalid",{runStatus:"in_progress"});
+ await run({client:async()=>({ok:true,json:async()=>({total_count:101,workflow_runs:[]})})},"actions_listing_incomplete",{runStatus:"in_progress",totalCount:101,returnedCount:0});
+ await run({client:async()=>({ok:true,json:async()=>({total_count:1,workflow_runs:[{}]})})},"actions_listing_identity_unverified",{runStatus:"in_progress"});
+ await run({client:async url=>url.endsWith("status=queued")?{ok:true,json:async()=>({total_count:1,workflow_runs:[{path:".github/workflows/morning-paper-calibration.yml"}]})}:empty()},"morning_calibration_overlap",{runStatus:"queued"});
+ await run({client:async()=>({ok:true,json:async()=>({total_count:1,workflow_runs:[{workflow_id:434818902}]})})},"morning_calibration_overlap",{runStatus:"in_progress"});
+ let calls=0;await run({clock:()=>Date.parse(calls++?"2026-12-21T18:40:00Z":"2026-12-21T16:49:00Z")},"protected_capture_window_after_listing");
+});

@@ -78,3 +78,42 @@ test("unpublished shift charts are rechecked only after 3 days, and a streak of 
  const r3=await runArchive({archive,client,seasons:[2026],delayMs:0,maxGames:1,maxRequests:40,now:()=>"2026-12-12T12:00:00Z"});
  assert.equal(r3.recentlyUnpublishedSkipped,0);assert.ok(r3.shiftsNotPublished>=1);
 });
+
+test("official archive counts HTTP 400 by exact request stage, bounds failures per season and does not archive failed games",async()=>{
+ const archive=fakeArchive(),t="2026-12-22T12:00:00Z",seen=[];
+ const client=async u=>{u=String(u);const id=Number((u.match(/(\d{10})/)||[])[1]);seen.push([id,u.includes("play-by-play")?"pbp":u.includes("shiftcharts")?"shifts":"official_toi"]);
+  if(id===2026020001&&u.includes("play-by-play")||id===2026020002&&u.includes("shiftcharts")||id===2026020003&&u.includes("timeonice"))return {ok:false,status:400};
+  return mkClient(new Set([2026020002,2026020003,2026020004,2025020001]))(u);
+ };
+ const r=await runArchive({archive,client,seasons:[2026,2025],delayMs:0,maxGames:1,now:()=>t});
+ assert.equal(r.failures.http_400,3);assert.deepEqual(r.failuresByStage,{pbp:{http_400:1},shifts:{http_400:1},official_toi:{http_400:1}});
+ assert.deepEqual(r.requestsByStage,{pbp:4,shifts:3,official_toi:2});assert.equal(r.requests,9);
+ assert.deepEqual(r.seasonsYieldedForBadRequests,[2026]);assert.equal(r.stored,1);assert.equal(r.perSeason[2025].stored,1);
+ assert.ok(!seen.some(x=>x[0]===2026020004));for(const id of [2026020001,2026020002,2026020003])assert.equal(archive.m.has(gameKey(id)),false);
+ const marks=[...archive.m.entries()].filter(([k])=>k.includes("/http400/")).map(([,b])=>JSON.parse(b));
+ assert.equal(marks.length,3);assert.deepEqual(marks.map(m=>m.stage),["pbp","shifts","official_toi"]);assert.ok(marks.every(m=>m.status===400&&m.checkedAt===t&&m.retryAfter==="2026-12-25T12:00:00.000Z"));
+});
+test("HTTP 400 evidence is a bounded retry hold, not a missing or final game; retry resumes at actual 72-hour clock",async()=>{
+ const archive=fakeArchive(),t="2026-12-22T12:00:00Z";
+ const r=await runArchive({archive,client:async()=>({ok:false,status:400}),seasons:[2026],delayMs:0,maxGames:1,now:()=>t});
+ assert.equal(r.stored,0);assert.equal(r.requests,3);assert.equal(r.http400MarkersVerified,3);
+ const seen=[];const client=async u=>{const id=Number((String(u).match(/(\d{10})/)||[])[1]);seen.push(id);return mkClient(new Set([2026020001,2026020004]))(u);};
+ const held=await runArchive({archive,client,seasons:[2026],delayMs:0,maxGames:1,now:()=>"2026-12-25T11:59:59Z"});
+ assert.equal(held.recentBadRequestSkipped,3);assert.ok(seen.every(id=>id===2026020004));assert.equal(held.stored,1);assert.equal(held.notFinal,0);
+ seen.length=0;const retry=await runArchive({archive,client,seasons:[2026],delayMs:0,maxGames:1,now:()=>"2026-12-25T12:00:00Z"});
+ assert.equal(retry.recentBadRequestSkipped,0);assert.equal(retry.stored,1);assert.ok(seen.every(id=>id===2026020001));assert.ok(archive.m.has(gameKey(2026020001)));
+});
+test("HTTP 403 and request cap retain global stop, do not create 400 holds",async()=>{
+ const a=fakeArchive(),deny=await runArchive({archive:a,client:async()=>({ok:false,status:403}),seasons:[2026,2025],delayMs:0});
+ assert.equal(deny.stoppedBy,"http_403");assert.deepEqual(deny.requestsByStage,{pbp:1});assert.deepEqual(deny.failuresByStage,{pbp:{http_403:1}});assert.equal(a.m.size,0);
+ const b=fakeArchive(),cap=await runArchive({archive:b,client:mkClient(new Set([2026020001])),seasons:[2026],delayMs:0,maxRequests:1});
+ assert.equal(cap.stoppedBy,"request_cap");assert.equal(cap.requests,1);assert.deepEqual(cap.requestsByStage,{pbp:1});assert.equal(b.m.size,0);
+});
+
+test("invalid or future HTTP 400 marker cannot certify a retry hold or trigger a source request",async()=>{
+ const archive=fakeArchive(),t="2026-12-22T12:00:00Z";
+ archive.m.set(gameKey(2026020001).replace(/2026020001\.json$/,"http400/2026020001-2026-12-22.json"),Buffer.from(JSON.stringify({kind:"nhl_special_teams_http400_hold_v1",gameId:"2026020001",stage:"pbp",status:400,checkedAt:"2026-12-22T13:00:00Z",retryAfter:"2026-12-25T13:00:00.000Z"})));
+ const seen=[],client=async u=>{const id=Number((String(u).match(/(\d{10})/)||[])[1]);seen.push(id);return mkClient(new Set([2026020002]))(u);};
+ const r=await runArchive({archive,client,seasons:[2026],delayMs:0,maxGames:1,now:()=>t});
+ assert.equal(r.badRequestMarkerInvalid,1);assert.equal(r.recentBadRequestSkipped,0);assert.equal(r.stored,1);assert.ok(seen.every(id=>id===2026020002));
+});

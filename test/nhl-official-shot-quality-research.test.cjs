@@ -14,5 +14,19 @@ test("bounded intake reuses prior PP box receipts, readbacks immutable coordinat
  const boxRaw=b(box),boxDigest=sha(boxRaw),pp="morning/nhl-pp-workload-v1/games/"+id,rows=[...box.playerByGameStats.homeTeam.forwards.map(r=>({playerId:String(r.playerId),team:"BOS"})),...box.playerByGameStats.awayTeam.forwards.map(r=>({playerId:String(r.playerId),team:"NJD"}))],doc=b({kind:"restricted_nhl_pp_workload_v1",gameId:id,startAt:t,observedAt:at,digests:{box:boxDigest},rows}),digest=sha(doc);
  s.set(pp+"/receipt.json",b({kind:"restricted_nhl_pp_workload_receipt_v1",digest,readbackAt:at}));s.set(pp+"/"+digest+".json",doc);s.set(pp+"/box-"+boxDigest,boxRaw);
  let calls=0;const client=async()=>{calls++;return {ok:true,arrayBuffer:async()=>b(pbp)};},clock=()=> "2026-12-19T08:30:00Z",store=async(a,k,v)=>{await a.putIfAbsent(k,v);if(!v.equals(await a.read(k)))throw Error("readback");},opts={client,clock,store,protectedWindow:()=>false};
- const games=[{eventId:id,startAt:t}];let r=await C.collect(arc,games,opts);a.equal(r.readbackGames,1);a.equal(r.unblockedWithCoordinates,3);a.equal(calls,1);r=await C.collect(arc,games,opts);a.equal(r.requests,0);a.equal(calls,1);a.equal((await C.read(arc,games,clock())).length,1);
+ const games=[{eventId:id,startAt:t,teams:["BOS","NJD"]}];let r=await C.collect(arc,games,opts);a.equal(r.readbackGames,1);a.equal(r.unblockedWithCoordinates,3);a.equal(calls,1);r=await C.collect(arc,games,opts);a.equal(r.requests,0);a.equal(calls,1);a.equal((await C.read(arc,games,clock())).length,1);
+ // Equivalent official and role archive clocks must not invalidate immutable bytes.
+ const alias=[{...games[0],startAt:"2026-12-19T00:00:00.000Z"}];
+ const replay=await C.read(arc,alias,clock());a.equal(replay.length,1);a.equal(replay[0].startAt,t);
+ await a.rejects(C.read(arc,[{...games[0],startAt:"2026-12-19T00:00:01Z"}],clock()),/shot_packet_start_instant/);
+ await a.rejects(C.read(arc,[{...games[0],teams:["BOS","TOR"]}],clock()),/shot_scope_teams/);
+ const prefix="morning/nhl-official-shot-quality-v1/games/"+id;
+ const receipt=JSON.parse(s.get(prefix+"/receipt.json"));const k=prefix+"/"+receipt.digest+".json",raw=s.get(k);
+ s.set(k,b({...JSON.parse(raw),startAt:"2026-12-19T00:00:01Z"}));
+ await a.rejects(C.read(arc,games,clock()),/shot_packet_digest/);
+ s.set(k,raw);
+ // Collection also accepts alternative representations of the identical PP clock.
+ for(const k of [...s.keys()])if(k.startsWith(prefix+"/"))s.delete(k);
+ const retry=await C.collect(arc,alias,opts);a.equal(retry.readbackGames,1);
+ a.equal((await C.read(arc,games,clock())).length,1);
 });

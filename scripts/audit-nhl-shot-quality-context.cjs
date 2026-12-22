@@ -63,10 +63,12 @@ function summarize(games,asOf){
  const nextFit=S.fit(complete,asOf);
  return {source,profiles,defense,summary:{completeGames:complete.length,coordinateGames:games.filter(g=>g.completeCoordinates).length,attemptGames:games.filter(g=>g.completeAttempts).length,unblockedAttempts:complete.reduce((n,g)=>n+g.shots.length,0),geometricHighDangerAttempts:geometryShots,playerTeamProfiles:profiles.length,teamDefenseProfiles:defense.length,chronologicalXgProfiles:profiles.filter(x=>x.chronologicalXgPerGame!==null).length,heldoutGames:testedGames,heldoutShots:testedShots,heldoutExcludedShots:excludedShots,brier:testedShots?brier/testedShots:null,leagueRateBrier:testedShots?baselineBrier/testedShots:null,fitReady:!!nextFit,fitShots:nextFit?.n??0}};
 }
-async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=()=>false,store,read=C.read,maxGames=160,maxMs=60000}={}){
+async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=()=>false,store,read=C.read,maxGames=512,maxMs=180000}={}){
  const asOf=clock(),started=dt(asOf),{games:ordered,conflicts}=scope(games,asOf);
  const report={status:'archive_scan_completed',candidateGames:ordered.length,conflictingGameScopes:conflicts,inspectedGames:0,unavailableGames:0,readbackGames:0,invalid:{},requests:0,paidRequests:0,modelApproved:false};
  if(protectedWindow(started))return {...report,status:'protected_window_skip'};
+ // Full 45-day team scopes can exceed 160 candidates (278 observed in
+ // production). Keep concurrency at eight and fail closed if either cap is hit.
  const retained=[];
  for(let i=0;i<Math.min(ordered.length,maxGames);i+=8){
   if(protectedWindow(dt(clock()))||dt(clock())-started>=maxMs)break;

@@ -1,9 +1,10 @@
 name: Verified morning paper calibration
 # The mode in the run name lets the workflow failure supervisor match a failed run only with a later run of the same
 # mode (#1262 review). It mirrors the mode selection in the "Freeze or grade" step below; push runs pick their mode
-# by hour, so they are named "push" and never clear another run's failure.
+# by hour, so they are named "push" and never clear another run's failure. A Cloudflare backup freeze adds
+# "external <date> <slot> <attempt>" before the mode so the dispatcher can count only its own attempts.
 run-name: >-
-  Verified morning paper calibration (${{ github.event_name == 'workflow_dispatch' && (inputs.mode || 'grade') || (github.event_name == 'schedule' && (github.event.schedule == '50 11 * * *' || github.event.schedule == '50 19 * * *')) && 'grade' || (github.event_name == 'schedule' && github.event.schedule == '10 4 * * *') && 'grade-intraday' || (github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'Independent traditional history coverage and model validation' || github.event.workflow_run.name == 'Public NFL native history and ID evidence')) && 'grade-intraday' || (github.event_name == 'push' || github.event_name == 'pull_request') && github.event_name || 'freeze' }})
+  Verified morning paper calibration${{ github.event_name == 'workflow_dispatch' && inputs.external_slot != '' && format(' external {0} {1} {2}', inputs.external_date, inputs.external_slot, inputs.external_attempt) || '' }} (${{ github.event_name == 'workflow_dispatch' && (inputs.mode || 'grade') || (github.event_name == 'schedule' && (github.event.schedule == '50 11 * * *' || github.event.schedule == '50 19 * * *')) && 'grade' || (github.event_name == 'schedule' && github.event.schedule == '10 4 * * *') && 'grade-intraday' || (github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'Independent traditional history coverage and model validation' || github.event.workflow_run.name == 'Public NFL native history and ID evidence')) && 'grade-intraday' || (github.event_name == 'push' || github.event_name == 'pull_request') && github.event_name || 'freeze' }})
 on:
   pull_request:
     paths: ['.github/workflows/morning-paper-calibration.yml','scripts/morning-paper-research.cjs','scripts/current-independent-identity.cjs','scripts/build-current-prop-identity-context.cjs','test/current-independent-identity.test.cjs','scripts/morning-underdog-paper-input.cjs','src/underdog-original-market-scope.cjs','test/morning-board-identity-join.test.cjs','scripts/morning-team-matchup-paper.cjs','scripts/morning-nfl-weather-paper.cjs','scripts/morning-nfl-rush-forward.cjs','test/morning-nfl-rush-forward.test.cjs','src/nfl-nws-pregame-weather-v1.cjs','test/morning-nfl-weather-paper.test.cjs','test/morning-team-matchup-paper.test.cjs','scripts/morning-nfl-role-shadow.cjs','scripts/morning-court-ice-role-shadow.cjs','scripts/morning-goalie-saves-shadow.cjs','src/morning-prop-market-history.cjs','test/morning-expanded-markets.test.cjs','scripts/export-nba-paper-position-evidence.py','test/morning-court-ice-role-shadow.test.cjs','test/test_export_nba_paper_position_evidence.py','src/morning-paper-calibration.cjs','src/model-parity-context.cjs','test/model-parity-context.test.cjs','src/morning-r2-archive.cjs','test/morning-paper-calibration.test.cjs']
@@ -21,6 +22,18 @@ on:
         options: [grade, freeze, grade-intraday, diagnose]
         default: grade
         required: true
+      external_date:
+        description: 'Independent dispatcher Pacific date (blank for ordinary manual run)'
+        type: string
+        default: ''
+      external_slot:
+        description: 'Independent dispatcher Pacific slot 06 or 09'
+        type: string
+        default: ''
+      external_attempt:
+        description: 'Independent dispatcher attempt minute (25 or 35)'
+        type: string
+        default: ''
   schedule:
     # UTC fallbacks for both Pacific offsets; the script verifies the actual hour.
     - cron: '19 13 * * *'
@@ -60,6 +73,9 @@ jobs:
           PAPER_UPSTREAM_EVENT: ${{ github.event.workflow_run.event }}
           PAPER_UPSTREAM_NAME: ${{ github.event.workflow_run.name }}
           PAPER_MANUAL_MODE: ${{ inputs.mode }}
+          EXTERNAL_MORNING_DATE: ${{ inputs.external_date }}
+          EXTERNAL_MORNING_SLOT: ${{ inputs.external_slot }}
+          EXTERNAL_MORNING_ATTEMPT: ${{ inputs.external_attempt }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}

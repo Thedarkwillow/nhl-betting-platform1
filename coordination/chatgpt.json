@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-22T13:02:03Z",
+  "updatedAt": "2026-12-22T15:48:24Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -731,6 +731,20 @@
       "lastVerified": "Ordinary 51049616786 at 03:59 PT: 943 already archived, 0 stored, 50 HTTP 400 and 200 requests at cap; 10 recently unpublished skipped; no actual failed endpoint identified by code (PBP, shift pages and official skater TOI collapse into one counter). Exact root at endpoint not yet known. Claim #1398 merged fed00c91 after audit and regression. Four local regression tests failed on unchanged collector, including 200 synthetic HTTP400 attempts at cap, then all 24/24 collector and special-teams tests passed with the proposed repair.",
       "next": "Scoped implementation branch chatgpt/nhl-special-teams-http400-stage-holds-20261222; inspect all applicable hosted CI, merge only exact clean reviewed head outside protections, then verify genuine ordinary collector stage counts, marker readbacks and actual successful games; no new dispatch or paid provider calls.",
       "dependsOn": "Existing public official NHL collector/readback only, no overlapping claims; source response not assumed missing or zero."
+    },
+    {
+      "task": "RP-LIVE-INJURIES-01 / RP-FULL-CONTEXT-MODEL-78 — EARLY EXACT NBA INJURY WRAPPER",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "src/role-profile-window.cjs",
+        "scripts/collect-role-source-context.cjs",
+        "test/role-profile-window.test.cjs"
+      ],
+      "prs": [],
+      "lastVerified": "05:14/05:32 PT fresh context: NBA 2,251 lookups, no provider claims or scored rows; confirmed unchanged six-hour collector and wrapper admission rejects official early adverse reports. Owner supplied six-file repair with 28 focused local tests passing; latest main and all 28 open PR paths reconciled, no competing active lane claims on these files.",
+      "next": "After claim is checked and merged, implement with the existing active PropLine context claim (src/propline-lineup-source.cjs, scripts/collect-propline-lineups.cjs, test/propline-lineups.test.cjs). Exact timely NBA official injury-only availability at 6–24h; keep all other early endpoints closed, quota/100 reserve, no new schedule, no participation inference. Verify hosted checks and genuine ordinary readback, resolve actual source or publication clock holds.",
+      "dependsOn": "Owner Dec 22 priority; existing documented free PropLine authorization and PROPLINE_INJURIES=1. No changes to Models-owned paths, weights, frozen forecasts, qualification or production database."
     }
   ],
   "handoffs": [

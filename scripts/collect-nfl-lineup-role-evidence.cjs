@@ -53,10 +53,7 @@ async function collectSchedule(a,{clock=now,sourceRead=source,parse=parseCsv}={}
  await writePacket(a,key,{kind:scheduleKind,observedAt,sourceUrl:scheduleUrl,sourceSha256:digest,rows,finalHistoryOnly:true},clock);
  return {status:"archived_readback",games:rows.length,requests:1};
 }
-function targets(events,at){
- const ts=[...new Set(events.flatMap(x=>x.teams))].sort(),offset=(new Date(dt(at)).getUTCHours()*4)%Math.max(1,ts.length);
- return [...ts.slice(offset),...ts.slice(0,offset)].slice(0,4);
-}
+const targets=S.targetTeams;
 async function collectNews(a,{clock=now,sourceRead=source,identity=async at=>(await asOfIdentity(a,at)).events,seeds=SEEDS}={}){
  const started=clock(),key=roleKey(started);
  const old=await readPacket(a,key,roleKind,started,4*H);
@@ -69,7 +66,7 @@ async function collectNews(a,{clock=now,sourceRead=source,identity=async at=>(aw
  const rejected=(e,u)=>{if(/(?:401|403|429)/.test(String(e?.stderr??e?.message??"")))blocked.add(host(u));};
  for(const index of indexes){
   if(require("./challenger-pregame-snapshot.cjs").protectedWindow(dt(clock())))break;
-  try{requests++;const raw=await sourceRead(index);discovered.push(S.links(raw.toString("utf8"),index));}catch(e){rejected(e,index);fail("index_unavailable");}
+  try{requests++;const raw=await sourceRead(index);discovered.push(S.prioritizeLinks(S.links(raw.toString("utf8"),index),events,started));}catch(e){rejected(e,index);fail("index_unavailable");}
  }
  // Round-robin one entry per index before revisiting it; the URL seeds
  // expire and never carry player/market data or foreknown outcomes.
@@ -82,13 +79,21 @@ async function collectNews(a,{clock=now,sourceRead=source,identity=async at=>(aw
   try{requests++;const raw=await sourceRead(url),capturedAt=clock(),article=S.article(raw.toString("utf8"),url,capturedAt);
    if(!article){fail("article_clock_or_body_unverified");continue;}
    const matched=S.claims(article,events);
-   if(matched.length){rows.push(...matched);articles.push(article);}
+   if(matched.length){
+    // Retain the exact first-party source bytes in restricted storage, not
+    // just an extracted sentence or an unverified later article.
+    const rawKey=root+"raw/"+article.sourceSha256+".html";
+    if(!S.verifyRawArticle(raw,article))throw Error("role_source_bytes");
+    await immutable(a,rawKey,raw);
+    if(!S.verifyRawArticle(await a.read(rawKey),article))throw Error("role_source_readback");
+    rows.push(...matched);articles.push(article);
+   }
    else fail("no_exact_current_role_claim");
   }catch(e){rejected(e,url);fail("article_source_unavailable");}
  }
  const observedAt=clock(),usable=rows.filter(x=>dt(observedAt)<dt(x.startAt)-900000);
  // Source excerpts, native IDs and restricted identities stay only in R2.
- await writePacket(a,key,{kind:roleKind,observedAt,rows:usable,articles,eligibleEvents:events.length,positiveParticipationByOmission:false},clock);
+ await writePacket(a,key,{kind:roleKind,observedAt,rows:usable,articles,eligibleEvents:events.length,positiveParticipationByOmission:false,rawSourceReadback:true},clock);
  const byKind={};for(const r of usable)byKind[r.kind]=(byKind[r.kind]??0)+1;
  return {status:usable.length?"archived_readback":"no_exact_role_claim_archived",requests,sourceArticles:articles.length,claims:usable.length,byKind,matchedEvents:new Set(usable.map(x=>x.eventId)).size,eligibleEvents:events.length,failures};
 }
@@ -98,7 +103,17 @@ async function read(a,at){
  const packets=await Promise.all(hours.map(x=>readPacket(a,roleKey(x),roleKind,at,4*H).catch(()=>null)));
  let history=sched.find(x=>x&&x.doc.finalHistoryOnly===true&&x.doc.sourceUrl===scheduleUrl&&S.digest(x.doc.sourceSha256)&&x.doc.rows.length<=2500)??null;
  if(history){const raw=await a.read(root+"raw/"+history.doc.sourceSha256+".csv",{missingOk:true});if(!raw||hash(raw)!==history.doc.sourceSha256)history=null;}
- const claims=packets.filter(Boolean).flatMap(p=>p.doc.rows.filter(x=>p.doc.articles?.some(y=>y.url===x.sourceUrl&&y.sourceSha256===x.sourceSha256&&y.publishedAt===x.publishedAt&&y.observedAt===x.observedAt&&y.paragraphs?.some(z=>z.includes(x.statement)))&&S.allowed(x.sourceUrl)&&S.digest(x.sourceSha256)&&["announced_qb","announced_starter","reported_out","explicit_active","qualitative_workload_increase"].includes(x.kind)&&/^00-\d{7}$/.test(x.playerId)&&dt(x.publishedAt)<=dt(x.observedAt)&&dt(x.observedAt)<=dt(p.doc.observedAt)&&dt(p.readbackAt)<=dt(at)&&dt(at)<dt(x.startAt)-900000&&dt(at)-dt(x.observedAt)<=4*H).map(x=>({...x,retainedAt:p.readbackAt,packetDigest:p.digest})));
+ // Legacy packets remain labelled as research; new producers must re-read
+ // and re-parse the exact source or the claim is withheld. No network calls.
+ const checked=await Promise.all(packets.filter(Boolean).map(async p=>{
+  if(p.doc.rawSourceReadback!==true)return {...p,sourceChecked:false,articles:p.doc.articles??[]};
+  const articles=await Promise.all((p.doc.articles??[]).slice(0,12).map(async x=>{
+   if(!S.digest(x.sourceSha256))return null;
+   try{const raw=await a.read(root+"raw/"+x.sourceSha256+".html",{missingOk:true});return S.verifyRawArticle(raw,x)?x:null;}catch{return null;}
+  }));
+  return {...p,sourceChecked:true,articles:articles.filter(Boolean)};
+ }));
+ const claims=checked.flatMap(p=>p.doc.rows.filter(x=>p.articles.some(y=>y.url===x.sourceUrl&&y.sourceSha256===x.sourceSha256&&y.publishedAt===x.publishedAt&&y.observedAt===x.observedAt&&y.paragraphs?.some(z=>z.includes(x.statement)))&&S.allowed(x.sourceUrl)&&S.digest(x.sourceSha256)&&["announced_qb","announced_starter","reported_out","explicit_active","qualitative_workload_increase"].includes(x.kind)&&/^00-\d{7}$/.test(x.playerId)&&dt(x.publishedAt)<=dt(x.observedAt)&&dt(x.observedAt)<=dt(p.doc.observedAt)&&dt(p.readbackAt)<=dt(at)&&dt(at)<dt(x.startAt)-900000&&dt(at)-dt(x.observedAt)<=4*H).map(x=>({...x,retainedAt:p.readbackAt,packetDigest:p.digest,rawSourceReadback:p.sourceChecked})));
  return {history,claims};
 }
 async function run(a,opts={}){

@@ -22,3 +22,32 @@ test("historical schedule uses completed games only, never a future starter",()=
  const future=["2026","REG","16","2026_16_HOU_JAX","2026-12-20","13:00","JAX","HOU","","","00-0000001","00-0000003"];
  assert.equal(S.scheduleRows({headers,rows:[old,future]},at).length,1);
 });
+test("league active-to-start statement is explicit current role evidence, not a complete active roster",()=>{
+ const clock="2026-12-20T18:30:00Z",pub="2026-12-20T18:15:00Z",ev=S.exactEvents([event],clock);
+ const makeLeague=(body,publication=pub)=>S.article('<meta property="article:published_time" content="'+publication+'"><h1>Jaguars vs Texans</h1><p>'+body+'</p>',"https://www.nfl.com/news/jaguars-qb-active-sunday-texans",clock);
+ const claims=S.claims(makeLeague("Example Quarterback is active to start for the Jaguars against the Texans."),ev);
+ assert.deepEqual(new Set(claims.map(r=>r.kind)),new Set(["explicit_active","announced_qb"]));
+ assert.ok(claims.every(r=>r.playerId==="00-0000001"&&r.team==="JAX"&&r.opponent==="HOU"&&r.positiveParticipationVerified===undefined));
+ assert.equal(S.claims(makeLeague("Example Quarterback is expected to be active for the Jaguars against the Texans."),ev).length,0);
+ assert.equal(S.claims(makeLeague("Example Quarterback is not active for the Jaguars against the Texans."),ev).length,0);
+ assert.equal(S.claims(makeLeague("Example Quarterback is active for the Jaguars against the Titans."),ev).length,0);
+ assert.equal(S.claims(makeLeague("Example Quarterback is active to start for the Jaguars against the Texans.","2026-12-20T10:00:00Z"),ev).length,0);
+});
+test("discovery retains active/QB slugs, rejects unrelated hosts, prioritizes near-game exact team tokens without inventing claims",()=>{
+ const index="https://www.nfl.com/news/",links=S.links('<a href="/news/cowboys-quarterback-injury">other</a><a href="/news/jaguars-qb-example-active-texans">active</a><a href="/news/running-back-news">generic</a><a href="https://bad.example/news/jaguars-qb-active-texans">bad</a>',index);
+ assert.equal(links.length,3);assert.equal(S.prioritizeLinks(links,S.exactEvents([event],at),at)[0],"https://www.nfl.com/news/jaguars-qb-example-active-texans");
+});
+test("raw first-party article evidence must match bytes, parsed clock and exact body",()=>{
+ const raw=Buffer.from('<meta property="article:published_time" content="2026-12-20T13:55:00Z"><h1>Jaguars vs Texans</h1><p>Example Quarterback is active to start for the Jaguars against the Texans.</p>');
+ const article=S.article(raw.toString("utf8"),"https://www.nfl.com/news/jaguars-qb-active-texans",at);
+ assert.equal(S.verifyRawArticle(raw,article),true);
+ assert.equal(S.verifyRawArticle(Buffer.concat([raw,Buffer.from("changed")]),article),false);
+ assert.equal(S.verifyRawArticle(raw,{...article,paragraphs:["Claim was edited."]}),false);
+ assert.equal(S.verifyRawArticle(raw,{...article,publishedAt:"2026-12-20T13:54:00Z"}),false);
+ assert.equal(S.verifyRawArticle(null,article),false);
+});
+test("club discovery keeps both imminent-game teams within the original four-team cap",()=>{
+ const games=[{teams:["NE","KC"],startAt:"2026-12-20T14:40:00Z"},{teams:["ARI","ATL"],startAt:"2026-12-22T00:00:00Z"},{teams:["BAL","BUF"],startAt:"2026-12-22T01:00:00Z"},{teams:["JAX","HOU"],startAt:"2026-12-20T12:00:00Z"}];
+ const teams=S.targetTeams(games,at);
+ assert.equal(teams.length,4);assert.deepEqual(new Set(teams.slice(0,2)),new Set(["NE","KC"]));assert.ok(!teams.includes("HOU"));
+});

@@ -224,3 +224,28 @@ test("run: the NHL market/side summary is logged once over graded dates",async()
  a.equal(s.length,1);// The NBA-only discovery fixture leaves this NHL pick unresolved, so it is counted as pending, never as a result.
  a.deepEqual(s[0].rows.map(r=>[r.market,r.side,r.decided,r.pending]),[["powerPlayPoints","Lower",0,1]]);a.deepEqual(s[0].datesGraded,["2026-12-15"]);
 });
+test("run: sport history is read once per run, lines stream as they happen, timing is counts-only",async()=>{
+ const arch=memory(),now=Date.parse("2026-12-17T17:00:00Z"),s16="2026-12-16T18:00:00.000Z";
+ await R.recordPosts(arch,"2026-12-15",[m("1"),m("2")],Date.parse(start)-3600000);
+ await R.recordPosts(arch,"2026-12-16",[m("7",{gameStartAt:s16})],Date.parse(s16)-3600000);
+ const idMap=new Map([["1",ids.get("1")],["2",ids.get("2")],["7",{playerId:"p7",eventId:"e"+s16,startAt:s16}]]);
+ let calls=0;const finals=[fin("p1",12),fin("p7",3,s16)];
+ const d={history:()=>{calls++;return finals;},root:".",discover:async()=>[{platform:"PrizePicks",sport:"NBA",r:{sha256:"a".repeat(64),observedAt:"2026-12-15T14:00:00.000Z"},d:{rows:[1]}}],
+  asOfIdentity:async()=>({events:[]}),convert:()=>[],exactOffers:()=>[...idMap].map(([offerId,v])=>({offerId,...v}))};
+ const streamed=[];
+ const log=await R.run(arch,now,d,{send:async()=>true,onLog:x=>streamed.push(x)});
+ a.equal(calls,1);// two dates, one sport
+ a.deepEqual(streamed,log);
+ const timing=log.filter(x=>x.status==="record_date_timing");
+ a.deepEqual(timing.map(x=>x.date),["2026-12-16","2026-12-15"]);
+ for(const t of timing){a.deepEqual(Object.keys(t.ms),["read_posts","read_state","resolve_identities","history"]);a.ok(Object.values(t.ms).every(Number.isFinite));}
+});
+test("run: a started date past the hard budget is deferred before its next phase and kept in the checkpoint",async()=>{
+ const arch=memory(),now=Date.parse("2026-12-17T17:00:00Z");
+ await R.recordPosts(arch,"2026-12-15",[m("1")],Date.parse(start)-3600000);
+ const d={discover:async()=>{throw Error("unexpected_identity");},history:()=>{throw Error("unexpected_history");},root:"."};
+ let t=0;const clock=()=>t++;// starts before the soft deadline, then passes the hard one
+ const log=await R.run(arch,now,d,{send:async()=>{throw Error("unexpected_send");},deadline:100,hardDeadline:1,clock});
+ a.ok(log.some(x=>x.status==="record_deferred_time_budget"&&x.date==="2026-12-15"&&x.phase==="resolve_identities"));
+ a.ok(JSON.parse(arch.store.get(R.REPORTS+"pending-dates-v1/2026-12-17.json")).pendingDates.includes("2026-12-15"));
+});

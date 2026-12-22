@@ -13,7 +13,8 @@ const intradayKeys=d=>Array.from({length:48},(_,h)=>base+d+"-intraday-"+String(M
 const nextDate=d=>new Date(Date.parse(d+"T12:00:00Z")+86400000).toISOString().slice(0,10);
 const MAX_OLDER_DOCUMENTS_PER_DATE=8, RECOVERY_BUDGET_MS=12*60*1000;
 // No listing or extra provider calls. Inspect bounded newest existing half-hour archives only for older
-// Pacific dates that contain a still-unresolved exact snapshot. Re-evaluate the same dates every run:
+// Pacific dates that contain a still-unresolved exact snapshot. Retain the newest-document pass,
+// then use a bounded deeper pass on the largest unresolved cohorts. Re-evaluate the same dates every run:
 // a result cannot disappear merely because the date has aged out of the regular two-day scan.
 // The scan is bounded by time and document count; only fully probed targeted dates certify discovery.
 async function recoverHistorical(a,{t,lookbackDays,targets,saved,conflicts,retain}){
@@ -33,20 +34,15 @@ async function recoverHistorical(a,{t,lookbackDays,targets,saved,conflicts,retai
   for(const date of dates)(byDate.get(date)??byDate.set(date,new Set()).get(date)).add(k);
  }
  diagnostics.targetedDays=byDate.size;
- const began=Date.now();
- outer:for(const [date,keys] of [...byDate].sort(([a],[b])=>b.localeCompare(a))){
-  let docs=0,probed=0;
-  for(const key of intradayKeys(date).reverse()){
-   if(Date.now()-began>=RECOVERY_BUDGET_MS){diagnostics.budgetLimited=true;break outer;}
-   diagnostics.keysProbed++;probed++;
-   const got=await readSettlement(a,key);if(!got)continue;
-   diagnostics.documents++;docs++;diagnostics.bytesRead+=got.bytes;
-   for(const r of got.doc.grades)if(keys.has(Q.gradeJoinKey(r)))retain(r);
-   if(docs>=MAX_OLDER_DOCUMENTS_PER_DATE)break;
-  }
-  if(probed===48)diagnostics.fullyProbedDays++;
- }
- diagnostics.completeDiscovery=diagnostics.targetedDays===diagnostics.fullyProbedDays&&!diagnostics.budgetLimited;
+ const {scanHistoricalIntraday}=require("../src/historical-intraday-discovery.cjs");
+ Object.assign(diagnostics,await scanHistoricalIntraday({
+  dates:[...byDate].sort(([a],[b])=>b.localeCompare(a)),
+  keysForDate:date=>intradayKeys(date).reverse(),
+  read:key=>readSettlement(a,key),
+  retain:(got,keys)=>{for(const r of got.doc.grades)if(keys.has(Q.gradeJoinKey(r)))retain(r);},
+  priority:()=>{const after=index();return keys=>{let n=0;for(const k of keys)if(!resolved(needs.get(k),after)&&!after.get(k)?.conflict)n++;return n;};},
+  perDate:MAX_OLDER_DOCUMENTS_PER_DATE,additional:8,budgetMs:RECOVERY_BUDGET_MS,
+ }));
  const after=index();
  for(const x of needs.values())if(resolved(x,after))diagnostics.recoveredTargets++;else diagnostics.unresolvedTargets++;
  return diagnostics;

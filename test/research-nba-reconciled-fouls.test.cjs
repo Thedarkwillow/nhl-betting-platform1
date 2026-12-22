@@ -32,3 +32,29 @@ test("official archived fractional numeric minutes stay exact; no tolerance or i
  ({d,target}=makeFractional());target.doc.rows[0].minutes=30.15;d.players[0].pts=11;a.throws(()=>F.reconcile(d,target,at),/foul_player_identity/);
 });
 
+
+test("counts-only archive rejection taxonomy identifies the exact failed condition without accepting it",async()=>{
+ const cases=[
+  ["official_member_count",({d})=>{d.players[0].playerId="3";}],
+  ["pf_invalid",({d})=>{d.players[0].pf=null;}],
+  ["points",({d})=>{d.players[0].pts++;}],
+  ["threes",({d})=>{d.players[0].tpm++;}],
+  ["espn_minutes",({d})=>{d.players[0].minutes=0;}],
+  ["official_minutes",({target})=>{target.doc.rows[0].minutes=null;}],
+  ["minutes_mismatch",({target})=>{target.doc.rows[0].minutes=31.01;}],
+  ["id_invalid",({d})=>{d.players[0].playerId="not-a-source-id";}],
+  ["duplicate",({d,target})=>{d.players[1].playerId=d.players[0].playerId;target.doc.rows[1].playerId=d.players[0].playerId;}]
+ ];
+ const mem=new Map(),entries=[],base="morning/nba-espn-history-v1";
+ for(let i=0;i<cases.length;i++){
+  const [reason,mutate]=cases[i],entry=make(i%5);
+  entry.target.gameId=entry.d.gameId=String(200+i);mutate(entry);
+  a.throws(()=>F.reconcile(entry.d,entry.target,at),new RegExp("^Error: foul_player_identity_"+reason+"$"));
+  const raw=Buffer.from(JSON.stringify(entry.d)),h=createHash("sha256").update(raw).digest("hex").slice(0,16),key=base+"/games/2026-12/"+entry.target.gameId+"-"+h+".json";
+  mem.set(key,raw);mem.set(base+"/done/"+entry.target.gameId+".json",Buffer.from(JSON.stringify({gameId:entry.target.gameId,key,players:2})));entries.push(entry.target);
+ }
+ const archive={read:async k=>mem.get(k)??null,putIfAbsent:async()=>{throw Error("unexpected write");}};
+ const r=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>entries,store:async()=>{throw Error("unexpected write");},protectedWindow:()=>false});
+ a.equal(r.readbackGames,0);a.equal(r.playerGames,0);a.equal(r.requests,0);a.equal(r.paidRequests,0);
+ a.deepEqual(r.invalid,Object.fromEntries(cases.map(([reason])=>["foul_player_identity_"+reason,1])));
+});

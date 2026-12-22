@@ -18,27 +18,34 @@ function relation(a,b){
  return a.team&&b.team&&a.team===b.team?"sameTeamSameGame":"opponentsSameGame";
 }
 function resid(r){const p=Math.min(0.98,Math.max(0.02,Number(r.probability)));return (r.y-p)/Math.sqrt(p*(1-p));}
-function corr(pairs){let n=0,sx=0,sy=0,sxx=0,syy=0,sxy=0;for(const [x,y] of pairs){n++;sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y;}
- if(n<30)return null;const cov=sxy/n-sx/n*sy/n,vx=sxx/n-(sx/n)**2,vy=syy/n-(sy/n)**2;return vx>0&&vy>0?cov/Math.sqrt(vx*vy):null;}
+// Pair counts and six sufficient statistics are additive across whole slate clusters.
+// Keep the original ordered pair population and RNG draw sequence, without expanding
+// a wide slate into a variadic stack argument or allocating all bootstrap pairs.
+const moments=()=>[0,0,0,0,0,0];
+function add(m,x,y){m[0]++;m[1]+=x;m[2]+=y;m[3]+=x*x;m[4]+=y*y;m[5]+=x*y;return m;}
+function merge(m,q){for(let j=0;j<6;j++)m[j]+=q[j];return m;}
+function correlation([n,sx,sy,sxx,syy,sxy]){if(n<30)return null;const cov=sxy/n-sx/n*sy/n,vx=sxx/n-(sx/n)**2,vy=syy/n-(sy/n)**2;return vx>0&&vy>0?cov/Math.sqrt(vx*vy):null;}
+function corr(pairs){const m=moments();for(const [x,y] of pairs)add(m,x,y);return correlation(m);}
 function analyze(rows,{seed=20261209,reps=400,maxDiff=4000}={}){
  let st=seed>>>0;const rnd=()=>{st=(st*1664525+1013904223)>>>0;return st/4294967296;};
  const bySlate=new Map();for(const r of rows)(bySlate.get(r.slate)??bySlate.set(r.slate,[]).get(r.slate)).push(r);
  const pairs={samePlayer:new Map(),sameTeamSameGame:new Map(),opponentsSameGame:new Map(),differentGame:new Map()},marketPairs=new Map();
+ const bucket=(m,k)=>m.get(k)??m.set(k,moments()).get(k);
  for(const [slate,list] of bySlate){
   const byEvent=new Map();for(const r of list)(byEvent.get(r.eventId)??byEvent.set(r.eventId,[]).get(r.eventId)).push(r);
   for(const g of byEvent.values())for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){const a=g[i],b=g[j],rel=relation(a,b);
-   (pairs[rel].get(slate)??pairs[rel].set(slate,[]).get(slate)).push([a.z,b.z]);
-   if(rel==="samePlayer"){const k=a.sport+"|"+[a.market,b.market].sort().join("~");(marketPairs.get(k)??marketPairs.set(k,[]).get(k)).push([a.z,b.z]);}}
-  const dg=pairs.differentGame.get(slate)??pairs.differentGame.set(slate,[]).get(slate);
-  for(let k=0;k<maxDiff&&list.length>1;k++){const a=list[Math.floor(rnd()*list.length)],b=list[Math.floor(rnd()*list.length)];if(a.eventId!==b.eventId)dg.push([a.z,b.z]);}
+   add(bucket(pairs[rel],slate),a.z,b.z);
+   if(rel==="samePlayer"){const k=a.sport+"|"+[a.market,b.market].sort().join("~");add(bucket(marketPairs,k),a.z,b.z);}}
+  const dg=bucket(pairs.differentGame,slate);
+  for(let k=0;k<maxDiff&&list.length>1;k++){const a=list[Math.floor(rnd()*list.length)],b=list[Math.floor(rnd()*list.length)];if(a.eventId!==b.eventId)add(dg,a.z,b.z);}
  }
- const summarize=m=>{const cl=[...m.values()].filter(x=>x.length),all=cl.flat(),phi=corr(all);if(phi===null)return {pairs:all.length,slates:cl.length,status:"insufficient_pairs"};
-  const boot=[];if(cl.length>=2)for(let i=0;i<reps;i++){const s=[];for(let j=0;j<cl.length;j++)s.push(...cl[Math.floor(rnd()*cl.length)]);const c=corr(s);if(c!==null)boot.push(c);}
+ const summarize=m=>{const cl=[...m.values()].filter(x=>x[0]),all=cl.reduce((a,b)=>merge(a,b),moments()),phi=correlation(all);if(phi===null)return {pairs:all[0],slates:cl.length,status:"insufficient_pairs"};
+  const boot=[];if(cl.length>=2)for(let i=0;i<reps;i++){const sample=moments();for(let j=0;j<cl.length;j++)merge(sample,cl[Math.floor(rnd()*cl.length)]);const c=correlation(sample);if(c!==null)boot.push(c);}
   boot.sort((x,y)=>x-y);const lat=x=>Math.round(Math.sin(Math.PI/2*x)*1000)/1000,r3=x=>Math.round(x*1000)/1000;
   const ci=boot.length>=50?[boot[Math.floor(boot.length*0.025)],boot[Math.floor(boot.length*0.975)-1]]:null;
-  return {pairs:all.length,slates:cl.length,phi:r3(phi),phi95:ci&&ci.map(r3),latent:lat(phi),latent95:ci&&ci.map(lat)};};
+  return {pairs:all[0],slates:cl.length,phi:r3(phi),phi95:ci&&ci.map(r3),latent:lat(phi),latent95:ci&&ci.map(lat)};};
  const out={relations:Object.fromEntries(Object.entries(pairs).map(([k,m])=>[k,summarize(m)])),samePlayerMarketPairs:{}};
- for(const [k,v] of [...marketPairs].sort((a,b)=>b[1].length-a[1].length).slice(0,25))out.samePlayerMarketPairs[k]=summarize(new Map([["all",v]]));
+ for(const [k,v] of [...marketPairs].sort((a,b)=>b[1][0]-a[1][0]).slice(0,25))out.samePlayerMarketPairs[k]=summarize(new Map([["all",v]]));
  return out;
 }
 async function run(a,{now=()=>new Date(),lookbackDays=30}={}){

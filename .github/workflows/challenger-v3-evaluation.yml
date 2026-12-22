@@ -1,7 +1,7 @@
 name: Full-context challenger v3 evaluation
 on:
   pull_request:
-    paths: ['.github/workflows/challenger-v3-evaluation.yml','src/full-context-v3.cjs','src/challenger-v3-evaluation.cjs','scripts/evaluate-challenger-v3.cjs','config/challenger-v3-reserve.json','test/challenger-v3.test.cjs']
+    paths: ['.github/workflows/challenger-v3-evaluation.yml','src/full-context-v3.cjs','src/challenger-v3-evaluation.cjs','scripts/evaluate-challenger-v3.cjs','src/challenger-split-parts.cjs','scripts/challenger-split-report.cjs','test/challenger-split-parts.test.cjs','test/eval-workflow-publish-hold.test.cjs','config/challenger-v3-reserve.json','test/challenger-v3.test.cjs']
   workflow_run:
     workflows: ['Full-context challenger v2 evaluation']
     types: [completed]
@@ -21,14 +21,84 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/challenger-v3.test.cjs test/challenger-v2-evaluation.test.cjs test/publish-pickfinder-derived.test.cjs
-  report:
+      - run: node --test test/challenger-v3.test.cjs test/challenger-v2-evaluation.test.cjs test/challenger-split-parts.test.cjs test/eval-workflow-publish-hold.test.cjs test/publish-pickfinder-derived.test.cjs
+  # One serial job passed GitHub's 360-minute limit (v4 on every run since Dec 17; v3 reached 338 minutes on Dec 21).
+  # prepare loads the inputs and pins their cutoff, code revision and digest. Each part reloads them, requires the same
+  # digest before scoring, and runs one split. report joins both splits; a missing or mismatched part publishes nothing.
+  prepare:
     needs: test
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      skip: ${{ steps.window.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Skip protected capture hours (05-10 PT)
+        id: window
+        run: |
+          # Protected capture windows: 05:50-07:40 and 08:50-10:40 Pacific.
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -lt 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -lt 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo '{"status":"protected_morning_window"}'; fi
+      - name: Pin the input cutoff, code revision and digest (hashes and counts only)
+        if: steps.window.outputs.skip != '1'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/challenger-split-report.cjs prepare v3 challenger-pin.json
+      - if: steps.window.outputs.skip != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: challenger-pin
+          path: challenger-pin.json
+          retention-days: 3
+  part:
+    needs: prepare
+    if: needs.prepare.outputs.skip != '1'
+    runs-on: ubuntu-latest
+    # 355 is just under GitHub's 360-minute hosted-job limit.
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [development, reserve]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: challenger-pin
+      - name: Challenger v3 vs frozen v1 and v2, ${{ matrix.phase }} split (aggregates only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/challenger-split-report.cjs part v3 challenger-pin.json ${{ matrix.phase }} challenger-part.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: challenger-part-${{ matrix.phase }}
+          path: challenger-part.json
+          retention-days: 3
+  report:
+    needs: [prepare, part]
+    if: needs.prepare.outputs.skip != '1'
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    # Joining takes minutes; 180 leaves room for the longest publish hold (05:50-07:40 = 111 minutes).
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,18 +108,15 @@ jobs:
       - name: Skip protected capture hours (05-10 PT)
         id: window
         run: |
-          # Protected capture windows: 05:50-07:40 and 08:50-10:40 Pacific.
-          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
-          if { [ "$m" -ge 350 ] && [ "$m" -lt 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -lt 640 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo '{"status":"protected_morning_window"}'; fi
-      - name: Challenger v3 vs frozen v1 and v2 on identical graded forecasts (aggregates only)
+          # The start check ran in prepare. The parts can finish inside a window; the hold step below then waits.
+          echo '{"status":"window_checked_at_prepare"}'
+      - if: steps.window.outputs.skip != '1'
+        uses: actions/download-artifact@v4
+        with:
+          path: challenger-artifacts
+      - name: Join both splits and validate the assembled report
         if: steps.window.outputs.skip != '1'
-        env:
-          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
-          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
-          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-          NODE_OPTIONS: --max-old-space-size=12288
-        run: node scripts/evaluate-challenger-v3.cjs data/challenger-v3-evaluation.json
+        run: node scripts/challenger-split-report.cjs merge v3 challenger-artifacts/challenger-pin/challenger-pin.json challenger-artifacts/challenger-part-development/challenger-part.json challenger-artifacts/challenger-part-reserve/challenger-part.json data/challenger-v3-evaluation.json
       - name: Hold the publish push until any protected capture window has ended
         if: steps.window.outputs.skip != '1'
         run: |

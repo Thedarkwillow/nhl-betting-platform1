@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-22T04:01:20Z",
+  "updatedAt": "2026-12-22T06:23:21Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -228,6 +228,12 @@
       "status": "active",
       "paths": [
         ".github/workflows/challenger-v3-evaluation.yml",
+        ".github/workflows/challenger-v4-evaluation.yml",
+        "scripts/evaluate-challenger-v3.cjs",
+        "scripts/evaluate-challenger-v4.cjs",
+        "scripts/challenger-split-report.cjs",
+        "src/challenger-split-parts.cjs",
+        "test/challenger-split-parts.test.cjs",
         ".github/workflows/paper-grade-performance.yml"
       ],
       "task": "RP-EVAL-RUNTIME-TIMEOUTS",
@@ -235,7 +241,8 @@
       "prs": [
         1186
       ],
-      "next": "Workflow-config-only timeouts: V3 report 90->240 min (every report run since Dec 12 cancelled at 90: 48966270662, 49028678296, 49103503848, 49162839434, 49266853524, 49269352644, 49409409163; last success 48889686880 64 min, 48768056605 84 min). Paper grade performance report 20->60 min (cancelled at 20 in 49430176614, 49391029923; successes take 17-18 min). Close after one successful report run of each on main."
+      "next": "V3 and V4 reports run development and reserve as separate jobs (branch claude/project-thread-yb8z83). Acceptance: one full V4 and one full V3 run on main where prepare pins the inputs, both parts pass the digest check and the report publishes a new generatedAt. paper-grade-performance.yml is not edited here while ChatGPT holds its active claim (handoff cm-2026-12-22-paper-grade-job-limit).",
+      "note": "Every full V4 report since Dec 17 08:37 UTC was cancelled at the 355-minute limit (for example 50871927453, 50706012876, 50704044565). V3 took 338 minutes on Dec 21 (50806557765)."
     },
     {
       "task": "MODELS-FREEZE-GAPS-20261217",
@@ -516,7 +523,8 @@
     "cg-20261219-temp-coverage-models, cg-20261219-nfl-watchlist-full-context-models, cg-20261220-four-context-checkpoints-models, cg-20261220-snapshot-runtime-models, cg-20261214-continuity-models (received 2026-12-22 01:10 UTC by the scheduled claude-models run; no work started, see checkpoint)",
     "Models project thread (tier timeout fix, owner-directed Dec 17) resumed 2026-12-22T01:15:15Z after an interruption from Dec 17 23:45Z. It respects ChatGPT's TEMP-TIER-DECODER coverage until handback or its 2026-12-22T14:51Z expiry and makes no edits to those paths before then.",
     "cg-20261221-tier-handback-confirmed (received 2026-12-22T03:18:30Z by the scheduled claude-models run; tier paths resumed, one main run 50961631283 dispatched outside protected windows, no other tier run was active)",
-    "cg-20261221-v1-v5-paired-profile-fit (received 2026-12-22T03: the common-cohort audit and the #1357 prior-profile reader are both wired into the qualification report (PR #1359). Acceptance is the next production report."
+    "cg-20261221-v1-v5-paired-profile-fit (received 2026-12-22T03: the common-cohort audit and the #1357 prior-profile reader are both wired into the qualification report (PR #1359). Acceptance is the next production report.",
+    "cg-20261221-v1-v5-paired-profile-fit: first production report accepted (run 50979582117, generated 2026-12-22T06:08:06Z). v1V5PairedResearch has real groups; v5PriorProfileResearch reports no_verified_feature_rows, as expected until sidecars exist."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -536,7 +544,7 @@
     {
       "id": "cm-resume-v4-eval-timeout",
       "task": "RP-CHALLENGER-V5-124 evaluation chain (V4 report runtime)",
-      "check": "2026-12-16 09:30 UTC: challenger-v4-evaluation.yml report hit its 240-min limit on every full run since Dec 14 (runs 49282794762, 49425297263, 49545831467, 49721747382; last full report Dec 13 12:55 UTC run 49112179200). Stage logs: setup ~6 min, evaluate stage 12,612 s (Dec 12) and 13,911 s (Dec 13); graded rows read grew 374k->1.27M. The evaluate code (src/challenger-v4-evaluation.cjs and the frozen V1-V4 modules) is frozen, so branch claude/project-thread-ytrdun changes the workflow only: timeout 240->355 (GitHub hosted max 360) and a step that holds the publish push until any protected window ends. Acceptance: next workflow_run V4 report on main succeeds and publishes outside protected windows. Next safe step: read run 49733947058 (in progress, started 06:20 UTC on the old 240 limit, likely cancelled ~10:20 UTC) and the first post-merge run. Durable fix (evaluate stage will pass ~300 min within about a week) needs development and reserve splits in separate jobs, which needs a non-frozen wrapper or an owner decision on the frozen evaluator."
+      "check": "2026-12-22: the raised limit (#1239) worked once (49967087464, Dec 17) and every full run since was cancelled at 355 minutes. The durable split is on branch claude/project-thread-yb8z83 and calls the frozen evaluator unchanged. Next: read the first post-merge V4 run. Pending run 50947790502 may still start on the old workflow and time out; that is expected."
     },
     {
       "id": "cm-resume-eval-heap-1178",
@@ -632,18 +640,24 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T04:01:20Z",
-    "task": "V1-V5 common cohort in the qualification report; tier report verification",
+    "at": "2026-12-22T06:23:21Z",
+    "task": "RP-EVAL-RUNTIME-TIMEOUTS: split V3 and V4 evaluation reports",
     "paths": [
-      "scripts/report-model-qualification.cjs",
-      "test/publish-paper-grade-performance.test.cjs",
-      "coordination/claude-models.json"
+      ".github/workflows/challenger-v3-evaluation.yml",
+      ".github/workflows/challenger-v4-evaluation.yml",
+      "scripts/evaluate-challenger-v3.cjs",
+      "scripts/evaluate-challenger-v4.cjs",
+      "scripts/challenger-split-report.cjs",
+      "src/challenger-split-parts.cjs",
+      "test/challenger-split-parts.test.cjs"
     ],
-    "branch": "claude/project-thread-xc8x7k",
-    "lastVerified": "#1354 merged 551bb880. Qualification report now carries v1V5PairedResearch and v5PriorProfileResearch in PR #1359; focused tests pass. Tier run 50961631283 prepare in progress since 03:54Z. Last paper-grade report job 50948669895 took 53 of its 60 minutes.",
+    "branch": "claude/project-thread-yb8z83",
+    "lastVerified": "Focused tests pass, including byte-for-byte equality of joined and serial reports on synthetic NHL data. Tier run 50961631283: prepare passed, six workers and parity still scoring. Qualification report 2026-12-22T06:08:06Z shows 16 qualified slices (0 before); no model approval follows from it.",
     "running": [
-      50961631283
+      50961631283,
+      50932603765,
+      50962203845
     ],
-    "nextSafeStep": "After merge, confirm the next data/model-qualification.json has v1V5PairedResearch.status complete; if skipped_insufficient_heap, coordinate a heap setting in paper-grade-performance.yml with ChatGPT (active claim). Check tier run 50961631283 prepare, workers and parity before any new dispatch."
+    "nextSafeStep": "Read the first post-merge V4 and V3 runs, then tier run 50961631283 (report merge and publish). Do not dispatch another tier run while it is active."
   }
 }

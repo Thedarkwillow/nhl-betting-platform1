@@ -1,0 +1,54 @@
+"use strict";
+// Parallel challenger v3 and v4 evaluation reports (RP-EVAL-RUNTIME-TIMEOUTS). One serial job passed GitHub's
+// 360-minute limit (every v4 report from Dec 17 to Dec 22; v3 reached 338 minutes on Dec 21), so the two independent
+// splits of a report (development and prospective reserve) run as separate jobs and are joined here. The frozen
+// evaluators are only called: each split is selected with options they already accept, and no model, cut, gate or
+// calibration rule changes.
+//
+// One known difference from the serial v4 report: the frozen NBA context keeps its league average for a UTC day from
+// the first game time asked for on that day. Serially, the reserve split reuses averages the development split asked
+// for first; here each split starts with an empty context, so the reserve no longer depends on the development split.
+const assert=require("node:assert/strict"),{createHash}=require("node:crypto");
+const PHASES=["development","reserve"];
+function phaseOptions(opts,phase){
+ if(phase===null)return opts;
+ assert(PHASES.includes(phase),"split_part_unknown_phase");
+ // Without an opening date the evaluator skips the reserve but still reports the challenger revision.
+ if(phase==="development")return {...opts,reserve:{...opts.reserve,opensFrom:null}};
+ // A zero holdout share puts the development cut past the last slate, so the evaluator skips that split.
+ return {...opts,holdoutShare:0};
+}
+function merge(parts,digest,validatePublic){
+ assert.match(String(digest),/^[a-f0-9]{64}$/);
+ assert(Array.isArray(parts)&&parts.length===PHASES.length,"split_parts_count");
+ const [dev,res]=PHASES.map(phase=>{const got=parts.filter(p=>p?.phase===phase);
+  assert.equal(got.length,1,"split_part_missing_or_duplicate");assert.equal(got[0].inputDigest,digest,"split_part_digest_mismatch");return got[0].report;});
+ const shared=({development:_d,reserve:_r,...rest})=>rest;
+ assert.deepStrictEqual(shared(dev),shared(res),"split_part_shared_mismatch");
+ assert.equal(dev.reserve,null,"split_part_development_has_reserve");assert.equal(res.development,null,"split_part_reserve_has_development");
+ assert(res.reserve,"split_part_reserve_missing");
+ // Both splits divide the same scored rows, so their totals must agree.
+ if(dev.development){const n=s=>s.rows.train+s.rows.holdout;assert.equal(n(dev.development),n(res.reserve),"split_part_row_total_mismatch");}
+ const out={...dev,reserve:res.reserve};validatePublic(out);return out;
+}
+// Content digest of the loaded inputs, one row at a time (the finals alone pass the maximum string length).
+function inputDigest(input){
+ const h=createHash("sha256");
+ for(const k of Object.keys(input).sort()){h.update("\n#"+k+"\n");const v=input[k];
+  if(!Array.isArray(v)){h.update(JSON.stringify(v));continue;}
+  let batch=[];for(const row of v){batch.push(JSON.stringify(row));if(batch.length===2000){h.update(batch.join("\n")+"\n");batch=[];}}
+  h.update(batch.join("\n")+"\n"+v.length);}
+ return h.digest("hex");
+}
+// The jobs load the archive at different moments. prepare records which keys did not exist yet; the part jobs treat
+// those keys as still absent, so a document archived in between cannot enter one split only. Keys are kept as hashes.
+const keyHash=k=>createHash("sha256").update(String(k)).digest("hex").slice(0,16);
+function recordAbsent(a){
+ const absent=new Set(),note=(k,v)=>{if(v===null)absent.add(keyHash(k));return v;};
+ return {archive:{...a,read:async(k,o)=>note(k,await a.read(k,o)),...(a.readRange?{readRange:async(k,...r)=>note(k,await a.readRange(k,...r))}:{})},absent:()=>[...absent].sort()};
+}
+function replayAbsent(a,hashes){
+ const absent=new Set(hashes);
+ return {...a,read:async(k,o)=>absent.has(keyHash(k))?null:a.read(k,o),...(a.readRange?{readRange:async(k,...r)=>absent.has(keyHash(k))?null:a.readRange(k,...r)}:{})};
+}
+module.exports={PHASES,phaseOptions,merge,inputDigest,recordAbsent,replayAbsent};

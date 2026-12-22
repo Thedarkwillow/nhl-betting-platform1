@@ -36,3 +36,40 @@ Acceptance is open: the next production report must show `status: complete`.
 The reader from #1357 now runs in the same report as `v5PriorProfileResearch`. It reuses the loaded snapshots and grades and reads only the restricted feature sidecars, from Dec 21 on, with a cap of 2,000 reads. It uses the same heap guard, and hitting the cap publishes no results. It never sets a production weight. Until sidecars are captured before games it should report `no_verified_feature_rows`.
 
 The last report job took 53 of its 60 minutes ([run 50948669895](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50948669895)). ChatGPT claims that workflow file, so handoff `cm-2026-12-22-paper-grade-job-limit` asks for more time.
+
+## V3 and V4 evaluation reports: split into two jobs
+
+The V4 report last published on Dec 17 ([run 49967087464](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/49967087464)). Every full run since was cancelled at its 355-minute limit, for example [50871927453](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50871927453). The V3 report took 338 minutes on Dec 21 ([run 50806557765](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50806557765)), so it was close to the same failure.
+
+Each report scores two independent splits: development and the prospective reserve. They now run as separate jobs:
+
+1. `prepare` loads the inputs and records the cutoff, code revision and a content digest.
+2. Each split job reloads the inputs and must match the digest before it scores. Documents archived after the pin are ignored.
+3. `report` joins the splits. A missing or mismatched split publishes nothing.
+
+The frozen evaluators, cuts, gates and reserve revisions are unchanged. Inputs are reloaded rather than copied because the similar tier snapshot takes about 300 MB of archive storage per run.
+
+On synthetic NHL data the joined V3 and V4 reports equal the serial reports byte for byte. One difference is possible in real V4 reports. The frozen NBA context keeps its league average for a day from the first game time requested on that day. Serially, the reserve split reused averages first requested by the development split. Each split now starts fresh, so NBA reserve figures may differ slightly from a serial run. The size has not been measured.
+
+Acceptance is open: one full V4 and one full V3 run on main must publish.
+
+## First qualified slices
+
+The [qualification report](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50979582117) generated 2026-12-22 06:08 UTC shows 16 qualified slices out of 1,060; the previous report showed none. The NHL slices and one NBA market reached the 10-slate minimum. No gate was changed.
+
+| Platform and tier | Sport | Markets | Models |
+| --- | --- | --- | --- |
+| PrizePicks Goblin | NHL | points | V1, V2 |
+| PrizePicks Demon | NHL | points, shots on goal, goals, assists | V1, V2 |
+| Underdog alternate | NHL | points, assists | V1, V2 |
+| Underdog Standard | NBA | points | V3, V4 |
+
+What this does and does not show:
+
+- Qualification means a lower Brier score than the historical hit rate, with calibration error within 0.05. It does not measure profit, and payouts are not used.
+- For Goblin NHL points, V1 picked the right side in 61.6% of 463 rows. Always choosing Higher also hit 61.6%, so the pick itself adds nothing yet.
+- Demon results come almost entirely from Lower leans, and most Demon lines do not offer Lower.
+- With 1,060 slices tested, some would pass by chance. No slice has passed the separate independent calibration check.
+- No model was approved or promoted. Individual picks still need their own offer, forecast and review evidence.
+
+The same report is the first with V1–V5 compared on identical offers. The prior-profile section reports `no_verified_feature_rows`, as expected.

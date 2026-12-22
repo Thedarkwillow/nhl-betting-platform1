@@ -1,7 +1,7 @@
 "use strict";
-// CS2 team continuity across changed source team ids (RP-CS2-SOURCE-93). Kaggle dataset v16 gives teams new team ids while
-// player ids stay the same, so one team appears under several ids. This resolver links ids; it never reads kills, scores or
-// offers, and the source records are not modified.
+// CS2 team continuity across source team ids (RP-CS2-SOURCE-93). In Kaggle dataset v16 almost every match carries its own team
+// ids (10,214 ids for about 626 teams, run 51099257896) while player ids stay the same. This resolver links ids; it never
+// reads kills, scores or offers, and the source records are not modified.
 //  - A team id already seen always stays with its own team.
 //  - A new id joins an earlier team only when the source team label is exactly the same (case and spaces ignored), at least
 //    3 of the 5 players in its first match were in that team's most recent earlier lineup, that lineup is at most 90 days

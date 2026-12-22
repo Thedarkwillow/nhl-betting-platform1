@@ -9,7 +9,7 @@
 //    dataset version and newest archived map (historyAsOf); no freeze when the newest map is more than 21 days old;
 //  - grading waits for a dataset version holding exactly one match between the two bound teams starting within 12 hours
 //    of the offer start; absent player or unplayed listed map is void; listed maps only;
-//  - dataset v16 changed team ids, so ids are first resolved to one id per team (src/esports-cs2-team-identity.cjs: exact
+//  - dataset v16 gives almost every match its own team ids, so ids are first resolved to one id per team (src/esports-cs2-team-identity.cjs: exact
 //    team label and lineup continuity, earlier matches only). Grades record the rule and whether the match used a changed id.
 // Counts and aggregate scores only; player names stay in memory for exact-name matching and are never written or logged.
 const crypto=require("node:crypto"),fs=require("node:fs"),path=require("node:path");
@@ -37,7 +37,7 @@ function toDocs(records){
    for(const p of m.players){const pid=int(p.playerId),tid=int(p.teamId);if(pid===null||tid===null||!Number.isSafeInteger(p.kills)){ok=false;return;}
     players.push({gameNum:i+1,playerId:pid,teamId:tid,kills:p.kills,deaths:Number.isSafeInteger(p.deaths)?p.deaths:null});}});
   if(!ok){skipped.bad_ids++;continue;}
-  docs.push({match:{matchId,datetime:maps[0].startAt,team1Id:int(maps[0].team1Id),team2Id:int(maps[0].team2Id)},games,players});}
+  docs.push({match:{matchId,datetime:maps[0].startAt,team1Id:int(maps[0].team1Id),team2Id:int(maps[0].team2Id)},seriesScore:total,bestOf:maps[0].bestOf??null,games,players});}
  return {docs,skipped};
 }
 // Name keys for one dataset name: the whole name, and the nickname when the name carries one in quotes
@@ -135,6 +135,8 @@ function findMatch(row,docs,canon=x=>x){
 function settle(row,d,{now,asOf,canon=x=>x}){
  if(d==="ambiguous")return {status:"pending",reason:"ambiguous_match"};
  if(!d)return {status:"pending",reason:asOf>dt(row.startAt)+DAY?"match_absent_from_dataset_after_start":"dataset_not_yet_past_start"};
+ // Without a series score a missing map cannot be told from an unplayed one, and map numbers are unverified.
+ if(d.seriesScore===null)return {status:"pending",reason:"series_score_unknown"};
  let total=0;
  for(const n of row.maps){if(!d.games.some(g=>g.gameNum===n))return {status:"void",reason:"listed_map_not_played"};
   const p=d.players.find(x=>x.gameNum===n&&x.playerId===int(row.bp.playerId));if(!p)return {status:"void",reason:"player_not_on_every_listed_map"};
@@ -146,7 +148,7 @@ async function grade(a,{now=()=>new Date(),history,dry=false}={}){
  const out={kind:"esports_cs2_offer_grading_v1",dry,at:now().toISOString(),forecastDocs:0,rows:0,prospective:0,retrospective:0,graded:{higher:0,lower:0,push:0},void:{},pending:{},written:0,partialWritten:0,partialRead:0,alreadyGraded:0,paidRequests:0,namesPrinted:0};
  const T=dt(out.at),teamLabels=new Map(),h=history??await K.readLatest(a,{teamLabels});if(!h){out.status="history_missing";return out;}
  const teams=TEAMS.resolve(h.records,history?.teamLabels??teamLabels),{canon}=teams,{docs}=toDocs(TEAMS.apply(h.records,teams)),sourceIds=new Map(h.records.map(r=>[r.matchId,[r.team1Id,r.team2Id]]));
- out.teamIdentity={rule:TEAMS.RULE,...teams.counts};out.gradedUnderChangedTeamId=0;
+ out.teamIdentity={rule:TEAMS.RULE,...teams.counts};out.gradedUnderChangedTeamId=0;out.voidScopes={};const byMatch=(row)=>{const d=findMatch(row,docs,canon);return "offered "+row.maps.join("+")+", played "+(d?.games?.length??"?")+", best of "+(d?.bestOf??"?");};
  const asOf=h.records.reduce((m,r)=>Math.max(m,dt(r.startAt)),0);out.datasetVersion=h.manifest.datasetVersion;out.historyAsOf=asOf?new Date(asOf).toISOString():null;
  const scored=[],seen=new Set();
  for(let k=1;;k++){const p=await a.read(BASE+"/index/"+k+".json",{missingOk:true});if(!p)break;const ix=JSON.parse(p.toString());
@@ -165,7 +167,7 @@ async function grade(a,{now=()=>new Date(),history,dry=false}={}){
    if(!dry&&!done&&prospective&&res.status==="graded"&&res.resolvedAt===out.at&&PARTIAL.identity(SPORT,row)&&await PARTIAL.write(a,{...partialArgs,result:res,gradedAt:out.at}))out.partialWritten++;
    results.push(res);
    if(res.status==="graded"){out.graded[res.outcome]++;scored.push({group:(prospective?"prospective":"retrospective")+":"+(row.tier??"unknown"),result:res,forecast:row.forecast});}
-   else if(res.status==="void")out.void[res.reason]=(out.void[res.reason]??0)+1;else if(res.status==="pending")out.pending[res.reason]=(out.pending[res.reason]??0)+1;}
+   else if(res.status==="void"){out.void[res.reason]=(out.void[res.reason]??0)+1;const k=byMatch(row);out.voidScopes[k]=(out.voidScopes[k]??0)+1;}else if(res.status==="pending")out.pending[res.reason]=(out.pending[res.reason]??0)+1;}
   if(!dry&&!done&&results.every(r=>["graded","void","duplicate_excluded"].includes(r.status))){await immutable(a,gkey,Buffer.from(JSON.stringify({kind:"restricted_esports_grade_v1",sport:SPORT,forecastKey:ix.key,gradedAt:out.at,results})+"\n"));out.written++;}
  }
  out.scores=C.score(scored);return out;

@@ -74,3 +74,9 @@ test("new forecasts bind teams across changed ids",async()=>{
  const r=await S.freeze(a,KEY,{now:()=>NOW,history:h});assert.equal(r.history.teamIdentity.linked,1);assert.equal(r.binding.boundOffers,3);
  assert.ok(JSON.parse(a.s.get(r.key).toString()).rows.every(x=>["10","20"].includes(String(x.bp.teamId))));
 });
+test("a match without a series score stays pending, and voids report their map scope",async()=>{
+ const a=memArchive();a.s.set(KEY,capture([offer("101","alpha0","A"),offer("102","alpha1","A"),offer("201","bravo0","B")]));await S.freeze(a,KEY,{now:()=>NOW,history:history()});
+ const at={now:()=>new Date("2026-12-05T12:00:00Z"),dry:true},m=match(9999,Date.parse(START),"20","10",P2,P1,20);
+ const unknown=await S.grade(a,{...at,history:history(m.slice(0,1).map(r=>({...r,score1Match:null,score2Match:null})))});assert.equal(unknown.pending.series_score_unknown,3);
+ const one=await S.grade(a,{...at,history:history(m.slice(0,1).map(r=>({...r,score1Match:1,score2Match:0,bestOf:1})))});assert.deepEqual(one.voidScopes,{"offered 1+2, played 1, best of 1":3});
+});

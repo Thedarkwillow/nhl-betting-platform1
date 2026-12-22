@@ -22,6 +22,10 @@ t('NBA final history fallback requires official final status, teams and complete
  const x=finalHistory(d,g,at,'a'.repeat(64));assert.equal(x.rows.length,10);assert.equal(x.rows[0].minutes,25.5);assert.equal(x.seasonCompletenessVerified,false);assert.equal(x.officialFinalClockVerified,true);
  assert.equal(finalHistory(d,{...g,status:2},at,'a'.repeat(64)),null);
  assert.equal(finalHistory(d,{...g,away:'NYK'},at,'a'.repeat(64)),null);
+ const reason=(doc,x,when)=>{const why={};assert.equal(finalHistory(doc,x,when,'a'.repeat(64),{why}),null);return why;};
+ assert.deepEqual(reason(d,{...g,away:'NYK'},at),{reason:'teams_or_score'});
+ assert.deepEqual(reason({game:{...d.game,gameTimeUTC:'2026-11-20T23:30:00Z'}},g,at),{clockGapMinutes:30,reason:'start_clock_mismatch'});
+ assert.deepEqual(reason({game:{...d.game,gameStatus:2}},g,at),{reason:'official_box_refused'});
  // Same Eastern date: refused by default; the same-evening pass accepts it only 3 hours after tip.
  const night='2026-11-21T03:30:00Z',early='2026-11-21T01:30:00Z';
  assert.equal(finalHistory(d,g,night,'a'.repeat(64)),null);

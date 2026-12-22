@@ -91,9 +91,9 @@ function acceptWorkers(got,keys,own,count=1){
 // Read-only check (SNAPSHOT_ABLATION_PARITY=<models>, verify-snapshot-parallel.yml): score the same rows first without the
 // frozen ablation refits, whose result this script discards, and then with them, and compare every value bit for bit.
 // The run without refits goes first, so nothing the full path leaves behind can reach it. Never writes to the archive.
-function ablationParity(models,rows,scoreAll,keys){
+function ablationParity(models,rows,scoreAll,keys,onPass=()=>{}){
  const names=models.split(",");if(!names.length||names.some(m=>!keys[m]))throw Error("ablation_parity_models_invalid");
- const pass=skip=>{for(const r of rows)for(const m of names)delete r.c[keys[m]];const s=Date.now();scoreAll(skip);return {seconds:Math.round((Date.now()-s)/1000),values:names.map(m=>rows.map(r=>r.c[keys[m]]))};};
+ const pass=skip=>{for(const r of rows)for(const m of names)delete r.c[keys[m]];const s=Date.now();scoreAll(skip);const seconds=Math.round((Date.now()-s)/1000);onPass(skip,seconds);return {seconds,values:names.map(m=>rows.map(r=>r.c[keys[m]]))};};
  const fast=pass(true),full=pass(false),byModel={};
  for(const [i,m] of names.entries()){const b=byModel[m]={identical:0,different:0,unscored:0};
   rows.forEach((_,j)=>{const x=fast.values[i][j],y=full.values[i][j];if(!Object.is(x,y))b.different++;else if(Number.isFinite(x))b.identical++;else b.unscored++;});}
@@ -140,9 +140,13 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  mark("index_and_training_rows");const loaded=await C.load(a,finals,open,{at:t0});mark("context_load");
  const ctx={nba:loaded.nba,nhl:require("../src/nhl-context-v4.cjs").buildNhlContext(finals),nfl:loaded.nfl};
  if(process.env.SNAPSHOT_ABLATION_PARITY){
-  const parity=ablationParity(process.env.SNAPSHOT_ABLATION_PARITY,rows,skipAblation=>process.env.SNAPSHOT_ABLATION_PARITY.split(",").forEach(m=>X.scoreModel(m,rows,std,finals,idx,cut,{...ctx,skipAblation})),X.KEYS);
-  const bySport={};for(const x of rows)bySport[x.sport]=(bySport[x.sport]??0)+1;
-  return {status:"ablation_parity",rows:rows.length,bySport,...parity,stages};}
+  // One sport per job (SNAPSHOT_PARITY_SPORT): both passes over every sport do not fit one V4 job. Every fit is per
+  // sport and market, so a sport's rows get the same values as in the full call.
+  const sport=process.env.SNAPSHOT_PARITY_SPORT||null,some=sport?rows.filter(r=>r.sport===sport):rows;if(!some.length)throw Error("ablation_parity_no_rows");
+  const parity=ablationParity(process.env.SNAPSHOT_ABLATION_PARITY,some,skipAblation=>process.env.SNAPSHOT_ABLATION_PARITY.split(",").forEach(m=>X.scoreModel(m,some,std,finals,idx,cut,{...ctx,skipAblation})),X.KEYS,
+   (skip,seconds)=>console.error(JSON.stringify({stage:skip?"parity_without_refits":"parity_with_refits",seconds})));
+  const bySport={};for(const x of some)bySport[x.sport]=(bySport[x.sport]??0)+1;
+  return {status:"ablation_parity",rows:some.length,bySport,...parity,stages};}
  const status={},score=(name,shard=null)=>{const k=X.KEYS[name],inShard=(r,j)=>!shard||j%shard.count===shard.index;
   // A shard writes only its own rows: values of representative rows outside it are restored afterwards.
   const keep=shard?rows.map((r,j)=>inShard(r,j)?undefined:[r.c[k]]):null;

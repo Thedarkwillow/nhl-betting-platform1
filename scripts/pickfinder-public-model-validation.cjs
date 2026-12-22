@@ -26,13 +26,21 @@ async function nbaSources(root,clock){
 // By default a final is archived only once its Eastern game date has passed. The same-evening recovery pass (sameDay) may
 // archive an official final (gameStatus 3, ESPN STATUS_FINAL upstream) on its own date, but never sooner than 3 hours after tip.
 const SAME_DAY_MIN_MS=3*3600000;
-function finalHistory(doc,g,observedAt,digest,{sameDay=false}={}){
+// why (optional) receives a fixed reason code when a final is refused, for counts-only receipts.
+function finalHistory(doc,g,observedAt,digest,{sameDay=false,why={}}={}){
+ const no=k=>{why.reason=k;return null;};
  const stats=official(doc,g.gameId,g.startAt,observedAt);
  const early=sameDay?!(dt(observedAt)-dt(g.startAt)>=SAME_DAY_MIN_MS):et(g.startAt)>=et(observedAt);
- if(!stats||! /^[a-f0-9]{64}$/.test(digest)||g.status!==3||early)return null;
+ if(!stats){
+  // Minutes between the official page clock and the schedule clock; official() allows 5.
+  const gap=(dt(doc?.game?.gameTimeUTC)-dt(g.startAt))/60000;if(Number.isFinite(gap)&&Math.abs(gap)>5){why.clockGapMinutes=gap;return no('start_clock_mismatch');}
+  return no('official_box_refused');
+ }
+ if(! /^[a-f0-9]{64}$/.test(digest)||g.status!==3)return no('final_evidence_invalid');
+ if(early)return no('too_early');
  const game=doc.game,rows=[];
  const sides=[game.homeTeam,game.awayTeam];
- if(sides[0].teamTricode!==g.home||sides[1].teamTricode!==g.away||!Number.isInteger(sides[0].score)||!Number.isInteger(sides[1].score)||sides[0].score===sides[1].score)return null;
+ if(sides[0].teamTricode!==g.home||sides[1].teamTricode!==g.away||!Number.isInteger(sides[0].score)||!Number.isInteger(sides[1].score)||sides[0].score===sides[1].score)return no('teams_or_score');
  for(const [i,t] of sides.entries())for(const p of t.players){
   const x=stats.get(p.personId);if(!x)continue;
   const m=/^PT(\d+)M(\d+(?:\.\d+)?)S$/.exec(p.statistics?.minutes||'');
@@ -41,7 +49,7 @@ function finalHistory(doc,g,observedAt,digest,{sameDay=false}={}){
   if(!player||minutes<=0||minutes>70)continue;
   rows.push({...x,player,gameDate:et(g.startAt),opponent:sides[1-i].teamTricode,home:i===0,minutes,wl:t.score>sides[1-i].score?'W':'L'});
  }
- if(sides.some(t=>rows.filter(p=>p.team===t.teamTricode).length<5))return null;
+ if(sides.some(t=>rows.filter(p=>p.team===t.teamTricode).length<5))return no('too_few_players');
  return {kind:'nba_official_cdn_final_history_v1',source:'cdn.nba.com final boxscore',sourceResponseSha256:digest,capturedAt:observedAt,gameId:g.gameId,startAt:g.startAt,historicalAppearancesOnly:true,officialFinalClockVerified:true,seasonCompletenessVerified:false,originalPlatformSettlementVerified:false,rows};
 }
 // When the CDN season schedule is unavailable, corroborate dated official NBA

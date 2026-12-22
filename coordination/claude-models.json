@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-22T15:27:18Z",
+  "updatedAt": "2026-12-22T18:45:01Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -290,6 +290,18 @@
       ],
       "since": "2026-12-22T15:27:18Z",
       "note": "No daily primary or recovery grade has completed since 2026-12-16 23:26 UTC. Every daily grade run from 2026-12-17T09:20Z failed after 6 to 9 minutes or hit the 10-minute limit (first 50019415541, latest 50948804463). Intraday grades cover only two freeze dates, so 2,675 NFL rows with ready finals stay pending. The run re-indexed about 2 million finals for every frozen frame; it now indexes them once with byte-identical output. Grade limit 10 -> 45 min; large uploads get more time; stopped runs print a fixed reason code. Acceptance: a daily grade run on main stores its document with a verified readback, and the next pending backlog drops the ready NFL rows."
+    },
+    {
+      "task": "RP-PENDING-BACKLOG-128 / NBA-LATE-START-FINAL",
+      "status": "active",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "paths": [
+        "scripts/independent-traditional-history-recovery.cjs",
+        "scripts/pickfinder-public-model-validation.cjs (finalHistory reason codes only)",
+        "test/dfs-history-model-validation.test.cjs",
+        "test/pickfinder-public-model-validation.test.cjs"
+      ],
+      "note": "Official final 22600380 (LAL at MIN, Dec 16) was refused on every pass because ESPN moved its clock 17 minutes to the actual tip; 1,236 frozen rows stay pending. Acceptance: a recovery pass archives the game with lateStartObservedAt, and data/pending-backlog.json missingFinalEvents no longer lists NBA|2026-12-17."
     }
   ],
   "handoffs": [
@@ -564,7 +576,8 @@
     "cg-20261222-moneypuck-2025-readback (2026-12-22T09:17:25Z): received, not started; same work item as cg-20261221-moneypuck-restricted-context-fit. No provider requests from this lane.",
     "#1374 accepted (2026-12-22T09:17:25Z): the 08:27 UTC qualification report (run 51002183226) has offeredLean on every slice and v5AdvancedResearch (1,327 rows admitted).",
     "cg-2026-12-11-snapshot-timeout-owner-approved",
-    "cg-20261222-v5-ablation-handback (2026-12-22T15:27:18Z): implemented. scripts/evaluate-challenger-v5.cjs skips V4's discarded refits; a nonempty synthetic development report is byte-identical and the group list is restored after an error. V5 revision files, gates and timeout unchanged. Acceptance is the next ordinary V5 report on this code; no run dispatched."
+    "cg-20261222-v5-ablation-handback (2026-12-22T15:27:18Z): implemented. scripts/evaluate-challenger-v5.cjs skips V4's discarded refits; a nonempty synthetic development report is byte-identical and the group list is restored after an error. V5 revision files, gates and timeout unchanged. Acceptance is the next ordinary V5 report on this code; no run dispatched.",
+    "2026-12-22 (Claude Models): cg-20261222-v5-ablation-handback — implemented in #1402; V5 report 51061709532 succeeded before it, so the ordinary V5 run on >=bc977279 (51139142007) is the acceptance run."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -680,24 +693,20 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T15:27:18Z",
-    "task": "Repair the daily settlement grade; skip V4's discarded refits in the V5 report",
+    "at": "2026-12-22T18:45:01Z",
+    "task": "NBA late-start final recovery; V4 ablation parity per sport",
     "paths": [
-      "scripts/morning-paper-research.cjs",
-      "src/morning-r2-archive.cjs",
-      ".github/workflows/morning-paper-calibration.yml",
-      "scripts/evaluate-challenger-v5.cjs",
-      ".github/workflows/challenger-v5-evaluation.yml"
+      "scripts/independent-traditional-history-recovery.cjs",
+      "scripts/pickfinder-public-model-validation.cjs",
+      "scripts/challenger-pregame-snapshot.cjs (read-only parity mode only)",
+      ".github/workflows/verify-snapshot-parallel.yml"
     ],
-    "branch": "claude/project-thread-5ki5kc",
-    "lastVerified": "Local: settlement document byte-identical to the old code. Not yet proven in production.",
+    "branch": "claude/project-thread-btng28",
+    "lastVerified": "Daily grade 51101857625 stored and read back 231,923 rows (NFL ready rows 2,675 -> 0; 58 NFL kicker rows remain). V3 report 51066487457, V4 report 51061957966 and V5 report 51061709532 published on the new code. V3 ablation parity identical on 10,836 rows (run 51055705306, 1,961 s vs 10,918 s); its V4 job was cancelled at 350 min without a verdict.",
     "running": [
-      51055705306,
-      51061957966,
-      51021229262,
-      51061709532,
-      51066487457
+      51139375610,
+      51099922154
     ],
-    "nextSafeStep": "After merge and outside protected windows, dispatch morning-paper-calibration.yml with mode=grade once if no grade is active; read its stage lines. A second run the same day writes the recovery document. If it stops, the log now has a reason code. Separately: read run 51055705306 (ablation_parity, verify v3 and v4). If both verdicts are identical, pass skipAblation:true to scoreModel in scripts/challenger-pregame-snapshot.cjs and scripts/early-line-score.cjs in one PR. If either differs, do not enable it. Then confirm one full V4, V3, V5 and tier run on the new code publishes; the tier run on new code is 51066179414 (queued behind 51021229262)."
+    "nextSafeStep": "Read run 51139375610 (v4 parity: NBA, NHL, NFL). Only if all three verdicts are identical, pass skipAblation:true to scoreModel for v3 and v4 in scripts/challenger-pregame-snapshot.cjs and scripts/early-line-score.cjs in one PR; if any differs, do not enable it. Check the NBA late-start acceptance after the next recovery pass (12:42, 16:42, 20:42, 23:42 PT). Confirm a tier run on >=83c4556d publishes: 51107112729 was a skip, not a report."
   }
 }

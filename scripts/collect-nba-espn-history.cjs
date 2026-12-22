@@ -44,7 +44,30 @@ function targets(root){
  }
  return [...games.values()].sort((p,q)=>Date.parse(q.startAt)-Date.parse(p.startAt));
 }
-function etDate(startAt){const t=new Date(Date.parse(startAt)-5*3600000);return t.toISOString().slice(0,10).replaceAll("-","");}
+const easternDate=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
+function etDate(startAt){const parts=Object.fromEntries(easternDate.formatToParts(new Date(Date.parse(startAt))).map(p=>[p.type,p.value]));return parts.year+parts.month+parts.day;}
+function exactCompetition(c,t){
+ const at=Date.parse(t.startAt),source=Date.parse(c?.date);
+ if(!Number.isFinite(at)||source!==at||c?.status?.type?.completed!==true||c.competitors?.length!==2)return false;
+ return [["home",t.home,true],["away",t.away,false]].every(([side,team,home])=>{
+  const a=c.competitors.filter(x=>x.homeAway===side);
+  return a.length===1&&alias(a[0].team?.abbreviation)===team&&/^\d+$/.test(String(a[0].score??""))&&Number(a[0].score)===t.doc.rows.filter(p=>p.home===home&&p.appeared===true).reduce((n,p)=>n+p.points,0);
+ });
+}
+function exactScoreboardEvent(events,t,count=()=>{}){
+ if(!Array.isArray(events)){count("scoreboard_schema");return null;}
+ const pair=events.filter(e=>e.competitions?.length===1&&["home","away"].every(side=>e.competitions[0].competitors?.some(x=>x.homeAway===side&&alias(x.team?.abbreviation)===t[side])));
+ if(!pair.length){count("no_exact_team_pair");return null;}
+ const clock=pair.filter(e=>Number.isFinite(Date.parse(t.startAt))&&Date.parse(e.competitions[0].date)===Date.parse(t.startAt));
+ if(!clock.length){count("no_exact_game_clock");return null;}
+ const matches=clock.filter(e=>/^\d+$/.test(String(e.id??""))&&String(e.competitions[0].id)===String(e.id)&&exactCompetition(e.competitions[0],t));
+ if(!matches.length)count("final_score_or_event_id_unverified");else if(matches.length>1)count("ambiguous_exact_event");
+ return matches.length===1?matches[0]:null;
+}
+function exactSummary(summary,t,eventId){
+ const c=summary?.header?.competitions;
+ return /^\d+$/.test(String(eventId??""))&&String(summary?.header?.id)===String(eventId)&&c?.length===1&&String(c[0].id)===String(eventId)&&exactCompetition(c[0],t);
+}
 
 // Pure reconciliation of one ESPN summary against one official box. Throws a short reason on any disagreement.
 function reconcileGame(summary,target){
@@ -114,22 +137,24 @@ function reconcileGame(summary,target){
 }
 
 async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=200,minGap=1500}={}){
- const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,byMonth:{},zonesVerified:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
+ const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,scoreboardRejects:{},byMonth:{},zonesVerified:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
  const get=async url=>{if(report.requests>=maxRequests){report.stopped="request_cap";return null;}if(report.requests)await pause(minGap);report.requests++;
   const r=await client(url,{headers:{Accept:"application/json","User-Agent":"nhl-betting-platform1-research/1.0"},signal:AbortSignal.timeout(30000)});
-  if([403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200)return {status:r.status};const b=Buffer.from(await r.arrayBuffer());return {status:200,bytes:b};};
+  if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200)return {status:r.status};const b=Buffer.from(await r.arrayBuffer());return {status:200,bytes:b};};
  const list=targets(root);report.targets=list.length;const boards=new Map();
  for(const t of list){
   if(report.stopped)break;
   if(await a.read(BASE+"/done/"+t.gameId+".json",{missingOk:true})){report.alreadyDone++;continue;}
   const date=etDate(t.startAt);
   if(!boards.has(date)){const r=await get(ESPN+"/scoreboard?dates="+date+"&limit=100");if(!r)break;boards.set(date,r.status===200?JSON.parse(r.bytes.toString()).events??[]:[]);}
-  const ev=boards.get(date).filter(e=>{const cs=e.competitions?.[0]?.competitors??[];return alias(cs.find(x=>x.homeAway==="home")?.team?.abbreviation)===t.home&&alias(cs.find(x=>x.homeAway==="away")?.team?.abbreviation)===t.away;});
-  if(ev.length!==1){report.noEspnEvent++;continue;}
-  const s=await get(ESPN+"/summary?event="+ev[0].id);if(!s)break;if(s.status!==200){report.quarantined["http_"+s.status]=(report.quarantined["http_"+s.status]??0)+1;continue;}
+  const ev=exactScoreboardEvent(boards.get(date),t,k=>{report.scoreboardRejects[k]=(report.scoreboardRejects[k]??0)+1;});
+  if(!ev){report.noEspnEvent++;continue;}
+  const s=await get(ESPN+"/summary?event="+ev.id);if(!s)break;if(s.status!==200){report.quarantined["http_"+s.status]=(report.quarantined["http_"+s.status]??0)+1;continue;}
   let doc;
-  try{const g=reconcileGame(JSON.parse(s.bytes.toString()),t);
-   doc={kind:"nba_espn_reconciled_game_v1",gameId:t.gameId,startAt:t.startAt,home:t.home,away:t.away,espnEventId:String(ev[0].id),observedAt:now().toISOString(),responseSha256:sha(s.bytes),
+  try{const summary=JSON.parse(s.bytes.toString());
+   if(!exactSummary(summary,t,ev.id))throw Error("espn_summary_event_unverified");
+   const g=reconcileGame(summary,t);
+   doc={kind:"nba_espn_reconciled_game_v1",gameId:t.gameId,startAt:t.startAt,home:t.home,away:t.away,espnEventId:String(ev.id),observedAt:now().toISOString(),responseSha256:sha(s.bytes),
     labels:{observed:"ESPN box values reconciled to the official NBA box; ESPN coordinate shot zones when the frame is verified; did-not-play flags as ESPN reports them",derived:"possessions, pace, usage, true shooting and effective FG computed from the reconciled box"},...g};}
   catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"parse_failed";report.quarantined[k]=(report.quarantined[k]??0)+1;
    // First quarantine record per game and reason is kept; a later retry of the same game must not fail the run.
@@ -142,4 +167,5 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
 }
 if(require.main===module)collect(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_cap")process.exitCode=1;})
  .catch(e=>{console.error(JSON.stringify({status:"nba_espn_history_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={reconcileGame,targets,collect,zoneOf,etDate,canon,BASE};
+module.exports={reconcileGame,targets,collect,zoneOf,etDate,canon,BASE,exactCompetition,exactScoreboardEvent,exactSummary};
+

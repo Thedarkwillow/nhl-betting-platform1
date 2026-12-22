@@ -35,10 +35,10 @@ async function readSlot(a,slot,sport){
  const packet=await a.read(packetPath(r,r.packetDigest),{missingOk:true});
  return F.observations(packet,receiptBytes,digest);
 }
-async function retain(a,fresh,{load,clock=Date.now,protectedWindow=()=>true,scoreRevision}={}){
+async function retain(a,fresh,{load,clock=Date.now,protectedWindow=()=>true,scoreRevision,scoreModelRevision=F.KEY}={}){
  const out={verified:0,existing:0,rows:0,rejected:0,bySport:{},rowRejected:{},receiptRejected:{}};
  const bump=(m,k,n=1)=>m[k]=(m[k]??0)+n;
- if(fresh?.status!=="fresh_evaluated"||!hash(fresh.manifestDigest)||!hash(scoreRevision)||
+ if(fresh?.status!=="fresh_evaluated"||!hash(fresh.manifestDigest)||!hash(scoreRevision)||scoreModelRevision!==F.KEY||
   typeof load!=="function"||protectedWindow(clock())||fresh.report?.kind!=="public_multisport_board_model_research_v1"||
   fresh.report?.modelApproved!==false||fresh.report?.calibrated!==false)return {...out,status:"not_current_or_unverified"};
  const current=await load(a,iso(clock()));
@@ -66,7 +66,7 @@ async function retain(a,fresh,{load,clock=Date.now,protectedWindow=()=>true,scor
    const receipt={kind:"restricted_same_score_pregame_receipt_v1",source,sourceRights:"internal_modeling_verified",
     exactOriginalSourceVerified:true,slot,platform:x.platform,sport:x.sport,sourceDigest:r.sha256,packetDigest:result.packetDigest,
     manifestDigest:fresh.manifestDigest,observedAt:r.observedAt,sourceReadbackAt:r.readbackAt,evaluatedAt:doc.evaluatedAt,
-    readbackAt:iso(at),modelRevision:doc.revision,scoreRevision};
+    readbackAt:iso(at),modelRevision:doc.revision,scoreRevision,scoreModelRevision};
    const rb=enc(receipt),d=sha(rb),v=F.observations(raw,rb,d);
    const counts=out.bySport[x.sport]??={rows:0,rowRejected:{}};
    for(const [reason,n] of Object.entries(v.rejected)){bump(out.rowRejected,reason,n);bump(counts.rowRejected,reason,n);}
@@ -88,9 +88,19 @@ async function retain(a,fresh,{load,clock=Date.now,protectedWindow=()=>true,scor
 // historical recapture. A missing receipt stays missing, not an empty offer.
 async function discover(a,slots){
  if(!Array.isArray(slots)||slots.length>96||new Set(slots).size!==slots.length||slots.some(x=>!Number.isSafeInteger(x)||x<=0))throw Error("consensus_fit_discovery_scope");
- const out={rows:[],missing:0,verified:0,rejected:0};
- for(const slot of [...slots].sort((a,b)=>a-b))for(const sport of sports){
-  try{const r=await readSlot(a,slot,sport);if(!r)out.missing++;else{out.verified++;out.rows.push(...r.rows);}}catch{out.rejected++;}
+ const out={rows:[],missing:0,verified:0,rejected:0,sources:[]};
+ const keys=[...slots].sort((a,b)=>a-b).flatMap(slot=>sports.map(sport=>({slot,sport})));
+ // A fixed number of archive reads in flight. Preserve deterministic ordering
+ // and refuse an incomplete day as evidence for a new grade revision.
+ for(let i=0;i<keys.length;i+=6){
+  const results=await Promise.all(keys.slice(i,i+6).map(async scope=>{
+   try{return {...scope,result:await readSlot(a,scope.slot,scope.sport)};}catch{return {...scope,error:true};}
+  }));
+  for(const v of results){
+   if(v.error)out.rejected++;
+   else if(!v.result)out.missing++;
+   else{out.verified++;out.rows.push(...v.result.rows);out.sources.push({slot:v.slot,sport:v.sport});}
+  }
  }
  return out;
 }
@@ -100,7 +110,7 @@ async function discover(a,slots){
 // original forecast observation clock.
 const fitBase=d=>"morning/same-score-consensus-fit-v1/fits/"+d+"/",MAX_REVISIONS=48;
 const fitIndex=(date,n)=>fitBase(date)+"index/"+n+".json";
-const fitGroup=(x,y)=>["scoreRevision","platform","sport","market","tier","side"].every(k=>x[k]===y[k]);
+const fitGroup=(x,y)=>["scoreRevision","scoreModelRevision","platform","sport","market","tier","side"].every(k=>x[k]===y[k]);
 async function fitState(a,date){
  const out=[];
  for(let n=0;n<MAX_REVISIONS;n++){
@@ -154,13 +164,13 @@ async function fitLookup(a,scoreRevision,at){
   const newest=states.at(-1),byKey=new Map();
   const key=x=>JSON.stringify(["scoreRevision","platform","sport","market","tier","side"].map(k=>x[k]));
   for(const x of newest.doc.slices){
-   if(x.scoreRevision!==scoreRevision)continue;
+   if(x.scoreRevision!==scoreRevision||x.scoreModelRevision!==F.KEY)continue;
    const k=key(x);byKey.set(k,byKey.has(k)?null:x);
   }
   return Object.assign(row=>{
-   const x=byKey.get(key({...row,scoreRevision}));if(!x)return null;
+   const x=byKey.get(key({...row,scoreRevision,scoreModelRevision:F.KEY}));if(!x)return null;
    const s=x.validation,tr=x.training,h=x.heldout;
-   if(!fitGroup(x,{...row,scoreRevision})||x.researchOnly!==true||x.approved!==false||x.calibrated!==false||x.status!=="positive_heldout_research_fit"||
+   if(!fitGroup(x,{...row,scoreRevision,scoreModelRevision:F.KEY})||x.researchOnly!==true||x.approved!==false||x.calibrated!==false||x.status!=="positive_heldout_research_fit"||
     x.fitAt!==newest.doc.fitAt||!hash(x.inputDigest)||!(x.weight>0&&x.weight<1)||
     ![s,tr].every(v=>v?.decisions>=300&&v.distinctGames>=30&&v.slates>=10)||
     x.rows!==s.decisions||x.distinctGames!==s.distinctGames||!(h?.candidate?.brier<h?.incumbent?.brier&&h?.candidate?.logLoss<h?.incumbent?.logLoss&&h?.gameClusterCI95?.[1]<0)||
@@ -171,4 +181,144 @@ async function fitLookup(a,scoreRevision,at){
  return none("no_prior_fit_document");
 }
 async function fittedFor(a,row,scoreRevision,at){return (await fitLookup(a,scoreRevision,at))(row);}
-module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup};
+
+// Each UTC observation day is a bounded 96-slot partition, not a game
+// slate. The actual Pacific slate remains determined by the game's start.
+// Appends an immutable complete *current* grade view; never mark missing
+// observations or finals as zero. Older revisions are retained for clocks.
+const gradeBase=date=>"morning/same-score-consensus-fit-v1/grades/"+date+"/";
+const UTC_DAY=86400000,GRADE_CAP=48;
+function daySlots(date){
+ if(typeof date!=="string"||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(dt(date+"T00:00:00Z"))||iso(dt(date+"T00:00:00Z")).slice(0,10)!==date)throw Error("consensus_fit_grade_day");
+ return Array.from({length:96},(_,i)=>dt(date+"T00:00:00Z")/Q+i);
+}
+function gradeScope(date,sources){
+ const slots=new Set(daySlots(date));
+ return Array.isArray(sources)&&sources.length<=288&&new Set(sources.map(x=>JSON.stringify([x.slot,x.sport]))).size===sources.length&&sources.every(x=>slots.has(x.slot)&&sports.includes(x.sport));
+}
+const gradeKey=(date,n)=>gradeBase(date)+"index/"+n+".json";
+const gradeSignature=x=>JSON.stringify(x);
+async function gradeState(a,date,at){
+ daySlots(date);
+ const out=[];let totalBytes=0;
+ for(let n=0;n<GRADE_CAP;n++){
+  const b=await a.read(gradeKey(date,n),{missingOk:true});if(!b)return out;
+  if(!Buffer.isBuffer(b)||b.length>2048)throw Error("consensus_fit_grade_index");
+  const q=JSON.parse(b);
+  if(q.kind!=="restricted_same_score_grade_index_v1"||q.date!==date||q.n!==n||!hash(q.digest)||!Number.isFinite(dt(q.readbackAt))||
+    out.length&&dt(q.readbackAt)<dt(out.at(-1).readbackAt))throw Error("consensus_fit_grade_index");
+  if(dt(q.readbackAt)>dt(at))return out;
+  const rb=await a.read(gradeBase(date)+"receipts/"+q.digest+".json",{missingOk:true});
+  if(!Buffer.isBuffer(rb)||sha(rb)!==q.digest||rb.length>16384)throw Error("consensus_fit_grade_receipt");
+  const r=JSON.parse(rb);
+  if(r.date!==date||!(dt(r.readbackAt)<=dt(q.readbackAt))||!hash(r.gradeDigest))throw Error("consensus_fit_grade_receipt");
+  const gb=await a.read(gradeBase(date)+"data/"+r.gradeDigest+".json",{missingOk:true});
+  if(!Buffer.isBuffer(gb)||(totalBytes+=gb.length)>256*1024*1024)throw Error("consensus_fit_grade_byte_budget");
+  const rows=F.finalRows(gb,rb,q.digest,at,{availableAt:q.readbackAt}),doc=JSON.parse(gb);
+  if(doc.date!==date||!gradeScope(date,doc.sources)||!Array.isArray(doc.rows)||rows.length!==doc.rows.length||
+    new Set(doc.rows.map(x=>JSON.stringify([x.packetDigest,x.receiptDigest,x.offerId,x.side]))).size!==rows.length)throw Error("consensus_fit_grade_scope");
+  out.push({...q,doc,rows});
+ }
+ throw Error("consensus_fit_grade_index_full");
+}
+// Re-read all immutable revisions, use only members of the newest current
+// verified view, preserve the earliest exact grade receipt for an unchanged
+// member. A newly detected conflict/withdrawn member cannot fall back.
+async function readGradeDay(a,date,at){
+ const states=await gradeState(a,date,at);
+ if(!states.length)return null;
+ const newest=states.at(-1),earliest=new Map();
+ for(const d of states){
+  const current=new Set(d.doc.rows.map(gradeSignature));
+  for(const k of earliest.keys())if(!current.has(k))earliest.delete(k);
+  for(let i=0;i<d.rows.length;i++){
+   const k=gradeSignature(d.doc.rows[i]);if(!earliest.has(k))earliest.set(k,d.rows[i]);
+  }
+ }
+ return {sources:newest.doc.sources,rows:newest.doc.rows.map(x=>earliest.get(gradeSignature(x))),readbackAt:newest.readbackAt,receiptDigest:newest.digest};
+}
+async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWindow=()=>true,
+ readCommitted=require("./full-context-consensus-fit-finals.cjs").readCommitted}={}){
+ const started=clock(),out={status:"grade_not_attempted",date,verified:0,missing:0,rejected:0,observationRows:0,gradedRows:0,paidRequests:0,rawRowsPublished:0};
+ if(protectedWindow(started)||typeof root!=="string"||! /^[a-f0-9]{40}$/.test(graderRevision??"")||
+   dt(date+"T00:00:00Z")+UTC_DAY+AGE>started)return {...out,status:"protected_or_invalid_grade_scope"};
+ const slots=daySlots(date),d=await discover(a,slots);
+ Object.assign(out,{verified:d.verified,missing:d.missing,rejected:d.rejected,observationRows:d.rows.length});
+ if(d.rejected||d.verified+d.missing!==288||protectedWindow(clock()))return {...out,status:"grade_discovery_incomplete"};
+ if(d.rows.length>50000)return {...out,status:"grade_observation_budget"};
+ const gradedAt=iso(clock());
+ const old=await gradeState(a,date,gradedAt);
+ if(!d.rows.length)return {...out,status:old.length?"grade_observations_missing_after_receipt":"no_verified_pregame_receipts"};
+ const finals=require("./full-context-consensus-fit-finals.cjs");
+ const f=readCommitted(root,d.rows,gradedAt,{clock,deadlineMs:90000,maxBytes:1500000000});
+ const independent=finals.facts(f.entries,d.rows,gradedAt);
+ const g=finals.gradeExact(d.rows,independent,gradedAt);
+ Object.assign(out,{gradedRows:g.rows.length,finalFacts:independent.length,finalFiles:f.counts.files,finalBytes:f.counts.bytes,diagnostics:g.diagnostics});
+ // No conflicting/invalid grade can survive in the newest complete view;
+ // no initial empty artifact is needed. If a prior grade is now missing
+ // for reasons other than a conflict or invalid binding, hold the attempt.
+ if(!g.rows.length&&!old.length)return {...out,status:"no_independent_exact_grades"};
+ const doc={kind:"restricted_same_score_independent_grades_v1",date,graderRevision,gradedAt,sources:d.sources,rows:g.rows};
+ const identity=x=>JSON.stringify([x.packetDigest,x.receiptDigest,x.offerId,x.side]);
+ if(new Set(g.rows.map(identity)).size!==g.rows.length)return {...out,status:"grade_duplicate_binding"};
+ const prev=old.at(-1)?.doc;
+ const oldKeys=new Set(prev?.rows.map(x=>JSON.stringify([x.packetDigest,x.receiptDigest,x.offerId,x.side]))??[]);
+ const newKeys=new Set(doc.rows.map(x=>JSON.stringify([x.packetDigest,x.receiptDigest,x.offerId,x.side])));
+ if([...oldKeys].some(k=>!newKeys.has(k))&&g.diagnostics.conflict+g.diagnostics.invalid===0)return {...out,status:"prior_grade_not_reverified"};
+ if(prev&&JSON.stringify([prev.sources,prev.rows])===JSON.stringify([doc.sources,doc.rows]))return {...out,status:"unchanged_independent_grade_readback"};
+ if(old.length>=GRADE_CAP-1||protectedWindow(clock()))return {...out,status:"grade_index_budget_or_protected"};
+ const gb=enc(doc),gd=sha(gb);
+ if(gb.length>64*1024*1024)return {...out,status:"grade_byte_budget"};
+ await write(a,gradeBase(date)+"data/"+gd+".json",gb);
+ const readbackAt=iso(clock()),r={kind:"restricted_same_score_independent_grade_receipt_v1",date,source:"independent_official_final_archive",gradeDigest:gd,graderRevision,gradedAt,readbackAt};
+ const rb=enc(r),digest=sha(rb);
+ const verified=F.finalRows(gb,rb,digest,readbackAt);
+ if(verified.length!==doc.rows.length||protectedWindow(clock()))throw Error("consensus_fit_grade_validation");
+ await write(a,gradeBase(date)+"receipts/"+digest+".json",rb);
+ if(protectedWindow(clock()))return {...out,status:"grade_index_protected"};
+ const indexedAt=iso(clock());
+ await write(a,gradeKey(date,old.length),enc({kind:"restricted_same_score_grade_index_v1",date,n:old.length,digest,readbackAt:indexedAt}));
+ const got=await readGradeDay(a,date,iso(clock()));
+ if(!got||got.receiptDigest!==digest||got.rows.length!==g.rows.length)throw Error("consensus_fit_grade_readback");
+ return {...out,status:"independent_same_score_grade_readback_verified",readbackAt:indexedAt};
+}
+
+// Read back the newest complete grade membership for each bounded historical
+// UTC partition. Re-open the original packet receipts, pairing only admitted
+// objects. No fitting from a partial read or when the runtime/row budget is
+// exceeded. This initial bounded reducer is conservative for large archives.
+async function fitArchivedDays(a,{clock=Date.now,protectedWindow=()=>true,lookbackDays=45,deadlineMs=90000,maxSources=900,maxRows=100000}={}){
+ const start=clock(),deadline=start+deadlineMs,at=iso(start);
+ const out={status:"fit_not_attempted",verifiedGradeDays:0,missingGradeDays:0,gradeRows:0,pregameRows:0,pairedRows:0,slices:0,positive:0,paidRequests:0,rawRowsPublished:0};
+ if(protectedWindow(start)||!Number.isInteger(lookbackDays)||lookbackDays<1||lookbackDays>60||deadlineMs<=0||deadlineMs>120000)return {...out,status:"fit_protected_or_scope"};
+ const grades=[],sources=new Map();
+ const dates=Array.from({length:lookbackDays},(_,i)=>iso(start-(i+1)*UTC_DAY).slice(0,10));
+ for(let i=0;i<dates.length;i+=6){
+  if(clock()>=deadline||protectedWindow(clock()))return {...out,status:"fit_discovery_budget"};
+  const states=await Promise.all(dates.slice(i,i+6).map(date=>readGradeDay(a,date,at)));
+  for(const d of states){
+   if(!d){out.missingGradeDays++;continue;}
+   out.verifiedGradeDays++;grades.push(...d.rows);
+   for(const x of d.sources)sources.set(JSON.stringify([x.slot,x.sport]),x);
+   if(grades.length>maxRows||sources.size>maxSources)return {...out,status:"fit_archive_scope_budget"};
+  }
+ }
+ out.gradeRows=grades.length;
+ if(!grades.length)return {...out,status:"no_verified_independent_grade_rows"};
+ const sourceList=[...sources.values()],rows=[];
+ for(let i=0;i<sourceList.length;i+=6){
+  if(clock()>=deadline||protectedWindow(clock()))return {...out,status:"fit_discovery_budget"};
+  const got=await Promise.all(sourceList.slice(i,i+6).map(x=>readSlot(a,x.slot,x.sport)));
+  if(got.some(x=>!x))return {...out,status:"fit_original_receipt_missing"};
+  for(const x of got)rows.push(...x.rows);
+  if(rows.length>maxRows)return {...out,status:"fit_archive_scope_budget"};
+ }
+ out.pregameRows=rows.length;
+ if(clock()>=deadline||protectedWindow(clock()))return {...out,status:"fit_discovery_budget"};
+ const p=F.pair(rows,grades,at);
+ out.pairedRows=p.pairs.length;out.pairRejected=p.rejected;
+ if(!p.pairs.length)return {...out,status:"no_verified_exact_pairs"};
+ if(clock()>=deadline||protectedWindow(clock()))return {...out,status:"fit_discovery_budget"};
+ return {...out,...await publishFit(a,p.pairs,{clock,protectedWindow})};
+}
+module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays};

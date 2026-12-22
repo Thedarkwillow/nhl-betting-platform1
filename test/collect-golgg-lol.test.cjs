@@ -56,3 +56,43 @@ test("plain-text player cells resolve through the season name index; unmatched n
  const html='<table><tr><td>Player</td>'+players+'</tr>'+row("Kills",Array(10).fill(1))+row("Deaths",Array(10).fill(2))+row("Assists",Array(10).fill(3))+row("Golds",Array(10).fill(9000))+'</table>';
  const p=fullStats(html,5,new Map([["p0",77]]));assert.equal(p[0].playerId,77);assert.equal(p[0].identity,"season_name_index");assert.equal(p[1].identity,"name_unmatched");assert.equal(p[1].playerId,null);
 });
+
+test("done-marker reads run with bounded concurrency and keep key order",async()=>{
+ const {readMany}=require("../scripts/collect-golgg-lol.cjs");
+ let live=0,peak=0;const a={read:async k=>{live++;peak=Math.max(peak,live);await new Promise(r=>setTimeout(r,1));live--;return k.endsWith("7")?null:Buffer.from(k);}};
+ const keys=Array.from({length:50},(_,i)=>"k"+i),out=await readMany(a,keys,16);
+ assert.equal(peak,16);assert.equal(out[3].toString(),"k3");assert.equal(out[7],null);assert.equal(out.length,50);
+});
+
+test("history skips done players across chunks and stops at the request budget in list order",async()=>{
+ const {historical}=require("../scripts/collect-golgg-lol.cjs");
+ const store=new Map(),a={putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);},read:async k=>store.get(k)??null};
+ const base="morning/esports-golgg-lol-v1/history/";
+ const players=Array.from({length:150},(_,i)=>({playerId:1000+i,name:"P"+i,games:150-i}));
+ store.set(base+"S16-players.json",Buffer.from(JSON.stringify({players})));
+ for(let i=0;i<140;i++)if(i!==70)store.set(base+"done/S16/"+(1000+i)+".json",Buffer.from("{}"));
+ const calls=[];const client=async u=>{calls.push(new URL(u).pathname);return {status:200,arrayBuffer:async()=>Buffer.from(mlHtml)};};
+ const r=await historical(a,{client,pause:async()=>{},seasons:["S16"],maxRequests:4});
+ assert.deepEqual(calls.map(p=>Number(p.split("/")[3])),[1070,1140,1141,1142]);
+ assert.equal(r.playersArchived,4);assert.equal(r.playersAlreadyDone,139);
+ const r2=await historical(a,{client,pause:async()=>{},seasons:["S16"],maxRequests:100});
+ assert.equal(r2.playersArchived,7);assert.equal(r2.playersAlreadyDone,143);
+});
+
+test("full-stats backfill skips done games across chunks, newest first, within budget",async()=>{
+ const {fullStatsBackfill}=require("../scripts/collect-golgg-lol.cjs");
+ const store=new Map(),a={putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);},read:async k=>store.get(k)??null};
+ const base="morning/esports-golgg-lol-v1/";
+ store.set(base+"history/S16-players.json",Buffer.from(JSON.stringify({players:[{playerId:1,name:"A"},{playerId:2,name:"B"}]})));
+ const rows=Array.from({length:100},(_,i)=>({gameId:500+i}));
+ store.set(base+"history/done/S16/1.json",Buffer.from(JSON.stringify({key:"doc1"})));store.set("doc1",Buffer.from(JSON.stringify({rows})));
+ store.set(base+"history/done/S16/2.json",Buffer.from(JSON.stringify({key:null})));
+ for(let id=520;id<600;id++)store.set(base+"fullstats/done/"+id+".json",Buffer.from("{}"));
+ const players=Array.from({length:10},(_,i)=>'<td><a href="../players/player-stats/'+(100+i)+'/season-S16/">P'+i+'</a></td>').join("");
+ const row=(label,v)=>'<tr><td>'+label+'</td>'+Array(10).fill('<td>'+v+'</td>').join("")+'</tr>';
+ const html='<table><tr><td>Player</td>'+players+'</tr>'+row("Kills",1)+row("Deaths",2)+row("Assists",3)+row("Golds",9000)+'</table>';
+ const calls=[];const client=async u=>{calls.push(Number(new URL(u).pathname.split("/")[3]));return {status:200,arrayBuffer:async()=>Buffer.from(html)};};
+ const r=await fullStatsBackfill(a,{client,pause:async()=>{},maxRequests:3});
+ assert.equal(r.playersScanned,1);assert.equal(r.gamesSeen,100);assert.equal(r.gamesAlreadyDone,80);
+ assert.deepEqual(calls,[519,518,517]);assert.equal(r.gamesArchived,3);
+});

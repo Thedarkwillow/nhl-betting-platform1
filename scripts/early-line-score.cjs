@@ -104,8 +104,8 @@ async function score(a,open,t0,{root=ROOT,mark=()=>{},models=MODELS}={}){
  const rows=open.filter(r=>C.eligible(r,t0)).map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:cut,t:dt(r.asOf),y:NaN,g:r,c:{...frozen.challengers(r,idx)}}));
  mark("index_and_training_rows");const loaded=await C.load(a,finals,open,{at:t0});mark("context_load");
  const ctx={nba:loaded.nba,nhl:require("../src/nhl-context-v4.cjs").buildNhlContext(finals),nfl:loaded.nfl};
- const status={};
- for(const m of models){try{X.scoreModel(m,rows,std,finals,idx,cut,ctx);status[m]=rows.some(r=>Number.isFinite(r.c[X.KEYS[m]]))?"scored":"no_predictions";}catch(e){status[m]="failed:"+String(e?.name??"error");}mark("score_"+m);}
+ const status={},{SKIP_ABLATION}=require("./challenger-pregame-snapshot.cjs");
+ for(const m of models){try{X.scoreModel(m,rows,std,finals,idx,cut,{...ctx,skipAblation:SKIP_ABLATION.has(m)});status[m]=rows.some(r=>Number.isFinite(r.c[X.KEYS[m]]))?"scored":"no_predictions";}catch(e){status[m]="failed:"+String(e?.name??"error");}mark("score_"+m);}
  const V5=require("../src/challenger-v5-evaluation.cjs"),TA=require("../src/teammate-absence.cjs");
  let weights={},weightsFrom=null;try{const e=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8"));if(dt(e.generatedAt)<t0){weights=e.development?.weights??{};weightsFrom=e.generatedAt;}}catch{}
  const hold=new Map();

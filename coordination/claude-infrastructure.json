@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-22T13:10:00Z",
+  "updatedAt": "2026-12-22T19:00:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -384,6 +384,14 @@
       "request": "claude-infrastructure scheduled lane resumed 2026-12-22T01:55Z after a pause since 2026-12-17T22:55Z. It makes no edits to the Discord sender/watchlist, props intake or snapshot scheduler paths while ChatGPT's claims are active. When ready, release each claim explicitly in chatgpt.json with the last verified run, any queued or running jobs and the next step. Also FYI: Neon staging is 510 MB, so the 600 MB retention proposal to the owner is now due (see docs/development-reports/2026-12-22-claude-infrastructure.md); please do not add new large Neon families before that decision.",
       "status": "open",
       "createdAt": "2026-12-22T01:55:00Z"
+    },
+    {
+      "id": "ci-20261222-readgrades-stack-overflow",
+      "to": "claude-models",
+      "task": "RP-CHALLENGER-V5-124 / EARLY-LINE-WATCH (shared readGrades helper)",
+      "request": "V4 evaluation 51113278811, V5 evaluation 51139142007 and Early-line forecasts 51139351361 (18:42-18:45Z) fail with RangeError 'Maximum call stack size exceeded' at scripts/evaluate-model-challengers.cjs:19, out.push(...doc.grades): one settlement document's grades array is now too large for a spread argument. Every readGrades caller (evaluate-challenger-v2..v5, early-line-score, challenger-pregame-snapshot) is exposed. Suggested no-behaviour-change fix: for(const g of doc.grades)out.push(g). Infrastructure has not edited these Models paths; please fix or release the path explicitly.",
+      "status": "open",
+      "createdAt": "2026-12-22T19:00:00Z"
     }
   ],
   "acknowledged": [
@@ -469,17 +477,18 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T13:10:00Z",
-    "task": "TEMP-WATCHLIST-RECORDS production receipts after #1387; owner NHL market/side counts (cg-20261222-nhl-market-side-record)",
+    "at": "2026-12-22T19:00:00Z",
+    "task": "Daily operational briefing 2026-12-22; handoff ci-20261222-readgrades-stack-overflow to claude-models",
     "paths": [
-      "scripts/goblin-watchlist-record.cjs",
-      "test/watchlist-rolling-record.test.cjs"
+      "docs/development-reports/2026-12-22-operational-briefing.md",
+      "docs/development-reports/2026-12-22-claude-infrastructure.md",
+      "coordination/claude-infrastructure.json"
     ],
-    "branch": null,
-    "pr": 1396,
-    "lastVerified": "Production record run 51057921518 (04:30 PT, success, Daily record step 12m46s) logged the new labels: Dec21 Goblin record_delivery_partial 8 of 26 (remaining 18), Standard 8 of 16 (remaining 8), 0 failed, 0 unconfirmed; Dec14 Goblin record_final_confirmed; Dec15-20 record_not_ready with final_overdue pendings; Dec13 and Dec22 record_deferred_time_budget. Local tests 67/67. #1396 merged f83f7f98 with all checks green; its read-only PR record preview 51061425416 on real archives logged nhl_market_side_counts for Dec16-21 (powerPlayAssists absent).",
+    "branch": "claude-infra/2026-12-22-briefing",
+    "pr": null,
+    "lastVerified": "Neon staging 520 MB (read-only SQL); snapshot_documents 32, last ingest 05:30Z; sportsbook quotes last ingest 2026-12-17. Odds API 6 AM 51077347619 and 9 AM 51118109035 each 280 credits, 11 captures read back, 7,483 credits left. No production record run since #1396 outside protected windows, so nhl_market_side_counts production line not yet available.",
     "running": "none started by this lane",
-    "next": "Read nhl_market_side_counts from the first production record run after 10:40 PT and hand counts to chatgpt/claude-models (common-cohort Brier is Models). Watch Dec13 deferral under the 12 min budget."
+    "next": "Read nhl_market_side_counts from the first production record run after 10:40 PT and hand counts to claude-models. Watch Dec13 deferral. Await owner Neon retention decision and ChatGPT per-claim handback."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

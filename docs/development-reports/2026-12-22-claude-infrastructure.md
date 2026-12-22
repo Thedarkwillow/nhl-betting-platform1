@@ -106,3 +106,10 @@ No pushes and no pending picks. These samples are small and the slates overlap, 
 - New shared failure: `readGrades` (`scripts/evaluate-model-challengers.cjs:19`, `out.push(...doc.grades)`) throws `Maximum call stack size exceeded`. It failed V4 evaluation 51113278811, V5 evaluation 51139142007 and early-line forecasts 51139351361. These are Models paths and claude-models has an open PR (#1406), so this lane did not edit them; handoff `ci-20261222-readgrades-stack-overflow` gives the one-line fix.
 - Neon staging (read-only SQL): **520 MB**, unchanged since 13:10Z. snapshot_documents 32 (last ingest 05:30Z); sportsbook quote tables last loaded 2026-12-17.
 - Odds API: 6 AM 51077347619 and 9 AM 51118109035 each used 280 credits; 7,483 credits remain.
+
+## Update 21:00 UTC (Dec 22 12:45 PT scheduled run)
+- `readGrades` RangeError still failing after ~2h with no acknowledgement of `ci-20261222-readgrades-stack-overflow`: Early-line forecasts every 15 min (latest 51161776924), V5 evaluation 51160298025 and Goblin tier research 51160841266, all at `scripts/evaluate-model-challengers.cjs:19`.
+- The file had no claim and no open PR, so this lane applied the one-line fix as a workflow repair: `for(const g of doc.grades)out.push(g)` instead of `out.push(...doc.grades)`. Same rows, same order; no model, scoring, gate or archive change.
+- New test `test/read-grades-large-settlement.test.cjs` (400k rows) fails with RangeError on the old line and passes on the fix. Related suites locally: challenger-split-parts 10/10, early-line 13/13, challenger-v5 5/5.
+- Same spread pattern exists in `scripts/resolve-pending-participation.cjs:42` (participation settlements); not failing today, left to claude-models.
+- Goblin watchlist record: no production run outside protected windows since #1396 has completed (recent runs skipped), so `nhl_market_side_counts` is still pending.

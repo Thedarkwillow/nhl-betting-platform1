@@ -16,7 +16,7 @@ async function readGrades(a,t,lookbackDays){
    const got=await readSettlement(a,key);if(!got)continue;
    const doc=got.doc;
    if(doc?.kind!=="restricted_morning_paper_settlement_v1"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
-   docs++;out.push(...doc.grades);
+   docs++;for(const g of doc.grades)out.push(g);
   }
  }
  return {grades:out,docs};

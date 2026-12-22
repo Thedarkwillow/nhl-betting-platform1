@@ -212,3 +212,20 @@ No forecast, grading rule or gate changed. Acceptance is open: the next pass mus
 Anything else stays pending. No zero is inferred. On the real week 15 files, all 17 cut players meet the rule. Across the season, none of the 764 cut rows has a snap that week by player id. Acceptance: the next receipt voids 58 rows and the settlement audit lists nothing unsupported.
 
 **Reports broken by the large settlement file.** #1420 (Infrastructure) fixed the crash that stopped the early-line, V3, V5, tier and 10:45 PT snapshot jobs. On that code, V4 report run [51169328054](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51169328054) passed the step that had crashed. The tier report was last published on Dec 10, so one full run was dispatched: [51172410223](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51172410223). Its result is pending.
+
+## Snapshots and early-line scoring skip the discarded refits (15:20 PT)
+
+Both now score V3 and V4 without the refits whose table they drop. The proof is the Dec 21 07:45 PT snapshot, scored both ways:
+
+| Model | Rows | Values that differ | With refits | Without |
+| --- | --- | --- | --- | --- |
+| V3, all sports ([run 51055705306](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51055705306)) | 10,836 | 0 | 10,918 s | 1,961 s |
+| V4, NBA ([run 51139375610](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51139375610)) | 8,336 | 0 | 9,775 s | 1,337 s |
+| V4, NHL (same run) | 1,312 | 0 | 3,986 s | 848 s |
+| V4, NFL (same run) | 1,188 | 0 | 1,155 s | 707 s |
+
+V1 and V2 are unchanged and still act as the check between jobs. No frozen file, saved forecast or gate changed. Loading still takes about 35 minutes per job. Acceptance is open: the next snapshot on this code must finish with every shard verified, and an early-line run must freeze its forecasts.
+
+The Dec 22 10:45 PT snapshot ([run 51139967875](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51139967875)) failed on the oversized grade document fixed in #1420. [Run 51169145579](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51169145579) replaces it. Its clock is 13:15 PT, so it is late evidence for the remaining games, not a 10:45 capture.
+
+The Dec 16 Lakers at Timberwolves final was archived at 20:24 UTC with the official 02:30 UTC start. The last 1,105 rows should settle in the next daily grade.

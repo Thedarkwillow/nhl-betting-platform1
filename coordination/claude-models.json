@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-22T09:17:25Z",
+  "updatedAt": "2026-12-22T10:55:16Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -620,7 +620,7 @@
     {
       "id": "cm-resume-tier-timeout",
       "task": "RP-GOBLIN-PROBABILITY-129",
-      "check": "Owner (project thread) for the tier report timeout fix after handback. Evidence: #1273 first run 50177630000 failed in all six workers and parity with V8 'Check failed: i::kMaxInt >= len' (decoded snapshot over 2 GB in one buffer); ChatGPT #1283/#1285 streamed decoding. Latest main: prepare 50896767986 stopped by runner shutdown during nfl_play_by_play (heap 6.4 GB at 10 min); 50770039637 prepare failed at 50 min. data/tier-challenger-research.json still generatedAt 2026-12-10T18:53Z. Next after handback: diagnose prepare shutdown, fix, dispatch once outside protected windows, verify six workers, parity, report and new generatedAt. | 2026-12-22T03:18:30Z: handed back (#1347). Current code already has the #1329 play-by-play clock projection that postdates failure 50896767986. Run 50961631283 dispatched on main be58cf5e at 03:16Z; no other tier run may be dispatched while it is active. Accept: prepare digest, six workers, parity and a new data/tier-challenger-research.json generatedAt."
+      "check": "Owner (project thread) for the tier report timeout fix after handback. Evidence: #1273 first run 50177630000 failed in all six workers and parity with V8 'Check failed: i::kMaxInt >= len' (decoded snapshot over 2 GB in one buffer); ChatGPT #1283/#1285 streamed decoding. Latest main: prepare 50896767986 stopped by runner shutdown during nfl_play_by_play (heap 6.4 GB at 10 min); 50770039637 prepare failed at 50 min. data/tier-challenger-research.json still generatedAt 2026-12-10T18:53Z. Next after handback: diagnose prepare shutdown, fix, dispatch once outside protected windows, verify six workers, parity, report and new generatedAt. | 2026-12-22T03:18:30Z: handed back (#1347). Current code already has the #1329 play-by-play clock projection that postdates failure 50896767986. Run 50961631283 dispatched on main be58cf5e at 03:16Z; no other tier run may be dispatched while it is active. Accept: prepare digest, six workers, parity and a new data/tier-challenger-research.json generatedAt. | 2026-12-22T10:55:16Z: run 50961631283 ended cancelled: demon development, demon prospective and goblin prospective hit 355 min during V4; the other three workers and parity (NFL, identical, 20,396 s) passed. Fix on claude/project-thread-gs7ir6: parts skip the frozen ablation refits whose result the tier report discards (synthetic run 3.5x faster, identical output); the serial side of parity keeps them. Run 51021229262 is on the old code and will likely time out about 16:41 UTC. Accept: first full run on the new code publishes. Next: after real-data parity passes, use the same skip for pregame snapshots and early-line scoring, which also discard it."
     }
   ],
   "ownerDecisions": [
@@ -646,20 +646,20 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T09:17:25Z",
-    "task": "Qualification report: compare each gated slice with a constant 50% forecast (brierDiffVsNeutral, beatsNeutral)",
+    "at": "2026-12-22T10:55:16Z",
+    "task": "Tier report: skip discarded ablation refits in parallel parts",
     "paths": [
-      "src/model-qualification.cjs",
-      "scripts/report-model-qualification.cjs",
-      "test/model-qualification.test.cjs"
+      "src/tier-challenger-evaluation.cjs",
+      "src/tier-challenger-parts.cjs",
+      "test/tier-challenger-parts.test.cjs"
     ],
     "branch": "claude/project-thread-gs7ir6",
-    "lastVerified": "Report 2026-12-22T08:27:55Z: 19 qualified slices. All 6 NBA Underdog ones score worse than always forecasting the slice's own Higher share, and 5 of the 6 have Brier above 0.25 (coin flip). The 13 NHL slices do beat 0.25.",
+    "lastVerified": "#1382 merged (99cf493f); the 10:00 UTC qualification report used older code, so brierDiffVsNeutral is not confirmed yet (run 51032640255 is the first on newer code). V5 run 50962203845 succeeded.",
     "running": [
-      50961631283,
-      50962203845,
-      50991308941
+      51021229262,
+      50991308941,
+      51032640255
     ],
-    "nextSafeStep": "Confirm the neutral fields in the next report. Then tier run 50961631283 (one of six workers done; the 355-minute job limit falls 10:06-10:32 UTC), V4 split run 50991308941 (limit 12:47 UTC) and V5 run 50962203845. Do not dispatch another tier run while it is active."
+    "nextSafeStep": "After this merges, let run 51021229262 end, then confirm the next tier run (or dispatch one outside protected windows if none is active). Confirm the neutral fields and V4 split run 50991308941."
   }
 }

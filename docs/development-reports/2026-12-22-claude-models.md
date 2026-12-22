@@ -109,3 +109,19 @@ Each slice that reaches 10 slates and 300 rows now also has `brierDiffVsNeutral`
 Acceptance is open: the next production report must show the new fields.
 
 `offeredLean` and `v5AdvancedResearch` from #1374 are confirmed in the 08:27 UTC report.
+
+## Goblin tier report: most of the V3 and V4 time was discarded work (03:00 PT)
+
+[Run 50961631283](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50961631283) passed prepare, so the #1329 play-by-play fix works. It then failed: three of six workers (Demon development, Demon prospective, Goblin prospective) reached the 355-minute limit while scoring V4. The parity check passed but took 340 minutes. The published report is still from Dec 10.
+
+After writing its probabilities, each frozen model refits every market once per feature group to fill an ablation table. The tier report never uses that table. The parallel parts now skip that step by passing an empty group list during the call; the frozen files are unchanged and the list is restored afterwards.
+
+- On a synthetic one-tier evaluation, time fell from 7.2 s to 2.1 s and the result was byte-identical.
+- A new test checks that all probabilities written by V1 to V4 are the same with and without the skip.
+- The serial side of the parity job still runs the full frozen path, so each production run compares the two on real data. It checks one sport only (NFL in the last run).
+
+Acceptance is open: the first full run on this code must publish a new report. Run 51021229262 started on the old code and will probably time out.
+
+The pregame snapshots and early-line scoring call the same function and also discard the table. They are unchanged here because they write immutable forecasts. They can use the same skip once parity passes on real data.
+
+The V5 report ([run 50962203845](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50962203845)) succeeded.

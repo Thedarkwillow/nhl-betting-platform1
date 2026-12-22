@@ -28,9 +28,19 @@ function buildTierRows(grades,finals,tier){
  const rows=all.filter(r=>finite(r.c.champion)).sort((a,b)=>a.t-b.t);
  return {rows,idx,funnel};
 }
+// The frozen apply functions finish by refitting every market without each feature group. That only fills the ablation
+// table of their return value, which scoreModel discards, and takes most of the V3 and V4 time. Running them with an
+// empty group list skips it: every probability is written before that step. The list is always restored, and the
+// frozen files are unchanged. Synchronous only.
+const GROUP_LISTS={v1:v1.GROUPS,v2:v2.GROUPS,v3:require("./full-context-v3.cjs").GROUPS,v4:require("./full-context-v4.cjs").GROUPS};
+function withoutAblation(name,fn){
+ const g=GROUP_LISTS[name],saved=Object.entries(g);for(const [k] of saved)delete g[k];
+ try{return fn();}finally{for(const k of Object.keys(g))delete g[k];for(const [k,v] of saved)g[k]=v;}
+}
 // Score one model on rows at/after `cut`, trained on graded STANDARD rows before the cut (calibration rows), as in
 // that model's own evaluation. Each model call is the frozen function.
-function scoreModel(name,rows,stdTrain,finals,idx,cut,{nba,nhl,nfl}){
+function scoreModel(name,rows,stdTrain,finals,idx,cut,{nba,nhl,nfl,skipAblation=false}){
+ if(skipAblation)return withoutAblation(name,()=>scoreModel(name,rows,stdTrain,finals,idx,cut,{nba,nhl,nfl}));
  const holdout=rows.filter(r=>r.slate>=cut);if(!holdout.length)return holdout;
  const slates=[...new Set(stdTrain.map(r=>r.slate))].sort();
  const opts={cutMs:dt(cut+"T08:00:00Z"),sides:frozen.sides,opponentFactor:frozen.opponentFactor,calibrationRows:stdTrain.filter(r=>r.slate<cut),calibrationCutMs:slates.length?dt(slates[0]+"T08:00:00Z"):NaN};
@@ -58,7 +68,7 @@ const PHASES=["development","prospective"];
 // functions write only their own r.c keys for the rows they score, and the prospective block deletes every model key
 // before each model, so the prospective block on fresh rows equals the prospective block after development (checked
 // by test/tier-challenger-parts.test.cjs and the workflow's parity job). onStage receives counts-only timings.
-function evaluateTier(tier,grades,finals,{nba=null,nhl,nfl=null,nflPbp=null,nbaTracking=null,std,v5Weights={}},{phases=PHASES,onStage=null}={}){
+function evaluateTier(tier,grades,finals,{nba=null,nhl,nfl=null,nflPbp=null,nbaTracking=null,std,v5Weights={}},{phases=PHASES,onStage=null,skipAblation=false}={}){
  const t0=Date.now(),stage=(phase,model,rows,s)=>{if(onStage)onStage({tier,phase,model,rows,seconds:Math.round((Date.now()-s)/1000)});};
  const {rows,idx,funnel}=buildTierRows(grades,finals,tier);stage("build",null,rows.length,t0);if(!rows.length)return {rows:0,funnel};
  const slates=[...new Set(rows.map(r=>r.slate))].sort(),devCut=slates[Math.max(0,Math.floor(slates.length*0.6))]??slates[0];
@@ -66,7 +76,7 @@ function evaluateTier(tier,grades,finals,{nba=null,nhl,nfl=null,nflPbp=null,nbaT
   development:{label:"development evidence (retrospective; not a test)",cut:devCut,models:{},bySport:{},byMarket:{},probabilityBins:{}},prospective:{}};
  if(phases.includes("development")){
   // Development: one common cut, every model, identical rows.
-  for(const name of ["v1","v2","v3","v4"]){const s=Date.now();const h=scoreModel(name,rows,std,finals,idx,devCut,{nba,nhl,nfl});stage("development",name,h.length,s);}
+  for(const name of ["v1","v2","v3","v4"]){const s=Date.now();const h=scoreModel(name,rows,std,finals,idx,devCut,{nba,nhl,nfl,skipAblation});stage("development",name,h.length,s);}
   // V5 on the same rows: V4 blended by published V5 weights (0 until validated) -> equals V4 while unweighted.
   for(const r of rows)if(finite(r.c[KEYS.v4]))r.c.fullContextV5=require("./challenger-v5-evaluation.cjs").combineV5(r.c[KEYS.v4],{},v5Weights,false);
   const dev=rows.filter(r=>r.slate>=devCut&&Object.values(KEYS).every(k=>finite(r.c[k])));
@@ -90,7 +100,7 @@ function evaluateTier(tier,grades,finals,{nba=null,nhl,nfl=null,nflPbp=null,nbaT
  if(phases.includes("prospective")){
   // Prospective: each model on its own reserve slates only.
   for(const [name,open] of Object.entries(RESERVES)){for(const r of rows)for(const k of Object.values(KEYS))delete r.c[k];
-   const s=Date.now();const h=scoreModel(name,rows,std,finals,idx,open,{nba,nhl,nfl});stage("prospective",name,h.length,s);const m=summary(h,KEYS[name]);
+   const s=Date.now();const h=scoreModel(name,rows,std,finals,idx,open,{nba,nhl,nfl,skipAblation});stage("prospective",name,h.length,s);const m=summary(h,KEYS[name]);
    t.prospective[name]={opensFrom:open,rows:h.length,slates:new Set(h.map(r=>r.slate)).size,gate:{slates:10,rows:300},metrics:m,probabilityBins:bins(h,KEYS[name])};}
  }
  return t;
@@ -107,5 +117,5 @@ function evaluateTiers(grades,finals,{generatedAt,nba=null,nfl=null,nflPbp=null,
  return out;
 }
 function validatePublic(x){if(x?.kind!==KIND||x.modelApproved!==false||x.promotionEligible!==false||/"(playerId|eventId|offerId|player)"/.test(JSON.stringify(x)))throw Error("tier_research_contract");return true;}
-module.exports={KIND,PHASES,reportMeta,tierInputs,evaluateTier,evaluateTiers,buildTierRows,bins,summary,validatePublic,TIERS,RESERVES,scoreModel,KEYS};
+module.exports={KIND,PHASES,reportMeta,tierInputs,evaluateTier,evaluateTiers,buildTierRows,bins,summary,validatePublic,TIERS,RESERVES,scoreModel,withoutAblation,GROUP_LISTS,KEYS};
 

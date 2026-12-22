@@ -18,7 +18,9 @@ function part(tier,phase,grades,finals,opts,inputDigest,{onStage=null}={}){
  const keep=keepFor(tier,grades);
  const ctx=X.tierInputs(keep,finals,opts);
  const meta=X.reportMeta(opts.generatedAt);delete meta.tiers;
- const result=X.evaluateTier(tier,keep,finals,ctx,{phases:[phase],onStage});
+ // Parts skip the discarded ablation refits; the serial report keeps them, so the parity job checks on real data that
+ // skipping changes nothing.
+ const result=X.evaluateTier(tier,keep,finals,ctx,{phases:[phase],onStage,skipAblation:true});
  return {tier,phase,inputDigest,meta,result};
 }
 // One tier from its two phase parts: development part supplies everything except `prospective`, which comes from

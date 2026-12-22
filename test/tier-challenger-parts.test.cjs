@@ -34,6 +34,15 @@ test("parallel tier x phase parts merge to the serial report byte for byte, with
  // Completion order does not matter.
  a.equal(JSON.stringify(P.merge([...ps].reverse(),D)),JSON.stringify(serial));
 });
+test("skipping the discarded ablation leaves every written probability identical and always restores the frozen group lists",()=>{
+ const {finals,grades}=league({players:10,games:55}),before=JSON.stringify(X.GROUP_LISTS),ctx=X.tierInputs(grades,finals,opts);
+ const score=(name,skipAblation)=>{const {rows,idx}=X.buildTierRows(grades,finals,"demon");
+  X.scoreModel(name,rows,ctx.std,finals,idx,X.RESERVES[name],{...ctx,skipAblation});return JSON.stringify(rows.map(r=>r.c));};
+ for(const name of ["v1","v2","v3","v4"]){const full=score(name,false);
+  a.ok(full.includes(X.KEYS[name]),name+" scored");a.equal(score(name,true),full,name);a.equal(JSON.stringify(X.GROUP_LISTS),before);
+  X.withoutAblation(name,()=>a.equal(Object.keys(X.GROUP_LISTS[name]).length,0));
+  a.throws(()=>X.withoutAblation(name,()=>{throw Error("boom");}),/boom/);a.equal(JSON.stringify(X.GROUP_LISTS),before);}
+});
 test("merge rejects missing, duplicate, mixed-digest and inconsistent parts",()=>{
  const {finals,grades}=league({players:8,games:45});
  const ps=parts(grades,finals);

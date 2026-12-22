@@ -4,6 +4,8 @@
 const {createHash}=require("node:crypto"),dt=Date.parse;
 const sha=b=>createHash("sha256").update(b).digest("hex"),buf=x=>Buffer.from(JSON.stringify(x)+"\n"),base="morning/nba-espn-history-v1",outBase="morning/nba-espn-foul-research-v1";
 const count=x=>Number.isSafeInteger(x)&&x>=0,hash=x=>/^[a-f0-9]{64}$/.test(x??"");
+const H=3600000,teamCode=x=>/^[A-Z]{2,3}$/.test(x??""),slotAt=ms=>new Date(ms).toISOString().slice(0,13).replace("T","/");
+const indexKey=(time,team)=>outBase+"/team-index/"+slotAt(time)+"/"+team+".json";
 function minutes(x){
  // Official archived boxes use numeric minute totals, including fractional
  // minutes. Do not coerce null/booleans/ambiguous strings into a measured value.
@@ -36,7 +38,7 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
  const rows=[],sources=[],seen=new Set();
  const ts=targets().filter(t=>/^\d+$/.test(String(t.gameId))&&(teams.has(t.home)||teams.has(t.away))&&dt(t.startAt)<dt(at)&&dt(t.startAt)>dt(at)-45*86400000).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
  for(const t of ts){
-  if(report.candidateGames>=maxGames||protectedWindow(dt(clock())))break;if(seen.has(t.gameId))continue;seen.add(t.gameId);report.candidateGames++;
+  if(report.candidateGames>=maxGames||protectedWindow(dt(clock())))break;if(seen.has(String(t.gameId)))continue;seen.add(String(t.gameId));report.candidateGames++;
   try{const m=await a.read(base+"/done/"+t.gameId+".json",{missingOk:true});if(!m){report.missingArchive++;continue;}const marker=JSON.parse(m);
    if(String(marker.gameId)!==String(t.gameId)||typeof marker.key!=="string"||!marker.key.startsWith(base+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"))throw Error("foul_marker");
    const raw=await a.read(marker.key,{missingOk:true});if(!raw||!marker.key.endsWith("-"+sha(raw).slice(0,16)+".json"))throw Error("foul_digest");
@@ -53,6 +55,41 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
  report.playersWithFiveGames=rates.length;
  if(!rates.length||protectedWindow(dt(clock())))return report;
  const raw=buf({kind:"restricted_nba_espn_foul_research_v1",asOf:at,source:"ESPN observed personal fouls, official NBA final identity and box totals reconciled; PF not independently repeated",researchOnly:true,sources,rates}),digest=sha(raw),key=outBase+"/"+at.slice(0,10)+"/"+digest+".json";
- await store(a,key,raw);if(!raw.equals(Buffer.from(await a.read(key))))throw Error("foul_readback");return {...report,status:"research_receipt_readback_verified",digest,readbackAt:clock()};
+ await store(a,key,raw);if(!raw.equals(Buffer.from(await a.read(key))))throw Error("foul_readback");
+ const readbackAt=clock();if(protectedWindow(dt(readbackAt)))return {...report,status:"foul_payload_verified_without_index"};
+ const receipt=buf({kind:"restricted_nba_foul_profile_receipt_v1",asOf:at,readbackAt,digest});
+ await store(a,key.replace(/\.json$/,"-receipt.json"),receipt);
+ if(!receipt.equals(Buffer.from(await a.read(key.replace(/\.json$/,"-receipt.json")))))throw Error("foul_receipt_readback");
+ const indexAt=clock();let indexedTeams=0,existingTeamSlots=0;
+ for(const team of [...new Set(rates.map(r=>r.team))].sort()){
+  if(!teamCode(team)||protectedWindow(dt(clock())))break;
+  const idx=buf({kind:"restricted_nba_foul_profile_team_index_v1",team,digest,asOf:at,readbackAt,indexAt});
+  const ik=indexKey(dt(indexAt),team);
+  if(!await a.putIfAbsent(ik,idx)){existingTeamSlots++;continue;}
+  if(!idx.equals(Buffer.from(await a.read(ik))))throw Error("foul_team_index_readback");indexedTeams++;
+ }
+ return {...report,status:"research_receipt_readback_verified",digest,readbackAt,indexAt,indexedTeams,existingTeamSlots};
 }
-module.exports={reconcile,run};
+// Query one team at a fixed original offer clock. Bounded to 24 hours; never
+// reuse a later archive or substitute a different team. An invalid existing
+// index is a hard failure, not permission to silently use older evidence.
+async function readTeam(a,team,asOf){
+ const at=dt(asOf);if(!teamCode(team)||!Number.isFinite(at))throw Error("foul_team_clock");
+ for(let h=0;h<=24;h++){
+  const slot=at-h*H,ik=indexKey(slot,team),b=await a.read(ik,{missingOk:true});if(!b)continue;
+  const i=JSON.parse(b);
+  if(i.kind!=="restricted_nba_foul_profile_team_index_v1"||i.team!==team||!hash(i.digest)||!(dt(i.asOf)<=dt(i.readbackAt)&&dt(i.readbackAt)<=dt(i.indexAt))||indexKey(dt(i.indexAt),team)!==ik)throw Error("foul_team_index_contract");
+  if(dt(i.indexAt)>=at||dt(i.readbackAt)<at-24*H)continue;
+  const k=outBase+"/"+i.asOf.slice(0,10)+"/"+i.digest+".json",receipt=await a.read(k.replace(/\.json$/,"-receipt.json"),{missingOk:true}),raw=await a.read(k,{missingOk:true});
+  if(!receipt||!raw||sha(raw)!==i.digest)throw Error("foul_profile_digest");
+  const r=JSON.parse(receipt),p=JSON.parse(raw);
+  if(r.kind!=="restricted_nba_foul_profile_receipt_v1"||r.digest!==i.digest||r.asOf!==i.asOf||r.readbackAt!==i.readbackAt||p.kind!=="restricted_nba_espn_foul_research_v1"||p.asOf!==i.asOf||p.researchOnly!==true||!Array.isArray(p.rates)||!Array.isArray(p.sources))throw Error("foul_profile_contract");
+  const sources=new Map();for(const s of p.sources){if(!/^\d+$/.test(s.eventId)||!hash(s.espnDocSha256)||!hash(s.officialDocSha256)||sources.has(s.eventId))throw Error("foul_profile_source");sources.set(s.eventId,s);}
+  const rates=p.rates.filter(x=>x.team===team),seen=new Set();if(!rates.length)throw Error("foul_profile_team_missing");
+  for(const x of rates){if(!/^\d+$/.test(x.playerId)||seen.has(x.playerId)||!count(x.games)||x.games<5||x.games>20||!Number.isFinite(x.minutes)||x.minutes<=0||!Number.isFinite(x.personalFoulsPer36)||x.personalFoulsPer36<0||x.foulsDrawnPer36!==null||!Array.isArray(x.eventIds)||new Set(x.eventIds).size!==x.games||x.eventIds.length!==x.games||x.eventIds.some(id=>!sources.has(id)))throw Error("foul_profile_rate");seen.add(x.playerId);}
+  return {researchOnly:true,modelApproved:false,team,asOf:i.asOf,availableAt:i.indexAt,digest:i.digest,rates,sources:[...sources.values()],source:p.source};
+ }
+ return null;
+}
+module.exports={reconcile,run,readTeam};
+

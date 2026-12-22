@@ -13,9 +13,14 @@ test("ESPN PF remains source-labelled and drawn fouls are unknown; mismatched of
 test("archived receipts yield prior-only rates and reject invalid digests without any new source call",async()=>{
  const entries=Array.from({length:6},(_,i)=>make(i)),mem=new Map(),base="morning/nba-espn-history-v1";
  for(const {target:t,d} of entries){const raw=Buffer.from(JSON.stringify(d)),h=createHash("sha256").update(raw).digest("hex").slice(0,16),key=base+"/games/2026-12/"+t.gameId+"-"+h+".json";mem.set(key,raw);mem.set(base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:2})));if(t.gameId==="105")mem.set(key,Buffer.from("{}"));}
- const archive={read:async k=>mem.get(k)??null},r=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>entries.map(x=>x.target),store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});
+ const archive={read:async k=>mem.get(k)??null,putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}},r=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>entries.map(x=>x.target),store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});
  a.equal(r.readbackGames,5);a.equal(r.invalid.foul_digest,1);a.equal(r.playersWithFiveGames,2);a.equal(r.paidRequests,0);
- const receipt=JSON.parse([...mem.entries()].find(([k])=>k.startsWith("morning/nba-espn-foul-research-v1/"))[1]);a.equal(receipt.rates.find(x=>x.team==="BOS").personalFoulsPer36,3.6);a.equal(receipt.rates[0].foulsDrawnPer36,null);a.equal(receipt.researchOnly,true);
+ const receipt=JSON.parse([...mem.entries()].find(([k])=>k.startsWith("morning/nba-espn-foul-research-v1/"))[1]);a.equal(receipt.rates.find(x=>x.team==="BOS").personalFoulsPer36,3.6);a.equal(receipt.rates[0].foulsDrawnPer36,null);a.equal(receipt.researchOnly,true);a.equal(r.indexedTeams,2);
+ const before=await F.readTeam(archive,"BOS",at);a.equal(before,null);
+ const after=await F.readTeam(archive,"BOS","2026-12-20T22:05:00Z");a.equal(after.rates.length,1);a.equal(after.rates[0].personalFoulsPer36,3.6);a.equal(after.rates[0].foulsDrawnPer36,null);a.equal(after.availableAt,at);a.equal(after.modelApproved,false);
+ a.equal(await F.readTeam(archive,"LAL","2026-12-20T22:05:00Z"),null);a.equal(await F.readTeam(archive,"BOS","2026-12-22T22:05:00Z"),null);
+ const next=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>"2026-12-20T22:10:00Z",targets:()=>entries.map(x=>x.target),store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});a.equal(next.indexedTeams,0);a.equal(next.existingTeamSlots,2);a.equal((await F.readTeam(archive,"BOS","2026-12-20T22:15:00Z")).availableAt,at);
+ const index=[...mem.keys()].find(k=>k.endsWith("/BOS.json"));mem.set(index,Buffer.from(JSON.stringify({...JSON.parse(mem.get(index)),digest:"b".repeat(64)})));await a.rejects(()=>F.readTeam(archive,"BOS","2026-12-20T22:05:00Z"),/foul_profile_digest/);
 });
 
 test("official archived fractional numeric minutes stay exact; no tolerance or identity relaxation",()=>{
@@ -26,3 +31,4 @@ test("official archived fractional numeric minutes stay exact; no tolerance or i
  ({d,target}=makeFractional());target.doc.rows[0].minutes="30:09";a.equal(F.reconcile(d,target,at).length,2);
  ({d,target}=makeFractional());target.doc.rows[0].minutes=30.15;d.players[0].pts=11;a.throws(()=>F.reconcile(d,target,at),/foul_player_identity/);
 });
+

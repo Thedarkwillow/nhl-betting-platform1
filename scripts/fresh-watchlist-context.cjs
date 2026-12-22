@@ -47,7 +47,9 @@ async function attachSportsbook(a,sport,at,offers,{read,forOffer,revisionFor,loo
     // Keep interim fits side-bound until ranking. Never place a side-specific
     // fit on the shared unsided offer or activate an unvalidated weight.
     if(fit.side!==side||fit.tier!==o.tier||fit.platform!==o.platform||fit.sport!==o.sport||fit.market!==o.market)continue;
-    (o.fullContextSportsbook.fitByOfferedSide??={})[side]=fit;
+    if(o.side===side){
+     o.fullContextSportsbook.fit=fit;o.fullContextSportsbook.fitStatus="verified_positive_exact_same_score_fit";
+    }else (o.fullContextSportsbook.fitByOfferedSide??={})[side]=fit;
     fittedOffers.add(o);verifiedFitSides++;
    }
    if(verifiedFitSides)fitReadStatus="verified_positive_exact_fit";

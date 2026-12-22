@@ -1,0 +1,7 @@
+# December 22 PT — special-teams failure investigation and exact handbacks
+
+**Task:** RP-CHALLENGER-V5-124 / RP-FULL-CONTEXT-MODEL-78. Roadmap remains unchecked.
+
+Ordinary [special-teams run 51049616786](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51049616786), 03:59 PT: 943 previously archived (2025 790; 2026 153), 0 stored, 50 HTTP 400, 200 requests at cap; 10 recently-unpublished shift holds and 2026 season yielded. The current wrapper collapses all PBP, paged shift and official skater-time errors into aggregate HTTP codes. The failed endpoint is not proved; no inference of an unavailable final or zero PP/PK. Scope claimed before code edits: stage/error counters and bounded HTTP400 re-probe behavior, using already authorized public official routes, immutable restricted receipts, original cap, no new collection schedule. Independently reconciled final/readback and next genuine production needed.
+
+Exact Models V5 evaluator and Esports CS2 script/test handbacks are in coordination/chatgpt.json; no mutation of their paths. 50991320251 still running, latest V5 51061709532 pending and six-worker tier 51061719017 pending; no duplicates. CS2 261 candidates only, no independent exact event/map proof. #1393 merged 5c82730a; production diagnostic check 51061424925 pending. 51048160548 recovered no new NFL grades, 112 keys probed, 2675 official-final-ready targets remain; 51057921518 final record partially confirmed (8/26 Goblin, 8/16 Standard). No completion claim or source redistribution.

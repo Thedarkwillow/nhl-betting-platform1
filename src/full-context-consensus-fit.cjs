@@ -10,7 +10,8 @@ const commit=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x);
 const dt=x=>typeof x==="string"&&/T.*(?:Z|[+-]\d\d:\d\d)$/.test(x)?Date.parse(x):NaN;
 const slate=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"});
 const day=x=>slate.format(new Date(x));
-const KEY="lineup_conditioned_workload_research_v2", T=60000;
+const KEY="lineup_conditioned_workload_research_v3", LEGACY="lineup_conditioned_workload_research_v2", T=60000;
+const scoreModels=new Set([LEGACY,KEY]);
 const admittedObservations=new WeakSet(),admittedGrades=new WeakSet(),admittedPairSets=new WeakSet();
 const masses=["higher","lower","tie"];
 const validMass=x=>!!x&&masses.every(k=>Number.isFinite(x[k])&&x[k]>=0&&x[k]<=1)&&Math.abs(masses.reduce((s,k)=>s+x[k],0)-1)<1e-8;
@@ -19,7 +20,7 @@ const ident=x=>typeof x==="string"&&x.length>0;
 const exact=(a,b)=>["sport","eventId","playerId","market"].every(k=>ident(a?.[k])&&a[k]===b?.[k])&&
  Number.isFinite(a.line)&&a.line===b.line&&dt(a.startAt)===dt(b.startAt);
 const key=x=>JSON.stringify(x);
-const group=x=>key([x.scoreRevision,x.platform,x.sport,x.market,x.tier,x.side]);
+const group=x=>key([x.scoreRevision,x.scoreModelRevision??LEGACY,x.platform,x.sport,x.market,x.tier,x.side]);
 const event=x=>key([x.sport,x.eventId]);
 const occurrence=x=>key([x.platform,x.sport,x.offerId,x.observedAt,x.side]);
 const sample=x=>key([x.platform,x.sport,x.eventId,x.playerId,x.market,x.period,x.line,x.tier,x.side]);
@@ -30,6 +31,7 @@ const parse=(bytes,digest,max)=>{if(!Buffer.isBuffer(bytes)||bytes.length>max||!
 // archive adapter. Its readbackAt is set AFTER the comparison of packet bytes.
 function observations(packetBytes,receiptBytes,receiptDigest){
  const r=parse(receiptBytes,receiptDigest,16384),p=parse(packetBytes,r.packetDigest,64*1024*1024);
+ const scoreModelRevision=r.scoreModelRevision??LEGACY;
  const obs=dt(p.observedAt),source=dt(r.sourceReadbackAt),evaluated=dt(p.evaluatedAt),read=dt(r.readbackAt);
  if(r.kind!=="restricted_same_score_pregame_receipt_v1"||!Object.hasOwn(allowedSource,p.platform)||r.source!==allowedSource[p.platform]||
   r.sourceRights!=="internal_modeling_verified"||r.exactOriginalSourceVerified!==true||
@@ -37,7 +39,7 @@ function observations(packetBytes,receiptBytes,receiptDigest){
   r.sport!==p.sport||r.platform!==p.platform||!hash(p.sourceDigest)||r.sourceDigest!==p.sourceDigest||
   r.observedAt!==p.observedAt||r.evaluatedAt!==p.evaluatedAt||r.modelRevision!==p.revision||!commit(p.revision)||!hash(r.scoreRevision)||
   !(obs<=source&&source<=evaluated&&evaluated<=read&&read-obs<=30*T)||
-  p.calibrated!==false||!Array.isArray(p.rows)||p.rows.length>50000)throw Error("consensus_fit_packet_contract");
+  !scoreModels.has(scoreModelRevision)||p.calibrated!==false||!Array.isArray(p.rows)||p.rows.length>50000)throw Error("consensus_fit_packet_contract");
  const rows=[],rejected={};
  const reject=k=>rejected[k]=(rejected[k]??0)+1;
  for(const q of p.rows){
@@ -47,7 +49,7 @@ function observations(packetBytes,receiptBytes,receiptDigest){
    reject("source_identity_tier_or_clock");continue;
   }
   const c=q.archivedContextShadow,x=q.lineupConditionedShadow;
-  if(x?.revision!==KEY||x.status!=="scored"||x.knownThrough!==p.observedAt||x.baselineAsOf!==p.observedAt||
+  if(x?.revision!==scoreModelRevision||x.status!=="scored"||x.knownThrough!==p.observedAt||x.baselineAsOf!==p.observedAt||
     x.researchOnly!==true||x.approved!==false||x.calibrated!==false||!validMass(x.probability)||
     !sameMass(x.baseline,c?.probability)||c?.revision!=="independent_all_tier_context_archive_v1"||c.knownThrough!==p.observedAt||
     !hash(c.history?.historyDigest)){
@@ -64,7 +66,7 @@ function observations(packetBytes,receiptBytes,receiptDigest){
   const pHigher=quotes.reduce((z,v)=>z+(1/v.higherDecimal)/(1/v.higherDecimal+1/v.lowerDecimal),0)/quotes.length;
   rows.push({...Object.fromEntries(idFields.map(k=>[k,q[k]])),platform:p.platform,sport:p.sport,market:q.market,period:q.period,
    side:q.side,tier:q.tier,line:q.line,startAt:q.startAt,observedAt:p.observedAt,readbackAt:r.readbackAt,
-   scoreRevision:r.scoreRevision,modelRevision:p.revision,packetDigest:r.packetDigest,receiptDigest,sourceDigest:p.sourceDigest,
+   scoreRevision:r.scoreRevision,scoreModelRevision,modelRevision:p.revision,packetDigest:r.packetDigest,receiptDigest,sourceDigest:p.sourceDigest,
    mass:x.probability,pHigher,quoteDigests:[...new Set(quotes.map(v=>v.digest))].sort()});
  }
  for(const x of rows){Object.freeze(x.mass);Object.freeze(x.quoteDigests);Object.freeze(x);admittedObservations.add(x);}
@@ -72,11 +74,12 @@ function observations(packetBytes,receiptBytes,receiptDigest){
 }
 // Exact official grades from a separate immutable grader receipt, not a board
 // settlement or inferred DNP. Missing finals, voids and conflicts are distinct.
-function finalRows(bytes,receiptBytes,receiptDigest,fitAt){
+function finalRows(bytes,receiptBytes,receiptDigest,fitAt,{availableAt}={}){
  const r=parse(receiptBytes,receiptDigest,16384),p=parse(bytes,r.gradeDigest,64*1024*1024);
  if(r.kind!=="restricted_same_score_independent_grade_receipt_v1"||r.source!=="independent_official_final_archive"||
     p.kind!=="restricted_same_score_independent_grades_v1"||!commit(r.graderRevision)||r.graderRevision!==p.graderRevision||
     r.gradedAt!==p.gradedAt||!(dt(p.gradedAt)<=dt(r.readbackAt)&&dt(r.readbackAt)<=dt(fitAt))||
+    (availableAt!==undefined&&!(dt(r.readbackAt)<=dt(availableAt)&&dt(availableAt)<=dt(fitAt)))||
     !Array.isArray(p.rows)||p.rows.length>50000)throw Error("consensus_fit_grade_contract");
  const rows=p.rows.filter(x=>x.officialFinal===true&&hash(x.finalDigest)&&hash(x.packetDigest)&&hash(x.receiptDigest)&&
   idFields.every(k=>ident(x[k]))&&x.period==="full_game"&&["Higher","Lower"].includes(x.side)&&
@@ -84,14 +87,14 @@ function finalRows(bytes,receiptBytes,receiptDigest,fitAt){
   dt(x.observedAt)<dt(x.startAt)&&dt(x.startAt)<dt(x.officialFinalAt)&&
   dt(x.officialFinalAt)<=dt(x.finalReadbackAt)&&dt(x.finalReadbackAt)<=dt(p.gradedAt)&&
   (x.outcome==="void"||Number.isSafeInteger(x.actual)&&x.outcome===(x.actual>x.line?"higher":x.actual<x.line?"lower":"tie")))
- .map(x=>({...x,gradeReadbackAt:r.readbackAt,gradeReceiptDigest:receiptDigest}));
+ .map(x=>({...x,gradeReadbackAt:availableAt??r.readbackAt,gradeReceiptDigest:receiptDigest}));
  for(const x of rows){Object.freeze(x);admittedGrades.add(x);}return rows;
 }
 const signature=x=>key([sample(x),x.offerId,x.providerPlayerId,x.providerEventId,x.team,x.opponent,x.startAt,
- x.scoreRevision,x.mass,x.pHigher]);
+ x.scoreRevision,x.scoreModelRevision??LEGACY,x.mass,x.pHigher]);
 const binding=x=>key([occurrence(x),x.packetDigest,x.receiptDigest]);
 const sameGrade=(x,g)=>sample(x)===sample(g)&&idFields.every(k=>x[k]===g[k])&&dt(x.startAt)===dt(g.startAt)&&
- x.observedAt===g.observedAt&&x.packetDigest===g.packetDigest&&x.receiptDigest===g.receiptDigest;
+ x.observedAt===g.observedAt&&x.packetDigest===g.packetDigest&&x.receiptDigest===g.receiptDigest&&x.scoreRevision===g.scoreRevision&&(x.scoreModelRevision??LEGACY)===(g.scoreModelRevision??LEGACY);
 function pair(rows,grades,fitAt){
  const f=dt(fitAt),by=new Map(),conflicts=new Set(),seen=new Map(),unique=new Map(),rejected={};
  const bump=k=>rejected[k]=(rejected[k]??0)+1;
@@ -155,14 +158,14 @@ function fit(pairs,fitAt){
  const result=[];
  for(const [k,sourceRows] of [...groups].sort(([a],[b])=>a.localeCompare(b))){
   const xs=[...sourceRows].sort((a,b)=>dt(a.observedAt)-dt(b.observedAt)||sample(a).localeCompare(sample(b))||binding(a).localeCompare(binding(b)));
-  const [scoreRevision,platform,sport,market,tier,side]=JSON.parse(k);
+  const [scoreRevision,scoreModelRevision,platform,sport,market,tier,side]=JSON.parse(k);
   const slates=[...new Set(xs.map(x=>day(dt(x.startAt))))].sort();
   const split=slates[Math.ceil(slates.length*.65)],later=xs.filter(x=>day(dt(x.startAt))>=split);
   const cutoff=later.length?later.reduce((v,x)=>Math.min(v,dt(x.observedAt)),Infinity):NaN;
   const held=new Set(later.map(event));
   const train=xs.filter(x=>day(dt(x.startAt))<split&&!held.has(event(x))&&dt(x.gradeReadbackAt)<cutoff&&dt(x.finalReadbackAt)<cutoff);
   const training=stats(train),validation=stats(later),inputDigest=sha(key([...train,...later].map(x=>key([x.packetDigest,x.receiptDigest,x.gradeReceiptDigest,x.finalDigest,sample(x)])).sort()));
-  const base={scoreRevision,platform,sport,market,tier,side,fitAt,training,validation,researchOnly:true,approved:false,calibrated:false,
+  const base={scoreRevision,scoreModelRevision,platform,sport,market,tier,side,fitAt,training,validation,researchOnly:true,approved:false,calibrated:false,
    rows:validation.decisions,distinctGames:validation.distinctGames,inputDigest,weight:0,status:"insufficient_chronological_sample"};
   if(!adequate(training)||!adequate(validation)){result.push(base);continue;}
   let w=0,best=mean(train,0);for(const v of [.05,.1,.15,.2,.25,.3,.35,.4,.45,.5,.55,.6,.65,.7,.75,.8,.85,.9,.95]){

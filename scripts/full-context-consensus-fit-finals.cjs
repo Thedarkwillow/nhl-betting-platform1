@@ -138,4 +138,37 @@ function gradeExact(observations,finals,now,{grader=require("../src/morning-pape
  }
  return {rows,diagnostics};
 }
-module.exports={facts,readCommitted,gradeExact};
+
+function protectedWindow(t){
+ const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(t)).map(v=>[v.type,v.value]));
+ const m=Number(p.hour)*60+Number(p.minute);
+ return m>=350&&m<=460||m>=530&&m<=640;
+}
+// Bounded rotating closed UTC day; each scheduled execution reuses the
+// existing archive, and the next three ordinary hours cover three prior
+// days when the scheduler runs on time. A delayed or missing run does not
+// prove coverage. The partitions do not alter actual Pacific game dates.
+function targetDate(t){
+ const n=1+new Date(t).getUTCHours()%3;
+ return new Date(t-n*86400000).toISOString().slice(0,10);
+}
+if(require.main===module)(async()=>{
+ const env=process.env,clock=Date.now,at=clock();
+ const root=path.resolve(__dirname,"..");
+ if(env.GITHUB_REPOSITORY!=="Thedarkwillow/nhl-betting-platform1"||env.GITHUB_REF!=="refs/heads/main"||
+   !["schedule","workflow_run","workflow_dispatch"].includes(env.GITHUB_EVENT_NAME)||env.RECORD_PREVIEW==="1"||
+   protectedWindow(at)||protectedWindow(at+150000)){
+   console.log(JSON.stringify({status:"grade_protected_or_preview",paidRequests:0,rawRowsPublished:0}));return;
+ }
+ const revision=require("node:child_process").execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8",timeout:5000}).trim();
+ if(revision!==env.GITHUB_SHA||!/^[a-f0-9]{40}$/.test(revision))throw Error("consensus_fit_grade_checkout");
+ const a=require("./morning-board-identity-join.cjs").archiveFrom(env);
+ const archive=require("./full-context-consensus-fit-archive.cjs");
+ const summary=await archive.gradeDay(a,targetDate(at),{root,graderRevision:revision,clock,protectedWindow});
+ console.log(JSON.stringify(summary));
+ const remaining=Math.min(90000,150000-(clock()-at));
+ if(remaining<5000||protectedWindow(clock()+remaining)){console.log(JSON.stringify({status:"fit_remaining_budget",paidRequests:0,rawRowsPublished:0}));return;}
+ const fit=await archive.fitArchivedDays(a,{clock,protectedWindow,deadlineMs:remaining});
+ console.log(JSON.stringify(fit));
+})().catch(()=>{console.error(JSON.stringify({status:"independent_same_score_grade_unverified",paidRequests:0,rawRowsPublished:0}));process.exitCode=1;});
+module.exports={facts,readCommitted,gradeExact,targetDate};

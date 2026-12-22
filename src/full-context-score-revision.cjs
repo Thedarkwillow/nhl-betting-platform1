@@ -14,7 +14,7 @@ function scoreRevision(root,{git=(args)=>execFileSync("git",args,{cwd:root,encod
  // actual checkout bytes and reject edited or missing sources. The scoring
  // workflow uses a shallow checkout, which still contains the full HEAD tree.
  const raw=git(["ls-tree","-r","-z",rev,"--",...roots]).toString("utf8");
- const files=[];
+ const files=[];let scoreModelRevision=null;
  for(const entry of raw.split("\0").filter(Boolean)){
   const m=/^(100644|100755) blob ([a-f0-9]{40})\t(.+)$/.exec(entry);
   if(!m)throw Error("score_revision_tree");
@@ -27,13 +27,15 @@ function scoreRevision(root,{git=(args)=>execFileSync("git",args,{cwd:root,encod
   const bytes=fs.readFileSync(abs);
   const blob=createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
   if(blob!==m[2])throw Error("score_revision_worktree_changed");
+  if(f==="src/lineup-conditioned-research.cjs")scoreModelRevision=/\bconst REV="(lineup_conditioned_workload_research_v[0-9]+)"/.exec(bytes.toString("utf8"))?.[1]??null;
   files.push([f,sha(bytes)]);
  }
  if(!files.some(([f])=>f==="src/lineup-conditioned-research.cjs")||
     !files.some(([f])=>f==="src/model-parity-context.cjs")||
     !files.some(([f])=>f==="scripts/fresh-watchlist-context.cjs")||
     !files.some(([f])=>f==="package.json"))throw Error("score_revision_incomplete");
+ if(scoreModelRevision!==require("./full-context-consensus-fit.cjs").KEY)throw Error("score_revision_model_contract");
  files.sort((a,b)=>a[0].localeCompare(b[0]));
- return {scoreRevision:sha(JSON.stringify(["lineup_conditioned_workload_research_v2",process.versions.node,files])),sourceFiles:files.length,checkout:rev};
+ return {scoreRevision:sha(JSON.stringify([scoreModelRevision,process.versions.node,files])),sourceFiles:files.length,checkout:rev,scoreModelRevision};
 }
 module.exports={scoreRevision};

@@ -7,7 +7,7 @@ const validDigest=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const mass=x=>!!x&&["higher","lower","tie"].every(k=>Number.isFinite(x[k])&&x[k]>=0&&x[k]<=1)&&Math.abs(x.higher+x.lower+x.tie-1)<1e-8;
 function exactLineupScore(o,at){
  const x=o.lineupConditionedShadow,c=o.archivedContextShadow;
- return x?.revision==="lineup_conditioned_workload_research_v2"&&x.status==="scored"&&x.knownThrough===at&&x.baselineAsOf===at&&
+ return x?.revision===require("../src/full-context-consensus-fit.cjs").KEY&&x.status==="scored"&&x.knownThrough===at&&x.baselineAsOf===at&&
   x.researchOnly===true&&x.approved===false&&x.calibrated===false&&mass(x.probability)&&mass(x.baseline)&&mass(c?.probability)&&
   ["higher","lower","tie"].every(k=>Math.abs(x.baseline[k]-c.probability[k])<1e-8)&&
   c.revision==="independent_all_tier_context_archive_v1"&&c.knownThrough===at&&validDigest(c.history?.historyDigest)&&
@@ -206,9 +206,9 @@ if(require.main===module){
  if(f==="--retain-fit"){
   const run=async()=>{
    const fresh=JSON.parse(fs.readFileSync(process.argv[3],"utf8"));
-   const {scoreRevision,checkout,sourceFiles}=require("../src/full-context-score-revision.cjs").scoreRevision(require("node:path").resolve(__dirname,".."));
+   const {scoreRevision,scoreModelRevision,checkout,sourceFiles}=require("../src/full-context-score-revision.cjs").scoreRevision(require("node:path").resolve(__dirname,".."));
    if(checkout!==fresh.report?.revision)return {status:"score_checkout_unverified",paidRequests:0};
-   const result=await require("./full-context-consensus-fit-archive.cjs").retain(a,fresh,{load:B.load,protectedWindow:protectedAt,scoreRevision});
+   const result=await require("./full-context-consensus-fit-archive.cjs").retain(a,fresh,{load:B.load,protectedWindow:protectedAt,scoreRevision,scoreModelRevision});
    return {...result,sourceFiles,paidRequests:0};
   };
   run().then(x=>console.log(JSON.stringify(x))).catch(()=>{console.log(JSON.stringify({status:"capture_unverified",paidRequests:0}));});

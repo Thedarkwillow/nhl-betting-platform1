@@ -112,3 +112,15 @@ test("expanded recovery locates grades in an older third settlement and targets 
  a.equal(result.rows[0].outcome,"higher");a.equal(result.sources.historicalIntraday.recoveredTargets,1);
  a.equal(result.sources.historicalIntraday.documents,3);
 });
+
+test("bounded deeper recovery finds a grade stranded behind eight newer intraday archives",async()=>{
+ const {load}=require("../scripts/publish-paper-grade-performance.cjs");
+ const original=row({asOf:"2026-12-06T17:00:00Z",startAt:"2026-12-06T23:00:00Z"});
+ const settled={...original,outcome:"higher",actual:25,officialFinalAt:"2026-12-07T02:00:00Z"};
+ const doc=g=>({kind:"restricted_morning_paper_settlement_v1",grades:g}),base="morning/paper-cal-v1/assessments/";
+ const docs={[base+"2026-12-10.json"]:doc([original]),[base+"2026-12-06-intraday-1930.json"]:doc([settled])};
+ for(const h of ["2330","2300","2230","2200","2130","2100","2030","2000"])docs[base+"2026-12-06-intraday-"+h+".json"]=doc([]);
+ const result=await load(store(docs),{now:()=>new Date("2026-12-10T20:00:00Z"),lookbackDays:7,historicalTargets:[original]});
+ a.equal(result.rows[0].outcome,"higher");a.equal(result.sources.historicalIntraday.recoveredTargets,1);
+ a.equal(result.sources.historicalIntraday.additionalDocuments,1);a.equal(result.sources.historicalIntraday.completeDiscovery,true);
+});

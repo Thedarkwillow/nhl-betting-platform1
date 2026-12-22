@@ -29,4 +29,10 @@ Handoff `cg-20261221-v1-v5-paired-profile-fit` asked for `src/v1-v5-paired-resea
 - It is research only. Slices, gates and qualification are unchanged.
 - A synthetic audit of production size (31 snapshots, 263,500 rows) held about 600 MB. The section therefore runs only with 1.2 GB of heap free. Otherwise it reports `skipped_insufficient_heap`, and the qualification report still publishes.
 
-Acceptance is open: the next production report must show `status: complete`. The prior-profile sidecar and any fit are not started.
+Acceptance is open: the next production report must show `status: complete`.
+
+## Prior-profile factor research in the qualification report
+
+The reader from #1357 now runs in the same report as `v5PriorProfileResearch`. It reuses the loaded snapshots and grades and reads only the restricted feature sidecars, from Dec 21 on, with a cap of 2,000 reads. It uses the same heap guard, and hitting the cap publishes no results. It never sets a production weight. Until sidecars are captured before games it should report `no_verified_feature_rows`.
+
+The last report job took 53 of its 60 minutes ([run 50948669895](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/50948669895)). ChatGPT claims that workflow file, so handoff `cm-2026-12-22-paper-grade-job-limit` asks for more time.

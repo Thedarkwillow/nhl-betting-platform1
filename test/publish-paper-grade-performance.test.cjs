@@ -76,6 +76,7 @@ test("qualification report adds the V1-V5 common cohort from original snapshots 
  const q=await R.run(archive,{now:()=>new Date("2026-12-14T20:00:00Z")}),v=q.v1V5PairedResearch;
  a.equal(q.v5PregameRescores,1);a.equal(q.qualifiedSlices,0);a.equal(v.status,"complete");a.equal(v.modelApproved,false);
  a.equal(v.groups.length,1);a.equal(v.groups[0].decided,1);a.equal(v.rejected.incomplete,0);
+ a.equal(q.v5PriorProfileResearch.status,"before_first_capture");
  a.equal(v.groups[0].allDecisionProbability.v2.hitRate,0);a.equal(v.groups[0].allDecisionProbability.v5.hitRate,1);
  a.doesNotMatch(JSON.stringify(q),/"(playerId|eventId|offerId|player)"/);
 });
@@ -86,6 +87,17 @@ test("the common cohort never risks the qualification report: low heap skips it 
  a.deepEqual([low.status,low.groups.length,collected,ran],["skipped_insufficient_heap",0,1,0]);
  let free=1e8;a.equal(pairedCohort([],[],{available:()=>free,collect:()=>{free=2e9;}}).status,"complete");
  a.equal(pairedCohort([],[],{available:()=>2e9,audit:()=>{throw Error("x");}}).status,"paired_research_failed");
+});
+
+test("prior-profile research reuses loaded evidence under a read cap and is contained when it cannot run",async()=>{
+ const {profileResearch}=require("../scripts/report-model-qualification.cjs"),t=Date.parse("2026-12-23T20:00:00Z"),heap={available:()=>2e9,collect:()=>{}};
+ const snaps=[{}],rows=[{}];let seen;
+ const r=await profileResearch({},snaps,rows,t,{...heap,reader:async(a0,s,g,o)=>{seen=[s===snaps,g===rows,o];return {status:"no_verified_feature_rows",results:[]};}});
+ a.deepEqual(seen,[true,true,{now:t,days:3,maxReads:2000}]);a.equal(r.status,"no_verified_feature_rows");
+ const reads=[],empty=await profileResearch({read:async k=>{reads.push(k);return null;}},[],[],t,heap);
+ a.equal(empty.status,"no_verified_feature_rows");a.equal(empty.modelApproved,false);a.equal(reads.length,3);
+ a.equal((await profileResearch({},[],[],t,{...heap,available:()=>1e8})).status,"skipped_insufficient_heap");
+ a.equal((await profileResearch({},[],[],t,{...heap,reader:async()=>{throw Error("x");}})).status,"profile_research_failed");
 });
 
 test("expanded recovery locates grades in an older third settlement and targets game day rather than only capture day",async()=>{

@@ -13,7 +13,8 @@ const STAGES=[
  ["standardConfidenceBands bands",r=>groups(r,"standardConfidenceBands",g=>without(g,"bands"))],
  ["v4V5ConfidenceAudit market-level factors",r=>groups(r,"v4V5ConfidenceAudit",g=>g.market===null||!g.live?g:{...g,live:without(g.live,"factors")})],
  ["v5AdvancedResearch results",r=>Array.isArray(r.v5AdvancedResearch?.results)?{...r,v5AdvancedResearch:{...without(r.v5AdvancedResearch,"results"),resultCount:r.v5AdvancedResearch.results.length}}:r],
- ["v1V5PairedResearch groups",r=>Array.isArray(r.v1V5PairedResearch?.groups)?{...r,v1V5PairedResearch:{...without(r.v1V5PairedResearch,"groups"),groupCount:r.v1V5PairedResearch.groups.length}}:r]
+ ["v1V5PairedResearch groups",r=>Array.isArray(r.v1V5PairedResearch?.groups)?{...r,v1V5PairedResearch:{...without(r.v1V5PairedResearch,"groups"),groupCount:r.v1V5PairedResearch.groups.length}}:r],
+ ["offeredSideTierAudit groups",r=>Array.isArray(r.offeredSideTierAudit?.groups)?{...r,offeredSideTierAudit:{...without(r.offeredSideTierAudit,"groups"),groupCount:r.offeredSideTierAudit.groups.length}}:r]
 ];
 // One line per statistically qualified slice: exact identity, the side actually offered and calibration standing.
 // Descriptive only; it repeats values from `slices` and decides nothing.

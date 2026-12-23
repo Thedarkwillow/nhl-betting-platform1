@@ -1,0 +1,79 @@
+"use strict";
+const {test}=require("node:test"),a=require("node:assert/strict"),{createHash}=require("node:crypto"),H=require("../scripts/lineup-position-history.cjs"),F=require("../scripts/research-nba-reconciled-fouls.cjs");
+const at="2026-12-23T12:00:00Z",startAt="2026-12-20T00:00:00Z",indexedAt="2026-12-23T11:00:00Z",id="22600123",hash="b".repeat(64),role={eventId:id,team:"BOS",startAt,retainedAt:indexedAt,digest:hash,starterIds:["1","2","3","4","5"]};
+test("exact historical starter merge quarantines a disagreement and never uses late evidence",()=>{
+ const q={...role,eventId:"00"+id,startAt:"2026-12-20T00:00:00.000Z",starterIds:["5","4","3","2","1"]};
+ a.equal(H.mergeNBAHistory([role,q],at).length,1);
+ a.deepEqual(H.mergeNBAHistory([role,{...q,starterIds:["1","2","3","4","6"]},role],at),[]);
+ a.deepEqual(H.mergeNBAHistory([{...role,retainedAt:"2026-12-23T13:00:00Z"}],at),[]);
+ a.deepEqual(H.mergeNBAHistory([{...role,eventId:"999999999999999999999"}],at),[]);
+});
+test("archive-only starter reader uses exact current teams and verified past readback, not current lineup",async()=>{
+ const raw=Buffer.from(JSON.stringify({kind:"restricted_nba_espn_foul_research_v1",asOf:indexedAt,researchOnly:true,source:"fixture",sources:[{eventId:id,espnDocSha256:hash,officialDocSha256:hash}],rates:[],starterRoles:[{eventId:id,team:"BOS",startAt,starterIds:role.starterIds,source:"espn_final_explicit_starters_official_roster_reconciled"}]})+"\n");
+ const digest=createHash("sha256").update(raw).digest("hex"),base="morning/nba-espn-foul-research-v1",key=base+"/2026-12-23/"+digest+".json";
+ const data=new Map([[key,raw],[key.replace(/\.json$/,"-receipt.json"),Buffer.from(JSON.stringify({kind:"restricted_nba_foul_profile_receipt_v1",asOf:indexedAt,readbackAt:indexedAt,digest}))],[base+"/starter-index/2026-12-23/11/BOS.json",Buffer.from(JSON.stringify({kind:"restricted_nba_starter_profile_team_index_v1",team:"BOS",digest,asOf:indexedAt,readbackAt:indexedAt,indexAt:indexedAt}))]]);
+ const seen=[],archive={read:async k=>{seen.push(k);return data.get(k)??null;}},events=[{sport:"NBA",observedAt:"2026-12-23T10:00:00Z",startAt:"2026-12-24T01:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}];
+ const rows=await H.espnHistorical(archive,at,events);a.equal(rows.length,1);a.equal(rows[0].retainedAt,indexedAt);a.equal(rows[0].digest,digest);a.equal(rows[0].source,"espn_final_explicit_starters_official_roster_reconciled");a.ok(!("position" in rows[0]));a.ok(seen.every(k=>k.startsWith(base)));
+ a.deepEqual(await H.espnHistorical(archive,indexedAt,events),[]);a.deepEqual(await H.espnHistorical(archive,at,[{...events[0],observedAt:"2026-12-23T13:00:00Z"}]),[]);
+ data.set(key,Buffer.from("{}"));a.deepEqual(await H.espnHistorical(archive,at,events),[]);
+});
+
+test("conflicting clocks quarantine the entire canonical event across sources and teams",()=>{
+ const same={...role,eventId:"00"+id,team:"NYK",startAt:"2026-12-20T00:00:00.000Z",starterIds:["6","7","8","9","10"]};
+ const wrong={...same,startAt:"2026-12-20T00:01:00Z"};
+ const independent={...role,eventId:"22600124"};
+ a.equal(H.mergeNBAHistory([role,same],at).length,2);
+ a.deepEqual(H.mergeNBAHistory([role,wrong,role,independent],at),[ {...independent,startAt:"2026-12-20T00:00:00.000Z"} ]);
+});
+test("starter merge rejects malformed team and noncanonical or unsafe player identities",()=>{
+ for(const change of [{team:null},{team:"Boston"},{starterIds:["1","2","3","4",5]},{starterIds:["1","2","3","4","01"]},{starterIds:["1","2","3","4","0"]},{starterIds:["1","2","3","4","99999999999999999"]}]){
+  a.deepEqual(H.mergeNBAHistory([{...role,...change}],at),[]);
+ }
+});
+test("starter index reads are bounded across teams and preserve no-receipt outcomes",async()=>{
+ const codes=["ATL","BOS","CHI","CLE","DAL","DEN","DET","GSW"];
+ let active=0,peak=0,reads=0;
+ const archive={read:async()=>{reads++;active++;peak=Math.max(peak,active);await Promise.resolve();active--;return null;}};
+ const events=Array.from({length:4},(_,i)=>({sport:"NBA",observedAt:"2026-12-23T10:00:00Z",startAt:"2026-12-24T01:00:00Z",teams:codes.slice(i*2,i*2+2).map(code=>({code}))}));
+ a.deepEqual(await H.espnHistorical(archive,at,events),[]);
+ a.equal(reads,8*25);a.equal(peak,4);
+});
+
+test("an event with a third team or a starter on both teams is quarantined across all sources",()=>{
+ const other={...role,team:"NYK",starterIds:["6","7","8","9","10"]};
+ const independent={...role,eventId:"22600124"};
+ const clean=H.mergeNBAHistory([role,other,independent],at);
+ a.equal(clean.length,3);
+ for(const bad of [
+   {...other,starterIds:["1","7","8","9","10"]},
+   {...other,team:"LAL",starterIds:["11","12","13","14","15"]}
+ ]){
+   a.deepEqual(H.mergeNBAHistory([role,other,bad,independent],at),[{...independent,startAt:"2026-12-20T00:00:00.000Z"}]);
+ }
+});
+
+test("retained historical starter archive supports exact V3 role cohorts but never confirms current participation",async()=>{
+ const M=require("../src/lineup-conditioned-research.cjs"),base="morning/nba-espn-foul-research-v1",sources=[],starterRoles=[],finals=[];
+ for(let i=0;i<12;i++){
+  const eventId=String(22600100+i),clock=new Date(Date.parse(at)-(20-i)*86400000).toISOString(),starter=i%2===0;
+  sources.push({eventId,espnDocSha256:hash,officialDocSha256:hash});
+  starterRoles.push({eventId:"00"+eventId,team:"BOS",startAt:clock,starterIds:starter?["1","2","3","4","5"]:["2","3","4","5","6"],source:"espn_final_explicit_starters_official_roster_reconciled"});
+  // Source IDs in a real retained packet must match exactly before the
+  // consumer normalizes them to the official final's canonical IDs.
+  sources[i].eventId="00"+eventId;
+  finals.push({sport:"NBA",market:"points",playerId:"1",eventId,team:"BOS",opponent:"NYK",startAt:clock,availableAt:new Date(Date.parse(clock)+4*3600000).toISOString(),officialFinal:true,value:starter?26:8,workload:{unit:"minutes",value:starter?36:15}});
+ }
+ const raw=Buffer.from(JSON.stringify({kind:"restricted_nba_espn_foul_research_v1",asOf:indexedAt,researchOnly:true,source:"fixture",sources,rates:[],starterRoles})+"\n");
+ const digest=createHash("sha256").update(raw).digest("hex"),key=base+"/2026-12-23/"+digest+".json";
+ const data=new Map([[key,raw],[key.replace(/\.json$/,"-receipt.json"),Buffer.from(JSON.stringify({kind:"restricted_nba_foul_profile_receipt_v1",asOf:indexedAt,readbackAt:indexedAt,digest}))],[base+"/starter-index/2026-12-23/11/BOS.json",Buffer.from(JSON.stringify({kind:"restricted_nba_starter_profile_team_index_v1",team:"BOS",digest,asOf:indexedAt,readbackAt:indexedAt,indexAt:indexedAt}))]]);
+ const archive={read:async k=>data.get(k)??null},startAt="2026-12-24T01:00:00Z",events=[{sport:"NBA",observedAt:"2026-12-23T10:00:00Z",startAt,teams:[{code:"BOS"},{code:"NYK"}]}];
+ const history=H.mergeNBAHistory(await H.espnHistorical(archive,at,events),at);
+ a.equal(history.length,12);
+ const offer={sport:"NBA",market:"points",playerId:"1",eventId:"22600500",team:"BOS",opponent:"NYK",startAt,line:15.5,tier:"goblin",archivedContextShadow:{status:"paper_challenger",knownThrough:at,probability:{higher:.45,lower:.55,tie:0}}};
+ const claims=[{eventId:offer.eventId,startAt,playerId:"1",team:"BOS",kind:"nba_published_starter",role:"starter",reportedAt:"2026-12-23T10:00:00Z",retainedAt:indexedAt,digest:hash}];
+ const no=M.evaluate(M.index(finals,at,"NBA"),offer,claims,at),ix=M.index(finals,at,"NBA",{nbaHistoryRoles:history}),only=M.evaluate(ix,offer,[],at),yes=M.evaluate(ix,offer,claims,at);
+ a.equal(no.status,"no_supported_current_condition");a.equal(only.status,"no_supported_current_condition");
+ a.equal(yes.status,"scored");a.equal(yes.positionRole.matchedGames,6);a.equal(yes.positionRole.comparisonGames,6);a.ok(yes.expectedWorkload>yes.baselineWorkload);a.equal(yes.changed,true);
+ a.equal(yes.playerParticipationVerified,false);a.equal(yes.completeInjuryContextVerified,false);a.equal(yes.approved,false);a.equal(yes.calibrated,false);
+ const late=H.mergeNBAHistory(await H.espnHistorical(archive,indexedAt,events),indexedAt);a.deepEqual(late,[]);
+});

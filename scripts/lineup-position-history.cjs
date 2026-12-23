@@ -61,23 +61,60 @@ function marketRows(sport,rp){
  if(sport!=="NHL"||!rp?.packetSha256||rp.kind!=="independent_court_ice_position_packet_v2")return [];
  return rp.rows.filter(r=>r.position==="D").flatMap(r=>Object.entries(r.stats??{}).filter(([,v])=>Number.isSafeInteger(v)&&v>=0).map(([market,value])=>({sport,market,eventId:r.eventId,playerId:r.playerId,team:r.team,opponent:r.opponent,startAt:r.startAt,availableAt:rp.readbackAt,officialFinal:true,value,positionV2:r.position==="D"?"D":"F",workload:{unit:"ice_minutes",value:r.minutes}})));
 }
+// Historical final starter evidence has no current-lineup or position proof.
+async function espnHistorical(a,at,events){
+ const teams=[...new Set(events.filter(e=>e.sport==="NBA"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000&&e.teams?.length===2).flatMap(e=>e.teams.map(t=>t.code)).filter(tm=>/^[A-Z]{2,3}$/.test(tm??"")))].sort();
+ if(teams.length>30)return [];
+ const F=require("./research-nba-reconciled-fouls.cjs"),rows=[];
+ // Four independent team reads at a time; each retains the existing 24h
+ // bounded index scan and strict newest-receipt failure behavior.
+ for(let i=0;i<teams.length;i+=4){
+  const batch=await Promise.all(teams.slice(i,i+4).map(team=>F.readStarterTeam(a,team,at).catch(()=>[])));
+  rows.push(...batch.flat());
+ }
+ return rows;
+}
+function mergeNBAHistory(evidence,at){
+ const m=new Map(),clocks=new Map(),eventTeams=new Map(),eventPlayers=new Map(),conflicts=new Set();
+ for(const r0 of evidence){
+  if(!r0||!["number","string"].includes(typeof r0.eventId))continue;
+  const id=String(r0.eventId),numericId=Number(id),start=dt(r0.startAt);
+  if(!/^\d+$/.test(id)||!Number.isSafeInteger(numericId)||numericId<=0||!Number.isFinite(start)||
+    typeof r0.team!=="string"||!/^[A-Z]{2,3}$/.test(r0.team)||
+    !(start<dt(r0.retainedAt)&&dt(r0.retainedAt)<=dt(at))||!digest(r0.digest)||!Array.isArray(r0.starterIds)||r0.starterIds.length!==5||new Set(r0.starterIds).size!==5||
+    r0.starterIds.some(p=>typeof p!=="string"||!/^[1-9]\d*$/.test(p)||!Number.isSafeInteger(Number(p))))continue;
+  const r={...r0,eventId:String(numericId),startAt:new Date(start).toISOString()};
+  // A canonical event cannot have two distinct start clocks, even across
+  // teams. Quarantine both instead of silently allowing a clock-dependent join.
+  if(clocks.has(r.eventId)&&clocks.get(r.eventId)!==start)conflicts.add(r.eventId);
+  else clocks.set(r.eventId,start);
+  // Check every valid source row, even a conflicting alternative already
+  // excluded from the team-level map. A player cannot start for both teams.
+  const teams=eventTeams.get(r.eventId)??new Set(),players=eventPlayers.get(r.eventId)??new Map();
+  teams.add(r.team);eventTeams.set(r.eventId,teams);eventPlayers.set(r.eventId,players);
+  if(teams.size>2)conflicts.add(r.eventId);
+  for(const player of r.starterIds){
+   if(players.has(player)&&players.get(player)!==r.team)conflicts.add(r.eventId);
+   else players.set(player,r.team);
+  }
+  const k=JSON.stringify([r.eventId,r.team,start]),prior=m.get(k);
+  if(!m.has(k))m.set(k,r);
+  else if(!prior||JSON.stringify(prior.starterIds.slice().sort())!==JSON.stringify(r.starterIds.slice().sort()))m.set(k,null);
+ }
+ return [...m.values()].filter(r=>r&&!conflicts.has(r.eventId));
+}
 async function prepare(a,sport,at,rp,events=[],{includeNhlHistory=true}={}){
  const providerClaims=await require("./role-propline-archive-reader.cjs").read(a,sport,at).catch(()=>[]);
  if(sport==="NBA"){
   const shot=await require("./nba-shot-zone-paper.cjs").readPackets(a,at).catch(()=>[]);
-  const additional=require("./propline-nba-shot-rotation.cjs").historicalRoles(shot,at),m=new Map();
-  for(const evidence of [...roles.nbaHistory(rp,at),...additional]){
-   if(!/^\d+$/.test(String(evidence.eventId))||!Number.isFinite(dt(evidence.startAt)))continue;
-   const r={...evidence,eventId:String(Number(evidence.eventId)),startAt:new Date(dt(evidence.startAt)).toISOString()};
-   const k=JSON.stringify([r.eventId,r.team,dt(r.startAt)]),prior=m.get(k);
-   if(!m.has(k))m.set(k,r);
-   else if(!prior||JSON.stringify(prior.starterIds.slice().sort())!==JSON.stringify(r.starterIds.slice().sort()))m.set(k,null);
-  }
-  return {providerClaims,publishedFive:[],nbaHistoryRoles:[...m.values()].filter(Boolean),shotZoneLookup:require("./nba-shot-zone-paper.cjs").prepareTracking(shot,at)};
+  const additional=require("./propline-nba-shot-rotation.cjs").historicalRoles(shot,at),espn=await espnHistorical(a,at,events);
+  const nbaHistoryRoles=mergeNBAHistory([...roles.nbaHistory(rp,at),...additional,...espn],at);
+  return {providerClaims,publishedFive:[],nbaHistoryRoles,shotZoneLookup:require("./nba-shot-zone-paper.cjs").prepareTracking(shot,at)};
  }
  if(sport==="NHL")return {providerClaims,nhlHistoryRoles:includeNhlHistory?await nhlHistorical(a,at).catch(()=>[]):[],lineupPresenceRows:presenceRows(sport,rp),lineupMarketRows:[...marketRows(sport,rp),...await require("./collect-nhl-power-play-workload.cjs").read(a,rp,events,at).catch(()=>[])],...await goalieInputs(a,at,events).catch(()=>({}))};
  if(sport==="NFL")return {providerClaims,nflSnapPacket:await require("./collect-nfl-position-snaps.cjs").read(a,at).catch(()=>null)};
  return {};
 }
-module.exports={prepare,nhlHistorical,presenceRows,marketRows};
+module.exports={prepare,nhlHistorical,presenceRows,marketRows,espnHistorical,mergeNBAHistory};
+
 

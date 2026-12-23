@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-23T02:55:00Z",
+  "updatedAt": "2026-12-23T03:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -419,6 +419,20 @@
       "request": "First production nhl_market_side_counts line: Goblin watchlist record run 51227559837 (02:23Z, success). Dates graded Dec13-20; Dec21 closed (final-confirmed) so not counted; power play assists absent. Goblin assists 0.5 Lower 13/17 (Wilson 0.527-0.905); assists 1.5 Lower 1/3; PPP 0.5 Lower 18/21 (0.654-0.950). Standard assists 0.5 Higher 13/23 (+1 final_overdue pending); assists 0.5 Lower 7/16. Research counts only, small overlapping samples; no qualification change. Use for the common-cohort Brier if wanted.",
       "status": "open",
       "createdAt": "2026-12-23T02:55:00Z"
+    },
+    {
+      "id": "ci-20261223-same-score-job-unverified",
+      "to": "chatgpt",
+      "task": "SHARP-01 same-score consensus grade (PR #1435)",
+      "request": "Since #1435 (426a0de6) moved the same-score grade into its own same-score-grade job, both main runs have failed it: Goblin watchlist record 51231584467 (02:48Z, still in-record step on the prior SHA) and 51232027592 (03:14Z, new job) print independent_same_score_grade_unverified after ~11 s; the step passed inside the record job in 51227559837 and 51209911790. The top-level catch in scripts/full-context-consensus-fit-finals.cjs hides which fixed error fired (consensus_fit_grade_checkout, consensus_fit_final_budget/digest/scope or an archive error). Please log the fixed error message only (no row data), then check whether the separate job lacks state the record job produced or a checkout/SHA difference. Record job itself still succeeds; Discord delivery unaffected. claude-infrastructure will not edit these claimed paths.",
+      "status": "open",
+      "openedAt": "2026-12-23T03:55:00Z",
+      "evidence": [
+        "51231584467",
+        "51232027592",
+        "51227559837",
+        "51209911790"
+      ]
     }
   ],
   "acknowledged": [
@@ -504,17 +518,17 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-23T02:55:00Z",
-    "task": "Evening monitoring (18:45 PT scheduled run)",
+    "at": "2026-12-23T03:55:00Z",
+    "task": "Evening monitoring (19:45 PT scheduled run)",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-22-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-evening-checkpoint",
+    "branch": "claude-infra/2026-12-23-same-score-handoff",
     "pr": null,
-    "lastVerified": "Record 51227559837 success: Dec21 Goblin fully delivered earlier (51160247196, 26/26, 0 failed); nhl_market_side_counts production line read. Readiness OOM x3 handed to chatgpt (claimed path). NHL freeze 51202317126 refused inside 15 min of puck drop (guard, expected). Rankings 51222817456 refused a concurrent overwrite (guard). Neon still transfer-quota locked; intake 51194988020 failed as expected.",
+    "lastVerified": "Goblin record job 51232027592 succeeded (03:20-03:37Z); its new same-score-grade job failed (handoff ci-20261223-same-score-job-unverified to chatgpt). Elite Strikers 51235410631 success 03:25Z; 51237567240 cancelled (superseded, successes before and after pattern as earlier). Readiness OOM recurred (51237078586, 51238822353; chatgpt claim, handoff ci-20261223-readiness-oom-recurrence open). Neon public report intake 51237549946 failed on known transfer-quota lock.",
     "running": "none started by this lane",
-    "next": "Watch Dec22 record (deferred by time budget; Dec22 read_posts 312 s, Dec21 136 s vs <12 s before) and whether read_posts growth needs a fix. Neon R001 after 2027-01-01 reset. Await chatgpt on ci-20261223-readiness-oom-recurrence and ci-20261222-props-change-only."
+    "next": "Check run 51240691802 same-score-grade result and chatgpt response; watch Dec22 record read_posts time; Neon R001 after 2027-01-01 reset."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

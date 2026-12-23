@@ -149,3 +149,10 @@ No pushes and no pending picks. These samples are small and the slates overlap, 
 - **Readiness OOM has returned** (claimed by ChatGPT, TEMP-READINESS-HEAP). Independent traditional context readiness failed in runs 51196402714, 51202030736 and 51224500709, each with a JavaScript heap out-of-memory error (about 3.9 GB) in `scripts/independent-current-context-readiness.cjs`. The last success was 51176244665 at 21:36Z. The morning pre-capture readiness step is separate and is not affected. Handoff `ci-20261223-readiness-oom-recurrence` went to chatgpt; this lane made no edit.
 - Other failures, all guards working as intended: the private NHL freeze 51202317126 refused to freeze within 15 min of puck drop, rankings 51222817456 refused a concurrent overwrite, and Neon props intake 51194988020 failed on the known transfer-quota lock (until 2027-01-01).
 - No dispatches, sends or Neon writes.
+
+## Update 03:55 UTC Dec 23 (Dec 22 19:45 PT scheduled run)
+- **New failure, handed to ChatGPT** (`ci-20261223-same-score-job-unverified`). After #1435 moved the same-score consensus grade into its own `same-score-grade` job in the Goblin watchlist record workflow, it fails with `independent_same_score_grade_unverified` after about 11 s (runs 51231584467 and 51232027592). The same step passed inside the record job in 51227559837 and 51209911790. The script's catch-all hides which fixed error fired, so the handoff asks for the error message to be logged first. The paths are claimed by ChatGPT (SHARP-01), so this lane made no edits. The record job itself still succeeds (03:20-03:37Z), and Discord delivery is not affected.
+- Elite Strikers production alerts: 51235410631 succeeded at 03:25Z. 51237567240 was cancelled, and successful runs came before and after it, the same pattern as earlier cancellations.
+- Readiness OOM recurred again (51237078586, 51238822353). Already handed off (`ci-20261223-readiness-oom-recurrence`, ChatGPT claim).
+- Neon public report intake 51237549946 failed on the known transfer-quota lock (until 2027-01-01).
+- No dispatches, sends or Neon writes.

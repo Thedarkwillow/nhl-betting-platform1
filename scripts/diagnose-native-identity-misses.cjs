@@ -105,13 +105,21 @@ function missReason(sport,o,status,events){
  }
  return "other: "+(status??"unmatched");
 }
+const {horizon}=require("./current-independent-identity.cjs");
 function laneCounts(sport,offers,events,at){
  const own=events.filter(e=>e.sport===sport),usable=offers.filter(Boolean),res=usable.length?M.prepareIdentities({identityEvents:own,offers:usable},at):[];
  const out={offers:offers.length,withoutIdentityFields:offers.length-usable.length,matched:0,unmatched:0,reasons:{}};
  res.forEach((x,i)=>{if(x.evidence){out.matched++;return;}out.unmatched++;const o=usable[i],k=missReason(sport,o,x.status,own),r=out.reasons[k]??={offers:0,players:new Set(),teams:new Set(),games:new Set(),positions:{}};
   r.offers++;r.players.add(M.teamIdentityKey(sport,o.team)+"|"+M.identityKey(sport,o.player));r.teams.add(M.teamIdentityKey(sport,o.team));r.games.add([M.teamIdentityKey(sport,o.team),M.teamIdentityKey(sport,o.opponent)].sort()+"|"+o.startAt);
   if(k.startsWith("fields: ")&&k.includes("position")){const p=own.flatMap(e=>e.roster).find(p=>M.teamIdentityKey(sport,p.team)===M.teamIdentityKey(sport,o.team)&&M.identityKey(sport,p.name)===M.identityKey(sport,o.player)),q=M.position(sport,o.position)+"->"+M.position(sport,p?.position);r.positions[q]=(r.positions[q]??0)+1;}
-  else if(k.startsWith("player: ")){const q=M.position(sport,o.position)||"none";r.positions[q]=(r.positions[q]??0)+1;}});
+  else if(k.startsWith("player: ")){const q=M.position(sport,o.position)||"none";r.positions[q]=(r.positions[q]??0)+1;}
+  else if(k.startsWith("event: ")){
+   // Why the game is missing: how far ahead it starts (the identity packet keeps NBA/NHL 48 h and NFL 168 h ahead), and
+   // for a known pair the signed gap in minutes, board start minus the nearest identity start.
+   const ahead=(dt(o.startAt)-dt(at))/3600000<=horizon(sport)?"inside identity horizon":"beyond identity horizon",add=(f,key)=>{(r[f]??={})[key]=(r[f][key]??0)+1;};
+   add("startsAhead",ahead);
+   const t=teamIdentityKey(sport,o.team),v=teamIdentityKey(sport,o.opponent),gaps=own.filter(e=>{const q=e.teams.map(x=>teamIdentityKey(sport,x.code));return t&&v&&q.includes(t)&&q.includes(v);}).map(e=>(dt(o.startAt)-dt(e.startAt))/60000).sort((x,y)=>Math.abs(x)-Math.abs(y));
+   if(gaps.length)add("startGapMinutes",String(gaps[0]));}});
  for(const r of Object.values(out.reasons)){r.players=r.players.size;r.teams=r.teams.size;r.games=r.games.size;}
  return out;
 }

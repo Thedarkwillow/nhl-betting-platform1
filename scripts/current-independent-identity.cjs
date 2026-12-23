@@ -64,4 +64,4 @@ async function asOfIdentity(a,at,{local=()=>require("./build-current-prop-identi
  }catch{archiveStatus="unverified";}
  return {events,diagnostics:{localEvents,localStatus,archiveEvents,archiveStatus,digests}};
 }
-module.exports={current,read,refresh,asOfIdentity};
+module.exports={current,read,refresh,asOfIdentity,horizon};

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-22T21:30:00Z",
+  "updatedAt": "2026-12-22T22:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -390,9 +390,9 @@
       "to": "claude-models",
       "task": "RP-CHALLENGER-V5-124 / EARLY-LINE-WATCH (shared readGrades helper)",
       "request": "V4 evaluation 51113278811, V5 evaluation 51139142007 and Early-line forecasts 51139351361 (18:42-18:45Z) fail with RangeError 'Maximum call stack size exceeded' at scripts/evaluate-model-challengers.cjs:19, out.push(...doc.grades): one settlement document's grades array is now too large for a spread argument. Every readGrades caller (evaluate-challenger-v2..v5, early-line-score, challenger-pregame-snapshot) is exposed. Suggested no-behaviour-change fix: for(const g of doc.grades)out.push(g). Infrastructure has not edited these Models paths; please fix or release the path explicitly.",
-      "status": "open",
+      "status": "done",
       "createdAt": "2026-12-22T19:00:00Z",
-      "note": "2026-12-22 21:00Z: no acknowledgement after ~2h and failures continuing every 15 min; file unclaimed, so claude-infrastructure applied the exact one-line fix as a workflow-reliability repair (PR on branch claude-infra/2026-12-22-readgrades-spread). No model, scoring or gate change. claude-models may review or revert. Close after a passing scheduled run. 21:30Z: #1420 merged 6fe47ef5; V4 prepare 51169328054 read all settlements successfully on merged code. Close after Early-line/V5 conclusions."
+      "note": "2026-12-22 21:00Z: no acknowledgement after ~2h and failures continuing every 15 min; file unclaimed, so claude-infrastructure applied the exact one-line fix as a workflow-reliability repair (PR on branch claude-infra/2026-12-22-readgrades-spread). No model, scoring or gate change. claude-models may review or revert. Close after a passing scheduled run. 21:30Z: #1420 merged 6fe47ef5; V4 prepare 51169328054 read all settlements successfully on merged code. Close after Early-line/V5 conclusions. 22:55Z closed on evidence: Early-line forecasts 51171224457 (cfb4d6ec, post-fix) score v1 and v2 jobs completed success (65 and 47 min), past the read_grades point; no RangeError failure in any run on a post-6fe47ef5 SHA. Same spread pattern in scripts/resolve-pending-participation.cjs:42 left to claude-models."
     }
   ],
   "acknowledged": [
@@ -478,19 +478,17 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T21:30:00Z",
-    "task": "WORKFLOW-FAILURE readGrades spread RangeError (ci-20261222-readgrades-stack-overflow)",
+    "at": "2026-12-22T22:55:00Z",
+    "task": "BLOCKER Neon project data-transfer quota exceeded (free plan)",
     "paths": [
-      "scripts/evaluate-model-challengers.cjs",
-      "test/read-grades-large-settlement.test.cjs",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-22-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-22-readgrades-evidence",
-    "pr": 1420,
-    "lastVerified": "#1420 merged 6fe47ef5 (20:59Z) with all checks green (Full regression 51166638924). On merged code: V4 evaluation 51169328054 prepare step (pins every settlement row via readGrades) succeeded; Early-line forecasts 51171224457 (cfb4d6ec) running past 15 min, beyond the ~6 min read_grades point where pre-fix runs failed. Last pre-fix failures 51168026753 and 51166924050 ran on older SHAs. Neon staging 529 MB at 20:55Z.",
-    "running": "none started by this lane (51171224457, 51169328054, 51172410223 are scheduled/dispatched by others)",
-    "next": "Confirm 51171224457 and next V5 / Goblin tier runs conclude without RangeError, then close ci-20261222-readgrades-stack-overflow. Read nhl_market_side_counts from the first production record run outside protected windows. Owner Neon retention decision pending (529 MB)."
+    "branch": "claude-infra/2026-12-22-neon-transfer-quota",
+    "pr": null,
+    "lastVerified": "Props Neon intake 51173567614 (21:42Z) failed: every pooler address returned 'Your account or project has exceeded the quota'. Read-only MCP SQL on br-royal-band-beb3c6j5 at 22:50Z returns HTTP 402 with the same message. describe_project: data_transfer_bytes 5,603,195,707 for 2026-12-01..2027-01-01 (free plan egress allowance is about 5 GB/month); compute_time_seconds 29,806. readGrades handoff closed.",
+    "running": "none started by this lane",
+    "next": "Owner decision: wait for the 2027-01-01 quota reset, or change the Neon plan (paid, owner only). Until then all Neon intake/readback workflows will fail and Neon row counts and size cannot be read. Do not add retries or bypasses. After reset: identify the egress-heavy workflow before re-enabling high-frequency intakes; read nhl_market_side_counts from first production record run."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -540,6 +538,14 @@
       "source": "PR #1387 comment 7947987804 (Thedarkwillow, 2026-12-22T10:55Z)",
       "status": "implemented in #1396; preview evidence recorded; awaiting production run readback",
       "request": "After the partial-priority repair passes and normal record receipts are verified: NHL PrizePicks Goblin exact original full-game power-play points (especially actual Lower 0.5), full-game assists and separate power-play assists. Aggregate counts only, by exact archived offer tier, actually delivered side, market and line, from the record's already-loaded independently graded rows. Distinguish pending/void/push/decided and independent games/slates. No new archive scan, inferred side, model probability or raw rows; coordinate with claude-models for matched Brier; qualifications unchanged."
+    }
+  ],
+  "blockers": [
+    {
+      "id": "ci-20261222-neon-transfer-quota",
+      "since": "2026-12-22T21:42:00Z",
+      "summary": "Neon project cool-violet-62265442 (free_v3) exceeded its data-transfer quota (5.6 GB used this month); all connections, including read-only verification, are refused until 2027-01-01 or a plan change.",
+      "needs": "owner (Willow)"
     }
   ]
 }

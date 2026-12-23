@@ -119,7 +119,7 @@ function mergeNBAHistory(evidence,at){
  return [...m.values()].filter(r=>r&&!conflicts.has(r.eventId));
 }
 async function prepare(a,sport,at,rp,events=[],{includeNhlHistory=true,diagnostics={}}={}){
- const providerClaims=await require("./role-propline-archive-reader.cjs").read(a,sport,at).catch(()=>[]);
+ const providerClaims=await require("./role-propline-archive-reader.cjs").read(a,sport,at,{diagnostics}).catch(()=>[]);
  if(sport==="NBA"){
   const shot=await require("./nba-shot-zone-paper.cjs").readPackets(a,at).catch(()=>[]);
   const additional=require("./propline-nba-shot-rotation.cjs").historicalRoles(shot,at),espn=await espnHistorical(a,at,events,{diagnostics});
@@ -131,5 +131,3 @@ async function prepare(a,sport,at,rp,events=[],{includeNhlHistory=true,diagnosti
  return {};
 }
 module.exports={prepare,nhlHistorical,presenceRows,marketRows,espnHistorical,mergeNBAHistory};
-
-

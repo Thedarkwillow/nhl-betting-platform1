@@ -126,3 +126,39 @@ t("body size errors distinguish advertised bytes from actually read bytes and re
  const stream=new ReadableStream({start(c){c.enqueue(new Uint8Array(6));c.enqueue(new Uint8Array(6));c.close();}});
  await a.rejects(boundedBody(new Response(stream),10),e=>e.message==="payload_too_large"&&e.payloadDeclaredBytes===null&&e.payloadReadBytes===12);
 });
+
+
+t("indexed current-offer join retains exact benchmark parity and explains mutually exclusive holds",()=>{
+ const {e,g,o}=fixture(),rows=C.normalize([g],"NHL",[e],[],at).rows.map(q=>({...q,digest:h,retainedAt:at}));
+ const cases=[
+  [rows,o,"matched"],[[] ,o,"source_no_sport_rows"],
+  [rows,{...o,eventId:"unknown"},"event_unmatched"],
+  [rows,{...o,playerId:"other"},"player_team_unmatched"],
+  [rows,{...o,team:"COL"},"player_team_unmatched"],
+  [rows,{...o,market:"assists"},"market_unmatched"],
+  [rows,{...o,line:1.5},"line_unmatched"],
+  [rows,{...o,line:1},"offer_contract"],
+  [rows,{...o,period:"p1"},"offer_contract"],
+  [rows,{...o,startAt:"2026-12-21T02:10:00Z"},"clock_or_receipt_unverified"],
+  [rows.map(x=>({...x,retainedAt:"2026-12-20T22:46:00Z"})),o,"clock_or_receipt_unverified"],
+  [rows.slice(0,1),o,"insufficient_distinct_books"],
+  [[...rows,rows[0]],o,"duplicate_book"]
+ ];
+ for(const [quotes,offer,reason] of cases){
+  const seen=[],lookup=C.prepareOfferLookup(quotes);
+  a.deepEqual(lookup(offer,at,r=>seen.push(r)),C.forOffer(quotes,offer,at));
+  a.deepEqual(seen,[reason]);
+ }
+ // Original order, equivalent clock formatting and numeric/string IDs preserved.
+ const q={...o,eventId:Number(o.eventId),playerId:Number(o.playerId),startAt:"2026-12-21T02:00:00.000Z"};
+ a.deepEqual(C.prepareOfferLookup(rows)(q,at),C.forOffer(rows,o,at));
+});
+
+t("known milestone, absent and unsupported line-type diagnostics remain excluded",()=>{
+ const {e,g}=fixture();
+ for(const [value,reason] of [["milestone","line_type_milestone"],[undefined,"line_type_missing"],["other","line_type_other"]]){
+  g.bookmakers.forEach(b=>b.markets[0].line_type=value);
+  const r=C.normalize([g],"NHL",[e],[],at);
+  a.equal(r.rows.length,0);a.equal(r.diagnostics.counts.line_type_unverified,3);a.equal(r.diagnostics.counts[reason],3);
+ }
+});

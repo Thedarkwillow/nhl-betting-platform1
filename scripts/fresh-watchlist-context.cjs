@@ -14,10 +14,24 @@ function exactLineupScore(o,at){
   ["standard","goblin"].includes(o.tier)&&["Higher","Lower"].includes(o.side)&&Array.isArray(o.sides)&&o.sides.includes(o.side)&&
   (!o.sideTiers||o.sideTiers[o.side]===o.tier)&&o.period==="full_game";
 }
-async function attachSportsbook(a,sport,at,offers,{read,forOffer,revisionFor,lookup}={}){
- const rows=await read(a,sport,at),matched=[];
+const QUOTE_RECEIPT=["slot_missing","slot_retained","receipt_contract_invalid","receipt_clock_invalid","receipt_after_cutoff","receipt_stale","packet_digest_invalid","packet_contract_invalid","raw_digest_invalid","packet_verified","row_sport_book_market","row_identity_unverified","row_two_sided_price_unverified","row_source_clock_invalid","row_quote_stale","row_pregame_clock_unverified","rows_retained","read_failed"];
+const QUOTE_JOIN=["offer_contract","source_no_sport_rows","event_unmatched","player_team_unmatched","market_unmatched","line_unmatched","clock_or_receipt_unverified","insufficient_distinct_books","duplicate_book","matched"];
+const inc=(v,k)=>{v[k]=(v[k]??0)+1;};
+async function attachSportsbook(a,sport,at,offers,{read,forOffer,prepare,revisionFor,lookup}={}){
+ const quoteDiagnostics={sourceRows:0,offers:offers.length,receipt:{},join:{},byPlatformTierMarket:{}};
+ const count=k=>{if(QUOTE_RECEIPT.includes(k))inc(quoteDiagnostics.receipt,k);};
+ let rows;
+ try{rows=await read(a,sport,at,{count});}
+ catch{count("read_failed");return {status:"source_unavailable",matched:0,verifiedFit:0,quoteDiagnostics,paidRequests:0};}
+ quoteDiagnostics.sourceRows=rows.length;
+ const match=prepare?prepare(rows):(o,t)=>forOffer(rows,o,t),matched=[];
+ const markets=Object.values(require("../src/propline-consensus.cjs").MARKET[sport]??{});
  for(const o of offers){
-  const q=forOffer(rows,o,at);if(!q)continue;
+  // Offer rows, not expanded offered sides. Only fixed platform/tier/market
+  // labels can be used as public count group keys.
+  const group=[["PrizePicks","Underdog"].includes(o.platform)?o.platform:"other",["standard","goblin","demon","native_variant"].includes(o.tier)?o.tier:"other",markets.includes(o.market)?o.market:"other"].join(".");
+  const g=quoteDiagnostics.byPlatformTierMarket[group]??={offers:0};inc(g,"offers");
+  const q=match(o,at,k=>{if(QUOTE_JOIN.includes(k)){inc(quoteDiagnostics.join,k);inc(g,k);}});if(!q)continue;
   o.fullContextSportsbook={kind:"exact_line_two_sided_sportsbook_consensus_v1",sport:o.sport,market:o.market,eventId:o.eventId,
    playerId:o.playerId,line:o.line,startAt:o.startAt,knownThrough:at,quotes:q.quotes,fit:null,
    fitStatus:"independent_same_score_market_tier_fit_required",researchOnly:true,approved:false,calibrated:false};
@@ -55,7 +69,7 @@ async function attachSportsbook(a,sport,at,offers,{read,forOffer,revisionFor,loo
    if(verifiedFitSides)fitReadStatus="verified_positive_exact_fit";
   }else fitReadStatus="score_checkout_unverified";
  }
- return {source:"PropLine",matched:matched.length,sameScoreEligible:scoredOffers.size,sameScoreEligibleSides:scored.length,verifiedFit:fittedOffers.size,verifiedFitSides,fitReadStatus,paidRequests:0};
+ return {source:"PropLine",matched:matched.length,sameScoreEligible:scoredOffers.size,sameScoreEligibleSides:scored.length,verifiedFit:fittedOffers.size,verifiedFitSides,fitReadStatus,quoteDiagnostics,paidRequests:0};
 }
 // Bounded, counts-only diagnostics. No source/player IDs, raw errors or scores
 // are added here; zero admitted inputs does not prove provider unavailability.
@@ -137,7 +151,7 @@ async function contextTrial(a,board,offers,events,hist,{revisionFor=()=>null}={}
  }
  try{
   stats.sportsbook=await attachSportsbook(a,sport,at,offers,{read:require("./read-propline-consensus.cjs").read,
-   forOffer:require("../src/propline-consensus.cjs").forOffer,revisionFor,lookup:require("./full-context-consensus-fit-archive.cjs").fitLookup});
+   forOffer:require("../src/propline-consensus.cjs").forOffer,prepare:require("../src/propline-consensus.cjs").prepareOfferLookup,revisionFor,lookup:require("./full-context-consensus-fit-archive.cjs").fitLookup});
  }catch{stats.sportsbook={status:"source_unavailable",matched:0,verifiedFit:0,paidRequests:0};}
  return stats;
 }
@@ -167,7 +181,7 @@ async function build(a,{now=Date.now,revision=process.env.GITHUB_SHA,load=B.load
    evidence[x.sport]={namedRows:z.named.length,lookups:c.eligible??0,lineupScored:c.lineupConditioned?.scored??0,
     lineupChanged:c.lineupConditioned?.changed??0,lineupMaxDelta:c.lineupConditioned?.maxDelta??0,...lineupDiagnostics(c.lineupConditioned),
     sportsbookMatched:c.sportsbook?.matched??0,sportsbookSameScoreEligible:c.sportsbook?.sameScoreEligible??0,sportsbookSameScoreEligibleSides:c.sportsbook?.sameScoreEligibleSides??0,verifiedFits:c.sportsbook?.verifiedFit??0,verifiedFitSides:c.sportsbook?.verifiedFitSides??0,
-    sportsbookFitReadStatus:c.sportsbook?.fitReadStatus??"not_available",...(c.nflParticipation?{nflParticipation:c.nflParticipation}:{})};
+    sportsbookFitReadStatus:c.sportsbook?.fitReadStatus??"not_available",...(c.sportsbook?.quoteDiagnostics?{sportsbookQuoteDiagnostics:c.sportsbook.quoteDiagnostics}:{}),...(c.nflParticipation?{nflParticipation:c.nflParticipation}:{})};
   }catch{states[x.sport]="model_or_archive_unverified";}
  }
  // Do not allow a superseded snapshot to post, even if within 30 minutes.

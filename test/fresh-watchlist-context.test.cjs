@@ -223,3 +223,19 @@ test("no positive independent fit and unverified score remain held on every rank
  row.lineupConditionedShadow.knownThrough=iso(T-1000);
  const bad=await sideLookup([row]);a.equal(bad.result.sameScoreEligible,0);a.deepEqual(bad.seen,[]);
 });
+
+
+test("fresh sportsbook index reports receipt and exact-offer join outcomes without weakening fit",async()=>{
+ const c=require("../src/propline-consensus.cjs"),o={...sportsbookSideFixture(),team:"SEA",playerId:"1"};
+ const quotes=["draftkings","fanduel"].map(book=>({...o,book,higherDecimal:1.9,lowerDecimal:1.9,digest:"a".repeat(64),sourceUpdatedAt:iso(T-1000),retainedAt:iso(T)}));
+ const offers=[o,{...o,line:1.5},{...o,playerId:"unknown"}];
+ const s=await F.attachSportsbook(archive(),"NHL",iso(T),offers,{
+  read:async(_a,_s,_at,{count})=>{count("slot_missing");count("packet_verified");count("rows_retained");count("raw_player_label");return quotes;},
+  prepare:c.prepareOfferLookup,forOffer:c.forOffer,revisionFor:()=>null,lookup:()=>{throw Error("no fit");}
+ });
+ a.equal(s.matched,1);a.equal(s.verifiedFit,0);a.equal(o.fullContextSportsbook.fit,null);
+ a.deepEqual(s.quoteDiagnostics,{sourceRows:2,offers:3,receipt:{slot_missing:1,packet_verified:1,rows_retained:1},join:{matched:1,line_unmatched:1,player_team_unmatched:1},byPlatformTierMarket:{"PrizePicks.standard.powerPlayPoints":{offers:3,matched:1,line_unmatched:1,player_team_unmatched:1}}});
+ const bad=await F.attachSportsbook(archive(),"NHL",iso(T),[o],{read:async(_a,_s,_at,{count})=>{count("raw_digest_invalid");throw Error("private");},prepare:c.prepareOfferLookup,forOffer:c.forOffer});
+ a.equal(bad.status,"source_unavailable");a.deepEqual(bad.quoteDiagnostics.receipt,{raw_digest_invalid:1,read_failed:1});a.equal(bad.matched,0);
+ a.ok(!JSON.stringify(bad).includes("private"));
+});

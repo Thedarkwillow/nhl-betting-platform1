@@ -25,7 +25,7 @@ function exact(g,sport,events,nfl,at,count=()=>{}){
  const cross=nfl.flatMap(x=>hash(x.digest)&&dt(x.doc?.observedAt)<=dt(at)?(x.doc.games??[]).filter(z=>String(z.gameId)===String(event.eventId)&&dt(z.startAt)===dt(event.startAt)&&z.completedScoreObserved===false&&event.teams.every(t=>S.team(sport,t.code)===S.team(sport,t.homeAway==="home"?z.home:z.away))).map(z=>({event,nflGame:z,nfl:x})):[]);
  if(cross.length!==1){count(cross.length?"nfl_crosswalk_ambiguous":"nfl_crosswalk_missing");return null;}return cross[0];
 }
-const k=(x)=>JSON.stringify([String(x.eventId),String(x.playerId),x.team,x.market,x.line]);
+const dimensions=x=>[String(x.eventId),String(x.playerId),x.team,x.market,x.line],k=x=>JSON.stringify(dimensions(x));
 function normalize(doc,sport,events,nfl,at){
  if(!Array.isArray(doc)||doc.length>300)throw Error("propline_odds_schema");
  const rows=[],matches=new Map(),diagnostics={},byMarket={};
@@ -41,7 +41,7 @@ function normalize(doc,sport,events,nfl,at){
     const market=Object.hasOwn(MARKET[sport],m.key)?MARKET[sport][m.key]:null;if(!market){count("unsupported_market");continue;}
     if(m.period!=null){count("period_not_full_game",market);continue;}
     if(m.suspended_at!=null){count("suspended_market",market);continue;}
-    if(!["main","alternate"].includes(m.line_type)){count("line_type_unverified",market);continue;}
+    if(!["main","alternate"].includes(m.line_type)){count("line_type_unverified",market);count(m.line_type==="milestone"?"line_type_milestone":m.line_type==null?"line_type_missing":"line_type_other",market);continue;}
     if(!validTime(m.last_update,at)){count("market_clock_stale_or_invalid",market);continue;}
     if(!Array.isArray(m.outcomes)){count("outcome_array_unverified",market);continue;}
     for(const q of m.outcomes){
@@ -72,13 +72,39 @@ function normalize(doc,sport,events,nfl,at){
  }
  return {rows,matched:[...matches.values()].filter(Boolean).length,sourceGames:doc.length,sourcePlayers:null,diagnostics:{counts:diagnostics,byMarket}};
 }
-function forOffer(rows,o,at){
- if(!half(o.line)||!(dt(at)<dt(o.startAt)-900000)||!(o.period==null||["full","full_game","game"].includes(o.period)))return null;
- const xs=rows.filter(x=>x.sport===o.sport&&k(x)===k(o)&&dt(x.startAt)===dt(o.startAt)&&validTime(x.sourceUpdatedAt,at)&&dt(x.sourceUpdatedAt)<=dt(x.retainedAt)&&dt(x.retainedAt)<=dt(at)&&hash(x.digest)&&BOOKS.includes(x.book)&&[x.higherDecimal,x.lowerDecimal].every(v=>Number.isFinite(v)&&v>1));
- if(xs.length<2||new Set(xs.map(x=>x.book)).size!==xs.length)return null;
+const eligibleOffer=(o,at)=>half(o.line)&&dt(at)<dt(o.startAt)-900000&&(o.period==null||["full","full_game","game"].includes(o.period));
+function finishOffer(rows,o,at,count=()=>{}){
+ const xs=rows.filter(x=>dt(x.startAt)===dt(o.startAt)&&validTime(x.sourceUpdatedAt,at)&&dt(x.sourceUpdatedAt)<=dt(x.retainedAt)&&dt(x.retainedAt)<=dt(at)&&hash(x.digest)&&BOOKS.includes(x.book)&&[x.higherDecimal,x.lowerDecimal].every(v=>Number.isFinite(v)&&v>1));
+ if(!xs.length){count("clock_or_receipt_unverified");return null;}
+ if(new Set(xs.map(x=>x.book)).size!==xs.length){count("duplicate_book");return null;}
+ if(xs.length<2){count("insufficient_distinct_books");return null;}
  const fair=xs.map(q=>(1/q.higherDecimal)/(1/q.higherDecimal+1/q.lowerDecimal)).sort((a,b)=>a-b);
  const mid=Math.floor(fair.length/2),prob=fair.length%2?fair[mid]:(fair[mid-1]+fair[mid])/2;
+ count("matched");
  return {kind:"exact_line_two_sided_sportsbook_benchmark_v1",observedAt:at,bookCount:xs.length,probabilityHigher:prob,quotes:xs.map(q=>({book:q.book,higherDecimal:q.higherDecimal,lowerDecimal:q.lowerDecimal,observedAt:q.sourceUpdatedAt,digest:q.digest})),fit:null,method:"median_of_book_no_vig_binary_probabilities",approved:false,calibrated:false};
 }
-module.exports={normalize,endpoint,forOffer,BOOKS,MARKET,decimal};
-
+function forOffer(rows,o,at){
+ if(!eligibleOffer(o,at))return null;
+ return finishOffer(rows.filter(x=>x.sport===o.sport&&k(x)===k(o)),o,at);
+}
+// Build once per verified receipt, not once per offer. Exact tuple equality,
+// input order, per-offer clocks, unique books and no-vig calculation unchanged.
+function prepareOfferLookup(rows){
+ const sports=new Map(),levels=[1,3,4];
+ for(const x of rows){
+  let v=sports.get(x.sport);if(!v){v={prefixes:levels.map(()=>new Set()),exact:new Map()};sports.set(x.sport,v);}
+  const a=dimensions(x),key=JSON.stringify(a),group=v.exact.get(key)??[];
+  group.push(x);v.exact.set(key,group);
+  levels.forEach((n,i)=>v.prefixes[i].add(JSON.stringify(a.slice(0,n))));
+ }
+ return (o,at,count=()=>{})=>{
+  if(!eligibleOffer(o,at)){count("offer_contract");return null;}
+  const v=sports.get(o.sport);if(!v){count("source_no_sport_rows");return null;}
+  const key=k(o),xs=v.exact.get(key);
+  if(xs)return finishOffer(xs,o,at,count);
+  const a=dimensions(o),reasons=["event_unmatched","player_team_unmatched","market_unmatched"];
+  for(let i=0;i<levels.length;i++)if(!v.prefixes[i].has(JSON.stringify(a.slice(0,levels[i])))){count(reasons[i]);return null;}
+  count("line_unmatched");return null;
+ };
+}
+module.exports={normalize,endpoint,forOffer,prepareOfferLookup,BOOKS,MARKET,decimal};

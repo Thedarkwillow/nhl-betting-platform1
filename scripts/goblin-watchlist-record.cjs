@@ -13,6 +13,7 @@ const AWAIT_FINAL_MS=8*3600000;
 const LOOKBACK_DAYS=7;// recent discovery window; older unresolved dates carry forward via immutable checkpoints
 const PENDING_INDEX=REPORTS+"pending-dates-v1/",MIGRATION_START="2026-12-13";// first watchlist manifest writer (#1134)
 const MAX_CATCHUP_DAYS=31,MAX_PENDING_DATES=128;
+const MANIFEST_READ_WINDOW=16;// bounded parallel archive reads per date (read_posts took up to 300 s one-by-one)
 const dt=Date.parse,hash=x=>createHash("sha256").update(x).digest("hex");
 const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
 const pacificHour=t=>Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hourCycle:"h23"}).format(new Date(t)));
@@ -58,10 +59,15 @@ async function recordPosts(a,date,members,at){
 // Every confirmed manifest for a date, in order, uncollapsed. Throws on any unreadable or invalid manifest.
 async function readManifests(a,date){
  const out=[],digests=new Map();
- for(let n=0;;n++){
-  const b=await a.read(PREFIX+date+"/"+n+".json",{missingOk:true});if(!b)break;
-  const d=decodeManifest(b,date);
-  out.push({n,postedAt:d.postedAt,members:d.members});digests.set(hash(b),n);
+ // Reads a window of indices at once; the result is still the contiguous prefix up to the first missing index,
+ // validated in order, so it matches a one-by-one read (extra reads past the end are discarded).
+ for(let n=0,end=false;!end;n+=MANIFEST_READ_WINDOW){
+  const got=await Promise.all(Array.from({length:MANIFEST_READ_WINDOW},(_,i)=>a.read(PREFIX+date+"/"+(n+i)+".json",{missingOk:true})));
+  for(let i=0;i<got.length;i++){
+   const b=got[i];if(!b){end=true;break;}
+   const d=decodeManifest(b,date);
+   out.push({n:n+i,postedAt:d.postedAt,members:d.members});digests.set(hash(b),n+i);
+  }
  }
  cursorMap(a).set(date,{next:out.length,digests});
  return out;
@@ -232,12 +238,14 @@ async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOff
  let at=now;
  if(day(at)!==date){at=latest;for(const step of [12*3600000,6*3600000,3600000,600000,60000])while(at+step<now&&day(at+step)===date)at+=step;}
  const inputs=groups.size?await discover(a,date,new Date(at).toISOString(),null,[]):[];
+ // Same observation clock gives the same as-of identity within one call (several sports share a capture clock).
+ const asOf=new Map(),identityAt=t=>{if(!asOf.has(t))asOf.set(t,asOfIdentity(a,t));return asOf.get(t);};
  for(const p of groups.values()){
   if(stop())return null;
   const x=inputs.find(i=>i.platform==="PrizePicks"&&i.sport===p.sport&&i.r?.sha256===p.sourceDigest&&i.r.observedAt===p.observedAt&&Array.isArray(i.d?.rows))??
    await require("./fresh-watchlist-board.cjs").findArchived(a,p,now);
   if(!x)continue;
-  const ctx=await asOfIdentity(a,p.observedAt);
+  const ctx=await identityAt(p.observedAt);
   const matched=exactOffers(convert(p.sport,x.d.rows,p.observedAt,{allTiers:true}),p.sport,ctx.events,p.observedAt,"PrizePicks");
   for(const m of matched)out.set(m.offerId,{playerId:m.playerId,eventId:m.eventId,startAt:m.startAt});
   // New context-research posts retain exact immutable source identity. Do not

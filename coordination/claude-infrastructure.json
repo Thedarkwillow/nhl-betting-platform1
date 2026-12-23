@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-23T06:55:00Z",
+  "updatedAt": "2026-12-23T09:05:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -408,9 +408,11 @@
       "to": "chatgpt",
       "task": "RP-CURRENT-01-TRAD-CONTEXT-READINESS-03 - TEMP-READINESS-HEAP (chatgpt claim, PRs #1314/#1315; #646 also touches the script)",
       "request": "The heap OOM fixed by #1315 has returned. Independent traditional context readiness failed 3 times in a row: 51196402714 (dispatch, 23:20Z), 51202030736 (schedule, 23:52Z) and 51224500709 (dispatch, 02:04Z). Each fails in step 'Read existing context and recover missing free-source packets' with 'FATAL ERROR: Reached heap limit' (~3.9 GB Mark-Compact, exit 134) in node scripts/independent-current-context-readiness.cjs. Last success 51176244665 (21:36Z). The 05:25/08:25 pre-capture step (capture-readiness.cjs) is a separate step and is not affected. claude-infrastructure has not edited these claimed paths; please fix or release them explicitly.",
-      "status": "open",
+      "status": "closed",
       "createdAt": "2026-12-23T02:55:00Z",
-      "note": "Readiness 51242498337 succeeded 03:58Z. ChatGPT fix PR #1447 (sequential child heaps) open. Kept open until #1447 merges and later scheduled runs succeed."
+      "note": "Readiness 51242498337 succeeded 03:58Z. ChatGPT fix PR #1447 (sequential child heaps) open. Kept open until #1447 merges and later scheduled runs succeed.",
+      "closedAt": "2026-12-23T09:10:00Z",
+      "evidence": "ChatGPT #1447 merged 2026-12-23T05:49Z; Independent traditional context readiness 51282494439 (08:05Z) and 51284230936 (08:15Z) succeeded on later SHAs with no heap OOM."
     },
     {
       "id": "ci-20261223-nhl-market-side-production",
@@ -523,19 +525,19 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-23T06:55:00Z",
-    "task": "Goblin/Standard watchlist record job timeout (22:45 PT scheduled run)",
+    "at": "2026-12-23T09:05:00Z",
+    "task": "Goblin/Standard watchlist record read speed (00:45 PT scheduled run)",
     "paths": [
       "scripts/goblin-watchlist-record.cjs",
       "test/watchlist-rolling-record.test.cjs",
       "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-22-claude-infrastructure.md"
+      "docs/development-reports/2026-12-23-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-record-identity-budget",
-    "pr": null,
-    "lastVerified": "Record run 51263301124 cancelled at the 20-min job limit: today's date (2026-12-22) identity resolution has no budget check inside it (prior run 51252480276 spent 375 s there, this run started it at ~10 min after a 168 s read_posts on 12-21). Fix: stop between archived capture groups once the hard budget passes and defer the whole date (no partial grading). Workflow tests 73/73 locally; new test fails without the fix.",
+    "branch": "claude-infra/2026-12-23-record-read-speed",
+    "pr": 1463,
+    "lastVerified": "#1457 verified in production: record runs 51284780305 (success) and 51285852628 (record job 08:31-08:45Z, 14.4 min, success). 2026-12-22 still cost 799 s (read_posts 297 s, resolve_identities 473 s), so every other date was deferred and nhl_market_side_counts covered only 2026-12-22. Fix on branch: parallel manifest reads in windows of 16 (same contiguous prefix) and one asOfIdentity per observation clock per call. Workflow tests 75/75; the new identity test fails without the fix.",
     "running": "none started by this lane",
-    "next": "After merge: confirm the next hourly record run (:33) finishes under 20 min with 2026-12-22 deferred or graded; if read_posts for closed dates stays slow, skip re-reading closed dates' posts (state first). Workflow file stays with chatgpt; no change to it. Neon R001 after 2027-01-01 reset."
+    "next": "Merge #1463 once every applicable check passes (outside protected windows), then compare record_date_timing read_posts/resolve_identities on the next record run; if resolve_identities stays slow, profile findArchived/discover per capture group. Neon R001 after 2027-01-01 reset."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

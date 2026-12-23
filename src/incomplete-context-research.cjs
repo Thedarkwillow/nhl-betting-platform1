@@ -102,8 +102,8 @@ function collect(fresh,proofs,now,convert){
 }
 function item(v){
  const m={tier:v.tier,offerId:v.offerId,sport:v.sport,sourceDigest:v.sourceDigest,observedAt:v.observedAt,player:v.player,team:v.team,opponent:v.opponent,market:v.market,line:v.line,side:v.side,gameStartAt:v.gameStartAt,score:v.score,researchContext:"incomplete",candidateId:v.candidateId,contextRevision:v.revision,playerId:v.playerId,eventId:v.eventId,providerPlayerId:v.providerPlayerId,providerEventId:v.providerEventId};
- const time=timeFormat.format(new Date(v.gameStartAt));
- const content="**"+LABEL+"**\nPrizePicks "+v.sport+" "+(v.tier==="goblin"?"Goblin":"Standard")+" · "+v.team+" vs "+v.opponent+" · "+time+" PT\n**"+clean(v.player)+" — "+v.side+" "+v.line+" "+clean(v.market)+"**\nMissing: "+v.missing.map(x=>x.replaceAll("_"," ")).join(", ")+".\nParticipation: "+v.participation+". Historical shadow ranking only; no calibrated probability or confidence claim. Partner receipt observed "+v.observedAt+". Recheck availability before start.";
+ const pacific=t=>day(t)+" at "+timeFormat.format(new Date(t))+" PT";
+ const content="**"+LABEL+"**\nPrizePicks "+v.sport+" "+(v.tier==="goblin"?"Goblin":"Standard")+" · "+v.team+" vs "+v.opponent+" · "+pacific(v.gameStartAt)+"\n**"+clean(v.player)+" — "+v.side+" "+v.line+" "+clean(v.market)+"**\nMissing: "+v.missing.map(x=>x.replaceAll("_"," ")).join(", ")+".\nParticipation: "+v.participation+". Historical shadow ranking only; no calibrated probability or confidence claim. Partner receipt observed "+v.observedAt+". Receipt expires "+pacific(v.validUntil)+". Recheck availability before start.";
  return {id:H(JSON.stringify(["incomplete-context-research-v1",v.candidateId,v.revision])),dest:v.tier+"Watchlist",platform:"PrizePicks",deliveryType:"incompleteContextResearch",expiresAt:v.validUntil,content,members:[m]};
 }
 function dailyIds(posted,now){

@@ -94,3 +94,18 @@ test("native Dota Standard and alternate display tiers remain separate; one-side
  a.equal(r.coverage.DOTA2.matched,2);a.equal(r.coverage.DOTA2.invalidEvidence,2);
  a.deepEqual(r.slices.map(x=>x.tier).sort(),["native_variant","standard"]);a.ok(r.slices.every(x=>!x.qualified));
 });
+test("CS2 results matched under a changed team id are held from full and partial grades",async()=>{
+ const P=require("../scripts/esports-grade-row-receipts.cjs"),source="kaggle:ektarr/counter-strike-pro-matches";
+ const row={providerGameId:"p-event",bp:{rule:"recent_team_rosters_exact_name",playerId:"123"}},grade={source,matchId:99,datasetVersion:16};
+ const full=identity=>E.run(fixture({sport:"CS2",row,grade:{...grade,...(identity===undefined?{}:{teamIdentity:identity})}}),{now});
+ for(const identity of [{rule:"r",changedTeamId:true},{rule:"r"},{rule:"r",changedTeamId:"no"}]){
+  const r=await full(identity);a.deepEqual([r.coverage.CS2.changedTeamIdHeld,r.coverage.CS2.matched,r.coverage.CS2.invalidEvidence,r.slices.length],[1,0,0,0]);}
+ for(const identity of [undefined,{rule:"r",changedTeamId:false}]){const r=await full(identity);a.deepEqual([r.coverage.CS2.changedTeamIdHeld,r.coverage.CS2.matched],[0,1]);}
+ const partial=async changedTeamId=>{
+  const base="morning/esports-cs2-forecast-v1",store=new Map(),arc={read:async k=>store.get(k)??null,putIfAbsent:async(k,b)=>{if(store.has(k))return false;store.set(k,b);return true;}};
+  const seed=fixture({sport:"CS2",row,missing:true}),ix=await seed.read(base+"/index/1.json"),key=JSON.parse(ix).key,raw=await seed.read(key),offer=JSON.parse(raw).rows[0],gradedAt="2026-12-11T23:00:00Z";
+  store.set(base+"/index/1.json",ix);store.set(key,raw);
+  await P.write(arc,{base,sport:"CS2",forecastKey:key,raw,row:offer,gradedAt,result:{offerKey:"offer",status:"graded",actual:12,outcome:"higher",...grade,resolvedAt:gradedAt,teamIdentity:{rule:"r",changedTeamId}}});
+  const {CS2:c}=(await E.run(arc,{now})).coverage;return [c.changedTeamIdHeld,c.matched,c.missingGrade];};
+ a.deepEqual(await partial(true),[1,0,0]);a.deepEqual(await partial(false),[0,1,0]);
+});

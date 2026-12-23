@@ -45,7 +45,7 @@ async function run(a,{now=Date.now(),maxIndex=5000,readDotaOrder=readOrderedProo
  const snapshots=[],grades=[],coverage={};
  for(const [sport,T] of Object.entries(TITLES)){
   if(!T){coverage[sport]={status:"no_forecast_archive"};continue;}
-  const c=coverage[sport]={documents:0,rows:0,matched:0,...(T.clock?{clockExcluded:0,clockInvalid:0}:{}),...(sport==="DOTA2"?{orderUnverified:0,invalidOrderEvidence:0,legacyOrderMissingBaseline:0,originalOfferClockUnverified:0}:{}),modeMismatch:0,unlabelledTier:0,missingGrade:0,invalidEvidence:0,late:0,nonDecided:0,missingBaseline:0,duplicates:0,otherSport:0};
+  const c=coverage[sport]={documents:0,rows:0,matched:0,...(T.clock?{clockExcluded:0,clockInvalid:0}:{}),...(sport==="DOTA2"?{orderUnverified:0,invalidOrderEvidence:0,legacyOrderMissingBaseline:0,originalOfferClockUnverified:0}:{}),...(sport==="CS2"?{changedTeamIdHeld:0}:{}),modeMismatch:0,unlabelledTier:0,missingGrade:0,invalidEvidence:0,late:0,nonDecided:0,missingBaseline:0,duplicates:0,otherSport:0};
   const seen=new Set();
   for(let i=1;i<=maxIndex;i++){
    const ib=await read(a,T.base+"/index/"+i+".json");if(!ib)break;
@@ -71,6 +71,9 @@ async function run(a,{now=Date.now(),maxIndex=5000,readDotaOrder=readOrderedProo
     if(!y){c.missingGrade++;continue;}
     if(conflicts.has(id)||typeof id!=="string"&&typeof id!=="number"||!tiers.has(tierOf(x,sport))||!T.rowOk(x)||typeof x.market!=="string"||!Number.isFinite(x.line)||!Array.isArray(x.maps)||!x.maps.length||!x.maps.every(n=>Number.isSafeInteger(n)&&n>0)||new Set(x.maps).size!==x.maps.length||y.source!==T.source||!(dt(gradeAt)>dt(x.startAt))){c.invalidEvidence++;continue;}
     if(y.status!=="graded"||!["higher","lower"].includes(y.outcome)){c.nonDecided++;continue;}
+    // Results matched after the source renumbered both teams rest on lineups, not on organizer evidence. Hold them out of the
+    // research slices until that evidence exists; the archived grades stay unchanged. Counts decided rows only.
+    if(sport==="CS2"&&y.teamIdentity!=null&&y.teamIdentity.changedTeamId!==false){c.changedTeamIdHeld++;continue;}
     if(!Number.isFinite(y.actual)||(y.actual>x.line?"higher":y.actual<x.line?"lower":"push")!==y.outcome||!T.gradeOk(y)){c.invalidEvidence++;continue;}
     const identity=exactIdentity(sport,x);if(!identity){c.invalidEvidence++;continue;}
     const p=T.model(x),h=T.hist(x);

@@ -229,3 +229,9 @@ V1 and V2 are unchanged and still act as the check between jobs. No frozen file,
 The Dec 22 10:45 PT snapshot ([run 51139967875](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51139967875)) failed on the oversized grade document fixed in #1420. [Run 51169145579](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51169145579) replaces it. Its clock is 13:15 PT, so it is late evidence for the remaining games, not a 10:45 capture.
 
 The Dec 16 Lakers at Timberwolves final was archived at 20:24 UTC with the official 02:30 UTC start. The last 1,105 rows should settle in the next daily grade.
+
+## CS2 grades matched after a team-id change are held (17:45 PT)
+
+Kaggle renumbered the CS2 teams, so 236 grades were matched by lineups instead of team ids. Claude Esports and ChatGPT both asked for those rows to stay out of the qualification report until organizer evidence confirms them. The reader now holds them and counts them as `changedTeamIdHeld`, whether the grade is complete or partial. A result that carries identity evidence without a clear "unchanged" value is held too.
+
+The archived grades are unchanged, and the CS2 slices were already research only. Acceptance is open: the next report must show the count.

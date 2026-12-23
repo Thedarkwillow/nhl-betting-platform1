@@ -28,3 +28,28 @@ test("only explicitly enabled early NBA injury scope invokes PropLine when no ga
  a.equal(S.propLinePlan(S.scopes([e("NBA",15),e("NFL",3)],clock),true).includeOdds,undefined);
  a.deepEqual(S.propLinePlan(S.scopes([e("NBA",3)],clock),false),{});
 });
+
+test("time-sensitive current source runs before historical profile scan can consume the pregame window",async()=>{
+ const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+ const tick=clock,events=[e("NBA",17/60),e("NFL",3)],calls=[];
+ let t=tick;
+ const deps={
+  "./morning-board-identity-join.cjs":{},
+  "./challenger-pregame-snapshot.cjs":{protectedWindow:()=>false},
+  "./current-independent-identity.cjs":{read:async()=>({events})},
+  "../src/role-profile-window.cjs":S,
+  "./collect-nfl-lineup-role-evidence.cjs":{run:async()=>{calls.push("nflRole");return {status:"fixture"};}},
+  "./collect-nfl-position-snaps.cjs":{collect:async()=>{calls.push("nflSnaps");t+=60*1000;return {status:"fixture"};}},
+  "./research-nba-reconciled-fouls.cjs":{run:async()=>{calls.push("nbaFouls");t+=3*60*1000;return {status:"fixture"};}},
+  "./collect-propline-lineups.cjs":{collect:async(_,opts)=>{
+    calls.push("propLine");
+    return {status:Date.parse(events[0].startAt)-Date.parse(opts.clock())>900000?"eligible":"cutoff_elapsed"};
+  }}
+ };
+ const module={exports:{}};
+ const load=p=>{if(Object.hasOwn(deps,p))return deps[p];throw Error("unexpected fixture dependency "+p);};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../scripts/collect-role-source-context.cjs"),"utf8"),{module,require:load,Date,Buffer,process:{env:{PROPLINE_INJURIES:"1"}}});
+ const result=await module.exports.run({}, {clock:()=>t});
+ a.equal(result.propLine.status,"eligible");
+ a.deepEqual(calls,["nflRole","propLine","nflSnaps","nbaFouls"]);
+});

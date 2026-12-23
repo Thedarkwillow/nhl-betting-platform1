@@ -14,15 +14,17 @@ async function run(a,{clock=()=>Date.now()}={}){
  // No near-game collector runs here and no extra underlying source calls.
  const claim=async sport=>{const now=clock();if(protectedWindow(now))return false;const hour=new Date(now).toISOString().slice(0,13).replace("T","/");return a.putIfAbsent("morning/role-profile-prewarm-v1/"+hour+"/"+sport+".json",Buffer.from(JSON.stringify({at:new Date(now).toISOString(),sport,archiveOnly:true})+"\n"));}; 
  const collect=async(name,fn)=>{try{if(protectedWindow(clock())){out[name]={status:"protected_window_skip"};return;}out[name]=await fn();}catch(e){out[name]={status:"source_readback_failed",reason:/^[a-z_0-9]+$/.test(e?.message??"")?e.message:"unclassified"};}};
- if(eligible.some(e=>e.sport==="NFL")){
-  await collect("nflRole",()=>require("./collect-nfl-lineup-role-evidence.cjs").run(a,{clock:()=>new Date(clock()).toISOString()}));
-  await collect("nflSnaps",()=>require("./collect-nfl-position-snaps.cjs").collect(a,{clock:()=>new Date(clock()).toISOString()}));
- }
+ const nearNFL=eligible.some(e=>e.sport==="NFL");
+ if(nearNFL)await collect("nflRole",()=>require("./collect-nfl-lineup-role-evidence.cjs").run(a,{clock:()=>new Date(clock()).toISOString()}));
+ // Live lineup/injury/odds receipts expire at the strict pregame cutoff.
+ // A historical snap or foul profile scan must not consume their window.
+ // Use the same original plan, immutable quota ledger and capture slots.
+ if(propLinePlan)await collect("propLine",()=>require("./collect-propline-lineups.cjs").collect(a,{clock:()=>new Date(clock()).toISOString(),...propLinePlan}));
+ if(nearNFL)await collect("nflSnaps",()=>require("./collect-nfl-position-snaps.cjs").collect(a,{clock:()=>new Date(clock()).toISOString()}));
  if(history.NBA.events.length)await collect("nbaReconciledFouls",async()=>{
   if(history.NBA.mode==="archive_only"&&!await claim("NBA"))return {status:"archive_only_hour_already_claimed",paidRequests:0};
   return require("./research-nba-reconciled-fouls.cjs").run(a,history.NBA.events,{clock:()=>new Date(clock()).toISOString(),protectedWindow});
  });
- if(propLinePlan)await collect("propLine",()=>require("./collect-propline-lineups.cjs").collect(a,{clock:()=>new Date(clock()).toISOString(),...propLinePlan}));
  if(history.NHL.mode==="near_game"&&history.NHL.events.length){
   const PP=require("./collect-nhl-power-play-workload.cjs");let rp=null;
   await collect("nhlPowerPlayWorkload",async()=>{rp=await require("./morning-court-ice-role-shadow.cjs").readPacket(a,"NHL",at);return PP.collect(a,rp,events,{clock:()=>new Date(clock()).toISOString()});});

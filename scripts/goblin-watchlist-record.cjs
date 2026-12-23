@@ -229,24 +229,28 @@ function plan(date,graded,state,now){
 }
 // stop() true (hard budget spent) between archived capture groups returns null: the caller defers the whole date,
 // so a partly resolved identity map is never graded.
-async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOffers},date,now,stop=()=>false){
+// stats (optional) collects counts-only wall time per sub-step; it never changes the result.
+async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOffers},date,now,stop=()=>false,stats=null){
  const out=new Map(),groups=new Map();
+ const S=stats??{},add=(k,v)=>{S[k]=(S[k]??0)+v;},tick=()=>Date.now();
  for(const p of picks){const k=key([p.sport,p.sourceDigest,p.observedAt]);if(!groups.has(k))groups.set(k,p);}
  // Archived captures are only readable with a clock on the same Pacific date as the capture, so a record built
  // the next day reads them as of the end of that date (never later than now).
  const latest=Math.max(...[...groups.values()].map(p=>dt(p.observedAt)));
  let at=now;
  if(day(at)!==date){at=latest;for(const step of [12*3600000,6*3600000,3600000,600000,60000])while(at+step<now&&day(at+step)===date)at+=step;}
- const inputs=groups.size?await discover(a,date,new Date(at).toISOString(),null,[]):[];
+ add("groups",groups.size);let t=tick();
+ const inputs=groups.size?await discover(a,date,new Date(at).toISOString(),null,[]):[];add("discoverMs",tick()-t);
  // Same observation clock gives the same as-of identity within one call (several sports share a capture clock).
- const asOf=new Map(),identityAt=t=>{if(!asOf.has(t))asOf.set(t,asOfIdentity(a,t));return asOf.get(t);};
+ const asOf=new Map(),identityAt=t=>{if(!asOf.has(t)){add("identityReads",1);asOf.set(t,asOfIdentity(a,t));}return asOf.get(t);};
  for(const p of groups.values()){
   if(stop())return null;
-  const x=inputs.find(i=>i.platform==="PrizePicks"&&i.sport===p.sport&&i.r?.sha256===p.sourceDigest&&i.r.observedAt===p.observedAt&&Array.isArray(i.d?.rows))??
-   await require("./fresh-watchlist-board.cjs").findArchived(a,p,now);
-  if(!x)continue;
-  const ctx=await identityAt(p.observedAt);
-  const matched=exactOffers(convert(p.sport,x.d.rows,p.observedAt,{allTiers:true}),p.sport,ctx.events,p.observedAt,"PrizePicks");
+  let x=inputs.find(i=>i.platform==="PrizePicks"&&i.sport===p.sport&&i.r?.sha256===p.sourceDigest&&i.r.observedAt===p.observedAt&&Array.isArray(i.d?.rows));
+  if(x)add("discoverHits",1);
+  else{t=tick();x=await require("./fresh-watchlist-board.cjs").findArchived(a,p,now);add("findArchivedMs",tick()-t);add("findArchivedCalls",1);}
+  if(!x){add("archiveMissing",1);continue;}
+  t=tick();const ctx=await identityAt(p.observedAt);add("identityMs",tick()-t);
+  t=tick();const matched=exactOffers(convert(p.sport,x.d.rows,p.observedAt,{allTiers:true}),p.sport,ctx.events,p.observedAt,"PrizePicks");add("matchMs",tick()-t);
   for(const m of matched)out.set(m.offerId,{playerId:m.playerId,eventId:m.eventId,startAt:m.startAt});
   // New context-research posts retain exact immutable source identity. Do not
   // let a later reused offer ID substitute a different grade identity.
@@ -266,7 +270,7 @@ async function legacyPartial(a,date,tier,deps){
 }
 // phase(name) records counts-only wall time per build phase; stop() true means the run's hard budget is spent, so
 // the date is deferred (kept in the checkpoint) before its next expensive phase instead of being cut off mid-way.
-async function build(a,date,now,deps,{phase=()=>{},stop=()=>false}={}){
+async function build(a,date,now,deps,{phase=()=>{},stop=()=>false,identityStats=null}={}){
  const all=await readPosts(a,date);phase("read_posts");
  if(!all.length)return [];
  // Closed dates (final confirmed for every tier that posted) cost no grading work.
@@ -274,7 +278,7 @@ async function build(a,date,now,deps,{phase=()=>{},stop=()=>false}={}){
  const states=new Map();for(const t of tiers)states.set(t,await readState(a,date,t));phase("read_state");
  if(tiers.every(t=>states.get(t).final))return tiers.map(tier=>({tier,date,picks:all.filter(p=>(p.tier??"goblin")===tier).length,closed:true,items:[]}));
  if(stop())return [{deferred:"resolve_identities",date}];
- const identities=await resolveIdentities(a,all,deps,date,now,stop);phase("resolve_identities");
+ const identities=await resolveIdentities(a,all,deps,date,now,stop,identityStats);phase("resolve_identities");
  if(identities===null)return [{deferred:"resolve_identities",date}];
  if(stop())return [{deferred:"history",date}];
  const finals=[...new Set(all.map(p=>p.sport))].flatMap(sport=>deps.history(deps.root,new Date(now).toISOString(),{sport}));phase("history");
@@ -351,9 +355,9 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Inf
   if(!histories.has(k))histories.set(k,deps.history(root,at,opts));return histories.get(k);}};
  for(const date of priorityOrder(scope.dates,scope.today)){
   if(clock()>=deadline){pendingDates.push(date);emit({status:"record_deferred_time_budget",date});continue;}
-  const ms={};let t0=clock();const started=t0;
-  const records=await build(a,date,now,runDeps,{phase:n=>{const t=clock();ms[n]=t-t0;t0=t;},stop:()=>clock()>=hardDeadline});
-  if(records.length)emit({status:"record_date_timing",date,ms,totalMs:clock()-started,tiers:records.length});
+  const ms={},identityStats={};let t0=clock();const started=t0;
+  const records=await build(a,date,now,runDeps,{phase:n=>{const t=clock();ms[n]=t-t0;t0=t;},stop:()=>clock()>=hardDeadline,identityStats});
+  if(records.length)emit({status:"record_date_timing",date,ms,totalMs:clock()-started,tiers:records.length,...(Object.keys(identityStats).length?{identityStats}:{})});
   if(records.some(r=>r.deferred)){pendingDates.push(date);emit({status:"record_deferred_time_budget",date,phase:records[0].deferred});continue;}
   if(records.some(r=>!r.closed&&!r.state?.final))pendingDates.push(date);
   for(const r of records){

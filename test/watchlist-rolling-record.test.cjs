@@ -279,3 +279,14 @@ test("resolveIdentities: one as-of identity read per observation clock",async()=
  const out=await R.resolveIdentities(memory(),ps,deps,"2026-12-15",Date.parse("2026-12-15T20:00:00Z"));
  a.equal(out.size,0);a.equal(calls,1);
 });
+test("resolveIdentities: counts-only sub-step stats never change the identity map",async()=>{
+ const obs="2026-12-15T14:00:00.000Z",ps=[m("1",{sport:"NBA",sourceDigest:"a".repeat(64)}),m("2",{sport:"NHL",sourceDigest:"b".repeat(64)})];
+ const deps={discover:async()=>ps.map(p=>({platform:"PrizePicks",sport:p.sport,r:{sha256:p.sourceDigest,observedAt:obs},d:{rows:[]}})),convert:()=>[],
+  exactOffers:(rows,sport)=>[{offerId:"o-"+sport,playerId:"p",eventId:"e",startAt:obs}],asOfIdentity:async()=>({events:[]})};
+ const now=Date.parse("2026-12-15T20:00:00Z"),stats={};
+ const plain=await R.resolveIdentities(memory(),ps,deps,"2026-12-15",now);
+ const timed=await R.resolveIdentities(memory(),ps,deps,"2026-12-15",now,()=>false,stats);
+ a.deepEqual([...timed],[...plain]);
+ a.equal(stats.groups,2);a.equal(stats.discoverHits,2);a.equal(stats.identityReads,1);a.equal(stats.findArchivedCalls,undefined);
+ for(const k of ["discoverMs","identityMs","matchMs"])a.ok(Number.isFinite(stats[k])&&stats[k]>=0,k);
+});

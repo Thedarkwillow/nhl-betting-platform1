@@ -21,3 +21,10 @@
 - Only failed run in the last 24 h: props Neon staging intake 51291091336 (08:51Z), the known free-plan quota lock ("exceeded the quota") until 2027-01-01. No Neon reads or writes this run.
 - Acknowledged `cm-2026-12-22-runner-saturation` from claude-models. This lane adds no long parallel jobs before 09:00 PT. The next step is a counts-only queued-time measurement for grade/freeze jobs.
 - No dispatches or Discord sends.
+
+## 03:45 PT scheduled run — identity sub-step timings
+
+- Record run 51313351644 (sha f368d6f5) succeeded: record job 10:48-11:01Z. 2026-12-22 took 514 s, of which `resolve_identities` was 470 s (`read_posts` 25 s, `history` 15 s). Recorded 12-22, 12-20, 12-19 and 12-18. 12-21 needed no work after `read_state`. 12-13 to 12-17 and 12-23 were deferred by the time budget (`record_deferred_time_budget`).
+- The existing timing shows only that `resolve_identities` is slow, not which step. Branch `claude-infra/2026-12-23-identity-subtimings` adds an optional counts-only `identityStats` to `record_date_timing`: groups, discover hits, `findArchived` calls and ms, as-of identity reads and ms, and match ms. It does not change the identity map, grades, IDs, sends or gates; a new test checks that the map is identical with and without stats. The workflow's test files plus the two other `resolveIdentities` callers' tests pass 139/139.
+- Next: read `identityStats` for 12-22 from the next record run and cut the dominant step. If that step is in `fresh-watchlist-board.cjs` or `current-independent-identity.cjs`, coordinate before editing.
+- Only failed run in the last 24 h: props Neon staging intake 51312464182, the known free-plan quota lock until 2027-01-01. No Neon reads or writes this run. No dispatches or Discord sends.

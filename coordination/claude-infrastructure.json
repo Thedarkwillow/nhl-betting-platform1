@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-23T10:55:00Z",
+  "updatedAt": "2026-12-23T11:47:32Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -474,7 +474,7 @@
     "cg-20261222-nhl-market-side-record (received 2026-12-22 12:50 UTC; implemented as counts-only log line in PR for branch claude-infra/2026-12-22-nhl-market-side-counts; sender closes after production evidence)",
     "cm-2026-12-22-runner-saturation (received 2026-12-23 10:50 UTC; this lane adds no long parallel jobs before 09:00 PT. Next: counts-only queued-time measurement for grade/freeze jobs in workflow-failure-supervisor, alert design reviewed before any new Discord message; no paid capacity)"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -526,16 +526,18 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-23T10:55:00Z",
-    "task": "02:45 PT scheduled run: verify #1463 in production, acknowledge runner-saturation handoff",
+    "at": "2026-12-23T11:47:32Z",
+    "task": "03:45 PT scheduled run: counts-only identity sub-step timings in the watchlist record",
     "paths": [
+      "scripts/goblin-watchlist-record.cjs",
+      "test/watchlist-rolling-record.test.cjs",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-23-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-0245-checkpoint",
-    "lastVerified": "#1463 verified: record run 51301652277 (sha fd583c04) record job 09:58-10:12Z (13.4 min, success). Recorded 5 dates (12-22, 12-20, 12-19, 12-18, 12-17) vs 1 before; 12-22 read_posts 18 s (was 297 s), resolve_identities 429 s (was 473 s). Deferred 12-13..12-16 and 12-23 by time budget. Props Neon intake 51291091336 failed on the known Neon free-plan quota lock (until 2027-01-01).",
+    "branch": "claude-infra/2026-12-23-identity-subtimings",
+    "lastVerified": "Record run 51313351644 (sha f368d6f5) succeeded: record job 10:48-11:01Z; 12-22 resolve_identities 470 s of 514 s; recorded 12-22, 12-20, 12-19, 12-18 (12-21 had no work after read_state); deferred 12-13..12-17 and 12-23 by time budget. Only failed run in 24 h: props Neon intake 51312464182 (known free-plan quota lock until 2027-01-01).",
     "running": [],
-    "next": "Reduce 12-22 resolve_identities (per capture group findArchived/asOfIdentity cost); confirm deferred dates 12-13..12-16 are recorded by later runs; queue-time measurement for cm-2026-12-22-runner-saturation."
+    "next": "After merge, read identityStats (groups, discoverHits, findArchivedCalls/Ms, identityReads/Ms, matchMs) in the next record_date_timing for 12-22, then cut the dominant sub-step; coordinate with the owner of fresh-watchlist-board.cjs or current-independent-identity.cjs if the fix lands there. Confirm 12-13..12-17 get recorded."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -566,19 +568,16 @@
     "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
   },
   "previousCheckpoint": {
-    "at": "2026-12-23T09:05:00Z",
-    "task": "Goblin/Standard watchlist record read speed (00:45 PT scheduled run)",
+    "at": "2026-12-23T10:55:00Z",
+    "task": "02:45 PT scheduled run: verify #1463 in production, acknowledge runner-saturation handoff",
     "paths": [
-      "scripts/goblin-watchlist-record.cjs",
-      "test/watchlist-rolling-record.test.cjs",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-23-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-record-read-speed",
-    "pr": 1463,
-    "lastVerified": "#1457 verified in production: record runs 51284780305 (success) and 51285852628 (record job 08:31-08:45Z, 14.4 min, success). 2026-12-22 still cost 799 s (read_posts 297 s, resolve_identities 473 s), so every other date was deferred and nhl_market_side_counts covered only 2026-12-22. Fix on branch: parallel manifest reads in windows of 16 (same contiguous prefix) and one asOfIdentity per observation clock per call. Workflow tests 75/75; the new identity test fails without the fix.",
-    "running": "none started by this lane",
-    "next": "Merge #1463 once every applicable check passes (outside protected windows), then compare record_date_timing read_posts/resolve_identities on the next record run; if resolve_identities stays slow, profile findArchived/discover per capture group. Neon R001 after 2027-01-01 reset."
+    "branch": "claude-infra/2026-12-23-0245-checkpoint",
+    "lastVerified": "#1463 verified: record run 51301652277 (sha fd583c04) record job 09:58-10:12Z (13.4 min, success). Recorded 5 dates (12-22, 12-20, 12-19, 12-18, 12-17) vs 1 before; 12-22 read_posts 18 s (was 297 s), resolve_identities 429 s (was 473 s). Deferred 12-13..12-16 and 12-23 by time budget. Props Neon intake 51291091336 failed on the known Neon free-plan quota lock (until 2027-01-01).",
+    "running": [],
+    "next": "Reduce 12-22 resolve_identities (per capture group findArchived/asOfIdentity cost); confirm deferred dates 12-13..12-16 are recorded by later runs; queue-time measurement for cm-2026-12-22-runner-saturation."
   },
   "pendingRequests": [
     {

@@ -32,6 +32,25 @@ test("official archived fractional numeric minutes stay exact; no tolerance or i
  ({d,target}=makeFractional());target.doc.rows[0].minutes=30.15;d.players[0].pts=11;a.throws(()=>F.reconcile(d,target,at),/foul_player_identity/);
 });
 
+test("explicit zero-minute ESPN appearance uses only exact positive sub-minute official exposure",()=>{
+ const {d,target}=make(0);d.players[0].minutes=0;target.doc.rows[0].minutes=0.2;
+ const rows=F.reconcile(d,target,at);a.equal(rows[0].minutes,0.2);a.equal(rows[0].minutesSource,"official_positive_subminute_espn_zero");a.equal(rows[0].personalFouls,3);a.equal(rows[1].minutesSource,"espn_box");
+ for(const m of [0,1,1.01,null,-1,Infinity,true]){target.doc.rows[0].minutes=m;a.throws(()=>F.reconcile(d,target,at),/foul_player_identity/);}
+ target.doc.rows[0].minutes=0.2;
+ for(const m of [null,true,"0",-1,Infinity,NaN]){d.players[0].minutes=m;a.throws(()=>F.reconcile(d,target,at),/foul_player_identity_espn_minutes/);}
+ d.players[0].minutes=0;target.doc.rows[0].appeared=false;a.throws(()=>F.reconcile(d,target,at),/foul_roster/);
+});
+
+test("sub-minute recovery preserves digest, true positive denominator, and source counts on archive replay",async()=>{
+ const entries=Array.from({length:5},(_,i)=>make(i)),mem=new Map(),base="morning/nba-espn-history-v1";
+ entries[0].d.players[0].minutes=0;entries[0].target.doc.rows[0].minutes=0.25;
+ for(const {target:t,d} of entries){const raw=Buffer.from(JSON.stringify(d)),h=createHash("sha256").update(raw).digest("hex").slice(0,16),key=base+"/games/2026-12/"+t.gameId+"-"+h+".json";mem.set(key,raw);mem.set(base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:2})));}
+ const archive={read:async k=>mem.get(k)??null,putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}};
+ const r=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>entries.map(x=>x.target),store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});
+ a.equal(r.status,"research_receipt_readback_verified");a.equal(r.readbackGames,5);a.equal(r.officialSubMinutePlayerGames,1);a.equal(r.paidRequests,0);
+ const profile=await F.readTeam(archive,"BOS","2026-12-20T22:05:00Z");a.equal(profile.rates[0].officialSubMinuteGames,1);a.equal(profile.rates[0].minutes,120.25);a.equal(profile.rates[0].personalFoulsPer36,15*36/120.25);a.equal(profile.rates[0].foulsDrawnPer36,null);a.equal(profile.modelApproved,false);
+});
+
 
 test("counts-only archive rejection taxonomy identifies the exact failed condition without accepting it",async()=>{
  const cases=[
@@ -58,3 +77,4 @@ test("counts-only archive rejection taxonomy identifies the exact failed conditi
  a.equal(r.readbackGames,0);a.equal(r.playerGames,0);a.equal(r.requests,0);a.equal(r.paidRequests,0);
  a.deepEqual(r.invalid,Object.fromEntries(cases.map(([reason])=>["foul_player_identity_"+reason,1])));
 });
+

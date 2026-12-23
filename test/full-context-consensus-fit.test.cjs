@@ -270,3 +270,24 @@ test("actual v3 score label requires its own receipt and fit, and v2 cannot be r
  // as two independent observations or silently label the older score v3.
  assert.equal(both.length,0);
 });
+
+
+test("same-score archive grader runs as its own bounded job, independent of record cancellation",()=>{
+ const workflow=require("node:fs").readFileSync(require("node:path").resolve(__dirname,"../.github/workflows/goblin-watchlist-record.yml"),"utf8");
+ const match=/^  same-score-grade:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\s*$|(?![\s\S]))/m.exec(workflow);
+ assert.ok(match,"independent grade job is required");
+ const job=match[1],record=workflow.slice(workflow.indexOf("  record:\n"),match.index);
+ assert.doesNotMatch(job,/^    needs:/m);
+ assert.doesNotMatch(record,/run: node scripts\/full-context-consensus-fit-finals\.cjs/);
+ assert.equal((workflow.match(/run: node scripts\/full-context-consensus-fit-finals\.cjs/g)||[]).length,1);
+ assert.match(job,/github\.ref == 'refs\/heads\/main'/);
+ assert.match(job,/github\.event_name == 'schedule'/);
+ assert.match(job,/github\.event_name == 'workflow_dispatch' && !inputs\.preview/);
+ assert.match(job,/github\.event\.workflow_run\.conclusion == 'success'/);
+ assert.match(job,/github\.event\.workflow_run\.head_branch == 'main'/);
+ assert.match(job,/github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
+ assert.match(job,/steps\.window\.outputs\.skip != '1'/);
+ assert.match(job,/timeout-minutes: 3/);
+ assert.match(job,/fetch-depth: 0/);
+ assert.match(workflow,/cancel-in-progress: false/);
+});

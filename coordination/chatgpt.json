@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-23T19:56:11Z",
+  "updatedAt": "2026-12-23T20:56:41Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -612,11 +612,14 @@
         "test/propline-lineups.test.cjs",
         "scripts/discord-bot-destinations.cjs",
         "test/discord-bot-destinations.test.cjs",
-        "docs/development-reports/2026-12-21-uncapped-production-and-context-diagnostics.md"
+        "docs/development-reports/2026-12-21-uncapped-production-and-context-diagnostics.md",
+        "scripts/role-propline-archive-reader.cjs",
+        "test/role-propline-archive-reader.test.cjs",
+        "docs/development-reports/2026-12-23-live-role-injury-archive-isolation.md"
       ],
       "dependsOn": "Standing owner transfer Dec21; no other lane files edited, all 27 open PR changed paths reviewed and no overlaps. #1334 merged and ordinary serialized delivery/role jobs active; no manual trigger. Scope counts-only, no source qualification or runtime/expiry gate relaxation.",
-      "lastVerified": "2026-12-23 11:33 PT ordinary role run 51412630880 job 158876614470: 145 NBA expected role rows, zero explicit positive pregame roster; 109 adverse rows (108 actual official game rows, 23 early); 3 free requests, zero paid. NBA odds payload_too_large at 32 MiB; no completed response size, zero exact quote pairs. #1492 exact 6e4ccb82cb3a8d9cd0208c52509a88e90489ebf1, 29/29 local (red→green 33 MiB synthetic).",
-      "next": "Verify all applicable exact-head CI, current main/claims and clean mergeability; merge #1492 if green then next ordinary role readback: NBA cap 64 MiB only, no extra requests, no quota/daily claim replay. Check actual exact odds pairs and same-score matches with a new timely board, separately from independent fit; no qualification.",
+      "lastVerified": "2026-12-23 12:50 PT ordinary run 51428405525 job 158936040447: #1492 live 48,978,634-byte immutable NBA odds body, 10,133 quote pairs across 12 matched games, 145 expected lineup/0 explicit pregame roster, 120 injuries/119 exact official game/21 early, 3 free/0 paid and no actual parent rows; #1493 merged, separate live consumer readback pending. New local counts-only receipt diagnostics 10 focused tests green.",
+      "next": "Check exact new receipt-diagnostic PR CI, no overlap, merge only green. Verify new fresh board claims separated by missing/late/stale/invalid/transport, expected/confirmed and actual admitted rows; check exact score joins and independent fit, no participation inference or stale replay. Existing fresh context and starter claims retain their paths.",
       "prs": [
         1335,
         1421,

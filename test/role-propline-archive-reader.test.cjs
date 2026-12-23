@@ -39,3 +39,42 @@ test("a corrupt injury archive still withholds positive lineup evidence",async()
 test("a later source receipt is never used for an earlier fresh offer",async()=>{
  const {a}=fixture();assert.deepEqual(await R.read(a,"NBA","2026-12-23T19:30:00Z"),[]);
 });
+
+
+test("counts separate late receipt from missing slot and accepted source rows",async()=>{
+ const {a}=fixture(),d={};
+ assert.deepEqual(await R.read(a,"NBA","2026-12-23T19:30:00Z",{diagnostics:d}),[]);
+ assert.equal(d.propLineLineupReceiptLate,1);assert.equal(d.propLineInjuryReceiptLate,1);
+ assert.equal(d.propLineLineupReceiptMissing,5);assert.equal(d.propLineInjuryReceiptMissing,5);
+ const good={};const rows=await R.read(a,"NBA",at,{diagnostics:good});
+ assert.equal(rows.length,2);assert.equal(good.propLineLineupReceiptVerified,1);assert.equal(good.propLineInjuryReceiptVerified,1);
+ assert.equal(good.propLineLineupSourceRows,1);assert.equal(good.propLineLineupConfirmedRows,1);
+ assert.equal(good.propLineLineupAdmittedRows,1);assert.equal(good.propLineInjurySourceRows,1);
+ assert.equal(good.propLineInjuryAdmittedRows,1);assert.equal(good.propLineInjuryOfficialGameRows,1);
+ assert.equal(good.propLineLineupExplicitPregameRosterRows,0);
+});
+test("expected lineup rows are counted but never promoted",async()=>{
+ const {a,m,l}=fixture(),d={};
+ const p=JSON.parse(m.get(l.packet));p.rows[0].providerStatus="expected";
+ const packet=json(p),digest=sha(packet);m.set(lineup+"/"+digest+".json",packet);m.set(lineup+"/receipt.json",json({kind:"restricted_propline_lineup_receipt_v1",digest,retainedAt}));
+ assert.deepEqual((await R.read(a,"NBA",at,{diagnostics:d})).map(x=>x.kind),["out"]);
+ assert.equal(d.propLineLineupExpectedRows,1);assert.equal(d.propLineLineupConfirmedRows,0);
+ assert.equal(d.propLineLineupAdmittedRows,0);assert.equal(d.propLineLineupReceiptVerified,1);
+});
+test("digest and transport failures stay distinct; adverse archive independent",async()=>{
+ const {a,m,l,i}=fixture(),d={};m.set(l.raw,Buffer.from("corrupt"));
+ assert.deepEqual((await R.read(a,"NBA",at,{diagnostics:d})).map(x=>x.kind),["out"]);
+ assert.equal(d.propLineLineupRawDigestInvalid,1);assert.equal(d.propLineLineupReadFailed,1);assert.equal(d.propLineInjuryAdmittedRows,1);
+ const e={},transport={read:async k=>{if(k===i.packet)throw Error("secret internal");return a.read(k);}};
+ await assert.rejects(R.read(transport,"NBA",at,{diagnostics:e}),/secret internal/);
+ assert.equal(e.propLineInjuryArchiveReadFailed,1);assert.equal(e.propLineCombinedWithheld,1);assert.ok(!JSON.stringify(e).includes("secret"));
+});
+
+test("invalid and stale receipt metadata remain excluded with separate counts",async()=>{
+ const {a,m}=fixture(),d={};
+ const l=JSON.parse(m.get(lineup+"/receipt.json"));l.retainedAt="2026-12-23T18:00:00Z";m.set(lineup+"/receipt.json",json(l));
+ const i=JSON.parse(m.get(injury+"/receipt.json"));i.digest="invalid";m.set(injury+"/receipt.json",json(i));
+ assert.deepEqual(await R.read(a,"NBA",at,{diagnostics:d}),[]);
+ assert.equal(d.propLineLineupReceiptStale,1);assert.equal(d.propLineInjuryReceiptInvalid,1);
+ assert.equal(d.propLineLineupReceiptMissing,5);assert.equal(d.propLineInjuryReceiptMissing,5);
+});

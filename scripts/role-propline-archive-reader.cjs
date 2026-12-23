@@ -4,41 +4,66 @@ const {createHash}=require("node:crypto"),dt=Date.parse,sha=b=>createHash("sha25
 const Q=15*60000,prefix="morning/propline-lineups-v1/",slot=(s,t)=>prefix+s+"/"+new Date(Math.floor(dt(t)/Q)*Q).toISOString().slice(0,16).replace("T","/").replace(":","/");
 const keys={NBA:"basketball_nba",NHL:"hockey_nhl",NFL:"football_nfl"};
 const endpoint=s=>"https://api.prop-line.com/v1/sports/"+keys[s]+"/lineups";
-async function readLineups(a,sport,at){
+// Counts-only caller-owned diagnostics; absence, cutoff and corrupt receipt
+// remain distinct without logging player IDs, raw errors or changing acceptance.
+function laneDiagnostics(d,lane){
+ const count=(k,n=1)=>{if(d)d["propLine"+lane+k]=(d["propLine"+lane+k]??0)+n;};
+ const read=async(a,k,opt)=>{try{return await a.read(k,opt);}catch(e){count("ArchiveReadFailed");throw e;}};
+ const parse=(raw,stage)=>{try{return JSON.parse(raw);}catch(e){count(stage+"Invalid");throw e;}};
+ const receipt=(r,kind,at)=>{
+  if(r.kind!==kind||!valid(r.digest)||!Number.isFinite(dt(r.retainedAt))){count("ReceiptInvalid");return false;}
+  if(dt(r.retainedAt)>dt(at)){count("ReceiptLate");return false;}
+  if(dt(at)-dt(r.retainedAt)>75*60000){count("ReceiptStale");return false;}
+  return dt(r.retainedAt)<=dt(at)&&dt(at)-dt(r.retainedAt)<=75*60000;
+ };
+ return {count,read,parse,receipt};
+}
+async function readLineups(a,sport,at,{diagnostics=null}={}){
+ const {count,read,parse,receipt}=laneDiagnostics(diagnostics,"Lineup");
  // Most recent verified packet, including empty snapshots: never revive an
  // earlier confirmed starter when the source's newer snapshot removes them.
  for(let i=0;i<6;i++){
-  const k=slot(sport,new Date(dt(at)-i*Q).toISOString()),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;
-  const r=JSON.parse(rb);if(r.kind!=="restricted_propline_lineup_receipt_v1"||!valid(r.digest)||!(dt(r.retainedAt)<=dt(at)&&dt(at)-dt(r.retainedAt)<=75*60000))continue;
-  const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest)throw Error("propline_digest");
-  const p=JSON.parse(b);if(p.kind!=="restricted_propline_lineups_v1"||p.sport!==sport||p.sourceUrl!==endpoint(sport)||!valid(p.sourceDigest)||p.positiveParticipationVerified!==false||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt)))throw Error("propline_contract");
-  const raw=await a.read(k+"/raw-"+p.sourceDigest+".json",{missingOk:true});if(!raw||sha(raw)!==p.sourceDigest)throw Error("propline_raw_digest");
-  return p.rows.filter(x=>x.sport===sport&&x.providerStatus==="confirmed"&&["out","available","nba_published_starter","nba_not_listed_starter","announced_qb","announced_starter","confirmed_goalie"].includes(x.kind)&&x.identityDigests?.length>=2&&x.identityDigests.every(valid)&&new Set(x.identityDigests).size>=2&&(sport!=="NFL"||valid(x.nflIdentityDigest))&&x.observedAt===p.observedAt&&dt(x.reportedAt)<=dt(x.observedAt)&&dt(r.retainedAt)<dt(x.startAt)-900000&&dt(at)<dt(x.startAt)-900000).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));
+  const k=slot(sport,new Date(dt(at)-i*Q).toISOString()),rb=await read(a,k+"/receipt.json",{missingOk:true});if(!rb){count("ReceiptMissing");continue;}
+  const r=parse(rb,"Receipt");if(!receipt(r,"restricted_propline_lineup_receipt_v1",at))continue;
+  const b=await read(a,k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest){count("PacketDigestInvalid");throw Error("propline_digest");}
+  const p=parse(b,"Packet");if(p.kind!=="restricted_propline_lineups_v1"||p.sport!==sport||p.sourceUrl!==endpoint(sport)||!valid(p.sourceDigest)||p.positiveParticipationVerified!==false||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt))){count("PacketContractInvalid");throw Error("propline_contract");}
+  const raw=await read(a,k+"/raw-"+p.sourceDigest+".json",{missingOk:true});if(!raw||sha(raw)!==p.sourceDigest){count("RawDigestInvalid");throw Error("propline_raw_digest");}
+  count("ReceiptVerified");count("SourceRows",p.rows.length);
+  count("ExpectedRows",p.rows.filter(x=>x?.providerStatus==="expected").length);
+  count("ConfirmedRows",p.rows.filter(x=>x?.providerStatus==="confirmed").length);
+  const rows=p.rows.filter(x=>x.sport===sport&&x.providerStatus==="confirmed"&&["out","available","nba_published_starter","nba_not_listed_starter","announced_qb","announced_starter","confirmed_goalie"].includes(x.kind)&&x.identityDigests?.length>=2&&x.identityDigests.every(valid)&&new Set(x.identityDigests).size>=2&&(sport!=="NFL"||valid(x.nflIdentityDigest))&&x.observedAt===p.observedAt&&dt(x.reportedAt)<=dt(x.observedAt)&&dt(r.retainedAt)<dt(x.startAt)-900000&&dt(at)<dt(x.startAt)-900000).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));
+  count("AdmittedRows",rows.length);
+  count("ExplicitPregameRosterRows",rows.filter(x=>x.positivePregameRosterVerified===true).length);
+  return rows;
  }
  return [];
 }
-async function readInjuries(a,sport,at){
+async function readInjuries(a,sport,at,{diagnostics=null}={}){
+ const {count,read,parse,receipt}=laneDiagnostics(diagnostics,"Injury");
  for(let i=0;i<6;i++){
   const k=slot(sport,new Date(dt(at)-i*Q).toISOString()).replace("propline-lineups-v1","propline-injuries-v1");
-  const rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;
-  const r=JSON.parse(rb);if(r.kind!=="restricted_propline_injury_receipt_v1"||!valid(r.digest)||!(dt(r.retainedAt)<=dt(at)&&dt(at)-dt(r.retainedAt)<=75*60000))continue;
-  const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest)throw Error("propline_injury_digest");
-  const p=JSON.parse(b);if(p.kind!=="restricted_propline_injuries_v1"||p.sport!==sport||p.sourceUrl!==endpoint(sport).replace("/lineups","/injuries")||!valid(p.sourceDigest)||p.positiveParticipationVerified!==false||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt)))throw Error("propline_injury_contract");
-  const raw=await a.read(k+"/raw-"+p.sourceDigest+".json",{missingOk:true});if(!raw||sha(raw)!==p.sourceDigest)throw Error("propline_injury_raw_digest");
-  return p.rows.filter(x=>x.sport===sport&&x.providerStatus==="reported"&&["out","doubtful","questionable"].includes(x.kind)&&["current_team_injury_report","nba_official_game_injury_report"].includes(x.reportScope)&&x.identityDigests?.length>=2&&x.identityDigests.every(valid)&&new Set(x.identityDigests).size>=2&&(sport!=="NFL"||valid(x.nflIdentityDigest))&&x.observedAt===p.observedAt&&dt(x.reportedAt)<=dt(x.observedAt)&&dt(r.retainedAt)<dt(x.startAt)-900000&&dt(at)<dt(x.startAt)-900000).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));
+  const rb=await read(a,k+"/receipt.json",{missingOk:true});if(!rb){count("ReceiptMissing");continue;}
+  const r=parse(rb,"Receipt");if(!receipt(r,"restricted_propline_injury_receipt_v1",at))continue;
+  const b=await read(a,k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest){count("PacketDigestInvalid");throw Error("propline_injury_digest");}
+  const p=parse(b,"Packet");if(p.kind!=="restricted_propline_injuries_v1"||p.sport!==sport||p.sourceUrl!==endpoint(sport).replace("/lineups","/injuries")||!valid(p.sourceDigest)||p.positiveParticipationVerified!==false||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt))){count("PacketContractInvalid");throw Error("propline_injury_contract");}
+  const raw=await read(a,k+"/raw-"+p.sourceDigest+".json",{missingOk:true});if(!raw||sha(raw)!==p.sourceDigest){count("RawDigestInvalid");throw Error("propline_injury_raw_digest");}
+  count("ReceiptVerified");count("SourceRows",p.rows.length);
+  const rows=p.rows.filter(x=>x.sport===sport&&x.providerStatus==="reported"&&["out","doubtful","questionable"].includes(x.kind)&&["current_team_injury_report","nba_official_game_injury_report"].includes(x.reportScope)&&x.identityDigests?.length>=2&&x.identityDigests.every(valid)&&new Set(x.identityDigests).size>=2&&(sport!=="NFL"||valid(x.nflIdentityDigest))&&x.observedAt===p.observedAt&&dt(x.reportedAt)<=dt(x.observedAt)&&dt(r.retainedAt)<dt(x.startAt)-900000&&dt(at)<dt(x.startAt)-900000).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));
+  count("AdmittedRows",rows.length);
+  count("OfficialGameRows",rows.filter(x=>x.reportScope==="nba_official_game_injury_report").length);
+  return rows;
  }
  return [];
 }
-async function read(a,sport,at){
+async function read(a,sport,at,{diagnostics=null}={}){
  // Independent adverse reports must not disappear when the lineup archive is
  // unreadable. Never use a corrupt lineup or recover by reviving older lineups.
  // Injury verification still fails closed for the combined read, so an invalid
  // injury packet cannot leave unsupported positive lineup evidence behind.
  const [lineups,injuries]=await Promise.all([
-  readLineups(a,sport,at).catch(()=>{console.warn("propline_lineup_archive_read_failed");return [];}),
-  readInjuries(a,sport,at)
+  readLineups(a,sport,at,{diagnostics}).catch(()=>{laneDiagnostics(diagnostics,"Lineup").count("ReadFailed");console.warn("propline_lineup_archive_read_failed");return [];}),
+  readInjuries(a,sport,at,{diagnostics}).catch(e=>{laneDiagnostics(diagnostics,"Injury").count("ReadFailed");if(diagnostics)diagnostics.propLineCombinedWithheld=1;throw e;})
  ]);
  return [...lineups,...injuries];
 }
 module.exports={read,readInjuries};
-

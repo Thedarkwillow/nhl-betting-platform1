@@ -253,15 +253,19 @@ async function legacyPartial(a,date,tier,deps){
  const id=hash(key(tier==="goblin"?["es_goblin_watchlist_record_v1",date,0]:["es_standard_watchlist_record_v1",date,0]));
  return await deps.legacyClaimed(tier+"Watchlist",id);
 }
-async function build(a,date,now,deps){
- const all=await readPosts(a,date);
+// phase(name) records counts-only wall time per build phase; stop() true means the run's hard budget is spent, so
+// the date is deferred (kept in the checkpoint) before its next expensive phase instead of being cut off mid-way.
+async function build(a,date,now,deps,{phase=()=>{},stop=()=>false}={}){
+ const all=await readPosts(a,date);phase("read_posts");
  if(!all.length)return [];
  // Closed dates (final confirmed for every tier that posted) cost no grading work.
  const tiers=[...new Set(all.map(p=>p.tier??"goblin"))];
- const states=new Map();for(const t of tiers)states.set(t,await readState(a,date,t));
+ const states=new Map();for(const t of tiers)states.set(t,await readState(a,date,t));phase("read_state");
  if(tiers.every(t=>states.get(t).final))return tiers.map(tier=>({tier,date,picks:all.filter(p=>(p.tier??"goblin")===tier).length,closed:true,items:[]}));
- const identities=await resolveIdentities(a,all,deps,date,now);
- const finals=[...new Set(all.map(p=>p.sport))].flatMap(sport=>deps.history(deps.root,new Date(now).toISOString(),{sport}));
+ if(stop())return [{deferred:"resolve_identities",date}];
+ const identities=await resolveIdentities(a,all,deps,date,now);phase("resolve_identities");
+ if(stop())return [{deferred:"history",date}];
+ const finals=[...new Set(all.map(p=>p.sport))].flatMap(sport=>deps.history(deps.root,new Date(now).toISOString(),{sport}));phase("history");
  const out=[];
  for(const tier of ["goblin","standard"]){
   const picks=all.filter(p=>(p.tier??"goblin")===tier);if(!picks.length)continue;
@@ -325,38 +329,47 @@ function deliveryStatus(out,total){
 }
 // One pass over every open date. send(r,items,label) delivers and returns true only when every item is confirmed.
 // deadline/clock bound the wall time: dates not started before the deadline are kept in the checkpoint, never dropped.
-async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Infinity,clock=Date.now}){
+// onLog receives each line as soon as it exists, so a cancelled job still shows how far it got.
+// hardDeadline: no new expensive phase of an already started date begins after it (sends are never cut short).
+// Sport history depends only on (root, clock, sport), which are fixed for the run, so it is read once per sport.
+async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Infinity,hardDeadline=Infinity,clock=Date.now,onLog=()=>{}}){
  const log=[],scope=await pendingScope(a,now),pendingDates=[],marketSide=new Map(),gradedDates=new Set(),closedDates=new Set();
+ const emit=x=>{onLog(x);log.push(x);};
+ const histories=new Map(),runDeps={...deps,history:(root,at,opts)=>{const k=JSON.stringify([root,at,opts?.sport??null,!!opts?.context]);
+  if(!histories.has(k))histories.set(k,deps.history(root,at,opts));return histories.get(k);}};
  for(const date of priorityOrder(scope.dates,scope.today)){
-  if(clock()>=deadline){pendingDates.push(date);log.push({status:"record_deferred_time_budget",date});continue;}
-  const records=await build(a,date,now,deps);
+  if(clock()>=deadline){pendingDates.push(date);emit({status:"record_deferred_time_budget",date});continue;}
+  const ms={};let t0=clock();const started=t0;
+  const records=await build(a,date,now,runDeps,{phase:n=>{const t=clock();ms[n]=t-t0;t0=t;},stop:()=>clock()>=hardDeadline});
+  if(records.length)emit({status:"record_date_timing",date,ms,totalMs:clock()-started,tiers:records.length});
+  if(records.some(r=>r.deferred)){pendingDates.push(date);emit({status:"record_deferred_time_budget",date,phase:records[0].deferred});continue;}
   if(records.some(r=>!r.closed&&!r.state?.final))pendingDates.push(date);
   for(const r of records){
   if(r.closed){closedDates.add(date);continue;}
   marketSideAdd(marketSide,date,r.tier,r.graded);gradedDates.add(date);
   const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,pendingKinds:r.pendingKinds,mode:r.mode,newlySettled:r.fresh,ready:r.ready,reports:r.state,...(r.plan?.legacyPartial?{legacyPartial:true}:{})};
   // Preview: print the planned record (owner-authorized derived names) without posting anything.
-  if(preview){log.push({status:"record_preview",...summary,text:r.items.map(it=>it.content)});continue;}
-  if(!verified(r.tier)){log.push(({status:"record_channel_unverified",...summary}));continue;}
+  if(preview){emit({status:"record_preview",...summary,text:r.items.map(it=>it.content)});continue;}
+  if(!verified(r.tier)){emit(({status:"record_channel_unverified",...summary}));continue;}
   // Finish a stored, partly confirmed plan exactly as planned before planning anything new.
-  if(r.open){const ok=await send(r,r.open.items,r.open.n);if(ok)await markDone(a,date,r.tier,r.open.n,now);log.push({status:ok?"record_plan_resumed":"record_plan_incomplete",...summary,plan:r.open.n});continue;}
+  if(r.open){const ok=await send(r,r.open.items,r.open.n);if(ok)await markDone(a,date,r.tier,r.open.n,now);emit({status:ok?"record_plan_resumed":"record_plan_incomplete",...summary,plan:r.open.n});continue;}
   // Fail closed: never publish while any posted pick can't be tied back to its original archived offer.
-  if(r.pendingReasons.identity_unresolved){log.push(({status:"record_identity_unresolved_suppressed",...summary}));continue;}
-  if(!r.mode||!r.items.length){log.push(({status:r.state?.final?"record_final_confirmed":r.plan?.legacyPartial?"record_legacy_partial_held":"record_not_ready",...summary}));continue;}
+  if(r.pendingReasons.identity_unresolved){emit(({status:"record_identity_unresolved_suppressed",...summary}));continue;}
+  if(!r.mode||!r.items.length){emit(({status:r.state?.final?"record_final_confirmed":r.plan?.legacyPartial?"record_legacy_partial_held":"record_not_ready",...summary}));continue;}
   const n=r.state.plans,stored=await savePlan(a,date,r.tier,n,r.plan,r.items,now);
-  log.push(({status:"record_planned",...summary,plan:n,messages:stored.items.length}));
-  if(await send(r,stored.items,n)){await markDone(a,date,r.tier,n,now);log.push({status:"record_plan_confirmed",tier:r.tier,date,plan:n});}
+  emit(({status:"record_planned",...summary,plan:n,messages:stored.items.length}));
+  if(await send(r,stored.items,n)){await markDone(a,date,r.tier,n,now);emit({status:"record_plan_confirmed",tier:r.tier,date,plan:n});}
   }
  }
  // Closed (final-confirmed) dates are not regraded, so they are listed rather than counted.
- if(gradedDates.size)log.push({...marketSideSummary(marketSide,gradedDates),datesClosedNotCounted:[...closedDates].filter(d=>!gradedDates.has(d)).sort()});
+ if(gradedDates.size)emit({...marketSideSummary(marketSide,gradedDates),datesClosedNotCounted:[...closedDates].filter(d=>!gradedDates.has(d)).sort()});
  // Preview must remain read-only. Never overwrite the day's first checkpoint or silently
  // drop an unresolved date when the bounded index is full. The next run can retry safely.
  if(!preview&&!scope.existing){
   if(pendingDates.length>MAX_PENDING_DATES)throw Error("watchlist_pending_index_full");
   pendingDates.sort();
   await putOnce(a,pendingKey(scope.today),{kind:"watchlist_pending_dates_v1",date:scope.today,pendingDates});
-  log.push({status:"pending_dates_checkpoint_verified",date:scope.today,dates:pendingDates.length});
+  emit({status:"pending_dates_checkpoint_verified",date:scope.today,dates:pendingDates.length});
  }
  return log;
 }
@@ -383,11 +396,12 @@ if(require.main===module)(async()=>{
   if(out.failed||out.unconfirmedClaims)process.exitCode=1;
   return !out.failed&&!out.unconfirmedClaims&&out.sent+out.alreadyClaimed===items.length;
  };
- // The job has 20 minutes, including checkout and the 3-minute archive-only step: stop starting new dates after 12.
- for(const line of await run(a,now,deps,{send,verified:t=>v.destinations?.[t+"Watchlist"]==="verified",preview:process.env.RECORD_PREVIEW==="1",deadline:now+12*60000})){
+ // The job has 20 minutes, including checkout and the 3-minute archive-only step: stop starting new dates after 12,
+ // and stop starting new phases of a started date after 15. Lines are printed as they happen.
+ await run(a,now,deps,{send,verified:t=>v.destinations?.[t+"Watchlist"]==="verified",preview:process.env.RECORD_PREVIEW==="1",
+  deadline:now+12*60000,hardDeadline:now+15*60000,onLog:line=>{
   console.log(JSON.stringify(line.status?line:{status:"record_preview_text"}));if(line.text)for(const t of line.text)console.log(t);
-  if(line.status==="record_identity_unresolved_suppressed")process.exitCode=1;
- }
+  if(line.status==="record_identity_unresolved_suppressed")process.exitCode=1;}});
 })().catch(e=>{console.error(JSON.stringify({status:"goblin_watchlist_record_failed",reason:String(e?.message||"error").replace(/[^a-z_ ]/gi,"").slice(0,60)}));process.exitCode=1;});
 
 

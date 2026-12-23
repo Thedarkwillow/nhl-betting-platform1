@@ -173,3 +173,20 @@ test("empty ESPN stats without explicit didNotPlay never create a DNP receipt",(
  a.throws(()=>m.reconcileGame(s,target),/espn_box_values_missing_stats/);
  bench.didNotPlay=true;a.equal(m.reconcileGame(s,target).absences.length,2);
 });
+
+
+function setupMinuteAttempt(file){
+ const fs=require('node:fs'),vm=require('node:vm');
+ const target=signatureFixture(),doc={...target.doc,kind:"nba_official_web_final_history_v1",gameId:target.gameId,startAt:target.startAt};let day="2026-12-23T09:00:00Z",bad=true;
+ const saved=new Map(),calls=[],arc={read:async k=>saved.get(k)??null,putIfAbsent:async(k,b)=>{if(!saved.has(k))saved.set(k,b);}};
+ const m={exports:{}};
+ const req=k=>k==="./morning-board-identity-join.cjs"?{archiveFrom(){},immutable:async(a,k,b)=>a.putIfAbsent(k,b)}:k==="./report-native-workload-matchup.cjs"?{archive:()=>[doc]}:require(k);
+ vm.runInNewContext(fs.readFileSync(file,"utf8"),{require:req,module:m,__dirname:".",Buffer,fetch,AbortSignal,Intl,Date,setTimeout,process,console,JSON});
+ const client=async url=>{calls.push(url);const s=summary(target);if(bad)s.boxscore.players[0].statistics[0].athletes[0].stats[0]="--";return {status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(url.includes("/scoreboard")?{events:[{id:"401",competitions:s.header.competitions}]}:s))};};
+ return {saved,calls,doc,good:()=>{bad=false},tomorrow:()=>{day="2026-12-24T09:00:00Z"},run:()=>m.exports.collect(arc,{client,pause:async()=>{},now:()=>new Date(day)})};
+}
+const file=require.resolve("../scripts/collect-nba-espn-history.cjs");
+test("exact same-day invalid minutes cannot repeatedly consume source requests; next day allowed",async()=>{const p=setupMinuteAttempt(file);const x=await p.run();a.equal(x.quarantined.espn_box_values_minutes,1);a.equal(x.archived,0);a.equal(p.calls.length,2);const y=await p.run();a.equal(y.minuteAttemptsHeld,1);a.equal(y.requests,0);p.tomorrow();p.good();const z=await p.run();a.equal(z.archived,1);});
+test("changed official target digest permits retry",async()=>{const p=setupMinuteAttempt(file);await p.run();p.doc.revision="corrected";p.good();a.equal((await p.run()).archived,1);});
+test("corrupt attempt receipt is explicitly held for day but never becomes a game",async()=>{const p=setupMinuteAttempt(file);await p.run();const k=[...p.saved.keys()].find(k=>k.includes("/minute-attempts/"));a.ok(k);p.saved.set(k,Buffer.from("{"));const y=await p.run();a.equal(y.minuteAttemptUnverified,1);a.equal(y.requests,0);a.equal(y.archived,0);});
+

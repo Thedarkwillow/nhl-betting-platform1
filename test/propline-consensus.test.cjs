@@ -96,3 +96,33 @@ t("exact verified event-team codes and retained aliases bind the same quote, not
  a.equal(C.normalize([g],"NHL",[e],[],at).rows.length,0);
 });
 
+
+
+t("ordinary NBA odds intake retains a bounded large slate without refetching the claimed slot",async()=>{
+ const {e,g}=fixture(),ee={...e,sport:"NBA",eventId:"22600123",teams:e.teams.map((x,i)=>({...x,code:i?"AWY":"HOM",aliases:[i?"Away Name":"Home Name"]})),roster:[{playerId:"1620000",name:"Test Skater",team:"AWY",position:"SG"}]};
+ const gg={...g,sport_key:"basketball_nba",home_team:"Home Name",away_team:"Away Name",bookmakers:g.bookmakers.map(b=>({...b,markets:b.markets.map(m=>({...m,key:"player_points",outcomes:m.outcomes.map(q=>({...q,player_id:"nba:1620000",player_team:"Away Name"}))}))}))};
+ // Synthetic transport padding isolates the size regression from market schema and exact quote acceptance.
+ const raw=JSON.stringify([{...gg,padding:"x".repeat(33*1024*1024)}]);
+ const map=new Map(),archive={read:async k=>map.get(k)??null,putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
+ let calls=[];const client=async url=>{
+  calls.push(String(url));const used=calls.length,headers={"x-daily-limit":"1000","x-daily-used":String(used),"x-daily-remaining":String(1000-used),"x-daily-reset":String(Date.parse("2026-12-21T00:00:00Z")/1000)};
+  return new Response(url.endsWith("/sports")?"[]":url.endsWith("/lineups")?JSON.stringify({sport:"basketball_nba",games:[]}):raw,{headers});
+ };
+ const opts={clock:()=>at,client,key:"fixture",identity:async()=>[ee],nfl:async()=>[],store,autoBootstrap:true,includeInjuries:false,includeOdds:true,includeShotZones:false};
+ const Q=require("../scripts/collect-propline-lineups.cjs"),r=await Q.collect(archive,opts);
+ a.equal(r.requests,3);a.equal(r.odds.NBA.status,"readback_verified");a.equal(r.odds.NBA.rows,3);a.equal(r.odds.NBA.payloadBytes,Buffer.byteLength(raw));a.equal(r.paidRequests,0);
+ a.equal((await R.read(archive,"NBA",at)).length,3);
+ a.equal((await Q.collect(archive,opts)).requests,0);
+ a.equal(calls.filter(x=>x.includes("/odds?")).length,1);
+});
+
+t("body size errors distinguish advertised bytes from actually read bytes and retain hard ceilings",async()=>{
+ const {boundedBody,payloadLimit}=require("../scripts/collect-propline-lineups.cjs");
+ a.equal(payloadLimit("NBA","odds"),64*1024*1024);
+ a.equal(payloadLimit("NHL","odds"),32*1024*1024);
+ a.equal(payloadLimit("NFL","odds"),32*1024*1024);
+ a.equal(payloadLimit("NBA","lineups"),5e6);a.equal(payloadLimit("NBA","injuries"),5e6);
+ await a.rejects(boundedBody(new Response("[]",{headers:{"content-length":"70000000"}}),payloadLimit("NBA","odds")),e=>e.message==="payload_too_large"&&e.payloadDeclaredBytes===70000000&&e.payloadReadBytes===0);
+ const stream=new ReadableStream({start(c){c.enqueue(new Uint8Array(6));c.enqueue(new Uint8Array(6));c.close();}});
+ await a.rejects(boundedBody(new Response(stream),10),e=>e.message==="payload_too_large"&&e.payloadDeclaredBytes===null&&e.payloadReadBytes===12);
+});

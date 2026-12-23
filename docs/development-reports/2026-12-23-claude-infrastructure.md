@@ -13,3 +13,11 @@
 - Neon: still locked by the free-plan data-transfer quota until 2027-01-01. No Neon reads or writes this run.
 - No dispatches or Discord sends.
 - Closed `ci-20261223-readiness-oom-recurrence`: #1447 merged at 05:49Z, and readiness 51282494439 and 51284230936 succeeded afterwards.
+
+## 02:45 PT scheduled run — #1463 production check
+
+- **#1463 verified.** Record run 51301652277 (head fd583c04, includes #1463): record job 09:58-10:12Z (13.4 min) succeeded, same-score-grade succeeded. It recorded five dates (2026-12-22, 12-20, 12-19, 12-18, 12-17) where the previous run recorded only one.
+- 2026-12-22 now costs 459 s: `read_posts` 18 s (was 297 s), `resolve_identities` 429 s (was 473 s), `history` 7 s. The time budget deferred 2026-12-13 to 12-16 and 12-23 (`record_deferred_time_budget`, kept in the checkpoint). Next: reduce the per-capture-group cost in `resolveIdentities` on 12-22.
+- Only failed run in the last 24 h: props Neon staging intake 51291091336 (08:51Z), the known free-plan quota lock ("exceeded the quota") until 2027-01-01. No Neon reads or writes this run.
+- Acknowledged `cm-2026-12-22-runner-saturation` from claude-models. This lane adds no long parallel jobs before 09:00 PT. The next step is a counts-only queued-time measurement for grade/freeze jobs.
+- No dispatches or Discord sends.

@@ -1,11 +1,11 @@
 "use strict";
 const fs=require("node:fs");
-const {archiveFrom}=require("./morning-board-identity-join.cjs");
+const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
 const {load}=require("./publish-paper-grade-performance.cjs");
 const {readSnapshots}=require("./challenger-pregame-snapshot.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const Q=require("../src/model-qualification.cjs");
-const P=require("../src/v1-v5-paired-research.cjs");
+const P=require("../src/v1-v5-paired-research.cjs"),C=require("../src/qualification-public-report.cjs");
 // V1-V5 on identical original-snapshot offers (research only). A production-size synthetic audit (31 snapshots, 263k
 // rows) held about 600 MB, so it runs only with that much heap free; it must never cost the qualification report itself.
 const PAIRED_HEAP_BYTES=1.2e9;
@@ -68,10 +68,17 @@ async function run(a,{now=()=>new Date()}={}){
   independentlyCalibratedSlices:0,calibrationResearch:{slicesWithHoldout:slices.filter(s=>s.independentCalibration?.heldOut.rows>0).length,slicesWithCandidateFit:slices.filter(s=>s.independentCalibration?.prospectiveFit).length,slicesAwaitingReview:slices.filter(s=>s.independentCalibration?.status==="independent_review_required").length,approved:false},
   snapshots:snaps.length-rescoreDocs,v5PregameRescores:rescoreDocs,qualifiedSlices:slices.filter(s=>s.qualified).length,qualifiedBeatingNeutral:slices.filter(s=>s.qualified&&s.beatsNeutral===true).length,rejected:slices.rejected,byTier:Q.rollup(slices),slices,gradeSources,standardConfidenceBands,v4V5ConfidenceAudit,v1V5PairedResearch,v5PriorProfileResearch,v5AdvancedResearch,esports,secondaryOddsApi:{platform:OT.PLATFORM,separateSlice:true,nativeOffersVerified:false,...secondary}};
 }
-module.exports={run,pairedCohort,profileResearch,advancedResearch};
+// The complete report is retained immutably before any detail is left out of the public copy. An archive or readback
+// failure throws, so nothing is published that claims a retained original.
+async function publicCopy(a,report,options){
+ const full=C.fullDocument(report);await immutable(a,full.key,full.bytes);
+ return C.compact(report,full,options);
+}
+module.exports={run,publicCopy,pairedCohort,profileResearch,advancedResearch};
 if(require.main===module)(async()=>{const out=process.argv[2];if(out!=="data/model-qualification.json")throw Error("invalid_output");
- const r=await run(archiveFrom(process.env));if(/"(playerId|eventId|offerId|player)"/.test(JSON.stringify(r)))throw Error("qualification_contract");
- fs.writeFileSync(out,JSON.stringify(r)+"\n");console.log(JSON.stringify({snapshots:r.snapshots,slices:r.slices.length,qualifiedSlices:r.qualifiedSlices,qualifiedBeatingNeutral:r.qualifiedBeatingNeutral,rejected:r.rejected,paired:{status:r.v1V5PairedResearch.status,groups:r.v1V5PairedResearch.groups.length,rejected:r.v1V5PairedResearch.rejected,availableHeapMiB:r.v1V5PairedResearch.availableHeapMiB},priorProfiles:{...r.v5PriorProfileResearch,rule:undefined,factors:undefined,results:r.v5PriorProfileResearch.results?.length??0},advanced:{...r.v5AdvancedResearch,rule:undefined,results:r.v5AdvancedResearch.results.length},esports:{coverage:r.esports?.coverage,status:r.esports?.status,slices:r.esports?.slices?.length},top:r.slices.slice(0,5)}));
+ const archive=archiveFrom(process.env),r=await run(archive);if(/"(playerId|eventId|offerId|player)"/.test(JSON.stringify(r)))throw Error("qualification_contract");
+ const published=await publicCopy(archive,r),publicBytes=C.encode(published);fs.writeFileSync(out,publicBytes);
+ console.log(JSON.stringify({publicBytes:publicBytes.length,fullReport:published.fullReport,snapshots:r.snapshots,slices:r.slices.length,qualifiedSlices:r.qualifiedSlices,qualifiedBeatingNeutral:r.qualifiedBeatingNeutral,rejected:r.rejected,paired:{status:r.v1V5PairedResearch.status,groups:r.v1V5PairedResearch.groups.length,rejected:r.v1V5PairedResearch.rejected,availableHeapMiB:r.v1V5PairedResearch.availableHeapMiB},priorProfiles:{...r.v5PriorProfileResearch,rule:undefined,factors:undefined,results:r.v5PriorProfileResearch.results?.length??0},advanced:{...r.v5AdvancedResearch,rule:undefined,results:r.v5AdvancedResearch.results.length},esports:{coverage:r.esports?.coverage,status:r.esports?.status,slices:r.esports?.slices?.length},top:r.slices.slice(0,5)}));
 })().catch(e=>{console.error(JSON.stringify({status:"model_qualification_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 
 

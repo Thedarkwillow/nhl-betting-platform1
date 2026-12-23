@@ -144,3 +144,24 @@ Every other lane on those boards is unchanged. Of the 415 such offers on Dec 21,
 - **Faster scoring (#1432), early-line half accepted:** runs 51249391841, 51267791706 and 51278663323 all froze forecasts, with every model job inside its limit. The snapshot half is judged at 07:45 PT.
 - **Tier report:** run 51230769162 published again at 07:55 UTC.
 - **Failures in the last five hours:** only the Neon staging intake, which Infrastructure holds.
+
+## 12:15 UTC run: the qualification report could not be published
+
+The per-slice qualification report grew past the publisher's 8 MB limit. Run [51300714138](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51300714138) computed 1,389 slices, of which 22 passed the statistical gate and 16 of those beat a constant 50% forecast, and then the publisher refused it with `report size limit`. The site and the admin page kept the 08:14 UTC copy. The step reports itself as skipped, so the workflow run still showed green.
+
+About two thirds of the file was research detail that no consumer reads: ranking bands and factor tables for each market and model revision. That part grows with every new V5 revision.
+
+Fix (handoff `cg-20261223-qual-report-models`):
+
+- The complete report is saved to the restricted archive first, never overwritten, and read back. If that fails, nothing is published.
+- The public copy then leaves out named research detail, least-read first, only until it is under 7 MB. It records the archived report's digest and size and exactly what was left out.
+- Slices, gates, rejection counts and the tier rollup are never trimmed. If they alone do not fit, the job fails.
+- A new `qualifiedIndex` lists each statistically qualified slice with its exact revision, the side actually offered and its calibration status.
+
+The publisher's limit, the gates and the frozen models are unchanged. Passing the statistical gate is still not approval: no slice has an independent calibration holdout yet.
+
+On the last published copy, 7,934,183 bytes became 5,940,585 bytes, with only the market-level bands of the V4/V5 audit left out.
+
+Acceptance is open: the first paper-grade run on this code must publish a newer `data/model-qualification.json` with `fullReport.archived` true.
+
+Also checked: the other failures of the last 24 hours in this area are the context readiness audit (out of memory, a path ChatGPT holds) and two legacy NHL publishing jobs that stopped safely.

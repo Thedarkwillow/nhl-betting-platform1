@@ -163,3 +163,11 @@ No pushes and no pending picks. These samples are small and the slates overlap, 
 - Elite Strikers production alerts 51244774846 (04:12Z) and 51252480528 (05:03Z) succeeded.
 - Props Neon intake 51245959647 failed on the known transfer-quota lock (until 2027-01-01).
 - No dispatches, sends or Neon writes.
+
+## 22:45 PT scheduled run — watchlist record job timeout
+
+- Goblin watchlist daily record run 51263301124 (06:11Z) was cancelled at its 20-minute job limit. Step timings (counts-only log lines): 2026-12-21 `read_posts` 168 s (closed date), 2026-12-20 to 2026-12-13 about 50-60 s each (mostly `resolve_identities`), then today's date 2026-12-22 started at ~10 min and never returned. The previous run 51252480276 already spent 375 s in 2026-12-22 `resolve_identities` and deferred only at the next phase.
+- Cause: the hard budget (`hardDeadline`, 15 min) is checked only between phases; identity resolution walks every archived capture group of a date without checking it.
+- Repair (branch `claude-infra/2026-12-23-record-identity-budget`): `resolveIdentities` checks `stop()` before each capture group and returns null; `build` then defers the whole date (`record_deferred_time_budget`, phase `resolve_identities`), keeping it in the pending-dates checkpoint. No partial identity map is ever graded; IDs, caps, sends and grading are unchanged. The workflow file (claimed by chatgpt) is not changed.
+- Evidence: `node --test` on the workflow's four test files 73/73 pass; the new test fails without the fix (19/20).
+- Still open: closed dates still re-read posts (168 s for 12-21 this run); candidate follow-up is reading state before posts for closed dates.

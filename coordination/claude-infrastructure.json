@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-23T05:55:00Z",
+  "updatedAt": "2026-12-23T06:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -523,17 +523,19 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-23T05:55:00Z",
-    "task": "Evening monitoring (21:45 PT scheduled run)",
+    "at": "2026-12-23T06:55:00Z",
+    "task": "Goblin/Standard watchlist record job timeout (22:45 PT scheduled run)",
     "paths": [
+      "scripts/goblin-watchlist-record.cjs",
+      "test/watchlist-rolling-record.test.cjs",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-22-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-2145-checkpoint",
+    "branch": "claude-infra/2026-12-23-record-identity-budget",
     "pr": null,
-    "lastVerified": "Same-score-grade job recovered (51240691802, 51252480276 success); handoff ci-20261223-same-score-job-unverified closed. Readiness 51242498337 success 03:58Z; #1447 (chatgpt) open. Elite Strikers 51244774846 and 51252480528 success. Goblin record 51252480276 success (record job 17 min). Props Neon intake 51245959647 failed on known transfer-quota lock.",
+    "lastVerified": "Record run 51263301124 cancelled at the 20-min job limit: today's date (2026-12-22) identity resolution has no budget check inside it (prior run 51252480276 spent 375 s there, this run started it at ~10 min after a 168 s read_posts on 12-21). Fix: stop between archived capture groups once the hard budget passes and defer the whole date (no partial grading). Workflow tests 73/73 locally; new test fails without the fix.",
     "running": "none started by this lane",
-    "next": "Watch #1447 merge and readiness runs; Dec22 record read_posts time; Neon R001 dry run after 2027-01-01 reset."
+    "next": "After merge: confirm the next hourly record run (:33) finishes under 20 min with 2026-12-22 deferred or graded; if read_posts for closed dates stays slow, skip re-reading closed dates' posts (state first). Workflow file stays with chatgpt; no change to it. Neon R001 after 2027-01-01 reset."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

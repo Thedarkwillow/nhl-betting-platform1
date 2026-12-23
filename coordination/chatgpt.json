@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-23T18:53:36.813Z",
+  "updatedAt": "2026-12-23T19:56:11Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -615,12 +615,13 @@
         "docs/development-reports/2026-12-21-uncapped-production-and-context-diagnostics.md"
       ],
       "dependsOn": "Standing owner transfer Dec21; no other lane files edited, all 27 open PR changed paths reviewed and no overlaps. #1334 merged and ordinary serialized delivery/role jobs active; no manual trigger. Scope counts-only, no source qualification or runtime/expiry gate relaxation.",
-      "lastVerified": "Dec21 16:55 PT local 52/52 focused tests: unchanged exact market/clock/identity/sides, immutable receipt and quota, lineup/injury, all six per-route delivery deferral/receipt/dedup. New counts report provider event contract, exact identity/clock/crosswalk, market/quote/pair rejection by fixed market, and actual research disposition per tier/sport/type. Not yet hosted/live.; #1335 merged 4bdae5e8, all eight applicable checks passed; full 3542 tests, 3512 pass and 30 intentional skips. Actual push 50947916626 pending at 17:47 PT; verify confirmed route receipt and counts-only dispositions.; Dec22 02:09–02:53 PT actual automatic runs 51028071240/51031045852/51034040489/51036992123 confirm 526 further research-only messages: NBA Goblin142/Standard144, NHL Goblin227/Standard13, NFL0, no failures or unconfirmed claims. Latest 128/128 candidates confirmed, 616 pending context, zero complete/qualified. #1387 Infrastructure scoped record label/priority repair active, no overlap; comments request exact NHL per-offered-side market/line aggregate using already-loaded results.\nDec22 12:52 PT actual role run 51164843416 job 158021683675: 13 near games, NBA 30 expected lineup/34 adverse/1817 quote pairs, NHL 0/5 matched lineup games, 20 adverse/626 quote pairs, 3770 outcome-level player_team_unmatched, 36 new verified historical PP rows (10 positive), 156 shot-quality readbacks/154 complete, zero chronological xG holdout. Earlier 51163460098 verified another 72 PP rows across two reads (46 positive), 493 NHL quotes, 3430 outcome-level team misses. Both six free requests/zero paid. #1421 exact head 27ebaaeb, red-test reproduced exact code/alias rejection, 25 focused tests pass. #1422 exact head 5193b2a9, 17 lineup tests passed; new counts distinguish conflict versus unavailable identity and early official report acceptance; no source route or gate change. Two PRs nonoverlapping, CI pending.",
-      "next": "Verify all hosted checks, exact head/clean/no overlap and merge outside protections. Inspect normal actual readbacks for team alias outcome vs missing/unrecognized/ambiguous, exact same-ID pair/date conflict counts and retained exact official early NBA adverse reports. Do not assume the previous rejected source rows were aliases or date errors. No source replay or positive participation inference.",
+      "lastVerified": "2026-12-23 11:33 PT ordinary role run 51412630880 job 158876614470: 145 NBA expected role rows, zero explicit positive pregame roster; 109 adverse rows (108 actual official game rows, 23 early); 3 free requests, zero paid. NBA odds payload_too_large at 32 MiB; no completed response size, zero exact quote pairs. #1492 exact 6e4ccb82cb3a8d9cd0208c52509a88e90489ebf1, 29/29 local (red→green 33 MiB synthetic).",
+      "next": "Verify all applicable exact-head CI, current main/claims and clean mergeability; merge #1492 if green then next ordinary role readback: NBA cap 64 MiB only, no extra requests, no quota/daily claim replay. Check actual exact odds pairs and same-score matches with a new timely board, separately from independent fit; no qualification.",
       "prs": [
         1335,
         1421,
-        1422
+        1422,
+        1492
       ]
     },
     {
@@ -797,8 +798,8 @@
         1449,
         1460
       ],
-      "lastVerified": "Dec22 owner 10:02 PT supplied two exact locally tested repairs (13/13). NBA 50936972985 had zero selected tracking targets; code query parameter denied by existing quota allowlist, not proven cause of zero targets. NHL PP 68 eligible, 8 attempted, five final-identity and three goal-identity rejections; shootout handling defect verified in fixture, actual rejected finals not established as shootouts. Current main and all active claims/open PR changed paths reconciled; no overlap.\nDec22 14:59 PT: #1412 merged; #1430 local 9/9 and CI queued. Owner instructed immediate work; bounded NHL special-teams main run 51191048496 manually dispatched and queued; no active run at dispatch. Separate PP collector new exact retained-summary bridge red reproduced, 8/8 PP tests and 17/17 combined local tests pass. Main/all 30 open PR changed filenames and three Claude lanes had no competing overlap on the new collector path.\nDec22 23:57 PT: Ordinary 51275313294 job 158389635484 23:29 PT: 3 new verified live Event Summary TOI fallback (0 retained reuse, 980 already archived, 84 bounded requests, 12 TOI HTTP400); 9 failures: six positions, one SO period count, one strength reconstruction, one summary team name; 9 holds verified, 29 recently held skipped, 10 unpublished skipped. #1460 head 4cd5a6977c63f9a39afd6d54fea0b5c61968c12b: equivalent markup heading rejection reproduced and fixed, strict exact team equality retained, counts-only position/period/strength details; 43/43 local, hosted pending. Actual source cause of real heading rejection not proven.",
-      "next": "Verify exact #1460 all applicable hosted checks and no competing changes before eligible merge; inspect subsequent ordinary collector logs and immutable readback, no repeat source calls or hold deletion. NBA new UTC-day claim boundary Dec23 16:00 PT unchanged.",
+      "lastVerified": "2026-12-23 11:49 PT run 51417488282 job 158877187342: 14 new exact stored 2025 special-teams games, 983 already archived; 23 HTTP400 official TOI and fallback attempts, 14 verified live, 0 retained-source reuse; 8 exact forward position conflicts, 1 five-period shootout shape, 9 markers verified, 38 recent holds skipped. Evidence #1460 comment 8006698055. NBA tracking already_claimed at 11:33 PT; no forced replay.",
+      "next": "Maintain strict position/identity/strength reconciliation: investigate conflicting official position and explicit SO period shape from retained independently verified source evidence only, no inferred correct feed or guessed omitted period. New UTC day Dec23 16:00 PT, next ordinary collector only. Continue actual current PP1/PP2 and independent fit evidence.",
       "dependsOn": "Existing documented free PropLine plays route with on_court by default; existing official NHL final sources and original immutable receipts, no additional paid calls, no source rights expansion."
     },
     {
@@ -861,8 +862,8 @@
         1483,
         1489
       ],
-      "lastVerified": "Dec23 07:57 PT: #1483 merged 5d826ba753ceeb84d23043db2ec6c3275e67ef2c, all five applicable hosted suites green, full regression 3797 tests / 3767 pass / 30 pinned skips, zero failures; 14/14 focused producer+consumer fixture tests. Main exact three file blob digests match head. Existing restricted verified ESPN five-starter history read through bounded team indices, exact positive minutes/identity/event clock and conflict quarantine. Production source/readback not verified. Discord 51372108909 at 07:54 PT predates merge: NBA 9,896 looks, 1,069 lineup research scored / 935 changed; zero historical roles, 16 missing role receipts, zero quotes/fits; 3,284 Goblin and 2,197 Standard pending, zero complete. 60 NBA Goblin + 61 NBA Standard incomplete-context research delivery receipts, 3,407 deferred, no failures. NHL zero eligible, NFL source unavailable.; Dec23 10:49 PT #1489 exact 1e7e596a prepared/PR open, 15/15 targeted local source/consumer tests and syntax pass. Per-team queried, verified, missing, invalid, read-failed and admitted-row counters preserve strict historical readback. Actual consumer run 51409845032 still active; do not duplicate. No production acceptance yet.",
-      "next": "Verify ordinary eligible production role/profile receipt and exact historical starter/nonstarter coverage plus actual independent paired workload effect. Zero production current participation claims from archive history. Preserve no new provider calls, no extra schedule, no frozen changes, no gate promotion.",
+      "lastVerified": "2026-12-23 11:33 PT ordinary run 51412630880: 60/60 readback games, 1018 player-games, 96 historical starter teams and 22 indexed starter teams; #1489 merged 53ac1694 following seven green hosted checks. Historical receipt readback verified, no current roster confirmation from historical roles.",
+      "next": "Check next ordinary fresh board on #1489 diagnostics with newly available timely source receipts; per-team missing/invalid/verified counts and same exact starter/bench cohort sample, real score differences and independent prospective grades; never treat prior starter as current positive participation.",
       "dependsOn": "Existing claimed scripts/research-nba-reconciled-fouls.cjs and tests; latest active Claude lanes and all open PR paths checked; no current competing claim on these three paths. Prior broad blocked temporary claim is not used as authority."
     }
   ],

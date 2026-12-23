@@ -106,8 +106,10 @@ function missReason(sport,o,status,events){
  return "other: "+(status??"unmatched");
 }
 const {horizon}=require("./current-independent-identity.cjs");
+const pairKey=(sport,o)=>[teamIdentityKey(sport,o.team),teamIdentityKey(sport,o.opponent)].sort().join("|");
 function laneCounts(sport,offers,events,at){
  const own=events.filter(e=>e.sport===sport),usable=offers.filter(Boolean),res=usable.length?M.prepareIdentities({identityEvents:own,offers:usable},at):[];
+ const matchedPairs=new Set(usable.filter((_,i)=>res[i].evidence).map(o=>pairKey(sport,o)));
  const out={offers:offers.length,withoutIdentityFields:offers.length-usable.length,matched:0,unmatched:0,reasons:{}};
  res.forEach((x,i)=>{if(x.evidence){out.matched++;return;}out.unmatched++;const o=usable[i],k=missReason(sport,o,x.status,own),r=out.reasons[k]??={offers:0,players:new Set(),teams:new Set(),games:new Set(),positions:{}};
   r.offers++;r.players.add(M.teamIdentityKey(sport,o.team)+"|"+M.identityKey(sport,o.player));r.teams.add(M.teamIdentityKey(sport,o.team));r.games.add([M.teamIdentityKey(sport,o.team),M.teamIdentityKey(sport,o.opponent)].sort()+"|"+o.startAt);
@@ -119,7 +121,9 @@ function laneCounts(sport,offers,events,at){
    const ahead=(dt(o.startAt)-dt(at))/3600000<=horizon(sport)?"inside identity horizon":"beyond identity horizon",add=(f,key)=>{(r[f]??={})[key]=(r[f][key]??0)+1;};
    add("startsAhead",ahead);
    const t=teamIdentityKey(sport,o.team),v=teamIdentityKey(sport,o.opponent),gaps=own.filter(e=>{const q=e.teams.map(x=>teamIdentityKey(sport,x.code));return t&&v&&q.includes(t)&&q.includes(v);}).map(e=>(dt(o.startAt)-dt(e.startAt))/60000).sort((x,y)=>Math.abs(x)-Math.abs(y));
-   if(gaps.length)add("startGapMinutes",String(gaps[0]));}});
+   if(gaps.length){add("startGapMinutes",String(gaps[0]));if(o.boardMarket)add("markets",o.boardMarket);
+    // Does the same board also list this team pair at the identity start, i.e. two start times for one game?
+    add("sameGameAlsoMatched",matchedPairs.has(pairKey(sport,o))?"yes":"no");}}});
  for(const r of Object.values(out.reasons)){r.players=r.players.size;r.teams=r.teams.size;r.games=r.games.size;}
  return out;
 }
@@ -130,7 +134,7 @@ function partnerOffers(sport,rows,at){
  for(const tuple of rows){const r=Object.fromEntries(PARTNER_COLUMNS.map((k,i)=>[k,tuple[i]]));
   if(r.combo!==false){skipped.combo++;continue;}
   if(r.status!=="pre_game"||!(dt(r.eventStartsAt)>dt(at))){skipped.notPregame++;continue;}
-  offers.push(r.player&&r.team&&r.opponent?{sport,player:r.player,team:r.team,opponent:r.opponent,position:r.position??undefined,startAt:new Date(dt(r.eventStartsAt)).toISOString(),observedAt:at}:null);}
+  offers.push(r.player&&r.team&&r.opponent?{sport,player:r.player,team:r.team,opponent:r.opponent,position:r.position??undefined,startAt:new Date(dt(r.eventStartsAt)).toISOString(),observedAt:at,...(typeof r.market==="string"?{boardMarket:r.market}:{})}:null);}
  return {offers,skipped};
 }
 async function lanes(a,{date,slot}){

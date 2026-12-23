@@ -29,6 +29,8 @@ test("a missing game reports its distance from the identity horizon and the sign
  const none=c.reasons["event: no identity event for the team pair"];
  a.deepEqual(none.startsAhead,{"inside identity horizon":1,"beyond identity horizon":1});a.equal(none.startGapMinutes,undefined);
  a.equal(c.matched,0);
+ const both=D.laneCounts("NFL",[offer("Alpha One"),offer("Alpha One",{startAt:"2026-12-23T01:10:00Z",boardMarket:"Receptions"}),offer("Foxtrot Six",{team:"MIA",opponent:"NE",startAt:"2026-12-23T01:10:00Z"})],events,at).reasons["event: same pair, different start"];
+ a.deepEqual(both.sameGameAlsoMatched,{yes:1,no:1});a.deepEqual(both.markets,{Receptions:1});
 });
 test("partner rows: combos and started games are left out, unmapped markets are kept",()=>{
  const row=x=>COLUMNS.map(k=>({player:"Alpha One",team:"BUF",opponent:"NYJ",position:"WR",eventStartsAt:start,status:"pre_game",combo:false,market:"Some new market",...x})[k]??null);

@@ -101,3 +101,29 @@ test("one-team games stay unbound when the opponent label is absent, partial, sh
  assert.equal(await reason(oneTeam("Bravo Esports"),labelled(history(),{...LABELS,"30":"Bravo Esports"})),"opponent_label_ambiguous");
  assert.equal(await reason(oneTeam("Bravo Esports"),history()),"opponent_label_not_found_own_label_differs");
 });
+// An earlier game frozen on two exact rosters, in which the partner calls team 20 "BRV".
+const EARLIER="morning/esports-partner-offers-v1/2026-11-24/0400-CS2.json",BEFORE=new Date("2026-11-24T12:00:00Z");
+async function withEarlierGame(h,bravo="BRV",opponent="BRV"){
+ const a=memArchive(),at=o=>({...o,providerGameId:"g0",projectionId:"e"+o.projectionId,eventStartsAt:"2026-11-24T18:00:00Z"});
+ a.s.set(EARLIER,Buffer.from(JSON.stringify({kind:"restricted_partner_esports_offer_capture_v1",title:"CS2",capturedAt:BEFORE.toISOString(),rows:[offer("101","alpha0","Alpha"),offer("102","alpha1","Alpha"),offer("201","bravo0",bravo)].map(at)})));
+ assert.equal((await S.freeze(a,EARLIER,{now:()=>BEFORE,history:h})).binding.bound,1);
+ a.s.set(KEY,capture(["301","302","303"].map((p,i)=>({...offer(p,"charlie"+i,"Charlie"),opponent}))));return a;
+}
+test("a one-team game binds through a partner label learned from an earlier two-roster game, under its own rule and score group",async()=>{
+ const h=labelled(history()),a=await withEarlierGame(h),r=await S.freeze(a,KEY,{now:()=>NOW,history:h});
+ assert.equal(r.binding.bound_learned_label,1);assert.equal(r.binding.boundOffers,3);assert.deepEqual(r.binding.learnedLabels,{docs:1,captureMismatch:0,games:1,labels:2,ambiguous:0,inactiveTeamRows:0});
+ for(const x of JSON.parse(a.s.get(r.key).toString()).rows){assert.equal(x.bp.rule,"one_team_roster_label_from_bound_game");assert.equal(String(x.bp.teamId),"30");assert.equal(String(x.bp.opponentId),"20");}
+ const later=labelled(history(match(9999,Date.parse(START),"20","30",P2,P3,20))),g=await S.grade(a,{now:()=>new Date("2026-12-05T12:00:00Z"),history:later});
+ assert.equal(g.scores["prospective:Standard:learned_label"]?.n,3);
+});
+test("a learned label is refused when it is unseen, points to two teams, is the same team, or its capture changed",async()=>{
+ const h=labelled(history()),run=async(a)=>{const r=await S.freeze(a,KEY,{now:()=>NOW,history:h});assert.equal(r.binding.boundOffers,0);return r.binding;};
+ assert.deepEqual((await run(await withEarlierGame(h,"BRV","Bravo"))).similarDatasetLabelNotUsed,{yes:1,no:0});
+ assert.deepEqual((await run(await withEarlierGame(h,"BRV","Unknown Five"))).similarDatasetLabelNotUsed,{yes:0,no:1});
+ const changed=await withEarlierGame(h);changed.s.set(EARLIER,Buffer.concat([changed.s.get(EARLIER),Buffer.from("\n")]));
+ assert.equal((await run(changed)).learnedLabels.captureMismatch,1);
+ const idx=S.recentIndex(h.records,names,NOW.getTime()),rows=oneTeam("BRV"),b=S.bindGame(rows,idx),none=new Map();
+ assert.equal(S.bindOneTeam(rows,b,none,new Map([["brv",new Set(["20","30"])]])).reason,"learned_label_ambiguous");
+ assert.equal(S.bindOneTeam(rows,b,none,new Map([["brv",new Set(["10"])]])).reason,"opponent_is_same_team");
+ const stale=await S.learnedLabels(await withEarlierGame(h),{canon:x=>x,active:new Set(["10"]),beforeMs:NOW.getTime()});assert.equal(stale.idx.has("brv"),false);assert.equal(stale.stats.inactiveTeamRows,1);
+});

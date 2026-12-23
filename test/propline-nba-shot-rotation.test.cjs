@@ -172,3 +172,17 @@ test("documented PropLine final scores do not require an undocumented completed 
  d.play.final=false;a.throws(()=>reconcile(d.target,d.score,raw(d.play),raw(d.stats),at));
  d.play.final=true;d.stats.status="in_progress";a.throws(()=>reconcile(d.target,d.score,raw(d.play),raw(d.stats),at));
 });
+
+test("native NBA game/person/action IDs must be exact scalars; explicit final conflicts fail closed",()=>{
+ const d=data();d.play.nba_game_id=Number(d.target.id);d.play.players[0].nba_person_id="1";
+ a.equal(reconcile(d.target,d.score,raw(d.play),raw(d.stats),at).eventId,d.target.id);
+ for(const mutate of [
+  q=>q.play.nba_game_id=[q.target.id],
+  q=>q.play.players[0].nba_person_id=[1],
+  q=>q.target.doc.rows[0].playerId=[1],
+  q=>q.play.plays[0].id=[1],
+  q=>q.play.plays[0].player_id=["nba:1"],
+  q=>q.play.completed=false,
+  q=>q.stats.completed=false
+ ]){const q=data();mutate(q);a.throws(()=>reconcile(q.target,q.score,raw(q.play),raw(q.stats),at));}
+});

@@ -12,3 +12,4 @@
 - Other checks: the many cancelled runs at 08:06-08:27Z (finals watchdog, paper grade summary, Elite Strikers alerts, Early-line) were concurrency supersessions from the burst of website report commits. Finals watchdog runs after them succeeded (latest 51286368225), and Elite Strikers alerts 51285852426 succeeded.
 - Neon: still locked by the free-plan data-transfer quota until 2027-01-01. No Neon reads or writes this run.
 - No dispatches or Discord sends.
+- Closed `ci-20261223-readiness-oom-recurrence`: #1447 merged at 05:49Z, and readiness 51282494439 and 51284230936 succeeded afterwards.

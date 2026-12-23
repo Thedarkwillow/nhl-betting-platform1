@@ -117,3 +117,36 @@ test("score target diagnostics distinguish rejection stages without accepting un
  for(const [rows,expected] of cases){const reasons=[];a.equal(scoreMatch(rows,target,x=>reasons.push(x)),null);a.deepEqual(reasons,[expected]);}
  const reasons=[];a.equal(scoreMatch([score],target,x=>reasons.push(x)),score);a.deepEqual(reasons,[]);
 });
+
+test("exact provider integer event IDs are reconciled when JSON endpoints use different scalar types",()=>{
+ const d=data();d.score.id=123;d.play.event_id="123";d.stats.id=123;
+ a.equal(scoreMatch([d.score],d.target),d.score);
+ const g=reconcile(d.target,d.score,raw(d.play),raw(d.stats),at);a.equal(g.eventId,d.target.id);
+ for(const invalid of [0,-1,1.1,Number.MAX_SAFE_INTEGER+1,["123"],true,"123.0"]){
+  a.equal(scoreMatch([{...d.score,id:invalid}],d.target),null);
+ }
+ d.stats.id="124";a.throws(()=>reconcile(d.target,d.score,raw(d.play),raw(d.stats),at));
+ d.stats.id="00123";a.throws(()=>reconcile(d.target,d.score,raw(d.play),raw(d.stats),at));
+});
+
+test("missing eligible official finals must not consume the daily tracking claim or provider quota",async()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{createHash}=require("node:crypto");
+ const {collect}=require("../scripts/propline-nba-shot-rotation.cjs"),{immutable}=require("../scripts/morning-board-identity-join.cjs");
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"nba-tracking-preflight-")),saved=new Map();
+ const archive={read:async key=>saved.get(key)??null,putIfAbsent:async(key,b)=>{if(saved.has(key))return false;saved.set(key,b);return true;}};
+ const dir=path.join(root,"research/pickfinder-public-validation-v1/nba-final-history");
+ const d=data(),calls=[],request=async url=>{calls.push(url);return raw(url.includes("/scores?")?[d.score]:url.endsWith("/plays")?d.play:d.stats)};
+ try{
+  // Repository/runner might not have the official-final directory yet.
+  const absent=await collect(archive,{root,clock:()=>at,store:immutable,request});
+  a.equal(absent.status,"no_verified_retained_final_targets");a.equal(absent.retainedFinals,0);a.equal(calls.length,0);a.equal(saved.size,0);
+  fs.mkdirSync(dir,{recursive:true});
+  const empty=await collect(archive,{root,clock:()=>at,store:immutable,request});
+  a.equal(empty.status,"no_verified_retained_final_targets");a.equal(calls.length,0);a.equal(saved.size,0);
+  const final=raw({...d.target.doc,kind:"nba_official_web_final_history_v1",gameId:Number(d.target.id),officialFinalClockVerified:true,sourceUrl:"https://www.nba.com/game/bbb-vs-aaa-"+d.target.id+"/box-score",scheduleEvidence:{independentResponseSha256:"a".repeat(64)}});
+  fs.writeFileSync(path.join(dir,createHash("sha256").update(final).digest("hex")+".json"),final);
+  const recovered=await collect(archive,{root,clock:()=>at,store:immutable,request});
+  a.equal(recovered.status,"restricted_shot_packet_readback_verified");a.equal(recovered.games,1);a.equal(calls.length,3);
+  const repeat=await collect(archive,{root,clock:()=>at,store:immutable,request});a.equal(repeat.status,"existing_shot_packet_no_refetch");a.equal(calls.length,3);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

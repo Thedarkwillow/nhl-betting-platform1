@@ -39,6 +39,8 @@ function rosterJoin(sport,offers,identityEvents,at){
   counts[status]=(counts[status]??0)+1;
   if(status==="research_roster_match")resolved.push({offerId:r.offerId,providerPlayerId:r.providerPlayerId,providerEventId:r.providerEventId,
    playerId:o.playerId,eventId:o.eventId,team:o.team,opponent:o.opponent,observedAt:o.observedAt,
+   // Present only when the scheduled start replaced a later listed one (NBA, 10 minutes).
+   ...(o.listedStartAt?{startAt:o.startAt,listedStartAt:o.listedStartAt}:{}),
    identityEvidence:m.evidence,scope:r.scope??null});
  }
  return {sport,sourceRows:offers.length,matchedRows:resolved.length,counts,resolved,researchOnly:true,appAvailabilityVerified:false};

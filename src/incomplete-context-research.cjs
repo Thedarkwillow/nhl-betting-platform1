@@ -13,7 +13,9 @@ const code=x=>typeof x==="string"&&/^[A-Z0-9]{2,5}$/.test(x);
 const id=x=>typeof x==="string"&&x.length>0&&x.length<=256;
 const canon=x=>({JAC:"JAX",LA:"LAR",WSH:"WAS",AZ:"ARI"}[x]??x);
 const clean=x=>x.replace(/[_*~|\\]/g," ");
-const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
+// Hoist immutable formatters: a large fresh board invokes these for every candidate and prior post.
+const dayFormat=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}),timeFormat=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"numeric",minute:"2-digit"});
+const day=t=>dayFormat.format(new Date(t));
 const nativeKey=(r)=>JSON.stringify([r.player,r.market,r.line,dt(r.gameStartAt)]);
 const proofKey=(o,r)=>JSON.stringify([String(o.offerId),r.tier,r.side,r.market,r.line,dt(r.gameStartAt)]);
 const validMass=p=>p&&["higher","lower","tie"].every(k=>Number.isFinite(p[k])&&p[k]>=0&&p[k]<=1)&&Math.abs(p.higher+p.lower+p.tie-1)<1e-8;
@@ -100,7 +102,7 @@ function collect(fresh,proofs,now,convert){
 }
 function item(v){
  const m={tier:v.tier,offerId:v.offerId,sport:v.sport,sourceDigest:v.sourceDigest,observedAt:v.observedAt,player:v.player,team:v.team,opponent:v.opponent,market:v.market,line:v.line,side:v.side,gameStartAt:v.gameStartAt,score:v.score,researchContext:"incomplete",candidateId:v.candidateId,contextRevision:v.revision,playerId:v.playerId,eventId:v.eventId,providerPlayerId:v.providerPlayerId,providerEventId:v.providerEventId};
- const time=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"numeric",minute:"2-digit"}).format(new Date(v.gameStartAt));
+ const time=timeFormat.format(new Date(v.gameStartAt));
  const content="**"+LABEL+"**\nPrizePicks "+v.sport+" "+(v.tier==="goblin"?"Goblin":"Standard")+" · "+v.team+" vs "+v.opponent+" · "+time+" PT\n**"+clean(v.player)+" — "+v.side+" "+v.line+" "+clean(v.market)+"**\nMissing: "+v.missing.map(x=>x.replaceAll("_"," ")).join(", ")+".\nParticipation: "+v.participation+". Historical shadow ranking only; no calibrated probability or confidence claim. Partner receipt observed "+v.observedAt+". Recheck availability before start.";
  return {id:H(JSON.stringify(["incomplete-context-research-v1",v.candidateId,v.revision])),dest:v.tier+"Watchlist",platform:"PrizePicks",deliveryType:"incompleteContextResearch",expiresAt:v.validUntil,content,members:[m]};
 }
@@ -127,17 +129,24 @@ function select(rows,posted,limit=Infinity,now=Date.now()){
  for(const m of posted??[]){for(const k of [postKey(m),displayKey(m),...(m.playerId&&m.eventId?[familyKey(m)]:[])]){const a=old.get(k)??[];a.push(m);old.set(k,a);}}
  for(const v of rows){
   if(v.status!=="pending")continue;
-  const m=item(v).members[0],past=[...(old.get(postKey(m))??[]),...(old.get(familyKey(m))??[]),...(old.get(displayKey(m))??[])];
+  // The exact history keys use candidate fields directly; render only admitted messages.
+  const past=[...(old.get(postKey(v))??[]),...(old.get(familyKey(v))??[]),...(old.get(displayKey(v))??[])];
   if(past.some(x=>x.researchContext!=="incomplete"||x.contextRevision===v.revision||x.candidateId!==v.candidateId))continue;
   const k=v.sport+"|"+v.tier+"|"+v.model,a=groups.get(k)??[];a.push(v);groups.set(k,a);
  }
  for(const a of groups.values())a.sort((x,y)=>urgent(x)-urgent(y)||y.score-x.score||dt(x.gameStartAt)-dt(y.gameStartAt)||x.candidateId.localeCompare(y.candidateId));
  for(const distinct of [true,false]){
+  // Within a pass used market/event sets only grow. Previously skipped prefixes
+  // cannot become eligible; reset cursors for the second pass (game reuse).
+  // Retain queue heads and splice order exactly, including skipped prefixes.
+  const cursors=new Map();
   let progress=true;while(progress&&out.length<limit){
    progress=false;
    const queues=[...groups.values()].filter(a=>a.length).sort((a,b)=>dt(a[0].gameStartAt)-dt(b[0].gameStartAt)||a[0].candidateId.localeCompare(b[0].candidateId));
    for(const a of queues){
-    const i=a.findIndex(v=>!usedMarket.has(marketKey(v))&&(!distinct||!used.has(v.sport+"|"+v.eventId)));if(i<0)continue;
+    let i=cursors.get(a)??0;
+    while(i<a.length&&(usedMarket.has(marketKey(a[i]))||(distinct&&used.has(a[i].sport+"|"+a[i].eventId))))i++;
+    cursors.set(a,i);if(i===a.length)continue;
     const [v]=a.splice(i,1);out.push(v);used.add(v.sport+"|"+v.eventId);usedMarket.add(marketKey(v));progress=true;if(out.length===limit)break;
    }
   }

@@ -194,3 +194,29 @@ test("fallback access denial stops globally and does not try more sources",async
  const r=await runArchive({archive:fakeArchive(),client:async u=>u.includes("/scores/htmlreports/")?{ok:false,status:403}:base(u),seasons:[2026,2025],delayMs:0,maxGames:1,maxRequests:20,now:()=>"2026-12-22T12:00:00Z"});
  assert.equal(r.stored,0);assert.equal(r.requests,4);assert.equal(r.stoppedBy,"http_403");assert.equal(r.officialToiFallback.failures.http_403,1);
 });
+
+test("one-second official Event Summary workload cannot substitute for a missing boxscore TOI",()=>{
+ const P=require("../src/nhl-power-play-evidence.cjs"),f=fullToiFallbackFixture();
+ const expected={eventId:String(f.game.id),startAt:f.game.startTimeUTC,teams:["AAA","BBB"]},p=f.game.playerByGameStats.awayTeam.forwards[1];
+ f.html=f.html.replace(/<tr><td>2<\/td><td>C<\/td><td>TEST2, PLAYER<\/td>.*?<\/tr>/,r=>r.replace("20:00","00:01").replace("20:00","00:01"));
+ p.toi="00:01";assert.equal(P.parse(f.html,f.game,f.landing,expected).find(r=>r.playerId==="2").totalSeconds,1);
+ for(const invalid of [undefined,null,"invalid","00:60"]){p.toi=invalid;assert.throws(()=>P.parse(f.html,f.game,f.landing,expected),/nhl_pp_toi_box_clock/);}
+});
+
+test("fallback identity and shootout diagnostics identify rejection stage without admitting malformed evidence",()=>{
+ const P=require("../src/nhl-power-play-evidence.cjs");
+ const checks=[
+  [f=>{f.game.playerByGameStats.awayTeam.forwards[0].sweaterNumber=99;},"nhl_pp_sweater_name_identity_sweater"],
+  [f=>{f.game.playerByGameStats.awayTeam.forwards[0].position="LW";},"nhl_pp_sweater_name_identity_position"],
+  [f=>{f.html=f.html.replace("TEST1, PLAYER","TEST1");},"nhl_pp_sweater_name_identity_format"],
+  [f=>{f.html=f.html.replace("TEST1, PLAYER","TEST1, OTHER");},"nhl_pp_sweater_name_identity_name"],
+  [f=>{f.html=f.html.replace("Test AAA","Wrong AAA");},"nhl_pp_summary_team_name"],
+  [f=>{f.html=f.html.replace("visitorsectionheading","badheading");},"nhl_pp_summary_team_marker"],
+  [f=>{f.game.periodDescriptor.periodType="SO";f.landing.periodDescriptor.periodType="SO";},"nhl_pp_shootout_periods_count"]
+ ];
+ for(const [mutate,reason] of checks){
+  const f=fullToiFallbackFixture();mutate(f);
+  assert.throws(()=>P.parse(f.html,f.game,f.landing,{eventId:String(f.game.id),startAt:f.game.startTimeUTC,teams:["AAA","BBB"]}),e=>e.message===reason);
+ }
+});
+

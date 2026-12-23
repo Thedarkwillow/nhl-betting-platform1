@@ -30,7 +30,8 @@ function parse(html,box,landing,expected){
   for(const p of skaters){if(!Number.isSafeInteger(p.playerId)||byId.has(p.playerId))throw Error("nhl_pp_duplicate_player");byId.set(p.playerId,tm.abbrev);points.set(p.playerId,0);goals.set(p.playerId,0);}
   const cls=side==="away"?"visitorsectionheading":"homesectionheading",marker=new RegExp('<td[^>]*colspan="3"[^>]*rowspan="2"[^>]*'+cls+'[^>]*>([^<]+)</td>','gi');
   const marks=[...html.matchAll(marker)];
-  if(marks.length!==1||canon(marks[0][1])!==canon(tm.placeName?.default+" "+tm.commonName?.default))throw Error("nhl_pp_summary_team");
+  if(marks.length!==1)throw Error("nhl_pp_summary_team_marker");
+  if(canon(marks[0][1])!==canon(tm.placeName?.default+" "+tm.commonName?.default))throw Error("nhl_pp_summary_team_name");
   const body=html.slice(marks[0].index),header=rows(body.slice(body.indexOf("</tr>")+5))[0];
   if(JSON.stringify(cells(header??""))!==JSON.stringify(["TOT","SHF","AVG","PP","SH","EV"]))throw Error("nhl_pp_summary_columns");
   const end=body.indexOf("TEAM TOTALS");if(end<0)throw Error("nhl_pp_summary_totals");
@@ -38,9 +39,16 @@ function parse(html,box,landing,expected){
   if(table.length!==18||new Set(table.map(r=>r[0])).size!==18)throw Error("nhl_pp_summary_skaters");
   for(const p of skaters){
    const r=table.find(x=>Number(x[0])===p.sweaterNumber),bname=canon(p.name?.default),nameParts=r?.[2].split(",")??[];
-   if(!r||r[1]!==p.position||nameParts.length!==2||!canon(nameParts[1])||canon(nameParts[1])[0]+canon(nameParts[0])!==bname)throw Error("nhl_pp_sweater_name_identity");
-   const [total,pp,sh,ev]=[r[9],r[12],r[13],r[14]].map(time);
-   if([total,pp,sh,ev].some(x=>x===null)||total<=0||Math.abs(total-(pp+sh+ev))>1||Math.abs(total-time(p.toi))>1)throw Error("nhl_pp_toi_reconcile");
+   // Counts-only fault categories, preserving the exact identity gate.
+   if(!r)throw Error("nhl_pp_sweater_name_identity_sweater");
+   if(r[1]!==p.position)throw Error("nhl_pp_sweater_name_identity_position");
+   if(nameParts.length!==2||!canon(nameParts[1]))throw Error("nhl_pp_sweater_name_identity_format");
+   if(canon(nameParts[1])[0]+canon(nameParts[0])!==bname)throw Error("nhl_pp_sweater_name_identity_name");
+   const [total,pp,sh,ev]=[r[9],r[12],r[13],r[14]].map(time),boxTotal=time(p.toi);
+   // Null is not zero seconds: JS subtraction would coerce a missing
+   // independent boxscore value to zero and accept a one-second summary.
+   if(boxTotal===null)throw Error("nhl_pp_toi_box_clock");
+   if([total,pp,sh,ev].some(x=>x===null)||total<=0||Math.abs(total-(pp+sh+ev))>1||Math.abs(total-boxTotal)>1)throw Error("nhl_pp_toi_reconcile");
    result.push({eventId:id,playerId:String(p.playerId),team:tm.abbrev,opponent:opp.abbrev,startAt:start,position:p.position,totalSeconds:total,ppSeconds:pp,shSeconds:sh,evSeconds:ev,powerPlayGoals:p.powerPlayGoals});
   }
  }
@@ -48,9 +56,11 @@ function parse(html,box,landing,expected){
  const periods=landing.summary?.scoring??[];
  // Shootout must follow three regulation periods and a scoreless overtime.
  // Require explicit period metadata; do not count shootout attempts as goals.
- if(shootout&&(!Array.isArray(periods)||periods.length!==4||
-   periods.some((p,i)=>p.periodDescriptor?.number!==i+1||p.periodDescriptor?.periodType!==(i===3?"OT":"REG")||!Array.isArray(p.goals))||
-   periods[3].goals.length!==0))throw Error("nhl_pp_shootout_periods");
+ if(shootout){
+  if(!Array.isArray(periods)||periods.length!==4)throw Error("nhl_pp_shootout_periods_count");
+  if(periods.some((p,i)=>p.periodDescriptor?.number!==i+1||p.periodDescriptor?.periodType!==(i===3?"OT":"REG")||!Array.isArray(p.goals)))throw Error("nhl_pp_shootout_periods_metadata");
+  if(periods[3].goals.length!==0)throw Error("nhl_pp_shootout_periods_overtime_goal");
+ }
  for(const period of periods){
   if(!Array.isArray(period.goals))throw Error("nhl_pp_goal_rows");
   for(const g of period.goals){
@@ -72,3 +82,4 @@ function parse(html,box,landing,expected){
  return result;
 }
 module.exports={parse,time};
+

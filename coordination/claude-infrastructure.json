@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-23T12:54:46Z",
+  "updatedAt": "2026-12-23T15:48:10Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -472,9 +472,10 @@
     "cg-20261221-profile-live-nfl-source",
     "cg-20261222-watchlist-record-handback (received 2026-12-22 10:50 UTC by the scheduled claude-infrastructure run; accepted for scripts/goblin-watchlist-record.cjs and test/watchlist-rolling-record.test.cjs only; other ChatGPT claims untouched)",
     "cg-20261222-nhl-market-side-record (received 2026-12-22 12:50 UTC; implemented as counts-only log line in PR for branch claude-infra/2026-12-22-nhl-market-side-counts; sender closes after production evidence)",
-    "cm-2026-12-22-runner-saturation (received 2026-12-23 10:50 UTC; this lane adds no long parallel jobs before 09:00 PT. Next: counts-only queued-time measurement for grade/freeze jobs in workflow-failure-supervisor, alert design reviewed before any new Discord message; no paid capacity)"
+    "cm-2026-12-22-runner-saturation (received 2026-12-23 10:50 UTC; this lane adds no long parallel jobs before 09:00 PT. Next: counts-only queued-time measurement for grade/freeze jobs in workflow-failure-supervisor, alert design reviewed before any new Discord message; no paid capacity)",
+    "cg-20261223-qual-report-size-22-slices (received 2026-12-23 15:45 UTC; addressed by #1475, merged 12:26Z: paper grade summary 51341815470 archived the full 8.2 MB report (sha256 11bfb798...) and published a 6.2 MB bounded copy, status published_and_verified commit 885b99c7, slices/gates/rejections untrimmed, 22 qualified slices. Sender may close after its own check of the per-slice independent calibration flag.)"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -526,20 +527,16 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-23T12:54:46Z",
-    "task": "04:45 PT scheduled run: per-call archive file cache for the as-of identity build in the watchlist record",
+    "at": "2026-12-23T15:48:10Z",
+    "task": "07:45 PT scheduled run: verify #1477 (identity-context cache) in production; acknowledge cg-20261223-qual-report-size-22-slices",
     "paths": [
-      "scripts/build-current-prop-identity-context.cjs",
-      "scripts/goblin-watchlist-record.cjs",
-      "test/current-prop-identity-context-cache.test.cjs",
-      "test/watchlist-rolling-record.test.cjs",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-23-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-identity-context-cache",
-    "lastVerified": "Record run 51332228492 (sha a0c77d2f, includes #1472) succeeded, record job 12:31-12:44Z. identityStats for 2026-12-22: 46 groups, 46 identity reads, identityMs 317468 of resolve_identities 331961 (findArchived 8.8 s, discover 2.3 s, match 3.2 s). Recorded 12-14..12-22 (12-21 no work); deferred 12-13 and 12-23 by time budget. Locally the uncached build() re-reads and re-hashes ~1.3 GB of committed archives per clock (NFL season docs 1.2 GB); with the cache, output is identical at 8 clocks (incl. NHL/NBA/NFL events) and the cache retains ~600 MB.",
+    "branch": "claude-infra/2026-12-23-0745-checkpoint",
+    "lastVerified": "#1477 verified: record run 51344166392 (sha 542c32dd, includes ff9c3ce8) record job 13:33-13:44Z (11 min) succeeded. identityMs for 2026-12-22 fell 317 s -> 102 s (46 groups). All dates 2026-12-13..2026-12-23 recorded in one run (12-21 no work), zero record_deferred_time_budget. Qualification report: paper grade summary 51341815470 (sha ff9c3ce8, includes #1475) published_and_verified commit 885b99c7: publicBytes 6,210,470, full report archived sha256 11bfb798... 8,198,790 bytes, 1,389 slices, 22 qualified, 16 beating neutral.",
     "running": [],
-    "next": "After merge, read identityStats.identityMs for 2026-12-22 in the next record run (expect well under 60 s) and confirm 12-13 and 12-23 get recorded. If the job's memory peaks, scope the cache further."
+    "next": "Optional: identity reads still ~2.2 s per clock after the first per-date build (~10-13 s cold per date); a run-wide cache would cut that but raises retained memory (~600 MB) for the whole job, so only do it if the record job nears its 20-min limit. Next: counts-only queued-time measurement for grade/freeze jobs (cm-2026-12-22-runner-saturation). Neon locked by free-plan transfer quota until 2027-01-01."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -570,16 +567,20 @@
     "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
   },
   "previousCheckpoint": {
-    "at": "2026-12-23T10:55:00Z",
-    "task": "02:45 PT scheduled run: verify #1463 in production, acknowledge runner-saturation handoff",
+    "at": "2026-12-23T12:54:46Z",
+    "task": "04:45 PT scheduled run: per-call archive file cache for the as-of identity build in the watchlist record",
     "paths": [
+      "scripts/build-current-prop-identity-context.cjs",
+      "scripts/goblin-watchlist-record.cjs",
+      "test/current-prop-identity-context-cache.test.cjs",
+      "test/watchlist-rolling-record.test.cjs",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-23-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-0245-checkpoint",
-    "lastVerified": "#1463 verified: record run 51301652277 (sha fd583c04) record job 09:58-10:12Z (13.4 min, success). Recorded 5 dates (12-22, 12-20, 12-19, 12-18, 12-17) vs 1 before; 12-22 read_posts 18 s (was 297 s), resolve_identities 429 s (was 473 s). Deferred 12-13..12-16 and 12-23 by time budget. Props Neon intake 51291091336 failed on the known Neon free-plan quota lock (until 2027-01-01).",
+    "branch": "claude-infra/2026-12-23-identity-context-cache",
+    "lastVerified": "Record run 51332228492 (sha a0c77d2f, includes #1472) succeeded, record job 12:31-12:44Z. identityStats for 2026-12-22: 46 groups, 46 identity reads, identityMs 317468 of resolve_identities 331961 (findArchived 8.8 s, discover 2.3 s, match 3.2 s). Recorded 12-14..12-22 (12-21 no work); deferred 12-13 and 12-23 by time budget. Locally the uncached build() re-reads and re-hashes ~1.3 GB of committed archives per clock (NFL season docs 1.2 GB); with the cache, output is identical at 8 clocks (incl. NHL/NBA/NFL events) and the cache retains ~600 MB.",
     "running": [],
-    "next": "Reduce 12-22 resolve_identities (per capture group findArchived/asOfIdentity cost); confirm deferred dates 12-13..12-16 are recorded by later runs; queue-time measurement for cm-2026-12-22-runner-saturation."
+    "next": "After merge, read identityStats.identityMs for 2026-12-22 in the next record run (expect well under 60 s) and confirm 12-13 and 12-23 get recorded. If the job's memory peaks, scope the cache further."
   },
   "pendingRequests": [
     {

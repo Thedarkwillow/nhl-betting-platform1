@@ -42,3 +42,14 @@
   - Cached and uncached outputs are byte-identical at 8 clocks, including NHL, NBA and 49 NFL events. Total build time across those 8 clocks fell from 51.8 s uncached to 7.9 s cached. The cache retains about 600 MB.
   - Tests pass 119/119: the record workflow's four test files, the identity-context callers' tests and the new `test/current-prop-identity-context-cache.test.cjs`.
 - Only failed run in the last 24 h: props Neon staging intake 51322226273, the known free-plan quota lock until 2027-01-01. Cancelled Early-line and paper-summary runs were concurrency supersessions. No Neon reads or writes, no dispatches and no Discord sends this run.
+
+## 07:45 PT scheduled run — #1477 production check
+
+- **#1477 verified.** Record run 51344166392 (sha 542c32dd, includes #1477): record job 13:33-13:44Z (11 min) succeeded, same-score-grade succeeded. `identityMs` for 2026-12-22 fell from 317 s to 102 s (46 groups, 46 reads). For the first time every date from 2026-12-13 to 2026-12-23 was recorded in one run (12-21 needed no work), with no `record_deferred_time_budget`.
+- What remains: each date's first build still takes about 10-13 s, then about 2.2 s per later clock. A cache shared across the whole run would remove the repeat cold builds, but it would hold about 600 MB for the whole job. Not worth it while the job finishes well inside its 20-min limit.
+- Acknowledged `cg-20261223-qual-report-size-22-slices`. #1475 (merged 12:26Z) already covers it. Paper grade summary 51341815470 archived the full 8,198,790-byte report (sha256 `11bfb798…`) and published a 6,210,470-byte bounded copy (`published_and_verified`, commit 885b99c7). Only the v4/V5 confidence-audit market bands were left out of the public copy. 1,389 slices, 22 qualified, 16 beating neutral.
+- Failures in the last 24 h:
+  - The 06:00 PT PrizePicks partner capture failed three times. The cause is an empty NHL board on a day with no NHL games, not missing data. claude-models' open PR #1481 handles it, so this lane did not touch it.
+  - Props Neon staging intake keeps failing on the known free-plan quota lock, which lasts until 2027-01-01.
+  - Traditional context readiness has succeeded since 13:15Z.
+- No Neon reads or writes, no dispatches and no Discord sends this run.

@@ -445,3 +445,34 @@ test("counts-only research dispositions preserve per-sport/tier deferral, actual
  }
  a.ok(!JSON.stringify(confirmed.researchDispositionByRoute).includes("Fixture"));
 });
+
+test("immutable no-post disposition binds original incomplete reservation and cannot override confirmation",async()=>{
+ const h=require("node:crypto"),digest=b=>h.createHash("sha256").update(b).digest("hex"),m=new Map();
+ const arch={putIfAbsent:async(k,v)=>m.has(k)?false:(m.set(k,v),true),read:async k=>m.get(k)||null};
+ const base="claim",item={id:"f".repeat(64),deliveryType:"incompleteContextResearch",dest:"goblinWatchlist",platform:"PrizePicks"},bytes=Buffer.from(JSON.stringify({at:new Date(now-120000).toISOString(),item,itemDigest:digest(JSON.stringify(item))})+"\n");
+ m.set(base+"-reserved.json",bytes);
+ a.equal(await D.noPostRead(arch,base),false);
+ await D.retainNoPost(arch,base,bytes,"admission_stopped_before_request",now);a.equal(await D.noPostRead(arch,base),true);
+ a.equal(m.has(base+"-confirmed.json"),false);
+ m.set(base+"-confirmed.json",Buffer.from("conflict"));await a.rejects(D.noPostRead(arch,base),/no_post_reservation/);m.delete(base+"-confirmed.json");
+ m.set(base+"-reserved.json",Buffer.from("modified"));await a.rejects(D.noPostRead(arch,base));await a.rejects(D.retainNoPost(arch,base,bytes,"admission_stopped_before_request",now),/no_post_reservation/);
+});
+test("bounded recovery separates full-page, absent and ambiguous exact messages from positive receipt",async()=>{
+ const base="claim",channel="711111111111111111",bot="611111111111111111",item={id:"f".repeat(64),content:"Recovery fixture"},atMs=now-120000;
+ const row={id:"811111111111111111",channel_id:channel,author:{id:bot},content:item.content,timestamp:new Date(atMs+1000).toISOString()};
+ for(const [rows,reason] of [[Array(100).fill(row),"history_page_full"],[[],"matching_message_missing"],[[row,{...row,id:"911111111111111111"}],"matching_message_ambiguous"],[[{...row,author:{id:"911111111111111111"}}],"matching_message_missing"]]){
+  const m=new Map([[base+"-reserved.json",Buffer.from(JSON.stringify({at:new Date(atMs).toISOString()}))]]),arch={read:async k=>m.get(k)||null,putIfAbsent:async(k,v)=>m.has(k)?false:(m.set(k,v),true)},counts=[],calls=[];
+  const ok=await D.recoverDelivery(arch,"fixture",channel,base,item,async(url,opts)=>{calls.push(opts.method);return {status:200,json:async()=>rows};},bot,()=>now,null,x=>counts.push(x));
+  a.equal(ok,false);a.deepEqual(counts,[reason]);a.deepEqual(calls,["GET"]);a.equal(m.has(base+"-confirmed.json"),false);
+ }
+ const m=new Map([[base+"-reserved.json",Buffer.from(JSON.stringify({at:new Date(atMs).toISOString()}))]]),arch={read:async k=>m.get(k)||null,putIfAbsent:async(k,v)=>m.has(k)?false:(m.set(k,v),true)},counts=[];
+ a.equal(await D.recoverDelivery(arch,"fixture",channel,base,item,async()=>({status:200,json:async()=>[row]}),bot,()=>now,null,x=>counts.push(x)),true);
+ a.deepEqual(counts,[]);a.equal(JSON.parse(m.get(base+"-confirmed.json")).kind,"discord_delivery_receipt_v2");
+});
+
+test("admission stop distinguishes no HTTP attempt from a stopped retry",async()=>{
+ let requests=0;
+ const c=async()=>{requests++;return {status:429,json:async()=>({retry_after:.001})};};
+ let v=await D.api(c,"fixture","POST","/fixture",{},async()=>false);a.equal(v.stopped,true);a.equal(v.attempted,0);a.equal(requests,0);
+ let check=0;v=await D.api(c,"fixture","POST","/fixture",{},async()=>check++===0);a.equal(v.stopped,true);a.equal(v.attempted,1);a.equal(requests,1);
+});

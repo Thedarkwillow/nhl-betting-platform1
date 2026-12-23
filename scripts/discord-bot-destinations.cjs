@@ -55,7 +55,7 @@ function digests(events,now){
 }
 async function api(client,token,method,path,body,beforeAttempt=null){
  for(let i=0;i<3;i++){
-  if(beforeAttempt&&!await beforeAttempt())return {status:409,ok:false,stopped:true};
+  if(beforeAttempt&&!await beforeAttempt())return {status:409,ok:false,stopped:true,attempted:i};
   const r=await client(API+path,{method,headers:{Authorization:"Bot "+token,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,redirect:"error",signal:AbortSignal.timeout(15000)});
   if(r.status===429){const j=await r.json().catch(()=>({}));await new Promise(s=>setTimeout(s,Math.min(10000,1000*(Number(j.retry_after)||1))));continue;}
   return r;}
@@ -401,33 +401,53 @@ function watchlistWindowException(t,flag){
 // Reserve in the archive before posting; confirm after a receipt whose channel matches. Ambiguous outcomes are not resent.
 // A previous reservation is never replayed. Confirm only a uniquely matching bot message in the exact
 // authorized destination, after the reservation and within the original HTTP retry horizon.
-async function recoverDelivery(a,token,channel,base,it,client,botId,now,record){
+const NO_POST_REASONS=new Set(["expired_or_protected_after_reservation","admission_stopped_before_request"]);
+async function retainNoPost(a,base,reservationBytes,reason,at){
+ if(!Buffer.isBuffer(reservationBytes)||!NO_POST_REASONS.has(reason)||!Number.isFinite(at))throw Error("no_post_contract");
+ const original=await a.read(base+"-reserved.json",{missingOk:true});
+ if(!Buffer.isBuffer(original)||!original.equals(reservationBytes)||await a.read(base+"-confirmed.json",{missingOk:true}))throw Error("no_post_reservation");
+ const key=base+"-not-posted.json",bytes=Buffer.from(JSON.stringify({kind:"discord_not_posted_v1",reservationDigest:hash(reservationBytes),reason,at:new Date(at).toISOString()})+"\n");
+ await a.putIfAbsent(key,bytes);const got=await a.read(key);
+ if(!Buffer.isBuffer(got)||!got.equals(bytes))throw Error("no_post_readback");
+}
+async function noPostRead(a,base){
+ const raw=await a.read(base+"-not-posted.json",{missingOk:true});if(!raw)return false;
+ const reservation=await a.read(base+"-reserved.json",{missingOk:true});
+ if(!Buffer.isBuffer(reservation)||await a.read(base+"-confirmed.json",{missingOk:true}))throw Error("no_post_reservation");
+ const p=JSON.parse(raw.toString()),r=JSON.parse(reservation.toString());
+ if(r?.item?.deliveryType!=="incompleteContextResearch"||r.itemDigest!==hash(JSON.stringify(r.item))||p?.kind!=="discord_not_posted_v1"||p.reservationDigest!==hash(reservation)||!NO_POST_REASONS.has(p.reason)||!(Date.parse(r.at)<=Date.parse(p.at)))throw Error("no_post_contract");
+ return true;
+}
+async function recoverDelivery(a,token,channel,base,it,client,botId,now,record,count=()=>{}){
+ const fail=k=>{count(k);return false;};
  try{
   const raw=await a.read(base+"-reserved.json",{missingOk:true});
   const reservation=JSON.parse(raw?.toString()??"null"),at=Date.parse(reservation?.at);
   if(it.deliveryType==="incompleteContextResearch"){
    const saved=reservation?.item;
-   if(saved?.id!==it.id||saved.dest!==it.dest||saved.platform!==it.platform||saved.deliveryType!==it.deliveryType||reservation.itemDigest!==hash(JSON.stringify(saved)))return false;
+   if(saved?.id!==it.id||saved.dest!==it.dest||saved.platform!==it.platform||saved.deliveryType!==it.deliveryType||reservation.itemDigest!==hash(JSON.stringify(saved)))return fail("reservation_item_invalid");
    it=saved; // Use the original admitted content and source clock, not a later board revision.
   }
-  if(!Number.isFinite(at)||at>now()-60000||!snow(botId))return false;
+  if(!Number.isFinite(at)||!snow(botId))return fail("reservation_invalid");
+  if(at>now()-60000)return fail("reservation_too_recent");
   const after=((BigInt(Math.max(0,at-1420070400000-1)))<<22n).toString();
   const response=await api(client,token,"GET","/channels/"+channel+"/messages?after="+after+"&limit=100");
-  if(response.status!==200)return false;
+  if(response.status!==200)return fail("history_read_unverified");
   const data=await response.json();
-  if(!Array.isArray(data)||data.length>=100)return false;
+  if(!Array.isArray(data))return fail("history_schema_unverified");
+  if(data.length>=100)return fail("history_page_full");
   const nonce=hash(base).slice(0,24);
   const hits=data.filter(j=>snow(j?.id)&&j.channel_id===channel&&j.author?.id===botId&&j.content===it.content&&
    Number.isFinite(Date.parse(j.timestamp))&&Date.parse(j.timestamp)>=at&&Date.parse(j.timestamp)<=Math.min(now(),at+120000)&&
    (it.deliveryType!=="incompleteContextResearch"||Date.parse(j.timestamp)<it.expiresAt)&&
    (j.nonce==null||String(j.nonce)===nonce));
-  if(hits.length!==1)return false;
+  if(hits.length!==1)return fail(hits.length?"matching_message_ambiguous":"matching_message_missing");
   const j=hits[0],key=base+"-confirmed.json",bytes=Buffer.from(JSON.stringify({kind:"discord_delivery_receipt_v2",proof:hash(channel+"|"+j.id)})+"\n");
   // If delivery was interrupted before confirmation, register the actually delivered picks with the original clock.
-  if(it.members?.length){if(!record)return false;await record(it.members,Date.parse(j.timestamp));}
+  if(it.members?.length){if(!record)return fail("manifest_writer_missing");try{await record(it.members,Date.parse(j.timestamp));}catch{return fail("manifest_recovery_unverified");}}
   await a.putIfAbsent(key,bytes);
-  const got=await a.read(key);return Buffer.isBuffer(got)&&got.equals(bytes);
- }catch{return false;}
+  const got=await a.read(key);if(!Buffer.isBuffer(got)||!got.equals(bytes))return fail("receipt_readback_unverified");return true;
+ }catch{return fail("recovery_read_or_write_failed");}
 }
 async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false,windowException=null,record=null,researchDeadline=Infinity}={}){
  if(windowException!==null&&items.some(it=>it.dest!=="goblinWatchlist"||it.deliveryType==="incompleteContextResearch"))throw Error("window_exception_scope");
@@ -442,9 +462,19 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   const key=tier!=="unverified"&&["NBA","NHL","NFL"].includes(sport)&&members.every(m=>m.sport===sport)?tier+"."+sport+"."+it.deliveryType:"unverified";
   const by=res.researchDispositionByRoute[key]??(res.researchDispositionByRoute[key]={});by[outcome]=(by[outcome]??0)+1;
  };
- const recover=async (channel,base,it)=>{if(!production||recoveryAttempts>=10)return false;recoveryAttempts++;
-  if(!await recoverDelivery(a,token,channel,base,it,client,botId,now,record))return false;
-  res.recoveredClaims=(res.recoveredClaims??0)+1;return true;};
+ const recoveryCount=k=>{const d=res.recoveryReasons??={};d[k]=(d[k]??0)+1;};
+ const recover=async (channel,base,it)=>{
+  // A verified pre-request terminal hold is not sent and never replayed.
+  // Old ambiguous reservations have no marker; keep their original hold.
+  if(it.deliveryType==="incompleteContextResearch"){
+   try{if(await noPostRead(a,base)){res.notPostedClaims=(res.notPostedClaims??0)+1;markResearch(it,"notPostedClaims");return;}}
+   catch{recoveryCount("no_post_proof_unverified");res.unconfirmedClaims++;markResearch(it,"unconfirmedClaims");return;}
+  }
+  if(!production||recoveryAttempts>=10){recoveryCount("recovery_budget_or_mode");res.unconfirmedClaims++;markResearch(it,"unconfirmedClaims");return;}
+  recoveryAttempts++;
+  if(!await recoverDelivery(a,token,channel,base,it,client,botId,now,record,recoveryCount)){res.unconfirmedClaims++;markResearch(it,"unconfirmedClaims");return;}
+  res.recoveredClaims=(res.recoveredClaims??0)+1;res.alreadyClaimed++;markResearch(it,"alreadyClaimed");
+ };
  if(production&&(!cfg.verifiedSchema||cfg.status!=="enabled"||!snow(botId)))throw Error("production_config_unverified");
  for(const it of items){
   if(blocked(now())){res.protectedWindow=true;break;}
@@ -482,19 +512,20 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
     else{res.unconfirmedClaims++;markResearch(it,"unconfirmedClaims");}
     continue;
    }
-   if(await a.read(ledger(channel)+"-reserved.json",{missingOk:true})){if(await recover(channel,ledger(channel),it)){res.alreadyClaimed++;markResearch(it,"alreadyClaimed");}else{res.unconfirmedClaims++;markResearch(it,"unconfirmedClaims");}continue;}
+   if(await a.read(ledger(channel)+"-reserved.json",{missingOk:true})){await recover(channel,ledger(channel),it);continue;}
   }
   const confirmedKey=base+"-confirmed.json",reservedKey=base+"-reserved.json",reservedAt=now();
   const reservation={at:new Date(reservedAt).toISOString(),...(incomplete?{item:it,itemDigest:hash(JSON.stringify(it))}:{})};
-  if(!await a.putIfAbsent(reservedKey,Buffer.from(JSON.stringify(reservation)+"\n"))){
+  const reservationBytes=Buffer.from(JSON.stringify(reservation)+"\n");
+  if(!await a.putIfAbsent(reservedKey,reservationBytes)){
    const existing=await a.read(confirmedKey,{missingOk:true});
    if(existing){let receipt;try{receipt=JSON.parse(existing.toString("utf8"));}catch{}if(receipt?.kind==="discord_delivery_receipt_v2"&&digest(receipt.proof)){res.alreadyClaimed++;markResearch(it,"alreadyClaimed");continue;}}
-   if(await recover(channel,base,it)){res.alreadyClaimed++;markResearch(it,"alreadyClaimed");}else{res.unconfirmedClaims++;markResearch(it,"unconfirmedClaims");}continue;
+   await recover(channel,base,it);continue;
   }
-  if(blocked(now())||(it.expiresAt!==undefined&&!(it.expiresAt>now()))){res.expired++;markResearch(it,"expired");continue;}
+  if(blocked(now())||(it.expiresAt!==undefined&&!(it.expiresAt>now()))){if(incomplete)await retainNoPost(a,base,reservationBytes,"expired_or_protected_after_reservation",now());res.expired++;markResearch(it,"expired");continue;}
   if(!incomplete&&production&&!fullContextDelivery.allowed(it,now())){res.fullContextHeld=(res.fullContextHeld??0)+1;markResearch(it,"held");continue;}
   const r=await api(client,token,"POST","/channels/"+channel+"/messages",{content:it.content,nonce:hash(base).slice(0,24),enforce_nonce:true,allowed_mentions:{parse:[]}},incomplete?()=>incompleteDelivery.allowed(a,it,now(),{load:freshBoard.load,protectedWindow}):null);
-  if(r.stopped){res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;markResearch(it,"held");continue;}
+  if(r.stopped){if(incomplete&&r.attempted===0)await retainNoPost(a,base,reservationBytes,"admission_stopped_before_request",now());res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;markResearch(it,"held");continue;}
   const j=r.status===200||r.status===201?await r.json():null;
   if(!j||!snow(j.id)||j.channel_id!==channel||(botId&&j.author?.id!==botId)||j.content!==it.content){res.failed++;markResearch(it,"failed");break;}
   const deliveredAt=Date.parse(j.timestamp);
@@ -537,7 +568,7 @@ async function productionIncompleteResearch(a,fresh,now,convert,posted,verifiedD
  const result=await incompleteDelivery.prepare(a,fresh,proofs,now,convert,posted,{load:freshBoard.load,clock,protectedWindow});
  return {...result,items:result.items.filter(x=>verifiedDestinations[x.dest]==="verified")};
 }
-module.exports={productionIncompleteResearch,productionWatchlists,watchlistHistory,WATCHLIST_DESTS,watchlistWindowException,config,route,digests,verify,deliver,productionItems,namedObservations,goblinWatchlist,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
+module.exports={api,recoverDelivery,retainNoPost,noPostRead,productionIncompleteResearch,productionWatchlists,watchlistHistory,WATCHLIST_DESTS,watchlistWindowException,config,route,digests,verify,deliver,productionItems,namedObservations,goblinWatchlist,namedUnderdogObservations,underdogDiscordAllowed,DESTS};
 if(require.main===module)(async()=>{
  const researchDeadline=Date.now()+10.5*60000;
  const mode=process.env.ES_MODE??"verify",cfg=config(process.env);

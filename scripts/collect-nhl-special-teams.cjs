@@ -169,7 +169,9 @@ async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],ma
         const b=await call("official_toi_fallback_"+name,url,{raw:true});if(!b.length||b.length>2e6)throw Error("fallback_source_size");raw[name]=b;
        }
       }
-      const proof=verifiedSummary(raw,pbp,expected,rec,rows);
+      // retainedSummary already verifies the exact final instant against PBP.
+      // Preserve the as-issued spelling for byte-exact normalized row replay.
+      const proof=verifiedSummary(raw,pbp,existing?{...expected,startAt:existing.p.startAt}:expected,rec,rows);
       if(existing&&JSON.stringify(existing.p.rows)!==JSON.stringify(proof.rows))throw Error("fallback_archive_reparse");
       const digests=Object.fromEntries(Object.entries(raw).map(([name,b])=>[name,sha(b)]));
       if(!existing)for(const [name,b] of Object.entries(raw))await immutable(archive,BASE+"/official-totals/"+id+"/"+name+"-"+digests[name],b);

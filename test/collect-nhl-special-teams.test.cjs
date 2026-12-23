@@ -220,3 +220,13 @@ test("fallback identity and shootout diagnostics identify rejection stage withou
  }
 });
 
+
+test("retained PP receipt reparse preserves original clock spelling while reconciling the same final instant",async()=>{
+ const f=fullToiFallbackFixture(),archive=fakeArchive();
+ const existing=await retainedToiFixture(archive,f),seen=[];
+ f.pbp.startTimeUTC=new Date(f.game.startTimeUTC).toISOString();
+ assert.notEqual(f.pbp.startTimeUTC,f.game.startTimeUTC);
+ const r=await runArchive({archive,client:fallbackClient(f,seen),seasons:[2026],delayMs:0,maxGames:1,maxRequests:3,now:()=>"2026-12-22T12:00:00Z"});
+ assert.equal(r.stored,1);assert.equal(r.officialToiFallback.retainedSources,1);assert.equal(r.requests,3);
+ assert.equal(JSON.parse(archive.m.get(gameKey(2026020001))).officialTotalsEvidence.receiptDigest,existing.digest);
+});

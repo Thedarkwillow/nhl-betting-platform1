@@ -16,9 +16,16 @@ function eligible(rp,events,at,{lookaheadHours=6}={}){
  }
  return [...m.values()].filter(g=>g.roster.length===36&&new Set(g.roster.map(r=>r.playerId)).size===36&&g.teams.every(t=>g.roster.filter(r=>r.team===t).length===18)).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
 }
+const sameClock=(a,b)=>typeof a==="string"&&typeof b==="string"&&Number.isFinite(dt(a))&&dt(a)===dt(b);
 function verifiedGames(primary,fallback){
  const m=new Map();for(const x of fallback)m.set(x.eventId,x);
- for(const g of primary){const v=m.get(g.eventId);if(v&&(v.startAt!==g.startAt||v.teams.join("|")!==g.teams.join("|")))m.delete(g.eventId);else m.set(g.eventId,g);}
+ for(const g of primary){
+  const v=m.get(g.eventId);
+  if(v&&(!sameClock(v.startAt,g.startAt)||v.teams.join("|")!==g.teams.join("|")))m.delete(g.eventId);
+  // Keep the independent schedule proof when the richer position packet
+  // arrives later. A prior schedule-only receipt still needs that proof.
+  else m.set(g.eventId,v?{...v,...g}:g);
+ }
  return [...m.values()].sort((a,b)=>dt(b.startAt)-dt(a.startAt));
 }
 const rosterReconciles=(g,parsed)=>g.roster.length===36?parsed.every(p=>g.roster.some(r=>r.playerId===p.playerId&&r.team===p.team&&Math.abs(r.minutes-p.totalSeconds/60)<=1/30)):g.roster.length===0&&hash(g.scheduleDigest)&&parsed.length===36;
@@ -65,7 +72,7 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
   if(await a.read(k+"/receipt.json",{missingOk:true}))continue;
   // At most one attempt per game UTC date, no duplicate in concurrent triggers.
   const claim=k+"/attempts/"+at.slice(0,10)+".json";
-  if(!await a.putIfAbsent(claim,bytes({observedAt:clock(),positionDigest:g.scheduleDigest?null:rp.packetSha256,scheduleDigest:g.scheduleDigest??null})))continue;
+  if(!await a.putIfAbsent(claim,bytes({observedAt:clock(),positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null})))continue;
   attempted++;
   try{
    const retained=await retainedSpecialTeams(a,g,clock()),sourceUrls=urls(g.eventId),raw=retained?.raw??{},digests=retained?.digests??{};
@@ -78,7 +85,7 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
    if(!rosterReconciles(g,parsed))throw Error("position_roster_mismatch");
    if(protectedWindow(dt(clock())))break;
    for(const [name,b] of Object.entries(raw))await store(a,k+"/"+name+"-"+digests[name],b);
-   const observedAt=clock(),d=bytes({kind:"restricted_nhl_pp_workload_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,positionDigest:g.scheduleDigest?null:rp.packetSha256,scheduleDigest:g.scheduleDigest??null,digests,rows:parsed,...(retained?{sourceEvidence:retained.sourceEvidence}:{})});
+   const observedAt=clock(),d=bytes({kind:"restricted_nhl_pp_workload_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null,digests,rows:parsed,...(retained?{sourceEvidence:retained.sourceEvidence}:{})});
    const digest=sha(d);await store(a,k+"/"+digest+".json",d);
    const readbackAt=clock();if(protectedWindow(dt(readbackAt)))break;
    await store(a,k+"/receipt.json",bytes({kind:"restricted_nhl_pp_workload_receipt_v1",digest,readbackAt}));
@@ -94,9 +101,10 @@ async function read(a,rp,events,at){
    const k=gameKey(g.eventId),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)return [];
    const r=JSON.parse(rb);if(r.kind!=="restricted_nhl_pp_workload_receipt_v1"||!hash(r.digest)||!(dt(r.readbackAt)<=dt(at)))return [];
    const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest)throw Error("nhl_pp_archive_digest");
-   const p=JSON.parse(b);if(p.kind!=="restricted_nhl_pp_workload_v1"||p.gameId!==g.eventId||p.startAt!==g.startAt||p.teams.join("|")!==g.teams.join("|")||!(hash(p.positionDigest)||hash(p.scheduleDigest)&&p.scheduleDigest===g.scheduleDigest)||!(dt(g.startAt)<dt(p.observedAt)&&dt(p.observedAt)<=dt(r.readbackAt)))throw Error("nhl_pp_archive_contract");
+   const p=JSON.parse(b);if(p.kind!=="restricted_nhl_pp_workload_v1"||p.gameId!==g.eventId||!sameClock(p.startAt,g.startAt)||p.teams.join("|")!==g.teams.join("|")||!(hash(p.positionDigest)||hash(p.scheduleDigest)&&p.scheduleDigest===g.scheduleDigest)||!(dt(g.startAt)<dt(p.observedAt)&&dt(p.observedAt)<=dt(r.readbackAt)))throw Error("nhl_pp_archive_contract");
    const raw={};for(const name of Object.keys(urls(g.eventId))){const digest=p.digests?.[name];if(!hash(digest))throw Error("nhl_pp_source_digest");const b=await a.read(k+"/"+name+"-"+digest);if(!b||sha(b)!==digest)throw Error("nhl_pp_source_readback");raw[name]=b;}
-   const fresh=P.parse(raw.event.toString("utf8"),JSON.parse(raw.box),JSON.parse(raw.landing),g);
+   // Replay the exact archived clock spelling after verifying the same instant.
+   const fresh=P.parse(raw.event.toString("utf8"),JSON.parse(raw.box),JSON.parse(raw.landing),{...g,startAt:p.startAt});
    if(JSON.stringify(fresh)!==JSON.stringify(p.rows)||!rosterReconciles(g,fresh))throw Error("nhl_pp_readback_mismatch");
    return fresh.map(p=>({sport:"NHL",market:"powerPlayPoints",eventId:p.eventId,playerId:p.playerId,team:p.team,opponent:p.opponent,startAt:p.startAt,availableAt:r.readbackAt,officialFinal:true,value:p.powerPlayPoints,positionV2:p.position==="D"?"D":"F",workload:{unit:"power_play_minutes",value:p.ppSeconds/60},ppEvidenceDigest:r.digest}));
   }));out.push(...part.flat());

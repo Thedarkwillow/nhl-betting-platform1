@@ -131,3 +131,22 @@ t("invalid or late retained special-teams summaries never trigger source replay 
   a.equal(Object.values(x.failures).reduce((n,v)=>n+v,0),1);
  }
 });
+
+t("exact PP historical readback survives schedule-to-position provenance and equivalent UTC clock spelling",async()=>{
+ const f=fixture(),m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
+ const events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const schedule={gameWeek:[{games:[{id:Number(eventId),gameState:"OFF",startTimeUTC:startAt,homeTeam:{abbrev:"BBB"},awayTeam:{abbrev:"AAA"}}]}]};
+ const opts={clock:()=>at,store,protectedWindow:()=>false,client:async url=>new Response(url.includes("/schedule/")?JSON.stringify(schedule):url.endsWith("boxscore")?JSON.stringify(f.game):url.endsWith("landing")?JSON.stringify(f.landing):f.html)};
+ a.equal((await C.collect(archive,null,events,opts)).readbackGames,1);
+ const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt:new Date(startAt).toISOString(),opponent:x.team==="AAA"?"BBB":"AAA"}))};
+ const rows=await C.read(archive,rp,events,at);
+ a.equal(rows.length,36);a.ok(rows.every(r=>r.startAt===startAt&&r.availableAt===at));
+ const repeat=await C.collect(archive,rp,events,{...opts,client:async()=>{throw Error("duplicate_call")}});
+ a.equal(repeat.requests,0);
+ const wrongClock=structuredClone(rp);for(const row of wrongClock.rows)row.startAt=new Date(Date.parse(startAt)+1000).toISOString();
+ a.equal((await C.read(archive,wrongClock,events,at)).length,0);
+ const wrongTeam=structuredClone(rp);for(const row of wrongTeam.rows){if(row.team==="BBB")row.team="CCC";else row.opponent="CCC";}
+ a.equal((await C.read(archive,wrongTeam,events,at)).length,0);
+ const wrongWork=structuredClone(rp);wrongWork.rows[0].minutes+=1;
+ await a.rejects(C.read(archive,wrongWork,events,at),/readback_mismatch/);
+});

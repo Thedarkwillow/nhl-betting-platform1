@@ -144,6 +144,20 @@ function matchingPosition(sport,a,b){
  const forwards=new Set(["c","lw","rw"]);
  return one===two||sport==="NHL"&&(one==="f"&&forwards.has(two)||two==="f"&&forwards.has(one));
 }
+// NFL only: sources disagree on whether a name carries its generational suffix ("Jr.", "III").
+// The suffix must be a separate last word after at least a first name and a surname.
+const suffixParts=x=>{const m=/^(\S+\s.*?)[\s,]+(jr|sr|ii|iii|iv|v)\.?$/i.exec(String(x??"").trim());return m?{base:m[1],suffix:m[2].toLowerCase()}:{base:String(x??""),suffix:null};};
+// Roster rows on the offer's own team whose name is the same once the suffix is removed.
+// Used only when no exact name is listed. One side must write the suffix and the other must not
+// (Jr. never matches Sr.), and jersey and position must both be present and agree on a single player.
+function suffixRows(sport,o,roster,team){
+ if(sport!=="NFL")return [];
+ const mine=suffixParts(o.player),base=identityKey(sport,mine.base);
+ if(!base)return [];
+ const rows=roster.filter(p=>p.team===team&&id(p.playerId)&&id(p.name)&&identityKey(sport,suffixParts(p.name).base)===base);
+ return rows.length&&new Set(rows.map(p=>p.playerId)).size===1&&rows.every(p=>(mine.suffix===null)!==(suffixParts(p.name).suffix===null)&&
+   jersey(o.jersey)!==null&&jersey(o.jersey)===jersey(p.jersey)&&matchingPosition(sport,o.position,p.position))?rows:[];
+}
 const wantsIdentity=o=>o?.identityMatch==="name_team"||!id(o?.playerId)||!id(o?.eventId);
 function identityIndex(inputs,at){
  if(inputs==null)return new Map();
@@ -188,7 +202,8 @@ function resolveIdentity(o,index){
  for(const {ev,a,roster} of events.filter(x=>time(x.ev.observedAt)===freshest)){
   const [own,opp]=a.includes(t)?ev.teams:[ev.teams[1],ev.teams[0]];
   const name=identityKey(o.sport,o.player);
-  const rows=list(roster.get(key(own.code,name)));
+  const exact=list(roster.get(key(own.code,name)));
+  const rows=exact.length?exact:suffixRows(o.sport,o,ev.roster,own.code),suffixOnly=!exact.length&&rows.length>0;
   // Position labels differ between sources for the same player (NHL forwards C/LW/RW; NBA adjacent G/F/C labels).
   // Such a difference is tolerated only when both sides carry the same exact jersey number on the same team.
   const sameJersey=p=>jersey(o.jersey)!==null&&jersey(o.jersey)===jersey(p.jersey);
@@ -198,10 +213,10 @@ function resolveIdentity(o,index){
   // Do not use a supplied canonical ID or an expected position to resolve
   // conflicting current roster claims from two different snapshots.
   const sig=key(own.code,opp.code,rows.map(p=>key(p.playerId,jersey(p.jersey),position(o.sport,p.position))).sort());
-  if(!found.has(sig))found.set(sig,{ev,own,opp,rows,candidates});
+  if(!found.has(sig))found.set(sig,{ev,own,opp,rows,candidates,suffixOnly});
  }
  if(found.size!==1)return {status:"identity_roster_evidence_conflict"};
- const {ev,own,opp,rows,candidates}=found.values().next().value;
+ const {ev,own,opp,rows,candidates,suffixOnly}=found.values().next().value;
  if(!rows.length)return {status:"identity_player_not_matched"};
  if(!candidates.length)return {status:"identity_roster_fields_conflict"};
  const ids=new Set(candidates.map(p=>p.playerId));
@@ -215,7 +230,7 @@ function resolveIdentity(o,index){
  const positionMatched=o.position!=null&&matchingPosition(o.sport,o.position,player.position);
  if(id(o.playerId)&&o.playerId!==playerId)return {status:"identity_supplied_player_conflict"};
  return {offer:{...o,playerId,eventId:ev.eventId,team:own.code,opponent:opp.code},
-  evidence:{method:ESP.has(o.sport)?"exact_handle_match_roster":jerseyMatched&&positionMatched?
+  evidence:{method:ESP.has(o.sport)?"exact_handle_match_roster":suffixOnly?"name_suffix_team_jersey_position_roster":jerseyMatched&&positionMatched?
     "name_team_jersey_position_roster":"name_team_roster",source:ev.source,observedAt:ev.observedAt,
     jerseyMatched,positionMatched,researchOnly:true,operatorIdVerified:false,activeStatusVerified:false}};
 }

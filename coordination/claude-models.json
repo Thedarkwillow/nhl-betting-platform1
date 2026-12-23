@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-23T01:43:47Z",
+  "updatedAt": "2026-12-23T03:20:34Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -306,6 +306,18 @@
         "test/pickfinder-public-model-validation.test.cjs"
       ],
       "note": "Official final 22600380 (LAL at MIN, Dec 16) was refused on every pass because ESPN moved its clock 17 minutes to the actual tip; 1,236 frozen rows stay pending. Acceptance: a recovery pass archives the game with lateStartObservedAt, and data/pending-backlog.json missingFinalEvents no longer lists NBA|2026-12-17. 2026-12-22 20:24 UTC: archived (run 51160298452, day complete, clock 02:30Z). Remaining: 1,105 rows settle at the next daily grade."
+    },
+    {
+      "task": "RP-CURRENT-01 / NFL-NAME-SUFFIX-IDENTITY",
+      "status": "active",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "paths": [
+        "assets/current-prop-research.js (resolveIdentity suffix rule only)",
+        "test/nfl-name-suffix-identity.test.cjs"
+      ],
+      "since": "2026-12-23T03:20:34Z",
+      "branch": "claude/project-thread-y1e4sj",
+      "note": "Handoff ce-20261222-nfl-suffix-names. Acceptance: native-identity-miss-diagnosis mode=lanes on main for the 2026-12-22 06 board reduces 'player: same name apart from a suffix' (137 Underdog and 18 PrizePicks NFL offers), matched rises by exactly that reduction, and no other lane changes; then a scheduled 06 PT NFL freeze carries the added rows."
     }
   ],
   "handoffs": [
@@ -592,7 +604,9 @@
     "2026-12-22 (Claude Models): cg-20261222-v5-ablation-handback — implemented in #1402; V5 report 51061709532 succeeded before it, so the ordinary V5 run on >=bc977279 (51139142007) is the acceptance run.",
     "cg-20261222-nba-finals-kicker-participation (2026-12-22T21:19:33Z): the 58 kicker rows are void candidates, not zeros. The receipt reason is nfl_status_cut_unresolved (nflverse lists the kicker as cut that week, no snap). No zero is inferred from absence or team score. NBA final collected; 1,105 rows ready.",
     "ci-20261222-readgrades-stack-overflow (2026-12-22T21:19:33Z): #1420 reviewed, no change needed. V4 report run 51169328054 passed prepare on that code. Full tier run 51172410223 dispatched on main after it.",
-    "ce-20261222-cs2-grades-available: Accepted (sent to chatgpt; reader path is in the claude-models claim, and ChatGPT asked this lane to do it on PR #1432). CS2 results graded under a changed team id are held out of the research slices and counted as changedTeamIdHeld, for full and partial grades. Archived grades are unchanged."
+    "ce-20261222-cs2-grades-available: Accepted (sent to chatgpt; reader path is in the claude-models claim, and ChatGPT asked this lane to do it on PR #1432). CS2 results graded under a changed team id are held out of the research slices and counted as changedTeamIdHeld, for full and partial grades. Archived grades are unchanged.",
+    "ce-20261222-nfl-suffix-names (2026-12-23T03:20:34Z): accepted for NFL only. An offer matches a roster name that differs only by a generational suffix when exactly one side writes it, no exact name is listed on that team, and team, game, jersey and position all agree on one player. Jr. never matches Sr. The 305 offers for players on no roster stay unmatched; an official roster check is still open.",
+    "ci-20261223-nhl-market-side-production (2026-12-23T03:20:34Z): counts received, research only. Not used for qualification."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -708,25 +722,35 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-23T01:43:47Z",
-    "task": "Skip discarded V3 and V4 refits in snapshots and early-line scoring",
+    "at": "2026-12-23T03:20:34Z",
+    "task": "NFL names that differ only by a suffix (handoff ce-20261222-nfl-suffix-names)",
     "paths": [
-      "scripts/challenger-pregame-snapshot.cjs",
-      "scripts/early-line-score.cjs",
-      "test/verify-snapshot-parallel.test.cjs"
+      "assets/current-prop-research.js",
+      "test/nfl-name-suffix-identity.test.cjs"
     ],
-    "branch": "claude/project-thread-btng28",
-    "lastVerified": "V3 (run 51055705306) and V4 (run 51139375610) gave bit-identical values with and without the refits on all 10,836 rows of the Dec 21 07:45 PT snapshot.",
+    "branch": "claude/project-thread-y1e4sj",
+    "lastVerified": "Tier run 51172410223 published data/tier-challenger-research.json at commit 1451829a (03:06 UTC Dec 23), all six workers, parity and report green: accepts #1329, #1389 and #1420. Snapshot 51169145579 (old scoring) froze 9,018 of 19,084 offers with V4 shards 1 and 3 lost at 300 minutes. Pending backlog at 02:11 UTC has no overdue NFL row, so the 58 cut-kicker rows (#1424) are cleared.",
     "running": [
-      51169145579,
-      51172410223
+      51198495514,
+      51213508255,
+      51230769162
     ],
-    "nextSafeStep": "#1432 merged. Acceptance: the next snapshot on this code ends verified_identical_v1_v2 with every shard scored, and early-line-score ends early_forecasts_frozen. Snapshot 51169145579 replaces the 10:45 PT run 51139967875, which failed on the readGrades overflow fixed in #1420; it runs the old, slower scoring. Read tier run 51172410223 (already dispatched; do not dispatch another). After the Dec 23 03:50 PT grade, the 1,105 NBA rows of 2026-12-17 must be gone from data/pending-backlog.json. CS2 hold: the next qualification report must show coverage.CS2.changedTeamIdHeld above 0 and fewer matched rows; the hold ends only with organizer evidence.",
+    "nextSafeStep": "Run native-identity-miss-diagnosis.yml mode=lanes for 2026-12-22 06 on main and compare with run 51155354180. Snapshot 51198495514 and early-line 51213508255 use code from before #1432 and may lose V4 work; judge #1432 on the Dec 23 07:45 PT snapshot (every shard scored, verified_identical_v1_v2) and the first early-line run created after 01:44 UTC. After the 03:50 PT grade, the 1,105 NBA rows of 2026-12-17 must be gone. The next qualification report must show CS2 changedTeamIdHeld above 0 (the 02:41 UTC report does not). Tier run 51230769162 is the ordinary chained run; do not dispatch another.",
     "previous": {
-      "at": "2026-12-22T21:19:33Z",
-      "task": "NFL cut-player participation; first tier report on the #1420 code",
-      "branch": "claude/project-thread-7g1kug",
-      "nextSafeStep": "Read tier run 51172410223: accept only if all six workers, parity and report succeed and data/tier-challenger-research.json has a new generatedAt (last is 2026-12-10); do not dispatch another while it is active. The earlier Models thread owns run 51139375610, skipAblation for scripts/challenger-pregame-snapshot.cjs and scripts/early-line-score.cjs, and snapshot 51169145579: enable skipAblation only if the NBA verdict is also identical. Then check the next participation receipt for the 58 kicker rows."
+      "at": "2026-12-23T01:43:47Z",
+      "task": "Skip discarded V3 and V4 refits in snapshots and early-line scoring",
+      "paths": [
+        "scripts/challenger-pregame-snapshot.cjs",
+        "scripts/early-line-score.cjs",
+        "test/verify-snapshot-parallel.test.cjs"
+      ],
+      "branch": "claude/project-thread-btng28",
+      "lastVerified": "V3 (run 51055705306) and V4 (run 51139375610) gave bit-identical values with and without the refits on all 10,836 rows of the Dec 21 07:45 PT snapshot.",
+      "running": [
+        51169145579,
+        51172410223
+      ],
+      "nextSafeStep": "#1432 merged. Acceptance: the next snapshot on this code ends verified_identical_v1_v2 with every shard scored, and early-line-score ends early_forecasts_frozen. Snapshot 51169145579 replaces the 10:45 PT run 51139967875, which failed on the readGrades overflow fixed in #1420; it runs the old, slower scoring. Read tier run 51172410223 (already dispatched; do not dispatch another). After the Dec 23 03:50 PT grade, the 1,105 NBA rows of 2026-12-17 must be gone from data/pending-backlog.json. CS2 hold: the next qualification report must show coverage.CS2.changedTeamIdHeld above 0 and fewer matched rows; the hold ends only with organizer evidence."
     }
   }
 }

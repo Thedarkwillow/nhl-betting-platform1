@@ -15,10 +15,16 @@ test("binding requires exact normalized name and team, uniquely",()=>{
 });
 test("map history uses only tournament maps finished before capture",()=>{
  const mk=(i,lg,k)=>({match_id:i,leagueid:lg,start_time:1764000000+i*3600,duration:2400,kills:k,deaths:3,assists:9,last_hits:200,hero_id:1});
- const ms=[...Array.from({length:12},(_,i)=>mk(i,15000,5+i%3)),mk(50,0,30),mk(99,15000,40)];
+ const ms=[...Array.from({length:12},(_,i)=>mk(i+1,15000,5+i%3)),mk(50,0,30),mk(99,15000,40)];
  const h=b.mapHistory(ms,new Date((1764000000+60*3600)*1000).toISOString());
  a.equal(h.maps,12);a.ok(h.kills.mean>5&&h.kills.mean<7);
  const e=b.researchEstimate(h,"kills",[1,2],12.5);a.ok(e.higher>0.25&&e.higher<0.75);a.equal(b.researchEstimate({...h,maps:9},"kills",[1,2],12.5),null);
+});
+test("map history needs a positive duration, a real start and a unique match id",()=>{
+ const base={leagueid:1,start_time:1764000000,duration:2000,kills:5,deaths:2,assists:8,last_hits:100},n=x=>b.mapHistory(x,"2026-12-30T00:00:00Z").maps;
+ a.equal(n([{...base,match_id:1},{...base,match_id:2,duration:undefined},{...base,match_id:3,duration:0},{...base,match_id:4,duration:-5},{...base,match_id:5,start_time:0},{...base,match_id:0}]),1);
+ a.equal(n([{...base,match_id:1},{...base,match_id:1}]),1);
+ a.equal(n([{...base,match_id:1},{...base,match_id:1,kills:9},{...base,match_id:1}]),0);
 });
 test("run binds, fetches paced histories and writes one immutable object without logging names",async()=>{
  const m=new Map();const cap={kind:"restricted_partner_esports_offer_capture_v1",title:"DOTA2",capturedAt:"2026-12-07T03:00:00Z",
@@ -27,7 +33,8 @@ test("run binds, fetches paced histories and writes one immutable object without
  const arc={putIfAbsent:async(k,v)=>{if(m.has(k))return false;m.set(k,Buffer.from(v));return true;},read:async k=>m.get(k)??null};
  const hist=Array.from({length:15},(_,i)=>({match_id:i+1,leagueid:1,start_time:1764900000+i*3600,duration:2000,kills:4+i%5,deaths:2,assists:10,last_hits:300,hero_id:1}));
  const client=async u=>({ok:true,json:async()=>u.endsWith("/proPlayers")?pros:hist});
- const r=await b.run(arc,key,{client,pause:async()=>{}});
+ let given;const r=await b.run(arc,key,{client,pause:async()=>{},freezePartner:async(_,x)=>{given=x;return {status:"nothing_to_freeze"};}});
+ a.equal(given.captureKey,key);a.equal(given.pros,pros);a.equal(r.requests,2);a.equal(r.partnerEstimates.status,"nothing_to_freeze");
  a.equal(r.status,"bindings_immutable_readback_verified");a.equal(r.reasons.bound_exact_name_and_team,1);a.equal(r.reasons.no_pro_player_with_exact_name,1);
  a.equal(r.historiesFetched,1);a.equal(r.withResearchEstimate,1);a.ok(!JSON.stringify(r).includes("Yatoro"));
  a.ok(m.has(key.replace("esports-partner-offers-v1","esports-bindings-v1")));

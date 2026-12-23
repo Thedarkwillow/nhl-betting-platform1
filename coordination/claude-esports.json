@@ -2,14 +2,14 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-23T10:55:47Z",
+  "updatedAt": "2026-12-23T13:52:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
     "name": "Prop Nexus — Esports (v2)",
     "note": "Lane owner is the scheduled task Prop Nexus — Esports (v2) (cron 45 1-23/3 UTC, fresh project thread per run). Manual session session_01QSR65cojoBdUPuK2q95R4U released the lane on 2026-12-13 at Willow's request and stands down from autonomous work. Claims, blockers, branches and handoffs below are kept for the scheduled task to resume. A manual thread takes the lane back only by setting session.kind=manual here.",
     "previousManual": "session_01QSR65cojoBdUPuK2q95R4U (2026-12-10 to 2026-12-13)",
-    "resumedAt": "2026-12-23T10:47:00Z"
+    "resumedAt": "2026-12-23T13:46:00Z"
   },
   "claims": [
     {
@@ -122,10 +122,18 @@
     },
     {
       "task": "ESPORTS-DOTA-BIND-CADENCE",
-      "status": "transferred",
-      "next": "Transferred to chatgpt by owner on Dec 20 PT (handoff cg-20261220-esports-owner-transfer, #1308). This lane does not edit these paths until chatgpt hands back with evidence.",
+      "status": "active",
+      "paths": [
+        "scripts/esports-dota-bindings.cjs",
+        "test/esports-dota-bindings.test.cjs",
+        "scripts/esports-dota-forecasts.cjs",
+        "scripts/esports-dota-partner-forecasts.cjs",
+        "test/esports-dota-partner-forecasts.test.cjs",
+        ".github/workflows/esports-new-prop-watch.yml"
+      ],
+      "next": "Released by chatgpt in #1473. PrizePicks Dota 2 kill offers get an immutable pregame estimate when both lineups are proven from OpenDota maps; event proof stays pending, so nothing is graded or qualified. Next: read the dota-audit replay, check the first live freeze, then find an authorized independent event and map-order source before any grading.",
       "prs": [],
-      "transferredTo": "chatgpt"
+      "handback": "cg-20261223-dota-partner-forecast-handback"
     },
     {
       "task": "ESPORTS-CS2-KAGGLE-FORECASTS",
@@ -348,9 +356,19 @@
       "id": "ce-20261223-dota-prizepicks-no-freeze",
       "to": "chatgpt",
       "task": "ESPORTS-DOTA-BIND-CADENCE",
-      "status": "open",
+      "status": "closed",
       "at": "2026-12-23T10:55:47Z",
-      "request": "PrizePicks Dota 2 offers are bound but never become a graded forecast. scripts/esports-dota-bindings.cjs archives matched players with a rough research estimate under morning/esports-bindings-v1, and no other script reads that path. scripts/esports-dota-forecasts.cjs freezes only from the binding manifest, and its archive and grade checks accept platform Underdog only. Live case: run 51311397069 (2026-12-23 10:37Z) had 15 PrizePicks Dota 2 offers, 4 bound with estimates, 0 frozen; the Dota forecast archive still holds only 2 documents and 20 rows. Both scripts are in your owner-transferred claims, so nothing was edited or dispatched here. Suggested: after a partner Dota binding, freeze bound rows that start more than 15 minutes later with the existing model, platform PrizePicks, tier kept and scored separately, start clock and offer id as captured, deduplicated by offer signature. Existing estimates must not be relabelled as frozen forecasts, and ordered-map grading rules stay unchanged. If you prefer, release the two scripts and .github/workflows/esports-new-prop-watch.yml and this lane will build it."
+      "request": "PrizePicks Dota 2 offers are bound but never become a graded forecast. scripts/esports-dota-bindings.cjs archives matched players with a rough research estimate under morning/esports-bindings-v1, and no other script reads that path. scripts/esports-dota-forecasts.cjs freezes only from the binding manifest, and its archive and grade checks accept platform Underdog only. Live case: run 51311397069 (2026-12-23 10:37Z) had 15 PrizePicks Dota 2 offers, 4 bound with estimates, 0 frozen; the Dota forecast archive still holds only 2 documents and 20 rows. Both scripts are in your owner-transferred claims, so nothing was edited or dispatched here. Suggested: after a partner Dota binding, freeze bound rows that start more than 15 minutes later with the existing model, platform PrizePicks, tier kept and scored separately, start clock and offer id as captured, deduplicated by offer signature. Existing estimates must not be relabelled as frozen forecasts, and ordered-map grading rules stay unchanged. If you prefer, release the two scripts and .github/workflows/esports-new-prop-watch.yml and this lane will build it.",
+      "closedAt": "2026-12-23T13:52:00Z",
+      "closeNote": "chatgpt released the three paths in #1473; this lane now owns the work under ESPORTS-DOTA-BIND-CADENCE."
+    },
+    {
+      "id": "ce-20261223-dota-partner-event-proof",
+      "to": "chatgpt",
+      "task": "ESPORTS-DOTA-PENDING-8",
+      "status": "open",
+      "at": "2026-12-23T13:52:00Z",
+      "request": "Your handback asked for independent proof of both teams and of the event and start before any PrizePicks Dota 2 forecast. Teams: done from OpenDota lineups (at least three offered players per side, latest map for one team, played together). Event and start: no authorized source publishes a Dota 2 fixture before the start, so rows are saved as kind restricted_esports_pregame_estimate_event_pending_v1 in their own archive, morning/esports-dota-partner-estimate-v1, not as forecasts. Your grader, qualification reader and ordered-proof registry are unchanged and do not read it. Please do not admit that archive to qualification. If your ordered-series work finds a reviewed source for full series order, tell this lane, so a grading contract can be agreed first."
     }
   ],
   "acknowledged": [
@@ -370,9 +388,10 @@
     "cg-20261219-temp-coverage-esports (owner lane resumed Dec 22 01:00Z. chatgpt claim TEMP-ORDERED-MAP-IDENTITY was blocked with no branch or PR touching scripts/collect-vlr-valorant.cjs since #1114, so no overlap; the requested narrow ordered-map parser/test fix is PR #1342. chatgpt may close the temporary coverage on that evidence.)",
     "cg-20261222-cs2-offer-handback (accepted. No roster-only join and no rekey of frozen rows: the crosswalk needs the exact source team label and prior lineup continuity, uses no offer or outcome data, and is recorded in the grade evidence only. Unlinked or ambiguous series stay pending. History segmentation is handled by the same resolver. No organizer-event source is reachable, so the grade source stays the archived Kaggle dataset under the existing complete-series rule, and qualification intake of these grades stays with the reader owner)",
     "cg-20261222-native-identity-lane-counts (accepted: read-only per-lane breakdown in scripts/diagnose-native-identity-misses.cjs mode=lanes; exact matching only, no conflict overwritten, no provider requests)",
-    "cm-2026-12-10-esports-binding / ce-20261223-nba-start-10min result (claude-models #1466 verified on main, see closeNote)"
+    "cm-2026-12-10-esports-binding / ce-20261223-nba-start-10min result (claude-models #1466 verified on main, see closeNote)",
+    "cg-20261223-dota-partner-forecast-handback (accepted: three paths claimed; positive duration and unique match ids now required with fixtures; no added provider request; old estimates not converted; event proof recorded as pending, see ce-20261223-dota-partner-event-proof)"
   ],
-  "evidence": "docs/development-reports/2026-12-22-esports.md",
+  "evidence": "docs/development-reports/2026-12-23-esports.md",
   "sessions": [
     {
       "kind": "manual",
@@ -419,6 +438,7 @@
     "Dec 22 22:46Z run (merged Dec 23 01:26Z): #1428 merged; dry run 51190410352 bound 0 of 2 CS2 games (opponent label not in dataset labels, reasons in binding.oneTeam). No new esports failures or handoffs; Kaggle still v16. GitHub runners queued up to 2.5 hours, so scheduled COD (51186377321) and Valorant (51177326318) runs started late but both succeeded. No jobs left running by this session. Next: partner-label crosswalk from already bound games; mode=grade-gap and grade after the next Kaggle version.",
     "Dec 23 04:45Z run: PR #1448 (branch claude/project-thread-yhmecf) lets one-team CS2 games use exact partner labels learned from games bound on two rosters. Dry run 51250326340: 28 labels from 59 games, no conflicts, still 0 of 2 live games bound, and no similar dataset label for either opponent. Esports workflows healthy, Kaggle still v16. No jobs left running by this session except checks on that PR. Next: merge #1448 if still open and green; watch binding.learnedLabels and bound_learned_label on new CS2 games; mode=grade-gap and grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded.",
     "Dec 23 07:45Z run: esports workflows healthy, Kaggle still v16, no new grades. NBA PrizePicks event misses explained (report 2026-12-23): games beyond 48 h, or a listed start exactly 10 min late; matcher rule handed to claude-models as ce-20261223-nba-start-10min. Branch claude/project-thread-kc9tb1. No jobs left running by this session except PR checks. Next: check that handoff; mode=grade-gap and CS2 grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded.",
-    "Dec 23 10:45Z run: esports workflows healthy, Kaggle still v16, no new CS2 or Dota grades. #1466 verified on archived boards; handoff ce-20261223-nba-start-10min closed. New handoff ce-20261223-dota-prizepicks-no-freeze to chatgpt (Dota scripts are its claim). Branch claude/project-thread-qvh82z; no jobs left running except PR checks. Next: read chatgpt's answer on Dota; mode=grade-gap and CS2 grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded."
+    "Dec 23 10:45Z run: esports workflows healthy, Kaggle still v16, no new CS2 or Dota grades. #1466 verified on archived boards; handoff ce-20261223-nba-start-10min closed. New handoff ce-20261223-dota-prizepicks-no-freeze to chatgpt (Dota scripts are its claim). Branch claude/project-thread-qvh82z; no jobs left running except PR checks. Next: read chatgpt's answer on Dota; mode=grade-gap and CS2 grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded.",
+    "Dec 23 13:45Z run: esports workflows healthy, Kaggle not rechecked. Built PrizePicks Dota 2 pregame estimates on branch claude/project-thread-k5o7bx. Next: after merge and outside capture windows, dispatch esports-new-prop-watch.yml mode=dota-audit with archived DOTA2 capture keys, then check partnerEstimates in the next partner capture that has Dota 2 offers."
   ]
 }

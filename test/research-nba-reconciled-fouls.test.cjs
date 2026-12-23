@@ -78,3 +78,25 @@ test("counts-only archive rejection taxonomy identifies the exact failed conditi
  a.deepEqual(r.invalid,Object.fromEntries(cases.map(([reason])=>["foul_player_identity_"+reason,1])));
 });
 
+
+
+test("explicit final starter five retained separately with immutable pre-asOf index and no new source call",async()=>{
+ const {target:t,d}=make(0);
+ d.players=[t.home,t.away].flatMap((team,i)=>Array.from({length:6},(_,j)=>({playerId:String(i*10+j+1),team,pf:1,pts:4,tpm:0,minutes:10,starter:j<5})));
+ t.doc.rows=d.players.map(p=>({playerId:p.playerId,team:p.team,home:p.team===t.home,appeared:true,points:p.pts,threePointersMade:p.tpm,minutes:p.minutes}));
+ d.teams={home:{team:t.home,pf:6,pts:24},away:{team:t.away,pf:6,pts:24}};
+ const good=F.historicalStarterRoles(d,t,at);a.equal(good.length,2);a.equal(good[0].starterIds.length,5);a.ok(!good[0].starterIds.includes("6"));a.ok(!("position" in good[0]));
+ for(const v of [false,"true",null]){const q=structuredClone(d);q.players[0].starter=v;a.deepEqual(F.historicalStarterRoles(q,t,at),[]);}
+ const zero=structuredClone(t);zero.doc.rows[0].minutes=0;const short=structuredClone(d);short.players[0].minutes=0.5;a.deepEqual(F.historicalStarterRoles(short,zero,at),[]);
+ const q=structuredClone(d);q.players[5].starter=true;a.deepEqual(F.historicalStarterRoles(q,t,at),[]);
+ const raw=Buffer.from(JSON.stringify(d)),h=createHash("sha256").update(raw).digest("hex").slice(0,16),base="morning/nba-espn-history-v1",key=base+"/games/2026-12/"+t.gameId+"-"+h+".json";
+ const mem=new Map([[key,raw],[base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:12}))]]);
+ const archive={read:async k=>mem.get(k)??null,putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}};
+ const r=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>[t],store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});
+ a.equal(r.historicalStarterTeams,2);a.equal(r.historicalStarterGames,1);a.equal(r.starterIndexedTeams,2);a.equal(r.indexedTeams,0);a.equal(r.paidRequests,0);
+ a.deepEqual(await F.readStarterTeam(archive,"BOS",at),[]);
+ const later="2026-12-20T22:05:00Z",roles=await F.readStarterTeam(archive,"BOS",later);
+ a.equal(roles.length,1);a.equal(roles[0].retainedAt,at);a.equal(roles[0].digest,r.digest);a.deepEqual(roles[0].starterIds,good[0].starterIds);a.equal(await F.readTeam(archive,"BOS",later),null);
+ const idx=[...mem.keys()].find(k=>k.includes("/starter-index/")&&k.endsWith("/BOS.json"));mem.set(idx,Buffer.from(JSON.stringify({...JSON.parse(mem.get(idx)),digest:"b".repeat(64)})));
+ await a.rejects(()=>F.readStarterTeam(archive,"BOS",later),/foul_profile_digest/);
+});

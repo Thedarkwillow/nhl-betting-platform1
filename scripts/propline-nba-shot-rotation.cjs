@@ -18,8 +18,14 @@ function scoreMatch(scores,t,count=()=>{}){
  if(!clock.length){count("no_exact_clock_candidate");return null;}
  const sport=clock.filter(s=>s.sport_key===SPORT);
  if(!sport.length){count("sport_field_unverified");return null;}
- const final=sport.filter(s=>s.status==="final"&&s.completed===true);
- if(!final.length){count("final_status_unverified");return null;}
+ // PropLine /scores documents status:"final", not a required completed
+ // field. An explicitly supplied conflicting completion value still holds.
+ // This is discovery only: exact official-final clock, score, native NBA
+ // game/roster, independent final plays and stats remain mandatory.
+ const status=sport.filter(s=>s.status==="final");
+ if(!status.length){count("final_status_unverified");return null;}
+ const final=status.filter(s=>!Object.hasOwn(s,"completed")||s.completed===true);
+ if(!final.length){count("final_completion_conflict");return null;}
  const ids=final.filter(s=>providerEventId(s.id)!==null);
  if(!ids.length){count("source_id_unverified");return null;}
  const a=ids.filter(s=>s.home_score===hs&&s.away_score===as);

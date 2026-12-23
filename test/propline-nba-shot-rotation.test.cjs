@@ -81,6 +81,7 @@ test("documented queryless NBA plays route passes the existing quota allowlist a
  const root=fs.mkdtempSync(path.join(os.tmpdir(),"nba-tracking-route-"));
  try{
   const d=data(),dir=path.join(root,"research/pickfinder-public-validation-v1/nba-final-history");
+  delete d.score.completed;delete d.play.completed;delete d.stats.completed;
   fs.mkdirSync(dir,{recursive:true});
   const final=raw({...d.target.doc,kind:"nba_official_web_final_history_v1",gameId:Number(d.target.id),officialFinalClockVerified:true,sourceUrl:"https://www.nba.com/game/bbb-vs-aaa-"+d.target.id+"/box-score",scheduleEvidence:{independentResponseSha256:"a".repeat(64)}});
   fs.writeFileSync(path.join(dir,createHash("sha256").update(final).digest("hex")+".json"),final);
@@ -149,4 +150,25 @@ test("missing eligible official finals must not consume the daily tracking claim
   a.equal(recovered.status,"restricted_shot_packet_readback_verified");a.equal(recovered.games,1);a.equal(calls.length,3);
   const repeat=await collect(archive,{root,clock:()=>at,store:immutable,request});a.equal(repeat.status,"existing_shot_packet_no_refetch");a.equal(calls.length,3);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("documented PropLine final scores do not require an undocumented completed field; conflicting flags remain held",()=>{
+ const d=data();
+ delete d.score.completed;delete d.play.completed;delete d.stats.completed;
+ const reasons=[];
+ a.equal(scoreMatch([d.score],d.target,k=>reasons.push(k)),d.score);
+ a.deepEqual(reasons,[]);
+ const g=reconcile(d.target,d.score,raw(d.play),raw(d.stats),at);a.equal(g.eventId,d.target.id);
+ for(const status of ["upcoming","in_progress","postponed","cancelled","expired",null,undefined]){
+  a.equal(scoreMatch([{...d.score,status}],d.target),null);
+ }
+ for(const completed of [false,null,0,"true"]){
+  const score={...d.score,completed},diagnostics=[];
+  a.equal(scoreMatch([score],d.target,k=>diagnostics.push(k)),null);
+  a.deepEqual(diagnostics,["final_completion_conflict"]);
+ }
+ a.equal(scoreMatch([{...d.score,home_score:19}],d.target),null);
+ a.equal(scoreMatch([d.score,{...d.score,id:"124"}],d.target),null);
+ d.play.final=false;a.throws(()=>reconcile(d.target,d.score,raw(d.play),raw(d.stats),at));
+ d.play.final=true;d.stats.status="in_progress";a.throws(()=>reconcile(d.target,d.score,raw(d.play),raw(d.stats),at));
 });

@@ -1,0 +1,9 @@
+# Dec 22 — exact NBA official game injury in overlapping windows
+
+Task RP-LIVE-INJURIES-01 / RP-FULL-CONTEXT-MODEL-78. Within the active ChatGPT source/diagnostics claim. Read-only diagnosis of current main a43392edda7ea03e562deb5a03d955f0c0ab2274 found that the eligibility union admitted a second generic near-game candidate even when a timely exact official game report uniquely identified a different upcoming event inside the approved 24-hour NBA injury horizon. The row was rejected as ambiguous. This is a reproduced code defect, not proven to explain any of the 87 prior production current_event_missing rows.
+
+Selection now prioritizes the exact official report matches; only if none exist does the unchanged generic near-game path run. Ambiguous official matches, missing exact player/roster proof, conflicting or absent official status and clock continue failing closed. A nonadverse official report does not become a generic adverse claim about another eligible game. NBA official status is not positive participation or complete injury coverage. Other sports, collection caps, immutable raw and normalized receipts, freshness, identities and model approval unchanged.
+
+Local red test reproduced 0 instead of 1 exact row. Full focused test/propline-lineups.test.cjs: 18/18 pass after patch; includes two independently verified synthetic events (one near, one early), no cross-game binding, ambiguous exact clock, missing roster, available report, generic near-only path, same existing injury-only route and immutable reader. Zero production provider calls. No fixture result is live proof.
+
+Production acceptance remains open: review hosted checks, exact-head merge, next ordinary eligible NBA injury capture and verified exact retained/admitted counts. No new schedule, provider rights, paid usage, frozen-model changes or checklist completion.

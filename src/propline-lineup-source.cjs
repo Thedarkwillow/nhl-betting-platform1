@@ -103,7 +103,11 @@ function normalizeInjuries(doc,sport,events,nfl,at){
   const tm=team(sport,p.team_abbr);
   if(typeof p.player_id!=="string"||!tm||doc.players.filter(x=>x.player_id===p.player_id&&team(sport,x.team_abbr)===tm).length!==1){count("duplicate_or_invalid_player");continue;}
   const candidates=events.filter(e=>e.sport===sport&&e.teams?.length===2&&e.teams.some(t=>team(sport,t.code)===tm)&&Array.isArray(e.roster)&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&eligibleWindow(e,sport,at,"injuries"));
-  const eligible=candidates.filter(e=>eligibleWindow(e,sport,at)||exactOfficialInjury(p,e,at));
+  // An explicit, timely official game report identifies its own event.
+  // Do not combine that exact match with a different near-game generic team
+  // candidate, or fall back through an ambiguous exact clock or roster.
+  const officialMatches=candidates.filter(e=>exactOfficialInjury(p,e,at));
+  const eligible=officialMatches.length?officialMatches:candidates.filter(e=>eligibleWindow(e,sport,at));
   if(eligible.length!==1){count(eligible.length?"current_event_ambiguous":"current_event_missing");if(!eligible.length&&sport==="NBA"&&candidates.length)count("early_nba_official_game_or_report_clock_unverified");continue;}
   const e=eligible[0],id=String(e.eventId);
   let match={event:e,nflGame:null,nfl:null};
@@ -128,4 +132,5 @@ function normalizeInjuries(doc,sport,events,nfl,at){
  return {rows,matched:new Set(rows.map(x=>x.eventId)).size,sourceGames:0,sourcePlayers:doc.players.length,diagnostics:{counts:diagnostics}};
 }
 module.exports={normalize,normalizeInjuries,sportKeys,team,exactPlayer,eligibleWindow};
+
 

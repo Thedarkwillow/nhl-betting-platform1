@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-22T20:58:20Z",
+  "updatedAt": "2026-12-22T23:00:22.343Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -776,11 +776,16 @@
         "scripts/propline-nba-shot-rotation.cjs",
         "test/propline-nba-shot-rotation.test.cjs",
         "src/nhl-power-play-evidence.cjs",
-        "test/nhl-power-play-evidence.test.cjs"
+        "test/nhl-power-play-evidence.test.cjs",
+        "scripts/collect-nhl-power-play-workload.cjs",
+        "docs/development-reports/2026-12-22-nhl-pp-reuse-special-teams-evidence.md"
       ],
-      "prs": [],
-      "lastVerified": "Dec22 owner 10:02 PT supplied two exact locally tested repairs (13/13). NBA 50936972985 had zero selected tracking targets; code query parameter denied by existing quota allowlist, not proven cause of zero targets. NHL PP 68 eligible, 8 attempted, five final-identity and three goal-identity rejections; shootout handling defect verified in fixture, actual rejected finals not established as shootouts. Current main and all active claims/open PR changed paths reconciled; no overlap.",
-      "next": "After checked claim merge, apply exact scoped patches, repeat focused tests, open narrow PR, require all applicable CI. Verify ordinary readback counts and stage reasons, no forced same-day refetch; no gate loosening, invented strength scoring or qualification.",
+      "prs": [
+        1412,
+        1430
+      ],
+      "lastVerified": "Dec22 owner 10:02 PT supplied two exact locally tested repairs (13/13). NBA 50936972985 had zero selected tracking targets; code query parameter denied by existing quota allowlist, not proven cause of zero targets. NHL PP 68 eligible, 8 attempted, five final-identity and three goal-identity rejections; shootout handling defect verified in fixture, actual rejected finals not established as shootouts. Current main and all active claims/open PR changed paths reconciled; no overlap.\nDec22 14:59 PT: #1412 merged; #1430 local 9/9 and CI queued. Owner instructed immediate work; bounded NHL special-teams main run 51191048496 manually dispatched and queued; no active run at dispatch. Separate PP collector new exact retained-summary bridge red reproduced, 8/8 PP tests and 17/17 combined local tests pass. Main/all 30 open PR changed filenames and three Claude lanes had no competing overlap on the new collector path.",
+      "next": "Verify #1430 and separate retained special-teams PP bridge hosted checks; merge exact clean green heads; inspect manually dispatched NHL run 51191048496 and ordinary PP readback for genuine reused source rows. No actual recovery claim yet; no repeat source pulls, no frozen changes or gate relaxation.",
       "dependsOn": "Existing documented free PropLine plays route with on_court by default; existing official NHL final sources and original immutable receipts, no additional paid calls, no source rights expansion."
     },
     {

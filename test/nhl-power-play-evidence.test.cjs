@@ -95,3 +95,39 @@ t("official shootout finals retain regulation/OT PP workload without granting a 
   const q=structuredClone(f);mutate(q);a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));
  }
 });
+
+function specialTeamsSummary(m,f){
+ const {createHash}=require("node:crypto"),sha=b=>createHash("sha256").update(b).digest("hex"),base="morning/nhl-special-teams/v1",k=base+"/"+eventId+".json";
+ const rows=P.parse(f.html,f.game,f.landing,f.expected),sources={event:Buffer.from(f.html),box:Buffer.from(JSON.stringify(f.game)),landing:Buffer.from(JSON.stringify(f.landing))};
+ const digests=Object.fromEntries(Object.entries(sources).map(([n,b])=>[n,sha(b)]));
+ for(const [n,b] of Object.entries(sources))m.set(base+"/official-totals/"+eventId+"/"+n+"-"+digests[n],b);
+ const record={kind:"nhl_special_teams_game_v1",gameId:eventId,observedAt:"2026-12-20T20:00:00Z",officialTotalsSource:"nhl_verified_event_summary",
+  officialTotalsEvidence:{source:"official_event_summary_box_landing",digests},issues:[],reconciliation:{players:36,matched:36,missingOfficial:0,badOfficial:0,unknownPosition:0,within2s:36},
+  players:rows.map(r=>({playerId:Number(r.playerId),pos:r.position,total:r.totalSeconds,pp:r.ppSeconds,pk:r.shSeconds,ev:r.evSeconds}))};
+ m.set(k,Buffer.from(JSON.stringify(record)));return {record,k,base,digests};
+}
+t("reuse independently reconciled and retained NHL special-teams sources as verified PP workload without another provider call",async()=>{
+ const f=fixture(),m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
+ specialTeamsSummary(m,f);
+ const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const x=await C.collect(archive,rp,events,{clock:()=>at,store,protectedWindow:()=>false,client:async()=>{throw Error("unexpected_source_call")}});
+ a.equal(x.readbackGames,1);a.equal(x.rows,36);a.equal(x.requests,0);a.equal(x.reusedSpecialTeams,1);
+ const rows=await C.read(archive,rp,events,at);a.equal(rows.length,36);a.equal(rows.filter(r=>r.workload.value===0).length,34);
+ const p=[...m.entries()].filter(([k])=>k.startsWith("morning/nhl-pp-workload-v1/games/"+eventId+"/")&&/^[a-f0-9]{64}[.]json$/.test(k.split("/").at(-1))).map(([,b])=>JSON.parse(b))[0];
+ a.equal(p.sourceEvidence.kind,"retained_verified_special_teams_summary_v1");a.match(p.sourceEvidence.archiveDigest,/^[a-f0-9]{64}$/);
+});
+t("invalid or late retained special-teams summaries never trigger source replay or create a PP receipt",async()=>{
+ const f=fixture(),rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ for(const mutate of [
+  (m,s)=>m.set(s.base+"/official-totals/"+eventId+"/event-"+s.digests.event,Buffer.from("corrupt")),
+  (m,s)=>{s.record.observedAt="2026-12-21T00:00:00Z";m.set(s.k,Buffer.from(JSON.stringify(s.record)))},
+  (m,s)=>{s.record.players[0].pp+=20;m.set(s.k,Buffer.from(JSON.stringify(s.record)))},
+  (m,s)=>{s.record.reconciliation.matched=35;m.set(s.k,Buffer.from(JSON.stringify(s.record)))}
+ ]){
+  const m=new Map(),s=specialTeamsSummary(m,f);mutate(m,s);
+  const archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
+  const x=await C.collect(archive,rp,events,{clock:()=>at,store,protectedWindow:()=>false,client:async()=>{throw Error("unexpected_source_call")}});
+  a.equal(x.readbackGames,0);a.equal(x.requests,0);a.equal(m.has("morning/nhl-pp-workload-v1/games/"+eventId+"/receipt.json"),false);
+  a.equal(Object.values(x.failures).reduce((n,v)=>n+v,0),1);
+ }
+});

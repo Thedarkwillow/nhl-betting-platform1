@@ -463,8 +463,10 @@ async function settle(a,clock=now,{loadHistory=history}={}){
  const retain=r=>{const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);};
  for(let i=1;i<=14;i++){
   const d=cutoffDate(t,i);
-  const [older,retry]=await Promise.all([settlement(a,base+d+".json"),settlement(a,base+d+"-recovery.json")]);
-  if(older||retry){for(const record of [older,retry])for(const r of record?.grades??[])retain(r);break;}
+  // A recovery is written only after reading that day's whole primary and keeps every resolved grade from it, so the
+  // primary (several hundred MB) is read only when there is no recovery.
+  const record=await settlement(a,base+d+"-recovery.json")??await settlement(a,base+d+".json");
+  if(record){for(const r of record.grades)retain(r);break;}
  }
  for(const r of primary?.grades??[])retain(r);
  s0=stage("earlier_grades",s0,{rows:saved.size});

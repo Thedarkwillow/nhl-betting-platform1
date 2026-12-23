@@ -27,3 +27,13 @@ test("large uploads get more time; reads and small writes keep 25 seconds",async
  await ar.putIfAbsent("morning/s.json",Buffer.from("{}"));await ar.read("morning/s.json");await ar.putIfAbsent("morning/b.json",Buffer.alloc(40_000_000));
  a.deepEqual(limits,[25000,25000,35000]);
 });
+test("large downloads get time for their size: ranges at once, whole objects after a lost body",async t=>{
+ const real=AbortSignal.timeout,limits=[];AbortSignal.timeout=ms=>{limits.push(ms);return real.call(AbortSignal,ms);};t.after(()=>{AbortSignal.timeout=real;});
+ const lost=(status,h)=>({status,ok:true,headers:new Map(h),arrayBuffer:async()=>{throw new DOMException("timeout","TimeoutError");}});
+ const range=makeArchive(cfg,{client:async()=>lost(206,[["content-range","bytes 0-31999999/570000000"]])});
+ await a.rejects(range.readRange("morning/s.json",0,31_999_999),/r2_transport_failed/);
+ a.deepEqual(limits.splice(0),[57000,57000,57000]);
+ const whole=makeArchive(cfg,{client:async()=>lost(200,[["content-length","200000000"]])});
+ await a.rejects(whole.read("morning/s.json"),/r2_transport_failed/);
+ a.deepEqual(limits.splice(0),[25000,225000,225000]);
+});

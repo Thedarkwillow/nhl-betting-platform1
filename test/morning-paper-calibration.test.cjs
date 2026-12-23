@@ -104,6 +104,17 @@ test("missed grading day recovers prior freeze, preserves primary, and retries p
  a.equal(map.get("morning/paper-cal-v1/assessments/2026-12-01.json"),primary);
  const third=await settle(archive,()=>"2026-12-02T19:00:00Z",{loadHistory:()=>[{...final,value:1}]});
  a.equal(scope(third).outcomes.higher,1);
+ // The next day reads the recovery alone, which already holds everything the primary resolved.
+ const reads=[],spy={...archive,read:async k=>{reads.push(k);return map.get(k);}};
+ map.delete("morning/paper-cal-v1/assessments/2026-12-02.json");
+ const again=await settle(spy,()=>"2026-12-02T19:00:00Z",{loadHistory:()=>[{...final,value:1}]});
+ a.deepEqual(again,third);
+ a.ok(reads.includes("morning/paper-cal-v1/assessments/2026-12-01-recovery.json"));
+ a.ok(!reads.includes("morning/paper-cal-v1/assessments/2026-12-01.json"));
+ // Without a recovery the primary is used.
+ map.delete("morning/paper-cal-v1/assessments/2026-12-02.json");map.delete("morning/paper-cal-v1/assessments/2026-12-01-recovery.json");
+ reads.length=0;await settle(spy,()=>"2026-12-02T19:00:00Z",{loadHistory:()=>[]});
+ a.ok(reads.includes("morning/paper-cal-v1/assessments/2026-12-01.json"));
 });
 
 test("direction diagnostic uses only the immutable probability mass and offered side",()=>{

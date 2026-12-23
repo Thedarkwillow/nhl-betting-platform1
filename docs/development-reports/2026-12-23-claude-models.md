@@ -215,3 +215,45 @@ Acceptance is open. The first grading report on the merged code must publish the
 - **Pending forecasts:** 13,965 at 17:38 UTC, all for games not yet played. None is overdue.
 - **Neon staging failures:** the project is over its free-plan transfer quota until Jan 1. Willow already chose to wait.
 - **NHL:** no games Dec 23 to 25. The change that lets the partner capture pass on such days (#1481) is still to be judged on a Dec 24 or 25 run.
+
+## Run started 21:15 UTC (13:15 PT)
+
+### A slow runner could stop the daily grade
+
+Daily grade [51404309257](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51404309257) failed at 18:51 UTC with `r2_transport_failed`. It had loaded the finals by 18:17 UTC and spent the next 34 minutes reading the previous day's two settlement documents, about 570 MB each, in 32 MB pieces.
+
+Every read had a fixed 25-second limit that includes the download, so a runner slower than about 1.3 MB/s loses the piece and starts it again. Grade summary [51400140745](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51400140745) read the same archive normally in the same minutes, which points to that one runner. The log does not record transfer speed, so this is the best explanation and not a measurement.
+
+No grade was lost. Today's primary grade was already stored, and this run was the second pass.
+
+Two changes:
+
+- A read now gets one extra second per MB: at once for a piece of a large document, and on the retry for a whole document whose download was lost. Small reads keep 25 seconds, and the retry counts and size limits are unchanged.
+- The grade reads the previous day's primary document only when there is no recovery document. A recovery already contains everything its primary resolved, so this halves the download.
+
+Acceptance is open: the next daily grade on the merged code must finish and read back its document.
+
+### Kicking points have no workload, and adding it would hurt
+
+ChatGPT asked why historical workload is missing for all 122 kicking-points rows in the 07:45 PT snapshot (handoff `cg-20261223-paper-grade-r2-and-workload-coverage`). It is a mapping gap. Field goals and extra points each have an attempts field, but kicking points needs the sum of both and was never given one. The attempts are present for all 2,063 historical kicking-points rows.
+
+I tested the obvious repair on 1,606 past kicker games, using only each kicker's earlier games:
+
+| Forecast of kicking points | Typical error (RMSE) |
+| --- | --- |
+| Average of last 20 games | 3.733 |
+| Recent-weighted average | 3.754 |
+| Points per attempt times last-5 attempts (the frozen models' method) | 3.941 |
+
+The workload method is worse than the recent-weighted average, by 1.44 in squared error (95% interval 1.09 to 1.79, grouped by game date). The gap therefore stays as it is. Filling it would also change what the frozen models receive partway through their record.
+
+### Accepted
+
+- **Offered-side tiers (#1487):** the 20:59 UTC report published the section with status `complete`. It covers 46,850 decided PrizePicks alternate offers in 160 games. NHL power-play points do have Goblin Lower results: 99 of 133 won where the snapshot archived the sides, and 90 of 115 where only the frozen offer did. Each group covers two slates, so this shows coverage, not an edge.
+- **Qualification:** still 22 statistically qualified slices, 16 of them better than a constant 50% forecast. None is approved.
+
+### Other checks
+
+- **Pending forecasts:** 13,965 at 20:14 UTC, all for games not yet played. None is overdue.
+- **V3 report:** run 51371778319 succeeded.
+- **Partner capture failures at 19:52 and 20:04 UTC:** GitHub started morning schedules hours late and the capture refused to run outside its window, as designed.

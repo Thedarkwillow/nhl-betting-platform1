@@ -20,12 +20,17 @@ function quota(h,at){
  const num=k=>/^\d+$/.test(h.get(k)??"")?Number(h.get(k)):null,limit=num("x-daily-limit"),used=num("x-daily-used"),left=num("x-daily-remaining"),reset=num("x-daily-reset");
  return limit===1000&&Number.isSafeInteger(used)&&Number.isSafeInteger(left)&&used+left===limit&&used>=1&&left>=0&&reset*1000>dt(at)&&reset*1000<=dt(at)+24*H?{limit,used,left,reset}:null;
 }
+// NBA's full slate can exceed the former 32 MiB cap. Bound that one
+// existing response at 64 MiB, below the R2 whole-object 256 MB guard.
+// The same request, markets, books and quota claim are not changed.
+const payloadLimit=(sport,kind)=>kind==="odds"?(sport==="NBA"?64:32)*1024*1024:5e6;
 async function boundedBody(response,limit){
- const declared=response.headers.get("content-length");
- if(declared!==null&&/^\d+$/.test(declared)&&Number(declared)>limit){await response.body?.cancel?.().catch(()=>{});throw Error("payload_too_large");}
- if(!response.body?.getReader){const b=Buffer.from(await response.arrayBuffer());if(!b.length||b.length>limit)throw Error(b.length?"payload_too_large":"payload_empty");return b;}
+ const declared=response.headers.get("content-length"),declaredBytes=declared!==null&&/^\d+$/.test(declared)&&Number.isSafeInteger(Number(declared))?Number(declared):null;
+ const tooLarge=read=>Object.assign(Error("payload_too_large"),{payloadDeclaredBytes:declaredBytes,payloadReadBytes:read});
+ if(declaredBytes!==null&&declaredBytes>limit){await response.body?.cancel?.().catch(()=>{});throw tooLarge(0);}
+ if(!response.body?.getReader){const b=Buffer.from(await response.arrayBuffer());if(!b.length)throw Error("payload_empty");if(b.length>limit)throw tooLarge(b.length);return b;}
  const reader=response.body.getReader(),parts=[];let size=0;
- try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel().catch(()=>{});throw Error("payload_too_large");}parts.push(Buffer.from(value));}}
+ try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel().catch(()=>{});throw tooLarge(size);}parts.push(Buffer.from(value));}}
  finally{reader.releaseLock();}
  if(!size)throw Error("payload_empty");
  return Buffer.concat(parts,size);
@@ -126,10 +131,10 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
   try{
    // A whole NBA slate with seven books and alternate ladders can exceed
    // the earlier lineup-size guard. Keep a separate bounded odds limit.
-   raw=await boundedBody(r,kind==="odds"?32*1024*1024:5e6);
+   raw=await boundedBody(r,payloadLimit(sport,kind));
    try{parsed=JSON.parse(raw);}catch{throw Error("payload_invalid_json");}
    result=(kind==="lineups"?S.normalize:kind==="injuries"?S.normalizeInjuries:C.normalize)(parsed,sport,games,docs,observedAt);
-  }catch(e){results[sport]={status:"schema_unverified",reason:/^(payload_(too_large|empty|invalid_json)|propline_(odds_schema|schema|injury_schema))$/.test(e.message)?e.message:"payload_transport_or_contract",payloadBytes:raw?.length??null};summary.status="source_schema_unverified";continue;}
+  }catch(e){results[sport]={status:"schema_unverified",reason:/^(payload_(too_large|empty|invalid_json)|propline_(odds_schema|schema|injury_schema))$/.test(e.message)?e.message:"payload_transport_or_contract",payloadBytes:raw?.length??null,...(e.message==="payload_too_large"?{payloadLimitBytes:payloadLimit(sport,kind),payloadDeclaredBytes:e.payloadDeclaredBytes??null,payloadReadBytes:e.payloadReadBytes??0}:{})};summary.status="source_schema_unverified";continue;}
   if(protectedWindow(clock()))break;
   const rows=result.rows.filter(x=>dt(clock())<dt(x.startAt)-900000);
   const sourceDigest=sha(raw);await store(a,k+"/raw-"+sourceDigest+".json",raw);
@@ -181,5 +186,4 @@ async function read(a,sport,at){
  return [];
 }
 if(require.main===module)collect(require("./morning-board-identity-join.cjs").archiveFrom(process.env)).then(x=>console.log(JSON.stringify(x))).catch(()=>{console.error("PropLine lineup source failed");process.exitCode=1;});
-module.exports={collect,read,quota,protectedWindow,slot,boundedBody};
-
+module.exports={collect,read,quota,protectedWindow,slot,boundedBody,payloadLimit};

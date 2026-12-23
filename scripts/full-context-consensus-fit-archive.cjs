@@ -238,19 +238,23 @@ async function readGradeDay(a,date,at){
  return {sources:newest.doc.sources,rows:newest.doc.rows.map(x=>earliest.get(gradeSignature(x))),readbackAt:newest.readbackAt,receiptDigest:newest.digest};
 }
 async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWindow=()=>true,
- readCommitted=require("./full-context-consensus-fit-finals.cjs").readCommitted}={}){
+ readCommitted=require("./full-context-consensus-fit-finals.cjs").readCommitted,onPhase=()=>{}}={}){
  const started=clock(),out={status:"grade_not_attempted",date,verified:0,missing:0,rejected:0,observationRows:0,gradedRows:0,paidRequests:0,rawRowsPublished:0};
  if(protectedWindow(started)||typeof root!=="string"||! /^[a-f0-9]{40}$/.test(graderRevision??"")||
    dt(date+"T00:00:00Z")+UTC_DAY+AGE>started)return {...out,status:"protected_or_invalid_grade_scope"};
+ onPhase("grade_discover");
  const slots=daySlots(date),d=await discover(a,slots);
  Object.assign(out,{verified:d.verified,missing:d.missing,rejected:d.rejected,observationRows:d.rows.length});
  if(d.rejected||d.verified+d.missing!==288||protectedWindow(clock()))return {...out,status:"grade_discovery_incomplete"};
  if(d.rows.length>50000)return {...out,status:"grade_observation_budget"};
  const gradedAt=iso(clock());
+ onPhase("grade_prior_readback");
  const old=await gradeState(a,date,gradedAt);
  if(!d.rows.length)return {...out,status:old.length?"grade_observations_missing_after_receipt":"no_verified_pregame_receipts"};
  const finals=require("./full-context-consensus-fit-finals.cjs");
+ onPhase("grade_official_final_read");
  const f=readCommitted(root,d.rows,gradedAt,{clock,deadlineMs:90000,maxBytes:1500000000});
+ onPhase("grade_final_reconcile");
  const independent=finals.facts(f.entries,d.rows,gradedAt);
  const g=finals.gradeExact(d.rows,independent,gradedAt);
  Object.assign(out,{gradedRows:g.rows.length,finalFacts:independent.length,finalFiles:f.counts.files,finalBytes:f.counts.bytes,diagnostics:g.diagnostics});
@@ -269,15 +273,19 @@ async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWind
  if(old.length>=GRADE_CAP-1||protectedWindow(clock()))return {...out,status:"grade_index_budget_or_protected"};
  const gb=enc(doc),gd=sha(gb);
  if(gb.length>64*1024*1024)return {...out,status:"grade_byte_budget"};
+ onPhase("grade_write_data");
  await write(a,gradeBase(date)+"data/"+gd+".json",gb);
  const readbackAt=iso(clock()),r={kind:"restricted_same_score_independent_grade_receipt_v1",date,source:"independent_official_final_archive",gradeDigest:gd,graderRevision,gradedAt,readbackAt};
  const rb=enc(r),digest=sha(rb);
  const verified=F.finalRows(gb,rb,digest,readbackAt);
  if(verified.length!==doc.rows.length||protectedWindow(clock()))throw Error("consensus_fit_grade_validation");
+ onPhase("grade_write_receipt");
  await write(a,gradeBase(date)+"receipts/"+digest+".json",rb);
  if(protectedWindow(clock()))return {...out,status:"grade_index_protected"};
  const indexedAt=iso(clock());
+ onPhase("grade_write_index");
  await write(a,gradeKey(date,old.length),enc({kind:"restricted_same_score_grade_index_v1",date,n:old.length,digest,readbackAt:indexedAt}));
+ onPhase("grade_verify");
  const got=await readGradeDay(a,date,iso(clock()));
  if(!got||got.receiptDigest!==digest||got.rows.length!==g.rows.length)throw Error("consensus_fit_grade_readback");
  return {...out,status:"independent_same_score_grade_readback_verified",readbackAt:indexedAt};
@@ -287,10 +295,11 @@ async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWind
 // UTC partition. Re-open the original packet receipts, pairing only admitted
 // objects. No fitting from a partial read or when the runtime/row budget is
 // exceeded. This initial bounded reducer is conservative for large archives.
-async function fitArchivedDays(a,{clock=Date.now,protectedWindow=()=>true,lookbackDays=45,deadlineMs=90000,maxSources=900,maxRows=100000}={}){
+async function fitArchivedDays(a,{clock=Date.now,protectedWindow=()=>true,lookbackDays=45,deadlineMs=90000,maxSources=900,maxRows=100000,onPhase=()=>{}}={}){
  const start=clock(),deadline=start+deadlineMs,at=iso(start);
  const out={status:"fit_not_attempted",verifiedGradeDays:0,missingGradeDays:0,gradeRows:0,pregameRows:0,pairedRows:0,slices:0,positive:0,paidRequests:0,rawRowsPublished:0};
  if(protectedWindow(start)||!Number.isInteger(lookbackDays)||lookbackDays<1||lookbackDays>60||deadlineMs<=0||deadlineMs>120000)return {...out,status:"fit_protected_or_scope"};
+ onPhase("fit_grade_readback");
  const grades=[],sources=new Map();
  const dates=Array.from({length:lookbackDays},(_,i)=>iso(start-(i+1)*UTC_DAY).slice(0,10));
  for(let i=0;i<dates.length;i+=6){
@@ -305,6 +314,7 @@ async function fitArchivedDays(a,{clock=Date.now,protectedWindow=()=>true,lookba
  }
  out.gradeRows=grades.length;
  if(!grades.length)return {...out,status:"no_verified_independent_grade_rows"};
+ onPhase("fit_original_readback");
  const sourceList=[...sources.values()],rows=[];
  for(let i=0;i<sourceList.length;i+=6){
   if(clock()>=deadline||protectedWindow(clock()))return {...out,status:"fit_discovery_budget"};
@@ -315,10 +325,13 @@ async function fitArchivedDays(a,{clock=Date.now,protectedWindow=()=>true,lookba
  }
  out.pregameRows=rows.length;
  if(clock()>=deadline||protectedWindow(clock()))return {...out,status:"fit_discovery_budget"};
+ onPhase("fit_pair");
  const p=F.pair(rows,grades,at);
  out.pairedRows=p.pairs.length;out.pairRejected=p.rejected;
  if(!p.pairs.length)return {...out,status:"no_verified_exact_pairs"};
  if(clock()>=deadline||protectedWindow(clock()))return {...out,status:"fit_discovery_budget"};
+ onPhase("fit_publish");
  return {...out,...await publishFit(a,p.pairs,{clock,protectedWindow})};
 }
 module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays};
+

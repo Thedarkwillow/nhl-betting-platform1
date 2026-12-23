@@ -152,6 +152,18 @@ function targetDate(t){
  const n=1+new Date(t).getUTCHours()%3;
  return new Date(t-n*86400000).toISOString().slice(0,10);
 }
+// Only fixed codes and stage labels are emitted. Provider/OS/JSON messages,
+// paths, IDs, URLs and stack traces can contain restricted material.
+const ERROR_CODES=new Set(["consensus_fit_bound_receipt","consensus_fit_discovery_scope","consensus_fit_final_budget","consensus_fit_final_digest","consensus_fit_final_scope","consensus_fit_grade_byte_budget","consensus_fit_grade_checkout","consensus_fit_grade_day","consensus_fit_grade_index","consensus_fit_grade_index_full","consensus_fit_grade_readback","consensus_fit_grade_receipt","consensus_fit_grade_scope","consensus_fit_grade_validation","consensus_fit_immutable_readback","consensus_fit_index","consensus_fit_receipt","consensus_fit_result_contract","consensus_fit_result_digest","consensus_fit_result_index","consensus_fit_result_index_full","consensus_fit_result_protected","consensus_fit_result_readback","consensus_fit_slot","receipt_commit_clock"]);
+const PHASES=new Set(["checkout","archive_setup","grade_discover","grade_prior_readback","grade_official_final_read","grade_final_reconcile","grade_write_data","grade_write_receipt","grade_write_index","grade_verify","fit_grade_readback","fit_original_readback","fit_pair","fit_publish"]);
+function failureReport(phase,error){
+ const code=error?.message;
+ return {status:"independent_same_score_grade_unverified",phase:PHASES.has(phase)?phase:"unknown",reason:ERROR_CODES.has(code)?code:error?.name==="SyntaxError"?"invalid_json":"archive_or_runtime_unverified",paidRequests:0,rawRowsPublished:0};
+}
+// Publish the reader before CLI startup to avoid circular import of a partial export.
+module.exports={facts,readCommitted,gradeExact,targetDate,failureReport};
+let phase="checkout";
+const onPhase=value=>{phase=value;};
 if(require.main===module)(async()=>{
  const env=process.env,clock=Date.now,at=clock();
  const root=path.resolve(__dirname,"..");
@@ -162,13 +174,15 @@ if(require.main===module)(async()=>{
  }
  const revision=require("node:child_process").execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8",timeout:5000}).trim();
  if(revision!==env.GITHUB_SHA||!/^[a-f0-9]{40}$/.test(revision))throw Error("consensus_fit_grade_checkout");
+ onPhase("archive_setup");
  const a=require("./morning-board-identity-join.cjs").archiveFrom(env);
  const archive=require("./full-context-consensus-fit-archive.cjs");
- const summary=await archive.gradeDay(a,targetDate(at),{root,graderRevision:revision,clock,protectedWindow});
+ onPhase("grade_discover");
+ const summary=await archive.gradeDay(a,targetDate(at),{root,graderRevision:revision,clock,protectedWindow,onPhase,readCommitted});
  console.log(JSON.stringify(summary));
  const remaining=Math.min(90000,150000-(clock()-at));
  if(remaining<5000||protectedWindow(clock()+remaining)){console.log(JSON.stringify({status:"fit_remaining_budget",paidRequests:0,rawRowsPublished:0}));return;}
- const fit=await archive.fitArchivedDays(a,{clock,protectedWindow,deadlineMs:remaining});
+ onPhase("fit_grade_readback");
+ const fit=await archive.fitArchivedDays(a,{clock,protectedWindow,deadlineMs:remaining,onPhase});
  console.log(JSON.stringify(fit));
-})().catch(()=>{console.error(JSON.stringify({status:"independent_same_score_grade_unverified",paidRequests:0,rawRowsPublished:0}));process.exitCode=1;});
-module.exports={facts,readCommitted,gradeExact,targetDate};
+})().catch(error=>{console.error(JSON.stringify(failureReport(phase,error)));process.exitCode=1;});

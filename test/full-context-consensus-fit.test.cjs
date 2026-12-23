@@ -291,3 +291,51 @@ test("same-score archive grader runs as its own bounded job, independent of reco
  assert.match(job,/fetch-depth: 0/);
  assert.match(workflow,/cancel-in-progress: false/);
 });
+
+
+test("independent archive grading identifies exact failure stage with no restricted error message",async()=>{
+ const f=adapterFixture(),date=f.a.p.observedAt.slice(0,10),clock=()=>Date.parse(date+"T00:00:00Z")+2*D;
+ const phases=[];await f.archive.putIfAbsent("unrelated",bytes({ok:true}));
+ assert.equal((await A.retain(f.archive,f.fresh,f.deps)).verified,1);
+ const failure=new Error("consensus_fit_final_budget");
+ await assert.rejects(A.gradeDay(f.archive,date,{root:"/fixture",clock,protectedWindow:()=>false,graderRevision:rev,onPhase:x=>phases.push(x),readCommitted:()=>{throw failure;}}),/consensus_fit_final_budget/);
+ assert.deepEqual(phases,["grade_discover","grade_prior_readback","grade_official_final_read"]);
+ assert.deepEqual(FF.failureReport(phases.at(-1),failure),{status:"independent_same_score_grade_unverified",phase:"grade_official_final_read",reason:"consensus_fit_final_budget",paidRequests:0,rawRowsPublished:0});
+ assert.equal([...f.s.keys()].filter(k=>k.includes("/grades/")).length,0);
+ const injected=new Error("raw source player /secret abc");
+ assert.deepEqual(FF.failureReport("raw event id",injected),{status:"independent_same_score_grade_unverified",phase:"unknown",reason:"archive_or_runtime_unverified",paidRequests:0,rawRowsPublished:0});
+ assert.equal(FF.failureReport("fit_grade_readback",new SyntaxError("restricted JSON")).reason,"invalid_json");
+});
+
+
+test("CLI independent grader exports the final reader before the circular startup invocation",async()=>{
+ const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
+ const filename=path.resolve(__dirname,"../scripts/full-context-consensus-fit-finals.cjs");
+ const mod={exports:{}},logs=[],errors=[],seen=[];
+ const p={env:{GITHUB_REPOSITORY:"Thedarkwillow/nhl-betting-platform1",GITHUB_REF:"refs/heads/main",
+   GITHUB_EVENT_NAME:"schedule",GITHUB_SHA:rev},exitCode:0};
+ class FixedDate extends Date{static now(){return Date.parse("2026-12-23T03:15:17Z");}}
+ const req=spec=>{
+  if(spec==="node:child_process")return {execFileSync:()=>rev+"\n"};
+  if(spec==="./morning-board-identity-join.cjs")return {archiveFrom:()=>({})};
+  if(spec==="./full-context-consensus-fit-archive.cjs")return {
+   // Match the real gradeDay default parameter's eager lookup during CLI entry.
+   async gradeDay(a,date,{readCommitted=mod.exports.readCommitted}={}){
+    seen.push(typeof readCommitted);
+    if(typeof readCommitted!=="function")throw Error("readCommitted undefined during startup");
+    return {status:"fixture_grade_readback"};
+   },
+   async fitArchivedDays(){return {status:"fixture_fit_readback"};}
+  };
+  return require(spec);
+ };
+ req.main=mod;
+ vm.runInNewContext(fs.readFileSync(filename,"utf8"),{require:req,module:mod,__dirname:path.dirname(filename),process:p,Date:FixedDate,
+  console:{log:x=>logs.push(JSON.parse(x)),error:x=>errors.push(JSON.parse(x))}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(seen,["function"]);
+ assert.equal(p.exitCode,0);
+ assert.deepEqual(logs.map(x=>x.status),["fixture_grade_readback","fixture_fit_readback"]);
+ assert.equal(errors.length,0);
+});
+

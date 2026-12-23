@@ -22,10 +22,17 @@ test("teams come from recent shared lineups, not from the partner label or a sta
 });
 test("a side with fewer than three matched players, or only one offered side, leaves the whole game unbound",()=>{
  a.equal(bind([101,102,103,201,202].map(i=>offer(i))).status.lineup_below_three_players,1);
- a.equal(bind([101,102,103].map(i=>offer(i))).status.two_sides_not_offered,1);
- a.equal(bind(board().map((o,i)=>i?o:{...o,opponent:"CCC"})).status.two_sides_not_offered,1);
+ a.equal(bind([101,102,103].map(i=>offer(i))).status.one_side_offered,1);
+ a.equal(bind(board().map((o,i)=>i?o:{...o,opponent:"CCC"})).status.conflicting_opponent_label,1);
+ a.equal(bind(board().map(o=>o.team==="AAA"?{...o,opponent:"AAA"}:o)).status.conflicting_opponent_label,1);
+ a.equal(bind(board().map((o,i)=>i?o:{...o,team:"CCC"})).status.more_than_two_team_labels,1);a.equal(bind(board().map((o,i)=>i?o:{...o,team:"-"})).status.missing_team_label,1);
  a.equal(bind(board().map((o,i)=>i?o:{...o,eventStartsAt:"2026-12-23T17:00:00Z"})).status.conflicting_event_start,1);
  a.equal(bind(board().map((o,i)=>i<3?o:{...o,player:"P"+(101+i-3)})).status.same_team_on_both_sides,1);
+});
+test("an opponent spelled differently from the other side's label is counted; both lineups still decide",()=>{
+ const spelled=rows=>rows.map(o=>({...o,opponent:o.team==="AAA"?"Team Bravo":"Team Alpha"})),r=bind(spelled(board()));
+ a.equal(r.status.bound,1);a.equal(r.status.opponent_label_spelled_differently,1);a.equal(r.bound[0].opponentTeamId,2);
+ a.equal(bind(spelled([101,102,103,201,202].map(i=>offer(i)))).bound.length,0);
 });
 test("players who never shared a map for the team, or who split across two teams, are not a lineup",()=>{
  const f=n=>900+n,apart=[map(0,[101,f(1),f(2),f(3),f(4)]),map(1,[102,f(1),f(2),f(3),f(4)]),map(2,[103,f(1),f(2),f(3),f(4)])];

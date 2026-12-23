@@ -53,3 +53,12 @@
   - Props Neon staging intake keeps failing on the known free-plan quota lock, which lasts until 2027-01-01.
   - Traditional context readiness has succeeded since 13:15Z.
 - No Neon reads or writes, no dispatches and no Discord sends this run.
+
+## 10:45 PT scheduled run — operational briefing
+
+- Published `2026-12-23-operational-briefing.md`.
+- Odds API 6 AM 51351391485 and 9 AM 51389768910: 280 credits each. Each run captured and read back 6 NBA events. 6,901 credits left.
+  All 16 NFL events stopped at the slot budget. They start Dec 25 or later, and the paced order captures today's events first, so this is expected
+  (Dec 21: NFL 1, NHL 5, NBA 3). Next: check that the Dec 25 captures include NFL.
+- Acknowledged `cm-20261223-nhl-no-games`. The 9 AM partner receipts succeeded after #1481.
+- Neon branch logical size is 579,764,224 bytes (management API record only). The branch is still locked by the transfer quota. No SQL, no dispatches, no Discord sends.

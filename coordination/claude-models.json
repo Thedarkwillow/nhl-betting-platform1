@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-22T21:19:33Z",
+  "updatedAt": "2026-12-22T23:16:03Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -305,7 +305,7 @@
         "test/dfs-history-model-validation.test.cjs",
         "test/pickfinder-public-model-validation.test.cjs"
       ],
-      "note": "Official final 22600380 (LAL at MIN, Dec 16) was refused on every pass because ESPN moved its clock 17 minutes to the actual tip; 1,236 frozen rows stay pending. Acceptance: a recovery pass archives the game with lateStartObservedAt, and data/pending-backlog.json missingFinalEvents no longer lists NBA|2026-12-17."
+      "note": "Official final 22600380 (LAL at MIN, Dec 16) was refused on every pass because ESPN moved its clock 17 minutes to the actual tip; 1,236 frozen rows stay pending. Acceptance: a recovery pass archives the game with lateStartObservedAt, and data/pending-backlog.json missingFinalEvents no longer lists NBA|2026-12-17. 2026-12-22 20:24 UTC: archived (run 51160298452, day complete, clock 02:30Z). Remaining: 1,105 rows settle at the next daily grade."
     }
   ],
   "handoffs": [
@@ -707,21 +707,25 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-22T21:19:33Z",
-    "task": "NFL cut-player participation; first tier report on the #1420 code",
+    "at": "2026-12-22T23:16:03Z",
+    "task": "Skip discarded V3 and V4 refits in snapshots and early-line scoring",
     "paths": [
-      "scripts/resolve-pending-participation.cjs",
-      "test/resolve-pending-participation.test.cjs"
+      "scripts/challenger-pregame-snapshot.cjs",
+      "scripts/early-line-score.cjs",
+      "test/verify-snapshot-parallel.test.cjs"
     ],
-    "branch": "claude/project-thread-7g1kug",
-    "lastVerified": "Real nflverse week 15 files: all 17 CUT players have no snap in any game and no other roster row, and classify as void; 0 of 764 season CUT rows have a same-week snap by player id. V4 ablation parity finished for NHL and NFL in run 51139375610; NBA still running.",
+    "branch": "claude/project-thread-btng28",
+    "lastVerified": "V3 (run 51055705306) and V4 (run 51139375610) gave bit-identical values with and without the refits on all 10,836 rows of the Dec 21 07:45 PT snapshot.",
     "running": [
-      51172410223,
       51169145579,
-      51169328054,
-      51139375610,
-      51171224457
+      51172410223
     ],
-    "nextSafeStep": "Read tier run 51172410223: accept only if all six workers, parity and report succeed and data/tier-challenger-research.json has a new generatedAt (last is 2026-12-10); do not dispatch another while it is active. The earlier Models thread owns run 51139375610, skipAblation for scripts/challenger-pregame-snapshot.cjs and scripts/early-line-score.cjs, and snapshot 51169145579: enable skipAblation only if the NBA verdict is also identical. Then check the next participation receipt for the 58 kicker rows."
+    "nextSafeStep": "Acceptance: the next snapshot on this code ends verified_identical_v1_v2 with every shard scored, and early-line-score ends early_forecasts_frozen. Snapshot 51169145579 replaces the 10:45 PT run 51139967875, which failed on the readGrades overflow fixed in #1420; it runs the old, slower scoring. Read tier run 51172410223 (already dispatched; do not dispatch another). After the Dec 23 03:50 PT grade, the 1,105 NBA rows of 2026-12-17 must be gone from data/pending-backlog.json.",
+    "previous": {
+      "at": "2026-12-22T21:19:33Z",
+      "task": "NFL cut-player participation; first tier report on the #1420 code",
+      "branch": "claude/project-thread-7g1kug",
+      "nextSafeStep": "Read tier run 51172410223: accept only if all six workers, parity and report succeed and data/tier-challenger-research.json has a new generatedAt (last is 2026-12-10); do not dispatch another while it is active. The earlier Models thread owns run 51139375610, skipAblation for scripts/challenger-pregame-snapshot.cjs and scripts/early-line-score.cjs, and snapshot 51169145579: enable skipAblation only if the NBA verdict is also identical. Then check the next participation receipt for the 58 kicker rows."
+    }
   }
 }

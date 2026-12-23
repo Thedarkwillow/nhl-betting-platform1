@@ -16,6 +16,9 @@ const X=require("../src/tier-challenger-evaluation.cjs");
 const C=require("./pregame-context-inputs.cjs");
 const PREFIX="morning/challenger-pregame-v1",FREEZES="morning/paper-cal-v1",dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const LANES=["scheduled","underdog-scheduled","deployment","alltier-scheduled","alltier-underdog-scheduled","alltier-deployment"];
+// Models scored without the frozen ablation refits, whose table snapshots discard. A model is listed only after a real
+// snapshot gave bit-identical values both ways: V3 run 51055705306 (all sports), V4 run 51139375610 (one job per sport).
+const SKIP_ABLATION=new Set(["v3","v4"]);
 const REVISIONS={v1:"bfc753a139e7ba6e",v2:"137b7706d58d6b6d",v3:"15388355475c7ef7",v4:"62d35e5e7dc4b7cc"};
 const minutePT=t=>Number(dayClock(t).hour)*60+Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",minute:"2-digit"}).format(new Date(t)));
 const protectedWindow=t=>{const m=minutePT(t);return (m>=350&&m<=460)||(m>=530&&m<=640);};
@@ -150,7 +153,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  const status={},score=(name,shard=null)=>{const k=X.KEYS[name],inShard=(r,j)=>!shard||j%shard.count===shard.index;
   // A shard writes only its own rows: values of representative rows outside it are restored afterwards.
   const keep=shard?rows.map((r,j)=>inShard(r,j)?undefined:[r.c[k]]):null;
-  try{X.scoreModel(name,shard?shardRows(rows,shard):rows,std,finals,idx,cut,ctx);status[name]=rows.some((r,j)=>inShard(r,j)&&Number.isFinite(r.c[k]))?"scored":"no_predictions";}catch(e){status[name]="failed:"+String(e?.name??"error");}
+  try{X.scoreModel(name,shard?shardRows(rows,shard):rows,std,finals,idx,cut,{...ctx,skipAblation:SKIP_ABLATION.has(name)});status[name]=rows.some((r,j)=>inShard(r,j)&&Number.isFinite(r.c[k]))?"scored":"no_predictions";}catch(e){status[name]="failed:"+String(e?.name??"error");}
   if(keep)rows.forEach((r,j)=>{if(keep[j]){if(keep[j][0]===undefined)delete r.c[k];else r.c[k]=keep[j][0];}});
   mark("score_"+name+(shard?"_s"+shard.index+"of"+shard.count:""));};
  const keys=rows.map(r=>JSON.stringify([r.g.platform,r.g.offerId,r.g.asOf,r.g.market,r.g.line,r.g.playerId]));
@@ -232,7 +235,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  return {status:"challenger_pregame_frozen",date,stages,secondaryOddsApi:secondaryStats,open:open.length,eligibleRows:rows.length,scoredRows:out.length,byTier,modelStatus:status,v5,contextSourceCoverage:loaded.counts,coverage,readbackAt};
 }
 async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),key:x.key,indexKey:PREFIX+"/"+date+"/index/"+i+".json",indexDigest:sha(b),digest:x.digest,readbackAt:x.readbackAt});}return out;}
-module.exports={run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,workerJobStates,jobName,acceptWorkers,shardOf,shardRows,fallbackAllowed,ablationParity};
+module.exports={SKIP_ABLATION,run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,workerJobStates,jobName,acceptWorkers,shardOf,shardRows,fallbackAllowed,ablationParity};
 if(require.main===module)run(archiveFrom(process.env)).then(o=>console.log(JSON.stringify(o))).catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"challenger_pregame_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});
 

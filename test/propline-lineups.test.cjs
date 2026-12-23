@@ -228,3 +228,31 @@ test("early-only trigger cannot call other endpoints when new near-game identiti
  assert.equal(r.paidRequests,0);
 });
 
+
+
+test("exact official NBA injury selects only its game during overlapping early and near-game windows",async()=>{
+ const f=nba(),near=f.e,early={...near,eventId:"22600124",startAt:"2026-12-21T18:00:00Z"};
+ const p=f.doc.games[0].teams[0].players[0],claim={player_name:p.player_name,player_id:p.player_id,team_abbr:"AAA",status_code:"out",source_updated_at:obs,official_game_at:early.startAt,official_report_at:at,official_status:"Questionable"};
+ const doc={sport:f.doc.sport,count:1,players:[claim]},events=[near,early];
+ const actual=S.normalizeInjuries(doc,"NBA",events,[],at);
+ assert.equal(actual.rows.length,1);
+ assert.equal(actual.rows[0].eventId,early.eventId);
+ assert.equal(actual.rows[0].kind,"questionable");
+ assert.equal(actual.rows[0].positiveParticipationVerified,false);
+ assert.equal(actual.rows[0].positivePregameRosterVerified,false);
+ assert.equal(actual.diagnostics.counts.retained_early_official_game_rows,1);
+ // A matching official available status is not an adverse claim about the earlier game.
+ assert.equal(S.normalizeInjuries({...doc,players:[{...claim,official_status:"Available"}]},"NBA",events,[],at).rows.length,0);
+ // Ambiguous exact clock, or missing exact roster, must not fall back to the other game's roster.
+ assert.equal(S.normalizeInjuries(doc,"NBA",[near,early,{...early,eventId:"22600125"}],[],at).rows.length,0);
+ assert.equal(S.normalizeInjuries(doc,"NBA",[near,{...early,roster:[]}],[],at).rows.length,0);
+ const generic={...doc,players:[{...claim,official_game_at:null,official_report_at:null,official_status:null}]};
+ assert.equal(S.normalizeInjuries(generic,"NBA",events,[],at).rows[0]?.eventId,near.eventId);
+ // Existing collector's immutable raw/normalized receipt and archive reader preserve exact event.
+ const {a,map,store}=mem();seed(map);
+ const summary=await C.collect(a,{clock:()=>at,key:"fixture-only",earlyNBAInjuriesOnly:true,identity:async()=>events,store,
+ client:async url=>{assert.ok(url.endsWith("/injuries"));return new Response(JSON.stringify(doc),{headers:headers(10)});}});
+ assert.equal(summary.requests,1);assert.equal(summary.paidRequests,0);assert.equal(summary.injuries.NBA.rows,1);
+ const rows=await require("../scripts/role-propline-archive-reader.cjs").read(a,"NBA",at);
+ assert.equal(rows.length,1);assert.equal(rows[0].eventId,early.eventId);assert.equal(rows[0].positiveParticipationVerified,false);
+});

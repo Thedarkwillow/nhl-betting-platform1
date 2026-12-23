@@ -26,3 +26,9 @@ test("ablation parity compares every value bit for bit and scores without the re
  a.equal(ablationParity("v3",mk(),()=>{},keys).verdict,"differs");
  a.throws(()=>ablationParity("v9",[],()=>{},keys),/ablation_parity_models_invalid/);
 });
+test("snapshots and early-line scoring skip the refits only for models proven on real rows",()=>{
+ const {SKIP_ABLATION}=require("../scripts/challenger-pregame-snapshot.cjs"),fs=require("node:fs");
+ a.deepEqual([...SKIP_ABLATION],["v3","v4"]);
+ for(const [f,n] of [["challenger-pregame-snapshot","name"],["early-line-score","m"]])
+  a.ok(fs.readFileSync(require.resolve("../scripts/"+f+".cjs"),"utf8").includes("skipAblation:SKIP_ABLATION.has("+n+")"));
+});

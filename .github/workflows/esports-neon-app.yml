@@ -32,6 +32,16 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres -d ci_props_writer"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      # Separate disposable cluster for the owner-approved retention script R001 (fresh cluster-wide roles from 002).
+      postgres_retention:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ci_retention
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5434:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ci_retention"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,6 +72,13 @@ jobs:
         run: |
           node checks/props_batch_fixture.cjs /tmp/props_batch_fixture.json
           python checks/props_writer_local.py ci_props_writer /tmp/props_batch_fixture.json
+      - name: Prove retention R001 (redundant prediction copies) on disposable PostgreSQL
+        working-directory: apps/esports-neon
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5434'
+          PGUSER: postgres
+        run: sh checks/retention_r001.sh ci_retention
       - name: Check the live job invokes only its Python entry point
         run: |
           python - <<'PY'

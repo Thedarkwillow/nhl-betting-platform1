@@ -141,7 +141,7 @@ function reconcileGame(summary,target){
 }
 
 async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=200,minGap=1500}={}){
- const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,scoreboardRejects:{},byMonth:{},zonesVerified:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
+ const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,scoreboardRejects:{},byMonth:{},zonesVerified:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
  const get=async url=>{if(report.requests>=maxRequests){report.stopped="request_cap";return null;}if(report.requests)await pause(minGap);report.requests++;
   const r=await client(url,{headers:{Accept:"application/json","User-Agent":"nhl-betting-platform1-research/1.0"},signal:AbortSignal.timeout(30000)});
   if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200)return {status:r.status};const b=Buffer.from(await r.arrayBuffer());return {status:200,bytes:b};};
@@ -149,6 +149,19 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
  for(const t of list){
   if(report.stopped)break;
   if(await a.read(BASE+"/done/"+t.gameId+".json",{missingOk:true})){report.alreadyDone++;continue;}
+  // An exact finalized game with a malformed ESPN minutes value cannot be
+  // made valid by repeating the same summary in the same UTC day. A changed
+  // official target or next UTC day remains eligible; no legacy quarantine
+  // marker is assumed to identify a current source attempt.
+  const started=now(),day=started.toISOString().slice(0,10),targetSha256=sha(JSON.stringify(t.doc));
+  const holdKey=BASE+"/minute-attempts/"+day+"/"+t.gameId+"-"+targetSha256+".json";
+  const held=await a.read(holdKey,{missingOk:true});
+  if(held){
+   let q;try{q=JSON.parse(held.toString());}catch{}
+   if(q?.kind==="nba_espn_minute_attempt_v1"&&q.gameId===t.gameId&&Date.parse(q.startAt)===Date.parse(t.startAt)&&q.targetSha256===targetSha256&&/^\d+$/.test(q.espnEventId)&&/^[a-f0-9]{64}$/.test(q.responseSha256)&&q.reason==="espn_box_values_minutes"&&typeof q.at==="string"&&Number.isFinite(Date.parse(q.at))&&q.at.slice(0,10)===day&&Date.parse(q.at)<=started.getTime())report.minuteAttemptsHeld++;
+   else report.minuteAttemptUnverified++;
+   continue;
+  }
   const date=etDate(t.startAt);
   if(!boards.has(date)){const r=await get(ESPN+"/scoreboard?dates="+date+"&limit=100");if(!r)break;boards.set(date,r.status===200?JSON.parse(r.bytes.toString()).events??[]:[]);}
   const ev=exactScoreboardEvent(boards.get(date),t,k=>{report.scoreboardRejects[k]=(report.scoreboardRejects[k]??0)+1;});
@@ -161,6 +174,10 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
    doc={kind:"nba_espn_reconciled_game_v1",gameId:t.gameId,startAt:t.startAt,home:t.home,away:t.away,espnEventId:String(ev.id),observedAt:now().toISOString(),responseSha256:sha(s.bytes),
     labels:{observed:"ESPN box values reconciled to the official NBA box; ESPN coordinate shot zones when the frame is verified; did-not-play flags as ESPN reports them",derived:"possessions, pace, usage, true shooting and effective FG computed from the reconciled box"},...g};}
   catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"parse_failed";report.quarantined[k]=(report.quarantined[k]??0)+1;
+   if(k==="espn_box_values_minutes"){
+    const at=now().toISOString();
+    if(at.slice(0,10)===day)await a.putIfAbsent(holdKey,Buffer.from(JSON.stringify({kind:"nba_espn_minute_attempt_v1",gameId:t.gameId,startAt:t.startAt,targetSha256,espnEventId:String(ev.id),reason:k,responseSha256:sha(s.bytes),at})+"\n"));
+   }
    // First quarantine record per game and reason is kept; a later retry of the same game must not fail the run.
    await a.putIfAbsent(BASE+"/quarantine/"+t.gameId+"-"+k+".json",Buffer.from(JSON.stringify({gameId:t.gameId,reason:k,responseSha256:sha(s.bytes),at:now().toISOString()})+"\n"));continue;}
   const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"+sha(bytes).slice(0,16)+".json";

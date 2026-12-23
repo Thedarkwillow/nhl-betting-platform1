@@ -25,6 +25,27 @@ t("a manual archive cannot satisfy the scheduled receipt",async()=>{
  const r=await run(env,{clock:()=>fixed,make:()=>v,pull:async()=>{throw Error("unavailable");}});
  a.equal(r.status,"scheduled_partner_scopes_incomplete");const nba=r.scopes.find(x=>x.sport==="NBA");a.equal(nba.status,"existing_board_without_scheduled_receipt");a.equal(nba.scheduledCaptureVerified,false);
 });
+t("an NHL board is not required on a day the official schedule lists no games, and only then",async()=>{
+ const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
+ const {noNhlGames}=require("../scripts/scheduled-direct-prizepicks-morning.cjs");
+ const week=(games,over={})=>({gameWeek:Array.from({length:7},(_,i)=>{const n=i?3:games,date=new Date(Date.UTC(2026,10,30+i)).toISOString().slice(0,10);
+  return {date,numberOfGames:n,games:Array(n).fill({id:1})};}),...over});
+ a.equal(noNhlGames(week(0),"2026-11-30"),true);
+ for(const bad of [week(5),week(0,{gameWeek:[]}),{},null,{gameWeek:week(0).gameWeek.slice(1)}])a.equal(noNhlGames(bad,"2026-11-30"),false);
+ const short=message=>async l=>{if(l.sport==="NHL")throw Error(message);return {rows:Array.from({length:l.minimumRows},(_,i)=>COLUMNS.map(k=>k==="projectionId"?String(i+1):null)),receivedAt:fixed};};
+ const go=(v,message,schedule)=>run(env,{clock:()=>fixed,make:()=>v,pull:short(message),schedule});
+ const incomplete="Incomplete NHL partner response or unexpected pagination",nhl=r=>r.scopes.find(x=>x.sport==="NHL");
+ const v=vault(),r=await go(v,incomplete,async()=>week(0));
+ a.equal(r.status,"scheduled_partner_scopes_verified");a.equal(nhl(r).status,"no_official_games_today");a.equal(nhl(r).scheduledCaptureVerified,false);
+ // A game day, an unreachable schedule and a refused request all stay failures.
+ for(const [message,schedule] of [[incomplete,async()=>week(5)],[incomplete,async()=>{throw Error("offline");}],["NHL partner endpoint HTTP 403 after 1 attempts",async()=>week(0)],["NHL partner endpoint HTTP 429 after 1 attempts",async()=>week(0)]]){
+  const x=await go(vault(),message,schedule);a.equal(x.status,"scheduled_partner_scopes_incomplete");a.notEqual(nhl(x).status,"no_official_games_today");
+ }
+ // A late schedule fire accepts the stored no-game receipt, but still needs the NFL capture.
+ const late={clock:()=>"2026-11-30T20:05:00Z",make:()=>v,pull:async()=>{throw Error("no request expected");}};
+ const l=await run(env,late);a.equal(l.status,"late_schedule_existing_verified_capture");a.equal(nhl(l).status,"no_official_games_today");
+ a.equal((await run(env,{...late,make:()=>vault()})).status,"outside_original_scheduled_window");
+});
 t("esports archive absence is reported distinctly and a tampered batch cannot enter the exact join audit",async()=>{
  const {load}=require("../scripts/materialize-esports-authorized-finals.cjs"),{sha}=require("../scripts/morning-board-identity-join.cjs");
  const fs=require("node:fs"),path=require("node:path"),os=require("node:os");

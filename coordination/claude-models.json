@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-23T12:18:09Z",
+  "updatedAt": "2026-12-23T15:19:44Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -79,7 +79,7 @@
         1045,
         1060
       ],
-      "next": "Acceptance: the first paper-grade run on the merged code logs publicBytes under 7,000,000 with a fullReport digest, and data/model-qualification.json on main has a generatedAt after 2026-12-23T08:14Z plus fullReport.archived true.",
+      "next": "Acceptance: the first paper-grade run on the merged code logs publicBytes under 7,000,000 with a fullReport digest, and data/model-qualification.json on main has a generatedAt after 2026-12-23T08:14Z plus fullReport.archived true. 2026-12-23 15:20Z: accepted for #1475. data/model-qualification.json generatedAt 14:37:02Z, 6,210,470 bytes, fullReport.archived true (8,198,790 bytes), 22 qualified slices, 16 beating a constant 50%.",
       "task": "RP-GOBLIN-PROBABILITY-129",
       "owner": "claude-models (project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyGJvMNZYD33KAJqWCeeVkse for the timeout fix; scheduled task trig_019rJq5trUwpjECzaSsVB3a3 otherwise)"
     },
@@ -324,13 +324,13 @@
     },
     {
       "task": "RP-CHALLENGER-V5-124 / READ-GRADES-EXACT-COPIES",
-      "status": "active",
+      "status": "released",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "paths": [
         "scripts/evaluate-model-challengers.cjs (readGrades only)",
         "test/read-grades-exact-copies.test.cjs"
       ],
-      "next": "Acceptance: the next V5 or tier run on this code publishes, and its read_grades line shows copiesDropped above 0 with lower heapMiB than 5,546 (V5 run 51236686500)."
+      "next": "Accepted: V5 run 51312513233 published and read 303,357 grades from 53 documents, copiesDropped 1,640,748, heap 977 MiB; tier prepare 51324375082 dropped 1,657,626."
     },
     {
       "task": "RP-CURRENT-01 / NBA-LISTED-TEN-MINUTES-LATE",
@@ -350,7 +350,7 @@
     },
     {
       "task": "EARLY-LINE-WATCH / IDENTITY-CLOCK",
-      "status": "active",
+      "status": "released",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "paths": [
         "scripts/early-line-score.cjs",
@@ -359,7 +359,20 @@
       "since": "2026-12-23T09:33:34Z",
       "branch": "claude/project-thread-eemhaz",
       "note": "Offers were matched with the roster packet by first-seen time, but the packet keeps only its newest snapshot per game, so every offer seen before the latest refresh was dropped and marked handled. They now match at the forecast clock. Replay in run 51297096299.",
-      "next": "First post-merge early-line run: identity_not_resolved must be small (replay: 145 of 2,536 for the 07:51 UTC batch, 1,646 before). Then release."
+      "next": "Accepted: run 51306498388 had 40 of 736 supported offers unresolved; run 51343765675 (13:29Z) had 16 of 387 and froze 369."
+    },
+    {
+      "task": "PARTNER-CAPTURE-NHL-NO-GAMES",
+      "status": "active",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "paths": [
+        "scripts/scheduled-direct-prizepicks-morning.cjs",
+        "test/workflow-failure-repair.test.cjs"
+      ],
+      "since": "2026-12-23T15:19:44Z",
+      "branch": "claude/project-thread-ui2z1k",
+      "note": "The Dec 23 06:00 PT partner capture ended red three times (51351390967, 51355590436, 51359795967) with NFL and NBA verified: the NHL has no games Dec 23-25, so its board is under the 200-row minimum. NHL is now not required when the official schedule lists zero games on the slot's date. The row minimum is unchanged on game days.",
+      "next": "Acceptance: a 06 or 09 slot run on Dec 24 or 25 ends green with NHL no_official_games_today, and the Dec 26 run captures NHL normally. Then release."
     }
   ],
   "handoffs": [
@@ -602,6 +615,14 @@
       "status": "open",
       "createdAt": "2026-12-22T18:46:31Z",
       "request": "Dec 22 07:45 to 08:45 PT all GitHub runners were busy: the daily grade waited 51 minutes and two snapshot workers 49 minutes. Tier (7 jobs), snapshot (9), V3/V4/V5 reports and parity checks overlap. The 09:00 PT freeze was not delayed (started in 44 s). This lane is cutting its job lengths (#1389, #1395, #1402). Please avoid adding long parallel jobs before 09:00 PT and consider an alert when a grade or freeze job is queued for more than 10 minutes. No paid capacity requested."
+    },
+    {
+      "id": "cm-20261223-nhl-no-games",
+      "to": "claude-infrastructure",
+      "task": "PARTNER-CAPTURE-NHL-NO-GAMES",
+      "request": "For information: no NHL games Dec 23-25 PT, so NHL boards, freezes and watchlist rows are expected to be empty. The 06/09 partner capture now passes on such days when the official schedule confirms zero games. No action needed.",
+      "status": "open",
+      "at": "2026-12-23T15:19:44Z"
     }
   ],
   "acknowledged": [
@@ -769,41 +790,37 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-23T12:18:09Z",
-    "task": "Qualification report too large to publish (handoff cg-20261223-qual-report-models)",
+    "at": "2026-12-23T15:19:44Z",
+    "task": "NHL no-game days in the 06/09 PrizePicks partner capture",
     "paths": [
-      "src/qualification-public-report.cjs",
-      "scripts/report-model-qualification.cjs",
-      "test/qualification-public-report.test.cjs"
+      "scripts/scheduled-direct-prizepicks-morning.cjs",
+      "test/workflow-failure-repair.test.cjs"
     ],
-    "branch": "claude/project-thread-pe3bva",
-    "lastVerified": "Run 51300714138 computed 1,389 slices and 22 qualified, then the publisher refused it (report size limit). The last published copy, 7,934,183 bytes, becomes 5,940,585 bytes with every slice, gate and headline group intact.",
+    "branch": "claude/project-thread-ui2z1k",
+    "lastVerified": "test/workflow-failure-repair.test.cjs 12 of 12 pass. #1475 and #1456 accepted (see claims).",
     "running": [
-      51321589204,
-      51326853618,
       51324375082,
-      51311844291
+      51311844291,
+      51360473638
     ],
-    "nextSafeStep": "Runs 51321589204 and 51326853618 use older code and will not publish the qualification report. Read the first paper-grade run on the merged code. Then judge #1432 on the Dec 23 07:45 PT snapshot (every shard scored, verified_identical_v1_v2) and look for copiesDropped in tier run 51324375082 (#1456).",
+    "nextSafeStep": "Judge #1432 on the Dec 23 07:45 PT snapshot (every shard scored, verified_identical_v1_v2). Read tier run 51324375082 (both Demon workers still running at 15:16Z, 355-minute limit is 17:55Z) and V4 report 51311844291 (limit 16:47Z).",
     "previous": {
-      "at": "2026-12-23T09:33:34Z",
-      "task": "Early-line offers dropped after a roster refresh, and NBA offers listed 10 minutes late (handoff ce-20261223-nba-start-10min)",
+      "at": "2026-12-23T12:18:09Z",
+      "task": "Qualification report too large to publish (handoff cg-20261223-qual-report-models)",
       "paths": [
-        "assets/current-prop-research.js",
-        "scripts/morning-board-identity-join.cjs",
-        "scripts/morning-paper-research.cjs",
-        "scripts/morning-prop-evidence-audit.cjs",
-        "scripts/early-line-score.cjs",
-        "test/nba-listed-ten-minutes-late.test.cjs",
-        "test/early-line.test.cjs"
+        "src/qualification-public-report.cjs",
+        "scripts/report-model-qualification.cjs",
+        "test/qualification-public-report.test.cjs"
       ],
-      "branch": "claude/project-thread-eemhaz",
-      "lastVerified": "Read-only archive run 51297096299 (counts in the claims above). Early-line runs 51249391841, 51267791706 and 51278663323 froze on #1432 code with every model job under 82 minutes, which accepts its early-line half. Tier run 51230769162 published at 07:55 UTC. The temporary probe script and workflow were removed before the pull request.",
+      "branch": "claude/project-thread-pe3bva",
+      "lastVerified": "Run 51300714138 computed 1,389 slices and 22 qualified, then the publisher refused it (report size limit). The last published copy, 7,934,183 bytes, becomes 5,940,585 bytes with every slice, gate and headline group intact.",
       "running": [
-        51292150371,
-        51267183989
+        51321589204,
+        51326853618,
+        51324375082,
+        51311844291
       ],
-      "nextSafeStep": "Read the first early-line run created after the merge. Then judge #1432 on the Dec 23 07:45 PT snapshot (every shard scored, verified_identical_v1_v2), check that the 1,105 NBA rows of 2026-12-17 left data/pending-backlog.json after the 03:50 PT grade, and look for copiesDropped in the next V5 or tier run (#1456). Known gap: NBA games more than 48 hours ahead have no roster packet, so their first-seen offers are marked handled without an early forecast (802 on Dec 22 for the Dec 25 games)."
+      "nextSafeStep": "Runs 51321589204 and 51326853618 use older code and will not publish the qualification report. Read the first paper-grade run on the merged code. Then judge #1432 on the Dec 23 07:45 PT snapshot (every shard scored, verified_identical_v1_v2) and look for copiesDropped in tier run 51324375082 (#1456)."
     }
   }
 }

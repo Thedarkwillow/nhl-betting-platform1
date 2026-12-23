@@ -2,14 +2,27 @@
 const {createHash}=require("node:crypto"),C=require("../src/propline-consensus.cjs"),dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex"),hash=x=>/^[a-f0-9]{64}$/.test(x??"");
 const Q=15*60000;
 const path=(s,t)=>"morning/propline-sportsbook-odds-v1/"+s+"/"+new Date(Math.floor(dt(t)/Q)*Q).toISOString().slice(0,16).replace("T","/").replace(":","/");
-async function read(a,sport,at){
+async function read(a,sport,at,{count=()=>{}}={}){
  for(let i=0;i<3;i++){
-  const k=path(sport,new Date(dt(at)-i*Q).toISOString()),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;
-  const r=JSON.parse(rb);if(r.kind!=="restricted_propline_sportsbook_odds_receipt_v1"||!hash(r.digest)||!(dt(r.retainedAt)<=dt(at)&&dt(at)-dt(r.retainedAt)<=30*60000))continue;
-  const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest)throw Error("consensus_packet_digest");
-  const p=JSON.parse(b);if(p.kind!=="restricted_propline_sportsbook_odds_v1"||p.sport!==sport||p.sourceUrl!==C.endpoint(sport)||!hash(p.sourceDigest)||p.sourceRights!=="internal_modeling_only"||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt)))throw Error("consensus_packet_contract");
-  const raw=await a.read(k+"/raw-"+p.sourceDigest+".json");if(!raw||sha(raw)!==p.sourceDigest)throw Error("consensus_raw_digest");
-  return p.rows.filter(x=>x.sport===sport&&C.BOOKS.includes(x.book)&&Object.values(C.MARKET[sport]).includes(x.market)&&x.identityDigests?.length>=2&&x.identityDigests.every(hash)&&new Set(x.identityDigests).size>=2&&(sport!=="NFL"||hash(x.nflIdentityDigest))&&[x.higherDecimal,x.lowerDecimal].every(v=>Number.isFinite(v)&&v>1)&&dt(x.sourceUpdatedAt)<=dt(p.observedAt)&&dt(at)-dt(x.sourceUpdatedAt)<=30*60000&&dt(at)<dt(x.startAt)-900000).map(x=>({...x,digest:r.digest,retainedAt:r.retainedAt}));
+  const k=path(sport,new Date(dt(at)-i*Q).toISOString()),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb){count("slot_missing");continue;}count("slot_retained");
+  const r=JSON.parse(rb);
+  if(r.kind!=="restricted_propline_sportsbook_odds_receipt_v1"||!hash(r.digest)){count("receipt_contract_invalid");continue;}
+  if(!Number.isFinite(dt(r.retainedAt))||!Number.isFinite(dt(at))){count("receipt_clock_invalid");continue;}
+  if(dt(r.retainedAt)>dt(at)){count("receipt_after_cutoff");continue;}
+  if(dt(at)-dt(r.retainedAt)>30*60000){count("receipt_stale");continue;}
+  const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest){count("packet_digest_invalid");throw Error("consensus_packet_digest");}
+  const p=JSON.parse(b);if(p.kind!=="restricted_propline_sportsbook_odds_v1"||p.sport!==sport||p.sourceUrl!==C.endpoint(sport)||!hash(p.sourceDigest)||p.sourceRights!=="internal_modeling_only"||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt))){count("packet_contract_invalid");throw Error("consensus_packet_contract");}
+  const raw=await a.read(k+"/raw-"+p.sourceDigest+".json");if(!raw||sha(raw)!==p.sourceDigest){count("raw_digest_invalid");throw Error("consensus_raw_digest");}
+  count("packet_verified");
+  return p.rows.filter(x=>{
+   if(!(x.sport===sport&&C.BOOKS.includes(x.book)&&Object.values(C.MARKET[sport]).includes(x.market))){count("row_sport_book_market");return false;}
+   if(!(x.identityDigests?.length>=2&&x.identityDigests.every(hash)&&new Set(x.identityDigests).size>=2&&(sport!=="NFL"||hash(x.nflIdentityDigest)))){count("row_identity_unverified");return false;}
+   if(![x.higherDecimal,x.lowerDecimal].every(v=>Number.isFinite(v)&&v>1)){count("row_two_sided_price_unverified");return false;}
+   if(!(dt(x.sourceUpdatedAt)<=dt(p.observedAt))){count("row_source_clock_invalid");return false;}
+   if(!(dt(at)-dt(x.sourceUpdatedAt)<=30*60000)){count("row_quote_stale");return false;}
+   if(!(dt(at)<dt(x.startAt)-900000)){count("row_pregame_clock_unverified");return false;}
+   count("rows_retained");return true;
+  }).map(x=>({...x,digest:r.digest,retainedAt:r.retainedAt}));
  }
  return [];
 }

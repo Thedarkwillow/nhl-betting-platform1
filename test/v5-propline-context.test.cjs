@@ -1,0 +1,32 @@
+"use strict";
+const t=require("node:test"),a=require("node:assert/strict"),R=require("../scripts/read-propline-consensus.cjs"),V=require("../scripts/v5-propline-context.cjs"),C=require("../src/propline-consensus.cjs"),{createHash}=require("node:crypto");
+const sha=b=>createHash("sha256").update(b).digest("hex"),enc=x=>Buffer.from(JSON.stringify(x)),at="2026-12-20T22:45:00Z",game="2026-12-21T02:00:00Z",fresh="2026-12-20T22:42:00Z",h="a".repeat(64),j="b".repeat(64);
+const o={sport:"NHL",eventId:"2026020584",startAt:game,market:"powerPlayPoints",line:.5,team:"SEA",playerId:"12345",period:"full_game",asOf:at};
+function fixture(){
+ const e={sport:"NHL",eventId:o.eventId,startAt:game,observedAt:fresh,identityProofs:[h,j],teams:[{homeAway:"home",code:"COL",aliases:["Colorado Avalanche"]},{homeAway:"away",code:"SEA",aliases:["Seattle Kraken"]}],roster:[{playerId:"12345",name:"Test Skater",team:"SEA",position:"C"}]};
+ const outcomes=[["Over",-120],["Under",110]].map(([name,price])=>({name,price,point:.5,description:"Test Skater",player_id:"nhl:12345",player_team:"Seattle Kraken",last_seen_at:fresh}));
+ const g={id:"provider-game",sport_key:"hockey_nhl",commence_time:game,live:false,home_team:"Colorado Avalanche",away_team:"Seattle Kraken",bookmakers:["draftkings","fanduel"].map(key=>({key,markets:[{key:"player_power_play_points",period:null,line_type:"alternate",last_update:fresh,suspended_at:null,outcomes:structuredClone(outcomes)}]}))};
+ const rows=C.normalize([g],"NHL",[e],[],at).rows,m=new Map(),archive={read:async k=>m.get(k)??null};
+ function put(slot,retainedAt,rowsOverride=rows,observedAt=fresh){
+  const k=R.path("NHL",slot),raw=enc([g]),sourceDigest=sha(raw),doc=enc({kind:"restricted_propline_sportsbook_odds_v1",sport:"NHL",sourceUrl:C.endpoint("NHL"),sourceDigest,sourceRights:"internal_modeling_only",observedAt,rows:rowsOverride}),digest=sha(doc);
+  m.set(k+"/receipt.json",enc({kind:"restricted_propline_sportsbook_odds_receipt_v1",digest,retainedAt}));m.set(k+"/"+digest+".json",doc);m.set(k+"/raw-"+sourceDigest+".json",raw);
+  return {k,sourceDigest};
+ }
+ return {m,archive,rows,put};
+}
+t("missing, future, stale and invalid historical receipt clocks are distinguishable without retroactive admission",async()=>{
+ const f=fixture(),clock="2026-12-20T22:45:00Z";
+ const missing=await V.lookup(f.archive,[o]);a.equal(missing.diagnostics.unavailable,1);a.equal(missing.diagnostics.receiptChecks.NHL.slot_missing,3);
+ f.put(at,"2026-12-20T22:46:00Z");f.put("2026-12-20T22:30:00Z","2026-12-20T22:00:00Z");
+ const bad=await V.lookup(f.archive,[o]);a.equal(bad.diagnostics.retained,0);a.equal(bad.diagnostics.receiptChecks.NHL.receipt_after_cutoff,1);a.equal(bad.diagnostics.receiptChecks.NHL.receipt_stale,1);a.equal(bad.diagnostics.receiptChecks.NHL.slot_missing,1);a.equal(bad.forOffer(o),null);
+});
+t("valid prior slot still admitted after late newest; row identity and stale data cannot be accepted",async()=>{
+ const f=fixture();f.put(at,"2026-12-20T22:46:00Z");f.put("2026-12-20T22:30:00Z",at);
+ const result=await V.lookup(f.archive,[o]);a.equal(result.diagnostics.retained,1);a.equal(result.diagnostics.receiptChecks.NHL.receipt_after_cutoff,1);a.equal(result.diagnostics.receiptChecks.NHL.rows_retained,2);a.equal(result.forOffer(o).bookCount,2);a.equal(result.forOffer({...o,line:1.5}),null);a.equal(result.diagnostics.offerChecks.NHL.exact_quote_matched,1);a.equal(result.diagnostics.offerChecks.NHL.exact_quote_unmatched,1);
+ f.put(at,at,f.rows.map(x=>({...x,sourceUpdatedAt:"2026-12-20T22:00:00Z"})));const stale=await V.lookup(f.archive,[o]);a.equal(stale.diagnostics.retained,0);a.equal(stale.diagnostics.receiptChecks.NHL.row_quote_stale,2);
+});
+t("corrupt raw or normalized receipt fails closed and exposes only fixed reason codes",async()=>{
+ const f=fixture(),{k,sourceDigest}=f.put(at,at);f.m.set(k+"/raw-"+sourceDigest+".json",Buffer.from("restricted test data"));const bad=await V.lookup(f.archive,[o]);
+ a.equal(bad.forOffer(o),null);a.equal(bad.diagnostics.receiptChecks.NHL.raw_digest_invalid,1);a.ok(!JSON.stringify(bad.diagnostics).includes("restricted test data"));
+ const m=fixture();m.m.set(R.path("NHL",at)+"/receipt.json",Buffer.from("private invalid JSON"));const invalid=await V.lookup(m.archive,[o]);a.equal(invalid.diagnostics.receiptChecks.NHL.invalid_json,1);a.equal(invalid.diagnostics.retained,0);a.ok(!JSON.stringify(invalid.diagnostics).includes("private invalid JSON"));
+});

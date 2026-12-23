@@ -1,0 +1,7 @@
+# Dec 22 Pacific — historical PropLine receipt diagnosis (local candidate)
+
+RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124.
+
+- Actual V5 evaluation run 51236686500 report job 158266797207 published at main e204966fc0cb9d97eaf9860dfc8e2952cc364456; 72 historical exact sport/asOf source lookups requested, zero retained, zero matched. NBA tracking packets zero. This is not proof the provider had no quotes: current PropLine collector has verified nonempty receipts. Only the original forecast cutoff and timely independently rehashed receipt can establish prospective availability.
+- Existing historical reader collapsed absent, malformed, wrong-clock, too-old, digest or schema and row-ineligible cases into the same unavailable counter. Local candidate adds per-sport fixed counts-only receipt and row rejection categories, plus exact unmatched vs matched quote lookups for admitted rows. Same three receipt slots, 30-minute freshness, cutoff, prior receipt behavior, source rights, raw/normalized digest, identity and two-sided price gates. No source requests, retrospective evidence or probabilities invented.
+- Three new diagnostic regressions red against unchanged code, corrected combined 12/12 local tests; are fixture-only. No change to Models' evaluation script or frozen weights. Claim PR #1450 merged after all applicable checks; overlap rechecked before implementation PR; actual ordinary V5 diagnostic receipt needed before claiming any recovery. Keep roadmap outstanding.

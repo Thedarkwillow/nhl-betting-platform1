@@ -1,13 +1,17 @@
 name: Esports new prop watch
 on:
   pull_request:
-    paths: ['.github/workflows/esports-new-prop-watch.yml','scripts/esports-new-prop-watch.cjs','test/esports-new-prop-watch.test.cjs']
+    paths: ['.github/workflows/esports-new-prop-watch.yml','scripts/esports-new-prop-watch.cjs','test/esports-new-prop-watch.test.cjs','scripts/esports-dota-bindings.cjs','scripts/esports-dota-partner-forecasts.cjs','test/esports-dota-partner-forecasts.test.cjs']
   workflow_dispatch:
     inputs:
       mode:
-        description: 'watch (default) or summary (line movement counts)'
+        description: 'watch (default), summary (line movement counts) or dota-audit (read-only Dota 2 lineup replay)'
         required: false
         default: watch
+      captures:
+        description: 'dota-audit only: up to 10 comma-separated archived DOTA2 capture keys'
+        required: false
+        default: ''
   schedule:
     # Every 30 minutes at :07 and :37 UTC (the 3-hour full collector runs at :17). The script skips
     # 05:50-07:40 and 08:50-10:40 Pacific. One request per league, one attempt, stops on 429/403.
@@ -35,7 +39,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/esports-new-prop-watch.test.cjs test/collect-partner-esports.test.cjs
+      - run: node --test test/esports-new-prop-watch.test.cjs test/collect-partner-esports.test.cjs test/esports-dota-bindings.test.cjs test/esports-dota-partner-forecasts.test.cjs
   watch:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -56,8 +60,17 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
         run: node scripts/esports-new-prop-watch.cjs summary
+      - name: Replay the Dota 2 lineup rule on archived captures (read only, counts only)
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'dota-audit'
+        env:
+          CAPTURES: ${{ inputs.captures }}
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/esports-dota-partner-forecasts.cjs audit "$CAPTURES"
       - name: Poll partner esports boards; capture only when a board changed (counts only)
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        if: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'summary' || inputs.mode == 'dota-audit')) }}
         env:
           GH_EVENT: ${{ github.event_name }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -72,7 +85,7 @@ jobs:
           node scripts/esports-new-prop-watch.cjs > "$RUNNER_TEMP/watch.json"
           node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const r of d.results||[])delete r.key;console.log(JSON.stringify(d))' "$RUNNER_TEMP/watch.json"
       - name: Bind Dota 2 offers to OpenDota professional identities and map statistics, counts only
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        if: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'summary' || inputs.mode == 'dota-audit')) }}
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -83,7 +96,7 @@ jobs:
           if [ -z "$key" ]; then echo "No Dota 2 capture in this run"; exit 0; fi
           node scripts/esports-dota-bindings.cjs "$key"
       - name: Bind COD offers to BreakingPoint players and freeze pregame forecasts, counts only
-        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'summary' || inputs.mode == 'dota-audit')) }}
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -94,7 +107,7 @@ jobs:
           if [ -z "$key" ]; then echo "No COD capture in this run"; exit 0; fi
           node scripts/esports-cod-offers.cjs freeze "$key"
       - name: Bind Valorant offers to VLR.gg players and freeze pregame forecasts, counts only
-        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'summary' || inputs.mode == 'dota-audit')) }}
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
@@ -105,7 +118,7 @@ jobs:
           if [ -z "$key" ]; then echo "No Valorant capture in this run"; exit 0; fi
           node scripts/esports-valorant-offers.cjs freeze "$key"
       - name: Bind CS2 offers to Kaggle CS2 players and freeze pregame forecasts, counts only
-        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'summary') }}
+        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'summary' || inputs.mode == 'dota-audit')) }}
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}

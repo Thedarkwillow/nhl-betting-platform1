@@ -1,7 +1,7 @@
 name: Partner esports original offer collection
 on:
   pull_request:
-    paths: ['.github/workflows/partner-esports-collection.yml','scripts/collect-partner-esports.cjs','test/collect-partner-esports.test.cjs','scripts/esports-dota-bindings.cjs','test/esports-dota-bindings.test.cjs','scripts/esports-cod-offers.cjs','src/esports-cod-offers.cjs','test/esports-cod-offers.test.cjs','scripts/esports-valorant-offers.cjs','test/esports-valorant-offers.test.cjs','scripts/esports-cs2-offers.cjs','test/esports-cs2-offers.test.cjs']
+    paths: ['.github/workflows/partner-esports-collection.yml','scripts/collect-partner-esports.cjs','test/collect-partner-esports.test.cjs','scripts/esports-dota-bindings.cjs','test/esports-dota-bindings.test.cjs','scripts/esports-dota-partner-forecasts.cjs','src/esports-dota-forecast.cjs','test/esports-dota-partner-forecasts.test.cjs','scripts/esports-cod-offers.cjs','src/esports-cod-offers.cjs','test/esports-cod-offers.test.cjs','scripts/esports-valorant-offers.cjs','test/esports-valorant-offers.test.cjs','scripts/esports-cs2-offers.cjs','test/esports-cs2-offers.test.cjs']
   workflow_dispatch:
   schedule:
     # Every 3 hours at :17 UTC; the script itself skips 05:50-07:40 and 08:50-10:40 Pacific.
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/collect-partner-esports.test.cjs test/esports-dota-bindings.test.cjs test/esports-cod-offers.test.cjs test/esports-valorant-offers.test.cjs test/esports-cs2-offers.test.cjs
+      - run: node --test test/collect-partner-esports.test.cjs test/esports-dota-bindings.test.cjs test/esports-dota-partner-forecasts.test.cjs test/esports-cod-offers.test.cjs test/esports-valorant-offers.test.cjs test/esports-cs2-offers.test.cjs
   collect:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

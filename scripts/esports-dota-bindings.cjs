@@ -4,6 +4,7 @@
 // normalized name AND the partner team equals that player's current team tag or team name. Anything else stays unbound
 // with a reason. Statistics use only tournament maps (leagueid > 0) that started before the capture clock.
 // Writes one immutable restricted R2 object per capture; logs counts only. Research estimates are not frozen forecasts.
+// The same capture and player directory then go to scripts/esports-dota-partner-forecasts.cjs (no added provider request).
 const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
 const OD="https://api.opendota.com/api";
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -42,11 +43,14 @@ function bind(offer,byName,aliases=new Map()){
  if(alias&&c.length===1&&String(c[0].team_id)===alias.teamId)return {reason:"bound_exact_name_corroborated_team_alias",accountId:String(c[0].account_id),teamId:alias.teamId,aliasPlayers:alias.players};
  return {reason:c.length>1?"ambiguous_name_team_mismatch":"name_match_team_mismatch"};
 }
-// Per-map moments from tournament maps before the capture clock (newest first, at most 30).
+// Per-map moments from tournament maps finished before the capture clock (newest first, at most 30). A map needs a real
+// start, a positive duration and its own match id; an id returned twice counts once, and not at all if the rows differ.
 function mapHistory(matches,capturedAt){
  const t=Date.parse(capturedAt);
  const tournament=m=>Number.isSafeInteger(m?.leagueid)?m.leagueid>0:(m?.lobby_type===1||m?.lobby_type===2);
- const rows=(matches??[]).filter(m=>Number.isSafeInteger(m?.match_id)&&tournament(m)&&Number.isFinite(m.start_time)&&m.start_time*1000+(m.duration??0)*1000<t
+ const pos=x=>Number.isSafeInteger(x)&&x>0,byId=new Map();
+ for(const m of matches??[])if(pos(m?.match_id))byId.set(m.match_id,!byId.has(m.match_id)||JSON.stringify(byId.get(m.match_id))===JSON.stringify(m)?m:null);
+ const rows=[...byId.values()].filter(m=>m&&tournament(m)&&pos(m.start_time)&&pos(m.duration)&&(m.start_time+m.duration)*1000<t
   &&Object.values(STATS).every(s=>Number.isSafeInteger(m[s])&&m[s]>=0)).sort((a,b)=>b.start_time-a.start_time).slice(0,30);
  const out={maps:rows.length,lastMapAt:rows[0]?new Date(rows[0].start_time*1000).toISOString():null};
  for(const [k,s] of Object.entries(STATS)){
@@ -74,13 +78,16 @@ async function getJson(client,url,pause){
  }
  return null;
 }
-async function run(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxPlayers=120}={}){
+async function run(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxPlayers=120,freezePartner=require("./esports-dota-partner-forecasts.cjs").freeze}={}){
  if(!/^morning\/esports-partner-offers-v1\/\d{4}-\d{2}-\d{2}\/\d{4}-DOTA2\.json$/.test(captureKey))throw Error("invalid_capture_key");
  const raw=await a.read(captureKey,{missingOk:true});if(!raw)throw Error("capture_missing");
  const cap=JSON.parse(raw.toString());
  if(cap.kind!=="restricted_partner_esports_offer_capture_v1"||cap.title!=="DOTA2")throw Error("capture_contract");
  let requests=1;const pros=await getJson(client,OD+"/proPlayers",pause);
  if(!Array.isArray(pros))return {status:"pro_players_unavailable",requests};
+ // First, while the capture is current: the per-player history requests below take time and are not needed for it.
+ let partnerEstimates;try{partnerEstimates=await freezePartner(a,{raw,captureKey,pros,now});}
+ catch(e){partnerEstimates={status:"failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"};}
  const byName=indexPros(pros),bound=new Map(),reasons={},offers=[];
  const teamPairs={},aliases=corroboratedTeamAliases(cap.rows,byName);
  for(const o of cap.rows){const b=bind(o,byName,aliases);
@@ -102,7 +109,7 @@ async function run(a,captureKey,{client=fetch,pause=ms=>new Promise(r=>setTimeou
  const digest=await immutable(a,key,Buffer.from(JSON.stringify(doc)+"\n"));
  return {kind:"esports_binding_run_v1",status:"bindings_immutable_readback_verified",title:"DOTA2",requests,offers:rows.length,reasons,
   boundPlayers:bound.size,historiesFetched:fetched,withTenOrMoreMaps:[...bound.values()].filter(h=>h&&h.maps>=10).length,
-  withResearchEstimate:rows.filter(r=>r.researchEstimate).length,historyDiagnostics:diag,corroboratedTeamAliases:aliases.size,teamLabelMismatches:teamPairs,objectSha256:digest,paidCredits:0};
+  withResearchEstimate:rows.filter(r=>r.researchEstimate).length,historyDiagnostics:diag,corroboratedTeamAliases:aliases.size,teamLabelMismatches:teamPairs,objectSha256:digest,partnerEstimates,paidCredits:0};
 }
-if(require.main===module)run(archiveFrom(process.env),process.argv[2]).then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error("Dota binding stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
+if(require.main===module)run(archiveFrom(process.env),process.argv[2]).then(x=>{console.log(JSON.stringify(x));if(x.partnerEstimates?.status==="failed")process.exitCode=1;}).catch(e=>{console.error("Dota binding stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
 module.exports={norm,indexPros,bind,corroboratedTeamAliases,mapHistory,researchEstimate,run};

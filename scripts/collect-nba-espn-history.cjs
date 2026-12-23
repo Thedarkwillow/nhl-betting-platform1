@@ -18,8 +18,10 @@ const sha=b=>crypto.createHash("sha256").update(b).digest("hex");
 const canon=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b/g,"").replace(/[^a-z0-9]/g,"");
 const alias=x=>({NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",WSH:"WAS",UTAH:"UTA"}[x]??x);
 const ZONES=["rim","paint","midrange","corner3","other3"];
-const num=x=>{const v=Number(x);return Number.isFinite(v)?v:null;};
-const pair=x=>{const m=/^(\d+)-(\d+)$/.exec(String(x??""));return m&&+m[1]<=+m[2]?[+m[1],+m[2]]:null;};
+// Explicit finite nonnegative integer box counts only: Number(null),
+// Number("") and Number(false) must never manufacture a zero observation.
+const num=x=>{if(typeof x!=="number"&&!(typeof x==="string"&&/^\d+$/.test(x)))return null;const v=Number(x);return Number.isSafeInteger(v)&&v>=0?v:null;};
+const pair=x=>{if(typeof x!=="string")return null;const m=/^(\d+)-(\d+)$/.exec(x);if(!m)return null;const made=num(m[1]),attempts=num(m[2]);return made!==null&&attempts!==null&&made<=attempts?[made,attempts]:null;};
 // Official archives store finite nonnegative numeric decimal minutes; ESPN often uses integer or MM:SS text.
 // Never interpret an invalid clock as a compatible observation.
 const minutesOf=x=>{
@@ -89,11 +91,13 @@ function reconcileGame(summary,target){
   const tot={fga:0,fgm:0,tpa:0,tpm:0,fta:0,ftm:0,oreb:0,dreb:0,tov:0,pf:0,pts:0,min:0,zones:ZONES.map(()=>[0,0])};
   for(const p of block.athletes??[]){
    const name=p.athlete?.displayName,espnId=String(p.athlete?.id??"");
-   if(p.didNotPlay===true||!Array.isArray(p.stats)||!p.stats.length){
+   if(p.didNotPlay===true){
     absences.push({team,espnId,nameKey:canon(name),reason:String(p.reason??"").slice(0,60)||null,starter:p.starter===true,evidence:"espn_box_did_not_play"});continue;}
+   if(!Array.isArray(p.stats)||!p.stats.length)throw Error("espn_box_values_missing_stats");
    const fg=pair(p.stats[ix("FG")]),tp=pair(p.stats[ix("3PT")]),ft=pair(p.stats[ix("FT")]),min=minutesOf(p.stats[ix("MIN")]);
    const v={oreb:num(p.stats[ix("OREB")]),dreb:num(p.stats[ix("DREB")]),reb:num(p.stats[ix("REB")]),ast:num(p.stats[ix("AST")]),tov:num(p.stats[ix("TO")]),pf:num(p.stats[ix("PF")]),pts:num(p.stats[ix("PTS")])};
-   if(!fg||!tp||!ft||min===null||Object.values(v).some(x=>x===null))throw Error("espn_box_values");
+   // Only fixed field categories reach the existing counts-only quarantine.
+   for(const [field,value] of Object.entries({fg,tp,ft,minutes:min,...v}))if(value===null)throw Error("espn_box_values_"+field);
    // Identity: unique normalized name on the team; otherwise exactly one not-yet-matched official player with the
    // identical box signature (points, rebounds, assists, threes, minutes within 1). Anything else quarantines.
    let found=off.filter(r=>canon(r.player)===canon(name)&&!used.has(r.playerId)),identityMethod="name";
@@ -168,4 +172,5 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
 if(require.main===module)collect(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_cap")process.exitCode=1;})
  .catch(e=>{console.error(JSON.stringify({status:"nba_espn_history_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={reconcileGame,targets,collect,zoneOf,etDate,canon,BASE,exactCompetition,exactScoreboardEvent,exactSummary};
+
 

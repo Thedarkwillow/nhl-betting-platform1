@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-23T21:53:56Z",
+  "updatedAt": "2026-12-23T22:58:00Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -859,15 +859,18 @@
         "scripts/lineup-position-history.cjs",
         "test/lineup-position-history-espn-starters.test.cjs",
         "docs/development-reports/2026-12-23-nba-espn-reconciled-starter-roles.md",
-        "docs/development-reports/2026-12-23-nba-starter-receipt-diagnostics.md"
+        "docs/development-reports/2026-12-23-nba-starter-receipt-diagnostics.md",
+        "src/nba-expected-starter-research.cjs",
+        "test/nba-expected-starter-research.test.cjs",
+        "docs/development-reports/2026-12-23-expected-nba-starter-minutes-research.md"
       ],
       "prs": [
         1479,
         1483,
         1489
       ],
-      "lastVerified": "2026-12-23 11:33 PT ordinary run 51412630880: 60/60 readback games, 1018 player-games, 96 historical starter teams and 22 indexed starter teams; #1489 merged 53ac1694 following seven green hosted checks. Historical receipt readback verified, no current roster confirmation from historical roles.",
-      "next": "Check next ordinary fresh board on #1489 diagnostics with newly available timely source receipts; per-team missing/invalid/verified counts and same exact starter/bench cohort sample, real score differences and independent prospective grades; never treat prior starter as current positive participation.",
+      "lastVerified": "Dec23 14:15 PT run 51449841822: 145 expected/0 confirmed/0 explicit roster, 119 injuries/118 exact official, 120 historical starter rows and 30/30 verified teams; 1,070 scored/954 changed, 222 same-score sides and 0 fits. Local isolated expected starter projection and archive reader regressions 14/14 passed; no production projection proof.",
+      "next": "Review exact expected-starter workload research PR hosted checks, ordinary current-board counts by exact platform/tier/market, measured starter/bench samples and separate projection deltas; no confirmed participation or score/qualification changes. Existing source reader and fresh-context claims retained.",
       "dependsOn": "Existing claimed scripts/research-nba-reconciled-fouls.cjs and tests; latest active Claude lanes and all open PR paths checked; no current competing claim on these three paths. Prior broad blocked temporary claim is not used as authority."
     }
   ],

@@ -8,8 +8,10 @@ const SPORT="basketball_nba",BASE="https://api.prop-line.com/v1/sports/"+SPORT,F
 const decoded=b=>JSON.parse(b.toString("utf8"));
 // Provider JSON can encode the same exact opaque decimal identifier as a
 // number or string. Never coerce arrays, unsafe numbers, or rounded IDs.
-const providerEventId=x=>typeof x==="string"&&/^\d+$/.test(x)&&!/^[0]+$/.test(x)?x:
- typeof x==="number"&&Number.isSafeInteger(x)&&x>0?String(x):null;
+const decimalId=x=>typeof x==="string"&&/^\d+$/.test(x)?x:
+ typeof x==="number"&&Number.isSafeInteger(x)&&x>=0?String(x):null;
+const providerEventId=x=>{const id=decimalId(x);return id!==null&&!/^0+$/.test(id)?id:null;};
+const finalFlag=x=>!Object.hasOwn(x,"completed")||x.completed===true;
 function scoreMatch(scores,t,count=()=>{}){
  const r=t.doc.rows,hs=r.filter(x=>x.home===true).reduce((s,x)=>s+x.points,0),as=r.filter(x=>x.home===false).reduce((s,x)=>s+x.points,0);
  // Preserve the exact final acceptance gate; report which stage prevents a
@@ -24,7 +26,7 @@ function scoreMatch(scores,t,count=()=>{}){
  // game/roster, independent final plays and stats remain mandatory.
  const status=sport.filter(s=>s.status==="final");
  if(!status.length){count("final_status_unverified");return null;}
- const final=status.filter(s=>!Object.hasOwn(s,"completed")||s.completed===true);
+ const final=status.filter(finalFlag);
  if(!final.length){count("final_completion_conflict");return null;}
  const ids=final.filter(s=>providerEventId(s.id)!==null);
  if(!ids.length){count("source_id_unverified");return null;}
@@ -36,15 +38,15 @@ function scoreMatch(scores,t,count=()=>{}){
 function reconcile(t,score,playRaw,statsRaw,at){
  const p=decoded(playRaw),s=decoded(statsRaw),d=t.doc,sourceId=providerEventId(score.id);
  if(!scoreMatch([score],t)||!sourceId||p.final!==true||providerEventId(p.event_id)!==sourceId||providerEventId(s.id)!==sourceId||
-  String(p.nba_game_id).padStart(10,"0")!==t.id||s.sport_key!==SPORT||s.status!=="final"||
+  providerEventId(p.nba_game_id)?.padStart(10,"0")!==t.id||s.sport_key!==SPORT||s.status!=="final"||!finalFlag(p)||!finalFlag(s)||
   ![p.commence_time,s.commence_time].every(x=>dt(x)===dt(d.startAt))||!(dt(d.capturedAt)<=dt(at)&&dt(d.startAt)<dt(at))||
   p.home_team!==score.home_team||p.away_team!==score.away_team||s.home_team!==score.home_team||s.away_team!==score.away_team||
   s.home_score!==score.home_score||s.away_score!==score.away_score||!Array.isArray(p.players)||!Array.isArray(p.plays)||p.plays.length<50||p.plays.length>2500||!Array.isArray(s.stats)||s.stats.length>20000)throw Error("game_identity_or_final");
  const rows=new Map(),count=new Map(),source=new Map(),starters={};
  for(const r of d.rows){
-  const id=String(r.playerId),side=r.home===true?"home":r.home===false?"away":null,tm=side==="home"?t.home:t.away,opp=side==="home"?t.away:t.home;
-  if(!side||r.team!==tm||r.opponent!==opp||r.appeared!==true||r.identityVerified!==true||r.officialGameFinalVerified!==true||!n(r.points)||!n(r.threePointersMade)||!(r.minutes>0)||rows.has(id)||!/^\d+$/.test(id))throw Error("retained_roster");
-  const found=p.players.filter(x=>x.player_id==="nba:"+id&&String(x.nba_person_id)===id&&x.team===side&&x.team_tricode===tm&&x.played===true);
+  const id=providerEventId(r.playerId),side=r.home===true?"home":r.home===false?"away":null,tm=side==="home"?t.home:t.away,opp=side==="home"?t.away:t.home;
+  if(!side||r.team!==tm||r.opponent!==opp||r.appeared!==true||r.identityVerified!==true||r.officialGameFinalVerified!==true||!n(r.points)||!n(r.threePointersMade)||!(r.minutes>0)||rows.has(id)||id===null)throw Error("retained_roster");
+  const found=p.players.filter(x=>x.player_id==="nba:"+id&&providerEventId(x.nba_person_id)===id&&x.team===side&&x.team_tricode===tm&&x.played===true);
   if(found.length!==1)throw Error("play_roster");
   rows.set(id,{r,side,tm,opp,starter:found[0].starter});count.set(id,{fg:[0,0],three:[0,0],ft:0});source.set(id,new Map());
  }
@@ -58,8 +60,8 @@ function reconcile(t,score,playRaw,statsRaw,at){
  const seen=new Set();
  for(const a of p.plays){
   if(!["2pt","3pt","freethrow"].includes(a.type))continue;
-  const id=String(a.player_id??"").replace(/^nba:/,""),m=rows.get(id),c=count.get(id),k=String(a.id);
-  if(!/^nba:\d+$/.test(a.player_id??"")||!m||a.team_tricode!==m.tm||a.team!==m.side||!/^\d+$/.test(k)||seen.has(k)||!["made","missed"].includes(a.shot_result))throw Error("play_shot");
+  const id=typeof a.player_id==="string"?a.player_id.replace(/^nba:/,""):null,m=rows.get(id),c=count.get(id),k=decimalId(a.id);
+  if(typeof a.player_id!=="string"||!/^nba:\d+$/.test(a.player_id)||!m||a.team_tricode!==m.tm||a.team!==m.side||k===null||seen.has(k)||!["made","missed"].includes(a.shot_result))throw Error("play_shot");
   seen.add(k);const made=Number(a.shot_result==="made");
   if(a.type==="freethrow"){c.ft+=made;continue;}
   c.fg[0]++;c.fg[1]+=made;if(a.type==="3pt"){c.three[0]++;c.three[1]+=made;}

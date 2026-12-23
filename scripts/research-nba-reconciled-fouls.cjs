@@ -6,6 +6,7 @@ const sha=b=>createHash("sha256").update(b).digest("hex"),buf=x=>Buffer.from(JSO
 const count=x=>Number.isSafeInteger(x)&&x>=0,hash=x=>/^[a-f0-9]{64}$/.test(x??"");
 const H=3600000,teamCode=x=>/^[A-Z]{2,3}$/.test(x??""),slotAt=ms=>new Date(ms).toISOString().slice(0,13).replace("T","/");
 const indexKey=(time,team)=>outBase+"/team-index/"+slotAt(time)+"/"+team+".json";
+const starterIndexKey=(time,team)=>outBase+"/starter-index/"+slotAt(time)+"/"+team+".json";
 function minutes(x){
  // Official archived boxes use numeric minute totals, including fractional
  // minutes. Do not coerce null/booleans/ambiguous strings into a measured value.
@@ -43,13 +44,26 @@ function reconcile(d,t,asOf){
  if(rows.length!==d.players.length||rows.length!==off.length)throw Error("foul_roster");
  return rows;
 }
+// Explicit historical starter flags are a separate workload covariate. The
+// exact official final independently verifies roster, box totals and minutes,
+// not the starter designation. Never infer five positions or current actives.
+function starterRolesFromReconciled(d,t,reconciled){
+ const out=[];
+ for(const tm of [t.home,t.away]){
+  const source=d.players.filter(x=>x.team===tm),ids=source.filter(p=>p.starter===true).map(p=>p.playerId);
+  if(ids.length!==5||new Set(ids).size!==5||ids.some(id=>typeof id!=="string"||!/^\d+$/.test(id)||reconciled.filter(r=>r.team===tm&&r.playerId===id&&r.minutes>0).length!==1||t.doc.rows.filter(r=>r.team===tm&&String(r.playerId)===id&&r.appeared===true&&(minutes(r.minutes)??0)>0).length!==1))return [];
+  out.push({eventId:String(t.gameId),team:tm,startAt:t.startAt,starterIds:ids.slice().sort(),source:"espn_final_explicit_starters_official_roster_reconciled"});
+ }
+ return out;
+}
+const historicalStarterRoles=(d,t,asOf)=>starterRolesFromReconciled(d,t,reconcile(d,t,asOf));
 async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,protectedWindow,maxGames=60}={}){
  targets??=()=>require("./collect-nba-espn-history.cjs").targets(require("node:path").join(__dirname,".."));
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
  const at=clock(),report={status:"source_attempts_completed",candidateGames:0,readbackGames:0,playerGames:0,officialSubMinutePlayerGames:0,playersWithFiveGames:0,missingArchive:0,invalid:{},requests:0,paidRequests:0};
  if(protectedWindow(dt(at)))return {...report,status:"protected_window_skip"};
  const teams=new Set(events.filter(e=>e.sport==="NBA"&&dt(e.startAt)>dt(at)+900000).flatMap(e=>e.teams.map(t=>t.code)));
- const rows=[],sources=[],seen=new Set();
+ const rows=[],sources=[],starterRoles=[],seen=new Set();
  const ts=targets().filter(t=>/^\d+$/.test(String(t.gameId))&&(teams.has(t.home)||teams.has(t.away))&&dt(t.startAt)<dt(at)&&dt(t.startAt)>dt(at)-45*86400000).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
  for(const t of ts){
   if(report.candidateGames>=maxGames||protectedWindow(dt(clock())))break;if(seen.has(String(t.gameId)))continue;seen.add(String(t.gameId));report.candidateGames++;
@@ -57,7 +71,7 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
    if(String(marker.gameId)!==String(t.gameId)||typeof marker.key!=="string"||!marker.key.startsWith(base+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"))throw Error("foul_marker");
    const raw=await a.read(marker.key,{missingOk:true});if(!raw||!marker.key.endsWith("-"+sha(raw).slice(0,16)+".json"))throw Error("foul_digest");
    const d=JSON.parse(raw),rr=reconcile(d,t,at);if(marker.players!==rr.length)throw Error("foul_marker_roster");
-   sources.push({eventId:String(t.gameId),espnDocSha256:sha(raw),officialDocSha256:sha(buf(t.doc))});rows.push(...rr.filter(x=>teams.has(x.team)));report.readbackGames++;
+   sources.push({eventId:String(t.gameId),espnDocSha256:sha(raw),officialDocSha256:sha(buf(t.doc))});rows.push(...rr.filter(x=>teams.has(x.team)));starterRoles.push(...starterRolesFromReconciled(d,t,rr).filter(x=>teams.has(x.team)));report.readbackGames++;
   }catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"foul_archive_invalid";report.invalid[k]=(report.invalid[k]??0)+1;}
  }
  report.playerGames=rows.length;report.officialSubMinutePlayerGames=rows.filter(r=>r.minutesSource==="official_positive_subminute_espn_zero").length;const groups=new Map();
@@ -66,15 +80,15 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
   rs.sort((a,b)=>dt(b.startAt)-dt(a.startAt));const q=rs.slice(0,20);if(q.length<5)continue;const mins=q.reduce((n,x)=>n+x.minutes,0);
   rates.push({playerId:q[0].playerId,team:q[0].team,games:q.length,minutes:mins,officialSubMinuteGames:q.filter(x=>x.minutesSource==="official_positive_subminute_espn_zero").length,personalFoulsPer36:36*q.reduce((n,x)=>n+x.personalFouls,0)/mins,foulsDrawnPer36:null,eventIds:q.map(x=>x.eventId)});
  }
- report.playersWithFiveGames=rates.length;
- if(!rates.length||protectedWindow(dt(clock())))return report;
- const raw=buf({kind:"restricted_nba_espn_foul_research_v1",asOf:at,source:"ESPN observed personal fouls, official NBA final identity and box totals reconciled; PF not independently repeated",researchOnly:true,sources,rates}),digest=sha(raw),key=outBase+"/"+at.slice(0,10)+"/"+digest+".json";
+ report.playersWithFiveGames=rates.length;report.historicalStarterTeams=starterRoles.length;report.historicalStarterGames=new Set(starterRoles.map(x=>x.eventId)).size;
+ if((!rates.length&&!starterRoles.length)||protectedWindow(dt(clock())))return report;
+ const raw=buf({kind:"restricted_nba_espn_foul_research_v1",asOf:at,source:"ESPN observed personal fouls, official NBA final identity and box totals reconciled; PF not independently repeated",researchOnly:true,sources,rates,starterRoles}),digest=sha(raw),key=outBase+"/"+at.slice(0,10)+"/"+digest+".json";
  await store(a,key,raw);if(!raw.equals(Buffer.from(await a.read(key))))throw Error("foul_readback");
  const readbackAt=clock();if(protectedWindow(dt(readbackAt)))return {...report,status:"foul_payload_verified_without_index"};
  const receipt=buf({kind:"restricted_nba_foul_profile_receipt_v1",asOf:at,readbackAt,digest});
  await store(a,key.replace(/\.json$/,"-receipt.json"),receipt);
  if(!receipt.equals(Buffer.from(await a.read(key.replace(/\.json$/,"-receipt.json")))))throw Error("foul_receipt_readback");
- const indexAt=clock();let indexedTeams=0,existingTeamSlots=0;
+ const indexAt=clock();let indexedTeams=0,existingTeamSlots=0,starterIndexedTeams=0,starterExistingTeamSlots=0;
  for(const team of [...new Set(rates.map(r=>r.team))].sort()){
   if(!teamCode(team)||protectedWindow(dt(clock())))break;
   const idx=buf({kind:"restricted_nba_foul_profile_team_index_v1",team,digest,asOf:at,readbackAt,indexAt});
@@ -82,29 +96,51 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
   if(!await a.putIfAbsent(ik,idx)){existingTeamSlots++;continue;}
   if(!idx.equals(Buffer.from(await a.read(ik))))throw Error("foul_team_index_readback");indexedTeams++;
  }
- return {...report,status:"research_receipt_readback_verified",digest,readbackAt,indexAt,indexedTeams,existingTeamSlots};
+ // Separate pointers mean a starter-only team cannot replace a foul-rate index.
+ for(const team of [...new Set(starterRoles.map(r=>r.team))].sort()){
+  if(!teamCode(team)||protectedWindow(dt(clock())))break;
+  const idx=buf({kind:"restricted_nba_starter_profile_team_index_v1",team,digest,asOf:at,readbackAt,indexAt});
+  const ik=starterIndexKey(dt(indexAt),team);
+  if(!await a.putIfAbsent(ik,idx)){starterExistingTeamSlots++;continue;}
+  if(!idx.equals(Buffer.from(await a.read(ik))))throw Error("starter_team_index_readback");starterIndexedTeams++;
+ }
+ return {...report,status:"research_receipt_readback_verified",digest,readbackAt,indexAt,indexedTeams,existingTeamSlots,starterIndexedTeams,starterExistingTeamSlots};
 }
 // Query one team at a fixed original offer clock. Bounded to 24 hours; never
 // reuse a later archive or substitute a different team. An invalid existing
 // index is a hard failure, not permission to silently use older evidence.
-async function readTeam(a,team,asOf){
+async function readIndexedTeam(a,team,asOf,starters){
+ const index=starters?starterIndexKey:indexKey,indexKind=starters?"restricted_nba_starter_profile_team_index_v1":"restricted_nba_foul_profile_team_index_v1";
  const at=dt(asOf);if(!teamCode(team)||!Number.isFinite(at))throw Error("foul_team_clock");
  for(let h=0;h<=24;h++){
-  const slot=at-h*H,ik=indexKey(slot,team),b=await a.read(ik,{missingOk:true});if(!b)continue;
+  const slot=at-h*H,ik=index(slot,team),b=await a.read(ik,{missingOk:true});if(!b)continue;
   const i=JSON.parse(b);
-  if(i.kind!=="restricted_nba_foul_profile_team_index_v1"||i.team!==team||!hash(i.digest)||!(dt(i.asOf)<=dt(i.readbackAt)&&dt(i.readbackAt)<=dt(i.indexAt))||indexKey(dt(i.indexAt),team)!==ik)throw Error("foul_team_index_contract");
+  if(i.kind!==indexKind||i.team!==team||!hash(i.digest)||!(dt(i.asOf)<=dt(i.readbackAt)&&dt(i.readbackAt)<=dt(i.indexAt))||index(dt(i.indexAt),team)!==ik)throw Error("foul_team_index_contract");
   if(dt(i.indexAt)>=at||dt(i.readbackAt)<at-24*H)continue;
   const k=outBase+"/"+i.asOf.slice(0,10)+"/"+i.digest+".json",receipt=await a.read(k.replace(/\.json$/,"-receipt.json"),{missingOk:true}),raw=await a.read(k,{missingOk:true});
   if(!receipt||!raw||sha(raw)!==i.digest)throw Error("foul_profile_digest");
   const r=JSON.parse(receipt),p=JSON.parse(raw);
   if(r.kind!=="restricted_nba_foul_profile_receipt_v1"||r.digest!==i.digest||r.asOf!==i.asOf||r.readbackAt!==i.readbackAt||p.kind!=="restricted_nba_espn_foul_research_v1"||p.asOf!==i.asOf||p.researchOnly!==true||!Array.isArray(p.rates)||!Array.isArray(p.sources))throw Error("foul_profile_contract");
   const sources=new Map();for(const s of p.sources){if(!/^\d+$/.test(s.eventId)||!hash(s.espnDocSha256)||!hash(s.officialDocSha256)||sources.has(s.eventId))throw Error("foul_profile_source");sources.set(s.eventId,s);}
+  if(starters){
+   if(!Array.isArray(p.starterRoles))throw Error("starter_profile_contract");
+   const rows=p.starterRoles.filter(x=>x.team===team),seen=new Set();
+   if(!rows.length)throw Error("starter_profile_team_missing");
+   for(const x of rows){
+    if(!sources.has(x.eventId)||seen.has(x.eventId)||!(dt(x.startAt)<dt(p.asOf))||x.source!=="espn_final_explicit_starters_official_roster_reconciled"||
+      !Array.isArray(x.starterIds)||x.starterIds.length!==5||new Set(x.starterIds).size!==5||x.starterIds.some(id=>typeof id!=="string"||!/^\d+$/.test(id)))throw Error("starter_profile_row");
+    seen.add(x.eventId);
+   }
+   return rows.map(x=>({...x,retainedAt:i.indexAt,digest:i.digest}));
+  }
   const rates=p.rates.filter(x=>x.team===team),seen=new Set();if(!rates.length)throw Error("foul_profile_team_missing");
   for(const x of rates){if(!/^\d+$/.test(x.playerId)||seen.has(x.playerId)||!count(x.games)||x.games<5||x.games>20||!Number.isFinite(x.minutes)||x.minutes<=0||!Number.isFinite(x.personalFoulsPer36)||x.personalFoulsPer36<0||x.foulsDrawnPer36!==null||!Array.isArray(x.eventIds)||new Set(x.eventIds).size!==x.games||x.eventIds.length!==x.games||x.eventIds.some(id=>!sources.has(id)))throw Error("foul_profile_rate");seen.add(x.playerId);}
   return {researchOnly:true,modelApproved:false,team,asOf:i.asOf,availableAt:i.indexAt,digest:i.digest,rates,sources:[...sources.values()],source:p.source};
  }
  return null;
 }
-module.exports={reconcile,run,readTeam};
+const readTeam=(a,team,asOf)=>readIndexedTeam(a,team,asOf,false);
+const readStarterTeam=async(a,team,asOf)=>(await readIndexedTeam(a,team,asOf,true))??[];
+module.exports={reconcile,run,readTeam,readStarterTeam,historicalStarterRoles};
 
 

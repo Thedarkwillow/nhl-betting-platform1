@@ -182,15 +182,26 @@ function identityIndex(inputs,at){
  }
  return index;
 }
+// NBA only: PrizePicks lists some markets of a game exactly 10 minutes after its scheduled start.
+// Used only when no event has the offer's exact start. Every usable snapshot of that event must agree on the
+// scheduled start, so a rescheduled game never matches through an older snapshot.
+const NBA_LISTED_DELAY=10*60000;
+function tenMinuteEvents(o,pair){
+ if(o.sport!=="NBA")return [];
+ const hit=pair.filter(({ev})=>time(ev.startAt)===time(o.startAt)-NBA_LISTED_DELAY),ids=new Set(hit.map(({ev})=>ev.eventId));
+ return pair.some(({ev})=>ids.has(ev.eventId)&&time(ev.startAt)!==time(o.startAt)-NBA_LISTED_DELAY)?[]:hit;
+}
 function resolveIdentity(o,index){
  if(!wantsIdentity(o))return {offer:o};
  if(!id(o?.player)||!id(o.team)||!id(o.opponent)||
    !Number.isFinite(time(o.startAt))||!Number.isFinite(time(o.observedAt)))
   return {status:"identity_offer_context_missing"};
  const t=teamIdentityKey(o.sport,o.team),v=teamIdentityKey(o.sport,o.opponent), seen=time(o.observedAt);
- const events=list(index.get(o.sport)).filter(({ev,a,b})=>
+ const pair=list(index.get(o.sport)).filter(({ev,a,b})=>
    time(ev.observedAt)<=seen&&seen-time(ev.observedAt)<=36*3600000&&
-   time(ev.startAt)===time(o.startAt)&&((a.includes(t)&&b.includes(v))||(a.includes(v)&&b.includes(t))));
+   ((a.includes(t)&&b.includes(v))||(a.includes(v)&&b.includes(t))));
+ const sameStart=pair.filter(({ev})=>time(ev.startAt)===time(o.startAt));
+ const events=sameStart.length?sameStart:tenMinuteEvents(o,pair),listedLate=!sameStart.length&&events.length>0;
  const byEvent=new Map();
  for(const e of events)group(byEvent,e.ev.eventId,e);
  if(!events.length)return {status:"identity_event_not_matched"};
@@ -229,9 +240,12 @@ function resolveIdentity(o,index){
  const jerseyMatched=o.jersey!=null&&jersey(o.jersey)===jersey(player.jersey);
  const positionMatched=o.position!=null&&matchingPosition(o.sport,o.position,player.position);
  if(id(o.playerId)&&o.playerId!==playerId)return {status:"identity_supplied_player_conflict"};
- return {offer:{...o,playerId,eventId:ev.eventId,team:own.code,opponent:opp.code},
+ // A late-listed offer takes the scheduled start, so every pregame cutoff uses the earlier clock; the listed start is kept.
+ const clock=listedLate?{startAt:new Date(time(ev.startAt)).toISOString(),listedStartAt:o.startAt}:{};
+ return {offer:{...o,...clock,playerId,eventId:ev.eventId,team:own.code,opponent:opp.code},
   evidence:{method:ESP.has(o.sport)?"exact_handle_match_roster":suffixOnly?"name_suffix_team_jersey_position_roster":jerseyMatched&&positionMatched?
     "name_team_jersey_position_roster":"name_team_roster",source:ev.source,observedAt:ev.observedAt,
+    ...(listedLate?{startMatch:"nba_listed_ten_minutes_after_schedule"}:{}),
     jerseyMatched,positionMatched,researchOnly:true,operatorIdVerified:false,activeStatusVerified:false}};
 }
 function prepareIdentities(packet,at){

@@ -50,7 +50,10 @@ function toOffers(events,{fromPartner,underdogOffers,exactOffers,identities,at})
    if(platform==="PrizePicks")o=fromPartner(sport,[e.source],e.observedAt,{allTiers:true})[0];
    else o=underdogOffers({rows:[e.source],at:e.observedAt,sport},at,sport,{allTiers:true})[0];
    if(!o?.identity){skip("unmapped_or_unsupported_offer");continue;}
-   if(meta.has(o.offerId))continue;meta.set(o.offerId,e);offers.push(o);
+   if(meta.has(o.offerId))continue;meta.set(o.offerId,e);
+   // The forecast is made at `at`, so the roster packet known at `at` applies. The packet keeps only its newest
+   // snapshot per game; judged by the first-seen time, an offer seen before the latest refresh could never match.
+   offers.push({...o,identity:{...o.identity,observedAt:at}});
   }
   const joined=offers.length?exactOffers(offers,sport,identities(sport),at,platform):[];
   const ids=new Set(joined.map(x=>x.offerId));

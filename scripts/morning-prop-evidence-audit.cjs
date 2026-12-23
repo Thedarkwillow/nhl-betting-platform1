@@ -206,7 +206,7 @@ function evaluate(board, identities, rows, checks = {}) {
     if (!join) return {...base, status: base.market && base.period ? "partial" : "unsupported", missing: [...missing, "exact_identity"]};
 
     const offer = {...base, sport: board.sport, platform: board.platform, eventId: join.eventId, playerId: join.playerId,
-      team: join.team, opponent: join.opponent, startAt: row.identity.startAt};
+      team: join.team, opponent: join.opponent, startAt: join.startAt ?? row.identity.startAt};
     const historical = historyFor(prior, offer, board.observedAt);
     const position = checks.position?.(offer) ?? null;
     const team = checks.team?.(offer) ?? null;

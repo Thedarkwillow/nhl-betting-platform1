@@ -100,3 +100,47 @@ All four layers now have enough rows and a weight above zero for the first time.
 
 - 1,105 NBA rows from the Dec 16 Lakers at Timberwolves game should settle in the Dec 23 03:50 PT grade.
 - The faster scoring (#1432) is judged on the Dec 23 07:45 PT snapshot and on early-line run [51249391841](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51249391841), the first on that code. Its V4 job finished in 62 minutes with 1,756 offers scored; the V1 and V3 jobs were still running at 06:28 UTC.
+
+## Third run, started 09:15 UTC (01:15 PT)
+
+### New props were dropped without an early forecast after every roster refresh
+
+Early-line scoring forecasts props soon after they first appear. In the 07:51 UTC batch, 1,653 of 3,000 offers were recorded as "identity not resolved" and got no early forecast.
+
+The cause was a clock mix-up. An offer was matched using the roster packet known when the offer was first seen, but the packet keeps only its newest snapshot per game. Any offer seen before the latest refresh could therefore never match, and it was marked as handled, so it was not tried again.
+
+Offers now match with the packet known when the forecast is made. The first-seen time and line are still recorded as before, and a packet from after the forecast time is still never used.
+
+A read-only replay of all 17 scoring batches from Dec 21 to Dec 23 (Pacific dates) ([51297096299](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51297096299)) compared the two rules. Only offers in supported markets are counted:
+
+| | Offers | Matched before | Matched now |
+| --- | --- | --- | --- |
+| All 17 batches | 31,368 | 19,408 | 29,300 |
+| Dec 23 06:42 UTC batch | 2,239 | 464 | 2,170 |
+| Dec 23 07:51 UTC batch | 2,536 | 890 | 2,391 |
+
+No offer that matched before was lost or moved to another player or game. Offers already dropped stay without an early forecast; none is backfilled. The morning freezes were not affected by this fault.
+
+Acceptance is open: the first early-line run after the merge must show a small "identity not resolved" count.
+
+Known gap: NBA and NHL roster packets reach 48 hours ahead. First-seen offers for later games, such as 802 NBA offers on Dec 22 for the Dec 25 games, are still marked handled without an early forecast.
+
+### NBA offers that PrizePicks lists 10 minutes late
+
+Handoff `ce-20261223-nba-start-10min`: PrizePicks lists some NBA markets exactly 10 minutes after the scheduled start, and the exact-start rule left them unmatched.
+
+They now match when all of these hold: the sport is NBA, no game has the offer's exact start, one game for the same two teams starts exactly 10 minutes earlier, every roster snapshot of that game agrees on its start, and all roster rules pass. The scheduled start becomes the cutoff for every pregame rule, and the listed start is kept beside it.
+
+| 06:00 PT board | NBA PrizePicks matched before | Matched now | Still "same pair, different start" |
+| --- | --- | --- | --- |
+| Dec 19 | 3,072 | 3,266 | 0 |
+| Dec 21 | 6,690 | 7,100 | 0 |
+| Dec 22 | 2,515 | 2,709 | 0 |
+
+Every other lane on those boards is unchanged. Of the 415 such offers on Dec 21, only 26 are rebounds, assists or rebounds plus assists; most of the rest are fantasy score and shot-attempt markets that are not forecast yet, so the gain in frozen forecasts is small.
+
+### Checked
+
+- **Faster scoring (#1432), early-line half accepted:** runs 51249391841, 51267791706 and 51278663323 all froze forecasts, with every model job inside its limit. The snapshot half is judged at 07:45 PT.
+- **Tier report:** run 51230769162 published again at 07:55 UTC.
+- **Failures in the last five hours:** only the Neon staging intake, which Infrastructure holds.

@@ -134,7 +134,7 @@ function exactOffers(offers,sport,identities,at,platform="PrizePicks"){
  return rosterJoin(sport,eligible,identities,at).resolved.map(m=>{
   const r=nativeOffers.get(m.offerId);
   return {offerId:m.offerId,providerPlayerId:m.providerPlayerId,providerEventId:m.providerEventId,platform,sport,
-   playerId:m.playerId,eventId:m.eventId,team:m.team,opponent:m.opponent,startAt:r.identity.startAt,market:r.market,
+   playerId:m.playerId,eventId:m.eventId,team:m.team,opponent:m.opponent,startAt:m.startAt??r.identity.startAt,...(m.listedStartAt?{listedStartAt:m.listedStartAt}:{}),market:r.market,
    period:r.period,line:r.line,tier:r.tier,sides:r.sides,...(r.sideTiers?{sideTiers:r.sideTiers}:{}),...(r.nativeOffer?{nativeOffer:r.nativeOffer}:{})};
  });
 }

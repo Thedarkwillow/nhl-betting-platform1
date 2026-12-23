@@ -164,3 +164,14 @@ test("mergeWorkers takes each model from its own job and rejects workers that sa
  a.throws(()=>S.mergeWorkers([w(["v1"],{v1:0.1}),bad,w(["v3"],{}),w(["v4"],{})],g,["k"]),/early_line_worker_mismatch/);
  a.throws(()=>S.mergeWorkers([w(["v1"],{v1:0.1}),w(["v2"],{}),w(["v3"],{}),w(["v4"],{})],g,["other"]),/early_line_worker_mismatch/);
 });
+test("an offer first seen before the latest roster refresh still matches at the forecast clock",()=>{
+ const {exactOffers}=require("../scripts/morning-paper-research.cjs"),at="2026-12-23T07:51:53.000Z",startAt="2026-12-24T00:00:00.000Z";
+ const packet=observedAt=>[{sport:"NBA",source:"Independent event roster test",eventId:"e1",startAt,observedAt,teams:[{code:"BOS"},{code:"NYK"}],roster:[{playerId:"1",name:"Alpha One",team:"BOS",position:"G"}]}];
+ const e={type:"new_offer",platform:"PrizePicks",sport:"NBA",offerId:"a",at:"2026-12-23T03:00:00.000Z",observedAt:"2026-12-23T03:00:00.000Z",startAt,source:[]};
+ const go=events=>S.toOffers([e],{fromPartner:(sport,rows,observedAt)=>[{offerId:"a",providerPlayerId:"p",providerEventId:"g",identity:{sport,player:"Alpha One",team:"BOS",opponent:"NYK",startAt,observedAt},market:"rebounds",period:"full_game",line:4.5,tier:"standard",sides:["Higher","Lower"]}],
+  underdogOffers:()=>[],exactOffers,identities:()=>events,at});
+ const r=go(packet("2026-12-23T06:00:00.000Z"));
+ a.equal(r.offers.length,1);a.equal(r.offers[0].lineObservedAt,e.observedAt);a.equal(r.offers[0].firstSeenAt,e.at);
+ // A packet read back after the forecast clock is still never used.
+ a.deepEqual(go(packet("2026-12-23T07:52:00.000Z")).states,{identity_not_resolved:1});
+});

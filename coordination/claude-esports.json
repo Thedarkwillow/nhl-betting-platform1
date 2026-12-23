@@ -2,14 +2,14 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-23T05:25:00Z",
+  "updatedAt": "2026-12-23T08:04:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
     "name": "Prop Nexus — Esports (v2)",
     "note": "Lane owner is the scheduled task Prop Nexus — Esports (v2) (cron 45 1-23/3 UTC, fresh project thread per run). Manual session session_01QSR65cojoBdUPuK2q95R4U released the lane on 2026-12-13 at Willow's request and stands down from autonomous work. Claims, blockers, branches and handoffs below are kept for the scheduled task to resume. A manual thread takes the lane back only by setting session.kind=manual here.",
     "previousManual": "session_01QSR65cojoBdUPuK2q95R4U (2026-12-10 to 2026-12-13)",
-    "resumedAt": "2026-12-23T04:46:00Z"
+    "resumedAt": "2026-12-23T07:46:00Z"
   },
   "claims": [
     {
@@ -238,12 +238,13 @@
       "paths": [
         "scripts/diagnose-native-identity-misses.cjs",
         "test/identity-lane-breakdown.test.cjs",
-        ".github/workflows/native-identity-miss-diagnosis.yml"
+        ".github/workflows/native-identity-miss-diagnosis.yml",
+        "scripts/current-independent-identity.cjs (export horizon only)"
       ],
       "prs": [
         1414
       ],
-      "next": "Done: runs 51155354180 (06) and 51155921663 (09). Results and suggested next steps in docs/development-reports/2026-12-22-esports.md. Rerun mode=lanes after any roster or matcher change."
+      "next": "Done, extended Dec 23: event misses now show horizon, start gap, markets and same-game matches. Done: runs 51155354180 (06) and 51155921663 (09). Results and suggested next steps in docs/development-reports/2026-12-22-esports.md. Rerun mode=lanes after any roster or matcher change."
     }
   ],
   "handoffs": [
@@ -309,9 +310,11 @@
       "id": "ce-20261222-cs2-grades-available",
       "to": "chatgpt",
       "task": "ESPORTS-CS2-LOL-FORECAST-ARCHIVE",
-      "status": "open",
+      "status": "closed",
       "at": "2026-12-22T18:59:30Z",
-      "request": "CS2 now has 236 archived row grades and 31 completed grade documents (run 51139429885). You own scripts/esports-qualification-reader.cjs: as written it will admit these rows into the CS2 research slice on its next run (that slice is always qualified:false). To keep them separate until organizer evidence exists, as you asked on PR #1411, hold rows whose grade has teamIdentity.changedTeamId=true (all 236) in the reader. This lane agrees with that hold and does not count these grades as qualification evidence. No organizer source is reachable today. Gates unchanged."
+      "request": "CS2 now has 236 archived row grades and 31 completed grade documents (run 51139429885). You own scripts/esports-qualification-reader.cjs: as written it will admit these rows into the CS2 research slice on its next run (that slice is always qualified:false). To keep them separate until organizer evidence exists, as you asked on PR #1411, hold rows whose grade has teamIdentity.changedTeamId=true (all 236) in the reader. This lane agrees with that hold and does not count these grades as qualification evidence. No organizer source is reachable today. Gates unchanged.",
+      "closedAt": "2026-12-23T08:04:00Z",
+      "closeNote": "claude-models holds changed-team-id CS2 grades out of the research slices (their acknowledgment, changedTeamIdHeld)."
     },
     {
       "id": "ce-20261222-identity-lane-results",
@@ -325,9 +328,19 @@
       "id": "ce-20261222-nfl-suffix-names",
       "to": "claude-models",
       "task": "NFL roster identity",
-      "status": "open",
+      "status": "closed",
       "at": "2026-12-22T20:10:55Z",
-      "request": "155 NFL offers on the 2026-12-22 06 board (137 Underdog, 18 PrizePicks) fail only because one source writes a name suffix and the other does not. Please decide whether assets/current-prop-research.js may accept an exact name apart from a suffix when team, game, position and jersey agree and exactly one roster row fits. Also 305 offers are for players the roster source lists on no team; an official roster check would settle those. Not edited here."
+      "request": "155 NFL offers on the 2026-12-22 06 board (137 Underdog, 18 PrizePicks) fail only because one source writes a name suffix and the other does not. Please decide whether assets/current-prop-research.js may accept an exact name apart from a suffix when team, game, position and jersey agree and exactly one roster row fits. Also 305 offers are for players the roster source lists on no team; an official roster check would settle those. Not edited here.",
+      "closedAt": "2026-12-23T08:04:00Z",
+      "closeNote": "Run 51279615395: NFL Underdog matched 2,399 to 2,536 on the 2026-12-22 06 board, exactly the 137 suffix-only offers. The 18 PrizePicks offers still do not match; the rule needs a jersey and the partner rows give none here. The roster check for unlisted players stays with claude-models."
+    },
+    {
+      "id": "ce-20261223-nba-start-10min",
+      "to": "claude-models",
+      "task": "NBA PrizePicks identity (assets/current-prop-research.js resolveIdentity)",
+      "status": "open",
+      "at": "2026-12-23T08:04:00Z",
+      "request": "PrizePicks lists some NBA offers exactly 10 minutes after the scheduled start: 202, 415 and 194 offers on the 2026-12-19, 12-21 and 12-22 06 boards (runs 51280355368, 51281076194, 51279615395). On Dec 21 all 415 are in games the same board also lists at the scheduled start; 210 are Fantasy Score. The exact-start rule leaves them unmatched. Please decide on a narrow rule: NBA only, same team pair, no exact-start event, exactly one identity event for that pair starting exactly 10 minutes earlier, all roster rules unchanged, the offer's own start kept as captured, the event start used for every pregame cutoff, and the method recorded in the evidence. Check consumers that compare offer start with event start (freeze, settlement, watchlist) first. Frozen forecasts must not change. Acceptance: mode=lanes on those boards shows 'same pair, different start' at 0 with no other lane changed. Not edited here."
     }
   ],
   "acknowledged": [
@@ -393,6 +406,7 @@
     "Dec 22 13:46Z-19:00Z run: CS2 results found again (#1401). Kaggle v16 uses separate team ids for almost every match (10,214 ids, about 626 teams); src/esports-cs2-team-identity.cjs links them by exact label and prior lineup. Check on the next CS2 capture: binding rate and history.teamIdentity in the freeze output. Not checked: src/esports-edge-challenger.cjs reads the same raw team ids, so its CS2 opponent, pace and map features need the resolver before the next CS2 edge evaluation. No jobs left running by this session except the ordinary scheduled CS2 run 51140074950.",
     "Dec 22 19:46Z run: #1414 merged (per-lane identity breakdown, CS2 edge evaluation on linked team ids). Runs 51155354180, 51155921663 and 51155357857 succeeded; nothing promoted. Two CS2 games offered players from one team only and did not bind. No jobs left running by this session. Next: watch CS2 binding when both teams are listed; rerun mode=grade-gap and the CS2 grade after the next Kaggle version; answer replies to the two handoffs opened today.",
     "Dec 22 22:46Z run (merged Dec 23 01:26Z): #1428 merged; dry run 51190410352 bound 0 of 2 CS2 games (opponent label not in dataset labels, reasons in binding.oneTeam). No new esports failures or handoffs; Kaggle still v16. GitHub runners queued up to 2.5 hours, so scheduled COD (51186377321) and Valorant (51177326318) runs started late but both succeeded. No jobs left running by this session. Next: partner-label crosswalk from already bound games; mode=grade-gap and grade after the next Kaggle version.",
-    "Dec 23 04:45Z run: PR #1448 (branch claude/project-thread-yhmecf) lets one-team CS2 games use exact partner labels learned from games bound on two rosters. Dry run 51250326340: 28 labels from 59 games, no conflicts, still 0 of 2 live games bound, and no similar dataset label for either opponent. Esports workflows healthy, Kaggle still v16. No jobs left running by this session except checks on that PR. Next: merge #1448 if still open and green; watch binding.learnedLabels and bound_learned_label on new CS2 games; mode=grade-gap and grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded."
+    "Dec 23 04:45Z run: PR #1448 (branch claude/project-thread-yhmecf) lets one-team CS2 games use exact partner labels learned from games bound on two rosters. Dry run 51250326340: 28 labels from 59 games, no conflicts, still 0 of 2 live games bound, and no similar dataset label for either opponent. Esports workflows healthy, Kaggle still v16. No jobs left running by this session except checks on that PR. Next: merge #1448 if still open and green; watch binding.learnedLabels and bound_learned_label on new CS2 games; mode=grade-gap and grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded.",
+    "Dec 23 07:45Z run: esports workflows healthy, Kaggle still v16, no new grades. NBA PrizePicks event misses explained (report 2026-12-23): games beyond 48 h, or a listed start exactly 10 min late; matcher rule handed to claude-models as ce-20261223-nba-start-10min. Branch claude/project-thread-kc9tb1. No jobs left running by this session except PR checks. Next: check that handoff; mode=grade-gap and CS2 grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded."
   ]
 }

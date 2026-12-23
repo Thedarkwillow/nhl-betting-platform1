@@ -22,6 +22,16 @@ test("every unmatched offer gets one reason and near names are reported, never m
  a.equal(Object.values(n).reduce((s,x)=>s+x,0)+c.matched+c.withoutIdentityFields,c.offers);
  a.doesNotMatch(JSON.stringify(c),/Alpha|Bravo|Three|Foxtrot|Nobody|Delta/i);
 });
+test("a missing game reports its distance from the identity horizon and the signed start gap",()=>{
+ const c=D.laneCounts("NFL",[offer("Alpha One",{startAt:"2026-12-23T01:10:00Z"}),offer("Alpha One",{startAt:"2026-12-23T00:30:00Z"}),offer("Alpha One",{opponent:"MIA"}),offer("Alpha One",{opponent:"MIA",startAt:"2026-12-30T01:00:00Z"})],events,at);
+ a.deepEqual(c.reasons["event: same pair, different start"].startGapMinutes,{"10":1,"-30":1});
+ a.deepEqual(c.reasons["event: same pair, different start"].startsAhead,{"inside identity horizon":2});
+ const none=c.reasons["event: no identity event for the team pair"];
+ a.deepEqual(none.startsAhead,{"inside identity horizon":1,"beyond identity horizon":1});a.equal(none.startGapMinutes,undefined);
+ a.equal(c.matched,0);
+ const both=D.laneCounts("NFL",[offer("Alpha One"),offer("Alpha One",{startAt:"2026-12-23T01:10:00Z",boardMarket:"Receptions"}),offer("Foxtrot Six",{team:"MIA",opponent:"NE",startAt:"2026-12-23T01:10:00Z"})],events,at).reasons["event: same pair, different start"];
+ a.deepEqual(both.sameGameAlsoMatched,{yes:1,no:1});a.deepEqual(both.markets,{Receptions:1});
+});
 test("partner rows: combos and started games are left out, unmapped markets are kept",()=>{
  const row=x=>COLUMNS.map(k=>({player:"Alpha One",team:"BUF",opponent:"NYJ",position:"WR",eventStartsAt:start,status:"pre_game",combo:false,market:"Some new market",...x})[k]??null);
  const {offers,skipped}=D.partnerOffers("NFL",[row({}),row({combo:true}),row({status:"live"}),row({eventStartsAt:"2026-12-22T13:00:00Z"}),row({team:null})],at);

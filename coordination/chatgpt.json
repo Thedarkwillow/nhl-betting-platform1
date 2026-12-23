@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-23T11:52:43Z",
+  "updatedAt": "2026-12-23T12:52:45Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -844,6 +844,19 @@
       "lastVerified": "#1465 merged; actual ordinary 51308046935 / 158500406485: 12 attempts and 12 immutable attempt receipts, zero verified quarter games (11 missing scorer report/template header, 1 rebound mismatch), 0 prior hold skips. #1468 same UTC-day exact ESPN minutes-reject hold merged 276ee366 after 5 applicable checks; premerge 51308997689 / 158503833271 200 requests zero archives, 94 malformed minutes; postmerge holds unverified.",
       "next": "Inspect next ordinary quarter and ESPN source recovery counts, match exact target identity and rejected source digest; no retry of same held minute rejection, no source or statistical gate change.",
       "dependsOn": "No other lane or open PR claims these exact paths; existing manual traditional history workflow scope unchanged. No edits to Models-owned recovery wrapper, frozen forecasts or source policy."
+    },
+    {
+      "task": "RP-CHALLENGER-V5-124 / RP-LIVE-LINEUPS-01 — NBA HISTORICAL RECONCILED STARTER ROLES",
+      "status": "active",
+      "paths": [
+        "scripts/lineup-position-history.cjs",
+        "test/lineup-position-history-espn-starters.test.cjs",
+        "docs/development-reports/2026-12-23-nba-espn-reconciled-starter-roles.md"
+      ],
+      "prs": [],
+      "lastVerified": "Dec23 04:39 PT actual Discord 51332130240: 16 missing NBA role packet receipts, 0 NBA historical roles, 0 exact sportsbook matches/fits, zero complete candidates; 1,078 research scores and 950 changed. Existing ESPN archive collector records explicit starter flags; exact independently reconciled positive-minute roster plus five explicit starters per team tested locally, 3/3 fixture tests; no production coverage established.",
+      "next": "Extend own reconciled foul archive output with separate historical starter set and immutable readback clock; merge into archive-only lineup-position-history with existing conflict quarantine. Validate exact five explicit starters, not position or current participation. Preserve all filters, no new provider calls or fit/gate changes. Actual production readback required.",
+      "dependsOn": "Existing claimed scripts/research-nba-reconciled-fouls.cjs and tests; latest active Claude lanes and all open PR paths checked; no current competing claim on these three paths. Prior broad blocked temporary claim is not used as authority."
     }
   ],
   "handoffs": [

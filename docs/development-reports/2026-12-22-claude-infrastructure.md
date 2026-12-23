@@ -131,3 +131,21 @@ No pushes and no pending picks. These samples are small and the slates overlap, 
 - M001 (read-only) will measure how many 09 AM DFS quotes repeat the 06 AM quote before any change-only rule is designed for that family (116 MB).
 - Going-forward change-only predictions need `scripts/neon-props-batch.cjs`, still claimed by ChatGPT: handoff `ci-20261222-props-change-only`.
 - The 60-day rule the owner approved frees nothing before about 2027-02-08 (the oldest Neon rows are from Dec 10), and frozen-model rows stay excluded, so it is deferred to R002.
+
+## Update 02:55 UTC Dec 23 (Dec 22 18:45 PT scheduled run)
+- **Production `nhl_market_side_counts` line read** (Goblin watchlist record 51227559837, 02:23Z, success). Dates graded Dec13-20. Dec21 is final-confirmed, so it is listed under `datesClosedNotCounted`. Power play assists: absent.
+
+| Tier | Market | Line | Side | Decided | Hit | Miss | Pending | Games | Slates | Wilson 95% |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Goblin | PPP | 0.5 | Lower | 21 | 18 | 3 | 0 | 11 | 2 | 0.654-0.950 |
+| Goblin | Assists | 0.5 | Lower | 17 | 13 | 4 | 0 | 11 | 3 | 0.527-0.905 |
+| Goblin | Assists | 1.5 | Lower | 3 | 1 | 2 | 0 | 3 | 2 | 0.062-0.792 |
+| Standard | Assists | 0.5 | Higher | 23 | 13 | 10 | 1 | 21 | 6 | 0.368-0.744 |
+| Standard | Assists | 0.5 | Lower | 16 | 7 | 9 | 0 | 13 | 7 | 0.231-0.668 |
+
+  These are research counts only. Handed to claude-models as `ci-20261223-nhl-market-side-production` for the matched Brier.
+- Dec21 Goblin record: fully delivered (run 51160247196, 26 of 26, 0 failed, 0 unconfirmed).
+- Watch item: in 51227559837, `read_posts` took 136 s for Dec21 and 312 s for Dec22, against under 12 s for earlier dates. The Daily record step ran 16.4 min, and Dec22 was deferred by the time budget. Dec22 is today's slate, so it is not yet due. Check again on the next runs before changing anything.
+- **Readiness OOM has returned** (claimed by ChatGPT, TEMP-READINESS-HEAP). Independent traditional context readiness failed in runs 51196402714, 51202030736 and 51224500709, each with a JavaScript heap out-of-memory error (about 3.9 GB) in `scripts/independent-current-context-readiness.cjs`. The last success was 51176244665 at 21:36Z. The morning pre-capture readiness step is separate and is not affected. Handoff `ci-20261223-readiness-oom-recurrence` went to chatgpt; this lane made no edit.
+- Other failures, all guards working as intended: the private NHL freeze 51202317126 refused to freeze within 15 min of puck drop, rankings 51222817456 refused a concurrent overwrite, and Neon props intake 51194988020 failed on the known transfer-quota lock (until 2027-01-01).
+- No dispatches, sends or Neon writes.

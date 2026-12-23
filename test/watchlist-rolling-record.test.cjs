@@ -279,6 +279,17 @@ test("resolveIdentities: one as-of identity read per observation clock",async()=
  const out=await R.resolveIdentities(memory(),ps,deps,"2026-12-15",Date.parse("2026-12-15T20:00:00Z"));
  a.equal(out.size,0);a.equal(calls,1);
 });
+test("resolveIdentities: every clock in one call shares one identity file cache",async()=>{
+ const ps=[m("1",{sport:"NBA",sourceDigest:"a".repeat(64),observedAt:"2026-12-15T14:00:00.000Z"}),m("2",{sport:"NHL",sourceDigest:"b".repeat(64),observedAt:"2026-12-15T17:00:00.000Z"})];
+ const seen=[];
+ const deps={discover:async()=>ps.map(p=>({platform:"PrizePicks",sport:p.sport,r:{sha256:p.sourceDigest,observedAt:p.observedAt},d:{rows:[]}})),convert:()=>[],
+  exactOffers:()=>[],asOfIdentity:async(_a,_t,o)=>(seen.push(o?.fileCache),{events:[]})};
+ await R.resolveIdentities(memory(),ps,deps,"2026-12-15",Date.parse("2026-12-15T20:00:00Z"));
+ a.equal(seen.length,2);a.ok(seen[0] instanceof Map);a.equal(seen[1],seen[0]);
+ const again=[];deps.asOfIdentity=async(_a,_t,o)=>(again.push(o?.fileCache),{events:[]});
+ await R.resolveIdentities(memory(),ps,deps,"2026-12-15",Date.parse("2026-12-15T20:00:00Z"));
+ a.notEqual(again[0],seen[0]);
+});
 test("resolveIdentities: counts-only sub-step stats never change the identity map",async()=>{
  const obs="2026-12-15T14:00:00.000Z",ps=[m("1",{sport:"NBA",sourceDigest:"a".repeat(64)}),m("2",{sport:"NHL",sourceDigest:"b".repeat(64)})];
  const deps={discover:async()=>ps.map(p=>({platform:"PrizePicks",sport:p.sport,r:{sha256:p.sourceDigest,observedAt:obs},d:{rows:[]}})),convert:()=>[],

@@ -10,30 +10,47 @@ const name=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase(
 const code=x=>/^[A-Z]{2,3}$/.test(x??"");
 const norm=(s,x)=>(s==="NFL"?{JAC:"JAX",LA:"LAR",WSH:"WAS",AZ:"ARI"}:s==="NBA"?{NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",UTAH:"UTA",BKN:"BKN"}:{})[x]??x;
 const team=(s,t)=>({code:norm(s,t.abbr),aliases:[t.abbr,t.name].filter(Boolean),...(t.homeAway==="home"||t.homeAway==="away"?{homeAway:t.homeAway}:{})});
-function docs(root,rel,kind,clock){
+// Optional cache (a Map, as in readDocs) keyed by path, size and mtime holds the verified parsed document, or null
+// for a digest mismatch, so repeated builds at several clocks in one process read and hash each file once.
+// The clock and kind filters still run on every call, so results are identical with or without it.
+// slim, when given, maps a verified document to the fields its caller reads before it is cached (memory bound).
+function docs(root,rel,kind,clock,cache=null,slim=null){
  const dir=path.join(root,rel),out=[];
  for(const f of fs.readdirSync(dir)){
   if(!hash(f.slice(0,-5))||!f.endsWith(".json"))continue;
-  const bytes=fs.readFileSync(path.join(dir,f));
-  if(createHash("sha256").update(bytes).digest("hex")!==f.slice(0,-5))continue;
-  const d=JSON.parse(bytes),time=stamp(d.observedAt??d.capturedAt);
+  const file=path.join(dir,f),st=cache?fs.statSync(file):null,ck=cache?[file,st.size,st.mtimeMs].join("|"):null;
+  let d=cache?.get(ck);
+  if(d===undefined){const bytes=fs.readFileSync(file);d=createHash("sha256").update(bytes).digest("hex")===f.slice(0,-5)?JSON.parse(bytes):null;if(cache&&d!==null&&slim&&d.kind===kind)d=slim(d);cache?.set(ck,d);}
+  if(d===null)continue;
+  const time=stamp(d.observedAt??d.capturedAt);
   if(d.kind===kind&&Number.isFinite(time)&&time<=clock)out.push({d,time});
  }
  return out.sort((a,b)=>b.time-a.time);
 }
+// Only the fields build() reads from a final-history document (its rows carry full box scores).
+const finalFields=d=>({kind:d.kind,observedAt:d.observedAt,capturedAt:d.capturedAt,source:d.source,officialFinalClockVerified:d.officialFinalClockVerified,
+ sourceResponseSha256:d.sourceResponseSha256,sourceUrl:d.sourceUrl,startAt:d.startAt,rows:Array.isArray(d.rows)?d.rows.map(p=>p&&typeof p==="object"?{appeared:p.appeared,
+ identityVerified:p.identityVerified,officialGameFinalVerified:p.officialGameFinalVerified,playerId:p.playerId,player:p.player,team:p.team,gameId:p.gameId}:p):d.rows});
+// build() asks readDocs for season 2026 only and then reads games, observedAt, season and five roster fields, so its
+// private NFL cache keeps just those (playerRows is emptied but stays an array, so readDocs' accept() is unchanged).
+// The first read of each file still uses the full verified document; the cache never leaves this call chain.
+const nflFields=d=>d&&typeof d==="object"?d.season!==2026?{season:d.season}:{kind:d.kind,season:d.season,attribution:d.attribution,observedAt:d.observedAt,
+ completeHistoricalSeason:d.completeHistoricalSeason,games:d.games,playerRows:Array.isArray(d.playerRows)?[]:d.playerRows,
+ rosters:Array.isArray(d.rosters)?d.rosters.map(x=>x&&typeof x==="object"?{week:x.week,espnId:x.espnId,team:x.team,name:x.name,gsisId:x.gsisId}:x):d.rosters}:d;
+const slimCache=(cache,f)=>cache&&{get:k=>cache.get(k),set:(k,d)=>cache.set(k,f(d))};
 const official="research/pickfinder-public-identity-v1/";
 const basketball="research/pickfinder-public-validation-v1/";
 const sourceFacts={NHL:"nhl:official",NBA:"espn:nba",NFL:"espn:nfl"};
 const espn="https://site.api.espn.com/apis/site/v2/sports/";
 const starts=(g,at,sport)=>stamp(g.startAt)>at&&stamp(g.startAt)<=at+(sport==="NFL"?168:36)*3600000;
-function build(root,clock,{sport:onlySport=null}={}){
+function build(root,clock,{sport:onlySport=null,cache=null}={}){
  if(onlySport!==null&&!Object.hasOwn(sourceFacts,onlySport))throw Error('identity_sport');
  const now=stamp(clock);
  if(!Number.isFinite(now))throw Error("Invalid identity source clock.");
- const facts=docs(root,official+"native-facts","independent_public_sport_identity_facts_v1",now);
- const nfl=!onlySport||onlySport==="NFL"?readDocs(root,[2026],{allowMissing:true,notAfter:clock}).find(x=>x.doc.season===2026)?.doc:null;
- const nbaSchedules=!onlySport||onlySport==="NBA"?docs(root,basketball+"nba-schedule","nba_official_schedule_v1",now):[];
- const nbaFinals=!onlySport||onlySport==="NBA"?docs(root,basketball+"nba-final-history","nba_official_web_final_history_v1",now):[];
+ const facts=docs(root,official+"native-facts","independent_public_sport_identity_facts_v1",now,cache);
+ const nfl=!onlySport||onlySport==="NFL"?readDocs(root,[2026],{allowMissing:true,notAfter:clock,cache:slimCache(cache,nflFields)}).find(x=>x.doc.season===2026)?.doc:null;
+ const nbaSchedules=!onlySport||onlySport==="NBA"?docs(root,basketball+"nba-schedule","nba_official_schedule_v1",now,cache):[];
+ const nbaFinals=!onlySport||onlySport==="NBA"?docs(root,basketball+"nba-final-history","nba_official_web_final_history_v1",now,cache,finalFields):[];
  const nbaId=new Map();
  for(const {d} of nbaFinals){
   if(d.source!=="nba.com official game box score"||d.officialFinalClockVerified!==true||

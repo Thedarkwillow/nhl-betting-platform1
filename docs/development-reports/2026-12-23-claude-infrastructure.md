@@ -28,3 +28,17 @@
 - The existing timing shows only that `resolve_identities` is slow, not which step. Branch `claude-infra/2026-12-23-identity-subtimings` adds an optional counts-only `identityStats` to `record_date_timing`: groups, discover hits, `findArchived` calls and ms, as-of identity reads and ms, and match ms. It does not change the identity map, grades, IDs, sends or gates; a new test checks that the map is identical with and without stats. The workflow's test files plus the two other `resolveIdentities` callers' tests pass 139/139.
 - Next: read `identityStats` for 12-22 from the next record run and cut the dominant step. If that step is in `fresh-watchlist-board.cjs` or `current-independent-identity.cjs`, coordinate before editing.
 - Only failed run in the last 24 h: props Neon staging intake 51312464182, the known free-plan quota lock until 2027-01-01. No Neon reads or writes this run. No dispatches or Discord sends.
+
+## 04:45 PT scheduled run — identity build file cache
+
+- **#1472 verified.** Record run 51332228492 (sha a0c77d2f) succeeded: record job 12:31-12:44Z. It recorded 12-14 to 12-22 (12-21 needed no work) and deferred only 12-13 and 12-23 (`record_deferred_time_budget`).
+- `identityStats` for 2026-12-22: 46 groups, 46 identity reads, `identityMs` 317 s of `resolve_identities` 332 s. The other sub-steps were small: `findArchived` 8.8 s over 46 calls, `discover` 2.3 s, match 3.2 s. The dominant step is the as-of identity read, about 6.9 s per clock.
+- Cause: `asOfIdentity` runs the local `build-current-prop-identity-context.build()` at every clock. That re-reads and re-hashes every committed identity archive file, about 1.3 GB, nearly all of it NFL season documents. Only the clock filter differs between calls.
+- Repair (branch `claude-infra/2026-12-23-identity-context-cache`):
+  - `build()` takes an optional `cache` (opt-in, default off; other callers are unchanged). It is keyed by path, size and mtime, the same pattern `readDocs` already uses. It keeps only the fields `build()` reads.
+  - The record creates one cache per `resolveIdentities` call, so it is released after each date.
+  - No change to identity rules, grades, IDs, sends, the workflow or any gate. `current-independent-identity.cjs` is not edited (stale PR #646 touches it).
+- Evidence (local):
+  - Cached and uncached outputs are byte-identical at 8 clocks, including NHL, NBA and 49 NFL events. Total build time across those 8 clocks fell from 51.8 s uncached to 7.9 s cached. The cache retains about 600 MB.
+  - Tests pass 119/119: the record workflow's four test files, the identity-context callers' tests and the new `test/current-prop-identity-context-cache.test.cjs`.
+- Only failed run in the last 24 h: props Neon staging intake 51322226273, the known free-plan quota lock until 2027-01-01. Cancelled Early-line and paper-summary runs were concurrency supersessions. No Neon reads or writes, no dispatches and no Discord sends this run.

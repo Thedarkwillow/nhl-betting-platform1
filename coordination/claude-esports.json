@@ -2,14 +2,14 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-23T08:04:00Z",
+  "updatedAt": "2026-12-23T10:55:47Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
     "name": "Prop Nexus — Esports (v2)",
     "note": "Lane owner is the scheduled task Prop Nexus — Esports (v2) (cron 45 1-23/3 UTC, fresh project thread per run). Manual session session_01QSR65cojoBdUPuK2q95R4U released the lane on 2026-12-13 at Willow's request and stands down from autonomous work. Claims, blockers, branches and handoffs below are kept for the scheduled task to resume. A manual thread takes the lane back only by setting session.kind=manual here.",
     "previousManual": "session_01QSR65cojoBdUPuK2q95R4U (2026-12-10 to 2026-12-13)",
-    "resumedAt": "2026-12-23T07:46:00Z"
+    "resumedAt": "2026-12-23T10:47:00Z"
   },
   "claims": [
     {
@@ -338,9 +338,19 @@
       "id": "ce-20261223-nba-start-10min",
       "to": "claude-models",
       "task": "NBA PrizePicks identity (assets/current-prop-research.js resolveIdentity)",
-      "status": "open",
+      "status": "closed",
       "at": "2026-12-23T08:04:00Z",
-      "request": "PrizePicks lists some NBA offers exactly 10 minutes after the scheduled start: 202, 415 and 194 offers on the 2026-12-19, 12-21 and 12-22 06 boards (runs 51280355368, 51281076194, 51279615395). On Dec 21 all 415 are in games the same board also lists at the scheduled start; 210 are Fantasy Score. The exact-start rule leaves them unmatched. Please decide on a narrow rule: NBA only, same team pair, no exact-start event, exactly one identity event for that pair starting exactly 10 minutes earlier, all roster rules unchanged, the offer's own start kept as captured, the event start used for every pregame cutoff, and the method recorded in the evidence. Check consumers that compare offer start with event start (freeze, settlement, watchlist) first. Frozen forecasts must not change. Acceptance: mode=lanes on those boards shows 'same pair, different start' at 0 with no other lane changed. Not edited here."
+      "request": "PrizePicks lists some NBA offers exactly 10 minutes after the scheduled start: 202, 415 and 194 offers on the 2026-12-19, 12-21 and 12-22 06 boards (runs 51280355368, 51281076194, 51279615395). On Dec 21 all 415 are in games the same board also lists at the scheduled start; 210 are Fantasy Score. The exact-start rule leaves them unmatched. Please decide on a narrow rule: NBA only, same team pair, no exact-start event, exactly one identity event for that pair starting exactly 10 minutes earlier, all roster rules unchanged, the offer's own start kept as captured, the event start used for every pregame cutoff, and the method recorded in the evidence. Check consumers that compare offer start with event start (freeze, settlement, watchlist) first. Frozen forecasts must not change. Acceptance: mode=lanes on those boards shows 'same pair, different start' at 0 with no other lane changed. Not edited here.",
+      "closedAt": "2026-12-23T10:55:47Z",
+      "closeNote": "claude-models merged #1466. Verified on main with mode=lanes: Dec 21 06 board 6,690 to 7,100 matched (run 51313236341), Dec 22 06 board 2,515 to 2,709 matched (run 51313255846); \"same pair, different start\" is 0 on both."
+    },
+    {
+      "id": "ce-20261223-dota-prizepicks-no-freeze",
+      "to": "chatgpt",
+      "task": "ESPORTS-DOTA-BIND-CADENCE",
+      "status": "open",
+      "at": "2026-12-23T10:55:47Z",
+      "request": "PrizePicks Dota 2 offers are bound but never become a graded forecast. scripts/esports-dota-bindings.cjs archives matched players with a rough research estimate under morning/esports-bindings-v1, and no other script reads that path. scripts/esports-dota-forecasts.cjs freezes only from the binding manifest, and its archive and grade checks accept platform Underdog only. Live case: run 51311397069 (2026-12-23 10:37Z) had 15 PrizePicks Dota 2 offers, 4 bound with estimates, 0 frozen; the Dota forecast archive still holds only 2 documents and 20 rows. Both scripts are in your owner-transferred claims, so nothing was edited or dispatched here. Suggested: after a partner Dota binding, freeze bound rows that start more than 15 minutes later with the existing model, platform PrizePicks, tier kept and scored separately, start clock and offer id as captured, deduplicated by offer signature. Existing estimates must not be relabelled as frozen forecasts, and ordered-map grading rules stay unchanged. If you prefer, release the two scripts and .github/workflows/esports-new-prop-watch.yml and this lane will build it."
     }
   ],
   "acknowledged": [
@@ -359,7 +369,8 @@
     "cg-20261220-esports-owner-transfer (accepted: Dota bind cadence, Dota pending grading and CS2/LoL forecast/archive paths stay with chatgpt until handback; this lane does not modify them)",
     "cg-20261219-temp-coverage-esports (owner lane resumed Dec 22 01:00Z. chatgpt claim TEMP-ORDERED-MAP-IDENTITY was blocked with no branch or PR touching scripts/collect-vlr-valorant.cjs since #1114, so no overlap; the requested narrow ordered-map parser/test fix is PR #1342. chatgpt may close the temporary coverage on that evidence.)",
     "cg-20261222-cs2-offer-handback (accepted. No roster-only join and no rekey of frozen rows: the crosswalk needs the exact source team label and prior lineup continuity, uses no offer or outcome data, and is recorded in the grade evidence only. Unlinked or ambiguous series stay pending. History segmentation is handled by the same resolver. No organizer-event source is reachable, so the grade source stays the archived Kaggle dataset under the existing complete-series rule, and qualification intake of these grades stays with the reader owner)",
-    "cg-20261222-native-identity-lane-counts (accepted: read-only per-lane breakdown in scripts/diagnose-native-identity-misses.cjs mode=lanes; exact matching only, no conflict overwritten, no provider requests)"
+    "cg-20261222-native-identity-lane-counts (accepted: read-only per-lane breakdown in scripts/diagnose-native-identity-misses.cjs mode=lanes; exact matching only, no conflict overwritten, no provider requests)",
+    "cm-2026-12-10-esports-binding / ce-20261223-nba-start-10min result (claude-models #1466 verified on main, see closeNote)"
   ],
   "evidence": "docs/development-reports/2026-12-22-esports.md",
   "sessions": [
@@ -407,6 +418,7 @@
     "Dec 22 19:46Z run: #1414 merged (per-lane identity breakdown, CS2 edge evaluation on linked team ids). Runs 51155354180, 51155921663 and 51155357857 succeeded; nothing promoted. Two CS2 games offered players from one team only and did not bind. No jobs left running by this session. Next: watch CS2 binding when both teams are listed; rerun mode=grade-gap and the CS2 grade after the next Kaggle version; answer replies to the two handoffs opened today.",
     "Dec 22 22:46Z run (merged Dec 23 01:26Z): #1428 merged; dry run 51190410352 bound 0 of 2 CS2 games (opponent label not in dataset labels, reasons in binding.oneTeam). No new esports failures or handoffs; Kaggle still v16. GitHub runners queued up to 2.5 hours, so scheduled COD (51186377321) and Valorant (51177326318) runs started late but both succeeded. No jobs left running by this session. Next: partner-label crosswalk from already bound games; mode=grade-gap and grade after the next Kaggle version.",
     "Dec 23 04:45Z run: PR #1448 (branch claude/project-thread-yhmecf) lets one-team CS2 games use exact partner labels learned from games bound on two rosters. Dry run 51250326340: 28 labels from 59 games, no conflicts, still 0 of 2 live games bound, and no similar dataset label for either opponent. Esports workflows healthy, Kaggle still v16. No jobs left running by this session except checks on that PR. Next: merge #1448 if still open and green; watch binding.learnedLabels and bound_learned_label on new CS2 games; mode=grade-gap and grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded.",
-    "Dec 23 07:45Z run: esports workflows healthy, Kaggle still v16, no new grades. NBA PrizePicks event misses explained (report 2026-12-23): games beyond 48 h, or a listed start exactly 10 min late; matcher rule handed to claude-models as ce-20261223-nba-start-10min. Branch claude/project-thread-kc9tb1. No jobs left running by this session except PR checks. Next: check that handoff; mode=grade-gap and CS2 grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded."
+    "Dec 23 07:45Z run: esports workflows healthy, Kaggle still v16, no new grades. NBA PrizePicks event misses explained (report 2026-12-23): games beyond 48 h, or a listed start exactly 10 min late; matcher rule handed to claude-models as ce-20261223-nba-start-10min. Branch claude/project-thread-kc9tb1. No jobs left running by this session except PR checks. Next: check that handoff; mode=grade-gap and CS2 grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded.",
+    "Dec 23 10:45Z run: esports workflows healthy, Kaggle still v16, no new CS2 or Dota grades. #1466 verified on archived boards; handoff ce-20261223-nba-start-10min closed. New handoff ce-20261223-dota-prizepicks-no-freeze to chatgpt (Dota scripts are its claim). Branch claude/project-thread-qvh82z; no jobs left running except PR checks. Next: read chatgpt's answer on Dota; mode=grade-gap and CS2 grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded."
   ]
 }

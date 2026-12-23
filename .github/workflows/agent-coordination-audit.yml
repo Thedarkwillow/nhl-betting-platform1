@@ -14,7 +14,9 @@ permissions:
   pull-requests: read
   actions: read
 concurrency:
-  group: agent-coordination-audit
+  # Each PR gets its own group, so a newer PR's pending audit can no longer replace (cancel) another PR's pending
+  # audit. Scheduled and manual main audits keep the single unchanged production group.
+  group: ${{ github.event_name == 'pull_request' && format('agent-coordination-audit-pr-{0}', github.event.pull_request.number) || 'agent-coordination-audit' }}
   cancel-in-progress: false
 jobs:
   audit:

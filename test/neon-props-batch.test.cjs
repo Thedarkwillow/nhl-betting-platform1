@@ -58,3 +58,44 @@ test("failure diagnostics disclose only fixed phases and allowlisted error categ
  a.equal(batchFailure(Object.assign(new Error("private message"),{code:"ENOSPC"}),"write_batch").reason,"ENOSPC");
  a.equal(batchFailure(new Error("x"),"private_path").stage,"setup");
 });
+
+
+// The immutable archive still contains every original prediction; only the
+// derived Neon cache omits strictly unchanged change-point repetitions.
+const timed=(i,rows,extra={})=>snap(rows,{key:`morning/challenger-pregame-v1/2026-12-11/slot${i}-${String(i).repeat(16)}.json`,indexKey:`morning/challenger-pregame-v1/2026-12-11/index/${i}.json`,digest:String(i).repeat(64),startedAt:`2026-12-11T${15+i}:00:00Z`,completedAt:`2026-12-11T${15+i}:05:00Z`,readbackAt:`2026-12-11T${15+i}:10:00Z`,...extra});
+const build=(snaps,settled=new Map([settle("a","higher"),settle("b","pending")]))=>buildBatch({snaps,settled,qualification:qual,qualificationSha:"f".repeat(64),generatedAt:"2026-12-12T12:15:00Z"});
+const p=(v1,v2=0.55)=>row("a",{pHigher:{v1,v2},historicalHigher:0.5});
+
+test("chronological change-only predictions preserve first, changes and reversions; every snapshot offer and grade stays",()=>{
+ const inputs=[timed(5,[p(0.6)]),timed(3,[p(0.7)]),timed(1,[p(0.6)]),timed(4,[p(0.7)]),timed(2,[p(0.6)])];
+ const before=JSON.stringify(inputs),b=build(inputs);
+ a.deepEqual(b.documents.map(d=>d.snapshot_document.r2_key.split("/").pop()),["1.json","2.json","3.json","4.json","5.json"]);
+ a.deepEqual(b.documents.map(d=>d.predictions.map(p=>[p.model,p.p_higher])),[[["v1",0.6],["v2",0.55]],[],[["v1",0.7]],[],[["v1",0.6]]]);
+ a.equal(b.counts.predictions,4);a.equal(b.counts.unchanged_predictions_omitted,6);
+ a.equal(b.counts.offers,5);a.equal(b.counts.grades,5);a.equal(JSON.stringify(inputs),before);
+ a.deepEqual(build([...inputs].reverse()),b);
+});
+
+test("revision, historical baseline, original offer clock and exact offered identity are separate change keys",()=>{
+ const x=timed(1,[p(0.6),row("b",{pHigher:{v1:0.6}})]),y=timed(2,[{...p(0.6),historicalHigher:0.51},row("b",{pHigher:{v1:0.6}})]),z=timed(3,[{...p(0.6),historicalHigher:0.51}],{revisions:{...x.revisions,v1:"a".repeat(16)}}),w=timed(4,[{...p(0.6),historicalHigher:0.51,tier:"standard"}],{revisions:z.revisions});
+ const b=build([w,y,x,z]);a.deepEqual(b.documents.map(d=>d.predictions.length),[3,2,1,2]);a.equal(b.counts.unchanged_predictions_omitted,1+1);
+ const different="2026-12-11T14:01:00Z",s=new Map([settle("a","higher"),[JSON.stringify(["PrizePicks","a",different]),settle("a","higher",{asOf:different})[1]]]);
+ a.equal(build([timed(1,[p(0.6)]),timed(2,[{...p(0.6),asOf:different}])],s).counts.predictions,4);
+});
+
+test("same-clock alternatives and duplicate prediction identities stay visible for existing writer validation",()=>{
+ const first=timed(1,[p(0.6)]),same=timed(2,[p(0.6)],{startedAt:first.startedAt,completedAt:first.completedAt,readbackAt:first.readbackAt});
+ const duplicate=timed(3,[p(0.6),p(0.6)]),last=timed(4,[p(0.6)]);
+ const b=build([last,duplicate,same,first]);a.deepEqual(b.documents.map(d=>d.predictions.length),[2,2,4,2]);a.equal(b.counts.unchanged_predictions_omitted,0);
+});
+
+test("window rollover re-emits first retained prediction rather than relying on omitted archives",()=>{
+ const first=timed(1,[p(0.6)]),last=timed(2,[p(0.6)]);
+ a.equal(build([last,first]).counts.predictions,2);a.equal(build([last]).counts.predictions,2);
+});
+
+test("invalid prior snapshots cannot suppress the first valid point; null and zero baselines differ",()=>{
+ const invalid=timed(1,[p(0.6)],{readbackAt:"2026-12-12T00:00:00Z"});
+ const x=timed(2,[{...p(0.6),historicalHigher:null}]),y=timed(3,[{...p(0.6),historicalHigher:0}]),z=timed(4,[{...p(0.6),historicalHigher:null}]);
+ const b=build([z,y,invalid,x]);a.deepEqual(b.documents.map(d=>d.predictions.length),[0,2,2,2]);a.equal(b.counts.skipped.readback_within_15_min_of_start,1);a.equal(b.counts.unchanged_predictions_omitted,0);
+});

@@ -249,3 +249,15 @@ test("run: a started date past the hard budget is deferred before its next phase
  a.ok(log.some(x=>x.status==="record_deferred_time_budget"&&x.date==="2026-12-15"&&x.phase==="resolve_identities"));
  a.ok(JSON.parse(arch.store.get(R.REPORTS+"pending-dates-v1/2026-12-17.json")).pendingDates.includes("2026-12-15"));
 });
+test("run: identity resolution stops between capture groups once the hard budget is spent (no partial grading)",async()=>{
+ const arch=memory(),now=Date.parse("2026-12-17T17:00:00Z");
+ await R.recordPosts(arch,"2026-12-15",[m("1"),m("2",{observedAt:"2026-12-15T15:00:00.000Z"})],Date.parse(start)-3600000);
+ let t=0,groups=0;const clock=()=>t;
+ const d={discover:async()=>[{platform:"PrizePicks",sport:"NBA",r:{sha256:"a".repeat(64),observedAt:"2026-12-15T14:00:00.000Z"},d:{rows:[1]}},{platform:"PrizePicks",sport:"NBA",r:{sha256:"a".repeat(64),observedAt:"2026-12-15T15:00:00.000Z"},d:{rows:[1]}}],
+  asOfIdentity:async()=>{groups++;t=20;return {events:[]};},convert:()=>[],exactOffers:()=>[],history:()=>{throw Error("unexpected_history");},root:"."};
+ const log=await R.run(arch,now,d,{send:async()=>{throw Error("unexpected_send");},deadline:100,hardDeadline:10,clock});
+ a.equal(groups,1);// the second archived group is never started
+ a.ok(log.some(x=>x.status==="record_deferred_time_budget"&&x.date==="2026-12-15"&&x.phase==="resolve_identities"));
+ a.ok(!log.some(x=>x.status==="record_not_ready"||x.status==="record_planned"));
+ a.ok(JSON.parse(arch.store.get(R.REPORTS+"pending-dates-v1/2026-12-17.json")).pendingDates.includes("2026-12-15"));
+});

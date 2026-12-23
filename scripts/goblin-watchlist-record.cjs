@@ -221,7 +221,9 @@ function plan(date,graded,state,now){
  if(st.done)return fresh.length?{mode:"update",fresh}:{mode:null,fresh:[]};
  return ready(date,graded,now)?{mode:"provisional",fresh}:{mode:null,fresh:[]};
 }
-async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOffers},date,now){
+// stop() true (hard budget spent) between archived capture groups returns null: the caller defers the whole date,
+// so a partly resolved identity map is never graded.
+async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOffers},date,now,stop=()=>false){
  const out=new Map(),groups=new Map();
  for(const p of picks){const k=key([p.sport,p.sourceDigest,p.observedAt]);if(!groups.has(k))groups.set(k,p);}
  // Archived captures are only readable with a clock on the same Pacific date as the capture, so a record built
@@ -231,6 +233,7 @@ async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOff
  if(day(at)!==date){at=latest;for(const step of [12*3600000,6*3600000,3600000,600000,60000])while(at+step<now&&day(at+step)===date)at+=step;}
  const inputs=groups.size?await discover(a,date,new Date(at).toISOString(),null,[]):[];
  for(const p of groups.values()){
+  if(stop())return null;
   const x=inputs.find(i=>i.platform==="PrizePicks"&&i.sport===p.sport&&i.r?.sha256===p.sourceDigest&&i.r.observedAt===p.observedAt&&Array.isArray(i.d?.rows))??
    await require("./fresh-watchlist-board.cjs").findArchived(a,p,now);
   if(!x)continue;
@@ -263,7 +266,8 @@ async function build(a,date,now,deps,{phase=()=>{},stop=()=>false}={}){
  const states=new Map();for(const t of tiers)states.set(t,await readState(a,date,t));phase("read_state");
  if(tiers.every(t=>states.get(t).final))return tiers.map(tier=>({tier,date,picks:all.filter(p=>(p.tier??"goblin")===tier).length,closed:true,items:[]}));
  if(stop())return [{deferred:"resolve_identities",date}];
- const identities=await resolveIdentities(a,all,deps,date,now);phase("resolve_identities");
+ const identities=await resolveIdentities(a,all,deps,date,now,stop);phase("resolve_identities");
+ if(identities===null)return [{deferred:"resolve_identities",date}];
  if(stop())return [{deferred:"history",date}];
  const finals=[...new Set(all.map(p=>p.sport))].flatMap(sport=>deps.history(deps.root,new Date(now).toISOString(),{sport}));phase("history");
  const out=[];

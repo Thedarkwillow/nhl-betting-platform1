@@ -295,3 +295,11 @@ test("large mixed cohort selection preserves exact prior ordering, deduplication
  }finally{Intl.DateTimeFormat=original;}
  assert.equal(constructors,0);
 });
+test("incomplete research messages distinguish Pacific game date from receipt expiry",async()=>{
+ const z=setup(),a=archive(),b=I.boundary();
+ const {items}=await b.prepare(a,z.fresh,z.proofs,now,convert,[],options(z));
+ assert.equal(items.length,1);
+ assert.match(items[0].content,/2026-12-21 at 2:00 PM PT/);
+ assert.match(items[0].content,/Receipt expires 2026-12-21 at 11:30 AM PT/);
+ assert.equal(items[0].expiresAt,Date.parse(at)+30*60000);
+});

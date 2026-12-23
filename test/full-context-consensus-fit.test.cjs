@@ -291,3 +291,35 @@ test("same-score archive grader runs as its own bounded job, independent of reco
  assert.match(job,/fetch-depth: 0/);
  assert.match(workflow,/cancel-in-progress: false/);
 });
+
+
+test("CLI independent grader exports the final reader before the circular startup invocation",async()=>{
+ const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
+ const filename=path.resolve(__dirname,"../scripts/full-context-consensus-fit-finals.cjs");
+ const mod={exports:{}},logs=[],errors=[],seen=[];
+ const p={env:{GITHUB_REPOSITORY:"Thedarkwillow/nhl-betting-platform1",GITHUB_REF:"refs/heads/main",
+   GITHUB_EVENT_NAME:"schedule",GITHUB_SHA:rev},exitCode:0};
+ class FixedDate extends Date{static now(){return Date.parse("2026-12-23T03:15:17Z");}}
+ const req=spec=>{
+  if(spec==="node:child_process")return {execFileSync:()=>rev+"\n"};
+  if(spec==="./morning-board-identity-join.cjs")return {archiveFrom:()=>({})};
+  if(spec==="./full-context-consensus-fit-archive.cjs")return {
+   // Match the real gradeDay default parameter's eager lookup during CLI entry.
+   async gradeDay(a,date,{readCommitted=mod.exports.readCommitted}={}){
+    seen.push(typeof readCommitted);
+    if(typeof readCommitted!=="function")throw Error("readCommitted undefined during startup");
+    return {status:"fixture_grade_readback"};
+   },
+   async fitArchivedDays(){return {status:"fixture_fit_readback"};}
+  };
+  return require(spec);
+ };
+ req.main=mod;
+ vm.runInNewContext(fs.readFileSync(filename,"utf8"),{require:req,module:mod,__dirname:path.dirname(filename),process:p,Date:FixedDate,
+  console:{log:x=>logs.push(JSON.parse(x)),error:x=>errors.push(JSON.parse(x))}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(seen,["function"]);
+ assert.equal(p.exitCode,0);
+ assert.deepEqual(logs.map(x=>x.status),["fixture_grade_readback","fixture_fit_readback"]);
+ assert.equal(errors.length,0);
+});

@@ -293,6 +293,21 @@ test("same-score archive grader runs as its own bounded job, independent of reco
 });
 
 
+test("independent archive grading identifies exact failure stage with no restricted error message",async()=>{
+ const f=adapterFixture(),date=f.a.p.observedAt.slice(0,10),clock=()=>Date.parse(date+"T00:00:00Z")+2*D;
+ const phases=[];await f.archive.putIfAbsent("unrelated",bytes({ok:true}));
+ assert.equal((await A.retain(f.archive,f.fresh,f.deps)).verified,1);
+ const failure=new Error("consensus_fit_final_budget");
+ await assert.rejects(A.gradeDay(f.archive,date,{root:"/fixture",clock,protectedWindow:()=>false,graderRevision:rev,onPhase:x=>phases.push(x),readCommitted:()=>{throw failure;}}),/consensus_fit_final_budget/);
+ assert.deepEqual(phases,["grade_discover","grade_prior_readback","grade_official_final_read"]);
+ assert.deepEqual(FF.failureReport(phases.at(-1),failure),{status:"independent_same_score_grade_unverified",phase:"grade_official_final_read",reason:"consensus_fit_final_budget",paidRequests:0,rawRowsPublished:0});
+ assert.equal([...f.s.keys()].filter(k=>k.includes("/grades/")).length,0);
+ const injected=new Error("raw source player /secret abc");
+ assert.deepEqual(FF.failureReport("raw event id",injected),{status:"independent_same_score_grade_unverified",phase:"unknown",reason:"archive_or_runtime_unverified",paidRequests:0,rawRowsPublished:0});
+ assert.equal(FF.failureReport("fit_grade_readback",new SyntaxError("restricted JSON")).reason,"invalid_json");
+});
+
+
 test("CLI independent grader exports the final reader before the circular startup invocation",async()=>{
  const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
  const filename=path.resolve(__dirname,"../scripts/full-context-consensus-fit-finals.cjs");
@@ -323,3 +338,4 @@ test("CLI independent grader exports the final reader before the circular startu
  assert.deepEqual(logs.map(x=>x.status),["fixture_grade_readback","fixture_fit_readback"]);
  assert.equal(errors.length,0);
 });
+

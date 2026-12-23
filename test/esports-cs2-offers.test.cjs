@@ -80,3 +80,24 @@ test("a match without a series score stays pending, and voids report their map s
  const unknown=await S.grade(a,{...at,history:history(m.slice(0,1).map(r=>({...r,score1Match:null,score2Match:null})))});assert.equal(unknown.pending.series_score_unknown,3);
  const one=await S.grade(a,{...at,history:history(m.slice(0,1).map(r=>({...r,score1Match:1,score2Match:0,bestOf:1})))});assert.deepEqual(one.voidScopes,{"offered 1+2, played 1, best of 1":3});
 });
+const LABELS={"10":"Alpha","20":"Bravo Esports","30":"Charlie"};
+const labelled=(h,l=LABELS)=>{h.teamLabels=new Map(h.records.flatMap(r=>[r.team1Id,r.team2Id].map(t=>[r.matchId+"|"+t,l[t]])));return h;};
+const oneTeam=(opponent,team="Alpha")=>["101","102","103"].map((p,i)=>({...offer(p,"alpha"+i,team),opponent}));
+const freezeOne=async(rows,h)=>{const a=memArchive();a.s.set(KEY,capture(rows));return {a,r:await S.freeze(a,KEY,{now:()=>NOW,history:h})};};
+test("a game listing one team binds only through an exact, unique opponent label, under its own rule and score group",async()=>{
+ const {a,r}=await freezeOne(oneTeam("BRAVO esports"),labelled(history()));
+ assert.equal(r.binding.bound_opponent_label,1);assert.equal(r.binding.boundOffers,3);assert.deepEqual(r.binding.oneTeam,{bound_opponent_label:1});
+ for(const x of JSON.parse(a.s.get(r.key).toString()).rows){assert.equal(x.bp.rule,"one_team_roster_exact_opponent_label");assert.equal(String(x.bp.teamId),"10");assert.equal(String(x.bp.opponentId),"20");}
+ const later=labelled(history(match(9999,Date.parse(START),"20","10",P2,P1,20))),g=await S.grade(a,{now:()=>new Date("2026-12-05T12:00:00Z"),history:later});
+ assert.equal(g.graded.higher+g.graded.lower,3);assert.ok(Object.keys(g.scores).every(k=>k.endsWith(":opponent_label")));
+});
+test("one-team games stay unbound when the opponent label is absent, partial, shared, mixed or the same team",async()=>{
+ const reason=async(rows,h=labelled(history()))=>{const {r}=await freezeOne(rows,h);assert.equal(r.binding.boundOffers,0);assert.equal(r.status,"nothing_to_freeze");return Object.keys(r.binding.oneTeam)[0];};
+ assert.equal(await reason(oneTeam(null)),"label_missing_or_mixed");
+ assert.equal(await reason(oneTeam("Bravo")),"opponent_label_not_found");
+ assert.equal(await reason(oneTeam("Alpha")),"same_label");
+ assert.equal(await reason(oneTeam("Alpha","ALP")),"opponent_is_same_team_own_label_differs");
+ assert.equal(await reason([...oneTeam("Charlie").slice(0,2),oneTeam("Bravo Esports")[2]]),"label_missing_or_mixed");
+ assert.equal(await reason(oneTeam("Bravo Esports"),labelled(history(),{...LABELS,"30":"Bravo Esports"})),"opponent_label_ambiguous");
+ assert.equal(await reason(oneTeam("Bravo Esports"),history()),"opponent_label_not_found_own_label_differs");
+});

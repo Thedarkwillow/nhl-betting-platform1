@@ -5,6 +5,9 @@
 //  - binding has no upcoming-match page: a partner game binds when at least 3 partner names (and at least half) each equal
 //    exactly one player active in the 90 days before the clock, those players' latest teams are exactly two teams, and the
 //    partner team labels map one-to-one onto those teams (rule "recent_team_rosters_exact_name"); otherwise counted unbound;
+//  - when a game lists players of one team only, the opponent is taken from the partner's own opponent label, only when it
+//    equals exactly (case, accents and punctuation ignored) the dataset label of one single team seen in the same 90 days
+//    (rule "one_team_roster_exact_opponent_label", kept apart from the two-roster rule in every row and score);
 //  - forecasts use the published per-round kill model (CS2 config) on history strictly before the clock, and record the
 //    dataset version and newest archived map (historyAsOf); no freeze when the newest map is more than 21 days old;
 //  - grading waits for a dataset version holding exactly one match between the two bound teams starting within 12 hours
@@ -61,14 +64,33 @@ function bindGame(offers,idx){
  const names=[...new Set(offers.map(o=>C.norm(o.player)).filter(Boolean))],hit=new Map();let ambiguous=0,missing=0;
  for(const n of names){const c=idx.get(n)??[];if(c.length===1)hit.set(n,c[0]);else if(c.length>1)ambiguous++;else missing++;}
  const teams=new Set([...hit.values()].map(h=>h.teamId));
- const base={names:names.length,hits:hit.size,ambiguous,missing,teamCount:teams.size};
+ const base={names:names.length,hits:hit.size,ambiguous,missing,teamCount:teams.size,hit};
  if(hit.size<3||hit.size*2<names.length)return {status:"too_few_exact_names",...base};
  if(teams.size!==2)return {status:teams.size<2?"one_team_only":"more_than_two_teams",...base};
  const labelTeam=new Map();
  for(const o of offers){const h=hit.get(C.norm(o.player)),l=C.norm(o.team);if(!h||!l)continue;(labelTeam.get(l)??labelTeam.set(l,new Set()).get(l)).add(h.teamId);}
  for(const s of labelTeam.values())if(s.size!==1)return {status:"team_label_conflict",...base};
  const mapped=[...labelTeam.values()].map(s=>[...s][0]);if(new Set(mapped).size!==mapped.length)return {status:"team_label_conflict",...base};
- const [a,b]=[...teams];return {status:"bound",hit,teams:[a,b],...base};
+ const [a,b]=[...teams];return {status:"bound",teams:[a,b],...base};
+}
+// Exact normalized source team label -> team ids that used it in the window. records keep their source ids; canon maps them.
+function labelIndex(records,labels,canon,beforeMs,days=90){
+ const idx=new Map();
+ for(const r of records){const t=dt(r.startAt);if(!(t<beforeMs)||t<beforeMs-days*DAY)continue;
+  for(const id of [r.team1Id,r.team2Id]){const l=C.norm(labels.get(TEAMS.labelKey(r.matchId,id)));if(l)(idx.get(l)??idx.set(l,new Set()).get(l)).add(canon(id));}}
+ return idx;
+}
+// A game whose matched players all belong to one team: the opponent comes from the partner's opponent label or not at all.
+function bindOneTeam(offers,b,labels){
+ const own=new Set(),opp=new Set(),team=[...b.hit.values()][0].teamId,ownLabel=x=>labels.get(x)?.has(team)===true;
+ for(const o of offers){own.add(C.norm(o.team));opp.add(C.norm(o.opponent));}
+ const [x]=own,[y]=opp,out=reason=>({status:"one_team_only",reason,ownLabelMatches:own.size===1&&ownLabel(x)});
+ if(own.size!==1||opp.size!==1||!x||!y)return out("label_missing_or_mixed");
+ if(x===y)return out("same_label");
+ const c=labels.get(y);if(!c)return out("opponent_label_not_found");
+ if(c.size!==1)return out("opponent_label_ambiguous");
+ const [other]=c;if(other===team)return out("opponent_is_same_team");
+ return {status:"bound_opponent_label",teams:[team,other],ownLabelMatches:ownLabel(x)};
 }
 async function freeze(a,captureKey,{now=()=>new Date(),dry=false,history}={}){
  const report={kind:"esports_cs2_offer_freeze_v1",dry,capture:null,paidRequests:0,namesPrinted:0};
@@ -83,13 +105,16 @@ async function freeze(a,captureKey,{now=()=>new Date(),dry=false,history}={}){
  const nm=history?history.names:names,prior=h.records.filter(r=>dt(r.startAt)<t),teams=TEAMS.resolve(prior,history?.teamLabels??teamLabels),recs=TEAMS.apply(prior,teams),newest=recs.reduce((m,r)=>Math.max(m,dt(r.startAt)),0);
  report.history={datasetVersion:h.manifest.datasetVersion,maps:recs.length,historyAsOf:newest?new Date(newest).toISOString():null,ageDays:newest?Math.round((t-newest)/DAY*10)/10:null,teamIdentity:{rule:TEAMS.RULE,...teams.counts}};
  if(!newest||t-newest>21*DAY){report.status="history_stale";return report;}
- const idx=recentIndex(recs,nm,t),games=new Map();for(const o of live)(games.get(o.providerGameId)??games.set(o.providerGameId,[]).get(o.providerGameId)).push(o);
+ const idx=recentIndex(recs,nm,t),labels=labelIndex(prior,history?.teamLabels??teamLabels,teams.canon,t),oneTeam={},games=new Map();for(const o of live)(games.get(o.providerGameId)??games.set(o.providerGameId,[]).get(o.providerGameId)).push(o);
  const status={},bindings=[];report.unbound=[];
- for(const os of games.values()){const b=bindGame(os,idx);status[b.status]=(status[b.status]??0)+1;
-  if(b.status!=="bound"){report.unbound.push({status:b.status,names:b.names,hits:b.hits,ambiguous:b.ambiguous,missing:b.missing,teams:b.teamCount});continue;}
+ for(const os of games.values()){let b=bindGame(os,idx),rule="recent_team_rosters_exact_name";
+  if(b.status==="one_team_only"){const one=bindOneTeam(os,b,labels),k=(one.reason??one.status)+(one.ownLabelMatches?"":"_own_label_differs");oneTeam[k]=(oneTeam[k]??0)+1;
+   if(one.status==="bound_opponent_label"){rule="one_team_roster_exact_opponent_label";b={...b,...one};}}
+  status[b.status]=(status[b.status]??0)+1;
+  if(!["bound","bound_opponent_label"].includes(b.status)){report.unbound.push({status:b.status,names:b.names,hits:b.hits,ambiguous:b.ambiguous,missing:b.missing,teams:b.teamCount});continue;}
   for(const o of os){const p=b.hit.get(C.norm(o.player));if(!p){status.offerPlayerNotMatched=(status.offerPlayerNotMatched??0)+1;continue;}
-   const opp=b.teams.find(x=>x!==p.teamId);bindings.push({o,bp:{source:"kaggle:"+K.DATASET,rule:"recent_team_rosters_exact_name",datasetVersion:h.manifest.datasetVersion,playerId:p.playerId,teamId:p.teamId,opponentId:opp}});}}
- report.binding={games:games.size,...status,boundOffers:bindings.length};
+   const opp=b.teams.find(x=>x!==p.teamId);bindings.push({o,bp:{source:"kaggle:"+K.DATASET,rule,datasetVersion:h.manifest.datasetVersion,playerId:p.playerId,teamId:p.teamId,opponentId:opp}});}}
+ report.binding={games:games.size,...status,boundOffers:bindings.length,oneTeam};
  // Identity diagnostics (counts only, no names): partner names found among all dataset names regardless of activity
  // window, and the character shape of both name sets, to tell a naming-convention gap from a coverage gap.
  {const all=new Set([...nm.values()].flatMap(nameKeys)),pn=[...new Set(live.map(o=>C.norm(o.player)).filter(Boolean))];
@@ -115,7 +140,7 @@ async function freeze(a,captureKey,{now=()=>new Date(),dry=false,history}={}){
  c.forecast=rows.length;report.forecasts=c;
  if(dry||!rows.length){report.status=dry?"dry_run":"nothing_to_freeze";report.written=0;return report;}
  const doc={kind:"restricted_esports_pregame_forecast_v1",sport:SPORT,platform:"PrizePicks",source:"partner-api.prizepicks.com",captureKey,captureSha256:sha(raw),forecastAt:new Date(t).toISOString(),
-  modelRevision:revision(),identitySource:"Kaggle "+K.DATASET+" recent team rosters (exact name, one player each, exactly two teams, consistent team labels)",
+  modelRevision:revision(),identitySource:"Kaggle "+K.DATASET+" recent team rosters (exact name, one player each, exactly two teams, consistent team labels; or one team plus an exact opponent label, see bp.rule)",
   historyLicense:h.manifest.license,historyUpstreamSource:h.manifest.upstreamSource,history:report.history,rows};
  const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/"+cap.capturedAt.slice(0,10)+"/CS2-"+sha(bytes).slice(0,24)+".json";
  await immutable(a,key,bytes);const readbackAt=now().getTime();
@@ -166,7 +191,7 @@ async function grade(a,{now=()=>new Date(),history,dry=false}={}){
     if(res.teamIdentity.changedTeamId)out.gradedUnderChangedTeamId++;}
    if(!dry&&!done&&prospective&&res.status==="graded"&&res.resolvedAt===out.at&&PARTIAL.identity(SPORT,row)&&await PARTIAL.write(a,{...partialArgs,result:res,gradedAt:out.at}))out.partialWritten++;
    results.push(res);
-   if(res.status==="graded"){out.graded[res.outcome]++;scored.push({group:(prospective?"prospective":"retrospective")+":"+(row.tier??"unknown"),result:res,forecast:row.forecast});}
+   if(res.status==="graded"){out.graded[res.outcome]++;scored.push({group:(prospective?"prospective":"retrospective")+":"+(row.tier??"unknown")+(row.bp.rule==="one_team_roster_exact_opponent_label"?":opponent_label":""),result:res,forecast:row.forecast});}
    else if(res.status==="void"){out.void[res.reason]=(out.void[res.reason]??0)+1;const k=byMatch(row);out.voidScopes[k]=(out.voidScopes[k]??0)+1;}else if(res.status==="pending")out.pending[res.reason]=(out.pending[res.reason]??0)+1;}
   if(!dry&&!done&&results.every(r=>["graded","void","duplicate_excluded"].includes(r.status))){await immutable(a,gkey,Buffer.from(JSON.stringify({kind:"restricted_esports_grade_v1",sport:SPORT,forecastKey:ix.key,gradedAt:out.at,results})+"\n"));out.written++;}
  }
@@ -184,4 +209,4 @@ if(require.main===module)(async()=>{
   console.log(JSON.stringify(await freeze(a,key,{dry:process.argv.includes("--dry")})));}
  else if(mode==="grade")console.log(JSON.stringify(await grade(a,{dry:process.argv.includes("--dry")})));else throw Error("invalid_mode");
 })().catch(e=>{console.error(JSON.stringify({status:"esports_cs2_offers_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={nameKeys,toDocs,recentIndex,bindGame,freeze,findMatch,settle,grade,latestCapture,offerKey,BASE};
+module.exports={nameKeys,toDocs,recentIndex,labelIndex,bindGame,bindOneTeam,freeze,findMatch,settle,grade,latestCapture,offerKey,BASE};

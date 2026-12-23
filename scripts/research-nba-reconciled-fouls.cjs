@@ -28,11 +28,15 @@ function reconcile(d,t,asOf){
    if(!count(p.pf))throw Error("foul_player_identity_pf_invalid");
    if(!count(p.pts)||p.pts!==o.points)throw Error("foul_player_identity_points");
    if(!count(p.tpm)||p.tpm!==o.threePointersMade)throw Error("foul_player_identity_threes");
-   if(!Number.isFinite(p.minutes)||!(p.minutes>0))throw Error("foul_player_identity_espn_minutes");
+   // ESPN can display zero whole minutes for an appearing player. A zero
+   // alone is not exposure: require the exact official appeared row with
+   // explicitly positive sub-minute time, without widening the minute tolerance.
+   const officialSubMinute=p.minutes===0&&m!==null&&m>0&&m<1;
+   if(!Number.isFinite(p.minutes)||p.minutes<=0&&!officialSubMinute)throw Error("foul_player_identity_espn_minutes");
    if(m===null)throw Error("foul_player_identity_official_minutes");
    if(Math.abs(m-p.minutes)>1)throw Error("foul_player_identity_minutes_mismatch");
    seen.add(id);pf+=p.pf;pts+=p.pts;
-   rows.push({playerId:id,team,minutes:p.minutes,personalFouls:p.pf,foulsDrawn:null,eventId:String(t.gameId),startAt:t.startAt,observedAt:d.observedAt});
+   rows.push({playerId:id,team,minutes:officialSubMinute?m:p.minutes,minutesSource:officialSubMinute?"official_positive_subminute_espn_zero":"espn_box",personalFouls:p.pf,foulsDrawn:null,eventId:String(t.gameId),startAt:t.startAt,observedAt:d.observedAt});
   }
   if(pf!==d.teams[side].pf||pts!==d.teams[side].pts||pts!==os.reduce((n,p)=>n+p.points,0))throw Error("foul_box_totals");
  }
@@ -42,7 +46,7 @@ function reconcile(d,t,asOf){
 async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,protectedWindow,maxGames=60}={}){
  targets??=()=>require("./collect-nba-espn-history.cjs").targets(require("node:path").join(__dirname,".."));
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),report={status:"source_attempts_completed",candidateGames:0,readbackGames:0,playerGames:0,playersWithFiveGames:0,missingArchive:0,invalid:{},requests:0,paidRequests:0};
+ const at=clock(),report={status:"source_attempts_completed",candidateGames:0,readbackGames:0,playerGames:0,officialSubMinutePlayerGames:0,playersWithFiveGames:0,missingArchive:0,invalid:{},requests:0,paidRequests:0};
  if(protectedWindow(dt(at)))return {...report,status:"protected_window_skip"};
  const teams=new Set(events.filter(e=>e.sport==="NBA"&&dt(e.startAt)>dt(at)+900000).flatMap(e=>e.teams.map(t=>t.code)));
  const rows=[],sources=[],seen=new Set();
@@ -56,11 +60,11 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
    sources.push({eventId:String(t.gameId),espnDocSha256:sha(raw),officialDocSha256:sha(buf(t.doc))});rows.push(...rr.filter(x=>teams.has(x.team)));report.readbackGames++;
   }catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"foul_archive_invalid";report.invalid[k]=(report.invalid[k]??0)+1;}
  }
- report.playerGames=rows.length;const groups=new Map();
+ report.playerGames=rows.length;report.officialSubMinutePlayerGames=rows.filter(r=>r.minutesSource==="official_positive_subminute_espn_zero").length;const groups=new Map();
  for(const r of rows){const k=JSON.stringify([r.playerId,r.team]);(groups.get(k)??groups.set(k,[]).get(k)).push(r);}
  const rates=[];for(const rs of groups.values()){
   rs.sort((a,b)=>dt(b.startAt)-dt(a.startAt));const q=rs.slice(0,20);if(q.length<5)continue;const mins=q.reduce((n,x)=>n+x.minutes,0);
-  rates.push({playerId:q[0].playerId,team:q[0].team,games:q.length,minutes:mins,personalFoulsPer36:36*q.reduce((n,x)=>n+x.personalFouls,0)/mins,foulsDrawnPer36:null,eventIds:q.map(x=>x.eventId)});
+  rates.push({playerId:q[0].playerId,team:q[0].team,games:q.length,minutes:mins,officialSubMinuteGames:q.filter(x=>x.minutesSource==="official_positive_subminute_espn_zero").length,personalFoulsPer36:36*q.reduce((n,x)=>n+x.personalFouls,0)/mins,foulsDrawnPer36:null,eventIds:q.map(x=>x.eventId)});
  }
  report.playersWithFiveGames=rates.length;
  if(!rates.length||protectedWindow(dt(clock())))return report;
@@ -102,4 +106,5 @@ async function readTeam(a,team,asOf){
  return null;
 }
 module.exports={reconcile,run,readTeam};
+
 

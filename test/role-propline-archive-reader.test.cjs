@@ -78,3 +78,15 @@ test("invalid and stale receipt metadata remain excluded with separate counts",a
  assert.equal(d.propLineLineupReceiptStale,1);assert.equal(d.propLineInjuryReceiptInvalid,1);
  assert.equal(d.propLineLineupReceiptMissing,5);assert.equal(d.propLineInjuryReceiptMissing,5);
 });
+
+test("verified expected starters remain a detached projection input, withheld on corrupt injury",async()=>{
+ const {a,m,l,i}=fixture(),projectedRows=[];
+ const p=JSON.parse(m.get(l.packet));
+ p.rows=[{...row,providerStatus:"expected",providerRole:"starter",kind:null,role:null,positivePregameRosterVerified:false,positiveParticipationVerified:false}];
+ const packet=json(p),digest=sha(packet);m.set(lineup+"/"+digest+".json",packet);m.set(lineup+"/receipt.json",json({kind:"restricted_propline_lineup_receipt_v1",digest,retainedAt}));
+ assert.deepEqual((await R.read(a,"NBA",at,{projectedRows})).map(x=>x.kind),["out"]);
+ assert.equal(projectedRows.length,1);assert.equal(projectedRows[0].positiveParticipationVerified,false);assert.equal(projectedRows[0].digest,digest);
+ const late=[];await R.read(a,"NBA","2026-12-23T19:30:00Z",{projectedRows:late});assert.deepEqual(late,[]);
+ m.set(i.packet,Buffer.from("corrupt"));
+ const blocked=[];await assert.rejects(R.read(a,"NBA",at,{projectedRows:blocked}),/propline_injury_digest/);assert.deepEqual(blocked,[]);
+});

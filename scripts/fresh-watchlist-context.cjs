@@ -134,6 +134,11 @@ async function contextTrial(a,board,offers,events,hist,{revisionFor=()=>null}={}
   const nflDocs=sport==="NFL"?readDocs(ROOT,[year-1,year],{notAfter:at,allowMissing:true}):[];
   stage="conditioned_scoring";
   stats.lineupConditioned={...A.attach(board,offers,prepared.history??hist,{...position,lineupClaims,qbRows:roleEvidence?.history?.doc?.rows??[],nflDocs}),status:"evaluated",inputs:aggregateCounts(inputs,LINEUP_INPUTS)};
+  if(sport==="NBA")try{
+   // Independent expected-role research only; no change to existing score,
+   // full-context flags, claim admission, or same-score fit observations.
+   stats.lineupProjectionResearch=require("../src/nba-expected-starter-research.cjs").audit({board,offers,events:known,history:prepared.history??hist,historyRoles:position.nbaHistoryRoles,projectedRows:position.nbaProjectedRows,claimsFor:lineupClaims});
+  }catch{stats.lineupProjectionResearch={status:"projection_research_unavailable",researchOnly:true,approved:false};}
  }catch{stats.lineupConditioned={status:"source_or_scoring_unavailable",failureStage:stage,inputs:aggregateCounts(inputs,LINEUP_INPUTS)};}
  if(sport==="NFL"){
   const counts={status:participation?"existing_archive_readback":"source_unavailable",rosters:participation?.inputs.rosters?.length??0,sourceCoverage:participation?.inputs.source??{},
@@ -181,6 +186,7 @@ async function build(a,{now=Date.now,revision=process.env.GITHUB_SHA,load=B.load
    evidence[x.sport]={namedRows:z.named.length,lookups:c.eligible??0,lineupScored:c.lineupConditioned?.scored??0,
     lineupChanged:c.lineupConditioned?.changed??0,lineupMaxDelta:c.lineupConditioned?.maxDelta??0,...lineupDiagnostics(c.lineupConditioned),
     sportsbookMatched:c.sportsbook?.matched??0,sportsbookSameScoreEligible:c.sportsbook?.sameScoreEligible??0,sportsbookSameScoreEligibleSides:c.sportsbook?.sameScoreEligibleSides??0,verifiedFits:c.sportsbook?.verifiedFit??0,verifiedFitSides:c.sportsbook?.verifiedFitSides??0,
+    lineupFactorScores:aggregateCounts(c.lineupConditioned,["injuryScores","positionRoleScores","lineUnitScores","goalieRoleScores","nflSnapScores","qbScores","opponentScores","jointScores"]),...(c.lineupProjectionResearch?{lineupProjectionResearch:require("../src/nba-expected-starter-research.cjs").diagnostics(c.lineupProjectionResearch)}:{}),
     sportsbookFitReadStatus:c.sportsbook?.fitReadStatus??"not_available",...(c.sportsbook?.quoteDiagnostics?{sportsbookQuoteDiagnostics:c.sportsbook.quoteDiagnostics}:{}),...(c.nflParticipation?{nflParticipation:c.nflParticipation}:{})};
   }catch{states[x.sport]="model_or_archive_unverified";}
  }

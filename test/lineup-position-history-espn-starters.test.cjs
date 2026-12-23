@@ -77,3 +77,20 @@ test("retained historical starter archive supports exact V3 role cohorts but nev
  a.equal(yes.playerParticipationVerified,false);a.equal(yes.completeInjuryContextVerified,false);a.equal(yes.approved,false);a.equal(yes.calibrated,false);
  const late=H.mergeNBAHistory(await H.espnHistorical(archive,indexedAt,events),indexedAt);a.deepEqual(late,[]);
 });
+test("historical starter diagnostics distinguish verified, missing, corrupt and unavailable team receipts without admitting a bad row",async()=>{
+ const base="morning/nba-espn-foul-research-v1",raw=Buffer.from(JSON.stringify({
+  kind:"restricted_nba_espn_foul_research_v1",asOf:indexedAt,researchOnly:true,source:"fixture",
+  sources:[{eventId:id,espnDocSha256:hash,officialDocSha256:hash}],rates:[],
+  starterRoles:[{eventId:id,team:"BOS",startAt,starterIds:role.starterIds,source:"espn_final_explicit_starters_official_roster_reconciled"}]
+ })+"\n"),digest=createHash("sha256").update(raw).digest("hex"),key=base+"/2026-12-23/"+digest+".json";
+ const index=(team,d=digest)=>Buffer.from(JSON.stringify({kind:"restricted_nba_starter_profile_team_index_v1",team,digest:d,asOf:indexedAt,readbackAt:indexedAt,indexAt:indexedAt}));
+ const prefix=base+"/starter-index/2026-12-23/11/";
+ const data=new Map([[key,raw],[key.replace(/\.json$/,"-receipt.json"),Buffer.from(JSON.stringify({kind:"restricted_nba_foul_profile_receipt_v1",asOf:indexedAt,readbackAt:indexedAt,digest}))],
+  [prefix+"BOS.json",index("BOS")],[prefix+"ATL.json",index("ATL","a".repeat(64))],[prefix+"CLE.json",Buffer.from("not json")]]);
+ const archive={read:async k=>{if(k.endsWith("/CHI.json"))throw Error("transport details must not appear");return data.get(k)??null;}};
+ const events=[["BOS","NYK"],["ATL","CHI"],["CLE","DAL"]].map(teams=>({sport:"NBA",observedAt:"2026-12-23T10:00:00Z",startAt:"2026-12-24T01:00:00Z",teams:teams.map(code=>({code}))}));
+ const diagnostics={},rows=await H.espnHistorical(archive,at,events,{diagnostics});
+ a.equal(rows.length,1);a.equal(rows[0].team,"BOS");
+ a.deepEqual(diagnostics,{nbaStarterTeamsQueried:6,nbaStarterTeamsVerified:1,nbaStarterTeamsMissing:2,nbaStarterTeamsInvalid:2,nbaStarterTeamsReadFailed:1,nbaStarterRows:1});
+ a.ok(!JSON.stringify(diagnostics).includes("transport details"));
+});

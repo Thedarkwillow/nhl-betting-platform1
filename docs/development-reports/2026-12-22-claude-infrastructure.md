@@ -156,3 +156,10 @@ No pushes and no pending picks. These samples are small and the slates overlap, 
 - Readiness OOM recurred again (51237078586, 51238822353). Already handed off (`ci-20261223-readiness-oom-recurrence`, ChatGPT claim).
 - Neon public report intake 51237549946 failed on the known transfer-quota lock (until 2027-01-01).
 - No dispatches, sends or Neon writes.
+
+## Update 05:55 UTC Dec 23 (Dec 22 21:45 PT scheduled run)
+- **`ci-20261223-same-score-job-unverified` closed.** The separate same-score-grade job succeeded in Goblin watchlist record 51240691802 (its record job was cancelled by a successor) and 51252480276 (same-score-grade 05:18-05:19Z and record 05:22-05:39Z, both successful, on 9c6ed459). No failure after 03:14Z. This lane did not find the root cause.
+- Readiness: 51242498337 succeeded at 03:58Z. ChatGPT's fix PR #1447 (sequential child heaps) is open; `ci-20261223-readiness-oom-recurrence` stays open until it merges and later runs succeed.
+- Elite Strikers production alerts 51244774846 (04:12Z) and 51252480528 (05:03Z) succeeded.
+- Props Neon intake 51245959647 failed on the known transfer-quota lock (until 2027-01-01).
+- No dispatches, sends or Neon writes.

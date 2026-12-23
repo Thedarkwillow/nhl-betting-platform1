@@ -1,0 +1,86 @@
+"use strict";
+// Detached research-only projection: verified expected starter claims may
+// support a measured historical role comparison, not confirmed participation,
+// qualification, a current lineup score, or a model weight.
+const M=require("./lineup-conditioned-research.cjs"),dt=Date.parse,H=3600000;
+const hash=x=>/^[a-f0-9]{64}$/.test(x??""),key=(...x)=>JSON.stringify(x);
+const pid=x=>typeof x==="string"&&/^[1-9]\d*$/.test(x)&&Number.isSafeInteger(Number(x));
+const mean=a=>a.reduce((n,x)=>n+x,0)/a.length;
+const adverse=x=>["out","doubtful","questionable","conflict","inactive"].includes(x?.kind);
+function audit({board,offers=[],events=[],history=[],historyRoles=[],projectedRows=[],claimsFor=()=>[]}){
+ const at=board.observedAt,byEvent=new Map(),groups=new Map(),five=new Map(),players=new Map(),byGroup={};
+ const totals={offers:0,projectedStarterOffers:0,adverseOrConflictingOffers:0,measuredHistoryOffers:0,starterBenchSupportedOffers:0,projectedMinutesOffers:0,projectedMinutesChangedOffers:0,starterSamples:0,benchSamples:0};
+ if(board.sport!=="NBA"||!Number.isFinite(dt(at)))return null;
+ // Only the same independently proven current event and roster; no fuzzy
+ // name, team-date or inferred bench/active status from omission.
+ for(const e of events){
+  if(e.sport!=="NBA"||!/^\d+$/.test(String(e.eventId))||!Number.isSafeInteger(Number(e.eventId))||!(dt(e.observedAt)<=dt(at)&&dt(at)<dt(e.startAt)-900000)||e.teams?.length!==2||new Set(e.teams.map(t=>t.code)).size!==2||
+    !Array.isArray(e.roster)||!Array.isArray(e.identityProofs)||e.identityProofs.length<2||!e.identityProofs.every(hash)||new Set(e.identityProofs).size<2)continue;
+  const id=String(e.eventId);byEvent.set(id,byEvent.has(id)?null:e);
+ }
+ for(const q of projectedRows){
+  const e=byEvent.get(String(q.eventId));
+  if(!e||q.sport!=="NBA"||q.providerStatus!=="expected"||q.providerRole!=="starter"||q.positivePregameRosterVerified!==false||q.positiveParticipationVerified!==false||
+    !pid(q.playerId)||!hash(q.digest)||dt(q.startAt)!==dt(e.startAt)||!(dt(q.reportedAt)<=dt(q.observedAt)&&dt(q.observedAt)<=dt(q.retainedAt)&&dt(q.retainedAt)<=dt(at)&&dt(at)-dt(q.retainedAt)<=75*60000)||
+    !Array.isArray(q.identityDigests)||!q.identityDigests.every(hash)||new Set(q.identityDigests).size<2||!e.teams.some(t=>t.code===q.team)||
+    e.roster.filter(p=>String(p.playerId)===q.playerId).length!==1||!e.roster.some(p=>String(p.playerId)===q.playerId&&p.team===q.team))continue;
+  const k=key(String(q.eventId),q.team,dt(q.startAt)),rows=groups.get(k)??[];rows.push(q);groups.set(k,rows);
+ }
+ for(const [k,rows] of groups){
+  if(rows.length!==5||new Set(rows.map(q=>q.playerId)).size!==5||new Set(rows.map(q=>q.digest)).size!==1)continue;
+  five.set(k,rows);for(const q of rows)players.set(q.playerId,true);
+ }
+ // Read only already-loaded, exact official historical points rows for the
+ // projected player/team. Measured minutes are independent of today's market.
+ const bounded=history.filter(r=>r.sport==="NBA"&&r.market==="points"&&players.has(r.playerId));
+ const ix=M.index(bounded,at,"NBA"),roles=new Map();
+ for(const r of historyRoles){
+  if(!hash(r.digest)||!(dt(r.startAt)<dt(r.retainedAt)&&dt(r.retainedAt)<=dt(at))||!Array.isArray(r.starterIds)||r.starterIds.length!==5||new Set(r.starterIds).size!==5||!r.starterIds.every(pid))continue;
+  const k=key(String(r.eventId),r.team,dt(r.startAt)),old=roles.get(k);
+  if(!roles.has(k))roles.set(k,r);
+  else if(!old||key(old.starterIds.slice().sort())!==key(r.starterIds.slice().sort()))roles.set(k,null);
+ }
+ const samples=new Map(),sample=(o)=>{
+  const k=key(o.playerId,o.team);if(samples.has(k))return samples.get(k);
+  const rows=(ix.byPlayer.get(key(o.playerId,"points",o.team))??[]).filter(r=>r.workload?.unit==="minutes"&&Number.isFinite(r.workload.value)&&r.workload.value>0).slice(0,82);
+  const start=[],bench=[];
+  for(const r of rows){const h=roles.get(key(String(r.eventId),r.team,dt(r.startAt)));if(h)(h.starterIds.includes(o.playerId)?start:bench).push(r.workload.value);}
+  const result={recent:rows.length,starter:start.length,bench:bench.length};
+  if(rows.length>=10&&start.length>=3&&bench.length>=3){
+   const base=mean(rows.slice(0,20).map(r=>r.workload.value)),expected=base+start.length/(start.length+8)*(mean(start)-base);
+   if(Number.isFinite(expected)&&expected>0){result.expected=expected;result.changed=Math.abs(expected-base)>1e-8;}
+  }
+  samples.set(k,result);return result;
+ };
+ for(const o of offers){
+  // All counts are per unsided original offer, never per sportsbook quote.
+  if(o.sport!=="NBA"||o.period!=="full_game"||typeof o.market!=="string"||!/^[A-Za-z0-9_]{1,48}$/.test(o.market)||!["standard","goblin","demon","native_variant","alternate"].includes(o.tier))continue;
+  const platform=o.platform??board.platform;if(!["PrizePicks","Underdog"].includes(platform))continue;
+  const group=key(platform,"NBA",o.tier,o.market),g=byGroup[group]??=Object.fromEntries(Object.keys(totals).map(k=>[k,0])),add=(k,n=1)=>{g[k]+=n;totals[k]+=n;};add("offers");
+  const e=byEvent.get(String(o.eventId)),q=five.get(key(String(o.eventId),o.team,dt(o.startAt)));
+  if(!e||!pid(o.playerId)||dt(e.startAt)!==dt(o.startAt)||!e.teams.some(t=>t.code===o.opponent)||o.team===o.opponent||!q?.some(x=>x.playerId===o.playerId))continue;
+  add("projectedStarterOffers");
+  const claims=claimsFor(o)??[];
+  if(q.some(x=>claims.some(c=>c.team===x.team&&c.playerId===x.playerId&&adverse(c)))){add("adverseOrConflictingOffers");continue;}
+  const v=sample(o);add("starterSamples",v.starter);add("benchSamples",v.bench);
+  if(v.recent>=10)add("measuredHistoryOffers");
+  if(v.starter>=3&&v.bench>=3)add("starterBenchSupportedOffers");
+  if(Number.isFinite(v.expected)){add("projectedMinutesOffers");if(v.changed)add("projectedMinutesChangedOffers");}
+ }
+ return {status:"projected_starter_minutes_research",researchOnly:true,approved:false,calibrated:false,positiveParticipationVerified:false,currentLineupVerified:false,verifiedExpectedTeams:five.size,verifiedExpectedPlayers:[...five.values()].reduce((n,r)=>n+r.length,0),totals,byGroup};
+}
+// Public workflow diagnostics are a bounded, explicit counts-only contract.
+const COUNT_KEYS=["offers","projectedStarterOffers","adverseOrConflictingOffers","measuredHistoryOffers","starterBenchSupportedOffers","projectedMinutesOffers","projectedMinutesChangedOffers","starterSamples","benchSamples"];
+function diagnostics(v){
+ if(v?.status!=="projected_starter_minutes_research")return {status:"projection_research_unavailable",researchOnly:true,approved:false};
+ const count=x=>Number.isSafeInteger(x)&&x>=0&&x<=10000000;
+ const counts=o=>Object.fromEntries(COUNT_KEYS.filter(k=>count(o?.[k])).map(k=>[k,o[k]]));
+ const byGroup={};
+ for(const [k,g] of Object.entries(v.byGroup??{}).slice(0,256)){
+  let a;try{a=JSON.parse(k);}catch{continue;}
+  if(!Array.isArray(a)||a.length!==4||!["PrizePicks","Underdog"].includes(a[0])||a[1]!=="NBA"||!["standard","goblin","demon","native_variant","alternate"].includes(a[2])||typeof a[3]!=="string"||!/^[A-Za-z0-9_]{1,48}$/.test(a[3])||key(...a)!==k)continue;
+  byGroup[k]=counts(g);
+ }
+ return {status:v.status,researchOnly:true,approved:false,calibrated:false,positiveParticipationVerified:false,currentLineupVerified:false,...Object.fromEntries(["verifiedExpectedTeams","verifiedExpectedPlayers"].filter(k=>count(v[k])).map(k=>[k,v[k]])),totals:counts(v.totals),byGroup};
+}
+module.exports={audit,diagnostics};

@@ -71,7 +71,13 @@ function bindGames(rows,pros,docs,t){
  const games=new Map();for(const r of rows)(games.get(r.providerGameId)??games.set(r.providerGameId,[]).get(r.providerGameId)).push(r);
  for(const rs of games.values()){
   const labels=[...new Set(rs.map(r=>norm(r.team)))];
-  if(labels.length!==2||labels.some(l=>!l)||rs.some(r=>r.opponent!=null&&norm(r.opponent)!==labels.find(l=>l!==norm(r.team)))){bump(status,"two_sides_not_offered");continue;}
+  if(labels.some(l=>!l)){bump(status,"missing_team_label");continue;}
+  if(labels.length!==2){bump(status,labels.length<2?"one_side_offered":"more_than_two_team_labels");continue;}
+  // The opponent field can hold the platform's free text in another spelling than the team label, so it is not compared
+  // with the other label (replay run 51374254083 rejected all 14 upcoming games at the old combined side check). It must
+  // still be one value per side, and not the side's own label. The opponent's identity comes only from the other side's own lineup.
+  if(labels.some(l=>{const o=new Set(rs.filter(r=>norm(r.team)===l&&r.opponent!=null).map(r=>norm(r.opponent)));return o.size>1||o.has(l);})){bump(status,"conflicting_opponent_label");continue;}
+  if(rs.some(r=>r.opponent!=null&&norm(r.opponent)!==labels.find(l=>l!==norm(r.team))))bump(status,"opponent_label_spelled_differently");
   if(new Set(rs.map(r=>dt(r.eventStartsAt))).size!==1){bump(status,"conflicting_event_start");continue;}
   const sides=labels.map(l=>bindSide([...new Set(rs.filter(r=>norm(r.team)===l).map(r=>norm(r.player)))].filter(Boolean),byName,latest,docs,t));
   const miss=sides.filter(s=>s.status!=="bound");
@@ -109,7 +115,7 @@ function estimate(bindings,docs,t,capturedAt){
  for(const b of bindings){const r=b.row,q={maps:r.maps,line:r.line,beforeMs:t},f=fit&&F.forecast(fit,b.accountId,q);
   if(!f){insufficientHistory++;continue;}
   rows.push({offerId:r.projectionId,providerEventId:String(r.providerGameId),providerPlayerId:r.providerPlayerId??null,market:"kills",sourceMarket:r.market,maps:r.maps,line:r.line,tier:r.tier,
-   offeredWagerTypes:r.offeredWagerTypes??null,startAt:r.eventStartsAt,lineUpdatedAt:r.lineUpdatedAt??null,observedAt:capturedAt,accountId:b.accountId,teamId:b.teamId,opponentTeamId:b.opponentTeamId,
+   offeredWagerTypes:r.offeredWagerTypes??null,startAt:r.eventStartsAt,lineUpdatedAt:r.lineUpdatedAt??null,sourceTeam:r.team,sourceOpponent:r.opponent??null,observedAt:capturedAt,accountId:b.accountId,teamId:b.teamId,opponentTeamId:b.opponentTeamId,
    lineupPlayers:b.lineupPlayers,...f,historicalFrequency:F.historicalFrequency(fit,b.accountId,q)});}
  return {rows,insufficientHistory,fit:fit&&{rho:fit.rho,rhoPairs:fit.rhoPairs,dispersion:fit.disp}};
 }

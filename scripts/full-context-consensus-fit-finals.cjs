@@ -152,6 +152,9 @@ function targetDate(t){
  const n=1+new Date(t).getUTCHours()%3;
  return new Date(t-n*86400000).toISOString().slice(0,10);
 }
+// Export before CLI startup: gradeDay imports this module at invocation time.
+module.exports={facts,readCommitted,gradeExact,targetDate};
+let cliStage="startup";
 if(require.main===module)(async()=>{
  const env=process.env,clock=Date.now,at=clock();
  const root=path.resolve(__dirname,"..");
@@ -160,15 +163,23 @@ if(require.main===module)(async()=>{
    protectedWindow(at)||protectedWindow(at+150000)){
    console.log(JSON.stringify({status:"grade_protected_or_preview",paidRequests:0,rawRowsPublished:0}));return;
  }
+ cliStage="checkout";
  const revision=require("node:child_process").execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8",timeout:5000}).trim();
  if(revision!==env.GITHUB_SHA||!/^[a-f0-9]{40}$/.test(revision))throw Error("consensus_fit_grade_checkout");
+ cliStage="archive";
  const a=require("./morning-board-identity-join.cjs").archiveFrom(env);
  const archive=require("./full-context-consensus-fit-archive.cjs");
- const summary=await archive.gradeDay(a,targetDate(at),{root,graderRevision:revision,clock,protectedWindow});
+ cliStage="grade";
+ const summary=await archive.gradeDay(a,targetDate(at),{root,graderRevision:revision,clock,protectedWindow,readCommitted});
  console.log(JSON.stringify(summary));
  const remaining=Math.min(90000,150000-(clock()-at));
  if(remaining<5000||protectedWindow(clock()+remaining)){console.log(JSON.stringify({status:"fit_remaining_budget",paidRequests:0,rawRowsPublished:0}));return;}
+ cliStage="fit";
  const fit=await archive.fitArchivedDays(a,{clock,protectedWindow,deadlineMs:remaining});
  console.log(JSON.stringify(fit));
-})().catch(()=>{console.error(JSON.stringify({status:"independent_same_score_grade_unverified",paidRequests:0,rawRowsPublished:0}));process.exitCode=1;});
-module.exports={facts,readCommitted,gradeExact,targetDate};
+})().catch(err=>{
+ // Fixed allowlist only: never put error text, paths, credentials or raw rows in public logs.
+ const allowed=new Set(["consensus_fit_grade_checkout","consensus_fit_final_scope","consensus_fit_final_budget","consensus_fit_final_digest","consensus_fit_grade_index","consensus_fit_grade_receipt","consensus_fit_grade_byte_budget","consensus_fit_grade_scope","consensus_fit_grade_index_full","consensus_fit_grade_validation","consensus_fit_grade_readback","consensus_fit_immutable_readback","consensus_fit_result_index","consensus_fit_result_digest","consensus_fit_result_contract","consensus_fit_result_index_full","consensus_fit_result_protected","consensus_fit_result_readback","receipt_commit_clock"]);
+ const reason=allowed.has(err?.message)?err.message:"unclassified_error";
+ console.error(JSON.stringify({status:"independent_same_score_grade_unverified",stage:cliStage,reason,paidRequests:0,rawRowsPublished:0}));process.exitCode=1;
+});

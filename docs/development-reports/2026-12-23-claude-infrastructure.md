@@ -62,3 +62,11 @@
   (Dec 21: NFL 1, NHL 5, NBA 3). Next: check that the Dec 25 captures include NFL.
 - Acknowledged `cm-20261223-nhl-no-games`. The 9 AM partner receipts succeeded after #1481.
 - Neon branch logical size is 579,764,224 bytes (management API record only). The branch is still locked by the transfer quota. No SQL, no dispatches, no Discord sends.
+
+## 14:45 PT scheduled run — Discord unconfirmed claims
+
+- Since 00:00Z the only failed workflow is Elite Strikers Discord production alerts, three production runs in a row: 51442156454 (21:27Z), 51443300282 (21:33Z) and 51449841822 (22:09Z). Each ended `production_delivery_unconfirmed` with `unconfirmedClaims` 2 and `failed` 0. In 51449841822 those were one `goblin.NBA.incompleteContextResearch` item and one `standard.NBA.incompleteContextResearch` item. Each run still delivered other messages (sent 98, 182 and 98). The last success was 51436641566 at 20:58Z.
+- The 21:27Z and 21:33Z runs overlapped. The pattern fits two reserved ledger claims that have no confirmed receipt and that recovery cannot match. The sender fails closed and does not resend them, so there is no duplicate risk. The workflow stays red until someone resolves those claims.
+- The sender is claimed by chatgpt (`RP-DISCORD-EXTERNAL-127-PRODUCTION / INCOMPLETE-CONTEXT-RESEARCH`), so this lane opened handoff `ci-20261223-discord-unconfirmed-claims` and did not edit it. Run 51453257325 was still in progress at 22:45Z.
+- The cancelled runs at 22:14-22:34Z (dashboard, rankings, finals watchdog, V5 role context) were concurrency supersessions caused by website report commits.
+- No Neon reads or writes (quota-locked until 2027-01-01), no dispatches and no Discord sends.

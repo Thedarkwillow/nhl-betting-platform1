@@ -276,3 +276,22 @@ test("manifest append uses verified cursor and exact recovery without a 1000-pos
  assert.equal(await R.recordPosts(a,date,[next],now),1000);
  assert.equal((await R.readManifests(a,date)).length,1001);
 });
+
+test("large mixed cohort selection preserves exact prior ordering, deduplication and uncapped admission without per-row formatter allocation",()=>{
+ const now=Date.parse("2026-12-23T09:39:19Z"),h=x=>require("node:crypto").createHash("sha256").update(String(x)).digest("hex");
+ const rows=Array.from({length:4276},(_,i)=>{
+  const q=i%3400,sport=["NBA","NHL","NFL"][q%3],tier=["goblin","standard"][Math.floor(q/3)%2],eventId="e"+q%23,playerId="p"+q%321,market=["points","assists","sog","rebounds"][q%4],line=q%73+.5;
+  return {status:"pending",sport,tier,model:"revision",player:"player "+playerId,team:"AAA",opponent:"BBB",playerId,eventId,offerId:"o"+q,market,line,side:i<3400?"Higher":"Lower",gameStartAt:new Date(now+((q%9)+1)*3600000).toISOString(),observedAt:new Date(now-60000).toISOString(),candidateId:h(i),revision:h("r"+i),validUntil:now+1800000,score:(q%97)/100,missing:["sportsbook_consensus"],participation:"unconfirmed"};
+ });
+ const posted=Array.from({length:1596},(_,i)=>({...rows[i],researchContext:"incomplete",contextRevision:i%3===0?rows[i].revision:h("old"+i)}));
+ // Pinned digest of original exact selection sequence, including repeated
+ // opposite-side markets, changed revisions, mixed cohorts and skipped prefixes.
+ const expected=[[6,6,"e9f372a306353fcdafaf580e9b0bd5c11a1d27997a1d538a979418caa35f60fa"],[100,100,"d19af3c6c8d097f0234c5ac793c7d49835bd0171382e640ceb8df54a4c511816"],[Infinity,3160,"be0153eac92bf2a6a4d5a4b41cf21dd83354fdbb18300b2993de5df9d116653e"]];
+ const original=Intl.DateTimeFormat;let constructors=0;
+ Intl.DateTimeFormat=new Proxy(original,{construct(target,args){constructors++;return Reflect.construct(target,args);}});
+ try{
+  for(const [limit,count,digest] of expected){const selected=I.select(rows,posted,limit,now);assert.equal(selected.length,count);assert.equal(h(selected.map(x=>x.candidateId).join(",")),digest);}
+  assert.throws(()=>I.select(rows,[{...posted[0],gameStartAt:"bad"}],Infinity,now),/pending_context_daily_history_invalid/);
+ }finally{Intl.DateTimeFormat=original;}
+ assert.equal(constructors,0);
+});

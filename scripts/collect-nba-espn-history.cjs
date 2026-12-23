@@ -31,6 +31,23 @@ const minutesOf=x=>{
  const v=+m[1]+(m[2]===undefined?0:+m[2]/60);return Number.isFinite(v)?v:null;
 };
 
+// Counts-only structural taxonomy; no raw source value is retained in logs.
+const minuteReasons=new Set(["missing","blank","type_invalid","nonfinite","negative","fractional_text","clock_seconds_invalid","clock_shape_invalid","text_invalid"]);
+function minuteReason(x){
+ if(x===null||x===undefined)return "missing";
+ if(typeof x==="number")return !Number.isFinite(x)?"nonfinite":"negative";
+ if(typeof x!=="string")return "type_invalid";
+ if(!x.trim())return "blank";
+ if(/^\d+\.\d+$/.test(x))return "fractional_text";
+ if(/^-[\d.]+$/.test(x))return "negative";
+ const m=/^(\d+):(\d{2})$/.exec(x);
+ if(m&&+m[2]>=60)return "clock_seconds_invalid";
+ if(/^\d+(?::\d{2})?$/.test(x))return "nonfinite";
+ if(x.includes(":"))return "clock_shape_invalid";
+ return "text_invalid";
+}
+const addMinute=(counts,k)=>{counts[k]=(counts[k]??0)+1;};
+
 function zoneOf(x,y,v){// ESPN feet: basket at (25,1); same mapping as the existing reconciled fallback.
  const dist=Math.hypot(x-25,y-1),xl=(x-25)*10,yl=(y-1)*10;
  if(v===3)return Math.abs(xl)>=210&&yl<=140?"corner3":"other3";
@@ -97,7 +114,7 @@ function reconcileGame(summary,target){
    const fg=pair(p.stats[ix("FG")]),tp=pair(p.stats[ix("3PT")]),ft=pair(p.stats[ix("FT")]),min=minutesOf(p.stats[ix("MIN")]);
    const v={oreb:num(p.stats[ix("OREB")]),dreb:num(p.stats[ix("DREB")]),reb:num(p.stats[ix("REB")]),ast:num(p.stats[ix("AST")]),tov:num(p.stats[ix("TO")]),pf:num(p.stats[ix("PF")]),pts:num(p.stats[ix("PTS")])};
    // Only fixed field categories reach the existing counts-only quarantine.
-   for(const [field,value] of Object.entries({fg,tp,ft,minutes:min,...v}))if(value===null)throw Error("espn_box_values_"+field);
+   for(const [field,value] of Object.entries({fg,tp,ft,minutes:min,...v}))if(value===null){const e=Error("espn_box_values_"+field);if(field==="minutes")e.minuteReason=minuteReason(p.stats[ix("MIN")]);throw e;}
    // Identity: unique normalized name on the team; otherwise exactly one not-yet-matched official player with the
    // identical box signature (points, rebounds, assists, threes, minutes within 1). Anything else quarantines.
    let found=off.filter(r=>canon(r.player)===canon(name)&&!used.has(r.playerId)),identityMethod="name";
@@ -141,7 +158,7 @@ function reconcileGame(summary,target){
 }
 
 async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=200,minGap=1500}={}){
- const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,scoreboardRejects:{},byMonth:{},zonesVerified:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
+ const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,minuteRejectDetails:{},minuteHeldDetails:{},scoreboardRejects:{},byMonth:{},zonesVerified:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
  const get=async url=>{if(report.requests>=maxRequests){report.stopped="request_cap";return null;}if(report.requests)await pause(minGap);report.requests++;
   const r=await client(url,{headers:{Accept:"application/json","User-Agent":"nhl-betting-platform1-research/1.0"},signal:AbortSignal.timeout(30000)});
   if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200)return {status:r.status};const b=Buffer.from(await r.arrayBuffer());return {status:200,bytes:b};};
@@ -158,7 +175,7 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
   const held=await a.read(holdKey,{missingOk:true});
   if(held){
    let q;try{q=JSON.parse(held.toString());}catch{}
-   if(q?.kind==="nba_espn_minute_attempt_v1"&&q.gameId===t.gameId&&Date.parse(q.startAt)===Date.parse(t.startAt)&&q.targetSha256===targetSha256&&/^\d+$/.test(q.espnEventId)&&/^[a-f0-9]{64}$/.test(q.responseSha256)&&q.reason==="espn_box_values_minutes"&&typeof q.at==="string"&&Number.isFinite(Date.parse(q.at))&&q.at.slice(0,10)===day&&Date.parse(q.at)<=started.getTime())report.minuteAttemptsHeld++;
+   if(q?.kind==="nba_espn_minute_attempt_v1"&&q.gameId===t.gameId&&Date.parse(q.startAt)===Date.parse(t.startAt)&&q.targetSha256===targetSha256&&/^\d+$/.test(q.espnEventId)&&/^[a-f0-9]{64}$/.test(q.responseSha256)&&q.reason==="espn_box_values_minutes"&&typeof q.at==="string"&&Number.isFinite(Date.parse(q.at))&&q.at.slice(0,10)===day&&Date.parse(q.at)<=started.getTime()){report.minuteAttemptsHeld++;addMinute(report.minuteHeldDetails,minuteReasons.has(q.minuteReason)?q.minuteReason:"legacy_or_unverified_detail");}
    else report.minuteAttemptUnverified++;
    continue;
   }
@@ -175,8 +192,9 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
     labels:{observed:"ESPN box values reconciled to the official NBA box; ESPN coordinate shot zones when the frame is verified; did-not-play flags as ESPN reports them",derived:"possessions, pace, usage, true shooting and effective FG computed from the reconciled box"},...g};}
   catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"parse_failed";report.quarantined[k]=(report.quarantined[k]??0)+1;
    if(k==="espn_box_values_minutes"){
+    const detail=minuteReasons.has(e.minuteReason)?e.minuteReason:"unclassified";addMinute(report.minuteRejectDetails,detail);
     const at=now().toISOString();
-    if(at.slice(0,10)===day)await a.putIfAbsent(holdKey,Buffer.from(JSON.stringify({kind:"nba_espn_minute_attempt_v1",gameId:t.gameId,startAt:t.startAt,targetSha256,espnEventId:String(ev.id),reason:k,responseSha256:sha(s.bytes),at})+"\n"));
+    if(at.slice(0,10)===day)await a.putIfAbsent(holdKey,Buffer.from(JSON.stringify({kind:"nba_espn_minute_attempt_v1",gameId:t.gameId,startAt:t.startAt,targetSha256,espnEventId:String(ev.id),reason:k,minuteReason:detail,responseSha256:sha(s.bytes),at})+"\n"));
    }
    // First quarantine record per game and reason is kept; a later retry of the same game must not fail the run.
    await a.putIfAbsent(BASE+"/quarantine/"+t.gameId+"-"+k+".json",Buffer.from(JSON.stringify({gameId:t.gameId,reason:k,responseSha256:sha(s.bytes),at:now().toISOString()})+"\n"));continue;}

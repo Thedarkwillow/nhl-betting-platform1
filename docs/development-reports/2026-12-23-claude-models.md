@@ -165,3 +165,24 @@ On the last published copy, 7,934,183 bytes became 5,940,585 bytes, with only th
 Acceptance is open: the first paper-grade run on this code must publish a newer `data/model-qualification.json` with `fullReport.archived` true.
 
 Also checked: the other failures of the last 24 hours in this area are the context readiness audit (out of memory, a path ChatGPT holds) and two legacy NHL publishing jobs that stopped safely.
+
+## 15:15 UTC run: NHL holiday break turned the morning capture red
+
+The 06:00 PT PrizePicks capture failed on all three attempts today (runs 51351390967, 51355590436 and 51359795967). No NFL or NBA data was lost: 6,686 NFL and 12,007 NBA offers were retained inside the slot, and both sports were frozen. NBA was refused once for rate limiting and succeeded on the second attempt.
+
+Only the NHL part failed. Published 2026-27 schedules list no NHL games from Dec 23 to Dec 25, with play resuming on Dec 26. A nearly empty NHL board is under the 200-row minimum, and the job treated that as a broken source. A red capture also stops the morning freeze from starting when the capture finishes, which leaves only its own separate start.
+
+When the NHL board is too small, the capture now asks the official NHL schedule about that date. NHL is not required only if the schedule is complete and lists zero games. On a game day, or if the schedule cannot be read, or if PrizePicks refuses the request, the run still fails. The 200-row minimum is unchanged, and no NHL board is stored for a no-game day.
+
+Acceptance is open: a Dec 24 or 25 slot must end green with `no_official_games_today`, and Dec 26 must capture NHL normally.
+
+### Accepted
+
+- **Qualification report size (#1475):** the 14:37 UTC report published at 6.2 MB, with the complete 8.2 MB report archived. It has 22 statistically qualified slices, and 16 beat a constant 50% forecast. None has an independent calibration holdout, so none is approved.
+- **Exact copies in graded rows (#1456):** V5 run 51312513233 published after dropping 1,640,748 copies. Graded rows now take 977 MiB of memory.
+- **Backlog:** 13,965 pending rows at 14:58 UTC, all for games that have not finished. None is overdue.
+
+### Still open
+
+- The faster snapshot scoring (#1432) is judged on today's 07:45 PT snapshot.
+- Tier run 51324375082 had four of six workers finished; both Demon workers were still running.

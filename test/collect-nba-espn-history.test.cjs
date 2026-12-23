@@ -190,3 +190,19 @@ test("exact same-day invalid minutes cannot repeatedly consume source requests; 
 test("changed official target digest permits retry",async()=>{const p=setupMinuteAttempt(file);await p.run();p.doc.revision="corrected";p.good();a.equal((await p.run()).archived,1);});
 test("corrupt attempt receipt is explicitly held for day but never becomes a game",async()=>{const p=setupMinuteAttempt(file);await p.run();const k=[...p.saved.keys()].find(k=>k.includes("/minute-attempts/"));a.ok(k);p.saved.set(k,Buffer.from("{"));const y=await p.run();a.equal(y.minuteAttemptUnverified,1);a.equal(y.requests,0);a.equal(y.archived,0);});
 
+
+
+test("minute rejection diagnostics distinguish malformed categories without admitting any value",()=>{
+ for(const [value,detail] of [[null,"missing"],["","blank"],[false,"type_invalid"],[NaN,"nonfinite"],[-1,"negative"],["20.5","fractional_text"],["20:60","clock_seconds_invalid"],["20:1","clock_shape_invalid"],["--","text_invalid"]]){
+  const target=signatureFixture(),s=summary(target),blk=s.boxscore.players[0].statistics[0];
+  blk.athletes[0].stats[blk.labels.indexOf("MIN")]=value;
+  a.throws(()=>m.reconcileGame(s,target),e=>e.message==="espn_box_values_minutes"&&e.minuteReason===detail);
+ }
+ const p=signatureFixture();a.equal(m.reconcileGame(summary(p),p).players.length,4);
+});
+test("exact minute diagnostics persist and repeat only as counts from same-day holds",async()=>{
+ const p=setupMinuteAttempt(file),x=await p.run();a.equal(x.minuteRejectDetails.text_invalid,1);a.equal(x.requests,2);
+ const y=await p.run();a.equal(y.minuteHeldDetails.text_invalid,1);a.equal(y.requests,0);
+ const k=[...p.saved.keys()].find(k=>k.includes("/minute-attempts/")),legacy=JSON.parse(p.saved.get(k));delete legacy.minuteReason;
+ p.saved.set(k,Buffer.from(JSON.stringify(legacy)));const z=await p.run();a.equal(z.minuteHeldDetails.legacy_or_unverified_detail,1);a.equal(z.requests,0);
+});

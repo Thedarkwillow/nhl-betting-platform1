@@ -75,7 +75,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  const t=Date.parse(now().toISOString()),at=new Date(t).toISOString();
  const phase=phaseTracker("v5");
  let done=phase("read_grades");
- const {grades,docs}=await readGrades(a,t,lookbackDays);if(!docs)throw Error("no_settlement_archive");done({grades:grades.length,documents:docs});
+ const {grades,docs,copies}=await readGrades(a,t,lookbackDays);if(!docs)throw Error("no_settlement_archive");done({grades:grades.length,documents:docs,copiesDropped:copies});
  done=phase("historical_finals");const finals=finalsAsOfEachFreeze(root,grades,at,history);done({finals:finals.length});
  done=phase("special_teams");await attachSpecialTeams(a,finals,at);done({finals:finals.length});
  done=phase("nba_archives");

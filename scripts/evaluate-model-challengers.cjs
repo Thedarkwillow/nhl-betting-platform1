@@ -7,8 +7,14 @@ const {history}=require("./morning-paper-research.cjs");
 const {evaluate}=require("../src/model-challenger-evaluation.cjs");
 const base="morning/paper-cal-v1/assessments/";
 const {readSettlement}=require("../src/settlement-archive.cjs");
-async function readGrades(a,t,lookbackDays){
- const out=[];let docs=0;
+// Every daily settlement document repeats all earlier grades word for word, so 59 documents held about 2 million rows for a
+// fraction of that many forecasts, and every scorer kept all of them in memory. An exact copy of a row already read is
+// dropped here; the first copy keeps its place. Any difference at all (a pending row that later settled, another freeze
+// clock) keeps the row. Consumers keep the earliest freeze per offer and the first row on a tie, so a later exact copy could
+// never be selected. Raw row counts taken from the result therefore count distinct rows, not repeats.
+const rowDigest=g=>require("node:crypto").createHash("sha256").update(JSON.stringify(g)??"").digest("base64");
+async function readGrades(a,t,lookbackDays,{dropCopies=true}={}){
+ const out=[],seen=new Set();let docs=0,copies=0;
  for(let i=0;i<=lookbackDays;i++){
   const d=dayClock(t-i*86400000).date;
   const intraday=i<=1?Array.from({length:48},(_,h)=>base+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json"):[];
@@ -16,10 +22,14 @@ async function readGrades(a,t,lookbackDays){
    const got=await readSettlement(a,key);if(!got)continue;
    const doc=got.doc;
    if(doc?.kind!=="restricted_morning_paper_settlement_v1"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
-   docs++;for(const g of doc.grades)out.push(g);
+   docs++;
+   for(const g of doc.grades){
+    if(dropCopies){const k=rowDigest(g);if(seen.has(k)){copies++;continue;}seen.add(k);}
+    out.push(g);
+   }
   }
  }
- return {grades:out,docs};
+ return {grades:out,docs,copies};
 }
 // Archives restamp every row with the snapshot clock of the latest season file, so one read "as of now" would hide
 // finals that were in fact available before an older freeze. Read history as of every distinct freeze clock (and now)

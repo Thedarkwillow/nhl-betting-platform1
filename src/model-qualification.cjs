@@ -215,6 +215,6 @@ function pairedStandardBands(snapshots,grades){
  }
  return {researchOnly:true,modelApproved:false,selection:"earliest timely same-snapshot V3/V5 per offer threshold and event clock; rank absolute probability distance from 0.5 within Pacific game slate and exact revision/platform/sport/market; ceil quota, stable offer tie-break; outcomes never select rows",comparison:"all four directions on identical independently decided selections with verified available Standard sides and pregame historical baseline; missing grades/side evidence remain held; Wilson intervals descriptive, not slate-clustered qualification",groups:out};
 }
-module.exports={evaluate,rollup,GATES,ece,gradeJoinKey,gradeIdentityReason,gradeOutcomeReason,baselineOf,indexGrades,conflictingGrades,terminal,pacificSlate,pairedStandardBands};
+module.exports={evaluate,rollup,GATES,ece,clusteredDiff,gradeJoinKey,gradeIdentityReason,gradeOutcomeReason,baselineOf,indexGrades,conflictingGrades,terminal,pacificSlate,pairedStandardBands};
 
 

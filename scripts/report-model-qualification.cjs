@@ -38,6 +38,12 @@ function advancedResearch(snaps,rows,t,{audit=require("../src/v5-archived-advanc
  if(!ok)return held("skipped_insufficient_heap");
  try{return {...audit(snaps,rows,{now:t}),availableHeapMiB};}catch{return held("advanced_research_failed");}
 }
+// PrizePicks alternates under the tier of the side actually offered (handoff cg-20261223-qualification-exact-offered-side-tier).
+function offeredSideAudit(snaps,rows,{audit=require("../src/offered-side-tier-audit.cjs").audit,...heap}={}){
+ const {ok,availableHeapMiB}=researchHeap(heap),held=status=>({kind:"public_offered_side_tier_audit_v1",researchOnly:true,modelApproved:false,status,availableHeapMiB,groups:[]});
+ if(!ok)return held("skipped_insufficient_heap");
+ try{return {...audit(snaps,rows),status:"complete",availableHeapMiB};}catch{return held("offered_side_audit_failed");}
+}
 async function run(a,{now=()=>new Date()}={}){
  const t=Date.parse(now().toISOString()),snaps=[],originals=[];let rescoreDocs=0;
  for(let i=0;i<=45;i++){const d=dayClock(t-i*86400000).date;if(d<"2026-12-10")break;const own=await readSnapshots(a,d);snaps.push(...own);originals.push(...own);
@@ -59,14 +65,14 @@ async function run(a,{now=()=>new Date()}={}){
  catch(e){secondary.status="secondary_grading_failed";secondary.reason=/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified";}
  const slices=Q.evaluate(snaps,rows,{now:t}),standardConfidenceBands=Q.pairedStandardBands(snaps,rows),v4V5ConfidenceAudit=require("../src/v5-confidence-audit.cjs").audit(snaps,rows);
  // Original snapshots only: near-game rescores carry their own model labels and never enter the common cohort.
- const v1V5PairedResearch=pairedCohort(originals,rows);
+ const v1V5PairedResearch=pairedCohort(originals,rows),offeredSideTierAudit=offeredSideAudit(originals,rows);
  const v5PriorProfileResearch=await profileResearch(a,snaps,rows,t),v5AdvancedResearch=advancedResearch(snaps,rows,t);
  // Esports title-specific models: separate archives and graders, research-only (no frozen esports reserve).
  let esports;try{esports=await require("./esports-qualification-reader.cjs").run(a,{now:t});}catch(e){esports={researchOnly:true,status:"esports_reader_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"};}
  return {kind:"public_model_qualification_v1",generatedAt:new Date(t).toISOString(),researchOnly:true,modelApproved:false,gates:Q.GATES,
   rule:"Each (model revision, platform, tier, sport, market) qualifies independently, only from predictions archived before games (challenger-pregame-v1) and graded independently. No hit-probability thresholds; payouts collected but not used.",
   independentlyCalibratedSlices:0,calibrationResearch:{slicesWithHoldout:slices.filter(s=>s.independentCalibration?.heldOut.rows>0).length,slicesWithCandidateFit:slices.filter(s=>s.independentCalibration?.prospectiveFit).length,slicesAwaitingReview:slices.filter(s=>s.independentCalibration?.status==="independent_review_required").length,approved:false},
-  snapshots:snaps.length-rescoreDocs,v5PregameRescores:rescoreDocs,qualifiedSlices:slices.filter(s=>s.qualified).length,qualifiedBeatingNeutral:slices.filter(s=>s.qualified&&s.beatsNeutral===true).length,rejected:slices.rejected,byTier:Q.rollup(slices),slices,gradeSources,standardConfidenceBands,v4V5ConfidenceAudit,v1V5PairedResearch,v5PriorProfileResearch,v5AdvancedResearch,esports,secondaryOddsApi:{platform:OT.PLATFORM,separateSlice:true,nativeOffersVerified:false,...secondary}};
+  snapshots:snaps.length-rescoreDocs,v5PregameRescores:rescoreDocs,qualifiedSlices:slices.filter(s=>s.qualified).length,qualifiedBeatingNeutral:slices.filter(s=>s.qualified&&s.beatsNeutral===true).length,rejected:slices.rejected,byTier:Q.rollup(slices),slices,gradeSources,standardConfidenceBands,v4V5ConfidenceAudit,v1V5PairedResearch,offeredSideTierAudit,v5PriorProfileResearch,v5AdvancedResearch,esports,secondaryOddsApi:{platform:OT.PLATFORM,separateSlice:true,nativeOffersVerified:false,...secondary}};
 }
 // The complete report is retained immutably before any detail is left out of the public copy. An archive or readback
 // failure throws, so nothing is published that claims a retained original.
@@ -74,11 +80,11 @@ async function publicCopy(a,report,options){
  const full=C.fullDocument(report);await immutable(a,full.key,full.bytes);
  return C.compact(report,full,options);
 }
-module.exports={run,publicCopy,pairedCohort,profileResearch,advancedResearch};
+module.exports={run,publicCopy,pairedCohort,offeredSideAudit,profileResearch,advancedResearch};
 if(require.main===module)(async()=>{const out=process.argv[2];if(out!=="data/model-qualification.json")throw Error("invalid_output");
  const archive=archiveFrom(process.env),r=await run(archive);if(/"(playerId|eventId|offerId|player)"/.test(JSON.stringify(r)))throw Error("qualification_contract");
  const published=await publicCopy(archive,r),publicBytes=C.encode(published);fs.writeFileSync(out,publicBytes);
- console.log(JSON.stringify({publicBytes:publicBytes.length,fullReport:published.fullReport,snapshots:r.snapshots,slices:r.slices.length,qualifiedSlices:r.qualifiedSlices,qualifiedBeatingNeutral:r.qualifiedBeatingNeutral,rejected:r.rejected,paired:{status:r.v1V5PairedResearch.status,groups:r.v1V5PairedResearch.groups.length,rejected:r.v1V5PairedResearch.rejected,availableHeapMiB:r.v1V5PairedResearch.availableHeapMiB},priorProfiles:{...r.v5PriorProfileResearch,rule:undefined,factors:undefined,results:r.v5PriorProfileResearch.results?.length??0},advanced:{...r.v5AdvancedResearch,rule:undefined,results:r.v5AdvancedResearch.results.length},esports:{coverage:r.esports?.coverage,status:r.esports?.status,slices:r.esports?.slices?.length},top:r.slices.slice(0,5)}));
+ console.log(JSON.stringify({publicBytes:publicBytes.length,fullReport:published.fullReport,snapshots:r.snapshots,slices:r.slices.length,qualifiedSlices:r.qualifiedSlices,qualifiedBeatingNeutral:r.qualifiedBeatingNeutral,rejected:r.rejected,paired:{status:r.v1V5PairedResearch.status,groups:r.v1V5PairedResearch.groups.length,rejected:r.v1V5PairedResearch.rejected,availableHeapMiB:r.v1V5PairedResearch.availableHeapMiB},offeredSides:{status:r.offeredSideTierAudit.status,totals:r.offeredSideTierAudit.totals,excluded:r.offeredSideTierAudit.excluded,groups:r.offeredSideTierAudit.groups.length},priorProfiles:{...r.v5PriorProfileResearch,rule:undefined,factors:undefined,results:r.v5PriorProfileResearch.results?.length??0},advanced:{...r.v5AdvancedResearch,rule:undefined,results:r.v5AdvancedResearch.results.length},esports:{coverage:r.esports?.coverage,status:r.esports?.status,slices:r.esports?.slices?.length},top:r.slices.slice(0,5)}));
 })().catch(e=>{console.error(JSON.stringify({status:"model_qualification_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 
 

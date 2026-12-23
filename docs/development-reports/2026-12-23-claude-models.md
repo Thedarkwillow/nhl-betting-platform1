@@ -186,3 +186,32 @@ Acceptance is open: a Dec 24 or 25 slot must end green with `no_official_games_t
 
 - The faster snapshot scoring (#1432) is judged on today's 07:45 PT snapshot.
 - Tier run 51324375082 had four of six workers finished; both Demon workers were still running.
+
+## Run started 18:15 UTC (10:15 PT)
+
+### Goblin picks that were filed under Demon
+
+PrizePicks labels a two-sided alternate line with the tier of its Higher side. The Lower side of a Demon line is a Goblin pick, but the qualification report filed the whole offer under Demon, so those picks appeared in no Goblin group. ChatGPT reported this with a reproduced example (handoff `cg-20261223-qualification-exact-offered-side-tier`).
+
+The report now has a separate section, `offeredSideTierAudit`, that counts each offered side under its own tier:
+
+- It covers PrizePicks Goblin and Demon offers, V1 to V4, with Higher and Lower separate.
+- It uses only sides and side tiers that were archived before the game and match the graded offer. Missing or conflicting details are excluded and counted by reason.
+- Snapshots before Dec 21 did not archive sides. Those rows use the side tiers kept with the frozen offer, sit in their own groups (`frozen_offer_only`) and are never combined with the rest.
+- Two sides of one offer count as one offer and one game in the totals.
+
+Nothing in the existing report changes: the slices, gates, qualified counts and frozen forecasts are the same, and this section qualifies nothing.
+
+Acceptance is open. The first grading report on the merged code must publish the section, and it will show whether NHL power-play points have Goblin Lower results.
+
+### Accepted
+
+- **Faster snapshot scoring (#1432):** the Dec 23 07:45 PT snapshot ([51372714643](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51372714643)) scored all 18,290 rows with every model, passed the identical check and finished at 10:16 PT.
+- **Tier report:** [51324375082](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51324375082) published with all six workers. The slowest took 4 h 29 min of its 5 h 55 min limit.
+- **V4 report:** [51311844291](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51311844291) published. Its two parts took 307 and 315 minutes against a 355-minute limit, so the margin is thin.
+
+### Other checks
+
+- **Pending forecasts:** 13,965 at 17:38 UTC, all for games not yet played. None is overdue.
+- **Neon staging failures:** the project is over its free-plan transfer quota until Jan 1. Willow already chose to wait.
+- **NHL:** no games Dec 23 to 25. The change that lets the partner capture pass on such days (#1481) is still to be judged on a Dec 24 or 25 run.

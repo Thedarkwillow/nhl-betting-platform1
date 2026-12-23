@@ -30,7 +30,14 @@ async function readInjuries(a,sport,at){
  return [];
 }
 async function read(a,sport,at){
- const [lineups,injuries]=await Promise.all([readLineups(a,sport,at),readInjuries(a,sport,at)]);
+ // Independent adverse reports must not disappear when the lineup archive is
+ // unreadable. Never use a corrupt lineup or recover by reviving older lineups.
+ // Injury verification still fails closed for the combined read, so an invalid
+ // injury packet cannot leave unsupported positive lineup evidence behind.
+ const [lineups,injuries]=await Promise.all([
+  readLineups(a,sport,at).catch(()=>{console.warn("propline_lineup_archive_read_failed");return [];}),
+  readInjuries(a,sport,at)
+ ]);
  return [...lineups,...injuries];
 }
 module.exports={read,readInjuries};

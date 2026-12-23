@@ -60,7 +60,7 @@ async function retainedSpecialTeams(a,g,at){
 }
 async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedWindow=null,maxGames=8}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,failures:{}};
+ const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,failures:{},failureDetails:{}};
  if(protectedWindow(dt(at)))return {...out,status:"protected_window_skip"};
  const primary=eligible(rp,events,at);
  if(!primary.length){const schedule=await Schedule.collect(a,at,{clock,client,store,protectedWindow});out.scheduleRequests=schedule.requests;out.requests+=schedule.requests;out.scheduleFailures=schedule.failures;}
@@ -90,7 +90,7 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
    const readbackAt=clock();if(protectedWindow(dt(readbackAt)))break;
    await store(a,k+"/receipt.json",bytes({kind:"restricted_nhl_pp_workload_receipt_v1",digest,readbackAt}));
    out.readbackGames++;if(retained)out.reusedSpecialTeams++;out.rows+=parsed.length;out.positivePp+=parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=parsed.filter(r=>r.ppSeconds===0).length;
-  }catch(e){const code=/^[a-z_0-9]+$/.test(e.message)?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;if(["http_401","http_403","http_429"].includes(code))break;}
+  }catch(e){const code=/^[a-z_0-9]+$/.test(e.message)?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;P.countFailureDetail(out.failureDetails,e);if(["http_401","http_403","http_429"].includes(code))break;}
  }
  return out;
 }
@@ -112,3 +112,4 @@ async function read(a,rp,events,at){
  return out;
 }
 module.exports={collect,read,eligible,urls};
+

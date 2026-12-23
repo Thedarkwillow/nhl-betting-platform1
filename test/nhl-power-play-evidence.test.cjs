@@ -164,3 +164,36 @@ t("exact PP historical readback survives schedule-to-position provenance and equ
  await a.rejects(C.read(archive,wrongWork,events,at),/readback_mismatch/);
 });
 
+t("explicit empty fifth shootout scoring bucket is equivalent to omitted bucket; nonempty or inconsistent buckets stay held",()=>{
+ const f=fixture();
+ f.game.periodDescriptor={number:5,periodType:"SO"};f.landing.periodDescriptor={number:5,periodType:"SO"};
+ f.game.gameOutcome={lastPeriodType:"SO"};f.landing.gameOutcome={lastPeriodType:"SO"};
+ f.game.awayTeam.score=2;f.game.homeTeam.score=1;
+ const first=f.landing.summary.scoring[0].goals;
+ f.landing.summary.scoring=[
+  {periodDescriptor:{number:1,periodType:"REG"},goals:first},
+  {periodDescriptor:{number:2,periodType:"REG"},goals:[{playerId:101,teamAbbrev:{default:"BBB"},strength:"ev",assists:[]}]},
+  {periodDescriptor:{number:3,periodType:"REG"},goals:[]},
+  {periodDescriptor:{number:4,periodType:"OT"},goals:[]}
+ ];
+ const legacy=P.parse(f.html,f.game,f.landing,f.expected);
+ f.landing.summary.scoring.push({periodDescriptor:{number:5,periodType:"SO"},goals:[]});
+ a.deepEqual(P.parse(f.html,f.game,f.landing,f.expected),legacy);
+ for(const [change,detail] of [
+  [p=>{p.periodDescriptor.periodType="OT"},"shootout_fifth_metadata"],
+  [p=>{p.periodDescriptor.number=4},"shootout_fifth_metadata"],
+  [p=>{delete p.goals},"shootout_fifth_goals_missing"],
+  [p=>{p.goals=[{playerId:1,teamAbbrev:{default:"AAA"},strength:"pp",assists:[]}]},"shootout_fifth_goals_nonempty"]
+ ]){
+  const q=structuredClone(f),counts={};change(q.landing.summary.scoring[4]);
+  a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected),e=>{P.countFailureDetail(counts,e);return e.message==="nhl_pp_shootout_fifth_bucket";});
+  a.deepEqual(counts,{[detail]:1});
+ }
+ for(const mutate of [
+  q=>{q.game.periodDescriptor.number=4;},
+  q=>{delete q.landing.periodDescriptor.number;},
+  q=>{q.landing.summary.scoring.push({periodDescriptor:{number:6,periodType:"SO"},goals:[]});}
+ ]){
+  const q=structuredClone(f);mutate(q);a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));
+ }
+});

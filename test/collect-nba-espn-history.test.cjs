@@ -149,3 +149,27 @@ test("collection cannot fetch a wrong-clock summary or archive a mismatched even
   if(mode==="denied"){a.equal(calls.length,1);a.equal(r.stopped,"http_401");}
  }
 });
+
+
+test("unknown or non-integer box values never become accepted zeros; fixed field reasons identify the rejection",()=>{
+ for(const bad of [null,undefined,"", "  ",false,true,-1,1.5,"1e3", "9007199254740993"]){
+  const target=signatureFixture(),s=summary(target),block=s.boxscore.players[0].statistics[0];
+  block.athletes[0].stats[block.labels.indexOf("PF")]=bad;
+  a.throws(()=>m.reconcileGame(s,target),/espn_box_values_pf/);
+ }
+ for(const [field,value,reason] of [["FG","9007199254740992-9007199254740993","fg"],["3PT","2-1","tp"],["FT","-","ft"],["MIN","--","minutes"]]){
+  const target=signatureFixture(),s=summary(target),block=s.boxscore.players[0].statistics[0];
+  block.athletes[0].stats[block.labels.indexOf(field)]=value;
+  a.throws(()=>m.reconcileGame(s,target),new RegExp("espn_box_values_"+reason));
+ }
+ const target=signatureFixture(),s=summary(target),block=s.boxscore.players[0].statistics[0];
+ block.athletes[0].stats[block.labels.indexOf("PF")]="0";
+ a.equal(m.reconcileGame(s,target).players[0].pf,0);
+});
+
+test("empty ESPN stats without explicit didNotPlay never create a DNP receipt",()=>{
+ const target=signatureFixture(),s=summary(target),block=s.boxscore.players[0].statistics[0];
+ const bench=block.athletes.at(-1);delete bench.didNotPlay;
+ a.throws(()=>m.reconcileGame(s,target),/espn_box_values_missing_stats/);
+ bench.didNotPlay=true;a.equal(m.reconcileGame(s,target).absences.length,2);
+});

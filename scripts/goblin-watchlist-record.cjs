@@ -242,7 +242,9 @@ async function resolveIdentities(a,picks,{discover,convert,asOfIdentity,exactOff
  add("groups",groups.size);let t=tick();
  const inputs=groups.size?await discover(a,date,new Date(at).toISOString(),null,[]):[];add("discoverMs",tick()-t);
  // Same observation clock gives the same as-of identity within one call (several sports share a capture clock).
- const asOf=new Map(),identityAt=t=>{if(!asOf.has(t)){add("identityReads",1);asOf.set(t,asOfIdentity(a,t));}return asOf.get(t);};
+ // fileCache lets the local identity build read and verify each committed archive file once per call, not once per
+ // clock (it was ~6 s per clock); clock filters still run per clock, so the identity map is unchanged.
+ const asOf=new Map(),fileCache=new Map(),identityAt=t=>{if(!asOf.has(t)){add("identityReads",1);asOf.set(t,asOfIdentity(a,t,{fileCache}));}return asOf.get(t);};
  for(const p of groups.values()){
   if(stop())return null;
   let x=inputs.find(i=>i.platform==="PrizePicks"&&i.sport===p.sport&&i.r?.sha256===p.sourceDigest&&i.r.observedAt===p.observedAt&&Array.isArray(i.d?.rows));
@@ -398,7 +400,7 @@ if(require.main===module)(async()=>{
  if(cfg.status!=="enabled"||!cfg.watchlist&&!cfg.standardWatchlist){console.log(JSON.stringify({status:"watchlist_not_enabled"}));return;}
  const {archiveFrom}=require("./morning-board-identity-join.cjs"),a=archiveFrom(process.env);
  const deps={discover:require("./multisport-board-model-intake.cjs").discover,convert:require("./morning-paper-research.cjs").fromPartner,exactOffers:require("./morning-paper-research.cjs").exactOffers,
-  history:require("./morning-paper-research.cjs").history,asOfIdentity:require("./current-independent-identity.cjs").asOfIdentity,root:require("node:path").resolve(__dirname,"..")};
+  history:require("./morning-paper-research.cjs").history,asOfIdentity:(a,at,{fileCache=null}={})=>require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>require("./build-current-prop-identity-context.cjs").build(require("./build-current-prop-nfl-rush-context.cjs").ROOT,at,{cache:fileCache}).events}),root:require("node:path").resolve(__dirname,"..")};
  const v=await D.verify(process.env,cfg);
  // Report Standard configuration failure without starving verified Goblin records or failing a preview.
  if(v.status==="standard_destination_unverified"&&process.env.RECORD_PREVIEW!=="1")process.exitCode=1;

@@ -42,9 +42,19 @@ async function settlements(a,dates){
 const PLATFORMS=new Set(["PrizePicks","Underdog","PrizePicks · Odds API threshold (secondary)"]),REV=/^[0-9a-f]{16}$/,unit=v=>Number.isFinite(v)&&v>=0&&v<=1;
 function buildBatch({snaps,settled,qualification,qualificationSha,generatedAt}){
  const skipped={},skip=k=>{skipped[k]=(skipped[k]??0)+1;},documents=[];
+ // Derived staging cache only: retain every original immutable snapshot, offer
+ // and grade. Store prediction change points in actual chronological order.
+ // Tied snapshot clocks or duplicate prediction keys are not authoritative
+ // predecessors; retain them for the existing writer's validation.
+ const previous=new Map(),clockCounts=new Map();let omitted=0;
+ for(const s of snaps){const t=dt(s.startedAt);if(Number.isFinite(t))clockCounts.set(t,(clockCounts.get(t)??0)+1);}
+ const order=[...snaps].sort((a,b)=>{
+  const x=dt(a.startedAt),y=dt(b.startedAt);
+  return (Number.isFinite(x)?x:Infinity)-(Number.isFinite(y)?y:Infinity)||String(a.indexKey??"").localeCompare(String(b.indexKey??""));
+ });
  // Counts-only: offers kept without a grade, by the settlement document their selected (undecided) row came from.
  const ungraded={},ungrade=k=>{ungraded[k]=(ungraded[k]??0)+1;};
- for(const s of snaps){
+ for(const s of order){
   const date=String(s.indexKey??"").split("/")[2];
   if(!/^morning\/challenger-pregame-v1\/\d{4}-\d{2}-\d{2}\/index\/\d+\.json$/.test(s.indexKey??"")||!/^[0-9a-f]{64}$/.test(s.indexDigest??"")||!/^[0-9a-f]{64}$/.test(s.digest??"")||
    s.key!=="morning/challenger-pregame-v1/"+date+"/"+String(s.key??"").split("/").pop()||!/^[A-Za-z0-9_-]+-[0-9a-f]{16}\.json$/.test(String(s.key??"").split("/").pop())||!String(s.key).endsWith(s.digest.slice(0,16)+".json")||
@@ -78,7 +88,20 @@ function buildBatch({snaps,settled,qualification,qualificationSha,generatedAt}){
      settlement_rule:"official final value vs line (equal is push); verified void",settlement_r2_key:g.key,settlement_sha256:g.digest,graded_at:g.at,
      ...(alternate_evidence.length?{alternate_evidence}:{})});}
   }
-  documents.push({snapshot_document:doc,offers:[...offers.values()],predictions,grades:[...grades.values()]});
+  const clock=dt(s.startedAt),keys=new Map(),identities=new Map([...offers].map(([k,o])=>[k,JSON.stringify(o)])),predKey=p=>JSON.stringify([p.offer,p.model]);
+  for(const p of predictions){const key=predKey(p);keys.set(key,(keys.get(key)??0)+1);}
+  const emitted=[];
+  for(const p of predictions){
+   const key=predKey(p);
+   // Full canonical offer metadata must agree as well as the schema key:
+   // an identity or tier/line conflict is still surfaced by the inserter.
+   const identity=identities.get(JSON.stringify(p.offer));
+   if(keys.get(key)!==1||clockCounts.get(clock)!==1){previous.delete(key);emitted.push(p);continue;}
+   const old=previous.get(key);
+   if(old&&old.clock<clock&&old.identity===identity&&old.rev===p.model_revision&&old.p===p.p_higher&&old.h===p.historical_higher){omitted++;continue;}
+   previous.set(key,{clock,identity,rev:p.model_revision,p:p.p_higher,h:p.historical_higher});emitted.push(p);
+  }
+  documents.push({snapshot_document:doc,offers:[...offers.values()],predictions:emitted,grades:[...grades.values()]});
  }
  let qual=null;
  if(qualification?.kind==="public_model_qualification_v1"&&/^[0-9a-f]{64}$/.test(qualificationSha??"")){
@@ -92,7 +115,7 @@ function buildBatch({snaps,settled,qualification,qualificationSha,generatedAt}){
  else skip("qualification_report_unverified");
  const sum=f=>documents.reduce((t,d)=>t+d[f].length,0);
  return {kind:"restricted_neon_props_batch_v2",generatedAt,paidRequests:0,documents,qualification:qual,
-  counts:{snapshot_documents:documents.length,offers:sum("offers"),predictions:sum("predictions"),grades:sum("grades"),qualification_slices:qual?.slices.length??0,skipped,ungraded}};
+  counts:{snapshot_documents:documents.length,offers:sum("offers"),predictions:sum("predictions"),unchanged_predictions_omitted:omitted,grades:sum("grades"),qualification_slices:qual?.slices.length??0,skipped,ungraded}};
 }
 // Serialize one snapshot document at a time: JSON.stringify of the entire growing batch can
 // exceed V8's maximum string length. Keep the v2 file contract and publish only a complete
@@ -149,7 +172,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),since="2
  batch.counts.settlementDocuments=docs;
  // Recent settlement documents only (the last three snapshot dates and later), to keep the log line bounded.
  batch.counts.recentSettlements=Object.fromEntries(Object.entries(stats).filter(([k])=>k.slice(0,10)>=dates[Math.min(2,dates.length-1)]));
- done({snapshotDocuments:batch.counts.snapshot_documents,offers:batch.counts.offers,predictions:batch.counts.predictions,grades:batch.counts.grades});phase="write_batch";
+ done({snapshotDocuments:batch.counts.snapshot_documents,offers:batch.counts.offers,predictions:batch.counts.predictions,unchangedPredictionsOmitted:batch.counts.unchanged_predictions_omitted,grades:batch.counts.grades});phase="write_batch";
  if(out)writeBatch(out,batch);
  done({outputWritten:!!out});
  return batch.counts;
@@ -163,3 +186,4 @@ if(require.main===module){
  .catch(e=>{if(!logged)console.error(JSON.stringify(batchFailure(e,"setup")));process.exitCode=1;});
 }
 module.exports={buildBatch,settlements,run,writeBatch,batchFailure};
+

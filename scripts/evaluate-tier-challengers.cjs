@@ -22,7 +22,7 @@ async function loadInputs(a,{now=()=>new Date(),lookbackDays=45,root=path.join(_
  if(require("./evaluate-challenger-v4.cjs").revision(root)!=="62d35e5e7dc4b7cc")throw Error("v4_revision_changed");
  const t=Date.parse(now().toISOString()),at=new Date(t).toISOString();
  const phase=phaseTracker("tier_prepare");let done=phase("read_grades");
- const {grades,docs}=await readGrades(a,t,lookbackDays);if(!docs)throw Error("no_settlement_archive");done({grades:grades.length,documents:docs});
+ const {grades,docs,copies}=await readGrades(a,t,lookbackDays);if(!docs)throw Error("no_settlement_archive");done({grades:grades.length,documents:docs,copiesDropped:copies});
  done=phase("historical_finals");const finals=finalsAsOfEachFreeze(root,grades,at,history);done({finals:finals.length});
  done=phase("special_teams");await attachSpecialTeams(a,finals,at);done({finals:finals.length});
  done=phase("nba_archives");const ids=[...new Set(finals.filter(v=>v.sport==="NBA").map(v=>String(v.eventId)))],espn=[];

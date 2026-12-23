@@ -51,3 +51,52 @@ Not solved here: 305 offers are for players the roster source lists on no team. 
 - **CS2 hold (#1439):** the 02:41 UTC qualification report does not show the held count yet.
 - **Cancelled runs:** 593 in 24 hours, mostly repeat-triggered workflows. They were listed, not reviewed one by one.
 - **Failures outside this lane:** Neon staging intake, the Goblin watchlist sportsbook grade step and the context readiness job failed. Infrastructure and ChatGPT hold those paths.
+
+## Second run, started 06:15 UTC (Dec 22, 22:15 PT)
+
+### Model jobs loaded the same graded rows many times over
+
+Each daily settlement document repeats every earlier grade. The shared reader, `readGrades`, kept every copy, so V5 run [51236686500](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51236686500) held 2,042,902 rows from 59 documents. In the last tier report, 343,514 decided Goblin records were only 19,936 different offers.
+
+This was becoming a reliability risk. V5 peaked at about 11.6 GB and snapshot workers at about 12 GB, on runners with 16 GB, and the total grows every day.
+
+The reader now drops a row only when it is an exact copy of one already read. A pending row that later settled, or the same offer frozen at another time, stays. Every scorer already keeps the earliest freeze per offer and the first row on a tie, so a later exact copy could never be chosen. No frozen model file, gate or archived document changed.
+
+Checked on the real archive with a read-only run ([51265025140](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51265025140)), reading everything once the old way and once the new way:
+
+| | Old | New |
+| --- | --- | --- |
+| Rows held | 2,113,094 | 350,394 |
+| Memory after reading | 5,668 MB | 1,026 MB |
+| Read time | 269 s | 180 s |
+
+The rows chosen for Standard (16,379), Goblin (20,693), Demon (45,534) and Underdog alternates (11,601) were identical, in the same order, by digest. So were the Underdog price index and the clocks used to look up official finals.
+
+One published figure changes meaning: the tier report's raw record counts (`gradedRowsByPlatformTier`, `rawSettlementRecords`, `decisiveRecords`, `validPregameRecords`) will drop, because they counted copies. The unique offer counts and every model metric stay the same.
+
+Acceptance is open: the next V5 or tier run on this code must publish, and its `read_grades` line must show `copiesDropped` and a lower memory figure.
+
+### V5: enough rows to fit, no proven gain, so no freeze proposal
+
+Willow's rule is to propose a V5 freeze only after a context layer has 100 fitting rows and its weight holds up on later slates.
+
+| Layer | Fitting rows | Weight |
+| --- | --- | --- |
+| Underdog price | 575 | 0.70 |
+| Sportsbook consensus | 487 | 0.90 |
+| Teammate absences | 1,285 | 0.15 |
+| Opponent absences | 1,624 | 0.05 |
+
+All four layers now have enough rows and a weight above zero for the first time. The second condition is not met. On 5,706 later rows (4 slates), V5's Brier score is 0.24915 against 0.24929 for V4. The difference is -0.00013, with a 95% range of -0.00084 to +0.00098, so it could be zero. On NFL, V5 is worse than V4 (+0.00086, range +0.00024 to +0.00201, 810 rows). There is no case for a freeze yet.
+
+### Checked and accepted
+
+- **CS2 hold (#1439):** the 05:51 UTC qualification report shows 234 grades held out for changed team IDs.
+- **V5 refit skip (#1402):** scheduled V5 run 51203322697 and run 51236686500 both published.
+- **NFL suffix names (#1443):** the recount on the Dec 22 06:00 PT board matched 137 more Underdog offers (2,399 to 2,536), with no other lane changed (run 51238809156 against 51155354180). The 18 PrizePicks offers carry no jersey number, so they stay unmatched. A scheduled NFL freeze with the added rows is still to be seen.
+- **Snapshot 51198495514:** all eight workers finished on the old, slower scoring. It froze 6,275 of 8,421 open offers with V1 to V5, and the copies of V1 and V2 were identical.
+
+### Still open
+
+- 1,105 NBA rows from the Dec 16 Lakers at Timberwolves game should settle in the Dec 23 03:50 PT grade.
+- The faster scoring (#1432) is judged on the Dec 23 07:45 PT snapshot and on early-line run [51249391841](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51249391841), the first on that code. Its V4 job finished in 62 minutes with 1,756 offers scored; the V1 and V3 jobs were still running at 06:28 UTC.

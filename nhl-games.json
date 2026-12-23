@@ -2,87 +2,9 @@
   "schemaVersion": 1,
   "kind": "public_official_nhl_game_status_not_prop_lines",
   "source": "NHL Web API",
-  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-22",
-  "pacificDate": "2026-12-22",
-  "observedAtUTC": "2026-12-22T22:26:01.797Z",
+  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-23",
+  "pacificDate": "2026-12-23",
+  "observedAtUTC": "2026-12-23T19:58:28.904Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
-  "games": [
-    {
-      "gameId": 2026020590,
-      "startTimeUTC": "2026-12-23T00:00:00Z",
-      "state": "FUT",
-      "away": "STL",
-      "home": "TBL"
-    },
-    {
-      "gameId": 2026020591,
-      "startTimeUTC": "2026-12-23T00:00:00Z",
-      "state": "FUT",
-      "away": "BOS",
-      "home": "NYI"
-    },
-    {
-      "gameId": 2026020592,
-      "startTimeUTC": "2026-12-23T00:00:00Z",
-      "state": "FUT",
-      "away": "NJD",
-      "home": "NYR"
-    },
-    {
-      "gameId": 2026020593,
-      "startTimeUTC": "2026-12-23T00:00:00Z",
-      "state": "FUT",
-      "away": "BUF",
-      "home": "PIT"
-    },
-    {
-      "gameId": 2026020594,
-      "startTimeUTC": "2026-12-23T00:00:00Z",
-      "state": "FUT",
-      "away": "MTL",
-      "home": "CBJ"
-    },
-    {
-      "gameId": 2026020595,
-      "startTimeUTC": "2026-12-23T00:00:00Z",
-      "state": "FUT",
-      "away": "TOR",
-      "home": "DET"
-    },
-    {
-      "gameId": 2026020596,
-      "startTimeUTC": "2026-12-23T01:00:00Z",
-      "state": "FUT",
-      "away": "WPG",
-      "home": "NSH"
-    },
-    {
-      "gameId": 2026020597,
-      "startTimeUTC": "2026-12-23T01:00:00Z",
-      "state": "FUT",
-      "away": "CGY",
-      "home": "DAL"
-    },
-    {
-      "gameId": 2026020598,
-      "startTimeUTC": "2026-12-23T01:00:00Z",
-      "state": "FUT",
-      "away": "LAK",
-      "home": "MIN"
-    },
-    {
-      "gameId": 2026020600,
-      "startTimeUTC": "2026-12-23T02:30:00Z",
-      "state": "FUT",
-      "away": "VGK",
-      "home": "ANA"
-    },
-    {
-      "gameId": 2026020599,
-      "startTimeUTC": "2026-12-23T02:40:00Z",
-      "state": "FUT",
-      "away": "SJS",
-      "home": "SEA"
-    }
-  ]
+  "games": []
 }

@@ -1,0 +1,14 @@
+# 2026-12-23 claude-infrastructure
+
+## 00:45 PT scheduled run — watchlist record read speed
+
+- **#1457 verified in production.** Goblin watchlist daily record 51284780305 succeeded (08:17-08:31Z), and 51285852628's record job ran 08:31-08:45Z (14.4 min, under the 20-min job limit) and succeeded. Its same-score-grade job also succeeded.
+- Remaining cost: in 51285852628, 2026-12-22 alone took 799 s (`read_posts` 297 s, `resolve_identities` 473 s, `history` 25 s). The hard budget then deferred 2026-12-13 to 2026-12-21 and 2026-12-23 (`record_deferred_time_budget`), so that run's `nhl_market_side_counts` covers only 2026-12-22. Nothing was cut off mid-date.
+- Repair (branch `claude-infra/2026-12-23-record-read-speed`, file handed back to this lane by `cg-20261222-watchlist-record-handback`):
+  - `readManifests` reads a date's manifests in parallel windows of 16 indices. It keeps the contiguous prefix up to the first missing index and validates it in order, so the result and the append cursor are identical to the one-by-one read.
+  - `resolveIdentities` loads `asOfIdentity` once per observation clock in a call (sports that share a capture clock reuse it).
+  - No change to IDs, grading, caps, sends, the workflow file or any gate.
+- Evidence: the workflow's four test files pass 75/75 locally. The new identity-reuse test fails without the fix, and the windowed-read test passes both before and after, confirming the output is unchanged.
+- Other checks: the many cancelled runs at 08:06-08:27Z (finals watchdog, paper grade summary, Elite Strikers alerts, Early-line) were concurrency supersessions from the burst of website report commits. Finals watchdog runs after them succeeded (latest 51286368225), and Elite Strikers alerts 51285852426 succeeded.
+- Neon: still locked by the free-plan data-transfer quota until 2027-01-01. No Neon reads or writes this run.
+- No dispatches or Discord sends.

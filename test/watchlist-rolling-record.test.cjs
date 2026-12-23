@@ -261,3 +261,21 @@ test("run: identity resolution stops between capture groups once the hard budget
  a.ok(!log.some(x=>x.status==="record_not_ready"||x.status==="record_planned"));
  a.ok(JSON.parse(arch.store.get(R.REPORTS+"pending-dates-v1/2026-12-17.json")).pendingDates.includes("2026-12-15"));
 });
+test("readManifests: windowed reads return the contiguous prefix in order and the append cursor continues after it",async()=>{
+ const mem=memory(),date="2026-12-15",put=(n,id)=>mem.store.set(R.PREFIX+date+"/"+n+".json",Buffer.from(JSON.stringify({kind:"goblin_watchlist_posts_v1",date,postedAt:start,members:[m(id)]})+"\n"));
+ for(let n=0;n<20;n++)put(n,String(n));put(21,"after-gap");// index 20 missing: 21 must not be read into the record
+ const got=await R.readManifests(mem,date);
+ a.deepEqual(got.map(x=>x.n),[...Array(20).keys()]);a.deepEqual(got.map(x=>x.members[0].offerId),[...Array(20).keys()].map(String));
+ a.equal((await R.readPosts(mem,date)).length,20);
+ a.equal(await R.recordPosts(mem,date,[m("new")],start),20);
+ mem.store.set(R.PREFIX+date+"/3.json",Buffer.from("{}"));
+ await a.rejects(R.readManifests(mem,date),/watchlist_manifest_invalid/);
+});
+test("resolveIdentities: one as-of identity read per observation clock",async()=>{
+ const obs="2026-12-15T14:00:00.000Z",ps=[m("1",{sport:"NBA",sourceDigest:"a".repeat(64)}),m("2",{sport:"NHL",sourceDigest:"b".repeat(64)})];
+ let calls=0;const rows={rows:[]};
+ const deps={discover:async()=>ps.map(p=>({platform:"PrizePicks",sport:p.sport,r:{sha256:p.sourceDigest,observedAt:obs},d:rows})),convert:()=>[],
+  exactOffers:()=>[],asOfIdentity:async()=>(calls++,{events:[]})};
+ const out=await R.resolveIdentities(memory(),ps,deps,"2026-12-15",Date.parse("2026-12-15T20:00:00Z"));
+ a.equal(out.size,0);a.equal(calls,1);
+});

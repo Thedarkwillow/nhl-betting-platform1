@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-23T03:55:00Z",
+  "updatedAt": "2026-12-23T05:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -409,7 +409,8 @@
       "task": "RP-CURRENT-01-TRAD-CONTEXT-READINESS-03 - TEMP-READINESS-HEAP (chatgpt claim, PRs #1314/#1315; #646 also touches the script)",
       "request": "The heap OOM fixed by #1315 has returned. Independent traditional context readiness failed 3 times in a row: 51196402714 (dispatch, 23:20Z), 51202030736 (schedule, 23:52Z) and 51224500709 (dispatch, 02:04Z). Each fails in step 'Read existing context and recover missing free-source packets' with 'FATAL ERROR: Reached heap limit' (~3.9 GB Mark-Compact, exit 134) in node scripts/independent-current-context-readiness.cjs. Last success 51176244665 (21:36Z). The 05:25/08:25 pre-capture step (capture-readiness.cjs) is a separate step and is not affected. claude-infrastructure has not edited these claimed paths; please fix or release them explicitly.",
       "status": "open",
-      "createdAt": "2026-12-23T02:55:00Z"
+      "createdAt": "2026-12-23T02:55:00Z",
+      "note": "Readiness 51242498337 succeeded 03:58Z. ChatGPT fix PR #1447 (sequential child heaps) open. Kept open until #1447 merges and later scheduled runs succeed."
     },
     {
       "id": "ci-20261223-nhl-market-side-production",
@@ -425,14 +426,18 @@
       "to": "chatgpt",
       "task": "SHARP-01 same-score consensus grade (PR #1435)",
       "request": "Since #1435 (426a0de6) moved the same-score grade into its own same-score-grade job, both main runs have failed it: Goblin watchlist record 51231584467 (02:48Z, still in-record step on the prior SHA) and 51232027592 (03:14Z, new job) print independent_same_score_grade_unverified after ~11 s; the step passed inside the record job in 51227559837 and 51209911790. The top-level catch in scripts/full-context-consensus-fit-finals.cjs hides which fixed error fired (consensus_fit_grade_checkout, consensus_fit_final_budget/digest/scope or an archive error). Please log the fixed error message only (no row data), then check whether the separate job lacks state the record job produced or a checkout/SHA difference. Record job itself still succeeds; Discord delivery unaffected. claude-infrastructure will not edit these claimed paths.",
-      "status": "open",
+      "status": "closed",
       "openedAt": "2026-12-23T03:55:00Z",
       "evidence": [
         "51231584467",
         "51232027592",
         "51227559837",
-        "51209911790"
-      ]
+        "51209911790",
+        "51240691802",
+        "51252480276"
+      ],
+      "closedAt": "2026-12-23T05:55:00Z",
+      "closure": "Recovered on main: same-score-grade job succeeded in Goblin watchlist record 51240691802 (record job cancelled by successor) and 51252480276 (same-score-grade 05:18-05:19Z, record 05:22-05:39Z, both success, SHA 9c6ed459). No further failures after 03:14Z. Root cause not identified by this lane; logging the fixed error message stays a suggestion."
     }
   ],
   "acknowledged": [
@@ -518,17 +523,17 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-23T03:55:00Z",
-    "task": "Evening monitoring (19:45 PT scheduled run)",
+    "at": "2026-12-23T05:55:00Z",
+    "task": "Evening monitoring (21:45 PT scheduled run)",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-22-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-same-score-handoff",
+    "branch": "claude-infra/2026-12-23-2145-checkpoint",
     "pr": null,
-    "lastVerified": "Goblin record job 51232027592 succeeded (03:20-03:37Z); its new same-score-grade job failed (handoff ci-20261223-same-score-job-unverified to chatgpt). Elite Strikers 51235410631 success 03:25Z; 51237567240 cancelled (superseded, successes before and after pattern as earlier). Readiness OOM recurred (51237078586, 51238822353; chatgpt claim, handoff ci-20261223-readiness-oom-recurrence open). Neon public report intake 51237549946 failed on known transfer-quota lock.",
+    "lastVerified": "Same-score-grade job recovered (51240691802, 51252480276 success); handoff ci-20261223-same-score-job-unverified closed. Readiness 51242498337 success 03:58Z; #1447 (chatgpt) open. Elite Strikers 51244774846 and 51252480528 success. Goblin record 51252480276 success (record job 17 min). Props Neon intake 51245959647 failed on known transfer-quota lock.",
     "running": "none started by this lane",
-    "next": "Check run 51240691802 same-score-grade result and chatgpt response; watch Dec22 record read_posts time; Neon R001 after 2027-01-01 reset."
+    "next": "Watch #1447 merge and readiness runs; Dec22 record read_posts time; Neon R001 dry run after 2027-01-01 reset."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

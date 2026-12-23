@@ -27,6 +27,11 @@ t("reports reconcile exact PP TOI, PPP and zero-usage roster rows; malformed dat
  a.throws(()=>P.parse(f.html,f.game,{...f.landing,summary:{scoring:[]}},f.expected),/score_reconcile/);
  a.throws(()=>P.parse(f.html,f.game,f.landing,{...f.expected,eventId:"2026020568"}),/final_identity/);
 });
+t("official Event Summary team heading uses the same exact HTML text decoding as table cells",()=>{
+ const f=fixture(),plain=P.parse(f.html,f.game,f.landing,f.expected);
+ for(const entity of ["&nbsp;","&#160;"]){const html=f.html.replace("Test AAA","Test"+entity+"AAA").replace("Test BBB","Test"+entity+"BBB");a.deepEqual(P.parse(html,f.game,f.landing,f.expected),plain);}
+ for(const html of [f.html.replace("Test AAA","Other&nbsp;AAA"),f.html.replace("Test AAA","Test&nbsp;CCC")])a.throws(()=>P.parse(html,f.game,f.landing,f.expected),/nhl_pp_summary_team_name/);
+});
 t("bounded archive claims, immutable raw data and reparse; reject tampered source",async()=>{
  const f=fixture(),m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
  const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
@@ -35,6 +40,14 @@ t("bounded archive claims, immutable raw data and reparse; reject tampered sourc
  a.equal((await C.collect(archive,rp,events,opts)).requests,0);
  const rows=await C.read(archive,rp,events,at);a.equal(rows.length,36);a.equal(rows.filter(r=>r.workload.value===0).length,34);a.ok(rows.every(r=>r.workload.unit==="power_play_minutes"));
  const k=[...m.keys()].find(k=>k.includes("/event-"));m.set(k,Buffer.from("tampered"));await a.rejects(C.read(archive,rp,events,at),/source_readback/);
+});
+t("PP workload collector counts exact position conflicts without promoting a mismatched position",async()=>{
+ const f=fixture();f.game.playerByGameStats.awayTeam.forwards[0].position="R";
+ const m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}};
+ const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const r=await C.collect(archive,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");},client:async url=>new Response(url.endsWith("boxscore")?JSON.stringify(f.game):url.endsWith("landing")?JSON.stringify(f.landing):f.html)});
+ a.equal(r.readbackGames,0);a.equal(r.requests,3);a.deepEqual(r.failures,{nhl_pp_sweater_name_identity_position:1});a.deepEqual(r.failureDetails,{position_c_vs_r:1});a.equal(m.has("morning/nhl-pp-workload-v1/games/"+eventId+"/receipt.json"),false);
+ const details={};P.countFailureDetail(details,{message:"nhl_pp_sweater_name_identity_position",failureDetail:"raw_player_name"});a.deepEqual(details,{});
 });
 t("research uses zero exposure and measured PP only, not generic even-strength ice time",()=>{
  const o={sport:"NHL",team:"AAA",opponent:"BBB",playerId:"1",eventId:"next",startAt:"2026-12-21T01:00:00Z",market:"powerPlayPoints",line:.5,archivedContextShadow:{status:"paper_challenger",knownThrough:at,probability:{higher:.4,lower:.6,tie:0}}};
@@ -150,3 +163,4 @@ t("exact PP historical readback survives schedule-to-position provenance and equ
  const wrongWork=structuredClone(rp);wrongWork.rows[0].minutes+=1;
  await a.rejects(C.read(archive,wrongWork,events,at),/readback_mismatch/);
 });
+

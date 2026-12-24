@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T03:52:02Z",
+  "updatedAt": "2026-12-24T04:55:15Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -881,6 +881,19 @@
       "lastVerified": "Actual post-#1500 Discord 51487031544 job 159118644046 at 18:11 PT: 2,254 exact NBA projection research offers, 914 projected-starter offers, 303 adverse/conflicting, 611 measured history, 179 starter/bench-supported projections changed vs neutral minutes, 3,923 starter/657 bench offer-history sample incidences (not unique games), 3 teams/15 projected starters. 11/11 historical starter team reads verified, 67 starter rows, no positive participation/confirmed lineup, 0 scored lineup adjustments, 418 exact sportsbook matches and zero same-score eligible or verified fits. 36 confirmed incomplete research messages, no qualified batches. 18:34 role 94 expected, 19 adverse, no explicit roster; 3 free requests, stopped free_quota_unverified, no retry; zero paid.",
       "next": "Continue historical and current verified role evidence. Pending projected minutes not confirmed participation, not probability changes. Independently validate prospective playing-time effects using exact grade clocks. Diagnose zero supported current conditions without converting projections into lineups; standard/Goblin full-context gates unchanged.",
       "dependsOn": "Existing claimed scripts/research-nba-reconciled-fouls.cjs and tests; latest active Claude lanes and all open PR paths checked; no current competing claim on these three paths. Prior broad blocked temporary claim is not used as authority."
+    },
+    {
+      "task": "RP-PUBLIC-MATCHUP-DETAIL-63 / RP-LIVE-LINEUPS-01 — NFL CURRENT DIGEST-BOUND DETAIL SOURCE",
+      "status": "active",
+      "paths": [
+        "scripts/build-nfl-prop-detail.py",
+        "test/test_nfl_prop_detail.py",
+        "docs/development-reports/2026-12-23-nfl-matchup-current-native-receipts.md"
+      ],
+      "prs": [],
+      "lastVerified": "Daily matchup run 51420332550 job 158886991565 NFL stale_nfl_team_event; independent NFL detail producer also pinned Nov29 native receipt. Current health 2026-12-24T04:24Z lists 224 finals, 15504 player rows and 39071 roster IDs, digest d36e29db...; 11/11 local Python tests including real Git exact byte tamper rejection. No provider request.",
+      "next": "Merge exact scoped PR after applicable hosted checks and verify ordinary site detail packet with actual digest/final counts and role/receiver reconciliation. Team-yard desk separate old pin still stale; recover actual current team source under ordinary authorized cadence without re-dating past evidence. No model/frozen/participation or qualification gate changes.",
+      "dependsOn": "Existing site publisher and already downloaded nflverse files; no workflow changes or overlap with latest 28 open PRs or other lane claims."
     }
   ],
   "handoffs": [

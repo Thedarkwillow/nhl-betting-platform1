@@ -47,6 +47,16 @@ function minuteReason(x){
  return "text_invalid";
 }
 const addMinute=(counts,k)=>{counts[k]=(counts[k]??0)+1;};
+// Reconciliation diagnostics deliberately contain only a fixed vocabulary.
+// Preserve the existing acceptance test; distinguish missing and ambiguous
+// candidates and exact name / stat disagreements without exposing identities.
+const reconcileReasons=new Set([
+ ...["name_missing","name_ambiguous","name_already_used"].flatMap(n=>["signature_missing","signature_ambiguous"].map(k=>n+"_"+k)),
+ "points_mismatch","rebounds_mismatch","assists_mismatch","threes_mismatch","minutes_mismatch"
+]);
+const reconcileFailure=(reason,detail)=>Object.assign(Error(reason),{reconcileReason:detail});
+const reconcileCodes=new Set(["espn_player_identity","espn_box_totals"]);
+
 
 function zoneOf(x,y,v){// ESPN feet: basket at (25,1); same mapping as the existing reconciled fallback.
  const dist=Math.hypot(x-25,y-1),xl=(x-25)*10,yl=(y-1)*10;
@@ -94,6 +104,11 @@ function reconcileGame(summary,target){
  if(!c||c.status?.type?.completed!==true||c.competitors?.length!==2)throw Error("espn_game_not_final");
  const side=h=>c.competitors.find(x=>x.homeAway===h);
  const official=home=>d.rows.filter(p=>p.home===home&&p.appeared===true);
+ const sourceOfficialIds=new Set();
+ for(const r of d.rows.filter(p=>p.appeared===true)){
+  const k=String(r.playerId);if(sourceOfficialIds.has(k))throw Error("espn_duplicate_official_player");
+  sourceOfficialIds.add(k);
+ }
  for(const [h,team,home] of [["home",target.home,true],["away",target.away,false]]){
   const s=side(h);if(alias(s?.team?.abbreviation)!==team)throw Error("espn_team_mismatch");
   if(Number(s.score)!==official(home).reduce((t,p)=>t+p.points,0))throw Error("espn_score_mismatch");
@@ -126,15 +141,23 @@ function reconcileGame(summary,target){
    for(const [field,value] of Object.entries({fg,tp,ft,minutes:min,...v}))if(value===null){const e=Error("espn_box_values_"+field);if(field==="minutes")e.minuteReason=minuteReason(p.stats[ix("MIN")]);throw e;}
    // Identity: unique normalized name on the team; otherwise exactly one not-yet-matched official player with the
    // identical box signature (points, rebounds, assists, threes, minutes within 1). Anything else quarantines.
-   let found=off.filter(r=>canon(r.player)===canon(name)&&!used.has(r.playerId)),identityMethod="name";
+   const nameMatches=off.filter(r=>canon(r.player)===canon(name));
+   let found=nameMatches.filter(r=>!used.has(r.playerId)),identityMethod="name";
    // Unknown-minute competitors remain ambiguous: do not discard them to force a unique identity.
-   if(found.length!==1){identityMethod="box_signature";found=off.filter(r=>!used.has(r.playerId)&&r.points===v.pts&&r.rebounds===v.reb&&r.assists===v.ast&&r.threePointersMade===tp[0]&&
-    (minutesOf(r.minutes)===null||Math.abs(minutesOf(r.minutes)-min)<=1));}
-   if(found.length!==1)throw Error("espn_player_identity");
+   if(found.length!==1){
+    const nameReason=found.length>1?"name_ambiguous":nameMatches.length?"name_already_used":"name_missing";
+    identityMethod="box_signature";found=off.filter(r=>!used.has(r.playerId)&&r.points===v.pts&&r.rebounds===v.reb&&r.assists===v.ast&&r.threePointersMade===tp[0]&&
+     (minutesOf(r.minutes)===null||Math.abs(minutesOf(r.minutes)-min)<=1));
+    if(found.length!==1)throw reconcileFailure("espn_player_identity",nameReason+"_"+(found.length?"signature_ambiguous":"signature_missing"));
+   }
    const r=found[0];used.add(r.playerId);
    const offMin=minutesOf(r.minutes);
    if(offMin===null)throw Error("espn_official_minutes_invalid");
-   if(v.pts!==r.points||v.reb!==r.rebounds||v.ast!==r.assists||tp[0]!==r.threePointersMade||Math.abs(offMin-min)>1)throw Error("espn_box_totals");
+   const mismatch=[
+    ["points_mismatch",v.pts!==r.points],["rebounds_mismatch",v.reb!==r.rebounds],["assists_mismatch",v.ast!==r.assists],
+    ["threes_mismatch",tp[0]!==r.threePointersMade],["minutes_mismatch",Math.abs(offMin-min)>1]
+   ].find(x=>x[1]);
+   if(mismatch)throw reconcileFailure("espn_box_totals",mismatch[0]);
    const row={playerId:String(r.playerId),espnId,identityMethod,team,starter:p.starter===true,minutes:Math.round(min*100)/100,fgm:fg[0],fga:fg[1],tpm:tp[0],tpa:tp[1],ftm:ft[0],fta:ft[1],
     oreb:v.oreb,dreb:v.dreb,tov:v.tov,pf:v.pf,pts:v.pts,zones:null};
    players.push(row);byEspn.set(espnId,row);
@@ -167,7 +190,7 @@ function reconcileGame(summary,target){
 }
 
 async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=200,minGap=1500}={}){
- const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,minuteRejectDetails:{},minuteHeldDetails:{},scoreboardRejects:{},byMonth:{},zonesVerified:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
+ const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,minuteRejectDetails:{},minuteHeldDetails:{},reconcileAttemptsHeld:0,reconcileAttemptUnverified:0,reconcileRejectDetails:{},reconcileHeldDetails:{},scoreboardRejects:{},byMonth:{},zonesVerified:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
  const get=async url=>{if(report.requests>=maxRequests){report.stopped="request_cap";return null;}if(report.requests)await pause(minGap);report.requests++;
   const r=await client(url,{headers:{Accept:"application/json","User-Agent":"nhl-betting-platform1-research/1.0"},signal:AbortSignal.timeout(30000)});
   if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200)return {status:r.status};const b=Buffer.from(await r.arrayBuffer());return {status:200,bytes:b};};
@@ -188,6 +211,18 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
    else report.minuteAttemptUnverified++;
    continue;
   }
+  // These are deterministic reconciliation rejections on an exact unchanged
+  // target, not HTTP failures. Keep them out of repeated same-day provider
+  // requests, but allow a corrected target digest or a new UTC day.
+  const reconcileKey=BASE+"/reconcile-attempts/"+day+"/"+t.gameId+"-"+targetSha256+".json";
+  const reconcileHeld=await a.read(reconcileKey,{missingOk:true});
+  if(reconcileHeld){
+   let q;try{q=JSON.parse(reconcileHeld.toString());}catch{}
+   if(q?.kind==="nba_espn_reconcile_attempt_v1"&&q.gameId===t.gameId&&Date.parse(q.startAt)===Date.parse(t.startAt)&&q.targetSha256===targetSha256&&/^\d+$/.test(q.espnEventId)&&/^[a-f0-9]{64}$/.test(q.responseSha256)&&reconcileCodes.has(q.reason)&&typeof q.at==="string"&&Number.isFinite(Date.parse(q.at))&&q.at.slice(0,10)===day&&Date.parse(q.at)<=started.getTime()){
+    report.reconcileAttemptsHeld++;addMinute(report.reconcileHeldDetails,reconcileReasons.has(q.reconcileReason)?q.reconcileReason:"legacy_or_unverified_detail");
+   }else report.reconcileAttemptUnverified++;
+   continue;
+  }
   const date=etDate(t.startAt);
   if(!boards.has(date)){const r=await get(ESPN+"/scoreboard?dates="+date+"&limit=100");if(!r)break;boards.set(date,r.status===200?JSON.parse(r.bytes.toString()).events??[]:[]);}
   const ev=exactScoreboardEvent(boards.get(date),t,k=>{report.scoreboardRejects[k]=(report.scoreboardRejects[k]??0)+1;});
@@ -205,6 +240,11 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
     const at=now().toISOString();
     if(at.slice(0,10)===day)await a.putIfAbsent(holdKey,Buffer.from(JSON.stringify({kind:"nba_espn_minute_attempt_v1",gameId:t.gameId,startAt:t.startAt,targetSha256,espnEventId:String(ev.id),reason:k,minuteReason:detail,responseSha256:sha(s.bytes),at})+"\n"));
    }
+   if(reconcileCodes.has(k)){
+    const detail=reconcileReasons.has(e.reconcileReason)?e.reconcileReason:"unclassified";addMinute(report.reconcileRejectDetails,detail);
+    const at=now().toISOString();
+    if(at.slice(0,10)===day)await a.putIfAbsent(reconcileKey,Buffer.from(JSON.stringify({kind:"nba_espn_reconcile_attempt_v1",gameId:t.gameId,startAt:t.startAt,targetSha256,espnEventId:String(ev.id),reason:k,reconcileReason:detail,responseSha256:sha(s.bytes),at})+"\n"));
+   }
    // First quarantine record per game and reason is kept; a later retry of the same game must not fail the run.
    await a.putIfAbsent(BASE+"/quarantine/"+t.gameId+"-"+k+".json",Buffer.from(JSON.stringify({gameId:t.gameId,reason:k,responseSha256:sha(s.bytes),at:now().toISOString()})+"\n"));continue;}
   const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"+sha(bytes).slice(0,16)+".json";
@@ -216,5 +256,3 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
 if(require.main===module)collect(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_cap")process.exitCode=1;})
  .catch(e=>{console.error(JSON.stringify({status:"nba_espn_history_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={reconcileGame,targets,collect,zoneOf,etDate,canon,BASE,exactCompetition,exactScoreboardEvent,exactSummary};
-
-

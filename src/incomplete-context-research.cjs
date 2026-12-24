@@ -236,12 +236,41 @@ function rankDirect(rows,now){
  }
  return out;
 }
-async function readDirectGoblins(a,{load,clock=Date.now}={}){
+// An explicit user-requested matchup is a research list, not a correlated
+// lineup or a qualification override. Keep the default distinct-game reader.
+function parseDirectMatchup(value){
+ if(value==="")return null;
+ const m=typeof value==="string"&&/^(NBA|NHL|NFL):([A-Z0-9]{2,5}):([A-Z0-9]{2,5})$/.exec(value);
+ if(!m||canon(m[2])===canon(m[3]))return false;
+ return {sport:m[1],teams:[canon(m[2]),canon(m[3])].sort()};
+}
+function matchupRows(rows,matchup){
+ const matched=rows.filter(v=>v.sport===matchup.sport&&[canon(v.team),canon(v.opponent)].sort().join("|")===matchup.teams.join("|"));
+ // Never combine two same-day games or conflicting starts into one matchup.
+ const events=new Set(matched.map(v=>JSON.stringify([v.eventId,v.gameStartAt])));
+ if(events.size>1)return {status:"current_matchup_ambiguous",rows:[]};
+ return {status:matched.length?"current_research_available":"no_current_eligible_goblins_for_matchup",rows:matched};
+}
+function rankMatchup(rows){
+ const sorted=[...rows].sort((a,b)=>(a.status==="complete"?0:1)-(b.status==="complete"?0:1)||b.score-a.score||a.candidateId.localeCompare(b.candidateId));
+ const used=new Set(),out=[];
+ for(const v of sorted){
+  // Multiple alternate thresholds for the same player/market are not six
+  // independent research props. Retain the highest-ranked eligible variant.
+  const key=JSON.stringify([v.playerId,v.market]);
+  if(used.has(key))continue;
+  used.add(key);out.push(v);if(out.length===6)break;
+ }
+ return out;
+}
+async function readDirectGoblins(a,{load,clock=Date.now,matchup=""}={}){
  const empty=(status,now,scope={})=>({kind:"current_goblin_derived_research_v1",status,asOf:new Date(now).toISOString(),date:day(now),
   source:SOURCE,sourceScope:"partner_pregame_single_player_subset",originalAppVerified:false,
   researchOnly:true,notRecommendation:true,calibrated:false,qualified:false,rawRowsPublished:0,paidRequests:0,scope,entries:[]});
  const started=clock();
  try{
+  const requested=parseDirectMatchup(matchup);
+  if(requested===false)return empty("current_matchup_invalid",started);
   if(typeof load!=="function")return empty("current_reader_unconfigured",started);
   const fresh=await load(a,new Date(started).toISOString());
   if(fresh.status!=="manifest_verified"||!digest(fresh.manifestDigest)||!Array.isArray(fresh.inputs))return empty("current_board_unverified",started,fresh.states??{});
@@ -259,8 +288,11 @@ async function readDirectGoblins(a,{load,clock=Date.now}={}){
   const seen=new Map();
   for(const v of ledger.rows)if(directEligible(v,latest,now))seen.set(v.candidateId,seen.has(v.candidateId)?null:v);
   const rows=[...seen.values()].filter(Boolean),eligibleBySport=Object.fromEntries(SPORTS.map(s=>[s,rows.filter(v=>v.sport===s).length]));
-  const result=empty(rows.length?"current_research_available":"no_current_eligible_goblins",now,latest.states??{});
-  return {...result,eligibleBySport,ranking:"within_sport_historical_shadow_only; distinct_games; not_calibrated_confidence",entries:rankDirect(rows,now).map((v,i)=>({
+  const matched=requested?matchupRows(rows,requested):null;
+  const result=empty(matched?matched.status:rows.length?"current_research_available":"no_current_eligible_goblins",now,latest.states??{});
+  const ranked=matched?rankMatchup(matched.rows):rankDirect(rows,now);
+  return {...result,eligibleBySport,...(matched?{matchup:{sport:requested.sport,teams:requested.teams,eligible:matched.rows.length},sameGameResearch:true,correlatedLineupValidated:false}:{}),
+   ranking:matched?"within_matchup_historical_shadow_only; distinct_player_markets; not_calibrated_confidence":"within_sport_historical_shadow_only; distinct_games; not_calibrated_confidence",entries:ranked.map((v,i)=>({
     rank:i+1,platform:"PrizePicks",sport:v.sport,tier:"goblin",player:v.player,team:v.team,opponent:v.opponent,market:v.market,line:v.line,side:v.side,
     gameStartAt:v.gameStartAt,observedAt:v.observedAt,validUntil:new Date(v.validUntil).toISOString(),context:v.status==="complete"?"complete_research":"incomplete_research",
     missing:v.missing,participation:v.participation,notice:"Research only; exact partner offer at observation, recheck app before use; no calibrated probability."

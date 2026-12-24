@@ -2,14 +2,14 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-23T22:48:00Z",
+  "updatedAt": "2026-12-24T04:48:16Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
     "name": "Prop Nexus — Esports (v2)",
     "note": "Lane owner is the scheduled task Prop Nexus — Esports (v2) (cron 45 1-23/3 UTC, fresh project thread per run). Manual session session_01QSR65cojoBdUPuK2q95R4U released the lane on 2026-12-13 at Willow's request and stands down from autonomous work. Claims, blockers, branches and handoffs below are kept for the scheduled task to resume. A manual thread takes the lane back only by setting session.kind=manual here.",
     "previousManual": "session_01QSR65cojoBdUPuK2q95R4U (2026-12-10 to 2026-12-13)",
-    "resumedAt": "2026-12-23T22:46:00Z"
+    "resumedAt": "2026-12-24T04:46:00Z"
   },
   "claims": [
     {
@@ -444,6 +444,7 @@
     "Dec 23 07:45Z run: esports workflows healthy, Kaggle still v16, no new grades. NBA PrizePicks event misses explained (report 2026-12-23): games beyond 48 h, or a listed start exactly 10 min late; matcher rule handed to claude-models as ce-20261223-nba-start-10min. Branch claude/project-thread-kc9tb1. No jobs left running by this session except PR checks. Next: check that handoff; mode=grade-gap and CS2 grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded.",
     "Dec 23 10:45Z run: esports workflows healthy, Kaggle still v16, no new CS2 or Dota grades. #1466 verified on archived boards; handoff ce-20261223-nba-start-10min closed. New handoff ce-20261223-dota-prizepicks-no-freeze to chatgpt (Dota scripts are its claim). Branch claude/project-thread-qvh82z; no jobs left running except PR checks. Next: read chatgpt's answer on Dota; mode=grade-gap and CS2 grade after the next Kaggle version; calibration review when clearly more Valorant/COD matches are graded.",
     "Dec 23 13:45Z run: #1480 and #1485 merged (PrizePicks Dota 2 pregame estimates, archive morning/esports-dota-partner-estimate-v1). Replay 51383072826: 8 of 14 archived game listings proven. No jobs left running except the checkpoint PR checks. Next: verify the first live save (partnerEstimates in the binding step output); check chatgpt's answer to ce-20261223-dota-partner-event-proof; mode=grade-gap and CS2 grade after the next Kaggle version.",
-    "Dec 23 22:45Z run: no failed esports runs in 24h. First live Dota 2 PrizePicks estimates verified (report docs/development-reports/2026-12-23-esports.md). CS2 0 of 3 live games bound; Kaggle still v16. No code change, no jobs left running by this lane. Next: dota-audit on the Dec 23 12:45 PT capture once played; CS2 grading on Kaggle v17."
+    "Dec 23 22:45Z run: no failed esports runs in 24h. First live Dota 2 PrizePicks estimates verified (report docs/development-reports/2026-12-23-esports.md). CS2 0 of 3 live games bound; Kaggle still v16. No code change, no jobs left running by this lane. Next: dota-audit on the Dec 23 12:45 PT capture once played; CS2 grading on Kaggle v17.",
+    "Dec 24 04:45Z run: no failed esports runs in 24h. CS2: 1 of 4 live games bound, 6 new forecasts saved (51506359046); Kaggle still v16. Dota 2 Dec 23 series not started yet. No new grades, no code change, no jobs left running by this lane except the checkpoint PR checks (branch claude/project-thread-moyy2u). Next: dota-audit on the Dec 23 12:45 PT capture once played; CS2 grading on Kaggle v17."
   ]
 }

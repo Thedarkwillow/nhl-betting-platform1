@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T09:56:25Z",
+  "updatedAt": "2026-12-24T10:56:34Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -958,10 +958,28 @@
         "test/nba-official-gamebook-periods.test.cjs",
         "docs/development-reports/2026-12-24-nba-quarter-wrapped-header.md"
       ],
-      "prs": [],
-      "lastVerified": "Actual run 51558103325 / 159346904357, 12 no_scorer_report_pages, first header split exactly into NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S and REPORT. Pure fixture red on exact current source, 4/4 passed after normalized only exact two-line header. Existing acceptance unchanged.",
-      "next": "Once claim merged, open narrow source/test/report PR. Recombine only if lines[0] exactly NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S and lines[1] exactly REPORT, then continue exact existing date/scope/table/totals/identity gate. Scratch nba-quarter-header-local prepared. All applicable hosted CI and ordinary source run required. No repeated held targets.",
+      "prs": [
+        1527
+      ],
+      "lastVerified": "Actual run 51558103325 / 159346904357, 12 no_scorer_report_pages, first header split exactly into NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S and REPORT. Pure fixture red on exact current source, 4/4 passed after normalized only exact two-line header. Existing acceptance unchanged.; #1527 exact 585ec0fd91c39643fc8d956cb4dc2ca78c21d0b1 open, 5/5 local after distinct template-placeholder reason; full CI in progress.",
+      "next": "Merge unchanged exact #1527 only after all applicable checks and fresh conflict/claim check; real source run still required, no repeated held source.",
       "dependsOn": "No competing active claims or open PR path overlap; preserve restricted raw archives, unchanged 24-hour rejection holds and no additional sources/cost/schedule."
+    },
+    {
+      "task": "RP-LIVE-LINEUPS-01 / RP-08-DETAIL-01 — NHL REGULATION SHIFT PAGINATION",
+      "status": "active",
+      "paths": [
+        "scripts/independent-nhl-regulation-toi.cjs",
+        "test/independent-nhl-regulation-toi.test.cjs",
+        "docs/development-reports/2026-12-24-nhl-regulation-shift-pagination.md"
+      ],
+      "prs": [
+        1528
+      ],
+      "lastVerified": "51564423495 job159367928043 02:26 PT: 5/8 targets, 117 verified rows, 3 shift_pagination rejects, precise cause unknown. Two red synthetic regressions; 5/5 local green with exact SHA helper, no provider calls.",
+      "next": "Merge scoped PR only exact current head, all applicable checks, no conflicts. Next ordinary historical recovery read actual selectedTargets, paginationDiagnostics, source cap, verified row counts and readback. Do not repeat seven-day-held targets or infer source absence.",
+      "dependsOn": "No overlap in 27 current open PR paths or any active other lane claim; independent official shift + retained native final reader; unchanged caps, holds, no frozen, no added schedule/paid calls.",
+      "branch": "chatgpt/nhl-regulation-pagination-dec24"
     }
   ],
   "handoffs": [

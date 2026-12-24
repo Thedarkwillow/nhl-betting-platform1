@@ -93,9 +93,8 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  const days=[...Array(lookbackDays+1).keys()].map(i=>dayClock(t-i*86400000).date).filter(d=>d>="2026-12-09");
  const sbDocs=[];for(const d of days)sbDocs.push(...await require("./sportsbook-precapture-prices.cjs").readDate(a,d).catch(()=>[]));
  let quotes=null;
- if(sbDocs.length){const {build}=require("./build-current-prop-identity-context.cjs"),{ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
-  const ident=async(x,sport)=>(await require("./current-independent-identity.cjs").asOfIdentity(a,x,{local:()=>build(ROOT,x,{sport}).events})).events;
-  const {quotes:q}=await require("./report-sportsbook-discrepancy.cjs").resolve(a,sbDocs,ident),X=require("../src/sportsbook-discrepancy-research.cjs"),by=new Map();
+ if(sbDocs.length){
+  const {quotes:q}=await require("./report-sportsbook-discrepancy.cjs").resolve(a,sbDocs),X=require("../src/sportsbook-discrepancy-research.cjs"),by=new Map();
   for(const x of q){const k=JSON.stringify([x.sport,x.market,String(x.eventId),String(x.playerId)]);(by.get(k)??by.set(k,[]).get(k)).push(x);}
   quotes=g=>{const xs=(by.get(JSON.stringify([g.sport,g.market,String(g.eventId),String(g.playerId)]))??[]).filter(x=>dt(x.observedAt)<=dt(g.asOf));return X.consensus(xs,g.line)?.p??null;};}
  done({documents:sbDocs.length});done=phase("pregame_holds");

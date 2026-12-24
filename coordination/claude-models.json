@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-24T09:35:00Z",
+  "updatedAt": "2026-12-24T12:25:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -132,9 +132,11 @@
       "status": "active",
       "paths": [
         "scripts/sportsbook-precapture-prices.cjs",
-        "src/sportsbook-discrepancy-research.cjs"
+        "src/sportsbook-discrepancy-research.cjs",
+        "scripts/report-sportsbook-discrepancy.cjs",
+        "test/sportsbook-discrepancy-research.test.cjs"
       ],
-      "next": "measure match rate by market after tonight's grading; no spend change",
+      "next": "Read the first paper-grade run on merged code: the sportsbook step should drop well below 24 minutes with about the same event and row matches. Earlier: measure match rate by market after tonight's grading; no spend change",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)"
     },
     {
@@ -177,7 +179,7 @@
       ],
       "note": "Run 48962563505 archive-validation cancelled at its 20-min limit (scoring 12->20 min over ten runs; reported by claude-infrastructure). Fix: clock-ordered player history and chunked league window scan; local full run 1,007 s -> 196 s, output byte-identical (sha256 e9591788a2dc2963). Timeouts 20->40 and 35->50. Acceptance: next three scheduled runs succeed with archive-validation well under the limit.",
       "branch": "claude/project-thread-lealyc",
-      "next": "Out-of-memory repair on claude/project-thread-lealyc (failures 51534916046, 51538061018, 51545776288). Acceptance: next ordinary validation run on merged code passes archive-validation and recovery."
+      "next": "Accepted 2026-12-24: runs 51558103325, 51564423495 and 51579891395 passed on merged code. No open work."
     },
     {
       "task": "RP-PAPER-DAILY-GRADE-65 / SAME-EVENING-GRADING",
@@ -882,35 +884,37 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T09:35:00Z",
-    "task": "Daily settlement deltas and history validation memory",
+    "at": "2026-12-24T12:25:00Z",
+    "task": "Paper-grade report runtime: sportsbook identity lookups reuse one verified archive copy",
     "paths": [
-      "src/settlement-archive.cjs",
-      "scripts/morning-paper-research.cjs",
-      "scripts/dfs-research-history.cjs",
-      "src/repeated-observations.cjs"
+      "scripts/report-sportsbook-discrepancy.cjs",
+      "scripts/evaluate-challenger-v5.cjs",
+      "test/sportsbook-discrepancy-research.test.cjs"
     ],
-    "branch": "claude/project-thread-lealyc",
-    "lastVerified": "Probe 51554382786 on the real Dec 23 primary and recovery: completed documents byte-identical. NFL validation worker finishes under a 1.5 GB heap with the same rows and counts; metrics differ by at most 2.3e-16. V4 four-part report 51482870959 accepted.",
+    "branch": "claude/project-thread-ph87bv",
+    "lastVerified": "Cached and fresh identity events identical at clocks with real upcoming games; ten NFL clocks 52.4 s to 5.7 s locally. #1523 history validation accepted.",
     "running": [
-      51531843173
+      51569270781,
+      51556762847,
+      51580073434,
+      51576067579
     ],
-    "nextSafeStep": "Read the Dec 24 03:50 PT daily grade, the first history validation run on merged code, then the 07:45 PT snapshot. V3 report 51531843173 is on older code. Do not dispatch duplicates.",
+    "nextSafeStep": "Read the first paper-grade run on merged code, the next daily grade (first settlement stored as changes only), and the 07:45 PT snapshot (#1509 and #1517 snapshot halves). The listed runs are on older code. Do not dispatch duplicates.",
     "previous": {
-      "at": "2026-12-24T07:00:00Z",
-      "task": "readGrades reads only the newest daily settlements; V1 and V2 scored without discarded refits",
+      "at": "2026-12-24T09:35:00Z",
+      "task": "Daily settlement deltas and history validation memory",
       "paths": [
-        "scripts/evaluate-model-challengers.cjs",
-        "scripts/challenger-pregame-snapshot.cjs",
-        ".github/workflows/verify-snapshot-parallel.yml"
+        "src/settlement-archive.cjs",
+        "scripts/morning-paper-research.cjs",
+        "scripts/dfs-research-history.cjs",
+        "src/repeated-observations.cjs"
       ],
-      "branch": "claude/project-thread-bdonr8",
-      "lastVerified": "Archive probe 51527037330: all consumer selections byte-identical, 0 forecasts and 0 decided rows missing. V1/V2 parity run 51526480861: identical on all 10,836 rows; time saving not shown there (cold cache on the first pass).",
+      "branch": "claude/project-thread-lealyc",
+      "lastVerified": "Probe 51554382786 on the real Dec 23 primary and recovery: completed documents byte-identical. NFL validation worker finishes under a 1.5 GB heap with the same rows and counts; metrics differ by at most 2.3e-16. V4 four-part report 51482870959 accepted.",
       "running": [
-        51482870959,
-        51510731527
+        51531843173
       ],
-      "nextSafeStep": "Read the Dec 24 07:45 PT snapshot, the tier report 51510731527 and the four-part V4 report 51482870959. Do not dispatch duplicates. Then stop the settlement document growth."
+      "nextSafeStep": "Read the Dec 24 03:50 PT daily grade, the first history validation run on merged code, then the 07:45 PT snapshot. V3 report 51531843173 is on older code. Do not dispatch duplicates."
     }
   }
 }

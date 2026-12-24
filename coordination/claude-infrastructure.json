@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-24T21:05:00Z",
+  "updatedAt": "2026-12-24T21:15:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -583,7 +583,7 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T21:05:00Z",
+    "at": "2026-12-24T21:15:00Z",
     "task": "12:45 PT scheduled run: apply chatgpt watchlist final-membership reopen patch; verify readiness NFL acceptance",
     "paths": [
       "scripts/goblin-watchlist-record.cjs",
@@ -591,12 +591,10 @@
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-24-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-24-watchlist-final-reopen",
-    "lastVerified": "Watchlist record 51661211000 (20:25Z): 12-23 Goblin 48/60 and Standard 48/56 parts confirmed (12/8 left), 12-22 Standard final confirmed, Goblin revision 20/57 confirmed; 0 failed, 0 unconfirmed. Job exit 1 comes from the intended fail-closed for 12-24 identity_unresolved (Goblin 6, Standard 5; 1 identity archive missing), with 181/129 picks not started. Readiness NFL recovered on 51651791403.",
-    "running": [
-      "Goblin watchlist daily record 51663029903 (20:38Z)"
-    ],
-    "next": "After merge, check the next ordinary watchlist record run for record_prior_final_reconciliation_required or reopened plans, and that no unchanged plan is resent. Watch whether 12-24 identity_unresolved clears once today's games start; if it persists after final, hand off identity archive gap to claude-models. 12-23/12-22 backlog should drain over the next runs."
+    "branch": "merged #1544 (c47cf944)",
+    "lastVerified": "#1544 merged 21:11Z, all checks green. The PR replay check failed twice with fetch_failed_503; e19d9822 now retries a GitHub 5xx once and names the stage, and the replay then passed (replay_no_candidates, 16 revisions). Watchlist record 51663029903 (20:38Z) succeeded: 12-23 Goblin 8 / Standard 4 parts left, 12-22 Goblin 33 left, 12-24 identity hold cleared (record_not_ready). Readiness NFL recovered on 51651791403.",
+    "running": [],
+    "next": "Check that the next ordinary watchlist record runs on c47cf944+ drain 12-22 and 12-23 with no resent plan, and report any record_prior_final_reconciliation_required dates. Dec 25 6 AM Odds API readback. Neon is locked until 2027-01-01."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

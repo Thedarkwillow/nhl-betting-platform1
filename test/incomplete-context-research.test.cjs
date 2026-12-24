@@ -218,6 +218,32 @@ test("direct lookup limits to six distinct games with six previous Discord posts
  const events=new Set(r.entries.map(x=>rows.find(v=>v.player===x.player).eventId));assert.equal(events.size,6);
 });
 
+test("explicit same-game Goblin read returns six distinct player markets without changing default or admission",async()=>{
+ const z=setup("NFL","goblin"),a=archive(),ops=options(z),H=x=>require("node:crypto").createHash("sha256").update(x).digest("hex");
+ await I.boundary().prepare(a,z.fresh,z.proofs,now,convert,[],ops);
+ const key=[...a.m.keys()].find(k=>k.includes("/read-index/")),loc=JSON.parse(a.m.get(key)),old=[...a.m.keys()].find(k=>k.endsWith(loc.ledgerDigest+".json")),ledger=JSON.parse(a.m.get(old));
+ const orig=ledger.rows[0],row=(i,{player=i,eventId=orig.eventId,team=orig.team,opponent=orig.opponent,score=.95-i*.03,complete=false}={})=>{
+  const candidateId=H("synthetic-same-game-fixture-"+i),status=complete?"complete":"pending",missing=complete?[]:orig.missing,participation=complete?"verified":"unconfirmed";
+  return {...orig,candidateId,revision:H(JSON.stringify([candidateId,status,missing,participation])),status,missing,participation,score,
+   player:"Fixture "+player,playerId:"fixture-player-"+player,offerId:"fixture-offer-"+i,eventId,team,opponent,line:orig.line+i};
+ };
+ const write=rows=>{ledger.rows=rows;const bytes=Buffer.from(JSON.stringify(ledger)+"\n");loc.ledgerDigest=H(bytes);a.m.set(old.replace(/[^/]+$/,loc.ledgerDigest+".json"),bytes);a.m.set(key,Buffer.from(JSON.stringify(loc)+"\n"));};
+ const rows=[row(0),row(1),row(2),row(3),row(4),row(5),row(6,{complete:true,score:.51}),row(7,{player:0,score:.65}),row(8,{eventId:"other-game",team:"CCC",opponent:"DDD",score:.99})];
+ write(rows);const before=a.m.size,matchup="NFL:"+orig.opponent+":"+orig.team;
+ const same=await I.readDirectGoblins(a,{...ops,matchup});
+ assert.equal(a.m.size,before);assert.equal(same.status,"current_research_available");assert.equal(same.matchup.eligible,8);assert.equal(same.entries.length,6);
+ assert.deepEqual(same.entries.map(v=>v.player),["Fixture 6","Fixture 0","Fixture 1","Fixture 2","Fixture 3","Fixture 4"]);
+ assert.equal(same.entries[0].context,"complete_research");assert.equal(same.qualified,false);assert.equal(same.calibrated,false);assert.equal(same.researchOnly,true);assert.equal(same.correlatedLineupValidated,false);
+ assert.equal(new Set(same.entries.map(v=>v.player+"|"+v.market)).size,6);assert.ok(same.entries.every(v=>v.team===orig.team&&v.opponent===orig.opponent));
+ for(const v of same.entries)for(const k of ["score","offerId","eventId","playerId","candidateId","sourceDigest"])assert.ok(!(k in v),k);
+ const distinct=await I.readDirectGoblins(a,ops);assert.equal(distinct.entries.length,2);assert.equal(distinct.sameGameResearch,undefined);
+ const empty=await I.readDirectGoblins(a,{...ops,matchup:"NFL:EEE:FFF"});assert.equal(empty.status,"no_current_eligible_goblins_for_matchup");assert.equal(empty.entries.length,0);
+ assert.equal((await I.readDirectGoblins(a,{...ops,matchup:"NFL:AAA:AAA",load:async()=>assert.fail("invalid scope must not read")})).status,"current_matchup_invalid");
+ assert.equal((await I.readDirectGoblins(a,{...ops,matchup,clock:()=>Date.parse(at)+30*60000})).entries.length,0);
+ write([...rows,row(9,{eventId:"conflicting-same-matchup-game",score:.8})]);
+ const ambiguous=await I.readDirectGoblins(a,{...ops,matchup});assert.equal(ambiguous.status,"current_matchup_ambiguous");assert.equal(ambiguous.entries.length,0);
+});
+
 test("same-manifest evidence revisions replace direct view; zero eligible clears prior candidates",async()=>{
  const z=setup("NBA","goblin"),a=archive(),b=I.boundary(),ops=options(z);
  const first=await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);
@@ -258,6 +284,11 @@ test("direct read runs after ordinary deliver dispatch, not test/verify or prote
  assert.equal(check("workflow_dispatch","read-goblins","1"),false);
  assert.equal(check("workflow_dispatch","deliver","0","refs/heads/other"),false);
  assert.equal(check("pull_request","deliver"),false);
+ const env=workflow.match(/GOBLIN_LOOKUP_MATCHUP: \$\{\{ (.*?) \}\}/)?.[1];assert.ok(env);
+ const scope=(event,mode,goblin_matchup)=>vm.runInNewContext(env,{github:{event_name:event},inputs:{mode,goblin_matchup}});
+ assert.equal(scope("workflow_dispatch","read-goblins","NFL:HOU:PHI"),"NFL:HOU:PHI");
+ for(const event of ["schedule","push","workflow_run"])assert.equal(scope(event,"read-goblins","NFL:HOU:PHI"),"");
+ assert.equal(scope("workflow_dispatch","deliver","NFL:HOU:PHI"),"");
 });
 
 test("one poll selects every distinct exact threshold, not only six",()=>{

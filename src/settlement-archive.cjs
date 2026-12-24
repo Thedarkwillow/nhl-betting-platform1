@@ -4,18 +4,29 @@
 // (2026-12-16 primary: 276.6 MB). A document over the guard is read as bounded byte ranges (32 MB each) and its grades
 // array is parsed one row at a time, so no single buffer or string exceeds the guard. The bytes, digest and parsed
 // result are identical to a whole-object read. A hard ceiling (SETTLEMENT_MAX_BYTES) still fails closed.
+//
+// Delta documents (DELTA_KIND): a daily document that repeats every earlier row grows without bound, so the daily grader
+// stores only the rows that are new or changed since a fixed list of earlier immutable documents ("bases", each pinned by
+// key, SHA-256 and row count). readSettlement() verifies the bases and returns the complete document, with the rows and
+// order the full document would have had. The separate kind makes older readers stop instead of using partial rows.
 const {createHash}=require("node:crypto");
 const KIND="restricted_morning_paper_settlement_v1";
-const PREFIX=Buffer.from('{"kind":"'+KIND+'","grades":[');
+const DELTA_KIND="restricted_morning_paper_settlement_delta_v2";
+const PREFIXES=[KIND,DELTA_KIND].map(kind=>({kind,bytes:Buffer.from('{"kind":"'+kind+'","grades":[')}));
+const BASE_KEY=/^morning\/paper-cal-v1\/assessments\/\d{4}-\d{2}-\d{2}(-recovery)?\.json$/;
+// Once one day's own delta reaches this size it becomes a base itself, so every object stays far below the read limits.
+const PROMOTE_BYTES=200_000_000,MAX_BASES=64;
 const WHOLE_READ_MAX=256_000_000,CHUNK=32_000_000,SETTLEMENT_MAX_BYTES=1_500_000_000;
 const sha=b=>createHash("sha256").update(b).digest("hex");
+const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 
 // Bytes identical to Buffer.from(JSON.stringify(doc)+"\n") for {kind,grades,...rest}, built row by row so a document
 // past the V8 string limit can still be written.
 function settlementBytes(doc){
  const keys=Object.keys(doc);
- if(doc?.kind!==KIND||keys[0]!=="kind"||keys[1]!=="grades"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
- const {kind,grades,...rest}=doc,tail=JSON.stringify(rest),parts=[PREFIX];
+ const prefix=PREFIXES.find(p=>p.kind===doc?.kind);
+ if(!prefix||keys[0]!=="kind"||keys[1]!=="grades"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
+ const {kind,grades,...rest}=doc,tail=JSON.stringify(rest),parts=[prefix.bytes];
  let batch=[];
  for(let i=0;i<grades.length;i++){batch.push((i?",":"")+JSON.stringify(grades[i]));if(batch.length===2000){parts.push(Buffer.from(batch.join("")));batch=[];}}
  if(batch.length)parts.push(Buffer.from(batch.join("")));
@@ -23,17 +34,18 @@ function settlementBytes(doc){
  return Buffer.concat(parts);
 }
 
-// Streaming parser for the exact writer layout: {"kind":KIND,"grades":[row,row,...],...rest}\n
+// Streaming parser for the exact writer layout: {"kind":KIND or DELTA_KIND,"grades":[row,row,...],...rest}\n
 function makeParser(){
- const grades=[],tail=[];let seen=0,prefix=true,depth=0,inStr=false,esc=false,carry=[],started=false,done=false;
+ const grades=[],tail=[];let seen=0,prefix=true,kind=null,candidates=PREFIXES,depth=0,inStr=false,esc=false,carry=[],started=false,done=false;
  const bad=()=>{throw Error("invalid_settlement_archive");};
  return {
   push(c){
    let i=0;
-   if(prefix){
-    const need=PREFIX.length-seen,take=Math.min(need,c.length);
-    if(!c.subarray(0,take).equals(PREFIX.subarray(seen,seen+take)))bad();
-    seen+=take;i=take;if(seen<PREFIX.length)return;prefix=false;
+   while(prefix){
+    if(i===c.length)return;
+    const b=c[i++];candidates=candidates.filter(p=>p.bytes[seen]===b);seen++;
+    if(!candidates.length)bad();
+    const full=candidates.find(p=>p.bytes.length===seen);if(full){kind=full.kind;prefix=false;}
    }
    if(done){tail.push(c.subarray(i));return;}
    let start=started?0:-1;
@@ -59,7 +71,7 @@ function makeParser(){
    if(prefix||!done||depth!==0||inStr)bad();
    const rest=JSON.parse('{"grades":[]'+Buffer.concat(tail).toString());
    delete rest.grades;
-   return {kind:KIND,grades,...rest};
+   return {kind,grades,...rest};
   }
  };
 }
@@ -76,8 +88,8 @@ async function readRanged(a,key,{maxBytes=SETTLEMENT_MAX_BYTES,chunk=CHUNK}={}){
  }while(pos<total);
  return {doc:p.end(),digest:h.digest("hex"),bytes:total};
 }
-// {doc,digest,bytes} or null when missing. doc is the parsed settlement document; kind and grades are validated.
-async function readSettlement(a,key,opts={}){
+// One stored document exactly as written (a delta is not completed here).
+async function readOne(a,key,opts={}){
  let out;
  try{
   const raw=await a.read(key,{missingOk:true});
@@ -88,8 +100,64 @@ async function readSettlement(a,key,opts={}){
   out=await readRanged(a,key,opts);
   if(!out)return null;
  }
- if(out.doc?.kind!==KIND||!Array.isArray(out.doc.grades))throw Error("invalid_settlement_archive");
+ if(![KIND,DELTA_KIND].includes(out.doc?.kind)||!Array.isArray(out.doc.grades))throw Error("invalid_settlement_archive");
  return out;
+}
+// Rows of `base` with each row of `rows` replacing the one with its key in place, or appended when new.
+function overlay(base,rows){
+ const by=new Map(base.map(r=>[gradeKey(r),r]));
+ if(by.size!==base.length)throw Error("settlement_base_duplicate_rows");
+ const n=new Set();
+ for(const r of rows){const k=gradeKey(r);if(n.has(k))throw Error("settlement_delta_duplicate_rows");n.add(k);by.set(k,r);}
+ return [...by.values()];
+}
+const sameBases=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+function checkBases(bases){
+ if(!Array.isArray(bases)||!bases.length||bases.length>MAX_BASES||new Set(bases.map(b=>b?.key)).size!==bases.length||
+  bases.some(b=>!BASE_KEY.test(b?.key??"")||!/^[0-9a-f]{64}$/.test(b.digest??"")||!Number.isSafeInteger(b.rows)||b.rows<0))throw Error("settlement_delta_bases_invalid");
+}
+// Consecutive documents share their bases, so the last completed list is kept per archive handle. Callers treat rows as
+// read-only and keep most of them anyway.
+const lastBases=new WeakMap();
+async function readBases(a,bases,opts){
+ checkBases(bases);
+ const cached=lastBases.get(a);if(cached&&sameBases(cached.bases,bases))return cached.rows;
+ let rows=null;
+ for(let i=0;i<bases.length;i++){
+  const b=bases[i],got=await readOne(a,b.key,opts);
+  if(!got)throw Error("settlement_base_missing");
+  if(got.digest!==b.digest)throw Error("settlement_base_digest_mismatch");
+  if(i===0?got.doc.kind!==KIND:got.doc.kind!==DELTA_KIND||!sameBases(got.doc.bases,bases.slice(0,i)))throw Error("settlement_delta_bases_invalid");
+  rows=i===0?got.doc.grades:overlay(rows,got.doc.grades);
+  if(rows.length!==b.rows)throw Error("settlement_base_row_count_mismatch");
+ }
+ lastBases.set(a,{bases,rows});
+ return rows;
+}
+// {doc,digest,bytes} or null when missing. doc is the complete settlement document; kind and grades are validated. digest
+// and bytes describe the stored object. For a delta document the digest also covers its bases, which are pinned inside it.
+async function readSettlement(a,key,opts={}){
+ const out=await readOne(a,key,opts);
+ if(!out||out.doc.kind===KIND)return out;
+ const {kind,grades,bases,rows,...rest}=out.doc,baseRows=await readBases(a,bases,opts),full=overlay(baseRows,grades);
+ if(full.length!==rows)throw Error("settlement_delta_row_count_mismatch");
+ return {...out,doc:{kind:KIND,grades:full,...rest},delta:{bases,baseRows}};
+}
+// The document to store for the complete `grades` list, given the earlier document it was started from (previous: key plus
+// readSettlement result, or null). Rows that are still the earlier document's own objects are left out. Stores the complete
+// list when there is no usable earlier document. Throws rather than returning a document that would not read back the same.
+function settlementDocument(grades,rest,previous,{promoteBytes=PROMOTE_BYTES}={}){
+ const complete={kind:KIND,grades,...rest};
+ if(!previous?.got||!BASE_KEY.test(previous.key))return complete;
+ const {key,got}=previous,self={key,digest:got.digest,rows:got.doc.grades.length};
+ const promote=!got.delta||got.bytes>=promoteBytes;
+ const bases=promote?[...(got.delta?.bases??[]),self]:got.delta.bases,baseRows=promote?got.doc.grades:got.delta.baseRows;
+ checkBases(bases);
+ const known=new Map(baseRows.map(r=>[gradeKey(r),r]));
+ if(known.size!==baseRows.length)return complete;
+ const changed=grades.filter(r=>known.get(gradeKey(r))!==r),check=overlay(baseRows,changed);
+ if(check.length!==grades.length||check.some((r,i)=>r!==grades[i]))throw Error("settlement_delta_not_equivalent");
+ return {kind:DELTA_KIND,grades:changed,bases,rows:grades.length,...rest};
 }
 // Immutable write with a full readback: whole-object for small documents, ranged byte comparison above the guard.
 async function immutableSettlement(a,key,bytes,{wholeMax=WHOLE_READ_MAX,chunk=CHUNK}={}){
@@ -108,4 +176,4 @@ async function immutableSettlement(a,key,bytes,{wholeMax=WHOLE_READ_MAX,chunk=CH
  }
  return sha(bytes);
 }
-module.exports={KIND,readSettlement,immutableSettlement,settlementBytes,makeParser,CHUNK,SETTLEMENT_MAX_BYTES};
+module.exports={KIND,DELTA_KIND,gradeKey,settlementDocument,readSettlement,immutableSettlement,settlementBytes,makeParser,CHUNK,SETTLEMENT_MAX_BYTES};

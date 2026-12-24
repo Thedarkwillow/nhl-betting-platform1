@@ -8,7 +8,8 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
+    strategy: {fail-fast: false, matrix: {mode: [new, old]}}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: true}
@@ -20,4 +21,4 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
 
-        run: git fetch -q --depth=1 origin main && git show FETCH_HEAD:src/settlement-archive.cjs > src/settlement-archive-main.cjs && node scripts/preview-settlement-read-speed.cjs
+        run: git fetch -q --depth=1 origin main && git show FETCH_HEAD:src/settlement-archive.cjs > src/settlement-archive-main.cjs && node --max-old-space-size=12288 scripts/preview-settlement-read-speed.cjs ${{ matrix.mode }} "$(date -u +%Y-%m-%dT21:30:00.000Z)"

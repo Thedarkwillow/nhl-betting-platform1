@@ -30,11 +30,68 @@ function evaluate(graded,docs){
  }
  return out;
 }
+// Reduce each verified document while it is still in the day's reader result.
+// Same key, strict original cutoff, stable first/last ordering for equal
+// readback clocks. Different grade cutoffs for one key are kept separately.
+const decisionKey=x=>JSON.stringify([x.platform,x.offerId,x.asOf]);
+function selection(graded,kind){
+ const isHold=kind==="holds",field=isHold?"decisions":"rows",by=new Map();
+ for(const r of graded){
+  if(r.tier!=="standard"||isHold&&!["higher","lower"].includes(r.outcome))continue;
+  const cutoff=dt(r.startAt)-15*60000;if(!Number.isFinite(cutoff))continue;
+  const k=decisionKey(r),target=by.get(k)??by.set(k,new Map()).get(k);
+  if(!target.has(cutoff))target.set(cutoff,{cutoff,first:null,last:null});
+ }
+ let docCount=0,ordinal=0;
+ const project=x=>{
+  const identity={platform:x.platform,offerId:x.offerId,asOf:x.asOf};
+  if(isHold)return {...identity,hold:x.hold,reasons:x.reasons,teammateImpact:x.teammateImpact==null?x.teammateImpact:{shift:x.teammateImpact.shift,withoutTeammateHigherRate:x.teammateImpact.withoutTeammateHigherRate}};
+  return {...identity,action:x.action,modelProbability:x.modelProbability,model:x.model,pregameProbability:x.pregameProbability,pregame:x.pregame,marketImpliedProbability:x.marketImpliedProbability,source:x.source,contextStatus:x.contextStatus,lineMoveSignal:x.lineMoveSignal};
+ };
+ function ingest(docs){
+  docCount+=docs.length;
+  for(const d of docs){
+   const readbackAt=d.readbackAt??d.decidedAt,clock=dt(readbackAt);
+   // The batch evaluator rejects invalid times at its strict cutoff too.
+   for(const x of d[field]){
+    if(!Number.isFinite(clock))continue;
+    const target=by.get(decisionKey(x));if(!target)continue;
+    const order=ordinal++;let item;
+    const retain=()=>item??={order,clock,readbackAt,row:project(x)};
+    for(const t of target.values()){
+     if(clock>=t.cutoff)continue;
+     if(isHold&&(!t.first||clock<t.first.clock))t.first=retain();
+     if(!t.last||clock>=t.last.clock)t.last=retain();
+    }
+   }
+  }
+ }
+ function documents(){
+  const picked=new Map();
+  for(const target of by.values())for(const t of target.values())for(const item of [t.first,t.last])if(item)picked.set(item.order,item);
+  return [...picked.values()].sort((a,b)=>a.order-b.order).map(x=>({readbackAt:x.readbackAt,[field]:[x.row]}));
+ }
+ return {ingest,documents,get docCount(){return docCount;}};
+}
+async function evaluateArchive(graded,days,{readHolds,readReforecasts,onDay=()=>{}}){
+ const holds=selection(graded,"holds"),forecasts=selection(graded,"reforecast");
+ for(const date of days){
+  holds.ingest(await readHolds(date));
+  forecasts.ingest(await readReforecasts(date));
+  onDay({date,decisionDocs:holds.docCount,reforecastDocs:forecasts.docCount});
+ }
+ return {decisionDocs:holds.docCount,...evaluate(graded,holds.documents()),pregameReforecast:evaluateReforecast(graded,forecasts.documents())};
+}
 if(require.main===module)(async()=>{const file=process.argv[2];if(file!=="data/context-holds-research.json")throw Error("invalid_output");
- const a=archiveFrom(process.env),{rows,t}=await load(a,{lookbackDays:21}),docs=[],rdocs=[];
- for(let i=0;i<=21;i++){const d=dayClock(t-i*86400000).date;docs.push(...await readHolds(a,d));rdocs.push(...await require("./pregame-reforecast.cjs").readReforecasts(a,d));}
- const r={kind:"public_context_holds_research_v1",generatedAt:new Date(t).toISOString(),researchOnly:true,modelApproved:false,decisionDocs:docs.length,
-  rule:"HOLD when the player has an availability-risk status (ESPN: out, doubtful, questionable, day-to-day, game-time), fewer than 10 prior appearances, or the market's graded Brier >= 0.27 with hit rate < 47% over >= 60 earlier rows",...evaluate(rows,docs),pregameReforecast:evaluateReforecast(rows,rdocs)};
+ const phase=(phase,fields={})=>console.log(JSON.stringify({status:"context_holds_phase",phase,...fields,heapUsedMiB:Math.round(process.memoryUsage().heapUsed/1048576)}));
+ const a=archiveFrom(process.env);phase("load_grades");
+ const {rows,t}=await load(a,{lookbackDays:21}).then(({rows,t})=>({rows:rows.filter(r=>r.tier==="standard"),t}));
+ phase("grade_load_complete",{standardRows:rows.length});
+ const dates=Array.from({length:22},(_,i)=>dayClock(t-i*86400000).date);
+ const summary=await evaluateArchive(rows,dates,{readHolds:d=>readHolds(a,d),readReforecasts:d=>require("./pregame-reforecast.cjs").readReforecasts(a,d),onDay:fields=>phase("day_reduced",fields)});
+ phase("evaluation_complete");
+ const r={kind:"public_context_holds_research_v1",generatedAt:new Date(t).toISOString(),researchOnly:true,modelApproved:false,decisionDocs:summary.decisionDocs,
+  rule:"HOLD when the player has an availability-risk status (ESPN: out, doubtful, questionable, day-to-day, game-time), fewer than 10 prior appearances, or the market's graded Brier >= 0.27 with hit rate < 47% over >= 60 earlier rows",firstAfterFreeze:summary.firstAfterFreeze,lastBeforeStart:summary.lastBeforeStart,pregameReforecast:summary.pregameReforecast};
  if(/"(playerId|eventId|offerId|player|team)"/.test(JSON.stringify(r)))throw Error("context_holds_contract");
  fs.writeFileSync(file,JSON.stringify(r)+"\n");console.log(JSON.stringify(r));
 })().catch(e=>{console.error(JSON.stringify({status:"context_holds_report_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
@@ -67,4 +124,4 @@ function evaluateReforecast(graded,docs){
   lineMoveSignal:{n:mv.length,hits:mh,hitRate:mv.length?Math.round(mh/mv.length*1e4)/1e4:null,ci95:wilson(mh,mv.length)},
   abstained:{n:ab.length,outcomes:ab.reduce((o,k)=>(o[k]=(o[k]??0)+1,o),{})}};
 }
-module.exports={evaluate,evaluateReforecast,stats,score,auc,reliability};
+module.exports={evaluate,evaluateReforecast,evaluateArchive,selection,stats,score,auc,reliability};

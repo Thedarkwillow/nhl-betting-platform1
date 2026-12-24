@@ -234,3 +234,34 @@ ChatGPT found that the reader for large settlement files accepted missing, repea
 - **Qualification report, 17:21 UTC:** 46 slices pass the gates and 32 of those beat a constant 50% forecast. None is independently calibrated, and nothing was promoted.
 - **Evaluation reports:** V2, V3 and V4 were still running at 18:16 UTC.
 - **Roadmap:** unchanged. No task met its acceptance criteria in this run.
+
+## Run started 21:15 UTC (13:15 PT)
+
+### Grade report close to its time limit again
+
+Run [51654510064](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51654510064) took 82 of its 90 minutes, on a slow runner. The three before it took 58, 70 and 68. Nine of its steps each read the settlement archive again, about 5.5 GB for the longer lookbacks.
+
+Downloading is the smaller part. On a runner, the 664 MB file for Dec 24 downloads in about 6 seconds and takes 18 to 25 to read. Most of the rest goes into parsing rows that the previous file already contained, because the full daily files up to Dec 24 repeat each other.
+
+The settlement reader now:
+
+- **Reuses repeated rows.** A row with the same SHA-256 as one in the previous large file is not parsed again. Daily and intraday files are tracked separately.
+- **Downloads four pieces at a time.** They are still hashed and parsed in order.
+
+Results, digests and failure rules are the same. Tests cover out-of-order arrival, a failed or short piece, changed and reordered rows, and other file layouts. All scoring and report jobs that read settlements use this reader.
+
+- **Real archive:** a run comparing both readers at the same clock was waiting for a free runner when this was written. The pull request carries its result and merges only if the rows are identical.
+- **Not accepted yet:** needs the first grade report on merged code to publish with the same kind of counts and shorter settlement steps.
+
+### Acceptances
+
+- **Daily settlement changes (#1523), reading half:** accepted. Run [51639838367](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51639838367) read the first changes-only file and published at 19:40 UTC.
+- **False failures (#1537):** both skips passed live, NHL grading in run [51647586659](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51647586659) and NBA recovery in run [51647586615](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51647586615). NHL grading must still be seen grading normally after the Dec 26 games.
+
+### Other checks
+
+- **Pending forecasts, 20:14 UTC:** 23,874 (NFL 21,003, NBA 2,871), all for games not yet played.
+- **Qualification report, 19:40 UTC:** 46 slices pass the gates and 32 of those beat a constant 50% forecast. None is independently calibrated, and nothing was promoted.
+- **Evaluation reports:** the V2, V3 and V4 runs open at the last checkpoint finished green.
+- **Forecasts left out of qualification:** the report counts 44,604 model forecasts as conflicting. The rule drops a forecast when the same model gives the same frozen offer a different probability in a later snapshot. This is the intended, tested rule and was not changed. Why the values differ was not checked.
+- **Roadmap:** unchanged. No task met its acceptance criteria in this run.

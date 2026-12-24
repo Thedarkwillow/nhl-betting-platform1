@@ -85,9 +85,17 @@ function reconcile(t,score,playRaw,statsRaw,at){
   if(a.some(pair=>!pair.every(n)||pair[1]>pair[0]))throw Error("zone_values");
   const chart=[...a.slice(0,4),[a[4][0]+a[5][0],a[4][1]+a[5][1]]];
   const sum=(i,k)=>chart.slice(i).reduce((t,z)=>t+z[k],0);
-  if(sum(0,0)!==c.fg[0]||sum(0,1)!==c.fg[1]||sum(3,0)!==c.three[0]||sum(3,1)!==c.three[1]||
-     c.three[1]!==r.threePointersMade||2*(c.fg[1]-c.three[1])+3*c.three[1]+c.ft!==r.points||
-     [["fieldGoalsAttempted",c.fg[0]],["fieldGoalsMade",c.fg[1]],["threePointersAttempted",c.three[0]],["freeThrowsMade",c.ft]].some(([k,x])=>r[k]!==undefined&&r[k]!==x))throw Error("tracking_play_box_disagreement");
+  // Keep every existing acceptance condition. Count only fixed disagreement
+  // categories for the first failing player in each game, never player IDs
+  // or source values. Multiple reasons may describe one rejected game.
+  const details=[
+   ["zone_fga",sum(0,0)!==c.fg[0]],["zone_fgm",sum(0,1)!==c.fg[1]],
+   ["zone_three_attempts",sum(3,0)!==c.three[0]],["zone_three_made",sum(3,1)!==c.three[1]],
+   ["play_threes",c.three[1]!==r.threePointersMade],
+   ["play_points",2*(c.fg[1]-c.three[1])+3*c.three[1]+c.ft!==r.points],
+   ...[["box_fga","fieldGoalsAttempted",c.fg[0]],["box_fgm","fieldGoalsMade",c.fg[1]],["box_three_attempts","threePointersAttempted",c.three[0]],["box_ft_made","freeThrowsMade",c.ft]].map(([reason,k,x])=>[reason,r[k]!==undefined&&r[k]!==x])
+  ].filter(([,bad])=>bad).map(([reason])=>reason);
+  if(details.length){const error=Error("tracking_play_box_disagreement");error.details=details;throw error;}
   out.push({playerId:id,team:tm,opponent:opp,zones:chart,ft:c.ft,points:r.points,threes:r.threePointersMade});
  }
  const T=require("../src/v5-nba-tracking-context.cjs"),tracking=T.extract(s.stats,rows),late=T.lateMinutes(p,rows,score),roster=T.explicitRoster(p.players,rows);
@@ -97,7 +105,7 @@ function reconcile(t,score,playRaw,statsRaw,at){
  P.validate({kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:at,games:[game]});return game;
 }
 async function collect(archive,{request,store,clock,events=[],root=require("./build-current-prop-nfl-rush-context.cjs").ROOT,protectedWindow=()=>false,cap=8}){
- const at=clock(),report={status:"source_attempts_completed",games:0,rejected:{},paidRequests:0,rawRowsPublished:0};
+ const at=clock(),report={status:"source_attempts_completed",games:0,rejected:{},rejectionDetails:{},paidRequests:0,rawRowsPublished:0};
  if(protectedWindow(at))return {...report,status:"protected_window_skip"};
  const k="morning/nba-shot-zone-paper-v1/"+at.slice(0,10)+"/propline";
  if(await archive.read(k+"/receipt.json",{missingOk:true}))return {...report,status:"existing_shot_packet_no_refetch"};
@@ -141,7 +149,11 @@ async function collect(archive,{request,store,clock,events=[],root=require("./bu
    playRaw=await request(url+"/plays");await store(archive,k+"/raw-plays-"+sha(playRaw)+".json",playRaw);
    statsRaw=await request(url+"/stats");await store(archive,k+"/raw-stats-"+sha(statsRaw)+".json",statsRaw);
   }catch(e){report.stopped=/^[a-z_0-9]+$/.test(e.message)?e.message:"historical_source_unverified";break;}
-  try{games.push(reconcile(t,score,playRaw,statsRaw,clock()));}catch(e){const x=/^[a-z_]+$/.test(e.message)?e.message:"unverified";report.rejected[x]=(report.rejected[x]??0)+1;}
+  try{games.push(reconcile(t,score,playRaw,statsRaw,clock()));}catch(e){const x=/^[a-z_]+$/.test(e.message)?e.message:"unverified";report.rejected[x]=(report.rejected[x]??0)+1;
+   if(x==="tracking_play_box_disagreement"&&Array.isArray(e.details))for(const reason of new Set(e.details)){
+    if(["zone_fga","zone_fgm","zone_three_attempts","zone_three_made","play_threes","play_points","box_fga","box_fgm","box_three_attempts","box_ft_made"].includes(reason))report.rejectionDetails[reason]=(report.rejectionDetails[reason]??0)+1;
+   }
+  }
  }
  if(protectedWindow(clock()))return {...report,status:"protected_window_skip"};
  if(!games.length)return {...report,status:"no_verified_tracking_games"};

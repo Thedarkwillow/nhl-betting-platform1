@@ -18,6 +18,26 @@ function phaseOptions(opts,phase){
  // A zero holdout share puts the development cut past the last slate, so the evaluator skips that split.
  return {...opts,holdoutShare:0};
 }
+// Shares of one split score the same rows with the same models and differ only in which ablation groups they refitted
+// (src/ablation-skip.cjs). Joining requires everything else to be identical and every group exactly once.
+function joinShares(parts,challenger,groups){
+ if(!parts.some(p=>p?.share))return parts;
+ return PHASES.map(phase=>{
+  const got=parts.filter(p=>p?.phase===phase),n=got[0]?.share?.[1];
+  assert(Number.isInteger(n)&&n>1&&got.length===n,"split_share_count");
+  got.sort((x,y)=>x.share?.[0]-y.share?.[0]);assert(got.every((p,k)=>p.share?.[0]===k+1&&p.share[1]===n),"split_share_missing_or_duplicate");
+  // A split without any graded row has no ablation table to join.
+  const table=p=>p.report?.[phase]?.[challenger]?.ablation,bare=({share:_s,...p})=>({...p,report:{...p.report,[phase]:p.report[phase]&&{...p.report[phase],[challenger]:{...p.report[phase][challenger],ablation:null}}}});
+  for(const p of got.slice(1))assert.deepStrictEqual(bare(p),bare(got[0]),"split_share_mismatch");
+  const {share:_s,...out}=got[0];if(!table(got[0]))return out;
+  const all=got.flatMap(p=>Object.entries(table(p))),by=new Map(all);
+  // No fitted holdout: the evaluator returns before the ablation step and every table is empty.
+  if(!all.length)return out;
+  assert(all.length===groups.length&&groups.every(g=>by.has(g)),"split_share_groups");
+  const split=out.report[phase];
+  return {...out,report:{...out.report,[phase]:{...split,[challenger]:{...split[challenger],ablation:Object.fromEntries(groups.map(g=>[g,by.get(g)]))}}}};
+ });
+}
 function merge(parts,digest,validatePublic){
  assert.match(String(digest),/^[a-f0-9]{64}$/);
  assert(Array.isArray(parts)&&parts.length===PHASES.length,"split_parts_count");
@@ -51,4 +71,4 @@ function replayAbsent(a,hashes){
  const absent=new Set(hashes);
  return {...a,read:async(k,o)=>absent.has(keyHash(k))?null:a.read(k,o),...(a.readRange?{readRange:async(k,...r)=>absent.has(keyHash(k))?null:a.readRange(k,...r)}:{})};
 }
-module.exports={PHASES,phaseOptions,merge,inputDigest,recordAbsent,replayAbsent};
+module.exports={PHASES,phaseOptions,joinShares,merge,inputDigest,recordAbsent,replayAbsent};

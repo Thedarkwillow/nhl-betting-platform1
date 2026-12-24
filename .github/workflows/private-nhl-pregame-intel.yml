@@ -21,11 +21,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the official schedule for NHL games today or tomorrow
+        id: games
+        run: node scripts/nhl-no-games-check.cjs >> "$GITHUB_OUTPUT"
       - name: Require restricted private repository token
+        if: steps.games.outputs.none != '1'
         env:
           TOKEN: ${{ secrets.PRIVATE_RESEARCH_REPO_TOKEN }}
         run: test -n "$TOKEN" || { echo "::error::Private checkout credential missing"; exit 1; }
       - uses: actions/checkout@v4
+        if: steps.games.outputs.none != '1'
         with:
           repository: Thedarkwillow/nhl-betting-platform
           path: private
@@ -33,10 +44,8 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.PRIVATE_RESEARCH_REPO_TOKEN }}
           persist-credentials: true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
       - name: Validate injury / official goalie roster chronology
+        if: steps.games.outputs.none != '1'
         working-directory: private
         shell: bash
         run: |
@@ -48,6 +57,7 @@ jobs:
             exit 1
           fi
       - name: Capture ESPN-reported injuries and official NHL game / goalie context
+        if: steps.games.outputs.none != '1'
         working-directory: private
         shell: bash
         run: |
@@ -60,6 +70,7 @@ jobs:
           fi
           echo "PASS: NHL pregame source-reported context captured privately; not starter confirmation."
       - name: Archive source-reported pregame context ONLY in private repository
+        if: steps.games.outputs.none != '1'
         working-directory: private
         shell: bash
         run: |

@@ -53,3 +53,32 @@ test("time-sensitive current source runs before historical profile scan can cons
  a.equal(result.propLine.status,"eligible");
  a.deepEqual(calls,["nflRole","propLine","nflSnaps","nbaFouls"]);
 });
+
+test("source plan distinguishes missing immutable receipts, no verified upcoming games, and verified games beyond collection windows",async()=>{
+ const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+ async function run(events,digests){
+  const deps={"./morning-board-identity-join.cjs":{},"./challenger-pregame-snapshot.cjs":{protectedWindow:()=>false},"./current-independent-identity.cjs":{read:async()=>({events,digests})},"../src/role-profile-window.cjs":S};
+  const module={exports:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../scripts/collect-role-source-context.cjs"),"utf8"),{module,require:p=>{if(Object.hasOwn(deps,p))return deps[p];throw Error("unexpected provider access "+p);},Date,Buffer,process:{env:{PROPLINE_INJURIES:"1"}}});
+  return module.exports.run({}, {clock:()=>clock});
+ }
+ const missing=await run([],[]);a.equal(missing.scopeDiagnostics.reason,"no_current_identity_receipt");
+ const empty=await run([],["a".repeat(64)]);a.equal(empty.scopeDiagnostics.reason,"no_verified_upcoming_in_current_receipts");
+ const distant=await run([e("NBA",30),e("NHL",26),e("NFL",17)],["a".repeat(64)]);
+ a.equal(distant.status,"no_verified_upcoming_events");
+ a.equal(distant.scopeDiagnostics.reason,"verified_games_outside_collection_scope");
+ a.equal(distant.scopeDiagnostics.identityReceiptCount,1);
+ for(const sport of ["NBA","NHL","NFL"]){const d=distant.scopeDiagnostics.bySport[sport];a.equal(d.verifiedUpcomingGames,1);a.equal(d.nearGameEligible,0);a.equal(d.archiveOnlyEligible,0);a.equal(d.outsideCollectionScope,1);}
+ a.equal(distant.paidRequests,0);
+ a.equal(JSON.stringify(distant).includes("a".repeat(64)),false);
+});
+test("mixed near-game and archive-only scopes count each verified event once and leave later games outside",()=>{
+ const events=[e("NBA",3),e("NBA",20),e("NHL",17),e("NHL",24),e("NFL",4),e("NFL",17),e("NBA",-1),{...e("NHL",10),observedAt:"2026-12-22T04:00:00Z"}];
+ const q=S.diagnostics(events,["a".repeat(64),"a".repeat(64)],clock);
+ a.equal(q.identityReceiptCount,1);a.equal(q.reason,"verified_collection_scope_available");
+ a.deepEqual(q.bySport,{
+  NBA:{verifiedUpcomingGames:2,nearGameEligible:1,archiveOnlyEligible:0,outsideCollectionScope:1},
+  NHL:{verifiedUpcomingGames:2,nearGameEligible:0,archiveOnlyEligible:1,outsideCollectionScope:1},
+  NFL:{verifiedUpcomingGames:2,nearGameEligible:1,archiveOnlyEligible:0,outsideCollectionScope:1}
+ });
+});

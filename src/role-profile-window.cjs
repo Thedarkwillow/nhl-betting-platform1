@@ -24,4 +24,22 @@ function propLinePlan(scope,includeInjuries){
  if(scope.near.length)return {};
  return includeInjuries===true&&scope.history.NBA.mode==="archive_only"&&scope.history.NBA.events.length?{earlyNBAInjuriesOnly:true,includeInjuries:true,includeOdds:false,includeShotZones:false}:null;
 }
-module.exports={scopes,propLinePlan};
+// The identity reader has already verified receipt hashes, clocks and event
+// scope. Report counts only, without exposing identity digests or names;
+// absence of a current receipt is not evidence of an empty league schedule.
+function diagnostics(events,digests,at,scope=scopes(events,at)){
+ const t=typeof at==="number"?at:dt(at),bySport={};
+ const identityReceiptCount=Array.isArray(digests)?new Set(digests).size:0;
+ for(const sport of ["NBA","NHL","NFL"]){
+  const verifiedUpcomingGames=events.filter(e=>e.sport===sport&&Number.isFinite(dt(e.startAt))&&dt(e.observedAt)<=t&&dt(e.startAt)>t+900000).length;
+  const nearGameEligible=scope.near.filter(e=>e.sport===sport).length;
+  const archiveOnlyEligible=scope.history[sport]?.mode==="archive_only"?scope.history[sport].events.length:0;
+  bySport[sport]={verifiedUpcomingGames,nearGameEligible,archiveOnlyEligible,outsideCollectionScope:verifiedUpcomingGames-nearGameEligible-archiveOnlyEligible};
+ }
+ const available=Object.values(bySport).some(s=>s.verifiedUpcomingGames>0);
+ const eligible=Object.values(bySport).some(s=>s.nearGameEligible+s.archiveOnlyEligible>0);
+ const reason=eligible?"verified_collection_scope_available":available?"verified_games_outside_collection_scope":identityReceiptCount?"no_verified_upcoming_in_current_receipts":"no_current_identity_receipt";
+ return {identityReceiptCount,reason,bySport};
+}
+module.exports={scopes,propLinePlan,diagnostics};
+

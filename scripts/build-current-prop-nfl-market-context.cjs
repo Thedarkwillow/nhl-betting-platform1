@@ -17,5 +17,16 @@ function build(root,dest){
  }
  return coverage;
 }
-if(require.main===module)console.log(JSON.stringify({paidRequests:0,markets:build(ROOT,process.argv[2])}));
+if(require.main===module){
+ // Separate from the historical matchup projection and its source clocks.
+ // Missing current receipt must not block the remaining site or silently
+ // substitute the legacy frozen screenshot export.
+ try{
+  const summary=require("./build-public-nfl-passing-research.cjs").stageCurrent(ROOT,process.argv[2],new Date().toISOString());
+  console.log(JSON.stringify({currentNflHistory:"staged_verified",paidRequests:0,markets:summary}));
+ }catch(e){
+  console.warn(JSON.stringify({currentNflHistory:"unavailable",reason:/^native_[a-z_]+$/.test(e.message)?e.message:"receipt_or_projection_unverified",paidRequests:0}));
+ }
+ console.log(JSON.stringify({paidRequests:0,markets:build(ROOT,process.argv[2])}));
+}
 module.exports={build,compact};

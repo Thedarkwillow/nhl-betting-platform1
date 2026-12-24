@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T05:55:11Z",
+  "updatedAt": "2026-12-24T06:51:01Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -913,6 +913,21 @@
       "lastVerified": "Existing Nov29 exact pinned team stats 168 games, 336 measured rows; stale_nfl_team_event in run 51420332550. Current native health 224 completed-score games/15504 players. Post-#1514 Pages real 219 games, 28,370 player-period rows. 13/13 local Python + 3/3 Node receipt/reader tests, shell syntax valid. No source call made during tests.",
       "next": "All applicable hosted checks and clean exact merge. First existing scheduled native-history run at actual safe post-morning slot fetches existing free weekly stats only if missing final IDs and no Pacific-day durable claim; inspect source counts and immutable Git readback, then ordinary Pages and matchup job. No new schedule/paid source or inferred independent official truth.",
       "dependsOn": "Existing attributed same-publisher nflverse weekly team source, exact current native receipt; separate authorized source once per Pacific day or skip all already retained. No model or frozen edits; no changes to publish.yml or current Models report."
+    },
+    {
+      "task": "RP-03 / RP-08-DETAIL-01 — NFL CURRENT ARCHIVE MARKET HISTORY AND FROZEN UI SEPARATION",
+      "status": "active",
+      "paths": [
+        "scripts/build-public-nfl-passing-research.cjs",
+        "scripts/build-current-prop-nfl-market-context.cjs",
+        "assets/independent-player-history.js",
+        "test/build-public-nfl-passing-research.test.cjs",
+        "docs/development-reports/2026-12-23-nfl-current-market-history.md"
+      ],
+      "prs": [],
+      "lastVerified": "Pages 51520744927 job 159223721235 read prior Nov 28 168-game digest for four independent market histories while current native health 224 completed-score games/15,504 player rows. #1515 merged 9a229ddaf28099dfbfc5784d86b7211969c9cd46 for separate team totals. 23/23 local focused tests, no current production export yet.",
+      "next": "Verify all applicable hosted checks and exact clean head; then ordinary Pages build must emit currentNflHistory staged_verified with per-market source digest, original observedAt and rows; confirm current page uses new URLs, frozen screenshot route keeps old exact bytes and digest checks. No raw publication, source calls, model/qualification or participation changes.",
+      "dependsOn": "Existing current-prop NFL market-context step already invoked in Pages. Do not edit publish.yml (old PRs 657 and 579 overlap that workflow). Checked main, exact 26 open PR paths, all lanes; no conflicting claim on implementation paths."
     }
   ],
   "handoffs": [

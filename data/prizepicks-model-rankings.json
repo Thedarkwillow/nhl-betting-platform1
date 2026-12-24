@@ -1,18 +1,18 @@
 {
   "independentNhl": {
     "source": "partner-api.prizepicks.com",
-    "sourceRun": "51398137283",
+    "sourceRun": "51630879885",
     "sourceLane": "scheduled_partner",
-    "sourceDate": "2026-12-23",
+    "sourceDate": "2026-12-24",
     "sourceSlot": "09",
-    "sourceDigest": "a99477151f682238c11762f2cf648e74a09fc360127147947446ca3892f62ecb",
-    "sourceObservedAt": "2026-12-23T17:48:59.044Z",
-    "evaluatedAt": "2026-12-24T02:08:55.005Z",
-    "modelRevision": "226d34b187c6880d1dc1562a47c5fad35cde8648",
-    "archivedRows": 205,
+    "sourceDigest": "692dfd0d6f8c4d08021e987baf8c86a743a16d0b434d74621735b81b14b0422a",
+    "sourceObservedAt": "2026-12-24T17:06:27.132Z",
+    "evaluatedAt": "2026-12-24T20:07:57.155Z",
+    "modelRevision": "9ee4f26b109369455c517805552a0bde176bd453",
+    "archivedRows": 1714,
     "byTier": {
       "standard": {
-        "archivedEligibleOffers": 25,
+        "archivedEligibleOffers": 121,
         "identityMatchedOffers": 0,
         "historyReadyOffers": 0,
         "researchSideRows": 0,
@@ -24,10 +24,10 @@
         "positiveParticipationOffers": 0,
         "calibratedRows": 0,
         "publicRankedRows": 0,
-        "restrictedPacketDigest": "caf6cdfed07499b028a48512278db74e5fae2de1e6be63cf97f0604fb37e8f42"
+        "restrictedPacketDigest": "8a01072807ac2484bf116b6f74c57407bf3f664d29229f0f4bd8671525314090"
       },
       "goblin": {
-        "archivedEligibleOffers": 16,
+        "archivedEligibleOffers": 203,
         "identityMatchedOffers": 0,
         "historyReadyOffers": 0,
         "researchSideRows": 0,
@@ -39,10 +39,10 @@
         "positiveParticipationOffers": 0,
         "calibratedRows": 0,
         "publicRankedRows": 0,
-        "restrictedPacketDigest": "58cb41a9ad4cdd677f60cab8e8abdbdd4d19d57a7999f0bf1d76318aa0380733"
+        "restrictedPacketDigest": "dc163c981974ce4aa6a94228ff23317a6cda387e4e431429a5801db01cc35f9a"
       },
       "demon": {
-        "archivedEligibleOffers": 137,
+        "archivedEligibleOffers": 1186,
         "identityMatchedOffers": 0,
         "historyReadyOffers": 0,
         "researchSideRows": 0,
@@ -54,7 +54,7 @@
         "positiveParticipationOffers": 0,
         "calibratedRows": 0,
         "publicRankedRows": 0,
-        "restrictedPacketDigest": "9ec2c6b5df452b384f60536c4ac660349a1ae8122b24e675eaee5a7909c7c2f5"
+        "restrictedPacketDigest": "0489bfb2ebe94f4d2ba52a790095c0eb053860ffd7bbc3ed49f57825f0e1d221"
       }
     },
     "reason": "archived_board_stale",
@@ -67,7 +67,7 @@
   },
   "externalPredictionFallback": false,
   "kind": "public_prizepicks_model_ranking_v1",
-  "generatedAt": "2026-12-24T02:09:39.164Z",
+  "generatedAt": "2026-12-24T20:08:32.039Z",
   "rows": [],
   "bySport": {
     "nba": {

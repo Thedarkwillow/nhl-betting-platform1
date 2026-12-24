@@ -5,11 +5,11 @@ const {archiveFrom}=require("./morning-board-identity-join.cjs");
 const protectedWindow=require("./challenger-pregame-snapshot.cjs").protectedWindow;
 async function run(a,{clock=()=>Date.now()}={}){
  const t=clock(),at=new Date(t).toISOString();if(protectedWindow(t))return {status:"protected_window_skip",paidRequests:0};
- const {events}=await require("./current-independent-identity.cjs").read(a,at);
+ const {events,digests}=await require("./current-independent-identity.cjs").read(a,at);
  const P=require("../src/role-profile-window.cjs"),scope=P.scopes(events,t),{near:eligible,history}=scope;
- const propLinePlan=P.propLinePlan(scope,process.env.PROPLINE_INJURIES==="1");
- if(!eligible.length&&!history.NBA.events.length&&!history.NHL.events.length)return {status:"no_verified_upcoming_events",paidRequests:0};
- const out={status:eligible.length||propLinePlan?"source_attempts_completed":"archive_only_profile_preparation",eligibleNearGames:eligible.length,earlyNBAInjurySource:!eligible.length&&!!propLinePlan,prewarmNBA:history.NBA.mode==="archive_only"?history.NBA.events.length:0,prewarmNHL:history.NHL.mode==="archive_only"?history.NHL.events.length:0,paidRequests:0};
+ const propLinePlan=P.propLinePlan(scope,process.env.PROPLINE_INJURIES==="1"),scopeDiagnostics=P.diagnostics(events,digests,t,scope);
+ if(!eligible.length&&!history.NBA.events.length&&!history.NHL.events.length)return {status:"no_verified_upcoming_events",scopeDiagnostics,paidRequests:0};
+ const out={status:eligible.length||propLinePlan?"source_attempts_completed":"archive_only_profile_preparation",eligibleNearGames:eligible.length,scopeDiagnostics,earlyNBAInjurySource:!eligible.length&&!!propLinePlan,prewarmNBA:history.NBA.mode==="archive_only"?history.NBA.events.length:0,prewarmNHL:history.NHL.mode==="archive_only"?history.NHL.events.length:0,paidRequests:0};
  // Archive-only refreshes are bounded once per sport per actual UTC hour.
  // No near-game collector runs here and no extra underlying source calls.
  const claim=async sport=>{const now=clock();if(protectedWindow(now))return false;const hour=new Date(now).toISOString().slice(0,13).replace("T","/");return a.putIfAbsent("morning/role-profile-prewarm-v1/"+hour+"/"+sport+".json",Buffer.from(JSON.stringify({at:new Date(now).toISOString(),sport,archiveOnly:true})+"\n"));}; 
@@ -48,4 +48,5 @@ async function run(a,{clock=()=>Date.now()}={}){
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("role source context failed");process.exitCode=1;});
 module.exports={run};
+
 

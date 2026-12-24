@@ -1,10 +1,10 @@
 name: Public NFL native history and ID evidence
 on:
   pull_request:
-    paths: ['scripts/public-nfl-native-history.py','test/test_public_nfl_native_history.py','scripts/audit-four-completed-seasons.py','test/test_audit_four_completed_seasons.py','.github/workflows/public-nfl-native-history.yml']
+    paths: ['scripts/public-nfl-native-history.py','test/test_public_nfl_native_history.py','scripts/collect-nfl-team-yards.py','test/test_collect_nfl_team_yards.py','src/nfl-team-yards-archive.cjs','test/nfl-team-yards-archive.test.cjs','scripts/build-team-matchup-desk.cjs','scripts/audit-four-completed-seasons.py','test/test_audit_four_completed_seasons.py','.github/workflows/public-nfl-native-history.yml']
   push:
     branches: [main]
-    paths: ['scripts/public-nfl-native-history.py','scripts/audit-four-completed-seasons.py','.github/workflows/public-nfl-native-history.yml']
+    paths: ['scripts/public-nfl-native-history.py','scripts/collect-nfl-team-yards.py','scripts/audit-four-completed-seasons.py','.github/workflows/public-nfl-native-history.yml']
   workflow_dispatch:
   schedule:
     - cron: '42 5,10 * * *'
@@ -25,6 +25,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
+          python -m unittest discover -s test -p test_collect_nfl_team_yards.py
           python -m unittest discover -s test -p test_public_nfl_native_history.py
           python -m unittest discover -s test -p test_audit_four_completed_seasons.py
   collect:
@@ -65,6 +66,47 @@ jobs:
           done
           exit 1
 
+      - name: Refresh missing public weekly NFL team totals (existing scheduled slot only)
+        if: github.event_name == 'schedule'
+        env:
+          SOURCE_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          # The original native receipt was committed above. Refresh against
+          # current main and persist the attempt BEFORE the one free source call.
+          git fetch --quiet origin main
+          git rebase --quiet FETCH_HEAD || { git rebase --abort; exit 1; }
+          claim=$(python scripts/collect-nfl-team-yards.py plan --run-id "$SOURCE_RUN_ID")
+          if test -z "$claim"; then exit 0; fi
+          git config user.name 'Public NFL evidence'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          push_immutable() {
+            git add -f -- "$@"
+            test -z "$(git diff --cached --name-only --diff-filter=CDMRTUXB)"
+            git diff --cached --quiet && return 1
+            git commit -qm 'Archive attributed NFL weekly team evidence'
+            for i in 1 2 3 4 5 6; do
+              git fetch --quiet origin main
+              git rebase --quiet FETCH_HEAD || { git rebase --abort; return 1; }
+              if git push --quiet origin HEAD:main; then
+                git fetch --quiet origin main
+                git merge-base --is-ancestor HEAD FETCH_HEAD || return 1
+                for p in "$@"; do git show "origin/main:$p" | cmp - "$p" || return 1; done
+                return 0
+              fi
+              sleep "$((2*i))"
+            done
+            return 1
+          }
+          push_immutable "$claim"
+          # capture verifies the exact remote claim, original native digest,
+          # run owner, real Pacific day and protected window again.
+          files=$(python scripts/collect-nfl-team-yards.py capture --run-id "$SOURCE_RUN_ID" --claim "$claim")
+          mapfile -t result <<< "$files"
+          test "${#result[@]}" -ge 1 && test "${#result[@]}" -le 2
+          push_immutable "${result[@]}"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps({"status":"immutable_team_yards_result_readback_verified","sourceStatus":r["status"],"counts":r.get("counts",{}),"requests":r.get("requests"),"paidRequests":0}))' "${result[0]}"
+
   basketball-hockey-history:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -90,3 +132,4 @@ jobs:
           path: ${{ runner.temp }}/four-completed-season-stat-mirrors.json
           if-no-files-found: error
           retention-days: 30
+

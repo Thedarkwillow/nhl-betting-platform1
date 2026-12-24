@@ -73,3 +73,33 @@ test("archive readRange sends a signed bounded Range and checks the returned len
  await assert.rejects(ar.readRange("morning/x.json",0,64_000_000),/r2_invalid_range/);
  await assert.rejects(ar.readRange("morning/x.json",4,9),/r2_range_mismatch/);
 });
+test("parallel ranges are parsed in order, whichever arrives first, and fail closed",async()=>{
+ const d=docOf(300),b=Buffer.from(JSON.stringify(d)+"\n"),key="morning/p.json";let open=0,most=0;
+ const slow={read:async()=>{throw Error("r2_object_too_large");},async readRange(k,s,e){
+  most=Math.max(most,++open);await new Promise(r=>setTimeout(r,(s*7919)%5));open--;return {bytes:b.subarray(s,Math.min(e+1,b.length)),total:b.length};}};
+ for(const parallel of [1,3,4]){
+  most=0;const got=await S.readSettlement(slow,key,{chunk:997,parallel});
+  assert.deepEqual(got.doc,d);assert.equal(got.digest,sha(b));assert.equal(most,parallel);
+ }
+ const failing=f=>({...slow,readRange:async(k,s,e)=>s>=3000&&s<4000?f(s,e):slow.readRange(k,s,e)});
+ await assert.rejects(S.readSettlement(failing(()=>{throw Error("r2_transport_failed");}),key,{chunk:997}),/r2_transport_failed/);
+ await assert.rejects(S.readSettlement(failing((s,e)=>({bytes:b.subarray(s,e),total:b.length})),key,{chunk:997}),/r2_range_mismatch/);
+ await assert.rejects(S.readSettlement(failing((s,e)=>({bytes:b.subarray(s,e+1),total:b.length+1})),key,{chunk:997}),/r2_range_mismatch/);
+ await assert.rejects(S.readSettlement(slow,key,{parallel:0}),/settlement_parallel_invalid/);
+});
+test("rows repeated from the previous large document are reused; changed rows, order and digests are not affected",async()=>{
+ const first=docOf(200),second={kind:S.KIND,grades:first.grades.map((r,i)=>i%10?r:{...r,outcome:"lower"}).reverse().concat(rows(3).map(r=>({...r,offerId:"new"+r.offerId}))),report:{date:"later"}};
+ const K=d=>"morning/paper-cal-v1/assessments/2026-12-"+d+".json",bytes=[first,second].map(d=>Buffer.from(JSON.stringify(d)+"\n"));
+ for(const guard of [1000,1e9]){ // ranged and whole-object reads
+  const a=fake(guard);a.m.set(K("16"),bytes[0]);a.m.set(K("17"),bytes[1]);a.m.set(K("17-intraday-0900"),bytes[0]);
+  const read=(k,o={})=>S.readSettlement(a,k,{chunk:997,reuseMin:0,...o});
+  const x=await read(K("16")),i=await read(K("17-intraday-0900")),y=await read(K("17"));
+  assert.deepEqual([x.doc,i.doc,y.doc],[first,first,second]);assert.equal(y.digest,sha(bytes[1]));
+  const kept=new Set(x.doc.grades);
+  assert.equal(y.doc.grades.filter(r=>kept.has(r)).length,180);assert.equal(i.doc.grades.filter(r=>kept.has(r)).length,0);
+ }
+ // A document in another layout is still judged by JSON.parse alone, and small documents are parsed directly.
+ const a=fake(1e9),pretty=Buffer.from(JSON.stringify(first,null,1));a.m.set(K("18"),pretty);a.m.set(K("19"),Buffer.from("{"));
+ assert.deepEqual((await S.readSettlement(a,K("18"),{reuseMin:0})).doc,first);
+ await assert.rejects(S.readSettlement(a,K("19"),{reuseMin:0}),SyntaxError);
+});

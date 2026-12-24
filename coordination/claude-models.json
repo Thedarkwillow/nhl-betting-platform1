@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-24T18:18:14Z",
+  "updatedAt": "2026-12-24T21:56:32Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -311,8 +311,8 @@
       ],
       "since": "2026-12-22T15:27:18Z",
       "note": "No daily primary or recovery grade has completed since 2026-12-16 23:26 UTC. Every daily grade run from 2026-12-17T09:20Z failed after 6 to 9 minutes or hit the 10-minute limit (first 50019415541, latest 50948804463). Intraday grades cover only two freeze dates, so 2,675 NFL rows with ready finals stay pending. The run re-indexed about 2 million finals for every frozen frame; it now indexes them once with byte-identical output. Grade limit 10 -> 45 min; large uploads get more time; stopped runs print a fixed reason code. Acceptance: a daily grade run on main stores its document with a verified readback, and the next pending backlog drops the ready NFL rows.",
-      "next": "#1523 writer half accepted 2026-12-24: daily grade 51639009338 stored the recovery document as changes only (28,533 of 277,334 rows, 58.3 MB, one base) and read it back. Left: a report or scoring job started after 18:02Z reads it (paper grade 51639838367 is the first queued). Parser separators: branch claude/project-thread-vdhnq3.",
-      "branch": "claude/project-thread-lealyc"
+      "next": "#1523 accepted in full 2026-12-24: daily grade 51639009338 wrote the first changes-only document and paper-grade run 51639838367 read it (report 19:40Z). Open: branch claude/project-thread-hgr7wz reuses rows repeated from the previous large settlement document and downloads ranges in parallel. Accept when the first paper-grade run on merged code publishes with the same kind of counts and shorter settlement steps (run 51654510064 on older code: 82 of 90 minutes).",
+      "branch": "claude/project-thread-hgr7wz"
     },
     {
       "task": "RP-PENDING-BACKLOG-128 / NBA-LATE-START-FINAL",
@@ -390,7 +390,7 @@
       "since": "2026-12-23T15:19:44Z",
       "branch": "claude/project-thread-ui2z1k",
       "note": "The Dec 23 06:00 PT partner capture ended red three times (51351390967, 51355590436, 51359795967) with NFL and NBA verified: the NHL has no games Dec 23-25, so its board is under the 200-row minimum. NHL is now not required when the official schedule lists zero games on the slot's date. The row minimum is unchanged on game days.",
-      "next": "Acceptance: a 06 or 09 slot run on Dec 24 or 25 ends green with NHL no_official_games_today, and the Dec 26 run captures NHL normally. Then release."
+      "next": "Dec 24 did not exercise the skip: the 06 and 09 slots (51600889099, 51630879885) captured 1,664 and 1,714 NHL rows normally. Accept on a slot whose NHL board is under the minimum on a no-games day, or release after the Dec 26 run captures NHL."
     },
     {
       "task": "RP-EVAL-RUNTIME-TIMEOUTS / V4-ABLATION-SHARES",
@@ -472,7 +472,7 @@
         "test/nba-morning-archive-recovery.test.cjs"
       ],
       "note": "NHL grading run 51632060990 failed after 24 minutes because Dec 23 had no NHL games. NBA archive recovery run 51618908443 failed because a merge started it at 07:52 PT, before the 09 slot existed; its 06 slot replayed fine.",
-      "next": "Accept when the runs started by this merge pass: NHL grading skips with no_official_games, NBA recovery replays both slots. After Dec 26 games, the Dec 27 NHL grading run must grade normally."
+      "next": "Skips accepted 2026-12-24: NHL grading run 51647586659 ended green with no_official_games, NBA recovery 51647586615 passed. Left: after the Dec 26 games, the Dec 27 NHL grading run must grade normally. Then release."
     }
   ],
   "handoffs": [
@@ -924,34 +924,40 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T18:18:14Z",
-    "task": "Two false failures (NHL grading on a day without games, NBA recovery before a slot opens) and stricter settlement parsing",
+    "at": "2026-12-24T21:56:32Z",
+    "task": "Faster settlement reads for the paper-grade report and scoring jobs",
     "paths": [
       "src/settlement-archive.cjs",
-      "scripts/nhl-no-games-check.cjs",
-      "scripts/nba-morning-archive-recovery.cjs",
-      ".github/workflows/private-nhl-prospective-grading.yml"
+      "test/settlement-archive.test.cjs"
     ],
-    "branch": "claude/project-thread-vdhnq3",
-    "lastVerified": "Focused tests pass; new parser test fails on the old parser. #1535, #1509, #1517 accepted; #1523 writer half accepted.",
+    "branch": "claude/project-thread-hgr7wz",
+    "lastVerified": "13 settlement tests pass. Measured on a runner (51668673806): 664 MB downloads in 6.3 s (2.5 s with four ranges at once) but takes 18 to 25 s to read, so parsing dominates.",
     "running": [
-      51639838367,
-      51562421538,
-      51617188049,
-      51613663495
+      51645895362,
+      51659758222,
+      51660528340,
+      51663944400,
+      51662462248
     ],
-    "nextSafeStep": "Check the two runs started by this merge and the first paper-grade run that reads the changes-only settlement document. V2, V3 and V4 reports were still running at 18:16Z. Do not dispatch duplicates.",
+    "nextSafeStep": "Read the first paper-grade run on merged code. V2 (51613663495), V3 (51617188049) and V4 (51562421538) reports finished green. Do not dispatch duplicates.",
     "previous": {
-      "at": "2026-12-24T15:42:42Z",
-      "task": "NFL out-of-memory failure in the Odds API DFS research job",
+      "at": "2026-12-24T18:18:14Z",
+      "task": "Two false failures (NHL grading on a day without games, NBA recovery before a slot opens) and stricter settlement parsing",
       "paths": [
-        "scripts/odds-dfs-model-input.cjs",
-        "test/odds-dfs-board-recovery.test.cjs"
+        "src/settlement-archive.cjs",
+        "scripts/nhl-no-games-check.cjs",
+        "scripts/nba-morning-archive-recovery.cjs",
+        ".github/workflows/private-nhl-prospective-grading.yml"
       ],
-      "branch": "claude/project-thread-60djyy",
-      "lastVerified": "3,459 NFL rows byte-identical with both readers; 23 focused tests pass. #1531 runtime accepted.",
-      "running": [],
-      "nextSafeStep": "Read the first DFS recovery run on merged code with new NFL events (09:05 PT slot at the earliest), the Dec 24 07:45 PT snapshot (#1509 and #1517 snapshot halves) and the next daily grade (first settlement stored as changes only). The V2, V4, tier and grade reports held until 07:40 PT have published. Do not dispatch duplicates."
+      "branch": "claude/project-thread-vdhnq3",
+      "lastVerified": "Focused tests pass; new parser test fails on the old parser. #1535, #1509, #1517 accepted; #1523 writer half accepted.",
+      "running": [
+        51639838367,
+        51562421538,
+        51617188049,
+        51613663495
+      ],
+      "nextSafeStep": "Check the two runs started by this merge and the first paper-grade run that reads the changes-only settlement document. V2, V3 and V4 reports were still running at 18:16Z. Do not dispatch duplicates."
     }
   }
 }

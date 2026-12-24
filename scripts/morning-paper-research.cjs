@@ -35,7 +35,9 @@ function finalArchive(root,sport){
  if(!archiveMemo.has(k))archiveMemo.set(k,archive(root,sport));
  return archiveMemo.get(k);
 }
-function history(root,at,{context=false,sport=null}={}){
+// retainFiles:false suits a process that reads one cutoff once: NFL season files that lose the as-of selection are released
+// instead of all being kept for the next cutoff. The selected documents and rows are the same either way.
+function history(root,at,{context=false,sport=null,retainFiles=true}={}){
  if(sport!==null&&!['NBA','NHL','NFL'].includes(sport))throw Error('history_sport');
  const out=[];
  const add=(sport,market,playerId,eventId,startAt,availableAt,value,details)=>{
@@ -43,7 +45,7 @@ function history(root,at,{context=false,sport=null}={}){
    out.push({sport,market,playerId:String(playerId),eventId:String(eventId),startAt:iso(startAt),availableAt:iso(availableAt),value,officialFinal:true,...(context?details:{})});
  };
  const active=Number(dayClock(dt(at)).date.slice(0,4));
- if(!sport||sport==='NFL')for(const {doc:d} of readDocs(root,[active-3,active-2,active-1,active],{notAfter:at,allowMissing:true,cache:nflFileMemo})){
+ if(!sport||sport==='NFL')for(const {doc:d} of readDocs(root,[active-3,active-2,active-1,active],{notAfter:at,allowMissing:true,cache:retainFiles?nflFileMemo:null})){
   const games=new Map(d.games.filter(g=>g.completedScoreObserved===true).map(g=>[g.gameId,g]));
   for(const p of d.playerRows){
    const g=games.get(p.gameId);
@@ -140,7 +142,7 @@ function exactOffers(offers,sport,identities,at,platform="PrizePicks"){
 }
 const decode=b=>b?JSON.parse(b):null;
 // Settlement documents can exceed the 256 MB whole-object read guard; these read them as bounded ranges.
-const {readSettlement,immutableSettlement,settlementBytes}=require("../src/settlement-archive.cjs");
+const {readSettlement,immutableSettlement,settlementBytes,settlementDocument,gradeKey}=require("../src/settlement-archive.cjs");
 const settlement=async(a,k)=>(await readSettlement(a,k))?.doc??null;
 const bytes=d=>Buffer.from(JSON.stringify(d)+"\n");
 const get=async(a,k)=>a.read(k,{missingOk:true});
@@ -387,7 +389,6 @@ async function readFrozen(a,base){
  if(!verifyRead(f,r))throw Error("invalid_pregame_readback");
  return f;
 }
-const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 // This is a deterministic diagnostic from the immutable probability mass,
 // not a recovered ledger of user selections or operator settlements.
 function directionalDiagnostics(rows){
@@ -461,13 +462,14 @@ async function settle(a,clock=now,{loadHistory=history}={}){
  // primary assessment if present. Never replace an already-resolved grade.
  const saved=new Map();
  const retain=r=>{const k=gradeKey(r),old=saved.get(k);if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);};
- for(let i=1;i<=14;i++){
+ let previous=null;
+ for(let i=1;i<=14&&!previous;i++){
   const d=cutoffDate(t,i);
   // A recovery is written only after reading that day's whole primary and keeps every resolved grade from it, so the
   // primary (several hundred MB) is read only when there is no recovery.
-  const record=await settlement(a,base+d+"-recovery.json")??await settlement(a,base+d+".json");
-  if(record){for(const r of record.grades)retain(r);break;}
+  for(const key of [base+d+"-recovery.json",base+d+".json"]){const got=await readSettlement(a,key);if(got){previous={key,got};break;}}
  }
+ for(const r of previous?.got.doc.grades??[])retain(r);
  for(const r of primary?.grades??[])retain(r);
  s0=stage("earlier_grades",s0,{rows:saved.size});
  for(let day=1;day<=14;day++){
@@ -516,7 +518,9 @@ async function settle(a,clock=now,{loadHistory=history}={}){
   dailyCoverage:{dateBasis:"Pacific freeze date, not official game slate date",lookbackDays:14,scopes:states,
    unsupportedSports:["CS2","Valorant","Dota 2","League of Legends","Call of Duty","MLB","WNBA","College basketball","College football","Soccer","Tennis"].map(sport=>({sport,status:"not_covered_by_this_paper_grader",frozenRows:null})),
    directionDiagnostic:"larger frozen Higher/Lower probability if unequal and offered; per-frame rows, not user picks; not deduplicated across slots or lanes",originalDirectionalLedgerIncluded:false,operatorSettlementVerified:false}};
- const doc=settlementBytes({kind:"restricted_morning_paper_settlement_v1",grades,report});s0=stage("encoded",s0,{bytes:doc.length});
+ // Only rows that are new or changed since the earlier document's bases are stored; readers get the complete list back.
+ const stored=settlementDocument(grades,{report},previous);
+ const doc=settlementBytes(stored);s0=stage("encoded",s0,{bytes:doc.length,rows:grades.length,storedRows:stored.grades.length,bases:stored.bases?.length??0});
  await immutableSettlement(a,target,doc);stage("stored_and_read_back",s0,{bytes:doc.length});
  return report;
 }

@@ -104,3 +104,39 @@ The daily document grew from 277 MB on Dec 16 to 607 MB on Dec 23, about 47 MB a
 - **Four-part V4 report:** run 51482870959 is still running.
 - **Failures since Dec 23 18:00 UTC:** none new in this lane. The Neon staging failures match the known free-plan quota.
 - **Roadmap:** unchanged. No task met its acceptance criteria in this run.
+
+## Run started 09:15 UTC (01:15 PT)
+
+### Daily settlement documents no longer repeat every earlier row
+
+Each daily grade stored every earlier forecast again: 607 MB on Dec 23, growing about 47 MB a day toward the 1.5 GB read limit. A daily document now stores only the rows that are new or changed since an earlier document. It pins that document by key, SHA-256 and row count. `readSettlement` checks the pins and returns the complete list, so graders, reports and scoring jobs did not need changes. When one day's changes reach 200 MB, that document becomes a pinned base too.
+
+Read-only check on the real archive ([51554382786](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51554382786)):
+
+| Dec 23 document | Rows | Rows stored | Size before | Size now | Completed bytes |
+| --- | --- | --- | --- | --- | --- |
+| Primary | 248,801 | 17,983 | 607 MB | 40.5 MB | identical |
+| Recovery | 248,801 | 17,983 | 607 MB | 40.5 MB | identical |
+
+- **Safety:** the writer stops if its document would not read back the same. A missing, altered or mismatched base stops the read. Older code stops on the new kind instead of using partial rows.
+- **Dependency:** earlier daily documents must never be deleted, because later ones point to them.
+- **Still growing:** the rows held in memory by scoring jobs. This change limits file size only.
+- **Not accepted yet:** needs the next scheduled daily grade to store a delta, and a scoring job to read it.
+
+### NFL history validation ran out of memory
+
+The history validation workflow failed three times from 07:20 UTC (51534916046, 51538061018, 51545776288) with a full 4 GB heap in its NFL worker. Its successful runs also start the same-day grade, so those starts were missed. ChatGPT traced part of it to the NFL file cache (PR #1522).
+
+The larger cause was repetition: 102 archived 2026 specialist documents and 102 fantasy documents each repeat every earlier player-game. That was 4.9 million specialist rows for 224,050 distinct results. The worker now keeps one copy of unchanged rows, with the earliest availability, and releases unused season files. Only this worker uses the new option.
+
+On current data the worker finishes under a 1.5 GB heap with the same 640,740 rows and 24 conflicts. Its metrics differ from the full read by at most 2.3e-16, from the order of summation. Acceptance: the next ordinary validation run on merged code.
+
+### Acceptances
+
+- **Four-part V4 report (#1504):** accepted. Run [51482870959](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51482870959) published; its slowest part took 260 of 355 minutes.
+- **Newest settlements and V1/V2 refits (#1517), early-line half:** accepted. Three runs froze on merged code. V1 scoring took 506 and 638 seconds in the two checked runs, against 883 to 926 before. V2 took 787 and 842 seconds, inside its earlier range, so no V2 saving is shown. The snapshot half waits for the 07:45 PT slot.
+
+### Other checks
+
+- **Neon staging intake:** still failing on the free-plan quota. No change here.
+- **Roadmap:** unchanged. No task met its acceptance criteria in this run.

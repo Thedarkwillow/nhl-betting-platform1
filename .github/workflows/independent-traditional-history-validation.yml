@@ -3,6 +3,8 @@ on:
   pull_request:
     paths: &scope
       - 'scripts/dfs-research-history.cjs'
+      - 'src/repeated-observations.cjs'
+      - 'test/repeated-observations.test.cjs'
       - 'scripts/dfs-history-model-validation.cjs'
       - 'scripts/independent-traditional-history-recovery.cjs'
       - 'scripts/independent-nfl-specialist-history.py'
@@ -40,7 +42,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/dfs-history-model-validation.test.cjs test/odds-dfs-board-recovery.test.cjs test/independent-nhl-regulation-toi.test.cjs test/independent-nfl-fantasy-history.test.cjs test/morning-nfl-role-shadow.test.cjs
+      - run: node --test test/dfs-history-model-validation.test.cjs test/repeated-observations.test.cjs test/odds-dfs-board-recovery.test.cjs test/independent-nhl-regulation-toi.test.cjs test/independent-nfl-fantasy-history.test.cjs test/morning-nfl-role-shadow.test.cjs
       - run: python -m unittest discover -s test -p test_independent_nfl_specialist_history.py
       - run: python -m unittest discover -s test -p test_independent_nfl_fantasy_history.py
   archive-validation:

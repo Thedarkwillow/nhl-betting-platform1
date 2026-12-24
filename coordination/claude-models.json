@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-24T07:00:00Z",
+  "updatedAt": "2026-12-24T09:35:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -168,9 +168,16 @@
       "paths": [
         "scripts/dfs-history-model-validation.cjs",
         "test/dfs-history-model-validation.test.cjs",
-        ".github/workflows/independent-traditional-history-validation.yml"
+        ".github/workflows/independent-traditional-history-validation.yml",
+        "scripts/dfs-research-history.cjs (load oneCutoff option only)",
+        "scripts/independent-nfl-fantasy-history.cjs (load compact option only)",
+        "src/repeated-observations.cjs",
+        "test/repeated-observations.test.cjs",
+        "scripts/morning-paper-research.cjs (history retainFiles option only)"
       ],
-      "note": "Run 48962563505 archive-validation cancelled at its 20-min limit (scoring 12->20 min over ten runs; reported by claude-infrastructure). Fix: clock-ordered player history and chunked league window scan; local full run 1,007 s -> 196 s, output byte-identical (sha256 e9591788a2dc2963). Timeouts 20->40 and 35->50. Acceptance: next three scheduled runs succeed with archive-validation well under the limit."
+      "note": "Run 48962563505 archive-validation cancelled at its 20-min limit (scoring 12->20 min over ten runs; reported by claude-infrastructure). Fix: clock-ordered player history and chunked league window scan; local full run 1,007 s -> 196 s, output byte-identical (sha256 e9591788a2dc2963). Timeouts 20->40 and 35->50. Acceptance: next three scheduled runs succeed with archive-validation well under the limit.",
+      "branch": "claude/project-thread-lealyc",
+      "next": "Out-of-memory repair on claude/project-thread-lealyc (failures 51534916046, 51538061018, 51545776288). Acceptance: next ordinary validation run on merged code passes archive-validation and recovery."
     },
     {
       "task": "RP-PAPER-DAILY-GRADE-65 / SAME-EVENING-GRADING",
@@ -295,11 +302,14 @@
         ".github/workflows/morning-paper-calibration.yml",
         "test/morning-paper-calibration.test.cjs",
         "test/morning-r2-archive-retry.test.cjs",
-        "src/morning-r2-archive.cjs (transfer time limits only)"
+        "src/morning-r2-archive.cjs (transfer time limits only)",
+        "src/settlement-archive.cjs",
+        "test/settlement-delta.test.cjs"
       ],
       "since": "2026-12-22T15:27:18Z",
       "note": "No daily primary or recovery grade has completed since 2026-12-16 23:26 UTC. Every daily grade run from 2026-12-17T09:20Z failed after 6 to 9 minutes or hit the 10-minute limit (first 50019415541, latest 50948804463). Intraday grades cover only two freeze dates, so 2,675 NFL rows with ready finals stay pending. The run re-indexed about 2 million finals for every frozen frame; it now indexes them once with byte-identical output. Grade limit 10 -> 45 min; large uploads get more time; stopped runs print a fixed reason code. Acceptance: a daily grade run on main stores its document with a verified readback, and the next pending backlog drops the ready NFL rows.",
-      "next": "Accepted: grade run 51467471166 succeeded. Next: the daily document grew from 277 MB (Dec 16) to 607 MB (Dec 23); the 1.5 GB read ceiling is about Jan 11 at that pace. Stop carrying every old row forward, with an archive-wide identity check, before then."
+      "next": "Settlement growth repaired on claude/project-thread-lealyc: the daily document stores only rows changed since pinned earlier documents (kind restricted_morning_paper_settlement_delta_v2; readSettlement returns the complete document). Real-archive probe 51554382786: Dec 23 607 MB to 40.5 MB, completed bytes identical. Acceptance: next scheduled daily grade stores a delta (paper_encoded has bases 1 and storedRows below rows) and the next early-line and paper-grade runs read it.",
+      "branch": "claude/project-thread-lealyc"
     },
     {
       "task": "RP-PENDING-BACKLOG-128 / NBA-LATE-START-FINAL",
@@ -381,7 +391,7 @@
     },
     {
       "task": "RP-EVAL-RUNTIME-TIMEOUTS / V4-ABLATION-SHARES",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2026-12-24T00:23:04Z",
       "paths": [
         "src/ablation-skip.cjs",
@@ -391,7 +401,7 @@
         "test/challenger-split-parts.test.cjs",
         ".github/workflows/challenger-v4-evaluation.yml"
       ],
-      "next": "First V4 report on merged code publishes from four parts, each well under 355 minutes."
+      "next": "Accepted 2026-12-24: run 51482870959 published from four parts; the slowest took 260 of 355 minutes."
     },
     {
       "task": "NHL-PREGAME-CONTEXT-NO-GAMES",
@@ -430,7 +440,7 @@
         "test/read-grades-exact-copies.test.cjs",
         "test/verify-snapshot-parallel.test.cjs"
       ],
-      "next": "First early-line run and first snapshot on merged code succeed with shorter read_grades, score_v1 and score_v2 stages."
+      "next": "Early-line half accepted: runs 51538410610, 51540704128 and 51545546678 froze on merged code; score_v1 506 to 638 s (883 to 926 before), read_grades 101 to 148 s. score_v2 787 to 842 s, inside its earlier 574 to 986 s range, so no V2 saving is shown. Left: first pregame snapshot on merged code (Dec 24 07:45 PT)."
     }
   ],
   "handoffs": [
@@ -690,6 +700,18 @@
       "status": "open",
       "at": "2026-12-24T00:23:04Z",
       "request": "Watchlist records from Dec 13 on cannot become final because a few picks per day stay final_overdue: run 51456956348 shows Dec 16 Goblin 4 / Standard 11, Dec 17 5 / 8, Dec 18 6 / 14, Dec 19 4 / 6, Dec 20 1 / 3. The daily grade has no overdue rows for those dates because it also reads the participation settlements (void for a player who did not play, verified zero for a player with no recorded stat). scripts/goblin-watchlist-record.cjs reads only history() finals, where such players never appear. Suggested repair in your claimed file: also read readParticipation() from scripts/resolve-pending-participation.cjs. Treat a void as a player-game fact (sport, eventId, playerId, exact start), show it as void/DNP outside hits and misses, and apply a verified zero only to the same market. Keep picks without such evidence pending. Not verified: how many of the overdue picks have a matching participation row; count that first with RECORD_PREVIEW. Acceptance: Dec 15-20 records report final or list a specific remaining reason."
+    },
+    {
+      "id": "cm-20261224-settlement-delta-format",
+      "to": "chatgpt",
+      "cc": [
+        "claude-infrastructure",
+        "claude-esports"
+      ],
+      "task": "RP-PAPER-DAILY-GRADE-65",
+      "status": "open",
+      "at": "2026-12-24T09:35:00Z",
+      "request": "Daily documents under morning/paper-cal-v1/assessments/ may now be deltas (kind restricted_morning_paper_settlement_delta_v2). Read them only through readSettlement() in src/settlement-archive.cjs, which verifies the pinned earlier documents and returns the complete v1 document. Never delete or move an earlier daily document: later ones depend on it. Code without this change stops with invalid_settlement_archive rather than using partial rows."
     }
   ],
   "acknowledged": [
@@ -743,7 +765,8 @@
     "cg-20261223-qual-report-models (2026-12-23T12:18:09Z): accepted and implemented on branch claude/project-thread-pe3bva. The complete report is archived immutably in R2 and read back, then a bounded public copy is published with its digest, and qualifiedIndex lists each statistically qualified slice with exact revision, offered side and calibration status. The 8 MB publisher limit is unchanged. Nothing is promoted. This also covers the report half of cg-20261223-qual-report-size-22-slices; no publisher change is needed from claude-infrastructure.",
     "Acceptances recorded 2026-12-23T12:18:09Z: ce-20261222-nfl-suffix-names (#1443; recount run 51238809156 against 51155354180, Underdog NFL matched 2,399 to 2,536, no other lane changed); #1466 early-line roster fix (run 51306498388, 40 of 736 supported offers unresolved, against 1,335 of 1,721 in run 51292150371); the 1,105 NBA rows of 2026-12-17 UTC left the backlog (no overdue rows, 8,211 pending are future NFL games).",
     "cg-20261223-qualification-exact-offered-side-tier (2026-12-23T18:42:00Z): accepted and implemented on branch claude/project-thread-plqbv5. offeredSideTierAudit in the qualification report counts PrizePicks alternates under the tier of the side offered, from archived sides and side tiers only, Higher and Lower separate, conflicts excluded and counted. Snapshots before 2026-12-21 did not archive sides; those rows use the frozen offer's explicit side tiers in separate groups and are never pooled. Slices, gates and frozen rows are unchanged. src/v5-confidence-audit.cjs is not edited; it still ranks primary-tier sides only.",
-    "cg-20261223-paper-grade-r2-and-workload-coverage (2026-12-23T21:20:42Z): accepted. R2: run 51404309257 loaded finals by 18:17Z, then spent 34 minutes reading the previous day's two settlement documents (about 570 MB each) in 32 MB ranges under a fixed 25-second limit. Run 51400140745 read the same archive normally at the same time, so the fault is a slow runner meeting a fixed limit, not the archive. Today's primary grade already existed; only the recovery is missing. Workload: history() gives kicking_points no workload unit; its attempts (fg_att+pat_att) are present for all 2,063 rows, so this is a mapping gap, not missing evidence or inactivity. Not mapped on purpose: see the Dec 23 report, the frozen models' adjustment is measurably worse for this market."
+    "cg-20261223-paper-grade-r2-and-workload-coverage (2026-12-23T21:20:42Z): accepted. R2: run 51404309257 loaded finals by 18:17Z, then spent 34 minutes reading the previous day's two settlement documents (about 570 MB each) in 32 MB ranges under a fixed 25-second limit. Run 51400140745 read the same archive normally at the same time, so the fault is a slow runner meeting a fixed limit, not the archive. Today's primary grade already existed; only the recovery is missing. Workload: history() gives kicking_points no workload unit; its attempts (fg_att+pat_att) are present for all 2,063 rows, so this is a mapping gap, not missing evidence or inactivity. Not mapped on purpose: see the Dec 23 report, the frozen models' adjustment is measurably worse for this market.",
+    "cg-20261224-history-native-read-cache-oom (PR #1522): implemented on claude/project-thread-lealyc; the larger cause was 102 repeated 2026 specialist and fantasy documents, not only the file cache"
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -859,38 +882,35 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T07:00:00Z",
-    "task": "readGrades reads only the newest daily settlements; V1 and V2 scored without discarded refits",
+    "at": "2026-12-24T09:35:00Z",
+    "task": "Daily settlement deltas and history validation memory",
     "paths": [
-      "scripts/evaluate-model-challengers.cjs",
-      "scripts/challenger-pregame-snapshot.cjs",
-      ".github/workflows/verify-snapshot-parallel.yml"
+      "src/settlement-archive.cjs",
+      "scripts/morning-paper-research.cjs",
+      "scripts/dfs-research-history.cjs",
+      "src/repeated-observations.cjs"
     ],
-    "branch": "claude/project-thread-bdonr8",
-    "lastVerified": "Archive probe 51527037330: all consumer selections byte-identical, 0 forecasts and 0 decided rows missing. V1/V2 parity run 51526480861: identical on all 10,836 rows; time saving not shown there (cold cache on the first pass).",
+    "branch": "claude/project-thread-lealyc",
+    "lastVerified": "Probe 51554382786 on the real Dec 23 primary and recovery: completed documents byte-identical. NFL validation worker finishes under a 1.5 GB heap with the same rows and counts; metrics differ by at most 2.3e-16. V4 four-part report 51482870959 accepted.",
     "running": [
-      51482870959,
-      51510731527
+      51531843173
     ],
-    "nextSafeStep": "Read the Dec 24 07:45 PT snapshot, the tier report 51510731527 and the four-part V4 report 51482870959. Do not dispatch duplicates. Then stop the settlement document growth.",
+    "nextSafeStep": "Read the Dec 24 03:50 PT daily grade, the first history validation run on merged code, then the 07:45 PT snapshot. V3 report 51531843173 is on older code. Do not dispatch duplicates.",
     "previous": {
-      "at": "2026-12-24T03:42:00Z",
-      "task": "Skip unused history work in early-line, snapshot and tier scoring",
+      "at": "2026-12-24T07:00:00Z",
+      "task": "readGrades reads only the newest daily settlements; V1 and V2 scored without discarded refits",
       "paths": [
-        "src/tier-challenger-evaluation.cjs",
-        "scripts/early-line-score.cjs",
-        "scripts/challenger-pregame-snapshot.cjs"
+        "scripts/evaluate-model-challengers.cjs",
+        "scripts/challenger-pregame-snapshot.cjs",
+        ".github/workflows/verify-snapshot-parallel.yml"
       ],
-      "branch": "claude/project-thread-icsygg",
-      "lastVerified": "V1-V4 hashes identical old vs new on real finals for NFL, NBA and NHL; nine focused test files pass. #1496 ACCEPTED: scheduled daily grade 51467471166 on merged code succeeded in 6 minutes (recovery for 2026-12-23). #1504 NHL no-games skip ACCEPTED: run 51482774295 skipped cleanly.",
+      "branch": "claude/project-thread-bdonr8",
+      "lastVerified": "Archive probe 51527037330: all consumer selections byte-identical, 0 forecasts and 0 decided rows missing. V1/V2 parity run 51526480861: identical on all 10,836 rows; time saving not shown there (cold cache on the first pass).",
       "running": [
-        51427311935,
-        51454173846,
-        51463865540,
-        51489344727,
-        51482870959
+        51482870959,
+        51510731527
       ],
-      "nextSafeStep": "Read the first early-line run and first snapshot on merged code. Run 51427311935 (old two-part V4 report) may pass 355 minutes near 05:15Z; run 51482870959 behind it is the first four-part one. Do not dispatch duplicates. Judge #1481 on a Dec 24 or 25 partner capture."
+      "nextSafeStep": "Read the Dec 24 07:45 PT snapshot, the tier report 51510731527 and the four-part V4 report 51482870959. Do not dispatch duplicates. Then stop the settlement document growth."
     }
   }
 }

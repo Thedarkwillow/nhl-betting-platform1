@@ -181,3 +181,32 @@ Passing the `oneCutoff` option from #1523 fixes it locally. Same NFL cutoff, bot
 | Rows after cleaning | 640,740 | 640,740 |
 
 The cleaned rows are the same set in a different order, and the 150 test scopes are byte-identical. The step that attaches archived packets was not checked. Handoff: `cm-20261224-readiness-nfl-one-cutoff`.
+
+## Run started 15:15 UTC (07:15 PT)
+
+### The Odds API NFL research job ran out of memory
+
+The 06:05 PT Odds API recovery run ([51600889094](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51600889094)) captured its events and verified them in the archive. Its second job, which evaluates the archived non-NBA lines against past results, then failed with a full 4 GB heap. The cause is the one already fixed for history validation (#1523) and context readiness (#1534): repeated NFL archive rows.
+
+That job now uses the same single-cutoff reader for NFL events. NBA and NHL are unchanged. Local comparison on the current archive, same NFL cutoff:
+
+| | Before | Now |
+| --- | --- | --- |
+| History rows loaded | 5,665,222 | 518,937 |
+| Peak heap while evaluating | 7,161 MB | 666 MB |
+| Evaluated rows | 3,459 | 3,459, byte-identical |
+
+- **Scope of the check:** 30 markets for the players of eight teams, using a constructed schedule and lines. The archived team and injury packets were not attached.
+- **What was lost:** the 06:00 research file for the NFL events. The captured lines are safe. No forecast freeze depends on that file, and it was not replayed.
+- **Not accepted yet:** needs a recovery run on merged code that archives new NFL events. Runs that skip an already captured slot do not count.
+
+### Acceptances
+
+- **Faster grade report (#1531):** accepted. In run [51602042383](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51602042383) the sportsbook step took 6.9 minutes, against 21.1 in run 51582032283. It matched 294 of 298 events and resolved 18,342 of 18,553 rows, the same counts as the report before it.
+
+### Other checks
+
+- **Pending forecasts, 14:32 UTC:** 16,687, all NFL games not yet played.
+- **Qualification report, 14:08 UTC:** 46 slices pass the gates and 32 of those beat a constant 50% forecast. None is independently calibrated, and nothing was promoted. The calibration check needs 20 training slates and 10 later held-out slates, and no slice has reached a held-out slate yet.
+- **07:45 PT snapshot:** due after this checkpoint. It is the first on the faster scoring code (#1509, #1517).
+- **Roadmap:** unchanged. No task met its acceptance criteria in this run.

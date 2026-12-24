@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-24T12:48:00Z",
+  "updatedAt": "2026-12-24T15:42:42Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -136,7 +136,7 @@
         "scripts/report-sportsbook-discrepancy.cjs",
         "test/sportsbook-discrepancy-research.test.cjs"
       ],
-      "next": "Read the first paper-grade run on merged code: the sportsbook step should drop well below 24 minutes with about the same event and row matches. Earlier: measure match rate by market after tonight's grading; no spend change",
+      "next": "Runtime accepted (#1531): in paper-grade run 51602042383 the sportsbook step took 6.9 minutes against 21.1 in 51582032283, with 294 of 298 events matched and 18,342 of 18,553 rows resolved. Measure match rate by market; no spend change. Earlier: Read the first paper-grade run on merged code: the sportsbook step should drop well below 24 minutes with about the same event and row matches. Earlier: measure match rate by market after tonight's grading; no spend change",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)"
     },
     {
@@ -443,6 +443,19 @@
         "test/verify-snapshot-parallel.test.cjs"
       ],
       "next": "Early-line half accepted: runs 51538410610, 51540704128 and 51545546678 froze on merged code; score_v1 506 to 638 s (883 to 926 before), read_grades 101 to 148 s. score_v2 787 to 842 s, inside its earlier 574 to 986 s range, so no V2 saving is shown. Left: first pregame snapshot on merged code (Dec 24 07:45 PT)."
+    },
+    {
+      "task": "ODDS-DFS-RESEARCH-NFL-HEAP",
+      "status": "active",
+      "claimedAt": "2026-12-24T15:42:42Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-60djyy",
+      "paths": [
+        "scripts/odds-dfs-model-input.cjs (integrate history reader only)",
+        "test/odds-dfs-board-recovery.test.cjs"
+      ],
+      "note": "Run 51600889094 (06:05 PT) captured and read back every archived event, then its legacy-research job ran out of memory loading NFL history (4 GB heap). NFL events now use the single-cutoff reader from #1523. Local check on the current archive: 3,459 evaluated NFL rows byte-identical both ways; peak heap 7,161 MB before, 666 MB after. Capture, credits, freezes and frozen models unchanged.",
+      "next": "Accept on the first Odds API DFS board recovery run on merged code that archives new NFL events: legacy-research succeeds with NFL researchRows above 0. Runs that skip an already captured slot do not count."
     }
   ],
   "handoffs": [
@@ -892,37 +905,33 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T12:48:00Z",
-    "task": "Paper-grade report runtime: sportsbook identity lookups reuse one verified archive copy",
+    "at": "2026-12-24T15:42:42Z",
+    "task": "NFL out-of-memory failure in the Odds API DFS research job",
     "paths": [
-      "scripts/report-sportsbook-discrepancy.cjs",
-      "scripts/evaluate-challenger-v5.cjs",
-      "test/sportsbook-discrepancy-research.test.cjs"
+      "scripts/odds-dfs-model-input.cjs",
+      "test/odds-dfs-board-recovery.test.cjs"
     ],
-    "branch": "claude/project-thread-ph87bv",
-    "lastVerified": "Cached and fresh identity events identical at clocks with real upcoming games; ten NFL clocks 52.4 s to 5.7 s locally. #1523 history validation accepted.",
-    "running": [
-      51569270781,
-      51556762847,
-      51580073434,
-      51576067579
-    ],
-    "nextSafeStep": "#1531 merged 12:30Z (925d944c). Check chatgpt's answer to cm-20261224-readiness-nfl-one-cutoff; if the path is released, apply that one-line fix. Read the first paper-grade run on merged code, the next daily grade (first settlement stored as changes only), and the 07:45 PT snapshot (#1509 and #1517 snapshot halves). The listed runs are on older code. Do not dispatch duplicates.",
+    "branch": "claude/project-thread-60djyy",
+    "lastVerified": "3,459 NFL rows byte-identical with both readers; 23 focused tests pass. #1531 runtime accepted.",
+    "running": [],
+    "nextSafeStep": "Read the first DFS recovery run on merged code with new NFL events (09:05 PT slot at the earliest), the Dec 24 07:45 PT snapshot (#1509 and #1517 snapshot halves) and the next daily grade (first settlement stored as changes only). The V2, V4, tier and grade reports held until 07:40 PT have published. Do not dispatch duplicates.",
     "previous": {
-      "at": "2026-12-24T09:35:00Z",
-      "task": "Daily settlement deltas and history validation memory",
+      "at": "2026-12-24T12:48:00Z",
+      "task": "Paper-grade report runtime: sportsbook identity lookups reuse one verified archive copy",
       "paths": [
-        "src/settlement-archive.cjs",
-        "scripts/morning-paper-research.cjs",
-        "scripts/dfs-research-history.cjs",
-        "src/repeated-observations.cjs"
+        "scripts/report-sportsbook-discrepancy.cjs",
+        "scripts/evaluate-challenger-v5.cjs",
+        "test/sportsbook-discrepancy-research.test.cjs"
       ],
-      "branch": "claude/project-thread-lealyc",
-      "lastVerified": "Probe 51554382786 on the real Dec 23 primary and recovery: completed documents byte-identical. NFL validation worker finishes under a 1.5 GB heap with the same rows and counts; metrics differ by at most 2.3e-16. V4 four-part report 51482870959 accepted.",
+      "branch": "claude/project-thread-ph87bv",
+      "lastVerified": "Cached and fresh identity events identical at clocks with real upcoming games; ten NFL clocks 52.4 s to 5.7 s locally. #1523 history validation accepted.",
       "running": [
-        51531843173
+        51569270781,
+        51556762847,
+        51580073434,
+        51576067579
       ],
-      "nextSafeStep": "Read the Dec 24 03:50 PT daily grade, the first history validation run on merged code, then the 07:45 PT snapshot. V3 report 51531843173 is on older code. Do not dispatch duplicates."
+      "nextSafeStep": "#1531 merged 12:30Z (925d944c). Check chatgpt's answer to cm-20261224-readiness-nfl-one-cutoff; if the path is released, apply that one-line fix. Read the first paper-grade run on merged code, the next daily grade (first settlement stored as changes only), and the 07:45 PT snapshot (#1509 and #1517 snapshot halves). The listed runs are on older code. Do not dispatch duplicates."
     }
   }
 }

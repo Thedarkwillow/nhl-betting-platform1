@@ -64,9 +64,10 @@ function evaluate(doc,sport,events,hist,options={}){
  }
  return {rows,counts,eventMatched:!!event,identityEvidenceAfterCapture:!!event&&(dt(event.observedAt)>at||rows.some(r=>r.identityEvidenceAfterCapture))};
 }
-async function integrate(report,a,{identities=async (at,sport)=>(await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>build(ROOT,at,{sport}).events})).events,prior=(at,sport)=>history(ROOT,at,sport),laterEvents=[],identityCutoff=null,prospective=null}={}){
+async function integrate(report,a,{identities=async (at,sport)=>(await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>build(ROOT,at,{sport}).events})).events,prior=(at,sport)=>loadHistory(ROOT,at,sport,sport==="NFL"?{oneCutoff:true}:{}),loadHistory=history,laterEvents=[],identityCutoff=null,prospective=null}={}){
  const out={status:"source_research_evaluated",modelApproved:false,prospectiveFreeze:false,rawRowsPublished:0,events:[]};
  // Keep at most one event history and do not load it at all without an independent event match.
+ // Each event is read once at its own clock, so repeated NFL archive rows are not needed (they filled a 4 GB heap).
  for(const e of report.events??[]){
   if(!e.archiveReadbackVerified)continue;
   const lane=report.archiveLane??"odds-dfs";if(!["odds-dfs","odds-dfs-scheduled"].includes(lane)&&!(report.trigger==="workflow_dispatch"&&/^odds-dfs-nba-manual-\d+$/.test(lane)&&e.sport==="NBA"))throw Error("unknown_archive_lane");

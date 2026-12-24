@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T08:56:30Z",
+  "updatedAt": "2026-12-24T09:56:25Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -716,12 +716,13 @@
         "scripts/collect-nba-espn-history.cjs",
         "test/collect-nba-espn-history.test.cjs"
       ],
-      "lastVerified": "8 focused local tests passed; five applicable hosted CI green, #1376 merged 81d080f6 at Dec22 00:48 PT. Actual premerge recovery 51009439630: 200 requests existing slot, 2 archives verified, 93 espn_box_values, 11 espn_player_identity, 4 espn_box_totals quarantined; no paid calls.\nDec22 21:51 PT actual 51255279511/job158331013783: 200 requests at existing cap, 2 archives/2 zone verified, 94 generic box values, 9 identity, 4 total quarantines; no paid/BDL. Two reproduced false-acceptance defects fixed in branch; actual causes of 94 unknown.\n#1454 merged e9d4d1a9ad85167e47ec0d8eefccfc8f8dbcd11c after all five applicable checks successful, two intentional skips.",
+      "lastVerified": "8 focused local tests passed; five applicable hosted CI green, #1376 merged 81d080f6 at Dec22 00:48 PT. Actual premerge recovery 51009439630: 200 requests existing slot, 2 archives verified, 93 espn_box_values, 11 espn_player_identity, 4 espn_box_totals quarantined; no paid calls.\nDec22 21:51 PT actual 51255279511/job158331013783: 200 requests at existing cap, 2 archives/2 zone verified, 94 generic box values, 9 identity, 4 total quarantines; no paid/BDL. Two reproduced false-acceptance defects fixed in branch; actual causes of 94 unknown.\n#1454 merged e9d4d1a9ad85167e47ec0d8eefccfc8f8dbcd11c after all five applicable checks successful, two intentional skips. | #1524 exact 29d2c19a243098a4de51bba5bd64836de2c76a09, red→green duplicate source athlete identity and DNP-conflict regression, 11/11 selected pure tests, hosted CI pending.",
       "next": "Verify next ordinary ESPN recovery with field-specific diagnostics, strict counts and explicit DNP; no duplicate request or inference that historical rejects were those defects.",
       "dependsOn": "Existing owner standing scope; unclaimed exact paths; no competing source workflow or new paid request. No edit to Models native-workload report.",
       "prs": [
         1376,
-        1454
+        1454,
+        1524
       ]
     },
     {
@@ -856,8 +857,8 @@
         1465,
         1468
       ],
-      "lastVerified": "#1465 merged; actual ordinary 51308046935 / 158500406485: 12 attempts and 12 immutable attempt receipts, zero verified quarter games (11 missing scorer report/template header, 1 rebound mismatch), 0 prior hold skips. #1468 same UTC-day exact ESPN minutes-reject hold merged 276ee366 after 5 applicable checks; premerge 51308997689 / 158503833271 200 requests zero archives, 94 malformed minutes; postmerge holds unverified.",
-      "next": "Inspect next ordinary quarter and ESPN source recovery counts, match exact target identity and rejected source digest; no retry of same held minute rejection, no source or statistical gate change.",
+      "lastVerified": "#1465 production hold verified: run 51558103325 job 159346904357, 12 actual quarter requests, 12 new attempt receipts, 101 excluded prior attempts, 0 accepted; actual diagnostic first lines NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S / REPORT / FINAL BOX. Exact unmodified parser drops two-line header in local red test; 4/4 pure cases pass with exact header recombination only. No claim actual 12 games recover until permitted subsequent source readback.",
+      "next": "Separate parser claim below; retain all date, scope, stat-total, roster, hold and source guards.",
       "dependsOn": "No other lane or open PR claims these exact paths; existing manual traditional history workflow scope unchanged. No edits to Models-owned recovery wrapper, frozen forecasts or source policy."
     },
     {
@@ -948,6 +949,19 @@
       "lastVerified": "Paper grade summary 51530217183/job159254993498 real context-holds step reached ~4047 MiB heap then context_holds_skipped; wrapper succeeded at later qualification step. Last valid context report Dec23 22:14Z/387 decision docs. Local red-to-green 4/4 tests and isolated 2.2M fixture records, 1000 grade rows under 128 MiB old-space max. No live production proof yet. #1520 all six applicable hosted suites passed, merged fac59d2a337afa7741ed89b5a6da999a16d35290 at 00:49 PT Dec24.",
       "next": "Read next actual ordinary paper-grade summary and context report phase/digest. No duplicate job or checklist completion before actual readback.",
       "dependsOn": "Existing readHolds/readReforecasts and exact grade loader unchanged. Shared writer/reader claims intentionally excluded; no schedule, paid calls, frozen model or qualification changes."
+    },
+    {
+      "task": "RP-NBA-ESPN-HISTORY-92 / RP-PUBLIC-MATCHUP-DETAIL-63 — NBA OFFICIAL SCORER WRAPPED HEADER",
+      "status": "active",
+      "paths": [
+        "scripts/nba-official-gamebook-periods.cjs",
+        "test/nba-official-gamebook-periods.test.cjs",
+        "docs/development-reports/2026-12-24-nba-quarter-wrapped-header.md"
+      ],
+      "prs": [],
+      "lastVerified": "Actual run 51558103325 / 159346904357, 12 no_scorer_report_pages, first header split exactly into NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S and REPORT. Pure fixture red on exact current source, 4/4 passed after normalized only exact two-line header. Existing acceptance unchanged.",
+      "next": "Once claim merged, open narrow source/test/report PR. Recombine only if lines[0] exactly NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S and lines[1] exactly REPORT, then continue exact existing date/scope/table/totals/identity gate. Scratch nba-quarter-header-local prepared. All applicable hosted CI and ordinary source run required. No repeated held targets.",
+      "dependsOn": "No competing active claims or open PR path overlap; preserve restricted raw archives, unchanged 24-hour rejection holds and no additional sources/cost/schedule."
     }
   ],
   "handoffs": [

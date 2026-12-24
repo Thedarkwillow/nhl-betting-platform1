@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-24T01:55:00Z",
+  "updatedAt": "2026-12-24T05:10:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -276,7 +276,7 @@
     },
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / TEMP-WATCHLIST-RECORDS",
-      "status": "active (verification)",
+      "status": "active",
       "claimedAt": "2026-12-22T11:05:00Z",
       "paths": [
         "scripts/goblin-watchlist-record.cjs",
@@ -285,9 +285,9 @@
       "prs": [
         1387
       ],
-      "branch": "claude-infra/2026-12-22-watchlist-record-labels-priority",
+      "branch": "claude-infra/2026-12-23-watchlist-record-participation",
       "dependsOn": "cg-20261222-watchlist-record-handback (chatgpt.json, PR #1385). Sender scripts/discord-bot-destinations.cjs and .github/workflows/goblin-watchlist-record.yml are NOT claimed and not edited.",
-      "next": "#1387 merged d1c2f7e2 (2026-12-22 03:25 PT). Verify the next ordinary scheduled record run on main: Dec21 plan0 logs record_delivery_partial with remaining until done, Dec21 first, checkpoint sorted. Remaining after 51022526708: 22 Goblin / 12 Standard parts at the unchanged cap. Known trade-off: PR preview 51038314503 reached the 12 min budget and deferred Dec13 and Dec22 (kept in checkpoint). If runs routinely exceed 12 min, the oldest held date (Dec13 legacy, overdue finals) can be deferred repeatedly; propose a fair rotation only after reviewing production timings."
+      "next": "Handoff cm-20261224-watchlist-record-dnp-voids: record also reads readParticipation() (read-only import of scripts/resolve-pending-participation.cjs). Void = player-game fact (sport, eventId, playerId, exact start) shown as void/DNP outside hits/misses; verified zero only for the same full-game market; a DNP contradicted by an official final for that player-game stays pending (participation_conflict). Read once per run back to the oldest open date. Verify: PR replay preview settledBy counts, then the next main record run closes Dec 15-20 or names the remaining reason."
     }
   ],
   "handoffs": [
@@ -492,7 +492,8 @@
     "cg-20261222-nhl-market-side-record (received 2026-12-22 12:50 UTC; implemented as counts-only log line in PR for branch claude-infra/2026-12-22-nhl-market-side-counts; sender closes after production evidence)",
     "cm-2026-12-22-runner-saturation (received 2026-12-23 10:50 UTC; this lane adds no long parallel jobs before 09:00 PT. Next: counts-only queued-time measurement for grade/freeze jobs in workflow-failure-supervisor, alert design reviewed before any new Discord message; no paid capacity)",
     "cg-20261223-qual-report-size-22-slices (received 2026-12-23 15:45 UTC; addressed by #1475, merged 12:26Z: paper grade summary 51341815470 archived the full 8.2 MB report (sha256 11bfb798...) and published a 6.2 MB bounded copy, status published_and_verified commit 885b99c7, slices/gates/rejections untrimmed, 22 qualified slices. Sender may close after its own check of the per-slice independent calibration flag.)",
-    "cm-20261223-nhl-no-games (received 2026-12-23 18:50 UTC; verified: 9 AM partner receipts 51389769183/51394008531/51398137283 succeeded after #1481. No action needed; sender may close.)"
+    "cm-20261223-nhl-no-games (received 2026-12-23 18:50 UTC; verified: 9 AM partner receipts 51389769183/51394008531/51398137283 succeeded after #1481. No action needed; sender may close.)",
+    "cm-20261224-watchlist-record-dnp-voids (received 2026-12-24 04:50 UTC by the scheduled run; accepted in the claimed scripts/goblin-watchlist-record.cjs; PR claude-infra/2026-12-23-watchlist-record-participation reads participation settlements; acceptance (Dec 15-20 final or named reason) pending production evidence)"
   ],
   "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
@@ -546,16 +547,18 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T01:55:00Z",
-    "task": "17:45 PT scheduled run: failure review; closed ci-20261223-discord-unconfirmed-claims",
+    "at": "2026-12-24T05:10:00Z",
+    "task": "20:45 PT scheduled run: handoff cm-20261224-watchlist-record-dnp-voids",
     "paths": [
+      "scripts/goblin-watchlist-record.cjs",
+      "test/watchlist-rolling-record.test.cjs",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-23-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-1745-discord-recovered",
-    "lastVerified": "Discord 51479225707 production_delivered with 0 unconfirmed claims. Other failures since 22:55Z recovered on later runs or are owned elsewhere: NHL pregame intel 51435760957/51464366505 (claude-models NHL-PREGAME-CONTEXT-NO-GAMES, push run 51482774295 succeeded); Neon intake failures are the quota lock.",
+    "branch": "claude-infra/2026-12-23-watchlist-record-participation",
+    "lastVerified": "Local: watchlist record + related tests 162/162 pass. Failures since 01:30Z recovered on later runs (NFL native history 51484536725 -> 51508200785; NHL rankings 51483744293 -> 51485806631) or are the Neon quota lock (51491244524).",
     "running": [],
-    "next": "Check Dec 25 6/9 AM Odds API captures include NFL events. Counts-only queued-time measurement for grade/freeze jobs (cm-2026-12-22-runner-saturation). Neon locked until 2027-01-01."
+    "next": "Read the PR replay preview settledBy/pendingReasons for Dec 15-20; after merge, verify the next main record run. Then Dec 25 Odds API NFL capture check; Neon locked until 2027-01-01."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -586,16 +589,16 @@
     "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
   },
   "previousCheckpoint": {
-    "at": "2026-12-23T22:55:00Z",
-    "task": "14:45 PT scheduled run: workflow failure review; Discord unconfirmed-claims handoff to chatgpt",
+    "at": "2026-12-24T01:55:00Z",
+    "task": "17:45 PT scheduled run: failure review; closed ci-20261223-discord-unconfirmed-claims",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-23-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-1445-discord-unconfirmed",
-    "lastVerified": "Only failures since 00:00Z are Elite Strikers Discord production alerts 51442156454, 51443300282 and 51449841822 (production_delivery_unconfirmed, unconfirmedClaims 2, failed 0). Cancelled runs 22:14-22:34Z are concurrency supersessions from website report commits. Sender is claimed by chatgpt; handed off, not edited.",
+    "branch": "claude-infra/2026-12-23-1745-discord-recovered",
+    "lastVerified": "Discord 51479225707 production_delivered with 0 unconfirmed claims. Other failures since 22:55Z recovered on later runs or are owned elsewhere: NHL pregame intel 51435760957/51464366505 (claude-models NHL-PREGAME-CONTEXT-NO-GAMES, push run 51482774295 succeeded); Neon intake failures are the quota lock.",
     "running": [],
-    "next": "Read ci-20261223-discord-unconfirmed-claims response and the outcome of 51453257325. Check Dec 25 6/9 AM Odds API captures include NFL events. Counts-only queued-time measurement for grade/freeze jobs (cm-2026-12-22-runner-saturation). Neon locked until 2027-01-01."
+    "next": "Check Dec 25 6/9 AM Odds API captures include NFL events. Counts-only queued-time measurement for grade/freeze jobs (cm-2026-12-22-runner-saturation). Neon locked until 2027-01-01."
   },
   "pendingRequests": [
     {

@@ -77,25 +77,56 @@ async function readPosts(a,date){
  for(const d of await readManifests(a,date))for(const m of d.members){const k=pickKey(m);if(!picks.has(k))picks.set(k,m);}
  return [...picks.values()];
 }
-// identities: Map offerId -> {playerId,eventId,startAt}; finals: history() rows (official finals only).
-function gradePicks(picks,identities,finals,now){
- const by=new Map();
+// Participation settlements (handoff cm-20261224-watchlist-record-dnp-voids): the same immutable chain the daily
+// paper grade reads (scripts/resolve-pending-participation.cjs readParticipation). A void is a player-game fact
+// (sport, eventId, playerId, exact start) with positive non-participation evidence; a verified zero applies only to
+// the same full-game market. Anything else stays pending. Early records carry the reason only in evidence.source.
+const VOID_REASONS=new Set(["did_not_play","did_not_dress","officially_inactive","active_no_snap","not_on_game_day_roster_no_snap"]);
+const voidReason=r=>r.settlement?.reason??({espn_box_did_not_play_reconciled_to_official_box:"did_not_play",nhl_official_boxscore_complete_dressed_list:"did_not_dress"})[r.settlement?.source]??null;
+const startOf=r=>r.startAt??r.identity?.startAt;
+function participationIndex(rows,now){
+ const voids=new Map(),zeros=new Map(),{ZERO_VERIFIED}=require("./resolve-pending-participation.cjs");
+ const put=(m,k,v)=>{const u=m.get(k);if(!m.has(k))m.set(k,v);else if(u&&dt(u.startAt)!==dt(v.startAt))m.set(k,null);};
+ for(const r of rows??[]){
+  if(!r?.settlement?.rule||!r.sport||r.playerId==null||r.eventId==null||!Number.isFinite(dt(startOf(r))))continue;
+  if(r.settlement.resolvedAt&&!(dt(r.settlement.resolvedAt)<=now))continue;
+  if(r.outcome==="void"){const why=voidReason(r);if(VOID_REASONS.has(why))put(voids,key([r.sport,String(r.playerId),String(r.eventId)]),{startAt:startOf(r),reason:why});continue;}
+  if(["higher","lower","push"].includes(r.outcome)&&r.actual===0&&r.settlement.reason==="participated_no_stat_recorded"&&ZERO_VERIFIED.has(r.settlement.verification)&&
+   (r.period??"full_game")==="full_game"&&(r.settlement.period??"full_game")==="full_game"&&r.market)
+   put(zeros,key([r.sport,r.market,String(r.playerId),String(r.eventId)]),{startAt:startOf(r)});
+ }
+ return {voids,zeros};
+}
+// identities: Map offerId -> {playerId,eventId,startAt}; finals: history() rows (official finals only);
+// participation: participation settlement rows (optional).
+function gradePicks(picks,identities,finals,now,participation=[]){
+ const by=new Map(),appeared=new Set();
  for(const v of finals){
   if(v?.officialFinal!==true||!Number.isSafeInteger(v.value)||!(dt(v.availableAt)<=now))continue;
+  appeared.add(key([v.sport,String(v.playerId),String(v.eventId)]));
   const k=key([v.sport,v.market,String(v.playerId),String(v.eventId)]),u=by.get(k);
   if(!by.has(k))by.set(k,v);else if(u&&(u.value!==v.value||dt(u.startAt)!==dt(v.startAt)))by.set(k,null);
  }
+ const {voids,zeros}=participationIndex(participation,now);
+ const grade=(p,value,extra={})=>{const higher=value>p.line,lower=value<p.line;
+  return {...p,outcome:!higher&&!lower?"push":(p.side==="Higher"?higher:lower)?"hit":"miss",actual:value,...extra};};
  return picks.map(p=>{
   const id=identities.get(identityKey(p));
   const notStarted=!(dt(p.gameStartAt)<=now);
   if(!id||dt(id.startAt)!==dt(p.gameStartAt))return {...p,outcome:"pending",reason:"identity_unresolved",pendingKind:"grading_error"};
+  const game=key([p.sport,String(id.playerId),String(id.eventId)]),v=voids.get(game);
+  const dnp=v&&dt(v.startAt)===dt(p.gameStartAt)?v:null;
+  // An official final for the same player and game contradicts a did-not-play record: hold it for review.
+  if(dnp&&appeared.has(game))return {...p,outcome:"pending",reason:"participation_conflict",pendingKind:"grading_error"};
+  if(dnp)return {...p,outcome:"void",reason:dnp.reason};
   const f=by.get(key([p.sport,p.market,String(id.playerId),String(id.eventId)]));
   if(f===null)return {...p,outcome:"pending",reason:"conflicting_finals",pendingKind:"grading_error"};
-  if(!f||dt(f.startAt)!==dt(p.gameStartAt)||!(dt(f.availableAt)>dt(f.startAt)))return {...p,outcome:"pending",reason:"final_missing",
-   pendingKind:notStarted?"not_started":now-dt(p.gameStartAt)<AWAIT_FINAL_MS?"awaiting_final":"final_overdue"};
-  const higher=f.value>p.line,lower=f.value<p.line;
-  const outcome=!higher&&!lower?"push":(p.side==="Higher"?higher:lower)?"hit":"miss";
-  return {...p,outcome,actual:f.value};
+  if(!f||dt(f.startAt)!==dt(p.gameStartAt)||!(dt(f.availableAt)>dt(f.startAt))){
+   const z=!f&&Number.isFinite(p.line)?zeros.get(key([p.sport,p.market,String(id.playerId),String(id.eventId)])):null;
+   if(z&&dt(z.startAt)===dt(p.gameStartAt))return grade(p,0,{settledBy:"verified_zero"});
+   return {...p,outcome:"pending",reason:"final_missing",
+   pendingKind:notStarted?"not_started":now-dt(p.gameStartAt)<AWAIT_FINAL_MS?"awaiting_final":"final_overdue"};}
+  return grade(p,f.value);
  });
 }
 // Owner request (PR #1387 comment 7947987804, handoff cg-20261222-nhl-market-side-record): counts only for NHL
@@ -114,7 +145,7 @@ function marketSideAdd(acc,date,tier,graded){
  }
 }
 function marketSideSummary(acc,dates){
- const rows=[...acc.values()].map(b=>({tier:b.tier,market:b.market,line:b.line,side:b.side,decided:b.hit+b.miss,hit:b.hit,miss:b.miss,push:b.push,pending:b.pending,
+ const rows=[...acc.values()].map(b=>({tier:b.tier,market:b.market,line:b.line,side:b.side,decided:b.hit+b.miss,hit:b.hit,miss:b.miss,push:b.push,...(b.void?{void:b.void}:{}),pending:b.pending,
   pendingKinds:b.pendingKinds,games:b.games.size,slates:b.slates.size,hitRateWilson95:wilson(b.hit,b.hit+b.miss)})).sort((x,y)=>key([x.tier,x.market,x.line,x.side])<key([y.tier,y.market,y.line,y.side])?-1:1);
  const present=new Set(rows.map(r=>r.market));
  return {status:"nhl_market_side_counts",countsOnly:true,datesGraded:[...dates].sort(),absent:NHL_MARKET_SIDE.filter(m=>!present.has(m)),rows};
@@ -134,31 +165,32 @@ function recordItems(date,graded,tier="goblin",{mode="final",fresh=null,revised=
  if(!graded.length)return [];
  if(mode==="update"&&(!Array.isArray(fresh)||!fresh.length))return [];
  if(mode!=="final"&&!Array.isArray(fresh))return [];
- const c=o=>graded.filter(g=>g.outcome===o).length,hits=c("hit"),misses=c("miss"),pushes=c("push"),pending=c("pending");
+ const c=o=>graded.filter(g=>g.outcome===o).length,hits=c("hit"),misses=c("miss"),pushes=c("push"),voids=c("void"),pending=c("pending");
  const rate=(h,m)=>h+m?(100*h/(h+m)).toFixed(1)+"%":"n/a";
  const sports=[...new Set(graded.map(g=>g.sport))].sort().map(s=>{const x=graded.filter(g=>g.sport===s),h=x.filter(g=>g.outcome==="hit").length,m=x.filter(g=>g.outcome==="miss").length;return s+" "+h+"/"+(h+m)+" ("+rate(h,m)+")";});
  const games=new Map();for(const g of graded){const k=key([g.sport,g.gameStartAt,[g.team,g.opponent].sort()]);if(!games.has(k))games.set(k,[]);games.get(k).push(g);}
  const topLine=(x,label)=>{const buckets=new Map();for(const g of x){const k=key([g.sport,g.gameStartAt,[g.team,g.opponent].sort()]),v=buckets.get(k)??[];v.push(g);buckets.set(k,v);}
   const tops=[...buckets.values()].map(v=>v.sort((a,b)=>(b.score??0)-(a.score??0))[0]),h=tops.filter(g=>g.outcome==="hit").length,m=tops.filter(g=>g.outcome==="miss").length;return label+h+"/"+(h+m)+" ("+rate(h,m)+")";};
  const incomplete=graded.filter(g=>g.researchContext==="incomplete"),other=graded.filter(g=>g.researchContext!=="incomplete");
- const contexts=incomplete.length?["Incomplete-context research: "+incomplete.length+" posted · "+incomplete.filter(g=>g.outcome==="hit").length+" hits · "+incomplete.filter(g=>g.outcome==="miss").length+" misses · "+incomplete.filter(g=>g.outcome==="push").length+" pushes · "+incomplete.filter(g=>g.outcome==="pending").length+" pending",topLine(incomplete,"Incomplete-context top per game: "),...(other.length?[topLine(other,"Other research top per game: ")]:[])].join("\n"):topLine(graded,"Top-ranked pick per game: ");
+ const contexts=incomplete.length?["Incomplete-context research: "+incomplete.length+" posted · "+incomplete.filter(g=>g.outcome==="hit").length+" hits · "+incomplete.filter(g=>g.outcome==="miss").length+" misses · "+incomplete.filter(g=>g.outcome==="push").length+" pushes · "+(incomplete.some(g=>g.outcome==="void")?incomplete.filter(g=>g.outcome==="void").length+" void (did not play) · ":"")+incomplete.filter(g=>g.outcome==="pending").length+" pending",topLine(incomplete,"Incomplete-context top per game: "),...(other.length?[topLine(other,"Other research top per game: ")]:[])].join("\n"):topLine(graded,"Top-ranked pick per game: ");
  const pretty=new Intl.DateTimeFormat("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric"}).format(new Date(date+"T12:00:00Z"));
  const summary="📊 **"+TIER+" Watchlist record — "+pretty+"** · research only\n"+
-  "Posted picks: "+graded.length+" · ✅ "+hits+" hits · ❌ "+misses+" misses · ➖ "+pushes+" pushes"+(pending?" · ⏳ "+pending+" pending":"")+"\n"+
+  "Posted picks: "+graded.length+" · ✅ "+hits+" hits · ❌ "+misses+" misses · ➖ "+pushes+" pushes"+(voids?" · 🚫 "+voids+" void (did not play)":"")+(pending?" · ⏳ "+pending+" pending":"")+"\n"+
   "Hit rate (pushes excluded): "+rate(hits,misses)+"\n"+sports.join(" · ")+"\n"+
   contexts+"\n"+
+  (voids?"Void: positive evidence the player did not play; excluded from hits and misses.\n":"")+
   "Graded from official finals, not platform settlement. Research scores are uncalibrated; past results are not probabilities.";
  const pend=pendingLine(graded);
  const head=mode==="final"?summary.replace("record — "+pretty+"**","final record — "+pretty+"**"):
   summary.replace("**"+TIER+" Watchlist record — "+pretty+"**","**"+TIER+" Watchlist "+(mode==="provisional"?"provisional record":"update")+" — "+pretty+"**")+
   (pend?"\n"+pend:"")+"\n"+(mode==="provisional"?"Provisional: listing the "+fresh.length+" settled picks; pending picks are reported as they settle.":"Newly settled since the last post: "+fresh.length+".");
  const finalHead=revised?summary.replace("**"+TIER+" Watchlist record — "+pretty+"**","**"+TIER+" Watchlist final record (revision) — "+pretty+"**")+"\nSupersedes the earlier partial record for this date; earlier grades are unchanged.":summary;
- const icon={hit:"✅",miss:"❌",push:"➖",pending:"⏳"};
+ const icon={hit:"✅",miss:"❌",push:"➖",void:"🚫",pending:"⏳"};
  const lines=[];
  for(const x of [...games.values()].sort((a,b)=>dt(a[0].gameStartAt)-dt(b[0].gameStartAt)||a[0].sport.localeCompare(b[0].sport))){
   if(mode!=="final"&&!x.some(g=>fresh.includes(g)))continue;
   lines.push("**"+x[0].sport+" · "+[x[0].team,x[0].opponent].sort().join(" vs ")+"**");
-  for(const g of [...x].sort((a,b)=>(b.score??0)-(a.score??0)).filter(g=>mode==="final"||fresh.includes(g)))lines.push(icon[g.outcome]+" "+label(g.player)+" "+g.side+" "+g.line+" "+label(g.market)+(g.researchContext==="incomplete"?" [incomplete context]":"")+(Number.isFinite(g.actual)?" — "+g.actual:""));
+  for(const g of [...x].sort((a,b)=>(b.score??0)-(a.score??0)).filter(g=>mode==="final"||fresh.includes(g)))lines.push(icon[g.outcome]+" "+label(g.player)+" "+g.side+" "+g.line+" "+label(g.market)+(g.researchContext==="incomplete"?" [incomplete context]":"")+(g.outcome==="void"?" — did not play":Number.isFinite(g.actual)?" — "+g.actual:""));
  }
  const chunks=[];let cur="";
  for(const l of lines){if(cur&&(cur+"\n"+l).length>1800){chunks.push(cur);cur="";}cur=cur?cur+"\n"+l:l;}
@@ -284,12 +316,14 @@ async function build(a,date,now,deps,{phase=()=>{},stop=()=>false,identityStats=
  if(identities===null)return [{deferred:"resolve_identities",date}];
  if(stop())return [{deferred:"history",date}];
  const finals=[...new Set(all.map(p=>p.sport))].flatMap(sport=>deps.history(deps.root,new Date(now).toISOString(),{sport}));phase("history");
+ let participation=[];if(typeof deps.participation==="function"){participation=await deps.participation(a,now);phase("participation");}
  const out=[];
  for(const tier of ["goblin","standard"]){
   const picks=all.filter(p=>(p.tier??"goblin")===tier);if(!picks.length)continue;
-  const graded=gradePicks(picks,identities,finals,now);
+  const graded=gradePicks(picks,identities,finals,now,participation);
   const counts={};for(const g of graded)counts[g.outcome]=(counts[g.outcome]??0)+1;
-  const reasons={};for(const g of graded)if(g.reason)reasons[g.reason]=(reasons[g.reason]??0)+1;
+  const reasons={};for(const g of graded)if(g.reason&&g.outcome==="pending")reasons[g.reason]=(reasons[g.reason]??0)+1;
+  const settledBy={};for(const g of graded){const b=g.outcome==="void"?"participation_void:"+g.reason:g.settledBy;if(b)settledBy[b]=(settledBy[b]??0)+1;}
   const kinds={};for(const g of graded)if(g.pendingKind)kinds[g.pendingKind]=(kinds[g.pendingKind]??0)+1;
   const state=states.get(tier);let p=plan(date,graded,state,now);
   // Before rolling reports, the original final IDs could already hold a partial (pending) record for this date.
@@ -297,7 +331,7 @@ async function build(a,date,now,deps,{phase=()=>{},stop=()=>false,identityStats=
   const legacy=state.done===0&&p.mode!==null&&await legacyPartial(a,date,tier,deps);
   if(legacy&&p.mode!=="final")p={mode:null,fresh:[],legacyPartial:true};
   const revised=p.mode==="final"&&(state.done>0||legacy);
-  out.push({tier,date,picks:picks.length,counts,pendingReasons:reasons,pendingKinds:kinds,mode:p.mode,fresh:p.fresh.length,ready:p.mode!==null,
+  out.push({tier,date,picks:picks.length,counts,pendingReasons:reasons,settledBy,pendingKinds:kinds,mode:p.mode,fresh:p.fresh.length,ready:p.mode!==null,
    state:{plans:state.plans,done:state.done,final:state.final},open:state.open,plan:p,
    items:p.mode?recordItems(date,graded,tier,{mode:p.mode,fresh:p.fresh,revised}):[],graded});
  }
@@ -355,6 +389,10 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Inf
  const emit=x=>{onLog(x);log.push(x);};
  const histories=new Map(),runDeps={...deps,history:(root,at,opts)=>{const k=JSON.stringify([root,at,opts?.sport??null,!!opts?.context]);
   if(!histories.has(k))histories.set(k,deps.history(root,at,opts));return histories.get(k);}};
+ // Participation settlements are read once per run, back to the oldest open date (they are written on the day they
+ // resolve, which can be days after the game).
+ if(typeof deps.participation==="function"){const oldest=scope.dates[0]??scope.today,back=Math.min(MAX_CATCHUP_DAYS+1,Math.max(LOOKBACK_DAYS,Math.round((dt(scope.today+"T12:00:00Z")-dt(oldest+"T12:00:00Z"))/86400000)+1));
+  let memo=null;runDeps.participation=(a,at)=>memo??=deps.participation(a,at,back);}
  for(const date of priorityOrder(scope.dates,scope.today)){
   if(clock()>=deadline){pendingDates.push(date);emit({status:"record_deferred_time_budget",date});continue;}
   const ms={},identityStats={};let t0=clock();const started=t0;
@@ -365,7 +403,7 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Inf
   for(const r of records){
   if(r.closed){closedDates.add(date);continue;}
   marketSideAdd(marketSide,date,r.tier,r.graded);gradedDates.add(date);
-  const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,pendingKinds:r.pendingKinds,mode:r.mode,newlySettled:r.fresh,ready:r.ready,reports:r.state,...(r.plan?.legacyPartial?{legacyPartial:true}:{})};
+  const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,settledBy:r.settledBy,pendingKinds:r.pendingKinds,mode:r.mode,newlySettled:r.fresh,ready:r.ready,reports:r.state,...(r.plan?.legacyPartial?{legacyPartial:true}:{})};
   // Preview: print the planned record (owner-authorized derived names) without posting anything.
   if(preview){emit({status:"record_preview",...summary,text:r.items.map(it=>it.content)});continue;}
   if(!verified(r.tier)){emit(({status:"record_channel_unverified",...summary}));continue;}
@@ -391,7 +429,7 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Inf
  }
  return log;
 }
-module.exports={readManifests,run,marketSideAdd,marketSideSummary,wilson,priorityOrder,deliveryStatus,recordPosts,readPosts,gradePicks,recordItems,ready,plan,readState,savePlan,markDone,pickKey,build,resolveIdentities,openDates,PREFIX,REPORTS};
+module.exports={participationIndex,readManifests,run,marketSideAdd,marketSideSummary,wilson,priorityOrder,deliveryStatus,recordPosts,readPosts,gradePicks,recordItems,ready,plan,readState,savePlan,markDone,pickKey,build,resolveIdentities,openDates,PREFIX,REPORTS};
 if(require.main===module)(async()=>{
  const D=require("./discord-bot-destinations.cjs"),{protectedWindow}=require("./elite-strikers-discord-outbound.cjs");
  const now=Date.now();
@@ -400,7 +438,7 @@ if(require.main===module)(async()=>{
  if(cfg.status!=="enabled"||!cfg.watchlist&&!cfg.standardWatchlist){console.log(JSON.stringify({status:"watchlist_not_enabled"}));return;}
  const {archiveFrom}=require("./morning-board-identity-join.cjs"),a=archiveFrom(process.env);
  const deps={discover:require("./multisport-board-model-intake.cjs").discover,convert:require("./morning-paper-research.cjs").fromPartner,exactOffers:require("./morning-paper-research.cjs").exactOffers,
-  history:require("./morning-paper-research.cjs").history,asOfIdentity:(a,at,{fileCache=null}={})=>require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>require("./build-current-prop-identity-context.cjs").build(require("./build-current-prop-nfl-rush-context.cjs").ROOT,at,{cache:fileCache}).events}),root:require("node:path").resolve(__dirname,"..")};
+  history:require("./morning-paper-research.cjs").history,participation:(a,at,back=LOOKBACK_DAYS)=>require("./resolve-pending-participation.cjs").readParticipation(a,at,back),asOfIdentity:(a,at,{fileCache=null}={})=>require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>require("./build-current-prop-identity-context.cjs").build(require("./build-current-prop-nfl-rush-context.cjs").ROOT,at,{cache:fileCache}).events}),root:require("node:path").resolve(__dirname,"..")};
  const v=await D.verify(process.env,cfg);
  // Report Standard configuration failure without starving verified Goblin records or failing a preview.
  if(v.status==="standard_destination_unverified"&&process.env.RECORD_PREVIEW!=="1")process.exitCode=1;

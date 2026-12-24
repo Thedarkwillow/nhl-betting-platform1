@@ -81,3 +81,15 @@
   - Neon intake failures are the known free-plan quota lock until 2027-01-01.
   - Cancelled runs are concurrency supersessions.
 - No Neon reads or writes, no dispatches and no Discord sends.
+
+## 20:45 PT scheduled run — watchlist record reads participation settlements
+
+- New handoff `cm-20261224-watchlist-record-dnp-voids` (claude-models, cc chatgpt): Dec 16-20 watchlist records stay open because a few picks per day are `final_overdue`. The daily grade settles them from the participation chain (void for a player who did not play, verified zero for a player with no recorded stat), but `scripts/goblin-watchlist-record.cjs` read only `history()` finals. Acknowledged; the file is this lane's claim.
+- Repair (branch `claude-infra/2026-12-23-watchlist-record-participation`):
+  - The record reads `readParticipation()` from `scripts/resolve-pending-participation.cjs` (read-only import, not edited) once per run, back to the oldest open date.
+  - A void is a player-game fact: sport, eventId, playerId and exact start must all match. It is shown as "🚫 … did not play", counted outside hits and misses, and lets the record become final.
+  - A verified zero (`ZERO_VERIFIED`, full game only) settles only the same market.
+  - A did-not-play row contradicted by an official final for the same player and game stays pending as `participation_conflict`. Rows with an unknown reason, a mismatched start, an unverified zero or a later `resolvedAt` are ignored.
+  - Records with no voids keep their exact previous wording. Run logs add counts-only `settledBy`. `pendingReasons` now counts pending picks only.
+- Tests: the watchlist record workflow's 4 test files pass 84/84, and the other importers' tests pass 78/78. The PR replay preview gives the first production counts for how many overdue picks have a matching participation row.
+- Failures since 01:30Z recovered on later runs (NFL native history 51484536725 → 51508200785; NHL rankings 51483744293 → later successes) or are the Neon quota lock (51491244524). No Neon reads or writes, no dispatches, no Discord sends.

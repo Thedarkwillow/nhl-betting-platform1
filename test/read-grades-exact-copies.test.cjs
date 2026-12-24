@@ -21,7 +21,7 @@ function fixture(){
  return {"2026-12-17":d1,"2026-12-18":d2,"2026-12-18-recovery":d2,"2026-12-19":[...d2,row(500)]};
 }
 test("exact copies are dropped, changed rows stay, order is first appearance",async()=>{
- const arch=archive(fixture()),all=await readGrades(arch,T,5,{dropCopies:false}),out=await readGrades(arch,T,5);
+ const arch=archive(fixture()),all=await readGrades(arch,T,5,{dropCopies:false,everyDocument:true}),out=await readGrades(arch,T,5,{everyDocument:true});
  a.equal(all.copies,0);a.equal(out.docs,all.docs);a.equal(out.grades.length+out.copies,all.grades.length);a.ok(out.copies>300);
  const uniq=[...new Set(all.grades.map(g=>JSON.stringify(g)))];
  a.deepEqual(out.grades.map(g=>JSON.stringify(g)),uniq);
@@ -29,10 +29,20 @@ test("exact copies are dropped, changed rows stay, order is first appearance",as
  a.deepEqual(zero.map(g=>g.outcome).sort(),["lower","pending"]);
 });
 test("every consumer selects the same rows in the same order with and without copies",async()=>{
- const arch=archive(fixture()),all=(await readGrades(arch,T,5,{dropCopies:false})).grades,out=(await readGrades(arch,T,5)).grades;
+ const arch=archive(fixture()),all=(await readGrades(arch,T,5,{dropCopies:false,everyDocument:true})).grades,out=(await readGrades(arch,T,5)).grades;
  const std=buildRows(out,[]).rows;a.ok(std.length>20);a.deepEqual(std,buildRows(all,[]).rows);
  for(const t of Object.keys(TIERS)){const x=buildTierRows(out,[],t);a.ok(x.rows.length>20);a.deepEqual({rows:x.rows,funnel:x.funnel},(({rows,funnel})=>({rows,funnel}))(buildTierRows(all,[],t)));}
  const m=marketIndex(out);a.ok(m.size>20);a.deepEqual([...m],[...marketIndex(all)]);
  const clocks=g=>{const seen=[];finalsAsOfEachFreeze("",g,"2026-12-19T20:00:00.000Z",(_,c)=>{seen.push(c);return [];});return seen;};
  a.deepEqual(clocks(out),clocks(all));
+});
+test("reading stops at the newest daily document, which already holds every earlier forecast",async()=>{
+ const f=fixture();f["2026-12-19-intraday-0900"]=[row(501)];const read=[],arch=archive(f),spy={async read(k,o){read.push(k.slice(base.length,-5));return arch.read(k,o);}};
+ const all=await readGrades(arch,T,5,{everyDocument:true}),out=await readGrades(spy,T,5);
+ a.equal(all.docs,5);a.equal(out.docs,4);a.ok(!read.some(k=>k.startsWith("2026-12-17")));
+ a.deepEqual(out.grades,all.grades.slice(0,out.grades.length));
+ a.deepEqual([...new Set(all.grades.slice(out.grades.length).map(g=>g.outcome))],["pending"]);
+ // Today's and yesterday's documents are both read even when today's daily grade exists; with neither, it looks further back.
+ delete f["2026-12-19"];delete f["2026-12-18"];delete f["2026-12-18-recovery"];
+ const older=await readGrades(archive(f),T,5);a.equal(older.docs,2);a.equal(older.grades.length,121);
 });

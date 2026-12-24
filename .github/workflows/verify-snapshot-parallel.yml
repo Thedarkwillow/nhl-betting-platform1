@@ -1,7 +1,7 @@
 name: Verify challenger snapshot (sequential reproduction)
 # Re-runs V1-V4 sequentially at an archived snapshot's own start clock, without writing to the archive, and compares
 # every archived prediction with the sequential value. Counts only. Dispatch-only; refuses protected capture windows.
-# With ablation_parity it instead scores one model (one job per sport) on the same rows without and with the frozen
+# With ablation_parity it instead scores one model, or V1 and V2 together (one job per sport) on the same rows without and with the frozen
 # ablation refits, whose result the snapshot discards, and requires bit-identical values. Read-only, so it has its own
 # concurrency group and cannot delay a scheduled snapshot.
 on:
@@ -9,8 +9,8 @@ on:
     inputs:
       date: {description: 'Pacific snapshot date YYYY-MM-DD', required: true}
       index: {description: 'Snapshot index for that date (blank = latest)', required: false, default: ''}
-      ablation_parity: {description: 'Compare V3/V4 with and without ablation refits', type: boolean, required: false, default: false}
-      ablation_model: {description: 'Model for ablation_parity', type: choice, options: [v4, v3], required: false, default: v4}
+      ablation_parity: {description: 'Compare one model (or V1 and V2 together) with and without ablation refits', type: boolean, required: false, default: false}
+      ablation_model: {description: 'Model for ablation_parity', type: choice, options: [v4, v3, 'v1,v2'], required: false, default: v4}
 permissions:
   contents: read
 concurrency:

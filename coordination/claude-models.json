@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-24T03:42:00Z",
+  "updatedAt": "2026-12-24T07:00:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -95,7 +95,7 @@
       "prs": [
         1001
       ],
-      "next": "58 NFL kicker rows (one player, roster status CUT in week 15): acceptance is a paper-grade participation receipt with 58 voided not_on_game_day_roster_no_snap and settlement audit unsupported []. The 1,105 NBA Dec 16 rows are ready and settle in the next daily grade.",
+      "next": "Accepted: 58 kicker rows voided (run 51193597469) and the 1,105 NBA rows settled. Backlog 2026-12-24 05:29Z: 21,751 rows, all future_event.",
       "task": "RP-PENDING-BACKLOG-128",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)"
     },
@@ -299,11 +299,11 @@
       ],
       "since": "2026-12-22T15:27:18Z",
       "note": "No daily primary or recovery grade has completed since 2026-12-16 23:26 UTC. Every daily grade run from 2026-12-17T09:20Z failed after 6 to 9 minutes or hit the 10-minute limit (first 50019415541, latest 50948804463). Intraday grades cover only two freeze dates, so 2,675 NFL rows with ready finals stay pending. The run re-indexed about 2 million finals for every frozen frame; it now indexes them once with byte-identical output. Grade limit 10 -> 45 min; large uploads get more time; stopped runs print a fixed reason code. Acceptance: a daily grade run on main stores its document with a verified readback, and the next pending backlog drops the ready NFL rows.",
-      "next": "2026-12-23 21:30Z: slow-runner repair on branch claude/project-thread-ed3g6p after grade run 51404309257. Acceptance: the next daily grade on merged code logs paper_earlier_grades and paper_stored_and_read_back. "
+      "next": "Accepted: grade run 51467471166 succeeded. Next: the daily document grew from 277 MB (Dec 16) to 607 MB (Dec 23); the 1.5 GB read ceiling is about Jan 11 at that pace. Stop carrying every old row forward, with an archive-wide identity check, before then."
     },
     {
       "task": "RP-PENDING-BACKLOG-128 / NBA-LATE-START-FINAL",
-      "status": "active",
+      "status": "released",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "paths": [
         "scripts/independent-traditional-history-recovery.cjs",
@@ -311,7 +311,8 @@
         "test/dfs-history-model-validation.test.cjs",
         "test/pickfinder-public-model-validation.test.cjs"
       ],
-      "note": "Official final 22600380 (LAL at MIN, Dec 16) was refused on every pass because ESPN moved its clock 17 minutes to the actual tip; 1,236 frozen rows stay pending. Acceptance: a recovery pass archives the game with lateStartObservedAt, and data/pending-backlog.json missingFinalEvents no longer lists NBA|2026-12-17. 2026-12-22 20:24 UTC: archived (run 51160298452, day complete, clock 02:30Z). Remaining: 1,105 rows settle at the next daily grade."
+      "note": "Official final 22600380 (LAL at MIN, Dec 16) was refused on every pass because ESPN moved its clock 17 minutes to the actual tip; 1,236 frozen rows stay pending. Acceptance: a recovery pass archives the game with lateStartObservedAt, and data/pending-backlog.json missingFinalEvents no longer lists NBA|2026-12-17. 2026-12-22 20:24 UTC: archived (run 51160298452, day complete, clock 02:30Z). Remaining: 1,105 rows settle at the next daily grade.",
+      "next": "Accepted: the final is archived and the 1,105 rows left the backlog by 2026-12-23 11:42Z."
     },
     {
       "task": "RP-CURRENT-01 / NFL-NAME-SUFFIX-IDENTITY",
@@ -413,7 +414,23 @@
         "scripts/challenger-pregame-snapshot.cjs",
         "test/training-rows-without-history.test.cjs"
       ],
-      "note": "Early-line, pregame snapshot and tier jobs built about ten unused comparison forecasts for every standard training row and rescanned market history for every opponent factor. Both are now skipped or computed once; V1-V4 values are bit-identical on local NFL, NBA and NHL finals. No frozen file changed. Acceptance: first early-line run and first pregame snapshot on merged code succeed with index_and_training_rows well below the 865-1375 s of run 51463545244, and the snapshot reports verified_identical_v1_v2."
+      "note": "Early-line, pregame snapshot and tier jobs built about ten unused comparison forecasts for every standard training row and rescanned market history for every opponent factor. Both are now skipped or computed once; V1-V4 values are bit-identical on local NFL, NBA and NHL finals. No frozen file changed. Acceptance: first early-line run and first pregame snapshot on merged code succeed with index_and_training_rows well below the 865-1375 s of run 51463545244, and the snapshot reports verified_identical_v1_v2.",
+      "next": "Early-line half accepted: runs 51513469790 and 51517862072 froze in 34 and 36 minutes, index_and_training_rows 11 to 15 s. Left: first pregame snapshot on merged code (Dec 24 07:45 PT) reports verified_identical_v1_v2."
+    },
+    {
+      "task": "RP-EVAL-RUNTIME-TIMEOUTS / READ-NEWEST-SETTLEMENTS",
+      "status": "active",
+      "claimedAt": "2026-12-24T07:00:00Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-bdonr8",
+      "paths": [
+        "scripts/evaluate-model-challengers.cjs (readGrades only)",
+        "scripts/challenger-pregame-snapshot.cjs (SKIP_ABLATION only)",
+        ".github/workflows/verify-snapshot-parallel.yml",
+        "test/read-grades-exact-copies.test.cjs",
+        "test/verify-snapshot-parallel.test.cjs"
+      ],
+      "next": "First early-line run and first snapshot on merged code succeed with shorter read_grades, score_v1 and score_v2 stages."
     }
   ],
   "handoffs": [
@@ -842,44 +859,38 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T03:42:00Z",
-    "task": "Skip unused history work in early-line, snapshot and tier scoring",
+    "at": "2026-12-24T07:00:00Z",
+    "task": "readGrades reads only the newest daily settlements; V1 and V2 scored without discarded refits",
     "paths": [
-      "src/tier-challenger-evaluation.cjs",
-      "scripts/early-line-score.cjs",
-      "scripts/challenger-pregame-snapshot.cjs"
+      "scripts/evaluate-model-challengers.cjs",
+      "scripts/challenger-pregame-snapshot.cjs",
+      ".github/workflows/verify-snapshot-parallel.yml"
     ],
-    "branch": "claude/project-thread-icsygg",
-    "lastVerified": "V1-V4 hashes identical old vs new on real finals for NFL, NBA and NHL; nine focused test files pass. #1496 ACCEPTED: scheduled daily grade 51467471166 on merged code succeeded in 6 minutes (recovery for 2026-12-23). #1504 NHL no-games skip ACCEPTED: run 51482774295 skipped cleanly.",
+    "branch": "claude/project-thread-bdonr8",
+    "lastVerified": "Archive probe 51527037330: all consumer selections byte-identical, 0 forecasts and 0 decided rows missing. V1/V2 parity run 51526480861: identical on all 10,836 rows; time saving not shown there (cold cache on the first pass).",
     "running": [
-      51427311935,
-      51454173846,
-      51463865540,
-      51489344727,
-      51482870959
+      51482870959,
+      51510731527
     ],
-    "nextSafeStep": "Read the first early-line run and first snapshot on merged code. Run 51427311935 (old two-part V4 report) may pass 355 minutes near 05:15Z; run 51482870959 behind it is the first four-part one. Do not dispatch duplicates. Judge #1481 on a Dec 24 or 25 partner capture.",
+    "nextSafeStep": "Read the Dec 24 07:45 PT snapshot, the tier report 51510731527 and the four-part V4 report 51482870959. Do not dispatch duplicates. Then stop the settlement document growth.",
     "previous": {
-      "at": "2026-12-24T00:23:04Z",
-      "task": "V4 report split into ablation shares; NHL pregame context skips days without games",
+      "at": "2026-12-24T03:42:00Z",
+      "task": "Skip unused history work in early-line, snapshot and tier scoring",
       "paths": [
-        "src/ablation-skip.cjs",
-        "src/challenger-split-parts.cjs",
-        "scripts/challenger-split-report.cjs",
-        "scripts/evaluate-challenger-v4.cjs",
-        ".github/workflows/challenger-v4-evaluation.yml",
-        ".github/workflows/private-nhl-pregame-intel.yml",
-        "scripts/nhl-no-games-check.cjs"
+        "src/tier-challenger-evaluation.cjs",
+        "scripts/early-line-score.cjs",
+        "scripts/challenger-pregame-snapshot.cjs"
       ],
-      "branch": "claude/project-thread-chlyj9",
-      "lastVerified": "Joined V4 shares are byte-identical to the undivided report on synthetic graded rows; focused tests pass. Overdue pending rows 0 at 22:58Z.",
+      "branch": "claude/project-thread-icsygg",
+      "lastVerified": "V1-V4 hashes identical old vs new on real finals for NFL, NBA and NHL; nine focused test files pass. #1496 ACCEPTED: scheduled daily grade 51467471166 on merged code succeeded in 6 minutes (recovery for 2026-12-23). #1504 NHL no-games skip ACCEPTED: run 51482774295 skipped cleanly.",
       "running": [
         51427311935,
-        51409652126,
         51454173846,
-        51467471166
+        51463865540,
+        51489344727,
+        51482870959
       ],
-      "nextSafeStep": "Run 51427311935 uses the old two-part workflow and may pass 355 minutes near 05:15Z; do not dispatch a duplicate. Read the next V4 report on merged code. Read daily grade 51467471166 for #1496. Judge #1481 on a Dec 24 or 25 partner capture."
+      "nextSafeStep": "Read the first early-line run and first snapshot on merged code. Run 51427311935 (old two-part V4 report) may pass 355 minutes near 05:15Z; run 51482870959 behind it is the first four-part one. Do not dispatch duplicates. Judge #1481 on a Dec 24 or 25 partner capture."
     }
   }
 }

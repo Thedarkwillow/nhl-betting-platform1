@@ -167,3 +167,17 @@ The other steps still load the settlement archive separately, 3 to 5 minutes eac
 - **Qualification report, 11:37 UTC:** 46 slices pass the gates, up from 22. The increase includes the separate NBA lines from The Odds API, which reached 10 slates. Those are thresholds, not verified PrizePicks offers. 32 of the 46 beat a constant 50% forecast, none is independently calibrated, and nothing was promoted.
 - **Pending forecasts, 10:43 UTC:** 16,687, all NFL games not yet played.
 - **Roadmap:** unchanged. No task met its acceptance criteria in this run.
+
+### Context readiness runs out of memory (found after this run)
+
+The NFL worker of the context readiness check has failed three times since 12:20 UTC ([51583776875](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51583776875), 51584659332, 51587033482). The cause is the one #1523 fixed for history validation: repeated NFL archive rows. ChatGPT holds an active claim on the script, so it was not edited here.
+
+Passing the `oneCutoff` option from #1523 fixes it locally. Same NFL cutoff, both ways:
+
+| | Now | With the option |
+| --- | --- | --- |
+| Rows loaded | 5,665,222 | 518,937 |
+| Heap after loading | 5,346 MB | 242 MB |
+| Rows after cleaning | 640,740 | 640,740 |
+
+The cleaned rows are the same set in a different order, and the 150 test scopes are byte-identical. The step that attaches archived packets was not checked. Handoff: `cm-20261224-readiness-nfl-one-cutoff`.

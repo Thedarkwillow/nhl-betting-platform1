@@ -140,3 +140,30 @@ On current data the worker finishes under a 1.5 GB heap with the same 640,740 ro
 
 - **Neon staging intake:** still failing on the free-plan quota. No change here.
 - **Roadmap:** unchanged. No task met its acceptance criteria in this run.
+
+## Run started 12:15 UTC (04:15 PT)
+
+### The grade report was 12 minutes from its limit
+
+The paper-grade report (settlements, calibration research and the qualification report) has a 90-minute limit. Run [51566607810](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51566607810) took 78 minutes, against 54 a day and a half earlier. If it times out, the qualification refresh is skipped, because that step runs near the end.
+
+The largest single step was the sportsbook comparison, at 24 minutes. Each captured sportsbook event has its own clock, and every clock parsed and hashed the whole committed roster and schedule archive again. An NFL clock costs about 5 seconds, and the run had 290 events. The step now keeps one verified copy of each file and archived packet while it works. The rules for what was known at each clock still run every time. The V5 report resolves the same quotes, so it uses the same reader.
+
+- **Same events:** cached and fresh reads of the committed archive were identical at every clock compared. Six of those clocks had upcoming games (2 to 14 events); the committed roster archive ends Nov 29, so December clocks return none from it and rely on the archived packets. A new test covers such a packet and a failed read.
+- **Speed, measured locally:** ten NFL clocks took 5.7 seconds instead of 52.4; ten NBA clocks 1.2 instead of 4.1.
+- **Memory:** the kept copies hold about 650 MB, so the step now resolves quotes before it loads settlements and releases the copies in between.
+- **Not accepted yet:** needs a paper-grade run on merged code with a shorter sportsbook step and the same kind of counts (last: 286 of 290 events matched, 17,873 of 18,084 rows resolved).
+
+The other steps still load the settlement archive separately, 3 to 5 minutes each. That is the next saving if the report grows again.
+
+### Acceptances
+
+- **NFL history validation memory (#1523):** accepted. Runs [51558103325](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51558103325), 51564423495 and 51579891395 passed on merged code, and each started the same-day grade.
+- **Daily settlement changes (#1523):** still open. Today's primary grade was written at 09:26 UTC by a run on older code (664 MB, full copy). The next daily document is the first that can be stored as changes only.
+
+### Other checks
+
+- **Early-line run 51570438868** failed because GitHub lost contact with the V2 job's machine after 57 minutes. The other three models finished. No forecasts were written, so its offers stay pending for the next run, 51580073434, which was scoring at 12:20 UTC. V2 took 11 to 15 minutes in the three runs before it. One loss does not show a cause; if it repeats, check V2 memory first.
+- **Qualification report, 11:37 UTC:** 46 slices pass the gates, up from 22. The increase includes the separate NBA lines from The Odds API, which reached 10 slates. Those are thresholds, not verified PrizePicks offers. 32 of the 46 beat a constant 50% forecast, none is independently calibrated, and nothing was promoted.
+- **Pending forecasts, 10:43 UTC:** 16,687, all NFL games not yet played.
+- **Roadmap:** unchanged. No task met its acceptance criteria in this run.

@@ -14,6 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       mode: {description: 'verify, test or deliver', required: true, default: 'verify', type: choice, options: [verify, test, test-watchlist, test-standard-watchlist, read-goblins, deliver]}
+      goblin_matchup: {description: 'Optional read-goblins matchup SPORT:TEAM:TEAM (e.g. NFL:HOU:PHI); blank keeps distinct games', required: false, default: '', type: string}
       window_exception: {description: 'One-time owner-approved watchlist window exception (script enforces date and time)', required: false, default: '', type: string}
 permissions:
   contents: read
@@ -130,6 +131,7 @@ jobs:
       - name: Direct current Goblin research lookup (read-only)
         if: github.ref == 'refs/heads/main' && steps.window.outputs.skip != '1' && (github.event_name == 'workflow_dispatch' && (inputs.mode == 'read-goblins' || inputs.mode == 'deliver') || github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'push')
         env:
+          GOBLIN_LOOKUP_MATCHUP: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'read-goblins' && inputs.goblin_matchup || '' }}
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
@@ -140,7 +142,7 @@ jobs:
           const {load}=require("./scripts/fresh-watchlist-board.cjs");
           const {readDirectGoblins}=require("./src/incomplete-context-research.cjs");
           (async()=>{
-           const result=await readDirectGoblins(archiveFrom(process.env),{load});
+           const result=await readDirectGoblins(archiveFrom(process.env),{load,matchup:process.env.GOBLIN_LOOKUP_MATCHUP??""});
            console.log(JSON.stringify(result));
           })().catch(()=>{console.error(JSON.stringify({status:"direct_current_read_failed"}));process.exitCode=1;});
           NODE

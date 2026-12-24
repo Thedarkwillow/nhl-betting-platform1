@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-24T12:25:00Z",
+  "updatedAt": "2026-12-24T12:21:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -884,7 +884,7 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T12:25:00Z",
+    "at": "2026-12-24T12:21:00Z",
     "task": "Paper-grade report runtime: sportsbook identity lookups reuse one verified archive copy",
     "paths": [
       "scripts/report-sportsbook-discrepancy.cjs",

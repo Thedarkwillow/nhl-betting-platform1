@@ -149,7 +149,7 @@ The paper-grade report (settlements, calibration research and the qualification 
 
 The largest single step was the sportsbook comparison, at 24 minutes. Each captured sportsbook event has its own clock, and every clock parsed and hashed the whole committed roster and schedule archive again. An NFL clock costs about 5 seconds, and the run had 290 events. The step now keeps one verified copy of each file and archived packet while it works. The rules for what was known at each clock still run every time. The V5 report resolves the same quotes, so it uses the same reader.
 
-- **Same events:** cached and fresh reads were identical at eight clocks where the committed archive holds upcoming games (0 to 14 events), at ten slot-time clocks per sport, and in a new test that includes an archived packet and a failed read.
+- **Same events:** cached and fresh reads of the committed archive were identical at every clock compared. Six of those clocks had upcoming games (2 to 14 events); the committed roster archive ends Nov 29, so December clocks return none from it and rely on the archived packets. A new test covers such a packet and a failed read.
 - **Speed, measured locally:** ten NFL clocks took 5.7 seconds instead of 52.4; ten NBA clocks 1.2 instead of 4.1.
 - **Memory:** the kept copies hold about 650 MB, so the step now resolves quotes before it loads settlements and releases the copies in between.
 - **Not accepted yet:** needs a paper-grade run on merged code with a shorter sportsbook step and the same kind of counts (last: 286 of 290 events matched, 17,873 of 18,084 rows resolved).

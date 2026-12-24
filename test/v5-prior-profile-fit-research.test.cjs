@@ -48,3 +48,30 @@ test("archive digest and source replay verified; budget or corruption cannot emi
  r=await R.run(arc,f.snapshots,[f.grade],{...opts,maxReads:1});assert.equal(r.status,"held_incomplete_or_invalid_source_read");assert.deepEqual(r.results,[]);
  map.set(key,Buffer.from("bad"));r=await R.run(arc,f.snapshots,[f.grade],opts);assert.equal(r.status,"held_incomplete_or_invalid_source_read");assert.deepEqual(r.results,[]);
 });
+
+test("a valid pointer read back after the fixed qualification cutoff is omitted without reading its payload",async()=>{
+ const f=fixture(),{createHash}=require("node:crypto"),date=f.captureAt.slice(0,10),root="morning/v5-prior-profile-evidence-v1/"+date;
+ const body=Buffer.from(JSON.stringify({kind:"restricted_v5_prior_profile_evidence_v1",researchOnly:true,modelApproved:false,featureOnly:true,captureAt:f.captureAt,completedAt:f.evidence.completedAt,rows:[f.row]})),digest=createHash("sha256").update(body).digest("hex");
+ const key=root+"/"+digest+".json",futureDigest="f".repeat(64),futureKey=root+"/"+futureDigest+".json";
+ const pointer=(key,digest,readbackAt)=>Buffer.from(JSON.stringify({kind:"restricted_v5_prior_profile_index_v1",key,digest,readbackAt}));
+ const map=new Map([[key,body],[root+"/index/0.json",pointer(key,digest,f.evidence.readbackAt)],[root+"/index/1.json",pointer(futureKey,futureDigest,iso(f.now))]]);
+ const calls=[],arc={read:async k=>{calls.push(k);return map.get(k);}},opts={now:f.now,days:2,readNba:async()=>f.src,readNhl:async()=>null};
+ let r=await R.run(arc,f.snapshots,[f.grade],opts);
+ assert.equal(r.status,"research_evaluated");assert.equal(r.verifiedRows,1);assert.equal(r.outsideAuditClockDocuments,1);assert.equal(r.results.length,1);assert.ok(!calls.includes(futureKey));
+ // An invalid clock or mismatched pointer key still fails closed.
+ map.set(root+"/index/1.json",pointer(futureKey,futureDigest,"not-a-clock"));
+ r=await R.run(arc,f.snapshots,[f.grade],opts);assert.equal(r.status,"held_incomplete_or_invalid_source_read");assert.equal(r.failureStage,"index_contract");assert.equal(r.failureCode,"profile_index_contract");assert.deepEqual(r.results,[]);
+ map.set(root+"/index/1.json",pointer(futureKey,digest,iso(f.now+1000)));
+ r=await R.run(arc,f.snapshots,[f.grade],opts);assert.equal(r.status,"held_incomplete_or_invalid_source_read");assert.deepEqual(r.results,[]);
+});
+
+test("prior-profile read failures report only bounded fixed diagnostics, never raw provider messages",async()=>{
+ const f=fixture(),{createHash}=require("node:crypto"),date=f.captureAt.slice(0,10),root="morning/v5-prior-profile-evidence-v1/"+date;
+ const body=Buffer.from(JSON.stringify({kind:"restricted_v5_prior_profile_evidence_v1",researchOnly:true,modelApproved:false,featureOnly:true,captureAt:f.captureAt,completedAt:f.evidence.completedAt,rows:[f.row]})),digest=createHash("sha256").update(body).digest("hex"),key=root+"/"+digest+".json";
+ const map=new Map([[key,body],[root+"/index/0.json",Buffer.from(JSON.stringify({kind:"restricted_v5_prior_profile_index_v1",key,digest,readbackAt:f.evidence.readbackAt}))]]);
+ for(const [message,expected] of [["foul_profile_digest","foul_profile_digest"],["r2_transport_failed","r2_transport_failed"],["arbitrary_private_source_value","unclassified"]]){
+  const r=await R.run({read:async k=>map.get(k)},f.snapshots,[f.grade],{now:f.now,days:2,readNba:async()=>{throw Error(message);},readNhl:async()=>null});
+  assert.equal(r.status,"held_incomplete_or_invalid_source_read");assert.equal(r.failureStage,"nba_feature_source_replay");assert.equal(r.failureCode,expected);assert.deepEqual(r.results,[]);
+  assert.ok(!JSON.stringify(r).includes("arbitrary_private_source_value"));
+ }
+});

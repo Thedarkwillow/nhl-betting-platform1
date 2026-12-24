@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T04:55:15Z",
+  "updatedAt": "2026-12-24T05:55:11Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -890,10 +890,29 @@
         "test/test_nfl_prop_detail.py",
         "docs/development-reports/2026-12-23-nfl-matchup-current-native-receipts.md"
       ],
-      "prs": [],
-      "lastVerified": "Daily matchup run 51420332550 job 158886991565 NFL stale_nfl_team_event; independent NFL detail producer also pinned Nov29 native receipt. Current health 2026-12-24T04:24Z lists 224 finals, 15504 player rows and 39071 roster IDs, digest d36e29db...; 11/11 local Python tests including real Git exact byte tamper rejection. No provider request.",
-      "next": "Merge exact scoped PR after applicable hosted checks and verify ordinary site detail packet with actual digest/final counts and role/receiver reconciliation. Team-yard desk separate old pin still stale; recover actual current team source under ordinary authorized cadence without re-dating past evidence. No model/frozen/participation or qualification gate changes.",
+      "prs": [
+        1514
+      ],
+      "lastVerified": "Merged #1514 exact 57ab2e29250c57f155242bd534e9fe51a7da6876 after all six applicable checks, bulk skipped. Actual postmerge Pages 51520744927 job 159223721235: 219 games, 28,370 player-period rows, all 32 defenses, 383 full-game side samples, actual published deploy job 159224789787 succeeded; 224 active historical native completed-score games, not all passed PBP reconciliation. Zero paid requests. Separate old team-yards pin and four legacy historical market website exports remain stale.",
+      "next": "Actual current native detail producer accepted at Pages build; verify exact subsequent restricted team/workload ingestion after team-yards refresh. No broader matchup/full-context checkbox.",
       "dependsOn": "Existing site publisher and already downloaded nflverse files; no workflow changes or overlap with latest 28 open PRs or other lane claims."
+    },
+    {
+      "task": "RP-CURRENT-01-MATCHUP-EXTEND-01 / RP-PUBLIC-MATCHUP-DETAIL-63 — NFL WEEKLY TEAM YARDS REFRESH",
+      "status": "active",
+      "paths": [
+        "scripts/collect-nfl-team-yards.py",
+        "test/test_collect_nfl_team_yards.py",
+        "src/nfl-team-yards-archive.cjs",
+        "test/nfl-team-yards-archive.test.cjs",
+        "scripts/build-team-matchup-desk.cjs",
+        ".github/workflows/public-nfl-native-history.yml",
+        "docs/development-reports/2026-12-23-nfl-weekly-team-yards-refresh.md"
+      ],
+      "prs": [],
+      "lastVerified": "Existing Nov29 exact pinned team stats 168 games, 336 measured rows; stale_nfl_team_event in run 51420332550. Current native health 224 completed-score games/15504 players. Post-#1514 Pages real 219 games, 28,370 player-period rows. 13/13 local Python + 3/3 Node receipt/reader tests, shell syntax valid. No source call made during tests.",
+      "next": "All applicable hosted checks and clean exact merge. First existing scheduled native-history run at actual safe post-morning slot fetches existing free weekly stats only if missing final IDs and no Pacific-day durable claim; inspect source counts and immutable Git readback, then ordinary Pages and matchup job. No new schedule/paid source or inferred independent official truth.",
+      "dependsOn": "Existing attributed same-publisher nflverse weekly team source, exact current native receipt; separate authorized source once per Pacific day or skip all already retained. No model or frozen edits; no changes to publish.yml or current Models report."
     }
   ],
   "handoffs": [

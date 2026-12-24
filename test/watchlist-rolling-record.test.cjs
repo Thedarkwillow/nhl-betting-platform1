@@ -301,3 +301,46 @@ test("resolveIdentities: counts-only sub-step stats never change the identity ma
  a.equal(stats.groups,2);a.equal(stats.discoverHits,2);a.equal(stats.identityReads,1);a.equal(stats.findArchivedCalls,undefined);
  for(const k of ["discoverMs","identityMs","matchMs"])a.ok(Number.isFinite(stats[k])&&stats[k]>=0,k);
 });
+// Handoff cm-20261224-watchlist-record-dnp-voids: participation settlements close DNP and verified-zero picks.
+const pv=(playerId,extra={})=>({sport:"NBA",playerId,eventId:"e"+start,startAt:start,market:"rebounds",outcome:"void",settlement:{rule:"prizepicks_dnp_removed_regardless_of_side",reason:"did_not_play",resolvedAt:"2026-12-16T08:00:00.000Z"},...extra});
+const pz=(playerId,market,extra={})=>({sport:"NBA",playerId,eventId:"e"+start,startAt:start,market,outcome:"lower",actual:0,settlement:{rule:"participated_stat_absent_from_complete_official_final_is_zero",reason:"participated_no_stat_recorded",verification:"espn_category_absent_team_total_reconciled",resolvedAt:"2026-12-16T08:00:00.000Z"},...extra});
+test("participation: a DNP void is a player-game fact, a verified zero only settles the same market",()=>{
+ const now=Date.parse("2026-12-16T16:00:00Z"),three=[m("1"),m("2"),m("3")];
+ const g=R.gradePicks(three,ids,[],now,[pv("p1"),pz("p2","points"),pz("p3","assists")]);
+ a.equal(g[0].outcome,"void");a.equal(g[0].reason,"did_not_play");// void from another market's row: same player and game
+ a.equal(g[1].outcome,"miss");a.equal(g[1].actual,0);// Higher 10.5 with a verified 0
+ a.equal(g[2].outcome,"pending");a.equal(g[2].pendingKind,"final_overdue");// zero on a different market does not apply
+ // Without participation rows nothing changes.
+ a.ok(R.gradePicks(three,ids,[],now).every(x=>x.outcome==="pending"&&x.pendingKind==="final_overdue"));
+});
+test("participation: start mismatch, unverified zero, unknown reason, future resolution and official-final conflict stay pending",()=>{
+ const now=Date.parse("2026-12-16T16:00:00Z");
+ const pend=(rows,finals=[])=>R.gradePicks([m("1")],ids,finals,now,rows)[0];
+ a.equal(pend([pv("p1",{startAt:late})]).outcome,"pending");
+ a.equal(pend([pz("p1","points",{settlement:{...pz("p1","points").settlement,verification:"unverified"}})]).outcome,"pending");
+ a.equal(pend([pv("p1",{settlement:{rule:"x",reason:"maybe_injured"}})]).outcome,"pending");
+ a.equal(pend([pv("p1",{settlement:{...pv("p1").settlement,resolvedAt:"2026-12-17T00:00:00.000Z"}})]).outcome,"pending");
+ a.equal(pend([pz("p1","points",{period:"first_half"})]).outcome,"pending");
+ // A did-not-play row contradicted by an official final for that player and game is held as a grading error.
+ const c=pend([pv("p1")],[{...fin("p1",4),market:"rebounds"}]);a.equal(c.reason,"participation_conflict");a.equal(c.pendingKind,"grading_error");
+ // Early records carry the reason only through the evidence source.
+ a.equal(pend([pv("p1",{settlement:{rule:"r",source:"nhl_official_boxscore_complete_dressed_list"}})]).outcome,"void");
+});
+test("participation: voids close the record as final, shown outside hits and misses",()=>{
+ const now=Date.parse("2026-12-16T16:00:00Z");
+ const g=R.gradePicks([m("1"),m("2")],ids,[fin("p2",12)],now,[pv("p1")]);
+ const p=R.plan("2026-12-15",g,{reported:new Set(),done:0,final:false},now);a.equal(p.mode,"final");
+ const items=R.recordItems("2026-12-15",g,"goblin",{mode:"final",fresh:p.fresh});
+ a.match(items[0].content,/1 hits · ❌ 0 misses · ➖ 0 pushes · 🚫 1 void \(did not play\)/);a.match(items[0].content,/Hit rate \(pushes excluded\): 100\.0%/);
+ a.ok(items.some(x=>/🚫 Fixture 1 Higher 10\.5 points — did not play/.test(x.content)));
+ // A record with no voids keeps its previous wording.
+ a.doesNotMatch(R.recordItems("2026-12-15",R.gradePicks([m("2")],ids,[fin("p2",12)],now),"goblin")[0].content,/void|Void/);
+});
+test("run: participation is read once per run, back to the oldest open date, and reported in settledBy",async()=>{
+ const arch=memory();await R.recordPosts(arch,"2026-12-15",[m("1"),m("2")],Date.parse(start)-3600000);
+ const calls=[];const participation=async(_a,at,back)=>{calls.push(back);return [pv("p1")];};
+ const log=await runWith(arch,Date.parse("2026-12-16T16:05:00Z"),new Map([["1",ids.get("1")],["2",ids.get("2")]]),[fin("p2",12)],async()=>true,{participation});
+ a.equal(calls.length,1);a.ok(calls[0]>=7);
+ const s=log.find(x=>x.status==="record_planned"&&x.tier==="goblin");a.ok(s);a.equal(s.mode,"final");a.deepEqual(s.settledBy,{"participation_void:did_not_play":1});
+ a.equal(s.pendingReasons.did_not_play,undefined);
+});

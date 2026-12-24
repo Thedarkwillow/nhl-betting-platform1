@@ -138,8 +138,10 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  for(let i=open.length-1;i>=0;i--){const o=open[i];if(!o.secondarySource)continue;const b=OT.baseline(o,finals);
   if(!b){open.splice(i,1);secondaryStats.insufficientHistory++;continue;}o.baseline=b;}
  const idx=frozen.indexHistory(finals),cut=frozen.slateOf(at);
- const std=require("../src/challenger-v2-evaluation.cjs").buildRows(grades.filter(g=>dt(g.officialFinalAt)<dt(cut+"T08:00:00Z")),finals).rows;
- const rows=open.filter(r=>C.eligible(r,t0)).map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:cut,t:dt(r.asOf),y:NaN,g:r,c:{...frozen.challengers(r,idx)}}));
+ const std=X.stdTrainingRows(grades.filter(g=>dt(g.officialFinalAt)<dt(cut+"T08:00:00Z")));
+ // V5 (parent only) reads the comparison forecasts. Workers and the parity check return V1-V4 values only.
+ const rowIdx=worker||process.env.SNAPSHOT_ABLATION_PARITY?frozen.indexHistory([]):idx;
+ const rows=open.filter(r=>C.eligible(r,t0)).map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:cut,t:dt(r.asOf),y:NaN,g:r,c:{...frozen.challengers(r,rowIdx)}}));
  mark("index_and_training_rows");const loaded=await C.load(a,finals,open,{at:t0});mark("context_load");
  const ctx={nba:loaded.nba,nhl:require("../src/nhl-context-v4.cjs").buildNhlContext(finals),nfl:loaded.nfl};
  if(process.env.SNAPSHOT_ABLATION_PARITY){

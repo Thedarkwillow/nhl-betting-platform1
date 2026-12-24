@@ -29,13 +29,25 @@ function buildTierRows(grades,finals,tier){
  return {rows,idx,funnel};
 }
 const {GROUP_LISTS,withoutAblation}=require("./ablation-skip.cjs");
+// Standard graded rows used only for calibration. The models read each row's grade, slate, time and outcome, never the
+// extra comparison forecasts buildRows also computes from history (about 80 ms a row). With no history those are left
+// out; which rows are kept, and their order, depend only on the grade, so the rows are otherwise the same.
+const stdTrainingRows=grades=>require("./challenger-v2-evaluation.cjs").buildRows(grades,[]).rows;
+// The opponent factor depends only on the history index and these four fields, and every offer on a board shares its
+// freeze clock, so each distinct value is computed once.
+const factors=new WeakMap();
+function opponentFactor(idx,r){
+ const memo=factors.get(idx)??factors.set(idx,new Map()).get(idx),k=JSON.stringify([r.sport,r.market,r.asOf,r.opponent]);
+ if(!memo.has(k))memo.set(k,frozen.opponentFactor(idx,r));
+ return memo.get(k);
+}
 // Score one model on rows at/after `cut`, trained on graded STANDARD rows before the cut (calibration rows), as in
 // that model's own evaluation. Each model call is the frozen function.
 function scoreModel(name,rows,stdTrain,finals,idx,cut,{nba,nhl,nfl,skipAblation=false}){
  if(skipAblation)return withoutAblation(name,()=>scoreModel(name,rows,stdTrain,finals,idx,cut,{nba,nhl,nfl}));
  const holdout=rows.filter(r=>r.slate>=cut);if(!holdout.length)return holdout;
  const slates=[...new Set(stdTrain.map(r=>r.slate))].sort();
- const opts={cutMs:dt(cut+"T08:00:00Z"),sides:frozen.sides,opponentFactor:frozen.opponentFactor,calibrationRows:stdTrain.filter(r=>r.slate<cut),calibrationCutMs:slates.length?dt(slates[0]+"T08:00:00Z"):NaN};
+ const opts={cutMs:dt(cut+"T08:00:00Z"),sides:frozen.sides,opponentFactor,calibrationRows:stdTrain.filter(r=>r.slate<cut),calibrationCutMs:slates.length?dt(slates[0]+"T08:00:00Z"):NaN};
  if(name==="v1")v1.applyDistribution(rows,holdout,finals,idx,opts);
  else if(name==="v2")v2.applyDistribution(rows,holdout,finals,idx,opts);
  else if(name==="v3")v3eval.applyV3(holdout,finals,idx,opts);
@@ -99,7 +111,7 @@ function evaluateTier(tier,grades,finals,{nba=null,nhl,nfl=null,nflPbp=null,nbaT
 }
 function tierInputs(grades,finals,{nba=null,nfl=null,nflPbp=null,nbaTracking=null,stdRows=null,v5Weights={}}){
  const nhl=require("./nhl-context-v4.cjs").buildNhlContext(finals);
- const std=stdRows??require("./challenger-v2-evaluation.cjs").buildRows(grades,finals).rows;
+ const std=stdRows??stdTrainingRows(grades);
  return {nba,nhl,nfl,nflPbp,nbaTracking,std,v5Weights};
 }
 function evaluateTiers(grades,finals,{generatedAt,nba=null,nfl=null,nflPbp=null,nbaTracking=null,stdRows=null,v5Weights={},onStage=null}){
@@ -109,5 +121,5 @@ function evaluateTiers(grades,finals,{generatedAt,nba=null,nfl=null,nflPbp=null,
  return out;
 }
 function validatePublic(x){if(x?.kind!==KIND||x.modelApproved!==false||x.promotionEligible!==false||/"(playerId|eventId|offerId|player)"/.test(JSON.stringify(x)))throw Error("tier_research_contract");return true;}
-module.exports={KIND,PHASES,reportMeta,tierInputs,evaluateTier,evaluateTiers,buildTierRows,bins,summary,validatePublic,TIERS,RESERVES,scoreModel,withoutAblation,GROUP_LISTS,KEYS};
+module.exports={KIND,PHASES,reportMeta,tierInputs,evaluateTier,evaluateTiers,buildTierRows,bins,summary,validatePublic,TIERS,RESERVES,scoreModel,stdTrainingRows,opponentFactor,withoutAblation,GROUP_LISTS,KEYS};
 

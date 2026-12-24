@@ -30,3 +30,38 @@ Daily Goblin and Standard records since Dec 13 keep a few picks as "official fin
 - **NFL injury file:** nflverse no longer publishes the `date_modified` column, so the legacy collector in the private repository rejects it (`injury schema mismatch`, at least since Dec 22). No script in this repository's model pipeline reads that column. Repairing it needs private repository access, which this lane does not have.
 - **Neon staging failures:** still the free-plan quota, which resets Jan 1.
 - **Roadmap:** unchanged. No task met its acceptance criteria in this run.
+
+## Run started 03:15 UTC (Dec 23, 19:15 PT)
+
+### Forecast jobs spent much of their time on numbers nobody read
+
+New props took about three hours from dispatch to frozen forecast in run [51463545244](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51463545244). Part of that was waiting for a runner. Of the rest, each of the four model jobs spent 865 to 1,375 seconds preparing training rows.
+
+For every past Standard row, that step also computed about ten comparison forecasts (matchup, workload, rest and so on), scanning the market's whole history twice per row. The models never read them: they use only the row's grade, time and outcome. The same rows then triggered another full scan each for the opponent factor, although every offer on a board shares one value per opponent.
+
+Early-line, pregame snapshot and Goblin/Demon tier jobs now leave out the unused forecasts and compute each opponent factor once. The snapshot's main job still computes them for live offers, because V5 reads them there.
+
+**Check:** old and new code gave bit-identical V1 to V4 probabilities on real NFL, NBA and NHL finals. Offers in that check were synthetic, two markets per sport, 739 scored rows for each model.
+
+| Sample | Training rows, before | After | V1 scoring, before | After |
+| --- | --- | --- | --- | --- |
+| NFL, 892 rows | 3.1 s | 0.1 s | 3.9 s | 1.6 s |
+| NBA, 737 rows | 4.6 s | under 0.1 s | 5.1 s | 1.2 s |
+| NHL, 537 rows | 6.8 s | under 0.1 s | 3.4 s | 1.3 s |
+
+These samples used one season or less of history, so production savings still need to be measured. No frozen file, gate or forecast changed. The V2 to V5 evaluation reports are not faster, because they call the frozen evaluators directly.
+
+The first early-line stage was also mislabelled: "identity" included the wait for a runner. That wait is now its own stage, `queue_and_pending`.
+
+### Acceptances
+
+- **Daily grade on a slow runner (#1496):** accepted. Scheduled run [51467471166](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51467471166) on merged code finished in 6 minutes.
+- **NHL pregame context on days without games (#1504):** accepted. Run [51482774295](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51482774295) skipped cleanly.
+- **Four-part V4 report (#1504):** still open. Run 51482870959 is waiting behind the older 51427311935.
+
+### Other checks
+
+- **Pending forecasts:** 36,744 at 01:18 UTC, all for games not yet played.
+- **Qualification report, 02:09 UTC:** 22 slices pass the gates, 16 of those also beat a constant 50% forecast, and none is independently calibrated. Nothing was promoted.
+- **Late partner captures:** the two red scheduled runs at 11:52 and 12:04 PT were late starts for the 06:00 slot, which had really been missed before #1481. No repair needed.
+- **Roadmap:** unchanged. No task met its acceptance criteria in this run.

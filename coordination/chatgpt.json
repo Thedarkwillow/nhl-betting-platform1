@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-23T22:58:00Z",
+  "updatedAt": "2026-12-24T01:54:00Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -649,8 +649,8 @@
         1350,
         1351
       ],
-      "lastVerified": "Actual main 50992422888 22:43 PT: NHL full bounded 278/278 scanned, 181 missing, 97 readbacks, 96 complete, 0 rejects, 8032 unblocked/2128 danger, 294 skater/team and 17 team defense profiles, immutable indexed digest verified; 0 eligible near-game parent/0 chronological xG holdout. #1372 evidence pending CI.",
-      "next": "Verify genuinely timely profile sidecar on next existing eligible run, not retroactive joins; Models fit train-only independently graded data and separate future reserve. No promotion."
+      "lastVerified": "Dec 23 17:24 PT actual run 51462047255: 815 timely NBA historical prior-profile research rows; NBA ESPN historical 59/60 verified finals, 768 player-game records, 87 profiles with >=5, 69 historical starter-team records across 59 games, 8 indexed teams; 7 exact tracking-frame games stored, no supported shot-zone adjustment yet. No NHL or NFL near role opportunity. 21 free calls, 0 paid.",
+      "next": "Follow ordinary post-merge role run 51485793328; verify prospective held-out inputs, samples and weights independently, no invented games or adjustment. Model owners' report 4445 matched retrospective rows across 4 slates, V5 Brier .249847 vs V4 .249541; independent reserve not open. 342 advanced factors across 25 groups zero weights; no promotion."
     },
     {
       "task": "RP-CHALLENGER-V5-124 / NHL Moneypuck exact official-final historical context",
@@ -794,16 +794,19 @@
         "src/nhl-power-play-evidence.cjs",
         "test/nhl-power-play-evidence.test.cjs",
         "scripts/collect-nhl-power-play-workload.cjs",
-        "docs/development-reports/2026-12-22-nhl-pp-reuse-special-teams-evidence.md"
+        "docs/development-reports/2026-12-22-nhl-pp-reuse-special-teams-evidence.md",
+        "docs/development-reports/2026-12-23-nba-tracking-production-reconciliation.md"
       ],
       "prs": [
         1412,
         1430,
         1449,
-        1460
+        1460,
+        1502,
+        1506
       ],
-      "lastVerified": "2026-12-23 11:49 PT run 51417488282 job 158877187342: 14 new exact stored 2025 special-teams games, 983 already archived; 23 HTTP400 official TOI and fallback attempts, 14 verified live, 0 retained-source reuse; 8 exact forward position conflicts, 1 five-period shootout shape, 9 markers verified, 38 recent holds skipped. Evidence #1460 comment 8006698055. NBA tracking already_claimed at 11:33 PT; no forced replay.",
-      "next": "Maintain strict position/identity/strength reconciliation: investigate conflicting official position and explicit SO period shape from retained independently verified source evidence only, no inferred correct feed or guessed omitted period. New UTC day Dec23 16:00 PT, next ordinary collector only. Continue actual current PP1/PP2 and independent fit evidence.",
+      "lastVerified": "Dec 23 17:24 PT actual run 51462047255 job 159078151332: 4,115 retained finals, 189 inside 30d, 205 source scores, 183 exact matches, 6 clock misses, 8 targeted, 7 verified games/154 player charts/1,234 attempts, one tracking_play_box_disagreement, immutable digest a797badbd7ebbaa6cdf063f891c3518e77f04316b3c1d3009dd16a02f36db70d. 21 free role-source calls, zero paid. #1502 merged f5035ff3bce32e32d3a564971400228be76dd4cf; live receipt still pending. #1506 exact 8ae21178dfd9917cb2b23b4e121d6359dcb61ce8 13/13 local, hosted pending; actual trace #1430 comment 8016722564.",
+      "next": "Follow #1506 exact hosted checks/no conflict and approved merge guards; next ordinary eligible tracking receipt only (daily claim already consumed). First rejected component still unknown; strict first failing player/component counts, no replay. Check ordinary NHL shootout exact empty fifth bucket post-#1502 and current PP1/PP2 evidence; no assumed roles or weights.",
       "dependsOn": "Existing documented free PropLine plays route with on_court by default; existing official NHL final sources and original immutable receipts, no additional paid calls, no source rights expansion."
     },
     {
@@ -867,10 +870,11 @@
       "prs": [
         1479,
         1483,
-        1489
+        1489,
+        1500
       ],
-      "lastVerified": "Dec23 14:15 PT run 51449841822: 145 expected/0 confirmed/0 explicit roster, 119 injuries/118 exact official, 120 historical starter rows and 30/30 verified teams; 1,070 scored/954 changed, 222 same-score sides and 0 fits. Local isolated expected starter projection and archive reader regressions 14/14 passed; no production projection proof.",
-      "next": "Review exact expected-starter workload research PR hosted checks, ordinary current-board counts by exact platform/tier/market, measured starter/bench samples and separate projection deltas; no confirmed participation or score/qualification changes. Existing source reader and fresh-context claims retained.",
+      "lastVerified": "Dec 23 17:24 PT run 51462047255: 61 projected, 0 explicit confirmed, 27 exact adverse official current injuries, 90 historical starter records; 861 selected parent research offers, 121 held and 740 unsupported, zero conditioned scored or changed. 3,513 exact book quote pairs, 493 matched/different benchmark offers, not fitted. #1500 merged 578965cbe861abda407f5d6ab46e0f8739c438f9 after ten applicable hosted jobs. No postmerge actual starter projection yet.",
+      "next": "Follow ordinary role archive 51485793328 (pending) and subsequent current-board receipts for historical starter/bench samples, projected minutes and exact denominators. Never label expected roles as confirmed; no independently qualified score.",
       "dependsOn": "Existing claimed scripts/research-nba-reconciled-fouls.cjs and tests; latest active Claude lanes and all open PR paths checked; no current competing claim on these three paths. Prior broad blocked temporary claim is not used as authority."
     }
   ],

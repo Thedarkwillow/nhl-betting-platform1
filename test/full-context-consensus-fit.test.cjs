@@ -339,3 +339,26 @@ test("CLI independent grader exports the final reader before the circular startu
  assert.equal(errors.length,0);
 });
 
+
+test("exact independent official goalie saves require positive documented TOI and safe integer saves",()=>{
+ const start="2026-10-01T23:00:00.000Z",at="2026-10-02T03:00:00.000Z",known="2026-10-02T03:10:00.000Z",now="2026-10-03T00:00:00.000Z";
+ const base={sport:"NHL",eventId:"2026020001",team:"BOS",opponent:"NYR",playerId:"p",startAt:start,period:"full_game",market:"saves",
+   observedAt:"2026-10-01T21:00:00.000Z",readbackAt:"2026-10-01T21:05:00.000Z",line:25.5};
+ const event={eventId:base.eventId,startAt:start,namespace:"nhl:official",status:"post",completed:true,teams:[{abbr:"BOS"},{abbr:"NYR"}]};
+ const goalie={playerId:"p",team:"BOS",appeared:true,listedGamePosition:"G",toi:"59:46",stats:{saves:27,goalsAgainst:2}};
+ const game={event,observedAt:at,sourceDigest:h("nhl box"),rows:[goalie]};
+ const final={sport:"NHL",digest:h("official final doc"),commit:rev,committedAt:known,doc:{kind:"nhl_official_recent_final_stats_v1",observedAt:at,games:[game]}};
+ const replay=(p,over={})=>FF.facts([{...final,...over,doc:{...final.doc,games:[{...game,rows:[p]}]}}],[base],now);
+ let f=replay(goalie);
+ assert.deepEqual(f.map(x=>[x.market,x.value]),[["saves",27]]);
+ assert.deepEqual(FF.gradeExact([base],f,now).rows.map(x=>[x.actual,x.outcome]),[[27,"higher"]]);
+ f=replay({...goalie,toi:"00:15",stats:{saves:0}});
+ assert.deepEqual(FF.gradeExact([base],f,now).rows.map(x=>[x.actual,x.outcome]),[[0,"lower"]]);
+ for(const bad of [{stats:{}},{stats:{saves:1.5}},{stats:{saves:"27"}},{stats:{saves:-1}},{toi:"00:00"},{toi:"59:60"},{toi:null},
+   {listedGamePosition:"C"},{listedGamePosition:undefined},{appeared:false},{team:"COL"},{playerId:"other"}]){
+   assert.equal(replay({...goalie,...bad}).length,0);
+ }
+ assert.equal(replay(goalie,{committedAt:"2026-10-04T00:00:00.000Z"}).length,0);
+ assert.equal(FF.gradeExact([{...base,startAt:"2026-10-02T00:00:00.000Z"}],replay(goalie),now).diagnostics.invalid,1);
+ assert.equal(FF.gradeExact([{...base,team:"NYR",opponent:"BOS"}],replay(goalie),now).diagnostics.invalid,1);
+});

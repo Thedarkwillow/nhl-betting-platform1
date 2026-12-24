@@ -44,8 +44,15 @@ function facts(entries,targets,fitAt,{values=require("../src/morning-prop-market
       !wantedEvents.has(key([s,String(e.eventId)]))||!hash(g.sourceDigest)||!(dt(g.observedAt)<=dt(d.observedAt))||
       !Array.isArray(e.teams)||e.teams.length!==2||e.teams[0].abbr===e.teams[1].abbr)continue;
     pp.push({g,entry});
-    for(const p of g.rows??[])if(p.appeared===true&&e.teams.some(t=>t.abbr===p.team))
-     for(const [m,v] of Object.entries(valuesFor(s,d,p,values)))add(s,m,p.playerId,e.eventId,e.startAt,g.observedAt,v,p.team,e.teams.find(t=>t.abbr!==p.team)?.abbr,entry);
+    for(const p of g.rows??[])if(p.appeared===true&&e.teams.some(t=>t.abbr===p.team)){
+     const opp=e.teams.find(t=>t.abbr!==p.team)?.abbr;
+     for(const [m,v] of Object.entries(valuesFor(s,d,p,values)))add(s,m,p.playerId,e.eventId,e.startAt,g.observedAt,v,p.team,opp,entry);
+     // The shared historical skater mapper intentionally omits goalie saves.
+     // Admit only explicit official goalie rows with measured positive TOI.
+     const t=/^(\d{1,2}):([0-5]\d)$/.exec(p.toi??"");
+     if(p.listedGamePosition==="G"&&t&&+t[1]*60+ +t[2]>0&&Number.isSafeInteger(p.stats?.saves)&&p.stats.saves>=0)
+      add(s,"saves",p.playerId,e.eventId,e.startAt,g.observedAt,p.stats.saves,p.team,opp,entry);
+    }
    }
   }
  }

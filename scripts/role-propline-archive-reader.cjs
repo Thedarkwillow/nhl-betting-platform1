@@ -18,7 +18,7 @@ function laneDiagnostics(d,lane){
  };
  return {count,read,parse,receipt};
 }
-async function readLineups(a,sport,at,{diagnostics=null}={}){
+async function readLineups(a,sport,at,{diagnostics=null,projectedRows=null}={}){
  const {count,read,parse,receipt}=laneDiagnostics(diagnostics,"Lineup");
  // Most recent verified packet, including empty snapshots: never revive an
  // earlier confirmed starter when the source's newer snapshot removes them.
@@ -32,6 +32,13 @@ async function readLineups(a,sport,at,{diagnostics=null}={}){
   count("ExpectedRows",p.rows.filter(x=>x?.providerStatus==="expected").length);
   count("ConfirmedRows",p.rows.filter(x=>x?.providerStatus==="confirmed").length);
   const rows=p.rows.filter(x=>x.sport===sport&&x.providerStatus==="confirmed"&&["out","available","nba_published_starter","nba_not_listed_starter","announced_qb","announced_starter","confirmed_goalie"].includes(x.kind)&&x.identityDigests?.length>=2&&x.identityDigests.every(valid)&&new Set(x.identityDigests).size>=2&&(sport!=="NFL"||valid(x.nflIdentityDigest))&&x.observedAt===p.observedAt&&dt(x.reportedAt)<=dt(x.observedAt)&&dt(r.retainedAt)<dt(x.startAt)-900000&&dt(at)<dt(x.startAt)-900000).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));
+  // The expected starter rows are independent, projected-only evidence.
+  // Do not append them to the actionable/confirmed lineup or injury claims.
+  if(sport==="NBA"&&projectedRows){
+   const pRows=p.rows.filter(x=>x?.sport==="NBA"&&x.providerStatus==="expected"&&x.providerRole==="starter"&&x.kind===null&&x.role===null&&x.positivePregameRosterVerified===false&&x.positiveParticipationVerified===false&&
+    x.identityDigests?.length>=2&&x.identityDigests.every(valid)&&new Set(x.identityDigests).size>=2&&x.observedAt===p.observedAt&&dt(x.reportedAt)<=dt(x.observedAt)&&dt(r.retainedAt)<dt(x.startAt)-900000&&dt(at)<dt(x.startAt)-900000);
+   projectedRows.push(...pRows.map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest})));
+  }
   count("AdmittedRows",rows.length);
   count("ExplicitPregameRosterRows",rows.filter(x=>x.positivePregameRosterVerified===true).length);
   return rows;
@@ -55,15 +62,17 @@ async function readInjuries(a,sport,at,{diagnostics=null}={}){
  }
  return [];
 }
-async function read(a,sport,at,{diagnostics=null}={}){
+async function read(a,sport,at,{diagnostics=null,projectedRows=null}={}){
  // Independent adverse reports must not disappear when the lineup archive is
  // unreadable. Never use a corrupt lineup or recover by reviving older lineups.
  // Injury verification still fails closed for the combined read, so an invalid
  // injury packet cannot leave unsupported positive lineup evidence behind.
+ const projections=projectedRows?[]:null;
  const [lineups,injuries]=await Promise.all([
-  readLineups(a,sport,at,{diagnostics}).catch(()=>{laneDiagnostics(diagnostics,"Lineup").count("ReadFailed");console.warn("propline_lineup_archive_read_failed");return [];}),
+  readLineups(a,sport,at,{diagnostics,projectedRows:projections}).catch(()=>{laneDiagnostics(diagnostics,"Lineup").count("ReadFailed");console.warn("propline_lineup_archive_read_failed");return [];}),
   readInjuries(a,sport,at,{diagnostics}).catch(e=>{laneDiagnostics(diagnostics,"Injury").count("ReadFailed");if(diagnostics)diagnostics.propLineCombinedWithheld=1;throw e;})
  ]);
+ if(projectedRows)projectedRows.push(...projections);
  return [...lineups,...injuries];
 }
 module.exports={read,readInjuries};

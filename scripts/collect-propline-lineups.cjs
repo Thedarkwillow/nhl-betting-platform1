@@ -46,6 +46,24 @@ function retainedQuotaFailure(raw){
  }catch{}
  return null;
 }
+// The retained marker always blocks, even if its contents cannot be
+// classified. Report only fixed reasons and a validated marker clock; this
+// is an archive read, not authorization to retry or release a hold.
+function retainedHold(raw,scope,at){
+ const unknown={scope,reason:"unclassified"};
+ try{
+  const doc=JSON.parse(raw),t=dt(doc?.observedAt);
+  if(typeof doc?.observedAt!=="string"||!Number.isFinite(t)||!(t<=dt(at)))return unknown;
+  const observedAt=new Date(t).toISOString();
+  if(doc.observedAt!==observedAt&&doc.observedAt!==observedAt.replace(".000Z","Z"))return unknown;
+  if(scope==="global_access"&&[401,403].includes(doc.status))return {scope,reason:"http_"+doc.status,observedAt};
+  if(scope==="utc_day"&&day(observedAt)===day(at)){
+   if(doc.status===429)return {scope,reason:"http_429",observedAt};
+   if(doc.status==="free_quota_unverified")return {scope,reason:"free_quota_unverified",observedAt};
+  }
+ }catch{}
+ return unknown;
+}
 // NBA's full slate can exceed the former 32 MiB cap. Bound that one
 // existing response at 64 MiB, below the R2 whole-object 256 MB guard.
 // The same request, markets, books and quota claim are not changed.
@@ -72,9 +90,10 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
  if(!key)return {...summary,status:"credential_missing"};
  store??=require("./morning-board-identity-join.cjs").immutable;
  const deny=prefix+"source_access_hold.json",daily=prefix+"quota_hold/"+day(started)+".json";
- if(await a.read(deny,{missingOk:true}))return {...summary,status:"provider_hold"};
+ const accessHold=await a.read(deny,{missingOk:true});
+ if(accessHold)return {...summary,status:"provider_hold",holdDiagnostics:retainedHold(accessHold,"global_access",started)};
  const held=await a.read(daily,{missingOk:true});
- if(held){const failure=retainedQuotaFailure(held);return {...summary,status:"provider_hold",...(failure?{quotaFailure:failure}:{})};}
+ if(held){const failure=retainedQuotaFailure(held);return {...summary,status:"provider_hold",holdDiagnostics:retainedHold(held,"utc_day",started),...(failure?{quotaFailure:failure}:{})};}
  const ledger=prefix+"quota/"+day(started),seedKey=ledger+"/operator-seed.json";
  // A dashboard-observed remaining count can authorize a bounded first call.
  // It is never a provider receipt and cannot establish production model approval.

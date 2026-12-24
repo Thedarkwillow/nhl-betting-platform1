@@ -279,7 +279,7 @@ test("unverified free quota reports the exact safe reason and route, and holds t
   assert.ok(!map.has(C.slot("NBA",at)+"/receipt.json"));
   assert.ok(!map.has("morning/propline-lineups-v1/quota/2026-12-20/0/response.json"));
   const repeat=await C.collect(a,opts);
-  assert.equal(repeat.status,"provider_hold");assert.equal(repeat.requests,0);assert.deepEqual(repeat.quotaFailure,r.quotaFailure);assert.equal(calls,1);
+  assert.equal(repeat.status,"provider_hold");assert.equal(repeat.requests,0);assert.deepEqual(repeat.quotaFailure,r.quotaFailure);assert.equal(calls,1);assert.deepEqual(repeat.holdDiagnostics,{scope:"utc_day",reason:"free_quota_unverified",observedAt:new Date(at).toISOString()});
  }
 });
 
@@ -314,4 +314,37 @@ test("third-call NBA odds quota failure preserves earlier verified lineup and in
  assert.ok(map.has(C.slot("NBA",at)+"/receipt.json"));assert.ok(map.has(C.slot("NBA",at).replace("propline-lineups-v1","propline-injuries-v1")+"/receipt.json"));
  assert.ok(!map.has(C.slot("NBA",at).replace("propline-lineups-v1","propline-sportsbook-odds-v1")+"/receipt.json"));
  assert.equal((await C.collect(a,opts)).requests,0);assert.equal(calls.length,3);
+});
+
+
+test("retained HTTP access and UTC-day holds distinguish their exact scope, without another request",async()=>{
+ for(const status of [401,403,429]){
+  const {a,map,store}=mem(),f=nba();seed(map);let calls=0;
+  const opts={clock:()=>at,key:"fixture",store,identity:async()=>[f.e],nfl:async()=>[],client:async()=>{calls++;return new Response("",{status});}};
+  assert.equal((await C.collect(a,opts)).requests,1);
+  const saved=[...map].map(([k,v])=>[k,Buffer.from(v)]);
+  const repeat=await C.collect(a,opts);
+  assert.equal(repeat.status,"provider_hold");assert.equal(repeat.requests,0);assert.equal(calls,1);
+  assert.deepEqual(repeat.holdDiagnostics,{scope:status===429?"utc_day":"global_access",reason:"http_"+status,observedAt:new Date(at).toISOString()});
+  assert.deepEqual([...map],saved);
+  if(status!==429){
+   const later=await C.collect(a,{...opts,clock:()=>"2026-12-21T19:05:00Z"});
+   assert.deepEqual(later.holdDiagnostics,repeat.holdDiagnostics);assert.equal(later.requests,0);assert.equal(calls,1);
+  }
+ }
+});
+
+test("invalid retained hold is never cleared or treated as proof of a specific HTTP response",async()=>{
+ const {a,map,store}=mem(),key="morning/propline-lineups-v1/source_access_hold.json";
+ const daily="morning/propline-lineups-v1/quota_hold/2026-12-20.json";
+ for(const v of [Buffer.from("private-body"),Buffer.from(JSON.stringify({status:"403",observedAt:at})),Buffer.from(JSON.stringify({status:403,observedAt:"2026-12-21T19:05:00Z"})),Buffer.from(JSON.stringify({status:429,observedAt:at}))]){
+  map.set(key,v);map.set(daily,Buffer.from(JSON.stringify({status:429,observedAt:at})));
+  const r=await C.collect(a,{clock:()=>at,key:"fixture",store,client:async()=>{throw Error("unexpected request");}});
+  assert.equal(r.status,"provider_hold");assert.equal(r.requests,0);assert.deepEqual(r.holdDiagnostics,{scope:"global_access",reason:"unclassified"});
+  assert.equal(map.get(key),v);assert.ok(!JSON.stringify(r).includes("private-body"));
+ }
+ map.delete(key);
+ map.set(daily,Buffer.from(JSON.stringify({status:429,observedAt:"2026-12-19T19:05:00Z"})));
+ const dailyInvalid=await C.collect(a,{clock:()=>at,key:"fixture",store,client:async()=>{throw Error("unexpected request");}});
+ assert.deepEqual(dailyInvalid.holdDiagnostics,{scope:"utc_day",reason:"unclassified"});
 });

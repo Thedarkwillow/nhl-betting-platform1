@@ -1,6 +1,6 @@
 "use strict";
 const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
-const {archive}=require('./report-native-workload-matchup.cjs');
+const {current}=require('../src/nfl-team-yards-archive.cjs');
 const dt=Date.parse,pin='17a055bd10a267ac9f408dbbcd22aa080069cfb1720c4465f02ff39a5d05a2d7';
 const digest=x=>/^[a-f0-9]{64}$/.test(x??'');
 const alias={LA:'LAR',JAC:'JAX',WSH:'WAS',AZ:'ARI'};
@@ -42,7 +42,7 @@ function project(docs,at,yards){
     if(!g.completedScoreObserved||g.season!==season||!(g.week>=1&&g.week<=18))continue;
     const a=grouped.get(g.gameId)??[],teams=[club(g.home),club(g.away)];
     if(a.length!==2||!teams.every((t,i)=>a.filter(v=>v[0]===t&&v[1]===teams[1-i]).length===1))continue;
-    add(g.gameId,g.startAt,'2026-11-29T06:03:12.999Z',a.map(([off,,p,r])=>[off,[p,r]]));
+    add(g.gameId,g.startAt,yards.observedAt,a.map(([off,,p,r])=>[off,[p,r]]));
    }
   }
   result.sports[sport]={...cfg,season:sport==='NFL'?'2026':'2026–27',events:[...events.values()].filter(Boolean)
@@ -51,14 +51,23 @@ function project(docs,at,yards){
  return result;
 }
 if(require.main===module){
+ const root=process.cwd(),at=new Date().toISOString();
+ const recent=current(root,at);
+ let yards,native,sourceStatus;
+ if(recent){({yards,native,status:sourceStatus}=recent);}
+ else {
  const p=fs.readFileSync('research/independent-native/nfl-team-yards-2026.json');
  if(createHash('sha256').update(p).digest('hex')!==pin)throw Error('NFL team stats digest mismatch');
- const yards=JSON.parse(p),root=process.cwd(),docs=Object.fromEntries(Object.keys(data).map(s=>[s,archive(root,s)]));
+ yards={...JSON.parse(p),observedAt:'2026-11-29T06:03:12.999Z'};
  const nr=fs.readFileSync(path.join('research/pickfinder-public-nfl-v1/season',yards.nativeDigest+'.json'));
  if(createHash('sha256').update(nr).digest('hex')!==yards.nativeDigest)throw Error('NFL final digest mismatch');
- docs.NFL=[{...JSON.parse(nr),native:true}];
- const packet=project(docs,new Date().toISOString(),yards);
+ native={...JSON.parse(nr),native:true};sourceStatus='legacy_pinned_history_only';
+ }
+ const {archive}=require('./report-native-workload-matchup.cjs');
+ const docs={NBA:archive(root,'NBA'),NFL:[native]};
+ const packet=project(docs,at,yards);
  fs.writeFileSync(process.argv[2],JSON.stringify(packet)+'\n',{flag:'wx'});
- console.log(JSON.stringify(Object.fromEntries(Object.entries(packet.sports).map(([s,v])=>[s,{finals:v.events.length,clubs:new Set(v.events.flatMap(e=>e[2].map(p=>p[0]))).size,conflicts:v.conflicts}]))));
+ console.log(JSON.stringify({...Object.fromEntries(Object.entries(packet.sports).map(([s,v])=>[s,{finals:v.events.length,clubs:new Set(v.events.flatMap(e=>e[2].map(p=>p[0]))).size,conflicts:v.conflicts}])),nflTeamSourceStatus:sourceStatus,nflTeamSourceObservedAt:yards.observedAt}));
 }
 module.exports={project};
+

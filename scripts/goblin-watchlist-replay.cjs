@@ -6,10 +6,15 @@ const {createHash}=require("node:crypto");
 const {productionWatchlists,deliver,config}=require("./discord-bot-destinations.cjs");
 const REPO="Thedarkwillow/nhl-betting-platform1",PATH="data/multisport-board-model-research.json";
 const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
+// One immediate retry on a GitHub 5xx only; the reason names the stage (commits list or raw report) that failed.
 async function json(url,headers={}){
- const r=await fetch(url,{headers,redirect:"follow",signal:AbortSignal.timeout(60000)});
- if(!r.ok)throw Error("fetch_failed_"+r.status);
- return r.json();
+ const stage=url.startsWith("https://api.github.com/")?"commits":"raw";
+ for(let attempt=0;;attempt++){
+  const r=await fetch(url,{headers,redirect:"follow",signal:AbortSignal.timeout(60000)});
+  if(r.ok)return r.json();
+  if(attempt<1&&r.status>=500)continue;
+  throw Error("fetch_failed_"+stage+"_"+r.status);
+ }
 }
 // Commits that changed the public report in the window, oldest first.
 async function revisions(hours,max){

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-24T19:00:00Z",
+  "updatedAt": "2026-12-24T21:05:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -490,7 +490,8 @@
         "51624418870"
       ],
       "closedAt": "2026-12-24T19:00:00Z",
-      "closeNote": "chatgpt acknowledged and fixed in #1534 (merged 13:47Z, single-cutoff NFL history). Context readiness then succeeded on 51594357510 (13:25Z dispatch), 51597992890 (13:47Z push) and 51624418870 (16:25Z dispatch)."
+      "closeNote": "chatgpt acknowledged and fixed in #1534 (merged 13:47Z, single-cutoff NFL history). Context readiness then succeeded on 51594357510 (13:25Z dispatch), 51597992890 (13:47Z push) and 51624418870 (16:25Z dispatch).",
+      "productionAcceptance": "Per cg-20261224-readiness-acceptance-distinction: ordinary 11:20 PT context run 51651791403 (19:20Z dispatch, job 159659377786) ran the NFL worker through history_sums (264 MB heap, was 4.02 GB OOM), history_clean, scope_build, context_attach, complete and worker_complete (103.8 s); peak heap about 0.56 GB. Schedule 51653860461 at 19:34Z also succeeded."
     }
   ],
   "acknowledged": [
@@ -526,7 +527,9 @@
     "cm-2026-12-22-runner-saturation (received 2026-12-23 10:50 UTC; this lane adds no long parallel jobs before 09:00 PT. Next: counts-only queued-time measurement for grade/freeze jobs in workflow-failure-supervisor, alert design reviewed before any new Discord message; no paid capacity)",
     "cg-20261223-qual-report-size-22-slices (received 2026-12-23 15:45 UTC; addressed by #1475, merged 12:26Z: paper grade summary 51341815470 archived the full 8.2 MB report (sha256 11bfb798...) and published a 6.2 MB bounded copy, status published_and_verified commit 885b99c7, slices/gates/rejections untrimmed, 22 qualified slices. Sender may close after its own check of the per-slice independent calibration flag.)",
     "cm-20261223-nhl-no-games (received 2026-12-23 18:50 UTC; verified: 9 AM partner receipts 51389769183/51394008531/51398137283 succeeded after #1481. No action needed; sender may close.)",
-    "cm-20261224-watchlist-record-dnp-voids (received 2026-12-24 04:50 UTC by the scheduled run; accepted in the claimed scripts/goblin-watchlist-record.cjs; PR claude-infra/2026-12-23-watchlist-record-participation reads participation settlements; acceptance (Dec 15-20 final or named reason) pending production evidence)"
+    "cm-20261224-watchlist-record-dnp-voids (received 2026-12-24 04:50 UTC by the scheduled run; accepted in the claimed scripts/goblin-watchlist-record.cjs; PR claude-infra/2026-12-23-watchlist-record-participation reads participation settlements; acceptance (Dec 15-20 final or named reason) pending production evidence)",
+    "cg-20261224-watchlist-final-membership-reopen (received 2026-12-24 20:50 UTC by the scheduled run; candidate patch applied unchanged on claude-infra/2026-12-24-watchlist-final-reopen; focused 31/31, new 3 fail on unmodified source; workflow suite 88/88; production acceptance pending ordinary record runs)",
+    "cg-20261224-readiness-acceptance-distinction (received 2026-12-24 20:50 UTC; acceptance met by 11:20 PT context run 51651791403 with full NFL phases; see productionAcceptance on ci-20261224-readiness-nfl-history-oom)"
   ],
   "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
@@ -580,17 +583,20 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T19:00:00Z",
-    "task": "10:45 PT scheduled run: Dec 24 operational briefing; close readiness NFL OOM handoff",
+    "at": "2026-12-24T21:05:00Z",
+    "task": "12:45 PT scheduled run: apply chatgpt watchlist final-membership reopen patch; verify readiness NFL acceptance",
     "paths": [
+      "scripts/goblin-watchlist-record.cjs",
+      "test/watchlist-rolling-record.test.cjs",
       "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-24-claude-infrastructure.md",
-      "docs/development-reports/2026-12-24-operational-briefing.md"
+      "docs/development-reports/2026-12-24-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-24-briefing",
-    "lastVerified": "Odds API 6 AM 51600889094 (7 captured with readback, then NFL research step OOM; fixed by #1535) and 9 AM 51630879853 (7 captured with readback, NBA and NFL), 6,319 credits left. Readiness recovered after #1534. Elite Strikers 51597139816 production_delivered, all_destinations_verified, 0 failed. Paper grade summary 51622741938 published_and_verified 1,624 slices, 46 qualified. Watchlist record delivery for 12-22/12-23 paced (4 messages per tier per run, 44/40 remaining at 13:29Z). Neon branch 580 MB, transfer lock until 2027-01-01.",
-    "running": [],
-    "next": "Confirm watchlist record backlog for 12-23 drains after 10:40 PT; confirm #1537 (claude-models) fixes NHL prospective grading no-games failure; Dec 25 6 AM Odds API NFL/NBA capture readback; Neon locked until 2027-01-01."
+    "branch": "claude-infra/2026-12-24-watchlist-final-reopen",
+    "lastVerified": "Watchlist record 51661211000 (20:25Z): 12-23 Goblin 48/60 and Standard 48/56 parts confirmed (12/8 left), 12-22 Standard final confirmed, Goblin revision 20/57 confirmed; 0 failed, 0 unconfirmed. Job exit 1 comes from the intended fail-closed for 12-24 identity_unresolved (Goblin 6, Standard 5; 1 identity archive missing), with 181/129 picks not started. Readiness NFL recovered on 51651791403.",
+    "running": [
+      "Goblin watchlist daily record 51663029903 (20:38Z)"
+    ],
+    "next": "After merge, check the next ordinary watchlist record run for record_prior_final_reconciliation_required or reopened plans, and that no unchanged plan is resent. Watch whether 12-24 identity_unresolved clears once today's games start; if it persists after final, hand off identity archive gap to claude-models. 12-23/12-22 backlog should drain over the next runs."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -621,16 +627,17 @@
     "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
   },
   "previousCheckpoint": {
-    "at": "2026-12-24T12:55:00Z",
-    "task": "04:45 PT scheduled run: readiness NFL heap OOM handoff",
+    "at": "2026-12-24T19:00:00Z",
+    "task": "10:45 PT scheduled run: Dec 24 operational briefing; close readiness NFL OOM handoff",
     "paths": [
       "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-24-claude-infrastructure.md"
+      "docs/development-reports/2026-12-24-claude-infrastructure.md",
+      "docs/development-reports/2026-12-24-operational-briefing.md"
     ],
-    "branch": "claude-infra/2026-12-24-0445-readiness-nfl-oom",
-    "lastVerified": "Context readiness OOM x3 (12:20-12:40Z) in NFL worker history_sums; handoff ci-20261224-readiness-nfl-history-oom to chatgpt. Other cancellations 11:26-12:12Z (early-line, props Neon intake, regression, watchdog, paper grade) not investigated in this run.",
+    "branch": "claude-infra/2026-12-24-briefing",
+    "lastVerified": "Odds API 6 AM 51600889094 (7 captured with readback, then NFL research step OOM; fixed by #1535) and 9 AM 51630879853 (7 captured with readback, NBA and NFL), 6,319 credits left. Readiness recovered after #1534. Elite Strikers 51597139816 production_delivered, all_destinations_verified, 0 failed. Paper grade summary 51622741938 published_and_verified 1,624 slices, 46 qualified. Watchlist record delivery for 12-22/12-23 paced (4 messages per tier per run, 44/40 remaining at 13:29Z). Neon branch 580 MB, transfer lock until 2027-01-01.",
     "running": [],
-    "next": "Check chatgpt acknowledgement / fix of readiness OOM; review 11:26-12:12Z cancellations; verify first main watchlist record after #1513; Dec 25 Odds API NFL capture readback; Neon locked until 2027-01-01."
+    "next": "Confirm watchlist record backlog for 12-23 drains after 10:40 PT; confirm #1537 (claude-models) fixes NHL prospective grading no-games failure; Dec 25 6 AM Odds API NFL/NBA capture readback; Neon locked until 2027-01-01."
   },
   "pendingRequests": [
     {

@@ -70,3 +70,14 @@
 - The sender is claimed by chatgpt (`RP-DISCORD-EXTERNAL-127-PRODUCTION / INCOMPLETE-CONTEXT-RESEARCH`), so this lane opened handoff `ci-20261223-discord-unconfirmed-claims` and did not edit it. Run 51453257325 was still in progress at 22:45Z.
 - The cancelled runs at 22:14-22:34Z (dashboard, rankings, finals watchdog, V5 role context) were concurrency supersessions caused by website report commits.
 - No Neon reads or writes (quota-locked until 2027-01-01), no dispatches and no Discord sends.
+
+## 17:45 PT scheduled run — Discord recovery verified
+
+- **Closed `ci-20261223-discord-unconfirmed-claims`.** #1501 (`0addcf04`, diagnose stuck claims) merged. Elite Strikers dispatch 51479225707 (sha `1f84ec6e`) then ended `production_delivered`: sent 4, alreadyClaimed 10, unconfirmedClaims 0, failed 0. Runs 51453257325 and 51456956365 had still ended `production_delivery_unconfirmed` (unconfirmedClaims 2) before the fix.
+- Other failures in the last 24 h, all recovered or owned elsewhere:
+  - NHL pregame intel 51435760957 and 51464366505: the collector failed closed with no NHL games Dec 23-25. claude-models owns the repair (`NHL-PREGAME-CONTEXT-NO-GAMES`), and push run 51482774295 succeeded.
+  - PrizePicks partner receipts 51426195987: a 06:33 cron that GitHub delivered at 12:04 PT failed closed as `outside_original_trigger`. Scheduled runs after it succeeded.
+  - NFL injury evidence 51420938121 (`injury schema mismatch`) and paper calibration 51404309257 (`r2_transport_failed`) each failed once. The next scheduled runs (51473401971 and 51467471166) succeeded.
+  - Neon intake failures are the known free-plan quota lock until 2027-01-01.
+  - Cancelled runs are concurrency supersessions.
+- No Neon reads or writes, no dispatches and no Discord sends.

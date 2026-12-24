@@ -13,8 +13,13 @@ const {readSettlement}=require("../src/settlement-archive.cjs");
 // clock) keeps the row. Consumers keep the earliest freeze per offer and the first row on a tie, so a later exact copy could
 // never be selected. Raw row counts taken from the result therefore count distinct rows, not repeats.
 const rowDigest=g=>require("node:crypto").createHash("sha256").update(JSON.stringify(g)??"").digest("base64");
-async function readGrades(a,t,lookbackDays,{dropCopies=true}={}){
- const out=[],seen=new Set();let docs=0,copies=0;
+//
+// Each daily grade starts from the previous daily document (up to 14 days back) and never drops or replaces a resolved row,
+// so the newest one already holds every earlier forecast in its latest state. Older documents add only outdated pending
+// versions, which no consumer scores, so reading stops there. Today and yesterday are always read in full, because an
+// intraday grade may be newer than the daily one. everyDocument reads the whole lookback again, for checks.
+async function readGrades(a,t,lookbackDays,{dropCopies=true,everyDocument=false}={}){
+ const out=[],seen=new Set();let docs=0,copies=0,daily=false;
  for(let i=0;i<=lookbackDays;i++){
   const d=dayClock(t-i*86400000).date;
   const intraday=i<=1?Array.from({length:48},(_,h)=>base+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json"):[];
@@ -22,12 +27,13 @@ async function readGrades(a,t,lookbackDays,{dropCopies=true}={}){
    const got=await readSettlement(a,key);if(!got)continue;
    const doc=got.doc;
    if(doc?.kind!=="restricted_morning_paper_settlement_v1"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
-   docs++;
+   docs++;if(!key.includes("-intraday-"))daily=true;
    for(const g of doc.grades){
     if(dropCopies){const k=rowDigest(g);if(seen.has(k)){copies++;continue;}seen.add(k);}
     out.push(g);
    }
   }
+  if(daily&&i>=1&&!everyDocument)break;
  }
  return {grades:out,docs,copies};
 }

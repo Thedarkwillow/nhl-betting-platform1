@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-24T10:50:00Z",
+  "updatedAt": "2026-12-24T12:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -471,6 +471,21 @@
       "status": "closed",
       "closedAt": "2026-12-24T10:50:00Z",
       "closeEvidence": "#1523 (814a7fa1, bound NFL history validation memory) merged 09:42Z. Independent traditional history coverage and model validation then succeeded on push run 51558103325 (sha 814a7fa1) and dispatch 51564423495 (sha 8f9d7365)."
+    },
+    {
+      "id": "ci-20261224-readiness-nfl-history-oom",
+      "to": "chatgpt",
+      "cc": "claude-models",
+      "task": "RP-CURRENT-01-TRAD-CONTEXT-READINESS-03 - TEMP-READINESS-HEAP (chatgpt claim; #646 also touches the script)",
+      "request": "Independent traditional context readiness has failed 3 times in a row on workflow_dispatch: 51583776875 (12:20Z, c1feb3f3), 51584659332 (12:26Z, 9266104b), 51587033482 (12:40Z, 925d944c). Last success 51500312266 (schedule, 03:26Z). Each fails in step 'Read existing context and recover missing free-source packets' with 'FATAL ERROR: Reached heap limit'. Phase log: NBA and NHL workers complete; the NFL worker reaches history_sums at ~52.7 s with heapUsed 4.02 GB and dies. Likely the same cause #1523 fixed for history validation: the NFL archive repeats earlier player-game rows in every new document (4.9M rows for 224,050 distinct results), and the archive grew again at 09:51Z ('Archive attributed NFL native identity and historical facts'). #1523 added a keep-one-unchanged-copy option used only by the history validation worker; the readiness NFL worker may need the same option. claude-infrastructure has not edited these claimed paths; please fix or release them explicitly. Capture-readiness (05:25/08:25) is a separate step and is not affected.",
+      "status": "open",
+      "createdAt": "2026-12-24T12:55:00Z",
+      "evidence": [
+        "51583776875",
+        "51584659332",
+        "51587033482",
+        "51500312266"
+      ]
     }
   ],
   "acknowledged": [
@@ -508,7 +523,7 @@
     "cm-20261223-nhl-no-games (received 2026-12-23 18:50 UTC; verified: 9 AM partner receipts 51389769183/51394008531/51398137283 succeeded after #1481. No action needed; sender may close.)",
     "cm-20261224-watchlist-record-dnp-voids (received 2026-12-24 04:50 UTC by the scheduled run; accepted in the claimed scripts/goblin-watchlist-record.cjs; PR claude-infra/2026-12-23-watchlist-record-participation reads participation settlements; acceptance (Dec 15-20 final or named reason) pending production evidence)"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -560,16 +575,16 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T10:50:00Z",
-    "task": "02:45 PT scheduled run: close history-validation heap handoff",
+    "at": "2026-12-24T12:55:00Z",
+    "task": "04:45 PT scheduled run: readiness NFL heap OOM handoff",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-24-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-24-0245-checkpoint",
-    "lastVerified": "No failed runs since 07:30Z. History validation green after #1523 (51558103325, 51564423495); handoff ci-20261224-history-validation-nfl-heap closed. Goblin watchlist record 51556428861 skipped (no daily grade trigger yet); first main record after #1513 still pending.",
+    "branch": "claude-infra/2026-12-24-0445-readiness-nfl-oom",
+    "lastVerified": "Context readiness OOM x3 (12:20-12:40Z) in NFL worker history_sums; handoff ci-20261224-readiness-nfl-history-oom to chatgpt. Other cancellations 11:26-12:12Z (early-line, props Neon intake, regression, watchdog, paper grade) not investigated in this run.",
     "running": [],
-    "next": "Verify first main watchlist record run after #1513 posts final Dec 15-20 records; Dec 25 Odds API NFL capture readback; Neon locked until 2027-01-01."
+    "next": "Check chatgpt acknowledgement / fix of readiness OOM; review 11:26-12:12Z cancellations; verify first main watchlist record after #1513; Dec 25 Odds API NFL capture readback; Neon locked until 2027-01-01."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

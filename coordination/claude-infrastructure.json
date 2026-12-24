@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-23T22:55:00Z",
+  "updatedAt": "2026-12-24T01:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -446,7 +446,7 @@
       "to": "chatgpt",
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / INCOMPLETE-CONTEXT-RESEARCH (sender owned by chatgpt)",
       "request": "Elite Strikers Discord production alerts has failed three production runs in a row with status production_delivery_unconfirmed and unconfirmedClaims=2, failed=0: 51442156454 (21:27Z dispatch; sent 98, alreadyClaimed 24), 51443300282 (21:33Z workflow_run; sent 182, alreadyClaimed 28) and 51449841822 (22:09Z schedule; sent 98, alreadyClaimed 36; researchDispositionByRoute shows 1 unconfirmed in goblin.NBA.incompleteContextResearch and 1 in standard.NBA.incompleteContextResearch). The last success was 51436641566 (20:58Z). The 21:27Z and 21:33Z runs overlapped (21:33-21:40Z), and push run 51445862920 overlapped 21:33Z too. A reserved ledger claim without a v2 confirmed receipt whose recoverDelivery fails would repeat on every run, which fits two stuck claims. The sender stays fail-closed (no resend), so this is not a duplicate risk, but the workflow stays red and those two research items are neither confirmed nor released. Please check the two reserved keys (counts and IDs only), whether the messages exist in the channels, and whether production senders can run concurrently. claude-infrastructure will not edit the sender paths.",
-      "status": "open",
+      "status": "closed",
       "openedAt": "2026-12-23T22:55:00Z",
       "evidence": [
         "51442156454",
@@ -455,7 +455,9 @@
         "51436641566",
         "51445862920",
         "51453257325 (in progress at 22:45Z)"
-      ]
+      ],
+      "closedAt": "2026-12-24T01:55:00Z",
+      "closeEvidence": "#1501 (0addcf04, diagnose stuck claims) merged; Elite Strikers dispatch 51479225707 (sha 1f84ec6e) ended production_delivered: sent 4, alreadyClaimed 10, unconfirmedClaims 0, failed 0."
     }
   ],
   "acknowledged": [
@@ -544,16 +546,16 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-23T22:55:00Z",
-    "task": "14:45 PT scheduled run: workflow failure review; Discord unconfirmed-claims handoff to chatgpt",
+    "at": "2026-12-24T01:55:00Z",
+    "task": "17:45 PT scheduled run: failure review; closed ci-20261223-discord-unconfirmed-claims",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-23-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-1445-discord-unconfirmed",
-    "lastVerified": "Only failures since 00:00Z are Elite Strikers Discord production alerts 51442156454, 51443300282 and 51449841822 (production_delivery_unconfirmed, unconfirmedClaims 2, failed 0). Cancelled runs 22:14-22:34Z are concurrency supersessions from website report commits. Sender is claimed by chatgpt; handed off, not edited.",
+    "branch": "claude-infra/2026-12-23-1745-discord-recovered",
+    "lastVerified": "Discord 51479225707 production_delivered with 0 unconfirmed claims. Other failures since 22:55Z recovered on later runs or are owned elsewhere: NHL pregame intel 51435760957/51464366505 (claude-models NHL-PREGAME-CONTEXT-NO-GAMES, push run 51482774295 succeeded); Neon intake failures are the quota lock.",
     "running": [],
-    "next": "Read ci-20261223-discord-unconfirmed-claims response and the outcome of 51453257325. Check Dec 25 6/9 AM Odds API captures include NFL events. Counts-only queued-time measurement for grade/freeze jobs (cm-2026-12-22-runner-saturation). Neon locked until 2027-01-01."
+    "next": "Check Dec 25 6/9 AM Odds API captures include NFL events. Counts-only queued-time measurement for grade/freeze jobs (cm-2026-12-22-runner-saturation). Neon locked until 2027-01-01."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -584,16 +586,16 @@
     "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
   },
   "previousCheckpoint": {
-    "at": "2026-12-23T15:48:10Z",
-    "task": "07:45 PT scheduled run: verify #1477 (identity-context cache) in production; acknowledge cg-20261223-qual-report-size-22-slices",
+    "at": "2026-12-23T22:55:00Z",
+    "task": "14:45 PT scheduled run: workflow failure review; Discord unconfirmed-claims handoff to chatgpt",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-23-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-0745-checkpoint",
-    "lastVerified": "#1477 verified: record run 51344166392 (sha 542c32dd, includes ff9c3ce8) record job 13:33-13:44Z (11 min) succeeded. identityMs for 2026-12-22 fell 317 s -> 102 s (46 groups). All dates 2026-12-13..2026-12-23 recorded in one run (12-21 no work), zero record_deferred_time_budget. Qualification report: paper grade summary 51341815470 (sha ff9c3ce8, includes #1475) published_and_verified commit 885b99c7: publicBytes 6,210,470, full report archived sha256 11bfb798... 8,198,790 bytes, 1,389 slices, 22 qualified, 16 beating neutral.",
+    "branch": "claude-infra/2026-12-23-1445-discord-unconfirmed",
+    "lastVerified": "Only failures since 00:00Z are Elite Strikers Discord production alerts 51442156454, 51443300282 and 51449841822 (production_delivery_unconfirmed, unconfirmedClaims 2, failed 0). Cancelled runs 22:14-22:34Z are concurrency supersessions from website report commits. Sender is claimed by chatgpt; handed off, not edited.",
     "running": [],
-    "next": "Optional: identity reads still ~2.2 s per clock after the first per-date build (~10-13 s cold per date); a run-wide cache would cut that but raises retained memory (~600 MB) for the whole job, so only do it if the record job nears its 20-min limit. Next: counts-only queued-time measurement for grade/freeze jobs (cm-2026-12-22-runner-saturation). Neon locked by free-plan transfer quota until 2027-01-01."
+    "next": "Read ci-20261223-discord-unconfirmed-claims response and the outcome of 51453257325. Check Dec 25 6/9 AM Odds API captures include NFL events. Counts-only queued-time measurement for grade/freeze jobs (cm-2026-12-22-runner-saturation). Neon locked until 2027-01-01."
   },
   "pendingRequests": [
     {

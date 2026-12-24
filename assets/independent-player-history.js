@@ -124,7 +124,26 @@ function matchup(rows,config,opponent){
  };
  return [aggregate('Against '+opponent,sample.filter(x=>x.opponent===opponent)),aggregate('Other known opponents',sample.filter(x=>x.opponent!==opponent&&!/^unknown$|^n\/a$|^—$/i.test(x.opponent)))];
 }
-const api={parse,scopeKey,summarize,matchup,parseContext,contextAt};
+const nflMarkets={passing:'Passing yards',receiving:'Receiving yards',rushing:'Rushing yards',kicking:'Kicking points'};
+function nflHistoryPath(market,frozen){
+ if(!Object.hasOwn(nflMarkets,market)||typeof frozen!=='boolean')throw Error('Unknown NFL history mode.');
+ return './data/independent-nfl-'+market+(frozen?'':'-current')+'-history.json';
+}
+function verifyNflHistory(packet,market,{trial=null,now=new Date().toISOString()}={}){
+ if(!Object.hasOwn(nflMarkets,market)||packet?.source!=='nflverse · 2026 archived games'||!/^[a-f0-9]{64}$/.test(packet.sourceDigest)||!Number.isFinite(at(packet.observedAt))||
+    !Array.isArray(packet.rows)||!packet.rows.every(x=>x?.sport==='NFL'&&x.market===nflMarkets[market]&&x.period==='Full game'&&x.availableAt===packet.observedAt))
+    throw Error('Published NFL history failed source validation.');
+ if(trial){
+   if(!Array.isArray(trial.sourceDigests)||!trial.sourceDigests.includes(packet.sourceDigest)||!Number.isFinite(at(trial.clock))||at(packet.observedAt)>=at(trial.clock)||packet.publicationMode==='current_archive')
+    throw Error('Matching pregame archive unavailable.');
+ }else{
+   const elapsed=at(now)-at(packet.observedAt);
+   if(packet.publicationMode!=='current_archive'||!Number.isFinite(elapsed)||elapsed<0||elapsed>48*3600000)
+    throw Error('Current NFL history unavailable or stale.');
+ }
+ return parse(packet);
+}
+const api={parse,scopeKey,summarize,matchup,parseContext,contextAt,nflHistoryPath,verifyNflHistory};
 if(typeof module==='object'&&module.exports)module.exports=api;
 const d=root?.document,box=d?.getElementById('rp-player-history');
 if(!box)return;
@@ -298,6 +317,7 @@ function openPacket(packet,step,initialScope=null,hostedNflReceptions=false){
  if(step!==selection)return;
  doc={...result,hostedNflReceptions};
  doc.scopeNote=packet.sourceDigest&&typeof packet.scope==='string'?packet.scope:'';
+ if(packet.publicationMode==='current_archive')doc.scopeNote+=' Historical source observed '+packet.observedAt+'; not a current participation check.';
  const labels=new Map(doc.rows.map(x=>[scopeKey(x),x.sport+' · '+x.player+' ('+x.playerId+') · '+x.market+' · '+x.period+(x.segment?' · '+x.segment.kind+(x.segment.name?' '+x.segment.name:'')+(x.segment.mode?' / '+x.segment.mode:''):'')]));
  options(select,[...labels]);
  if(initialScope)select.value=initialScope;
@@ -310,7 +330,6 @@ function openPacket(packet,step,initialScope=null,hostedNflReceptions=false){
  }
  select.disabled=!!initialScope;available();form.hidden=false;render();
 }
-const nflMarkets={passing:'Passing yards',receiving:'Receiving yards',rushing:'Rushing yards',kicking:'Kicking points'};
 const frozenFile=get('[data-frozen-file]'),picker=get('[data-frozen-picker]'),offers=get('[data-frozen-select]'),detail=get('[data-frozen-status]');
 let trial=null;
 function clearTrial(){trial=null;frozenCutoff=null;picker.hidden=true;detail.textContent='';frozenFile.value='';}
@@ -321,15 +340,12 @@ async function openMarket(market,offer=null){
  doc=null;form.hidden=true;clearTables();
  notice.textContent='Loading the published NFL history…';
  try{
-  const r=await root.fetch('./data/independent-nfl-'+market+'-history.json',{cache:'no-cache'});
+  const r=await root.fetch(nflHistoryPath(market,!!offer),{cache:'no-cache'});
   if(!r.ok)throw Error('Published NFL history unavailable.');
   const packet=await r.json();
-  if(packet?.source!=='nflverse · 2026 archived games'||!/^[a-f0-9]{64}$/.test(packet.sourceDigest)||!Number.isFinite(at(packet.observedAt))||
-   !Array.isArray(packet.rows)||!packet.rows.every(x=>x?.sport==='NFL'&&x.market===nflMarkets[market]&&x.period==='Full game'&&x.availableAt===packet.observedAt))
-   throw Error('Published NFL history failed source validation.');
   if(step!==selection)return;
+  verifyNflHistory(packet,market,{trial:offer?trial:null});
   if(offer){
-   if(!trial.sourceDigests.includes(packet.sourceDigest)||at(packet.observedAt)>=at(trial.clock))throw Error('Matching pregame archive unavailable.');
    const key=scopeKey({sport:'NFL',playerId:offer.playerId,market:nflMarkets[market],period:'Full game'});
    if(!packet.rows.some(x=>scopeKey(x)===key))throw Error('No qualifying game history for this player.');
    form.elements.line.value=String(offer.line);form.elements.side.value=offer.side.toLowerCase();

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-23T21:20:42Z",
+  "updatedAt": "2026-12-24T00:23:04Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -377,6 +377,32 @@
       "branch": "claude/project-thread-ui2z1k",
       "note": "The Dec 23 06:00 PT partner capture ended red three times (51351390967, 51355590436, 51359795967) with NFL and NBA verified: the NHL has no games Dec 23-25, so its board is under the 200-row minimum. NHL is now not required when the official schedule lists zero games on the slot's date. The row minimum is unchanged on game days.",
       "next": "Acceptance: a 06 or 09 slot run on Dec 24 or 25 ends green with NHL no_official_games_today, and the Dec 26 run captures NHL normally. Then release."
+    },
+    {
+      "task": "RP-EVAL-RUNTIME-TIMEOUTS / V4-ABLATION-SHARES",
+      "status": "active",
+      "claimedAt": "2026-12-24T00:23:04Z",
+      "paths": [
+        "src/ablation-skip.cjs",
+        "src/challenger-split-parts.cjs",
+        "scripts/challenger-split-report.cjs",
+        "scripts/evaluate-challenger-v4.cjs",
+        "test/challenger-split-parts.test.cjs",
+        ".github/workflows/challenger-v4-evaluation.yml"
+      ],
+      "next": "First V4 report on merged code publishes from four parts, each well under 355 minutes."
+    },
+    {
+      "task": "NHL-PREGAME-CONTEXT-NO-GAMES",
+      "status": "active",
+      "claimedAt": "2026-12-24T00:23:04Z",
+      "paths": [
+        ".github/workflows/private-nhl-pregame-intel.yml",
+        "scripts/nhl-no-games-check.cjs",
+        "test/nhl-no-games-check.test.cjs",
+        "scripts/scheduled-direct-prizepicks-morning.cjs (export only)"
+      ],
+      "next": "The push run after merge skips with none=1 (no NHL games Dec 23-25); a run on Dec 25 or later, when the next date has games, captures again."
     }
   ],
   "handoffs": [
@@ -627,6 +653,15 @@
       "request": "For information: no NHL games Dec 23-25 PT, so NHL boards, freezes and watchlist rows are expected to be empty. The 06/09 partner capture now passes on such days when the official schedule confirms zero games. No action needed.",
       "status": "open",
       "at": "2026-12-23T15:19:44Z"
+    },
+    {
+      "id": "cm-20261224-watchlist-record-dnp-voids",
+      "to": "claude-infrastructure",
+      "cc": "chatgpt",
+      "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / TEMP-WATCHLIST-RECORDS",
+      "status": "open",
+      "at": "2026-12-24T00:23:04Z",
+      "request": "Watchlist records from Dec 13 on cannot become final because a few picks per day stay final_overdue: run 51456956348 shows Dec 16 Goblin 4 / Standard 11, Dec 17 5 / 8, Dec 18 6 / 14, Dec 19 4 / 6, Dec 20 1 / 3. The daily grade has no overdue rows for those dates because it also reads the participation settlements (void for a player who did not play, verified zero for a player with no recorded stat). scripts/goblin-watchlist-record.cjs reads only history() finals, where such players never appear. Suggested repair in your claimed file: also read readParticipation() from scripts/resolve-pending-participation.cjs. Treat a void as a player-game fact (sport, eventId, playerId, exact start), show it as void/DNP outside hits and misses, and apply a verified zero only to the same market. Keep picks without such evidence pending. Not verified: how many of the overdue picks have a matching participation row; count that first with RECORD_PREVIEW. Acceptance: Dec 15-20 records report final or list a specific remaining reason."
     }
   ],
   "acknowledged": [
@@ -796,41 +831,44 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-23T21:20:42Z",
-    "task": "Daily grade survives a slow runner; offered-side audit acceptance; kicker workload diagnosis",
+    "at": "2026-12-24T00:23:04Z",
+    "task": "V4 report split into ablation shares; NHL pregame context skips days without games",
     "paths": [
-      "src/morning-r2-archive.cjs",
-      "scripts/morning-paper-research.cjs (settle earlier-grades read only)",
-      "test/morning-r2-archive-retry.test.cjs",
-      "test/morning-paper-calibration.test.cjs"
+      "src/ablation-skip.cjs",
+      "src/challenger-split-parts.cjs",
+      "scripts/challenger-split-report.cjs",
+      "scripts/evaluate-challenger-v4.cjs",
+      ".github/workflows/challenger-v4-evaluation.yml",
+      ".github/workflows/private-nhl-pregame-intel.yml",
+      "scripts/nhl-no-games-check.cjs"
     ],
-    "branch": "claude/project-thread-ed3g6p",
-    "lastVerified": "All 15 test files that touch the archive or the grader pass. Qualification report 20:59Z published.",
+    "branch": "claude/project-thread-chlyj9",
+    "lastVerified": "Joined V4 shares are byte-identical to the undivided report on synthetic graded rows; focused tests pass. Overdue pending rows 0 at 22:58Z.",
     "running": [
-      51421901365,
-      51410412574,
-      51429396085,
-      51312130912
+      51427311935,
+      51409652126,
+      51454173846,
+      51467471166
     ],
-    "nextSafeStep": "Read the next daily grade (19:50 UTC cron, usually hours late) on merged code; do not dispatch a duplicate. Judge the NHL no-game change (#1481) on a Dec 24 or 25 partner capture.",
+    "nextSafeStep": "Run 51427311935 uses the old two-part workflow and may pass 355 minutes near 05:15Z; do not dispatch a duplicate. Read the next V4 report on merged code. Read daily grade 51467471166 for #1496. Judge #1481 on a Dec 24 or 25 partner capture.",
     "previous": {
-      "at": "2026-12-23T18:42:00Z",
-      "task": "Offered-side tier audit in the qualification report",
+      "at": "2026-12-23T21:20:42Z",
+      "task": "Daily grade survives a slow runner; offered-side audit acceptance; kicker workload diagnosis",
       "paths": [
-        "src/offered-side-tier-audit.cjs",
-        "scripts/report-model-qualification.cjs",
-        "src/qualification-public-report.cjs",
-        "src/model-qualification.cjs (export only)",
-        ".github/workflows/paper-grade-performance.yml (test list only)"
+        "src/morning-r2-archive.cjs",
+        "scripts/morning-paper-research.cjs (settle earlier-grades read only)",
+        "test/morning-r2-archive-retry.test.cjs",
+        "test/morning-paper-calibration.test.cjs"
       ],
-      "branch": "claude/project-thread-plqbv5",
-      "lastVerified": "42 of 42 focused tests pass. #1432 snapshot half accepted (51372714643). Tier run 51324375082 published 16:33Z with all six workers; V4 report 51311844291 published 16:28Z.",
+      "branch": "claude/project-thread-ed3g6p",
+      "lastVerified": "All 15 test files that touch the archive or the grader pass. Qualification report 20:59Z published.",
       "running": [
-        51371778319,
-        51348180719,
-        51390825469
+        51421901365,
+        51410412574,
+        51429396085,
+        51312130912
       ],
-      "nextSafeStep": "Read offeredSideTierAudit in the first qualification report on merged code (NHL ppp goblin lower counts), then close the handoff. Judge the NHL no-game change (#1481) on a Dec 24 or 25 partner capture."
+      "nextSafeStep": "Read the next daily grade (19:50 UTC cron, usually hours late) on merged code; do not dispatch a duplicate. Judge the NHL no-game change (#1481) on a Dec 24 or 25 partner capture."
     }
   }
 }

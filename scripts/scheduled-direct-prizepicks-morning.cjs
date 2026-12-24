@@ -104,4 +104,4 @@ if(require.main===module)run(process.env).then(x=>{
  console.log(JSON.stringify(x));
  if(!["scheduled_partner_scopes_verified","late_schedule_existing_verified_capture"].includes(x.status))process.exitCode=1;
 }).catch(()=>{console.error(JSON.stringify({status:"archive_unavailable",paidRequests:0,rawRowsPublished:0}));process.exitCode=1;});
-module.exports={run,noNhlGames};
+module.exports={run,nhlWeek,noNhlGames};

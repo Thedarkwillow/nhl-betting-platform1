@@ -38,3 +38,29 @@ test("projection reporting is counts-only and cannot certify participation or ex
  r.byGroup["private"]={offers:1};r.byGroup['["PrizePicks","NBA","standard","assists"]'].playerName="private";
  const o=P.diagnostics(r);a.equal(o.approved,false);a.equal(o.positiveParticipationVerified,false);a.equal(o.totals.projectedMinutesOffers,2);a.ok(!JSON.stringify(o).includes("private"));
 });
+
+test("historical evidence denominators survive missing current expected lineups without implying any projection",()=>{
+ const f=fixture();f.projectedRows=[];
+ const x=P.diagnostics(P.audit(f));
+ a.equal(x.totals.offers,3);
+ a.equal(x.totals.exactIdentityOffers,2);
+ a.equal(x.totals.historicalMinutesOffers,2);
+ a.equal(x.totals.historicalRoleMatchedOffers,2);
+ a.equal(x.totals.historicalStarterBenchSupportedOffers,2);
+ a.equal(x.totals.historicalStarterSamples,12);
+ a.equal(x.totals.historicalBenchSamples,12);
+ a.equal(x.totals.measuredHistoryOffers,0);
+ a.equal(x.totals.projectedMinutesOffers,0);
+ a.equal(x.positiveParticipationVerified,false);
+ a.equal(x.byGroup['["PrizePicks","NBA","standard","assists"]'].historicalRoleMatchedOffers,1);
+});
+test("historical denominators still fail closed on wrong current roster, future or conflicting history",()=>{
+ let f=fixture();f.projectedRows=[];f.events[0].roster.push({...f.events[0].roster[0]});
+ a.equal(P.audit(f).totals.exactIdentityOffers,0);
+ f=fixture();f.projectedRows=[];f.historyRoles=f.historyRoles.map(r=>({...r,retainedAt:"2026-12-23T21:00:00Z"}));
+ let r=P.audit(f);a.equal(r.totals.historicalMinutesOffers,2);a.equal(r.totals.historicalRoleMatchedOffers,0);
+ f=fixture();f.projectedRows=[];f.historyRoles.push({...f.historyRoles[0],starterIds:["2","3","4","5","6"]});
+ r=P.audit(f);a.equal(r.totals.historicalStarterSamples,10);a.equal(r.totals.historicalBenchSamples,12);
+ f=fixture();f.projectedRows=[];f.history.push(...f.history.slice(0,4).map(h=>({...h,value:99})));
+ a.equal(P.audit(f).totals.historicalMinutesOffers,0);
+});

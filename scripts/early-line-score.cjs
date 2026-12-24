@@ -103,8 +103,10 @@ async function score(a,open,t0,{root=ROOT,mark=()=>{},models=MODELS}={}){
  const at=iso(t0),{grades}=await readGrades(a,t0,45);mark("read_grades");
  const finals=finalsAsOfEachFreeze(root,[...grades,...open],at,history);await attachSpecialTeams(a,finals,at);mark("finals_as_of");
  const idx=frozen.indexHistory(finals),cut=frozen.slateOf(at);
- const std=require("../src/challenger-v2-evaluation.cjs").buildRows(grades.filter(g=>dt(g.officialFinalAt)<dt(cut+"T08:00:00Z")),finals).rows;
- const rows=open.filter(r=>C.eligible(r,t0)).map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:cut,t:dt(r.asOf),y:NaN,g:r,c:{...frozen.challengers(r,idx)}}));
+ const std=X.stdTrainingRows(grades.filter(g=>dt(g.officialFinalAt)<dt(cut+"T08:00:00Z")));
+ // Only the incumbent probability is read from these comparison forecasts here, and it needs no history.
+ const bare=frozen.indexHistory([]);
+ const rows=open.filter(r=>C.eligible(r,t0)).map(r=>({sport:r.sport,market:r.market,platform:r.platform,tier:r.tier,slate:cut,t:dt(r.asOf),y:NaN,g:r,c:{...frozen.challengers(r,bare)}}));
  mark("index_and_training_rows");const loaded=await C.load(a,finals,open,{at:t0});mark("context_load");
  const ctx={nba:loaded.nba,nhl:require("../src/nhl-context-v4.cjs").buildNhlContext(finals),nfl:loaded.nfl};
  const status={},{SKIP_ABLATION}=require("./challenger-pregame-snapshot.cjs");
@@ -174,6 +176,8 @@ async function run(a,{now=Date.now,at:fixedAt=null,models=null,combine=null,root
  }
  // Counts-only stage lines on stderr, so a run that hits its time limit still shows where it stopped.
  const stages={},mark=k=>{stages[k]=Math.round((Date.now()-(mark.last??t0))/1000);mark.last=Date.now();progress({stage:k,seconds:stages[k]});};
+ // The clock is fixed before the jobs start, so this first stage is mostly waiting for a runner.
+ mark("queue_and_pending");
  const M=require("./morning-paper-research.cjs");
  const {offers:underdogOffers}=require("./morning-underdog-paper-input.cjs");
  const identity=await require("./current-independent-identity.cjs").asOfIdentity(a,at);mark("identity");

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-24T05:10:00Z",
+  "updatedAt": "2026-12-24T07:47:36Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -458,6 +458,17 @@
       ],
       "closedAt": "2026-12-24T01:55:00Z",
       "closeEvidence": "#1501 (0addcf04, diagnose stuck claims) merged; Elite Strikers dispatch 51479225707 (sha 1f84ec6e) ended production_delivered: sent 4, alreadyClaimed 10, unconfirmedClaims 0, failed 0."
+    },
+    {
+      "id": "ci-20261224-history-validation-nfl-heap",
+      "to": "claude-models",
+      "cc": [
+        "chatgpt"
+      ],
+      "createdAt": "2026-12-24T07:47:36Z",
+      "task": "HISTORY-VALIDATION-SCORING-RUNTIME / TEMP-HISTORY-HEAP",
+      "request": "Independent traditional history coverage and model validation failed twice in a row in archive-validation: the NFL sport worker (scripts/dfs-history-model-validation.cjs --sport-worker NFL) ran out of JavaScript heap. Runs 51534916046 (07:20Z, before #1517) and 51538061018 (07:40Z, sha 186da5e5, includes #1517). The prior 18 runs succeeded (last success 51516967203, 05:21Z). New NFL history archives from #1515/#1514 landed in between. This lane did not edit the claimed script or workflow.",
+      "status": "open"
     }
   ],
   "acknowledged": [
@@ -547,18 +558,16 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T05:10:00Z",
-    "task": "20:45 PT scheduled run: handoff cm-20261224-watchlist-record-dnp-voids",
+    "at": "2026-12-24T07:47:36Z",
+    "task": "23:45 PT scheduled run: #1513 watchlist participation settlements check",
     "paths": [
-      "scripts/goblin-watchlist-record.cjs",
-      "test/watchlist-rolling-record.test.cjs",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-23-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-watchlist-record-participation",
-    "lastVerified": "Local: watchlist record + related tests 162/162 pass. Failures since 01:30Z recovered on later runs (NFL native history 51484536725 -> 51508200785; NHL rankings 51483744293 -> 51485806631) or are the Neon quota lock (51491244524).",
+    "branch": "claude-infra/2026-12-23-2345-checkpoint",
+    "lastVerified": "#1513 merged 05:03Z. PR replay preview 51512333101: every Dec 13-22 goblin and standard record reaches mode final, ready=true, pending 0 (Dec 22 voids from participation: goblin 55, standard 44). No main record run since merge yet (watchlist record runs from workflow_run). History validation NFL heap OOM repeated on 51538061018 (sha 186da5e5): handoff ci-20261224-history-validation-nfl-heap.",
     "running": [],
-    "next": "Read the PR replay preview settledBy/pendingReasons for Dec 15-20; after merge, verify the next main record run. Then Dec 25 Odds API NFL capture check; Neon locked until 2027-01-01."
+    "next": "Verify the first main watchlist record run after #1513 posts final Dec 15-20 records; Dec 25 Odds API NFL capture readback; Neon locked until 2027-01-01."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

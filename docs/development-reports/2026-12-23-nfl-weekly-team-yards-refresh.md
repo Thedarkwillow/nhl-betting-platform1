@@ -13,3 +13,11 @@ Reader selects a verified committed receipt at the actual observation time; the 
 
 ## Verification
 13 Python tests: exact CSV selection, bounds/identity/time, duplicate or missing side, explicit zero vs missing, one daily attempt, no request under wrong claim/protected slot, terminal failed-request hold, no refetch when exact finals retained, immutable local digests. Three Node tests: receipt+native digest reading, original timestamp, no future packet, altered bytes, rehashed invalid scope/pair/null stat fail closed. Existing workflow shell syntax checked. All fixtures; actual scheduled source retrieval, remote readbacks, Pages and restricted matchup evidence pending.
+
+## December 24 PT follow-up: queued checkout race
+
+[Actual native run 51529784736 / job 159253665584](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51529784736/job/159253665584) failed rebasing the mutable native health JSON after a stale queued checkout. [Subsequent ordinary manual run 51534916119 / job 159270332348](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51534916119/job/159270332348) recovered 224 finals and 15,504 player rows; manual native recovery did not invoke the scheduled-only team-total lane. The first failed run was not a provider failure.
+
+The already serialized native collector now fast-forwards its detached checkout to current main before any source call, runs the existing three tests if the checkout changed, and skips if the workflow plan itself was superseded. Existing commit/rebase fail-closed checks and separately claimed scheduled-only team-source policy remain unchanged. No new capture, schedule, request, retry, or paid quota. This guards a stale checkout at collection start, not all possible concurrent mid-run health-pointer changes.
+
+Local regression uses an isolated temporary Git remote: the old workflow fails the new regression; 14/14 tests pass on the candidate, including exact fresh-base and superseded-workflow guards. No real source request in tests. Hosted CI and subsequent real ordinary native receipt/readback are required; never infer team coverage from a green run or a manual native-only collection.

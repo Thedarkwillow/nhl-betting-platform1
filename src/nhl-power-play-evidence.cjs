@@ -17,6 +17,7 @@ function countFailureDetail(counts,e){
  if(typeof k!=="string")return;
  if(e.message==="nhl_pp_sweater_name_identity_position"&&/^position_(c|l|r|d|g|f|w|lw|rw|other)_vs_(c|l|r|d|g|f|w|lw|rw|other)$/.test(k)||
     e.message==="nhl_pp_shootout_periods_count"&&/^shootout_period_count_(0|1|2|3|5|six_or_more|not_array)$/.test(k)||
+    e.message==="nhl_pp_shootout_fifth_bucket"&&/^shootout_fifth_(metadata|goals_missing|goals_nonempty)$/.test(k)||
     e.message==="fallback_strength_reconcile"&&strengthDetails.has(k))counts[k]=(counts[k]??0)+1;
 }
 function parse(html,box,landing,expected){
@@ -71,9 +72,18 @@ function parse(html,box,landing,expected){
  // Shootout must follow three regulation periods and a scoreless overtime.
  // Require explicit period metadata; do not count shootout attempts as goals.
  if(shootout){
-  if(!Array.isArray(periods)||periods.length!==4)throw diagnosticError("nhl_pp_shootout_periods_count","shootout_period_count_"+(!Array.isArray(periods)?"not_array":periods.length>=6?"six_or_more":periods.length));
-  if(periods.some((p,i)=>p.periodDescriptor?.number!==i+1||p.periodDescriptor?.periodType!==(i===3?"OT":"REG")||!Array.isArray(p.goals)))throw Error("nhl_pp_shootout_periods_metadata");
+  if(!Array.isArray(periods)||![4,5].includes(periods.length))throw diagnosticError("nhl_pp_shootout_periods_count","shootout_period_count_"+(!Array.isArray(periods)?"not_array":periods.length>=6?"six_or_more":periods.length));
+  if(periods.slice(0,4).some((p,i)=>p.periodDescriptor?.number!==i+1||p.periodDescriptor?.periodType!==(i===3?"OT":"REG")||!Array.isArray(p.goals)))throw Error("nhl_pp_shootout_periods_metadata");
   if(periods[3].goals.length!==0)throw Error("nhl_pp_shootout_periods_overtime_goal");
+  // An explicit fifth SO period with no scoring rows is equivalent to a
+  // missing shootout scoring bucket. Never grant a player goal for an
+  // unverified shootout record. All nonempty/unknown fifth shapes stay held.
+  if(periods.length===5){
+   const p=periods[4];
+   if(box.periodDescriptor?.number!==5||landing.periodDescriptor?.number!==5||p?.periodDescriptor?.number!==5||p.periodDescriptor?.periodType!=="SO")throw diagnosticError("nhl_pp_shootout_fifth_bucket","shootout_fifth_metadata");
+   if(!Array.isArray(p.goals))throw diagnosticError("nhl_pp_shootout_fifth_bucket","shootout_fifth_goals_missing");
+   if(p.goals.length)throw diagnosticError("nhl_pp_shootout_fifth_bucket","shootout_fifth_goals_nonempty");
+  }
  }
  for(const period of periods){
   if(!Array.isArray(period.goals))throw Error("nhl_pp_goal_rows");

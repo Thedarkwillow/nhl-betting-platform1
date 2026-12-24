@@ -38,7 +38,12 @@ function reconcile(g,pages){
   const token=JSON.stringify([k,row.period,start,end]);if(seen.has(token)){bad.add(k);continue;}seen.add(token);
   const list=by.get(k)??[];list.push({period:row.period,start,end,team:row.teamAbbrev});by.set(k,list);
  }
- const result=[];
+ const result=[],nativeIds=new Set();
+ for(const p of g.rows??[]){
+  if(p.appeared===true&&skaters.has(p.listedGamePosition)){
+   const key=String(p.playerId);if(nativeIds.has(key))throw Error("native_duplicate_player");nativeIds.add(key);
+  }
+ }
  for(const p of g.rows??[]){
   if(p.appeared!==true||!skaters.has(p.listedGamePosition)||bad.has(p.playerId)||!g.event.teams.some(t=>t.abbr===p.team))continue;
   const rows=(by.get(p.playerId)??[]).sort((a,b)=>a.period-b.period||a.start-b.start),total=seconds(p.toi);
@@ -60,22 +65,31 @@ function select(games,receipts,at){
  const q=[...buckets.values()],out=[];for(let i=0;out.length<8&&q.some(a=>a[i]);i++)for(const a of q)if(a[i]&&out.length<8)out.push(a[i]);return out;
 }
 async function run(root,{client=fetch,now=clock}={}){
- const at=now(),games=nativeGames(root,at),todo=select(games,docs(root,outDir),at),failures={},reports=[];let requests=0,denied=false;
- for(const g of todo){if(denied||requests>=24)break;const id=Number(g.event.eventId),pages=[],sourceDigests=[];let expected=null,loaded=0;
+ const at=now(),games=nativeGames(root,at),todo=select(games,docs(root,outDir),at),failures={},paginationDiagnostics={},reports=[];let requests=0,denied=false;
+ for(const g of todo){if(denied||requests>=24)break;const id=Number(g.event.eventId),pages=[],sourceDigests=[];let expected=null,loaded=0,detail=null;
+  const pagination=reason=>{detail=reason;throw Error("shift_pagination");};
   try{for(let i=0;i<8;i++){
    if(requests>=24)throw Error("request_budget");
    requests++;const res=await client(officialShiftsUrl(id,{start:loaded,limit:500}),{redirect:"error",signal:AbortSignal.timeout(15000)});
    if(!res.ok){if([401,403,429].includes(res.status))denied=true;throw Error("http_"+res.status);}
    const raw=Buffer.from(await res.arrayBuffer());if(raw.length>4000000)throw Error("source_size");
-   const p=JSON.parse(raw);if(!Number.isSafeInteger(p.total)||p.total<=0||p.total>4000||!Array.isArray(p.data)||!p.data.length||expected!==null&&p.total!==expected)throw Error("shift_pagination");
-   expected=p.total;loaded+=p.data.length;pages.push(p);sourceDigests.push(sha(raw));if(loaded===expected)break;if(loaded>expected)throw Error("shift_pagination");
+   const p=JSON.parse(raw);
+   if(!Number.isSafeInteger(p?.total)||p.total<0||p.total>4000)pagination("source_total_invalid");
+   if(!Array.isArray(p.data))pagination("source_data_invalid");
+   if(expected!==null&&p.total!==expected)pagination("source_total_changed");
+   if(p.total===0&&p.data.length===0)pagination("source_explicit_zero");
+   if(!p.data.length)pagination("source_empty_page");
+   expected=p.total;loaded+=p.data.length;
+   if(loaded>expected)pagination("source_rows_over_total");
+   pages.push(p);sourceDigests.push(sha(raw));if(loaded===expected)break;
   }
+  if(loaded!==expected)pagination("source_page_cap_incomplete");
   const rows=reconcile(g,pages);if(!rows.length)throw Error("no_reconciled_skater");
   const h=save(root,{kind:"independent_nhl_regulation_toi_v1",eventId:g.event.eventId,startAt:g.event.startAt,observedAt:now(),nativeDigest:g.nativeDigest,boxSourceDigest:g.sourceDigest,sourceDigests,source:"official NHL Stats REST shifts",rows,modelApproved:false,platformSettlementVerified:false});
   reports.push({game:g.event.eventId,rows:rows.length,digest:h});
-  }catch(e){const k=/^(http_\d+|shift_pagination|source_size|request_budget|no_reconciled_skater)$/.test(e.message)?e.message:"shift_reconciliation";failures[k]=(failures[k]??0)+1;save(root,{kind:"independent_nhl_regulation_toi_attempt_v1",eventId:g.event.eventId,observedAt:now(),reason:k});}
+  }catch(e){const k=/^(http_\d+|shift_pagination|source_size|request_budget|no_reconciled_skater|native_duplicate_player)$/.test(e.message)?e.message:"shift_reconciliation";failures[k]=(failures[k]??0)+1;if(detail)paginationDiagnostics[detail]=(paginationDiagnostics[detail]??0)+1;save(root,{kind:"independent_nhl_regulation_toi_attempt_v1",eventId:g.event.eventId,observedAt:now(),reason:k,...(detail?{paginationReason:detail}:{})});}
  }
- return {kind:"independent_nhl_regulation_toi_report_v1",eligibleGames:games.length,attempted:reports.length+Object.values(failures).reduce((a,b)=>a+b,0),games:reports.length,rows:reports.reduce((n,x)=>n+x.rows,0),reports,failures,requests,paidRequests:0,rawSourceRowsPublished:0};
+ return {kind:"independent_nhl_regulation_toi_report_v1",eligibleGames:games.length,retainedGames:games.length,selectedTargets:todo.length,attempted:reports.length+Object.values(failures).reduce((a,b)=>a+b,0),games:reports.length,rows:reports.reduce((n,x)=>n+x.rows,0),reports,failures,paginationDiagnostics,requests,paidRequests:0,rawSourceRowsPublished:0};
 }
 function load(root,at){
  const out=[];

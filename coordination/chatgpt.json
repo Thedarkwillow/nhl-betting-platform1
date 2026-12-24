@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T02:52:24Z",
+  "updatedAt": "2026-12-24T03:52:02Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -615,11 +615,12 @@
         "docs/development-reports/2026-12-21-uncapped-production-and-context-diagnostics.md",
         "scripts/role-propline-archive-reader.cjs",
         "test/role-propline-archive-reader.test.cjs",
-        "docs/development-reports/2026-12-23-live-role-injury-archive-isolation.md"
+        "docs/development-reports/2026-12-23-live-role-injury-archive-isolation.md",
+        "docs/development-reports/2026-12-23-propline-quota-hold-diagnostics.md"
       ],
       "dependsOn": "Standing owner transfer Dec21; no other lane files edited, all 27 open PR changed paths reviewed and no overlaps. #1334 merged and ordinary serialized delivery/role jobs active; no manual trigger. Scope counts-only, no source qualification or runtime/expiry gate relaxation.",
-      "lastVerified": "2026-12-23 13:47 PT #1495 merged 96c0bc1d (9 applicable hosted success, 1 skip; 3831 tests zero fail). Run 51429390620 NBA 10231 lookups, 659 scored, 553 changed, zero consensus match/qualification; 75 confirmed incomplete posts. Run 51431517084 11803 exact NBA quote pairs/14 games, 120 adverse/119 exact official, 145 expected/0 explicit roster, no actual parent, 0 paid. Indexed current-offer join 15/15 targeted tests and exact synthetic parity (8546ms->60ms).",
-      "next": "Verify hosted exact-head checks for indexed quote join, merge clean outside protected windows, read actual ordinary fresh per-platform/tier/market quote and receipt dispositions and same-score fit. No additional provider calls, no frozen changes; preserve tracking day claim.",
+      "lastVerified": "Dec 23 18:33 PT ordinary role 51489675870 job 159126991812: NBA lineup 94 expected, 0 explicit roster, 19 exact adverse injuries, provider remaining 969 then 968; third free NBA odds request stopped free_quota_unverified before body/receipt, 0 paid. Exact failure reason unknown; no repeat call. At 19:43 role 51502525945 no verified upcoming events, no actual parent and 0 requests. 19:47 fresh delivery 51502758530 46 Goblin and 32 Standard held, 78 identity/scope/clock exclusions, zero eligible and 4 confirmed observations, 0 failed. Added safe fixed quota stage/route and reason with durable hold readback, 35/35 focused tests and 2184 parser parity cases, no change in acceptance or calls.",
+      "next": "Open scoped PR for quota failure diagnostics under existing active claim; after hosted green/clean merge, wait for normal new eligible source opportunity; retain current day hold, no replay or manual claim deletion. Verify actual returned bounded reason when next failure occurs, and existing source receipts. Preserve quota reserve and frozen gates.",
       "prs": [
         1335,
         1421,
@@ -650,10 +651,11 @@
         1348,
         1349,
         1350,
-        1351
+        1351,
+        1508
       ],
-      "lastVerified": "Dec 23 18:09 PT qualification report: prior profile held_incomplete_or_invalid_source_read after 47 reads, 2 documents and 1,355 verified rows, 0 unsupported; no result, root unclassified. Actual role 51489675870 job 159126991812 at 18:34 PT retained 561/586 timely NBA prior-profile features; zero NHL/NFL near eligible, zero paid. Locally reproduced separate as-of race when valid pointer appears after report fixed clock, plus missing bounded failure diagnostics, 2 new red tests, all 7/7 green after isolated reader fix. Actual cause of earlier held read still unknown. #1506/#1507 merged.",
-      "next": "Merge isolated archive-reader fix only after hosted checks. Verify next ordinary qualification report exact status, outsideAuditClockDocuments, fixed stage/code if any failure; don't claim prior held production caused by race until readback. No grade rescan, paid usage, weight change, or invalid earlier evidence admitted. Models retains report/evaluation ownership."
+      "lastVerified": "Dec 23 18:09 PT qualification report: prior profile held_incomplete_or_invalid_source_read after 47 reads, 2 documents and 1,355 verified rows, 0 unsupported; no result, root unclassified. Actual role 51489675870 job 159126991812 at 18:34 PT retained 561/586 timely NBA prior-profile features; zero NHL/NFL near eligible, zero paid. Locally reproduced separate as-of race when valid pointer appears after report fixed clock, plus missing bounded failure diagnostics, 2 new red tests, all 7/7 green after isolated reader fix. Actual cause of earlier held read still unknown. #1506/#1507 merged. #1508 merged eef57cfbf46aff0411eb82d7d4546aaa7c068ae9 at Dec 23 19:47 PT after 5 hosted suites green and bulk migration skip.",
+      "next": "Follow next ordinary post-merge report; prior exact failure remains unclassified until live readback. No duplicate dispatch and no source/weight change."
     },
     {
       "task": "RP-CHALLENGER-V5-124 / NHL Moneypuck exact official-final historical context",

@@ -256,3 +256,62 @@ test("exact official NBA injury selects only its game during overlapping early a
  const rows=await require("../scripts/role-propline-archive-reader.cjs").read(a,"NBA",at);
  assert.equal(rows.length,1);assert.equal(rows[0].eventId,early.eventId);assert.equal(rows[0].positiveParticipationVerified,false);
 });
+
+test("unverified free quota reports the exact safe reason and route, and holds the rest of the UTC day without replay",async()=>{
+ const f=nba(), cases=[
+  [h=>h.delete("x-daily-used"),"header_missing"],
+  [h=>h.set("x-daily-used","private-invalid-value"),"header_not_integer"],
+  [h=>h.set("x-daily-limit","2000"),"unexpected_daily_limit"],
+  [h=>{h.set("x-daily-used","0");h.set("x-daily-remaining","1000");},"invalid_quota_counts"],
+  [h=>h.set("x-daily-remaining","991"),"quota_arithmetic_mismatch"],
+  [h=>h.set("x-daily-reset","1"),"reset_outside_window"],
+  [h=>h.set("x-daily-reset",String(Number(h.get("x-daily-reset"))-3600)),"reset_changed"],
+  [h=>{h.set("x-daily-used","9");h.set("x-daily-remaining","991");},"usage_not_increased"]
+ ];
+ for(const [mutate,reason] of cases){
+  const {a,map,store}=mem(),head=headers();mutate(head);seed(map);
+  let calls=0;const opts={clock:()=>at,key:"fixture-only",identity:async()=>[f.e],nfl:async()=>[],store,includeInjuries:true,includeOdds:true,client:async()=>{calls++;return new Response(JSON.stringify(f.doc),{headers:head});}};
+  const r=await C.collect(a,opts);
+  assert.equal(r.status,"free_quota_unverified");assert.equal(r.requests,1);assert.equal(r.paidRequests,0);
+  assert.deepEqual(r.quotaFailure,{sport:"NBA",sourceKind:"lineups",reason});
+  assert.deepEqual(r.sports.NBA,{status:"free_quota_unverified",reason});
+  assert.ok(!JSON.stringify(r).includes("private-invalid-value"));
+  assert.ok(!map.has(C.slot("NBA",at)+"/receipt.json"));
+  assert.ok(!map.has("morning/propline-lineups-v1/quota/2026-12-20/0/response.json"));
+  const repeat=await C.collect(a,opts);
+  assert.equal(repeat.status,"provider_hold");assert.equal(repeat.requests,0);assert.deepEqual(repeat.quotaFailure,r.quotaFailure);assert.equal(calls,1);
+ }
+});
+
+test("bootstrap failure exposes only its fixed quota reason and still never retries unknown call",async()=>{
+ const f=nba(),{a,map,store}=mem();let calls=0;
+ const opts={clock:()=>at,key:"fixture-only",autoBootstrap:true,identity:async()=>[f.e],nfl:async()=>[],store,client:async()=>{calls++;return new Response("[]",{headers:new Headers()});}};
+ const r=await C.collect(a,opts);assert.equal(r.status,"quota_bootstrap_unverified");assert.deepEqual(r.quotaFailure,{sport:null,sourceKind:"bootstrap",reason:"header_missing"});
+ assert.ok(!map.has("morning/propline-lineups-v1/quota/2026-12-20/bootstrap/response.json"));
+ assert.equal((await C.collect(a,opts)).status,"quota_bootstrap_prior_call_unverified");assert.equal(calls,1);
+});
+
+test("legacy or tampered quota hold remains effective but does not expose arbitrary stored reason",async()=>{
+ const {a,map,store}=mem(),hold="morning/propline-lineups-v1/quota_hold/2026-12-20.json";
+ for(const b of [Buffer.from("not-json"),Buffer.from(JSON.stringify({status:"free_quota_unverified",quotaFailure:{sport:"NBA",sourceKind:"odds",reason:"private-host-value"}}))]){
+  map.set(hold,b);
+  const r=await C.collect(a,{clock:()=>at,key:"fixture-only",store,client:async()=>{throw Error("must not call");}});
+  assert.equal(r.status,"provider_hold");assert.equal(r.requests,0);assert.equal(r.quotaFailure,undefined);
+ }
+});
+
+test("third-call NBA odds quota failure preserves earlier verified lineup and injury receipts",async()=>{
+ const f=nba(),{a,map,store}=mem();seed(map);const calls=[];
+ const opts={clock:()=>at,key:"fixture-only",identity:async()=>[f.e],nfl:async()=>[],store,includeInjuries:true,includeOdds:true,client:async url=>{
+  calls.push(url);
+  if(url.includes("/lineups"))return new Response(JSON.stringify(f.doc),{headers:headers(10)});
+  if(url.includes("/injuries"))return new Response(JSON.stringify({sport:f.doc.sport,count:0,players:[]}),{headers:headers(11)});
+  return new Response("[]",{headers:headers(11)});
+ }};
+ const r=await C.collect(a,opts);
+ assert.equal(r.requests,3);assert.equal(r.sports.NBA.status,"readback_verified");assert.equal(r.injuries.NBA.status,"readback_verified");
+ assert.equal(r.odds.NBA.status,"free_quota_unverified");assert.deepEqual(r.quotaFailure,{sport:"NBA",sourceKind:"odds",reason:"usage_not_increased"});
+ assert.ok(map.has(C.slot("NBA",at)+"/receipt.json"));assert.ok(map.has(C.slot("NBA",at).replace("propline-lineups-v1","propline-injuries-v1")+"/receipt.json"));
+ assert.ok(!map.has(C.slot("NBA",at).replace("propline-lineups-v1","propline-sportsbook-odds-v1")+"/receipt.json"));
+ assert.equal((await C.collect(a,opts)).requests,0);assert.equal(calls.length,3);
+});

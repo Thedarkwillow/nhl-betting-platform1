@@ -16,9 +16,35 @@ async function nflDocs(at){
  const {ROOT,readDocs}=require("./build-current-prop-nfl-rush-context.cjs"),d=new Date(dt(at)),year=d.getUTCFullYear()-(d.getUTCMonth()<2?1:0);
  return readDocs(ROOT,[year],{allowMissing:true,notAfter:at});
 }
-function quota(h,at){
- const num=k=>/^\d+$/.test(h.get(k)??"")?Number(h.get(k)):null,limit=num("x-daily-limit"),used=num("x-daily-used"),left=num("x-daily-remaining"),reset=num("x-daily-reset");
- return limit===1000&&Number.isSafeInteger(used)&&Number.isSafeInteger(left)&&used+left===limit&&used>=1&&left>=0&&reset*1000>dt(at)&&reset*1000<=dt(at)+24*H?{limit,used,left,reset}:null;
+// Fixed, counts-only failure codes: no header value or provider body is
+// logged or accepted as proof. Preserve the same numerical quota contract.
+const quotaFailureReasons=new Set(["header_missing","header_not_integer","unexpected_daily_limit","invalid_quota_counts","quota_arithmetic_mismatch","reset_outside_window","reset_changed","usage_not_increased","remaining_not_decreased","utc_day_changed"]);
+function inspectQuota(h,at){
+ const values=["x-daily-limit","x-daily-used","x-daily-remaining","x-daily-reset"].map(k=>h.get(k));
+ const fail=reason=>({value:null,reason});
+ if(values.some(x=>x===null||x===undefined))return fail("header_missing");
+ if(values.some(x=>!/^\d+$/.test(x)))return fail("header_not_integer");
+ const [limit,used,left,reset]=values.map(Number);
+ if(limit!==1000)return fail("unexpected_daily_limit");
+ if(!Number.isSafeInteger(used)||!Number.isSafeInteger(left)||used<1||left<0)return fail("invalid_quota_counts");
+ if(used+left!==limit)return fail("quota_arithmetic_mismatch");
+ if(!(reset*1000>dt(at)&&reset*1000<=dt(at)+24*H))return fail("reset_outside_window");
+ return {value:{limit,used,left,reset},reason:null};
+}
+function quota(h,at){return inspectQuota(h,at).value;}
+function quotaFailure(check,prior,observedAt,started,checkDay){
+ if(!check.value)return check.reason;
+ if(prior&&check.value.reset!==prior.reset)return "reset_changed";
+ if(prior&&check.value.used<=prior.used)return "usage_not_increased";
+ if(prior&&check.value.left>=prior.left)return "remaining_not_decreased";
+ return checkDay&&day(observedAt)!==day(started)?"utc_day_changed":null;
+}
+function retainedQuotaFailure(raw){
+ try{
+  const doc=JSON.parse(raw),f=doc?.quotaFailure;
+  if(doc.status==="free_quota_unverified"&&["NBA","NFL","NHL"].includes(f?.sport)&&["lineups","injuries","odds","historical_shot_rotation"].includes(f.sourceKind)&&quotaFailureReasons.has(f.reason))return {sport:f.sport,sourceKind:f.sourceKind,reason:f.reason};
+ }catch{}
+ return null;
 }
 // NBA's full slate can exceed the former 32 MiB cap. Bound that one
 // existing response at 64 MiB, below the R2 whole-object 256 MB guard.
@@ -46,7 +72,9 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
  if(!key)return {...summary,status:"credential_missing"};
  store??=require("./morning-board-identity-join.cjs").immutable;
  const deny=prefix+"source_access_hold.json",daily=prefix+"quota_hold/"+day(started)+".json";
- if(await a.read(deny,{missingOk:true})||await a.read(daily,{missingOk:true}))return {...summary,status:"provider_hold"};
+ if(await a.read(deny,{missingOk:true}))return {...summary,status:"provider_hold"};
+ const held=await a.read(daily,{missingOk:true});
+ if(held){const failure=retainedQuotaFailure(held);return {...summary,status:"provider_hold",...(failure?{quotaFailure:failure}:{})};}
  const ledger=prefix+"quota/"+day(started),seedKey=ledger+"/operator-seed.json";
  // A dashboard-observed remaining count can authorize a bounded first call.
  // It is never a provider receipt and cannot establish production model approval.
@@ -83,8 +111,8 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
     if(response.status===429)await a.putIfAbsent(daily,bytes({status:response.status,observedAt}));
     return {...summary,status:"quota_bootstrap_http_"+response.status};
    }
-   const q=quota(response.headers,observedAt);
-   if(!q||day(observedAt)!==day(started))return {...summary,status:"quota_bootstrap_unverified"};
+   const checked=inspectQuota(response.headers,observedAt),q=checked.value,reason=quotaFailure(checked,null,observedAt,started,true);
+   if(reason)return {...summary,status:"quota_bootstrap_unverified",quotaFailure:{sport:null,sourceKind:"bootstrap",reason}};
    rb=bytes({kind:"free_provider_bootstrap_receipt_v1",claimDigest:sha(cb),observedAt,quota:q});
    await store(a,bootstrapReceiptKey,rb);
   }
@@ -124,8 +152,11 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
    if(r.status===429)await a.putIfAbsent(daily,bytes({status:r.status,observedAt}));
    break;
   }
-  const nextQuota=quota(r.headers,observedAt);
-  if(!nextQuota||nextQuota.reset!==priorQuota.reset||nextQuota.used<=priorQuota.used||nextQuota.left>=priorQuota.left){summary.status="free_quota_unverified";await a.putIfAbsent(daily,bytes({status:summary.status,observedAt}));break;}
+  const checked=inspectQuota(r.headers,observedAt),nextQuota=checked.value,reason=quotaFailure(checked,priorQuota,observedAt,started,false);
+  if(reason){
+   summary.status="free_quota_unverified";summary.quotaFailure={sport,sourceKind:kind,reason};results[sport]={status:summary.status,reason};
+   await a.putIfAbsent(daily,bytes({status:summary.status,observedAt,quotaFailure:summary.quotaFailure}));break;
+  }
   await store(a,qk+"/response.json",bytes({kind:"provider_quota_readback_v1",claimDigest:sha(claim),observedAt,quota:nextQuota}));priorQuota=nextQuota;index++;
   let result,raw,parsed;
   try{
@@ -163,8 +194,11 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
     if(r.status===429)await a.putIfAbsent(daily,bytes({status:r.status,observedAt}));
     throw Error("historical_http_"+r.status);
    }
-   const q=quota(r.headers,observedAt);
-   if(!q||q.reset!==priorQuota.reset||q.used<=priorQuota.used||q.left>=priorQuota.left||day(observedAt)!==day(started)){await a.putIfAbsent(daily,bytes({status:"free_quota_unverified",observedAt}));throw Error("historical_quota_unverified");}
+   const checked=inspectQuota(r.headers,observedAt),q=checked.value,reason=quotaFailure(checked,priorQuota,observedAt,started,true);
+   if(reason){
+    summary.quotaFailure={sport:"NBA",sourceKind:"historical_shot_rotation",reason};
+    await a.putIfAbsent(daily,bytes({status:"free_quota_unverified",observedAt,quotaFailure:summary.quotaFailure}));throw Error("historical_quota_unverified");
+   }
    await store(a,qk+"/response.json",bytes({kind:"provider_quota_readback_v1",claimDigest:sha(claim),observedAt,quota:q}));priorQuota=q;index++;
    return boundedBody(r,8e6);
   };

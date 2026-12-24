@@ -303,3 +303,26 @@ test("incomplete research messages distinguish Pacific game date from receipt ex
  assert.match(items[0].content,/Receipt expires 2026-12-21 at 11:30 AM PT/);
  assert.equal(items[0].expiresAt,Date.parse(at)+30*60000);
 });
+
+
+test("exact admission reports counts-only failure stages while retaining the original hold and cutoff",()=>{
+ const shift=(z,s)=>{z.r.gameStartAt=z.o.identity.startAt=z.q.startAt=s;
+  const p=z.proofs.get("PrizePicks|NBA");p.rows=new Map([[JSON.stringify([z.o.offerId,z.r.tier,z.r.side,z.r.market,z.r.line,Date.parse(s)]),z.q]]);};
+ const cases=[
+  ["proof_row_missing",z=>z.proofs.get("PrizePicks|NBA").rows.clear(),now],
+  ["exact_scope_or_model_mismatch",z=>z.q.period="first_half",now],
+  ["exact_native_identity_mismatch",z=>z.q.providerEventId="other",now],
+  ["exact_team_opponent_mismatch",z=>z.q.team="XXX",now],
+  ["offered_side_unverified",z=>z.q.sides=["Lower"],now],
+  ["observation_expired",()=>{},Date.parse(at)+30*60000],
+  ["pregame_cutoff_or_invalid",z=>shift(z,new Date(now+15*60000).toISOString()),now],
+  ["different_pacific_game_date",z=>shift(z,"2026-12-22T22:00:00.000Z"),now]
+ ];
+ for(const [reason,mutate,t] of cases){
+  const z=setup();mutate(z);const out=collect(z,t);
+  assert.equal(out.rows.length,0,reason);
+  assert.equal(out.stats.excluded.exact_identity_scope_or_clock_unverified,1,reason);
+  assert.deepEqual(out.stats.identityScopeClockDetails,{"NBA.standard":{[reason]:1}},reason);
+ }
+ const good=collect(setup());assert.equal(good.rows.length,1);assert.deepEqual(good.stats.identityScopeClockDetails,{});
+});

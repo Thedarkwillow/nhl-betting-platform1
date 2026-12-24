@@ -12,7 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 BASE=Path(__file__).resolve().parents[1]
-NATIVE="0026b5503334d22d9e314bd047b02fbc127f57cdb1721c247cc65d592070e626"
+HEALTH="data/pickfinder-public-nfl-history-health.json"
+NATIVE_DIR="research/pickfinder-public-nfl-v1/season"
 PERIODS={"Full game":(1,2,3,4,5),"1st half":(1,2),"2nd half":(3,4),
          "1st quarter":(1,),"2nd quarter":(2,),"3rd quarter":(3,),"4th quarter":(4,)}
 ROLES={"WR","TE","RB","FB","QB"}
@@ -25,6 +26,47 @@ def zone(depth,direction):
     return f"{tier}_{direction}"
 def red(yardline):return type(yardline) in (int,float) and 0<yardline<=20
 def compact(mapper,qs):return sum(mapper.get(q,0) for q in qs)
+
+def read_current_native(root,ref,at,pinned):
+    """Select a real immutable active-season receipt at the same resolved Git revision."""
+    # Resolve once: a moving branch must not switch the health and archive reads.
+    commit=subprocess.check_output(["git","rev-parse","--verify",ref+"^{commit}"],cwd=root,text=True).strip()
+    health=json.loads(subprocess.check_output(["git","show",commit+":"+HEALTH],cwd=root))
+    def clock(value):
+        if not isinstance(value,str):raise ValueError("native_receipt_clock")
+        d=datetime.fromisoformat(value.replace("Z","+00:00"))
+        if d.tzinfo is None:raise ValueError("native_receipt_clock")
+        return d
+    now=clock(at)
+    generated=clock(health.get("generatedAt"))
+    h=health.get("seasons",{}).get("2026",{})
+    dg=h.get("archiveDigest")
+    if (health.get("kind")!="public_nfl_native_history_health_v1" or
+        health.get("privateRepoUsed") is not False or health.get("modelApproved") is not False or
+        h.get("status")!="observed" or not isinstance(dg,str) or not re.fullmatch(r"[0-9a-f]{64}",dg)):
+        raise ValueError("native_health_unverified")
+    native=pinned(root,f"{NATIVE_DIR}/{dg}.json",commit,dg)
+    observed=clock(native.get("observedAt"))
+    # Current publication cannot issue today's clock for a stale pinned receipt.
+    if not 0<=(now-generated).total_seconds()<=48*3600 or not 0<=(now-observed).total_seconds()<=48*3600 or observed>generated:
+        raise ValueError("native_receipt_stale_or_future")
+    if (native.get("kind")!="nflverse_public_native_history_v1" or native.get("season")!=2026 or
+        native.get("pregameRosterStatusVerified") is not False or native.get("originalPlatformSettlementVerified") is not False):
+        raise ValueError("native_receipt_scope")
+    games,players,rosters=(native.get(k) for k in ("games","playerRows","rosters"))
+    if not all(isinstance(v,list) for v in (games,players,rosters)) or any(not isinstance(g,dict) for g in games):
+        raise ValueError("native_receipt_schema")
+    ids=[g.get("gameId") for g in games]
+    if any(not isinstance(k,str) or not re.fullmatch(r"2026_\d{1,2}_[A-Z]{2,3}_[A-Z]{2,3}",k) for k in ids) or len(set(ids))!=len(ids):
+        raise ValueError("native_game_identity")
+    finals=[g for g in games if g.get("completedScoreObserved") is True]
+    if any(type(g.get("completedScoreObserved")) is not bool or g.get("season")!=2026 for g in games) or any(clock(g.get("startAt"))>=observed for g in finals):
+        raise ValueError("native_final_scope")
+    for k,count in (("games",len(games)),("finalGames",len(finals)),("playerRows",len(players)),("rosterIds",len(rosters))):
+        if type(h.get(k)) is not int or h[k]!=count or count<=0:raise ValueError("native_health_count_mismatch")
+    if type(h.get("completeHistoricalSeason")) is not bool or native.get("completeHistoricalSeason") is not h.get("completeHistoricalSeason"):
+        raise ValueError("native_health_season_mismatch")
+    return native,dg,health["generatedAt"]
 
 def build(native,plays,participation,observed):
     games={g["gameId"]:g for g in native["games"] if g["completedScoreObserved"]}
@@ -143,17 +185,17 @@ def main():
     a=p.parse_args()
     import pyarrow.parquet as pq
     helper=runpy.run_path(str(BASE/"scripts/backfill-independent-positions.py"))
-    path=f"research/pickfinder-public-nfl-v1/season/{NATIVE}.json"
-    native=helper["pinned"](a.git_dir,path,a.ref,NATIVE)
-    roles=a.roster.read_bytes();snaps=a.snaps.read_bytes();ids=a.players.read_bytes()
-    participation,_=helper["nfl"](native,helper["nfl_roles"](roles,2026,NATIVE),snaps,ids,
-          role_digest=helper["digest"](roles),expanded=True)
     at=datetime.now(timezone.utc).isoformat().replace("+00:00","Z")
+    native,native_digest,health_at=read_current_native(a.git_dir,a.ref,at,helper["pinned"])
+    roles=a.roster.read_bytes();snaps=a.snaps.read_bytes();ids=a.players.read_bytes()
+    participation,_=helper["nfl"](native,helper["nfl_roles"](roles,2026,native_digest),snaps,ids,
+          native_digest=native_digest,role_digest=helper["digest"](roles),expanded=True)
     raw=a.pbp.read_bytes()
     rows,teams,defense=build(native,pq.read_table(a.pbp,columns=FIELDS).to_pylist(),participation,at)
     if not rows or len({v[1] for v in defense})!=32:raise ValueError("incomplete_league")
     packet=dict(kind="independent_nfl_receptions_detail_v1",source="nflverse 2026 PBP and weekly stats · PFR snapshots via nflverse",
-                season="2026",observedAt=at,sourceDigest=hashlib.sha256(raw).hexdigest(),nativeDigest=NATIVE,
+                season="2026",observedAt=at,sourceDigest=hashlib.sha256(raw).hexdigest(),nativeDigest=native_digest,
+                nativeObservedAt=native["observedAt"],nativeHealthGeneratedAt=health_at,
                 roleDigest=hashlib.sha256(roles).hexdigest(),snapDigest=hashlib.sha256(snaps).hexdigest(),
                 identityDigest=hashlib.sha256(ids).hexdigest(),teamRows=teams,defenseRows=defense,
                 caveat="Counts are historical for confirmed game appearances or observed targets. A count of zero in a period does not establish a snap in that period.")

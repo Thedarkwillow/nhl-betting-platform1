@@ -51,7 +51,10 @@ async function auditSportDirect(a,s,at,e,onPhase=()=>{}){
  onPhase(s,"history_load");
  let history=[];
  if(e.length){
-  history=load(ROOT,at,s);
+  // NFL duplicates and nonselected archive versions are unnecessary at this
+  // single fixed cutoff. Reuse the tested history-validation reader mode;
+  // keep player-game versions together for withSums and conflict quarantine.
+  history=s==="NFL"?load(ROOT,at,s,{oneCutoff:true}):load(ROOT,at,s);
   onPhase(s,"history_sums");
   history=withSums(history);
   onPhase(s,"history_clean");

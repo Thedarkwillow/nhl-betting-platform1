@@ -40,7 +40,7 @@ test("readiness expands, cleans and attaches one sport at a time with former all
  const expected=clean(withSums(history),at).rows,loads=[],seen=[];
  const noop=async()=>null,stub={
  "./morning-board-identity-join.cjs":{},"./build-current-prop-nfl-rush-context.cjs":{ROOT:"unused"},"./build-current-prop-identity-context.cjs":{},
- "./dfs-research-history.cjs":{load:(r,t,s)=>{loads.push(s);a.equal(t,at);return history.filter(x=>x.sport===s);}},
+ "./dfs-research-history.cjs":{load:(r,t,s,options)=>{loads.push(s);a.equal(t,at);a.deepEqual(options,s==="NFL"?{oneCutoff:true}:undefined);return history.filter(x=>x.sport===s);}},
  "./dfs-history-model-validation.cjs":{clean},"./odds-dfs-model-input.cjs":{withSums,historyContext},
  "./morning-goalie-saves-shadow.cjs":{readGoalie:noop},"./odds-dfs-context-features.cjs":{attach:async(a0,board,rows,e,h)=>{
   a.deepEqual(h,e.length?expected.filter(x=>x.sport===board.sport):[]);a.deepEqual(rows,scopes(e,expected,at,board.sport));seen.push(board.sport);return {rows:rows.length};

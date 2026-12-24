@@ -65,3 +65,40 @@ The first early-line stage was also mislabelled: "identity" included the wait fo
 - **Qualification report, 02:09 UTC:** 22 slices pass the gates, 16 of those also beat a constant 50% forecast, and none is independently calibrated. Nothing was promoted.
 - **Late partner captures:** the two red scheduled runs at 11:52 and 12:04 PT were late starts for the 06:00 slot, which had really been missed before #1481. No repair needed.
 - **Roadmap:** unchanged. No task met its acceptance criteria in this run.
+
+## Run started 06:15 UTC (Dec 23, 22:15 PT)
+
+### Early-line speedup accepted (#1509, early-line half)
+
+The first early-line runs on the merged code, [51513469790](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51513469790) and [51517862072](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51517862072), took 34 and 36 minutes from dispatch to frozen forecasts, against about three hours before. Preparing training rows took 11 to 15 seconds per job instead of 865 to 1,375. They scored 376 and 55 offers with all four models and deferred none. The snapshot half is still open: the first snapshot on this code is the Dec 24 07:45 PT slot.
+
+### Scoring jobs re-read weeks of repeated grades
+
+Every daily settlement document starts from the previous one, so it already holds all earlier forecasts. `readGrades` still read every document in its 45-day window. It now stops at the newest daily documents: today and yesterday in full, and further back only when neither day has a daily grade.
+
+Read-only check on the real archive ([51527037330](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51527037330)):
+
+| | Every document | Newest only |
+| --- | --- | --- |
+| Documents | 63 | 28 |
+| Read time | 349 s | 186 s |
+| Distinct rows | 346,286 | 306,457 |
+
+The 39,829 rows found only in older documents are all outdated pending versions. No forecast and no decided result is missing. Standard, Goblin, Demon and Underdog alternate rows, market lines and freeze clocks are byte-identical both ways. This relies on daily grades never being more than 14 days apart, which is how far back the grader looks for its predecessor.
+
+### V1 and V2 no longer refit markets for a discarded table
+
+Snapshots and early-line runs already skipped the per-feature refits for V3 and V4. The same step for V1 and V2 also only fills a table those jobs discard. It is now skipped too. Local samples from NFL, NBA and NHL finals gave identical values, and scoring took 15 to 40 percent less time on them. The same comparison on the real Dec 21 snapshot is run [51526480861](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51526480861); this change merges only if NBA, NHL and NFL are all identical.
+
+### Next: settlement documents are still growing
+
+The daily document grew from 277 MB on Dec 16 to 607 MB on Dec 23, about 47 MB a day. Reads fail closed at 1.5 GB, which that pace reaches around Jan 11. The writer needs to stop carrying every old row forward, or to store them in a separate document, before then. Not started.
+
+### Other checks
+
+- **Pending forecasts, 05:29 UTC:** 21,751, all for games not yet played.
+- **Qualification report, 05:10 UTC:** no slice is independently calibrated. Nothing was promoted.
+- **Goblin and Demon tier report:** run 51510731527 is on the faster code and still running.
+- **Four-part V4 report:** run 51482870959 is still running.
+- **Failures since Dec 23 18:00 UTC:** none new in this lane. The Neon staging failures match the known free-plan quota.
+- **Roadmap:** unchanged. No task met its acceptance criteria in this run.

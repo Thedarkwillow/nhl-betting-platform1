@@ -17,7 +17,8 @@ const C=require("./pregame-context-inputs.cjs");
 const PREFIX="morning/challenger-pregame-v1",FREEZES="morning/paper-cal-v1",dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const LANES=["scheduled","underdog-scheduled","deployment","alltier-scheduled","alltier-underdog-scheduled","alltier-deployment"];
 // Models scored without the frozen ablation refits, whose table snapshots discard. A model is listed only after a real
-// snapshot gave bit-identical values both ways: V3 run 51055705306 (all sports), V4 run 51139375610 (one job per sport).
+// snapshot gave bit-identical values both ways: V3 run 51055705306 (all sports), V4 run 51139375610 and
+// V1 with V2 run 51526480861 (one job per sport).
 const SKIP_ABLATION=new Set(["v1","v2","v3","v4"]);
 const REVISIONS={v1:"bfc753a139e7ba6e",v2:"137b7706d58d6b6d",v3:"15388355475c7ef7",v4:"62d35e5e7dc4b7cc"};
 const minutePT=t=>Number(dayClock(t).hour)*60+Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",minute:"2-digit"}).format(new Date(t)));

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T06:51:01Z",
+  "updatedAt": "2026-12-24T07:55:37Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -924,10 +924,25 @@
         "test/build-public-nfl-passing-research.test.cjs",
         "docs/development-reports/2026-12-23-nfl-current-market-history.md"
       ],
-      "prs": [],
-      "lastVerified": "Pages 51520744927 job 159223721235 read prior Nov 28 168-game digest for four independent market histories while current native health 224 completed-score games/15,504 player rows. #1515 merged 9a229ddaf28099dfbfc5784d86b7211969c9cd46 for separate team totals. 23/23 local focused tests, no current production export yet.",
-      "next": "Verify all applicable hosted checks and exact clean head; then ordinary Pages build must emit currentNflHistory staged_verified with per-market source digest, original observedAt and rows; confirm current page uses new URLs, frozen screenshot route keeps old exact bytes and digest checks. No raw publication, source calls, model/qualification or participation changes.",
+      "prs": [
+        1516
+      ],
+      "lastVerified": "Merged #1516 f449b231d1086740d164e028bbbb280e4e641239 after all six applicable hosted suites passed. Actual Pages run 51539231909 build 159283843563 and deploy 159285000314 succeeded; staged current digest 4d9f1399... on exact actual source observed 07:24:38Z Dec24, 224 final games, 531 passing/3580 receiving/1794 rushing/448 kicking player-market rows; no paid calls. Team totals still legacy pinned separately.",
+      "next": "Verify live browser current player detail behavior and separate frozen screenshot digest, then retain verified scoped evidence separate from broad roadmap. Team weekly source next existing scheduled slot, no repeat manual pull.",
       "dependsOn": "Existing current-prop NFL market-context step already invoked in Pages. Do not edit publish.yml (old PRs 657 and 579 overlap that workflow). Checked main, exact 26 open PR paths, all lanes; no conflicting claim on implementation paths."
+    },
+    {
+      "task": "RP-CONTEXT-HOLDS-106 — BOUNDED EXACT REPORT MEMORY",
+      "status": "active",
+      "paths": [
+        "scripts/report-context-holds.cjs",
+        "test/report-context-holds.test.cjs",
+        "docs/development-reports/2026-12-23-context-holds-report-memory.md"
+      ],
+      "prs": [],
+      "lastVerified": "Paper grade summary 51530217183/job159254993498 real context-holds step reached ~4047 MiB heap then context_holds_skipped; wrapper succeeded at later qualification step. Last valid context report Dec23 22:14Z/387 decision docs. Local red-to-green 4/4 tests and isolated 2.2M fixture records, 1000 grade rows under 128 MiB old-space max. No live production proof yet.",
+      "next": "Verify applicable hosted tests and exact main clean merge; read next ordinary report phase counts/heap and actual publication/readback. If still OOM, diagnose specific day/grade load without expanding budget. No duplicate job.",
+      "dependsOn": "Existing readHolds/readReforecasts and exact grade loader unchanged. Shared writer/reader claims intentionally excluded; no schedule, paid calls, frozen model or qualification changes."
     }
   ],
   "handoffs": [

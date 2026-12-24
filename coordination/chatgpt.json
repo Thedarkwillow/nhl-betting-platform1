@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T20:53:00Z",
+  "updatedAt": "2026-12-24T22:51:14Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -989,6 +989,20 @@
       "next": "Merge scoped PR only exact current head, all applicable checks, no conflicts. Next ordinary historical recovery read actual selectedTargets, paginationDiagnostics, source cap, verified row counts and readback. Do not repeat seven-day-held targets or infer source absence.",
       "dependsOn": "No overlap in 27 current open PR paths or any active other lane claim; independent official shift + retained native final reader; unchanged caps, holds, no frozen, no added schedule/paid calls.",
       "branch": "chatgpt/nhl-regulation-pagination-dec24"
+    },
+    {
+      "task": "RP-LIVE-INJURIES-01 — OFFICIAL NBA NEXT-EASTERN-DATE PREVIEW ROUTING",
+      "status": "active",
+      "paths": [
+        "scripts/collect-independent-nba-injury-morning.cjs",
+        "test/independent-nba-official-availability.test.cjs",
+        "docs/development-reports/2026-12-24-nba-official-injury-next-date.md"
+      ],
+      "prs": [],
+      "lastVerified": "Dec24 13:58 PT ordinary official NBA availability 51672318088 job159727461678: no verified game in collector horizon, retained schedule empty/fresh preview unverified, sourceRequests 0. Separately 14:16 role run 51670111597 had five verified upcoming NBA events, three within 24h; not proof any within 18h. Code passes today Eastern to a next-date-capable preview collector. Two local red regressions reproduce missing next-date routing and cross-date response accepted; final 7/7 targeted tests green with exact-date routing from verified immutable current identity, existing 18h and 15min cutoff, one preview call unchanged. No raw/paid provider calls; no real next-day coverage claim yet.",
+      "next": "After claim CI/merge, recheck exact blobs, claims and all open paths, publish scoped code/test/report PR; all applicable hosted checks then merge, verify ordinary official receipt when next-day game enters 18h scope. Keep current participation/lineup/full-context gates, frozen revisions and no extra pulls.",
+      "dependsOn": "Current-independent-identity read only, existing NBA official preview collector (Models/Esports owned; no edits), existing official injury parser. No other lane or open PR owns the claimed paths. Do not add routes, retry, schedules, change provider caps or increase 18-hour official collection horizon.",
+      "branch": "chatgpt/nba-official-nextdate-dec24"
     }
   ],
   "handoffs": [

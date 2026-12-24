@@ -67,3 +67,45 @@ class TeamYards(unittest.TestCase):
    _,r=m.capture(root,path,n,"123-1",at,client=denied,clock=lambda:at)
    self.assertEqual(r["status"],"source_or_receipt_unverified");self.assertEqual(r["requests"],1)
    self.assertEqual(m.plan(root,n,"a"*64,"123-2",at)[1],"already_claimed_no_refetch")
+
+class QueuedNativeBase(unittest.TestCase):
+ def test_pin_current_main_and_skip_superseded_workflow(self):
+  import os, subprocess, textwrap
+  path=".github/workflows/public-nfl-native-history.yml"
+  workflow=(Path(__file__).resolve().parents[1]/path).read_text()
+  marker="      - name: Refresh queued collection to current main before any source call\n        id: pin\n        run: |\n"
+  self.assertIn(marker,workflow)
+  shell=textwrap.dedent(workflow.split(marker,1)[1].split("\n      - ",1)[0])
+  with tempfile.TemporaryDirectory() as td:
+   root=Path(td); remote=root/"remote.git"; writer=root/"writer"; queued=root/"queued"
+   def cmd(cwd,*args,env=None):
+    return subprocess.run(args,cwd=cwd,env=env,check=True,text=True,capture_output=True).stdout.strip()
+   cmd(root,"git","init","--bare","--initial-branch=main",str(remote))
+   cmd(root,"git","clone",str(remote),str(writer))
+   cmd(writer,"git","config","user.name","Test")
+   cmd(writer,"git","config","user.email","test@example.invalid")
+   (writer/path).parent.mkdir(parents=True)
+   (writer/path).write_text(workflow)
+   (writer/"test").mkdir()
+   for name in ("test_collect_nfl_team_yards.py","test_public_nfl_native_history.py","test_audit_four_completed_seasons.py"):
+    (writer/"test"/name).write_text("import unittest\nclass T(unittest.TestCase):\n def test_local(self): pass\n")
+   (writer/"health.json").write_text("old\n")
+   cmd(writer,"git","add",".");cmd(writer,"git","commit","-m","old")
+   cmd(writer,"git","push","origin","main")
+   trigger=cmd(writer,"git","rev-parse","HEAD")
+   cmd(root,"git","clone",str(remote),str(queued));cmd(queued,"git","checkout","--detach",trigger)
+   (writer/"health.json").write_text("new\n")
+   cmd(writer,"git","add",".");cmd(writer,"git","commit","-m","new pointer");cmd(writer,"git","push","origin","main")
+   fresh=cmd(writer,"git","rev-parse","HEAD")
+   output=root/"output";env={**os.environ,"GITHUB_SHA":trigger,"GITHUB_OUTPUT":str(output)}
+   cmd(queued,"bash","-c",shell,env=env)
+   self.assertEqual(output.read_text(),"eligible=true\n")
+   self.assertEqual(cmd(queued,"git","rev-parse","HEAD"),fresh)
+   self.assertEqual((queued/"health.json").read_text(),"new\n")
+   # An already queued older workflow must not collect under a new plan.
+   (writer/path).write_text(workflow+"\n# later workflow revision\n")
+   cmd(writer,"git","add",".");cmd(writer,"git","commit","-m","new plan");cmd(writer,"git","push","origin","main")
+   cmd(queued,"git","checkout","--detach",trigger);output.unlink()
+   log=cmd(queued,"bash","-c",shell,env=env)
+   self.assertEqual(output.read_text(),"eligible=false\n")
+   self.assertIn("superseded_native_workflow_revision",log)

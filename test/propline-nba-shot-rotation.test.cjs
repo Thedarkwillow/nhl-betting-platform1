@@ -186,3 +186,39 @@ test("native NBA game/person/action IDs must be exact scalars; explicit final co
   q=>q.stats.completed=false
  ]){const q=data();mutate(q);a.throws(()=>reconcile(q.target,q.score,raw(q.play),raw(q.stats),at));}
 });
+
+test("tracking play-box disagreements expose only fixed component reason codes",()=>{
+ for(const [mutate,expected] of [
+  [d=>{d.stats.stats.find(x=>x.stat_type==="shot_rim_fga").stat_value=4},["zone_fga"]],
+  [d=>{d.target.doc.rows[0].fieldGoalsAttempted=4},["box_fga"]],
+  [d=>{d.play.plays[0].shot_result="missed"},["zone_fgm","play_points","box_fgm"]],
+  [d=>{d.stats.stats.find(x=>x.stat_type==="shot_rim_fgm").stat_value=1},["zone_fgm"]],
+  [d=>{d.stats.stats.find(x=>x.stat_type==="shot_rim_fga").stat_value=2;d.stats.stats.push({player_id:"nba:1",team_abbr:"AAA",stat_type:"shot_corner3_fga",stat_value:1},{player_id:"nba:1",team_abbr:"AAA",stat_type:"shot_corner3_fgm",stat_value:0})},["zone_three_attempts"]]
+ ]){
+  const d=data();mutate(d);
+  a.throws(()=>reconcile(d.target,d.score,raw(d.play),raw(d.stats),at),e=>{
+   a.equal(e.message,"tracking_play_box_disagreement");a.deepEqual(e.details,expected);return true;
+  });
+ }
+});
+
+test("failed exact tracking reconciliation reports counts without publishing a packet or replaying the claim",async()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{createHash}=require("node:crypto");
+ const {collect}=require("../scripts/propline-nba-shot-rotation.cjs"),{immutable}=require("../scripts/morning-board-identity-join.cjs");
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"nba-tracking-disagreement-")),saved=new Map(),calls=[];
+ const archive={read:async key=>saved.get(key)??null,putIfAbsent:async(key,b)=>{if(saved.has(key))return false;saved.set(key,b);return true;}};
+ try{
+  const dir=path.join(root,"research/pickfinder-public-validation-v1/nba-final-history"),d=data();
+  fs.mkdirSync(dir,{recursive:true});
+  const final=raw({...d.target.doc,kind:"nba_official_web_final_history_v1",gameId:Number(d.target.id),officialFinalClockVerified:true,sourceUrl:"https://www.nba.com/game/bbb-vs-aaa-"+d.target.id+"/box-score",scheduleEvidence:{independentResponseSha256:"a".repeat(64)}});
+  fs.writeFileSync(path.join(dir,createHash("sha256").update(final).digest("hex")+".json"),final);
+  d.play.plays[0].shot_result="missed";
+  const request=async url=>{calls.push(url);return raw(url.includes("/scores?")?[d.score]:url.endsWith("/plays")?d.play:d.stats)};
+  const report=await collect(archive,{root,clock:()=>at,store:immutable,request});
+  a.equal(report.status,"no_verified_tracking_games");a.deepEqual(report.rejected,{tracking_play_box_disagreement:1});
+  a.deepEqual(report.rejectionDetails,{zone_fgm:1,play_points:1,box_fgm:1});
+  a.equal(report.games,0);a.equal((await P.readPackets(archive,at)).length,0);a.equal(calls.length,3);
+  const repeat=await collect(archive,{root,clock:()=>at,store:immutable,request});
+  a.equal(repeat.status,"already_claimed");a.equal(calls.length,3);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

@@ -9,7 +9,7 @@
 // stores only the rows that are new or changed since a fixed list of earlier immutable documents ("bases", each pinned by
 // key, SHA-256 and row count). readSettlement() verifies the bases and returns the complete document, with the rows and
 // order the full document would have had. The separate kind makes older readers stop instead of using partial rows.
-const {createHash}=require("node:crypto");
+const crypto=require("node:crypto"),{createHash}=crypto;
 const KIND="restricted_morning_paper_settlement_v1";
 const DELTA_KIND="restricted_morning_paper_settlement_delta_v2";
 const PREFIXES=[KIND,DELTA_KIND].map(kind=>({kind,bytes:Buffer.from('{"kind":"'+kind+'","grades":[')}));
@@ -18,6 +18,7 @@ const BASE_KEY=/^morning\/paper-cal-v1\/assessments\/\d{4}-\d{2}-\d{2}(-recovery
 const PROMOTE_BYTES=200_000_000,MAX_BASES=64;
 const WHOLE_READ_MAX=256_000_000,CHUNK=32_000_000,PARALLEL=4,SETTLEMENT_MAX_BYTES=1_500_000_000;
 const sha=b=>createHash("sha256").update(b).digest("hex");
+const rowDigest=typeof crypto.hash==="function"?b=>crypto.hash("sha256",b,"base64"):b=>createHash("sha256").update(b).digest("base64");
 const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 
 // Bytes identical to Buffer.from(JSON.stringify(doc)+"\n") for {kind,grades,...rest}, built row by row so a document
@@ -36,7 +37,14 @@ function settlementBytes(doc){
 
 // Streaming parser for the exact writer layout: {"kind":KIND or DELTA_KIND,"grades":[row,row,...],...rest}\n
 // `next` is what may follow outside a row, so missing, repeated, leading and trailing commas fail as in JSON.parse.
-function makeParser(){
+// `known` (row digest -> row) holds rows already parsed from another document: a row with the same bytes is reused instead
+// of being parsed again. `rows`, when given, collects this document's rows the same way.
+function makeParser({known=null,rows=null}={}){
+ const parseRow=piece=>{
+  if(!known&&!rows)return JSON.parse(piece);
+  const k=rowDigest(piece),row=known?.get(k)??JSON.parse(piece);
+  rows?.set(k,row);return row;
+ };
  const grades=[],tail=[];let seen=0,prefix=true,kind=null,candidates=PREFIXES,depth=0,inStr=false,esc=false,carry=[],started=false,done=false,next="first";
  const bad=()=>{throw Error("invalid_settlement_archive");};
  return {
@@ -63,7 +71,7 @@ function makeParser(){
     else if(b===0x7b||b===0x5b)depth++;
     else if(b===0x7d||b===0x5d){
      depth--;
-     if(depth===0){const piece=c.subarray(start,i+1);grades.push(JSON.parse(carry.length?Buffer.concat([...carry,piece]):piece));carry=[];started=false;start=-1;next="separator";}
+     if(depth===0){const piece=c.subarray(start,i+1);grades.push(parseRow(carry.length?Buffer.concat([...carry,piece]):piece));carry=[];started=false;start=-1;next="separator";}
     }
    }
    if(started)carry.push(c.subarray(start));
@@ -76,12 +84,22 @@ function makeParser(){
   }
  };
 }
+// Consecutive documents repeat most rows: Dec 23 and Dec 24 2026 each store over 600 MB, and parsing those rows again took
+// three times as long as downloading them. The rows of the last large document are kept per archive handle, separately for
+// daily and intraday documents (a day's intraday files would otherwise push out the daily rows). Shared rows are
+// read-only, as the base rows below already are. Small documents are parsed directly and never replace the kept rows.
+const REUSE_MIN_BYTES=32_000_000;
+const lastRows=new WeakMap();
+function rowReuse(a,key){
+ const slots=lastRows.get(a)??lastRows.set(a,{}).get(a),slot=BASE_KEY.test(key)?"daily":"other",rows=new Map();
+ return {parser:()=>makeParser({known:slots[slot],rows}),keep:()=>{slots[slot]=rows;}};
+}
 // Ranges are requested a few at a time but hashed and parsed strictly in order, so the result does not depend on which
 // arrives first. At most `parallel` ranges (32 MB each) are held. The first range is read alone: it gives the size.
 async function readRanged(a,key,{maxBytes=SETTLEMENT_MAX_BYTES,chunk=CHUNK,parallel=PARALLEL}={}){
  if(typeof a.readRange!=="function")throw Error("r2_object_too_large");
  if(!Number.isInteger(parallel)||parallel<1||parallel>8)throw Error("settlement_parallel_invalid");
- const p=makeParser(),h=createHash("sha256");
+ const reuse=rowReuse(a,key),p=reuse.parser(),h=createHash("sha256");
  const first=await a.readRange(key,0,chunk-1);
  if(!first)return null;
  const total=first.total;if(total>maxBytes)throw Error("settlement_archive_too_large");
@@ -98,7 +116,14 @@ async function readRanged(a,key,{maxBytes=SETTLEMENT_MAX_BYTES,chunk=CHUNK,paral
   ahead.push({start,read});
  }};
  for(fill();ahead.length;fill()){const {start,read}=ahead.shift();if(!take(await read,start))return null;}
- return {doc:p.end(),digest:h.digest("hex"),bytes:total};
+ const doc=p.end();reuse.keep();
+ return {doc,digest:h.digest("hex"),bytes:total};
+}
+function parseWhole(a,key,raw,min){
+ if(raw.length<min)return JSON.parse(raw.toString());
+ // Any layout this parser does not accept is left to JSON.parse, which decides alone whether the document is valid.
+ try{const reuse=rowReuse(a,key),p=reuse.parser();p.push(raw);const doc=p.end();reuse.keep();return doc;}
+ catch{return JSON.parse(raw.toString());}
 }
 // One stored document exactly as written (a delta is not completed here).
 async function readOne(a,key,opts={}){
@@ -106,7 +131,7 @@ async function readOne(a,key,opts={}){
  try{
   const raw=await a.read(key,{missingOk:true});
   if(!raw)return null;
-  out={doc:JSON.parse(raw.toString()),digest:sha(raw),bytes:raw.length};
+  out={doc:parseWhole(a,key,raw,opts.reuseMin??REUSE_MIN_BYTES),digest:sha(raw),bytes:raw.length};
  }catch(e){
   if(e?.message!=="r2_object_too_large")throw e;
   out=await readRanged(a,key,opts);

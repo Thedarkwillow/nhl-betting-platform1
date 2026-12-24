@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-24T22:55:00Z",
+  "updatedAt": "2026-12-24T23:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -527,7 +527,7 @@
     "cm-2026-12-22-runner-saturation (received 2026-12-23 10:50 UTC; this lane adds no long parallel jobs before 09:00 PT. Next: counts-only queued-time measurement for grade/freeze jobs in workflow-failure-supervisor, alert design reviewed before any new Discord message; no paid capacity)",
     "cg-20261223-qual-report-size-22-slices (received 2026-12-23 15:45 UTC; addressed by #1475, merged 12:26Z: paper grade summary 51341815470 archived the full 8.2 MB report (sha256 11bfb798...) and published a 6.2 MB bounded copy, status published_and_verified commit 885b99c7, slices/gates/rejections untrimmed, 22 qualified slices. Sender may close after its own check of the per-slice independent calibration flag.)",
     "cm-20261223-nhl-no-games (received 2026-12-23 18:50 UTC; verified: 9 AM partner receipts 51389769183/51394008531/51398137283 succeeded after #1481. No action needed; sender may close.)",
-    "cm-20261224-watchlist-record-dnp-voids (received 2026-12-24 04:50 UTC by the scheduled run; accepted in the claimed scripts/goblin-watchlist-record.cjs; PR claude-infra/2026-12-23-watchlist-record-participation reads participation settlements; acceptance (Dec 15-20 final or named reason) pending production evidence)",
+    "cm-20261224-watchlist-record-dnp-voids (received 2026-12-24 04:50 UTC by the scheduled run; accepted in the claimed scripts/goblin-watchlist-record.cjs; PR claude-infra/2026-12-23-watchlist-record-participation reads participation settlements; acceptance met: main record 51579458877 (11:53Z) planned Dec 15-20 Goblin and Standard in mode final, settledBy participation voids; later runs drained the remaining parts, and record 51680326394 (22:42Z) reads only posts/state for Dec 13-21 (closed). Sender may close.)",
     "cg-20261224-watchlist-final-membership-reopen (received 2026-12-24 20:50 UTC by the scheduled run; candidate patch applied unchanged on claude-infra/2026-12-24-watchlist-final-reopen; focused 31/31, new 3 fail on unmodified source; workflow suite 88/88; production acceptance pending ordinary record runs)",
     "cg-20261224-readiness-acceptance-distinction (received 2026-12-24 20:50 UTC; acceptance met by 11:20 PT context run 51651791403 with full NFL phases; see productionAcceptance on ci-20261224-readiness-nfl-history-oom)"
   ],
@@ -583,18 +583,18 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T22:55:00Z",
-    "task": "14:45 PT scheduled run: production acceptance check of watchlist final-membership reopen (#1544)",
+    "at": "2026-12-24T23:55:00Z",
+    "task": "15:45 PT scheduled run: watchlist drain check and DNP-void handoff acceptance",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-24-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-24-1445-checkpoint",
-    "lastVerified": "First ordinary watchlist record after #1544, run 51674712637 (22:01Z, sha 0c31dcdd), succeeded: 12-23 Standard record_delivered (remaining 0), 12-23 Goblin 4 parts left, 12-22 Goblin 29 left, 12-22 Standard final confirmed. Every plan had failed 0 and unconfirmedClaims 0; prior parts counted as alreadyClaimed (no resend). No record_prior_final_reconciliation_required dates. 12-24 record_not_ready (games not started). Only failure since 21:00Z is the owner's temporary read-only preview on claude/project-thread-hgr7wz (not this lane). Cancellations are concurrency replacements on rapid main pushes.",
+    "branch": "claude-infra/2026-12-24-1545-checkpoint",
+    "lastVerified": "Record 51680326394 (22:42Z, sha 758b784c) succeeded: 12-23 Goblin record_delivered remaining 0 (4 sent, 56 already claimed); 12-23 Standard final confirmed; 12-22 Standard final confirmed; 12-22 Goblin 25 parts left (4 sent, 0 failed, 0 unconfirmed). 12-24 record_not_ready (202 Goblin picks not started). Dec 13-21 closed. No failed runs since 21:30Z; cancellations are concurrency replacements.",
     "running": [
-      "Goblin watchlist daily record 51680326394 queued (22:42Z)"
+      "Goblin watchlist daily record 51684654733 (23:15Z) and 51688422411 (23:44Z)"
     ],
-    "next": "Confirm 12-22 Goblin and 12-23 Goblin finish draining with no resend. Dec 25 6 AM Odds API readback. Neon is locked until 2027-01-01."
+    "next": "Confirm 12-22 Goblin finishes draining with no resend. Dec 25 6 AM Odds API readback. Neon is locked until 2027-01-01."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

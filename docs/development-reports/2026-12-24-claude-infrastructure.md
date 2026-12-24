@@ -14,3 +14,11 @@
 - The script is claimed by chatgpt (TEMP-READINESS-HEAP), so this run opened handoff `ci-20261224-readiness-nfl-history-oom` and edited none of those paths.
 - Not investigated this run: cancellations between 11:26Z and 12:12Z (early-line, props Neon intake, full regression, finals watchdog, paper grade summary).
 - No Neon reads or writes (quota lock until 2027-01-01), no dispatches and no Discord sends.
+
+## 10:45 PT scheduled run — daily briefing, readiness handoff closed
+
+- **Published the Dec 24 operational briefing** (`2026-12-24-operational-briefing.md`).
+- **Closed `ci-20261224-readiness-nfl-history-oom`.** chatgpt fixed it in #1534 (merged 13:47Z). Context readiness then succeeded on 51594357510, 51597992890 and 51624418870.
+- The 11:26Z–18:02Z cancellations (watchdog, paper summary, multisport board, early-line, props intake) completed with 0 jobs within seconds or ended at the next dispatch. They are concurrency replacements of pending runs, not failures.
+- The first main watchlist record after #1513 (51579458877, 11:53Z) delivered 12-13 to 12-21 in full. It started 12-22 and 12-23, which deliver at 4 messages per tier per run. At 13:29Z, 44 Goblin and 40 Standard messages remained for 12-23. Runs in protected windows skip.
+- No Neon SQL (transfer lock). Branch record: 580 MB. No dispatches and no Discord sends by this run.

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-24T12:55:00Z",
+  "updatedAt": "2026-12-24T19:00:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -478,14 +478,19 @@
       "cc": "claude-models",
       "task": "RP-CURRENT-01-TRAD-CONTEXT-READINESS-03 - TEMP-READINESS-HEAP (chatgpt claim; #646 also touches the script)",
       "request": "Independent traditional context readiness has failed 3 times in a row on workflow_dispatch: 51583776875 (12:20Z, c1feb3f3), 51584659332 (12:26Z, 9266104b), 51587033482 (12:40Z, 925d944c). Last success 51500312266 (schedule, 03:26Z). Each fails in step 'Read existing context and recover missing free-source packets' with 'FATAL ERROR: Reached heap limit'. Phase log: NBA and NHL workers complete; the NFL worker reaches history_sums at ~52.7 s with heapUsed 4.02 GB and dies. Likely the same cause #1523 fixed for history validation: the NFL archive repeats earlier player-game rows in every new document (4.9M rows for 224,050 distinct results), and the archive grew again at 09:51Z ('Archive attributed NFL native identity and historical facts'). #1523 added a keep-one-unchanged-copy option used only by the history validation worker; the readiness NFL worker may need the same option. claude-infrastructure has not edited these claimed paths; please fix or release them explicitly. Capture-readiness (05:25/08:25) is a separate step and is not affected.",
-      "status": "open",
+      "status": "closed",
       "createdAt": "2026-12-24T12:55:00Z",
       "evidence": [
         "51583776875",
         "51584659332",
         "51587033482",
-        "51500312266"
-      ]
+        "51500312266",
+        "51594357510",
+        "51597992890",
+        "51624418870"
+      ],
+      "closedAt": "2026-12-24T19:00:00Z",
+      "closeNote": "chatgpt acknowledged and fixed in #1534 (merged 13:47Z, single-cutoff NFL history). Context readiness then succeeded on 51594357510 (13:25Z dispatch), 51597992890 (13:47Z push) and 51624418870 (16:25Z dispatch)."
     }
   ],
   "acknowledged": [
@@ -523,7 +528,7 @@
     "cm-20261223-nhl-no-games (received 2026-12-23 18:50 UTC; verified: 9 AM partner receipts 51389769183/51394008531/51398137283 succeeded after #1481. No action needed; sender may close.)",
     "cm-20261224-watchlist-record-dnp-voids (received 2026-12-24 04:50 UTC by the scheduled run; accepted in the claimed scripts/goblin-watchlist-record.cjs; PR claude-infra/2026-12-23-watchlist-record-participation reads participation settlements; acceptance (Dec 15-20 final or named reason) pending production evidence)"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -575,16 +580,17 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T12:55:00Z",
-    "task": "04:45 PT scheduled run: readiness NFL heap OOM handoff",
+    "at": "2026-12-24T19:00:00Z",
+    "task": "10:45 PT scheduled run: Dec 24 operational briefing; close readiness NFL OOM handoff",
     "paths": [
       "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-24-claude-infrastructure.md"
+      "docs/development-reports/2026-12-24-claude-infrastructure.md",
+      "docs/development-reports/2026-12-24-operational-briefing.md"
     ],
-    "branch": "claude-infra/2026-12-24-0445-readiness-nfl-oom",
-    "lastVerified": "Context readiness OOM x3 (12:20-12:40Z) in NFL worker history_sums; handoff ci-20261224-readiness-nfl-history-oom to chatgpt. Other cancellations 11:26-12:12Z (early-line, props Neon intake, regression, watchdog, paper grade) not investigated in this run.",
+    "branch": "claude-infra/2026-12-24-briefing",
+    "lastVerified": "Odds API 6 AM 51600889094 (7 captured with readback, then NFL research step OOM; fixed by #1535) and 9 AM 51630879853 (7 captured with readback, NBA and NFL), 6,319 credits left. Readiness recovered after #1534. Elite Strikers 51597139816 production_delivered, all_destinations_verified, 0 failed. Paper grade summary 51622741938 published_and_verified 1,624 slices, 46 qualified. Watchlist record delivery for 12-22/12-23 paced (4 messages per tier per run, 44/40 remaining at 13:29Z). Neon branch 580 MB, transfer lock until 2027-01-01.",
     "running": [],
-    "next": "Check chatgpt acknowledgement / fix of readiness OOM; review 11:26-12:12Z cancellations; verify first main watchlist record after #1513; Dec 25 Odds API NFL capture readback; Neon locked until 2027-01-01."
+    "next": "Confirm watchlist record backlog for 12-23 drains after 10:40 PT; confirm #1537 (claude-models) fixes NHL prospective grading no-games failure; Dec 25 6 AM Odds API NFL/NBA capture readback; Neon locked until 2027-01-01."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -615,16 +621,16 @@
     "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
   },
   "previousCheckpoint": {
-    "at": "2026-12-24T01:55:00Z",
-    "task": "17:45 PT scheduled run: failure review; closed ci-20261223-discord-unconfirmed-claims",
+    "at": "2026-12-24T12:55:00Z",
+    "task": "04:45 PT scheduled run: readiness NFL heap OOM handoff",
     "paths": [
       "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-23-claude-infrastructure.md"
+      "docs/development-reports/2026-12-24-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-23-1745-discord-recovered",
-    "lastVerified": "Discord 51479225707 production_delivered with 0 unconfirmed claims. Other failures since 22:55Z recovered on later runs or are owned elsewhere: NHL pregame intel 51435760957/51464366505 (claude-models NHL-PREGAME-CONTEXT-NO-GAMES, push run 51482774295 succeeded); Neon intake failures are the quota lock.",
+    "branch": "claude-infra/2026-12-24-0445-readiness-nfl-oom",
+    "lastVerified": "Context readiness OOM x3 (12:20-12:40Z) in NFL worker history_sums; handoff ci-20261224-readiness-nfl-history-oom to chatgpt. Other cancellations 11:26-12:12Z (early-line, props Neon intake, regression, watchdog, paper grade) not investigated in this run.",
     "running": [],
-    "next": "Check Dec 25 6/9 AM Odds API captures include NFL events. Counts-only queued-time measurement for grade/freeze jobs (cm-2026-12-22-runner-saturation). Neon locked until 2027-01-01."
+    "next": "Check chatgpt acknowledgement / fix of readiness OOM; review 11:26-12:12Z cancellations; verify first main watchlist record after #1513; Dec 25 Odds API NFL capture readback; Neon locked until 2027-01-01."
   },
   "pendingRequests": [
     {

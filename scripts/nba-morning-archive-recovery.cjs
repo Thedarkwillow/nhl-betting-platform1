@@ -51,11 +51,14 @@ async function schedules(a){
  const result=await scan(a,partition("games",2026),{visit:(d,e,b)=>{for(const game of d.data)items.push({game,observedAt:e.observedAt,proof:sha(b)});}});
  return {items,pages:result.i,complete:result.complete};
 }
+const notYetOpen=(date,slot,now)=>{const p=dayClock(dt(now));return date===p.date&&p.hour<slot;};
 async function replay(a,{date=dayClock(Date.now()).date,clock=()=>new Date().toISOString(),getSchedule=schedules,priorDocs=()=>archive(ROOT,"NBA"),prior=(at)=>history(ROOT,at,"NBA"),getIdentity=at=>require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>require("./build-current-prop-identity-context.cjs").build(ROOT,at,{sport:"NBA"}).events})}={}){
  const out={kind:"nba_odds_archive_only_recovery_v1",date,paidCredits:0,operatorBoardRequests:0,providerRequests:0,rawRowsPublished:0,modelApproved:false,prospectiveFreeze:false,slots:[]};
  let sched=null,docs=null;const now=clock(),later=(await getIdentity(now).catch(()=>({events:[]}))).events.filter(e=>e.sport==="NBA");
  for(const slot of ["06","09"]){
   const s={slot,sourceRows:0,sourceEvents:0,strictMatchedEvents:0,strictResearchRows:0,conditionalScheduleMatches:0,conditionalHistoricalPlayerRows:0,conditionalResearchRows:0,events:[]};
+  // A replay started before a slot opens (for example by a merge at 07:50 Pacific) has nothing to read for it yet.
+  if(notYetOpen(date,slot,now)){s.status="slot_not_open_yet";out.slots.push(s);continue;}
   try{
    const base="morning/"+date+"/"+slot+"/odds-dfs-scheduled",r=JSON.parse(await a.read(base+"/run-receipt.json")),c=JSON.parse(await a.read(base+"/slot-claim.json")),snap=await snapshot(a,date,slot);
    if(!snap||r.kind!=="odds_api_dfs_scheduled_capture_v1"||r.date!==date||r.targetSlot!==slot||r.archiveLane!=="odds-dfs-scheduled"||r.scheduledCaptureVerified!==true||r.originalOfferIdsVerified!==false||c.kind!=="odds_dfs_scheduled_slot_claim_v1"||c.date!==date||c.slot!==slot||c.trigger!==r.trigger||c.triggerIdentification!==r.triggerIdentification||c.cron!==r.cron||!(dt(c.at)<=dt(r.startedAt)&&dt(r.startedAt)<=dt(r.finishedAt)&&dt(r.finishedAt)<=dt(now)))throw Error("slot_proof");
@@ -88,8 +91,9 @@ async function replay(a,{date=dayClock(Date.now()).date,clock=()=>new Date().toI
  }
  out.schedulePages=sched?.pages??0;out.scheduleComplete=sched?.complete??false;
  out.peakRssMiB=Math.round(process.resourceUsage().maxRSS/1024);
- out.status=out.slots.every(s=>s.status==="verified_archive_replayed")?"both_slots_replayed":"partial_or_missing_archive";
+ const open=out.slots.filter(s=>s.status!=="slot_not_open_yet");
+ out.status=!open.every(s=>s.status==="verified_archive_replayed")?"partial_or_missing_archive":open.length===out.slots.length?"both_slots_replayed":open.length?"open_slots_replayed":"no_slot_open_yet";
  return out;
 }
-if(require.main===module)replay(archiveFrom(process.env),{date:process.argv[2]??dayClock(Date.now()).date}).then(r=>{console.log(JSON.stringify(r));if(r.status!=="both_slots_replayed")process.exitCode=1;}).catch(()=>{console.error("NBA archive-only recovery failed closed");process.exitCode=1;});
-module.exports={replay,scheduleCandidate,historicalRoster};
+if(require.main===module)replay(archiveFrom(process.env),{date:process.argv[2]??dayClock(Date.now()).date}).then(r=>{console.log(JSON.stringify(r));if(r.status==="partial_or_missing_archive")process.exitCode=1;}).catch(()=>{console.error("NBA archive-only recovery failed closed");process.exitCode=1;});
+module.exports={replay,notYetOpen,scheduleCandidate,historicalRoster};

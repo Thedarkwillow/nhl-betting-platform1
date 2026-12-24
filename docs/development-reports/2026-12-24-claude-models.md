@@ -210,3 +210,27 @@ That job now uses the same single-cutoff reader for NFL events. NBA and NHL are 
 - **Qualification report, 14:08 UTC:** 46 slices pass the gates and 32 of those beat a constant 50% forecast. None is independently calibrated, and nothing was promoted. The calibration check needs 20 training slates and 10 later held-out slates, and no slice has reached a held-out slate yet.
 - **07:45 PT snapshot:** due after this checkpoint. It is the first on the faster scoring code (#1509, #1517).
 - **Roadmap:** unchanged. No task met its acceptance criteria in this run.
+
+## Run started 18:15 UTC (10:15 PT)
+
+### Two jobs failed although nothing was wrong
+
+- **NHL grading:** run [51632060990](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51632060990) worked for 24 minutes and then failed, because its last step requires at least one game and there were no NHL games on Dec 23. It would have failed again on each run through Dec 26. The workflow now asks the official NHL schedule first and skips only when the previous Pacific day lists zero games. If the schedule is unreachable or malformed, it grades as before.
+- **NBA archive recovery:** run [51618908443](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51618908443) started when a merge landed at 07:52 PT, before the 09:00 slot existed, and reported that slot as missing. Its 06:00 slot replayed all four events. A slot that has not opened yet is now reported as `slot_not_open_yet`. Any opened slot must still be archived and verified, or the job fails.
+
+### Settlement files are parsed as strictly in pieces as in whole
+
+ChatGPT found that the reader for large settlement files accepted missing, repeated or trailing commas between rows, which a normal JSON read rejects (`cg-20261224-settlement-ranged-separator-parity`). It now rejects them too. The new test compares eleven row layouts, in both document kinds and five piece sizes, with `JSON.parse`; it fails on the old reader. No damaged file is known, and valid files read the same.
+
+### Acceptances
+
+- **Odds API NFL research memory (#1535):** accepted. The 09:05 PT run [51630879853](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51630879853) archived three new NFL events and evaluated 2,591 NFL rows.
+- **Faster snapshots (#1509, #1517):** accepted. The 07:45 PT snapshot [51617770132](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51617770132) scored all 9,142 rows with every model, passed the identical check and finished at 08:58 PT. Preparing training rows took 368 seconds, against 2,465 on Dec 23 with twice as many rows. The Dec 23 snapshot finished at 10:16 PT.
+- **Daily settlement changes (#1523), writing half:** accepted. Run [51639009338](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51639009338) stored 28,533 of 277,334 rows (58.3 MB) and read the document back. The reading half needs a report that starts after 18:02 UTC.
+
+### Other checks
+
+- **Pending forecasts, 17:45 UTC:** 23,874 (NFL 21,003, NBA 2,871), all for games not yet played.
+- **Qualification report, 17:21 UTC:** 46 slices pass the gates and 32 of those beat a constant 50% forecast. None is independently calibrated, and nothing was promoted.
+- **Evaluation reports:** V2, V3 and V4 were still running at 18:16 UTC.
+- **Roadmap:** unchanged. No task met its acceptance criteria in this run.

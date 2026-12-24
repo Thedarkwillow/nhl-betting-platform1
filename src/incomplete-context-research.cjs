@@ -31,12 +31,22 @@ function candidate(r,o,p,snap,manifestDigest,now){
  if(!digest(manifestDigest)||!p||p.sourceDigest!==r.sourceDigest||p.observedAt!==r.observedAt||p.packetDigest!==snap.packetDigest||!digest(p.packetDigest))return hold("context_packet_unverified");
  const q=p.rows.get(proofKey(o,r)),c=q?.archivedContextShadow,h=c?.history;
  const start=dt(r.gameStartAt),obs=dt(r.observedAt);
- if(!q||q.platform!=="PrizePicks"||q.sport!==r.sport||q.tier!==r.tier||q.side!==r.side||q.market!==r.market||q.line!==r.line||
-  q.period!=="full_game"||dt(q.startAt)!==start||q.researchAsOf!==r.observedAt||q.model!==MODEL||q.modelCalibrated!==false||
-  q.offerId!==o.offerId||q.providerPlayerId!==o.providerPlayerId||q.providerEventId!==o.providerEventId||
-  ![q.playerId,q.eventId,q.offerId,q.providerPlayerId,q.providerEventId].every(id)||
-  canon(q.team)!==canon(r.team)||canon(q.opponent)!==canon(r.opponent)||canon(o.identity.team)!==canon(r.team)||canon(o.identity.opponent)!==canon(r.opponent)||
-  !Array.isArray(q.sides)||!q.sides.includes(r.side)||!(obs<=now&&now-obs<30*M&&start>now+15*M)||day(start)!==day(now))return hold("exact_identity_scope_or_clock_unverified");
+ // Preserve the aggregate hold and every admission predicate. Differentiate
+ // the first failed stage by fixed, counts-only reason, not by player or ID.
+ const identityHold=detail=>({...hold("exact_identity_scope_or_clock_unverified"),detail});
+ if(!q)return identityHold("proof_row_missing");
+ if(q.platform!=="PrizePicks"||q.sport!==r.sport||q.tier!==r.tier||q.side!==r.side||q.market!==r.market||q.line!==r.line||
+  q.period!=="full_game"||dt(q.startAt)!==start||q.researchAsOf!==r.observedAt||q.model!==MODEL||q.modelCalibrated!==false)
+  return identityHold("exact_scope_or_model_mismatch");
+ if(q.offerId!==o.offerId||q.providerPlayerId!==o.providerPlayerId||q.providerEventId!==o.providerEventId||
+  ![q.playerId,q.eventId,q.offerId,q.providerPlayerId,q.providerEventId].every(id))return identityHold("exact_native_identity_mismatch");
+ if(canon(q.team)!==canon(r.team)||canon(q.opponent)!==canon(r.opponent)||canon(o.identity.team)!==canon(r.team)||canon(o.identity.opponent)!==canon(r.opponent))
+  return identityHold("exact_team_opponent_mismatch");
+ if(!Array.isArray(q.sides)||!q.sides.includes(r.side))return identityHold("offered_side_unverified");
+ if(!(obs<=now))return identityHold("observation_future_or_invalid");
+ if(!(now-obs<30*M))return identityHold("observation_expired");
+ if(!(start>now+15*M))return identityHold("pregame_cutoff_or_invalid");
+ if(day(start)!==day(now))return identityHold("different_pacific_game_date");
  if(c?.revision!==REV||c.status!=="paper_challenger"||c.archivalOnly!==true||c.knownThrough!==r.observedAt||c.approved!==false||
   !validMass(c.probability)||!digest(h?.historyDigest)||!Number.isSafeInteger(h?.last20?.n)||h.last20.n<7||
   Math.abs(c.probability[r.side.toLowerCase()]-r.contextResearch?.score)>0.000001||
@@ -59,7 +69,7 @@ function candidate(r,o,p,snap,manifestDigest,now){
   sport:r.sport,tier:r.tier,side:r.side,market:r.market,line:r.line,player:r.player,team:r.team,opponent:r.opponent,gameStartAt:r.gameStartAt};
 }
 function collect(fresh,proofs,now,convert){
- const report=fresh?.report,rows=[],stats={eligible:0,pending:0,complete:0,excluded:{},bySportTier:{}};
+ const report=fresh?.report,rows=[],stats={eligible:0,pending:0,complete:0,excluded:{},bySportTier:{},identityScopeClockDetails:{}};
  const miss=k=>stats.excluded[k]=(stats.excluded[k]??0)+1;
  if(fresh?.status!=="fresh_evaluated"||!digest(fresh.manifestDigest)||report?.kind!=="public_multisport_board_model_research_v1"||
    report.ownerApprovedDerivedPartnerPublication!==true||report.rawRowsPublished!==0||report.researchOnly!==true||report.modelApproved!==false||
@@ -89,7 +99,11 @@ function collect(fresh,proofs,now,convert){
    const o=offers.get(JSON.stringify([r.tier,r.side,nativeKey(r)]));
    if(!o){miss("original_offer_missing_or_ambiguous");continue;}
    const v=candidate(r,o,p,snap,fresh.manifestDigest,now);
-   if(v.hold){miss(v.hold);continue;}
+   if(v.hold){
+    miss(v.hold);
+    if(v.detail){const group=sport+"."+r.tier,counts=stats.identityScopeClockDetails[group]??={};counts[v.detail]=(counts[v.detail]??0)+1;}
+    continue;
+   }
    seen.set(v.candidateId,seen.has(v.candidateId)?null:{...v,sourceReadbackAt:x.r.readbackAt,evaluatedBy:report.generatedAt});
   }
  }
@@ -291,4 +305,5 @@ function boundary(){
  };
 }
 module.exports={collect,select,boundary,LABEL,readDirectGoblins};
+
 

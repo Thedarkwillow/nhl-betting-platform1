@@ -2,14 +2,14 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-24T20:34:00Z",
+  "updatedAt": "2026-12-24T23:30:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
     "name": "Prop Nexus — Esports (v2)",
     "note": "Lane owner is the scheduled task Prop Nexus — Esports (v2) (cron 45 1-23/3 UTC, fresh project thread per run). Manual session session_01QSR65cojoBdUPuK2q95R4U released the lane on 2026-12-13 at Willow's request and stands down from autonomous work. Claims, blockers, branches and handoffs below are kept for the scheduled task to resume. A manual thread takes the lane back only by setting session.kind=manual here.",
     "previousManual": "session_01QSR65cojoBdUPuK2q95R4U (2026-12-10 to 2026-12-13)",
-    "resumedAt": "2026-12-24T19:46:00Z"
+    "resumedAt": "2026-12-24T22:46:00Z"
   },
   "claims": [
     {
@@ -131,13 +131,13 @@
         "test/esports-dota-partner-forecasts.test.cjs",
         ".github/workflows/esports-new-prop-watch.yml"
       ],
-      "next": "Repeat mode=dota-audit (read-only) on morning/esports-partner-offers-v1/2026-12-24/0323-DOTA2.json once the second series is archived. Event proof stays pending, so nothing is graded or qualified; grading needs an authorized independent event and map-order source first.",
+      "next": "Run mode=dota-audit (read-only, own concurrency group) on morning/esports-partner-offers-v1/2026-12-24/0323-DOTA2.json and .../1222-DOTA2.json. Event proof stays pending, so nothing is graded or qualified; grading needs an authorized independent event and map-order source first.",
       "prs": [
         1480,
         1485
       ],
       "handback": "cg-20261223-dota-partner-forecast-handback",
-      "lastVerified": "Replay 51661802304: both lineups proven in 2 of 2 series on the Dec 23 20:45Z and Dec 24 11:23Z captures; 1 of the 2 pairs met near the offered start, the other was probably still unfinished. New saves on Dec 24: 2 estimates (51574215740) and 9 (51649896080)."
+      "lastVerified": "Replay 51661802304: both lineups proven in 2 of 2 series on the Dec 23 20:45Z and Dec 24 11:23Z captures; 1 of the 2 pairs met near the offered start, the other was probably still unfinished. New saves on Dec 24: 2 estimates (51574215740) and 9 (51649896080). Watch 51675585726 saved 24 more (3 of 3 series proven, all pregame). Replay 51681015117 was cancelled by a later poll in the shared concurrency group."
     },
     {
       "task": "ESPORTS-CS2-KAGGLE-FORECASTS",
@@ -446,6 +446,7 @@
     "Dec 23 13:45Z run: #1480 and #1485 merged (PrizePicks Dota 2 pregame estimates, archive morning/esports-dota-partner-estimate-v1). Replay 51383072826: 8 of 14 archived game listings proven. No jobs left running except the checkpoint PR checks. Next: verify the first live save (partnerEstimates in the binding step output); check chatgpt's answer to ce-20261223-dota-partner-event-proof; mode=grade-gap and CS2 grade after the next Kaggle version.",
     "Dec 23 22:45Z run: no failed esports runs in 24h. First live Dota 2 PrizePicks estimates verified (report docs/development-reports/2026-12-23-esports.md). CS2 0 of 3 live games bound; Kaggle still v16. No code change, no jobs left running by this lane. Next: dota-audit on the Dec 23 12:45 PT capture once played; CS2 grading on Kaggle v17.",
     "Dec 24 04:45Z run: no failed esports runs in 24h. CS2: 1 of 4 live games bound, 6 new forecasts saved (51506359046); Kaggle still v16. Dota 2 Dec 23 series not started yet. No new grades, no code change, no jobs left running by this lane except the checkpoint PR checks (branch claude/project-thread-moyy2u). Next: dota-audit on the Dec 23 12:45 PT capture once played; CS2 grading on Kaggle v17.",
-    "Dec 24 19:45Z run: no failed esports runs in 24h. Dota 2 replay 51661802304: 2 of 2 series proven, 1 of 2 pairs confirmed as played. New: 14 Underdog Dota 2 forecasts (51651790579), 11 PrizePicks Dota 2 estimates, 10 CS2 forecasts (51646477503). No new grades; Kaggle still v16. No code change, no jobs left running by this lane except the checkpoint PR checks (branch claude/project-thread-95vyll). Next: dota-audit for the second series once archived; CS2 grading on Kaggle v17."
+    "Dec 24 19:45Z run: no failed esports runs in 24h. Dota 2 replay 51661802304: 2 of 2 series proven, 1 of 2 pairs confirmed as played. New: 14 Underdog Dota 2 forecasts (51651790579), 11 PrizePicks Dota 2 estimates, 10 CS2 forecasts (51646477503). No new grades; Kaggle still v16. No code change, no jobs left running by this lane except the checkpoint PR checks (branch claude/project-thread-95vyll). Next: dota-audit for the second series once archived; CS2 grading on Kaggle v17.",
+    "Dec 24 22:45Z run: no failed esports runs in 24h. Read-only modes of esports-new-prop-watch.yml get their own concurrency group (branch claude/project-thread-v09xyp), because replay 51681015117 was cancelled while waiting. 24 new PrizePicks Dota 2 estimates (51675585726). No new grades; Kaggle still v16. Next: dota-audit on the Dec 24 0323 and 1222 captures; CS2 grading on Kaggle v17."
   ]
 }

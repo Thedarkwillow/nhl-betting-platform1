@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T01:54:00Z",
+  "updatedAt": "2026-12-24T02:52:24Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -641,7 +641,10 @@
         "test/v5-prior-profile-evidence.test.cjs",
         "src/v1-v5-paired-research.cjs",
         "test/v1-v5-paired-research.test.cjs",
-        "docs/development-reports/2026-12-21-prior-profile-and-common-cohort.md"
+        "docs/development-reports/2026-12-21-prior-profile-and-common-cohort.md",
+        "scripts/v5-prior-profile-fit-research.cjs",
+        "test/v5-prior-profile-fit-research.test.cjs",
+        "docs/development-reports/2026-12-23-prior-profile-audit-clock.md"
       ],
       "prs": [
         1348,
@@ -649,8 +652,8 @@
         1350,
         1351
       ],
-      "lastVerified": "Dec 23 17:24 PT actual run 51462047255: 815 timely NBA historical prior-profile research rows; NBA ESPN historical 59/60 verified finals, 768 player-game records, 87 profiles with >=5, 69 historical starter-team records across 59 games, 8 indexed teams; 7 exact tracking-frame games stored, no supported shot-zone adjustment yet. No NHL or NFL near role opportunity. 21 free calls, 0 paid.",
-      "next": "Follow ordinary post-merge role run 51485793328; verify prospective held-out inputs, samples and weights independently, no invented games or adjustment. Model owners' report 4445 matched retrospective rows across 4 slates, V5 Brier .249847 vs V4 .249541; independent reserve not open. 342 advanced factors across 25 groups zero weights; no promotion."
+      "lastVerified": "Dec 23 18:09 PT qualification report: prior profile held_incomplete_or_invalid_source_read after 47 reads, 2 documents and 1,355 verified rows, 0 unsupported; no result, root unclassified. Actual role 51489675870 job 159126991812 at 18:34 PT retained 561/586 timely NBA prior-profile features; zero NHL/NFL near eligible, zero paid. Locally reproduced separate as-of race when valid pointer appears after report fixed clock, plus missing bounded failure diagnostics, 2 new red tests, all 7/7 green after isolated reader fix. Actual cause of earlier held read still unknown. #1506/#1507 merged.",
+      "next": "Merge isolated archive-reader fix only after hosted checks. Verify next ordinary qualification report exact status, outsideAuditClockDocuments, fixed stage/code if any failure; don't claim prior held production caused by race until readback. No grade rescan, paid usage, weight change, or invalid earlier evidence admitted. Models retains report/evaluation ownership."
     },
     {
       "task": "RP-CHALLENGER-V5-124 / NHL Moneypuck exact official-final historical context",
@@ -873,8 +876,8 @@
         1489,
         1500
       ],
-      "lastVerified": "Dec 23 17:24 PT run 51462047255: 61 projected, 0 explicit confirmed, 27 exact adverse official current injuries, 90 historical starter records; 861 selected parent research offers, 121 held and 740 unsupported, zero conditioned scored or changed. 3,513 exact book quote pairs, 493 matched/different benchmark offers, not fitted. #1500 merged 578965cbe861abda407f5d6ab46e0f8739c438f9 after ten applicable hosted jobs. No postmerge actual starter projection yet.",
-      "next": "Follow ordinary role archive 51485793328 (pending) and subsequent current-board receipts for historical starter/bench samples, projected minutes and exact denominators. Never label expected roles as confirmed; no independently qualified score.",
+      "lastVerified": "Actual post-#1500 Discord 51487031544 job 159118644046 at 18:11 PT: 2,254 exact NBA projection research offers, 914 projected-starter offers, 303 adverse/conflicting, 611 measured history, 179 starter/bench-supported projections changed vs neutral minutes, 3,923 starter/657 bench offer-history sample incidences (not unique games), 3 teams/15 projected starters. 11/11 historical starter team reads verified, 67 starter rows, no positive participation/confirmed lineup, 0 scored lineup adjustments, 418 exact sportsbook matches and zero same-score eligible or verified fits. 36 confirmed incomplete research messages, no qualified batches. 18:34 role 94 expected, 19 adverse, no explicit roster; 3 free requests, stopped free_quota_unverified, no retry; zero paid.",
+      "next": "Continue historical and current verified role evidence. Pending projected minutes not confirmed participation, not probability changes. Independently validate prospective playing-time effects using exact grade clocks. Diagnose zero supported current conditions without converting projections into lineups; standard/Goblin full-context gates unchanged.",
       "dependsOn": "Existing claimed scripts/research-nba-reconciled-fouls.cjs and tests; latest active Claude lanes and all open PR paths checked; no current competing claim on these three paths. Prior broad blocked temporary claim is not used as authority."
     }
   ],

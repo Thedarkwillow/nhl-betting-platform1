@@ -35,7 +35,9 @@ function finalArchive(root,sport){
  if(!archiveMemo.has(k))archiveMemo.set(k,archive(root,sport));
  return archiveMemo.get(k);
 }
-function history(root,at,{context=false,sport=null}={}){
+// retainFiles:false suits a process that reads one cutoff once: NFL season files that lose the as-of selection are released
+// instead of all being kept for the next cutoff. The selected documents and rows are the same either way.
+function history(root,at,{context=false,sport=null,retainFiles=true}={}){
  if(sport!==null&&!['NBA','NHL','NFL'].includes(sport))throw Error('history_sport');
  const out=[];
  const add=(sport,market,playerId,eventId,startAt,availableAt,value,details)=>{
@@ -43,7 +45,7 @@ function history(root,at,{context=false,sport=null}={}){
    out.push({sport,market,playerId:String(playerId),eventId:String(eventId),startAt:iso(startAt),availableAt:iso(availableAt),value,officialFinal:true,...(context?details:{})});
  };
  const active=Number(dayClock(dt(at)).date.slice(0,4));
- if(!sport||sport==='NFL')for(const {doc:d} of readDocs(root,[active-3,active-2,active-1,active],{notAfter:at,allowMissing:true,cache:nflFileMemo})){
+ if(!sport||sport==='NFL')for(const {doc:d} of readDocs(root,[active-3,active-2,active-1,active],{notAfter:at,allowMissing:true,cache:retainFiles?nflFileMemo:null})){
   const games=new Map(d.games.filter(g=>g.completedScoreObserved===true).map(g=>[g.gameId,g]));
   for(const p of d.playerRows){
    const g=games.get(p.gameId);

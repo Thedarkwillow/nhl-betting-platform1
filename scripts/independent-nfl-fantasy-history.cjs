@@ -3,6 +3,7 @@
 // offer mapping: public scoring guide and observed historical action only.
 const fs=require("node:fs"),path=require("node:path");
 const {sha}=require("./morning-board-identity-join.cjs");
+const {withoutRepeats}=require("../src/repeated-observations.cjs");
 const dt=Date.parse,hash=x=>/^[a-f0-9]{64}$/.test(x??""),count=x=>Number.isSafeInteger(x)&&x>=0;
 const core=["attempts","carries","targets","receptions","passing_yards","rushing_yards","receiving_yards","passing_tds","rushing_tds","receiving_tds","passing_interceptions"];
 const extra=["sack_fumbles_lost","rushing_fumbles_lost","receiving_fumbles_lost","fumbles_lost_total","passing_2pt_conversions","rushing_2pt_conversions","receiving_2pt_conversions","fumble_recovery_tds","special_teams_tds","def_tds"];
@@ -20,9 +21,10 @@ function score(r,native){
  if(r.market!=="ppKickerFantasyHundredths"||r.position!=="K"||r.participationBasis!=="recorded_kick_attempt"||s.fg_att+s.pat_att<=0||![...buckets,"fg_missed","fg_blocked","pat_missed","pat_blocked"].every(k=>count(s[k]))||s.fg_blocked||s.pat_blocked||sum(s,buckets)!==s.fg_made||s.fg_made+s.fg_missed!==s.fg_att||s.pat_made+s.pat_missed!==s.pat_att)return null;
  return 100*(3*sum(s,buckets.slice(0,3))+4*s[buckets[3]]+5*sum(s,buckets.slice(4))+s.pat_made-s.fg_missed-s.pat_missed);
 }
-function load(root,at){
- const dir=path.join(root,"research/independent-nfl-fantasy-v1"),out=[];
- if(!fs.existsSync(dir))return out;
+function load(root,at,{compact=false}={}){if(compact)return withoutRepeats(out=>read(root,at,out));const out=[];read(root,at,out);return out;}
+function read(root,at,out){
+ const dir=path.join(root,"research/independent-nfl-fantasy-v1");
+ if(!fs.existsSync(dir))return;
  for(const f of fs.readdirSync(dir)){if(!f.endsWith(".json")||!hash(f.slice(0,-5)))continue;const b=fs.readFileSync(path.join(dir,f));if(sha(b)!==f.slice(0,-5))throw Error("fantasy_component_digest");
   const d=JSON.parse(b);if(d.kind!=="independent_nfl_fantasy_components_v1"||d.sourceUrl!=="https://github.com/nflverse/nflverse-data"||d.licenseUrl!=="https://creativecommons.org/licenses/by/4.0/"||d.ruleSource!=="https://www.prizepicks.com/playbook-article/how-to-play-prizepicks-nfl-fantasy-scoring-system"||!hash(d.sourceDigest)||!hash(d.nativeDigest)||!(dt(d.observedAt)<=dt(at)))continue;
   const raw=fs.readFileSync(path.join(root,"research/pickfinder-public-nfl-v1/season",d.nativeDigest+".json"));if(sha(raw)!==d.nativeDigest)throw Error("fantasy_native_digest");const n=JSON.parse(raw);
@@ -33,6 +35,7 @@ function load(root,at){
    if(!g||!p||g.startAt!==r.startAt||p.gameStartAt!==r.startAt||p.team!==r.team||p.opponent!==r.opponent||p.week!==g.week||!(dt(g.startAt)<dt(d.observedAt))||!Number.isSafeInteger(r.value)||score(r,p.stats)!==r.value)continue;
    out.push({sport:"NFL",market:r.market,playerId:r.playerId,eventId:r.gameId,startAt:r.startAt,availableAt:d.observedAt,value:r.value,officialFinal:true,season:d.season,team:r.team,opponent:r.opponent,workload:null,formulaRevision:"pp_published_offense_kicker_research_v1",participationBasis:r.participationBasis});
   }
- }return out;
+  out.endDocument?.(d);
+ }
 }
 module.exports={score,load};

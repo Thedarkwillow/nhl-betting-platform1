@@ -128,7 +128,7 @@ function isolatedSport(root,at,sport){
  return JSON.parse(raw);
 }
 if(require.main===module&&process.argv[2]==="--sport-worker"){
- const result=validateSport(process.cwd(),process.argv[4],process.argv[3],load,x=>console.error(JSON.stringify(x)));
+ const result=validateSport(process.cwd(),process.argv[4],process.argv[3],(root,at,sport)=>load(root,at,sport,{oneCutoff:true}),x=>console.error(JSON.stringify(x)));
  process.stdout.write(JSON.stringify(result));
 }else if(require.main===module){const r=validate(process.cwd(),new Date().toISOString(),{evaluateSport:isolatedSport});const raw=JSON.stringify(r);if(process.argv[2])require("node:fs").writeFileSync(process.argv[2],raw+"\n",{flag:"wx"});console.log(JSON.stringify({kind:r.kind,at:r.at,activeSeason:r.activeSeason,conflictingFactsExcluded:r.conflictingFactsExcluded,sports:Object.fromEntries(Object.entries(r.sports).map(([s,mm])=>[s,Object.fromEntries(Object.entries(mm).map(([m,v])=>[m,{coverage:v.coverage,evaluation:Object.fromEntries(Object.entries(v.metrics.evaluation??{}).map(([a,x])=>[a,{n:x.decisions,events:x.events,baseBrier:x.incumbent.brier,candidateBrier:x.candidate.brier,baseLogLoss:x.incumbent.logLoss,candidateLogLoss:x.candidate.logLoss,minimumEvidenceMet:x.minimumEvidenceMet,eventCluster95:x.eventCluster95}])),archiveClockEvaluated:Object.keys(v.archiveClockMetrics.evaluation??{}).length}]))])),modelApproved:false,paidRequests:0,rawRowsPublished:0}));}
 module.exports={clean,batch,compareMarket,validate,validateSport,isolatedSport,insertByClock,latest};

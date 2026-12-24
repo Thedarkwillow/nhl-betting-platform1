@@ -66,3 +66,24 @@ test('not-with-team and did-not-dress rows are zero-minute participants, not par
  // A code without the dash separator is still rejected.
  assert.equal(sections([whole.replace(/(HOME: XYZ\n[^\n]+\n)/,'$1'+'6 Odd Row NWT Illness\n'),q1,q2,half].join('\f'),date),null);
 });
+
+test('wrap only the exact observed two-line official scorer header; all other reconciliation stays strict',()=>{
+ const wrapped=joined.replaceAll("NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S REPORT","NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S\nREPORT");
+ const why={},values=sections(wrapped,date,why);
+ assert.ok(values);
+ assert.equal(why.reportPages,4);
+ assert.deepEqual(calculate(values,player,'1st_half_player_points_+_rebounds_+_assists'),calculate(sections(joined,date),player,'1st_half_player_points_+_rebounds_+_assists'));
+ assert.equal(sections(wrapped.replaceAll("\nREPORT","\nUNOFFICIAL REPORT"),date),null);
+ assert.equal(sections(wrapped,'2026-10-21'),null);
+ assert.equal(sections(whole.replace("SCORER'S REPORT","SCORER'S\nREPORT"),date),null);
+ assert.equal(sections(wrapped.replace('1st QUARTER ONLY','FIRST HALF'),date),null);
+});
+test('exact unrendered gamebook template placeholders remain rejected with a separate reason',()=>{
+ const template="%BOX_SCORE_HTML%\n%PLAY_BY_PLAY_HTML%",why={};
+ assert.equal(sections(template,date,why),null);
+ assert.equal(why.reason,'template_placeholders_no_scorer_report');
+ const arbitrary={};
+ assert.equal(sections('other content',date,arbitrary),null);
+ assert.equal(arbitrary.reason,'no_scorer_report_pages');
+ assert.equal(sections(template+'\f'+joined,date).q1.away.total.points,3);
+});

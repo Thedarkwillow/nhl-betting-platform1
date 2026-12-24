@@ -55,10 +55,14 @@ function sections(text,gameDate,why={}){
  const no=k=>{why.reason??=k;return null;};
  if(typeof text!=='string'||text.length>2e6||!sourceUrl(gameDate,'AAA','BBB'))return no('input_invalid');
  const date=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(new Date(gameDate));
- const by={};
+ const by={};let templatePlaceholders=false;
  for(const page of text.split('\f')){
   const lines=page.split('\n').map(s=>s.trim().replace(/\s+/g,' ')).filter(Boolean);
   why.header??=lines.slice(0,3).map(x=>x.slice(0,90));
+  if(lines[0]==="%BOX_SCORE_HTML%"&&lines[1]==="%PLAY_BY_PLAY_HTML%")templatePlaceholders=true;
+  // Recombine only the exact observed wrapped official heading.
+  // Required scopes, date, table and player totals remain unchanged.
+  if(lines[0]==="NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S"&&lines[1]==="REPORT")lines.splice(0,2,"NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S REPORT");
   if(lines[0]!=="NATIONAL BASKETBALL ASSOCIATION OFFICIAL SCORER'S REPORT")continue;
   why.reportPages=(why.reportPages??0)+1;
   const scope=Object.keys(NAMES).find(k=>lines[1]===NAMES[k]);
@@ -73,7 +77,7 @@ function sections(text,gameDate,why={}){
   if(by[scope]&&fingerprint(by[scope])!==fingerprint(stage))return no('inconsistent_'+scope);
   by[scope]=stage;
  }
- if(!why.reportPages)return no('no_scorer_report_pages');
+ if(!why.reportPages)return no(templatePlaceholders?'template_placeholders_no_scorer_report':'no_scorer_report_pages');
  if(!['final','q1','q2'].every(k=>by[k]))return no('missing_scopes_'+['final','q1','q2'].filter(k=>!by[k]).join('_'));
  for(const side of ['home','away']){
   if(by.q1[side].total.points+by.q2[side].total.points>by.final[side].total.points)return no('quarters_exceed_final');

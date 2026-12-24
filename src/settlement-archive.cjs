@@ -16,7 +16,7 @@ const PREFIXES=[KIND,DELTA_KIND].map(kind=>({kind,bytes:Buffer.from('{"kind":"'+
 const BASE_KEY=/^morning\/paper-cal-v1\/assessments\/\d{4}-\d{2}-\d{2}(-recovery)?\.json$/;
 // Once one day's own delta reaches this size it becomes a base itself, so every object stays far below the read limits.
 const PROMOTE_BYTES=200_000_000,MAX_BASES=64;
-const WHOLE_READ_MAX=256_000_000,CHUNK=32_000_000,SETTLEMENT_MAX_BYTES=1_500_000_000;
+const WHOLE_READ_MAX=256_000_000,CHUNK=32_000_000,PARALLEL=4,SETTLEMENT_MAX_BYTES=1_500_000_000;
 const sha=b=>createHash("sha256").update(b).digest("hex");
 const gradeKey=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]);
 
@@ -76,17 +76,28 @@ function makeParser(){
   }
  };
 }
-async function readRanged(a,key,{maxBytes=SETTLEMENT_MAX_BYTES,chunk=CHUNK}={}){
+// Ranges are requested a few at a time but hashed and parsed strictly in order, so the result does not depend on which
+// arrives first. At most `parallel` ranges (32 MB each) are held. The first range is read alone: it gives the size.
+async function readRanged(a,key,{maxBytes=SETTLEMENT_MAX_BYTES,chunk=CHUNK,parallel=PARALLEL}={}){
  if(typeof a.readRange!=="function")throw Error("r2_object_too_large");
+ if(!Number.isInteger(parallel)||parallel<1||parallel>8)throw Error("settlement_parallel_invalid");
  const p=makeParser(),h=createHash("sha256");
- let pos=0,total=null;
- do{
-  const r=await a.readRange(key,pos,pos+chunk-1);
-  if(!r)return null;
-  if(total===null){total=r.total;if(total>maxBytes)throw Error("settlement_archive_too_large");}
-  else if(r.total!==total)throw Error("r2_range_mismatch");
-  h.update(r.bytes);p.push(r.bytes);pos+=r.bytes.length;
- }while(pos<total);
+ const first=await a.readRange(key,0,chunk-1);
+ if(!first)return null;
+ const total=first.total;if(total>maxBytes)throw Error("settlement_archive_too_large");
+ const take=(r,start)=>{
+  if(!r)return false;
+  if(r.total!==total||r.bytes.length!==Math.min(chunk,total-start))throw Error("r2_range_mismatch");
+  h.update(r.bytes);p.push(r.bytes);return true;
+ };
+ take(first,0);
+ const ahead=[];let next=chunk;
+ const fill=()=>{for(;ahead.length<parallel&&next<total;next+=chunk){
+  const start=next,read=a.readRange(key,start,start+chunk-1);
+  read.catch(()=>{}); // A failure is reported when its turn comes; until then it must not count as unhandled.
+  ahead.push({start,read});
+ }};
+ for(fill();ahead.length;fill()){const {start,read}=ahead.shift();if(!take(await read,start))return null;}
  return {doc:p.end(),digest:h.digest("hex"),bytes:total};
 }
 // One stored document exactly as written (a delta is not completed here).

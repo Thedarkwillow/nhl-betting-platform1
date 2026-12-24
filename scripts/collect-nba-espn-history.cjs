@@ -99,7 +99,7 @@ function reconcileGame(summary,target){
   if(Number(s.score)!==official(home).reduce((t,p)=>t+p.points,0))throw Error("espn_score_mismatch");
  }
  const box=summary?.boxscore?.players;if(!Array.isArray(box)||box.length!==2)throw Error("espn_box_missing");
- const players=[],absences=[],teams={},byEspn=new Map();
+ const players=[],absences=[],teams={},byEspn=new Map(),sourcePlayers=new Set();
  for(const t of box){
   const team=alias(t.team?.abbreviation),home=team===target.home;if(team!==target.home&&team!==target.away)throw Error("espn_team_mismatch");
   const block=(t.statistics??[]).find(b=>Array.isArray(b.labels)&&["MIN","FG","3PT","FT","OREB","DREB","REB","AST","TO","PF","PTS"].every(k=>b.labels.includes(k)));
@@ -107,8 +107,17 @@ function reconcileGame(summary,target){
   const ix=k=>block.labels.indexOf(k),off=official(home),used=new Set();
   const tot={fga:0,fgm:0,tpa:0,tpm:0,fta:0,ftm:0,oreb:0,dreb:0,tov:0,pf:0,pts:0,min:0,zones:ZONES.map(()=>[0,0])};
   for(const p of block.athletes??[]){
-   const name=p.athlete?.displayName,espnId=String(p.athlete?.id??"");
+   const name=p.athlete?.displayName,rawId=p.athlete?.id;
+   // ESPN IDs must identify exactly one player across both team blocks,
+   // including explicit absences. Otherwise later shot lookup can overwrite
+   // a reconciled player's identity or falsely record a positive appearance as DNP.
+   if(!(typeof rawId==="string"&&/^[1-9]\d*$/.test(rawId))&&!(typeof rawId==="number"&&Number.isSafeInteger(rawId)&&rawId>0))throw Error("espn_source_player_identity");
+   const espnId=String(rawId);
+   if(sourcePlayers.has(espnId))throw Error("espn_duplicate_source_player");
+   sourcePlayers.add(espnId);
    if(p.didNotPlay===true){
+    if(typeof name!=="string"||!canon(name))throw Error("espn_source_player_identity");
+    if(off.some(r=>canon(r.player)===canon(name)))throw Error("espn_absence_conflict");
     absences.push({team,espnId,nameKey:canon(name),reason:String(p.reason??"").slice(0,60)||null,starter:p.starter===true,evidence:"espn_box_did_not_play"});continue;}
    if(!Array.isArray(p.stats)||!p.stats.length)throw Error("espn_box_values_missing_stats");
    const fg=pair(p.stats[ix("FG")]),tp=pair(p.stats[ix("3PT")]),ft=pair(p.stats[ix("FT")]),min=minutesOf(p.stats[ix("MIN")]);

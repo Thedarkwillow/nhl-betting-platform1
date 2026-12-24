@@ -206,3 +206,25 @@ test("exact minute diagnostics persist and repeat only as counts from same-day h
  const k=[...p.saved.keys()].find(k=>k.includes("/minute-attempts/")),legacy=JSON.parse(p.saved.get(k));delete legacy.minuteReason;
  p.saved.set(k,Buffer.from(JSON.stringify(legacy)));const z=await p.run();a.equal(z.minuteHeldDetails.legacy_or_unverified_detail,1);a.equal(z.requests,0);
 });
+
+test("ESPN source athlete identity must be unique across both boxes and explicit absences",()=>{
+ const target=signatureFixture();
+ const block=(s,i)=>s.boxscore.players[i].statistics[0].athletes;
+ for(const mutate of [
+  s=>{block(s,0)[1].athlete.id=block(s,0)[0].athlete.id;},
+  s=>{block(s,1)[0].athlete.id=block(s,0)[0].athlete.id;},
+  s=>{block(s,0).at(-1).athlete.id=block(s,0)[0].athlete.id;},
+  s=>{block(s,0).at(-1).athlete.displayName=block(s,0)[0].athlete.displayName;},
+  s=>{block(s,0)[0].athlete.id=null;},
+  s=>{block(s,0)[0].athlete.id=true;},
+  s=>{block(s,0)[0].athlete.id=Number.MAX_SAFE_INTEGER+1;}
+ ]){
+  const s=summary(target);mutate(s);
+  a.throws(()=>m.reconcileGame(s,target),/espn_(source_player_identity|duplicate_source_player|absence_conflict)/);
+ }
+ const s=summary(target);
+ block(s,0)[0].athlete.id=Number(block(s,0)[0].athlete.id);
+ const g=m.reconcileGame(s,target);
+ a.equal(g.players.length,4);a.equal(g.absences.length,2);
+ a.equal(g.players[0].espnId,"1000");
+});

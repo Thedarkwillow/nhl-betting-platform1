@@ -867,7 +867,7 @@
       ".github/workflows/verify-snapshot-parallel.yml"
     ],
     "branch": "claude/project-thread-bdonr8",
-    "lastVerified": "Archive probe 51527037330: all consumer selections byte-identical, 0 forecasts and 0 decided rows missing. V1/V2 parity run 51526480861.",
+    "lastVerified": "Archive probe 51527037330: all consumer selections byte-identical, 0 forecasts and 0 decided rows missing. V1/V2 parity run 51526480861: identical on all 10,836 rows; time saving not shown there (cold cache on the first pass).",
     "running": [
       51482870959,
       51510731527

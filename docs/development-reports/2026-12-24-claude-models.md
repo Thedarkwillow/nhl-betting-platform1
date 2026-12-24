@@ -88,7 +88,9 @@ The 39,829 rows found only in older documents are all outdated pending versions.
 
 ### V1 and V2 no longer refit markets for a discarded table
 
-Snapshots and early-line runs already skipped the per-feature refits for V3 and V4. The same step for V1 and V2 also only fills a table those jobs discard. It is now skipped too. Local samples from NFL, NBA and NHL finals gave identical values, and scoring took 15 to 40 percent less time on them. The same comparison on the real Dec 21 snapshot is run [51526480861](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51526480861); this change merges only if NBA, NHL and NFL are all identical.
+Snapshots and early-line runs already skipped the per-feature refits for V3 and V4. The same step for V1 and V2 also only fills a table those jobs discard. It is now skipped too. The comparison on the real Dec 21 snapshot ([51526480861](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51526480861)) is bit-identical for both models on all 10,836 rows (NBA 8,336, NHL 1,312, NFL 1,188).
+
+The time saved in production is not shown yet. One-market local samples ran 15 to 40 percent faster, but in the snapshot comparison the pass without refits took slightly longer in every sport: 1,464 against 1,420 seconds for NBA, 1,215 against 1,170 for NHL and 870 against 781 for NFL. That pass runs first and also fills the opponent-factor cache the second pass reuses, so the two times are not a fair comparison. Judge it on the `score_v1` and `score_v2` stages of the next early-line runs (883 to 926 and 574 to 986 seconds before).
 
 ### Next: settlement documents are still growing
 

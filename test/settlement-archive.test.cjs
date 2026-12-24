@@ -44,6 +44,18 @@ test("ranged reads fail closed on a different layout, truncation, or the hard ce
  const noRange={read:async()=>{throw Error("r2_object_too_large");}};
  await assert.rejects(S.readSettlement(noRange,"morning/c.json"),/r2_object_too_large/);
 });
+test("ranged reads accept and reject the same row separators as JSON.parse",async()=>{
+ const x='{"offerId":"a","note":"},{ ,, \\"]","n":[1,{"b":2}]}',y='{"offerId":"b"}';
+ const layouts={"":true,[x]:true,[x+","+y]:true,[x+","+y+","+x]:true,[x+y]:false,[x+",,"+y]:false,[x+","]:false,[x+","+y+","]:false,[","+x]:false,",":false,[x+","+y+y]:false};
+ for(const kind of [S.KIND,S.DELTA_KIND])for(const [grades,valid] of Object.entries(layouts)){
+  const text='{"kind":"'+kind+'","grades":['+grades+'],"report":{"x":[1,2]}}\n',raw=Buffer.from(text);
+  if(!valid)assert.throws(()=>JSON.parse(text));
+  for(const chunk of [1,2,7,31,1000]){
+   const parse=()=>{const p=S.makeParser();for(let i=0;i<raw.length;i+=chunk)p.push(raw.subarray(i,i+chunk));return p.end();};
+   if(valid)assert.deepEqual(parse(),JSON.parse(text));else assert.throws(parse,/invalid_settlement_archive/,grades+" in chunks of "+chunk);
+  }
+ }
+});
 test("immutable settlement write verifies large documents by ranged readback",async()=>{
  const a=fake(50),b=S.settlementBytes(docOf(40));
  assert.equal(await S.immutableSettlement(a,"morning/w.json",b,{wholeMax:50,chunk:33}),sha(b));

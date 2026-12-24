@@ -57,11 +57,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the official schedule for NHL games on the previous Pacific day
+        id: games
+        run: node scripts/nhl-no-games-check.cjs yesterday >> "$GITHUB_OUTPUT"
       - name: Require narrowly scoped private access
+        if: steps.games.outputs.none != '1'
         env:
           TOKEN: ${{ secrets.PRIVATE_RESEARCH_REPO_TOKEN }}
         run: test -n "$TOKEN" || { echo "::error::Private checkout secret missing"; exit 1; }
       - uses: actions/checkout@v4
+        if: steps.games.outputs.none != '1'
         with:
           repository: Thedarkwillow/nhl-betting-platform
           path: private
@@ -69,10 +80,8 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.PRIVATE_RESEARCH_REPO_TOKEN }}
           persist-credentials: true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
       - name: Validate strict official NHL final outcomes and original Git precommit
+        if: steps.games.outputs.none != '1'
         working-directory: private
         shell: bash
         run: |
@@ -84,6 +93,7 @@ jobs:
             exit 1
           fi
       - name: Validate prospective multifactor evidence and source chronology
+        if: steps.games.outputs.none != '1'
         working-directory: private
         shell: bash
         run: |
@@ -96,6 +106,7 @@ jobs:
           fi
           echo "PASS: future-only NHL live-context and baseline audit regression."
       - name: Collect only yesterday's FINAL official NHL games before any grading
+        if: steps.games.outputs.none != '1'
         working-directory: private
         shell: bash
         run: |
@@ -142,6 +153,7 @@ jobs:
           node scripts/build-player-history.cjs >/tmp/nhl-official-history.log 2>&1 ||
             { echo "::error::Cannot rebuild NHL player history with yesterday official finals"; exit 1; }
       - name: Bounded official NHL goal-credit and shared-ice research collection
+        if: steps.games.outputs.none != '1'
         working-directory: private
         shell: bash
         run: |
@@ -157,6 +169,7 @@ jobs:
             fi
           fi
       - name: Optional bounded PlayerWON gap backfill and matchup audit
+        if: steps.games.outputs.none != '1'
         working-directory: private
         shell: bash
         run: |
@@ -174,6 +187,7 @@ jobs:
             fi
           fi
       - name: Grade only officially final NHL games and analyze frozen baseline challengers
+        if: steps.games.outputs.none != '1'
         working-directory: private
         shell: bash
         run: |
@@ -193,6 +207,7 @@ jobs:
           done
           echo "PASS: refreshed private official-outcome and frozen-baseline audits; unfinished games remain pending."
       - name: Grade all official FINAL games from the actual previous Pacific day
+        if: steps.games.outputs.none != '1'
         working-directory: private
         shell: bash
         run: |
@@ -228,6 +243,7 @@ jobs:
             originalAppSettlementVerified:false}));
           NODE
       - name: Archive grading and benchmarks in private repository only
+        if: steps.games.outputs.none != '1'
         working-directory: private
         shell: bash
         run: |

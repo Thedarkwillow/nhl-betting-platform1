@@ -35,8 +35,9 @@ function settlementBytes(doc){
 }
 
 // Streaming parser for the exact writer layout: {"kind":KIND or DELTA_KIND,"grades":[row,row,...],...rest}\n
+// `next` is what may follow outside a row, so missing, repeated, leading and trailing commas fail as in JSON.parse.
 function makeParser(){
- const grades=[],tail=[];let seen=0,prefix=true,kind=null,candidates=PREFIXES,depth=0,inStr=false,esc=false,carry=[],started=false,done=false;
+ const grades=[],tail=[];let seen=0,prefix=true,kind=null,candidates=PREFIXES,depth=0,inStr=false,esc=false,carry=[],started=false,done=false,next="first";
  const bad=()=>{throw Error("invalid_settlement_archive");};
  return {
   push(c){
@@ -53,16 +54,16 @@ function makeParser(){
     const b=c[i];
     if(inStr){if(esc)esc=false;else if(b===0x5c)esc=true;else if(b===0x22)inStr=false;continue;}
     if(depth===0){
-     if(b===0x7b){depth=1;start=i;started=true;continue;}
-     if(b===0x2c&&grades.length)continue;
-     if(b===0x5d){done=true;tail.push(c.subarray(i+1));return;}
+     if(b===0x7b&&next!=="separator"){depth=1;start=i;started=true;continue;}
+     if(b===0x2c&&next==="separator"){next="row";continue;}
+     if(b===0x5d&&next!=="row"){done=true;tail.push(c.subarray(i+1));return;}
      bad();
     }
     if(b===0x22)inStr=true;
     else if(b===0x7b||b===0x5b)depth++;
     else if(b===0x7d||b===0x5d){
      depth--;
-     if(depth===0){const piece=c.subarray(start,i+1);grades.push(JSON.parse(carry.length?Buffer.concat([...carry,piece]):piece));carry=[];started=false;start=-1;}
+     if(depth===0){const piece=c.subarray(start,i+1);grades.push(JSON.parse(carry.length?Buffer.concat([...carry,piece]):piece));carry=[];started=false;start=-1;next="separator";}
     }
    }
    if(started)carry.push(c.subarray(start));

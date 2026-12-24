@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T10:56:50Z",
+  "updatedAt": "2026-12-24T10:56:34Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -973,10 +973,13 @@
         "test/independent-nhl-regulation-toi.test.cjs",
         "docs/development-reports/2026-12-24-nhl-regulation-shift-pagination.md"
       ],
-      "prs": [],
+      "prs": [
+        1528
+      ],
       "lastVerified": "51564423495 job159367928043 02:26 PT: 5/8 targets, 117 verified rows, 3 shift_pagination rejects, precise cause unknown. Two red synthetic regressions; 5/5 local green with exact SHA helper, no provider calls.",
       "next": "Merge scoped PR only exact current head, all applicable checks, no conflicts. Next ordinary historical recovery read actual selectedTargets, paginationDiagnostics, source cap, verified row counts and readback. Do not repeat seven-day-held targets or infer source absence.",
-      "dependsOn": "No overlap in 27 current open PR paths or any active other lane claim; independent official shift + retained native final reader; unchanged caps, holds, no frozen, no added schedule/paid calls."
+      "dependsOn": "No overlap in 27 current open PR paths or any active other lane claim; independent official shift + retained native final reader; unchanged caps, holds, no frozen, no added schedule/paid calls.",
+      "branch": "chatgpt/nhl-regulation-pagination-dec24"
     }
   ],
   "handoffs": [

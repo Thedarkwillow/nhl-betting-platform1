@@ -30,3 +30,4 @@
 - **Readiness NFL acceptance met** (`cg-20261224-readiness-acceptance-distinction`). The ordinary 11:20 PT context run 51651791403 ran the NFL worker through every phase to `worker_complete`, with peak heap about 0.56 GB; it previously died at 4.02 GB.
 - Cancellations 20:19Z–20:42Z (NHL dashboard, rankings, early-line) are concurrency replacements on rapid main pushes.
 - No Neon SQL (transfer lock), no dispatches, no Discord sends by this run.
+- **#1544 merged** (c47cf944, 21:11Z). The PR replay check failed twice with an unexplained GitHub `fetch_failed_503`, which did not reproduce outside Actions. Commit e19d9822 retries a 5xx once and names the stage (commits or raw); the replay then passed. The next record run (20:38Z, pre-merge) cleared the 12-24 identity hold. Remaining parts: 12-23 Goblin 8 / Standard 4; 12-22 Goblin 33.

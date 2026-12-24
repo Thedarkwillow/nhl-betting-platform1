@@ -31,3 +31,9 @@
 - Cancellations 20:19Z–20:42Z (NHL dashboard, rankings, early-line) are concurrency replacements on rapid main pushes.
 - No Neon SQL (transfer lock), no dispatches, no Discord sends by this run.
 - **#1544 merged** (c47cf944, 21:11Z). The PR replay check failed twice with an unexplained GitHub `fetch_failed_503`, which did not reproduce outside Actions. Commit e19d9822 retries a 5xx once and names the stage (commits or raw); the replay then passed. The next record run (20:38Z, pre-merge) cleared the 12-24 identity hold. Remaining parts: 12-23 Goblin 8 / Standard 4; 12-22 Goblin 33.
+
+## 14:45 PT scheduled run — watchlist reopen production acceptance
+
+- **First ordinary record after #1544 accepted.** Run 51674712637 (22:01Z, sha `0c31dcdd`) succeeded. 12-23 Standard is fully delivered; 12-23 Goblin has 4 parts left and 12-22 Goblin 29. 12-22 Standard final stays confirmed. All plans: failed 0, unconfirmed claims 0, earlier parts counted as already claimed (no resend). No date was held as `record_prior_final_reconciliation_required`. 12-24 is `record_not_ready` (games not started).
+- The only failure since 21:00Z is the owner's temporary read-only preview (`preview-settlement-read-speed.yml`, branch `claude/project-thread-hgr7wz`), not this lane. Other cancellations are concurrency replacements on rapid main pushes.
+- No new handoffs to this lane. No Neon SQL (transfer lock), no dispatches, no Discord sends by this run.

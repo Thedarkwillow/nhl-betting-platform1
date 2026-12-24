@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-24T21:15:00Z",
+  "updatedAt": "2026-12-24T22:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -583,18 +583,18 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T21:15:00Z",
-    "task": "12:45 PT scheduled run: apply chatgpt watchlist final-membership reopen patch; verify readiness NFL acceptance",
+    "at": "2026-12-24T22:55:00Z",
+    "task": "14:45 PT scheduled run: production acceptance check of watchlist final-membership reopen (#1544)",
     "paths": [
-      "scripts/goblin-watchlist-record.cjs",
-      "test/watchlist-rolling-record.test.cjs",
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-24-claude-infrastructure.md"
     ],
-    "branch": "merged #1544 (c47cf944)",
-    "lastVerified": "#1544 merged 21:11Z, all checks green. The PR replay check failed twice with fetch_failed_503; e19d9822 now retries a GitHub 5xx once and names the stage, and the replay then passed (replay_no_candidates, 16 revisions). Watchlist record 51663029903 (20:38Z) succeeded: 12-23 Goblin 8 / Standard 4 parts left, 12-22 Goblin 33 left, 12-24 identity hold cleared (record_not_ready). Readiness NFL recovered on 51651791403.",
-    "running": [],
-    "next": "Check that the next ordinary watchlist record runs on c47cf944+ drain 12-22 and 12-23 with no resent plan, and report any record_prior_final_reconciliation_required dates. Dec 25 6 AM Odds API readback. Neon is locked until 2027-01-01."
+    "branch": "claude-infra/2026-12-24-1445-checkpoint",
+    "lastVerified": "First ordinary watchlist record after #1544, run 51674712637 (22:01Z, sha 0c31dcdd), succeeded: 12-23 Standard record_delivered (remaining 0), 12-23 Goblin 4 parts left, 12-22 Goblin 29 left, 12-22 Standard final confirmed. Every plan had failed 0 and unconfirmedClaims 0; prior parts counted as alreadyClaimed (no resend). No record_prior_final_reconciliation_required dates. 12-24 record_not_ready (games not started). Only failure since 21:00Z is the owner's temporary read-only preview on claude/project-thread-hgr7wz (not this lane). Cancellations are concurrency replacements on rapid main pushes.",
+    "running": [
+      "Goblin watchlist daily record 51680326394 queued (22:42Z)"
+    ],
+    "next": "Confirm 12-22 Goblin and 12-23 Goblin finish draining with no resend. Dec 25 6 AM Odds API readback. Neon is locked until 2027-01-01."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

@@ -22,3 +22,11 @@
 - The 11:26Z–18:02Z cancellations (watchdog, paper summary, multisport board, early-line, props intake) completed with 0 jobs within seconds or ended at the next dispatch. They are concurrency replacements of pending runs, not failures.
 - The first main watchlist record after #1513 (51579458877, 11:53Z) delivered 12-13 to 12-21 in full. It started 12-22 and 12-23, which deliver at 4 messages per tier per run. At 13:29Z, 44 Goblin and 40 Standard messages remained for 12-23. Runs in protected windows skip.
 - No Neon SQL (transfer lock). Branch record: 580 MB. No dispatches and no Discord sends by this run.
+
+## 12:45 PT scheduled run — watchlist final-membership reopen applied, readiness acceptance met
+
+- **Applied chatgpt's candidate patch unchanged** (`cg-20261224-watchlist-final-membership-reopen`) to `scripts/goblin-watchlist-record.cjs` and `test/watchlist-rolling-record.test.cjs`, branch `claude-infra/2026-12-24-watchlist-final-reopen`. A confirmed final now reopens only when a later confirmed manifest adds an uncovered member. Prior final and post-final grades must reproduce exactly, or the date is held as `record_prior_final_reconciliation_required` with no send. Focused tests 31/31 (the 3 new tests fail on unmodified source); workflow suite 88/88; related watchlist tests 37/37. Production acceptance is still pending.
+- **Watchlist record 51661211000 (20:25Z) failed by design.** Delivery progressed with 0 failed and 0 unconfirmed sends. 12-23: Goblin 12 and Standard 8 parts left. 12-22: Standard final confirmed, Goblin revision 37 parts left. Exit 1 comes from the fail-closed suppression of 12-24 (today): Goblin 6 and Standard 5 picks have identity_unresolved (1 identity archive missing). Their games have not started (181/129 picks not started). Watch whether it clears; it is not a delivery failure.
+- **Readiness NFL acceptance met** (`cg-20261224-readiness-acceptance-distinction`). The ordinary 11:20 PT context run 51651791403 ran the NFL worker through every phase to `worker_complete`, with peak heap about 0.56 GB; it previously died at 4.02 GB.
+- Cancellations 20:19Z–20:42Z (NHL dashboard, rankings, early-line) are concurrency replacements on rapid main pushes.
+- No Neon SQL (transfer lock), no dispatches, no Discord sends by this run.

@@ -215,7 +215,7 @@ function ready(date,graded,now){
 // (same IDs and content), so a grade that changes mid-delivery can never alter a half-sent revision.
 const planKey=(date,tier,n)=>REPORTS+date+"/"+tier+"/plan/"+n+".json",doneKey=(date,tier,n)=>REPORTS+date+"/"+tier+"/done/"+n+".json";
 async function readState(a,date,tier){
- const reported=new Set();let plans=0,done=0,open=null,final=false;
+ const reported=new Set();let plans=0,done=0,open=null,final=false,lastFinal=null,afterFinal=[];
  for(let n=0;n<1000;n++){
   const b=await a.read(planKey(date,tier,n),{missingOk:true});if(!b)break;
   const d=JSON.parse(b.toString("utf8"));
@@ -226,12 +226,14 @@ async function readState(a,date,tier){
    let c;try{c=JSON.parse(receipt.toString("utf8"));}catch{throw Error("watchlist_report_done_invalid");}
    if(c?.kind!=="watchlist_report_done_v1"||c.date!==date||c.tier!==tier||c.n!==n||!(dt(c.confirmedAt)>=dt(d.plannedAt)))throw Error("watchlist_report_done_invalid");
    if(open)throw Error("watchlist_report_manifest_gap");
-   done++;for(const k of d.settled)reported.add(k);if(d.mode==="final")final=true;
+   done++;for(const k of d.settled)reported.add(k);final=d.mode==="final";
+   if(final){lastFinal={members:new Set(reported),items:d.items};afterFinal=[];}
+   else if(lastFinal)afterFinal.push({members:new Set(d.settled),items:d.items,mode:d.mode});
   }
   else if(open)throw Error("watchlist_report_manifest_gap");
   else open=d;
  }
- return {reported,plans,done,open,final};
+ return {reported,plans,done,open,final,lastFinal,afterFinal};
 }
 async function putOnce(a,k,obj){
  const bytes=Buffer.from(JSON.stringify(obj)+"\n");
@@ -302,6 +304,25 @@ async function legacyPartial(a,date,tier,deps){
  const id=hash(key(tier==="goblin"?["es_goblin_watchlist_record_v1",date,0]:["es_standard_watchlist_record_v1",date,0]));
  return await deps.legacyClaimed(tier+"Watchlist",id);
 }
+// Reopening a final record must not silently change any previously delivered grade.
+ // Reproduce the exact final item IDs and outputs from its original membership.
+ // Later confirmed partial updates may have had different pending totals; compare
+ // their immutable grade detail parts instead. Any legacy formatting or result
+ // conflict stays held for explicit reconciliation.
+function priorFinalMatches(state,date,tier,graded){
+ if(!state.lastFinal)return true;
+ const select=members=>graded.filter(g=>members.has(pickKey(g)));
+ const prior=select(state.lastFinal.members);
+ if(prior.length!==state.lastFinal.members.size||prior.some(g=>g.outcome==="pending"))return false;
+ const same=(a,b,ids)=>a.length===b.length&&a.every((x,i)=>x.content===b[i].content&&(!ids||x.id===b[i].id));
+ if(![false,true].some(revised=>same(recordItems(date,prior,tier,{mode:"final",revised}),state.lastFinal.items,true)))return false;
+ for(const d of state.afterFinal){
+  const fresh=select(d.members);
+  if(fresh.length!==d.members.size||fresh.some(g=>g.outcome==="pending"))return false;
+  if(!same(recordItems(date,graded,tier,{mode:d.mode,fresh}).slice(1),d.items.slice(1),false))return false;
+ }
+ return true;
+}
 // phase(name) records counts-only wall time per build phase; stop() true means the run's hard budget is spent, so
 // the date is deferred (kept in the checkpoint) before its next expensive phase instead of being cut off mid-way.
 async function build(a,date,now,deps,{phase=()=>{},stop=()=>false,identityStats=null}={}){
@@ -309,7 +330,11 @@ async function build(a,date,now,deps,{phase=()=>{},stop=()=>false,identityStats=
  if(!all.length)return [];
  // Closed dates (final confirmed for every tier that posted) cost no grading work.
  const tiers=[...new Set(all.map(p=>p.tier??"goblin"))];
- const states=new Map();for(const t of tiers)states.set(t,await readState(a,date,t));phase("read_state");
+ const states=new Map();for(const t of tiers){
+  const st=await readState(a,date,t);
+  const covered=all.filter(p=>(p.tier??"goblin")===t).every(p=>st.reported.has(pickKey(p)));
+  states.set(t,{...st,final:st.final&&!st.open&&covered});
+ }phase("read_state");
  if(tiers.every(t=>states.get(t).final))return tiers.map(tier=>({tier,date,picks:all.filter(p=>(p.tier??"goblin")===tier).length,closed:true,items:[]}));
  if(stop())return [{deferred:"resolve_identities",date}];
  const identities=await resolveIdentities(a,all,deps,date,now,stop,identityStats);phase("resolve_identities");
@@ -325,14 +350,16 @@ async function build(a,date,now,deps,{phase=()=>{},stop=()=>false,identityStats=
   const reasons={};for(const g of graded)if(g.reason&&g.outcome==="pending")reasons[g.reason]=(reasons[g.reason]??0)+1;
   const settledBy={};for(const g of graded){const b=g.outcome==="void"?"participation_void:"+g.reason:g.settledBy;if(b)settledBy[b]=(settledBy[b]??0)+1;}
   const kinds={};for(const g of graded)if(g.pendingKind)kinds[g.pendingKind]=(kinds[g.pendingKind]??0)+1;
-  const state=states.get(tier);let p=plan(date,graded,state,now);
+  const state=states.get(tier);
+  const priorFinalUnverified=!state.final&&!priorFinalMatches(state,date,tier,graded);
+  let p=priorFinalUnverified?{mode:null,fresh:[]}:plan(date,graded,state,now);
   // Before rolling reports, the original final IDs could already hold a partial (pending) record for this date.
   // Such a date gets no new provisional or update; only a labelled final revision once everything is graded.
   const legacy=state.done===0&&p.mode!==null&&await legacyPartial(a,date,tier,deps);
   if(legacy&&p.mode!=="final")p={mode:null,fresh:[],legacyPartial:true};
   const revised=p.mode==="final"&&(state.done>0||legacy);
   out.push({tier,date,picks:picks.length,counts,pendingReasons:reasons,settledBy,pendingKinds:kinds,mode:p.mode,fresh:p.fresh.length,ready:p.mode!==null,
-   state:{plans:state.plans,done:state.done,final:state.final},open:state.open,plan:p,
+   state:{plans:state.plans,done:state.done,final:state.final},open:state.open,plan:p,priorFinalUnverified,
    items:p.mode?recordItems(date,graded,tier,{mode:p.mode,fresh:p.fresh,revised}):[],graded});
  }
  return out;
@@ -402,7 +429,7 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Inf
   if(records.some(r=>!r.closed&&!r.state?.final))pendingDates.push(date);
   for(const r of records){
   if(r.closed){closedDates.add(date);continue;}
-  marketSideAdd(marketSide,date,r.tier,r.graded);gradedDates.add(date);
+  if(!r.priorFinalUnverified){marketSideAdd(marketSide,date,r.tier,r.graded);gradedDates.add(date);}
   const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,settledBy:r.settledBy,pendingKinds:r.pendingKinds,mode:r.mode,newlySettled:r.fresh,ready:r.ready,reports:r.state,...(r.plan?.legacyPartial?{legacyPartial:true}:{})};
   // Preview: print the planned record (owner-authorized derived names) without posting anything.
   if(preview){emit({status:"record_preview",...summary,text:r.items.map(it=>it.content)});continue;}
@@ -410,6 +437,7 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Inf
   // Finish a stored, partly confirmed plan exactly as planned before planning anything new.
   if(r.open){const ok=await send(r,r.open.items,r.open.n);if(ok)await markDone(a,date,r.tier,r.open.n,now);emit({status:ok?"record_plan_resumed":"record_plan_incomplete",...summary,plan:r.open.n});continue;}
   // Fail closed: never publish while any posted pick can't be tied back to its original archived offer.
+  if(r.priorFinalUnverified){emit({status:"record_prior_final_reconciliation_required",...summary});continue;}
   if(r.pendingReasons.identity_unresolved){emit(({status:"record_identity_unresolved_suppressed",...summary}));continue;}
   if(!r.mode||!r.items.length){emit(({status:r.state?.final?"record_final_confirmed":r.plan?.legacyPartial?"record_legacy_partial_held":"record_not_ready",...summary}));continue;}
   const n=r.state.plans,stored=await savePlan(a,date,r.tier,n,r.plan,r.items,now);

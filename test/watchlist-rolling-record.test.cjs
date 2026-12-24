@@ -344,3 +344,66 @@ test("run: participation is read once per run, back to the oldest open date, and
  const s=log.find(x=>x.status==="record_planned"&&x.tier==="goblin");a.ok(s);a.equal(s.mode,"final");a.deepEqual(s.settledBy,{"participation_void:did_not_play":1});
  a.equal(s.pendingReasons.did_not_play,undefined);
 });
+
+
+test("same-day final is reopened only for exact newly confirmed manifest members; final revision and partial retry remain deduplicated",async()=>{
+ const arch=memory(),date="2026-12-15",t1=Date.parse("2026-12-16T07:00:00Z"),t2=Date.parse("2026-12-16T07:30:00Z"),t3=Date.parse("2026-12-16T16:05:00Z");
+ const sent=new Set(),idMap=new Map([["1",ids.get("1")],["2",ids.get("2")],["3",ids.get("3")]]);let partial=false;
+ const send=async(r,items)=>{const it=partial?items.slice(0,1):items;for(const item of it)sent.add(item.id);return it.length===items.length;};
+ await R.recordPosts(arch,date,[m("1")],Date.parse(start)-3600000);
+ await runWith(arch,t1,idMap,[fin("p1",12)],send);
+ a.equal((await R.readState(arch,date,"goblin")).final,true);
+ const n=sent.size;
+ await runWith(arch,t1+1000,idMap,[fin("p1",12)],send);a.equal(sent.size,n);
+ // Another manifest is appended (recovery of earlier confirmed receipts); no original grade is changed.
+ await R.recordPosts(arch,date,[m("2"),m("3")],Date.parse(start)-3600000);
+ const pending=await runWith(arch,t2,idMap,[fin("p1",12)],send);
+ a.ok(pending.some(r=>r.date===date&&r.counts?.pending===2&&r.reports?.final===false));
+ a.equal(sent.size,n);
+ partial=true;
+ await runWith(arch,t3,idMap,[fin("p1",12),fin("p2",8)],send);
+ const updated=await R.readState(arch,date,"goblin");a.equal(updated.final,true);a.equal(updated.plans,2);a.ok(updated.open);const stored=updated.open.items.map(x=>x.id);
+ partial=false;
+ await runWith(arch,t3+3600000,idMap,[fin("p1",12),fin("p2",8),fin("p3",11)],send);
+ const resumed=await R.readState(arch,date,"goblin");a.equal(resumed.final,false);a.equal(resumed.done,2);a.equal(resumed.open,null);a.ok(stored.every(x=>sent.has(x)));
+ await runWith(arch,t3+7200000,idMap,[fin("p1",12),fin("p2",8),fin("p3",11)],send);
+ const st=await R.readState(arch,date,"goblin");a.equal(st.final,true);a.equal(st.reported.size,3);a.equal(st.plans,3);a.equal(st.done,3);a.equal(st.open,null);
+ const finalCount=sent.size;await runWith(arch,t3+10800000,idMap,[fin("p1",12),fin("p2",8),fin("p3",11)],send);a.equal(sent.size,finalCount);
+});
+
+test("reopen does not revise old confirmed grades when changed or missing final evidence conflicts",async()=>{
+ const arch=memory(),date="2026-12-15",t1=Date.parse("2026-12-16T07:00:00Z"),t2=Date.parse("2026-12-16T16:05:00Z");
+ const sent=[],idMap=new Map([["1",ids.get("1")],["2",ids.get("2")]]);
+ const send=async(r,items)=>{sent.push(...items);return true;};
+ await R.recordPosts(arch,date,[m("1")],Date.parse(start)-3600000);
+ await runWith(arch,t1,idMap,[fin("p1",12)],send);
+ await R.recordPosts(arch,date,[m("2")],Date.parse(start)-3600000);
+ const n=sent.length;
+ for(const changed of [[fin("p1",9),fin("p2",8)],[fin("p2",8)]]){
+  const log=await runWith(arch,t2,idMap,changed,send);
+  a.ok(log.some(x=>x.date===date&&x.status==="record_prior_final_reconciliation_required"));
+  a.equal(sent.length,n);a.equal((await R.readState(arch,date,"goblin")).plans,1);
+ }
+ await runWith(arch,t2+3600000,idMap,[fin("p1",12),fin("p2",8)],send);
+ a.equal((await R.readState(arch,date,"goblin")).plans,2);
+ a.equal((await R.readState(arch,date,"goblin")).reported.size,2);
+ a.ok(sent.length>n);a.match(sent[n].content,/final record \(revision\)/);
+});
+
+test("a confirmed post-final update is also protected from changed outcome on the next recovered member",async()=>{
+ const arch=memory(),date="2026-12-15",t1=Date.parse("2026-12-16T07:00:00Z"),t2=Date.parse("2026-12-16T16:05:00Z");
+ const sent=[],idMap=new Map([["1",ids.get("1")],["2",ids.get("2")],["3",ids.get("3")]]);
+ const send=async(r,items)=>{sent.push(...items);return true;};
+ await R.recordPosts(arch,date,[m("1")],Date.parse(start)-3600000);
+ await runWith(arch,t1,idMap,[fin("p1",12)],send);
+ await R.recordPosts(arch,date,[m("2"),m("3")],Date.parse(start)-3600000);
+ await runWith(arch,t2,idMap,[fin("p1",12),fin("p2",8)],send);
+ const st=await R.readState(arch,date,"goblin");a.equal(st.final,false);a.equal(st.done,2);a.equal(st.afterFinal.length,1);
+ const n=sent.length;
+ const log=await runWith(arch,t2+3600000,idMap,[fin("p1",12),fin("p2",12),fin("p3",11)],send);
+ a.ok(log.some(x=>x.date===date&&x.status==="record_prior_final_reconciliation_required"));
+ a.equal(sent.length,n);
+ await runWith(arch,t2+7200000,idMap,[fin("p1",12),fin("p2",8),fin("p3",11)],send);
+ a.equal((await R.readState(arch,date,"goblin")).final,true);
+ a.equal((await R.readState(arch,date,"goblin")).reported.size,3);
+});

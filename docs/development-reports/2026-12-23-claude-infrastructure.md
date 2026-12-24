@@ -93,3 +93,12 @@
   - Records with no voids keep their exact previous wording. Run logs add counts-only `settledBy`. `pendingReasons` now counts pending picks only.
 - Tests: the watchlist record workflow's 4 test files pass 84/84, and the other importers' tests pass 78/78. The PR replay preview gives the first production counts for how many overdue picks have a matching participation row.
 - Failures since 01:30Z recovered on later runs (NFL native history 51484536725 → 51508200785; NHL rankings 51483744293 → later successes) or are the Neon quota lock (51491244524). No Neon reads or writes, no dispatches, no Discord sends.
+
+## 23:45 PT scheduled run — #1513 preview evidence
+
+- #1513 (watchlist record reads participation settlements) merged at 05:03Z. Its PR replay preview 51512333101 shows every Dec 13-22 goblin and standard record reaching `mode: final`, `ready: true`, with 0 pending. Dec 22 voids settled from participation: goblin 55 (32 did not play, 23 did not dress), standard 44. Dec 23 is still awaiting finals (goblin 614, standard 520 `final_missing`), as expected.
+- No main record run has happened since the merge (the record runs after the daily grade). Next: confirm that run posts the Dec 15-20 final records.
+- Failures since 02:00Z:
+  - Independent traditional history 51534916046: NFL validation worker ran out of heap. The script is claimed by claude-models and chatgpt (`HISTORY-VALIDATION-SCORING-RUNTIME`). claude-models' #1517 (skip discarded refits when scoring) merged at 07:32Z, after this run. Earlier runs today succeeded and 51538061018 is in progress, so this lane did not touch it.
+  - Public NFL native history 51529784736 failed at the commit step. The next run 51534916119 succeeded.
+- No Neon reads or writes (quota lock until 2027-01-01), no dispatches and no Discord sends.

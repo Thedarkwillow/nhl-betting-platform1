@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T10:56:34Z",
+  "updatedAt": "2026-12-24T11:50:42Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -714,16 +714,18 @@
       "status": "active",
       "paths": [
         "scripts/collect-nba-espn-history.cjs",
-        "test/collect-nba-espn-history.test.cjs"
+        "test/collect-nba-espn-history.test.cjs",
+        "docs/development-reports/2026-12-24-nba-espn-reconcile-attempts.md"
       ],
-      "lastVerified": "8 focused local tests passed; five applicable hosted CI green, #1376 merged 81d080f6 at Dec22 00:48 PT. Actual premerge recovery 51009439630: 200 requests existing slot, 2 archives verified, 93 espn_box_values, 11 espn_player_identity, 4 espn_box_totals quarantined; no paid calls.\nDec22 21:51 PT actual 51255279511/job158331013783: 200 requests at existing cap, 2 archives/2 zone verified, 94 generic box values, 9 identity, 4 total quarantines; no paid/BDL. Two reproduced false-acceptance defects fixed in branch; actual causes of 94 unknown.\n#1454 merged e9d4d1a9ad85167e47ec0d8eefccfc8f8dbcd11c after all five applicable checks successful, two intentional skips. | #1524 exact 29d2c19a243098a4de51bba5bd64836de2c76a09, red→green duplicate source athlete identity and DNP-conflict regression, 11/11 selected pure tests, hosted CI pending.",
-      "next": "Verify next ordinary ESPN recovery with field-specific diagnostics, strict counts and explicit DNP; no duplicate request or inference that historical rejects were those defects.",
+      "lastVerified": "Dec24 #1524 merged; ordinary NBA ESPN run 51574216485 job159400745548 (03:39 PT) archived 131 games, 671 source-reported absences, 17 identity/7 box totals rejected, 132 minute holds, 7 exact clock misses, 200 requests, 0 paid. Existing generic reconciliation rejects lack same-day exact target attempt holds; aggregate counts cannot prove repeat games. Three additional local red tests, 14/14 selected green, duplicate appearing official ID hard hold and counts-only reconciliation detail/attempt receipts.",
+      "next": "Exact branch chatgpt/nba-espn-reconcile-attempts-dec24; merge only all applicable hosted checks, no overlap, then next eligible ordinary source readback count same-day holds and real coverage. No repeat current source request or manual dispatch.",
       "dependsOn": "Existing owner standing scope; unclaimed exact paths; no competing source workflow or new paid request. No edit to Models native-workload report.",
       "prs": [
         1376,
         1454,
         1524
-      ]
+      ],
+      "branch": "chatgpt/nba-espn-reconcile-attempts-dec24"
     },
     {
       "task": "P06-04 / RP-LINEUP-UNKNOWN-CORRELATION-84 — PAPER-LINEUP-CORRELATION-RUNTIME",

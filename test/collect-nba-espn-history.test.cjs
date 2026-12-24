@@ -228,3 +228,40 @@ test("ESPN source athlete identity must be unique across both boxes and explicit
  a.equal(g.players.length,4);a.equal(g.absences.length,2);
  a.equal(g.players[0].espnId,"1000");
 });
+
+test("identity and box-total rejects retain bounded details without accepting mismatches",()=>{
+ const target=signatureFixture(),s=summary(target),b=s.boxscore.players[0].statistics[0];
+ b.athletes[0].athlete.displayName="Unmatched";
+ b.athletes[0].stats[b.labels.indexOf("PTS")]="99";
+ a.throws(()=>m.reconcileGame(s,target),e=>e.message==="espn_player_identity"&&e.reconcileReason==="name_missing_signature_missing");
+ const amb=signatureFixture({ambiguous:true}),q=summary(amb);
+ q.boxscore.players[0].statistics[0].athletes[0].athlete.displayName="Unmatched";
+ a.throws(()=>m.reconcileGame(q,amb),e=>e.message==="espn_player_identity"&&e.reconcileReason==="name_missing_signature_ambiguous");
+ const t=signatureFixture(),p=summary(t),block=p.boxscore.players[0].statistics[0];
+ block.athletes[0].stats[block.labels.indexOf("AST")]="99";
+ a.throws(()=>m.reconcileGame(p,t),e=>e.message==="espn_box_totals"&&e.reconcileReason==="assists_mismatch");
+});
+test("reconciled official player IDs must not repeat across appearing rows",()=>{
+ const t=signatureFixture();t.doc.rows[2].playerId=t.doc.rows[0].playerId;
+ a.throws(()=>m.reconcileGame(summary(t),t),/espn_duplicate_official_player/);
+});
+function setupReconcileAttempt(mode){
+ const fs=require("node:fs"),vm=require("node:vm"),target=signatureFixture(),doc={...target.doc,kind:"nba_official_web_final_history_v1",gameId:target.gameId,startAt:target.startAt};let at="2026-12-24T09:00:00Z",bad=true;
+ const saved=new Map(),calls=[],arc={read:async k=>saved.get(k)??null,putIfAbsent:async(k,b)=>{if(!saved.has(k))saved.set(k,b);}};
+ const mod={exports:{}},req=k=>k==="./morning-board-identity-join.cjs"?{archiveFrom(){},immutable:async(a,k,b)=>a.putIfAbsent(k,b)}:k==="./report-native-workload-matchup.cjs"?{archive:()=>[doc]}:require(k);
+ vm.runInNewContext(fs.readFileSync(file,"utf8"),{require:req,module:mod,__dirname:".",Buffer,fetch,AbortSignal,Intl,Date,setTimeout,process,console,JSON});
+ const client=async url=>{calls.push(url);const s=summary(target),b=s.boxscore.players[0].statistics[0];if(bad){if(mode==="identity")b.athletes[0].athlete.displayName="Unmatched";b.athletes[0].stats[b.labels.indexOf("AST")]="99";}
+  return {status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(url.includes("/scoreboard")?{events:[{id:"401",competitions:s.header.competitions}]}:s))};};
+ return {saved,calls,doc,good:()=>{bad=false},tomorrow:()=>{at="2026-12-25T09:00:00Z"},run:()=>mod.exports.collect(arc,{client,pause:async()=>{},now:()=>new Date(at)})};
+}
+test("same exact target identity/box disagreement holds only that UTC day and preserves changed target recovery",async()=>{
+ for(const mode of ["identity","totals"]){
+  const p=setupReconcileAttempt(mode),x=await p.run(),reason=mode==="identity"?"espn_player_identity":"espn_box_totals",detail=mode==="identity"?"name_missing_signature_missing":"assists_mismatch";
+  a.equal(x.quarantined[reason],1);a.equal(x.reconcileRejectDetails[detail],1);a.equal(x.archived,0);a.equal(x.requests,2);
+  const y=await p.run();a.equal(y.reconcileAttemptsHeld,1);a.equal(y.reconcileHeldDetails[detail],1);a.equal(y.requests,0);
+  const k=[...p.saved.keys()].find(k=>k.includes("/reconcile-attempts/"));a.ok(k);a.ok(![...p.saved.keys()].some(k=>k.includes("/done/")));
+  p.saved.set(k,Buffer.from("{"));const z=await p.run();a.equal(z.reconcileAttemptUnverified,1);a.equal(z.requests,0);a.equal(z.archived,0);
+  p.good();if(mode==="identity")p.tomorrow();else p.doc.revision="corrected";
+  const finish=await p.run();a.equal(finish.archived,1);a.equal(finish.requests,2);
+ }
+});

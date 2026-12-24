@@ -1,0 +1,12 @@
+# 2026-12-23 — NFL independent current-role readback isolation
+Tasks RP-LIVE-LINEUPS-01, RP-LIVE-INJURIES-01, RP-FULL-CONTEXT-MODEL-78. Partial; no parent checkoff.
+ 
+Real production baseline: [14:45 Pacific delivery](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51453257325) recorded 4,084 NFL context lookups, zero current conditioned scores, zero NFL role news claims, zero provider claims or exact positive participation, one snap packet. Current NFL lineup/injury receipts missing in all six searched slots; first-Git starters/rosters directories absent and no eligible status receipt. No NFL game on Dec 23; next-day offers are not today's recommendations. No evidence that the historical raw archive exception caused the earlier zero claims.
+ 
+Verified separate code defect: collect-nfl-lineup-role-evidence.read() re-read a separately verified historical QB CSV without exception isolation. A transport exception discarded the entire combined return even if the separate current role news had a valid source packet/article/clock, resulting in downstream current claim loss. Isolate the historical raw read exception, leave history null, log a fixed counts-only category, and continue exact current article verification. No inference of active participation, positive news from omission, previous or invalid raw history, stale/late article admission, new source call, quota change, frozen model edit or qualification change.
+ 
+Local exact-main original: 3/4 targeted tests passed; transport-failure fixture failed. Patched: 4/4 targeted plus 7/7 existing exact source tests passed (11/11); syntax verification passed. The tests also verify tampered current article withholding and no late evidence use.
+ 
+Production acceptance: hosted tests and clean exact-head merge; ordinary NFL source/archive and fresh-offer score readback on an actual eligible game. Distinguish source absence from transport errors, current role news from official actives, and historical workload from confirmed participation. Archived/news context alone cannot establish a V5 improvement or a qualified pick.
+ 
+Parallel work remains active: NBA expected role workload #1500; NHL special-teams #1502; sportsbook index and exact same-score archive #1497 (actual 221 sides retained, no validated fit); V5 Models lane; Discord unconfirmed delivery #1501. Do not duplicate running collectors or relax evidence gates.

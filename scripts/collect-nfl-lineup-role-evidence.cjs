@@ -102,7 +102,13 @@ async function read(a,at){
  const sched=await Promise.all(days.map(x=>readPacket(a,scheduleKey(x),scheduleKind,at,48*H).catch(()=>null)));
  const packets=await Promise.all(hours.map(x=>readPacket(a,roleKey(x),roleKind,at,4*H).catch(()=>null)));
  let history=sched.find(x=>x&&x.doc.finalHistoryOnly===true&&x.doc.sourceUrl===scheduleUrl&&S.digest(x.doc.sourceSha256)&&x.doc.rows.length<=2500)??null;
- if(history){const raw=await a.read(root+"raw/"+history.doc.sourceSha256+".csv",{missingOk:true});if(!raw||hash(raw)!==history.doc.sourceSha256)history=null;}
+ if(history){
+  // Historical QB facts and first-party current news have independent
+  // source receipts. A failed raw history read withholds that history only;
+  // current claims still must pass their own exact article/clock checks.
+  try{const raw=await a.read(root+"raw/"+history.doc.sourceSha256+".csv",{missingOk:true});if(!raw||hash(raw)!==history.doc.sourceSha256)history=null;}
+  catch{history=null;console.warn("nfl_role_historical_qb_archive_read_failed");}
+ }
  // Legacy packets remain labelled as research; new producers must re-read
  // and re-parse the exact source or the claim is withheld. No network calls.
  const checked=await Promise.all(packets.filter(Boolean).map(async p=>{

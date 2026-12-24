@@ -1,6 +1,6 @@
 {
   "kind": "public_prop_calibration_readiness_v1",
-  "generatedAt": "2026-12-24T00:27:54.936Z",
+  "generatedAt": "2026-12-24T23:26:42.628Z",
   "policy": "precommitted_platt_game_equal_v1",
   "trainingFloor": {
     "decisions": 150,

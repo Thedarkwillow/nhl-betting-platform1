@@ -7,3 +7,24 @@ const g={...x,playerId:"1",eventId:"2",period:"full",actual:14,outcome:"higher",
 test("common cohort uses identical decisions and all exact revision labels",()=>{const r=P.audit([s,s],[g]);a.equal(r.groups.length,1);const q=r.groups[0];a.equal(q.decided,1);a.equal(q.candidates,1);a.equal(q.commonOfferedSideDecisions,1);a.equal(q.allDecisionProbability.v3.hitRate,0);a.equal(q.allDecisionProbability.v5.brier,.1225);a.equal(r.modelApproved,false);});
 test("missing model, conflicting frozen score even from partial snapshot, invalid grade, later clocks and unoffered sides are held",()=>{const partial={...s,rows:[{...x,pHigher:{v1:.55}}]};a.equal(P.audit([s,partial],[g]).groups[0].decided,0);a.equal(P.audit([partial],[g]).groups.length,0);a.equal(P.audit([s],[{...g,actual:2}]).groups[0].decided,0);a.equal(P.audit([{...s,readbackAt:startAt}],[g]).groups.length,0);a.equal(P.audit([s],[{...g,sides:["Higher"]}]).groups[0].commonOfferedSideDecisions,0);});
 test("exact V5 revisions are never pooled and later original clocks do not replace earliest",()=>{const r=P.audit([s,{...s,v5:{revision:"b".repeat(16)}},{...s,readbackAt:"2026-12-20T22:02:00Z",rows:[{...x,asOf:"2026-12-20T22:00:00Z"}]}],[g]);a.equal(r.groups.length,2);a.ok(r.groups.every(q=>q.decided===1));});
+
+
+test("same-clock explicit event, player and period conflicts cannot be hidden by identical frozen probabilities or partial snapshots",()=>{
+ const exact={...x,playerId:"1",eventId:"2",period:"full"};
+ for(const bad of [{playerId:"999"},{eventId:"999"},{period:"q1"}]){
+  const second={...s,rows:[{...exact,...bad,pHigher:{v1:.51}}]};
+  const q=P.audit([{...s,rows:[exact]},second],[g]);
+  a.equal(q.groups[0].decided,0);a.equal(q.rejected.identityConflict,1);
+  // Source order does not change the quarantine result.
+  a.equal(P.audit([second,{...s,rows:[exact]}],[g]).groups[0].decided,0);
+ }
+});
+
+test("explicit same-clock identity evidence binds a legacy row to its exact grade; absent fields alone remain compatible",()=>{
+ const explicit={...s,rows:[{...x,playerId:"1",eventId:"2",period:"full",pHigher:{v1:.51}}]};
+ a.equal(P.audit([s,explicit],[g]).groups[0].decided,1);
+ const conflicting={...explicit,rows:[{...explicit.rows[0],playerId:"999"}]};
+ const q=P.audit([s,conflicting],[g]);a.equal(q.groups[0].decided,0);a.equal(q.groups[0].reasons.identityMismatch,1);
+ const otherClock={...conflicting,readbackAt:"2026-12-20T22:02:00Z",rows:[{...conflicting.rows[0],asOf:"2026-12-20T22:00:00Z"}]};
+ a.equal(P.audit([s,otherClock],[g]).groups[0].decided,1);
+});

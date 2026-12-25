@@ -50,3 +50,11 @@ test("a run stopped inside a page leaves the rest of that page for the next run"
  for(let i=0;i<4;i++)await y.run();
  a.deepEqual(y.got,[2996,2991]);
 });
+test("a match without teams is counted by what the list page said about them",async()=>{
+ const store=new Map(),arc={read:async(k,{missingOk}={})=>store.has(k)?store.get(k):(missingOk?null:(()=>{throw Error("missing")})()),putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);}};
+ const list=[{match_id:3000,radiant_team_id:1,dire_team_id:2},{match_id:2999,radiant_team_id:1,dire_team_id:null},{match_id:2998}];
+ const client=async url=>{const u=String(url),body=u.includes("/proMatches")?(u.includes("less_than")?[]:list):{...match(Number(u.split("/").pop())),radiant_team_id:null};
+  return {status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(body))};};
+ const r=await m.collect(arc,{client,pause:async()=>{},gap:0});
+ a.equal(r.archived,0);a.equal(r.rejected.teams_missing,3);a.deepEqual(r.teamsMissingInList,{both:1,one:1,none:1});
+});

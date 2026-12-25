@@ -47,6 +47,8 @@ async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)
     if(await a.read(BASE+"/done/"+x.match_id+".json",{missingOk:true})){report.alreadyDone++;continue;}
     const d=await get(OD+"/matches/"+x.match_id);if(!d){cut=x.match_id;break;}if(d.status!==200){report.rejected["http_"+d.status]=(report.rejected["http_"+d.status]??0)+1;continue;}
     let doc;try{doc=matchDoc(JSON.parse(d.bytes.toString()),now().toISOString());}catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"parse_failed";report.rejected[k]=(report.rejected[k]??0)+1;
+     // Whether the list page already named both teams: shows if a rejected match is recoverable, or needed no request at all.
+     if(k==="teams_missing"){const c=report.teamsMissingInList??={both:0,one:0,none:0};c[["none","one","both"][[x.radiant_team_id,x.dire_team_id].filter(int).length]]++;}
      await immutable(a,BASE+"/done/"+x.match_id+".json",Buffer.from(JSON.stringify({matchId:x.match_id,rejected:k})+"\n"));continue;}
     const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/matches/"+doc.startTime.slice(0,7)+"/"+doc.matchId+"-"+sha(bytes).slice(0,16)+".json";
     await immutable(a,key,bytes);await immutable(a,BASE+"/done/"+x.match_id+".json",Buffer.from(JSON.stringify({matchId:x.match_id,key})+"\n"));

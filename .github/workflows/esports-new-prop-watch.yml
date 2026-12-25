@@ -1,7 +1,7 @@
 name: Esports new prop watch
 on:
   pull_request:
-    paths: ['.github/workflows/esports-new-prop-watch.yml','scripts/esports-new-prop-watch.cjs','test/esports-new-prop-watch.test.cjs','scripts/esports-dota-bindings.cjs','scripts/esports-dota-partner-forecasts.cjs','test/esports-dota-partner-forecasts.test.cjs']
+    paths: ['.github/workflows/esports-new-prop-watch.yml','scripts/esports-new-prop-watch.cjs','test/esports-new-prop-watch.test.cjs','scripts/esports-dota-bindings.cjs','scripts/esports-dota-partner-forecasts.cjs','test/esports-dota-partner-forecasts.test.cjs','scripts/audit-dota-partner-pairings.cjs','test/audit-dota-partner-pairings.test.cjs']
   workflow_dispatch:
     inputs:
       mode:
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/esports-new-prop-watch.test.cjs test/collect-partner-esports.test.cjs test/esports-dota-bindings.test.cjs test/esports-dota-partner-forecasts.test.cjs
+      - run: node --test test/esports-new-prop-watch.test.cjs test/collect-partner-esports.test.cjs test/esports-dota-bindings.test.cjs test/esports-dota-partner-forecasts.test.cjs test/audit-dota-partner-pairings.test.cjs
   watch:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -70,7 +70,7 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-        run: node scripts/esports-dota-partner-forecasts.cjs audit "$CAPTURES"
+        run: node scripts/audit-dota-partner-pairings.cjs "$CAPTURES"
       - name: Poll partner esports boards; capture only when a board changed (counts only)
         if: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'summary' || inputs.mode == 'dota-audit')) }}
         env:

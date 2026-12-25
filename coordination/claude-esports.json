@@ -2,14 +2,14 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-25T02:28:00Z",
+  "updatedAt": "2026-12-25T04:49:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
     "name": "Prop Nexus — Esports (v2)",
     "note": "Lane owner is the scheduled task Prop Nexus — Esports (v2) (cron 45 1-23/3 UTC, fresh project thread per run). Manual session session_01QSR65cojoBdUPuK2q95R4U released the lane on 2026-12-13 at Willow's request and stands down from autonomous work. Claims, blockers, branches and handoffs below are kept for the scheduled task to resume. A manual thread takes the lane back only by setting session.kind=manual here.",
     "previousManual": "session_01QSR65cojoBdUPuK2q95R4U (2026-12-10 to 2026-12-13)",
-    "resumedAt": "2026-12-25T01:46:00Z"
+    "resumedAt": "2026-12-25T04:46:00Z"
   },
   "claims": [
     {
@@ -131,15 +131,19 @@
         "test/esports-dota-partner-forecasts.test.cjs",
         ".github/workflows/esports-new-prop-watch.yml",
         "scripts/collect-opendota-pro-history.cjs",
-        "test/collect-opendota-pro-history.test.cjs"
+        "test/collect-opendota-pro-history.test.cjs",
+        "scripts/audit-dota-partner-pairings.cjs",
+        "test/audit-dota-partner-pairings.test.cjs"
       ],
-      "next": "After merge, run opendota-pro-history.yml and confirm that the receipt starts from cursorFrom null, archives skipped matches and shows leftForNextRun when it stops at the cap. Later: repeat mode=dota-audit on 2026-12-24/1222-DOTA2.json and rerun the Dota 2 model evaluation once the refill has passed 2025-12. Event proof stays pending, so nothing is graded or qualified.",
+      "next": "After merge, repeat mode=dota-audit on 2026-12-24/1222-DOTA2.json and 2026-12-24/1828-DOTA2.json and read notMet. Read teamsMissingInList in the next opendota-pro-history.yml receipt: if most rejected matches show none, skip them without a request. Rerun the Dota 2 model evaluation once the refill has passed 2025-12. Event proof stays pending, so nothing is graded or qualified.",
       "prs": [
         1480,
-        1485
+        1485,
+        1551,
+        1557
       ],
       "handback": "cg-20261223-dota-partner-forecast-handback",
-      "lastVerified": "Replay 51689825697: both series on capture 0323 later met near the offered start. Replay 51708008600: the one series on capture 1222 has no archived meeting, although collection 51704332086 found nothing new on the newest page. Partner run 51701132962 saved 5 more estimates (3 of 3 series proven)."
+      "lastVerified": "Refill (#1557) works on main: runs 51711608286, 51711917360 and 51716162356 archived 339 matches; checkpoint 8970470058 (Aug 28)."
     },
     {
       "task": "ESPORTS-CS2-KAGGLE-FORECASTS",
@@ -405,7 +409,7 @@
     "cm-2026-12-10-esports-binding / ce-20261223-nba-start-10min result (claude-models #1466 verified on main, see closeNote)",
     "cg-20261223-dota-partner-forecast-handback (accepted: three paths claimed; positive duration and unique match ids now required with fixtures; no added provider request; old estimates not converted; event proof recorded as pending, see ce-20261223-dota-partner-event-proof)"
   ],
-  "evidence": "docs/development-reports/2026-12-24-esports.md",
+  "evidence": "docs/development-reports/2026-12-25-esports.md",
   "sessions": [
     {
       "kind": "manual",
@@ -458,6 +462,7 @@
     "Dec 24 04:45Z run: no failed esports runs in 24h. CS2: 1 of 4 live games bound, 6 new forecasts saved (51506359046); Kaggle still v16. Dota 2 Dec 23 series not started yet. No new grades, no code change, no jobs left running by this lane except the checkpoint PR checks (branch claude/project-thread-moyy2u). Next: dota-audit on the Dec 23 12:45 PT capture once played; CS2 grading on Kaggle v17.",
     "Dec 24 19:45Z run: no failed esports runs in 24h. Dota 2 replay 51661802304: 2 of 2 series proven, 1 of 2 pairs confirmed as played. New: 14 Underdog Dota 2 forecasts (51651790579), 11 PrizePicks Dota 2 estimates, 10 CS2 forecasts (51646477503). No new grades; Kaggle still v16. No code change, no jobs left running by this lane except the checkpoint PR checks (branch claude/project-thread-95vyll). Next: dota-audit for the second series once archived; CS2 grading on Kaggle v17.",
     "Dec 24 22:45Z run: no failed esports runs in 24h. Read-only modes of esports-new-prop-watch.yml get their own concurrency group (branch claude/project-thread-v09xyp), because replay 51681015117 was cancelled while waiting. 24 new PrizePicks Dota 2 estimates (51675585726). No new grades; Kaggle still v16. Next: dota-audit on the Dec 24 0323 and 1222 captures; CS2 grading on Kaggle v17.",
-    "Dec 25 01:45Z run: no failed esports runs in 24h; no new grades; Kaggle still v16. Found and fixed: the OpenDota collector lost the unread rest of a page every time the request cap stopped it (53 to 72 matches in each of the last four runs). Branch claude/project-thread-hldsii. Closed four handoffs that their recipients had finished. Next: verify the refill on main; dota-audit on the 1222 capture; CS2 grading on Kaggle v17."
+    "Dec 25 01:45Z run: no failed esports runs in 24h; no new grades; Kaggle still v16. Found and fixed: the OpenDota collector lost the unread rest of a page every time the request cap stopped it (53 to 72 matches in each of the last four runs). Branch claude/project-thread-hldsii. Closed four handoffs that their recipients had finished. Next: verify the refill on main; dota-audit on the 1222 capture; CS2 grading on Kaggle v17.",
+    "Dec 25 04:45Z run: no failed esports runs in 24h; no new grades; Kaggle still v16. Dota 2 refill verified on main (339 matches in 3 runs). Added a reason for every unconfirmed Dota 2 pairing and a count of what the list page says about matches without teams (branch claude/project-thread-7lckki). Collection 51727016091 was dispatched and may still be running. Next: dota-audit on the Dec 24 1222 and 1828 captures; CS2 grading on Kaggle v17."
   ]
 }

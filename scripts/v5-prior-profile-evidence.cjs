@@ -24,22 +24,36 @@ function feature(offer,at,nba,nhl){
  }
  return null;
 }
-function match(p,events,at){
+function matchReason(p,events,at){
  const {row:r,offer:o,doc:d}=p;
  if(!r||!o||!d||!["NBA","NHL"].includes(o.sport)||!pvalid(r.pHigher?.v5_pregame)||!pvalid(r.v4Archived)||
-    !/^[a-f0-9]{16}$/.test(d.revisions?.v5_pregame??"")||!/^morning\/challenger-pregame-v1\//.test(d.key??"")||
-    !(dt(r.asOf)<=dt(d.clock)&&dt(d.clock)<=dt(d.completedAt)&&dt(d.completedAt)<=dt(d.readbackAt)&&dt(d.readbackAt)<=dt(at)&&dt(at)<dt(o.startAt)-15*MIN)||
-    !["platform","sport","market","tier","offerId","asOf","line"].every(k=>r[k]===o[k])||dt(r.startAt)!==dt(o.startAt))return false;
+    !/^[a-f0-9]{16}$/.test(d.revisions?.v5_pregame??"")||!/^morning\/challenger-pregame-v1\//.test(d.key??""))return "parent_unverified";
+ if(!(dt(r.asOf)<=dt(d.clock)&&dt(d.clock)<=dt(d.completedAt)&&dt(d.completedAt)<=dt(d.readbackAt)&&dt(d.readbackAt)<=dt(at)&&dt(at)<dt(o.startAt)-15*MIN))return "parent_clock";
+ if(!["platform","sport","market","tier","offerId","asOf","line"].every(k=>r[k]===o[k])||dt(r.startAt)!==dt(o.startAt))return "offer_key_mismatch";
+ // Legacy parent rows omit identity; never accept an explicit contradiction.
+ if(["playerId","eventId","team","opponent"].some(k=>r[k]!=null&&String(r[k])!==String(o[k])))return "parent_identity_conflict";
  const es=events.filter(e=>e.sport===o.sport&&String(e.eventId)===String(o.eventId)&&dt(e.startAt)===dt(o.startAt));
- return es.length===1&&es[0].teams?.length===2&&es[0].teams.some(t=>t.code===o.team)&&es[0].teams.some(t=>t.code===o.opponent)&&o.team!==o.opponent;
+ if(es.length!==1||es[0].teams?.length!==2||!es[0].teams.some(t=>t.code===o.team)||!es[0].teams.some(t=>t.code===o.opponent)||o.team===o.opponent)return "current_event_unverified";
+ const e=es[0];
+ if(!(dt(e.observedAt)<=dt(at)))return "current_identity_clock";
+ // The caller supplies independently verified current identity receipts, not
+ // actives. A historical player profile cannot certify a conflicting roster.
+ if(!Array.isArray(e.roster)||!/^\d+$/.test(String(o.playerId)))return "current_roster_unverified";
+ const players=e.roster.filter(x=>String(x.playerId)===String(o.playerId));
+ if(players.length!==1||players[0].team!==o.team)return players.length?"current_roster_conflict":"current_roster_unmatched";
+ return null;
 }
+function match(p,events,at){return matchReason(p,events,at)===null;}
 async function capture(a,parents,events,at,{clock=()=>Date.now(),protectedWindow=()=>false,immutable,readNba,readNhl}={}){
  const report={status:"no_supported_prior_profiles",paidRequests:0,researchOnly:true,modelApproved:false,counts:{NBA:{eligible:0,covered:0,sourceHeld:0},NHL:{eligible:0,covered:0,sourceHeld:0}}};
  if(protectedWindow(clock()))return {...report,status:"protected_window_skip"};
  readNba??=require("./research-nba-reconciled-fouls.cjs").readTeam;
  readNhl??=require("./audit-nhl-shot-quality-context.cjs").readProfiles;
  immutable??=require("./morning-board-identity-join.cjs").immutable;
- const exact=parents.filter(p=>match(p,events,at)),teams=[...new Set(exact.filter(p=>p.offer.sport==="NBA").map(p=>p.offer.team))];
+ const rejected={NBA:{},NHL:{}};
+ const exact=parents.filter(p=>{const sport=p.offer?.sport;if(!Object.hasOwn(rejected,sport))return false;const lane=rejected[sport];const reason=matchReason(p,events,at);if(reason)lane[reason]=(lane[reason]??0)+1;return reason===null;});
+ report.identityRejections=rejected;
+ const teams=[...new Set(exact.filter(p=>p.offer.sport==="NBA").map(p=>p.offer.team))];
  const nb=new Map(),errors=new Set();
  for(const team of teams){if(protectedWindow(clock()))return {...report,status:"protected_window_skip"};try{nb.set(team,await readNba(a,team,at));}catch{errors.add(team);}}
  let nhl=null,nhlError=false;if(exact.some(p=>p.offer.sport==="NHL")){try{nhl=await readNhl(a,at);}catch{nhlError=true;}}
@@ -60,3 +74,4 @@ async function capture(a,parents,events,at,{clock=()=>Date.now(),protectedWindow
  throw Error("prior_profile_index_capacity");
 }
 module.exports={match,feature,capture};
+

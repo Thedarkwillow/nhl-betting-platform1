@@ -2,7 +2,7 @@
 // Workflow modes for the parallel challenger v3 and v4 reports (challenger-v3-evaluation.yml, challenger-v4-evaluation.yml):
 //   prepare <v3|v4> <pin.json>                         load the inputs once; pin cutoff, code revision and content digest
 //   part    <v3|v4> <pin.json> <phase> <part.json> [i/n]  reload at the pinned cutoff, require the same digest, score one
-//                                                      split; i/n (v4 only) refits one share of its ablation groups
+//                                                      split; i/n refits one share of its ablation groups
 //   merge   <v3|v4> <pin.json> <part.json>... <report> join the splits into the unchanged public report
 // Inputs are reloaded instead of copied: one pinned copy is about 300 MB of archive storage per run. The files passed
 // between jobs hold only hashes, clocks and aggregate results.
@@ -20,7 +20,6 @@ async function prepare(challenger,a,{now=()=>new Date(),codeRevision=null,script
 const shareOf=s=>{if(s===undefined)return null;const m=/^([1-9])\/([2-9])$/.exec(s);if(!m||Number(m[1])>Number(m[2]))throw Error("invalid_share");return [Number(m[1]),Number(m[2])];};
 async function part(challenger,a,pin,phase,{codeRevision=null,share=null,script=pick(challenger).script(),...opts}={}){
  if(!P.PHASES.includes(phase))throw Error("invalid_phase");
- if(share&&challenger!=="v4")throw Error("invalid_share");
  checkPin(challenger,pin,codeRevision);
  const input=await script.loadInputs(P.replayAbsent(a,pin.absent),{...opts,now:()=>new Date(pin.generatedAt)});
  // Checked before the long scoring step, so changed inputs cost minutes rather than hours.

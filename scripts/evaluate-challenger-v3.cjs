@@ -6,7 +6,7 @@ const {readGrades,finalsAsOfEachFreeze,attachSpecialTeams}=require("./evaluate-m
 const {history}=require("./morning-paper-research.cjs");
 const {evaluateV3,validatePublic,V3_FILES}=require("../src/challenger-v3-evaluation.cjs");
 const {phaseOptions}=require("../src/challenger-split-parts.cjs");
-const {withoutAblation}=require("../src/ablation-skip.cjs");
+const {withAblationGroups,shareGroups}=require("../src/ablation-skip.cjs");
 const revision=(root=path.join(__dirname,".."))=>require("node:crypto").createHash("sha256").update(Buffer.concat(V3_FILES.map(f=>fs.readFileSync(path.join(root,f))))).digest("hex").slice(0,16);
 const stage=(name,t0,extra={})=>{if(!process.env.NODE_TEST_CONTEXT)console.error(JSON.stringify({stage:name,seconds:Math.round((Date.now()-t0)/1000),...extra}));return Date.now();};
 // Every archive read of the report, as plain data (see evaluate-challenger-v4.cjs). Only standard-tier grades are scored.
@@ -17,10 +17,11 @@ async function loadInputs(a,{now=()=>new Date(),lookbackDays=45,root=path.join(_
  return {header:{generatedAt:at,sources:{settlementDocuments:docs,lookbackDays,officialFinals:finals.length}},grades:grades.filter(g=>g?.tier==="standard"),finals};
 }
 // phase null = the whole report; "development" or "reserve" = one split of it (see src/challenger-split-parts.cjs).
-function evaluateInputs(input,{root=path.join(__dirname,".."),phase=null,skipDiscarded=true}={}){
+// share [i,n] = refit only that share of v3's ablation groups; null = all of them.
+function evaluateInputs(input,{root=path.join(__dirname,".."),phase=null,share=null,skipDiscarded=true}={}){
  const t0=Date.now(),reg=JSON.parse(fs.readFileSync(path.join(root,"config/challenger-v3-reserve.json"),"utf8"));
  // Only v3's own ablation table is published. The older models' tables are discarded, so their refits are skipped.
- const out=withoutAblation(skipDiscarded?["v1","v2"]:[],()=>evaluateV3(input.grades,input.finals,phaseOptions({generatedAt:input.header.generatedAt,reserve:{opensFrom:reg.opensFrom,frozenRevision:reg.frozenRevision,currentRevision:revision(root)}},phase)));
+ const out=withAblationGroups({...(skipDiscarded?{v1:[],v2:[]}:{}),...(share?{v3:shareGroups("v3",share)}:{})},()=>evaluateV3(input.grades,input.finals,phaseOptions({generatedAt:input.header.generatedAt,reserve:{opensFrom:reg.opensFrom,frozenRevision:reg.frozenRevision,currentRevision:revision(root)}},phase)));
  stage("evaluate"+(phase?"_"+phase:""),t0);
  out.sources=input.header.sources;validatePublic(out);return out;
 }

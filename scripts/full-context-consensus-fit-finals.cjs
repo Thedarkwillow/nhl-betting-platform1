@@ -129,21 +129,22 @@ function gradeExact(observations,finals,now,{grader=require("../src/morning-pape
   if(old&&(old.value!==f.value||dt(old.startAt)!==dt(f.startAt)||old.team!==f.team||old.opponent!==f.opponent)){conflicts.add(k);continue;}
   if(!old||dt(f.finalReadbackAt)<dt(old.finalReadbackAt))m.set(k,f);
  }
- const rows=[],diagnostics={missing:0,conflict:0,invalid:0};
+ const rows=[],diagnostics={missing:0,conflict:0,invalid:0},quarantinedBindings=new Set();
+ const quarantine=(x,reason)=>{diagnostics[reason]++;quarantinedBindings.add(key([x.packetDigest,x.receiptDigest,x.offerId,x.side]));};
  for(const x of observations){
-  const k=stat(x);if(conflicts.has(k)){diagnostics.conflict++;continue;}
+  const k=stat(x);if(conflicts.has(k)){quarantine(x,"conflict");continue;}
   const f=m.get(k);
   if(!f){diagnostics.missing++;continue;}
   if(team(x.sport,x.team)!==f.team||team(x.sport,x.opponent)!==f.opponent||dt(x.startAt)!==dt(f.startAt)||
    !(dt(x.readbackAt)<dt(f.startAt)-900000&&dt(f.availableAt)<=dt(f.finalReadbackAt)&&dt(f.finalReadbackAt)<=dt(now))){
-   diagnostics.invalid++;continue;
+   quarantine(x,"invalid");continue;
   }
   const g=grader({rows:[{...x,asOf:x.observedAt}]},[f],now)[0];
-  if(!g||!["higher","lower","push","tie"].includes(g.outcome)||g.actual!==f.value||g.officialFinalAt!==f.availableAt){diagnostics.invalid++;continue;}
+  if(!g||!["higher","lower","push","tie"].includes(g.outcome)||g.actual!==f.value||g.officialFinalAt!==f.availableAt){quarantine(x,"invalid");continue;}
   rows.push({...x,officialFinal:true,actual:g.actual,outcome:g.outcome==="push"?"tie":g.outcome,
    officialFinalAt:f.availableAt,finalReadbackAt:f.finalReadbackAt,finalDigest:f.finalDigest,...(f.boxDigest?{boxDigest:f.boxDigest}:{})});
  }
- return {rows,diagnostics};
+ return {rows,diagnostics,quarantinedBindings};
 }
 
 function protectedWindow(t){
@@ -187,9 +188,13 @@ if(require.main===module)(async()=>{
  onPhase("grade_discover");
  const summary=await archive.gradeDay(a,targetDate(at),{root,graderRevision:revision,clock,protectedWindow,onPhase,readCommitted});
  console.log(JSON.stringify(summary));
+ if(["prior_grade_not_reverified","grade_observations_missing_after_receipt","grade_discovery_incomplete"].includes(summary.status)){
+  console.log(JSON.stringify({status:"fit_held_grade_membership_unverified",paidRequests:0,rawRowsPublished:0}));return;
+ }
  const remaining=Math.min(90000,150000-(clock()-at));
  if(remaining<5000||protectedWindow(clock()+remaining)){console.log(JSON.stringify({status:"fit_remaining_budget",paidRequests:0,rawRowsPublished:0}));return;}
  onPhase("fit_grade_readback");
  const fit=await archive.fitArchivedDays(a,{clock,protectedWindow,deadlineMs:remaining,onPhase});
  console.log(JSON.stringify(fit));
 })().catch(error=>{console.error(JSON.stringify(failureReport(phase,error)));process.exitCode=1;});
+

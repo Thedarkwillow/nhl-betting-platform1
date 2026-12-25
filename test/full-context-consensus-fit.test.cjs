@@ -312,6 +312,7 @@ test("CLI independent grader exports the final reader before the circular startu
  const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
  const filename=path.resolve(__dirname,"../scripts/full-context-consensus-fit-finals.cjs");
  const mod={exports:{}},logs=[],errors=[],seen=[];
+ let gradeStatus="fixture_grade_readback";
  const p={env:{GITHUB_REPOSITORY:"Thedarkwillow/nhl-betting-platform1",GITHUB_REF:"refs/heads/main",
    GITHUB_EVENT_NAME:"schedule",GITHUB_SHA:rev},exitCode:0};
  class FixedDate extends Date{static now(){return Date.parse("2026-12-23T03:15:17Z");}}
@@ -323,7 +324,7 @@ test("CLI independent grader exports the final reader before the circular startu
    async gradeDay(a,date,{readCommitted=mod.exports.readCommitted}={}){
     seen.push(typeof readCommitted);
     if(typeof readCommitted!=="function")throw Error("readCommitted undefined during startup");
-    return {status:"fixture_grade_readback"};
+    return {status:gradeStatus};
    },
    async fitArchivedDays(){return {status:"fixture_fit_readback"};}
   };
@@ -336,6 +337,13 @@ test("CLI independent grader exports the final reader before the circular startu
  assert.deepEqual(seen,["function"]);
  assert.equal(p.exitCode,0);
  assert.deepEqual(logs.map(x=>x.status),["fixture_grade_readback","fixture_fit_readback"]);
+ for(const status of ["prior_grade_not_reverified","grade_observations_missing_after_receipt","grade_discovery_incomplete"]){
+  gradeStatus=status;logs.length=0;
+  vm.runInNewContext(fs.readFileSync(filename,"utf8"),{require:req,module:mod,__dirname:path.dirname(filename),process:p,Date:FixedDate,
+   console:{log:x=>logs.push(JSON.parse(x)),error:x=>errors.push(JSON.parse(x))}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(logs.map(x=>x.status),[status,"fit_held_grade_membership_unverified"]);
+ }
  assert.equal(errors.length,0);
 });
 
@@ -361,4 +369,39 @@ test("exact independent official goalie saves require positive documented TOI an
  assert.equal(replay(goalie,{committedAt:"2026-10-04T00:00:00.000Z"}).length,0);
  assert.equal(FF.gradeExact([{...base,startAt:"2026-10-02T00:00:00.000Z"}],replay(goalie),now).diagnostics.invalid,1);
  assert.equal(FF.gradeExact([{...base,team:"NYR",opponent:"BOS"}],replay(goalie),now).diagnostics.invalid,1);
+});
+
+
+test("unrelated final conflict cannot authorize dropping a different previously verified but missing grade",async()=>{
+ const a=adapterFixture(),p=JSON.parse(a.a.pb),first=p.rows[0];
+ first.eventId="2026020001";first.fullContextSportsbook.eventId=first.eventId;
+ const second=JSON.parse(JSON.stringify(first));
+ Object.assign(second,{offerId:"second-offer",playerId:"second-player",providerPlayerId:"second-native-player"});
+ second.fullContextSportsbook.playerId=second.playerId;p.rows.push(second);
+ const raw=bytes(p),digest=sha(raw),old=[...a.s.keys()][0];a.s.delete(old);a.s.set(old.replace(a.a.r.packetDigest,digest),raw);
+ a.fresh.report.results[0].packetDigest=digest;
+ assert.equal((await A.retain(a.archive,a.fresh,a.deps)).rows,2);
+ const start=Date.parse(first.startAt),at=iso(start+180*T),known=iso(start+195*T),date=p.observedAt.slice(0,10);
+ const game={event:{eventId:first.eventId,startAt:first.startAt,namespace:"nhl:official",status:"post",completed:true,teams:[{abbr:first.team},{abbr:first.opponent}]},
+  observedAt:at,sourceDigest:h("game box"),rows:[first,second].map(x=>({playerId:x.playerId,team:x.team,appeared:true,stats:{assists:2}}))};
+ const entry={sport:"NHL",digest:h("final archive"),commit:rev,committedAt:known,doc:{kind:"nhl_official_recent_final_stats_v1",observedAt:at,games:[game]}};
+ let clock=start+240*T,entries=[entry];
+ const opts={root:"/fixture",clock:()=>clock,protectedWindow:()=>false,graderRevision:rev,readCommitted:()=>({entries,counts:{files:entries.length,bytes:100}})};
+ const initial=await A.gradeDay(a.archive,date,opts);
+ assert.equal(initial.gradedRows,2);assert.equal(initial.status,"independent_same_score_grade_readback_verified");
+ const missing=JSON.parse(JSON.stringify(entry));missing.doc.games[0].rows.pop();
+ const conflict=JSON.parse(JSON.stringify(missing));conflict.digest=h("conflict");conflict.doc.games[0].rows[0].stats.assists=1;
+ entries=[missing,conflict];clock+=T;const saved=a.s.size;
+ const held=await A.gradeDay(a.archive,date,opts);
+ assert.deepEqual(held.diagnostics,{missing:1,conflict:1,invalid:0});
+ assert.equal(held.status,"prior_grade_not_reverified");
+ assert.equal(held.priorGradeMissing,1);assert.equal(held.priorGradeQuarantined,1);
+ assert.equal(a.s.size,saved);
+ assert.equal((await A.readGradeDay(a.archive,date,iso(clock))).rows.length,2);
+ // The actual conflict may be quarantined when all other prior grades are reverified.
+ entries=[entry,conflict];clock+=T;
+ const repaired=await A.gradeDay(a.archive,date,opts);
+ assert.equal(repaired.status,"independent_same_score_grade_readback_verified");
+ assert.equal(repaired.gradedRows,1);
+ assert.equal((await A.readGradeDay(a.archive,date,iso(clock))).rows[0].playerId,second.playerId);
 });

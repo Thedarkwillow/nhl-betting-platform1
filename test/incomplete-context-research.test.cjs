@@ -357,3 +357,31 @@ test("exact admission reports counts-only failure stages while retaining the ori
  }
  const good=collect(setup());assert.equal(good.rows.length,1);assert.deepEqual(good.stats.identityScopeClockDetails,{});
 });
+
+
+test("verified roster team-code aliases use the identity resolver's sport-specific mapping",()=>{
+ for(const [sport,native,canonical,opNative,opCanonical] of [
+  ["NHL","TB","TBL","LA","LAK"],["NHL","NJ","NJD","SJ","SJS"],["NHL","WAS","WSH","VEG","VGK"],["NBA","GS","GSW","NO","NOP"],["NFL","JAC","JAX","LA","LAR"]
+ ]){
+  const z=setup(sport);Object.assign(z.q,{team:canonical,opponent:opCanonical});
+  Object.assign(z.r,{team:native,opponent:opNative});Object.assign(z.o.identity,{team:native,opponent:opNative});
+  assert.equal(collect(z).rows.length,1,sport+":"+native);
+  z.q.team=opCanonical;assert.equal(collect(z).rows.length,0);
+ }
+ // Require a distinct pair and reject an identity from the wrong sport's alias mapping.
+ for(const [sport,team,opp,proofTeam] of [["NHL","LA","ANA","LAR"],["NFL","LA","SEA","LAK"],["NHL","LA","LAK","LAK"]]){
+  const z=setup(sport);Object.assign(z.q,{team:proofTeam,opponent:opp});Object.assign(z.r,{team,opponent:opp});Object.assign(z.o.identity,{team,opponent:opp});
+  assert.equal(collect(z).rows.length,0);
+ }
+});
+
+test("direct matchup uses the exact same sport-specific aliases without combining games",async()=>{
+ const z=setup("NHL","goblin"),a=archive(),b=I.boundary(),ops=options(z);
+ Object.assign(z.q,{team:"TBL",opponent:"LAK"});
+ Object.assign(z.r,{team:"TB",opponent:"LA"});Object.assign(z.o.identity,{team:"TB",opponent:"LA"});
+ await b.prepare(a,z.fresh,z.proofs,now,convert,[],ops);
+ const v=await I.readDirectGoblins(a,{...ops,matchup:"NHL:TBL:LAK"});
+ assert.equal(v.entries.length,1);assert.equal(v.qualified,false);
+ assert.equal((await I.readDirectGoblins(a,{...ops,matchup:"NHL:TB:LAR"})).entries.length,0);
+ assert.equal((await I.readDirectGoblins(a,{...ops,matchup:"NHL:LA:LAK",load:async()=>assert.fail("same club must not read")})).status,"current_matchup_invalid");
+});

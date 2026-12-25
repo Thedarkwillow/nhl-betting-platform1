@@ -11,7 +11,10 @@ const LABEL="INCOMPLETE CONTEXT — research only, not a recommendation";
 const safe=x=>typeof x==="string"&&x.length>0&&x.length<=100&&!/[\x00-\x1f<>@`]/.test(x);
 const code=x=>typeof x==="string"&&/^[A-Z0-9]{2,5}$/.test(x);
 const id=x=>typeof x==="string"&&x.length>0&&x.length<=256;
-const canon=x=>({JAC:"JAX",LA:"LAR",WSH:"WAS",AZ:"ARI"}[x]??x);
+// Use the same explicit, league-specific team aliases as the independent
+// event/roster resolver. No fuzzy names or cross-league code equivalences.
+const {teamIdentityKey}=require("../assets/current-prop-research.js");
+const canon=(sport,x)=>code(x)?teamIdentityKey(sport,x):null;
 const clean=x=>x.replace(/[_*~|\\]/g," ");
 // Hoist immutable formatters: a large fresh board invokes these for every candidate and prior post.
 const dayFormat=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}),timeFormat=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"numeric",minute:"2-digit"});
@@ -40,7 +43,8 @@ function candidate(r,o,p,snap,manifestDigest,now){
   return identityHold("exact_scope_or_model_mismatch");
  if(q.offerId!==o.offerId||q.providerPlayerId!==o.providerPlayerId||q.providerEventId!==o.providerEventId||
   ![q.playerId,q.eventId,q.offerId,q.providerPlayerId,q.providerEventId].every(id))return identityHold("exact_native_identity_mismatch");
- if(canon(q.team)!==canon(r.team)||canon(q.opponent)!==canon(r.opponent)||canon(o.identity.team)!==canon(r.team)||canon(o.identity.opponent)!==canon(r.opponent))
+ const team=canon(r.sport,r.team),opp=canon(r.sport,r.opponent);
+ if(!team||!opp||team===opp||canon(r.sport,q.team)!==team||canon(r.sport,q.opponent)!==opp||canon(r.sport,o.identity.team)!==team||canon(r.sport,o.identity.opponent)!==opp)
   return identityHold("exact_team_opponent_mismatch");
  if(!Array.isArray(q.sides)||!q.sides.includes(r.side))return identityHold("offered_side_unverified");
  if(!(obs<=now))return identityHold("observation_future_or_invalid");
@@ -241,11 +245,11 @@ function rankDirect(rows,now){
 function parseDirectMatchup(value){
  if(value==="")return null;
  const m=typeof value==="string"&&/^(NBA|NHL|NFL):([A-Z0-9]{2,5}):([A-Z0-9]{2,5})$/.exec(value);
- if(!m||canon(m[2])===canon(m[3]))return false;
- return {sport:m[1],teams:[canon(m[2]),canon(m[3])].sort()};
+ if(!m||canon(m[1],m[2])===canon(m[1],m[3]))return false;
+ return {sport:m[1],teams:[canon(m[1],m[2]),canon(m[1],m[3])].sort()};
 }
 function matchupRows(rows,matchup){
- const matched=rows.filter(v=>v.sport===matchup.sport&&[canon(v.team),canon(v.opponent)].sort().join("|")===matchup.teams.join("|"));
+ const matched=rows.filter(v=>v.sport===matchup.sport&&[canon(v.sport,v.team),canon(v.sport,v.opponent)].sort().join("|")===matchup.teams.join("|"));
  // Never combine two same-day games or conflicting starts into one matchup.
  const events=new Set(matched.map(v=>JSON.stringify([v.eventId,v.gameStartAt])));
  if(events.size>1)return {status:"current_matchup_ambiguous",rows:[]};
@@ -337,5 +341,6 @@ function boundary(){
  };
 }
 module.exports={collect,select,boundary,LABEL,readDirectGoblins};
+
 
 

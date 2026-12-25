@@ -44,25 +44,25 @@ for(const v of ["v3","v4"])test(v+" report is byte-identical when the older mode
  a.throws(()=>withoutAblation(["v1","v3"],()=>{a.equal(Object.keys(GROUP_LISTS.v1).length,0);throw Error("x");}),/^Error: x$/);a.equal(JSON.stringify(GROUP_LISTS),before);
  a.throws(()=>withoutAblation(["v1","v9"],()=>1),/ablation_skip_unknown_model/);
 });
-test("v4 ablation shares join to the serial report byte for byte; incomplete or differing shares are refused",()=>{
- const {GROUP_LISTS,shareGroups,withAblationGroups}=require("../src/ablation-skip.cjs"),before=JSON.stringify(GROUP_LISTS),i=input(league()),serial=V.v4.evaluateInputs(i);
- const shares=()=>P.PHASES.flatMap(phase=>[1,2].map(k=>({challenger:"v4",phase,share:[k,2],inputDigest:D,report:V.v4.evaluateInputs(i,{phase,share:[k,2]})}))),ps=json(shares());
- const pin={challenger:"v4",digest:D,absent:[],generatedAt:AT},join=x=>R.merge("v4",pin,json(x));
+for(const v of ["v3","v4"])test(v+" ablation shares join to the serial report byte for byte; incomplete or differing shares are refused",()=>{
+ const {GROUP_LISTS,shareGroups,withAblationGroups}=require("../src/ablation-skip.cjs"),before=JSON.stringify(GROUP_LISTS),i=input(league()),serial=V[v].evaluateInputs(i);
+ const shares=()=>P.PHASES.flatMap(phase=>[1,2].map(k=>({challenger:v,phase,share:[k,2],inputDigest:D,report:V[v].evaluateInputs(i,{phase,share:[k,2]})}))),ps=json(shares());
+ const pin={challenger:v,digest:D,absent:[],generatedAt:AT},join=x=>R.merge(v,pin,json(x));
  a.equal(JSON.stringify(join(ps)),JSON.stringify(serial));a.equal(JSON.stringify(join([...ps].reverse())),JSON.stringify(serial));
  a.equal(JSON.stringify(GROUP_LISTS),before);
  // Both shares carry real refits, and no share does the other's work.
- for(const p of ps){const t=p.report[p.phase].v4.ablation;a.deepEqual(Object.keys(t),shareGroups("v4",p.share));a.ok(Object.values(t).filter(x=>x?.rows>0).length>=5);}
+ for(const p of ps){const t=p.report[p.phase][v].ablation;a.deepEqual(Object.keys(t),shareGroups(v,p.share));a.ok(Object.values(t).filter(x=>x?.rows>0).length>={v3:4,v4:5}[v]);}
  const bad=(fn,re)=>{const c=json(ps);a.throws(()=>join(fn(c)??c),re);};
  bad(c=>c.slice(1),/share_count/);bad(c=>[c[0],c[0],c[2],c[3]],/share_missing_or_duplicate/);
  bad(c=>{delete c[1].share;},/share_missing_or_duplicate/);
  bad(c=>{c[1].report.development.models.v3.brier+=1e-5;},/share_mismatch/);
  bad(c=>{c[1].inputDigest="b".repeat(64);},/share_mismatch/);
- bad(c=>{delete c[3].report.reserve.v4.ablation.rest;},/share_groups/);
- bad(c=>{c[3].report.reserve.v4.ablation.recentForm={rows:1,helpsBy:0};delete c[3].report.reserve.v4.ablation.rest;},/share_groups/);
- const none=input({grades:[],finals:[]}),empty=P.PHASES.flatMap(phase=>[1,2].map(k=>json({challenger:"v4",phase,share:[k,2],inputDigest:D,report:V.v4.evaluateInputs(none,{phase,share:[k,2]})})));
- a.equal(JSON.stringify(join(empty)),JSON.stringify(V.v4.evaluateInputs(none)));
+ bad(c=>{delete c[3].report.reserve[v].ablation.rest;},/share_groups/);
+ bad(c=>{c[3].report.reserve[v].ablation.recentForm={rows:1,helpsBy:0};delete c[3].report.reserve[v].ablation.rest;},/share_groups/);
+ const none=input({grades:[],finals:[]}),empty=P.PHASES.flatMap(phase=>[1,2].map(k=>json({challenger:v,phase,share:[k,2],inputDigest:D,report:V[v].evaluateInputs(none,{phase,share:[k,2]})})));
+ a.equal(JSON.stringify(join(empty)),JSON.stringify(V[v].evaluateInputs(none)));
  a.deepEqual(R.shareOf("2/2"),[2,2]);a.equal(R.shareOf(undefined),null);for(const s of ["3/2","0/2","1","x"])a.throws(()=>R.shareOf(s),/invalid_share/);
- a.throws(()=>withAblationGroups({v4:["nope"]},()=>1),/unknown_group/);
+ a.throws(()=>withAblationGroups({[v]:["nope"]},()=>1),/unknown_group/);
 });
 test("join rejects missing, duplicate, mixed or inconsistent splits",()=>{
  const ps=partsOf("v3",input(league({players:8,games:45}))),bad=(fn,re)=>{const c=json(ps);const r=fn(c)??c;a.throws(()=>P.merge(r,D,validate.v3),re);};
@@ -109,7 +109,7 @@ for(const v of ["v3","v4"])test(v+" workflow runs both splits from one pin and p
  const s=require("node:fs").readFileSync(".github/workflows/challenger-"+v+"-evaluation.yml","utf8");
  a.match(s,/phase: \[development, reserve\]/);a.match(s,/needs: \[prepare, part\]/);
  for(const m of ["prepare","part","merge"])a.ok(s.includes("challenger-split-report.cjs "+m+" "+v+" "),m);
- const want=v==="v4"?["development-1","development-2","reserve-1","reserve-2"]:["development","reserve"];
- a.deepEqual([...s.matchAll(/challenger-artifacts\/challenger-part-([a-z0-9-]+)\//g)].map(m=>m[1]),want);a.equal(/share: \[1, 2\]/.test(s),v==="v4");
+ const want=["development-1","development-2","reserve-1","reserve-2"];
+ a.deepEqual([...s.matchAll(/challenger-artifacts\/challenger-part-([a-z0-9-]+)\//g)].map(m=>m[1]),want);a.match(s,/share: \[1, 2\]/);
  a.equal(s.split("contents: write").length,2);a.ok(s.indexOf("contents: write")>s.indexOf("\n  report:"));
 });

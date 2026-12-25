@@ -69,6 +69,8 @@ jobs:
       fail-fast: false
       matrix:
         phase: [development, reserve]
+        # Most of a split is the ablation refits; each share refits half of the groups (282 of 355 minutes undivided on Dec 25).
+        share: [1, 2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,17 +80,17 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: challenger-pin
-      - name: Challenger v3 vs frozen v1 and v2, ${{ matrix.phase }} split (aggregates only)
+      - name: Challenger v3 vs frozen v1 and v2, ${{ matrix.phase }} split, ablation share ${{ matrix.share }} of 2 (aggregates only)
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           NODE_OPTIONS: --max-old-space-size=12288
-        run: node scripts/challenger-split-report.cjs part v3 challenger-pin.json ${{ matrix.phase }} challenger-part.json
+        run: node scripts/challenger-split-report.cjs part v3 challenger-pin.json ${{ matrix.phase }} challenger-part.json ${{ matrix.share }}/2
       - uses: actions/upload-artifact@v4
         with:
-          name: challenger-part-${{ matrix.phase }}
+          name: challenger-part-${{ matrix.phase }}-${{ matrix.share }}
           path: challenger-part.json
           retention-days: 3
   report:
@@ -116,7 +118,7 @@ jobs:
           path: challenger-artifacts
       - name: Join both splits and validate the assembled report
         if: steps.window.outputs.skip != '1'
-        run: node scripts/challenger-split-report.cjs merge v3 challenger-artifacts/challenger-pin/challenger-pin.json challenger-artifacts/challenger-part-development/challenger-part.json challenger-artifacts/challenger-part-reserve/challenger-part.json data/challenger-v3-evaluation.json
+        run: node scripts/challenger-split-report.cjs merge v3 challenger-artifacts/challenger-pin/challenger-pin.json challenger-artifacts/challenger-part-development-1/challenger-part.json challenger-artifacts/challenger-part-development-2/challenger-part.json challenger-artifacts/challenger-part-reserve-1/challenger-part.json challenger-artifacts/challenger-part-reserve-2/challenger-part.json data/challenger-v3-evaluation.json
       - name: Hold the publish push until any protected capture window has ended
         if: steps.window.outputs.skip != '1'
         run: |

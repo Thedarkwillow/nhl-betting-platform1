@@ -66,3 +66,30 @@ No model, forecast, gate or evaluation input changed.
 - **Failures since the last run:** only the Neon staging intake, blocked by the free plan's quota.
 - **Late snapshot skip (#1565):** still waiting for its first late cron run on merged code.
 - **Roadmap:** unchanged.
+
+## Run started 15:15 UTC (07:15 PT)
+
+### The V3 report was heading for its time limit
+
+The V3 evaluation scores its two halves in separate jobs, each limited to 355 minutes. The slower half has grown with the grade archive, though not evenly from run to run:
+
+| V3 run | Slower half (minutes) |
+| --- | --- |
+| [51066487457](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51066487457) (Dec 22) | 151 |
+| [51267183989](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51267183989) (Dec 23) | 230 |
+| [51617188049](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51617188049) (Dec 24) | 261 |
+| [51762174518](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51762174518) (Dec 25) | 282 |
+
+Much of that time goes to refitting the model without each feature group, for the table that shows which groups help. V4 already divides those refits over two jobs per half (#1504). V3 now does the same, with four of its eight active groups in each job.
+
+- **The report does not change.** On synthetic games, the four joined parts equal the single-job report byte for byte. A missing, repeated or differing part publishes nothing.
+- **Frozen files are untouched.** The model, cuts, gates and reserve are the same.
+- **Not accepted yet:** needs the first full V3 run on merged code to publish. Run 51795039848 was queued before the merge and uses the older code.
+
+### Other checks
+
+- **Pending forecasts, 14:50 UTC:** 29,290 (NFL 23,502, NBA 5,788), all for games not yet played. The 957 overdue rows from the Dec 24 PT NFL game are gone, including the 199 that were waiting for player data.
+- **Qualification report, 14:34 UTC:** unchanged at 46 slices through the gates, 32 beating a constant 50% forecast, 0 independently calibrated.
+- **Time limits (#1569):** chronological run 51782180657 passed, but finished at 05:47 PT, before the window opened, so the publish hold is still unproven.
+- **Failures since the last run:** only the Neon staging intake, blocked by the free plan's quota.
+- **Roadmap:** unchanged.

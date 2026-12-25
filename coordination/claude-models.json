@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-25T09:17:07Z",
+  "updatedAt": "2026-12-25T15:41:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -491,6 +491,21 @@
       ],
       "note": "Late cron fires of the pregame snapshot scored the same frozen offers again (Dec 24: 16,873 rows three times). They are now skipped when same-day complete snapshots hold every open offer. Replayed on 43 archived snapshots: 14 skipped, none with a new offer.",
       "next": "Accept when a late cron run on merged code logs gate snapshot_already_covered with skip true after both scheduled snapshots finished. Then release."
+    },
+    {
+      "task": "RP-EVAL-RUNTIME-TIMEOUTS / V3-ABLATION-SHARES",
+      "status": "active",
+      "claimedAt": "2026-12-25T15:41:00Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-mbt7w0",
+      "paths": [
+        "scripts/evaluate-challenger-v3.cjs",
+        "scripts/challenger-split-report.cjs",
+        "test/challenger-split-parts.test.cjs",
+        ".github/workflows/challenger-v3-evaluation.yml"
+      ],
+      "note": "The slowest V3 report part took 151 minutes on Dec 22 and 282 on Dec 25, against a 355-minute limit. V3 now refits its ablation groups in two share jobs per split, as V4 has since #1504. Same report, byte for byte, on the synthetic league.",
+      "next": "Accept when the first full V3 run on merged code publishes from four parts. Then release."
     }
   ],
   "handoffs": [
@@ -953,32 +968,35 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-25T09:17:07Z",
-    "task": "Chronological and V2 report time limits",
+    "at": "2026-12-25T15:41:00Z",
+    "task": "V3 report ablation shares",
     "paths": [
-      ".github/workflows/model-challenger-evaluation.yml (timeout only)",
-      ".github/workflows/challenger-v2-evaluation.yml (timeout only)",
-      "test/eval-workflow-publish-hold.test.cjs"
+      "scripts/evaluate-challenger-v3.cjs",
+      "scripts/challenger-split-report.cjs",
+      "test/challenger-split-parts.test.cjs",
+      ".github/workflows/challenger-v3-evaluation.yml"
     ],
-    "branch": "claude/project-thread-e12cyo",
-    "lastVerified": "Run 51583554454 scored for 110 minutes, then was cancelled 69 minutes into an 89-minute publish hold by its 180-minute limit. Backlog 2026-12-25 07:53Z: 30,247 rows, of which 957 belong to the Dec 24 PT NFL game (758 have an exact final, 199 wait for player data); the rest are future games.",
-    "running": [],
-    "nextSafeStep": "Accept when a chronological run that lands in a protected window publishes after its hold. Then read the Dec 25 03:50 PT grade, the 07:45 PT snapshot and the first late cron snapshot (#1565). Do not dispatch duplicates.",
+    "branch": "claude/project-thread-mbt7w0",
+    "lastVerified": "V3 run 51762174518: reserve part 282 of 355 minutes. Backlog 2026-12-25 14:50Z: 29,290 rows, all future games; the 957 overdue rows from the Dec 24 PT NFL game are settled.",
+    "running": [
+      51762174518,
+      51762184027,
+      51770699269,
+      51795039848
+    ],
+    "nextSafeStep": "Read the Dec 25 07:45 PT snapshot, then the first full V3 run on merged code (51795039848 is on older code). Still open: a chronological or V2 run that publishes after a hold (#1569) and the first late cron snapshot (#1565). Do not dispatch duplicates.",
     "previous": {
-      "at": "2026-12-25T06:28:21Z",
-      "task": "Skip late repeat pregame snapshots",
+      "at": "2026-12-25T09:17:07Z",
+      "task": "Chronological and V2 report time limits",
       "paths": [
-        "scripts/snapshot-already-covered.cjs",
-        "test/snapshot-already-covered.test.cjs",
-        ".github/workflows/challenger-pregame-snapshot.yml (clock gate and job conditions only)"
+        ".github/workflows/model-challenger-evaluation.yml (timeout only)",
+        ".github/workflows/challenger-v2-evaluation.yml (timeout only)",
+        "test/eval-workflow-publish-hold.test.cjs"
       ],
-      "branch": "claude/project-thread-mqkdb9",
-      "lastVerified": "Archive replay in run 51738414111: 14 of 43 snapshots skipped, zero new offers lost. Backlog 05:01Z: 31,450 rows, all future games.",
-      "running": [
-        51722492832,
-        51733850470
-      ],
-      "nextSafeStep": "Read the Dec 25 03:50 PT grade and 07:45 PT snapshot, then the first late cron snapshot run on merged code. Do not dispatch duplicates."
+      "branch": "claude/project-thread-e12cyo",
+      "lastVerified": "Run 51583554454 scored for 110 minutes, then was cancelled 69 minutes into an 89-minute publish hold by its 180-minute limit. Backlog 2026-12-25 07:53Z: 30,247 rows, of which 957 belong to the Dec 24 PT NFL game (758 have an exact final, 199 wait for player data); the rest are future games.",
+      "running": [],
+      "nextSafeStep": "Accept when a chronological run that lands in a protected window publishes after its hold. Then read the Dec 25 03:50 PT grade, the 07:45 PT snapshot and the first late cron snapshot (#1565). Do not dispatch duplicates."
     }
   }
 }

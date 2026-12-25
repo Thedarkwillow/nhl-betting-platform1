@@ -44,3 +44,9 @@
 - **Record 51680326394 succeeded.** 12-23 Goblin delivered (4 sent, 56 already claimed, remaining 0); 12-23 and 12-22 Standard finals are confirmed. 12-22 Goblin has 25 parts left, with 0 failed and 0 unconfirmed sends. 12-24 is `record_not_ready` (games not started).
 - No failed workflow runs since 21:30Z. The cancellations are concurrency replacements on rapid main pushes.
 - No new handoffs to this lane. No Neon SQL (transfer lock), no dispatches, no Discord sends by this run.
+
+## 20:45 PT scheduled run — 12-22 Goblin drained
+
+- **Watchlist backlog cleared.** Record 51718965584 (03:42Z) delivered the last 12-22 Goblin part (1 sent, 56 already claimed, 0 failed, 0 unconfirmed). Dec 13-23 are now closed for both tiers. 12-24 is `record_not_ready`.
+- No failed workflow runs since 23:30Z. The early-line and multisport board cancellations are concurrency replacements.
+- No new handoffs to this lane. No Neon SQL (transfer lock), no dispatches, no Discord sends by this run.

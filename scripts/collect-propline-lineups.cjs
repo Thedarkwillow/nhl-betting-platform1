@@ -183,7 +183,8 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
    // the earlier lineup-size guard. Keep a separate bounded odds limit.
    raw=await boundedBody(r,payloadLimit(sport,kind));
    try{parsed=JSON.parse(raw);}catch{throw Error("payload_invalid_json");}
-   result=(kind==="lineups"?S.normalize:kind==="injuries"?S.normalizeInjuries:C.normalize)(parsed,sport,games,docs,observedAt);
+   const lineup=kind==="odds"&&sport==="NBA"?await require("./read-propline-consensus.cjs").readLineupEvidence(a,k,observedAt):null;
+   result=(kind==="lineups"?S.normalize:kind==="injuries"?S.normalizeInjuries:C.normalize)(parsed,sport,games,docs,observedAt,{lineup});
   }catch(e){results[sport]={status:"schema_unverified",reason:/^(payload_(too_large|empty|invalid_json)|propline_(odds_schema|schema|injury_schema))$/.test(e.message)?e.message:"payload_transport_or_contract",payloadBytes:raw?.length??null,...(e.message==="payload_too_large"?{payloadLimitBytes:payloadLimit(sport,kind),payloadDeclaredBytes:e.payloadDeclaredBytes??null,payloadReadBytes:e.payloadReadBytes??0}:{})};summary.status="source_schema_unverified";continue;}
   if(protectedWindow(clock()))break;
   const rows=result.rows.filter(x=>dt(clock())<dt(x.startAt)-900000);
@@ -240,3 +241,4 @@ async function read(a,sport,at){
 }
 if(require.main===module)collect(require("./morning-board-identity-join.cjs").archiveFrom(process.env)).then(x=>console.log(JSON.stringify(x))).catch(()=>{console.error("PropLine lineup source failed");process.exitCode=1;});
 module.exports={collect,read,quota,protectedWindow,slot,boundedBody,payloadLimit};
+

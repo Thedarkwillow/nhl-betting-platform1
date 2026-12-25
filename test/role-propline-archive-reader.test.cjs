@@ -90,3 +90,48 @@ test("verified expected starters remain a detached projection input, withheld on
  m.set(i.packet,Buffer.from("corrupt"));
  const blocked=[];await assert.rejects(R.read(a,"NBA",at,{projectedRows:blocked}),/propline_injury_digest/);assert.deepEqual(blocked,[]);
 });
+
+test("verified receipt reports exact first row rejection stages for confirmed lineup and adverse injury",async()=>{
+ const {a,m,l,i}=fixture(),d={};
+ function rewrite(k,old,extra){
+  const p=JSON.parse(m.get(old.packet));const good=p.rows[0];
+  p.rows=[good,...extra.map(x=>({...good,...x}))];
+  const b=json(p),digest=sha(b);m.set(k+"/"+digest+".json",b);
+  const r=JSON.parse(m.get(k+"/receipt.json"));m.set(k+"/receipt.json",json({...r,digest}));
+ }
+ const invalid=[
+  {sport:"NHL"},{providerStatus:"expected"},{kind:"unknown"},
+  {identityDigests:["a".repeat(64),"a".repeat(64)]},
+  {observedAt:"2026-12-23T19:31:00Z"},{reportedAt:"2026-12-23T19:33:00Z"},
+  {startAt:"invalid"},{startAt:"2026-12-23T19:47:00Z"},{startAt:"2026-12-23T19:49:00Z"}
+ ];
+ rewrite(lineup,l,invalid);
+ rewrite(injury,i,[...invalid,{reportScope:"unknown"}]);
+ const rows=await R.read(a,"NBA",at,{diagnostics:d});
+ assert.deepEqual(rows.map(x=>x.kind),["nba_published_starter","out"]);
+ for(const lane of ["Lineup","Injury"]){
+  for(const reason of ["SportMismatch","StatusExcluded","KindExcluded","IdentityUnverified","ObservationMismatch","ReportClockUnverified","GameClockInvalid","ReceiptCutoff","AsOfCutoff"])
+   assert.equal(d["propLine"+lane+"Row"+reason],1,reason);
+  assert.equal(d["propLine"+lane+"AdmittedRows"],1);
+ }
+ assert.equal(d.propLineInjuryRowScopeExcluded,1);
+ assert.equal(d.propLineLineupSourceRows,10);
+ assert.equal(d.propLineInjurySourceRows,11);
+});
+
+test("NFL verified packets retain the separate NFL identity requirement before any clock check",async()=>{
+ const {a,m,l,i}=fixture(),d={};
+ for(const [k,old] of [[lineup,l],[injury,i]]){
+  const p=JSON.parse(m.get(old.packet));const raw=m.get(old.raw);
+  const key=k.replace("/NBA/","/NFL/");
+  p.sport="NFL";p.sourceUrl=p.sourceUrl.replace("basketball_nba","football_nfl");
+  const good={...p.rows[0],sport:"NFL",kind:k===lineup?"announced_starter":"out",nflIdentityDigest:"c".repeat(64)};
+  p.rows=[good,{...good,nflIdentityDigest:null,startAt:"invalid"}];
+  const b=json(p),digest=sha(b);m.set(key+"/"+digest+".json",b);m.set(key+"/raw-"+p.sourceDigest+".json",raw);
+  const r=JSON.parse(m.get(k+"/receipt.json"));m.set(key+"/receipt.json",json({...r,digest}));
+ }
+ assert.deepEqual((await R.read(a,"NFL",at,{diagnostics:d})).map(r=>r.kind),["announced_starter","out"]);
+ assert.equal(d.propLineLineupRowNFLIdentityUnverified,1);
+ assert.equal(d.propLineInjuryRowNFLIdentityUnverified,1);
+ assert.equal(d.propLineLineupRowGameClockInvalid,undefined);
+});

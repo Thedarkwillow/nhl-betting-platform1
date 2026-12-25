@@ -93,3 +93,35 @@ Much of that time goes to refitting the model without each feature group, for th
 - **Time limits (#1569):** chronological run 51782180657 passed, but finished at 05:47 PT, before the window opened, so the publish hold is still unproven.
 - **Failures since the last run:** only the Neon staging intake, blocked by the free plan's quota.
 - **Roadmap:** unchanged.
+
+## Run started 21:15 UTC (13:15 PT)
+
+### Many slices passed the gate on one finished game
+
+The [21:02 UTC qualification report](https://github.com/Thedarkwillow/nhl-betting-platform1/blob/a04f3c52/data/model-qualification.json) has 82 slices through the gate, up from 46. Of the 36 new ones, 33 are PrizePicks NBA slices that went from 9 to 10 slates when the first Christmas Day game finished. The other four NBA games that day had no result yet.
+
+The gate counts a slate from its first graded game. The report did not show that the tenth slate was still being played, so these results can still change tonight.
+
+Each slice now also reports:
+
+- `settledSlates` and `settledRows`: only slates where every offer in that slice has its result. An offer with no result three days after its start no longer holds a slate open.
+- `qualifiedOnSettledSlates`: whether the slice passes the same gate on those slates alone. The report has a total under the same name.
+
+These fields are informational. The gate, the `qualified` flag and every existing number stay the same: a comparison with the previous code on 5,600 synthetic offers gave identical results apart from the new fields.
+
+**What the 36 new slices show so far:** 22 beat a constant 50% forecast and 14 do not. Most of those 14 are V3 and V4 on Standard lines, which picked the right side 46% to 52% of the time. The new V1 Goblin slices (for example points, 69.5% on 2,800 offered rows) always lean Higher, so they match simply taking Higher every time. None is independently calibrated and nothing was promoted.
+
+**Not accepted yet:** needs the first paper-grade report on merged code.
+
+### Accepted
+
+- **Late repeat snapshots (#1565):** the late cron run [51846483944](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51846483944) was skipped. Both scheduled snapshots of the day were complete and no open offer was missing (17,536 covered, 204 secondary offers without history). It used one short job instead of nine scoring jobs.
+- **Dec 25 snapshots:** the 07:45 PT run [51809290642](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51809290642) and the 10:45 PT run [51831368398](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51831368398) both finished green.
+
+### Other checks
+
+- **Grading:** the 20:55 UTC same-day grade settled 2,564 of 35,299 rows from the Dec 24 and Dec 25 boards. The rest wait for games to finish, apart from 103 rows for NFL players without a stat in a finished game.
+- **Pending forecasts, 20:38 UTC:** 29,290, all for games not yet played. This count was made before the Dec 25 boards were first graded, so the next one will be higher.
+- **V3 in four parts (#1573):** no full run on merged code yet. Run 51795039848 passed on the older code.
+- **Failures since the last run:** only the two Neon intakes.
+- **Roadmap:** unchanged.

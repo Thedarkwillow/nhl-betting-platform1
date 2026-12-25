@@ -164,3 +164,22 @@ test("a slice can pass the gate and still be no better than a 50% forecast; the 
  const behind=make(i=>i%2?.97:.03,i=>i%2?.99:.01);
  a.equal(behind.qualified,false);a.equal(behind.beatsNeutral,true);
 });
+
+test("a slice that reaches ten slates mid-slate is marked; the gate itself does not change",()=>{
+ // Nine finished slates of 40 offers, then a tenth with one finished game (5 offers) and 35 offers without a result.
+ const make=(open,now="2026-12-20T02:00:00Z")=>{const snaps=[],grades=[];
+  for(let d=0;d<10;d++)for(let i=0;i<40;i++){const day="2026-12-"+String(10+d).padStart(2,"0"),x={platform:"PrizePicks",tier:"goblin",sport:"NBA",market:"points",line:20.5,offerId:"o"+d+"_"+i,asOf:day+"T14:00:00Z",startAt:day+"T23:00:00Z",pHigher:{v4:i%2?.97:.03,v5:.5}};
+   snaps.push({readbackAt:day+"T15:45:00Z",revisions:REV,v5:{revision:"b".repeat(16)},rows:[x]});
+   const left=d===9&&i>=5;if(left&&open==="missing")continue;
+   grades.push(gradeFor(x,left?open:i%2?"higher":"lower"));}
+  // An ungraded offer in another market on an earlier slate never holds this market open.
+  snaps.push({readbackAt:"2026-12-18T15:45:00Z",revisions:REV,rows:[{platform:"PrizePicks",tier:"goblin",sport:"NBA",market:"assists",line:4.5,offerId:"other",asOf:"2026-12-18T14:00:00Z",startAt:"2026-12-18T23:00:00Z",pHigher:{v4:.6}}]});
+  return Q.evaluate(snaps,grades,{now:Date.parse(now)});};
+ const pick=(s,model="v4")=>s.find(x=>x.model===model);
+ for(const open of ["pending","missing"]){const s=pick(make(open));
+  a.deepEqual([s.slates,s.rows,s.qualified],[10,365,true]);a.deepEqual([s.settledSlates,s.settledRows,s.qualifiedOnSettledSlates],[9,360,false]);}
+ // Results that never arrive stop holding the slate open three days after the start; voids never do.
+ for(const s of [pick(make("pending","2026-12-23T02:00:00Z")),pick(make("void"))])
+  a.deepEqual([s.slates,s.settledSlates,s.qualified,s.qualifiedOnSettledSlates],[10,10,true,true]);
+ a.equal(pick(make("pending"),"v5").qualifiedOnSettledSlates,null);
+});

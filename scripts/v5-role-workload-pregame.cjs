@@ -40,8 +40,11 @@ async function readDepth(a,date,at,{historical=false}={}){
  }
  const checked=new Map();for(const [k,p] of found){
   if(!p.row)continue;const s=p.row.source;
-  if(!checked.has(s.key)){const raw=await a.read(s.key,{missingOk:true});let ok=false;if(raw&&sha(raw)===s.digest){const d=JSON.parse(raw);ok=d.kind==="team_published_unconfirmed_depth_chart"&&d.team===D.canon(p.row.team)&&hash(d.sha256)&&dt(d.readAt)<=dt(s.readbackAt);}checked.set(s.key,ok);}
-  if(!checked.get(s.key))found.delete(k);
+  // Cache only immutable source facts, never the pass/fail of another row's
+  // asserted receipt clock. Multiple offers can reference the same source.
+  if(!checked.has(s.key)){const raw=await a.read(s.key,{missingOk:true});let verified=null;if(raw&&sha(raw)===s.digest){const d=JSON.parse(raw);if(d.kind==="team_published_unconfirmed_depth_chart"&&hash(d.sha256)&&Number.isFinite(dt(d.readAt)))verified={team:d.team,digest:s.digest,readAt:dt(d.readAt)};}checked.set(s.key,verified);}
+  const verified=checked.get(s.key);
+  if(!verified||verified.team!==D.canon(p.row.team)||verified.digest!==s.digest||!(verified.readAt<=dt(s.readbackAt)))found.delete(k);
  }
  return found;
 }

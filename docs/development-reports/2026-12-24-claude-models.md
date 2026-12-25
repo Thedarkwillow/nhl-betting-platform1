@@ -265,3 +265,32 @@ Results, digests and failure rules are the same. Tests cover out-of-order arriva
 - **Evaluation reports:** the V2, V3 and V4 runs open at the last checkpoint finished green.
 - **Forecasts left out of qualification:** the report counts 44,604 model forecasts as conflicting. The rule drops a forecast when the same model gives the same frozen offer a different probability in a later snapshot. This is the intended, tested rule and was not changed. Why the values differ was not checked.
 - **Roadmap:** unchanged. No task met its acceptance criteria in this run.
+
+## Run started 00:15 UTC Dec 25 (16:15 PT)
+
+### The previous reader change did not shorten the grade report
+
+Run [51679346205](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51679346205), the first on #1547, published normally but took 73 of its 90 minutes, and its settlement steps were no shorter. #1547 is not accepted.
+
+**Cause.** `fetch` delivers a large file as thousands of small buffers. Node counts these as external memory and keeps starting garbage collections for them. That is cheap in an empty process and slow once a job holds more than a gigabyte of rows. In a local reproduction the same 232 MB file took 2 seconds in an empty process and 7 to 15 with 1.5 to 2.3 GB held, with "external memory pressure" as the logged reason.
+
+**Repair.** Settlement files are now downloaded in a worker thread, which has its own small memory, into five reused shared buffers. The main thread hashes and parses them in order as before. Checks, retries, digests and error codes are unchanged. If the worker cannot run, the range is read the old way.
+
+Real archive, probe run [51694245457](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51694245457). The "#1547" column is from the earlier run [51672509712](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51672509712), on another runner:
+
+| Load | #1547 | Now |
+| --- | --- | --- |
+| 7 days | 190 s | 79 s |
+| 21 days | 392 s | 129 s |
+| Grades for the scoring jobs | 203 s | 80 s |
+
+The probe also runs main's reader at the same clock. The pull request carries that comparison and merges only if the rows are identical.
+
+- **Not accepted yet:** needs the first grade report on merged code to publish with clearly shorter settlement steps.
+
+### Other checks
+
+- **Pending forecasts, 23:20 UTC:** 31,450 (NFL 25,662, NBA 5,788), all for games not yet played.
+- **Qualification report, 22:44 UTC:** 46 slices pass the gates and 32 of those beat a constant 50% forecast. None is independently calibrated, and nothing was promoted.
+- **Failures since the last run, both outside this lane:** the NHL rankings refresh stopped because another job changed the same public files first (run 51690959498), and the Neon public report intake failed (run 51687568559).
+- **Roadmap:** unchanged. No task met its acceptance criteria in this run.

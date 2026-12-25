@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-24T21:56:32Z",
+  "updatedAt": "2026-12-25T00:56:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -307,12 +307,16 @@
         "src/morning-r2-archive.cjs (transfer time limits only)",
         "src/settlement-archive.cjs",
         "test/settlement-delta.test.cjs",
-        "test/settlement-archive.test.cjs"
+        "test/settlement-archive.test.cjs",
+        "src/settlement-range-reader.cjs",
+        "src/settlement-range-worker.cjs",
+        "test/settlement-range-reader.test.cjs",
+        "src/morning-r2-archive.cjs (sharedRange only)"
       ],
       "since": "2026-12-22T15:27:18Z",
       "note": "No daily primary or recovery grade has completed since 2026-12-16 23:26 UTC. Every daily grade run from 2026-12-17T09:20Z failed after 6 to 9 minutes or hit the 10-minute limit (first 50019415541, latest 50948804463). Intraday grades cover only two freeze dates, so 2,675 NFL rows with ready finals stay pending. The run re-indexed about 2 million finals for every frozen frame; it now indexes them once with byte-identical output. Grade limit 10 -> 45 min; large uploads get more time; stopped runs print a fixed reason code. Acceptance: a daily grade run on main stores its document with a verified readback, and the next pending backlog drops the ready NFL rows.",
-      "next": "#1523 accepted in full 2026-12-24: daily grade 51639009338 wrote the first changes-only document and paper-grade run 51639838367 read it (report 19:40Z). Open: branch claude/project-thread-hgr7wz reuses rows repeated from the previous large settlement document and downloads ranges in parallel. Accept when the first paper-grade run on merged code publishes with the same kind of counts and shorter settlement steps (run 51654510064 on older code: 82 of 90 minutes).",
-      "branch": "claude/project-thread-hgr7wz"
+      "next": "#1547 did not meet its acceptance: paper-grade run 51679346205 on merged code took 73 of 90 minutes with no shorter settlement steps. Cause: fetch delivers bodies as many small external buffers and V8 collects garbage for them, which is slow once a job holds over 1 GB. Branch claude/project-thread-h8g4oc downloads the ranges in a worker thread into reused shared buffers. Accept when the first paper-grade run on merged code publishes with the same kind of counts and each settlement step well under its 4 to 10 minutes.",
+      "branch": "claude/project-thread-h8g4oc"
     },
     {
       "task": "RP-PENDING-BACKLOG-128 / NBA-LATE-START-FINAL",
@@ -924,40 +928,41 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-24T21:56:32Z",
-    "task": "Faster settlement reads for the paper-grade report and scoring jobs",
+    "at": "2026-12-25T00:56:00Z",
+    "task": "Settlement downloads in a worker thread",
     "paths": [
       "src/settlement-archive.cjs",
-      "test/settlement-archive.test.cjs"
+      "src/settlement-range-reader.cjs",
+      "src/settlement-range-worker.cjs",
+      "src/morning-r2-archive.cjs"
     ],
-    "branch": "claude/project-thread-hgr7wz",
-    "lastVerified": "13 settlement tests pass. Measured on a runner (51668673806): 664 MB downloads in 6.3 s (2.5 s with four ranges at once) but takes 18 to 25 s to read, so parsing dominates.",
+    "branch": "claude/project-thread-h8g4oc",
+    "lastVerified": "95 archive tests pass. Real archive, run 51694245457: 7 days 79 s, 21 days 129 s, readGrades 80 s.",
     "running": [
-      51645895362,
       51659758222,
-      51660528340,
-      51663944400,
-      51662462248
+      51670198430,
+      51684536898,
+      51689043180,
+      51690108077
     ],
-    "nextSafeStep": "Read the first paper-grade run on merged code. V2 (51613663495), V3 (51617188049) and V4 (51562421538) reports finished green. Do not dispatch duplicates.",
+    "nextSafeStep": "Read the first paper-grade, early-line and snapshot runs on merged code. Do not dispatch duplicates.",
     "previous": {
-      "at": "2026-12-24T18:18:14Z",
-      "task": "Two false failures (NHL grading on a day without games, NBA recovery before a slot opens) and stricter settlement parsing",
+      "at": "2026-12-24T21:56:32Z",
+      "task": "Faster settlement reads for the paper-grade report and scoring jobs",
       "paths": [
         "src/settlement-archive.cjs",
-        "scripts/nhl-no-games-check.cjs",
-        "scripts/nba-morning-archive-recovery.cjs",
-        ".github/workflows/private-nhl-prospective-grading.yml"
+        "test/settlement-archive.test.cjs"
       ],
-      "branch": "claude/project-thread-vdhnq3",
-      "lastVerified": "Focused tests pass; new parser test fails on the old parser. #1535, #1509, #1517 accepted; #1523 writer half accepted.",
+      "branch": "claude/project-thread-hgr7wz",
+      "lastVerified": "13 settlement tests pass. Measured on a runner (51668673806): 664 MB downloads in 6.3 s (2.5 s with four ranges at once) but takes 18 to 25 s to read, so parsing dominates.",
       "running": [
-        51639838367,
-        51562421538,
-        51617188049,
-        51613663495
+        51645895362,
+        51659758222,
+        51660528340,
+        51663944400,
+        51662462248
       ],
-      "nextSafeStep": "Check the two runs started by this merge and the first paper-grade run that reads the changes-only settlement document. V2, V3 and V4 reports were still running at 18:16Z. Do not dispatch duplicates."
+      "nextSafeStep": "Read the first paper-grade run on merged code. V2 (51613663495), V3 (51617188049) and V4 (51562421538) reports finished green. Do not dispatch duplicates."
     }
   }
 }

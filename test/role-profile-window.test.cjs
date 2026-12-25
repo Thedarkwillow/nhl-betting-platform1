@@ -82,3 +82,16 @@ test("mixed near-game and archive-only scopes count each verified event once and
   NFL:{verifiedUpcomingGames:2,nearGameEligible:1,archiveOnlyEligible:0,outsideCollectionScope:1}
  });
 });
+
+
+test("archive-only NBA preparation includes later verified games within 24 hours without widening live or NHL windows",()=>{
+ const q=S.scopes([e("NBA",10),e("NBA",18),e("NBA",24),e("NBA",24.1),e("NHL",10),e("NHL",18),e("NFL",19),
+   {...e("NBA",14),observedAt:"2026-12-22T04:00:00Z"}],clock);
+ a.equal(q.near.length,0);
+ a.deepEqual(q.history.NBA.events.map(x=>Date.parse(x.startAt)-clock),[10,18,24].map(h=>h*3600000));
+ a.equal(q.history.NHL.events.length,1);
+ a.deepEqual(S.propLinePlan(q,true),{earlyNBAInjuriesOnly:true,includeInjuries:true,includeOdds:false,includeShotZones:false});
+ a.equal(S.diagnostics([e("NBA",10),e("NBA",18),e("NBA",24),e("NBA",25)],[],clock).bySport.NBA.archiveOnlyEligible,3);
+ const near=S.scopes([e("NBA",1),e("NBA",10),e("NBA",18)],clock);
+ a.equal(near.history.NBA.events.length,1);a.equal(near.near.length,1);
+});

@@ -1,0 +1,14 @@
+# NBA official availability: next Eastern date preview routing
+
+2026-12-24 Pacific — RP-LIVE-INJURIES-01 (open); RP-LIVE-LINEUPS-01 (open). Coordination #1550 merged at 1d575169467d5ba9b36d6887a3806977c38f2b59.
+
+## Actual evidence before repair
+- [Ordinary official availability run 51672318088](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51672318088/job/159727461678), around 13:58 PT: no verified event in the existing collector horizon; retained schedule empty, fresh preview unverified, zero injury source requests.
+- [Role source run 51670111597](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51670111597/job/159739359331), around 14:16 PT: five verified upcoming NBA events, three within 24 hours. This is not proof any were inside the official availability collector's 18-hour horizon at the earlier observation.
+- The existing fresh preview fallback always passed the current Eastern calendar date, although the independent preview collector accepts the next Eastern date. This is a reproducible routing defect, not proof of the cause of the earlier production miss.
+
+## Scoped repair
+Read the existing rehashed current-independent-identity archive (no discovery request) solely as a date routing hint, using the earliest NBA game within the unchanged 18-hour window and more than 15 minutes pregame, observed no later than the current clock with distinct identity proofs. If no eligible hint is available, keep today's Eastern date. Only one existing preview collector invocation. Require returned verified official/independent schedule and game clocks to belong to the selected Eastern date. Retain exact game identity, source/report clocks, original immutable receipts, current rights and request limits. Expose previewTargetDate in counts-only diagnostics. No change to the other lane's preview collector, availability status mapping, affirmative participation/confirmed lineup flags, frozen revisions, approval or qualification gates. No new schedules or paid requests.
+
+## Tests and acceptance
+Two new regressions failed on the unmodified source (next-date argument missing and cross-date packet accepted). Seven targeted tests pass on the candidate, including date bounds, stale/future/duplicate receipt-proof rejection, cutoff, independent preview controls and the existing static official PDF source constraints. All are offline fixtures, not production coverage. Hosted applicable regression and a genuine ordinary subsequent official availability receipt are required before live acceptance. Verify eligible event count, previewTargetDate, scheduleRecovery, source requests, exact official reported statuses and immutable digest/readback; distinguish no report from no injury, and never equate verified schedule or adverse-only reports with affirmative participation. Keep both roadmap items open.

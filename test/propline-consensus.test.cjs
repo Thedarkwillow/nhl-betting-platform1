@@ -162,3 +162,28 @@ t("known milestone, absent and unsupported line-type diagnostics remain excluded
   a.equal(r.rows.length,0);a.equal(r.diagnostics.counts.line_type_unverified,3);a.equal(r.diagnostics.counts[reason],3);
  }
 });
+
+t("zero-coverage odds event diagnostics isolate the failed exact-match stage, retaining the aggregate hold",()=>{
+ const {e,g}=fixture();
+ const cases=[
+  [{...g,sport_key:"wrong"},[e],"event_contract","event_contract_sport"],
+  [{...g,live:undefined},[e],"event_contract","event_contract_live_unverified"],
+  [{...g,is_outright:true},[e],"event_contract","event_contract_outright"],
+  [{...g,id:123},[e],"event_contract","event_contract_provider_id_type"],
+  [{...g,home_team:g.away_team},[e],"event_contract","event_contract_team_labels"],
+  [{...g,commence_time:"invalid"},[e],"event_outside_pregame_horizon","event_clock_invalid"],
+  [g,[],"event_identity_or_clock_unmatched","event_identity_no_sport_receipts"],
+  [g,[{...e,startAt:"2026-12-21T02:05:00Z"}],"event_identity_or_clock_unmatched","event_identity_team_pair_clock_mismatch"],
+  [{...g,home_team:"Other Club"},[e],"event_identity_or_clock_unmatched","event_identity_clock_team_pair_mismatch"],
+  [{...g,home_team:"Other Club",commence_time:"2026-12-21T02:05:00Z"},[e],"event_identity_or_clock_unmatched","event_identity_no_exact_team_pair_or_clock"],
+  [g,[{...e,roster:null}],"event_identity_or_clock_unmatched","event_identity_roster_unverified"],
+  [g,[{...e,roster:null,teams:[{...e.teams[0],aliases:"bad"},e.teams[1]]}],"event_identity_or_clock_unmatched","event_identity_clock_team_pair_mismatch"],
+  [g,[{...e,identityProofs:[h,h]}],"event_identity_or_clock_unmatched","event_identity_proofs_unverified"],
+  [g,[{...e,observedAt:"2026-12-20T22:46:00Z"}],"event_identity_or_clock_unmatched","event_identity_receipt_clock_unverified"]
+ ];
+ for(const [source,events,aggregate,detail] of cases){
+  const r=C.normalize([source],"NHL",events,[],at);a.equal(r.rows.length,0);a.equal(r.diagnostics.counts[aggregate],1);a.equal(r.diagnostics.counts[detail],1,detail);
+  a.ok(!JSON.stringify(r.diagnostics).includes("Other Club"));
+ }
+ const ok=C.normalize([g],"NHL",[e],[],at);a.equal(ok.rows.length,3);a.equal(ok.diagnostics.counts.event_identity_or_clock_unmatched,undefined);
+});

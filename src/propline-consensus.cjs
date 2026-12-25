@@ -18,10 +18,32 @@ const half=x=>Number.isFinite(x)&&Number.isSafeInteger(x*2)&&!Number.isInteger(x
 const validTime=(x,at)=>(dt(x)<=dt(at)&&dt(at)-dt(x)<=30*60000);
 const pair=(event,side,name)=>event.teams.filter(t=>t.homeAway===side&&t.aliases?.some(a=>norm(a)===norm(name))).length===1;
 function exact(g,sport,events,nfl,at,count=()=>{}){
- if(g?.sport_key!==S.sportKeys[sport]||g.live!==false||g.is_outright===true||typeof g.id!=="string"||!norm(g.home_team)||!norm(g.away_team)||norm(g.home_team)===norm(g.away_team)){count("event_contract");return null;}
- if(!(dt(at)+900000<dt(g.commence_time)&&dt(g.commence_time)<=dt(at)+6*H)){count("event_outside_pregame_horizon");return null;}
+ const contract=g?.sport_key!==S.sportKeys[sport]?"sport":
+  g.live!==false?"live_unverified":g.is_outright===true?"outright":typeof g.id!=="string"?"provider_id_type":
+  !norm(g.home_team)||!norm(g.away_team)||norm(g.home_team)===norm(g.away_team)?"team_labels":null;
+ if(contract){count("event_contract");count("event_contract_"+contract);return null;}
+ if(!(dt(at)+900000<dt(g.commence_time)&&dt(g.commence_time)<=dt(at)+6*H)){
+  count("event_outside_pregame_horizon");if(!Number.isFinite(dt(g.commence_time)))count("event_clock_invalid");return null;
+ }
+ const proof=e=>Array.isArray(e.identityProofs)&&e.identityProofs.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2;
  const m=events.filter(e=>e.sport===sport&&String(e.eventId)&&e.teams?.length===2&&Array.isArray(e.roster)&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)===dt(g.commence_time)&&pair(e,"home",g.home_team)&&pair(e,"away",g.away_team));
- if(m.length!==1){count(m.length?"event_identity_ambiguous":"event_identity_or_clock_unmatched");return null;}const event=m[0];if(sport!=="NFL")return {event};
+ if(m.length!==1){
+  count(m.length?"event_identity_ambiguous":"event_identity_or_clock_unmatched");
+  // Counts only, after the unchanged acceptance predicate rejects. Separate
+  // a schedule/alias gap from missing independent proof; never substitute
+  // a near clock, unmatched team, or incomplete roster.
+  if(!m.length){
+   const sportEvents=events.filter(e=>e.sport===sport);
+   const clock=e=>dt(e.startAt)===dt(g.commence_time);
+   const teams=e=>Array.isArray(e.teams)&&e.teams.length===2&&e.teams.every(t=>t&&Array.isArray(t.aliases))&&pair(e,"home",g.home_team)&&pair(e,"away",g.away_team);
+   const pairs=sportEvents.filter(teams),both=pairs.filter(clock),rosters=both.filter(e=>Array.isArray(e.roster)),proofs=rosters.filter(proof);
+   const detail=!sportEvents.length?"no_sport_receipts":!pairs.length?(sportEvents.some(clock)?"clock_team_pair_mismatch":"no_exact_team_pair_or_clock"):
+    !both.length?"team_pair_clock_mismatch":!rosters.length?"roster_unverified":!proofs.length?"proofs_unverified":
+    !proofs.some(e=>dt(e.observedAt)<=dt(at))?"receipt_clock_unverified":"contract_unverified";
+   count("event_identity_"+detail);
+  }
+  return null;
+ }const event=m[0];if(sport!=="NFL")return {event};
  const cross=nfl.flatMap(x=>hash(x.digest)&&dt(x.doc?.observedAt)<=dt(at)?(x.doc.games??[]).filter(z=>String(z.gameId)===String(event.eventId)&&dt(z.startAt)===dt(event.startAt)&&z.completedScoreObserved===false&&event.teams.every(t=>S.team(sport,t.code)===S.team(sport,t.homeAway==="home"?z.home:z.away))).map(z=>({event,nflGame:z,nfl:x})):[]);
  if(cross.length!==1){count(cross.length?"nfl_crosswalk_ambiguous":"nfl_crosswalk_missing");return null;}return cross[0];
 }

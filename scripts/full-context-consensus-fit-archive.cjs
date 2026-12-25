@@ -266,9 +266,14 @@ async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWind
  const identity=x=>JSON.stringify([x.packetDigest,x.receiptDigest,x.offerId,x.side]);
  if(new Set(g.rows.map(identity)).size!==g.rows.length)return {...out,status:"grade_duplicate_binding"};
  const prev=old.at(-1)?.doc;
- const oldKeys=new Set(prev?.rows.map(x=>JSON.stringify([x.packetDigest,x.receiptDigest,x.offerId,x.side]))??[]);
- const newKeys=new Set(doc.rows.map(x=>JSON.stringify([x.packetDigest,x.receiptDigest,x.offerId,x.side])));
- if([...oldKeys].some(k=>!newKeys.has(k))&&g.diagnostics.conflict+g.diagnostics.invalid===0)return {...out,status:"prior_grade_not_reverified"};
+ const oldKeys=new Set(prev?.rows.map(identity)??[]);
+ const newKeys=new Set(doc.rows.map(identity));
+ const removed=[...oldKeys].filter(k=>!newKeys.has(k));
+ out.priorGradeQuarantined=removed.filter(k=>g.quarantinedBindings.has(k)).length;
+ out.priorGradeMissing=removed.length-out.priorGradeQuarantined;
+ // A conflict on one exact offer must never authorize deleting a different
+ // prior grade whose official evidence was simply absent from this read.
+ if(out.priorGradeMissing)return {...out,status:"prior_grade_not_reverified"};
  if(prev&&JSON.stringify([prev.sources,prev.rows])===JSON.stringify([doc.sources,doc.rows]))return {...out,status:"unchanged_independent_grade_readback"};
  if(old.length>=GRADE_CAP-1||protectedWindow(clock()))return {...out,status:"grade_index_budget_or_protected"};
  const gb=enc(doc),gd=sha(gb);
@@ -334,4 +339,5 @@ async function fitArchivedDays(a,{clock=Date.now,protectedWindow=()=>true,lookba
  return {...out,...await publishFit(a,p.pairs,{clock,protectedWindow})};
 }
 module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays};
+
 

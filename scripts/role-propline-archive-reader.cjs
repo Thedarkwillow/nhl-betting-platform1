@@ -18,6 +18,25 @@ function laneDiagnostics(d,lane){
  };
  return {count,read,parse,receipt};
 }
+// Preserve the exact admission predicates while attributing each excluded
+// primary claim to one first failing stage. Expected lineup rows separately
+// remain eligible only for the existing detached NBA projection path.
+function admitsRow(x,p,r,sport,at,lane,count){
+ const reject=k=>{count("Row"+k);return false;};
+ if(x.sport!==sport)return reject("SportMismatch");
+ if(x.providerStatus!==(lane==="Lineup"?"confirmed":"reported"))return reject("StatusExcluded");
+ if(!(lane==="Lineup"?["out","available","nba_published_starter","nba_not_listed_starter","announced_qb","announced_starter","confirmed_goalie"]:["out","doubtful","questionable"]).includes(x.kind))return reject("KindExcluded");
+ if(lane==="Injury"&&!["current_team_injury_report","nba_official_game_injury_report"].includes(x.reportScope))return reject("ScopeExcluded");
+ if(!(x.identityDigests?.length>=2&&x.identityDigests.every(valid)&&new Set(x.identityDigests).size>=2))return reject("IdentityUnverified");
+ if(sport==="NFL"&&!valid(x.nflIdentityDigest))return reject("NFLIdentityUnverified");
+ if(x.observedAt!==p.observedAt)return reject("ObservationMismatch");
+ if(!(dt(x.reportedAt)<=dt(x.observedAt)))return reject("ReportClockUnverified");
+ const game=dt(x.startAt);
+ if(!Number.isFinite(game))return reject("GameClockInvalid");
+ if(!(dt(r.retainedAt)<game-900000))return reject("ReceiptCutoff");
+ if(!(dt(at)<game-900000))return reject("AsOfCutoff");
+ return true;
+}
 async function readLineups(a,sport,at,{diagnostics=null,projectedRows=null}={}){
  const {count,read,parse,receipt}=laneDiagnostics(diagnostics,"Lineup");
  // Most recent verified packet, including empty snapshots: never revive an
@@ -31,7 +50,7 @@ async function readLineups(a,sport,at,{diagnostics=null,projectedRows=null}={}){
   count("ReceiptVerified");count("SourceRows",p.rows.length);
   count("ExpectedRows",p.rows.filter(x=>x?.providerStatus==="expected").length);
   count("ConfirmedRows",p.rows.filter(x=>x?.providerStatus==="confirmed").length);
-  const rows=p.rows.filter(x=>x.sport===sport&&x.providerStatus==="confirmed"&&["out","available","nba_published_starter","nba_not_listed_starter","announced_qb","announced_starter","confirmed_goalie"].includes(x.kind)&&x.identityDigests?.length>=2&&x.identityDigests.every(valid)&&new Set(x.identityDigests).size>=2&&(sport!=="NFL"||valid(x.nflIdentityDigest))&&x.observedAt===p.observedAt&&dt(x.reportedAt)<=dt(x.observedAt)&&dt(r.retainedAt)<dt(x.startAt)-900000&&dt(at)<dt(x.startAt)-900000).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));
+  const rows=p.rows.filter(x=>admitsRow(x,p,r,sport,at,"Lineup",count)).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));
   // The expected starter rows are independent, projected-only evidence.
   // Do not append them to the actionable/confirmed lineup or injury claims.
   if(sport==="NBA"&&projectedRows){
@@ -55,7 +74,7 @@ async function readInjuries(a,sport,at,{diagnostics=null}={}){
   const p=parse(b,"Packet");if(p.kind!=="restricted_propline_injuries_v1"||p.sport!==sport||p.sourceUrl!==endpoint(sport).replace("/lineups","/injuries")||!valid(p.sourceDigest)||p.positiveParticipationVerified!==false||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt))){count("PacketContractInvalid");throw Error("propline_injury_contract");}
   const raw=await read(a,k+"/raw-"+p.sourceDigest+".json",{missingOk:true});if(!raw||sha(raw)!==p.sourceDigest){count("RawDigestInvalid");throw Error("propline_injury_raw_digest");}
   count("ReceiptVerified");count("SourceRows",p.rows.length);
-  const rows=p.rows.filter(x=>x.sport===sport&&x.providerStatus==="reported"&&["out","doubtful","questionable"].includes(x.kind)&&["current_team_injury_report","nba_official_game_injury_report"].includes(x.reportScope)&&x.identityDigests?.length>=2&&x.identityDigests.every(valid)&&new Set(x.identityDigests).size>=2&&(sport!=="NFL"||valid(x.nflIdentityDigest))&&x.observedAt===p.observedAt&&dt(x.reportedAt)<=dt(x.observedAt)&&dt(r.retainedAt)<dt(x.startAt)-900000&&dt(at)<dt(x.startAt)-900000).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));
+  const rows=p.rows.filter(x=>admitsRow(x,p,r,sport,at,"Injury",count)).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));
   count("AdmittedRows",rows.length);
   count("OfficialGameRows",rows.filter(x=>x.reportScope==="nba_official_game_injury_report").length);
   return rows;

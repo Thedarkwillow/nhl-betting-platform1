@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-25T06:28:21Z",
+  "updatedAt": "2026-12-25T09:17:07Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -844,7 +844,7 @@
     {
       "id": "cm-eval-report-runtime-and-publish-hold",
       "task": "RP-EVAL-RUNTIME-TIMEOUTS (chronological, V2, V3, V5 reports)",
-      "check": "2026-12-17 03:30 UTC: chronological report timeout 35->180 plus protected-window skip; V2 180->300, V3 240->355, V5 170->300; all four get the V4 publish hold (#1239 pattern). Accept: next chronological report success and V2/V3/V5 reports success on main."
+      "check": "2026-12-17 03:30 UTC: chronological report timeout 35->180 plus protected-window skip; V2 180->300, V3 240->355, V5 170->300; all four get the V4 publish hold (#1239 pattern). Accept: next chronological report success and V2/V3/V5 reports success on main. 2026-12-25: chronological 180->355 and V2 300->355 because scoring plus the publish hold no longer fits (run 51583554454)."
     },
     {
       "id": "cm-settlement-read-guard",
@@ -953,35 +953,32 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-25T06:28:21Z",
-    "task": "Skip late repeat pregame snapshots",
+    "at": "2026-12-25T09:17:07Z",
+    "task": "Chronological and V2 report time limits",
     "paths": [
-      "scripts/snapshot-already-covered.cjs",
-      "test/snapshot-already-covered.test.cjs",
-      ".github/workflows/challenger-pregame-snapshot.yml (clock gate and job conditions only)"
+      ".github/workflows/model-challenger-evaluation.yml (timeout only)",
+      ".github/workflows/challenger-v2-evaluation.yml (timeout only)",
+      "test/eval-workflow-publish-hold.test.cjs"
     ],
-    "branch": "claude/project-thread-mqkdb9",
-    "lastVerified": "Archive replay in run 51738414111: 14 of 43 snapshots skipped, zero new offers lost. Backlog 05:01Z: 31,450 rows, all future games.",
-    "running": [
-      51722492832,
-      51733850470
-    ],
-    "nextSafeStep": "Read the Dec 25 03:50 PT grade and 07:45 PT snapshot, then the first late cron snapshot run on merged code. Do not dispatch duplicates.",
+    "branch": "claude/project-thread-e12cyo",
+    "lastVerified": "Run 51583554454 scored for 110 minutes, then was cancelled 69 minutes into an 89-minute publish hold by its 180-minute limit. Backlog 2026-12-25 07:53Z: 30,247 rows, of which 957 belong to the Dec 24 PT NFL game (758 have an exact final, 199 wait for player data); the rest are future games.",
+    "running": [],
+    "nextSafeStep": "Accept when a chronological run that lands in a protected window publishes after its hold. Then read the Dec 25 03:50 PT grade, the 07:45 PT snapshot and the first late cron snapshot (#1565). Do not dispatch duplicates.",
     "previous": {
-      "at": "2026-12-25T03:17:19Z",
-      "task": "Acceptance check only, no code change",
+      "at": "2026-12-25T06:28:21Z",
+      "task": "Skip late repeat pregame snapshots",
       "paths": [
-        "coordination/claude-models.json",
-        "docs/development-reports/2026-12-24-claude-models.md"
+        "scripts/snapshot-already-covered.cjs",
+        "test/snapshot-already-covered.test.cjs",
+        ".github/workflows/challenger-pregame-snapshot.yml (clock gate and job conditions only)"
       ],
-      "branch": "claude/project-thread-safspr",
-      "lastVerified": "Full regression 51711976372 passed on main 18c12985. Backlog 02:09Z: 31,450 rows, all future games.",
+      "branch": "claude/project-thread-mqkdb9",
+      "lastVerified": "Archive replay in run 51738414111: 14 of 43 snapshots skipped, zero new offers lost. Backlog 05:01Z: 31,450 rows, all future games.",
       "running": [
-        51689573730,
-        51700867196,
-        51713207359
+        51722492832,
+        51733850470
       ],
-      "nextSafeStep": "Read the Dec 25 03:50 PT grade and 07:45 PT snapshot. Leave the forecast-conflict causes to ChatGPT (#1558) and read its counts before proposing anything. Do not dispatch duplicates."
+      "nextSafeStep": "Read the Dec 25 03:50 PT grade and 07:45 PT snapshot, then the first late cron snapshot run on merged code. Do not dispatch duplicates."
     }
   }
 }

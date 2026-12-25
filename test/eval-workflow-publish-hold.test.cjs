@@ -15,4 +15,6 @@ for(const f of files)test(`${f} report skips windows and holds publish`,()=>{
   for(const b of guarded)assert.match(b,/if: steps\.window\.outputs\.skip != '1'/,`unguarded step: ${b.split("\n")[0]}`);
   assert.match(report,/-ge 350 \] && \[ "\$m" -lt 460 \]; then end=460; elif \[ "\$m" -ge 530 \] && \[ "\$m" -lt 640 \]; then end=640/);
   const t=Number((report.match(/timeout-minutes: (\d+)/)||[])[1]);assert.ok(t>=180&&t<=360,`${f} report timeout ${t}`);
+  // Scoring and the hold share one budget here: on Dec 24 a 110-minute score plus an 89-minute hold passed a 180-minute limit.
+  if(!/\n  (?:part|worker|prepare):/.test(s))assert.ok(t>=300,`${f} scores inside its report job, so ${t} minutes is too short for a hold`);
 });

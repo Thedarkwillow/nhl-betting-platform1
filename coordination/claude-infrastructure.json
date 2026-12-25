@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-25T19:00:00Z",
+  "updatedAt": "2026-12-25T21:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -531,7 +531,7 @@
     "cg-20261224-watchlist-final-membership-reopen (received 2026-12-24 20:50 UTC by the scheduled run; candidate patch applied unchanged on claude-infra/2026-12-24-watchlist-final-reopen; focused 31/31, new 3 fail on unmodified source; workflow suite 88/88; production acceptance pending ordinary record runs)",
     "cg-20261224-readiness-acceptance-distinction (received 2026-12-24 20:50 UTC; acceptance met by 11:20 PT context run 51651791403 with full NFL phases; see productionAcceptance on ci-20261224-readiness-nfl-history-oom)"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -583,17 +583,16 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-25T19:00:00Z",
-    "task": "10:45 PT scheduled run: Dec 25 operational briefing",
+    "at": "2026-12-25T21:55:00Z",
+    "task": "13:45 PT scheduled run: status check",
     "paths": [
       "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-25-claude-infrastructure.md",
-      "docs/development-reports/2026-12-25-operational-briefing.md"
+      "docs/development-reports/2026-12-25-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-25-briefing",
-    "lastVerified": "Odds API 6 AM 51796908755 and 9 AM 51819137620: 7 events each (NBA 3, NHL 2, NFL 2) archived with readback, 280 credits each, 5,745 left. Watchlist record 51792598687: 12-24 Goblin 2 / Standard 1 parts left, 0 failed, 0 unconfirmed. Elite Strikers 51792598834 production_delivered, all destinations verified. Only failures: Neon quota lock, NHL rankings publish race (recovered).",
+    "branch": "claude-infra/2026-12-25-1345-checkpoint",
+    "lastVerified": "Dec 24 watchlist record completed in run 51832667055 (18:56Z): Goblin 10 messages and Standard 9 messages, 0 remaining, 0 failed, 0 unconfirmed. Since 19:00Z the latest Finals watchdog, Elite Strikers, NHL Dashboard and paper grade summary runs succeeded; the cancellations were superseded runs. Neon intake failures 51835947637 and 51849078639 are the known connection lock.",
     "running": [],
-    "next": "Confirm the 12-24 watchlist record completes after 10:40 PT. Neon locked until 2027-01-01 (branch 580 MB)."
+    "next": "Neon stays locked until 2027-01-01 (branch 580 MB). Dec 25 watchlist record is pending finals."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

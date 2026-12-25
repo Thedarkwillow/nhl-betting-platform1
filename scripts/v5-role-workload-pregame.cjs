@@ -8,20 +8,47 @@ const MODEL="v5_role_workload",CONTROL="v5_role_parent",PREFIX="morning/challeng
 const key=x=>JSON.stringify([x.platform,x.offerId,x.asOf,x.sport,x.market,x.tier,x.line,dt(x.startAt)]);
 const same=(x,y)=>String(x.playerId)===String(y.playerId)&&String(x.eventId)===String(y.eventId)&&x.team===y.team&&x.opponent===y.opponent;
 const clamp=x=>Math.min(.99999,Math.max(.00001,x)),conditional=p=>p&&p.higher+p.lower>0?p.higher/(p.higher+p.lower):null;
-function latestParents(docs,at){
- const out=new Map();
+const bump=(o,k)=>o[k]=(o[k]??0)+1;
+function latestParents(docs,at,diag={}){
+ const out=new Map(),cut=dt(at);
+ Object.assign(diag,{documents:docs.length,validDocuments:0,rows:0,selected:0,conflictingKeys:0,documentRejected:{},rowRejected:{},bySport:Object.fromEntries(sports.map(s=>[s,{rows:0,selected:0,rejected:{}}]))});
  for(const d of docs){
-  if(d.kind!=="restricted_v5_pregame_rescore_v1"||!/^([a-f0-9]{16})$/.test(d.revisions?.v5_pregame??"")||!(dt(d.clock)<=dt(d.completedAt)&&dt(d.completedAt)<=dt(d.readbackAt)&&dt(d.readbackAt)<=dt(at)))continue;
+  const dc=dt(d.clock),completed=dt(d.completedAt),readback=dt(d.readbackAt);
+  const reason=d.kind!=="restricted_v5_pregame_rescore_v1"?"otherKind":!/^([a-f0-9]{16})$/.test(d.revisions?.v5_pregame??"")?"revision":!(dc<=completed&&completed<=readback)?"clock":!(readback<=cut)?"afterCutoff":null;
+  if(reason){bump(diag.documentRejected,reason);continue;}
+  diag.validDocuments++;
   for(const r of d.rows??[]){
-   if(!sports.includes(r.sport)||typeof r.asOf!=="string"||!(dt(r.asOf)<=dt(d.clock))||!(dt(r.startAt)>dt(at)+15*MIN&&dt(r.startAt)<=dt(at)+180*MIN)||!Number.isFinite(r.pHigher?.v5_pregame)||r.pHigher.v5_pregame<0||r.pHigher.v5_pregame>1)continue;
+   diag.rows++;const sport=sports.includes(r.sport)?diag.bySport[r.sport]:null,st=dt(r.startAt);
+   if(sport)sport.rows++;
+   const why=!sports.includes(r.sport)?"sport":typeof r.asOf!=="string"||!(dt(r.asOf)<=dc)?"offerClock":!Number.isFinite(st)?"startClock":!(st>cut+15*MIN)?"atOrInsideCutoff":!(st<=cut+180*MIN)?"beyondHorizon":!Number.isFinite(r.pHigher?.v5_pregame)||r.pHigher.v5_pregame<0||r.pHigher.v5_pregame>1?"probability":null;
+   if(why){bump(diag.rowRejected,why);if(sport)bump(sport.rejected,why);continue;}
    const k=key(r),old=out.get(k),next={row:r,doc:d};
-   if(!old||dt(d.readbackAt)>dt(old.doc.readbackAt))out.set(k,next);
-   else if(dt(d.readbackAt)===dt(old.doc.readbackAt)&&(d.revisions.v5_pregame!==old.doc.revisions.v5_pregame||dt(d.clock)!==dt(old.doc.clock)||d.key!==old.doc.key||JSON.stringify(next.row)!==JSON.stringify(old.row)))out.set(k,{doc:d,row:null});
+   if(!old||readback>dt(old.doc.readbackAt))out.set(k,next);
+   else if(readback===dt(old.doc.readbackAt)&&(d.revisions.v5_pregame!==old.doc.revisions.v5_pregame||dc!==dt(old.doc.clock)||d.key!==old.doc.key||JSON.stringify(next.row)!==JSON.stringify(old.row)))out.set(k,{doc:d,row:null});
   }
  }
- return [...out.values()].filter(x=>x.row);
+ const selected=[...out.values()].filter(x=>x.row);
+ diag.selected=selected.length;diag.conflictingKeys=out.size-selected.length;
+ for(const p of selected)diag.bySport[p.row.sport].selected++;
+ return selected;
 }
 function uniqueOffers(rows){const out=new Map();for(const r of rows){const k=key(r),old=out.get(k);if(!out.has(k))out.set(k,r);else if(!old||!same(old,r))out.set(k,null);}return out;}
+// The legacy parent writer does not retain player/event/team columns. Keep
+// its unique exact freeze-key join separate from explicit parent ID proof,
+// and reject any contradiction if the parent actually retains identity.
+function bindParentOffers(parents,offered,diag={}){
+ Object.assign(diag,{parents:parents.length,bound:0,legacyIdentityNotRetained:0,rejected:{}});
+ const out=[];
+ for(const p of parents){
+  const k=key(p.row),g=offered.get(k);
+  if(!g){bump(diag.rejected,offered.has(k)?"offerConflict":"offerMissing");continue;}
+  const fields=["playerId","eventId","team","opponent"],ids=new Set(["playerId","eventId"]);
+  if(fields.some(f=>p.row[f]!=null&&(ids.has(f)?String(p.row[f])!==String(g[f]):p.row[f]!==g[f]))){bump(diag.rejected,"identityConflict");continue;}
+  if(fields.some(f=>p.row[f]==null))diag.legacyIdentityNotRetained++;
+  out.push({...p,offer:g});
+ }
+ diag.bound=out.length;return out;
+}
 async function readDepth(a,date,at,{historical=false}={}){
  const found=new Map();
  for(let i=0;i<200;i++){
@@ -105,13 +132,13 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const S=require("./challenger-pregame-snapshot.cjs"),V=require("./v5-pregame-rescore.cjs"),I=require("./current-independent-identity.cjs");
  const {dayClock}=require("./public-morning-readiness.cjs"),{immutable}=require("./morning-board-identity-join.cjs");
  const start=clock(),at=new Date(start).toISOString(),date=dayClock(start).date;if(S.protectedWindow(start))return {status:"protected_window_skip"};
- const previous=await V.readRescores(a,date),parents=latestParents(previous,at);
- if(!parents.length)return {status:"no_actual_parent_rows",date};
- const {events,digests}=await I.read(a,at);if(!digests.length)return {status:"identity_readback_missing",date};
+ const parentSelection={},parentJoin={},previous=await V.readRescores(a,date),parents=latestParents(previous,at,parentSelection);
+ if(!parents.length)return {status:"no_actual_parent_rows",date,parentSelection};
+ const {events,digests}=await I.read(a,at);if(!digests.length)return {status:"identity_readback_missing",date,parentSelection};
  const offered=uniqueOffers(await S.todaysRows(a,date));
  // Feature evidence is retained independently even when no adjustment has
  // enough prospective validation. Never turn raw rates into a probability.
- const profileParents=parents.flatMap(p=>{const g=offered.get(key(p.row));return g?[{...p,offer:g}]:[];});
+ const profileParents=bindParentOffers(parents,offered,parentJoin);
  let priorProfiles;
  try{priorProfiles=await require("./v5-prior-profile-evidence.cjs").capture(a,profileParents,events,at,{clock,protectedWindow:S.protectedWindow,immutable});}
  catch(e){priorProfiles={status:"prior_profile_evidence_failed",reason:/^[a-z_]+$/.test(e?.message??"")?e.message:"unclassified",paidRequests:0};}
@@ -125,7 +152,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const priorDepth=depth.size?await pastDepth(a,date,at,dayClock):new Map();
  for(const sport of sports){
   if(S.protectedWindow(clock()))return {status:"protected_window_skip",date};
-  const pp=parents.filter(p=>p.row.sport===sport&&!seen.has(key(p.row))).flatMap(p=>{const g=offered.get(key(p.row));return g?[{...p,offer:g}]:[];});
+  const pp=profileParents.filter(p=>p.row.sport===sport&&!seen.has(key(p.row)));
   const count=summary[sport]={selected:pp.length,sourceClaims:0,sourceDigests:0,changed:0,scored:0,held:0,noSupportedContext:0,depthRows:0,nbaStarterHistory:0,shotZoneSupported:0};
   if(!pp.length)continue;
   const board={sport,date,observedAt:at};
@@ -164,7 +191,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  }
  if(S.protectedWindow(clock()))return {status:"protected_window_skip",date,summary};
  const done=clock(),kept=output.filter(r=>dt(r.startAt)>done+15*MIN);
- if(!kept.length)return {status:"no_supported_prospective_rows",date,summary,priorProfiles,paidRequests:0};
+ if(!kept.length)return {status:"no_supported_prospective_rows",date,summary,priorProfiles,parentSelection,parentJoin,paidRequests:0};
  let archived=0;const revisions=new Map();
  // Code and source parent version identify genuine comparator revisions.
  const own=sha(Buffer.concat([__filename,require.resolve("../src/lineup-conditioned-research.cjs"),require.resolve("../src/nfl-depth-chart-context.cjs"),require.resolve("./lineup-conditioned-receipts.cjs"),require.resolve("./lineup-position-history.cjs"),require.resolve("./nba-shot-zone-paper.cjs"),require.resolve("./propline-nba-shot-rotation.cjs"),require.resolve("./role-propline-archive-reader.cjs"),require.resolve("../src/lineup-position-evidence.cjs"),require.resolve("../src/nfl-position-snap-evidence.cjs"),require.resolve("../src/nhl-power-play-evidence.cjs"),require.resolve("./collect-nhl-power-play-workload.cjs"),require.resolve("./nhl-pp-final-schedule.cjs")].map(f=>fs.readFileSync(f))));
@@ -179,8 +206,8 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   if(!indexed)throw Error("role_index_capacity");
   archived+=JSON.parse(doc).rows.filter(r=>dt(r.startAt)>dt(readbackAt)+15*MIN).length;
  }
- return {status:"role_workload_archive_readback",date,summary,priorProfiles,timelyRows:archived,paidRequests:0,researchOnly:true};
+ return {status:"role_workload_archive_readback",date,summary,priorProfiles,parentSelection,parentJoin,timelyRows:archived,paidRequests:0,researchOnly:true};
 }
 if(require.main===module)run(require("./morning-board-identity-join.cjs").archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"role_workload_failed",reason:/^[a-z_]+$/.test(e?.message??"")?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={run,adjustment,latestParents,uniqueOffers,readDepth,rankContrast};
+module.exports={run,adjustment,latestParents,uniqueOffers,bindParentOffers,readDepth,rankContrast};
 

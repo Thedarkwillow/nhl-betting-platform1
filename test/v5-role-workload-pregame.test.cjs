@@ -59,3 +59,23 @@ test("each exact depth row verifies its own source readback clock even with a sh
  }
  const f=make(false,true);a.equal((await V.readDepth(f.archive,date,now)).size,0);
 });
+
+test("empty parent selection exposes exclusive document and row reasons, plus sport-specific counts",()=>{
+ const diag={},badDoc={...doc,clock:"not-a-clock"},lateDoc={...doc,readbackAt:"2026-12-20T22:05:00Z"};
+ const rows=[row,{...row,offerId:"past",startAt:"2026-12-20T22:14:00Z"},{...row,offerId:"future",startAt:"2026-12-21T01:01:00Z"},{...row,offerId:"badclock",startAt:"invalid"},{...row,offerId:"asof",asOf:"2026-12-20T21:31:00Z"},{...row,offerId:"prob",pHigher:{}},{...row,offerId:"sport",sport:"MLB"},{...row,offerId:"unknown",sport:"__proto__"}];
+ const result=V.latestParents([{...doc,kind:"other"}, {...doc,revisions:{}},badDoc,lateDoc,{...doc,rows}],now,diag);
+ a.equal(result.length,1);
+ a.equal(diag.documents,5);a.equal(diag.validDocuments,1);
+ a.deepEqual(diag.documentRejected,{otherKind:1,revision:1,clock:1,afterCutoff:1});
+ a.deepEqual(diag.rowRejected,{atOrInsideCutoff:1,beyondHorizon:1,startClock:1,offerClock:1,probability:1,sport:2});
+ a.equal(diag.rows,8);a.equal(diag.selected,1);a.equal(diag.bySport.NBA.rows,6);a.equal(diag.bySport.NBA.selected,1);
+ const empty={};a.deepEqual(V.latestParents([],now,empty),[]);a.equal(empty.documents,0);a.equal(empty.selected,0);
+ const tied={};a.equal(V.latestParents([doc,{...doc,rows:[{...row,pHigher:{v5_pregame:.4}}]}],now,tied).length,0);a.equal(tied.conflictingKeys,1);
+});
+test("role parent exact source join quarantines explicit identity conflicts and reports legacy rows separately",()=>{
+ const offer={...row,playerId:"one",eventId:"game",team:"A",opponent:"B"},diag={};
+ const parents=[{row:{...row,playerId:"two"},doc},{row:{...row,eventId:"wrong"},doc},{row:{...row,team:"B"},doc},{row:{...row,offerId:"missing"},doc},{row:{...row,opponent:"C"},doc},{row,doc},{row:{...row,playerId:"one",eventId:"game",team:"A",opponent:"B"},doc}];
+ const bound=V.bindParentOffers(parents,V.uniqueOffers([offer]),diag);
+ a.equal(bound.length,2);a.equal(diag.bound,2);a.equal(diag.legacyIdentityNotRetained,1);a.deepEqual(diag.rejected,{identityConflict:4,offerMissing:1});
+ const conflict={};a.equal(V.bindParentOffers([{row,doc}],V.uniqueOffers([offer,{...offer,eventId:"other"}]),conflict).length,0);a.equal(conflict.rejected.offerConflict,1);
+});

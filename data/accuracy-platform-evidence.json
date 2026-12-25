@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_six_priority_accuracy_platform_evidence_desk_v1",
-  "generatedAt": "2026-12-24T23:39:32.027Z",
+  "generatedAt": "2026-12-25T23:11:54.719Z",
   "lastOfficialSlateDate": "2026-12-22",
   "lastOfficialGradePublishedAt": "2026-12-23T21:55:54.249Z",
   "cumulativeNhlTiers": {
@@ -134,7 +134,7 @@
     "modelPromoted": false
   },
   "collection": {
-    "pacificDate": "2026-12-24",
+    "pacificDate": "2026-12-25",
     "slots": {
       "06:00": {
         "status": "no_verified_full_capture",

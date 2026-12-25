@@ -14,7 +14,7 @@ test("archived receipts yield prior-only rates and reject invalid digests withou
  const entries=Array.from({length:6},(_,i)=>make(i)),mem=new Map(),base="morning/nba-espn-history-v1";
  for(const {target:t,d} of entries){const raw=Buffer.from(JSON.stringify(d)),h=createHash("sha256").update(raw).digest("hex").slice(0,16),key=base+"/games/2026-12/"+t.gameId+"-"+h+".json";mem.set(key,raw);mem.set(base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:2})));if(t.gameId==="105")mem.set(key,Buffer.from("{}"));}
  const archive={read:async k=>mem.get(k)??null,putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}},r=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>entries.map(x=>x.target),store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});
- a.equal(r.readbackGames,5);a.equal(r.invalid.foul_digest,1);a.equal(r.playersWithFiveGames,2);a.equal(r.paidRequests,0);
+ a.equal(r.readbackGames,5);a.equal(r.scopedTeams,2);a.equal(r.targetPoolGames,6);a.equal(r.targetPoolTeams,2);a.equal(r.attemptedTeams,2);a.equal(r.readbackTeams,2);a.equal(r.historicalStarterUniqueTeams,0);a.equal(r.invalid.foul_digest,1);a.equal(r.playersWithFiveGames,2);a.equal(r.paidRequests,0);
  const receipt=JSON.parse([...mem.entries()].find(([k])=>k.startsWith("morning/nba-espn-foul-research-v1/"))[1]);a.equal(receipt.rates.find(x=>x.team==="BOS").personalFoulsPer36,3.6);a.equal(receipt.rates[0].foulsDrawnPer36,null);a.equal(receipt.researchOnly,true);a.equal(r.indexedTeams,2);
  const before=await F.readTeam(archive,"BOS",at);a.equal(before,null);
  const after=await F.readTeam(archive,"BOS","2026-12-20T22:05:00Z");a.equal(after.rates.length,1);a.equal(after.rates[0].personalFoulsPer36,3.6);a.equal(after.rates[0].foulsDrawnPer36,null);a.equal(after.availableAt,at);a.equal(after.modelApproved,false);
@@ -93,10 +93,22 @@ test("explicit final starter five retained separately with immutable pre-asOf in
  const mem=new Map([[key,raw],[base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:12}))]]);
  const archive={read:async k=>mem.get(k)??null,putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}};
  const r=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>[t],store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});
- a.equal(r.historicalStarterTeams,2);a.equal(r.historicalStarterGames,1);a.equal(r.starterIndexedTeams,2);a.equal(r.indexedTeams,0);a.equal(r.paidRequests,0);
+ a.equal(r.historicalStarterTeams,2);a.equal(r.historicalStarterUniqueTeams,2);a.equal(r.historicalStarterGames,1);a.equal(r.starterIndexedTeams,2);a.equal(r.indexedTeams,0);a.equal(r.paidRequests,0);
  a.deepEqual(await F.readStarterTeam(archive,"BOS",at),[]);
  const later="2026-12-20T22:05:00Z",roles=await F.readStarterTeam(archive,"BOS",later);
  a.equal(roles.length,1);a.equal(roles[0].retainedAt,at);a.equal(roles[0].digest,r.digest);a.deepEqual(roles[0].starterIds,good[0].starterIds);a.equal(await F.readTeam(archive,"BOS",later),null);
  const idx=[...mem.keys()].find(k=>k.includes("/starter-index/")&&k.endsWith("/BOS.json"));mem.set(idx,Buffer.from(JSON.stringify({...JSON.parse(mem.get(idx)),digest:"b".repeat(64)})));
  await a.rejects(()=>F.readStarterTeam(archive,"BOS",later),/foul_profile_digest/);
+});
+
+
+test("wider archive-only team coverage never increases the prior bounded game read budget",async()=>{
+ const games=[make(0).target,make(1).target],calls=[];
+ const events=[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]},
+  {sport:"NBA",startAt:"2026-12-21T12:00:00Z",teams:[{code:"LAL"},{code:"DEN"}]}];
+ const archive={read:async k=>{calls.push(k);return null;},putIfAbsent:async()=>{throw Error("unexpected write");}};
+ const r=await F.run(archive,events,{clock:()=>at,targets:()=>games,maxGames:1,store:async()=>{throw Error("unexpected write");},protectedWindow:()=>false});
+ a.equal(r.scopedTeams,4);a.equal(r.targetPoolGames,2);a.equal(r.targetPoolTeams,2);
+ a.equal(r.candidateGames,1);a.equal(r.attemptedTeams,2);a.equal(r.readbackTeams,0);a.equal(r.missingArchive,1);
+ a.equal(calls.length,1);a.equal(r.requests,0);a.equal(r.paidRequests,0);
 });

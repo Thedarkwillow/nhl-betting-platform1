@@ -13,7 +13,10 @@ function scopes(events,at){
   const live=near.filter(e=>e.sport===sport);
   if(live.length){history[sport]={mode:"near_game",events:live};continue;}
   const next=verified.filter(e=>e.sport===sport&&dt(e.startAt)<=t+24*H).sort((a,b)=>dt(a.startAt)-dt(b.startAt));
-  const cut=next.length?Math.min(t+24*H,dt(next[0].startAt)+6*H):t;
+  // NBA historical receipts are archive-only here: prepare every independently
+  // verified next-24h game, even if there is a long gap between tipoffs. The
+  // same bounded historical scan applies; NHL and live collection are unchanged.
+  const cut=sport==="NBA"?t+24*H:next.length?Math.min(t+24*H,dt(next[0].startAt)+6*H):t;
   history[sport]={mode:"archive_only",events:next.filter(e=>dt(e.startAt)<=cut)};
  }
  return {near,history};
@@ -42,4 +45,5 @@ function diagnostics(events,digests,at,scope=scopes(events,at)){
  return {identityReceiptCount,reason,bySport};
 }
 module.exports={scopes,propLinePlan,diagnostics};
+
 

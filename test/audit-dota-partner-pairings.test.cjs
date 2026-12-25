@@ -17,7 +17,10 @@ test("a met pair has no reason; every other bound game gets exactly one",async()
  for(const [later,reason] of [
   [[],"archive_ends_before_window_closes"],
   [[map(500,"2026-12-23T21:00:00Z",{r:8,d:9})],"no_archived_map_for_either_team"],
-  [[map(500,"2026-12-23T22:00:00Z")],"met_at_another_time_within_24h"],
+  [[map(500,"2026-12-23T22:00:00Z")],"met_later_within_24h"],
+  [[map(500,"2026-12-23T14:00:00Z"),map(501,"2026-12-23T21:00:00Z",{r:8,d:9})],"met_earlier_within_24h"],
+  // An earlier series alone does not explain a window the archive has not reached.
+  [[map(500,"2026-12-23T14:00:00Z")],"archive_ends_before_window_closes"],
   [[map(500,"2026-12-23T16:10:00Z",{r:8})],"same_lineups_under_other_team_ids"],
   [[map(500,"2026-12-23T16:10:00Z",{r:9,d:8,t1:T2,t2:T1})],"same_lineups_under_other_team_ids"],
   [[map(500,"2026-12-23T16:10:00Z",{d:9,t2:other})],"one_team_met_someone_else"],

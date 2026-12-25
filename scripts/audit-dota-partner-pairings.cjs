@@ -12,13 +12,17 @@ function meeting(bound,history){
  const day=history.filter(d=>near(d,start,-24*HOUR,24*HOUR)),slot=day.filter(d=>near(d,start,-HOUR/2,4*HOUR));// slot: the same window as laterSeries
  const pair=d=>teams(d).includes(teamId)&&teams(d).includes(opponentTeamId);
  if(slot.some(pair))return "met";
- if(day.some(pair))return "met_at_another_time_within_24h";
+ // Later: the series moved or was still to come at the offered start. Earlier: another series, which says nothing about this
+ // one until the archive reaches past the window.
+ const closed=history.some(d=>dt(d?.startTime)>start+4*HOUR);
+ if(day.some(d=>pair(d)&&dt(d.startTime)>start+4*HOUR))return "met_later_within_24h";
+ if(closed&&day.some(pair))return "met_earlier_within_24h";
  // The same offered players on opposite sides, but archived under a different team id.
  const side=t=>new Set(bound.filter(b=>b.teamId===t).map(b=>b.accountId)),own=side(teamId),opp=side(opponentTeamId);
  const count=(d,ids,t)=>(d.players??[]).filter(p=>ids.has(p.accountId)&&p.teamId===t).length;
  if(slot.some(d=>[teams(d),teams(d).reverse()].some(([x,y])=>count(d,own,x)>=MIN_LINEUP&&count(d,opp,y)>=MIN_LINEUP)))return "same_lineups_under_other_team_ids";
  if(slot.some(d=>teams(d).some(t=>t===teamId||t===opponentTeamId)))return "one_team_met_someone_else";
- return history.some(d=>dt(d?.startTime)>start+4*HOUR)?"no_archived_map_for_either_team":"archive_ends_before_window_closes";
+ return closed?"no_archived_map_for_either_team":"archive_ends_before_window_closes";
 }
 async function audit(a,keys,pros,{readHistory=()=>require("./collect-opendota-pro-history.cjs").readAll(a)}={}){
  const history=await readHistory(),r=await P.audit(a,keys,pros,{readHistory:async()=>history});

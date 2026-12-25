@@ -250,7 +250,7 @@ function setupReconcileAttempt(mode){
  const saved=new Map(),calls=[],arc={read:async k=>saved.get(k)??null,putIfAbsent:async(k,b)=>{if(!saved.has(k))saved.set(k,b);}};
  const mod={exports:{}},req=k=>k==="./morning-board-identity-join.cjs"?{archiveFrom(){},immutable:async(a,k,b)=>a.putIfAbsent(k,b)}:k==="./report-native-workload-matchup.cjs"?{archive:()=>[doc]}:require(k);
  vm.runInNewContext(fs.readFileSync(file,"utf8"),{require:req,module:mod,__dirname:".",Buffer,fetch,AbortSignal,Intl,Date,setTimeout,process,console,JSON});
- const client=async url=>{calls.push(url);const s=summary(target),b=s.boxscore.players[0].statistics[0];if(bad){if(mode==="identity")b.athletes[0].athlete.displayName="Unmatched";b.athletes[0].stats[b.labels.indexOf("AST")]="99";}
+ const client=async url=>{calls.push(url);const s=summary(target),b=s.boxscore.players[0].statistics[0];if(bad){if(mode==="http"&&url.includes("/scoreboard"))return {status:503};if(mode==="no_pair")s.header.competitions[0].competitors[0].team.abbreviation="XXX";else if(mode==="clock")s.header.competitions[0].date=new Date(Date.parse(target.startAt)+60000).toISOString();else{if(mode==="identity")b.athletes[0].athlete.displayName="Unmatched";b.athletes[0].stats[b.labels.indexOf("AST")]="99";}}
   return {status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(url.includes("/scoreboard")?{events:[{id:"401",competitions:s.header.competitions}]}:s))};};
  return {saved,calls,doc,good:()=>{bad=false},tomorrow:()=>{at="2026-12-25T09:00:00Z"},run:()=>mod.exports.collect(arc,{client,pause:async()=>{},now:()=>new Date(at)})};
 }
@@ -263,5 +263,27 @@ test("same exact target identity/box disagreement holds only that UTC day and pr
   p.saved.set(k,Buffer.from("{"));const z=await p.run();a.equal(z.reconcileAttemptUnverified,1);a.equal(z.requests,0);a.equal(z.archived,0);
   p.good();if(mode==="identity")p.tomorrow();else p.doc.revision="corrected";
   const finish=await p.run();a.equal(finish.archived,1);a.equal(finish.requests,2);
+ }
+});
+
+
+test("an exact final target with a different scoreboard game clock is held only for the same UTC day",async()=>{
+ for(const recover of ["new_day","corrected_target"]){
+  const p=setupReconcileAttempt("clock"),x=await p.run();
+  a.equal(x.scoreboardRejects.no_exact_game_clock,1);a.equal(x.requests,1);a.equal(x.archived,0);
+  const y=await p.run();a.equal(y.scoreboardClockAttemptsHeld,1);a.equal(y.requests,0);a.equal(y.archived,0);
+  const k=[...p.saved.keys()].find(k=>k.includes("/scoreboard-clock-attempts/"));a.ok(k);
+  p.saved.set(k,Buffer.from("{"));const z=await p.run();a.equal(z.scoreboardClockAttemptUnverified,1);a.equal(z.requests,0);
+  p.good();if(recover==="new_day")p.tomorrow();else p.doc.revision="corrected";
+  const finish=await p.run();a.equal(finish.archived,1);a.equal(finish.requests,2);
+ }
+});
+
+test("temporary HTTP or absent team pair does not create a deterministic clock hold",async()=>{
+ for(const mode of ["http","no_pair"]){
+  const p=setupReconcileAttempt(mode),x=await p.run();
+  a.equal(x.archived,0);a.equal(x.requests,1);
+  a.ok(![...p.saved.keys()].some(k=>k.includes("/scoreboard-clock-attempts/")));
+  p.good();a.equal((await p.run()).archived,1);
  }
 });

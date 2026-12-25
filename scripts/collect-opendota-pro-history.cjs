@@ -1,11 +1,15 @@
 "use strict";
 // OpenDota professional match history (free public API; stays far inside the free tier: <=150 requests per run,
 // 2 s apart; a 429 at 1.1 s pacing on Dec 8 stopped the run cleanly). Walks /proMatches backwards from the newest match. Each run resumes below the lowest match id
-// reached by earlier runs (checkpoint chain cursor-1, cursor-2, ...), so history advances and nothing is fetched
+// reached by earlier runs (checkpoint chain cursor-v2/1, cursor-v2/2, ...), so history advances and nothing is fetched
 // twice (per-match done markers). Each match (one Dota 2 map) is archived with per-player map statistics.
 const crypto=require("node:crypto");
 const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
 const OD="https://api.opendota.com/api",BASE="morning/esports-opendota-pro-v1";
+// Second checkpoint chain. The first one (BASE/cursor/) moved below a whole page even when the request cap stopped the run
+// inside it, so the rest of that page was never fetched. This chain restarts at the newest match and walks the same range
+// again; done markers mean that only the skipped matches are requested.
+const CURSOR=BASE+"/cursor-v2/";
 const sha=b=>crypto.createHash("sha256").update(b).digest("hex");
 const int=x=>Number.isSafeInteger(x);
 function matchDoc(m,observedAt){
@@ -31,30 +35,32 @@ async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)
   const r=await client(url,{headers:{Accept:"application/json","User-Agent":"nhl-betting-platform1-research/1.0"},signal:AbortSignal.timeout(30000)});
   if(r.status===429||r.status===403){report.stopped="http_"+r.status;return null;}if(r.status!==200)return {status:r.status};return {status:200,bytes:Buffer.from(await r.arrayBuffer())};};
  // Checkpoint chain: the lowest match id reached so far.
- let n=0,cursor=null;for(;;){const c=await a.read(BASE+"/cursor/"+(n+1)+".json",{missingOk:true});if(!c)break;n++;cursor=JSON.parse(c.toString()).lowestMatchId;}
+ let n=0,cursor=null;for(;;){const c=await a.read(CURSOR+(n+1)+".json",{missingOk:true});if(!c)break;n++;cursor=JSON.parse(c.toString()).lowestMatchId;}
  report.cursorFrom=cursor;let lowest=cursor;
  const pages=[null,cursor].filter((x,i)=>i===0||x);// newest page first (new matches), then continue below the cursor
  for(const start of pages){let below=start;
   for(let p=0;p<20&&!report.stopped;p++){
    const r=await get(OD+"/proMatches"+(below?"?less_than_match_id="+below:""));if(!r||r.status!==200)break;report.pages++;
    const list=JSON.parse(r.bytes.toString()).filter(x=>int(x?.match_id));if(!list.length)break;report.listed+=list.length;
-   let fresh=0;
+   list.sort((x,y)=>y.match_id-x.match_id);let fresh=0,cut=null;
    for(const x of list){
     if(await a.read(BASE+"/done/"+x.match_id+".json",{missingOk:true})){report.alreadyDone++;continue;}
-    const d=await get(OD+"/matches/"+x.match_id);if(!d)break;if(d.status!==200){report.rejected["http_"+d.status]=(report.rejected["http_"+d.status]??0)+1;continue;}
+    const d=await get(OD+"/matches/"+x.match_id);if(!d){cut=x.match_id;break;}if(d.status!==200){report.rejected["http_"+d.status]=(report.rejected["http_"+d.status]??0)+1;continue;}
     let doc;try{doc=matchDoc(JSON.parse(d.bytes.toString()),now().toISOString());}catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"parse_failed";report.rejected[k]=(report.rejected[k]??0)+1;
      await immutable(a,BASE+"/done/"+x.match_id+".json",Buffer.from(JSON.stringify({matchId:x.match_id,rejected:k})+"\n"));continue;}
     const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/matches/"+doc.startTime.slice(0,7)+"/"+doc.matchId+"-"+sha(bytes).slice(0,16)+".json";
     await immutable(a,key,bytes);await immutable(a,BASE+"/done/"+x.match_id+".json",Buffer.from(JSON.stringify({matchId:x.match_id,key})+"\n"));
     archivedKeys.push(key);report.archived++;fresh++;if(!report.oldestStart||doc.startTime<report.oldestStart)report.oldestStart=doc.startTime;
    }
-   below=Math.min(...list.map(x=>x.match_id));if(lowest===null||below<lowest)lowest=below;
-   if(start===null&&fresh===0)break;// newest pages already known: jump to the cursor
+   below=Math.min(...list.map(x=>x.match_id));
+   const reached=cut===null?below:cut+1;if(lowest===null||reached<lowest)lowest=reached;// an unfetched match stays below the checkpoint
+   if(cut!==null)report.leftForNextRun=list.filter(x=>x.match_id<=cut).length;
+   if(start===null&&cursor!==null&&fresh===0)break;// newest pages already known: jump to the cursor
   }
  }
  if(archivedKeys.length){let k=0;while(await a.read(BASE+"/index/"+(k+1)+".json",{missingOk:true}))k++;
   await immutable(a,BASE+"/index/"+(k+1)+".json",Buffer.from(JSON.stringify({keys:archivedKeys,at:now().toISOString()})+"\n"));report.indexPart=k+1;}
- if(lowest!==null&&lowest!==cursor){await immutable(a,BASE+"/cursor/"+(n+1)+".json",Buffer.from(JSON.stringify({lowestMatchId:lowest,at:now().toISOString()})+"\n"));report.cursorTo=lowest;}
+ if(lowest!==null&&lowest!==cursor){await immutable(a,CURSOR+(n+1)+".json",Buffer.from(JSON.stringify({lowestMatchId:lowest,at:now().toISOString()})+"\n"));report.cursorTo=lowest;}
  return report;
 }
 // Storage has no list API: each run appends an immutable index part (index/1, index/2, ...) naming its archived keys.

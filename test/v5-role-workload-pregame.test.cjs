@@ -37,3 +37,25 @@ test("role parent offer observation must precede the parent forecast and conflic
  const newer={...doc,readbackAt:"2026-12-20T21:37:00Z",revisions:{v5_pregame:"b".repeat(16)}};
  a.equal(V.latestParents([doc,newer],now)[0].doc.revisions.v5_pregame,"b".repeat(16));
 });
+
+test("each exact depth row verifies its own source readback clock even with a shared immutable source",async()=>{
+ const {createHash}=require("node:crypto"),sha=b=>createHash("sha256").update(b).digest("hex"),bytes=o=>Buffer.from(JSON.stringify(o)+"\n"),date="2026-12-20",prefix="morning/nfl-depth-chart-research-v1/"+date;
+ const make=(reverse=false,corrupt=false)=>{
+  const map=new Map(),source=bytes({kind:"team_published_unconfirmed_depth_chart",team:"KC",sha256:"a".repeat(64),readAt:"2026-12-20T21:30:00Z"}),digest=sha(source),key=prefix+"/sources/KC/"+digest+".json";
+  map.set(key,corrupt?Buffer.from("tampered"):source);
+  const good={...row,sport:"NFL",team:"KC",market:"passing_yards",offerId:"good",source:{key,digest,readbackAt:"2026-12-20T21:31:00Z"}};
+  const bad={...good,offerId:"bad",source:{key,digest,readbackAt:"2026-12-20T21:29:00Z"}};
+  const missing={...good,offerId:"missing",source:{key,digest}};
+  const d=bytes({kind:"restricted_nfl_depth_chart_research_v1",date,startedAt:"2026-12-20T21:20:00Z",completedAt:"2026-12-20T21:35:00Z",rows:reverse?[bad,good,missing]:[good,bad,missing]});
+  const pd=sha(d),pk=prefix+"/predictions/"+pd+".json",rk=prefix+"/receipts/"+pd+".json",rb=bytes({kind:"restricted_nfl_depth_chart_research_receipt_v1",digest:pd,key:pk,readbackAt:"2026-12-20T21:36:00Z"});
+  map.set(pk,d);map.set(rk,rb);map.set(prefix+"/index/0.json",bytes({digest:pd,receiptDigest:sha(rb),receiptKey:rk}));
+  let reads=0;
+  return {archive:{read:async k=>{if(k===key)reads++;return map.get(k)??null;}},reads:()=>reads};
+ };
+ for(const reverse of [false,true]){
+  const f=make(reverse),r=await V.readDepth(f.archive,date,now);
+  a.deepEqual([...r.values()].map(x=>x.row?.offerId),["good"]);
+  a.equal(f.reads(),1);
+ }
+ const f=make(false,true);a.equal((await V.readDepth(f.archive,date,now)).size,0);
+});

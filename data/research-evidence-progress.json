@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_research_progress_counts_v1",
-  "generatedAt": "2026-12-25T20:27:38.863Z",
+  "generatedAt": "2026-12-25T21:28:45.735Z",
   "sourceReportAt": "2026-11-25T10:01:27.262Z",
   "periodHistory": {
     "accountedDays": 261,
@@ -91,13 +91,13 @@
   },
   "selectiveAccuracy": {
     "kind": "public_selective_accuracy_first_git_counts_v1",
-    "nhlReportAt": "2026-12-25T20:03:10.027Z",
+    "nhlReportAt": "2026-12-25T20:27:52.783Z",
     "nflReportAt": "2026-12-25T18:00:13.333Z",
     "nhl": {
-      "registered": 2015,
-      "eligible": 474,
-      "abstained": 1541,
-      "pending": 18,
+      "registered": 2041,
+      "eligible": 478,
+      "abstained": 1563,
+      "pending": 22,
       "decided": 456
     },
     "nfl": {
@@ -115,7 +115,7 @@
   },
   "modelIdeas": {
     "kind": "public_open_model_research_coverage_v1",
-    "sourceReportAt": "2026-12-25T20:03:11.351Z",
+    "sourceReportAt": "2026-12-25T20:27:53.964Z",
     "nhl": {
       "fullRosterAuditAvailable": true,
       "completeOfficialGames": 1872,
@@ -147,7 +147,7 @@
   },
   "goblinFuture": {
     "kind": "public_goblin_independent_future_research_counts_v1",
-    "sourceReportAt": "2026-12-25T19:56:35.024Z",
+    "sourceReportAt": "2026-12-25T20:34:36.068Z",
     "nhl": {
       "sourceEligible": false,
       "examined": 0,
@@ -291,43 +291,10 @@
     "nfl": {
       "supportedOpportunityResearchImplemented": true,
       "freshFullPlayerIdentityAndAvailabilityVerified": false,
-      "sourceFirstGitCurrent": true,
-      "gameSchedule": {
-        "kind": "public_nfl_goblin_independent_game_schedule_counts_v1",
-        "verifiedGames": 14,
-        "sourceGameKeys": 14,
-        "conflicting": 0,
-        "missing": 0,
-        "ambiguous": 0,
-        "playerGSISVerified": false,
-        "gameDayActiveVerified": false,
-        "sourceFirstParty": false,
-        "modelPromoted": false,
-        "approvedPicks": 0
-      },
-      "conditionalGSIS": {
-        "kind": "public_nfl_conditional_gsis_research_counts_v1",
-        "priorRosterCandidates": 428,
-        "sourcePlayers": 532,
-        "ambiguous": 1,
-        "insufficientPriorWeeks": 1,
-        "missingRoster": 102,
-        "conflictingSource": 0,
-        "verifiedSharedProviderIDs": 0,
-        "verifiedGamedayActive": 0,
-        "approvedSelections": 0,
-        "probabilityApproved": false
-      },
-      "positiveGameStatements": {
-        "kind": "public_nfl_official_explicit_active_mention_research_v1",
-        "officialArticles": 0,
-        "explicitMentions": 0,
-        "conditionalPlayersCorroborated": 0,
-        "sharedProviderIDsConfirmed": 0,
-        "fullOfficialActiveRosterVerified": false,
-        "approvedPicks": 0,
-        "playerIdentityAndGamedayBothVerified": false
-      },
+      "sourceFirstGitCurrent": false,
+      "gameSchedule": null,
+      "conditionalGSIS": null,
+      "positiveGameStatements": null,
       "officialInjuryStatuses": {
         "kind": "public_nfl_explicit_official_injury_status_counts_v1",
         "reportCapturedAt": "2026-12-25T19:37:06.882319+00:00",
@@ -340,35 +307,14 @@
         "gameDayActiveVerified": false,
         "bettingEligible": 0
       },
-      "identityInjuryOverlap": {
-        "kind": "public_nfl_conditional_gsis_official_injury_overlap_v1",
-        "provisionalPlayers": 428,
-        "officialInjuryGSISCorroborations": 4,
-        "outExcluded": 2,
-        "questionableHeld": 2,
-        "doubtfulHeld": 0,
-        "unknownStatus": 424,
-        "identityConflicts": 0,
-        "verifiedPrizePicksGSIS": 0,
-        "gameDayActiveConfirmed": 0,
-        "approvedPicks": 0
-      },
+      "identityInjuryOverlap": null,
       "gamedayOriginal": null,
       "originalGoblinOffersAudited": 2005,
       "exactIdentityReadyForModel": 0,
       "verifiedActiveRoster": false,
       "officialGameBridgeMissing": null,
-      "prerequisiteGaps": {
-        "kind": "public_nfl_goblin_missing_prerequisites_v1",
-        "originalOffersAudited": 2005,
-        "officialGame": 0,
-        "providerToGSIS": 2005,
-        "positiveActiveRoster": 2005,
-        "rowsMayHaveMultipleBlockers": true,
-        "verifiedActive": false,
-        "eligiblePicks": 0
-      },
-      "providerGSiSBridgeMissing": 2005,
+      "prerequisiteGaps": null,
+      "providerGSiSBridgeMissing": null,
       "positiveActiveStatusMissing": null,
       "firstGitEligible": 0
     },
@@ -390,9 +336,9 @@
   },
   "nhlOpponentEvidence": {
     "kind": "public_nhl_official_opponent_coverage_counts_v1",
-    "sourceReportAt": "2026-12-25T07:02:02.507Z",
+    "sourceReportAt": "2026-12-25T20:59:18.925Z",
     "verifiedHistoricalConcessionGames": 153,
-    "verifiedHistoricalAttemptGames": 573,
+    "verifiedHistoricalAttemptGames": 577,
     "byMarket": {
       "shotsOnGoal": {
         "teamsVerified": 0,
@@ -443,7 +389,7 @@
     "kind": "public_expanded_ml_research_counts_v1",
     "sourceReportAt": "2026-11-24T16:52:59.817419+00:00",
     "marketEvidence": {
-      "sourceReportAt": "2026-12-25T20:06:27.132Z",
+      "sourceReportAt": "2026-12-25T21:25:19.310Z",
       "acceptedArchives": 68,
       "trackedSeries": 3261,
       "repeatedSeries": 727,
@@ -458,7 +404,7 @@
     "testedThresholds": 55,
     "thresholdsBeatingAllBaselines": 16,
     "prospective": {
-      "sourceReportAt": "2026-12-25T20:06:27.132Z",
+      "sourceReportAt": "2026-12-25T21:25:19.310Z",
       "registered": 1518,
       "decided": 1428,
       "correct": 748

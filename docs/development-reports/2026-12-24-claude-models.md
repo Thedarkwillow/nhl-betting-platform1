@@ -294,3 +294,16 @@ The probe also runs main's reader at the same clock. The pull request carries th
 - **Qualification report, 22:44 UTC:** 46 slices pass the gates and 32 of those beat a constant 50% forecast. None is independently calibrated, and nothing was promoted.
 - **Failures since the last run, both outside this lane:** the NHL rankings refresh stopped because another job changed the same public files first (run 51690959498), and the Neon public report intake failed (run 51687568559).
 - **Roadmap:** unchanged. No task met its acceptance criteria in this run.
+
+## Run started 03:15 UTC Dec 25 (19:15 PT)
+
+No code changed in this run.
+
+- **Faster settlement reads (#1555): accepted.** Run [51701682874](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51701682874), the first grade report to finish on merged code, published in 32 minutes. The two before it, on older code, took 73. Settlement steps fell from 3 to 7 minutes to 1 to 3, and the qualification step from 19 to 9.
+- **Early-line forecasts:** runs [51705587436](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51705587436) and [51709423201](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51709423201) succeeded on the same code, reading grades in 96 and 98 seconds. The pregame snapshot has not run on it yet; the Dec 25 07:45 PT slot is the first.
+- **Pending forecasts, 02:09 UTC:** 31,450 (NFL 25,662, NBA 5,788), all for games not yet played.
+- **Qualification report, 02:28 UTC:** 46 slices pass the gates and 32 of those beat a constant 50% forecast. None is independently calibrated, and nothing was promoted.
+- **V5, 00:06 UTC:** still no better than V4 on held-out rows (four slates), so there is no freeze proposal.
+- **Forecasts left out as conflicting (44,604):** ChatGPT is measuring the causes in #1558, so this lane did not start a second check.
+- **Failures in the last day:** those in this lane were already repaired by #1523, #1535 and #1537, or came from a lost runner. The Neon intake fails because the free plan's monthly transfer quota is used up until Jan 1, which Infrastructure already tracks.
+- **Roadmap:** unchanged.

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-25T00:56:00Z",
+  "updatedAt": "2026-12-25T03:17:19Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -315,7 +315,7 @@
       ],
       "since": "2026-12-22T15:27:18Z",
       "note": "No daily primary or recovery grade has completed since 2026-12-16 23:26 UTC. Every daily grade run from 2026-12-17T09:20Z failed after 6 to 9 minutes or hit the 10-minute limit (first 50019415541, latest 50948804463). Intraday grades cover only two freeze dates, so 2,675 NFL rows with ready finals stay pending. The run re-indexed about 2 million finals for every frozen frame; it now indexes them once with byte-identical output. Grade limit 10 -> 45 min; large uploads get more time; stopped runs print a fixed reason code. Acceptance: a daily grade run on main stores its document with a verified readback, and the next pending backlog drops the ready NFL rows.",
-      "next": "#1547 did not meet its acceptance: paper-grade run 51679346205 on merged code took 73 of 90 minutes with no shorter settlement steps. Cause: fetch delivers bodies as many small external buffers and V8 collects garbage for them, which is slow once a job holds over 1 GB. Branch claude/project-thread-h8g4oc downloads the ranges in a worker thread into reused shared buffers. Accept when the first paper-grade run on merged code publishes with the same kind of counts and each settlement step well under its 4 to 10 minutes.",
+      "next": "#1555 accepted: paper-grade run 51701682874 (15ee6ace) published at 02:38Z in 32 minutes; the two runs before it on older code (51679346205, 51693161490) took 73. Its settlement steps fell from 3 to 7 minutes to 1 to 3. Early-line runs 51705587436 and 51709423201 read grades in 96 and 98 s and froze their forecasts. The 07:45 PT Dec 25 snapshot is the first on this code; read its read_grades stage (172 s in 51684536898).",
       "branch": "claude/project-thread-h8g4oc"
     },
     {
@@ -928,41 +928,39 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-25T00:56:00Z",
-    "task": "Settlement downloads in a worker thread",
+    "at": "2026-12-25T03:17:19Z",
+    "task": "Acceptance check only, no code change",
     "paths": [
-      "src/settlement-archive.cjs",
-      "src/settlement-range-reader.cjs",
-      "src/settlement-range-worker.cjs",
-      "src/morning-r2-archive.cjs"
+      "coordination/claude-models.json",
+      "docs/development-reports/2026-12-24-claude-models.md"
     ],
-    "branch": "claude/project-thread-h8g4oc",
-    "lastVerified": "95 archive tests pass. Real archive, run 51694245457: 7 days 79 s, 21 days 129 s, readGrades 80 s.",
+    "branch": "claude/project-thread-safspr",
+    "lastVerified": "Full regression 51711976372 passed on main 18c12985. Backlog 02:09Z: 31,450 rows, all future games.",
     "running": [
-      51659758222,
-      51670198430,
-      51684536898,
-      51689043180,
-      51690108077
+      51689573730,
+      51700867196,
+      51713207359
     ],
-    "nextSafeStep": "Read the first paper-grade, early-line and snapshot runs on merged code. Do not dispatch duplicates.",
+    "nextSafeStep": "Read the Dec 25 03:50 PT grade and 07:45 PT snapshot. Leave the forecast-conflict causes to ChatGPT (#1558) and read its counts before proposing anything. Do not dispatch duplicates.",
     "previous": {
-      "at": "2026-12-24T21:56:32Z",
-      "task": "Faster settlement reads for the paper-grade report and scoring jobs",
+      "at": "2026-12-25T00:56:00Z",
+      "task": "Settlement downloads in a worker thread",
       "paths": [
         "src/settlement-archive.cjs",
-        "test/settlement-archive.test.cjs"
+        "src/settlement-range-reader.cjs",
+        "src/settlement-range-worker.cjs",
+        "src/morning-r2-archive.cjs"
       ],
-      "branch": "claude/project-thread-hgr7wz",
-      "lastVerified": "13 settlement tests pass. Measured on a runner (51668673806): 664 MB downloads in 6.3 s (2.5 s with four ranges at once) but takes 18 to 25 s to read, so parsing dominates.",
+      "branch": "claude/project-thread-h8g4oc",
+      "lastVerified": "95 archive tests pass. Real archive, run 51694245457: 7 days 79 s, 21 days 129 s, readGrades 80 s.",
       "running": [
-        51645895362,
         51659758222,
-        51660528340,
-        51663944400,
-        51662462248
+        51670198430,
+        51684536898,
+        51689043180,
+        51690108077
       ],
-      "nextSafeStep": "Read the first paper-grade run on merged code. V2 (51613663495), V3 (51617188049) and V4 (51562421538) reports finished green. Do not dispatch duplicates."
+      "nextSafeStep": "Read the first paper-grade, early-line and snapshot runs on merged code. Do not dispatch duplicates."
     }
   }
 }

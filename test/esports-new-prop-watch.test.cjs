@@ -44,3 +44,9 @@ test("a 429 is retried once after Retry-After, then the poll continues; order ro
  const seen=new Set([0,1,2,3,4].map(k=>W.rotate(five,new Date(Date.UTC(2026,11,14,0,0)+k*1800000))[0].title));
  a.equal(seen.size,5);
 });
+test("pull request checks never share a concurrency group with scheduled esports runs",()=>{
+ for(const f of ["esports-new-prop-watch","esports-cod-offers","esports-valorant-offers","esports-cs2-offers","kaggle-cs2-history","opendota-pro-history","golgg-lol-collection","partner-esports-collection"]){
+  const t=require("node:fs").readFileSync(require("node:path").join(__dirname,"../.github/workflows",f+".yml"),"utf8"),group=t.match(/^  group: (.+)$/m)?.[1];
+  require("node:assert/strict").ok(group?.startsWith(f+"${{ github.event_name == 'pull_request' && format('-pr-{0}', github.event.pull_request.number) || "),f);
+ }
+});

@@ -9,7 +9,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: partner-esports-collection
+  # Own group for pull request checks: a check must not cancel a waiting scheduled run.
+  group: partner-esports-collection${{ github.event_name == 'pull_request' && format('-pr-{0}', github.event.pull_request.number) || '' }}
   cancel-in-progress: false
 jobs:
   test:

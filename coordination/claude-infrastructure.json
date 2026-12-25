@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-25T04:55:00Z",
+  "updatedAt": "2026-12-25T19:00:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -583,16 +583,17 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-25T04:55:00Z",
-    "task": "20:45 PT scheduled run: watchlist 12-22 Goblin drain acceptance",
+    "at": "2026-12-25T19:00:00Z",
+    "task": "10:45 PT scheduled run: Dec 25 operational briefing",
     "paths": [
       "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-24-claude-infrastructure.md"
+      "docs/development-reports/2026-12-25-claude-infrastructure.md",
+      "docs/development-reports/2026-12-25-operational-briefing.md"
     ],
-    "branch": "claude-infra/2026-12-24-2045-checkpoint",
-    "lastVerified": "Record 51718965584 (03:42Z) succeeded: 12-22 Goblin record_delivered remaining 0 (1 sent, 56 already claimed, 0 failed, 0 unconfirmed); 12-22 Standard final confirmed; Dec 13-23 timing-only; 12-24 record_not_ready both tiers. No failed runs since 23:30Z; cancellations (early-line, multisport board) are concurrency replacements.",
+    "branch": "claude-infra/2026-12-25-briefing",
+    "lastVerified": "Odds API 6 AM 51796908755 and 9 AM 51819137620: 7 events each (NBA 3, NHL 2, NFL 2) archived with readback, 280 credits each, 5,745 left. Watchlist record 51792598687: 12-24 Goblin 2 / Standard 1 parts left, 0 failed, 0 unconfirmed. Elite Strikers 51792598834 production_delivered, all destinations verified. Only failures: Neon quota lock, NHL rankings publish race (recovered).",
     "running": [],
-    "next": "Confirm the 12-24 record once its games are final. Dec 25 6 AM Odds API readback. Neon is locked until 2027-01-01."
+    "next": "Confirm the 12-24 watchlist record completes after 10:40 PT. Neon locked until 2027-01-01 (branch 580 MB)."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -623,18 +624,16 @@
     "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
   },
   "previousCheckpoint": {
-    "at": "2026-12-24T23:55:00Z",
-    "task": "15:45 PT scheduled run: watchlist drain check and DNP-void handoff acceptance",
+    "at": "2026-12-25T04:55:00Z",
+    "task": "20:45 PT scheduled run: watchlist 12-22 Goblin drain acceptance",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-24-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-24-1545-checkpoint",
-    "lastVerified": "Record 51680326394 (22:42Z, sha 758b784c) succeeded: 12-23 Goblin record_delivered remaining 0 (4 sent, 56 already claimed); 12-23 Standard final confirmed; 12-22 Standard final confirmed; 12-22 Goblin 25 parts left (4 sent, 0 failed, 0 unconfirmed). 12-24 record_not_ready (202 Goblin picks not started). Dec 13-21 closed. No failed runs since 21:30Z; cancellations are concurrency replacements.",
-    "running": [
-      "Goblin watchlist daily record 51684654733 (23:15Z) and 51688422411 (23:44Z)"
-    ],
-    "next": "Confirm 12-22 Goblin finishes draining with no resend. Dec 25 6 AM Odds API readback. Neon is locked until 2027-01-01."
+    "branch": "claude-infra/2026-12-24-2045-checkpoint",
+    "lastVerified": "Record 51718965584 (03:42Z) succeeded: 12-22 Goblin record_delivered remaining 0 (1 sent, 56 already claimed, 0 failed, 0 unconfirmed); 12-22 Standard final confirmed; Dec 13-23 timing-only; 12-24 record_not_ready both tiers. No failed runs since 23:30Z; cancellations (early-line, multisport board) are concurrency replacements.",
+    "running": [],
+    "next": "Confirm the 12-24 record once its games are final. Dec 25 6 AM Odds API readback. Neon is locked until 2027-01-01."
   },
   "pendingRequests": [
     {

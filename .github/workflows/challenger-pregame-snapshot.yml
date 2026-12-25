@@ -26,6 +26,7 @@ jobs:
       actions: read
     outputs:
       at: ${{ steps.t.outputs.at }}
+      run: ${{ steps.gate.outputs.run || 'run' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +34,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      # Late cron fires only: skip when today's complete snapshots already hold every open frozen offer. A dispatched run
+      # always scores; so does a cron run whenever the check fails or finds an offer without a complete forecast.
+      - id: gate
+        name: Skip a cron run that would only repeat today's forecasts (counts only)
+        if: github.event_name == 'schedule'
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          run=$(node scripts/snapshot-already-covered.cjs) || run=run
+          [[ "$run" == "skip" ]] || run=run
+          echo "run=$run" >> "$GITHUB_OUTPUT"
       - id: t
+        if: steps.gate.outputs.run != 'skip'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SNAPSHOT_HOLDS_WAIT_MIN: '15'
@@ -48,6 +66,7 @@ jobs:
   # unsharded V4 worker passed 190 min; V3/V4 time grows with rows (about 0.7 s per row).
   worker:
     needs: clock
+    if: needs.clock.outputs.run == 'run'
     runs-on: ubuntu-latest
     # Dec 16 07:45 PT (run 49836902786): V4 shards need 25 min setup + 20 min V2 check + 95-145 min frozen V4, so two
     # passed 190 min. Shard V4 time does not fall with rows (same on 7,383 and 14,198 rows): it grows with history.
@@ -75,6 +94,7 @@ jobs:
         run: node scripts/challenger-pregame-snapshot.cjs
   snapshot:
     needs: clock
+    if: needs.clock.outputs.run == 'run'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     # actions: read lets the parent see its own worker jobs' state (it never scores a shard whose worker is still active).
@@ -86,7 +106,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/tier-challenger-evaluation.test.cjs test/challenger-v4.test.cjs test/snapshot-remote-workers.test.cjs test/snapshot-wait-for-holds.test.cjs test/snapshot-shards.test.cjs
+      - run: node --test test/tier-challenger-evaluation.test.cjs test/challenger-v4.test.cjs test/snapshot-remote-workers.test.cjs test/snapshot-wait-for-holds.test.cjs test/snapshot-shards.test.cjs test/snapshot-already-covered.test.cjs
       - name: Freeze challenger predictions (restricted archive; counts only)
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}

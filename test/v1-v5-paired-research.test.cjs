@@ -28,3 +28,32 @@ test("explicit same-clock identity evidence binds a legacy row to its exact grad
  const otherClock={...conflicting,readbackAt:"2026-12-20T22:02:00Z",rows:[{...conflicting.rows[0],asOf:"2026-12-20T22:00:00Z"}]};
  a.equal(P.audit([s,otherClock],[g]).groups[0].decided,1);
 });
+
+test("forecast quarantine attributes actual reused-clock probability, metadata and same-readback conflicts without counting a candidate twice",()=>{
+ const partial={...s,rows:[{...x,pHigher:{v1:.55,v2:.52}}]};
+ const metadata={...s,rows:[{...x,line:13.5,pHigher:{v2:.52}}]};
+ const sameReadback={...s,rows:[{...x,pHigher:{...x.pHigher,v5:.72}}]};
+ for(const snapshots of [[s,partial,metadata,sameReadback],[sameReadback,metadata,partial,s]]){
+  const q=P.audit(snapshots,[g]);
+  a.equal(q.rejected.forecastConflict,1);
+  a.equal(q.groups[0].decided,0);
+  a.deepEqual(q.forecastConflictDetails,{frozenProbability:{v1:1},frozenMetadata:{v2:1},sameReadbackProbability:{v5:1},sameClockMetadata:0});
+  a.deepEqual(q.groups[0].forecastConflictDetails,q.forecastConflictDetails);
+ }
+});
+
+test("separate V5 readback clocks retain the original earliest score without reporting a forecast conflict",()=>{
+ const later={...s,readbackAt:"2026-12-20T21:03:00Z",rows:[{...x,pHigher:{...x.pHigher,v5:.72}}]};
+ for(const snapshots of [[s,later],[later,s]]){
+  const q=P.audit(snapshots,[g]);
+  a.equal(q.groups[0].decided,1);a.equal(q.groups[0].allDecisionProbability.v5.brier,.1225);
+  a.equal(q.rejected.forecastConflict,0);
+  a.deepEqual(q.forecastConflictDetails,{frozenProbability:{},frozenMetadata:{},sameReadbackProbability:{},sameClockMetadata:0});
+ }
+});
+test("explicit identity conflict stays the first quarantine reason even if the frozen probability differs",()=>{
+ const exact={...x,playerId:"1",eventId:"2",period:"full"};
+ const other={...s,rows:[{...exact,playerId:"999",pHigher:{v1:.6}}]};
+ const q=P.audit([{...s,rows:[exact]},other],[g]);
+ a.equal(q.rejected.identityConflict,1);a.equal(q.rejected.forecastConflict,0);a.deepEqual(q.forecastConflictDetails.frozenProbability,{});
+});

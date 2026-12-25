@@ -37,3 +37,41 @@ t("fresh preview fallback requires official and independent schedule proof and r
  const mem={read:async()=>null},r=await run(mem,{clock:()=>at,sources:()=>({events:[],docs:[]}),fresh:async()=>valid,get:async()=>({ok:true,body:[Buffer.from("no reports")]})});
  a.equal(r.verifiedEvents,1);a.equal(r.scheduleRecovery,"verified");a.equal(r.status,"no_recent_official_report");
 });
+
+
+t("next Eastern date fallback uses retained verified upcoming scope without another provider call",async()=>{
+ const clockAt="2026-12-24T23:30:00Z",start="2026-12-25T17:00:00Z";
+ const tomorrow={...evt,observedAt:clockAt,startAt:start,identityProofs:[digest,"b".repeat(64)]};
+ const proof={...g,startAt:start};
+ let dates=[],calls=0;
+ const mem={read:async()=>null};
+ const r=await run(mem,{clock:()=>clockAt,sources:()=>({events:[],docs:[]}),
+  currentIdentity:async()=>({events:[tomorrow]}),
+  fresh:async(_at,_clock,_collector,date)=>{dates.push(date);if(date!=="2026-12-25")throw Error("wrong date");return {games:[{...proof,eventId:tomorrow.eventId}]};},
+  get:async()=>{calls++;return {ok:true,body:[Buffer.from("no reports")]};}});
+ a.deepEqual(dates,["2026-12-25"]);a.equal(calls,1);a.equal(r.verifiedEvents,1);a.equal(r.scheduleRecovery,"verified");a.equal(r.status,"no_recent_official_report");
+});
+
+t("explicit date fallback rejects a cross-date packet and retains exact clocks",async()=>{
+ const {freshPreviewSchedule}=require("../scripts/collect-independent-nba-injury-morning.cjs");
+ const clockAt="2026-12-24T23:30:00Z",start="2026-12-25T17:00:00Z";
+ const packet={kind:"nba_official_schedule_v1",scope:"dated_preview_crosscheck",capturedAt:clockAt,source:"NBA public preview plus ESPN explicit pregame",sourceResponseSha256:digest,independentResponseSha256:"b".repeat(64),games:[{...g,startAt:start}]};
+ await a.rejects(freshPreviewSchedule(clockAt,()=>clockAt,async()=>packet,"2026-12-24"),/preview_scope_unverified/);
+ let dates=[];const ok=await freshPreviewSchedule(clockAt,()=>clockAt,async(date)=>{dates.push(date);return packet;},"2026-12-25");
+ a.deepEqual(dates,["2026-12-25"]);a.equal(ok.games[0].startAt,start);
+});
+
+t("fallback date routing is bounded by existing 18h, 15-minute cutoff and exact receipt clocks",()=>{
+ const {previewDate}=require("../scripts/collect-independent-nba-injury-morning.cjs");
+ const now="2026-12-24T23:30:00Z",event={...evt,observedAt:now,startAt:"2026-12-25T17:00:00Z",identityProofs:[digest,"b".repeat(64)]};
+ a.equal(previewDate([event],now),"2026-12-25");
+ for(const bad of [
+  {...event,startAt:"2026-12-25T18:00:00Z"},
+  {...event,startAt:"2026-12-24T23:40:00Z"},
+  {...event,observedAt:"2026-12-25T00:00:00Z"},
+  {...event,observedAt:"2026-12-23T10:00:00Z"},
+  {...event,identityProofs:[digest,digest]},
+  {...event,sport:"NFL"}
+ ])a.equal(previewDate([bad],now),"2026-12-24");
+ a.equal(previewDate([event,{...event,eventId:"22600307",startAt:"2026-12-25T01:00:00Z"}],now),"2026-12-24");
+});

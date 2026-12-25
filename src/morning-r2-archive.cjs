@@ -2,9 +2,10 @@
 const {createHash,createHmac}=require("node:crypto");
 const hash=x=>createHash("sha256").update(x).digest("hex");
 const hmac=(k,x)=>createHmac("sha256",k).update(x).digest();
+const nativeFetch=globalThis.fetch,systemClock=()=>new Date();
 const cleanKey=key=>typeof key==="string"&&/^(morning|morning-claims|morning-probes)\/[A-Za-z0-9/._-]+$/.test(key)&&
  !key.split("/").some(p=>!p||p==="."||p==="..");
-function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
+function makeArchive(config,{client=fetch,clock=systemClock}={}){
  const {account,bucket,access,secret}=config;
  if(!/^[a-f0-9]{32}$/.test(account??"")||!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket??"")||
   !/^[A-Za-z0-9]{12,128}$/.test(access??"")||typeof secret!=="string"||secret.length<16)throw Error("r2_configuration_missing");
@@ -59,7 +60,7 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
    return c.body(b);
   }
  }
- return {
+ const archive={
   async putIfAbsent(key,bytes){
    const r=await requestWithRetry("PUT",key,bytes);
    if(r.status===412||r.status===409)return false;
@@ -89,5 +90,9 @@ function makeArchive(config,{client=fetch,clock=()=>new Date()}={}){
    },end-start+1);
   }
  };
+ // Off-thread ranges for settlement-archive.cjs. Only for the real client: a worker cannot run a caller's own client.
+ if(client===nativeFetch&&clock===systemClock)
+  archive.sharedRange=require("./settlement-range-reader.cjs").rangeReader({account,bucket,access,secret},archive.readRange);
+ return archive;
 }
 module.exports={makeArchive};

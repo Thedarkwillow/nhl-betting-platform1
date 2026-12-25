@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-24T22:51:14Z",
+  "updatedAt": "2026-12-25T09:50:21Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -1003,6 +1003,19 @@
       "next": "After claim CI/merge, recheck exact blobs, claims and all open paths, publish scoped code/test/report PR; all applicable hosted checks then merge, verify ordinary official receipt when next-day game enters 18h scope. Keep current participation/lineup/full-context gates, frozen revisions and no extra pulls.",
       "dependsOn": "Current-independent-identity read only, existing NBA official preview collector (Models/Esports owned; no edits), existing official injury parser. No other lane or open PR owns the claimed paths. Do not add routes, retry, schedules, change provider caps or increase 18-hour official collection horizon.",
       "branch": "chatgpt/nba-official-nextdate-dec24"
+    },
+    {
+      "task": "RP-LIVE-LINEUPS-01 / NBA-CDN-SCHEDULE-DENIAL-HOLD",
+      "status": "active",
+      "paths": [
+        "scripts/collect-nba-official-boxscores.cjs",
+        "test/collect-nba-official-boxscores.test.cjs",
+        "docs/development-reports/2026-12-25-nba-cdn-schedule-denial-hold.md"
+      ],
+      "lastVerified": "Ordinary main 51763054104 job 160022528428 Dec25 01:29 PT reported schedule_http_403, stored=0 and requests=0 (schedule call excluded). Collector returns on HTTP denial but has no durable schedule-denial hold across invocations.",
+      "next": "Test immutable source-specific denial hold and accurate schedule request counts; no alternate route, no probe, no new request or schedule. Preserve existing authorized web final and ESPN fallback lanes. Merge only all applicable checks and verify ordinary hold receipt; no live starter or full-context acceptance.",
+      "dependsOn": "All active lanes and open PR paths checked Dec25 01:49 PT; no overlap. Scope limited to CDN schedule source; no changes to model gates, source rights or frozen predictions.",
+      "prs": []
     }
   ],
   "handoffs": [

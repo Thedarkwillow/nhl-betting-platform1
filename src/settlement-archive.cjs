@@ -37,6 +37,7 @@ function settlementBytes(doc){
 
 // Streaming parser for the exact writer layout: {"kind":KIND or DELTA_KIND,"grades":[row,row,...],...rest}\n
 // `next` is what may follow outside a row, so missing, repeated, leading and trailing commas fail as in JSON.parse.
+// A pushed buffer may be reused once push() returns, so whatever is kept past that is copied.
 // `known` (row digest -> row) holds rows already parsed from another document: a row with the same bytes is reused instead
 // of being parsed again. `rows`, when given, collects this document's rows the same way.
 function makeParser({known=null,rows=null}={}){
@@ -56,7 +57,7 @@ function makeParser({known=null,rows=null}={}){
     if(!candidates.length)bad();
     const full=candidates.find(p=>p.bytes.length===seen);if(full){kind=full.kind;prefix=false;}
    }
-   if(done){tail.push(c.subarray(i));return;}
+   if(done){tail.push(Buffer.from(c.subarray(i)));return;}
    let start=started?0:-1;
    for(;i<c.length;i++){
     const b=c[i];
@@ -64,7 +65,7 @@ function makeParser({known=null,rows=null}={}){
     if(depth===0){
      if(b===0x7b&&next!=="separator"){depth=1;start=i;started=true;continue;}
      if(b===0x2c&&next==="separator"){next="row";continue;}
-     if(b===0x5d&&next!=="row"){done=true;tail.push(c.subarray(i+1));return;}
+     if(b===0x5d&&next!=="row"){done=true;tail.push(Buffer.from(c.subarray(i+1)));return;}
      bad();
     }
     if(b===0x22)inStr=true;
@@ -74,7 +75,7 @@ function makeParser({known=null,rows=null}={}){
      if(depth===0){const piece=c.subarray(start,i+1);grades.push(parseRow(carry.length?Buffer.concat([...carry,piece]):piece));carry=[];started=false;start=-1;next="separator";}
     }
    }
-   if(started)carry.push(c.subarray(start));
+   if(started)carry.push(Buffer.from(c.subarray(start)));
   },
   end(){
    if(prefix||!done||depth!==0||inStr)bad();
@@ -96,28 +97,52 @@ function rowReuse(a,key){
 }
 // Ranges are requested a few at a time but hashed and parsed strictly in order, so the result does not depend on which
 // arrives first. At most `parallel` ranges (32 MB each) are held. The first range is read alone: it gives the size.
-async function readRanged(a,key,{maxBytes=SETTLEMENT_MAX_BYTES,chunk=CHUNK,parallel=PARALLEL}={}){
- if(typeof a.readRange!=="function")throw Error("r2_object_too_large");
+async function readRanged(a,key,{maxBytes=SETTLEMENT_MAX_BYTES,chunk=CHUNK,parallel=PARALLEL,range=a.readRange,first=null}={}){
+ if(typeof range!=="function")throw Error("r2_object_too_large");
  if(!Number.isInteger(parallel)||parallel<1||parallel>8)throw Error("settlement_parallel_invalid");
- const reuse=rowReuse(a,key),p=reuse.parser(),h=createHash("sha256");
- const first=await a.readRange(key,0,chunk-1);
- if(!first)return null;
- const total=first.total;if(total>maxBytes)throw Error("settlement_archive_too_large");
- const take=(r,start)=>{
-  if(!r)return false;
-  if(r.total!==total||r.bytes.length!==Math.min(chunk,total-start))throw Error("r2_range_mismatch");
-  h.update(r.bytes);p.push(r.bytes);return true;
- };
- take(first,0);
  const ahead=[];let next=chunk;
- const fill=()=>{for(;ahead.length<parallel&&next<total;next+=chunk){
-  const start=next,read=a.readRange(key,start,start+chunk-1);
-  read.catch(()=>{}); // A failure is reported when its turn comes; until then it must not count as unhandled.
-  ahead.push({start,read});
- }};
- for(fill();ahead.length;fill()){const {start,read}=ahead.shift();if(!take(await read,start))return null;}
- const doc=p.end();reuse.keep();
- return {doc,digest:h.digest("hex"),bytes:total};
+ try{
+  const reuse=rowReuse(a,key),p=reuse.parser(),h=createHash("sha256");
+  first??=await range(key,0,chunk-1);
+  if(!first)return null;
+  const total=first.total;if(total>maxBytes)throw Error("settlement_archive_too_large");
+  const take=(r,start)=>{
+   if(!r)return false;
+   try{
+    if(r.total!==total||r.bytes.length!==Math.min(chunk,total-start))throw Error("r2_range_mismatch");
+    h.update(r.bytes);p.push(r.bytes);return true;
+   }finally{r.release?.();}
+  };
+  take(first,0);
+  const fill=()=>{for(;ahead.length<parallel&&next<total;next+=chunk){
+   const start=next,read=range(key,start,start+chunk-1);
+   read.catch(()=>{}); // A failure is reported when its turn comes; until then it must not count as unhandled.
+   ahead.push({start,read});
+  }};
+  for(fill();ahead.length;fill()){const {start,read}=ahead.shift();if(!take(await read,start))return null;}
+  const doc=p.end();reuse.keep();
+  return {doc,digest:h.digest("hex"),bytes:total};
+ }finally{
+  first?.release?.();for(const {read} of ahead)read.then(r=>r?.release?.(),()=>{});
+ }
+}
+// The same result as below through the archive's off-thread ranges: the first range also tells whether the document is
+// small enough to be handled as one buffer.
+async function readShared(a,key,opts){
+ const chunk=opts.chunk??CHUNK,range=a.sharedRange,first=await range(key,0,chunk-1);
+ if(!first)return null;
+ if(first.total>WHOLE_READ_MAX)return readRanged(a,key,{...opts,range,first});
+ const total=first.total,raw=Buffer.allocUnsafe(total),starts=[];
+ const put=(r,start)=>{try{
+  if(r.total!==total||r.bytes.length!==Math.min(chunk,total-start))throw Error("r2_range_mismatch");
+  r.bytes.copy(raw,start);
+ }finally{r.release?.();}};
+ put(first,0);
+ for(let s=chunk;s<total;s+=chunk)starts.push(s);
+ const got=await Promise.allSettled(starts.map(async s=>{const r=await range(key,s,s+chunk-1);if(!r)return false;put(r,s);return true;}));
+ const failed=got.find(x=>x.status==="rejected");if(failed)throw failed.reason;
+ if(got.some(x=>!x.value))return null;
+ return {doc:parseWhole(a,key,raw,opts.reuseMin??REUSE_MIN_BYTES),digest:sha(raw),bytes:total};
 }
 function parseWhole(a,key,raw,min){
  if(raw.length<min)return JSON.parse(raw.toString());
@@ -128,7 +153,10 @@ function parseWhole(a,key,raw,min){
 // One stored document exactly as written (a delta is not completed here).
 async function readOne(a,key,opts={}){
  let out;
- try{
+ if(typeof a.sharedRange==="function"){
+  out=await readShared(a,key,opts);
+  if(!out)return null;
+ }else try{
   const raw=await a.read(key,{missingOk:true});
   if(!raw)return null;
   out={doc:parseWhole(a,key,raw,opts.reuseMin??REUSE_MIN_BYTES),digest:sha(raw),bytes:raw.length};
@@ -213,4 +241,4 @@ async function immutableSettlement(a,key,bytes,{wholeMax=WHOLE_READ_MAX,chunk=CH
  }
  return sha(bytes);
 }
-module.exports={KIND,DELTA_KIND,gradeKey,settlementDocument,readSettlement,immutableSettlement,settlementBytes,makeParser,CHUNK,SETTLEMENT_MAX_BYTES};
+module.exports={KIND,DELTA_KIND,gradeKey,settlementDocument,readSettlement,readRanged,immutableSettlement,settlementBytes,makeParser,CHUNK,SETTLEMENT_MAX_BYTES};

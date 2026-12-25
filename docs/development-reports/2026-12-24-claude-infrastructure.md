@@ -37,3 +37,10 @@
 - **First ordinary record after #1544 accepted.** Run 51674712637 (22:01Z, sha `0c31dcdd`) succeeded. 12-23 Standard is fully delivered; 12-23 Goblin has 4 parts left and 12-22 Goblin 29. 12-22 Standard final stays confirmed. All plans: failed 0, unconfirmed claims 0, earlier parts counted as already claimed (no resend). No date was held as `record_prior_final_reconciliation_required`. 12-24 is `record_not_ready` (games not started).
 - The only failure since 21:00Z is the owner's temporary read-only preview (`preview-settlement-read-speed.yml`, branch `claude/project-thread-hgr7wz`), not this lane. Other cancellations are concurrency replacements on rapid main pushes.
 - No new handoffs to this lane. No Neon SQL (transfer lock), no dispatches, no Discord sends by this run.
+
+## 15:45 PT scheduled run — DNP-void acceptance met, 12-23 Goblin delivered
+
+- **`cm-20261224-watchlist-record-dnp-voids` acceptance met.** Main record 51579458877 (11:53Z) planned Dec 15-20 for both tiers in mode `final`, with participation voids in `settledBy`. Later runs drained the remaining parts. Record 51680326394 (22:42Z) now only reads posts and state for Dec 13-21, so those dates are closed. The sender may close the handoff.
+- **Record 51680326394 succeeded.** 12-23 Goblin delivered (4 sent, 56 already claimed, remaining 0); 12-23 and 12-22 Standard finals are confirmed. 12-22 Goblin has 25 parts left, with 0 failed and 0 unconfirmed sends. 12-24 is `record_not_ready` (games not started).
+- No failed workflow runs since 21:30Z. The cancellations are concurrency replacements on rapid main pushes.
+- No new handoffs to this lane. No Neon SQL (transfer lock), no dispatches, no Discord sends by this run.

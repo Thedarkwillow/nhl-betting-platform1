@@ -2,7 +2,7 @@
 const {test}=require("node:test"),a=require("node:assert/strict"),{createHash}=require("node:crypto");
 const C=require("../src/qualification-public-report.cjs"),{publicCopy}=require("../scripts/report-model-qualification.cjs"),{validate}=require("../scripts/publish-pickfinder-derived.cjs");
 const at="2026-12-23T10:00:00.000Z",file="data/model-qualification.json",rev="a".repeat(16);
-const slice=(i,qualified=false)=>({model:"v1",modelRevision:rev,platform:"PrizePicks",tier:"demon",sport:"NHL",market:"m"+i,slates:12,rows:400,qualified,beatsNeutral:true,
+const slice=(i,qualified=false)=>({model:"v1",modelRevision:rev,platform:"PrizePicks",tier:"demon",sport:"NHL",market:"m"+i,slates:12,settledSlates:11,rows:400,qualified,qualifiedOnSettledSlates:qualified?true:null,beatsNeutral:true,
  offeredLean:{rows:3,slates:1,won:1,hitRate:.3333},independentCalibration:{status:"insufficient_independent_holdout",heldOut:{rows:0,games:0,slates:0}}});
 const report=(pad=10)=>({kind:"public_model_qualification_v1",generatedAt:at,researchOnly:true,modelApproved:false,gates:{slates:10},qualifiedSlices:1,rejected:{noRevision:0},byTier:[{tier:"demon"}],
  slices:[slice(0),slice(1,true)],standardConfidenceBands:{groups:[{market:"points",candidates:5,bands:["s".repeat(pad)]}]},
@@ -17,6 +17,7 @@ test("a report that fits keeps every section and names the archived original",as
  a.equal(key,"morning/model-qualification-v1/2026-12-23/"+p.fullReport.sha256+".json");
  const {qualifiedIndex,fullReport,...rest}=p;a.deepEqual(rest,r);a.deepEqual(fullReport.omittedFromPublicCopy,[]);a.equal(fullReport.bytes,bytes.length);
  a.equal(qualifiedIndex.length,1);a.equal(qualifiedIndex[0].market,"m1");a.equal(qualifiedIndex[0].modelRevision,rev);
+ a.equal(qualifiedIndex[0].settledSlates,11);a.equal(qualifiedIndex[0].qualifiedOnSettledSlates,true);
  a.equal(qualifiedIndex[0].independentCalibrationStatus,"insufficient_independent_holdout");a.equal(qualifiedIndex[0].calibratedProbabilityApproved,false);
 });
 test("an oversized report the publisher refuses becomes publishable, with slices, gates and headline groups intact",async()=>{

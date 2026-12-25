@@ -71,23 +71,29 @@ function clusteredDiff(xs,seed=20261210,reps=1000){const by=new Map();for(const 
  const cl=[...by.values()];if(cl.length<2)return null;let st=seed>>>0;const rnd=()=>{st=(st*1664525+1013904223)>>>0;return st/4294967296;};const d=[];
  for(let i=0;i<reps;i++){let s=0,n=0;for(let j=0;j<cl.length;j++){const c=cl[Math.floor(rnd()*cl.length)];for(const v of c){s+=v;n++;}}d.push(s/n);}d.sort((a,b)=>a-b);
  const all=cl.flat();return {mean:all.reduce((a,b)=>a+b,0)/all.length,ci95:[d[Math.floor(reps*0.025)],d[Math.floor(reps*0.975)-1]]};}
+// A slate counts toward the gate from its first graded game, so a slice can reach ten slates while most of the tenth is
+// still being played. A slate is open while an offer of the same platform, tier, sport and market waits for its grade.
+// Offers still ungraded this long after their start (postponed, disputed) no longer hold a slate open.
+const OPEN_SLATE_MS=3*864e5;
+const slateScope=(x,slate)=>JSON.stringify([x.platform,x.tier??"standard",x.sport,x.market,slate]);
 // snapshots: [{readbackAt, rows:[{platform,sport,market,tier,offerId,asOf,startAt,pHigher:{v1..v4}}]}]; grades: graded rows.
 const r4=v=>Math.round(v*1e4)/1e4;
 function evaluate(snapshots,grades,{now=Date.now()}={}){
  // Every grade row is kept with its status so each archived prediction that does not count is classified, never
  // silently dropped. Identity must agree on sport, market and line whenever both sides record them.
  const g=indexGrades(grades);
- const slices=new Map(),rejected={noRevision:0,conflictingForecasts:0,byGroup:{}},seen=new Set();
+ const slices=new Map(),rejected={noRevision:0,conflictingForecasts:0,byGroup:{}},seen=new Set(),openSlates=new Set();
+ const waiting=x=>{if(dt(x.startAt)>now-OPEN_SLATE_MS)openSlates.add(slateScope(x,pacificSlate(x.startAt)));};
  const bump=(x,why)=>{const k=[x.platform,x.sport,x.tier??"standard"].join("|"),b=rejected.byGroup[k]??={};b[why]=(b[why]??0)+1;};
  for(const s of snapshots)for(const x of s.rows){
   const key=gradeJoinKey(x);
   if(!(dt(s.readbackAt)<dt(x.startAt)-15*60000)){bump(x,"lateArchive");continue;}
   if(!(dt(x.asOf)<=dt(s.readbackAt))){bump(x,"invalidArchiveClock");continue;}
-  const v=g.get(key);if(!v){bump(x,"missingGrade");continue;}
+  const v=g.get(key);if(!v){bump(x,"missingGrade");waiting(x);continue;}
   if(v.conflict){bump(x,"gradeConflict");continue;}
   const r=v.row,identity=gradeIdentityReason(x,r);
   if(identity){bump(x,identity);continue;}
-  const reason=gradeOutcomeReason(x,r);if(reason){bump(x,reason);continue;}
+  const reason=gradeOutcomeReason(x,r);if(reason){bump(x,reason);if(reason==="pending")waiting(x);continue;}
   // Use only the archived baseline, or the secondary threshold's own pregame historical frequency.
   const y=r.outcome==="higher"?1:0,h=baselineOf(x,r);
   if(h==null){bump(x,"missingBaseline");continue;}
@@ -108,8 +114,12 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
    }}}
  const out=[];
  for(const [k,m] of slices){const xs=[...m.values()].filter(x=>!x.conflict);if(!xs.length)continue;const [model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=!/^v5/.test(model);
+  const scope={platform,tier,sport,market},settled=xs.filter(x=>!openSlates.has(slateScope(scope,x.slate))),settledSlates=new Set(settled.map(x=>x.slate)).size;
   const brier=xs.reduce((s,x)=>s+(x.p-x.y)**2,0)/xs.length,base=xs.reduce((s,x)=>s+(x.h-x.y)**2,0)/xs.length,e=ece(xs),d=xs.length>=GATES.rows&&slates>=GATES.slates?clusteredDiff(xs):null;
   const qualified=frozen&&slates>=GATES.slates&&xs.length>=GATES.rows&&!!d&&d.ci95[1]<0&&e<=GATES.maxCalibrationError;
+  // The same gate on fully graded slates only. Informational only, never part of the gate; null when the slice does not qualify.
+  const settledDiff=qualified&&settled.length>=GATES.rows&&settledSlates>=GATES.slates?settled.length===xs.length?d:clusteredDiff(settled):null;
+  const qualifiedOnSettledSlates=qualified?!!settledDiff&&settledDiff.ci95[1]<0&&ece(settled)<=GATES.maxCalibrationError:null;
   // Same paired, slate-clustered comparison against a constant 50% forecast (Brier 0.25). The historical baseline can be
   // worse than a coin flip, so beating it alone does not show skill. Informational only, never part of the gate.
   const n50=d?clusteredDiff(xs.map(x=>({...x,h:0.5}))):null;
@@ -121,13 +131,13 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
   const playable=xs.filter(x=>x.sides.includes(x.p>=0.5?"Higher":"Lower")),playableWon=playable.filter(x=>(x.p>=0.5?1:0)===x.y).length;
   const offeredLean={rows:playable.length,slates:new Set(playable.map(x=>x.slate)).size,won:playableWon,hitRate:playable.length?r4(playableWon/playable.length):null,
    higherRows:playable.filter(x=>x.p>=0.5).length,alwaysHigherHitRate:playable.length?r4(playable.filter(x=>x.y===1).length/playable.length):null};
-  out.push({model,modelRevision,frozen,platform,tier,sport,market,slates,rows:xs.length,bySide:{higher:side("higher"),lower:side("lower")},offeredLean,brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,
+  out.push({model,modelRevision,frozen,platform,tier,sport,market,slates,settledSlates,rows:xs.length,settledRows:settled.length,bySide:{higher:side("higher"),lower:side("lower")},offeredLean,brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,
    // Informational baselines (never part of the gate): Always-Higher hit rate is the actual Higher share; picks take the side
    // with p>=0.5 for the model and h>=0.5 for the historical-frequency baseline.
    meanP:r4(xs.reduce((t,x)=>t+x.p,0)/xs.length),alwaysHigherHitRate:r4(xs.filter(x=>x.y===1).length/xs.length),
    modelHitRate:r4(xs.filter(x=>(x.p>=0.5?1:0)===x.y).length/xs.length),historicalHitRate:r4(xs.filter(x=>(x.h>=0.5?1:0)===x.y).length/xs.length),calibrationError:e==null?null:Math.round(e*1e4)/1e4,
    brierDiffVsHistorical:d?{mean:Math.round(d.mean*1e5)/1e5,ci95:d.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,
-   brierDiffVsNeutral:n50?{mean:Math.round(n50.mean*1e5)/1e5,ci95:n50.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,beatsNeutral:n50?n50.ci95[1]<0:null,qualified,
+   brierDiffVsNeutral:n50?{mean:Math.round(n50.mean*1e5)/1e5,ci95:n50.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,beatsNeutral:n50?n50.ci95[1]<0:null,qualified,qualifiedOnSettledSlates,
    independentCalibration:require("./model-independent-calibration.cjs").evaluate(xs.flatMap(x=>x.calibration?[x.calibration]:[]),{asOf:now})});}
  out.sort((a,b)=>b.rows-a.rows);Object.defineProperty(out,"rejected",{value:rejected});return out;
 }

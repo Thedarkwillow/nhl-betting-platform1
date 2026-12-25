@@ -20,7 +20,7 @@ const STAGES=[
 // Descriptive only; it repeats values from `slices` and decides nothing.
 function qualifiedIndex(slices){
  return slices.filter(s=>s.qualified===true).map(s=>({model:s.model,modelRevision:s.modelRevision,sport:s.sport,platform:s.platform,tier:s.tier,market:s.market,
-  rows:s.rows,slates:s.slates,beatsNeutral:s.beatsNeutral??null,offeredLean:s.offeredLean??null,
+  rows:s.rows,slates:s.slates,settledSlates:s.settledSlates??null,qualifiedOnSettledSlates:s.qualifiedOnSettledSlates??null,beatsNeutral:s.beatsNeutral??null,offeredLean:s.offeredLean??null,
   independentCalibrationStatus:s.independentCalibration?.status??"unavailable",calibrationHeldOut:s.independentCalibration?.heldOut??null,
   calibratedProbabilityApproved:false}));
 }

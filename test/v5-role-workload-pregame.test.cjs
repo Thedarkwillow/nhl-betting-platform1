@@ -25,3 +25,15 @@ test("listed rank alone is not a multiplier, and explicit adverse status holds",
  a.equal(V.adjustment(.6,null,{...d,availability:{status:"out"}}).status,"availability_hold");
  a.equal(V.adjustment(.6,null,{depth:{status:"verified_listed_role",rank:2}}).status,"no_supported_context");
 });
+
+test("role parent offer observation must precede the parent forecast and conflicting tied revisions never select one arbitrarily",()=>{
+ for(const asOf of ["2026-12-20T21:31:00Z",undefined,"not-a-clock"]){a.equal(V.latestParents([{...doc,rows:[{...row,asOf}]}],now).length,0);}
+ a.equal(V.latestParents([{...doc,rows:[{...row,asOf:doc.clock}]}],now).length,1);
+ a.equal(V.latestParents([doc,{...doc,revisions:{v5_pregame:"b".repeat(16)}}],now).length,0);
+ a.equal(V.latestParents([doc,{...doc,clock:"2026-12-20T21:31:00Z"}],now).length,0);
+ a.equal(V.latestParents([{...doc,key:"source-a"},{...doc,key:"source-b"}],now).length,0);
+ a.equal(V.latestParents([doc,{...doc},doc],now).length,1);
+ a.equal(V.latestParents([doc,{...doc,revisions:{v5_pregame:"b".repeat(16)}},doc],now).length,0);
+ const newer={...doc,readbackAt:"2026-12-20T21:37:00Z",revisions:{v5_pregame:"b".repeat(16)}};
+ a.equal(V.latestParents([doc,newer],now)[0].doc.revisions.v5_pregame,"b".repeat(16));
+});

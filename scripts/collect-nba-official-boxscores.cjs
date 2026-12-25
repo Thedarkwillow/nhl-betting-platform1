@@ -29,6 +29,29 @@ function parse(raw,id){
  return {final:true,gameDateUTC:g.gameTimeUTC??null,teams};
 }
 const SCHEDULE="https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json";
+const HOLD_MS=72*3600000,DAY_MS=24*3600000;
+// Deployment bridge: ordinary GitHub job 160022528428 logged schedule_http_403
+// at this time before a durable schedule hold existed. Do not replay that
+// recent denial merely to initialize the new archive. It is a dated hold,
+// NOT an immutable archive receipt, and does not certify any source facts.
+const DEPLOYMENT_DENIAL_AT="2026-12-25T09:29:34.153Z";
+const holdKey=t=>BASE+"/schedule-denial/"+new Date(t).toISOString().slice(0,10)+".json";
+const denialStatus=s=>[401,403,429].includes(s);
+// A schedule authorization/throttle denial is not a missing individual game.
+// Recheck the immutable UTC-day receipts across the full hold interval.
+async function scheduleHold(archive,t){
+ if(!Number.isFinite(t))throw Error("schedule_hold_clock");
+ let held=false;
+ for(let d=0;d<=3;d++){
+  const k=holdKey(t-d*DAY_MS),raw=await archive.read(k,{missingOk:true});
+  if(raw===null||raw===undefined)continue;
+  if(!Buffer.isBuffer(raw))throw Error("schedule_hold_receipt");
+  const x=JSON.parse(raw),observed=Date.parse(x.observedAt);
+  if(x.kind!=="nba_cdn_schedule_denial_v1"||x.route!==SCHEDULE||!denialStatus(x.status)||!Number.isFinite(observed)||observed>t||holdKey(observed)!==k)throw Error("schedule_hold_receipt");
+  if(t-observed<HOLD_MS)held=true;
+ }
+ return held;
+}
 // Final regular-season game IDs from the official schedule, newest first. The CDN retains only recent live-data files, so this
 // builds a forward archive; history older than the retention window returns 403 and ends the run after five consecutive misses.
 function finals(doc){
@@ -36,11 +59,37 @@ function finals(doc){
   if(g.gameStatus===3&&/^002\d{7}$/.test(g.gameId??"")&&Date.parse(g.gameDateTimeUTC)>0)out.push({id:g.gameId,at:Date.parse(g.gameDateTimeUTC)});
  return out.sort((x,y)=>y.at-x.at).map(x=>x.id);
 }
-async function run({archive,client=fetch,maxGames=60,maxRequests=120,delayMs=1200,now=()=>new Date().toISOString()}){
- const o={kind:"nba_official_boxscore_run_v1",stored:0,already:0,notFinal:0,failures:{},requests:0,stoppedBy:null,starters:0,startersWithPosition:0,reconciled:{games:0,fga:0,fta:0,pts:0,tov:0},statuses:{},scheduleFinals:0,consecutiveMisses:0};
+async function run({archive,client=fetch,maxGames=60,maxRequests=120,delayMs=1200,now=()=>new Date().toISOString(),priorDenialAt=null}){
+ const o={kind:"nba_official_boxscore_run_v1",stored:0,already:0,notFinal:0,failures:{},requests:0,scheduleRequests:0,holdReadbackVerified:false,stoppedBy:null,starters:0,startersWithPosition:0,reconciled:{games:0,fga:0,fta:0,pts:0,tov:0},statuses:{},scheduleFinals:0,consecutiveMisses:0};
  const pause=ms=>new Promise(r=>setTimeout(r,ms));
  let list;
- try{const r=await client(SCHEDULE,{redirect:"error",signal:AbortSignal.timeout(20000),headers:HEADERS});if(!r.ok){o.stoppedBy="schedule_http_"+r.status;return o;}list=finals(JSON.parse(Buffer.from(await r.arrayBuffer())));}
+ try{
+  const t=Date.parse(now());
+  if(await scheduleHold(archive,t)){o.stoppedBy="schedule_denial_hold";o.holdReadbackVerified=true;return o;}
+  if(priorDenialAt!==null){
+   const observed=Date.parse(priorDenialAt);
+   if(!Number.isFinite(observed)||observed>t)throw Error("schedule_prior_denial_clock");
+   if(t-observed<HOLD_MS){o.stoppedBy="schedule_prior_denial_hold";return o;}
+  }
+ }
+ catch{o.stoppedBy="schedule_hold_unverified";return o;}
+ try{
+  o.scheduleRequests++;
+  const r=await client(SCHEDULE,{redirect:"error",signal:AbortSignal.timeout(20000),headers:HEADERS});
+  if(!r.ok){
+   o.stoppedBy="schedule_http_"+r.status;
+   if(denialStatus(r.status)){
+    try{
+     const observedAt=now(),t=Date.parse(observedAt);
+     if(!Number.isFinite(t))throw Error("schedule_hold_clock");
+     const receipt=Buffer.from(JSON.stringify({kind:"nba_cdn_schedule_denial_v1",route:SCHEDULE,status:r.status,observedAt})+"\n");
+     await immutable(archive,holdKey(t),receipt);o.holdReadbackVerified=true;
+    }catch{o.stoppedBy="schedule_denial_hold_write_unverified";}
+   }
+   return o;
+  }
+  list=finals(JSON.parse(Buffer.from(await r.arrayBuffer())));
+ }
  catch{o.stoppedBy="schedule_unavailable";return o;}
  o.scheduleFinals=list.length;
  for(const id of list){
@@ -70,5 +119,5 @@ async function probe(client=fetch,seasons=[2026,2025,2024,2023],samples=[1,60,15
   await new Promise(x=>setTimeout(x,700));}}
  return {kind:"nba_official_boxscore_probe_v1",statuses:out};}
 if(require.main===module&&process.argv[2]==="probe")probe().then(r=>console.log(JSON.stringify(r)));
-else if(require.main===module)run({archive:archiveFrom(process.env),maxGames:Math.min(Number(process.argv[2]||60),100)}).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("nba official boxscores unavailable");process.exitCode=1;});
+else if(require.main===module)run({archive:archiveFrom(process.env),maxGames:Math.min(Number(process.argv[2]||60),100),priorDenialAt:DEPLOYMENT_DENIAL_AT}).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("nba official boxscores unavailable");process.exitCode=1;});
 module.exports={finals,probe,parse,run,gameId,minutes,key};

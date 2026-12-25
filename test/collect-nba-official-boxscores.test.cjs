@@ -24,3 +24,32 @@ test("run stores finals once, ends after five consecutive CDN misses, stops on 4
  assert.equal((await run({archive:a,client,delayMs:0})).already,1);
  const l=await run({archive:arch(),client:async u=>String(u).includes("schedule")?ok(sched):{ok:false,status:429},delayMs:0});assert.equal(l.stoppedBy,"http_429");assert.equal(l.requests,1);
 });
+
+test("a real schedule denial is counted and held across UTC rollover; no provider call on hold",async()=>{
+ const a=arch(),calls=[];let at="2026-12-25T23:59:00Z";
+ const client=async u=>{calls.push(u);return {ok:false,status:403};};
+ const opts={archive:a,client,now:()=>at,delayMs:0};
+ const first=await run(opts);assert.equal(first.scheduleRequests,1);assert.equal(first.stoppedBy,"schedule_http_403");assert.equal(first.holdReadbackVerified,true);
+ at="2026-12-26T00:02:00Z";const second=await run(opts);
+ assert.equal(second.scheduleRequests,0);assert.equal(second.stoppedBy,"schedule_denial_hold");assert.equal(second.holdReadbackVerified,true);assert.equal(calls.length,1);
+ at="2026-12-28T23:58:59Z";assert.equal((await run(opts)).scheduleRequests,0);assert.equal(calls.length,1);
+ at="2026-12-28T23:59:00Z";assert.equal((await run(opts)).scheduleRequests,1);assert.equal(calls.length,2);
+});
+test("invalid durable schedule-denial receipt and failed archive read prevent requests",async()=>{
+ const a=arch(),at="2026-12-25T01:00:00Z",client=async()=>{throw Error("unexpected provider call");};
+ a.m.set("morning/nba-official-boxscore/v1/schedule-denial/2026-12-25.json",Buffer.from("corrupt"));
+ assert.equal((await run({archive:a,client,now:()=>at})).stoppedBy,"schedule_hold_unverified");
+ assert.equal((await run({archive:{read:async()=>{throw Error("storage");}},client,now:()=>at})).stoppedBy,"schedule_hold_unverified");
+});
+
+test("known prior ordinary deployment denial avoids replay without fabricating an archive receipt",async()=>{
+ const a=arch(),calls=[];let at="2026-12-25T10:00:00Z";
+ const priorDenialAt="2026-12-25T09:29:34.153Z",client=async u=>{calls.push(u);return {ok:false,status:403};};
+ const opts={archive:a,client,now:()=>at,priorDenialAt,delayMs:0};
+ const first=await run(opts);
+ assert.equal(first.stoppedBy,"schedule_prior_denial_hold");assert.equal(first.holdReadbackVerified,false);
+ assert.equal(first.scheduleRequests,0);assert.equal(a.m.size,0);
+ at="2026-12-28T09:29:34.152Z";assert.equal((await run(opts)).scheduleRequests,0);
+ at="2026-12-28T09:29:34.153Z";assert.equal((await run(opts)).scheduleRequests,1);
+ assert.equal(calls.length,1);
+});

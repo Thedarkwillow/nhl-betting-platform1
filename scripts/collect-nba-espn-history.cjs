@@ -190,7 +190,7 @@ function reconcileGame(summary,target){
 }
 
 async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=200,minGap=1500}={}){
- const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,minuteRejectDetails:{},minuteHeldDetails:{},reconcileAttemptsHeld:0,reconcileAttemptUnverified:0,reconcileRejectDetails:{},reconcileHeldDetails:{},scoreboardRejects:{},byMonth:{},zonesVerified:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
+ const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,minuteRejectDetails:{},minuteHeldDetails:{},reconcileAttemptsHeld:0,reconcileAttemptUnverified:0,reconcileRejectDetails:{},reconcileHeldDetails:{},scoreboardRejects:{},scoreboardClockAttemptsHeld:0,scoreboardClockAttemptUnverified:0,byMonth:{},zonesVerified:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
  const get=async url=>{if(report.requests>=maxRequests){report.stopped="request_cap";return null;}if(report.requests)await pause(minGap);report.requests++;
   const r=await client(url,{headers:{Accept:"application/json","User-Agent":"nhl-betting-platform1-research/1.0"},signal:AbortSignal.timeout(30000)});
   if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200)return {status:r.status};const b=Buffer.from(await r.arrayBuffer());return {status:200,bytes:b};};
@@ -223,10 +223,29 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
    }else report.reconcileAttemptUnverified++;
    continue;
   }
-  const date=etDate(t.startAt);
-  if(!boards.has(date)){const r=await get(ESPN+"/scoreboard?dates="+date+"&limit=100");if(!r)break;boards.set(date,r.status===200?JSON.parse(r.bytes.toString()).events??[]:[]);}
-  const ev=exactScoreboardEvent(boards.get(date),t,k=>{report.scoreboardRejects[k]=(report.scoreboardRejects[k]??0)+1;});
-  if(!ev){report.noEspnEvent++;continue;}
+  // A successfully read scoreboard with the exact team pair but no exact
+  // official clock is not a final match. Preserve a same-UTC-day attempt for
+  // that exact target; never repeat the same rejected lookup in every run.
+  // Changed official target digest and next UTC day remain eligible.
+  const date=etDate(t.startAt),clockKey=BASE+"/scoreboard-clock-attempts/"+day+"/"+t.gameId+"-"+targetSha256+".json";
+  const clockHeld=await a.read(clockKey,{missingOk:true});
+  if(clockHeld){
+   let q;try{q=JSON.parse(clockHeld.toString());}catch{}
+   if(q?.kind==="nba_espn_scoreboard_clock_attempt_v1"&&q.gameId===t.gameId&&Date.parse(q.startAt)===Date.parse(t.startAt)&&q.targetSha256===targetSha256&&q.scoreboardDate===date&&/^[a-f0-9]{64}$/.test(q.responseSha256)&&q.reason==="no_exact_game_clock"&&typeof q.at==="string"&&Number.isFinite(Date.parse(q.at))&&q.at.slice(0,10)===day&&Date.parse(q.at)<=started.getTime())report.scoreboardClockAttemptsHeld++;
+   else report.scoreboardClockAttemptUnverified++;
+   continue;
+  }
+  if(!boards.has(date)){const r=await get(ESPN+"/scoreboard?dates="+date+"&limit=100");if(!r)break;boards.set(date,r.status===200?{events:JSON.parse(r.bytes.toString()).events??[],responseSha256:sha(r.bytes)}:{events:[],responseSha256:null});}
+  const board=boards.get(date);let reject=null;
+  const ev=exactScoreboardEvent(board.events,t,k=>{reject=k;report.scoreboardRejects[k]=(report.scoreboardRejects[k]??0)+1;});
+  if(!ev){
+   report.noEspnEvent++;
+   if(reject==="no_exact_game_clock"&&board.responseSha256){
+    const at=now().toISOString();
+    if(at.slice(0,10)===day)await a.putIfAbsent(clockKey,Buffer.from(JSON.stringify({kind:"nba_espn_scoreboard_clock_attempt_v1",gameId:t.gameId,startAt:t.startAt,targetSha256,scoreboardDate:date,responseSha256:board.responseSha256,reason:reject,at})+"\n"));
+   }
+   continue;
+  }
   const s=await get(ESPN+"/summary?event="+ev.id);if(!s)break;if(s.status!==200){report.quarantined["http_"+s.status]=(report.quarantined["http_"+s.status]??0)+1;continue;}
   let doc;
   try{const summary=JSON.parse(s.bytes.toString());
@@ -256,3 +275,4 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
 if(require.main===module)collect(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_cap")process.exitCode=1;})
  .catch(e=>{console.error(JSON.stringify({status:"nba_espn_history_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={reconcileGame,targets,collect,zoneOf,etDate,canon,BASE,exactCompetition,exactScoreboardEvent,exactSummary};
+

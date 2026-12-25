@@ -47,14 +47,21 @@ function reconcile(d,t,asOf){
 // Explicit historical starter flags are a separate workload covariate. The
 // exact official final independently verifies roster, box totals and minutes,
 // not the starter designation. Never infer five positions or current actives.
-function starterRolesFromReconciled(d,t,reconciled){
- const out=[];
+function starterRolesFromReconciled(d,t,reconciled,diagnose){
+ const out=[],states=[];
  for(const tm of [t.home,t.away]){
   const source=d.players.filter(x=>x.team===tm),ids=source.filter(p=>p.starter===true).map(p=>p.playerId);
-  if(ids.length!==5||new Set(ids).size!==5||ids.some(id=>typeof id!=="string"||!/^\d+$/.test(id)||reconciled.filter(r=>r.team===tm&&r.playerId===id&&r.minutes>0).length!==1||t.doc.rows.filter(r=>r.team===tm&&String(r.playerId)===id&&r.appeared===true&&(minutes(r.minutes)??0)>0).length!==1))return [];
-  out.push({eventId:String(t.gameId),team:tm,startAt:t.startAt,starterIds:ids.slice().sort(),source:"espn_final_explicit_starters_official_roster_reconciled"});
+  let reason=null;
+  if(ids.length!==5)reason="explicit_five_count";
+  else if(new Set(ids).size!==5||ids.some(id=>typeof id!=="string"||!/^\d+$/.test(id)))reason="starter_identity_invalid";
+  else if(ids.some(id=>reconciled.filter(r=>r.team===tm&&r.playerId===id&&r.minutes>0).length!==1))reason="starter_reconciled_exposure";
+  else if(ids.some(id=>t.doc.rows.filter(r=>r.team===tm&&String(r.playerId)===id&&r.appeared===true&&(minutes(r.minutes)??0)>0).length!==1))reason="starter_official_exposure";
+  states.push({team:tm,reason});
+  if(!reason)out.push({eventId:String(t.gameId),team:tm,startAt:t.startAt,starterIds:ids.slice().sort(),source:"espn_final_explicit_starters_official_roster_reconciled"});
  }
- return out;
+ // Counts only: do not change the existing two-team packet acceptance.
+ for(const state of states)diagnose?.(state.team,state.reason,out.length===2);
+ return out.length===2?out:[];
 }
 const historicalStarterRoles=(d,t,asOf)=>starterRolesFromReconciled(d,t,reconcile(d,t,asOf));
 async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,protectedWindow,maxGames=60}={}){
@@ -67,13 +74,15 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
  const ts=targets().filter(t=>/^\d+$/.test(String(t.gameId))&&(teams.has(t.home)||teams.has(t.away))&&dt(t.startAt)<dt(at)&&dt(t.startAt)>dt(at)-45*86400000).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
  report.scopedTeams=teams.size;report.targetPoolGames=new Set(ts.map(t=>String(t.gameId))).size;
  report.targetPoolTeams=new Set(ts.flatMap(t=>[t.home,t.away]).filter(t=>teams.has(t))).size;
+ report.starterTeamProof={candidates:0,exactFive:0,heldByOpponent:0,rejected:{}};
+ const countStarter=(tm,reason,complete)=>{if(!teams.has(tm))return;const q=report.starterTeamProof;q.candidates++;if(reason)q.rejected[reason]=(q.rejected[reason]??0)+1;else{q.exactFive++;if(!complete)q.heldByOpponent++;}};
  for(const t of ts){
   if(report.candidateGames>=maxGames||protectedWindow(dt(clock())))break;if(seen.has(String(t.gameId)))continue;seen.add(String(t.gameId));report.candidateGames++;for(const tm of [t.home,t.away])if(teams.has(tm))attemptedTeams.add(tm);
   try{const m=await a.read(base+"/done/"+t.gameId+".json",{missingOk:true});if(!m){report.missingArchive++;continue;}const marker=JSON.parse(m);
    if(String(marker.gameId)!==String(t.gameId)||typeof marker.key!=="string"||!marker.key.startsWith(base+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"))throw Error("foul_marker");
    const raw=await a.read(marker.key,{missingOk:true});if(!raw||!marker.key.endsWith("-"+sha(raw).slice(0,16)+".json"))throw Error("foul_digest");
    const d=JSON.parse(raw),rr=reconcile(d,t,at);if(marker.players!==rr.length)throw Error("foul_marker_roster");
-   sources.push({eventId:String(t.gameId),espnDocSha256:sha(raw),officialDocSha256:sha(buf(t.doc))});rows.push(...rr.filter(x=>teams.has(x.team)));starterRoles.push(...starterRolesFromReconciled(d,t,rr).filter(x=>teams.has(x.team)));report.readbackGames++;for(const tm of rr.map(x=>x.team))if(teams.has(tm))readbackTeams.add(tm);
+   sources.push({eventId:String(t.gameId),espnDocSha256:sha(raw),officialDocSha256:sha(buf(t.doc))});rows.push(...rr.filter(x=>teams.has(x.team)));starterRoles.push(...starterRolesFromReconciled(d,t,rr,countStarter).filter(x=>teams.has(x.team)));report.readbackGames++;for(const tm of rr.map(x=>x.team))if(teams.has(tm))readbackTeams.add(tm);
   }catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"foul_archive_invalid";report.invalid[k]=(report.invalid[k]??0)+1;}
  }
  report.attemptedTeams=attemptedTeams.size;report.readbackTeams=readbackTeams.size;report.historicalStarterUniqueTeams=new Set(starterRoles.map(x=>x.team)).size;

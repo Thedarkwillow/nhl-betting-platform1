@@ -93,7 +93,7 @@ test("explicit final starter five retained separately with immutable pre-asOf in
  const mem=new Map([[key,raw],[base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:12}))]]);
  const archive={read:async k=>mem.get(k)??null,putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}};
  const r=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>[t],store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});
- a.equal(r.historicalStarterTeams,2);a.equal(r.historicalStarterUniqueTeams,2);a.equal(r.historicalStarterGames,1);a.equal(r.starterIndexedTeams,2);a.equal(r.indexedTeams,0);a.equal(r.paidRequests,0);
+ a.deepEqual(r.starterTeamProof,{candidates:2,exactFive:2,heldByOpponent:0,rejected:{}});a.equal(r.historicalStarterTeams,2);a.equal(r.historicalStarterUniqueTeams,2);a.equal(r.historicalStarterGames,1);a.equal(r.starterIndexedTeams,2);a.equal(r.indexedTeams,0);a.equal(r.paidRequests,0);
  a.deepEqual(await F.readStarterTeam(archive,"BOS",at),[]);
  const later="2026-12-20T22:05:00Z",roles=await F.readStarterTeam(archive,"BOS",later);
  a.equal(roles.length,1);a.equal(roles[0].retainedAt,at);a.equal(roles[0].digest,r.digest);a.deepEqual(roles[0].starterIds,good[0].starterIds);a.equal(await F.readTeam(archive,"BOS",later),null);
@@ -111,4 +111,18 @@ test("wider archive-only team coverage never increases the prior bounded game re
  a.equal(r.scopedTeams,4);a.equal(r.targetPoolGames,2);a.equal(r.targetPoolTeams,2);
  a.equal(r.candidateGames,1);a.equal(r.attemptedTeams,2);a.equal(r.readbackTeams,0);a.equal(r.missingArchive,1);
  a.equal(calls.length,1);a.equal(r.requests,0);a.equal(r.paidRequests,0);
+});
+
+test("source diagnostics separate exact starter-team proof from two-team packet hold without granting partial roles",async()=>{
+ const {target:t,d}=make(0);
+ d.players=[t.home,t.away].flatMap((team,i)=>Array.from({length:6},(_,j)=>({playerId:String(i*10+j+1),team,pf:1,pts:4,tpm:0,minutes:10,starter:j<5})));
+ t.doc.rows=d.players.map(p=>({playerId:p.playerId,team:p.team,home:p.team===t.home,appeared:true,points:p.pts,threePointersMade:p.tpm,minutes:p.minutes}));
+ d.teams={home:{team:t.home,pf:6,pts:24},away:{team:t.away,pf:6,pts:24}};
+ d.players[6].starter=false;
+ const raw=Buffer.from(JSON.stringify(d)),h=createHash("sha256").update(raw).digest("hex").slice(0,16),base="morning/nba-espn-history-v1",key=base+"/games/2026-12/"+t.gameId+"-"+h+".json";
+ const mem=new Map([[key,raw],[base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:12}))]]);
+ const archive={read:async k=>mem.get(k)??null,putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}};
+ const r=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>[t],store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});
+ a.equal(r.readbackGames,1);a.equal(r.historicalStarterTeams,0);a.equal(r.starterTeamProof.candidates,2);a.equal(r.starterTeamProof.exactFive,1);a.equal(r.starterTeamProof.heldByOpponent,1);a.deepEqual(r.starterTeamProof.rejected,{explicit_five_count:1});
+ a.equal(mem.size,2);a.equal(r.requests,0);a.equal(r.paidRequests,0);
 });

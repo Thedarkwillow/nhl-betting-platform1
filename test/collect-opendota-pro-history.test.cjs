@@ -31,3 +31,22 @@ test("readAll keeps index order and skips missing documents while reading concur
  a.deepEqual(docs.map(d=>d.matchId),Array.from({length:40},(_,i)=>i).filter(i=>i!==7));
  a.ok(peak>1&&peak<=8);
 });
+test("a run stopped inside a page leaves the rest of that page for the next run",async()=>{
+ const ids=Array.from({length:12},(_,i)=>3000-i);
+ const setup=()=>{const store=new Map(),got=[];
+  const arc={read:async(k,{missingOk}={})=>store.has(k)?store.get(k):(missingOk?null:(()=>{throw Error("missing")})()),putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);}};
+  const client=async url=>{const u=String(url);let body;
+   if(u.includes("/proMatches")){const below=Number((/less_than_match_id=(\d+)/.exec(u)||[])[1]??Infinity);body=ids.filter(i=>i<below).slice(0,5).map(id=>({match_id:id}));}
+   else{const id=Number(u.split("/").pop());got.push(id);body=match(id);}
+   return {status:200,arrayBuffer:async()=>Buffer.from(JSON.stringify(body))};};
+  return {store,got,run:()=>m.collect(arc,{client,pause:async()=>{},gap:0,maxRequests:5})};};
+ const x=setup(),first=await x.run();
+ a.equal(first.stopped,"request_cap");a.equal(first.archived,4);a.equal(first.leftForNextRun,1);a.equal(first.cursorTo,2997);
+ for(let i=0;i<8;i++)await x.run();
+ a.deepEqual(x.got,ids);// every match once, none skipped
+ // Matches skipped under the first checkpoint chain are fetched; archived ones are not requested again.
+ const y=setup();y.store.set(m.BASE+"/cursor/1.json",Buffer.from(JSON.stringify({lowestMatchId:2989})));
+ for(const id of ids.filter(i=>i!==2996&&i!==2991))y.store.set(m.BASE+"/done/"+id+".json",Buffer.from("{}"));
+ for(let i=0;i<4;i++)await y.run();
+ a.deepEqual(y.got,[2996,2991]);
+});

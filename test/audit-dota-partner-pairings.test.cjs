@@ -12,7 +12,7 @@ const raw=Buffer.from(JSON.stringify({kind:"restricted_partner_esports_offer_cap
 const store={read:async k=>k===key?raw:null,putIfAbsent:async()=>{throw Error("write_attempted");}};
 const run=async(...later)=>(await A.audit(store,[key],pros,{readHistory:async()=>[...history,...later]})).captures[0];
 test("a met pair has no reason; every other bound game gets exactly one",async()=>{
- const met=await run(map(500,"2026-12-23T16:10:00Z"));a.equal(met.laterSeries,1);a.deepEqual(met.notMet,{});
+ const met=await run(map(500,"2026-12-23T16:10:00Z"));a.equal(met.laterSeries,1);a.deepEqual(met.notMet,{});a.deepEqual(met.otherIds,{});
  const other=[901,902,903,904,905];
  for(const [later,reason] of [
   [[],"archive_ends_before_window_closes"],
@@ -25,6 +25,18 @@ test("a met pair has no reason; every other bound game gets exactly one",async()
   [[map(500,"2026-12-23T16:10:00Z",{r:9,d:8,t1:T2,t2:T1})],"same_lineups_under_other_team_ids"],
   [[map(500,"2026-12-23T16:10:00Z",{d:9,t2:other})],"one_team_met_someone_else"],
  ]){const c=await run(...later);a.equal(c.laterSeries,0);a.deepEqual(c.notMet,{[reason]:1});}
+});
+test("other team ids are explained per side, from maps before the capture only",async()=>{
+ const other=[901,902,903,904,905],slot=map(500,"2026-12-23T16:10:00Z",{r:8});
+ const earlier=(over)=>map(400,"2026-12-01T03:00:00Z",over);
+ for(const [extra,want] of [
+  [[],{id_not_archived_before_capture:1}],
+  [[earlier({r:8,d:7,t2:other})],{same_players_used_id_before_capture:1}],
+  [[earlier({r:8,d:7,t1:other})],{other_players_used_id_before_capture:1}],
+  // A map after the capture clock does not count as known before it.
+  [[map(499,"2026-12-23T13:00:00Z",{r:8,d:7,t2:other})],{id_not_archived_before_capture:1}],
+ ]){const c=await run(...extra,slot);a.deepEqual(c.notMet,{same_lineups_under_other_team_ids:1});a.deepEqual(c.otherIds,want);}
+ a.deepEqual((await run(map(500,"2026-12-23T16:10:00Z",{r:9,d:8,t1:T2,t2:T1}))).otherIds,{id_not_archived_before_capture:2});
 });
 test("a missing capture stays reported as missing, and no player name is printed",async()=>{
  const r=await A.audit(store,[key.replace("0400","0500"),key],pros,{readHistory:async()=>history});

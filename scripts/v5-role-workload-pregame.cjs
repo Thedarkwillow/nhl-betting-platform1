@@ -13,10 +13,10 @@ function latestParents(docs,at){
  for(const d of docs){
   if(d.kind!=="restricted_v5_pregame_rescore_v1"||!/^([a-f0-9]{16})$/.test(d.revisions?.v5_pregame??"")||!(dt(d.clock)<=dt(d.completedAt)&&dt(d.completedAt)<=dt(d.readbackAt)&&dt(d.readbackAt)<=dt(at)))continue;
   for(const r of d.rows??[]){
-   if(!sports.includes(r.sport)||!(dt(r.startAt)>dt(at)+15*MIN&&dt(r.startAt)<=dt(at)+180*MIN)||!Number.isFinite(r.pHigher?.v5_pregame)||r.pHigher.v5_pregame<0||r.pHigher.v5_pregame>1)continue;
+   if(!sports.includes(r.sport)||typeof r.asOf!=="string"||!(dt(r.asOf)<=dt(d.clock))||!(dt(r.startAt)>dt(at)+15*MIN&&dt(r.startAt)<=dt(at)+180*MIN)||!Number.isFinite(r.pHigher?.v5_pregame)||r.pHigher.v5_pregame<0||r.pHigher.v5_pregame>1)continue;
    const k=key(r),old=out.get(k),next={row:r,doc:d};
    if(!old||dt(d.readbackAt)>dt(old.doc.readbackAt))out.set(k,next);
-   else if(dt(d.readbackAt)===dt(old.doc.readbackAt)&&JSON.stringify(next.row)!==JSON.stringify(old.row))out.set(k,{doc:d,row:null});
+   else if(dt(d.readbackAt)===dt(old.doc.readbackAt)&&(d.revisions.v5_pregame!==old.doc.revisions.v5_pregame||dt(d.clock)!==dt(old.doc.clock)||d.key!==old.doc.key||JSON.stringify(next.row)!==JSON.stringify(old.row)))out.set(k,{doc:d,row:null});
   }
  }
  return [...out.values()].filter(x=>x.row);

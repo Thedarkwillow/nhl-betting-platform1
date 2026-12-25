@@ -27,7 +27,8 @@ permissions:
 concurrency:
   # GitHub keeps one pending run per group and cancels the older one, so the read-only dispatch modes get their own group.
   # Otherwise a poll cancels a waiting replay, and a replay cancels a waiting poll.
-  group: esports-new-prop-watch${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'summary' || inputs.mode == 'dota-audit') && '-read-only' || '' }}
+  # Pull request checks get one too: run 51772800749 was a waiting poll cancelled by a pull request check.
+  group: esports-new-prop-watch${{ github.event_name == 'pull_request' && format('-pr-{0}', github.event.pull_request.number) || github.event_name == 'workflow_dispatch' && (inputs.mode == 'summary' || inputs.mode == 'dota-audit') && '-read-only' || '' }}
   cancel-in-progress: false
 jobs:
   test:

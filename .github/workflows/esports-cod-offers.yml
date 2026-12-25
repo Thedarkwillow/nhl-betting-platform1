@@ -15,7 +15,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: esports-cod-offers
+  # Own group for pull request checks: a check must not cancel a waiting scheduled run.
+  group: esports-cod-offers${{ github.event_name == 'pull_request' && format('-pr-{0}', github.event.pull_request.number) || '' }}
   cancel-in-progress: false
 jobs:
   test:

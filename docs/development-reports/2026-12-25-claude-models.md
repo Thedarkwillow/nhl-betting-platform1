@@ -44,3 +44,25 @@ Runs started by the scheduler or by hand are never skipped.
 - **Reports open at the last checkpoint:** V4 run 51689573730, tier run 51700867196 and early-line run 51713207359 finished green.
 - **Failures since the last run:** only the Neon intake, blocked by the free plan's transfer quota until Jan 1.
 - **Roadmap:** unchanged. No task met its acceptance criteria in this run.
+
+## Run started 09:15 UTC (01:15 PT)
+
+### A finished evaluation was thrown away by its time limit
+
+The chronological evaluation run [51583554454](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51583554454) (Dec 24) finished scoring after 110 minutes, at 06:12 PT. That is inside a protected capture window, so it waited to publish. The planned wait was 89 minutes, and the job's 180-minute limit cancelled it 69 minutes in. Nothing was published from that run.
+
+- **Chronological report:** limit raised from 180 to 355 minutes. The longest possible wait is 111 minutes, which leaves about 240 for scoring.
+- **V2 report:** limit raised from 300 to 355 minutes. It used 226 on Dec 24 (127 scoring, 98 waiting), so it had room, but less each week.
+- **Guard:** `test/eval-workflow-publish-hold.test.cjs` now requires at least 300 minutes for any report that scores and waits in the same job.
+
+No model, forecast, gate or evaluation input changed.
+
+**Not accepted yet:** needs a chronological run that finishes scoring inside a protected window and publishes afterwards.
+
+### Other checks
+
+- **Pending forecasts, 07:53 UTC:** 30,247. Of these, 957 belong to the NFL game played the evening of Dec 24 PT: 758 already have an exact official final and 199 wait for player data. The next daily grade should settle the first group. The other 29,290 are for future games.
+- **Qualification report, 08:08 UTC:** unchanged at 46 slices through the gates, 32 beating a constant 50% forecast, 0 independently calibrated.
+- **Failures since the last run:** only the Neon staging intake, blocked by the free plan's quota.
+- **Late snapshot skip (#1565):** still waiting for its first late cron run on merged code.
+- **Roadmap:** unchanged.

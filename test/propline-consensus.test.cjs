@@ -187,3 +187,35 @@ t("zero-coverage odds event diagnostics isolate the failed exact-match stage, re
  }
  const ok=C.normalize([g],"NHL",[e],[],at);a.equal(ok.rows.length,3);a.equal(ok.diagnostics.counts.event_identity_or_clock_unmatched,undefined);
 });
+
+t("malformed independent identity shape cannot poison an otherwise valid exact odds event",()=>{
+ const {e,g}=fixture(),other={...e,eventId:"2026020585"};
+ for(const malformed of [
+  {...other,teams:[{...other.teams[0],aliases:"Colorado Avalanche"},other.teams[1]]},
+  {...other,teams:[null,other.teams[1]]},
+  {...other,teams:{length:2}},
+  {...other,identityProofs:"a".repeat(64)},
+ ]){
+  const r=C.normalize([g],"NHL",[malformed,e],[],at);
+  a.equal(r.rows.length,3);
+  a.equal(r.matched,1);
+  a.deepEqual(r.rows,C.normalize([g],"NHL",[e],[],at).rows);
+  a.equal(C.normalize([g],"NHL",[malformed],[],at).rows.length,0);
+ }
+});
+
+t("clock mismatch counts report only fixed signed offsets against a unique proven team pair",()=>{
+ const {e,g}=fixture();
+ for(const [offset,reason] of [[600000,"provider_earlier_10m"],[-600000,"provider_later_10m"],[300000,"provider_earlier_le5m"],[-1800000,"provider_later_le60m"],[1,"provider_earlier_le1m"],[86400000,"provider_earlier_gt60m"]]){
+  const c={...e,startAt:new Date(Date.parse(game)+offset).toISOString()};
+  const r=C.normalize([g],"NHL",[c],[],at);
+  a.equal(r.rows.length,0);
+  a.equal(r.diagnostics.counts.event_identity_team_pair_clock_mismatch,1);
+  a.equal(r.diagnostics.counts["event_clock_offset_"+reason],1);
+ }
+ const c={...e,startAt:"2026-12-21T02:10:00Z"};
+ for(const [events,reason] of [[[c,{...c,eventId:"2026020585",startAt:"2026-12-21T02:20:00Z"}],"ambiguous"],[[{...c,identityProofs:[h,h]}],"unverified"],[[{...c,startAt:"invalid"}],"unverified"]]){
+  const r=C.normalize([g],"NHL",events,[],at);
+  a.equal(r.rows.length,0);a.equal(r.diagnostics.counts["event_clock_offset_"+reason],1);
+ }
+});

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-25T09:50:21Z",
+  "updatedAt": "2026-12-25T15:56:58Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -650,17 +650,21 @@
         "docs/development-reports/2026-12-21-prior-profile-and-common-cohort.md",
         "scripts/v5-prior-profile-fit-research.cjs",
         "test/v5-prior-profile-fit-research.test.cjs",
-        "docs/development-reports/2026-12-23-prior-profile-audit-clock.md"
+        "docs/development-reports/2026-12-23-prior-profile-audit-clock.md",
+        "test/v5-role-workload-pregame.test.cjs",
+        "docs/development-reports/2026-12-25-prior-profile-current-roster.md",
+        "docs/development-reports/2026-12-25-role-parent-clock.md"
       ],
       "prs": [
         1348,
         1349,
         1350,
         1351,
-        1508
+        1508,
+        1575
       ],
       "lastVerified": "Dec 23 18:09 PT qualification report: prior profile held_incomplete_or_invalid_source_read after 47 reads, 2 documents and 1,355 verified rows, 0 unsupported; no result, root unclassified. Actual role 51489675870 job 159126991812 at 18:34 PT retained 561/586 timely NBA prior-profile features; zero NHL/NFL near eligible, zero paid. Locally reproduced separate as-of race when valid pointer appears after report fixed clock, plus missing bounded failure diagnostics, 2 new red tests, all 7/7 green after isolated reader fix. Actual cause of earlier held read still unknown. #1506/#1507 merged. #1508 merged eef57cfbf46aff0411eb82d7d4546aaa7c068ae9 at Dec 23 19:47 PT after 5 hosted suites green and bulk migration skip.\nDec24 11:40 PT qualification report post #1508 research_evaluated, 471 reads/19 docs/8128 verified rows/0 unsupported, 114 unverified grade rejections; all 147 profile groups and 1973 advanced groups insufficient independent samples, production weights 0. Actual 10:45 slot snapshot 51646541296 readback 12:02 16873 scored (7898 NBA/8975 NFL), 2758 V5 decisions, 114 injury and 368 opponent layer, advancedChanged 0. 7 tracking games/154 rows.",
-      "next": "Continue existing chronological prospective independent evidence; prior-profile nonempty report verified, but no validated weights or full-context acceptance."
+      "next": "Dec25: #1575 exact roster/current observation binding, 6/6 local, hosted pending. Branch chatgpt/20261225-role-parent-clock contains a separate offer-clock and tied-parent receipt conflict fix, 5/5 local actual imports; no overlap. Review exact hosted suites and clean mergeability outside protections; production role readback remains outstanding, no manual dispatch or provider spend. Continue chronological independent evaluation; no validated weights or full-context acceptance."
     },
     {
       "task": "RP-CHALLENGER-V5-124 / NHL Moneypuck exact official-final historical context",

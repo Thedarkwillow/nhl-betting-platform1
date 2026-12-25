@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "kind": "public_official_nhl_game_status_not_prop_lines",
   "source": "NHL Web API",
-  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-24",
-  "pacificDate": "2026-12-24",
-  "observedAtUTC": "2026-12-24T21:59:26.296Z",
+  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-25",
+  "pacificDate": "2026-12-25",
+  "observedAtUTC": "2026-12-25T20:01:53.938Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": []
 }

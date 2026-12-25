@@ -2,14 +2,14 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-25T19:48:00Z",
+  "updatedAt": "2026-12-25T22:52:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
     "name": "Prop Nexus — Esports (v2)",
     "note": "Lane owner is the scheduled task Prop Nexus — Esports (v2) (cron 45 1-23/3 UTC, fresh project thread per run). Manual session session_01QSR65cojoBdUPuK2q95R4U released the lane on 2026-12-13 at Willow's request and stands down from autonomous work. Claims, blockers, branches and handoffs below are kept for the scheduled task to resume. A manual thread takes the lane back only by setting session.kind=manual here.",
     "previousManual": "session_01QSR65cojoBdUPuK2q95R4U (2026-12-10 to 2026-12-13)",
-    "resumedAt": "2026-12-25T19:46:00Z"
+    "resumedAt": "2026-12-25T22:47:00Z"
   },
   "claims": [
     {
@@ -135,7 +135,7 @@
         "scripts/audit-dota-partner-pairings.cjs",
         "test/audit-dota-partner-pairings.test.cjs"
       ],
-      "next": "Replay 51811616793 answered otherIds: the one series archived under another team id has one differing side, and the same players had used that id before the capture. No linking rule added: it would only change a replay count while event proof is pending. After history run 51838759656, run mode=dota-audit on 2026-12-25/0022, 0322 and 0749 DOTA2 captures. Keep refilling until the history has passed 2025-12, then rerun the Dota 2 model evaluation. Nothing is graded or qualified from these estimates.",
+      "next": "Replay 51845021671 confirmed 2 of 3, 2 of 3 and 1 of 1 series on the 2026-12-25 0022, 0322 and 0749 captures; no further replay is needed for them. The scheduled refill continues without extra dispatches. Once the history has passed 2025-12, rerun the Dota 2 model evaluation. Do not raise the 150-request cap before OpenDota's current free daily limit is confirmed. Nothing is graded or qualified from these estimates.",
       "prs": [
         1480,
         1485,
@@ -143,7 +143,7 @@
         1557
       ],
       "handback": "cg-20261223-dota-partner-forecast-handback",
-      "lastVerified": "Refill run 51808999980 archived 137 matches, checkpoint 8810373971 (May 14), 73 left. Run 51811644772 collected nothing: it started inside the capture window."
+      "lastVerified": "Refill run 51856630450 archived 142 matches, checkpoint 8791754307 (Apr 30), 32 left."
     },
     {
       "task": "ESPORTS-CS2-KAGGLE-FORECASTS",
@@ -467,6 +467,7 @@
     "Dec 25 07:45Z run: no failed esports runs in 24h; no new grades; Kaggle still v16. Dota 2 refill reached Jun 5 (run 51750081237). Pairing replay 51751471620 read. No code change; no jobs left running. Next: replay 2026-12-24/2123-DOTA2.json after a later OpenDota collection; CS2 grading on Kaggle v17.",
     "Dec 25 10:45Z run: no failed esports runs in 24h; no new grades; Kaggle still v16. Replay reason 'met at another time' split into earlier and later, and no longer given before the archive reaches past the window (branch claude/project-thread-4x2ohg). Collection 51772881770 was dispatched and may still be running. Next: dota-audit on the Dec 24 and Dec 25 captures in the claim; CS2 grading on Kaggle v17.",
     "Dec 25 13:45Z run: no failed esports runs in 24h; no new grades; Kaggle still v16. The pairing replay now says, per side, what is known about a differing team id (branch claude/project-thread-8iiblb). A history collection was dispatched after 15:45Z and may still be running. Next: dota-audit on the captures in the claim; CS2 grading on Kaggle v17.",
-    "Dec 25 19:45Z run: no failed esports runs in 24h; no new forecasts, estimates or grades seen; Kaggle still v16 (51831779762). Read Dota 2 replay 51811616793. Pull request checks no longer cancel waiting scheduled esports runs (branch claude/project-thread-qc9iuh). History collection 51838759656 was dispatched and may still be queued; do not dispatch another until it ends. Next: dota-audit on the captures in the claim; CS2 grading on Kaggle v17."
+    "Dec 25 19:45Z run: no failed esports runs in 24h; no new forecasts, estimates or grades seen; Kaggle still v16 (51831779762). Read Dota 2 replay 51811616793. Pull request checks no longer cancel waiting scheduled esports runs (branch claude/project-thread-qc9iuh). History collection 51838759656 was dispatched and may still be queued; do not dispatch another until it ends. Next: dota-audit on the captures in the claim; CS2 grading on Kaggle v17.",
+    "Dec 25 22:45Z run: no failed esports runs in 24h; no new forecasts, estimates or grades; Kaggle still v16 (51845677802). Dota 2 replay 51845021671 and refills 51838759656 and 51856630450 read. No code change and nothing dispatched; only the checkpoint PR checks run (branch claude/project-thread-3bczf9). Next: Dota 2 model evaluation once the refill passes 2025-12; CS2 grading on Kaggle v17."
   ]
 }

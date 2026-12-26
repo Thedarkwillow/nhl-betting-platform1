@@ -201,6 +201,8 @@ function evaluate(rows,platform){
    v1:clustered(moved.filter(r=>Number.isFinite(r.v1)&&r.v1!==0.5),r=>Number(Math.sign(r.v1-0.5)===r.move))},
   // Hindsight only: what a perfect direction forecast would have hit on lines that moved.
   ceiling:sideHit(moved,r=>r.move),
+  // The same hindsight figure, split by whether the model had called the move: is the value in the moves it can see?
+  ceilingCalled:sideHit(moved.filter(r=>r.move===lean(r)),r=>r.move),ceilingMissed:sideHit(moved.filter(r=>r.move!==lean(r)),r=>r.move),
   hit:{all:sideHit(rows,lean),alwaysLower:sideHit(rows,()=>-1),v1:sideHit(rows,r=>Number.isFinite(r.v1)?r.v1-0.5:0),rule:pickSet(rule),top:pickSet(top)},
   brier:{model:brier(v1,r=>r.pHigher),neutral:brier(v1,()=>0.5),v1:brier(v1,r=>r.v1),modelMinusNeutral:clustered(v1,r=>(r.pHigher-y(r))**2-0.25),modelMinusV1:clustered(v1,r=>(r.pHigher-y(r))**2-(r.v1-y(r))**2)}};
 }

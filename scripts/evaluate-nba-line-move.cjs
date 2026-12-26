@@ -13,13 +13,16 @@ function trim(e,excluded){
   sides:e.platform==="Underdog"?Object.fromEntries((e.source?.native?.sides??[]).filter(s=>s.payoutMultiplier>0).map(s=>[s.side,s.payoutMultiplier])):null}:{})};
 }
 async function load(a,{start,now}){
- const W=require("./early-line-watch.cjs"),end=new Date(now).toISOString().slice(0,10),events=[],identities=new Map();
- for(let d=start;d<=end;d=day(d,1)){
-  (await W.readEvents(a,d)).forEach((doc,i)=>{for(const e of doc.events??[])if(e.sport==="NBA")events.push(trim(e,d==="2026-12-14"&&i===0));});
-  for(let i=0;i<5000;i++){const x=await W.readJson(a,W.PREFIX+"/"+d+"/scores/index/"+i+".json");if(!x)break;
-   for(const r of (await W.readJson(a,x.key))?.rows??[]){const k=r.platform+"|"+r.offerId;
-    if(r.sport==="NBA"&&r.playerId&&!identities.has(k))identities.set(k,{playerId:String(r.playerId),eventId:String(r.eventId),market:r.market,tier:r.tier,v1:r.pHigher?.v1??null,v4:r.pHigher?.v4??null,readyAt:x.readbackAt});}}
- }
+ const W=require("./early-line-watch.cjs"),end=new Date(now).toISOString().slice(0,10),events=[],identities=new Map(),dates=[];
+ for(let d=start;d<=end;d=day(d,1))dates.push(d);
+ // Days are read in parallel and joined in date order, so the result does not depend on which read finishes first.
+ const scores=async d=>{const out=[];for(let i=0;i<5000;i++){const x=await W.readJson(a,W.PREFIX+"/"+d+"/scores/index/"+i+".json");if(!x)return out;
+  out.push({readyAt:x.readbackAt,rows:((await W.readJson(a,x.key))?.rows??[]).filter(r=>r.sport==="NBA"&&r.playerId)});}return out;};
+ const ledger=async d=>(await W.readEvents(a,d)).flatMap((doc,i)=>(doc.events??[]).filter(e=>e.sport==="NBA").map(e=>trim(e,d==="2026-12-14"&&i===0)));
+ const [days,scored]=await Promise.all([Promise.all(dates.map(ledger)),Promise.all(dates.map(scores))]);
+ for(const xs of days)for(const e of xs)events.push(e);
+ for(const {readyAt,rows} of scored.flat())for(const r of rows){const k=r.platform+"|"+r.offerId;
+  if(!identities.has(k))identities.set(k,{playerId:String(r.playerId),eventId:String(r.eventId),market:r.market,tier:r.tier,v1:r.pHigher?.v1??null,v4:r.pHigher?.v4??null,readyAt});}
  return {events,identities};
 }
 const weights=(model,names)=>Object.fromEntries(names.map((n,i)=>[n,Math.round(model.b[i]*1e3)/1e3]));

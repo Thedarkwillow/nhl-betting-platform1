@@ -9,6 +9,11 @@ jobs:
   preview:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      matrix:
+        include:
+          - {from: '', to: '2026-12-21'}
+          - {from: '2026-12-22', to: '2026-12-25'}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -20,6 +25,7 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-          LINE_MOVE_TO: '2026-12-21'
+          LINE_MOVE_FROM: ${{ matrix.from }}
+          LINE_MOVE_TO: ${{ matrix.to }}
           NODE_OPTIONS: --max-old-space-size=12288
         run: node scripts/evaluate-nba-line-move.cjs

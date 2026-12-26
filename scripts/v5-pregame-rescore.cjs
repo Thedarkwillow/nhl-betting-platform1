@@ -32,10 +32,10 @@ function bindReason(x,g,d){
 }
 // Pure selection: latest archived snapshot row per offer (snapshot read back before the clock), starting inside the
 // horizon, with an archived V4 probability; secondary Odds API rows are excluded (no availability decisions).
-function select(snaps,t0){
+function select(snaps,t0,horizon=HORIZON){
  const best=new Map();
  for(const s of snaps){if(!(dt(s.readbackAt)<=t0))continue;
-  for(const x of s.rows??[]){const st=dt(x.startAt);if(x.secondarySource||!(st>t0+MIN_LEAD&&st<=t0+HORIZON)||!Number.isFinite(x.pHigher?.v4))continue;
+  for(const x of s.rows??[]){const st=dt(x.startAt);if(x.secondarySource||!(st>t0+MIN_LEAD&&st<=t0+horizon)||!Number.isFinite(x.pHigher?.v4))continue;
    const k=keyOf(x),o=best.get(k);if(!o||dt(s.readbackAt)>dt(o.readbackAt))best.set(k,{row:x,readbackAt:s.readbackAt,snapshotKey:s.key??null});}}
  return [...best.values()];
 }
@@ -50,12 +50,12 @@ function weightsAt(root,t0){
  try{const e=JSON.parse(fs.readFileSync(path.join(root,"data/challenger-v5-evaluation.json"),"utf8"));if(dt(e.generatedAt)<t0)return {weights:e.development?.weights??{},weightsFrom:e.generatedAt};}catch{}
  return {weights:{},weightsFrom:null};
 }
-async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
+async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),horizon=HORIZON}={}){
  const t0=process.env.V5_RESCORE_AT?dt(process.env.V5_RESCORE_AT):now();if(!Number.isFinite(t0))throw Error("rescore_clock_invalid");
  const S=require("./challenger-pregame-snapshot.cjs");
  if(S.protectedWindow(t0)&&!require("./context-holds.cjs").windowException(t0,process.env.CONTEXT_WINDOW_EXCEPTION,"followup"))return {status:"protected_window_skip"};
  const {date,hour}=dayClock(t0),at=new Date(t0).toISOString();
- const picked=select(await S.readSnapshots(a,date),t0);if(!picked.length)return {status:"no_rows_in_horizon",date};
+ const picked=select(await S.readSnapshots(a,date),t0,horizon);if(!picked.length)return {status:"no_rows_in_horizon",date};
  const {hold,used}=decisionsFrom(await require("./context-holds.cjs").readHolds(a,date).catch(()=>[]),t0);
  const withDecision=picked.filter(p=>hold.has(keyOf(p.row)));
  if(!withDecision.length)return {status:"no_decisions_in_horizon",date,rows:picked.length,holdDocs:used};
@@ -70,15 +70,23 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,gs);
  const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,gs,at);
  let frozenIndex=null,nhl=null;const propLine=await require("./v5-propline-context.cjs").lookup(a,gs,()=>at);
- const decisions=g=>hold.get(keyOf(g))??null,sum={rows:0,abstained:0,injuryLayer:0,opponentLayer:0,underdogLayer:0,sportsbookLayer:0,missingOffer:0,identityRejected:{},changedFromV4:0,advancedCoverage:{},advancedChanged:0};
+ // Confirmed lineups, scratches and starting goalies retained before this clock (exact IDs; an unreadable source adds nothing).
+ const N=require("../src/near-game-lineup-evidence.cjs"),lineupRows=[],lineupSource={};
+ for(const sport of new Set(gs.map(g=>g.sport)))try{const r=await require("./role-propline-archive-reader.cjs").read(a,sport,at);lineupRows.push(...r);lineupSource[sport]=r.length?"retained":"none";}catch{lineupSource[sport]="unreadable";}
+ const lineups=N.index(lineupRows,at),merged=new Map(),recent=new Map();
+ const regular=(team,id)=>{if(!recent.has(team))recent.set(team,TA.games(tix,team,at,10).map(([e])=>e));const m=tix.appear.get(id+"|"+team);return !!m&&recent.get(team).filter(e=>m.has(e)).length>=5;};
+ const evidence=g=>{const k=keyOf(g);if(!merged.has(k))merged.set(k,N.merge(g,hold.get(k)??null,lineups,{regular}));return merged.get(k);};
+ const decisions=g=>evidence(g).decision,sum={rows:0,abstained:0,injuryLayer:0,opponentLayer:0,underdogLayer:0,sportsbookLayer:0,missingOffer:0,identityRejected:{},changedFromV4:0,lineup:{source:lineupSource,teamConfirmed:0,opponentConfirmed:0,starter:0,newlyRuledOut:0,withAddedAbsence:0,resolvedQuestionable:0,opponentGoalieConfirmed:0},advancedCoverage:{},advancedChanged:0};
  const underdogPrice=V5.underdogPrices([...freezes.values()].filter(g=>g&&dt(g.asOf)<=t0));
  const sportsbook=await require("./v5-sportsbook-context.cjs").lookup(a,[date]).catch(()=>({forOffer:null}));
  const rows=[];
  for(const p of withDecision){const x=p.row,g=freezes.get(keyOf(x)),why=bindReason(x,g,hold.get(keyOf(x)));
   if(why){if(why==="missingOffer")sum.missingOffer++;else sum.identityRejected[why]=(sum.identityRejected[why]??0)+1;continue;}
-  const p4=x.pHigher.v4,d=decisions(g),info=V5.infoFor(g,null,decisions);let lay={selfOut:false,injury:null,opponent:null};
+  const p4=x.pHigher.v4,d=decisions(g),{lineup}=evidence(g),info=V5.infoFor(g,null,decisions);let lay={selfOut:false,injury:null,opponent:null};
   if(info){try{lay=V5.layerInputs(g,tix,finals,info,{},p4);}catch{}}
-  const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""));
+  const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""))||!!lineup?.otherGoalieStarts;
+  if(lineup){const c=sum.lineup;if(lineup.teamConfirmed)c.teamConfirmed++;if(lineup.opponentConfirmed)c.opponentConfirmed++;if(/^start/.test(lineup.role??""))c.starter++;if(lineup.newlyRuledOut)c.newlyRuledOut++;
+   if(lineup.addedTeammatesOut||lineup.addedOpponentsOut)c.withAddedAbsence++;if(lineup.resolvedQuestionable)c.resolvedQuestionable++;if(lineup.opponentGoalie)c.opponentGoalieConfirmed++;}
   const previouslyFrozen=x.v5Inputs?.advancedRevision===V5.advanced.REV&&x.v5Inputs.advanced;
   if(!previouslyFrozen&&!frozenIndex)frozenIndex=frozen.indexHistory(finals);
   if(!previouslyFrozen&&g.sport==="NHL"&&!nhl)nhl=require("../src/nhl-context-v4.cjs").buildNhlContext(finals);
@@ -99,7 +107,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
    // As issued in the frozen offer; absent values stay absent.
    ...Object.fromEntries(PERSON.filter(f=>g[f]!=null).map(f=>[f,g[f]])),...offerSideEvidence(g),
    pHigher:Number.isFinite(v)?{[MODEL]:Math.round(v*1e5)/1e5}:{},v4Archived:p4,snapshotReadbackAt:p.readbackAt,
-   v5Inputs:{researchProfile,scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,
+   v5Inputs:{researchProfile,scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,lineup,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,
     injury:lay.injury==null?null:Math.round(lay.injury*1e5)/1e5,opponent:lay.opponent==null?null:Math.round(lay.opponent*1e5)/1e5,underdog:underdog==null?null:Math.round(underdog*1e5)/1e5,sportsbook:quoted==null?null:Math.round(quoted*1e5)/1e5}});}
  // Rows must still start 15+ minutes after this archive is written.
  sum.propLine=propLine.diagnostics;sum.nflPbp=pbp.diagnostics;sum.nbaTracking=nbaTracking.diagnostics;
@@ -107,7 +115,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  if(!out.length)return {status:"no_rows_after_scoring",date,...sum};
  const revision=require("./evaluate-challenger-v5.cjs").revision(root);
  const doc=Buffer.from(JSON.stringify({kind:"restricted_v5_pregame_rescore_v1",date,clock:at,completedAt:new Date(done).toISOString(),
-  revisions:{[MODEL]:revision},rule:"development (not frozen): archived V4 probability blended with availability layers from held decisions read back before the clock; weights fitted on earlier slates; abstains when ruled out",
+  revisions:{[MODEL]:revision},rule:"development (not frozen): archived V4 probability blended with availability layers from held decisions and confirmed lineups read back before the clock; weights fitted on earlier slates; abstains when ruled out",
   weights,weightsFrom,summary:{...sum,holdDocs:used},rows:out})+"\n");
  const key=PREFIX+"/"+date+"/v5-pregame/"+hour+"-"+sha(doc).slice(0,16)+".json";await immutable(a,key,doc);
  const readbackAt=new Date(now()).toISOString();

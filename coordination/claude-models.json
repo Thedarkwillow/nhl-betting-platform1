@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-26T06:00:06Z",
+  "updatedAt": "2026-12-26T06:10:22Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -555,11 +555,20 @@
         "src/v5-opportunity-research.cjs",
         ".github/workflows/challenger-pregame-snapshot.yml",
         ".github/workflows/nba-shot-zone-paper-evidence.yml",
-        "docs/development-reports/2026-12-26-remaining-context-gaps.md"
+        "docs/development-reports/2026-12-26-remaining-context-gaps.md",
+        "scripts/near-game-lineup-pull.cjs",
+        "src/near-game-lineup-evidence.cjs",
+        ".github/workflows/near-game-lineup-pull.yml",
+        "test/near-game-lineup-pull.test.cjs",
+        "scripts/v5-pregame-rescore.cjs (lineup evidence and horizon only)",
+        "scripts/collect-nhl-special-teams.cjs (forward position rule only)"
       ],
       "branch": "claude/project-thread-jup5xr",
-      "note": "Owner cleared the NBA source-rights hold 2026-12-26 05:55Z. Denied NBA hosts are still not probed.",
-      "next": "Verify the four acceptance items in the report."
+      "note": "Owner cleared the NBA source-rights hold 2026-12-26 05:55Z. Denied NBA hosts are still not probed. Near-game lineup pull added at Willow's request 2026-12-26 06:02Z.",
+      "next": "Verify the five acceptance items in the report.",
+      "prs": [
+        1604
+      ]
     }
   ],
   "handoffs": [

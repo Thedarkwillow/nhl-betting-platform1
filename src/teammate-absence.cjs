@@ -71,4 +71,4 @@ function impact(ix,pick,teammates,before){
   joint:joint&&joint.withoutTeammate.n?{teammates:outIds.length,withoutAllGames:joint.withoutTeammate.n,shrunkHigherRateWithout:joint.shrunkHigherRateWithout,withAllHigherRate:joint.withTeammate.higherRate}:null,
   splits:cand.slice(0,4)};
 }
-module.exports={index,split,impact,missedStreak,wilson,pTwo,OUT,UNSURE};
+module.exports={index,games,split,impact,missedStreak,wilson,pTwo,OUT,UNSURE};

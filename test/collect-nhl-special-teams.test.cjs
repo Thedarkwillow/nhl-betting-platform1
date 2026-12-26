@@ -220,9 +220,15 @@ test("fallback identity and shootout diagnostics identify rejection stage withou
  }
 });
 
+test("fallback keeps a game when the two official documents only differ on the forward spot",async()=>{
+ const f=fullToiFallbackFixture();f.game.playerByGameStats.awayTeam.forwards[0].position="L";const archive=fakeArchive();
+ const r=await runArchive({archive,client:fallbackClient(f,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});
+ assert.deepEqual([r.stored,r.officialToiFallback.failures],[1,{}]);assert.equal(archive.m.has(gameKey(2026020001)),true);
+});
+
 test("ordinary fallback records only bounded position, period-count and strength mismatch details",async()=>{
  const cases=[
-  [f=>{f.game.playerByGameStats.awayTeam.forwards[0].position="L";},"nhl_pp_sweater_name_identity_position","position_c_vs_l"],
+  [f=>{f.game.playerByGameStats.awayTeam.forwards[0].position="D";},"nhl_pp_sweater_name_identity_position","position_c_vs_d"],
   [f=>{f.game.playerByGameStats.awayTeam.forwards[0].position="unrecognized_raw_value";},"nhl_pp_sweater_name_identity_position","position_c_vs_other"],
   [f=>{f.game.periodDescriptor.periodType="SO";f.landing.periodDescriptor.periodType="SO";},"nhl_pp_shootout_periods_count","shootout_period_count_1"],
   [f=>{f.shifts.data[0].endTime="19:00";f.shifts.data[0].duration="19:00";},"fallback_strength_reconcile","strength_total_mismatch"]

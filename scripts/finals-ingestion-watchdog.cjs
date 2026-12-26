@@ -16,7 +16,8 @@ function pacificInstant(date,hhmm){
   if(p.date===date&&p.minutes===Number(hhmm.slice(0,2))*60+Number(hhmm.slice(3)))return t;}
  return null;
 }
-const protectedWindow=t=>{const m=pacificParts(t).minutes;return (m>=350&&m<460)||(m>=530&&m<640);};
+const protectedWindow=t=>{const m=pacificParts(t).minutes;return (m>=350&&m<=460)||(m>=530&&m<=640);};
+const activeMain=r=>r.head_branch==="main"&&r.event!=="pull_request"&&["queued","in_progress","waiting","pending","requested"].includes(r.status);
 function latestDueSlot(target,now){
  const today=pacificParts(now).date,y=pacificParts(new Date(now.getTime()-86400000)).date,cands=[];
  for(const d of [y,today])for(const s of target.slots){const t=pacificInstant(d,s);if(t&&t.getTime()<=now.getTime()-GRACE*60000)cands.push(t);}
@@ -25,7 +26,7 @@ function latestDueSlot(target,now){
 function decideInterval(target,runs,now){
  if(protectedWindow(now))return {action:"skip",reason:"protected_morning_window"};
  const main=runs.filter(r=>r.head_branch==="main"&&r.event!=="pull_request");
- if(main.some(r=>["queued","in_progress","waiting","pending","requested"].includes(r.status)))return {action:"skip",reason:"run_in_progress"};
+ if(main.some(activeMain))return {action:"skip",reason:"run_in_progress"};
  const last=Math.max(0,...main.map(r=>Date.parse(r.created_at)).filter(Number.isFinite));
  if(now.getTime()-last<target.everyMinutes*60000)return {action:"skip",reason:"within_interval"};
  return {action:"dispatch",lastRunAt:last?new Date(last).toISOString():null};
@@ -34,7 +35,8 @@ function decide(target,runs,now){
  if(protectedWindow(now))return {action:"skip",reason:"protected_morning_window"};
  const slot=latestDueSlot(target,now);if(!slot)return {action:"skip",reason:"no_due_slot"};
  const since=runs.filter(r=>r.head_branch==="main"&&Date.parse(r.created_at)>=slot.getTime());
- if(since.some(r=>["queued","in_progress","waiting","pending","requested"].includes(r.status)))return {action:"skip",reason:"run_in_progress",slot:slot.toISOString()};
+ // A queued previous-slot run can still be collecting when this slot is due.
+ if(runs.some(activeMain))return {action:"skip",reason:"run_in_progress",slot:slot.toISOString()};
  if(since.some(r=>r.event==="schedule"||r.event==="workflow_dispatch"||r.event==="push"))return {action:"skip",reason:"slot_already_served",slot:slot.toISOString()};
  if(now.getTime()-slot.getTime()>6*3600000)return {action:"skip",reason:"slot_older_than_6h",slot:slot.toISOString()};
  return {action:"dispatch",slot:slot.toISOString()};
@@ -46,6 +48,9 @@ function gradeDecision(ingestions,grading,now){
  const done=ingestions.filter(r=>r.head_branch==="main"&&r.conclusion==="success"&&now.getTime()-Date.parse(r.updated_at)<6*3600000).map(r=>Date.parse(r.updated_at));
  if(!done.length)return {action:"skip",reason:"no_recent_ingestion"};
  const last=Math.max(...done);
+ // An older active grading/publication run is not safe to overlap just
+ // because newer ingestion completed after it started. Re-evaluate later.
+ if(grading.some(activeMain))return {action:"skip",reason:"run_in_progress"};
  if(grading.some(r=>r.head_branch==="main"&&Date.parse(r.created_at)>=last&&["workflow_dispatch","workflow_run","schedule"].includes(r.event)))return {action:"skip",reason:"grading_already_followed"};
  return {action:"dispatch",after:new Date(last).toISOString()};
 }
@@ -88,3 +93,4 @@ async function run({token=process.env.GITHUB_TOKEN,client=fetch,now=()=>new Date
 }
 if(require.main===module)run().then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error("Watchdog stopped safely:",/^[a-z_]+$/.test(e?.message)?e.message:"unclassified");process.exitCode=1;});
 module.exports={decideInterval,INTERVAL_TARGETS,gradeDecision,decide,latestDueSlot,pacificInstant,TARGETS,run};
+

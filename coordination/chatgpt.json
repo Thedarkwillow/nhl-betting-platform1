@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-26T02:23:13Z",
+  "updatedAt": "2026-12-26T03:52:04Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -528,8 +528,8 @@
         "test/research-nba-reconciled-fouls.test.cjs",
         "docs/development-reports/2026-12-21-nba-foul-minute-recovery.md"
       ],
-      "lastVerified": "Dec21 22:43 PT main role 50992422888: NBA 53/60 archive games, 585 player-game observations, 68 usable prior profiles, 6 residual generic identity rejects, 1 archive absent; #1372 exact 673040aa local 4/4, pending hosted checks and next ordinary detailed reason counts.\nDec22 22:07 PT ordinary main role 51262169939 archive 158347086340: 56/60 prior games verified, 1,197 player-game observations, 36 usable five-game profiles, five indexed teams, no missing archive, four foul_player_identity_espn_minutes rejects. #1458 d70984027768d3ab44a65b052a2ab035d772e759 red fixture reproduces explicit ESPN numeric zero with exact independently positive sub-minute official appeared row; 6/6 local, hosted pending. Four actual failures not yet proven same cause.\nDec22 23:57 PT: #1458 merged 8d1d786a after all applicable hosted checks passed. No actual postmerge recovery yet.",
-      "next": "Inspect actual ordinary role report for officialSubMinutePlayerGames, residual rejects and indexed teams; no repeat source request or acceptance based on fixture.",
+      "lastVerified": "Dec21 22:43 PT main role 50992422888: NBA 53/60 archive games, 585 player-game observations, 68 usable prior profiles, 6 residual generic identity rejects, 1 archive absent; #1372 exact 673040aa local 4/4, pending hosted checks and next ordinary detailed reason counts.\nDec22 22:07 PT ordinary main role 51262169939 archive 158347086340: 56/60 prior games verified, 1,197 player-game observations, 36 usable five-game profiles, five indexed teams, no missing archive, four foul_player_identity_espn_minutes rejects. #1458 d70984027768d3ab44a65b052a2ab035d772e759 red fixture reproduces explicit ESPN numeric zero with exact independently positive sub-minute official appeared row; 6/6 local, hosted pending. Four actual failures not yet proven same cause.\nDec22 23:57 PT: #1458 merged 8d1d786a after all applicable hosted checks passed. No actual postmerge recovery yet.\nDec25 19:04 PT role 51887221971: 36/37 games, 424 measured player-games, 37 exact starter-team proofs and two historical team indexes. Mixed NBA prewarm and near-team-first cap regression 20/20 combined local (two red before repair).",
+      "next": "Review chatgpt/nba-mixed-historical-prewarm-dec25 applicable CI and ordinary mixed archive readback; preserve 60-game cap, exact reconciled source/clock and near-team priority.",
       "dependsOn": "Owner standing transfer Dec21; no overlapping open PR paths or active competing claims, no edit to shared role scorer, frozen predictions or workflows.",
       "prs": [
         1320,
@@ -783,8 +783,8 @@
         1403,
         1404
       ],
-      "lastVerified": "Run 51262169939 job 158347086340 22:07 PT Dec22: 15 exact upcoming NBA games, 86 verified early official adverse rows, 1 free request, quota 978, no raw public rows. Foul profiles 56 games, 1,197 measured player games. Positive participation still absent.\nDec25 18:23 PT role run 51881679486: eight archive-only NHL events, zero near-game; archive-only PP wrapper not previously invoked. Combined local PP/role-window tests 23/23 on separate retained-only prewarm integration.",
-      "next": "Verify chatgpt/nhl-pp-retained-prewarm-20261225 hosted checks, existing role job archive-only PP independent hourly claim and bounded verified retained receipts; no live requests outside existing NHL near-game scope. Continue separate early NBA adverse-source verification; never infer positive participation.",
+      "lastVerified": "Run 51262169939 job 158347086340 22:07 PT Dec22: 15 exact upcoming NBA games, 86 verified early official adverse rows, 1 free request, quota 978, no raw public rows. Foul profiles 56 games, 1,197 measured player games. Positive participation still absent.\nDec25 18:23 PT role run 51881679486: eight archive-only NHL events, zero near-game; archive-only PP wrapper not previously invoked. Combined local PP/role-window tests 23/23 on separate retained-only prewarm integration.\nDec25 19:04 PT post-#1592 actual NHL retained-only PP prewarm: 24 probes, 10 existing, 14 without retained evidence, zero new receipts and no provider calls. Mixed NBA historical prewarm two red regressions, 20/20 combined local; no live scope expansion.",
+      "next": "Review chatgpt/nba-mixed-historical-prewarm-dec25 CI/ordinary role readback; existing hourly NBA archive claim, same cap, no additional provider calls. Continue exact lineup/participation evidence; no gate changes.",
       "dependsOn": "Owner Dec 22 priority; existing documented free PropLine authorization and PROPLINE_INJURIES=1. No changes to Models-owned paths, weights, frozen forecasts, qualification or production database."
     },
     {

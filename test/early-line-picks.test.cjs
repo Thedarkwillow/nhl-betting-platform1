@@ -106,9 +106,10 @@ test("delivery re-checks the line, fixes the message once, and grading covers ex
  await put(arc,W.eventKey("2026-12-26",2),{at:iso(T+7*M),okScopes:["PrizePicks|NHL"],events:[{type:"removed",platform:"PrizePicks",sport:"NHL",offerId:"2"}]});
  const one=await R.prepare(arc,at(T+10*M));a.equal(one.items.length,1);a.equal(one.stats.dropped,1);
  const it=one.items[0];a.equal(it.dest,"newProps");a.match(it.content,/Player p1/);a.doesNotMatch(it.content,/Player p2/);
- // A later move cannot change a message that may already be on its way.
+ // A later move blocks new delivery attempts without rewriting the immutable message plan.
  await put(arc,W.eventKey("2026-12-26",3),{at:iso(T+12*M),okScopes:["PrizePicks|NHL"],events:[{type:"removed",platform:"PrizePicks",sport:"NHL",offerId:"1"}]});
- a.equal((await R.prepare(arc,at(T+20*M))).items[0].content,it.content);
+ a.equal((await R.prepare(arc,at(T+20*M))).items.length,0);
+ a.equal(JSON.parse(arc.m.get(R.postKey(it.id,"plan"))).content,it.content);
  a.equal((await R.prepare(arc,at(T+40*M))).items.length,0);
  const final=v=>({sport:"NHL",market:"sog",playerId:"n1",eventId:"e1",startAt:START,availableAt:iso(T+8*H),value:v,officialFinal:true});
  const deps={history:()=>[final(2)],participation:async()=>[]},later=T+9*H;
@@ -120,17 +121,25 @@ test("delivery re-checks the line, fixes the message once, and grading covers ex
 });
 
 test("Underdog picks need the authorized Underdog channels; two messages per sport and platform per run",async()=>{
- const arc=memArchive(),pick=cand(row("1",0.35)).pick,items=["a","b","c"].map(x=>({id:x.repeat(64),platform:"PrizePicks",sport:"NHL",picks:[{...pick,offerId:x}]}));
- items.push({id:"d".repeat(64),platform:"Underdog",sport:"NHL",picks:[{...pick,platform:"Underdog"}]});
+ const arc=memArchive(),pick=cand(row("1",0.35)).pick,items=["a","b","c"].map(x=>({id:x.repeat(64),platform:"PrizePicks",sport:"NHL",checkedAt:iso(T),picks:[{...pick,offerId:x}]}));
+ items.push({id:"d".repeat(64),platform:"Underdog",sport:"NHL",checkedAt:iso(T),picks:[{...pick,platform:"Underdog"}]});
  await put(arc,R.frozenKey("2026-12-26",0),{at:iso(T),cursor:{date:"2026-12-26",next:0},items});
  a.deepEqual((await R.prepare(arc,at(T+M))).items.map(x=>x.id[0]),["a","b"]);
  a.deepEqual((await R.prepare(arc,{...at(T+M),underdogAllowed:true})).items.map(x=>x.id[0]),["a","b","d"]);
 });
 
 test("delivery filters disabled tiers from archived freezes and blocks old disabled-tier plans",async()=>{
- const arc=memArchive(),p=cand(row("1",0.35)).pick,items=[{id:"a".repeat(64),platform:p.platform,sport:p.sport,picks:[{...p,tier:"demon"}]},{id:"b".repeat(64),platform:p.platform,sport:p.sport,picks:[p]}];
+ const arc=memArchive(),p=cand(row("1",0.35)).pick,items=[{id:"a".repeat(64),platform:p.platform,sport:p.sport,checkedAt:iso(T),picks:[{...p,tier:"demon"}]},{id:"b".repeat(64),platform:p.platform,sport:p.sport,checkedAt:iso(T),picks:[p]}];
  await put(arc,R.frozenKey("2026-12-26",0),{at:iso(T),cursor:{date:"2026-12-26",next:0},items});
  await put(arc,R.postKey(items[1].id,"plan"),{at:iso(T),picks:[{...p,tier:"demon"}],content:"old disabled pick"});
+ a.equal((await R.prepare(arc,at(T+M))).items.length,0);
+});
+
+test("a freeze retains the actual board receipt time, and stale or absent receipts cannot prepare a message",async()=>{
+ const arc=await seeded([row("1",0.35)],[event("1")]);await R.freeze(arc,at(T));
+ const f=frozen(arc);a.equal(f.items[0].checkedAt,iso(T-5*M));
+ const t=T+36*M;a.equal((await R.prepare(arc,at(t))).items.length,0);
+ delete f.items[0].checkedAt;arc.m.set(R.frozenKey("2026-12-26",0),Buffer.from(JSON.stringify(f)));
  a.equal((await R.prepare(arc,at(T+M))).items.length,0);
 });
 

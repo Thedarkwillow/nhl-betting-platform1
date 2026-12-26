@@ -27,6 +27,7 @@ async function append(a,key,doc){for(let i=0;i<500;i++)if(await write(a,key(i),d
 const frozenDays=async(a,today,n)=>(await Promise.all(Array.from({length:n},(_,i)=>dayBack(today,i)).filter(d=>d>=LAUNCH).map(d=>series(a,i=>frozenKey(d,i))))).flat();
 const readQualification=root=>{try{return JSON.parse(fs.readFileSync(path.join(root,"data/model-qualification.json"),"utf8"));}catch{return null;}};
 const moved=e=>["line_change","removed","reposted"].includes(e.type);
+const freshBoard=(t,at)=>dt(at)<=t&&t-dt(at)<=40*60000;
 
 // Freeze new picks from the forecasts of the last day. Safe to repeat: an offer is only ever frozen once.
 async function freeze(a,{now=Date.now,root=ROOT,preview=false}={}){
@@ -45,7 +46,7 @@ async function freeze(a,{now=Date.now,root=ROOT,preview=false}={}){
   const k=P.offerKey(r),e=events.get(k);
   if(!e){miss("event_missing");continue;}
   if(changed.has(k)){miss("line_moved_or_removed");continue;}
-  if(!(t-dt(lastOk.get(r.platform+"|"+r.sport))<=40*60000)){miss("board_not_checked_recently");continue;}
+  if(!freshBoard(t,lastOk.get(r.platform+"|"+r.sport))){miss("board_not_checked_recently");continue;}
   const offer=r.platform==="PrizePicks"?fromPartner(r.sport,[e.source],e.observedAt,{allTiers:true})[0]:underdog({rows:[e.source],at:e.observedAt,sport:r.sport},iso(t),r.sport,{allTiers:true})[0];
   const c=P.candidate(r,e,offer,{now:t,qualification});
   if(c.pick)found.push(c.pick);else miss(c.reason);
@@ -55,7 +56,7 @@ async function freeze(a,{now=Date.now,root=ROOT,preview=false}={}){
   // A message that was never sent stops holding its game's places once it can no longer be sent.
   if(dt(it.frozenAt)+SEND_MS>t)open.push(...picks);
   else if(await a.read(postKey(it.id,"confirmed"),{missingOk:true})){const plan=await W.readJson(a,postKey(it.id,"plan"));open.push(...(plan?.picks??picks).filter(p=>dt(p.gameStartAt)>t));}}
- const items=P.select(found,{offers:earlier.flatMap(it=>it.picks),open}).map(picks=>{while(picks.length>1&&P.message(picks,iso(t)).length>1880)picks.pop();return picks;}).map(picks=>({id:P.hash(JSON.stringify([P.RULE,...picks.map(p=>[P.offerKey(p),p.line,p.side])])),platform:picks[0].platform,sport:picks[0].sport,picks}));
+ const items=P.select(found,{offers:earlier.flatMap(it=>it.picks),open}).map(picks=>{while(picks.length>1&&P.message(picks,iso(t)).length>1880)picks.pop();return picks;}).map(picks=>({id:P.hash(JSON.stringify([P.RULE,...picks.map(p=>[P.offerKey(p),p.line,p.side])])),platform:picks[0].platform,sport:picks[0].sport,checkedAt:lastOk.get(picks[0].platform+"|"+picks[0].sport),picks}));
  const byScope={};for(const it of items)for(const p of it.picks){const k=[p.platform,p.sport,p.tier,p.gate].join("|");byScope[k]=(byScope[k]??0)+1;}
  const out={...base,forecasts:rows.flat().length,candidates:found.length,picks:items.reduce((n,x)=>n+x.picks.length,0),byScope,notPicked:reasons};
  if(preview)return {...out,status:"preview",longestMessage:Math.max(0,...items.map(it=>P.message(it.picks,iso(t)).length))};
@@ -78,15 +79,17 @@ async function prepare(a,{now=Date.now,underdogAllowed=false}={}){
   if(!allowed(it)||(perRun[scope]??0)>=PER_RUN||await a.read(postKey(it.id,"confirmed"),{missingOk:true}))continue;
   stats.frozen++;
   let plan=await W.readJson(a,postKey(it.id,"plan"));
+  const docs=await after(d.cursor),gone=new Set(docs.flatMap(x=>x.events??[]).filter(moved).map(P.offerKey));
+  const checkedAt=docs.filter(x=>x.okScopes?.includes(scope)).at(-1)?.at??it.checkedAt;
+  if(!freshBoard(t,checkedAt))continue;
   if(!plan){
-   const docs=await after(d.cursor),gone=new Set(docs.flatMap(x=>x.events??[]).filter(moved).map(P.offerKey));
-   const checkedAt=docs.filter(x=>x.okScopes?.includes(scope)).at(-1)?.at??d.at;
    const picks=it.picks.filter(p=>P.tierEnabled(p.platform,p.tier)&&!gone.has(P.offerKey(p))&&dt(p.gameStartAt)>t+15*60000);
    stats.dropped+=it.picks.length-picks.length;if(!picks.length)continue;
    await write(a,postKey(it.id,"plan"),{kind:"restricted_early_line_post_v1",id:it.id,at:iso(t),platform:it.platform,sport:it.sport,picks,content:P.message(picks,checkedAt)});
    plan=await W.readJson(a,postKey(it.id,"plan"));
   }
-  if(!plan?.picks?.length||plan.picks.some(p=>!P.tierEnabled(p.platform,p.tier)))continue;
+  // Never rewrite a plan that might have reached Discord. Suppress new attempts if any pick has moved.
+  if(!plan?.picks?.length||plan.picks.some(p=>!P.tierEnabled(p.platform,p.tier)||gone.has(P.offerKey(p))))continue;
   const expiresAt=Math.min(dt(plan.at)+PLAN_MS,...plan.picks.map(p=>dt(p.gameStartAt)-15*60000));
   if(!(expiresAt>t))continue;
   perRun[scope]=(perRun[scope]??0)+1;stats.ready++;

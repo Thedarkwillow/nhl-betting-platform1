@@ -7,17 +7,20 @@ const prefix="morning/nhl-pp-workload-v1/schedules/";
 const day=t=>new Date(t).toISOString().slice(0,10);
 const url=d=>"https://api-web.nhle.com/v1/schedule/"+d;
 function anchors(at){const t=new Date(dt(at));t.setUTCHours(0,0,0,0);t.setUTCDate(t.getUTCDate()-t.getUTCDay());return [0,1,2,3,4,5,6].map(n=>day(t.getTime()-n*7*24*H));}
-function parse(doc,at){
+// Compare the same instant and canonical pair, never a string formatting difference.
+const sameGame=(a,b)=>!!a&&!!b&&dt(a.startAt)===dt(b.startAt)&&a.teams[0]===b.teams[0]&&a.teams[1]===b.teams[1];
+function parseMap(doc,at){
  if(!Array.isArray(doc?.gameWeek)||doc.gameWeek.length>8)throw Error("nhl_pp_schedule_schema");
  const m=new Map();
  for(const d of doc.gameWeek)for(const g of d.games??[]){
   const id=String(g.id),startAt=g.startTimeUTC,teams=[g.awayTeam?.abbrev,g.homeTeam?.abbrev].sort();
   if(!/^\d{4}02\d{4}$/.test(id)||!["OFF","FINAL"].includes(g.gameState)||!(dt(startAt)<dt(at)-4*H&&dt(startAt)>dt(at)-45*24*H)||!teams.every(t=>/^[A-Z]{2,3}$/.test(t??""))||teams[0]===teams[1])continue;
   const v={eventId:id,startAt,teams,roster:[]};
-  if(m.has(id)&&JSON.stringify(m.get(id))!==JSON.stringify(v))m.set(id,null);else if(!m.has(id))m.set(id,v);
+  if(m.has(id)&&!sameGame(m.get(id),v))m.set(id,null);else if(!m.has(id))m.set(id,v);
  }
- return [...m.values()].filter(Boolean);
+ return m;
 }
+function parse(doc,at){return [...parseMap(doc,at).values()].filter(Boolean);}
 async function read(a,events,at,{lookaheadHours=6}={}){
  if(![6,24].includes(lookaheadHours))throw Error("nhl_profile_lookahead");
  const clubs=new Set(events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=dt(at)&&dt(at)+900000<dt(e.startAt)&&dt(e.startAt)<=dt(at)+lookaheadHours*H).flatMap(e=>e.teams.map(t=>t.code))),out=new Map();
@@ -26,9 +29,14 @@ async function read(a,events,at,{lookaheadHours=6}={}){
   const k=prefix+d,rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;
   const r=JSON.parse(rb);if(r.kind!=="nhl_pp_official_schedule_receipt_v1"||!hash(r.digest)||!(dt(r.observedAt)<=dt(r.readbackAt)&&dt(r.readbackAt)<=dt(at)))continue;
   const raw=await a.read(k+"/"+r.digest+".json");if(!raw||sha(raw)!==r.digest)throw Error("nhl_pp_schedule_digest");
-  for(const g of parse(JSON.parse(raw),r.observedAt))if(dt(g.startAt)>dt(at)-45*24*H&&g.teams.some(t=>clubs.has(t))){if(out.has(g.eventId)&&out.get(g.eventId)?.startAt!==g.startAt)out.set(g.eventId,null);else if(!out.has(g.eventId))out.set(g.eventId,{...g,scheduleDigest:r.digest,scheduleAnchor:d});}
+  // Keep conflict markers across anchors, even when one competing team pair
+  // lies outside today's clubs. A later matching claim cannot resurrect an ID.
+  for(const [id,g] of parseMap(JSON.parse(raw),r.observedAt)){
+   if(!g||out.has(id)&&!sameGame(out.get(id),g))out.set(id,null);
+   else if(!out.has(id))out.set(id,{...g,scheduleDigest:r.digest,scheduleAnchor:d});
+  }
  }
- return [...out.values()].filter(Boolean).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
+ return [...out.values()].filter(g=>g&&dt(g.startAt)>dt(at)-45*24*H&&g.teams.some(t=>clubs.has(t))).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
 }
 async function collect(a,at,{clock,client,store,protectedWindow}){
  // Prior weeks are immutable complete schedule snapshots; avoid freezing the

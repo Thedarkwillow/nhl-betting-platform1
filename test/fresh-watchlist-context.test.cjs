@@ -172,13 +172,13 @@ test("fresh context diagnostic retains zero-score causes and only bounded aggreg
  const arc=archive();await capture(arc,T,B.SPORTS.map(s=>observation(s,T)));
  const diagnostic={
   NBA:{status:"evaluated",scored:0,changed:0,states:{no_supported_current_condition:2,no_archived_baseline:1,secret_player:1,scored:-1},inputs:{knownEvents:3,providerClaims:0,publishedFiveClaims:0,rolePacketReceiptMissing:15,rolePacketReceiptLate:1,rolePacketArchiveReadFailed:-1,propLineLineupExpectedRows:145,propLineLineupAdmittedRows:0,propLineInjuryOfficialGameRows:108,propLineInjuryArchiveReadFailed:1,propLineInjuryReadFailed:-2,propLineUntrusted:"secret",secret:"private",goalieClaims:-5}},
-  NHL:{status:"source_or_scoring_unavailable",failureStage:"position_history",inputs:{knownEvents:2,previewPackets:1}},
+  NHL:{status:"source_or_scoring_unavailable",failureStage:"position_history",inputs:{knownEvents:2,previewPackets:1,nhlHistorySlotsQueried:110,nhlHistoryPacketsVerified:3,nhlHistoryPacketDigestInvalid:1,nhlHistoryProjectedRows:36,nhlHistoryPrivate:"hidden"}},
   NFL:{status:"secret",failureStage:"private endpoint",states:{scored:Infinity},inputs:{knownEvents:"raw"}}
  };
  const v=await F.build(arc,{now:()=>T+5000,revision,evaluate:async(_a,x)=>({result:{status:"evaluated",sport:x.sport,platform:x.platform,sourceDigest:x.r.sha256,observedAt:x.r.observedAt,contextTrial:{lineupConditioned:diagnostic[x.sport]}},named:[]})});
  a.equal(v.status,"fresh_evaluated");a.equal(v.report.modelApproved,false);a.equal(v.report.calibrated,false);a.deepEqual(v.report.rows,[]);
  a.equal(v.evidence.NBA.lineupStatus,"evaluated");a.deepEqual(v.evidence.NBA.lineupStates,{no_supported_current_condition:2,no_archived_baseline:1});a.deepEqual(v.evidence.NBA.lineupInputs,{knownEvents:3,providerClaims:0,publishedFiveClaims:0,rolePacketReceiptMissing:15,rolePacketReceiptLate:1,propLineLineupExpectedRows:145,propLineLineupAdmittedRows:0,propLineInjuryOfficialGameRows:108,propLineInjuryArchiveReadFailed:1});a.equal(v.evidence.NBA.lineupScored,0);
- a.equal(v.evidence.NHL.lineupStatus,"source_or_scoring_unavailable");a.equal(v.evidence.NHL.lineupFailureStage,"position_history");a.deepEqual(v.evidence.NHL.lineupInputs,{knownEvents:2,previewPackets:1});
+ a.equal(v.evidence.NHL.lineupStatus,"source_or_scoring_unavailable");a.equal(v.evidence.NHL.lineupFailureStage,"position_history");a.deepEqual(v.evidence.NHL.lineupInputs,{knownEvents:2,previewPackets:1,nhlHistorySlotsQueried:110,nhlHistoryPacketsVerified:3,nhlHistoryPacketDigestInvalid:1,nhlHistoryProjectedRows:36});
  a.equal(v.evidence.NFL.lineupStatus,"not_available");a.equal(v.evidence.NFL.lineupFailureStage,null);a.deepEqual(v.evidence.NFL.lineupStates,{});a.deepEqual(v.evidence.NFL.lineupInputs,{});
 });
 

@@ -2,27 +2,48 @@
 const roles=require("../src/lineup-position-evidence.cjs"),dt=Date.parse,H=3600000,digest=x=>/^[a-f0-9]{64}$/.test(x??"");
 const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
 const cached=new WeakMap();
-async function nhlHistorical(a,at,{days=21,validate=null,sha=null}={}){
+async function nhlHistorical(a,at,{days=21,validate=null,sha=null,diagnostics={}}={}){
  // Existing R2 archive only. No external calls. A bounded lookback; never
  // backfill a past pregame role from a postgame boxscore.
  validate??=require("./collect-independent-nhl-preview.cjs").validate;
  sha??=require("./morning-board-identity-join.cjs").sha;
  const memo=cached.get(a)??new Map();cached.set(a,memo);
- const packets=[];
+ const packets=[],count=k=>{diagnostics[k]=(diagnostics[k]??0)+1;return null;};
  for(let i=0;i<=days;i++){
   const date=day(dt(at)-i*24*H);
   const results=await Promise.all(["early","midday","afternoon","manual","repair"].map(async slot=>{
+   count("nhlHistorySlotsQueried");
    const k="morning/nhl-official-preview-v1/"+date+"/"+slot;
-   let raw=memo.get(k);if(raw===undefined){const b=await a.read(k+"/receipt.json",{missingOk:true});raw=b?JSON.parse(b):null;memo.set(k,raw);}
-   if(!raw||raw.kind!=="restricted_nhl_preview_receipt_v1"||!digest(raw.sha256)||!(dt(raw.readbackAt)<=dt(at)))return null;
+   let raw=memo.get(k);
+   if(raw===undefined){
+    let b;try{b=await a.read(k+"/receipt.json",{missingOk:true});}catch{return count("nhlHistoryArchiveReadFailed");}
+    if(!b){memo.set(k,null);return count("nhlHistoryReceiptMissing");}
+    try{raw=JSON.parse(b);}catch{return count("nhlHistoryReceiptInvalid");}
+    if(!raw||typeof raw!=="object"||Array.isArray(raw))return count("nhlHistoryReceiptInvalid");
+    memo.set(k,raw);
+   }
+   if(!raw)return count("nhlHistoryReceiptMissing");
+   if(raw.kind!=="restricted_nhl_preview_receipt_v1"||!digest(raw.sha256)||!Number.isFinite(dt(raw.readbackAt)))return count("nhlHistoryReceiptInvalid");
+   if(dt(raw.readbackAt)>dt(at))return count("nhlHistoryReceiptFuture");
    let d=memo.get(k+"/"+raw.sha256);
-   if(!d){const b=await a.read(k+"/"+raw.sha256+".json");if(sha(b)!==raw.sha256)throw Error("preview_historical_digest");d=validate(JSON.parse(b));memo.set(k+"/"+raw.sha256,d);}
-   if(!(dt(d.capturedAt)<=dt(raw.readbackAt))||d.sources.some(s=>dt(raw.readbackAt)>=dt(s.startAt)-900000))throw Error("preview_historical_clock");
+   if(!d){
+    let b;try{b=await a.read(k+"/"+raw.sha256+".json",{missingOk:true});}catch{return count("nhlHistoryArchiveReadFailed");}
+    if(!b)return count("nhlHistoryPacketMissing");
+    if(sha(b)!==raw.sha256)return count("nhlHistoryPacketDigestInvalid");
+    try{d=validate(JSON.parse(b));}catch{return count("nhlHistoryPacketInvalid");}
+    memo.set(k+"/"+raw.sha256,d);
+   }
+   if(!(dt(d.capturedAt)<=dt(raw.readbackAt))||day(dt(d.capturedAt))!==date||d.sources.some(s=>dt(raw.readbackAt)>=dt(s.startAt)-900000))return count("nhlHistoryPacketClockInvalid");
+   count("nhlHistoryPacketsVerified");
    return {...d,receiptDigest:raw.sha256,readbackAt:raw.readbackAt};
   }));
   packets.push(...results.filter(Boolean));
  }
- return roles.nhlHistory(packets,at);
+ // Only independently validated packets enter the historical projection join.
+ // Neither a held slot nor a historical projection confirms participation.
+ const rows=roles.nhlHistory(packets,at);
+ diagnostics.nhlHistoryProjectedRows=rows.length;
+ return rows;
 }
 function presenceRows(sport,rp){
  if(sport!=="NHL"||!rp?.packetSha256)return [];
@@ -129,7 +150,8 @@ async function prepare(a,sport,at,rp,events=[],{includeNhlHistory=true,diagnosti
  }
  if(sport==="NHL"){
   const pp=await require("./collect-nhl-power-play-workload.cjs").read(a,rp,events,at,{isolateInvalidGames:true,diagnostics}).catch(()=>{Object.assign(diagnostics,{nhlPpGlobalReadHeld:1,nhlPpVerifiedGames:0,nhlPpVerifiedRows:0});return [];});
-  return {providerClaims,nhlHistoryRoles:includeNhlHistory?await nhlHistorical(a,at).catch(()=>[]):[],lineupPresenceRows:presenceRows(sport,rp),lineupMarketRows:[...marketRows(sport,rp),...pp],...await goalieInputs(a,at,events).catch(()=>({}))};
+  if(!includeNhlHistory)diagnostics.nhlHistorySkippedNoCurrentPreview=1;
+  return {providerClaims,nhlHistoryRoles:includeNhlHistory?await nhlHistorical(a,at,{diagnostics}).catch(()=>{diagnostics.nhlHistoryGlobalReadHeld=1;return [];}):[],lineupPresenceRows:presenceRows(sport,rp),lineupMarketRows:[...marketRows(sport,rp),...pp],...await goalieInputs(a,at,events).catch(()=>({}))};
  }
  if(sport==="NFL")return {providerClaims,nflSnapPacket:await require("./collect-nfl-position-snaps.cjs").read(a,at).catch(()=>null)};
  return {};

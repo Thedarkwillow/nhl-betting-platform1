@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-26T10:16:36.548Z",
+  "updatedAt": "2026-12-26T10:54:19Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -890,7 +890,8 @@
         "docs/development-reports/2026-12-23-nba-starter-receipt-diagnostics.md",
         "src/nba-expected-starter-research.cjs",
         "test/nba-expected-starter-research.test.cjs",
-        "docs/development-reports/2026-12-23-expected-nba-starter-minutes-research.md"
+        "docs/development-reports/2026-12-23-expected-nba-starter-minutes-research.md",
+        "docs/development-reports/2026-12-26-nhl-historical-preview-slot-diagnostics.md"
       ],
       "prs": [
         1479,
@@ -899,8 +900,8 @@
         1500,
         1530
       ],
-      "lastVerified": "Actual post-#1500 Discord 51487031544 job 159118644046 at 18:11 PT: 2,254 exact NBA projection research offers, 914 projected-starter offers, 303 adverse/conflicting, 611 measured history, 179 starter/bench-supported projections changed vs neutral minutes, 3,923 starter/657 bench offer-history sample incidences (not unique games), 3 teams/15 projected starters. 11/11 historical starter team reads verified, 67 starter rows, no positive participation/confirmed lineup, 0 scored lineup adjustments, 418 exact sportsbook matches and zero same-score eligible or verified fits. 36 confirmed incomplete research messages, no qualified batches. 18:34 role 94 expected, 19 adverse, no explicit roster; 3 free requests, stopped free_quota_unverified, no retry; zero paid.\nDec24 04:35 PT actual Discord 51584963952: 2,615 NBA lookup offers, 10/10 historical teams verified, 65 starter rows, 73 historical roles, zero current projected starters and no same-score fits. #1530 merged 11aa6516 at 04:48 PT after all applicable hosted tests; separates historical matched workload denominators from current projection gate, postmerge readback pending.\nDec25 18:11 PT same-owner scoped NHL live caller uses isolated per-game PP readback, explicit fixed counts; tested within exact readback isolation branch, not a current projected workload or participation claim.",
-      "next": "Continue historical and current verified role evidence. Pending projected minutes not confirmed participation, not probability changes. Independently validate prospective playing-time effects using exact grade clocks. Diagnose zero supported current conditions without converting projections into lineups; standard/Goblin full-context gates unchanged.",
+      "lastVerified": "Actual post-#1500 Discord 51487031544 job 159118644046 at 18:11 PT: 2,254 exact NBA projection research offers, 914 projected-starter offers, 303 adverse/conflicting, 611 measured history, 179 starter/bench-supported projections changed vs neutral minutes, 3,923 starter/657 bench offer-history sample incidences (not unique games), 3 teams/15 projected starters. 11/11 historical starter team reads verified, 67 starter rows, no positive participation/confirmed lineup, 0 scored lineup adjustments, 418 exact sportsbook matches and zero same-score eligible or verified fits. 36 confirmed incomplete research messages, no qualified batches. 18:34 role 94 expected, 19 adverse, no explicit roster; 3 free requests, stopped free_quota_unverified, no retry; zero paid.\nDec24 04:35 PT actual Discord 51584963952: 2,615 NBA lookup offers, 10/10 historical teams verified, 65 starter rows, 73 historical roles, zero current projected starters and no same-score fits. #1530 merged 11aa6516 at 04:48 PT after all applicable hosted tests; separates historical matched workload denominators from current projection gate, postmerge readback pending.\nDec25 18:11 PT same-owner scoped NHL live caller uses isolated per-game PP readback, explicit fixed counts; tested within exact readback isolation branch, not a current projected workload or participation claim.; Dec26 10:53Z: locally reproduced historical NHL preview slot JSON failure aborting valid archive reads. Current preview absence independently skips history by design; no evidence of a live corrupt slot. Narrow archive-only repair and diagnostic tests on chatgpt/nhl-historical-preview-slot-diagnostics-20261226-0253; targeted history and fresh summary diagnostics passed. No actual coverage acceptance.",
+      "next": "Verify hosted regression and ordinary fresh context counts: distinguish missing current preview vs current reader failure, queried historical slots, invalid/missing/future receipts, archive transport, invalid payload/digest/date/cutoff, verified historical packets and projected roles. Historical data remains projected, never confirmed participation; no source calls or qualify gate changes. Continue historical and current verified role evidence. Pending projected minutes not confirmed participation, not probability changes. Independently validate prospective playing-time effects using exact grade clocks. Diagnose zero supported current conditions without converting projections into lineups; standard/Goblin full-context gates unchanged.",
       "dependsOn": "Existing claimed scripts/research-nba-reconciled-fouls.cjs and tests; latest active Claude lanes and all open PR paths checked; no current competing claim on these three paths. Prior broad blocked temporary claim is not used as authority."
     },
     {

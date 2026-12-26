@@ -131,3 +131,17 @@ jobs:
           key=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const r=(d.results||[]).find(x=>x.title==="CS2"&&x.key&&(x.firstSeen>0||x.baseline));process.stdout.write(r?r.key:"")' "$RUNNER_TEMP/watch.json")
           if [ -z "$key" ]; then echo "No CS2 capture in this run"; exit 0; fi
           node scripts/esports-cs2-offers.cjs freeze "$key"
+      - name: Bind LoL offers to GRID series and gol.gg players and freeze pregame forecasts, counts only
+        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'summary' || inputs.mode == 'dota-audit')) }}
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          GRID_API_KEY: ${{ secrets.GRID_API_KEY || secrets.RIOT_GRID_API_KEY || secrets.GRID }}
+          GRID_BETTING_DATA_AUTHORIZED: ${{ vars.GRID_BETTING_DATA_AUTHORIZED || '1' }}
+          GRID_NO_CHARGE_CONFIRMED: ${{ vars.GRID_NO_CHARGE_CONFIRMED || '1' }}
+        run: |
+          key=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const r=(d.results||[]).find(x=>x.title==="LOL"&&x.key&&(x.firstSeen>0||x.baseline));process.stdout.write(r?r.key:"")' "$RUNNER_TEMP/watch.json")
+          if [ -z "$key" ]; then echo "No LoL capture in this run"; exit 0; fi
+          node scripts/esports-lol-offers.cjs freeze "$key"

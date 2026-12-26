@@ -23,7 +23,9 @@ function playerIndex(html){
  if(!t)throw Error("player_table_missing");
  const out=new Map();
  for(const r of t.rows){const m=/player-stats\/(\d+)\//.exec(r[0]);const name=text(r[0]);const games=Number(text(r[t.headers.indexOf("Games")]??""));
-  if(m&&name)out.set(norm(name),{playerId:Number(m[1]),name,games:Number.isFinite(games)?games:null});}
+  if(!m||!name)continue;const prev=out.get(norm(name)),p={playerId:Number(m[1]),name,games:Number.isFinite(games)?games:null};
+  // Two players can share a name: the last one still wins here, but the entry says so.
+  if(prev&&(prev.ambiguous||prev.playerId!==p.playerId))p.ambiguous=true;out.set(norm(name),p);}
  return out;
 }
 function matchRows(html){
@@ -199,4 +201,4 @@ else if(require.main===module)(async()=>{
  console.log(JSON.stringify(report));
  if(report.stopped||!report.rows)process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"golgg_collection_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});
-module.exports={collect,archive,playerIndex,matchRows,norm,historical,fullStats,fullStatsBackfill,readMany};
+module.exports={UA,collect,archive,playerIndex,matchRows,norm,historical,fullStats,fullStatsBackfill,readMany};

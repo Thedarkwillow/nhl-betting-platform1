@@ -1,6 +1,6 @@
 {
   "kind": "public_nfl_native_history_health_v1",
-  "generatedAt": "2026-12-26T07:13:25.375673Z",
+  "generatedAt": "2026-12-26T09:28:08.082924Z",
   "seasons": {
     "2022": {
       "status": "cached",
@@ -41,7 +41,539 @@
       "playerRows": 15576,
       "rosterIds": 39081,
       "completeHistoricalSeason": false,
-      "archiveDigest": "72af885c05088c12793b38fe27605e0579520952f4dc0ea2cfb09ef64b17f712"
+      "archiveDigest": "cb2062ab66fdffe27016a82c1662dc66cc66117cba3f9e60324aa814263f4d2a",
+      "attemptedReadiness": {
+        "dueGames": 228,
+        "missingScheduleScore": 0,
+        "missingScheduleScoreWithExactWeeklyRows": 0,
+        "scoreObservedNoAcceptedPlayerRows": 3,
+        "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+        "scoreObservedWithAcceptedPlayerRows": 225,
+        "asOf": "2026-12-26T09:27:51.655010Z",
+        "byUtcStartDate": {
+          "2026-09-10": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-09-11": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-09-13": {
+            "dueGames": 12,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 12
+          },
+          "2026-09-14": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-09-15": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-09-18": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-09-20": {
+            "dueGames": 13,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 13
+          },
+          "2026-09-21": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-09-22": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-09-25": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-09-27": {
+            "dueGames": 13,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 13
+          },
+          "2026-09-28": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-09-29": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-02": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-04": {
+            "dueGames": 13,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 13
+          },
+          "2026-10-05": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-06": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-09": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-11": {
+            "dueGames": 12,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 12
+          },
+          "2026-10-12": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-13": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-16": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-18": {
+            "dueGames": 11,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 11
+          },
+          "2026-10-19": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-20": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-23": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-25": {
+            "dueGames": 11,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 11
+          },
+          "2026-10-26": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-27": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-10-30": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-01": {
+            "dueGames": 11,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 11
+          },
+          "2026-11-02": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-03": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-06": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-08": {
+            "dueGames": 12,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 12
+          },
+          "2026-11-09": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-10": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-13": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-15": {
+            "dueGames": 11,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 11
+          },
+          "2026-11-16": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-17": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-20": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-22": {
+            "dueGames": 10,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 10
+          },
+          "2026-11-23": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-24": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-11-26": {
+            "dueGames": 3,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 3
+          },
+          "2026-11-27": {
+            "dueGames": 2,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 2
+          },
+          "2026-11-29": {
+            "dueGames": 9,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 9
+          },
+          "2026-11-30": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-01": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-04": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-06": {
+            "dueGames": 11,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 11
+          },
+          "2026-12-07": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-08": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-11": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-13": {
+            "dueGames": 12,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 12
+          },
+          "2026-12-14": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-15": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-18": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-19": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-20": {
+            "dueGames": 12,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 12
+          },
+          "2026-12-21": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-22": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-25": {
+            "dueGames": 3,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 2,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
+          },
+          "2026-12-26": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 1,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 0
+          }
+        },
+        "rule": "Kickoff at least six hours earlier; schedule score and source-native player rows, not independent final or settlement proof."
+      }
     }
   },
   "gameOddsFieldCoverage": {

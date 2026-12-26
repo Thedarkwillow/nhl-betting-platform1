@@ -3,7 +3,7 @@
 nflverse player stats, schedules and weekly rosters; exclude FTN/participation.
 Historical facts only; no reconstructed posted lines, active status, or app settlement."""
 import hashlib,json,math,re,sys
-from collections import defaultdict
+from collections import Counter,defaultdict
 from datetime import datetime,timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -61,6 +61,59 @@ def history(rows,games,season,at):
         if not stats:continue
         out[k]={"gameId":g["gameId"],"playerId":r["player_id"],"name":r.get("player_display_name"),"team":t,"opponent":o,"week":g["week"],"gameStartAt":g["startAt"],"stats":stats}
     return [x for k,x in out.items() if k not in bad]
+def active_readiness(games,weekly,accepted,season,at):
+    """Separate close-of-game source lag from a missing player-stat feed.
+
+    Counts only, using the same exact week/team/opponent/game join as history;
+    a due kickoff is not proof that the game ended or that a player played.
+    """
+    lookup=defaultdict(list)
+    for g in games.values():
+        lookup[(g['week'],g['home'],g['away'])].append(g)
+        lookup[(g['week'],g['away'],g['home'])].append(g)
+    matched=set()
+    for r in weekly:
+        if r.get('season')!=season or r.get('season_type')!='REG' or not gsis(r.get('player_id')):continue
+        t,o=team(r.get('team') or r.get('recent_team')),team(r.get('opponent_team'))
+        candidates=lookup.get((r.get('week'),t,o),[])
+        if len(candidates)==1 and r.get('game_id') in (None,'',candidates[0]['gameId']) and any(num(r.get(k)) and int(r[k])==r[k] for k in METRICS):
+            matched.add(candidates[0]['gameId'])
+    accepted_ids={r['gameId'] for r in accepted}
+    fields=('dueGames','missingScheduleScore','missingScheduleScoreWithExactWeeklyRows','scoreObservedNoAcceptedPlayerRows','scoreObservedNoAcceptedButExactWeeklyRows','scoreObservedWithAcceptedPlayerRows')
+    counts=Counter(dict.fromkeys(fields,0));by_date={}
+    for g in games.values():
+        start=iso(g['startAt']);id=g['gameId']
+        if (iso(at)-start).total_seconds()<6*3600:continue
+        day=start.astimezone(timezone.utc).date().isoformat()
+        c=by_date.setdefault(day,Counter(dict.fromkeys(fields,0)))
+        keys=['dueGames']
+        if not g['completedScoreObserved']:
+            keys.append('missingScheduleScore')
+            if id in matched:keys.append('missingScheduleScoreWithExactWeeklyRows')
+        elif id not in accepted_ids:
+            keys.append('scoreObservedNoAcceptedPlayerRows')
+            if id in matched:keys.append('scoreObservedNoAcceptedButExactWeeklyRows')
+        else:keys.append('scoreObservedWithAcceptedPlayerRows')
+        counts.update(keys);c.update(keys)
+    return {**counts,'asOf':at,'byUtcStartDate':{k:dict(v) for k,v in sorted(by_date.items())},'rule':'Kickoff at least six hours earlier; schedule score and source-native player rows, not independent final or settlement proof.'}
+def prior_regression(old,games,rows):
+    """An active refresh may add facts or corrected values, but must not hide
+    earlier accepted final identities, player-game rows or observed markets.
+    Preserve the earlier immutable archive on a partial/conflicting response.
+    """
+    if not old:return {}
+    counts=Counter();by={(r['gameId'],r['playerId']):r for r in rows}
+    for g in old['games']:
+        if g.get('completedScoreObserved') is not True:continue
+        found=games.get(g['gameId'])
+        if not found or found.get('completedScoreObserved') is not True:counts['priorFinalMissingOrUnverified']+=1
+        elif (found['home'],found['away'],iso(found['startAt']),found['week'])!=(g['home'],g['away'],iso(g['startAt']),g['week']):counts['priorFinalIdentityConflict']+=1
+    for r in old['playerRows']:
+        found=by.get((r['gameId'],r['playerId']))
+        if found is None:counts['priorPlayerGameMissing']+=1
+        elif (found['team'],found['opponent'],iso(found['gameStartAt']))!=(r['team'],r['opponent'],iso(r['gameStartAt'])):counts['priorPlayerIdentityConflict']+=1
+        else:counts['priorPlayerMarketMissing']+=len(set(r['stats'])-set(found['stats']))
+    return {k:v for k,v in counts.items() if v}
 def complete_regular_history(games,rows,season,as_of_year):
     if season>=as_of_year:return False
     cancelled=CANCELLED_REGULAR_GAMES.get(season,set())
@@ -83,16 +136,17 @@ def save(kind,doc):
     if not p.exists():
         with p.open("xb") as f:f.write(raw)
     return d
-def prior(season):
+def prior(season,with_digest=False):
     d=OUT/"season";out=[]
     for p in d.glob("*.json"):
         try:
             raw=p.read_bytes()
             if hashlib.sha256(raw).hexdigest()!=p.stem:continue
             x=json.loads(raw)
-            if x.get("season")==season and x.get("kind")=="nflverse_public_native_history_v1":out.append(x)
+            if x.get("season")==season and x.get("kind")=="nflverse_public_native_history_v1":out.append((x,p.stem))
         except (ValueError,OSError):continue
-    return max(out,key=lambda x:x["observedAt"]) if out else None
+    latest=max(out,key=lambda x:x[0]["observedAt"]) if out else (None,None)
+    return latest if with_digest else latest[0]
 def main():
     import nflreadpy as nfl
     import importlib.metadata
@@ -102,7 +156,7 @@ def main():
     all_schedule=nfl.load_schedules(seasons=list(SEASONS)).to_dicts()
     as_of_year=datetime.now(timezone.utc).year
     for season in SEASONS:
-        old=prior(season)
+        old,old_digest=prior(season,with_digest=True)
         if old and season<as_of_year and old.get("completeHistoricalSeason") is True:
             report[str(season)]={"status":"cached","games":len(old["games"]),"playerRows":len(old["playerRows"]),"rosterIds":len(old["rosters"]),
                 "finalGames":sum(g["completedScoreObserved"] for g in old["games"]),"completeHistoricalSeason":True}
@@ -112,11 +166,20 @@ def main():
             at=now();g=schedule(all_schedule,season)
             quote_counts[str(season)]=schedule_quote_availability(all_schedule,g,season)
             r=roster(nfl.load_rosters_weekly(seasons=season).to_dicts(),season)
-            s=history(nfl.load_player_stats(seasons=season,summary_level="week").to_dicts(),g,season,at)
+            weekly=nfl.load_player_stats(seasons=season,summary_level="week").to_dicts()
+            s=history(weekly,g,season,at)
+            readiness=active_readiness(g,weekly,s,season,at) if season>=as_of_year else None
+            # A newer partial feed must not become the latest accepted native
+            # archive. Report the actual attempt; keep the prior digest intact.
+            regression=prior_regression(old,g,s) if season>=as_of_year else {}
+            if regression:
+                report[str(season)]={"status":"retained_prior_source_regression","games":len(old['games']),"finalGames":sum(x['completedScoreObserved'] for x in old['games']),"playerRows":len(old['playerRows']),"rosterIds":len(old['rosters']),"completeHistoricalSeason":old.get('completeHistoricalSeason',False),"archiveDigest":old_digest,"attemptedReadiness":readiness,"regression":regression}
+                continue
             if not s or not r:raise ValueError("missing native evidence")
             complete=complete_regular_history(g,s,season,as_of_year)
             doc={"kind":"nflverse_public_native_history_v1","season":season,"observedAt":now(),"attribution":ATTRIBUTION,"loaderVersion":importlib.metadata.version("nflreadpy"),"games":list(g.values()),"rosters":r,"playerRows":s,"completeHistoricalSeason":complete,"pregameRosterStatusVerified":False,"originalPlatformSettlementVerified":False}
             digest=save("season",doc);report[str(season)]={"status":"observed","games":len(g),"finalGames":sum(v["completedScoreObserved"] for v in g.values()),"playerRows":len(s),"rosterIds":len(r),"completeHistoricalSeason":complete,"archiveDigest":digest}
+            if readiness is not None:report[str(season)]['attemptedReadiness']=readiness
         except Exception as e:report[str(season)]={"status":"pending","reason":type(e).__name__}
     # Same explicit provider ESPN ID from two sources, same team, same upcoming kickoff; never use names as IDs.
     matches=[]

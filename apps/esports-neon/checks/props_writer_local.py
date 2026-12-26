@@ -1,12 +1,13 @@
 """Disposable local PostgreSQL only (never Neon). Applies 001+002, creates a login in pn_props_writer (as staging's
 pn_props_ingest), then proves: first write inserts the batch; an identical rerun inserts nothing; a batch whose
-prediction differs is quarantined and changes nothing; the writer cannot update or delete.
+prediction differs is quarantined and changes nothing; the writer cannot update or delete; numbers loaded by COPY are
+rounded exactly as PostgreSQL's float8 -> numeric cast, so rows stored before the COPY change still compare equal.
 Usage: PGHOST=... PGPORT=... PGUSER=postgres python3 checks/props_writer_local.py <empty-db> <batch.json>"""
 import copy, json, sys
 from pathlib import Path
 import psycopg
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ingest_props_batch import load_batch, write_batch, counts, GRADE_COLS, GRADE_EVIDENCE_COLS
+from ingest_props_batch import load_batch, write_batch, counts, GRADE_COLS, GRADE_EVIDENCE_COLS, numeric_text
 
 db, batch_path = sys.argv[1], sys.argv[2]
 root = Path(__file__).resolve().parents[1]
@@ -57,8 +58,11 @@ with psycopg.connect(dbname=db, user="props_writer_local", autocommit=True) as c
                 conn.execute(stmt)
         except psycopg.Error:
             refused += 1
+samples = [0.1, 1 / 3, 2 / 3, 0.5234567890123456, 0.9999999999999999, 1e-7, 1.2345678901234567e-05, 0.1 + 0.2, 27.5, 100.0]
+with psycopg.connect(dbname=db) as conn:
+    rounding = all(conn.execute("SELECT %s::float8::numeric = %s::text::numeric", (v, numeric_text(v))).fetchone()[0] for v in samples)
 c = d["counts"]
-ok = (first["inserted"]["predictions"] == c["predictions"] and first["inserted"]["grades"] == c["grades"] and first["inserted"]["offers"] == c["offers"]
+ok = (rounding and first["inserted"]["predictions"] == c["predictions"] and first["inserted"]["grades"] == c["grades"] and first["inserted"]["offers"] == c["offers"]
       and not first["quarantined"] and all(v == 0 for v in second["inserted"].values()) and not second["quarantined"]
       and third["quarantined"] == {"prediction_mismatch": 1} and after_all == after_first and grades_before == grades_after
       and not fourth["quarantined"] and fourth["verified_prior_grade_receipts"] == 1 and all(v == 0 for v in fourth["inserted"].values())
@@ -66,5 +70,5 @@ ok = (first["inserted"]["predictions"] == c["predictions"] and first["inserted"]
       and sixth["quarantined"] == {"grade_mismatch": 1} and sixth["grade_mismatch_details"]["changed_value"] == 1
       and seventh["quarantined"] == {"grade_mismatch": 1} and seventh["grade_mismatch_details"]["unverified_receipt"] == 1
       and kept == d["documents"][0]["predictions"][0]["p_higher"] and refused == 3)
-print(json.dumps({"status": "props_writer_local_ok" if ok else "props_writer_local_failed", "first": first, "second": second, "conflict": third, "verified_replay": fourth, "wrong_digest": fifth, "changed_value": sixth, "missing_receipt": seventh, "refused": refused}))
+print(json.dumps({"status": "props_writer_local_ok" if ok else "props_writer_local_failed", "first": first, "second": second, "conflict": third, "verified_replay": fourth, "wrong_digest": fifth, "changed_value": sixth, "missing_receipt": seventh, "refused": refused, "rounding": rounding}))
 sys.exit(0 if ok else 1)

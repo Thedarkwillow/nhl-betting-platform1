@@ -51,10 +51,10 @@ function weather(fact){
 // own clock. facts: [{sport,home,start,knownAt,homeSpread,total,officials,wind,temperature,indoor}].
 function build(idx,{events=[],facts=[],days=420,now=Infinity}={}){
  const teams=new Map(),minutes=new Map(),factsAt=new Map(),players=new Map();
- for(const f of facts){const home=canonicalTeam(f.sport,f.home);if(home&&finite(f.start)&&finite(f.knownAt)){const k=key(f.sport,home);(factsAt.get(k)??factsAt.set(k,[]).get(k)).push({...f,home});}}
+ for(const f of facts){const home=canonicalTeam(f.sport,f.home),away=canonicalTeam(f.sport,f.away);if(home&&away&&home!==away&&finite(f.start)&&finite(f.knownAt)){const k=key(f.sport,home,away);(factsAt.get(k)??factsAt.set(k,[]).get(k)).push({...f,home,away});}}
  for(const xs of factsAt.values())xs.sort((a,b)=>a.knownAt-b.knownAt);
  // Everything known about the game by the clock; a newer packet replaces only what it actually holds.
- const factOf=(sport,home,start,clock)=>{let out=null;for(const f of factsAt.get(key(sport,home))??[]){if(f.knownAt>clock)break;if(Math.abs(f.start-start)>=12*HOUR)continue;
+ const factOf=(sport,home,away,start,clock)=>{let out=null;for(const f of factsAt.get(key(sport,home,away))??[]){if(f.knownAt>clock)break;if(f.start!==start)continue;
   out={...out,...Object.fromEntries(Object.entries(f).filter(([,v])=>v!=null&&!(Array.isArray(v)&&!v.length)))};}return out;};
  const addGame=(sport,team,x)=>{const k=key(sport,team),m=teams.get(k)??teams.set(k,new Map()).get(k),id=x.id,old=m.get(id);
   if(!old)m.set(id,x);else{old.known=Math.min(old.known,x.known);old.home??=x.home;}};
@@ -89,7 +89,7 @@ function build(idx,{events=[],facts=[],days=420,now=Infinity}={}){
   if(own&&opponent)out.restSchedule=own+(tired(opponent)?"_vs_tired":"");
   const trip=travel(sport,past,home);if(trip)out.travel=trip;
   if(absent){const v=vacated(sport,past,team,absent);if(v)out.teammatesOut=v;}
-  const fact=home?factOf(sport,home,start,clock):null,s=script(sport,fact,team);if(fact)out.factKnownAt=fact.knownAt;
+  const away=home===team?opp:home===opp?team:null,fact=home&&away?factOf(sport,home,away,start,clock):null,s=script(sport,fact,team);if(fact)out.factKnownAt=fact.knownAt;
   if(s.spread)out.gameSpread=s.spread;if(s.total)out.gameTotal=s.total;
   const w=sport==="NFL"?weather(fact):null;if(w)out.gameWeather=w;
   if(fact?.officials?.length)out.officials=fact.officials;
@@ -146,3 +146,4 @@ function shortLast(sport,work){
  if(!ROLE[sport]||usual.length<5||!finite(last))return false;const m=median(usual);return m>=ROLE[sport]&&last<.55*m;
 }
 module.exports={build,rest,travel,script,weather,shortLast,CITY};
+

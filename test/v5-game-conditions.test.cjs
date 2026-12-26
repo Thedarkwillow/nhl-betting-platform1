@@ -36,11 +36,17 @@ test("teammates out come from the pregame report and a short last game is flagge
  a.equal(G.shortLast("NBA",[30,31,30,32,30,9]),true);a.equal(G.shortLast("NBA",[30,31,30,32,30,28]),false);a.equal(G.shortLast("NBA",[8,8,8,8,8,1]),false);a.equal(G.shortLast("NFL",[30,30,30,30,30,1]),false);
 });
 test("packets count only from their own clock, for the offer and for past games",()=>{
- const {rows,starts}=league(),idx=V.historyIndex(rows),start=starts.at(-1)+2*D,home="BOS",fact=(s,k)=>({sport:"NBA",home,start:s,knownAt:k,homeSpread:-10,total:240,officials:["A B"]});
+ const {rows,starts}=league(),idx=V.historyIndex(rows),start=starts.at(-1)+2*D,home="BOS",fact=(s,k)=>({sport:"NBA",home,away:"NYK",start:s,knownAt:k,homeSpread:-10,total:240,officials:["A B"]});
  const c=k=>G.build(idx,{events:[{sport:"NBA",eventId:"next",startAt:iso(start),observedAt:iso(start-D),teams:[{code:"BOS",homeAway:"home"},{code:"NYK",homeAway:"away"}]}],facts:[...starts.map(s=>fact(s,k)),fact(start,k)]}).forOffer(offer(start),[]);
  const early=c(start-10*H),late=c(start-H);
  a.equal(early.buckets.gameSpread,"big_favorite");a.ok(Number.isFinite(early.ratios.gameSpread));a.equal(early.buckets.officials,"assigned");
  a.equal(late.buckets.gameSpread,undefined);a.equal(late.ratios.officials,undefined);
+});
+test("game facts must match both teams and the exact scheduled clock",()=>{
+ const {rows,starts}=league(),idx=V.historyIndex(rows),start=starts.at(-1)+2*D,g=offer(start,{venue:"home"});
+ const f={sport:"NBA",home:"BOS",away:"NYK",start,knownAt:start-10*H,homeSpread:-10,total:240};
+ for(const bad of [{...f,away:"MIA"},{...f,start:start-2*H},{...f,away:null}])a.equal(G.build(idx,{facts:[bad]}).forOffer(g,[]).buckets.gameSpread,undefined);
+ a.equal(G.build(idx,{facts:[f]}).forOffer(g,[]).buckets.gameSpread,"big_favorite");
 });
 test("V5 receives the conditions and half of a line move as separate inputs",()=>{
  const {rows,starts}=league(),g=offer(starts.at(-1)+D),make=(o={})=>V.historyIndex(rows,{positions:build([],{gameEvidence:{events:[],facts:[]},...o})});
@@ -50,3 +56,4 @@ test("V5 receives the conditions and half of a line move as separate inputs",()=
  const up=V.inputs(g,{},make({lineMovement:()=>({open:18,moved:2.5})}),{}).lineMovement,down=V.inputs(g,{},make({lineMovement:()=>({open:23,moved:-2.5})}),{}).lineMovement;
  a.ok(up>down);a.equal(V.inputs(g,{},make({lineMovement:()=>({open:20.5,moved:0})}),{}).lineMovement,undefined);
 });
+

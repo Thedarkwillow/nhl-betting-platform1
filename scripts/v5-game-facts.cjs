@@ -11,6 +11,13 @@ const dt=Date.parse,finite=Number.isFinite,DAY=86400000,BASE="morning/v5-game-fa
 const PATH={NBA:"basketball/nba",NHL:"hockey/nhl",NFL:"football/nfl"},API="https://site.api.espn.com/apis/site/v2/sports/";
 const NFLVERSE="https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv",NBA_REFS="https://official.nba.com/referee-assignments/";
 const eastern=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
+const easternClock=new Intl.DateTimeFormat("en-GB",{timeZone:"America/New_York",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+// nflverse lists local Eastern time. Reject missing/invalid or ambiguous times instead of guessing a kickoff.
+function easternStart(date,time){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date??"")||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time??""))return null;
+ const matches=["-04:00","-05:00"].map(offset=>dt(date+"T"+time+":00"+offset)).filter(t=>finite(t)&&eastern(t)===date&&easternClock.format(new Date(t))===time);
+ return matches.length===1?matches[0]:null;
+}
 const compact=d=>d.replace(/-/g,""),slateKey=(sport,d)=>BASE+"/slates/"+sport+"/"+compact(d)+".json",runKey=(date,i)=>BASE+"/runs/"+date+"/"+i+".json";
 const num=x=>typeof x==="number"&&finite(x)?x:null;
 // ESPN's spread is the home team's. The favorite flags must agree with its sign, otherwise it is not used.
@@ -42,7 +49,7 @@ function nflverse(text,seasons){
  const [head,...rows]=csvRows(text),at=k=>{const i=head.indexOf(k);if(i<0)throw Error("nflverse_columns");return i;};
  const I=Object.fromEntries(["season","gameday","gametime","home_team","away_team","spread_line","total_line","roof","temp","wind","referee"].map(k=>[k,at(k)])),n=x=>x===""||x==="NA"||x==null?null:num(Number(x)),out=[];
  for(const r of rows){if(!seasons.includes(r[I.season]))continue;
-  const home=canonicalTeam("NFL",r[I.home_team]),away=canonicalTeam("NFL",r[I.away_team]),start=dt(r[I.gameday]+"T"+(/^\d\d:\d\d$/.test(r[I.gametime])?r[I.gametime]:"13:00")+":00-05:00");if(!home||!away||!finite(start))continue;
+  const home=canonicalTeam("NFL",r[I.home_team]),away=canonicalTeam("NFL",r[I.away_team]),start=easternStart(r[I.gameday],r[I.gametime]);if(!home||!away||home===away||!finite(start))continue;
   const spread=n(r[I.spread_line]),indoor=["dome","closed"].includes(r[I.roof]);
   out.push({sport:"NFL",home,away,start,homeSpread:spread===null?null:-spread||0,total:n(r[I.total_line]),indoor:indoor?true:["outdoors","open"].includes(r[I.roof])?false:null,temperature:indoor?null:n(r[I.temp]),wind:indoor?null:n(r[I.wind]),officials:r[I.referee]&&r[I.referee]!=="NA"?[r[I.referee]]:[]});}
  return out;
@@ -68,12 +75,13 @@ const protect=()=>require("./challenger-pregame-snapshot.cjs").protectedWindow,i
 async function upcoming(a,{now=Date.now,fetcher=fetch,protectedWindow=protect(),delayMs=150}={}){
  const t=now(),out={kind:"v5_game_facts_upcoming_v1",facts:0,withSpread:0,withTotal:0,withOfficials:0,failures:{}};
  if(protectedWindow(t))return {...out,status:"protected_window"};
- const c=client(fetcher,delayMs),facts=[],nba=[],fail=(k,e)=>{out.failures[k]=/^[a-z_0-9]+$/.test(e?.message??"")?e.message:"unavailable";};
- for(const [sport,days] of [["NBA",2],["NHL",2],["NFL",7]])for(let i=0;i<days;i++)try{
+ const c=client(fetcher,delayMs),facts=[],nba=[],fail=(k,e)=>{out.failures[k]=/^[a-z_0-9]+$/.test(e?.message??"")?e.message:"unavailable";return out.failures[k];};
+ outer: for(const [sport,days] of [["NBA",2],["NHL",2],["NFL",7]])for(let i=0;i<days;i++)try{
+  if(protectedWindow(now()))return {...out,status:"protected_window",requests:c.count()};
   for(const e of (await board(c,sport,eastern(t+i*DAY))).events??[]){const g=gameOf(sport,e);if(!g||!(g.start>t))continue;
    facts.push({...g,...odds(e.competitions[0].odds?.[0])});if(sport==="NBA"){const n=s=>e.competitions[0].competitors.find(x=>x.homeAway===s).team.displayName??"";nba.push({...g,homeName:n("home"),awayName:n("away")});}}
- }catch(e){fail(sport+"_"+i,e);}
- try{facts.push(...nbaCrews(await c.get(NBA_REFS,false),nba));}catch(e){fail("NBA_officials",e);}
+ }catch(e){const reason=fail(sport+"_"+i,e);if(["http_401","http_402","http_403","http_429"].includes(reason)){out.stoppedBy=reason;break outer;}}
+ if(nba.length&&!protectedWindow(now()))try{facts.push(...nbaCrews(await c.get(NBA_REFS,false),nba));}catch(e){fail("NBA_officials",e);}
  const observedAt=new Date(now()).toISOString();if(protectedWindow(dt(observedAt)))return {...out,status:"protected_window"};
  if(facts.length)await append(a,{kind:"restricted_v5_game_facts_v1",observedAt,facts});
  return {...out,status:facts.length?"archived":"no_facts",requests:c.count(),facts:facts.length,withSpread:facts.filter(f=>finite(f.homeSpread)).length,withTotal:facts.filter(f=>finite(f.total)).length,withOfficials:facts.filter(f=>f.officials?.length).length};
@@ -91,7 +99,8 @@ async function historyRun(a,{now=Date.now,fetcher=fetch,protectedWindow=protect(
   if(await a.read(k,{missingOk:true})){out.already++;continue;}
   try{const events=(await board(c,sport,d)).events??[],facts=[];
    if(events.some(e=>!["STATUS_FINAL","STATUS_POSTPONED","STATUS_CANCELED"].includes(e.status?.type?.name)))continue;
-   for(const e of events){if(e.status.type.name!=="STATUS_FINAL"||e.season?.type!==2)continue;const f=fromSummary(sport,e,await c.get(API+PATH[sport]+"/summary?event="+e.id));if(f)facts.push(f);}
+   for(const e of events){if(e.status.type.name!=="STATUS_FINAL"||e.season?.type!==2)continue;out.stoppedBy=stop();if(out.stoppedBy)break;const f=fromSummary(sport,e,await c.get(API+PATH[sport]+"/summary?event="+e.id));if(!f)throw Error("game_identity_unverified");facts.push(f);}
+   if(out.stoppedBy)break;
    if(protectedWindow(now())){out.stoppedBy="protected_window";break;}
    await immutable(a,k,bytes({kind:"restricted_v5_game_facts_v1",observedAt:new Date(now()).toISOString(),facts}));out.days++;out.games+=facts.length;out.withSpread+=facts.filter(f=>finite(f.homeSpread)).length;out.withOfficials+=facts.filter(f=>f.officials.length).length;
   }catch(e){const s=fail(e);if(s){out.stoppedBy=s;break;}}
@@ -108,11 +117,12 @@ async function load(a,at,{days=80,weather=require("./morning-nfl-weather-paper.c
  for(let i=0;i<keys.length;i+=16)for(const b of await Promise.all(keys.slice(i,i+16).map(k=>a.read(k,{missingOk:true}).catch(()=>{counts.unreadable++;return null;}))))add(b);
  for(const d of [dayClock(t).date,dayClock(t-DAY).date])for(let i=0;i<200;i++)if(!add(await a.read(runKey(d,i),{missingOk:true}).catch(()=>null)))break;
  // The forecast lists each game under both teams; only the actual home team's entry is ever looked up.
- try{for(const p of await weather(a,at))for(const w of p.rows){const wind=(w.windMinMph+w.windMaxMph)/2,home=canonicalTeam("NFL",w.team);if(!home||!finite(wind))continue;counts.weather++;
-  for(const team of [home,canonicalTeam("NFL",w.opponent)])if(team)facts.push({sport:"NFL",home:team,start:dt(w.eventStartsAt),knownAt:dt(p.readbackAt),wind,temperature:num(w.temperatureF),indoor:false});}}catch{counts.weatherUnavailable=true;}
+ try{for(const p of await weather(a,at))for(const w of p.rows){const wind=(w.windMinMph+w.windMaxMph)/2,home=canonicalTeam("NFL",w.team),away=canonicalTeam("NFL",w.opponent);if(!home||!away||home===away||!finite(wind)||!(dt(p.readbackAt)<=t))continue;counts.weather++;
+  for(const [h,o] of [[home,away],[away,home]])facts.push({sport:"NFL",home:h,away:o,start:dt(w.eventStartsAt),knownAt:dt(p.readbackAt),wind,temperature:num(w.temperatureF)});}}catch{counts.weatherUnavailable=true;}
  counts.facts=facts.length;return {facts,counts};
 }
 module.exports={odds,gameOf,fromSummary,nflverse,nbaCrews,upcoming,historyRun,load,slateKey,runKey};
 if(require.main===module)(async()=>{const a=require("./morning-board-identity-join.cjs").archiveFrom(process.env),mode=process.argv[2];
  console.log(JSON.stringify(mode==="history"?await historyRun(a):await upcoming(a)));
 })().catch(e=>{console.error("V5 game facts stopped safely:",/^[a-z_0-9]+$/.test(e?.message??"")?e.message:"unclassified");process.exitCode=1;});
+

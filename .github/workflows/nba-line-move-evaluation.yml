@@ -1,0 +1,31 @@
+name: NBA line-move challenger evaluation
+# Weekly read-only check of the fixed NBA line-move rule on slates from 2026-12-27 on (research; never a qualification
+# input). Reads the restricted early-line archive and committed finals. Writes nothing; logs counts and rates only.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '20 19 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: nba-line-move-evaluation
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Date-held-out evaluation (restricted reads; counts and rates only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          LINE_MOVE_FROM: '2026-12-27'
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/evaluate-nba-line-move.cjs

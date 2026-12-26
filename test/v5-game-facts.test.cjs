@@ -32,6 +32,15 @@ test("referee assignments of another day are not used",()=>{
  const g=[{home:"BOS",away:"NYK",homeName:"Boston Celtics",awayName:"New York Knicks",start:Date.parse("2026-12-27T00:30Z")}];
  a.equal(F.nbaCrews(crews("December 25, 2026",row),g).length,0);a.equal(F.nbaCrews(crews("December 26, 2026",row),g).length,1);a.equal(F.nbaCrews("",g).length,0);
 });
+test("nflverse never invents a missing kickoff and preserves Eastern daylight time",()=>{
+ const h="season,gameday,gametime,home_team,away_team,spread_line,total_line,roof,temp,wind,referee\n";
+ const rows=F.nflverse(h+"2026,2026-09-20,13:00,GB,CHI,3,44,outdoors,60,10,X\n2026,2026-12-20,,GB,CHI,3,44,outdoors,20,18,X\n2026,2026-12-20,25:00,GB,CHI,3,44,outdoors,20,18,X\n",["2026"]);
+ a.equal(rows.length,1);a.equal(rows[0].start,Date.parse("2026-09-20T17:00:00Z"));
+});
+test("an explicit ESPN denial stops subsequent scoreboard requests",async()=>{
+ const calls=[];const x=memory(),r=await F.upcoming(x,{now:()=>NOW,delayMs:0,protectedWindow:()=>false,fetcher:async u=>{calls.push(String(u));return new Response("denied",{status:403});}});
+ a.equal(calls.filter(u=>u.includes("site.api.espn.com")).length,1);a.equal(r.stoppedBy,"http_403");a.equal(r.status,"no_facts");
+});
 test("line movement uses the first archived line seen before the offer",async()=>{
  const x=memory(),d="2026-12-26",o={platform:"PrizePicks",sport:"NBA",offerId:"9"};
  x.m.set(W.baseKey(d),Buffer.from(JSON.stringify({kind:L.KIND_BASE,state:{offers:{a:{...o,firstLine:20.5,firstSeenAt:"2026-12-25T20:00:00Z"},b:{...o,offerId:"8",firstLine:null,firstSeenAt:null}}}})));
@@ -39,3 +48,4 @@ test("line movement uses the first archived line seen before the offer",async()=
  const m=await M.load(x,[d]),g={...o,line:22.5,asOf:"2026-12-26T14:00:00Z"};a.equal(m.forOffer(g).moved,2);a.equal(m.forOffer({...g,offerId:"8"}),null);
  a.equal(m.forOffer({...g,offerId:"7",line:5.5}).moved,0);a.equal(m.forOffer({...g,offerId:"7",asOf:"2026-12-26T09:00:00Z"}),null);
 });
+

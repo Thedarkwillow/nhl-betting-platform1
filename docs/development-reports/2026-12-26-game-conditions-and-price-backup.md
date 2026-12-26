@@ -30,3 +30,7 @@ PropLine's free daily quota resets at 16:00 PT. A bug, fixed in #1604, had recor
 - [ ] Read-only coverage measurement on current props.
 - [ ] The 05:35 PT pre-capture run stores backup prices and facts.
 - [ ] The next 07:45 PT snapshot log shows `known` conditions per sport.
+
+## Independent ChatGPT review (2026-12-26)
+
+Original targeted tests passed; three new regressions reproduced invalid missing/ambiguous kickoff clocks, repeated scoreboard access after explicit denial, and incorrect game matching by home team alone. Fixed and reran both targeted suites: 13/13 pass. Schedule parsing uses America/New_York and rejects ambiguous or missing times, source denials stop the affected source, and evidence binding requires the exact canonical opponent pair and game clock. No external source requests, frozen-model edits, weight activation, or production qualification occurred during this review.

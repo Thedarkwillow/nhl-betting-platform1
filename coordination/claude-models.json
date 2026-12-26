@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-26T09:03:45Z",
+  "updatedAt": "2026-12-26T09:41:35.030Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -220,6 +220,22 @@
         1170
       ],
       "releasedAt": "2026-12-15T01:25:00Z"
+    },
+    {
+      "task": "NBA-LINE-MOVE-CHALLENGER (step 4 of SELLABLE-HIT-RATE-PLAN)",
+      "status": "active",
+      "owner": "claude-models (project thread, Willow's request 2026-12-26 08:57Z: build the NBA model that predicts line moves)",
+      "claimedAt": "2026-12-26T09:01:11Z",
+      "branch": "claude/project-thread-yp292r",
+      "paths": [
+        "src/nba-line-move.cjs",
+        "scripts/evaluate-nba-line-move.cjs",
+        "test/nba-line-move.test.cjs",
+        ".github/workflows/nba-line-move-evaluation.yml",
+        "docs/development-reports/2026-12-26-nba-line-move-model.md"
+      ],
+      "note": "Research only. Reads the early-line archive and official finals read-only. Frozen models, forecasts, gates, the early-line watcher and V5 context paths are not edited.",
+      "next": "No jobs are running. The rule is fixed for games from 2026-12-27 (docs/development-reports/2026-12-26-nba-line-move-model.md); do not change inputs or thresholds midway. Read the weekly nba-line-move-evaluation.yml run and judge it at 300 graded picks over 10 slates."
     },
     {
       "task": "EARLY-LINE-WATCH (new props on drop)",
@@ -585,10 +601,11 @@
         "docs/development-reports/2026-12-26-game-conditions-and-price-backup.md"
       ],
       "branch": "claude/project-thread-jup5xr",
-      "note": "Owner cleared the NBA source-rights hold 2026-12-26 05:55Z. Denied NBA hosts are still not probed. Near-game lineup pull added at Willow's request 2026-12-26 06:02Z. #1604 merged 2026-12-26 06:39Z. Position defense and injury checks extended to every prop at Willow's request 06:51Z. Power-play history added at Willow's request 08:31Z. Game conditions, SportsGameOdds free-plan price backup and checks after games added at Willow's requests 08:34Z and 08:36Z.",
+      "note": "Owner cleared the NBA source-rights hold 2026-12-26 05:55Z. Denied NBA hosts are still not probed. Near-game lineup pull added at Willow's request 2026-12-26 06:02Z. #1604 merged 2026-12-26 06:39Z. Position defense and injury checks extended to every prop at Willow's request 06:51Z. Power-play history added at Willow's request 08:31Z. Game conditions, SportsGameOdds free-plan price backup and checks after games added at Willow's requests 08:34Z and 08:36Z. ChatGPT review after owner reported Claude weekly limit: added regression coverage for exact opponent/clock binding, DST and explicit source denial. No model approval or weights changed.",
       "next": "Dispatch overnight-v5-context.yml once merged, measure coverage, then check the 05:35 PT pre-capture run, the 07:45 PT snapshot and PropLine after 16:00 PT. Lineup backup still open.",
       "prs": [
-        1604
+        1604,
+        1612
       ]
     },
     {

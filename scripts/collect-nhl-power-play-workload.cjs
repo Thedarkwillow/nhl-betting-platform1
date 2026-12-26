@@ -94,21 +94,48 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
  }
  return out;
 }
-async function read(a,rp,events,at){
+// Each game has its own immutable receipt and all three source digests.
+// Direct verification remains strict. The live research caller may isolate
+// only verified per-game validation failures; unknown storage failures still
+// abort the attempt. Never add a row or zero usage for a held game.
+class GameReadbackHold extends Error {}
+const hold=code=>{throw new GameReadbackHold(code);};
+function archivedJson(b,code){try{return JSON.parse(b);}catch{hold(code);}}
+async function read(a,rp,events,at,{isolateInvalidGames=false,diagnostics=null}={}){
  const games=verifiedGames(eligible(rp,events,at),await Schedule.read(a,events,at)),out=[];
+ const counts={nhlPpEligibleGames:games.length,nhlPpVerifiedGames:0,nhlPpVerifiedRows:0,nhlPpReceiptMissing:0,nhlPpReceiptInvalidOrLate:0,nhlPpInvalidGames:0,nhlPpGlobalReadHeld:0};
  for(let i=0;i<games.length;i+=8){
   const part=await Promise.all(games.slice(i,i+8).map(async g=>{
-   const k=gameKey(g.eventId),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)return [];
-   const r=JSON.parse(rb);if(r.kind!=="restricted_nhl_pp_workload_receipt_v1"||!hash(r.digest)||!(dt(r.readbackAt)<=dt(at)))return [];
-   const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest)throw Error("nhl_pp_archive_digest");
-   const p=JSON.parse(b);if(p.kind!=="restricted_nhl_pp_workload_v1"||p.gameId!==g.eventId||!sameClock(p.startAt,g.startAt)||p.teams.join("|")!==g.teams.join("|")||!(hash(p.positionDigest)||hash(p.scheduleDigest)&&p.scheduleDigest===g.scheduleDigest)||!(dt(g.startAt)<dt(p.observedAt)&&dt(p.observedAt)<=dt(r.readbackAt)))throw Error("nhl_pp_archive_contract");
-   const raw={};for(const name of Object.keys(urls(g.eventId))){const digest=p.digests?.[name];if(!hash(digest))throw Error("nhl_pp_source_digest");const b=await a.read(k+"/"+name+"-"+digest);if(!b||sha(b)!==digest)throw Error("nhl_pp_source_readback");raw[name]=b;}
-   // Replay the exact archived clock spelling after verifying the same instant.
-   const fresh=P.parse(raw.event.toString("utf8"),JSON.parse(raw.box),JSON.parse(raw.landing),{...g,startAt:p.startAt});
-   if(JSON.stringify(fresh)!==JSON.stringify(p.rows)||!rosterReconciles(g,fresh))throw Error("nhl_pp_readback_mismatch");
-   return fresh.map(p=>({sport:"NHL",market:"powerPlayPoints",eventId:p.eventId,playerId:p.playerId,team:p.team,opponent:p.opponent,startAt:p.startAt,availableAt:r.readbackAt,officialFinal:true,value:p.powerPlayPoints,positionV2:p.position==="D"?"D":"F",workload:{unit:"power_play_minutes",value:p.ppSeconds/60},ppEvidenceDigest:r.digest}));
+   try{
+    const k=gameKey(g.eventId),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb){counts.nhlPpReceiptMissing++;return [];}
+    const r=archivedJson(rb,"nhl_pp_receipt_json");
+    if(!r||r.kind!=="restricted_nhl_pp_workload_receipt_v1"||!hash(r.digest)||!(dt(r.readbackAt)<=dt(at))){counts.nhlPpReceiptInvalidOrLate++;return [];}
+    const b=await a.read(k+"/"+r.digest+".json",{missingOk:true});if(!b||sha(b)!==r.digest)hold("nhl_pp_archive_digest");
+    const p=archivedJson(b,"nhl_pp_archive_json");
+    if(!p||p.kind!=="restricted_nhl_pp_workload_v1"||p.gameId!==g.eventId||!sameClock(p.startAt,g.startAt)||!Array.isArray(p.teams)||p.teams.join("|")!==g.teams.join("|")||!(hash(p.positionDigest)||hash(p.scheduleDigest)&&p.scheduleDigest===g.scheduleDigest)||!(dt(g.startAt)<dt(p.observedAt)&&dt(p.observedAt)<=dt(r.readbackAt)))hold("nhl_pp_archive_contract");
+    const raw={};
+    for(const name of Object.keys(urls(g.eventId))){const digest=p.digests?.[name];if(!hash(digest))hold("nhl_pp_source_digest");const b=await a.read(k+"/"+name+"-"+digest,{missingOk:true});if(!b||sha(b)!==digest)hold("nhl_pp_source_readback");raw[name]=b;}
+    // Replay the exact archived clock spelling after verifying the same instant.
+    const box=archivedJson(raw.box,"nhl_pp_source_json"),landing=archivedJson(raw.landing,"nhl_pp_source_json");
+    let fresh;try{fresh=P.parse(raw.event.toString("utf8"),box,landing,{...g,startAt:p.startAt});}catch(e){
+     // No raw error details enter the counts. Preserve the strict diagnostic
+     // error in direct reads; a retained source that fails reparse stays held.
+     if(!isolateInvalidGames)throw e;
+     hold("nhl_pp_source_reparse");
+    }
+    if(JSON.stringify(fresh)!==JSON.stringify(p.rows)||!rosterReconciles(g,fresh))hold("nhl_pp_readback_mismatch");
+    const rows=fresh.map(p=>({sport:"NHL",market:"powerPlayPoints",eventId:p.eventId,playerId:p.playerId,team:p.team,opponent:p.opponent,startAt:p.startAt,availableAt:r.readbackAt,officialFinal:true,value:p.powerPlayPoints,positionV2:p.position==="D"?"D":"F",workload:{unit:"power_play_minutes",value:p.ppSeconds/60},ppEvidenceDigest:r.digest}));
+    counts.nhlPpVerifiedGames++;counts.nhlPpVerifiedRows+=rows.length;
+    return rows;
+   }catch(e){
+    if(!isolateInvalidGames||!(e instanceof GameReadbackHold))throw e;
+    counts.nhlPpInvalidGames++;
+    const reason=({nhl_pp_receipt_json:"nhlPpInvalidReceiptJson",nhl_pp_archive_digest:"nhlPpInvalidArchiveDigest",nhl_pp_archive_json:"nhlPpInvalidArchiveJson",nhl_pp_archive_contract:"nhlPpInvalidArchiveContract",nhl_pp_source_digest:"nhlPpInvalidSourceDigest",nhl_pp_source_readback:"nhlPpInvalidSourceBytes",nhl_pp_source_json:"nhlPpInvalidSourceJson",nhl_pp_source_reparse:"nhlPpInvalidSourceReparse",nhl_pp_readback_mismatch:"nhlPpInvalidRosterReadback"})[e.message]??"nhlPpInvalidGameOther";
+    counts[reason]=(counts[reason]??0)+1;return [];
+   }
   }));out.push(...part.flat());
  }
+ if(diagnostics)Object.assign(diagnostics,counts);
  return out;
 }
 module.exports={collect,read,eligible,urls};

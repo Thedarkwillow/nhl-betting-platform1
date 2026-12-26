@@ -64,14 +64,17 @@ function starterRolesFromReconciled(d,t,reconciled,diagnose){
  return out.length===2?out:[];
 }
 const historicalStarterRoles=(d,t,asOf)=>starterRolesFromReconciled(d,t,reconcile(d,t,asOf));
-async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,protectedWindow,maxGames=60}={}){
+async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,protectedWindow,maxGames=60,priorityTeams=[]}={}){
  targets??=()=>require("./collect-nba-espn-history.cjs").targets(require("node:path").join(__dirname,".."));
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
  const at=clock(),report={status:"source_attempts_completed",candidateGames:0,readbackGames:0,playerGames:0,officialSubMinutePlayerGames:0,playersWithFiveGames:0,missingArchive:0,invalid:{},requests:0,paidRequests:0};
  if(protectedWindow(dt(at)))return {...report,status:"protected_window_skip"};
  const teams=new Set(events.filter(e=>e.sport==="NBA"&&dt(e.startAt)>dt(at)+900000).flatMap(e=>e.teams.map(t=>t.code)));
  const rows=[],sources=[],starterRoles=[],seen=new Set(),attemptedTeams=new Set(),readbackTeams=new Set();
- const ts=targets().filter(t=>/^\d+$/.test(String(t.gameId))&&(teams.has(t.home)||teams.has(t.away))&&dt(t.startAt)<dt(at)&&dt(t.startAt)>dt(at)-45*86400000).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
+ // Preserve the original recent-first near-team order before allocating
+ // any unused portion of the same maxGames budget to farther NBA teams.
+ const priority=new Set(priorityTeams.filter(t=>teams.has(t))),preferred=t=>Number(priority.has(t.home)||priority.has(t.away));
+ const ts=targets().filter(t=>/^\d+$/.test(String(t.gameId))&&(teams.has(t.home)||teams.has(t.away))&&dt(t.startAt)<dt(at)&&dt(t.startAt)>dt(at)-45*86400000).sort((a,b)=>preferred(b)-preferred(a)||dt(b.startAt)-dt(a.startAt));
  report.scopedTeams=teams.size;report.targetPoolGames=new Set(ts.map(t=>String(t.gameId))).size;
  report.targetPoolTeams=new Set(ts.flatMap(t=>[t.home,t.away]).filter(t=>teams.has(t))).size;
  report.starterTeamProof={candidates:0,exactFive:0,heldByOpponent:0,rejected:{}};
@@ -154,6 +157,7 @@ async function readIndexedTeam(a,team,asOf,starters){
 const readTeam=(a,team,asOf)=>readIndexedTeam(a,team,asOf,false);
 const readStarterTeam=async(a,team,asOf)=>(await readIndexedTeam(a,team,asOf,true))??[];
 module.exports={reconcile,run,readTeam,readStarterTeam,historicalStarterRoles};
+
 
 
 

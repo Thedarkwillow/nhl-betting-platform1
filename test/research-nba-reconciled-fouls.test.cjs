@@ -126,3 +126,20 @@ test("source diagnostics separate exact starter-team proof from two-team packet 
  a.equal(r.readbackGames,1);a.equal(r.historicalStarterTeams,0);a.equal(r.starterTeamProof.candidates,2);a.equal(r.starterTeamProof.exactFive,1);a.equal(r.starterTeamProof.heldByOpponent,1);a.deepEqual(r.starterTeamProof.rejected,{explicit_five_count:1});
  a.equal(mem.size,2);a.equal(r.requests,0);a.equal(r.paidRequests,0);
 });
+
+
+test("bounded mixed historical scan retains all near-team targets first and uses only spare capacity",async()=>{
+ const near=make(0).target,near2=make(1).target,far={...make(4).target,home:"LAL",away:"MIA"};
+ const events=[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]},
+ {sport:"NBA",startAt:"2026-12-21T12:00:00Z",teams:[{code:"LAL"},{code:"MIA"}]}];
+ const calls=[],archive={read:async k=>{calls.push(k);return null;}};
+ const opts={clock:()=>at,targets:()=>[far,near,near2],store:async()=>{throw Error("unexpected write");},protectedWindow:()=>false,maxGames:2};
+ const first=await F.run(archive,events,{...opts,priorityTeams:["BOS","NYK"]});
+ a.equal(first.candidateGames,2);a.equal(first.attemptedTeams,2);a.deepEqual(calls.map(k=>k.split("/").pop()),[near2.gameId+".json",near.gameId+".json"]);
+ calls.length=0;
+ const spare=await F.run(archive,events,{...opts,priorityTeams:["BOS","NYK"],maxGames:3});
+ a.equal(spare.candidateGames,3);a.equal(spare.attemptedTeams,4);a.deepEqual(calls.map(k=>k.split("/").pop()),[near2.gameId+".json",near.gameId+".json",far.gameId+".json"]);
+ calls.length=0;
+ await F.run(archive,events,opts);
+ a.deepEqual(calls.map(k=>k.split("/").pop()),[far.gameId+".json",near2.gameId+".json"]);
+});

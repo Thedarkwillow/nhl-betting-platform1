@@ -12,6 +12,10 @@ on:
         description: 'Reparse retained source bytes only; no new provider calls or writes'
         type: boolean
         default: false
+      validate_only:
+        description: 'Write strict digest-bound verification or hold receipts; no provider calls'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -43,9 +47,13 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           AUDIT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.audit_only }}
+          VALIDATE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.validate_only }}
         run: |
           if [ "$AUDIT_ONLY" = "true" ]; then
             node scripts/nhl-power-play-history.cjs --audit-only
+          elif [ "$VALIDATE_ONLY" = "true" ]; then
+            node scripts/nhl-power-play-history.cjs --validate-only
           else
+            node scripts/nhl-power-play-history.cjs --validate-only
             node scripts/nhl-power-play-history.cjs
           fi

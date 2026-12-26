@@ -60,6 +60,24 @@ test("invalid retained receipt fails closed without repeating source requests",a
  const x=memory(),g=H.targets(finals,at),s=sources();x.m.set("morning/nhl-pp-workload-v1/games/"+id+"/receipt.json",Buffer.from("{}"));
  const r=await H.collect(x,g,opts(s,{client:async()=>{throw Error("unexpected_provider_call");}}));a.equal(r.requests,0);a.equal(r.stored,0);a.equal(r.failures.nhl_pp_history_retained_receipt,1);
 });
+test("a legacy stored row is not usable until exact proof is recorded at the actual validation clock",async()=>{
+ const x=memory(),g=H.targets(finals,at);await H.collect(x,g,opts(sources()));
+ const k=[...x.m.keys()].find(k=>k.includes("/strict-proof-v2/"));x.m.delete(k);
+ a.equal((await H.load(x,finals,at)).counts.unverified,1);
+ const later="2026-12-21T22:00:00Z",r=await H.audit(x,g,{at:later,persist:true,clock:()=>later,store});a.equal(r.storedVerified,1);a.equal(r.proofsWritten,1);
+ a.equal((await H.load(x,finals,at)).counts.unverified,1);
+ const read=await H.load(x,finals,later);a.equal(read.counts.rows,36);a.equal(read.players.get("101")[0].availableAt,later);
+ a.equal((await H.audit(x,g,{at:later,persist:true,clock:()=>later,store})).proofsAlready,1);
+});
+test("the exact legacy nonempty shootout source is held rather than attached to V5 history",async()=>{
+ const x=memory(),g=H.targets(finals,at),s=sources({shootout:true}),landing=JSON.parse(s.landing);landing.summary.scoring[4].goals=[];
+ await H.collect(x,g,opts({...s,landing:Buffer.from(JSON.stringify(landing))}));
+ const {createHash}=require("node:crypto"),digest=createHash("sha256").update(s.landing).digest("hex"),b=JSON.parse(x.m.get(H.gameKey(id)));b.digests.landing=digest;
+ x.m.set(H.gameKey(id),Buffer.from(JSON.stringify(b)));x.m.set("morning/nhl-power-play-history/v1/sources/"+id+"/landing-"+digest,s.landing);
+ a.equal((await H.load(x,finals,at)).counts.unverified,1);
+ const v=await H.audit(x,g,{at,persist:true,clock:()=>at,store});a.equal(v.storedHeld,1);a.equal(v.proofsWritten,1);
+ const got=await H.load(x,finals,at);a.equal(got.counts.held,1);a.equal(got.counts.rows,0);
+});
 test("V5 trend uses the player's power-play games from every market and the archive, at the offer's clock",()=>{
  const day=n=>new Date(Date.UTC(2026,10,1+n)).toISOString(),offer={sport:"NHL",market:"goals",playerId:"p",eventId:"next",team:"BOS",opponent:"NYR",line:.5,startAt:day(41),asOf:day(40)};
  const own=Array.from({length:8},(_,i)=>({sport:"NHL",market:"goals",playerId:"p",eventId:"e"+(12+i),startAt:day(12+i),availableAt:day(13+i),value:i%2,officialFinal:true,team:"BOS",opponent:"NYR"}));

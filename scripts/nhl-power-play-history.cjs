@@ -9,8 +9,22 @@ const BASE="morning/nhl-power-play-history/v1",WORKLOAD="morning/nhl-pp-workload
 const gameKey=id=>BASE+"/games/"+id+".json";
 const directKey=id=>BASE+"/sources/"+id;
 const rawReceiptKey=id=>directKey(id)+"/receipt.json";
+const proofKey=(id,digest)=>BASE+"/strict-proof-v2/"+id+"/"+digest+".json";
+const PROOF="nhl_pp_history_strict_proof_v2";
 const sameScope=(d,g)=>d?.gameId===g.eventId&&dt(d.startAt)===dt(g.startAt)&&Array.isArray(d.clubs)&&d.clubs.join("|")===g.clubs.join("|");
 const validClock=(known,g,at)=>dt(g.startAt)<dt(known)&&dt(known)<=dt(at);
+async function proof(a,g,b,d,at){
+ const digest=sha(b),p=await a.read(proofKey(g.eventId,digest),{missingOk:true});if(!p)return null;
+ const r=JSON.parse(p);if(r.kind!==PROOF||r.gameDigest!==digest||!sameScope(r,g)||!["verified","held"].includes(r.status)||!(dt(d.observedAt)<=dt(r.verifiedAt))||!validClock(r.verifiedAt,g,at))return null;
+ return r;
+}
+async function writeProof(a,g,b,d,{clock,store,protectedWindow,status,reason=null}){
+ const at=clock(),digest=sha(b);if(protectedWindow(dt(at)))return false;
+ if(!validClock(at,g,at)||!(dt(d.observedAt)<=dt(at)))throw Error("nhl_pp_history_proof_clock");
+ const existing=await proof(a,g,b,d,at);if(existing){if(existing.status!==status)throw Error("nhl_pp_history_proof_conflict");return true;}
+ await store(a,proofKey(g.eventId,digest),bytes({kind:PROOF,gameId:g.eventId,startAt:g.startAt,clubs:g.clubs,gameDigest:digest,verifiedAt:at,status,reason}));
+ return true;
+}
 async function rawRead(a,k,digests){
  const raw={};for(const name of ["event","box","landing"]){const v=hash(digests?.[name])?await a.read(k+"/"+name+"-"+digests[name],{missingOk:true}):null;if(!v||sha(v)!==digests[name])throw Error("nhl_pp_history_raw_readback");raw[name]=v;}return raw;
 }
@@ -71,7 +85,9 @@ async function collect(a,games,{clock=()=>new Date().toISOString(),client=fetch,
    }else out.fromRetained++;
    const players=parseGame(src.raw,g);
    if(protectedWindow(dt(clock()))){out.stoppedBy="protected_window";break;}
-   await store(a,gameKey(g.eventId),bytes({kind:KIND,gameId:g.eventId,startAt:g.startAt,clubs:g.clubs,observedAt:src.knownAt??clock(),digests:src.digests,players}));out.stored++;
+   const doc={kind:KIND,gameId:g.eventId,startAt:g.startAt,clubs:g.clubs,observedAt:src.knownAt??clock(),digests:src.digests,players},b=bytes(doc);
+   await store(a,gameKey(g.eventId),b);out.stored++;
+   await writeProof(a,g,b,doc,{clock,store,protectedWindow,status:"verified"});
   }catch(e){
    const code=countFailure(out,e);
    if(["http_401","http_403","http_429"].includes(code)){out.stoppedBy=code;break;}
@@ -79,39 +95,49 @@ async function collect(a,games,{clock=()=>new Date().toISOString(),client=fetch,
  }
  return out;
 }
-// Archive-only audit. Reparse exact stored source digests; never fetch, silently clear a fifth bucket, or write rows.
-async function audit(a,games,{at,protectedWindow=()=>false,clock=Date.now}={}){
- const out={kind:"nhl_pp_history_raw_audit_v1",games:games.length,storedVerified:0,storedHeld:0,specialTeamsPresent:0,rawEligible:0,rawRejected:0,rawUnavailable:0,requests:0,failures:{},failureDetails:{},stoppedBy:null};
+// Archive-only audit/validation. Only the explicit main validation mode writes exact digest-bound proof receipts.
+// The default audit never writes, and neither mode calls a provider or rewrites prior games.
+async function audit(a,games,{at,protectedWindow=()=>false,clock=()=>new Date().toISOString(),persist=false,store=require("./morning-board-identity-join.cjs").immutable}={}){
+ const out={kind:"nhl_pp_history_raw_audit_v1",games:games.length,storedVerified:0,storedHeld:0,proofsWritten:0,proofsAlready:0,specialTeamsPresent:0,rawEligible:0,rawRejected:0,rawUnavailable:0,requests:0,failures:{},failureDetails:{},stoppedBy:null};
  if(!Number.isFinite(dt(at)))throw Error("nhl_pp_history_audit_clock");
- for(let i=0;i<games.length;i+=8){if(protectedWindow(clock())){out.stoppedBy="protected_window";break;}
-  await Promise.all(games.slice(i,i+8).map(async g=>{let stored=false;try{
-   const b=await a.read(gameKey(g.eventId),{missingOk:true});stored=!!b;
-   if(stored){const d=JSON.parse(b);if(d.kind!==KIND||!sameScope(d,g)||!validClock(d.observedAt,g,at)||!Array.isArray(d.players))throw Error("nhl_pp_history_archive_contract");
+ for(let i=0;i<games.length;i+=8){if(protectedWindow(dt(clock()))){out.stoppedBy="protected_window";break;}
+  await Promise.all(games.slice(i,i+8).map(async g=>{let stored=false,b,d,exactRaw=false;try{
+   b=await a.read(gameKey(g.eventId),{missingOk:true});stored=!!b;
+   if(stored){d=JSON.parse(b);if(d.kind!==KIND||!sameScope(d,g)||!validClock(d.observedAt,g,at)||!Array.isArray(d.players))throw Error("nhl_pp_history_archive_contract");
+    if(persist){const p=await proof(a,g,b,d,clock());if(p){out.proofsAlready++;out[p.status==="verified"?"storedVerified":"storedHeld"]++;return;}}
     // The exact digest paths may reside in either the independent workload archive or the historical archive.
     let raw;try{raw=await rawRead(a,directKey(g.eventId),d.digests);}catch(e){if(e.message!=="nhl_pp_history_raw_readback")throw e;const p=await retained(a,g,at);if(!p||["event","box","landing"].some(k=>p.digests[k]!==d.digests?.[k]))throw e;raw=p.raw;}
-    if(JSON.stringify(parseGame(raw,g))!==JSON.stringify(d.players))throw Error("nhl_pp_history_archive_reparse");out.storedVerified++;return;
+    exactRaw=true;if(JSON.stringify(parseGame(raw,g))!==JSON.stringify(d.players))throw Error("nhl_pp_history_archive_reparse");
+    if(persist&&await writeProof(a,g,b,d,{clock,store,protectedWindow,status:"verified"}))out.proofsWritten++;out.storedVerified++;return;
    }
    if(await a.read(SPECIAL+g.eventId+".json",{missingOk:true})){out.specialTeamsPresent++;return;}
    const src=await retained(a,g,at)??await directRetained(a,g,at);if(!src){out.rawUnavailable++;return;}parseGame(src.raw,g);out.rawEligible++;
-  }catch(e){out[stored?"storedHeld":"rawRejected"]++;countFailure(out,e);}}));
+  }catch(e){out[stored?"storedHeld":"rawRejected"]++;const reason=countFailure(out,e);
+   // Only exact raw bytes rejected by a strict parser/row equality rule can establish an immutable hold; transport and missing data cannot.
+   if(persist&&stored&&exactRaw&&/^nhl_pp_(?:shootout_|goal_|archive_reparse|points_reconcile|score_reconcile|toi_|team_identity|summary_|sweater_|final_identity|incomplete_skaters|duplicate_player)/.test(reason))try{if(await writeProof(a,g,b,d,{clock,store,protectedWindow,status:"held",reason}))out.proofsWritten++;}catch(err){countFailure(out,err);}
+  }}));
  }
  return out;
 }
 // playerId -> [{eventId,startAt,team,pp,availableAt}] of the archived games, each at the clock it was archived.
 async function load(a,finals,at,opts){
- const games=targets(finals,at,opts),players=new Map(),counts={games:games.length,found:0,unreadable:0,rows:0};
- for(let i=0;i<games.length;i+=16)for(const [g,b] of await Promise.all(games.slice(i,i+16).map(async g=>[g,await a.read(gameKey(g.eventId),{missingOk:true}).catch(()=>undefined)]))){
-  if(b===undefined){counts.unreadable++;continue;}if(!b)continue;
-  let d;try{d=JSON.parse(b);}catch{counts.unreadable++;continue;}
-  if(d.kind!==KIND||d.gameId!==g.eventId||dt(d.startAt)!==dt(g.startAt)||!(dt(d.startAt)<dt(d.observedAt)&&dt(d.observedAt)<=dt(at))||!Array.isArray(d.players)){counts.unreadable++;continue;}
+ const games=targets(finals,at,opts),players=new Map(),counts={games:games.length,found:0,unreadable:0,unverified:0,held:0,rows:0};
+ for(let i=0;i<games.length;i+=16)await Promise.all(games.slice(i,i+16).map(async g=>{const b=await a.read(gameKey(g.eventId),{missingOk:true}).catch(()=>undefined);
+  if(b===undefined){counts.unreadable++;return;}if(!b)return;
+  let d;try{d=JSON.parse(b);}catch{counts.unreadable++;return;}
+  if(d.kind!==KIND||!sameScope(d,g)||!validClock(d.observedAt,g,at)||!Array.isArray(d.players)){counts.unreadable++;return;}
+  let p;try{p=await proof(a,g,b,d,at);}catch{counts.unreadable++;return;}if(!p){counts.unverified++;return;}if(p.status!=="verified"){counts.held++;return;}
   counts.found++;
-  for(const p of d.players)if(Number.isFinite(p.pp)&&p.pp>=0){const id=String(p.playerId);(players.get(id)??players.set(id,[]).get(id)).push({eventId:g.eventId,startAt:g.startAt,team:p.team,pp:p.pp,availableAt:d.observedAt});counts.rows++;}
- }
+  for(const row of d.players)if(Number.isFinite(row.pp)&&row.pp>=0){const id=String(row.playerId);(players.get(id)??players.set(id,[]).get(id)).push({eventId:g.eventId,startAt:g.startAt,team:row.team,pp:row.pp,availableAt:p.verifiedAt});counts.rows++;}
+ }));
+ for(const rows of players.values())rows.sort((a,b)=>dt(b.startAt)-dt(a.startAt)||a.eventId.localeCompare(b.eventId));
  return {players,counts};
 }
-module.exports={targets,parseGame,collect,load,audit,gameKey};
+module.exports={targets,parseGame,collect,load,audit,gameKey,proofKey};
 if(require.main===module)(async()=>{
  const at=new Date().toISOString(),finals=require("./morning-paper-research.cjs").history(require("node:path").join(__dirname,".."),at,{sport:"NHL",context:true});
  const archive=require("./morning-board-identity-join.cjs").archiveFrom(process.env),games=targets(finals,at);
- console.log(JSON.stringify(process.argv.includes("--audit-only")?await audit(archive,games,{at,protectedWindow:require("./challenger-pregame-snapshot.cjs").protectedWindow}):await collect(archive,games)));
+ const persist=process.argv.includes("--validate-only"),readOnly=process.argv.includes("--audit-only");
+ if(persist&&(process.env.GITHUB_REF!=="refs/heads/main"||!["workflow_dispatch","schedule"].includes(process.env.GITHUB_EVENT_NAME)))throw Error("nhl_pp_history_validation_unauthorized");
+ console.log(JSON.stringify(readOnly||persist?await audit(archive,games,{at,persist,protectedWindow:require("./challenger-pregame-snapshot.cjs").protectedWindow}):await collect(archive,games)));
 })().catch(e=>{console.error("NHL power-play history stopped safely:",/^[a-z_0-9]+$/.test(e?.message??"")?e.message:"unclassified");process.exitCode=1;});

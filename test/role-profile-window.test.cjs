@@ -95,3 +95,22 @@ test("archive-only NBA preparation includes later verified games within 24 hours
  const near=S.scopes([e("NBA",1),e("NBA",10),e("NBA",18)],clock);
  a.equal(near.history.NBA.events.length,1);a.equal(near.near.length,1);
 });
+
+test("archive-only NHL role run claims PP reuse separately from shot research without calling live collectors",async()=>{
+ const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path"),events=[e("NHL",17)],calls=[],keys=new Set(),archive={putIfAbsent:async k=>{if(keys.has(k))return false;keys.add(k);return true;}};
+ const deps={
+  "./morning-board-identity-join.cjs":{},"./challenger-pregame-snapshot.cjs":{protectedWindow:()=>false},
+  "./current-independent-identity.cjs":{read:async()=>({events,digests:["a".repeat(64)]})},"../src/role-profile-window.cjs":S,
+  "./collect-nhl-power-play-workload.cjs":{prewarmRetained:async(arc,rp,ev,opts)=>{calls.push("pp");a.equal(arc,archive);a.equal(ev.length,1);a.equal(Date.parse(opts.clock()),clock);return {status:"archive_only_pp_workload_reuse",requests:0,readbackGames:1};},eligible:()=>{calls.push("shot");return [{}];}},
+  "./morning-court-ice-role-shadow.cjs":{readPacket:async()=>{calls.push("read");return {};}},
+  "./nhl-pp-final-schedule.cjs":{read:async()=>[]},
+  "./audit-nhl-shot-quality-context.cjs":{run:async()=>({status:"research_receipt_readback_verified",requests:0})}
+ };
+ const module={exports:{}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../scripts/collect-role-source-context.cjs"),"utf8"),{module,require:p=>{if(Object.hasOwn(deps,p))return deps[p];throw Error("unexpected live provider "+p);},Date,Buffer,process:{env:{PROPLINE_INJURIES:"1"}}});
+ const first=await module.exports.run(archive,{clock:()=>clock});
+ a.equal(first.nhlPowerPlayPrewarm.readbackGames,1);a.equal(first.nhlPowerPlayPrewarm.requests,0);a.equal(first.nhlShotQualityResearch.requests,0);a.deepEqual(calls,["read","pp","shot"]);
+ a.equal(keys.size,2);a.ok([...keys].some(k=>k.endsWith("/NHL-pp-reuse.json")));a.ok([...keys].some(k=>k.endsWith("/NHL.json")));
+ const repeat=await module.exports.run(archive,{clock:()=>clock});
+ a.equal(repeat.nhlPowerPlayPrewarm.status,"archive_only_hour_already_claimed");a.equal(repeat.nhlShotQualityResearch.status,"archive_only_hour_already_claimed");a.deepEqual(calls,["read","pp","shot"]);
+});

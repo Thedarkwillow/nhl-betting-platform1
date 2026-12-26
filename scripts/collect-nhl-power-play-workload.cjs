@@ -34,29 +34,45 @@ function urls(id){if(!/^\d{4}02\d{4}$/.test(id))throw Error("nhl_pp_game_id");co
 // archived the exact same Event Summary/box/landing bytes after TOI HTTP400.
 // Rehash and reparse all three sources plus the 36 verified reconstructed
 // skaters before reusing them. A bad retained fallback never prompts a replay.
+class RetainedGameHold extends Error {}
+const retainedHold=(code,detail)=>{const e=new RetainedGameHold(code);if(detail!==undefined)e.failureDetail=detail;throw e;};
+function retainedJson(b,code){try{return JSON.parse(b);}catch{retainedHold(code);}}
 async function retainedSpecialTeams(a,g,at){
  const base="morning/nhl-special-teams/v1",b=await a.read(base+"/"+g.eventId+".json",{missingOk:true});if(!b)return null;
- const d=JSON.parse(b),proof=d.officialTotalsEvidence;
+ const d=retainedJson(b,"special_teams_archive_json");if(!d||typeof d!=="object")retainedHold("special_teams_archive_contract");const proof=d.officialTotalsEvidence;
  if(d.officialTotalsSource!=="nhl_verified_event_summary")return null;
  const r=d.reconciliation;
  if(d.kind!=="nhl_special_teams_game_v1"||d.gameId!==g.eventId||!(dt(g.startAt)<dt(d.observedAt)&&dt(d.observedAt)<=dt(at))||
    proof?.source!=="official_event_summary_box_landing"||!Array.isArray(d.issues)||d.issues.length||
    r?.players!==36||r.matched!==36||r.within2s!==36||r.missingOfficial!==0||r.badOfficial!==0||r.unknownPosition!==0||
-   !Array.isArray(d.players))throw Error("special_teams_archive_contract");
+   (!Array.isArray(d.players)||d.players.some(p=>!p||typeof p!=="object")))retainedHold("special_teams_archive_contract");
  const raw={},digests={};
  for(const name of Object.keys(urls(g.eventId))){
-  const digest=proof.digests?.[name];if(!hash(digest))throw Error("special_teams_source_digest");
-  const v=await a.read(base+"/official-totals/"+g.eventId+"/"+name+"-"+digest);
-  if(!v||!v.length||v.length>2e6||sha(v)!==digest)throw Error("special_teams_source_readback");
+  const digest=proof.digests?.[name];if(!hash(digest))retainedHold("special_teams_source_digest");
+  const v=await a.read(base+"/official-totals/"+g.eventId+"/"+name+"-"+digest,{missingOk:true});
+  if(!v||!v.length||v.length>2e6||sha(v)!==digest)retainedHold("special_teams_source_readback");
   raw[name]=v;digests[name]=digest;
  }
- const parsed=P.parse(raw.event.toString("utf8"),JSON.parse(raw.box),JSON.parse(raw.landing),g);
+ const box=retainedJson(raw.box,"special_teams_source_json"),landing=retainedJson(raw.landing,"special_teams_source_json");
+ let parsed;try{parsed=P.parse(raw.event.toString("utf8"),box,landing,g);}catch(e){retainedHold(/^nhl_pp_[a-z0-9_]+$/.test(e?.message??"")?e.message:"special_teams_source_reparse",e?.failureDetail);}
  const skaters=d.players.filter(p=>p.pos!=="G"),byId=new Map(skaters.map(p=>[String(p.playerId),p]));
  if(parsed.length!==36||skaters.length!==36||byId.size!==36||parsed.some(p=>{
   const q=byId.get(p.playerId);return !q||q.pos!==p.position||
     ![[q.total,p.totalSeconds],[q.pp,p.ppSeconds],[q.pk,p.shSeconds],[q.ev,p.evSeconds]].every(([x,y])=>Number.isSafeInteger(x)&&Math.abs(x-y)<=1);
- }))throw Error("special_teams_workload_reconcile");
+ }))retainedHold("special_teams_workload_reconcile");
  return {raw,digests,parsed,sourceEvidence:{kind:"retained_verified_special_teams_summary_v1",archiveDigest:sha(b),observedAt:d.observedAt}};
+}
+// Shared immutable receipt writer: exactly the same contract for a live
+// collection or an already verified retained special-teams reconstruction.
+async function archiveVerified(a,k,g,rp,{raw,digests,parsed,retained},{clock,store,protectedWindow}){
+ if(!rosterReconciles(g,parsed))throw Error("position_roster_mismatch");
+ if(protectedWindow(dt(clock())))return false;
+ for(const [name,b] of Object.entries(raw))await store(a,k+"/"+name+"-"+digests[name],b);
+ const observedAt=clock(),d=bytes({kind:"restricted_nhl_pp_workload_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null,digests,rows:parsed,...(retained?{sourceEvidence:retained.sourceEvidence}:{})});
+ const digest=sha(d);await store(a,k+"/"+digest+".json",d);
+ const readbackAt=clock();if(protectedWindow(dt(readbackAt)))return false;
+ await store(a,k+"/receipt.json",bytes({kind:"restricted_nhl_pp_workload_receipt_v1",digest,readbackAt}));
+ return true;
 }
 async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedWindow=null,maxGames=8}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
@@ -82,15 +98,44 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
     const b=Buffer.from(await r.arrayBuffer());if(!b.length||b.length>2e6)throw Error("source_size");raw[name]=b;digests[name]=sha(b);
    }
    const parsed=retained?.parsed??P.parse(raw.event.toString("utf8"),JSON.parse(raw.box),JSON.parse(raw.landing),g);
-   if(!rosterReconciles(g,parsed))throw Error("position_roster_mismatch");
-   if(protectedWindow(dt(clock())))break;
-   for(const [name,b] of Object.entries(raw))await store(a,k+"/"+name+"-"+digests[name],b);
-   const observedAt=clock(),d=bytes({kind:"restricted_nhl_pp_workload_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null,digests,rows:parsed,...(retained?{sourceEvidence:retained.sourceEvidence}:{})});
-   const digest=sha(d);await store(a,k+"/"+digest+".json",d);
-   const readbackAt=clock();if(protectedWindow(dt(readbackAt)))break;
-   await store(a,k+"/receipt.json",bytes({kind:"restricted_nhl_pp_workload_receipt_v1",digest,readbackAt}));
+   if(!await archiveVerified(a,k,g,rp,{raw,digests,parsed,retained},{clock,store,protectedWindow}))break;
    out.readbackGames++;if(retained)out.reusedSpecialTeams++;out.rows+=parsed.length;out.positivePp+=parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=parsed.filter(r=>r.ppSeconds===0).length;
   }catch(e){const code=/^[a-z_0-9]+$/.test(e.message)?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;P.countFailureDetail(out.failureDetails,e);if(["http_401","http_403","http_429"].includes(code))break;}
+ }
+ return out;
+}
+// Prepare tomorrow's existing archival facts without a source client. Only
+// inspect upcoming archive-only scope, rotate bounded prior-final candidates,
+// and never consume the ordinary per-game claim until retained evidence has
+// been fully rehashed/reparsed and the roster reconciles. Missing/invalid
+// evidence cannot become a receipt or force a live repeat.
+async function prewarmRetained(a,rp,events,{clock=now,store=null,protectedWindow=null}={}){
+ store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
+ const at=clock(),t=dt(at),out={status:"archive_only_pp_workload_reuse",eligibleGames:0,probed:0,alreadyArchived:0,alreadyClaimed:0,noRetainedEvidence:0,invalidRetainedEvidence:0,readbackGames:0,reusedSpecialTeams:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0};
+ if(protectedWindow(t))return {...out,status:"protected_window_skip"};
+ const future=events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=t&&dt(e.startAt)>t+6*H&&dt(e.startAt)<=t+24*H);
+ if(!future.length)return out;
+ const opts={lookaheadHours:24},games=verifiedGames(eligible(rp,future,at,opts),await Schedule.read(a,future,at,opts));out.eligibleGames=games.length;
+ if(!games.length)return out;
+ const offset=Math.floor(t/H)*24%games.length,limit=Math.min(24,games.length);
+ for(let i=0;i<limit;i++){
+  if(out.readbackGames>=8||protectedWindow(dt(clock())))break;
+  const g=games[(offset+i)%games.length],k=gameKey(g.eventId),claim=k+"/attempts/"+at.slice(0,10)+".json";out.probed++;
+  if(await a.read(k+"/receipt.json",{missingOk:true})){out.alreadyArchived++;continue;}
+  if(await a.read(claim,{missingOk:true})){out.alreadyClaimed++;continue;}
+  let retained;
+  try{retained=await retainedSpecialTeams(a,g,clock());if(retained&&!rosterReconciles(g,retained.parsed))retainedHold("position_roster_mismatch");}
+  catch(e){
+   // Pure retained-evidence validation errors may hold this game. Unknown
+   // storage/access failures must hold the attempt; no provider call exists.
+   if(e instanceof RetainedGameHold){out.invalidRetainedEvidence++;continue;}
+   throw e;
+  }
+  if(!retained){out.noRetainedEvidence++;continue;}
+  const claimAt=clock();if(protectedWindow(dt(claimAt))||claimAt.slice(0,10)!==at.slice(0,10))break;
+  if(!await a.putIfAbsent(claim,bytes({observedAt:claimAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null}))){out.alreadyClaimed++;continue;}
+  if(!await archiveVerified(a,k,g,rp,{...retained,retained},{clock,store,protectedWindow}))break;
+  out.readbackGames++;out.reusedSpecialTeams++;out.rows+=retained.parsed.length;out.positivePp+=retained.parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=retained.parsed.filter(r=>r.ppSeconds===0).length;
  }
  return out;
 }
@@ -138,5 +183,5 @@ async function read(a,rp,events,at,{isolateInvalidGames=false,diagnostics=null}=
  if(diagnostics)Object.assign(diagnostics,counts);
  return out;
 }
-module.exports={collect,read,eligible,urls};
+module.exports={collect,read,eligible,urls,prewarmRetained};
 

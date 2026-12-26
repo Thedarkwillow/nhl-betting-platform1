@@ -231,3 +231,31 @@ t("production PP readback retains only independently verified games when one imm
  a.equal(held.lineupMarketRows.filter(x=>x.workload?.unit==="power_play_minutes").length,0);
  a.equal(failDiagnostics.nhlPpGlobalReadHeld,1);a.equal(failDiagnostics.nhlPpVerifiedRows,0);
 });
+
+t("next-day archive-only PP prewarm reuses exact retained workload now, never claims missing source or repeats",async()=>{
+ const f=fixture(),m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}};
+ const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))};
+ const events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T15:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const opts={clock:()=>at,protectedWindow:()=>false,store:async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");},client:async()=>{throw Error("unexpected_source_call");}};
+ const before=await C.prewarmRetained(archive,rp,events,opts);
+ a.equal(before.eligibleGames,1);a.equal(before.noRetainedEvidence,1);a.equal(before.requests,0);a.equal(m.size,0);
+ specialTeamsSummary(m,f);
+ const result=await C.prewarmRetained(archive,rp,events,opts);a.equal(result.reusedSpecialTeams,1);a.equal(result.readbackGames,1);a.equal(result.rows,36);a.equal(result.requests,0);
+ a.equal((await C.prewarmRetained(archive,rp,events,opts)).readbackGames,0);
+ const later="2026-12-21T10:00:00Z",nearRp={...rp,readbackAt:at};
+ const rows=await C.read(archive,nearRp,events,later);
+ a.equal(rows.length,36);a.equal(rows.filter(x=>x.workload.value===0).length,34);a.ok(rows.every(x=>x.availableAt===at));
+ const denied=new Map(),badArchive={read:async k=>denied.get(k)??null,putIfAbsent:async(k,b)=>{if(denied.has(k))return false;denied.set(k,b);return true;}};
+ const retained=specialTeamsSummary(denied,f);denied.set(retained.base+"/official-totals/"+eventId+"/event-"+retained.digests.event,Buffer.from("bad"));
+ const failed=await C.prewarmRetained(badArchive,rp,events,opts);a.equal(failed.readbackGames,0);a.equal(failed.invalidRetainedEvidence,1);a.equal(failed.requests,0);
+ a.equal([...denied.keys()].some(k=>k.includes("/attempts/")||k.includes("/nhl-pp-workload-v1/games/")),false);
+ // A prior ordinary same-day claim cannot be bypassed; no archive-only writes.
+ const claim="morning/nhl-pp-workload-v1/games/"+eventId+"/attempts/"+at.slice(0,10)+".json";
+ denied.set(claim,Buffer.from("{}"));specialTeamsSummary(denied,f);
+ const held=await C.prewarmRetained(badArchive,rp,events,opts);a.equal(held.readbackGames,0);a.equal(held.alreadyClaimed,1);
+ a.equal((await C.prewarmRetained(archive,rp,[{...events[0],startAt:"2026-12-21T01:00:00Z"}],opts)).eligibleGames,0);
+ a.equal((await C.prewarmRetained(archive,rp,events,{...opts,protectedWindow:()=>true})).status,"protected_window_skip");
+ const deniedSource={...badArchive,read:async k=>{if(k.includes("nhl-special-teams/v1/"))throw Error("unverified_archive_access");return badArchive.read(k);}};
+ denied.delete(claim);
+ await a.rejects(C.prewarmRetained(deniedSource,rp,events,opts),/unverified_archive_access/);
+});

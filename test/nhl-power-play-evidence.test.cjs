@@ -364,6 +364,7 @@ t("ordinary PP collector reuses exact retained historical raw triple, but corrup
   const m=new Map(Object.entries(raw).map(([k,b])=>[base+"/"+k+"-"+digests[k],b]));
   m.set(base+"/receipt.json",Buffer.from(JSON.stringify({kind:"nhl_pp_history_raw_receipt_v1",gameId:eventId,startAt,clubs:broken==="teams"?["AAA","CCC"]:["AAA","BBB"],observedAt:broken==="clock"?"2026-12-21T00:01:00Z":at,digests})));
   if(broken==="bytes")m.set(base+"/box-"+digests.box,Buffer.from("corrupt"));
+  if(broken==="absent")m.delete(locator);
   const arc={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,Buffer.from(b));return true;}};
   const result=await C.collect(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate")},client:async()=>{throw Error("duplicate_provider_call")}});
   a.equal(result.requests,0);a.equal(result.readbackGames,broken?0:1);a.equal(result.reusedRawSources,broken?0:1);
@@ -440,5 +441,38 @@ t("a same-team goalie scorer requires independently counted exact summary goal a
  for(const suffix of ["0</td><td>1</td><td>1","1</td><td>1</td><td>2","2</td><td>0</td><td>2","1</td><td>0</td><td>2"]){
   const q=structuredClone(f);q.html=q.html.replace("KEEPER, GOALIE</td><td>1</td><td>0</td><td>1","KEEPER, GOALIE</td><td>"+suffix);
   a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));
+ }
+});
+
+t("archive-only PP prewarm replays exact historical and local raw triples without consuming a claim on invalid or absent evidence",async()=>{
+ const f=goalieAssistFixture(),rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))};
+ const events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T15:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const localBase="morning/nhl-pp-workload-v1/games/"+eventId;
+ const histBase="morning/nhl-power-play-history/v1/sources/"+eventId;
+ for(const [local,broken] of [[true,null],[false,null],[true,"bytes"],[false,"scope"],[false,"late"],[true,"parse"],[true,"claim"],[false,"absent"]]){
+  const landing=structuredClone(f.landing);if(broken==="parse")landing.gameState="LIVE";
+  const raw={event:Buffer.from(f.html),box:Buffer.from(JSON.stringify(f.game)),landing:Buffer.from(JSON.stringify(landing))};
+  const digests=Object.fromEntries(Object.entries(raw).map(([k,b])=>[k,require("crypto").createHash("sha256").update(b).digest("hex")]));
+  const base=local?localBase:histBase,locator=local?base+"/raw-sources-v1/receipt.json":base+"/receipt.json";
+  const m=new Map(Object.entries(raw).map(([k,b])=>[base+"/"+k+"-"+digests[k],b]));
+  m.set(locator,Buffer.from(JSON.stringify({kind:local?"nhl_pp_workload_raw_source_v1":"nhl_pp_history_raw_receipt_v1",gameId:eventId,startAt,[local?"teams":"clubs"]:broken==="scope"?["AAA","CCC"]:["AAA","BBB"],observedAt:broken==="late"?"2026-12-21T00:01:00Z":at,digests})));
+  if(broken==="bytes")m.set(base+"/box-"+digests.box,Buffer.from("corrupt"));
+  if(broken==="absent")m.delete(locator);
+  const claim=localBase+"/attempts/"+at.slice(0,10)+".json";
+  if(broken==="claim")m.set(claim,Buffer.from("{}"));
+  const arc={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,Buffer.from(b));return true;}};
+  const r=await C.prewarmRetained(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate")},client:async()=>{throw Error("unexpected_provider_call")}});
+  a.equal(r.requests,0);a.equal(r.readbackGames,broken?0:1);
+  a.equal(r.reusedRawSources,broken?0:1);
+  a.equal(r.invalidRetainedEvidence,broken&&broken!=="claim"&&broken!=="absent"?1:0);
+  a.equal(r.noRetainedEvidence,broken==="absent"?1:0);
+  a.equal(m.has(claim),!broken||broken==="claim");
+  a.equal(m.has(localBase+"/receipt.json"),!broken);
+  if(!broken){
+   const receipt=JSON.parse(m.get(localBase+"/receipt.json")),doc=JSON.parse(m.get(localBase+"/"+receipt.digest+".json"));
+   a.equal(doc.sourceEvidence.kind,local?"nhl_pp_workload_raw_source_v1":"nhl_pp_history_raw_receipt_v1");
+   a.equal(doc.rows.length,36);
+   a.equal((await C.read(arc,rp,events,"2026-12-21T10:00:00Z")).length,36);
+  }
  }
 });

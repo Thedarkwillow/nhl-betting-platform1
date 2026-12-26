@@ -166,7 +166,7 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
 // evidence cannot become a receipt or force a live repeat.
 async function prewarmRetained(a,rp,events,{clock=now,store=null,protectedWindow=null}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),t=dt(at),out={status:"archive_only_pp_workload_reuse",eligibleGames:0,probed:0,alreadyArchived:0,alreadyClaimed:0,noRetainedEvidence:0,invalidRetainedEvidence:0,readbackGames:0,reusedSpecialTeams:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0};
+ const at=clock(),t=dt(at),out={status:"archive_only_pp_workload_reuse",eligibleGames:0,probed:0,alreadyArchived:0,alreadyClaimed:0,noRetainedEvidence:0,invalidRetainedEvidence:0,readbackGames:0,reusedSpecialTeams:0,reusedRawSources:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0};
  if(protectedWindow(t))return {...out,status:"protected_window_skip"};
  const future=events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=t&&dt(e.startAt)>t+6*H&&dt(e.startAt)<=t+24*H);
  if(!future.length)return out;
@@ -178,19 +178,33 @@ async function prewarmRetained(a,rp,events,{clock=now,store=null,protectedWindow
   const g=games[(offset+i)%games.length],k=gameKey(g.eventId),claim=k+"/attempts/"+at.slice(0,10)+".json";out.probed++;
   if(await a.read(k+"/receipt.json",{missingOk:true})){out.alreadyArchived++;continue;}
   if(await a.read(claim,{missingOk:true})){out.alreadyClaimed++;continue;}
-  let retained;
-  try{retained=await retainedSpecialTeams(a,g,clock());if(retained&&!rosterReconciles(g,retained.parsed))retainedHold("position_roster_mismatch");}
+  let retained,prior,parsed;
+  try{
+   retained=await retainedSpecialTeams(a,g,clock());
+   if(retained)parsed=retained.parsed;
+   else{
+    prior=await rawSource(a,g,clock());
+    if(prior){
+     const box=retainedJson(prior.raw.box,"nhl_pp_raw_source_json"),landing=retainedJson(prior.raw.landing,"nhl_pp_raw_source_json");
+     try{parsed=P.parse(prior.raw.event.toString("utf8"),box,landing,g);}
+     catch(e){retainedHold(/^nhl_pp_[a-z0-9_]+$/.test(e?.message??"")?e.message:"nhl_pp_raw_source_reparse",e?.failureDetail);}
+    }
+   }
+   if(parsed&&!rosterReconciles(g,parsed))retainedHold("position_roster_mismatch");
+  }
   catch(e){
    // Pure retained-evidence validation errors may hold this game. Unknown
    // storage/access failures must hold the attempt; no provider call exists.
    if(e instanceof RetainedGameHold){out.invalidRetainedEvidence++;continue;}
    throw e;
   }
-  if(!retained){out.noRetainedEvidence++;continue;}
+  if(!retained&&!prior){out.noRetainedEvidence++;continue;}
   const claimAt=clock();if(protectedWindow(dt(claimAt))||claimAt.slice(0,10)!==at.slice(0,10))break;
   if(!await a.putIfAbsent(claim,bytes({observedAt:claimAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null}))){out.alreadyClaimed++;continue;}
-  if(!await archiveVerified(a,k,g,rp,{...retained,retained},{clock,store,protectedWindow}))break;
-  out.readbackGames++;out.reusedSpecialTeams++;out.rows+=retained.parsed.length;out.positivePp+=retained.parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=retained.parsed.filter(r=>r.ppSeconds===0).length;
+  const evidence=retained?{...retained,retained}:{raw:prior.raw,digests:prior.digests,parsed,rawLocal:prior.rawLocal,rawEvidence:prior.rawEvidence};
+  if(!await archiveVerified(a,k,g,rp,evidence,{clock,store,protectedWindow}))break;
+  out.readbackGames++;if(retained)out.reusedSpecialTeams++;else out.reusedRawSources++;
+  out.rows+=parsed.length;out.positivePp+=parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=parsed.filter(r=>r.ppSeconds===0).length;
  }
  return out;
 }

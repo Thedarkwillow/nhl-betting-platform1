@@ -4,6 +4,7 @@
 const {createHash}=require('node:crypto');
 const S=require('../src/nhl-official-shot-quality-research.cjs');
 const C=require('./collect-nhl-shot-quality-context.cjs');
+const T=require('../src/nhl-reconciled-team-matchup.cjs');
 const dt=Date.parse,sha=b=>createHash('sha256').update(b).digest('hex');
 const bytes=x=>Buffer.from(JSON.stringify(x)+'\n');
 const ROOT='morning/nhl-official-shot-quality-v1/research/';
@@ -60,8 +61,8 @@ function summarize(games,asOf){
  }
  const profiles=[...groups.values()].filter(a=>a.events.length>=MIN_GAMES).map(a=>({playerId:a.playerId,teamId:a.teamId,eventIds:a.events.sort(),games:a.events.length,unblockedPerGame:a.unblocked/a.events.length,blockedPerGame:a.blocked/a.events.length,missedPerGame:a.missed/a.events.length,geometricHighDangerPerGame:a.highDanger/a.events.length,chronologicalXgPerGame:a.xgEvents.length>=MIN_GAMES?a.xg/a.xgEvents.length:null,chronologicalXgEventIds:a.xgEvents.sort()}));
  const defense=[...teams.values()].filter(a=>a.events.length>=MIN_GAMES).map(a=>({teamId:a.teamId,eventIds:a.events.sort(),games:a.events.length,allowedUnblockedPerGame:a.allowedUnblocked/a.events.length,allowedGeometricHighDangerPerGame:a.allowedHighDanger/a.events.length}));
- const nextFit=S.fit(complete,asOf);
- return {source,profiles,defense,summary:{completeGames:complete.length,coordinateGames:games.filter(g=>g.completeCoordinates).length,attemptGames:games.filter(g=>g.completeAttempts).length,unblockedAttempts:complete.reduce((n,g)=>n+g.shots.length,0),geometricHighDangerAttempts:geometryShots,playerTeamProfiles:profiles.length,teamDefenseProfiles:defense.length,chronologicalXgProfiles:profiles.filter(x=>x.chronologicalXgPerGame!==null).length,heldoutGames:testedGames,heldoutShots:testedShots,heldoutExcludedShots:excludedShots,brier:testedShots?brier/testedShots:null,leagueRateBrier:testedShots?baselineBrier/testedShots:null,fitReady:!!nextFit,fitShots:nextFit?.n??0}};
+ const nextFit=S.fit(complete,asOf),teamMatchupGames=complete.map(T.gameTotals).filter(Boolean);
+ return {source,profiles,defense,teamMatchupGames,summary:{teamMatchupGames:teamMatchupGames.length,completeGames:complete.length,coordinateGames:games.filter(g=>g.completeCoordinates).length,attemptGames:games.filter(g=>g.completeAttempts).length,unblockedAttempts:complete.reduce((n,g)=>n+g.shots.length,0),geometricHighDangerAttempts:geometryShots,playerTeamProfiles:profiles.length,teamDefenseProfiles:defense.length,chronologicalXgProfiles:profiles.filter(x=>x.chronologicalXgPerGame!==null).length,heldoutGames:testedGames,heldoutShots:testedShots,heldoutExcludedShots:excludedShots,brier:testedShots?brier/testedShots:null,leagueRateBrier:testedShots?baselineBrier/testedShots:null,fitReady:!!nextFit,fitShots:nextFit?.n??0}};
 }
 async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=()=>false,store,read=C.read,maxGames=512,maxMs=180000}={}){
  const asOf=clock(),started=dt(asOf),{games:ordered,conflicts}=scope(games,asOf);
@@ -81,7 +82,7 @@ async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=(
  // Partial scans may report observed counts, but do not create a reusable packet.
  if(report.unscannedGames||conflicts||Object.keys(report.invalid).length||protectedWindow(dt(clock()))||dt(clock())-started>=maxMs)return {...report,status:'archive_scan_partial'};
  if(!result.profiles.length&&!result.defense.length)return {...report,status:'insufficient_verified_profile_history'};
- const payload={kind:'restricted_nhl_shot_quality_prior_profiles_v1',researchOnly:true,modelApproved:false,asOf,scope:'historical same-team observed skater and opponent allowed counts; no confirmed future lineups, calibrated props or vendor xG',sources:result.source,teams:teamMap(retained.filter(g=>result.source.some(s=>s.eventId===g.eventId))),profiles:result.profiles,defense:result.defense,validation:result.summary};
+ const payload={kind:'restricted_nhl_shot_quality_prior_profiles_v1',researchOnly:true,modelApproved:false,asOf,scope:'historical same-team observed skater and opponent allowed counts; no confirmed future lineups, calibrated props or vendor xG',sources:result.source,teams:teamMap(retained.filter(g=>result.source.some(s=>s.eventId===g.eventId))),profiles:result.profiles,defense:result.defense,teamMatchupGames:result.teamMatchupGames,validation:result.summary};
  store??=require('./morning-board-identity-join.cjs').immutable;
  const raw=bytes(payload),digest=sha(raw),key=ROOT+asOf.slice(0,10)+'/'+digest+'.json';
  await store(a,key,raw);if(!raw.equals(Buffer.from(await a.read(key))))throw Error('shot_profile_readback');
@@ -121,6 +122,7 @@ async function readProfiles(a,asOf){
   for(const x of p.profiles){const sk=JSON.stringify([x.playerId,x.teamId]);if(!/^\d+$/.test(x.playerId)||!ids.has(x.teamId)||seen.has(sk)||!Number.isSafeInteger(x.games)||x.games<MIN_GAMES||!events(x.eventIds,x.games,x.teamId)||![x.unblockedPerGame,x.blockedPerGame,x.missedPerGame,x.geometricHighDangerPerGame].every(sane)||x.missedPerGame>x.unblockedPerGame||x.geometricHighDangerPerGame>x.unblockedPerGame||!Array.isArray(x.chronologicalXgEventIds)||!events(x.chronologicalXgEventIds,x.chronologicalXgEventIds.length,x.teamId)||x.chronologicalXgEventIds.some(id=>!x.eventIds.includes(id))||(x.chronologicalXgPerGame===null?x.chronologicalXgEventIds.length>=MIN_GAMES:!sane(x.chronologicalXgPerGame)||x.chronologicalXgEventIds.length<MIN_GAMES))throw Error('shot_profile_player');seen.add(sk);}
   seen.clear();
   for(const x of p.defense){if(!ids.has(x.teamId)||seen.has(x.teamId)||!Number.isSafeInteger(x.games)||x.games<MIN_GAMES||!events(x.eventIds,x.games,x.teamId)||![x.allowedUnblockedPerGame,x.allowedGeometricHighDangerPerGame].every(sane)||x.allowedGeometricHighDangerPerGame>x.allowedUnblockedPerGame)throw Error('shot_profile_defense');seen.add(x.teamId);}
+  T.validate(p.teamMatchupGames,p.sources);
   return {...p,digest:i.digest,availableAt:i.indexAt};
  }
  return null;

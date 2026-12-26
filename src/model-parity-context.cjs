@@ -58,6 +58,14 @@ function specialist(o,name,at,{archivedTiers=false}={}){
    !mass(x.neutralProbability)||!Array.isArray(x.zones)||!x.zones.length)return null;
   s=["nba_tracking_zone_reconciled_shadow_v1",x=>x.packets];
  }
+ // Complete recent official game sample fallback is available ONLY to the
+ // all-tier archived trial, never to the frozen Standard candidate.
+ const recentNhl=archivedTiers&&o.sport==="NHL"&&name==="teamMatchupShadow"&&x?.revision==="nhl_reconciled_game_team_matchup_shadow_v1";
+ if(recentNhl){
+  if(x.scope!=="complete_reconciled_non_shootout_game_sample"||!["goals","sog"].includes(o.market)||
+   ![[x.ownGames,5],[x.opponentGames,5],[x.referenceGames,20],[x.modelGames,7]].every(([n,min])=>Number.isSafeInteger(n)&&n>=min))return null;
+  s=["nhl_reconciled_game_team_matchup_shadow_v1",x=>[x.packet]];
+ }
  if(!s||!x||x.revision!==s[0]||x.researchOnly!==true||x.approved!==false||!clockOK(x.knownThrough,at)||!mass(x.probability))return null;
  const ids=s[1](x);
  if(!Array.isArray(ids)||!ids.length||!ids.every(digest))return null;
@@ -66,7 +74,7 @@ function specialist(o,name,at,{archivedTiers=false}={}){
  if(name==="weatherShadow"&&(o.sport!=="NFL"||!clockOK(x.issuedAt,at)))return null;
  if(name==="rushEfficiencyShadow"&&!["rushing_yards","rushing_attempts"].includes(o.market))return null;
  if(o.sport==="NHL"&&o.market==="saves"&&name==="positionShadow"&&x.confirmedStarter!==true)return null;
- return {name,revision:x.revision,knownThrough:x.knownThrough,digests:[...new Set(ids)].sort(),probability:x.probability,...(tracking?{coordinateFrame:x.coordinateFrame,neutralProbability:x.neutralProbability,playerGames:x.playerGames,opponentGames:x.opponentGames,referenceGames:x.referenceGames}:{})};
+ return {name,revision:x.revision,knownThrough:x.knownThrough,digests:[...new Set(ids)].sort(),probability:x.probability,...(tracking?{coordinateFrame:x.coordinateFrame,neutralProbability:x.neutralProbability,playerGames:x.playerGames,opponentGames:x.opponentGames,referenceGames:x.referenceGames}:{}),...(recentNhl?{scope:x.scope,ownGames:x.ownGames,opponentGames:x.opponentGames,referenceGames:x.referenceGames,modelGames:x.modelGames}:{})};
 }
 function statusEvidence(x,at){
  if(!x)return {status:"unknown",positiveParticipationVerified:false};

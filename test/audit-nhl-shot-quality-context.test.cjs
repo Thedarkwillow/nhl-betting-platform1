@@ -20,3 +20,42 @@ test("full production-sized scope is scanned without weakening profile or corrup
  const r=await A.run(f.arc,scope,{clock,store:f.store,read:f.read});
  a.equal(r.candidateGames,278);a.equal(r.inspectedGames,278);a.equal(r.unscannedGames,0);a.equal(r.unavailableGames,273);a.equal(r.readbackGames,5);a.equal(r.status,"research_profile_readback_verified");a.equal(r.modelApproved,false);
 });
+
+test("exact 36-skater final game receipts provide a separate recent team defense sample, not a season standings substitute",async()=>{
+ const f=fixture(36);
+ f.values=f.values.map((g,i)=>{
+  const [home,away]=i<6?[{id:1,code:"BOS"},{id:3,code:"BUF"}]:i<12?[{id:2,code:"TOR"},{id:4,code:"NYR"}]:[{id:3,code:"BUF"},{id:4,code:"NYR"}];
+  const teams=[{...home,goals:2},{...away,goals:1}],roster=teams.flatMap((team,j)=>Array.from({length:18},(_,k)=>({id:j*100+k+1,team:team.id,goals:k===0?team.goals:0,actualGoals:k===0?team.goals:0,sog:k<3?3:1,actualSog:k<3?3:1,unblocked:3,blocked:0,missed:0})));
+  return {...g,startAt:new Date(Date.UTC(2026,10,10+i)).toISOString(),teams,roster,shots:[]};
+ });
+ const read=async(a,gs)=>f.values.filter(v=>gs.some(g=>v.eventId===g.eventId));
+ const r=await A.run(f.arc,f.values,{clock,store:f.store,read});
+ a.equal(r.status,"research_profile_readback_verified");
+ const p=await A.readProfiles(f.arc,"2026-12-21T12:10:00Z");
+ a.equal(p.teamMatchupGames.length,36);
+ a.equal(p.teamMatchupGames[0].teams[0].sog,24);
+ const T=require("../src/nhl-reconciled-team-matchup.cjs"),at="2026-12-21T12:10:00Z",startAt="2026-12-21T23:00:00Z",o={sport:"NHL",market:"sog",period:"full_game",playerId:"1",eventId:"2026020999",team:"BOS",opponent:"TOR",line:2.5,startAt};
+ const past=Array.from({length:8},(_,i)=>({sport:"NHL",market:"sog",playerId:"1",eventId:"old"+i,value:3,officialFinal:true,startAt:"2026-12-01T20:00:00Z",availableAt:"2026-12-02T02:00:00Z"}));
+ const current={sport:"NHL",eventId:o.eventId,startAt,observedAt:t,teams:[{code:"BOS"},{code:"TOR"}],roster:[{playerId:"1",team:"BOS"}],identityProofs:[digest,"b".repeat(64)]};
+ const look=T.prepare(p,at,past,[current]),score=look(o);
+ a.equal(score.revision,T.REV);a.equal(score.scope,T.SCOPE);a.equal(score.ownGames,6);a.equal(score.opponentGames,6);a.equal(score.referenceGames,24);
+ a.equal(score.researchOnly,true);a.equal(score.approved,false);a.equal(look({...o,market:"assists"}),null);a.equal(look({...o,opponent:"BUF"}),null);
+ a.equal(T.prepare(p,at,past,[current,{...current,startAt:"2026-12-22T01:00:00Z"}])(o),null);
+ a.equal(T.prepare({...p,teamMatchupGames:undefined},at,past,[current])(o),null);
+ const {candidate,archivedCandidate,historyIndex}=require("../src/model-parity-context.cjs"),mass={higher:.5,lower:.5,tie:0};
+ const input={...o,tier:"standard",asOf:at,probability:mass,estimatedOutcomeMass:mass,teamMatchupShadow:score},index=historyIndex(past,at);
+ a.equal(candidate(input,index,at).verifiedSpecialists.length,0);
+ a.equal(archivedCandidate(input,index,at).verifiedSpecialists[0]?.revision,T.REV);
+ const actual={...input,offerId:"goblin-1",tier:"goblin"},board={sport:"NHL",date:"2026-12-21",observedAt:at};
+ const r2=await require("../scripts/archived-all-tier-context.cjs").attach(f.arc,board,[actual],[current],past);
+ a.equal(r2.features.nhlReconciledTeamMatchup,1);
+ a.equal(actual.archivedContextShadow.verifiedSpecialists[0].revision,T.REV);
+ a.deepEqual(actual.estimatedOutcomeMass,mass);
+ const threshold={...o,nativeEventId:o.eventId,nativePlayerId:o.playerId,identityEvidenceAt:t,identityEvidenceAfterCapture:false,statLine:o.line,historyContext:{},shadowProbability:mass};
+ const r3=await require("../scripts/odds-dfs-context-features.cjs").attach(f.arc,board,[threshold],[current],past);
+ a.equal(r3.nhlReconciledTeamMatchup,1);
+ a.equal(threshold.independentContext.teamMatchup.revision,T.REV);
+ a.equal(threshold.archivedContextShadow.originalOfferVerified,false);
+ const bad={...f.values[0],roster:f.values[0].roster.slice(1)};
+ a.equal(A.summarize([bad],t).teamMatchupGames.length,0);
+});

@@ -12,9 +12,11 @@ async function attach(a,board,rows,identities,hist){
  if(board.sport==="NHL"){counts.nhlProjectedRole=0;counts.projectedWorkloadContext=0;}
  if(!rows.length)return counts;
  const at=board.observedAt,s=board.sport,safe=async f=>{try{return await f();}catch{return null;}};
- const [teamPacket,positionPacket,shots,statuses,preview]=await Promise.all([safe(()=>team.readPacket(a,s,at)),s==="NFL"?null:safe(()=>position.readPacket(a,s,at)),s==="NBA"?safe(()=>shot.readPackets(a,at)):null,safe(()=>readStatuses(a,board)),s==="NHL"?safe(()=>nhlPreview.read(a,at)):null]);
+ const [teamPacket,positionPacket,shots,statuses,preview,nhp]=await Promise.all([safe(()=>team.readPacket(a,s,at)),s==="NFL"?null:safe(()=>position.readPacket(a,s,at)),s==="NBA"?safe(()=>shot.readPackets(a,at)):null,safe(()=>readStatuses(a,board)),s==="NHL"?safe(()=>nhlPreview.read(a,at)):null,s==="NHL"?safe(()=>require("./audit-nhl-shot-quality-context.cjs").readProfiles(a,at)):null]);
  const known=identities.filter(x=>dt(x.observedAt)<=dt(at));
- const teamFn=await safe(()=>team.prepare(teamPacket,at,hist));
+ const legacyTeamFn=await safe(()=>team.prepare(teamPacket,at,hist));
+ const nhlTeamFn=await safe(()=>s==="NHL"?require("../src/nhl-reconciled-team-matchup.cjs").prepare(nhp,at,hist,known):null);
+ const teamFn=o=>legacyTeamFn?.(o)??nhlTeamFn?.(o);
  const roleDiagnostics={};
  const roleFn=await safe(()=>s==="NFL"?makeRoleShadow(ROOT,at,known,roleDiagnostics):position.prepare(positionPacket,at,known));
  if(s==="NFL"){counts.positionDiagnostics=roleDiagnostics;if(!roleFn)roleDiagnostics.sourceUnavailable=1;}
@@ -29,7 +31,7 @@ async function attach(a,board,rows,identities,hist){
   const context={teamMatchup:null,positionMatchup:null,shotZone:null,officialInjury:null,confirmedPregameWorkload:false,positiveParticipationVerified:false};
   // Never promote post-observation roster identity into a contemporaneous context.
   if(!r.identityEvidenceAfterCapture){
-   for(const [k,fn] of [["teamMatchup",teamFn],["positionMatchup",roleFn],["officialInjury",statusFn]])if(typeof fn==="function"){const v=await safe(()=>fn(offer));if(v){context[k]=v;counts[k]++;}}
+   for(const [k,fn] of [["teamMatchup",teamFn],["positionMatchup",roleFn],["officialInjury",statusFn]])if(typeof fn==="function"){const v=await safe(()=>fn(offer));if(v){context[k]=v;counts[k]++;if(k==="teamMatchup"&&v.revision==="nhl_reconciled_game_team_matchup_shadow_v1")counts.nhlReconciledTeamMatchup=(counts.nhlReconciledTeamMatchup??0)+1;}}
    if(s==="NHL"&&preview?.length){const v=nhlPreview.lookup(preview,offer,at);if(v?.status){context.officialInjury={...v,source:"league_published_preview",blocksResearch:true};counts.officialInjury++;}else if(v?.projectedRole){context.nhlProjectedRole=v;counts.nhlProjectedRole++;
     const w=r.historyContext?.recentRecordedWorkload;if(w?.unit==="ice_minutes"&&w.sample>=3&&Number.isFinite(w.average)&&w.average>0){context.projectedWorkloadContext={basis:"historical_recent_average_conditional_on_projected_role",unit:w.unit,sample:w.sample,average:w.average,projectedRole:v.projectedRole,confirmed:false,researchOnly:true};counts.projectedWorkloadContext++;}}
    }

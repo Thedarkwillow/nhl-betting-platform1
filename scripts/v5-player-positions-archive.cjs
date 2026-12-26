@@ -1,0 +1,88 @@
+"use strict";
+// Reads the listed positions already held for V5 (no provider request, nothing written):
+//  NFL  nflverse weekly positions committed in research/independent-native (digest checked, CC BY 4.0)
+//  NHL  the listed game position in the committed official final box scores
+//  NBA  the position printed on archived PrizePicks partner boards (owner-approved source), joined to the official
+//       player id by exact name and team in the committed official finals; two possible ids leave the player out
+const fs=require("node:fs"),path=require("node:path"),{createHash}=require("node:crypto");
+const {build}=require("../src/v5-player-positions.cjs"),{canonicalTeam}=require("../src/team-identity-registry.cjs");
+const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
+const {dayClock}=require("./public-morning-readiness.cjs");
+const dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
+const norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+// The scheduled partner NBA pull was approved on December 13 (Pacific).
+const NBA_FROM="2026-12-13",NBA_DAYS=45;
+function nfl(root,at){
+ const dir=path.join(root,"research/independent-native/nfl-weekly-position-history"),out=new Map();
+ if(!fs.existsSync(dir))return [];
+ for(const f of fs.readdirSync(dir)){
+  if(!/^[a-f0-9]{64}\.json$/.test(f))continue;
+  const b=fs.readFileSync(path.join(dir,f));if(sha(b)!==f.slice(0,64))throw Error("nfl_position_digest");
+  const d=JSON.parse(b);
+  if(d.kind!=="independent_nfl_weekly_positions_v1"||d.sourceUrl!=="https://github.com/nflverse/nflverse-data"||!Array.isArray(d.groups)||
+   !(dt(d.upstreamPublishedAt)<=dt(at)))continue;
+  // Each weekly packet repeats the season; keep the first clock of every listing.
+  for(const [playerId,team,position,weeks] of d.groups)for(const week of weeks??[]){
+   const k=JSON.stringify([playerId,team,position,d.season,week]),old=out.get(k);
+   if(!old||dt(d.upstreamPublishedAt)<dt(old.knownAt))out.set(k,{sport:"NFL",playerId,team,position,season:d.season,week,knownAt:d.upstreamPublishedAt});
+  }
+ }
+ return [...out.values()];
+}
+function nhl(documents,at){
+ const out=new Map();
+ for(const d of documents){
+  if(d.kind!=="nhl_official_recent_final_stats_v1"||!(dt(d.observedAt)<=dt(at)))continue;
+  for(const g of d.games??[])for(const p of g.rows??[]){
+   if(p.appeared!==true||!p.listedGamePosition)continue;
+   const k=p.playerId+"|"+p.listedGamePosition,old=out.get(k);
+   if(!old||dt(d.observedAt)<dt(old.knownAt))out.set(k,{sport:"NHL",playerId:p.playerId,position:p.listedGamePosition,knownAt:d.observedAt});
+  }
+ }
+ return [...out.values()];
+}
+function nbaIds(documents,at){
+ const m=new Map();
+ for(const d of documents){
+  if(d.kind!=="nba_official_web_final_history_v1"||d.officialFinalClockVerified!==true||!(dt(d.capturedAt)<=dt(at)))continue;
+  for(const p of d.rows??[])if(p.identityVerified===true&&p.appeared===true&&p.player&&p.team){
+   const team=canonicalTeam("NBA",p.team);if(!team)continue;
+   const k=team+"|"+norm(p.player);(m.get(k)??m.set(k,new Set()).get(k)).add(String(p.playerId));
+  }
+ }
+ return m;
+}
+async function nba(a,ids,at){
+ const out=new Map(),counts={boards:0,unreadable:0,listed:0,unmatched:0},seen=new Set(),I=Object.fromEntries(COLUMNS.map((k,i)=>[k,i]));
+ const slots=[];for(let i=0;i<NBA_DAYS;i++){const {date}=dayClock(dt(at)-i*86400000);if(date<NBA_FROM)break;slots.push([date,"06"],[date,"09"]);}
+ for(const [date,slot] of slots){
+  const base=["morning",date,slot,"partner-prizepicks","NBA"].join("/");
+  try{
+   const rb=await a.read(base+"-scheduled-receipt.json",{missingOk:true});if(!rb)continue;
+   const r=JSON.parse(rb);if(r.kind!=="scheduled_direct_partner_scope_receipt_v1"||r.sport!=="NBA"||!(dt(r.readbackAt)<=dt(at)))continue;
+   const b=await a.read(base+".json",{missingOk:true});if(!b||sha(b)!==r.sha256){counts.unreadable++;continue;}
+   const d=JSON.parse(b);if(d.source!=="partner-api.prizepicks.com"||JSON.stringify(d.columns)!==JSON.stringify(COLUMNS)){counts.unreadable++;continue;}
+   counts.boards++;
+   for(const row of d.rows){
+    const name=row[I.player],team=canonicalTeam("NBA",row[I.team]),position=row[I.position];
+    if(!name||!team||!position||row[I.combo]===true)continue;
+    const who=team+"|"+norm(name),found=ids.get(who);
+    if(!seen.has(who)){seen.add(who);counts.listed++;if(found?.size!==1)counts.unmatched++;}
+    if(found?.size!==1)continue;
+    const playerId=[...found][0],k=playerId+"|"+position,old=out.get(k);
+    if(!old||dt(r.readbackAt)<dt(old.knownAt))out.set(k,{sport:"NBA",playerId,position,knownAt:r.readbackAt});
+   }
+  }catch{counts.unreadable++;}
+ }
+ return {listings:[...out.values()],counts};
+}
+async function load(a,root,at,{documents=sport=>require("./morning-paper-research.cjs").finalArchive(root,sport)}={}){
+ const listings=[],diagnostics={unavailable:[]};
+ const part=async(sport,f)=>{try{listings.push(...await f());}catch{diagnostics.unavailable.push(sport);}};
+ await part("NFL",()=>nfl(root,at));
+ await part("NHL",()=>nhl(documents("NHL"),at));
+ await part("NBA",async()=>{const x=await nba(a,nbaIds(documents("NBA"),at),at);diagnostics.nbaBoards=x.counts;return x.listings;});
+ const positions=build(listings);diagnostics.listings=positions.counts;
+ return {positions,diagnostics};
+}
+module.exports={load,nfl,nhl,nba,nbaIds};

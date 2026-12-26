@@ -608,4 +608,4 @@ if(require.main===module)(async()=>{
  // Only fixed reason codes and the error class are printed; other messages could carry storage details.
  console.error(JSON.stringify({status:"paper_calibration_stopped",reason:/^[a-z0-9_]+$/.test(e?.message??"")?e.message:"unclassified",errorClass:e?.name??null}));
  console.error("Morning paper calibration stopped safely.");process.exitCode=1;});
-module.exports={finalsLookup,existingFreezeCounts,freezeCounts,diagnosePending,mergeCounts,gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};
+module.exports={finalArchive,finalsLookup,existingFreezeCounts,freezeCounts,diagnosePending,mergeCounts,gradeDiagnostics,settleIntraday,hourOf,archiveWake,history,fromPartner,fromArchive,exactOffers,pullOrRead,storeFrame,verifyRead,makeFreeze,settle,gradeCoverage,directionalDiagnostics};

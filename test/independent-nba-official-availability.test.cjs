@@ -75,3 +75,27 @@ t("fallback date routing is bounded by existing 18h, 15-minute cutoff and exact 
  ])a.equal(previewDate([bad],now),"2026-12-24");
  a.equal(previewDate([event,{...event,eventId:"22600307",startAt:"2026-12-25T01:00:00Z"}],now),"2026-12-24");
 });
+
+t("far-future retained games do not suppress the one existing near-horizon preview recovery",async()=>{
+ const clockAt="2026-12-24T23:30:00Z",near="2026-12-25T17:00:00Z",far="2026-12-26T18:00:00Z";
+ const tomorrow={...evt,observedAt:clockAt,startAt:near,identityProofs:[digest,"b".repeat(64)]};
+ const distant={...evt,eventId:"22600307",observedAt:clockAt,startAt:far};
+ const distantProof={...receipt,first:clockAt,doc:{...receipt.doc,capturedAt:clockAt,games:[{...g,gameId:22600307,startAt:far}]}};
+ let previews=0,reports=0;
+ const r=await run({read:async()=>null},{clock:()=>clockAt,
+  sources:()=>({events:[distant],docs:[distantProof]}),currentIdentity:async()=>({events:[tomorrow]}),
+  fresh:async(_at,_clock,_collector,date)=>{previews++;a.equal(date,"2026-12-25");return {games:[{...g,startAt:near,eventId:tomorrow.eventId}]};},
+  get:async()=>{reports++;return {ok:true,body:[Buffer.from("no reports")]};}});
+ a.equal(previews,1);a.equal(reports,1);a.equal(r.verifiedEvents,1);a.equal(r.scheduleRecovery,"verified");
+});
+
+t("retained schedule eligibility uses the same exact 18-hour window as collection",()=>{
+ const make=(hours,offset=0)=>{
+  const start=new Date(Date.parse(at)+hours*3600000+offset).toISOString();
+  return verifiedSchedule([{...evt,startAt:start}],[{...receipt,doc:{...receipt.doc,games:[{...g,startAt:start}]}}],at).games.length;
+ };
+ a.equal(make(18),1);
+ a.equal(make(18,1),0);
+ a.equal(make(0,900000),0);
+ a.equal(make(0,900001),1);
+});

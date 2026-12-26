@@ -99,11 +99,11 @@ function audit(forecastDocs,{records,raw,manifest,teamLabels}){
  return out;
 }
 async function run(a){
- const teamLabels=new Map(),h=await K.readLatest(a,{teamLabels});if(!h)return {kind:"esports_cs2_grade_gap_audit_v1",status:"history_missing"};
+ const teamLabels=new Map(),partial=[],h=await K.readLatest(a,{teamLabels,partial});if(!h)return {kind:"esports_cs2_grade_gap_audit_v1",status:"history_missing"};
  const docs=[];
  for(let k=1;;k++){const p=await a.read(CS2.BASE+"/index/"+k+".json",{missingOk:true});if(!p)break;const f=await a.read(JSON.parse(p.toString()).key,{missingOk:true});if(f)docs.push(JSON.parse(f.toString()));}
  const first=Math.min(...docs.flatMap(d=>d.rows.map(r=>dt(r.startAt)))),raw=rawRows((await a.read(h.manifest.rawKey)).toString("utf8"),Number.isFinite(first)?first-2*DAY:null);
- return audit(docs,{...h,raw,teamLabels});
+ return audit(docs,{...h,records:[...h.records,...partial],raw,teamLabels});
 }
 if(require.main===module)run(archiveFrom(process.env)).then(x=>console.log(JSON.stringify(x))).catch(e=>{console.error(JSON.stringify({status:"cs2_grade_gap_audit_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={rawRows,explain,lineup,seriesOf,classify,audit,run};

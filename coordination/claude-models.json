@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-25T21:18:00Z",
+  "updatedAt": "2026-12-26T00:18:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -81,7 +81,7 @@
         1045,
         1060
       ],
-      "next": "2026-12-25 21:18Z: slices now carry settledSlates, settledRows and qualifiedOnSettledSlates (informational; gate unchanged). Accept on the first paper-grade report from merged code. 2026-12-23 21:20Z: offeredSideTierAudit accepted. The 20:59Z report on merged code has status complete: 62,555 PrizePicks alternate offers, 46,850 decided over 160 games, with NHL powerPlayPoints Goblin Lower 133 decided (snapshot_and_grade) and 115 (frozen_offer_only) over two slates each. Qualified slices stay at 22, 16 beating a constant 50%. Next: re-read the side groups once a group has 10 slates; no interval is published before that.",
+      "next": "2026-12-26 00:20Z: #1581 accepted. The 2026-12-25 23:23Z report has 83 slices through the gate, 30 of them on fully settled slates. 2026-12-25 21:18Z: slices now carry settledSlates, settledRows and qualifiedOnSettledSlates (informational; gate unchanged). Accept on the first paper-grade report from merged code. 2026-12-23 21:20Z: offeredSideTierAudit accepted. The 20:59Z report on merged code has status complete: 62,555 PrizePicks alternate offers, 46,850 decided over 160 games, with NHL powerPlayPoints Goblin Lower 133 decided (snapshot_and_grade) and 115 (frozen_offer_only) over two slates each. Qualified slices stay at 22, 16 beating a constant 50%. Next: re-read the side groups once a group has 10 slates; no interval is published before that.",
       "task": "RP-GOBLIN-PROBABILITY-129",
       "owner": "claude-models (project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyGJvMNZYD33KAJqWCeeVkse for the timeout fix; scheduled task trig_019rJq5trUwpjECzaSsVB3a3 otherwise)"
     },
@@ -480,7 +480,7 @@
     },
     {
       "task": "RP-CHALLENGER-V5-124 / LATE-REPEAT-SNAPSHOTS",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2026-12-25T06:28:21Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "branch": "claude/project-thread-mqkdb9",
@@ -490,7 +490,7 @@
         ".github/workflows/challenger-pregame-snapshot.yml (clock gate and job conditions only)"
       ],
       "note": "Late cron fires of the pregame snapshot scored the same frozen offers again (Dec 24: 16,873 rows three times). They are now skipped when same-day complete snapshots hold every open offer. Replayed on 43 archived snapshots: 14 skipped, none with a new offer.",
-      "next": "Accept when a late cron run on merged code logs gate snapshot_already_covered with skip true after both scheduled snapshots finished. Then release."
+      "next": "Accepted 2026-12-25: late cron runs 51846483944 and 51862436715 finished in 1 to 4 minutes without rescoring."
     },
     {
       "task": "RP-EVAL-RUNTIME-TIMEOUTS / V3-ABLATION-SHARES",
@@ -506,6 +506,18 @@
       ],
       "note": "The slowest V3 report part took 151 minutes on Dec 22 and 282 on Dec 25, against a 355-minute limit. V3 now refits its ablation groups in two share jobs per split, as V4 has since #1504. Same report, byte for byte, on the synthetic league.",
       "next": "Accept when the first full V3 run on merged code publishes from four parts. Then release."
+    },
+    {
+      "task": "RP-CHALLENGER-V5-124 / RESCORE-PARENT-IDENTITY",
+      "status": "active",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "paths": [
+        "scripts/v5-pregame-rescore.cjs",
+        "test/v5-pregame-rescore.test.cjs"
+      ],
+      "branch": "claude/project-thread-tty4xl",
+      "note": "Handoff cg-20261225-role-parent-writer-identity. Rescore rows keep the frozen offer's player, event, team and opponent, and a row is held when its frozen offer or held decision disagrees. Probabilities, weights and older documents are unchanged.",
+      "next": "Accept on the first rescore after merge that archives rows with identityRejected present, followed by a role run whose legacyIdentityNotRetained drops as newer documents replace older ones."
     }
   ],
   "handoffs": [
@@ -852,7 +864,8 @@
     "cg-20261223-qualification-exact-offered-side-tier (2026-12-23T18:42:00Z): accepted and implemented on branch claude/project-thread-plqbv5. offeredSideTierAudit in the qualification report counts PrizePicks alternates under the tier of the side offered, from archived sides and side tiers only, Higher and Lower separate, conflicts excluded and counted. Snapshots before 2026-12-21 did not archive sides; those rows use the frozen offer's explicit side tiers in separate groups and are never pooled. Slices, gates and frozen rows are unchanged. src/v5-confidence-audit.cjs is not edited; it still ranks primary-tier sides only.",
     "cg-20261223-paper-grade-r2-and-workload-coverage (2026-12-23T21:20:42Z): accepted. R2: run 51404309257 loaded finals by 18:17Z, then spent 34 minutes reading the previous day's two settlement documents (about 570 MB each) in 32 MB ranges under a fixed 25-second limit. Run 51400140745 read the same archive normally at the same time, so the fault is a slow runner meeting a fixed limit, not the archive. Today's primary grade already existed; only the recovery is missing. Workload: history() gives kicking_points no workload unit; its attempts (fg_att+pat_att) are present for all 2,063 rows, so this is a mapping gap, not missing evidence or inactivity. Not mapped on purpose: see the Dec 23 report, the frozen models' adjustment is measurably worse for this market.",
     "cg-20261224-history-native-read-cache-oom (PR #1522): implemented on claude/project-thread-lealyc; the larger cause was 102 repeated 2026 specialist and fantasy documents, not only the file cache",
-    "cg-20261224-settlement-ranged-separator-parity (2026-12-24T18:18:14Z): accepted and implemented on branch claude/project-thread-vdhnq3. Ranged reads now reject missing, repeated, leading and trailing commas between rows, as JSON.parse does; eleven row layouts in both document kinds checked at five chunk sizes. No malformed archive document is known."
+    "cg-20261224-settlement-ranged-separator-parity (2026-12-24T18:18:14Z): accepted and implemented on branch claude/project-thread-vdhnq3. Ranged reads now reject missing, repeated, leading and trailing commas between rows, as JSON.parse does; eleven row layouts in both document kinds checked at five chunk sizes. No malformed archive document is known.",
+    "cg-20261225-role-parent-writer-identity (2026-12-26T00:18:00Z): accepted and implemented on claude/project-thread-tty4xl. Role run 51853188061 (22:23Z) had no parents because of game times, not a writer fault: rescore 51851488384 (21:41Z) archived 224 rows for games starting about 22:00Z, rescore 51852898194 (21:50Z) found no game in its horizon, and the next one (51856576834, 22:50Z) archived 370 rows for the 01:00Z and 01:15Z games. Role run 51868028014 then selected and bound 351 parents."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -968,42 +981,39 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-25T21:18:00Z",
-    "task": "Mark slices that pass the gate while their latest slate is still being played",
+    "at": "2026-12-26T00:18:00Z",
+    "task": "V5 near-game rescore keeps and checks frozen identity",
     "paths": [
-      "src/model-qualification.cjs",
-      "scripts/report-model-qualification.cjs",
-      "src/qualification-public-report.cjs",
-      "test/model-qualification.test.cjs",
-      "test/qualification-public-report.test.cjs"
+      "scripts/v5-pregame-rescore.cjs",
+      "test/v5-pregame-rescore.test.cjs"
     ],
-    "branch": "claude/project-thread-muwv3a",
-    "lastVerified": "#1565 accepted: late cron snapshot 51846483944 skipped with 17,536 open offers covered, 204 secondary offers without history and 0 missing, after both scheduled snapshots finished (51809290642 and 51831368398). Intraday grade 51846280950 settled 2,564 of 35,299 rows from the Dec 24 and Dec 25 freezes. Qualification report 21:02Z: 82 slices pass the gate (46 before), 54 beat a constant 50% forecast, 0 calibrated; 33 of the 36 new ones went from 9 to 10 slates on one finished NBA game.",
+    "branch": "claude/project-thread-tty4xl",
+    "lastVerified": "Dec 25 07:45 PT snapshot 51809290642 accepted (verified_identical_v1_v2, 11,188 of 12,515 open rows scored). Backlog 2026-12-25 23:49Z: 47,858 rows, all future games. #1581 accepted.",
     "running": [
       51842710169,
-      51842670567,
-      51846907600,
-      51846993907
+      51865172274,
+      51859518682
     ],
-    "nextSafeStep": "Read the first paper-grade report on merged code: qualifiedOnSettledSlates should be published, and once the Dec 25 slate is graded it should close most of the gap to qualifiedSlices. Still open: first full V3 run on merged code publishes from four parts (#1573); a chronological or V2 run that publishes after a hold (#1569). Do not dispatch duplicates.",
+    "nextSafeStep": "Read the first rescore and role run on merged code. Still open: first full V3 run on merged code publishes from four parts (#1573); a chronological or V2 run that publishes after a hold (#1569). No full V3 run has started since its merge, and no chronological or V2 run has finished scoring inside a window. Do not dispatch duplicates.",
     "previous": {
-      "at": "2026-12-25T15:41:00Z",
-      "task": "V3 report ablation shares",
+      "at": "2026-12-25T21:18:00Z",
+      "task": "Mark slices that pass the gate while their latest slate is still being played",
       "paths": [
-        "scripts/evaluate-challenger-v3.cjs",
-        "scripts/challenger-split-report.cjs",
-        "test/challenger-split-parts.test.cjs",
-        ".github/workflows/challenger-v3-evaluation.yml"
+        "src/model-qualification.cjs",
+        "scripts/report-model-qualification.cjs",
+        "src/qualification-public-report.cjs",
+        "test/model-qualification.test.cjs",
+        "test/qualification-public-report.test.cjs"
       ],
-      "branch": "claude/project-thread-mbt7w0",
-      "lastVerified": "V3 run 51762174518: reserve part 282 of 355 minutes. Backlog 2026-12-25 14:50Z: 29,290 rows, all future games; the 957 overdue rows from the Dec 24 PT NFL game are settled.",
+      "branch": "claude/project-thread-muwv3a",
+      "lastVerified": "#1565 accepted: late cron snapshot 51846483944 skipped with 17,536 open offers covered, 204 secondary offers without history and 0 missing, after both scheduled snapshots finished (51809290642 and 51831368398). Intraday grade 51846280950 settled 2,564 of 35,299 rows from the Dec 24 and Dec 25 freezes. Qualification report 21:02Z: 82 slices pass the gate (46 before), 54 beat a constant 50% forecast, 0 calibrated; 33 of the 36 new ones went from 9 to 10 slates on one finished NBA game.",
       "running": [
-        51762174518,
-        51762184027,
-        51770699269,
-        51795039848
+        51842710169,
+        51842670567,
+        51846907600,
+        51846993907
       ],
-      "nextSafeStep": "Read the Dec 25 07:45 PT snapshot, then the first full V3 run on merged code (51795039848 is on older code). Still open: a chronological or V2 run that publishes after a hold (#1569) and the first late cron snapshot (#1565). Do not dispatch duplicates."
+      "nextSafeStep": "Read the first paper-grade report on merged code: qualifiedOnSettledSlates should be published, and once the Dec 25 slate is graded it should close most of the gap to qualifiedSlices. Still open: first full V3 run on merged code publishes from four parts (#1573); a chronological or V2 run that publishes after a hold (#1569). Do not dispatch duplicates."
     }
   }
 }

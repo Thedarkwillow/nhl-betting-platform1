@@ -69,3 +69,45 @@ test("V5 rescore: protected window blocks unless the owner-approved Sunday excep
  }finally{if(prev===undefined)delete process.env.CONTEXT_WINDOW_EXCEPTION;else process.env.CONTEXT_WINDOW_EXCEPTION=prev;}
 });
 
+
+test("frozen offers index: an exact copy is one offer; a different bet, player or game under one key is held",()=>{
+ const g={...row("x",60),playerId:"7",eventId:"e1",team:"BOS",opponent:"NYR"},key=JSON.stringify([g.platform,g.offerId,g.asOf]);
+ assert.equal(R.freezeIndex([g,{...g}]).get(key),g);
+ for(const other of [{line:2.5},{tier:"demon"},{market:"assists"},{startAt:row("x",90).startAt},{playerId:"8"},{eventId:"e2"},{team:"NYR"},{opponent:null}]){
+  assert.equal(R.freezeIndex([g,{...g,...other}]).get(key),null);
+  assert.equal(R.freezeIndex([g,{...g,...other},g]).get(key),null); // a later copy never clears a conflict
+ }
+ assert.equal(R.bindReason(row("x",60),null,null),"freezeConflict");
+});
+
+test("a snapshot row binds only to the same frozen offer and the same held game",()=>{
+ const x=row("x",60),g={...x,playerId:"7",eventId:"e1"},d={sport:"NHL",market:"sog",startAt:x.startAt};
+ assert.equal(R.bindReason(x,g,d),null);
+ assert.equal(R.bindReason(x,g,{}),null); // older decisions without these fields still apply
+ assert.equal(R.bindReason(x,undefined,d),"missingOffer");
+ assert.equal(R.bindReason({...x,startAt:x.startAt.replace(".000Z","Z")},g,d),null); // same clock, other spelling
+ for(const other of [{line:2.5},{tier:"demon"},{market:"assists"},{startAt:row("x",90).startAt}])assert.equal(R.bindReason(x,{...g,...other},d),"offerMismatch");
+ for(const other of [{sport:"NBA"},{market:"assists"},{startAt:row("x",90).startAt}])assert.equal(R.bindReason(x,g,{...d,...other}),"decisionMismatch");
+});
+
+test("the archived rescore keeps the frozen player, game and teams, and never a conflicting offer",async()=>{
+ const S=require("../scripts/challenger-pregame-snapshot.cjs"),H=require("../scripts/context-holds.cjs"),M=require("../scripts/morning-paper-research.cjs");
+ const old=[S.todaysRows,H.readHolds,M.history],offer=(id,extra={})=>({...row(id,60),period:"full_game",sides:["Higher"],playerId:"7",eventId:"e1",team:"BOS",opponent:"NYR",baseline:{higher:1,lower:1},...extra});
+ const ids=["ok","noteam","twice","moved","held","gone"];
+ try{
+  S.todaysRows=async()=>[offer("ok"),offer("noteam",{team:null}),offer("twice"),offer("twice",{playerId:"8"}),offer("moved",{line:2.5}),offer("held")];
+  H.readHolds=async()=>[{readbackAt:"2026-12-11T21:00:00Z",decisions:ids.map(id=>({platform:"PrizePicks",sport:"NHL",market:"sog",offerId:id,asOf:row(id,60).asOf,startAt:row(id,id==="held"?90:60).startAt,injuryStatus:null}))}];
+  M.history=()=>[];
+  const a=fakeArchive(snapFiles(ids.map(id=>row(id,60)))),r=await R.run(a,{now:()=>T});
+  assert.equal(r.status,"v5_pregame_archived");assert.equal(r.archived,2);assert.equal(r.missingOffer,1);
+  assert.deepEqual(r.identityRejected,{freezeConflict:1,offerMismatch:1,decisionMismatch:1});
+  const [doc]=await R.readRescores(a,"2026-12-11"),[ok,noteam]=doc.rows;
+  assert.deepEqual([ok.offerId,ok.playerId,ok.eventId,ok.team,ok.opponent],["ok","7","e1","BOS","NYR"]);
+  assert.equal(ok.v4Archived,0.55);assert.equal(ok.pHigher.v5_pregame,0.55); // identity never moves the probability
+  assert.equal("team" in noteam,false);assert.equal(noteam.opponent,"NYR");
+  // The research-only reader can now prove the parent's identity itself.
+  const L=require("../scripts/v5-role-workload-pregame.cjs"),diag={},parents=L.latestParents([doc],new Date(T+60000).toISOString());
+  assert.equal(L.bindParentOffers(parents,L.uniqueOffers([offer("ok"),offer("noteam",{team:null})]),diag).length,2);
+  assert.equal(diag.legacyIdentityNotRetained,1);
+ }finally{[S.todaysRows,H.readHolds,M.history]=old;}
+});

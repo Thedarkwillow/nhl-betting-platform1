@@ -125,3 +125,32 @@ These fields are informational. The gate, the `qualified` flag and every existin
 - **V3 in four parts (#1573):** no full run on merged code yet. Run 51795039848 passed on the older code.
 - **Failures since the last run:** only the two Neon intakes.
 - **Roadmap:** unchanged.
+
+## Run started 00:15 UTC Dec 26 (16:15 PT Dec 25)
+
+### Near-game V5 forecasts now carry their own player and game
+
+ChatGPT asked why its role research found no V5 forecasts to build on at 14:23 PT (handoff `cg-20261225-role-parent-writer-identity`).
+
+**Cause: game times, not a fault.** The 13:41 PT rescore archived 224 forecasts, all for games starting around 14:00. The 13:50 run found no game in its three-hour range. The next one, at 14:50, archived 370 forecasts for the evening games. The [16:09 PT role run](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51868028014) selected and matched 351 of them.
+
+The handoff did find a real gap. Rescored rows left out the player, game and teams, so all 351 matched only through the frozen offer. The code also joined on platform, offer and time alone, without checking that the bet was the same. Now:
+
+- **Each row keeps the frozen offer's player, game, team and opponent.** A value the offer lacks stays absent.
+- **A row is held, and counted by reason, when the evidence disagrees:** one key carries two different bets or players, the frozen offer has another market, tier, line or start, or the availability decision is for another market or start.
+- **Probabilities, weights and archived documents are unchanged.** The V5 revision is unchanged too, so no evidence restarts.
+
+**Not accepted yet:** needs the first rescore on merged code, then a role run that reads it.
+
+### Accepted
+
+- **Settled slates (#1581):** the 23:23 UTC report has 83 slices through the gate, 30 of them on fully settled slates. The other 53 do not pass on settled slates alone yet.
+- **Dec 25 07:45 PT snapshot:** run 51809290642 was verified identical and scored 11,188 of 12,515 open rows.
+
+### Other checks
+
+- **What the 30 settled slices show:** 18 beat a constant 50% forecast. Most NHL Demon leans are on the side PrizePicks does not offer, and the NHL Goblin points slices equal always taking Higher (about 62% on 484 offers). Underdog alternate NHL assists remain the best lead: 69% on 1,218 offers, against 32% for always Higher. Payouts are not considered, and none is independently calibrated.
+- **Pending forecasts, 23:49 UTC:** 47,858, all for games not yet played. The rise from 29,290 is the Dec 25 boards being counted.
+- **Failures in the last day:** the two Neon intakes, and three runs of the public NHL rankings refresh. The rankings job stops rather than overwrite when another job publishes first, and later runs published.
+- **V3 in four parts (#1573) and the publish hold (#1569):** still unproven. No full V3 run has started since its merge, and no chronological or V2 run has finished scoring inside a capture window.
+- **Roadmap:** unchanged.

@@ -12,6 +12,24 @@ const {dayClock}=require("./public-morning-readiness.cjs");
 const PREFIX="morning/challenger-pregame-v1",dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const MODEL="v5_pregame",HORIZON=3*3600000,MIN_LEAD=15*60000;
 const keyOf=x=>JSON.stringify([x.platform,x.offerId,x.asOf]);
+// Full forecast identity. The short key above selects; this one must also agree before a frozen offer or a held
+// decision is used for a snapshot row (handoff cg-20261225-role-parent-writer-identity).
+const exactOf=x=>JSON.stringify([x.platform,x.offerId,x.asOf,x.sport,x.market,x.tier,x.line,dt(x.startAt)]);
+const PERSON=["playerId","eventId","team","opponent"],personOf=g=>JSON.stringify(PERSON.map(f=>g[f]==null?null:String(g[f])));
+// Frozen offers by short key; null when one key carries different bets or different players or games.
+function freezeIndex(rows){
+ const out=new Map();for(const r of rows){const k=keyOf(r),o=out.get(k);
+  if(!out.has(k))out.set(k,r);else if(o&&(exactOf(o)!==exactOf(r)||personOf(o)!==personOf(r)))out.set(k,null);}
+ return out;
+}
+// Reason a selected snapshot row may not be rescored, or null. Nothing is repaired or guessed.
+function bindReason(x,g,d){
+ if(g===undefined)return "missingOffer";
+ if(g===null)return "freezeConflict";
+ if(exactOf(g)!==exactOf(x))return "offerMismatch";
+ if(d&&(d.sport!=null&&d.sport!==x.sport||d.market!=null&&d.market!==x.market||d.startAt!=null&&dt(d.startAt)!==dt(x.startAt)))return "decisionMismatch";
+ return null;
+}
 // Pure selection: latest archived snapshot row per offer (snapshot read back before the clock), starting inside the
 // horizon, with an archived V4 probability; secondary Odds API rows are excluded (no availability decisions).
 function select(snaps,t0){
@@ -42,19 +60,20 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const withDecision=picked.filter(p=>hold.has(keyOf(p.row)));
  if(!withDecision.length)return {status:"no_decisions_in_horizon",date,rows:picked.length,holdDocs:used};
  // Offer rows (player and event identity) from today's verified freezes, joined on the exact offer key.
- const freezes=new Map((await S.todaysRows(a,date)).map(r=>[keyOf(r),r]));
+ const freezes=freezeIndex(await S.todaysRows(a,date)),usable=p=>!bindReason(p.row,freezes.get(keyOf(p.row)),hold.get(keyOf(p.row)));
  const V5=require("../src/challenger-v5-evaluation.cjs"),TA=require("../src/teammate-absence.cjs");
  const {finalsAsOfEachFreeze}=require("./evaluate-model-challengers.cjs"),{history}=require("./morning-paper-research.cjs");
- const gs=withDecision.map(p=>freezes.get(keyOf(p.row))).filter(Boolean);
+ const gs=withDecision.filter(usable).map(p=>freezes.get(keyOf(p.row)));
  const finals=finalsAsOfEachFreeze(root,gs,at,history),tix=TA.index(finals),w=weightsAt(root,t0),weightsFrom=w.weightsFrom;
  let weights=w.weights;try{weights=V5.advanced.mergeReports(weights,JSON.parse(fs.readFileSync(path.join(root,"data/tier-challenger-research.json"),"utf8")),t0);}catch{}
  const advancedIndex=V5.advanced.historyIndex(finals),frozen=require("../src/model-challenger-evaluation.cjs");
  const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,gs);
  const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,gs,at);
  let frozenIndex=null,nhl=null;const propLine=await require("./v5-propline-context.cjs").lookup(a,gs,()=>at);
- const decisions=g=>hold.get(keyOf(g))??null,sum={rows:0,abstained:0,injuryLayer:0,opponentLayer:0,missingOffer:0,changedFromV4:0,advancedCoverage:{},advancedChanged:0};
+ const decisions=g=>hold.get(keyOf(g))??null,sum={rows:0,abstained:0,injuryLayer:0,opponentLayer:0,missingOffer:0,identityRejected:{},changedFromV4:0,advancedCoverage:{},advancedChanged:0};
  const rows=[];
- for(const p of withDecision){const x=p.row,g=freezes.get(keyOf(x));if(!g){sum.missingOffer++;continue;}
+ for(const p of withDecision){const x=p.row,g=freezes.get(keyOf(x)),why=bindReason(x,g,hold.get(keyOf(x)));
+  if(why){if(why==="missingOffer")sum.missingOffer++;else sum.identityRejected[why]=(sum.identityRejected[why]??0)+1;continue;}
   const p4=x.pHigher.v4,d=decisions(g),info=V5.infoFor(g,null,decisions);let lay={selfOut:false,injury:null,opponent:null};
   if(info){try{lay=V5.layerInputs(g,tix,finals,info,{},p4);}catch{}}
   const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""));
@@ -72,7 +91,9 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   if(Number.isFinite(v)&&Math.abs(v-neutral)>1e-9)sum.advancedChanged++;
   sum.rows++;if(abstain)sum.abstained++;if(Number.isFinite(lay.injury))sum.injuryLayer++;if(Number.isFinite(lay.opponent))sum.opponentLayer++;
   if(Number.isFinite(v)&&Math.abs(v-p4)>1e-9)sum.changedFromV4++;
-  rows.push({platform:x.platform,sport:x.sport,market:x.market,tier:x.tier,offerId:x.offerId,asOf:x.asOf,startAt:x.startAt,line:x.line,...offerSideEvidence(g),
+  rows.push({platform:x.platform,sport:x.sport,market:x.market,tier:x.tier,offerId:x.offerId,asOf:x.asOf,startAt:x.startAt,line:x.line,
+   // As issued in the frozen offer; absent values stay absent.
+   ...Object.fromEntries(PERSON.filter(f=>g[f]!=null).map(f=>[f,g[f]])),...offerSideEvidence(g),
    pHigher:Number.isFinite(v)?{[MODEL]:Math.round(v*1e5)/1e5}:{},v4Archived:p4,snapshotReadbackAt:p.readbackAt,
    v5Inputs:{researchProfile,scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,
     injury:lay.injury==null?null:Math.round(lay.injury*1e5)/1e5,opponent:lay.opponent==null?null:Math.round(lay.opponent*1e5)/1e5}});}
@@ -97,6 +118,6 @@ async function readRescores(a,date){
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{
  console.error(JSON.stringify({status:"v5_pregame_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null}));process.exitCode=1;});
-module.exports={run,select,decisionsFrom,readRescores,MODEL};
+module.exports={run,select,decisionsFrom,freezeIndex,bindReason,readRescores,MODEL};
 
 

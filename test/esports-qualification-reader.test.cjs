@@ -109,3 +109,38 @@ test("CS2 results matched under a changed team id are held from full and partial
   const {CS2:c}=(await E.run(arc,{now})).coverage;return [c.changedTeamIdHeld,c.matched,c.missingGrade];};
  a.deepEqual(await partial(true),[1,0,0]);a.deepEqual(await partial(false),[0,1,0]);
 });
+
+function lolFixture({offer={},row={},doc={},grade={},readback="2026-12-11T16:01:00Z",missingCapture=false,tamperedCapture=false,missingGrade=false,duplicateCapture=false,sport="LOL"}={}){
+ const base="morning/esports-lol-forecast-v1",captureKey="morning/esports-partner-offers-v1/2026-12-11/0800-LOL.json",store=new Map();
+ const set=(k,x)=>store.set(k,Buffer.from(JSON.stringify(x)+"\n"));
+ const o={projectionId:"pj1",providerGameId:"game1",providerPlayerId:"player1",tier:"standard",market:"MAPS 1-2 Kills",stat:"kills",maps:[1,2],line:5.5,eventStartsAt:start,lineUpdatedAt:"2026-12-11T15:57:00Z",...offer};
+ const cap={kind:"restricted_partner_esports_offer_capture_v1",title:"LOL",capturedAt:"2026-12-11T15:59:00Z",rows:duplicateCapture?[o,o]:[o]};
+ const bytes=Buffer.from(JSON.stringify(cap)+"\n");
+ if(!missingCapture)store.set(captureKey,tamperedCapture?Buffer.concat([bytes,Buffer.from(" ")]):bytes);
+ const offerKey=hash(["LOL",o.projectionId,o.line,o.tier??""].join("|")).slice(0,32);
+ const q={offerKey,projectionId:o.projectionId,providerGameId:o.providerGameId,providerPlayerId:o.providerPlayerId,tier:o.tier,market:o.market,stat:o.stat,maps:o.maps,line:o.line,startAt:o.eventStartsAt,lineUpdatedAt:o.lineUpdatedAt,capturedAt:cap.capturedAt,
+ bp:{source:"grid",rule:"grid_fixture_current_rosters_exact_name",matchId:900,matchStartAt:start,playerId:11,teamId:1,opponentId:2,golggPlayerId:111},forecast:{model:{pHigher:.6,pLower:.3},historicalFrequency:{pHigher:.5,pLower:.5}},...row};
+ const d={kind:"restricted_esports_pregame_forecast_v1",sport:"LOL",platform:"PrizePicks",source:"partner-api.prizepicks.com",captureKey,captureSha256:hash(bytes),modelRevision:"a".repeat(16),forecastAt:at,rows:[q],...doc};
+ const raw=Buffer.from(JSON.stringify(d)+"\n"),key=base+"/2026-12-11/LOL-"+hash(raw).slice(0,24)+".json";
+ store.set(key,raw);set(base+"/index/1.json",{key,at:readback});
+ if(!missingGrade)set(base+"/grades/"+hash(key).slice(0,32)+".json",{kind:"restricted_esports_grade_v1",sport,forecastKey:key,gradedAt:"2026-12-11T23:00:00Z",results:[{offerKey,status:"graded",actual:7,outcome:"higher",source:"grid_series_state",resolvedAt:"2026-12-11T23:00:00Z",...grade}]});
+ return {read:async k=>store.get(k)??null};
+}
+test("LoL prospectively frozen exact original offer and GRID final join into research-only slices",async()=>{
+ const r=await E.run(lolFixture(),{now});a.equal(r.coverage.LOL.matched,1);const s=r.slices.find(s=>s.sport==="LOL");a.equal(s.qualified,false);a.equal(s.frozen,false);a.equal(s.tier,"standard");
+});
+for(const [name,options,field] of [
+ ["absent original capture",{missingCapture:true},"originalOfferUnverified"],
+ ["tampered original capture",{tamperedCapture:true},"originalOfferUnverified"],
+ ["duplicated original offer",{duplicateCapture:true},"originalOfferUnverified"],
+ ["changed original line",{row:{line:6.5}},"originalOfferUnverified"],
+ ["changed original player",{row:{providerPlayerId:"other"}},"originalOfferUnverified"],
+ ["changed ordered map scope",{row:{maps:[2,1]}},"originalOfferUnverified"],
+ ["unproved GRID roster binding",{row:{bp:{source:"grid",rule:"guessed",matchId:900,matchStartAt:start,playerId:11,teamId:1,opponentId:2,golggPlayerId:111}}},"invalidEvidence"],
+ ["late readback against actual GRID start",{readback:"2026-12-11T18:20:00Z",row:{bp:{source:"grid",rule:"grid_fixture_current_rosters_exact_name",matchId:900,matchStartAt:"2026-12-11T18:30:00Z",playerId:11,teamId:1,opponentId:2,golggPlayerId:111}}},"clockExcluded"],
+ ["grade with wrong title",{sport:"CS2"},"invalidEvidence"],
+ ["wrong final source",{grade:{source:"vlr_match_page"}},"invalidEvidence"],
+ ["grade clock conflict",{grade:{resolvedAt:"2026-12-11T18:00:00Z"}},"invalidEvidence"],
+ ["without a final grade",{missingGrade:true},"missingGrade"],
+ ["without comparator",{row:{forecast:{model:{pHigher:.6,pLower:.3}}}},"missingBaseline"]
+])test("LoL holds "+name,async()=>{const r=await E.run(lolFixture(options),{now});a.equal(r.coverage.LOL[field],1);a.equal(r.coverage.LOL.matched,0);a.ok(r.slices.every(s=>s.sport!=="LOL"));});

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-26T07:51:00Z",
+  "updatedAt": "2026-12-26T09:02:46Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -264,6 +264,44 @@
         1414
       ],
       "next": "Done, extended Dec 23: event misses now show horizon, start gap, markets and same-game matches. Done: runs 51155354180 (06) and 51155921663 (09). Results and suggested next steps in docs/development-reports/2026-12-22-esports.md. Rerun mode=lanes after any roster or matcher change."
+    },
+    {
+      "task": "ESPORTS-CS2-IDENTITY-REMAINDER",
+      "status": "active",
+      "owner": "manual project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyQ9JgyEBH87N595XUSdNCr6 (Willow 2026-12-26: fix CS2 identities, finish Dota grading, start LoL forecasts, before 06:00 PT)",
+      "paths": [
+        "scripts/audit-cs2-grade-gap.cjs",
+        "test/audit-cs2-grade-gap.test.cjs",
+        "src/esports-cs2-team-identity.cjs",
+        "test/esports-cs2-team-identity.test.cjs",
+        "scripts/esports-cs2-offers.cjs"
+      ],
+      "next": "Explain the 22 overdue series (206 rows) the grader cannot find in Kaggle v16, then fix only what exact evidence supports. No roster-only join, no rekeying, ambiguous series stay pending."
+    },
+    {
+      "task": "ESPORTS-DOTA-SERIES-GRADES",
+      "status": "active",
+      "owner": "manual project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyQ9JgyEBH87N595XUSdNCr6 (Willow 2026-12-26: fix CS2 identities, finish Dota grading, start LoL forecasts, before 06:00 PT)",
+      "paths": [
+        "scripts/esports-dota-series-grades.cjs",
+        "test/esports-dota-series-grades.test.cjs",
+        ".github/workflows/esports-dota-series-grades.yml"
+      ],
+      "next": "Research-only result file for frozen Underdog Dota 2 rows from complete OpenDota series, kept in its own archive. The strict grader, its tests, the qualification reader and the reviewed-order registry are not edited and do not read it."
+    },
+    {
+      "task": "ESPORTS-LOL-OFFER-FORECASTS",
+      "status": "active",
+      "owner": "manual project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyQ9JgyEBH87N595XUSdNCr6 (Willow 2026-12-26: fix CS2 identities, finish Dota grading, start LoL forecasts, before 06:00 PT)",
+      "paths": [
+        "src/esports-lol-forecast.cjs",
+        "scripts/esports-lol-offers.cjs",
+        "test/esports-lol-offers.test.cjs",
+        ".github/workflows/esports-lol-offers.yml",
+        ".github/workflows/partner-esports-collection.yml",
+        ".github/workflows/esports-new-prop-watch.yml"
+      ],
+      "next": "PrizePicks LoL offers bound to GRID Open Access fixtures and gol.gg player history, frozen pregame, graded from GRID finals. No offers are listed today (offseason)."
     }
   ],
   "handoffs": [
@@ -472,6 +510,7 @@
     "Dec 25 22:45Z run: no failed esports runs in 24h; no new forecasts, estimates or grades; Kaggle still v16 (51845677802). Dota 2 replay 51845021671 and refills 51838759656 and 51856630450 read. No code change and nothing dispatched; only the checkpoint PR checks run (branch claude/project-thread-3bczf9). Next: Dota 2 model evaluation once the refill passes 2025-12; CS2 grading on Kaggle v17.",
     "Dec 26 01:45Z run: no failed esports runs in 24h; no new forecasts, estimates or grades; Kaggle still v16 (51877403763). The OpenDota receipt now records OpenDota's rate-limit headers (branch claude/project-thread-sunfd6); cap and pacing unchanged. No refill run since 51856630450. Next: read those headers in the next history run; Dota 2 model evaluation once the refill passes 2025-12; CS2 grading on Kaggle v17.",
     "Dec 26 04:45Z run: no failed esports runs in 24h; no new forecasts or grades; Kaggle still v16 (51884283568). Ten new PrizePicks Valorant offers (one game, about 32 h ahead when captured) have no VLR.gg match within 90 minutes yet (51890119537); each partner capture retries. Dota 2 refill at Apr 13 (51889623303). No code change, nothing dispatched. Next: read the Valorant freeze in the next partner runs; Dota 2 model evaluation once the refill passes 2025-12; CS2 grading on Kaggle v17.",
-    "Dec 26 07:45Z run: no failed esports runs in 24h; no new grades; Kaggle still v16 (51903334327). The 10 Valorant offers start about 11-12Z Dec 27; the only VLR.gg match before Jan 11 is listed at 15:00Z, outside the 90-minute rule, so they stay unbound and the rule is unchanged. Do not edit esports-valorant-offers.cjs only for reporting: its digest is the modelRevision that qualification groups by. Dota 2 refill at Apr 7 (51908458121). No code change, nothing dispatched; only the checkpoint PR runs (branch claude/project-thread-xjewof). Next: recheck the Valorant starts before Dec 27 11:00Z; Dota 2 model evaluation once the refill passes 2025-12; CS2 grading on Kaggle v17."
+    "Dec 26 07:45Z run: no failed esports runs in 24h; no new grades; Kaggle still v16 (51903334327). The 10 Valorant offers start about 11-12Z Dec 27; the only VLR.gg match before Jan 11 is listed at 15:00Z, outside the 90-minute rule, so they stay unbound and the rule is unchanged. Do not edit esports-valorant-offers.cjs only for reporting: its digest is the modelRevision that qualification groups by. Dota 2 refill at Apr 7 (51908458121). No code change, nothing dispatched; only the checkpoint PR runs (branch claude/project-thread-xjewof). Next: recheck the Valorant starts before Dec 27 11:00Z; Dota 2 model evaluation once the refill passes 2025-12; CS2 grading on Kaggle v17.",
+    "Dec 26 09:05Z manual thread (owner request): claims ESPORTS-CS2-IDENTITY-REMAINDER, ESPORTS-DOTA-SERIES-GRADES and ESPORTS-LOL-OFFER-FORECASTS on branch claude/project-thread-66x0el. The scheduled task keeps the rest of the lane and should not edit those paths until they are marked done or released."
   ]
 }

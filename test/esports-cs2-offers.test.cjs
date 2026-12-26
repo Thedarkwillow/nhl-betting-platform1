@@ -127,3 +127,15 @@ test("a learned label is refused when it is unseen, points to two teams, is the 
  assert.equal(S.bindOneTeam(rows,b,none,new Map([["brv",new Set(["10"])]])).reason,"opponent_is_same_team");
  const stale=await S.learnedLabels(await withEarlierGame(h),{canon:x=>x,active:new Set(["10"]),beforeMs:NOW.getTime()});assert.equal(stale.idx.has("brv"),false);assert.equal(stale.stats.inactiveTeamRows,1);
 });
+test("a map with one missing player settles the players it holds and never voids the missing one",async()=>{
+ const a=memArchive();a.s.set(KEY,capture([offer("101","alpha0","A"),offer("102","alpha1","A"),offer("201","bravo0","B")]));await S.freeze(a,KEY,{now:()=>NOW,history:history()});
+ const at={now:()=>new Date("2026-12-05T12:00:00Z"),dry:true},late=match(9998,Date.parse(START)+3*DAY,"30","40",P3,["401","402","403","404","405"]);
+ const m=match(9999,Date.parse(START)+1800000,"20","10",P2,P1,20).map(r=>({...r,partial:true,players:r.players.filter(p=>p.playerId!=="102")}));
+ const without=await S.grade(a,{...at,history:history(late)});assert.equal(without.pending.match_absent_from_dataset_after_start,3);
+ const g=await S.grade(a,{...at,history:{...history(late),partial:m}});assert.equal(g.incompleteMapsRead,2);assert.equal(g.graded.higher+g.graded.lower,2);assert.deepEqual(g.void,{});assert.equal(g.pending.player_missing_from_incomplete_map,1);
+});
+test("a side known only from one player who has not played for a month is not bound",async()=>{
+ const run=async days=>{const a=memArchive(),h=history(match(50,NOW.getTime()-days*DAY,"60","61",["601","602","603","604","605"],["611","612","613","614","615"]));h.names=new Map([...names,["601","delta0"]]);
+  a.s.set(KEY,capture([offer("101","alpha0","A"),offer("102","alpha1","A"),offer("103","alpha2","A"),offer("601","delta0","D")]));return (await S.freeze(a,KEY,{now:()=>NOW,history:h,dry:true})).binding;};
+ const stale=await run(58),fresh=await run(10);assert.equal(stale.one_stale_player_side,1);assert.equal(stale.boundOffers,0);assert.equal(fresh.bound,1);assert.equal(fresh.boundOffers,4);
+});

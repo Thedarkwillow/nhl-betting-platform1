@@ -21,6 +21,17 @@ function scopes(events,at){
  }
  return {near,history};
 }
+// A near NBA tipoff should not suppress archive-only preparation for the
+// remaining verified next-24h teams. Keep the near/live scope independent;
+// the wrapper uses the existing hourly claim and the same bounded scan.
+function mixedNBAHistory(events,at,scope=scopes(events,at)){
+ const t=typeof at==="number"?at:dt(at),near=scope.history.NBA;
+ if(near.mode!=="near_game")return null;
+ const future=events.filter(e=>e.sport==="NBA"&&dt(e.observedAt)<=t&&dt(e.startAt)>t+6*H&&dt(e.startAt)<=t+24*H);
+ const priorityTeams=[...new Set(near.events.flatMap(e=>e.teams.map(x=>x.code)))];
+ if(!future.some(e=>e.teams.some(x=>!priorityTeams.includes(x.code))))return null;
+ return {events:[...near.events,...future],priorityTeams,futureGames:future.length};
+}
 // Only the opt-in exact NBA injury feed can run before the near-game window.
 // Other provider routes stay disabled when there are no near games.
 function propLinePlan(scope,includeInjuries){
@@ -44,6 +55,7 @@ function diagnostics(events,digests,at,scope=scopes(events,at)){
  const reason=eligible?"verified_collection_scope_available":available?"verified_games_outside_collection_scope":identityReceiptCount?"no_verified_upcoming_in_current_receipts":"no_current_identity_receipt";
  return {identityReceiptCount,reason,bySport};
 }
-module.exports={scopes,propLinePlan,diagnostics};
+module.exports={scopes,propLinePlan,diagnostics,mixedNBAHistory};
+
 
 

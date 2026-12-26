@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-26T03:52:04Z",
+  "updatedAt": "2026-12-26T04:51:14Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -1019,6 +1019,19 @@
       "lastVerified": "Ordinary main 51763054104 job 160022528428 Dec25 01:29 PT reported schedule_http_403, stored=0 and requests=0 (schedule call excluded). Collector returns on HTTP denial but has no durable schedule-denial hold across invocations.",
       "next": "Test immutable source-specific denial hold and accurate schedule request counts; no alternate route, no probe, no new request or schedule. Preserve existing authorized web final and ESPN fallback lanes. Merge only all applicable checks and verify ordinary hold receipt; no live starter or full-context acceptance.",
       "dependsOn": "All active lanes and open PR paths checked Dec25 01:49 PT; no overlap. Scope limited to CDN schedule source; no changes to model gates, source rights or frozen predictions.",
+      "prs": []
+    },
+    {
+      "task": "RP-PENDING-BACKLOG-128 / RP-PAPER-DAILY-GRADE-65 — FINALS WATCHDOG ACTIVE RUN GUARD",
+      "status": "active",
+      "paths": [
+        "scripts/finals-ingestion-watchdog.cjs",
+        "test/finals-ingestion-watchdog.test.cjs",
+        "docs/development-reports/2026-12-25-finals-watchdog-active-run-guard.md"
+      ],
+      "lastVerified": "Dec25 PT 20:48 local red-green: 10/10 focused tests, earlier active ingestion/grading and inclusive endpoint guards. Ordinary watchdog 51897407574 did not show a duplicate.",
+      "next": "Verify hosted applicable checks then merge clean exact head, inspect subsequent ordinary watchdog receipts; no duplicate run or new source requests.",
+      "dependsOn": "Current main and all lane claims/open head changed paths checked before scoped writes. Existing watchdog schedule and frozen grading preserved.",
       "prs": []
     }
   ],

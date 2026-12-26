@@ -13,11 +13,9 @@ function scopes(events,at){
   const live=near.filter(e=>e.sport===sport);
   if(live.length){history[sport]={mode:"near_game",events:live};continue;}
   const next=verified.filter(e=>e.sport===sport&&dt(e.startAt)<=t+24*H).sort((a,b)=>dt(a.startAt)-dt(b.startAt));
-  // NBA historical receipts are archive-only here: prepare every independently
-  // verified next-24h game, even if there is a long gap between tipoffs. The
-  // same bounded historical scan applies; NHL and live collection are unchanged.
-  const cut=sport==="NBA"?t+24*H:next.length?Math.min(t+24*H,dt(next[0].startAt)+6*H):t;
-  history[sport]={mode:"archive_only",events:next.filter(e=>dt(e.startAt)<=cut)};
+  // Archive-only historical preparation covers the whole verified next-24h
+  // window. A gap between games does not narrow it. Live scope stays six hours.
+  history[sport]={mode:"archive_only",events:next};
  }
  return {near,history};
 }
@@ -31,6 +29,15 @@ function mixedNBAHistory(events,at,scope=scopes(events,at)){
  const priorityTeams=[...new Set(near.events.flatMap(e=>e.teams.map(x=>x.code)))];
  if(!future.some(e=>e.teams.some(x=>!priorityTeams.includes(x.code))))return null;
  return {events:[...near.events,...future],priorityTeams,futureGames:future.length};
+}
+// Later NHL clubs can be prepared from retained receipts even when a game is
+// near. Only the future subset can reach the archive-only expansion.
+function mixedNHLHistory(events,at,scope=scopes(events,at)){
+ const t=typeof at==="number"?at:dt(at),near=scope.history.NHL;
+ if(near.mode!=="near_game")return null;
+ const future=events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=t&&dt(e.startAt)>t+6*H&&dt(e.startAt)<=t+24*H);
+ const clubs=new Set(near.events.flatMap(e=>e.teams.map(x=>x.code)));
+ return future.some(e=>e.teams.some(x=>!clubs.has(x.code)))?{events:future,futureGames:future.length}:null;
 }
 // Only the opt-in exact NBA injury feed can run before the near-game window.
 // Other provider routes stay disabled when there are no near games.
@@ -55,7 +62,8 @@ function diagnostics(events,digests,at,scope=scopes(events,at)){
  const reason=eligible?"verified_collection_scope_available":available?"verified_games_outside_collection_scope":identityReceiptCount?"no_verified_upcoming_in_current_receipts":"no_current_identity_receipt";
  return {identityReceiptCount,reason,bySport};
 }
-module.exports={scopes,propLinePlan,diagnostics,mixedNBAHistory};
+module.exports={scopes,propLinePlan,diagnostics,mixedNBAHistory,mixedNHLHistory};
+
 
 
 

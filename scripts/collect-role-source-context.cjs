@@ -7,10 +7,10 @@ async function run(a,{clock=()=>Date.now()}={}){
  const t=clock(),at=new Date(t).toISOString();if(protectedWindow(t))return {status:"protected_window_skip",paidRequests:0};
  const {events,digests}=await require("./current-independent-identity.cjs").read(a,at);
  const P=require("../src/role-profile-window.cjs"),scope=P.scopes(events,t),{near:eligible,history}=scope;
- const mixedNBA=P.mixedNBAHistory(events,t,scope);
+ const mixedNBA=P.mixedNBAHistory(events,t,scope),mixedNHL=P.mixedNHLHistory(events,t,scope);
  const propLinePlan=P.propLinePlan(scope,process.env.PROPLINE_INJURIES==="1"),scopeDiagnostics=P.diagnostics(events,digests,t,scope);
  if(!eligible.length&&!history.NBA.events.length&&!history.NHL.events.length)return {status:"no_verified_upcoming_events",scopeDiagnostics,paidRequests:0};
- const out={status:eligible.length||propLinePlan?"source_attempts_completed":"archive_only_profile_preparation",eligibleNearGames:eligible.length,scopeDiagnostics,mixedNBAHistoricalEligible:mixedNBA?.futureGames??0,mixedNBAHistoricalExpanded:false,earlyNBAInjurySource:!eligible.length&&!!propLinePlan,prewarmNBA:history.NBA.mode==="archive_only"?history.NBA.events.length:0,prewarmNHL:history.NHL.mode==="archive_only"?history.NHL.events.length:0,paidRequests:0};
+ const out={status:eligible.length||propLinePlan?"source_attempts_completed":"archive_only_profile_preparation",eligibleNearGames:eligible.length,scopeDiagnostics,mixedNBAHistoricalEligible:mixedNBA?.futureGames??0,mixedNBAHistoricalExpanded:false,mixedNHLHistoricalEligible:mixedNHL?.futureGames??0,mixedNHLHistoricalExpanded:false,earlyNBAInjurySource:!eligible.length&&!!propLinePlan,prewarmNBA:history.NBA.mode==="archive_only"?history.NBA.events.length:0,prewarmNHL:history.NHL.mode==="archive_only"?history.NHL.events.length:0,paidRequests:0};
  // Archive-only refreshes are bounded once per sport per actual UTC hour.
  // No near-game collector runs here and no extra underlying source calls.
  const claim=async(sport,purpose=null)=>{const now=clock();if(protectedWindow(now))return false;const hour=new Date(now).toISOString().slice(0,13).replace("T","/");return a.putIfAbsent("morning/role-profile-prewarm-v1/"+hour+"/"+sport+(purpose?"-"+purpose:"")+".json",Buffer.from(JSON.stringify({at:new Date(now).toISOString(),sport,archiveOnly:true,...(purpose?{purpose}:{})})+"\n"));}; 
@@ -37,6 +37,24 @@ async function run(a,{clock=()=>Date.now()}={}){
   // free PBP call per not-yet-retained game; no extra schedule or board request.
   let shotGames=[];
   await collect("nhlShotQuality",async()=>{const readyAt=new Date(clock()).toISOString();shotGames=[...PP.eligible(rp,events,readyAt),...await require("./nhl-pp-final-schedule.cjs").read(a,events,readyAt)];return require("./collect-nhl-shot-quality-context.cjs").collect(a,shotGames,{clock:()=>new Date(clock()).toISOString(),protectedWindow});});
+  // The live PP and PBP source calls above keep the original near-only
+  // scope. Later clubs are archive-only; share the same hourly claims with
+  // the no-near path and run just one bounded shot-profile audit.
+  if(mixedNHL){
+   await collect("nhlPowerPlayPrewarm",async()=>{
+    if(!await claim("NHL","pp-reuse"))return {status:"archive_only_hour_already_claimed",paidRequests:0};
+    return PP.prewarmRetained(a,rp,mixedNHL.events,{clock:()=>new Date(clock()).toISOString(),protectedWindow});
+   });
+   await collect("nhlShotQualityArchiveExpansion",async()=>{
+    if(!await claim("NHL"))return {status:"archive_only_hour_already_claimed",paidRequests:0};
+    const readyAt=new Date(clock()).toISOString(),opts={lookaheadHours:24};
+    const later=[...PP.eligible(rp,mixedNHL.events,readyAt,opts),...await require("./nhl-pp-final-schedule.cjs").read(a,mixedNHL.events,readyAt,opts)];
+    const combined=[...shotGames,...later];
+    if(new Set(combined.map(g=>g.eventId)).size>512)return {status:"archive_scope_over_existing_cap",paidRequests:0};
+    shotGames=combined;out.mixedNHLHistoricalExpanded=later.length>0;
+    return {status:later.length?"retained_scope_expanded":"no_verified_prior_final_scope",candidates:later.length,paidRequests:0};
+   });
+  }
   if(shotGames.length)await collect("nhlShotQualityResearch",()=>require("./audit-nhl-shot-quality-context.cjs").run(a,shotGames,{clock:()=>new Date(clock()).toISOString(),protectedWindow}));
  }else if(history.NHL.events.length){
   // Do not call Schedule.collect, PP.collect, or the PBP source collector in
@@ -60,6 +78,7 @@ async function run(a,{clock=()=>Date.now()}={}){
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("role source context failed");process.exitCode=1;});
 module.exports={run};
+
 
 
 

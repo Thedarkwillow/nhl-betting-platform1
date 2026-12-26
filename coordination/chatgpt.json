@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-26T04:51:14Z",
+  "updatedAt": "2026-12-26T05:51:51Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -777,14 +777,15 @@
       "paths": [
         "src/role-profile-window.cjs",
         "scripts/collect-role-source-context.cjs",
-        "test/role-profile-window.test.cjs"
+        "test/role-profile-window.test.cjs",
+        "docs/development-reports/2026-12-25-nhl-full-day-retained-prewarm.md"
       ],
       "prs": [
         1403,
         1404
       ],
-      "lastVerified": "Run 51262169939 job 158347086340 22:07 PT Dec22: 15 exact upcoming NBA games, 86 verified early official adverse rows, 1 free request, quota 978, no raw public rows. Foul profiles 56 games, 1,197 measured player games. Positive participation still absent.\nDec25 18:23 PT role run 51881679486: eight archive-only NHL events, zero near-game; archive-only PP wrapper not previously invoked. Combined local PP/role-window tests 23/23 on separate retained-only prewarm integration.\nDec25 19:04 PT post-#1592 actual NHL retained-only PP prewarm: 24 probes, 10 existing, 14 without retained evidence, zero new receipts and no provider calls. Mixed NBA historical prewarm two red regressions, 20/20 combined local; no live scope expansion.",
-      "next": "Review chatgpt/nba-mixed-historical-prewarm-dec25 CI/ordinary role readback; existing hourly NBA archive claim, same cap, no additional provider calls. Continue exact lineup/participation evidence; no gate changes.",
+      "lastVerified": "Run 51262169939 job 158347086340 22:07 PT Dec22: 15 exact upcoming NBA games, 86 verified early official adverse rows, 1 free request, quota 978, no raw public rows. Foul profiles 56 games, 1,197 measured player games. Positive participation still absent.\nDec25 18:23 PT role run 51881679486: eight archive-only NHL events, zero near-game; archive-only PP wrapper not previously invoked. Combined local PP/role-window tests 23/23 on separate retained-only prewarm integration.\nDec25 19:04 PT post-#1592 actual NHL retained-only PP prewarm: 24 probes, 10 existing, 14 without retained evidence, zero new receipts and no provider calls. Mixed NBA historical prewarm two red regressions, 20/20 combined local; no live scope expansion.\nDec25 21:22 PT ordinary 51901913313 archive job 160467624741: 18 verified upcoming NHL, 0 near, 11 archive-only, 7 outside existing scope; 24 PP probes, 11 already archived, 13 without retained evidence; 152 shot readbacks/150 complete games/563 historical player profiles/31 defense profiles, 0 chronological xG profiles. 59 NBA historical games/844 player-games/78 exact starter-team groups; PropLine UTC-day hold usage_not_increased, 0 requests. Fixture red-green NHL 24h gap and mixed prewarm, 12/12 targeted (including preserved live paths and cap/read-failure fallback).",
+      "next": "Review scoped NHL full-day retained-prewarm PR, exact hosted checks, merge clean; verify ordinary archive-only and mixed coverage separately without another provider call. PropLine UTC-day quota hold remains; never replay denied requests. Preserve prior mixed NBA readback acceptance and full-context qualification gates.",
       "dependsOn": "Owner Dec 22 priority; existing documented free PropLine authorization and PROPLINE_INJURIES=1. No changes to Models-owned paths, weights, frozen forecasts, qualification or production database."
     },
     {

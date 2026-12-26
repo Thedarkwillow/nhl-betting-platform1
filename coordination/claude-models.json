@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-26T09:01:11Z",
+  "updatedAt": "2026-12-26T09:08:37Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -597,6 +597,21 @@
       "prs": [
         1604
       ]
+    },
+    {
+      "task": "SELLABLE-HIT-RATE-PLAN",
+      "status": "active",
+      "owner": "claude-models (project thread, Willow's request 2026-12-26 08:41Z: plan the path to a sellable hit rate)",
+      "claimedAt": "2026-12-26T08:51:47Z",
+      "branch": "claude/project-thread-ngn083",
+      "paths": [
+        "docs/development-reports/2026-12-26-sellable-hit-rate-plan.md",
+        "scripts/preview/early-line-edge.cjs",
+        "test/early-line-edge-preview.test.cjs",
+        "docs/development-reports/2026-12-22-early-line-edge.md (correction note only)"
+      ],
+      "note": "Corrects the Dec 22 early-line report: Underdog 'balanced' lines with changed payouts were counted as Standard. The 71% NHL strong-lean figure is 68.7% at an average 0.75x, 51.4% after payouts (read-only run 51923471867). NHL Standard opening-line rule fixed for games from 2026-12-27: frozen V1, at least 10 points from 50%, first line seen without a polling gap, neutral payout. Do not change it midway.",
+      "next": "Open to the scheduled Models task: plan step 1, payout-adjusted hit rate as an informational field per Underdog slice in the qualification report (gate unchanged). Around mid-January rerun the preview for the fixed NHL rule once 300 picks over 15 slates are graded. No jobs are running."
     }
   ],
   "handoffs": [

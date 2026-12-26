@@ -304,3 +304,28 @@ t("position-packet rows with exactly equivalent UTC clock strings can complete t
  const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map((x,i)=>({...x,eventId,startAt:i%2?new Date(startAt).toISOString():startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))};
  a.equal(C.eligible(rp,events,at).length,1);
 });
+
+t("goal roster rejection records only finite categories and never accepts a goalie or unmatched side",()=>{
+ const cases=[
+  ["goal_scorer_id_invalid",f=>{f.landing.summary.scoring[0].goals[0].playerId="1";}],
+  ["goal_scorer_other_skater_team",f=>{f.landing.summary.scoring[0].goals[0].playerId=101;}],
+  ["goal_scorer_unlisted",f=>{f.landing.summary.scoring[0].goals[0].playerId=989;}],
+  ["goal_assist_id_invalid",f=>{f.landing.summary.scoring[0].goals[0].assists=[{}];}],
+  ["goal_assist_other_skater_team",f=>{f.landing.summary.scoring[0].goals[0].assists=[{playerId:101}];}],
+  ["goal_assist_same_team_goalie_box",f=>{f.game.playerByGameStats.awayTeam.goalies=[{playerId:989}];f.landing.summary.scoring[0].goals[0].assists=[{playerId:989}];}],
+  ["goal_assist_other_team_goalie_box",f=>{f.game.playerByGameStats.homeTeam.goalies=[{playerId:989}];f.landing.summary.scoring[0].goals[0].assists=[{playerId:989}];}],
+  ["goal_assist_goalie_box_ambiguous",f=>{f.game.playerByGameStats.awayTeam.goalies=[{playerId:989}];f.game.playerByGameStats.homeTeam.goalies=[{playerId:989}];f.landing.summary.scoring[0].goals[0].assists=[{playerId:989}];}],
+  ["goal_assist_unlisted",f=>{f.landing.summary.scoring[0].goals[0].assists=[{playerId:989}];}]
+ ];
+ const counts={};
+ for(const [detail,mutate] of cases){
+  const f=fixture();mutate(f);
+  a.throws(()=>P.parse(f.html,f.game,f.landing,f.expected),e=>{
+   a.equal(e.message,"nhl_pp_goal_identity_roster");a.equal(e.failureDetail,detail);P.countFailureDetail(counts,e);return true;
+  });
+ }
+ a.deepEqual(counts,Object.fromEntries(cases.map(([d])=>[d,1])));
+ P.countFailureDetail(counts,{message:"nhl_pp_goal_identity_roster",failureDetail:"goal_assist_989"});
+ a.equal(Object.keys(counts).length,cases.length);
+ a.equal(P.parse(fixture().html,fixture().game,fixture().landing,fixture().expected).length,36);
+});

@@ -21,7 +21,7 @@ function parseMap(doc,at){
  return m;
 }
 function parse(doc,at){return [...parseMap(doc,at).values()].filter(Boolean);}
-async function read(a,events,at,{lookaheadHours=6}={}){
+async function read(a,events,at,{lookaheadHours=6,identityEvidence=null}={}){
  if(![6,24].includes(lookaheadHours))throw Error("nhl_profile_lookahead");
  const clubs=new Set(events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=dt(at)&&dt(at)+900000<dt(e.startAt)&&dt(e.startAt)<=dt(at)+lookaheadHours*H).flatMap(e=>e.teams.map(t=>t.code))),out=new Map();
  if(!clubs.size)return [];
@@ -36,6 +36,9 @@ async function read(a,events,at,{lookaheadHours=6}={}){
    else if(!out.has(id))out.set(id,{...g,scheduleDigest:r.digest,scheduleAnchor:d});
   }
  }
+ // Expose only to internal candidate reconciliation, not public logs. A
+ // quarantined identity may not reappear through another retained source.
+ if(identityEvidence)for(const [id,g] of out)if(!g||dt(g.startAt)>dt(at)-45*24*H)identityEvidence.set(id,g);
  return [...out.values()].filter(g=>g&&dt(g.startAt)>dt(at)-45*24*H&&g.teams.some(t=>clubs.has(t))).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
 }
 async function collect(a,at,{clock,client,store,protectedWindow}){

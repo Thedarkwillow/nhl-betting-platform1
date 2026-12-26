@@ -1,0 +1,9 @@
+# Dec 25 PT — reuse timely official availability receipts across capture dates
+
+ChatGPT scoped ownership under RP-LIVE-INJURIES-01 / RP-FULL-CONTEXT-MODEL-78; no other open PR edits the two affected code/test paths (28 checked). #1596 separately has coordination/chatgpt.json; avoid concurrent update of the coordination file and record this specific claim here and on the PR for handoff.
+
+Actual readiness [51892508711](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51892508711) as of 19:50 PT: 0/150 NBA and 7/150 NFL synthetic injury scopes; positive participation false. Earlier [51888081598](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51888081598) independently verified NBA official 10 adverse reports and 97 NFL reported statuses. These are distinct denominators, not actual prop coverage. No production cause proven by these counts alone.
+
+Two red fixtures reproduce independent coverage bugs. ReadStatuses previously selected only the board's Pacific storage date, losing still-timely prior-date receipts. Read prior dates only if they intersect existing NBA six-hour/NFL 72-hour evidence bounds; preserve immutable digest, readback clock and actual storage-date checks and original per-report publication limits. NBA schedule maps also quarantined two identical exact game proofs as ambiguous; deduplicate identical ordered team, status and start instant, keep all contradictory scopes held, require exact distinct offer team/opponent. Keep official adverse/unknown and positive participation semantics unchanged. No new external requests, calendar changes, scoring/approval changes or frozen output change.
+
+Two added red regressions now green; combined morning evidence and archived tier suite 16/16 locally. Original checked source blobs exact. Production impact is unverified; next ordinary source and fresh offer readbacks required. Roadmap RP-LIVE-INJURIES-01 and RP-FULL-CONTEXT-MODEL-78 remain open.

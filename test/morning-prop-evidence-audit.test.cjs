@@ -136,3 +136,38 @@ test("separate repair availability receipt is readable only after its real readb
  assert.equal((await readStatuses(store,{sport:"NFL",date,observedAt:opened})).length,0);
  assert.equal((await readStatuses(store,{sport:"NFL",date,observedAt:later})).length,1);
 });
+
+test("prior Pacific date receipt can supply timely exact official NFL status without inferring participation",async()=>{
+ const {readStatuses,statusLookup}=require("../scripts/morning-prop-evidence-audit.cjs");
+ const store=storage(),reportedAt="2026-12-24T23:00:00Z",capturedAt="2026-12-24T23:05:00Z",
+   at="2026-12-26T04:00:00Z",startAt="2026-12-27T21:00:00Z";
+ const row={eventId:"2026_16_NE_NYJ",playerId:"00-0000001",team:"NE",startAt,status:"out",reportedAt};
+ const seed=(day,slot,clock,rows)=>{const b=Buffer.from(JSON.stringify({kind:"restricted_nfl_official_pregame_status_v1",rows,missingIsActive:false,lineupsConfirmed:false,sources:[{url:"https://www.nfl.com/news/nfl-week-16-injury-report-2026-season",sha256:"a".repeat(64),capturedAt:clock}]})),digest=sha(b),k="morning/nfl-official-availability-v1/"+day+"/"+slot+"/";store.objects.set(k+digest+".json",b);store.objects.set(k+"receipt.json",Buffer.from(JSON.stringify({kind:"nfl_official_availability_archive_receipt_v1",sha256:digest,readbackAt:clock})));};
+ seed("2026-12-24","manual",capturedAt,[row]);
+ seed("2026-12-25","manual","2026-12-26T04:10:00Z",[{...row,status:"questionable"}]);
+ const b={sport:"NFL",date:"2026-12-25",observedAt:at},p=await readStatuses(store,b);
+ assert.equal(p.length,1);
+ const find=statusLookup(b,p,[],{games:[]});
+ assert.equal(find(row).status,"out");assert.equal(find(row).positiveParticipationVerified,false);
+ assert.equal(find({...row,playerId:"00-0000002"}),null);
+ const expired={...b,date:"2026-12-29",observedAt:"2026-12-29T23:00:00Z"};
+ assert.equal((await readStatuses(store,expired)).length,0);
+});
+
+test("exact duplicate NBA schedule identities preserve a still-timely injury report across midnight; contradictions hold",async()=>{
+ const {readStatuses,statusLookup}=require("../scripts/morning-prop-evidence-audit.cjs");
+ const store=storage(),at="2026-12-26T08:15:00Z",startAt="2026-12-26T20:00:00Z",first="2026-12-26T07:35:00Z";
+ const game={eventId:"22600315",startAt,home:"BOS",away:"TOR",status:1};
+ const doc={kind:"nba_public_official_pregame_availability_v1",rows:[{date:"2026-12-26",match:"TOR@BOS",team:"TOR",player:"Test Person",status:"out"}],scopes:[JSON.stringify(["2026-12-26","TOR@BOS"])],notSubmitted:[],capturedAt:first,sourceResponseSha256:"a".repeat(64),reportPublishedAt:"2026-12-26T07:30:00Z",sourceDocumentUrl:"https://official.nba.com/referee/injury/Injury-Report_2026-12-26_02_30AM.pdf",positiveParticipationVerified:false};
+ const raw=Buffer.from(JSON.stringify(doc)),digest=sha(raw),key="morning/nba-official-availability-v1/2026-12-25/manual/";
+ store.objects.set(key+digest+".json",raw);store.objects.set(key+"receipt.json",Buffer.from(JSON.stringify({kind:"nba_official_availability_archive_receipt_v1",sha256:digest,readbackAt:first})));
+ const b={sport:"NBA",date:"2026-12-26",observedAt:at},packets=await readStatuses(store,b);
+ assert.equal(packets.length,1);
+ const id={eventId:game.eventId,roster:[{playerId:"123",team:"TOR",name:"Test Person"}]},offer={eventId:game.eventId,playerId:"123",team:"TOR",opponent:"BOS",startAt};
+ const good=statusLookup(b,packets,[id,id],{games:[game,{...game,startAt:"2026-12-26T20:00:00.000Z"}]});
+ assert.equal(good(offer)?.status,"out");
+ assert.equal(good(offer)?.positiveParticipationVerified,false);
+ assert.equal(good({...offer,opponent:"NYK"}),null);
+ const bad=statusLookup(b,packets,[id],{games:[game,{...game,away:"NYK"}]});
+ assert.equal(bad(offer),null);
+});

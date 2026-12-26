@@ -194,6 +194,7 @@ function baseStatus(snaps,sport,name,team,aliases,{opponent=null,startAt=null}={
 // a strong availability headline naming the player (ruled out, scratched, inactive...) is treated as a risk status.
 function statusFor(snaps,sport,name,team,aliases,{since=null,opponent=null,startAt=null}={}){
  const b=baseStatus(snaps,sport,name,team,aliases,{opponent,startAt}),n=since?require("../src/news-context.cjs").newsFor(snaps["News"+sport]?.articles,name,since):null;
+ if(n?.status===require("../src/news-context.cjs").LEFT_GAME&&!(b.known&&RISK.test(b.status)))return {status:n.status,known:true,observedAt:snaps["News"+sport].observedAt,source:"news",news:n};
  if(n?.status==="news_ruled_out"&&!(b.known&&RISK.test(b.status)))return {status:"news_ruled_out",known:true,observedAt:snaps["News"+sport].observedAt,source:"news",news:n};
  return n?{...b,news:n}:b;
 }
@@ -297,11 +298,11 @@ async function main(){
  if(protectedWindow(t))console.log(JSON.stringify({status:"owner_window_exception",exception}));
  const m=minutePT(t),sunday=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short"}).format(new Date(t))==="Sun";
  // Isolated Sunday refresh: 08:30-08:47 PT, after NFL inactives for 10 AM PT kickoffs and before the 08:50 window.
- const label=mode==="precapture"?(m<348?"06":m<528&&m>=480?"09":null):mode==="sunday"?(sunday&&m>=510&&m<528?"sun-"+dayClock(t).hour+String(m%60).padStart(2,"0"):null):"pg-"+dayClock(t).hour+String(m%60).padStart(2,"0");
+ const label=mode==="precapture"?(m<348?"06":m<528&&m>=480?"09":null):mode==="sunday"?(sunday&&m>=510&&m<528?"sun-"+dayClock(t).hour+String(m%60).padStart(2,"0"):null):mode==="postgame"?"post-"+dayClock(t).hour+String(m%60).padStart(2,"0"):"pg-"+dayClock(t).hour+String(m%60).padStart(2,"0");
  if(!label){console.log(JSON.stringify({status:"outside_"+mode+"_slot"}));process.exitCode=mode==="sunday"?3:0;return;}
  const snap=await snapshot(a,{label});
- let decision={status:"skipped_precapture"};
- if(mode!=="precapture"){
+ let decision={status:"skipped_"+mode};
+ if(!["precapture","postgame"].includes(mode)){
   const {build}=require("./build-current-prop-identity-context.cjs"),{ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
   const identities=async(at,sport)=>(await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>build(ROOT,at,{sport}).events})).events;
   let graded=[];try{graded=(await require("./publish-paper-grade-performance.cjs").load(a,{lookbackDays:21})).rows;}catch{}

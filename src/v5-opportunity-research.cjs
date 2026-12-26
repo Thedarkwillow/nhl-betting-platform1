@@ -130,7 +130,9 @@ function attach(idx,positions=null){
  for(const m of [league,byOpponent,perGame])for(const xs of m.values())xs.sort((a,b)=>dt(b.startAt)-dt(a.startAt));
  const schedules=new Map();
  for(const [k,m] of teamGames)schedules.set(k,[...m.values()].filter(x=>!x.conflict).sort((a,b)=>dt(b.startAt)-dt(a.startAt)));
- Object.defineProperty(idx,"opportunity",{value:{byOpponent,league,perGame,schedules,positions,cache:new Map()},enumerable:false});
+ // Rest, travel, teammates out, spread, total, weather and officials (src/v5-game-conditions.cjs), when evidence is given.
+ const conditions=positions?.gameEvidence?require("./v5-game-conditions.cjs").build(idx,positions.gameEvidence):null;
+ Object.defineProperty(idx,"opportunity",{value:{conditions,byOpponent,league,perGame,schedules,positions,cache:new Map()},enumerable:false});
  return idx;
 }
 const SELF_WORKLOAD=new Set(["passing_attempts","rushing_attempts","receiving_targets","fg_attempts","pat_attempts"]);
@@ -263,7 +265,18 @@ function inputs(g,idx,contexts){
    add("nhlObservedShotsTrend",distribution(matched,g.line,r=>r.value*clip(1+.5*(recent/long-1),.75,1.25),{minimum:8,decay:8})?.higher);
   }
  }
+ for(const [name,x] of Object.entries(conditionsOf(g,idx,contexts,rs).ratios))add(CONDITION[name],distribution(rs.slice(0,20),g.line,r=>r.value*x,{minimum:5,decay:8})?.higher);
+ // Half of the move since the line opened, as a share of the opening line. A line that never moved adds nothing.
+ const move=idx?.opportunity?.positions?.lineMovement?.(g);
+ if(move&&move.moved!==0&&move.open>0)add("lineMovement",distribution(rs.slice(0,20),g.line,r=>r.value*clip(1+.5*move.moved/move.open,.75,1.25),{minimum:5,decay:8})?.higher);
  return {...out,...specialist(g,rs,contexts,idx)};
+}
+const CONDITION={restSchedule:"gameRestSchedule",travel:"gameTravel",teammatesOut:"gameTeammatesOut",gameSpread:"gameSpread",gameTotal:"gameTotal",gameWeather:"gameWeather",officials:"gameOfficials",shortLastGame:"afterShortLastGame"};
+// buckets: every condition known for the offer; ratios: those whose measured effect has enough games behind it.
+function conditionsOf(g,idx,contexts,rs=prior(g,idx)){
+ const c=idx?.opportunity?.conditions;if(!c)return {ratios:{},buckets:{}};
+ const report=(contexts?.availability??contexts?.nbaAvailability)?.(g)?.availabilityIds?.teammatesOut;
+ return c.forOffer(g,rs,Array.isArray(report)?report:null);
 }
 // Same-event pair dependence from exact prior co-observations. Separate
 // from individual ranking; no change to any prop probability or lineup rule.
@@ -338,4 +351,4 @@ function positionDefenseReason(g,idx){
  const why={};if(positionDefense(g,idx,workloadProjection(rs,g),rs)!==null||positionGameDefense(g,idx,rs,why)!==null)return null;
  return why.reason??"other";
 }
-module.exports={nhlPowerPlayMarkets,powerPlayReason,positionDefenseReason,attach,inputs,profile,prior,distribution,workloadProjection,roleAnalogs,shortRest,pairDependence,correlationReport};
+module.exports={conditionsOf,nhlPowerPlayMarkets,powerPlayReason,positionDefenseReason,attach,inputs,profile,prior,distribution,workloadProjection,roleAnalogs,shortRest,pairDependence,correlationReport};

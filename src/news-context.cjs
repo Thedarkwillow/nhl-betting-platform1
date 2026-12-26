@@ -34,14 +34,17 @@ function parseEspnNews(j){
   athletes:(a.categories??[]).filter(c=>c.type==="athlete"&&c.description).map(c=>c.description),
   teams:(a.categories??[]).filter(c=>c.type==="team"&&c.description).map(c=>c.description)})).filter(a=>a.published);
 }
-const STRONG=/\b(ruled out|will not play|won't play|will miss|out for (?:the )?(?:game|tonight|sunday|monday|thursday)|scratched|inactive|did not travel|not expected to play|out indefinitely)\b/i;
+const STRONG=/\b(ruled out|will not play|won'?t play|will miss|out for (?:the )?(?:game|tonight|sunday|monday|thursday)|scratched|inactive|did not travel|not expected to play|out indefinitely)\b/i;
+// Left during a game and did not come back. Not proof of missing the next one, so it is reported as questionable.
+const EXIT=/\b(left (?:the |[a-z]+s )?(?:[a-z]+ )?game|leaves (?:the )?game|exit(?:s|ed)\b.*\bgame|(?:will|did|does) not return|(?:won'?t|didn'?t) return|ruled out for the (?:rest|remainder) of the game)\b/gi;
+const LEFT_GAME="questionable_left_last_game",RETURNED=/\b(returned to (?:the )?(?:game|ice|court|field)|back in the game)\b/i;
 const norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N} ]/gu,"").replace(/\s+/g," ").trim();
 // News since `since` that names the player. An injury phrase counts only when it sits in the same sentence as the
 // player's full name (headline or description); a tagged athlete alone never inherits a phrase about someone else.
 const sentences=t=>String(t).split(/(?<=[.!?;])\s+|\s+[-–—|:]\s+/).map(norm).filter(Boolean);
 // Negations ("not ruled out", "won't miss"), clearances and corrections are handled; with conflicting reports the
 // newest article that speaks to the player's availability decides.
-const NEGATED=/\b(not (?:been )?ruled out|won't miss|will not miss|not expected to miss|no longer (?:out|inactive)|not inactive|isn't out|is not out)\b/i;
+const NEGATED=/\b(not (?:been )?ruled out|won'?t miss|will not miss|not expected to miss|no longer (?:out|inactive)|not inactive|isn'?t out|is not out)\b/i;
 const CLEARED=/\b(will play|expected to play|is active|has been activated|activated|cleared to play|cleared|returns?|upgraded to (?:probable|available)|good to go|in the lineup|will start|set to start|available)\b/i;
 const CORRECTION=/\b(correction|corrected|earlier report (?:was|is) (?:wrong|incorrect)|clarif)/i;
 function newsFor(articles,name,since){
@@ -53,10 +56,12 @@ function newsFor(articles,name,since){
  let verdict=null;
  for(const a of hits){ // newest first
   const ss=[...sentences(a.headline),...sentences(a.description)].filter(x=>own(a,x));
-  const out=ss.some(x=>STRONG.test(x)&&!NEGATED.test(x)),clear=ss.some(x=>NEGATED.test(x)||(CLEARED.test(x)&&!STRONG.test(x)));
+  const exits=ss.filter(x=>x.search(EXIT)>=0);
+  if(exits.length&&!ss.some(x=>RETURNED.test(x)||NEGATED.test(x))&&!ss.some(x=>STRONG.test(x.replace(EXIT," ")))&&!CORRECTION.test(a.headline+" "+a.description)){verdict=LEFT_GAME;break;}
+  const out=ss.some(x=>STRONG.test(x)&&!NEGATED.test(x)),clear=ss.some(x=>NEGATED.test(x)||(CLEARED.test(x.replace(EXIT," "))&&!STRONG.test(x)));
   if(out&&!clear&&!CORRECTION.test(a.headline+" "+a.description)){verdict="news_ruled_out";break;}
   if(clear){verdict="news_cleared";break;}
  }
  return {status:verdict??"news_mentioned",articles:hits.length,latest:hits[0].published};
 }
-module.exports={publishedAt,parseNflInactives,inactiveLinks,parseEspnNews,newsFor,textLines,NFL,STRONG};
+module.exports={publishedAt,parseNflInactives,inactiveLinks,parseEspnNews,newsFor,textLines,NFL,STRONG,LEFT_GAME};

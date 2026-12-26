@@ -131,20 +131,43 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
  if(!primary.length&&![...roleEvidence.values()].includes(null)){const schedule=await Schedule.collect(a,at,{clock,client,store,protectedWindow});out.scheduleRequests=schedule.requests;out.requests+=schedule.requests;out.scheduleFailures=schedule.failures;}
  const {games,identityConflictIds}=await candidateScope(a,rp,events,clock());out.identityConflictIds=identityConflictIds;out.eligibleGames=games.length;out.scheduleDiscovered=games.filter(g=>g.scheduleDigest).length;
  let attempted=0;
- for(const g of games){
-  if(attempted>=maxGames||protectedWindow(dt(clock())))break;
+ out.historicalPreflightProbes=0;
+ // Preserve ordinary newest-first priority. Only after finding a known
+ // historical hold rotate the unvisited tail hourly (never the newest batch),
+ // so a bounded prefix of historical holds cannot indefinitely starve it.
+ const ordered=[...games];let rotated=false;
+ const rotateAfterHold=i=>{
+  if(rotated)return;rotated=true;
+  const from=Math.max(i+1,maxGames),tail=ordered.slice(from);
+  if(tail.length){const offset=Math.floor(dt(at)/H)*maxGames%tail.length;ordered.splice(from,tail.length,...tail.slice(offset),...tail.slice(0,offset));}
+ };
+ for(let i=0;i<ordered.length;i++){
+  const g=ordered[i];
+  if(attempted>=maxGames||out.historicalPreflightProbes>=3*maxGames||protectedWindow(dt(clock())))break;
   const k=gameKey(g.eventId);
   if(await a.read(k+"/receipt.json",{missingOk:true}))continue;
-  // At most one attempt per game UTC date, no duplicate in concurrent triggers.
-  const claim=k+"/attempts/"+at.slice(0,10)+".json";
-  if(!await a.putIfAbsent(claim,bytes({observedAt:clock(),positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null})))continue;
-  attempted++;
+  // At most one claimed attempt per game UTC date. Existing claims remain
+  // immutable; a known historical hold is not a local source attempt.
+  const claim=k+"/attempts/"+at.slice(0,10)+".json",historicalClaim="morning/nhl-power-play-history/v1/attempts/"+g.eventId+"/"+at.slice(0,10)+".json";
+  if(await a.read(claim,{missingOk:true}))continue;
+  out.historicalPreflightProbes++;
   try{
-   const retained=await retainedSpecialTeams(a,g,clock()),sourceUrls=urls(g.eventId);
-   let prior=retained?null:await rawSource(a,g,clock());if(prior)out.reusedRawSources++;
-   // An exact historical collector attempt today without a readable raw
-   // receipt may still be running or failed. Do not issue the same requests.
-   if(!retained&&!prior&&await a.read("morning/nhl-power-play-history/v1/attempts/"+g.eventId+"/"+at.slice(0,10)+".json",{missingOk:true})){out.historicalAttemptHeld++;continue;}
+   let retained,prior;
+   if(await a.read(historicalClaim,{missingOk:true})){
+    retained=await retainedSpecialTeams(a,g,clock());
+    prior=retained?null:await rawSource(a,g,clock());
+    if(!retained&&!prior){out.historicalAttemptHeld++;rotateAfterHold(i);continue;}
+   }
+   const claimAt=clock();if(protectedWindow(dt(claimAt))||claimAt.slice(0,10)!==at.slice(0,10))break;
+   if(!await a.putIfAbsent(claim,bytes({observedAt:claimAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null})))continue;
+   attempted++;
+   retained??=await retainedSpecialTeams(a,g,clock());
+   prior=retained?null:prior??await rawSource(a,g,clock());
+   const sourceUrls=urls(g.eventId);
+   if(prior)out.reusedRawSources++;
+   // Recheck after claiming in case the historical source was dispatched
+   // between the preflight and claim. Never repeat a held source request.
+   if(!retained&&!prior&&await a.read(historicalClaim,{missingOk:true})){out.historicalAttemptHeld++;rotateAfterHold(i);continue;}
    const raw=retained?.raw??prior?.raw??{},digests=retained?.digests??prior?.digests??{};
    if(!retained&&!prior)for(const [name,url] of Object.entries(sourceUrls)){
     if(protectedWindow(dt(clock())))throw Error("protected_window");

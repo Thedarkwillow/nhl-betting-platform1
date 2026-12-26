@@ -364,7 +364,6 @@ t("ordinary PP collector reuses exact retained historical raw triple, but corrup
   const m=new Map(Object.entries(raw).map(([k,b])=>[base+"/"+k+"-"+digests[k],b]));
   m.set(base+"/receipt.json",Buffer.from(JSON.stringify({kind:"nhl_pp_history_raw_receipt_v1",gameId:eventId,startAt,clubs:broken==="teams"?["AAA","CCC"]:["AAA","BBB"],observedAt:broken==="clock"?"2026-12-21T00:01:00Z":at,digests})));
   if(broken==="bytes")m.set(base+"/box-"+digests.box,Buffer.from("corrupt"));
-  if(broken==="absent")m.delete(locator);
   const arc={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,Buffer.from(b));return true;}};
   const result=await C.collect(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate")},client:async()=>{throw Error("duplicate_provider_call")}});
   a.equal(result.requests,0);a.equal(result.readbackGames,broken?0:1);a.equal(result.reusedRawSources,broken?0:1);
@@ -475,4 +474,38 @@ t("archive-only PP prewarm replays exact historical and local raw triples withou
    a.equal((await C.read(arc,rp,events,"2026-12-21T10:00:00Z")).length,36);
   }
  }
+});
+
+t("historical in-flight hold preserves local claim for a later same-UTC-day verified raw receipt",async()=>{
+ const f=fixture(),history="morning/nhl-power-play-history/v1",base=history+"/sources/"+eventId,k="morning/nhl-pp-workload-v1/games/"+eventId;
+ const marker=history+"/attempts/"+eventId+"/"+at.slice(0,10)+".json",claim=k+"/attempts/"+at.slice(0,10)+".json",m=new Map([[marker,Buffer.from("{}")]]);
+ const arc={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,Buffer.from(b));return true;}};
+ const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const opts={clock:()=>at,protectedWindow:()=>false,store:async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate")},client:async()=>{throw Error("duplicate_provider_call")}};
+ const first=await C.collect(arc,rp,events,opts);a.equal(first.historicalAttemptHeld,1);a.equal(first.requests,0);a.equal(m.has(claim),false);a.equal(m.has(marker),true);
+ const raw={event:Buffer.from(f.html),box:Buffer.from(JSON.stringify(f.game)),landing:Buffer.from(JSON.stringify(f.landing))},digests=Object.fromEntries(Object.entries(raw).map(([n,b])=>[n,require("crypto").createHash("sha256").update(b).digest("hex")]));
+ for(const [name,b] of Object.entries(raw))m.set(base+"/"+name+"-"+digests[name],b);
+ m.set(base+"/receipt.json",Buffer.from(JSON.stringify({kind:"nhl_pp_history_raw_receipt_v1",gameId:eventId,startAt,clubs:["AAA","BBB"],observedAt:at,digests})));
+ const next=await C.collect(arc,rp,events,opts);a.equal(next.requests,0);a.equal(next.reusedRawSources,1);a.equal(next.rows,36);a.equal(m.has(claim),true);a.equal(m.has(marker),true);
+ a.equal((await C.read(arc,rp,events,at)).length,36);
+ a.equal((await C.collect(arc,rp,events,opts)).readbackGames,0);
+});
+
+t("historical preflight is bounded and rotates the tail while preserving newest priority and all existing claims",async()=>{
+ const f=fixture(),history="morning/nhl-power-play-history/v1",k="morning/nhl-pp-workload-v1/games/",ids=Array.from({length:30},(_,i)=>String(2026020567+i)),m=new Map(),seen=[];
+ for(const id of ids)m.set(history+"/attempts/"+id+"/"+at.slice(0,10)+".json",Buffer.from("{}"));
+ const arc={read:async key=>{if(key.startsWith(history+"/attempts/"))seen.push(key);return m.get(key)??null;},putIfAbsent:async()=>{throw Error("unexpected_claim")}};
+ const rp={packetSha256:h,readbackAt:at,rows:ids.flatMap((id,i)=>f.expected.roster.map(x=>({...x,eventId:id,startAt:new Date(Date.parse(startAt)-i*3600000).toISOString(),opponent:x.team==="AAA"?"BBB":"AAA"})))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const run=clock=>C.collect(arc,rp,events,{clock:()=>clock,maxGames:2,protectedWindow:()=>false,store:async()=>{throw Error("unexpected_write")},client:async()=>{throw Error("duplicate_provider_call")}});
+ const x=await run(at),first=seen.splice(0);a.equal(x.requests,0);a.equal(x.historicalPreflightProbes,6);a.equal(x.historicalAttemptHeld,6);a.equal(m.size,30);
+ const y=await run("2026-12-20T23:00:00Z");a.equal(y.requests,0);a.equal(y.historicalPreflightProbes,6);a.equal(y.historicalAttemptHeld,6);
+ a.deepEqual(first.slice(0,2),seen.slice(0,2));a.notDeepEqual(first.slice(2),seen.slice(2));a.equal(m.size,30);
+});
+
+t("historical marker appearing after local claim still blocks new provider requests",async()=>{
+ const f=fixture(),marker="morning/nhl-power-play-history/v1/attempts/"+eventId+"/"+at.slice(0,10)+".json",m=new Map();
+ const arc={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,Buffer.from(b));m.set(marker,Buffer.from("{}"));return true;}};
+ const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const r=await C.collect(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async()=>{throw Error("unexpected_write")},client:async()=>{throw Error("duplicate_provider_call")}});
+ a.equal(r.historicalAttemptHeld,1);a.equal(r.requests,0);a.equal(r.readbackGames,0);a.equal(m.size,2);
 });

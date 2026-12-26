@@ -263,3 +263,44 @@ t("next-day archive-only PP prewarm reuses exact retained workload now, never cl
  denied.delete(claim);
  await a.rejects(C.prewarmRetained(deniedSource,rp,events,opts),/unverified_archive_access/);
 });
+
+t("PP consumers cannot resurrect a quarantined schedule or role-packet identity",async()=>{
+ const f=fixture(),m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}};
+ const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))};
+ const events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const opts={clock:()=>at,protectedWindow:()=>false,store:async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");},client:async()=>{throw Error("unexpected_source_call");}};
+ specialTeamsSummary(m,f);
+ const initial=await C.collect(archive,rp,events,opts);a.equal(initial.readbackGames,1);
+ const {createHash}=require("node:crypto"),N=require("../scripts/nhl-pp-final-schedule.cjs");
+ const game={id:Number(eventId),gameState:"OFF",startTimeUTC:startAt,awayTeam:{abbrev:"AAA"},homeTeam:{abbrev:"BBB"}};
+ function put(i,g){
+  const raw=Buffer.from(JSON.stringify({gameWeek:[{games:[g]}]})),digest=createHash("sha256").update(raw).digest("hex"),k="morning/nhl-pp-workload-v1/schedules/"+N.anchors(at)[i];
+  m.set(k+"/receipt.json",Buffer.from(JSON.stringify({kind:"nhl_pp_official_schedule_receipt_v1",digest,observedAt:at,readbackAt:at})));
+  m.set(k+"/"+digest+".json",raw);
+  return k;
+ }
+ put(0,game);a.equal((await C.read(archive,rp,events,at)).length,36);
+ const k=put(1,{...game,awayTeam:{abbrev:"DDD"},homeTeam:{abbrev:"EEE"}});
+ const diagnostic={};a.deepEqual(await C.read(archive,rp,events,at,{diagnostics:diagnostic}),[]);
+ a.equal(diagnostic.nhlPpIdentityConflictIds,1);
+ const held=await C.collect(archive,rp,events,opts);a.equal(held.eligibleGames,0);a.equal(held.identityConflictIds,1);a.equal(held.requests,0);
+ const next=[{...events[0],startAt:"2026-12-21T15:00:00Z"}];
+ a.equal((await C.prewarmRetained(archive,rp,next,opts)).eligibleGames,0);
+ m.delete(k+"/receipt.json");
+ const conflicting={...rp,rows:[...rp.rows,{...rp.rows[0],team:"DDD",opponent:"EEE"}]};
+ a.deepEqual(await C.read(archive,conflicting,events,at),[]);
+ a.equal((await C.collect(archive,conflicting,events,opts)).eligibleGames,0);
+ const wrongClock={...rp,rows:[...rp.rows,{...rp.rows[0],startAt:new Date(Date.parse(startAt)+1000).toISOString()}]};
+ a.deepEqual(await C.read(archive,wrongClock,events,at),[]);
+ // A valid schedule for an incompatible pair outside the club filter may
+ // not be hidden by the role source; only the known clean game is accepted.
+ put(0,{...game,awayTeam:{abbrev:"DDD"},homeTeam:{abbrev:"EEE"}});
+ a.deepEqual(await C.read(archive,rp,events,at),[]);
+ put(0,game);a.equal((await C.read(archive,rp,events,at)).length,36);
+});
+
+t("position-packet rows with exactly equivalent UTC clock strings can complete the same roster",()=>{
+ const f=fixture(),events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map((x,i)=>({...x,eventId,startAt:i%2?new Date(startAt).toISOString():startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))};
+ a.equal(C.eligible(rp,events,at).length,1);
+});

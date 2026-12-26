@@ -3,30 +3,41 @@ const {createHash}=require("node:crypto"),P=require("../src/nhl-power-play-evide
 const sha=b=>createHash("sha256").update(b).digest("hex"),bytes=o=>Buffer.from(JSON.stringify(o)+"\n"),hash=x=>/^[a-f0-9]{64}$/.test(x??""),now=()=>new Date().toISOString();
 const root="morning/nhl-pp-workload-v1/";
 const gameKey=id=>root+"games/"+id;
-function eligible(rp,events,at,{lookaheadHours=6}={}){
+const sameClock=(a,b)=>typeof a==="string"&&typeof b==="string"&&Number.isFinite(dt(a))&&dt(a)===dt(b);
+const sameIdentity=(a,b)=>!!a&&!!b&&sameClock(a.startAt,b.startAt)&&a.teams.join("|")===b.teams.join("|");
+function eligible(rp,events,at,{lookaheadHours=6,identityEvidence=null}={}){
  if(![6,24].includes(lookaheadHours))throw Error("nhl_profile_lookahead");
  if(!hash(rp?.packetSha256)||!(dt(rp.readbackAt)<=dt(at)))return [];
  const club=new Set(events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000&&dt(e.startAt)<=dt(at)+lookaheadHours*H).flatMap(e=>e.teams.map(t=>t.code)));
+ if(!club.size)return [];
  const m=new Map();
  for(const r of rp.rows??[]){
   if(!/^\d{4}02\d{4}$/.test(r.eventId)||!(dt(r.startAt)<dt(at)-4*H&&dt(r.startAt)>dt(at)-45*24*H))continue;
-  if(!club.has(r.team)&&!club.has(r.opponent))continue;
-  const g=m.get(r.eventId)??{eventId:r.eventId,startAt:r.startAt,teams:[r.team,r.opponent].sort(),roster:[]};if(g.startAt!==r.startAt||g.teams.join("|")!==[r.team,r.opponent].sort().join("|"))continue;
+  const teams=[r.team,r.opponent].sort();
+  if(!teams.every(t=>/^[A-Z]{2,3}$/.test(t??""))||teams[0]===teams[1])continue;
+  const v={eventId:r.eventId,startAt:r.startAt,teams,roster:[]};
+  if(m.has(r.eventId)&&!sameIdentity(m.get(r.eventId),v)){m.set(r.eventId,null);continue;}
+  const g=m.get(r.eventId)??v;
   g.roster.push({playerId:r.playerId,team:r.team,minutes:r.minutes});m.set(r.eventId,g);
  }
- return [...m.values()].filter(g=>g.roster.length===36&&new Set(g.roster.map(r=>r.playerId)).size===36&&g.teams.every(t=>g.roster.filter(r=>r.team===t).length===18)).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
+ if(identityEvidence)for(const [id,g] of m)identityEvidence.set(id,g);
+ return [...m.values()].filter(g=>g&&g.teams.some(t=>club.has(t))&&g.roster.length===36&&new Set(g.roster.map(r=>r.playerId)).size===36&&g.teams.every(t=>g.roster.filter(r=>r.team===t).length===18)).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
 }
-const sameClock=(a,b)=>typeof a==="string"&&typeof b==="string"&&Number.isFinite(dt(a))&&dt(a)===dt(b);
-function verifiedGames(primary,fallback){
- const m=new Map();for(const x of fallback)m.set(x.eventId,x);
+// Both sources must preserve conflict markers before upcoming-club filtering.
+// Partial role history supplies identity only, never a complete skater proof.
+async function candidateScope(a,rp,events,at,{lookaheadHours=6}={}){
+ const role=new Map(),schedule=new Map(),opts={lookaheadHours},primary=eligible(rp,events,at,{...opts,identityEvidence:role});
+ const fallback=await Schedule.read(a,events,at,{...opts,identityEvidence:schedule}),heldIds=new Set();
+ for(const [id,g] of role)if(!g||schedule.has(id)&&!sameIdentity(g,schedule.get(id)))heldIds.add(id);
+ for(const [id,g] of schedule)if(!g)heldIds.add(id);
+ const m=new Map();for(const x of fallback)if(!heldIds.has(x.eventId))m.set(x.eventId,x);
  for(const g of primary){
+  if(heldIds.has(g.eventId))continue;
   const v=m.get(g.eventId);
-  if(v&&(!sameClock(v.startAt,g.startAt)||v.teams.join("|")!==g.teams.join("|")))m.delete(g.eventId);
-  // Keep the independent schedule proof when the richer position packet
-  // arrives later. A prior schedule-only receipt still needs that proof.
-  else m.set(g.eventId,v?{...v,...g}:g);
+  // Keep the independent schedule proof with an exact richer position packet.
+  m.set(g.eventId,v?{...v,...g}:g);
  }
- return [...m.values()].sort((a,b)=>dt(b.startAt)-dt(a.startAt));
+ return {games:[...m.values()].sort((a,b)=>dt(b.startAt)-dt(a.startAt)),heldIds,identityConflictIds:heldIds.size};
 }
 const rosterReconciles=(g,parsed)=>g.roster.length===36?parsed.every(p=>g.roster.some(r=>r.playerId===p.playerId&&r.team===p.team&&Math.abs(r.minutes-p.totalSeconds/60)<=1/30)):g.roster.length===0&&hash(g.scheduleDigest)&&parsed.length===36;
 function urls(id){if(!/^\d{4}02\d{4}$/.test(id))throw Error("nhl_pp_game_id");const y=Number(id.slice(0,4));return {event:"https://www.nhl.com/scores/htmlreports/"+y+(y+1)+"/ES"+id.slice(4)+".HTM",box:"https://api-web.nhle.com/v1/gamecenter/"+id+"/boxscore",landing:"https://api-web.nhle.com/v1/gamecenter/"+id+"/landing"};}
@@ -78,9 +89,9 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
  const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,failures:{},failureDetails:{}};
  if(protectedWindow(dt(at)))return {...out,status:"protected_window_skip"};
- const primary=eligible(rp,events,at);
- if(!primary.length){const schedule=await Schedule.collect(a,at,{clock,client,store,protectedWindow});out.scheduleRequests=schedule.requests;out.requests+=schedule.requests;out.scheduleFailures=schedule.failures;}
- const games=verifiedGames(primary,await Schedule.read(a,events,clock()));out.eligibleGames=games.length;out.scheduleDiscovered=games.filter(g=>g.scheduleDigest).length;
+ const roleEvidence=new Map(),primary=eligible(rp,events,at,{identityEvidence:roleEvidence});
+ if(!primary.length&&![...roleEvidence.values()].includes(null)){const schedule=await Schedule.collect(a,at,{clock,client,store,protectedWindow});out.scheduleRequests=schedule.requests;out.requests+=schedule.requests;out.scheduleFailures=schedule.failures;}
+ const {games,identityConflictIds}=await candidateScope(a,rp,events,clock());out.identityConflictIds=identityConflictIds;out.eligibleGames=games.length;out.scheduleDiscovered=games.filter(g=>g.scheduleDigest).length;
  let attempted=0;
  for(const g of games){
   if(attempted>=maxGames||protectedWindow(dt(clock())))break;
@@ -115,7 +126,7 @@ async function prewarmRetained(a,rp,events,{clock=now,store=null,protectedWindow
  if(protectedWindow(t))return {...out,status:"protected_window_skip"};
  const future=events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=t&&dt(e.startAt)>t+6*H&&dt(e.startAt)<=t+24*H);
  if(!future.length)return out;
- const opts={lookaheadHours:24},games=verifiedGames(eligible(rp,future,at,opts),await Schedule.read(a,future,at,opts));out.eligibleGames=games.length;
+ const {games,identityConflictIds}=await candidateScope(a,rp,future,at,{lookaheadHours:24});out.identityConflictIds=identityConflictIds;out.eligibleGames=games.length;
  if(!games.length)return out;
  const offset=Math.floor(t/H)*24%games.length,limit=Math.min(24,games.length);
  for(let i=0;i<limit;i++){
@@ -147,8 +158,8 @@ class GameReadbackHold extends Error {}
 const hold=code=>{throw new GameReadbackHold(code);};
 function archivedJson(b,code){try{return JSON.parse(b);}catch{hold(code);}}
 async function read(a,rp,events,at,{isolateInvalidGames=false,diagnostics=null}={}){
- const games=verifiedGames(eligible(rp,events,at),await Schedule.read(a,events,at)),out=[];
- const counts={nhlPpEligibleGames:games.length,nhlPpVerifiedGames:0,nhlPpVerifiedRows:0,nhlPpReceiptMissing:0,nhlPpReceiptInvalidOrLate:0,nhlPpInvalidGames:0,nhlPpGlobalReadHeld:0};
+ const {games,identityConflictIds}=await candidateScope(a,rp,events,at),out=[];
+ const counts={nhlPpIdentityConflictIds:identityConflictIds,nhlPpEligibleGames:games.length,nhlPpVerifiedGames:0,nhlPpVerifiedRows:0,nhlPpReceiptMissing:0,nhlPpReceiptInvalidOrLate:0,nhlPpInvalidGames:0,nhlPpGlobalReadHeld:0};
  for(let i=0;i<games.length;i+=8){
   const part=await Promise.all(games.slice(i,i+8).map(async g=>{
    try{
@@ -183,5 +194,5 @@ async function read(a,rp,events,at,{isolateInvalidGames=false,diagnostics=null}=
  if(diagnostics)Object.assign(diagnostics,counts);
  return out;
 }
-module.exports={collect,read,eligible,urls,prewarmRetained};
+module.exports={collect,read,eligible,candidateScope,urls,prewarmRetained};
 

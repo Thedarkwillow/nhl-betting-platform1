@@ -54,7 +54,10 @@ function sourceClient(at,load=async url=>(await promisify(execFile)("curl",["-fs
  return {get,requests:()=>transportRequests};
 }
 function verifiedSchedule(events,docs,at){
- const roster=events.filter(e=>e.sport==="NBA"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000);
+ // The retained schedule must use the same horizon as the report collector.
+ // Otherwise a distant verified event suppresses the one allowed preview
+ // recovery even when there is no retained game eligible for collection.
+ const roster=events.filter(e=>e.sport==="NBA"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000&&dt(e.startAt)<=dt(at)+H);
  const games=[];
  for(const e of roster){
   const pair=JSON.stringify(e.teams.map(t=>t.code).sort());
@@ -116,4 +119,3 @@ if(require.main===module)(async()=>{
  const r=await run(archiveFrom(process.env),{slot});console.log(JSON.stringify(r));
 })().catch(()=>{console.error("Official NBA availability archive unavailable");process.exitCode=1;});
 module.exports={verifiedSchedule,run,recentPdfUrls,sourceClient,freshPreviewSchedule,previewDate};
-

@@ -73,13 +73,51 @@ async function retainedSpecialTeams(a,g,at){
  }))retainedHold("special_teams_workload_reconcile");
  return {raw,digests,parsed,sourceEvidence:{kind:"retained_verified_special_teams_summary_v1",archiveDigest:sha(b),observedAt:d.observedAt}};
 }
+// Retain the unmodified three authorized final sources before parsing. A
+// rejected raw triple is not a workload receipt and can never supply a row.
+// Reuse exact bytes on later eligible attempts, and also recognize the
+// existing historical collector's immutable direct-source receipt.
+const rawSourceReceipt=k=>k+"/raw-sources-v1/receipt.json";
+async function rawSource(a,g,at){
+ const k=gameKey(g.eventId),historical="morning/nhl-power-play-history/v1/sources/"+g.eventId;
+ for(const [locator,base,kind,local] of [[rawSourceReceipt(k),k,"nhl_pp_workload_raw_source_v1",true],[historical+"/receipt.json",historical,"nhl_pp_history_raw_receipt_v1",false]]){
+  const b=await a.read(locator,{missingOk:true});if(!b)continue;
+  let d;try{d=JSON.parse(b);}catch{retainedHold("nhl_pp_raw_source_receipt");}
+  const teams=local?d?.teams:d?.clubs;
+  if(d?.kind!==kind||d.gameId!==g.eventId||!sameClock(d.startAt,g.startAt)||!Array.isArray(teams)||teams.join("|")!==g.teams.join("|")||
+    !(dt(g.startAt)<dt(d.observedAt)&&dt(d.observedAt)<=dt(at)))retainedHold("nhl_pp_raw_source_receipt");
+  const raw={},digests={};
+  for(const name of Object.keys(urls(g.eventId))){
+   const digest=d.digests?.[name];if(!hash(digest))retainedHold("nhl_pp_raw_source_digest");
+   const v=await a.read(base+"/"+name+"-"+digest,{missingOk:true});
+   if(!v||!v.length||v.length>2e6||sha(v)!==digest)retainedHold("nhl_pp_raw_source_readback");
+   raw[name]=v;digests[name]=digest;
+  }
+  return {raw,digests,rawLocal:local,rawEvidence:{kind,receiptDigest:sha(b),observedAt:d.observedAt}};
+ }
+ return null;
+}
+async function retainRawSource(a,k,g,raw,digests,{clock,store,protectedWindow}){
+ for(const [name,b] of Object.entries(raw)){
+  if(protectedWindow(dt(clock())))return null;
+  await store(a,k+"/"+name+"-"+digests[name],b);
+ }
+ const observedAt=clock();if(protectedWindow(dt(observedAt)))return null;
+ if(!(dt(g.startAt)<dt(observedAt)))throw Error("nhl_pp_raw_source_clock");
+ const receipt=bytes({kind:"nhl_pp_workload_raw_source_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,digests});
+ await store(a,rawSourceReceipt(k),receipt);
+ // Independently verify the immutable locator and all three source bytes.
+ const saved=await rawSource(a,g,clock());
+ if(!saved||!saved.rawLocal||saved.rawEvidence.receiptDigest!==sha(receipt))throw Error("nhl_pp_raw_source_readback");
+ return saved;
+}
 // Shared immutable receipt writer: exactly the same contract for a live
 // collection or an already verified retained special-teams reconstruction.
-async function archiveVerified(a,k,g,rp,{raw,digests,parsed,retained},{clock,store,protectedWindow}){
+async function archiveVerified(a,k,g,rp,{raw,digests,parsed,retained,rawLocal=false,rawEvidence=null},{clock,store,protectedWindow}){
  if(!rosterReconciles(g,parsed))throw Error("position_roster_mismatch");
  if(protectedWindow(dt(clock())))return false;
- for(const [name,b] of Object.entries(raw))await store(a,k+"/"+name+"-"+digests[name],b);
- const observedAt=clock(),d=bytes({kind:"restricted_nhl_pp_workload_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null,digests,rows:parsed,...(retained?{sourceEvidence:retained.sourceEvidence}:{})});
+ if(!rawLocal)for(const [name,b] of Object.entries(raw))await store(a,k+"/"+name+"-"+digests[name],b);
+ const observedAt=clock(),d=bytes({kind:"restricted_nhl_pp_workload_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null,digests,rows:parsed,...(retained?{sourceEvidence:retained.sourceEvidence}:rawEvidence?{sourceEvidence:rawEvidence}:{})});
  const digest=sha(d);await store(a,k+"/"+digest+".json",d);
  const readbackAt=clock();if(protectedWindow(dt(readbackAt)))return false;
  await store(a,k+"/receipt.json",bytes({kind:"restricted_nhl_pp_workload_receipt_v1",digest,readbackAt}));
@@ -87,7 +125,7 @@ async function archiveVerified(a,k,g,rp,{raw,digests,parsed,retained},{clock,sto
 }
 async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedWindow=null,maxGames=8}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,failures:{},failureDetails:{}};
+ const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,reusedRawSources:0,rawSourceReadbacks:0,historicalAttemptHeld:0,failures:{},failureDetails:{}};
  if(protectedWindow(dt(at)))return {...out,status:"protected_window_skip"};
  const roleEvidence=new Map(),primary=eligible(rp,events,at,{identityEvidence:roleEvidence});
  if(!primary.length&&![...roleEvidence.values()].includes(null)){const schedule=await Schedule.collect(a,at,{clock,client,store,protectedWindow});out.scheduleRequests=schedule.requests;out.requests+=schedule.requests;out.scheduleFailures=schedule.failures;}
@@ -102,14 +140,20 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
   if(!await a.putIfAbsent(claim,bytes({observedAt:clock(),positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null})))continue;
   attempted++;
   try{
-   const retained=await retainedSpecialTeams(a,g,clock()),sourceUrls=urls(g.eventId),raw=retained?.raw??{},digests=retained?.digests??{};
-   if(!retained)for(const [name,url] of Object.entries(sourceUrls)){
+   const retained=await retainedSpecialTeams(a,g,clock()),sourceUrls=urls(g.eventId);
+   let prior=retained?null:await rawSource(a,g,clock());if(prior)out.reusedRawSources++;
+   // An exact historical collector attempt today without a readable raw
+   // receipt may still be running or failed. Do not issue the same requests.
+   if(!retained&&!prior&&await a.read("morning/nhl-power-play-history/v1/attempts/"+g.eventId+"/"+at.slice(0,10)+".json",{missingOk:true})){out.historicalAttemptHeld++;continue;}
+   const raw=retained?.raw??prior?.raw??{},digests=retained?.digests??prior?.digests??{};
+   if(!retained&&!prior)for(const [name,url] of Object.entries(sourceUrls)){
     if(protectedWindow(dt(clock())))throw Error("protected_window");
     out.requests++;const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("http_"+r.status);
     const b=Buffer.from(await r.arrayBuffer());if(!b.length||b.length>2e6)throw Error("source_size");raw[name]=b;digests[name]=sha(b);
    }
+   if(!retained&&!prior){prior=await retainRawSource(a,k,g,raw,digests,{clock,store,protectedWindow});if(!prior)break;out.rawSourceReadbacks++;}
    const parsed=retained?.parsed??P.parse(raw.event.toString("utf8"),JSON.parse(raw.box),JSON.parse(raw.landing),g);
-   if(!await archiveVerified(a,k,g,rp,{raw,digests,parsed,retained},{clock,store,protectedWindow}))break;
+   if(!await archiveVerified(a,k,g,rp,{raw,digests,parsed,retained,rawLocal:prior?.rawLocal,rawEvidence:prior?.rawEvidence},{clock,store,protectedWindow}))break;
    out.readbackGames++;if(retained)out.reusedSpecialTeams++;out.rows+=parsed.length;out.positivePp+=parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=parsed.filter(r=>r.ppSeconds===0).length;
   }catch(e){const code=/^[a-z_0-9]+$/.test(e.message)?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;P.countFailureDetail(out.failureDetails,e);if(["http_401","http_403","http_429"].includes(code))break;}
  }

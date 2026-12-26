@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-26T20:07:04Z",
+  "updatedAt": "2026-12-26T20:47:52Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -1087,6 +1087,20 @@
       "prs": [],
       "lastVerified": "Dec26 actual 51972189146 150 complete games, 3267 geometric danger attempts, 31 defenses, fitReady 12262 shots, one genuine historical holdout only; now parser recognizes exact shootout and retrospective replay separately with 31 targeted local passes.",
       "next": "Publish checked scoped code/test and evidence; verify exact head CI and ordinary source/readback. Preserve original normalized non-SO docs, non-SO matchup scope, genuine temporal and qualification rules, no added provider traffic."
+    },
+    {
+      "task": "RP-NFL-UPCOMING-CONTEXT-SHADOW-01 / RP-CURRENT-01-NFL-WEATHER-FORWARD-01 — EXACT PER-GAME WEATHER RECEIPT",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/morning-nfl-upcoming-context.cjs",
+        "test/morning-nfl-upcoming-context.test.cjs",
+        "docs/development-reports/2026-12-26-nfl-weather-exact-scope.md"
+      ],
+      "prs": [],
+      "lastVerified": "Dec 26 11:51 PT: exact original source 53675660 / test e8e2a9c5; reproduced 3 regression failures (kickoff or directional matchup changes inherit old weather, unrelated fresh game masks stale matching receipt, same-ID schedule changes collide on marker). Candidate 12/12 shadow + existing source 5/5 offline. Ordinary run 51989651455 skipped stale upstream weather receipt; not proven caused by reproduced bugs.",
+      "next": "Merge separately checked claim; recheck exact source/paths and publish narrow consumer/test/report PR. Confirm real production exact fresh per-game receipt or explicitly held no-match/stale. No source refetch, no adjustment or validation promotion.",
+      "dependsOn": "Existing immutable weather archive readPackets; Models' venue registry/collector/workflow/test explicitly excluded; no new source request, paid usage, recurring job, frozen model or qualification change."
     }
   ],
   "handoffs": [

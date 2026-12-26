@@ -1,6 +1,6 @@
 {
   "kind": "public_nfl_native_history_health_v1",
-  "generatedAt": "2026-12-26T09:28:08.082924Z",
+  "generatedAt": "2026-12-26T13:49:43.446494Z",
   "seasons": {
     "2022": {
       "status": "cached",
@@ -38,18 +38,18 @@
       "status": "observed",
       "games": 272,
       "finalGames": 228,
-      "playerRows": 15576,
+      "playerRows": 15779,
       "rosterIds": 39081,
       "completeHistoricalSeason": false,
-      "archiveDigest": "cb2062ab66fdffe27016a82c1662dc66cc66117cba3f9e60324aa814263f4d2a",
+      "archiveDigest": "7f42a2340926d617b3cd604827d1e6364ea19ca34da712f4b82c5378c0fa4609",
       "attemptedReadiness": {
         "dueGames": 228,
         "missingScheduleScore": 0,
         "missingScheduleScoreWithExactWeeklyRows": 0,
-        "scoreObservedNoAcceptedPlayerRows": 3,
+        "scoreObservedNoAcceptedPlayerRows": 0,
         "scoreObservedNoAcceptedButExactWeeklyRows": 0,
-        "scoreObservedWithAcceptedPlayerRows": 225,
-        "asOf": "2026-12-26T09:27:51.655010Z",
+        "scoreObservedWithAcceptedPlayerRows": 228,
+        "asOf": "2026-12-26T13:49:25.724637Z",
         "byUtcStartDate": {
           "2026-09-10": {
             "dueGames": 1,
@@ -559,17 +559,17 @@
             "dueGames": 3,
             "missingScheduleScore": 0,
             "missingScheduleScoreWithExactWeeklyRows": 0,
-            "scoreObservedNoAcceptedPlayerRows": 2,
+            "scoreObservedNoAcceptedPlayerRows": 0,
             "scoreObservedNoAcceptedButExactWeeklyRows": 0,
-            "scoreObservedWithAcceptedPlayerRows": 1
+            "scoreObservedWithAcceptedPlayerRows": 3
           },
           "2026-12-26": {
             "dueGames": 1,
             "missingScheduleScore": 0,
             "missingScheduleScoreWithExactWeeklyRows": 0,
-            "scoreObservedNoAcceptedPlayerRows": 1,
+            "scoreObservedNoAcceptedPlayerRows": 0,
             "scoreObservedNoAcceptedButExactWeeklyRows": 0,
-            "scoreObservedWithAcceptedPlayerRows": 0
+            "scoreObservedWithAcceptedPlayerRows": 1
           }
         },
         "rule": "Kickoff at least six hours earlier; schedule score and source-native player rows, not independent final or settlement proof."

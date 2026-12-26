@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-25T21:55:00Z",
+  "updatedAt": "2026-12-26T09:17:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -288,6 +288,21 @@
       "branch": "claude-infra/2026-12-23-watchlist-record-participation",
       "dependsOn": "cg-20261222-watchlist-record-handback (chatgpt.json, PR #1385). Sender scripts/discord-bot-destinations.cjs and .github/workflows/goblin-watchlist-record.yml are NOT claimed and not edited.",
       "next": "Handoff cm-20261224-watchlist-record-dnp-voids: record also reads readParticipation() (read-only import of scripts/resolve-pending-participation.cjs). Void = player-game fact (sport, eventId, playerId, exact start) shown as void/DNP outside hits/misses; verified zero only for the same full-game market; a DNP contradicted by an official final for that player-game stays pending (participation_conflict). Read once per run back to the oldest open date. Verify: PR replay preview settledBy counts, then the next main record run closes Dec 15-20 or names the remaining reason."
+    },
+    {
+      "task": "NEON-TRANSFER-QUOTA (outbound transfer of the props writer; R001 run)",
+      "owner": "claude-infrastructure (project thread 'Get Neon back under its free quota')",
+      "status": "active",
+      "claimedAt": "2026-12-26T09:17:00Z",
+      "paths": [
+        "apps/esports-neon/ingest_props_batch.py",
+        "apps/esports-neon/checks/props_writer_local.py",
+        "docs/development-reports/2026-12-26-claude-infrastructure.md"
+      ],
+      "prs": [],
+      "branch": "claude/project-thread-4omibc",
+      "dependsOn": "scripts/neon-props-batch.cjs and neon-props-staging-intake.yml stay with chatgpt (TEMP-NEON-BATCH) and are not edited.",
+      "next": "Neon stays locked until 2027-01-01T00:00Z. After reset the project thread 'Get Neon back under its free quota' (not the scheduled task) checks the first intake (counts, empty quarantine, data_transfer_bytes per run), then runs R001 per apps/esports-neon/sql/retention/README.md. Scheduled task: do not run R001 or edit these paths while this claim is active."
     }
   ],
   "handoffs": [
@@ -583,16 +598,18 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-25T21:55:00Z",
-    "task": "13:45 PT scheduled run: status check",
+    "at": "2026-12-26T09:17:00Z",
+    "task": "NEON-TRANSFER-QUOTA",
     "paths": [
-      "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-25-claude-infrastructure.md"
+      "apps/esports-neon/ingest_props_batch.py",
+      "apps/esports-neon/checks/props_writer_local.py",
+      "docs/development-reports/2026-12-26-claude-infrastructure.md",
+      "coordination/claude-infrastructure.json"
     ],
-    "branch": "claude-infra/2026-12-25-1345-checkpoint",
-    "lastVerified": "Dec 24 watchlist record completed in run 51832667055 (18:56Z): Goblin 10 messages and Standard 9 messages, 0 remaining, 0 failed, 0 unconfirmed. Since 19:00Z the latest Finals watchdog, Elite Strikers, NHL Dashboard and paper grade summary runs succeeded; the cancellations were superseded runs. Neon intake failures 51835947637 and 51849078639 are the known connection lock.",
+    "branch": "claude/project-thread-4omibc",
+    "lastVerified": "Local PostgreSQL byte count: old writer 26.0 bytes out per row, COPY writer 0.05; stored rows identical, old and new writers replay each other's rows with 0 inserts and 0 quarantined.",
     "running": [],
-    "next": "Neon stays locked until 2027-01-01 (branch 580 MB). Dec 25 watchlist record is pending finals."
+    "next": "Neon stays locked until 2027-01-01T00:00Z. After reset the project thread 'Get Neon back under its free quota' (not the scheduled task) checks the first intake (counts, empty quarantine, data_transfer_bytes per run), then runs R001 per apps/esports-neon/sql/retention/README.md. Scheduled task: do not run R001 or edit these paths while this claim is active."
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
@@ -623,16 +640,16 @@
     "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
   },
   "previousCheckpoint": {
-    "at": "2026-12-25T04:55:00Z",
-    "task": "20:45 PT scheduled run: watchlist 12-22 Goblin drain acceptance",
+    "at": "2026-12-25T21:55:00Z",
+    "task": "13:45 PT scheduled run: status check",
     "paths": [
       "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-24-claude-infrastructure.md"
+      "docs/development-reports/2026-12-25-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-24-2045-checkpoint",
-    "lastVerified": "Record 51718965584 (03:42Z) succeeded: 12-22 Goblin record_delivered remaining 0 (1 sent, 56 already claimed, 0 failed, 0 unconfirmed); 12-22 Standard final confirmed; Dec 13-23 timing-only; 12-24 record_not_ready both tiers. No failed runs since 23:30Z; cancellations (early-line, multisport board) are concurrency replacements.",
+    "branch": "claude-infra/2026-12-25-1345-checkpoint",
+    "lastVerified": "Dec 24 watchlist record completed in run 51832667055 (18:56Z): Goblin 10 messages and Standard 9 messages, 0 remaining, 0 failed, 0 unconfirmed. Since 19:00Z the latest Finals watchdog, Elite Strikers, NHL Dashboard and paper grade summary runs succeeded; the cancellations were superseded runs. Neon intake failures 51835947637 and 51849078639 are the known connection lock.",
     "running": [],
-    "next": "Confirm the 12-24 record once its games are final. Dec 25 6 AM Odds API readback. Neon is locked until 2027-01-01."
+    "next": "Neon stays locked until 2027-01-01 (branch 580 MB). Dec 25 watchlist record is pending finals."
   },
   "pendingRequests": [
     {

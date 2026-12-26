@@ -427,3 +427,18 @@ t("goalie assist stays held without exact summary, with conflicting identity, cl
   const f=goalieAssistFixture();change(f);a.throws(()=>P.parse(f.html,f.game,f.landing,f.expected));
  }
 });
+
+t("a same-team goalie scorer requires independently counted exact summary goal and assist credits",()=>{
+ const f=goalieAssistFixture();
+ f.game.playerByGameStats.awayTeam.forwards[0].powerPlayGoals=0;
+ const g=f.landing.summary.scoring[0].goals[0];g.playerId=501;g.assists=[{playerId:1}];g.strength="ev";
+ f.html=f.html.replace("KEEPER, GOALIE</td><td>0</td><td>1</td><td>1","KEEPER, GOALIE</td><td>1</td><td>0</td><td>1");
+ const r=P.parse(f.html,f.game,f.landing,f.expected);
+ a.equal(r.length,36);a.equal(r.some(x=>x.playerId==="501"),false);
+ a.equal(r.reduce((s,x)=>s+x.powerPlayPoints,0),0);
+ // Contradicting goalie goals, assists or points remain held.
+ for(const suffix of ["0</td><td>1</td><td>1","1</td><td>1</td><td>2","2</td><td>0</td><td>2","1</td><td>0</td><td>2"]){
+  const q=structuredClone(f);q.html=q.html.replace("KEEPER, GOALIE</td><td>1</td><td>0</td><td>1","KEEPER, GOALIE</td><td>"+suffix);
+  a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));
+ }
+});

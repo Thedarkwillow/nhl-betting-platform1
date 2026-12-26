@@ -28,11 +28,16 @@ function matchDoc(m,observedAt){
   leagueId:int(m.leagueid)?m.leagueid:null,seriesId:int(m.series_id)?m.series_id:null,seriesType:int(m.series_type)?m.series_type:null,patch:int(m.patch)?m.patch:null,
   radiantTeamId:rt,direTeamId:dt,radiantWin:m.radiant_win,radiantScore:int(m.radiant_score)?m.radiant_score:null,direScore:int(m.dire_score)?m.dire_score:null,players};
 }
+// Rate-limit headers of a response, integers only (e.g. x-rate-limit-remaining-day). The receipt keeps the last values seen, so
+// the free allowance is read from OpenDota itself. Nothing here changes the request cap or the pacing.
+function rateLimits(headers){const out={};if(typeof headers?.forEach!=="function")return out;
+ headers.forEach((v,k)=>{if(/^(x-)?rate-?limit-[a-z-]{1,40}$/i.test(k)&&/^-?\d{1,9}$/.test(String(v).trim()))out[k.toLowerCase()]=Number(v);});return out;}
 async function collect(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=150,gap=2000}={}){
  const archivedKeys=[];
  const report={kind:"opendota_pro_history_run_v1",requests:0,stopped:null,pages:0,listed:0,alreadyDone:0,archived:0,rejected:{},cursorFrom:null,cursorTo:null,oldestStart:null,paidRequests:0};
  const get=async url=>{if(report.requests>=maxRequests){report.stopped="request_cap";return null;}if(report.requests)await pause(gap);report.requests++;
   const r=await client(url,{headers:{Accept:"application/json","User-Agent":"nhl-betting-platform1-research/1.0"},signal:AbortSignal.timeout(30000)});
+  const seen=rateLimits(r.headers);if(Object.keys(seen).length){report.rateLimitFirst??=seen;report.rateLimitLast=seen;}
   if(r.status===429||r.status===403){report.stopped="http_"+r.status;return null;}if(r.status!==200)return {status:r.status};return {status:200,bytes:Buffer.from(await r.arrayBuffer())};};
  // Checkpoint chain: the lowest match id reached so far.
  let n=0,cursor=null;for(;;){const c=await a.read(CURSOR+(n+1)+".json",{missingOk:true});if(!c)break;n++;cursor=JSON.parse(c.toString()).lowestMatchId;}
@@ -76,4 +81,4 @@ async function readAll(a,{maxParts=5000,concurrency=16}={}){const keys=[];for(le
  await Promise.all(Array.from({length:Math.max(1,Math.min(concurrency,keys.length))},worker));
  return out.filter(d=>d!==undefined);}
 if(require.main===module)collect(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"opendota_history_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={matchDoc,collect,readAll,BASE};
+module.exports={matchDoc,rateLimits,collect,readAll,BASE};

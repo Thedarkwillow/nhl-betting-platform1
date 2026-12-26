@@ -14,7 +14,7 @@ test("expected, wrong native player id, duplicate team or post-observation clock
 });
 test("primary precedence is team-wide; adverse status never overridden",()=>{const rows=B.normalize(source(),[e],at,date).rows;a.equal(B.fallback([rows[0]],rows).length,5);a.equal(B.fallback([{...rows[0],providerStatus:"reported",kind:"out",reportScope:"current_team_injury_report"}],rows).length,5);a.equal(B.fallback([],rows.slice(0,4)).length,0);});
 test("free-only and budget gates are fail-closed; one request round trip, no retry",async()=>{
- const r=archive();let requests=0;const client=async()=>{requests++;return {ok:true,headers:{get:()=>null},arrayBuffer:async()=>Buffer.from(JSON.stringify(source()))};};
+ const r=archive();let requests=0;const client=async()=>{requests++;return {ok:true,headers:{get:k=>({"x-credits-used":"2","x-credits-remaining":"498"})[k]??null},arrayBuffer:async()=>Buffer.from(JSON.stringify(source()))};};
  const opts={clock:()=>at,events:[e],primary:[],client,protect:()=>false};
  a.equal((await B.collect(r,{...opts,env:{}})).status,"free_allowance_or_credential_unverified");a.equal(requests,0);
  a.equal((await B.collect(r,{...opts,env})).status,"backup_readback_verified");a.equal(requests,1);
@@ -36,7 +36,7 @@ test("no call during protected window, stale source or primary coverage",async()
  a.equal((await B.collect(r,{...opts,protect:()=>false})).status,"primary_or_backup_already_covers");
 });
 test("immutable reader supplies fallback five to existing lineup consumer",async()=>{
- const r=archive(),client=async()=>({ok:true,headers:{get:()=>null},arrayBuffer:async()=>Buffer.from(JSON.stringify(source()))});
+ const r=archive(),client=async()=>({ok:true,headers:{get:k=>({"x-credits-used":"2","x-credits-remaining":"498"})[k]??null},arrayBuffer:async()=>Buffer.from(JSON.stringify(source()))});
  await B.collect(r,{clock:()=>at,events:[e],primary:[],client,protect:()=>false,env});
  const diagnostics={},rows=await require("../scripts/role-propline-archive-reader.cjs").read(r,"NBA",at,{diagnostics});
  a.equal(rows.length,10);a.equal(diagnostics.dunkLineupAdmittedRows,10);a.ok(rows.every(x=>x.source==="DunkAPI"));
@@ -48,10 +48,18 @@ test("automatic trigger requires retained valid primary hold; waits near game wi
  r.map.set("morning/propline-lineups-v1/quota_hold/2026-12-26.json",Buffer.from(JSON.stringify({status:"free_quota_unverified",observedAt:"2026-12-26T00:10:00Z"})));
  const z=await B.runNear(r,opts);a.equal(z.requests,1);a.equal(calls,1);
 });
-test("month credit reservation prevents another distinct time slot after uncertain first result",async()=>{
+test("unverified quota hold prevents another distinct time slot after uncertain first result",async()=>{
  const r=archive();let calls=0;const client=async()=>{calls++;throw Error("unknown");};
  await B.collect(r,{clock:()=>at,events:[e],primary:[],client,protect:()=>false,env});
  const later="2026-12-27T00:00:00Z",next={...e,eventId:"22601217",startAt:"2026-12-27T00:25:00Z"};
  const q=await B.collect(r,{clock:()=>later,events:[next],primary:[],client,protect:()=>false,env});
- a.equal(q.status,"monthly_free_budget_exhausted");a.equal(calls,1);
+ a.equal(q.status,"unverified_free_quota_hold");a.equal(calls,1);
+});
+
+test("missing provider credits headers holds further calls even if response body exists",async()=>{
+ const r=archive();let calls=0;const client=async()=>{calls++;return {ok:true,headers:{get:()=>null},arrayBuffer:async()=>Buffer.from(JSON.stringify(source()))};};
+ const opts={clock:()=>at,events:[e],primary:[],client,protect:()=>false,env};
+ a.equal((await B.collect(r,opts)).status,"free_quota_response_unverified");
+ a.equal((await B.collect(r,opts)).status,"unverified_free_quota_hold");
+ a.equal(calls,1);a.equal((await B.read(r,at)).length,0);
 });

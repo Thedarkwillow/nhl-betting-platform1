@@ -6,7 +6,7 @@ const dt=Date.parse,M=60000,Q=15*M,H=60*M,sha=b=>createHash("sha256").update(b).
 const valid=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),bytes=x=>Buffer.from(JSON.stringify(x)+"\n");
 const URL="https://mcp.dunkapi.com/v1/get_starting_lineups";
 const ROOT="morning/dunk-nba-lineup-backup-v1/",KIND="restricted_dunk_nba_lineups_v1";
-const RECEIPT="restricted_dunk_nba_lineup_receipt_v1",CLAIM="restricted_dunk_nba_free_claim_v1";
+const RECEIPT="restricted_dunk_nba_lineup_receipt_v1",CLAIM="restricted_dunk_nba_free_claim_v1",QUOTA="restricted_dunk_nba_free_quota_v1";
 const et=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
 const pt=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
 const day=t=>et.format(new Date(t)),slot=t=>ROOT+new Date(Math.floor(dt(t)/Q)*Q).toISOString().slice(0,16).replace("T","/").replace(":","/");
@@ -64,9 +64,11 @@ async function read(a,at){
  for(let i=0;i<6;i++){
   const k=slot(new Date(dt(at)-i*Q).toISOString()),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;
   const r=JSON.parse(rb);
-  if(r.kind!==RECEIPT||!valid(r.digest)||!Number.isFinite(clock(r.retainedAt)))throw Error("dunk_lineup_receipt");
+  if(r.kind!==RECEIPT||!valid(r.digest)||!valid(r.quotaDigest)||!Number.isFinite(clock(r.retainedAt)))throw Error("dunk_lineup_receipt");
   if(clock(r.retainedAt)>dt(at))continue;
   if(dt(at)-clock(r.retainedAt)>75*M)return [];
+  const qb=await a.read(k+"/quota.json");if(!qb||sha(qb)!==r.quotaDigest)throw Error("dunk_lineup_quota_digest");
+  const q=JSON.parse(qb);if(q.kind!==QUOTA||![0,2].includes(q.creditsUsed)||!Number.isSafeInteger(q.creditsRemaining)||q.creditsRemaining<0||q.creditsRemaining>500||!(clock(q.observedAt)<=clock(r.retainedAt)))throw Error("dunk_lineup_quota_contract");
   const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest)throw Error("dunk_lineup_digest");
   const p=JSON.parse(b);if(p.kind!==KIND||p.sourceUrl!==URL||!valid(p.sourceDigest)||!Array.isArray(p.events)||p.positiveParticipationVerified!==false||!(clock(p.observedAt)<=clock(r.retainedAt))||slot(p.observedAt)!==k)throw Error("dunk_lineup_packet");
   const raw=await a.read(k+"/raw-"+p.sourceDigest+".json");if(!raw||sha(raw)!==p.sourceDigest)throw Error("dunk_lineup_raw_digest");
@@ -92,19 +94,35 @@ async function collect(a,{clock:now=()=>new Date().toISOString(),env=process.env
  const existing=await read(a,at).catch(()=>null);if(existing===null)return {...out,status:"backup_archive_read_failed"};
  const seen=new Set([...primary,...existing].filter(x=>x.providerStatus==="confirmed"&&!x.reportScope).map(sameTeam));
  if(near.every(e=>e.teams.every(t=>seen.has(sameTeam({eventId:e.eventId,startAt:e.startAt,team:t.code})))))return {...out,status:"primary_or_backup_already_covers"};
- const date=day(dt(at)),k=slot(at);
+ const date=day(dt(at)),k=slot(at),budgetRoot=ROOT+"budget-month/"+date.slice(0,7);
+ if(await a.read(budgetRoot+"/hold.json",{missingOk:true}))return {...out,status:"unverified_free_quota_hold"};
  if(!await a.putIfAbsent(k+"/claim.json",bytes({kind:CLAIM,at,date,maxFreeCredits:2})))return {...out,status:"slot_already_claimed"};
  let reserved=false;
  for(let i=0;i<4;i++){if(await a.putIfAbsent(ROOT+"budget/"+date+"/"+i+".json",bytes({kind:CLAIM,at,date,slot:k,maxFreeCredits:2}))){reserved=true;break;}}
  if(!reserved)return {...out,status:"daily_free_budget_exhausted"};
- let monthly=false;const limit=Math.min(124,Math.floor(Number(env.NBA_DUNK_LINEUPS_FREE_REMAINING)/2));
- for(let i=0;i<limit;i++){if(await a.putIfAbsent(ROOT+"budget-month/"+date.slice(0,7)+"/"+i+".json",bytes({kind:CLAIM,at,date,slot:k,maxFreeCredits:2}))){monthly=true;break;}}
+ let monthly=null;const limit=Math.min(124,Math.floor(Number(env.NBA_DUNK_LINEUPS_FREE_REMAINING)/2));
+ for(let i=0;i<limit;i++){
+  const mk=budgetRoot+"/"+i,b=bytes({kind:CLAIM,at,date,slot:k,maxFreeCredits:2});
+  if(await a.putIfAbsent(mk+".json",b)){monthly={mk,digest:sha(b)};break;}
+  // A prior reservation without a verified provider outcome might still be
+  // in flight or have charged. Do not skip ahead to another budget token.
+  const [c,r]=await Promise.all([a.read(mk+".json"),a.read(mk+".response.json",{missingOk:true})]);
+  let q;try{q=JSON.parse(r??"null");}catch{}
+  if(!c||q?.kind!==QUOTA||q.claimDigest!==sha(c)||![0,2].includes(q.creditsUsed)||!Number.isSafeInteger(q.creditsRemaining)||q.creditsRemaining<2||q.creditsRemaining>500||!(clock(q.observedAt)<=dt(at)))return {...out,status:"prior_free_quota_unverified_or_depleted"};
+ }
  if(!monthly)return {...out,status:"monthly_free_budget_exhausted"};
  if(protect(dt(now()))||day(dt(now()))!==date||slot(now())!==k)return {...out,status:"clock_changed_after_reservation",maxFreeCreditsReserved:2};
  out.requests=1;out.maxFreeCreditsReserved=2;
+ const hold=async reason=>{try{await a.putIfAbsent(budgetRoot+"/hold.json",bytes({kind:"restricted_dunk_free_quota_hold_v1",observedAt:now(),reason}));}catch{}return {...out,status:reason};};
  try{
   const response=await client(URL,{method:"POST",headers:{"x-api-key":env.NBA_DUNKAPI_API_KEY,Accept:"application/json","Content-Type":"application/json"},redirect:"error",signal:AbortSignal.timeout(15000),body:JSON.stringify({date})});
-  if(!response.ok)return {...out,status:"provider_http_"+response.status};
+  if(!response.ok)return hold("provider_http_"+response.status);
+  const used=response.headers?.get("x-credits-used"),remaining=response.headers?.get("x-credits-remaining");
+  if(!/^(0|2)$/.test(used??"")||!/^\d+$/.test(remaining??"")||Number(remaining)>500)return hold("free_quota_response_unverified");
+  const quota=bytes({kind:QUOTA,observedAt:now(),claimDigest:monthly.digest,creditsUsed:Number(used),creditsRemaining:Number(remaining)});
+  const quotaDigest=sha(quota);if(!await a.putIfAbsent(k+"/quota.json",quota)||!quota.equals(await a.read(k+"/quota.json"))||!await a.putIfAbsent(monthly.mk+".response.json",quota)||!quota.equals(await a.read(monthly.mk+".response.json")))return hold("free_quota_readback_unverified");
+  out.actualFreeCreditsUsed=Number(used);out.reportedRemainingCredits=Number(remaining);
+  if(Number(remaining)<2)await a.putIfAbsent(budgetRoot+"/hold.json",bytes({kind:"restricted_dunk_free_quota_hold_v1",observedAt:now(),reason:"insufficient_remaining_credits"}));
   if(Number(response.headers?.get("content-length")??0)>2e6)return {...out,status:"response_too_large"};
   const raw=Buffer.from(await response.arrayBuffer());if(raw.length>2e6)return {...out,status:"response_too_large"};
   const observedAt=now();if(slot(observedAt)!==k||protect(dt(observedAt)))return {...out,status:"response_clock_changed"};
@@ -114,10 +132,10 @@ async function collect(a,{clock:now=()=>new Date().toISOString(),env=process.env
    await a.putIfAbsent(key,b);const got=await a.read(key);if(!got||!b.equals(got))throw Error("dunk_lineup_readback");
   }
   const retainedAt=now();if(slot(retainedAt)!==k||protect(dt(retainedAt))||!near.some(e=>dt(retainedAt)<clock(e.startAt)-15*M))return {...out,status:"receipt_cutoff"};
-  const rb=bytes({kind:RECEIPT,digest,retainedAt});
+  const rb=bytes({kind:RECEIPT,digest,retainedAt,quotaDigest});
   if(!await a.putIfAbsent(k+"/receipt.json",rb)||!rb.equals(await a.read(k+"/receipt.json")))throw Error("dunk_lineup_receipt_readback");
   return {...out,status:"backup_readback_verified",...normalized.stats,rows:normalized.rows.length,admittedRows:normalized.rows.filter(x=>dt(retainedAt)<clock(x.startAt)-15*M).length};
- }catch{return {...out,status:"request_attempted_outcome_unverified"};}
+ }catch{return hold("request_attempted_outcome_unverified");}
 }
 async function runNear(a,{now=()=>Date.now(),sleep=ms=>new Promise(r=>setTimeout(r,ms)),env=process.env,identity=null,pull=collect,requireHold=env.GITHUB_EVENT_NAME==="workflow_run"}={}){
  const initial=new Date(now()).toISOString(),out={status:"not_attempted",requests:0,paidRequests:0,freeCreditsReserved:0,pulls:[]};

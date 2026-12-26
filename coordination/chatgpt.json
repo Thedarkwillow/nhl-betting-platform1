@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-26T10:54:19Z",
+  "updatedAt": "2026-12-26T11:51:07Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -350,7 +350,8 @@
         "scripts/neon-props-batch.cjs",
         "test/neon-props-batch.test.cjs",
         ".github/workflows/neon-props-staging-intake.yml",
-        "docs/development-reports/2026-12-20-neon-intake-repair.md"
+        "docs/development-reports/2026-12-20-neon-intake-repair.md",
+        "docs/development-reports/2026-12-26-neon-staging-transfer-hold.md"
       ],
       "prs": [
         1290,
@@ -362,8 +363,8 @@
         "expiresAt": "2026-12-22T14:51:00Z",
         "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job. #1288 merged a968bd7b; exact paths checked against all open PRs, no unresolved overlap for history-only and Neon batch; original lane updates remain Dec17; no active history validation or Neon intake run at check."
       },
-      "lastVerified": "Dec 21 08:12 PT existing ordinary staging run 50840816599 job 156912185020 succeeded props_written_staging: 29 docs, 108695 prior grade receipts verified, 1 new qualification run/675 slices inserted, 0 new offers, predictions or grades; quarantine empty; no production DB write. Batch 206 slices outside staging schema, 1095 probabilities out of range, 20565 secondary odds rows skipped. This is staging receipt evidence, not full ingestion or approval.\nOwner-authorized current handoff scope only. Neon transfer HTTP402; no database access or writes in this turn.\nDec22 22:49 PT #1453 exact head c9cba889 merged ebc041358954b87f24fc55db5ea2f20a6d95899a after five applicable successes (2 intentional skips). Explicit handoff ci-20261222-props-change-only implemented. Local 10/10. Actual staging locked HTTP402; no acceptance or deletion.",
-      "next": "Infra R001 remains separate and unexecuted; no Neon access or new plan. Verify ordinary staging readback after availability with existing caps; 45-day rollover bounded re-emission and quarantine caveat retained. No frozen or raw archive change.",
+      "lastVerified": "Dec 21 08:12 PT existing ordinary staging run 50840816599 job 156912185020 succeeded props_written_staging: 29 docs, 108695 prior grade receipts verified, 1 new qualification run/675 slices inserted, 0 new offers, predictions or grades; quarantine empty; no production DB write. Batch 206 slices outside staging schema, 1095 probabilities out of range, 20565 secondary odds rows skipped. This is staging receipt evidence, not full ingestion or approval.\nOwner-authorized current handoff scope only. Neon transfer HTTP402; no database access or writes in this turn.\nDec22 22:49 PT #1453 exact head c9cba889 merged ebc041358954b87f24fc55db5ea2f20a6d95899a after five applicable successes (2 intentional skips). Explicit handoff ci-20261222-props-change-only implemented. Local 10/10. Actual staging locked HTTP402; no acceptance or deletion.\nDec26 03:50 PT: ordinary run 51939536345 job 160586683226 built 414453 offers, 1157654 predictions, 304593 grades, then connection refused due quota. Infra report confirms staging locked until 2027-01-01T00:00Z, and explicit workflow path retained by ChatGPT. Red→green test of exact workflow UTC hold/pre-check; 11 focused tests pass. Scope chatgpt/neon-staging-transfer-hold-20261226-0351; no DB connection or retention work.",
+      "next": "Check exact hosted CI, clean mergeability and normal automatic skip receipt before Jan1. At reset ordinary pinned staging intake is eligible under previous flag and protected-window gates; Infra project thread owns first intake verification and owner-approved R001. Do not dispatch, perform R001, access Neon or change the plan.",
       "dependsOn": "Existing staging flag and pinned staging roles only; main #1290 already merged. Standing owner transfer Dec21; production DB remains protected."
     },
     {

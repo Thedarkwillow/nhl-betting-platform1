@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-26T07:51:58Z",
+  "updatedAt": "2026-12-26T08:52:22Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -1038,6 +1038,20 @@
       "next": "Verify hosted applicable checks then merge clean exact head, inspect subsequent ordinary watchdog receipts; no duplicate run or new source requests.",
       "dependsOn": "Current main and all lane claims/open head changed paths checked before scoped writes. Existing watchdog schedule and frozen grading preserved.",
       "prs": []
+    },
+    {
+      "task": "RP-PENDING-BACKLOG-128 / RP-PAPER-DAILY-GRADE-65 — ACTIVE NFL NATIVE SOURCE READINESS",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/public-nfl-native-history.py",
+        "test/test_public_nfl_native_history.py",
+        "docs/development-reports/2026-12-26-nfl-native-readiness.md"
+      ],
+      "prs": [],
+      "lastVerified": "Dec 26 00:14 PT pending backlog report 9,591 NFL overdue missing exact official final observations, 28,049 future/recent across sports, zero exact recovery. Native public intake #51913540927 reported 228 completed schedule scores and 15,576 player-game rows at Dec25 23:13 PT. No source lag stage established beyond archive absence. Three focused fixture cases and existing native suite 7/7 pass; attempted feed cannot replace an earlier accepted final/player-market packet with omissions or contradictory keys; counts-only due schedule-vs-weekly-source diagnostics.",
+      "next": "Check exact current PR hosted CI and clean mergeability, no competing native history job; observe next eligible existing production native intake counts by UTC start date and exact source stage. Keep Models-owned grading and frozen prediction paths unchanged; never infer final or DNP from elapsed kickoff alone.",
+      "dependsOn": "Existing public nflverse-native schedule, weekly stats and roster fetch only; no extra request, payment, protected-window mutation, private repository or model change."
     }
   ],
   "handoffs": [

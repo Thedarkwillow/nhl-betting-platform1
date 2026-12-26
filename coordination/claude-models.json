@@ -622,6 +622,28 @@
       ],
       "note": "Corrects the Dec 22 early-line report: Underdog 'balanced' lines with changed payouts were counted as Standard. The 71% NHL strong-lean figure is 68.7% at an average 0.75x, 51.4% after payouts (read-only run 51923471867). NHL Standard opening-line rule fixed for games from 2026-12-27: frozen V1, at least 10 points from 50%, first line seen without a polling gap, neutral payout. Do not change it midway.",
       "next": "Open to the scheduled Models task: plan step 1, payout-adjusted hit rate as an informational field per Underdog slice in the qualification report (gate unchanged). Around mid-January rerun the preview for the fixed NHL rule once 300 picks over 15 slates are graded. No jobs are running."
+    },
+    {
+      "task": "EARLY-LINE-WATCH / EARLY-LINE-PICKS",
+      "status": "active",
+      "owner": "claude-models (project thread, Willow's request 2026-12-26 09:07Z: publish early-line picks as props drop, all covered sports and markets)",
+      "claimedAt": "2026-12-26T09:13:12Z",
+      "branch": "claude/project-thread-0b80yn",
+      "paths": [
+        "src/early-line-picks.cjs",
+        "scripts/early-line-picks.cjs",
+        "test/early-line-picks.test.cjs",
+        ".github/workflows/early-line-picks.yml",
+        ".github/workflows/early-line-score.yml (one step after combine)",
+        "scripts/early-line-keeper.cjs (daily grade dispatch)",
+        "scripts/discord-bot-destinations.cjs (one new earlyLineResearch/earlyLineRecord item type only)",
+        "docs/development-reports/2026-12-26-early-line-picks.md"
+      ],
+      "note": "Freezes each pick with its first-seen time and line before it is sent, sends it to the existing per-platform new-prop channels with its own per-sport limit, and grades it. Everything is labelled research while no slice is independently calibrated; no gate, frozen model, frozen forecast, watchlist route or recommendations route changes. Does not touch the fixed NHL opening-line rule in SELLABLE-HIT-RATE-PLAN. ChatGPT review after owner reported Claude weekly limit: respect existing no-Demon instruction per actual side tier, prevent disabled-tier replays, correct gate and game caps to actual side tier; all 12 targeted tests pass.",
+      "next": "Implement, run the read-only preview on the PR, merge outside protected windows, then verify one live freeze, one Discord receipt and the first graded slate.",
+      "prs": [
+        1615
+      ]
     }
   ],
   "handoffs": [
@@ -927,6 +949,25 @@
       "task": "RP-FULL-CONTEXT-MODEL-78",
       "request": "Two small edits in your claimed paths, made at Willow's direct request to fix the remaining gaps: (1) scripts/collect-propline-lineups.cjs accepts an identical quota receipt as zero usage, because one uncounted historical call held all PropLine sources for a full UTC day (51868387664); (2) src/nhl-power-play-evidence.cjs accepts C/L/R differences when sweater and full name match. No hold was reset. Please rebase open work on these files and report any provider evidence that contradicts (1).",
       "status": "open"
+    },
+    {
+      "id": "cm-20261226-early-line-picks-discord",
+      "to": "chatgpt",
+      "cc": [
+        "claude-infrastructure"
+      ],
+      "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
+      "status": "open",
+      "at": "2026-12-26T09:13:12Z",
+      "request": "At Willow's request this lane adds one item type to scripts/discord-bot-destinations.cjs: early-line research picks to the existing newProps channel of each platform, at most two messages per platform and sport per run, counted apart from the shared four-message limit so no sport is starved. Watchlists, named observations, recommendations and the full-context boundary are unchanged. Please rebase open work on that file."
+    },
+    {
+      "id": "cm-20261226-early-line-picks-esports",
+      "to": "claude-esports",
+      "task": "ESPORTS-NEW-PROP-WATCH",
+      "status": "open",
+      "at": "2026-12-26T09:13:12Z",
+      "request": "For information: early-line picks for NBA, NHL and NFL are frozen and sent by scripts/early-line-picks.cjs. Esports is not included because your lane owns the new-prop watch. If you want esports picks on the same path, reply with the archive your new-prop forecasts are frozen in; no action is needed otherwise."
     }
   ],
   "acknowledged": [

@@ -66,3 +66,11 @@ jobs:
           EARLY_LINE_COMBINE: v1;v2;v3;v4
           NODE_OPTIONS: --max-old-space-size=8192
         run: node scripts/early-line-score.cjs
+      # Read by the next Discord delivery (within 15 minutes). Never changes the forecasts written above.
+      - name: Freeze early-line research picks from the new forecasts (restricted archive; counts only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/early-line-picks.cjs freeze

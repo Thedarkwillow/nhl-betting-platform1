@@ -18,6 +18,9 @@ const incompleteContext=require("../src/incomplete-context-research.cjs"),incomp
 const freshBoard=require("./fresh-watchlist-board.cjs");
 const verifiedRoutes=new WeakMap(),verifiedStandardRoutes=new WeakMap();
 const WATCHLIST_DESTS=new Set(["goblinWatchlist","standardWatchlist"]);
+// Early-line research picks and their results (scripts/early-line-picks.cjs). They carry their own per-sport limit, so
+// they neither use nor are held back by the shared four-message limit. Always the new-props channel, never recommendations.
+const EARLY_TYPES=new Set(["earlyLineResearch","earlyLineRecord"]);
 const watchlistChannel=(cfg,dest)=>dest==="goblinWatchlist"?cfg.watchlist:dest==="standardWatchlist"?cfg.standardWatchlist:null;
 const hash=x=>createHash("sha256").update(x).digest("hex");
 function config(env){
@@ -449,12 +452,16 @@ async function recoverDelivery(a,token,channel,base,it,client,botId,now,record,c
   const got=await a.read(key);if(!Buffer.isBuffer(got)||!got.equals(bytes))return fail("receipt_readback_unverified");return true;
  }catch{return fail("recovery_read_or_write_failed");}
 }
-async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false,windowException=null,record=null,researchDeadline=Infinity}={}){
+async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,production=false,windowException=null,record=null,earlyConfirm=null,researchDeadline=Infinity}={}){
  if(windowException!==null&&items.some(it=>it.dest!=="goblinWatchlist"||it.deliveryType==="incompleteContextResearch"))throw Error("window_exception_scope");
  const blocked=t=>protectedWindow(t)&&!watchlistWindowException(t,windowException);
  const token=env.DISCORD_BOT_TOKEN,res={sent:0,alreadyClaimed:0,unconfirmedClaims:0,failed:0,expired:0,byDest:{},routingMode:cfg.split?"split":"legacy",byRoute:{},researchDispositionByRoute:{}};
  const sentMembers=[];Object.defineProperty(res,"sentMembers",{value:sentMembers,enumerable:false});
- const capSent={};let recoveryAttempts=0;
+ const capSent={};let recoveryAttempts=0,earlySent=0;
+ const early=it=>EARLY_TYPES.has(it.deliveryType);
+ // A posted pick must be marked before anything else is sent, or it would never be graded.
+ const markEarly=async(it,at)=>{if(!early(it))return true;try{await earlyConfirm(a,it,at);return true;}catch{res.earlyConfirmFailed=true;res.failed++;return false;}};
+ if(items.some(early)&&(typeof earlyConfirm!=="function"||items.some(it=>early(it)&&it.dest!=="newProps")))throw Error("early_line_contract");
  const markResearch=(it,outcome)=>{
   if(!["watchlistBatch","incompleteContextResearch"].includes(it.deliveryType))return;
   const tier=it.dest==="standardWatchlist"?"standard":it.dest==="goblinWatchlist"?"goblin":"unverified";
@@ -473,6 +480,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   if(!production||recoveryAttempts>=10){recoveryCount("recovery_budget_or_mode");res.unconfirmedClaims++;markResearch(it,"unconfirmedClaims");return;}
   recoveryAttempts++;
   if(!await recoverDelivery(a,token,channel,base,it,client,botId,now,record,recoveryCount)){res.unconfirmedClaims++;markResearch(it,"unconfirmedClaims");return;}
+  if(!await markEarly(it,now()))return;
   res.recoveredClaims=(res.recoveredClaims??0)+1;res.alreadyClaimed++;markResearch(it,"alreadyClaimed");
  };
  if(production&&(!cfg.verifiedSchema||cfg.status!=="enabled"||!snow(botId)))throw Error("production_config_unverified");
@@ -486,16 +494,16 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   // No numeric cap on research watchlists. Normal movement/recommendation and results routes retain their existing caps.
   const watchSent=(res.byDest.goblinWatchlist??0)+(res.byDest.standardWatchlist??0);
   const tier=it.dest==="standardWatchlist"?"standard":"goblin";
-  const early=WATCHLIST_DESTS.has(it.dest)?(tier==="standard"?verifiedStandardRoutes:verifiedRoutes).get(cfg):null,pre=early?routing.selectRoute(it,early.active,tier):null;
+  const watchRoutes=WATCHLIST_DESTS.has(it.dest)?(tier==="standard"?verifiedStandardRoutes:verifiedRoutes).get(cfg):null,pre=watchRoutes?routing.selectRoute(it,watchRoutes.active,tier):null;
   const capKey=pre?.status==="routed"?tier+"."+pre.key:it.dest;
-  if(production&&!research&&(WATCHLIST_DESTS.has(it.dest)?(capSent[capKey]??0)>=4:res.sent-watchSent>=4))continue;
+  if(production&&!research&&!early(it)&&(WATCHLIST_DESTS.has(it.dest)?(capSent[capKey]??0)>=4:res.sent-watchSent-earlySent>=4))continue;
   if(!(DESTS.includes(it.dest)||WATCHLIST_DESTS.has(it.dest)&&watchlistChannel(cfg,it.dest)&&it.platform==="PrizePicks"&&["namedObservation","watchlistBatch","watchlistRecord","watchlistTest","incompleteContextResearch"].includes(it.deliveryType))||!digest(it.id)||typeof it.content!=="string"||!it.content||it.content.length>1900)throw Error("invalid_delivery_item");
   if(it.expiresAt!==undefined&&!(it.expiresAt>now())){res.expired++;markResearch(it,"expired");continue;}
   const verified=verifiedRoutes.get(cfg);
   if(WATCHLIST_DESTS.has(it.dest)&&(env.REQUIRE_GOBLIN_ROUTES==="1"&&!verified||verified?.raw!==(env.ELITE_STRIKERS_GOBLIN_ROUTES||undefined)))throw Error("routes_unverified");
   const std=verifiedStandardRoutes.get(cfg);
   if(it.dest==="standardWatchlist"&&((env.REQUIRE_STANDARD_ROUTES==="1"||env.ELITE_STRIKERS_STANDARD_ROUTES)&&!std||std?.raw!==(env.ELITE_STRIKERS_STANDARD_ROUTES||undefined)))throw Error("standard_routes_unverified");
-  const target=early?routing.selectRoute(it,early.active,tier):{status:"legacy"};
+  const target=watchRoutes?routing.selectRoute(it,watchRoutes.active,tier):{status:"legacy"};
   if(it.deliveryType==="watchlistTest"&&(target.status!=="routed"||target.key!==(it.testSport??"results")))throw Error("test_route_unverified");
   if(incomplete&&(target.status!=="routed"||target.key!==it.members?.[0]?.sport)){res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;markResearch(it,"held");continue;}
   if(target.status==="blocked")throw Error("invalid_"+tier+"_route");
@@ -519,7 +527,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   const reservationBytes=Buffer.from(JSON.stringify(reservation)+"\n");
   if(!await a.putIfAbsent(reservedKey,reservationBytes)){
    const existing=await a.read(confirmedKey,{missingOk:true});
-   if(existing){let receipt;try{receipt=JSON.parse(existing.toString("utf8"));}catch{}if(receipt?.kind==="discord_delivery_receipt_v2"&&digest(receipt.proof)){res.alreadyClaimed++;markResearch(it,"alreadyClaimed");continue;}}
+   if(existing){let receipt;try{receipt=JSON.parse(existing.toString("utf8"));}catch{}if(receipt?.kind==="discord_delivery_receipt_v2"&&digest(receipt.proof)){if(!await markEarly(it,now()))break;res.alreadyClaimed++;markResearch(it,"alreadyClaimed");continue;}}
    await recover(channel,base,it);continue;
   }
   if(blocked(now())||(it.expiresAt!==undefined&&!(it.expiresAt>now()))){if(incomplete)await retainNoPost(a,base,reservationBytes,"expired_or_protected_after_reservation",now());res.expired++;markResearch(it,"expired");continue;}
@@ -540,6 +548,8 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   const bytes=Buffer.from(JSON.stringify({kind:"discord_delivery_receipt_v2",proof:hash(channel+"|"+j.id)})+"\n");
   await a.putIfAbsent(confirmedKey,bytes);
   const got=await a.read(confirmedKey);if(!Buffer.isBuffer(got)||!bytes.equals(got))throw Error("delivery_receipt_readback_failed");
+  if(!await markEarly(it,Number.isFinite(deliveredAt)?deliveredAt:now()))break;
+  if(early(it))earlySent++;
   res.sent++;res.byDest[it.dest]=(res.byDest[it.dest]??0)+1;
   capSent[capKey]=(capSent[capKey]??0)+1;
   if(it.members)sentMembers.push(...it.members);
@@ -551,7 +561,7 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   }
   // Only increment after the exact Discord response and immutable receipt readback succeed.
   // Report fixed enums only, never names, thresholds, channel IDs, message IDs or content.
-  const type=["namedObservation","watchlistBatch","watchlistRecord","watchlistTest","qualified","aggregate","incompleteContextResearch"].includes(it.deliveryType)?it.deliveryType:"other";
+  const type=["namedObservation","watchlistBatch","watchlistRecord","watchlistTest","qualified","aggregate","incompleteContextResearch",...EARLY_TYPES].includes(it.deliveryType)?it.deliveryType:"other";
   const routeKey=target.status==="routed"?tier+"."+target.key+"."+type:(cfg.split?it.platform:"legacy")+"."+it.dest+"."+type;
   res.byRoute[routeKey]=(res.byRoute[routeKey]??0)+1;markResearch(it,"confirmed");
  }
@@ -635,13 +645,17 @@ if(require.main===module)(async()=>{
     else items.splice(0,items.length,...recs,...combined,...summaries,...watchlist);
    }catch{console.log(JSON.stringify({namedObservations:"archive_input_unverified"}));}
   }
+  // Early-line picks go first: they are the most time-sensitive, and a failure here must not stop other messages.
+  const earlyLine=require("./early-line-picks.cjs");let earlyStats=null;
+  if(!exception&&cfg.split)try{const e=await earlyLine.prepare(a,{underdogAllowed:underdogDiscordAllowed(cfg)});earlyStats=e.stats;items.unshift(...e.items);}
+  catch{earlyStats={status:"early_line_unverified"};}
   if(exception&&items.some(x=>x.dest!=="goblinWatchlist"))items.splice(0,items.length);
   // Record exactly which watchlist picks were confirmed, for the daily graded record, one manifest per confirmed batch.
   const {recordPosts}=require("./goblin-watchlist-record.cjs");
-  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true,windowException:exception,researchDeadline,record:(m,postedAt=Date.now())=>recordPosts(a,day(postedAt),m,postedAt)});
+  const out=await deliver(a,process.env,cfg,items,fetch,{botId:v.botId,production:true,windowException:exception,researchDeadline,earlyConfirm:earlyLine.confirm,record:(m,postedAt=Date.now())=>recordPosts(a,day(postedAt),m,postedAt)});
   const watchlistManifest=out.manifestFailed?"failed":out.manifests?"recorded":null;
   if(out.manifestFailed)process.exitCode=1;
   console.log(JSON.stringify({watchlistManifest}));
-  console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"production_delivery_unconfirmed":out.sent?"production_delivered":items.length?"production_no_new_delivery":"production_no_eligible_events",candidates:items.length,...out,watchlist:watchlistStats,rawRowsPublished:0,paidRequests:0}));
+  console.log(JSON.stringify({status:out.failed||out.unconfirmedClaims?"production_delivery_unconfirmed":out.sent?"production_delivered":items.length?"production_no_new_delivery":"production_no_eligible_events",candidates:items.length,...out,watchlist:watchlistStats,earlyLine:earlyStats,rawRowsPublished:0,paidRequests:0}));
   if(out.failed||out.unconfirmedClaims)process.exitCode=1;}
 })().catch(e=>{console.error(JSON.stringify({status:"discord_bot_destinations_failed",reason:String(e?.message||"error").replace(/[^a-z_ ]/gi,"").slice(0,60)}));process.exitCode=1;});

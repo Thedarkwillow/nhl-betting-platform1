@@ -110,6 +110,19 @@ At five picks a day, 300 picks is at least 60 slates, so **a hit-rate claim is r
 research tool (line movement, alerts, matchup context) does not depend on a hit rate and could come sooner, once
 condition 5 is met.
 
+## The best lead in each other sport
+
+Willow asked for the same picture for NBA, NFL and esports. Standard lines, against the same 53.5-57.7% break-even range.
+
+| Sport | Best lead | Hit rate | Why it is not proven | First step |
+|---|---|---|---|---|
+| NBA | V1 strong leans on Underdog at the opening line | 52.6% (783) | Below break-even | Step 4, a model that predicts the line move |
+| NFL | V1 on kicking points, morning boards | 61.6% PrizePicks (318), 61.9% Underdog (239) | Seven slates, few kickers, the same props on both platforms, and V1's probabilities are worse than plain history (Brier 0.249 against 0.237) | Track V1's side unchanged on games from December 27, one line per kicker and game. At most 32 kickers a week, so it cannot reach 300 picks this season |
+| Call of Duty | Lower on kills | Always Lower 66.0%, the model 58.6% (191) | About 10 matches, overlapping maps, and the model loses to always Lower | Track always Lower beside the model when league play resumes |
+| Valorant | None | Model 55.0%, always Lower 55.4% (289) | The model adds nothing, over 28 matches | Keep grading, no tuning on these rows |
+| CS2 | None | 236 graded, Brier 0.2408 | About 25 matches, held from the qualification report until team identities are confirmed | Clear the identity hold |
+| Dota 2, LoL | None | Nothing scored in the qualification report | Dota results are not verified yet, LoL has no forecasts | Finish Dota grading |
+
 ## Where the evidence is thin
 
 - The NHL lead is 144 PrizePicks picks over eight slates, chosen after comparing several slices. Some of it is
@@ -117,7 +130,7 @@ condition 5 is met.
 - NHL had no games December 23 to 25.
 - NFL has five to seven slates, too few to judge.
 - The published opening line may not be available to every user, and lines can move before anyone acts.
-- Esports is not scored here. Its softer lines are an assumption until its own graded slices show it.
+- Esports lines being softer is still an assumption. The graded samples are too small to show it.
 
 ## Reproduce
 

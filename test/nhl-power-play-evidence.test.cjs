@@ -379,3 +379,51 @@ t("an already claimed historical direct attempt holds ordinary PP source request
  const r=await C.collect(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async()=>{throw Error("unexpected_write")},client:async()=>{throw Error("duplicate_provider_call")}});
  a.equal(r.requests,0);a.equal(r.historicalAttemptHeld,1);a.equal(r.readbackGames,0);a.deepEqual(r.failures,{});
 });
+
+function goalieAssistFixture(){
+ const f=fixture(),goalie={playerId:501,sweaterNumber:30,name:{default:"G. Keeper"},position:"G",toi:"60:00"};
+ f.game.playerByGameStats.awayTeam.goalies=[goalie];
+ // Explicit official summary scoring labels and goalie row: all credited
+ // assists, positive TOI and strength splits independently reconcile.
+ f.html=f.html.replace('Test AAA</td></tr>','Test AAA</td><td>G</td><td>A</td><td>P</td></tr>');
+ const row=[30,"G","KEEPER, GOALIE",0,1,1,0,"","","60:00","1","60:00","02:00","00:00","58:00",...Array(10).fill("")];
+ f.html=f.html.replace('<tr><td>TEAM TOTALS</td></tr>',"<tr>"+row.map(x=>"<td>"+x+"</td>").join("")+"</tr><tr><td>TEAM TOTALS</td></tr>");
+ f.landing.summary.scoring[0].goals[0].assists=[{playerId:501}];
+ return f;
+}
+t("exact official goalie assist is reconciled across all sources without granting goalie a skater workload row",()=>{
+ const f=goalieAssistFixture(),r=P.parse(f.html,f.game,f.landing,f.expected);
+ a.equal(r.length,36);a.equal(r.some(x=>x.playerId==="501"),false);
+ a.equal(r.reduce((s,x)=>s+x.powerPlayPoints,0),1);
+ a.equal(r.find(x=>x.playerId==="1").powerPlayPoints,1);
+});
+t("goalie credit does not erase a verified second skater assist or turn EV goals into PP points",()=>{
+ const f=goalieAssistFixture();
+ const old='<td>2</td><td>C</td><td>TEST2, PLAYER</td><td>0</td><td></td><td></td><td>0</td><td></td><td></td><td>20:00</td><td>20</td><td>01:00</td><td>00:00</td><td>00:00</td><td>20:00</td>';
+ const edited=old.replace('<td>00:00</td><td>00:00</td><td>20:00</td>','<td>02:00</td><td>00:00</td><td>18:00</td>');
+ a.ok(f.html.includes(old));f.html=f.html.replace(old,edited);
+ f.landing.summary.scoring[0].goals[0].assists.push({playerId:2});
+ const r=P.parse(f.html,f.game,f.landing,f.expected);
+ a.equal(r.find(x=>x.playerId==="2").powerPlayPoints,1);
+ a.equal(r.reduce((s,x)=>s+x.powerPlayPoints,0),2);
+ const ev=goalieAssistFixture();
+ ev.game.playerByGameStats.awayTeam.forwards[0].powerPlayGoals=0;
+ ev.landing.summary.scoring[0].goals[0].strength="ev";
+ a.equal(P.parse(ev.html,ev.game,ev.landing,ev.expected).reduce((s,x)=>s+x.powerPlayPoints,0),0);
+});
+t("goalie assist stays held without exact summary, with conflicting identity, clocks, strength, or total credits",()=>{
+ for(const change of [
+  f=>{f.html=f.html.replace('<td>G</td><td>A</td><td>P</td>','<td>G</td><td>P</td><td>A</td>');},
+  f=>{f.html=f.html.replace('KEEPER, GOALIE','OTHER, GOALIE');},
+  f=>{f.game.playerByGameStats.awayTeam.goalies[0].toi="59:00";},
+  f=>{f.html=f.html.replace('60:00</td><td>1</td><td>60:00</td><td>02:00</td><td>00:00</td><td>58:00','60:00</td><td>1</td><td>60:00</td><td>00:00</td><td>00:00</td><td>60:00');},
+  f=>{f.html=f.html.replace('KEEPER, GOALIE</td><td>0</td><td>1</td><td>1','KEEPER, GOALIE</td><td>0</td><td>2</td><td>2');},
+  f=>{f.game.playerByGameStats.homeTeam.goalies=[{...f.game.playerByGameStats.awayTeam.goalies[0]}];},
+  f=>{f.game.playerByGameStats.awayTeam.goalies[0].position="D";},
+  f=>{f.game.playerByGameStats.awayTeam.goalies[0].sweaterNumber=1;},
+  f=>{f.landing.summary.scoring[0].goals[0].assists.push({playerId:501});},
+  f=>{f.landing.summary.scoring[0].goals[0].playerId=501;f.landing.summary.scoring[0].goals[0].assists=[];}
+ ]){
+  const f=goalieAssistFixture();change(f);a.throws(()=>P.parse(f.html,f.game,f.landing,f.expected));
+ }
+});

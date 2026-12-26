@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-26T08:42:01Z",
+  "updatedAt": "2026-12-26T09:01:11Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -220,6 +220,21 @@
         1170
       ],
       "releasedAt": "2026-12-15T01:25:00Z"
+    },
+    {
+      "task": "NBA-LINE-MOVE-CHALLENGER (step 4 of SELLABLE-HIT-RATE-PLAN)",
+      "status": "active",
+      "owner": "claude-models (project thread, Willow's request 2026-12-26 08:57Z: build the NBA model that predicts line moves)",
+      "claimedAt": "2026-12-26T09:01:11Z",
+      "branch": "claude/project-thread-yp292r",
+      "paths": [
+        "src/nba-line-move.cjs",
+        "scripts/evaluate-nba-line-move.cjs",
+        "test/nba-line-move.test.cjs",
+        "docs/development-reports/2026-12-26-nba-line-move-model.md"
+      ],
+      "note": "Research only. Reads the early-line archive and official finals read-only. Frozen models, forecasts, gates, the early-line watcher and V5 context paths are not edited.",
+      "next": "Read the date-held-out evaluation from the branch-only preview workflow, then record the result in the report."
     },
     {
       "task": "EARLY-LINE-WATCH (new props on drop)",

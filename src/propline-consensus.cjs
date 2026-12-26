@@ -18,6 +18,33 @@ const half=x=>Number.isFinite(x)&&Number.isSafeInteger(x*2)&&!Number.isInteger(x
 const validTime=(x,at)=>(dt(x)<=dt(at)&&dt(at)-dt(x)<=30*60000);
 const pair=(event,side,name)=>Array.isArray(event.teams)&&event.teams.filter(t=>t?.homeAway===side&&Array.isArray(t.aliases)&&t.aliases.some(a=>norm(a)===norm(name))).length===1;
 const validTeams=e=>Array.isArray(e.teams)&&e.teams.length===2&&e.teams.every(t=>t&&Array.isArray(t.aliases));
+// Exact league-wide NBA aliases only. The repository registry already
+// verifies provider abbreviations. Official franchise nicknames are unique
+// (NBA.com/stats/teams); no city prefixes, fuzzy names or player-derived teams.
+const NBA_TEAMS=require("../config/team-identity-registry.json").sports.NBA;
+const NBA_NICKNAMES=Object.freeze({
+ hawks:"ATL",celtics:"BOS",nets:"BKN",hornets:"CHA",bulls:"CHI",cavaliers:"CLE",
+ mavericks:"DAL",nuggets:"DEN",pistons:"DET",warriors:"GSW",rockets:"HOU",pacers:"IND",
+ clippers:"LAC",lakers:"LAL",grizzlies:"MEM",heat:"MIA",bucks:"MIL",timberwolves:"MIN",
+ pelicans:"NOP",knicks:"NYK",thunder:"OKC",magic:"ORL","76ers":"PHI",suns:"PHX",
+ "trail blazers":"POR",kings:"SAC",spurs:"SAS",raptors:"TOR",jazz:"UTA",wizards:"WAS"
+});
+function nbaTeamCode(label){
+ const n=norm(label)?.toUpperCase();
+ return NBA_TEAMS.canonical.includes(n)?n:Object.hasOwn(NBA_TEAMS.aliases,n)?NBA_TEAMS.aliases[n]:null;
+}
+function nbaTeamAlias(label,event){
+ const code=nbaTeamCode(label),nickname=Object.hasOwn(NBA_NICKNAMES,label)?NBA_NICKNAMES[label]:null;
+ const canonical=code??nickname;
+ if(!canonical)return null;
+ const codes=event.teams.map(t=>nbaTeamCode(t.code));
+ // Both independently evidenced event participants must have distinct
+ // actual league codes. A known alias for the other team still fails the
+ // exact native player-id/name/roster check below.
+ if(codes.some(x=>!x)||new Set(codes).size!==2||codes.filter(x=>x===canonical).length!==1)return null;
+ return {team:event.teams[codes.indexOf(canonical)],reason:code?"player_team_nba_registry_alias_matched":"player_team_nba_nickname_matched"};
+}
+
 // Fixed counts-only bins, provider clock minus independently retained clock.
 // No raw clocks, IDs, names or near-clock admission. Require one proven pair.
 function clockOffset(g,pairs,at,proof,count){
@@ -125,9 +152,13 @@ function normalize(doc,sport,events,nfl,at,{lineup=null}={}){
      // event's full team label. Resolve only within the independently bound
      // event; do not infer a missing team from a player or fuzzy-match labels.
      const label=norm(q.player_team),teamMatches=label?e.teams.filter(t=>[t.code,...(t.aliases??[])].some(x=>norm(x)===label)):[];
-     if(teamMatches.length!==1){count("player_team_unmatched",market);count(!label?"player_team_missing":teamMatches.length?"player_team_alias_ambiguous":"player_team_label_unrecognized",market);continue;}
-     const tm=teamMatches[0].code,player=S.exactPlayer(sport,{player_id:q.player_id,player_name:q.description},S.team(sport,tm),bind);
+     // An explicit ambiguous event alias remains a hard hold. Only an
+     // otherwise unmatched explicit label may use an exact NBA league alias.
+     const alternate=sport==="NBA"&&label&&teamMatches.length===0?nbaTeamAlias(label,e):null;
+     if(teamMatches.length!==1&&!alternate){count("player_team_unmatched",market);count(!label?"player_team_missing":teamMatches.length?"player_team_alias_ambiguous":"player_team_label_unrecognized",market);continue;}
+     const tm=(alternate?.team??teamMatches[0]).code,player=S.exactPlayer(sport,{player_id:q.player_id,player_name:q.description},S.team(sport,tm),bind);
      if(!player){count("exact_player_identity_unmatched",market);continue;}
+     if(alternate)count(alternate.reason,market);
      if(q.player_team!==g.home_team&&q.player_team!==g.away_team)count("player_team_exact_alias_matched",market);
      const row={sport,eventId:String(e.eventId),startAt:e.startAt,team:tm,playerId:String(player.playerId),market,line:q.point,book:b.key,sourceUpdatedAt:m.last_update,providerEventId:g.id,identityDigests:e.identityProofs,...(bind.bridge?{providerClockBridge:bind.bridge}:{}),...(bind.nfl?{nflIdentityDigest:bind.nfl.digest}:{})};
      const key=JSON.stringify([k(row),b.key]),v=bookGroups.get(key)??{row,Over:null,Under:null};

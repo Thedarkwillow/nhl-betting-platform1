@@ -82,3 +82,10 @@ test("each frozen offer counts once, at its first freeze",()=>{
  const f=S.firstPicks([a,null,b]);assert.equal(f.length,1);assert.equal(f[0].side,"lower");
  assert.equal(S.firstRows([row(),row({asOf:"2026-12-19T14:00:00Z"})]).length,1);
 });
+test("offers without a sportsbook market are reported separately, against the other platform and the model",()=>{
+ const pp=row(),ud=row({platform:"Underdog",offerId:"u",line:23.5,nativeOffer:{selections:[{side:"higher",payoutMultiplier:1},{side:"lower",payoutMultiplier:1}]}});
+ const p=X.price([pp,ud],[],phi);assert.equal(p.rows.length,0);assert.equal(p.counts.noQuote,2);assert.equal(p.unchecked.length,2);
+ const n=X.noBookCheck(p.unchecked,[pp,ud],phi,()=>0.7);assert.ok(n[0].other>0.6);assert.ok(n[1].other<0.4);
+ const r=X.noBookReport(n,[]);assert.equal(r.PrizePicks.label,"no book check");assert.equal(r.PrizePicks.bothAgree.hit.n,1);assert.equal(r.Underdog.bothAgree.hit.n,0);
+ assert.equal(X.noBookCheck(p.unchecked,[pp],phi,()=>null)[0].other,null);
+});

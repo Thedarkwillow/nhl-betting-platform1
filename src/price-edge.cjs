@@ -89,14 +89,13 @@ const comparable=r=>(!r.period||r.period==="full_game")&&!["fantasyTenths","sack
 
 // --- 1. Scanner: DFS offers priced against the book consensus --------------------------------------------------------
 function price(rows,quotes,phi){
- const q=group(quotes,propKey),counts={offers:0,noQuote:0,noDispersion:0,oneBook:0,priced:0},out=[];
+ const q=group(quotes,propKey),counts={offers:0,noQuote:0,noDispersion:0,oneBook:0,priced:0},out=[],unchecked=[];
  for(const r of rows){if(!comparable(r))continue;counts.offers++;
-  const qs=q.get(propKey(r));if(!qs){counts.noQuote++;continue;}
   const f=phi.get(r.sport+"|"+r.market);if(!f){counts.noDispersion++;continue;}
-  const c=consensus(qs,r.line,r.asOf,f);if(!c){counts.noQuote++;continue;}
-  if(c.books<RULE.minBooks){counts.oneBook++;continue;}
+  const c=consensus(q.get(propKey(r))??[],r.line,r.asOf,f);
+  if(!c||c.books<RULE.minBooks){counts[c?"oneBook":"noQuote"]++;unchecked.push({...r,slate:slateOf(r.startAt),sidesPaid:sidesOf(r)});continue;}
   counts.priced++;out.push({...r,slate:slateOf(r.startAt),book:c,sidesPaid:sidesOf(r)});}
- return {rows:out,counts};
+ return {rows:out,unchecked,counts};
 }
 // One flag per player, game and market on each platform: the best-valued side of the best-valued line.
 function flags(priced,bar=RULE.flagAt){
@@ -117,6 +116,30 @@ function scanReport(priced){
  for(const t of ["goblin","demon"]){const xs=priced.filter(r=>r.platform==="PrizePicks"&&r.tier===t&&(r.outcome==="higher"||r.outcome==="lower"));if(!xs.length)continue;
   const bins=group(xs,r=>Math.min(9,Math.floor(r.book.p*10))/10);
   out["PrizePicks|"+t]={offers:xs.length,payout:"unknown",higherByPredicted:[...bins].sort((a,b)=>a[0]-b[0]).map(([b,ys])=>({from:b,predicted:r4(ys.reduce((s,y)=>s+y.book.p,0)/ys.length),...clustered(ys,y=>Number(y.outcome==="higher"))}))};}
+ return out;
+}
+
+// Offers no sportsbook prices (fewer than two books). Never mixed with book-checked flags. Two weaker estimates:
+//   otherPlatform  the other DFS platform's line in the same slot, with Underdog's payout multipliers as its price
+//   model          the frozen forecast archived with the offer
+// `pool` holds every comparable offer of the same slots, including book-checked ones.
+function noBookCheck(unchecked,pool,phi,modelP){
+ const by=group(pool,r=>JSON.stringify([slateOf(r.startAt),r.slot,propKey(r)])),out=[];
+ for(const r of unchecked){const f=phi.get(r.sport+"|"+r.market);if(!f)continue;let best=null;
+  for(const o of by.get(JSON.stringify([slateOf(r.startAt),r.slot,propKey(r)]))??[]){
+   if(o.platform===r.platform||Math.abs(dt(o.asOf)-dt(r.asOf))>30*60000)continue;const s=sidesOf(o);if(!(s.higher>0&&s.lower>0))continue;
+   const d=Math.abs(o.line-r.line);if(!best||d<best.d)best={d,line:o.line,p:(1/s.higher)/(1/s.higher+1/s.lower)};}
+  const m=best?impliedMean(best.line,best.p,f):null,model=modelP(r);
+  out.push({...r,other:m===null?null:share(m,f,r.line),model:Number.isFinite(model)?model:null});}
+ return out;
+}
+function noBookReport(rows,priced){
+ const as=(xs,k)=>xs.filter(r=>r[k]!==null).map(r=>({...r,book:{p:r[k]}})),out={};
+ for(const [k,f] of [["all",()=>true],...["PrizePicks","Underdog"].flatMap(p=>[[p,r=>r.platform===p],...["NBA","NHL","NFL"].map(s=>[p+"|"+s,r=>r.platform===p&&r.sport===s])])]){
+  const xs=rows.filter(f),n=priced.filter(f).length;if(!xs.length)continue;
+  const both=xs.filter(r=>{const a=r.other===null?null:bestSide(r.other,r.sidesPaid),b=r.model===null?null:bestSide(r.model,r.sidesPaid);return a&&b&&a.side===b.side&&b.value>=RULE.flagAt;});
+  out[k]={label:"no book check",offers:xs.length,shareOfOffers:r4(xs.length/(xs.length+n)),withOtherPlatform:xs.filter(r=>r.other!==null).length,
+   otherPlatform:score(flags(as(xs,"other"))),modelOnly:score(flags(as(xs,"model"))),bothAgree:score(flags(as(both,"other")))};}
  return out;
 }
 
@@ -223,4 +246,4 @@ function esportsMoves(title,captures,now){
   out.push({platform:"PrizePicks",sport:title,market:o.market,slate:slateOf(o.start),line:o.line,close:o.close,leadHours:(dt(o.start)-o.first)/HOUR,hoursToFirstMove:o.firstMove===null?null:(o.firstMove-o.first)/HOUR});}
  return out;
 }
-module.exports={RULE,share,impliedMean,dispersion,consensus,sidesOf,bestSide,clustered,score,propKey,tierOf,price,flags,scanReport,shop,shopReport,timelines,clv,clvReport,moves,softReport,esportsMoves,slateOf,group,median};
+module.exports={RULE,share,impliedMean,dispersion,consensus,sidesOf,bestSide,clustered,score,propKey,tierOf,price,flags,noBookCheck,noBookReport,scanReport,shop,shopReport,timelines,clv,clvReport,moves,softReport,esportsMoves,slateOf,group,median};

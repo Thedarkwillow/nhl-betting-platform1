@@ -59,6 +59,7 @@ async function run(a,{now=Date.now(),log=()=>{}}={}){
  const {quotes,counts}=await loadQuotes(a,days(from,today),[...clocks.values()]);sources.quotes=counts;log("quotes");
  // 1 and 2
  const first=firstRows(done),priced=X.price(first,quotes,phi);sources.priced=priced.counts;
+ const noBook=X.noBookReport(X.noBookCheck(priced.unchecked,done,phi,r=>pH(r.probability)),priced.rows);
  const bySlot=X.price(done,quotes,phi).rows,scan=X.scanReport(priced.rows),shop=X.shopReport(X.shop(bySlot));log("scan");
  // 3. Baseline picks come from the settlement rows, V1-V5 from their own pregame snapshots, and drop-time forecasts from
  // the early-line lane. Outcomes come only from grades and official finals.
@@ -76,7 +77,7 @@ async function run(a,{now=Date.now(),log=()=>{}}={}){
  for(const l of L){const caps=[];for(let i=1;i<20000;i++){const ix=await W.readJson(a,E.WATCH+l.title+"/index/"+i+".json");if(!ix)break;const c=await W.readJson(a,ix.captureKey);if(c)caps.push({at:ix.at,rows:c.rows.map(({projectionId,line,tier,stat,maps,eventStartsAt})=>({projectionId,line,tier,stat,maps,eventStartsAt}))});}
   esports.push(...X.esportsMoves(l.title,caps,now));}
  const soft=X.softReport([...M.rows,...esports]);log("moves");
- return {kind:KIND,generatedAt:at,researchOnly:true,modelApproved:false,paidRequests:0,rule:X.RULE,from,sources,scan,shop,closingLineValue:X.clvReport(C.rows),softMarkets:soft};
+ return {kind:KIND,generatedAt:at,researchOnly:true,modelApproved:false,paidRequests:0,rule:X.RULE,from,sources,scan,noBook,shop,closingLineValue:X.clvReport(C.rows),softMarkets:soft};
 }
 function validatePublic(x){
  if(x?.kind!==KIND||x.modelApproved!==false||x.researchOnly!==true||x.paidRequests!==0||/"(playerId|eventId|offerId|player|team|opponent|overPrice|underPrice|book|providerPlayerId)"/.test(JSON.stringify(x)))throw Error("price_edge_contract");return true;
@@ -87,7 +88,7 @@ if(require.main===module)(async()=>{
  if(require("./early-line-watch.cjs").protectedWindow(Date.now())){console.log(JSON.stringify({status:"protected_window_skip",paidRequests:0}));return;}
  const t0=Date.now(),r=await run(require("./morning-board-identity-join.cjs").archiveFrom(process.env),{log:s=>console.error(s,Math.round((Date.now()-t0)/1000)+"s",Math.round(process.memoryUsage().heapUsed/1e6)+"MB")});
  validatePublic(r);const out=process.argv[2];if(out){if(out!==FILE)throw Error("invalid_output");fs.writeFileSync(out,JSON.stringify(r)+"\n");}
- const {scan,shop,closingLineValue,softMarkets,...head}=r;console.log(JSON.stringify(head));
- for(const [name,o] of Object.entries({scan,shop,closingLineValue}))for(const [k,v] of Object.entries(o))console.log(JSON.stringify({[name]:k,...v}));
+ const {scan,noBook,shop,closingLineValue,softMarkets,...head}=r;console.log(JSON.stringify(head));
+ for(const [name,o] of Object.entries({scan,noBook,shop,closingLineValue}))for(const [k,v] of Object.entries(o))console.log(JSON.stringify({[name]:k,...v}));
  for(const [k,xs] of Object.entries(softMarkets))for(const v of xs)console.log(JSON.stringify({soft:k,...v}));
 })().catch(e=>{console.error(JSON.stringify({status:"price_edge_failed",reason:String(e?.message??"").replace(/[^A-Za-z0-9 _.:-]/g,"").slice(0,160)}));process.exitCode=1;});

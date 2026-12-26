@@ -88,13 +88,14 @@ async function espnHistorical(a,at,events,{diagnostics={}}={}){
  Object.assign(diagnostics,{nbaStarterTeamsQueried:0,nbaStarterTeamsVerified:0,nbaStarterTeamsMissing:0,nbaStarterTeamsInvalid:0,nbaStarterTeamsReadFailed:0,nbaStarterRows:0});
  if(teams.length>30)return [];
  diagnostics.nbaStarterTeamsQueried=teams.length;
- const F=require("./research-nba-reconciled-fouls.cjs"),rows=[];
+ const F=require("./research-nba-reconciled-fouls.cjs"),rows=[],profileMemo=new Map();
  // Four independent team reads at a time; each retains the existing 24h
- // bounded index scan and strict newest-receipt failure behavior.
+ // bounded index scan and strict receipt failure behavior. The bounded
+ // historical-only union shares immutable profile reads across teams.
  for(let i=0;i<teams.length;i+=4){
   const batch=await Promise.all(teams.slice(i,i+4).map(async team=>{
    try{
-    const found=await F.readStarterTeam(a,team,at);
+    const found=await F.readStarterTeam(a,team,at,{history:true,profileMemo});
     diagnostics[found.length?"nbaStarterTeamsVerified":"nbaStarterTeamsMissing"]++;
     return found;
    }catch(e){

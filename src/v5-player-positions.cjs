@@ -27,8 +27,8 @@ const key=(...a)=>JSON.stringify(a);
 // listings describe the player and apply to every game of the player.
 // fallback: the current team-roster listing, used only where the sources above give no single position (kickers, NBA
 // players a board lists as "G-F", players no board has listed). referenceRows: official final rows used only to measure
-// what a defense allows, never a player's own history.
-function build(listings,{fallback=[],referenceRows=[]}={}){
+// what a defense allows, never a player's own history. powerPlay: archived official power-play seconds by player and game.
+function build(listings,{fallback=[],referenceRows=[],powerPlay=null}={}){
  const weekly=new Map(),recent=new Map(),player=new Map(),roster=new Map(),counts={};
  const put=(m,k,p,at)=>{const xs=m.get(k)??[];const old=xs.find(x=>x.p===p);if(!old)xs.push({p,at});else if(at<old.at)old.at=at;m.set(k,xs);};
  for(const x of listings){
@@ -54,7 +54,7 @@ function build(listings,{fallback=[],referenceRows=[]}={}){
   return player.get(key(r.sport,String(r.playerId)))??[];
  };
  return {
-  counts,referenceRows,
+  counts,referenceRows,powerPlay,
   // Position of a past game, as known at clock t.
   ofGame(r,t){
    return only(own(r),t)??only(rosterOf(r.sport,r.playerId),t);

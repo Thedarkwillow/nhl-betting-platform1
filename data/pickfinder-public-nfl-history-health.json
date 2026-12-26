@@ -1,6 +1,6 @@
 {
   "kind": "public_nfl_native_history_health_v1",
-  "generatedAt": "2026-12-26T18:29:09.565923Z",
+  "generatedAt": "2026-12-26T22:26:51.320265Z",
   "seasons": {
     "2022": {
       "status": "cached",
@@ -41,7 +41,7 @@
       "playerRows": 15779,
       "rosterIds": 39081,
       "completeHistoricalSeason": false,
-      "archiveDigest": "d437c91c2a0140b221ca4d75dd3975fc0d684478d38c032e9130208ed7be65e2",
+      "archiveDigest": "680783ed92b1b83531b428c444ce690f79ecde2856a42e39cecd5a20e639bea5",
       "attemptedReadiness": {
         "dueGames": 228,
         "missingScheduleScore": 0,
@@ -49,7 +49,7 @@
         "scoreObservedNoAcceptedPlayerRows": 0,
         "scoreObservedNoAcceptedButExactWeeklyRows": 0,
         "scoreObservedWithAcceptedPlayerRows": 228,
-        "asOf": "2026-12-26T18:28:49.835721Z",
+        "asOf": "2026-12-26T22:26:33.845714Z",
         "byUtcStartDate": {
           "2026-09-10": {
             "dueGames": 1,

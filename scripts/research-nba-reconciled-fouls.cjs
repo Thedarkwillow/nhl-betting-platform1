@@ -124,15 +124,25 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
 // Query one team at a fixed original offer clock. Bounded to 24 hours; never
 // reuse a later archive or substitute a different team. An invalid existing
 // index is a hard failure, not permission to silently use older evidence.
-async function readIndexedTeam(a,team,asOf,starters){
+async function readIndexedTeam(a,team,asOf,starters,{history=false,profileMemo=null}={}){
  const index=starters?starterIndexKey:indexKey,indexKind=starters?"restricted_nba_starter_profile_team_index_v1":"restricted_nba_foul_profile_team_index_v1";
  const at=dt(asOf);if(!teamCode(team)||!Number.isFinite(at))throw Error("foul_team_clock");
- for(let h=0;h<=24;h++){
+ // Historical starter profiles are immutable and may be complementary
+ // across bounded mixed-team collection slots. Only this opt-in reader
+ // inspects at most six preceding index hours after the newest valid proof,
+ // at most three distinct packets, within the original 24-hour window.
+ const union=starters&&history===true,starterRows=new Map(),seenPackets=new Set();let firstHour=null;
+ const readProfile=async k=>{
+  if(!profileMemo)return a.read(k,{missingOk:true});
+  if(!profileMemo.has(k))profileMemo.set(k,a.read(k,{missingOk:true}));
+  return profileMemo.get(k);
+ };
+ for(let h=0;h<=24&&(firstHour===null||h<=firstHour+6);h++){
   const slot=at-h*H,ik=index(slot,team),b=await a.read(ik,{missingOk:true});if(!b)continue;
   const i=JSON.parse(b);
   if(i.kind!==indexKind||i.team!==team||!hash(i.digest)||!(dt(i.asOf)<=dt(i.readbackAt)&&dt(i.readbackAt)<=dt(i.indexAt))||index(dt(i.indexAt),team)!==ik)throw Error("foul_team_index_contract");
   if(dt(i.indexAt)>=at||dt(i.readbackAt)<at-24*H)continue;
-  const k=outBase+"/"+i.asOf.slice(0,10)+"/"+i.digest+".json",receipt=await a.read(k.replace(/\.json$/,"-receipt.json"),{missingOk:true}),raw=await a.read(k,{missingOk:true});
+  const k=outBase+"/"+i.asOf.slice(0,10)+"/"+i.digest+".json",receipt=await readProfile(k.replace(/\.json$/,"-receipt.json")),raw=await readProfile(k);
   if(!receipt||!raw||sha(raw)!==i.digest)throw Error("foul_profile_digest");
   const r=JSON.parse(receipt),p=JSON.parse(raw);
   if(r.kind!=="restricted_nba_foul_profile_receipt_v1"||r.digest!==i.digest||r.asOf!==i.asOf||r.readbackAt!==i.readbackAt||p.kind!=="restricted_nba_espn_foul_research_v1"||p.asOf!==i.asOf||p.researchOnly!==true||!Array.isArray(p.rates)||!Array.isArray(p.sources))throw Error("foul_profile_contract");
@@ -146,16 +156,26 @@ async function readIndexedTeam(a,team,asOf,starters){
       !Array.isArray(x.starterIds)||x.starterIds.length!==5||new Set(x.starterIds).size!==5||x.starterIds.some(id=>typeof id!=="string"||!/^\d+$/.test(id)))throw Error("starter_profile_row");
     seen.add(x.eventId);
    }
-   return rows.map(x=>({...x,retainedAt:i.indexAt,digest:i.digest}));
+   const retained=rows.map(x=>({...x,retainedAt:i.indexAt,digest:i.digest}));
+   if(!union)return retained;
+   firstHour??=h;seenPackets.add(i.digest);
+   for(const x of retained){
+    // Identical proof is not extra exposure. Preserve incompatible
+    // alternatives for the downstream exact event/team conflict quarantine.
+    const key=JSON.stringify([x.eventId,x.team,dt(x.startAt),x.starterIds.slice().sort()]);
+    if(!starterRows.has(key))starterRows.set(key,x);
+   }
+   if(seenPackets.size>=3)break;
+   continue;
   }
   const rates=p.rates.filter(x=>x.team===team),seen=new Set();if(!rates.length)throw Error("foul_profile_team_missing");
   for(const x of rates){if(!/^\d+$/.test(x.playerId)||seen.has(x.playerId)||!count(x.games)||x.games<5||x.games>20||!Number.isFinite(x.minutes)||x.minutes<=0||!Number.isFinite(x.personalFoulsPer36)||x.personalFoulsPer36<0||x.foulsDrawnPer36!==null||!Array.isArray(x.eventIds)||new Set(x.eventIds).size!==x.games||x.eventIds.length!==x.games||x.eventIds.some(id=>!sources.has(id)))throw Error("foul_profile_rate");seen.add(x.playerId);}
   return {researchOnly:true,modelApproved:false,team,asOf:i.asOf,availableAt:i.indexAt,digest:i.digest,rates,sources:[...sources.values()],source:p.source};
  }
- return null;
+ return union?[...starterRows.values()]:null;
 }
 const readTeam=(a,team,asOf)=>readIndexedTeam(a,team,asOf,false);
-const readStarterTeam=async(a,team,asOf)=>(await readIndexedTeam(a,team,asOf,true))??[];
+const readStarterTeam=async(a,team,asOf,opts)=>(await readIndexedTeam(a,team,asOf,true,opts))??[];
 module.exports={reconcile,run,readTeam,readStarterTeam,historicalStarterRoles};
 
 

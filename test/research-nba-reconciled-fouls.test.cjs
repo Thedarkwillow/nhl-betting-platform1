@@ -143,3 +143,28 @@ test("bounded mixed historical scan retains all near-team targets first and uses
  await F.run(archive,events,opts);
  a.deepEqual(calls.map(k=>k.split("/").pop()),[far.gameId+".json",near2.gameId+".json"]);
 });
+
+test("bounded starter history preserves complementary verified recent profiles, but not foul-rate scope",async()=>{
+ const root="morning/nba-espn-foul-research-v1",m=new Map(),reads=[];
+ function put(hour,eventIds,opts={}){
+  const time="2026-12-20T"+hour+":00:00Z",sources=eventIds.map(eventId=>({eventId,espnDocSha256:"a".repeat(64),officialDocSha256:"b".repeat(64)}));
+  const starterRoles=eventIds.map(eventId=>({eventId,team:"BOS",startAt:"2026-12-19T00:00:00Z",starterIds:opts.starterIds??["1","2","3","4","5"],source:"espn_final_explicit_starters_official_roster_reconciled"}));
+  const raw=Buffer.from(JSON.stringify({kind:"restricted_nba_espn_foul_research_v1",asOf:time,researchOnly:true,sources,rates:[],starterRoles})),digest=createHash("sha256").update(raw).digest("hex"),k=root+"/2026-12-20/"+digest+".json";
+  m.set(k,raw);m.set(k.replace(/\.json$/,"-receipt.json"),Buffer.from(JSON.stringify({kind:"restricted_nba_foul_profile_receipt_v1",digest,asOf:time,readbackAt:time})));
+  m.set(root+"/starter-index/2026-12-20/"+hour+"/BOS.json",Buffer.from(JSON.stringify({kind:"restricted_nba_starter_profile_team_index_v1",team:"BOS",digest,asOf:time,readbackAt:time,indexAt:time})));
+  return k;
+ }
+ put("22",["101"]);put("21",["101","102"]);put("20",["103"]);put("19",["104"]);
+ const archive={read:async k=>{reads.push(k);return m.get(k)??null;}},cutoff="2026-12-20T22:05:00Z";
+ a.deepEqual((await F.readStarterTeam(archive,"BOS",cutoff)).map(r=>r.eventId),["101"]);
+ const rows=await F.readStarterTeam(archive,"BOS",cutoff,{history:true});
+ a.deepEqual(rows.map(r=>r.eventId),["101","102","103"]);
+ a.ok(!reads.some(k=>k.includes("/19/BOS.json")));
+ a.equal(rows[0].retainedAt,"2026-12-20T22:00:00Z");a.equal(rows[1].retainedAt,"2026-12-20T21:00:00Z");
+ a.equal(await F.readTeam(archive,"BOS",cutoff),null);
+ const key=put("21",["101","102"],{starterIds:["1","2","3","4","6"]});
+ const conflicting=await F.readStarterTeam(archive,"BOS",cutoff,{history:true});
+ a.equal(conflicting.filter(r=>r.eventId==="101").length,2); // both conflicting claims reach the existing quarantine
+ m.set(key,Buffer.from("{}"));await a.rejects(()=>F.readStarterTeam(archive,"BOS",cutoff,{history:true}),/foul_profile_digest/);
+ a.deepEqual((await F.readStarterTeam(archive,"BOS",cutoff)).map(r=>r.eventId),["101"]);
+});

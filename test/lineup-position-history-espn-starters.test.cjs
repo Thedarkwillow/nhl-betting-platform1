@@ -122,3 +122,22 @@ test("NHL archive-only projected history isolates corrupt slots and gives counts
  a.equal(diagnostics.nhlHistoryPacketInvalid,1);a.equal(diagnostics.nhlHistoryPacketClockInvalid,2);
  a.equal(diagnostics.nhlHistoryPacketsVerified,1);a.equal(diagnostics.nhlHistoryProjectedRows,1);
 });
+
+test("historical starter consumer joins complementary receipts within bounded hours and shares profile bytes by key",async()=>{
+ const base="morning/nba-espn-foul-research-v1",m=new Map(),reads=new Map();
+ function put(hour,ids){
+  const asOf="2026-12-23T"+hour+":00:00Z",sources=ids.map(eventId=>({eventId,espnDocSha256:hash,officialDocSha256:hash}));
+  const starterRoles=ids.flatMap(eventId=>["BOS","NYK"].map(team=>({eventId,team,startAt,starterIds:team==="BOS"?["1","2","3","4","5"]:["6","7","8","9","10"],source:"espn_final_explicit_starters_official_roster_reconciled"})));
+  const raw=Buffer.from(JSON.stringify({kind:"restricted_nba_espn_foul_research_v1",asOf,researchOnly:true,sources,rates:[],starterRoles})),digest=createHash("sha256").update(raw).digest("hex"),k=base+"/2026-12-23/"+digest+".json";
+  m.set(k,raw);m.set(k.replace(/\.json$/,"-receipt.json"),Buffer.from(JSON.stringify({kind:"restricted_nba_foul_profile_receipt_v1",digest,asOf,readbackAt:asOf})));
+  for(const team of ["BOS","NYK"])m.set(base+"/starter-index/2026-12-23/"+hour+"/"+team+".json",Buffer.from(JSON.stringify({kind:"restricted_nba_starter_profile_team_index_v1",team,digest,asOf,readbackAt:asOf,indexAt:asOf})));
+  return k;
+ }
+ const newer=put("11",["22600123"]),older=put("10",["22600123","22600124"]);put("03",["22600125"]);
+ const archive={read:async k=>{reads.set(k,(reads.get(k)??0)+1);return m.get(k)??null;}};
+ const events=[{sport:"NBA",observedAt:"2026-12-23T10:00:00Z",startAt:"2026-12-24T01:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}];
+ const d={},rows=H.mergeNBAHistory(await H.espnHistorical(archive,at,events,{diagnostics:d}),at);
+ a.equal(rows.length,4);a.equal(d.nbaStarterRows,4);a.equal(d.nbaStarterTeamsVerified,2);
+ for(const k of [newer,older]){a.equal(reads.get(k),1);a.equal(reads.get(k.replace(/\.json$/,"-receipt.json")),1);}
+ a.ok(![...reads.keys()].some(k=>k.includes("/03/")));
+});

@@ -44,3 +44,60 @@ test("scheduled mode processes fresh evidence once; an identical rerun is report
  const before=[...a.m.keys()].length,y=await run({archive:a,at:"2026-12-06T13:20:00.000Z",games,history:hist(),requireFresh:true});
  assert.equal(y.status,"already_processed_identical_inputs");assert.equal([...a.m.keys()].length,before);
 });
+
+test("changed exact kickoff or home/away must not inherit a prior weather forecast",async()=>{
+ const a=fake();await seed(a,[w()]);
+ for(const changed of [
+  {...games[0],startAt:"2026-12-07T01:30:00.000Z"},
+  {...games[0],home:"BUF",away:"NE"}
+ ]){
+  const r=await run({archive:a,at:AT,games:[changed],history:hist()});
+  assert.equal(r.weatherVerifiedGames,0);
+ }
+});
+test("a recent packet for a different game does not refresh an old matching forecast",async()=>{
+ const a=fake();
+ const old=w({issuedAt:"2026-12-05T10:00:00Z",observedAt:"2026-12-05T12:00:00Z"});
+ const base="morning/nfl-kickoff-weather-paper-v1/2026-12-05",p=Buffer.from(JSON.stringify({kind:"restricted_nfl_kickoff_weather_v1",observedAt:"2026-12-05T12:00:00.000Z",scheduleDigest:"b".repeat(64),rows:[old]})+"\n"),h=sha(p);
+ await a.putIfAbsent(base+"/"+h+".json",p);await a.putIfAbsent(base+"/receipt.json",Buffer.from(JSON.stringify({kind:"nfl_kickoff_weather_receipt_v1",readbackAt:"2026-12-05T12:05:00.000Z",hash:h})+"\n"));
+ const second={...games[1],gameId:"2026_14_KC_DEN",home:"DEN",away:"KC"};
+ await seed(a,[w({gameId:second.gameId,eventStartsAt:second.startAt,team:second.home,opponent:second.away,hourStart:second.startAt,hourEnd:"2026-12-07T19:00:00Z"})]);
+ const r=await run({archive:a,at:AT,games:[games[0],second],history:hist(),requireFresh:true});
+ assert.equal(r.weatherVerifiedGames,1);assert.equal(r.gamesWithoutVerifiedForecast,1);
+});
+test("corrected same game scope invalidates a prior identical-input marker",async()=>{
+ const a=fake();await seed(a,[w()]);
+ const x=await run({archive:a,at:AT,games,history:hist(),requireFresh:true});
+ assert.equal(x.weatherVerifiedGames,1);
+ const changed=[games[0],{...games[1],startAt:"2026-12-07T19:00:00.000Z"}];
+ const y=await run({archive:a,at:AT,games:changed,history:hist(),requireFresh:true});
+ assert.equal(y.status,"upcoming_context_readback_verified");
+ assert.notEqual(x.inputsDigest,y.inputsDigest);
+});
+test("a fresh unrelated packet alone must not certify the requested schedule",async()=>{
+ const a=fake();await seed(a,[w()]);
+ const r=await run({archive:a,at:AT,games:[{...games[0],startAt:"2026-12-07T01:30:00Z"}],history:hist(),requireFresh:true});
+ assert.equal(r.status,"skipped_upstream_weather_receipt_no_exact_fresh_forecast");
+ assert.equal(r.weatherEvidence.scopeMismatchRows,1);assert.equal(r.written,false);
+});
+test("duplicate conflicting game scopes and same-issue conflicting forecasts fail closed",()=>{
+ const {exactWeather}=require("../scripts/morning-nfl-upcoming-context.cjs");
+ const p={hash:"a",readbackAt:"2026-12-06T12:05:00Z",rows:[w()]};
+ const p2={...p,hash:"b",rows:[w({forecastDigest:"c".repeat(64),temperatureF:40})]};
+ for(const [ps,gs] of [[[p],[games[0],{...games[0],startAt:"2026-12-07T01:30:00Z"}]],[[p,p2],[games[0]]]]){
+  const x=exactWeather(ps,gs,AT);
+  assert.equal(x.weather.size,0);assert.equal(x.diagnostics.conflictingGames,1);
+ }
+ const alias=exactWeather([{...p,rows:[w({team:"JAC",opponent:"WSH"})]}],[{...games[0],home:"JAX",away:"WAS"}],AT);
+ assert.equal(alias.weather.size,1);
+});
+
+test("latest exact issue selection is order-independent and missing teams never authenticate",()=>{
+ const {exactWeather}=require("../scripts/morning-nfl-upcoming-context.cjs");
+ const old={hash:"old",readbackAt:"2026-12-06T12:05:00Z",rows:[w({issuedAt:"2026-12-06T09:00:00Z"})]};
+ const conflict={...old,hash:"conflict",rows:[{...old.rows[0],temperatureF:42}]};
+ const fresh={hash:"fresh",readbackAt:"2026-12-06T12:05:00Z",rows:[w()]};
+ for(const ps of [[old,conflict,fresh],[fresh,old,conflict]])assert.equal(exactWeather(ps,[games[0]],AT).weather.get(games[0].gameId).packet,"fresh");
+ const missing={...fresh,rows:[w({team:undefined,opponent:undefined})]};
+ assert.equal(exactWeather([missing],[{...games[0],home:undefined,away:undefined}],AT).weather.size,0);
+});

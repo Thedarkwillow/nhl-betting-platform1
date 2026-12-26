@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-26T05:31:22Z",
+  "updatedAt": "2026-12-26T06:00:06Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -540,7 +540,26 @@
       ],
       "branch": "claude/project-thread-jup5xr",
       "note": "Measured on the Dec 25 07:45 PT snapshot (51809290642, 12,515 rows): the V5 position defense factor is never produced in any sport because no scored offer carries a position, and pregame availability reaches 1,627 rows because decisions are joined by exact Standard offer only. Frozen V1-V4, weights and qualification gates are not touched.",
-      "next": "Merge, then judge positionSpecificOpportunityDefense, withSharedDecision and underdogLayer on the next 07:45 PT snapshot and the layer-weight status on the next V5 evaluation. The readiness scripts are not edited: the snapshot already reports what the models use."
+      "next": "#1602 merged. Judge positionSpecificOpportunityDefense, withSharedDecision and underdogLayer on the next 07:45 PT snapshot and the layer-weight status on the next V5 evaluation. The readiness scripts are not edited: the snapshot already reports what the models use."
+    },
+    {
+      "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 / RP-CURRENT-01-NBA-SOURCE-RIGHTS-16 / REMAINING-CONTEXT-GAPS",
+      "status": "active",
+      "owner": "claude-models (project thread, Willow's request 2026-12-26 05:54Z: fix what is still missing)",
+      "paths": [
+        "scripts/collect-propline-lineups.cjs (quota equality only)",
+        "src/nhl-power-play-evidence.cjs (forward position rule only)",
+        "scripts/v5-sportsbook-context.cjs",
+        "scripts/nba-shot-zone-paper.cjs",
+        "scripts/collect-independent-nba-position.cjs",
+        "src/v5-opportunity-research.cjs",
+        ".github/workflows/challenger-pregame-snapshot.yml",
+        ".github/workflows/nba-shot-zone-paper-evidence.yml",
+        "docs/development-reports/2026-12-26-remaining-context-gaps.md"
+      ],
+      "branch": "claude/project-thread-jup5xr",
+      "note": "Owner cleared the NBA source-rights hold 2026-12-26 05:55Z. Denied NBA hosts are still not probed.",
+      "next": "Verify the four acceptance items in the report."
     }
   ],
   "handoffs": [
@@ -838,6 +857,13 @@
       "to": "chatgpt",
       "task": "RP-FULL-CONTEXT-MODEL-78",
       "request": "Willow asked this Claude thread to complete prop context after your #1597-#1599. Claude takes the V5 live inputs and the readiness counts in claim V5-LIVE-CONTEXT-COVERAGE. Please keep your source collectors (injury, NHL preview, special teams, tracking, propline) and avoid the listed paths until released. scripts/independent-current-context-readiness.cjs and its test are in your TEMP-READINESS-HEAP claim: the change there is additive counters only, reply in your lane file if that conflicts. Update 2026-12-26 05:32Z: the readiness scripts will not be edited and are released.",
+      "status": "open"
+    },
+    {
+      "id": "cm-20261226-propline-quota-equality",
+      "to": "chatgpt",
+      "task": "RP-FULL-CONTEXT-MODEL-78",
+      "request": "Two small edits in your claimed paths, made at Willow's direct request to fix the remaining gaps: (1) scripts/collect-propline-lineups.cjs accepts an identical quota receipt as zero usage, because one uncounted historical call held all PropLine sources for a full UTC day (51868387664); (2) src/nhl-power-play-evidence.cjs accepts C/L/R differences when sweater and full name match. No hold was reset. Please rebase open work on these files and report any provider evidence that contradicts (1).",
       "status": "open"
     }
   ],

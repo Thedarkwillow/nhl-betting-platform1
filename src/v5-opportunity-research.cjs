@@ -177,6 +177,16 @@ function shortRest(g,idx,rs){
 }
 const nbaUsageMarkets=new Set(["points","threePointersMade","pra","pr","pa","turnovers"]),
  nbaPaceMarkets=new Set(["points","rebounds","assists","pra","pr","pa","ra","threePointersMade","turnovers","steals","blocks"]);
+const nhlPowerPlayMarkets=new Set(["goals","assists","points","sog","powerPlayPoints"]);
+// Recent official power-play time against the player's own longer average, current team only. A game without a verified
+// split is left out, never read as zero; a player with almost no power-play time has no trend.
+function powerPlayTrend(g,rs,cutoff){
+ const team=canonicalTeam("NHL",g.team);if(!team)return null;
+ const pp=rs.filter(r=>canonicalTeam("NHL",r.team)===team&&finite(r.special?.pp)&&dt(r.special.availableAt)<=cutoff).slice(0,20).map(r=>r.special.pp);
+ if(pp.length<10)return null;
+ const long=mean(pp);
+ return long>=30?mean(pp.slice(0,5))/long:null;
+}
 function specialist(g,rs,contexts){
  // Force the conservative whole-hour clock for existing memoized contexts,
  // preventing a later within-hour observation from entering an earlier one.
@@ -198,6 +208,7 @@ function specialist(g,rs,contexts){
   if(["goals","points"].includes(g.market))scale("nhlOpponentTeamSaveRate",f?.goalie);
   if(g.market==="powerPlayPoints")scale("nhlOpponentPowerPlayExposure",f?.oppPenalty);
  }
+ if(g.sport==="NHL"&&nhlPowerPlayMarkets.has(g.market))scale("nhlPowerPlayWorkloadTrend",powerPlayTrend(g,rs,cutoff));
  return out;
 }
 function inputs(g,idx,contexts){

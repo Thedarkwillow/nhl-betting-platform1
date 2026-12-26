@@ -96,3 +96,10 @@ test("defense by position uses only listings known by the offer clock and skips 
  a.equal(value(offer,day(21)),undefined);
  a.equal(A.inputs(offer,{},A.historyIndex(hist)).positionSpecificOpportunityDefense,undefined);
 });
+test("NHL power-play trend needs ten verified splits known by the clock and a real power-play role",()=>{
+ const hist=(recent,old,at=day(19))=>rows("NHL","points","ice_minutes","BOS","NYR").map((r,i)=>({...r,special:{ev:900,pk:0,pp:i>=13?recent:old,availableAt:at}}));
+ const offer={...g,sport:"NHL",team:"BOS",opponent:"NYR",line:9.5},get=(h,o={})=>A.inputs({...offer,...o},{},A.historyIndex(h),{nhl:{features:()=>null}}).nhlPowerPlayWorkloadTrend;
+ a.ok(get(hist(240,60))>get(hist(60,240)));
+ a.equal(get(hist(5,5)),undefined);a.equal(get(hist(240,60,day(21))),undefined);
+ a.equal(get(hist(240,60).map((r,i)=>i<10?{...r,special:undefined}:r)),undefined);
+});

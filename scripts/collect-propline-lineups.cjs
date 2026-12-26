@@ -35,8 +35,11 @@ function quota(h,at){return inspectQuota(h,at).value;}
 function quotaFailure(check,prior,observedAt,started,checkDay){
  if(!check.value)return check.reason;
  if(prior&&check.value.reset!==prior.reset)return "reset_changed";
- if(prior&&check.value.used<=prior.used)return "usage_not_increased";
- if(prior&&check.value.left>=prior.left)return "remaining_not_decreased";
+ // The provider does not count every free call: an identical, internally consistent receipt means zero usage, not an
+ // unknown one. A receipt that shows less usage than before still stops the day (run 51868387664 held all lineups,
+ // odds and tracking for 24 hours over one uncounted historical call).
+ if(prior&&check.value.used<prior.used)return "usage_not_increased";
+ if(prior&&check.value.left>prior.left)return "remaining_not_decreased";
  return checkDay&&day(observedAt)!==day(started)?"utc_day_changed":null;
 }
 function retainedQuotaFailure(raw){
@@ -147,7 +150,7 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
   const base=ledger+"/"+index,claim=await a.read(base+"/claim.json",{missingOk:true});if(!claim)break;
   const r=await a.read(base+"/response.json",{missingOk:true});if(!r)return {...summary,status:"quota_prior_call_unverified"};
   const v=JSON.parse(r),c=JSON.parse(claim);
-  if(v.kind!=="provider_quota_readback_v1"||v.claimDigest!==sha(claim)||!Number.isSafeInteger(v.quota?.left)||!Number.isSafeInteger(v.quota?.used)||v.quota.limit!==1000||v.quota.left+v.quota.used!==1000||v.quota.used<=priorQuota.used||v.quota.left>=priorQuota.left||v.quota.reset!==priorQuota.reset||!(dt(c.startedAt)<=dt(v.observedAt)&&dt(v.observedAt)<=dt(started)))return {...summary,status:"quota_prior_call_unverified"};
+  if(v.kind!=="provider_quota_readback_v1"||v.claimDigest!==sha(claim)||!Number.isSafeInteger(v.quota?.left)||!Number.isSafeInteger(v.quota?.used)||v.quota.limit!==1000||v.quota.left+v.quota.used!==1000||v.quota.used<priorQuota.used||v.quota.left>priorQuota.left||v.quota.reset!==priorQuota.reset||!(dt(c.startedAt)<=dt(v.observedAt)&&dt(v.observedAt)<=dt(started)))return {...summary,status:"quota_prior_call_unverified"};
   priorQuota=v.quota;index++;
  }
  if(index===900||priorQuota.left<=100)return {...summary,status:"daily_reserve"};

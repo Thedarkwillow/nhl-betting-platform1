@@ -50,6 +50,23 @@ jobs:
           run=$(node scripts/snapshot-already-covered.cjs) || run=run
           [[ "$run" == "skip" ]] || run=run
           echo "run=$run" >> "$GITHUB_OUTPUT"
+      # Fresh free-tier lineups, injuries and two-sided book prices, read back before the clock is fixed. The regular collector
+      # cannot run inside 05:40-07:40 or 08:40-10:40, so without this no quote was ever recent enough for either snapshot.
+      # Same key, daily quota ledger, per-quarter claims and window guard as the regular collector; no paid route.
+      - name: Collect free pregame lineups and book prices (restricted archive; counts only)
+        if: steps.gate.outputs.run != 'skip'
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
+          PROPLINE_INJURIES: "1"
+          PROPLINE_CONSENSUS: "1"
+          PROPLINE_AUTO_BOOTSTRAP: "1"
+        run: node scripts/collect-propline-lineups.cjs
       - id: t
         if: steps.gate.outputs.run != 'skip'
         env:

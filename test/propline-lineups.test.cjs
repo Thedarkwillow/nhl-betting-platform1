@@ -266,7 +266,7 @@ test("unverified free quota reports the exact safe reason and route, and holds t
   [h=>h.set("x-daily-remaining","991"),"quota_arithmetic_mismatch"],
   [h=>h.set("x-daily-reset","1"),"reset_outside_window"],
   [h=>h.set("x-daily-reset",String(Number(h.get("x-daily-reset"))-3600)),"reset_changed"],
-  [h=>{h.set("x-daily-used","9");h.set("x-daily-remaining","991");},"usage_not_increased"]
+  [h=>{h.set("x-daily-used","8");h.set("x-daily-remaining","992");},"usage_not_increased"]
  ];
  for(const [mutate,reason] of cases){
   const {a,map,store}=mem(),head=headers();mutate(head);seed(map);
@@ -306,7 +306,7 @@ test("third-call NBA odds quota failure preserves earlier verified lineup and in
   calls.push(url);
   if(url.includes("/lineups"))return new Response(JSON.stringify(f.doc),{headers:headers(10)});
   if(url.includes("/injuries"))return new Response(JSON.stringify({sport:f.doc.sport,count:0,players:[]}),{headers:headers(11)});
-  return new Response("[]",{headers:headers(11)});
+  return new Response("[]",{headers:headers(10)});
  }};
  const r=await C.collect(a,opts);
  assert.equal(r.requests,3);assert.equal(r.sports.NBA.status,"readback_verified");assert.equal(r.injuries.NBA.status,"readback_verified");
@@ -347,4 +347,12 @@ test("invalid retained hold is never cleared or treated as proof of a specific H
  map.set(daily,Buffer.from(JSON.stringify({status:429,observedAt:"2026-12-19T19:05:00Z"})));
  const dailyInvalid=await C.collect(a,{clock:()=>at,key:"fixture",store,client:async()=>{throw Error("unexpected request");}});
  assert.deepEqual(dailyInvalid.holdDiagnostics,{scope:"utc_day",reason:"unclassified"});
+});
+test("an uncounted free call with an identical quota receipt continues, and the ledger accepts it on the next run",async()=>{
+ const f=nba(),{a,map,store}=mem();seed(map);let calls=0;
+ const opts={clock:()=>at,key:"fixture-only",identity:async()=>[f.e],nfl:async()=>[],store,includeInjuries:true,includeOdds:true,client:async url=>{calls++;
+  return new Response(url.includes("/lineups")?JSON.stringify(f.doc):url.includes("/injuries")?JSON.stringify({sport:f.doc.sport,count:0,players:[]}):"[]",{headers:headers(10)});}};
+ const r=await C.collect(a,opts);
+ assert.equal(r.status,"completed");assert.equal(r.quotaFailure,undefined);assert.equal(r.requests,3);assert.equal(r.odds.NBA.status,"readback_verified");
+ const next=await C.collect(a,opts);assert.notEqual(next.status,"provider_hold");assert.notEqual(next.status,"quota_prior_call_unverified");assert.equal(calls,3);
 });

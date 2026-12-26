@@ -36,8 +36,8 @@ test("reject disagreement in role or retained final results",()=>{
  a.throws(()=>derive(f.target,f.page(),f.secondary(),"40123",f.at),/starter_stats_disagreement/);
 });
 
-test("production NBA position collection stays on a persistent source-rights hold",async()=>{
+test("production NBA position collection does not probe the official page that denied access",async()=>{
  const {collect}=require("../scripts/collect-independent-nba-position.cjs");
  const archive={read:async()=>{throw Error("must not read or request")}};
- for(let i=0;i<2;i++){const r=await collect(archive);a.equal(r.status,"source_rights_review_required");a.equal(r.sourceRequests,0);a.equal(r.paidRequests,0);}
+ for(let i=0;i<2;i++){const r=await collect(archive);a.equal(r.status,"official_page_access_denied");a.equal(r.sourceRequests,0);a.equal(r.paidRequests,0);}
 });

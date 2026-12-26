@@ -9,6 +9,7 @@ const rows=s=>[...s.matchAll(/<tr(?:\s[^>]*)?>((?:(?!<tr\b).)*?)<\/tr>/gis)].map
 const final=d=>["OFF","FINAL"].includes(d?.gameState);
 // Fixed categorical details only; no player, team, event or raw field values.
 const positionCodes=new Set(["C","L","R","D","G","F","W","LW","RW"]);
+const forward=new Set(["C","L","R"]);
 const positionBucket=x=>positionCodes.has(x)?x.toLowerCase():"other";
 function diagnosticError(code,detail){const e=Error(code);e.failureDetail=detail;return e;}
 const strengthDetails=new Set(["strength_roster_count","strength_reconstruction_issues","strength_player_missing","strength_team_conflict","strength_position_conflict","strength_clock_invalid","strength_total_mismatch","strength_pp_mismatch","strength_pk_mismatch","strength_ev_mismatch","strength_shift_team_conflict"]);
@@ -56,7 +57,9 @@ function parse(html,box,landing,expected){
    const r=table.find(x=>Number(x[0])===p.sweaterNumber),bname=canon(p.name?.default),nameParts=r?.[2].split(",")??[];
    // Counts-only fault categories, preserving the exact identity gate.
    if(!r)throw Error("nhl_pp_sweater_name_identity_sweater");
-   if(r[1]!==p.position)throw diagnosticError("nhl_pp_sweater_name_identity_position","position_"+positionBucket(r[1])+"_vs_"+positionBucket(p.position));
+   // The summary and the box list some forwards at a different forward spot (C/L/R). Sweater number and full name below
+   // still have to match exactly; a forward listed as a defenseman or goalie stays rejected. The box position is kept.
+   if(r[1]!==p.position&&!(forward.has(r[1])&&forward.has(p.position)))throw diagnosticError("nhl_pp_sweater_name_identity_position","position_"+positionBucket(r[1])+"_vs_"+positionBucket(p.position));
    if(nameParts.length!==2||!canon(nameParts[1]))throw Error("nhl_pp_sweater_name_identity_format");
    if(canon(nameParts[1])[0]+canon(nameParts[0])!==bname)throw Error("nhl_pp_sweater_name_identity_name");
    const [total,pp,sh,ev]=[r[9],r[12],r[13],r[14]].map(time),boxTotal=time(p.toi);

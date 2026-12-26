@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-26T09:13:12Z",
+  "updatedAt": "2026-12-26T09:43:46.217Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -220,6 +220,22 @@
         1170
       ],
       "releasedAt": "2026-12-15T01:25:00Z"
+    },
+    {
+      "task": "NBA-LINE-MOVE-CHALLENGER (step 4 of SELLABLE-HIT-RATE-PLAN)",
+      "status": "active",
+      "owner": "claude-models (project thread, Willow's request 2026-12-26 08:57Z: build the NBA model that predicts line moves)",
+      "claimedAt": "2026-12-26T09:01:11Z",
+      "branch": "claude/project-thread-yp292r",
+      "paths": [
+        "src/nba-line-move.cjs",
+        "scripts/evaluate-nba-line-move.cjs",
+        "test/nba-line-move.test.cjs",
+        ".github/workflows/nba-line-move-evaluation.yml",
+        "docs/development-reports/2026-12-26-nba-line-move-model.md"
+      ],
+      "note": "Research only. Reads the early-line archive and official finals read-only. Frozen models, forecasts, gates, the early-line watcher and V5 context paths are not edited.",
+      "next": "No jobs are running. The rule is fixed for games from 2026-12-27 (docs/development-reports/2026-12-26-nba-line-move-model.md); do not change inputs or thresholds midway. Read the weekly nba-line-move-evaluation.yml run and judge it at 300 graded picks over 10 slates."
     },
     {
       "task": "EARLY-LINE-WATCH (new props on drop)",
@@ -613,8 +629,11 @@
         "scripts/discord-bot-destinations.cjs (one new earlyLineResearch/earlyLineRecord item type only)",
         "docs/development-reports/2026-12-26-early-line-picks.md"
       ],
-      "note": "Freezes each pick with its first-seen time and line before it is sent, sends it to the existing per-platform new-prop channels with its own per-sport limit, and grades it. Everything is labelled research while no slice is independently calibrated; no gate, frozen model, frozen forecast, watchlist route or recommendations route changes. Does not touch the fixed NHL opening-line rule in SELLABLE-HIT-RATE-PLAN.",
-      "next": "Implement, run the read-only preview on the PR, merge outside protected windows, then verify one live freeze, one Discord receipt and the first graded slate."
+      "note": "Freezes each pick with its first-seen time and line before it is sent, sends it to the existing per-platform new-prop channels with its own per-sport limit, and grades it. Everything is labelled research while no slice is independently calibrated; no gate, frozen model, frozen forecast, watchlist route or recommendations route changes. Does not touch the fixed NHL opening-line rule in SELLABLE-HIT-RATE-PLAN. ChatGPT review after owner reported Claude weekly limit: respect existing no-Demon instruction per actual side tier, prevent disabled-tier replays, correct gate and game caps to actual side tier; all 12 targeted tests pass.",
+      "next": "Implement, run the read-only preview on the PR, merge outside protected windows, then verify one live freeze, one Discord receipt and the first graded slate.",
+      "prs": [
+        1615
+      ]
     }
   ],
   "handoffs": [

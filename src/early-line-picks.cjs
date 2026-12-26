@@ -11,7 +11,8 @@ const {createHash}=require("node:crypto");
 const {splitVerifiedAlternateSides}=require("./archived-tier-threshold-research.cjs");
 const dt=Date.parse,J=JSON.stringify,hash=x=>createHash("sha256").update(x).digest("hex");
 const MODEL="v1",REVISION="bfc753a139e7ba6e",RULE="early-line-picks-v1";
-const STRONG=0.1,PER_MESSAGE=5,PER_GAME={standard:2,goblin:1,demon:1,native_variant:1};
+const STRONG=0.1,PER_MESSAGE=5,PER_GAME={standard:2,goblin:1,native_variant:1};
+const tierEnabled=(platform,tier)=>platform==="PrizePicks"?["standard","goblin"].includes(tier):platform==="Underdog"&&["standard","native_variant"].includes(tier);
 const MAX_AGE_MS=6*3600000,MIN_LEAD_MS=45*60000,MIN_RECORD=50;
 // Break-even per pick at full payout: 5-pick PrizePicks Flex, and Underdog's lowest Standard figure
 // (docs/development-reports/2026-12-26-sellable-hit-rate-plan.md).
@@ -51,18 +52,19 @@ function candidate(row,event,offer,{now,qualification}){
   else{
    // Lower on a Goblin line is a Demon pick and the reverse; the converter verified each offered side's tier.
    const split=splitVerifiedAlternateSides({...offer,sport:row.sport,platform:"PrizePicks"},event.observedAt);
-   if(split)tier=split.find(x=>x.sides[0]===side).tier;else if(side!=="Higher")return no("side_not_offered");
+   if(split){const verified=split.find(x=>x.sides[0]===side);if(!verified)return no("side_not_offered");tier=verified.tier;}else if(side!=="Higher")return no("side_not_offered");
   }
  }else{
   multiplier=offer.nativeOffer?.selections?.find(s=>s.side===side.toLowerCase())?.payoutMultiplier;
   if(!(Number.isFinite(multiplier)&&multiplier>0))return no("payout_unverified");
  }
+ if(!tierEnabled(row.platform,tier))return no("tier_not_enabled");
  const needed=multiplier===null?null:BREAK_EVEN[row.platform]/multiplier;
  if(needed!==null&&!(probability>=needed))return no("below_break_even");
  const id=offer.identity;
  if(![id.player,row.market].every(safe))return no("unsafe_display");
  const matchup=safe(id.team)&&safe(id.opponent)&&id.team!==id.opponent?[id.team,id.opponent]:null;
- const g=gate(qualification,row);
+ const g=gate(qualification,{...row,tier});
  return {pick:{rule:RULE,model:MODEL,modelRevision:REVISION,platform:row.platform,sport:row.sport,offerId:row.offerId,playerId:row.playerId,eventId:row.eventId,
   player:id.player,matchup,market:row.market,boardTier:row.tier,tier,line:row.line,side,probability:Math.round(probability*1e4)/1e4,multiplier,needed:needed===null?null:Math.round(needed*1e4)/1e4,
   gate:g.status,record:g.record,firstSeenAt:row.firstSeenAt,lineObservedAt:row.lineObservedAt,forecastAt:row.asOf,gameStartAt:row.startAt}};
@@ -72,11 +74,12 @@ function candidate(row,event,offer,{now,qualification}){
 // `offers` were frozen before (never picked twice), `open` still count toward a game's limits.
 function select(candidates,taken={offers:[],open:[]}){
  const used=new Set(taken.offers.map(offerKey)),players=new Set(),slots=new Map(),out=new Map();
- const player=p=>J([gameKey(p),p.playerId]),slot=p=>J([gameKey(p),p.boardTier]);
+ const player=p=>J([gameKey(p),p.playerId]),slot=p=>J([gameKey(p),p.tier]);
  for(const p of taken.open){players.add(player(p));slots.set(slot(p),(slots.get(slot(p))??0)+1);}
  const rank=p=>p.gate==="qualified"?0:p.gate==="record_passed"?1:2,queues=new Map();
  for(const p of [...candidates].sort((x,y)=>rank(x)-rank(y)||y.probability-x.probability||offerKey(x).localeCompare(offerKey(y)))){
-  const k=p.platform+"|"+p.sport,q=queues.get(k)??queues.set(k,new Map()).get(k);(q.get(p.boardTier)??q.set(p.boardTier,[]).get(p.boardTier)).push(p);
+  if(!tierEnabled(p.platform,p.tier))continue;
+  const k=p.platform+"|"+p.sport,q=queues.get(k)??queues.set(k,new Map()).get(k);(q.get(p.tier)??q.set(p.tier,[]).get(p.tier)).push(p);
  }
  // Take turns between tiers: Goblins always show the highest probabilities and would otherwise fill every message.
  for(const [k,tiers] of queues){
@@ -84,7 +87,7 @@ function select(candidates,taken={offers:[],open:[]}){
   while(group.length<PER_MESSAGE&&order.some(q=>q.length))for(const q of order){
    if(group.length>=PER_MESSAGE)break;
    while(q.length){const p=q.shift();
-    if(used.has(offerKey(p))||players.has(player(p))||(slots.get(slot(p))??0)>=PER_GAME[p.boardTier])continue;
+    if(used.has(offerKey(p))||players.has(player(p))||(slots.get(slot(p))??0)>=PER_GAME[p.tier])continue;
     used.add(offerKey(p));players.add(player(p));slots.set(slot(p),(slots.get(slot(p))??0)+1);group.push(p);break;}
   }
  }
@@ -126,4 +129,5 @@ function results(platform,slate,graded,totals){
   "\n\n**All early-line picks since launch**\n"+rows(totals).join("\n")+"\nEvery posted pick is counted, at the line it was posted.";
 }
 const mergeTally=xs=>{const out={};for(const x of xs)for(const [tier,t] of Object.entries(x)){const o=out[tier]??={hit:0,miss:0,push:0,void:0,pending:0,paid:0,priced:0};for(const k of Object.keys(o))o[k]+=t[k];}return out;};
-module.exports={MODEL,REVISION,RULE,PER_GAME,PER_MESSAGE,BREAK_EVEN,offerKey,gate,candidate,select,message,results,tally,mergeTally,hash};
+module.exports={MODEL,REVISION,RULE,PER_GAME,PER_MESSAGE,BREAK_EVEN,tierEnabled,offerKey,gate,candidate,select,message,results,tally,mergeTally,hash};
+

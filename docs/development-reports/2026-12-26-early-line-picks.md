@@ -17,8 +17,8 @@ forecast, watchlist or recommendations route changes.
    they settle, then as final, always with the payout beside the rate.
 
 ## Limits
-- NBA, NHL and NFL. PrizePicks Standard, Goblin and Demon, and Underdog. Esports stays with its own lane.
-- Per game and platform: two Standard picks and one each of Goblin, Demon and Underdog changed-payout. One per player.
+- NBA, NHL and NFL. PrizePicks Standard and Goblin, and Underdog. Demons are excluded by the actual offered side's tier. Esports stays with its own lane.
+- Per game and platform: two Standard picks and one each of Goblin and Underdog changed-payout. One per player.
 - Tiers take turns inside a message, because Goblins always show the highest probabilities and would fill it.
 - Five picks per message, two messages per platform and sport per run. This is separate from the shared four-message
   limit, so no sport is starved by another.
@@ -39,7 +39,11 @@ The NHL opening-line test in the [sellable hit rate plan](2026-12-26-sellable-hi
 archived forecast from December 27. The posted picks are a capped subset and must not be used to judge that rule.
 
 ## Evidence so far
-Read-only preview on the live archive, 2026-12-26 01:20 PT ([PR 1615](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1615)):
+Original read-only preview (before tier exclusion and gate fix) on the live archive, 2026-12-26 01:20 PT ([PR 1615](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1615)):
 7,170 recent forecasts gave 156 candidates and 12 picks after the limits: PrizePicks 9, Underdog 3. Five were NBA Goblins from
 slices that pass the record gate. None was fully qualified. Of the rest, 2,231 lines had already moved or left the board and
 2,915 were extra rungs or first seen after a polling gap. The first live send and first graded slate are still to be verified.
+
+## Independent ChatGPT review
+
+Three regression assertions reproduced disabled Demon selection/replay, incorrect gate lookup and per-game caps when the offered side tier differs from the board tier. Fixed selection, delivery and cached-plan validation to use the actual tier, with no Demon publication; actual Goblin Lower remains eligible. All 12 targeted tests pass. Original preview is not evidence of the repaired scope; rerun hosted read-only preview and require live receipt before any completion claim. No frozen models, approvals, or full-context gate changes.

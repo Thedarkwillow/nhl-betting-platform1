@@ -32,11 +32,15 @@ test("a pick is V1's side of an unchanged opening line with a lean of ten points
  a.equal(cand({...row("1",0.38),pHigher:{v4:0.2}}).reason,"no_forecast");
 });
 
-test("alternate sides: Lower only when offered, and shown as the tier it pays",()=>{
+test("alternate sides: no Demon picks, and Goblin Lower uses the actual side tier gate",()=>{
  const g=event("1",{tier:"goblin"}),only=event("1",{tier:"goblin",wager:"over"});
  a.equal(cand(row("1",0.8,{tier:"goblin"}),g).pick.tier,"goblin");a.equal(cand(row("1",0.8,{tier:"goblin"}),g).pick.multiplier,null);
- a.equal(cand(row("1",0.3,{tier:"goblin"}),g).pick.tier,"demon");
+ a.equal(cand(row("1",0.3,{tier:"goblin"}),g).reason,"tier_not_enabled");
  a.equal(cand(row("1",0.3,{tier:"goblin"}),only).reason,"side_not_offered");
+ const d=event("2",{tier:"demon"}),q=report(slice({tier:"goblin"}),slice({tier:"demon",qualified:false}));
+ a.equal(cand(row("2",0.8,{tier:"demon"}),d).reason,"tier_not_enabled");
+ const lower=cand(row("2",0.2,{tier:"demon"}),d,{q}).pick;
+ a.equal(lower.tier,"goblin");a.equal(lower.gate,"record_passed");
 });
 
 test("an Underdog price must be covered by V1's own number",()=>{
@@ -67,6 +71,7 @@ test("limits: per game and tier, one pick per player, five per message, never th
  a.equal(P.select([p("1"),p("3")],{offers:[p("1")],open:[p("1"),p("2")]}).length,0);
  const sports=P.select([p("1"),{...p("2"),sport:"NBA"},{...p("3"),platform:"Underdog"}]);a.equal(sports.length,3);
  a.equal(P.select([p("1",{probability:0.9}),p("2",{gate:"record_passed"})])[0][0].offerId,"2");
+ a.deepEqual(P.select([p("1",{tier:"demon",boardTier:"goblin"}),p("2",{tier:"goblin",boardTier:"demon"}),p("3",{tier:"goblin",boardTier:"goblin"})])[0].map(x=>x.offerId),["2"]);
 });
 
 test("messages say research, show payout beside every rate and stay under Discord's limit",()=>{
@@ -122,6 +127,13 @@ test("Underdog picks need the authorized Underdog channels; two messages per spo
  a.deepEqual((await R.prepare(arc,{...at(T+M),underdogAllowed:true})).items.map(x=>x.id[0]),["a","b","d"]);
 });
 
+test("delivery filters disabled tiers from archived freezes and blocks old disabled-tier plans",async()=>{
+ const arc=memArchive(),p=cand(row("1",0.35)).pick,items=[{id:"a".repeat(64),platform:p.platform,sport:p.sport,picks:[{...p,tier:"demon"}]},{id:"b".repeat(64),platform:p.platform,sport:p.sport,picks:[p]}];
+ await put(arc,R.frozenKey("2026-12-26",0),{at:iso(T),cursor:{date:"2026-12-26",next:0},items});
+ await put(arc,R.postKey(items[1].id,"plan"),{at:iso(T),picks:[{...p,tier:"demon"}],content:"old disabled pick"});
+ a.equal((await R.prepare(arc,at(T+M))).items.length,0);
+});
+
 const ids=n=>String(n).repeat(18),routes={guildId:ids(1),ownerConfirmed:true,channels:{"new-props":ids(2),"line-changes":ids(3),recommendations:ids(4)}};
 const env={ELITE_STRIKERS_DISCORD_ROUTES:JSON.stringify(routes),PROJECT_DISCORD_GUILD_ID:ids(5),DISCORD_BOT_TOKEN:"fixture"};
 const client=async(u,o)=>({status:200,json:async()=>({id:ids(9),channel_id:u.split("/channels/")[1].split("/")[0],author:{id:ids(6)},content:JSON.parse(o.body).content})});
@@ -144,3 +156,4 @@ test("the keeper dispatches grading once at 04:57, 12:57 and 20:57 Pacific",asyn
  await K.keep({}, {gh,self:7,now:()=>t,sleep:async ms=>{t+=ms;},lifetime:50*M,log:()=>{},watch:async()=>({status:"recorded",newOffers:0})});
  a.equal(sent.filter(f=>f==="early-line-picks.yml").length,1);
 });
+

@@ -81,11 +81,12 @@ async function prepare(a,{now=Date.now,underdogAllowed=false}={}){
   if(!plan){
    const docs=await after(d.cursor),gone=new Set(docs.flatMap(x=>x.events??[]).filter(moved).map(P.offerKey));
    const checkedAt=docs.filter(x=>x.okScopes?.includes(scope)).at(-1)?.at??d.at;
-   const picks=it.picks.filter(p=>!gone.has(P.offerKey(p))&&dt(p.gameStartAt)>t+15*60000);
+   const picks=it.picks.filter(p=>P.tierEnabled(p.platform,p.tier)&&!gone.has(P.offerKey(p))&&dt(p.gameStartAt)>t+15*60000);
    stats.dropped+=it.picks.length-picks.length;if(!picks.length)continue;
    await write(a,postKey(it.id,"plan"),{kind:"restricted_early_line_post_v1",id:it.id,at:iso(t),platform:it.platform,sport:it.sport,picks,content:P.message(picks,checkedAt)});
    plan=await W.readJson(a,postKey(it.id,"plan"));
   }
+  if(!plan?.picks?.length||plan.picks.some(p=>!P.tierEnabled(p.platform,p.tier)))continue;
   const expiresAt=Math.min(dt(plan.at)+PLAN_MS,...plan.picks.map(p=>dt(p.gameStartAt)-15*60000));
   if(!(expiresAt>t))continue;
   perRun[scope]=(perRun[scope]??0)+1;stats.ready++;
@@ -151,3 +152,4 @@ if(require.main===module){
  else run(require("./morning-board-identity-join.cjs").archiveFrom(process.env),{preview}).then(x=>console.log(JSON.stringify(x)))
   .catch(e=>{console.error(JSON.stringify({status:"early_line_picks_failed",mode,reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null}));process.exitCode=1;});
 }
+

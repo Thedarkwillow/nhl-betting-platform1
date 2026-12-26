@@ -74,11 +74,19 @@ function select(candidates,taken={offers:[],open:[]}){
  const used=new Set(taken.offers.map(offerKey)),players=new Set(),slots=new Map(),out=new Map();
  const player=p=>J([gameKey(p),p.playerId]),slot=p=>J([gameKey(p),p.boardTier]);
  for(const p of taken.open){players.add(player(p));slots.set(slot(p),(slots.get(slot(p))??0)+1);}
- const rank=p=>p.gate==="qualified"?0:p.gate==="record_passed"?1:2;
+ const rank=p=>p.gate==="qualified"?0:p.gate==="record_passed"?1:2,queues=new Map();
  for(const p of [...candidates].sort((x,y)=>rank(x)-rank(y)||y.probability-x.probability||offerKey(x).localeCompare(offerKey(y)))){
-  const k=p.platform+"|"+p.sport,group=out.get(k)??out.set(k,[]).get(k);
-  if(group.length>=PER_MESSAGE||used.has(offerKey(p))||players.has(player(p))||(slots.get(slot(p))??0)>=(PER_GAME[p.boardTier]??0))continue;
-  used.add(offerKey(p));players.add(player(p));slots.set(slot(p),(slots.get(slot(p))??0)+1);group.push(p);
+  const k=p.platform+"|"+p.sport,q=queues.get(k)??queues.set(k,new Map()).get(k);(q.get(p.boardTier)??q.set(p.boardTier,[]).get(p.boardTier)).push(p);
+ }
+ // Take turns between tiers: Goblins always show the highest probabilities and would otherwise fill every message.
+ for(const [k,tiers] of queues){
+  const group=[],order=Object.keys(PER_GAME).filter(t=>tiers.has(t)).map(t=>tiers.get(t));out.set(k,group);
+  while(group.length<PER_MESSAGE&&order.some(q=>q.length))for(const q of order){
+   if(group.length>=PER_MESSAGE)break;
+   while(q.length){const p=q.shift();
+    if(used.has(offerKey(p))||players.has(player(p))||(slots.get(slot(p))??0)>=PER_GAME[p.boardTier])continue;
+    used.add(offerKey(p));players.add(player(p));slots.set(slot(p),(slots.get(slot(p))??0)+1);group.push(p);break;}
+  }
  }
  return [...out.values()].filter(g=>g.length);
 }

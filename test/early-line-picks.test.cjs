@@ -60,7 +60,9 @@ test("gate label: missing, unsettled, coin-flip or uncalibrated evidence is neve
 test("limits: per game and tier, one pick per player, five per message, never the same offer twice",()=>{
  const p=(id,o={})=>({...cand(row(id,0.35)).pick,...o});
  const one=P.select([p("1"),p("2"),p("3"),p("4",{boardTier:"goblin",tier:"goblin"}),p("5",{boardTier:"goblin",tier:"goblin"}),p("6",{boardTier:"demon",tier:"demon",playerId:"n1"})]);
- a.deepEqual(one[0].map(x=>x.offerId),["1","2","4"]);
+ a.deepEqual(one[0].map(x=>x.offerId),["1","4","2"]);
+ const goblins=Array.from({length:8},(_,i)=>p("g"+i,{eventId:"e"+i,boardTier:"goblin",tier:"goblin",probability:0.85}));
+ a.deepEqual(P.select([...goblins,p("s"),p("t",{eventId:"e2"})])[0].map(x=>x.boardTier),["standard","goblin","standard","goblin","goblin"]);
  const many=P.select(Array.from({length:9},(_,i)=>p(String(i),{eventId:"e"+i})));a.equal(many[0].length,5);
  a.equal(P.select([p("1"),p("3")],{offers:[p("1")],open:[p("1"),p("2")]}).length,0);
  const sports=P.select([p("1"),{...p("2"),sport:"NBA"},{...p("3"),platform:"Underdog"}]);a.equal(sports.length,3);

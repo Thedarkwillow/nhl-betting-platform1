@@ -19,6 +19,7 @@ forecast, watchlist or recommendations route changes.
 ## Limits
 - NBA, NHL and NFL. PrizePicks Standard, Goblin and Demon, and Underdog. Esports stays with its own lane.
 - Per game and platform: two Standard picks and one each of Goblin, Demon and Underdog changed-payout. One per player.
+- Tiers take turns inside a message, because Goblins always show the highest probabilities and would fill it.
 - Five picks per message, two messages per platform and sport per run. This is separate from the shared four-message
   limit, so no sport is starved by another.
 - A prop takes about 45 to 75 minutes from drop to message: scoring takes 30 to 35 minutes, then the next delivery run.
@@ -36,3 +37,9 @@ full-context check, which this work does not touch.
 ## The fixed NHL rule is separate
 The NHL opening-line test in the [sellable hit rate plan](2026-12-26-sellable-hit-rate-plan.md) counts every eligible
 archived forecast from December 27. The posted picks are a capped subset and must not be used to judge that rule.
+
+## Evidence so far
+Read-only preview on the live archive, 2026-12-26 01:20 PT ([PR 1615](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1615)):
+7,170 recent forecasts gave 156 candidates and 12 picks after the limits: PrizePicks 9, Underdog 3. Five were NBA Goblins from
+slices that pass the record gate. None was fully qualified. Of the rest, 2,231 lines had already moved or left the board and
+2,915 were extra rungs or first seen after a polling gap. The first live send and first graded slate are still to be verified.

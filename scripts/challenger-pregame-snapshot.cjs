@@ -212,7 +212,8 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  const sharedDecision=playerDecisions(open,decisions);
  // Players with no held decision at all: the same archived injury reports, read directly.
  const reported=await require("./v5-player-availability.cjs").lookup(a,open,at).catch(()=>null);loaded.counts.playerAvailability=reported?.diagnostics??{unavailable:true};
- const listed=await require("./v5-player-positions-archive.cjs").load(a,root,at,{finals});loaded.counts.playerPositions=listed.diagnostics;
+ const listed=await require("./v5-player-positions-archive.cjs").load(a,root,at,{finals,offers:rows.map(r=>r.g)});loaded.counts.playerPositions=listed.diagnostics;
+ ctx.availability=g=>decisions(g)??sharedDecision(g)??reported?.forOffer(g)??null;
  const advancedIndex=V5.advanced.historyIndex(finals,{positions:listed.positions});
  const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,rows.map(r=>r.g));ctx.nflPbp=pbp.forOffer;loaded.counts.nflPbp=pbp.diagnostics;
  const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,rows.map(r=>r.g),at);ctx.nbaTracking=nbaTracking.forOffer;loaded.counts.nbaTracking=nbaTracking.diagnostics;
@@ -238,6 +239,8 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
   else{const why=V5.advanced.positionDefenseReason(r.g,advancedIndex)??"other";seen.noPositionDefense[why]=(seen.noPositionDefense[why]??0)+1;}
   if(r.g.sport==="NHL"&&V5.advanced.powerPlayMarkets.has(r.g.market)){const pp=seen.powerPlay??={rows:0,trend:0,none:{}};pp.rows++;
    if("nhlPowerPlayWorkloadTrend" in advanced)pp.trend++;else{const why=V5.advanced.powerPlayReason(r.g,advancedIndex)??"other";pp.none[why]=(pp.none[why]??0)+1;}}
+  const known=seen.known??={};for(const name of Object.keys(V5.advanced.conditionsOf(r.g,advancedIndex,ctx).buckets))known[name]=(known[name]??0)+1;
+  if(listed.positions.lineMovement?.(r.g))known.lineMovement=(known.lineMovement??0)+1;
   const underdog=r.g.tier==="standard"?underdogPrice(r.g):null;if(Number.isFinite(underdog))v5.underdogLayer++;
   const quoted=r.g.tier==="standard"?sportsbook.forOffer?.(r.g)??null:null;if(Number.isFinite(quoted))v5.sportsbookLayer++;
   const used={injury:lay.injury,opponent:lay.opponent,underdog,sportsbook:quoted};

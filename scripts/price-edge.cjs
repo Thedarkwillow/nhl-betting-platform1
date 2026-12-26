@@ -1,0 +1,93 @@
+"use strict";
+// Price-edge evaluation (research only; never a qualification input): sportsbook consensus against DFS lines, line
+// shopping, closing-line value and soft markets. Archive reads only, no provider request and no paid usage. The log and
+// the optional public file hold counts and rates, never a player, game, offer, book or price.
+const fs=require("node:fs"),path=require("node:path"),dt=Date.parse;
+const X=require("../src/price-edge.cjs");
+const ROOT=path.join(__dirname,".."),SPORTS=["NBA","NHL","NFL"],KIND="public_price_edge_research_v1",FILE="data/price-edge-research.json";
+const LEDGER_START="2026-12-13",LOOKBACK=21;
+const day=(d,n)=>new Date(dt(d+"T12:00:00Z")+n*86400000).toISOString().slice(0,10);
+const days=(a,b)=>{const out=[];for(let d=a;d<=b;d=day(d,1))out.push(d);return out;};
+async function pool(xs,n,f){const out=new Array(xs.length);let i=0;await Promise.all(Array.from({length:Math.min(n,xs.length)},async()=>{while(i<xs.length){const j=i++;out[j]=await f(xs[j]);}}));return out;}
+const pH=p=>{const h=Number(p?.higher),l=Number(p?.lower);return h+l>0?h/(h+l):null;};
+
+// Ledger events trimmed to what the timelines read. The 2026-12-14 first poll followed an unlabelled ~23 h gap.
+function ledger(base,docsByDay){
+ const events=[],polls={},poll=(scope,at)=>(polls[scope]??=[]).push(dt(at));
+ const seeded=(o,at)=>events.push({type:"new_offer",at,platform:o.platform,sport:o.sport,offerId:o.offerId,family:o.family,line:o.line,startAt:o.startAt,newFamily:false,excluded:true,multipliers:null});
+ for(const o of Object.values(base?.state?.offers??{}))seeded(o,base.at);
+ for(const [date,docs] of docsByDay)docs.forEach((d,i)=>{
+  for(const s of d.okScopes??[])poll(s,d.at);
+  for(const o of d.seededOffers??[])seeded(o,d.at);
+  for(const e of d.events??[])events.push({type:e.type,at:e.at,platform:e.platform,sport:e.sport,offerId:e.offerId,line:e.line,...(e.type==="new_offer"?{family:e.family,newFamily:e.newFamily,
+   afterGapMinutes:e.afterGapMinutes??null,excluded:date==="2026-12-14"&&i===0,startAt:e.startAt,multipliers:e.platform==="Underdog"?(e.source?.native?.sides??[]).map(s=>s.payoutMultiplier):null}:{})});
+ });
+ return {events,polls};
+}
+// The side a forecast takes, if the platform offered it.
+function pick(r,p,model){
+ if(!Number.isFinite(p)||p===0.5)return null;const side=p>0.5?"higher":"lower",paid=X.sidesOf(r);
+ return Object.hasOwn(paid,side)?{model,platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,line:r.line,side,p:side==="higher"?p:1-p,mult:paid[side],sidesPaid:paid,outcome:r.outcome}:null;
+}
+const offerClock=r=>JSON.stringify([r.platform,r.sport,String(r.offerId),dt(r.asOf)]);
+// Every frozen pick once per model and offer, at its first freeze.
+function firstPicks(xs){const by=new Map();for(const x of xs){if(!x)continue;const k=JSON.stringify([x.model,x.platform,x.sport,String(x.offerId)]),o=by.get(k);if(!o||dt(x.asOf)<dt(o.asOf))by.set(k,x);}return [...by.values()];}
+// Earliest freeze of each offer and line, so a prop frozen at 6 and 9 AM is judged once.
+function firstRows(rows){const by=new Map();for(const r of rows){const k=JSON.stringify([r.platform,r.sport,String(r.offerId),r.line]),o=by.get(k);if(!o||dt(r.asOf)<dt(o.asOf))by.set(k,r);}return [...by.values()];}
+
+async function loadQuotes(a,dates,clocks){
+ const P=require("./sportsbook-precapture-prices.cjs"),D=require("./report-sportsbook-discrepancy.cjs"),R=require("./read-propline-consensus.cjs"),docs=[],counts={preCaptureDocs:0,backupDocs:0,propLineClocks:clocks.length,propLineClocksWithRows:0};
+ for(const d of dates){const x=await P.readDate(a,d).catch(()=>[]);counts.preCaptureDocs+=x.length;docs.push(...x);}
+ // The SportsGameOdds backup archive (claim V5 REMAINING-CONTEXT-GAPS) has the same document shape. Read only.
+ if(fs.existsSync(path.join(__dirname,"sportsbook-backup-prices.cjs"))){const B=require("./sportsbook-backup-prices.cjs");for(const d of dates){const x=await B.readDate(a,d).catch(()=>[]);counts.backupDocs+=x.length;docs.push(...x);}}
+ const {quotes}=await D.resolve(a,docs);counts.resolvedQuotes=quotes.length;
+ const prop=await pool(clocks,6,c=>R.read(a,c.sport,c.at).catch(()=>[]));
+ for(const rows of prop){if(rows.length)counts.propLineClocksWithRows++;for(const q of rows)quotes.push({sport:q.sport,market:q.market,eventId:q.eventId,playerId:q.playerId,book:q.book,line:q.line,overPrice:q.higherDecimal,underPrice:q.lowerDecimal,observedAt:q.retainedAt});}
+ counts.quotes=quotes.length;return {quotes,counts};
+}
+async function run(a,{now=Date.now(),log=()=>{}}={}){
+ const W=require("./early-line-watch.cjs"),{load}=require("./publish-paper-grade-performance.cjs"),{readSnapshots}=require("./challenger-pregame-snapshot.cjs"),{history}=require("./morning-paper-research.cjs");
+ const at=new Date(now).toISOString(),today=X.slateOf(now),from=day(today,-LOOKBACK),sources={};
+ const finals=history(ROOT,at,{}),phi=X.dispersion(finals,from+"T08:00:00Z");sources.finals=finals.length;sources.dispersionMarkets=phi.size;log("finals");
+ // Quotes before grades: their identity cache is released first.
+ const clocks=new Map();
+ const ledgerDays=days(LEDGER_START,today),base=await W.readJson(a,W.baseKey(LEDGER_START)),docsByDay=await pool(ledgerDays,6,async d=>[d,await W.readEvents(a,d)]);
+ const {events,polls}=ledger(base,docsByDay),T=X.timelines(events,polls);sources.ledgerEvents=events.length;log("ledger");
+ const {rows:grades}=await load(a,{lookbackDays:LOOKBACK,now:()=>new Date(now)});sources.grades=grades.length;log("grades");
+ const done=grades.filter(r=>["higher","lower","push","tie"].includes(r.outcome)&&SPORTS.includes(r.sport));
+ for(const r of done)if(r.asOf>="2026-12-20")clocks.set(r.sport+r.asOf,{sport:r.sport,at:r.asOf});
+ const {quotes,counts}=await loadQuotes(a,days(from,today),[...clocks.values()]);sources.quotes=counts;log("quotes");
+ // 1 and 2
+ const first=firstRows(done),priced=X.price(first,quotes,phi);sources.priced=priced.counts;
+ const bySlot=X.price(done,quotes,phi).rows,scan=X.scanReport(priced.rows),shop=X.shopReport(X.shop(bySlot));log("scan");
+ // 3. Baseline picks come from the settlement rows, V1-V5 from their own pregame snapshots, and drop-time forecasts from
+ // the early-line lane. Outcomes come only from grades and official finals.
+ const picks=done.map(r=>pick(r,pH(r.probability),"baseline")),graded=new Map(done.map(r=>[offerClock(r),r]));
+ for(const d of days(from,today))for(const s of await readSnapshots(a,d))for(const x of s.rows??[]){const g=graded.get(offerClock(x));if(!g||x.secondarySource||!(dt(s.readbackAt)<dt(x.startAt)))continue;for(const m of ["v1","v2","v3","v4","v5"])picks.push(pick(g,x.pHigher?.[m],m));}
+ const final=new Map();for(const h of finals)if(dt(h.startAt)>=dt(LEDGER_START)){const k=X.propKey(h);final.set(k,final.has(k)&&final.get(k)!==h.value?null:h.value);}
+ for(const d of ledgerDays)for(let i=0;i<5000;i++){const x=await W.readJson(a,W.PREFIX+"/"+d+"/scores/index/"+i+".json");if(!x)break;
+  for(const r of (await W.readJson(a,x.key))?.rows??[]){const v=r.playerId?final.get(X.propKey(r)):null;if(v==null||!(dt(r.asOf)<dt(r.startAt)))continue;
+   const o=T.offers.get(r.platform+"|"+r.offerId);if(!o)continue;const row={...r,outcome:v>r.line?"higher":v<r.line?"lower":"push"};
+   for(const m of ["v1","v4"])picks.push(pick(row,r.pHigher?.[m],"drop_"+m));}}
+ const C=X.clv(firstPicks(picks),T,phi);sources.clv=C.counts;log("clv");
+ // 4
+ const M=X.moves(T,now),esports=[];sources.moves=M.counts;
+ const E=require("./esports-new-prop-watch.cjs"),L=require("./collect-partner-esports.cjs").LEAGUES;
+ for(const l of L){const caps=[];for(let i=1;i<20000;i++){const ix=await W.readJson(a,E.WATCH+l.title+"/index/"+i+".json");if(!ix)break;const c=await W.readJson(a,ix.captureKey);if(c)caps.push({at:ix.at,rows:c.rows.map(({projectionId,line,tier,stat,maps,eventStartsAt})=>({projectionId,line,tier,stat,maps,eventStartsAt}))});}
+  esports.push(...X.esportsMoves(l.title,caps,now));}
+ const soft=X.softReport([...M.rows,...esports]);log("moves");
+ return {kind:KIND,generatedAt:at,researchOnly:true,modelApproved:false,paidRequests:0,rule:X.RULE,from,sources,scan,shop,closingLineValue:X.clvReport(C.rows),softMarkets:soft};
+}
+function validatePublic(x){
+ if(x?.kind!==KIND||x.modelApproved!==false||x.researchOnly!==true||x.paidRequests!==0||/"(playerId|eventId|offerId|player|team|opponent|overPrice|underPrice|book|providerPlayerId)"/.test(JSON.stringify(x)))throw Error("price_edge_contract");return true;
+}
+module.exports={run,ledger,pick,firstPicks,firstRows,validatePublic,KIND,FILE};
+if(require.main===module)(async()=>{
+ // GitHub can start a scheduled run hours late, so the capture windows are checked here too.
+ if(require("./early-line-watch.cjs").protectedWindow(Date.now())){console.log(JSON.stringify({status:"protected_window_skip",paidRequests:0}));return;}
+ const t0=Date.now(),r=await run(require("./morning-board-identity-join.cjs").archiveFrom(process.env),{log:s=>console.error(s,Math.round((Date.now()-t0)/1000)+"s",Math.round(process.memoryUsage().heapUsed/1e6)+"MB")});
+ validatePublic(r);const out=process.argv[2];if(out){if(out!==FILE)throw Error("invalid_output");fs.writeFileSync(out,JSON.stringify(r)+"\n");}
+ const {scan,shop,closingLineValue,softMarkets,...head}=r;console.log(JSON.stringify(head));
+ for(const [name,o] of Object.entries({scan,shop,closingLineValue}))for(const [k,v] of Object.entries(o))console.log(JSON.stringify({[name]:k,...v}));
+ for(const [k,xs] of Object.entries(softMarkets))for(const v of xs)console.log(JSON.stringify({soft:k,...v}));
+})().catch(e=>{console.error(JSON.stringify({status:"price_edge_failed",reason:String(e?.message??"").replace(/[^A-Za-z0-9 _.:-]/g,"").slice(0,160)}));process.exitCode=1;});

@@ -78,18 +78,18 @@ test("mixed near-game and archive-only scopes count each verified event once and
  a.equal(q.identityReceiptCount,1);a.equal(q.reason,"verified_collection_scope_available");
  a.deepEqual(q.bySport,{
   NBA:{verifiedUpcomingGames:2,nearGameEligible:1,archiveOnlyEligible:0,outsideCollectionScope:1},
-  NHL:{verifiedUpcomingGames:2,nearGameEligible:0,archiveOnlyEligible:1,outsideCollectionScope:1},
+  NHL:{verifiedUpcomingGames:2,nearGameEligible:0,archiveOnlyEligible:2,outsideCollectionScope:0},
   NFL:{verifiedUpcomingGames:2,nearGameEligible:1,archiveOnlyEligible:0,outsideCollectionScope:1}
  });
 });
 
 
-test("archive-only NBA preparation includes later verified games within 24 hours without widening live or NHL windows",()=>{
+test("archive-only preparation includes later verified games within 24 hours without widening live windows",()=>{
  const q=S.scopes([e("NBA",10),e("NBA",18),e("NBA",24),e("NBA",24.1),e("NHL",10),e("NHL",18),e("NFL",19),
    {...e("NBA",14),observedAt:"2026-12-22T04:00:00Z"}],clock);
  a.equal(q.near.length,0);
  a.deepEqual(q.history.NBA.events.map(x=>Date.parse(x.startAt)-clock),[10,18,24].map(h=>h*3600000));
- a.equal(q.history.NHL.events.length,1);
+ a.equal(q.history.NHL.events.length,2);
  a.deepEqual(S.propLinePlan(q,true),{earlyNBAInjuriesOnly:true,includeInjuries:true,includeOdds:false,includeShotZones:false});
  a.equal(S.diagnostics([e("NBA",10),e("NBA",18),e("NBA",24),e("NBA",25)],[],clock).bySport.NBA.archiveOnlyEligible,3);
  const near=S.scopes([e("NBA",1),e("NBA",10),e("NBA",18)],clock);
@@ -133,4 +133,54 @@ test("mixed NBA historical prewarm uses spare capacity once per UTC hour without
  const repeat=await module.exports.run(archive,{clock:()=>clock});
  a.equal(repeat.mixedNBAHistoricalExpanded,false);
  a.deepEqual(calls.slice(2),[["live",undefined],["history",[events[0].startAt],undefined]]);
+});
+
+
+test("archive-only NHL preparation includes all verified 24h games through a gap without expanding live collection",()=>{
+ const events=[e("NHL",10),e("NHL",18),e("NHL",24),e("NHL",24.1),{...e("NHL",20),observedAt:"2026-12-22T04:00:00Z"}];
+ const q=S.scopes(events,clock);
+ a.equal(q.near.length,0);
+ a.deepEqual(q.history.NHL.events.map(x=>Date.parse(x.startAt)-clock),[10,18,24].map(h=>h*3600000));
+ a.equal(S.diagnostics(events,[],clock).bySport.NHL.archiveOnlyEligible,3);
+ a.equal(S.propLinePlan(q,true),null);
+});
+
+test("mixed NHL historical archive prewarm includes later teams without widening live PP or PBP requests",async()=>{
+ const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+ const far={...e("NHL",20),teams:[{code:"NYR"},{code:"LAK"}]},events=[e("NHL",1),far,e("NHL",25),{...e("NHL",18),observedAt:"2026-12-22T04:00:00Z"}];
+ let laterMode="normal";
+ const calls=[],keys=new Set(),archive={putIfAbsent:async k=>{if(keys.has(k))return false;keys.add(k);return true;}};
+ const deps={"./morning-board-identity-join.cjs":{},"./challenger-pregame-snapshot.cjs":{protectedWindow:()=>false},
+ "./current-independent-identity.cjs":{read:async()=>({events})},"../src/role-profile-window.cjs":S,
+ "./collect-propline-lineups.cjs":{collect:async()=>{calls.push(["live"]);return {};}},
+ "./morning-court-ice-role-shadow.cjs":{readPacket:async()=>({})},
+ "./collect-nhl-power-play-workload.cjs":{
+  collect:async(_,rp,ev)=>{calls.push(["pp-live",ev.length]);return {};},
+  eligible:(rp,ev,at,opts={})=>{
+   if(opts.lookaheadHours!==24)return [{eventId:"near"}];
+   if(laterMode==="read_failed")throw Error("archive_read_failed");
+   if(laterMode==="too_large")return Array.from({length:512},(_,i)=>({eventId:"far"+i}));
+   return [{eventId:"far"}];},
+  prewarmRetained:async(_,rp,ev)=>{calls.push(["pp-retained",Array.from(ev,x=>x.startAt)]);return {requests:0};}},
+ "./nhl-pp-final-schedule.cjs":{read:async()=>[]},
+ "./collect-nhl-shot-quality-context.cjs":{collect:async(_,gs)=>{calls.push(["pbp-live",Array.from(gs,x=>x.eventId)]);return {};}},
+ "./audit-nhl-shot-quality-context.cjs":{run:async(_,gs)=>{calls.push(["history",Array.from(gs,x=>x.eventId)]);return {requests:0};}}};
+ const module={exports:{}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../scripts/collect-role-source-context.cjs"),"utf8"),{module,require:p=>{if(Object.hasOwn(deps,p))return deps[p];throw Error("unexpected provider "+p);},Date,Buffer,process:{env:{PROPLINE_INJURIES:"1"}}});
+ const first=await module.exports.run(archive,{clock:()=>clock});
+ a.equal(first.eligibleNearGames,1);a.equal(first.mixedNHLHistoricalEligible,1);a.equal(first.mixedNHLHistoricalExpanded,true);
+ a.deepEqual(calls,[["live"],["pp-live",events.length],["pbp-live",["near"]],["pp-retained",[far.startAt]],["history",["near","far"]]]);
+ a.equal(keys.size,2);a.ok([...keys].some(k=>k.endsWith("/NHL-pp-reuse.json")));a.ok([...keys].some(k=>k.endsWith("/NHL.json")));
+ const repeat=await module.exports.run(archive,{clock:()=>clock});
+ a.equal(repeat.mixedNHLHistoricalExpanded,false);
+ a.deepEqual(calls.slice(5),[["live"],["pp-live",events.length],["pbp-live",["near"]],["history",["near"]]]);
+ for(const [mode,status] of [["read_failed","source_readback_failed"],["too_large","archive_scope_over_existing_cap"]]){
+   laterMode=mode;keys.clear();calls.length=0;
+   const held=await module.exports.run(archive,{clock:()=>clock});
+   a.equal(held.nhlShotQualityArchiveExpansion.status,status);
+   a.equal(held.mixedNHLHistoricalExpanded,false);
+   a.deepEqual(calls.at(-1),["history",["near"]]);
+   a.deepEqual(calls.filter(x=>x[0]==="pbp-live"),[["pbp-live",["near"]]]);
+ }
+
 });

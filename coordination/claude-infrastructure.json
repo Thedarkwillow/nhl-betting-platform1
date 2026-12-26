@@ -299,7 +299,9 @@
         "apps/esports-neon/checks/props_writer_local.py",
         "docs/development-reports/2026-12-26-claude-infrastructure.md"
       ],
-      "prs": [],
+      "prs": [
+        1616
+      ],
       "branch": "claude/project-thread-4omibc",
       "dependsOn": "scripts/neon-props-batch.cjs and neon-props-staging-intake.yml stay with chatgpt (TEMP-NEON-BATCH) and are not edited.",
       "next": "Neon stays locked until 2027-01-01T00:00Z. After reset the project thread 'Get Neon back under its free quota' (not the scheduled task) checks the first intake (counts, empty quarantine, data_transfer_bytes per run), then runs R001 per apps/esports-neon/sql/retention/README.md. Scheduled task: do not run R001 or edit these paths while this claim is active."

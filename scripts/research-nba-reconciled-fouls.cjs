@@ -64,6 +64,28 @@ function starterRolesFromReconciled(d,t,reconciled,diagnose){
  return out.length===2?out:[];
 }
 const historicalStarterRoles=(d,t,asOf)=>starterRolesFromReconciled(d,t,reconcile(d,t,asOf));
+// Within the existing cap, allocate the newest game candidates across the
+// eligible teams with the fewest allocated games first. Preserve strict
+// near-team precedence in mixed scopes; never replace a recent rate profile
+// with an older starter-only cohort. A candidate can serve both clubs.
+function balanceTargets(ordered,teams,priority,cap){
+ if(!Number.isSafeInteger(cap)||cap<1)return ordered;
+ const result=[],picked=new Set(),counts=new Map([...teams].map(t=>[t,0]));
+ const add=t=>{result.push(t);picked.add(String(t.gameId));for(const tm of new Set([t.home,t.away]))if(counts.has(tm))counts.set(tm,counts.get(tm)+1);};
+ const groups=priority.size?[{pool:ordered.filter(t=>priority.has(t.home)||priority.has(t.away)),clubs:[...priority]},{pool:ordered.filter(t=>!priority.has(t.home)&&!priority.has(t.away)),clubs:[...teams].filter(t=>!priority.has(t))}]:[{pool:ordered,clubs:[...teams]}];
+ for(const {pool,clubs} of groups){
+  while(result.length<cap){
+   // Each club's next candidate is its newest remaining game in this group.
+   const candidates=clubs.filter(tm=>(counts.get(tm)??0)<8).flatMap(tm=>{const t=pool.find(t=>!picked.has(String(t.gameId))&&(t.home===tm||t.away===tm));return t?[{tm,t}]:[];});
+   if(!candidates.length)break;
+   candidates.sort((a,b)=>(counts.get(a.tm)??0)-(counts.get(b.tm)??0)||dt(b.t.startAt)-dt(a.t.startAt)||String(a.t.gameId).localeCompare(String(b.t.gameId))||a.tm.localeCompare(b.tm));
+   add(candidates[0].t);
+  }
+  // Preserve near-team precedence, and keep unused recent games in order.
+  for(const t of pool)if(!picked.has(String(t.gameId)))add(t);
+ }
+ return result;
+}
 async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,protectedWindow,maxGames=60,priorityTeams=[],archiveOnly=false}={}){
  targets??=()=>require("./collect-nba-espn-history.cjs").targets(require("node:path").join(__dirname,".."));
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
@@ -83,14 +105,15 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
  const rotating=archiveOnly===true&&priority.size===0&&Number.isSafeInteger(maxGames)&&maxGames>0;
  const unique=[],targetSeen=new Set();
  for(const t of ts){const id=String(t.gameId);if(targetSeen.has(id))continue;targetSeen.add(id);unique.push(t);}
- const cohortCount=rotating?Math.min(3,Math.max(1,Math.ceil(unique.length/maxGames))):1;
+ const ordered=balanceTargets(unique,teams,priority,maxGames);
+ const cohortCount=rotating?Math.min(3,Math.max(1,Math.ceil(ordered.length/maxGames))):1;
  const offset=(Math.floor(dt(at)/H)%cohortCount)* (rotating?maxGames:0),starterOnly=offset>0;
  report.starterCohortCount=cohortCount;report.starterCohortOffset=offset;report.starterOnlyHistory=starterOnly;
  report.scopedTeams=teams.size;report.targetPoolGames=targetSeen.size;
  report.targetPoolTeams=new Set(ts.flatMap(t=>[t.home,t.away]).filter(t=>teams.has(t))).size;
  report.starterTeamProof={candidates:0,exactFive:0,heldByOpponent:0,rejected:{}};
  const countStarter=(tm,reason,complete)=>{if(!teams.has(tm))return;const q=report.starterTeamProof;q.candidates++;if(reason)q.rejected[reason]=(q.rejected[reason]??0)+1;else{q.exactFive++;if(!complete)q.heldByOpponent++;}};
- for(const t of unique.slice(offset)){
+ for(const t of ordered.slice(offset)){
   if(report.candidateGames>=maxGames||protectedWindow(dt(clock())))break;if(seen.has(String(t.gameId)))continue;seen.add(String(t.gameId));report.candidateGames++;for(const tm of [t.home,t.away])if(teams.has(tm))attemptedTeams.add(tm);
   try{const m=await a.read(base+"/done/"+t.gameId+".json",{missingOk:true});if(!m){report.missingArchive++;continue;}const marker=JSON.parse(m);
    if(String(marker.gameId)!==String(t.gameId)||typeof marker.key!=="string"||!marker.key.startsWith(base+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"))throw Error("foul_marker");
@@ -187,7 +210,7 @@ async function readIndexedTeam(a,team,asOf,starters,{history=false,profileMemo=n
 }
 const readTeam=(a,team,asOf)=>readIndexedTeam(a,team,asOf,false);
 const readStarterTeam=async(a,team,asOf,opts)=>(await readIndexedTeam(a,team,asOf,true,opts))??[];
-module.exports={reconcile,run,readTeam,readStarterTeam,historicalStarterRoles};
+module.exports={reconcile,run,readTeam,readStarterTeam,historicalStarterRoles,balanceTargets};
 
 
 

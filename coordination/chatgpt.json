@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-26T19:35:05Z",
+  "updatedAt": "2026-12-26T20:07:04Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -530,8 +530,8 @@
         "docs/development-reports/2026-12-21-nba-foul-minute-recovery.md",
         "docs/development-reports/2026-12-26-nba-starter-history-cohorts.md"
       ],
-      "lastVerified": "Dec21 22:43 PT main role 50992422888: NBA 53/60 archive games, 585 player-game observations, 68 usable prior profiles, 6 residual generic identity rejects, 1 archive absent; #1372 exact 673040aa local 4/4, pending hosted checks and next ordinary detailed reason counts.\nDec22 22:07 PT ordinary main role 51262169939 archive 158347086340: 56/60 prior games verified, 1,197 player-game observations, 36 usable five-game profiles, five indexed teams, no missing archive, four foul_player_identity_espn_minutes rejects. #1458 d70984027768d3ab44a65b052a2ab035d772e759 red fixture reproduces explicit ESPN numeric zero with exact independently positive sub-minute official appeared row; 6/6 local, hosted pending. Four actual failures not yet proven same cause.\nDec22 23:57 PT: #1458 merged 8d1d786a after all applicable hosted checks passed. No actual postmerge recovery yet.\nDec25 19:04 PT role 51887221971: 36/37 games, 424 measured player-games, 37 exact starter-team proofs and two historical team indexes. Mixed NBA prewarm and near-team-first cap regression 20/20 combined local (two red before repair).\nDec26 07:54 PT ordinary fresh-watchlist 51969901606 job 160682178184: 177 starter index rows, 22/29 teams verified, 7 missing, 0 invalid/read failure, 5323 exact NBA offers and zero historical starter/bench adequate; prior recent-first scans repeat unchanged targets. Local 26/26 combined cohort tests, second hourly scan red→green. No live acceptance yet.",
-      "next": "Review chatgpt/2026-12-26-nba-starter-history-cohorts all applicable CI; actual postmerge complementary archive-only cohorts, source receipt and starter/bench support; older cohorts starter-only, protect recent foul-rate index and near-game order.",
+      "lastVerified": "Dec26 12:07 PT 51972189146 had 926 player-game rows and 6/16 rate-index teams; fixed uneven recent candidate allocation in same cap; local four-team test 4 indices/10 exact games, 31 combined tests. Ordinary actual run required.",
+      "next": "Merge eligible exact head and verify ordinary role archive team rate indexes, starter chronology and historical role coverage; no provider pull or inferred current lineup.",
       "dependsOn": "Owner standing transfer Dec21; no overlapping open PR paths or active competing claims, no edit to shared role scorer, frozen predictions or workflows.",
       "prs": [
         1320,
@@ -1073,6 +1073,20 @@
       "lastVerified": "Exact main parser 826895cca3b3b34cd121e52b82762a012d3a6c54; isolated red 20 vs 39 assigned projected roles in explicit 11F/7D fixture. Candidate 10/10 Python and 8/8 Node tests incl unchanged collector readback, no source requests. Unassigned seventh defender remains unassigned; no positive participation or PP claim. #646 touches collector and old test, not these paths.",
       "next": "After this claim passes hosted checks and merges, recheck active claims/open PR exact paths and main; publish parser + standalone test + separate evidence report. Verify actual ordinary source/immutable readback before acceptance; no projection promotion.",
       "dependsOn": "Existing NHL official preview source and collector; Models' source-collector handoff; no change to collector, workflow, gate, frozen forecasts, cost, schedule or private source."
+    },
+    {
+      "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 — NHL SHOT-QUALITY SHOOTOUT / RETROSPECTIVE REPLAY",
+      "paths": [
+        "src/nhl-official-shot-quality-research.cjs",
+        "test/nhl-official-shot-quality-research.test.cjs",
+        "scripts/audit-nhl-shot-quality-context.cjs",
+        "test/audit-nhl-shot-quality-context.test.cjs",
+        "docs/development-reports/2026-12-26-nhl-nba-context-archive-recovery.md"
+      ],
+      "status": "active",
+      "prs": [],
+      "lastVerified": "Dec26 actual 51972189146 150 complete games, 3267 geometric danger attempts, 31 defenses, fitReady 12262 shots, one genuine historical holdout only; now parser recognizes exact shootout and retrospective replay separately with 31 targeted local passes.",
+      "next": "Publish checked scoped code/test and evidence; verify exact head CI and ordinary source/readback. Preserve original normalized non-SO docs, non-SO matchup scope, genuine temporal and qualification rules, no added provider traffic."
     }
   ],
   "handoffs": [
@@ -1523,6 +1537,14 @@
       "request": "NHL parser PR #1627 fixes projected 11F/7D layouts; ordinary postmerge exact identity readback still required and projections never confirm actual participation. PP audit 306 strict stored verified, 18 raw unavailable, no new rows. NBA latest historical starter evidence 126 sufficient offers, zero confirmed current starts/minutes. Please continue your owned context-holds/scoring lane; independently verify paired prospective lift, do not activate unverified weights. NFL previous 9,591 missing-finals backlog now zero in ordinary audit 51984513460. Details in Dec 26 counts-only report.",
       "status": "open",
       "createdAt": "2026-12-26T19:35:05Z"
+    },
+    {
+      "id": "cg-20261226-nhl-nba-further-live-role-context",
+      "to": "claude-models",
+      "task": "RP-FULL-CONTEXT-MODEL-78 / RP-LIVE-LINEUPS-01",
+      "status": "open",
+      "createdAt": "2026-12-26T20:07:04Z",
+      "request": "User directs remaining NHL and NBA issues immediately. Current actual NHL shot archive 150 complete games, 3267 geometric danger attempts, 31 defense profiles and 1 genuine historical heldout; ChatGPT repairs SO parser and adds distinct retrospective diagnostics; NBA foul archive 6/16 rate teams, ChatGPT repairs capped balanced historical selection. Please retain live V5/scoring lane and verify current starter/minutes and usage, power-play and position coverage after existing provider reset and exact near-game runs. Pick-and-roll defense requires explicitly tagged verified play type, not generic shot zones; no source-rights bypass, no unverified weights, frozen changes or duplicate collection. Evidence report docs/development-reports/2026-12-26-nhl-nba-context-archive-recovery.md."
     }
   ],
   "acknowledged": [

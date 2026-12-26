@@ -30,3 +30,44 @@ test("bounded intake reuses prior PP box receipts, readbacks immutable coordinat
  const retry=await C.collect(arc,alias,opts);a.equal(retry.readbackGames,1);
  a.equal((await C.read(arc,games,clock())).length,1);
 });
+
+function shootoutFixture(){
+ const {box,pbp}=fixture();
+ for(const d of [box,pbp]){
+  d.periodDescriptor={number:5,periodType:"SO"};d.gameOutcome={lastPeriodType:"SO"};
+  d.homeTeam={...d.homeTeam,score:2};d.awayTeam={...d.awayTeam,score:1};
+ }
+ box.playerByGameStats.awayTeam.forwards[0].goals=1;
+ for(const e of pbp.plays)e.periodDescriptor={number:1,periodType:"REG"};
+ const e=(eventId,periodType,number,typeDescKey,details={})=>({eventId,typeDescKey,homeTeamDefendingSide:"left",periodDescriptor:{number,periodType},details});
+ pbp.plays.push(e(5,"REG",2,"goal",{eventOwnerTeamId:2,scoringPlayerId:20,xCoord:-79,yCoord:3,goalieInNetId:11}));
+ // Original away shot was on goal; the new regulation goal adds another.
+ box.playerByGameStats.awayTeam.forwards[0].sog=2;
+ pbp.plays.push(e(6,"OT",4,"period-end"),e(7,"SO",5,"goal",{eventOwnerTeamId:1,scoringPlayerId:10,xCoord:79,yCoord:0}),e(8,"SO",5,"missed-shot",{eventOwnerTeamId:2,shootingPlayerId:20,xCoord:-79,yCoord:0}));
+ return {box,pbp};
+}
+test("explicit final shootout recovers regulation/OT shot quality without counting the deciding attempt",()=>{
+ const {box,pbp}=shootoutFixture(),g=S.parse(box,pbp,meta);
+ a.equal(g.shootout,true);a.equal(g.shots.length,4);a.equal(g.roster.find(r=>r.id===10).actualGoals,1);a.equal(g.roster.find(r=>r.id===20).actualGoals,1);a.ok(g.shots.every(x=>x.event<7));a.equal(g.completeCoordinates,true);
+});
+test("shootout requires both explicit final flags, exact fifth period, tied playing score and winner, no duplicate events or OT game goals",()=>{
+ for(const [mutate,re] of [
+  [({pbp})=>{pbp.periodDescriptor.periodType="REG";},/shot_game_identity/],
+  [({pbp})=>{pbp.plays.at(-1).periodDescriptor.number=4;},/shot_event_identity/],
+  [({box,pbp})=>{box.homeTeam.score=3;pbp.homeTeam.score=3;},/shot_goal_totals/],
+  [({pbp})=>{pbp.plays.at(-2).details.eventOwnerTeamId=2;},/shot_player_identity/],
+  [({pbp})=>{pbp.plays.at(-1).eventId=1;},/shot_event_identity/],
+  [({pbp})=>{pbp.plays[0].periodDescriptor={number:4,periodType:"OT"};},/shot_event_identity/],
+  [({box,pbp})=>{box.homeTeam.score=1;pbp.homeTeam.score=1;box.awayTeam.score=2;pbp.awayTeam.score=2;},/shot_goal_totals/]
+ ]){const f=shootoutFixture();mutate(f);a.throws(()=>S.parse(f.box,f.pbp,meta),re);}
+});
+
+test("archive-only retrospective replay evaluates later game days without fabricating historic readback or training on test day",()=>{
+ const {box,pbp}=fixture(),g=S.parse(box,pbp,meta),knownAt="2026-12-24T12:00:00Z",cut="2026-12-25T00:00:00Z";
+ const prior=Array.from({length:30},(_,i)=>({...g,eventId:String(i),startAt:new Date(Date.UTC(2026,10,1+i)).toISOString(),readbackAt:knownAt,completeAttempts:true,shots:Array.from({length:100},(_,j)=>({...g.shots[j%3],goal:j%10===0?1:0}))}));
+ const later={...prior[0],eventId:"test-1",startAt:"2026-12-03T00:00:00Z"},sameDay={...later,eventId:"test-2",startAt:"2026-12-03T14:00:00Z"};
+ const replay=S.retrospective([...prior,later,sameDay],cut);a.equal(replay.testGames,2);a.equal(replay.testDays,1);a.equal(replay.testShots,200);a.equal(replay.prospective,false);a.equal(replay.modelApproved,false);a.equal(replay.sourceReadbackCutoff,cut);a.ok(Number.isFinite(replay.brier));a.ok(Number.isFinite(replay.leagueRateBrier));
+ a.equal(S.fit(prior,later.startAt),null); // genuine pregame fit still strictly impossible
+ a.equal(S.retrospective([...prior.slice(0,29),later,sameDay],cut).testGames,0); // same-day target cannot make minimum
+ a.equal(S.retrospective([...prior,later,{...sameDay,readbackAt:"2026-12-26T00:00:00Z"}],cut).testGames,1);
+});

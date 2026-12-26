@@ -59,3 +59,11 @@ test("exact 36-skater final game receipts provide a separate recent team defense
  const bad={...f.values[0],roster:f.values[0].roster.slice(1)};
  a.equal(A.summarize([bad],t).teamMatchupGames.length,0);
 });
+
+test("archive profile reports retrospective xG separately from genuine pregame validation; shootout scoreboard is not team matchup evidence",()=>{
+ const gs=Array.from({length:31},(_,i)=>{const g=game(i,{startAt:new Date(Date.UTC(2026,10,1+i)).toISOString()});return {...g,shots:Array.from({length:100},(_,j)=>({playerId:10,goal:j%10===0?1:0,goalieId:21,distance:j%2?30:10,angle:0,highDangerGeometry:j%2===0}))};});
+ const x=A.summarize(gs,t);
+ a.equal(x.summary.heldoutGames,0);a.equal(x.summary.chronologicalXgProfiles,0);a.equal(x.summary.retrospectiveShotQuality.testGames,1);a.equal(x.summary.retrospectiveShotQuality.testShots,100);a.equal(x.summary.retrospectiveShotQuality.prospective,false);a.equal(x.summary.retrospectiveShotQuality.modelApproved,false);
+ const T=require("../src/nhl-reconciled-team-matchup.cjs"),g=gs[0],teams=[{id:1,code:"BOS",goals:2},{id:2,code:"TOR",goals:1}],roster=teams.flatMap((tm,j)=>Array.from({length:18},(_,k)=>({id:j*100+k+1,team:tm.id,goals:k===0?1:0,actualGoals:k===0?1:0,sog:1,actualSog:1})));
+ a.equal(T.gameTotals({...g,shootout:true,teams,roster}),null);
+});

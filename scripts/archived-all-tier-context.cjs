@@ -13,15 +13,17 @@ const dt=Date.parse, names=["positionShadow","teamMatchupShadow","shotZoneShadow
 const safe=async f=>{try{return await f();}catch{return null;}};
 async function prepare(a,board,offers,identities,hist){
  const at=board.observedAt,s=board.sport,known=identities.filter(e=>dt(e.observedAt)<=dt(at));
- const [tp,rp,sp,wp,script,gp,st,pv]=await Promise.all([
+ const [tp,rp,sp,wp,script,gp,st,pv,nhp]=await Promise.all([
   safe(()=>team.readPacket(a,s,at)),s==="NFL"?null:safe(()=>role.readPacket(a,s,at)),
   s==="NBA"?safe(()=>shot.readPackets(a,at)):null,s==="NFL"?safe(()=>weather.readPackets(a,at)):null,
   s==="NFL"?safe(()=>rush.readScript(a,at)):null,
   s==="NHL"&&offers.some(o=>o.market==="saves")?safe(()=>goalie.readGoalie(a,at,known)):null,
-  safe(()=>readStatuses(a,board)),s==="NHL"?safe(()=>preview.read(a,at)):null
+  safe(()=>readStatuses(a,board)),s==="NHL"?safe(()=>preview.read(a,at)):null,
+  s==="NHL"?safe(()=>require("./audit-nhl-shot-quality-context.cjs").readProfiles(a,at)):null
  ]);
  const h=[...hist,...(gp?.history??[])];
  const teamFn=await safe(()=>team.prepare(tp,at,h));
+ const nhlTeamFn=await safe(()=>s==="NHL"?require("../src/nhl-reconciled-team-matchup.cjs").prepare(nhp,at,h,known):null);
  const roleFn=await safe(()=>s==="NFL"?makeRoleShadow(ROOT,at,known):role.prepare(rp,at,known));
  const shotFn=await safe(()=>sp?.length?shot.prepare(sp,at):null);
  const trackingShotFn=await safe(()=>sp?.length?shot.prepareTracking(sp,at):null);
@@ -30,7 +32,7 @@ async function prepare(a,board,offers,identities,hist){
  const schedule={games:known.filter(e=>e.sport===s&&e.teams?.length===2&&e.teams.some(t=>t.homeAway==="home")&&e.teams.some(t=>t.homeAway==="away")).map(e=>({eventId:e.eventId,startAt:e.startAt,home:e.teams.find(t=>t.homeAway==="home").code,away:e.teams.find(t=>t.homeAway==="away").code,status:1}))};
  const statusFn=await safe(()=>statusLookup(board,st??[],known,schedule));
  return {history:h,positionShadow:o=>s==="NHL"&&o.market==="saves"?gp?.prediction(o):roleFn?.(o),
-  teamMatchupShadow:teamFn,shotZoneShadow:o=>trackingShotFn?.(o)??shotFn?.(o),weatherShadow:weatherFn,rushEfficiencyShadow:rushFn,
+  teamMatchupShadow:o=>teamFn?.(o)??nhlTeamFn?.(o),shotZoneShadow:o=>trackingShotFn?.(o)??shotFn?.(o),weatherShadow:weatherFn,rushEfficiencyShadow:rushFn,
   availability:o=>{const q=s==="NHL"?preview.lookup(pv??[],o,at):null;
    if(["injured","scratched"].includes(q?.status))return {status:"out",reportedAt:q.knownAt,receiptDigest:q.receiptDigest,positiveParticipationVerified:false};
    const x=statusFn?.(o);return x?{...x,reportedAt:x.reportedAt??x.reportPublishedAt}:null;}};
@@ -69,6 +71,7 @@ async function attach(a,board,offers,identities,hist,{prepareContext=prepare}={}
   counts.eligible++;tier.eligible++;
   for(const v of x.verifiedSpecialists){
    counts.features[v.name]=(counts.features[v.name]??0)+1;
+   if(v.name==="teamMatchupShadow"&&v.revision==="nhl_reconciled_game_team_matchup_shadow_v1")counts.features.nhlReconciledTeamMatchup=(counts.features.nhlReconciledTeamMatchup??0)+1;
    if(v.name==="shotZoneShadow"){
     const frame=v.revision==="nba_tracking_zone_reconciled_shadow_v1"?"nbaTrackingShotZone":"nbaGeometricShotZone";
     counts.features[frame]=(counts.features[frame]??0)+1;

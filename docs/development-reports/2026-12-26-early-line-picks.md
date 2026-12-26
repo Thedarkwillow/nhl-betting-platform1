@@ -1,0 +1,38 @@
+# Early-line picks sent as props drop (2026-12-26)
+
+Requested by Willow ("we should start looking at props early", then all sports and markets the watcher covers). Tasks:
+EARLY-LINE-WATCH, RP-DISCORD-EXTERNAL-127-PRODUCTION. Every message is labelled research. No gate, frozen model, frozen
+forecast, watchlist or recommendations route changes.
+
+## What it does
+1. **Pick.** After each early-line score, `scripts/early-line-picks.cjs freeze` reads the forecasts already frozen at the
+   first-seen line. It keeps V1's side when V1 is at least 10 points from 50%, the line is a genuine opening line with no
+   polling gap, that side is offered, the player is not ruled out, the line has not moved, and the game is more than
+   45 minutes away. Where the platform states the payout, V1's own number must also clear that payout's break-even.
+2. **Freeze.** The pick is written once to the restricted archive with its first-seen time, line, side, payout and gate
+   status before anything is sent.
+3. **Send.** The existing Discord delivery run (every 15 minutes) re-checks the line against later polls, fixes the exact
+   message and sends it to that platform's new-props channel.
+4. **Grade.** Only picks with a verified Discord receipt are graded, all of them, at the posted line. Results are posted as
+   they settle, then as final, always with the payout beside the rate.
+
+## Limits
+- NBA, NHL and NFL. PrizePicks Standard, Goblin and Demon, and Underdog. Esports stays with its own lane.
+- Per game and platform: two Standard picks and one each of Goblin, Demon and Underdog changed-payout. One per player.
+- Five picks per message, two messages per platform and sport per run. This is separate from the shared four-message
+  limit, so no sport is starved by another.
+- A prop takes about 45 to 75 minutes from drop to message: scoring takes 30 to 35 minutes, then the next delivery run.
+- Nothing is frozen or sent from 05:50 to 07:40 or 08:50 to 10:40 PT.
+
+## Gate status on each pick
+Read from `data/model-qualification.json` for the exact V1 revision, platform, tier, sport and market:
+- **not passed**: the slice fails, or has no evidence for, any part of the record gate.
+- **record gate passed, calibration pending**: qualified, still qualified on settled slates, and better than a coin flip.
+- **passed every model gate**: the above plus an approved independent calibration. No slice is there today.
+
+Even a pick that passes every model gate stays in the research channel. The recommendations channel also needs the
+full-context check, which this work does not touch.
+
+## The fixed NHL rule is separate
+The NHL opening-line test in the [sellable hit rate plan](2026-12-26-sellable-hit-rate-plan.md) counts every eligible
+archived forecast from December 27. The posted picks are a capped subset and must not be used to judge that rule.

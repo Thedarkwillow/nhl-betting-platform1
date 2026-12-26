@@ -329,3 +329,53 @@ t("goal roster rejection records only finite categories and never accepts a goal
  a.equal(Object.keys(counts).length,cases.length);
  a.equal(P.parse(fixture().html,fixture().game,fixture().landing,fixture().expected).length,36);
 });
+
+t("direct PP rejection retains exact raw triple; next UTC day reparses without another provider request",async()=>{
+ const f=fixture(),m=new Map(),arc={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,Buffer.from(b));return true;}};
+ const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ // The ordinary production failure class is a nonempty SO fifth bucket.
+ f.game.periodDescriptor={number:5,periodType:"SO"};f.landing.periodDescriptor={number:5,periodType:"SO"};
+ f.game.gameOutcome={lastPeriodType:"SO"};f.landing.gameOutcome={lastPeriodType:"SO"};
+ f.game.awayTeam.score=2;f.game.homeTeam.score=1;
+ f.landing.summary.scoring=[
+  {periodDescriptor:{number:1,periodType:"REG"},goals:f.landing.summary.scoring[0].goals},
+  {periodDescriptor:{number:2,periodType:"REG"},goals:[{playerId:101,teamAbbrev:{default:"BBB"},strength:"ev",assists:[]}]},
+  {periodDescriptor:{number:3,periodType:"REG"},goals:[]},
+  {periodDescriptor:{number:4,periodType:"OT"},goals:[]},
+  {periodDescriptor:{number:5,periodType:"SO"},goals:[{playerId:1,teamAbbrev:{default:"AAA"},strength:"pp",assists:[]}]}
+ ];
+ const store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
+ const opts={clock:()=>at,store,protectedWindow:()=>false,client:async url=>new Response(url.endsWith("boxscore")?JSON.stringify(f.game):url.endsWith("landing")?JSON.stringify(f.landing):f.html)};
+ const x=await C.collect(arc,rp,events,opts);
+ const base="morning/nhl-pp-workload-v1/games/"+eventId+"/raw-sources-v1",receipt=m.get(base+"/receipt.json");
+ a.equal(x.requests,3);a.equal(x.readbackGames,0);a.ok(receipt);a.equal(x.rawSourceReadbacks,1);a.equal(m.has("morning/nhl-pp-workload-v1/games/"+eventId+"/receipt.json"),false);
+ const d=JSON.parse(receipt);
+ for(const name of ["event","box","landing"])a.equal(require("crypto").createHash("sha256").update(m.get(base.replace("/raw-sources-v1","")+"/"+name+"-"+d.digests[name])).digest("hex"),d.digests[name]);
+ const later="2026-12-21T00:01:00Z";
+ const y=await C.collect(arc,rp,events,{...opts,clock:()=>later,client:async()=>{throw Error("duplicate_provider_call")}});
+ a.equal(y.requests,0);a.equal(y.readbackGames,0);a.equal(y.reusedRawSources,1);a.deepEqual(y.failures,{nhl_pp_shootout_fifth_bucket:1});a.deepEqual(y.failureDetails,{shootout_fifth_goals_nonempty:1});
+});
+
+t("ordinary PP collector reuses exact retained historical raw triple, but corrupted receipt cannot force source repeat",async()=>{
+ const f=fixture(),rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const raw={event:Buffer.from(f.html),box:Buffer.from(JSON.stringify(f.game)),landing:Buffer.from(JSON.stringify(f.landing))},digests=Object.fromEntries(Object.entries(raw).map(([k,b])=>[k,require("crypto").createHash("sha256").update(b).digest("hex")]));
+ const base="morning/nhl-power-play-history/v1/sources/"+eventId;
+ for(const broken of [false,"bytes","teams","clock"]){
+  const m=new Map(Object.entries(raw).map(([k,b])=>[base+"/"+k+"-"+digests[k],b]));
+  m.set(base+"/receipt.json",Buffer.from(JSON.stringify({kind:"nhl_pp_history_raw_receipt_v1",gameId:eventId,startAt,clubs:broken==="teams"?["AAA","CCC"]:["AAA","BBB"],observedAt:broken==="clock"?"2026-12-21T00:01:00Z":at,digests})));
+  if(broken==="bytes")m.set(base+"/box-"+digests.box,Buffer.from("corrupt"));
+  const arc={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,Buffer.from(b));return true;}};
+  const result=await C.collect(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate")},client:async()=>{throw Error("duplicate_provider_call")}});
+  a.equal(result.requests,0);a.equal(result.readbackGames,broken?0:1);a.equal(result.reusedRawSources,broken?0:1);
+  if(broken)a.deepEqual(result.failures,{[broken==="bytes"?"nhl_pp_raw_source_readback":"nhl_pp_raw_source_receipt"]:1});
+  else a.equal((await C.read(arc,rp,events,at)).length,36);
+ }
+});
+
+t("an already claimed historical direct attempt holds ordinary PP source requests without interpreting it as a failure",async()=>{
+ const f=fixture(),m=new Map([["morning/nhl-power-play-history/v1/attempts/"+eventId+"/"+at.slice(0,10)+".json",Buffer.from(JSON.stringify({observedAt:at}))]]);
+ const arc={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,Buffer.from(b));return true;}};
+ const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const r=await C.collect(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async()=>{throw Error("unexpected_write")},client:async()=>{throw Error("duplicate_provider_call")}});
+ a.equal(r.requests,0);a.equal(r.historicalAttemptHeld,1);a.equal(r.readbackGames,0);a.deepEqual(r.failures,{});
+});

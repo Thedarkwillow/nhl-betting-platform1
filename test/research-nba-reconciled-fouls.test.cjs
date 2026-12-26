@@ -222,3 +222,36 @@ test("short archive-only pools never select an empty cohort or exceed the game c
  const q=await F.run(archive,events,{...opts,clock:()=>at,protectedWindow:()=>true});
  a.equal(q.status,"protected_window_skip");a.equal(calls.length,0);
 });
+
+test("same-cap selection balances each club's newest verified candidate history, never prioritizes stale over recent within a club",()=>{
+ const mk=(gameId,home,away,age)=>({gameId:String(gameId),home,away,startAt:new Date(Date.UTC(2026,11,20)-age*86400000).toISOString()});
+ const ts=[...Array.from({length:12},(_,i)=>mk(i+1,"BOS","NYK",i+1)),...Array.from({length:10},(_,i)=>mk(i+20,"LAL","DEN",i+10))].sort((a,b)=>Date.parse(b.startAt)-Date.parse(a.startAt));
+ const selected=F.balanceTargets(ts,new Set(["BOS","NYK","LAL","DEN"]),new Set(),10);
+ const first=selected.slice(0,10);a.equal(first.filter(t=>t.home==="BOS").length,5);a.equal(first.filter(t=>t.home==="LAL").length,5);
+ a.deepEqual(first.filter(t=>t.home==="LAL").map(t=>t.gameId),["20","21","22","23","24"]);
+ a.equal(new Set(selected.map(t=>t.gameId)).size,ts.length);
+ const priority=F.balanceTargets(ts,new Set(["BOS","NYK","LAL","DEN"]),new Set(["BOS","NYK"]),10);
+ a.ok(priority.slice(0,10).every(t=>t.home==="BOS"));
+});
+
+test("bounded archive intake yields four genuine fixture team foul-rate receipts instead of starving older slate clubs",async()=>{
+ const entries=Array.from({length:22},(_,i)=>{
+  const {target:t,d}=make(0),far=i>=12;
+  t.gameId=d.gameId=String(500+i);
+  t.startAt=d.startAt=new Date(Date.UTC(2026,11,19)-(far?12+(i-12):i)*86400000).toISOString();
+  d.observedAt=new Date(Date.parse(t.startAt)+4*3600000).toISOString();
+  if(far){
+   t.home=d.home=d.teams.home.team="LAL";t.away=d.away=d.teams.away.team="DEN";
+   d.players[0].team="LAL";d.players[0].playerId="3";d.players[1].team="DEN";d.players[1].playerId="4";
+   t.doc.rows[0].team="LAL";t.doc.rows[0].playerId="3";t.doc.rows[1].team="DEN";t.doc.rows[1].playerId="4";
+  }
+  return {target:t,d};
+ });
+ const mem=new Map(),base="morning/nba-espn-history-v1";
+ for(const {target:t,d} of entries){const raw=Buffer.from(JSON.stringify(d)),k=base+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"+createHash("sha256").update(raw).digest("hex").slice(0,16)+".json";mem.set(k,raw);mem.set(base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key:k,players:2})));}
+ const archive={read:async k=>mem.get(k)??null,putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}};
+ const events=[["BOS","NYK"],["LAL","DEN"]].map(teams=>({sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:teams.map(code=>({code}))}));
+ const r=await F.run(archive,events,{maxGames:10,clock:()=>at,targets:()=>entries.map(x=>x.target),store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});
+ a.equal(r.status,"research_receipt_readback_verified");a.equal(r.candidateGames,10);a.equal(r.readbackGames,10);a.equal(r.indexedTeams,4);a.equal(r.requests,0);a.equal(r.paidRequests,0);
+ for(const team of ["BOS","NYK","LAL","DEN"]){const p=await F.readTeam(archive,team,"2026-12-20T22:10:00Z");a.equal(p.rates[0].games,5);a.equal(p.rates[0].foulsDrawnPer36,null);a.equal(p.modelApproved,false);}
+});

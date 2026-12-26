@@ -28,7 +28,7 @@ async function run(a,{clock=()=>Date.now()}={}){
   // original near-game scan rather than expanding again. No new provider call.
   const expanded=mixedNBA&&await claim("NBA");
   out.mixedNBAHistoricalExpanded=!!expanded;
-  return require("./research-nba-reconciled-fouls.cjs").run(a,expanded?mixedNBA.events:history.NBA.events,{clock:()=>new Date(clock()).toISOString(),protectedWindow,...(expanded?{priorityTeams:mixedNBA.priorityTeams}:{})});
+  return require("./research-nba-reconciled-fouls.cjs").run(a,expanded?mixedNBA.events:history.NBA.events,{clock:()=>new Date(clock()).toISOString(),protectedWindow,archiveOnly:history.NBA.mode==="archive_only",...(expanded?{priorityTeams:mixedNBA.priorityTeams}:{})});
  });
  if(history.NHL.mode==="near_game"&&history.NHL.events.length){
   const PP=require("./collect-nhl-power-play-workload.cjs");let rp=null;

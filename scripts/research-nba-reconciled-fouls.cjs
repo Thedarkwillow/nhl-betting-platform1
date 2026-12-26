@@ -64,7 +64,7 @@ function starterRolesFromReconciled(d,t,reconciled,diagnose){
  return out.length===2?out:[];
 }
 const historicalStarterRoles=(d,t,asOf)=>starterRolesFromReconciled(d,t,reconcile(d,t,asOf));
-async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,protectedWindow,maxGames=60,priorityTeams=[]}={}){
+async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,protectedWindow,maxGames=60,priorityTeams=[],archiveOnly=false}={}){
  targets??=()=>require("./collect-nba-espn-history.cjs").targets(require("node:path").join(__dirname,".."));
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
  const at=clock(),report={status:"source_attempts_completed",candidateGames:0,readbackGames:0,playerGames:0,officialSubMinutePlayerGames:0,playersWithFiveGames:0,missingArchive:0,invalid:{},requests:0,paidRequests:0};
@@ -75,11 +75,22 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
  // any unused portion of the same maxGames budget to farther NBA teams.
  const priority=new Set(priorityTeams.filter(t=>teams.has(t))),preferred=t=>Number(priority.has(t.home)||priority.has(t.away));
  const ts=targets().filter(t=>/^\d+$/.test(String(t.gameId))&&(teams.has(t.home)||teams.has(t.away))&&dt(t.startAt)<dt(at)&&dt(t.startAt)>dt(at)-45*86400000).sort((a,b)=>preferred(b)-preferred(a)||dt(b.startAt)-dt(a.startAt));
- report.scopedTeams=teams.size;report.targetPoolGames=new Set(ts.map(t=>String(t.gameId))).size;
+ // In an archive-only hour the same recent-first pool would otherwise
+ // displace all older explicit starter evidence in the bounded history reader.
+ // Rotate up to three distinct cohorts inside the same game cap; near-game
+ // and mixed priority scans continue recent-first. Older cohorts publish
+ // only starter roles, never a less-recent foul-rate index.
+ const rotating=archiveOnly===true&&priority.size===0&&Number.isSafeInteger(maxGames)&&maxGames>0;
+ const unique=[],targetSeen=new Set();
+ for(const t of ts){const id=String(t.gameId);if(targetSeen.has(id))continue;targetSeen.add(id);unique.push(t);}
+ const cohortCount=rotating?Math.min(3,Math.max(1,Math.ceil(unique.length/maxGames))):1;
+ const offset=(Math.floor(dt(at)/H)%cohortCount)* (rotating?maxGames:0),starterOnly=offset>0;
+ report.starterCohortCount=cohortCount;report.starterCohortOffset=offset;report.starterOnlyHistory=starterOnly;
+ report.scopedTeams=teams.size;report.targetPoolGames=targetSeen.size;
  report.targetPoolTeams=new Set(ts.flatMap(t=>[t.home,t.away]).filter(t=>teams.has(t))).size;
  report.starterTeamProof={candidates:0,exactFive:0,heldByOpponent:0,rejected:{}};
  const countStarter=(tm,reason,complete)=>{if(!teams.has(tm))return;const q=report.starterTeamProof;q.candidates++;if(reason)q.rejected[reason]=(q.rejected[reason]??0)+1;else{q.exactFive++;if(!complete)q.heldByOpponent++;}};
- for(const t of ts){
+ for(const t of unique.slice(offset)){
   if(report.candidateGames>=maxGames||protectedWindow(dt(clock())))break;if(seen.has(String(t.gameId)))continue;seen.add(String(t.gameId));report.candidateGames++;for(const tm of [t.home,t.away])if(teams.has(tm))attemptedTeams.add(tm);
   try{const m=await a.read(base+"/done/"+t.gameId+".json",{missingOk:true});if(!m){report.missingArchive++;continue;}const marker=JSON.parse(m);
    if(String(marker.gameId)!==String(t.gameId)||typeof marker.key!=="string"||!marker.key.startsWith(base+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"))throw Error("foul_marker");
@@ -91,7 +102,7 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
  report.attemptedTeams=attemptedTeams.size;report.readbackTeams=readbackTeams.size;report.historicalStarterUniqueTeams=new Set(starterRoles.map(x=>x.team)).size;
  report.playerGames=rows.length;report.officialSubMinutePlayerGames=rows.filter(r=>r.minutesSource==="official_positive_subminute_espn_zero").length;const groups=new Map();
  for(const r of rows){const k=JSON.stringify([r.playerId,r.team]);(groups.get(k)??groups.set(k,[]).get(k)).push(r);}
- const rates=[];for(const rs of groups.values()){
+ const rates=[];if(!starterOnly)for(const rs of groups.values()){
   rs.sort((a,b)=>dt(b.startAt)-dt(a.startAt));const q=rs.slice(0,20);if(q.length<5)continue;const mins=q.reduce((n,x)=>n+x.minutes,0);
   rates.push({playerId:q[0].playerId,team:q[0].team,games:q.length,minutes:mins,officialSubMinuteGames:q.filter(x=>x.minutesSource==="official_positive_subminute_espn_zero").length,personalFoulsPer36:36*q.reduce((n,x)=>n+x.personalFouls,0)/mins,foulsDrawnPer36:null,eventIds:q.map(x=>x.eventId)});
  }

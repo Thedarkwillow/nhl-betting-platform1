@@ -191,3 +191,23 @@ test("mixed NHL historical archive prewarm includes later teams without widening
  a.equal(calls.some(x=>x[0]==="history"),false);
  a.deepEqual(calls.filter(x=>x[0]==="pbp-live"),[["pbp-live",["near"]]]);
 });
+
+test("NBA historical cohort rotation is restricted to the existing archive-only hourly claim",async()=>{
+ const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path"),calls=[],keys=new Set();
+ async function run(events){
+  const deps={"./morning-board-identity-join.cjs":{},"./challenger-pregame-snapshot.cjs":{protectedWindow:()=>false},
+   "./current-independent-identity.cjs":{read:async()=>({events})},"../src/role-profile-window.cjs":S,
+   "./collect-propline-lineups.cjs":{collect:async()=>({status:"fixture"})},
+   "./research-nba-reconciled-fouls.cjs":{run:async(_,ev,opts)=>{calls.push([opts.archiveOnly,ev.length]);return {status:"fixture"};}}};
+  const module={exports:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../scripts/collect-role-source-context.cjs"),"utf8"),{module,require:p=>{if(Object.hasOwn(deps,p))return deps[p];throw Error("unexpected source "+p);},Date,Buffer,process:{env:{}}});
+  const archive={putIfAbsent:async k=>{if(keys.has(k))return false;keys.add(k);return true;}};
+  return module.exports.run(archive,{clock:()=>clock});
+ }
+ await run([e("NBA",18)]);
+ const repeat=await run([e("NBA",18)]);
+ a.equal(repeat.nbaReconciledFouls.status,"archive_only_hour_already_claimed");
+ await run([e("NBA",1),e("NBA",18)]);
+ a.deepEqual(calls,[[true,1],[false,1]]);
+ a.equal(keys.size,1);
+});

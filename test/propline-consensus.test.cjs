@@ -288,3 +288,23 @@ t("mixed exact and offset rows do not allow a tampered offset proof to contamina
  a.deepEqual(C.normalize([direct],"NBA",[e],[],at,{lineup:evidence}).rows,C.normalize([direct],"NBA",[e],[],at).rows);
 });
 
+
+t("NBA odds accept only exact league-registered alternate codes and official unique nicknames on a verified event",()=>{
+ const {e,g}=fixture(),ee={...e,sport:"NBA",eventId:"22600123",teams:[
+  {homeAway:"home",code:"NYK",aliases:["New York Knicks"]},
+  {homeAway:"away",code:"GSW",aliases:["Golden State Warriors"]}],
+  roster:[{playerId:"1620000",name:"Test Skater",team:"GSW",position:"SG"}]};
+ const gg={...g,sport_key:"basketball_nba",home_team:"New York Knicks",away_team:"Golden State Warriors",bookmakers:g.bookmakers.map(b=>({...b,markets:b.markets.map(m=>({...m,key:"player_points",outcomes:m.outcomes.map(q=>({...q,player_id:"nba:1620000",player_team:"Golden State Warriors"}))}))}))};
+ const set=label=>gg.bookmakers.forEach(b=>b.markets[0].outcomes.forEach(q=>q.player_team=label));
+ const original=C.normalize([gg],"NBA",[ee],[],at).rows;
+ a.equal(original.length,3);
+ for(const [label,reason] of [["GS","player_team_nba_registry_alias_matched"],["Warriors","player_team_nba_nickname_matched"]]){
+  set(label);const r=C.normalize([gg],"NBA",[ee],[],at);
+  a.deepEqual(r.rows,original);a.equal(r.diagnostics.byMarket.points[reason],6);
+ }
+ for(const label of ["NY","Knicks","LAL","Lakers","Golden State","GS Warriors","LA",null]){
+  set(label);a.equal(C.normalize([gg],"NBA",[ee],[],at).rows.length,0);
+ }
+ set("Warriors");gg.bookmakers.forEach(b=>b.markets[0].outcomes.forEach(q=>q.player_id="nba:9999999"));
+ a.equal(C.normalize([gg],"NBA",[ee],[],at).rows.length,0);
+});

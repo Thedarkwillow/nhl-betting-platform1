@@ -119,10 +119,12 @@ async function score(a,open,t0,{root=ROOT,mark=()=>{},models=MODELS}={}){
    for(const x of doc.decisions??[]){const k=JSON.stringify([x.platform,x.offerId]),o=hold.get(k);if(!o||dt(doc.readbackAt)>dt(o.at))hold.set(k,{...x,at:doc.readbackAt});}}
  // Holds are keyed by the morning freeze clock; an early offer has its own clock, so match by platform and offer ID.
  const decisions=g=>hold.get(JSON.stringify([g.platform,g.offerId]))??null;
+ // A newly posted prop has no held decision; the archived injury reports still say whether the player is ruled out.
+ const reported=await require("./v5-player-availability.cjs").lookup(a,open,at).catch(()=>null);
  const tix=TA.index(finals);
  if(models.includes("v4"))for(const r of rows){const p4=r.c[X.KEYS.v4];if(!Number.isFinite(p4))continue;
-  const d=decisions(r.g),info=V5.infoFor(r.g,null,decisions);let lay={selfOut:false,injury:null,opponent:null};
-  if(info){try{lay=V5.layerInputs(r.g,tix,finals,info,{},p4);}catch{}}
+  const own=decisions(r.g),d=own??reported?.forOffer(r.g)??null,info=V5.infoFor(r.g,null,()=>d);let lay={selfOut:false,injury:null,opponent:null};
+  if(info){if(own)try{lay=V5.layerInputs(r.g,tix,finals,info,{},p4);}catch{}else lay.selfOut=info.selfOut;}
   const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""));
   r.v5={p:V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent},weights,abstain),abstain,decisionAt:d?.at??null};}
  if(models.includes("v4"))mark("v5");

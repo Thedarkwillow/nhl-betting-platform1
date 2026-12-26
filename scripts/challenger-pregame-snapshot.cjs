@@ -210,6 +210,8 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
   for(const x of doc.decisions??[]){const k=JSON.stringify([x.platform,x.offerId,x.asOf]),o=hold.get(k);if(!o||dt(doc.readbackAt)>dt(o.at))hold.set(k,{...x,at:doc.readbackAt});}}
  const decisions=g=>hold.get(JSON.stringify([g.platform,g.offerId,g.asOf]))??null;ctx.nbaAvailability=decisions;
  const sharedDecision=playerDecisions(open,decisions);
+ // Players with no held decision at all: the same archived injury reports, read directly.
+ const reported=await require("./v5-player-availability.cjs").lookup(a,open,at).catch(()=>null);loaded.counts.playerAvailability=reported?.diagnostics??{unavailable:true};
  const listed=await require("./v5-player-positions-archive.cjs").load(a,root,at);loaded.counts.playerPositions=listed.diagnostics;
  const advancedIndex=V5.advanced.historyIndex(finals,{positions:listed.positions});
  const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,rows.map(r=>r.g));ctx.nflPbp=pbp.forOffer;loaded.counts.nflPbp=pbp.diagnostics;
@@ -218,12 +220,12 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  // Fitted on Standard offers only, so other tiers do not receive it.
  const underdogPrice=V5.underdogPrices(open.filter(g=>dt(g.asOf)<=t0));
  const sportsbook=await require("./v5-sportsbook-context.cjs").lookup(a,[date]).catch(()=>({documents:0,quotes:0,forOffer:null}));loaded.counts.sportsbook={documents:sportsbook.documents,quotes:sportsbook.quotes};
- const tix=TA.index(finals),v5={rows:0,withDecision:0,withSharedDecision:0,abstained:0,teammateOut:0,opponentOut:0,injuryLayer:0,opponentLayer:0,underdogLayer:0,sportsbookLayer:0,decisionDocs:holdDocs,weightsFrom,advancedCoverage:{},advancedChanged:0};
+ const tix=TA.index(finals),v5={rows:0,withDecision:0,withSharedDecision:0,withPlayerReport:0,coverageBySport:{},abstained:0,teammateOut:0,opponentOut:0,injuryLayer:0,opponentLayer:0,underdogLayer:0,sportsbookLayer:0,decisionDocs:holdDocs,weightsFrom,advancedCoverage:{},advancedChanged:0};
  for(const r of rows){const p4=r.c[X.KEYS.v4];if(!Number.isFinite(p4))continue;v5.rows++;
-  const own=decisions(r.g),d=own??sharedDecision(r.g),info=V5.infoFor(r.g,null,()=>d);let lay={selfOut:false,injury:null,opponent:null};
+  const own=decisions(r.g),shared=own?null:sharedDecision(r.g),d=own??shared??reported?.forOffer(r.g)??null,info=V5.infoFor(r.g,null,()=>d);let lay={selfOut:false,injury:null,opponent:null};
   if(info){if(own){v5.withDecision++;try{lay=V5.layerInputs(r.g,tix,finals,info,{},p4);}catch{}}
    // The absence layers were fitted on offers with their own check; a shared one only applies the ruled-out abstention.
-   else{v5.withSharedDecision++;lay.selfOut=info.selfOut;}
+   else{if(shared)v5.withSharedDecision++;else v5.withPlayerReport++;lay.selfOut=info.selfOut;}
    if(info.teammatesOut.length)v5.teammateOut++;if(info.opponentOut.length)v5.opponentOut++;}
   const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""));if(abstain)v5.abstained++;
   if(Number.isFinite(lay.injury))v5.injuryLayer++;if(Number.isFinite(lay.opponent))v5.opponentLayer++;
@@ -231,6 +233,9 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
   const advanced=V5.advanced.inputs(r.g,r.c,advancedIndex,ctx),researchProfile=V5.advanced.profile(r.g,advancedIndex),q=propLine.forOffer(r.g);
   if(Number.isFinite(q?.probabilityHigher))advanced.propLineConsensus=q.probabilityHigher;
   for(const name of Object.keys(advanced))v5.advancedCoverage[name]=(v5.advancedCoverage[name]??0)+1;
+  const seen=v5.coverageBySport[r.g.sport]??={rows:0,injuryCheck:0,positionDefense:0,noPositionDefense:{}};seen.rows++;if(d)seen.injuryCheck++;
+  if("positionSpecificOpportunityDefense" in advanced||"positionGameDefense" in advanced)seen.positionDefense++;
+  else{const why=V5.advanced.positionDefenseReason(r.g,advancedIndex)??"other";seen.noPositionDefense[why]=(seen.noPositionDefense[why]??0)+1;}
   const underdog=r.g.tier==="standard"?underdogPrice(r.g):null;if(Number.isFinite(underdog))v5.underdogLayer++;
   const quoted=r.g.tier==="standard"?sportsbook.forOffer?.(r.g)??null:null;if(Number.isFinite(quoted))v5.sportsbookLayer++;
   const used={injury:lay.injury,opponent:lay.opponent,underdog,sportsbook:quoted};
@@ -239,7 +244,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
   const contextual=V5.combineV5(p4,context,weights,abstain);
   const scoreWithout=effectEvidence(context,contextual,c=>V5.combineV5(p4,c,weights,abstain));
   if(Number.isFinite(contextual)&&Math.abs(contextual-neutral)>1e-9)v5.advancedChanged++;
-  r.v5={p:contextual,researchProfile,scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,availabilityScope:own?"exact_offer":d?"same_player_and_game":null,injuryStatus:d?.injuryStatus??null,
+  r.v5={p:contextual,researchProfile,scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,availabilityScope:own?"exact_offer":shared?"same_player_and_game":d?"player_report":null,injuryStatus:d?.injuryStatus??null,
    teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,injury:lay.injury,opponent:lay.opponent,underdog,sportsbook:quoted};}
  v5.propLine=propLine.diagnostics;
  status.v5=v5.rows?"scored":"no_predictions";mark("v5");

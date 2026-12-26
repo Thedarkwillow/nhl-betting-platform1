@@ -25,8 +25,11 @@ const weekOf=eventId=>{const m=/^(\d{4})_(\d{2})_/.exec(String(eventId));return 
 const key=(...a)=>JSON.stringify(a);
 // listings: {sport,playerId,position,knownAt,[season,week,team]}. Weekly NFL listings apply to that exact week; other
 // listings describe the player and apply to every game of the player.
-function build(listings){
- const weekly=new Map(),recent=new Map(),player=new Map(),counts={};
+// fallback: the current team-roster listing, used only where the sources above give no single position (kickers, NBA
+// players a board lists as "G-F", players no board has listed). referenceRows: official final rows used only to measure
+// what a defense allows, never a player's own history.
+function build(listings,{fallback=[],referenceRows=[]}={}){
+ const weekly=new Map(),recent=new Map(),player=new Map(),roster=new Map(),counts={};
  const put=(m,k,p,at)=>{const xs=m.get(k)??[];const old=xs.find(x=>x.p===p);if(!old)xs.push({p,at});else if(at<old.at)old.at=at;m.set(k,xs);};
  for(const x of listings){
   const p=group(x.sport,x.position),at=dt(x.knownAt);
@@ -40,24 +43,32 @@ function build(listings){
   }
   put(player,key(x.sport,String(x.playerId)),p,at);
  }
+ for(const x of fallback){const p=group(x.sport,x.position),at=dt(x.knownAt);
+  if(!p||!Number.isFinite(at)||x.playerId==null)continue;
+  put(roster,key(x.sport,String(x.playerId)),p,at);counts.roster=(counts.roster??0)+1;}
+ const rosterOf=(sport,id)=>roster.get(key(sport,String(id)))??[];
  const only=(xs,t)=>{const known=(xs??[]).filter(x=>x.at<=t);return known.length===1?known[0].p:null;};
+ const own=r=>{
+  if(r.sport==="NFL"){const w=weekOf(r.eventId),team=canonicalTeam("NFL",r.team);
+   const xs=w&&team?weekly.get(key(String(r.playerId),w[0],w[1],team)):null;if(xs)return xs;}
+  return player.get(key(r.sport,String(r.playerId)))??[];
+ };
  return {
-  counts,
+  counts,referenceRows,
   // Position of a past game, as known at clock t.
   ofGame(r,t){
-   return only(this.listingsOfGame(r),t);
+   return only(own(r),t)??only(rosterOf(r.sport,r.playerId),t);
   },
   // Every listing of a past game: an index is built once from these and each offer then checks ofGame at its clock.
   listingsOfGame(r){
-   if(r.sport==="NFL"){const w=weekOf(r.eventId),team=canonicalTeam("NFL",r.team);
-    const xs=w&&team?weekly.get(key(String(r.playerId),w[0],w[1],team)):null;if(xs)return xs;}
-   return player.get(key(r.sport,String(r.playerId)))??[];
+   const xs=own(r),seen=new Set(xs.map(x=>x.p));
+   return [...xs,...rosterOf(r.sport,r.playerId).filter(x=>!seen.has(x.p))];
   },
   // Position for an upcoming offer, known by its clock: the latest listed NFL week, or the only listing elsewhere.
   ofPlayer(sport,playerId,t){
    if(sport==="NFL"){const xs=(recent.get(String(playerId))??[]).filter(x=>x.at<=t);
     if(xs.length){const last=Math.max(...xs.map(x=>x.order)),ps=new Set(xs.filter(x=>x.order===last).map(x=>x.p));return ps.size===1?[...ps][0]:null;}}
-   return only(player.get(key(sport,String(playerId))),t);
+   return only(player.get(key(sport,String(playerId))),t)??only(rosterOf(sport,playerId),t);
   }
  };
 }

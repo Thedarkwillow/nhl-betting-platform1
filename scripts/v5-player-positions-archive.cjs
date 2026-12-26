@@ -4,6 +4,9 @@
 //  NHL  the listed game position in the committed official final box scores
 //  NBA  the position printed on archived PrizePicks partner boards (owner-approved source), joined to the official
 //       player id by exact name and team in the committed official finals; two possible ids leave the player out
+//  All  the archived current team rosters, only where the source above gives no single position
+//  NHL  the archived daily box-score packet (official api-web), for defensemen's goals, points, shots and blocks that
+//       the committed finals mostly lack; used only as what a defense allowed, never as a player's own history
 const fs=require("node:fs"),path=require("node:path"),{createHash}=require("node:crypto");
 const {build}=require("../src/v5-player-positions.cjs"),{canonicalTeam}=require("../src/team-identity-registry.cjs");
 const {COLUMNS}=require("../src/partner-prizepicks-board.cjs");
@@ -76,13 +79,37 @@ async function nba(a,ids,at){
  }
  return {listings:[...out.values()],counts};
 }
-async function load(a,root,at,{documents=sport=>require("./morning-paper-research.cjs").finalArchive(root,sport)}={}){
+// Roster listings are of the current season's players and carry the roster packet's own archive clock.
+// Both archives return only their newest packet, which can be later than an offer made this morning, so earlier ones are
+// read too and every listing or game keeps the first clock it was archived at.
+const EARLIER=[0,12,24,48,72].map(h=>h*3600000);
+const clocks=at=>EARLIER.map(ms=>new Date(dt(at)-ms).toISOString());
+async function rosters(a,at,identity){
+ const out=[],events=(await Promise.all(clocks(at).map((t,i)=>identity(a,t).catch(e=>{if(!i)throw e;return {events:[]};})))).flatMap(x=>x.events);
+ for(const e of events)if(dt(e.observedAt)<=dt(at))for(const p of e.roster??[])if(p.position&&p.positionConflict!==true)out.push({sport:e.sport,playerId:String(p.playerId),position:p.position,knownAt:e.observedAt});
+ return out;
+}
+const NHL_REFERENCE=["goals","points","sog","blockedShots","hits"];
+async function nhlReference(a,at,readPacket){
+ const packets=new Map();
+ for(const d of await Promise.all(clocks(at).map((t,i)=>readPacket(a,"NHL",t).catch(e=>{if(!i)throw e;return null;}))))if(d)packets.set(d.readbackAt,d);
+ const rows=[],listings=new Map(),seen=new Set();
+ for(const d of [...packets.values()].sort((x,y)=>dt(x.readbackAt)-dt(y.readbackAt)))for(const r of d.rows){
+  const k=r.eventId+"|"+r.playerId;if(seen.has(k))continue;seen.add(k);
+  if(!listings.has(r.playerId+r.position))listings.set(r.playerId+r.position,{sport:"NHL",playerId:r.playerId,position:r.position,knownAt:d.readbackAt});
+  for(const market of NHL_REFERENCE)if(Number.isSafeInteger(r.stats?.[market]))rows.push({sport:"NHL",market,playerId:r.playerId,eventId:r.eventId,team:r.team,opponent:r.opponent,startAt:r.startAt,availableAt:d.readbackAt,value:r.stats[market],officialFinal:true,workload:{unit:"ice_minutes",value:r.minutes}});}
+ return {rows,listings:[...listings.values()]};
+}
+async function load(a,root,at,{identity=require("./current-independent-identity.cjs").read,readPacket=require("./morning-court-ice-role-shadow.cjs").readPacket,documents=sport=>require("./morning-paper-research.cjs").finalArchive(root,sport)}={}){
  const listings=[],diagnostics={unavailable:[]};
  const part=async(sport,f)=>{try{listings.push(...await f());}catch{diagnostics.unavailable.push(sport);}};
  await part("NFL",()=>nfl(root,at));
  await part("NHL",()=>nhl(documents("NHL"),at));
  await part("NBA",async()=>{const x=await nba(a,nbaIds(documents("NBA"),at),at);diagnostics.nbaBoards=x.counts;return x.listings;});
- const positions=build(listings);diagnostics.listings=positions.counts;
+ const fallback=[];let referenceRows=[];
+ await part("rosters",async()=>{fallback.push(...await rosters(a,at,identity));return [];});
+ await part("NHL box-score packet",async()=>{const x=await nhlReference(a,at,readPacket);referenceRows=x.rows;fallback.push(...x.listings);return [];});
+ const positions=build(listings,{fallback,referenceRows});diagnostics.listings=positions.counts;diagnostics.referenceRows=referenceRows.length;
  return {positions,diagnostics};
 }
-module.exports={load,nfl,nhl,nba,nbaIds};
+module.exports={rosters,nhlReference,load,nfl,nhl,nba,nbaIds};

@@ -197,3 +197,37 @@ t("explicit empty fifth shootout scoring bucket is equivalent to omitted bucket;
   const q=structuredClone(f);mutate(q);a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));
  }
 });
+
+t("production PP readback retains only independently verified games when one immutable game fails", async()=>{
+ const f=fixture(),g=fixture();
+ const id2="2026020568",start2="2026-12-18T17:00:00Z";
+ g.expected.eventId=id2;g.expected.startAt=start2;
+ for(const d of [g.game,g.landing]){d.id=Number(id2);d.startTimeUTC=start2;d.gameDate="2026-12-18";}
+ g.html=g.html.replace("Game 0567","Game 0568").replace("Saturday, December 19, 2026","Friday, December 18, 2026");
+ const m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}};
+ const rp={packetSha256:h,readbackAt:at,rows:[f,g].flatMap(x=>x.expected.roster.map(r=>({...r,eventId:x.expected.eventId,startAt:x.expected.startAt,opponent:r.team==="AAA"?"BBB":"AAA"})))};
+ const events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const opts={clock:()=>at,protectedWindow:()=>false,store:async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");},client:async url=>{const x=url.includes("0568")?g:f;return new Response(url.endsWith("boxscore")?JSON.stringify(x.game):url.endsWith("landing")?JSON.stringify(x.landing):x.html);}};
+ const collected=await C.collect(archive,rp,events,opts);a.equal(collected.readbackGames,2);a.equal(collected.requests,6);
+ const baseline=await C.read(archive,rp,events,at),expected=baseline.filter(x=>x.eventId===id2);
+ a.equal(baseline.length,72);a.equal(expected.length,36);
+ const rawKey=[...m.keys()].find(k=>k.includes("/"+eventId+"/event-")),raw=m.get(rawKey),receiptKey="morning/nhl-pp-workload-v1/games/"+eventId+"/receipt.json",receipt=m.get(receiptKey);
+ for(const [key,bad] of [[rawKey,Buffer.from("tampered")],[receiptKey,Buffer.from("{bad json")]]){
+  const old=m.get(key),size=m.size;m.set(key,bad);
+  await a.rejects(C.read(archive,rp,events,at));
+  const diagnostics={};const rows=await C.read(archive,rp,events,at,{isolateInvalidGames:true,diagnostics});
+  a.deepEqual(rows,expected);a.equal(diagnostics.nhlPpEligibleGames,2);a.equal(diagnostics.nhlPpVerifiedGames,1);a.equal(diagnostics.nhlPpVerifiedRows,36);a.equal(diagnostics.nhlPpInvalidGames,1);
+  a.equal(diagnostics[key===rawKey?"nhlPpInvalidSourceBytes":"nhlPpInvalidReceiptJson"],1);
+  const liveDiagnostics={},live=await require("../scripts/lineup-position-history.cjs").prepare(archive,"NHL",at,rp,events,{includeNhlHistory:false,diagnostics:liveDiagnostics});
+  a.deepEqual(live.lineupMarketRows.filter(x=>x.workload?.unit==="power_play_minutes"),expected);
+  a.equal(liveDiagnostics.nhlPpVerifiedGames,1);a.equal(liveDiagnostics.nhlPpInvalidGames,1);
+  a.equal(m.size,size);m.set(key,old);
+ }
+ a.deepEqual(m.get(rawKey),raw);a.deepEqual(m.get(receiptKey),receipt);
+ // Unknown transport/access failure must still abort the isolated attempt.
+ const broken={...archive,read:async k=>{if(k===rawKey)throw Error("unverified_archive_access");return archive.read(k);}};
+ await a.rejects(C.read(broken,rp,events,at,{isolateInvalidGames:true,diagnostics:{}}),/unverified_archive_access/);
+ const failDiagnostics={},held=await require("../scripts/lineup-position-history.cjs").prepare(broken,"NHL",at,rp,events,{includeNhlHistory:false,diagnostics:failDiagnostics});
+ a.equal(held.lineupMarketRows.filter(x=>x.workload?.unit==="power_play_minutes").length,0);
+ a.equal(failDiagnostics.nhlPpGlobalReadHeld,1);a.equal(failDiagnostics.nhlPpVerifiedRows,0);
+});

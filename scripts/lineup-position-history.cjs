@@ -127,7 +127,10 @@ async function prepare(a,sport,at,rp,events=[],{includeNhlHistory=true,diagnosti
   const nbaHistoryRoles=mergeNBAHistory([...roles.nbaHistory(rp,at),...additional,...espn],at);
   return {providerClaims,publishedFive:[],nbaProjectedRows,nbaHistoryRoles,shotZoneLookup:require("./nba-shot-zone-paper.cjs").prepareTracking(shot,at)};
  }
- if(sport==="NHL")return {providerClaims,nhlHistoryRoles:includeNhlHistory?await nhlHistorical(a,at).catch(()=>[]):[],lineupPresenceRows:presenceRows(sport,rp),lineupMarketRows:[...marketRows(sport,rp),...await require("./collect-nhl-power-play-workload.cjs").read(a,rp,events,at).catch(()=>[])],...await goalieInputs(a,at,events).catch(()=>({}))};
+ if(sport==="NHL"){
+  const pp=await require("./collect-nhl-power-play-workload.cjs").read(a,rp,events,at,{isolateInvalidGames:true,diagnostics}).catch(()=>{Object.assign(diagnostics,{nhlPpGlobalReadHeld:1,nhlPpVerifiedGames:0,nhlPpVerifiedRows:0});return [];});
+  return {providerClaims,nhlHistoryRoles:includeNhlHistory?await nhlHistorical(a,at).catch(()=>[]):[],lineupPresenceRows:presenceRows(sport,rp),lineupMarketRows:[...marketRows(sport,rp),...pp],...await goalieInputs(a,at,events).catch(()=>({}))};
+ }
  if(sport==="NFL")return {providerClaims,nflSnapPacket:await require("./collect-nfl-position-snaps.cjs").read(a,at).catch(()=>null)};
  return {};
 }

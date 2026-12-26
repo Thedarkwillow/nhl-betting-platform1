@@ -37,11 +37,14 @@ function explain(s,{records,raw,teams,teamLabels}){
  const sideOf=(ps,t)=>ps.filter(p=>String(p.teamId)===t).map(p=>String(p.playerId)),by=new Map();
  for(const r of records)if(Math.abs(dt(r.startAt)-s.startMs)<=2*DAY)(by.get(r.matchId)??by.set(r.matchId,{t:dt(r.startAt),ids:[r.team1Id,r.team2Id].map(String),maps:0,ps:[],usable:true}).get(r.matchId)).ps.push(...r.players);
  for(const r of raw)if(r.players&&!by.has(r.matchId)&&!r.aggregate&&Math.abs(r.t-s.startMs)<=2*DAY)by.set(r.matchId,{t:r.t,ids:[r.team1Id,r.team2Id],ps:r.players,usable:false});
+ const GENERIC=["team","esports","esport","gaming","e-sports","club","academy","junior","juniors","youth","young","fe","female","women","ii","2","the","clan","gg"];
+ const words=x=>String(x??"").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean),extra=(a,b)=>{const x=words(a),y=words(b),d=[...x.filter(w=>!y.includes(w)),...y.filter(w=>!x.includes(w))];return d.map(w=>GENERIC.includes(w)?w:"other");};
  const known=bound.map(team=>{let last=null;for(const r of records)if(dt(r.startAt)<s.startMs-NEAR)for(const id of [r.team1Id,r.team2Id])if(teams.canon(id)===team&&(!last||dt(r.startAt)>=last.t))last={t:dt(r.startAt),label:TEAMS.label(teamLabels?.get(TEAMS.labelKey(r.matchId,id))),lineup:new Set(sideOf(r.players,String(id)))};return last;});
  const near=[...by].map(([matchId,m])=>{const on=m.ids.map(t=>{const x=new Set(sideOf(m.ps,t));return sets.map(z=>[...z].filter(p=>x.has(p)).length);});return {matchId,m,on,sum:on.flat().reduce((a,b)=>a+b,0)};}).filter(x=>x.sum>0).sort((x,y)=>y.sum-x.sum).slice(0,3);
- return {rows:s.rows,offered:sets.map(z=>z.size),lastSeenDays:known.map(k=>k?Math.round((s.startMs-k.t)/DAY):null),near:near.map(({matchId,m,on})=>({hours:Math.round((m.t-s.startMs)/HOUR),usable:m.usable,on,
+ return {rows:s.rows,offered:sets.map(z=>z.size),lastSeenDays:known.map(k=>k?Math.round((s.startMs-k.t)/DAY):null),near:near.map(({matchId,m,on})=>({hours:Math.round((m.t-s.startMs)/HOUR),usable:m.usable,on,...(m.usable?{}:{maps:raw.filter(r=>r.matchId===matchId).map(r=>r.aggregate?"total":r.players.length+"ids/"+r.players.filter(p=>p.hasKills).length+"kills/"+new Set(r.players.map(p=>p.playerId)).size+"distinct")}),
   sides:m.usable?m.ids.map((id,i)=>{const side=on[i][0]>=on[i][1]?0:1,k=known[side],name=TEAMS.label(teamLabels?.get(TEAMS.labelKey(matchId,id))),x=new Set(sideOf(m.ps,id));
-   return {bound:side,linked:teams.canon(id)===bound[side],linkedElsewhere:teams.canon(id)!==bound[side]&&teams.canon(id)!==id,sameLabel:!!k&&k.label===name,labelContains:!!k&&!!name&&(k.label.includes(name)||name.includes(k.label)),sharedWithLast:k?[...x].filter(p=>k.lineup.has(p)).length:null};}):null}))};
+   return {bound:side,linked:teams.canon(id)===bound[side],linkedElsewhere:teams.canon(id)!==bound[side]&&teams.canon(id)!==id,sameLabel:!!k&&k.label===name,labelWordsDiffer:k?extra(k.label,name):null,sharedWithLast:k?[...x].filter(p=>k.lineup.has(p)).length:null};}):m.ids.map((id,i)=>{const side=on[i][0]>=on[i][1]?0:1,k=known[side],r=raw.find(r=>r.matchId===matchId&&!r.aggregate),name=TEAMS.label(r.labels?.[r.team1Id===id?0:1]);
+   return {bound:side,sameLabel:!!k&&k.label===name,sharedWithLast:k?[...new Set(sideOf(m.ps,id))].filter(p=>k.lineup.has(p)).length:null};})}))};
 }
 const bump=(o,k,n=1)=>{o[k]=(o[k]??0)+n;};
 const pairOf=(a,b)=>[String(a),String(b)].sort().join("|");
@@ -51,7 +54,9 @@ function rawRows(text,since=null){
  const rows=K.parseCsv(text),ix=Object.fromEntries((rows.shift()??[]).map((h,i)=>[h.trim(),i])),id=x=>String(x??"").trim().replace(/\.0$/,""),out=[];
  for(const r of rows){if(r.length<2)continue;const s=String(r[ix.datetime]??"").trim(),t=dt(s.replace(" ","T")+(/(?:Z|[+-]\d\d:?\d\d)$/i.test(s)?"":"Z"));if(!Number.isFinite(t))continue;
   const aggregate=/^true$/i.test(String(r[ix.is_total]).trim()),e={t,matchId:id(r[ix.match_id]),team1Id:id(r[ix.team1_id]),team2Id:id(r[ix.team2_id]),aggregate};
-  if(since!==null&&t>=since&&!aggregate)e.players=[1,2].flatMap(k=>[1,2,3,4,5].map(p=>({playerId:id(r[ix["team"+k+"_player"+p+"_id"]]),teamId:k===1?e.team1Id:e.team2Id}))).filter(p=>/^\d+$/.test(p.playerId));
+  if(since!==null&&t>=since&&!aggregate){
+   e.players=[1,2].flatMap(k=>[1,2,3,4,5].map(p=>({playerId:id(r[ix["team"+k+"_player"+p+"_id"]]),teamId:k===1?e.team1Id:e.team2Id,hasKills:/^\d+(\.0)?$/.test(String(r[ix["team"+k+"_player"+p+"_kills"]]??"").trim())}))).filter(p=>/^\d+$/.test(p.playerId));
+   e.labels=[r[ix.team1],r[ix.team2]];}
   out.push(e);}
  return out;
 }

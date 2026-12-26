@@ -1,0 +1,45 @@
+name: Near-game lineup pull (development, immutable)
+# Follows each context-hold run and waits for 24 minutes before the next start time (NFL also 85 minutes before), then
+# collects free lineups once and rescores V5 for those games. Nothing published; protected windows are skipped.
+on:
+  pull_request:
+    paths: ['.github/workflows/near-game-lineup-pull.yml','scripts/near-game-lineup-pull.cjs','src/near-game-lineup-evidence.cjs','scripts/v5-pregame-rescore.cjs','test/near-game-lineup-pull.test.cjs']
+  workflow_run:
+    workflows: ['Pregame context holds']
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: near-game-lineup-pull-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/near-game-lineup-pull.test.cjs test/v5-pregame-rescore.test.cjs test/propline-lineups.test.cjs
+  pull:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main, persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Wait for the next start, collect lineups and rescore (counts only in the log)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
+          PROPLINE_AUTO_BOOTSTRAP: "1"
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/near-game-lineup-pull.cjs

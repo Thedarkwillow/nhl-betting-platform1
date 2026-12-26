@@ -78,7 +78,8 @@ function verifiedSummary(raw,pbp,expected,rec,shifts){
   const r=byId.get(p.playerId),ro=roster.get(p.playerId);
   if(!r||!ro)fail("strength_player_missing");
   if(sideById.get(ro.teamId)!==r.team)fail("strength_team_conflict");
-  if(ro.positionCode!==p.pos||p.pos!==r.position)fail("strength_position_conflict");
+  // Player ID and team already match exactly; only the forward spot may differ between official documents.
+  if(!P.samePosition(ro.positionCode,p.pos)||!P.samePosition(p.pos,r.position))fail("strength_position_conflict");
   if(![p.total,p.pp,p.pk,p.ev].every(Number.isSafeInteger))fail("strength_clock_invalid");
   if(Math.abs(p.total-r.totalSeconds)>1)fail("strength_total_mismatch");
   if(Math.abs(p.pp-r.ppSeconds)>1)fail("strength_pp_mismatch");

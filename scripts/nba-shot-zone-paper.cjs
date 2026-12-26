@@ -240,10 +240,37 @@ function prioritize(targets,packets,events,at){
   const next=remaining.shift();out.push(next);for(const t of [next.home,next.away])count.set(t,(count.get(t)??0)+1);
  }return out;
 }
+// The owner cleared the NBA source-rights hold on December 25, 2026 (Pacific). Charts come from the ESPN games already
+// retained and reconciled to the official box (scripts/collect-nba-espn-history.cjs), so no source is requested here and
+// the NBA hosts that answered 403 are not probed again.
+function retainedGame(d,t){
+ if(d?.kind!=="nba_espn_reconciled_game_v1"||String(d.gameId).padStart(10,"0")!==t.id||dt(d.startAt)!==dt(t.doc.startAt)||d.home!==t.home||d.away!==t.away||
+  d.shotFrame?.status!=="verified"||!digest(d.responseSha256)||!Array.isArray(d.players))return null;
+ return {eventId:t.id,startAt:new Date(dt(d.startAt)).toISOString(),home:t.home,away:t.away,officialDigest:sha(t.raw),independentDigest:d.responseSha256,
+  source:"ESPN reconciled history archive",coordinateFrame:"espn_halfcourt_checked_shot_distances_v1",
+  rows:d.players.map(p=>({playerId:String(p.playerId),team:p.team,opponent:p.team===t.home?t.away:t.home,zones:p.zones??blank(),ft:p.ftm,points:p.pts,threes:p.tpm}))};
+}
+async function collectRetained(archive,{now,root,slot}){
+ const t=now(),out={sourceRequests:0,paidRequests:0,rawRowsPublished:0};
+ if(await archive.read(base(t,slot)+"/receipt.json",{missingOk:true}))return {...out,status:"existing_shot_packet_no_refetch"};
+ const previous=new Set((await readPackets(archive,t)).flatMap(p=>p.games.filter(g=>g.coordinateFrame!=="propline_nba_tracking_zones_v1").map(g=>g.eventId)));
+ const targets=retained(root,t).filter(x=>!previous.has(x.id)&&dt(x.doc.startAt)<dt(t)&&dt(t)-dt(x.doc.startAt)<=60*86400000).slice(0,200),games=[],rejected={};
+ const reject=k=>{rejected[k]=(rejected[k]??0)+1;};
+ for(let i=0;i<targets.length;i+=8)for(const g of await Promise.all(targets.slice(i,i+8).map(async x=>{
+  const m=await archive.read("morning/nba-espn-history-v1/done/"+Number(x.id)+".json",{missingOk:true});if(!m){reject("not_in_history_archive");return null;}
+  const k=JSON.parse(m).key;if(typeof k!=="string"||!k.startsWith("morning/nba-espn-history-v1/")){reject("history_marker");return null;}
+  const b=await archive.read(k,{missingOk:true});if(!b||!k.endsWith("-"+sha(b).slice(0,16)+".json")){reject("history_digest");return null;}
+  const d=JSON.parse(b);if(!(dt(d.observedAt)<=dt(t))){reject("history_clock");return null;}
+  const g=retainedGame(d,x);if(!g){reject("history_scope_or_frame");return null;}
+  // A chart that misses a shot does not add up to the official box and is left out.
+  try{validate({kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:t,games:[g]});}catch(e){reject(/^[a-z_]+$/.test(e.message)?e.message:"unverified_game");return null;}
+  return g;
+ })))if(g)games.push(g);
+ if(!games.length)return {...out,status:"no_new_verified_games",targets:targets.length,rejected};
+ return {...out,...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:t,games},now,slot),targets:targets.length,rejected,slot};
+}
 async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT,slot="daily"}={}){
- // Do not probe denied NBA hosts or assume public ESPN visibility confers
- // betting-model retention rights. Offline injected fixture fetchers are unchanged.
- if(fetcher===fetchBytes)return {status:"source_rights_review_required",sourceRequests:0,paidRequests:0,rawRowsPublished:0,blockedSources:["www.nba.com","cdn.nba.com","site.api.espn.com"]};
+ if(fetcher===fetchBytes)return collectRetained(archive,{now,root,slot});
  const t=now();
  if(await archive.read(base(t,slot)+"/receipt.json",{missingOk:true}))return {status:"existing_shot_packet_no_refetch",sourceRequests:0,paidRequests:0,rawRowsPublished:0};
  const past=await readPackets(archive,t),previous=new Set(past.flatMap(p=>p.games.map(g=>g.eventId)));
@@ -313,7 +340,7 @@ if(require.main===module)(async()=>{
  const cron=process.env.GITHUB_EVENT_SCHEDULE??"",slot=cron.startsWith("55 12 ")?"midday":cron.startsWith("55 20 ")?"evening":process.env.GITHUB_EVENT_NAME==="schedule"?"daily":"midday";
  const r=await collect(archiveFrom(process.env),{slot});
  console.log(JSON.stringify(r));
- if(["no_independent_box_reconciled_games","source_rights_review_required"].includes(r.status))process.exitCode=1;
+ if(["no_independent_box_reconciled_games"].includes(r.status))process.exitCode=1;
 })().catch(e=>{
  const message=/^(no_independent_box_reconciled_games|r2_[a-z_]+|invalid_shot_[a-z_]+)$/.test(e.message)?e.message:"shot_intake_unverified";
  console.error(JSON.stringify({status:message,rawRowsPublished:0,paidRequests:0}));process.exitCode=1;

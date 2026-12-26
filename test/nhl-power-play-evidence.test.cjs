@@ -42,11 +42,15 @@ t("bounded archive claims, immutable raw data and reparse; reject tampered sourc
  const k=[...m.keys()].find(k=>k.includes("/event-"));m.set(k,Buffer.from("tampered"));await a.rejects(C.read(archive,rp,events,at),/source_readback/);
 });
 t("PP workload collector counts exact position conflicts without promoting a mismatched position",async()=>{
- const f=fixture();f.game.playerByGameStats.awayTeam.forwards[0].position="R";
+ const f=fixture();
+ // Another forward spot is the same player and keeps the box position; a defenseman is a conflict.
+ f.game.playerByGameStats.awayTeam.forwards[0].position="R";
+ a.equal(P.parse(f.html,f.game,f.landing,f.expected).find(x=>x.playerId===String(f.game.playerByGameStats.awayTeam.forwards[0].playerId)).position,"R");
+ f.game.playerByGameStats.awayTeam.forwards[0].position="D";
  const m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}};
  const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
  const r=await C.collect(archive,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");},client:async url=>new Response(url.endsWith("boxscore")?JSON.stringify(f.game):url.endsWith("landing")?JSON.stringify(f.landing):f.html)});
- a.equal(r.readbackGames,0);a.equal(r.requests,3);a.deepEqual(r.failures,{nhl_pp_sweater_name_identity_position:1});a.deepEqual(r.failureDetails,{position_c_vs_r:1});a.equal(m.has("morning/nhl-pp-workload-v1/games/"+eventId+"/receipt.json"),false);
+ a.equal(r.readbackGames,0);a.equal(r.requests,3);a.deepEqual(r.failures,{nhl_pp_sweater_name_identity_position:1});a.deepEqual(r.failureDetails,{position_c_vs_d:1});a.equal(m.has("morning/nhl-pp-workload-v1/games/"+eventId+"/receipt.json"),false);
  const details={};P.countFailureDetail(details,{message:"nhl_pp_sweater_name_identity_position",failureDetail:"raw_player_name"});a.deepEqual(details,{});
 });
 t("research uses zero exposure and measured PP only, not generic even-strength ice time",()=>{

@@ -14,7 +14,7 @@ const v2eval=require("./challenger-v2-evaluation.cjs");
 const v4eval=require("./challenger-v4-evaluation.cjs");
 const v4=require("./full-context-v4.cjs");
 const KIND="full_context_challenger_v5_evaluation_v1",V4_REVISION="62d35e5e7dc4b7cc";
-const V5_FILES=["src/challenger-v5-evaluation.cjs","src/v5-injury-layers.cjs","src/teammate-absence.cjs","src/v5-multisport-context.cjs","src/v5-opportunity-research.cjs","src/v5-player-positions.cjs","scripts/v5-player-positions-archive.cjs","src/v5-nfl-pbp-context.cjs","src/v5-nba-tracking-context.cjs","scripts/v5-nba-tracking-archive.cjs","scripts/v5-nfl-pbp-archive.cjs","scripts/v5-propline-context.cjs","src/propline-consensus.cjs","scripts/read-propline-consensus.cjs"];
+const V5_FILES=["src/challenger-v5-evaluation.cjs","src/v5-injury-layers.cjs","src/teammate-absence.cjs","src/v5-multisport-context.cjs","src/v5-opportunity-research.cjs","src/v5-player-positions.cjs","scripts/v5-player-positions-archive.cjs","src/v5-nfl-pbp-context.cjs","src/v5-nba-tracking-context.cjs","scripts/v5-nba-tracking-archive.cjs","scripts/v5-nfl-pbp-archive.cjs","scripts/v5-propline-context.cjs","scripts/v5-sportsbook-context.cjs","src/near-game-lineup-evidence.cjs","src/propline-consensus.cjs","scripts/read-propline-consensus.cjs"];
 const dt=Date.parse,finite=Number.isFinite,r5=x=>finite(x)?Math.round(x*1e5)/1e5:null,clamp=p=>Math.min(0.99,Math.max(0.01,p));
 const MODELS={v4:v4eval.MODELS.v3,v5:"fullContextV5",underdog:"underdogImplied",sportsbook:"sportsbookConsensus",injury:"injuryRedistribution",opponent:"opponentAbsence"};
 const L=require("./v5-injury-layers.cjs"),TA=require("./teammate-absence.cjs"),advanced=require("./v5-multisport-context.cjs");

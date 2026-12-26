@@ -91,13 +91,8 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  // Prospective layers: sportsbook quotes (from Dec 10) and pregame decisions (from Dec 9), all observed before games.
  // These archives start on Dec 9-10; reading only those days keeps storage requests small.
  const days=[...Array(lookbackDays+1).keys()].map(i=>dayClock(t-i*86400000).date).filter(d=>d>="2026-12-09");
- const sbDocs=[];for(const d of days)sbDocs.push(...await require("./sportsbook-precapture-prices.cjs").readDate(a,d).catch(()=>[]));
- let quotes=null;
- if(sbDocs.length){
-  const {quotes:q}=await require("./report-sportsbook-discrepancy.cjs").resolve(a,sbDocs),X=require("../src/sportsbook-discrepancy-research.cjs"),by=new Map();
-  for(const x of q){const k=JSON.stringify([x.sport,x.market,String(x.eventId),String(x.playerId)]);(by.get(k)??by.set(k,[]).get(k)).push(x);}
-  quotes=g=>{const xs=(by.get(JSON.stringify([g.sport,g.market,String(g.eventId),String(g.playerId)]))??[]).filter(x=>dt(x.observedAt)<=dt(g.asOf));return X.consensus(xs,g.line)?.p??null;};}
- done({documents:sbDocs.length});done=phase("pregame_holds");
+ const sportsbook=await require("./v5-sportsbook-context.cjs").lookup(a,days),quotes=sportsbook.forOffer;
+ done({documents:sportsbook.documents});done=phase("pregame_holds");
  const hold=new Map();for(const d of days)for(const doc of await require("./context-holds.cjs").readHolds(a,d).catch(()=>[]))for(const x of doc.decisions){
   const k=JSON.stringify([x.platform,x.offerId,x.asOf]),o=hold.get(k);if(dt(doc.readbackAt)<dt(x.startAt)-15*60000&&(!o||dt(doc.readbackAt)>dt(o.at)))hold.set(k,{...x,at:doc.readbackAt});}
  done({decisions:hold.size});
@@ -112,7 +107,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirnam
  done({distinctOfferClocks:pbpClocks.length,targetDates:pbp.diagnostics.targetDates,packets:pbp.diagnostics.packets,unreadable:pbp.diagnostics.unreadable,bytes:pbp.diagnostics.bytes});done=phase("nba_tracking");const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,grades,at);
  done();done=phase("player_positions");const listed=await require("./v5-player-positions-archive.cjs").load(a,root,at);
  done();done=phase("fit_and_evaluate");const out=evaluateReport(grades,finals,{positions:listed.positions,propLineQuotes:propLine.forOffer,generatedAt:at,nba,nfl,nflPbp:pbp.forOffer,nbaTracking:nbaTracking.forOffer,quotes,decisions,injuryFor,statusPairs,reserve:{...reg,currentRevision:revision(root)}});
- out.challenger.revision=revision(root);out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,sportsbookDocs:sbDocs.length,pregameDecisions:hold.size,officialNbaReports:officialReports,propLineConsensus:propLine.diagnostics,nflPbp:pbp.diagnostics,nbaTracking:nbaTracking.diagnostics,playerPositions:listed.diagnostics};
+ out.challenger.revision=revision(root);out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length,sportsbookDocs:sportsbook.documents,pregameDecisions:hold.size,officialNbaReports:officialReports,propLineConsensus:propLine.diagnostics,nflPbp:pbp.diagnostics,nbaTracking:nbaTracking.diagnostics,playerPositions:listed.diagnostics};
  validatePublic(out);done();return out;
 }
 if(require.main===module)(async()=>{

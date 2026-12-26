@@ -240,3 +240,26 @@ test("fresh sportsbook index reports receipt and exact-offer join outcomes witho
  a.ok(!JSON.stringify(bad).includes("private"));
 });
 
+
+test("discarded evaluation retains bounded counts for source diagnosis, never offers or probability",async()=>{
+ const arc=archive();await capture(arc,T,[observation("NHL",T)]);let t=T+5000;
+ const v=await F.build(arc,{now:()=>t,revision,evaluate:async(_a,x)=>{
+  await capture(arc,T+Q,[observation("NHL",T+Q,"p",4.5)]);t=T+Q+5000;
+  return {result:{status:"evaluated",sourceDigest:x.r.sha256,observedAt:x.r.observedAt,platform:x.platform,sport:x.sport,contextTrial:{eligible:41,lineupConditioned:{scored:3,states:{scored:3,private_player:1},inputs:{nhlPpVerifiedGames:2,nhlPpVerifiedRows:72,private_name:4,nhlPpInvalidGames:-1}},sportsbook:{matched:5,verifiedFit:0}}},named:[{private_name:"secret",probability:0.9}]};
+ }});
+ a.equal(v.status,"snapshot_superseded");a.equal(v.report,undefined);a.deepEqual(v.inputs,[]);
+ a.equal(v.evidence.discardedEvaluation.reason,"child_manifest_superseded");
+ a.deepEqual(v.evidence.discardedEvaluation.bySport.NHL.lineupInputs,{nhlPpVerifiedGames:2,nhlPpVerifiedRows:72});
+ a.deepEqual(v.evidence.discardedEvaluation.bySport.NHL.lineupStates,{scored:3});
+ a.equal(v.evidence.discardedEvaluation.bySport.NHL.lookups,41);
+ a.ok(!JSON.stringify(v.evidence).includes("private"));a.ok(!JSON.stringify(v.evidence).includes("probability"));
+});
+test("protected-window retry hold retains only sanitized discarded source counts",async()=>{
+ const t=Date.parse("2026-12-26T13:44:00Z");let calls=0,loads=0;
+ const v=await F.runBounded({}, {now:()=>t,load:async()=>({status:"manifest_verified",manifestDigest:(++loads===1?"a":"b").repeat(64),inputs:[{sport:"NBA"}]}),runChild:async p=>{
+  calls++;require("node:fs").writeFileSync(p,JSON.stringify({status:"snapshot_superseded",manifestDigest:"a".repeat(64),stats:{NBA:"evaluated"},evidence:{discardedEvaluation:{reason:"child_manifest_superseded",bySport:{NBA:{lookups:108,lineupScored:7,verifiedFits:0,lineupInputs:{nbaStarterRows:23,private:1},private_name:"secret"},SECRET:{lookups:99}}}}}));
+ }});
+ a.equal(calls,1);a.equal(v.status,"snapshot_superseded");a.deepEqual(v.inputs,[]);a.equal(v.report,undefined);
+ a.equal(v.evidence.discardedEvaluation.reason,"retry_protected_window");a.equal(v.evidence.discardedEvaluation.attempts,1);
+ a.deepEqual(v.evidence.discardedEvaluation.bySport,{NBA:{lookups:108,lineupScored:7,verifiedFits:0,lineupInputs:{nbaStarterRows:23},lineupStates:{},lineupFactorScores:{}}});
+});

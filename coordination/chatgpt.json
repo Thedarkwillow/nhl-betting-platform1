@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-26T12:52:06Z",
+  "updatedAt": "2026-12-26T15:48:41Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -601,7 +601,7 @@
         1489
       ],
       "lastVerified": "Dec23 02:00–02:44 PT: run 51301652277 job 158485244215: 102 pregame rows, 85 exact paired same-score observations, 45 slices, no positive fit; 1/45 independent grade days. Run 51309419654 job 158504429155: 163 NBA research-only confirmed messages (81 Goblin, 82 Standard), 163 immutable manifests, 3,834 deferred; zero qualified. Run 51311425117 next no eligible near events. #1467 merged 831d6e6c after exact 5 applicable checks; actual postmerge efficiency/readback not yet confirmed.; #1489 adds six fixed NBA historical starter receipt counters in existing fresh consumer; no fit weights or fingerprint policy changed. Actual snapshot 51372714643 readback 18:16Z scored 18290; 0 tracking packets, 0 PropLine receipts matched (NBA/NFL each three slots missing), 21 historical analog claims, 0 advanced score changes. Current 51409845032 still working.",
-      "next": "Inspect next automatic #1467 ordinary delivery and deferred/expired counts; retain exact 15-minute cutoff, fresh original tier/side/offer, source/participation validation and no numerical Discord cap. Fit remains unproved; nonempty quote and independent chronological fit are distinct. No qualified delivery or roadmap checkoff.",
+      "next": "Inspect next automatic #1467 ordinary delivery and deferred/expired counts; retain exact 15-minute cutoff, fresh original tier/side/offer, source/participation validation and no numerical Discord cap. Fit remains unproved; nonempty quote and independent chronological fit are distinct. No qualified delivery or roadmap checkoff.\n2026-12-26 07:48 PT: scoped superseded-evaluation diagnostics branch chatgpt/2026-12-26-superseded-context-diagnostics, exact main source/test blobs rechecked, 25/25 local. Report docs/development-reports/2026-12-26-superseded-context-diagnostics.md; next verify all hosted checks, merge only clean outside protection, then ordinary discarded counts-only readback. No admitted scores, fit or qualification from discarded evaluations.",
       "dependsOn": "Owner Dec21 same-score fit directive; exact separate source rights and archival evidence. Only new isolated source/test/report files in this PR, no existing scorer, workflow, gate or frozen paths. Other lane files unchanged; no new capture, paid call, schedule, or Discord send."
     },
     {

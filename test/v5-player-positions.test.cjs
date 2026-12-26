@@ -34,7 +34,7 @@ test("an NBA board position needs a verified receipt and one official id for the
 });
 test("a source that cannot be read is reported, not thrown",async()=>{
  const x=await L.load({read:async()=>{throw Error("down");}},"/nonexistent","2026-12-15T00:00:00Z",{documents:()=>{throw Error("missing");}});
- a.deepEqual(x.diagnostics.unavailable,["NHL","NBA"]);a.equal(x.positions.ofPlayer("NHL","1",t("2026-12-15T00:00:00Z")),null);
+ a.deepEqual(x.diagnostics.unavailable,["NHL","NBA","rosters","NHL box-score packet"]);a.equal(x.positions.ofPlayer("NHL","1",t("2026-12-15T00:00:00Z")),null);
 });
 test("the latest availability check is shared only within one player, game and team",()=>{
  const g=(offerId,o={})=>({sport:"NBA",eventId:"e",playerId:7,team:"BOS",offerId,...o});
@@ -42,4 +42,22 @@ test("the latest availability check is shared only within one player, game and t
  const offers=[g("s1"),g("s2"),g("goblin"),g("other",{playerId:8}),g("next",{eventId:"f"})],get=playerDecisions(offers,x=>own.get(x.offerId)??null);
  a.equal(get(offers[2]).injuryStatus,"out");a.equal(get(offers[2]).market,undefined);
  a.equal(get(offers[3]),null);a.equal(get(offers[4]),null);
+});
+test("a roster position is used only where the main listings give no single one",()=>{
+ const at="2026-12-14T14:00:00Z",now=t("2026-12-20T00:00:00Z"),x=(playerId,position,sport="NBA")=>({sport,playerId,position,knownAt:at});
+ const b=P.build([x(1,"PG"),x(2,"G-F"),x(3,"PG"),x(3,"C")],{fallback:[x(1,"C"),x(2,"F"),x(3,"G"),x(4,"PK","NFL")]});
+ a.deepEqual(["1","2","3"].map(id=>b.ofPlayer("NBA",id,now)),["G","F","G"]);
+ a.equal(b.ofPlayer("NFL","4",now),"K");a.equal(b.ofPlayer("NBA","2",t(at)-1),null);
+ a.equal(b.ofGame({sport:"NFL",playerId:"4",eventId:"2026_03_KC_BUF",team:"KC"},now),"K");
+});
+test("rosters and box-score packets keep the first archived clock; a failed current read is reported",async()=>{
+ const at="2026-12-26T06:00:00Z",first="2026-12-25T10:00:00Z";
+ const identity=async(_,x)=>({events:t(x)<t(first)?[]:[{sport:"NFL",observedAt:x===new Date(t(at)).toISOString()?"2026-12-26T05:00:00Z":first,roster:[{playerId:"k",position:"PK"},{playerId:"c",position:"WR",positionConflict:true}]}]});
+ const r=await L.rosters({},at,identity);a.deepEqual([...new Set(r.map(x=>x.playerId))],["k"]);a.equal(r.map(x=>x.knownAt).sort()[0],first);
+ const row=(eventId,position="D")=>({eventId,playerId:"1",team:"BOS",opponent:"NYR",startAt:"2026-12-20T00:00:00Z",position,minutes:20,stats:{goals:0,points:1,sog:2,blockedShots:3,hits:null}});
+ const packet=async(_,s,x)=>t(x)<t(first)?null:t(x)<t(at)?{readbackAt:first,rows:[row("a")]}:{readbackAt:"2026-12-26T04:00:00Z",rows:[row("a"),row("b")]};
+ const n=await L.nhlReference({},at,packet);
+ a.deepEqual(n.rows.filter(x=>x.market==="points").map(x=>[x.eventId,x.availableAt]),[["a",first],["b","2026-12-26T04:00:00Z"]]);
+ a.equal(n.rows.some(x=>x.market==="hits"),false);a.equal(n.listings.length,1);
+ await a.rejects(L.nhlReference({},at,async()=>{throw Error("bad");}));
 });

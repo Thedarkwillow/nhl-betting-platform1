@@ -95,6 +95,13 @@ test("defense by position uses only listings known by the offer clock and skips 
  a.ok(value(offer,day(10))>value({...offer,opponent:"NYK"},day(10)));
  a.equal(value(offer,day(21)),undefined);
  a.equal(A.inputs(offer,{},A.historyIndex(hist)).positionSpecificOpportunityDefense,undefined);
+ // Whole-game factor: same direction, also without a measured workload; reference finals fill missing games only.
+ const whole=(o,rows,extra)=>A.inputs(o,{},A.historyIndex(rows,{positions:build(listings(day(10)),extra)})).positionGameDefense;
+ a.ok(whole(offer,hist)>whole({...offer,opponent:"NYK"},hist));
+ const bare=hist.map(r=>({...r,workload:null}));a.ok(Number.isFinite(whole(offer,bare)));
+ const own=hist.filter(r=>r.playerId==="g0").slice(-9);a.equal(whole(offer,own),undefined);
+ a.ok(Number.isFinite(whole(offer,own,{referenceRows:hist})));
+ a.equal(A.positionDefenseReason({...offer,playerId:"g0"},A.historyIndex(own,{positions:build([])})),"position_not_listed");
 });
 test("NHL power-play trend needs ten verified splits known by the clock and a real power-play role",()=>{
  const hist=(recent,old,at=day(19))=>rows("NHL","points","ice_minutes","BOS","NYR").map((r,i)=>({...r,special:{ev:900,pk:0,pp:i>=13?recent:old,availableAt:at}}));

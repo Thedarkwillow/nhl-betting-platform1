@@ -97,7 +97,8 @@ const pos=(sport,p)=>{
 // Read only the already deduplicated rows. Reuse references rather than clone
 // the history; cache exact pregame clocks to bound repeated per-offer scans.
 function attach(idx,positions=null){
- const byOpponent=new Map(),league=new Map(),teamGames=new Map();
+ const byOpponent=new Map(),league=new Map(),teamGames=new Map(),perGame=new Map();
+ const push=(m,k,r)=>(m.get(k)??m.set(k,[]).get(k)).push(r);
  for(const games of idx.values())for(const r of games.values()){
   const t=r&&canonicalTeam(r.sport,r.team),opp=r&&canonicalTeam(r.sport,r.opponent);
   if(t&&opp&&t!==opp&&r.officialFinal===true&&r.disposition!=="verified_void"&&dt(r.startAt)<dt(r.availableAt)&&r.eventId!=null){
@@ -108,18 +109,28 @@ function attach(idx,positions=null){
    teamGames.set(k,m);
   }
   const w=observedWorkload(r),op=opp;
-  if(!r||!w||w.value<=0||!op)continue;
+  if(!r||!op)continue;
+  sampleRow(r,w,op);
+ }
+ function sampleRow(r,w,op){
   const own=pos(r.sport,r.positionV2??r.position),groups=positions?positions.listingsOfGame(r).map(x=>x.p):own?[own]:[];
   for(const p of groups){
+   // What a position group produced in a whole game, with or without a measured workload.
+   if(positions&&(!w||w.value>0)){const g=key(r.sport,r.market,p);push(perGame,g,r);push(perGame,key(g,op),r);}
+   if(!w||w.value<=0)continue;
    const l=key(r.sport,r.market,w.unit,p);
-   (league.get(l)??league.set(l,[]).get(l)).push(r);
-   const k=key(l,op);(byOpponent.get(k)??byOpponent.set(k,[]).get(k)).push(r);
+   push(league,l,r);push(byOpponent,key(l,op),r);
   }
  }
- for(const m of [league,byOpponent])for(const xs of m.values())xs.sort((a,b)=>dt(b.startAt)-dt(a.startAt));
+ // Reference finals fill only games the main history lacks for that player and market.
+ for(const r of positions?.referenceRows??[]){
+  const op=canonicalTeam(r.sport,r.opponent);
+  if(op&&!idx.get(key(r.sport,r.market,String(r.playerId)))?.has(String(r.eventId)))sampleRow(r,observedWorkload(r),op);
+ }
+ for(const m of [league,byOpponent,perGame])for(const xs of m.values())xs.sort((a,b)=>dt(b.startAt)-dt(a.startAt));
  const schedules=new Map();
  for(const [k,m] of teamGames)schedules.set(k,[...m.values()].filter(x=>!x.conflict).sort((a,b)=>dt(b.startAt)-dt(a.startAt)));
- Object.defineProperty(idx,"opportunity",{value:{byOpponent,league,schedules,positions,cache:new Map()},enumerable:false});
+ Object.defineProperty(idx,"opportunity",{value:{byOpponent,league,perGame,schedules,positions,cache:new Map()},enumerable:false});
  return idx;
 }
 const SELF_WORKLOAD=new Set(["passing_attempts","rushing_attempts","receiving_targets","fg_attempts","pat_attempts"]);
@@ -139,8 +150,8 @@ function positionDefense(g,idx,projected,rs){
   const enough=(x,n,games)=>x.length>=n&&new Set(x.map(r=>r.eventId)).size>=games;
   const rate=x=>x.reduce((s,r)=>s+r.value,0)/x.reduce((s,r)=>s+r.workload.value,0);
   const ref=enough(b,100,20)?rate(b):null;
-  // One quarterback plays per side, so his minimum is games, not rows; the 100-row shrinkage is unchanged.
-  ratio=enough(a,g.sport==="NFL"&&p==="QB"?10:30,10)&&ref>0?clip(1+(rate(a)/ref-1)*a.length/(a.length+100),.75,1.25):null;
+  // One quarterback, kicker or goalie plays per side, so the minimum is games, not rows; the 100-row shrinkage is unchanged.
+  ratio=enough(a,["QB","K"].includes(p)||g.sport==="NHL"&&p==="G"?10:30,10)&&ref>0?clip(1+(rate(a)/ref-1)*a.length/(a.length+100),.75,1.25):null;
   if(h.cache.size<10000)h.cache.set(k,ratio);
  }
  if(!finite(ratio))return null;
@@ -223,6 +234,7 @@ function inputs(g,idx,contexts){
  }
  const projected=workloadProjection(rs,g);
  if(projected){add("projectedRecordedOpportunity",projected.probability);add("positionSpecificOpportunityDefense",positionDefense(g,idx,projected,rs));}
+ add("positionGameDefense",positionGameDefense(g,idx,rs));
  add("historicalRoleAnalogs",roleAnalogs(rs,g));
  add("historicalRecordedShortRest",shortRest(g,idx,rs));
  // Retain actual shot-on-goal opportunity separately from shot attempts or xG.
@@ -282,4 +294,31 @@ function correlationReport(rows,idx){
  for(const x of Object.values(out.bySport)){x.meanPriorPairs=x.matched?x.priorPairs/x.matched:null;x.independentBrier=x.matched?x.independentBrierSum/x.matched:null;x.jointBrier=x.matched?x.jointBrierSum/x.matched:null;x.brierDelta=x.matched?x.jointBrier-x.independentBrier:null;delete x.independentBrierSum;delete x.jointBrierSum;delete x.priorPairs;}
  return out;
 }
-module.exports={attach,inputs,profile,prior,distribution,workloadProjection,roleAnalogs,shortRest,pairDependence,correlationReport};
+// Whole-game production the opponent allows to the position group, against the league. Unlike the per-opportunity ratio
+// above it also covers markets that are their own workload (carries, targets, attempts), markets without a measured
+// workload and players with a short measured history. Separate factor, weight 0 until validated.
+function positionGameDefense(g,idx,rs,why={}){
+ const h=idx?.opportunity,t=dt(g.asOf),op=canonicalTeam(g.sport,g.opponent);if(!h?.positions||!op)return null;
+ const p=h.positions.ofPlayer(g.sport,g.playerId,t);if(!p){why.reason="position_not_listed";return null;}
+ const l=key(g.sport,g.market,p),k=key("game",l,op,g.asOf);let ratio=h.cache.get(k);
+ if(!h.cache.has(k)){
+  const from=t-180*DAY;
+  // Newest complete team games; the one still being filled when the limit is reached is not added.
+  const games=(xs,most)=>{const m=new Map();for(const r of xs??[]){if(dt(r.startAt)<from)break;if(!valid(r,g,t)||h.positions.ofGame(r,t)!==p)continue;
+   const id=key(String(r.eventId),r.team);if(!m.has(id)&&m.size>=most)continue;m.set(id,(m.get(id)??0)+r.value);if(m.size>=most&&dt(r.startAt)<m.last)break;m.last=dt(r.startAt);}
+   return [...m.values()];};
+  const a=games(h.perGame.get(key(l,op)),30),b=games(h.perGame.get(l),400);
+  const ref=b.length>=40?mean(b):null;
+  ratio=a.length>=10&&ref>0?clip(1+(mean(a)/ref-1)*a.length/(a.length+10),.75,1.25):null;
+  if(h.cache.size<10000)h.cache.set(k,ratio);
+ }
+ if(!finite(ratio)){why.reason="fewer_than_10_opponent_games_for_position";return null;}
+ return distribution(rs.slice(0,20),g.line,r=>r.value*ratio,{minimum:5,decay:8})?.higher??null;
+}
+// Why an offer has no position defense, as a fixed reason (counts only).
+function positionDefenseReason(g,idx){
+ const rs=prior(g,idx);if(rs.length<5)return "fewer_than_5_prior_games";
+ const why={};if(positionDefense(g,idx,workloadProjection(rs,g),rs)!==null||positionGameDefense(g,idx,rs,why)!==null)return null;
+ return why.reason??"other";
+}
+module.exports={positionDefenseReason,attach,inputs,profile,prior,distribution,workloadProjection,roleAnalogs,shortRest,pairDependence,correlationReport};

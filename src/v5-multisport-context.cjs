@@ -26,7 +26,7 @@ function fromShadow(g,k){
  if(k==="positionShadow"&&g.sport==="NHL"&&g.market==="saves"&&x.confirmedStarter!==true)return null;
  return p.higher/(p.higher+p.lower);
 }
-function historyIndex(rows){
+function historyIndex(rows,{positions=null}={}){
  const m=new Map();
  for(const r of rows){
   if(!sports.has(r.sport)||r.officialFinal!==true||r.disposition==="verified_void"||!finite(r.value)||r.playerId==null||r.eventId==null||
@@ -37,7 +37,7 @@ function historyIndex(rows){
   else if(!old||dt(r.availableAt)<dt(old.availableAt))games.set(id,r);
   m.set(k,games);
  }
- return opportunity.attach(m);
+ return opportunity.attach(m,positions);
 }
 const venue=x=>["home","away"].includes(x.venue??x.venueV2)?(x.venue??x.venueV2):null;
 const empirical=(rows,line)=>{const h=rows.filter(x=>x.value>line).length,l=rows.filter(x=>x.value<line).length;return h+l>0?(h+1)/(h+l+2):null;};

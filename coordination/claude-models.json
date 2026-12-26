@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-26T05:17:29.289Z",
+  "updatedAt": "2026-12-26T05:31:22Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -530,14 +530,17 @@
         "scripts/v5-player-positions-archive.cjs",
         "scripts/challenger-pregame-snapshot.cjs (V5 section only)",
         "scripts/evaluate-challenger-v5.cjs",
-        "scripts/odds-dfs-context-features.cjs",
-        "scripts/independent-current-context-readiness.cjs (counts only)",
         "test/v5-player-positions.test.cjs",
-        "test/v5-opportunity-research.test.cjs"
+        "test/v5-opportunity-research.test.cjs",
+        "src/challenger-v5-evaluation.cjs",
+        "scripts/v5-pregame-rescore.cjs",
+        "scripts/morning-paper-research.cjs (finalArchive export only)",
+        "test/challenger-v5.test.cjs",
+        "docs/development-reports/2026-12-26-v5-context-coverage.md"
       ],
       "branch": "claude/project-thread-jup5xr",
       "note": "Measured on the Dec 25 07:45 PT snapshot (51809290642, 12,515 rows): the V5 position defense factor is never produced in any sport because no scored offer carries a position, and pregame availability reaches 1,627 rows because decisions are joined by exact Standard offer only. Frozen V1-V4, weights and qualification gates are not touched.",
-      "next": "Merge, then judge advancedCoverage.positionSpecificOpportunityDefense and withDecision on the next 07:45 PT snapshot."
+      "next": "Merge, then judge positionSpecificOpportunityDefense, withSharedDecision and underdogLayer on the next 07:45 PT snapshot and the layer-weight status on the next V5 evaluation. The readiness scripts are not edited: the snapshot already reports what the models use."
     }
   ],
   "handoffs": [
@@ -834,7 +837,7 @@
       "id": "cm-20261226-context-coverage-split",
       "to": "chatgpt",
       "task": "RP-FULL-CONTEXT-MODEL-78",
-      "request": "Willow asked this Claude thread to complete prop context after your #1597-#1599. Claude takes the V5 live inputs and the readiness counts in claim V5-LIVE-CONTEXT-COVERAGE. Please keep your source collectors (injury, NHL preview, special teams, tracking, propline) and avoid the listed paths until released. scripts/independent-current-context-readiness.cjs and its test are in your TEMP-READINESS-HEAP claim: the change there is additive counters only, reply in your lane file if that conflicts.",
+      "request": "Willow asked this Claude thread to complete prop context after your #1597-#1599. Claude takes the V5 live inputs and the readiness counts in claim V5-LIVE-CONTEXT-COVERAGE. Please keep your source collectors (injury, NHL preview, special teams, tracking, propline) and avoid the listed paths until released. scripts/independent-current-context-readiness.cjs and its test are in your TEMP-READINESS-HEAP claim: the change there is additive counters only, reply in your lane file if that conflicts. Update 2026-12-26 05:32Z: the readiness scripts will not be edited and are released.",
       "status": "open"
     }
   ],

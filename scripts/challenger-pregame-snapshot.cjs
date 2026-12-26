@@ -105,6 +105,14 @@ function ablationParity(models,rows,scoreAll,keys,onPass=()=>{}){
 }
 // True while a sequential fallback may start: unset/invalid limit = always (earlier behaviour).
 const fallbackAllowed=(nowMs,t0,lastMin)=>{const n=Number(lastMin);return !(lastMin!==undefined&&lastMin!==""&&Number.isFinite(n)&&n>=0)||nowMs<=t0+n*60000;};
+// Pregame decisions exist for Standard offers only. Availability belongs to the player and the game, so another offer of
+// the same player and game (Goblin, Demon, alternate) may use the latest one. Market-specific fields are not shared.
+function playerDecisions(offers,decisions){
+ const key=g=>JSON.stringify([g.sport,String(g.eventId),String(g.playerId),g.team??null]),latest=new Map();
+ for(const g of offers){const d=decisions(g);if(!d||g.eventId==null||g.playerId==null)continue;
+  const k=key(g),old=latest.get(k);if(!old||dt(d.at)>dt(old.at))latest.set(k,d);}
+ return g=>{const d=latest.get(key(g));return d?{at:d.at,injuryStatus:d.injuryStatus,injuryObservedAt:d.injuryObservedAt,injurySource:d.injurySource,availabilityIds:d.availabilityIds,startAt:d.startAt}:null;};
+}
 async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel=process.env.SNAPSHOT_PARALLEL==="remote"?"remote":process.env.SNAPSHOT_PARALLEL==="1"}={}){
  // Parallel scoring (opt-in, SNAPSHOT_PARALLEL=1; off by default after run 48654720120 starved one 16 GB runner of
  // memory with three processes): workers re-run the same deterministic loading with the parent's fixed clock and score
@@ -201,27 +209,36 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  for(const doc of await require("./context-holds.cjs").readHolds(a,date).catch(()=>[])){if(!(dt(doc.readbackAt)<=t0))continue;holdDocs++;
   for(const x of doc.decisions??[]){const k=JSON.stringify([x.platform,x.offerId,x.asOf]),o=hold.get(k);if(!o||dt(doc.readbackAt)>dt(o.at))hold.set(k,{...x,at:doc.readbackAt});}}
  const decisions=g=>hold.get(JSON.stringify([g.platform,g.offerId,g.asOf]))??null;ctx.nbaAvailability=decisions;
- const advancedIndex=V5.advanced.historyIndex(finals);
+ const sharedDecision=playerDecisions(open,decisions);
+ const listed=await require("./v5-player-positions-archive.cjs").load(a,root,at);loaded.counts.playerPositions=listed.diagnostics;
+ const advancedIndex=V5.advanced.historyIndex(finals,{positions:listed.positions});
  const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,rows.map(r=>r.g));ctx.nflPbp=pbp.forOffer;loaded.counts.nflPbp=pbp.diagnostics;
  const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,rows.map(r=>r.g),at);ctx.nbaTracking=nbaTracking.forOffer;loaded.counts.nbaTracking=nbaTracking.diagnostics;
  const propLine=await require("./v5-propline-context.cjs").lookup(a,rows.map(r=>r.g),()=>at);
- const tix=TA.index(finals),v5={rows:0,withDecision:0,abstained:0,teammateOut:0,opponentOut:0,injuryLayer:0,opponentLayer:0,decisionDocs:holdDocs,weightsFrom,advancedCoverage:{},advancedChanged:0};
+ // Fitted on Standard offers only, so other tiers do not receive it.
+ const underdogPrice=V5.underdogPrices(open.filter(g=>dt(g.asOf)<=t0));
+ const tix=TA.index(finals),v5={rows:0,withDecision:0,withSharedDecision:0,abstained:0,teammateOut:0,opponentOut:0,injuryLayer:0,opponentLayer:0,underdogLayer:0,decisionDocs:holdDocs,weightsFrom,advancedCoverage:{},advancedChanged:0};
  for(const r of rows){const p4=r.c[X.KEYS.v4];if(!Number.isFinite(p4))continue;v5.rows++;
-  const d=decisions(r.g),info=V5.infoFor(r.g,null,decisions);let lay={selfOut:false,injury:null,opponent:null};
-  if(info){v5.withDecision++;try{lay=V5.layerInputs(r.g,tix,finals,info,{},p4);}catch{}if(info.teammatesOut.length)v5.teammateOut++;if(info.opponentOut.length)v5.opponentOut++;}
+  const own=decisions(r.g),d=own??sharedDecision(r.g),info=V5.infoFor(r.g,null,()=>d);let lay={selfOut:false,injury:null,opponent:null};
+  if(info){if(own){v5.withDecision++;try{lay=V5.layerInputs(r.g,tix,finals,info,{},p4);}catch{}}
+   // The absence layers were fitted on offers with their own check; a shared one only applies the ruled-out abstention.
+   else{v5.withSharedDecision++;lay.selfOut=info.selfOut;}
+   if(info.teammatesOut.length)v5.teammateOut++;if(info.opponentOut.length)v5.opponentOut++;}
   const abstain=lay.selfOut||!!(d&&/^(out|inactive|doubtful|news_ruled_out)$/i.test(d.injuryStatus??""));if(abstain)v5.abstained++;
   if(Number.isFinite(lay.injury))v5.injuryLayer++;if(Number.isFinite(lay.opponent))v5.opponentLayer++;
   for(const [k,x] of [["injuryUnavailable",lay.injuryReason],["opponentUnavailable",lay.opponentReason]])if(x){v5[k]??={};v5[k][x]=(v5[k][x]??0)+1;}
   const advanced=V5.advanced.inputs(r.g,r.c,advancedIndex,ctx),researchProfile=V5.advanced.profile(r.g,advancedIndex),q=propLine.forOffer(r.g);
   if(Number.isFinite(q?.probabilityHigher))advanced.propLineConsensus=q.probabilityHigher;
   for(const name of Object.keys(advanced))v5.advancedCoverage[name]=(v5.advancedCoverage[name]??0)+1;
-  const neutral=V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent},weights,abstain);
-  const context={injury:lay.injury,opponent:lay.opponent,offer:r.g,advanced};
+  const underdog=r.g.tier==="standard"?underdogPrice(r.g):null;if(Number.isFinite(underdog))v5.underdogLayer++;
+  const used={injury:lay.injury,opponent:lay.opponent,underdog};
+  const neutral=V5.combineV5(p4,used,weights,abstain);
+  const context={...used,offer:r.g,advanced};
   const contextual=V5.combineV5(p4,context,weights,abstain);
   const scoreWithout=effectEvidence(context,contextual,c=>V5.combineV5(p4,c,weights,abstain));
   if(Number.isFinite(contextual)&&Math.abs(contextual-neutral)>1e-9)v5.advancedChanged++;
-  r.v5={p:contextual,researchProfile,scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,
-   teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,injury:lay.injury,opponent:lay.opponent};}
+  r.v5={p:contextual,researchProfile,scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,availabilityScope:own?"exact_offer":d?"same_player_and_game":null,injuryStatus:d?.injuryStatus??null,
+   teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,injury:lay.injury,opponent:lay.opponent,underdog};}
  v5.propLine=propLine.diagnostics;
  status.v5=v5.rows?"scored":"no_predictions";mark("v5");
  const completedAt=now();
@@ -238,7 +255,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),parallel
  return {status:"challenger_pregame_frozen",date,stages,secondaryOddsApi:secondaryStats,open:open.length,eligibleRows:rows.length,scoredRows:out.length,byTier,modelStatus:status,v5,contextSourceCoverage:loaded.counts,coverage,readbackAt};
 }
 async function readSnapshots(a,date){const out=[];for(let i=0;i<200;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),key:x.key,indexKey:PREFIX+"/"+date+"/index/"+i+".json",indexDigest:sha(b),digest:x.digest,readbackAt:x.readbackAt});}return out;}
-module.exports={SKIP_ABLATION,run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,workerJobStates,jobName,acceptWorkers,shardOf,shardRows,fallbackAllowed,ablationParity};
+module.exports={SKIP_ABLATION,playerDecisions,run,readSnapshots,todaysRows,protectedWindow,workKey,pollWorker,workerJobStates,jobName,acceptWorkers,shardOf,shardRows,fallbackAllowed,ablationParity};
 if(require.main===module)run(archiveFrom(process.env)).then(o=>console.log(JSON.stringify(o))).catch(e=>{const frame=String(e?.stack??"").split("\n").map(l=>/\/(src|scripts)\/([a-z0-9-]+\.cjs):(\d+)/.exec(l)).find(Boolean);
  console.error(JSON.stringify({status:"challenger_pregame_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null,message:String(e?.message??"").replace(/[^A-Za-z0-9 _.:()'-]/g,"").slice(0,160),at:frame?frame[1]+"/"+frame[2]+":"+frame[3]:null}));process.exitCode=1;});
 

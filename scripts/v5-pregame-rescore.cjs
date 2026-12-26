@@ -70,7 +70,8 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const pbp=await require("./v5-nfl-pbp-archive.cjs").load(a,gs);
  const nbaTracking=await require("./v5-nba-tracking-archive.cjs").load(a,gs,at);
  let frozenIndex=null,nhl=null;const propLine=await require("./v5-propline-context.cjs").lookup(a,gs,()=>at);
- const decisions=g=>hold.get(keyOf(g))??null,sum={rows:0,abstained:0,injuryLayer:0,opponentLayer:0,missingOffer:0,identityRejected:{},changedFromV4:0,advancedCoverage:{},advancedChanged:0};
+ const decisions=g=>hold.get(keyOf(g))??null,sum={rows:0,abstained:0,injuryLayer:0,opponentLayer:0,underdogLayer:0,missingOffer:0,identityRejected:{},changedFromV4:0,advancedCoverage:{},advancedChanged:0};
+ const underdogPrice=V5.underdogPrices([...freezes.values()].filter(g=>g&&dt(g.asOf)<=t0));
  const rows=[];
  for(const p of withDecision){const x=p.row,g=freezes.get(keyOf(x)),why=bindReason(x,g,hold.get(keyOf(x)));
   if(why){if(why==="missingOffer")sum.missingOffer++;else sum.identityRejected[why]=(sum.identityRejected[why]??0)+1;continue;}
@@ -84,8 +85,9 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   delete advanced.propLineConsensus;
   if(Number.isFinite(q?.probabilityHigher))advanced.propLineConsensus=q.probabilityHigher;
   for(const name of Object.keys(advanced))sum.advancedCoverage[name]=(sum.advancedCoverage[name]??0)+1;
-  const neutral=V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent},weights,abstain);
-  const context={injury:lay.injury,opponent:lay.opponent,offer:g,advanced};
+  const underdog=g.tier==="standard"?underdogPrice(g):null;if(Number.isFinite(underdog))sum.underdogLayer++;
+  const neutral=V5.combineV5(p4,{injury:lay.injury,opponent:lay.opponent,underdog},weights,abstain);
+  const context={injury:lay.injury,opponent:lay.opponent,underdog,offer:g,advanced};
   const v=V5.combineV5(p4,context,weights,abstain);
   const scoreWithout=effectEvidence(context,v,c=>V5.combineV5(p4,c,weights,abstain));
   if(Number.isFinite(v)&&Math.abs(v-neutral)>1e-9)sum.advancedChanged++;
@@ -96,7 +98,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,"..")}={}){
    ...Object.fromEntries(PERSON.filter(f=>g[f]!=null).map(f=>[f,g[f]])),...offerSideEvidence(g),
    pHigher:Number.isFinite(v)?{[MODEL]:Math.round(v*1e5)/1e5}:{},v4Archived:p4,snapshotReadbackAt:p.readbackAt,
    v5Inputs:{researchProfile,scoreWithout,advancedRevision:V5.advanced.REV,advanced,propLine:q?{bookCount:q.bookCount,observedAt:q.observedAt,quoteDigests:q.quotes.map(x=>x.digest)}:null,abstain,decisionAt:d?.at??null,injuryStatus:d?.injuryStatus??null,teammatesOut:info?.teammatesOut?.length??0,opponentOut:info?.opponentOut?.length??0,
-    injury:lay.injury==null?null:Math.round(lay.injury*1e5)/1e5,opponent:lay.opponent==null?null:Math.round(lay.opponent*1e5)/1e5}});}
+    injury:lay.injury==null?null:Math.round(lay.injury*1e5)/1e5,opponent:lay.opponent==null?null:Math.round(lay.opponent*1e5)/1e5,underdog:underdog==null?null:Math.round(underdog*1e5)/1e5}});}
  // Rows must still start 15+ minutes after this archive is written.
  sum.propLine=propLine.diagnostics;sum.nflPbp=pbp.diagnostics;sum.nbaTracking=nbaTracking.diagnostics;
  const done=now(),out=rows.filter(r=>dt(r.startAt)>done+MIN_LEAD);

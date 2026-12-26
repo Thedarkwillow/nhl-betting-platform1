@@ -92,9 +92,11 @@ const pos=(sport,p)=>{
  if(sport==="NHL")return ["C","L","R","F","D","G"].includes(v)?v:null;
  return null;
 };
+// positions: optional listed-position evidence (src/v5-player-positions.cjs) with its own first-known clocks. Without it
+// a row counts only when the final itself carries a position, as before.
 // Read only the already deduplicated rows. Reuse references rather than clone
 // the history; cache exact pregame clocks to bound repeated per-offer scans.
-function attach(idx){
+function attach(idx,positions=null){
  const byOpponent=new Map(),league=new Map(),teamGames=new Map();
  for(const games of idx.values())for(const r of games.values()){
   const t=r&&canonicalTeam(r.sport,r.team),opp=r&&canonicalTeam(r.sport,r.opponent);
@@ -105,30 +107,40 @@ function attach(idx){
    else if(dt(r.availableAt)<dt(old.availableAt))old.availableAt=r.availableAt;
    teamGames.set(k,m);
   }
-  const w=observedWorkload(r),op=r&&canonicalTeam(r.sport,r.opponent),p=r&&pos(r.sport,r.positionV2??r.position);
-  if(!r||!w||w.value<=0||!op||!p)continue;
-  const l=key(r.sport,r.market,w.unit,p);
-  (league.get(l)??league.set(l,[]).get(l)).push(r);
-  const k=key(l,op);(byOpponent.get(k)??byOpponent.set(k,[]).get(k)).push(r);
+  const w=observedWorkload(r),op=opp;
+  if(!r||!w||w.value<=0||!op)continue;
+  const own=pos(r.sport,r.positionV2??r.position),groups=positions?positions.listingsOfGame(r).map(x=>x.p):own?[own]:[];
+  for(const p of groups){
+   const l=key(r.sport,r.market,w.unit,p);
+   (league.get(l)??league.set(l,[]).get(l)).push(r);
+   const k=key(l,op);(byOpponent.get(k)??byOpponent.set(k,[]).get(k)).push(r);
+  }
  }
  for(const m of [league,byOpponent])for(const xs of m.values())xs.sort((a,b)=>dt(b.startAt)-dt(a.startAt));
  const schedules=new Map();
  for(const [k,m] of teamGames)schedules.set(k,[...m.values()].filter(x=>!x.conflict).sort((a,b)=>dt(b.startAt)-dt(a.startAt)));
- Object.defineProperty(idx,"opportunity",{value:{byOpponent,league,schedules,cache:new Map()},enumerable:false});
+ Object.defineProperty(idx,"opportunity",{value:{byOpponent,league,schedules,positions,cache:new Map()},enumerable:false});
  return idx;
 }
+const SELF_WORKLOAD=new Set(["passing_attempts","rushing_attempts","receiving_targets","fg_attempts","pat_attempts"]);
 function positionDefense(g,idx,projected,rs){
- const p=pos(g.sport,g.positionV2??g.position),op=canonicalTeam(g.sport,g.opponent),h=idx?.opportunity;
- if(!p||!op||!h||!projected)return null;
+ const h=idx?.opportunity,at=dt(g.asOf),op=canonicalTeam(g.sport,g.opponent);
+ const p=h?.positions?h.positions.ofPlayer(g.sport,g.playerId,at):pos(g.sport,g.positionV2??g.position);
+ // A market that is its own workload (carries, targets, attempts) has the same per-opportunity rate against everyone.
+ if(!p||!op||!h||!projected||SELF_WORKLOAD.has(g.market))return null;
  const l=key(g.sport,g.market,projected.unit,p),k=key(l,op,g.asOf);let ratio=h.cache.get(k);
  if(!h.cache.has(k)){
   const t=dt(g.asOf),from=t-180*DAY;
-  const sample=xs=>{const rows=[];for(const r of xs??[]){if(dt(r.startAt)<from)break;if(valid(r,g,t))rows.push(r);if(rows.length>=400)break;}return rows;};
-  const a=sample(h.byOpponent.get(key(l,op))),b=sample(h.league.get(l));
+  // A listing first known after the offer does not place its game in this group.
+  const listed=r=>!h.positions||h.positions.ofGame(r,t)===p;
+  const sample=(xs,most)=>{const rows=[];for(const r of xs??[]){if(dt(r.startAt)<from)break;if(valid(r,g,t)&&listed(r))rows.push(r);if(rows.length>=most)break;}return rows;};
+  // 400 NHL forward rows are only about 17 games, below the 20-game reference minimum.
+  const a=sample(h.byOpponent.get(key(l,op)),400),b=sample(h.league.get(l),2000);
   const enough=(x,n,games)=>x.length>=n&&new Set(x.map(r=>r.eventId)).size>=games;
   const rate=x=>x.reduce((s,r)=>s+r.value,0)/x.reduce((s,r)=>s+r.workload.value,0);
   const ref=enough(b,100,20)?rate(b):null;
-  ratio=enough(a,30,10)&&ref>0?clip(1+(rate(a)/ref-1)*a.length/(a.length+100),.75,1.25):null;
+  // One quarterback plays per side, so his minimum is games, not rows; the 100-row shrinkage is unchanged.
+  ratio=enough(a,g.sport==="NFL"&&p==="QB"?10:30,10)&&ref>0?clip(1+(rate(a)/ref-1)*a.length/(a.length+100),.75,1.25):null;
   if(h.cache.size<10000)h.cache.set(k,ratio);
  }
  if(!finite(ratio))return null;

@@ -84,3 +84,15 @@ test("same-game correlation uses exact prior paired outcomes, not fabricated ind
  const report=O.correlationReport([{g:aOffer,y:1},{g:bOffer,y:1}],ix),summary=report.bySport[JSON.stringify(["NBA","PrizePicks","standard"])];
  a.equal(summary.matched,1);a.ok(Number.isFinite(summary.jointBrier));a.equal(report.approved,false);
 });
+test("defense by position uses only listings known by the offer clock and skips markets that are their own workload",()=>{
+ const {build}=require("../src/v5-player-positions.cjs"),hist=[];
+ // 40 games; LAL allows guards twice the league rate per minute.
+ for(let i=0;i<40;i++)for(let p=0;p<6;p++)hist.push({sport:"NBA",market:"points",team:"BOS",opponent:i%2?"LAL":"NYK",playerId:"g"+p,eventId:"e"+i,
+  startAt:new Date(Date.parse(day(1))-(40-i)*864e5).toISOString(),availableAt:new Date(Date.parse(day(1))-(40-i)*864e5+36e5*9).toISOString(),officialFinal:true,workload:{unit:"minutes",value:30},value:i%2?20:10});
+ const listings=at=>Array.from({length:6},(_,p)=>({sport:"NBA",playerId:"g"+p,position:"SG",knownAt:at})),offer={...g,playerId:"g0",line:11.5};
+ const value=(o,at)=>A.inputs(o,{},A.historyIndex(hist,{positions:build(listings(at))})).positionSpecificOpportunityDefense;
+ a.ok(Number.isFinite(value(offer,day(10))));
+ a.ok(value(offer,day(10))>value({...offer,opponent:"NYK"},day(10)));
+ a.equal(value(offer,day(21)),undefined);
+ a.equal(A.inputs(offer,{},A.historyIndex(hist)).positionSpecificOpportunityDefense,undefined);
+});

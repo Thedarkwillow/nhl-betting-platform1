@@ -12,6 +12,17 @@ test("a layer gets weight 0 until its fitting sample is large enough; learns a r
  const f=v5.fitWeight(rows,r=>r.c.q,100);a.equal(f.status,"fitted");a.ok(f.w>=0.9);
  const noise=rows.map((r,i)=>({...r,c:{...r.c,q:i%4<2?0.8:0.2}}));a.ok(v5.fitWeight(noise,r=>r.c.q,100).w<=0.1);
 });
+test("a layer weight must also help on later fitting slates",()=>{
+ const make=(good)=>Array.from({length:240},(_,i)=>{const y=i%2,late=i>=120;return {y,slate:late?"2026-12-20":"2026-12-19",c:{[v5.MODELS.v4]:0.5,q:(late?good:true)===(y===1)?0.7:0.3}};});
+ const ok=v5.confirmedWeight(make(true),r=>r.c.q,100);a.equal(ok.status,"confirmed_development_weight");a.ok(ok.w>0);
+ const bad=v5.confirmedWeight(make(false),r=>r.c.q,100);a.equal(bad.status,"no_independent_improvement");a.equal(bad.w,0);a.ok(bad.check.candidate>0&&bad.check.brierDiff>0);
+ a.equal(v5.confirmedWeight(make(true).slice(0,130),r=>r.c.q,100).status,"insufficient_independent_sample");
+});
+test("a live offer takes the Underdog price of its exact line and slot, never a later one",()=>{
+ const o={sport:"NBA",market:"points",eventId:"e",playerId:"p",line:20.5,slot:"06",asOf:"2026-12-20T14:00:00Z"},ud=(asOf,line=20.5)=>({...o,line,asOf,platform:"Underdog",nativeOffer:{selections:[{side:"higher",payoutMultiplier:0.8},{side:"lower",payoutMultiplier:1.2}]}});
+ a.ok(Math.abs(v5.underdogPrices([ud("2026-12-20T14:05:00Z")])(o)-0.6)<1e-9);
+ a.equal(v5.underdogPrices([ud("2026-12-20T14:45:00Z")])(o),null);a.equal(v5.underdogPrices([ud("2026-12-20T14:05:00Z",21.5)])(o),null);
+});
 test("Underdog implied probability from two-sided variant multipliers only",()=>{
  a.ok(Math.abs(v5.implied({platform:"Underdog",nativeOffer:{selections:[{side:"higher",payoutMultiplier:0.8},{side:"lower",payoutMultiplier:1.2}]}})-0.6)<1e-9);
  a.equal(v5.implied({platform:"PrizePicks"}),null);

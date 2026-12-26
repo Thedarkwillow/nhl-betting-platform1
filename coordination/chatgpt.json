@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-26T02:11:37Z",
+  "updatedAt": "2026-12-26T02:23:13Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -783,8 +783,8 @@
         1403,
         1404
       ],
-      "lastVerified": "Run 51262169939 job 158347086340 22:07 PT Dec22: 15 exact upcoming NBA games, 86 verified early official adverse rows, 1 free request, quota 978, no raw public rows. Foul profiles 56 games, 1,197 measured player games. Positive participation still absent.",
-      "next": "Early-only mode verified for adverse report collection; wait for eligible ordinary near-game source/score readback without duplicate requests; never infer positive participation from these adverse rows.",
+      "lastVerified": "Run 51262169939 job 158347086340 22:07 PT Dec22: 15 exact upcoming NBA games, 86 verified early official adverse rows, 1 free request, quota 978, no raw public rows. Foul profiles 56 games, 1,197 measured player games. Positive participation still absent.\nDec25 18:23 PT role run 51881679486: eight archive-only NHL events, zero near-game; archive-only PP wrapper not previously invoked. Combined local PP/role-window tests 23/23 on separate retained-only prewarm integration.",
+      "next": "Verify chatgpt/nhl-pp-retained-prewarm-20261225 hosted checks, existing role job archive-only PP independent hourly claim and bounded verified retained receipts; no live requests outside existing NHL near-game scope. Continue separate early NBA adverse-source verification; never infer positive participation.",
       "dependsOn": "Owner Dec 22 priority; existing documented free PropLine authorization and PROPLINE_INJURIES=1. No changes to Models-owned paths, weights, frozen forecasts, qualification or production database."
     },
     {
@@ -823,8 +823,8 @@
         1502,
         1506
       ],
-      "lastVerified": "Dec 23 17:24 PT actual run 51462047255 job 159078151332: 4,115 retained finals, 189 inside 30d, 205 source scores, 183 exact matches, 6 clock misses, 8 targeted, 7 verified games/154 player charts/1,234 attempts, one tracking_play_box_disagreement, immutable digest a797badbd7ebbaa6cdf063f891c3518e77f04316b3c1d3009dd16a02f36db70d. 21 free role-source calls, zero paid. #1502 merged f5035ff3bce32e32d3a564971400228be76dd4cf; live receipt still pending. #1506 exact 8ae21178dfd9917cb2b23b4e121d6359dcb61ce8 13/13 local, hosted pending; actual trace #1430 comment 8016722564.\nDec25 18:11 PT actual 51868387664 five new verified, 1026 already retained, 9 exact failures/119 recent HTTP400 holds, no retries. Local PP readback isolation red/green, 17/17 combined integrated tests; no actual corrupted history game or incremental production coverage proven.",
-      "next": "Verify scoped chatgpt/nhl-pp-readback-isolation-20261225 hosted checks/clean head, ordinary NHL PP independently verified/missing/invalid/global-held counts. Keep all six position conflicts and remaining mismatches held; no duplicate source calls or reset holds; no model, qualification or frozen changes.",
+      "lastVerified": "Dec 23 17:24 PT actual run 51462047255 job 159078151332: 4,115 retained finals, 189 inside 30d, 205 source scores, 183 exact matches, 6 clock misses, 8 targeted, 7 verified games/154 player charts/1,234 attempts, one tracking_play_box_disagreement, immutable digest a797badbd7ebbaa6cdf063f891c3518e77f04316b3c1d3009dd16a02f36db70d. 21 free role-source calls, zero paid. #1502 merged f5035ff3bce32e32d3a564971400228be76dd4cf; live receipt still pending. #1506 exact 8ae21178dfd9917cb2b23b4e121d6359dcb61ce8 13/13 local, hosted pending; actual trace #1430 comment 8016722564.\nDec25 18:11 PT actual 51868387664 five new verified, 1026 already retained, 9 exact failures/119 recent HTTP400 holds, no retries. Local PP readback isolation red/green, 17/17 combined integrated tests; no actual corrupted history game or incremental production coverage proven.\n#1591 merged f1be40682f68d04ad5a8bc6f711ef07ba33ecf1d after six applicable hosted workflows succeeded. Dec25 18:23 PT retained-only PP prewarm separate follow-up combined local 23/23, no real production coverage claimed.",
+      "next": "Verify chatgpt/nhl-pp-retained-prewarm-20261225 hosted checks and clean head; ordinary postmerge NHL PP prepare/readback counts and newly verified receipts if any. Preserve six position conflicts and other exact holds; no added provider calls, reset holds, frozen/qualification changes or roadmap completion.",
       "dependsOn": "Existing documented free PropLine plays route with on_court by default; existing official NHL final sources and original immutable receipts, no additional paid calls, no source rights expansion."
     },
     {

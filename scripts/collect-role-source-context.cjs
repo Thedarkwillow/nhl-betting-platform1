@@ -12,7 +12,7 @@ async function run(a,{clock=()=>Date.now()}={}){
  const out={status:eligible.length||propLinePlan?"source_attempts_completed":"archive_only_profile_preparation",eligibleNearGames:eligible.length,scopeDiagnostics,earlyNBAInjurySource:!eligible.length&&!!propLinePlan,prewarmNBA:history.NBA.mode==="archive_only"?history.NBA.events.length:0,prewarmNHL:history.NHL.mode==="archive_only"?history.NHL.events.length:0,paidRequests:0};
  // Archive-only refreshes are bounded once per sport per actual UTC hour.
  // No near-game collector runs here and no extra underlying source calls.
- const claim=async sport=>{const now=clock();if(protectedWindow(now))return false;const hour=new Date(now).toISOString().slice(0,13).replace("T","/");return a.putIfAbsent("morning/role-profile-prewarm-v1/"+hour+"/"+sport+".json",Buffer.from(JSON.stringify({at:new Date(now).toISOString(),sport,archiveOnly:true})+"\n"));}; 
+ const claim=async(sport,purpose=null)=>{const now=clock();if(protectedWindow(now))return false;const hour=new Date(now).toISOString().slice(0,13).replace("T","/");return a.putIfAbsent("morning/role-profile-prewarm-v1/"+hour+"/"+sport+(purpose?"-"+purpose:"")+".json",Buffer.from(JSON.stringify({at:new Date(now).toISOString(),sport,archiveOnly:true,...(purpose?{purpose}:{})})+"\n"));}; 
  const collect=async(name,fn)=>{try{if(protectedWindow(clock())){out[name]={status:"protected_window_skip"};return;}out[name]=await fn();}catch(e){out[name]={status:"source_readback_failed",reason:/^[a-z_0-9]+$/.test(e?.message??"")?e.message:"unclassified"};}};
  const nearNFL=eligible.some(e=>e.sport==="NFL");
  if(nearNFL)await collect("nflRole",()=>require("./collect-nfl-lineup-role-evidence.cjs").run(a,{clock:()=>new Date(clock()).toISOString()}));
@@ -35,10 +35,17 @@ async function run(a,{clock=()=>Date.now()}={}){
   if(shotGames.length)await collect("nhlShotQualityResearch",()=>require("./audit-nhl-shot-quality-context.cjs").run(a,shotGames,{clock:()=>new Date(clock()).toISOString(),protectedWindow}));
  }else if(history.NHL.events.length){
   // Do not call Schedule.collect, PP.collect, or the PBP source collector in
-  // this mode. Only existing independently reconciled archived finals are read.
+  // this mode. Distinct hourly archive-only claims allow historical PP reuse
+  // without replacing the existing shot-quality claim or making source calls.
+  const PP=require("./collect-nhl-power-play-workload.cjs");let rp,loaded=false;
+  const prior=async()=>{if(!loaded){rp=await require("./morning-court-ice-role-shadow.cjs").readPacket(a,"NHL",at).catch(()=>null);loaded=true;}return rp;};
+  await collect("nhlPowerPlayPrewarm",async()=>{
+   if(!await claim("NHL","pp-reuse"))return {status:"archive_only_hour_already_claimed",paidRequests:0};
+   return PP.prewarmRetained(a,await prior(),history.NHL.events,{clock:()=>new Date(clock()).toISOString(),protectedWindow});
+  });
   await collect("nhlShotQualityResearch",async()=>{
    if(!await claim("NHL"))return {status:"archive_only_hour_already_claimed",paidRequests:0};
-   const PP=require("./collect-nhl-power-play-workload.cjs"),rp=await require("./morning-court-ice-role-shadow.cjs").readPacket(a,"NHL",at).catch(()=>null),readyAt=new Date(clock()).toISOString(),opts={lookaheadHours:24};
+   const rp=await prior(),readyAt=new Date(clock()).toISOString(),opts={lookaheadHours:24};
    const games=[...PP.eligible(rp,history.NHL.events,readyAt,opts),...await require("./nhl-pp-final-schedule.cjs").read(a,history.NHL.events,readyAt,opts)];
    if(!games.length)return {status:"no_verified_prior_final_scope",requests:0,paidRequests:0};
    return require("./audit-nhl-shot-quality-context.cjs").run(a,games,{clock:()=>new Date(clock()).toISOString(),protectedWindow});

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-26T07:19:06Z",
+  "updatedAt": "2026-12-26T08:42:01Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -568,11 +568,16 @@
         "scripts/v5-player-positions-archive.cjs",
         "scripts/challenger-pregame-snapshot.cjs (V5 section only)",
         "scripts/early-line-score.cjs (V5 availability only)",
-        "docs/development-reports/2026-12-26-full-position-injury-coverage.md"
+        "docs/development-reports/2026-12-26-full-position-injury-coverage.md",
+        "scripts/nhl-power-play-history.cjs",
+        ".github/workflows/nhl-power-play-history.yml",
+        "test/nhl-power-play-history.test.cjs",
+        "scripts/evaluate-challenger-v5.cjs (one V5 call only)",
+        "docs/development-reports/2026-12-26-nhl-power-play-coverage.md"
       ],
       "branch": "claude/project-thread-jup5xr",
-      "note": "Owner cleared the NBA source-rights hold 2026-12-26 05:55Z. Denied NBA hosts are still not probed. Near-game lineup pull added at Willow's request 2026-12-26 06:02Z. #1604 merged 2026-12-26 06:39Z. Position defense and injury checks extended to every prop at Willow's request 06:51Z.",
-      "next": "Verify the acceptance items in both reports (Dec 26 07:45 PT snapshot, PropLine after 16:00 PT).",
+      "note": "Owner cleared the NBA source-rights hold 2026-12-26 05:55Z. Denied NBA hosts are still not probed. Near-game lineup pull added at Willow's request 2026-12-26 06:02Z. #1604 merged 2026-12-26 06:39Z. Position defense and injury checks extended to every prop at Willow's request 06:51Z. Power-play history added at Willow's request 08:31Z.",
+      "next": "Dispatch nhl-power-play-history.yml once merged and measure. Then Willow's 08:34Z and 08:36Z requests: PropLine backup, injuries after games, rest/schedule, game script, teammate absences, NFL weather, line movement, referees. Dec 26 07:45 PT snapshot and post-16:00 PT PropLine checks remain.",
       "prs": [
         1604
       ]

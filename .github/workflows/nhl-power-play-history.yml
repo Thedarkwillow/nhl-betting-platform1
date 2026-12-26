@@ -1,0 +1,32 @@
+name: NHL power-play history (official game summaries)
+# Free official pages, restricted storage, counts only in the log. Runs after the finals collection passes; the script
+# itself stops inside the protected morning windows.
+on:
+  pull_request:
+    paths: ['.github/workflows/nhl-power-play-history.yml','scripts/nhl-power-play-history.cjs','src/nhl-power-play-evidence.cjs','test/nhl-power-play-history.test.cjs']
+  schedule:
+    - cron: '50 7,10,19 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nhl-power-play-history-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/nhl-power-play-history.test.cjs test/nhl-power-play-evidence.test.cjs
+      - name: Collect games that have no verified power-play time yet
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/nhl-power-play-history.cjs

@@ -189,16 +189,33 @@ function shortRest(g,idx,rs){
 const nbaUsageMarkets=new Set(["points","threePointersMade","pra","pr","pa","turnovers"]),
  nbaPaceMarkets=new Set(["points","rebounds","assists","pra","pr","pa","ra","threePointersMade","turnovers","steals","blocks"]);
 const nhlPowerPlayMarkets=new Set(["goals","assists","points","sog","powerPlayPoints"]);
-// Recent official power-play time against the player's own longer average, current team only. A game without a verified
-// split is left out, never read as zero; a player with almost no power-play time has no trend.
-function powerPlayTrend(g,rs,cutoff){
- const team=canonicalTeam("NHL",g.team);if(!team)return null;
- const pp=rs.filter(r=>canonicalTeam("NHL",r.team)===team&&finite(r.special?.pp)&&dt(r.special.availableAt)<=cutoff).slice(0,20).map(r=>r.special.pp);
- if(pp.length<10)return null;
- const long=mean(pp);
- return long>=30?mean(pp.slice(0,5))/long:null;
+// Recent official power-play time against the player's own longer average, current team only. Power-play time belongs to
+// the game, not to a market, so every market's history and the archived game summaries (positions.powerPlay) count. A
+// game without a verified split is left out, never read as zero; a player with almost no power-play time has no trend.
+function powerPlayGames(g,idx,rs,cutoff){
+ const team=canonicalTeam("NHL",g.team),games=new Map();if(!team)return [];
+ const add=(r,pp,availableAt)=>{const id=String(r.eventId);
+  if(finite(pp)&&!games.has(id)&&id!==String(g.eventId)&&canonicalTeam("NHL",r.team)===team&&dt(r.startAt)<dt(availableAt)&&dt(availableAt)<=cutoff&&dt(r.startAt)<cutoff)games.set(id,{at:dt(r.startAt),pp});};
+ for(const xs of [rs,...[...nhlPowerPlayMarkets].filter(m=>m!==g.market).map(m=>prior(g,idx,m))])for(const r of xs)if(r.special)add(r,r.special.pp,r.special.availableAt);
+ for(const r of idx?.opportunity?.positions?.powerPlay?.get(String(g.playerId))??[])add(r,r.pp,r.availableAt);
+ return [...games.values()].sort((a,b)=>b.at-a.at).slice(0,20).map(x=>x.pp);
 }
-function specialist(g,rs,contexts){
+function powerPlayTrend(g,idx,rs,cutoff,why={}){
+ const pp=powerPlayGames(g,idx,rs,cutoff);
+ if(pp.length<10){why.reason=canonicalTeam("NHL",g.team)?"fewer_than_10_team_games":"team_unknown";return null;}
+ const long=mean(pp);
+ if(long<30){why.reason="no_power_play_role";return null;}
+ return mean(pp.slice(0,5))/long;
+}
+// Why an NHL offer has no power-play trend, as a fixed reason (counts only). "no_power_play_role" is a known answer:
+// ten or more verified games averaging under 30 seconds. Null when the market does not use it or it is present.
+function powerPlayReason(g,idx){
+ if(g.sport!=="NHL"||!nhlPowerPlayMarkets.has(g.market))return null;
+ const rs=prior(g,idx),why={},hour=Math.floor(dt(g.asOf)/3600000)*3600000;
+ if(powerPlayTrend(g,idx,rs,hour,why)===null)return why.reason;
+ return rs.length<8?"fewer_than_8_prior_games":null;
+}
+function specialist(g,rs,contexts,idx){
  // Force the conservative whole-hour clock for existing memoized contexts,
  // preventing a later within-hour observation from entering an earlier one.
  const cutoff=Math.floor(dt(g.asOf)/3600000)*3600000;
@@ -219,7 +236,7 @@ function specialist(g,rs,contexts){
   if(["goals","points"].includes(g.market))scale("nhlOpponentTeamSaveRate",f?.goalie);
   if(g.market==="powerPlayPoints")scale("nhlOpponentPowerPlayExposure",f?.oppPenalty);
  }
- if(g.sport==="NHL"&&nhlPowerPlayMarkets.has(g.market))scale("nhlPowerPlayWorkloadTrend",powerPlayTrend(g,rs,cutoff));
+ if(g.sport==="NHL"&&nhlPowerPlayMarkets.has(g.market))scale("nhlPowerPlayWorkloadTrend",powerPlayTrend(g,idx,rs,cutoff));
  return out;
 }
 function inputs(g,idx,contexts){
@@ -246,7 +263,7 @@ function inputs(g,idx,contexts){
    add("nhlObservedShotsTrend",distribution(matched,g.line,r=>r.value*clip(1+.5*(recent/long-1),.75,1.25),{minimum:8,decay:8})?.higher);
   }
  }
- return {...out,...specialist(g,rs,contexts)};
+ return {...out,...specialist(g,rs,contexts,idx)};
 }
 // Same-event pair dependence from exact prior co-observations. Separate
 // from individual ranking; no change to any prop probability or lineup rule.
@@ -321,4 +338,4 @@ function positionDefenseReason(g,idx){
  const why={};if(positionDefense(g,idx,workloadProjection(rs,g),rs)!==null||positionGameDefense(g,idx,rs,why)!==null)return null;
  return why.reason??"other";
 }
-module.exports={positionDefenseReason,attach,inputs,profile,prior,distribution,workloadProjection,roleAnalogs,shortRest,pairDependence,correlationReport};
+module.exports={nhlPowerPlayMarkets,powerPlayReason,positionDefenseReason,attach,inputs,profile,prior,distribution,workloadProjection,roleAnalogs,shortRest,pairDependence,correlationReport};

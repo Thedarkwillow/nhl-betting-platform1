@@ -82,6 +82,7 @@ async function run(a,{now=()=>new Date(),client=fetch,pause=ms=>new Promise(r=>s
     if(res.reason==="team_match_list_unavailable")res=settle(row,maps,await teamList(row.teamId));
     if(["graded","void"].includes(res.status)&&!dry){await immutable(a,key,Buffer.from(JSON.stringify({kind:"restricted_esports_dota_series_grade_v1",researchOnly:true,qualificationEvidence:false,source:"opendota",forecastKey:ix.key,forecastSha256:sha(raw),signature:sig,gradedAt:at,result:res})+"\n"));out.written++;}
    }
+   if(/^no_series/.test(res.reason)&&!(dt(out.archiveNewest)>dt(row.startAt)+4*HOUR))res={status:"pending",reason:"matches_not_collected_yet"};
    if(res.status==="pending"){hold(res.reason);if(/^no_series/.test(res.reason)&&playedElsewhere(row,maps))out.noSeriesButPlayerPlayed++;continue;}
    if(res.status==="void"){out.void[res.reason]=(out.void[res.reason]??0)+1;continue;}
    out.graded[res.outcome]++;

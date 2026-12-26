@@ -38,12 +38,13 @@ function fixture(rows){
  return {m,key,read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,Buffer.from(b));return true;}};
 }
 test("run saves its own research rows, never the strict grader's paths, and is repeatable",async()=>{
- const other={...row,offerId:"o2",providerEventId:"e2",teamId:8,opponentTeamId:9},a=fixture([row,other]),maps=[M(1,T1,1),M(2,T2,1,{k:6})];let calls=0;
- const client=async()=>{calls++;return {status:200,text:async()=>JSON.stringify(maps.map(m=>({match_id:m.matchId,start_time:Date.parse(m.startTime)/1000,opposing_team_id:2})))};};
+ const other={...row,offerId:"o2",providerEventId:"e2",teamId:8,opponentTeamId:9},a=fixture([row,other]),maps=[M(1,T1,1),M(2,T2,1,{k:6}),M(9,"2026-12-09T22:00:00Z",1,{m:{seriesId:70,direTeamId:5}})];let calls=0;
+ const client=async()=>{calls++;return {status:200,text:async()=>JSON.stringify(maps.map(m=>({match_id:m.matchId,start_time:Date.parse(m.startTime)/1000,opposing_team_id:m.direTeamId})))};};
  const opts={now:()=>new Date("2026-12-10T12:00:00Z"),client,pause:async()=>{},readMaps:async()=>maps},before=[...a.m.keys()];
  const dry=await S.run(a,{...opts,dry:true});assert.equal(dry.graded.higher,1);assert.equal(a.m.size,before.length);
  const r=await S.run(a,opts);assert.equal(r.written,1);assert.equal(r.pending.no_series_between_bound_teams,1);assert.equal(r.noSeriesButPlayerPlayed,1);assert.equal(r.performance["Standard:kills"].model.n,1);
  const added=[...a.m.keys()].filter(k=>!before.includes(k));assert.equal(added.length,1);assert.ok(added[0].startsWith(S.OUT+"/"));assert.equal(JSON.parse(a.m.get(added[0]).toString()).qualificationEvidence,false);
+ const early=await S.run(a,{...opts,dry:true,readMaps:async()=>maps.slice(0,2)});assert.equal(early.pending.matches_not_collected_yet,1);
  calls=0;const again=await S.run(a,opts);assert.equal(again.alreadySaved,1);assert.equal(again.written,0);assert.equal(calls,0);assert.equal(again.graded.higher,1);
  const strict=await D.grade(a,{now:opts.now});assert.equal(strict.graded.higher,0);assert.equal(strict.pending.ordered_map_evidence_missing,2);
 });

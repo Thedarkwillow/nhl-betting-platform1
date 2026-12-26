@@ -231,10 +231,11 @@
         "src/nba-line-move.cjs",
         "scripts/evaluate-nba-line-move.cjs",
         "test/nba-line-move.test.cjs",
+        ".github/workflows/nba-line-move-evaluation.yml",
         "docs/development-reports/2026-12-26-nba-line-move-model.md"
       ],
       "note": "Research only. Reads the early-line archive and official finals read-only. Frozen models, forecasts, gates, the early-line watcher and V5 context paths are not edited.",
-      "next": "Read the date-held-out evaluation from the branch-only preview workflow, then record the result in the report."
+      "next": "No jobs are running. The rule is fixed for games from 2026-12-27 (docs/development-reports/2026-12-26-nba-line-move-model.md); do not change inputs or thresholds midway. Read the weekly nba-line-move-evaluation.yml run and judge it at 300 graded picks over 10 slates."
     },
     {
       "task": "EARLY-LINE-WATCH (new props on drop)",

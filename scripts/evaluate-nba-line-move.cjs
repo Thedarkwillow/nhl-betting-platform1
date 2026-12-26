@@ -38,7 +38,10 @@ function report(input,{from=null,to=null}={}){
  return out;
 }
 async function main(){
- const now=Date.now(),a=require("./morning-board-identity-join.cjs").archiveFrom(process.env);
+ const now=Date.now();
+ // GitHub can start a scheduled run hours late, so the capture windows are checked here too.
+ if(require("./early-line-watch.cjs").protectedWindow(now)){console.log(JSON.stringify({status:"protected_window_skip",paidRequests:0}));return;}
+ const a=require("./morning-board-identity-join.cjs").archiveFrom(process.env);
  const {events,identities}=await load(a,{start:"2026-12-13",now});
  const finals=require("./morning-paper-research.cjs").history(ROOT,new Date(now).toISOString(),{context:true,sport:"NBA"});
  console.log(JSON.stringify({kind:"nba_line_move_evaluation_v1",at:new Date(now).toISOString(),rule:M.RULE,from:process.env.LINE_MOVE_FROM||null,to:process.env.LINE_MOVE_TO||null,events:events.length,identities:identities.size,paidRequests:0}));

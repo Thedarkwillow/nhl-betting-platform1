@@ -32,3 +32,45 @@ test("bounded repair preview can refresh an expired manual archive without overw
  const q=await run(mem,{...options,slot:"repair"});a.equal(q.status,"nhl_preview_readback_verified");a.equal((await read(mem,at)).length,2);a.equal(m.get(original[0]),original[1]);
  a.equal((await run(mem,{...options,slot:"repair"})).status,"already_archived");
 });
+
+test("fresh verified preview remains usable across Pacific midnight, but not beyond its two-hour window",async()=>{
+ const m=new Map(),mem={read:async k=>m.get(k)??null,putIfAbsent:async(k,v)=>!m.has(k)&&!!m.set(k,v)};
+ const before="2026-12-26T07:45:00Z",after="2026-12-26T08:15:00Z",start="2026-12-26T20:00:00Z";
+ const game={...e,observedAt:before,startAt:start};
+ const sourceHtml=html.replace("2026-12-02T00:00:00Z","2026-12-26T07:30:00Z");
+ a.equal((await run(mem,{now:()=>before,events:()=>[game],sourceRead:async()=>Buffer.from(sourceHtml)})).status,"nhl_preview_readback_verified");
+ const packets=await read(mem,after);
+ const offer={eventId:e.eventId,startAt:start,team:"DAL",opponent:"SEA",playerId:"1018"};
+ a.equal(packets.length,1);
+ a.equal(lookup(packets,offer,after).projectedRole,"G1");
+ a.equal(lookup(packets,offer,after).positiveParticipationVerified,false);
+ a.equal((await read(mem,"2026-12-26T09:46:00Z")).length,0);
+ a.equal((await read(mem,"2026-12-26T07:44:00Z")).length,0);
+});
+
+test("bounded preview slots prioritize uncovered exact games instead of repeating the earliest eight",async()=>{
+ const m=new Map(),mem={read:async k=>m.get(k)??null,putIfAbsent:async(k,v)=>!m.has(k)&&!!m.set(k,v)};
+ const events=Array.from({length:10},(_,i)=>({...e,eventId:String(2026020331+i),startAt:new Date(Date.parse(startAt)+i*60000).toISOString()}));
+ const seen=[];
+ const parse=async({game,at})=>{
+  seen.push(game.id);
+  return {reportedAt:at,rows:[],projectedRoles:[{gameId:game.id,playerId:1018,team:"DAL",eventStartsAt:game.startTimeUTC,reportedAt:at,role:"G1"}],unmatchedNames:0};
+ };
+ const options={now:()=>at,events:()=>events,sourceRead:async()=>Buffer.from(html),parse};
+ const first=await run(mem,options);a.equal(first.sourceRequests,8);
+ a.deepEqual(seen,events.slice(0,8).map(e=>Number(e.eventId)));
+ seen.length=0;
+ const second=await run(mem,{...options,slot:"repair"});
+ a.equal(second.sourceRequests,8);
+ a.deepEqual(seen.slice(0,2),events.slice(8).map(e=>Number(e.eventId)));
+ const packets=await read(mem,at);
+ a.equal(new Set(packets.flatMap(p=>p.sources.map(s=>s.gameId))).size,10);
+ a.equal(lookup(packets,{eventId:events[9].eventId,startAt:events[9].startAt,team:"DAL",opponent:"SEA",playerId:1018},at).confirmedPregameWorkload,false);
+});
+
+test("rotation cannot override disputed game identity or skip an event with no retained status or role",()=>{
+ const events=Array.from({length:9},(_,i)=>({...e,eventId:String(2026020331+i),startAt:new Date(Date.parse(startAt)+i*60000).toISOString()}));
+ const packets=[{readbackAt:at,sources:[{gameId:Number(events[0].eventId),startAt:events[0].startAt,home:"SEA",away:"DAL"}],rows:[],projectedRoles:[]}];
+ a.equal(targets(events,at,packets)[0].eventId,events[0].eventId);
+ a.equal(targets([...events,{...events[0],startAt:"2026-12-02T04:00:00Z"}],at,packets).some(g=>g.eventId===events[0].eventId),false);
+});

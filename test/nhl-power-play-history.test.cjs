@@ -29,9 +29,11 @@ test("a finished game is collected once and read back with its archive clock",as
  a.deepEqual(got.players.get("101"),[{eventId:id,startAt,team:"BOS",pp:120,availableAt:at}]);
  a.equal((await H.load(x,finals,"2026-12-20T21:59:00Z")).counts.found,0);
 });
-test("a shootout game counts, with the deciding attempt left out of the score check",()=>{
- const s=sources({shootout:true}),g=H.targets(finals,at)[0];a.equal(H.parseGame(s,g).length,36);
- const bad=JSON.parse(s.box);bad.awayTeam.score=4;a.throws(()=>H.parseGame({...s,box:Buffer.from(JSON.stringify(bad))},g));
+test("a shootout game requires independent score reconciliation and an empty or absent fifth scoring bucket",()=>{
+ const s=sources({shootout:true}),g=H.targets(finals,at)[0],landing=JSON.parse(s.landing);
+ a.throws(()=>H.parseGame(s,g),/nhl_pp_shootout_fifth_bucket/);
+ landing.summary.scoring[4].goals=[];const verified={...s,landing:Buffer.from(JSON.stringify(landing))};a.equal(H.parseGame(verified,g).length,36);
+ const bad=JSON.parse(s.box);bad.awayTeam.score=4;a.throws(()=>H.parseGame({...verified,box:Buffer.from(JSON.stringify(bad))},g));
 });
 test("wrong clubs, protected windows, existing shift data and refusals store nothing",async()=>{
  const g=H.targets(finals,at),s=sources();
@@ -40,6 +42,41 @@ test("wrong clubs, protected windows, existing shift data and refusals store not
  const x=memory();x.m.set("morning/nhl-special-teams/v1/"+id+".json",Buffer.from("{}"));const r=await H.collect(x,g,opts(s));a.equal(r.specialTeams,1);a.equal(r.requests,0);
  const y=memory(),f=await H.collect(y,g,opts(s,{client:async()=>new Response("",{status:403})}));a.equal(f.stoppedBy,"http_403");a.equal(f.stored,0);
  a.equal((await H.collect(y,g,opts(s))).attemptedToday,1);
+});
+test("a rejected raw triple is retained with its digest and replayed without another provider call",async()=>{
+ const x=memory(),g=H.targets(finals,at),s=sources({shootout:true});
+ const first=await H.collect(x,g,opts(s));a.equal(first.stored,0);a.equal(first.requests,3);a.equal(first.failureDetails.shootout_fifth_goals_nonempty,1);
+ const next=await H.collect(x,g,opts(s,{clock:()=>"2026-12-21T22:00:00Z",client:async()=>{throw Error("unexpected_provider_call");}}));
+ a.equal(next.requests,0);a.equal(next.fromRetained,1);a.equal(next.failureDetails.shootout_fifth_goals_nonempty,1);
+ const audit=await H.audit(x,g,{at:"2026-12-21T22:00:00Z"});a.equal(audit.rawRejected,1);a.equal(audit.failureDetails.shootout_fifth_goals_nonempty,1);a.equal(audit.requests,0);
+});
+test("audit replays the exact stored game and reports a tampered raw source without a provider request",async()=>{
+ const x=memory(),g=H.targets(finals,at),s=sources();await H.collect(x,g,opts(s));
+ const v=await H.audit(x,g,{at});a.equal(v.storedVerified,1);a.equal(v.requests,0);
+ const key=[...x.m.keys()].find(k=>k.includes("/sources/")&&k.includes("/landing-"));x.m.set(key,Buffer.from("tampered"));
+ const b=await H.audit(x,g,{at});a.equal(b.storedVerified,0);a.equal(b.storedHeld,1);a.equal(b.requests,0);
+});
+test("invalid retained receipt fails closed without repeating source requests",async()=>{
+ const x=memory(),g=H.targets(finals,at),s=sources();x.m.set("morning/nhl-pp-workload-v1/games/"+id+"/receipt.json",Buffer.from("{}"));
+ const r=await H.collect(x,g,opts(s,{client:async()=>{throw Error("unexpected_provider_call");}}));a.equal(r.requests,0);a.equal(r.stored,0);a.equal(r.failures.nhl_pp_history_retained_receipt,1);
+});
+test("a legacy stored row is not usable until exact proof is recorded at the actual validation clock",async()=>{
+ const x=memory(),g=H.targets(finals,at);await H.collect(x,g,opts(sources()));
+ const k=[...x.m.keys()].find(k=>k.includes("/strict-proof-v2/"));x.m.delete(k);
+ a.equal((await H.load(x,finals,at)).counts.unverified,1);
+ const later="2026-12-21T22:00:00Z",r=await H.audit(x,g,{at:later,persist:true,clock:()=>later,store});a.equal(r.storedVerified,1);a.equal(r.proofsWritten,1);
+ a.equal((await H.load(x,finals,at)).counts.unverified,1);
+ const read=await H.load(x,finals,later);a.equal(read.counts.rows,36);a.equal(read.players.get("101")[0].availableAt,later);
+ a.equal((await H.audit(x,g,{at:later,persist:true,clock:()=>later,store})).proofsAlready,1);
+});
+test("the exact legacy nonempty shootout source is held rather than attached to V5 history",async()=>{
+ const x=memory(),g=H.targets(finals,at),s=sources({shootout:true}),landing=JSON.parse(s.landing);landing.summary.scoring[4].goals=[];
+ await H.collect(x,g,opts({...s,landing:Buffer.from(JSON.stringify(landing))}));
+ const {createHash}=require("node:crypto"),digest=createHash("sha256").update(s.landing).digest("hex"),b=JSON.parse(x.m.get(H.gameKey(id)));b.digests.landing=digest;
+ x.m.set(H.gameKey(id),Buffer.from(JSON.stringify(b)));x.m.set("morning/nhl-power-play-history/v1/sources/"+id+"/landing-"+digest,s.landing);
+ a.equal((await H.load(x,finals,at)).counts.unverified,1);
+ const v=await H.audit(x,g,{at,persist:true,clock:()=>at,store});a.equal(v.storedHeld,1);a.equal(v.proofsWritten,1);
+ const got=await H.load(x,finals,at);a.equal(got.counts.held,1);a.equal(got.counts.rows,0);
 });
 test("V5 trend uses the player's power-play games from every market and the archive, at the offer's clock",()=>{
  const day=n=>new Date(Date.UTC(2026,10,1+n)).toISOString(),offer={sport:"NHL",market:"goals",playerId:"p",eventId:"next",team:"BOS",opponent:"NYR",line:.5,startAt:day(41),asOf:day(40)};

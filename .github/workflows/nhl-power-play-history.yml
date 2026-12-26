@@ -7,6 +7,15 @@ on:
   schedule:
     - cron: '50 7,10,19 * * *'
   workflow_dispatch:
+    inputs:
+      audit_only:
+        description: 'Reparse retained source bytes only; no new provider calls or writes'
+        type: boolean
+        default: false
+      validate_only:
+        description: 'Write strict digest-bound verification or hold receipts; no provider calls'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -22,6 +31,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: node --test test/nhl-power-play-history.test.cjs test/nhl-power-play-evidence.test.cjs
+      - name: Audit retained raw sources on this repository's PR (read only, counts only)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET || '' }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/nhl-power-play-history.cjs --audit-only
       - name: Collect games that have no verified power-play time yet
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
@@ -29,4 +46,14 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-        run: node scripts/nhl-power-play-history.cjs
+          AUDIT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.audit_only }}
+          VALIDATE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.validate_only }}
+        run: |
+          if [ "$AUDIT_ONLY" = "true" ]; then
+            node scripts/nhl-power-play-history.cjs --audit-only
+          elif [ "$VALIDATE_ONLY" = "true" ]; then
+            node scripts/nhl-power-play-history.cjs --validate-only
+          else
+            node scripts/nhl-power-play-history.cjs --validate-only
+            node scripts/nhl-power-play-history.cjs
+          fi

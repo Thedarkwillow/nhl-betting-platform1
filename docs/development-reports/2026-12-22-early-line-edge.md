@@ -1,5 +1,9 @@
 # Early-line edge: opening lines vs later lines (2026-12-22 UTC)
 
+> **Correction, 2026-12-26:** the Underdog "standard" rows below also contain lines with a reduced or raised payout, so the
+> 71.1% NHL and 58.7% NBA strong-lean figures are not Standard results. See
+> [the corrected split](2026-12-26-sellable-hit-rate-plan.md#correction-to-the-december-22-early-line-report).
+
 Task: EARLY-LINE-WATCH (owner question: do new props' opening lines give an edge?). Research only; nothing here is a
 qualified selection or changes any gate. Read-only preview `scripts/preview/early-line-edge.cjs`, run 50972108611
 (branch-only workflow, restricted reads, counts and rates only).

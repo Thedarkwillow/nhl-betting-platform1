@@ -114,3 +114,23 @@ test("archive-only NHL role run claims PP reuse separately from shot research wi
  const repeat=await module.exports.run(archive,{clock:()=>clock});
  a.equal(repeat.nhlPowerPlayPrewarm.status,"archive_only_hour_already_claimed");a.equal(repeat.nhlShotQualityResearch.status,"archive_only_hour_already_claimed");a.deepEqual(calls,["read","pp","shot"]);
 });
+
+
+test("mixed NBA historical prewarm uses spare capacity once per UTC hour without expanding live scope",async()=>{
+ const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+ const far={...e("NBA",20),teams:[{code:"NYK"},{code:"LAL"}]},events=[e("NBA",1),far,e("NBA",25),{...e("NBA",18),observedAt:"2026-12-22T04:00:00Z"}];
+ const calls=[],keys=new Set(),archive={putIfAbsent:async k=>{if(keys.has(k))return false;keys.add(k);return true;}};
+ const deps={"./morning-board-identity-join.cjs":{},"./challenger-pregame-snapshot.cjs":{protectedWindow:()=>false},
+ "./current-independent-identity.cjs":{read:async()=>({events})},"../src/role-profile-window.cjs":S,
+ "./collect-propline-lineups.cjs":{collect:async(_,opts)=>{calls.push(["live",opts.earlyNBAInjuriesOnly]);return {};}},
+ "./research-nba-reconciled-fouls.cjs":{run:async(_,ev,opts)=>{calls.push(["history",ev.map(e=>e.startAt),opts.priorityTeams]);return {status:"fixture"};}}};
+ const module={exports:{}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../scripts/collect-role-source-context.cjs"),"utf8"),{module,require:p=>{if(Object.hasOwn(deps,p))return deps[p];throw Error("unexpected provider "+p);},Date,Buffer,process:{env:{PROPLINE_INJURIES:"1"}}});
+ const first=await module.exports.run(archive,{clock:()=>clock});
+ a.equal(first.eligibleNearGames,1);a.equal(first.mixedNBAHistoricalEligible,1);a.equal(first.mixedNBAHistoricalExpanded,true);
+ a.deepEqual(calls,[["live",undefined],["history",[events[0].startAt,far.startAt],["BOS","TOR"]]]);
+ a.equal(keys.size,1);a.ok([...keys][0].endsWith("/NBA.json"));
+ const repeat=await module.exports.run(archive,{clock:()=>clock});
+ a.equal(repeat.mixedNBAHistoricalExpanded,false);
+ a.deepEqual(calls.slice(2),[["live",undefined],["history",[events[0].startAt],undefined]]);
+});

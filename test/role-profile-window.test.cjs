@@ -101,7 +101,7 @@ test("archive-only NHL role run claims PP reuse separately from shot research wi
  const deps={
   "./morning-board-identity-join.cjs":{},"./challenger-pregame-snapshot.cjs":{protectedWindow:()=>false},
   "./current-independent-identity.cjs":{read:async()=>({events,digests:["a".repeat(64)]})},"../src/role-profile-window.cjs":S,
-  "./collect-nhl-power-play-workload.cjs":{prewarmRetained:async(arc,rp,ev,opts)=>{calls.push("pp");a.equal(arc,archive);a.equal(ev.length,1);a.equal(Date.parse(opts.clock()),clock);return {status:"archive_only_pp_workload_reuse",requests:0,readbackGames:1};},eligible:()=>{calls.push("shot");return [{}];}},
+  "./collect-nhl-power-play-workload.cjs":{prewarmRetained:async(arc,rp,ev,opts)=>{calls.push("pp");a.equal(arc,archive);a.equal(ev.length,1);a.equal(Date.parse(opts.clock()),clock);return {status:"archive_only_pp_workload_reuse",requests:0,readbackGames:1};},candidateScope:async()=>{calls.push("shot");return {games:[{}],heldIds:new Set(),identityConflictIds:0};}},
   "./morning-court-ice-role-shadow.cjs":{readPacket:async()=>{calls.push("read");return {};}},
   "./nhl-pp-final-schedule.cjs":{read:async()=>[]},
   "./audit-nhl-shot-quality-context.cjs":{run:async()=>({status:"research_receipt_readback_verified",requests:0})}
@@ -156,11 +156,13 @@ test("mixed NHL historical archive prewarm includes later teams without widening
  "./morning-court-ice-role-shadow.cjs":{readPacket:async()=>({})},
  "./collect-nhl-power-play-workload.cjs":{
   collect:async(_,rp,ev)=>{calls.push(["pp-live",ev.length]);return {};},
-  eligible:(rp,ev,at,opts={})=>{
-   if(opts.lookaheadHours!==24)return [{eventId:"near"}];
+  candidateScope:async(_,rp,ev,at,opts={})=>{
+   const q=games=>({games,heldIds:new Set(),identityConflictIds:0});
+   if(opts.lookaheadHours!==24)return q([{eventId:"near"}]);
    if(laterMode==="read_failed")throw Error("archive_read_failed");
-   if(laterMode==="too_large")return Array.from({length:512},(_,i)=>({eventId:"far"+i}));
-   return [{eventId:"far"}];},
+   if(laterMode==="too_large")return q(Array.from({length:513},(_,i)=>({eventId:"far"+i})));
+   if(laterMode==="new_conflict")return {games:Array.from({length:513},(_,i)=>({eventId:"far"+i})),heldIds:new Set(["near"]),identityConflictIds:1};
+   return q([{eventId:"near"},{eventId:"far"}]);},
   prewarmRetained:async(_,rp,ev)=>{calls.push(["pp-retained",Array.from(ev,x=>x.startAt)]);return {requests:0};}},
  "./nhl-pp-final-schedule.cjs":{read:async()=>[]},
  "./collect-nhl-shot-quality-context.cjs":{collect:async(_,gs)=>{calls.push(["pbp-live",Array.from(gs,x=>x.eventId)]);return {};}},
@@ -182,5 +184,10 @@ test("mixed NHL historical archive prewarm includes later teams without widening
    a.deepEqual(calls.at(-1),["history",["near"]]);
    a.deepEqual(calls.filter(x=>x[0]==="pbp-live"),[["pbp-live",["near"]]]);
  }
-
+ laterMode="new_conflict";keys.clear();calls.length=0;
+ const conflict=await module.exports.run(archive,{clock:()=>clock});
+ a.equal(conflict.nhlShotQualityArchiveExpansion.status,"archive_scope_over_existing_cap");
+ a.equal(conflict.nhlShotQualityArchiveExpansion.identityConflictIds,1);
+ a.equal(calls.some(x=>x[0]==="history"),false);
+ a.deepEqual(calls.filter(x=>x[0]==="pbp-live"),[["pbp-live",["near"]]]);
 });

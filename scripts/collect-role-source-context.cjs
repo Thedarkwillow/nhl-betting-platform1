@@ -36,7 +36,7 @@ async function run(a,{clock=()=>Date.now()}={}){
   // Reuse the same prior-final game scope and existing box receipts. One bounded,
   // free PBP call per not-yet-retained game; no extra schedule or board request.
   let shotGames=[];
-  await collect("nhlShotQuality",async()=>{const readyAt=new Date(clock()).toISOString();shotGames=[...PP.eligible(rp,events,readyAt),...await require("./nhl-pp-final-schedule.cjs").read(a,events,readyAt)];return require("./collect-nhl-shot-quality-context.cjs").collect(a,shotGames,{clock:()=>new Date(clock()).toISOString(),protectedWindow});});
+  await collect("nhlShotQuality",async()=>{const readyAt=new Date(clock()).toISOString();const scope=await PP.candidateScope(a,rp,events,readyAt);shotGames=scope.games;out.nhlShotIdentityConflictIds=scope.identityConflictIds;return require("./collect-nhl-shot-quality-context.cjs").collect(a,shotGames,{clock:()=>new Date(clock()).toISOString(),protectedWindow});});
   // The live PP and PBP source calls above keep the original near-only
   // scope. Later clubs are archive-only; share the same hourly claims with
   // the no-near path and run just one bounded shot-profile audit.
@@ -48,11 +48,14 @@ async function run(a,{clock=()=>Date.now()}={}){
    await collect("nhlShotQualityArchiveExpansion",async()=>{
     if(!await claim("NHL"))return {status:"archive_only_hour_already_claimed",paidRequests:0};
     const readyAt=new Date(clock()).toISOString(),opts={lookaheadHours:24};
-    const later=[...PP.eligible(rp,mixedNHL.events,readyAt,opts),...await require("./nhl-pp-final-schedule.cjs").read(a,mixedNHL.events,readyAt,opts)];
-    const combined=[...shotGames,...later];
-    if(new Set(combined.map(g=>g.eventId)).size>512)return {status:"archive_scope_over_existing_cap",paidRequests:0};
-    shotGames=combined;out.mixedNHLHistoricalExpanded=later.length>0;
-    return {status:later.length?"retained_scope_expanded":"no_verified_prior_final_scope",candidates:later.length,paidRequests:0};
+    const expanded=await PP.candidateScope(a,rp,events,readyAt,opts);
+    // Do not resurrect a conflict discovered by a newly available anchor,
+    // even if the larger archive scan must fall back to its earlier scope.
+    shotGames=shotGames.filter(g=>!expanded.heldIds.has(g.eventId));
+    if(expanded.games.length>512)return {status:"archive_scope_over_existing_cap",identityConflictIds:expanded.identityConflictIds,paidRequests:0};
+    const prior=new Set(shotGames.map(g=>g.eventId)),newCount=expanded.games.filter(g=>!prior.has(g.eventId)).length;
+    shotGames=expanded.games;out.mixedNHLHistoricalExpanded=newCount>0;
+    return {status:newCount?"retained_scope_expanded":"no_verified_prior_final_scope",candidates:newCount,identityConflictIds:expanded.identityConflictIds,paidRequests:0};
    });
   }
   if(shotGames.length)await collect("nhlShotQualityResearch",()=>require("./audit-nhl-shot-quality-context.cjs").run(a,shotGames,{clock:()=>new Date(clock()).toISOString(),protectedWindow}));
@@ -69,7 +72,7 @@ async function run(a,{clock=()=>Date.now()}={}){
   await collect("nhlShotQualityResearch",async()=>{
    if(!await claim("NHL"))return {status:"archive_only_hour_already_claimed",paidRequests:0};
    const rp=await prior(),readyAt=new Date(clock()).toISOString(),opts={lookaheadHours:24};
-   const games=[...PP.eligible(rp,history.NHL.events,readyAt,opts),...await require("./nhl-pp-final-schedule.cjs").read(a,history.NHL.events,readyAt,opts)];
+   const {games,identityConflictIds}=await PP.candidateScope(a,rp,history.NHL.events,readyAt,opts);out.nhlShotIdentityConflictIds=identityConflictIds;
    if(!games.length)return {status:"no_verified_prior_final_scope",requests:0,paidRequests:0};
    return require("./audit-nhl-shot-quality-context.cjs").run(a,games,{clock:()=>new Date(clock()).toISOString(),protectedWindow});
   });

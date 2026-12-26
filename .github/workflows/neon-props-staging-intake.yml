@@ -35,6 +35,11 @@ jobs:
           m=$(( 10#$(TZ=America/Los_Angeles date +%H) * 60 + 10#$(TZ=America/Los_Angeles date +%M) ))
           if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then
             echo '{"status":"props_intake_skipped","reason":"protected_capture_window"}'; echo "skip=1" >> "$GITHUB_OUTPUT"
+          # Infrastructure verified the staging transfer quota is exhausted.
+          # 1798761600 = 2027-01-01T00:00:00Z; avoid archive rebuilds and
+          # refused connections during the finite hold (including manual runs).
+          elif [ "$(date -u +%s)" -lt 1798761600 ]; then
+            echo '{"status":"props_intake_skipped","reason":"neon_staging_transfer_quota_hold","retryNotBefore":"2027-01-01T00:00:00Z"}'; echo "skip=1" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@v4
         if: steps.window.outputs.skip != '1'

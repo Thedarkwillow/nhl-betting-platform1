@@ -1,0 +1,61 @@
+name: NBA independent lineup backup
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/nba-independent-lineup-backup.yml"
+      - "scripts/dunk-nba-lineup-backup.cjs"
+      - "scripts/role-propline-archive-reader.cjs"
+      - "test/dunk-nba-lineup-backup.test.cjs"
+  workflow_run:
+    workflows: ["Pregame context holds"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      free_only_confirmed:
+        description: "Confirm dedicated free-only account with no paid wallet/plan (after viewing dashboard)"
+        type: boolean
+        default: false
+      free_remaining:
+        description: "Verified free credits allocated exclusively to this fallback (2–500)"
+        type: string
+        required: false
+      free_month:
+        description: "Calendar month of that free allowance, YYYY-MM"
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: nba-independent-lineup-backup-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/dunk-nba-lineup-backup.test.cjs test/role-propline-archive-reader.test.cjs
+  collect:
+    needs: regression
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main, persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Independent confirmed NBA starters (free-only; counts only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NBA_DUNKAPI_API_KEY: ${{ secrets.NBA_DUNKAPI_API_KEY }}
+          NBA_DUNK_LINEUPS_FREE_ONLY_CONFIRMED: ${{ inputs.free_only_confirmed && '1' || vars.NBA_DUNK_LINEUPS_FREE_ONLY_CONFIRMED }}
+          NBA_DUNK_LINEUPS_FREE_MONTH: ${{ inputs.free_month || vars.NBA_DUNK_LINEUPS_FREE_MONTH }}
+          NBA_DUNK_LINEUPS_FREE_REMAINING: ${{ inputs.free_remaining || vars.NBA_DUNK_LINEUPS_FREE_REMAINING }}
+        run: node scripts/dunk-nba-lineup-backup.cjs

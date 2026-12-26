@@ -21,6 +21,12 @@ async function run(a,{clock=()=>Date.now()}={}){
  // A historical snap or foul profile scan must not consume their window.
  // Use the same original plan, immutable quota ledger and capture slots.
  if(propLinePlan)await collect("propLine",()=>require("./collect-propline-lineups.cjs").collect(a,{clock:()=>new Date(clock()).toISOString(),...propLinePlan}));
+ // No new PropLine requests. A separately authorized free-only backup may
+ // fill missing verified near-game NBA starting fives after the primary.
+ if(eligible.some(e=>e.sport==="NBA")){
+  if(process.env.NBA_DUNK_LINEUPS_FREE_ONLY_CONFIRMED==="1")await collect("nbaIndependentLineupBackup",()=>require("./dunk-nba-lineup-backup.cjs").collect(a,{clock:()=>new Date(clock()).toISOString(),events,protect:protectedWindow}));
+  else out.nbaIndependentLineupBackup={status:"free_allowance_or_credential_unverified",requests:0,paidRequests:0};
+ }
  if(nearNFL)await collect("nflSnaps",()=>require("./collect-nfl-position-snaps.cjs").collect(a,{clock:()=>new Date(clock()).toISOString()}));
  if(history.NBA.events.length)await collect("nbaReconciledFouls",async()=>{
   if(history.NBA.mode==="archive_only"&&!await claim("NBA"))return {status:"archive_only_hour_already_claimed",paidRequests:0};

@@ -58,3 +58,14 @@ test("a match without teams is counted by what the list page said about them",as
  const r=await m.collect(arc,{client,pause:async()=>{},gap:0});
  a.equal(r.archived,0);a.equal(r.rejected.teams_missing,3);a.deepEqual(r.teamsMissingInList,{both:1,one:1,none:1});
 });
+test("the receipt keeps the first and last rate-limit headers, also from a refused request",async()=>{
+ const store=new Map(),arc={read:async(k,{missingOk}={})=>store.has(k)?store.get(k):(missingOk?null:(()=>{throw Error("missing")})()),putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);}};
+ let left=3;const client=async url=>{left--;const headers=new Headers({"X-Rate-Limit-Remaining-Day":String(left),"x-rate-limit-note":"text","x-other":"5"});
+  if(left===0)return {status:429,headers};
+  const body=String(url).includes("/proMatches")?[{match_id:3000},{match_id:2999}]:match(Number(String(url).split("/").pop()));
+  return {status:200,headers,arrayBuffer:async()=>Buffer.from(JSON.stringify(body))};};
+ const r=await m.collect(arc,{client,pause:async()=>{},gap:0});
+ a.equal(r.stopped,"http_429");a.equal(r.archived,1);
+ a.deepEqual(r.rateLimitFirst,{"x-rate-limit-remaining-day":2});a.deepEqual(r.rateLimitLast,{"x-rate-limit-remaining-day":0});
+ a.deepEqual(m.rateLimits(undefined),{});
+});

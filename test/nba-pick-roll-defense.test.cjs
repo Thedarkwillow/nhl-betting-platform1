@@ -1,0 +1,20 @@
+"use strict";
+const test=require("node:test"),a=require("node:assert/strict"),M=require("../src/nba-pick-roll-defense.cjs"),R=require("../scripts/nba-pick-roll-defense-archive.cjs"),{createHash}=require("node:crypto");
+const h="a".repeat(64),at="2026-12-26T23:30:00Z",observed="2026-12-25T20:00:00Z",retained="2026-12-25T20:01:00Z",offer={sport:"NBA",opponent:"BOS",startAt:"2026-12-27T01:00:00Z"};
+const teams="ATL BKN CHA CHI CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL MIN NOP NYK OKC ORL PHI PHX POR SAC SAS TOR UTA WAS".split(" ");
+function doc(){return {kind:"restricted_nba_tagged_pick_roll_defense_v1",sport:"NBA",measurement:"explicit_tagged_defensive_possessions",sourceRights:"approved_restricted_model_research",rightsReceiptSha256:h,rawSourceSha256:h,observedAt:observed,games:Array.from({length:24},(_,i)=>{const home=i<8?"BOS":teams[i-8],away=teams[(i+11)%teams.length];return {eventId:String(1000+i),home,away,officialFinal:true,officialFinalSha256:h,taggedSourceSha256:h,startAt:"2026-12-20T00:00:00Z",finalizedAt:"2026-12-20T03:00:00Z",defense:[home,away].flatMap(team=>M.TYPES.map((playType,j)=>({team,opponent:team===home?away:home,playType,side:"defense",explicitTagVerified:true,possessions:100,pointsAllowed:team==="BOS"?90+j*20:100+j*10})))};})};}
+const pack=d=>({doc:d,digest:h,retainedAt:retained});
+test("both distinct play types retain actual defensive denominator and comparison",()=>{const x=M.lookup([pack(doc())],at)(offer);a.equal(x.types.pick_roll_ball_handler.pointsPerPossession,.9);a.equal(x.types.pick_roll_roll_man.pointsPerPossession,1.1);a.equal(x.types.pick_roll_ball_handler.defendedGames,8);a.equal(x.researchOnly,true);a.equal(x.probabilityAdjustmentApplied,false);});
+test("proxy, offense, missing types, malformed counts and duplicate game rejected",()=>{for(const edit of [d=>d.measurement="shot_zone_proxy",d=>d.games[0].defense[0].side="offense",d=>d.games[0].defense.pop(),d=>d.games[0].defense[0].possessions=null,d=>d.games.push(d.games[0]),d=>d.games[0].defense[0].explicitTagVerified=false]){const d=doc();edit(d);a.throws(()=>M.validate(d));}});
+test("future packet and sparse observations abstain; identical duplicates do not inflate games",()=>{const d=doc();a.equal(M.lookup([{...pack(d),retainedAt:"2026-12-27T00:00:00Z"}],at)(offer),null);a.equal(M.lookup([pack({...d,games:d.games.slice(0,3)})],at)(offer),null);a.equal(M.lookup([pack(d),pack(d)],at)(offer).types.pick_roll_ball_handler.defendedGames,8);a.equal(M.lookup([pack(d)],at)({...offer,startAt:"2026-12-26T23:40:00Z"}),null);});
+test("archive missing is transparent and no provider requests are performed",async()=>{const diagnostics={};const fn=await R.read({read:async()=>null},at,{diagnostics});a.equal(fn(offer),null);a.equal(diagnostics.nbaPickRollDisposition,"no_authorized_tagged_archive");});
+test("approved digest-verified source and rights receipt roundtrip, malformed rights withheld",async()=>{
+ const sha=b=>createHash("sha256").update(b).digest("hex"),bytes=x=>Buffer.from(JSON.stringify(x)),d=doc(),root="morning/nba-tagged-pick-roll-defense-v1/2026-12-25",map=new Map();
+ const rights=bytes({kind:"restricted_nba_play_type_rights_receipt_v1",approvedForRestrictedModelResearch:true,explicitTaggedDefenseAllowed:true,provider:"Sportradar Synergy",reviewedAt:"2026-12-24T00:00:00Z"});
+ const raw=bytes({kind:"verified_explicit_nba_play_type_adapter_v1",provider:"Sportradar Synergy",explicitTagsVerified:true,games:d.games});
+ d.rightsReceiptSha256=sha(rights);d.rawSourceSha256=sha(raw);const packet=bytes(d),digest=sha(packet);
+ map.set(root+"/receipt.json",bytes({kind:"restricted_nba_tagged_pick_roll_receipt_v1",digest,retainedAt:retained}));
+ map.set(root+"/"+digest+".json",packet);map.set(root+"/raw-"+sha(raw)+".json",raw);map.set(root+"/rights-"+sha(rights)+".json",rights);
+ const archive={read:async k=>map.get(k)??null};a.ok((await R.read(archive,at))(offer));
+ map.set(root+"/rights-"+sha(rights)+".json",Buffer.from("{}"));await a.rejects(()=>R.read(archive,at),/pnr_source_or_rights_digest/);
+});

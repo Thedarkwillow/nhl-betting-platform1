@@ -147,7 +147,8 @@ async function prepare(a,sport,at,rp,events=[],{includeNhlHistory=true,diagnosti
   const shot=await require("./nba-shot-zone-paper.cjs").readPackets(a,at).catch(()=>[]);
   const additional=require("./propline-nba-shot-rotation.cjs").historicalRoles(shot,at),espn=await espnHistorical(a,at,events,{diagnostics});
   const nbaHistoryRoles=mergeNBAHistory([...roles.nbaHistory(rp,at),...additional,...espn],at);
-  return {providerClaims,publishedFive:[],nbaProjectedRows,nbaHistoryRoles,shotZoneLookup:require("./nba-shot-zone-paper.cjs").prepareTracking(shot,at)};
+  const nbaPickRollLookup=await require("./nba-pick-roll-defense-archive.cjs").read(a,at,{diagnostics}).catch(()=>{diagnostics.nbaPickRollDisposition="tagged_archive_invalid_or_unreadable";return ()=>null;});
+  return {providerClaims,publishedFive:[],nbaProjectedRows,nbaHistoryRoles,nbaPickRollLookup,shotZoneLookup:require("./nba-shot-zone-paper.cjs").prepareTracking(shot,at)};
  }
  if(sport==="NHL"){
   const pp=await require("./collect-nhl-power-play-workload.cjs").read(a,rp,events,at,{isolateInvalidGames:true,diagnostics}).catch(()=>{Object.assign(diagnostics,{nhlPpGlobalReadHeld:1,nhlPpVerifiedGames:0,nhlPpVerifiedRows:0});return [];});

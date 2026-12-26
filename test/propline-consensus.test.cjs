@@ -219,3 +219,72 @@ t("clock mismatch counts report only fixed signed offsets against a unique prove
   a.equal(r.rows.length,0);a.equal(r.diagnostics.counts["event_clock_offset_"+reason],1);
  }
 });
+
+function nbaClockBridgeFixture(){
+ const {e,g}=fixture(),ee={...e,sport:"NBA",eventId:"22600123",teams:e.teams.map((x,i)=>({...x,code:i?"AWY":"HOM",aliases:[i?"Away Name":"Home Name"]})),roster:[{playerId:"1620000",name:"Test Skater",team:"AWY",position:"SG"}]};
+ const gg={...g,id:"412345",sport_key:"basketball_nba",commence_time:"2026-12-21T02:10:00Z",home_team:"Home Name",away_team:"Away Name",bookmakers:g.bookmakers.map(b=>({...b,markets:b.markets.map(m=>({...m,key:"player_points",outcomes:m.outcomes.map(q=>({...q,player_id:"nba:1620000",player_team:"Away Name"}))}))}))};
+ const lineup={sport:"basketball_nba",games:[{event_id:412345,source_game_id:"0022600123",game_date:"2026-12-20",teams:[{team:"Home Name",team_abbr:"HOM",home:true,status:"expected",updated_at:fresh,players:[]},{team:"Away Name",team_abbr:"AWY",home:false,status:"expected",updated_at:fresh,players:[{player_name:"Test Skater",player_id:"nba:1620000",role:"starter",status:"expected",since:fresh}]}]}]};
+ return {ee,gg,lineup};
+}
+async function collectClockBridge(change=()=>{}){
+ const {ee,gg,lineup}=nbaClockBridgeFixture(),e={ee,gg,lineup};change(e);
+ const map=new Map(),archive={read:async k=>map.get(k)??null,putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
+ const calls=[],client=async url=>{
+  calls.push(String(url));const used=calls.length,headers={"x-daily-limit":"1000","x-daily-used":String(used),"x-daily-remaining":String(1000-used),"x-daily-reset":String(Date.parse("2026-12-21T00:00:00Z")/1000)};
+  return new Response(JSON.stringify(url.endsWith("/sports")?[]:url.endsWith("/lineups")?e.lineup:[e.gg]),{headers});
+ };
+ const Q=require("../scripts/collect-propline-lineups.cjs"),opts={clock:()=>at,key:"fixture",identity:async()=>[e.ee],nfl:async()=>[],store,client,autoBootstrap:true,includeInjuries:false,includeOdds:true,includeShotZones:false};
+ const r=await Q.collect(archive,opts);
+ return {r,map,archive,calls,opts,e,Q};
+}
+t("NBA +10-minute provider odds use exact documented lineup event ID AND native official game ID, not a near-clock guess",async()=>{
+ const f=await collectClockBridge();
+ a.equal(f.r.odds.NBA.rows,3);a.equal(f.r.odds.NBA.diagnostics.counts.event_nba_lineup_id_clock_bridge,1);
+ a.equal(f.r.requests,3);a.equal(f.r.paidRequests,0);
+ const q=await R.read(f.archive,"NBA",at);a.equal(q.length,3);
+ a.equal(q[0].startAt,game);a.equal(q[0].providerClockBridge.providerStartAt,f.e.gg.commence_time);
+ a.equal(C.forOffer(q,{sport:"NBA",eventId:f.e.ee.eventId,playerId:"1620000",team:"AWY",market:"points",line:.5,startAt:game},at)?.bookCount,3);
+ a.equal((await f.Q.collect(f.archive,f.opts)).requests,0);
+ // Extra proof must remain verifiable when a later reader consumes the odds.
+ const rawKey=[...f.map.keys()].find(k=>k.includes("propline-lineups-v1")&&k.includes("/raw-"));
+ f.map.set(rawKey,Buffer.from("tampered"));
+ a.equal((await R.read(f.archive,"NBA",at)).length,0);
+});
+t("NBA clock bridge rejects missing/conflicting event proof, non-exact 10-minute offset and earlier official cutoff",async()=>{
+ for(const change of [
+  x=>{x.lineup.games=[];},x=>{x.lineup.games[0].event_id=412346;},
+  x=>{x.lineup.games[0].source_game_id="0022600124";},x=>{x.lineup.games.push(structuredClone(x.lineup.games[0]));},
+  x=>{x.lineup.games[0].teams[0].team="Other Name";},
+  x=>{x.gg.commence_time="2026-12-21T02:09:59Z";},
+  x=>{x.ee.startAt="2026-12-20T22:55:00Z";x.gg.commence_time="2026-12-20T23:05:00Z";}
+ ]){
+  const f=await collectClockBridge(change);a.equal(f.r.odds?.NBA?.rows??0,0);a.equal((await R.read(f.archive,"NBA",at)).length,0);
+ }
+});
+
+t("canonical NBA start, not the later provider clock, controls the cutoff even with an exact crosswalk",async()=>{
+ const f=await collectClockBridge(),k=R.path("NBA",at),evidence=await R.readLineupEvidence(f.archive,k,at);
+ a.ok(evidence);
+ const live=structuredClone(f.e.gg);live.live=true;
+ a.equal(C.normalize([live],"NBA",[f.e.ee],[],at,{lineup:evidence}).rows.length,0);
+ const near="2026-12-21T01:50:00Z",obs="2026-12-21T01:49:00Z";
+ evidence.receipt.retainedAt=obs;evidence.packet.observedAt=obs;
+ for(const row of evidence.packet.rows){row.observedAt=obs;row.reportedAt=obs;}
+ const q=f.e.gg;for(const b of q.bookmakers){for(const m of b.markets){m.last_update=obs;for(const v of m.outcomes)v.last_seen_at=obs;}}
+ a.equal(C.normalize([q],"NBA",[f.e.ee],[],near,{lineup:evidence}).rows.length,0);
+ const oldAt="2026-12-21T01:00:00Z",old={...evidence,receipt:{...evidence.receipt,retainedAt:oldAt},packet:{...evidence.packet,observedAt:oldAt,rows:evidence.packet.rows.map(r=>({...r,observedAt:oldAt,reportedAt:oldAt}))}};
+ const before="2026-12-21T01:30:00Z",quoteAt="2026-12-21T01:29:00Z";
+ for(const b of q.bookmakers){for(const m of b.markets){m.last_update=quoteAt;for(const v of m.outcomes)v.last_seen_at=quoteAt;}}
+ a.equal(C.normalize([q],"NBA",[f.e.ee],[],before,{lineup:old}).rows.length,0);
+});
+t("mixed exact and offset rows do not allow a tampered offset proof to contaminate the direct path",async()=>{
+ const f=await collectClockBridge(),k=R.path("NBA",at),evidence=await R.readLineupEvidence(f.archive,k,at);
+ const e=f.e.ee,g=f.e.gg;
+ a.equal(C.normalize([g,g],"NBA",[e],[],at,{lineup:evidence}).rows.length,0);
+ const altered={...e,identityProofs:[h,"c".repeat(64)]};
+ a.equal(C.normalize([g],"NBA",[altered],[],at,{lineup:evidence}).rows.length,0);
+ const direct={...g,commence_time:game};
+ a.equal(C.normalize([direct],"NBA",[e],[],at,{lineup:null}).rows.length,3);
+ a.deepEqual(C.normalize([direct],"NBA",[e],[],at,{lineup:evidence}).rows,C.normalize([direct],"NBA",[e],[],at).rows);
+});
+

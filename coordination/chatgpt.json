@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-25T22:53:14Z",
+  "updatedAt": "2026-12-25T23:54:12Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -623,8 +623,8 @@
         "docs/development-reports/2026-12-24-chatgpt-midday-context-readback.md"
       ],
       "dependsOn": "Standing owner transfer Dec21; no other lane files edited, all 27 open PR changed paths reviewed and no overlaps. #1334 merged and ordinary serialized delivery/role jobs active; no manual trigger. Scope counts-only, no source qualification or runtime/expiry gate relaxation.",
-      "lastVerified": "Dec 23 18:33 PT ordinary role 51489675870 job 159126991812: NBA lineup 94 expected, 0 explicit roster, 19 exact adverse injuries, provider remaining 969 then 968; third free NBA odds request stopped free_quota_unverified before body/receipt, 0 paid. Exact failure reason unknown; no repeat call. At 19:43 role 51502525945 no verified upcoming events, no actual parent and 0 requests. 19:47 fresh delivery 51502758530 46 Goblin and 32 Standard held, 78 identity/scope/clock exclusions, zero eligible and 4 confirmed observations, 0 failed. Added safe fixed quota stage/route and reason with durable hold readback, 35/35 focused tests and 2184 parser parity cases, no change in acceptance or calls.\nDec24 12:51 PT #1542 exact e626da70 five applicable checks success/two skips, clean merge d7a6c728. 12:44 premerge ordinary 51663333004 reported provider_hold zero requests/paid. Actual new hold stage not verified yet.",
-      "next": "Inspect next ordinary postmerge exact durable holdDiagnostics; no forced request, no claim deletion, no gate change.",
+      "lastVerified": "Dec 23 18:33 PT ordinary role 51489675870 job 159126991812: NBA lineup 94 expected, 0 explicit roster, 19 exact adverse injuries, provider remaining 969 then 968; third free NBA odds request stopped free_quota_unverified before body/receipt, 0 paid. Exact failure reason unknown; no repeat call. At 19:43 role 51502525945 no verified upcoming events, no actual parent and 0 requests. 19:47 fresh delivery 51502758530 46 Goblin and 32 Standard held, 78 identity/scope/clock exclusions, zero eligible and 4 confirmed observations, 0 failed. Added safe fixed quota stage/route and reason with durable hold readback, 35/35 focused tests and 2184 parser parity cases, no change in acceptance or calls.\nDec24 12:51 PT #1542 exact e626da70 five applicable checks success/two skips, clean merge d7a6c728. 12:44 premerge ordinary 51663333004 reported provider_hold zero requests/paid. Actual new hold stage not verified yet.\nDec25 15:04 PT ordinary 51857629454: two unique NBA team-pair provider-later-10m offsets, zero NBA pairs; NFL 995 pairs, six free/zero paid. Added exact same-quarter retained lineup event-id/native NBA game-id and independent-proof bridge, official earlier clock authoritative, 44/44 local combined tests; no live ID match or new paired fit proven.",
+      "next": "Verify applicable hosted checks, clean exact head and ordinary postmerge immutable readback of event_nba_lineup_id_clock_bridge and exact sportsbook quote/offer matches, alongside historical role and confirmed participation gaps. No new calls, claim deletion, source scope, qualification/frozen revision changes.",
       "prs": [
         1335,
         1421,
@@ -854,8 +854,8 @@
         1450,
         1452
       ],
-      "next": "Observe next actual V5 evaluation receipt categories missing/late/stale/invalid and matched exact as-issued quotes; leave fit weights and qualification unchanged. Models evaluator unchanged.",
-      "lastVerified": "#1452 merged 5ec2d97180b5026f734a25baa88a1d64bc318d8a, all five applicable CI success/two intentional skips."
+      "next": "Observe next actual V5 evaluation receipt categories missing/late/stale/invalid and matched exact as-issued quotes; leave fit weights and qualification unchanged. Models evaluator unchanged. Observe offset bridge verification count on ordinary production; no change to Models evaluator or historical archive receipts.",
+      "lastVerified": "#1452 merged 5ec2d97180b5026f734a25baa88a1d64bc318d8a, all five applicable CI success/two intentional skips. Dec25 local exact NBA bridge readback: validates same-quarter lineup receipt, normalized and raw digests and original official event clock; per-row proof replay, 44/44 targeted. Actual readback pending."
     },
     {
       "task": "RP-NBA-ESPN-HISTORY-92 / RP-PUBLIC-MATCHUP-DETAIL-63 — NBA QUARTER SOURCE ATTEMPT HOLDS",

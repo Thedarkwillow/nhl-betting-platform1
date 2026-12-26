@@ -29,7 +29,38 @@ function clockOffset(g,pairs,at,proof,count){
  const m=Math.abs(delta)/60000,bin=m===10?"10m":m<=1?"le1m":m<=5?"le5m":m<=15?"le15m":m<=60?"le60m":"gt60m";
  count("event_clock_offset_provider_"+(delta<0?"earlier_":"later_")+bin);
 }
-function exact(g,sport,events,nfl,at,count=()=>{}){
+// PropLine documents that the lineup event_id is the same identifier used
+// by /odds (https://prop-line.com/docs#starting-lineups). A verified lineup
+// also carries the official NBA source_game_id. This is an exact ID bridge,
+// never a nearest-clock join. Limit to the observed NBA +10m discrepancy;
+// all cutoffs, including the six-hour horizon, use the independent start.
+const nbaNativeId=x=>{const s=typeof x==="string"||Number.isSafeInteger(x)?String(x):"";return /^(?:00)?[26]\d{7}$/.test(s)?s.replace(/^0+/,""):null;};
+const providerId=x=>{const s=typeof x==="string"||Number.isSafeInteger(x)?String(x):"";return /^[1-9]\d{0,15}$/.test(s)&&Number.isSafeInteger(Number(s))?s:null;};
+const sameProofs=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length>=2&&b.length>=2&&a.every(hash)&&b.every(hash)&&new Set(a).size>=2&&new Set(b).size>=2&&JSON.stringify([...new Set(a)].sort())===JSON.stringify([...new Set(b)].sort());
+function nbaClockBridge(g,x,evidence,at){
+ const p=evidence?.packet,r=evidence?.receipt,raw=evidence?.raw,official=nbaNativeId(x.eventId),id=providerId(g?.id);
+ const start=dt(x.startAt),cut=dt(at),listed=dt(g?.commence_time);
+ if(!official||!id||typeof g.id!=="string"||g.sport_key!==S.sportKeys.NBA||g.live!==false||g.is_outright===true||
+    !(cut+900000<start&&start<=cut+6*H&&listed-start===600000)||!hash(r?.digest)||!hash(p?.sourceDigest)||
+    !(dt(p.observedAt)<=dt(r.retainedAt)&&dt(r.retainedAt)<=cut&&cut-dt(r.retainedAt)<=15*60000&&cut-dt(p.observedAt)<=15*60000)||
+    raw?.sport!==S.sportKeys.NBA||!Array.isArray(raw.games)||!Array.isArray(p.rows))return null;
+ const provider=raw.games.filter(v=>providerId(v?.event_id)===id),native=raw.games.filter(v=>nbaNativeId(v?.source_game_id)===official);
+ if(provider.length!==1||native.length!==1||provider[0]!==native[0])return null;
+ const l=provider[0],ts=l.teams;
+ if(l.game_date!==new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(start))||
+    !Array.isArray(ts)||ts.length!==2||ts.filter(t=>t?.home===true).length!==1||ts.filter(t=>t?.home===false).length!==1)return null;
+ const home=ts.find(t=>t.home===true),away=ts.find(t=>t.home===false);
+ const hc=S.team("NBA",home.team_abbr),ac=S.team("NBA",away.team_abbr);
+ if(!hc||!ac||hc===ac||!norm(home.team)||!norm(away.team)||norm(home.team)!==norm(g.home_team)||norm(away.team)!==norm(g.away_team))return null;
+ if(x.team!=null&&![hc,ac].includes(S.team("NBA",x.team)))return null;
+ if(x.teams&&(!Array.isArray(x.teams)||x.teams.length!==2||x.teams.some(t=>!t||!["home","away"].includes(t.homeAway)||S.team("NBA",t.code)!==(t.homeAway==="home"?hc:ac))))return null;
+ const rows=p.rows.filter(q=>nbaNativeId(q?.eventId)===official||nbaNativeId(q?.sourceGameId)===official);
+ if(!rows.length||rows.some(q=>q.sport!=="NBA"||String(q.eventId)!==String(x.eventId)||nbaNativeId(q.sourceGameId)!==official||
+   dt(q.startAt)!==start||q.observedAt!==p.observedAt||!(dt(q.reportedAt)<=dt(p.observedAt))||
+   ![hc,ac].includes(S.team("NBA",q.team))||!sameProofs(q.identityDigests,x.identityDigests)))return null;
+ return {kind:"nba_exact_lineup_event_id_clock_bridge_v1",providerStartAt:g.commence_time,lineupDigest:r.digest,lineupSourceDigest:p.sourceDigest,lineupRetainedAt:r.retainedAt};
+}
+function exact(g,sport,events,nfl,at,count=()=>{},lineup=null){
  const contract=g?.sport_key!==S.sportKeys[sport]?"sport":
   g.live!==false?"live_unverified":g.is_outright===true?"outright":typeof g.id!=="string"?"provider_id_type":
   !norm(g.home_team)||!norm(g.away_team)||norm(g.home_team)===norm(g.away_team)?"team_labels":null;
@@ -39,6 +70,13 @@ function exact(g,sport,events,nfl,at,count=()=>{}){
  }
  const proof=e=>Array.isArray(e.identityProofs)&&e.identityProofs.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2;
  const m=events.filter(e=>e.sport===sport&&String(e.eventId)&&validTeams(e)&&Array.isArray(e.roster)&&proof(e)&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)===dt(g.commence_time)&&pair(e,"home",g.home_team)&&pair(e,"away",g.away_team));
+ if(!m.length&&sport==="NBA"&&lineup){
+  const pairs=events.filter(e=>e.sport===sport&&String(e.eventId)&&validTeams(e)&&Array.isArray(e.roster)&&proof(e)&&dt(e.observedAt)<=dt(at)&&pair(e,"home",g.home_team)&&pair(e,"away",g.away_team));
+  if(pairs.length===1){
+   const event=pairs[0],bridge=nbaClockBridge(g,{eventId:event.eventId,startAt:event.startAt,teams:event.teams,identityDigests:event.identityProofs},lineup,at);
+   if(bridge){count("event_nba_lineup_id_clock_bridge");return {event,bridge};}
+  }
+ }
  if(m.length!==1){
   count(m.length?"event_identity_ambiguous":"event_identity_or_clock_unmatched");
   // Counts only, after the unchanged acceptance predicate rejects. Separate
@@ -61,12 +99,12 @@ function exact(g,sport,events,nfl,at,count=()=>{}){
  if(cross.length!==1){count(cross.length?"nfl_crosswalk_ambiguous":"nfl_crosswalk_missing");return null;}return cross[0];
 }
 const dimensions=x=>[String(x.eventId),String(x.playerId),x.team,x.market,x.line],k=x=>JSON.stringify(dimensions(x));
-function normalize(doc,sport,events,nfl,at){
+function normalize(doc,sport,events,nfl,at,{lineup=null}={}){
  if(!Array.isArray(doc)||doc.length>300)throw Error("propline_odds_schema");
  const rows=[],matches=new Map(),diagnostics={},byMarket={};
  const count=(reason,market=null)=>{diagnostics[reason]=(diagnostics[reason]??0)+1;
   if(market){const a=byMarket[market]??={};a[reason]=(a[reason]??0)+1;}};
- for(const g of doc){const bind=exact(g,sport,events,nfl,at,count);if(!bind)continue;const id=String(bind.event.eventId);if(matches.has(id)){count("duplicate_event");matches.set(id,null);}else matches.set(id,{g,bind});}
+ for(const g of doc){const bind=exact(g,sport,events,nfl,at,count,lineup);if(!bind)continue;const id=String(bind.event.eventId);if(bind.bridge&&doc.filter(v=>v?.id===g.id).length!==1){count("event_nba_lineup_id_duplicate_odds_event");continue;}if(matches.has(id)){count("duplicate_event");matches.set(id,null);}else matches.set(id,{g,bind});}
  for(const item of matches.values()){
   if(!item)continue;const {g,bind}=item,e=bind.event;if(!Array.isArray(g.bookmakers)||g.bookmakers.length>100){count("book_array_unverified");continue;}
   const bookGroups=new Map(),invalid=new Set();
@@ -91,7 +129,7 @@ function normalize(doc,sport,events,nfl,at){
      const tm=teamMatches[0].code,player=S.exactPlayer(sport,{player_id:q.player_id,player_name:q.description},S.team(sport,tm),bind);
      if(!player){count("exact_player_identity_unmatched",market);continue;}
      if(q.player_team!==g.home_team&&q.player_team!==g.away_team)count("player_team_exact_alias_matched",market);
-     const row={sport,eventId:String(e.eventId),startAt:e.startAt,team:tm,playerId:String(player.playerId),market,line:q.point,book:b.key,sourceUpdatedAt:m.last_update,providerEventId:g.id,identityDigests:e.identityProofs,...(bind.nfl?{nflIdentityDigest:bind.nfl.digest}:{})};
+     const row={sport,eventId:String(e.eventId),startAt:e.startAt,team:tm,playerId:String(player.playerId),market,line:q.point,book:b.key,sourceUpdatedAt:m.last_update,providerEventId:g.id,identityDigests:e.identityProofs,...(bind.bridge?{providerClockBridge:bind.bridge}:{}),...(bind.nfl?{nflIdentityDigest:bind.nfl.digest}:{})};
      const key=JSON.stringify([k(row),b.key]),v=bookGroups.get(key)??{row,Over:null,Under:null};
      if(v[q.name]!==null||v.row.sourceUpdatedAt!==m.last_update){count("conflicting_quote",market);invalid.add(key);continue;}
      v[q.name]=decimal(q.price);bookGroups.set(key,v);
@@ -142,4 +180,5 @@ function prepareOfferLookup(rows){
   count("line_unmatched");return null;
  };
 }
-module.exports={normalize,endpoint,forOffer,prepareOfferLookup,BOOKS,MARKET,decimal};
+module.exports={normalize,endpoint,forOffer,prepareOfferLookup,BOOKS,MARKET,decimal,nbaClockBridge};
+

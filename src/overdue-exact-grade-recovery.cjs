@@ -132,11 +132,19 @@ async function prepare(a,{rows,conflictedRows=[],finals,now,verifyRead,maxTarget
  const t=dt(now),count={},bump=k=>count[k]=(count[k]??0)+1,targets=new Map(),groups=new Map(),selected=[],proofs=new Map();
  // A compact qualification key collision must never be silently resolved.
  const blocked=new Set(),index=new Map(),older=[],previousDay=day(dt(day(t)+"T12:00:00Z")-86400000);
+ // Before expensive historical/freeze discovery, leave keys without any
+ // timely official final pending. Bound this set by overdue rows, not the
+ // full final archive. Presence alone is never proof of a valid settlement:
+ // the unchanged grader still checks value, clock, conflicts and disposition.
+ const missingFinalKeys=new Set();
+ for(const r of rows)if(r.outcome==="pending"&&overdue(r)&&dt(r.startAt)<t-6*3600000)missingFinalKeys.add(stat(r));
+ for(const v of finals)if(v.officialFinal===true&&dt(v.availableAt)<=t)missingFinalKeys.delete(stat(v));
  const addTarget=r=>{const k=key(r);if(targets.has(k)){if(!priorSame(targets.get(k),r))blocked.add(Q.gradeJoinKey(r));return;}targets.set(k,r);};
  for(const r of rows){
   if(r.outcome!=="pending"||!overdue(r)||dt(r.startAt)>=t-6*3600000)continue;
   if(!isSport(r.sport,r.market)||!["NBA","NHL","NFL"].includes(r.sport)||!["06","09"].includes(r.slot)||!["PrizePicks","Underdog"].includes(r.platform)||
      ![r.offerId,r.eventId,r.playerId,r.tier,r.period].every(validId)||!Number.isFinite(r.line)||!Array.isArray(r.sides)||!r.sides.length){bump("invalid_pending_identity");continue;}
+  if(missingFinalKeys.has(stat(r))){bump("preflight_missing_exact_official_final");continue;}
   if(day(dt(r.startAt))<previousDay||day(dt(r.asOf))<previousDay){older.push(r);continue;}
   addTarget(r);
  }

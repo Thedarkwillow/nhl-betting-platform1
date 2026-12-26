@@ -204,3 +204,21 @@ test("a global archive admission hold stops later discovery reads and cannot cer
  a.equal(x.arc.reads.get(first),1);a.equal(x.arc.reads.get(second),undefined);
  a.equal([...x.arc.m.keys()].filter(k=>k.includes("exact-overdue-discovery-v1")).length,0);
 });
+
+test("missing exact official finals defer discovery and freeze reads without consuming an archive claim",async()=>{
+ const x=olderFixture(),old={...x.r,outcome:"pending"},recent={...row,offerId:"recent",eventId:"recent-event",outcome:"pending"};
+ for(const finals of [[],[{...x.f,officialFinal:false}],[{...x.f,availableAt:"2026-12-22T00:00:00Z"}],[{...x.f,eventId:"other"}]]){
+  let claims=0;
+  const p=await prepare(x.arc,{rows:[old,recent],finals,now:t,verifyRead:()=>true,
+   historical:{allowed:async()=>{claims++;return true;},clock:()=>Date.parse(t)}});
+  a.equal(p.count.preflight_missing_exact_official_final,2);a.equal(p.recovered.length,0);
+  a.equal(p.count.olderDiscovery,undefined);a.equal(claims,0);a.equal(x.arc.reads.size,0);
+ }
+});
+test("missing-final rows do not exhaust the recovery target cap or waive discovery of an eligible older row",async()=>{
+ const x=olderFixture(),valid={...x.r,outcome:"pending"},missing={...valid,offerId:"missing",eventId:"missing-event"};
+ const p=await prepare(x.arc,{rows:[valid,missing],finals:[x.f],now:t,maxTargets:1,verifyRead:()=>true,
+  historical:{allowed:async()=>true,clock:()=>Date.parse(t)}});
+ a.equal(p.count.preflight_missing_exact_official_final,1);a.equal(p.count.olderDiscovery.completeDates,2);
+ a.equal(p.recovered.length,1);a.equal(p.recovered[0].offerId,valid.offerId);
+});

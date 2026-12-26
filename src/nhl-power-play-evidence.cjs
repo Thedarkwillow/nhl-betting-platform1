@@ -28,12 +28,11 @@ function goalRosterDetail(box,byId,id,team,role){
  if(claims.length===1)return why(claims[0]===team?"same_team_goalie_box":"other_team_goalie_box");
  return why("unlisted");
 }
-// Only an assist (not a goalie scorer) can be corroborated here. The
-// summary must explicitly label G/A/P, independently match the box goalie
-// identity and positive workload, and enumerate all its scoring credits.
-// Goalie assists never become skater points or create a goalie workload row.
-function verifiedGoalieAssist(box,byId,summaries,id,team,strength){
- if(goalRosterDetail(box,byId,id,team,"assist")!=="goal_assist_same_team_goalie_box")return null;
+// The summary must explicitly label G/A/P, independently match the box
+// goalie identity and positive workload, and enumerate all scoring credits.
+// A verified goalie credit never becomes a skater point or workload row.
+function verifiedGoalieCredit(box,byId,summaries,id,team,strength,role){
+ if(goalRosterDetail(box,byId,id,team,role)!=="goal_"+role+"_same_team_goalie_box")return null;
  const side=["away","home"].find(s=>box[s+"Team"]?.abbrev===team);
  const p=box.playerByGameStats[side+"Team"].goalies.find(x=>x.playerId===id);
  const source=summaries.get(team);
@@ -43,15 +42,14 @@ function verifiedGoalieAssist(box,byId,summaries,id,team,strength){
  if(candidates.length!==1||candidates[0][1]!=="G")return null;
  const r=candidates[0],parts=r[2].split(","),name=canon(p.name?.default);
  if(!name||parts.length!==2||!canon(parts[0])||!canon(parts[1])||canon(parts[1])[0]+canon(parts[0])!==name)return null;
- // Zero goals and exact positive assist/point count. An unlabelled or
- // blank cell is not zero; unfamiliar official shapes remain held.
- if(r[3]!=="0"||!/^\d+$/.test(r[4])||!/^\d+$/.test(r[5]))return null;
- const assists=Number(r[4]),points=Number(r[5]);
- if(!Number.isSafeInteger(assists)||assists<1||assists!==points)return null;
+ // Exact explicit counts, no blank cell or unfamiliar official shape.
+ if(![r[3],r[4],r[5]].every(x=>/^\d+$/.test(x)))return null;
+ const goals=Number(r[3]),assists=Number(r[4]),points=Number(r[5]);
+ if(![goals,assists,points].every(Number.isSafeInteger)||goals+assists!==points||!(role==="scorer"?goals>0:assists>0))return null;
  const [total,pp,sh,ev]=[r[9],r[12],r[13],r[14]].map(time),official=time(p.toi);
  if([total,pp,sh,ev,official].some(x=>x===null)||total<=0||official<=0||
     Math.abs(total-official)>1||Math.abs(total-pp-sh-ev)>1||!({pp,sh,ev}[strength]>0))return null;
- return {assists};
+ return {goals,assists};
 }
 const strengthDetails=new Set(["strength_roster_count","strength_reconstruction_issues","strength_player_missing","strength_team_conflict","strength_position_conflict","strength_clock_invalid","strength_total_mismatch","strength_pp_mismatch","strength_pk_mismatch","strength_ev_mismatch","strength_shift_team_conflict"]);
 function countFailureDetail(counts,e){
@@ -142,16 +140,17 @@ function parse(html,box,landing,expected){
    if(!["pp","ev","sh"].includes(g.strength))throw Error("nhl_pp_goal_identity_strength");
    for(const [i,p] of ids.entries()){
     if(byId.get(p)===tm)continue;
-    const proof=i>0?verifiedGoalieAssist(box,byId,summaries,p,tm,g.strength):null;
-    if(!proof)throw diagnosticError("nhl_pp_goal_identity_roster",goalRosterDetail(box,byId,p,tm,i===0?"scorer":"assist"));
+    const role=i===0?"scorer":"assist",proof=verifiedGoalieCredit(box,byId,summaries,p,tm,g.strength,role);
+    if(!proof)throw diagnosticError("nhl_pp_goal_identity_roster",goalRosterDetail(box,byId,p,tm,role));
     const old=goalieCredits.get(p);
-    goalieCredits.set(p,{expected:proof.assists,observed:(old?.observed??0)+1});
+    goalieCredits.set(p,{expectedGoals:proof.goals,expectedAssists:proof.assists,
+      observedGoals:(old?.observedGoals??0)+(i===0?1:0),observedAssists:(old?.observedAssists??0)+(i>0?1:0)});
    }
    scored.set(tm,scored.get(tm)+1);
-   if(g.strength==="pp"){for(const p of ids)if(byId.has(p))points.set(p,points.get(p)+1);goals.set(g.playerId,goals.get(g.playerId)+1);}
+   if(g.strength==="pp"){for(const p of ids)if(byId.has(p))points.set(p,points.get(p)+1);if(byId.has(g.playerId))goals.set(g.playerId,goals.get(g.playerId)+1);}
   }
  }
- if([...goalieCredits.values()].some(g=>g.expected!==g.observed))throw Error("nhl_pp_goalie_assist_count");
+ if([...goalieCredits.values()].some(g=>g.expectedGoals!==g.observedGoals||g.expectedAssists!==g.observedAssists))throw Error("nhl_pp_goalie_credit_count");
  if(shootout){
   const a=box.awayTeam,h=box.homeTeam,ga=scored.get(a.abbrev),gh=scored.get(h.abbrev);
   if(ga!==gh||!Number.isSafeInteger(a.score)||!Number.isSafeInteger(h.score)||

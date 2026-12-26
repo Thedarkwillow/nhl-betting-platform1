@@ -94,3 +94,31 @@ test("historical starter diagnostics distinguish verified, missing, corrupt and 
  a.deepEqual(diagnostics,{nbaStarterTeamsQueried:6,nbaStarterTeamsVerified:1,nbaStarterTeamsMissing:2,nbaStarterTeamsInvalid:2,nbaStarterTeamsReadFailed:1,nbaStarterRows:1});
  a.ok(!JSON.stringify(diagnostics).includes("transport details"));
 });
+
+test("NHL archive-only projected history isolates corrupt slots and gives counts-only reasons",async()=>{
+ const cutoff="2026-12-23T12:00:00Z",capturedAt="2026-12-22T18:00:00Z",readbackAt="2026-12-22T18:01:00Z",gameAt="2026-12-22T23:00:00Z";
+ const sha=b=>createHash("sha256").update(b).digest("hex"),buf=x=>Buffer.from(JSON.stringify(x)),m=new Map();
+ const base=(date,slot)=>"morning/nhl-official-preview-v1/"+date+"/"+slot;
+ const doc={kind:"restricted_nhl_preview_context_v1",capturedAt,sources:[{gameId:2026020123,startAt:gameAt,home:"BOS",away:"NYR"}],rows:[],projectedRoles:[{gameId:2026020123,playerId:123,team:"BOS",eventStartsAt:gameAt,role:"F2"}]};
+ const validate=d=>{if(d.kind!==doc.kind||!Array.isArray(d.sources)||!Array.isArray(d.projectedRoles))throw Error("fixture_schema");return d;};
+ function put(date,slot,d=doc,opts={}){
+  const k=base(date,slot),p=buf(d),h=sha(p);m.set(k+"/receipt.json",buf({kind:"restricted_nhl_preview_receipt_v1",sha256:h,readbackAt,...opts.receipt}));
+  m.set(k+"/"+h+".json",opts.badDigest?buf({corrupt:true}):p);
+ }
+ put("2026-12-22","early");
+ put("2026-12-22","midday",doc,{badDigest:true});
+ put("2026-12-22","afternoon",doc,{receipt:{readbackAt:gameAt}});
+ put("2026-12-22","manual",{...doc,kind:"wrong"});
+ put("2026-12-23","early",doc); // packet cannot be filed under another Pacific capture date
+ m.set(base("2026-12-23","midday")+"/receipt.json",Buffer.from("{"));
+ put("2026-12-23","afternoon",doc,{receipt:{readbackAt:"2026-12-23T13:00:00Z"}});
+ const failed=base("2026-12-23","manual")+"/receipt.json";
+ const a1={read:async k=>{if(k===failed)throw Error("transport");return m.get(k)??null;}},diagnostics={};
+ const rows=await H.nhlHistorical(a1,cutoff,{days:1,validate,sha,diagnostics});
+ a.equal(rows.length,1);a.equal(rows[0].role,"F2");a.equal(rows[0].retainedAt,readbackAt);
+ a.equal(diagnostics.nhlHistorySlotsQueried,10);a.equal(diagnostics.nhlHistoryReceiptMissing,2);
+ a.equal(diagnostics.nhlHistoryReceiptInvalid,1);a.equal(diagnostics.nhlHistoryReceiptFuture,1);
+ a.equal(diagnostics.nhlHistoryArchiveReadFailed,1);a.equal(diagnostics.nhlHistoryPacketDigestInvalid,1);
+ a.equal(diagnostics.nhlHistoryPacketInvalid,1);a.equal(diagnostics.nhlHistoryPacketClockInvalid,2);
+ a.equal(diagnostics.nhlHistoryPacketsVerified,1);a.equal(diagnostics.nhlHistoryProjectedRows,1);
+});

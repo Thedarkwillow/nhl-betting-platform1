@@ -262,15 +262,29 @@ function movement(open, later) {
 async function readStatuses(archive, board) {
   if (board.sport === "NHL") return [];
   const sport = board.sport.toLowerCase();
-  const root = "morning/" + sport + "-official-availability-v1/" + board.date + "/";
-  const pockets = await Promise.all(["5", "8", "manual", "early", "midday", "afternoon", "repair"].map(async slot => {
-    const base = root + slot;
+  // A report published on the prior Pacific date is not automatically stale.
+  // Match at the original board clock; never fetch a source or extend the
+  // existing NBA six-hour / NFL 72-hour publication-age gates.
+  const slots = ["5", "8", "manual", "early", "midday", "afternoon", "repair"];
+  const maxAge = (board.sport === "NBA" ? 6 : 72) * 3600000;
+  const dates = [board.date], cutoff = dt(board.observedAt);
+  if (Number.isFinite(cutoff) && /^\d{4}-\d{2}-\d{2}$/.test(board.date) && dayClock(cutoff).date === board.date) {
+    const earliest = dayClock(cutoff - maxAge).date, noon = dt(board.date + "T12:00:00Z");
+    for (let i = 1; i <= (board.sport === "NBA" ? 1 : 3); i++) {
+      const day = new Date(noon - i * 86400000).toISOString().slice(0,10);
+      if (day < earliest) break;
+      dates.push(day);
+    }
+  }
+  const pockets = await Promise.all(dates.flatMap(date => slots.map(async slot => {
+    const base = "morning/" + sport + "-official-availability-v1/" + date + "/" + slot;
     const proof = json(await read(archive, base + "/receipt.json"));
     if (!proof) return null;
     if (proof.kind !== sport + "_official_availability_archive_receipt_v1" || !digest(proof.sha256) ||
         !iso(proof.readbackAt)) throw Error("bad_status_receipt");
     if (dt(proof.readbackAt) > dt(board.observedAt)) return null;
-    if (dayClock(dt(proof.readbackAt)).date !== board.date) throw Error("bad_status_date");
+    if (dayClock(dt(proof.readbackAt)).date !== date) throw Error("bad_status_date");
+    if (date !== board.date && cutoff - dt(proof.readbackAt) > maxAge) return null;
     const bytes = await read(archive, base + "/" + proof.sha256 + ".json");
     if (!bytes || sha(bytes) !== proof.sha256) throw Error("bad_status_digest");
     const doc = json(bytes);
@@ -283,15 +297,20 @@ async function readStatuses(archive, board) {
         !doc.sources.every(x => /^https:\/\/www\.nfl\.com\/news\/nfl-week-\d+-injury-report-20\d\d-season$/.test(x.url) &&
           digest(x.sha256) && dt(x.capturedAt) <= dt(proof.readbackAt))) throw Error("bad_nfl_status");
     return {doc, first: proof.readbackAt, digest: proof.sha256};
-  }));
+  })));
   return pockets.filter(Boolean);
 }
 
 function statusLookup(board, receipts, identities, schedule) {
   const games = new Map();
   for (const event of schedule.games) {
-    const key = String(event.eventId);
-    games.set(key, games.has(key) ? null : event);
+    const key = String(event.eventId), prior = games.get(key);
+    // Multiple timely receipts can prove the same official game. Identical
+    // event clocks and ordered teams are not an ambiguity; any differing
+    // identity or state is quarantined for the whole event.
+    if (!games.has(key)) games.set(key, event);
+    else if (!prior || !Number.isFinite(dt(event.startAt)) || dt(prior.startAt) !== dt(event.startAt) ||
+        prior.home !== event.home || prior.away !== event.away || prior.status !== event.status) games.set(key, null);
   }
   const players = new Map();
   for (const event of identities) {
@@ -304,7 +323,8 @@ function statusLookup(board, receipts, identities, schedule) {
     if (board.sport === "NBA") {
       const game = games.get(offer.eventId);
       const name = players.get(JSON.stringify([offer.eventId, offer.playerId, offer.team]));
-      if (!game || !name || dt(game.startAt) !== dt(offer.startAt)) return null;
+      if (!game || !name || dt(game.startAt) !== dt(offer.startAt) || offer.team === offer.opponent ||
+          ![game.home,game.away].includes(offer.team) || ![game.home,game.away].includes(offer.opponent)) return null;
       return statusFor(receipts, {name, team: offer.team}, game, board.observedAt);
     }
     if (board.sport !== "NFL") return null;

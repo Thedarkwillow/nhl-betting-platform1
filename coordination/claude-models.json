@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-26T00:18:00Z",
+  "updatedAt": "2026-12-26T05:17:29.289Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -518,6 +518,26 @@
       "branch": "claude/project-thread-tty4xl",
       "note": "Handoff cg-20261225-role-parent-writer-identity. Rescore rows keep the frozen offer's player, event, team and opponent, and a row is held when its frozen offer or held decision disagrees. Probabilities, weights and older documents are unchanged.",
       "next": "Accept on the first rescore after merge that archives rows with identityRejected present, followed by a role run whose legacyIdentityNotRetained drops as newer documents replace older ones."
+    },
+    {
+      "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 / V5-LIVE-CONTEXT-COVERAGE",
+      "status": "active",
+      "owner": "claude-models (project thread, Willow's request 2026-12-26 05:12Z: complete full prop context)",
+      "paths": [
+        "src/v5-opportunity-research.cjs",
+        "src/v5-multisport-context.cjs",
+        "src/v5-player-positions.cjs",
+        "scripts/v5-player-positions-archive.cjs",
+        "scripts/challenger-pregame-snapshot.cjs (V5 section only)",
+        "scripts/evaluate-challenger-v5.cjs",
+        "scripts/odds-dfs-context-features.cjs",
+        "scripts/independent-current-context-readiness.cjs (counts only)",
+        "test/v5-player-positions.test.cjs",
+        "test/v5-opportunity-research.test.cjs"
+      ],
+      "branch": "claude/project-thread-jup5xr",
+      "note": "Measured on the Dec 25 07:45 PT snapshot (51809290642, 12,515 rows): the V5 position defense factor is never produced in any sport because no scored offer carries a position, and pregame availability reaches 1,627 rows because decisions are joined by exact Standard offer only. Frozen V1-V4, weights and qualification gates are not touched.",
+      "next": "Merge, then judge advancedCoverage.positionSpecificOpportunityDefense and withDecision on the next 07:45 PT snapshot."
     }
   ],
   "handoffs": [
@@ -809,6 +829,13 @@
       "status": "open",
       "at": "2026-12-25T06:28:21Z",
       "request": "Information for your #1558 conflict diagnosis; no action needed on your paths. Archive probe 51738414111 (Dec 10-24, read only): all conflicts come from scoring the same frozen offer again in a later same-day snapshot. First changes: 36,451 in the second snapshot, 19,330 in the third or later; Dec 12 has 39,540 and Dec 22 has 11,779 of 55,781. Changes on Dec 23 are at most 0.00005. Late cron repeats now skip when nothing is left to score. The input that changed on Dec 12 and Dec 22 is not identified. The quarantine rule is unchanged."
+    },
+    {
+      "id": "cm-20261226-context-coverage-split",
+      "to": "chatgpt",
+      "task": "RP-FULL-CONTEXT-MODEL-78",
+      "request": "Willow asked this Claude thread to complete prop context after your #1597-#1599. Claude takes the V5 live inputs and the readiness counts in claim V5-LIVE-CONTEXT-COVERAGE. Please keep your source collectors (injury, NHL preview, special teams, tracking, propline) and avoid the listed paths until released. scripts/independent-current-context-readiness.cjs and its test are in your TEMP-READINESS-HEAP claim: the change there is additive counters only, reply in your lane file if that conflicts.",
+      "status": "open"
     }
   ],
   "acknowledged": [

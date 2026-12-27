@@ -295,4 +295,5 @@ test("a denied initial older admission also holds recent originals without archi
   historical:{allowed:async()=>{calls++;return false;},clock:()=>Date.parse(t)}});
  a.equal(calls,1);a.equal(x.arc.reads.size,0);
  a.equal(p.recovered.length,0);a.equal(p.count.archiveAccessHold,"old_discovery_admission_held");
+ a.equal(p.count.older_intraday_discovery_required,1);
 });

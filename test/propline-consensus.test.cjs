@@ -349,3 +349,8 @@ t("NFL odds bind registered codes and exact unique league nicknames only with th
  a.equal(C.normalize([gg],"NFL",[ee],docs,at).rows.length,0);
 });
 
+t("quote outcome details preserve exact identity holds and market breakdown",()=>{
+ const {e,g}=fixture();for(const b of g.bookmakers)for(const o of b.markets[0].outcomes)o.player_id="nhl:999";
+ const r=C.normalize([g],"NHL",[e],[],at);a.equal(r.rows.length,0);a.equal(r.diagnostics.byMarket.powerPlayPoints.exact_player_identity_unmatched,6);a.equal(r.diagnostics.byMarket.powerPlayPoints.player_identity_roster_id_missing,6);
+ a.ok(!JSON.stringify(r.diagnostics).includes("Test Skater"));
+});

@@ -312,7 +312,7 @@ test("independent archive grading identifies exact failure stage with no restric
 });
 
 
-test("CLI independent grader exports the final reader before the circular startup invocation",async()=>{
+test("CLI independent grader exports the resumable reader and never overrides the archive default with the legacy reader",async()=>{
  const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
  const filename=path.resolve(__dirname,"../scripts/full-context-consensus-fit-finals.cjs");
  const mod={exports:{}},logs=[],errors=[],seen=[];
@@ -324,10 +324,11 @@ test("CLI independent grader exports the final reader before the circular startu
   if(spec==="node:child_process")return {execFileSync:()=>rev+"\n"};
   if(spec==="./morning-board-identity-join.cjs")return {archiveFrom:()=>({})};
   if(spec==="./full-context-consensus-fit-archive.cjs")return {
-   // Match the real gradeDay default parameter's eager lookup during CLI entry.
-   async gradeDay(a,date,{readCommitted=mod.exports.readCommitted}={}){
-    seen.push(typeof readCommitted);
-    if(typeof readCommitted!=="function")throw Error("readCommitted undefined during startup");
+   // Production gradeDay uses the archive-backed resumable reader when
+   // no explicit test-only readCommitted override is supplied.
+   async gradeDay(a,date,options={}){
+    seen.push({legacyOverride:Object.hasOwn(options,"readCommitted"),resumable:typeof mod.exports.readCommittedResumable});
+    if(typeof mod.exports.readCommittedResumable!=="function"||Object.hasOwn(options,"readCommitted"))throw Error("CLI bypassed resumable default");
     return {status:gradeStatus};
    },
    async fitArchivedDays(){return {status:"fixture_fit_readback"};}
@@ -338,10 +339,10 @@ test("CLI independent grader exports the final reader before the circular startu
  vm.runInNewContext(fs.readFileSync(filename,"utf8"),{require:req,module:mod,__dirname:path.dirname(filename),process:p,Date:FixedDate,
   console:{log:x=>logs.push(JSON.parse(x)),error:x=>errors.push(JSON.parse(x))}});
  await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(seen,["function"]);
+ assert.deepEqual(seen,[{legacyOverride:false,resumable:"function"}]);
  assert.equal(p.exitCode,0);
  assert.deepEqual(logs.map(x=>x.status),["fixture_grade_readback","fixture_fit_readback"]);
- for(const status of ["prior_grade_not_reverified","grade_observations_missing_after_receipt","grade_discovery_incomplete"]){
+ for(const status of ["prior_grade_not_reverified","grade_observations_missing_after_receipt","grade_discovery_incomplete","grade_final_projection_pending"]){
   gradeStatus=status;logs.length=0;
   vm.runInNewContext(fs.readFileSync(filename,"utf8"),{require:req,module:mod,__dirname:path.dirname(filename),process:p,Date:FixedDate,
    console:{log:x=>logs.push(JSON.parse(x)),error:x=>errors.push(JSON.parse(x))}});

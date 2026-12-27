@@ -292,7 +292,9 @@ if(require.main===module)(async()=>{
  const a=require("./morning-board-identity-join.cjs").archiveFrom(env);
  const archive=require("./full-context-consensus-fit-archive.cjs");
  onPhase("grade_discover");
- const summary=await archive.gradeDay(a,targetDate(at),{root,graderRevision:revision,clock,protectedWindow,onPhase,readCommitted});
+ // Do not supply the test-only legacy reader override: gradeDay must use
+ // the archive-backed resumable projection and withhold fitting until complete.
+ const summary=await archive.gradeDay(a,targetDate(at),{root,graderRevision:revision,clock,protectedWindow,onPhase});
  console.log(JSON.stringify(summary));
  if(["prior_grade_not_reverified","grade_observations_missing_after_receipt","grade_discovery_incomplete","grade_final_projection_pending"].includes(summary.status)){
   console.log(JSON.stringify({status:"fit_held_grade_membership_unverified",paidRequests:0,rawRowsPublished:0}));return;

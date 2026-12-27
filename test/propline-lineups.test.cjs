@@ -398,3 +398,30 @@ test("NHL lineup coverage distinguishes absent official ID from conflicting team
  assert.equal(r.rows.length,0);
  assert.equal(r.diagnostics.counts.nhl_source_game_id_current_scope_missing,1);
 });
+
+test("exact provider player failure stages stay distinct and held in lineups",()=>{
+ for(const [mut,reason] of [
+  [q=>{q.doc.games[0].teams[0].players[0].player_id="bad:101"},"player_identity_source_id_invalid"],
+  [q=>{q.nfl[0].doc.rosters[0].espnId="999"},"player_identity_nfl_espn_id_missing"],
+  [q=>{q.nfl[0].doc.rosters[0].week=14},"player_identity_nfl_week_mismatch"],
+  [q=>{q.nfl[0].doc.rosters[0].team="NYJ"},"player_identity_nfl_team_mismatch"],
+  [q=>{q.nfl[0].doc.rosters[0].gsisId="bad"},"player_identity_nfl_gsis_invalid"],
+  [q=>{q.doc.games[0].teams[0].players[0].player_name="Different Name"},"player_identity_nfl_name_mismatch"],
+  [q=>{q.nfl[0].doc.rosters.push({...q.nfl[0].doc.rosters[0],gsisId:"00-9999999"})},"player_identity_nfl_gsis_ambiguous"],
+  [q=>{q.e.roster.shift()},"player_identity_roster_id_missing"],
+  [q=>{q.e.roster[0].team="NYJ"},"player_identity_roster_team_mismatch"],
+  [q=>{q.e.roster[0].name="Different Name"},"player_identity_roster_name_mismatch"],
+  [q=>{q.e.roster.push({...q.e.roster[0]})},"player_identity_roster_id_ambiguous"]
+ ]){
+  const q=nfl();mut(q);const r=S.normalize(q.doc,"NFL",[q.e],q.nfl,at);
+  assert.equal(r.rows.length,5,reason);assert.equal(r.diagnostics.counts.exact_player_identity_unmatched,1,reason);assert.equal(r.diagnostics.counts[reason],1,reason);
+  assert.ok(!JSON.stringify(r.diagnostics).includes("Different Name"));
+ }
+ const q=nfl(),r=S.normalize(q.doc,"NFL",[q.e],q.nfl,at);assert.equal(r.rows.length,6);
+ assert.equal(r.diagnostics.counts.exact_player_identity_unmatched,undefined);
+});
+test("injury source reports exact player rejection details",()=>{
+ const q=nfl(),p=q.doc.games[0].teams[0].players[0];p.player_name="Different Name";
+ const r=S.normalizeInjuries({sport:"football_nfl",count:1,players:[{player_id:p.player_id,player_name:p.player_name,team_abbr:"BUF",status_code:"out",source_updated_at:obs}]},"NFL",[q.e],q.nfl,at);
+ assert.equal(r.rows.length,0);assert.equal(r.diagnostics.counts.player_identity_nfl_name_mismatch,1);assert.equal(r.diagnostics.counts.exact_player_identity_unmatched,1);
+});

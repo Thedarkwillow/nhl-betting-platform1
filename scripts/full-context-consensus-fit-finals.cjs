@@ -83,6 +83,14 @@ function facts(entries,targets,fitAt,{values=require("../src/morning-prop-market
  }
  return out;
 }
+// Fixed counts-only breakdown. Preserve the established fail-closed error
+// code and do not publish path, file digest, target, response or raw error.
+class FinalReadBudget extends Error{
+ constructor(kind,sport,counts,nextBytes=null){
+  super("consensus_fit_final_budget");
+  this.finalBudget=Object.freeze({kind,sport,files:counts.files,bytes:counts.bytes,nextBytes});
+ }
+}
 // Reads only committed digest-addressed files in the existing official source
 // directories. Bound time/bytes; incomplete discovery must not yield a fit.
 function readCommitted(root,targets,fitAt,{clock=Date.now,deadlineMs=120000,maxBytes=1500000000,
@@ -92,14 +100,22 @@ function readCommitted(root,targets,fitAt,{clock=Date.now,deadlineMs=120000,maxB
  for(const sport of need){
   if(!Object.hasOwn(DIR,sport))throw Error("consensus_fit_final_scope");
   const dir=DIR[sport],map=clocks(root,dir),actualSport=sport==="PPP"?"NHL":sport;
+  const checkTime=()=>{if(clock()>=deadline)throw new FinalReadBudget("elapsed_time",sport,counts);};
+  checkTime();
   const ids=new Set(targets.filter(x=>x.sport===actualSport).map(x=>x.eventId));
   const players=new Set(targets.filter(x=>x.sport===actualSport).map(x=>key([x.eventId,x.playerId])));
   for(const [file,v] of map){
-   if(clock()>=deadline)throw Error("consensus_fit_final_budget");
+   checkTime();
    if(!v||!(dt(v.first)<=dt(fitAt)))continue;
    const digest=file.split("/").at(-1).replace(/\.json$/,""),f=path.join(root,file),size=fs.statSync(f).size;
-   if(!hash(digest)||size>64*1024*1024||counts.bytes+size>maxBytes)throw Error("consensus_fit_final_budget");
-   const raw=fs.readFileSync(f);counts.bytes+=raw.length;counts.files++;
+   if(!hash(digest))throw Error("consensus_fit_final_digest");
+   if(size>64*1024*1024)throw new FinalReadBudget("file_bytes",sport,counts,size);
+   if(counts.bytes+size>maxBytes)throw new FinalReadBudget("cumulative_bytes",sport,counts,size);
+   const raw=fs.readFileSync(f);
+   // Stat is a preflight. Enforce the same caps on the actual bytes read.
+   if(raw.length>64*1024*1024)throw new FinalReadBudget("file_bytes",sport,counts,raw.length);
+   if(counts.bytes+raw.length>maxBytes)throw new FinalReadBudget("cumulative_bytes",sport,counts,raw.length);
+   counts.bytes+=raw.length;counts.files++;
    if(sha(raw)!==digest)throw Error("consensus_fit_final_digest");
    const doc=JSON.parse(raw);
    // Project strictly AFTER hashing the original committed document.
@@ -118,6 +134,7 @@ function readCommitted(root,targets,fitAt,{clock=Date.now,deadlineMs=120000,maxB
     if(games.length)projected={...doc,games,playerRows:(doc.playerRows??[]).filter(p=>wanted(p.gameId,p.playerId))};
    }
    if(projected)result.push({sport,digest,commit:v.commit,committedAt:v.first,doc:projected});
+   checkTime();
   }
  }
  return {entries:result,counts};
@@ -166,7 +183,7 @@ const ERROR_CODES=new Set(["consensus_fit_bound_receipt","consensus_fit_discover
 const PHASES=new Set(["checkout","archive_setup","grade_discover","grade_prior_readback","grade_official_final_read","grade_final_reconcile","grade_write_data","grade_write_receipt","grade_write_index","grade_verify","fit_grade_readback","fit_original_readback","fit_pair","fit_publish"]);
 function failureReport(phase,error){
  const code=error?.message;
- return {status:"independent_same_score_grade_unverified",phase:PHASES.has(phase)?phase:"unknown",reason:ERROR_CODES.has(code)?code:error?.name==="SyntaxError"?"invalid_json":"archive_or_runtime_unverified",paidRequests:0,rawRowsPublished:0};
+ return {status:"independent_same_score_grade_unverified",phase:PHASES.has(phase)?phase:"unknown",reason:ERROR_CODES.has(code)?code:error?.name==="SyntaxError"?"invalid_json":"archive_or_runtime_unverified",...(error instanceof FinalReadBudget?{finalBudget:error.finalBudget}:{}),paidRequests:0,rawRowsPublished:0};
 }
 // Publish the reader before CLI startup to avoid circular import of a partial export.
 module.exports={facts,readCommitted,gradeExact,targetDate,failureReport};
@@ -197,4 +214,3 @@ if(require.main===module)(async()=>{
  const fit=await archive.fitArchivedDays(a,{clock,protectedWindow,deadlineMs:remaining,onPhase});
  console.log(JSON.stringify(fit));
 })().catch(error=>{console.error(JSON.stringify(failureReport(phase,error)));process.exitCode=1;});
-

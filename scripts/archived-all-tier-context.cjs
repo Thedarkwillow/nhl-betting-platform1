@@ -11,6 +11,20 @@ const {readStatuses,statusLookup}=require("./morning-prop-evidence-audit.cjs");
 const preview=require("./collect-independent-nhl-preview.cjs");
 const dt=Date.parse, names=["positionShadow","teamMatchupShadow","shotZoneShadow","weatherShadow","rushEfficiencyShadow"];
 const safe=async f=>{try{return await f();}catch{return null;}};
+// A newer scheduled profile may have a narrower team scope. Try up to three
+// independently verified, intact packets in returned newest-first order. Do
+// not pool different source samples or change the full-season specialist.
+function prepareNhlTeamPackets(packets,at,history,known,offers){
+ if(!Array.isArray(packets)||!packets.length)return null;
+ const T=require("../src/nhl-reconciled-team-matchup.cjs");
+ const key=o=>JSON.stringify([String(o.playerId),o.market]);
+ const keys=new Set(offers.filter(o=>o.sport==="NHL"&&o.period==="full_game"&&["goals","sog"].includes(o.market)).map(key));
+ if(!keys.size)return null;
+ // Keep bounded history indexes per packet and only for current offer keys.
+ const h=history.filter(x=>x.sport==="NHL"&&keys.has(key(x)));
+ const fns=packets.slice(0,3).map(p=>T.prepare(p,at,h,known));
+ return o=>{for(const fn of fns){const x=fn(o);if(x)return x;}return null;};
+}
 async function prepare(a,board,offers,identities,hist){
  const at=board.observedAt,s=board.sport,known=identities.filter(e=>dt(e.observedAt)<=dt(at));
  const [tp,rp,sp,wp,script,gp,st,pv,nhp]=await Promise.all([
@@ -19,11 +33,11 @@ async function prepare(a,board,offers,identities,hist){
   s==="NFL"?safe(()=>rush.readScript(a,at)):null,
   s==="NHL"&&offers.some(o=>o.market==="saves")?safe(()=>goalie.readGoalie(a,at,known)):null,
   safe(()=>readStatuses(a,board)),s==="NHL"?safe(()=>preview.read(a,at)):null,
-  s==="NHL"?safe(()=>require("./audit-nhl-shot-quality-context.cjs").readProfiles(a,at)):null
+  s==="NHL"&&offers.some(o=>["goals","sog"].includes(o.market))?safe(()=>require("./audit-nhl-shot-quality-context.cjs").readProfiles(a,at,{maxPackets:3})):null
  ]);
  const h=[...hist,...(gp?.history??[])];
  const teamFn=await safe(()=>team.prepare(tp,at,h));
- const nhlTeamFn=await safe(()=>s==="NHL"?require("../src/nhl-reconciled-team-matchup.cjs").prepare(nhp,at,h,known):null);
+ const nhlTeamFn=await safe(()=>s==="NHL"?prepareNhlTeamPackets(nhp,at,h,known,offers):null);
  const roleFn=await safe(()=>s==="NFL"?makeRoleShadow(ROOT,at,known):role.prepare(rp,at,known));
  const shotFn=await safe(()=>sp?.length?shot.prepare(sp,at):null);
  const trackingShotFn=await safe(()=>sp?.length?shot.prepareTracking(sp,at):null);

@@ -2,6 +2,49 @@
 """Parse league-published line projections, never a confirmed lineup."""
 import datetime as D, json, re, runpy, sys
 M=runpy.run_path("scripts/collect-nhl-official-preview-status.py")
+def announced_goalies(blocks, teams, roster, roles, blocked, game, modified):
+    """Only a literal first-party goalie announcement, never inferred availability."""
+    sections=[]
+    current=None
+    for tag,txt in blocks:
+        if M["fold"](txt)=="statusreport":
+            current=[];sections.append(current);continue
+        if current is None:continue
+        if tag!="p" or re.match(r"^(?:Related|More news|Latest news|Injured|Scratched|Suspended)\b",txt,re.I):current=None;continue
+        current.append(txt)
+    if len(sections)!=1:return []
+    def norm(v):return " ".join(v.casefold().split())
+    clubs={}
+    for t in teams:
+        full=M["NAMES"][t];nick=M["NICK"][t];city=full[:-(len(nick)+1)]
+        clubs[t]={norm(v) for v in (full,nick,city) if v}
+    claims={}
+    uncertain=re.compile(r"\b(?:if|unless|could|may|might|expected|projected|likely|not|would|questionable|tentative)\b",re.I)
+    for txt in sections[0]:
+        for sentence in re.split(r"(?<=[.!?])\s+|\s*…+\s*",txt):
+            if uncertain.search(sentence):continue
+            q=re.match(r"^([\w .’'-]{1,80}) will start in goal for (.{1,120})",sentence,re.I)
+            if not q:continue
+            player,rest=map(norm,q.groups())
+            matches=[]
+            for tm in teams:
+                labels=clubs[tm]-set().union(*(clubs[t] for t in teams if t!=tm))
+                if not any(rest==x or rest.startswith(x+" ") or rest.startswith(x+".") or rest.startswith(x+",") for x in labels):continue
+                for r in roster:
+                    if M["canonical"](r.get("team"))!=tm or str(r.get("position","")).upper()!="G" or not isinstance(r.get("playerId"),int):continue
+                    nn=norm(r.get("name",""))
+                    if nn and player in (nn,nn.split()[-1]):matches.append((tm,r["playerId"]))
+            if len(matches)==1:
+                tm,pid=matches[0]
+                claims.setdefault(tm,set()).add(pid)
+    out=[]
+    for tm,pids in claims.items():
+        if len(pids)!=1:continue
+        pid=next(iter(pids))
+        if (tm,pid) in blocked or not any(r["team"]==tm and r["playerId"]==pid and r["role"]=="G1" for r in roles):continue
+        out.append(dict(team=tm,playerId=pid,gameId=game["id"],eventStartsAt=game["startTimeUTC"],reportedAt=modified,kind="announced_goalie",positiveParticipationVerified=False))
+    return out
+
 def parse(x):
     g=x["game"]; now=M["stamp"](x["at"]); roster=x["roster"]
     flags,unknown=M["parse_report"](x["html"],g,roster,now)
@@ -50,6 +93,7 @@ def parse(x):
                     local.append(dict(team=team,playerId=pid,gameId=g["id"],eventStartsAt=g["startTimeUTC"],reportedAt=modified,role=role))
             if not valid:break
         if valid and len(seen)==20:roles.extend(local)
-    return dict(rows=flags,projectedRoles=roles,unmatchedNames=unknown,reportedAt=modified)
+    return dict(rows=flags,projectedRoles=roles,unmatchedNames=unknown,reportedAt=modified,announcedGoalies=announced_goalies(parser.blocks,teams,roster,roles,blocked,g,modified))
 if __name__=="__main__":
     print(json.dumps(parse(json.load(sys.stdin))))
+

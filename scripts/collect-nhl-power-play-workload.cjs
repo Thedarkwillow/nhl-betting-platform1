@@ -46,7 +46,7 @@ function urls(id){if(!/^\d{4}02\d{4}$/.test(id))throw Error("nhl_pp_game_id");co
 // Rehash and reparse all three sources plus the 36 verified reconstructed
 // skaters before reusing them. A bad retained fallback never prompts a replay.
 class RetainedGameHold extends Error {}
-const retainedHold=(code,detail)=>{const e=new RetainedGameHold(code);if(detail!==undefined)e.failureDetail=detail;throw e;};
+const retainedHold=(code,detail,proofDetail)=>{const e=new RetainedGameHold(code);if(detail!==undefined)e.failureDetail=detail;if(proofDetail!==undefined)e.proofDetail=proofDetail;throw e;};
 function retainedJson(b,code){try{return JSON.parse(b);}catch{retainedHold(code);}}
 async function retainedSpecialTeams(a,g,at){
  const base="morning/nhl-special-teams/v1",b=await a.read(base+"/"+g.eventId+".json",{missingOk:true});if(!b)return null;
@@ -65,7 +65,7 @@ async function retainedSpecialTeams(a,g,at){
   raw[name]=v;digests[name]=digest;
  }
  const box=retainedJson(raw.box,"special_teams_source_json"),landing=retainedJson(raw.landing,"special_teams_source_json");
- let parsed;try{parsed=P.parse(raw.event.toString("utf8"),box,landing,g);}catch(e){retainedHold(/^nhl_pp_[a-z0-9_]+$/.test(e?.message??"")?e.message:"special_teams_source_reparse",e?.failureDetail);}
+ let parsed;try{parsed=P.parse(raw.event.toString("utf8"),box,landing,g);}catch(e){retainedHold(/^nhl_pp_[a-z0-9_]+$/.test(e?.message??"")?e.message:"special_teams_source_reparse",e?.failureDetail,e?.proofDetail);}
  const skaters=d.players.filter(p=>p.pos!=="G"),byId=new Map(skaters.map(p=>[String(p.playerId),p]));
  if(parsed.length!==36||skaters.length!==36||byId.size!==36||parsed.some(p=>{
   const q=byId.get(p.playerId);return !q||q.pos!==p.position||
@@ -125,7 +125,7 @@ async function archiveVerified(a,k,g,rp,{raw,digests,parsed,retained,rawLocal=fa
 }
 async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedWindow=null,maxGames=8}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,reusedRawSources:0,rawSourceReadbacks:0,historicalAttemptHeld:0,failures:{},failureDetails:{}};
+ const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,reusedRawSources:0,rawSourceReadbacks:0,historicalAttemptHeld:0,failures:{},failureDetails:{},failureProofDetails:{}};
  if(protectedWindow(dt(at)))return {...out,status:"protected_window_skip"};
  const roleEvidence=new Map(),primary=eligible(rp,events,at,{identityEvidence:roleEvidence});
  if(!primary.length&&![...roleEvidence.values()].includes(null)){const schedule=await Schedule.collect(a,at,{clock,client,store,protectedWindow});out.scheduleRequests=schedule.requests;out.requests+=schedule.requests;out.scheduleFailures=schedule.failures;}
@@ -178,7 +178,7 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
    const parsed=retained?.parsed??P.parse(raw.event.toString("utf8"),JSON.parse(raw.box),JSON.parse(raw.landing),g);
    if(!await archiveVerified(a,k,g,rp,{raw,digests,parsed,retained,rawLocal:prior?.rawLocal,rawEvidence:prior?.rawEvidence},{clock,store,protectedWindow}))break;
    out.readbackGames++;if(retained)out.reusedSpecialTeams++;out.rows+=parsed.length;out.positivePp+=parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=parsed.filter(r=>r.ppSeconds===0).length;
-  }catch(e){const code=/^[a-z_0-9]+$/.test(e.message)?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;P.countFailureDetail(out.failureDetails,e);if(["http_401","http_403","http_429"].includes(code))break;}
+  }catch(e){const code=/^[a-z_0-9]+$/.test(e.message)?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;P.countFailureDetail(out.failureDetails,e,out.failureProofDetails);if(["http_401","http_403","http_429"].includes(code))break;}
  }
  return out;
 }
@@ -189,7 +189,7 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
 // evidence cannot become a receipt or force a live repeat.
 async function prewarmRetained(a,rp,events,{clock=now,store=null,protectedWindow=null}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),t=dt(at),out={status:"archive_only_pp_workload_reuse",eligibleGames:0,probed:0,alreadyArchived:0,alreadyClaimed:0,noRetainedEvidence:0,invalidRetainedEvidence:0,invalidRetainedReasons:{},invalidRetainedDetails:{},readbackGames:0,reusedSpecialTeams:0,reusedRawSources:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0};
+ const at=clock(),t=dt(at),out={status:"archive_only_pp_workload_reuse",eligibleGames:0,probed:0,alreadyArchived:0,alreadyClaimed:0,noRetainedEvidence:0,invalidRetainedEvidence:0,invalidRetainedReasons:{},invalidRetainedDetails:{},invalidRetainedProofDetails:{},readbackGames:0,reusedSpecialTeams:0,reusedRawSources:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0};
  if(protectedWindow(t))return {...out,status:"protected_window_skip"};
  const future=events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=t&&dt(e.startAt)>t+6*H&&dt(e.startAt)<=t+24*H);
  if(!future.length)return out;
@@ -210,7 +210,7 @@ async function prewarmRetained(a,rp,events,{clock=now,store=null,protectedWindow
     if(prior){
      const box=retainedJson(prior.raw.box,"nhl_pp_raw_source_json"),landing=retainedJson(prior.raw.landing,"nhl_pp_raw_source_json");
      try{parsed=P.parse(prior.raw.event.toString("utf8"),box,landing,g);}
-     catch(e){retainedHold(/^nhl_pp_[a-z0-9_]+$/.test(e?.message??"")?e.message:"nhl_pp_raw_source_reparse",e?.failureDetail);}
+     catch(e){retainedHold(/^nhl_pp_[a-z0-9_]+$/.test(e?.message??"")?e.message:"nhl_pp_raw_source_reparse",e?.failureDetail,e?.proofDetail);}
     }
    }
    if(parsed&&!rosterReconciles(g,parsed))retainedHold("position_roster_mismatch");
@@ -224,7 +224,7 @@ async function prewarmRetained(a,rp,events,{clock=now,store=null,protectedWindow
     // the same explicit counts-only allowlist as ordinary PP collection.
     const reason=/^(?:nhl_pp_|special_teams_)[a-z_0-9]+$/.test(e.message)||e.message==="position_roster_mismatch"?e.message:"retained_game_invalid";
     out.invalidRetainedReasons[reason]=(out.invalidRetainedReasons[reason]??0)+1;
-    P.countFailureDetail(out.invalidRetainedDetails,e);
+    P.countFailureDetail(out.invalidRetainedDetails,e,out.invalidRetainedProofDetails);
     continue;
    }
    throw e;

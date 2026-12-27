@@ -6,6 +6,8 @@ const {grade,isSport}=require("./morning-paper-calibration.cjs");
 const Q=require("./model-qualification.cjs");
 const dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const proposals=new WeakMap(),signature=p=>sha(Buffer.from(JSON.stringify(p)));
+const seal=p=>{proposals.set(p,signature(p));return p;};
+const archiveAccessHold=reason=>["r2_read_denied","r2_write_denied","r2_transport_failed","old_discovery_admission_held"].includes(reason);
 const PREFIX="morning/paper-cal-v1",LANES=["scheduled","deployment","underdog-scheduled","alltier-scheduled","alltier-deployment","alltier-underdog-scheduled"];
 const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
 const key=r=>JSON.stringify([r.sport,r.slot,r.platform,r.offerId,r.asOf]),stat=r=>JSON.stringify([r.sport,r.market,r.eventId,r.playerId]);
@@ -30,7 +32,11 @@ async function discoverOlder(a,targets,{now,clock=Date.now,allowed=async()=>fals
  const t=dt(now),before=day(dt(day(t)+"T12:00:00Z")-86400000),floor=day(dt(day(t)+"T12:00:00Z")-21*86400000);
  const result={rows:[],complete:new Set(),counts:{targetDates:0,completeDates:0,keysProbed:0,missing:0,sourceReads:0,cached:0,projectionRows:0,rejected:0,budgetLimited:0,resourceLimited:0,afterCapMissing:0,afterMemoryGuardMissing:0,presenceProbes:0,resourceReasons:{},rejectionReasons:{}}};
  const c=result.counts;
- if(!Number.isFinite(t)||!Number.isInteger(maxNewDocuments)||maxNewDocuments<1||maxNewDocuments>48||!(deadlineMs>0&&deadlineMs<=300000)||!await allowed())return result;
+ if(!Number.isFinite(t)||!Number.isInteger(maxNewDocuments)||maxNewDocuments<1||maxNewDocuments>48||!(deadlineMs>0&&deadlineMs<=300000))return result;
+ if(!await allowed()){
+  result.globalHold="old_discovery_admission_held";c.rejected++;c.rejectionReasons.old_discovery_admission_held=1;
+  historicalProofs.set(result,t);return result;
+ }
  const deadline=clock()+deadlineMs,needed=new Map(),byDate=new Map(),passed=new Set();
  for(const r of targets){
   const frozen=day(dt(r.asOf)),game=day(dt(r.startAt));
@@ -113,11 +119,11 @@ async function discoverOlder(a,targets,{now,clock=Date.now,allowed=async()=>fals
     else if(reason==="old_discovery_deadline_or_protection")c.budgetLimited++;
     else reject(["old_discovery_receipt","old_discovery_digest","old_discovery_projection","old_discovery_source",
       "old_discovery_readback","old_discovery_index_readback","old_discovery_admission_held","old_discovery_presence_contract",
-      "invalid_settlement_archive","r2_range_mismatch","r2_read_denied"].includes(reason)?reason:"source_or_archive_read_failed");
+      "invalid_settlement_archive","r2_range_mismatch","r2_read_denied","r2_write_denied","r2_transport_failed"].includes(reason)?reason:"source_or_archive_read_failed");
     complete=false;
-    // A failed admission check is a global hold, not a reason to start
-    // another large document under the same invalidated guard.
-    if(reason==="old_discovery_admission_held")break dates;
+    // A failed admission check or explicit archive access failure is global.
+    // Never replay it against a different date, range or original freeze.
+    if(archiveAccessHold(reason)){result.globalHold=reason;break dates;}
     break;
    }
   }
@@ -158,7 +164,10 @@ async function prepare(a,{rows,conflictedRows=[],finals,now,verifyRead,maxTarget
   // acquire archive write authority implicitly.
   const opts=historical??(process.env.GITHUB_REPOSITORY==="Thedarkwillow/nhl-betting-platform1"?{allowed:recoveryGuard()}:null);
   const discovery=opts?await discoverOlder(a,older,{...opts,now}):null;
-  if(discovery&&historicalProofs.get(discovery)===t){historicalRows=discovery.rows;count.olderDiscovery=discovery.counts;}
+  if(discovery&&historicalProofs.get(discovery)===t){
+   historicalRows=discovery.rows;count.olderDiscovery=discovery.counts;
+   if(discovery.globalHold){count.archiveAccessHold=discovery.globalHold;return seal({recovered:[],count,proofs:[],bindings:[]});}
+  }
   for(const r of older){if(discovery&&historicalProofs.get(discovery)===t&&discovery.complete.has(Q.gradeJoinKey(r)))addTarget(r);else bump("older_intraday_discovery_required");}
  }else for(const r of older)bump("older_intraday_discovery_required");
  if(targets.size>maxTargets)throw Error("exact_recovery_target_limit");
@@ -195,7 +204,10 @@ async function prepare(a,{rows,conflictedRows=[],finals,now,verifyRead,maxTarget
      if(prev&&!isDeepStrictEqual(prev.row,x)){found.set(k,{conflict:true});continue;}
      if(!prev)found.set(k,{row:x,digest:r.digest,receiptDigest:sha(rb),base});
     }
-   }catch{invalid=true;}
+   }catch(e){
+    if(archiveAccessHold(e?.message)){count.archiveAccessHold=e.message;return seal({recovered:[],count,proofs:[],bindings:[]});}
+    invalid=true;
+   }
   }
   for(const [k,r] of need){
    const f=found.get(k);
@@ -211,7 +223,7 @@ async function prepare(a,{rows,conflictedRows=[],finals,now,verifyRead,maxTarget
   if(![null,"push","void"].includes(Q.gradeOutcomeReason(r,r))){bump("invalid_terminal");continue;}
   recovered.push(r);bump("ready_"+r.outcome);
  }
- const result={recovered,count,proofs:[...new Map(recovered.map(r=>{const p=proofs.get(key(r));return [p.base+"|"+p.digest,p]})).values()],bindings:recovered.map(r=>{const p=proofs.get(key(r));return {gradeDigest:signature(r),frameDigest:p.digest,receiptDigest:p.receiptDigest};})};proposals.set(result,signature(result));return result;
+ const result={recovered,count,proofs:[...new Map(recovered.map(r=>{const p=proofs.get(key(r));return [p.base+"|"+p.digest,p]})).values()],bindings:recovered.map(r=>{const p=proofs.get(key(r));return {gradeDigest:signature(r),frameDigest:p.digest,receiptDigest:p.receiptDigest};})};return seal(result);
 }
 const {settlementBytes,immutableSettlement,readSettlement}=require("./settlement-archive.cjs");
 const chain=date=>PREFIX+"/assessments/exact-overdue/"+date+"/";

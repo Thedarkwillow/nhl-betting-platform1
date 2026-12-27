@@ -17,19 +17,25 @@ const THRESH={missingScheduled:0,boardMatchRate:{NBA:0.8,NHL:0.8,NFL:0.85}};
 const et=t=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York"}).format(new Date(t)).replace(/-/g,"");
 const pt=t=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Los_Angeles"}).format(new Date(t));
 async function scoreboard(sport,now,client){
- const days=sport==="NFL"?8:3,out=[];let requests=0;
+ const days=sport==="NFL"?8:3,out=[];let requests=0,verifiedDays=0;
  for(let k=0;k<days;k++){requests++;let j=null;
   try{const r=await client("https://site.api.espn.com/apis/site/v2/sports/"+LEAGUE[sport]+"/scoreboard?dates="+et(dt(now)+k*86400000),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(20000)});if(r.status===200)j=JSON.parse(await r.text());}catch{}
-  if(!j){out.unavailable=true;continue;}
+  if(!Array.isArray(j?.events))continue;
+  verifiedDays++;
   for(const e of j.events??[]){const c=e.competitions?.[0];if(c?.status?.type?.state!=="pre")continue;const s=dt(e.date);if(!(s>dt(now)+90*60000&&s<=dt(now)+HORIZON_H[sport]*3600000))continue;
    const teams=(c.competitors??[]).map(x=>canonicalTeam(sport,x.team?.abbreviation)).filter(Boolean);if(teams.length===2)out.push({startAt:e.date,teams});}}
- return {games:out,requests,unavailable:!!out.unavailable};
+ return {games:out,requests,verifiedDays,expectedDays:days};
 }
 // Pure: schedule games without an identity event for the same pair within 15 minutes.
-function scheduleCoverage(games,events){
+function scheduleCoverage(games,events,at=new Date().toISOString()){
  const ev=events.map(e=>({t:dt(e.startAt),k:e.teams.map(x=>canonicalTeam(e.sport,x.code)).sort().join("|")}));
- const missing=games.filter(g=>{const k=[...g.teams].sort().join("|");return !ev.some(e=>e.k===k&&Math.abs(e.t-dt(g.startAt))<=15*60000);});
- return {scheduled:games.length,withIdentity:games.length-missing.length,missing:missing.length,missingHoursAhead:missing.map(g=>Math.round((dt(g.startAt)-Date.now())/3600000))};
+ const missingReasons={},missing=games.filter(g=>{
+  const k=[...g.teams].sort().join("|"),t=dt(g.startAt),paired=ev.filter(e=>e.k===k);
+  if(paired.some(e=>Math.abs(e.t-t)<=15*60000))return false;
+  const reason=!paired.length?"no_canonical_team_pair":!Number.isFinite(t)||!paired.some(e=>Number.isFinite(e.t))?"same_pair_clock_unverified":"same_pair_clock_mismatch";
+  missingReasons[reason]=(missingReasons[reason]??0)+1;return true;
+ });
+ return {scheduled:games.length,withIdentity:games.length-missing.length,missing:missing.length,missingHoursAhead:missing.map(g=>Math.round((dt(g.startAt)-dt(at))/3600000)),missingReasons};
 }
 async function latestBoard(a,sport,now){
  for(let k=0;k<=2;k++){const d=pt(dt(now)-k*86400000);for(const slot of ["09","06"]){
@@ -50,24 +56,29 @@ function boardReplay(sport,doc,events,now){
  return {upcomingRows:rows.length,matched:by.matched??0,matchRate:rows.length?(by.matched??0)/rows.length:null,byStatus:by,unresolvedTeamCodes:codes.size,unresolvedCodes:[...codes].sort().slice(0,10)};
 }
 function verdict(sport,s,b){
- const reasons=[];if(s&&s.missing>THRESH.missingScheduled)reasons.push("scheduled_games_without_identity");
+ const reasons=[];if(["scoreboard_unavailable","scoreboard_partial"].includes(s?.status))reasons.push(s.status);
+ if(s&&s.missing>THRESH.missingScheduled)reasons.push("scheduled_games_without_identity");
  if(b&&b.upcomingRows>=20&&b.matchRate<THRESH.boardMatchRate[sport])reasons.push("board_replay_match_rate_low");
  if(b&&b.unresolvedTeamCodes)reasons.push("unresolved_team_codes");return reasons;
 }
 async function check(a,now,client){
  const ident=await require("./current-independent-identity.cjs").asOfIdentity(a,now),out={};let requests=0;
  for(const sport of SPORTS){const sb=await scoreboard(sport,now,client);requests+=sb.requests;
-  const events=ident.events.filter(e=>e.sport===sport),s=sb.unavailable&&!sb.games.length?null:scheduleCoverage(sb.games,events);
+  const events=ident.events.filter(e=>e.sport===sport),s={...scheduleCoverage(sb.games,events,now),sourceDaysVerified:sb.verifiedDays,sourceDaysExpected:sb.expectedDays};
+  if(sb.verifiedDays<sb.expectedDays)s.status=sb.verifiedDays?"scoreboard_partial":"scoreboard_unavailable";
   const board=await latestBoard(a,sport,now),b=board?{board:board.date+"/"+board.slot,...boardReplay(sport,board.doc,ident.events,now)}:null;
-  out[sport]={identityEvents:events.length,schedule:s??{status:"scoreboard_unavailable"},boardReplay:b??{status:"no_recent_board"},notReady:verdict(sport,s,b)};}
+  out[sport]={identityEvents:events.length,schedule:s,boardReplay:b??{status:"no_recent_board"},notReady:verdict(sport,s,b)};}
  return {bySport:out,requests};
 }
 async function run(a,{now=()=>new Date().toISOString(),client=fetch,checkOnly=false}={}){
  const at=now(),hour=Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hour12:false}).format(new Date(at)));
  const first=await check(a,at,client),receipt={kind:"public_capture_readiness_v1",at,first:first.bySport,repair:null,final:first.bySport,requests:first.requests,paidRequests:0,namesPrinted:0};
- const notReady=Object.entries(first.bySport).filter(([,v])=>v.notReady.length).map(([k])=>k);
+ // Scoreboard failure alone cannot be repaired by requesting identity data.
+ const notReady=Object.entries(first.bySport).filter(([,v])=>v.notReady.some(r=>!["scoreboard_unavailable","scoreboard_partial"].includes(r))).map(([k])=>k);
  if(notReady.length&&!checkOnly){const slot=hour===5?"repair":"manual";
-  try{const r=await require("./current-independent-identity.cjs").refresh(a,{slot,clock:()=>new Date().toISOString()});receipt.repair={slot,status:r.status,requests:r.requests,failures:r.failures??{},sports:notReady};receipt.requests+=r.requests??0;}
+  try{const r=await require("./current-independent-identity.cjs").refresh(a,{slot,clock:()=>new Date().toISOString()});receipt.repair={slot,status:r.status,requests:r.requests,failures:r.failures??{},sports:notReady,discoveryScope:r.requests===0?"no_new_requests":"all_sports",
+   discoveryStageCounts:Object.fromEntries(["nhl_schedule_matches","nhl_archived_schedule_matches","nba_espn_schedule_matches","nba_official_schedule_unmatched","nfl_espn_schedule_matches","nfl_schedule_unmatched"].filter(k=>Number.isSafeInteger(r.byStage?.[k])&&r.byStage[k]>=0).map(k=>[k,r.byStage[k]])),
+   readbackEvents:Array.isArray(r.events)?Object.fromEntries(SPORTS.map(s=>[s,r.events.filter(e=>e.sport===s).length])):null};receipt.requests+=r.requests??0;}
   catch(e){receipt.repair={slot,status:"refresh_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"};}
   const again=await check(a,new Date().toISOString(),client);receipt.final=again.bySport;receipt.requests+=again.requests;}
  receipt.ready=Object.values(receipt.final).every(v=>!v.notReady.length);

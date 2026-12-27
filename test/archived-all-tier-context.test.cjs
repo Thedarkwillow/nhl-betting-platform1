@@ -152,3 +152,44 @@ test("a corrupt older NHL fallback packet fails closed instead of admitting an u
  const ctx=await prepare(archive,board,[nhOffer],nhKnown,nhHistory);
  a.equal(ctx.teamMatchupShadow(nhOffer)??null,null);
 });
+
+test("NHL fallback counts exact market/tier denominators and reasons per inspected packet",async()=>{
+ const archive=memoryArchive(),board={sport:"NHL",observedAt:nhAt,date:"2026-12-27"};
+ await retainTeamProfile(archive,{hour:"13"});await retainTeamProfile(archive,{hour:"14",own:4});
+ const rows=[{...nhOffer},{...nhOffer,offerId:"other",playerId:"999",tier:"standard"},{...nhOffer,market:"assists",offerId:"unsupported"}];
+ const c=await attach(archive,board,rows,nhKnown,nhHistory),d=c.nhlTeamFallback;
+ a.equal(d.profileRead,"verified_packets");a.equal(d.packets,2);
+ a.equal(d.offers,2);a.equal(d.matched,1);a.equal(d.unmatched,1);a.equal(d.attempts,4);
+ a.deepEqual(d.reasons,{own_sample_insufficient:1,event_roster_unverified:2});
+ a.deepEqual(d.byTierMarket,{"goblin/sog":{offers:1,matched:1,unmatched:0},"standard/sog":{offers:1,matched:0,unmatched:1}});
+ a.ok(!JSON.stringify(d).includes("999"));
+});
+test("NHL fallback preserves eligible denominator when no verified profiles exist",async()=>{
+ const board={sport:"NHL",observedAt:nhAt,date:"2026-12-27"},rows=[{...nhOffer},{...nhOffer,market:"assists"}];
+ const c=await attach(memoryArchive(),board,rows,nhKnown,nhHistory);
+ a.equal(c.nhlTeamFallback.profileRead,"no_verified_packets");
+ a.equal(c.nhlTeamFallback.offers,1);a.equal(c.nhlTeamFallback.unmatched,1);a.equal(c.nhlTeamFallback.attempts,0);
+});
+test("NHL fallback reason callback does not alter exact preparation admission",async()=>{
+ const archive=memoryArchive(),P=require("../scripts/audit-nhl-shot-quality-context.cjs"),T=require("../src/nhl-reconciled-team-matchup.cjs");await retainTeamProfile(archive,{hour:"14"});
+ const p=await P.readProfiles(archive,nhAt),reasons=[],check=T.prepare(p,nhAt,nhHistory,nhKnown,x=>reasons.push(x));
+ a.deepEqual(check(nhOffer),T.prepare(p,nhAt,nhHistory,nhKnown)(nhOffer));
+ a.equal(check({...nhOffer,team:"UNK"}),null);
+ a.equal(check({...nhOffer,playerId:"999"}),null);
+ a.deepEqual(reasons,["team_unmatched","event_roster_unverified"]);
+ const r=[],none=T.prepare(p,nhAt,[],nhKnown,x=>r.push(x));
+ a.equal(none(nhOffer),null);a.deepEqual(r,["player_sample_insufficient"]);
+});
+test("NHL fallback retains an unmatched denominator for read or unexpected evaluation failure",async t=>{
+ const archive=memoryArchive(),board={sport:"NHL",observedAt:nhAt,date:"2026-12-27"};
+ const digest=await retainTeamProfile(archive,{hour:"14"}),orig=archive.read;
+ archive.read=async k=>k.endsWith("/"+digest+".json")?Buffer.from("corrupt"):orig(k);
+ const c=await attach(archive,board,[{...nhOffer}],nhKnown,nhHistory);
+ a.equal(c.nhlTeamFallback.profileRead,"profile_read_unverified");a.equal(c.nhlTeamFallback.offers,1);a.equal(c.nhlTeamFallback.unmatched,1);
+ archive.read=orig;
+ const T=require("../src/nhl-reconciled-team-matchup.cjs");
+ t.mock.method(T,"prepare",()=>()=>{throw Error("unexpected_private_detail");});
+ const d=await attach(archive,board,[{...nhOffer}],nhKnown,nhHistory);
+ a.equal(d.nhlTeamFallback.offers,1);a.equal(d.nhlTeamFallback.unmatched,1);a.equal(d.nhlTeamFallback.attempts,1);
+ a.deepEqual(d.nhlTeamFallback.reasons,{packet_evaluation_unverified:1});a.equal(d.features.nhlReconciledTeamMatchup,undefined);
+});

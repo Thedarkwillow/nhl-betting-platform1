@@ -51,3 +51,25 @@ test("club discovery keeps both imminent-game teams within the original four-tea
  const teams=S.targetTeams(games,at);
  assert.equal(teams.length,4);assert.deepEqual(new Set(teams.slice(0,2)),new Set(["NE","KC"]));assert.ok(!teams.includes("HOU"));
 });
+
+
+test("an explicitly invalid or conflicting modification clock cannot fall back to publication time",()=>{
+ const pub='<meta property="article:published_time" content="2026-12-20T13:00:00Z">';
+ const body='<h1>Jaguars vs Texans</h1><p>Example Quarterback will start against the Texans.</p>';
+ const mod=x=>'<meta property="article:modified_time" content="'+x+'">';
+ const read=m=>S.article(pub+m+body,url,at);
+ assert.equal(read("").modifiedAt,"2026-12-20T13:00:00.000Z");
+ assert.equal(read(mod("2026-12-20T13:15:00Z")).modifiedAt,"2026-12-20T13:15:00.000Z");
+ assert.equal(read(mod("2026-12-20T13:15:00Z")+mod("2026-12-20T08:15:00-05:00")).modifiedAt,"2026-12-20T13:15:00.000Z");
+ for(const bad of [
+  mod("2026-12-20T13:15:00Z")+mod("2026-12-20T15:00:00Z"),
+  mod("not-a-clock"),
+  mod("2026-12-20T13:15:00Z")+mod("not-a-clock"),
+  '<meta property="article:modified_time">',
+  '<script type="application/ld+json">{"dateModified":null}</script>',
+  '<script type="application/ld+json">{"dateModified":"2026-12-20T15:00:00Z"}</script>'+mod("2026-12-20T13:15:00Z")
+ ]) {
+  assert.equal(read(bad),null);
+  assert.equal(S.verifyRawArticle(Buffer.from(pub+bad+body),{...read(""),sourceSha256:S.sha(Buffer.from(pub+bad+body))}),false);
+ }
+});

@@ -35,18 +35,23 @@ function timestamp(html,kind){
  const clocks=[...new Set(found.map(dt))];
  return clocks.length===1?new Date(clocks[0]).toISOString():null;
 }
-function article(html,url,observedAt){
- if(!allowed(url)||typeof html!=="string"||html.length>5e6)return null;
+function article(html,url,observedAt,count=()=>{}){
+ const reject=reason=>{count(reason);return null;};
+ if(!allowed(url)||typeof html!=="string"||html.length>5e6)return reject("source_contract");
  const publishedAt=timestamp(html,"published"),modification=timestamp(html,"modified"),modifiedAt=modification===undefined?publishedAt:modification;
- if(!publishedAt||!modifiedAt||!(dt(publishedAt)<=dt(modifiedAt)&&dt(modifiedAt)<=dt(observedAt))||dt(observedAt)-dt(publishedAt)>72*H)return null;
+ if(publishedAt===undefined)return reject("publication_missing");
+ if(!publishedAt)return reject("publication_invalid");
+ if(!modifiedAt)return reject("modification_invalid");
+ if(!(dt(publishedAt)<=dt(modifiedAt)&&dt(modifiedAt)<=dt(observedAt)))return reject("clock_order_or_future");
+ if(dt(observedAt)-dt(publishedAt)>72*H)return reject("publication_stale");
  // Restrict content to the principal headline and initial article paragraphs, not navigation,
  // scripts, related story cards or free-form scraped roster guesses.
  const clean=html.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/gi,"");
  const h=/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(clean);
- if(!h)return null;
+ if(!h)return reject("headline_missing");
  const body=clean.slice(h.index+h[0].length).split(/<h[12]\b[^>]*>\s*(?:related|more news|latest news|featured)/i)[0];
  const paragraphs=[...body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].slice(0,30).map(x=>entity(x[1])).filter(x=>x.length>=15&&x.length<=2000);
- const headline=entity(h[1]);if(!headline||!paragraphs.length)return null;
+ const headline=entity(h[1]);if(!headline)return reject("headline_missing");if(!paragraphs.length)return reject("body_missing");
  return {url,publishedAt,modifiedAt,observedAt,headline,paragraphs,sourceSha256:sha(Buffer.from(html))};
 }
 function verifyRawArticle(raw,stored){

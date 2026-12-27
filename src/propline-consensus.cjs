@@ -183,7 +183,7 @@ function normalize(doc,sport,events,nfl,at,{lineup=null}={}){
      // still required; missing and ambiguous labels remain held.
      const alternate=label&&teamMatches.length===0?(sport==="NBA"?nbaTeamAlias(label,e):sport==="NFL"?nflTeamAlias(label,e):null):null;
      if(teamMatches.length!==1&&!alternate){count("player_team_unmatched",market);count(!label?"player_team_missing":teamMatches.length?"player_team_alias_ambiguous":"player_team_label_unrecognized",market);continue;}
-     const tm=(alternate?.team??teamMatches[0]).code,player=S.exactPlayer(sport,{player_id:q.player_id,player_name:q.description},S.team(sport,tm),bind);
+     const tm=(alternate?.team??teamMatches[0]).code,player=S.exactPlayer(sport,{player_id:q.player_id,player_name:q.description},S.team(sport,tm),bind,reason=>count(reason,market));
      if(!player){count("exact_player_identity_unmatched",market);continue;}
      if(alternate)count(alternate.reason,market);
      if(q.player_team!==g.home_team&&q.player_team!==g.away_team)count("player_team_exact_alias_matched",market);

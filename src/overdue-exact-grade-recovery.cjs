@@ -166,7 +166,13 @@ async function prepare(a,{rows,conflictedRows=[],finals,now,verifyRead,maxTarget
   const discovery=opts?await discoverOlder(a,older,{...opts,now}):null;
   if(discovery&&historicalProofs.get(discovery)===t){
    historicalRows=discovery.rows;count.olderDiscovery=discovery.counts;
-   if(discovery.globalHold){count.archiveAccessHold=discovery.globalHold;return seal({recovered:[],count,proofs:[],bindings:[]});}
+   if(discovery.globalHold){
+    count.archiveAccessHold=discovery.globalHold;
+    // Preserve the original count of held older rows even when the
+    // global access hold prevents any grade preparation in this attempt.
+    count.older_intraday_discovery_required=older.length;
+    return seal({recovered:[],count,proofs:[],bindings:[]});
+   }
   }
   for(const r of older){if(discovery&&historicalProofs.get(discovery)===t&&discovery.complete.has(Q.gradeJoinKey(r)))addTarget(r);else bump("older_intraday_discovery_required");}
  }else for(const r of older)bump("older_intraday_discovery_required");

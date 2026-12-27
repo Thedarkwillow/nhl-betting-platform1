@@ -194,12 +194,35 @@ async function fetcher(name){
  const {stdout}=await run("curl",["-fsS","--max-time","25","--max-filesize","4400000",site+name+".json"],{encoding:"buffer",maxBuffer:4500000});
  return stdout;
 }
+// Keep the established status/admission contract; classify only safe failure
+// stages and numeric curl status. Never log response bodies, URLs or stderr.
+function failure(stage,e){
+ const m=typeof e?.message==="string"?e.message:"";
+ const status=/^(invalid_|stale_|insufficient_)[a-z_]+$/.test(m)?m:"matchup_packet_unavailable";
+ if(stage==="receipt_lookup")return {status,reason:"archive_receipt_lookup_failed"};
+ if(stage==="source_fetch"){
+  const code=Number.isInteger(e?.code)?e.code:null;
+  if(code===22){
+   const stderr=typeof e.stderr==="string"?e.stderr:Buffer.isBuffer(e.stderr)?e.stderr.toString("utf8"):"";
+   const hit=/^curl: \(22\) The requested URL returned error: ([45]\d\d)\s*$/m.exec(stderr);
+   return {status,reason:"source_http_rejected",...(hit?{httpStatus:Number(hit[1])}:{})};
+  }
+  return {status,reason:code===28?"source_timeout":code===63?"source_size_limit":"source_transport_failed"};
+ }
+ if(e instanceof SyntaxError)return {status,reason:"source_json_invalid"};
+ if(m==="immutable_readback_mismatch")return {status,reason:"archive_readback_mismatch"};
+ return {status,reason:status==="matchup_packet_unavailable"?"archive_or_packet_failed":"packet_validation_rejected"};
+}
 async function collect(a,{clock=now,fetch=fetcher}={}){
  return Promise.all(Object.keys(files).map(async sport=>{
+  let stage="receipt_lookup";
   try{
    if(await a.read(base(sport,clock())+"/receipt.json",{missingOk:true}))return {sport,status:"existing_matchup_packet"};
-   return {sport,...await archivePacket(a,sport,await Promise.all(files[sport].map(fetch)),clock)};
-  }catch(e){return {sport,status:/^(invalid_|stale_|insufficient_)[a-z_]+$/.test(e.message)?e.message:"matchup_packet_unavailable"};}
+   stage="source_fetch";
+   const raw=await Promise.all(files[sport].map(fetch));
+   stage="packet_validation_archive";
+   return {sport,...await archivePacket(a,sport,raw,clock)};
+  }catch(e){return {sport,...failure(stage,e)};}
  }));
 }
 if(require.main===module)(async()=>{

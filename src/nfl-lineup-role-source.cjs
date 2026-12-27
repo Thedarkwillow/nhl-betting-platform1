@@ -26,13 +26,18 @@ function timestamp(html,kind){
   const a={};for(const m of tag[0].matchAll(/([a-zA-Z_:]+)\s*=\s*["']([^"']+)["']/g))a[m[1].toLowerCase()]=m[2];
   if(names.includes(a.property)||names.includes(a.name)||names.includes(a.itemprop))found.push(a.content);
  }
- for(const name of names)for(const m of html.matchAll(new RegExp('"'+name+'"\\s*:\\s*"([^"]+)"',"g")))found.push(m[1]);
- const clocks=[...new Set(found.filter(x=>typeof x==="string"&&/T.*(?:Z|[+-]\d\d:\d\d)$/.test(x)&&Number.isFinite(dt(x))).map(dt))];
+ // Distinguish a genuinely absent optional modification field from an
+ // explicitly malformed or contradictory clock. Never backdate an edited
+ // article by falling back to publication when the modification is unknown.
+ for(const name of names)for(const m of html.matchAll(new RegExp('"'+name+'"\\s*:\\s*(?:"([^"]*)"|([^"\\s,}]+))?',"g")))found.push(m[1]);
+ if(!found.length)return undefined;
+ if(found.some(x=>typeof x!=="string"||!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(x)||!Number.isFinite(dt(x))))return null;
+ const clocks=[...new Set(found.map(dt))];
  return clocks.length===1?new Date(clocks[0]).toISOString():null;
 }
 function article(html,url,observedAt){
  if(!allowed(url)||typeof html!=="string"||html.length>5e6)return null;
- const publishedAt=timestamp(html,"published"),modifiedAt=timestamp(html,"modified")??publishedAt;
+ const publishedAt=timestamp(html,"published"),modification=timestamp(html,"modified"),modifiedAt=modification===undefined?publishedAt:modification;
  if(!publishedAt||!modifiedAt||!(dt(publishedAt)<=dt(modifiedAt)&&dt(modifiedAt)<=dt(observedAt))||dt(observedAt)-dt(publishedAt)>72*H)return null;
  // Restrict content to the principal headline and initial article paragraphs, not navigation,
  // scripts, related story cards or free-form scraped roster guesses.

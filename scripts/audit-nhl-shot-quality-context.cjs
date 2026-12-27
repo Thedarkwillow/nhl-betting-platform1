@@ -98,8 +98,10 @@ async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=(
  return {...report,status:'research_profile_readback_verified',digest,readbackAt,indexAt,indexed};
 }
 // Only discover packets by their actual immutable availability clock, not game date.
-async function readProfiles(a,asOf){
+async function readProfiles(a,asOf,{maxPackets=1}={}){
  const at=dt(asOf);if(!Number.isFinite(at))throw Error('shot_profile_clock');
+ if(!Number.isSafeInteger(maxPackets)||maxPackets<1||maxPackets>3)throw Error('shot_profile_packet_limit');
+ const packets=[],digests=new Set();
  for(let h=0;h<=24;h++){
   const k=indexKey(at-h*H),b=await a.read(k,{missingOk:true});if(!b)continue;
   const i=JSON.parse(b);
@@ -123,8 +125,11 @@ async function readProfiles(a,asOf){
   seen.clear();
   for(const x of p.defense){if(!ids.has(x.teamId)||seen.has(x.teamId)||!Number.isSafeInteger(x.games)||x.games<MIN_GAMES||!events(x.eventIds,x.games,x.teamId)||![x.allowedUnblockedPerGame,x.allowedGeometricHighDangerPerGame].every(sane)||x.allowedGeometricHighDangerPerGame>x.allowedUnblockedPerGame)throw Error('shot_profile_defense');seen.add(x.teamId);}
   T.validate(p.teamMatchupGames,p.sources);
-  return {...p,digest:i.digest,availableAt:i.indexAt};
+  const packet={...p,digest:i.digest,availableAt:i.indexAt};
+  if(maxPackets===1)return packet;
+  if(!digests.has(i.digest)){packets.push(packet);digests.add(i.digest);}
+  if(packets.length===maxPackets)break;
  }
- return null;
+ return maxPackets===1?null:packets;
 }
 module.exports={scope,summarize,run,readProfiles};

@@ -128,6 +128,19 @@ function adjustment(parent,context,depth,rank=null,shot=null){
  const result=clamp(parent+ingredients.reduce((s,x)=>s+x.delta,0)/ingredients.length);
  return {status:"scored",result,ingredients,delta:result-parent};
 }
+// Preserve detached expected-starter research for V5 parent offers even
+// when the separate fresh board lane is unavailable. Counts never certify
+// confirmed participation, a score, or a usable model adjustment.
+function expectedStarterCoverage({board,parents,events,history,inputs,claimsFor,now}){
+ const E=require("../src/nba-expected-starter-research.cjs");
+ const offers=parents.map(p=>p.offer).filter(o=>dt(o.startAt)>now+15*MIN);
+ return E.diagnostics(E.audit({board,offers,events,history,historyRoles:inputs.nbaHistoryRoles??[],projectedRows:inputs.nbaProjectedRows??[],claimsFor}));
+}
+const unsupportedRoleStates=new Set(["no_archived_baseline","insufficient_workload_history","insufficient_power_play_workload_history","no_supported_current_condition","invalid_conditioned_distribution"]);
+function roleDisposition(count,context,adjusted){
+ const state=!adjusted?"elapsed_cutoff":adjusted.status==="scored"?"scored":adjusted.status==="availability_hold"?"availability_hold":unsupportedRoleStates.has(context?.status)?context.status:"other_unsupported_context";
+ bump(count,state);
+}
 async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const S=require("./challenger-pregame-snapshot.cjs"),V=require("./v5-pregame-rescore.cjs"),I=require("./current-independent-identity.cjs");
  const {dayClock}=require("./public-morning-readiness.cjs"),{immutable}=require("./morning-board-identity-join.cjs");
@@ -153,7 +166,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  for(const sport of sports){
   if(S.protectedWindow(clock()))return {status:"protected_window_skip",date};
   const pp=profileParents.filter(p=>p.row.sport===sport&&!seen.has(key(p.row)));
-  const count=summary[sport]={selected:pp.length,sourceClaims:0,sourceDigests:0,changed:0,scored:0,held:0,noSupportedContext:0,depthRows:0,nbaStarterHistory:0,shotZoneSupported:0,nbaPickRollSupported:0,nbaPickRollDisposition:null};
+  const count=summary[sport]={selected:pp.length,sourceClaims:0,sourceDigests:0,changed:0,scored:0,held:0,noSupportedContext:0,depthRows:0,nbaStarterHistory:0,shotZoneSupported:0,nbaPickRollSupported:0,nbaPickRollDisposition:null,roleDispositions:{}};
   if(!pp.length)continue;
   const board={sport,date,observedAt:at};
   const statuses=await readStatuses(a,board),pv=sport==="NHL"?await preview.read(a,at):[];
@@ -170,10 +183,14 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   for(const p of pp){const c=bind(p.offer);claims.set(key(p.row),c);for(const x of c){claimIds.add(x.playerId);if(hash(x.digest))claimDigests.add(x.digest);}}
   count.sourceClaims=[...claims.values()].filter(x=>x.length).length;count.sourceDigests=claimDigests.size;
   const hist=[...history(root,at,{context:true,sport}),...(inputs.lineupPresenceRows??[]),...(inputs.lineupMarketRows??[])].filter(r=>markets.has(r.market)&&(squads.has(sport==="NFL"?D.canon(r.team):r.team)||claimIds.has(String(r.playerId))));
+  if(sport==="NBA"){
+   try{count.nbaExpectedStarterCoverage=expectedStarterCoverage({board,parents:pp,events,history:hist,inputs,claimsFor:o=>claims.get(key(o))??[],now:clock()});}
+   catch{count.nbaExpectedStarterCoverage={status:"projection_research_unavailable",researchOnly:true,approved:false};}
+  }
   const nflDocs=sport==="NFL"&&count.sourceClaims?readDocs(root,[year-1,year],{notAfter:at,allowMissing:true}):[];
   const ix=M.index(hist,at,sport,{...inputs,nflDocs,qbRows:roleEvidence.history?.doc.rows??[]});
   for(const p of pp){
-   if(!(dt(p.offer.startAt)>clock()+15*MIN))continue;
+   if(!(dt(p.offer.startAt)>clock()+15*MIN)){roleDisposition(count.roleDispositions,null,null);continue;}
    const parent=p.row.pHigher.v5_pregame,ctx=claims.get(key(p.row))??[],dp=depth.get(key(p.row)),d=dp?.row&&String(dp.row.playerId)===String(p.offer.playerId)&&String(dp?.row?.eventId)===String(p.offer.eventId)&&dp.row.team===p.offer.team?dp.row:null;
    if(d)count.depthRows++;
    const base={higher:parent,lower:1-parent,tie:0};
@@ -182,6 +199,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
    const shot=inputs.shotZoneLookup?.(p.offer)??null;if(shot)count.shotZoneSupported++;
    const pickRoll=inputs.nbaPickRollLookup?.(p.offer)??null;if(pickRoll)count.nbaPickRollSupported++;
    const adjusted=adjustment(parent,contextual,d,rank,shot);
+   roleDisposition(count.roleDispositions,contextual,adjusted);
    if(adjusted.status==="availability_hold"){count.held++;continue;}
    if(adjusted.status!=="scored"){count.noSupportedContext++;continue;}
    const result=Math.round(adjusted.result*1e5)/1e5;
@@ -211,5 +229,4 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  return {status:"role_workload_archive_readback",date,summary,priorProfiles,parentSelection,parentJoin,timelyRows:archived,paidRequests:0,researchOnly:true};
 }
 if(require.main===module)run(require("./morning-board-identity-join.cjs").archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"role_workload_failed",reason:/^[a-z_]+$/.test(e?.message??"")?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={run,adjustment,latestParents,uniqueOffers,bindParentOffers,readDepth,rankContrast};
-
+module.exports={run,adjustment,latestParents,uniqueOffers,bindParentOffers,readDepth,rankContrast,expectedStarterCoverage,roleDisposition};

@@ -238,7 +238,7 @@ async function readGradeDay(a,date,at){
  return {sources:newest.doc.sources,rows:newest.doc.rows.map(x=>earliest.get(gradeSignature(x))),readbackAt:newest.readbackAt,receiptDigest:newest.digest};
 }
 async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWindow=()=>true,
- readCommitted=require("./full-context-consensus-fit-finals.cjs").readCommitted,onPhase=()=>{}}={}){
+ readCommitted=null,onPhase=()=>{}}={}){
  const started=clock(),out={status:"grade_not_attempted",date,verified:0,missing:0,rejected:0,observationRows:0,gradedRows:0,paidRequests:0,rawRowsPublished:0};
  if(protectedWindow(started)||typeof root!=="string"||! /^[a-f0-9]{40}$/.test(graderRevision??"")||
    dt(date+"T00:00:00Z")+UTC_DAY+AGE>started)return {...out,status:"protected_or_invalid_grade_scope"};
@@ -253,7 +253,10 @@ async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWind
  if(!d.rows.length)return {...out,status:old.length?"grade_observations_missing_after_receipt":"no_verified_pregame_receipts"};
  const finals=require("./full-context-consensus-fit-finals.cjs");
  onPhase("grade_official_final_read");
- const f=readCommitted(root,d.rows,gradedAt,{clock,deadlineMs:90000,maxBytes:1500000000});
+ const f=await (readCommitted?readCommitted(root,d.rows,gradedAt,{clock,deadlineMs:90000,maxBytes:1500000000}):
+  finals.readCommittedResumable(a,root,d.rows,gradedAt,{clock,deadlineMs:90000,maxBytes:1500000000,protectedWindow}));
+ if(f.complete===false)return {...out,status:"grade_final_projection_pending",finalFiles:f.counts.files,finalBytes:f.counts.bytes,completedChunks:f.completedChunks,reusedChunks:f.reusedChunks,checkpointBytes:f.checkpointBytes};
+ if(f.complete===true)Object.assign(out,{completedChunks:f.completedChunks,reusedChunks:f.reusedChunks,checkpointBytes:f.checkpointBytes});
  onPhase("grade_final_reconcile");
  const independent=finals.facts(f.entries,d.rows,gradedAt);
  const g=finals.gradeExact(d.rows,independent,gradedAt);
@@ -339,5 +342,6 @@ async function fitArchivedDays(a,{clock=Date.now,protectedWindow=()=>true,lookba
  return {...out,...await publishFit(a,p.pairs,{clock,protectedWindow})};
 }
 module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays};
+
 
 

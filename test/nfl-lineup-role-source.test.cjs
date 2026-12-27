@@ -112,3 +112,29 @@ test("real news collector retains counts-only article exclusions and one exact r
  assert.equal(r.requests,calls.length);assert.equal(r.sourceArticles,1);
  assert.ok(!JSON.stringify(r).includes("Example Quarterback"));
 });
+
+
+test("club discovery never spends the four-team cap on later kickoffs instead of earlier eligible games",()=>{
+ const games=[
+  {teams:["NE","KC"],startAt:"2026-12-20T14:40:00Z"},
+  {teams:["SF","SEA"],startAt:"2026-12-20T14:45:00Z"},
+  {teams:["ARI","ATL"],startAt:"2026-12-20T19:30:00Z"},
+  {teams:["BAL","BUF"],startAt:"2026-12-20T19:45:00Z"}
+ ];
+ assert.deepEqual(new Set(S.targetTeams(games,at)),new Set(["NE","KC","SF","SEA"]));
+});
+test("known wrong-week headlines never displace current-week exact-game status links",()=>{
+ const base="https://www.nfl.com/news/",ev=S.exactEvents([event],at);
+ const wrong=base+"jaguars-texans-week-15-quarterback-active",current=base+"jaguars-texans-week-16-inactives",unclear=base+"jaguars-texans-quarterback-update";
+ assert.deepEqual(S.prioritizeLinks([wrong,unclear,current],ev,at),[current,unclear,wrong]);
+});
+
+test("same-kickoff club selection rotates whole games across run hours under unchanged index cap",()=>{
+ const games=[["ARI","ATL"],["BAL","BUF"],["NE","KC"]].map(teams=>({teams,startAt:"2026-12-20T20:00:00Z"}));
+ const first=S.targetTeams(games,at),second=S.targetTeams(games,"2026-12-20T15:00:00Z");
+ for(const actual of [first,second]){
+  assert.equal(actual.length,4);
+  assert.equal(games.filter(g=>g.teams.every(t=>actual.includes(t))).length,2);
+ }
+ assert.notDeepEqual(new Set(first),new Set(second));
+});

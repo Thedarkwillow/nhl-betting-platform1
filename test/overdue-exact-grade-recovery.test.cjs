@@ -253,3 +253,46 @@ test("oversized archive and resident memory holds have separate reasons and neve
  a.equal(p.count.olderDiscovery.resourceLimited,2);
  a.deepEqual(p.count.olderDiscovery.resourceReasons,{settlement_archive_too_large:2});
 });
+
+test("explicit archive denial globally holds older discovery and never starts another source or freeze read",async tctx=>{
+ for(const reason of ["r2_read_denied","r2_write_denied","r2_transport_failed"]){
+  const x=olderFixture();
+  let reads=0,denied=false,after=0;
+  const original=x.arc.read;
+  x.arc.read=async k=>{if(denied)after++;return original(k);};
+  const p=await prepare(x.arc,{rows:[{...x.r,outcome:"pending"},{...row,outcome:"pending"}],finals:[x.f,final],now:t,verifyRead:()=>true,
+   historical:{allowed:async()=>true,clock:()=>Date.parse(t),read:async()=>{reads++;denied=true;throw Error(reason);}}});
+  a.equal(reads,1);a.equal(after,0);a.equal(p.recovered.length,0);
+  a.equal(p.count.olderDiscovery.rejectionReasons[reason],1);
+  a.equal(p.count.archiveAccessHold,reason);
+  a.equal(p.count.olderDiscovery.completeDates,0);
+  const result=await append(x.arc,p,{now:t,clock:()=>Date.parse(t),allowed:async()=>true});
+  a.equal(result.rows,0);a.equal(after,0);
+ }
+});
+
+test("denied one-byte archive presence probe never tries subsequent dates",async tctx=>{
+ const x=olderFixture();let probes=0;
+ tctx.mock.method(process,"memoryUsage",()=>({rss:5*1024**3}));
+ x.arc.readRange=async()=>{probes++;throw Error("r2_read_denied");};
+ const p=await x.prepareOlder();
+ a.equal(probes,1);a.equal(p.count.olderDiscovery.keysProbed,0);
+ a.equal(p.count.olderDiscovery.completeDates,0);a.equal(p.count.archiveAccessHold,"r2_read_denied");
+ a.equal(p.recovered.length,0);
+});
+
+test("an explicit archive denial while reading an original freeze stops all further lanes",async()=>{
+ const arc=setup();let calls=0;
+ arc.read=async()=>{calls++;throw Error("r2_read_denied");};
+ const p=await run(arc);
+ a.equal(calls,1);a.equal(p.recovered.length,0);a.equal(p.count.archiveAccessHold,"r2_read_denied");
+ a.equal((await append(arc,p,{now:t,allowed:async()=>true})).rows,0);a.equal(calls,1);
+});
+
+test("a denied initial older admission also holds recent originals without archive reads",async()=>{
+ const x=olderFixture();let calls=0;
+ const p=await prepare(x.arc,{rows:[{...x.r,outcome:"pending"},{...row,outcome:"pending"}],finals:[x.f,final],now:t,verifyRead:()=>true,
+  historical:{allowed:async()=>{calls++;return false;},clock:()=>Date.parse(t)}});
+ a.equal(calls,1);a.equal(x.arc.reads.size,0);
+ a.equal(p.recovered.length,0);a.equal(p.count.archiveAccessHold,"old_discovery_admission_held");
+});

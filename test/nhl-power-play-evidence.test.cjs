@@ -251,7 +251,7 @@ t("next-day archive-only PP prewarm reuses exact retained workload now, never cl
  a.equal(rows.length,36);a.equal(rows.filter(x=>x.workload.value===0).length,34);a.ok(rows.every(x=>x.availableAt===at));
  const denied=new Map(),badArchive={read:async k=>denied.get(k)??null,putIfAbsent:async(k,b)=>{if(denied.has(k))return false;denied.set(k,b);return true;}};
  const retained=specialTeamsSummary(denied,f);denied.set(retained.base+"/official-totals/"+eventId+"/event-"+retained.digests.event,Buffer.from("bad"));
- const failed=await C.prewarmRetained(badArchive,rp,events,opts);a.equal(failed.readbackGames,0);a.equal(failed.invalidRetainedEvidence,1);a.equal(failed.requests,0);
+ const failed=await C.prewarmRetained(badArchive,rp,events,opts);a.equal(failed.readbackGames,0);a.equal(failed.invalidRetainedEvidence,1);a.equal(failed.requests,0);a.deepEqual(failed.invalidRetainedReasons,{special_teams_source_readback:1});
  a.equal([...denied.keys()].some(k=>k.includes("/attempts/")||k.includes("/nhl-pp-workload-v1/games/")),false);
  // A prior ordinary same-day claim cannot be bypassed; no archive-only writes.
  const claim="morning/nhl-pp-workload-v1/games/"+eventId+"/attempts/"+at.slice(0,10)+".json";
@@ -448,9 +448,10 @@ t("archive-only PP prewarm replays exact historical and local raw triples withou
  const events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T15:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
  const localBase="morning/nhl-pp-workload-v1/games/"+eventId;
  const histBase="morning/nhl-power-play-history/v1/sources/"+eventId;
- for(const [local,broken] of [[true,null],[false,null],[true,"bytes"],[false,"scope"],[false,"late"],[true,"parse"],[true,"claim"],[false,"absent"]]){
+ for(const [local,broken] of [[true,null],[false,null],[true,"bytes"],[false,"scope"],[false,"late"],[true,"parse"],[true,"position"],[true,"claim"],[false,"absent"]]){
   const landing=structuredClone(f.landing);if(broken==="parse")landing.gameState="LIVE";
-  const raw={event:Buffer.from(f.html),box:Buffer.from(JSON.stringify(f.game)),landing:Buffer.from(JSON.stringify(landing))};
+  const box=structuredClone(f.game);if(broken==="position")box.playerByGameStats.awayTeam.forwards[0].position="D";
+  const raw={event:Buffer.from(f.html),box:Buffer.from(JSON.stringify(box)),landing:Buffer.from(JSON.stringify(landing))};
   const digests=Object.fromEntries(Object.entries(raw).map(([k,b])=>[k,require("crypto").createHash("sha256").update(b).digest("hex")]));
   const base=local?localBase:histBase,locator=local?base+"/raw-sources-v1/receipt.json":base+"/receipt.json";
   const m=new Map(Object.entries(raw).map(([k,b])=>[base+"/"+k+"-"+digests[k],b]));
@@ -465,6 +466,9 @@ t("archive-only PP prewarm replays exact historical and local raw triples withou
   a.equal(r.reusedRawSources,broken?0:1);
   a.equal(r.invalidRetainedEvidence,broken&&broken!=="claim"&&broken!=="absent"?1:0);
   a.equal(r.noRetainedEvidence,broken==="absent"?1:0);
+  const reason=({bytes:"nhl_pp_raw_source_readback",scope:"nhl_pp_raw_source_receipt",late:"nhl_pp_raw_source_receipt",parse:"nhl_pp_final_identity",position:"nhl_pp_sweater_name_identity_position"})[broken];
+  a.deepEqual(r.invalidRetainedReasons,reason?{[reason]:1}:{});
+  a.deepEqual(r.invalidRetainedDetails,broken==="position"?{position_c_vs_d:1}:{});
   a.equal(m.has(claim),!broken||broken==="claim");
   a.equal(m.has(localBase+"/receipt.json"),!broken);
   if(!broken){

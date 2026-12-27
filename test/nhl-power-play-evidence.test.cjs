@@ -352,8 +352,13 @@ t("direct PP rejection retains exact raw triple; next UTC day reparses without a
  const d=JSON.parse(receipt);
  for(const name of ["event","box","landing"])a.equal(require("crypto").createHash("sha256").update(m.get(base.replace("/raw-sources-v1","")+"/"+name+"-"+d.digests[name])).digest("hex"),d.digests[name]);
  const later="2026-12-21T00:01:00Z";
+ a.deepEqual(x.failureProofDetails,{shootout_fifth_single_winner_skater_no_assists_other:1});
+ const pre=await C.prewarmRetained(arc,rp,[{...events[0],startAt:"2026-12-21T15:00:00Z"}],{...opts,clock:()=>later});
+ a.equal(pre.requests,0);a.equal(pre.readbackGames,0);a.equal(pre.invalidRetainedEvidence,1);
+ a.deepEqual(pre.invalidRetainedProofDetails,{shootout_fifth_single_winner_skater_no_assists_other:1});
+ a.equal(m.has("morning/nhl-pp-workload-v1/games/"+eventId+"/attempts/"+later.slice(0,10)+".json"),false);
  const y=await C.collect(arc,rp,events,{...opts,clock:()=>later,client:async()=>{throw Error("duplicate_provider_call")}});
- a.equal(y.requests,0);a.equal(y.readbackGames,0);a.equal(y.reusedRawSources,1);a.deepEqual(y.failures,{nhl_pp_shootout_fifth_bucket:1});a.deepEqual(y.failureDetails,{shootout_fifth_goals_nonempty:1});
+ a.equal(y.requests,0);a.equal(y.readbackGames,0);a.equal(y.reusedRawSources,1);a.deepEqual(y.failures,{nhl_pp_shootout_fifth_bucket:1});a.deepEqual(y.failureDetails,{shootout_fifth_goals_nonempty:1});a.deepEqual(y.failureProofDetails,{shootout_fifth_single_winner_skater_no_assists_other:1});
 });
 
 t("ordinary PP collector reuses exact retained historical raw triple, but corrupted receipt cannot force source repeat",async()=>{
@@ -512,4 +517,64 @@ t("historical marker appearing after local claim still blocks new provider reque
  const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
  const r=await C.collect(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async()=>{throw Error("unexpected_write")},client:async()=>{throw Error("duplicate_provider_call")}});
  a.equal(r.historicalAttemptHeld,1);a.equal(r.requests,0);a.equal(r.readbackGames,0);a.equal(m.size,2);
+});
+
+t("same-team goalie rejection emits a bounded proof stage without changing the roster hold",()=>{
+ const cases=[
+  ["goalie_summary_scoring_columns",f=>{f.html=f.html.replace('<td>G</td><td>A</td><td>P</td>','<td>G</td><td>P</td><td>A</td>');}],
+  ["goalie_summary_name",f=>{f.html=f.html.replace('KEEPER, GOALIE','OTHER, GOALIE');}],
+  ["goalie_summary_total_mismatch",f=>{f.game.playerByGameStats.awayTeam.goalies[0].toi="59:00";}],
+  ["goalie_summary_strength_zero",f=>{f.html=f.html.replace('60:00</td><td>1</td><td>60:00</td><td>02:00</td><td>00:00</td><td>58:00','60:00</td><td>1</td><td>60:00</td><td>00:00</td><td>00:00</td><td>60:00');}],
+  ["goalie_box_position",f=>{f.game.playerByGameStats.awayTeam.goalies[0].position="D";}],
+  ["goalie_summary_sweater_position",f=>{f.game.playerByGameStats.awayTeam.goalies[0].sweaterNumber=1;}],
+  ["goalie_summary_clock_invalid",f=>{f.game.playerByGameStats.awayTeam.goalies[0].toi=null;}]
+ ];
+ const details={},proof={};
+ for(const [reason,mutate] of cases){
+  const f=goalieAssistFixture();mutate(f);
+  a.throws(()=>P.parse(f.html,f.game,f.landing,f.expected),e=>{
+   a.equal(e.message,"nhl_pp_goal_identity_roster");a.equal(e.failureDetail,"goal_assist_same_team_goalie_box");
+   a.equal(e.proofDetail,reason);P.countFailureDetail(details,e,proof);return true;
+  });
+ }
+ a.deepEqual(details,{goal_assist_same_team_goalie_box:cases.length});
+ a.deepEqual(proof,Object.fromEntries(cases.map(([name])=>[name,1])));
+ P.countFailureDetail(details,{message:"nhl_pp_goal_identity_roster",failureDetail:"goal_assist_same_team_goalie_box",proofDetail:"private_player"},proof);
+ a.equal(Object.keys(proof).length,cases.length);
+});
+
+t("nonempty fifth SO bucket remains held with a fixed shape diagnostic",()=>{
+ function shootout(){
+  const f=fixture();
+  f.game.periodDescriptor={number:5,periodType:"SO"};f.landing.periodDescriptor={number:5,periodType:"SO"};
+  f.game.awayTeam.score=2;f.game.homeTeam.score=1;
+  const first=f.landing.summary.scoring[0].goals;
+  f.landing.summary.scoring=[
+   {periodDescriptor:{number:1,periodType:"REG"},goals:first},
+   {periodDescriptor:{number:2,periodType:"REG"},goals:[{playerId:101,teamAbbrev:{default:"BBB"},strength:"ev",assists:[]}]},
+   {periodDescriptor:{number:3,periodType:"REG"},goals:[]},
+   {periodDescriptor:{number:4,periodType:"OT"},goals:[]},
+   {periodDescriptor:{number:5,periodType:"SO"},goals:[{playerId:1,teamAbbrev:{default:"AAA"},strength:"so",assists:[]}]}
+  ];
+  return f;
+ }
+ for(const [reason,change] of [
+  ["shootout_fifth_single_winner_skater_no_assists_so",()=>{}],
+  ["shootout_fifth_single_winner_skater_no_assists_missing",g=>{delete g[0].strength;}],
+  ["shootout_fifth_single_winner_skater_no_assists_ev",g=>{g[0].strength="ev";}],
+  ["shootout_fifth_single_winner_skater_no_assists_other",g=>{g[0].strength="raw";}],
+  ["shootout_fifth_single_assists_present",g=>{g[0].assists=[{playerId:2}];}],
+  ["shootout_fifth_single_assists_missing",g=>{delete g[0].assists;}],
+  ["shootout_fifth_single_team_not_final_winner",g=>{g[0].teamAbbrev.default="BBB";g[0].playerId=101;}],
+  ["shootout_fifth_single_skater_unverified",g=>{g[0].playerId=999;}],
+  ["shootout_fifth_multiple_rows",g=>{g.push({...g[0]});}],
+  ["shootout_fifth_single_row_invalid",g=>{g[0]=null;}]
+ ]){
+  const f=shootout(),details={},proof={};change(f.landing.summary.scoring[4].goals);
+  a.throws(()=>P.parse(f.html,f.game,f.landing,f.expected),e=>{
+    a.equal(e.message,"nhl_pp_shootout_fifth_bucket");a.equal(e.failureDetail,"shootout_fifth_goals_nonempty");
+    P.countFailureDetail(details,e,proof);return true;
+  });
+  a.deepEqual(details,{shootout_fifth_goals_nonempty:1});a.deepEqual(proof,{[reason]:1});
+ }
 });

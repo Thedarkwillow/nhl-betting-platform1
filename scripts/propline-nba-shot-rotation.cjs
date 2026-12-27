@@ -108,7 +108,26 @@ async function collect(archive,{request,store,clock,events=[],root=require("./bu
  const at=clock(),report={status:"source_attempts_completed",games:0,rejected:{},rejectionDetails:{},paidRequests:0,rawRowsPublished:0};
  if(protectedWindow(at))return {...report,status:"protected_window_skip"};
  const k="morning/nba-shot-zone-paper-v1/"+at.slice(0,10)+"/propline";
- if(await archive.read(k+"/receipt.json",{missingOk:true}))return {...report,status:"existing_shot_packet_no_refetch"};
+ const priorReceipt=await archive.read(k+"/receipt.json",{missingOk:true});
+ if(priorReceipt){
+  // A present receipt closes the daily source slot, even if corrupt. Read
+  // only this exact packet (not the whole history) before reporting coverage.
+  // New game counts remain zero; retained counts are explicitly separate.
+  const held=reason=>({...report,status:"existing_shot_packet_invalid_no_refetch",existingPacketHold:reason});
+  let r;try{r=decoded(priorReceipt);}catch{return held("receipt_schema");}
+  if(r?.kind!=="nba_shot_zone_paper_receipt_v1"||typeof r.sha256!=="string"||!/^[a-f0-9]{64}$/.test(r.sha256)||typeof r.readbackAt!=="string"||!Number.isFinite(dt(r.readbackAt)))return held("receipt_schema");
+  if(dt(r.readbackAt)>dt(at))return held("receipt_future_clock");
+  let raw;try{raw=await archive.read(k+"/"+r.sha256+".json",{missingOk:true});}catch{return held("packet_read_failed");}
+  if(!raw)return held("packet_missing");
+  if(sha(raw)!==r.sha256)return held("packet_digest");
+  let p;try{p=P.validate(decoded(raw));}catch{return held("packet_contract");}
+  if(p.observedAt.slice(0,10)!==at.slice(0,10)||dt(p.observedAt)>dt(r.readbackAt))return held("packet_receipt_clock");
+  if(p.games.some(g=>g.coordinateFrame!==F))return held("packet_frame");
+  return {...report,status:"existing_shot_packet_no_refetch",existingGames:p.games.length,
+   existingPlayerCharts:p.games.reduce((s,g)=>s+g.rows.length,0),
+   existingAttempts:p.games.reduce((s,g)=>s+g.rows.reduce((t,r)=>t+r.zones.reduce((u,z)=>u+z[0],0),0),0),
+   packetSha256:r.sha256,readbackAt:r.readbackAt};
+ }
  if(await archive.read(k+"/source-claim.json",{missingOk:true}))return {...report,status:"already_claimed"};
  // Check independent local finals before claiming the one daily discovery.
  // An empty/missing local archive cannot select a genuine game. It should

@@ -17,9 +17,12 @@ const nhlAlias=t=>typeof t==="string"&&Object.hasOwn(NHL_TEAMS.aliases,t);
 const expandedNhlAlias=t=>nhlAlias(t)&&!["TB","LA","NJ","SJ"].includes(t);
 const team=(s,t)=>s==="NHL"?(nhlAlias(t)?NHL_TEAMS.aliases[t]:t):(s==="NFL"?{LA:"LAR",JAC:"JAX",WSH:"WAS",AZ:"ARI"}:s==="NBA"?{NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",UTAH:"UTA",WSH:"WAS",PHO:"PHX",BRK:"BKN"}:{})[t]??t;
 const canonName=x=>typeof x==="string"?x.normalize("NFC").trim().replace(/\s+/g," ").toLowerCase():null;
-const ids=(s,x)=>s==="NBA"&&/^00[26]\d{7}$/.test(String(x))?String(x).replace(/^0+/,""):String(x);
+// JSON source IDs must be exact scalar values. String coercion admits arrays
+// and can round unsafe numbers before the independent game identity join.
+const numericId=x=>typeof x==="string"&&/^\d+$/.test(x)&&/[1-9]/.test(x)||typeof x==="number"&&Number.isSafeInteger(x)&&x>0;
+const ids=(s,x)=>!numericId(x)?null:s==="NBA"&&/^00[26]\d{7}$/.test(String(x))?String(x).replace(/^0+/,""):String(x);
 function exactEvent(g,sport,events,nfl,at,count=()=>{}){
- if(!g||!g.source_game_id||!/^\d+$/.test(String(g.source_game_id))||!/^\d{4}-\d{2}-\d{2}$/.test(g.game_date??"")||!Array.isArray(g.teams)||g.teams.length!==2||g.teams.filter(t=>t.home===true).length!==1||g.teams.filter(t=>t.home===false).length!==1){count("game_contract_unverified");return null;}
+ if(!g||!numericId(g.source_game_id)||!/^\d{4}-\d{2}-\d{2}$/.test(g.game_date??"")||!Array.isArray(g.teams)||g.teams.length!==2||g.teams.filter(t=>t.home===true).length!==1||g.teams.filter(t=>t.home===false).length!==1){count("game_contract_unverified");return null;}
  const pair=side=>team(sport,g.teams.find(t=>t.home===side).team_abbr);
  const validPair=values=>values.every(x=>typeof x==="string"&&x.length>0)&&new Set(values).size===2;
  const sourceCodes=[pair(true),pair(false)];
@@ -34,15 +37,22 @@ function exactEvent(g,sport,events,nfl,at,count=()=>{}){
       [...sourceCodes,...codes].some(t=>!NHL_TEAMS.canonical.includes(t)))return false;
   return ["home","away"].every(side=>team(sport,e.teams.find(t=>t.homeAway===side).code)===pair(side==="home"));
  };
- const matches=events.filter(e=>e.sport===sport&&Array.isArray(e.roster)&&e.teams?.length===2&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(at)<dt(e.startAt)-900000&&eastern.format(new Date(e.startAt))===g.game_date&&eventPair(e));
+ const sameSport=events.filter(e=>e.sport===sport);
+ const verified=sameSport.filter(e=>Array.isArray(e.roster)&&e.teams?.length===2&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(at)<dt(e.startAt)-900000);
+ const sameId=sport==="NFL"?[]:verified.filter(e=>ids(sport,e.eventId)===ids(sport,g.source_game_id));
+ const missingNhlId=()=>{
+  if(sport!=="NHL"||sameId.length)return;
+  count("nhl_source_game_id_current_scope_missing");
+  const capturedDay=eastern.format(new Date(at));
+  count(g.game_date<capturedDay?"nhl_source_game_date_before_capture_day":g.game_date>capturedDay?"nhl_source_game_date_after_capture_day":"nhl_source_game_date_on_capture_day");
+  count(sameSport.some(e=>ids(sport,e.eventId)===ids(sport,g.source_game_id))?"nhl_source_game_id_retained_outside_verified_scope":"nhl_source_game_id_absent_retained_scope");
+ };
+ const matches=verified.filter(e=>eastern.format(new Date(e.startAt))===g.game_date&&eventPair(e));
  if(!matches.length){
   count("no_current_exact_team_date_identity");
-  // Keep the original exact event gate. Classify the first missing stage
-  // without exposing any team, source ID or clock, or repairing a conflict.
-  const sameSport=events.filter(e=>e.sport===sport),verified=sameSport.filter(e=>Array.isArray(e.roster)&&e.teams?.length===2&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(at)<dt(e.startAt)-900000);
+  // Counts-only first-failure reasons, without exposing any IDs or clocks.
   const samePair=verified.filter(e=>eventPair(e));
-  const sameId=sport==="NFL"?[]:verified.filter(e=>ids(sport,e.eventId)===ids(sport,g.source_game_id));
-  if(sport==="NHL"&&!sameId.length)count("nhl_source_game_id_current_scope_missing");
+  missingNhlId();
   if(!sameSport.length)count("no_current_sport_identity");
   else if(!verified.length)count("current_identity_proof_or_clock_unverified");
   else if(sameId.length===1&&!samePair.includes(sameId[0]))count("source_game_id_team_pair_conflict");
@@ -55,7 +65,7 @@ function exactEvent(g,sport,events,nfl,at,count=()=>{}){
   const found=nfl.flatMap(x=>hash(x.digest)&&dt(x.doc?.observedAt)<=dt(at)?(x.doc.games??[]).filter(z=>String(z.espnEventId)===String(g.source_game_id)&&String(z.gameId)===String(e.eventId)&&dt(z.startAt)===dt(e.startAt)&&z.completedScoreObserved===false&&team(sport,z.home)===pair(true)&&team(sport,z.away)===pair(false)).map(z=>({event:e,nflGame:z,nfl:x})):[]);
   return found.length===1?found:[];
  });
- if(possible.length!==1){count(possible.length?"event_crosswalk_ambiguous":"event_source_id_crosswalk_missing");return null;}return possible[0];
+ if(possible.length!==1){if(!possible.length)missingNhlId();count(possible.length?"event_crosswalk_ambiguous":"event_source_id_crosswalk_missing");return null;}return possible[0];
 }
 function exactPlayer(sport,p,t,match,count=()=>{}){
  const {event:e,nflGame:game,nfl}=match,source=String(p.player_id??"");

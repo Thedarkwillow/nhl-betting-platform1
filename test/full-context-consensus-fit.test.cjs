@@ -216,6 +216,10 @@ test("closed-day independently graded receipt uses exact original packet, offici
  const entry={sport:"NHL",digest:h("final archive"),commit:rev,committedAt:known,doc:{kind:"nhl_official_recent_final_stats_v1",observedAt:at,games:[game]}};
  let clock=start+240*T,entries=[entry];
  const opts={root:"/fixture",clock:()=>clock,protectedWindow:()=>false,graderRevision:rev,readCommitted:()=>({entries,counts:{files:entries.length,bytes:100}})};
+ const before=a.s.size;
+ const partial=await A.gradeDay(a.archive,date,{...opts,readCommitted:async()=>({complete:false,entries,counts:{files:10,bytes:20},completedChunks:1,reusedChunks:0,checkpointBytes:50})});
+ assert.equal(partial.status,"grade_final_projection_pending");assert.equal(partial.gradedRows,0);assert.equal(a.s.size,before);
+ assert.equal(await A.readGradeDay(a.archive,date,iso(clock)),null);
  const g=await A.gradeDay(a.archive,date,opts);
  assert.equal(g.status,"independent_same_score_grade_readback_verified");assert.equal(g.gradedRows,1);
  assert.equal(g.verified,1);assert.equal(g.missing,287);
@@ -442,5 +446,34 @@ test("a final scan that exceeds its deadline on the last read or empty discovery
   assert.throws(()=>FF.readCommitted(root,targets,at,{clocks:()=>map,clock:()=>t++<3?0:5,deadlineMs:5}),/consensus_fit_final_budget/);
   t=0;
   assert.throws(()=>FF.readCommitted(root,targets,at,{clocks:()=>new Map(),clock:()=>t++?5:0,deadlineMs:5}),/consensus_fit_final_budget/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("bounded final projection resumes immutable complete chunks and invalidates changed membership",async()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),root=fs.mkdtempSync(path.join(os.tmpdir(),"same-score-resume-"));
+ const dir="research/pickfinder-public-validation-v1/nba-final-history",map=new Map(),store=new Map(),targets=[{sport:"NBA",market:"points",eventId:"22600999",playerId:"123"}],at="2026-12-27T15:00:00Z";
+ const archive={read:async k=>store.get(k)??null,putIfAbsent:async(k,b)=>{if(store.has(k))return false;store.set(k,Buffer.from(b));return true;}};
+ function add(n,first){const raw=bytes({gameId:22600999,rows:[{playerId:"123",points:n}],padding:"x".repeat(12000)}),file=dir+"/"+sha(raw)+".json";fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true});fs.writeFileSync(path.join(root,file),raw);map.set(file,{first,commit:rev});return raw.length;}
+ try{
+  const n=add(1,"2026-12-27T13:00:00Z");add(2,"2026-12-27T14:00:00Z");
+  const opts={clock:()=>0,clocks:()=>map,chunkBytes:n+1,maxBytes:n*2-1,protectedWindow:()=>false};
+  const first=await FF.readCommittedResumable(archive,root,targets,at,opts);
+  assert.equal(first.complete,false);assert.equal(first.entries.length,0);assert.equal(first.completedChunks,1);
+  const next=await FF.readCommittedResumable(archive,root,targets,at,{...opts,maxBytes:n*3});
+  assert.equal(next.complete,true);assert.equal(next.reusedChunks,1);assert.equal(next.entries.length,2);
+  const reference=FF.readCommitted(root,targets,at,{clock:()=>0,clocks:()=>map,maxBytes:n*3});
+  assert.deepEqual(next.entries,reference.entries);
+  const different=await FF.readCommittedResumable(archive,root,[{...targets[0],playerId:"other"}],at,{...opts,maxBytes:n*3});
+  assert.equal(different.reusedChunks,0);assert.equal(different.complete,true);
+  assert.ok(different.entries.every(e=>!e.doc.rows.length));
+  const protectedCount=store.size;
+  const hold=await FF.readCommittedResumable(archive,root,targets,at,{...opts,protectedWindow:()=>true});
+  assert.equal(hold.complete,false);assert.equal(store.size,protectedCount);
+  map.delete([...map.keys()][0]);
+  const changed=await FF.readCommittedResumable(archive,root,targets,at,{...opts,maxBytes:n*3});
+  assert.equal(changed.complete,true);assert.equal(changed.entries.length,1);
+  const index=[...store.keys()].find(k=>k.endsWith("/index.json"));store.set(index,bytes({bad:true}));
+  map.clear();add(1,"2026-12-27T13:00:00Z");add(2,"2026-12-27T14:00:00Z");
+  await assert.rejects(FF.readCommittedResumable(archive,root,targets,at,{...opts,maxBytes:n*3}),/consensus_fit_final_projection/);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

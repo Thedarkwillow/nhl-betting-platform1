@@ -62,13 +62,13 @@ function exactEvent(g,sport,events,nfl,at,count=()=>{}){
  }
  const possible=matches.flatMap(e=>{
   if(sport!=="NFL")return ids(sport,e.eventId)===ids(sport,g.source_game_id)?[{event:e,nflGame:null,nfl:null}]:[];
-  const found=nfl.flatMap(x=>hash(x.digest)&&dt(x.doc?.observedAt)<=dt(at)?(x.doc.games??[]).filter(z=>String(z.espnEventId)===String(g.source_game_id)&&String(z.gameId)===String(e.eventId)&&dt(z.startAt)===dt(e.startAt)&&z.completedScoreObserved===false&&team(sport,z.home)===pair(true)&&team(sport,z.away)===pair(false)).map(z=>({event:e,nflGame:z,nfl:x})):[]);
+  const found=nfl.flatMap(x=>hash(x.digest)&&dt(x.doc?.observedAt)<=dt(at)?(x.doc.games??[]).filter(z=>numericId(z.espnEventId)&&String(z.espnEventId)===String(g.source_game_id)&&typeof z.gameId==="string"&&typeof e.eventId==="string"&&z.gameId===e.eventId&&dt(z.startAt)===dt(e.startAt)&&z.completedScoreObserved===false&&team(sport,z.home)===pair(true)&&team(sport,z.away)===pair(false)).map(z=>({event:e,nflGame:z,nfl:x})):[]);
   return found.length===1?found:[];
  });
  if(possible.length!==1){if(!possible.length)missingNhlId();count(possible.length?"event_crosswalk_ambiguous":"event_source_id_crosswalk_missing");return null;}return possible[0];
 }
 function exactPlayer(sport,p,t,match,count=()=>{}){
- const {event:e,nflGame:game,nfl}=match,source=String(p.player_id??"");
+ const {event:e,nflGame:game,nfl}=match,source=typeof p.player_id==="string"?p.player_id:"";
  const reject=reason=>{count("player_identity_"+reason);return null;};
  const base=sport==="NBA"?/^nba:(\d+)$/:sport==="NHL"?/^nhl:(\d+)$/:/^espn(?:\.nfl)?:(\d+)$/;
  const m=source.match(base);if(!m)return reject("source_id_invalid");
@@ -77,7 +77,7 @@ function exactPlayer(sport,p,t,match,count=()=>{}){
  if(sport==="NFL"){
   // These staged checks are the original exact weekly ESPN/GSIS predicate,
   // with one counts-only first-failure reason. No suffix or fuzzy admission.
-  const found=(nfl.doc.rosters??[]).filter(r=>String(r.espnId)===pid);
+  const found=(nfl.doc.rosters??[]).filter(r=>numericId(r.espnId)&&String(r.espnId)===pid);
   if(!found.length)return reject("nfl_espn_id_missing");
   const week=found.filter(r=>Number(r.week)===Number(game.week));
   if(!week.length)return reject("nfl_week_mismatch");
@@ -89,7 +89,7 @@ function exactPlayer(sport,p,t,match,count=()=>{}){
   if(!rows.length)return reject("nfl_name_mismatch");
   const ids=new Set(rows.map(r=>r.gsisId));if(ids.size!==1)return reject("nfl_gsis_ambiguous");pid=[...ids][0];
  }
- const byId=e.roster.filter(x=>String(x.playerId)===pid);
+ const byId=e.roster.filter(x=>(sport==="NFL"?typeof x.playerId==="string":numericId(x.playerId))&&String(x.playerId)===pid);
  if(!byId.length)return reject("roster_id_missing");
  if(byId.length!==1)return reject("roster_id_ambiguous");
  const player=byId[0];

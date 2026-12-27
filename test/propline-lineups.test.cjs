@@ -356,3 +356,45 @@ test("an uncounted free call with an identical quota receipt continues, and the 
  assert.equal(r.status,"completed");assert.equal(r.quotaFailure,undefined);assert.equal(r.requests,3);assert.equal(r.odds.NBA.status,"readback_verified");
  const next=await C.collect(a,opts);assert.notEqual(next.status,"provider_hold");assert.notEqual(next.status,"quota_prior_call_unverified");assert.equal(calls,3);
 });
+
+
+test("NHL lineup joins exact registry aliases while requiring original official ID, game date, sides and player roster",()=>{
+ const aliases={UTAH:"UTA",MON:"MTL",NAS:"NSH",WAS:"WSH",CLS:"CBJ",VEG:"VGK"};
+ for(const [alias,code] of Object.entries(aliases)){
+  const x=nhl(),g=x.doc.games[0],home=g.teams[0];
+  x.e.teams=structuredClone(x.e.teams);x.e.teams[0].code=code;x.e.teams[1].code="BOS";
+  for(const p of x.e.roster)p.team=p.team==="AAA"?code:"BOS";
+  g.teams[1].team_abbr="BOS";
+  home.team_abbr=alias;
+  let r=S.normalize(x.doc,"NHL",[x.e],[],at);
+  assert.equal(r.matched,1,alias);assert.equal(r.rows.length,6,alias);
+  assert.equal(r.diagnostics.counts.nhl_registry_expanded_alias_event_matched,1);
+  assert.equal(r.rows.filter(p=>p.team===code).length,3);
+  assert.ok(r.rows.every(p=>p.positiveParticipationVerified===false));
+  const wrong=structuredClone(x.doc);wrong.games[0].source_game_id="2026020124";
+  assert.equal(S.normalize(wrong,"NHL",[x.e],[],at).rows.length,0);
+  const date=structuredClone(x.doc);date.games[0].game_date="2026-12-21";
+  assert.equal(S.normalize(date,"NHL",[x.e],[],at).rows.length,0);
+  const reversed=structuredClone(x.doc);for(const t of reversed.games[0].teams)t.home=!t.home;
+  assert.equal(S.normalize(reversed,"NHL",[x.e],[],at).rows.length,0);
+  assert.equal(S.normalize(x.doc,"NHL",[{...x.e,identityProofs:[h]}],[],at).rows.length,0);
+  const changed=structuredClone(x.doc);changed.games[0].teams[0].players[0].player_name="Different Player";
+  assert.equal(S.normalize(changed,"NHL",[x.e],[],at).rows.length,5);
+  const missing=structuredClone(x.doc);delete missing.games[0].teams[0].team_abbr;
+  assert.equal(S.normalize(missing,"NHL",[x.e],[],at).rows.length,0);
+  const duplicate=structuredClone(x.doc);duplicate.games[0].teams[1].team_abbr=alias;
+  assert.equal(S.normalize(duplicate,"NHL",[x.e],[],at).rows.length,0);
+ }
+});
+
+test("NHL lineup coverage distinguishes absent official ID from conflicting team pair without admitting either",()=>{
+ const x=nhl();
+ x.doc.games[0].teams[0].team_abbr="ZZZ";
+ let r=S.normalize(x.doc,"NHL",[x.e],[],at);
+ assert.equal(r.rows.length,0);
+ assert.equal(r.diagnostics.counts.source_game_id_team_pair_conflict,1);
+ x.doc.games[0].source_game_id="2026020999";
+ r=S.normalize(x.doc,"NHL",[x.e],[],at);
+ assert.equal(r.rows.length,0);
+ assert.equal(r.diagnostics.counts.nhl_source_game_id_current_scope_missing,1);
+});

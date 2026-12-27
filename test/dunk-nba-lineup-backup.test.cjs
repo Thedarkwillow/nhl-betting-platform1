@@ -48,6 +48,28 @@ test("automatic trigger requires retained valid primary hold; waits near game wi
  r.map.set("morning/propline-lineups-v1/quota_hold/2026-12-26.json",Buffer.from(JSON.stringify({status:"free_quota_unverified",observedAt:"2026-12-26T00:10:00Z"})));
  const z=await B.runNear(r,opts);a.equal(z.requests,1);a.equal(calls,1);
 });
+// Real reader receipt shape; no mocked positive participation, and no
+// provider request occurs unless a recent exact expected five is read back.
+const hash=b=>require("node:crypto").createHash("sha256").update(b).digest("hex");
+function primaryReceipt(r,{event=e,reported="2026-12-26T23:28:00Z",retained="2026-12-26T23:29:00Z",scope="CHA",kind="expected",count=5}={}){
+ const k="morning/propline-lineups-v1/NBA/"+new Date(Math.floor(Date.parse(reported)/900000)*900000).toISOString().slice(0,16).replace("T","/").replace(":","/");
+ const raw=Buffer.from("{\"test\":true}\n"),sourceDigest=hash(raw);
+ const rows=event.roster.filter(x=>x.team===scope).slice(0,count).map(p=>({sport:"NBA",eventId:event.eventId,startAt:event.startAt,team:scope,playerId:p.playerId,providerRole:"starter",providerStatus:kind,kind:kind==="expected"?null:"nba_published_starter",role:kind==="expected"?null:"starter",positivePregameRosterVerified:kind==="confirmed",positiveParticipationVerified:false,identityDigests:event.identityProofs,reportedAt:reported,observedAt:reported}));
+ const b=Buffer.from(JSON.stringify({kind:"restricted_propline_lineups_v1",sport:"NBA",sourceUrl:"https://api.prop-line.com/v1/sports/basketball_nba/lineups",sourceDigest,observedAt:reported,positiveParticipationVerified:false,rows}));
+ const digest=hash(b);r.map.set(k+"/raw-"+sourceDigest+".json",raw);r.map.set(k+"/"+digest+".json",b);r.map.set(k+"/receipt.json",Buffer.from(JSON.stringify({kind:"restricted_propline_lineup_receipt_v1",digest,retainedAt:retained})));
+}
+test("recent exact expected primary five triggers one late free backup even without a provider hold",async()=>{
+ const r=archive();primaryReceipt(r);let t=Date.parse(at),calls=0,when;
+ const z=await B.runNear(r,{now:()=>t,sleep:async ms=>{t+=ms;},env,identity:async()=>[e],pull:async()=>{calls++;when=t;return {requests:1,maxFreeCreditsReserved:2};},requireHold:true});
+ a.equal(calls,1);a.equal(z.requests,1);a.equal(when,Date.parse(start)-21*60000);a.equal(z.pulls[0].triggerReason,"primary_expected_five");
+});
+test("no automatic backup on stale, partial, mismatched or confirmed-only primary receipt",async()=>{
+ for(const options of [{reported:"2026-12-26T23:05:00Z",retained:"2026-12-26T23:06:00Z"},{count:4},{event:{...e,eventId:"22601217"}},{kind:"confirmed"}]){
+  const r=archive();primaryReceipt(r,options);let t=Date.parse(at),calls=0;
+  const z=await B.runNear(r,{now:()=>t,sleep:async ms=>{t+=ms;},env,identity:async()=>[e],pull:async()=>{calls++;return {requests:1};},requireHold:true});
+  a.equal(calls,0);a.equal(z.requests,0);
+ }
+});
 test("unverified quota hold prevents another distinct time slot after uncertain first result",async()=>{
  const r=archive();let calls=0;const client=async()=>{calls++;throw Error("unknown");};
  await B.collect(r,{clock:()=>at,events:[e],primary:[],client,protect:()=>false,env});
@@ -62,4 +84,26 @@ test("missing provider credits headers holds further calls even if response body
  a.equal((await B.collect(r,opts)).status,"free_quota_response_unverified");
  a.equal((await B.collect(r,opts)).status,"unverified_free_quota_hold");
  a.equal(calls,1);a.equal((await B.read(r,at)).length,0);
+});
+
+test("corrupt latest expected-five packet cannot trigger fallback",async()=>{
+ const r=archive();primaryReceipt(r);
+ const raw=[...r.map.keys()].find(k=>k.includes("/raw-"));r.map.set(raw,Buffer.from("{}"));
+ let t=Date.parse(at),calls=0;
+ const z=await B.runNear(r,{now:()=>t,sleep:async ms=>{t+=ms;},env,identity:async()=>[e],pull:async()=>{calls++;},requireHold:true});
+ a.equal(z.status,"primary_evidence_read_failed");a.equal(calls,0);
+});
+test("an expected five cannot authorize fallback with roster conflicts or invalid native IDs",async()=>{
+ for(const event of [{...e,roster:[...e.roster,{...e.roster[0],team:"NYK"}]},{...e,roster:e.roster.map((p,i)=>i===0?{...p,playerId:"invalid"}:p)}]){
+  const r=archive();primaryReceipt(r,{event});
+  let t=Date.parse(at),calls=0;
+  const z=await B.runNear(r,{now:()=>t,sleep:async ms=>{t+=ms;},env,identity:async()=>[event],pull:async()=>{calls++;},requireHold:true});
+  a.equal(z.requests,0);a.equal(calls,0);
+ }
+});
+
+test("late primary readback gets one bounded archive-only recheck before request cutoff",async()=>{
+ const r=archive();let t=Date.parse(at),calls=0,when;
+ const z=await B.runNear(r,{now:()=>t,sleep:async ms=>{t+=ms;if(t===Date.parse(start)-20*60000)primaryReceipt(r,{reported:"2026-12-26T23:31:00Z",retained:"2026-12-26T23:34:30Z"});},env,identity:async()=>[e],pull:async()=>{calls++;when=t;return {requests:1,maxFreeCreditsReserved:2};},requireHold:true});
+ a.equal(calls,1);a.equal(when,Date.parse(start)-20*60000);a.equal(z.pulls[0].triggerReason,"primary_expected_five");
 });

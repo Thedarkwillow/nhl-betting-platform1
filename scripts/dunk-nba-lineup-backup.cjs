@@ -82,6 +82,31 @@ async function read(a,at){
 // no paid wallet or paid plan. At most four two-credit date-wide calls/day;
 // atomically reserve both daily and monthly credits even on uncertain responses.
 function approved(env,at){return env.NBA_DUNK_LINEUPS_FREE_ONLY_CONFIRMED==="1"&&env.NBA_DUNK_LINEUPS_FREE_MONTH===day(dt(at)).slice(0,7)&&/^\d+$/.test(env.NBA_DUNK_LINEUPS_FREE_REMAINING??"")&&Number(env.NBA_DUNK_LINEUPS_FREE_REMAINING)>=2&&Number(env.NBA_DUNK_LINEUPS_FREE_REMAINING)<=500;}
+// Automatic fallback is justified by a retained primary access/quota hold,
+// OR by an actual recent primary expected-five receipt for this exact game.
+// A successful primary request can still lack confirmed starters. Absence,
+// stale or partial expected lineups are not evidence of a missing five.
+async function primaryFallbackReason(a,events,at){
+ const base="morning/propline-lineups-v1/",utc=at.slice(0,10);
+ const [global,daily]=await Promise.all([a.read(base+"source_access_hold.json",{missingOk:true}),a.read(base+"quota_hold/"+utc+".json",{missingOk:true})]);
+ const holds=[global,daily].filter(Boolean).map(x=>JSON.parse(x));
+ if(holds.some(x=>clock(x.observedAt)<=dt(at)&&([401,403].includes(x.status)||["free_quota_unverified",429].includes(x.status)&&x.observedAt.slice(0,10)===utc)))return "primary_verified_hold";
+ const projectedRows=[],diagnostics={};
+ const primary=await require("./role-propline-archive-reader.cjs").readPrimaryLineups(a,"NBA",at,{diagnostics,projectedRows});
+ if(diagnostics.propLineLineupReceiptVerified!==1)return null;
+ const confirmed=new Set(primary.filter(x=>x.providerStatus==="confirmed"&&!x.reportScope).map(sameTeam));
+ for(const e of current(events,at)){
+  if(clock(e.startAt)-dt(at)>45*M||clock(e.startAt)-dt(at)<19*M)continue;
+  for(const t of e.teams){
+   const tm=team(t.code),k=sameTeam({eventId:e.eventId,startAt:e.startAt,team:tm});
+   if(confirmed.has(k))continue;
+   const rows=projectedRows.filter(x=>sameTeam(x)===k&&clock(x.observedAt)>=clock(e.startAt)-32*M&&clock(x.retainedAt)<=dt(at)&&dt(at)-clock(x.retainedAt)<=15*M);
+   if(rows.length!==5||new Set(rows.map(x=>String(x.playerId))).size!==5||new Set(rows.map(x=>x.digest)).size!==1||!valid(rows[0].digest))continue;
+   if(rows.every(x=>{const id=pid(x.playerId);return id!==null&&e.roster.filter(p=>pid(p.playerId)===id).length===1&&e.roster.some(p=>pid(p.playerId)===id&&team(p.team)===tm);}))return "primary_expected_five";
+  }
+ }
+ return null;
+}
 async function collect(a,{clock:now=()=>new Date().toISOString(),env=process.env,client=fetch,events=null,primary=null,protect=protectedWindow}={}){
  const at=now(),out={status:"not_attempted",requests:0,maxFreeCreditsReserved:0,paidRequests:0,rawRowsPublished:0};
  if(protect(dt(at)))return {...out,status:"protected_window_skip"};
@@ -142,27 +167,42 @@ async function runNear(a,{now=()=>Date.now(),sleep=ms=>new Promise(r=>setTimeout
  if(protectedWindow(now()))return {...out,status:"protected_window_skip"};
  if(!approved(env,initial)||!env.NBA_DUNKAPI_API_KEY)return {...out,status:"free_allowance_or_credential_unverified"};
  identity??=async at=>(await require("./current-independent-identity.cjs").read(a,at)).events;
- // The independent automatic job complements the existing primary job
- // only while the primary has an actual current hold. Manual dispatch may
- // also recover missing teams after the primary attempt.
- if(requireHold){
-  const base="morning/propline-lineups-v1/",utc=initial.slice(0,10);
-  const [global,daily]=await Promise.all([a.read(base+"source_access_hold.json",{missingOk:true}),a.read(base+"quota_hold/"+utc+".json",{missingOk:true})]);
-  const holds=[global,daily].filter(Boolean).map(x=>JSON.parse(x));
-  if(!holds.some(x=>clock(x.observedAt)<=dt(initial)&&([401,403].includes(x.status)||["free_quota_unverified",429].includes(x.status)&&x.observedAt.slice(0,10)===utc)))return {...out,status:"primary_hold_not_verified"};
- }
+ // The ordinary primary near-game pull targets 24 minutes before tipoff.
+ // Delay backup until 21 minutes before tipoff, then look for a fresh
+ // verified primary receipt. Existing 19-minute request and 15-minute
+ // readback boundaries, free-only budget and primary precedence remain.
  const stop=now()+50*M,done=new Set();
+ let missingPrimaryEvidence=false;
  while(now()<stop&&!protectedWindow(now())){
   const at=new Date(now()).toISOString(),events=await identity(at);
-  const next=current(events,at).filter(e=>!done.has(dt(e.startAt))&&dt(e.startAt)-now()>=19*M&&Math.max(now(),dt(e.startAt)-27*M)<stop).sort((a,b)=>dt(a.startAt)-dt(b.startAt))[0];
-  if(!next)break;const when=Math.max(now(),dt(next.startAt)-27*M);
+  const next=current(events,at).filter(e=>!done.has(dt(e.startAt))&&dt(e.startAt)-now()>=19*M&&Math.max(now(),dt(e.startAt)-21*M)<stop).sort((a,b)=>dt(a.startAt)-dt(b.startAt))[0];
+  if(!next)break;const when=Math.max(now(),dt(next.startAt)-21*M);
   if(protectedWindow(when))break;if(when>now())await sleep(when-now());
   done.add(dt(next.startAt));
   if(protectedWindow(now())||now()>stop)break;
-  const r=await pull(a,{clock:()=>new Date(now()).toISOString(),env,events:await identity(new Date(now()).toISOString())});
-  out.pulls.push(r);out.requests+=r.requests??0;out.freeCreditsReserved+=r.maxFreeCreditsReserved??0;
+  let currentAt=new Date(now()).toISOString(),fresh=await identity(currentAt);
+  let triggerReason="manual";
+  if(requireHold){
+   const check=()=>primaryFallbackReason(a,fresh.filter(e=>dt(e.startAt)===dt(next.startAt)),currentAt);
+   try{
+    triggerReason=await check();
+    // A primary source request may be complete but its immutable readback
+    // can arrive slightly after T-21. One archive-only recheck at T-20
+    // leaves the original T-19 request and T-15 receipt deadlines intact.
+    const recheckAt=dt(next.startAt)-20*M;
+    if(!triggerReason&&now()<recheckAt&&recheckAt<stop&&!protectedWindow(recheckAt)){
+     await sleep(recheckAt-now());
+     if(protectedWindow(now())||now()>=stop||now()>dt(next.startAt)-19*M)break;
+     currentAt=new Date(now()).toISOString();fresh=await identity(currentAt);
+     triggerReason=await check();
+    }
+   }catch{return {...out,status:"primary_evidence_read_failed"};}
+   if(!triggerReason){missingPrimaryEvidence=true;continue;}
+  }
+  const r=await pull(a,{clock:()=>new Date(now()).toISOString(),env,events:fresh});
+  out.pulls.push({...r,triggerReason});out.requests+=r.requests??0;out.freeCreditsReserved+=r.maxFreeCreditsReserved??0;
  }
- return {...out,status:out.pulls.length?"backup_attempts_completed":"no_near_verified_nba_events"};
+ return {...out,status:out.pulls.length?"backup_attempts_completed":missingPrimaryEvidence?"primary_hold_not_verified":"no_near_verified_nba_events"};
 }
 if(require.main===module)runNear(require("./morning-board-identity-join.cjs").archiveFrom(process.env)).then(x=>console.log(JSON.stringify(x))).catch(()=>{console.error("NBA backup failed closed");process.exitCode=1;});
-module.exports={normalize,read,collect,fallback,approved,slot,protectedWindow,runNear};
+module.exports={normalize,read,collect,fallback,approved,slot,protectedWindow,runNear,primaryFallbackReason};

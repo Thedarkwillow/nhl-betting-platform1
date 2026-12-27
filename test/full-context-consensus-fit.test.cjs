@@ -405,3 +405,42 @@ test("unrelated final conflict cannot authorize dropping a different previously 
  assert.equal(repaired.gradedRows,1);
  assert.equal((await A.readGradeDay(a.archive,date,iso(clock))).rows[0].playerId,second.playerId);
 });
+
+test("final scan distinguishes cumulative bytes, single file size and elapsed time without restricted paths",()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),root=fs.mkdtempSync(path.join(os.tmpdir(),"same-score-budget-"));
+ const finish="2026-12-27T15:00:00Z",committedAt="2026-12-27T14:00:00Z",targets=[{sport:"NBA",market:"points",eventId:"22600999",playerId:"123"}];
+ const dir="research/pickfinder-public-validation-v1/nba-final-history",files=new Map();
+ function retain(raw,size=raw.length){
+  const key=dir+"/"+sha(raw)+".json",name=path.join(root,key);
+  fs.mkdirSync(path.dirname(name),{recursive:true});fs.writeFileSync(name,raw);if(size!==raw.length)fs.truncateSync(name,size);
+  files.set(key,{first:committedAt,commit:rev});return key;
+ }
+ try{
+  const raw=bytes({gameId:22600999,rows:[]}),other=bytes({gameId:22600123,rows:[]});
+  retain(raw);retain(other);
+  const run=opts=>FF.readCommitted(root,targets,finish,{clock:()=>0,clocks:()=>files,...opts});
+  let report;
+  assert.throws(()=>run({maxBytes:raw.length+other.length-1}),e=>{report=FF.failureReport("grade_official_final_read",e);return /consensus_fit_final_budget/.test(e.message);});
+  assert.equal(report.finalBudget.kind,"cumulative_bytes");assert.equal(report.finalBudget.sport,"NBA");assert.equal(report.finalBudget.files,1);assert.equal(report.finalBudget.bytes,raw.length);assert.equal(report.finalBudget.nextBytes,other.length);
+  assert.equal(JSON.stringify(report).includes(root),false);
+  assert.equal(run({maxBytes:raw.length+other.length}).counts.bytes,raw.length+other.length);
+  const big=bytes({different:true});retain(big,64*1024*1024+1);
+  assert.throws(()=>run({maxBytes:2e9}),e=>{report=FF.failureReport("grade_official_final_read",e);return /consensus_fit_final_budget/.test(e.message);});
+  assert.equal(report.finalBudget.kind,"file_bytes");assert.equal(report.finalBudget.nextBytes,64*1024*1024+1);
+  let tick=0;assert.throws(()=>run({deadlineMs:1,clock:()=>tick++}),e=>{report=FF.failureReport("grade_official_final_read",e);return /consensus_fit_final_budget/.test(e.message);});
+  assert.equal(report.finalBudget.kind,"elapsed_time");
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test("a final scan that exceeds its deadline on the last read or empty discovery may not publish a partial result",()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),root=fs.mkdtempSync(path.join(os.tmpdir(),"same-score-deadline-"));
+ const raw=bytes({gameId:22600999,rows:[]}),file="research/pickfinder-public-validation-v1/nba-final-history/"+sha(raw)+".json";
+ const targets=[{sport:"NBA",market:"points",eventId:"22600999",playerId:"123"}],at="2026-12-27T15:00:00Z";
+ try{
+  fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true});fs.writeFileSync(path.join(root,file),raw);
+  let t=0;
+  const map=new Map([[file,{first:"2026-12-27T14:00:00Z",commit:rev}]]);
+  assert.throws(()=>FF.readCommitted(root,targets,at,{clocks:()=>map,clock:()=>t++<3?0:5,deadlineMs:5}),/consensus_fit_final_budget/);
+  t=0;
+  assert.throws(()=>FF.readCommitted(root,targets,at,{clocks:()=>new Map(),clock:()=>t++?5:0,deadlineMs:5}),/consensus_fit_final_budget/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

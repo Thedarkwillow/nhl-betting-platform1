@@ -9,20 +9,40 @@ const eligibleWindow=(e,sport,at,kind="lineups")=>e.sport===sport&&dt(at)<dt(e.s
 const exactOfficialInjury=(p,e,at)=>e.sport==="NBA"&&dt(p.official_game_at)===dt(e.startAt)&&dt(p.official_report_at)<=dt(at)&&dt(at)-dt(p.official_report_at)<=12*3600000&&dt(p.official_report_at)>=dt(p.source_updated_at);
 
 const eastern=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
-const team=(s,t)=>(s==="NFL"?{LA:"LAR",JAC:"JAX",WSH:"WAS",AZ:"ARI"}:s==="NBA"?{NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",UTAH:"UTA",WSH:"WAS",PHO:"PHX",BRK:"BKN"}:s==="NHL"?{TB:"TBL",LA:"LAK",NJ:"NJD",SJ:"SJS"}:{})[t]??t;
+// Use the existing reviewed exact league registry for NHL code aliases.
+// The older four-entry table omitted six known source abbreviations. No
+// city/nickname/fuzzy lookup or inferred missing label is permitted here.
+const NHL_TEAMS=require("../config/team-identity-registry.json").sports.NHL;
+const nhlAlias=t=>typeof t==="string"&&Object.hasOwn(NHL_TEAMS.aliases,t);
+const expandedNhlAlias=t=>nhlAlias(t)&&!["TB","LA","NJ","SJ"].includes(t);
+const team=(s,t)=>s==="NHL"?(nhlAlias(t)?NHL_TEAMS.aliases[t]:t):(s==="NFL"?{LA:"LAR",JAC:"JAX",WSH:"WAS",AZ:"ARI"}:s==="NBA"?{NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",UTAH:"UTA",WSH:"WAS",PHO:"PHX",BRK:"BKN"}:{})[t]??t;
 const canonName=x=>typeof x==="string"?x.normalize("NFC").trim().replace(/\s+/g," ").toLowerCase():null;
 const ids=(s,x)=>s==="NBA"&&/^00[26]\d{7}$/.test(String(x))?String(x).replace(/^0+/,""):String(x);
 function exactEvent(g,sport,events,nfl,at,count=()=>{}){
  if(!g||!g.source_game_id||!/^\d+$/.test(String(g.source_game_id))||!/^\d{4}-\d{2}-\d{2}$/.test(g.game_date??"")||!Array.isArray(g.teams)||g.teams.length!==2||g.teams.filter(t=>t.home===true).length!==1||g.teams.filter(t=>t.home===false).length!==1){count("game_contract_unverified");return null;}
  const pair=side=>team(sport,g.teams.find(t=>t.home===side).team_abbr);
- const matches=events.filter(e=>e.sport===sport&&Array.isArray(e.roster)&&e.teams?.length===2&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(at)<dt(e.startAt)-900000&&eastern.format(new Date(e.startAt))===g.game_date&&["home","away"].every(side=>team(sport,e.teams.find(t=>t.homeAway===side)?.code)===pair(side==="home")));
+ const validPair=values=>values.every(x=>typeof x==="string"&&x.length>0)&&new Set(values).size===2;
+ const sourceCodes=[pair(true),pair(false)];
+ if(!validPair(sourceCodes)){count("game_team_pair_unverified");return null;}
+ const eventPair=e=>{
+  if(!Array.isArray(e.teams)||e.teams.length!==2||e.teams.filter(t=>t?.homeAway==="home").length!==1||e.teams.filter(t=>t?.homeAway==="away").length!==1)return false;
+  const codes=e.teams.map(t=>team(sport,t.code));
+  if(!validPair(codes))return false;
+  // A registry-alias expansion is only valid for two actual distinct
+  // independently retained league teams.
+  if(sport==="NHL"&&(g.teams.some(t=>nhlAlias(t.team_abbr))||e.teams.some(t=>nhlAlias(t.code)))&&
+      [...sourceCodes,...codes].some(t=>!NHL_TEAMS.canonical.includes(t)))return false;
+  return ["home","away"].every(side=>team(sport,e.teams.find(t=>t.homeAway===side).code)===pair(side==="home"));
+ };
+ const matches=events.filter(e=>e.sport===sport&&Array.isArray(e.roster)&&e.teams?.length===2&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(at)<dt(e.startAt)-900000&&eastern.format(new Date(e.startAt))===g.game_date&&eventPair(e));
  if(!matches.length){
   count("no_current_exact_team_date_identity");
   // Keep the original exact event gate. Classify the first missing stage
   // without exposing any team, source ID or clock, or repairing a conflict.
   const sameSport=events.filter(e=>e.sport===sport),verified=sameSport.filter(e=>Array.isArray(e.roster)&&e.teams?.length===2&&e.identityProofs?.length>=2&&e.identityProofs.every(hash)&&new Set(e.identityProofs).size>=2&&dt(e.observedAt)<=dt(at)&&dt(at)<dt(e.startAt)-900000);
-  const samePair=verified.filter(e=>["home","away"].every(side=>team(sport,e.teams.find(t=>t.homeAway===side)?.code)===pair(side==="home")));
+  const samePair=verified.filter(e=>eventPair(e));
   const sameId=sport==="NFL"?[]:verified.filter(e=>ids(sport,e.eventId)===ids(sport,g.source_game_id));
+  if(sport==="NHL"&&!sameId.length)count("nhl_source_game_id_current_scope_missing");
   if(!sameSport.length)count("no_current_sport_identity");
   else if(!verified.length)count("current_identity_proof_or_clock_unverified");
   else if(sameId.length===1&&!samePair.includes(sameId[0]))count("source_game_id_team_pair_conflict");
@@ -58,6 +78,7 @@ function normalize(doc,sport,events,nfl,at){
   const match=exactEvent(g,sport,events,nfl,at,count);if(!match)continue;
   const e=match.event,id=String(e.eventId);
   if(doc.games.filter(x=>String(x?.source_game_id)===String(g.source_game_id)).length!==1||seen.has(id)){count("duplicate_event");continue;}seen.add(id);matched++;count("matched_event");
+  if(sport==="NHL"&&(g.teams.some(t=>expandedNhlAlias(t.team_abbr))||e.teams.some(t=>expandedNhlAlias(t.code))))count("nhl_registry_expanded_alias_event_matched");
   for(const t of g.teams){
    const tm=team(sport,t.team_abbr);
    if(!["expected","confirmed"].includes(t.status)||!Array.isArray(t.players)||t.players.length>150||!(dt(t.updated_at)<=dt(at))){count("team_status_or_clock_unverified");continue;}
@@ -132,5 +153,6 @@ function normalizeInjuries(doc,sport,events,nfl,at){
  return {rows,matched:new Set(rows.map(x=>x.eventId)).size,sourceGames:0,sourcePlayers:doc.players.length,diagnostics:{counts:diagnostics}};
 }
 module.exports={normalize,normalizeInjuries,sportKeys,team,exactPlayer,eligibleWindow};
+
 
 

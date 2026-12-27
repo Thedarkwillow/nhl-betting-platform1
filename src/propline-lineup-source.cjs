@@ -57,17 +57,35 @@ function exactEvent(g,sport,events,nfl,at,count=()=>{}){
  });
  if(possible.length!==1){count(possible.length?"event_crosswalk_ambiguous":"event_source_id_crosswalk_missing");return null;}return possible[0];
 }
-function exactPlayer(sport,p,t,match){
+function exactPlayer(sport,p,t,match,count=()=>{}){
  const {event:e,nflGame:game,nfl}=match,source=String(p.player_id??"");
+ const reject=reason=>{count("player_identity_"+reason);return null;};
  const base=sport==="NBA"?/^nba:(\d+)$/:sport==="NHL"?/^nhl:(\d+)$/:/^espn(?:\.nfl)?:(\d+)$/;
- const m=source.match(base);if(!m||!canonName(p.player_name))return null;
+ const m=source.match(base);if(!m)return reject("source_id_invalid");
+ const name=canonName(p.player_name);if(!name)return reject("source_name_invalid");
  let pid=m[1];
  if(sport==="NFL"){
-  const rows=(nfl.doc.rosters??[]).filter(r=>String(r.espnId)===pid&&Number(r.week)===Number(game.week)&&team(sport,r.team)===t&&/^00-\d{7}$/.test(r.gsisId??"")&&canonName(r.name)===canonName(p.player_name));
-  const ids=new Set(rows.map(r=>r.gsisId));if(ids.size!==1)return null;pid=[...ids][0];
+  // These staged checks are the original exact weekly ESPN/GSIS predicate,
+  // with one counts-only first-failure reason. No suffix or fuzzy admission.
+  const found=(nfl.doc.rosters??[]).filter(r=>String(r.espnId)===pid);
+  if(!found.length)return reject("nfl_espn_id_missing");
+  const week=found.filter(r=>Number(r.week)===Number(game.week));
+  if(!week.length)return reject("nfl_week_mismatch");
+  const teams=week.filter(r=>team(sport,r.team)===t);
+  if(!teams.length)return reject("nfl_team_mismatch");
+  const valid=teams.filter(r=>/^00-\d{7}$/.test(r.gsisId??""));
+  if(!valid.length)return reject("nfl_gsis_invalid");
+  const rows=valid.filter(r=>canonName(r.name)===name);
+  if(!rows.length)return reject("nfl_name_mismatch");
+  const ids=new Set(rows.map(r=>r.gsisId));if(ids.size!==1)return reject("nfl_gsis_ambiguous");pid=[...ids][0];
  }
- const rs=e.roster.filter(x=>String(x.playerId)===pid&&team(sport,x.team)===t&&canonName(x.name)===canonName(p.player_name));
- return rs.length===1&&e.roster.filter(x=>String(x.playerId)===pid).length===1?rs[0]:null;
+ const byId=e.roster.filter(x=>String(x.playerId)===pid);
+ if(!byId.length)return reject("roster_id_missing");
+ if(byId.length!==1)return reject("roster_id_ambiguous");
+ const player=byId[0];
+ if(team(sport,player.team)!==t)return reject("roster_team_mismatch");
+ if(canonName(player.name)!==name)return reject("roster_name_mismatch");
+ return player;
 }
 function normalize(doc,sport,events,nfl,at){
  if(doc?.sport!==sportKeys[sport]||!Array.isArray(doc.games)||doc.games.length>100)throw Error("propline_schema");
@@ -84,7 +102,7 @@ function normalize(doc,sport,events,nfl,at){
    if(!["expected","confirmed"].includes(t.status)||!Array.isArray(t.players)||t.players.length>150||!(dt(t.updated_at)<=dt(at))){count("team_status_or_clock_unverified");continue;}
    const entries=t.players.flatMap(p=>{
     if(!["expected","confirmed"].includes(p.status)||typeof p.role!=="string"||!(dt(p.since)<=dt(at)&&dt(p.since)<=dt(t.updated_at))){count("player_role_or_clock_unverified");return [];}
-    const player=exactPlayer(sport,p,tm,match);if(!player){count("exact_player_identity_unmatched");return [];}
+    const player=exactPlayer(sport,p,tm,match,count);if(!player){count("exact_player_identity_unmatched");return [];}
     if(t.players.filter(x=>x.player_id===p.player_id).length!==1){count("duplicate_player");return [];}
     return [{p,player}];
    });
@@ -136,7 +154,7 @@ function normalizeInjuries(doc,sport,events,nfl,at){
    const found=nfl.flatMap(x=>hash(x.digest)&&dt(x.doc?.observedAt)<=dt(at)?(x.doc.games??[]).filter(g=>String(g.gameId)===id&&dt(g.startAt)===dt(e.startAt)&&g.completedScoreObserved===false&&e.teams.every(t=>team(sport,t.code)===team(sport,t.homeAway==="home"?g.home:g.away))).map(g=>({event:e,nflGame:g,nfl:x})):[]);
    if(found.length!==1){count(found.length?"nfl_crosswalk_ambiguous":"nfl_crosswalk_missing");continue;}match=found[0];
   }
-  const player=exactPlayer(sport,p,tm,match);if(!player){count("exact_player_identity_unmatched");continue;}
+  const player=exactPlayer(sport,p,tm,match,count);if(!player){count("exact_player_identity_unmatched");continue;}
   let kind=codes[p.status_code],reportedAt=p.source_updated_at,scope="current_team_injury_report";
   const official=exactOfficialInjury(p,e,at);
   if(official){

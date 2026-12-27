@@ -189,7 +189,7 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
 // evidence cannot become a receipt or force a live repeat.
 async function prewarmRetained(a,rp,events,{clock=now,store=null,protectedWindow=null}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),t=dt(at),out={status:"archive_only_pp_workload_reuse",eligibleGames:0,probed:0,alreadyArchived:0,alreadyClaimed:0,noRetainedEvidence:0,invalidRetainedEvidence:0,readbackGames:0,reusedSpecialTeams:0,reusedRawSources:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0};
+ const at=clock(),t=dt(at),out={status:"archive_only_pp_workload_reuse",eligibleGames:0,probed:0,alreadyArchived:0,alreadyClaimed:0,noRetainedEvidence:0,invalidRetainedEvidence:0,invalidRetainedReasons:{},invalidRetainedDetails:{},readbackGames:0,reusedSpecialTeams:0,reusedRawSources:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0};
  if(protectedWindow(t))return {...out,status:"protected_window_skip"};
  const future=events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=t&&dt(e.startAt)>t+6*H&&dt(e.startAt)<=t+24*H);
  if(!future.length)return out;
@@ -218,7 +218,15 @@ async function prewarmRetained(a,rp,events,{clock=now,store=null,protectedWindow
   catch(e){
    // Pure retained-evidence validation errors may hold this game. Unknown
    // storage/access failures must hold the attempt; no provider call exists.
-   if(e instanceof RetainedGameHold){out.invalidRetainedEvidence++;continue;}
+   if(e instanceof RetainedGameHold){
+    out.invalidRetainedEvidence++;
+    // All reasons are fixed local validation codes. Parser subreasons use
+    // the same explicit counts-only allowlist as ordinary PP collection.
+    const reason=/^(?:nhl_pp_|special_teams_)[a-z_0-9]+$/.test(e.message)||e.message==="position_roster_mismatch"?e.message:"retained_game_invalid";
+    out.invalidRetainedReasons[reason]=(out.invalidRetainedReasons[reason]??0)+1;
+    P.countFailureDetail(out.invalidRetainedDetails,e);
+    continue;
+   }
    throw e;
   }
   if(!retained&&!prior){out.noRetainedEvidence++;continue;}
@@ -276,4 +284,5 @@ async function read(a,rp,events,at,{isolateInvalidGames=false,diagnostics=null}=
  return out;
 }
 module.exports={collect,read,eligible,candidateScope,urls,prewarmRetained};
+
 

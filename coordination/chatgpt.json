@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-27T15:49:28Z",
+  "updatedAt": "2026-12-27T18:41:12.462Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -1130,6 +1130,24 @@
       "lastVerified": "Actual pre-capture readiness 52115302789 NHL 13/14 missing one later game; bounded shared discovery and CDN403 did not repair missing schedule. Local exact matcher tests 8/8 green; distinguish pair/clock, partial vs verified empty, no extra source call. No exact path overlap with other open PRs or active lane paths.",
       "next": "After checked coordination merge, push scoped candidate and run full applicable regression, then verify ordinary safe pre-capture readiness receipt; no disruption to active 9AM capture, no extra attempts or source rights change.",
       "dependsOn": []
+    },
+    {
+      "task": "RP-LIVE-LINEUPS-01 / RP-FULL-CONTEXT-MODEL-78 — NBA FALLBACK EXPECTED-FIVE AND NFL NEWS DISCOVERY",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/dunk-nba-lineup-backup.cjs",
+        "test/dunk-nba-lineup-backup.test.cjs",
+        "src/nfl-lineup-role-source.cjs",
+        "test/nfl-lineup-role-source.test.cjs",
+        "docs/development-reports/2026-12-27-context-source-recovery.md"
+      ],
+      "prs": [
+        1652
+      ],
+      "lastVerified": "40/40 focused tests passed locally. Actual source run 52133950756; NBA fallback allowance unverified; 114 expected NBA / 801 expected NFL / 0 confirmed. No new provider requests. Code isolates only existing source lanes, no frozen models.",
+      "next": "Hosted checks; merge only all applicable checks succeed outside protected windows; first real approved free fallback and exact NFL source receipt required; no checkoff from local/CI alone.",
+      "dependsOn": []
     }
   ],
   "handoffs": [
@@ -1604,6 +1622,14 @@
       "status": "open",
       "createdAt": "2026-12-27T15:49:28Z",
       "request": "Pre-capture readiness 52115302789 13/14 NHL unresolved. Supervisor 52115595117 dispatched 52115709782 default context mode which published protected_morning_window, not the failed readiness mode. Exact local red test shows any later green run presented recovered_by_later_run. Require same mode/date/slot verified artifact receipt and correct workflow inputs, no protected/outside skip recovery. Until proof exists alert-only; no duplicate dispatch or capture/provider retry. Scope scripts/workflow-failure-supervisor.cjs and test remains Infra."
+    },
+    {
+      "id": "cg-20261227-nhl-pp-legacy-proof-recovery",
+      "to": "claude-models",
+      "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 — NHL PP history legacy proof coverage",
+      "status": "open",
+      "createdAt": "2026-12-27T18:41:12.462Z",
+      "request": "Preserve active Models claim on scripts/nhl-power-play-history.cjs. Existing collector skips prior game key before strict-proof check; audit requires original raw digest, so unavailable older raw leaves legacy records held. Assess actual stored/unverified counts and retained raw; for irrecoverable bytes design separately keyed newly observed exact packet, new digest and actual readback clock, without altering legacy/held record or backdating. Existing claims/budget, safety/final proof unchanged. Current role run 52133950756 five PP games / 180 rows; 2 nonempty SO buckets and 1 goalie credit held. No weakening, no competing edits. See docs/development-reports/2026-12-27-context-source-recovery.md."
     }
   ],
   "acknowledged": [

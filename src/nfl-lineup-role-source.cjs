@@ -74,11 +74,24 @@ function links(html,base){
 // football headlines, without requesting additional pages or trusting slugs
 // as source claims. Exact claim/body/clock binding still happens below.
 function targetTeams(events,at){
- const upcoming=events.filter(e=>dt(e.startAt)>dt(at)+900000);
- const near=[...new Set(upcoming.filter(e=>dt(e.startAt)<=dt(at)+6*H).flatMap(x=>x.teams))].sort();
- const distant=[...new Set(upcoming.flatMap(x=>x.teams))].filter(t=>!near.includes(t)).sort();
- const rotate=ts=>{const offset=(new Date(dt(at)).getUTCHours()*4)%Math.max(1,ts.length);return [...ts.slice(offset),...ts.slice(0,offset)];};
- return [...rotate(near),...rotate(distant)].slice(0,4);
+ // Keep both clubs of each earliest kickoff together. Rotate tied
+ // kickoffs across run hours, but never let a game five hours away take
+ // the limited club-index slots from a game approaching the cutoff.
+ const upcoming=events.filter(e=>dt(e.startAt)>dt(at)+900000).sort((a,b)=>dt(a.startAt)-dt(b.startAt));
+ const groups=new Map();
+ for(const e of upcoming){const t=dt(e.startAt);(groups.get(t)??groups.set(t,[]).get(t)).push(e);}
+ const out=new Set(),hour=Math.floor(dt(at)/H);
+ for(const es of groups.values()){
+  es.sort((a,b)=>a.teams.slice().sort().join("|").localeCompare(b.teams.slice().sort().join("|")));
+  const n=hour%es.length;
+  for(const e of [...es.slice(n),...es.slice(0,n)]){
+   const available=e.teams.slice().sort().filter(tm=>clubs[tm]&&!out.has(tm));
+   if(out.size+available.length>4)continue;
+   for(const tm of available)out.add(tm);
+   if(out.size===4)return [...out];
+  }
+ }
+ return [...out];
 }
 function prioritizeLinks(urls,events,at){
  const near=events.filter(e=>dt(e.startAt)>dt(at)+900000&&dt(e.startAt)<=dt(at)+6*H);
@@ -86,7 +99,13 @@ function prioritizeLinks(urls,events,at){
   const matchTeam=t=>t===own||tokens.includes(clubs[t][0].toLowerCase());
   const match=near.reduce((n,e)=>Math.max(n,e.teams.filter(matchTeam).length),0);
   const role=/(?:^|[-/])(?:active|start|starts|starter|starting|inactives|inactive)(?:-|\/|$)/i.test(p)?1:0;
-  return 4*match+role;
+  // Slugs are discovery hints only. An explicit past-week article
+  // should not consume an earlier fetch slot when a current-week
+  // article for the same matchup is available. Body and clocks still decide.
+  const weeks=[...new Set(near.filter(e=>GAME.test(e.eventId??"")&&(!own||e.teams.includes(own))).flatMap(e=>match>0&&!e.teams.some(matchTeam)?[]:[Number(e.eventId.split("_")[1])]))];
+  const tagged=[...p.matchAll(/(?:^|[-/])week-(\d{1,2})(?=-|\/|$)/g)].map(x=>Number(x[1]));
+  const weekScore=tagged.length===1&&weeks.length?(weeks.includes(tagged[0])?2:-16):0;
+  return 4*match+role+weekScore;
  };
  return [...urls].map((url,i)=>({url,i,n:score(url)})).sort((a,b)=>b.n-a.n||a.i-b.i).map(x=>x.url);
 }
@@ -159,3 +178,4 @@ function scheduleRows(parsed,at){
  return [...out.values()].filter(Boolean);
 }
 module.exports={clubs,canon,allowed,owner,article,verifyRawArticle,links,targetTeams,prioritizeLinks,exactEvents,claims,scheduleRows,sha,digest};
+

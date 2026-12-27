@@ -79,3 +79,35 @@ test("role parent exact source join quarantines explicit identity conflicts and 
  a.equal(bound.length,2);a.equal(diag.bound,2);a.equal(diag.legacyIdentityNotRetained,1);a.deepEqual(diag.rejected,{identityConflict:4,offerMissing:1});
  const conflict={};a.equal(V.bindParentOffers([{row,doc}],V.uniqueOffers([offer,{...offer,eventId:"other"}]),conflict).length,0);a.equal(conflict.rejected.offerConflict,1);
 });
+
+const projectionAt="2026-12-23T20:00:00Z",startAt="2026-12-24T01:00:00Z",obs="2026-12-23T19:49:00Z",retainedAt="2026-12-23T19:50:00Z",h="a".repeat(64),h2="b".repeat(64),eventId="22600123",ids=["1","2","3","4","5"];
+function projectedRoleFixture(){
+ const event={sport:"NBA",eventId,startAt,observedAt:obs,identityProofs:[h,h2],teams:[{code:"AAA"},{code:"BBB"}],roster:ids.map(playerId=>({playerId,team:"AAA"}))};
+ const projectedRows=ids.map(playerId=>({sport:"NBA",eventId,playerId,team:"AAA",startAt,providerStatus:"expected",providerRole:"starter",positivePregameRosterVerified:false,positiveParticipationVerified:false,reportedAt:obs,observedAt:obs,retainedAt,digest:h,identityDigests:[h,h2]}));
+ const offer={sport:"NBA",platform:"PrizePicks",tier:"goblin",market:"points",period:"full_game",eventId,playerId:"1",team:"AAA",opponent:"BBB",startAt};
+ const history=[],historyRoles=[];
+ for(let i=0;i<12;i++){
+  const gameAt=new Date(Date.parse(projectionAt)-(i+1)*86400000).toISOString(),availableAt=new Date(Date.parse(gameAt)+4*3600000).toISOString(),id=String(22600100-i);
+  history.push({sport:"NBA",market:"points",eventId:id,playerId:"1",team:"AAA",opponent:"BBB",startAt:gameAt,availableAt,officialFinal:true,value:10,workload:{unit:"minutes",value:i%2===0?32:20}});
+  historyRoles.push({eventId:id,team:"AAA",startAt:gameAt,retainedAt:availableAt,digest:h,starterIds:i%2===0?ids:["2","3","4","5","6"]});
+ }
+ return {board:{sport:"NBA",platform:"PrizePicks",observedAt:projectionAt},offers:[offer,{...offer,tier:"standard",market:"assists"},{...offer,playerId:"6"}],events:[event],history,historyRoles,projectedRows};
+}
+
+test("role workload audit uses only exact unexpired parent offers and retains separate expected-starter sample counts",()=>{
+ const f=projectedRoleFixture(),parents=f.offers.map((offer,i)=>({row:{...offer,offerId:"fixture"+i,asOf:projectionAt,line:10.5},offer}));
+ const claimsFor=()=>[];
+ const packet=V.expectedStarterCoverage({board:f.board,parents,events:f.events,history:f.history,inputs:{nbaProjectedRows:f.projectedRows,nbaHistoryRoles:f.historyRoles},claimsFor,now:Date.parse(projectionAt)});
+ a.equal(packet.totals.offers,3);a.equal(packet.totals.projectedMinutesOffers,2);a.equal(packet.currentLineupVerified,false);a.equal(packet.positiveParticipationVerified,false);a.equal(packet.approved,false);
+ const held=V.expectedStarterCoverage({board:f.board,parents,events:f.events,history:f.history,inputs:{nbaProjectedRows:f.projectedRows,nbaHistoryRoles:f.historyRoles},claimsFor:()=>[{team:"AAA",playerId:"2",kind:"out"}],now:Date.parse(projectionAt)});
+ a.equal(held.totals.adverseOrConflictingOffers,2);a.equal(held.totals.projectedMinutesOffers,0);
+ const expired=V.expectedStarterCoverage({board:f.board,parents,events:f.events,history:f.history,inputs:{nbaProjectedRows:f.projectedRows,nbaHistoryRoles:f.historyRoles},claimsFor,now:Date.parse(f.offers[0].startAt)-15*60000});
+ a.equal(expired.totals.offers,0);
+});
+test("role terminal diagnostics distinguish elapsed cutoff, insufficient evidence and real scored output without raw labels",()=>{
+ const d={};
+ for(const [status,result] of [["insufficient_workload_history","no_supported_context"],["no_supported_current_condition","no_supported_context"],["withheld_player_availability","availability_hold"],["scored","scored"],["private_name","no_supported_context"]])V.roleDisposition(d,{status},{status:result});
+ V.roleDisposition(d,null,null);
+ a.deepEqual(d,{insufficient_workload_history:1,no_supported_current_condition:1,availability_hold:1,scored:1,other_unsupported_context:1,elapsed_cutoff:1});
+});
+

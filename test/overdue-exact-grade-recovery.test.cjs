@@ -222,3 +222,34 @@ test("missing-final rows do not exhaust the recovery target cap or waive discove
  a.equal(p.count.preflight_missing_exact_official_final,1);a.equal(p.count.olderDiscovery.completeDates,2);
  a.equal(p.recovered.length,1);a.equal(p.recovered[0].offerId,valid.offerId);
 });
+
+test("high resident memory permits only authoritative absence probes and can finish empty closed dates",async tctx=>{
+ const x=olderFixture();let probes=0,reads=0;
+ tctx.mock.method(process,"memoryUsage",()=>({rss:5*1024**3}));
+ x.arc.readRange=async(key,start,end)=>{a.match(key,/intraday-/);a.equal(start,0);a.equal(end,0);probes++;return null;};
+ const p=await x.prepareOlder(t,{read:async()=>{reads++;throw Error("large_read_forbidden");}});
+ a.equal(p.count.olderDiscovery.completeDates,2);
+ a.equal(p.count.olderDiscovery.keysProbed,96);
+ a.equal(p.count.olderDiscovery.afterMemoryGuardMissing,96);
+ a.equal(p.count.olderDiscovery.resourceLimited,0);
+ a.equal(probes,96);a.equal(reads,0);a.equal(p.recovered.length,1);
+});
+test("high resident memory does not consume, certify or cache an existing unprobed settlement",async tctx=>{
+ const x=olderFixture(),key=x.source("2026-12-18","0030",[]);let reads=0;
+ tctx.mock.method(process,"memoryUsage",()=>({rss:5*1024**3}));
+ x.arc.readRange=async k=>{const b=x.arc.m.get(k);return b?{total:b.length,bytes:b.subarray(0,1)}:null;};
+ const p=await x.prepareOlder(t,{read:async()=>{reads++;throw Error("large_read_forbidden");}});
+ a.equal(p.recovered.length,0);a.equal(p.count.olderDiscovery.completeDates,1);
+ a.equal(p.count.olderDiscovery.afterMemoryGuardMissing,49);
+ a.equal(p.count.olderDiscovery.resourceLimited,1);
+ a.deepEqual(p.count.olderDiscovery.resourceReasons,{resident_memory_guard:1});
+ a.equal(reads,0);a.equal(x.arc.reads.get(key),undefined);
+ a.equal([...x.arc.m.keys()].filter(k=>k.includes("exact-overdue-discovery-v1")).length,0);
+});
+test("oversized archive and resident memory holds have separate reasons and never count as absent",async()=>{
+ const x=olderFixture();
+ const p=await x.prepareOlder(t,{read:async()=>{throw Error("settlement_archive_too_large");}});
+ a.equal(p.recovered.length,0);a.equal(p.count.olderDiscovery.keysProbed,0);
+ a.equal(p.count.olderDiscovery.resourceLimited,2);
+ a.deepEqual(p.count.olderDiscovery.resourceReasons,{settlement_archive_too_large:2});
+});

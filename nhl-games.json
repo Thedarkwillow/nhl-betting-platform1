@@ -2,87 +2,59 @@
   "schemaVersion": 1,
   "kind": "public_official_nhl_game_status_not_prop_lines",
   "source": "NHL Web API",
-  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-26",
-  "pacificDate": "2026-12-26",
-  "observedAtUTC": "2026-12-26T20:58:57.290Z",
+  "endpoint": "https://api-web.nhle.com/v1/score/2026-12-27",
+  "pacificDate": "2026-12-27",
+  "observedAtUTC": "2026-12-27T18:49:30.367Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
-      "gameId": 2026020601,
-      "startTimeUTC": "2026-12-26T23:00:00Z",
+      "gameId": 2026020612,
+      "startTimeUTC": "2026-12-27T20:00:00Z",
       "state": "FUT",
-      "away": "TBL",
-      "home": "FLA"
+      "away": "PHI",
+      "home": "CHI"
     },
     {
-      "gameId": 2026020602,
-      "startTimeUTC": "2026-12-27T00:00:00Z",
+      "gameId": 2026020614,
+      "startTimeUTC": "2026-12-27T22:00:00Z",
       "state": "FUT",
-      "away": "NYI",
-      "home": "BOS"
+      "away": "NYR",
+      "home": "STL"
     },
     {
-      "gameId": 2026020603,
-      "startTimeUTC": "2026-12-27T00:00:00Z",
+      "gameId": 2026020613,
+      "startTimeUTC": "2026-12-27T23:00:00Z",
       "state": "FUT",
-      "away": "NJD",
-      "home": "BUF"
+      "away": "EDM",
+      "home": "CBJ"
     },
     {
-      "gameId": 2026020604,
-      "startTimeUTC": "2026-12-27T00:00:00Z",
+      "gameId": 2026020615,
+      "startTimeUTC": "2026-12-28T00:00:00Z",
       "state": "FUT",
-      "away": "TOR",
+      "away": "DAL",
       "home": "MTL"
     },
     {
-      "gameId": 2026020606,
-      "startTimeUTC": "2026-12-27T00:00:00Z",
+      "gameId": 2026020616,
+      "startTimeUTC": "2026-12-28T00:00:00Z",
       "state": "FUT",
-      "away": "PIT",
-      "home": "CAR"
+      "away": "BOS",
+      "home": "NJD"
     },
     {
-      "gameId": 2026020607,
-      "startTimeUTC": "2026-12-27T00:00:00Z",
+      "gameId": 2026020617,
+      "startTimeUTC": "2026-12-28T00:00:00Z",
       "state": "FUT",
-      "away": "DET",
-      "home": "NSH"
+      "away": "OTT",
+      "home": "NYI"
     },
     {
-      "gameId": 2026020608,
-      "startTimeUTC": "2026-12-27T00:00:00Z",
+      "gameId": 2026020618,
+      "startTimeUTC": "2026-12-28T01:00:00Z",
       "state": "FUT",
-      "away": "WPG",
-      "home": "MIN"
-    },
-    {
-      "gameId": 2026020605,
-      "startTimeUTC": "2026-12-27T01:00:00Z",
-      "state": "FUT",
-      "away": "CBJ",
-      "home": "WSH"
-    },
-    {
-      "gameId": 2026020609,
-      "startTimeUTC": "2026-12-27T03:00:00Z",
-      "state": "FUT",
-      "away": "VAN",
-      "home": "CGY"
-    },
-    {
-      "gameId": 2026020610,
-      "startTimeUTC": "2026-12-27T03:00:00Z",
-      "state": "FUT",
-      "away": "UTA",
-      "home": "LAK"
-    },
-    {
-      "gameId": 2026020611,
-      "startTimeUTC": "2026-12-27T03:00:00Z",
-      "state": "FUT",
-      "away": "VGK",
-      "home": "SJS"
+      "away": "COL",
+      "home": "ANA"
     }
   ]
 }

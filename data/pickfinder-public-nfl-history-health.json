@@ -1,6 +1,6 @@
 {
   "kind": "public_nfl_native_history_health_v1",
-  "generatedAt": "2026-12-27T01:08:19.722944Z",
+  "generatedAt": "2026-12-27T04:25:01.204618Z",
   "seasons": {
     "2022": {
       "status": "cached",
@@ -37,19 +37,19 @@
     "2026": {
       "status": "observed",
       "games": 272,
-      "finalGames": 229,
+      "finalGames": 230,
       "playerRows": 15779,
       "rosterIds": 39081,
       "completeHistoricalSeason": false,
-      "archiveDigest": "e77947af6f06d125cf55462885ce56c184cb1d02dc99c93c58c0640d2d51f96e",
+      "archiveDigest": "29fd9495705533ede262469c0dc072d35e5c6e885648a4ea147d7d5c86551be2",
       "attemptedReadiness": {
-        "dueGames": 228,
+        "dueGames": 229,
         "missingScheduleScore": 0,
         "missingScheduleScoreWithExactWeeklyRows": 0,
-        "scoreObservedNoAcceptedPlayerRows": 0,
+        "scoreObservedNoAcceptedPlayerRows": 1,
         "scoreObservedNoAcceptedButExactWeeklyRows": 0,
         "scoreObservedWithAcceptedPlayerRows": 228,
-        "asOf": "2026-12-27T01:08:00.254073Z",
+        "asOf": "2026-12-27T04:24:37.447278Z",
         "byUtcStartDate": {
           "2026-09-10": {
             "dueGames": 1,
@@ -564,10 +564,10 @@
             "scoreObservedWithAcceptedPlayerRows": 3
           },
           "2026-12-26": {
-            "dueGames": 1,
+            "dueGames": 2,
             "missingScheduleScore": 0,
             "missingScheduleScoreWithExactWeeklyRows": 0,
-            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 1,
             "scoreObservedNoAcceptedButExactWeeklyRows": 0,
             "scoreObservedWithAcceptedPlayerRows": 1
           }
@@ -610,10 +610,10 @@
       "originalPlayerProps": 0
     },
     "2026": {
-      "finalGames": 229,
-      "twoSidedMoneyline": 229,
-      "spreadLineWithBothPrices": 229,
-      "totalLineWithBothPrices": 229,
+      "finalGames": 230,
+      "twoSidedMoneyline": 230,
+      "spreadLineWithBothPrices": 230,
+      "totalLineWithBothPrices": 230,
       "namedBookAndQuoteTimeVerified": 0,
       "originalPlayerProps": 0
     }

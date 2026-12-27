@@ -67,3 +67,17 @@ test("archive profile reports retrospective xG separately from genuine pregame v
  const T=require("../src/nhl-reconciled-team-matchup.cjs"),g=gs[0],teams=[{id:1,code:"BOS",goals:2},{id:2,code:"TOR",goals:1}],roster=teams.flatMap((tm,j)=>Array.from({length:18},(_,k)=>({id:j*100+k+1,team:tm.id,goals:k===0?1:0,actualGoals:k===0?1:0,sog:1,actualSog:1})));
  a.equal(T.gameTotals({...g,shootout:true,teams,roster}),null);
 });
+
+test("bounded discovery retains distinct intact profiles and rejects older corruption",async()=>{
+ const f=fixture(),first=await A.run(f.arc,f.values,{clock,store:f.store,read:f.read});
+ const later=()=>new Date(Date.parse(clock())+3600000).toISOString(),second=await A.run(f.arc,f.values,{clock:later,store:f.store,read:f.read});
+ const at=new Date(Date.parse(clock())+3660000).toISOString();
+ const packets=await A.readProfiles(f.arc,at,{maxPackets:3});
+ a.deepEqual(packets.map(x=>x.digest),[second.digest,first.digest]);
+ a.equal((await A.readProfiles(f.arc,at)).digest,second.digest);
+ await a.rejects(A.readProfiles(f.arc,at,{maxPackets:4}),/shot_profile_packet_limit/);
+ a.deepEqual(await A.readProfiles(f.arc,t,{maxPackets:3}),[]);
+ const k=[...f.m.keys()].find(k=>k.endsWith(first.digest+".json"));f.m.set(k,Buffer.from("{}"));
+ a.equal((await A.readProfiles(f.arc,at)).digest,second.digest);
+ await a.rejects(A.readProfiles(f.arc,at,{maxPackets:3}),/shot_profile_digest/);
+});

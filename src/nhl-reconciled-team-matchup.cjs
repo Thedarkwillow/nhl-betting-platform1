@@ -6,7 +6,10 @@ const REV="nhl_reconciled_game_team_matchup_shadow_v1",SCOPE="complete_reconcile
 const count=x=>Number.isSafeInteger(x)&&x>=0,hash=x=>/^[a-f0-9]{64}$/.test(x??"");
 const sum=(a,f)=>a.reduce((n,r)=>n+f(r),0),bounded=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 function gameTotals(g){
- if(!g.completeCoordinates||!g.completeAttempts||!Array.isArray(g.teams)||g.teams.length!==2||
+ // Team-only goals/SOG need exact final/PBP totals, not shot coordinates or
+ // attribution of a blocked attempt. Keep all roster/score/shot checks and
+ // exclude shootouts from this existing non-shootout research arm.
+ if(g.kind!=="nhl_official_shot_quality_research_v1"||g.shootout===true||![g.boxDigest,g.pbpDigest,g.ppDigest].every(hash)||!Array.isArray(g.teams)||g.teams.length!==2||
     !Array.isArray(g.roster)||g.roster.length!==36||new Set(g.roster.map(p=>p.id)).size!==36||
     new Set(g.teams.map(t=>t.id)).size!==2||g.roster.some(p=>!g.teams.some(t=>t.id===p.team)))return null;
  const teams=[];

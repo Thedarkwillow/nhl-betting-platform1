@@ -81,3 +81,26 @@ test("bounded discovery retains distinct intact profiles and rejects older corru
  a.equal((await A.readProfiles(f.arc,at)).digest,second.digest);
  await a.rejects(A.readProfiles(f.arc,at,{maxPackets:3}),/shot_profile_digest/);
 });
+
+test("reconciled team goals and SOG survive missing geometry without admitting shot-quality profiles",async()=>{
+ const f=fixture(24);
+ f.values=f.values.map((g,i)=>{
+  const teams=[{id:1,code:"BOS",goals:2},{id:2,code:"TOR",goals:1}];
+  const roster=teams.flatMap((team,j)=>Array.from({length:18},(_,k)=>({id:j*100+k+1,team:team.id,goals:k===0?team.goals:0,actualGoals:k===0?team.goals:0,sog:k<3?3:1,actualSog:k<3?3:1,unblocked:3,blocked:0,missed:0})));
+  return {...g,teams,roster,completeCoordinates:false,completeAttempts:false,shots:[]};
+ });
+ const read=async(a,gs)=>f.values.filter(v=>gs.some(g=>v.eventId===g.eventId));
+ const x=A.summarize(f.values,t);
+ a.equal(x.teamMatchupGames.length,24);
+ a.equal(x.summary.teamMatchupOnlyGames,24);
+ a.equal(x.summary.completeGames,0);
+ a.equal(x.profiles.length,0);a.equal(x.defense.length,0);
+ a.ok(x.source.every(s=>s.teamTotalsOnly===true));
+ const r=await A.run(f.arc,f.values,{clock,store:f.store,read});
+ a.equal(r.status,"research_profile_readback_verified");
+ const p=await A.readProfiles(f.arc,"2026-12-21T12:10:00Z");
+ a.equal(p.teamMatchupGames.length,24);a.equal(p.profiles.length,0);
+ const bad={...f.values[0],roster:f.values[0].roster.map((row,i)=>i?row:{...row,actualSog:row.sog+1})};
+ a.equal(A.summarize([bad],t).teamMatchupGames.length,0);
+ a.equal(A.summarize([{...f.values[0],shootout:true}],t).teamMatchupGames.length,0);
+});

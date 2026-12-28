@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-28T00:52:28Z",
+  "updatedAt": "2026-12-28T04:25:15Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -234,13 +234,14 @@
         ".github/workflows/discord-bot-destinations.yml",
         ".github/workflows/multisport-board-model-intake.yml",
         "src/nhl-reconciled-team-matchup.cjs",
-        "docs/development-reports/2026-12-27-nhl-team-fallback-disposition.md"
+        "docs/development-reports/2026-12-27-nhl-team-fallback-disposition.md",
+        "docs/development-reports/2026-12-27-three-sport-context-recovery.md"
       ],
       "prs": [
         1284,
         1419
       ],
-      "lastVerified": "Owner explicitly authorized ChatGPT takeover for this scope regardless of prior ownership. PR #1284 updated to production integration commit 6fcf999e39d548b06f264e4e601770e415561873; 12 local tests pass, hosted tests queued; no production deployment yet.\nDec22 12:50 PT #1419 exact b384b50b merged 3c6f5780 after all six applicable checks success and two skips; tracking-first with geometric fallback in archived all-tier research; 12 local passed. NBA tracking daily claim already exists, no refetch. No actual retained tracking-frame coverage verified here.",
+      "lastVerified": "Owner explicitly authorized ChatGPT takeover for this scope regardless of prior ownership. PR #1284 updated to production integration commit 6fcf999e39d548b06f264e4e601770e415561873; 12 local tests pass, hosted tests queued; no production deployment yet.\nDec22 12:50 PT #1419 exact b384b50b merged 3c6f5780 after all six applicable checks success and two skips; tracking-first with geometric fallback in archived all-tier research; 12 local passed. NBA tracking daily claim already exists, no refetch. No actual retained tracking-frame coverage verified here.\nDec27 20:25 PT owner requests all three sports; 5 red / 51 focused green, source-only NHL exact non-SO team totals where geometry incomplete, NFL same-host dedupe and nearest article priority, NBA exact scalar IDs and event-scoped latest receipt. Existing caps, gates, frozen revisions preserved. See docs/development-reports/2026-12-27-three-sport-context-recovery.md. Hosted CI and ordinary measured readback required; no task complete.",
       "next": "Actual post-#1650 archive research run 52140153662 at 08:55:21 PT: NHL PP 794/1759 and UD 91/279 reconciled matchup features, archive-only. Locally 14/14 focused, 62/62 combined disposition tests. Claim source and add finite diagnostics for verified profile readback and exact known-tier/market offer evaluation (separate packet attempts). After checked coordination merge, scoped PR and actual production counts. Preserve frozen defaults, scoring, qualification, source caps and no new requests.",
       "dependsOn": "No ownership blocker for this scope per owner. Do not cancel running jobs or alter frozen revisions. Underlying current/ historical context evidence, hosted checks and live readback still required."
     },
@@ -1090,11 +1091,12 @@
         "test/nhl-official-shot-quality-research.test.cjs",
         "scripts/audit-nhl-shot-quality-context.cjs",
         "test/audit-nhl-shot-quality-context.test.cjs",
-        "docs/development-reports/2026-12-26-nhl-nba-context-archive-recovery.md"
+        "docs/development-reports/2026-12-26-nhl-nba-context-archive-recovery.md",
+        "docs/development-reports/2026-12-27-three-sport-context-recovery.md"
       ],
       "status": "active",
       "prs": [],
-      "lastVerified": "Dec26 actual 51972189146 150 complete games, 3267 geometric danger attempts, 31 defenses, fitReady 12262 shots, one genuine historical holdout only; now parser recognizes exact shootout and retrospective replay separately with 31 targeted local passes.",
+      "lastVerified": "Dec26 actual 51972189146 150 complete games, 3267 geometric danger attempts, 31 defenses, fitReady 12262 shots, one genuine historical holdout only; now parser recognizes exact shootout and retrospective replay separately with 31 targeted local passes.\nDec27 20:25 PT owner requests all three sports; 5 red / 51 focused green, source-only NHL exact non-SO team totals where geometry incomplete, NFL same-host dedupe and nearest article priority, NBA exact scalar IDs and event-scoped latest receipt. Existing caps, gates, frozen revisions preserved. See docs/development-reports/2026-12-27-three-sport-context-recovery.md. Hosted CI and ordinary measured readback required; no task complete.",
       "next": "Publish checked scoped code/test and evidence; verify exact head CI and ordinary source/readback. Preserve original normalized non-SO docs, non-SO matchup scope, genuine temporal and qualification rules, no added provider traffic."
     },
     {
@@ -1148,12 +1150,13 @@
         "test/dunk-nba-lineup-backup.test.cjs",
         "src/nfl-lineup-role-source.cjs",
         "test/nfl-lineup-role-source.test.cjs",
-        "docs/development-reports/2026-12-27-context-source-recovery.md"
+        "docs/development-reports/2026-12-27-context-source-recovery.md",
+        "docs/development-reports/2026-12-27-three-sport-context-recovery.md"
       ],
       "prs": [
         1652
       ],
-      "lastVerified": "40/40 focused tests passed locally. Actual source run 52133950756; NBA fallback allowance unverified; 114 expected NBA / 801 expected NFL / 0 confirmed. No new provider requests. Code isolates only existing source lanes, no frozen models.",
+      "lastVerified": "40/40 focused tests passed locally. Actual source run 52133950756; NBA fallback allowance unverified; 114 expected NBA / 801 expected NFL / 0 confirmed. No new provider requests. Code isolates only existing source lanes, no frozen models.\nDec27 20:25 PT owner requests all three sports; 5 red / 51 focused green, source-only NHL exact non-SO team totals where geometry incomplete, NFL same-host dedupe and nearest article priority, NBA exact scalar IDs and event-scoped latest receipt. Existing caps, gates, frozen revisions preserved. See docs/development-reports/2026-12-27-three-sport-context-recovery.md. Hosted CI and ordinary measured readback required; no task complete.",
       "next": "Hosted checks; merge only all applicable checks succeed outside protected windows; first real approved free fallback and exact NFL source receipt required; no checkoff from local/CI alone.",
       "dependsOn": []
     }

@@ -263,8 +263,13 @@ function protectedWindow(t){
 // days when the scheduler runs on time. A delayed or missing run does not
 // prove coverage. The partitions do not alter actual Pacific game dates.
 function targetDate(t){
- const n=1+new Date(t).getUTCHours()%3;
- return new Date(t-n*86400000).toISOString().slice(0,10);
+ const n=1+new Date(t).getUTCHours()%3,partition=d=>new Date(t-d*86400000).toISOString().slice(0,10);
+ const {gradeDayClosed}=require("./full-context-consensus-fit-archive.cjs");
+ const date=partition(n);
+ // At 00:00–00:29 UTC the newest day is still inside its receipt grace.
+ // Use the preceding rotation (four days back) rather than repeat the
+ // two partitions scheduled in the next two hours. No extra scans.
+ return gradeDayClosed(date,t)?date:partition(n+3);
 }
 // Only fixed codes and stage labels are emitted. Provider/OS/JSON messages,
 // paths, IDs, URLs and stack traces can contain restricted material.

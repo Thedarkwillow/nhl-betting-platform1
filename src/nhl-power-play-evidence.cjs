@@ -57,8 +57,8 @@ function verifiedGoalieCredit(box,byId,summaries,id,team,strength,role,reason=()
  return {goals,assists};
 }
 const strengthDetails=new Set(["strength_roster_count","strength_reconstruction_issues","strength_player_missing","strength_team_conflict","strength_position_conflict","strength_clock_invalid","strength_total_mismatch","strength_pp_mismatch","strength_pk_mismatch","strength_ev_mismatch","strength_shift_team_conflict"]);
-// These are structural diagnostic stages only. A nonempty fifth bucket still
-// fails closed, even if a row resembles the eventual shootout winner.
+// A structural match alone is never enough: the marker can be excluded only
+// if every skater’s independently published ordinary G/A/P also reconciles.
 function shootoutProofDetail(box,byId,goals){
  if(goals.length!==1)return "shootout_fifth_multiple_rows";
  const r=goals[0];
@@ -138,7 +138,7 @@ function parse(html,box,landing,expected){
    result.push({eventId:id,playerId:String(p.playerId),team:tm.abbrev,opponent:opp.abbrev,startAt:start,position:p.position,totalSeconds:total,ppSeconds:pp,shSeconds:sh,evSeconds:ev,powerPlayGoals:p.powerPlayGoals});
   }
  }
- const scored=new Map(sides.map(s=>[box[s+"Team"].abbrev,0]));
+ const scored=new Map(sides.map(s=>[box[s+"Team"].abbrev,0])),ordinaryGoals=new Map(),ordinaryAssists=new Map();let shootoutMarker=false,markerError;
  const periods=landing.summary?.scoring??[];
  // Shootout must follow three regulation periods and a scoreless overtime.
  // Require explicit period metadata; do not count shootout attempts as goals.
@@ -146,20 +146,20 @@ function parse(html,box,landing,expected){
   if(!Array.isArray(periods)||![4,5].includes(periods.length))throw diagnosticError("nhl_pp_shootout_periods_count","shootout_period_count_"+(!Array.isArray(periods)?"not_array":periods.length>=6?"six_or_more":periods.length));
   if(periods.slice(0,4).some((p,i)=>p.periodDescriptor?.number!==i+1||p.periodDescriptor?.periodType!==(i===3?"OT":"REG")||!Array.isArray(p.goals)))throw Error("nhl_pp_shootout_periods_metadata");
   if(periods[3].goals.length!==0)throw Error("nhl_pp_shootout_periods_overtime_goal");
-  // An explicit fifth SO period with no scoring rows is equivalent to a
-  // missing shootout scoring bucket. Never grant a player goal for an
-  // unverified shootout record. All nonempty/unknown fifth shapes stay held.
+  // A fifth SO bucket is not ordinary scoring. A single exact EV winner
+  // marker is eligible for separate full box/summary G/A/P proof below.
+  // Unknown shapes stay held; never grant a player goal for the marker.
   if(periods.length===5){
    const p=periods[4];
    if(box.periodDescriptor?.number!==5||landing.periodDescriptor?.number!==5||p?.periodDescriptor?.number!==5||p.periodDescriptor?.periodType!=="SO")throw diagnosticError("nhl_pp_shootout_fifth_bucket","shootout_fifth_metadata");
    if(!Array.isArray(p.goals))throw diagnosticError("nhl_pp_shootout_fifth_bucket","shootout_fifth_goals_missing");
    if(p.goals.length){
     const error=diagnosticError("nhl_pp_shootout_fifth_bucket","shootout_fifth_goals_nonempty");
-    error.proofDetail=shootoutProofDetail(box,byId,p.goals);throw error;
+    error.proofDetail=shootoutProofDetail(box,byId,p.goals);if(error.proofDetail!=="shootout_fifth_single_winner_skater_no_assists_ev")throw error;shootoutMarker=true;markerError=error;
    }
   }
  }
- for(const period of periods){
+ for(const period of shootoutMarker?periods.slice(0,4):periods){
   if(!Array.isArray(period.goals))throw Error("nhl_pp_goal_rows");
   for(const g of period.goals){
    const tm=g.teamAbbrev?.default,ids=[g.playerId,...(g.assists??[]).map(a=>a.playerId)];
@@ -178,10 +178,13 @@ function parse(html,box,landing,expected){
     goalieCredits.set(p,{expectedGoals:proof.goals,expectedAssists:proof.assists,
       observedGoals:(old?.observedGoals??0)+(i===0?1:0),observedAssists:(old?.observedAssists??0)+(i>0?1:0)});
    }
-   scored.set(tm,scored.get(tm)+1);
+   ordinaryGoals.set(g.playerId,(ordinaryGoals.get(g.playerId)??0)+1);for(const p of ids.slice(1))ordinaryAssists.set(p,(ordinaryAssists.get(p)??0)+1);scored.set(tm,scored.get(tm)+1);
    if(g.strength==="pp"){for(const p of ids)if(byId.has(p))points.set(p,points.get(p)+1);if(byId.has(g.playerId))goals.set(g.playerId,goals.get(g.playerId)+1);}
   }
  }
+ // For this newly supported explicit scoreboard-marker shape, require all
+ // ordinary scoring credits to agree independently with box and summary.
+ if(shootoutMarker){for(const side of sides){const tm=box[side+"Team"],ps=box.playerByGameStats[side+"Team"],summary=summaries.get(tm.abbrev);if(!summary?.scoringColumns)throw markerError;for(const p of [...ps.forwards,...ps.defense]){const r=summary.table.find(x=>Number(x[0])===p.sweaterNumber),g=ordinaryGoals.get(p.playerId)??0,a=ordinaryAssists.get(p.playerId)??0;if(!r||![r[3],r[4],r[5]].every(x=>/^\d+$/.test(x))||Number(r[3])!==g||Number(r[4])!==a||Number(r[5])!==g+a||p.goals!==g||p.assists!==a||p.points!==g+a)throw markerError;}}}
  if([...goalieCredits.values()].some(g=>g.expectedGoals!==g.observedGoals||g.expectedAssists!==g.observedAssists))throw Error("nhl_pp_goalie_credit_count");
  if(shootout){
   const a=box.awayTeam,h=box.homeTeam,ga=scored.get(a.abbrev),gh=scored.get(h.abbrev);

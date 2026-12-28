@@ -622,7 +622,7 @@ t("post-marker G/A/P proof failures stay held with exact bounded substage",()=>{
 t("explicit goalie credit distinguishes blank from invalid cells without accepting either",()=>{
  const cases=[
   ["goalie_summary_credit_all_blank","</td><td></td><td></td><td>"],
-  ["goalie_summary_credit_blank","</td><td>1</td><td>1</td><td>"],
+  ["goalie_blank_goal_summary_credit_blank","</td><td>1</td><td>1</td><td>"],
   ["goalie_summary_credit_invalid","--</td><td>1</td><td>1</td><td>"]
  ];
  const proof={},details={};
@@ -667,5 +667,66 @@ t("shootout marker still requires each positive assist and point explicitly in E
  for(const replacement of ["TEST2, PLAYER</td><td></td><td></td><td>1","TEST2, PLAYER</td><td></td><td>1</td><td></td>"]){
   const q=structuredClone(f);q.html=q.html.replace("TEST2, PLAYER</td><td></td><td>1</td><td>1",replacement);
   a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected),e=>e.proofDetail==="shootout_fifth_ev_marker_summary_credit_blank");
+ }
+});
+
+function goalieBlankGoalFixture(){
+ const f=goalieAssistFixture();
+ f.html=f.html.replace('Test BBB</td></tr>','Test BBB</td><td>G</td><td>A</td><td>P</td></tr>');
+ // All skater credits explicitly recorded in the independent box and the
+ // Event Summary; only zero summary cells may be omitted.
+ let i=0;
+ f.html=f.html.replace(/(<td>TEST\d+, PLAYER<\/td>)<td>\d<\/td><td><\/td><td><\/td>/g,(_m,head)=>{
+  const g=i++===0?1:0;return head+'<td>'+(g||'')+'</td><td></td><td>'+(g||'')+'</td>';
+ });
+ a.equal(i,36);
+ for(const side of ["away","home"])for(const p of [...f.game.playerByGameStats[side+"Team"].forwards,...f.game.playerByGameStats[side+"Team"].defense]){
+  p.goals=p.playerId===1?1:0;p.assists=0;p.points=p.goals;
+ }
+ f.html=f.html.replace("KEEPER, GOALIE</td><td>0</td><td>1</td><td>1","KEEPER, GOALIE</td><td></td><td>1</td><td>1");
+ return f;
+}
+t("an omitted goalie goal cell is uniquely proved zero by explicit positive equal assists and points plus all skater and final-score credit reconciliation",()=>{
+ const f=goalieBlankGoalFixture(),rows=P.parse(f.html,f.game,f.landing,f.expected);
+ a.equal(rows.length,36);a.equal(rows.some(x=>x.playerId==="501"),false);
+ a.equal(rows.reduce((sum,x)=>sum+x.powerPlayPoints,0),1);
+});
+t("the narrow goalie omission proof fails closed on missing positive credit or conflicting box, summary, ordinary credits, and TOI",()=>{
+ for(const change of [
+  f=>{f.html=f.html.replace("KEEPER, GOALIE</td><td></td><td>1</td><td>1","KEEPER, GOALIE</td><td></td><td></td><td>1");},
+  f=>{f.html=f.html.replace("KEEPER, GOALIE</td><td></td><td>1</td><td>1","KEEPER, GOALIE</td><td></td><td>1</td><td></td>");},
+  f=>{f.html=f.html.replace("KEEPER, GOALIE</td><td></td><td>1</td><td>1","KEEPER, GOALIE</td><td></td><td>1</td><td>2");},
+  f=>{f.game.playerByGameStats.awayTeam.goalies[0].goals=1;},
+  f=>{f.game.playerByGameStats.awayTeam.goalies[0].assists=null;},
+  f=>{delete f.game.playerByGameStats.awayTeam.forwards[0].goals;},
+  f=>{f.game.playerByGameStats.homeTeam.forwards[0].assists=1;},
+  f=>{f.html=f.html.replace("TEST1, PLAYER</td><td>1</td><td></td><td>1","TEST1, PLAYER</td><td></td><td></td><td>1");},
+  f=>{f.landing.summary.scoring[0].goals[0].assists.push({playerId:2});},
+  f=>{f.game.awayTeam.score=2;},
+  f=>{f.game.playerByGameStats.awayTeam.goalies[0].toi="59:00";},
+ ]){const f=goalieBlankGoalFixture();change(f);a.throws(()=>P.parse(f.html,f.game,f.landing,f.expected));}
+});
+
+t("retained blank-goal assist proof reparses all source bytes without a provider request or goalie workload row",async()=>{
+ for(const broken of [false,true]){
+  const f=goalieBlankGoalFixture(),rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))};
+  const events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T15:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+  if(broken)delete f.game.playerByGameStats.awayTeam.forwards[0].goals;
+  const raw={event:Buffer.from(f.html),box:Buffer.from(JSON.stringify(f.game)),landing:Buffer.from(JSON.stringify(f.landing))},base="morning/nhl-power-play-history/v1/sources/"+eventId,k="morning/nhl-pp-workload-v1/games/"+eventId;
+  const digests=Object.fromEntries(Object.entries(raw).map(([n,b])=>[n,require("node:crypto").createHash("sha256").update(b).digest("hex")]));
+  const m=new Map(Object.entries(raw).map(([n,b])=>[base+"/"+n+"-"+digests[n],b]));
+  m.set(base+"/receipt.json",Buffer.from(JSON.stringify({kind:"nhl_pp_history_raw_receipt_v1",gameId:eventId,startAt,clubs:["AAA","BBB"],observedAt:at,digests})));
+  const arc={read:async key=>m.get(key)??null,putIfAbsent:async(key,b)=>{if(m.has(key))return false;m.set(key,Buffer.from(b));return true;}};
+  const out=await C.prewarmRetained(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async(a,key,b)=>{if(!await a.putIfAbsent(key,b))throw Error("duplicate")},client:async()=>{throw Error("unexpected_provider_call")}});
+  a.equal(out.requests,0);a.equal(out.paidRequests,0);a.equal(out.readbackGames,broken?0:1);a.equal(m.has(k+"/receipt.json"),!broken);
+  if(broken){
+   a.deepEqual(out.invalidRetainedReasons,{nhl_pp_goal_identity_roster:1});
+   a.deepEqual(out.invalidRetainedProofDetails,{goalie_blank_goal_box_credit_invalid:1});
+   a.equal(m.has(k+"/attempts/"+at.slice(0,10)+".json"),false);
+  }else{
+   const rows=await C.read(arc,rp,events,"2026-12-21T10:00:00Z");
+   a.equal(rows.length,36);a.equal(rows.some(x=>x.playerId==="501"),false);a.equal(rows.reduce((sum,x)=>sum+x.value,0),1);
+   a.equal((await C.prewarmRetained(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,client:async()=>{throw Error("duplicate_provider_call")}})).readbackGames,0);
+  }
  }
 });

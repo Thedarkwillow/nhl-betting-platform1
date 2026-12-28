@@ -198,10 +198,15 @@ function parse(html,box,landing,expected){
    for(const p of [...ps.forwards,...ps.defense]){
     const r=summary.table.find(x=>Number(x[0])===p.sweaterNumber),g=ordinaryGoals.get(p.playerId)??0,a=ordinaryAssists.get(p.playerId)??0;
     if(!r)reject("summary_row_missing");
-    const creditCells=[r[3],r[4],r[5]];
-    if(creditCells.some(x=>x===""))reject("summary_credit_blank");
-    if(!creditCells.every(x=>/^\d+$/.test(x)))reject("summary_credit_invalid");
-    if(Number(r[3])!==g||Number(r[4])!==a||Number(r[5])!==g+a)reject("summary_credit_mismatch");
+    const creditCells=[r[3],r[4],r[5]],ordinary=[g,a,g+a];
+    // An omitted Event Summary cell is not a zero count. All positive
+    // credits still must be explicitly published and every displayed count
+    // must match. Only an explicitly zero official box count, corroborated
+    // by the complete ordinary scoring list (and final score below), can
+    // carry a zero-credit cell that the summary leaves blank.
+    if(creditCells.some((x,i)=>x===""&&ordinary[i]!==0))reject("summary_credit_blank");
+    if(!creditCells.every(x=>x===""||/^\d+$/.test(x)))reject("summary_credit_invalid");
+    if(creditCells.some((x,i)=>x!==""&&Number(x)!==ordinary[i]))reject("summary_credit_mismatch");
     if(![p.goals,p.assists,p.points].every(Number.isSafeInteger))reject("box_credit_invalid");
     if(p.goals!==g||p.assists!==a||p.points!==g+a)reject("box_credit_mismatch");
    }

@@ -578,3 +578,19 @@ t("nonempty fifth SO bucket remains held with a fixed shape diagnostic",()=>{
   a.deepEqual(details,{shootout_fifth_goals_nonempty:1});a.deepEqual(proof,{[reason]:1});
  }
 });
+
+
+t("explicit EV SO winner marker requires complete independently reconciled ordinary box and summary G/A/P",()=>{
+function markerFixture(){
+ const f=fixture();f.game.periodDescriptor={number:5,periodType:"SO"};f.landing.periodDescriptor={number:5,periodType:"SO"};f.game.gameOutcome={lastPeriodType:"SO"};f.landing.gameOutcome={lastPeriodType:"SO"};f.game.awayTeam.score=2;f.game.homeTeam.score=1;
+ const first=f.landing.summary.scoring[0].goals;f.landing.summary.scoring=[{periodDescriptor:{number:1,periodType:"REG"},goals:first},{periodDescriptor:{number:2,periodType:"REG"},goals:[{playerId:101,teamAbbrev:{default:"BBB"},strength:"ev",assists:[]}]},{periodDescriptor:{number:3,periodType:"REG"},goals:[]},{periodDescriptor:{number:4,periodType:"OT"},goals:[]},{periodDescriptor:{number:5,periodType:"SO"},goals:[{playerId:2,teamAbbrev:{default:"AAA"},strength:"ev",assists:[]}]}];
+ f.html=f.html.replace(/(class="(?:visitor|home)sectionheading">Test (?:AAA|BBB)<\/td>)/g,'$1<td>G</td><td>A</td><td>P</td>');
+ let i=0;f.html=f.html.replace(/(<td>TEST\d+, PLAYER<\/td>)<td>\d<\/td><td><\/td><td><\/td>/g,(_m,head)=>{const g=i++%18===0?1:0;return head+'<td>'+g+'</td><td>0</td><td>'+g+'</td>';});
+ for(const side of ["away","home"])for(const r of [...f.game.playerByGameStats[side+"Team"].forwards,...f.game.playerByGameStats[side+"Team"].defense]){r.goals=r.playerId%100===1?1:0;r.assists=0;r.points=r.goals;}
+ return f;
+}
+const f=markerFixture();const result=P.parse(f.html,f.game,f.landing,f.expected);a.equal(result.length,36);a.equal(result.find(x=>x.playerId==="2").powerPlayPoints,0);a.equal(result.reduce((sum,x)=>sum+x.powerPlayPoints,0),1);
+for(const bad of [f=>{f.game.playerByGameStats.awayTeam.forwards[1].goals=1},f=>{f.landing.summary.scoring[4].goals[0].assists=[{playerId:3}]},f=>{f.landing.summary.scoring[4].goals[0].teamAbbrev.default="BBB"},f=>{f.html=f.html.replace("<td>G</td><td>A</td><td>P</td>","")},f=>{f.landing.summary.scoring[1].goals=[]}]){const q=markerFixture();bad(q);a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));}
+
+
+});

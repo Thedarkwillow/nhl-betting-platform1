@@ -29,6 +29,14 @@ test("bounded intake reuses prior PP box receipts, readbacks immutable coordinat
  for(const k of [...s.keys()])if(k.startsWith(prefix+"/"))s.delete(k);
  const retry=await C.collect(arc,alias,opts);a.equal(retry.readbackGames,1);
  a.equal((await C.read(arc,games,clock())).length,1);
+ // Same original invalid player gate; its event-specific reason is passed
+ // through the existing counts-only collector and no receipt is produced.
+ for(const k of [...s.keys()])if(k.startsWith(prefix+"/"))s.delete(k);
+ pbp.plays[0].details.scoringPlayerId=9999;
+ const held=await C.collect(arc,games,opts);
+ a.equal(held.readbackGames,0);a.deepEqual(held.failures,{shot_player_identity_goal_skater_missing:1});
+ a.equal(s.has(prefix+"/receipt.json"),false);
+ const repeat=await C.collect(arc,games,opts);a.equal(repeat.requests,0);
 });
 
 function shootoutFixture(){
@@ -70,4 +78,21 @@ test("archive-only retrospective replay evaluates later game days without fabric
  a.equal(S.fit(prior,later.startAt),null); // genuine pregame fit still strictly impossible
  a.equal(S.retrospective([...prior.slice(0,29),later,sameDay],cut).testGames,0); // same-day target cannot make minimum
  a.equal(S.retrospective([...prior,later,{...sameDay,readbackAt:"2026-12-26T00:00:00Z"}],cut).testGames,1);
+});
+test("shot-identity rejections distinguish missing, owner conflict, unknown and goalie IDs without admitting a rejected game",()=>{
+ const cases=[
+  ["goal_invalid_player_id",f=>{f.pbp.plays[0].details.scoringPlayerId=null}],
+  ["goal_owner_team_unverified",f=>{f.pbp.plays[0].details.eventOwnerTeamId=9}],
+  ["goal_team_mismatch",f=>{f.pbp.plays[0].details.scoringPlayerId=20}],
+  ["goal_skater_missing",f=>{f.pbp.plays[0].details.scoringPlayerId=99}],
+  ["goal_same_team_goalie_box",f=>{f.box.playerByGameStats.homeTeam.goalies=[{playerId:99}];f.pbp.plays[0].details.scoringPlayerId=99}],
+  ["goal_other_team_goalie_box",f=>{f.box.playerByGameStats.awayTeam.goalies=[{playerId:99}];f.pbp.plays[0].details.scoringPlayerId=99}],
+  ["goal_goalie_box_ambiguous",f=>{for(const tm of ["homeTeam","awayTeam"])f.box.playerByGameStats[tm].goalies=[{playerId:99}];f.pbp.plays[0].details.scoringPlayerId=99}],
+  ["shot_on_goal_skater_missing",f=>{f.pbp.plays[1].details.shootingPlayerId=99}]
+ ];
+ for(const [reason,mutate] of cases){const f=fixture();mutate(f);a.throws(()=>S.parse(f.box,f.pbp,meta),{message:"shot_player_identity_"+reason});}
+ const f=shootoutFixture();f.pbp.plays.at(-2).details.scoringPlayerId=99;
+ a.throws(()=>S.parse(f.box,f.pbp,meta),{message:"shot_player_identity_so_goal_skater_missing"});
+ const normal=fixture(),g=S.parse(normal.box,normal.pbp,meta);
+ normal.box.playerByGameStats.homeTeam.goalies=[{playerId:99}];a.deepEqual(S.parse(normal.box,normal.pbp,meta),g);
 });

@@ -9,6 +9,8 @@ const dt=Date.parse,key=x=>JSON.stringify(x),ident=x=>typeof x==="string"&&x.len
 const DIR={NBA:"research/pickfinder-public-validation-v1/nba-final-history",NHL:"research/pickfinder-public-identity-v1/nhl-final-stat-facts",
  NFL:"research/pickfinder-public-nfl-v1/season",PPP:"research/independent-traditional-history/day-receipts/nhl-power-play"};
 const stat=x=>key([x.sport,x.market,x.playerId,x.eventId]);
+// Preserve only fields actually consumed by facts; raw bytes are fully hashed first.
+const fields=(obj,names)=>Object.fromEntries(names.filter(k=>Object.hasOwn(obj??{},k)).map(k=>[k,obj[k]]));
 const team=(s,t)=>s==="NFL"?({JAC:"JAX",LA:"LAR",WSH:"WAS",AZ:"ARI"}[t]??t):t;
 function valuesFor(s,doc,p,values){return values(s,p);}
 // A source-bound fact has actual independent observation clock as well as
@@ -123,15 +125,15 @@ function readCommitted(root,targets,fitAt,{clock=Date.now,deadlineMs=120000,maxB
    // NFL season files or large full-sport arrays across the fit.
    const wanted=(e,p)=>players.has(key([String(e),String(p)]));
    let projected=null;
-   if(sport==="NBA"&&ids.has(String(doc.gameId)))projected={...doc,rows:(doc.rows??[]).filter(p=>wanted(doc.gameId,p.playerId))};
-   else if(sport==="PPP"&&ids.has(String(doc.eventId)))projected={...doc,skaters:(doc.skaters??[]).filter(p=>wanted(doc.eventId,p.playerId)),
+   if(sport==="NBA"&&ids.has(String(doc.gameId)))projected={...fields(doc,["kind","source","gameId","officialFinalClockVerified","sourceResponseSha256","startAt","capturedAt"]),rows:(doc.rows??[]).filter(p=>wanted(doc.gameId,p.playerId)).map(p=>fields(p,["gameId","playerId","appeared","identityVerified","officialGameFinalVerified","team","opponent","points","rebounds","assists","threePointersMade","blocks","steals","turnovers"]))};
+   else if(sport==="PPP"&&ids.has(String(doc.eventId)))projected={...fields(doc,["kind","source","eventId","boxDigest","landingDigest","verifiedBoxDigest","startAt","observedAt"]),skaters:(doc.skaters??[]).filter(p=>wanted(doc.eventId,p.playerId)).map(p=>fields(p,["playerId","toi","team","assists"])),
      values:doc.values?Object.fromEntries(Object.entries(doc.values).filter(([p])=>wanted(doc.eventId,p))):null};
    else if(sport==="NHL"){
-    const games=(doc.games??[]).filter(g=>ids.has(String(g.event?.eventId))).map(g=>({...g,rows:(g.rows??[]).filter(p=>wanted(g.event.eventId,p.playerId))}));
-    if(games.length)projected={...doc,games};
+    const games=(doc.games??[]).filter(g=>ids.has(String(g.event?.eventId))).map(g=>({...fields(g,["sourceDigest","observedAt"]),event:fields(g.event,["namespace","completed","status","eventId","startAt","teams"]),rows:(g.rows??[]).filter(p=>wanted(g.event.eventId,p.playerId)).map(p=>fields(p,["playerId","appeared","team","stats","toi","listedGamePosition"]))}));
+    if(games.length)projected={...fields(doc,["kind","observedAt"]),games};
    }else if(sport==="NFL"){
     const games=(doc.games??[]).filter(g=>ids.has(String(g.gameId)));
-    if(games.length)projected={...doc,games,playerRows:(doc.playerRows??[]).filter(p=>wanted(p.gameId,p.playerId))};
+    if(games.length)projected={...fields(doc,["kind","attribution","observedAt"]),games:games.map(g=>fields(g,["gameId","completedScoreObserved","startAt","home","away"])),playerRows:(doc.playerRows??[]).filter(p=>wanted(p.gameId,p.playerId)).map(p=>fields(p,["gameId","playerId","gameStartAt","team","opponent","stats"]))};
    }
    if(projected)result.push({sport,digest,commit:v.commit,committedAt:v.first,doc:projected});
    checkTime();

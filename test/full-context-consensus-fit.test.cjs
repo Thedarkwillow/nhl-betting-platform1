@@ -520,3 +520,75 @@ test("rotating same-score target uses a closed UTC partition even during the pos
  const a=adapterFixture(),opts={root:"/fixture",clock:()=>Date.parse(cases[2][0]),protectedWindow:()=>false,graderRevision:rev};
  assert.equal((await A.gradeDay(a.archive,"2026-12-27",opts)).status,"protected_or_invalid_grade_scope");
 });
+
+test("bounded final projection strips unrelated large metadata only after verifying original hash",async()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),root=fs.mkdtempSync(path.join(os.tmpdir(),"same-score-compact-"));
+ const dir="research/pickfinder-public-validation-v1/nba-final-history",at="2026-12-27T15:00:00Z",first="2026-12-27T14:00:00Z";
+ const doc={kind:"nba_official_web_final_history_v1",source:"nba.com official game box score",gameId:22600999,officialFinalClockVerified:true,sourceResponseSha256:"a".repeat(64),startAt:"2026-12-26T23:00:00Z",capturedAt:"2026-12-27T13:00:00Z",rows:[{gameId:22600999,playerId:"123",appeared:true,identityVerified:true,officialGameFinalVerified:true,team:"AAA",opponent:"BBB",points:12}],padding:"x".repeat(20000)};
+ const raw=bytes(doc),digest=sha(raw),file=dir+"/"+digest+".json",map=new Map([[file,{first,commit:rev}]]),store=new Map(),targets=[{sport:"NBA",market:"points",eventId:"22600999",playerId:"123"}];
+ const archive={read:async k=>store.get(k)??null,putIfAbsent:async(k,b)=>{if(store.has(k))return false;store.set(k,Buffer.from(b));return true;}};
+ try{
+  fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true});fs.writeFileSync(path.join(root,file),raw);
+  const projected=await FF.readCommittedResumable(archive,root,targets,at,{clock:()=>0,clocks:()=>map,protectedWindow:()=>false,maxCheckpointBytes:4096});
+  assert.equal(projected.complete,true);assert.equal(projected.counts.bytes,raw.length);
+  assert.deepEqual(FF.facts(projected.entries,targets,at),FF.facts([{sport:"NBA",doc,digest,commit:rev,committedAt:first}],targets,at));
+  assert.equal(FF.facts(projected.entries,targets,at).length,1);
+  assert.equal("padding" in projected.entries[0].doc,false);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("compact final checkpoint preserves every actual market fact, clock, match and conflict across NBA NFL NHL and PP",async()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),root=fs.mkdtempSync(path.join(os.tmpdir(),"same-score-parity-"));
+ const dirs={NBA:"research/pickfinder-public-validation-v1/nba-final-history",NFL:"research/pickfinder-public-nfl-v1/season",NHL:"research/pickfinder-public-identity-v1/nhl-final-stat-facts",PPP:"research/independent-traditional-history/day-receipts/nhl-power-play"};
+ const start="2026-12-26T23:00:00Z",observed="2026-12-27T03:00:00Z",first="2026-12-27T04:00:00Z",at="2026-12-27T15:00:00Z",pad="x".repeat(24000);
+ const targets=[],maps=new Map(Object.values(dirs).map(d=>[d,new Map()])),rawEntries=[],store=new Map();
+ const archive={read:async k=>store.get(k)??null,putIfAbsent:async(k,b)=>{if(store.has(k))return false;store.set(k,Buffer.from(b));return true;}};
+ const add=(sport,doc)=>{
+  const raw=bytes(doc),digest=sha(raw),file=dirs[sport]+"/"+digest+".json";
+  fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true});fs.writeFileSync(path.join(root,file),raw);
+  maps.get(dirs[sport]).set(file,{first,commit:rev});rawEntries.push({sport,doc,digest,commit:rev,committedAt:first});return {file,raw};
+ };
+ const offer=(sport,eventId,playerId,team,opponent,markets)=>{
+  for(const market of markets)targets.push({sport,eventId,playerId,team,opponent,market,period:"full_game",line:.5,startAt:start,observedAt:"2026-12-26T21:00:00Z",readbackAt:"2026-12-26T21:05:00Z"});
+ };
+ try {
+  const nb="0022600011",nbaRow={gameId:nb,playerId:"nba1",appeared:true,identityVerified:true,officialGameFinalVerified:true,team:"BOS",opponent:"NYK",points:16,rebounds:7,assists:4,threePointersMade:2,blocks:1,steals:0,turnovers:3,padding:pad};
+  const nba={kind:"nba_official_web_final_history_v1",source:"nba.com official game box score",sourceResponseSha256:h("nba box"),officialFinalClockVerified:true,gameId:nb,startAt:start,capturedAt:observed,padding:pad,rows:[nbaRow,{...nbaRow,playerId:"nba-dnp",appeared:false},{...nbaRow,playerId:"nba-unverified",identityVerified:false}]};
+  const nbaMarkets=["points","rebounds","assists","threePointersMade","blocks","steals","turnovers","pra","pr","pa","ra"];
+  for(const p of nba.rows)offer("NBA",nb,p.playerId,p.team,p.opponent,nbaMarkets);
+  add("NBA",nba);add("NBA",{...nba,rows:[{...nbaRow,points:17}]}); // preserve conflicting facts, not one arbitrarily selected row
+  const nf="2026_16_WAS_NYG",nflGame={gameId:nf,completedScoreObserved:true,startAt:start,home:"WAS",away:"NYG",padding:pad};
+  const nflPlayer={gameId:nf,playerId:"00-1234567",gameStartAt:start,team:"WAS",opponent:"NYG",padding:pad,stats:{attempts:19,completions:13,passing_yards:120,passing_tds:1,passing_interceptions:0,carries:2,rushing_yards:-3,rushing_tds:0,targets:6,receptions:4,receiving_yards:12,receiving_tds:0,fg_att:2,fg_made:1,pat_att:2,pat_made:2}};
+  const nfl={kind:"nflverse_public_native_history_v1",attribution:{url:"https://github.com/nflverse/nflverse-data",licenseUrl:"https://creativecommons.org/licenses/by/4.0/"},observedAt:observed,padding:pad,games:[nflGame],playerRows:[nflPlayer,{...nflPlayer,playerId:"wrong-clock",gameStartAt:observed},{...nflPlayer,playerId:"no-opportunity",stats:{attempts:0,carries:0,targets:0,receiving_yards:0}}]};
+  const nflMarkets=Object.keys(require("../assets/current-prop-research.js").NFL_STATS);
+  for(const p of nfl.playerRows)offer("NFL",nf,p.playerId,p.team,p.opponent,nflMarkets);
+  add("NFL",nfl);
+  const nh="2026020001",event={eventId:nh,startAt:start,namespace:"nhl:official",status:"post",completed:true,teams:[{abbr:"BOS"},{abbr:"NYR"}],padding:pad};
+  const game={event,observedAt:observed,sourceDigest:h("nhl box"),padding:pad,rows:[{playerId:"skater",team:"BOS",appeared:true,stats:{sog:3,goals:1,assists:2,points:3,blockedShots:1,hits:2},padding:pad},{playerId:"goalie",team:"NYR",appeared:true,listedGamePosition:"G",toi:"60:00",stats:{saves:29}},{playerId:"goalie-dnp",team:"NYR",appeared:false,listedGamePosition:"G",toi:"00:00",stats:{saves:0}}]};
+  const nhl={kind:"nhl_official_recent_final_stats_v1",observedAt:observed,padding:pad,games:[game]};
+  for(const p of game.rows)offer("NHL",nh,p.playerId,p.team,p.team==="BOS"?"NYR":"BOS",["sog","goals","assists","points","blockedShots","hits","saves","powerPlayPoints","powerPlayAssists"]);
+  offer("NHL",nh,"receipt-only","BOS","NYR",["assists","powerPlayPoints","powerPlayAssists"]);
+  add("NHL",nhl);
+  add("PPP",{kind:"nhl_reconciled_power_play_v1",eventId:nh,startAt:start,observedAt:observed,boxDigest:game.sourceDigest,landingDigest:h("landing"),verifiedBoxDigest:h("box"),source:"https://api-web.nhle.com/v1/gamecenter/"+nh+"/landing",values:{skater:0,"receipt-only":1},padding:pad,skaters:[{playerId:"skater",team:"BOS",toi:"10:00",assists:2,padding:pad},{playerId:"receipt-only",team:"BOS",toi:"10:00",assists:1}]});
+  const opts={clock:()=>0,clocks:(_r,d)=>maps.get(d),protectedWindow:()=>false,maxCheckpointBytes:35000};
+  const proj=await FF.readCommittedResumable(archive,root,targets,at,opts);
+  assert.equal(proj.complete,true);assert.equal(proj.counts.files,rawEntries.length);assert.ok(proj.checkpointBytes<35000);
+  const rawFacts=FF.facts(rawEntries,targets,at),compactFacts=FF.facts(proj.entries,targets,at);
+  const sorted=xs=>xs.map(x=>JSON.stringify(x)).sort();
+  assert.deepEqual(sorted(compactFacts),sorted(rawFacts));
+  assert.deepEqual(FF.gradeExact(targets,compactFacts,at),FF.gradeExact(targets,rawFacts,at));
+  assert.ok(FF.gradeExact(targets,compactFacts,at).diagnostics.conflict>=1);
+  assert.ok(compactFacts.some(f=>f.market==="kicking_points"&&f.value===5));
+  assert.ok(compactFacts.some(f=>f.market==="rushing_yards"&&f.value===-3));
+  assert.ok(compactFacts.some(f=>f.market==="saves"&&f.value===29));
+  assert.ok(compactFacts.some(f=>f.market==="powerPlayPoints"&&f.value===0));
+  assert.ok(compactFacts.some(f=>f.playerId==="receipt-only"&&f.market==="assists"&&f.value===1));
+  assert.equal(compactFacts.some(f=>/dnp|unverified|wrong-clock|no-opportunity/.test(f.playerId)||f.market==="powerPlayAssists"),false);
+  const replay=await FF.readCommittedResumable(archive,root,targets,at,opts);
+  assert.equal(replay.complete,true);assert.equal(replay.reusedChunks,proj.completedChunks);assert.deepEqual(replay.entries,proj.entries);
+  // Original raw source still must hash exactly, even when an omitted field changes.
+  const file=[...maps.get(dirs.NFL).keys()][0],bad=bytes({...nfl,padding:"y".repeat(pad.length)});
+  fs.writeFileSync(path.join(root,file),bad);
+  await assert.rejects(FF.readCommittedResumable({read:async()=>null,putIfAbsent:async()=>true},root,targets,at,opts),/consensus_fit_final_digest/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

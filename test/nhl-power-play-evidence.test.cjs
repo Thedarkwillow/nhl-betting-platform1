@@ -730,3 +730,14 @@ t("retained blank-goal assist proof reparses all source bytes without a provider
   }
  }
 });
+
+t("ordinary PP selection distinguishes retained marker, immutable daily claim and claim race without treating any as fresh readback",async()=>{
+ const f=fixture(),ids=[eventId,"2026020568","2026020569"],prefix="morning/nhl-pp-workload-v1/games/";
+ const claim=id=>prefix+id+"/attempts/"+at.slice(0,10)+".json";
+ const m=new Map([[prefix+ids[0]+"/receipt.json",Buffer.from("{}")],[claim(ids[1]),Buffer.from("{}")]]);let races=0;
+ const arc={read:async k=>m.get(k)??null,putIfAbsent:async k=>{a.equal(k,claim(ids[2]));races++;return false;}};
+ const rp={packetSha256:h,readbackAt:at,rows:ids.flatMap((id,i)=>f.expected.roster.map(x=>({...x,eventId:id,startAt:new Date(Date.parse(startAt)-i*3600000).toISOString(),opponent:x.team==="AAA"?"BBB":"AAA"})))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+ const out=await C.collect(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async()=>{throw Error("unexpected_write")},client:async()=>{throw Error("unexpected_source_call")}});
+ a.equal(out.eligibleGames,3);a.equal(out.inspectedCandidates,3);a.equal(out.skippedExistingReceiptMarker,1);a.equal(out.skippedExistingDailyClaim,1);a.equal(out.claimConflicts,1);a.equal(out.newClaims,0);
+ a.equal(out.historicalPreflightProbes,1);a.equal(out.readbackGames,0);a.equal(out.rows,0);a.equal(out.requests,0);a.equal(out.paidRequests,0);a.equal(races,1);a.equal(m.size,2);
+});

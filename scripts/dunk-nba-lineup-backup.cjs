@@ -10,13 +10,14 @@ const RECEIPT="restricted_dunk_nba_lineup_receipt_v1",CLAIM="restricted_dunk_nba
 const et=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
 const pt=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
 const day=t=>et.format(new Date(t)),slot=t=>ROOT+new Date(Math.floor(dt(t)/Q)*Q).toISOString().slice(0,16).replace("T","/").replace(":","/");
-const team=x=>({NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",UTAH:"UTA",WSH:"WAS",PHO:"PHX",BRK:"BKN"})[x]??x;
+const team=x=>typeof x==="string"&&/^[A-Z]{2,4}$/.test(x)?(({NY:"NYK",GS:"GSW",NO:"NOP",SA:"SAS",UTAH:"UTA",WSH:"WAS",PHO:"PHX",BRK:"BKN"})[x]??x):null;
 const name=x=>typeof x==="string"?x.normalize("NFC").trim().replace(/\s+/g," ").toLowerCase():null;
-const eid=x=>/^\d{1,12}$/.test(String(x??""))?String(x).replace(/^0+/,""):null;
-const pid=x=>/^[1-9]\d{0,12}$/.test(String(x??""))?String(x):null;
+const scalarId=x=>typeof x==="string"||typeof x==="number"&&Number.isSafeInteger(x)&&x>0;
+const eid=x=>scalarId(x)&&/^\d{1,12}$/.test(String(x))&&Number(x)>0?String(x).replace(/^0+/,""):null;
+const pid=x=>scalarId(x)&&/^[1-9]\d{0,12}$/.test(String(x))?String(x):null;
 const clock=x=>typeof x==="string"&&/T.*(?:Z|[+-]\d\d:\d\d)$/.test(x)?dt(x):NaN;
 function protectedWindow(t){const p=Object.fromEntries(pt.formatToParts(new Date(t)).map(x=>[x.type,x.value]));const m=+p.hour*60+ +p.minute;return m>=350&&m<=460||m>=530&&m<=640;}
-function current(events,at){return (events??[]).filter(e=>e.sport==="NBA"&&eid(e.eventId)&&e.teams?.length===2&&e.teams.filter(t=>t.homeAway==="home").length===1&&e.teams.filter(t=>t.homeAway==="away").length===1&&team(e.teams[0].code)!==team(e.teams[1].code)&&Array.isArray(e.roster)&&Array.isArray(e.identityProofs)&&e.identityProofs.every(valid)&&new Set(e.identityProofs).size>=2&&clock(e.observedAt)<=dt(at)&&dt(at)-clock(e.observedAt)<=36*H&&clock(e.startAt)>dt(at)+15*M&&clock(e.startAt)<=dt(at)+6*H);}
+function current(events,at){return (events??[]).filter(e=>e.sport==="NBA"&&eid(e.eventId)&&e.teams?.length===2&&e.teams.every(t=>team(t?.code))&&e.teams.filter(t=>t.homeAway==="home").length===1&&e.teams.filter(t=>t.homeAway==="away").length===1&&team(e.teams[0].code)!==team(e.teams[1].code)&&Array.isArray(e.roster)&&Array.isArray(e.identityProofs)&&e.identityProofs.every(valid)&&new Set(e.identityProofs).size>=2&&clock(e.observedAt)<=dt(at)&&dt(at)-clock(e.observedAt)<=36*H&&clock(e.startAt)>dt(at)+15*M&&clock(e.startAt)<=dt(at)+6*H);}
 function normalize(raw,events,at,date){
  const d=raw?.data;
  if(!d||d.date!==date||!Array.isArray(d.games)||d.games.length>20||d.count!==d.games.length)throw Error("dunk_lineup_schema");
@@ -59,14 +60,16 @@ function fallback(primary,backup){
  return [...groups].flatMap(([k,rs])=>!p.has(k)&&rs.length===5&&new Set(rs.map(x=>x.playerId)).size===5&&!rs.some(x=>adverse.has(k+"|"+x.playerId))?rs:[]);
 }
 async function read(a,at){
- // Latest immutable packet, including empty or failed matches: no revival
- // of an earlier five once a newer packet supersedes that observation.
+ // Newest immutable observation supersedes older evidence for the same
+ // event, including an expected/held five. A later disjoint request does
+ // not erase a timely confirmed five for another still-pregame event.
+ const seenEvents=new Set(),rows=[];
  for(let i=0;i<6;i++){
   const k=slot(new Date(dt(at)-i*Q).toISOString()),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;
   const r=JSON.parse(rb);
   if(r.kind!==RECEIPT||!valid(r.digest)||!valid(r.quotaDigest)||!Number.isFinite(clock(r.retainedAt)))throw Error("dunk_lineup_receipt");
   if(clock(r.retainedAt)>dt(at))continue;
-  if(dt(at)-clock(r.retainedAt)>75*M)return [];
+  if(dt(at)-clock(r.retainedAt)>75*M)break;
   const qb=await a.read(k+"/quota.json");if(!qb||sha(qb)!==r.quotaDigest)throw Error("dunk_lineup_quota_digest");
   const q=JSON.parse(qb);if(q.kind!==QUOTA||![0,2].includes(q.creditsUsed)||!Number.isSafeInteger(q.creditsRemaining)||q.creditsRemaining<0||q.creditsRemaining>500||!(clock(q.observedAt)<=clock(r.retainedAt)))throw Error("dunk_lineup_quota_contract");
   const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest)throw Error("dunk_lineup_digest");
@@ -74,9 +77,12 @@ async function read(a,at){
   const raw=await a.read(k+"/raw-"+p.sourceDigest+".json");if(!raw||sha(raw)!==p.sourceDigest)throw Error("dunk_lineup_raw_digest");
   const result=normalize(JSON.parse(raw),p.events,p.observedAt,p.date);
   if(JSON.stringify(result.rows)!==JSON.stringify(p.rows))throw Error("dunk_lineup_replay_mismatch");
-  return result.rows.filter(x=>dt(at)<clock(x.startAt)-15*M&&clock(r.retainedAt)<clock(x.startAt)-15*M&&dt(at)-clock(x.reportedAt)<=75*M).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));
+  const ids=p.events.map(e=>eid(e?.eventId));
+  if(ids.some(id=>!id))throw Error("dunk_lineup_event_contract");
+  rows.push(...result.rows.filter(x=>!seenEvents.has(eid(x.eventId))&&dt(at)<clock(x.startAt)-15*M&&clock(r.retainedAt)<clock(x.startAt)-15*M&&dt(at)-clock(x.reportedAt)<=75*M).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest})));
+  for(const id of ids)seenEvents.add(id);
  }
- return [];
+ return rows;
 }
 // An owner-confirmed remaining FREE allowance for this calendar month, with
 // no paid wallet or paid plan. At most four two-credit date-wide calls/day;

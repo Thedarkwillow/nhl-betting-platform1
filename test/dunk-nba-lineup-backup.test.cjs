@@ -107,3 +107,44 @@ test("late primary readback gets one bounded archive-only recheck before request
  const z=await B.runNear(r,{now:()=>t,sleep:async ms=>{t+=ms;if(t===Date.parse(start)-20*60000)primaryReceipt(r,{reported:"2026-12-26T23:31:00Z",retained:"2026-12-26T23:34:30Z"});},env,identity:async()=>[e],pull:async()=>{calls++;when=t;return {requests:1,maxFreeCreditsReserved:2};},requireHold:true});
  a.equal(calls,1);a.equal(when,Date.parse(start)-20*60000);a.equal(z.pulls[0].triggerReason,"primary_expected_five");
 });
+
+test("backup source identity accepts only scalar native IDs and exact ISO clocks",()=>{
+ const g=source();g.data.games[0].teams[0].starters[0].nba_player_id=["100"];
+ a.equal(B.normalize(g,[e],at,date).rows.length,5);
+ const g2=source();g2.data.games[0].nba_game_id=["0022601216"];
+ a.equal(B.normalize(g2,[e],at,date).rows.length,0);
+ const badTeam=source();badTeam.data.games[0].away=["NY"];a.equal(B.normalize(badTeam,[e],at,date).rows.length,0);
+ const g3=source();g3.data.games[0].teams[0].starters[0].nba_player_id=100;
+ a.equal(B.normalize(g3,[e],at,date).rows.length,10);
+});
+
+test("latest backup receipt suppresses old evidence for its own game only; unrelated current five remains available",async()=>{
+ const r=archive(),first={...e,startAt:"2026-12-27T00:02:00Z"};
+ const v=source();v.data.games[0].starts_at=first.startAt;
+ const env4={...env,NBA_DUNK_LINEUPS_FREE_REMAINING:"4"};
+ const opts={primary:[],protect:()=>false,env:env4,client:async()=>({ok:true,headers:{get:k=>({"x-credits-used":"2","x-credits-remaining":"498"})[k]??null},arrayBuffer:async()=>Buffer.from(JSON.stringify(v))})};
+ a.equal((await B.collect(r,{...opts,clock:()=>at,events:[first]})).admittedRows,10);
+ const b={...e,eventId:"22601217",startAt:"2026-12-27T00:10:00Z",teams:[{code:"LAL",homeAway:"home"},{code:"BOS",homeAway:"away"}],roster:e.roster.map((p,i)=>({...p,playerId:String(200+i),team:i<5?"LAL":"BOS"}))};
+ const braw=source();Object.assign(braw.data.games[0],{nba_game_id:"0022601217",starts_at:b.startAt,home:"LAL",away:"BOS",teams:[{team:"LAL",lineup_status:"Expected"},{team:"BOS",lineup_status:"Expected"}]});
+ const later="2026-12-26T23:45:00Z";
+ const second=await B.collect(r,{...opts,clock:()=>later,events:[first,b],client:async()=>({ok:true,headers:{get:k=>({"x-credits-used":"2","x-credits-remaining":"496"})[k]??null},arrayBuffer:async()=>Buffer.from(JSON.stringify(braw))})});
+ a.equal(second.status,"backup_readback_verified");a.equal(second.admittedRows,0);
+ const still=await B.read(r,later);
+ a.equal(still.length,10);a.ok(still.every(x=>x.eventId===first.eventId));
+ a.equal((await B.read(r,"2026-12-26T23:47:00Z")).length,0);
+});
+
+
+test("a newer expected-only observation for the same event never resurrects an earlier confirmed five",async()=>{
+ const early=archive(),late=archive(),event={...e,startAt:"2026-12-27T00:10:00Z"};
+ const v=source();v.data.games[0].starts_at=event.startAt;
+ const opts={primary:[],protect:()=>false,env:{...env,NBA_DUNK_LINEUPS_FREE_REMAINING:"4"}};
+ const collect=async(r,at,raw)=>B.collect(r,{...opts,clock:()=>at,events:[event],client:async()=>({ok:true,headers:{get:k=>({"x-credits-used":"2","x-credits-remaining":"498"})[k]??null},arrayBuffer:async()=>Buffer.from(JSON.stringify(raw))})});
+ await collect(early,at,v);
+ const next="2026-12-26T23:45:00Z";
+ a.equal((await B.read(early,next)).length,10);
+ const expected=source();expected.data.games[0].starts_at=event.startAt;for(const tm of expected.data.games[0].teams)tm.lineup_status="Expected";
+ await collect(late,next,expected);
+ for(const [k,b] of late.map)if(k.startsWith(B.slot(next)+"/"))early.map.set(k,b);
+ a.equal((await B.read(early,next)).length,0);
+});

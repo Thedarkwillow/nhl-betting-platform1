@@ -44,3 +44,15 @@ test("digest-invalid latest receipt is never admitted and may fall back to earli
  assert.equal(r.packets.length,1);assert.equal(r.packets[0].readbackAt,"2026-11-26T18:30:00Z");
  await assert.rejects(readDay(a,"2026-11-27"),/nfl_pbp_digest/);
 });
+
+test("empty archive retains exact legacy summary and newest-first receipt keys across Pacific DST, with separate clock diagnostics",async()=>{
+ const clocks=["2026-03-08T09:59:59Z","2026-03-08T10:00:00Z","2026-03-09T07:00:00Z","2026-11-01T08:59:59Z","2026-11-01T09:00:00Z","2026-12-21T20:00:00Z"];
+ const rows=Array.from({length:10000},(_,i)=>offer(clocks[i%clocks.length]));
+ const date=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
+ const expected=new Set();for(const at of clocks)for(let i=0;i<=7;i++)expected.add(date(Date.parse(at)-i*86400000));
+ const keys=[],r=await load({read:async k=>{keys.push(k);return null;}},rows);
+ assert.deepEqual(keys,[...expected].sort().reverse().map(d=>root+d+"/receipt.json"));
+ assert.deepEqual(r.diagnostics,{targetDates:expected.size,packets:0,unreadable:0,bytes:0,budgetLimited:false});
+ assert.deepEqual(r.clockDiagnostics,{distinctOfferClocks:clocks.length,receipts:0,lateReceipts:0,eligibleClocks:0,coveredClocks:0,latestClockMatches:0});
+ assert.deepEqual(r.forOffer(rows[0]),{});
+});

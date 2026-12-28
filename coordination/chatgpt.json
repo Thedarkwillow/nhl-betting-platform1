@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-28T05:06:31.084Z",
+  "updatedAt": "2026-12-28T05:14:05.061Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -1169,9 +1169,11 @@
         "test/v5-nfl-pbp-archive.test.cjs",
         "docs/development-reports/2026-12-27-nfl-pbp-clock-budget-recovery.md"
       ],
-      "prs": [],
+      "prs": [
+        1666
+      ],
       "claimedAt": "2026-12-28T05:06:31.084Z",
-      "lastVerified": "Production paired evaluation 52216140289 hit 16MB archive budget (7 packets / 36 dates), no promoted advanced factor weights; production runs 52227991228 and 52228034849 verified source recovery. Exact-base local red 3/3, positive 3/3. No exact overlap across all 28 open PRs or lane claims.",
+      "lastVerified": "Production paired evaluation 52216140289 hit 16MB archive budget (7 packets / 36 dates), no promoted advanced factor weights; production runs 52227991228 and 52228034849 verified source recovery. Exact-base local red 3/3, positive 3/3. No exact overlap across all 28 open PRs or lane claims. Initial 4,230-test hosted full suite found one exact DST key order regression (52228992944), fixed descending metadata reads and preserved established empty diagnostics schema without altering Models test; focused adjacent 14/14 passed. New head CI required.",
       "next": "Hosted CI; merge only if every applicable check passes; next normal evaluation must verify actual eligible versus covered offer clocks and unchanged qualification/frozen predictions. No extra provider calls or roadmap completion.",
       "dependsOn": []
     }

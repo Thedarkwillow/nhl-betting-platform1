@@ -27,7 +27,7 @@ async function load(a,offers,{lookbackDays=7}={}){
  // the whole 16MB cap on recent dates, even on receipts AFTER an offer.
  // Count distinct original clocks, never outcomes or repeated offer rows.
  const candidates=[];
- for(const [d,ts] of dates){try{
+ for(const [d,ts] of [...dates].sort((a,b)=>b[0].localeCompare(a[0]))){try{
   const r=await readReceipt(a,d);if(!r)continue;diagnostics.receipts++;
   const at=dt(r.readbackAt),eligible=ts.filter(t=>at<=t);
   if(!eligible.length){diagnostics.lateReceipts++;continue;}
@@ -63,7 +63,12 @@ async function load(a,offers,{lookbackDays=7}={}){
   const days=daysFor(t),entry=retained.find(({c})=>c.at<=t&&days.has(c.d));
   return entry?entry.lookup(g,rs):{};
  };
- return {packets,forOffer,diagnostics};
+ // Keep the established empty-archive summary contract used by the evaluator.
+ // Always expose explicit clock diagnostics to callers; include them in the
+ // evaluator's counts-only summary when receipt metadata actually exists.
+ const {distinctOfferClocks,receipts,lateReceipts,eligibleClocks,coveredClocks,latestClockMatches,...legacy}=diagnostics;
+ const clockDiagnostics={distinctOfferClocks,receipts,lateReceipts,eligibleClocks,coveredClocks,latestClockMatches};
+ return {packets,forOffer,diagnostics:receipts?diagnostics:legacy,clockDiagnostics};
 }
 async function capture(a,{now=()=>Date.now(),client=fetch,history,events,protect}={}){
  const t=now(),d=date(t);if(protect(t))return {status:"protected_window_skip",paidRequests:0};

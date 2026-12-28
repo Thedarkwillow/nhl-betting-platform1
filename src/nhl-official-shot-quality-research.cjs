@@ -5,6 +5,24 @@ const dt=Date.parse,finite=Number.isFinite,integer=x=>Number.isSafeInteger(x)&&x
 const final=x=>["OFF","FINAL"].includes(x?.gameState);
 const types=new Set(["goal","shot-on-goal","missed-shot","blocked-shot"]);
 const hash=x=>/^[a-f0-9]{64}$/.test(x??"");
+// Counts-only diagnostic for a row rejected by the existing exact skater
+// identity gate. A goalie appearing in the official box is not admitted as a
+// skater, nor does this diagnostic establish a valid goalie-shot total.
+function playerIdentityError(box,teams,r,id,d,type,period){
+ let reason;
+ if(!integer(id)||id===0)reason="invalid_player_id";
+ else if(!teams.has(d.eventOwnerTeamId))reason="owner_team_unverified";
+ else if(r)reason="team_mismatch";
+ else {
+  const matches=[];
+  for(const side of ["home","away"]){
+   const goalies=box.playerByGameStats?.[side+"Team"]?.goalies;
+   if(Array.isArray(goalies))for(const g of goalies)if(g?.playerId===id)matches.push(box[side+"Team"].id);
+  }
+  reason=matches.length>1?"goalie_box_ambiguous":matches.length===1?(matches[0]===d.eventOwnerTeamId?"same_team_goalie_box":"other_team_goalie_box"):"skater_missing";
+ }
+ return Error("shot_player_identity_"+(period==="SO"?"so_":"")+type.replaceAll("-","_")+"_"+reason);
+}
 function parse(box,pbp,{eventId,startAt,boxDigest,pbpDigest,readbackAt}){
  if(!hash(boxDigest)||!hash(pbpDigest)||!final(box)||!final(pbp)||String(box.id)!==String(eventId)||String(pbp.id)!==String(eventId)||dt(box.startTimeUTC)!==dt(startAt)||dt(pbp.startTimeUTC)!==dt(startAt)||!(dt(startAt)<dt(readbackAt))||!Array.isArray(pbp.plays)||!pbp.plays.length)throw Error("shot_game_identity");
  // A verified shootout is not a player goal or shot. Both final sources
@@ -26,12 +44,12 @@ function parse(box,pbp,{eventId,startAt,boxDigest,pbpDigest,readbackAt}){
   if(shootout&&period==="OT"&&goal)throw Error("shot_event_identity");
   if(shootout&&period==="SO"){
    if(block)throw Error("shot_event_identity");
-   if(!r||d.eventOwnerTeamId!==r.team)throw Error("shot_player_identity");
+   if(!r||d.eventOwnerTeamId!==r.team)throw playerIdentityError(box,teams,r,id,d,type,period);
    shootoutAttempts++;if(goal)shootoutGoals.set(r.team,(shootoutGoals.get(r.team)??0)+1);
    continue; // Never include shootout shots or goals in player totals/xG.
   }
   if(block&&!r){missingBlockedShooter++;continue;}
-  if(!r||(!block&&d.eventOwnerTeamId!==r.team))throw Error("shot_player_identity");
+  if(!r||(!block&&d.eventOwnerTeamId!==r.team))throw playerIdentityError(box,teams,r,id,d,type,period);
   if(block){r.blocked++;continue;}
   r.unblocked++;if(goal){r.actualGoals++;r.actualSog++;}else if(type==="shot-on-goal")r.actualSog++;else r.missed++;
   const x=d.xCoord,y=d.yCoord,def=e.homeTeamDefendingSide;

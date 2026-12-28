@@ -255,3 +255,20 @@ test("bounded archive intake yields four genuine fixture team foul-rate receipts
  a.equal(r.status,"research_receipt_readback_verified");a.equal(r.candidateGames,10);a.equal(r.readbackGames,10);a.equal(r.indexedTeams,4);a.equal(r.requests,0);a.equal(r.paidRequests,0);
  for(const team of ["BOS","NYK","LAL","DEN"]){const p=await F.readTeam(archive,team,"2026-12-20T22:10:00Z");a.equal(p.rates[0].games,5);a.equal(p.rates[0].foulsDrawnPer36,null);a.equal(p.modelApproved,false);}
 });
+
+test("archive-only minute replay separates possible legacy rounding from material and exact-source conflicts",async()=>{
+ const entries=Array.from({length:4},(_,i)=>make(i)),base="morning/nba-espn-history-v1",mem=new Map();
+ // Original collector parsed 30:01. Its former rounded receipt could not
+ // preserve the accepted 1-minute boundary; never reconstruct the missing source value.
+ for(const {target,d} of entries){target.doc.rows[0].minutes=29+1/60;d.players[0].minutes=30.02;}
+ entries[1].d.players[0].minutes=32;
+ entries[2].target.doc.rows[0].minutes=29;
+ entries[2].d.players[0].sourceMinutesUnrounded=30+1/60;
+ entries[3].d.players[0].sourceMinutesUnrounded=30+1/60;
+ for(const {target:t,d} of entries){const raw=Buffer.from(JSON.stringify(d)),h=createHash("sha256").update(raw).digest("hex").slice(0,16),key=base+"/games/2026-12/"+t.gameId+"-"+h+".json";mem.set(key,raw);mem.set(base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:2})));}
+ const archive={read:async k=>mem.get(k)??null,putIfAbsent:async()=>{throw Error("unexpected write")}};
+ const r=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>entries.map(x=>x.target),store:async()=>{throw Error("unexpected write")},protectedWindow:()=>false});
+ a.equal(r.readbackGames,1);a.equal(r.playerGames,2);a.equal(r.invalid.foul_player_identity_minutes_mismatch,3);
+ a.deepEqual(r.minuteReplayDetails,{legacy_rounding_boundary_possible:1,legacy_difference_exceeds_rounding:1,exact_source_outside_tolerance:1});
+ a.equal(r.requests,0);a.equal(r.paidRequests,0);
+});

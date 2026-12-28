@@ -158,7 +158,7 @@ function reconcileGame(summary,target){
     ["threes_mismatch",tp[0]!==r.threePointersMade],["minutes_mismatch",Math.abs(offMin-min)>1]
    ].find(x=>x[1]);
    if(mismatch)throw reconcileFailure("espn_box_totals",mismatch[0]);
-   const row={playerId:String(r.playerId),espnId,identityMethod,team,starter:p.starter===true,minutes:Math.round(min*100)/100,fgm:fg[0],fga:fg[1],tpm:tp[0],tpa:tp[1],ftm:ft[0],fta:ft[1],
+   const row={playerId:String(r.playerId),espnId,identityMethod,team,starter:p.starter===true,minutes:Math.round(min*100)/100,sourceMinutesUnrounded:min,fgm:fg[0],fga:fg[1],tpm:tp[0],tpa:tp[1],ftm:ft[0],fta:ft[1],
     oreb:v.oreb,dreb:v.dreb,tov:v.tov,pf:v.pf,pts:v.pts,zones:null};
    players.push(row);byEspn.set(espnId,row);foulSourceNames[espnId]=name;
    for(const k of ["fga","fgm","tpa","tpm","fta","ftm","oreb","dreb","tov","pf","pts"])tot[k]+=row[k];tot.min+=min;

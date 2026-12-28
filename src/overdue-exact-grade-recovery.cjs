@@ -158,12 +158,26 @@ async function prepare(a,{rows,conflictedRows=[],finals,now,verifyRead,maxTarget
   addTarget(r);
  }
  let historicalRows=[];
- if(older.length&&older.length+targets.size<=maxTargets){
+ if(older.length&&targets.size<maxTargets){
+  // A backlog larger than the per-run target bound must not block every
+  // older candidate. Retain the same ceiling, deterministic original-clock
+  // ordering, and rotate bounded slices by actual UTC hour. Repeated reports
+  // in the same hour reuse the same projection scope while the cohort is
+  // unchanged. Deferred rows remain pending; no incomplete date is admitted.
+  const capacity=maxTargets-targets.size;
+  let batch=older;
+  if(older.length>capacity){
+   const ordered=[...older].sort((a,b)=>dt(a.asOf)-dt(b.asOf)||(key(a)<key(b)?-1:key(a)>key(b)?1:0));
+   const batches=Math.ceil(ordered.length/capacity),part=Math.floor(t/3600000)%batches;
+   batch=ordered.slice(part*capacity,(part+1)*capacity);
+   count.older_discovery_target_budget_deferred=older.length-batch.length;
+   count.older_intraday_discovery_required=older.length-batch.length;
+  }
   // The only production caller is the existing 21-day report with its
   // guarded exact-recovery mode. Unit tests and non-main consumers do not
   // acquire archive write authority implicitly.
   const opts=historical??(process.env.GITHUB_REPOSITORY==="Thedarkwillow/nhl-betting-platform1"?{allowed:recoveryGuard()}:null);
-  const discovery=opts?await discoverOlder(a,older,{...opts,now}):null;
+  const discovery=opts?await discoverOlder(a,batch,{...opts,now}):null;
   if(discovery&&historicalProofs.get(discovery)===t){
    historicalRows=discovery.rows;count.olderDiscovery=discovery.counts;
    if(discovery.globalHold){
@@ -174,8 +188,11 @@ async function prepare(a,{rows,conflictedRows=[],finals,now,verifyRead,maxTarget
     return seal({recovered:[],count,proofs:[],bindings:[]});
    }
   }
-  for(const r of older){if(discovery&&historicalProofs.get(discovery)===t&&discovery.complete.has(Q.gradeJoinKey(r)))addTarget(r);else bump("older_intraday_discovery_required");}
- }else for(const r of older)bump("older_intraday_discovery_required");
+  for(const r of batch){if(discovery&&historicalProofs.get(discovery)===t&&discovery.complete.has(Q.gradeJoinKey(r)))addTarget(r);else bump("older_intraday_discovery_required");}
+ }else if(older.length){
+  count.older_discovery_target_budget_deferred=older.length;
+  count.older_intraday_discovery_required=older.length;
+ }
  if(targets.size>maxTargets)throw Error("exact_recovery_target_limit");
  const wantedJoin=new Set([...targets.values()].map(Q.gradeJoinKey));
  for(const r of conflictedRows)if(wantedJoin.has(Q.gradeJoinKey(r)))blocked.add(Q.gradeJoinKey(r));

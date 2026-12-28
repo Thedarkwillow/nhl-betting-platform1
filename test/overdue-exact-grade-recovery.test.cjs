@@ -297,3 +297,32 @@ test("a denied initial older admission also holds recent originals without archi
  a.equal(p.recovered.length,0);a.equal(p.count.archiveAccessHold,"old_discovery_admission_held");
  a.equal(p.count.older_intraday_discovery_required,1);
 });
+
+
+test("oversized older exact-ready cohorts rotate under the same target bound instead of holding the entire backlog",async()=>{
+ const x=olderFixture(),r2={...x.r,offerId:"second-old-offer"};
+ const b="morning/paper-cal-v1/2026-12-18/06/NFL/alltier-scheduled";
+ const fb=Buffer.from(JSON.stringify({date:"2026-12-18",slot:"06",rows:[x.r,r2]})),digest=hash(fb);
+ x.arc.m.set(b+"/receipt.json",Buffer.from(JSON.stringify({digest})));x.arc.m.set(b+"/frames/"+digest+".json",fb);
+ const rows=[x.r,r2].map(r=>({...r,outcome:"pending"}));
+ const p=async(now,order=rows,extra={})=>prepare(x.arc,{rows:order,finals:[x.f],now,maxTargets:1,verifyRead:()=>true,historical:{allowed:async()=>true,clock:()=>Date.parse(now)},...extra});
+ const one=await p(t),again=await p(t,[...rows].reverse());
+ const two=await p("2026-12-21T20:00:00Z");
+ for(const v of [one,again,two]){
+  a.equal(v.count.older_discovery_target_budget_deferred,1);a.equal(v.count.older_intraday_discovery_required,1);
+  a.equal(v.count.olderDiscovery.completeDates,2);a.equal(v.recovered.length,1);
+ }
+ a.deepEqual(one.recovered,again.recovered);
+ a.deepEqual(new Set([one.recovered[0].offerId,two.recovered[0].offerId]),new Set([x.r.offerId,r2.offerId]));
+ const conflict=await p(t,[...rows,{...one.recovered[0],outcome:"lower",actual:0}]);
+ a.equal(conflict.recovered.length,0);a.equal(conflict.count.existing_conflict_or_terminal,1);
+});
+test("recent exact-ready originals retain the reserved target capacity; older overflow is explicitly deferred",async()=>{
+ const x=olderFixture(),recent={...row,eventId:"recent-event"},arc=setup(recent);
+ for(const [k,v] of arc.m)x.arc.m.set(k,v);
+ const p=await prepare(x.arc,{rows:[{...x.r,outcome:"pending"},{...recent,outcome:"pending"}],
+  finals:[x.f,{...final,eventId:recent.eventId}],now:t,maxTargets:1,verifyRead:()=>true,historical:{allowed:async()=>true,clock:()=>Date.parse(t)}});
+ a.equal(p.recovered.length,1);a.equal(p.recovered[0].asOf,row.asOf);
+ a.equal(p.count.older_discovery_target_budget_deferred,1);a.equal(p.count.older_intraday_discovery_required,1);
+ a.equal(p.count.olderDiscovery,undefined);
+});

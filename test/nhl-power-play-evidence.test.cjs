@@ -561,7 +561,7 @@ t("nonempty fifth SO bucket remains held with a fixed shape diagnostic",()=>{
  for(const [reason,change] of [
   ["shootout_fifth_single_winner_skater_no_assists_so",()=>{}],
   ["shootout_fifth_single_winner_skater_no_assists_missing",g=>{delete g[0].strength;}],
-  ["shootout_fifth_single_winner_skater_no_assists_ev",g=>{g[0].strength="ev";}],
+  ["shootout_fifth_ev_marker_summary_columns",g=>{g[0].strength="ev";}],
   ["shootout_fifth_single_winner_skater_no_assists_other",g=>{g[0].strength="raw";}],
   ["shootout_fifth_single_assists_present",g=>{g[0].assists=[{playerId:2}];}],
   ["shootout_fifth_single_assists_missing",g=>{delete g[0].assists;}],
@@ -580,7 +580,6 @@ t("nonempty fifth SO bucket remains held with a fixed shape diagnostic",()=>{
 });
 
 
-t("explicit EV SO winner marker requires complete independently reconciled ordinary box and summary G/A/P",()=>{
 function markerFixture(){
  const f=fixture();f.game.periodDescriptor={number:5,periodType:"SO"};f.landing.periodDescriptor={number:5,periodType:"SO"};f.game.gameOutcome={lastPeriodType:"SO"};f.landing.gameOutcome={lastPeriodType:"SO"};f.game.awayTeam.score=2;f.game.homeTeam.score=1;
  const first=f.landing.summary.scoring[0].goals;f.landing.summary.scoring=[{periodDescriptor:{number:1,periodType:"REG"},goals:first},{periodDescriptor:{number:2,periodType:"REG"},goals:[{playerId:101,teamAbbrev:{default:"BBB"},strength:"ev",assists:[]}]},{periodDescriptor:{number:3,periodType:"REG"},goals:[]},{periodDescriptor:{number:4,periodType:"OT"},goals:[]},{periodDescriptor:{number:5,periodType:"SO"},goals:[{playerId:2,teamAbbrev:{default:"AAA"},strength:"ev",assists:[]}]}];
@@ -589,8 +588,53 @@ function markerFixture(){
  for(const side of ["away","home"])for(const r of [...f.game.playerByGameStats[side+"Team"].forwards,...f.game.playerByGameStats[side+"Team"].defense]){r.goals=r.playerId%100===1?1:0;r.assists=0;r.points=r.goals;}
  return f;
 }
+t("explicit EV SO winner marker requires complete independently reconciled ordinary box and summary G/A/P",()=>{
 const f=markerFixture();const result=P.parse(f.html,f.game,f.landing,f.expected);a.equal(result.length,36);a.equal(result.find(x=>x.playerId==="2").powerPlayPoints,0);a.equal(result.reduce((sum,x)=>sum+x.powerPlayPoints,0),1);
 for(const bad of [f=>{f.game.playerByGameStats.awayTeam.forwards[1].goals=1},f=>{f.landing.summary.scoring[4].goals[0].assists=[{playerId:3}]},f=>{f.landing.summary.scoring[4].goals[0].teamAbbrev.default="BBB"},f=>{f.html=f.html.replace("<td>G</td><td>A</td><td>P</td>","")},f=>{f.landing.summary.scoring[1].goals=[]}]){const q=markerFixture();bad(q);a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));}
 
 
+});
+
+
+t("post-marker G/A/P proof failures stay held with exact bounded substage",()=>{
+ const cases=[
+  ["shootout_fifth_ev_marker_summary_columns",f=>{f.html=f.html.replace("<td>G</td><td>A</td><td>P</td>","");}],
+  ["shootout_fifth_ev_marker_summary_credit_blank",f=>{f.html=f.html.replace("TEST2, PLAYER</td><td>0</td><td>0</td><td>0","TEST2, PLAYER</td><td></td><td>0</td><td>0");}],
+  ["shootout_fifth_ev_marker_summary_credit_invalid",f=>{f.html=f.html.replace("TEST2, PLAYER</td><td>0</td><td>0</td><td>0","TEST2, PLAYER</td><td>--</td><td>0</td><td>0");}],
+  ["shootout_fifth_ev_marker_summary_credit_mismatch",f=>{f.html=f.html.replace("TEST2, PLAYER</td><td>0</td><td>0</td><td>0","TEST2, PLAYER</td><td>1</td><td>0</td><td>1");}],
+  ["shootout_fifth_ev_marker_box_credit_invalid",f=>{delete f.game.playerByGameStats.awayTeam.forwards[1].goals;}],
+  ["shootout_fifth_ev_marker_box_credit_mismatch",f=>{f.game.playerByGameStats.awayTeam.forwards[1].goals=1;}]
+ ];
+ const proof={},details={};
+ for(const [reason,mutate] of cases){
+  const f=markerFixture();mutate(f);
+  a.throws(()=>P.parse(f.html,f.game,f.landing,f.expected),e=>{
+   a.equal(e.message,"nhl_pp_shootout_fifth_bucket");a.equal(e.failureDetail,"shootout_fifth_goals_nonempty");
+   a.equal(e.proofDetail,reason);P.countFailureDetail(details,e,proof);return true;
+  });
+ }
+ a.deepEqual(details,{shootout_fifth_goals_nonempty:cases.length});
+ a.deepEqual(proof,Object.fromEntries(cases.map(([name])=>[name,1])));
+ P.countFailureDetail(details,{message:"nhl_pp_shootout_fifth_bucket",failureDetail:"shootout_fifth_goals_nonempty",proofDetail:"untrusted_source"},proof);
+ a.equal(Object.keys(proof).length,cases.length);
+ const f=markerFixture();a.equal(P.parse(f.html,f.game,f.landing,f.expected).length,36);
+});
+t("explicit goalie credit distinguishes blank from invalid cells without accepting either",()=>{
+ const cases=[
+  ["goalie_summary_credit_all_blank","</td><td></td><td></td><td>"],
+  ["goalie_summary_credit_blank","</td><td>1</td><td>1</td><td>"],
+  ["goalie_summary_credit_invalid","--</td><td>1</td><td>1</td><td>"]
+ ];
+ const proof={},details={};
+ for(const [reason,replace] of cases){
+  const f=goalieAssistFixture();f.html=f.html.replace("KEEPER, GOALIE</td><td>0</td><td>1</td><td>1</td><td>","KEEPER, GOALIE</td><td>"+replace);
+  // The source mutation must be exactly the goalie G/A/P cells.
+  a.notEqual(f.html,goalieAssistFixture().html);
+  a.throws(()=>P.parse(f.html,f.game,f.landing,f.expected),e=>{
+   a.equal(e.message,"nhl_pp_goal_identity_roster");a.equal(e.failureDetail,"goal_assist_same_team_goalie_box");
+   a.equal(e.proofDetail,reason);P.countFailureDetail(details,e,proof);return true;
+  });
+ }
+ a.deepEqual(proof,Object.fromEntries(cases.map(([name])=>[name,1])));
+ const f=goalieAssistFixture();a.equal(P.parse(f.html,f.game,f.landing,f.expected).length,36);
 });

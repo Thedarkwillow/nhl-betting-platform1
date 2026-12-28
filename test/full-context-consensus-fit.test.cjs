@@ -324,6 +324,7 @@ test("CLI independent grader exports the resumable reader and never overrides th
   if(spec==="node:child_process")return {execFileSync:()=>rev+"\n"};
   if(spec==="./morning-board-identity-join.cjs")return {archiveFrom:()=>({})};
   if(spec==="./full-context-consensus-fit-archive.cjs")return {
+   gradeDayClosed:A.gradeDayClosed,
    // Production gradeDay uses the archive-backed resumable reader when
    // no explicit test-only readCommitted override is supplied.
    async gradeDay(a,date,options={}){
@@ -477,4 +478,27 @@ test("bounded final projection resumes immutable complete chunks and invalidates
   map.clear();add(1,"2026-12-27T13:00:00Z");add(2,"2026-12-27T14:00:00Z");
   await assert.rejects(FF.readCommittedResumable(archive,root,targets,at,{...opts,maxBytes:n*3}),/consensus_fit_final_projection/);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("rotating same-score target uses a closed UTC partition even during the post-midnight fresh receipt grace",async()=>{
+ const cases=[
+  ["2026-12-28T00:00:00.000Z","2026-12-24"],
+  ["2026-12-28T00:04:12.822Z","2026-12-24"],
+  ["2026-12-28T00:29:59.999Z","2026-12-24"],
+  ["2026-12-28T00:30:00.000Z","2026-12-27"],
+  ["2026-12-28T01:00:00.000Z","2026-12-26"],
+  ["2026-12-28T02:00:00.000Z","2026-12-25"],
+  ["2026-12-28T03:00:00.000Z","2026-12-27"]
+ ];
+ for(const [clock,expected] of cases){
+  const now=Date.parse(clock),target=FF.targetDate(now);
+  assert.equal(target,expected);
+  const a=adapterFixture();
+  const g=await A.gradeDay(a.archive,target,{root:"/fixture",clock:()=>now,protectedWindow:()=>false,graderRevision:rev,readCommitted:()=>{throw Error("unexpected final read");}});
+  assert.equal(g.status,"no_verified_pregame_receipts");
+  assert.equal(g.missing,288);
+ }
+ // The original UTC closure floor is not weakened by target selection.
+ const a=adapterFixture(),opts={root:"/fixture",clock:()=>Date.parse(cases[2][0]),protectedWindow:()=>false,graderRevision:rev};
+ assert.equal((await A.gradeDay(a.archive,"2026-12-27",opts)).status,"protected_or_invalid_grade_scope");
 });

@@ -599,7 +599,7 @@ for(const bad of [f=>{f.game.playerByGameStats.awayTeam.forwards[1].goals=1},f=>
 t("post-marker G/A/P proof failures stay held with exact bounded substage",()=>{
  const cases=[
   ["shootout_fifth_ev_marker_summary_columns",f=>{f.html=f.html.replace("<td>G</td><td>A</td><td>P</td>","");}],
-  ["shootout_fifth_ev_marker_summary_credit_blank",f=>{f.html=f.html.replace("TEST2, PLAYER</td><td>0</td><td>0</td><td>0","TEST2, PLAYER</td><td></td><td>0</td><td>0");}],
+  ["shootout_fifth_ev_marker_summary_credit_blank",f=>{f.html=f.html.replace("TEST1, PLAYER</td><td>1</td><td>0</td><td>1","TEST1, PLAYER</td><td></td><td>0</td><td>1");}],
   ["shootout_fifth_ev_marker_summary_credit_invalid",f=>{f.html=f.html.replace("TEST2, PLAYER</td><td>0</td><td>0</td><td>0","TEST2, PLAYER</td><td>--</td><td>0</td><td>0");}],
   ["shootout_fifth_ev_marker_summary_credit_mismatch",f=>{f.html=f.html.replace("TEST2, PLAYER</td><td>0</td><td>0</td><td>0","TEST2, PLAYER</td><td>1</td><td>0</td><td>1");}],
   ["shootout_fifth_ev_marker_box_credit_invalid",f=>{delete f.game.playerByGameStats.awayTeam.forwards[1].goals;}],
@@ -637,4 +637,35 @@ t("explicit goalie credit distinguishes blank from invalid cells without accepti
  }
  a.deepEqual(proof,Object.fromEntries(cases.map(([name])=>[name,1])));
  const f=goalieAssistFixture();a.equal(P.parse(f.html,f.game,f.landing,f.expected).length,36);
+});
+
+t("shootout marker blank zero-credit cells require explicit matching official box and ordinary scoring proof",()=>{
+ const f=markerFixture(),expected=P.parse(f.html,f.game,f.landing,f.expected);
+ // Event Summary can omit zero credit cells. They never supply a count:
+ // the independently explicit box and complete ordinary goals list do.
+ f.html=f.html.replace(/(<td>TEST\d+, PLAYER<\/td>)<td>0<\/td><td>0<\/td><td>0<\/td>/g,"$1<td></td><td></td><td></td>")
+  .replace(/(<td>TEST1, PLAYER<\/td><td>1<\/td>)<td>0<\/td>(<td>1<\/td>)/g,"$1<td></td>$2");
+ a.deepEqual(P.parse(f.html,f.game,f.landing,f.expected),expected);
+ for(const mutate of [
+  q=>{delete q.game.playerByGameStats.awayTeam.forwards[1].goals;},
+  q=>{q.game.playerByGameStats.awayTeam.forwards[1].assists=1;},
+  q=>{q.html=q.html.replace("TEST1, PLAYER</td><td>1</td><td></td><td>1","TEST1, PLAYER</td><td></td><td></td><td>1");},
+  q=>{q.html=q.html.replace("TEST1, PLAYER</td><td>1</td><td></td><td>1","TEST1, PLAYER</td><td>1</td><td></td><td></td>");},
+  q=>{q.html=q.html.replace("TEST2, PLAYER</td><td></td><td></td><td></td>","TEST2, PLAYER</td><td>--</td><td></td><td></td>");},
+  q=>{q.landing.summary.scoring[0].goals[0].assists=[{playerId:2}];},
+  q=>{q.landing.summary.scoring[1].goals=[];},
+  q=>{q.game.playerByGameStats.awayTeam.forwards[1].goals=null;},
+ ]){const q=structuredClone(f);mutate(q);a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));}
+});
+
+t("shootout marker still requires each positive assist and point explicitly in Event Summary",()=>{
+ const f=markerFixture(),p=f.game.playerByGameStats.awayTeam.forwards[1];
+ f.landing.summary.scoring[0].goals[0].assists=[{playerId:2}];f.landing.summary.scoring[0].goals[0].strength="ev";f.game.playerByGameStats.awayTeam.forwards[0].powerPlayGoals=0;p.assists=1;p.points=1;
+ f.html=f.html.replace("TEST2, PLAYER</td><td>0</td><td>0</td><td>0","TEST2, PLAYER</td><td></td><td>1</td><td>1");
+ const r=P.parse(f.html,f.game,f.landing,f.expected);
+ a.equal(r.find(x=>x.playerId==="2").powerPlayPoints,0);
+ for(const replacement of ["TEST2, PLAYER</td><td></td><td></td><td>1","TEST2, PLAYER</td><td></td><td>1</td><td></td>"]){
+  const q=structuredClone(f);q.html=q.html.replace("TEST2, PLAYER</td><td></td><td>1</td><td>1",replacement);
+  a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected),e=>e.proofDetail==="shootout_fifth_ev_marker_summary_credit_blank");
+ }
 });

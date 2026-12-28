@@ -141,3 +141,19 @@ test("historical starter consumer joins complementary receipts within bounded ho
  for(const k of [newer,older]){a.equal(reads.get(k),1);a.equal(reads.get(k.replace(/\.json$/,"-receipt.json")),1);}
  a.ok(![...reads.keys()].some(k=>k.includes("/03/")));
 });
+
+test("NHL history rechecks missing immutable preview receipts at a later cut and caches only present evidence",async()=>{
+ const before="2026-12-22T17:00:00Z",capturedAt="2026-12-22T18:00:00Z",readbackAt="2026-12-22T18:01:00Z",gameAt="2026-12-22T20:00:00Z",after="2026-12-22T23:00:00Z";
+ const sha=b=>createHash("sha256").update(b).digest("hex"),buf=x=>Buffer.from(JSON.stringify(x)),m=new Map(),reads=new Map();
+ const k="morning/nhl-official-preview-v1/2026-12-22/midday",doc={kind:"restricted_nhl_preview_context_v1",capturedAt,sources:[{gameId:2026020123,startAt:gameAt,home:"BOS",away:"NYR"}],rows:[],projectedRoles:[{gameId:2026020123,playerId:123,team:"BOS",eventStartsAt:gameAt,role:"F2"}]};
+ const bytes=buf(doc),digest=sha(bytes),receipt=k+"/receipt.json",packet=k+"/"+digest+".json";
+ const arc={read:async key=>{reads.set(key,(reads.get(key)??0)+1);return m.get(key)??null;}},validate=d=>{a.equal(d.kind,doc.kind);return d;},opts={days:0,sha,validate};
+ a.deepEqual(await H.nhlHistorical(arc,before,opts),[]);
+ m.set(receipt,buf({kind:"restricted_nhl_preview_receipt_v1",sha256:digest,readbackAt}));m.set(packet,bytes);
+ const diagnostic={};a.deepEqual(await H.nhlHistorical(arc,before,{...opts,diagnostics:diagnostic}),[]);
+ a.equal(diagnostic.nhlHistoryReceiptFuture,1);a.equal(reads.get(packet),undefined);
+ const rows=await H.nhlHistorical(arc,after,opts);
+ a.equal(rows.length,1);a.equal(rows[0].role,"F2");a.equal(rows[0].retainedAt,readbackAt);
+ a.deepEqual(await H.nhlHistorical(arc,after,opts),rows);a.equal(reads.get(receipt),2);a.equal(reads.get(packet),1);
+ a.deepEqual(await H.nhlHistorical(arc,before,opts),[]);
+});

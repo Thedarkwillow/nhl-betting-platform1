@@ -17,7 +17,9 @@ async function nhlHistorical(a,at,{days=21,validate=null,sha=null,diagnostics={}
    let raw=memo.get(k);
    if(raw===undefined){
     let b;try{b=await a.read(k+"/receipt.json",{missingOk:true});}catch{return count("nhlHistoryArchiveReadFailed");}
-    if(!b){memo.set(k,null);return count("nhlHistoryReceiptMissing");}
+    // An absent slot is not immutable evidence: a later eligible evaluation
+    // may observe a newly committed receipt. Cache only present documents.
+    if(!b)return count("nhlHistoryReceiptMissing");
     try{raw=JSON.parse(b);}catch{return count("nhlHistoryReceiptInvalid");}
     if(!raw||typeof raw!=="object"||Array.isArray(raw))return count("nhlHistoryReceiptInvalid");
     memo.set(k,raw);

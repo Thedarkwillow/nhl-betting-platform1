@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-28T04:25:15Z",
+  "updatedAt": "2026-12-28T05:06:31.084Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -1158,6 +1158,21 @@
       ],
       "lastVerified": "40/40 focused tests passed locally. Actual source run 52133950756; NBA fallback allowance unverified; 114 expected NBA / 801 expected NFL / 0 confirmed. No new provider requests. Code isolates only existing source lanes, no frozen models.\nDec27 20:25 PT owner requests all three sports; 5 red / 51 focused green, source-only NHL exact non-SO team totals where geometry incomplete, NFL same-host dedupe and nearest article priority, NBA exact scalar IDs and event-scoped latest receipt. Existing caps, gates, frozen revisions preserved. See docs/development-reports/2026-12-27-three-sport-context-recovery.md. Hosted CI and ordinary measured readback required; no task complete.",
       "next": "Hosted checks; merge only all applicable checks succeed outside protected windows; first real approved free fallback and exact NFL source receipt required; no checkoff from local/CI alone.",
+      "dependsOn": []
+    },
+    {
+      "task": "RP-CHALLENGER-V5-124 / RP-FULL-CONTEXT-MODEL-78 — NFL PBP CLOCK-BUDGET RECOVERY",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/v5-nfl-pbp-archive.cjs",
+        "test/v5-nfl-pbp-archive.test.cjs",
+        "docs/development-reports/2026-12-27-nfl-pbp-clock-budget-recovery.md"
+      ],
+      "prs": [],
+      "claimedAt": "2026-12-28T05:06:31.084Z",
+      "lastVerified": "Production paired evaluation 52216140289 hit 16MB archive budget (7 packets / 36 dates), no promoted advanced factor weights; production runs 52227991228 and 52228034849 verified source recovery. Exact-base local red 3/3, positive 3/3. No exact overlap across all 28 open PRs or lane claims.",
+      "next": "Hosted CI; merge only if every applicable check passes; next normal evaluation must verify actual eligible versus covered offer clocks and unchanged qualification/frozen predictions. No extra provider calls or roadmap completion.",
       "dependsOn": []
     }
   ],

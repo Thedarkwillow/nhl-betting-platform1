@@ -476,7 +476,25 @@ test("bounded final projection resumes immutable complete chunks and invalidates
   assert.equal(changed.complete,true);assert.equal(changed.entries.length,1);
   const index=[...store.keys()].find(k=>k.endsWith("/index.json"));store.set(index,bytes({bad:true}));
   map.clear();add(1,"2026-12-27T13:00:00Z");add(2,"2026-12-27T14:00:00Z");
-  await assert.rejects(FF.readCommittedResumable(archive,root,targets,at,{...opts,maxBytes:n*3}),/consensus_fit_final_projection/);
+  await assert.rejects(FF.readCommittedResumable(archive,root,targets,at,{...opts,maxBytes:n*3}),e=>{
+   const report=FF.failureReport("grade_official_final_read",e);
+   assert.equal(report.reason,"consensus_fit_final_projection");
+   assert.equal(report.finalProjection.kind,"index_contract");
+   assert.equal(JSON.stringify(report).includes(root),false);
+   return true;
+  });
+  const empty={read:async()=>null,putIfAbsent:async()=>true};
+  await assert.rejects(FF.readCommittedResumable(empty,root,targets,at,{...opts,maxBytes:n*3,maxCheckpointBytes:1}),e=>{
+   const report=FF.failureReport("grade_official_final_read",e);
+   assert.equal(report.finalProjection.kind,"checkpoint_bytes");
+   assert.ok(report.finalProjection.checkpointBytes>1);
+   return true;
+  });
+  await assert.rejects(FF.readCommittedResumable(empty,root,targets,at,{...opts,maxBytes:n*3}),e=>{
+   const report=FF.failureReport("grade_official_final_read",e);
+   assert.equal(report.finalProjection.kind,"immutable_readback");
+   return true;
+  });
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 

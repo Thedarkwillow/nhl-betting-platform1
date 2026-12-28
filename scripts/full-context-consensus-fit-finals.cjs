@@ -139,6 +139,12 @@ function readCommitted(root,targets,fitAt,{clock=Date.now,deadlineMs=120000,maxB
  }
  return {entries:result,counts};
 }
+class FinalProjectionError extends Error{
+ constructor(kind,counts){
+  super("consensus_fit_final_projection");
+  this.finalProjection=Object.freeze({kind,...counts});
+ }
+}
 // Resume across ordinary executions without treating a partial scan as a
 // complete final view. Chunks are keyed by exact committed membership,
 // target projection and reader bytes; new/conflicting or removed source
@@ -150,11 +156,11 @@ async function readCommittedResumable(a,root,targets,fitAt,{clock=Date.now,deadl
  const need=new Set(targets.map(x=>x.sport));
  if(targets.some(x=>x.sport==="NHL"&&["powerPlayPoints","assists"].includes(x.market)))need.add("PPP");
  const finish=()=>clock()>=deadline||protectedWindow(clock());
- const fail=()=>{throw Error("consensus_fit_final_projection");};
+ const fail=kind=>{throw new FinalProjectionError(kind,{members:manifest.length,chunks:chunkCount,completedChunks,reusedChunks,checkpointBytes,files:counts.files,bytes:counts.bytes});};
  const code=sha(fs.readFileSync(__filename)),targetHash=sha(Buffer.from(key([...new Set(targets.map(x=>key([x.sport,x.market,x.eventId,x.playerId])))].sort())));
- let completedChunks=0,reusedChunks=0,checkpointBytes=0;
+ let completedChunks=0,reusedChunks=0,checkpointBytes=0,chunkCount=0;
  const pending=()=>({complete:false,entries:[],counts,completedChunks,reusedChunks,checkpointBytes});
- if(!Number.isSafeInteger(chunkBytes)||chunkBytes<1||chunkBytes>maxBytes||!Number.isSafeInteger(maxCheckpointBytes)||maxCheckpointBytes<1)fail();
+ if(!Number.isSafeInteger(chunkBytes)||chunkBytes<1||chunkBytes>maxBytes||!Number.isSafeInteger(maxCheckpointBytes)||maxCheckpointBytes<1)fail("scope");
  for(const sport of need){
   if(!Object.hasOwn(DIR,sport))throw Error("consensus_fit_final_scope");
   for(const [file,v] of clocks(root,DIR[sport])){
@@ -175,12 +181,12 @@ async function readCommittedResumable(a,root,targets,fitAt,{clock=Date.now,deadl
   group.push(m);size+=m.size;
  }
  if(group.length)chunks.push({members:group,size});
- if(chunks.length>128)fail();
+ chunkCount=chunks.length;if(chunkCount>128)fail("chunk_count");
  const enc=x=>Buffer.from(JSON.stringify(x)+"\n");
  const put=async(k,b)=>{
   if(finish())return false;
   await a.putIfAbsent(k,b);const got=await a.read(k,{missingOk:true});
-  if(!Buffer.isBuffer(got)||!b.equals(got))fail();
+  if(!Buffer.isBuffer(got)||!b.equals(got))fail("immutable_readback");
   return !finish();
  };
  for(const chunk of chunks){
@@ -190,12 +196,14 @@ async function readCommittedResumable(a,root,targets,fitAt,{clock=Date.now,deadl
   if(finish())return pending();
   let doc;
   if(idx){
-   if(!Buffer.isBuffer(idx)||idx.length>2048)fail();
+   if(!Buffer.isBuffer(idx)||idx.length>2048)fail("index_bytes");
    const r=JSON.parse(idx);
-   if(r.kind!=="restricted_same_score_final_projection_index_v1"||r.manifestDigest!==manifestDigest||r.targetHash!==targetHash||r.code!==code||!hash(r.digest))fail();
+   if(!r||r.kind!=="restricted_same_score_final_projection_index_v1"||r.manifestDigest!==manifestDigest||r.targetHash!==targetHash||r.code!==code||!hash(r.digest))fail("index_contract");
    const raw=await a.read(base+r.digest+".json",{missingOk:true});
-   if(!Buffer.isBuffer(raw)||raw.length>maxCheckpointBytes||sha(raw)!==r.digest)fail();
-   checkpointBytes+=raw.length;if(checkpointBytes>maxCheckpointBytes)fail();
+   if(!Buffer.isBuffer(raw))fail("checkpoint_digest");
+   if(raw.length>maxCheckpointBytes){checkpointBytes+=raw.length;fail("checkpoint_bytes");}
+   if(sha(raw)!==r.digest)fail("checkpoint_digest");
+   checkpointBytes+=raw.length;if(checkpointBytes>maxCheckpointBytes)fail("checkpoint_bytes");
    doc=JSON.parse(raw);reusedChunks++;
   }else{
    if(counts.bytes+chunk.size>maxBytes||finish())return pending();
@@ -205,20 +213,20 @@ async function readCommittedResumable(a,root,targets,fitAt,{clock=Date.now,deadl
    const canonical=targets.slice().sort((x,y)=>key([x.sport,x.market,x.eventId,x.playerId]).localeCompare(key([y.sport,y.market,y.eventId,y.playerId])));
    try{f=readCommitted(root,canonical,fitAt,{clock,deadlineMs:deadline-clock(),maxBytes:maxBytes-counts.bytes,clocks:(_r,d)=>maps.get(d)??new Map()});}
    catch(e){if(e instanceof FinalReadBudget&&e.finalBudget.kind==="elapsed_time")return pending();throw e;}
-   if(f.counts.files!==chunk.members.length||f.counts.bytes!==chunk.size)fail();
+   if(f.counts.files!==chunk.members.length||f.counts.bytes!==chunk.size)fail("member_count");
    counts.files+=f.counts.files;counts.bytes+=f.counts.bytes;
    doc={kind:"restricted_same_score_final_projection_v1",code,targetHash,manifestDigest,files:f.counts.files,bytes:f.counts.bytes,entries:f.entries};
    const raw=enc(doc),digest=sha(raw);
-   checkpointBytes+=raw.length;if(checkpointBytes>maxCheckpointBytes)fail();
+   checkpointBytes+=raw.length;if(checkpointBytes>maxCheckpointBytes)fail("checkpoint_bytes");
    if(!await put(base+digest+".json",raw))return pending();
    if(!await put(base+"index.json",enc({kind:"restricted_same_score_final_projection_index_v1",code,targetHash,manifestDigest,digest})))return pending();
   }
-  if(doc.kind!=="restricted_same_score_final_projection_v1"||doc.code!==code||doc.targetHash!==targetHash||doc.manifestDigest!==manifestDigest||
-     doc.files!==chunk.members.length||doc.bytes!==chunk.size||!Array.isArray(doc.entries))fail();
+  if(!doc||doc.kind!=="restricted_same_score_final_projection_v1"||doc.code!==code||doc.targetHash!==targetHash||doc.manifestDigest!==manifestDigest||
+     doc.files!==chunk.members.length||doc.bytes!==chunk.size||!Array.isArray(doc.entries))fail("checkpoint_contract");
   const eligible=new Set(chunk.members.map(m=>key([m.sport,m.digest,m.commit,m.first]))),seen=new Set();
   for(const e of doc.entries){
    const k=key([e?.sport,e?.digest,e?.commit,e?.committedAt]);
-   if(!eligible.has(k)||seen.has(k)||!e.doc||typeof e.doc!=="object")fail();
+   if(!eligible.has(k)||seen.has(k)||!e.doc||typeof e.doc!=="object")fail("entry_membership");
    seen.add(k);entries.push(e);
   }
   completedChunks++;
@@ -277,7 +285,7 @@ const ERROR_CODES=new Set(["consensus_fit_bound_receipt","consensus_fit_discover
 const PHASES=new Set(["checkout","archive_setup","grade_discover","grade_prior_readback","grade_official_final_read","grade_final_reconcile","grade_write_data","grade_write_receipt","grade_write_index","grade_verify","fit_grade_readback","fit_original_readback","fit_pair","fit_publish"]);
 function failureReport(phase,error){
  const code=error?.message;
- return {status:"independent_same_score_grade_unverified",phase:PHASES.has(phase)?phase:"unknown",reason:ERROR_CODES.has(code)?code:error?.name==="SyntaxError"?"invalid_json":"archive_or_runtime_unverified",...(error instanceof FinalReadBudget?{finalBudget:error.finalBudget}:{}),paidRequests:0,rawRowsPublished:0};
+ return {status:"independent_same_score_grade_unverified",phase:PHASES.has(phase)?phase:"unknown",reason:ERROR_CODES.has(code)?code:error?.name==="SyntaxError"?"invalid_json":"archive_or_runtime_unverified",...(error instanceof FinalReadBudget?{finalBudget:error.finalBudget}:{}),...(error instanceof FinalProjectionError?{finalProjection:error.finalProjection}:{}),paidRequests:0,rawRowsPublished:0};
 }
 // Publish the reader before CLI startup to avoid circular import of a partial export.
 module.exports={facts,readCommitted,readCommittedResumable,gradeExact,targetDate,failureReport};

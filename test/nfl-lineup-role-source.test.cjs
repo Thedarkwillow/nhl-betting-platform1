@@ -138,3 +138,17 @@ test("same-kickoff club selection rotates whole games across run hours under unc
  }
  assert.notDeepEqual(new Set(first),new Set(second));
 });
+
+test("allowlisted first-party apex and www aliases are deduplicated without fetching cross-host or unrelated paths",()=>{
+ const base="https://www.jaguars.com/news/";
+ const html='<a href="https://jaguars.com/news/jaguars-texans-inactives/">a</a><a href="/news/jaguars-texans-inactives">b</a><a href="https://www.houstontexans.com/news/texans-inactives">c</a><a href="/news/jaguars-starter">d</a>';
+ assert.deepEqual(S.links(html,base),["https://www.jaguars.com/news/jaguars-texans-inactives","https://www.jaguars.com/news/jaguars-starter"]);
+ assert.deepEqual(S.links('<a href="https://jaguars.com/news/jaguars-texans-inactives">a</a>',base),["https://jaguars.com/news/jaguars-texans-inactives"]);
+});
+
+test("nearest exact kickoff articles outrank equal-scope later-game articles under the same fetch cap",()=>{
+ const base="https://www.nfl.com/news/";
+ const events=[{eventId:"2026_16_JAX_HOU",teams:["JAX","HOU"],startAt:"2026-12-20T14:40:00Z"},{eventId:"2026_16_BUF_KC",teams:["BUF","KC"],startAt:"2026-12-20T19:30:00Z"}];
+ const late=base+"bills-chiefs-week-16-inactives",early=base+"jaguars-texans-week-16-inactives",wrong=base+"jaguars-texans-week-15-inactives";
+ assert.deepEqual(S.prioritizeLinks([late,wrong,early],events,at),[early,late,wrong]);
+});

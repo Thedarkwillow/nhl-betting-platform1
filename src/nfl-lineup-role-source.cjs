@@ -60,15 +60,18 @@ function verifyRawArticle(raw,stored){
  return !!parsed&&JSON.stringify(parsed)===JSON.stringify(stored);
 }
 function links(html,base){
- const out=new Set();
+ const out=new Map(),baseHost=new URL(base).hostname,canonicalHost=h=>h.replace(/^www\./,"");
  for(const m of String(html).matchAll(/href\s*=\s*["']([^"']+)["']/gi)){
   try{const u=new URL(m[1],base);u.search="";u.hash="";
-   if(u.hostname!==new URL(base).hostname||!allowed(u.href))continue;
+   if(canonicalHost(u.hostname)!==canonicalHost(baseHost)||!allowed(u.href))continue;
    if(!/(?:start|quarterback|ruled-out|inactiv|injur|workload|running-back|offensive-line|defensive-line|cornerback|linebacker|safety|kicker|punter|long-snapper|depth-chart|blitz|friday-news|saturday-news|game-status)/i.test(u.pathname)&&!/(?:^|[-/])(?:active|qb|rb|wr|te)(?:-|\/|$)/i.test(u.pathname))continue;
-   out.add(u.href);
+   // Prefer the observed index hostname when both aliases are linked. The
+   // selected URL itself remains exactly as observed, without redirects.
+   const k=canonicalHost(u.hostname)+u.pathname.replace(/\/$/,"");
+   if(!out.has(k)||u.hostname===baseHost&&new URL(out.get(k)).hostname!==baseHost)out.set(k,u.href);
   }catch{}
  }
- return [...out];
+ return [...out.values()];
 }
 // Favor explicit game-day status of the nearest verified games over generic
 // football headlines, without requesting additional pages or trusting slugs
@@ -98,6 +101,9 @@ function prioritizeLinks(urls,events,at){
  const score=url=>{const p=new URL(url).pathname.toLowerCase(),tokens=p.split(/[-/]+/),own=owner(url);
   const matchTeam=t=>t===own||tokens.includes(clubs[t][0].toLowerCase());
   const match=near.reduce((n,e)=>Math.max(n,e.teams.filter(matchTeam).length),0);
+  const nearest=Math.min(...near.filter(e=>e.teams.filter(matchTeam).length===match&&match>0).map(e=>dt(e.startAt)));
+  const earliest=Math.min(...near.map(e=>dt(e.startAt)));
+  const kickoffBonus=match>0&&Number.isFinite(nearest)&&nearest===earliest?3:0;
   const role=/(?:^|[-/])(?:active|start|starts|starter|starting|inactives|inactive)(?:-|\/|$)/i.test(p)?1:0;
   // Slugs are discovery hints only. An explicit past-week article
   // should not consume an earlier fetch slot when a current-week
@@ -105,7 +111,7 @@ function prioritizeLinks(urls,events,at){
   const weeks=[...new Set(near.filter(e=>GAME.test(e.eventId??"")&&(!own||e.teams.includes(own))).flatMap(e=>match>0&&!e.teams.some(matchTeam)?[]:[Number(e.eventId.split("_")[1])]))];
   const tagged=[...p.matchAll(/(?:^|[-/])week-(\d{1,2})(?=-|\/|$)/g)].map(x=>Number(x[1]));
   const weekScore=tagged.length===1&&weeks.length?(weeks.includes(tagged[0])?2:-16):0;
-  return 4*match+role+weekScore;
+  return 4*match+role+weekScore+kickoffBonus;
  };
  return [...urls].map((url,i)=>({url,i,n:score(url)})).sort((a,b)=>b.n-a.n||a.i-b.i).map(x=>x.url);
 }

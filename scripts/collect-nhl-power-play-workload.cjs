@@ -125,7 +125,7 @@ async function archiveVerified(a,k,g,rp,{raw,digests,parsed,retained,rawLocal=fa
 }
 async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedWindow=null,maxGames=8}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,reusedRawSources:0,rawSourceReadbacks:0,historicalAttemptHeld:0,failures:{},failureDetails:{},failureProofDetails:{}};
+ const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,reusedRawSources:0,rawSourceReadbacks:0,historicalAttemptHeld:0,inspectedCandidates:0,skippedExistingReceiptMarker:0,skippedExistingDailyClaim:0,claimConflicts:0,newClaims:0,failures:{},failureDetails:{},failureProofDetails:{}};
  if(protectedWindow(dt(at)))return {...out,status:"protected_window_skip"};
  const roleEvidence=new Map(),primary=eligible(rp,events,at,{identityEvidence:roleEvidence});
  if(!primary.length&&![...roleEvidence.values()].includes(null)){const schedule=await Schedule.collect(a,at,{clock,client,store,protectedWindow});out.scheduleRequests=schedule.requests;out.requests+=schedule.requests;out.scheduleFailures=schedule.failures;}
@@ -144,12 +144,14 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
  for(let i=0;i<ordered.length;i++){
   const g=ordered[i];
   if(attempted>=maxGames||out.historicalPreflightProbes>=3*maxGames||protectedWindow(dt(clock())))break;
+  out.inspectedCandidates++;
   const k=gameKey(g.eventId);
-  if(await a.read(k+"/receipt.json",{missingOk:true}))continue;
+  // Presence alone is a skip marker, not a verified receipt or usable row.
+  if(await a.read(k+"/receipt.json",{missingOk:true})){out.skippedExistingReceiptMarker++;continue;}
   // At most one claimed attempt per game UTC date. Existing claims remain
   // immutable; a known historical hold is not a local source attempt.
   const claim=k+"/attempts/"+at.slice(0,10)+".json",historicalClaim="morning/nhl-power-play-history/v1/attempts/"+g.eventId+"/"+at.slice(0,10)+".json";
-  if(await a.read(claim,{missingOk:true}))continue;
+  if(await a.read(claim,{missingOk:true})){out.skippedExistingDailyClaim++;continue;}
   out.historicalPreflightProbes++;
   try{
    let retained,prior;
@@ -159,8 +161,8 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
     if(!retained&&!prior){out.historicalAttemptHeld++;rotateAfterHold(i);continue;}
    }
    const claimAt=clock();if(protectedWindow(dt(claimAt))||claimAt.slice(0,10)!==at.slice(0,10))break;
-   if(!await a.putIfAbsent(claim,bytes({observedAt:claimAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null})))continue;
-   attempted++;
+   if(!await a.putIfAbsent(claim,bytes({observedAt:claimAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null}))){out.claimConflicts++;continue;}
+   attempted++;out.newClaims++;
    retained??=await retainedSpecialTeams(a,g,clock());
    prior=retained?null:prior??await rawSource(a,g,clock());
    const sourceUrls=urls(g.eventId);

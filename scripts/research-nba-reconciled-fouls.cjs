@@ -4,6 +4,7 @@
 const {createHash}=require("node:crypto"),dt=Date.parse;
 const sha=b=>createHash("sha256").update(b).digest("hex"),buf=x=>Buffer.from(JSON.stringify(x)+"\n"),base="morning/nba-espn-history-v1",outBase="morning/nba-espn-foul-research-v1";
 const count=x=>Number.isSafeInteger(x)&&x>=0,hash=x=>/^[a-f0-9]{64}$/.test(x??"");
+const Draws=require("../src/nba-explicit-foul-draws.cjs");
 const H=3600000,teamCode=x=>/^[A-Z]{2,3}$/.test(x??""),slotAt=ms=>new Date(ms).toISOString().slice(0,13).replace("T","/");
 const indexKey=(time,team)=>outBase+"/team-index/"+slotAt(time)+"/"+team+".json";
 const starterIndexKey=(time,team)=>outBase+"/starter-index/"+slotAt(time)+"/"+team+".json";
@@ -42,6 +43,8 @@ function reconcile(d,t,asOf){
   if(pf!==d.teams[side].pf||pts!==d.teams[side].pts||pts!==os.reduce((n,p)=>n+p.points,0))throw Error("foul_box_totals");
  }
  if(rows.length!==d.players.length||rows.length!==off.length)throw Error("foul_roster");
+ const draws=Draws.completeDraws(d.foulDrawEvidence,d.players);
+ if(draws)for(const r of rows)r.explicitFoulDraws=draws.get(r.playerId);
  return rows;
 }
 // Explicit historical starter flags are a separate workload covariate. The
@@ -89,7 +92,7 @@ function balanceTargets(ordered,teams,priority,cap){
 async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,protectedWindow,maxGames=60,priorityTeams=[],archiveOnly=false}={}){
  targets??=()=>require("./collect-nba-espn-history.cjs").targets(require("node:path").join(__dirname,".."));
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),report={status:"source_attempts_completed",candidateGames:0,readbackGames:0,playerGames:0,officialSubMinutePlayerGames:0,playersWithFiveGames:0,missingArchive:0,invalid:{},requests:0,paidRequests:0};
+ const at=clock(),report={status:"source_attempts_completed",candidateGames:0,readbackGames:0,playerGames:0,officialSubMinutePlayerGames:0,playersWithFiveGames:0,completeFoulDrawGames:0,playersWithFiveExplicitFoulDrawGames:0,missingArchive:0,invalid:{},requests:0,paidRequests:0};
  if(protectedWindow(dt(at)))return {...report,status:"protected_window_skip"};
  const teams=new Set(events.filter(e=>e.sport==="NBA"&&dt(e.startAt)>dt(at)+900000).flatMap(e=>e.teams.map(t=>t.code)));
  const rows=[],sources=[],starterRoles=[],seen=new Set(),attemptedTeams=new Set(),readbackTeams=new Set();
@@ -119,7 +122,7 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
    if(String(marker.gameId)!==String(t.gameId)||typeof marker.key!=="string"||!marker.key.startsWith(base+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"))throw Error("foul_marker");
    const raw=await a.read(marker.key,{missingOk:true});if(!raw||!marker.key.endsWith("-"+sha(raw).slice(0,16)+".json"))throw Error("foul_digest");
    const d=JSON.parse(raw),rr=reconcile(d,t,at);if(marker.players!==rr.length)throw Error("foul_marker_roster");
-   sources.push({eventId:String(t.gameId),espnDocSha256:sha(raw),officialDocSha256:sha(buf(t.doc))});rows.push(...rr.filter(x=>teams.has(x.team)));starterRoles.push(...starterRolesFromReconciled(d,t,rr,countStarter).filter(x=>teams.has(x.team)));report.readbackGames++;for(const tm of rr.map(x=>x.team))if(teams.has(tm))readbackTeams.add(tm);
+   sources.push({eventId:String(t.gameId),espnDocSha256:sha(raw),officialDocSha256:sha(buf(t.doc))});rows.push(...rr.filter(x=>teams.has(x.team)));starterRoles.push(...starterRolesFromReconciled(d,t,rr,countStarter).filter(x=>teams.has(x.team)));report.readbackGames++;if(rr.every(x=>count(x.explicitFoulDraws)))report.completeFoulDrawGames++;for(const tm of rr.map(x=>x.team))if(teams.has(tm))readbackTeams.add(tm);
   }catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"foul_archive_invalid";report.invalid[k]=(report.invalid[k]??0)+1;}
  }
  report.attemptedTeams=attemptedTeams.size;report.readbackTeams=readbackTeams.size;report.historicalStarterUniqueTeams=new Set(starterRoles.map(x=>x.team)).size;
@@ -127,7 +130,10 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
  for(const r of rows){const k=JSON.stringify([r.playerId,r.team]);(groups.get(k)??groups.set(k,[]).get(k)).push(r);}
  const rates=[];if(!starterOnly)for(const rs of groups.values()){
   rs.sort((a,b)=>dt(b.startAt)-dt(a.startAt));const q=rs.slice(0,20);if(q.length<5)continue;const mins=q.reduce((n,x)=>n+x.minutes,0);
-  rates.push({playerId:q[0].playerId,team:q[0].team,games:q.length,minutes:mins,officialSubMinuteGames:q.filter(x=>x.minutesSource==="official_positive_subminute_espn_zero").length,personalFoulsPer36:36*q.reduce((n,x)=>n+x.personalFouls,0)/mins,foulsDrawnPer36:null,eventIds:q.map(x=>x.eventId)});
+  const complete=q.filter(x=>count(x.explicitFoulDraws)),minutes=complete.reduce((n,x)=>n+x.minutes,0),draws=complete.reduce((n,x)=>n+x.explicitFoulDraws,0);
+  const rate={playerId:q[0].playerId,team:q[0].team,games:q.length,minutes:mins,officialSubMinuteGames:q.filter(x=>x.minutesSource==="official_positive_subminute_espn_zero").length,personalFoulsPer36:36*q.reduce((n,x)=>n+x.personalFouls,0)/mins,foulsDrawnPer36:null,eventIds:q.map(x=>x.eventId)};
+  if(complete.length>=5&&minutes>0){rate.explicitFoulDraws={kind:Draws.KIND,games:complete.length,minutes,draws,per36:36*draws/minutes,eventIds:complete.map(x=>x.eventId)};report.playersWithFiveExplicitFoulDrawGames++;}
+  rates.push(rate);
  }
  report.playersWithFiveGames=rates.length;report.historicalStarterTeams=starterRoles.length;report.historicalStarterGames=new Set(starterRoles.map(x=>x.eventId)).size;
  if((!rates.length&&!starterRoles.length)||protectedWindow(dt(clock())))return report;
@@ -203,7 +209,9 @@ async function readIndexedTeam(a,team,asOf,starters,{history=false,profileMemo=n
    continue;
   }
   const rates=p.rates.filter(x=>x.team===team),seen=new Set();if(!rates.length)throw Error("foul_profile_team_missing");
-  for(const x of rates){if(!/^\d+$/.test(x.playerId)||seen.has(x.playerId)||!count(x.games)||x.games<5||x.games>20||!Number.isFinite(x.minutes)||x.minutes<=0||!Number.isFinite(x.personalFoulsPer36)||x.personalFoulsPer36<0||x.foulsDrawnPer36!==null||!Array.isArray(x.eventIds)||new Set(x.eventIds).size!==x.games||x.eventIds.length!==x.games||x.eventIds.some(id=>!sources.has(id)))throw Error("foul_profile_rate");seen.add(x.playerId);}
+  for(const x of rates){if(!/^\d+$/.test(x.playerId)||seen.has(x.playerId)||!count(x.games)||x.games<5||x.games>20||!Number.isFinite(x.minutes)||x.minutes<=0||!Number.isFinite(x.personalFoulsPer36)||x.personalFoulsPer36<0||x.foulsDrawnPer36!==null||!Array.isArray(x.eventIds)||new Set(x.eventIds).size!==x.games||x.eventIds.length!==x.games||x.eventIds.some(id=>!sources.has(id)))throw Error("foul_profile_rate");
+   const e=x.explicitFoulDraws;if(e!==undefined&&(!e||e.kind!==Draws.KIND||!count(e.games)||e.games<5||e.games>x.games||!Number.isFinite(e.minutes)||e.minutes<=0||e.minutes>x.minutes||!count(e.draws)||e.per36!==36*e.draws/e.minutes||!Array.isArray(e.eventIds)||e.eventIds.length!==e.games||new Set(e.eventIds).size!==e.games||e.eventIds.some(id=>!x.eventIds.includes(id))))throw Error("foul_profile_explicit_draw_rate");
+   seen.add(x.playerId);}
   return {researchOnly:true,modelApproved:false,team,asOf:i.asOf,availableAt:i.indexAt,digest:i.digest,rates,sources:[...sources.values()],source:p.source};
  }
  return union?[...starterRows.values()]:null;

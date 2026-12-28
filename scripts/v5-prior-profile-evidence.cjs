@@ -13,7 +13,7 @@ function feature(offer,at,nba,nhl){
  if(offer.sport==="NBA"&&valid(nba,at)&&nba.team===offer.team){
   const rows=nba.rates.filter(r=>r.playerId===String(offer.playerId)&&r.team===offer.team);
   if(rows.length!==1)return null;const x=rows[0];
-  return {kind:"nba_observed_personal_fouls_per36",digest:nba.digest,availableAt:nba.availableAt,sourceAsOf:nba.asOf,player:{games:x.games,minutes:x.minutes,personalFoulsPer36:x.personalFoulsPer36,eventIds:x.eventIds},foulsDrawn:null};
+  return {kind:"nba_observed_personal_fouls_per36",digest:nba.digest,availableAt:nba.availableAt,sourceAsOf:nba.asOf,player:{games:x.games,minutes:x.minutes,personalFoulsPer36:x.personalFoulsPer36,eventIds:x.eventIds},foulsDrawn:null,...(x.explicitFoulDraws?{explicitFoulDraws:x.explicitFoulDraws}:{})};
  }
  if(offer.sport==="NHL"&&Array.isArray(nhl)){
   // Select one intact, prior verified packet by coverage and availability only.

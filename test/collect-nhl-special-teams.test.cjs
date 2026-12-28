@@ -236,7 +236,7 @@ test("ordinary fallback records only bounded position, period-count and strength
  for(const [mutate,reason,detail] of cases){
   const f=fullToiFallbackFixture();mutate(f);const archive=fakeArchive();
   const r=await runArchive({archive,client:fallbackClient(f,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});
-  assert.equal(r.stored,0);assert.equal(r.officialToiFallback.failures[reason],1);assert.deepEqual(r.officialToiFallback.failureDetails,{[detail]:1});assert.equal(archive.m.has(gameKey(2026020001)),false);assert.equal(r.requests,6);assert.equal(r.http400MarkersVerified,1);assert.ok(!JSON.stringify(r).includes("unrecognized_raw_value"));
+  assert.equal(r.stored,0);assert.equal(r.officialToiFallback.failures[reason],1);assert.deepEqual(r.officialToiFallback.failureDetails,{[detail]:1});assert.deepEqual(r.officialToiFallback.failureProofDetails,{});assert.equal(archive.m.has(gameKey(2026020001)),false);assert.equal(r.requests,6);assert.equal(r.http400MarkersVerified,1);assert.ok(!JSON.stringify(r).includes("unrecognized_raw_value"));
  }
 });
 
@@ -251,3 +251,14 @@ test("retained PP receipt reparse preserves original clock spelling while reconc
  assert.equal(JSON.parse(archive.m.get(gameKey(2026020001))).officialTotalsEvidence.receiptDigest,existing.digest);
 });
 
+
+test("official TOI fallback exposes only the allowlisted goalie proof substage on rejection",async()=>{
+ const f=fullToiFallbackFixture(),archive=fakeArchive();
+ f.game.playerByGameStats.awayTeam.goalies=[{playerId:99,sweaterNumber:40,name:{default:"G. Keeper"},position:"G",toi:"60:00"}];
+ f.landing.summary.scoring[0].goals[0].assists=[{playerId:99}];
+ const r=await runArchive({archive,client:fallbackClient(f,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});
+ assert.equal(r.stored,0);assert.equal(r.requests,6);assert.equal(r.http400MarkersVerified,1);assert.equal(archive.m.has(gameKey(2026020001)),false);
+ assert.deepEqual(r.officialToiFallback.failureDetails,{goal_assist_same_team_goalie_box:1});
+ assert.deepEqual(r.officialToiFallback.failureProofDetails,{goalie_summary_scoring_columns:1});
+ assert.ok(!JSON.stringify(r).includes("G. Keeper"));
+});

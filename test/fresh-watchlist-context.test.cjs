@@ -159,12 +159,42 @@ test("same-score retention runs only inside remaining deadline; failure leaves g
  },runFitCapture:async(_p,opt)=>{called++;a.ok(opt.timeout<=20000);throw Error("fixture timeout");}});
  a.equal(called,1);a.equal(v.status,"fresh_evaluated");a.equal(v.inputs.length,1);a.equal(v.evidence.consensusFitCapture.status,"capture_timeout_or_unverified");
 });
-test("receipt retention may not authorize a superseded board",async()=>{
- const arc=archive(),start=T+Q-5000;await capture(arc,T,[observation("NBA",T)]);let t=start;
- const v=await F.runBounded(arc,{now:()=>t,runChild:async p=>{
-  const f=await B.load(arc,iso(t));require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:f.manifestDigest,report:{results:[],rows:[]}}));
- },runFitCapture:async()=>{await capture(arc,T+Q,[observation("NBA",T+Q,"new",3.5)]);t=T+Q+1000;return {status:"archive_only_research_receipts",paidRequests:0,verified:1};}});
- a.equal(v.status,"snapshot_superseded");a.deepEqual(v.inputs,[]);
+test("post-fit manifest supersession uses one remaining bounded retry and publishes only replacement",async()=>{
+ const arc=archive(),start=T+Q-5000;await capture(arc,T,[observation("NBA",T)]);let t=start,children=0,fits=0;
+ const old=(await B.load(arc,iso(t))).manifestDigest;
+ const v=await F.runBounded(arc,{now:()=>t,runChild:async(p,opt)=>{
+  children++;a.equal(opt.timeout,8*60000-(t-start));
+  const f=await B.load(arc,iso(t));require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:f.manifestDigest,report:{rows:[{old:f.manifestDigest===old}]}}));
+ },runFitCapture:async(_p,opt)=>{
+  fits++;a.ok(opt.timeout<=20000);
+  if(fits===1){await capture(arc,T+Q,[observation("NBA",T+Q,"new",3.5)]);t=T+Q+1000;}
+  return {status:"archive_only_research_receipts",paidRequests:0,verified:fits};
+ }});
+ a.equal(children,2);a.equal(fits,2);a.equal(v.status,"fresh_evaluated");a.notEqual(v.manifestDigest,old);
+ a.deepEqual(v.report.rows,[{old:false}]);a.equal(v.inputs[0].d.rows[0][COLUMNS.indexOf("line")],3.5);
+ a.equal(v.evidence.consensusFitCapture.verified,2);
+});
+test("post-fit manifest supersession never retries without verified offers or sufficient time",async()=>{
+ for(const scenario of ["empty","unverified","budget","protected"]){
+  let t=scenario==="protected"?Date.parse("2026-12-21T13:48:00Z"):T,loads=0,children=0,fits=0;
+  const initial={status:"manifest_verified",manifestDigest:"a".repeat(64),inputs:[{sport:"NBA"}]};
+  const replacement={status:scenario==="unverified"?"manifest_missing":"manifest_verified",manifestDigest:"b".repeat(64),inputs:scenario==="empty"?[]:[{sport:"NBA"}]};
+  const v=await F.runBounded({},{now:()=>t,timeout:scenario==="budget"?70000:8*60000,load:async()=>++loads<=2?initial:replacement,runChild:async p=>{
+   children++;require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:initial.manifestDigest,report:{rows:[{old:true}]}}));
+  },runFitCapture:async()=>{fits++;if(scenario==="budget")t+=11000;return {status:"archive_only_research_receipts",paidRequests:0};}});
+  a.equal(children,1);a.equal(fits,1);a.equal(v.status,"snapshot_superseded");a.deepEqual(v.inputs,[]);a.equal(v.report,undefined);
+  a.equal(v.evidence.discardedEvaluation.reason,{empty:"latest_no_verified_offers",unverified:"latest_manifest_unverified",budget:"retry_budget_exhausted",protected:"retry_protected_window"}[scenario]);
+ }
+});
+test("post-fit manifest supersession cannot exceed the single serial retry",async()=>{
+ let loads=0,children=0,fits=0;
+ const v=await F.runBounded({},{now:()=>T,load:async()=>{
+  const d=["a","a","b","b","c"][loads++];return {status:"manifest_verified",manifestDigest:d.repeat(64),inputs:[{sport:"NBA"}]};
+ },runChild:async p=>{
+  const d=++children===1?"a":"b";require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:d.repeat(64),report:{rows:[{old:true}]}}));
+ },runFitCapture:async()=>{fits++;return {status:"archive_only_research_receipts",paidRequests:0};}});
+ a.equal(children,2);a.equal(fits,2);a.equal(v.status,"snapshot_superseded");a.deepEqual(v.inputs,[]);a.equal(v.report,undefined);
+ a.equal(v.evidence.discardedEvaluation.attempts,2);
 });
 
 

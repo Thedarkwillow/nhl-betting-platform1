@@ -248,9 +248,9 @@ async function runBounded(a,{now=Date.now,load=B.load,runChild=null,runFitCaptur
    if(now()>=deadline)return {status:"scoring_timeout_or_unverified",inputs:[],stats:initial.states};
    if(!["fresh_evaluated","snapshot_superseded"].includes(z.status))return {...z,inputs:[]};
    if(!/^[a-f0-9]{64}$/.test(z.manifestDigest??""))return superseded(z.stats,z.evidence,"invalid_child_manifest",attempt+1);
-   const latest=await load(a,new Date(now()).toISOString());
+   let latest=await load(a,new Date(now()).toISOString());
    if(z.status==="fresh_evaluated"&&latest.status==="manifest_verified"&&latest.manifestDigest===z.manifestDigest){
-    let fitCapture={status:"not_attempted",paidRequests:0},verified=latest;
+    let fitCapture={status:"not_attempted",paidRequests:0};
     // Preserve original research delivery even when a fit-archive write is
     // missing, slow, rejected, or out of time. Never extend the deadline.
     const remaining=Math.min(20000,deadline-now()-5000);
@@ -260,10 +260,13 @@ async function runBounded(a,{now=Date.now,load=B.load,runChild=null,runFitCaptur
       if(result?.paidRequests===0&&typeof result.status==="string")fitCapture=result;
       else fitCapture={status:"capture_unverified",paidRequests:0};
      }catch{fitCapture={status:"capture_timeout_or_unverified",paidRequests:0};}
-     verified=await load(a,new Date(now()).toISOString());
-     if(verified.status!=="manifest_verified"||verified.manifestDigest!==z.manifestDigest)return superseded(z.stats,z.evidence,"post_fit_manifest_superseded",attempt+1);
+     latest=await load(a,new Date(now()).toISOString());
     }
-    return {...z,inputs:verified.inputs,evidence:{...z.evidence,consensusFitCapture:fitCapture}};
+    // Retention cannot authorize an old board. If it became superseded,
+    // use the same single serial retry and original deadline as other
+    // supersessions rather than discarding a usable replacement outright.
+    if(latest.status==="manifest_verified"&&latest.manifestDigest===z.manifestDigest)
+     return {...z,inputs:latest.inputs,evidence:{...z.evidence,consensusFitCapture:fitCapture}};
    }
    // At most one serial recheck, on a different genuinely verified board.
    // No extra source call or new workflow; same total deadline and all

@@ -1,6 +1,6 @@
 {
   "kind": "public_nfl_native_history_health_v1",
-  "generatedAt": "2026-12-28T04:25:01.748143Z",
+  "generatedAt": "2026-12-28T07:22:04.748734Z",
   "seasons": {
     "2022": {
       "status": "cached",
@@ -37,19 +37,19 @@
     "2026": {
       "status": "observed",
       "games": 272,
-      "finalGames": 238,
-      "playerRows": 16466,
+      "finalGames": 239,
+      "playerRows": 16538,
       "rosterIds": 39081,
       "completeHistoricalSeason": false,
-      "archiveDigest": "6f7e0c22acc8084c94d3125876fc36d3c0b6d3b0c4f6bdc0d15cffb8c9e1065d",
+      "archiveDigest": "3758b7cb5e0bfdcdb96bc586caf72bccf752f9e304d00d903250ae898bc84c8e",
       "attemptedReadiness": {
-        "dueGames": 238,
+        "dueGames": 239,
         "missingScheduleScore": 0,
         "missingScheduleScoreWithExactWeeklyRows": 0,
         "scoreObservedNoAcceptedPlayerRows": 0,
         "scoreObservedNoAcceptedButExactWeeklyRows": 0,
-        "scoreObservedWithAcceptedPlayerRows": 238,
-        "asOf": "2026-12-28T04:24:36.806048Z",
+        "scoreObservedWithAcceptedPlayerRows": 239,
+        "asOf": "2026-12-28T07:21:39.627856Z",
         "byUtcStartDate": {
           "2026-09-10": {
             "dueGames": 1,
@@ -578,6 +578,14 @@
             "scoreObservedNoAcceptedPlayerRows": 0,
             "scoreObservedNoAcceptedButExactWeeklyRows": 0,
             "scoreObservedWithAcceptedPlayerRows": 9
+          },
+          "2026-12-28": {
+            "dueGames": 1,
+            "missingScheduleScore": 0,
+            "missingScheduleScoreWithExactWeeklyRows": 0,
+            "scoreObservedNoAcceptedPlayerRows": 0,
+            "scoreObservedNoAcceptedButExactWeeklyRows": 0,
+            "scoreObservedWithAcceptedPlayerRows": 1
           }
         },
         "rule": "Kickoff at least six hours earlier; schedule score and source-native player rows, not independent final or settlement proof."
@@ -618,10 +626,10 @@
       "originalPlayerProps": 0
     },
     "2026": {
-      "finalGames": 238,
-      "twoSidedMoneyline": 238,
-      "spreadLineWithBothPrices": 238,
-      "totalLineWithBothPrices": 238,
+      "finalGames": 239,
+      "twoSidedMoneyline": 239,
+      "spreadLineWithBothPrices": 239,
+      "totalLineWithBothPrices": 239,
       "namedBookAndQuoteTimeVerified": 0,
       "originalPlayerProps": 0
     }

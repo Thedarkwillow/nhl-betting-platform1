@@ -244,6 +244,30 @@ async function readGradeDay(a,date,at){
  }
  return {sources:newest.doc.sources,rows:newest.doc.rows.map(x=>earliest.get(gradeSignature(x))),readbackAt:newest.readbackAt,receiptDigest:newest.digest};
 }
+// Separate missing final evidence from upcoming/recent game clocks. The
+// grade partition is the UTC observation day, not the game date; old
+// observations can still point at future starts. No grade inference, raw
+// offer/player/event identifiers, or arbitrary market labels in output.
+function gradeCoverage(observations,g,at){
+ const categories=require("../src/morning-prop-market-history.cjs").categories;
+ const binding=x=>JSON.stringify([x.packetDigest,x.receiptDigest,x.offerId,x.side]);
+ const graded=new Set(g.rows.map(binding)),quarantined=g.quarantinedBindings;
+ const counts=()=>({observations:0,graded:0,quarantined:0,missingFutureStart:0,missingRecentStart:0,missingOlderStart:0,missingClockUnverified:0});
+ const totals=counts(),byGroup={};let unclassifiedObservations=0;
+ const now=dt(at);
+ for(const x of observations){
+  const start=dt(x.startAt),k=binding(x);
+  const reason=graded.has(k)?"graded":quarantined.has(k)?"quarantined":
+   !Number.isFinite(start)||!Number.isFinite(now)?"missingClockUnverified":start>now?"missingFutureStart":
+   now-start<6*3600000?"missingRecentStart":"missingOlderStart";
+  totals.observations++;totals[reason]++;
+  if(!sports.includes(x.sport)||!["PrizePicks","Underdog"].includes(x.platform)||!["standard","goblin"].includes(x.tier)||!["Higher","Lower"].includes(x.side)||
+     !(categories[x.sport]?.has(x.market)||x.sport==="NHL"&&x.market==="powerPlayAssists")){unclassifiedObservations++;continue;}
+  const group=JSON.stringify([x.platform,x.sport,x.tier,x.market,x.side]);
+  const c=byGroup[group]??=counts();c.observations++;c[reason]++;
+ }
+ return {totals,byGroup,unclassifiedObservations};
+}
 async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWindow=()=>true,
  readCommitted=null,onPhase=()=>{}}={}){
  const started=clock(),out={status:"grade_not_attempted",date,verified:0,missing:0,rejected:0,observationRows:0,gradedRows:0,paidRequests:0,rawRowsPublished:0};
@@ -267,7 +291,7 @@ async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWind
  onPhase("grade_final_reconcile");
  const independent=finals.facts(f.entries,d.rows,gradedAt);
  const g=finals.gradeExact(d.rows,independent,gradedAt);
- Object.assign(out,{gradedRows:g.rows.length,finalFacts:independent.length,finalFiles:f.counts.files,finalBytes:f.counts.bytes,diagnostics:g.diagnostics});
+ Object.assign(out,{gradedRows:g.rows.length,finalFacts:independent.length,finalFiles:f.counts.files,finalBytes:f.counts.bytes,diagnostics:g.diagnostics,gradeCoverage:gradeCoverage(d.rows,g,gradedAt)});
  // No conflicting/invalid grade can survive in the newest complete view;
  // no initial empty artifact is needed. If a prior grade is now missing
  // for reasons other than a conflict or invalid binding, hold the attempt.
@@ -348,7 +372,4 @@ async function fitArchivedDays(a,{clock=Date.now,protectedWindow=()=>true,lookba
  onPhase("fit_publish");
  return {...out,...await publishFit(a,p.pairs,{clock,protectedWindow})};
 }
-module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays,gradeDayClosed};
-
-
-
+module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays,gradeDayClosed,gradeCoverage};

@@ -1,0 +1,9 @@
+# December 28, 2026 — exact same-score grade coverage by original side
+
+Tasks RP-FULL-CONTEXT-MODEL-78, SHARP-01, RP-PAPER-DAILY-GRADE-65; no acceptance/checklist change.
+
+Actual 19:30 PT job 162224373562 in [run 52441184147](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/52441184147) verified 26 of 288 observation slots for the UTC partition 2026-12-28; 967 observations, 454 independently graded, 513 missing exact facts, no invalid/conflict. Fit readback: 6 grade days, 3257 grade rows, 3817 pregame rows, 2048 exact paired rows, 529 slices, zero positive. The existing aggregate missing counter does not identify sport, market, exact original tier/side or whether the game is still future/recent. The partition is observation date, not game date; do not describe all 513 as overdue. Actual five public PPP and five official NHL final archive samples examined used string IDs and second-resolution UTC; no proven clock-string mismatch in those samples.
+
+Add a counts-only grade coverage summary after the existing complete final projection and exact grade reconciliation. Distinguish verified grades, quarantined bindings, missing future start, recent start under six hours, older start, and invalid clock. Older start is a clock category, not proof a final should exist. Group by original platform/sport/tier/market/side from fixed market categories, count unknown labels without exposing them. Counts refer to observations, not distinct games. No change to grade admission, output grade receipts, reader cache revision, fit, frozen evidence, source requests, runtime budget or schedule.
+
+New local test red then green; 27/27 exact same-score local tests passed including immutable grade readback, conflict quarantine and checkpoint parity. No new production coverage proven. Next ordinary grade job: compare exact grouped missing denominators and inspect actionable older-start gaps in the authorized sources before modifying selection or grades.

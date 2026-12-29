@@ -223,6 +223,7 @@ test("closed-day independently graded receipt uses exact original packet, offici
  const g=await A.gradeDay(a.archive,date,opts);
  assert.equal(g.status,"independent_same_score_grade_readback_verified");assert.equal(g.gradedRows,1);
  assert.equal(g.verified,1);assert.equal(g.missing,287);
+ assert.equal(g.gradeCoverage.totals.observations,1);assert.equal(g.gradeCoverage.totals.graded,1);
  const d=await A.readGradeDay(a.archive,date,iso(clock));
  assert.equal(d.rows.length,1);assert.equal(d.rows[0].outcome,"higher");
  const obs=(await A.readSlot(a.archive,a.slot,"NHL")).rows;
@@ -238,7 +239,7 @@ test("closed-day independently graded receipt uses exact original packet, offici
  // Actual conflicting official evidence quarantines rather than replaces.
  const other=JSON.parse(JSON.stringify(entry));other.digest=h("conflict");other.doc.games[0].rows[0].stats.assists=1;
  entries=[entry,other];clock+=T;
- const v=await A.gradeDay(a.archive,date,opts);assert.equal(v.gradedRows,0);assert.equal(v.diagnostics.conflict,1);
+ const v=await A.gradeDay(a.archive,date,opts);assert.equal(v.gradedRows,0);assert.equal(v.diagnostics.conflict,1);assert.equal(v.gradeCoverage.totals.quarantined,1);
  assert.equal((await A.readGradeDay(a.archive,date,iso(clock))).rows.length,0);
  assert.equal((await A.readGradeDay(a.archive,date,g.readbackAt)).rows.length,1);
  entries=[entry];clock+=T;
@@ -591,4 +592,16 @@ test("compact final checkpoint preserves every actual market fact, clock, match 
   fs.writeFileSync(path.join(root,file),bad);
   await assert.rejects(FF.readCommittedResumable({read:async()=>null,putIfAbsent:async()=>true},root,targets,at,opts),/consensus_fit_final_digest/);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("same-score missing final coverage separates future, recent, overdue, and quarantined exact sides",()=>{
+ const at="2026-12-29T03:00:00Z",base={sport:"NHL",platform:"PrizePicks",tier:"goblin",market:"powerPlayPoints",side:"Lower",packetDigest:"fixture",receiptDigest:"fixture"};
+ const row=(offerId,startAt,extra={})=>({...base,offerId,startAt,...extra});
+ const obs=[row("a","2026-12-28T20:00:00Z"),row("b","2026-12-29T04:00:00Z"),row("c","2026-12-29T01:00:00Z"),row("d","2026-12-28T21:00:00Z"),row("e","2026-12-28T20:00:00Z"),row("f","2026-12-28T20:00:00Z",{market:"not-public-source-id"}),row("g","invalid")];
+ const g={rows:[obs[0]],quarantinedBindings:new Set([JSON.stringify(["fixture","fixture","e","Lower"])])};
+ const result=A.gradeCoverage(obs,g,at);
+ assert.deepEqual(result.totals,{observations:7,graded:1,quarantined:1,missingFutureStart:1,missingRecentStart:1,missingOlderStart:2,missingClockUnverified:1});
+ assert.deepEqual(result.byGroup['["PrizePicks","NHL","goblin","powerPlayPoints","Lower"]'],{observations:6,graded:1,quarantined:1,missingFutureStart:1,missingRecentStart:1,missingOlderStart:1,missingClockUnverified:1});
+ assert.equal(result.unclassifiedObservations,1);
+ assert.ok(!JSON.stringify(result).includes("not-public-source-id"));
 });

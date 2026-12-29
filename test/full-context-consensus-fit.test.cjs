@@ -166,6 +166,13 @@ test("local memory archive fit receipt lookup rejects wrong exact side/revision/
  const subset=C.pair(d[0].observed.rows,d[0].final,iso(at)).pairs;
  const z=await A.publishFit(a.archive,subset,{clock:()=>at+2*T,protectedWindow:()=>false});
  assert.equal(z.positive,0);assert.equal(await A.fittedFor(a.archive,x,x.scoreRevision,iso(at+3*T)),null);
+ const noPositive=await A.fitLookup(a.archive,x.scoreRevision,iso(at+3*T));
+ assert.equal(noPositive.status,"prior_fit_document_verified");assert.equal(noPositive(x),null);
+ const changed=fixture(0,1,(_,r)=>r.scoreRevision=h("new checkout"));
+ const changedPairs=C.pair(changed.observed.rows,changed.final,iso(at)).pairs;
+ assert.equal((await A.publishFit(a.archive,changedPairs,{clock:()=>at+4*T,protectedWindow:()=>false})).positive,0);
+ const absent=await A.fitLookup(a.archive,x.scoreRevision,iso(at+5*T));
+ assert.equal(absent.status,"fit_exact_score_revision_absent");assert.equal(absent(x),null);
 });
 
 test("one batch lookup uses the verified fit only for the exact same unapproved pregame score",async()=>{
@@ -189,6 +196,7 @@ test("one batch lookup uses the verified fit only for the exact same unapproved 
  assert.equal(reads,3); // one index, one digest document, first absent index
  z=await F.attachSportsbook(arc,o.sport,now,[o],{read:async()=>quotes,forOffer,revisionFor:()=>h("wrong score"),lookup:A.fitLookup});
  assert.equal(z.verifiedFit,0);assert.equal(o.fullContextSportsbook.fit,null);
+ assert.equal(z.fitReadStatus,"fit_exact_score_revision_absent");
  z=await F.attachSportsbook(arc,o.sport,now,[o],{read:async()=>quotes,forOffer,revisionFor:()=>null,lookup:A.fitLookup});
  assert.equal(z.fitReadStatus,"score_checkout_unverified");assert.equal(o.fullContextSportsbook.fit,null);
 });

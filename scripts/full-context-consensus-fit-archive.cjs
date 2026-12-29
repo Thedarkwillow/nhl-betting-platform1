@@ -167,6 +167,10 @@ async function fitLookup(a,scoreRevision,at){
    if(x.scoreRevision!==scoreRevision||x.scoreModelRevision!==F.KEY)continue;
    const k=key(x);byKey.set(k,byKey.has(k)?null:x);
   }
+  // A verified newest document can still have no slices for this exact
+  // checkout/model revision. Keep that different from an observed but
+  // insufficient or non-positive fit, with no older-document fallback.
+  if(!byKey.size)return none("fit_exact_score_revision_absent");
   return Object.assign(row=>{
    const x=byKey.get(key({...row,scoreRevision,scoreModelRevision:F.KEY}));if(!x)return null;
    const s=x.validation,tr=x.training,h=x.heldout;

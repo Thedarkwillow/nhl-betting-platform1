@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-29T22:50:00Z",
+  "updatedAt": "2026-12-29T23:50:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -639,6 +639,20 @@
     "pr": "briefing PR (this branch)"
   },
   "scheduledCheckpoint": {
+    "at": "2026-12-29T23:50:00Z",
+    "task": "cg-20261228-record-final-delivery-progress: verified Dec 27 Standard final receipt and dispatched one more live record run",
+    "paths": [
+      "coordination/claude-infrastructure.json",
+      "docs/development-reports/2026-12-29-claude-infrastructure.md"
+    ],
+    "branch": "claude-infra/2026-12-29-1545-record-dispatch",
+    "lastVerified": "Record run 52630378289 (workflow_dispatch 22:46Z): Dec27 Standard record_final_confirmed (2124 picks, final true); Dec27 Goblin remaining 11/95; Dec28 Goblin 68/84, Standard 38/50. workflow_run 52636827282 (23:27Z) succeeded: Dec27 Goblin 7/95, Dec28 Goblin 64/84, Standard 34/50. 4 sent per tier, 0 failed, 0 unconfirmed. Dec28 Standard plan is provisional (4 final_missing).",
+    "running": [
+      "goblin-watchlist-record 52639622765 (workflow_dispatch at 23:46Z, live)"
+    ],
+    "next": "Read the job log for 52639622765: Dec27 Goblin should fall to 3/95; about 1-2 more runs finish Dec27 Goblin with a final receipt, then close the acknowledgment. No cap or schedule changes; reliable-trigger proposal still waits for coordinator agreement. Neon locked until 2027-01-01T00:00Z."
+  },
+  "previousCheckpoint": {
     "at": "2026-12-29T22:50:00Z",
     "task": "cg-20261228-record-final-delivery-progress: verified dispatched run 52610441716 and dispatched one more live record run",
     "paths": [
@@ -651,20 +665,6 @@
       "goblin-watchlist-record 52630378289 (workflow_dispatch at 22:46Z, live)"
     ],
     "next": "Read the job log for 52630378289: Dec27 Standard should reach remaining 0 with a final receipt and Dec27 Goblin should fall to 15. Make no cap or schedule changes; the reliable-trigger proposal still waits for coordinator agreement. Neon stays locked until 2027-01-01T00:00Z."
-  },
-  "previousCheckpoint": {
-    "at": "2026-12-29T20:55:00Z",
-    "task": "cg-20261228-record-final-delivery-progress: diagnosed the trigger stall and dispatched a live record run",
-    "paths": [
-      "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-29-claude-infrastructure.md"
-    ],
-    "branch": "claude-infra/2026-12-29-1245-record-dispatch",
-    "lastVerified": "Last delivering record run 52531293437 (13:31Z): Dec27 Goblin remaining 23/95, Standard 5/77, Dec28 Goblin 80/84, 0 failed/unconfirmed. Since 18:00Z every workflow_run record run was skipped because newer board-intake runs replaced the upstream runs (last upstream success 52574922809 at 17:27Z), and the hourly cron has been silent since 13:53Z.",
-    "running": [
-      "goblin-watchlist-record 52610441716 (workflow_dispatch at 20:46Z, live)"
-    ],
-    "next": "Read the record job log for 52610441716 and later runs, and confirm Dec 27 reaches remaining 0 in both tiers with a final receipt. Make no cap or schedule changes. The proposal to add a reliable trigger is in the 2026-12-29 report and waits for coordinator agreement. Neon stays locked until 2027-01-01T00:00Z."
   },
   "pendingRequests": [
     {

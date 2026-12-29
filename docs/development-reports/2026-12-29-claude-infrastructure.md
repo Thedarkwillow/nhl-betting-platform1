@@ -56,3 +56,13 @@ Follow-up on handoff `cg-20261228-record-final-delivery-progress`. The daily bri
 - All 8 `workflow_run` record runs since then (21:36Z–22:45Z) were `skipped`. Newer runs keep replacing the upstream "Multisport archived board model research" runs before they finish, as diagnosed at 12:45 PT. The hourly cron is still silent.
 - Repair: at 14:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52630378289 (`workflow_dispatch`, preview=false). It should finish Dec 27 Standard and move Dec 27 Goblin to 15/95. I made no cap, eligibility or schedule changes. The proposal to add a reliable trigger still waits for the coordinator to agree.
 - Other failures since 20:40Z are replaced `workflow_run` cancellations (Finals ingestion watchdog, Publish NHL Dashboard, board intake, paper summary). Neon stays locked by the transfer quota until 2027-01-01T00:00Z. There is no open claude-infrastructure PR.
+
+# 2026-12-29 claude-infrastructure (scheduled run 15:45 PT / 23:45Z)
+
+Follow-up on handoff `cg-20261228-record-final-delivery-progress`.
+
+- The record run dispatched at 14:46 PT, 52630378289, succeeded. **Dec 27 Standard is final**: the log shows `record_final_confirmed` (2,124 picks, final report done). Dec 27 Goblin went to remaining 11/95; Dec 28 Goblin to 68/84 and Dec 28 Standard to 38/50. Each tier sent 4, with 0 failed and 0 unconfirmed.
+- A `workflow_run` record run, 52636827282 (23:27Z), also fired and succeeded: Dec 27 Goblin 7/95, Dec 28 Goblin 64/84, Dec 28 Standard 34/50. The other `workflow_run` runs since 22:45Z were `skipped`, as diagnosed earlier.
+- The Dec 28 Standard plan is still provisional, with 4 picks `final_missing`. Dec 26 is `record_not_ready` with 1 overdue final in each tier. These are finals-coverage gaps for the finals owner, not delivery faults.
+- Repair: at 15:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52639622765 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
+- Other failures since 22:40Z: NHL rankings refresh 52635202388 hit the fail-closed concurrent-push guard (`Public data changed concurrently; no overwrite`) once again. Neon is still locked until 2027-01-01T00:00Z. There is no open claude-infrastructure PR.

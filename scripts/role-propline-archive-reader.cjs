@@ -11,7 +11,9 @@ function laneDiagnostics(d,lane){
  const read=async(a,k,opt)=>{try{return await a.read(k,opt);}catch(e){count("ArchiveReadFailed");throw e;}};
  const parse=(raw,stage)=>{try{return JSON.parse(raw);}catch(e){count(stage+"Invalid");throw e;}};
  const receipt=(r,kind,at)=>{
-  if(r.kind!==kind||!valid(r.digest)||!Number.isFinite(dt(r.retainedAt))){count("ReceiptInvalid");return false;}
+  // A present but malformed header is a corrupt newer snapshot, not an
+  // absent source. Never revive an earlier lineup or injury via fallback.
+  if(!r||r.kind!==kind||!valid(r.digest)||!Number.isFinite(dt(r.retainedAt))){count("ReceiptInvalid");throw Error("propline_"+lane.toLowerCase()+"_receipt_invalid");}
   if(dt(r.retainedAt)>dt(at)){count("ReceiptLate");return false;}
   if(dt(at)-dt(r.retainedAt)>75*60000){count("ReceiptStale");return false;}
   return dt(r.retainedAt)<=dt(at)&&dt(at)-dt(r.retainedAt)<=75*60000;

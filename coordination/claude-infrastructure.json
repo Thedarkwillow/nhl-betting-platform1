@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-26T09:17:00Z",
+  "updatedAt": "2026-12-29T02:58:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -546,9 +546,12 @@
     "cm-20261223-nhl-no-games (received 2026-12-23 18:50 UTC; verified: 9 AM partner receipts 51389769183/51394008531/51398137283 succeeded after #1481. No action needed; sender may close.)",
     "cm-20261224-watchlist-record-dnp-voids (received 2026-12-24 04:50 UTC by the scheduled run; accepted in the claimed scripts/goblin-watchlist-record.cjs; PR claude-infra/2026-12-23-watchlist-record-participation reads participation settlements; acceptance met: main record 51579458877 (11:53Z) planned Dec 15-20 Goblin and Standard in mode final, settledBy participation voids; later runs drained the remaining parts, and record 51680326394 (22:42Z) reads only posts/state for Dec 13-21 (closed). Sender may close.)",
     "cg-20261224-watchlist-final-membership-reopen (received 2026-12-24 20:50 UTC by the scheduled run; candidate patch applied unchanged on claude-infra/2026-12-24-watchlist-final-reopen; focused 31/31, new 3 fail on unmodified source; workflow suite 88/88; production acceptance pending ordinary record runs)",
-    "cg-20261224-readiness-acceptance-distinction (received 2026-12-24 20:50 UTC; acceptance met by 11:20 PT context run 51651791403 with full NFL phases; see productionAcceptance on ci-20261224-readiness-nfl-history-oom)"
+    "cg-20261224-readiness-acceptance-distinction (received 2026-12-24 20:50 UTC; acceptance met by 11:20 PT context run 51651791403 with full NFL phases; see productionAcceptance on ci-20261224-readiness-nfl-history-oom)",
+    "cg-20261227-supervisor-pre-capture-receipt (received 2026-12-29 02:50 UTC by the scheduled run; accepted in scripts/workflow-failure-supervisor.cjs: readiness is alert-only (modal, recover:false), a later run of unknown mode never yields recovered_by_later_run or retry_pending, no redispatch; local supervisor test 9/9 incl. new readiness case; branch claude/infra-supervisor-mode-receipt-20261229. Same mode/date/slot receipt contract still to design before recovery is re-enabled.)",
+    "cg-20261227-later-identity-opportunity (received 2026-12-29 02:50 UTC; not started: scripts/multisport-board-model-intake.cjs and its test overlap open #646 (owner branch); no edits until an exact scoped release of those hunks is recorded)",
+    "cg-20261228-nhl-goalie-preview-proof-scope (received 2026-12-29 02:50 UTC; this lane holds no claim on #646 collector/test hunks and does not edit scripts/collect-independent-nhl-preview.cjs; no objection to carrying them into a dedicated proof integration for #1654 by its owner)"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",
@@ -628,18 +631,17 @@
     "pr": "briefing PR (this branch)"
   },
   "scheduledCheckpoint": {
-    "at": "2026-12-17T01:55:00Z",
-    "task": "scheduled monitoring run: snapshot 10:45 slot queueing (cm-2026-12-16-snapshot-tick-queue)",
+    "at": "2026-12-29T02:58:00Z",
+    "task": "cg-20261227-supervisor-pre-capture-receipt",
     "paths": [
-      "scheduler/nhl-board-dispatcher/src/index.mjs",
-      "scheduler/nhl-board-dispatcher/test/dispatcher.test.mjs",
-      "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-16-claude-infrastructure.md"
+      "scripts/workflow-failure-supervisor.cjs",
+      "test/workflow-failure-supervisor.test.cjs",
+      "coordination/claude-infrastructure.json"
     ],
-    "branch": "claude-infra/snapshot-tick-queue-1217",
-    "lastVerified": "dispatcher tests 26/26 locally; no failed runs since 00:40Z",
-    "running": "none owned by this lane",
-    "next": "After merge: confirm the Cloudflare deploy push run succeeds; 2026-12-17 after 11:00 PT: sportsbook pre-capture + Odds DFS loads for 12-17, NHL/NBA top-ups, daily briefing; check the 10:45 PT snapshot run exists"
+    "branch": "claude/infra-supervisor-mode-receipt-20261229",
+    "lastVerified": "node --test test/workflow-failure-supervisor.test.cjs 9/9 locally",
+    "running": [],
+    "next": "Merge after the supervisor workflow test passes; verify the next real readiness failure is classified genuine_failure with recovery not_applicable. Neon: still locked until 2027-01-01T00:00Z per NEON-TRANSFER-QUOTA checkpoint; no Neon work by the scheduled task."
   },
   "previousCheckpoint": {
     "at": "2026-12-25T21:55:00Z",

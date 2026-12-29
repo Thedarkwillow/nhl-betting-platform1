@@ -13,7 +13,11 @@ const CRITICAL=Object.freeze({
  "Scheduled direct PrizePicks partner morning receipts":{file:"scheduled-direct-prizepicks-morning.yml",platforms:["PrizePicks"],recover:false},
  "Native Underdog morning roster research":{file:"native-underdog-morning-identity.yml",platforms:["Underdog"],recover:false},
  "Verified morning paper calibration":{file:"morning-paper-calibration.yml",platforms:["PrizePicks","Underdog"],recover:"calibration"},
- "Independent traditional context readiness":{file:"independent-current-context-readiness.yml",platforms:["PrizePicks","Underdog"],recover:true},
+ // Readiness runs context, capture and capture-check modes under one workflow. The run listing carries no inputs and
+ // there is no verified per-mode receipt contract yet, so a later run never clears a failure (it may be another mode,
+ // or a protected-window skip) and the supervisor never redispatches (the default inputs would run the wrong mode).
+ // Alert-only until a same mode/date/slot receipt contract exists.
+ "Independent traditional context readiness":{file:"independent-current-context-readiness.yml",platforms:["PrizePicks","Underdog"],recover:false,modal:true},
  "Multisport archived board model research":{file:"multisport-board-model-intake.yml",platforms:["PrizePicks","Underdog"],recover:true},
  "Paper grade performance summary":{file:"paper-grade-performance.yml",platforms:["PrizePicks","Underdog"],recover:true},
  "NFL upcoming slate context (shadow, restricted archive)":{file:"morning-nfl-upcoming-context.yml",platforms:["PrizePicks","Underdog"],recover:true}
@@ -43,6 +47,7 @@ function classify(run,later,now){
  if(run.conclusion==="skipped")return "skipped_not_a_failure";
  if(!["failure","timed_out"].includes(run.conclusion))return "not_failed";
  const cal=spec.recover==="calibration";
+ if(spec.modal)return dt(now)-dt(run.created_at)>6*3600000?"stale_failure_not_acted_on":"genuine_failure";
  const after=later.filter(x=>x.id!==run.id&&dt(x.created_at)>dt(run.created_at)&&(!cal||calibrationMatch(run,x)));
  if(after.some(x=>x.conclusion==="success"&&(!cal||receiptVerifies(run,x.receipt))))return "recovered_by_later_run";
  if(after.some(x=>["queued","in_progress","waiting","pending","requested"].includes(x.status)))return "retry_pending";

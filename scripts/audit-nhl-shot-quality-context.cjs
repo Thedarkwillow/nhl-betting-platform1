@@ -44,12 +44,17 @@ function summarize(games,asOf){
  const source=[...complete,...teamOnly.map(x=>x.g)].map(g=>({eventId:g.eventId,startAt:g.startAt,availableAt:g.readbackAt,boxDigest:g.boxDigest,pbpDigest:g.pbpDigest,ppDigest:g.ppDigest,teams:g.teams.map(t=>t.id),...(!completeIds.has(g.eventId)?{teamTotalsOnly:true}:{})}));
  const groups=new Map(),teams=new Map();
  let testedGames=0,testedShots=0,excludedShots=0,brier=0,baselineBrier=0,geometryShots=0;
+ let chronologicalXgNoPriorFitGames=0,chronologicalXgNoScorableShotsGames=0,chronologicalXgPartialGoalieGames=0,chronologicalXgFullyScoredGames=0;
  for(const g of complete){
   // This game is a genuine temporal holdout only if its fitted shot model uses
   // source readbacks before its actual start. Recently backfilled history cannot
   // masquerade as past pregame evidence. No self-fit or postgame weights.
   const trained=S.fit(complete,new Date(dt(g.startAt)-1).toISOString());
   const scored=S.score(g,trained);
+  if(!trained)chronologicalXgNoPriorFitGames++;
+  else if(!scored)chronologicalXgNoScorableShotsGames++;
+  else if(scored.excluded>0)chronologicalXgPartialGoalieGames++;
+  else chronologicalXgFullyScoredGames++;
   if(scored){testedGames++;testedShots+=scored.n;excludedShots+=scored.excluded;brier+=scored.brier*scored.n;baselineBrier+=scored.baselineBrier*scored.n;}
   const shotCounts=new Map();
   for(const s of g.shots){const a=shotCounts.get(s.playerId)??{n:0,danger:0};a.n++;a.danger+=Number(s.highDangerGeometry);geometryShots+=Number(s.highDangerGeometry);shotCounts.set(s.playerId,a);}
@@ -69,7 +74,7 @@ function summarize(games,asOf){
  const profiles=[...groups.values()].filter(a=>a.events.length>=MIN_GAMES).map(a=>({playerId:a.playerId,teamId:a.teamId,eventIds:a.events.sort(),games:a.events.length,unblockedPerGame:a.unblocked/a.events.length,blockedPerGame:a.blocked/a.events.length,missedPerGame:a.missed/a.events.length,geometricHighDangerPerGame:a.highDanger/a.events.length,chronologicalXgPerGame:a.xgEvents.length>=MIN_GAMES?a.xg/a.xgEvents.length:null,chronologicalXgEventIds:a.xgEvents.sort()}));
  const defense=[...teams.values()].filter(a=>a.events.length>=MIN_GAMES).map(a=>({teamId:a.teamId,eventIds:a.events.sort(),games:a.events.length,allowedUnblockedPerGame:a.allowedUnblocked/a.events.length,allowedGeometricHighDangerPerGame:a.allowedHighDanger/a.events.length}));
  const nextFit=S.fit(complete,asOf),teamMatchupGames=teamPairs.map(x=>x.total);
- return {source,profiles,defense,teamMatchupGames,summary:{teamMatchupGames:teamMatchupGames.length,teamMatchupOnlyGames:teamOnly.length,completeGames:complete.length,coordinateGames:games.filter(g=>g.completeCoordinates).length,attemptGames:games.filter(g=>g.completeAttempts).length,unblockedAttempts:complete.reduce((n,g)=>n+g.shots.length,0),geometricHighDangerAttempts:geometryShots,playerTeamProfiles:profiles.length,teamDefenseProfiles:defense.length,chronologicalXgProfiles:profiles.filter(x=>x.chronologicalXgPerGame!==null).length,heldoutGames:testedGames,heldoutShots:testedShots,heldoutExcludedShots:excludedShots,brier:testedShots?brier/testedShots:null,leagueRateBrier:testedShots?baselineBrier/testedShots:null,fitReady:!!nextFit,fitShots:nextFit?.n??0,retrospectiveShotQuality:S.retrospective(complete,asOf)}};
+ return {source,profiles,defense,teamMatchupGames,summary:{teamMatchupGames:teamMatchupGames.length,teamMatchupOnlyGames:teamOnly.length,completeGames:complete.length,coordinateGames:games.filter(g=>g.completeCoordinates).length,attemptGames:games.filter(g=>g.completeAttempts).length,unblockedAttempts:complete.reduce((n,g)=>n+g.shots.length,0),geometricHighDangerAttempts:geometryShots,playerTeamProfiles:profiles.length,teamDefenseProfiles:defense.length,chronologicalXgProfiles:profiles.filter(x=>x.chronologicalXgPerGame!==null).length,chronologicalXgProfilesWith1To4Games:profiles.filter(x=>x.chronologicalXgEventIds.length>0&&x.chronologicalXgEventIds.length<MIN_GAMES).length,chronologicalXgNoPriorFitGames,chronologicalXgNoScorableShotsGames,chronologicalXgPartialGoalieGames,chronologicalXgFullyScoredGames,heldoutGames:testedGames,heldoutShots:testedShots,heldoutExcludedShots:excludedShots,brier:testedShots?brier/testedShots:null,leagueRateBrier:testedShots?baselineBrier/testedShots:null,fitReady:!!nextFit,fitShots:nextFit?.n??0,retrospectiveShotQuality:S.retrospective(complete,asOf)}};
 }
 async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=()=>false,store,read=C.read,maxGames=512,maxMs=180000}={}){
  const asOf=clock(),started=dt(asOf),{games:ordered,conflicts}=scope(games,asOf);

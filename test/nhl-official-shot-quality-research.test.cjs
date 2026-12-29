@@ -96,3 +96,16 @@ test("shot-identity rejections distinguish missing, owner conflict, unknown and 
  const normal=fixture(),g=S.parse(normal.box,normal.pbp,meta);
  normal.box.playerByGameStats.homeTeam.goalies=[{playerId:99}];a.deepEqual(S.parse(normal.box,normal.pbp,meta),g);
 });
+
+test("temporal shot fit and holdout require complete attempt evidence, exact duplicate clocks and real UTC-day count",()=>{
+ const f=fixture(),g=S.parse(f.box,f.pbp,meta),cut="2026-12-01T00:00:00Z";
+ const training=Array.from({length:30},(_,i)=>{const d=new Date(Date.UTC(2026,10,1+i)).toISOString();return {...g,eventId:"202602"+String(i).padStart(4,"0"),startAt:d,readbackAt:new Date(Date.parse(d)+14400000).toISOString(),shots:Array.from({length:100},(_,j)=>({...g.shots[j%3],goal:j%10===0?1:0}))};});
+ const fit=S.fit(training,cut);a.equal(fit.n,3000);
+ a.equal(S.fit([{...training[0],completeAttempts:false},...training.slice(1)],cut),null);
+ a.equal(S.score({...g,completeAttempts:false},fit),null);
+ a.equal(S.fit([...training,{...training[0],startAt:new Date(Date.parse(training[0].startAt)+1000).toISOString()}],cut),null);
+ a.equal(S.fit([...training,{...training[0],startAt:training[0].startAt.replace(".000Z","+00:00")}],cut).n,3000);
+ // Nine actual UTC days, but the offset spelling adds a tenth nominal day.
+ const aliases=training.map((x,i)=>{const d=new Date(Date.UTC(2026,10,1+i%9));return {...x,startAt:i===0?"2026-10-31T19:00:00-05:00":d.toISOString(),readbackAt:new Date(d.getTime()+14400000).toISOString()};});
+ a.equal(S.fit(aliases,cut),null);
+});

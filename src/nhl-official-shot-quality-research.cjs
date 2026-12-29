@@ -73,14 +73,14 @@ function parse(box,pbp,{eventId,startAt,boxDigest,pbpDigest,readbackAt}){
 const bucket=s=>JSON.stringify([Math.min(8,Math.floor(s.distance/15)),Math.min(3,Math.floor(s.angle/22.5))]);
 function fit(games,asOf){
  const eligible=games.filter(g=>g.kind==="nhl_official_shot_quality_research_v1"&&hash(g.boxDigest)&&hash(g.pbpDigest)&&dt(g.startAt)<dt(g.readbackAt)&&dt(g.readbackAt)<dt(asOf));
- const unique=new Map(),conflicts=new Set();for(const g of eligible){const k=g.eventId,old=unique.get(k);if(old&&(old.boxDigest!==g.boxDigest||old.pbpDigest!==g.pbpDigest))conflicts.add(k);else if(!old||dt(g.readbackAt)<dt(old.readbackAt))unique.set(k,g);}
- const cohort=[...unique.values()].filter(g=>!conflicts.has(g.eventId)&&g.completeCoordinates&&Array.isArray(g.shots)),dates=new Set(cohort.map(g=>g.startAt.slice(0,10))),bins=new Map();let n=0,y=0;
+ const unique=new Map(),conflicts=new Set();for(const g of eligible){const k=g.eventId,old=unique.get(k);if(old&&(old.boxDigest!==g.boxDigest||old.pbpDigest!==g.pbpDigest||dt(old.startAt)!==dt(g.startAt)))conflicts.add(k);else if(!old||dt(g.readbackAt)<dt(old.readbackAt))unique.set(k,g);}
+ const cohort=[...unique.values()].filter(g=>!conflicts.has(g.eventId)&&g.completeCoordinates===true&&g.completeAttempts===true&&Array.isArray(g.shots)),dates=new Set(cohort.map(g=>new Date(dt(g.startAt)).toISOString().slice(0,10))),bins=new Map();let n=0,y=0;
  for(const g of cohort)for(const s of g.shots){if(s.goalieId===null||!finite(s.distance)||!finite(s.angle)||![0,1].includes(s.goal))continue;const k=bucket(s),b=bins.get(k)??{n:0,goals:0};b.n++;b.goals+=s.goal;bins.set(k,b);n++;y+=s.goal;}
  if(n<3000||cohort.length<30||dates.size<10||y===0||y===n)return null;
  const rate=y/n;return {asOf,events:new Set(cohort.map(g=>g.eventId)),n,rate,bins};
 }
 function score(game,trained){
- if(!trained||!game.completeCoordinates||trained.events.has(game.eventId)||!(dt(trained.asOf)<dt(game.startAt)))return null;
+ if(!trained||game.completeCoordinates!==true||game.completeAttempts!==true||trained.events.has(game.eventId)||!(dt(trained.asOf)<dt(game.startAt)))return null;
  return scoreShots(game,trained);
 }
 function scoreShots(game,trained){

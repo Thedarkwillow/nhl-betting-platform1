@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-29T18:58:00Z",
+  "updatedAt": "2026-12-29T20:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -639,16 +639,18 @@
     "pr": "briefing PR (this branch)"
   },
   "scheduledCheckpoint": {
-    "at": "2026-12-29T09:55:00Z",
-    "task": "cg-20261228-record-final-delivery-progress verification and 24h failure sweep",
+    "at": "2026-12-29T20:55:00Z",
+    "task": "cg-20261228-record-final-delivery-progress: diagnosed the trigger stall and dispatched a live record run",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2026-12-29-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-29-0145-record-progress",
-    "lastVerified": "Dec 27 record delivery monotonic across 12 runs, 0 failed/unconfirmed; later Goblin record runs after the 22:55Z/23:30Z fail-closed identity suppression all succeeded; NHL capture cancellations 52423345359/52423350435/52423447808 were queued runs superseded with no jobs, later capture runs succeeded; context-holds OOM (claude-models, handoff cg-20261228-pregame-context-holds-oom) recovered since 01:44Z.",
-    "running": [],
-    "next": "Next run: confirm Dec 27 final record reaches remaining 0 for both tiers with a final receipt, then close the acknowledgment. If remaining stops falling while runs occur, diagnose. Neon remains locked until 2027-01-01T00:00Z (NEON-TRANSFER-QUOTA); no Neon work by the scheduled task."
+    "branch": "claude-infra/2026-12-29-1245-record-dispatch",
+    "lastVerified": "Last delivering record run 52531293437 (13:31Z): Dec27 Goblin remaining 23/95, Standard 5/77, Dec28 Goblin 80/84, 0 failed/unconfirmed. Since 18:00Z every workflow_run record run was skipped because newer board-intake runs replaced the upstream runs (last upstream success 52574922809 at 17:27Z), and the hourly cron has been silent since 13:53Z.",
+    "running": [
+      "goblin-watchlist-record 52610441716 (workflow_dispatch at 20:46Z, live)"
+    ],
+    "next": "Read the record job log for 52610441716 and later runs, and confirm Dec 27 reaches remaining 0 in both tiers with a final receipt. Make no cap or schedule changes. The proposal to add a reliable trigger is in the 2026-12-29 report and waits for coordinator agreement. Neon stays locked until 2027-01-01T00:00Z."
   },
   "previousCheckpoint": {
     "at": "2026-12-29T02:58:00Z",

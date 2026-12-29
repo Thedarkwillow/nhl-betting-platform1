@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-29T01:39:31Z",
+  "updatedAt": "2026-12-29T05:15:47Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -133,18 +133,22 @@
         "scripts/collect-opendota-pro-history.cjs",
         "test/collect-opendota-pro-history.test.cjs",
         "scripts/audit-dota-partner-pairings.cjs",
-        "test/audit-dota-partner-pairings.test.cjs"
+        "test/audit-dota-partner-pairings.test.cjs",
+        "src/esports-dota-context.cjs",
+        "test/esports-dota-context.test.cjs",
+        ".github/workflows/esports-kill-model-evaluation.yml"
       ],
-      "next": "Rate-limit fields read: OpenDota reports 3,000 requests a day and 60 a minute, and three runs within two hours each started at 2,999 left. Keep the 150-request cap; no extra dispatches needed. Once the history has passed 2025-12, rerun the Dota 2 model evaluation. Nothing is graded or qualified from the PrizePicks estimates.",
+      "next": "Refill reached Dec 30, 2025; the scheduled runs continue it, no extra dispatches needed. Model evaluation repeated on 16,420 maps (52451418944): base model still beats the recent average at proxy lines, matchup context adds nothing, nothing promoted. Repeat only with clearly more graded Dota 2 offers or a changed method. Nothing is graded or qualified from the PrizePicks estimates.",
       "prs": [
         1480,
         1485,
         1551,
         1557,
-        1589
+        1589,
+        1706
       ],
       "handback": "cg-20261223-dota-partner-forecast-handback",
-      "lastVerified": "Refill run 51889623303 archived 144 matches, checkpoint 8769456531 (Apr 13), 75 left."
+      "lastVerified": "Refill run 52448604099 archived 100 matches, oldest start 2025-12-30T14:14Z, 64 left."
     },
     {
       "task": "ESPORTS-CS2-KAGGLE-FORECASTS",
@@ -535,6 +539,7 @@
     "Dec 26 07:45Z run: no failed esports runs in 24h; no new grades; Kaggle still v16 (51903334327). The 10 Valorant offers start about 11-12Z Dec 27; the only VLR.gg match before Jan 11 is listed at 15:00Z, outside the 90-minute rule, so they stay unbound and the rule is unchanged. Do not edit esports-valorant-offers.cjs only for reporting: its digest is the modelRevision that qualification groups by. Dota 2 refill at Apr 7 (51908458121). No code change, nothing dispatched; only the checkpoint PR runs (branch claude/project-thread-xjewof). Next: recheck the Valorant starts before Dec 27 11:00Z; Dota 2 model evaluation once the refill passes 2025-12; CS2 grading on Kaggle v17.",
     "Dec 26 09:05Z manual thread (owner request): claims ESPORTS-CS2-IDENTITY-REMAINDER, ESPORTS-DOTA-SERIES-GRADES and ESPORTS-LOL-OFFER-FORECASTS on branch claude/project-thread-66x0el. The scheduled task keeps the rest of the lane and should not edit those paths until they are marked done or released.",
     "Dec 28 17:20 PT manual thread: the three Dec 26 claims are done and released (#1613, #1689). The scheduled task owns the whole lane again. When PrizePicks lists LoL, read the inline LoL freeze step in partner-esports-collection.yml first.",
-    "Dec 29 01:00Z run: scheduled work resumed after an interruption since Dec 26; no failed esports runs since Dec 27 19:00Z. Kaggle v17 archived: 377 CS2 rows graded, 133 stay pending without a safe match. Edge comparison rerun, nothing promoted. No code change. The manual thread closed its own three claims in #1689. Next: Dota 2 model evaluation once the refill passes 2025-12 (now at Jan 11, 2026); CS2 grading on Kaggle v18."
+    "Dec 29 01:00Z run: scheduled work resumed after an interruption since Dec 26; no failed esports runs since Dec 27 19:00Z. Kaggle v17 archived: 377 CS2 rows graded, 133 stay pending without a safe match. Edge comparison rerun, nothing promoted. No code change. The manual thread closed its own three claims in #1689. Next: Dota 2 model evaluation once the refill passes 2025-12 (now at Jan 11, 2026); CS2 grading on Kaggle v18.",
+    "Dec 29 04:45Z run: no failed esports runs in 24h. Dota 2 model evaluation repeated on a year of history (52451418944), nothing promoted. PR #1706 stops the evaluation overflowing the call stack as the archive grows. Next: CS2 grading and grade-gap on Kaggle v18; LoL first live freeze when offers appear (GRID's next series is Jan 15, 2027)."
   ]
 }

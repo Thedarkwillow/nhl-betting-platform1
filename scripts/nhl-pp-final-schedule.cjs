@@ -49,10 +49,26 @@ async function collect(a,at,{clock,client,store,protectedWindow}){
  for(const d of anchors(at).slice(1)){
   if(requests>=2||protectedWindow(dt(clock())))break;const k=prefix+d;
   if(await a.read(k+"/receipt.json",{missingOk:true}))continue;
+  // NHL schedule calendar days can end after UTC midnight. A Saturday
+  // start in the last Pacific local hour can be Sunday 07:59Z; allow the
+  // existing four-hour final-age minimum before making even a daily claim.
+  // Do not freeze a partial prior week just because the UTC anchor changed.
+  if(dt(clock())<dt(d+"T00:00:00Z")+7*24*H+12*H){
+   failures.nhl_pp_schedule_week_open=(failures.nhl_pp_schedule_week_open??0)+1;continue;
+  }
   if(!await a.putIfAbsent(k+"/attempts/"+day(dt(at))+".json",bytes({date:d,observedAt:clock()})))continue;
   try{requests++;const r=await client(url(d),{redirect:"error",signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("http_"+r.status);
    const b=Buffer.from(await r.arrayBuffer());if(!b.length||b.length>3e6)throw Error("nhl_pp_schedule_size");
-   const observedAt=clock(),games=parse(JSON.parse(b),observedAt);if(!games.length)throw Error("nhl_pp_schedule_no_completed_games");
+   const observedAt=clock(),doc=JSON.parse(b),games=parse(doc,observedAt);
+   // A delayed live game or a recently started final may still be excluded
+   // by parseMap's four-hour gate, even after nominal calendar closure.
+   // A held response is not a complete weekly locator; preserve the daily
+   // attempt and allow only a normal later eligible day to reconsider it.
+   if(doc.gameWeek.some(w=>(w.games??[]).some(g=>/^\d{4}02\d{4}$/.test(String(g.id))&&
+      (["PRE","LIVE","CRIT"].includes(g.gameState)||
+       Number.isFinite(dt(g.startTimeUTC))&&dt(g.startTimeUTC)<=dt(observedAt)&&dt(g.startTimeUTC)>=dt(observedAt)-4*H))))
+    throw Error("nhl_pp_schedule_in_progress");
+   if(!games.length)throw Error("nhl_pp_schedule_no_completed_games");
    const digest=sha(b);await store(a,k+"/"+digest+".json",b);
    const readbackAt=clock();if(protectedWindow(dt(readbackAt)))break;
    await store(a,k+"/receipt.json",bytes({kind:"nhl_pp_official_schedule_receipt_v1",digest,observedAt,readbackAt}));

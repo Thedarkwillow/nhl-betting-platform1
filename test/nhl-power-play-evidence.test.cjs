@@ -770,7 +770,7 @@ t("goalie credit and clock failures identify the precise bounded missing or malf
  const clockPrefix="60:00</td><td>1</td><td>60:00</td><td>02:00</td><td>00:00</td><td>58:00";
  const clockSuffix=f=>f.html.includes(clockPrefix);
  const cases=[
-  ["goalie_summary_clock_total_blank",f=>{f.html=f.html.replace(clockPrefix,clockPrefix.replace(/^60:00/,""));}],
+  ["goalie_summary_clock_total_blank",f=>{f.html=f.html.replace(clockPrefix,clockPrefix.replace(/^60:00/,"").replace("58:00","57:59"));}],
   ["goalie_summary_clock_pp_invalid",f=>{f.html=f.html.replace(clockPrefix,clockPrefix.replace("02:00","source-private-value"));}],
   ["goalie_summary_clock_sh_blank",f=>{f.html=f.html.replace(clockPrefix,clockPrefix.replace("00:00</td><td>58:00","</td><td>58:00"));}],
   ["goalie_summary_clock_ev_invalid",f=>{f.html=f.html.replace(clockPrefix,clockPrefix.replace("58:00","58:99"));}],
@@ -831,4 +831,53 @@ t("goalie scorer blank summary total requires all three explicit strength clocks
   q=>{delete q.game.playerByGameStats.awayTeam.forwards[0].points;},
   q=>{q.game.awayTeam.score=2;}
  ]){const q=missingTotal(goalieBlankAssistFixture());change(q);a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));}
+});
+
+function assistingGoalieBlankTotalFixture({explicitGoal=false}={}){
+ const f=goalieBlankGoalFixture();
+ const clockPrefix="60:00</td><td>1</td><td>60:00</td><td>02:00</td><td>00:00</td><td>58:00";
+ a.ok(f.html.includes(clockPrefix));f.html=f.html.replace(clockPrefix,clockPrefix.replace(/^60:00/,""));
+ if(explicitGoal)f.html=f.html.replace("KEEPER, GOALIE</td><td></td><td>1</td><td>1","KEEPER, GOALIE</td><td>0</td><td>1</td><td>1");
+ return f;
+}
+t("assisting goalie blank total is redundant only with exact explicit strength clocks and independently reconciled ordinary credits",()=>{
+ for(const explicitGoal of [false,true]){
+  const f=assistingGoalieBlankTotalFixture({explicitGoal}),r=P.parse(f.html,f.game,f.landing,f.expected);
+  a.equal(r.length,36);a.equal(r.some(x=>x.playerId==="501"),false);a.equal(r.reduce((sum,x)=>sum+x.powerPlayPoints,0),1);
+  for(const mutate of [
+   q=>{q.game.playerByGameStats.awayTeam.goalies[0].toi="59:59"},
+   q=>{delete q.game.playerByGameStats.awayTeam.goalies[0].toi},
+   q=>{q.game.playerByGameStats.awayTeam.goalies[0].toi="00:00"},
+   q=>{q.html=q.html.replace("02:00</td><td>00:00</td><td>58:00","02:00</td><td></td><td>58:00")},
+   q=>{q.html=q.html.replace("02:00</td><td>00:00</td><td>58:00","02:00</td><td>00:00</td><td>57:59")},
+   q=>{q.html=q.html.replace("KEEPER, GOALIE","OTHER, GOALIE")},
+   q=>{q.game.playerByGameStats.awayTeam.goalies[0].goals=1},
+   q=>{delete q.game.playerByGameStats.awayTeam.forwards[0].points},
+   q=>{q.game.playerByGameStats.homeTeam.forwards[0].assists=1},
+   q=>{q.landing.summary.scoring[0].goals[0].assists.push({playerId:2})},
+   q=>{q.game.awayTeam.score=2}
+  ]){const q=assistingGoalieBlankTotalFixture({explicitGoal});mutate(q);a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));}
+ }
+});
+t("retained assisting goalie blank total proof remains request-free and fails closed on incomplete ordinary credits",async()=>{
+ for(const broken of [false,true]){
+  const f=assistingGoalieBlankTotalFixture({explicitGoal:true}),rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))};
+  const events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T15:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];
+  if(broken)delete f.game.playerByGameStats.awayTeam.forwards[0].points;
+  const raw={event:Buffer.from(f.html),box:Buffer.from(JSON.stringify(f.game)),landing:Buffer.from(JSON.stringify(f.landing))},base="morning/nhl-power-play-history/v1/sources/"+eventId,k="morning/nhl-pp-workload-v1/games/"+eventId;
+  const digests=Object.fromEntries(Object.entries(raw).map(([n,b])=>[n,require("node:crypto").createHash("sha256").update(b).digest("hex")]));
+  const m=new Map(Object.entries(raw).map(([n,b])=>[base+"/"+n+"-"+digests[n],b]));
+  m.set(base+"/receipt.json",Buffer.from(JSON.stringify({kind:"nhl_pp_history_raw_receipt_v1",gameId:eventId,startAt,clubs:["AAA","BBB"],observedAt:at,digests})));
+  const arc={read:async key=>m.get(key)??null,putIfAbsent:async(key,b)=>{if(m.has(key))return false;m.set(key,Buffer.from(b));return true;}};
+  const out=await C.prewarmRetained(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,store:async(a,key,b)=>{if(!await a.putIfAbsent(key,b))throw Error("duplicate")},client:async()=>{throw Error("unexpected_provider_call")}});
+  a.equal(out.requests,0);a.equal(out.paidRequests,0);a.equal(out.readbackGames,broken?0:1);a.equal(m.has(k+"/receipt.json"),!broken);
+  if(broken){
+   a.deepEqual(out.invalidRetainedProofDetails,{goalie_blank_total_box_credit_invalid:1});
+   a.equal(m.has(k+"/attempts/"+at.slice(0,10)+".json"),false);
+  }else{
+   const rows=await C.read(arc,rp,events,"2026-12-21T10:00:00Z");
+   a.equal(rows.length,36);a.equal(rows.some(x=>x.playerId==="501"),false);a.equal(rows.reduce((sum,x)=>sum+x.value,0),1);
+   a.equal((await C.prewarmRetained(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,client:async()=>{throw Error("duplicate_provider_call")}})).readbackGames,0);
+  }
+ }
 });

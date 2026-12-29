@@ -62,10 +62,10 @@ function verifiedGoalieCredit(box,byId,summaries,id,team,strength,role,reason=()
  if(![goals,assists,points].every(Number.isSafeInteger)||goals+assists!==points||!(role==="scorer"?goals>0:assists>0))return held("goalie_summary_credit_inconsistent");
  if(omission&&[["goals",goals],["assists",assists],["points",points]].some(([k,v])=>Object.hasOwn(p,k)&&p[k]!==v))return held("goalie_blank_"+omission+"_box_credit_conflict");
  const rawClocks=[r[9],r[12],r[13],r[14]],clockFields=["total","pp","sh","ev"],[publishedTotal,pp,sh,ev]=rawClocks.map(time),official=time(p.toi);
- // Exceptional scorer only: a blank total is redundant ONLY when all
+ // A credited goalie's blank total is redundant ONLY when all
  // published strength clocks sum exactly to the independent positive box
  // clock. Never infer a missing strength clock or accept approximate sums.
- const totalOmission=role==="scorer"&&rawClocks[0]===""&&official!==null&&official>0&&[pp,sh,ev].every(x=>x!==null)&&pp+sh+ev===official;
+ const totalOmission=rawClocks[0]===""&&official!==null&&official>0&&[pp,sh,ev].every(x=>x!==null)&&pp+sh+ev===official;
  const total=totalOmission?official:publishedTotal;
  if(totalOmission){
   if([["goals",goals],["assists",assists],["points",points]].some(([k,v])=>Object.hasOwn(p,k)&&p[k]!==v))return held("goalie_blank_total_box_credit_conflict");

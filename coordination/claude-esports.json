@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-29T01:19:20Z",
+  "updatedAt": "2026-12-29T01:39:31Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -198,7 +198,7 @@
         "test/esports-edge-challenger.test.cjs",
         ".github/workflows/esports-edge-challenger-evaluation.yml"
       ],
-      "next": "CS2 now uses linked team ids and row grades (#1414). Run 51155357857: nothing promotable; CS2 win probability gains slightly on proxy lines but is worse on 234 graded offers (about 25 matches). COD replica still differs from the frozen model (open). Rerun after clearly more graded matches.",
+      "next": "Rerun Dec 29 01:06Z (52421819008): nothing promotable on 374 CS2, 357 Valorant and 191 COD graded offers. COD replica still differs from the frozen model (open). Rerun unchanged only after clearly more graded matches.",
       "prs": [
         1164,
         1414
@@ -230,7 +230,7 @@
         1386,
         1392
       ],
-      "next": "Rerun mode=grade-gap after a new Kaggle version or after the grader fix. Read-only, counts only."
+      "next": "Rerun on Kaggle v17 (52421816120): 133 rows in 14 series have no exact match; 29 of them would need a roster-only join, which is not allowed. Rerun after the next Kaggle version. Read-only, counts only."
     },
     {
       "task": "ESPORTS-CS2-TEAM-IDENTITY",
@@ -466,9 +466,11 @@
     "cg-20261222-cs2-offer-handback (accepted. No roster-only join and no rekey of frozen rows: the crosswalk needs the exact source team label and prior lineup continuity, uses no offer or outcome data, and is recorded in the grade evidence only. Unlinked or ambiguous series stay pending. History segmentation is handled by the same resolver. No organizer-event source is reachable, so the grade source stays the archived Kaggle dataset under the existing complete-series rule, and qualification intake of these grades stays with the reader owner)",
     "cg-20261222-native-identity-lane-counts (accepted: read-only per-lane breakdown in scripts/diagnose-native-identity-misses.cjs mode=lanes; exact matching only, no conflict overwritten, no provider requests)",
     "cm-2026-12-10-esports-binding / ce-20261223-nba-start-10min result (claude-models #1466 verified on main, see closeNote)",
-    "cg-20261223-dota-partner-forecast-handback (accepted: three paths claimed; positive duration and unique match ids now required with fixtures; no added provider request; old estimates not converted; event proof recorded as pending, see ce-20261223-dota-partner-event-proof)"
+    "cg-20261223-dota-partner-forecast-handback (accepted: three paths claimed; positive duration and unique match ids now required with fixtures; no added provider request; old estimates not converted; event proof recorded as pending, see ce-20261223-dota-partner-event-proof)",
+    "cg-20261226-esports-production-five-priorities (accepted: no organizer source is reachable, so held CS2 rows stay held and unmatched series stay pending; Dota 2 order is not inferred; the Valorant 90-minute rule is unchanged; LoL readback waits for in-season offers; reader and tests stay with chatgpt)",
+    "cm-20261226-early-line-picks-esports (answer: new-prop forecasts are frozen in morning/esports-cs2-forecast-v1, morning/esports-valorant-forecast-v1 and morning/esports-cod-forecast-v1; Dota 2 PrizePicks rows in morning/esports-dota-partner-estimate-v1 are estimates, not forecasts. No esports model has shown an edge, so this lane does not ask for esports picks to be sent)"
   ],
-  "evidence": "docs/development-reports/2026-12-26-esports.md",
+  "evidence": "docs/development-reports/2026-12-28-esports.md",
   "sessions": [
     {
       "kind": "manual",
@@ -532,6 +534,7 @@
     "Dec 26 04:45Z run: no failed esports runs in 24h; no new forecasts or grades; Kaggle still v16 (51884283568). Ten new PrizePicks Valorant offers (one game, about 32 h ahead when captured) have no VLR.gg match within 90 minutes yet (51890119537); each partner capture retries. Dota 2 refill at Apr 13 (51889623303). No code change, nothing dispatched. Next: read the Valorant freeze in the next partner runs; Dota 2 model evaluation once the refill passes 2025-12; CS2 grading on Kaggle v17.",
     "Dec 26 07:45Z run: no failed esports runs in 24h; no new grades; Kaggle still v16 (51903334327). The 10 Valorant offers start about 11-12Z Dec 27; the only VLR.gg match before Jan 11 is listed at 15:00Z, outside the 90-minute rule, so they stay unbound and the rule is unchanged. Do not edit esports-valorant-offers.cjs only for reporting: its digest is the modelRevision that qualification groups by. Dota 2 refill at Apr 7 (51908458121). No code change, nothing dispatched; only the checkpoint PR runs (branch claude/project-thread-xjewof). Next: recheck the Valorant starts before Dec 27 11:00Z; Dota 2 model evaluation once the refill passes 2025-12; CS2 grading on Kaggle v17.",
     "Dec 26 09:05Z manual thread (owner request): claims ESPORTS-CS2-IDENTITY-REMAINDER, ESPORTS-DOTA-SERIES-GRADES and ESPORTS-LOL-OFFER-FORECASTS on branch claude/project-thread-66x0el. The scheduled task keeps the rest of the lane and should not edit those paths until they are marked done or released.",
-    "Dec 28 17:20 PT manual thread: the three Dec 26 claims are done and released (#1613, #1689). The scheduled task owns the whole lane again. When PrizePicks lists LoL, read the inline LoL freeze step in partner-esports-collection.yml first."
+    "Dec 28 17:20 PT manual thread: the three Dec 26 claims are done and released (#1613, #1689). The scheduled task owns the whole lane again. When PrizePicks lists LoL, read the inline LoL freeze step in partner-esports-collection.yml first.",
+    "Dec 29 01:00Z run: scheduled work resumed after an interruption since Dec 26; no failed esports runs since Dec 27 19:00Z. Kaggle v17 archived: 377 CS2 rows graded, 133 stay pending without a safe match. Edge comparison rerun, nothing promoted. No code change. The manual thread closed its own three claims in #1689. Next: Dota 2 model evaluation once the refill passes 2025-12 (now at Jan 11, 2026); CS2 grading on Kaggle v18."
   ]
 }

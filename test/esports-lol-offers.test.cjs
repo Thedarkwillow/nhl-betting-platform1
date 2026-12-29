@@ -72,3 +72,10 @@ test("the player list marks a name shared by two players",()=>{
  assert.equal(G.playerIndex(h([1,2])).get("same").ambiguous,true);assert.equal(G.playerIndex(h([1,1])).get("same").ambiguous,undefined);
  assert.deepEqual(S.seasonsNow(Date.parse("2027-01-20T00:00:00Z")),["S17","S16"]);
 });
+test("a gol.gg timeout or server error is retried once and a refusal is not",async()=>{
+ const run=async statuses=>{const a=mem(),w=web();a.s.set(KEY,capture(board));let n=0;const client=async(u,o)=>{if(u.includes("gol.gg")&&n<statuses.length){const s=statuses[n++];if(s==="timeout")throw Object.assign(Error("x"),{name:"TimeoutError"});if(s!==200)return new Response("",{status:s});}return w.client(u,o);};
+  return S.freeze(a,KEY,{env,client,pause:async()=>{},now:()=>NOW,history});};
+ const ok=await run(["timeout",200,503]);assert.equal(ok.status,"frozen_immutable_readback_verified");assert.equal(ok.golgg.failed_timeout,1);assert.equal(ok.golgg.http_503,1);assert.equal(ok.golgg.failed,undefined);
+ const down=await run(["timeout","timeout"]);assert.equal(down.status,"golgg_index_unavailable");assert.equal(down.golgg.failed,1);
+ const refused=await run([403]);assert.equal(refused.golgg.requests,1);assert.equal(refused.golgg.stopped,"http_403");
+});

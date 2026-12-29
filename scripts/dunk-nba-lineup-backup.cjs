@@ -113,19 +113,29 @@ async function primaryFallbackReason(a,events,at){
  }
  return null;
 }
-async function collect(a,{clock:now=()=>new Date().toISOString(),env=process.env,client=fetch,events=null,primary=null,protect=protectedWindow}={}){
+async function collect(a,{clock:now=()=>new Date().toISOString(),env=process.env,client=fetch,events=null,primary=null,protect=protectedWindow,requirePrimaryEvidence=false}={}){
  const at=now(),out={status:"not_attempted",requests:0,maxFreeCreditsReserved:0,paidRequests:0,rawRowsPublished:0};
  if(protect(dt(at)))return {...out,status:"protected_window_skip"};
  if(!approved(env,at)||!env.NBA_DUNKAPI_API_KEY)return {...out,status:"free_allowance_or_credential_unverified"};
  events??=(await require("./current-independent-identity.cjs").read(a,at)).events;
- const near=current(events,at).filter(e=>clock(e.startAt)-dt(at)<=45*M&&clock(e.startAt)-dt(at)>=19*M&&day(clock(e.startAt))===day(dt(at)));
+ const near=current(events,at).filter(e=>clock(e.startAt)-dt(at)<=(requirePrimaryEvidence?21:45)*M&&clock(e.startAt)-dt(at)>=19*M&&day(clock(e.startAt))===day(dt(at)));
  if(!near.length)return {...out,status:"no_near_verified_nba_events"};
+ // The shared role-source workflow calls collect directly, unlike runNear.
+ // Require the same verified primary trigger before any free reservation;
+ // an earlier ordinary role prewarm must not bypass the T-21 backup window.
+ if(requirePrimaryEvidence){
+  let triggerReason;try{triggerReason=await primaryFallbackReason(a,near,at);}catch{return {...out,status:"primary_evidence_read_failed"};}
+  if(!triggerReason)return {...out,status:"primary_hold_not_verified"};
+  out.triggerReason=triggerReason;
+ }
  primary??=await require("./role-propline-archive-reader.cjs").readPrimaryLineups(a,"NBA",at).catch(()=>null);
  if(primary===null)return {...out,status:"primary_lineup_read_failed"};
  const existing=await read(a,at).catch(()=>null);if(existing===null)return {...out,status:"backup_archive_read_failed"};
  const seen=new Set([...primary,...existing].filter(x=>x.providerStatus==="confirmed"&&!x.reportScope).map(sameTeam));
  if(near.every(e=>e.teams.every(t=>seen.has(sameTeam({eventId:e.eventId,startAt:e.startAt,team:t.code})))))return {...out,status:"primary_or_backup_already_covers"};
  const date=day(dt(at)),k=slot(at),budgetRoot=ROOT+"budget-month/"+date.slice(0,7);
+ const automaticStillTimely=t=>!requirePrimaryEvidence||near.every(e=>clock(e.startAt)-dt(t)>=19*M);
+ if(!automaticStillTimely(now()))return {...out,status:"primary_trigger_window_elapsed"};
  if(await a.read(budgetRoot+"/hold.json",{missingOk:true}))return {...out,status:"unverified_free_quota_hold"};
  if(!await a.putIfAbsent(k+"/claim.json",bytes({kind:CLAIM,at,date,maxFreeCredits:2})))return {...out,status:"slot_already_claimed"};
  let reserved=false;
@@ -142,7 +152,8 @@ async function collect(a,{clock:now=()=>new Date().toISOString(),env=process.env
   if(!c||q?.kind!==QUOTA||q.claimDigest!==sha(c)||![0,2].includes(q.creditsUsed)||!Number.isSafeInteger(q.creditsRemaining)||q.creditsRemaining<2||q.creditsRemaining>500||!(clock(q.observedAt)<=dt(at)))return {...out,status:"prior_free_quota_unverified_or_depleted"};
  }
  if(!monthly)return {...out,status:"monthly_free_budget_exhausted"};
- if(protect(dt(now()))||day(dt(now()))!==date||slot(now())!==k)return {...out,status:"clock_changed_after_reservation",maxFreeCreditsReserved:2};
+ const beforeRequest=now();
+ if(protect(dt(beforeRequest))||day(dt(beforeRequest))!==date||slot(beforeRequest)!==k||!automaticStillTimely(beforeRequest))return {...out,status:"clock_changed_after_reservation",maxFreeCreditsReserved:2};
  out.requests=1;out.maxFreeCreditsReserved=2;
  const hold=async reason=>{try{await a.putIfAbsent(budgetRoot+"/hold.json",bytes({kind:"restricted_dunk_free_quota_hold_v1",observedAt:now(),reason}));}catch{}return {...out,status:reason};};
  try{
@@ -212,3 +223,4 @@ async function runNear(a,{now=()=>Date.now(),sleep=ms=>new Promise(r=>setTimeout
 }
 if(require.main===module)runNear(require("./morning-board-identity-join.cjs").archiveFrom(process.env)).then(x=>console.log(JSON.stringify(x))).catch(()=>{console.error("NBA backup failed closed");process.exitCode=1;});
 module.exports={normalize,read,collect,fallback,approved,slot,protectedWindow,runNear,primaryFallbackReason};
+

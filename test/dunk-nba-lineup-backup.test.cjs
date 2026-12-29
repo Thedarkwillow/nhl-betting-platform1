@@ -148,3 +148,28 @@ test("a newer expected-only observation for the same event never resurrects an e
  for(const [k,b] of late.map)if(k.startsWith(B.slot(next)+"/"))early.map.set(k,b);
  a.equal((await B.read(early,next)).length,0);
 });
+
+test("ordinary shared collector must not reserve free credit without timely retained primary evidence",async()=>{
+ const r=archive();let calls=0;
+ const now="2026-12-26T23:34:00Z";
+ const opts={clock:()=>now,events:[e],primary:[],protect:()=>false,env,requirePrimaryEvidence:true,client:async()=>{calls++;return {ok:true,headers:{get:k=>({"x-credits-used":"2","x-credits-remaining":"498"})[k]??null},arrayBuffer:async()=>Buffer.from(JSON.stringify(source()))};}};
+ const held=await B.collect(r,opts);a.equal(held.status,"primary_hold_not_verified");a.equal(held.requests,0);a.equal(calls,0);a.equal(r.map.size,0);
+ primaryReceipt(r);
+ const early=await B.collect(r,{...opts,clock:()=>at});a.equal(early.status,"no_near_verified_nba_events");a.equal(early.requests,0);a.equal(calls,0);
+ const accepted=await B.collect(r,opts);a.equal(accepted.status,"backup_readback_verified");a.equal(accepted.requests,1);a.equal(calls,1);a.equal(accepted.admittedRows,10);
+});
+test("shared automatic collector holds corrupt primary proof and accepts only verified retained hold",async()=>{
+ const r=archive();let calls=0;
+ const now="2026-12-26T23:34:00Z";
+ const opts={clock:()=>now,events:[e],primary:[],protect:()=>false,env,requirePrimaryEvidence:true,client:async()=>{calls++;return {ok:true,headers:{get:k=>({"x-credits-used":"2","x-credits-remaining":"498"})[k]??null},arrayBuffer:async()=>Buffer.from(JSON.stringify(source()))};}};
+ primaryReceipt(r);const raw=[...r.map.keys()].find(k=>k.includes("/raw-"));r.map.set(raw,Buffer.from("{}"));
+ const corrupt=await B.collect(r,opts);a.equal(corrupt.status,"primary_evidence_read_failed");a.equal(calls,0);a.ok([...r.map.keys()].every(k=>!k.includes("dunk-nba")));
+ r.map.set("morning/propline-lineups-v1/quota_hold/2026-12-26.json",Buffer.from(JSON.stringify({status:"free_quota_unverified",observedAt:"2026-12-26T00:10:00Z"})));
+ const held=await B.collect(r,opts);a.equal(held.status,"backup_readback_verified");a.equal(held.triggerReason,"primary_verified_hold");a.equal(calls,1);
+});
+test("shared automatic collector never requests after the T-19 boundary even inside the same slot",async()=>{
+ const r=archive();primaryReceipt(r);let t="2026-12-26T23:34:00Z",calls=0;
+ const old=r.putIfAbsent;r.putIfAbsent=async(k,b)=>{const ok=await old(k,b);if(k.includes("/budget-month/"))t="2026-12-26T23:36:01Z";return ok;};
+ const result=await B.collect(r,{clock:()=>t,events:[e],primary:[],protect:()=>false,env,requirePrimaryEvidence:true,client:async()=>{calls++;throw Error("must not call");}});
+ a.equal(result.status,"clock_changed_after_reservation");a.equal(result.requests,0);a.equal(calls,0);
+});

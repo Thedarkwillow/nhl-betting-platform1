@@ -325,10 +325,11 @@ test("CLI independent grader exports the resumable reader and never overrides th
   if(spec==="node:child_process")return {execFileSync:()=>rev+"\n"};
   if(spec==="./morning-board-identity-join.cjs")return {archiveFrom:()=>({})};
   if(spec==="./full-context-consensus-fit-archive.cjs")return {
-   gradeDayClosed:A.gradeDayClosed,
+   gradeDayClosed:A.gradeDayClosed,gradeTargetDate:A.gradeTargetDate,
    // Production gradeDay uses the archive-backed resumable reader when
    // no explicit test-only readCommitted override is supplied.
    async gradeDay(a,date,options={}){
+    assert.equal(date,"2026-12-22");
     seen.push({legacyOverride:Object.hasOwn(options,"readCommitted"),resumable:typeof mod.exports.readCommittedResumable});
     if(typeof mod.exports.readCommittedResumable!=="function"||Object.hasOwn(options,"readCommitted"))throw Error("CLI bypassed resumable default");
     return {status:gradeStatus};
@@ -624,4 +625,19 @@ test("base candidate counts keep NFL player clocks separate and never use a supp
  const entries=[{sport:"NFL",doc:{games:[{gameId:"g",startAt}],playerRows:[{gameId:"g",playerId:"p",gameStartAt:"2026-12-28T12:01:00Z"}]}},{sport:"PPP",doc:{eventId:"h",startAt,skaters:[{playerId:"p"}]}},{sport:"NHL",doc:{games:[{event:{eventId:"i",startAt},rows:[{playerId:"p",appeared:false}]}]}}];
  const x=A.olderFinalCandidates(obs,{rows:[],quarantinedBindings:new Set()},at,entries);
  assert.deepEqual(x.totals,{missingOlderStart:3,noBaseEventCandidate:1,noExactBaseClockCandidate:0,noExactBasePlayerCandidate:1,basePlayerCandidateWithoutGrade:1});
+});
+
+test("ordinary grade target rotation revisits four older observation ages without losing recent nominal coverage",()=>{
+ const now=Date.parse("2026-12-29T00:33:00.000Z");
+ const ages=Array.from({length:24},(_,i)=>{
+  const clock=now+i*3600000,date=FF.targetDate(clock);
+  assert.equal(A.gradeDayClosed(date,clock),true);
+  return Math.floor((clock-Date.parse(date+"T00:00:00Z"))/D);
+ });
+ for(let i=0;i<24;i+=6)for(const d of [1,2,3])assert.ok(ages.slice(i,i+6).includes(d));
+ assert.deepEqual(ages.map((age,hour)=>[hour,age]).filter(([,age])=>age>3),[[4,4],[10,7],[20,14],[22,28]]);
+ // Preserve prior UTC midnight grace and actual UTC date arithmetic.
+ assert.equal(FF.targetDate(Date.parse("2027-01-01T00:29:59Z")),"2026-12-28");
+ assert.equal(FF.targetDate(Date.parse("2027-01-01T00:30:00Z")),"2026-12-31");
+ assert.equal(FF.targetDate(Date.parse("2027-01-01T20:45:00Z")),"2026-12-18");
 });

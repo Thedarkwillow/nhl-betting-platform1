@@ -268,19 +268,9 @@ function protectedWindow(t){
  const m=Number(p.hour)*60+Number(p.minute);
  return m>=350&&m<=460||m>=530&&m<=640;
 }
-// Bounded rotating closed UTC day; each scheduled execution reuses the
-// existing archive, and the next three ordinary hours cover three prior
-// days when the scheduler runs on time. A delayed or missing run does not
-// prove coverage. The partitions do not alter actual Pacific game dates.
-function targetDate(t){
- const n=1+new Date(t).getUTCHours()%3,partition=d=>new Date(t-d*86400000).toISOString().slice(0,10);
- const {gradeDayClosed}=require("./full-context-consensus-fit-archive.cjs");
- const date=partition(n);
- // At 00:00–00:29 UTC the newest day is still inside its receipt grace.
- // Use the preceding rotation (four days back) rather than repeat the
- // two partitions scheduled in the next two hours. No extra scans.
- return gradeDayClosed(date,t)?date:partition(n+3);
-}
+// Keep partition policy separate from the hashed final projection reader
+// so later changes to scheduling alone do not invalidate its cache.
+function targetDate(t){return require("./full-context-consensus-fit-archive.cjs").gradeTargetDate(t);}
 // Only fixed codes and stage labels are emitted. Provider/OS/JSON messages,
 // paths, IDs, URLs and stack traces can contain restricted material.
 const ERROR_CODES=new Set(["consensus_fit_bound_receipt","consensus_fit_discovery_scope","consensus_fit_final_budget","consensus_fit_final_digest","consensus_fit_final_projection","consensus_fit_final_scope","consensus_fit_grade_byte_budget","consensus_fit_grade_checkout","consensus_fit_grade_day","consensus_fit_grade_index","consensus_fit_grade_index_full","consensus_fit_grade_readback","consensus_fit_grade_receipt","consensus_fit_grade_scope","consensus_fit_grade_validation","consensus_fit_immutable_readback","consensus_fit_index","consensus_fit_receipt","consensus_fit_result_contract","consensus_fit_result_digest","consensus_fit_result_index","consensus_fit_result_index_full","consensus_fit_result_protected","consensus_fit_result_readback","consensus_fit_slot","receipt_commit_clock"]);

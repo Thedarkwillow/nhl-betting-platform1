@@ -195,6 +195,19 @@ function gradeDayClosed(date,at){
  const start=dt(date+"T00:00:00Z");
  return Number.isFinite(start)&&Number.isFinite(at)&&iso(start).slice(0,10)===date&&start+UTC_DAY+AGE<=at;
 }
+// Each ordinary execution still selects a single closed UTC observation
+// partition. Reserve four nominal hours for late finals in older offers;
+// every six nominal hours still includes ages 1, 2 and 3. The older hours
+// are outside Pacific protected windows in PST and PDT. Actual missed or
+// delayed runs do not prove coverage. This is selection only, not a grade
+// key, reader, observation, admission, or source request change.
+function gradeTargetDate(t){
+ const hour=new Date(t).getUTCHours(),older={4:4,10:7,20:14,22:28};
+ const age=older[hour]??(1+hour%3),partition=d=>iso(t-d*UTC_DAY).slice(0,10);
+ const date=partition(age);
+ // The last observation slot requires its existing midnight receipt grace.
+ return gradeDayClosed(date,t)?date:partition(age+3);
+}
 function daySlots(date){
  if(typeof date!=="string"||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(dt(date+"T00:00:00Z"))||iso(dt(date+"T00:00:00Z")).slice(0,10)!==date)throw Error("consensus_fit_grade_day");
  return Array.from({length:96},(_,i)=>dt(date+"T00:00:00Z")/Q+i);
@@ -412,4 +425,4 @@ async function fitArchivedDays(a,{clock=Date.now,protectedWindow=()=>true,lookba
  onPhase("fit_publish");
  return {...out,...await publishFit(a,p.pairs,{clock,protectedWindow})};
 }
-module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays,gradeDayClosed,gradeCoverage,olderFinalCandidates};
+module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays,gradeDayClosed,gradeTargetDate,gradeCoverage,olderFinalCandidates};

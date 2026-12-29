@@ -233,11 +233,18 @@ async function collect(a,{clock=now,client=fetch,key=process.env.PROPLINE_API_KE
 async function read(a,sport,at){
  // Most recent verified packet, including empty snapshots: never revive an
  // earlier confirmed starter when the source's newer snapshot removes them.
- for(let i=0;i<6;i++){
+ // The bounded preceding claim slot can contain a still-fresh observation
+ // and receipt after a quarter-hour rollover. Never extend 75-minute age.
+ for(let i=0;i<=6;i++){
   const k=slot(sport,new Date(dt(at)-i*Q).toISOString()),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;
   const r=JSON.parse(rb);if(r.kind!=="restricted_propline_lineup_receipt_v1"||!valid(r.digest)||!(dt(r.retainedAt)<=dt(at)&&dt(at)-dt(r.retainedAt)<=75*60000))continue;
   const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest)throw Error("propline_digest");
   const p=JSON.parse(b);if(p.kind!=="restricted_propline_lineups_v1"||p.sport!==sport||p.sourceUrl!==endpoint(sport)||!valid(p.sourceDigest)||p.positiveParticipationVerified!==false||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt)))throw Error("propline_contract");
+  if(i===6){
+   if(dt(at)-dt(p.observedAt)>75*60000)continue;
+   const raw=await a.read(k+"/raw-"+p.sourceDigest+".json",{missingOk:true});
+   if(!raw||sha(raw)!==p.sourceDigest)throw Error("propline_raw_digest");
+  }
   return p.rows.filter(x=>x.sport===sport&&x.providerStatus==="confirmed"&&["out","available","nba_published_starter","nba_not_listed_starter","announced_qb","announced_starter","confirmed_goalie"].includes(x.kind)&&x.identityDigests?.length>=2&&x.identityDigests.every(valid)&&new Set(x.identityDigests).size>=2&&(sport!=="NFL"||valid(x.nflIdentityDigest))&&x.observedAt===p.observedAt&&dt(x.reportedAt)<=dt(x.observedAt)&&dt(r.retainedAt)<dt(x.startAt)-900000&&dt(at)<dt(x.startAt)-900000).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));
  }
  return [];

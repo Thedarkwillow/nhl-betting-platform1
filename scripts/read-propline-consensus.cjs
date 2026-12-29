@@ -21,7 +21,10 @@ async function readLineupEvidence(a,oddsSlot,at){
  }catch{return null;}
 }
 async function read(a,sport,at,{count=()=>{}}={}){
- for(let i=0;i<3;i++){
+ // Claims start before the provider response. Probe one preceding slot
+ // for a cross-boundary response, without extending the 30-minute
+ // source-update, observation (boundary only) or receipt age.
+ for(let i=0;i<=3;i++){
   const k=path(sport,new Date(dt(at)-i*Q).toISOString()),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb){count("slot_missing");continue;}count("slot_retained");
   const r=JSON.parse(rb);
   if(r.kind!=="restricted_propline_sportsbook_odds_receipt_v1"||!hash(r.digest)){count("receipt_contract_invalid");continue;}
@@ -30,6 +33,7 @@ async function read(a,sport,at,{count=()=>{}}={}){
   if(dt(at)-dt(r.retainedAt)>30*60000){count("receipt_stale");continue;}
   const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest){count("packet_digest_invalid");throw Error("consensus_packet_digest");}
   const p=JSON.parse(b);if(p.kind!=="restricted_propline_sportsbook_odds_v1"||p.sport!==sport||p.sourceUrl!==C.endpoint(sport)||!hash(p.sourceDigest)||p.sourceRights!=="internal_modeling_only"||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt))){count("packet_contract_invalid");throw Error("consensus_packet_contract");}
+  if(i===3&&dt(at)-dt(p.observedAt)>30*60000){count("receipt_stale");continue;}
   const raw=await a.read(k+"/raw-"+p.sourceDigest+".json");if(!raw||sha(raw)!==p.sourceDigest){count("raw_digest_invalid");throw Error("consensus_raw_digest");}
   count("packet_verified");
   let bridgeEvidence=null,rawEvents=null;const bridgeByIdentity=new Map();

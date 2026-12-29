@@ -41,11 +41,15 @@ async function readLineups(a,sport,at,{diagnostics=null,projectedRows=null}={}){
  const {count,read,parse,receipt}=laneDiagnostics(diagnostics,"Lineup");
  // Most recent verified packet, including empty snapshots: never revive an
  // earlier confirmed starter when the source's newer snapshot removes them.
- for(let i=0;i<6;i++){
+ // One bounded boundary slot: the claim may precede the quarter-hour while
+ // the actual source observation and readback occur in the next slot.
+ // All normal limits remain unchanged; the extra slot must prove both clocks.
+ for(let i=0;i<=6;i++){
   const k=slot(sport,new Date(dt(at)-i*Q).toISOString()),rb=await read(a,k+"/receipt.json",{missingOk:true});if(!rb){count("ReceiptMissing");continue;}
   const r=parse(rb,"Receipt");if(!receipt(r,"restricted_propline_lineup_receipt_v1",at))continue;
   const b=await read(a,k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest){count("PacketDigestInvalid");throw Error("propline_digest");}
   const p=parse(b,"Packet");if(p.kind!=="restricted_propline_lineups_v1"||p.sport!==sport||p.sourceUrl!==endpoint(sport)||!valid(p.sourceDigest)||p.positiveParticipationVerified!==false||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt))){count("PacketContractInvalid");throw Error("propline_contract");}
+  if(i===6&&dt(at)-dt(p.observedAt)>75*60000){count("ReceiptStale");continue;}
   const raw=await read(a,k+"/raw-"+p.sourceDigest+".json",{missingOk:true});if(!raw||sha(raw)!==p.sourceDigest){count("RawDigestInvalid");throw Error("propline_raw_digest");}
   count("ReceiptVerified");count("SourceRows",p.rows.length);
   count("ExpectedRows",p.rows.filter(x=>x?.providerStatus==="expected").length);
@@ -66,12 +70,16 @@ async function readLineups(a,sport,at,{diagnostics=null,projectedRows=null}={}){
 }
 async function readInjuries(a,sport,at,{diagnostics=null}={}){
  const {count,read,parse,receipt}=laneDiagnostics(diagnostics,"Injury");
- for(let i=0;i<6;i++){
+ // One bounded boundary slot: the claim may precede the quarter-hour while
+ // the actual source observation and readback occur in the next slot.
+ // All normal limits remain unchanged; the extra slot must prove both clocks.
+ for(let i=0;i<=6;i++){
   const k=slot(sport,new Date(dt(at)-i*Q).toISOString()).replace("propline-lineups-v1","propline-injuries-v1");
   const rb=await read(a,k+"/receipt.json",{missingOk:true});if(!rb){count("ReceiptMissing");continue;}
   const r=parse(rb,"Receipt");if(!receipt(r,"restricted_propline_injury_receipt_v1",at))continue;
   const b=await read(a,k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest){count("PacketDigestInvalid");throw Error("propline_injury_digest");}
   const p=parse(b,"Packet");if(p.kind!=="restricted_propline_injuries_v1"||p.sport!==sport||p.sourceUrl!==endpoint(sport).replace("/lineups","/injuries")||!valid(p.sourceDigest)||p.positiveParticipationVerified!==false||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt))){count("PacketContractInvalid");throw Error("propline_injury_contract");}
+  if(i===6&&dt(at)-dt(p.observedAt)>75*60000){count("ReceiptStale");continue;}
   const raw=await read(a,k+"/raw-"+p.sourceDigest+".json",{missingOk:true});if(!raw||sha(raw)!==p.sourceDigest){count("RawDigestInvalid");throw Error("propline_injury_raw_digest");}
   count("ReceiptVerified");count("SourceRows",p.rows.length);
   const rows=p.rows.filter(x=>admitsRow(x,p,r,sport,at,"Injury",count)).map(x=>({...x,retainedAt:r.retainedAt,digest:r.digest}));

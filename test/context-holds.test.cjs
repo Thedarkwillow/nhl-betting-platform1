@@ -76,8 +76,9 @@ test("official NBA report wins; not-yet-submitted team is unknown, never healthy
  a.equal(C.statusFor(snaps,"NBA","Healthy Rocket","HOU",["hou"]).status,"not_listed");
 });
 test("NFL inactives never prove positive participation by omission; news needs the player as subject",()=>{
- const art={teams:["CHI","DET"],countsByTeam:{CHI:1,DET:5},publishedAt:"2026-12-13T16:31:00Z",fetchedAt:"2026-12-13T16:35:00Z"};
- const snaps={NFLInactives:{observedAt:"2026-12-13T16:35:00Z",teams:["CHI","DET"],articles:[art],rows:[{team:"CHI",name:"Tyler Scott"}]},NFL:{observedAt:"t",rows:[]},
+ const lions=["A One","B Two","C Three","D Four","E Five"].map(name=>({team:"DET",name}));
+ const art={rows:6,teams:["CHI","DET"],countsByTeam:{CHI:1,DET:5},publishedAt:"2026-12-13T16:31:00Z",fetchedAt:"2026-12-13T16:35:00Z"};
+ const snaps={NFLInactives:{observedAt:"2026-12-13T16:35:00Z",teams:["CHI","DET"],articles:[art],rows:[{team:"CHI",name:"Tyler Scott"},...lions]},NFL:{observedAt:"t",rows:[]},
   NewsNBA:{observedAt:"t",articles:[{published:"2026-12-10T20:00:00Z",headline:"Jalen Smith ruled out vs. Suns",description:"",athletes:["Jalen Smith"],teams:[]},
    {published:"2026-12-10T20:05:00Z",headline:"Star Guard ruled out; Bench Wing set to start",description:"",athletes:["Star Guard","Bench Wing"],teams:[]}]},NBA:{observedAt:"t",rows:[]}};
  const at={opponent:"DET",startAt:"2026-12-13T18:00:00Z"};
@@ -124,4 +125,21 @@ test("pregame re-forecast honours the Sunday exception only when set",async()=>{
   const r=await run(empty,{now:()=>t}).catch(e=>({status:"threw:"+e.message}));
   a.notEqual(r.status,"protected_window_skip");
  }finally{if(prev===undefined)delete process.env.CONTEXT_WINDOW_EXCEPTION;else process.env.CONTEXT_WINDOW_EXCEPTION=prev;}
+});
+test("an inactive listed for another game of the same team is not evidence for this game",()=>{
+ const wk=(opp,name,day)=>({art:{rows:2,teams:["CHI",opp],countsByTeam:{CHI:1,[opp]:1},publishedAt:day+"T16:31:00Z",fetchedAt:"2026-12-20T16:35:00Z"},rows:[{team:"CHI",name},{team:opp,name:"Other "+opp}]});
+ const old=wk("GB","Old Bear","2026-12-13"),cur=wk("DET","New Bear","2026-12-20"),at={opponent:"DET",startAt:"2026-12-20T18:00:00Z"};
+ const snaps=(xs,o={})=>({NFL:{observedAt:"t",rows:[]},NFLInactives:{observedAt:"2026-12-20T16:35:00Z",articles:xs.map(x=>x.art),rows:xs.flatMap(x=>x.rows),...o}});
+ const st=(s,name)=>C.statusFor(s,"NFL",name,"CHI",["chi"],at).status;
+ for(const xs of [[old,cur],[cur,old]]){a.equal(st(snaps(xs),"New Bear"),"Inactive");a.equal(st(snaps(xs),"Old Bear"),"not_listed_on_official_inactives");}
+ a.equal(st(snaps([old]),"Old Bear"),"not_listed","only another game's article: no evidence");
+ a.equal(st(snaps([cur,cur]),"New Bear"),"Inactive","the same list through two links");
+ a.equal(st(snaps([cur,wk("DET","Third Bear","2026-12-20")]),"New Bear"),"not_listed","two lists disagree");
+ a.equal(st(snaps([cur],{rows:cur.rows.slice(1)}),"New Bear"),"not_listed","row total does not match");
+ a.equal(st(snaps([{...cur,art:{...cur.art,countsByTeam:{CHI:2,DET:0}}}]),"New Bear"),"not_listed","team counts do not match");
+});
+test("weak markets are the same from the reduced grade rows",()=>{
+ const now=Date.parse("2026-12-28T15:45:00Z"),mk=(n,o={})=>Array.from({length:n},(_,i)=>({sport:"NBA",market:"points",tier:"standard",outcome:i%4?"lower":"higher",officialFinalAt:"2026-12-27T10:00:00Z",probability:{higher:.9,lower:.1,tie:0},context:{big:[1,2]},...o}));
+ const rows=[...mk(90),...mk(59,{sport:"NHL"}),...mk(100,{tier:"goblin"}),...mk(80,{market:"rebounds",officialFinalAt:new Date(now).toISOString()}),...mk(70,{market:"assists",outcome:"push"}),...mk(70,{market:"steals",probability:null}),...mk(70,{market:"blocks",probability:{higher:0,lower:0}}),...mk(70,{market:"threes",officialFinalAt:null})];
+ const small=C.marketGradeRows(rows);a.deepEqual(C.weakMarkets(small,now),C.weakMarkets(rows,now));a.deepEqual([...C.weakMarkets(small,now).weak],["NBA|points"]);a.ok(small.every(r=>!("context" in r)));
 });

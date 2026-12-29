@@ -37,6 +37,7 @@ test("NFL: inactive and no-snap void, participation without the stat settles at 
  a.equal(classify({...base,playerId:"d"},{...ev,nflGame:()=>({...g,teamSnapRows:5})}).status,"pending");
  a.equal(classify({...base,playerId:"e"},{...ev,nflGame:()=>({...g,roster:new Map([["e",{status:"DEV"}]])})}).reason,"not_on_game_day_roster_no_snap");
  a.equal(classify({...base,playerId:"f"},{...ev,nflGame:()=>({...g,roster:new Map([["f",{status:"CUT"}]])})}).reason,"nfl_status_cut_unresolved");
+ a.equal(classify({...base,playerId:"f"},{...ev,nflGame:()=>({...g,roster:new Map([["f",{status:"EXE"}]])})}).reason,"nfl_status_exe_unresolved");
  a.equal(classify({...base,playerId:"z"},o).reason,"nfl_player_not_on_weekly_roster");
  a.equal(classify({...base,playerId:"b"},{...ev,nflGame:()=>({...g,teamSnapRows:5})}).status,"pending");
  a.equal(classify({...base,playerId:"a"},{...ev,nflGame:()=>null}).reason,"nfl_participation_not_published");
@@ -90,21 +91,21 @@ test("NFL kicking zero only when ESPN shows the team scored under 3 and the offi
  a.equal(standing({outcome:"lower",settlement:{verification:"espn_team_score_below_three_official_total_zero"}}),true);
 });
 
-test("NFL: a player cut that week voids only when he is on no other roster and has no snap in any game that week",async()=>{
+for(const status of ["CUT","EXE"])test("NFL: a player "+(status==="CUT"?"cut":"on the exempt list")+" that week voids only when he is on no other roster and has no snap in any game that week",async()=>{
  const {nflEvidence}=require("../scripts/resolve-pending-participation.cjs");
  const rh="week,team,status,full_name,gsis_id,espn_id,pfr_id",sh="game_id,week,player,pfr_player_id,team,offense_snaps,defense_snaps,st_snaps";
  const list=Array.from({length:40},(_,i)=>`2026_15_BUF_NYJ,15,Player ${i},P${i},BUF,10,0,0`);
  const run=async({roster=[],snaps=[],team=list,pfr="KickCu00"}={})=>{
-  const files={roster:[rh,`15,BUF,CUT,Cut Kicker,00-1,9,${pfr}`,...roster].join("\n")+"\n",snap:[sh,...team,...snaps].join("\n")+"\n"};
+  const files={roster:[rh,`15,BUF,${status},Cut Kicker,00-1,9,${pfr}`,...roster].join("\n")+"\n",snap:[sh,...team,...snaps].join("\n")+"\n"};
   const row={startAt:past,sport:"NFL",eventId:"2026_15_BUF_NYJ",team:"BUF",playerId:"00-1",market:"fg_made"};
   const e=await nflEvidence([row],async u=>({status:200,arrayBuffer:async()=>Buffer.from(u.includes("snap_counts")?files.snap:files.roster)}));
   return classify(row,{...ev,nflGame:e.game});};
- const ok=await run();a.equal(ok.status,"void");a.equal(ok.reason,"not_on_game_day_roster_no_snap");a.equal(ok.evidence.status,"CUT");
+ const ok=await run();a.equal(ok.status,"void");a.equal(ok.reason,"not_on_game_day_roster_no_snap");a.equal(ok.evidence.status,status);
  const pending={"signed elsewhere the same week":{roster:["15,NYJ,ACT,Cut Kicker,00-1,9,KickCu00"]},
   "snap for another team":{snaps:["2026_15_MIA_NE,15,Someone,KickCu00,MIA,0,0,4"]},
   "snap under the same name with another id":{snaps:["2026_15_MIA_NE,15,Cut Kicker,OtherId0,MIA,0,0,4"]},
   "no snap-count identity":{pfr:""},"team snap list not populated":{team:list.slice(0,5)}};
- for(const [k,v] of Object.entries(pending))a.equal((await run(v)).reason,"nfl_status_cut_unresolved",k);
+ for(const [k,v] of Object.entries(pending))a.equal((await run(v)).reason,"nfl_status_"+status.toLowerCase()+"_unresolved",k);
  // A roster row or snap from another week changes nothing.
  a.equal((await run({roster:["14,NYJ,ACT,Cut Kicker,00-1,9,KickCu00"],snaps:["2026_14_MIA_NE,14,Cut Kicker,KickCu00,MIA,0,0,4"]})).status,"void");
 });

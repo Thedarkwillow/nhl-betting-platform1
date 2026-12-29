@@ -640,7 +640,7 @@
         "docs/development-reports/2026-12-26-early-line-picks.md"
       ],
       "note": "Freezes each pick with its first-seen time and line before it is sent, sends it to the existing per-platform new-prop channels with its own per-sport limit, and grades it. Everything is labelled research while no slice is independently calibrated; no gate, frozen model, frozen forecast, watchlist route or recommendations route changes. Does not touch the fixed NHL opening-line rule in SELLABLE-HIT-RATE-PLAN. ChatGPT review after owner reported Claude weekly limit: respect existing no-Demon instruction per actual side tier, prevent disabled-tier replays, correct gate and game caps to actual side tier; all 12 targeted tests pass.",
-      "next": "Implement, run the read-only preview on the PR, merge outside protected windows, then verify one live freeze, one Discord receipt and the first graded slate.",
+      "next": "Live since PR 1615 (2026-12-26). Discord sends and grading verified 2026-12-29 01:27Z: 6 slates, 100 hit, 74 miss, 7 void, 61 pending; none qualified. PR 1691 adds results by platform, sport and tier to the grade log. Keep the rule early-line-picks-v1 unchanged while results build; no job is running for this claim beyond the scheduled ones.",
       "prs": [
         1615
       ]

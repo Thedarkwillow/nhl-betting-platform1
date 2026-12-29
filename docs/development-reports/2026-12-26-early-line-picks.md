@@ -42,10 +42,25 @@ archived forecast from December 27. The posted picks are a capped subset and mus
 Original read-only preview (before tier exclusion and gate fix) on the live archive, 2026-12-26 01:20 PT ([PR 1615](https://github.com/Thedarkwillow/nhl-betting-platform1/pull/1615)):
 7,170 recent forecasts gave 156 candidates and 12 picks after the limits: PrizePicks 9, Underdog 3. Five were NBA Goblins from
 slices that pass the record gate. None was fully qualified. Of the rest, 2,231 lines had already moved or left the board and
-2,915 were extra rungs or first seen after a polling gap. The first live send and first graded slate are still to be verified.
+2,915 were extra rungs or first seen after a polling gap.
 
 ## Independent ChatGPT review
 
 Three regression assertions reproduced disabled Demon selection/replay, incorrect gate lookup and per-game caps when the offered side tier differs from the board tier. Fixed selection, delivery and cached-plan validation to use the actual tier, with no Demon publication; actual Goblin Lower remains eligible. All 12 targeted tests pass. Original preview is not evidence of the repaired scope; rerun hosted read-only preview and require live receipt before any completion claim. No frozen models, approvals, or full-context gate changes.
 
 Follow-up review: cached send plans could be retried after a newly observed line move, and the message could mistake freeze time for an actual board receipt. Both red regressions now pass: freeze retains the exact successful scope receipt, delivery requires a nonfuture receipt at most 40 minutes old, and a moved cached plan is suppressed without rewriting it. 13/13 targeted tests passed. The prior repaired read-only preview (run 51929922099) observed 7,939 forecasts, 195 candidates and 14 picks with three disabled-tier rejections; no paid requests or sends. Rerun for this follow-up head before merge.
+
+## Live verification, 2026-12-28 17:27 PT
+
+Discord delivery runs report `earlyLineResearch` sends, and only picks with a confirmed Discord receipt are graded. All eight grade
+runs since December 26 succeeded. Counts from the read-only preview on PR 1691, six slates, 174 settled, 7 void and 61 pending:
+
+| Group | Record | Rate | Value after payout | Needs |
+|---|---|---|---|---|
+| PrizePicks Standard | 34-28 | 54.8% | 54.8% | 54.3% |
+| Underdog Standard | 21-15 | 58.3% | 58.3% | 53.5% |
+| Underdog changed payout | 22-11 | 66.7% | 52.7% | 53.5% |
+| PrizePicks Goblin | 23-20 | 53.5% | payout unknown | unknown |
+
+These samples are far too small to show an edge. None of the 12 picks the same preview would have frozen was fully qualified.
+The grade log now prints this split by platform, sport and tier on every run (`byTier`).

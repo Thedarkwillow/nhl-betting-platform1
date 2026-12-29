@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-29T02:22:38Z",
+  "updatedAt": "2026-12-29T03:17:28Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -95,7 +95,7 @@
       "prs": [
         1001
       ],
-      "next": "Accepted: 58 kicker rows voided (run 51193597469) and the 1,105 NBA rows settled. Backlog 2026-12-24 05:29Z: 21,751 rows, all future_event.",
+      "next": "2026-12-29: exempt-list (EXE) rows void under the same evidence as released players. Accept: next paper-grade run on merged code voids 2 rows and overdue is 0.",
       "task": "RP-PENDING-BACKLOG-128",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)"
     },
@@ -1207,37 +1207,37 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-29T01:26:00Z",
-    "task": "Qualification report memory and NHL grading archive size",
+    "at": "2026-12-29T03:17:28Z",
+    "task": "RP-PENDING-BACKLOG-128 exempt-list NFL rows",
     "paths": [
-      "scripts/report-model-qualification.cjs",
-      "src/model-qualification.cjs",
-      "scripts/publish-paper-grade-performance.cjs",
-      "src/settlement-archive.cjs",
-      ".github/workflows/private-nhl-prospective-grading.yml",
-      "scripts/compact-json-file.cjs"
+      "scripts/resolve-pending-participation.cjs",
+      "test/resolve-pending-participation.test.cjs"
     ],
-    "branch": "claude/project-thread-a8p014",
-    "lastVerified": "Run 52421905869 built the whole report on the real archive under the normal 4 GB limit (peak 2,941 MB, 374,463 grade rows, 3,093 slices). Run 52424534872 then compared all 24 report sections with the old code at one fixed clock: every section is identical, and peak memory falls from 4,847 to 2,613 MB. Daily snapshots of Dec 27 and 28, V2, V3, V5 and tier reports are green. Backlog 2026-12-29T00:14Z: 14,810 rows, 2 overdue.",
+    "branch": "claude/project-thread-grnjm7",
+    "lastVerified": "Real Week 16 row resolves to void on the published nflverse files. NHL grading run 52429011556 green on #1692 code (archive 75 MB). Holds runs 52430416791, 52432387443, 52434351803 and 52436298728 green on #1690 code.",
     "running": [
-      52369344213
+      52434955326,
+      52407274093,
+      52434803997
     ],
-    "nextSafeStep": "Read the first paper-grade run on merged code (new qualification report) and the NHL grading run started by the merge. Then check PR 1690's first ordinary holds run. nba-line-move-evaluation.yml did not fire on Monday 2026-12-28; the next run is 2027-01-04, before the judgement date.",
+    "nextSafeStep": "Read paper-grade run 52434955326: data/model-qualification.json must have a new generatedAt (closes #1692). Then confirm 2 voided and overdue 0 on the first paper-grade run with the EXE change.",
     "previous": {
-      "at": "2026-12-26T00:18:00Z",
-      "task": "V5 near-game rescore keeps and checks frozen identity",
+      "at": "2026-12-29T01:26:00Z",
+      "task": "Qualification report memory and NHL grading archive size",
       "paths": [
-        "scripts/v5-pregame-rescore.cjs",
-        "test/v5-pregame-rescore.test.cjs"
+        "scripts/report-model-qualification.cjs",
+        "src/model-qualification.cjs",
+        "scripts/publish-paper-grade-performance.cjs",
+        "src/settlement-archive.cjs",
+        ".github/workflows/private-nhl-prospective-grading.yml",
+        "scripts/compact-json-file.cjs"
       ],
-      "branch": "claude/project-thread-tty4xl",
-      "lastVerified": "Dec 25 07:45 PT snapshot 51809290642 accepted (verified_identical_v1_v2, 11,188 of 12,515 open rows scored). Backlog 2026-12-25 23:49Z: 47,858 rows, all future games. #1581 accepted.",
+      "branch": "claude/project-thread-a8p014",
+      "lastVerified": "Run 52421905869 built the whole report on the real archive under the normal 4 GB limit (peak 2,941 MB, 374,463 grade rows, 3,093 slices). Run 52424534872 then compared all 24 report sections with the old code at one fixed clock: every section is identical, and peak memory falls from 4,847 to 2,613 MB. Daily snapshots of Dec 27 and 28, V2, V3, V5 and tier reports are green. Backlog 2026-12-29T00:14Z: 14,810 rows, 2 overdue.",
       "running": [
-        51842710169,
-        51865172274,
-        51859518682
+        52369344213
       ],
-      "nextSafeStep": "Read the first rescore and role run on merged code. Still open: first full V3 run on merged code publishes from four parts (#1573); a chronological or V2 run that publishes after a hold (#1569). No full V3 run has started since its merge, and no chronological or V2 run has finished scoring inside a window. Do not dispatch duplicates."
+      "nextSafeStep": "Read the first paper-grade run on merged code (new qualification report) and the NHL grading run started by the merge. Then check PR 1690's first ordinary holds run. nba-line-move-evaluation.yml did not fire on Monday 2026-12-28; the next run is 2027-01-04, before the judgement date."
     }
   }
 }

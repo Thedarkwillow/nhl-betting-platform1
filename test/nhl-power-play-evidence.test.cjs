@@ -809,3 +809,26 @@ t("retained omitted goalie assist proof verifies all bytes and remains request-f
   }
  }
 });
+
+t("goalie scorer blank summary total requires all three explicit strength clocks to equal positive independent box TOI and all ordinary credits",()=>{
+ const clockPrefix="60:00</td><td>1</td><td>60:00</td><td>02:00</td><td>00:00</td><td>58:00";
+ const missingTotal=f=>{a.ok(f.html.includes(clockPrefix));f.html=f.html.replace(clockPrefix,clockPrefix.replace(/^60:00/,""));return f;};
+ const explicit=()=>{const f=missingTotal(goalieBlankAssistFixture());f.html=f.html.replace("KEEPER, GOALIE</td><td>1</td><td></td><td>1","KEEPER, GOALIE</td><td>1</td><td>0</td><td>1");return f;};
+ const e=explicit();a.equal(P.parse(e.html,e.game,e.landing,e.expected).length,36);
+ delete e.game.playerByGameStats.awayTeam.forwards[0].points;
+ a.throws(()=>P.parse(e.html,e.game,e.landing,e.expected),err=>err.proofDetail==="goalie_blank_total_box_credit_invalid");
+ const f=missingTotal(goalieBlankAssistFixture()),rows=P.parse(f.html,f.game,f.landing,f.expected);
+ a.equal(rows.length,36);a.equal(rows.some(x=>x.playerId==="501"),false);a.equal(rows.reduce((sum,x)=>sum+x.powerPlayPoints,0),0);
+ for(const change of [
+  q=>{q.game.playerByGameStats.awayTeam.goalies[0].toi="59:59";},
+  q=>{delete q.game.playerByGameStats.awayTeam.goalies[0].toi;},
+  q=>{q.game.playerByGameStats.awayTeam.goalies[0].toi="00:00";},
+  q=>{q.html=q.html.replace("02:00</td><td>00:00</td><td>58:00","</td><td>00:00</td><td>58:00");},
+  q=>{q.html=q.html.replace("02:00</td><td>00:00</td><td>58:00","02:00</td><td></td><td>58:00");},
+  q=>{q.html=q.html.replace("02:00</td><td>00:00</td><td>58:00","02:00</td><td>00:00</td><td>");},
+  q=>{q.html=q.html.replace("KEEPER, GOALIE","OTHER, GOALIE");},
+  q=>{q.game.playerByGameStats.awayTeam.goalies[0].assists=1;},
+  q=>{delete q.game.playerByGameStats.awayTeam.forwards[0].points;},
+  q=>{q.game.awayTeam.score=2;}
+ ]){const q=missingTotal(goalieBlankAssistFixture());change(q);a.throws(()=>P.parse(q.html,q.game,q.landing,q.expected));}
+});

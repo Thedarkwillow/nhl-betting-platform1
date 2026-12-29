@@ -183,3 +183,26 @@ test("a slice that reaches ten slates mid-slate is marked; the gate itself does 
   a.deepEqual([s.slates,s.settledSlates,s.qualified,s.qualifiedOnSettledSlates],[10,10,true,true]);
  a.equal(pick(make("pending"),"v5").qualifiedOnSettledSlates,null);
 });
+
+test("shared exact calibration evidence preserves each model probability and offered-side results",()=>{
+ const day=86400000,base=Date.parse("2026-09-01T14:00:00Z"),snapshots=[],grades=[];
+ const revisions={v1:"1111111111111111",v2:"2222222222222222",v3:"3333333333333333",v4:"4444444444444444"};
+ for(let d=0;d<32;d++){
+  const at=base+d*day,asOf=new Date(at).toISOString(),startAt=new Date(at+6*3600000).toISOString(),rows=[];
+  for(let i=0;i<30;i++){
+   const x={platform:"PrizePicks",sport:"NHL",market:"sog",tier:"goblin",period:"full_game",line:1.5,offerId:d+"_"+i,asOf,startAt,pHigher:{v1:.72,v2:.28,v3:i%2?.8:.2,v4:.51,v5:.65}};
+   rows.push(x);grades.push(gradeFor(x,i%3?"higher":"lower",{eventId:d+"_"+Math.floor(i/10),sides:i%2?["Higher"]:["Lower"],baseline:{higher:.4,lower:.6}}));
+  }
+  snapshots.push({readbackAt:new Date(at+60000).toISOString(),revisions,v5:{revision:"5555555555555555"},rows});
+ }
+ const now=base+33*day,mixed=Q.evaluate(snapshots,grades,{now});
+ a.equal(mixed.length,5);
+ for(const model of ["v1","v2","v3","v4","v5"]){
+  const individual=Q.evaluate(snapshots.map(s=>({...s,rows:s.rows.map(x=>({...x,pHigher:{[model]:x.pHigher[model]}}))})),grades,{now});
+  const actual=mixed.find(x=>x.model===model);
+  a.deepEqual(actual,individual[0]);
+  a.equal(actual.independentCalibration.available.rows,960);
+  a.ok(actual.independentCalibration.heldOut.rows>=300);
+ }
+ a.notDeepEqual(mixed.find(x=>x.model==="v1").independentCalibration,mixed.find(x=>x.model==="v2").independentCalibration);
+});

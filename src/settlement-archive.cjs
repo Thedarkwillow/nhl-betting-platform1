@@ -199,6 +199,9 @@ async function readBases(a,bases,opts){
  lastBases.set(a,{bases,rows});
  return rows;
 }
+// Drops the parsed rows kept for reuse on this archive handle. For a caller that is done with settlement documents but goes
+// on using the handle: the kept rows would otherwise stay in memory next to the caller's own copies. Later reads still work.
+function releaseRows(a){lastRows.delete(a);lastBases.delete(a);}
 // {doc,digest,bytes} or null when missing. doc is the complete settlement document; kind and grades are validated. digest
 // and bytes describe the stored object. For a delta document the digest also covers its bases, which are pinned inside it.
 async function readSettlement(a,key,opts={}){
@@ -241,4 +244,4 @@ async function immutableSettlement(a,key,bytes,{wholeMax=WHOLE_READ_MAX,chunk=CH
  }
  return sha(bytes);
 }
-module.exports={KIND,DELTA_KIND,gradeKey,settlementDocument,readSettlement,readRanged,immutableSettlement,settlementBytes,makeParser,CHUNK,SETTLEMENT_MAX_BYTES};
+module.exports={KIND,DELTA_KIND,gradeKey,settlementDocument,readSettlement,readRanged,immutableSettlement,settlementBytes,releaseRows,makeParser,CHUNK,SETTLEMENT_MAX_BYTES};

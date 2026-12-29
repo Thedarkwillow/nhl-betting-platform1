@@ -50,7 +50,8 @@ async function recoverHistorical(a,{t,lookbackDays,targets,saved,conflicts,retai
 // Backlog recovery needs full pending originals, but only exact identity and
 // terminal disposition for already decided rows. Keep every field consulted
 // by conflictingGrades; prepare() holds any terminal or conflicting join.
-// No projection is used by the ordinary paper/qualification loaders.
+// No projection is used by the ordinary paper loader. Qualification uses a
+// distinct opt-in projection which also keeps final and participation clocks.
 function terminalIndexRow(r){
  const out={};
  for(const k of ["sport","slot","platform","offerId","asOf","market","eventId","playerId","period","line","startAt","tier","outcome","actual"])out[k]=r[k];
@@ -58,14 +59,24 @@ function terminalIndexRow(r){
  out.baseline={higher:r.baseline?.higher,lower:r.baseline?.lower,tie:r.baseline?.tie};
  return out;
 }
+// Qualification joins only exact identity, offered sides, historical mass,
+// outcome and final/verified-zero evidence from grades. Current context,
+// weights, advanced factors and score revisions come from immutable snapshots.
+// Keep pending as well as terminal rows; a missing row changes rejection counts.
+function qualificationIndexRow(r){
+ const out=terminalIndexRow(r);out.officialFinalAt=r.officialFinalAt;
+ if(r.settlement!=null)out.settlement={reason:r.settlement.reason,rule:r.settlement.rule,verification:r.settlement.verification,resolvedAt:r.settlement.resolvedAt};
+ return out;
+}
 // Loads deduplicated-by-appearance grade rows (settlements plus evidenced participation settlements).
-async function load(a,{now=()=>new Date(),lookbackDays=7,historicalTargets=[],backlogOnly=false,phase=()=>{}}={}){
+async function load(a,{now=()=>new Date(),lookbackDays=7,historicalTargets=[],backlogOnly=false,qualificationOnly=false,phase=()=>{}}={}){
+ if(backlogOnly&&qualificationOnly)throw Error("incompatible_grade_projection");
  if(backlogOnly&&historicalTargets.length)throw Error("backlog_only_historical_targets");
  const t=Date.parse(now().toISOString()),saved=new Map(),conflicts=new Map();let docs=0,exactOverdueDocuments=0;
  const retain=r=>{const k=gradeKey(r),old=saved.get(k);
   if(conflicts.has(k))return;
   if(old&&Q.conflictingGrades(old,r)){conflicts.set(k,{...old,outcome:"conflict"});saved.delete(k);return;}
-  if(!old||old.outcome==="pending"&&r.outcome!=="pending"){saved.set(k,backlogOnly&&Q.terminal(r)?terminalIndexRow(r):r);return true;}
+  if(!old||old.outcome==="pending"&&r.outcome!=="pending"){saved.set(k,qualificationOnly?qualificationIndexRow(r):backlogOnly&&Q.terminal(r)?terminalIndexRow(r):r);return true;}
   return false;
  };
  for(let i=0;i<=lookbackDays;i++){
@@ -82,18 +93,21 @@ async function load(a,{now=()=>new Date(),lookbackDays=7,historicalTargets=[],ba
    docs++;exactOverdueDocuments++;
    for(const r of got.doc.grades)retain(r);
   }
-  if(backlogOnly)phase("settlement_day_reduced",{dayIndex:i,rows:saved.size,conflicts:conflicts.size});
+  if(backlogOnly||qualificationOnly)phase("settlement_day_reduced",{dayIndex:i,rows:saved.size,conflicts:conflicts.size});
  }
+ if(qualificationOnly)phase("historical_discovery_start",{rows:saved.size,conflicts:conflicts.size,targets:historicalTargets.length});
  const historicalIntraday=historicalTargets.length?await recoverHistorical(a,{t,lookbackDays,targets:historicalTargets,saved,conflicts,retain}):null;
  docs+=historicalIntraday?.documents??0;
+ if(qualificationOnly)phase("historical_discovery_complete",{rows:saved.size,conflicts:conflicts.size});
  if(!docs)throw Error("no_settlement_archive");
  // Participation settlements (separate immutable chain). Do not replace an existing terminal grade.
  // A conflicting independently evidenced terminal result is held for review, never silently overwritten.
+ if(qualificationOnly)phase("participation_start",{rows:saved.size,conflicts:conflicts.size});
  const part=await require("./resolve-pending-participation.cjs").readParticipation(a,t,lookbackDays);let participationVoids=0,participationZeroSettlements=0;
  for(const r of part){const k=gradeKey(r),old=saved.get(k);if(!old||!r.settlement?.rule)continue;
   if(r.outcome==="void"){const inserted=retain(r);if(old.outcome==="pending"&&inserted)participationVoids++;}
   else if(["higher","lower","push"].includes(r.outcome)&&r.actual===0&&r.settlement.reason==="participated_no_stat_recorded"&&require("./resolve-pending-participation.cjs").ZERO_VERIFIED.has(r.settlement.verification)){const inserted=retain(r);if(old.outcome==="pending"&&inserted)participationZeroSettlements++;}}
- if(backlogOnly)phase("participation_complete",{rows:saved.size,conflicts:conflicts.size});
+ if(backlogOnly||qualificationOnly)phase("participation_complete",{rows:saved.size,conflicts:conflicts.size});
  return {rows:[...saved.values()],conflictedRows:[...conflicts.values()],t,sources:{settlementDocuments:docs,lookbackDays,participationVoids,participationZeroSettlements,conflictingGradeAppearances:conflicts.size,exactOverdueDocuments,...(historicalIntraday?{historicalIntraday}:{})}};
 }
 async function run(a,opts={}){const {rows,t,sources}=await load(a,opts);return summarize(rows,{generatedAt:new Date(t).toISOString(),sources});}

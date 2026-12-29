@@ -1,0 +1,29 @@
+name: Temporary qualification memory probe (read-only)
+on:
+  push:
+    branches: [claude/project-thread-a8p014]
+    paths: ['scripts/preview/qualification-memory-probe.cjs']
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: branch, root: ., heap: ''}
+          - {name: main, root: main-copy, heap: '--max-old-space-size=13000'}
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.name == 'main'
+        uses: actions/checkout@v4
+        with: {ref: 3fcfdf78, path: main-copy}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node ${{ matrix.heap }} scripts/preview/qualification-memory-probe.cjs ${{ matrix.root }} 2026-12-29T01:00:00Z

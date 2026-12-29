@@ -103,3 +103,12 @@ test("rows repeated from the previous large document are reused; changed rows, o
  assert.deepEqual((await S.readSettlement(a,K("18"),{reuseMin:0})).doc,first);
  await assert.rejects(S.readSettlement(a,K("19"),{reuseMin:0}),SyntaxError);
 });
+test("releasing the kept rows parses them again and changes no result",async()=>{
+ const a=fake(1e9),d=docOf(50),b=Buffer.from(JSON.stringify(d)+"\n"),keys=["2026-12-16","2026-12-17","2026-12-18"].map(x=>"morning/paper-cal-v1/assessments/"+x+".json");
+ for(const k of keys)a.m.set(k,b);
+ const read=k=>S.readSettlement(a,k,{reuseMin:1}),one=await read(keys[0]),two=await read(keys[1]);
+ assert.equal(two.doc.grades[0],one.doc.grades[0]);
+ S.releaseRows(a);
+ const three=await read(keys[2]);
+ assert.notEqual(three.doc.grades[0],one.doc.grades[0]);assert.deepEqual(three,one);
+});

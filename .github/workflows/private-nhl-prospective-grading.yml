@@ -289,8 +289,9 @@ jobs:
             if test -f "$missed"; then files+=("$missed"); fi
           done
           # GitHub refuses a push holding any file over 100 MB, which loses every other result of the run (since 2026-12-27:
-          # nhl-latest.json at 103 to 106 MB). Drop only its whitespace; a file still too large keeps its previous committed
-          # copy, everything else is saved, and the job ends red so the gap is visible.
+          # nhl-latest.json at 103 to 106 MB). Drop only its whitespace. A file still too large is saved complete as
+          # nhl-latest.json.gz beside its previous committed copy; readers of the committed file must prefer the .gz
+          # (refresh-allowlisted-nhl-rankings.yml does). Only a .gz over the limit ends the job red.
           max_bytes=95000000; oversized=0
           grade=outputs/grading/nhl-latest.json
           if test -f "$grade"; then
@@ -300,12 +301,18 @@ jobs:
               echo "NHL grade file: $before bytes, $(stat -c %s "$grade") without whitespace"
             fi
             if (($(stat -c %s "$grade") > max_bytes)); then
-              oversized=1; git checkout -q HEAD -- "$grade"
+              gzip -n -9 -c "$grade" > "$grade.gz"
+              gzip -dc "$grade.gz" | cmp -s - "$grade" || { echo "::error::NHL grade archive does not match its source"; exit 1; }
+              echo "NHL grade file saved compressed: $(stat -c %s "$grade.gz") bytes"
+              if (($(stat -c %s "$grade.gz") > max_bytes)); then oversized=1; rm -f "$grade.gz"; else files+=("$grade.gz"); fi
+              git checkout -q HEAD -- "$grade"
+            else
+              git rm -q -f --ignore-unmatch -- "$grade.gz"
             fi
           fi
           finish() {
             if ((oversized)); then
-              echo "::error::NHL grade file is over GitHub's size limit even without whitespace; its previous copy was kept"
+              echo "::error::NHL grade file is over GitHub's size limit even compressed; its previous copy was kept"
               exit 1
             fi
             exit 0

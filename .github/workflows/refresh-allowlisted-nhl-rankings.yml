@@ -83,6 +83,12 @@ jobs:
             echo "::error::Approved private public-export tests failed."
             exit 1
           fi
+          # Past GitHub's file limit the grading job saves the newest NHL grades only as .gz; the plain copy is then older.
+          grade=outputs/grading/nhl-latest.json
+          if test -f "$grade.gz"; then
+            gzip -dc "$grade.gz" > "$grade.new" && mv "$grade.new" "$grade" ||
+              { echo "::error::Saved NHL grades could not be read; no publication."; exit 1; }
+          fi
           # No provider calls, no raw offers or private artifacts uploaded.
           # The existing independent-feed source allowlist is not broadened.
           if ! node scripts/export-public-nhl-data.cjs >"$log" 2>&1; then

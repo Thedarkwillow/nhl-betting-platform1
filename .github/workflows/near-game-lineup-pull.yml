@@ -1,9 +1,9 @@
 name: Near-game lineup pull (development, immutable)
 # Follows each context-hold run and waits for 24 minutes before the next start time (NFL also 85 minutes before), then
-# collects free lineups once and rescores V5 for those games. Nothing published; protected windows are skipped.
+# collects free lineups once (PropLine, then the NHL and ESPN feeds as a backup) and rescores V5 for those games. Nothing published; protected windows are skipped.
 on:
   pull_request:
-    paths: ['.github/workflows/near-game-lineup-pull.yml','scripts/near-game-lineup-pull.cjs','src/near-game-lineup-evidence.cjs','scripts/v5-pregame-rescore.cjs','test/near-game-lineup-pull.test.cjs']
+    paths: ['.github/workflows/near-game-lineup-pull.yml','scripts/near-game-lineup-pull.cjs','src/near-game-lineup-evidence.cjs','scripts/v5-pregame-rescore.cjs','test/near-game-lineup-pull.test.cjs','scripts/collect-free-lineups.cjs','test/collect-free-lineups.test.cjs','scripts/sportsbook-backup-prices.cjs']
   workflow_run:
     workflows: ['Pregame context holds']
     types: [completed]
@@ -23,7 +23,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/near-game-lineup-pull.test.cjs test/v5-pregame-rescore.test.cjs test/propline-lineups.test.cjs
+      - run: node --test test/near-game-lineup-pull.test.cjs test/v5-pregame-rescore.test.cjs test/propline-lineups.test.cjs test/collect-free-lineups.test.cjs test/sportsbook-backup-prices.test.cjs
   pull:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
@@ -41,5 +41,6 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
           PROPLINE_AUTO_BOOTSTRAP: "1"
+          SPORTSGAMEODDS_API_KEY: ${{ secrets.SPORTSGAMEODDS_API_KEY }}
           NODE_OPTIONS: --max-old-space-size=12288
         run: node scripts/near-game-lineup-pull.cjs

@@ -95,16 +95,12 @@ async function snapshot(a,{client=fetch,now=()=>Date.now(),label}){
   await put("inactives-NFL-official","NFLInactives",{kind:"restricted_nfl_inactives_snapshot_v1",date,label,observedAt:new Date(now()).toISOString(),source:"NFL.com inactives articles",articles,teams:[...teams],rows});
   out.NFLInactives={status:"archived",articles:articles.length,teams:teams.size,rows:rows.length};
  }catch(e){out.NFLInactives={status:/^immutable_/.test(e.message)?e.message:"unavailable"};}
- // Official NHL per-game goalie rows (who started each team game this season) for start probabilities.
- try{const G=require("../src/nhl-goalie-start-probability.cjs"),y=Number(date.slice(0,4)),mo=Number(date.slice(5,7)),season=String(mo>=9?y:y-1)+String(mo>=9?y+1:y),rows=[];
-  for(let start=0;start<6000;start+=100){
-   const u="https://api.nhle.com/stats/rest/en/goalie/summary?"+new URLSearchParams({isAggregate:"false",isGame:"true",start:String(start),limit:"100",sort:JSON.stringify([{property:"gameDate",direction:"ASC"},{property:"gameId",direction:"ASC"},{property:"playerId",direction:"ASC"}]),cayenneExp:"seasonId="+season+" and gameTypeId=2"});
-   const r=await client(u,{headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error("http");
-   const j=await r.json();if(!Array.isArray(j.data))throw Error("goalie_starts_contract");rows.push(...j.data);if(j.data.length<100)break;}
-  const starts=G.starts(rows),observedAt=new Date(now()).toISOString();
-  await put("goalie-starts-NHL","NHLGoalieStarts",{kind:"restricted_nhl_goalie_starts_v1",date,label,observedAt,season,source:"Official NHL stats API (per-game goalie rows)",starts,...G.choose(starts)});
-  out.NHLGoalieStarts={status:"archived",teamGames:starts.length,...G.choose(starts)};
- }catch(e){out.NHLGoalieStarts={status:/^(goalie_starts_contract|immutable_)/.test(e.message)?e.message:"unavailable"};}
+ // Who started each NHL game this season, from the archive of official final boxscores (nhl-goalie-starts-archive.cjs).
+ try{const G=require("../src/nhl-goalie-start-probability.cjs"),d=await require("./nhl-goalie-starts-archive.cjs").load(a,new Date(t).toISOString(),{lookbackDays:2,complete:true});if(!d)throw Error("goalie_starts_not_archived");
+  const starts=G.starts(d.rows),observedAt=new Date(now()).toISOString(),chosen=G.choose(starts);
+  await put("goalie-starts-NHL","NHLGoalieStarts",{kind:"restricted_nhl_goalie_starts_v1",date,label,observedAt,season:d.season,source:d.source,historyReadAt:d.observedAt,starts,...chosen});
+  out.NHLGoalieStarts={status:"archived",teamGames:starts.length,historyReadAt:d.observedAt,...chosen};
+ }catch(e){out.NHLGoalieStarts={status:/^(goalie_starts_not_archived|immutable_)/.test(e.message)?e.message:"unavailable"};}
  for(const [sport,path] of Object.entries(SPORTS)){
   try{
    const r=await client("https://site.api.espn.com/apis/site/v2/sports/"+path+"/injuries",{headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(20000)});

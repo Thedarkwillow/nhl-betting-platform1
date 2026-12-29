@@ -24,7 +24,7 @@ async function run(a,{clock=()=>Date.now()}={}){
  // No new PropLine requests. A separately authorized free-only backup may
  // fill missing verified near-game NBA starting fives after the primary.
  if(eligible.some(e=>e.sport==="NBA")){
-  if(process.env.NBA_DUNK_LINEUPS_FREE_ONLY_CONFIRMED==="1")await collect("nbaIndependentLineupBackup",()=>require("./dunk-nba-lineup-backup.cjs").collect(a,{clock:()=>new Date(clock()).toISOString(),events,protect:protectedWindow}));
+  if(process.env.NBA_DUNK_LINEUPS_FREE_ONLY_CONFIRMED==="1")await collect("nbaIndependentLineupBackup",()=>require("./dunk-nba-lineup-backup.cjs").collect(a,{clock:()=>new Date(clock()).toISOString(),events,protect:protectedWindow,requirePrimaryEvidence:true}));
   else out.nbaIndependentLineupBackup={status:"free_allowance_or_credential_unverified",requests:0,paidRequests:0};
  }
  if(nearNFL)await collect("nflSnaps",()=>require("./collect-nfl-position-snaps.cjs").collect(a,{clock:()=>new Date(clock()).toISOString()}));
@@ -87,6 +87,7 @@ async function run(a,{clock=()=>Date.now()}={}){
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error("role source context failed");process.exitCode=1;});
 module.exports={run};
+
 
 
 

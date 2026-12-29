@@ -17,7 +17,7 @@ async function readLineupEvidence(a,oddsSlot,at){
    const k=path("NBA",new Date(slotAt-i*Q).toISOString()).replace("/propline-sportsbook-odds-v1/","/propline-lineups-v1/");
    const rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;
    const receipt=JSON.parse(rb);
-   if(receipt.kind!=="restricted_propline_lineup_receipt_v1"||!hash(receipt.digest)||!Number.isFinite(dt(receipt.retainedAt)))return null;
+   if(!receipt||receipt.kind!=="restricted_propline_lineup_receipt_v1"||typeof receipt.digest!=="string"||!hash(receipt.digest)||typeof receipt.retainedAt!=="string"||!Number.isFinite(dt(receipt.retainedAt)))return null;
    if(dt(receipt.retainedAt)>dt(at))continue;
    if(dt(at)-dt(receipt.retainedAt)>Q)return null;
    const b=await a.read(k+"/"+receipt.digest+".json",{missingOk:true});if(!b||sha(b)!==receipt.digest)return null;

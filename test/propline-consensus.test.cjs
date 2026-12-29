@@ -373,6 +373,13 @@ t("NBA exact-ID odds clock bridge survives lineup/odds claim rollover without an
  f.map.set(newer+"/receipt.json",Buffer.from(JSON.stringify({...r,retainedAt:"2026-12-20T22:45:01Z"})));
  a.equal((await R.read(f.archive,"NBA",at)).length,3);
  // A malformed receipt is not an absence and cannot authorize older fallback.
+ // Date.parse coerces arrays to timestamps; these malformed headers must not
+ // be treated as valid later evidence that authorizes an older lineup proof.
+ for(const bad of [{...r,retainedAt:["2026-12-20T22:45:01Z"]},{...r,digest:[r.digest],retainedAt:"2026-12-20T22:45:01Z"}]){
+  f.map.set(newer+"/receipt.json",Buffer.from(JSON.stringify(bad)));
+  a.equal(await R.readLineupEvidence(f.archive,k,at),null);
+  a.equal((await R.read(f.archive,"NBA",at)).length,0);
+ }
  f.map.set(newer+"/receipt.json",Buffer.from("invalid"));
  a.equal((await R.read(f.archive,"NBA",at)).length,0);
  f.map.delete(newer+"/receipt.json");

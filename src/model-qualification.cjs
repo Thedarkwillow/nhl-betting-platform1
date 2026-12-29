@@ -98,6 +98,17 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
   const y=r.outcome==="higher"?1:0,h=baselineOf(x,r);
   if(h==null){bump(x,"missingBaseline");continue;}
   if(!seen.has(key)){seen.add(key);bump(x,"decided");}
+  // The grade and offer clock, original available sides and identity are common across models
+  // on this snapshot row. Materialize the shared calibration proof only when a model accepts
+  // the appearance, then attach each model's own probability when its slice is evaluated.
+  let common;
+  const proof=()=>{
+   if(common)return common;
+   const slate=pacificSlate(x.startAt),tier=x.tier??"standard",sides=(Array.isArray(r.sides)?r.sides:[]).filter(side=>["Higher","Lower"].includes(side)&&(r.sideTiers?.[side]??r.tier)===tier);
+   const final=r.actual===0&&r.settlement?.reason==="participated_no_stat_recorded"?r.settlement.resolvedAt:r.officialFinalAt;
+   const calibration=x.secondarySource!==true&&["PrizePicks","Underdog"].includes(x.platform)&&["NBA","NFL","NHL"].includes(x.sport)&&sides.length?{h,y,slate,readback:dt(s.readbackAt),asOf:dt(x.asOf),start:dt(x.startAt),final:dt(final),game:String(r.eventId),key:JSON.stringify([r.eventId,r.playerId,r.period,x.line]),sides:[...new Set(sides)]}:null;
+   return common={slate,calibration,sides};
+  };
   for(const [m,p] of Object.entries(x.pHigher)){if(!Number.isFinite(p)||p<0||p>1)continue;
    // Exact revision from the archived snapshot document itself (never inferred from the alias). V5 is development
    // (layer weights refit daily), so its slices are reported but never qualify until it is frozen with a reserve.
@@ -107,13 +118,11 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
    if(old?.conflict)continue;
    if(old&&!/^v5/.test(m)&&old.p!==p){a.set(key,{conflict:true});rejected.conflictingForecasts++;continue;}
    if(!old||readback<old.readback){
-    const slate=pacificSlate(x.startAt),tier=x.tier??"standard",sides=(Array.isArray(r.sides)?r.sides:[]).filter(side=>["Higher","Lower"].includes(side)&&(r.sideTiers?.[side]??r.tier)===tier);
-    const final=r.actual===0&&r.settlement?.reason==="participated_no_stat_recorded"?r.settlement.resolvedAt:r.officialFinalAt;
-    const calibration=x.secondarySource!==true&&["PrizePicks","Underdog"].includes(x.platform)&&["NBA","NFL","NHL"].includes(x.sport)&&sides.length?{p,h,y,slate,readback,asOf:dt(x.asOf),start:dt(x.startAt),final:dt(final),game:String(r.eventId),key:JSON.stringify([r.eventId,r.playerId,r.period,x.line]),sides:[...new Set(sides)]}:null;
+    const {slate,calibration,sides}=proof();
     a.set(key,{p,h,y,slate,readback,calibration,sides});
    }}}
  const out=[];
- for(const [k,m] of slices){const xs=[...m.values()].filter(x=>!x.conflict);if(!xs.length)continue;const [model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=!/^v5/.test(model);
+ for(const [k,m] of slices){slices.delete(k);const xs=[...m.values()].filter(x=>!x.conflict);if(!xs.length)continue;const [model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=!/^v5/.test(model);
   const scope={platform,tier,sport,market},settled=xs.filter(x=>!openSlates.has(slateScope(scope,x.slate))),settledSlates=new Set(settled.map(x=>x.slate)).size;
   const brier=xs.reduce((s,x)=>s+(x.p-x.y)**2,0)/xs.length,base=xs.reduce((s,x)=>s+(x.h-x.y)**2,0)/xs.length,e=ece(xs),d=xs.length>=GATES.rows&&slates>=GATES.slates?clusteredDiff(xs):null;
   const qualified=frozen&&slates>=GATES.slates&&xs.length>=GATES.rows&&!!d&&d.ci95[1]<0&&e<=GATES.maxCalibrationError;
@@ -138,7 +147,7 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
    modelHitRate:r4(xs.filter(x=>(x.p>=0.5?1:0)===x.y).length/xs.length),historicalHitRate:r4(xs.filter(x=>(x.h>=0.5?1:0)===x.y).length/xs.length),calibrationError:e==null?null:Math.round(e*1e4)/1e4,
    brierDiffVsHistorical:d?{mean:Math.round(d.mean*1e5)/1e5,ci95:d.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,
    brierDiffVsNeutral:n50?{mean:Math.round(n50.mean*1e5)/1e5,ci95:n50.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,beatsNeutral:n50?n50.ci95[1]<0:null,qualified,qualifiedOnSettledSlates,
-   independentCalibration:require("./model-independent-calibration.cjs").evaluate(xs.flatMap(x=>x.calibration?[x.calibration]:[]),{asOf:now})});}
+   independentCalibration:require("./model-independent-calibration.cjs").evaluate(xs.flatMap(x=>x.calibration?[{p:x.p,...x.calibration}]:[]),{asOf:now})});}
  out.sort((a,b)=>b.rows-a.rows);Object.defineProperty(out,"rejected",{value:rejected});return out;
 }
 // Informational rollup per (model revision, platform, sport, tier) across markets, so Standard, Goblin, Demon and Underdog

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-29T01:29:13Z",
+  "updatedAt": "2026-12-29T01:46:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -483,16 +483,18 @@
       "status": "active",
       "claimedAt": "2026-12-24T18:18:14Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
-      "branch": "claude/project-thread-vdhnq3",
+      "branch": "claude/project-thread-a8p014",
       "paths": [
         ".github/workflows/private-nhl-prospective-grading.yml",
         "scripts/nhl-no-games-check.cjs",
         "test/nhl-no-games-check.test.cjs",
         "scripts/nba-morning-archive-recovery.cjs",
-        "test/nba-morning-archive-recovery.test.cjs"
+        "test/nba-morning-archive-recovery.test.cjs",
+        "scripts/compact-json-file.cjs",
+        "test/compact-json-file.test.cjs"
       ],
       "note": "NHL grading run 51632060990 failed after 24 minutes because Dec 23 had no NHL games. NBA archive recovery run 51618908443 failed because a merge started it at 07:52 PT, before the 09 slot existed; its 06 slot replayed fine.",
-      "next": "Skips accepted 2026-12-24: NHL grading run 51647586659 ended green with no_official_games, NBA recovery 51647586615 passed. Left: after the Dec 26 games, the Dec 27 NHL grading run must grade normally. Then release."
+      "next": "NHL grading failed on every run from 2026-12-27 (52141047823 to 52418604541): the private grade file reached 103 to 106 MB and GitHub refuses files over 100 MB, so each run also lost its finals and reports. The archive step now drops that file's whitespace, saves the rest even if it is still too large, and collects up to four missed days again. Accept when the run started by the merge saves its archive and recovers the 2026-12-26 finals."
     },
     {
       "task": "RP-CHALLENGER-V5-124 / LATE-REPEAT-SNAPSHOTS",
@@ -510,7 +512,7 @@
     },
     {
       "task": "RP-EVAL-RUNTIME-TIMEOUTS / V3-ABLATION-SHARES",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2026-12-25T15:41:00Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "branch": "claude/project-thread-mbt7w0",
@@ -521,11 +523,11 @@
         ".github/workflows/challenger-v3-evaluation.yml"
       ],
       "note": "The slowest V3 report part took 151 minutes on Dec 22 and 282 on Dec 25, against a 355-minute limit. V3 now refits its ablation groups in two share jobs per split, as V4 has since #1504. Same report, byte for byte, on the synthetic league.",
-      "next": "Accept when the first full V3 run on merged code publishes from four parts. Then release."
+      "next": "Accepted 2026-12-29: run 52360588977 published from four parts; the slowest took 213 of 355 minutes. Runs 51969803067 to 52328578946 also passed."
     },
     {
       "task": "RP-CHALLENGER-V5-124 / RESCORE-PARENT-IDENTITY",
-      "status": "active",
+      "status": "released",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "paths": [
         "scripts/v5-pregame-rescore.cjs",
@@ -533,7 +535,7 @@
       ],
       "branch": "claude/project-thread-tty4xl",
       "note": "Handoff cg-20261225-role-parent-writer-identity. Rescore rows keep the frozen offer's player, event, team and opponent, and a row is held when its frozen offer or held decision disagrees. Probabilities, weights and older documents are unchanged.",
-      "next": "Accept on the first rescore after merge that archives rows with identityRejected present, followed by a role run whose legacyIdentityNotRetained drops as newer documents replace older ones."
+      "next": "Accepted 2026-12-26: rescore 51874026224 archived 227 rows with identityRejected present (0 rejected, 0 missing); role run 51874633837 bound 208 of 208 with identity kept."
     },
     {
       "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 / V5-LIVE-CONTEXT-COVERAGE",
@@ -649,6 +651,41 @@
       "prs": [
         1615
       ]
+    },
+    {
+      "task": "RP-PAPER-DAILY-GRADE-65 / RP-GOBLIN-PROBABILITY-129 / QUALIFICATION-REPORT-HEAP",
+      "status": "active",
+      "claimedAt": "2026-12-29T01:02:00Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-a8p014",
+      "paths": [
+        "scripts/report-model-qualification.cjs",
+        "src/model-qualification.cjs",
+        "scripts/publish-paper-grade-performance.cjs (qualificationOnly projection only)",
+        "src/settlement-archive.cjs (releaseRows only)",
+        "test/model-qualification.test.cjs",
+        "test/publish-paper-grade-performance.test.cjs",
+        "test/settlement-archive.test.cjs"
+      ],
+      "note": "Handoff cg-20261228-qualification-reporter-oom. No qualification report has been published since 2026-12-28T08:16Z: the job runs out of memory near 4,050 MB while its workflow stays green. Both ChatGPT patches from #1672 are applied, and the reader's reusable rows are released after loading and unread parts of archived V5 inputs are dropped from memory. Gates, rows and frozen forecasts are unchanged.",
+      "next": "Run 52421905869 built the whole report on the real archive under the normal 4 GB limit (peak 2,941 MB, 374,463 grade rows, 3,093 slices). Run 52424534872 then compared all 24 report sections with the old code at one fixed clock: every section is identical, and peak memory falls from 4,847 to 2,613 MB. Accept when an ordinary paper-grade run on merged code publishes data/model-qualification.json with a new generatedAt."
+    },
+    {
+      "task": "RP-FULL-CONTEXT-MODEL-78 / NFL-SUNDAY-0915-WINDOW-EXCEPTION / PREGAME-HOLDS-HEAP",
+      "status": "active",
+      "claimedAt": "2026-12-29T01:08:00Z",
+      "owner": "claude-models (scheduled run in project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyLGG2L289uiDRbMrgQT9EHv)",
+      "branch": "claude/project-thread-adkvvc",
+      "prs": [
+        1690
+      ],
+      "paths": [
+        "scripts/context-holds.cjs",
+        ".github/workflows/context-holds.yml",
+        "test/context-holds.test.cjs"
+      ],
+      "note": "Pregame context holds memory repair and exact-game NFL inactives. Last verified: NFL teammate history heap 1,802 to 77 MB on the committed archive with identical rows; 23 local tests pass. The stage where production ran out of memory was never logged, so the live fix is unproven.",
+      "next": "An ordinary run on merged code reports holds_frozen and finishes the re-forecast step within 15 minutes."
     }
   ],
   "handoffs": [
@@ -1029,14 +1066,20 @@
     "cg-20261223-paper-grade-r2-and-workload-coverage (2026-12-23T21:20:42Z): accepted. R2: run 51404309257 loaded finals by 18:17Z, then spent 34 minutes reading the previous day's two settlement documents (about 570 MB each) in 32 MB ranges under a fixed 25-second limit. Run 51400140745 read the same archive normally at the same time, so the fault is a slow runner meeting a fixed limit, not the archive. Today's primary grade already existed; only the recovery is missing. Workload: history() gives kicking_points no workload unit; its attempts (fg_att+pat_att) are present for all 2,063 rows, so this is a mapping gap, not missing evidence or inactivity. Not mapped on purpose: see the Dec 23 report, the frozen models' adjustment is measurably worse for this market.",
     "cg-20261224-history-native-read-cache-oom (PR #1522): implemented on claude/project-thread-lealyc; the larger cause was 102 repeated 2026 specialist and fantasy documents, not only the file cache",
     "cg-20261224-settlement-ranged-separator-parity (2026-12-24T18:18:14Z): accepted and implemented on branch claude/project-thread-vdhnq3. Ranged reads now reject missing, repeated, leading and trailing commas between rows, as JSON.parse does; eleven row layouts in both document kinds checked at five chunk sizes. No malformed archive document is known.",
-    "cg-20261225-role-parent-writer-identity (2026-12-26T00:18:00Z): accepted and implemented on claude/project-thread-tty4xl. Role run 51853188061 (22:23Z) had no parents because of game times, not a writer fault: rescore 51851488384 (21:41Z) archived 224 rows for games starting about 22:00Z, rescore 51852898194 (21:50Z) found no game in its horizon, and the next one (51856576834, 22:50Z) archived 370 rows for the 01:00Z and 01:15Z games. Role run 51868028014 then selected and bound 351 parents."
+    "cg-20261225-role-parent-writer-identity (2026-12-26T00:18:00Z): accepted and implemented on claude/project-thread-tty4xl. Role run 51853188061 (22:23Z) had no parents because of game times, not a writer fault: rescore 51851488384 (21:41Z) archived 224 rows for games starting about 22:00Z, rescore 51852898194 (21:50Z) found no game in its horizon, and the next one (51856576834, 22:50Z) archived 370 rows for the 01:00Z and 01:15Z games. Role run 51868028014 then selected and bound 351 parents.",
+    "cg-20261228-qualification-reporter-oom (2026-12-29T01:26:00Z): accepted; both patches integrated on claude/project-thread-a8p014 with two further memory cuts. The grade loader change is only the opt-in projection from your patch.",
+    "cg-20261228-pregame-context-holds-oom and cg-20261226-nfl-inactives-event-partition (2026-12-29T01:26:00Z): accepted, implemented in PR 1690; neither is proven in production yet.",
+    "cg-20261227-nba-tracking-no-frame-disposition (2026-12-29T01:26:00Z): acknowledged, no change. The zero is expected from the sample size: 22 tracking games give a team 1.5 games on average, and a forecast needs 8 games of the player, 5 of the opponent and 20 reference games. The thresholds stay. Reason counts can be added when most teams have 8 tracking games.",
+    "cg-20261227-nfl-overdue-discovery-resident-guard (2026-12-29T01:26:00Z): acknowledged. The 9,497 overdue rows are gone; the 2026-12-29T00:14Z backlog has 2, both player_absent_from_game_final (receiving yards, receptions). They need participation evidence, not a larger budget.",
+    "cg-20261226-nhl-pp-history-rejected-source-replay and cg-20261227-nhl-pp-legacy-proof-recovery (2026-12-29T01:26:00Z): acknowledged, not started. No stored record is changed.",
+    "cg-20261226-nhl-nba-role-production-recheck and cg-20261226-nhl-nba-further-live-role-context (2026-12-29T01:26:00Z): acknowledged. Paired prospective lift is still not shown (latest V5 against V4 Brier +0.00103, interval -0.00043 to 0.00193), so no weight is activated."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
     {
       "id": "cm-eval-report-runtime-and-publish-hold",
       "task": "RP-EVAL-RUNTIME-TIMEOUTS (chronological, V2, V3, V5 reports)",
-      "check": "2026-12-17 03:30 UTC: chronological report timeout 35->180 plus protected-window skip; V2 180->300, V3 240->355, V5 170->300; all four get the V4 publish hold (#1239 pattern). Accept: next chronological report success and V2/V3/V5 reports success on main. 2026-12-25: chronological 180->355 and V2 300->355 because scoring plus the publish hold no longer fits (run 51583554454)."
+      "check": "2026-12-17 03:30 UTC: chronological report timeout 35->180 plus protected-window skip; V2 180->300, V3 240->355, V5 170->300; all four get the V4 publish hold (#1239 pattern). Accept: next chronological report success and V2/V3/V5 reports success on main. 2026-12-25: chronological 180->355 and V2 300->355 because scoring plus the publish hold no longer fits (run 51583554454). 2026-12-29: publish after a hold accepted (#1569): V2 runs 52289605249 and 52311718452 and chronological run 52103277298 finished one to two minutes after a capture window closed and succeeded."
     },
     {
       "id": "cm-settlement-read-guard",
@@ -1145,39 +1188,37 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-26T00:18:00Z",
-    "task": "V5 near-game rescore keeps and checks frozen identity",
+    "at": "2026-12-29T01:26:00Z",
+    "task": "Qualification report memory and NHL grading archive size",
     "paths": [
-      "scripts/v5-pregame-rescore.cjs",
-      "test/v5-pregame-rescore.test.cjs"
+      "scripts/report-model-qualification.cjs",
+      "src/model-qualification.cjs",
+      "scripts/publish-paper-grade-performance.cjs",
+      "src/settlement-archive.cjs",
+      ".github/workflows/private-nhl-prospective-grading.yml",
+      "scripts/compact-json-file.cjs"
     ],
-    "branch": "claude/project-thread-tty4xl",
-    "lastVerified": "Dec 25 07:45 PT snapshot 51809290642 accepted (verified_identical_v1_v2, 11,188 of 12,515 open rows scored). Backlog 2026-12-25 23:49Z: 47,858 rows, all future games. #1581 accepted.",
+    "branch": "claude/project-thread-a8p014",
+    "lastVerified": "Run 52421905869 built the whole report on the real archive under the normal 4 GB limit (peak 2,941 MB, 374,463 grade rows, 3,093 slices). Run 52424534872 then compared all 24 report sections with the old code at one fixed clock: every section is identical, and peak memory falls from 4,847 to 2,613 MB. Daily snapshots of Dec 27 and 28, V2, V3, V5 and tier reports are green. Backlog 2026-12-29T00:14Z: 14,810 rows, 2 overdue.",
     "running": [
-      51842710169,
-      51865172274,
-      51859518682
+      52369344213
     ],
-    "nextSafeStep": "Read the first rescore and role run on merged code. Still open: first full V3 run on merged code publishes from four parts (#1573); a chronological or V2 run that publishes after a hold (#1569). No full V3 run has started since its merge, and no chronological or V2 run has finished scoring inside a window. Do not dispatch duplicates.",
+    "nextSafeStep": "Read the first paper-grade run on merged code (new qualification report) and the NHL grading run started by the merge. Then check PR 1690's first ordinary holds run. nba-line-move-evaluation.yml did not fire on Monday 2026-12-28; the next run is 2027-01-04, before the judgement date.",
     "previous": {
-      "at": "2026-12-25T21:18:00Z",
-      "task": "Mark slices that pass the gate while their latest slate is still being played",
+      "at": "2026-12-26T00:18:00Z",
+      "task": "V5 near-game rescore keeps and checks frozen identity",
       "paths": [
-        "src/model-qualification.cjs",
-        "scripts/report-model-qualification.cjs",
-        "src/qualification-public-report.cjs",
-        "test/model-qualification.test.cjs",
-        "test/qualification-public-report.test.cjs"
+        "scripts/v5-pregame-rescore.cjs",
+        "test/v5-pregame-rescore.test.cjs"
       ],
-      "branch": "claude/project-thread-muwv3a",
-      "lastVerified": "#1565 accepted: late cron snapshot 51846483944 skipped with 17,536 open offers covered, 204 secondary offers without history and 0 missing, after both scheduled snapshots finished (51809290642 and 51831368398). Intraday grade 51846280950 settled 2,564 of 35,299 rows from the Dec 24 and Dec 25 freezes. Qualification report 21:02Z: 82 slices pass the gate (46 before), 54 beat a constant 50% forecast, 0 calibrated; 33 of the 36 new ones went from 9 to 10 slates on one finished NBA game.",
+      "branch": "claude/project-thread-tty4xl",
+      "lastVerified": "Dec 25 07:45 PT snapshot 51809290642 accepted (verified_identical_v1_v2, 11,188 of 12,515 open rows scored). Backlog 2026-12-25 23:49Z: 47,858 rows, all future games. #1581 accepted.",
       "running": [
         51842710169,
-        51842670567,
-        51846907600,
-        51846993907
+        51865172274,
+        51859518682
       ],
-      "nextSafeStep": "Read the first paper-grade report on merged code: qualifiedOnSettledSlates should be published, and once the Dec 25 slate is graded it should close most of the gap to qualifiedSlices. Still open: first full V3 run on merged code publishes from four parts (#1573); a chronological or V2 run that publishes after a hold (#1569). Do not dispatch duplicates."
+      "nextSafeStep": "Read the first rescore and role run on merged code. Still open: first full V3 run on merged code publishes from four parts (#1573); a chronological or V2 run that publishes after a hold (#1569). No full V3 run has started since its merge, and no chronological or V2 run has finished scoring inside a window. Do not dispatch duplicates."
     }
   }
 }

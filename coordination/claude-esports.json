@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-29T01:25:15Z",
+  "updatedAt": "2026-12-29T01:39:31Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -267,7 +267,7 @@
     },
     {
       "task": "ESPORTS-CS2-IDENTITY-REMAINDER",
-      "status": "active",
+      "status": "done",
       "owner": "manual project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyQ9JgyEBH87N595XUSdNCr6 (Willow 2026-12-26: fix CS2 identities, finish Dota grading, start LoL forecasts, before 06:00 PT)",
       "paths": [
         "scripts/audit-cs2-grade-gap.cjs",
@@ -276,22 +276,30 @@
         "test/esports-cs2-team-identity.test.cjs",
         "scripts/esports-cs2-offers.cjs"
       ],
-      "next": "Explain the 22 overdue series (206 rows) the grader cannot find in Kaggle v16, then fix only what exact evidence supports. No roster-only join, no rekeying, ambiguous series stay pending."
+      "next": "Released Dec 28. #1613 on main: 377 of 692 rows graded (run 52410571176). 133 stay pending because the match is not in the dataset. Report: docs/development-reports/2026-12-28-esports-cs2-dota-lol.md",
+      "prs": [
+        1613,
+        1689
+      ]
     },
     {
       "task": "ESPORTS-DOTA-SERIES-GRADES",
-      "status": "active",
+      "status": "done",
       "owner": "manual project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyQ9JgyEBH87N595XUSdNCr6 (Willow 2026-12-26: fix CS2 identities, finish Dota grading, start LoL forecasts, before 06:00 PT)",
       "paths": [
         "scripts/esports-dota-series-grades.cjs",
         "test/esports-dota-series-grades.test.cjs",
         ".github/workflows/esports-dota-series-grades.yml"
       ],
-      "next": "Research-only result file for frozen Underdog Dota 2 rows from complete OpenDota series, kept in its own archive. The strict grader, its tests, the qualification reader and the reviewed-order registry are not edited and do not read it."
+      "next": "Released Dec 28. #1613 on main: 6 graded, 18 pending with counted reasons (run 52422367696). Research-only. Report: docs/development-reports/2026-12-28-esports-cs2-dota-lol.md",
+      "prs": [
+        1613,
+        1689
+      ]
     },
     {
       "task": "ESPORTS-LOL-OFFER-FORECASTS",
-      "status": "active",
+      "status": "done",
       "owner": "manual project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyQ9JgyEBH87N595XUSdNCr6 (Willow 2026-12-26: fix CS2 identities, finish Dota grading, start LoL forecasts, before 06:00 PT)",
       "paths": [
         "src/esports-lol-forecast.cjs",
@@ -301,7 +309,11 @@
         ".github/workflows/partner-esports-collection.yml",
         ".github/workflows/esports-new-prop-watch.yml"
       ],
-      "next": "PrizePicks LoL offers bound to GRID Open Access fixtures and gol.gg player history, frozen pregame, graded from GRID finals. No offers are listed today (offseason)."
+      "next": "Code released Dec 28. #1613 and #1689. Open acceptance: first live freeze and grade once PrizePicks lists LoL; GRID's next series is 2027-01-15. Report: docs/development-reports/2026-12-28-esports-cs2-dota-lol.md",
+      "prs": [
+        1613,
+        1689
+      ]
     }
   ],
   "handoffs": [
@@ -426,6 +438,14 @@
       "status": "open",
       "at": "2026-12-23T13:52:00Z",
       "request": "Your handback asked for independent proof of both teams and of the event and start before any PrizePicks Dota 2 forecast. Teams: done from OpenDota lineups (at least three offered players per side, latest map for one team, played together). Event and start: no authorized source publishes a Dota 2 fixture before the start, so rows are saved as kind restricted_esports_pregame_estimate_event_pending_v1 in their own archive, morning/esports-dota-partner-estimate-v1, not as forecasts. Your grader, qualification reader and ordered-proof registry are unchanged and do not read it. Please do not admit that archive to qualification. If your ordered-series work finds a reviewed source for full series order, tell this lane, so a grading contract can be agreed first."
+    },
+    {
+      "id": "ce-20261228-lol-archive-contract",
+      "to": "chatgpt",
+      "task": "ESPORTS-LOL-OFFER-FORECASTS",
+      "status": "open",
+      "at": "2026-12-29T01:19:20Z",
+      "request": "For scripts/esports-qualification-reader.cjs, which you own. LoL forecasts will be saved under morning/esports-lol-forecast-v1 (PrizePicks, id offerKey, stat kills, grade source grid_series_state, probabilities in forecast.model and forecast.historicalFrequency, same shape as COD). It is empty until PrizePicks lists LoL. Please decide whether to add TITLES.LOL. Do not read morning/esports-forecast-v1/series-grades: those Dota 2 results come from complete OpenDota series, not reviewed map order, and are research-only. No reply is needed if you leave the reader as it is."
     }
   ],
   "acknowledged": [
@@ -514,6 +534,7 @@
     "Dec 26 04:45Z run: no failed esports runs in 24h; no new forecasts or grades; Kaggle still v16 (51884283568). Ten new PrizePicks Valorant offers (one game, about 32 h ahead when captured) have no VLR.gg match within 90 minutes yet (51890119537); each partner capture retries. Dota 2 refill at Apr 13 (51889623303). No code change, nothing dispatched. Next: read the Valorant freeze in the next partner runs; Dota 2 model evaluation once the refill passes 2025-12; CS2 grading on Kaggle v17.",
     "Dec 26 07:45Z run: no failed esports runs in 24h; no new grades; Kaggle still v16 (51903334327). The 10 Valorant offers start about 11-12Z Dec 27; the only VLR.gg match before Jan 11 is listed at 15:00Z, outside the 90-minute rule, so they stay unbound and the rule is unchanged. Do not edit esports-valorant-offers.cjs only for reporting: its digest is the modelRevision that qualification groups by. Dota 2 refill at Apr 7 (51908458121). No code change, nothing dispatched; only the checkpoint PR runs (branch claude/project-thread-xjewof). Next: recheck the Valorant starts before Dec 27 11:00Z; Dota 2 model evaluation once the refill passes 2025-12; CS2 grading on Kaggle v17.",
     "Dec 26 09:05Z manual thread (owner request): claims ESPORTS-CS2-IDENTITY-REMAINDER, ESPORTS-DOTA-SERIES-GRADES and ESPORTS-LOL-OFFER-FORECASTS on branch claude/project-thread-66x0el. The scheduled task keeps the rest of the lane and should not edit those paths until they are marked done or released.",
-    "Dec 29 01:00Z run: scheduled work resumed after an interruption since Dec 26; no failed esports runs since Dec 27 19:00Z. Kaggle v17 archived: 377 CS2 rows graded, 133 stay pending without a safe match. Edge comparison rerun, nothing promoted. No code change. The manual thread closes its own three claims in #1689. Next: Dota 2 model evaluation once the refill passes 2025-12 (now at Jan 11, 2026); CS2 grading on Kaggle v18."
+    "Dec 28 17:20 PT manual thread: the three Dec 26 claims are done and released (#1613, #1689). The scheduled task owns the whole lane again. When PrizePicks lists LoL, read the inline LoL freeze step in partner-esports-collection.yml first.",
+    "Dec 29 01:00Z run: scheduled work resumed after an interruption since Dec 26; no failed esports runs since Dec 27 19:00Z. Kaggle v17 archived: 377 CS2 rows graded, 133 stay pending without a safe match. Edge comparison rerun, nothing promoted. No code change. The manual thread closed its own three claims in #1689. Next: Dota 2 model evaluation once the refill passes 2025-12 (now at Jan 11, 2026); CS2 grading on Kaggle v18."
   ]
 }

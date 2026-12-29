@@ -605,3 +605,23 @@ test("same-score missing final coverage separates future, recent, overdue, and q
  assert.equal(result.unclassifiedObservations,1);
  assert.ok(!JSON.stringify(result).includes("not-public-source-id"));
 });
+
+test("older missing grade diagnostics distinguish base projected event, exact clock, and exact player candidate without creating grades",()=>{
+ const at="2026-12-29T03:00:00Z",base={sport:"NBA",platform:"PrizePicks",tier:"standard",market:"points",side:"Higher",startAt:"2026-12-28T12:00:00Z",packetDigest:"fixture",receiptDigest:"fixture",playerId:"secret-player"};
+ const obs=["noEvent","wrongClock","noPlayer","candidate","future","graded","conflict"].map(eventId=>({...base,eventId,offerId:eventId,...(eventId==="future"?{startAt:"2026-12-29T04:00:00Z"}:{})}));
+ const doc=(gameId,startAt,rows)=>({sport:"NBA",doc:{gameId,startAt,rows}});
+ const entries=[doc("wrongClock","2026-12-28T12:01:00Z",[{playerId:base.playerId}]),doc("noPlayer",base.startAt,[{playerId:"other-private"}]),doc("candidate","2026-12-28T12:00:00+00:00",[{playerId:base.playerId}])];
+ const g={rows:[obs[5]],quarantinedBindings:new Set([JSON.stringify(["fixture","fixture","conflict","Higher"])])};
+ const x=A.olderFinalCandidates(obs,g,at,entries);
+ assert.deepEqual(x.totals,{missingOlderStart:4,noBaseEventCandidate:1,noExactBaseClockCandidate:1,noExactBasePlayerCandidate:1,basePlayerCandidateWithoutGrade:1});
+ assert.deepEqual(x.byGroup['["PrizePicks","NBA","standard","points","Higher"]'],x.totals);
+ assert.ok(!JSON.stringify(x).includes("secret-player"));assert.ok(!JSON.stringify(x).includes("wrongClock"));
+});
+
+test("base candidate counts keep NFL player clocks separate and never use a supplemental PP packet as a base final",()=>{
+ const at="2026-12-29T03:00:00Z",startAt="2026-12-28T12:00:00Z",base={platform:"Underdog",tier:"standard",side:"Lower",startAt,packetDigest:"f",receiptDigest:"r",playerId:"p"};
+ const obs=[{...base,sport:"NFL",market:"receiving_yards",eventId:"g",offerId:"a"},{...base,sport:"NHL",market:"powerPlayPoints",eventId:"h",offerId:"b"},{...base,sport:"NHL",market:"assists",eventId:"i",offerId:"c"}];
+ const entries=[{sport:"NFL",doc:{games:[{gameId:"g",startAt}],playerRows:[{gameId:"g",playerId:"p",gameStartAt:"2026-12-28T12:01:00Z"}]}},{sport:"PPP",doc:{eventId:"h",startAt,skaters:[{playerId:"p"}]}},{sport:"NHL",doc:{games:[{event:{eventId:"i",startAt},rows:[{playerId:"p",appeared:false}]}]}}];
+ const x=A.olderFinalCandidates(obs,{rows:[],quarantinedBindings:new Set()},at,entries);
+ assert.deepEqual(x.totals,{missingOlderStart:3,noBaseEventCandidate:1,noExactBaseClockCandidate:0,noExactBasePlayerCandidate:1,basePlayerCandidateWithoutGrade:1});
+});

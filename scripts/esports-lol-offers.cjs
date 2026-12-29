@@ -67,8 +67,8 @@ const seasonsNow=t=>{const y=new Date(t).getUTCFullYear()-2010;return ["S"+y,"S"
 async function golgg({client=fetch,pause=sleep,now,report,maxRequests=60}){
  const names=new Map(),clashes=new Set();report.golgg={requests:0,stopped:null,seasons:[]};let current=null;
  const get=async p=>{if(report.golgg.stopped)return null;if(report.golgg.requests>=maxRequests){report.golgg.stopped="request_budget";return null;}if(report.golgg.requests)await pause(5000);report.golgg.requests++;
-  let r;try{r=await client("https://gol.gg"+p,{headers:{"User-Agent":G.UA,Accept:"text/html"},signal:AbortSignal.timeout(45000)});}catch{bump(report.golgg,"failed");return null;}
-  const b=Buffer.from(await r.arrayBuffer());if([401,403,429].includes(r.status)){report.golgg.stopped="http_"+r.status;return null;}if(r.status!==200){bump(report.golgg,"failed");return null;}
+  let r;try{r=await client("https://gol.gg"+p,{headers:{"User-Agent":G.UA,Accept:"text/html"},signal:AbortSignal.timeout(45000)});}catch(e){const k="failed_"+(e?.name==="TimeoutError"?"timeout":String(e?.cause?.code??"network").toLowerCase().replace(/[^a-z0-9_]/g,""));bump(report.golgg,"failed");bump(report.golgg,k);return null;}
+  const b=Buffer.from(await r.arrayBuffer());if([401,403,429].includes(r.status)){report.golgg.stopped="http_"+r.status;return null;}if(r.status!==200){bump(report.golgg,"failed");bump(report.golgg,"http_"+r.status);return null;}
   return {html:b.toString("utf8"),digest:sha(b),observedAt:now().toISOString()};};
  for(const season of seasonsNow(now().getTime())){const pg=await get("/players/list/season-"+season+"/split-ALL/tournament-ALL/");if(!pg)continue;
   let ix;try{ix=G.playerIndex(pg.html);}catch{continue;}if(!ix.size)continue;current??=season;report.golgg.seasons.push({season,players:ix.size});

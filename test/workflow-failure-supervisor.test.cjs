@@ -104,3 +104,12 @@ test("supervise reads the later run's receipt artifact before clearing a calibra
  const r2=await supervise({SUPERVISED_RUN:JSON.stringify(cal()),GITHUB_TOKEN:"t"},{client:bad,make:()=>store(),clock:()=>"2026-12-17T17:45:00Z",send:async()=>"confirmed"});
  a.equal(r2.status,"genuine_failure");
 });
+test("readiness: a later green run of unknown mode never clears a failure and nothing is redispatched",async()=>{
+ const R="Independent traditional context readiness",f=run({name:R,event:"workflow_dispatch",created_at:"2026-12-06T19:25:00Z"});
+ const later=[{id:2,name:R,created_at:"2026-12-06T19:29:00Z",conclusion:"success",status:"completed"},{id:3,name:R,created_at:"2026-12-06T19:31:00Z",status:"queued"}];
+ a.equal(classify(f,later,now),"genuine_failure");
+ a.equal(classify({...f,created_at:"2026-12-06T10:00:00Z"},later,now),"stale_failure_not_acted_on");
+ const calls=[],r=await supervise({SUPERVISED_RUN:JSON.stringify(f),GITHUB_TOKEN:"t"},{client:client(later,calls),make:()=>store(),clock:()=>now,send:async()=>"confirmed"});
+ a.equal(r.status,"genuine_failure");a.equal(r.recovery,"not_applicable");a.equal(calls.filter(c=>c.method==="POST").length,0);
+ a.deepEqual(Object.keys(r.alerts).sort(),["PrizePicks","Underdog"]);
+});

@@ -1,14 +1,14 @@
 {
   "kind": "public_native_model_scope_validation_v1",
-  "generatedAt": "2026-12-29T00:26:11.206024+00:00",
+  "generatedAt": "2026-12-29T10:08:17.402747+00:00",
   "nfl": {
-    "inputPlayerGames": 53142,
+    "inputPlayerGames": 53210,
     "conflictingPlayerGames": 30,
     "markets": [
       {
         "market": "completions",
         "developmentN": 457,
-        "evaluationN": 429,
+        "evaluationN": 432,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -19,17 +19,17 @@
           "shrunk": 5.165988248328062
         },
         "evaluationMAE": {
-          "last5": 5.711421911421911,
-          "last10": 5.483690383690379,
-          "ewma": 5.520032949086644,
-          "shrunk": 5.459673284493452
+          "last5": 5.69861111111111,
+          "last10": 5.475933274544381,
+          "ewma": 5.500357340706663,
+          "shrunk": 5.447963642576726
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "attempts",
         "developmentN": 457,
-        "evaluationN": 429,
+        "evaluationN": 432,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -40,17 +40,17 @@
           "shrunk": 7.316346327801994
         },
         "evaluationMAE": {
-          "last5": 8.495104895104898,
-          "last10": 8.099505124505125,
-          "ewma": 8.193770645002854,
-          "shrunk": 8.086378758553684
+          "last5": 8.475925925925928,
+          "last10": 8.09341288212816,
+          "ewma": 8.166930713564685,
+          "shrunk": 8.0719356120121
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "passing_yards",
         "developmentN": 457,
-        "evaluationN": 429,
+        "evaluationN": 432,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "last10",
@@ -61,17 +61,17 @@
           "shrunk": 62.27623774741553
         },
         "evaluationMAE": {
-          "last5": 70.55897435897435,
-          "last10": 67.98481610981611,
-          "ewma": 68.5604617515494,
-          "shrunk": 68.16446438878137
+          "last5": 70.32777777777777,
+          "last10": 67.89263760288067,
+          "ewma": 68.25972668712532,
+          "shrunk": 67.98899742929137
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "passing_tds",
         "developmentN": 457,
-        "evaluationN": 429,
+        "evaluationN": 432,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -82,17 +82,17 @@
           "shrunk": 0.9845406168963946
         },
         "evaluationMAE": {
-          "last5": 0.9892773892773892,
-          "last10": 0.9525807525807524,
-          "ewma": 0.9904500864910042,
-          "shrunk": 0.9623104420741573
+          "last5": 0.985648148148148,
+          "last10": 0.949695032333921,
+          "ewma": 0.9851987199016251,
+          "shrunk": 0.9590397443259336
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "passing_interceptions",
         "developmentN": 457,
-        "evaluationN": 429,
+        "evaluationN": 432,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "last10",
@@ -103,17 +103,17 @@
           "shrunk": 0.641614539313644
         },
         "evaluationMAE": {
-          "last5": 0.6969696969696968,
-          "last10": 0.6846126096126093,
-          "ewma": 0.7049360257116096,
-          "shrunk": 0.6874239135221188
+          "last5": 0.6958333333333333,
+          "last10": 0.6841793430335094,
+          "ewma": 0.7036654970424359,
+          "shrunk": 0.6865783069397193
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "carries",
         "developmentN": 1581,
-        "evaluationN": 1394,
+        "evaluationN": 1401,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -124,17 +124,17 @@
           "shrunk": 2.922112725269651
         },
         "evaluationMAE": {
-          "last5": 3.1362984218077408,
-          "last10": 3.1310369269659066,
-          "ewma": 3.0751346823861265,
-          "shrunk": 3.0599482305353813
+          "last5": 3.13790149892933,
+          "last10": 3.1331659358961272,
+          "ewma": 3.0777330947246493,
+          "shrunk": 3.0619590831346093
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "rushing_yards",
         "developmentN": 1581,
-        "evaluationN": 1394,
+        "evaluationN": 1401,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -145,17 +145,17 @@
           "shrunk": 18.917811207231676
         },
         "evaluationMAE": {
-          "last5": 19.332568149210935,
-          "last10": 19.29653987611306,
-          "ewma": 19.161600233294443,
-          "shrunk": 18.936198725807664
+          "last5": 19.324339757316235,
+          "last10": 19.28235302448366,
+          "ewma": 19.157132223267833,
+          "shrunk": 18.914459951603806
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "rushing_tds",
         "developmentN": 1581,
-        "evaluationN": 1394,
+        "evaluationN": 1401,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "last10",
@@ -166,17 +166,17 @@
           "shrunk": 0.3787313929549242
         },
         "evaluationMAE": {
-          "last5": 0.3743185078909605,
-          "last10": 0.3673939901163725,
-          "ewma": 0.37035752764669455,
-          "shrunk": 0.3681187658347486
+          "last5": 0.3741613133476083,
+          "last10": 0.3665576175747489,
+          "ewma": 0.3701597870878828,
+          "shrunk": 0.3676290856868834
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "receptions",
         "developmentN": 3356,
-        "evaluationN": 2947,
+        "evaluationN": 2959,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -187,17 +187,17 @@
           "shrunk": 1.4116011438632075
         },
         "evaluationMAE": {
-          "last5": 1.441126569392603,
-          "last10": 1.4182718772386167,
-          "ewma": 1.4585192935623983,
-          "shrunk": 1.410568956719138
+          "last5": 1.4401486988847598,
+          "last10": 1.4173528969997318,
+          "ewma": 1.4569526823274281,
+          "shrunk": 1.409674282741056
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "targets",
         "developmentN": 3356,
-        "evaluationN": 2947,
+        "evaluationN": 2959,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -208,17 +208,17 @@
           "shrunk": 1.7666140683214873
         },
         "evaluationMAE": {
-          "last5": 1.8363759755683697,
-          "last10": 1.8061816967483737,
-          "ewma": 1.8373426050552657,
-          "shrunk": 1.7922014186769877
+          "last5": 1.833930381885767,
+          "last10": 1.8034530112597018,
+          "ewma": 1.8347657627087075,
+          "shrunk": 1.7892391473494895
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "receiving_yards",
         "developmentN": 3356,
-        "evaluationN": 2947,
+        "evaluationN": 2959,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -229,17 +229,17 @@
           "shrunk": 19.44433972270143
         },
         "evaluationMAE": {
-          "last5": 20.570206990159498,
-          "last10": 19.88554771869162,
-          "ewma": 20.646984866101516,
-          "shrunk": 19.955162106580072
+          "last5": 20.582358905035495,
+          "last10": 19.896758745178843,
+          "ewma": 20.649674982873083,
+          "shrunk": 19.969530046288664
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "receiving_tds",
         "developmentN": 3356,
-        "evaluationN": 2947,
+        "evaluationN": 2959,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "last5",
@@ -250,17 +250,17 @@
           "shrunk": 0.3127972902848689
         },
         "evaluationMAE": {
-          "last5": 0.3122497455039056,
-          "last10": 0.3090522511459083,
-          "ewma": 0.3083978055209064,
-          "shrunk": 0.31202534471811255
+          "last5": 0.3121324771882426,
+          "last10": 0.30891415482493806,
+          "ewma": 0.3081704531599518,
+          "shrunk": 0.3119193127542525
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "fg_made",
         "developmentN": 421,
-        "evaluationN": 409,
+        "evaluationN": 410,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -271,17 +271,17 @@
           "shrunk": 1.0168386962837836
         },
         "evaluationMAE": {
-          "last5": 1.0704156479217588,
-          "last10": 1.0434557767687351,
-          "ewma": 1.0820043700443505,
-          "shrunk": 1.0366268585432301
+          "last5": 1.0692682926829253,
+          "last10": 1.042618079752226,
+          "ewma": 1.0809992435438476,
+          "shrunk": 1.035805817424832
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "fg_att",
         "developmentN": 421,
-        "evaluationN": 409,
+        "evaluationN": 410,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -292,17 +292,17 @@
           "shrunk": 1.0895337557516385
         },
         "evaluationMAE": {
-          "last5": 1.1246943765281165,
-          "last10": 1.093616835487251,
-          "ewma": 1.1298011414635665,
-          "shrunk": 1.0857912466216713
+          "last5": 1.1219512195121943,
+          "last10": 1.0909494773519162,
+          "ewma": 1.127288169907902,
+          "shrunk": 1.08326492650796
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "pat_made",
         "developmentN": 421,
-        "evaluationN": 409,
+        "evaluationN": 410,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -313,17 +313,17 @@
           "shrunk": 1.1857775505962227
         },
         "evaluationMAE": {
-          "last5": 1.282640586797066,
-          "last10": 1.2112906042612641,
-          "ewma": 1.2846634170000257,
-          "shrunk": 1.2169053045697062
+          "last5": 1.2824390243902442,
+          "last10": 1.211019163763066,
+          "ewma": 1.2843320722544884,
+          "shrunk": 1.216742120900024
         },
         "minimumEvidenceMet": true
       },
       {
         "market": "pat_att",
         "developmentN": 421,
-        "evaluationN": 409,
+        "evaluationN": 410,
         "developmentWeeks": 18,
         "evaluationWeeks": 16,
         "selected": "shrunk",
@@ -334,10 +334,10 @@
           "shrunk": 1.1839700639370445
         },
         "evaluationMAE": {
-          "last5": 1.2938875305623478,
-          "last10": 1.213328094073815,
-          "ewma": 1.2910192103259948,
-          "shrunk": 1.224384573353638
+          "last5": 1.2941463414634147,
+          "last10": 1.2132955865272934,
+          "ewma": 1.2909099988427963,
+          "shrunk": 1.224508025613751
         },
         "minimumEvidenceMet": true
       }

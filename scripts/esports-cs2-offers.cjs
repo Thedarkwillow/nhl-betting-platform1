@@ -11,10 +11,13 @@
 //  - when no dataset team has that label, it may be one the partner used before for a team in a game bound on two exact
 //    rosters. That earlier frozen game then names the team (rule "one_team_roster_label_from_bound_game"); only exact labels,
 //    one single team, games and team activity of the last 90 days. A similar label is counted, never used;
+//  - a side known from one offered player only is not trusted when that player's last archived map is over 30 days old: the player
+//    may have moved, and the opponent would be wrong ("one_stale_player_side", seen in overdue games, run 51925865252);
 //  - forecasts use the published per-round kill model (CS2 config) on history strictly before the clock, and record the
 //    dataset version and newest archived map (historyAsOf); no freeze when the newest map is more than 21 days old;
 //  - grading waits for a dataset version holding exactly one match between the two bound teams starting within 12 hours
-//    of the offer start; absent player or unplayed listed map is void; listed maps only;
+//    of the offer start; absent player or unplayed listed map is void; listed maps only.
+//    Maps the dataset holds with 8 or 9 of 10 players settle the players they do hold; a missing player there stays pending;
 //  - dataset v16 gives almost every match its own team ids, so ids are first resolved to one id per team (src/esports-cs2-team-identity.cjs: exact
 //    team label and lineup continuity, earlier matches only). Grades record the rule and whether the match used a changed id.
 // Counts and aggregate scores only; player names stay in memory for exact-name matching and are never written or logged.
@@ -41,7 +44,7 @@ function toDocs(records){
   const matchId=int(mid);if(matchId===null){skipped.bad_ids++;continue;}
   const games=[],players=[];let ok=true;
   maps.forEach((m,i)=>{const t1=int(m.team1Id),t2=int(m.team2Id);if(t1===null||t2===null){ok=false;return;}
-   games.push({gameNum:i+1,team1Id:t1,team2Id:t2,team1Score:m.score1,team2Score:m.score2,startAt:m.startAt});
+   games.push({gameNum:i+1,team1Id:t1,team2Id:t2,team1Score:m.score1,team2Score:m.score2,startAt:m.startAt,...(m.partial?{partial:true}:{})});
    for(const p of m.players){const pid=int(p.playerId),tid=int(p.teamId);if(pid===null||tid===null||!Number.isSafeInteger(p.kills)){ok=false;return;}
     players.push({gameNum:i+1,playerId:pid,teamId:tid,kills:p.kills,deaths:Number.isSafeInteger(p.deaths)?p.deaths:null});}});
   if(!ok){skipped.bad_ids++;continue;}
@@ -62,7 +65,7 @@ function recentIndex(records,names,beforeMs,days=90){
  const latest=new Map();
  for(const r of records){const t=dt(r.startAt);if(!(t<beforeMs)||t<beforeMs-days*DAY)continue;
   for(const p of r.players){const l=latest.get(p.playerId);if(!l||t>l.t)latest.set(p.playerId,{t,teamId:p.teamId});}}
- const idx=new Map();for(const [pid,l] of latest)for(const n of nameKeys(names.get(pid)))(idx.get(n)??idx.set(n,[]).get(n)).push({playerId:pid,teamId:l.teamId});
+ const idx=new Map();for(const [pid,l] of latest)for(const n of nameKeys(names.get(pid)))(idx.get(n)??idx.set(n,[]).get(n)).push({playerId:pid,teamId:l.teamId,lastMs:l.t});
  return idx;
 }
 function bindGame(offers,idx){
@@ -116,6 +119,8 @@ async function learnedLabels(a,{canon,active,beforeMs,days=90}){
 // Diagnostic only, never used to bind: does any recent dataset label share all words of this label, or the reverse?
 const words=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 function hasSimilarLabel(label,recent){const w=words(label);return w.length>0&&recent.some(r=>w.every(x=>r.includes(x))||r.every(x=>w.includes(x)));}
+// A team known from a single offered player who has not played for a month.
+const staleSide=(b,t)=>b.teams.some(x=>{const h=[...b.hit.values()].filter(p=>p.teamId===x);return h.length===1&&t-h[0].lastMs>30*DAY;});
 async function freeze(a,captureKey,{now=()=>new Date(),dry=false,history}={}){
  const report={kind:"esports_cs2_offer_freeze_v1",dry,capture:null,paidRequests:0,namesPrinted:0};
  if(!/^morning\/esports-partner-offers-v1\/\d{4}-\d{2}-\d{2}\/\d{4}-CS2\.json$/.test(captureKey??""))throw Error("invalid_capture_key");
@@ -132,6 +137,7 @@ async function freeze(a,captureKey,{now=()=>new Date(),dry=false,history}={}){
  const idx=recentIndex(recs,nm,t),labels=labelIndex(prior,history?.teamLabels??teamLabels,teams.canon,t),oneTeam={},similar={yes:0,no:0},games=new Map();let learned=null;for(const o of live)(games.get(o.providerGameId)??games.set(o.providerGameId,[]).get(o.providerGameId)).push(o);
  const status={},bindings=[];report.unbound=[];
  for(const os of games.values()){let b=bindGame(os,idx),rule="recent_team_rosters_exact_name";
+  if(b.status==="bound"&&staleSide(b,t))b={...b,status:"one_stale_player_side"};
   if(b.status==="one_team_only"){let one=bindOneTeam(os,b,labels);
    if(one.reason==="opponent_label_not_found"){
     learned??=await learnedLabels(a,{canon:teams.canon,active:new Set(recs.filter(r=>dt(r.startAt)>=t-90*DAY).flatMap(r=>[r.team1Id,r.team2Id])),beforeMs:t});
@@ -195,14 +201,16 @@ function settle(row,d,{now,asOf,canon=x=>x}){
  if(d.seriesScore===null)return {status:"pending",reason:"series_score_unknown"};
  let total=0;
  for(const n of row.maps){if(!d.games.some(g=>g.gameNum===n))return {status:"void",reason:"listed_map_not_played"};
-  const p=d.players.find(x=>x.gameNum===n&&x.playerId===int(row.bp.playerId));if(!p)return {status:"void",reason:"player_not_on_every_listed_map"};
+  const p=d.players.find(x=>x.gameNum===n&&x.playerId===int(row.bp.playerId));if(!p)return d.games.some(g=>g.gameNum===n&&g.partial)?{status:"pending",reason:"player_missing_from_incomplete_map"}:{status:"void",reason:"player_not_on_every_listed_map"};
   if(p.teamId!==int(canon(row.bp.teamId)))return {status:"pending",reason:"player_team_changed"};total+=p.kills;}
  return {status:"graded",actual:total,outcome:total>row.line?"higher":total<row.line?"lower":"push",matchId:d.match.matchId};
 }
 // dry reports what would be graded and writes nothing.
 async function grade(a,{now=()=>new Date(),history,dry=false}={}){
  const out={kind:"esports_cs2_offer_grading_v1",dry,at:now().toISOString(),forecastDocs:0,rows:0,prospective:0,retrospective:0,graded:{higher:0,lower:0,push:0},void:{},pending:{},written:0,partialWritten:0,partialRead:0,alreadyGraded:0,paidRequests:0,namesPrinted:0};
- const T=dt(out.at),teamLabels=new Map(),h=history??await K.readLatest(a,{teamLabels});if(!h){out.status="history_missing";return out;}
+ const T=dt(out.at),teamLabels=new Map(),partial=[],read=history??await K.readLatest(a,{teamLabels,partial});if(!read){out.status="history_missing";return out;}
+ // Settlement also reads maps with a missing player; forecasts above do not.
+ const h={...read,records:[...read.records,...(history?.partial??partial)]};out.incompleteMapsRead=h.records.length-read.records.length;
  const teams=TEAMS.resolve(h.records,history?.teamLabels??teamLabels),{canon}=teams,{docs}=toDocs(TEAMS.apply(h.records,teams)),sourceIds=new Map(h.records.map(r=>[r.matchId,[r.team1Id,r.team2Id]]));
  out.teamIdentity={rule:TEAMS.RULE,...teams.counts};out.gradedUnderChangedTeamId=0;out.voidScopes={};const byMatch=(row)=>{const d=findMatch(row,docs,canon);return "offered "+row.maps.join("+")+", played "+(d?.games?.length??"?")+", best of "+(d?.bestOf??"?");};
  const asOf=h.records.reduce((m,r)=>Math.max(m,dt(r.startAt)),0);out.datasetVersion=h.manifest.datasetVersion;out.historyAsOf=asOf?new Date(asOf).toISOString():null;

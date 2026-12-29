@@ -222,3 +222,107 @@ test("missing-final rows do not exhaust the recovery target cap or waive discove
  a.equal(p.count.preflight_missing_exact_official_final,1);a.equal(p.count.olderDiscovery.completeDates,2);
  a.equal(p.recovered.length,1);a.equal(p.recovered[0].offerId,valid.offerId);
 });
+
+test("high resident memory permits only authoritative absence probes and can finish empty closed dates",async tctx=>{
+ const x=olderFixture();let probes=0,reads=0;
+ tctx.mock.method(process,"memoryUsage",()=>({rss:5*1024**3}));
+ x.arc.readRange=async(key,start,end)=>{a.match(key,/intraday-/);a.equal(start,0);a.equal(end,0);probes++;return null;};
+ const p=await x.prepareOlder(t,{read:async()=>{reads++;throw Error("large_read_forbidden");}});
+ a.equal(p.count.olderDiscovery.completeDates,2);
+ a.equal(p.count.olderDiscovery.keysProbed,96);
+ a.equal(p.count.olderDiscovery.afterMemoryGuardMissing,96);
+ a.equal(p.count.olderDiscovery.resourceLimited,0);
+ a.equal(probes,96);a.equal(reads,0);a.equal(p.recovered.length,1);
+});
+test("high resident memory does not consume, certify or cache an existing unprobed settlement",async tctx=>{
+ const x=olderFixture(),key=x.source("2026-12-18","0030",[]);let reads=0;
+ tctx.mock.method(process,"memoryUsage",()=>({rss:5*1024**3}));
+ x.arc.readRange=async k=>{const b=x.arc.m.get(k);return b?{total:b.length,bytes:b.subarray(0,1)}:null;};
+ const p=await x.prepareOlder(t,{read:async()=>{reads++;throw Error("large_read_forbidden");}});
+ a.equal(p.recovered.length,0);a.equal(p.count.olderDiscovery.completeDates,1);
+ a.equal(p.count.olderDiscovery.afterMemoryGuardMissing,49);
+ a.equal(p.count.olderDiscovery.resourceLimited,1);
+ a.deepEqual(p.count.olderDiscovery.resourceReasons,{resident_memory_guard:1});
+ a.equal(reads,0);a.equal(x.arc.reads.get(key),undefined);
+ a.equal([...x.arc.m.keys()].filter(k=>k.includes("exact-overdue-discovery-v1")).length,0);
+});
+test("oversized archive and resident memory holds have separate reasons and never count as absent",async()=>{
+ const x=olderFixture();
+ const p=await x.prepareOlder(t,{read:async()=>{throw Error("settlement_archive_too_large");}});
+ a.equal(p.recovered.length,0);a.equal(p.count.olderDiscovery.keysProbed,0);
+ a.equal(p.count.olderDiscovery.resourceLimited,2);
+ a.deepEqual(p.count.olderDiscovery.resourceReasons,{settlement_archive_too_large:2});
+});
+
+test("explicit archive denial globally holds older discovery and never starts another source or freeze read",async tctx=>{
+ for(const reason of ["r2_read_denied","r2_write_denied","r2_transport_failed"]){
+  const x=olderFixture();
+  let reads=0,denied=false,after=0;
+  const original=x.arc.read;
+  x.arc.read=async k=>{if(denied)after++;return original(k);};
+  const p=await prepare(x.arc,{rows:[{...x.r,outcome:"pending"},{...row,outcome:"pending"}],finals:[x.f,final],now:t,verifyRead:()=>true,
+   historical:{allowed:async()=>true,clock:()=>Date.parse(t),read:async()=>{reads++;denied=true;throw Error(reason);}}});
+  a.equal(reads,1);a.equal(after,0);a.equal(p.recovered.length,0);
+  a.equal(p.count.olderDiscovery.rejectionReasons[reason],1);
+  a.equal(p.count.archiveAccessHold,reason);
+  a.equal(p.count.olderDiscovery.completeDates,0);
+  const result=await append(x.arc,p,{now:t,clock:()=>Date.parse(t),allowed:async()=>true});
+  a.equal(result.rows,0);a.equal(after,0);
+ }
+});
+
+test("denied one-byte archive presence probe never tries subsequent dates",async tctx=>{
+ const x=olderFixture();let probes=0;
+ tctx.mock.method(process,"memoryUsage",()=>({rss:5*1024**3}));
+ x.arc.readRange=async()=>{probes++;throw Error("r2_read_denied");};
+ const p=await x.prepareOlder();
+ a.equal(probes,1);a.equal(p.count.olderDiscovery.keysProbed,0);
+ a.equal(p.count.olderDiscovery.completeDates,0);a.equal(p.count.archiveAccessHold,"r2_read_denied");
+ a.equal(p.recovered.length,0);
+});
+
+test("an explicit archive denial while reading an original freeze stops all further lanes",async()=>{
+ const arc=setup();let calls=0;
+ arc.read=async()=>{calls++;throw Error("r2_read_denied");};
+ const p=await run(arc);
+ a.equal(calls,1);a.equal(p.recovered.length,0);a.equal(p.count.archiveAccessHold,"r2_read_denied");
+ a.equal((await append(arc,p,{now:t,allowed:async()=>true})).rows,0);a.equal(calls,1);
+});
+
+test("a denied initial older admission also holds recent originals without archive reads",async()=>{
+ const x=olderFixture();let calls=0;
+ const p=await prepare(x.arc,{rows:[{...x.r,outcome:"pending"},{...row,outcome:"pending"}],finals:[x.f,final],now:t,verifyRead:()=>true,
+  historical:{allowed:async()=>{calls++;return false;},clock:()=>Date.parse(t)}});
+ a.equal(calls,1);a.equal(x.arc.reads.size,0);
+ a.equal(p.recovered.length,0);a.equal(p.count.archiveAccessHold,"old_discovery_admission_held");
+ a.equal(p.count.older_intraday_discovery_required,1);
+});
+
+
+test("oversized older exact-ready cohorts rotate under the same target bound instead of holding the entire backlog",async()=>{
+ const x=olderFixture(),r2={...x.r,offerId:"second-old-offer"};
+ const b="morning/paper-cal-v1/2026-12-18/06/NFL/alltier-scheduled";
+ const fb=Buffer.from(JSON.stringify({date:"2026-12-18",slot:"06",rows:[x.r,r2]})),digest=hash(fb);
+ x.arc.m.set(b+"/receipt.json",Buffer.from(JSON.stringify({digest})));x.arc.m.set(b+"/frames/"+digest+".json",fb);
+ const rows=[x.r,r2].map(r=>({...r,outcome:"pending"}));
+ const p=async(now,order=rows,extra={})=>prepare(x.arc,{rows:order,finals:[x.f],now,maxTargets:1,verifyRead:()=>true,historical:{allowed:async()=>true,clock:()=>Date.parse(now)},...extra});
+ const one=await p(t),again=await p(t,[...rows].reverse());
+ const two=await p("2026-12-21T20:00:00Z");
+ for(const v of [one,again,two]){
+  a.equal(v.count.older_discovery_target_budget_deferred,1);a.equal(v.count.older_intraday_discovery_required,1);
+  a.equal(v.count.olderDiscovery.completeDates,2);a.equal(v.recovered.length,1);
+ }
+ a.deepEqual(one.recovered,again.recovered);
+ a.deepEqual(new Set([one.recovered[0].offerId,two.recovered[0].offerId]),new Set([x.r.offerId,r2.offerId]));
+ const conflict=await p(t,[...rows,{...one.recovered[0],outcome:"lower",actual:0}]);
+ a.equal(conflict.recovered.length,0);a.equal(conflict.count.existing_conflict_or_terminal,1);
+});
+test("recent exact-ready originals retain the reserved target capacity; older overflow is explicitly deferred",async()=>{
+ const x=olderFixture(),recent={...row,eventId:"recent-event"},arc=setup(recent);
+ for(const [k,v] of arc.m)x.arc.m.set(k,v);
+ const p=await prepare(x.arc,{rows:[{...x.r,outcome:"pending"},{...recent,outcome:"pending"}],
+  finals:[x.f,{...final,eventId:recent.eventId}],now:t,maxTargets:1,verifyRead:()=>true,historical:{allowed:async()=>true,clock:()=>Date.parse(t)}});
+ a.equal(p.recovered.length,1);a.equal(p.recovered[0].asOf,row.asOf);
+ a.equal(p.count.older_discovery_target_budget_deferred,1);a.equal(p.count.older_intraday_discovery_required,1);
+ a.equal(p.count.olderDiscovery,undefined);
+});

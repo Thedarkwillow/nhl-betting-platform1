@@ -1,0 +1,9 @@
+# Capture readiness schedule diagnostics — Dec 27, 2026 PT
+
+## Actual evidence
+- [52115302789](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/52115302789), job 161147405200: NBA 16/16, NFL 13/13, NHL 13/14 scheduled events joined, 14 NHL identity events. The unmatched game was approximately 36 hours ahead. Bounded identity repair made 95 requests (123 including existing assessment), 0 paid; NHL count remained unchanged. All-sports discovery encountered NBA CDN HTTP 403 even though the readiness failing-sport label was NHL. Do not repeat the repair or denied route.
+- Supervisor 52115595117 issued one dispatch; 52115709782 default context mode produced protected_morning_window rather than an actual same-mode readiness recovery. Handoff to Infrastructure in coordination #1647; no changes to supervisor or shared identity collector.
+- Actual 06:00 captures subsequently verified all three PP sport lanes (NBA via existing authorized 06:26 in-hour run, NFL/NHL at 06:06). This is not proof that the NHL readiness schedule join was repaired.
+
+## Scoped implementation
+Use a fixed assessment clock; counts-only distinct missing canonical pair / unverified clock / mismatched clock. Distinguish verified empty scoreboard from partial/unavailable acquisition. Do not trigger all-sport identity refresh solely because the independent scoreboard failed. Existing 15-minute schedule matching tolerance, slots, deduplication, identity gate and source limits unchanged. Explicitly clarify discovery scope. Eight targeted tests passed locally on Node 24.24.0 (four existing and four regressions); test external archive and scoreboard fixtures, not live source claims. Verify ordinary pre-capture readback before acceptance. No paid calls, new cadence, frozen model change or roadmap checkoff.

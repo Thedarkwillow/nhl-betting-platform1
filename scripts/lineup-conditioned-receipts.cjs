@@ -46,13 +46,13 @@ function bind({board,events,statusFn,previewPackets=[],previewLookup,roleEvidenc
      rows.push({...base,kind:own?"nba_published_starter":"nba_not_listed_starter",role:own?"starter":"nonstarter",reportedAt:q.reportedAt,retainedAt:q.retainedAt,digest:q.digest});
     }
    }
-   // PropLine is secondary lineup context, not proof of participation.
+   // Independent provider lineups are secondary context, not proof of participation.
    for(const q of providerClaims){
     if(q.sport!==sport||q.eventId!==id||q.team!==tm||q.playerId!==playerId||dt(q.startAt)!==dt(e.startAt)||
        !(q.providerStatus==="confirmed"||q.providerStatus==="reported"&&["out","doubtful","questionable"].includes(q.kind)&&["current_team_injury_report","nba_official_game_injury_report"].includes(q.reportScope))||!digest(q.digest)||!(dt(q.reportedAt)<=dt(q.retainedAt)&&dt(q.retainedAt)<=dt(at)&&dt(at)-dt(q.retainedAt)<=75*60000))continue;
     const allowed=sport==="NBA"?["out","doubtful","questionable","available","nba_published_starter","nba_not_listed_starter"]:sport==="NHL"?["out","doubtful","questionable","available","confirmed_goalie"]:["out","doubtful","questionable","available","announced_qb","announced_starter"];
     if(!allowed.includes(q.kind)||q.kind==="announced_qb"&&String(p.position).toUpperCase()!=="QB"||q.kind==="confirmed_goalie"&&String(p.position).toUpperCase()!=="G")continue;
-    const claim={...base,kind:q.kind,role:q.role??null,reportedAt:q.reportedAt,retainedAt:q.retainedAt,digest:q.digest,source:"PropLine",reportScope:q.reportScope??null,positivePregameRosterVerified:q.positivePregameRosterVerified===true,positiveParticipationVerified:false};
+    const claim={...base,kind:q.kind,role:q.role??null,reportedAt:q.reportedAt,retainedAt:q.retainedAt,digest:q.digest,source:q.source==="DunkAPI"?"DunkAPI":"PropLine",reportScope:q.reportScope??null,positivePregameRosterVerified:q.positivePregameRosterVerified===true,positiveParticipationVerified:false};
     if(q.kind==="available"&&!claim.positivePregameRosterVerified)continue;
     rows.push(claim);
     if(claim.positivePregameRosterVerified&&q.kind!=="available"&&q.kind!=="out")rows.push({...claim,kind:"available",role:null});

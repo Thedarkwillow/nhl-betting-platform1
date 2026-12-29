@@ -99,3 +99,97 @@ test("NBA archive keeps geometric and tracking frames separate and rejects inval
  const composite=nbaOffer("pra"),ch=nbaHist("pra"),c=await attach({},b,[composite],[],ch,{prepareContext:async()=>({history:ch,shotZoneShadow:()=>direct})});
  a.equal(c.features.nbaTrackingShotZone,undefined);a.ok(composite.archivedContextShadow.missing.includes("market_specific_shot_zone"));
 });
+
+const nhAt="2026-12-27T15:00:00Z",nhStart="2026-12-28T01:00:00Z";
+const nhOffer={sport:"NHL",period:"full_game",market:"sog",playerId:"123",eventId:"2026020999",team:"BOS",opponent:"TOR",startAt:nhStart,line:2.5,tier:"goblin",offerId:"nhfixture",estimatedOutcomeMass:{higher:.5,lower:.5,tie:0}};
+const nhKnown=[{sport:"NHL",eventId:nhOffer.eventId,startAt:nhStart,observedAt:"2026-12-27T13:00:00Z",teams:[{code:"BOS",homeAway:"home"},{code:"TOR",homeAway:"away"}],roster:[{playerId:"123",team:"BOS"}],identityProofs:[digest,"b".repeat(64)]}];
+const nhHistory=Array.from({length:8},(_,i)=>({sport:"NHL",market:"sog",playerId:"123",eventId:"202602"+String(300+i).padStart(4,"0"),officialFinal:true,value:2+i%3,startAt:new Date(Date.parse(nhAt)-(i+2)*864e5).toISOString(),availableAt:new Date(Date.parse(nhAt)-(i+1)*864e5).toISOString()}));
+async function retainTeamProfile(archive,{hour,offset=0,own=5,ref=20}){
+ const {createHash}=require("node:crypto"),root="morning/nhl-official-shot-quality-v1/research/",asOf=`2026-12-27T${hour}:00:00Z`,readbackAt=`2026-12-27T${hour}:01:00Z`,indexAt=`2026-12-27T${hour}:02:00Z`;
+ const teamMatchupGames=Array.from({length:own+ref},(_,i)=>({
+  eventId:"202602"+String(offset+i+1).padStart(4,"0"),
+  teams:(i<own?[1,2]:[3,4]).map((teamId,j)=>({teamId,goals:2+j,sog:20+teamId+j}))
+ }));
+ const sources=teamMatchupGames.map((g,i)=>({eventId:g.eventId,teams:g.teams.map(t=>t.teamId),startAt:new Date(Date.parse(nhAt)-(i+2)*864e5).toISOString(),availableAt:new Date(Date.parse(nhAt)-(i+1)*864e5).toISOString(),boxDigest:digest,pbpDigest:digest,ppDigest:digest}));
+ const p={kind:"restricted_nhl_shot_quality_prior_profiles_v1",asOf,researchOnly:true,modelApproved:false,teams:["BOS","TOR","NYR","CHI"].map((team,i)=>({team,teamId:i+1})),sources,profiles:[],defense:[],teamMatchupGames};
+ const b=Buffer.from(JSON.stringify(p)),hash=createHash("sha256").update(b).digest("hex"),key=root+"2026-12-27/"+hash+".json";
+ await archive.putIfAbsent(key,b);
+ await archive.putIfAbsent(key.replace(/\.json$/,"-receipt.json"),Buffer.from(JSON.stringify({kind:"restricted_nhl_shot_quality_prior_profiles_receipt_v1",digest:hash,asOf,readbackAt})));
+ await archive.putIfAbsent(root+"index/2026-12-27/"+hour+".json",Buffer.from(JSON.stringify({kind:"restricted_nhl_shot_quality_profile_index_v1",digest:hash,asOf,readbackAt,indexAt})));
+ return hash;
+}
+test("NHL archived matchup uses an earlier intact verified sample when newest scope lacks adequate games",async()=>{
+ const {prepare}=require("../scripts/archived-all-tier-context.cjs"),P=require("../scripts/audit-nhl-shot-quality-context.cjs"),archive=memoryArchive(),board={sport:"NHL",observedAt:nhAt,date:"2026-12-27"};
+ const old=await retainTeamProfile(archive,{hour:"13"}),newest=await retainTeamProfile(archive,{hour:"14",own:4});
+ a.equal((await P.readProfiles(archive,nhAt)).digest,newest);
+ a.deepEqual((await P.readProfiles(archive,nhAt,{maxPackets:3})).map(p=>p.digest),[newest,old]);
+ const ctx=await prepare(archive,board,[nhOffer],nhKnown,nhHistory);
+ const result=ctx.teamMatchupShadow(nhOffer);
+ a.equal(result?.packet,old);a.equal(result.ownGames,5);a.equal(result.opponentGames,5);a.equal(result.referenceGames,20);a.equal(result.modelGames,8);a.equal(result.approved,false);a.equal(result.researchOnly,true);
+ a.equal(ctx.teamMatchupShadow({...nhOffer,market:"assists"}),null);
+ a.equal(ctx.teamMatchupShadow({...nhOffer,playerId:"999"}),null);
+ const row={...nhOffer};const count=await attach(archive,board,[row],nhKnown,nhHistory);
+ a.equal(count.features.nhlReconciledTeamMatchup,1);a.deepEqual(row.estimatedOutcomeMass,nhOffer.estimatedOutcomeMass);a.equal(row.archivedContextShadow.approved,false);
+});
+test("NHL fallback chooses newest complete sample, excludes late evidence and never pools disjoint partial packets",async()=>{
+ const {prepare}=require("../scripts/archived-all-tier-context.cjs"),board={sport:"NHL",observedAt:nhAt,date:"2026-12-27"};
+ const archive=memoryArchive();
+ await retainTeamProfile(archive,{hour:"13",offset:50});
+ const latest=await retainTeamProfile(archive,{hour:"14"});
+ await retainTeamProfile(archive,{hour:"15",offset:100});
+ const ctx=await prepare(archive,board,[nhOffer],nhKnown,nhHistory);
+ a.equal(ctx.teamMatchupShadow(nhOffer)?.packet,latest);
+ const split=memoryArchive();await retainTeamProfile(split,{hour:"13",own:3,offset:50});await retainTeamProfile(split,{hour:"14",own:3});
+ const none=await prepare(split,board,[nhOffer],nhKnown,nhHistory);
+ a.equal(none.teamMatchupShadow(nhOffer),null);
+});
+test("a corrupt older NHL fallback packet fails closed instead of admitting an unverified sample",async()=>{
+ const {prepare}=require("../scripts/archived-all-tier-context.cjs"),archive=memoryArchive(),board={sport:"NHL",observedAt:nhAt,date:"2026-12-27"};
+ const older=await retainTeamProfile(archive,{hour:"13"});
+ await retainTeamProfile(archive,{hour:"14",own:4});
+ const verifiedRead=archive.read;
+ archive.read=async k=>k.endsWith("/"+older+".json")?Buffer.from("tampered"):verifiedRead(k);
+ const ctx=await prepare(archive,board,[nhOffer],nhKnown,nhHistory);
+ a.equal(ctx.teamMatchupShadow(nhOffer)??null,null);
+});
+
+test("NHL fallback counts exact market/tier denominators and reasons per inspected packet",async()=>{
+ const archive=memoryArchive(),board={sport:"NHL",observedAt:nhAt,date:"2026-12-27"};
+ await retainTeamProfile(archive,{hour:"13"});await retainTeamProfile(archive,{hour:"14",own:4});
+ const rows=[{...nhOffer},{...nhOffer,offerId:"other",playerId:"999",tier:"standard"},{...nhOffer,market:"assists",offerId:"unsupported"}];
+ const c=await attach(archive,board,rows,nhKnown,nhHistory),d=c.nhlTeamFallback;
+ a.equal(d.profileRead,"verified_packets");a.equal(d.packets,2);
+ a.equal(d.offers,2);a.equal(d.matched,1);a.equal(d.unmatched,1);a.equal(d.attempts,4);
+ a.deepEqual(d.reasons,{own_sample_insufficient:1,event_roster_unverified:2});
+ a.deepEqual(d.byTierMarket,{"goblin/sog":{offers:1,matched:1,unmatched:0},"standard/sog":{offers:1,matched:0,unmatched:1}});
+ a.ok(!JSON.stringify(d).includes("999"));
+});
+test("NHL fallback preserves eligible denominator when no verified profiles exist",async()=>{
+ const board={sport:"NHL",observedAt:nhAt,date:"2026-12-27"},rows=[{...nhOffer},{...nhOffer,market:"assists"}];
+ const c=await attach(memoryArchive(),board,rows,nhKnown,nhHistory);
+ a.equal(c.nhlTeamFallback.profileRead,"no_verified_packets");
+ a.equal(c.nhlTeamFallback.offers,1);a.equal(c.nhlTeamFallback.unmatched,1);a.equal(c.nhlTeamFallback.attempts,0);
+});
+test("NHL fallback reason callback does not alter exact preparation admission",async()=>{
+ const archive=memoryArchive(),P=require("../scripts/audit-nhl-shot-quality-context.cjs"),T=require("../src/nhl-reconciled-team-matchup.cjs");await retainTeamProfile(archive,{hour:"14"});
+ const p=await P.readProfiles(archive,nhAt),reasons=[],check=T.prepare(p,nhAt,nhHistory,nhKnown,x=>reasons.push(x));
+ a.deepEqual(check(nhOffer),T.prepare(p,nhAt,nhHistory,nhKnown)(nhOffer));
+ a.equal(check({...nhOffer,team:"UNK"}),null);
+ a.equal(check({...nhOffer,playerId:"999"}),null);
+ a.deepEqual(reasons,["team_unmatched","event_roster_unverified"]);
+ const r=[],none=T.prepare(p,nhAt,[],nhKnown,x=>r.push(x));
+ a.equal(none(nhOffer),null);a.deepEqual(r,["player_sample_insufficient"]);
+});
+test("NHL fallback retains an unmatched denominator for read or unexpected evaluation failure",async t=>{
+ const archive=memoryArchive(),board={sport:"NHL",observedAt:nhAt,date:"2026-12-27"};
+ const digest=await retainTeamProfile(archive,{hour:"14"}),orig=archive.read;
+ archive.read=async k=>k.endsWith("/"+digest+".json")?Buffer.from("corrupt"):orig(k);
+ const c=await attach(archive,board,[{...nhOffer}],nhKnown,nhHistory);
+ a.equal(c.nhlTeamFallback.profileRead,"profile_read_unverified");a.equal(c.nhlTeamFallback.offers,1);a.equal(c.nhlTeamFallback.unmatched,1);
+ archive.read=orig;
+ const T=require("../src/nhl-reconciled-team-matchup.cjs");
+ t.mock.method(T,"prepare",()=>()=>{throw Error("unexpected_private_detail");});
+ const d=await attach(archive,board,[{...nhOffer}],nhKnown,nhHistory);
+ a.equal(d.nhlTeamFallback.offers,1);a.equal(d.nhlTeamFallback.unmatched,1);a.equal(d.nhlTeamFallback.attempts,1);
+ a.deepEqual(d.nhlTeamFallback.reasons,{packet_evaluation_unverified:1});a.equal(d.features.nhlReconciledTeamMatchup,undefined);
+});

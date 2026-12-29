@@ -14,6 +14,11 @@ on:
       - "scripts/lineup-position-history.cjs"
       - "scripts/lineup-conditioned-receipts.cjs"
       - "scripts/role-propline-archive-reader.cjs"
+      - "scripts/dunk-nba-lineup-backup.cjs"
+      - "scripts/nba-pick-roll-defense-archive.cjs"
+      - "src/nba-pick-roll-defense.cjs"
+      - "test/dunk-nba-lineup-backup.test.cjs"
+      - "test/nba-pick-roll-defense.test.cjs"
       - "scripts/collect-role-source-context.cjs"
       - "src/role-profile-window.cjs"
       - "test/role-profile-window.test.cjs"
@@ -72,7 +77,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/v5-opportunity-research.test.cjs test/v5-role-workload-pregame.test.cjs test/lineup-conditioned-research.test.cjs test/nfl-depth-chart-context.test.cjs test/propline-lineups.test.cjs test/nfl-lineup-role-source.test.cjs test/nhl-power-play-evidence.test.cjs test/propline-consensus.test.cjs test/propline-nba-shot-rotation.test.cjs test/nba-shot-zone-paper.test.cjs test/nhl-official-shot-quality-research.test.cjs test/audit-nhl-shot-quality-context.test.cjs test/v5-prior-profile-evidence.test.cjs test/v1-v5-paired-research.test.cjs test/role-profile-window.test.cjs
+      - run: node --test test/v5-opportunity-research.test.cjs test/v5-role-workload-pregame.test.cjs test/lineup-conditioned-research.test.cjs test/nfl-depth-chart-context.test.cjs test/propline-lineups.test.cjs test/nfl-lineup-role-source.test.cjs test/nhl-power-play-evidence.test.cjs test/propline-consensus.test.cjs test/propline-nba-shot-rotation.test.cjs test/nba-shot-zone-paper.test.cjs test/nhl-official-shot-quality-research.test.cjs test/audit-nhl-shot-quality-context.test.cjs test/v5-prior-profile-evidence.test.cjs test/v1-v5-paired-research.test.cjs test/role-profile-window.test.cjs test/dunk-nba-lineup-backup.test.cjs test/nba-pick-roll-defense.test.cjs test/role-propline-archive-reader.test.cjs
   archive:
     needs: regression
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success')
@@ -94,6 +99,10 @@ jobs:
           PROPLINE_NBA_SHOT_ZONES: "1"
           PROPLINE_AUTO_BOOTSTRAP: "1"
           PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
+          NBA_DUNKAPI_API_KEY: ${{ secrets.NBA_DUNKAPI_API_KEY }}
+          NBA_DUNK_LINEUPS_FREE_ONLY_CONFIRMED: ${{ vars.NBA_DUNK_LINEUPS_FREE_ONLY_CONFIRMED }}
+          NBA_DUNK_LINEUPS_FREE_MONTH: ${{ vars.NBA_DUNK_LINEUPS_FREE_MONTH }}
+          NBA_DUNK_LINEUPS_FREE_REMAINING: ${{ vars.NBA_DUNK_LINEUPS_FREE_REMAINING }}
           PROPLINE_QUOTA_SEED_REMAINING: ${{ inputs.propline_remaining }}
           PROPLINE_QUOTA_SEED_OBSERVED_AT: ${{ inputs.propline_observed_at }}
         run: node scripts/collect-role-source-context.cjs

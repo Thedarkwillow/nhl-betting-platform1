@@ -100,17 +100,23 @@ async function nhlReference(a,at,readPacket){
   for(const market of NHL_REFERENCE)if(Number.isSafeInteger(r.stats?.[market]))rows.push({sport:"NHL",market,playerId:r.playerId,eventId:r.eventId,team:r.team,opponent:r.opponent,startAt:r.startAt,availableAt:d.readbackAt,value:r.stats[market],officialFinal:true,workload:{unit:"ice_minutes",value:r.minutes}});}
  return {rows,listings:[...listings.values()]};
 }
-async function load(a,root,at,{identity=require("./current-independent-identity.cjs").read,readPacket=require("./morning-court-ice-role-shadow.cjs").readPacket,finals=null,documents=sport=>require("./morning-paper-research.cjs").finalArchive(root,sport)}={}){
+async function load(a,root,at,{identity=require("./current-independent-identity.cjs").read,readPacket=require("./morning-court-ice-role-shadow.cjs").readPacket,finals=null,offers=null,documents=sport=>require("./morning-paper-research.cjs").finalArchive(root,sport)}={}){
  const listings=[],diagnostics={unavailable:[]};
  const part=async(sport,f)=>{try{listings.push(...await f());}catch{diagnostics.unavailable.push(sport);}};
  await part("NFL",()=>nfl(root,at));
  await part("NHL",()=>nhl(documents("NHL"),at));
  await part("NBA",async()=>{const x=await nba(a,nbaIds(documents("NBA"),at),at);diagnostics.nbaBoards=x.counts;return x.listings;});
- const fallback=[];let referenceRows=[],powerPlay=null;
+ const fallback=[];let referenceRows=[],powerPlay=null,gameEvidence=null,lineMovement=null;
  await part("rosters",async()=>{fallback.push(...await rosters(a,at,identity));return [];});
  await part("NHL box-score packet",async()=>{const x=await nhlReference(a,at,readPacket);referenceRows=x.rows;fallback.push(...x.listings);return [];});
  if(finals)await part("NHL power play",async()=>{const x=await require("./nhl-power-play-history.cjs").load(a,finals,at);powerPlay=x.players;diagnostics.powerPlay=x.counts;return [];});
- const positions=build(listings,{fallback,referenceRows,powerPlay});diagnostics.listings=positions.counts;diagnostics.referenceRows=referenceRows.length;
+ if(offers){
+  await part("game conditions",async()=>{const seen=new Map();
+   for(const x of await Promise.all(clocks(at).map((t,i)=>identity(a,t).catch(e=>{if(!i)throw e;return {events:[]};}))))for(const e of x.events)if(dt(e.observedAt)<=dt(at)){const k=e.sport+"|"+e.eventId,o=seen.get(k);if(!o||dt(e.observedAt)<dt(o.observedAt))seen.set(k,{sport:e.sport,eventId:e.eventId,startAt:e.startAt,teams:e.teams,observedAt:e.observedAt});}
+   const facts=await require("./v5-game-facts.cjs").load(a,at);gameEvidence={events:[...seen.values()],facts:facts.facts,now:dt(at)};diagnostics.gameConditions={events:seen.size,...facts.counts};return [];});
+  await part("line movement",async()=>{const M=require("./v5-line-movement.cjs"),x=await M.load(a,M.datesFor(offers));lineMovement=x.forOffer;diagnostics.lineMovement=x.counts;return [];});
+ }
+ const positions=build(listings,{fallback,referenceRows,powerPlay,gameEvidence,lineMovement});diagnostics.listings=positions.counts;diagnostics.referenceRows=referenceRows.length;
  return {positions,diagnostics};
 }
 module.exports={rosters,nhlReference,load,nfl,nhl,nba,nbaIds};

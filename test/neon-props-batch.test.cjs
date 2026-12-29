@@ -99,3 +99,29 @@ test("invalid prior snapshots cannot suppress the first valid point; null and ze
  const x=timed(2,[{...p(0.6),historicalHigher:null}]),y=timed(3,[{...p(0.6),historicalHigher:0}]),z=timed(4,[{...p(0.6),historicalHigher:null}]);
  const b=build([z,y,invalid,x]);a.deepEqual(b.documents.map(d=>d.predictions.length),[0,2,2,2]);a.equal(b.counts.skipped.readback_within_15_min_of_start,1);a.equal(b.counts.unchanged_predictions_omitted,0);
 });
+
+test("staging workflow holds before the verified UTC transfer reset and preserves inclusive capture protection",()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{execFileSync}=require("node:child_process");
+ const workflow=fs.readFileSync(path.join(__dirname,"../.github/workflows/neon-props-staging-intake.yml"),"utf8");
+ const script=workflow.match(/id: window\n        run: \|\n((?:          .*\n)+)/)[1].replace(/^ {10}/gm,"");
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"neon-hold-"));
+ try {
+  const run=at=>{
+   const output=path.join(dir,"outputs");fs.writeFileSync(output,"");
+   const stdout=execFileSync("bash",["-ec",'date(){ command date -d "$FAKE_AT" "$@"; }\n'+script],{encoding:"utf8",env:{...process.env,FAKE_AT:at,GITHUB_OUTPUT:output}});
+   return {skip:fs.readFileSync(output,"utf8"),receipt:stdout?JSON.parse(stdout):null};
+  };
+  for(const at of ["2026-12-26T11:00:00Z","2026-12-31T23:59:59Z"]){
+   const x=run(at);a.equal(x.skip,"skip=1\n");a.equal(x.receipt.reason,"neon_staging_transfer_quota_hold");a.equal(x.receipt.retryNotBefore,"2027-01-01T00:00:00Z");
+  }
+  for(const at of ["2027-01-01T00:00:00Z","2027-01-01T13:49:59Z","2027-01-01T15:41:00Z","2027-01-01T18:41:00Z"])a.deepEqual(run(at),{skip:"",receipt:null});
+  for(const at of ["2027-01-01T13:50:00Z","2027-01-01T15:40:59Z","2027-01-01T16:50:00Z","2027-01-01T18:40:59Z"]){
+   const x=run(at);a.equal(x.skip,"skip=1\n");a.equal(x.receipt.reason,"protected_capture_window");
+  }
+  // No heavy archive build, Neon setup/insert, or manual-apply flag check
+  // may execute when the existing window step produces skip=1.
+  for(const name of ["Build restricted props batch","Insert into pinned staging","Fail closed if apply was requested manually"]){
+   const step=workflow.slice(workflow.indexOf("- name: "+name));a.match(step.split("\n")[1],/steps\.window\.outputs\.skip != '1'/);
+  }
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});

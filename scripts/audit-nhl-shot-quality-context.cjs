@@ -34,7 +34,14 @@ function scope(games,asOf){
 }
 function summarize(games,asOf){
  const complete=games.filter(g=>g.completeCoordinates&&g.completeAttempts&&dt(g.startAt)<dt(g.readbackAt)&&dt(g.readbackAt)<dt(asOf));
- const source=complete.map(g=>({eventId:g.eventId,startAt:g.startAt,availableAt:g.readbackAt,boxDigest:g.boxDigest,pbpDigest:g.pbpDigest,ppDigest:g.ppDigest,teams:g.teams.map(t=>t.id)}));
+ const completeIds=new Set(complete.map(g=>g.eventId));
+ // The immutable reader independently reconciles each skater goal and SOG
+ // against both final sources. Missing geometry/blocked-shot attribution
+ // must still hold all geometry profiles, but need not hide exact team totals.
+ const teamPairs=games.filter(g=>dt(g.startAt)<dt(g.readbackAt)&&dt(g.readbackAt)<dt(asOf))
+   .map(g=>({g,total:T.gameTotals(g)})).filter(x=>x.total);
+ const teamOnly=teamPairs.filter(x=>!completeIds.has(x.g.eventId));
+ const source=[...complete,...teamOnly.map(x=>x.g)].map(g=>({eventId:g.eventId,startAt:g.startAt,availableAt:g.readbackAt,boxDigest:g.boxDigest,pbpDigest:g.pbpDigest,ppDigest:g.ppDigest,teams:g.teams.map(t=>t.id),...(!completeIds.has(g.eventId)?{teamTotalsOnly:true}:{})}));
  const groups=new Map(),teams=new Map();
  let testedGames=0,testedShots=0,excludedShots=0,brier=0,baselineBrier=0,geometryShots=0;
  for(const g of complete){
@@ -61,8 +68,8 @@ function summarize(games,asOf){
  }
  const profiles=[...groups.values()].filter(a=>a.events.length>=MIN_GAMES).map(a=>({playerId:a.playerId,teamId:a.teamId,eventIds:a.events.sort(),games:a.events.length,unblockedPerGame:a.unblocked/a.events.length,blockedPerGame:a.blocked/a.events.length,missedPerGame:a.missed/a.events.length,geometricHighDangerPerGame:a.highDanger/a.events.length,chronologicalXgPerGame:a.xgEvents.length>=MIN_GAMES?a.xg/a.xgEvents.length:null,chronologicalXgEventIds:a.xgEvents.sort()}));
  const defense=[...teams.values()].filter(a=>a.events.length>=MIN_GAMES).map(a=>({teamId:a.teamId,eventIds:a.events.sort(),games:a.events.length,allowedUnblockedPerGame:a.allowedUnblocked/a.events.length,allowedGeometricHighDangerPerGame:a.allowedHighDanger/a.events.length}));
- const nextFit=S.fit(complete,asOf),teamMatchupGames=complete.map(T.gameTotals).filter(Boolean);
- return {source,profiles,defense,teamMatchupGames,summary:{teamMatchupGames:teamMatchupGames.length,completeGames:complete.length,coordinateGames:games.filter(g=>g.completeCoordinates).length,attemptGames:games.filter(g=>g.completeAttempts).length,unblockedAttempts:complete.reduce((n,g)=>n+g.shots.length,0),geometricHighDangerAttempts:geometryShots,playerTeamProfiles:profiles.length,teamDefenseProfiles:defense.length,chronologicalXgProfiles:profiles.filter(x=>x.chronologicalXgPerGame!==null).length,heldoutGames:testedGames,heldoutShots:testedShots,heldoutExcludedShots:excludedShots,brier:testedShots?brier/testedShots:null,leagueRateBrier:testedShots?baselineBrier/testedShots:null,fitReady:!!nextFit,fitShots:nextFit?.n??0}};
+ const nextFit=S.fit(complete,asOf),teamMatchupGames=teamPairs.map(x=>x.total);
+ return {source,profiles,defense,teamMatchupGames,summary:{teamMatchupGames:teamMatchupGames.length,teamMatchupOnlyGames:teamOnly.length,completeGames:complete.length,coordinateGames:games.filter(g=>g.completeCoordinates).length,attemptGames:games.filter(g=>g.completeAttempts).length,unblockedAttempts:complete.reduce((n,g)=>n+g.shots.length,0),geometricHighDangerAttempts:geometryShots,playerTeamProfiles:profiles.length,teamDefenseProfiles:defense.length,chronologicalXgProfiles:profiles.filter(x=>x.chronologicalXgPerGame!==null).length,heldoutGames:testedGames,heldoutShots:testedShots,heldoutExcludedShots:excludedShots,brier:testedShots?brier/testedShots:null,leagueRateBrier:testedShots?baselineBrier/testedShots:null,fitReady:!!nextFit,fitShots:nextFit?.n??0,retrospectiveShotQuality:S.retrospective(complete,asOf)}};
 }
 async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=()=>false,store,read=C.read,maxGames=512,maxMs=180000}={}){
  const asOf=clock(),started=dt(asOf),{games:ordered,conflicts}=scope(games,asOf);
@@ -81,7 +88,7 @@ async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=(
  const result=summarize(retained,asOf);Object.assign(report,result.summary);
  // Partial scans may report observed counts, but do not create a reusable packet.
  if(report.unscannedGames||conflicts||Object.keys(report.invalid).length||protectedWindow(dt(clock()))||dt(clock())-started>=maxMs)return {...report,status:'archive_scan_partial'};
- if(!result.profiles.length&&!result.defense.length)return {...report,status:'insufficient_verified_profile_history'};
+ if(!result.profiles.length&&!result.defense.length&&result.teamMatchupGames.length<20)return {...report,status:'insufficient_verified_profile_history'};
  const payload={kind:'restricted_nhl_shot_quality_prior_profiles_v1',researchOnly:true,modelApproved:false,asOf,scope:'historical same-team observed skater and opponent allowed counts; no confirmed future lineups, calibrated props or vendor xG',sources:result.source,teams:teamMap(retained.filter(g=>result.source.some(s=>s.eventId===g.eventId))),profiles:result.profiles,defense:result.defense,teamMatchupGames:result.teamMatchupGames,validation:result.summary};
  store??=require('./morning-board-identity-join.cjs').immutable;
  const raw=bytes(payload),digest=sha(raw),key=ROOT+asOf.slice(0,10)+'/'+digest+'.json';
@@ -98,8 +105,10 @@ async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=(
  return {...report,status:'research_profile_readback_verified',digest,readbackAt,indexAt,indexed};
 }
 // Only discover packets by their actual immutable availability clock, not game date.
-async function readProfiles(a,asOf){
+async function readProfiles(a,asOf,{maxPackets=1}={}){
  const at=dt(asOf);if(!Number.isFinite(at))throw Error('shot_profile_clock');
+ if(!Number.isSafeInteger(maxPackets)||maxPackets<1||maxPackets>3)throw Error('shot_profile_packet_limit');
+ const packets=[],digests=new Set();
  for(let h=0;h<=24;h++){
   const k=indexKey(at-h*H),b=await a.read(k,{missingOk:true});if(!b)continue;
   const i=JSON.parse(b);
@@ -113,18 +122,22 @@ async function readProfiles(a,asOf){
   const ids=new Map(),codes=new Set(),sources=new Map();
   for(const t of p.teams){if(!Number.isSafeInteger(t.teamId)||t.teamId<=0||!code(t.team)||ids.has(t.teamId)||codes.has(t.team))throw Error('shot_profile_team');ids.set(t.teamId,t.team);codes.add(t.team);}
   for(const s of p.sources){
-   if(!/^\d{4}02\d{4}$/.test(s.eventId)||sources.has(s.eventId)||![s.boxDigest,s.pbpDigest,s.ppDigest].every(hash)||!(dt(s.startAt)<dt(s.availableAt)&&dt(s.availableAt)<dt(p.asOf))||!Array.isArray(s.teams)||s.teams.length!==2||new Set(s.teams).size!==2||s.teams.some(t=>!ids.has(t)))throw Error('shot_profile_source');
+   if(!/^\d{4}02\d{4}$/.test(s.eventId)||sources.has(s.eventId)||(s.teamTotalsOnly!==undefined&&s.teamTotalsOnly!==true)||![s.boxDigest,s.pbpDigest,s.ppDigest].every(hash)||!(dt(s.startAt)<dt(s.availableAt)&&dt(s.availableAt)<dt(p.asOf))||!Array.isArray(s.teams)||s.teams.length!==2||new Set(s.teams).size!==2||s.teams.some(t=>!ids.has(t)))throw Error('shot_profile_source');
    sources.set(s.eventId,s);
   }
   const sane=x=>Number.isFinite(x)&&x>=0;
-  const events=(a,n,team)=>Array.isArray(a)&&a.length===n&&new Set(a).size===n&&a.every(id=>sources.get(id)?.teams.includes(team));
+  const events=(a,n,team)=>Array.isArray(a)&&a.length===n&&new Set(a).size===n&&a.every(id=>sources.get(id)?.teamTotalsOnly!==true&&sources.get(id)?.teams.includes(team));
   const seen=new Set();
   for(const x of p.profiles){const sk=JSON.stringify([x.playerId,x.teamId]);if(!/^\d+$/.test(x.playerId)||!ids.has(x.teamId)||seen.has(sk)||!Number.isSafeInteger(x.games)||x.games<MIN_GAMES||!events(x.eventIds,x.games,x.teamId)||![x.unblockedPerGame,x.blockedPerGame,x.missedPerGame,x.geometricHighDangerPerGame].every(sane)||x.missedPerGame>x.unblockedPerGame||x.geometricHighDangerPerGame>x.unblockedPerGame||!Array.isArray(x.chronologicalXgEventIds)||!events(x.chronologicalXgEventIds,x.chronologicalXgEventIds.length,x.teamId)||x.chronologicalXgEventIds.some(id=>!x.eventIds.includes(id))||(x.chronologicalXgPerGame===null?x.chronologicalXgEventIds.length>=MIN_GAMES:!sane(x.chronologicalXgPerGame)||x.chronologicalXgEventIds.length<MIN_GAMES))throw Error('shot_profile_player');seen.add(sk);}
   seen.clear();
   for(const x of p.defense){if(!ids.has(x.teamId)||seen.has(x.teamId)||!Number.isSafeInteger(x.games)||x.games<MIN_GAMES||!events(x.eventIds,x.games,x.teamId)||![x.allowedUnblockedPerGame,x.allowedGeometricHighDangerPerGame].every(sane)||x.allowedGeometricHighDangerPerGame>x.allowedUnblockedPerGame)throw Error('shot_profile_defense');seen.add(x.teamId);}
   T.validate(p.teamMatchupGames,p.sources);
-  return {...p,digest:i.digest,availableAt:i.indexAt};
+  if(p.sources.some(s=>s.teamTotalsOnly===true&&!(p.teamMatchupGames??[]).some(g=>g.eventId===s.eventId)))throw Error("shot_profile_team_only_no_totals");
+  const packet={...p,digest:i.digest,availableAt:i.indexAt};
+  if(maxPackets===1)return packet;
+  if(!digests.has(i.digest)){packets.push(packet);digests.add(i.digest);}
+  if(packets.length===maxPackets)break;
  }
- return null;
+ return maxPackets===1?null:packets;
 }
 module.exports={scope,summarize,run,readProfiles};

@@ -287,3 +287,24 @@ test("temporary HTTP or absent team pair does not create a deterministic clock h
   p.good();a.equal((await p.run()).archived,1);
  }
 });
+
+test("source minute precision survives archive replay at the original exact tolerance boundary",()=>{
+ const F=require("../scripts/research-nba-reconciled-fouls.cjs"),target=signatureFixture(),s=summary(target),p=s.boxscore.players[0].statistics[0].athletes[0];
+ target.doc.kind="nba_official_web_final_history_v1";
+ target.doc.rows[0].minutes=29+1/60;p.stats[0]="30:01";
+ const d={kind:"nba_espn_reconciled_game_v1",gameId:target.gameId,startAt:target.startAt,home:target.home,away:target.away,observedAt:"2026-11-02T00:00:00Z",responseSha256:"a".repeat(64),...m.reconcileGame(s,target)};
+ const at="2026-11-03T00:00:00Z";
+ a.equal(d.players[0].minutes,30.02);  // legacy presentation/feature value unchanged
+ a.equal(F.reconcile(d,target,at)[0].minutes,30.02);
+ a.equal(d.players[0].sourceMinutesUnrounded,30+1/60);
+ // The historical rounded-only packet is not sufficient proof to reopen the hold.
+ const old=structuredClone(d);delete old.players[0].sourceMinutesUnrounded;
+ a.throws(()=>F.reconcile(old,target,at),e=>e.message==="foul_player_identity_minutes_mismatch"&&e.minuteReplayDetail==="legacy_rounding_boundary_possible");
+ for(const bad of [null,true,"30:01",29,Infinity]){const q=structuredClone(d);q.players[0].sourceMinutesUnrounded=bad;a.throws(()=>F.reconcile(q,target,at),/foul_player_identity_source_minutes/);}
+ const larger=structuredClone(old);larger.players[0].minutes=32;
+ a.throws(()=>F.reconcile(larger,target,at),e=>e.message==="foul_player_identity_minutes_mismatch"&&e.minuteReplayDetail==="legacy_difference_exceeds_rounding");
+ // Correction of official evidence beyond the original threshold still fails closed.
+ const corrected=structuredClone(target);corrected.doc.rows[0].minutes=29;
+ a.throws(()=>F.reconcile(d,corrected,at),e=>e.message==="foul_player_identity_minutes_mismatch"&&e.minuteReplayDetail==="exact_source_outside_tolerance");
+ a.throws(()=>m.reconcileGame(s,corrected),/espn_box_totals/);
+});

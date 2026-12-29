@@ -74,13 +74,34 @@ async function attachSportsbook(a,sport,at,offers,{read,forOffer,prepare,revisio
 // Bounded, counts-only diagnostics. No source/player IDs, raw errors or scores
 // are added here; zero admitted inputs does not prove provider unavailability.
 const LINEUP_STATES=["no_supported_current_condition","no_archived_baseline","insufficient_workload_history","insufficient_power_play_workload_history","withheld_player_availability","invalid_conditioned_distribution","scored","no_source_reader"];
-const LINEUP_INPUTS=["knownEvents","rolePacketRows","rolePacketInvalidScope","rolePacketArchiveReadFailed","rolePacketReceiptMissing","rolePacketReceiptInvalid","rolePacketReceiptClockInvalid","rolePacketReceiptLate","rolePacketPayloadMissing","rolePacketDigestInvalid","rolePacketPayloadInvalid","rolePacketBindingInvalid","rolePacketVerified", "previewPackets","nflRoleClaims","providerClaims","publishedFiveClaims","goalieClaims","nbaHistoricalRoles","nbaStarterTeamsQueried","nbaStarterTeamsVerified","nbaStarterTeamsMissing","nbaStarterTeamsInvalid","nbaStarterTeamsReadFailed","nbaStarterRows","nhlHistoricalRoles","nflSnapPacketPresent","propLineLineupReceiptMissing","propLineLineupReceiptInvalid","propLineLineupReceiptLate","propLineLineupReceiptStale","propLineLineupReceiptVerified","propLineLineupPacketDigestInvalid","propLineLineupPacketInvalid","propLineLineupPacketContractInvalid","propLineLineupRawDigestInvalid","propLineLineupArchiveReadFailed","propLineLineupReadFailed","propLineLineupSourceRows","propLineLineupAdmittedRows","propLineInjuryReceiptMissing","propLineInjuryReceiptInvalid","propLineInjuryReceiptLate","propLineInjuryReceiptStale","propLineInjuryReceiptVerified","propLineInjuryPacketDigestInvalid","propLineInjuryPacketInvalid","propLineInjuryPacketContractInvalid","propLineInjuryRawDigestInvalid","propLineInjuryArchiveReadFailed","propLineInjuryReadFailed","propLineInjurySourceRows","propLineInjuryAdmittedRows","propLineLineupExpectedRows","propLineLineupConfirmedRows","propLineLineupExplicitPregameRosterRows","propLineInjuryOfficialGameRows","propLineCombinedWithheld"];
+// Match the finite row-rejection vocabulary of role-propline-archive-reader.
+// These counts explain admission failures without altering any row predicate.
+const PROPLINE_ROW_REASONS=["SportMismatch","StatusExcluded","KindExcluded","IdentityUnverified","NFLIdentityUnverified","ObservationMismatch","ReportClockUnverified","GameClockInvalid","ReceiptCutoff","AsOfCutoff"];
+const PROPLINE_ROW_INPUTS=["Lineup","Injury"].flatMap(lane=>PROPLINE_ROW_REASONS.map(reason=>"propLine"+lane+"Row"+reason));
+const LINEUP_INPUTS=["knownEvents","rolePacketRows","rolePacketInvalidScope","rolePacketArchiveReadFailed","rolePacketReceiptMissing","rolePacketReceiptInvalid","rolePacketReceiptClockInvalid","rolePacketReceiptLate","rolePacketPayloadMissing","rolePacketDigestInvalid","rolePacketPayloadInvalid","rolePacketBindingInvalid","rolePacketVerified", "previewPackets","nflRoleClaims","providerClaims","publishedFiveClaims","goalieClaims","nbaHistoricalRoles","nbaStarterTeamsQueried","nbaStarterTeamsVerified","nbaStarterTeamsMissing","nbaStarterTeamsInvalid","nbaStarterTeamsReadFailed","nbaStarterRows","nhlHistoricalRoles","nhlHistorySkippedNoCurrentPreview","nhlHistoryGlobalReadHeld","nhlHistorySlotsQueried","nhlHistoryReceiptMissing","nhlHistoryReceiptInvalid","nhlHistoryReceiptFuture","nhlHistoryArchiveReadFailed","nhlHistoryPacketMissing","nhlHistoryPacketDigestInvalid","nhlHistoryPacketInvalid","nhlHistoryPacketClockInvalid","nhlHistoryPacketsVerified","nhlHistoryProjectedRows","nhlCurrentPreviewReadFailed","nhlPpIdentityConflictIds","nhlPpEligibleGames","nhlPpVerifiedGames","nhlPpVerifiedRows","nhlPpReceiptMissing","nhlPpReceiptInvalidOrLate","nhlPpInvalidGames","nhlPpGlobalReadHeld","nhlPpInvalidReceiptJson","nhlPpInvalidArchiveDigest","nhlPpInvalidArchiveJson","nhlPpInvalidArchiveContract","nhlPpInvalidSourceDigest","nhlPpInvalidSourceBytes","nhlPpInvalidSourceJson","nhlPpInvalidSourceReparse","nhlPpInvalidRosterReadback","nhlPpInvalidGameOther","nflSnapPacketPresent","propLineLineupReceiptMissing","propLineLineupReceiptInvalid","propLineLineupReceiptLate","propLineLineupReceiptStale","propLineLineupReceiptVerified","propLineLineupPacketDigestInvalid","propLineLineupPacketInvalid","propLineLineupPacketContractInvalid","propLineLineupRawDigestInvalid","propLineLineupArchiveReadFailed","propLineLineupReadFailed","propLineLineupSourceRows","propLineLineupAdmittedRows","propLineInjuryReceiptMissing","propLineInjuryReceiptInvalid","propLineInjuryReceiptLate","propLineInjuryReceiptStale","propLineInjuryReceiptVerified","propLineInjuryPacketDigestInvalid","propLineInjuryPacketInvalid","propLineInjuryPacketContractInvalid","propLineInjuryRawDigestInvalid","propLineInjuryArchiveReadFailed","propLineInjuryReadFailed","propLineInjurySourceRows","propLineInjuryAdmittedRows","propLineLineupExpectedRows","propLineLineupConfirmedRows","propLineLineupExplicitPregameRosterRows","propLineInjuryOfficialGameRows","propLineCombinedWithheld",...PROPLINE_ROW_INPUTS,"propLineInjuryRowScopeExcluded","dunkLineupAdmittedRows","dunkLineupReadFailed"];
 const LINEUP_STAGES=["archived_context_prepare","archive_inputs","position_history","identity_bind","nfl_history","conditioned_scoring"];
 const aggregateCounts=(v,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(v??{},k)&&Number.isSafeInteger(v[k])&&v[k]>=0&&v[k]<=1000000).map(k=>[k,v[k]]));
 function lineupDiagnostics(c){
  const status=["evaluated","source_or_scoring_unavailable","no_eligible_offers"].includes(c?.status)?c.status:"not_available";
  return {lineupStatus:status,lineupFailureStage:status==="source_or_scoring_unavailable"&&LINEUP_STAGES.includes(c.failureStage)?c.failureStage:null,
   lineupStates:aggregateCounts(c?.states,LINEUP_STATES),lineupInputs:aggregateCounts(c?.inputs,LINEUP_INPUTS)};
+}
+// A superseded evaluation may inform acquisition diagnostics, but never an
+// admitted forecast, consensus fit, or offer. Re-allowlist counts when the
+// worker result crosses the child/parent boundary. No IDs, masses or names.
+function discardedEvidence(evidence,reason,attempts=1){
+ const from=evidence?.discardedEvaluation?.bySport??evidence??{},bySport={};
+ for(const sport of B.SPORTS){
+  const x=from[sport];if(!x||typeof x!=="object")continue;
+  const counts=aggregateCounts(x,["namedRows","lookups","lineupScored","lineupChanged","sportsbookMatched","sportsbookSameScoreEligible","sportsbookSameScoreEligibleSides","verifiedFits","verifiedFitSides"]);
+  const q=x.sportsbookQuoteDiagnostics;
+  bySport[sport]={...counts,lineupInputs:aggregateCounts(x.lineupInputs,LINEUP_INPUTS),lineupStates:aggregateCounts(x.lineupStates,LINEUP_STATES),
+   lineupFactorScores:aggregateCounts(x.lineupFactorScores,["injuryScores","positionRoleScores","lineUnitScores","goalieRoleScores","nflSnapScores","qbScores","opponentScores","jointScores"]),
+   ...(["evaluated","source_or_scoring_unavailable","no_eligible_offers","not_available"].includes(x.lineupStatus)?{lineupStatus:x.lineupStatus}:{}),
+   ...(LINEUP_STAGES.includes(x.lineupFailureStage)?{lineupFailureStage:x.lineupFailureStage}:{}),
+   ...(q&&typeof q==="object"?{sportsbookQuoteDiagnostics:{...aggregateCounts(q,["sourceRows","offers"]),receipt:aggregateCounts(q.receipt,QUOTE_RECEIPT),join:aggregateCounts(q.join,QUOTE_JOIN)}}:{})};
+ }
+ return {discardedEvaluation:{reason,attempts,bySport}};
 }
 const rowCount=v=>Array.isArray(v)?v.length:0;
 async function contextTrial(a,board,offers,events,hist,{revisionFor=()=>null}={}){
@@ -117,7 +138,7 @@ async function contextTrial(a,board,offers,events,hist,{revisionFor=()=>null}={}
   const A=require("./lineup-conditioned-receipts.cjs"),P=require("./lineup-position-history.cjs"),V=require("./collect-independent-nhl-preview.cjs");
   const [rp,pv,roleEvidence]=await Promise.all([
    sport==="NFL"?null:require("./morning-court-ice-role-shadow.cjs").readPacket(a,sport,at,{diagnostics:inputs}).catch(()=>null),
-   sport==="NHL"?V.read(a,at).catch(()=>[]):[],
+   sport==="NHL"?V.read(a,at).catch(()=>{inputs.nhlCurrentPreviewReadFailed=1;return [];}):[],
    sport==="NFL"?require("./collect-nfl-lineup-role-evidence.cjs").read(a,at).catch(()=>({claims:[]})):{claims:[]}
   ]);
   Object.assign(inputs,{rolePacketRows:rowCount(rp?.rows),previewPackets:rowCount(pv),nflRoleClaims:rowCount(roleEvidence?.claims)});
@@ -193,7 +214,7 @@ async function build(a,{now=Date.now,revision=process.env.GITHUB_SHA,load=B.load
  // Do not allow a superseded snapshot to post, even if within 30 minutes.
  const latest=await load(a,new Date(now()).toISOString());
  if(latest.status!=="manifest_verified"||latest.manifestDigest!==fresh.manifestDigest){
-  return {status:"snapshot_superseded",manifestDigest:fresh.manifestDigest,inputs:[],stats:states};
+  return {status:"snapshot_superseded",manifestDigest:fresh.manifestDigest,inputs:[],stats:states,evidence:discardedEvidence(evidence,"child_manifest_superseded")};
  }
  const report={kind:"public_multisport_board_model_research_v1",generatedAt:new Date(now()).toISOString(),revision,results,rows,
   ownerApprovedDerivedPartnerPublication:true,researchOnly:true,modelApproved:false,calibrated:false,rawRowsPublished:0,paidRequests:0,movement:[]};
@@ -211,7 +232,7 @@ async function runBounded(a,{now=Date.now,load=B.load,runChild=null,runFitCaptur
  if(initial.status!=="manifest_verified")return {status:initial.status,inputs:[],stats:initial.states};
  if(!initial.inputs.length)return {status:"fresh_no_verified_offers",inputs:[],stats:initial.states};
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"pn-watchlist-"));
- const superseded=stats=>({status:"snapshot_superseded",inputs:[],stats});
+ const superseded=(stats,evidence,reason,attempts)=>({status:"snapshot_superseded",inputs:[],stats,evidence:discardedEvidence(evidence,reason,attempts)});
  try{
   // The optional receipt writer is an isolated read/archive-only child. It
   // never delays the primary path past its original eight-minute deadline.
@@ -226,10 +247,10 @@ async function runBounded(a,{now=Date.now,load=B.load,runChild=null,runFitCaptur
    const z=JSON.parse(fs.readFileSync(out,"utf8"));
    if(now()>=deadline)return {status:"scoring_timeout_or_unverified",inputs:[],stats:initial.states};
    if(!["fresh_evaluated","snapshot_superseded"].includes(z.status))return {...z,inputs:[]};
-   if(!/^[a-f0-9]{64}$/.test(z.manifestDigest??""))return superseded(z.stats);
-   const latest=await load(a,new Date(now()).toISOString());
+   if(!/^[a-f0-9]{64}$/.test(z.manifestDigest??""))return superseded(z.stats,z.evidence,"invalid_child_manifest",attempt+1);
+   let latest=await load(a,new Date(now()).toISOString());
    if(z.status==="fresh_evaluated"&&latest.status==="manifest_verified"&&latest.manifestDigest===z.manifestDigest){
-    let fitCapture={status:"not_attempted",paidRequests:0},verified=latest;
+    let fitCapture={status:"not_attempted",paidRequests:0};
     // Preserve original research delivery even when a fit-archive write is
     // missing, slow, rejected, or out of time. Never extend the deadline.
     const remaining=Math.min(20000,deadline-now()-5000);
@@ -239,19 +260,24 @@ async function runBounded(a,{now=Date.now,load=B.load,runChild=null,runFitCaptur
       if(result?.paidRequests===0&&typeof result.status==="string")fitCapture=result;
       else fitCapture={status:"capture_unverified",paidRequests:0};
      }catch{fitCapture={status:"capture_timeout_or_unverified",paidRequests:0};}
-     verified=await load(a,new Date(now()).toISOString());
-     if(verified.status!=="manifest_verified"||verified.manifestDigest!==z.manifestDigest)return superseded(z.stats);
+     latest=await load(a,new Date(now()).toISOString());
     }
-    return {...z,inputs:verified.inputs,evidence:{...z.evidence,consensusFitCapture:fitCapture}};
+    // Retention cannot authorize an old board. If it became superseded,
+    // use the same single serial retry and original deadline as other
+    // supersessions rather than discarding a usable replacement outright.
+    if(latest.status==="manifest_verified"&&latest.manifestDigest===z.manifestDigest)
+     return {...z,inputs:latest.inputs,evidence:{...z.evidence,consensusFitCapture:fitCapture}};
    }
    // At most one serial recheck, on a different genuinely verified board.
    // No extra source call or new workflow; same total deadline and all
    // current-board checks apply. Do not start new work that could enter a
    // protected capture window, or fall back to a superseded score.
-   if(attempt||latest.status!=="manifest_verified"||!latest.inputs.length||latest.manifestDigest===z.manifestDigest||
-     deadline-now()<60000||protectedAt(now())||protectedAt(deadline))return superseded(z.stats);
+   const reason=attempt?"retry_exhausted":latest.status!=="manifest_verified"?"latest_manifest_unverified":!latest.inputs.length?"latest_no_verified_offers":
+     latest.manifestDigest===z.manifestDigest?"unchanged_manifest":deadline-now()<60000?"retry_budget_exhausted":
+     protectedAt(now())||protectedAt(deadline)?"retry_protected_window":null;
+   if(reason)return superseded(z.stats,z.evidence,reason,attempt+1);
   }
-  return superseded(initial.states);
+  return superseded(initial.states,null,"retry_exhausted",2);
  }catch{return {status:"scoring_timeout_or_unverified",inputs:[],stats:initial.states};}
  finally{fs.rmSync(dir,{recursive:true,force:true});}
 }
@@ -270,3 +296,4 @@ if(require.main===module){
  }else build(a).then(({inputs,...result})=>fs.writeFileSync(f,JSON.stringify(result),{mode:0o600,flag:"wx"})).catch(()=>{process.exitCode=1;});
 }
 module.exports={build,contextTrial,runBounded,attachSportsbook};
+

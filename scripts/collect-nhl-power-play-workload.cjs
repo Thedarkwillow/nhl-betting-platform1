@@ -46,7 +46,7 @@ function urls(id){if(!/^\d{4}02\d{4}$/.test(id))throw Error("nhl_pp_game_id");co
 // Rehash and reparse all three sources plus the 36 verified reconstructed
 // skaters before reusing them. A bad retained fallback never prompts a replay.
 class RetainedGameHold extends Error {}
-const retainedHold=(code,detail)=>{const e=new RetainedGameHold(code);if(detail!==undefined)e.failureDetail=detail;throw e;};
+const retainedHold=(code,detail,proofDetail)=>{const e=new RetainedGameHold(code);if(detail!==undefined)e.failureDetail=detail;if(proofDetail!==undefined)e.proofDetail=proofDetail;throw e;};
 function retainedJson(b,code){try{return JSON.parse(b);}catch{retainedHold(code);}}
 async function retainedSpecialTeams(a,g,at){
  const base="morning/nhl-special-teams/v1",b=await a.read(base+"/"+g.eventId+".json",{missingOk:true});if(!b)return null;
@@ -65,7 +65,7 @@ async function retainedSpecialTeams(a,g,at){
   raw[name]=v;digests[name]=digest;
  }
  const box=retainedJson(raw.box,"special_teams_source_json"),landing=retainedJson(raw.landing,"special_teams_source_json");
- let parsed;try{parsed=P.parse(raw.event.toString("utf8"),box,landing,g);}catch(e){retainedHold(/^nhl_pp_[a-z0-9_]+$/.test(e?.message??"")?e.message:"special_teams_source_reparse",e?.failureDetail);}
+ let parsed;try{parsed=P.parse(raw.event.toString("utf8"),box,landing,g);}catch(e){retainedHold(/^nhl_pp_[a-z0-9_]+$/.test(e?.message??"")?e.message:"special_teams_source_reparse",e?.failureDetail,e?.proofDetail);}
  const skaters=d.players.filter(p=>p.pos!=="G"),byId=new Map(skaters.map(p=>[String(p.playerId),p]));
  if(parsed.length!==36||skaters.length!==36||byId.size!==36||parsed.some(p=>{
   const q=byId.get(p.playerId);return !q||q.pos!==p.position||
@@ -73,13 +73,51 @@ async function retainedSpecialTeams(a,g,at){
  }))retainedHold("special_teams_workload_reconcile");
  return {raw,digests,parsed,sourceEvidence:{kind:"retained_verified_special_teams_summary_v1",archiveDigest:sha(b),observedAt:d.observedAt}};
 }
+// Retain the unmodified three authorized final sources before parsing. A
+// rejected raw triple is not a workload receipt and can never supply a row.
+// Reuse exact bytes on later eligible attempts, and also recognize the
+// existing historical collector's immutable direct-source receipt.
+const rawSourceReceipt=k=>k+"/raw-sources-v1/receipt.json";
+async function rawSource(a,g,at){
+ const k=gameKey(g.eventId),historical="morning/nhl-power-play-history/v1/sources/"+g.eventId;
+ for(const [locator,base,kind,local] of [[rawSourceReceipt(k),k,"nhl_pp_workload_raw_source_v1",true],[historical+"/receipt.json",historical,"nhl_pp_history_raw_receipt_v1",false]]){
+  const b=await a.read(locator,{missingOk:true});if(!b)continue;
+  let d;try{d=JSON.parse(b);}catch{retainedHold("nhl_pp_raw_source_receipt");}
+  const teams=local?d?.teams:d?.clubs;
+  if(d?.kind!==kind||d.gameId!==g.eventId||!sameClock(d.startAt,g.startAt)||!Array.isArray(teams)||teams.join("|")!==g.teams.join("|")||
+    !(dt(g.startAt)<dt(d.observedAt)&&dt(d.observedAt)<=dt(at)))retainedHold("nhl_pp_raw_source_receipt");
+  const raw={},digests={};
+  for(const name of Object.keys(urls(g.eventId))){
+   const digest=d.digests?.[name];if(!hash(digest))retainedHold("nhl_pp_raw_source_digest");
+   const v=await a.read(base+"/"+name+"-"+digest,{missingOk:true});
+   if(!v||!v.length||v.length>2e6||sha(v)!==digest)retainedHold("nhl_pp_raw_source_readback");
+   raw[name]=v;digests[name]=digest;
+  }
+  return {raw,digests,rawLocal:local,rawEvidence:{kind,receiptDigest:sha(b),observedAt:d.observedAt}};
+ }
+ return null;
+}
+async function retainRawSource(a,k,g,raw,digests,{clock,store,protectedWindow}){
+ for(const [name,b] of Object.entries(raw)){
+  if(protectedWindow(dt(clock())))return null;
+  await store(a,k+"/"+name+"-"+digests[name],b);
+ }
+ const observedAt=clock();if(protectedWindow(dt(observedAt)))return null;
+ if(!(dt(g.startAt)<dt(observedAt)))throw Error("nhl_pp_raw_source_clock");
+ const receipt=bytes({kind:"nhl_pp_workload_raw_source_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,digests});
+ await store(a,rawSourceReceipt(k),receipt);
+ // Independently verify the immutable locator and all three source bytes.
+ const saved=await rawSource(a,g,clock());
+ if(!saved||!saved.rawLocal||saved.rawEvidence.receiptDigest!==sha(receipt))throw Error("nhl_pp_raw_source_readback");
+ return saved;
+}
 // Shared immutable receipt writer: exactly the same contract for a live
 // collection or an already verified retained special-teams reconstruction.
-async function archiveVerified(a,k,g,rp,{raw,digests,parsed,retained},{clock,store,protectedWindow}){
+async function archiveVerified(a,k,g,rp,{raw,digests,parsed,retained,rawLocal=false,rawEvidence=null},{clock,store,protectedWindow}){
  if(!rosterReconciles(g,parsed))throw Error("position_roster_mismatch");
  if(protectedWindow(dt(clock())))return false;
- for(const [name,b] of Object.entries(raw))await store(a,k+"/"+name+"-"+digests[name],b);
- const observedAt=clock(),d=bytes({kind:"restricted_nhl_pp_workload_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null,digests,rows:parsed,...(retained?{sourceEvidence:retained.sourceEvidence}:{})});
+ if(!rawLocal)for(const [name,b] of Object.entries(raw))await store(a,k+"/"+name+"-"+digests[name],b);
+ const observedAt=clock(),d=bytes({kind:"restricted_nhl_pp_workload_v1",gameId:g.eventId,startAt:g.startAt,teams:g.teams,observedAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null,digests,rows:parsed,...(retained?{sourceEvidence:retained.sourceEvidence}:rawEvidence?{sourceEvidence:rawEvidence}:{})});
  const digest=sha(d);await store(a,k+"/"+digest+".json",d);
  const readbackAt=clock();if(protectedWindow(dt(readbackAt)))return false;
  await store(a,k+"/receipt.json",bytes({kind:"restricted_nhl_pp_workload_receipt_v1",digest,readbackAt}));
@@ -87,31 +125,62 @@ async function archiveVerified(a,k,g,rp,{raw,digests,parsed,retained},{clock,sto
 }
 async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedWindow=null,maxGames=8}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,failures:{},failureDetails:{}};
+ const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0,reusedSpecialTeams:0,reusedRawSources:0,rawSourceReadbacks:0,historicalAttemptHeld:0,inspectedCandidates:0,skippedExistingReceiptMarker:0,skippedExistingDailyClaim:0,claimConflicts:0,newClaims:0,failures:{},failureDetails:{},failureProofDetails:{}};
  if(protectedWindow(dt(at)))return {...out,status:"protected_window_skip"};
  const roleEvidence=new Map(),primary=eligible(rp,events,at,{identityEvidence:roleEvidence});
  if(!primary.length&&![...roleEvidence.values()].includes(null)){const schedule=await Schedule.collect(a,at,{clock,client,store,protectedWindow});out.scheduleRequests=schedule.requests;out.requests+=schedule.requests;out.scheduleFailures=schedule.failures;}
  const {games,identityConflictIds}=await candidateScope(a,rp,events,clock());out.identityConflictIds=identityConflictIds;out.eligibleGames=games.length;out.scheduleDiscovered=games.filter(g=>g.scheduleDigest).length;
  let attempted=0;
- for(const g of games){
-  if(attempted>=maxGames||protectedWindow(dt(clock())))break;
+ out.historicalPreflightProbes=0;
+ // Preserve ordinary newest-first priority. Only after finding a known
+ // historical hold rotate the unvisited tail hourly (never the newest batch),
+ // so a bounded prefix of historical holds cannot indefinitely starve it.
+ const ordered=[...games];let rotated=false;
+ const rotateAfterHold=i=>{
+  if(rotated)return;rotated=true;
+  const from=Math.max(i+1,maxGames),tail=ordered.slice(from);
+  if(tail.length){const offset=Math.floor(dt(at)/H)*maxGames%tail.length;ordered.splice(from,tail.length,...tail.slice(offset),...tail.slice(0,offset));}
+ };
+ for(let i=0;i<ordered.length;i++){
+  const g=ordered[i];
+  if(attempted>=maxGames||out.historicalPreflightProbes>=3*maxGames||protectedWindow(dt(clock())))break;
+  out.inspectedCandidates++;
   const k=gameKey(g.eventId);
-  if(await a.read(k+"/receipt.json",{missingOk:true}))continue;
-  // At most one attempt per game UTC date, no duplicate in concurrent triggers.
-  const claim=k+"/attempts/"+at.slice(0,10)+".json";
-  if(!await a.putIfAbsent(claim,bytes({observedAt:clock(),positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null})))continue;
-  attempted++;
+  // Presence alone is a skip marker, not a verified receipt or usable row.
+  if(await a.read(k+"/receipt.json",{missingOk:true})){out.skippedExistingReceiptMarker++;continue;}
+  // At most one claimed attempt per game UTC date. Existing claims remain
+  // immutable; a known historical hold is not a local source attempt.
+  const claim=k+"/attempts/"+at.slice(0,10)+".json",historicalClaim="morning/nhl-power-play-history/v1/attempts/"+g.eventId+"/"+at.slice(0,10)+".json";
+  if(await a.read(claim,{missingOk:true})){out.skippedExistingDailyClaim++;continue;}
+  out.historicalPreflightProbes++;
   try{
-   const retained=await retainedSpecialTeams(a,g,clock()),sourceUrls=urls(g.eventId),raw=retained?.raw??{},digests=retained?.digests??{};
-   if(!retained)for(const [name,url] of Object.entries(sourceUrls)){
+   let retained,prior;
+   if(await a.read(historicalClaim,{missingOk:true})){
+    retained=await retainedSpecialTeams(a,g,clock());
+    prior=retained?null:await rawSource(a,g,clock());
+    if(!retained&&!prior){out.historicalAttemptHeld++;rotateAfterHold(i);continue;}
+   }
+   const claimAt=clock();if(protectedWindow(dt(claimAt))||claimAt.slice(0,10)!==at.slice(0,10))break;
+   if(!await a.putIfAbsent(claim,bytes({observedAt:claimAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null}))){out.claimConflicts++;continue;}
+   attempted++;out.newClaims++;
+   retained??=await retainedSpecialTeams(a,g,clock());
+   prior=retained?null:prior??await rawSource(a,g,clock());
+   const sourceUrls=urls(g.eventId);
+   if(prior)out.reusedRawSources++;
+   // Recheck after claiming in case the historical source was dispatched
+   // between the preflight and claim. Never repeat a held source request.
+   if(!retained&&!prior&&await a.read(historicalClaim,{missingOk:true})){out.historicalAttemptHeld++;rotateAfterHold(i);continue;}
+   const raw=retained?.raw??prior?.raw??{},digests=retained?.digests??prior?.digests??{};
+   if(!retained&&!prior)for(const [name,url] of Object.entries(sourceUrls)){
     if(protectedWindow(dt(clock())))throw Error("protected_window");
     out.requests++;const r=await client(url,{redirect:"error",signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("http_"+r.status);
     const b=Buffer.from(await r.arrayBuffer());if(!b.length||b.length>2e6)throw Error("source_size");raw[name]=b;digests[name]=sha(b);
    }
+   if(!retained&&!prior){prior=await retainRawSource(a,k,g,raw,digests,{clock,store,protectedWindow});if(!prior)break;out.rawSourceReadbacks++;}
    const parsed=retained?.parsed??P.parse(raw.event.toString("utf8"),JSON.parse(raw.box),JSON.parse(raw.landing),g);
-   if(!await archiveVerified(a,k,g,rp,{raw,digests,parsed,retained},{clock,store,protectedWindow}))break;
+   if(!await archiveVerified(a,k,g,rp,{raw,digests,parsed,retained,rawLocal:prior?.rawLocal,rawEvidence:prior?.rawEvidence},{clock,store,protectedWindow}))break;
    out.readbackGames++;if(retained)out.reusedSpecialTeams++;out.rows+=parsed.length;out.positivePp+=parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=parsed.filter(r=>r.ppSeconds===0).length;
-  }catch(e){const code=/^[a-z_0-9]+$/.test(e.message)?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;P.countFailureDetail(out.failureDetails,e);if(["http_401","http_403","http_429"].includes(code))break;}
+  }catch(e){const code=/^[a-z_0-9]+$/.test(e.message)?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;P.countFailureDetail(out.failureDetails,e,out.failureProofDetails);if(["http_401","http_403","http_429"].includes(code))break;}
  }
  return out;
 }
@@ -122,7 +191,7 @@ async function collect(a,rp,events,{clock=now,client=fetch,store=null,protectedW
 // evidence cannot become a receipt or force a live repeat.
 async function prewarmRetained(a,rp,events,{clock=now,store=null,protectedWindow=null}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),t=dt(at),out={status:"archive_only_pp_workload_reuse",eligibleGames:0,probed:0,alreadyArchived:0,alreadyClaimed:0,noRetainedEvidence:0,invalidRetainedEvidence:0,readbackGames:0,reusedSpecialTeams:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0};
+ const at=clock(),t=dt(at),out={status:"archive_only_pp_workload_reuse",eligibleGames:0,probed:0,alreadyArchived:0,alreadyClaimed:0,noRetainedEvidence:0,invalidRetainedEvidence:0,invalidRetainedReasons:{},invalidRetainedDetails:{},invalidRetainedProofDetails:{},readbackGames:0,reusedSpecialTeams:0,reusedRawSources:0,rows:0,positivePp:0,zeroPp:0,requests:0,paidRequests:0};
  if(protectedWindow(t))return {...out,status:"protected_window_skip"};
  const future=events.filter(e=>e.sport==="NHL"&&dt(e.observedAt)<=t&&dt(e.startAt)>t+6*H&&dt(e.startAt)<=t+24*H);
  if(!future.length)return out;
@@ -134,19 +203,41 @@ async function prewarmRetained(a,rp,events,{clock=now,store=null,protectedWindow
   const g=games[(offset+i)%games.length],k=gameKey(g.eventId),claim=k+"/attempts/"+at.slice(0,10)+".json";out.probed++;
   if(await a.read(k+"/receipt.json",{missingOk:true})){out.alreadyArchived++;continue;}
   if(await a.read(claim,{missingOk:true})){out.alreadyClaimed++;continue;}
-  let retained;
-  try{retained=await retainedSpecialTeams(a,g,clock());if(retained&&!rosterReconciles(g,retained.parsed))retainedHold("position_roster_mismatch");}
+  let retained,prior,parsed;
+  try{
+   retained=await retainedSpecialTeams(a,g,clock());
+   if(retained)parsed=retained.parsed;
+   else{
+    prior=await rawSource(a,g,clock());
+    if(prior){
+     const box=retainedJson(prior.raw.box,"nhl_pp_raw_source_json"),landing=retainedJson(prior.raw.landing,"nhl_pp_raw_source_json");
+     try{parsed=P.parse(prior.raw.event.toString("utf8"),box,landing,g);}
+     catch(e){retainedHold(/^nhl_pp_[a-z0-9_]+$/.test(e?.message??"")?e.message:"nhl_pp_raw_source_reparse",e?.failureDetail,e?.proofDetail);}
+    }
+   }
+   if(parsed&&!rosterReconciles(g,parsed))retainedHold("position_roster_mismatch");
+  }
   catch(e){
    // Pure retained-evidence validation errors may hold this game. Unknown
    // storage/access failures must hold the attempt; no provider call exists.
-   if(e instanceof RetainedGameHold){out.invalidRetainedEvidence++;continue;}
+   if(e instanceof RetainedGameHold){
+    out.invalidRetainedEvidence++;
+    // All reasons are fixed local validation codes. Parser subreasons use
+    // the same explicit counts-only allowlist as ordinary PP collection.
+    const reason=/^(?:nhl_pp_|special_teams_)[a-z_0-9]+$/.test(e.message)||e.message==="position_roster_mismatch"?e.message:"retained_game_invalid";
+    out.invalidRetainedReasons[reason]=(out.invalidRetainedReasons[reason]??0)+1;
+    P.countFailureDetail(out.invalidRetainedDetails,e,out.invalidRetainedProofDetails);
+    continue;
+   }
    throw e;
   }
-  if(!retained){out.noRetainedEvidence++;continue;}
+  if(!retained&&!prior){out.noRetainedEvidence++;continue;}
   const claimAt=clock();if(protectedWindow(dt(claimAt))||claimAt.slice(0,10)!==at.slice(0,10))break;
   if(!await a.putIfAbsent(claim,bytes({observedAt:claimAt,positionDigest:g.roster.length===36?rp.packetSha256:null,scheduleDigest:g.scheduleDigest??null}))){out.alreadyClaimed++;continue;}
-  if(!await archiveVerified(a,k,g,rp,{...retained,retained},{clock,store,protectedWindow}))break;
-  out.readbackGames++;out.reusedSpecialTeams++;out.rows+=retained.parsed.length;out.positivePp+=retained.parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=retained.parsed.filter(r=>r.ppSeconds===0).length;
+  const evidence=retained?{...retained,retained}:{raw:prior.raw,digests:prior.digests,parsed,rawLocal:prior.rawLocal,rawEvidence:prior.rawEvidence};
+  if(!await archiveVerified(a,k,g,rp,evidence,{clock,store,protectedWindow}))break;
+  out.readbackGames++;if(retained)out.reusedSpecialTeams++;else out.reusedRawSources++;
+  out.rows+=parsed.length;out.positivePp+=parsed.filter(r=>r.ppSeconds>0).length;out.zeroPp+=parsed.filter(r=>r.ppSeconds===0).length;
  }
  return out;
 }
@@ -195,4 +286,5 @@ async function read(a,rp,events,at,{isolateInvalidGames=false,diagnostics=null}=
  return out;
 }
 module.exports={collect,read,eligible,candidateScope,urls,prewarmRetained};
+
 

@@ -97,6 +97,20 @@ def diff(cols, a="t", b="x"):
     return " OR ".join(f"{a}.{c} IS DISTINCT FROM {b}.{c}" for c in cols)
 
 
+def numeric_text(v):
+    # PostgreSQL casts float8 to numeric with 15 significant digits, and every stored row was written through that cast.
+    # COPY parses text straight into numeric, so apply the same rounding or an unchanged row would look like a conflict.
+    return format(v, ".15g") if isinstance(v, float) else v
+
+
+def copy_rows(cur, table, rows):
+    """Bulk-load a scratch table. COPY gets one server reply in total; row-by-row INSERTs get one per row, and those
+    replies used up Neon's monthly outbound-transfer allowance."""
+    with cur.copy(f"COPY {table} FROM STDIN") as copy:
+        for row in rows:
+            copy.write_row([numeric_text(v) for v in row])
+
+
 def write_document(cur, x):
     """One snapshot document, all-or-nothing. Returns rows inserted per table."""
     # The per-document savepoints run inside one session transaction, so ON COMMIT DELETE ROWS never fires between
@@ -119,11 +133,11 @@ def write_document(cur, x):
         n["snapshot_documents"] = 1
     cur.execute("SELECT id FROM props.snapshot_documents WHERE r2_key=%s", (d["r2_key"],))
     snap_pk = cur.fetchone()[0]
-    cur.executemany("INSERT INTO t_offers VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", [tuple(o[c] for c in OFFER_COLS) for o in x["offers"]])
-    cur.executemany("INSERT INTO t_preds VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", [(*p["offer"], *(p[c] for c in PRED_COLS)) for p in x["predictions"]])
-    cur.executemany("INSERT INTO t_grades VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", [(*g["offer"], *(g[c] for c in GRADE_COLS)) for g in x["grades"]])
-    cur.executemany("INSERT INTO t_grade_evidence VALUES (%s,%s,%s,%s,%s,%s)",
-                    [(*g["offer"], *(e[c] for c in GRADE_EVIDENCE_COLS)) for g in x["grades"] for e in g.get("alternate_evidence", [])])
+    copy_rows(cur, "t_offers", (tuple(o[c] for c in OFFER_COLS) for o in x["offers"]))
+    copy_rows(cur, "t_preds", ((*p["offer"], *(p[c] for c in PRED_COLS)) for p in x["predictions"]))
+    copy_rows(cur, "t_grades", ((*g["offer"], *(g[c] for c in GRADE_COLS)) for g in x["grades"]))
+    copy_rows(cur, "t_grade_evidence", ((*g["offer"], *(e[c] for c in GRADE_EVIDENCE_COLS))
+                                        for g in x["grades"] for e in g.get("alternate_evidence", [])))
     key = "(x.platform,x.offer_id,x.as_of)=(t.platform,t.offer_id,t.as_of)"
     cur.execute(f"SELECT count(*) FROM t_offers t JOIN props.offers x ON {key} WHERE " + diff(OFFER_COLS))
     if cur.fetchone()[0]:

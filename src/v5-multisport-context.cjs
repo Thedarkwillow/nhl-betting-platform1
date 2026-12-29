@@ -170,5 +170,5 @@ function mergeReports(base,tierReport,at){
  }
  return {...weights,advancedContext:{...existing,groups}};
 }
-module.exports={powerPlayMarkets:opportunity.nhlPowerPlayMarkets,powerPlayReason:opportunity.powerPlayReason,positionDefenseReason:opportunity.positionDefenseReason,REV,LIMITS,historyIndex,inputs,profile:opportunity.profile,correlationReport:opportunity.correlationReport,fit,apply,report,fromShadow,mergeReports};
+module.exports={conditionsOf:opportunity.conditionsOf,powerPlayMarkets:opportunity.nhlPowerPlayMarkets,powerPlayReason:opportunity.powerPlayReason,positionDefenseReason:opportunity.positionDefenseReason,REV,LIMITS,historyIndex,inputs,profile:opportunity.profile,correlationReport:opportunity.correlationReport,fit,apply,report,fromShadow,mergeReports};
 

@@ -1,5 +1,5 @@
 "use strict";
-// Read and verify existing restricted PropLine lineup archives only. Never calls external API.
+// Read and verify existing restricted primary and independent NBA fallback archives. Never calls an external API.
 const {createHash}=require("node:crypto"),dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex"),valid=x=>/^[a-f0-9]{64}$/.test(x??"");
 const Q=15*60000,prefix="morning/propline-lineups-v1/",slot=(s,t)=>prefix+s+"/"+new Date(Math.floor(dt(t)/Q)*Q).toISOString().slice(0,16).replace("T","/").replace(":","/");
 const keys={NBA:"basketball_nba",NHL:"hockey_nhl",NFL:"football_nfl"};
@@ -86,12 +86,20 @@ async function read(a,sport,at,{diagnostics=null,projectedRows=null}={}){
  // unreadable. Never use a corrupt lineup or recover by reviving older lineups.
  // Injury verification still fails closed for the combined read, so an invalid
  // injury packet cannot leave unsupported positive lineup evidence behind.
- const projections=projectedRows?[]:null;
+ const projections=projectedRows?[]:null;let primaryReadFailed=false;
  const [lineups,injuries]=await Promise.all([
-  readLineups(a,sport,at,{diagnostics,projectedRows:projections}).catch(()=>{laneDiagnostics(diagnostics,"Lineup").count("ReadFailed");console.warn("propline_lineup_archive_read_failed");return [];}),
+  readLineups(a,sport,at,{diagnostics,projectedRows:projections}).catch(()=>{primaryReadFailed=true;laneDiagnostics(diagnostics,"Lineup").count("ReadFailed");console.warn("propline_lineup_archive_read_failed");return [];}),
   readInjuries(a,sport,at,{diagnostics}).catch(e=>{laneDiagnostics(diagnostics,"Injury").count("ReadFailed");if(diagnostics)diagnostics.propLineCombinedWithheld=1;throw e;})
  ]);
  if(projectedRows)projectedRows.push(...projections);
- return [...lineups,...injuries];
+ let backup=[];
+ if(sport==="NBA"&&!primaryReadFailed){
+  // Backup is independently verified, and can fill only whole missing teams.
+  // Existing primary injury evidence survives and is never overridden.
+  try{const B=require("./dunk-nba-lineup-backup.cjs");backup=B.fallback([...lineups,...injuries],await B.read(a,at));}
+  catch{if(diagnostics)diagnostics.dunkLineupReadFailed=1;}
+  if(diagnostics)diagnostics.dunkLineupAdmittedRows=backup.length;
+ }
+ return [...lineups,...backup,...injuries];
 }
-module.exports={read,readInjuries};
+module.exports={read,readInjuries,readPrimaryLineups:readLineups};

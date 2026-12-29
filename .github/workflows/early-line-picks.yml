@@ -1,0 +1,54 @@
+name: Early-line picks (grade and check)
+# Grades the early-line research picks that Discord confirmed (scripts/early-line-picks.cjs). Freezing runs at the end of
+# early-line-score.yml and sending runs in discord-bot-destinations.yml. The early-line keeper dispatches this three
+# times a day, because GitHub cron rarely fires on time here; the cron is only a backup. Counts-only logs.
+on:
+  pull_request:
+    paths: ['src/early-line-picks.cjs','scripts/early-line-picks.cjs','test/early-line-picks.test.cjs','scripts/discord-bot-destinations.cjs','scripts/early-line-keeper.cjs','.github/workflows/early-line-picks.yml','.github/workflows/early-line-score.yml']
+  schedule:
+    - cron: '52 12 * * *'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: early-line-picks-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'grade' }}
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node --test test/early-line-picks.test.cjs
+      - name: Preview on the live archive (read-only, counts only, no messages)
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          EARLY_PICKS_PREVIEW: '1'
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: |
+          node scripts/early-line-picks.cjs freeze
+          node scripts/early-line-picks.cjs grade
+  grade:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Grade posted early-line picks (restricted archive; counts only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: node scripts/early-line-picks.cjs grade

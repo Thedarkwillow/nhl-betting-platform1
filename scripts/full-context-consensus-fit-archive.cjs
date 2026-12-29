@@ -188,6 +188,13 @@ async function fittedFor(a,row,scoreRevision,at){return (await fitLookup(a,score
 // observations or finals as zero. Older revisions are retained for clocks.
 const gradeBase=date=>"morning/same-score-consensus-fit-v1/grades/"+date+"/";
 const UTC_DAY=86400000,GRADE_CAP=48;
+// The final slot may finish and retain its fresh receipt up to AGE after
+// UTC midnight. Keep the selector and immutable grade admission in sync.
+function gradeDayClosed(date,at){
+ if(typeof date!=="string"||!/^\d{4}-\d\d-\d\d$/.test(date))return false;
+ const start=dt(date+"T00:00:00Z");
+ return Number.isFinite(start)&&Number.isFinite(at)&&iso(start).slice(0,10)===date&&start+UTC_DAY+AGE<=at;
+}
 function daySlots(date){
  if(typeof date!=="string"||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(dt(date+"T00:00:00Z"))||iso(dt(date+"T00:00:00Z")).slice(0,10)!==date)throw Error("consensus_fit_grade_day");
  return Array.from({length:96},(_,i)=>dt(date+"T00:00:00Z")/Q+i);
@@ -238,10 +245,10 @@ async function readGradeDay(a,date,at){
  return {sources:newest.doc.sources,rows:newest.doc.rows.map(x=>earliest.get(gradeSignature(x))),readbackAt:newest.readbackAt,receiptDigest:newest.digest};
 }
 async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWindow=()=>true,
- readCommitted=require("./full-context-consensus-fit-finals.cjs").readCommitted,onPhase=()=>{}}={}){
+ readCommitted=null,onPhase=()=>{}}={}){
  const started=clock(),out={status:"grade_not_attempted",date,verified:0,missing:0,rejected:0,observationRows:0,gradedRows:0,paidRequests:0,rawRowsPublished:0};
  if(protectedWindow(started)||typeof root!=="string"||! /^[a-f0-9]{40}$/.test(graderRevision??"")||
-   dt(date+"T00:00:00Z")+UTC_DAY+AGE>started)return {...out,status:"protected_or_invalid_grade_scope"};
+   !gradeDayClosed(date,started))return {...out,status:"protected_or_invalid_grade_scope"};
  onPhase("grade_discover");
  const slots=daySlots(date),d=await discover(a,slots);
  Object.assign(out,{verified:d.verified,missing:d.missing,rejected:d.rejected,observationRows:d.rows.length});
@@ -253,7 +260,10 @@ async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWind
  if(!d.rows.length)return {...out,status:old.length?"grade_observations_missing_after_receipt":"no_verified_pregame_receipts"};
  const finals=require("./full-context-consensus-fit-finals.cjs");
  onPhase("grade_official_final_read");
- const f=readCommitted(root,d.rows,gradedAt,{clock,deadlineMs:90000,maxBytes:1500000000});
+ const f=await (readCommitted?readCommitted(root,d.rows,gradedAt,{clock,deadlineMs:90000,maxBytes:1500000000}):
+  finals.readCommittedResumable(a,root,d.rows,gradedAt,{clock,deadlineMs:90000,maxBytes:1500000000,protectedWindow}));
+ if(f.complete===false)return {...out,status:"grade_final_projection_pending",finalFiles:f.counts.files,finalBytes:f.counts.bytes,completedChunks:f.completedChunks,reusedChunks:f.reusedChunks,checkpointBytes:f.checkpointBytes};
+ if(f.complete===true)Object.assign(out,{completedChunks:f.completedChunks,reusedChunks:f.reusedChunks,checkpointBytes:f.checkpointBytes});
  onPhase("grade_final_reconcile");
  const independent=finals.facts(f.entries,d.rows,gradedAt);
  const g=finals.gradeExact(d.rows,independent,gradedAt);
@@ -338,6 +348,7 @@ async function fitArchivedDays(a,{clock=Date.now,protectedWindow=()=>true,lookba
  onPhase("fit_publish");
  return {...out,...await publishFit(a,p.pairs,{clock,protectedWindow})};
 }
-module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays};
+module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays,gradeDayClosed};
+
 
 

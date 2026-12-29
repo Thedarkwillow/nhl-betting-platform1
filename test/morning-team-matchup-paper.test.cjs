@@ -60,3 +60,24 @@ t("whole-number tie grade tracks three-outcome Brier separately",()=>{
  const r=evaluate([row],null).teamMatchupShadow;a.equal(r.allOutcomes.ties,1);a.equal(r.againstIncumbent,null);
  a.ok(r.allOutcomes.eventWeightedBrier.challenger<r.allOutcomes.eventWeightedBrier.incumbent);
 });
+
+t("team matchup collector diagnostics classify failed intake without more requests or changing admission",async()=>{
+ const onlyNHL=()=>{const mem=memory();return {...mem,read:async k=>k.endsWith("/receipt.json")&&!k.includes("/NHL/")?Buffer.from("existing"):mem.read(k)};};
+ const run=async(fetch,mem=onlyNHL())=>(await m.collect(mem,{clock:()=>at,fetch})).find(x=>x.sport==="NHL");
+ for(const status of [403,404,429]){
+  let calls=0;const r=await run(async()=>{calls++;throw Object.assign(Error("fixture"),{code:22,stderr:Buffer.from("curl: (22) The requested URL returned error: "+status+"\n")});});
+  a.equal(calls,1);a.deepEqual(r,{sport:"NHL",status:"matchup_packet_unavailable",reason:"source_http_rejected",httpStatus:status});
+ }
+ for(const [code,reason] of [[28,"source_timeout"],[63,"source_size_limit"],[6,"source_transport_failed"]]){
+  const r=await run(async()=>{throw Object.assign(Error("fixture"),{code});});
+  a.equal(r.status,"matchup_packet_unavailable");a.equal(r.reason,reason);
+ }
+ a.equal((await run(async()=>Buffer.from("not JSON"))).reason,"source_json_invalid");
+ a.equal((await run(async()=>Buffer.from("{}"))).reason,"packet_validation_rejected");
+ let n=0;const mem=onlyNHL(),raw=Buffer.from(JSON.stringify({kind:"nhl_official_matchup_summary_v1",season:"2026–27",digest:d,observedAt:known,rows:Array.from({length:32},(_,i)=>[String.fromCharCode(65+Math.floor(i/26),65+i%26),10,30,30,300,300,20,20])}));
+ const fetch=async()=>{n++;return raw;};
+ a.equal((await run(fetch,mem)).status,"matchup_input_readback_verified");
+ a.equal((await run(fetch,mem)).status,"existing_matchup_packet");a.equal(n,1);
+ const denied={...onlyNHL(),read:async()=>{throw Error("fixture")}};
+ a.equal((await run(fetch,denied)).reason,"archive_receipt_lookup_failed");a.equal(n,1);
+});

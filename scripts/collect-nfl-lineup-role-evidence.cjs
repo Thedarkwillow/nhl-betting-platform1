@@ -60,7 +60,7 @@ async function collectNews(a,{clock=now,sourceRead=source,identity=async at=>(aw
  if(old)return {status:"cached",requests:0,claims:old.doc.rows.length};
  const events=S.exactEvents(await identity(started),started);
  if(!events.length)return {status:"no_exact_upcoming_events",requests:0,claims:0};
- const indexes=["https://www.nfl.com/news/",...targets(events,started).map(t=>"https://www."+S.clubs[t][1]+"/news/")],discovered=[],failures={},blocked=new Set();let requests=0;
+ const indexes=["https://www.nfl.com/news/",...targets(events,started).map(t=>"https://www."+S.clubs[t][1]+"/news/")],discovered=[],failures={},articleFailureReasons={},blocked=new Set();let requests=0;
  const fail=k=>failures[k]=(failures[k]??0)+1;
  const host=u=>new URL(u).hostname.replace(/^www\./,"");
  const rejected=(e,u)=>{if(/(?:401|403|429)/.test(String(e?.stderr??e?.message??"")))blocked.add(host(u));};
@@ -76,7 +76,7 @@ async function collectNews(a,{clock=now,sourceRead=source,identity=async at=>(aw
  for(const url of urls){
   if(require("./challenger-pregame-snapshot.cjs").protectedWindow(dt(clock())))break;
   if(blocked.has(host(url)))continue;
-  try{requests++;const raw=await sourceRead(url),capturedAt=clock(),article=S.article(raw.toString("utf8"),url,capturedAt);
+  try{requests++;const raw=await sourceRead(url),capturedAt=clock(),article=S.article(raw.toString("utf8"),url,capturedAt,reason=>{articleFailureReasons[reason]=(articleFailureReasons[reason]??0)+1;});
    if(!article){fail("article_clock_or_body_unverified");continue;}
    const matched=S.claims(article,events);
    if(matched.length){
@@ -95,7 +95,7 @@ async function collectNews(a,{clock=now,sourceRead=source,identity=async at=>(aw
  // Source excerpts, native IDs and restricted identities stay only in R2.
  await writePacket(a,key,{kind:roleKind,observedAt,rows:usable,articles,eligibleEvents:events.length,positiveParticipationByOmission:false,rawSourceReadback:true},clock);
  const byKind={};for(const r of usable)byKind[r.kind]=(byKind[r.kind]??0)+1;
- return {status:usable.length?"archived_readback":"no_exact_role_claim_archived",requests,sourceArticles:articles.length,claims:usable.length,byKind,matchedEvents:new Set(usable.map(x=>x.eventId)).size,eligibleEvents:events.length,failures};
+ return {status:usable.length?"archived_readback":"no_exact_role_claim_archived",requests,sourceArticles:articles.length,claims:usable.length,byKind,matchedEvents:new Set(usable.map(x=>x.eventId)).size,eligibleEvents:events.length,failures,articleFailureReasons};
 }
 async function read(a,at){
  const days=[at,new Date(dt(at)-24*H).toISOString()],hours=Array.from({length:5},(_,i)=>new Date(dt(at)-i*H).toISOString());

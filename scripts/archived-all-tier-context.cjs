@@ -11,6 +11,41 @@ const {readStatuses,statusLookup}=require("./morning-prop-evidence-audit.cjs");
 const preview=require("./collect-independent-nhl-preview.cjs");
 const dt=Date.parse, names=["positionShadow","teamMatchupShadow","shotZoneShadow","weatherShadow","rushEfficiencyShadow"];
 const safe=async f=>{try{return await f();}catch{return null;}};
+// A newer scheduled profile may have a narrower team scope. Try up to three
+// independently verified, intact packets in returned newest-first order. Do
+// not pool different source samples or change the full-season specialist.
+const nhlTeamEligible=o=>o.sport==="NHL"&&o.period==="full_game"&&["goals","sog"].includes(o.market);
+function prepareNhlTeamPackets(packets,at,history,known,offers){
+ const d={profileRead:packets===null?"profile_read_unverified":packets?.length?"verified_packets":"no_verified_packets",
+  packets:Array.isArray(packets)?Math.min(packets.length,3):0,offers:0,matched:0,unmatched:0,attempts:0,reasons:{},byTierMarket:{}};
+ const reason=k=>{d.reasons[k]=(d.reasons[k]??0)+1;};
+ const T=require("../src/nhl-reconciled-team-matchup.cjs");
+ const key=o=>JSON.stringify([String(o.playerId),o.market]);
+ const keys=new Set(offers.filter(nhlTeamEligible).map(key));
+ let fns=[];
+ if(keys.size&&Array.isArray(packets)&&packets.length){
+  // Preserve one isolated index per verified packet. A preparation failure
+  // still fails the entire fallback closed, as before.
+  try{
+   const h=history.filter(x=>x.sport==="NHL"&&keys.has(key(x)));
+   fns=packets.slice(0,3).map(p=>T.prepare(p,at,h,known,reason));
+  }catch{d.profileRead="packet_preparation_unverified";}
+ }
+ const lookup=o=>{
+  if(!nhlTeamEligible(o))return null;
+  const tier=["goblin","standard","demon","native_variant","provider_unclassified"].includes(o.tier)?o.tier:"other";
+  const g=d.byTierMarket[tier+"/"+o.market]??={offers:0,matched:0,unmatched:0};
+  d.offers++;g.offers++;
+  for(const fn of fns){
+   d.attempts++;
+   let x;
+   try{x=fn(o);}catch{reason("packet_evaluation_unverified");break;}
+   if(x){d.matched++;g.matched++;return x;}
+  }
+  d.unmatched++;g.unmatched++;return null;
+ };
+ return {lookup,diagnostics:d};
+}
 async function prepare(a,board,offers,identities,hist){
  const at=board.observedAt,s=board.sport,known=identities.filter(e=>dt(e.observedAt)<=dt(at));
  const [tp,rp,sp,wp,script,gp,st,pv,nhp]=await Promise.all([
@@ -19,11 +54,11 @@ async function prepare(a,board,offers,identities,hist){
   s==="NFL"?safe(()=>rush.readScript(a,at)):null,
   s==="NHL"&&offers.some(o=>o.market==="saves")?safe(()=>goalie.readGoalie(a,at,known)):null,
   safe(()=>readStatuses(a,board)),s==="NHL"?safe(()=>preview.read(a,at)):null,
-  s==="NHL"?safe(()=>require("./audit-nhl-shot-quality-context.cjs").readProfiles(a,at)):null
+  s==="NHL"&&offers.some(o=>["goals","sog"].includes(o.market))?safe(()=>require("./audit-nhl-shot-quality-context.cjs").readProfiles(a,at,{maxPackets:3})):null
  ]);
  const h=[...hist,...(gp?.history??[])];
  const teamFn=await safe(()=>team.prepare(tp,at,h));
- const nhlTeamFn=await safe(()=>s==="NHL"?require("../src/nhl-reconciled-team-matchup.cjs").prepare(nhp,at,h,known):null);
+ const nhlTeam=await safe(()=>s==="NHL"&&offers.some(nhlTeamEligible)?prepareNhlTeamPackets(nhp,at,h,known,offers):null);
  const roleFn=await safe(()=>s==="NFL"?makeRoleShadow(ROOT,at,known):role.prepare(rp,at,known));
  const shotFn=await safe(()=>sp?.length?shot.prepare(sp,at):null);
  const trackingShotFn=await safe(()=>sp?.length?shot.prepareTracking(sp,at):null);
@@ -32,7 +67,7 @@ async function prepare(a,board,offers,identities,hist){
  const schedule={games:known.filter(e=>e.sport===s&&e.teams?.length===2&&e.teams.some(t=>t.homeAway==="home")&&e.teams.some(t=>t.homeAway==="away")).map(e=>({eventId:e.eventId,startAt:e.startAt,home:e.teams.find(t=>t.homeAway==="home").code,away:e.teams.find(t=>t.homeAway==="away").code,status:1}))};
  const statusFn=await safe(()=>statusLookup(board,st??[],known,schedule));
  return {history:h,positionShadow:o=>s==="NHL"&&o.market==="saves"?gp?.prediction(o):roleFn?.(o),
-  teamMatchupShadow:o=>teamFn?.(o)??nhlTeamFn?.(o),shotZoneShadow:o=>trackingShotFn?.(o)??shotFn?.(o),weatherShadow:weatherFn,rushEfficiencyShadow:rushFn,
+  nhlTeamFallback:nhlTeam?.diagnostics,teamMatchupShadow:o=>teamFn?.(o)??nhlTeam?.lookup(o),shotZoneShadow:o=>trackingShotFn?.(o)??shotFn?.(o),weatherShadow:weatherFn,rushEfficiencyShadow:rushFn,
   availability:o=>{const q=s==="NHL"?preview.lookup(pv??[],o,at):null;
    if(["injured","scratched"].includes(q?.status))return {status:"out",reportedAt:q.knownAt,receiptDigest:q.receiptDigest,positiveParticipationVerified:false};
    const x=statusFn?.(o);return x?{...x,reportedAt:x.reportedAt??x.reportPublishedAt}:null;}};
@@ -42,6 +77,7 @@ async function attach(a,board,offers,identities,hist,{prepareContext=prepare}={}
  if(!offers.length)return counts;
  const ctx=await safe(()=>prepareContext(a,board,offers,identities,hist));
  if(!ctx){counts.unavailable=offers.length;return counts;}
+ if(ctx.nhlTeamFallback)counts.nhlTeamFallback=ctx.nhlTeamFallback;
  const index=parity.historyIndex(ctx.history??hist,board.observedAt);
  for(const o of offers){
   const input={...o};

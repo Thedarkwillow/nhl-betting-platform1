@@ -43,3 +43,16 @@ test("NHL valid current roster can retain projected-context historical profile, 
  a.equal(stored.rows[0].feature.player.teamId,1);a.equal(stored.rows[0].feature.opponent.teamId,2);
  a.equal(stored.rows[0].positiveParticipationVerified,undefined);a.equal(stored.modelApproved,false);
 });
+
+test("bounded prior packets recover exact same-packet coverage without pooling or value-based selection",async()=>{
+ const f=fixture("NHL"),older={...f.nhl,digest:"b".repeat(64),asOf:"2026-12-21T21:45:00Z",availableAt:"2026-12-21T21:50:00Z"},partial={...f.nhl,defense:[]};
+ a.equal(P.feature(f.p.offer,at,null,[partial,older]).digest,older.digest);
+ a.equal(P.feature(f.p.offer,at,null,[f.nhl,older]).digest,f.nhl.digest);
+ a.equal(P.feature(f.p.offer,at,null,[partial,{...older,profiles:[]}]).opponent,null);
+ a.equal(P.feature(f.p.offer,at,null,[partial,{...older,availableAt:at}]).digest,partial.digest);
+ a.equal(P.feature(f.p.offer,at,null,[partial,{...older,asOf:"2026-12-20T21:45:00Z"}]).digest,partial.digest);
+ const r=await P.capture(f.arc,[f.p],f.events,at,{...f.opts,readNhl:async(archive,t,opts)=>{a.equal(opts.maxPackets,3);return [partial,older];}});
+ a.equal(r.counts.NHL.covered,1);a.equal(r.nhlProfilePackets,2);
+ const stored=[...f.m.values()].map(x=>JSON.parse(x)).find(x=>x.featureOnly);
+ a.equal(stored.rows[0].feature.digest,older.digest);
+});

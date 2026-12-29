@@ -109,7 +109,7 @@ const SEASON_GAMES=1312,FINAL=new Set(["FINAL","OFF"]);
 const gameKey=id=>BASE+"/"+id+".json";
 async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=40,maxRequests=200,delayMs=2500,now=()=>new Date().toISOString()}){
  const out={kind:"nhl_special_teams_archive_run_v1",stored:0,alreadyArchived:0,notFinal:0,shiftsNotPublished:0,recentlyUnpublishedSkipped:0,seasonsSkippedForUnpublishedShifts:[],failures:{},requests:0,stoppedBy:null,perSeason:{},
-  requestsByStage:{},failuresByStage:{},officialToiFallback:{attempted:0,verified:0,retainedSources:0,liveSources:0,failures:{},failureDetails:{}},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
+  requestsByStage:{},failuresByStage:{},officialToiFallback:{attempted:0,verified:0,retainedSources:0,liveSources:0,failures:{},failureDetails:{},failureProofDetails:{}},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
  // Unpublished shifts and HTTP 400 have different evidence. A 400 is not proof a game or stat is absent.
  const RETRY_DAYS=3,UNPUBLISHED_STREAK=10,BAD_REQUEST_LIMIT=3,BAD_REQUEST_MS=72*3600000,day=d=>String(d).slice(0,10);
  const sourceStages=new Set(["pbp","shifts","official_toi"]);
@@ -188,7 +188,7 @@ async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],ma
       rc=proof.reconciliation;officialTotalsSource="nhl_verified_event_summary";
       officialTotalsEvidence={digests,...(existing?{receiptDigest:existing.receiptDigest,receiptReadbackAt:existing.readbackAt}:{}),source:existing?"retained_verified_pp_workload":"official_event_summary_box_landing"};
       diag.verified++;diag[existing?"retainedSources":"liveSources"]++;failure("official_toi","http_400");
-     }catch(f){const k=/^[a-z0-9_]+$/.test(f.message)?f.message:"fallback_unverified";diag.failures[k]=(diag.failures[k]??0)+1;require("../src/nhl-power-play-evidence.cjs").countFailureDetail(diag.failureDetails,f);if(out.stoppedBy)throw f;throw e;}
+     }catch(f){const k=/^[a-z0-9_]+$/.test(f.message)?f.message:"fallback_unverified";diag.failures[k]=(diag.failures[k]??0)+1;require("../src/nhl-power-play-evidence.cjs").countFailureDetail(diag.failureDetails,f,diag.failureProofDetails);if(out.stoppedBy)throw f;throw e;}
     }
     stage="archive";const bytes=Buffer.from(JSON.stringify({kind:"nhl_special_teams_game_v1",gameId:String(id),observedAt:now(),source:officialTotalsSource==="nhl_skater_timeonice"?"official NHL play-by-play, shiftcharts and skater timeonice":"official NHL play-by-play, shiftcharts and exact verified Event Summary",...rec,reconciliation:rc,officialTotalsSource,...(officialTotalsEvidence?{officialTotalsEvidence}:{})})+"\n");
     await immutable(archive,gameKey(id),bytes);out.stored++;ps.stored++;

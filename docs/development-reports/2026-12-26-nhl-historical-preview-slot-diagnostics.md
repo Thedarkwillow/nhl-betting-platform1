@@ -1,0 +1,10 @@
+# NHL archived projected-role isolation and counts — Dec 26 PT
+
+## Actual prior production evidence
+Run [51934654939](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51934654939) reported 3,773 NHL lookups with no supported current condition, 6,408 historical role packet rows, and zero historical projected-role input. This does not establish that any stored preview is corrupt. The caller intentionally skips historical preview reading when no current preview packet is available.
+
+## Proven code/fixture defect and repair
+A rejected read or thrown parse/digest/clock error in a single slot previously aborted the entire bounded 21-day projected-role archive read; the consumer collapsed this to an empty array. A new red fixture reproduced the abort with a legitimate independent projected-role packet and a malformed sibling receipt. The reader now isolates each held slot, preserves exact immutable digest and existing schema/cutoff checks, additionally binds capture date to the Pacific slot (as the existing current reader does), and records counts only; no historical projection establishes current participation. The fresh context summary distinguishes skipped history because no current preview was present from a current preview read failure, and reports per-slot dispositions plus verified packet/role counts. No current-preview admission change, no query/collection expansion, no new provider requests, no model/qualification/Discord gate change.
+
+## Verification
+Nine historical position tests passed including the new mixed-slot fixture; fresh context diagnostic summary and sportsbook join test also passed. Combined scratch run 29/32; the remaining three existing ranking tests could not load the incomplete local dependency graph, so require hosted full CI. Fixture counts are not production coverage. After eligible merge, inspect normal source/readback and score counts, not just green workflow. Existing PropLine hold and all capture windows unchanged. No checklist acceptance.

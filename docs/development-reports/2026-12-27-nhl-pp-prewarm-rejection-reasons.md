@@ -1,0 +1,9 @@
+# NHL archive-only PP prewarm rejection attribution — 2026-12-27 PT
+
+Scope: RP-LIVE-LINEUPS-01 / RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124, existing ChatGPT NHL PP workload claim.
+
+Actual 02:27 PT Discord run 52094879685 (job 161082040793) restored verified NHL partner scope: 1,675 NHL lookups, 5,904 retained role packet rows, no timely current preview/provider/goalie claims, no near-game PP candidates, zero lineup scores or sportsbook pairs. The 383 NHL Goblin and 124 NHL Standard pending entries were incomplete research only; 37 and 3 respective messages had actual confirmation. The earlier 21:47 PT role run 52064097509 reported the archive-only hourly PP claim already held. This does not identify actual failing raw sources or imply a new source attempt is warranted.
+
+The archive-only prewarm previously returned a single invalidRetainedEvidence count, losing the locally validated rejection stage and known parser subreason even when the immutable sources were present but invalid. Before patch, two focused regressions failed because reason counts were undefined. After patch, 32/32 focused PP parser, workload, raw-source replay, hold and schedule tests pass. Tests cover corrupt special-teams bytes, corrupt historical/local raw bytes, incorrect teams, late receipt, non-final source, exact position disagreement and absence/claim cases. The new reason and detail maps are counts-only, with fixed local reason codes and the existing parser detail allowlist; unknown storage errors still fail closed. No raw data, new quota, provider calls, schedules, source admission, qualification or frozen model changes.
+
+Production acceptance remains pending: inspect the next ordinary archive-only prewarm for actual invalidRetainedReasons/invalidRetainedDetails, complete/missing/claimed/verified counts and zero requests. Do not infer any past rejection reason from fixtures or certify coverage until real readback.

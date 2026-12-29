@@ -143,3 +143,132 @@ test("bounded mixed historical scan retains all near-team targets first and uses
  await F.run(archive,events,opts);
  a.deepEqual(calls.map(k=>k.split("/").pop()),[far.gameId+".json",near2.gameId+".json"]);
 });
+
+test("bounded starter history preserves complementary verified recent profiles, but not foul-rate scope",async()=>{
+ const root="morning/nba-espn-foul-research-v1",m=new Map(),reads=[];
+ function put(hour,eventIds,opts={}){
+  const time="2026-12-20T"+hour+":00:00Z",sources=eventIds.map(eventId=>({eventId,espnDocSha256:"a".repeat(64),officialDocSha256:"b".repeat(64)}));
+  const starterRoles=eventIds.map(eventId=>({eventId,team:"BOS",startAt:"2026-12-19T00:00:00Z",starterIds:opts.starterIds??["1","2","3","4","5"],source:"espn_final_explicit_starters_official_roster_reconciled"}));
+  const raw=Buffer.from(JSON.stringify({kind:"restricted_nba_espn_foul_research_v1",asOf:time,researchOnly:true,sources,rates:[],starterRoles})),digest=createHash("sha256").update(raw).digest("hex"),k=root+"/2026-12-20/"+digest+".json";
+  m.set(k,raw);m.set(k.replace(/\.json$/,"-receipt.json"),Buffer.from(JSON.stringify({kind:"restricted_nba_foul_profile_receipt_v1",digest,asOf:time,readbackAt:time})));
+  m.set(root+"/starter-index/2026-12-20/"+hour+"/BOS.json",Buffer.from(JSON.stringify({kind:"restricted_nba_starter_profile_team_index_v1",team:"BOS",digest,asOf:time,readbackAt:time,indexAt:time})));
+  return k;
+ }
+ put("22",["101"]);put("21",["101","102"]);put("20",["103"]);put("19",["104"]);
+ const archive={read:async k=>{reads.push(k);return m.get(k)??null;}},cutoff="2026-12-20T22:05:00Z";
+ a.deepEqual((await F.readStarterTeam(archive,"BOS",cutoff)).map(r=>r.eventId),["101"]);
+ const rows=await F.readStarterTeam(archive,"BOS",cutoff,{history:true});
+ a.deepEqual(rows.map(r=>r.eventId),["101","102","103"]);
+ a.ok(!reads.some(k=>k.includes("/19/BOS.json")));
+ a.equal(rows[0].retainedAt,"2026-12-20T22:00:00Z");a.equal(rows[1].retainedAt,"2026-12-20T21:00:00Z");
+ a.equal(await F.readTeam(archive,"BOS",cutoff),null);
+ const key=put("21",["101","102"],{starterIds:["1","2","3","4","6"]});
+ const conflicting=await F.readStarterTeam(archive,"BOS",cutoff,{history:true});
+ a.equal(conflicting.filter(r=>r.eventId==="101").length,2); // both conflicting claims reach the existing quarantine
+ m.set(key,Buffer.from("{}"));await a.rejects(()=>F.readStarterTeam(archive,"BOS",cutoff,{history:true}),/foul_profile_digest/);
+ a.deepEqual((await F.readStarterTeam(archive,"BOS",cutoff)).map(r=>r.eventId),["101"]);
+});
+
+test("archive-only hourly cohorts read complementary distinct games without replacing recent foul rates",async()=>{
+ const entries=Array.from({length:15},(_,i)=>{
+  const {target:t,d}=make(0);
+  t.gameId=d.gameId=String(300+i);t.startAt=d.startAt="2026-12-"+String(i+1).padStart(2,"0")+"T00:00:00Z";
+  d.players=[t.home,t.away].flatMap((team,j)=>Array.from({length:6},(_,p)=>({playerId:String(j*10+p+1),team,pf:1,pts:4,tpm:0,minutes:10,starter:i<7?p!==4:p<5})));
+  t.doc.rows=d.players.map(p=>({playerId:p.playerId,team:p.team,home:p.team===t.home,appeared:true,points:p.pts,threePointersMade:p.tpm,minutes:p.minutes}));
+  d.teams={home:{team:t.home,pf:6,pts:24},away:{team:t.away,pf:6,pts:24}};
+  return {target:t,d};
+ });
+ const base="morning/nba-espn-history-v1",mem=new Map(),reads=[];
+ for(const {target:t,d} of entries){
+  const raw=Buffer.from(JSON.stringify(d)),key=base+"/games/2026-12/"+t.gameId+"-"+createHash("sha256").update(raw).digest("hex").slice(0,16)+".json";
+  mem.set(key,raw);mem.set(base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:12})));
+ }
+ const archive={read:async k=>{if(k.startsWith(base+"/done/"))reads.push(k);return mem.get(k)??null;},putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}};
+ // Pick actual consecutive UTC hours starting on phase zero.
+ const start=Math.floor(Date.parse("2026-12-20T21:00:00Z")/3600000/3)*3*3600000;
+ const stamp=i=>new Date(start+i*3600000).toISOString();
+ const events=[{sport:"NBA",startAt:"2026-12-21T23:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}];
+ // Duplicates cannot consume a cohort position; stale/future targets remain excluded.
+ const targets=()=>[...entries.map(x=>x.target),entries[14].target,{...entries[0].target,gameId:"901",startAt:"2026-10-01T00:00:00Z"},{...entries[0].target,gameId:"902",startAt:"2026-12-22T00:00:00Z"}];
+ const opts={targets,maxGames:5,store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false};
+ for(let i=0;i<3;i++){
+  const r=await F.run(archive,events,{...opts,clock:()=>stamp(i),archiveOnly:true});
+  a.equal(r.targetPoolGames,15);a.equal(r.candidateGames,5);a.equal(r.readbackGames,5);
+  a.deepEqual(reads.slice(i*5).map(k=>k.split("/").pop()),Array.from({length:5},(_,j)=>String(314-i*5-j)+".json"));
+  a.equal(r.starterCohortOffset,5*i);a.equal(r.starterCohortCount,3);a.equal(r.starterOnlyHistory,i>0);
+  a.equal(r.indexedTeams,i===0?2:0);a.equal(r.starterIndexedTeams,2);a.equal(r.requests,0);a.equal(r.paidRequests,0);
+ }
+ a.equal(reads.length,15);a.equal(new Set(reads).size,15);
+ const cutoff=new Date(start+2*3600000+600000).toISOString(),roles=await F.readStarterTeam(archive,"BOS",cutoff,{history:true});
+ a.equal(roles.length,15);a.equal(roles.filter(r=>r.starterIds.includes("6")).length,7);a.equal(roles.filter(r=>!r.starterIds.includes("6")).length,8);
+ const rates=await F.readTeam(archive,"BOS",cutoff);
+ a.equal(rates.availableAt,stamp(0));a.equal(rates.rates.length,6);a.deepEqual(rates.rates[0].eventIds,["314","313","312","311","310"]);
+ // Default near-game mode stays recent-first even in the older hourly phase.
+ reads.length=0;
+ const recent=await F.run(archive,events,{...opts,clock:()=>stamp(2)});
+ a.equal(recent.starterCohortOffset,0);a.equal(recent.starterOnlyHistory,false);
+ a.deepEqual(reads.map(k=>k.split("/").pop()),["314.json","313.json","312.json","311.json","310.json"]);
+});
+
+test("short archive-only pools never select an empty cohort or exceed the game cap",async()=>{
+ const targets=[make(0).target,make(1).target,make(2).target],calls=[];
+ const archive={read:async k=>{calls.push(k);return null;}},events=[{sport:"NBA",startAt:"2026-12-21T23:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}];
+ const opts={targets:()=>targets,store:async()=>{throw Error("unexpected write");},protectedWindow:()=>false,archiveOnly:true,maxGames:2};
+ for(let i=0;i<2;i++){
+  calls.length=0;const clock=()=>new Date(Date.parse(at)+i*3600000).toISOString();
+  const r=await F.run(archive,events,{...opts,clock});a.equal(r.starterCohortCount,2);a.ok(r.candidateGames>=1&&r.candidateGames<=2);a.equal(calls.length,r.candidateGames);a.equal(r.paidRequests,0);
+ }
+ calls.length=0;
+ const q=await F.run(archive,events,{...opts,clock:()=>at,protectedWindow:()=>true});
+ a.equal(q.status,"protected_window_skip");a.equal(calls.length,0);
+});
+
+test("same-cap selection balances each club's newest verified candidate history, never prioritizes stale over recent within a club",()=>{
+ const mk=(gameId,home,away,age)=>({gameId:String(gameId),home,away,startAt:new Date(Date.UTC(2026,11,20)-age*86400000).toISOString()});
+ const ts=[...Array.from({length:12},(_,i)=>mk(i+1,"BOS","NYK",i+1)),...Array.from({length:10},(_,i)=>mk(i+20,"LAL","DEN",i+10))].sort((a,b)=>Date.parse(b.startAt)-Date.parse(a.startAt));
+ const selected=F.balanceTargets(ts,new Set(["BOS","NYK","LAL","DEN"]),new Set(),10);
+ const first=selected.slice(0,10);a.equal(first.filter(t=>t.home==="BOS").length,5);a.equal(first.filter(t=>t.home==="LAL").length,5);
+ a.deepEqual(first.filter(t=>t.home==="LAL").map(t=>t.gameId),["20","21","22","23","24"]);
+ a.equal(new Set(selected.map(t=>t.gameId)).size,ts.length);
+ const priority=F.balanceTargets(ts,new Set(["BOS","NYK","LAL","DEN"]),new Set(["BOS","NYK"]),10);
+ a.ok(priority.slice(0,10).every(t=>t.home==="BOS"));
+});
+
+test("bounded archive intake yields four genuine fixture team foul-rate receipts instead of starving older slate clubs",async()=>{
+ const entries=Array.from({length:22},(_,i)=>{
+  const {target:t,d}=make(0),far=i>=12;
+  t.gameId=d.gameId=String(500+i);
+  t.startAt=d.startAt=new Date(Date.UTC(2026,11,19)-(far?12+(i-12):i)*86400000).toISOString();
+  d.observedAt=new Date(Date.parse(t.startAt)+4*3600000).toISOString();
+  if(far){
+   t.home=d.home=d.teams.home.team="LAL";t.away=d.away=d.teams.away.team="DEN";
+   d.players[0].team="LAL";d.players[0].playerId="3";d.players[1].team="DEN";d.players[1].playerId="4";
+   t.doc.rows[0].team="LAL";t.doc.rows[0].playerId="3";t.doc.rows[1].team="DEN";t.doc.rows[1].playerId="4";
+  }
+  return {target:t,d};
+ });
+ const mem=new Map(),base="morning/nba-espn-history-v1";
+ for(const {target:t,d} of entries){const raw=Buffer.from(JSON.stringify(d)),k=base+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"+createHash("sha256").update(raw).digest("hex").slice(0,16)+".json";mem.set(k,raw);mem.set(base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key:k,players:2})));}
+ const archive={read:async k=>mem.get(k)??null,putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}};
+ const events=[["BOS","NYK"],["LAL","DEN"]].map(teams=>({sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:teams.map(code=>({code}))}));
+ const r=await F.run(archive,events,{maxGames:10,clock:()=>at,targets:()=>entries.map(x=>x.target),store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});
+ a.equal(r.status,"research_receipt_readback_verified");a.equal(r.candidateGames,10);a.equal(r.readbackGames,10);a.equal(r.indexedTeams,4);a.equal(r.requests,0);a.equal(r.paidRequests,0);
+ for(const team of ["BOS","NYK","LAL","DEN"]){const p=await F.readTeam(archive,team,"2026-12-20T22:10:00Z");a.equal(p.rates[0].games,5);a.equal(p.rates[0].foulsDrawnPer36,null);a.equal(p.modelApproved,false);}
+});
+
+test("archive-only minute replay separates possible legacy rounding from material and exact-source conflicts",async()=>{
+ const entries=Array.from({length:4},(_,i)=>make(i)),base="morning/nba-espn-history-v1",mem=new Map();
+ // Original collector parsed 30:01. Its former rounded receipt could not
+ // preserve the accepted 1-minute boundary; never reconstruct the missing source value.
+ for(const {target,d} of entries){target.doc.rows[0].minutes=29+1/60;d.players[0].minutes=30.02;}
+ entries[1].d.players[0].minutes=32;
+ entries[2].target.doc.rows[0].minutes=29;
+ entries[2].d.players[0].sourceMinutesUnrounded=30+1/60;
+ entries[3].d.players[0].sourceMinutesUnrounded=30+1/60;
+ for(const {target:t,d} of entries){const raw=Buffer.from(JSON.stringify(d)),h=createHash("sha256").update(raw).digest("hex").slice(0,16),key=base+"/games/2026-12/"+t.gameId+"-"+h+".json";mem.set(key,raw);mem.set(base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:2})));}
+ const archive={read:async k=>mem.get(k)??null,putIfAbsent:async()=>{throw Error("unexpected write")}};
+ const r=await F.run(archive,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>entries.map(x=>x.target),store:async()=>{throw Error("unexpected write")},protectedWindow:()=>false});
+ a.equal(r.readbackGames,1);a.equal(r.playerGames,2);a.equal(r.invalid.foul_player_identity_minutes_mismatch,3);
+ a.deepEqual(r.minuteReplayDetails,{legacy_rounding_boundary_possible:1,legacy_difference_exceeds_rounding:1,exact_source_outside_tolerance:1});
+ a.equal(r.requests,0);a.equal(r.paidRequests,0);
+});

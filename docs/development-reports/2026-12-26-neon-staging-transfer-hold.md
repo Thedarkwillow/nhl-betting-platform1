@@ -1,0 +1,9 @@
+# Dec 26: prevent known-quota staging retries before reset
+
+Tasks: NEON-NATIVE-OFFERS / NEON-PREDICTIONS-GRADES / NEON-TRANSFER-QUOTA. Existing TEMP-NEON-BATCH owns the staging intake workflow and batch tests; Infra's Dec 26 project-thread claim explicitly retains that split and owns the writer/retention work. No new DB access or schedule.
+
+Actual [ordinary staging run 51939536345](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51939536345), job 160586683226, built 45 documents / 414,453 offers / 1,157,654 predictions / 304,593 grades with 890,392 unchanged predictions omitted; at 03:22 PT the staging connection was refused because the quota was exceeded. This was not a write success. Infrastructure's [verified quota report](2026-12-26-claude-infrastructure.md) records 5.60GB of the 5GB monthly transfer limit and suspension until 2027-01-01T00:00Z (Dec31 16:00 PT).
+
+The existing workflow's first window step now skips staging runs during the known finite quota hold, before checkout, restricted batch reads, setup or connection. No change to schedules, permissions, pinned staging writer, applies flag, protected hours, dedup/retention, archive storage, production access or qualification. Manual and ordinary invocations both honor the hold. At reset the preexisting behavior becomes eligible, still checking capture and owner flags; Infrastructure project thread owns first readback and R001. No manual dispatch or retry.
+
+Local regression initially failed before the patch and 11/11 passed afterwards, including actual workflow shell clock injection on both sides of UTC reset and both inclusive capture windows; skip guards on expensive build/insert retained. No Neon connection or actual staging write was attempted. Hosted CI and ordinary skip receipt required before acceptance. No roadmap checkoff.

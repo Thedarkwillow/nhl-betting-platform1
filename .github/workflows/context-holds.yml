@@ -36,6 +36,7 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           CONTEXT_WINDOW_EXCEPTION: ${{ inputs.window_exception }}
+          NODE_OPTIONS: --max-old-space-size=8192
         run: node scripts/context-holds.cjs pregame
       - name: Pregame re-forecast (Underdog prices; frozen before start; only after verified context collection)
         env:

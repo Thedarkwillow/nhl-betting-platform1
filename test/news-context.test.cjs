@@ -31,3 +31,11 @@ test("publication time from article metadata",()=>{
  a.equal(N3.publishedAt('<meta property="article:published_time" content="2026-12-13T11:31:00-05:00">'),"2026-12-13T16:31:00.000Z");
  a.equal(N3.publishedAt('{"datePublished": "2026-12-13T16:31:00Z"}'),"2026-12-13T16:31:00.000Z");a.equal(N3.publishedAt("<p>none</p>"),null);
 });
+test("leaving a game is questionable, not cleared by the word return and not ruled out",()=>{
+ const N=require("../src/news-context.cjs"),A=require("node:assert/strict"),art=(headline,description="")=>[{published:"2026-12-26T05:00:00Z",headline,description,athletes:["Jane Doe"],teams:[]}],s=x=>N.newsFor(art(...x),"Jane Doe","2026-12-25T00:00:00Z").status;
+ A.equal(s(["Jane Doe left the game with a knee injury and will not return"]),N.LEFT_GAME);
+ A.equal(s(["Jane Doe exited Friday's game","Jane Doe (ankle) won't return."]),N.LEFT_GAME);
+ A.equal(s(["Jane Doe left the game but returned to the ice"]),"news_mentioned");
+ A.equal(s(["Jane Doe won't play Saturday"]),"news_ruled_out");A.equal(s(["Jane Doe returns to practice"]),"news_cleared");
+ A.equal(s(["Jane Doe left the game and will miss Saturday"]),"news_ruled_out");
+});

@@ -1,8 +1,64 @@
-import importlib.util,unittest
+import importlib.util,json,sys,tempfile,types,unittest
+from datetime import datetime,timezone
+from unittest.mock import patch
 from pathlib import Path
 p=Path(__file__).resolve().parents[1]/"scripts/public-nfl-native-history.py"
 s=importlib.util.spec_from_file_location("nfl",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
 class NativeTest(unittest.TestCase):
+    def test_active_source_reports_due_schedule_and_weekly_stat_gaps_separately(self):
+        def game(id,home,away,score,day):
+            return dict(gameId=id,season=2026,week=16,home=home,away=away,startAt=day,completedScoreObserved=score)
+        games={g['gameId']:g for g in [game('a','CHI','GB',False,'2026-12-25T18:00:00Z'),game('b','DEN','BUF',True,'2026-12-25T21:30:00Z'),game('c','SEA','LAR',True,'2026-12-26T01:15:00Z'),game('d','IND','CIN',False,'2026-12-26T21:30:00Z')]}
+        def row(team,opp,id):return dict(season=2026,season_type='REG',week=16,team=team,opponent_team=opp,game_id=id,player_id='00-0000001',passing_yards=5)
+        weekly=[row('CHI','GB','a'),row('DEN','BUF','wrong'),row('SEA','LAR','c')]
+        accepted=m.history(weekly,games,2026,'2026-12-26T08:30:00Z')
+        evidence=m.active_readiness(games,weekly,accepted,2026,'2026-12-26T08:30:00Z')
+        self.assertEqual(evidence['dueGames'],3)
+        self.assertEqual(evidence['missingScheduleScore'],1)
+        self.assertEqual(evidence['missingScheduleScoreWithExactWeeklyRows'],1)
+        self.assertEqual(evidence['scoreObservedNoAcceptedPlayerRows'],1)
+        self.assertEqual(evidence['scoreObservedWithAcceptedPlayerRows'],1)
+        self.assertEqual(evidence['byUtcStartDate']['2026-12-25']['scoreObservedNoAcceptedPlayerRows'],1)
+        self.assertEqual(set(evidence['byUtcStartDate']),{'2026-12-25','2026-12-26'})
+    def test_active_history_cannot_supersede_missing_prior_final_or_player_stat(self):
+        game=dict(gameId='a',season=2026,week=16,home='CHI',away='GB',startAt='2026-12-25T18:00:00Z',completedScoreObserved=True)
+        row=dict(gameId='a',playerId='00-0000001',team='CHI',opponent='GB',gameStartAt=game['startAt'],stats={'passing_yards':5,'attempts':2})
+        prior=dict(games=[game],playerRows=[row])
+        self.assertEqual(m.prior_regression(prior,{'a':game},[dict(row,stats={'passing_yards':7,'attempts':2})]),{})
+        self.assertEqual(m.prior_regression(prior,{},[]),{'priorFinalMissingOrUnverified':1,'priorPlayerGameMissing':1})
+        self.assertEqual(m.prior_regression(prior,{'a':game},[dict(row,stats={'passing_yards':7})]),{'priorPlayerMarketMissing':1})
+        self.assertEqual(m.prior_regression(prior,{'a':dict(game,startAt='2026-12-25T18:01:00Z')},[row]),{'priorFinalIdentityConflict':1})
+        self.assertEqual(m.prior_regression(prior,{'a':game},[dict(row,team='GB',opponent='CHI')]),{'priorPlayerIdentityConflict':1})
+    def test_main_refuses_partial_active_snapshot_without_replacing_prior_digest(self):
+        class Frame:
+            def __init__(self,rows):self.rows=rows
+            def to_dicts(self):return self.rows
+        class Clock(datetime):
+            @classmethod
+            def now(cls,tz=None):return datetime(2026,12,26,8,30,tzinfo=timezone.utc)
+        raw=dict(season=2026,game_type='REG',game_id='2026_16_GB_CHI',away_team='GB',home_team='CHI',gameday='2026-12-25',gametime='13:00',week=16,away_score=10,home_score=20,espn=123)
+        player=dict(season=2026,season_type='REG',player_id='00-0000001',team='CHI',opponent_team='GB',week=16,passing_yards=100,attempts=10)
+        raw_roster=dict(season=2026,week=16,gsis_id='00-0000001',espn_id='123',team='CHI',full_name='Fixture Player')
+        old_games=m.schedule([raw],2026);old_rows=m.history([player],old_games,2026,'2026-12-26T03:00:00Z');old_rosters=m.roster([raw_roster],2026)
+        old=dict(kind='nflverse_public_native_history_v1',season=2026,observedAt='2026-12-26T03:00:00Z',games=list(old_games.values()),playerRows=old_rows,rosters=old_rosters,completeHistoricalSeason=False)
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);provider=types.SimpleNamespace(load_schedules=lambda **_:Frame([dict(raw,home_score=None)]),load_rosters_weekly=lambda **_:Frame([raw_roster]),load_player_stats=lambda **_:Frame([player]))
+            with patch.object(m,'ROOT',root),patch.object(m,'OUT',root/'archive'),patch.object(m,'SEASONS',(2026,)),patch.object(m,'datetime',Clock),patch.dict(sys.modules,{'nflreadpy':provider}),patch('builtins.print'):
+                digest=m.save('season',old)
+                m.main()
+                health=json.loads((root/'data/pickfinder-public-nfl-history-health.json').read_text())['seasons']['2026']
+                self.assertEqual(health['status'],'retained_prior_source_regression')
+                self.assertEqual(health['archiveDigest'],digest)
+                self.assertEqual(health['attemptedReadiness']['missingScheduleScoreWithExactWeeklyRows'],1)
+                self.assertEqual(m.prior(2026),old)
+                self.assertEqual(len(list((root/'archive/season').glob('*.json'))),1)
+                provider.load_schedules=lambda **_:Frame([raw]);provider.load_player_stats=lambda **_:Frame([dict(player,passing_yards=103)])
+                with patch('importlib.metadata.version',return_value='fixture'):m.main()
+                health=json.loads((root/'data/pickfinder-public-nfl-history-health.json').read_text())['seasons']['2026']
+                self.assertEqual(health['status'],'observed')
+                self.assertNotEqual(health['archiveDigest'],digest)
+                self.assertEqual(m.prior(2026)['playerRows'][0]['stats']['passing_yards'],103)
+                self.assertEqual(len(list((root/'archive/season').glob('*.json'))),2)
     def test_exact_game_and_missing_stat(self):
         g=m.schedule([dict(season=2026,game_type="REG",game_id="2026_01_NYG_DAL",away_team="NYG",home_team="DAL",gameday="2026-09-13",gametime="13:00",week=1,away_score=10,home_score=20,espn=123)],2026)
         r=dict(season=2026,season_type="REG",player_id="00-0000001",team="DAL",opponent_team="NYG",week=1,passing_yards=100,receptions=None)

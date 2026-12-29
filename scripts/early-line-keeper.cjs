@@ -7,6 +7,8 @@
 const W=require("./early-line-watch.cjs");
 const SLOTS=[12,27,42,57],REPO="Thedarkwillow/nhl-betting-platform1";
 const LIFETIME_MS=330*60000;
+// Early-line picks are graded after the 03:50 PT daily grade, around midday and in the evening (:57 poll of these PT hours).
+const GRADE_HOURS=[4,12,20],hourPT=t=>Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"2-digit",hourCycle:"h23"}).format(new Date(t)));
 
 // Next slot strictly after t (UTC minutes 12/27/42/57).
 function nextSlot(t){const d=new Date(t);d.setUTCSeconds(0,0);
@@ -37,6 +39,7 @@ async function keep(a,{gh,self,predecessor=null,now=Date.now,sleep=ms=>new Promi
   try{const r=await watch(a,{now});polls++;
    log({poll:polls,status:r.status,newOffers:r.newOffers??0,newFamilies:r.newFamilies??0,summary:r.summary??null,watchlistBoard:r.watchlistBoard??null,scopes:r.scopes?.map(s=>s.scope+":"+s.status)});
    if(r.status!=="protected_window_skip"&&((r.newOffers??0)>0||slotMinute===57)){if(await gh.dispatch("early-line-score.yml"))scoreDispatches++;}
+   if(r.status!=="protected_window_skip"&&slotMinute===57&&GRADE_HOURS.includes(hourPT(at)))await gh.dispatch("early-line-picks.yml");
    // Existing Discord workflow, dispatched only after a verified current
    // pregame board and only if no production delivery is queued/running.
    if(r.watchlistBoard?.status==="fresh_watchlist_board_readback_verified"&&r.watchlistBoard.entries?.some(q=>q.status==="archive_readback_verified"&&q.count>0)&&!W.protectedWindow(now())){

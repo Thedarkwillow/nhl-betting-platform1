@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-26T07:51:58Z",
+  "updatedAt": "2026-12-28T23:54:28.187Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -232,14 +232,17 @@
         "test/context-holds.test.cjs",
         "test/archived-all-tier-context.test.cjs",
         ".github/workflows/discord-bot-destinations.yml",
-        ".github/workflows/multisport-board-model-intake.yml"
+        ".github/workflows/multisport-board-model-intake.yml",
+        "src/nhl-reconciled-team-matchup.cjs",
+        "docs/development-reports/2026-12-27-nhl-team-fallback-disposition.md",
+        "docs/development-reports/2026-12-27-three-sport-context-recovery.md"
       ],
       "prs": [
         1284,
         1419
       ],
-      "lastVerified": "Owner explicitly authorized ChatGPT takeover for this scope regardless of prior ownership. PR #1284 updated to production integration commit 6fcf999e39d548b06f264e4e601770e415561873; 12 local tests pass, hosted tests queued; no production deployment yet.\nDec22 12:50 PT #1419 exact b384b50b merged 3c6f5780 after all six applicable checks success and two skips; tracking-first with geometric fallback in archived all-tier research; 12 local passed. NBA tracking daily claim already exists, no refetch. No actual retained tracking-frame coverage verified here.",
-      "next": "Normal archive-only actual tracking and fallback frame counts required; compare identical as-issued eligible rows, no frozen default change or validation weight activation.",
+      "lastVerified": "Owner explicitly authorized ChatGPT takeover for this scope regardless of prior ownership. PR #1284 updated to production integration commit 6fcf999e39d548b06f264e4e601770e415561873; 12 local tests pass, hosted tests queued; no production deployment yet.\nDec22 12:50 PT #1419 exact b384b50b merged 3c6f5780 after all six applicable checks success and two skips; tracking-first with geometric fallback in archived all-tier research; 12 local passed. NBA tracking daily claim already exists, no refetch. No actual retained tracking-frame coverage verified here.\nDec27 20:25 PT owner requests all three sports; 5 red / 51 focused green, source-only NHL exact non-SO team totals where geometry incomplete, NFL same-host dedupe and nearest article priority, NBA exact scalar IDs and event-scoped latest receipt. Existing caps, gates, frozen revisions preserved. See docs/development-reports/2026-12-27-three-sport-context-recovery.md. Hosted CI and ordinary measured readback required; no task complete.",
+      "next": "Actual post-#1650 archive research run 52140153662 at 08:55:21 PT: NHL PP 794/1759 and UD 91/279 reconciled matchup features, archive-only. Locally 14/14 focused, 62/62 combined disposition tests. Claim source and add finite diagnostics for verified profile readback and exact known-tier/market offer evaluation (separate packet attempts). After checked coordination merge, scoped PR and actual production counts. Preserve frozen defaults, scoring, qualification, source caps and no new requests.",
       "dependsOn": "No ownership blocker for this scope per owner. Do not cancel running jobs or alter frozen revisions. Underlying current/ historical context evidence, hosted checks and live readback still required."
     },
     {
@@ -350,7 +353,8 @@
         "scripts/neon-props-batch.cjs",
         "test/neon-props-batch.test.cjs",
         ".github/workflows/neon-props-staging-intake.yml",
-        "docs/development-reports/2026-12-20-neon-intake-repair.md"
+        "docs/development-reports/2026-12-20-neon-intake-repair.md",
+        "docs/development-reports/2026-12-26-neon-staging-transfer-hold.md"
       ],
       "prs": [
         1290,
@@ -362,8 +366,8 @@
         "expiresAt": "2026-12-22T14:51:00Z",
         "activation": "Owner reaffirmed fix outstanding Dec 20 PT. Only activate after this coordination PR merges; recheck other lane files, open PR paths and current workflows. Stop overlaps on resumption/expiry; preserve frozen artifacts and no duplicate job. #1288 merged a968bd7b; exact paths checked against all open PRs, no unresolved overlap for history-only and Neon batch; original lane updates remain Dec17; no active history validation or Neon intake run at check."
       },
-      "lastVerified": "Dec 21 08:12 PT existing ordinary staging run 50840816599 job 156912185020 succeeded props_written_staging: 29 docs, 108695 prior grade receipts verified, 1 new qualification run/675 slices inserted, 0 new offers, predictions or grades; quarantine empty; no production DB write. Batch 206 slices outside staging schema, 1095 probabilities out of range, 20565 secondary odds rows skipped. This is staging receipt evidence, not full ingestion or approval.\nOwner-authorized current handoff scope only. Neon transfer HTTP402; no database access or writes in this turn.\nDec22 22:49 PT #1453 exact head c9cba889 merged ebc041358954b87f24fc55db5ea2f20a6d95899a after five applicable successes (2 intentional skips). Explicit handoff ci-20261222-props-change-only implemented. Local 10/10. Actual staging locked HTTP402; no acceptance or deletion.",
-      "next": "Infra R001 remains separate and unexecuted; no Neon access or new plan. Verify ordinary staging readback after availability with existing caps; 45-day rollover bounded re-emission and quarantine caveat retained. No frozen or raw archive change.",
+      "lastVerified": "Dec 21 08:12 PT existing ordinary staging run 50840816599 job 156912185020 succeeded props_written_staging: 29 docs, 108695 prior grade receipts verified, 1 new qualification run/675 slices inserted, 0 new offers, predictions or grades; quarantine empty; no production DB write. Batch 206 slices outside staging schema, 1095 probabilities out of range, 20565 secondary odds rows skipped. This is staging receipt evidence, not full ingestion or approval.\nOwner-authorized current handoff scope only. Neon transfer HTTP402; no database access or writes in this turn.\nDec22 22:49 PT #1453 exact head c9cba889 merged ebc041358954b87f24fc55db5ea2f20a6d95899a after five applicable successes (2 intentional skips). Explicit handoff ci-20261222-props-change-only implemented. Local 10/10. Actual staging locked HTTP402; no acceptance or deletion.\nDec26 03:50 PT: ordinary run 51939536345 job 160586683226 built 414453 offers, 1157654 predictions, 304593 grades, then connection refused due quota. Infra report confirms staging locked until 2027-01-01T00:00Z, and explicit workflow path retained by ChatGPT. Red→green test of exact workflow UTC hold/pre-check; 11 focused tests pass. Scope chatgpt/neon-staging-transfer-hold-20261226-0351; no DB connection or retention work.",
+      "next": "Check exact hosted CI, clean mergeability and normal automatic skip receipt before Jan1. At reset ordinary pinned staging intake is eligible under previous flag and protected-window gates; Infra project thread owns first intake verification and owner-approved R001. Do not dispatch, perform R001, access Neon or change the plan.",
       "dependsOn": "Existing staging flag and pinned staging roles only; main #1290 already merged. Standing owner transfer Dec21; production DB remains protected."
     },
     {
@@ -428,7 +432,7 @@
         "scripts/esports-qualification-reader.cjs",
         "test/esports-qualification-reader.test.cjs"
       ],
-      "next": "Verify exact outcome of #1386 audit after eligible owner-lane merge. Coordinate with Esports on actionable distinct missing results, identity or order evidence; no manufactured match, no duplicate collection. Explicit release of CS2 offer script and test to Claude Esports per ce-20261222-cs2-team-id-change; retain qualification reader paths and no inferred event mapping or forecast modifications.",
+      "next": "LoL read-only qualification bridge in PR (reader/tests only): wait exact-head checks, verify ordinary archive readback when offers exist. No qualified slices or new pulls. Claude Esports retains writers, CS2 organizer/changed-team proof and Dota ordered-series collection; retain epistemic holds.",
       "status": "active",
       "prs": [
         1277,
@@ -436,7 +440,7 @@
         1309
       ],
       "ownerAuthorization": "Owner explicitly transferred the three PR #1277 claims to ChatGPT on Dec 20 Pacific; hand back only after coordination and verified evidence.",
-      "lastVerified": "Dec 21 #1277 closed as superseded by own checked transfer #1308 and partial-grade implementation #1309, both preserved. Current qualification Dota 20 rows, 8 missing grade and 12 missing historical baseline; CS2 622 missing grade, LoL no forecast archive. No fabricated outcomes.; Claude Esports #1386 head 55d3dec0 counts-only CS2 forecast audit on distinct files; 622 missing grade, 472 earlier than dataset latest map; waiting on verified audit categories. No overlapping grader changes by ChatGPT."
+      "lastVerified": "Dec 21 #1277 closed as superseded by own checked transfer #1308 and partial-grade implementation #1309, both preserved. Current qualification Dota 20 rows, 8 missing grade and 12 missing historical baseline; CS2 622 missing grade, LoL no forecast archive. No fabricated outcomes.; Claude Esports #1386 head 55d3dec0 counts-only CS2 forecast audit on distinct files; 622 missing grade, 472 earlier than dataset latest map; waiting on verified audit categories. No overlapping grader changes by ChatGPT.; Dec 26: actual CS2 archive has 661 prospective, 301 decided held by independent changed-team gate. LoL writer present but reader null; local bridge reader 31/31 and writer synthetic bridge 7/7. Production recheck report docs/development-reports/2026-12-26-five-priority-production-recheck.md."
     },
     {
       "task": "ESPORTS-DOTA-BIND-CADENCE / TEMP-ESPORTS-MORNING-DISPATCH",
@@ -526,16 +530,19 @@
       "paths": [
         "scripts/research-nba-reconciled-fouls.cjs",
         "test/research-nba-reconciled-fouls.test.cjs",
-        "docs/development-reports/2026-12-21-nba-foul-minute-recovery.md"
+        "docs/development-reports/2026-12-21-nba-foul-minute-recovery.md",
+        "docs/development-reports/2026-12-26-nba-starter-history-cohorts.md",
+        "docs/development-reports/2026-12-28-nba-espn-minute-precision-replay.md"
       ],
-      "lastVerified": "Dec21 22:43 PT main role 50992422888: NBA 53/60 archive games, 585 player-game observations, 68 usable prior profiles, 6 residual generic identity rejects, 1 archive absent; #1372 exact 673040aa local 4/4, pending hosted checks and next ordinary detailed reason counts.\nDec22 22:07 PT ordinary main role 51262169939 archive 158347086340: 56/60 prior games verified, 1,197 player-game observations, 36 usable five-game profiles, five indexed teams, no missing archive, four foul_player_identity_espn_minutes rejects. #1458 d70984027768d3ab44a65b052a2ab035d772e759 red fixture reproduces explicit ESPN numeric zero with exact independently positive sub-minute official appeared row; 6/6 local, hosted pending. Four actual failures not yet proven same cause.\nDec22 23:57 PT: #1458 merged 8d1d786a after all applicable hosted checks passed. No actual postmerge recovery yet.\nDec25 19:04 PT role 51887221971: 36/37 games, 424 measured player-games, 37 exact starter-team proofs and two historical team indexes. Mixed NBA prewarm and near-team-first cap regression 20/20 combined local (two red before repair).",
-      "next": "Review chatgpt/nba-mixed-historical-prewarm-dec25 applicable CI and ordinary mixed archive readback; preserve 60-game cap, exact reconciled source/clock and near-team priority.",
+      "lastVerified": "Dec26 12:07 PT 51972189146 had 926 player-game rows and 6/16 rate-index teams; fixed uneven recent candidate allocation in same cap; local four-team test 4 indices/10 exact games, 31 combined tests. Ordinary actual run required.\nDec28 10:48 PT #1675 exact 93eac7613e2f26ad84d0adde15f02cf85eddb0eb, red→green boundary regression; 37/37 focused local. Prior ordinary role 52330135622 held one minutes mismatch; old cause unproven. New immutable collector source precision survives same tolerance replay; original legacy mismatch remains held.\nDec28 11:48 PT #1675 merged bac034b0 after five applicable checks. Ordinary 52371675763/job161991423413 on a4be56ec reported 57/60 games, 601 player-game records, two missing, one held legacy_difference_exceeds_rounding. This hold is not a rounding-sized difference; no recovered legacy game claimed. 57 exact-five historical team-game proofs, four indexed teams; no repeat requests.",
+      "next": "Merge eligible exact head and verify ordinary role archive team rate indexes, starter chronology and historical role coverage; no provider pull or inferred current lineup.\nRecheck #1675 exact head, all applicable hosted CI and fresh overlap; merge eligible only, then inspect ordinary source/starter/foul readbacks and minuteReplayDetails without re-requesting held legacy game.\n#1675 deployed; retain actual nonrounding hold and inspect only ordinary new precision captures/readback.",
       "dependsOn": "Owner standing transfer Dec21; no overlapping open PR paths or active competing claims, no edit to shared role scorer, frozen predictions or workflows.",
       "prs": [
         1320,
         1322,
         1372,
-        1458
+        1458,
+        1675
       ]
     },
     {
@@ -548,7 +555,9 @@
         "scripts/report-pending-backlog.cjs",
         "scripts/publish-paper-grade-performance.cjs",
         ".github/workflows/paper-grade-performance.yml",
-        "docs/development-reports/2026-12-21-exact-overdue-grade-recovery.md"
+        "docs/development-reports/2026-12-21-exact-overdue-grade-recovery.md",
+        "test/pending-backlog-memory.test.cjs",
+        "docs/development-reports/2026-12-28-pending-backlog-memory.md"
       ],
       "prs": [
         1323,
@@ -559,8 +568,8 @@
         1384,
         1388
       ],
-      "lastVerified": "Dec21 12:04 PT #1324 merged 2068d288 after five applicable hosted checks passed (two skips) and 18 local tests including actual grader and verifyRead. Actual 19:02:51Z backlog: 5,408 overdue NFL, 5,406 unchanged grader ready_decided (not recovered grades), 2 absent exact final, 14,812 recent/future separate. PP Goblin 1,397, PP Standard 432, UD Standard 624 ready. Exact recovery is explicitly opted in only within existing serialized paper-grade workflow; bounded verified append-only chain, no frozen changes or new pulls. No production append/readback yet. Dec21 12:25:47 PT actual pending-backlog report exactRecovery recovery_protected_or_overlap, zero writes, 5,406 ready/2 absent/14,812 future-recent unchanged. Serialized grade run 50890427713 active in report after guarded step; 50893842738 pending. Do not bypass/retry overlap guard. Dec21 12:58 PT actual grade-report 50890427713 finished; 30 snapshots, 881 slices, 0 qualification/calibration and zero exactOverdueDocuments. exactRecovery guard held due protected or concurrent morning workflow; next 50893842738 skipped, no safe new recovery evidence. Dota now 12 legacy orderUnverified and missing historical baseline, 8 missing terminal grades, no independently matched Dota; unchanged CS2/LoL gaps. Dec21 13:19 PT actual #1324 ordinary immutable append/readback: 3,360 resolved grade appearances, overdue NFL 5,408→2,048, 2,046 older exact-ready and 2 absent exact finals; future/recent 20,280 separate. Published qualification at 13:40:05 PT via 50899666373 / commit 8da990a7: exactOverdueDocuments 1 (prior 0), NFL PP Goblin decided 11,948→12,722, PP Standard 3,869→4,108, UD Standard 3,641→4,060; zero qualified/independently calibrated across 881 slices. Current older exhaustive proof candidate 24/24 focused local tests; no remote code change because 50908260234 is queued. Historical discovery remains incomplete (80 documents, 0 fully probed days, 30,105 unresolved joins, not unique offers).; Dec21 21:32 PT actual data/pending-backlog.json: 2,046 exact official-final-ready NFL unresolved and 2 absent, 8,121 future/recent (separate); #1360 merged e956fa6e, no postrepair grade acceptance yet. Paper report 50979582117 active, 50984388796 queued, neither duplicate. #1370 merged 66dfb68f after two applicable checks passed per Models handoff cm-2026-12-22-paper-grade-job-limit; actual postmerge headroom acceptance pending. Actual 51002183226 prior to #1364: 3,383 exact official-final-ready, 20 missing exact final, 1,936 future/recent, zero appended recovery_protected_or_overlap. Guard reason unclassified; local exact helper two tests incl 13 new subcases, #1379 head 2a7e474e; hosted pending.; #1379 merged 426b2139 green. Actual 01:24 PT backlog 2,693 unresolved, 2,675 exact-final-ready, 18 absent, 1,936 future/recent, zero appended; olderDiscovery 7 dates/1 complete, 65 keys/45 missing, 6 source reads/16 cached, 4,709 projected, 2 rejected/1 budget-limited. #1384 5d7087dd bounded post-cap absence probe and allowlisted rejection reasons, 14 local tests pass, one old fixture blocked by incomplete scratch imports.; Dec22 02:25 PT post-#1384 actual report: 2693 unresolved NFL/2675 exact-ready/18 absent and 1936 future/recent; 79 keys, 58 missing, 6 full reads, 20 cached, 1/7 complete, 5 admission holds, 4 verified after-cap missing. Zero grade append. Actual prior job 51020682184 guard listing mismatches queued 3/2 and in_progress 11/10. #1388 f4cca055 exact workflow-scoped status checks plus stop all discovery on denial; seven local targeted pass, 16 runnable overall and one old fixture dependency unavailable in scratch. Hosted checks pending. Dec25 17:52 PT: actual 17:17 report 3,404 missing exact official finals, 41,864 future/recent; nevertheless 1,853 older discovery-held, 3 target dates/0 complete/34 probes/1 source read/6 cached/3 resource-limited; zero append. Exact final-presence preflight before discovery and original freeze reads red→green 2 cases; 19/19 local including actual gate/loader fixture. Existing scoped source/test/report only; no grader, workflow, cap, source rights, frozen or qualification changes.",
-      "next": "Hosted exact-head CI and fresh claims/open paths, then eligible merge outside protection. Next ordinary report verify preflight_missing_exact_official_final, olderDiscovery and actual append/readback; no duplicate dispatch. Independently recover legitimate official finals when available.",
+      "lastVerified": "Dec21 12:04 PT #1324 merged 2068d288 after five applicable hosted checks passed (two skips) and 18 local tests including actual grader and verifyRead. Actual 19:02:51Z backlog: 5,408 overdue NFL, 5,406 unchanged grader ready_decided (not recovered grades), 2 absent exact final, 14,812 recent/future separate. PP Goblin 1,397, PP Standard 432, UD Standard 624 ready. Exact recovery is explicitly opted in only within existing serialized paper-grade workflow; bounded verified append-only chain, no frozen changes or new pulls. No production append/readback yet. Dec21 12:25:47 PT actual pending-backlog report exactRecovery recovery_protected_or_overlap, zero writes, 5,406 ready/2 absent/14,812 future-recent unchanged. Serialized grade run 50890427713 active in report after guarded step; 50893842738 pending. Do not bypass/retry overlap guard. Dec21 12:58 PT actual grade-report 50890427713 finished; 30 snapshots, 881 slices, 0 qualification/calibration and zero exactOverdueDocuments. exactRecovery guard held due protected or concurrent morning workflow; next 50893842738 skipped, no safe new recovery evidence. Dota now 12 legacy orderUnverified and missing historical baseline, 8 missing terminal grades, no independently matched Dota; unchanged CS2/LoL gaps. Dec21 13:19 PT actual #1324 ordinary immutable append/readback: 3,360 resolved grade appearances, overdue NFL 5,408→2,048, 2,046 older exact-ready and 2 absent exact finals; future/recent 20,280 separate. Published qualification at 13:40:05 PT via 50899666373 / commit 8da990a7: exactOverdueDocuments 1 (prior 0), NFL PP Goblin decided 11,948→12,722, PP Standard 3,869→4,108, UD Standard 3,641→4,060; zero qualified/independently calibrated across 881 slices. Current older exhaustive proof candidate 24/24 focused local tests; no remote code change because 50908260234 is queued. Historical discovery remains incomplete (80 documents, 0 fully probed days, 30,105 unresolved joins, not unique offers).; Dec21 21:32 PT actual data/pending-backlog.json: 2,046 exact official-final-ready NFL unresolved and 2 absent, 8,121 future/recent (separate); #1360 merged e956fa6e, no postrepair grade acceptance yet. Paper report 50979582117 active, 50984388796 queued, neither duplicate. #1370 merged 66dfb68f after two applicable checks passed per Models handoff cm-2026-12-22-paper-grade-job-limit; actual postmerge headroom acceptance pending. Actual 51002183226 prior to #1364: 3,383 exact official-final-ready, 20 missing exact final, 1,936 future/recent, zero appended recovery_protected_or_overlap. Guard reason unclassified; local exact helper two tests incl 13 new subcases, #1379 head 2a7e474e; hosted pending.; #1379 merged 426b2139 green. Actual 01:24 PT backlog 2,693 unresolved, 2,675 exact-final-ready, 18 absent, 1,936 future/recent, zero appended; olderDiscovery 7 dates/1 complete, 65 keys/45 missing, 6 source reads/16 cached, 4,709 projected, 2 rejected/1 budget-limited. #1384 5d7087dd bounded post-cap absence probe and allowlisted rejection reasons, 14 local tests pass, one old fixture blocked by incomplete scratch imports.; Dec22 02:25 PT post-#1384 actual report: 2693 unresolved NFL/2675 exact-ready/18 absent and 1936 future/recent; 79 keys, 58 missing, 6 full reads, 20 cached, 1/7 complete, 5 admission holds, 4 verified after-cap missing. Zero grade append. Actual prior job 51020682184 guard listing mismatches queued 3/2 and in_progress 11/10. #1388 f4cca055 exact workflow-scoped status checks plus stop all discovery on denial; seven local targeted pass, 16 runnable overall and one old fixture dependency unavailable in scratch. Hosted checks pending. Dec25 17:52 PT: actual 17:17 report 3,404 missing exact official finals, 41,864 future/recent; nevertheless 1,853 older discovery-held, 3 target dates/0 complete/34 probes/1 source read/6 cached/3 resource-limited; zero append. Exact final-presence preflight before discovery and original freeze reads red→green 2 cases; 19/19 local including actual gate/loader fixture. Existing scoped source/test/report only; no grader, workflow, cap, source rights, frozen or qualification changes.\nDec28 00:53 PT actual report 52250605717/job161583325955: 19,815 pending, 2,966 future/recent, 16,849 overdue NFL, 15,521 exact-final-ready (15,501 decided + 20 ties), 1,328 absent. Existing recovery target bound 12,000 causes all 15,521 older exact-ready rows to skip discovery, no append. Red regression proves complete starvation with two eligible older rows and cap one. Bounded deterministic original-clock batches rotating per actual UTC hour retain the cap, six-document/three-minute/RSS/48-slot guards, terminal conflict/freeze/receipt/append checks; explicitly defer remaining rows. 28/28 targeted local tests, no actual recovery claimed.\nDec28 02:49 PT actual paper-grade 52265770188/job161639551801: pending backlog and qualification both skipped after V8 4GB OOM despite green overall. Participation examined 4294 in separate 7-day scope; not a 21-day backlog count. Existing exact recovery claim: compact terminal-only identity index + sport-scoped no-memo final projection, 45/45 targeted local tests, full pending originals/conflict proof unchanged. Models qualification reporter failure handed off #1670 comment 8147780544.",
+      "next": "Hosted exact-head CI and fresh claims/open paths, then eligible merge outside protection. Next ordinary report verify preflight_missing_exact_official_final, olderDiscovery and actual append/readback; no duplicate dispatch. Independently recover legitimate official finals when available.\nBranch chatgpt/2026-12-28-bounded-overdue-cohort-rotation; verify all hosted tests, no overlap, eligible merge; then genuine ordinary report older_discovery_target_budget_deferred, olderDiscovery complete dates, actual immutable append/readback. Never count deferred rows as recovered.\nBranch chatgpt/2026-12-28-pending-backlog-compact-terminal-proof: review exact hosted CI/claims and merge only eligible. Read the first ordinary report phase counts, actual backlog and immutable recovery results; no heap-limit increase or new source calls.",
       "dependsOn": "All 27 open PR changed paths re-read; no proposed path overlap. Existing Claude Models #1001 pending report and #1186 runtime claims covered by explicit standing transfer only for these exact paths, original lanes preserved; same own earlier TEMP qualification reader and backlog diagnostics scope. Current ordinary paper grade report finished 50862364961; check concurrent active/pending grade job each mutation/runtime. Reconcile main and claims immediately before every write; no protected window exceptions for new recovery."
     },
     {
@@ -586,7 +595,9 @@
         ".github/workflows/discord-bot-destinations.yml",
         ".github/workflows/goblin-watchlist-record.yml",
         "test/discord-split-integration.test.cjs",
-        "docs/development-reports/2026-12-22-fresh-context-coverage-diagnostics.md"
+        "docs/development-reports/2026-12-22-fresh-context-coverage-diagnostics.md",
+        "docs/development-reports/2026-12-28-propline-fresh-context-row-diagnostics.md",
+        "docs/development-reports/2026-12-28-post-fit-manifest-retry.md"
       ],
       "prs": [
         1331,
@@ -597,10 +608,18 @@
         1393,
         1446,
         1467,
-        1489
+        1489,
+        1657,
+        1659,
+        1660,
+        1661,
+        1663,
+        1664,
+        1676,
+        1680
       ],
-      "lastVerified": "Dec23 02:00–02:44 PT: run 51301652277 job 158485244215: 102 pregame rows, 85 exact paired same-score observations, 45 slices, no positive fit; 1/45 independent grade days. Run 51309419654 job 158504429155: 163 NBA research-only confirmed messages (81 Goblin, 82 Standard), 163 immutable manifests, 3,834 deferred; zero qualified. Run 51311425117 next no eligible near events. #1467 merged 831d6e6c after exact 5 applicable checks; actual postmerge efficiency/readback not yet confirmed.; #1489 adds six fixed NBA historical starter receipt counters in existing fresh consumer; no fit weights or fingerprint policy changed. Actual snapshot 51372714643 readback 18:16Z scored 18290; 0 tracking packets, 0 PropLine receipts matched (NBA/NFL each three slots missing), 21 historical analog claims, 0 advanced score changes. Current 51409845032 still working.",
-      "next": "Inspect next automatic #1467 ordinary delivery and deferred/expired counts; retain exact 15-minute cutoff, fresh original tier/side/offer, source/participation validation and no numerical Discord cap. Fit remains unproved; nonempty quote and independent chronological fit are distinct. No qualified delivery or roadmap checkoff.",
+      "lastVerified": "Dec23 02:00–02:44 PT: run 51301652277 job 158485244215: 102 pregame rows, 85 exact paired same-score observations, 45 slices, no positive fit; 1/45 independent grade days. Run 51309419654 job 158504429155: 163 NBA research-only confirmed messages (81 Goblin, 82 Standard), 163 immutable manifests, 3,834 deferred; zero qualified. Run 51311425117 next no eligible near events. #1467 merged 831d6e6c after exact 5 applicable checks; actual postmerge efficiency/readback not yet confirmed.; #1489 adds six fixed NBA historical starter receipt counters in existing fresh consumer; no fit weights or fingerprint policy changed. Actual snapshot 51372714643 readback 18:16Z scored 18290; 0 tracking packets, 0 PropLine receipts matched (NBA/NFL each three slots missing), 21 historical analog claims, 0 advanced score changes. Current 51409845032 still working.\nDec 27 14:52 PT: #1657 merged 1c4883ae after all applicable checks. Two actual ordinary independent grade jobs 161346075127 and 161358223003 still stopped at 1,498,184,887 bytes/161 files, next 6,987,640 NFL bytes. Root traced to ordinary CLI explicitly injecting legacy readCommitted rather than archive-backed resumable default. #1659 exact 93fc254f opened; red CLI fixture reproduced override, 28/28 local tests green. No grade/fit receipt from failed attempts. Latest V5 evaluator run 52166033527 published/readback verified; development 5,627 matched rows/5 slates, V4=V5 52.44%, zero nonzero advanced weights, reserve not open.\nDec27 16:52 PT: #1659 merged d5656e13 and #1660 merged 6368c40a. Actual ordinary same-score job 161385638916 16:04 PT skipped Dec27 UTC because grade grace had not closed (00:04 UTC); fit unchanged 4/45 grade days, 718 exact pairs,146 slices,0 positive. New exact #1661 head 4779f0497824134da577715a604113ea30bb1cdd red→green 29/29 focused; use shared closure predicate and date4 only before 00:30 UTC. 52183749122 actual NBA tracking seven immutable games/153 charts/1221 attempts; 184 matched finals/8 selected,1 missing tracking. 52187267079 fresh context 58 changed NBA projected minutes/3874 offers, 115 historical starter/bench supported, 45 incomplete-only messages; zero full-context. 52187267103 record 80/80 archived identity groups and zero identity unresolved, prior 28 transient holds recovered; Dec26 remaining 43 Goblin/3 Standard parts. Qualification 00:33Z 104 historical basic slices, 0 independently calibrated, not approved.\nDec28 10:48 PT #1676 exact 9a666973ca0dea2a41ad7b84fba84cf6b818427d, 3/3 red→green and 22/22 focused local. Restores 21 finite source row rejection counters plus 2 NBA backup counters lost in existing allowlist; no scores, admission or rights changes.\nDec28 11:48 PT #1676 merged a4be56ec after seven applicable checks; post-merge fresh delivery 52372233843/job161992216024 active, actual new row rejection counts not yet known. Prior 52371009858: NHL 225 scores/221 changed, 416 exact quote matches; NFL 90 scores/42 changed, 50 exact quote matches, zero fit in both, 101 NFL lineup source rows but zero admitted. 17 incomplete named research confirmed, zero qualified or complete; 11:42 PT fit archive 52371009854 reported two verified packets/286 missing,124 grade rows and no new final bytes or requests.\nDec28 12:55 PT #1680 exact c7fccef1af016af4e6de68d2731e9544895fbdae open, 27/27 offline exact focused tests, two new red tests reproduced post-fit premature return. Actual ordinary 52372233843/job161992216024 at 11:57 PT: snapshot_superseded, post_fit_manifest_superseded, attempts 1. Reuse already-existing single eligible retry under original deadline, no stale report, new source call or gate change. New role 52381859558/job162025137845 12:50 PT verified 9 free calls, 39 NBA/101 NFL expected lineup rows (zero explicit participation), NHL 8/8 source events missing current identity (7 before capture day); 31 NBA/10 NFL/19 NHL adverse injury rows, 2883/775/1378 exact quote pairs, no parent matches. NBA 59/60 historical foul/starter games, 676 player-game rows, one legacy minute held; 62 exact-five team-game proofs. NHL PP 173 eligible, zero attempts/requests; ordinary post-#1678 recovery not verified. Frozen snapshot 52361247443/job161955728063 immutable 13,530/13,530 at 12:00 PT (NBA8083/NHL3529/NFL1918), V5 zero advanced score changes, no qualification. No new provider calls or schedules initiated.\nDec28 13:48 PT #1680 merged 00285344 after seven applicable hosted successes; push 52392689515 pending behind active 52391729843. Actual premerge 52389224927/job162049244463 NBA 3,106 lookups/0 lineup scores (separate 254 projected minute changes, 484 prior starter/bench supports, 317 sufficiently supported projected role; no current confirmed starts); NFL 1,837 lookups/90 lineup scores/45 changed, 11 same-score eligible/14 offered sides and 14 exact retained fit observations (not fitted positive weights). 113 confirmed sends: 4 observations, 109 incomplete research, 440 deferred, 0 failed/unconfirmed, 0 complete/qualified. Source receipt expires; no publish stale names. Ordinary postmerge role 52392081698 9 free/0 paid, NBA 60/60 historical games/720 rows/67 exact-five proofs, 0 explicit foul games; PP distinct scope skips documented separately. Pending backlog 21:15Z 2 overdue NFL player absent final, 14,823 future; qualification historical 104 basic slices, 0 independently calibrated, no approved current recommendation.",
+      "next": "Inspect next automatic #1467 ordinary delivery and deferred/expired counts; retain exact 15-minute cutoff, fresh original tier/side/offer, source/participation validation and no numerical Discord cap. Fit remains unproved; nonempty quote and independent chronological fit are distinct. No qualified delivery or roadmap checkoff.\n2026-12-26 07:48 PT: scoped superseded-evaluation diagnostics branch chatgpt/2026-12-26-superseded-context-diagnostics, exact main source/test blobs rechecked, 25/25 local. Report docs/development-reports/2026-12-26-superseded-context-diagnostics.md; next verify all hosted checks, merge only clean outside protection, then ordinary discarded counts-only readback. No admitted scores, fit or qualification from discarded evaluations.\nDec 27 14:52 PT: #1659 all applicable hosted checks, exact head and no overlap/clean merge outside protection; then only normal ordinary production grade checkpoint (completedChunks/reusedChunks/finalBytes) and complete independent grade/readback. Do not rerun failed job while successor is active, do not fit partial projection or activate unsupported weights.\nVerify #1661 exact head/all applicable hosted CI/no conflict after fresh overlap; merge only then and check ordinary closed-partition grade/final projection, no replay or forced fit. Current backlog separate Models claim: 10555 NFL unresolved newly overdue, 9497 exact grade-ready held by older intraday resident memory guard, 1058 missing exact finals; see handoff.\nDec 27 19:49 PT: #1663 merged 6c31d7cb; ordinary 52212461451 job 161459315556 proved checkpoint_bytes (69,047,335 >64 MiB; 33 source files/262,421,469 bytes; no completed chunk/grade/fit). Branch chatgpt/2026-12-27-compact-same-score-final-checkpoint compacts exact fact fields after full hash, 31/31 local with cross-sport raw parity/conflict/tamper; hosted checks and ordinary readback pending. Separate record 161459315262 success +4 Dec26 Goblin parts, 31 left; Standard provisional done; each 1 overdue. No duplicate dispatch. Keep cap, immutable source and qualification intact.\nDec 27 20:48 PT: all six applicable hosted checks passed exact 7acb70f0; main concurrently advanced independent context repair coordination. Reconcile own claim on current main without changing previously tested code/test/report blobs; fresh hosted checks required on synchronized revision.\nDec 27 21:32 PT: all six applicable checks passed #1664 d84ddd56 but main advanced through #1666. Preserve exact tested implementation/test/report blob SHAs; reconcile own exact claim against unchanged prior main claim, keep every other current claim. Rerun hosted checks and ordinary grade/fit evidence.\nRecheck #1676 hosted checks and clean exact head, merge eligible then ordinary fresh-evaluation/discarded counts; use actual exclusions to fix source/identity/clock reasons, not inferred coverage.\nInspect actual #1676 postmerge counts-only result; diagnose exact source admission stages without refetch or admission relaxation.\n#1680 recheck exact head and every applicable hosted check, fresh overlap and clean mergeability outside protection. After merge, verify actual ordinary post-fit replacement or terminal reason; no qualification claim from retries or archive receipts. #1678 and #1679 merged after CI; actual special-teams recovery still pending ordinary eligible readback. Existing role 52381911046 archive active, no duplicate dispatch. V4 split 52369344213 four workers active; preserve frozen output.\nVerify actual #1680 postmerge retry/terminal diagnostic on ordinary 52392689515 or latest successor; no duplicate. Treat all current confirmed participation and calibrated fit gaps separately.",
       "dependsOn": "Owner Dec21 same-score fit directive; exact separate source rights and archival evidence. Only new isolated source/test/report files in this PR, no existing scorer, workflow, gate or frozen paths. Other lane files unchanged; no new capture, paid call, schedule, or Discord send."
     },
     {
@@ -620,18 +639,21 @@
         "test/role-propline-archive-reader.test.cjs",
         "docs/development-reports/2026-12-23-live-role-injury-archive-isolation.md",
         "docs/development-reports/2026-12-23-propline-quota-hold-diagnostics.md",
-        "docs/development-reports/2026-12-24-chatgpt-midday-context-readback.md"
+        "docs/development-reports/2026-12-24-chatgpt-midday-context-readback.md",
+        "docs/development-reports/2026-12-28-propline-nhl-goalie-source-ambiguity.md"
       ],
       "dependsOn": "Standing owner transfer Dec21; no other lane files edited, all 27 open PR changed paths reviewed and no overlaps. #1334 merged and ordinary serialized delivery/role jobs active; no manual trigger. Scope counts-only, no source qualification or runtime/expiry gate relaxation.",
-      "lastVerified": "Dec 23 18:33 PT ordinary role 51489675870 job 159126991812: NBA lineup 94 expected, 0 explicit roster, 19 exact adverse injuries, provider remaining 969 then 968; third free NBA odds request stopped free_quota_unverified before body/receipt, 0 paid. Exact failure reason unknown; no repeat call. At 19:43 role 51502525945 no verified upcoming events, no actual parent and 0 requests. 19:47 fresh delivery 51502758530 46 Goblin and 32 Standard held, 78 identity/scope/clock exclusions, zero eligible and 4 confirmed observations, 0 failed. Added safe fixed quota stage/route and reason with durable hold readback, 35/35 focused tests and 2184 parser parity cases, no change in acceptance or calls.\nDec24 12:51 PT #1542 exact e626da70 five applicable checks success/two skips, clean merge d7a6c728. 12:44 premerge ordinary 51663333004 reported provider_hold zero requests/paid. Actual new hold stage not verified yet.\nDec25 15:04 PT ordinary 51857629454: two unique NBA team-pair provider-later-10m offsets, zero NBA pairs; NFL 995 pairs, six free/zero paid. Added exact same-quarter retained lineup event-id/native NBA game-id and independent-proof bridge, official earlier clock authoritative, 44/44 local combined tests; no live ID match or new paired fit proven.\nDec25 16:39 PT actual #1586 ordinary 51868028014: 2 accepted exact NBA event bridges, 3642 rejected player team labels, zero NBA pairs; 2 NBA tracking games/44 charts, historical quota unverified stop; NFL 1002 book pairs. NHL 51868387664 five new games, 1026 already retained, 119 recent HTTP400 holds, nine exact reconciliation failures. Local strict NBA team alias repair red/green 21/21, actual rejected values and live recovery not yet verified. #1587 Models merged; its ordinary readback and V5 evaluation pending.",
-      "next": "Verify applicable hosted checks and exact clean head of chatgpt/nba-propline-exact-team-label-20261225. Next ordinary immutable readback: accepted exact alias/nickname counts and actual NBA quote/offer pairs, alongside remaining workload and confirmed participation; do not duplicate source runs or retry holds, no added paid usage or gate/frozen changes.",
+      "lastVerified": "Dec 23 18:33 PT ordinary role 51489675870 job 159126991812: NBA lineup 94 expected, 0 explicit roster, 19 exact adverse injuries, provider remaining 969 then 968; third free NBA odds request stopped free_quota_unverified before body/receipt, 0 paid. Exact failure reason unknown; no repeat call. At 19:43 role 51502525945 no verified upcoming events, no actual parent and 0 requests. 19:47 fresh delivery 51502758530 46 Goblin and 32 Standard held, 78 identity/scope/clock exclusions, zero eligible and 4 confirmed observations, 0 failed. Added safe fixed quota stage/route and reason with durable hold readback, 35/35 focused tests and 2184 parser parity cases, no change in acceptance or calls.\nDec24 12:51 PT #1542 exact e626da70 five applicable checks success/two skips, clean merge d7a6c728. 12:44 premerge ordinary 51663333004 reported provider_hold zero requests/paid. Actual new hold stage not verified yet.\nDec25 15:04 PT ordinary 51857629454: two unique NBA team-pair provider-later-10m offsets, zero NBA pairs; NFL 995 pairs, six free/zero paid. Added exact same-quarter retained lineup event-id/native NBA game-id and independent-proof bridge, official earlier clock authoritative, 44/44 local combined tests; no live ID match or new paired fit proven.\nDec25 16:39 PT actual #1586 ordinary 51868028014: 2 accepted exact NBA event bridges, 3642 rejected player team labels, zero NBA pairs; 2 NBA tracking games/44 charts, historical quota unverified stop; NFL 1002 book pairs. NHL 51868387664 five new games, 1026 already retained, 119 recent HTTP400 holds, nine exact reconciliation failures. Local strict NBA team alias repair red/green 21/21, actual rejected values and live recovery not yet verified. #1587 Models merged; its ordinary readback and V5 evaluation pending.\nDec 27 14:47 PT: #1658 exact ea2ad9c6 merged 5951cc0b, five applicable hosted workflows green, bulk intentional skip (55/55 local). Exact scalar lineup game/player, independent roster and NFL ESPN crosswalk IDs, and precise NHL absent-vs-ineligible identity / source game-date diagnostics. Actual premerge role 52179875398: 9 free calls, zero paid, 211 expected NBA /100 NFL, zero NHL lineups from 13 source games, 88 NBA/14 NHL/5 NFL adverse injury records, 8159/1023/936 sportsbook pairs, 90 NBA/26 NHL exact benchmark matches, zero changed role forecasts on remaining eligible parents. Discord 52181010287 immutable ledger verified 3608 pending/0 complete; 17 Goblin +18 Standard incomplete research plus 4 observations confirmed, zero failure/unconfirmed. Direct current lookup abstained because newest current board/locator not scored/verified; don't return stale candidates.\nDec28 15:45 PT ordinary role 52409027901 job162119980018: actual verified NHL 97 lineup rows/four games, 79 explicit pregame roster, 7 expected, 11 actionable; 8 source IDs absent (7 older/1 same-day), one game contract held; NBA62/NFL101 expected, NBA28/NFL10/NHL17 adverse, NBA3831/NFL774/NHL1404 exact quote pairs, 9 free/0 paid. Not actual participation. #1686 exact 58fe6a647b13f0e839abc4d329255bbd0cc99cff red→33/33 local: unique confirmed NHL goalie source claim before exact roster filter, competing unjoined claim held while other roster facts remain; no live proof of the defect. Ordinary Discord 52408878556 15:50 PT 118 confirmed (114 incomplete research/4 observations), 98 held, 2013 pending/0 complete/0 ranked/0 failure or unconfirmed, NBA4058 lookups/0 lineup scores,635 quote matches/0 same-score fit,253 projected minutes changes (research), NHL board unavailable. Direct reader abstained current board not scored/locator unverified. ",
+      "next": "Verify applicable hosted checks and exact clean head of chatgpt/nba-propline-exact-team-label-20261225. Next ordinary immutable readback: accepted exact alias/nickname counts and actual NBA quote/offer pairs, alongside remaining workload and confirmed participation; do not duplicate source runs or retry holds, no added paid usage or gate/frozen changes.\nDec 27 14:52 PT: verify next ordinary role checkout main after #1658, new NHL source date and retained scope dispositions, original exact current roster joins and projected versus confirmed evidence. Existing role 52180131267 archive queued and 52181794725 pending; no duplicate dispatch. Full-context/qualification still outstanding.\nReview all exact #1686 hosted suites then eligible merge, verify actual ordinary rejection reason and no false confirmation. Read new NHL lineup receipt in eligible fresh board when available; no duplicate source or replay.",
       "prs": [
         1335,
         1421,
         1422,
         1492,
         1495,
-        1542
+        1542,
+        1658,
+        1686
       ]
     },
     {
@@ -661,10 +683,11 @@
         1350,
         1351,
         1508,
-        1575
+        1575,
+        1646
       ],
-      "lastVerified": "Dec 23 18:09 PT qualification report: prior profile held_incomplete_or_invalid_source_read after 47 reads, 2 documents and 1,355 verified rows, 0 unsupported; no result, root unclassified. Actual role 51489675870 job 159126991812 at 18:34 PT retained 561/586 timely NBA prior-profile features; zero NHL/NFL near eligible, zero paid. Locally reproduced separate as-of race when valid pointer appears after report fixed clock, plus missing bounded failure diagnostics, 2 new red tests, all 7/7 green after isolated reader fix. Actual cause of earlier held read still unknown. #1506/#1507 merged. #1508 merged eef57cfbf46aff0411eb82d7d4546aaa7c068ae9 at Dec 23 19:47 PT after 5 hosted suites green and bulk migration skip.\nDec24 11:40 PT qualification report post #1508 research_evaluated, 471 reads/19 docs/8128 verified rows/0 unsupported, 114 unverified grade rejections; all 147 profile groups and 1973 advanced groups insufficient independent samples, production weights 0. Actual 10:45 slot snapshot 51646541296 readback 12:02 16873 scored (7898 NBA/8975 NFL), 2758 V5 decisions, 114 injury and 368 opponent layer, advancedChanged 0. 7 tracking games/154 rows.\nDec25 14:23 PT ordinary role 51853188061 no_actual_parent_rows despite 59/60 NBA history games, 650 player-games, 54 profiles, 61 starter-team receipts (4 teams), 36 exact adverse NBA reports (17 early), 1001 NFL odds pairs, zero NBA odds pairs, 6 free/0 paid. 14:22 fresh watchlist 51853965413: 187 NBA lineup scores, 167 changes, 174 projected minutes supported/changed; no full context. New role-parent source/selection diagnostics and explicit identity contradiction guard red 2/2 on main, 8/8 green with real imports. The legacy V5 parent writer does not archive player/event/team/opponent; existing unique exact freeze-key join is not independent parent identity proof. No change to writer under Models claim.",
-      "next": "Review branch chatgpt/20261225-role-parent-diagnostics-1454: exact hosted checks, clean mergeability and ordinary parentSelection/parentJoin readbacks. Existing role 51857629454 archive queued; no duplicate dispatch. #1583 merged 65ef912a after 3939 regression passes/30 skips; actual corrected provider clock offset not yet verified. Coordinate Models parent producer exact identity contract. No weight activation or full-context checklist."
+      "lastVerified": "Dec 23 18:09 PT qualification report: prior profile held_incomplete_or_invalid_source_read after 47 reads, 2 documents and 1,355 verified rows, 0 unsupported; no result, root unclassified. Actual role 51489675870 job 159126991812 at 18:34 PT retained 561/586 timely NBA prior-profile features; zero NHL/NFL near eligible, zero paid. Locally reproduced separate as-of race when valid pointer appears after report fixed clock, plus missing bounded failure diagnostics, 2 new red tests, all 7/7 green after isolated reader fix. Actual cause of earlier held read still unknown. #1506/#1507 merged. #1508 merged eef57cfbf46aff0411eb82d7d4546aaa7c068ae9 at Dec 23 19:47 PT after 5 hosted suites green and bulk migration skip.\nDec24 11:40 PT qualification report post #1508 research_evaluated, 471 reads/19 docs/8128 verified rows/0 unsupported, 114 unverified grade rejections; all 147 profile groups and 1973 advanced groups insufficient independent samples, production weights 0. Actual 10:45 slot snapshot 51646541296 readback 12:02 16873 scored (7898 NBA/8975 NFL), 2758 V5 decisions, 114 injury and 368 opponent layer, advancedChanged 0. 7 tracking games/154 rows.\nDec25 14:23 PT ordinary role 51853188061 no_actual_parent_rows despite 59/60 NBA history games, 650 player-games, 54 profiles, 61 starter-team receipts (4 teams), 36 exact adverse NBA reports (17 early), 1001 NFL odds pairs, zero NBA odds pairs, 6 free/0 paid. 14:22 fresh watchlist 51853965413: 187 NBA lineup scores, 167 changes, 174 projected minutes supported/changed; no full context. New role-parent source/selection diagnostics and explicit identity contradiction guard red 2/2 on main, 8/8 green with real imports. The legacy V5 parent writer does not archive player/event/team/opponent; existing unique exact freeze-key join is not independent parent identity proof. No change to writer under Models claim. Dec27 07:48 PT #1646 exact 6afac781359027a00ac0ffdd048ed287b0ffec53 passed all five applicable hosted suites (bulk skip) and cleanly merged 931ea07c77b9e34e8c86a29bfd625255c193852e. Bounded intact prior NHL packet discovery; live improved coverage not yet verified.",
+      "next": "Review branch chatgpt/20261225-role-parent-diagnostics-1454: exact hosted checks, clean mergeability and ordinary parentSelection/parentJoin readbacks. Existing role 51857629454 archive queued; no duplicate dispatch. #1583 merged 65ef912a after 3939 regression passes/30 skips; actual corrected provider clock offset not yet verified. Coordinate Models parent producer exact identity contract. No weight activation or full-context checklist. Inspect first ordinary post-merge exact role capture and prior-profile readback, NHL packet count/eligible/covered, no duplicate dispatch."
     },
     {
       "task": "RP-CHALLENGER-V5-124 / NHL Moneypuck exact official-final historical context",
@@ -724,16 +747,18 @@
       "paths": [
         "scripts/collect-nba-espn-history.cjs",
         "test/collect-nba-espn-history.test.cjs",
-        "docs/development-reports/2026-12-24-nba-espn-reconcile-attempts.md"
+        "docs/development-reports/2026-12-24-nba-espn-reconcile-attempts.md",
+        "docs/development-reports/2026-12-28-nba-espn-minute-precision-replay.md"
       ],
-      "lastVerified": "Dec24 #1524 merged; ordinary NBA ESPN run 51574216485 job159400745548 (03:39 PT) archived 131 games, 671 source-reported absences, 17 identity/7 box totals rejected, 132 minute holds, 7 exact clock misses, 200 requests, 0 paid. Existing generic reconciliation rejects lack same-day exact target attempt holds; aggregate counts cannot prove repeat games. Three additional local red tests, 14/14 selected green, duplicate appearing official ID hard hold and counts-only reconciliation detail/attempt receipts.\nDec24 04:47 PT #1529 merged c776e278 after all applicable hosted checks passed; no actual new collector readback yet.",
-      "next": "Read next ordinary main NBA ESPN collector exact holds/rejections/verified games. No repeat requests.",
+      "lastVerified": "Dec24 #1524 merged; ordinary NBA ESPN run 51574216485 job159400745548 (03:39 PT) archived 131 games, 671 source-reported absences, 17 identity/7 box totals rejected, 132 minute holds, 7 exact clock misses, 200 requests, 0 paid. Existing generic reconciliation rejects lack same-day exact target attempt holds; aggregate counts cannot prove repeat games. Three additional local red tests, 14/14 selected green, duplicate appearing official ID hard hold and counts-only reconciliation detail/attempt receipts.\nDec24 04:47 PT #1529 merged c776e278 after all applicable hosted checks passed; no actual new collector readback yet.\nDec28 10:48 PT #1675 exact 93eac7613e2f26ad84d0adde15f02cf85eddb0eb, red→green boundary regression; 37/37 focused local. Prior ordinary role 52330135622 held one minutes mismatch; old cause unproven. New immutable collector source precision survives same tolerance replay; original legacy mismatch remains held.\nDec28 11:48 PT #1675 merged bac034b0 after five applicable checks. Ordinary 52371675763/job161991423413 on a4be56ec reported 57/60 games, 601 player-game records, two missing, one held legacy_difference_exceeds_rounding. This hold is not a rounding-sized difference; no recovered legacy game claimed. 57 exact-five historical team-game proofs, four indexed teams; no repeat requests.",
+      "next": "Read next ordinary main NBA ESPN collector exact holds/rejections/verified games. No repeat requests.\nRecheck #1675 exact head, all applicable hosted CI and fresh overlap; merge eligible only, then inspect ordinary source/starter/foul readbacks and minuteReplayDetails without re-requesting held legacy game.\n#1675 deployed; retain actual nonrounding hold and inspect only ordinary new precision captures/readback.",
       "dependsOn": "Existing owner standing scope; unclaimed exact paths; no competing source workflow or new paid request. No edit to Models native-workload report.",
       "prs": [
         1376,
         1454,
         1524,
-        1529
+        1529,
+        1675
       ],
       "branch": "chatgpt/nba-espn-reconcile-attempts-dec24"
     },
@@ -758,16 +783,18 @@
       "paths": [
         "docs/development-reports/2026-12-22-nhl-special-teams-http400-diagnosis.md",
         "scripts/collect-nhl-special-teams.cjs",
-        "test/collect-nhl-special-teams.test.cjs"
+        "test/collect-nhl-special-teams.test.cjs",
+        "docs/development-reports/2026-12-28-nhl-special-teams-fallback-proof-diagnostics.md"
       ],
       "prs": [
         1398,
         1418,
         1449,
-        1460
+        1460,
+        1683
       ],
-      "lastVerified": "#1460 merged. Ordinary independent recovery 51308046935 / 158500406485 at 02:23–02:31 PT: PP 24 attempted/21 verified/756 skater rows, 3 rejected; 8 regulation TOI targets/6 verified/162 rows, 2 shift-pagination rejects, 14 requests, zero paid. Does not separately prove ordinary special-teams #1460 fallback.",
-      "next": "Inspect next actual scheduled special-teams exact fallback/source counts, rehash/replay/readback 36 seconds; keep source holds and day/cap unchanged. No inferred current PP1/PP2.",
+      "lastVerified": "#1460 merged. Ordinary independent recovery 51308046935 / 158500406485 at 02:23–02:31 PT: PP 24 attempted/21 verified/756 skater rows, 3 rejected; 8 regulation TOI targets/6 verified/162 rows, 2 shift-pagination rejects, 14 requests, zero paid. Does not separately prove ordinary special-teams #1460 fallback.\nDec28 13:47 PT genuine scheduled 52390449296/job162053349668: 28 TOI400 fallback attempts, 19 live verified historical games (6/3/10 seasons 2023/24/25), 196 free requests within cap, 1100 already archived markers, 110 prior holds skipped, 9 new holds. Remaining one goalie assist roster reject, 6 strength mismatches, 1 incomplete skaters, 1 name mismatch. #1683 exact b7a24fb27f377d7b1f210d765c7d53d0c08cd894 73/73 focused red→green local: special-teams summary omitted existing proof-substage counter. No source/parser acceptance change.\nDec28 #1683 merged 71cbfff55412acf4c33b4b4b3aa0648da16d1a6a after five applicable hosted checks. Next actual special-teams proof-substage readback pending.",
+      "next": "Inspect next actual scheduled special-teams exact fallback/source counts, rehash/replay/readback 36 seconds; keep source holds and day/cap unchanged. No inferred current PP1/PP2.\nVerify #1683 exact applicable hosted checks/no conflict, merge eligible and read next ordinary run with failureProofDetails; no forced replay, no inferred cause of actual goalie rejection.",
       "dependsOn": "Existing public official NHL collector/readback only, no overlapping claims; source response not assumed missing or zero."
     },
     {
@@ -784,8 +811,8 @@
         1403,
         1404
       ],
-      "lastVerified": "Run 51262169939 job 158347086340 22:07 PT Dec22: 15 exact upcoming NBA games, 86 verified early official adverse rows, 1 free request, quota 978, no raw public rows. Foul profiles 56 games, 1,197 measured player games. Positive participation still absent.\nDec25 18:23 PT role run 51881679486: eight archive-only NHL events, zero near-game; archive-only PP wrapper not previously invoked. Combined local PP/role-window tests 23/23 on separate retained-only prewarm integration.\nDec25 19:04 PT post-#1592 actual NHL retained-only PP prewarm: 24 probes, 10 existing, 14 without retained evidence, zero new receipts and no provider calls. Mixed NBA historical prewarm two red regressions, 20/20 combined local; no live scope expansion.\nDec25 21:22 PT ordinary 51901913313 archive job 160467624741: 18 verified upcoming NHL, 0 near, 11 archive-only, 7 outside existing scope; 24 PP probes, 11 already archived, 13 without retained evidence; 152 shot readbacks/150 complete games/563 historical player profiles/31 defense profiles, 0 chronological xG profiles. 59 NBA historical games/844 player-games/78 exact starter-team groups; PropLine UTC-day hold usage_not_increased, 0 requests. Fixture red-green NHL 24h gap and mixed prewarm, 12/12 targeted (including preserved live paths and cap/read-failure fallback).\nDec25 23:52 PT shared candidateScope routed live and archive-only historical PP/shot readers through cross-source conflict checks; retained 6h live, 24h historical lookahead and 512-game cap with held IDs filtered on fallback. 32/32 local focused tests, production acceptance pending.",
-      "next": "Review chatgpt/nhl-cross-source-identity-dec25 hosted checks. Verify routine full-day and mixed retained-only prewarm readback. No extra source or schedule requests, no gate or frozen changes.",
+      "lastVerified": "Run 51262169939 job 158347086340 22:07 PT Dec22: 15 exact upcoming NBA games, 86 verified early official adverse rows, 1 free request, quota 978, no raw public rows. Foul profiles 56 games, 1,197 measured player games. Positive participation still absent.\nDec25 18:23 PT role run 51881679486: eight archive-only NHL events, zero near-game; archive-only PP wrapper not previously invoked. Combined local PP/role-window tests 23/23 on separate retained-only prewarm integration.\nDec25 19:04 PT post-#1592 actual NHL retained-only PP prewarm: 24 probes, 10 existing, 14 without retained evidence, zero new receipts and no provider calls. Mixed NBA historical prewarm two red regressions, 20/20 combined local; no live scope expansion.\nDec25 21:22 PT ordinary 51901913313 archive job 160467624741: 18 verified upcoming NHL, 0 near, 11 archive-only, 7 outside existing scope; 24 PP probes, 11 already archived, 13 without retained evidence; 152 shot readbacks/150 complete games/563 historical player profiles/31 defense profiles, 0 chronological xG profiles. 59 NBA historical games/844 player-games/78 exact starter-team groups; PropLine UTC-day hold usage_not_increased, 0 requests. Fixture red-green NHL 24h gap and mixed prewarm, 12/12 targeted (including preserved live paths and cap/read-failure fallback).\nDec25 23:52 PT shared candidateScope routed live and archive-only historical PP/shot readers through cross-source conflict checks; retained 6h live, 24h historical lookahead and 512-game cap with held IDs filtered on fallback. 32/32 local focused tests, production acceptance pending.\nDec26 08:03 PT local 26/26 combined tests for archive-only NBA cohorts with existing hourly claim, no near-game rotation or extra requests.",
+      "next": "Review chatgpt/2026-12-26-nba-starter-history-cohorts hosted CI, actual bounded archive-only scope and starter-index readbacks; no live scope expansion.",
       "dependsOn": "Owner Dec 22 priority; existing documented free PropLine authorization and PROPLINE_INJURIES=1. No changes to Models-owned paths, weights, frozen forecasts, qualification or production database."
     },
     {
@@ -818,7 +845,11 @@
         "scripts/nhl-pp-final-schedule.cjs",
         "test/nhl-pp-final-schedule.test.cjs",
         "docs/development-reports/2026-12-25-nhl-pp-schedule-conflicts.md",
-        "docs/development-reports/2026-12-25-nhl-pp-cross-source-conflicts.md"
+        "docs/development-reports/2026-12-25-nhl-pp-cross-source-conflicts.md",
+        "docs/development-reports/2026-12-26-nhl-pp-goal-roster-diagnostics.md",
+        "docs/development-reports/2026-12-26-nhl-pp-raw-proof-replay.md",
+        "docs/development-reports/2026-12-27-nhl-pp-shootout-marker-proof.md",
+        "docs/development-reports/2026-12-28-nhl-pp-goalie-blank-goal-proof.md"
       ],
       "prs": [
         1412,
@@ -826,10 +857,13 @@
         1449,
         1460,
         1502,
-        1506
+        1506,
+        1653,
+        1678,
+        1682
       ],
-      "lastVerified": "Dec 23 17:24 PT actual run 51462047255 job 159078151332: 4,115 retained finals, 189 inside 30d, 205 source scores, 183 exact matches, 6 clock misses, 8 targeted, 7 verified games/154 player charts/1,234 attempts, one tracking_play_box_disagreement, immutable digest a797badbd7ebbaa6cdf063f891c3518e77f04316b3c1d3009dd16a02f36db70d. 21 free role-source calls, zero paid. #1502 merged f5035ff3bce32e32d3a564971400228be76dd4cf; live receipt still pending. #1506 exact 8ae21178dfd9917cb2b23b4e121d6359dcb61ce8 13/13 local, hosted pending; actual trace #1430 comment 8016722564.\nDec25 18:11 PT actual 51868387664 five new verified, 1026 already retained, 9 exact failures/119 recent HTTP400 holds, no retries. Local PP readback isolation red/green, 17/17 combined integrated tests; no actual corrupted history game or incremental production coverage proven.\n#1591 merged f1be40682f68d04ad5a8bc6f711ef07ba33ecf1d after six applicable hosted workflows succeeded. Dec25 18:23 PT retained-only PP prewarm separate follow-up combined local 23/23, no real production coverage claimed.\nDec25 22:49 PT #1603 merged 4e62b2668a24f36f5008ea36be6f502ff3a5e9c1 after six applicable checks, one deliberate skip; ordinary expanded scope proof still pending. Three schedule conflict/clock regressions reproduced; 18/18 combined local schedule and existing PP suites on exact current main. Conflicting IDs remain quarantined across anchors and club selection; same instant and same pair accepted only with source readback intact. No actual production conflict or recovered row claimed.\nDec25 23:48 PT #1605 merged 4d40d0120363efc21abbf744ba3ffe3f94c8f67a after six applicable hosted checks. Follow-up red tests show a quarantined schedule can still be resurrected by an alternate retained position packet, and equivalent UTC spelling can drop a 36-player roster; 32/32 combined focused tests pass after conservative shared scope repair. No actual conflict occurrence inferred. Dec25 23:32 ordinary NHL special teams run 51915101576: five new verified archives, 14 HTTP400, 5 verified official fallback, 9 rejected (4 nonempty shootout fifth bucket, 2 team heading, 2 reconstructed-strength mismatch, 1 incomplete skaters); keep holds and quotas. No added provider requests.",
-      "next": "Review chatgpt/nhl-cross-source-identity-dec25 exact hosted checks/mergeability. Verify next ordinary PP and shot historical scope counts and immutable readback; no repeated requests or relaxation of 36-skater/score/TOI proof. Investigate actual fourth/fifth shootout schema from authorized retained evidence without replay.",
+      "lastVerified": "Dec 23 17:24 PT actual run 51462047255 job 159078151332: 4,115 retained finals, 189 inside 30d, 205 source scores, 183 exact matches, 6 clock misses, 8 targeted, 7 verified games/154 player charts/1,234 attempts, one tracking_play_box_disagreement, immutable digest a797badbd7ebbaa6cdf063f891c3518e77f04316b3c1d3009dd16a02f36db70d. 21 free role-source calls, zero paid. #1502 merged f5035ff3bce32e32d3a564971400228be76dd4cf; live receipt still pending. #1506 exact 8ae21178dfd9917cb2b23b4e121d6359dcb61ce8 13/13 local, hosted pending; actual trace #1430 comment 8016722564.\nDec25 18:11 PT actual 51868387664 five new verified, 1026 already retained, 9 exact failures/119 recent HTTP400 holds, no retries. Local PP readback isolation red/green, 17/17 combined integrated tests; no actual corrupted history game or incremental production coverage proven.\n#1591 merged f1be40682f68d04ad5a8bc6f711ef07ba33ecf1d after six applicable hosted workflows succeeded. Dec25 18:23 PT retained-only PP prewarm separate follow-up combined local 23/23, no real production coverage claimed.\nDec25 22:49 PT #1603 merged 4e62b2668a24f36f5008ea36be6f502ff3a5e9c1 after six applicable checks, one deliberate skip; ordinary expanded scope proof still pending. Three schedule conflict/clock regressions reproduced; 18/18 combined local schedule and existing PP suites on exact current main. Conflicting IDs remain quarantined across anchors and club selection; same instant and same pair accepted only with source readback intact. No actual production conflict or recovered row claimed.\nDec25 23:48 PT #1605 merged 4d40d0120363efc21abbf744ba3ffe3f94c8f67a after six applicable hosted checks. Follow-up red tests show a quarantined schedule can still be resurrected by an alternate retained position packet, and equivalent UTC spelling can drop a 36-player roster; 32/32 combined focused tests pass after conservative shared scope repair. No actual conflict occurrence inferred. Dec25 23:32 ordinary NHL special teams run 51915101576: five new verified archives, 14 HTTP400, 5 verified official fallback, 9 rejected (4 nonempty shootout fifth bucket, 2 team heading, 2 reconstructed-strength mismatch, 1 incomplete skaters); keep holds and quotas. No added provider requests.\nDec26 01:18 PT actual Models NHL PP history run 51924331893 reported 334 stored, 166 retained-source reuse, 248 existing special-teams games and 18 goal-identity-roster rejects (558 calls). Shared parser red→green diagnostic classifier with 33/33 focused regression tests; exact acceptance unchanged.\nDec26 02:10 PT #1617 merged c76f12d8; after owner directive, historical collector red tests reproduced unvalidated fifth-bucket deletion and a missing exact raw receipt for rejected triples. Strict shared parser preserved, new raw receipt and read-only audit; 24/24 focused tests passed. Old immutable history not rewritten; audit required before calling existing rows reverified.\nActual 02:13 PT 51932862637 / 160565622267 archive-only audit: 306/334 strict verified, 28 stored nonempty fifth held, 248 separate special-teams present, 18 raw locators unavailable, zero provider calls. Follow-up strict digest-and-clock proof gate plus main-only validation, 26/26 focused tests.\nDec27 16:04 PT ordinary role 52183749122 job161387301787: 7 verified tracking games/153 charts/1221 attempts, 1 tracking_not_present, 4148 retained finals/195 in30d/208 scores/184 exact match/8 targets. NHL 4 raw reuses without provider calls; 2 goalie credit summary invalid and 2 nonempty fifth SO single winner skater no assists EV, 3 identical in prewarm; zero new PP reads. No acceptance of missing independent goalie credit or shootout proof.\nDec27 21:53 PT: ordinary archive run 52227991228 job 161509351136: 192 eligible,24 probed,20 archived,1 claimed,2 no retained evidence,1 fifth SO bucket with exact winner skater/no assists/EV marker; zero recovered, zero requests. Exact-base local parser red→green candidate requires all 36 independent box and Event Summary ordinary goal/assist/point counts and tied played score with one scoreboard goal. 12 isolated parser test cases including new positive and five negative checks; collector/full suite still required. No inference from marker alone.\nDec28 01:56 PT actual post-#1669 role source 52269733367/job161644077661: 192 eligible,24 probed,22 already archived,0 missing,2 invalid exact fifth EV SO marker; both summary-credit-blank. Zero new PP games and provider requests. New red→green candidate permits blank only with independent explicit zero box G/A/P corroborated by complete ordinary goal list, all positive summary credits explicit, all nonblank exact. Unchanged strict roster, TOI, final/score/PP checks and goalie contract. 35/35 focused tests, not production evidence.\nDec28 11:18 PT ordinary 52362132633/job161966599240: 149 eligible, seven readbacks/252 rows, six raw reuses/six free requests; one same-team-goalie assist rejection goalie_summary_credit_blank. Prewarm also 2 games/72 rows, 1 same category, zero requests. Blank position unproved. #1678 exact ced58563d8fed20097db380a991673d6212930f2, 47/47 focused tests (red reproduced), narrow assist-only omitted G proof using explicit positive A=P and full independent 36-skater G/A/P, scoring/scoreboard and TOI evidence. No missing positive credit admitted, no actual recovery claimed.\nDec28 13:48 PT #1682 merged df068666 after five applicable hosted checked successes. Ordinary 52392081698/job162061000522 checkout exact df068666, 13:52 PT counts: 173 eligible and inspected, 162 existing receipt marker skips, 11 pre-existing daily claim skips, 0 new claims, 0 requests, 0 new readbacks. No incorrect no-op claim; no new PP archive verification this run.",
+      "next": "After fresh hosted checks merge PR #1618 and run main validate_only (no providers) to write/verify proof receipts for the 306/28 split. Check the next scheduled V5 coverage and do not count held/absent/late proofs. Recover 18 raw locators only through bounded authorized archive access; no new source pulls merely for diagnosis. Preserve frozen models and the qualification gate. PR #1653 head 4dcca118600b91997969620eb9fc888b42ab8456 (47/47 local), diagnostics only, ordinary and retained replay of same-team goalie credit and nonempty fifth shootout bucket holds; hosted checks and real subreason counts required.\nScoped branch chatgpt/2026-12-27-nhl-pp-shootout-marker-proof; merge only exact complete hosted CI and clean overlap; verify existing ordinary archive-only replay real 36 skaters, no refetch or player shootout points. Post-merge #1668 ordinary run 52251460865 still held two structurally exact markers and two goalie credit rows; 33/33 local tests for bounded independent credit substages on chatgpt/2026-12-28-nhl-pp-credit-proof-substages. No evidence relaxation; recheck applicable hosted CI, merge only eligible, observe next archive-only attempt without repeating provider requests.\nBranch chatgpt/2026-12-28-nhl-pp-explicit-zero-credit-proof: review exact applicable hosted CI and current claim/base; merge only clean and outside protection. Verify actual retained games/36-row digests in next ordinary archive-only replay; no repeat source requests, no assumption about goalie games, no qualification change.\nReview #1678 exact hosted checks, fresh ownership/no conflict, merge eligible only; ordinary retained replay verifies source/game digests, no duplicate provider requests or qualification changes.\nKeep existing claims and ordinary caps. Next normal eligible new game source/readback; no forced same-day reclaims.",
       "dependsOn": "Existing documented free PropLine plays route with on_court by default; existing official NHL final sources and original immutable receipts, no additional paid calls, no source rights expansion."
     },
     {
@@ -888,18 +922,23 @@
         "docs/development-reports/2026-12-23-nba-starter-receipt-diagnostics.md",
         "src/nba-expected-starter-research.cjs",
         "test/nba-expected-starter-research.test.cjs",
-        "docs/development-reports/2026-12-23-expected-nba-starter-minutes-research.md"
+        "docs/development-reports/2026-12-23-expected-nba-starter-minutes-research.md",
+        "docs/development-reports/2026-12-26-nhl-historical-preview-slot-diagnostics.md",
+        "docs/development-reports/2026-12-26-nba-starter-history-union.md",
+        "docs/development-reports/2026-12-28-nhl-preview-absent-receipt-cache.md"
       ],
       "prs": [
         1479,
         1483,
         1489,
         1500,
-        1530
+        1530,
+        1685
       ],
-      "lastVerified": "Actual post-#1500 Discord 51487031544 job 159118644046 at 18:11 PT: 2,254 exact NBA projection research offers, 914 projected-starter offers, 303 adverse/conflicting, 611 measured history, 179 starter/bench-supported projections changed vs neutral minutes, 3,923 starter/657 bench offer-history sample incidences (not unique games), 3 teams/15 projected starters. 11/11 historical starter team reads verified, 67 starter rows, no positive participation/confirmed lineup, 0 scored lineup adjustments, 418 exact sportsbook matches and zero same-score eligible or verified fits. 36 confirmed incomplete research messages, no qualified batches. 18:34 role 94 expected, 19 adverse, no explicit roster; 3 free requests, stopped free_quota_unverified, no retry; zero paid.\nDec24 04:35 PT actual Discord 51584963952: 2,615 NBA lookup offers, 10/10 historical teams verified, 65 starter rows, 73 historical roles, zero current projected starters and no same-score fits. #1530 merged 11aa6516 at 04:48 PT after all applicable hosted tests; separates historical matched workload denominators from current projection gate, postmerge readback pending.\nDec25 18:11 PT same-owner scoped NHL live caller uses isolated per-game PP readback, explicit fixed counts; tested within exact readback isolation branch, not a current projected workload or participation claim.",
-      "next": "Continue historical and current verified role evidence. Pending projected minutes not confirmed participation, not probability changes. Independently validate prospective playing-time effects using exact grade clocks. Diagnose zero supported current conditions without converting projections into lineups; standard/Goblin full-context gates unchanged.",
-      "dependsOn": "Existing claimed scripts/research-nba-reconciled-fouls.cjs and tests; latest active Claude lanes and all open PR paths checked; no current competing claim on these three paths. Prior broad blocked temporary claim is not used as authority."
+      "lastVerified": "Actual post-#1500 Discord 51487031544 job 159118644046 at 18:11 PT: 2,254 exact NBA projection research offers, 914 projected-starter offers, 303 adverse/conflicting, 611 measured history, 179 starter/bench-supported projections changed vs neutral minutes, 3,923 starter/657 bench offer-history sample incidences (not unique games), 3 teams/15 projected starters. 11/11 historical starter team reads verified, 67 starter rows, no positive participation/confirmed lineup, 0 scored lineup adjustments, 418 exact sportsbook matches and zero same-score eligible or verified fits. 36 confirmed incomplete research messages, no qualified batches. 18:34 role 94 expected, 19 adverse, no explicit roster; 3 free requests, stopped free_quota_unverified, no retry; zero paid.\nDec24 04:35 PT actual Discord 51584963952: 2,615 NBA lookup offers, 10/10 historical teams verified, 65 starter rows, 73 historical roles, zero current projected starters and no same-score fits. #1530 merged 11aa6516 at 04:48 PT after all applicable hosted tests; separates historical matched workload denominators from current projection gate, postmerge readback pending.\nDec25 18:11 PT same-owner scoped NHL live caller uses isolated per-game PP readback, explicit fixed counts; tested within exact readback isolation branch, not a current projected workload or participation claim.; Dec26 10:53Z: locally reproduced historical NHL preview slot JSON failure aborting valid archive reads. Current preview absence independently skips history by design; no evidence of a live corrupt slot. Narrow archive-only repair and diagnostic tests on chatgpt/nhl-historical-preview-slot-diagnostics-20261226-0253; targeted history and fresh summary diagnostics passed. No actual coverage acceptance.\nDec26 04:00 PT post-#1620 run 51943315713 actual fresh context: NHL 3818 lookups, 6408 historical role packet rows, 0 current previews, nhlHistorySkippedNoCurrentPreview=1 (not a transport failure); no lineup scores. At 04:33 PT run 51947656446 NBA 5112 lookups, 4831 historical minute offers, all 5112 matched historical role, 22/29 team profiles and 177 team-game rows, 0 >=3 starter and >=3 bench support, 0 expected lineups or projected minutes. Exact source locally returns only newest team index, discarding complementary valid prior immutable historical packets. Red fixture [101] vs [101,102,103]; 21/21 targeted after bounded historical-only union, shared packet memo, same original 24h index window and verified clocks. No actual expanded production coverage claimed.\nDec28 #1685 merged 1454c74088709ee6fdb7eb2f6da23cf8706e43c4 after 5 applicable hosted checks, 11/11 local: no negative receipt memoization, exact positive cache and cutoff retained. Actual postmerge later-cutoff shared-archive receipt recovery pending. Premerge 52408401651 15:36 PT NHL 1 current preview packet,48 historical/3200 projected roles,162 PP games/5832 rows,7 scores/6 changed, zero positive fits; NHL unavailable in later 52408878556. Do not claim cache caused previous zero current preview.",
+      "next": "Review exact PR CI and merge if green; read ordinary fresh context diagnostic counts before/after (nbaStarterRows, historicalStarterBenchSupportedOffers, projected starters/minutes). Only up to three verified distinct profiles within six preceding hourly slots after newest, original 24h window; existing source and qualification unchanged. Continue current lineup/injury/PP/consensus recovery and independent grade joins.",
+      "dependsOn": "Existing claimed scripts/research-nba-reconciled-fouls.cjs and tests; latest active Claude lanes and all open PR paths checked; no current competing claim on these three paths. Prior broad blocked temporary claim is not used as authority.",
+      "branch": "chatgpt/nba-starter-history-union-dec26-0452"
     },
     {
       "task": "RP-PUBLIC-MATCHUP-DETAIL-63 / RP-LIVE-LINEUPS-01 — NFL CURRENT DIGEST-BOUND DETAIL SOURCE",
@@ -1038,6 +1077,168 @@
       "next": "Verify hosted applicable checks then merge clean exact head, inspect subsequent ordinary watchdog receipts; no duplicate run or new source requests.",
       "dependsOn": "Current main and all lane claims/open head changed paths checked before scoped writes. Existing watchdog schedule and frozen grading preserved.",
       "prs": []
+    },
+    {
+      "task": "RP-PENDING-BACKLOG-128 / RP-PAPER-DAILY-GRADE-65 — ACTIVE NFL NATIVE SOURCE READINESS",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/public-nfl-native-history.py",
+        "test/test_public_nfl_native_history.py",
+        "docs/development-reports/2026-12-26-nfl-native-readiness.md"
+      ],
+      "prs": [],
+      "lastVerified": "Dec 26 00:14 PT pending backlog report 9,591 NFL overdue missing exact official final observations, 28,049 future/recent across sports, zero exact recovery. Native public intake #51913540927 reported 228 completed schedule scores and 15,576 player-game rows at Dec25 23:13 PT. No source lag stage established beyond archive absence. Three focused fixture cases and existing native suite 7/7 pass; attempted feed cannot replace an earlier accepted final/player-market packet with omissions or contradictory keys; counts-only due schedule-vs-weekly-source diagnostics.",
+      "next": "Check exact current PR hosted CI and clean mergeability, no competing native history job; observe next eligible existing production native intake counts by UTC start date and exact source stage. Keep Models-owned grading and frozen prediction paths unchanged; never infer final or DNP from elapsed kickoff alone.",
+      "dependsOn": "Existing public nflverse-native schedule, weekly stats and roster fetch only; no extra request, payment, protected-window mutation, private repository or model change."
+    },
+    {
+      "task": "RP-LIVE-LINEUPS-01 / NHL-OFFICIAL-PREVIEW-11F7D-SHAPE",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/independent-nhl-preview-parser.py",
+        "test/independent-nhl-preview-11f7d.test.cjs",
+        "docs/development-reports/2026-12-26-nhl-preview-11f7d.md"
+      ],
+      "prs": [],
+      "lastVerified": "Exact main parser 826895cca3b3b34cd121e52b82762a012d3a6c54; isolated red 20 vs 39 assigned projected roles in explicit 11F/7D fixture. Candidate 10/10 Python and 8/8 Node tests incl unchanged collector readback, no source requests. Unassigned seventh defender remains unassigned; no positive participation or PP claim. #646 touches collector and old test, not these paths.",
+      "next": "After this claim passes hosted checks and merges, recheck active claims/open PR exact paths and main; publish parser + standalone test + separate evidence report. Verify actual ordinary source/immutable readback before acceptance; no projection promotion.",
+      "dependsOn": "Existing NHL official preview source and collector; Models' source-collector handoff; no change to collector, workflow, gate, frozen forecasts, cost, schedule or private source."
+    },
+    {
+      "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 — NHL SHOT-QUALITY SHOOTOUT / RETROSPECTIVE REPLAY",
+      "paths": [
+        "src/nhl-official-shot-quality-research.cjs",
+        "test/nhl-official-shot-quality-research.test.cjs",
+        "scripts/audit-nhl-shot-quality-context.cjs",
+        "test/audit-nhl-shot-quality-context.test.cjs",
+        "docs/development-reports/2026-12-26-nhl-nba-context-archive-recovery.md",
+        "docs/development-reports/2026-12-27-three-sport-context-recovery.md"
+      ],
+      "status": "active",
+      "prs": [],
+      "lastVerified": "Dec26 actual 51972189146 150 complete games, 3267 geometric danger attempts, 31 defenses, fitReady 12262 shots, one genuine historical holdout only; now parser recognizes exact shootout and retrospective replay separately with 31 targeted local passes.\nDec27 20:25 PT owner requests all three sports; 5 red / 51 focused green, source-only NHL exact non-SO team totals where geometry incomplete, NFL same-host dedupe and nearest article priority, NBA exact scalar IDs and event-scoped latest receipt. Existing caps, gates, frozen revisions preserved. See docs/development-reports/2026-12-27-three-sport-context-recovery.md. Hosted CI and ordinary measured readback required; no task complete.",
+      "next": "Publish checked scoped code/test and evidence; verify exact head CI and ordinary source/readback. Preserve original normalized non-SO docs, non-SO matchup scope, genuine temporal and qualification rules, no added provider traffic."
+    },
+    {
+      "task": "RP-NFL-UPCOMING-CONTEXT-SHADOW-01 / RP-CURRENT-01-NFL-WEATHER-FORWARD-01 — EXACT PER-GAME WEATHER RECEIPT",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/morning-nfl-upcoming-context.cjs",
+        "test/morning-nfl-upcoming-context.test.cjs",
+        "docs/development-reports/2026-12-26-nfl-weather-exact-scope.md"
+      ],
+      "prs": [],
+      "lastVerified": "Dec 26 11:51 PT: exact original source 53675660 / test e8e2a9c5; reproduced 3 regression failures (kickoff or directional matchup changes inherit old weather, unrelated fresh game masks stale matching receipt, same-ID schedule changes collide on marker). Candidate 12/12 shadow + existing source 5/5 offline. Ordinary run 51989651455 skipped stale upstream weather receipt; not proven caused by reproduced bugs.",
+      "next": "Merge separately checked claim; recheck exact source/paths and publish narrow consumer/test/report PR. Confirm real production exact fresh per-game receipt or explicitly held no-match/stale. No source refetch, no adjustment or validation promotion.",
+      "dependsOn": "Existing immutable weather archive readPackets; Models' venue registry/collector/workflow/test explicitly excluded; no new source request, paid usage, recurring job, frozen model or qualification change."
+    },
+    {
+      "task": "RP-CURRENT-01-MATCHUP-FORWARD-01 / RP-FULL-CONTEXT-MODEL-78 — TEAM MATCHUP SOURCE FAILURE DIAGNOSTICS",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/morning-team-matchup-paper.cjs",
+        "test/morning-team-matchup-paper.test.cjs",
+        "docs/development-reports/2026-12-27-team-matchup-source-failure.md"
+      ],
+      "prs": [],
+      "lastVerified": "Dec27 06:11/06:27 verified NHL freeze had zero as-of team matchup coverage; actual source run 51986830814 Dec26 reported matchup_packet_unavailable. Existing catch hides source/receipt/validation/readback stage. Local exact source mock-archive/client tests red then 6/6 green; not live. No exact path changes in any open PR.",
+      "next": "After claim CI/merge and refreshed overlap checks, publish tested narrow diagnostics preserving status/receipt contract, no source-route expansion, no retry, no score or frozen changes. Verify ordinary collector actual status and diagnose genuine missing receipt.",
+      "dependsOn": []
+    },
+    {
+      "task": "MORNING-CAPTURE-READINESS-SCHEDULE-DIAGNOSTICS",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/capture-readiness.cjs",
+        "test/capture-readiness.test.cjs",
+        "docs/development-reports/2026-12-27-capture-readiness-schedule-diagnostics.md"
+      ],
+      "prs": [],
+      "lastVerified": "Actual pre-capture readiness 52115302789 NHL 13/14 missing one later game; bounded shared discovery and CDN403 did not repair missing schedule. Local exact matcher tests 8/8 green; distinguish pair/clock, partial vs verified empty, no extra source call. No exact path overlap with other open PRs or active lane paths.",
+      "next": "After checked coordination merge, push scoped candidate and run full applicable regression, then verify ordinary safe pre-capture readiness receipt; no disruption to active 9AM capture, no extra attempts or source rights change.",
+      "dependsOn": []
+    },
+    {
+      "task": "RP-LIVE-LINEUPS-01 / RP-FULL-CONTEXT-MODEL-78 — NBA FALLBACK EXPECTED-FIVE AND NFL NEWS DISCOVERY",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/dunk-nba-lineup-backup.cjs",
+        "test/dunk-nba-lineup-backup.test.cjs",
+        "src/nfl-lineup-role-source.cjs",
+        "test/nfl-lineup-role-source.test.cjs",
+        "docs/development-reports/2026-12-27-context-source-recovery.md",
+        "docs/development-reports/2026-12-27-three-sport-context-recovery.md"
+      ],
+      "prs": [
+        1652
+      ],
+      "lastVerified": "40/40 focused tests passed locally. Actual source run 52133950756; NBA fallback allowance unverified; 114 expected NBA / 801 expected NFL / 0 confirmed. No new provider requests. Code isolates only existing source lanes, no frozen models.\nDec27 20:25 PT owner requests all three sports; 5 red / 51 focused green, source-only NHL exact non-SO team totals where geometry incomplete, NFL same-host dedupe and nearest article priority, NBA exact scalar IDs and event-scoped latest receipt. Existing caps, gates, frozen revisions preserved. See docs/development-reports/2026-12-27-three-sport-context-recovery.md. Hosted CI and ordinary measured readback required; no task complete.",
+      "next": "Hosted checks; merge only all applicable checks succeed outside protected windows; first real approved free fallback and exact NFL source receipt required; no checkoff from local/CI alone.",
+      "dependsOn": []
+    },
+    {
+      "task": "RP-CHALLENGER-V5-124 / RP-FULL-CONTEXT-MODEL-78 — NFL PBP CLOCK-BUDGET RECOVERY",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/v5-nfl-pbp-archive.cjs",
+        "test/v5-nfl-pbp-archive.test.cjs",
+        "docs/development-reports/2026-12-27-nfl-pbp-clock-budget-recovery.md"
+      ],
+      "prs": [
+        1666
+      ],
+      "claimedAt": "2026-12-28T05:06:31.084Z",
+      "lastVerified": "Production paired evaluation 52216140289 hit 16MB archive budget (7 packets / 36 dates), no promoted advanced factor weights; production runs 52227991228 and 52228034849 verified source recovery. Exact-base local red 3/3, positive 3/3. No exact overlap across all 28 open PRs or lane claims. Initial 4,230-test hosted full suite found one exact DST key order regression (52228992944), fixed descending metadata reads and preserved established empty diagnostics schema without altering Models test; focused adjacent 14/14 passed. New head CI required.",
+      "next": "Hosted CI; merge only if every applicable check passes; next normal evaluation must verify actual eligible versus covered offer clocks and unchanged qualification/frozen predictions. No extra provider calls or roadmap completion.",
+      "dependsOn": []
+    },
+    {
+      "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 — NBA EXPLICIT FOUL-DRAW SOURCE",
+      "status": "active",
+      "owner": "chatgpt",
+      "paths": [
+        "src/nba-explicit-foul-draws.cjs",
+        "scripts/collect-nba-espn-history.cjs",
+        "scripts/research-nba-reconciled-fouls.cjs",
+        "scripts/v5-prior-profile-evidence.cjs",
+        "test/nba-explicit-foul-draws.test.cjs",
+        "docs/development-reports/2026-12-27-nba-explicit-foul-draw-recovery.md",
+        "docs/development-reports/2026-12-28-nba-espn-minute-precision-replay.md"
+      ],
+      "prs": [
+        1667,
+        1675
+      ],
+      "lastVerified": "Exact-base collector integration red, 28/28 local focused tests green. No competing exact paths, no new requests. Existing source/profile/sidecar owned ChatGPT. Same ESPN authorized retained summary; exact explicit text and full PF event reconciliation, 5 complete games, separate research-only metric; no probability/weight or frozen edits.\nDec28 10:48 PT #1675 exact 93eac7613e2f26ad84d0adde15f02cf85eddb0eb, red→green boundary regression; 37/37 focused local. Prior ordinary role 52330135622 held one minutes mismatch; old cause unproven. New immutable collector source precision survives same tolerance replay; original legacy mismatch remains held.\nDec28 11:48 PT #1675 merged bac034b0 after five applicable checks. Ordinary 52371675763/job161991423413 on a4be56ec reported 57/60 games, 601 player-game records, two missing, one held legacy_difference_exceeds_rounding. This hold is not a rounding-sized difference; no recovered legacy game claimed. 57 exact-five historical team-game proofs, four indexed teams; no repeat requests.",
+      "next": "Hosted checks #1667 then merge only if green and clean; verify next normal eligible new ESPN game summary source counts, separate complete profile readbacks. Old raw details absent; do not refetch old receipts or infer unobserved beneficiary. No roadmap checkoff.\nRecheck #1675 exact head, all applicable hosted CI and fresh overlap; merge eligible only, then inspect ordinary source/starter/foul readbacks and minuteReplayDetails without re-requesting held legacy game.\n#1675 deployed; retain actual nonrounding hold and inspect only ordinary new precision captures/readback.",
+      "dependsOn": []
+    },
+    {
+      "task": "RP-LIVE-LINEUPS-01 / RP-FULL-CONTEXT-MODEL-78 — NHL ANNOUNCED GOALIE SOURCE RECONCILIATION",
+      "status": "blocked",
+      "owner": "chatgpt",
+      "paths": [
+        "scripts/independent-nhl-preview-parser.py",
+        "test/nhl-explicit-goalie-source.test.py",
+        "scripts/collect-independent-nhl-preview.cjs",
+        "test/independent-nhl-preview.test.cjs"
+      ],
+      "prs": [
+        1654,
+        646
+      ],
+      "lastVerified": "Draft parser #1654 all six applicable hosted checks passed, no source collector integration. #646 exact collector hunk changes only two raw-string clock comparisons to exact instants; present main still compares strings. Existing collector discards raw preview and only hashes it, so prior receipt cannot be reparsed for announced goalies. No active other lane exact source collector claim; unresolved old PR path overlap must be explicitly scoped. No source retry or inferred goalie.",
+      "next": "Ask existing #646 coordination owner to isolate/release collector/test exact clock hunk, carry original intent into dedicated scoped change with digest-bound restricted raw named announcement proof, exact roster, game, team, report & readback before T-15, source conflict holds, reuse existing capped calls; integrate independent prior role reader with Models after agreement. No stale broad merge, no new provider or forecast weight.",
+      "dependsOn": [
+        "Explicit scope resolution #646; no competing substantive edits"
+      ]
     }
   ],
   "handoffs": [
@@ -1456,6 +1657,110 @@
       "request": "Role 51853188061 at 14:23 PT reported no_actual_parent_rows despite verified source coverage. Current scripts/v5-pregame-rescore.cjs (your claim) selects and joins freeze by platform/offerId/asOf, and legacy rescore row does not retain playerId/eventId/team/opponent. Please inspect the actual pregame rescore receipt counts/clocks, fail closed on conflicting exact market/tier/line/start and freeze identity, retain exact as-issued player/event/team/opponent for new research-only parent rows, validate against original immutable snapshot/freeze/hold, and preserve legacy/no-backdating and frozen V1–V4 gates. ChatGPT role consumer branch adds counts-only selection and binding stages, rejects any explicit conflicting parent identity and separately counts legacy-identity-absent rows; no producer edit or permission to change probabilities. No duplicate dispatch.",
       "status": "open",
       "createdAt": "2026-12-25T22:53:14Z"
+    },
+    {
+      "id": "cg-20261226-nhl-pp-history-rejected-source-replay",
+      "to": "claude-models",
+      "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124",
+      "request": "Actual run 51924331893: 334 stored, 166 retained source triples, 248 specialTeams, 18 nhl_pp_goal_identity_roster. ChatGPT adds allowlisted failureDetail categories to shared P.parse with unchanged holds. Please use P.countFailureDetail in your historical collector and replay retained rejected triple bytes (verify digests/source provenance and actual availability, no provider refetch or daily-claim deletion). Current withoutShootoutGoals unconditionally removes a nonempty SO bucket before P.parse; exact shared parser deliberately holds these buckets. Validate the actual retained official schema and independent SO metadata/tiebreaker identity; do not silently strip unknown rows. Also ensure historical V5 load rehashes/reparses bound raw source, exact 36 skaters/identity/clock/TOI and immutable receipt, including retained-source lineage; current basic game JSON checks alone are not source replay. Do not rewrite frozen predictions, backdate recovered evidence or claim independently graded effects.",
+      "status": "open",
+      "createdAt": "2026-12-26T09:52:01Z"
+    },
+    {
+      "id": "cg-20261226-nfl-inactives-event-partition",
+      "to": "claude-models",
+      "task": "RP-LIVE-INJURIES-01 / NFL-SUNDAY-0915-WINDOW-EXCEPTION",
+      "request": "Exact main scripts/context-holds.cjs nflInactives currently selects an exact matchup article by teams/clock but returns ALL archive rows for the offer's team, permitting another game's listed player to become an adverse hold. Local synthetic repro with second same-team article: current 2/11 pass, candidate 11/11. Please own repair under your active context-holds scope: reconstruct existing v1 writer's contiguous article row partitions using article.rows, verify exact total/each teams/countsByTeam, unmatched or duplicate names fail closed, require unique two-team matching article with pub<=fetch<=observed<kickoff and pub within four hours; return only selected article's team rows. Keep omission never confirms participation. If no valid unique partition, hold unknown, do not infer absent players or modify frozen forecasts. Candidate and tests available in ChatGPT scratch; no repo changes to your path. Verify actual immutable current-context results after implementation; fixture is not live impact proof.",
+      "status": "open",
+      "createdAt": "2026-12-26T18:48:46Z"
+    },
+    {
+      "id": "cg-20261226-esports-production-five-priorities",
+      "to": "claude-esports",
+      "task": "ESPORTS-CS2-LOL-FORECAST-ARCHIVE / ESPORTS-DOTA-PENDING-8",
+      "request": "Continue your owned writer/source lanes: obtain exact independent organizer evidence for CS2 changed-team-ID cases (301 decided held); Dota strict 12 legacy order unverified and 22 order evidence missing, no inferred ordering or manufactured matches; Valorant current clock binding stays at 90 minutes. LoL new reader uses existing writer contract, needs ordinary genuine nonempty archive readback when in-season offers appear. ChatGPT changes reader/tests only; do not duplicate, widen gates or refreeze. See Dec 26 counts-only report.",
+      "status": "open",
+      "createdAt": "2026-12-26T19:35:05Z"
+    },
+    {
+      "id": "cg-20261226-nhl-nba-role-production-recheck",
+      "to": "claude-models",
+      "task": "NHL/NBA current roles and V5 context",
+      "request": "NHL parser PR #1627 fixes projected 11F/7D layouts; ordinary postmerge exact identity readback still required and projections never confirm actual participation. PP audit 306 strict stored verified, 18 raw unavailable, no new rows. NBA latest historical starter evidence 126 sufficient offers, zero confirmed current starts/minutes. Please continue your owned context-holds/scoring lane; independently verify paired prospective lift, do not activate unverified weights. NFL previous 9,591 missing-finals backlog now zero in ordinary audit 51984513460. Details in Dec 26 counts-only report.",
+      "status": "open",
+      "createdAt": "2026-12-26T19:35:05Z"
+    },
+    {
+      "id": "cg-20261226-nhl-nba-further-live-role-context",
+      "to": "claude-models",
+      "task": "RP-FULL-CONTEXT-MODEL-78 / RP-LIVE-LINEUPS-01",
+      "status": "open",
+      "createdAt": "2026-12-26T20:07:04Z",
+      "request": "User directs remaining NHL and NBA issues immediately. Current actual NHL shot archive 150 complete games, 3267 geometric danger attempts, 31 defense profiles and 1 genuine historical heldout; ChatGPT repairs SO parser and adds distinct retrospective diagnostics; NBA foul archive 6/16 rate teams, ChatGPT repairs capped balanced historical selection. Please retain live V5/scoring lane and verify current starter/minutes and usage, power-play and position coverage after existing provider reset and exact near-game runs. Pick-and-roll defense requires explicitly tagged verified play type, not generic shot zones; no source-rights bypass, no unverified weights, frozen changes or duplicate collection. Evidence report docs/development-reports/2026-12-26-nhl-nba-context-archive-recovery.md."
+    },
+    {
+      "id": "cg-20261227-later-identity-opportunity",
+      "to": "claude-infrastructure",
+      "task": "RP-PUBLIC-MATCHUP-DETAIL-63 / RP-DISCORD-EXTERNAL-127-GOBLIN-WATCHLIST",
+      "status": "open",
+      "createdAt": "2026-12-27T15:49:28Z",
+      "request": "Run 52122750122 job161175164060 recorded original PP NBA 6334/6491 matched (26 missing,131 conflicts); laterIdentityDiagnostics from zero newer verified events incorrectly labels all 6491 as identity_event_not_matched/noTeamPair. Later audit only: distinguish no_new_verified_identity_events, zero evaluated, unassessed denominator; preserve genuine later join and immutable original clocks. Local red→green 4/4 exact roster matcher. scripts/multisport-board-model-intake.cjs and test overlap #646 and active infrastructure claim; coordinate exact scoped release or carry repair, do not merge competing paths. No provider requests or qualification change."
+    },
+    {
+      "id": "cg-20261227-supervisor-pre-capture-receipt",
+      "to": "claude-infrastructure",
+      "task": "automation: workflow failure supervisor",
+      "status": "open",
+      "createdAt": "2026-12-27T15:49:28Z",
+      "request": "Pre-capture readiness 52115302789 13/14 NHL unresolved. Supervisor 52115595117 dispatched 52115709782 default context mode which published protected_morning_window, not the failed readiness mode. Exact local red test shows any later green run presented recovered_by_later_run. Require same mode/date/slot verified artifact receipt and correct workflow inputs, no protected/outside skip recovery. Until proof exists alert-only; no duplicate dispatch or capture/provider retry. Scope scripts/workflow-failure-supervisor.cjs and test remains Infra."
+    },
+    {
+      "id": "cg-20261227-nhl-pp-legacy-proof-recovery",
+      "to": "claude-models",
+      "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 — NHL PP history legacy proof coverage",
+      "status": "open",
+      "createdAt": "2026-12-27T18:41:12.462Z",
+      "request": "Preserve active Models claim on scripts/nhl-power-play-history.cjs. Existing collector skips prior game key before strict-proof check; audit requires original raw digest, so unavailable older raw leaves legacy records held. Assess actual stored/unverified counts and retained raw; for irrecoverable bytes design separately keyed newly observed exact packet, new digest and actual readback clock, without altering legacy/held record or backdating. Existing claims/budget, safety/final proof unchanged. Current role run 52133950756 five PP games / 180 rows; 2 nonempty SO buckets and 1 goalie credit held. No weakening, no competing edits. See docs/development-reports/2026-12-27-context-source-recovery.md."
+    },
+    {
+      "id": "cg-20261227-nba-tracking-no-frame-disposition",
+      "to": "claude-models",
+      "task": "RP-CURRENT-01-ODDS-DFS-CONTEXT-01 / RP-FULL-CONTEXT-MODEL-78",
+      "status": "open",
+      "createdAt": "2026-12-27T18:50:19Z",
+      "request": "Dec 27 07:45 immutable run 52132382939: 4 verified NBA tracking packets / 22 games / 495 player rows; separate archive-wake 09:11/09:28 output had zero tracking-frame predictions. scripts/nba-shot-zone-paper.cjs prepareTracking passes null diagnostics to prepareFrame despite exact inadequate player/opponent/reference games and zone attempts reasons. Your active claim and older #583 overlap: please add finite counts per tier/market/frame at exact forecast clock, preserve all sample thresholds, frozen defaults and actual feature rates. Do not assume coverage failure cause before real reason counts. Coordinate morning-paper-research overlaps #1028/#579/#576. No new source calls, no forced weight or promotion."
+    },
+    {
+      "id": "cg-20261227-nfl-overdue-discovery-resident-guard",
+      "to": "claude-models",
+      "task": "RP-PENDING-BACKLOG-128 / RP-PAPER-DAILY-GRADE-65",
+      "status": "open",
+      "createdAt": "2026-12-28T00:52:28Z",
+      "request": "Actual data/pending-backlog.json 00:14Z: 10555 NFL Dec27 UTC unresolved, 9477 ready_decided+20 ready_tie, 1058 missing_exact_official_final, 32163 future/recent separately. No exact recovery: older intraday discovery required9497; 4 target dates resident_memory_guard,10 probes missing,0 source reads. Verify existing worker/targeted archive isolation, exact source/clock and immutable append, not raise budget blindly. Missing exact finals: genuine participation/market proof only. Existing Models claim respected. #1001 comment 8134810300."
+    },
+    {
+      "id": "cg-20261228-nhl-goalie-preview-proof-scope",
+      "to": "claude-infrastructure",
+      "task": "RP-LIVE-LINEUPS-01 / RP-FULL-CONTEXT-MODEL-78 — NHL ANNOUNCED GOALIE SOURCE RECONCILIATION",
+      "status": "open",
+      "createdAt": "2026-12-28T05:33:21.381Z",
+      "request": "Please acknowledge scoped #646 collector/test release or carry its two exact-instant lookup hunks plus targets() same-instant conflict prevention into a dedicated proof integration for draft #1654; no stale broad merge. Current collector retains only source digest, not raw preview; named goalie source requires immutable restricted article/reparse, exact game/roster/timestamp, no conflicting evidence, before T-15. Reuse existing capped scheduled source calls, not a second provider fetch. Models retains live scorer; source announcement is not actual participation or promotion."
+    },
+    {
+      "id": "cg-20261228-qualification-reporter-oom",
+      "to": "claude-models",
+      "task": "RP-PAPER-DAILY-GRADE-65 / RP-GOBLIN-PROBABILITY-129 / RP-QUALIFICATION-ARTIFACT-130",
+      "status": "open",
+      "createdAt": "2026-12-28T15:50:10Z",
+      "request": "Third actual report heap failure 52312571779/job161794201692 (15:06:52Z; wrapper skipped despite green), after 52300105390 and 52302268744. Latest published qualification 08:16Z 104 basic gate slices/62 beating neutral/0 independently calibrated/modelApproved false. Exact tested complementary patches and base blobs in #1672 comment 8155779327. Opt-in qualification grade projection + phase counts; per-appearance shared calibration proof and offered side evidence, probability retained per model and completed group released. Combined 65/65 local tests; synthetic retained heap 346→39 MiB and 487→240 MiB; actual OOM stage still unknown. Models owns reporter/core/both tests, ChatGPT owns loader; integrate in one scoped reviewed PR with existing loader owner or explicitly release exact paths. Preserve all gates and frozen rows; no extra provider calls, job dispatch, heap or time bump. Fresh main blob and overlap check, all applicable CI, ordinary actual phase logs and fresh published report proof before acceptance. No production fix claimed.\nDec28 10:49 PT repeated actual 52344814140/job161899135077 heap 4039.4MiB near fatal 09:52:57 PT; wrapper model_qualification_skipped at 09:53:27. Tier 52328487504/job161949956178 actually published immutable 91e60fc44ba0dd2a28c526993dbd49ac6401896b at 10:41 PT after six workers and parity. Distinct report: 31,822 Goblin /65,861 Demon /15,926 UD alternate rows; no full-context qualification. Preserve common cohorts; no treating reserve denominators across model revisions as identical. Backlog 10:00 PT 2968, 2966 future/recent, 2 exact NFL player finals absent. Active ordinary 52356629792; no duplicate.\nDec28 11:33 PT actual repeat 52356629792/job161950003606 fatal 11:32:21, wrapper skipped 11:33:04. Existing local tested complementary implementation retained; no ownership release observed. Separate context report succeeded at 1962MiB, not pregame holds. Backlog 10:46 PT 14825 including 14823 future/recent and two absent NFL player finals (one receiving yards, one receptions); do not infer settlement."
+    },
+    {
+      "id": "cg-20261228-pregame-context-holds-oom",
+      "to": "claude-models",
+      "task": "RP-FULL-CONTEXT-MODEL-78 / NFL-SUNDAY-0915-WINDOW-EXCEPTION",
+      "status": "open",
+      "createdAt": "2026-12-28T15:56:28Z",
+      "request": "Actual pregame context holds job 52328550021/161841356132 exited 134 OOM at 15:49Z, not the separate successful context report. Models owns scripts/context-holds.cjs (exact blob 60968fe455433f40c2333cbcb427892f690c41b0). Tested local grade projection before retained teammate/roster history plus counts-only phase instrumentation, and compatible opt-in marketHistoryOnly loader extension preserving prior full weak-market outputs and exact conflicts/participation. 4/4 standalone and 32/32 combined tests; stage of production OOM still unknown. Precise patches and test in #1673 comment 8155878373. Coordinate with existing grade loader owner; integrate or explicit release exact scope. No changes to cutoffs, frozen rows, probability, source rights or quota; no duplicate dispatch. Verify ordinary phase logs and genuinely new immutable holds/reforecast evidence. Current ordinary 52328709436 sent 62 labelled incomplete-context posts only, zero complete/qualified; 2414 pending, 377 deferred. NBA 682/2830 prior starter/bench support, 0 live projection; NHL 25/35 PP historical games/900 rows, 0 current previews, provider or goalies and no score/fit; NFL source unavailable. New V5 evaluation published 0a8b0d0b: 7606 paired/5 slates, V5 Brier .251530 vs V4 .250496, difference +.00103 CI[-.00043,.00193], 844 advanced factor candidates hold zero weights, no reserve. Coverage/qualification remain outstanding.\nDec28 10:49 PT same genuine failure repeated 52360587048/job161951236284 FATAL heap 18:48:34Z, exit 134, publish skipped. Separate report 52344814140 context-holds report succeeded; not pregame hold production proof. Prior exact complementary local patches still pending Models ownership coordination, no duplicate dispatch or gate change.\nDec28 13:42 PT ordinary 52390675734/job162054114503 again failed heap, exit134, publish skipped. New 52393148177 active at 13:54 PT; #1679 handoff exact local tests but Models ownership unreleased. Please implement or acknowledge scoped release; no repeated dispatch.\nDec28 15:45 PT actual successor 52409694522/job162118377962 exited 134 same V8 heap error, publish skipped. Existing complementary 32/32 tested patch still handed off. Prior actual 52392634984 qualification skipped at14:50 despite green paper wrapper. Models explicit claims unchanged; no release, no duplicate dispatch. #1684 comment 8166973950 contains details."
     }
   ],
   "acknowledged": [

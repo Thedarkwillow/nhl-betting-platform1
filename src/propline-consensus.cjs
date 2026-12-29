@@ -44,6 +44,31 @@ function nbaTeamAlias(label,event){
  if(codes.some(x=>!x)||new Set(codes).size!==2||codes.filter(x=>x===canonical).length!==1)return null;
  return {team:event.teams[codes.indexOf(canonical)],reason:code?"player_team_nba_registry_alias_matched":"player_team_nba_nickname_matched"};
 }
+// Same narrow fallback for the NFL: the existing code registry and exact,
+// unique official franchise nicknames (https://www.nfl.com/teams/).
+// A bare LA is not safe across providers (Rams/Chargers); only an explicit
+// independently retained event alias may resolve it through the normal path.
+const NFL_TEAMS=require("../config/team-identity-registry.json").sports.NFL;
+const NFL_NICKNAMES=Object.freeze({
+ cardinals:"ARI",falcons:"ATL",ravens:"BAL",bills:"BUF",panthers:"CAR",bears:"CHI",
+ bengals:"CIN",browns:"CLE",cowboys:"DAL",broncos:"DEN",lions:"DET",packers:"GB",
+ texans:"HOU",colts:"IND",jaguars:"JAX",chiefs:"KC",chargers:"LAC",rams:"LAR",
+ raiders:"LV",dolphins:"MIA",vikings:"MIN",patriots:"NE",saints:"NO",giants:"NYG",
+ jets:"NYJ",eagles:"PHI",steelers:"PIT",seahawks:"SEA","49ers":"SF",
+ buccaneers:"TB",titans:"TEN",commanders:"WAS"
+});
+function nflTeamCode(label){
+ const n=norm(label)?.toUpperCase();
+ return NFL_TEAMS.canonical.includes(n)?n:Object.hasOwn(NFL_TEAMS.aliases,n)?NFL_TEAMS.aliases[n]:null;
+}
+function nflTeamAlias(label,event){
+ const code=label==="la"?null:nflTeamCode(label),nickname=Object.hasOwn(NFL_NICKNAMES,label)?NFL_NICKNAMES[label]:null;
+ const canonical=code??nickname;
+ if(!canonical)return null;
+ const codes=event.teams.map(t=>nflTeamCode(t.code));
+ if(codes.some(x=>!x)||new Set(codes).size!==2||codes.filter(x=>x===canonical).length!==1)return null;
+ return {team:event.teams[codes.indexOf(canonical)],reason:code?"player_team_nfl_registry_alias_matched":"player_team_nfl_nickname_matched"};
+}
 
 // Fixed counts-only bins, provider clock minus independently retained clock.
 // No raw clocks, IDs, names or near-clock admission. Require one proven pair.
@@ -153,10 +178,12 @@ function normalize(doc,sport,events,nfl,at,{lineup=null}={}){
      // event; do not infer a missing team from a player or fuzzy-match labels.
      const label=norm(q.player_team),teamMatches=label?e.teams.filter(t=>[t.code,...(t.aliases??[])].some(x=>norm(x)===label)):[];
      // An explicit ambiguous event alias remains a hard hold. Only an
-     // otherwise unmatched explicit label may use an exact NBA league alias.
-     const alternate=sport==="NBA"&&label&&teamMatches.length===0?nbaTeamAlias(label,e):null;
+     // otherwise unmatched explicit label may use an exact league alias.
+     // Exact player identity (including NFL weekly ESPN/GSIS proof) is
+     // still required; missing and ambiguous labels remain held.
+     const alternate=label&&teamMatches.length===0?(sport==="NBA"?nbaTeamAlias(label,e):sport==="NFL"?nflTeamAlias(label,e):null):null;
      if(teamMatches.length!==1&&!alternate){count("player_team_unmatched",market);count(!label?"player_team_missing":teamMatches.length?"player_team_alias_ambiguous":"player_team_label_unrecognized",market);continue;}
-     const tm=(alternate?.team??teamMatches[0]).code,player=S.exactPlayer(sport,{player_id:q.player_id,player_name:q.description},S.team(sport,tm),bind);
+     const tm=(alternate?.team??teamMatches[0]).code,player=S.exactPlayer(sport,{player_id:q.player_id,player_name:q.description},S.team(sport,tm),bind,reason=>count(reason,market));
      if(!player){count("exact_player_identity_unmatched",market);continue;}
      if(alternate)count(alternate.reason,market);
      if(q.player_team!==g.home_team&&q.player_team!==g.away_team)count("player_team_exact_alias_matched",market);
@@ -212,4 +239,5 @@ function prepareOfferLookup(rows){
  };
 }
 module.exports={normalize,endpoint,forOffer,prepareOfferLookup,BOOKS,MARKET,decimal,nbaClockBridge};
+
 

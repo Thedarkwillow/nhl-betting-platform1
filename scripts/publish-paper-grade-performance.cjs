@@ -47,13 +47,26 @@ async function recoverHistorical(a,{t,lookbackDays,targets,saved,conflicts,retai
  for(const x of needs.values())if(resolved(x,after))diagnostics.recoveredTargets++;else diagnostics.unresolvedTargets++;
  return diagnostics;
 }
+// Backlog recovery needs full pending originals, but only exact identity and
+// terminal disposition for already decided rows. Keep every field consulted
+// by conflictingGrades; prepare() holds any terminal or conflicting join.
+// No projection is used by the ordinary paper/qualification loaders.
+function terminalIndexRow(r){
+ const out={};
+ for(const k of ["sport","slot","platform","offerId","asOf","market","eventId","playerId","period","line","startAt","tier","outcome","actual"])out[k]=r[k];
+ out.sides=r.sides;out.sideTiers={Higher:r.sideTiers?.Higher,Lower:r.sideTiers?.Lower};
+ out.baseline={higher:r.baseline?.higher,lower:r.baseline?.lower,tie:r.baseline?.tie};
+ return out;
+}
 // Loads deduplicated-by-appearance grade rows (settlements plus evidenced participation settlements).
-async function load(a,{now=()=>new Date(),lookbackDays=7,historicalTargets=[]}={}){
+async function load(a,{now=()=>new Date(),lookbackDays=7,historicalTargets=[],backlogOnly=false,phase=()=>{}}={}){
+ if(backlogOnly&&historicalTargets.length)throw Error("backlog_only_historical_targets");
  const t=Date.parse(now().toISOString()),saved=new Map(),conflicts=new Map();let docs=0,exactOverdueDocuments=0;
  const retain=r=>{const k=gradeKey(r),old=saved.get(k);
   if(conflicts.has(k))return;
   if(old&&Q.conflictingGrades(old,r)){conflicts.set(k,{...old,outcome:"conflict"});saved.delete(k);return;}
-  if(!old||old.outcome==="pending"&&r.outcome!=="pending")saved.set(k,r);
+  if(!old||old.outcome==="pending"&&r.outcome!=="pending"){saved.set(k,backlogOnly&&Q.terminal(r)?terminalIndexRow(r):r);return true;}
+  return false;
  };
  for(let i=0;i<=lookbackDays;i++){
   const d=dayClock(t-i*86400000).date;
@@ -69,6 +82,7 @@ async function load(a,{now=()=>new Date(),lookbackDays=7,historicalTargets=[]}={
    docs++;exactOverdueDocuments++;
    for(const r of got.doc.grades)retain(r);
   }
+  if(backlogOnly)phase("settlement_day_reduced",{dayIndex:i,rows:saved.size,conflicts:conflicts.size});
  }
  const historicalIntraday=historicalTargets.length?await recoverHistorical(a,{t,lookbackDays,targets:historicalTargets,saved,conflicts,retain}):null;
  docs+=historicalIntraday?.documents??0;
@@ -77,8 +91,9 @@ async function load(a,{now=()=>new Date(),lookbackDays=7,historicalTargets=[]}={
  // A conflicting independently evidenced terminal result is held for review, never silently overwritten.
  const part=await require("./resolve-pending-participation.cjs").readParticipation(a,t,lookbackDays);let participationVoids=0,participationZeroSettlements=0;
  for(const r of part){const k=gradeKey(r),old=saved.get(k);if(!old||!r.settlement?.rule)continue;
-  if(r.outcome==="void"){retain(r);if(old.outcome==="pending"&&saved.get(k)===r)participationVoids++;}
-  else if(["higher","lower","push"].includes(r.outcome)&&r.actual===0&&r.settlement.reason==="participated_no_stat_recorded"&&require("./resolve-pending-participation.cjs").ZERO_VERIFIED.has(r.settlement.verification)){retain(r);if(old.outcome==="pending"&&saved.get(k)===r)participationZeroSettlements++;}}
+  if(r.outcome==="void"){const inserted=retain(r);if(old.outcome==="pending"&&inserted)participationVoids++;}
+  else if(["higher","lower","push"].includes(r.outcome)&&r.actual===0&&r.settlement.reason==="participated_no_stat_recorded"&&require("./resolve-pending-participation.cjs").ZERO_VERIFIED.has(r.settlement.verification)){const inserted=retain(r);if(old.outcome==="pending"&&inserted)participationZeroSettlements++;}}
+ if(backlogOnly)phase("participation_complete",{rows:saved.size,conflicts:conflicts.size});
  return {rows:[...saved.values()],conflictedRows:[...conflicts.values()],t,sources:{settlementDocuments:docs,lookbackDays,participationVoids,participationZeroSettlements,conflictingGradeAppearances:conflicts.size,exactOverdueDocuments,...(historicalIntraday?{historicalIntraday}:{})}};
 }
 async function run(a,opts={}){const {rows,t,sources}=await load(a,opts);return summarize(rows,{generatedAt:new Date(t).toISOString(),sources});}
@@ -91,5 +106,6 @@ if(require.main===module)(async()=>{
   byCohort:Object.fromEntries(Object.entries(s.byCohort??{}).map(([k,v])=>[k,{rows:v.overall.rows,correct:v.overall.correct,incorrect:v.overall.incorrect,push:v.overall.push,void:v.overall.void,pending:v.overall.pending,hitRate:v.overall.hitRate,brier:v.overall.brier,logLoss:v.overall.logLoss}]))}));
 })().catch(()=>{console.error("Paper grade performance stopped safely.");process.exitCode=1;});
 module.exports={run,load};
+
 
 

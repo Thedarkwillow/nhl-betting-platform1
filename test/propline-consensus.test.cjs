@@ -308,3 +308,49 @@ t("NBA odds accept only exact league-registered alternate codes and official uni
  set("Warriors");gg.bookmakers.forEach(b=>b.markets[0].outcomes.forEach(q=>q.player_id="nba:9999999"));
  a.equal(C.normalize([gg],"NBA",[ee],[],at).rows.length,0);
 });
+
+t("NFL odds bind registered codes and exact unique league nicknames only with the exact independent weekly roster",()=>{
+ const {e,g}=fixture(),id="00-0000001",eventId="2026_15_KC_DEN";
+ const ee={...e,sport:"NFL",eventId,teams:[
+  {homeAway:"home",code:"DEN",aliases:["Denver Broncos"]},
+  {homeAway:"away",code:"KC",aliases:["Kansas City Chiefs"]}],
+  roster:[{playerId:id,name:"Test Skater",team:"KC",position:"WR"}]};
+ const gg={...g,sport_key:"football_nfl",home_team:"Denver Broncos",away_team:"Kansas City Chiefs",bookmakers:g.bookmakers.map(b=>({...b,markets:b.markets.map(m=>({...m,key:"player_reception_yds",outcomes:m.outcomes.map(q=>({...q,player_id:"espn:1234",player_team:"Kansas City Chiefs"}))}))}))};
+ const docs=[{digest:h,doc:{observedAt:fresh,games:[{gameId:eventId,startAt:game,home:"DEN",away:"KC",week:15,completedScoreObserved:false}],rosters:[{espnId:"1234",gsisId:id,week:15,team:"KC",name:"Test Skater"}]}}];
+ const set=label=>gg.bookmakers.forEach(b=>b.markets[0].outcomes.forEach(q=>q.player_team=label));
+ const original=C.normalize([gg],"NFL",[ee],docs,at).rows;
+ a.equal(original.length,3);
+ for(const [label,reason] of [["KAN","player_team_nfl_registry_alias_matched"],["Chiefs","player_team_nfl_nickname_matched"]]){
+  set(label);const r=C.normalize([gg],"NFL",[ee],docs,at);
+  a.deepEqual(r.rows,original);a.equal(r.diagnostics.byMarket.receiving_yards[reason],6);
+ }
+ for(const label of ["Kansas City","KC Chiefs","Broncos","DEN","Eagles","NY","LA","Chief",null]){
+  set(label);a.equal(C.normalize([gg],"NFL",[ee],docs,at).rows.length,0);
+ }
+ set("Chiefs");a.equal(C.normalize([gg],"NFL",[ee],[],at).rows.length,0);
+ // A bare city abbreviation must not be guessed even when the exact player
+ // crosswalk would otherwise match one of two Los Angeles teams.
+ const laEvent={...ee,eventId:"2026_15_LAR_LAC",teams:[
+  {homeAway:"home",code:"LAC",aliases:["Los Angeles Chargers"]},
+  {homeAway:"away",code:"LAR",aliases:["Los Angeles Rams"]}],
+  roster:[{...ee.roster[0],team:"LAR"}]};
+ const laGame={...gg,home_team:"Los Angeles Chargers",away_team:"Los Angeles Rams"};
+ const laDocs=structuredClone(docs);
+ Object.assign(laDocs[0].doc.games[0],{gameId:laEvent.eventId,home:"LAC",away:"LAR"});
+ laDocs[0].doc.rosters[0].team="LAR";
+ set("Rams");a.equal(C.normalize([laGame],"NFL",[laEvent],laDocs,at).rows.length,3);
+ set("LA");a.equal(C.normalize([laGame],"NFL",[laEvent],laDocs,at).rows.length,0);
+ set("Chiefs");
+ const bad=structuredClone(docs);bad[0].doc.rosters[0].team="DEN";
+ a.equal(C.normalize([gg],"NFL",[ee],bad,at).rows.length,0);
+ const ambiguous=structuredClone(ee);ambiguous.teams[0].aliases.push("Chiefs");ambiguous.teams[1].aliases.push("Chiefs");
+ a.equal(C.normalize([gg],"NFL",[ambiguous],docs,at).rows.length,0);
+ gg.bookmakers.forEach(b=>b.markets[0].outcomes.forEach(q=>q.player_id="espn:9999"));
+ a.equal(C.normalize([gg],"NFL",[ee],docs,at).rows.length,0);
+});
+
+t("quote outcome details preserve exact identity holds and market breakdown",()=>{
+ const {e,g}=fixture();for(const b of g.bookmakers)for(const o of b.markets[0].outcomes)o.player_id="nhl:999";
+ const r=C.normalize([g],"NHL",[e],[],at);a.equal(r.rows.length,0);a.equal(r.diagnostics.byMarket.powerPlayPoints.exact_player_identity_unmatched,6);a.equal(r.diagnostics.byMarket.powerPlayPoints.player_identity_roster_id_missing,6);
+ a.ok(!JSON.stringify(r.diagnostics).includes("Test Skater"));
+});

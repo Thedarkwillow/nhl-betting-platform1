@@ -1,0 +1,72 @@
+name: Esports LoL offer forecasts and grading
+# PrizePicks partner LoL offers bound to GRID Open Access series: pregame freeze after each partner capture (see
+# partner-esports-collection.yml and esports-new-prop-watch.yml) and grading from finished GRID series. Counts only.
+on:
+  pull_request:
+    paths: ['.github/workflows/esports-lol-offers.yml','scripts/esports-lol-offers.cjs','src/esports-lol-forecast.cjs','src/esports-dota-forecast.cjs','src/esports-cod-offers.cjs','scripts/collect-golgg-lol.cjs','scripts/esports-free-source-adapters.cjs','test/esports-lol-offers.test.cjs']
+  workflow_dispatch:
+    inputs:
+      mode: {description: 'grade, grade-dry, probe, freeze or dry (freeze/dry use the latest capture unless key is set)', required: false, default: 'grade'}
+      key: {description: 'Partner LOL capture key (optional)', required: false, default: 'latest'}
+  schedule:
+    # Twice a day: freeze the latest capture, then grade. Outside the protected Pacific windows, which are also skipped below.
+    - cron: '22 4,22 * * *'
+permissions:
+  contents: read
+concurrency:
+  # Own group for pull request checks: a check must not cancel a waiting scheduled run.
+  group: esports-lol-offers${{ github.event_name == 'pull_request' && format('-pr-{0}', github.event.pull_request.number) || '' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/esports-lol-offers.test.cjs test/collect-golgg-lol.test.cjs
+  run:
+    needs: test
+    # Pull requests from this repository only read: the source probe with a backtest, and a dry freeze of the latest capture.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Skip protected capture windows
+        id: window
+        run: |
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -lt 461 ]; } || { [ "$m" -ge 530 ] && [ "$m" -lt 641 ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo '{"status":"protected_morning_window"}'; fi
+      - name: Probe, freeze, dry run or grade (counts only)
+        if: steps.window.outputs.skip != '1'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          GRID_API_KEY: ${{ secrets.GRID_API_KEY || secrets.RIOT_GRID_API_KEY || secrets.GRID }}
+          GRID_BETTING_DATA_AUTHORIZED: ${{ vars.GRID_BETTING_DATA_AUTHORIZED || '1' }}
+          GRID_NO_CHARGE_CONFIRMED: ${{ vars.GRID_NO_CHARGE_CONFIRMED || '1' }}
+          EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
+          KEY: ${{ inputs.key }}
+        run: |
+          s=scripts/esports-lol-offers.cjs
+          if [ "$EVENT" = pull_request ]; then node $s probe; node $s freeze latest --dry; node $s grade --dry; exit 0; fi
+          if [ "$EVENT" = schedule ]; then node $s freeze latest || echo 'freeze failed'; node $s grade; exit 0; fi
+          case "${MODE:-grade}" in
+            grade) node $s grade;;
+            grade-dry) node $s grade --dry;;
+            probe) node $s probe;;
+            dry) node $s freeze "${KEY:-latest}" --dry;;
+            freeze) node $s freeze "${KEY:-latest}";;
+            *) echo "unknown mode"; exit 1;;
+          esac

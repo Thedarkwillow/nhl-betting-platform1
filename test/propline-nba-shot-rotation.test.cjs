@@ -102,6 +102,12 @@ test("documented queryless NBA plays route passes the existing quota allowlist a
   a.equal(packets.length,1);a.equal(packets[0].games[0].tracking.rows[0].metrics.touches,42);
   const repeat=await collect(archive,{root,clock:()=>at,store:immutable,request:async()=>{throw Error("duplicate request");}});
   a.equal(repeat.status,"existing_shot_packet_no_refetch");
+  a.equal(repeat.games,0);a.equal(repeat.existingGames,1);a.equal(repeat.existingPlayerCharts,10);a.equal(repeat.existingAttempts,30);a.equal(repeat.packetSha256,s.packetSha256);a.equal(repeat.readbackAt,s.readbackAt);a.equal(calls.length,3);
+  const packetKey=[...saved.keys()].find(k=>k.endsWith("/"+s.packetSha256+".json"));const original=saved.get(packetKey);
+  saved.set(packetKey,Buffer.from("tampered"));
+  const held=await collect(archive,{root,clock:()=>at,store:immutable,request:async()=>{throw Error("duplicate request");}});
+  a.equal(held.status,"existing_shot_packet_invalid_no_refetch");a.equal(held.existingGames,undefined);a.equal(calls.length,3);
+  saved.set(packetKey,original);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 
@@ -221,4 +227,25 @@ test("failed exact tracking reconciliation reports counts without publishing a p
   const repeat=await collect(archive,{root,clock:()=>at,store:immutable,request});
   a.equal(repeat.status,"already_claimed");a.equal(calls.length,3);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("retained tracking receipt is exact, timely and frame-specific; every invalid state remains closed to refetch",async()=>{
+ const {collect}=require("../scripts/propline-nba-shot-rotation.cjs"),{createHash}=require("node:crypto");
+ const d=data(),g=reconcile(d.target,d.score,raw(d.play),raw(d.stats),at),packet={kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:at,games:[g]};
+ const k="morning/nba-shot-zone-paper-v1/"+at.slice(0,10)+"/propline",key=k+"/receipt.json";
+ for(const [mutate,reason] of [
+  [(p,r)=>{r.sha256="not-a-hash"},"receipt_schema"],
+  [(p,r)=>{r.readbackAt="2026-12-21T01:00:00Z"},"receipt_future_clock"],
+  [(p,r)=>{p.observedAt="2026-12-19T19:00:00Z"},"packet_receipt_clock"],
+  [(p,r)=>{p.games[0].coordinateFrame="geometric"},"packet_frame"],
+  [(p,r)=>{p.games[0].starters.AAA.pop()},"packet_contract"],
+  [(p,r)=>{},"packet_missing"]
+ ]){
+  const p=structuredClone(packet),r={kind:"nba_shot_zone_paper_receipt_v1",readbackAt:at};mutate(p,r);
+  const b=raw(p);r.sha256??=createHash("sha256").update(b).digest("hex");
+  const saved=new Map([[key,raw(r)]]);if(reason!=="packet_missing")saved.set(k+"/"+r.sha256+".json",b);
+  const archive={read:async k=>saved.get(k)??null,putIfAbsent:async()=>{throw Error("write forbidden")}};
+  const result=await collect(archive,{root:"unused",clock:()=>at,request:async()=>{throw Error("unexpected provider request")}});
+  a.equal(result.status,"existing_shot_packet_invalid_no_refetch");a.equal(result.existingPacketHold,reason);a.equal(result.games,0);a.equal(result.existingGames,undefined);a.equal(result.paidRequests,0);
+ }
 });

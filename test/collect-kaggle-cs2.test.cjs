@@ -37,3 +37,11 @@ test("collect stops on a license change or missing key",async()=>{
  const client=async()=>({ok:true,status:200,json:async()=>({currentVersionNumber:15,licenseName:"Other (specified in description)"})});
  assert.equal((await collect(memArchive(),{KAGGLE_KEY:"k"},{client})).status,"license_changed");
 });
+
+test("maps with 8 or 9 players are handed over separately, marked partial, and never counted as complete",()=>{
+ const K=require("../scripts/collect-kaggle-cs2.cjs"),head=["match_id","game_id","team1_id","team2_id","map_name","datetime","is_total","score1_game","score2_game"];
+ for(const s of [1,2])for(let p=1;p<=5;p++)head.push(`team${s}_player${p}_id`,`team${s}_player${p}_kills`);
+ const row=(g,missing)=>["5",g,"1","2","m","2026-12-01 12:00:00","False","13","7",...Array.from({length:10},(_,i)=>i<missing?["",""]:[String(100+i),"15"]).flat()],text=[head,row("1",0),row("2",1),row("3",3)].map(x=>x.join(",")).join("\n");
+ const partial=[],r=K.mapRecords(text,{partial});assert.equal(r.records.length,1);assert.equal(r.records[0].partial,undefined);assert.deepEqual(partial.map(x=>[x.gameId,x.partial,x.players.length]),[["2",true,9]]);
+ assert.equal(K.mapRecords(text).records.length,1);assert.equal(r.rejected.players_incomplete,2);
+});

@@ -159,26 +159,56 @@ test("same-score retention runs only inside remaining deadline; failure leaves g
  },runFitCapture:async(_p,opt)=>{called++;a.ok(opt.timeout<=20000);throw Error("fixture timeout");}});
  a.equal(called,1);a.equal(v.status,"fresh_evaluated");a.equal(v.inputs.length,1);a.equal(v.evidence.consensusFitCapture.status,"capture_timeout_or_unverified");
 });
-test("receipt retention may not authorize a superseded board",async()=>{
- const arc=archive(),start=T+Q-5000;await capture(arc,T,[observation("NBA",T)]);let t=start;
- const v=await F.runBounded(arc,{now:()=>t,runChild:async p=>{
-  const f=await B.load(arc,iso(t));require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:f.manifestDigest,report:{results:[],rows:[]}}));
- },runFitCapture:async()=>{await capture(arc,T+Q,[observation("NBA",T+Q,"new",3.5)]);t=T+Q+1000;return {status:"archive_only_research_receipts",paidRequests:0,verified:1};}});
- a.equal(v.status,"snapshot_superseded");a.deepEqual(v.inputs,[]);
+test("post-fit manifest supersession uses one remaining bounded retry and publishes only replacement",async()=>{
+ const arc=archive(),start=T+Q-5000;await capture(arc,T,[observation("NBA",T)]);let t=start,children=0,fits=0;
+ const old=(await B.load(arc,iso(t))).manifestDigest;
+ const v=await F.runBounded(arc,{now:()=>t,runChild:async(p,opt)=>{
+  children++;a.equal(opt.timeout,8*60000-(t-start));
+  const f=await B.load(arc,iso(t));require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:f.manifestDigest,report:{rows:[{old:f.manifestDigest===old}]}}));
+ },runFitCapture:async(_p,opt)=>{
+  fits++;a.ok(opt.timeout<=20000);
+  if(fits===1){await capture(arc,T+Q,[observation("NBA",T+Q,"new",3.5)]);t=T+Q+1000;}
+  return {status:"archive_only_research_receipts",paidRequests:0,verified:fits};
+ }});
+ a.equal(children,2);a.equal(fits,2);a.equal(v.status,"fresh_evaluated");a.notEqual(v.manifestDigest,old);
+ a.deepEqual(v.report.rows,[{old:false}]);a.equal(v.inputs[0].d.rows[0][COLUMNS.indexOf("line")],3.5);
+ a.equal(v.evidence.consensusFitCapture.verified,2);
+});
+test("post-fit manifest supersession never retries without verified offers or sufficient time",async()=>{
+ for(const scenario of ["empty","unverified","budget","protected"]){
+  let t=scenario==="protected"?Date.parse("2026-12-21T13:48:00Z"):T,loads=0,children=0,fits=0;
+  const initial={status:"manifest_verified",manifestDigest:"a".repeat(64),inputs:[{sport:"NBA"}]};
+  const replacement={status:scenario==="unverified"?"manifest_missing":"manifest_verified",manifestDigest:"b".repeat(64),inputs:scenario==="empty"?[]:[{sport:"NBA"}]};
+  const v=await F.runBounded({},{now:()=>t,timeout:scenario==="budget"?70000:8*60000,load:async()=>++loads<=2?initial:replacement,runChild:async p=>{
+   children++;require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:initial.manifestDigest,report:{rows:[{old:true}]}}));
+  },runFitCapture:async()=>{fits++;if(scenario==="budget")t+=11000;return {status:"archive_only_research_receipts",paidRequests:0};}});
+  a.equal(children,1);a.equal(fits,1);a.equal(v.status,"snapshot_superseded");a.deepEqual(v.inputs,[]);a.equal(v.report,undefined);
+  a.equal(v.evidence.discardedEvaluation.reason,{empty:"latest_no_verified_offers",unverified:"latest_manifest_unverified",budget:"retry_budget_exhausted",protected:"retry_protected_window"}[scenario]);
+ }
+});
+test("post-fit manifest supersession cannot exceed the single serial retry",async()=>{
+ let loads=0,children=0,fits=0;
+ const v=await F.runBounded({},{now:()=>T,load:async()=>{
+  const d=["a","a","b","b","c"][loads++];return {status:"manifest_verified",manifestDigest:d.repeat(64),inputs:[{sport:"NBA"}]};
+ },runChild:async p=>{
+  const d=++children===1?"a":"b";require("node:fs").writeFileSync(p,JSON.stringify({status:"fresh_evaluated",manifestDigest:d.repeat(64),report:{rows:[{old:true}]}}));
+ },runFitCapture:async()=>{fits++;return {status:"archive_only_research_receipts",paidRequests:0};}});
+ a.equal(children,2);a.equal(fits,2);a.equal(v.status,"snapshot_superseded");a.deepEqual(v.inputs,[]);a.equal(v.report,undefined);
+ a.equal(v.evidence.discardedEvaluation.attempts,2);
 });
 
 
 test("fresh context diagnostic retains zero-score causes and only bounded aggregate inputs",async()=>{
  const arc=archive();await capture(arc,T,B.SPORTS.map(s=>observation(s,T)));
  const diagnostic={
-  NBA:{status:"evaluated",scored:0,changed:0,states:{no_supported_current_condition:2,no_archived_baseline:1,secret_player:1,scored:-1},inputs:{knownEvents:3,providerClaims:0,publishedFiveClaims:0,rolePacketReceiptMissing:15,rolePacketReceiptLate:1,rolePacketArchiveReadFailed:-1,propLineLineupExpectedRows:145,propLineLineupAdmittedRows:0,propLineInjuryOfficialGameRows:108,propLineInjuryArchiveReadFailed:1,propLineInjuryReadFailed:-2,propLineUntrusted:"secret",secret:"private",goalieClaims:-5}},
-  NHL:{status:"source_or_scoring_unavailable",failureStage:"position_history",inputs:{knownEvents:2,previewPackets:1}},
+  NBA:{status:"evaluated",scored:0,changed:0,states:{no_supported_current_condition:2,no_archived_baseline:1,secret_player:1,scored:-1},inputs:{knownEvents:3,providerClaims:0,publishedFiveClaims:0,rolePacketReceiptMissing:15,rolePacketReceiptLate:1,rolePacketArchiveReadFailed:-1,propLineLineupExpectedRows:145,propLineLineupAdmittedRows:0,propLineInjuryOfficialGameRows:108,propLineInjuryArchiveReadFailed:1,propLineLineupRowSportMismatch:1,propLineLineupRowStatusExcluded:2,propLineLineupRowKindExcluded:3,propLineLineupRowIdentityUnverified:4,propLineLineupRowNFLIdentityUnverified:5,propLineLineupRowObservationMismatch:6,propLineLineupRowReportClockUnverified:7,propLineLineupRowGameClockInvalid:8,propLineLineupRowReceiptCutoff:9,propLineLineupRowAsOfCutoff:10,propLineInjuryRowSportMismatch:1,propLineInjuryRowStatusExcluded:2,propLineInjuryRowKindExcluded:3,propLineInjuryRowIdentityUnverified:4,propLineInjuryRowNFLIdentityUnverified:5,propLineInjuryRowObservationMismatch:6,propLineInjuryRowReportClockUnverified:7,propLineInjuryRowGameClockInvalid:8,propLineInjuryRowReceiptCutoff:9,propLineInjuryRowAsOfCutoff:10,propLineInjuryRowScopeExcluded:2,dunkLineupAdmittedRows:4,dunkLineupReadFailed:0,propLineLineupRowScopeExcluded:3,propLineLineupRowPrivate:7,propLineInjuryReadFailed:-2,propLineUntrusted:"secret",secret:"private",goalieClaims:-5}},
+  NHL:{status:"source_or_scoring_unavailable",failureStage:"position_history",inputs:{knownEvents:2,previewPackets:1,nhlHistorySlotsQueried:110,nhlHistoryPacketsVerified:3,nhlHistoryPacketDigestInvalid:1,nhlHistoryProjectedRows:36,nhlHistoryPrivate:"hidden",nhlPpIdentityConflictIds:2,nhlPpEligibleGames:12,nhlPpVerifiedGames:3,nhlPpVerifiedRows:108,nhlPpReceiptMissing:5,nhlPpReceiptInvalidOrLate:1,nhlPpInvalidGames:3,nhlPpInvalidArchiveDigest:1,nhlPpInvalidSourceReparse:2,nhlPpGlobalReadHeld:0,nhlPpInvalidReceiptJson:-1,nhlPpUnknown:"secret"}},
   NFL:{status:"secret",failureStage:"private endpoint",states:{scored:Infinity},inputs:{knownEvents:"raw"}}
  };
  const v=await F.build(arc,{now:()=>T+5000,revision,evaluate:async(_a,x)=>({result:{status:"evaluated",sport:x.sport,platform:x.platform,sourceDigest:x.r.sha256,observedAt:x.r.observedAt,contextTrial:{lineupConditioned:diagnostic[x.sport]}},named:[]})});
  a.equal(v.status,"fresh_evaluated");a.equal(v.report.modelApproved,false);a.equal(v.report.calibrated,false);a.deepEqual(v.report.rows,[]);
- a.equal(v.evidence.NBA.lineupStatus,"evaluated");a.deepEqual(v.evidence.NBA.lineupStates,{no_supported_current_condition:2,no_archived_baseline:1});a.deepEqual(v.evidence.NBA.lineupInputs,{knownEvents:3,providerClaims:0,publishedFiveClaims:0,rolePacketReceiptMissing:15,rolePacketReceiptLate:1,propLineLineupExpectedRows:145,propLineLineupAdmittedRows:0,propLineInjuryOfficialGameRows:108,propLineInjuryArchiveReadFailed:1});a.equal(v.evidence.NBA.lineupScored,0);
- a.equal(v.evidence.NHL.lineupStatus,"source_or_scoring_unavailable");a.equal(v.evidence.NHL.lineupFailureStage,"position_history");a.deepEqual(v.evidence.NHL.lineupInputs,{knownEvents:2,previewPackets:1});
+ a.equal(v.evidence.NBA.lineupStatus,"evaluated");a.deepEqual(v.evidence.NBA.lineupStates,{no_supported_current_condition:2,no_archived_baseline:1});a.deepEqual(v.evidence.NBA.lineupInputs,{knownEvents:3,providerClaims:0,publishedFiveClaims:0,rolePacketReceiptMissing:15,rolePacketReceiptLate:1,propLineLineupExpectedRows:145,propLineLineupAdmittedRows:0,propLineInjuryOfficialGameRows:108,propLineInjuryArchiveReadFailed:1,propLineLineupRowSportMismatch:1,propLineLineupRowStatusExcluded:2,propLineLineupRowKindExcluded:3,propLineLineupRowIdentityUnverified:4,propLineLineupRowNFLIdentityUnverified:5,propLineLineupRowObservationMismatch:6,propLineLineupRowReportClockUnverified:7,propLineLineupRowGameClockInvalid:8,propLineLineupRowReceiptCutoff:9,propLineLineupRowAsOfCutoff:10,propLineInjuryRowSportMismatch:1,propLineInjuryRowStatusExcluded:2,propLineInjuryRowKindExcluded:3,propLineInjuryRowIdentityUnverified:4,propLineInjuryRowNFLIdentityUnverified:5,propLineInjuryRowObservationMismatch:6,propLineInjuryRowReportClockUnverified:7,propLineInjuryRowGameClockInvalid:8,propLineInjuryRowReceiptCutoff:9,propLineInjuryRowAsOfCutoff:10,propLineInjuryRowScopeExcluded:2,dunkLineupAdmittedRows:4,dunkLineupReadFailed:0});a.equal(v.evidence.NBA.lineupScored,0);
+ a.equal(v.evidence.NHL.lineupStatus,"source_or_scoring_unavailable");a.equal(v.evidence.NHL.lineupFailureStage,"position_history");a.deepEqual(v.evidence.NHL.lineupInputs,{knownEvents:2,previewPackets:1,nhlHistorySlotsQueried:110,nhlHistoryPacketsVerified:3,nhlHistoryPacketDigestInvalid:1,nhlHistoryProjectedRows:36,nhlPpIdentityConflictIds:2,nhlPpEligibleGames:12,nhlPpVerifiedGames:3,nhlPpVerifiedRows:108,nhlPpReceiptMissing:5,nhlPpReceiptInvalidOrLate:1,nhlPpInvalidGames:3,nhlPpInvalidArchiveDigest:1,nhlPpInvalidSourceReparse:2,nhlPpGlobalReadHeld:0});
  a.equal(v.evidence.NFL.lineupStatus,"not_available");a.equal(v.evidence.NFL.lineupFailureStage,null);a.deepEqual(v.evidence.NFL.lineupStates,{});a.deepEqual(v.evidence.NFL.lineupInputs,{});
 });
 
@@ -238,4 +268,28 @@ test("fresh sportsbook index reports receipt and exact-offer join outcomes witho
  const bad=await F.attachSportsbook(archive(),"NHL",iso(T),[o],{read:async(_a,_s,_at,{count})=>{count("raw_digest_invalid");throw Error("private");},prepare:c.prepareOfferLookup,forOffer:c.forOffer});
  a.equal(bad.status,"source_unavailable");a.deepEqual(bad.quoteDiagnostics.receipt,{raw_digest_invalid:1,read_failed:1});a.equal(bad.matched,0);
  a.ok(!JSON.stringify(bad).includes("private"));
+});
+
+
+test("discarded evaluation retains bounded counts for source diagnosis, never offers or probability",async()=>{
+ const arc=archive();await capture(arc,T,[observation("NHL",T)]);let t=T+5000;
+ const v=await F.build(arc,{now:()=>t,revision,evaluate:async(_a,x)=>{
+  await capture(arc,T+Q,[observation("NHL",T+Q,"p",4.5)]);t=T+Q+5000;
+  return {result:{status:"evaluated",sourceDigest:x.r.sha256,observedAt:x.r.observedAt,platform:x.platform,sport:x.sport,contextTrial:{eligible:41,lineupConditioned:{scored:3,states:{scored:3,private_player:1},inputs:{nhlPpVerifiedGames:2,nhlPpVerifiedRows:72,propLineLineupRowNFLIdentityUnverified:7,propLineInjuryRowGameClockInvalid:2,propLineInjuryRowReceiptCutoff:1000001,propLineLineupRowStatusExcluded:-1,propLineInjuryRowPrivate:8,private_name:4,nhlPpInvalidGames:-1}},sportsbook:{matched:5,verifiedFit:0}}},named:[{private_name:"secret",probability:0.9}]};
+ }});
+ a.equal(v.status,"snapshot_superseded");a.equal(v.report,undefined);a.deepEqual(v.inputs,[]);
+ a.equal(v.evidence.discardedEvaluation.reason,"child_manifest_superseded");
+ a.deepEqual(v.evidence.discardedEvaluation.bySport.NHL.lineupInputs,{nhlPpVerifiedGames:2,nhlPpVerifiedRows:72,propLineLineupRowNFLIdentityUnverified:7,propLineInjuryRowGameClockInvalid:2});
+ a.deepEqual(v.evidence.discardedEvaluation.bySport.NHL.lineupStates,{scored:3});
+ a.equal(v.evidence.discardedEvaluation.bySport.NHL.lookups,41);
+ a.ok(!JSON.stringify(v.evidence).includes("private"));a.ok(!JSON.stringify(v.evidence).includes("probability"));
+});
+test("protected-window retry hold retains only sanitized discarded source counts",async()=>{
+ const t=Date.parse("2026-12-26T13:44:00Z");let calls=0,loads=0;
+ const v=await F.runBounded({}, {now:()=>t,load:async()=>({status:"manifest_verified",manifestDigest:(++loads===1?"a":"b").repeat(64),inputs:[{sport:"NBA"}]}),runChild:async p=>{
+  calls++;require("node:fs").writeFileSync(p,JSON.stringify({status:"snapshot_superseded",manifestDigest:"a".repeat(64),stats:{NBA:"evaluated"},evidence:{discardedEvaluation:{reason:"child_manifest_superseded",bySport:{NBA:{lookups:108,lineupScored:7,verifiedFits:0,lineupInputs:{nbaStarterRows:23,propLineLineupRowObservationMismatch:4,propLineInjuryRowScopeExcluded:2,dunkLineupReadFailed:1,propLineInjuryRowPrivate:2,private:1},private_name:"secret"},SECRET:{lookups:99}}}}}));
+ }});
+ a.equal(calls,1);a.equal(v.status,"snapshot_superseded");a.deepEqual(v.inputs,[]);a.equal(v.report,undefined);
+ a.equal(v.evidence.discardedEvaluation.reason,"retry_protected_window");a.equal(v.evidence.discardedEvaluation.attempts,1);
+ a.deepEqual(v.evidence.discardedEvaluation.bySport,{NBA:{lookups:108,lineupScored:7,verifiedFits:0,lineupInputs:{nbaStarterRows:23,propLineLineupRowObservationMismatch:4,propLineInjuryRowScopeExcluded:2,dunkLineupReadFailed:1},lineupStates:{},lineupFactorScores:{}}});
 });

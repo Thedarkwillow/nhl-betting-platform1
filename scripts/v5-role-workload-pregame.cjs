@@ -128,6 +128,19 @@ function adjustment(parent,context,depth,rank=null,shot=null){
  const result=clamp(parent+ingredients.reduce((s,x)=>s+x.delta,0)/ingredients.length);
  return {status:"scored",result,ingredients,delta:result-parent};
 }
+// Preserve detached expected-starter research for V5 parent offers even
+// when the separate fresh board lane is unavailable. Counts never certify
+// confirmed participation, a score, or a usable model adjustment.
+function expectedStarterCoverage({board,parents,events,history,inputs,claimsFor,now}){
+ const E=require("../src/nba-expected-starter-research.cjs");
+ const offers=parents.map(p=>p.offer).filter(o=>dt(o.startAt)>now+15*MIN);
+ return E.diagnostics(E.audit({board,offers,events,history,historyRoles:inputs.nbaHistoryRoles??[],projectedRows:inputs.nbaProjectedRows??[],claimsFor}));
+}
+const unsupportedRoleStates=new Set(["no_archived_baseline","insufficient_workload_history","insufficient_power_play_workload_history","no_supported_current_condition","invalid_conditioned_distribution"]);
+function roleDisposition(count,context,adjusted){
+ const state=!adjusted?"elapsed_cutoff":adjusted.status==="scored"?"scored":adjusted.status==="availability_hold"?"availability_hold":unsupportedRoleStates.has(context?.status)?context.status:"other_unsupported_context";
+ bump(count,state);
+}
 async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  const S=require("./challenger-pregame-snapshot.cjs"),V=require("./v5-pregame-rescore.cjs"),I=require("./current-independent-identity.cjs");
  const {dayClock}=require("./public-morning-readiness.cjs"),{immutable}=require("./morning-board-identity-join.cjs");
@@ -153,12 +166,13 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  for(const sport of sports){
   if(S.protectedWindow(clock()))return {status:"protected_window_skip",date};
   const pp=profileParents.filter(p=>p.row.sport===sport&&!seen.has(key(p.row)));
-  const count=summary[sport]={selected:pp.length,sourceClaims:0,sourceDigests:0,changed:0,scored:0,held:0,noSupportedContext:0,depthRows:0,nbaStarterHistory:0,shotZoneSupported:0};
+  const count=summary[sport]={selected:pp.length,sourceClaims:0,sourceDigests:0,changed:0,scored:0,held:0,noSupportedContext:0,depthRows:0,nbaStarterHistory:0,shotZoneSupported:0,nbaPickRollSupported:0,nbaPickRollDisposition:null,roleDispositions:{}};
   if(!pp.length)continue;
   const board={sport,date,observedAt:at};
   const statuses=await readStatuses(a,board),pv=sport==="NHL"?await preview.read(a,at):[];
   const rp=sport==="NFL"?null:await require("./morning-court-ice-role-shadow.cjs").readPacket(a,sport,at).catch(()=>null);
-  const inputs=await P.prepare(a,sport,at,rp,events,{includeNhlHistory:pv.length>0});
+  const pnrDiagnostics={};const inputs=await P.prepare(a,sport,at,rp,events,{includeNhlHistory:pv.length>0,diagnostics:pnrDiagnostics});
+  if(sport==="NBA")count.nbaPickRollDisposition=pnrDiagnostics.nbaPickRollDisposition??"unavailable";
   count.nbaStarterHistory=inputs.nbaHistoryRoles?.length??0;
   const roleEvidence=sport==="NFL"?await require("./collect-nfl-lineup-role-evidence.cjs").read(a,at):{claims:[]};
   count.powerPlayHistory=(inputs.lineupMarketRows??[]).filter(r=>r.workload?.unit==="power_play_minutes").length;
@@ -169,24 +183,30 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   for(const p of pp){const c=bind(p.offer);claims.set(key(p.row),c);for(const x of c){claimIds.add(x.playerId);if(hash(x.digest))claimDigests.add(x.digest);}}
   count.sourceClaims=[...claims.values()].filter(x=>x.length).length;count.sourceDigests=claimDigests.size;
   const hist=[...history(root,at,{context:true,sport}),...(inputs.lineupPresenceRows??[]),...(inputs.lineupMarketRows??[])].filter(r=>markets.has(r.market)&&(squads.has(sport==="NFL"?D.canon(r.team):r.team)||claimIds.has(String(r.playerId))));
+  if(sport==="NBA"){
+   try{count.nbaExpectedStarterCoverage=expectedStarterCoverage({board,parents:pp,events,history:hist,inputs,claimsFor:o=>claims.get(key(o))??[],now:clock()});}
+   catch{count.nbaExpectedStarterCoverage={status:"projection_research_unavailable",researchOnly:true,approved:false};}
+  }
   const nflDocs=sport==="NFL"&&count.sourceClaims?readDocs(root,[year-1,year],{notAfter:at,allowMissing:true}):[];
   const ix=M.index(hist,at,sport,{...inputs,nflDocs,qbRows:roleEvidence.history?.doc.rows??[]});
   for(const p of pp){
-   if(!(dt(p.offer.startAt)>clock()+15*MIN))continue;
+   if(!(dt(p.offer.startAt)>clock()+15*MIN)){roleDisposition(count.roleDispositions,null,null);continue;}
    const parent=p.row.pHigher.v5_pregame,ctx=claims.get(key(p.row))??[],dp=depth.get(key(p.row)),d=dp?.row&&String(dp.row.playerId)===String(p.offer.playerId)&&String(dp?.row?.eventId)===String(p.offer.eventId)&&dp.row.team===p.offer.team?dp.row:null;
    if(d)count.depthRows++;
    const base={higher:parent,lower:1-parent,tie:0};
    const contextual=M.evaluate(ix,{...p.offer,archivedContextShadow:{status:"paper_challenger",knownThrough:p.doc.clock,probability:base}},ctx,at,{allowEarlierBaseline:true});
    const rank=d?rankContrast(hist,p.offer,at,d,priorDepth):null;
    const shot=inputs.shotZoneLookup?.(p.offer)??null;if(shot)count.shotZoneSupported++;
+   const pickRoll=inputs.nbaPickRollLookup?.(p.offer)??null;if(pickRoll)count.nbaPickRollSupported++;
    const adjusted=adjustment(parent,contextual,d,rank,shot);
+   roleDisposition(count.roleDispositions,contextual,adjusted);
    if(adjusted.status==="availability_hold"){count.held++;continue;}
    if(adjusted.status!=="scored"){count.noSupportedContext++;continue;}
    const result=Math.round(adjusted.result*1e5)/1e5;
    count.scored++;if(Math.abs(result-parent)>1e-9)count.changed++;
    output.push({platform:p.row.platform,sport,market:p.row.market,tier:p.row.tier,offerId:p.row.offerId,asOf:p.row.asOf,startAt:p.row.startAt,line:p.row.line,
     playerId:p.offer.playerId,eventId:p.offer.eventId,pHigher:{[CONTROL]:parent,[MODEL]:result},sourceParent:p.doc.key,parentReadbackAt:p.doc.readbackAt,parentRevision:p.doc.revisions.v5_pregame,
-    evidence:{identityDigests:digests,claimDigests:[...new Set(ctx.map(x=>x.digest))],depthDigest:d?dp.digest:null,depthSource:d?.source?.digest??null,startingQbHistoryDigest:roleEvidence.history?.digest??null,snapHistoryDigest:inputs.nflSnapPacket?.packetDigest??null,context:contextual,shotZone:shot,adjusted},approved:false,calibrated:false});
+    evidence:{identityDigests:digests,claimDigests:[...new Set(ctx.map(x=>x.digest))],depthDigest:d?dp.digest:null,depthSource:d?.source?.digest??null,startingQbHistoryDigest:roleEvidence.history?.digest??null,snapHistoryDigest:inputs.nflSnapPacket?.packetDigest??null,context:contextual,shotZone:shot,pickRollDefense:pickRoll,adjusted},approved:false,calibrated:false});
   }
  }
  if(S.protectedWindow(clock()))return {status:"protected_window_skip",date,summary};
@@ -194,7 +214,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  if(!kept.length)return {status:"no_supported_prospective_rows",date,summary,priorProfiles,parentSelection,parentJoin,paidRequests:0};
  let archived=0;const revisions=new Map();
  // Code and source parent version identify genuine comparator revisions.
- const own=sha(Buffer.concat([__filename,require.resolve("../src/lineup-conditioned-research.cjs"),require.resolve("../src/nfl-depth-chart-context.cjs"),require.resolve("./lineup-conditioned-receipts.cjs"),require.resolve("./lineup-position-history.cjs"),require.resolve("./nba-shot-zone-paper.cjs"),require.resolve("./propline-nba-shot-rotation.cjs"),require.resolve("./role-propline-archive-reader.cjs"),require.resolve("../src/lineup-position-evidence.cjs"),require.resolve("../src/nfl-position-snap-evidence.cjs"),require.resolve("../src/nhl-power-play-evidence.cjs"),require.resolve("./collect-nhl-power-play-workload.cjs"),require.resolve("./nhl-pp-final-schedule.cjs")].map(f=>fs.readFileSync(f))));
+ const own=sha(Buffer.concat([__filename,require.resolve("../src/lineup-conditioned-research.cjs"),require.resolve("../src/nfl-depth-chart-context.cjs"),require.resolve("./lineup-conditioned-receipts.cjs"),require.resolve("./lineup-position-history.cjs"),require.resolve("./nba-shot-zone-paper.cjs"),require.resolve("./propline-nba-shot-rotation.cjs"),require.resolve("./role-propline-archive-reader.cjs"),require.resolve("./dunk-nba-lineup-backup.cjs"),require.resolve("./nba-pick-roll-defense-archive.cjs"),require.resolve("../src/nba-pick-roll-defense.cjs"),require.resolve("../src/lineup-position-evidence.cjs"),require.resolve("../src/nfl-position-snap-evidence.cjs"),require.resolve("../src/nhl-power-play-evidence.cjs"),require.resolve("./collect-nhl-power-play-workload.cjs"),require.resolve("./nhl-pp-final-schedule.cjs")].map(f=>fs.readFileSync(f))));
  for(const r of kept){const a=revisions.get(r.parentRevision)??[];a.push(r);revisions.set(r.parentRevision,a);}
  for(const [parentRevision,rows] of revisions){
   if(S.protectedWindow(clock()))break;
@@ -209,5 +229,4 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  return {status:"role_workload_archive_readback",date,summary,priorProfiles,parentSelection,parentJoin,timelyRows:archived,paidRequests:0,researchOnly:true};
 }
 if(require.main===module)run(require("./morning-board-identity-join.cjs").archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"role_workload_failed",reason:/^[a-z_]+$/.test(e?.message??"")?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={run,adjustment,latestParents,uniqueOffers,bindParentOffers,readDepth,rankContrast};
-
+module.exports={run,adjustment,latestParents,uniqueOffers,bindParentOffers,readDepth,rankContrast,expectedStarterCoverage,roleDisposition};

@@ -13,7 +13,13 @@ function feature(offer,at,nba,nhl){
  if(offer.sport==="NBA"&&valid(nba,at)&&nba.team===offer.team){
   const rows=nba.rates.filter(r=>r.playerId===String(offer.playerId)&&r.team===offer.team);
   if(rows.length!==1)return null;const x=rows[0];
-  return {kind:"nba_observed_personal_fouls_per36",digest:nba.digest,availableAt:nba.availableAt,sourceAsOf:nba.asOf,player:{games:x.games,minutes:x.minutes,personalFoulsPer36:x.personalFoulsPer36,eventIds:x.eventIds},foulsDrawn:null};
+  return {kind:"nba_observed_personal_fouls_per36",digest:nba.digest,availableAt:nba.availableAt,sourceAsOf:nba.asOf,player:{games:x.games,minutes:x.minutes,personalFoulsPer36:x.personalFoulsPer36,eventIds:x.eventIds},foulsDrawn:null,...(x.explicitFoulDraws?{explicitFoulDraws:x.explicitFoulDraws}:{})};
+ }
+ if(offer.sport==="NHL"&&Array.isArray(nhl)){
+  // Select one intact, prior verified packet by coverage and availability only.
+  // Never combine records across scopes or use feature values to choose a packet.
+  const candidates=nhl.slice(0,3).map(packet=>feature(offer,at,null,packet)).filter(Boolean).sort((a,b)=>Number(Boolean(b.player&&b.opponent))-Number(Boolean(a.player&&a.opponent))||dt(b.availableAt)-dt(a.availableAt));
+  return candidates[0]??null;
  }
  if(offer.sport==="NHL"&&valid(nhl,at)){
   const team=nhl.teams.find(t=>t.team===offer.team)?.teamId,opp=nhl.teams.find(t=>t.team===offer.opponent)?.teamId;
@@ -56,7 +62,8 @@ async function capture(a,parents,events,at,{clock=()=>Date.now(),protectedWindow
  const teams=[...new Set(exact.filter(p=>p.offer.sport==="NBA").map(p=>p.offer.team))];
  const nb=new Map(),errors=new Set();
  for(const team of teams){if(protectedWindow(clock()))return {...report,status:"protected_window_skip"};try{nb.set(team,await readNba(a,team,at));}catch{errors.add(team);}}
- let nhl=null,nhlError=false;if(exact.some(p=>p.offer.sport==="NHL")){try{nhl=await readNhl(a,at);}catch{nhlError=true;}}
+ let nhl=null,nhlError=false;if(exact.some(p=>p.offer.sport==="NHL")){try{nhl=await readNhl(a,at,{maxPackets:3});}catch{nhlError=true;}}
+ report.nhlProfilePackets=Array.isArray(nhl)?nhl.length:Number(Boolean(nhl));
  const rows=[];
  for(const p of exact){const {row:r,offer:o,doc:d}=p,c=report.counts[o.sport];c.eligible++;
   if(o.sport==="NBA"?errors.has(o.team):nhlError){c.sourceHeld++;continue;}

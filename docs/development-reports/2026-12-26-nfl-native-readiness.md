@@ -1,0 +1,13 @@
+# Dec 26 PT — NFL active native archive regression guard and due-source readiness
+
+Task: RP-PENDING-BACKLOG-128 / RP-PAPER-DAILY-GRADE-65. Parent acceptance remains open.
+
+## Actual production diagnosis
+- [Public NFL native history receipt 51913540927](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51913540927) at Dec25 23:13 PT: 228 observed completed schedule scores, 15,576 player-game rows, 39,081 weekly roster IDs. No independent proof that the current missing games were final from those scores.
+- [Pending backlog source report](../../data/pending-backlog.json), generated Dec26 00:14 PT: 9,591 overdue NFL forecast rows missing the exact official-final key (6,848 Dec25 UTC and 2,743 Dec26 UTC), 28,049 future/recent rows across sports; exact-overdue preflight rejected 9,591 and recovered zero. These are forecast rows, not games.
+- [Intraday grading 51922145701](https://github.com/Thedarkwillow/nhl-betting-platform1/actions/runs/51922145701) at Dec26 00:33 PT: 20,536 rows, 6,200 resolved, 14,336 pending; 9,175 NFL rows had no final for their event, including future games. Different intraday cohort; not a backlog delta.
+
+## Narrow repair and verification
+The active-season native collector selects the latest digest-valid archive by observation time. Previously a partially missing provider response could become that newest archive if it contained any roster and player stats, hiding older final/game/market observations from newest-only consumers. The new preflight retains the earlier immutable digest when prior completed identities or previously accepted player-game/market keys disappear or conflict. Explicit revised values with all exact keys preserved may be archived as separate observations. No prior files are rewritten; no frozen forecast or grade changes, no inferred zeros. Current-season attempted readiness separately reports due kickoff >=6h, missing schedule score, exact weekly-stat rows observed despite missing score, score observed without accepted player rows, and accepted player rows, by UTC start date. It uses the already-fetched rows and does not claim independent final verification. Quote-field coverage remains a separate attempted feed diagnostic.
+
+Seven local unit tests passed, including regression detection, exact due-source taxonomy and mock ordinary main intake: partial source attempts preserve original archive digest and subsequent nonregressing corrected values archive separately. A true source regression has not been demonstrated in live production. No additional provider requests, endpoints, quota, schedules or production DB changes. Hosted checks and next ordinary source readback still required. Models owns grading; no changes there. Parent roadmap remains unchecked.

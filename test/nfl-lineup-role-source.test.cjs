@@ -51,3 +51,104 @@ test("club discovery keeps both imminent-game teams within the original four-tea
  const teams=S.targetTeams(games,at);
  assert.equal(teams.length,4);assert.deepEqual(new Set(teams.slice(0,2)),new Set(["NE","KC"]));assert.ok(!teams.includes("HOU"));
 });
+
+
+test("an explicitly invalid or conflicting modification clock cannot fall back to publication time",()=>{
+ const pub='<meta property="article:published_time" content="2026-12-20T13:00:00Z">';
+ const body='<h1>Jaguars vs Texans</h1><p>Example Quarterback will start against the Texans.</p>';
+ const mod=x=>'<meta property="article:modified_time" content="'+x+'">';
+ const read=m=>S.article(pub+m+body,url,at);
+ assert.equal(read("").modifiedAt,"2026-12-20T13:00:00.000Z");
+ assert.equal(read(mod("2026-12-20T13:15:00Z")).modifiedAt,"2026-12-20T13:15:00.000Z");
+ assert.equal(read(mod("2026-12-20T13:15:00Z")+mod("2026-12-20T08:15:00-05:00")).modifiedAt,"2026-12-20T13:15:00.000Z");
+ for(const bad of [
+  mod("2026-12-20T13:15:00Z")+mod("2026-12-20T15:00:00Z"),
+  mod("not-a-clock"),
+  mod("2026-12-20T13:15:00Z")+mod("not-a-clock"),
+  '<meta property="article:modified_time">',
+  '<script type="application/ld+json">{"dateModified":null}</script>',
+  '<script type="application/ld+json">{"dateModified":"2026-12-20T15:00:00Z"}</script>'+mod("2026-12-20T13:15:00Z")
+ ]) {
+  assert.equal(read(bad),null);
+  assert.equal(S.verifyRawArticle(Buffer.from(pub+bad+body),{...read(""),sourceSha256:S.sha(Buffer.from(pub+bad+body))}),false);
+ }
+});
+
+test("article parsing attributes missing versus invalid clocks and missing content without publishing source data",()=>{
+ const pub='<meta property="article:published_time" content="2026-12-20T13:00:00Z">';
+ const body='<h1>Jaguars vs Texans</h1><p>Example Quarterback will start against the Texans.</p>';
+ for(const [html,reason] of [
+  [body,"publication_missing"],
+  ['<meta property="article:published_time" content="not-a-clock">'+body,"publication_invalid"],
+  [pub+'<meta property="article:modified_time" content="not-a-clock">'+body,"modification_invalid"],
+  ['<meta property="article:published_time" content="2026-12-20T15:00:00Z">'+body,"clock_order_or_future"],
+  ['<meta property="article:published_time" content="2026-12-15T13:00:00Z">'+body,"publication_stale"],
+  [pub+'<p>Example Quarterback will start.</p>',"headline_missing"],
+  [pub+'<h1>Jaguars versus Texans</h1>',"body_missing"]
+ ]) {
+  const reasons=[];assert.equal(S.article(html,url,at,x=>reasons.push(x)),null);assert.deepEqual(reasons,[reason]);
+ }
+ const reasons=[];assert.ok(S.article(pub+body,url,at,x=>reasons.push(x)));assert.deepEqual(reasons,[]);
+});
+
+test("real news collector retains counts-only article exclusions and one exact role receipt",async()=>{
+ const {collectNews}=require("../scripts/collect-nfl-lineup-role-evidence.cjs"),map=new Map();
+ const archive={read:async k=>map.get(k)??null,putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;}};
+ const clock=()=>"2026-12-20T19:00:00Z";
+ const pub='<meta property="article:published_time" content="2026-12-20T18:00:00Z">';
+ const body='<h1>Jaguars vs Texans</h1><p>Example Quarterback will start against the Texans.</p>';
+ const calls=[];
+ const r=await collectNews(archive,{clock,identity:async()=>[event],seeds:[],sourceRead:async u=>{
+  calls.push(u);
+  if(u==="https://www.nfl.com/news/")return Buffer.from('<a href="/news/jaguars-quarterback-texans-missing">one</a><a href="/news/jaguars-quarterback-texans-invalid">two</a><a href="/news/jaguars-quarterback-texans-current">three</a>');
+  if(u.endsWith("/news/"))return Buffer.from("<h1>Index</h1>");
+  if(u.endsWith("-missing"))return Buffer.from(body);
+  if(u.endsWith("-invalid"))return Buffer.from(pub+'<meta property="article:modified_time" content="invalid">'+body);
+  return Buffer.from(pub+body);
+ }});
+ assert.equal(r.status,"archived_readback");assert.equal(r.claims,1);
+ assert.equal(r.failures.article_clock_or_body_unverified,2);
+ assert.deepEqual(r.articleFailureReasons,{publication_missing:1,modification_invalid:1});
+ assert.equal(r.requests,calls.length);assert.equal(r.sourceArticles,1);
+ assert.ok(!JSON.stringify(r).includes("Example Quarterback"));
+});
+
+
+test("club discovery never spends the four-team cap on later kickoffs instead of earlier eligible games",()=>{
+ const games=[
+  {teams:["NE","KC"],startAt:"2026-12-20T14:40:00Z"},
+  {teams:["SF","SEA"],startAt:"2026-12-20T14:45:00Z"},
+  {teams:["ARI","ATL"],startAt:"2026-12-20T19:30:00Z"},
+  {teams:["BAL","BUF"],startAt:"2026-12-20T19:45:00Z"}
+ ];
+ assert.deepEqual(new Set(S.targetTeams(games,at)),new Set(["NE","KC","SF","SEA"]));
+});
+test("known wrong-week headlines never displace current-week exact-game status links",()=>{
+ const base="https://www.nfl.com/news/",ev=S.exactEvents([event],at);
+ const wrong=base+"jaguars-texans-week-15-quarterback-active",current=base+"jaguars-texans-week-16-inactives",unclear=base+"jaguars-texans-quarterback-update";
+ assert.deepEqual(S.prioritizeLinks([wrong,unclear,current],ev,at),[current,unclear,wrong]);
+});
+
+test("same-kickoff club selection rotates whole games across run hours under unchanged index cap",()=>{
+ const games=[["ARI","ATL"],["BAL","BUF"],["NE","KC"]].map(teams=>({teams,startAt:"2026-12-20T20:00:00Z"}));
+ const first=S.targetTeams(games,at),second=S.targetTeams(games,"2026-12-20T15:00:00Z");
+ for(const actual of [first,second]){
+  assert.equal(actual.length,4);
+  assert.equal(games.filter(g=>g.teams.every(t=>actual.includes(t))).length,2);
+ }
+ assert.notDeepEqual(new Set(first),new Set(second));
+});
+
+test("allowlisted first-party apex and www aliases are deduplicated without fetching cross-host or unrelated paths",()=>{
+ const base="https://www.jaguars.com/news/";
+ const html='<a href="https://jaguars.com/news/jaguars-texans-inactives/">a</a><a href="/news/jaguars-texans-inactives">b</a><a href="https://www.houstontexans.com/news/texans-inactives">c</a><a href="/news/jaguars-starter">d</a>';
+ assert.deepEqual(S.links(html,base),["https://www.jaguars.com/news/jaguars-texans-inactives","https://www.jaguars.com/news/jaguars-starter"]);
+ assert.deepEqual(S.links('<a href="https://jaguars.com/news/jaguars-texans-inactives">a</a>',base),["https://jaguars.com/news/jaguars-texans-inactives"]);
+});
+
+test("nearest exact kickoff articles outrank equal-scope later-game articles under the same fetch cap",()=>{
+ const base="https://www.nfl.com/news/";
+ const events=[{eventId:"2026_16_JAX_HOU",teams:["JAX","HOU"],startAt:"2026-12-20T14:40:00Z"},{eventId:"2026_16_BUF_KC",teams:["BUF","KC"],startAt:"2026-12-20T19:30:00Z"}];
+ const late=base+"bills-chiefs-week-16-inactives",early=base+"jaguars-texans-week-16-inactives",wrong=base+"jaguars-texans-week-15-inactives";
+ assert.deepEqual(S.prioritizeLinks([late,wrong,early],events,at),[early,late,wrong]);
+});

@@ -114,7 +114,7 @@ function reconcileGame(summary,target){
   if(Number(s.score)!==official(home).reduce((t,p)=>t+p.points,0))throw Error("espn_score_mismatch");
  }
  const box=summary?.boxscore?.players;if(!Array.isArray(box)||box.length!==2)throw Error("espn_box_missing");
- const players=[],absences=[],teams={},byEspn=new Map(),sourcePlayers=new Set();
+ const players=[],absences=[],teams={},byEspn=new Map(),foulSourceNames=Object.create(null),foulTeamCodes=Object.create(null),sourcePlayers=new Set();
  for(const t of box){
   const team=alias(t.team?.abbreviation),home=team===target.home;if(team!==target.home&&team!==target.away)throw Error("espn_team_mismatch");
   const block=(t.statistics??[]).find(b=>Array.isArray(b.labels)&&["MIN","FG","3PT","FT","OREB","DREB","REB","AST","TO","PF","PTS"].every(k=>b.labels.includes(k)));
@@ -158,9 +158,9 @@ function reconcileGame(summary,target){
     ["threes_mismatch",tp[0]!==r.threePointersMade],["minutes_mismatch",Math.abs(offMin-min)>1]
    ].find(x=>x[1]);
    if(mismatch)throw reconcileFailure("espn_box_totals",mismatch[0]);
-   const row={playerId:String(r.playerId),espnId,identityMethod,team,starter:p.starter===true,minutes:Math.round(min*100)/100,fgm:fg[0],fga:fg[1],tpm:tp[0],tpa:tp[1],ftm:ft[0],fta:ft[1],
+   const row={playerId:String(r.playerId),espnId,identityMethod,team,starter:p.starter===true,minutes:Math.round(min*100)/100,sourceMinutesUnrounded:min,fgm:fg[0],fga:fg[1],tpm:tp[0],tpa:tp[1],ftm:ft[0],fta:ft[1],
     oreb:v.oreb,dreb:v.dreb,tov:v.tov,pf:v.pf,pts:v.pts,zones:null};
-   players.push(row);byEspn.set(espnId,row);
+   players.push(row);byEspn.set(espnId,row);foulSourceNames[espnId]=name;
    for(const k of ["fga","fgm","tpa","tpm","fta","ftm","oreb","dreb","tov","pf","pts"])tot[k]+=row[k];tot.min+=min;
   }
   if(used.size!==off.length)throw Error("espn_incomplete_box");
@@ -186,11 +186,15 @@ function reconcileGame(summary,target){
  for(const r of players){const t=teams[r.team===target.home?"home":"away"],den=r.minutes*(t.fga+0.44*t.fta+t.tov);
   r.derived={usage:den>0?Math.round(1000*(r.fga+0.44*r.fta+r.tov)*(t.min/5)/den)/10:null,
    trueShooting:r.fga+0.44*r.fta>0?Math.round(1000*r.pts/(2*(r.fga+0.44*r.fta)))/1000:null,effectiveFg:r.fga>0?Math.round(1000*(r.fgm+0.5*r.tpm)/r.fga)/1000:null};}
- return {players,absences,teams,derived,shotFrame:{measured,within,shots,status:frameOk?"verified":"unverified_zones_withheld"}};
+ for(const t of box){const k=t.team?.id,tm=alias(t.team?.abbreviation);if((typeof k==="string"&&/^[1-9]\d*$/.test(k)||Number.isSafeInteger(k)&&k>0)&&[target.home,target.away].includes(tm)){
+  if(Object.hasOwn(foulTeamCodes,String(k)))foulTeamCodes[String(k)]=null;else foulTeamCodes[String(k)]=tm;
+ }}
+ const foulDrawEvidence=require("../src/nba-explicit-foul-draws.cjs").inspect(summary.plays,players,foulSourceNames,foulTeamCodes);
+ return {players,absences,teams,derived,foulDrawEvidence,shotFrame:{measured,within,shots,status:frameOk?"verified":"unverified_zones_withheld"}};
 }
 
 async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=200,minGap=1500}={}){
- const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,minuteRejectDetails:{},minuteHeldDetails:{},reconcileAttemptsHeld:0,reconcileAttemptUnverified:0,reconcileRejectDetails:{},reconcileHeldDetails:{},scoreboardRejects:{},scoreboardClockAttemptsHeld:0,scoreboardClockAttemptUnverified:0,byMonth:{},zonesVerified:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
+ const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,minuteRejectDetails:{},minuteHeldDetails:{},reconcileAttemptsHeld:0,reconcileAttemptUnverified:0,reconcileRejectDetails:{},reconcileHeldDetails:{},scoreboardRejects:{},scoreboardClockAttemptsHeld:0,scoreboardClockAttemptUnverified:0,byMonth:{},zonesVerified:0,explicitFoulDrawGames:0,completeFoulDrawGames:0,explicitFoulDrawEvents:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
  const get=async url=>{if(report.requests>=maxRequests){report.stopped="request_cap";return null;}if(report.requests)await pause(minGap);report.requests++;
   const r=await client(url,{headers:{Accept:"application/json","User-Agent":"nhl-betting-platform1-research/1.0"},signal:AbortSignal.timeout(30000)});
   if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200)return {status:r.status};const b=Buffer.from(await r.arrayBuffer());return {status:200,bytes:b};};
@@ -268,6 +272,7 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
    await a.putIfAbsent(BASE+"/quarantine/"+t.gameId+"-"+k+".json",Buffer.from(JSON.stringify({gameId:t.gameId,reason:k,responseSha256:sha(s.bytes),at:now().toISOString()})+"\n"));continue;}
   const bytes=Buffer.from(JSON.stringify(doc)+"\n"),key=BASE+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"+sha(bytes).slice(0,16)+".json";
   await immutable(a,key,bytes);await immutable(a,BASE+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:doc.players.length,absences:doc.absences.length,zones:doc.shotFrame.status})+"\n"));
+  if(doc.foulDrawEvidence?.events.length){report.explicitFoulDrawGames++;report.explicitFoulDrawEvents+=doc.foulDrawEvidence.events.length;if(doc.foulDrawEvidence.status==="complete_box_reconciled")report.completeFoulDrawGames++;}
   report.archived++;report.byMonth[t.startAt.slice(0,7)]=(report.byMonth[t.startAt.slice(0,7)]??0)+1;report.absencesRecorded+=doc.absences.length;if(doc.shotFrame.status==="verified")report.zonesVerified++;
  }
  return report;

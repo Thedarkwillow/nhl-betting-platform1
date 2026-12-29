@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "public_six_priority_accuracy_platform_evidence_desk_v1",
-  "generatedAt": "2026-12-25T23:11:54.719Z",
+  "generatedAt": "2026-12-27T22:46:41.453Z",
   "lastOfficialSlateDate": "2026-12-22",
   "lastOfficialGradePublishedAt": "2026-12-23T21:55:54.249Z",
   "cumulativeNhlTiers": {
@@ -124,9 +124,9 @@
   "newProspectiveTrial": {
     "policyFrom": "2026-11-21T00:00:00Z",
     "reported": true,
-    "nhlDecided": 393,
-    "nhlDistinctGames": 159,
-    "nhlDistinctDates": 25,
+    "nhlDecided": 410,
+    "nhlDistinctGames": 169,
+    "nhlDistinctDates": 26,
     "nflDecided": 392,
     "nflDistinctGames": 23,
     "independentlyBetterThanSimpleStrategies": false,
@@ -134,7 +134,7 @@
     "modelPromoted": false
   },
   "collection": {
-    "pacificDate": "2026-12-25",
+    "pacificDate": "2026-12-27",
     "slots": {
       "06:00": {
         "status": "no_verified_full_capture",

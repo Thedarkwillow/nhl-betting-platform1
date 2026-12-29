@@ -59,3 +59,48 @@ test("exact 36-skater final game receipts provide a separate recent team defense
  const bad={...f.values[0],roster:f.values[0].roster.slice(1)};
  a.equal(A.summarize([bad],t).teamMatchupGames.length,0);
 });
+
+test("archive profile reports retrospective xG separately from genuine pregame validation; shootout scoreboard is not team matchup evidence",()=>{
+ const gs=Array.from({length:31},(_,i)=>{const g=game(i,{startAt:new Date(Date.UTC(2026,10,1+i)).toISOString()});return {...g,shots:Array.from({length:100},(_,j)=>({playerId:10,goal:j%10===0?1:0,goalieId:21,distance:j%2?30:10,angle:0,highDangerGeometry:j%2===0}))};});
+ const x=A.summarize(gs,t);
+ a.equal(x.summary.heldoutGames,0);a.equal(x.summary.chronologicalXgProfiles,0);a.equal(x.summary.retrospectiveShotQuality.testGames,1);a.equal(x.summary.retrospectiveShotQuality.testShots,100);a.equal(x.summary.retrospectiveShotQuality.prospective,false);a.equal(x.summary.retrospectiveShotQuality.modelApproved,false);
+ const T=require("../src/nhl-reconciled-team-matchup.cjs"),g=gs[0],teams=[{id:1,code:"BOS",goals:2},{id:2,code:"TOR",goals:1}],roster=teams.flatMap((tm,j)=>Array.from({length:18},(_,k)=>({id:j*100+k+1,team:tm.id,goals:k===0?1:0,actualGoals:k===0?1:0,sog:1,actualSog:1})));
+ a.equal(T.gameTotals({...g,shootout:true,teams,roster}),null);
+});
+
+test("bounded discovery retains distinct intact profiles and rejects older corruption",async()=>{
+ const f=fixture(),first=await A.run(f.arc,f.values,{clock,store:f.store,read:f.read});
+ const later=()=>new Date(Date.parse(clock())+3600000).toISOString(),second=await A.run(f.arc,f.values,{clock:later,store:f.store,read:f.read});
+ const at=new Date(Date.parse(clock())+3660000).toISOString();
+ const packets=await A.readProfiles(f.arc,at,{maxPackets:3});
+ a.deepEqual(packets.map(x=>x.digest),[second.digest,first.digest]);
+ a.equal((await A.readProfiles(f.arc,at)).digest,second.digest);
+ await a.rejects(A.readProfiles(f.arc,at,{maxPackets:4}),/shot_profile_packet_limit/);
+ a.deepEqual(await A.readProfiles(f.arc,t,{maxPackets:3}),[]);
+ const k=[...f.m.keys()].find(k=>k.endsWith(first.digest+".json"));f.m.set(k,Buffer.from("{}"));
+ a.equal((await A.readProfiles(f.arc,at)).digest,second.digest);
+ await a.rejects(A.readProfiles(f.arc,at,{maxPackets:3}),/shot_profile_digest/);
+});
+
+test("reconciled team goals and SOG survive missing geometry without admitting shot-quality profiles",async()=>{
+ const f=fixture(24);
+ f.values=f.values.map((g,i)=>{
+  const teams=[{id:1,code:"BOS",goals:2},{id:2,code:"TOR",goals:1}];
+  const roster=teams.flatMap((team,j)=>Array.from({length:18},(_,k)=>({id:j*100+k+1,team:team.id,goals:k===0?team.goals:0,actualGoals:k===0?team.goals:0,sog:k<3?3:1,actualSog:k<3?3:1,unblocked:3,blocked:0,missed:0})));
+  return {...g,teams,roster,completeCoordinates:false,completeAttempts:false,shots:[]};
+ });
+ const read=async(a,gs)=>f.values.filter(v=>gs.some(g=>v.eventId===g.eventId));
+ const x=A.summarize(f.values,t);
+ a.equal(x.teamMatchupGames.length,24);
+ a.equal(x.summary.teamMatchupOnlyGames,24);
+ a.equal(x.summary.completeGames,0);
+ a.equal(x.profiles.length,0);a.equal(x.defense.length,0);
+ a.ok(x.source.every(s=>s.teamTotalsOnly===true));
+ const r=await A.run(f.arc,f.values,{clock,store:f.store,read});
+ a.equal(r.status,"research_profile_readback_verified");
+ const p=await A.readProfiles(f.arc,"2026-12-21T12:10:00Z");
+ a.equal(p.teamMatchupGames.length,24);a.equal(p.profiles.length,0);
+ const bad={...f.values[0],roster:f.values[0].roster.map((row,i)=>i?row:{...row,actualSog:row.sog+1})};
+ a.equal(A.summarize([bad],t).teamMatchupGames.length,0);
+ a.equal(A.summarize([{...f.values[0],shootout:true}],t).teamMatchupGames.length,0);
+});

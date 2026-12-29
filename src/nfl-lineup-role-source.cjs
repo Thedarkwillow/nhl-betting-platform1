@@ -26,22 +26,32 @@ function timestamp(html,kind){
   const a={};for(const m of tag[0].matchAll(/([a-zA-Z_:]+)\s*=\s*["']([^"']+)["']/g))a[m[1].toLowerCase()]=m[2];
   if(names.includes(a.property)||names.includes(a.name)||names.includes(a.itemprop))found.push(a.content);
  }
- for(const name of names)for(const m of html.matchAll(new RegExp('"'+name+'"\\s*:\\s*"([^"]+)"',"g")))found.push(m[1]);
- const clocks=[...new Set(found.filter(x=>typeof x==="string"&&/T.*(?:Z|[+-]\d\d:\d\d)$/.test(x)&&Number.isFinite(dt(x))).map(dt))];
+ // Distinguish a genuinely absent optional modification field from an
+ // explicitly malformed or contradictory clock. Never backdate an edited
+ // article by falling back to publication when the modification is unknown.
+ for(const name of names)for(const m of html.matchAll(new RegExp('"'+name+'"\\s*:\\s*(?:"([^"]*)"|([^"\\s,}]+))?',"g")))found.push(m[1]);
+ if(!found.length)return undefined;
+ if(found.some(x=>typeof x!=="string"||!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(x)||!Number.isFinite(dt(x))))return null;
+ const clocks=[...new Set(found.map(dt))];
  return clocks.length===1?new Date(clocks[0]).toISOString():null;
 }
-function article(html,url,observedAt){
- if(!allowed(url)||typeof html!=="string"||html.length>5e6)return null;
- const publishedAt=timestamp(html,"published"),modifiedAt=timestamp(html,"modified")??publishedAt;
- if(!publishedAt||!modifiedAt||!(dt(publishedAt)<=dt(modifiedAt)&&dt(modifiedAt)<=dt(observedAt))||dt(observedAt)-dt(publishedAt)>72*H)return null;
+function article(html,url,observedAt,count=()=>{}){
+ const reject=reason=>{count(reason);return null;};
+ if(!allowed(url)||typeof html!=="string"||html.length>5e6)return reject("source_contract");
+ const publishedAt=timestamp(html,"published"),modification=timestamp(html,"modified"),modifiedAt=modification===undefined?publishedAt:modification;
+ if(publishedAt===undefined)return reject("publication_missing");
+ if(!publishedAt)return reject("publication_invalid");
+ if(!modifiedAt)return reject("modification_invalid");
+ if(!(dt(publishedAt)<=dt(modifiedAt)&&dt(modifiedAt)<=dt(observedAt)))return reject("clock_order_or_future");
+ if(dt(observedAt)-dt(publishedAt)>72*H)return reject("publication_stale");
  // Restrict content to the principal headline and initial article paragraphs, not navigation,
  // scripts, related story cards or free-form scraped roster guesses.
  const clean=html.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/gi,"");
  const h=/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(clean);
- if(!h)return null;
+ if(!h)return reject("headline_missing");
  const body=clean.slice(h.index+h[0].length).split(/<h[12]\b[^>]*>\s*(?:related|more news|latest news|featured)/i)[0];
  const paragraphs=[...body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].slice(0,30).map(x=>entity(x[1])).filter(x=>x.length>=15&&x.length<=2000);
- const headline=entity(h[1]);if(!headline||!paragraphs.length)return null;
+ const headline=entity(h[1]);if(!headline)return reject("headline_missing");if(!paragraphs.length)return reject("body_missing");
  return {url,publishedAt,modifiedAt,observedAt,headline,paragraphs,sourceSha256:sha(Buffer.from(html))};
 }
 function verifyRawArticle(raw,stored){
@@ -50,33 +60,58 @@ function verifyRawArticle(raw,stored){
  return !!parsed&&JSON.stringify(parsed)===JSON.stringify(stored);
 }
 function links(html,base){
- const out=new Set();
+ const out=new Map(),baseHost=new URL(base).hostname,canonicalHost=h=>h.replace(/^www\./,"");
  for(const m of String(html).matchAll(/href\s*=\s*["']([^"']+)["']/gi)){
   try{const u=new URL(m[1],base);u.search="";u.hash="";
-   if(u.hostname!==new URL(base).hostname||!allowed(u.href))continue;
+   if(canonicalHost(u.hostname)!==canonicalHost(baseHost)||!allowed(u.href))continue;
    if(!/(?:start|quarterback|ruled-out|inactiv|injur|workload|running-back|offensive-line|defensive-line|cornerback|linebacker|safety|kicker|punter|long-snapper|depth-chart|blitz|friday-news|saturday-news|game-status)/i.test(u.pathname)&&!/(?:^|[-/])(?:active|qb|rb|wr|te)(?:-|\/|$)/i.test(u.pathname))continue;
-   out.add(u.href);
+   // Prefer the observed index hostname when both aliases are linked. The
+   // selected URL itself remains exactly as observed, without redirects.
+   const k=canonicalHost(u.hostname)+u.pathname.replace(/\/$/,"");
+   if(!out.has(k)||u.hostname===baseHost&&new URL(out.get(k)).hostname!==baseHost)out.set(k,u.href);
   }catch{}
  }
- return [...out];
+ return [...out.values()];
 }
 // Favor explicit game-day status of the nearest verified games over generic
 // football headlines, without requesting additional pages or trusting slugs
 // as source claims. Exact claim/body/clock binding still happens below.
 function targetTeams(events,at){
- const upcoming=events.filter(e=>dt(e.startAt)>dt(at)+900000);
- const near=[...new Set(upcoming.filter(e=>dt(e.startAt)<=dt(at)+6*H).flatMap(x=>x.teams))].sort();
- const distant=[...new Set(upcoming.flatMap(x=>x.teams))].filter(t=>!near.includes(t)).sort();
- const rotate=ts=>{const offset=(new Date(dt(at)).getUTCHours()*4)%Math.max(1,ts.length);return [...ts.slice(offset),...ts.slice(0,offset)];};
- return [...rotate(near),...rotate(distant)].slice(0,4);
+ // Keep both clubs of each earliest kickoff together. Rotate tied
+ // kickoffs across run hours, but never let a game five hours away take
+ // the limited club-index slots from a game approaching the cutoff.
+ const upcoming=events.filter(e=>dt(e.startAt)>dt(at)+900000).sort((a,b)=>dt(a.startAt)-dt(b.startAt));
+ const groups=new Map();
+ for(const e of upcoming){const t=dt(e.startAt);(groups.get(t)??groups.set(t,[]).get(t)).push(e);}
+ const out=new Set(),hour=Math.floor(dt(at)/H);
+ for(const es of groups.values()){
+  es.sort((a,b)=>a.teams.slice().sort().join("|").localeCompare(b.teams.slice().sort().join("|")));
+  const n=hour%es.length;
+  for(const e of [...es.slice(n),...es.slice(0,n)]){
+   const available=e.teams.slice().sort().filter(tm=>clubs[tm]&&!out.has(tm));
+   if(out.size+available.length>4)continue;
+   for(const tm of available)out.add(tm);
+   if(out.size===4)return [...out];
+  }
+ }
+ return [...out];
 }
 function prioritizeLinks(urls,events,at){
  const near=events.filter(e=>dt(e.startAt)>dt(at)+900000&&dt(e.startAt)<=dt(at)+6*H);
  const score=url=>{const p=new URL(url).pathname.toLowerCase(),tokens=p.split(/[-/]+/),own=owner(url);
   const matchTeam=t=>t===own||tokens.includes(clubs[t][0].toLowerCase());
   const match=near.reduce((n,e)=>Math.max(n,e.teams.filter(matchTeam).length),0);
+  const nearest=Math.min(...near.filter(e=>e.teams.filter(matchTeam).length===match&&match>0).map(e=>dt(e.startAt)));
+  const earliest=Math.min(...near.map(e=>dt(e.startAt)));
+  const kickoffBonus=match>0&&Number.isFinite(nearest)&&nearest===earliest?3:0;
   const role=/(?:^|[-/])(?:active|start|starts|starter|starting|inactives|inactive)(?:-|\/|$)/i.test(p)?1:0;
-  return 4*match+role;
+  // Slugs are discovery hints only. An explicit past-week article
+  // should not consume an earlier fetch slot when a current-week
+  // article for the same matchup is available. Body and clocks still decide.
+  const weeks=[...new Set(near.filter(e=>GAME.test(e.eventId??"")&&(!own||e.teams.includes(own))).flatMap(e=>match>0&&!e.teams.some(matchTeam)?[]:[Number(e.eventId.split("_")[1])]))];
+  const tagged=[...p.matchAll(/(?:^|[-/])week-(\d{1,2})(?=-|\/|$)/g)].map(x=>Number(x[1]));
+  const weekScore=tagged.length===1&&weeks.length?(weeks.includes(tagged[0])?2:-16):0;
+  return 4*match+role+weekScore+kickoffBonus;
  };
  return [...urls].map((url,i)=>({url,i,n:score(url)})).sort((a,b)=>b.n-a.n||a.i-b.i).map(x=>x.url);
 }
@@ -149,3 +184,4 @@ function scheduleRows(parsed,at){
  return [...out.values()].filter(Boolean);
 }
 module.exports={clubs,canon,allowed,owner,article,verifyRawArticle,links,targetTeams,prioritizeLinks,exactEvents,claims,scheduleRows,sha,digest};
+

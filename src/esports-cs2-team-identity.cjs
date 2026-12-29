@@ -3,13 +3,14 @@
 // ids (10,214 ids for about 626 teams, run 51099257896) while player ids stay the same. This resolver links ids; it never
 // reads kills, scores or offers, and the source records are not modified.
 //  - A team id already seen always stays with its own team.
-//  - A new id joins an earlier team only when the source team label is exactly the same (case and spaces ignored), at least
+//  - A new id joins an earlier team only when the source team label is exactly the same (case, spaces and the word "esport(s)"
+//    ignored: the dataset writes some teams both ways, run 51925865252), at least
 //    3 of the 5 players in its first match were in that team's most recent earlier lineup, that lineup is at most 90 days
-//    old, and exactly one earlier team fits. This is the rule already used by scripts/cs2_team_identity.py.
+//    old, and exactly one earlier team fits. scripts/cs2_team_identity.py uses the same rule on the full label.
 //  - Two sides of one match never join the same team; both then keep their own ids.
 // Only matches strictly before the match being resolved are used. The team keeps the first id it was seen with.
-const DAY=86400000,MAX_AGE=90*DAY,MIN_SHARED=3,RULE="same_label_and_prior_lineup_3_of_5_within_90_days";
-const label=s=>String(s??"").normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");
+const DAY=86400000,MAX_AGE=90*DAY,MIN_SHARED=3,RULE="same_label_ignoring_esports_and_prior_lineup_3_of_5_within_90_days";
+const label=s=>{const full=String(s??"").normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");return full.split(" ").filter(w=>!/^e-?sports?$/.test(w)).join(" ")||full;};
 const labelKey=(matchId,teamId)=>matchId+"|"+teamId;
 // records: per-map records of collect-kaggle-cs2.cjs; labels: Map labelKey(matchId,teamId) -> source team label.
 function resolve(records,labels=new Map()){

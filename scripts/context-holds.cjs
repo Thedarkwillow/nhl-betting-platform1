@@ -165,16 +165,30 @@ function statusOf(snap,name,team,teamAliases){
 // never "healthy". Otherwise fall back to ESPN.
 // NFL.com inactives count as complete and event-specific only when one article lists BOTH this team and its
 // opponent, the team has 1-12 named inactives, and the article was read within 3 hours before kickoff.
-// Otherwise a listed player is still Inactive (positive evidence) but nobody is presumed active.
 // Even a complete event-specific NFL.com inactives article is negative-only. One article lists both teams,
 // names 1-12 inactives for each, carries its own publication time within 4 hours before kickoff, and was read
 // before kickoff. An explicitly listed inactive is known; omission never confirms participation.
+// The archive keeps the rows of every article in one list, so an article's own rows are recovered from its row count and
+// checked against its per-team counts. Only the article for this exact game counts: a player listed inactive for another
+// game of the same team is not evidence here. When nothing can be verified the result is "no evidence", never a guess.
+function inactivesPartitions(d){
+ const arts=d.articles??[],out=[];let i=0;
+ if(!arts.every(x=>Number.isSafeInteger(x.rows)&&x.rows>=0)||arts.reduce((n,x)=>n+x.rows,0)!==(d.rows??[]).length)return null;
+ for(const x of arts){const rows=d.rows.slice(i,i+=x.rows),n={};for(const r of rows)n[r.team]=(n[r.team]??0)+1;
+  const want=x.countsByTeam??{};if([...new Set([...Object.keys(n),...Object.keys(want)])].some(k=>(n[k]??0)!==(want[k]??0)))return null;
+  out.push({article:x,rows});}
+ return out;
+}
 function nflInactives(snaps,team,opponent,startAt){
  const d=snaps.NFLInactives;if(!d)return null;
- const k=Date.parse(startAt),n=(x,t)=>x.countsByTeam?.[t]??0;
- const ok=(d.articles??[]).find(x=>x.teams?.includes(team)&&x.teams?.includes(opponent)&&[team,opponent].every(t=>n(x,t)>=1&&n(x,t)<=12)&&
-  x.publishedAt&&Date.parse(x.publishedAt)>=k-4*3600000&&Date.parse(x.publishedAt)<k&&Date.parse(x.fetchedAt??d.observedAt)<k);
- return {complete:!!ok,rows:d.rows.filter(r=>r.team===team),observedAt:d.observedAt};
+ const k=Date.parse(startAt),n=(x,t)=>x.countsByTeam?.[t]??0,none={complete:false,rows:[],observedAt:d.observedAt};
+ const hits=(inactivesPartitions(d)??[]).filter(({article:x})=>x.teams?.includes(team)&&x.teams?.includes(opponent)&&[team,opponent].every(t=>n(x,t)>=1&&n(x,t)<=12)&&
+  x.publishedAt&&Date.parse(x.publishedAt)>=k-4*3600000&&Date.parse(x.publishedAt)<k&&Date.parse(x.fetchedAt??d.observedAt)<k&&Date.parse(x.publishedAt)<=Date.parse(x.fetchedAt??d.observedAt))
+  .map(x=>x.rows.filter(r=>r.team===team));
+ const names=rows=>JSON.stringify(rows.map(r=>norm(r.name)).sort());
+ // The same list reached through two links is fine; two lists that disagree, or a repeated name, are not.
+ if(!hits.length||hits.some(h=>names(h)!==names(hits[0]))||new Set(hits[0].map(r=>norm(r.name))).size!==hits[0].length)return none;
+ return {complete:true,rows:hits[0],observedAt:d.observedAt};
 }
 function baseStatus(snaps,sport,name,team,aliases,{opponent=null,startAt=null}={}){
  if(sport==="NFL"){const x=nflInactives(snaps,team,opponent,startAt);
@@ -194,8 +208,15 @@ function baseStatus(snaps,sport,name,team,aliases,{opponent=null,startAt=null}={
 // a strong availability headline naming the player (ruled out, scratched, inactive...) is treated as a risk status.
 function statusFor(snaps,sport,name,team,aliases,{since=null,opponent=null,startAt=null}={}){
  const b=baseStatus(snaps,sport,name,team,aliases,{opponent,startAt}),n=since?require("../src/news-context.cjs").newsFor(snaps["News"+sport]?.articles,name,since):null;
+ if(n?.status===require("../src/news-context.cjs").LEFT_GAME&&!(b.known&&RISK.test(b.status)))return {status:n.status,known:true,observedAt:snaps["News"+sport].observedAt,source:"news",news:n};
  if(n?.status==="news_ruled_out"&&!(b.known&&RISK.test(b.status)))return {status:"news_ruled_out",known:true,observedAt:snaps["News"+sport].observedAt,source:"news",news:n};
  return n?{...b,news:n}:b;
+}
+// weakMarkets is the only reader of graded rows here. Keep just its fields, so the full rows are released before the frozen
+// boards, rosters and teammate histories are loaded.
+function marketGradeRows(rows){
+ return rows.filter(r=>r.tier==="standard"&&["higher","lower"].includes(r.outcome)).map(r=>({sport:r.sport,market:r.market,tier:r.tier,outcome:r.outcome,
+  officialFinalAt:r.officialFinalAt,probability:r.probability?{higher:r.probability.higher,lower:r.probability.lower}:null}));
 }
 function weakMarkets(graded,before){
  const m=new Map();
@@ -229,9 +250,10 @@ async function frozenRows(a,today,{days=7,diag={}}={}){
  }}
  return rows;
 }
-async function decide(a,{now=()=>Date.now(),identities,graded=[],label,teammateHistory=null}){
+async function decide(a,{now=()=>Date.now(),identities,graded=[],label,teammateHistory=null,phase=()=>{}}){
  const T=require("../src/teammate-absence.cjs"),txCache=new Map(),rosterStatus=new Map();
  const t=now(),{date}=dayClock(t),diag={},rows=(await frozenRows(a,date,{diag})).filter(r=>dt(r.startAt)>t+30*60000);
+ phase("frozen_rows",{rows:rows.length});
  if(!rows.length)return {status:"no_open_frozen_rows",date};
  const snaps=await latestSnapshots(a,date,t),gsnap=snaps.NHLGoalies??null,{weak,markets}=weakMarkets(graded,t),cache=new Map(),decisions=[],counts={rows:rows.length,goalieNotStarter:0,goalieConfirmed:0,held:0,availabilityRisk:0,availabilityUnknown:0,thinHistory:0,weakMarket:0};
  for(const r of rows){
@@ -246,7 +268,7 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label,teammateH
   // Teammate absences: every rostered teammate's current availability, then with/without splits for this pick.
   let tm=null,availabilityIds=null;
   if(ev&&p&&teammateHistory){
-   const ik=r.sport;if(!txCache.has(ik)){try{txCache.set(ik,T.index(teammateHistory(r.sport,t)));}catch{txCache.set(ik,null);}}
+   const ik=r.sport;if(!txCache.has(ik)){try{txCache.set(ik,T.index(teammateHistory(r.sport,t)));}catch{txCache.set(ik,null);}phase("teammate_history",{sport:ik,available:!!txCache.get(ik)});}
    const ix=txCache.get(ik);
    if(ix){const sk=ck+"|"+r.eventId+"|"+r.team;if(!rosterStatus.has(sk))rosterStatus.set(sk,(ev.roster??[]).filter(x=>x.team===r.team).map(x=>({playerId:x.playerId,status:statusFor(snaps,r.sport,x.name,r.team,aliases,{since:r.asOf,opponent:r.opponent,startAt:r.startAt}).status})));
     tm=T.impact(ix,r,rosterStatus.get(sk),new Date(t).toISOString());
@@ -297,20 +319,24 @@ async function main(){
  if(protectedWindow(t))console.log(JSON.stringify({status:"owner_window_exception",exception}));
  const m=minutePT(t),sunday=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short"}).format(new Date(t))==="Sun";
  // Isolated Sunday refresh: 08:30-08:47 PT, after NFL inactives for 10 AM PT kickoffs and before the 08:50 window.
- const label=mode==="precapture"?(m<348?"06":m<528&&m>=480?"09":null):mode==="sunday"?(sunday&&m>=510&&m<528?"sun-"+dayClock(t).hour+String(m%60).padStart(2,"0"):null):"pg-"+dayClock(t).hour+String(m%60).padStart(2,"0");
+ const label=mode==="precapture"?(m<348?"06":m<528&&m>=480?"09":null):mode==="sunday"?(sunday&&m>=510&&m<528?"sun-"+dayClock(t).hour+String(m%60).padStart(2,"0"):null):mode==="postgame"?"post-"+dayClock(t).hour+String(m%60).padStart(2,"0"):"pg-"+dayClock(t).hour+String(m%60).padStart(2,"0");
  if(!label){console.log(JSON.stringify({status:"outside_"+mode+"_slot"}));process.exitCode=mode==="sunday"?3:0;return;}
- const snap=await snapshot(a,{label});
- let decision={status:"skipped_precapture"};
- if(mode!=="precapture"){
+ // Counts and heap only, so a later memory failure shows its stage.
+ const phase=(name,x={})=>console.log(JSON.stringify({status:"context_holds_phase",phase:name,...x,heapMiB:Math.round(process.memoryUsage().heapUsed/1048576),seconds:Math.round((Date.now()-t)/1000)}));
+ const snap=await snapshot(a,{label});phase("snapshot");
+ let decision={status:"skipped_"+mode};
+ if(!["precapture","postgame"].includes(mode)){
   const {build}=require("./build-current-prop-identity-context.cjs"),{ROOT}=require("./build-current-prop-nfl-rush-context.cjs");
-  const identities=async(at,sport)=>(await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>build(ROOT,at,{sport}).events})).events;
-  let graded=[];try{graded=(await require("./publish-paper-grade-performance.cjs").load(a,{lookbackDays:21})).rows;}catch{}
+  const identities=async(at,sport)=>(await require("./current-independent-identity.cjs").asOfIdentity(a,at,{local:()=>build(ROOT,at,{sport,cache}).events})).events,cache=new Map();
+  let graded=[];try{graded=marketGradeRows((await require("./publish-paper-grade-performance.cjs").load(a,{lookbackDays:21})).rows);}catch{}
+  phase("market_grades",{rows:graded.length});
   // Local official box-score history (NBA, NHL, NFL) for teammate with/without splits; nothing after the clock.
+  // One cutoff per sport, so retainFiles:false drops the superseded NFL season files (about 1.7 GB; same rows).
   const {history}=require("./morning-paper-research.cjs"),{ROOT:HR}=require("./build-current-prop-nfl-rush-context.cjs");
-  const teammateHistory=(sport,at)=>history(HR,new Date(at).toISOString(),{context:true,sport});
-  decision=await decide(a,{identities,graded,label,teammateHistory});
+  const teammateHistory=(sport,at)=>history(HR,new Date(at).toISOString(),{context:true,sport,retainFiles:false});
+  decision=await decide(a,{identities,graded,label,teammateHistory,phase});phase("decision");
  }
  console.log(JSON.stringify({snapshot:snap,decision}));
 }
-module.exports={freshness,NEEDS,statusFor,parseGoalies,goalieCheck,frozenRows,parseInjuries,statusOf,assess,weakMarkets,decide,snapshot,readHolds,latestSnapshots,RISK,protectedWindow,windowException,WINDOW_EXCEPTIONS};
+module.exports={freshness,NEEDS,statusFor,parseGoalies,goalieCheck,frozenRows,parseInjuries,statusOf,assess,marketGradeRows,weakMarkets,decide,snapshot,readHolds,latestSnapshots,RISK,protectedWindow,windowException,WINDOW_EXCEPTIONS};
 if(require.main===module)main().catch(e=>{console.error(JSON.stringify({status:"context_holds_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});

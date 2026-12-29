@@ -22,6 +22,12 @@ test("no link without the same label, enough shared players or a recent lineup",
  assert.equal(later(5,"Alpha Academy",five(1)),"71");assert.equal(later(5,"",five(1)),"71");
  assert.equal(later(5,"Alpha",[...five(1).slice(0,2),"97","98","99"]),"71");assert.equal(later(91,"Alpha",five(1)),"71");
 });
+test("the word esports in a label does not split a team, other words still do",()=>{
+ const as=(first,second)=>run([1,0,["1",first,five(1)],["2","Bravo",five(2)]],[2,5,["71",second,five(1)],other]).canon("71");
+ assert.equal(as("Alpha","Alpha Esports"),"1");assert.equal(as("Alpha eSport","Alpha"),"1");assert.equal(as("Alpha E-Sports","alpha esports"),"1");
+ assert.equal(as("Alpha","Alpha Academy"),"71");assert.equal(as("Alpha","Team Alpha"),"71");assert.equal(as("Esports","Alpha"),"71");
+ assert.equal(run([1,0,["1","Alpha",five(1)],["2","Bravo",five(2)]],[2,5,["71","Alpha Esports",["97","98",...five(1).slice(0,2),"99"]],other]).canon("71"),"71");
+});
 test("two fitting teams, a same-time clash or one team on both sides give no link",()=>{
  const two=run(base,[2,0,["3","Alpha",five(1)],other],[3,5,["71","Alpha",five(1)],["8","X",five(8)]]);assert.equal(two.canon("71"),"71");assert.equal(two.counts.ambiguous,1);
  const both=run(base,[2,5,["71","Alpha",five(1)],["72","Alpha",[...five(1).slice(0,3),"98","99"]]]);assert.deepEqual([both.canon("71"),both.canon("72")],["71","72"]);

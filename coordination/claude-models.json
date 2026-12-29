@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-29T01:46:00Z",
+  "updatedAt": "2026-12-29T02:05:17Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -686,6 +686,22 @@
       ],
       "note": "Pregame context holds memory repair and exact-game NFL inactives. Last verified: NFL teammate history heap 1,802 to 77 MB on the committed archive with identical rows; 23 local tests pass. The stage where production ran out of memory was never logged, so the live fix is unproven.",
       "next": "An ordinary run on merged code reports holds_frozen and finishes the re-forecast step within 15 minutes."
+    },
+    {
+      "task": "PRICE-EDGE (book consensus, line shopping, closing-line value, soft markets)",
+      "status": "active",
+      "owner": "claude-models (project thread, Willow's request 2026-12-26 09:10Z: beat the payouts)",
+      "claimedAt": "2026-12-29T01:47:16Z",
+      "branch": "claude/project-thread-ih9wmk",
+      "paths": [
+        "src/price-edge.cjs",
+        "scripts/price-edge.cjs",
+        "test/price-edge.test.cjs",
+        ".github/workflows/price-edge.yml",
+        "docs/development-reports/2026-12-29-price-edge.md"
+      ],
+      "note": "Read only over existing archives; writes only morning/price-edge-v1 (one report and one flags file a day, never overwritten). No collector, provider request or paid usage. Thresholds were fixed before results and must not be tuned on them. Preview runs 51927044977 and 52425546184.",
+      "next": "Read the first scheduled run (19:40 UTC daily): it should log archive flags and report as archived, and bookClosing once near-game SportsGameOdds reads (#1694) exist. If this thread stops, everything needed is on main; nothing else is running."
     }
   ],
   "handoffs": [

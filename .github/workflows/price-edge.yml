@@ -1,0 +1,43 @@
+name: Price edge evaluation (sportsbooks, line shopping, closing lines, soft markets)
+# Owner request (Dec 26, 2026 PT). Reads archived forecasts, line history, sportsbook quotes and official finals. No
+# provider request and no paid usage. Keeps one restricted report a day plus the flags on games that have not started
+# (morning/price-edge-v1). Research only: never a qualification input. Logs counts and rates only.
+on:
+  pull_request:
+    paths: ['src/price-edge.cjs','scripts/price-edge.cjs','test/price-edge.test.cjs','.github/workflows/price-edge.yml']
+  workflow_dispatch: {}
+  schedule:
+    - cron: '40 19 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: price-edge-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node --test test/price-edge.test.cjs
+  evaluate:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Evaluate and archive (restricted storage; counts and rates only in the log)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/price-edge.cjs archive

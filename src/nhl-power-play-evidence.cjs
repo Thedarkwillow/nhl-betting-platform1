@@ -66,6 +66,18 @@ function verifiedGoalieCredit(box,byId,summaries,id,team,strength,role,reason=()
  // published strength clocks sum exactly to the independent positive box
  // clock. Never infer a missing strength clock or accept approximate sums.
  const totalOmission=rawClocks[0]===""&&official!==null&&official>0&&[pp,sh,ev].every(x=>x!==null)&&pp+sh+ev===official;
+ // When the total is blank, diagnose the exact failed prerequisite for
+ // the redundant-total proof, rather than always blaming the total itself.
+ // This only labels already rejected rows; the acceptance predicate above
+ // and explicit-strength requirement are unchanged.
+ if(rawClocks[0]===""&&!totalOmission){
+  const badStrength=[pp,sh,ev].findIndex(x=>x===null);
+  if(badStrength>=0)return held("goalie_blank_total_"+clockFields[badStrength+1]+(rawClocks[badStrength+1]===""?"_blank":"_invalid"));
+  if(official===null)return held(p.toi==null||p.toi===""?"goalie_blank_total_box_clock_missing":"goalie_blank_total_box_clock_invalid");
+  if(official===0)return held("goalie_blank_total_box_clock_zero");
+  if(pp+sh+ev===0)return held("goalie_blank_total_strength_zero");
+  return held("goalie_blank_total_strength_mismatch");
+ }
  const total=totalOmission?official:publishedTotal;
  if(totalOmission){
   if([["goals",goals],["assists",assists],["points",points]].some(([k,v])=>Object.hasOwn(p,k)&&p[k]!==v))return held("goalie_blank_total_box_credit_conflict");
@@ -99,7 +111,7 @@ function shootoutProofDetail(box,byId,goals){
  return "shootout_fifth_single_winner_skater_no_assists_"+strength;
 }
 const skaterCreditStages=["summary_columns","summary_row_missing","summary_credit_blank","summary_credit_invalid","summary_credit_mismatch","box_credit_invalid","box_credit_mismatch"];
-const goalieProofDetails=new Set([...["goal","assist","total"].flatMap(kind=>[...skaterCreditStages.map(k=>"goalie_blank_"+kind+"_"+k),"goalie_blank_"+kind+"_box_credit_conflict"]),...["goals","assists","points","multiple"].map(k=>"goalie_summary_credit_blank_"+k),...["total","pp","sh","ev"].flatMap(k=>["blank","invalid"].map(v=>"goalie_summary_clock_"+k+"_"+v)),"goalie_box_clock_missing","goalie_box_clock_invalid","goalie_summary_scoring_columns","goalie_box_position","goalie_box_sweater","goalie_summary_sweater_position","goalie_summary_name","goalie_summary_credit_all_blank","goalie_summary_credit_blank","goalie_summary_credit_invalid","goalie_summary_credit_inconsistent","goalie_summary_clock_invalid","goalie_summary_total_zero","goalie_summary_total_mismatch","goalie_summary_strength_mismatch","goalie_summary_strength_zero"]);
+const goalieProofDetails=new Set([...["pp","sh","ev"].flatMap(k=>["blank","invalid"].map(v=>"goalie_blank_total_"+k+"_"+v)),"goalie_blank_total_box_clock_missing","goalie_blank_total_box_clock_invalid","goalie_blank_total_box_clock_zero","goalie_blank_total_strength_zero","goalie_blank_total_strength_mismatch",...["goal","assist","total"].flatMap(kind=>[...skaterCreditStages.map(k=>"goalie_blank_"+kind+"_"+k),"goalie_blank_"+kind+"_box_credit_conflict"]),...["goals","assists","points","multiple"].map(k=>"goalie_summary_credit_blank_"+k),...["total","pp","sh","ev"].flatMap(k=>["blank","invalid"].map(v=>"goalie_summary_clock_"+k+"_"+v)),"goalie_box_clock_missing","goalie_box_clock_invalid","goalie_summary_scoring_columns","goalie_box_position","goalie_box_sweater","goalie_summary_sweater_position","goalie_summary_name","goalie_summary_credit_all_blank","goalie_summary_credit_blank","goalie_summary_credit_invalid","goalie_summary_credit_inconsistent","goalie_summary_clock_invalid","goalie_summary_total_zero","goalie_summary_total_mismatch","goalie_summary_strength_mismatch","goalie_summary_strength_zero"]);
 const markerProofStages=skaterCreditStages.map(k=>"shootout_fifth_ev_marker_"+k);
 const shootoutProofDetails=new Set([...markerProofStages,"shootout_fifth_multiple_rows","shootout_fifth_single_row_invalid","shootout_fifth_single_assists_missing","shootout_fifth_single_assists_present","shootout_fifth_single_team_not_final_winner","shootout_fifth_single_skater_unverified",...["so","ev","missing","other"].map(x=>"shootout_fifth_single_winner_skater_no_assists_"+x)]);
 function countFailureDetail(counts,e,proofCounts){

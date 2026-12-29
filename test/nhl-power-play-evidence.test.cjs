@@ -770,7 +770,7 @@ t("goalie credit and clock failures identify the precise bounded missing or malf
  const clockPrefix="60:00</td><td>1</td><td>60:00</td><td>02:00</td><td>00:00</td><td>58:00";
  const clockSuffix=f=>f.html.includes(clockPrefix);
  const cases=[
-  ["goalie_summary_clock_total_blank",f=>{f.html=f.html.replace(clockPrefix,clockPrefix.replace(/^60:00/,"").replace("58:00","57:59"));}],
+  ["goalie_blank_total_strength_mismatch",f=>{f.html=f.html.replace(clockPrefix,clockPrefix.replace(/^60:00/,"").replace("58:00","57:59"));}],
   ["goalie_summary_clock_pp_invalid",f=>{f.html=f.html.replace(clockPrefix,clockPrefix.replace("02:00","source-private-value"));}],
   ["goalie_summary_clock_sh_blank",f=>{f.html=f.html.replace(clockPrefix,clockPrefix.replace("00:00</td><td>58:00","</td><td>58:00"));}],
   ["goalie_summary_clock_ev_invalid",f=>{f.html=f.html.replace(clockPrefix,clockPrefix.replace("58:00","58:99"));}],
@@ -880,4 +880,35 @@ t("retained assisting goalie blank total proof remains request-free and fails cl
    a.equal((await C.prewarmRetained(arc,rp,events,{clock:()=>at,protectedWindow:()=>false,client:async()=>{throw Error("duplicate_provider_call")}})).readbackGames,0);
   }
  }
+});
+
+t("unproved blank goalie total separates unavailable strength and independent clock failures without changing acceptance",()=>{
+ const clocks="02:00</td><td>00:00</td><td>58:00";
+ const cases=[
+  ["goalie_blank_total_pp_blank",q=>{q.html=q.html.replace(clocks,clocks.replace("02:00",""));}],
+  ["goalie_blank_total_sh_invalid",q=>{q.html=q.html.replace(clocks,clocks.replace("00:00","private-value"));}],
+  ["goalie_blank_total_ev_blank",q=>{q.html=q.html.replace(clocks,clocks.replace("58:00",""));}],
+  ["goalie_blank_total_box_clock_missing",q=>{delete q.game.playerByGameStats.awayTeam.goalies[0].toi;}],
+  ["goalie_blank_total_box_clock_invalid",q=>{q.game.playerByGameStats.awayTeam.goalies[0].toi="invalid";}],
+  ["goalie_blank_total_box_clock_zero",q=>{q.game.playerByGameStats.awayTeam.goalies[0].toi="00:00";}],
+  ["goalie_blank_total_strength_zero",q=>{q.html=q.html.replace(clocks,"00:00</td><td>00:00</td><td>00:00");}],
+  ["goalie_blank_total_strength_mismatch",q=>{q.html=q.html.replace(clocks,clocks.replace("58:00","57:59"));}]
+ ];
+ const factories=[
+  ()=>assistingGoalieBlankTotalFixture({explicitGoal:true}),
+  ()=>{const f=goalieBlankAssistFixture();const prefix="60:00</td><td>1</td><td>60:00</td><td>"+clocks;a.ok(f.html.includes(prefix));f.html=f.html.replace(prefix,prefix.replace(/^60:00/,""));return f;}
+ ];
+ const proof={},detail={};
+ for(const make of factories){
+  const good=make();a.equal(P.parse(good.html,good.game,good.landing,good.expected).length,36);
+  for(const [expected,mutate] of cases){
+   const f=make();a.ok(f.html.includes(clocks));mutate(f);
+   a.throws(()=>P.parse(f.html,f.game,f.landing,f.expected),e=>{
+    a.equal(e.message,"nhl_pp_goal_identity_roster");a.equal(e.proofDetail,expected);P.countFailureDetail(detail,e,proof);return true;
+   });
+  }
+ }
+ a.deepEqual(proof,Object.fromEntries(cases.map(([k])=>[k,2])));
+ P.countFailureDetail(detail,{message:"nhl_pp_goal_identity_roster",failureDetail:"goal_assist_same_team_goalie_box",proofDetail:"goalie_blank_total_sh_private-value"},proof);
+ a.equal(Object.keys(proof).length,cases.length);
 });

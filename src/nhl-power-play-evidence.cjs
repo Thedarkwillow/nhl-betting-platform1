@@ -44,26 +44,34 @@ function verifiedGoalieCredit(box,byId,summaries,id,team,strength,role,reason=()
  if(candidates.length!==1||candidates[0][1]!=="G")return held("goalie_summary_sweater_position");
  const r=candidates[0],parts=r[2].split(","),name=canon(p.name?.default);
  if(!name||parts.length!==2||!canon(parts[0])||!canon(parts[1])||canon(parts[1])[0]+canon(parts[0])!==name)return held("goalie_summary_name");
- // Narrow, independently checkable omission: some Event Summaries may
- // leave a non-scoring goalie's goal cell empty. Never read blank as zero.
- // Require explicit positive A and P with P=A (G=P-A), and later reconcile
- // every skater's box and summary G/A/P with the complete ordinary scoring
- // list and final team score before admitting the game.
- const creditCells=[r[3],r[4],r[5]];
- if(creditCells.every(x=>x===""))return held("goalie_summary_credit_all_blank");
- const blankGoal=role==="assist"&&r[3]===""&&/^\d+$/.test(r[4])&&/^\d+$/.test(r[5])&&Number(r[4])>0&&Number(r[4])===Number(r[5]);
- if(creditCells.some(x=>x==="")&&!blankGoal)return held("goalie_summary_credit_blank");
- if(!creditCells.every((x,i)=>blankGoal&&i===0||/^\d+$/.test(x)))return held("goalie_summary_credit_invalid");
- const assists=Number(r[4]),points=Number(r[5]),goals=blankGoal?points-assists:Number(r[3]);
+ // Narrow, independently checkable omissions: a goalie scorer may have
+ // an empty assist cell, or an assisting goalie an empty goal cell. Require
+ // explicit equal positive points and the credited statistic, not a default
+ // zero. Later reconcile every skater's box/summary credits with the complete
+ // ordinary scoring list and final scores before admitting either shape.
+ const creditCells=[r[3],r[4],r[5]],creditFields=["goals","assists","points"];
+ const blanks=creditCells.map((x,i)=>x===""?i:-1).filter(i=>i>=0);
+ if(blanks.length===3)return held("goalie_summary_credit_all_blank");
+ const equalPositive=(a,b)=>/^\d+$/.test(a)&&/^\d+$/.test(b)&&Number(a)>0&&Number(a)===Number(b);
+ const blankGoal=role==="assist"&&blanks.length===1&&blanks[0]===0&&equalPositive(r[4],r[5]);
+ const blankAssist=role==="scorer"&&blanks.length===1&&blanks[0]===1&&equalPositive(r[3],r[5]);
+ const omission=blankGoal?"goal":blankAssist?"assist":null;
+ if(blanks.length&&!omission)return held("goalie_summary_credit_blank_"+(blanks.length>1?"multiple":creditFields[blanks[0]]));
+ if(!creditCells.every((x,i)=>blankGoal&&i===0||blankAssist&&i===1||/^\d+$/.test(x)))return held("goalie_summary_credit_invalid");
+ const points=Number(r[5]),goals=blankGoal?points-Number(r[4]):Number(r[3]),assists=blankAssist?points-goals:Number(r[4]);
  if(![goals,assists,points].every(Number.isSafeInteger)||goals+assists!==points||!(role==="scorer"?goals>0:assists>0))return held("goalie_summary_credit_inconsistent");
- if(blankGoal&&[["goals",goals],["assists",assists],["points",points]].some(([k,v])=>Object.hasOwn(p,k)&&p[k]!==v))return held("goalie_blank_goal_box_credit_conflict");
- const [total,pp,sh,ev]=[r[9],r[12],r[13],r[14]].map(time),official=time(p.toi);
- if([total,pp,sh,ev,official].some(x=>x===null))return held("goalie_summary_clock_invalid");
+ if(omission&&[["goals",goals],["assists",assists],["points",points]].some(([k,v])=>Object.hasOwn(p,k)&&p[k]!==v))return held("goalie_blank_"+omission+"_box_credit_conflict");
+ const rawClocks=[r[9],r[12],r[13],r[14]],clockFields=["total","pp","sh","ev"],[total,pp,sh,ev]=rawClocks.map(time),official=time(p.toi);
+ // Identify the held field without printing values or treating blanks as
+ // zero seconds. Independent box time remains mandatory.
+ const bad=[total,pp,sh,ev].findIndex(x=>x===null);
+ if(bad>=0)return held("goalie_summary_clock_"+clockFields[bad]+(rawClocks[bad]===""?"_blank":"_invalid"));
+ if(official===null)return held(p.toi==null||p.toi===""?"goalie_box_clock_missing":"goalie_box_clock_invalid");
  if(total<=0||official<=0)return held("goalie_summary_total_zero");
  if(Math.abs(total-official)>1)return held("goalie_summary_total_mismatch");
  if(Math.abs(total-pp-sh-ev)>1)return held("goalie_summary_strength_mismatch");
  if(!({pp,sh,ev}[strength]>0))return held("goalie_summary_strength_zero");
- return {goals,assists,blankGoal};
+ return {goals,assists,omission};
 }
 const strengthDetails=new Set(["strength_roster_count","strength_reconstruction_issues","strength_player_missing","strength_team_conflict","strength_position_conflict","strength_clock_invalid","strength_total_mismatch","strength_pp_mismatch","strength_pk_mismatch","strength_ev_mismatch","strength_shift_team_conflict"]);
 // A structural match alone is never enough: the marker can be excluded only
@@ -82,7 +90,7 @@ function shootoutProofDetail(box,byId,goals){
  return "shootout_fifth_single_winner_skater_no_assists_"+strength;
 }
 const skaterCreditStages=["summary_columns","summary_row_missing","summary_credit_blank","summary_credit_invalid","summary_credit_mismatch","box_credit_invalid","box_credit_mismatch"];
-const goalieProofDetails=new Set([...skaterCreditStages.map(k=>"goalie_blank_goal_"+k),"goalie_blank_goal_box_credit_conflict","goalie_summary_scoring_columns","goalie_box_position","goalie_box_sweater","goalie_summary_sweater_position","goalie_summary_name","goalie_summary_credit_all_blank","goalie_summary_credit_blank","goalie_summary_credit_invalid","goalie_summary_credit_inconsistent","goalie_summary_clock_invalid","goalie_summary_total_zero","goalie_summary_total_mismatch","goalie_summary_strength_mismatch","goalie_summary_strength_zero"]);
+const goalieProofDetails=new Set([...["goal","assist"].flatMap(kind=>[...skaterCreditStages.map(k=>"goalie_blank_"+kind+"_"+k),"goalie_blank_"+kind+"_box_credit_conflict"]),...["goals","assists","points","multiple"].map(k=>"goalie_summary_credit_blank_"+k),...["total","pp","sh","ev"].flatMap(k=>["blank","invalid"].map(v=>"goalie_summary_clock_"+k+"_"+v)),"goalie_box_clock_missing","goalie_box_clock_invalid","goalie_summary_scoring_columns","goalie_box_position","goalie_box_sweater","goalie_summary_sweater_position","goalie_summary_name","goalie_summary_credit_all_blank","goalie_summary_credit_blank","goalie_summary_credit_invalid","goalie_summary_credit_inconsistent","goalie_summary_clock_invalid","goalie_summary_total_zero","goalie_summary_total_mismatch","goalie_summary_strength_mismatch","goalie_summary_strength_zero"]);
 const markerProofStages=skaterCreditStages.map(k=>"shootout_fifth_ev_marker_"+k);
 const shootoutProofDetails=new Set([...markerProofStages,"shootout_fifth_multiple_rows","shootout_fifth_single_row_invalid","shootout_fifth_single_assists_missing","shootout_fifth_single_assists_present","shootout_fifth_single_team_not_final_winner","shootout_fifth_single_skater_unverified",...["so","ev","missing","other"].map(x=>"shootout_fifth_single_winner_skater_no_assists_"+x)]);
 function countFailureDetail(counts,e,proofCounts){
@@ -185,7 +193,7 @@ function parse(html,box,landing,expected){
      const error=diagnosticError("nhl_pp_goal_identity_roster",goalRosterDetail(box,byId,p,tm,role));
      if(detail)error.proofDetail=detail;throw error;
     }
-    if(proof.blankGoal&&!blankGoalieProofError)blankGoalieProofError=diagnosticError("nhl_pp_goal_identity_roster",goalRosterDetail(box,byId,p,tm,role));
+    if(proof.omission&&!blankGoalieProofError){blankGoalieProofError=diagnosticError("nhl_pp_goal_identity_roster",goalRosterDetail(box,byId,p,tm,role));blankGoalieProofError.omission=proof.omission;}
     const old=goalieCredits.get(p);
     goalieCredits.set(p,{expectedGoals:proof.goals,expectedAssists:proof.assists,
       observedGoals:(old?.observedGoals??0)+(i===0?1:0),observedAssists:(old?.observedAssists??0)+(i>0?1:0)});
@@ -199,7 +207,7 @@ function parse(html,box,landing,expected){
  if(shootoutMarker||blankGoalieProofError){
   // Both exceptional paths require full skater G/A/P proof. Preserve the
   // marker diagnostics; a goalie omission gets a separate bounded substage.
-  const reject=stage=>{const e=shootoutMarker?markerError:blankGoalieProofError;e.proofDetail=(shootoutMarker?"shootout_fifth_ev_marker_":"goalie_blank_goal_")+stage;throw e;};
+  const reject=stage=>{const e=shootoutMarker?markerError:blankGoalieProofError;e.proofDetail=(shootoutMarker?"shootout_fifth_ev_marker_":"goalie_blank_"+blankGoalieProofError.omission+"_")+stage;throw e;};
   for(const side of sides){
    const tm=box[side+"Team"],ps=box.playerByGameStats[side+"Team"],summary=summaries.get(tm.abbrev);
    if(!summary?.scoringColumns)reject("summary_columns");

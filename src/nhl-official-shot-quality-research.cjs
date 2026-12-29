@@ -59,7 +59,17 @@ function parse(box,pbp,{eventId,startAt,boxDigest,pbpDigest,readbackAt}){
   const danger=dx>=0&&distance<=25&&angle<=45;
   shots.push({eventId:String(eventId),event:e.eventId,playerId:id,teamId:r.team,startAt,readbackAt,goal:goal?1:0,distance,angle,highDangerGeometry:danger,goalieId:integer(d.goalieInNetId)&&d.goalieInNetId>0?d.goalieInNetId:null});
  }
- for(const p of roster.values())if(p.actualSog!==p.sog||p.actualGoals!==p.goals)throw Error("shot_player_totals");
+ // Preserve the exact player-total acceptance predicate. Report only the
+ // fixed direction(s) of disagreement across the roster, not player IDs,
+ // source values, or any inferred correction. Order is deterministic.
+ const mismatch=[false,false,false,false];
+ for(const p of roster.values()){
+  if(p.actualSog<p.sog)mismatch[0]=true;
+  if(p.actualSog>p.sog)mismatch[1]=true;
+  if(p.actualGoals<p.goals)mismatch[2]=true;
+  if(p.actualGoals>p.goals)mismatch[3]=true;
+ }
+ if(mismatch.some(Boolean))throw Error("shot_player_totals_"+["sog_below_box","sog_above_box","goals_below_box","goals_above_box"].filter((_,i)=>mismatch[i]).join("_"));
  const totals=[...teams.values()].map(t=>({t,playing:[...roster.values()].filter(r=>r.team===t.id).reduce((s,r)=>s+r.actualGoals,0)}));
  if(shootout){
   const winners=totals.filter(x=>x.t.goals===x.playing+1),losers=totals.filter(x=>x.t.goals===x.playing);

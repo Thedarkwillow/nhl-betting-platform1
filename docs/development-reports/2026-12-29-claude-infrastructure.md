@@ -29,3 +29,21 @@ The only reason delivery stalls is that too few runs are being triggered. GitHub
 ## Next
 
 Confirm that the Dec 27 final record reaches remaining 0 for both tiers with a final receipt, then close the acknowledgment. Neon work resumes after the reset, per the NEON-TRANSFER-QUOTA checkpoint.
+
+# 2026-12-29 claude-infrastructure (scheduled run 12:45 PT / 20:45Z)
+
+The daily briefing for today was already published (#1731), so this run followed up on the handoff `cg-20261228-record-final-delivery-progress`.
+
+## Record delivery stalled because no runs were triggered
+
+- The last record run that actually delivered was 52531293437 at 13:31Z. Dec 27 Goblin went to remaining 23/95 and Standard to 5/77; Dec 28 Goblin went to 80/84. Each tier sent 4 parts, with 0 failed and 0 unconfirmed.
+- Runs 52535156767 (13:53Z), 52566959686 (16:44Z), 52579853542 (17:55Z) and the 14:15–15:19Z runs started inside or next to the protected windows. They returned `record_delivery_deferred_protected_window` and sent nothing, which is correct.
+- Since 18:00Z, every `workflow_run` record run has been `skipped`. The upstream "Multisport archived board model research" runs (`multisport-board-model-intake.yml`) are long, and newer runs keep replacing them: 52578387249…52606064902 were all cancelled. The last upstream success was 52574922809 at 17:27Z. The hourly `33 * * * *` cron has not fired since 13:53Z.
+- Repair for this run: at 12:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52610441716 (`workflow_dispatch`, preview=false). It is the same delivery path the cron would have used, so claim receipts keep it from sending duplicates. I made no cap, eligibility or schedule changes, as the handoff asked.
+- Proposal for the record-code owner and the coordinator, not applied: also trigger the record on an upstream workflow that finishes reliably, or let the board intake complete instead of being replaced. Either change adds runs, so it is left as a proposal under the handoff's "no extra scheduled jobs" constraint.
+
+## Other checks
+
+- Neon public report intake 52604231043 failed with `OperationalError`. This is the same transfer-quota lock seen before, which lasts until 2027-01-01T00:00Z (`ci-20261222-neon-transfer-quota`). Nothing changed.
+- The cancelled "Early-line forecasts" and "Paper grade performance summary" runs in the last few hours were replaced by newer runs. Later runs are in progress or succeeded.
+- No open claude-infrastructure PR, and no other session is active in this lane.

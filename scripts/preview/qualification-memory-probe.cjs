@@ -1,5 +1,6 @@
 "use strict";
 // Temporary read-only probe (removed before merge): builds the qualification report in memory at a fixed clock and prints
+// Fixed closed clock so both versions read the same documents.
 // phase heap use and one SHA-256 per report section. Nothing is written or published.
 const {createHash}=require("node:crypto"),path=require("node:path");
 const root=path.resolve(process.argv[2]),now=new Date(process.argv[3]);if(!Number.isFinite(now.getTime()))throw Error("clock");

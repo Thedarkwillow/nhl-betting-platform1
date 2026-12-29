@@ -150,6 +150,22 @@ jobs:
             unsupportedSupplementalFieldsRemainUnverified:(doc.supplementalWarnings||[]).length,
             verifiedPlatformSettlement:false}));
           NODE
+          # A day whose finals never reached the repository (a failed run) is collected again for a few days, or its original
+          # selections would stay pending. Kept only when every scheduled game of that day is final and complete.
+          for back in 2 3 4 5; do
+            day="$(TZ=America/Los_Angeles date -d "$back days ago" '+%Y-%m-%d')"; missed="outputs/player-stats/$day.json"
+            if test -f "$missed"; then continue; fi
+            if node scripts/collect-player-stats.cjs "$day" >/tmp/nhl-missed-collection.log 2>&1 &&
+               MISSED="$missed" MISSED_DAY="$day" node -e '
+                 const d=JSON.parse(require("node:fs").readFileSync(process.env.MISSED,"utf8"));
+                 if(!(d.requestedDate===process.env.MISSED_DAY&&d.source==="NHL public API"&&d.sourceSchemaVersion===5&&d.scheduledGames>0&&
+                  d.completedGames===d.scheduledGames&&d.collectedGames===d.scheduledGames&&d.errors.length===0&&
+                  new Set(d.players.map(x=>x.gameId)).size===d.scheduledGames))process.exit(1);'; then
+              echo "Recovered official finals of $day"
+            else
+              rm -f "$missed"; echo "No complete official finals added for $day"
+            fi
+          done
           node scripts/build-player-history.cjs >/tmp/nhl-official-history.log 2>&1 ||
             { echo "::error::Cannot rebuild NHL player history with yesterday official finals"; exit 1; }
       - name: Bounded official NHL goal-credit and shared-ice research collection
@@ -268,6 +284,32 @@ jobs:
             outputs/health/nhl-multifactor-future-scorecard-latest.json
             "outputs/health/nhl-${OFFICIAL_FINAL_DATE}-all-games-graded.json")
           (("${#files[@]}" > 0)) || { echo "::error::No NHL grading or baseline output"; exit 1; }
+          for back in 2 3 4 5; do
+            missed="outputs/player-stats/$(TZ=America/Los_Angeles date -d "$back days ago" '+%Y-%m-%d').json"
+            if test -f "$missed"; then files+=("$missed"); fi
+          done
+          # GitHub refuses a push holding any file over 100 MB, which loses every other result of the run (since 2026-12-27:
+          # nhl-latest.json at 103 to 106 MB). Drop only its whitespace; a file still too large keeps its previous committed
+          # copy, everything else is saved, and the job ends red so the gap is visible.
+          max_bytes=95000000; oversized=0
+          grade=outputs/grading/nhl-latest.json
+          if test -f "$grade"; then
+            before="$(stat -c %s "$grade")"
+            if ((before > max_bytes)); then
+              node ../scripts/compact-json-file.cjs "$grade"
+              echo "NHL grade file: $before bytes, $(stat -c %s "$grade") without whitespace"
+            fi
+            if (($(stat -c %s "$grade") > max_bytes)); then
+              oversized=1; git checkout -q HEAD -- "$grade"
+            fi
+          fi
+          finish() {
+            if ((oversized)); then
+              echo "::error::NHL grade file is over GitHub's size limit even without whitespace; its previous copy was kept"
+              exit 1
+            fi
+            exit 0
+          }
           git add -f -- "${files[@]}"
           for file in outputs/nhl/research/goal-credit-shifts/*.json; do
             if test -f "$file"; then git add -f -- "$file"; fi
@@ -277,7 +319,7 @@ jobs:
           done
           if git diff --cached --quiet; then
             echo "No changed official grading results."
-            exit 0
+            finish
           fi
           git commit -m "data: private NHL prospective grading and frozen baseline audit" >/dev/null
           for attempt in 1 2 3 4 5; do
@@ -285,7 +327,7 @@ jobs:
             git -c rebase.autoStash=true rebase -q -X theirs origin/main
             if git push -q origin HEAD:main; then
               echo "PASS: private official NHL grade and challenger reports durably saved."
-              exit 0
+              finish
             fi
             sleep "$attempt"
           done

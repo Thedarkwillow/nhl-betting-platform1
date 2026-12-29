@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-29T02:05:17Z",
+  "updatedAt": "2026-12-29T02:22:38Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -609,10 +609,13 @@
       ],
       "branch": "claude/project-thread-jup5xr",
       "note": "Owner cleared the NBA source-rights hold 2026-12-26 05:55Z. Denied NBA hosts are still not probed. Near-game lineup pull added at Willow's request 2026-12-26 06:02Z. #1604 merged 2026-12-26 06:39Z. Position defense and injury checks extended to every prop at Willow's request 06:51Z. Power-play history added at Willow's request 08:31Z. Game conditions, SportsGameOdds free-plan price backup and checks after games added at Willow's requests 08:34Z and 08:36Z. ChatGPT review after owner reported Claude weekly limit: added regression coverage for exact opponent/clock binding, DST and explicit source denial. No model approval or weights changed. Resumed 2026-12-29 01:03Z after the Claude weekly limit; #1612 was reviewed and merged by ChatGPT.",
-      "next": "Merge the free lineup backup and goalie history, dispatch overnight-v5-context.yml, then check that near-game pulls run after #1690 with backup teams and goalies above 0.",
+      "next": "#1694 merged and live: goalie history complete, NFL inactives read again, first confirmed goalie from the backup. Follow-up moves the near-game pull to 22 minutes and uses single NHL scratches. Then read one live NBA pull for backup.confirmedTeams above 0.",
       "prs": [
         1604,
-        1612
+        1606,
+        1609,
+        1612,
+        1694
       ]
     },
     {

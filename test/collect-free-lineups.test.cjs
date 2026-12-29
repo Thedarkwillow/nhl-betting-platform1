@@ -11,9 +11,14 @@ const espn=(home,away,o={},probables={})=>({id:"9",date:"2026-12-27T01:00Z",stat
 const goalie=(name,type)=>[{name:"probableStartingGoalie",status:{type},athlete:{fullName:name}}];
 const five=(team,n=5,o=0)=>Array.from({length:12},(_,i)=>({playerId:i,displayName:team+" Player "+(i+o),starter:i<n}));
 
-test("an NHL team counts only once it has filed exactly 20 dressed players; a full roster adds nothing",()=>{
+test("an NHL team counts only once it has filed exactly 20 dressed players; before that only filed scratches are used",()=>{
  const rows=F.nhlRows(nhl,game(),rail);a.equal(rows.filter(r=>r.kind==="available").length,20);a.deepEqual(rows.filter(r=>r.kind==="out").map(r=>r.playerId),["120","121"]);a.ok(rows.every(r=>r.team==="BOS"));
  for(const o of [{gameState:"LIVE"},{id:1},{startTimeUTC:"2026-12-27T02:00:00Z"},{homeTeam:{id:6,abbrev:"NYR"}}])a.equal(F.nhlRows(nhl,game(o),rail).length,0);
+});
+test("a scratch filed before the full list rules that player out without confirming the lineup",()=>{
+ const rows=F.nhlRows(nhl,game({rosterSpots:spots(6,100,20).concat({teamId:6,playerId:121,positionCode:"C"},{teamId:6,playerId:122,positionCode:"C"})}),rail);
+ a.deepEqual(rows.map(r=>[r.playerId,r.kind,r.partial]),[["120","out",true]]);
+ const t=[...N.index(rows.map(r=>({...r,retainedAt:new Date(T).toISOString(),digest:"d"})),new Date(T).toISOString()).values()][0];a.equal(t.lineup,false);a.equal(t.players.get("120").scratched,true);
 });
 test("a goalie is used only when marked Confirmed and matched to one rostered goalie",()=>{
  const g=espn("BOS","TB",{},{home:goalie("BOS Player 1","confirmed"),away:goalie("TBL Player 0","expected")});

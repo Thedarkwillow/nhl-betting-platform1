@@ -32,10 +32,23 @@ The context holds found 0 NFL.com inactives articles on Sunday, December 27. NFL
 
 ## What the feeds showed before a start
 
-Read-only run 52423710849 on December 28: the NHL feed listed 40 players (20 a team) with scratches in games under way, and 46 (the full rosters) 65 minutes before a start, so the exact-20 rule separates the two. ESPN marked goalies Confirmed or Expected before the start. ESPN marked exactly five NBA starters in games under way and none 35 minutes before a start; whether they appear by 24 minutes before is still to be seen live.
+Read-only run 52423710849 on December 28: the NHL feed listed 40 players (20 a team) with scratches in games under way, and 46 (the full rosters) 65 minutes before a start, so the exact-20 rule separates the two. ESPN marked goalies Confirmed or Expected before the start. ESPN marked exactly five NBA starters in games under way and none 35 minutes before a start.
+
+Watched every two minutes before the 6:00 PM PT Suns–Warriors and 6:30 PM PT Canucks–Kings games (run 52425020756):
+
+- **NBA:** no starters 25 minutes before, all ten 23 minutes before. The pull moves from 24 to 22 minutes. A pull and rescore took at most 249 seconds in 28 earlier runs, so rows still clear the 15-minute rule.
+- **NHL:** one scratch was filed 24 minutes before; neither team had filed all 20 by 14 minutes before. A full NHL lineup will therefore usually arrive too late, but filed scratches and the ESPN goalie are in time. Single scratches are now used without calling the lineup confirmed.
+
+This is one game per sport, not a rule for every arena.
+
+## First live results after #1694
+
+- 18:06 PT pull (run 52428896165): the backup supplied the only confirmed goalie, on 21 of 35 rescored props. No earlier pull had one.
+- Goalie history: 611 games, 1,222 starts, complete (run 52427548337). The next context run used it: top pick right in 64.6% of 1,022 back-tested starts.
+- NFL inactives: 4 articles, 30 teams, 181 players.
 
 ## Acceptance
 
-- [ ] First main run stores the goalie history, and the next context run shows `NHLGoalieStarts` archived.
-- [ ] A live near-game pull logs `backup.confirmedTeams` and goalies above 0.
-- [ ] Near-game pulls run again after #1690.
+- [x] First main run stores the goalie history, and the next context run shows `NHLGoalieStarts` archived.
+- [ ] A live near-game pull logs `backup.confirmedTeams` above 0 (goalies: done).
+- [x] Near-game pulls run again after #1690.

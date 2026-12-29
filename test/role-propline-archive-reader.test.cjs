@@ -45,7 +45,7 @@ test("counts separate late receipt from missing slot and accepted source rows",a
  const {a}=fixture(),d={};
  assert.deepEqual(await R.read(a,"NBA","2026-12-23T19:30:00Z",{diagnostics:d}),[]);
  assert.equal(d.propLineLineupReceiptLate,1);assert.equal(d.propLineInjuryReceiptLate,1);
- assert.equal(d.propLineLineupReceiptMissing,5);assert.equal(d.propLineInjuryReceiptMissing,5);
+ assert.equal(d.propLineLineupReceiptMissing,6);assert.equal(d.propLineInjuryReceiptMissing,6);
  const good={};const rows=await R.read(a,"NBA",at,{diagnostics:good});
  assert.equal(rows.length,2);assert.equal(good.propLineLineupReceiptVerified,1);assert.equal(good.propLineInjuryReceiptVerified,1);
  assert.equal(good.propLineLineupSourceRows,1);assert.equal(good.propLineLineupConfirmedRows,1);
@@ -76,7 +76,7 @@ test("invalid and stale receipt metadata remain excluded with separate counts",a
  const i=JSON.parse(m.get(injury+"/receipt.json"));i.digest="invalid";m.set(injury+"/receipt.json",json(i));
  assert.deepEqual(await R.read(a,"NBA",at,{diagnostics:d}),[]);
  assert.equal(d.propLineLineupReceiptStale,1);assert.equal(d.propLineInjuryReceiptInvalid,1);
- assert.equal(d.propLineLineupReceiptMissing,5);assert.equal(d.propLineInjuryReceiptMissing,5);
+ assert.equal(d.propLineLineupReceiptMissing,6);assert.equal(d.propLineInjuryReceiptMissing,6);
 });
 
 test("verified expected starters remain a detached projection input, withheld on corrupt injury",async()=>{
@@ -134,4 +134,52 @@ test("NFL verified packets retain the separate NFL identity requirement before a
  assert.equal(d.propLineLineupRowNFLIdentityUnverified,1);
  assert.equal(d.propLineInjuryRowNFLIdentityUnverified,1);
  assert.equal(d.propLineLineupRowGameClockInvalid,undefined);
+});
+
+function crossBoundary(asOf="2026-12-23T20:45:00Z",{observed="2026-12-23T19:30:01Z",retained="2026-12-23T19:30:03Z"}={}){
+ const {m,a,l,i}=fixture();
+ for(const [k,old] of [[lineup,l],[injury,i]]){
+  const dest=k.replace("/19/30","/19/15"),p=JSON.parse(m.get(old.packet)),raw=m.get(old.raw),r=JSON.parse(m.get(k+"/receipt.json"));
+  p.observedAt=observed;p.rows=p.rows.map(x=>({...x,observedAt:observed,reportedAt:observed}));
+  const b=json(p),digest=sha(b);m.delete(k+"/receipt.json");
+  m.set(dest+"/"+digest+".json",b);m.set(dest+"/raw-"+p.sourceDigest+".json",raw);
+  m.set(dest+"/receipt.json",json({...r,digest,retainedAt:retained}));
+ }
+ return {a,m,asOf};
+}
+test("fresh lineup and injury receipts that crossed their capture slot boundary stay discoverable within the existing 75-minute clock",async()=>{
+ const {a,asOf}=crossBoundary(),d={};
+ assert.deepEqual((await R.read(a,"NBA",asOf,{diagnostics:d})).map(x=>x.kind),["nba_published_starter","out"]);
+ assert.equal(d.propLineLineupReceiptVerified,1);assert.equal(d.propLineInjuryReceiptVerified,1);
+ const legacy=require("../scripts/collect-propline-lineups.cjs");
+ assert.deepEqual((await legacy.read(a,"NBA",asOf)).map(x=>x.kind),["nba_published_starter"]);
+});
+test("an extra boundary slot must not revive a receipt or source observation older than 75 minutes",async()=>{
+ for(const options of [
+  {observed:"2026-12-23T19:29:58Z",retained:"2026-12-23T19:29:59Z"},
+  {observed:"2026-12-23T19:29:59Z",retained:"2026-12-23T19:30:03Z"}
+ ]){
+  const {a,asOf}=crossBoundary(undefined,options);
+  assert.deepEqual(await R.read(a,"NBA",asOf),[]);
+  assert.deepEqual(await require("../scripts/collect-propline-lineups.cjs").read(a,"NBA",asOf),[]);
+ }
+});
+
+test("a valid newer empty lineup or injury receipt supersedes the boundary observation",async()=>{
+ const {a,m,asOf}=crossBoundary();
+ for(const k of [lineup,injury]){
+  const old=k.replace("/19/30","/19/15"),r=JSON.parse(m.get(old+"/receipt.json")),p=JSON.parse(m.get(old+"/"+r.digest+".json")),latest=k.replace("/19/30","/20/45");
+  p.rows=[];p.observedAt=asOf;const b=json(p),digest=sha(b);
+  m.set(latest+"/"+digest+".json",b);m.set(latest+"/raw-"+p.sourceDigest+".json",m.get(old+"/raw-"+p.sourceDigest+".json"));
+  m.set(latest+"/receipt.json",json({...r,digest,retainedAt:asOf}));
+ }
+ assert.deepEqual(await R.read(a,"NBA",asOf),[]);
+ assert.deepEqual(await require("../scripts/collect-propline-lineups.cjs").read(a,"NBA",asOf),[]);
+});
+
+test("boundary discovery cannot admit a legacy lineup with damaged raw source evidence",async()=>{
+ const {a,m,asOf}=crossBoundary(),k=lineup.replace("/19/30","/19/15"),r=JSON.parse(m.get(k+"/receipt.json")),p=JSON.parse(m.get(k+"/"+r.digest+".json"));
+ m.set(k+"/raw-"+p.sourceDigest+".json",Buffer.from("corrupted"));
+ assert.deepEqual((await R.read(a,"NBA",asOf)).map(x=>x.kind),["out"]);
+ await assert.rejects(require("../scripts/collect-propline-lineups.cjs").read(a,"NBA",asOf),/propline_raw_digest/);
 });

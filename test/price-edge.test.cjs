@@ -98,3 +98,9 @@ test("open flags cover pending games only, keep the no-book group apart and are 
  assert.equal((await S.archive(a,x,now)).flags,"archived");const first=m.get(S.PREFIX+"/2026-12-19/flags.json");
  assert.equal((await S.archive(a,{...x,open:{offers:0,flags:[]}},now+1)).flags,"already_archived");assert.equal(m.get(S.PREFIX+"/2026-12-19/flags.json"),first);
 });
+test("a sportsbook close needs two books read shortly before the start",()=>{
+ const pick=S.pick(row(),0.6,"m"),late="2026-12-20T02:36:00Z",qs=[q("a",23.5,1.91,1.91,late),q("b",23.5,1.91,1.91,late)];
+ const r=X.bookClose([pick],qs,phi)["m|PrizePicks|NBA"];assert.equal(r.picks,1);assert.ok(r.closeValue.mean>0.6);assert.equal(r.beatBreakEven,1);
+ assert.deepEqual(X.bookClose([pick],[q("a",23.5,1.91,1.91),q("b",23.5,1.91,1.91)],phi),{});
+ assert.deepEqual(X.bookClose([pick],qs.map(x=>({...x,observedAt:"2026-12-20T03:01:00Z"})),phi),{});
+});

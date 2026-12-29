@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-26T09:41:35.030Z",
+  "updatedAt": "2026-12-29T01:47:16Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -644,6 +644,22 @@
       "prs": [
         1615
       ]
+    },
+    {
+      "task": "PRICE-EDGE (book consensus, line shopping, closing-line value, soft markets)",
+      "status": "active",
+      "owner": "claude-models (project thread, Willow's request 2026-12-26 09:10Z: beat the payouts)",
+      "claimedAt": "2026-12-29T01:47:16Z",
+      "branch": "claude/project-thread-ih9wmk",
+      "paths": [
+        "src/price-edge.cjs",
+        "scripts/price-edge.cjs",
+        "test/price-edge.test.cjs",
+        ".github/workflows/price-edge.yml",
+        "docs/development-reports/2026-12-29-price-edge.md"
+      ],
+      "note": "Read only over existing archives; writes only morning/price-edge-v1 (one report and one flags file a day, never overwritten). No collector, provider request or paid usage. Thresholds were fixed before results and must not be tuned on them. Preview runs 51927044977 and 52425546184.",
+      "next": "Read the first scheduled run (19:40 UTC daily): it should log archive flags and report as archived, and bookClosing once near-game SportsGameOdds reads (#1694) exist. If this thread stops, everything needed is on main; nothing else is running."
     }
   ],
   "handoffs": [

@@ -28,7 +28,7 @@ function ledger(base,docsByDay){
 // The side a forecast takes, if the platform offered it.
 function pick(r,p,model){
  if(!Number.isFinite(p)||p===0.5)return null;const side=p>0.5?"higher":"lower",paid=X.sidesOf(r);
- return Object.hasOwn(paid,side)?{model,platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.offerId,asOf:r.asOf,startAt:r.startAt,line:r.line,side,p:side==="higher"?p:1-p,mult:paid[side],sidesPaid:paid,outcome:r.outcome}:null;
+ return Object.hasOwn(paid,side)?{model,platform:r.platform,sport:r.sport,market:r.market,tier:r.tier,offerId:r.offerId,eventId:r.eventId,playerId:r.playerId,period:r.period,asOf:r.asOf,startAt:r.startAt,line:r.line,side,p:side==="higher"?p:1-p,mult:paid[side],sidesPaid:paid,outcome:r.outcome}:null;
 }
 const offerClock=r=>JSON.stringify([r.platform,r.sport,String(r.offerId),dt(r.asOf)]);
 // Every frozen pick once per model and offer, at its first freeze.
@@ -79,14 +79,14 @@ async function run(a,{now=Date.now(),log=()=>{}}={}){
   for(const r of (await W.readJson(a,x.key))?.rows??[]){const v=r.playerId?final.get(X.propKey(r)):null;if(v==null||!(dt(r.asOf)<dt(r.startAt)))continue;
    const o=T.offers.get(r.platform+"|"+r.offerId);if(!o)continue;const row={...r,outcome:v>r.line?"higher":v<r.line?"lower":"push"};
    for(const m of ["v1","v4"])picks.push(pick(row,r.pHigher?.[m],"drop_"+m));}}
- const C=X.clv(firstPicks(picks),T,phi);sources.clv=C.counts;log("clv");
+ const frozen=firstPicks(picks),C=X.clv(frozen,T,phi),bookClosing=X.bookClose(frozen,quotes,phi);sources.clv=C.counts;log("clv");
  // 4
  const M=X.moves(T,now),esports=[];sources.moves=M.counts;
  const E=require("./esports-new-prop-watch.cjs"),L=require("./collect-partner-esports.cjs").LEAGUES;
  for(const l of L){const caps=[];for(let i=1;i<20000;i++){const ix=await W.readJson(a,E.WATCH+l.title+"/index/"+i+".json");if(!ix)break;const c=await W.readJson(a,ix.captureKey);if(c)caps.push({at:ix.at,rows:c.rows.map(({projectionId,line,tier,stat,maps,eventStartsAt})=>({projectionId,line,tier,stat,maps,eventStartsAt}))});}
   esports.push(...X.esportsMoves(l.title,caps,now));}
  const soft=X.softReport([...M.rows,...esports]);log("moves");
- return {open,report:{kind:KIND,generatedAt:at,researchOnly:true,modelApproved:false,paidRequests:0,rule:X.RULE,from,sources,scan,noBook,shop,closingLineValue:X.clvReport(C.rows),softMarkets:soft}};
+ return {open,report:{kind:KIND,generatedAt:at,researchOnly:true,modelApproved:false,paidRequests:0,rule:X.RULE,from,sources,scan,noBook,shop,closingLineValue:X.clvReport(C.rows),bookClosing,softMarkets:soft}};
 }
 function validatePublic(x){
  if(x?.kind!==KIND||x.modelApproved!==false||x.researchOnly!==true||x.paidRequests!==0||/"(playerId|eventId|offerId|player|team|opponent|overPrice|underPrice|book|providerPlayerId)"/.test(JSON.stringify(x)))throw Error("price_edge_contract");return true;
@@ -103,8 +103,8 @@ if(require.main===module)(async()=>{
  const {protectedWindow}=require("./early-line-watch.cjs");
  if(protectedWindow(Date.now())){console.log(JSON.stringify({status:"protected_window_skip",paidRequests:0}));return;}
  const t0=Date.now(),a=require("./morning-board-identity-join.cjs").archiveFrom(process.env),x=await run(a,{log:s=>console.error(s,Math.round((Date.now()-t0)/1000)+"s",Math.round(process.memoryUsage().heapUsed/1e6)+"MB")});
- validatePublic(x.report);const {scan,noBook,shop,closingLineValue,softMarkets,...head}=x.report;console.log(JSON.stringify(head));
- for(const [name,o] of Object.entries({scan,noBook,shop,closingLineValue}))for(const [k,v] of Object.entries(o))console.log(JSON.stringify({[name]:k,...v}));
+ validatePublic(x.report);const {scan,noBook,shop,closingLineValue,bookClosing,softMarkets,...head}=x.report;console.log(JSON.stringify(head));
+ for(const [name,o] of Object.entries({scan,noBook,shop,closingLineValue,bookClosing}))for(const [k,v] of Object.entries(o))console.log(JSON.stringify({[name]:k,...v}));
  for(const [k,xs] of Object.entries(softMarkets))for(const v of xs)console.log(JSON.stringify({soft:k,...v}));
  if(process.argv[2]==="archive")console.log(JSON.stringify(protectedWindow(Date.now())?{archive:"protected_window_skip"}:await archive(a,x)));
 })().catch(e=>{console.error(JSON.stringify({status:"price_edge_failed",reason:String(e?.message??"").replace(/[^A-Za-z0-9 _.:-]/g,"").slice(0,160)}));process.exitCode=1;});

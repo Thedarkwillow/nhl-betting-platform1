@@ -10,7 +10,7 @@ const group=(xs,f)=>{const m=new Map();for(const x of xs){const k=f(x);if(k==nul
 const ptDay=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"});
 const slateOf=at=>ptDay.format(new Date(at));
 // Fixed before looking at any result. BREAK_EVEN is the 5-pick PrizePicks Flex figure used by the sellable-hit-rate plan.
-const RULE={breakEven:0.543,flagAt:0.56,bars:[0.543,0.56,0.58],quoteMaxAgeHours:4,minBooks:2,closeMaxGapMinutes:120,strongLean:0.1};
+const RULE={breakEven:0.543,flagAt:0.56,bars:[0.543,0.56,0.58],quoteMaxAgeHours:4,minBooks:2,closeMaxGapMinutes:120,bookCloseMinutes:45,strongLean:0.1};
 
 // --- Turning a price at one line into a price at another -------------------------------------------------------------
 // Negative binomial counts with variance = phi * mean. phi comes from official box scores, not from prop results.
@@ -43,8 +43,8 @@ function dispersion(finals,before,{minGames=10,minPlayers=20}={}){
 const noVig=(o,u)=>{const a=1/o,b=1/u;return a/(a+b);};
 // quotes: [{book,line,overPrice,underPrice,observedAt}] of one player, game and market. Per book: the newest read, and in
 // it the line closest to the offer. The consensus is the median book, so one odd price cannot make a flag on its own.
-function consensus(quotes,line,at,phi){
- const t=dt(at),usable=quotes.filter(q=>dt(q.observedAt)<=t&&t-dt(q.observedAt)<=RULE.quoteMaxAgeHours*HOUR&&q.overPrice>1&&q.underPrice>1),means=[],lines=[];
+function consensus(quotes,line,at,phi,maxAge=RULE.quoteMaxAgeHours*HOUR){
+ const t=dt(at),usable=quotes.filter(q=>dt(q.observedAt)<=t&&t-dt(q.observedAt)<=maxAge&&q.overPrice>1&&q.underPrice>1),means=[],lines=[];
  for(const [,qs] of group(usable,q=>q.book)){const newest=Math.max(...qs.map(q=>dt(q.observedAt))),q=qs.filter(x=>dt(x.observedAt)===newest).sort((a,b)=>Math.abs(a.line-line)-Math.abs(b.line-line)||a.line-b.line)[0];
   const m=impliedMean(q.line,noVig(q.overPrice,q.underPrice),phi);if(m!==null){means.push(m);lines.push(q.line);}}
  if(!means.length)return null;
@@ -219,6 +219,17 @@ function clvReport(rows){
  return Object.fromEntries(Object.entries(out).sort((a,b)=>a[0].localeCompare(b[0])));
 }
 
+// The stricter check: the pick against sportsbook prices read in the last minutes before the game, when a pick's price is
+// hardest to beat. closeValue is the closing win chance times the payout, so it can be read against the break-even rate.
+function bookClose(picks,quotes,phi){
+ const q=group(quotes,propKey),rows=[];
+ for(const r of picks){if(!comparable(r)||!(r.mult>0)||!r.eventId)continue;const qs=q.get(propKey(r)),f=phi.get(r.sport+"|"+r.market);if(!qs||!f)continue;
+  const c=consensus(qs,r.line,r.startAt,f,RULE.bookCloseMinutes*60000);if(!c||c.books<RULE.minBooks)continue;
+  rows.push({...r,slate:slateOf(r.startAt),closeValue:sideP(c.p,r.side)*r.mult});}
+ const out={};for(const [k,xs] of group(rows,r=>[r.model,r.platform,r.sport].join("|")))out[k]={picks:xs.length,closeValue:clustered(xs,x=>x.closeValue),beatBreakEven:rate(xs,x=>x.closeValue>RULE.breakEven),result:score(xs)};
+ return out;
+}
+
 // --- 4. Soft markets: how much a main line moves between opening and the game ----------------------------------------
 function moves(T,now){
  const out=[],counts={openings:0,no_poll_near_start:0,not_listed_at_close:0,measured:0};
@@ -247,4 +258,4 @@ function esportsMoves(title,captures,now){
   out.push({platform:"PrizePicks",sport:title,market:o.market,slate:slateOf(o.start),line:o.line,close:o.close,leadHours:(dt(o.start)-o.first)/HOUR,hoursToFirstMove:o.firstMove===null?null:(o.firstMove-o.first)/HOUR});}
  return out;
 }
-module.exports={RULE,share,impliedMean,dispersion,consensus,sidesOf,bestSide,clustered,score,propKey,tierOf,price,flags,noBookCheck,noBookReport,scanReport,shop,shopReport,timelines,clv,clvReport,moves,softReport,esportsMoves,slateOf,group,median};
+module.exports={RULE,share,impliedMean,dispersion,consensus,sidesOf,bestSide,clustered,score,propKey,tierOf,price,flags,noBookCheck,noBookReport,scanReport,shop,shopReport,timelines,clv,clvReport,bookClose,moves,softReport,esportsMoves,slateOf,group,median};

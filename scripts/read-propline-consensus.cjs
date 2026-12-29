@@ -37,8 +37,10 @@ async function read(a,sport,at,{count=()=>{}}={}){
  for(let i=0;i<=3;i++){
   const k=path(sport,new Date(dt(at)-i*Q).toISOString()),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb){count("slot_missing");continue;}count("slot_retained");
   const r=JSON.parse(rb);
-  if(r.kind!=="restricted_propline_sportsbook_odds_receipt_v1"||!hash(r.digest)){count("receipt_contract_invalid");continue;}
-  if(!Number.isFinite(dt(r.retainedAt))||!Number.isFinite(dt(at))){count("receipt_clock_invalid");continue;}
+  // A retained but malformed header is not an absent slot. Its contents
+  // cannot prove that an older quote remained current or that it was late.
+  if(!r||r.kind!=="restricted_propline_sportsbook_odds_receipt_v1"||typeof r.digest!=="string"||!hash(r.digest)){count("receipt_contract_invalid");throw Error("consensus_receipt_contract");}
+  if(typeof r.retainedAt!=="string"||!Number.isFinite(dt(r.retainedAt))||!Number.isFinite(dt(at))){count("receipt_clock_invalid");throw Error("consensus_receipt_clock");}
   if(dt(r.retainedAt)>dt(at)){count("receipt_after_cutoff");continue;}
   if(dt(at)-dt(r.retainedAt)>30*60000){count("receipt_stale");continue;}
   const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest){count("packet_digest_invalid");throw Error("consensus_packet_digest");}

@@ -52,13 +52,27 @@ function presenceRows(sport,rp){
  return rp.rows.map(r=>({sport,market:"__lineup_presence",eventId:r.eventId,playerId:r.playerId,team:r.team,opponent:r.opponent,startAt:r.startAt,availableAt:rp.readbackAt,officialFinal:true,value:0,positionV2:r.position==="D"?"D":"F",workload:{unit:"ice_minutes",value:r.minutes}}));
 }
 
-async function goalieInputs(a,at,events){
- const k="morning/goalie-saves-paper-v1/"+at.slice(0,10),raw=await a.read(k+"/receipt.json",{missingOk:true});
- if(!raw)return {};
- const r=JSON.parse(raw);if(r.kind!=="restricted_nhl_goalie_paper_receipt_v1"||!digest(r.sha256)||!(dt(r.readbackAt)<=dt(at)))return {};
+async function goalieInputs(a,at,events,diagnostics={}){
+ // UTC receipt partitioning is not an expiry. After midnight the previous
+ // day's packet can still be the latest as-of receipt. Never revive it if a
+ // current-day eligible packet exists (even an empty or invalid one).
+ const t=dt(at);if(!Number.isFinite(t))return {};
+ const base="morning/goalie-saves-paper-v1/";
+ let k,r,offset;
+ for(let i=0;i<=1;i++){
+  k=base+new Date(t-i*24*H).toISOString().slice(0,10);
+  const raw=await a.read(k+"/receipt.json",{missingOk:true});
+  if(!raw){diagnostics.nhlGoalieReceiptMissing=(diagnostics.nhlGoalieReceiptMissing??0)+1;continue;}
+  const candidate=JSON.parse(raw);
+  if(candidate.kind!=="restricted_nhl_goalie_paper_receipt_v1"||!digest(candidate.sha256)||!Number.isFinite(dt(candidate.readbackAt))){diagnostics.nhlGoalieReceiptInvalid=1;return {};}
+  if(dt(candidate.readbackAt)>t){diagnostics.nhlGoalieReceiptAfterCutoff=(diagnostics.nhlGoalieReceiptAfterCutoff??0)+1;continue;}
+  r=candidate;offset=i;break;
+ }
+ if(!r)return {};
  const b=await a.read(k+"/"+r.sha256+".json");
  if(require("./morning-board-identity-join.cjs").sha(b)!==r.sha256)throw Error("goalie_receipt_digest");
- const d=JSON.parse(b);if(d.kind!=="restricted_nhl_goalie_paper_evidence_v1"||!Array.isArray(d.finals)||!Array.isArray(d.starts))return {};
+ const d=JSON.parse(b);if(d.kind!=="restricted_nhl_goalie_paper_evidence_v1"||!Array.isArray(d.finals)||!Array.isArray(d.starts)){diagnostics.nhlGoalieReceiptInvalid=1;return {};}
+ diagnostics.nhlGoalieReceiptVerified=1;diagnostics.nhlGoalieReceiptUtcDayOffset=offset;
  const {KIND,confirm}=require("../src/official-lineup-confirmation.cjs"),proof=d.starts.filter(x=>x.official===true&&digest(x.sourceSha256)).map(x=>({...x,kind:KIND,sport:"NHL",role:"starting_goalie",retainedAt:r.readbackAt,immutableReadbackVerified:true,explicitOfficialEventClaimVerified:true}));
  const goalieClaims=[],goalieHistory=[];
  for(const e of events??[])if(e.sport==="NHL"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000&&e.teams?.length===2){
@@ -155,9 +169,9 @@ async function prepare(a,sport,at,rp,events=[],{includeNhlHistory=true,diagnosti
  if(sport==="NHL"){
   const pp=await require("./collect-nhl-power-play-workload.cjs").read(a,rp,events,at,{isolateInvalidGames:true,diagnostics}).catch(()=>{Object.assign(diagnostics,{nhlPpGlobalReadHeld:1,nhlPpVerifiedGames:0,nhlPpVerifiedRows:0});return [];});
   if(!includeNhlHistory)diagnostics.nhlHistorySkippedNoCurrentPreview=1;
-  return {providerClaims,nhlHistoryRoles:includeNhlHistory?await nhlHistorical(a,at,{diagnostics}).catch(()=>{diagnostics.nhlHistoryGlobalReadHeld=1;return [];}):[],lineupPresenceRows:presenceRows(sport,rp),lineupMarketRows:[...marketRows(sport,rp),...pp],...await goalieInputs(a,at,events).catch(()=>({}))};
+  return {providerClaims,nhlHistoryRoles:includeNhlHistory?await nhlHistorical(a,at,{diagnostics}).catch(()=>{diagnostics.nhlHistoryGlobalReadHeld=1;return [];}):[],lineupPresenceRows:presenceRows(sport,rp),lineupMarketRows:[...marketRows(sport,rp),...pp],...await goalieInputs(a,at,events,diagnostics).catch(()=>{diagnostics.nhlGoalieReceiptReadHeld=1;return {};})};
  }
  if(sport==="NFL")return {providerClaims,nflSnapPacket:await require("./collect-nfl-position-snaps.cjs").read(a,at).catch(()=>null)};
  return {};
 }
-module.exports={prepare,nhlHistorical,presenceRows,marketRows,espnHistorical,mergeNBAHistory};
+module.exports={prepare,goalieInputs,nhlHistorical,presenceRows,marketRows,espnHistorical,mergeNBAHistory};

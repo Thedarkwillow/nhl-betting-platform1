@@ -31,18 +31,22 @@ function normalize(sport,e,observedAt){
  const rows=[...pairs].filter(([k,p])=>!bad.has(k)&&p.overPrice&&p.underPrice).map(([,p])=>p);
  return {sport,observedAt,source:"SportsGameOdds",event:{id:e.eventID,home_team:home,away_team:away,commence_time:new Date(start).toISOString()},rows};
 }
-async function run(a,{env=process.env,fetcher=fetch,now=Date.now,protectedWindow=require("./challenger-pregame-snapshot.cjs").protectedWindow,usage=require("./check-provider-api-quotas.cjs").querySportsGameOdds}={}){
+async function run(a,{env=process.env,fetcher=fetch,now=Date.now,protectedWindow=require("./challenger-pregame-snapshot.cjs").protectedWindow,usage=require("./check-provider-api-quotas.cjs").querySportsGameOdds,
+ withinMinutes=22*60,runMax=RUN_MAX,paced=false}={}){
  const t=now(),{date}=dayClock(t),out={kind:"sportsbook_backup_status_v1",date,requests:0,events:0,rows:0,bySport:{},status:null};
  if(protectedWindow(t))return {...out,status:"protected_window"};
  const key=env.SPORTSGAMEODDS_API_KEY;if(!key)return {...out,status:"missing_key"};
  out.requests++;const u=await usage(key,(x,o)=>fetcher(x,{...o,redirect:"error"})),month=u.limits?.["per-month"];
  if(u.status!=="ok"||!u.isActive||u.tier!=="amateur"||!Number.isFinite(month?.currentObjects))return {...out,status:"free_plan_not_verified"};
- out.objectsUsedBefore=month.currentObjects;let left=Math.min(RUN_MAX,MONTH_MAX-month.currentObjects);
- if(left<=0)return {...out,status:"monthly_reserve_reached"};
+ out.objectsUsedBefore=month.currentObjects;
+ // Extra reads close to a start (a closing price) stay inside the month's even pace, so the morning reads never run out.
+ const at=new Date(t),share=paced?at.getUTCDate()/new Date(Date.UTC(at.getUTCFullYear(),at.getUTCMonth()+1,0)).getUTCDate():1;
+ let left=Math.floor(Math.min(runMax,MONTH_MAX*share-month.currentObjects));
+ if(left<=0)return {...out,status:month.currentObjects>=MONTH_MAX?"monthly_reserve_reached":"ahead_of_monthly_pace"};
  const docs=[];
  for(const sport of ["NBA","NHL","NFL"]){
   if(left<=0||protectedWindow(now()))break;
-  const url=new URL(API);for(const [k,v] of Object.entries({leagueID:sport,oddsAvailable:"true",started:"false",startsAfter:new Date(now()+15*60000).toISOString(),startsBefore:new Date(now()+22*HOUR).toISOString(),limit:String(Math.min(16,left)),bookmakerID:BOOKS.join(",")}))url.searchParams.set(k,v);
+  const url=new URL(API);for(const [k,v] of Object.entries({leagueID:sport,oddsAvailable:"true",started:"false",startsAfter:new Date(now()+15*60000).toISOString(),startsBefore:new Date(now()+withinMinutes*60000).toISOString(),limit:String(Math.min(16,left)),bookmakerID:BOOKS.join(",")}))url.searchParams.set(k,v);
   try{out.requests++;const r=await fetcher(url,{headers:{"x-api-key":key,accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error("http_"+r.status);
    const j=await r.json(),observedAt=new Date(now()).toISOString();if(j?.success!==true||!Array.isArray(j.data))throw Error("provider_contract");
    left-=j.data.length;const got=j.data.map(e=>normalize(sport,e,observedAt)).filter(d=>d?.rows.length),rows=got.reduce((s,d)=>s+d.rows.length,0);

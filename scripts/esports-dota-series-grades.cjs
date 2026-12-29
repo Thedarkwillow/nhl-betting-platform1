@@ -55,6 +55,13 @@ function settle(row,maps,teamList){
 }
 // Why a row has no series between its bound ids: did its player play near the offered start under another team id?
 const playedElsewhere=(row,maps)=>maps.some(m=>dt(m.startTime)>=dt(row.startAt)-HOUR/2&&dt(m.startTime)<=dt(row.startAt)+4*HOUR&&(m.players??[]).some(p=>p.accountId===row.accountId));
+// One count-only line per offered series left without a match: how far the two bound ids' nearest archived meeting is from the
+// offered start (whole hours, within 7 days), and which bound sides played anyone inside the window. It never settles a row.
+function whyNoSeries(row,maps){
+ const t=dt(row.startAt),near=maps.filter(m=>Math.abs(dt(m.startTime)-t)<=168*HOUR),has=(m,id)=>m.radiantTeamId===id||m.direTeamId===id,slot=near.filter(m=>dt(m.startTime)>=t-HOUR/2&&dt(m.startTime)<=t+4*HOUR);
+ const gaps=near.filter(m=>has(m,row.teamId)&&has(m,row.opponentTeamId)).map(m=>Math.round((dt(m.startTime)-t)/HOUR)).sort((x,y)=>Math.abs(x)-Math.abs(y));
+ return {rows:0,playerPlayed:0,nearestMeetingHours:gaps[0]??null,teamPlayed:slot.some(m=>has(m,row.teamId)),opponentPlayed:slot.some(m=>has(m,row.opponentTeamId)),mapsInWindow:slot.length};
+}
 const rowKey=(forecastKey,row)=>OUT+"/"+sha(Buffer.from(forecastKey)).slice(0,32)+"/"+sha(Buffer.from(D.offerSignature(row))).slice(0,32)+".json";
 const parseTeamList=x=>Array.isArray(x)?x.filter(m=>pos(m?.match_id)&&pos(m.start_time)&&pos(m.opposing_team_id)).map(m=>({matchId:m.match_id,startMs:m.start_time*1000,opponentTeamId:m.opposing_team_id})):null;
 function tally(){return {n:0,correct:0,brier:0,higher:0};}
@@ -66,7 +73,7 @@ async function run(a,{now=()=>new Date(),client=fetch,pause=ms=>new Promise(r=>s
  const teamList=async id=>{if(lists.has(id))return lists.get(id);if(stopped||out.requests>=maxRequests)return null;if(out.requests)await pause(2000);out.requests++;let v=null;
   try{const r=await client(OD+"/teams/"+id+"/matches",{headers:{Accept:"application/json","User-Agent":"independent-esports-research/1.0"},signal:AbortSignal.timeout(30000)});if([403,429].includes(r.status))stopped=true;if(r.status===200)v=parseTeamList(JSON.parse(await r.text()));}catch{}
   lists.set(id,v);return v;};
- const seen=new Set();
+ const seen=new Set(),unmatched=new Map();
  for(let k=1;;k++){const ib=await a.read(D.BASE+"/index/"+k+".json",{missingOk:true});if(!ib)break;const ix=JSON.parse(ib.toString());
   const raw=typeof ix.key==="string"?await a.read(ix.key,{missingOk:true}):null;if(!raw||!ix.key.endsWith("-"+sha(raw).slice(0,24)+".json")){out.invalidForecast=(out.invalidForecast??0)+1;continue;}
   const doc=JSON.parse(raw.toString());if(doc.kind!=="restricted_esports_pregame_forecast_v1"||doc.sport!=="DOTA2"||doc.platform!=="Underdog"||!(dt(doc.forecastAt)<=dt(ix.at)&&dt(ix.at)<=T)||!Array.isArray(doc.rows)){out.invalidForecast=(out.invalidForecast??0)+1;continue;}
@@ -83,7 +90,7 @@ async function run(a,{now=()=>new Date(),client=fetch,pause=ms=>new Promise(r=>s
     if(["graded","void"].includes(res.status)&&!dry){await immutable(a,key,Buffer.from(JSON.stringify({kind:"restricted_esports_dota_series_grade_v1",researchOnly:true,qualificationEvidence:false,source:"opendota",forecastKey:ix.key,forecastSha256:sha(raw),signature:sig,gradedAt:at,result:res})+"\n"));out.written++;}
    }
    if(/^no_series/.test(res.reason)&&!(dt(out.archiveNewest)>dt(row.startAt)+4*HOUR))res={status:"pending",reason:"matches_not_collected_yet"};
-   if(res.status==="pending"){hold(res.reason);if(/^no_series/.test(res.reason)&&playedElsewhere(row,maps))out.noSeriesButPlayerPlayed++;continue;}
+   if(res.status==="pending"){hold(res.reason);if(/^no_series/.test(res.reason)){const w=unmatched.get(row.providerEventId+"|"+row.teamId)??whyNoSeries(row,maps);unmatched.set(row.providerEventId+"|"+row.teamId,w);w.rows++;if(playedElsewhere(row,maps)){w.playerPlayed++;out.noSeriesButPlayerPlayed++;}}continue;}
    if(res.status==="void"){out.void[res.reason]=(out.void[res.reason]??0)+1;continue;}
    out.graded[res.outcome]++;
    const prior=await PARTIAL.read(a,{base:D.BASE,sport:"DOTA2",forecastKey:ix.key,raw,row,now:T}).catch(()=>null);if(prior)out.earlierGrades[prior.result.actual===res.actual?"agree":"differ"]++;
@@ -93,6 +100,7 @@ async function run(a,{now=()=>new Date(),client=fetch,pause=ms=>new Promise(r=>s
   }}
  const r=x=>Math.round(x*1e4)/1e4,fmt=t=>t.n?{n:t.n,hitRate:r(t.correct/t.n),brier:r(t.brier/t.n),higherRate:r(t.higher/t.n)}:{n:0};
  out.performance=Object.fromEntries(Object.entries(perf).map(([k,g])=>[k,{series:g.events.size,model:fmt(g.model),historicalFrequency:fmt(g.historicalFrequency)}]));
+ out.unmatchedSides=[...unmatched.values()];
  return out;
 }
 if(require.main===module)run(archiveFrom(process.env),{dry:process.argv.includes("--dry")}).then(r=>console.log(JSON.stringify(r)))

@@ -24,7 +24,7 @@ function parseNflInactives(html){
 // Original publication time from the article's own metadata (Open Graph or JSON-LD); null when absent.
 function publishedAt(html){const m=/property="article:published_time"\s+content="([^"]+)"|"datePublished"\s*:\s*"([^"]+)"/i.exec(String(html));const t=m?Date.parse(m[1]??m[2]):NaN;return Number.isFinite(t)?new Date(t).toISOString():null;}
 function inactiveLinks(html){
- const out=new Set();for(const m of String(html).matchAll(/href="(\/(?:_amp\/|news\/)[a-z0-9-]*inactives[a-z0-9-]*)"/gi))out.add("https://www.nfl.com"+m[1]);
+ const out=new Set();for(const m of String(html).matchAll(/href="(?:https:\/\/www\.nfl\.com)?(\/(?:_amp\/|news\/)[a-z0-9-]*inactives[a-z0-9-]*)"/gi))out.add("https://www.nfl.com"+m[1]);
  return [...out].slice(0,6);
 }
 // ESPN public news feed: headline, description, publication time and tagged athletes/teams.

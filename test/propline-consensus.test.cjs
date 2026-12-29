@@ -373,6 +373,13 @@ t("NBA exact-ID odds clock bridge survives lineup/odds claim rollover without an
  f.map.set(newer+"/receipt.json",Buffer.from(JSON.stringify({...r,retainedAt:"2026-12-20T22:45:01Z"})));
  a.equal((await R.read(f.archive,"NBA",at)).length,3);
  // A malformed receipt is not an absence and cannot authorize older fallback.
+ // Date.parse coerces arrays to timestamps; these malformed headers must not
+ // be treated as valid later evidence that authorizes an older lineup proof.
+ for(const bad of [{...r,retainedAt:["2026-12-20T22:45:01Z"]},{...r,digest:[r.digest],retainedAt:"2026-12-20T22:45:01Z"}]){
+  f.map.set(newer+"/receipt.json",Buffer.from(JSON.stringify(bad)));
+  a.equal(await R.readLineupEvidence(f.archive,k,at),null);
+  a.equal((await R.read(f.archive,"NBA",at)).length,0);
+ }
  f.map.set(newer+"/receipt.json",Buffer.from("invalid"));
  a.equal((await R.read(f.archive,"NBA",at)).length,0);
  f.map.delete(newer+"/receipt.json");
@@ -397,4 +404,24 @@ t("NBA bridge rollover preserves 15-minute evidence limit and newer empty snapsh
  f.map.set(newer+"/raw-"+packet.sourceDigest+".json",f.map.get(prior+"/raw-"+packet.sourceDigest+".json"));
  a.equal((await R.readLineupEvidence(f.archive,k,at)).packet.rows.length,0);
  a.equal((await R.read(f.archive,"NBA",at)).length,0);
+});
+
+t("malformed newer odds receipt cannot revive an older still-fresh quote packet",async()=>{
+ const {e,g,o}=fixture(),rows=C.normalize([g],"NHL",[e],[],at).rows,m=new Map(),sha=b=>createHash("sha256").update(b).digest("hex"),enc=x=>Buffer.from(JSON.stringify(x));
+ const olderAt="2026-12-20T22:43:00Z",old=R.path("NHL",olderAt),newer=R.path("NHL",at),raw=enc([g]),sourceDigest=sha(raw),doc=enc({kind:"restricted_propline_sportsbook_odds_v1",sport:"NHL",sourceUrl:C.endpoint("NHL"),sourceDigest,sourceRights:"internal_modeling_only",observedAt:olderAt,rows}),digest=sha(doc);
+ const receipt={kind:"restricted_propline_sportsbook_odds_receipt_v1",digest,retainedAt:olderAt};
+ m.set(old+"/receipt.json",enc(receipt));m.set(old+"/"+digest+".json",doc);m.set(old+"/raw-"+sourceDigest+".json",raw);
+ const archive={read:async k=>m.get(k)??null};
+ // Absent or genuinely later receipts cannot supersede a historical cutoff.
+ a.equal(C.forOffer(await R.read(archive,"NHL",at),o,at)?.bookCount,3);
+ m.set(newer+"/receipt.json",enc({...receipt,retainedAt:"2026-12-20T22:46:00Z"}));
+ a.equal(C.forOffer(await R.read(archive,"NHL",at),o,at)?.bookCount,3);
+ for(const [bad,reason] of [
+  [{...receipt,kind:"unknown"},"contract"],[null,"contract"],[{...receipt,digest:"not-a-digest"},"contract"],
+  [{...receipt,digest:[digest]},"contract"],[{...receipt,retainedAt:"invalid"},"clock"],[{...receipt,retainedAt:null},"clock"]
+ ]){
+  m.set(newer+"/receipt.json",enc(bad));const counts=[];
+  await a.rejects(R.read(archive,"NHL",at,{count:x=>counts.push(x)}),new RegExp("consensus_receipt_"+reason));
+  a.ok(counts.includes("receipt_"+reason+"_invalid"));a.ok(!counts.includes("packet_verified"));
+ }
 });

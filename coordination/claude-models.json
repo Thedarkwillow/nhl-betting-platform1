@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-29T06:19:21Z",
+  "updatedAt": "2026-12-29T09:25:14Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -720,6 +720,28 @@
       ],
       "note": "Handoff cg-20261228-free-lineup-immutable-bridge. Raw source bytes, exact event and roster, and a receipt written after readback; the reader derives every row again and fails closed. No new request, address or schedule.",
       "next": "Read the first live near-game pull on merged code: backup.status archived, sources above 0."
+    },
+    {
+      "task": "RP-EVAL-RUNTIME-TIMEOUTS / EVALUATION-REUSE",
+      "status": "active",
+      "claimedAt": "2026-12-29T09:25:14Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-wi8tzq",
+      "paths": [
+        "src/evaluation-reuse.cjs",
+        "test/evaluation-reuse.test.cjs",
+        "scripts/evaluate-challenger-v2.cjs",
+        "scripts/evaluate-challenger-v3.cjs",
+        "scripts/evaluate-challenger-v4.cjs",
+        "scripts/evaluate-challenger-v5.cjs (evaluateReport only)",
+        ".github/workflows/challenger-v2-evaluation.yml (tests only)",
+        ".github/workflows/challenger-v3-evaluation.yml (tests only)",
+        ".github/workflows/challenger-v4-evaluation.yml (tests only)",
+        ".github/workflows/challenger-v5-evaluation.yml (tests only)",
+        "docs/development-reports/2026-12-29-claude-models-report-runtime.md"
+      ],
+      "note": "V4 report run 52369344213 used 334 of 355 minutes. Opponent factors and training rows were computed again for every ablation group; the report now reuses them. Frozen files unchanged.",
+      "next": "Read the first full V4, V3 and V2 reports on merged code: published, and the slowest V4 part well under 334 minutes. Then consider one job per split instead of two."
     }
   ],
   "handoffs": [
@@ -1223,36 +1245,38 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-29T06:19:21Z",
-    "task": "Free lineup receipts and the NHL grade file limit",
+    "at": "2026-12-29T09:25:14Z",
+    "task": "Evaluation report runtime (reuse of repeated calculations)",
     "paths": [
-      "scripts/collect-free-lineups.cjs",
-      ".github/workflows/private-nhl-prospective-grading.yml",
-      ".github/workflows/refresh-allowlisted-nhl-rankings.yml"
+      "src/evaluation-reuse.cjs",
+      "scripts/evaluate-challenger-v2.cjs",
+      "scripts/evaluate-challenger-v3.cjs",
+      "scripts/evaluate-challenger-v4.cjs",
+      "scripts/evaluate-challenger-v5.cjs"
     ],
-    "branch": "claude/project-thread-ya9o21",
-    "lastVerified": "31 local tests pass (lineup, near-game pull, rescore, grade file). #1702 and #1692 accepted.",
+    "branch": "claude/project-thread-wi8tzq",
+    "lastVerified": "51 local tests pass; V3 and V4 output identical with and without reuse on real finals for one market each of NBA, NHL and NFL.",
     "running": [
-      52446533701,
-      52407274093,
-      52459724837
+      52460221831,
+      52487868201
     ],
-    "nextSafeStep": "Read the first near-game pull on merged code, then the NHL grading and ranking refresh runs started by the merge.",
+    "nextSafeStep": "Read the first V2 to V5 reports on merged code. After the 03:50 PT grade, confirm the 2,343 ready NFL rows of the December 28 game settled.",
     "previous": {
-      "at": "2026-12-29T03:17:28Z",
-      "task": "RP-PENDING-BACKLOG-128 exempt-list NFL rows",
+      "at": "2026-12-29T06:19:21Z",
+      "task": "Free lineup receipts and the NHL grade file limit",
       "paths": [
-        "scripts/resolve-pending-participation.cjs",
-        "test/resolve-pending-participation.test.cjs"
+        "scripts/collect-free-lineups.cjs",
+        ".github/workflows/private-nhl-prospective-grading.yml",
+        ".github/workflows/refresh-allowlisted-nhl-rankings.yml"
       ],
-      "branch": "claude/project-thread-grnjm7",
-      "lastVerified": "Real Week 16 row resolves to void on the published nflverse files. NHL grading run 52429011556 green on #1692 code (archive 75 MB). Holds runs 52430416791, 52432387443, 52434351803 and 52436298728 green on #1690 code.",
+      "branch": "claude/project-thread-ya9o21",
+      "lastVerified": "31 local tests pass (lineup, near-game pull, rescore, grade file). #1702 and #1692 accepted.",
       "running": [
-        52434955326,
+        52446533701,
         52407274093,
-        52434803997
+        52459724837
       ],
-      "nextSafeStep": "Read paper-grade run 52434955326: data/model-qualification.json must have a new generatedAt (closes #1692). Then confirm 2 voided and overdue 0 on the first paper-grade run with the EXE change."
+      "nextSafeStep": "Read the first near-game pull on merged code, then the NHL grading and ranking refresh runs started by the merge."
     }
   }
 }

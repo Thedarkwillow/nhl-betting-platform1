@@ -9,6 +9,7 @@ const {evaluateV5,validatePublic,V5_FILES,V4_REVISION}=require("../src/challenge
 const {buildNbaContext}=require("../src/nba-context-v4.cjs");
 const {phaseTracker,memoizeMappedRows}=require("./evaluator-phase-diagnostics.cjs");
 const {withoutAblation}=require("../src/ablation-skip.cjs");
+const {withReuse}=require("../src/evaluation-reuse.cjs");
 const ESPN="morning/nba-espn-history-v1",dt=Date.parse;
 const revision=(root=path.join(__dirname,".."))=>require("node:crypto").createHash("sha256").update(Buffer.concat(V5_FILES.map(f=>fs.readFileSync(path.join(root,f))))).digest("hex").slice(0,16);
 // PBP archive date discovery uses only sport and parsed asOf. Keep
@@ -69,7 +70,7 @@ async function nbaPregameAvailability(a,grades,finals){
  return {injuryFor,statusPairs,officialReports:{gameTimes:starts.length,reportsFound:found,requests,listedPlayers:listed,mappedToIds:mapped,mappedBy:mapSrc,rosterKeysPerDate:rosterSizes,statusPairs:statusPairs.length}};
 }
 // evaluateV5 discards V4's ablation table, so the refits that only fill it are skipped. Probabilities are unchanged.
-const evaluateReport=(grades,finals,options,{skipDiscarded=true}={})=>withoutAblation(skipDiscarded?["v4"]:[],()=>evaluateV5(grades,finals,options));
+const evaluateReport=(grades,finals,options,{skipDiscarded=true}={})=>withoutAblation(skipDiscarded?["v4"]:[],()=>withReuse(()=>evaluateV5(grades,finals,options)));
 async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirname,"..")}={}){
  if(require("./evaluate-challenger-v4.cjs").revision(root)!==V4_REVISION)throw Error("v4_revision_changed");
  const t=Date.parse(now().toISOString()),at=new Date(t).toISOString();

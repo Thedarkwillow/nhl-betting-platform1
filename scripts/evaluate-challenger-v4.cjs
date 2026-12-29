@@ -9,6 +9,7 @@ const {evaluateV4,validatePublic,V4_FILES}=require("../src/challenger-v4-evaluat
 const {buildNbaContext}=require("../src/nba-context-v4.cjs");
 const {phaseOptions}=require("../src/challenger-split-parts.cjs");
 const {withAblationGroups,shareGroups}=require("../src/ablation-skip.cjs");
+const {withReuse}=require("../src/evaluation-reuse.cjs");
 const ESPN="morning/nba-espn-history-v1";
 const revision=(root=path.join(__dirname,".."))=>require("node:crypto").createHash("sha256").update(Buffer.concat(V4_FILES.map(f=>fs.readFileSync(path.join(root,f))))).digest("hex").slice(0,16);
 async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length)await fn(items[i++]);}));}
@@ -42,14 +43,14 @@ async function loadInputs(a,{now=()=>new Date(),lookbackDays=45,root=path.join(_
 }
 // phase null = the whole report; "development" or "reserve" = one split of it (see src/challenger-split-parts.cjs).
 // share [i,n] = refit only that share of v4's ablation groups; null = all of them.
-function evaluateInputs(input,{root=path.join(__dirname,".."),phase=null,share=null,skipDiscarded=true}={}){
+function evaluateInputs(input,{root=path.join(__dirname,".."),phase=null,share=null,skipDiscarded=true,reuse=true}={}){
  let t0=Date.now();const {generatedAt,nbaArchive,nflArchive}=input.header,nba=buildNbaContext(input.espn),nflRep={...nflArchive};let nfl=null;
  if(input.nflSnaps&&input.nflRosters)try{nfl=require("../src/nfl-context-v4.cjs").buildNflContext(input.nflSnaps,input.nflRosters);nflRep.players=nfl.players;}catch{nflRep.status="unavailable";}
  t0=stage("contexts",t0);
  const reg=JSON.parse(fs.readFileSync(path.join(root,"config/challenger-v4-reserve.json"),"utf8"));
  // Only v4's own ablation table is published. The older models' tables are discarded, so their refits are skipped.
- const out=withAblationGroups({...(skipDiscarded?{v1:[],v2:[],v3:[]}:{}),...(share?{v4:shareGroups("v4",share)}:{})},()=>evaluateV4(input.grades,input.finals,phaseOptions({generatedAt,nba,nfl,nbaCoverage:{...nbaArchive,games:nba.games,zoneVerifiedGames:nba.zoneGames,nflSnapCounts:nflRep},
-  reserve:{opensFrom:reg.opensFrom,frozenRevision:reg.frozenRevision,currentRevision:revision(root)}},phase)));
+ const out=withAblationGroups({...(skipDiscarded?{v1:[],v2:[],v3:[]}:{}),...(share?{v4:shareGroups("v4",share)}:{})},()=>(reuse?withReuse:f=>f())(()=>evaluateV4(input.grades,input.finals,phaseOptions({generatedAt,nba,nfl,nbaCoverage:{...nbaArchive,games:nba.games,zoneVerifiedGames:nba.zoneGames,nflSnapCounts:nflRep},
+  reserve:{opensFrom:reg.opensFrom,frozenRevision:reg.frozenRevision,currentRevision:revision(root)}},phase))));
  stage("evaluate"+(phase?"_"+phase:""),t0);
  out.sources=input.header.sources;validatePublic(out);return out;
 }

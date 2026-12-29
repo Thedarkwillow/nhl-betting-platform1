@@ -44,31 +44,57 @@ function offeredSideAudit(snaps,rows,{audit=require("../src/offered-side-tier-au
  if(!ok)return held("skipped_insufficient_heap");
  try{return {...audit(snaps,rows),status:"complete",availableHeapMiB};}catch{return held("offered_side_audit_failed");}
 }
-async function run(a,{now=()=>new Date()}={}){
+// Keeps only the parts of an archived row's v5Inputs that a section of this report reads (the V4/V5 confidence audit and the
+// archived advanced-factor research). Descriptive parts such as researchProfile are most of a scored row's size, and every
+// snapshot stays in memory until the report is built. A section that needs another field must add it here.
+function trimSnapshot(s){
+ for(const x of s.rows??[])if(x.v5Inputs){
+  const {advanced,advancedRevision,scoreWithout,abstain,decisionAt,injury,opponent}=x.v5Inputs;
+  x.v5Inputs={advanced,advancedRevision,scoreWithout,abstain,decisionAt,injury,opponent};
+ }
+ return s;
+}
+// Counts only: enough to attribute the last live phase even if V8 aborts.
+function reportPhase(phase,counts={}){
+ const m=process.memoryUsage();console.log(JSON.stringify({status:"qualification_phase",phase,elapsedMs:Math.round(process.uptime()*1000),heapUsedMiB:Math.round(m.heapUsed/1048576),rssMiB:Math.round(m.rss/1048576),...counts}));
+}
+async function run(a,{now=()=>new Date(),phase=()=>{}}={}){
  const t=Date.parse(now().toISOString()),snaps=[],originals=[];let rescoreDocs=0;
- for(let i=0;i<=45;i++){const d=dayClock(t-i*86400000).date;if(d<"2026-12-10")break;const own=await readSnapshots(a,d);snaps.push(...own);originals.push(...own);
+ phase("snapshots_start");
+ for(let i=0;i<=45;i++){const d=dayClock(t-i*86400000).date;if(d<"2026-12-10")break;const own=(await readSnapshots(a,d)).map(trimSnapshot);snaps.push(...own);originals.push(...own);
   // Near-game V5 rescores (development, own model label v5_pregame; never qualify).
-  try{const r=await require("./v5-pregame-rescore.cjs").readRescores(a,d);rescoreDocs+=r.length;snaps.push(...r);}catch{}}
+  try{const r=await require("./v5-pregame-rescore.cjs").readRescores(a,d);rescoreDocs+=r.length;snaps.push(...r.map(trimSnapshot));}catch{}
+  phase("snapshot_day",{dayIndex:i,originals:originals.length,rescoreDocs});}
+ phase("historical_targets_start",{snapshots:snaps.length});
  // Only the qualification consumer requests bounded historical discovery, using the exact already
  // read-back snapshots rather than re-collecting source offers. Other paper reports keep their existing read budget.
  const historicalTargets=snaps.flatMap(s=>s.rows.filter(x=>!x.secondarySource&&Date.parse(x.asOf)<=Date.parse(s.readbackAt)&&
   Date.parse(s.readbackAt)<Date.parse(x.startAt)-15*60000));
- const {rows,conflictedRows,sources:gradeSources}=await load(a,{now:()=>new Date(t),lookbackDays:45,historicalTargets});
- rows.push(...conflictedRows);
+ phase("grades_start",{targets:historicalTargets.length});
+ const {rows,conflictedRows,sources:gradeSources}=await load(a,{now:()=>new Date(t),lookbackDays:45,historicalTargets,qualificationOnly:true,phase});
+ require("../src/settlement-archive.cjs").releaseRows(a);
+ rows.push(...conflictedRows);phase("grades_complete",{rows:rows.length,conflicted:conflictedRows.length});
  // Separate labelled slice: PrizePicks-labelled NBA Odds API thresholds, graded here from official NBA finals with the
  // same grade() as the paper chain. Never mixed with native offers (distinct platform label and offer keys).
  const OT=require("../src/odds-threshold-slice.cjs"),{readLedger}=require("./grade-odds-threshold-ledger.cjs");let secondary={ledgerRows:0,offers:0,graded:0};
+ phase("secondary_start");
  try{const lr=[];for(let i=0;i<=45;i++){const d=dayClock(t-i*86400000).date;if(d<"2026-12-10")break;for(const slot of ["06","09"])lr.push(...(await readLedger(a,d,slot)).rows);}
   const offers=OT.offers(lr);secondary={ledgerRows:lr.length,offers:offers.length,graded:0};
   if(offers.length){const {history}=require("./morning-paper-research.cjs"),finals=history(require("./build-current-prop-nfl-rush-context.cjs").ROOT,new Date(t).toISOString(),{sport:"NBA"});
    const g=require("../src/morning-paper-calibration.cjs").grade({rows:offers},finals,new Date(t).toISOString());secondary.graded=g.filter(r=>r.outcome!=="pending").length;rows.push(...g);}}
  catch(e){secondary.status="secondary_grading_failed";secondary.reason=/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified";}
- const slices=Q.evaluate(snaps,rows,{now:t}),standardConfidenceBands=Q.pairedStandardBands(snaps,rows),v4V5ConfidenceAudit=require("../src/v5-confidence-audit.cjs").audit(snaps,rows);
+ phase("evaluate_start",{rows:rows.length,snapshots:snaps.length});
+ const slices=Q.evaluate(snaps,rows,{now:t});phase("standard_bands_start",{slices:slices.length});
+ const standardConfidenceBands=Q.pairedStandardBands(snaps,rows);phase("v4_v5_audit_start");
+ const v4V5ConfidenceAudit=require("../src/v5-confidence-audit.cjs").audit(snaps,rows);phase("paired_cohort_start");
  // Original snapshots only: near-game rescores carry their own model labels and never enter the common cohort.
- const v1V5PairedResearch=pairedCohort(originals,rows),offeredSideTierAudit=offeredSideAudit(originals,rows);
- const v5PriorProfileResearch=await profileResearch(a,snaps,rows,t),v5AdvancedResearch=advancedResearch(snaps,rows,t);
+ const v1V5PairedResearch=pairedCohort(originals,rows);phase("offered_side_start");
+ const offeredSideTierAudit=offeredSideAudit(originals,rows);phase("prior_profile_start");
+ const v5PriorProfileResearch=await profileResearch(a,snaps,rows,t);phase("advanced_start");
+ const v5AdvancedResearch=advancedResearch(snaps,rows,t);phase("esports_start");
  // Esports title-specific models: separate archives and graders, research-only (no frozen esports reserve).
  let esports;try{esports=await require("./esports-qualification-reader.cjs").run(a,{now:t});}catch(e){esports={researchOnly:true,status:"esports_reader_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"};}
+ phase("report_build",{slices:slices.length});
  return {kind:"public_model_qualification_v1",generatedAt:new Date(t).toISOString(),researchOnly:true,modelApproved:false,gates:Q.GATES,
   rule:"Each (model revision, platform, tier, sport, market) qualifies independently, only from predictions archived before games (challenger-pregame-v1) and graded independently. No hit-probability thresholds; payouts collected but not used.",
   independentlyCalibratedSlices:0,calibrationResearch:{slicesWithHoldout:slices.filter(s=>s.independentCalibration?.heldOut.rows>0).length,slicesWithCandidateFit:slices.filter(s=>s.independentCalibration?.prospectiveFit).length,slicesAwaitingReview:slices.filter(s=>s.independentCalibration?.status==="independent_review_required").length,approved:false},
@@ -80,10 +106,10 @@ async function publicCopy(a,report,options){
  const full=C.fullDocument(report);await immutable(a,full.key,full.bytes);
  return C.compact(report,full,options);
 }
-module.exports={run,publicCopy,pairedCohort,offeredSideAudit,profileResearch,advancedResearch};
+module.exports={run,trimSnapshot,publicCopy,pairedCohort,offeredSideAudit,profileResearch,advancedResearch};
 if(require.main===module)(async()=>{const out=process.argv[2];if(out!=="data/model-qualification.json")throw Error("invalid_output");
- const archive=archiveFrom(process.env),r=await run(archive);if(/"(playerId|eventId|offerId|player)"/.test(JSON.stringify(r)))throw Error("qualification_contract");
- const published=await publicCopy(archive,r),publicBytes=C.encode(published);fs.writeFileSync(out,publicBytes);
+ const archive=archiveFrom(process.env),r=await run(archive,{phase:reportPhase});reportPhase("identifier_check");if(/"(playerId|eventId|offerId|player)"/.test(JSON.stringify(r)))throw Error("qualification_contract");
+ reportPhase("immutable_full_report_start");const published=await publicCopy(archive,r);reportPhase("public_encode_start");const publicBytes=C.encode(published);fs.writeFileSync(out,publicBytes);
  console.log(JSON.stringify({publicBytes:publicBytes.length,fullReport:published.fullReport,snapshots:r.snapshots,slices:r.slices.length,qualifiedSlices:r.qualifiedSlices,qualifiedBeatingNeutral:r.qualifiedBeatingNeutral,qualifiedOnSettledSlates:r.qualifiedOnSettledSlates,rejected:r.rejected,paired:{status:r.v1V5PairedResearch.status,groups:r.v1V5PairedResearch.groups.length,rejected:r.v1V5PairedResearch.rejected,availableHeapMiB:r.v1V5PairedResearch.availableHeapMiB},offeredSides:{status:r.offeredSideTierAudit.status,totals:r.offeredSideTierAudit.totals,excluded:r.offeredSideTierAudit.excluded,groups:r.offeredSideTierAudit.groups.length},priorProfiles:{...r.v5PriorProfileResearch,rule:undefined,factors:undefined,results:r.v5PriorProfileResearch.results?.length??0},advanced:{...r.v5AdvancedResearch,rule:undefined,results:r.v5AdvancedResearch.results.length},esports:{coverage:r.esports?.coverage,status:r.esports?.status,slices:r.esports?.slices?.length},top:r.slices.slice(0,5)}));
 })().catch(e=>{console.error(JSON.stringify({status:"model_qualification_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 

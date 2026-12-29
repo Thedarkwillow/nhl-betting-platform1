@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-29T09:55:00Z",
+  "updatedAt": "2026-12-29T18:58:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -616,7 +616,13 @@
     "branch": "claude/project-thread-4omibc",
     "lastVerified": "Local PostgreSQL byte count: old writer 26.0 bytes out per row, COPY writer 0.05; stored rows identical, old and new writers replay each other's rows with 0 inserts and 0 quarantined.",
     "running": [],
-    "next": "Neon stays locked until 2027-01-01T00:00Z. After reset the project thread 'Get Neon back under its free quota' (not the scheduled task) checks the first intake (counts, empty quarantine, data_transfer_bytes per run), then runs R001 per apps/esports-neon/sql/retention/README.md. Scheduled task: do not run R001 or edit these paths while this claim is active."
+    "next": "Neon stays locked until 2027-01-01T00:00Z. After reset the project thread 'Get Neon back under its free quota' (not the scheduled task) checks the first intake (counts, empty quarantine, data_transfer_bytes per run), then runs R001 per apps/esports-neon/sql/retention/README.md. Scheduled task: do not run R001 or edit these paths while this claim is active.",
+    "previousBriefing": {
+      "at": "2026-12-29T18:58:00Z",
+      "task": "DAILY-BRIEFING",
+      "branch": "claude-infra/2026-12-29-1045-briefing",
+      "next": "Next run: confirm Dec 27 final record remaining 0 for both tiers; Neon checkpoint unchanged until 2027-01-01T00:00Z."
+    }
   },
   "scheduledRunCheckpoint": {
     "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",

@@ -304,13 +304,40 @@ function olderFinalCandidates(observations,g,at,entries){
  // Record event presence even for missing/invalid publication clocks.
  const eventSeen=new Set();
  const seen=(s,e)=>{const k=id(s,e);if(wanted.has(k))eventSeen.add(k);};
- for(const {sport:s,doc:d} of entries){
+ // Count the strongest verified prerequisite reached by each missing NFL
+ // observation. A candidate row is not proof of participation or a zero.
+ // This diagnostic only consumes the already read projected source entries;
+ // the exact final projection reader and admission contract are unchanged.
+ const nflReasons=["sourceContractUnverified","finalClockUnverified","teamUnverified","sourceBindingRepresentationMismatch","positiveOpportunityMissing","marketValueUnverified","sourceFactEligibleButMissing"];
+ const nflProofCounts=()=>({observations:0,...Object.fromEntries(nflReasons.map(k=>[k,0]))});
+ const nflProof={totals:nflProofCounts(),byGroup:{}},nflWanted=new Map(),nflProgress=new Map();
+ const nkey=(e,t,p)=>JSON.stringify([String(e),t,String(p)]);
+ for(const x of older)if(x.sport==="NFL"&&categories.NFL.has(x.market)){
+  const k=nkey(x.eventId,dt(x.startAt),x.playerId);if(!nflWanted.has(k))nflWanted.set(k,[]);nflWanted.get(k).push(x);
+ }
+ const values=require("../src/morning-prop-market-history.cjs").values;
+ function nflStage(entry,d,game,p,x){
+  if(d?.kind!=="nflverse_public_native_history_v1"||d.attribution?.url!=="https://github.com/nflverse/nflverse-data"||d.attribution?.licenseUrl!=="https://creativecommons.org/licenses/by/4.0/"||!hash(entry.digest)||!/^[a-f0-9]{40}$/.test(entry.commit??"")||game.completedScoreObserved!==true)return 0;
+  if(!(dt(game.startAt)<dt(d.observedAt)&&dt(d.observedAt)<=dt(entry.committedAt)&&dt(entry.committedAt)<=now))return 1;
+  if(p.team===p.opponent||typeof p.team!=="string"||typeof p.opponent!=="string"||!p.team||!p.opponent||![[game.home,game.away],[game.away,game.home]].some(([a,b])=>a===p.team&&b===p.opponent))return 2;
+  if(p.gameStartAt!==game.startAt||p.gameId!==game.gameId)return 3;
+  const kick=x.market.startsWith("fg_")||x.market.startsWith("pat_")||x.market==="kicking_points",stats=p.stats??{};
+  if(!(kick?["fg_att","pat_att"]:["attempts","carries","targets","receptions"]).some(k=>Number.isSafeInteger(stats[k])&&stats[k]>0))return 4;
+  if(!Number.isSafeInteger(values("NFL",p)[x.market]))return 5;
+  return 6;
+ }
+ for(const entry of entries){const {sport:s,doc:d}=entry;
   if(s==="NBA"){seen(s,d?.gameId);add(s,d?.gameId,d?.startAt,d?.rows??[]);}
   else if(s==="NHL"){for(const game of d?.games??[]){const e=game.event;seen(s,e?.eventId);add(s,e?.eventId,e?.startAt,game.rows??[]);}}
   else if(s==="NFL"){
    const players=new Map();
    for(const p of d?.playerRows??[]){const k=JSON.stringify([String(p.gameId),dt(p.gameStartAt)]);if(!players.has(k))players.set(k,[]);players.get(k).push(p);}
-   for(const game of d?.games??[]){seen(s,game.gameId);add(s,game.gameId,game.startAt,players.get(JSON.stringify([String(game.gameId),dt(game.startAt)]))??[]);}
+   for(const game of d?.games??[]){
+    seen(s,game.gameId);const ps=players.get(JSON.stringify([String(game.gameId),dt(game.startAt)]))??[];add(s,game.gameId,game.startAt,ps);
+    for(const p of ps)for(const x of nflWanted.get(nkey(game.gameId,dt(game.startAt),p.playerId))??[]){
+     const k=binding(x),stage=nflStage(entry,d,game,p,x);nflProgress.set(k,Math.max(stage,nflProgress.get(k)??0));
+    }
+   }
   }
  }
  const counts=()=>({missingOlderStart:0,noBaseEventCandidate:0,noExactBaseClockCandidate:0,noExactBasePlayerCandidate:0,basePlayerCandidateWithoutGrade:0});
@@ -321,9 +348,12 @@ function olderFinalCandidates(observations,g,at,entries){
   totals.missingOlderStart++;totals[reason]++;
   if(!sports.includes(x.sport)||!["PrizePicks","Underdog"].includes(x.platform)||!["standard","goblin"].includes(x.tier)||!["Higher","Lower"].includes(x.side)||
      !(categories[x.sport]?.has(x.market)||x.sport==="NHL"&&x.market==="powerPlayAssists")){unclassifiedObservations++;continue;}
-  const c=byGroup[JSON.stringify([x.platform,x.sport,x.tier,x.market,x.side])]??=counts();c.missingOlderStart++;c[reason]++;
+  const group=JSON.stringify([x.platform,x.sport,x.tier,x.market,x.side]),c=byGroup[group]??=counts();c.missingOlderStart++;c[reason]++;
+  if(x.sport==="NFL"&&reason==="basePlayerCandidateWithoutGrade"&&nflProgress.has(binding(x))){
+   const k=nflReasons[nflProgress.get(binding(x))],q=nflProof.byGroup[group]??=nflProofCounts();for(const r of [nflProof.totals,q]){r.observations++;r[k]++;}
+  }
  }
- return {totals,byGroup,unclassifiedObservations};
+ return {totals,byGroup,unclassifiedObservations,nflMarketProof:nflProof};
 }
 async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWindow=()=>true,
  readCommitted=null,onPhase=()=>{}}={}){

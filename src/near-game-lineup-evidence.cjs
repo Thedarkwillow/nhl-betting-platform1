@@ -19,8 +19,8 @@ function index(rows,at){
   const id=String(x.playerId),p=t.players.get(id)??{};t.players.set(id,p);t.digests.add(x.digest);
   if(x.reportScope){if(x.kind==="out")p.reportedOut=true;continue;}
   if(x.providerStatus!=="confirmed")continue;
-  // A confirmed goalie alone is not a confirmed team lineup.
-  if(x.kind!=="confirmed_goalie")t.lineup=true;if(!t.retainedAt||dt(x.retainedAt)>dt(t.retainedAt))t.retainedAt=x.retainedAt;
+  // A confirmed goalie alone, or scratches filed before the full list, is not a confirmed team lineup.
+  if(x.kind!=="confirmed_goalie"&&!x.partial)t.lineup=true;if(!t.retainedAt||dt(x.retainedAt)>dt(t.retainedAt))t.retainedAt=x.retainedAt;
   if(x.kind==="out")p.scratched=true;
   if(DRESSED.has(x.kind))p.dressed=true;
   if(STARTER.has(x.kind))p.starter=true;

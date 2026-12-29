@@ -1,5 +1,5 @@
 name: Near-game lineup pull (development, immutable)
-# Follows each context-hold run and waits for 24 minutes before the next start time (NFL also 85 minutes before), then
+# Follows each context-hold run and waits for 22 minutes before the next start time (NFL also 85 minutes before), then
 # collects free lineups once (PropLine, then the NHL and ESPN feeds as a backup) and rescores V5 for those games. Nothing published; protected windows are skipped.
 on:
   pull_request:

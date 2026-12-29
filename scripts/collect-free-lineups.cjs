@@ -1,6 +1,6 @@
 "use strict";
 // Free backup for confirmed pregame lineups, so a near-game pull does not depend on PropLine alone (owner request).
-//  NHL game feed   dressed skaters and goalies once a team has filed exactly 18 skaters and 2 goalies, and scratches
+//  NHL game feed   dressed skaters and goalies once a team has filed exactly 18 skaters and 2 goalies, and each filed scratch
 //  ESPN scoreboard the starting goalie, only when ESPN marks that goalie Confirmed
 //  ESPN roster     the five NBA starters, only when exactly five are marked for the team
 // Before a team files, these feeds list the whole roster or nobody as starting; such a team adds nothing. Official NBA
@@ -22,10 +22,12 @@ function nhlRows(e,game,rail){
  for(const [side,src] of [["home",game.homeTeam],["away",game.awayTeam]]){
   const team=teamOf(e,side);if(!team||canonicalTeam("NHL",src?.abbrev)!==team)continue;
   const spots=(game.rosterSpots??[]).filter(p=>p.teamId===src.id),ids=new Set(spots.map(p=>String(p.playerId))),goalies=spots.filter(p=>p.positionCode==="G").length;
-  if(spots.length!==20||ids.size!==20||goalies!==2)continue;
-  const known=listed(e,team),scratched=(rail?.gameInfo?.[side+"Team"]?.scratches??[]).map(p=>String(p.id));
-  for(const id of ids)if(known.has(id)&&!scratched.includes(id))out.push(rowOf(e,team,id,"available","dressed"));
-  for(const id of new Set(scratched))if(known.has(id)&&!ids.has(id))out.push(rowOf(e,team,id,"out","scratch"));
+  if(!ids.size||ids.size!==spots.length)continue;
+  // A complete team lists 18 skaters and 2 goalies. Before that, scratches are filed one by one: each is used, but the
+  // rest of the list is still the whole roster and says nothing about who dresses.
+  const complete=ids.size===20&&goalies===2,known=listed(e,team),scratched=(rail?.gameInfo?.[side+"Team"]?.scratches??[]).map(p=>String(p.id));
+  if(complete)for(const id of ids)if(known.has(id)&&!scratched.includes(id))out.push(rowOf(e,team,id,"available","dressed"));
+  for(const id of new Set(scratched))if(known.has(id)&&!ids.has(id))out.push({...rowOf(e,team,id,"out","scratch"),...(complete?{}:{partial:true})});
  }
  return out;
 }
@@ -69,7 +71,7 @@ async function collect(a,{now=Date.now,fetcher=fetch,horizon=50*MIN,delayMs=150,
   }else if(g)for(const c of g.competitions[0].competitors){const r=await get("espn",CORE+core+"/events/"+g.id+"/competitions/"+g.id+"/competitors/"+c.id+"/roster");rows.push(...nbaRows(e,teamOf(e,c.homeAway),r?.entries));}
  }
  if(stopped||protectedWindow(now()))return {...out,status:"protected_window"};
- for(const s of Object.keys(out.games))out.confirmedTeams[s]=new Set(rows.filter(r=>r.sport===s&&r.kind!=="confirmed_goalie").map(r=>r.eventId+r.team)).size;
+ for(const s of Object.keys(out.games))out.confirmedTeams[s]=new Set(rows.filter(r=>r.sport===s&&r.kind!=="confirmed_goalie"&&!r.partial).map(r=>r.eventId+r.team)).size;
  out.goalies=rows.filter(r=>r.kind==="confirmed_goalie").length;out.scratches=rows.filter(r=>r.kind==="out").length;out.rows=rows.length;
  // An empty read is stored too, so a withdrawn lineup is never revived from an earlier read.
  const observedAt=new Date(now()).toISOString(),b=Buffer.from(JSON.stringify({kind:KIND,observedAt,events:events.map(e=>[e.sport,String(e.eventId)]),failures:out.failures,rows})+"\n"),{date}=dayClock(dt(observedAt));

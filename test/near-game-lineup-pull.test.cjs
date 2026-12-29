@@ -31,15 +31,15 @@ test("NHL: the opposing confirmed goalie is recorded and another confirmed start
  assert.equal(merge([own],null,{...n,market:"sog"}).lineup.otherGoalieStarts,false);
  assert.equal(merge([row("7","confirmed_goalie",{sport:"NHL"})],null,n).lineup.role,"starting_goalie");
 });
-test("pull times: 24 minutes before a start, at once when just missed, never too late, far ahead or in a protected window",()=>{
+test("pull times: 22 minutes before a start, at once when just missed, never too late, far ahead or in a protected window",()=>{
  const at=(m,sport="NBA",o)=>P.targets([{sport,startAt:iso(m)}],T,o).map(x=>(x.at-T)/60000);
- assert.deepEqual(at(60),[36]);assert.deepEqual(at(22),[0]);assert.deepEqual(at(18),[]);assert.deepEqual(at(80),[]);
+ assert.deepEqual(at(60),[38]);assert.deepEqual(at(21),[0]);assert.deepEqual(at(19),[]);assert.deepEqual(at(80),[]);
  assert.deepEqual(at(90,"NFL"),[5]);assert.deepEqual(at(60,"NBA",{protectedWindow:()=>true}),[]);
 });
 test("one job waits for each start group once, rescans nothing twice and survives a held source",async()=>{
  let t=T,priced=0;const slept=[],horizons=[],backups=[];
  const r=await P.run({},{now:()=>t,sleep:async ms=>{slept.push(ms/60000);t+=ms;},starts:async()=>[{sport:"NBA",startAt:iso(30)},{sport:"NHL",startAt:iso(30)},{sport:"NBA",startAt:iso(60)}],
   collect:async()=>{if(horizons.length)throw Error("x y");return {status:"provider_hold",requests:0,paidRequests:0};},backup:async h=>{backups.push(h/60000);throw Error("x y");},prices:async()=>{priced++;return {status:"captured"};},rescore:async h=>{horizons.push(h/60000);t+=120000;return {status:"v5_pregame_archived"};}});
- assert.deepEqual(slept,[6,28]);assert.deepEqual(horizons,[50,50]);assert.deepEqual(backups,[50,50]);assert.equal(priced,2);assert.equal(r.status,"near_game_pulls_completed");assert.equal(r.pulls,2);
+ assert.deepEqual(slept,[8,28]);assert.deepEqual(horizons,[50,50]);assert.deepEqual(backups,[50,50]);assert.equal(priced,2);assert.equal(r.status,"near_game_pulls_completed");assert.equal(r.pulls,2);
  assert.equal((await P.run({},{now:()=>Date.parse("2026-12-26T14:00:00Z"),starts:async()=>{throw Error("read");}})).status,"protected_window_skip");
 });

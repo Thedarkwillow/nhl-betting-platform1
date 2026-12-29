@@ -6,7 +6,9 @@
 // sportsbook backup prices of the games about to start, then runs the V5 near-game rescore for those games. The collector's
 // own daily quota ledger, reserve and access holds apply unchanged. Morning forecasts are never modified, protected
 // capture windows are skipped, and the rescore still refuses rows starting within 15 minutes.
-const dt=Date.parse,MIN=60000,LEAD=24*MIN,LATEST=19*MIN,LOOKAHEAD=45*MIN,MAX_AGE=100*MIN,HORIZON=50*MIN;
+const dt=Date.parse,MIN=60000,LEAD=22*MIN,LATEST=20*MIN,LOOKAHEAD=45*MIN,MAX_AGE=100*MIN,HORIZON=50*MIN;
+// ESPN marked no NBA starters 25 minutes before a start and all ten 23 minutes before (December 28, 2026). A pull and
+// rescore take up to about four minutes, and rows less than 15 minutes from the start are refused.
 // NFL teams publish inactives 90 minutes before kickoff.
 const NFL_LEAD=85*MIN,NFL_LATEST=60*MIN;
 // Pull times still useful at t: each start gives LEAD (and for NFL also NFL_LEAD); a missed one is taken at once until LATEST.

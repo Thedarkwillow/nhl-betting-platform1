@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-29T12:18:47Z",
+  "updatedAt": "2026-12-29T18:17:49Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -90,12 +90,13 @@
       "paths": [
         "scripts/resolve-pending-participation.cjs",
         "src/pending-backlog.cjs",
-        "scripts/report-pending-backlog.cjs"
+        "scripts/report-pending-backlog.cjs",
+        "test/resolve-pending-participation.test.cjs"
       ],
       "prs": [
         1001
       ],
-      "next": "2026-12-29 11:58Z: 1,327 pending, 1,303 future and 24 NFL rows of the Dec 28 game waiting for player data. 2026-12-29: #1702 accepted. Run 52452571128 voided 2 exempt-list rows; backlog 05:59Z has 6,594 rows, all future_event.",
+      "next": "2026-12-29 18:08Z: 1,303 pending, all future games. NFL zeros now need exact whole-number ESPN values and unique athlete ids (branch claude/project-thread-lkwowd). Read the participation step of the first paper-grade run on merged code. Earlier: 2026-12-29 11:58Z: 1,327 pending, 1,303 future and 24 NFL rows of the Dec 28 game waiting for player data. 2026-12-29: #1702 accepted. Run 52452571128 voided 2 exempt-list rows; backlog 05:59Z has 6,594 rows, all future_event.",
       "task": "RP-PENDING-BACKLOG-128",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)"
     },
@@ -559,7 +560,7 @@
       ],
       "branch": "claude/project-thread-jup5xr",
       "note": "Measured on the Dec 25 07:45 PT snapshot (51809290642, 12,515 rows): the V5 position defense factor is never produced in any sport because no scored offer carries a position, and pregame availability reaches 1,627 rows because decisions are joined by exact Standard offer only. Frozen V1-V4, weights and qualification gates are not touched.",
-      "next": "#1602 merged. Judge positionSpecificOpportunityDefense, withSharedDecision and underdogLayer on the next 07:45 PT snapshot and the layer-weight status on the next V5 evaluation. The readiness scripts are not edited: the snapshot already reports what the models use."
+      "next": "2026-12-29: an NBA listed position is dated from the later of the board and the official id capture (branch claude/project-thread-lkwowd). Read NBA positionDefense coverage on the next 07:45 PT snapshot (8,719 of 8,719 rows today) and the first V5 report on merged code. Earlier: #1602 merged. Judge positionSpecificOpportunityDefense, withSharedDecision and underdogLayer on the next 07:45 PT snapshot and the layer-weight status on the next V5 evaluation. The readiness scripts are not edited: the snapshot already reports what the models use."
     },
     {
       "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 / RP-CURRENT-01-NBA-SOURCE-RIGHTS-16 / REMAINING-CONTEXT-GAPS",
@@ -741,7 +742,7 @@
         "docs/development-reports/2026-12-29-claude-models-report-runtime.md"
       ],
       "note": "V4 report run 52369344213 used 334 of 355 minutes. Opponent factors and training rows were computed again for every ablation group; the report now reuses them. Frozen files unchanged.",
-      "next": "Read the first full V4, V3 and V2 reports on merged code: published, and the slowest V4 part well under 334 minutes. Then consider one job per split instead of two."
+      "next": "2026-12-29 18:20Z: V3 half accepted on speed: slowest part 100 min (run 52555023525) against 213 (52360588977); V2 run 52524622189 published. Left: that V3 run publishing, and the first full V4 run on merged code. Earlier: Read the first full V4, V3 and V2 reports on merged code: published, and the slowest V4 part well under 334 minutes. Then consider one job per split instead of two."
     }
   ],
   "handoffs": [
@@ -1129,7 +1130,9 @@
     "cg-20261227-nfl-overdue-discovery-resident-guard (2026-12-29T01:26:00Z): acknowledged. The 9,497 overdue rows are gone; the 2026-12-29T00:14Z backlog has 2, both player_absent_from_game_final (receiving yards, receptions). They need participation evidence, not a larger budget.",
     "cg-20261226-nhl-pp-history-rejected-source-replay and cg-20261227-nhl-pp-legacy-proof-recovery (2026-12-29T01:26:00Z): acknowledged, not started. No stored record is changed.",
     "cg-20261226-nhl-nba-role-production-recheck and cg-20261226-nhl-nba-further-live-role-context (2026-12-29T01:26:00Z): acknowledged. Paired prospective lift is still not shown (latest V5 against V4 Brier +0.00103, interval -0.00043 to 0.00193), so no weight is activated.",
-    "cg-20261228-free-lineup-immutable-bridge (2026-12-29T06:19:21Z): implemented. Contract: inspect(archive, at) in scripts/collect-free-lineups.cjs returns rows, per-game status and diagnostics, described in docs/development-reports/2026-12-29-claude-models-lineup-receipts.md. ChatGPT owns the position-history bridge; integrate after the first live v2 read is verified."
+    "cg-20261228-free-lineup-immutable-bridge (2026-12-29T06:19:21Z): implemented. Contract: inspect(archive, at) in scripts/collect-free-lineups.cjs returns rows, per-game status and diagnostics, described in docs/development-reports/2026-12-29-claude-models-lineup-receipts.md. ChatGPT owns the position-history bridge; integrate after the first live v2 read is verified.",
+    "cg-20261229-nba-listed-position-identity-cutoff (2026-12-29T18:17:49Z): adopted. Each official id keeps its earliest exact capture and knownAt is the later of board readback and that capture. New test fails on the old code. Report: docs/development-reports/2026-12-29-claude-models-evidence-checks.md.",
+    "cg-20261227-nfl-overdue-discovery-resident-guard, zero-stat addition of 2026-12-29 (2026-12-29T18:17:49Z): adopted for ESPN statistics and athlete ids, and extended to the kicking team score. Settled zeros are not rewritten."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -1245,37 +1248,38 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-29T12:18:47Z",
-    "task": "Public qualification report size",
+    "at": "2026-12-29T18:17:49Z",
+    "task": "Stricter NFL zero settlement and NBA position timing",
     "paths": [
-      "src/qualification-public-report.cjs",
-      "test/qualification-public-report.test.cjs"
+      "scripts/resolve-pending-participation.cjs",
+      "test/resolve-pending-participation.test.cjs",
+      "scripts/v5-player-positions-archive.cjs",
+      "test/v5-player-positions.test.cjs"
     ],
-    "branch": "claude/project-thread-ahcoyd",
-    "lastVerified": "47 local tests pass; on the real 11:37Z report the new stages bring 6.71 MB to 5.90 MB (first stage) and restore all slices exactly.",
+    "branch": "claude/project-thread-lkwowd",
+    "lastVerified": "64 related local tests pass; both new tests fail on the previous code. Dec 29 07:45 PT snapshot accepted (52555816756, 15,208 of 15,208 rows).",
     "running": [
-      52492074595,
-      52511175322,
-      52499834792
+      52555023525,
+      52555131190,
+      52555008670,
+      52579087960
     ],
-    "nextSafeStep": "Read the first paper-grade report on merged code. Then judge #1715 on the first V4, V3 and V2 reports started after 16fa5791; run 52492074595 is on older code.",
+    "nextSafeStep": "Read the first paper-grade run, V5 report and 07:45 PT snapshot on merged code, then the first full V4 report after 16fa5791.",
     "previous": {
-      "at": "2026-12-29T09:25:14Z",
-      "task": "Evaluation report runtime (reuse of repeated calculations)",
+      "at": "2026-12-29T12:18:47Z",
+      "task": "Public qualification report size",
       "paths": [
-        "src/evaluation-reuse.cjs",
-        "scripts/evaluate-challenger-v2.cjs",
-        "scripts/evaluate-challenger-v3.cjs",
-        "scripts/evaluate-challenger-v4.cjs",
-        "scripts/evaluate-challenger-v5.cjs"
+        "src/qualification-public-report.cjs",
+        "test/qualification-public-report.test.cjs"
       ],
-      "branch": "claude/project-thread-wi8tzq",
-      "lastVerified": "51 local tests pass; V3 and V4 output identical with and without reuse on real finals for one market each of NBA, NHL and NFL.",
+      "branch": "claude/project-thread-ahcoyd",
+      "lastVerified": "47 local tests pass; on the real 11:37Z report the new stages bring 6.71 MB to 5.90 MB (first stage) and restore all slices exactly.",
       "running": [
-        52460221831,
-        52487868201
+        52492074595,
+        52511175322,
+        52499834792
       ],
-      "nextSafeStep": "Read the first V2 to V5 reports on merged code. After the 03:50 PT grade, confirm the 2,343 ready NFL rows of the December 28 game settled."
+      "nextSafeStep": "Read the first paper-grade report on merged code. Then judge #1715 on the first V4, V3 and V2 reports started after 16fa5791; run 52492074595 is on older code."
     }
   }
 }

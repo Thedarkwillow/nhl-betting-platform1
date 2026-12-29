@@ -32,6 +32,20 @@ test("an NBA board position needs a verified receipt and one official id for the
  a.deepEqual(x.counts,{boards:1,unreadable:0,listed:3,unmatched:2});
  const bad=await L.nba(read("0".repeat(64)),ids,"2026-12-15T00:00:00Z");a.deepEqual(bad.listings,[]);a.equal(bad.counts.unreadable,1);
 });
+test("an NBA board position is not known before the player's official id was first captured",async()=>{
+ const row=o=>COLUMNS.map(c=>o[c]??null),at="2026-12-20T00:00:00Z",early="2026-12-12T00:00:00Z",late="2026-12-18T00:00:00Z",board="2026-12-14T14:05:00Z";
+ const body=Buffer.from(JSON.stringify({source:"partner-api.prizepicks.com",columns:COLUMNS,rows:["Late Id","Early Id","Two Ids"].map(player=>row({player,team:"BOS",position:"SG"}))}));
+ const base="morning/2026-12-14/06/partner-prizepicks/NBA",receipt=Buffer.from(JSON.stringify({kind:"scheduled_direct_partner_scope_receipt_v1",sport:"NBA",readbackAt:board,sha256:sha(body)}));
+ const store={read:async k=>k===base+".json"?body:k===base+"-scheduled-receipt.json"?receipt:null};
+ const doc=(capturedAt,rows)=>({kind:"nba_official_web_final_history_v1",officialFinalClockVerified:true,capturedAt,rows:rows.map(([player,playerId])=>({player,playerId,team:"BOS",identityVerified:true,appeared:true}))});
+ const docs=[doc(late,[["Late Id",1],["Early Id",2],["Two Ids",4]]),doc(early,[["Early Id",2],["Two Ids",3]])];
+ for(const order of [docs,[...docs].reverse()]){
+  const {listings}=await L.nba(store,L.nbaIds(order,at),at);
+  a.deepEqual(listings.map(x=>[x.playerId,x.knownAt]),[["1",late],["2",board]]);
+  const b=P.build(listings);
+  a.equal(b.ofPlayer("NBA","1",t(late)-1),null);a.equal(b.ofPlayer("NBA","1",t(late)),"G");a.equal(b.ofPlayer("NBA","2",t(board)),"G");
+ }
+});
 test("a source that cannot be read is reported, not thrown",async()=>{
  const x=await L.load({read:async()=>{throw Error("down");}},"/nonexistent","2026-12-15T00:00:00Z",{documents:()=>{throw Error("missing");}});
  a.deepEqual(x.diagnostics.unavailable,["NHL","NBA","rosters","NHL box-score packet"]);a.equal(x.positions.ofPlayer("NHL","1",t("2026-12-15T00:00:00Z")),null);

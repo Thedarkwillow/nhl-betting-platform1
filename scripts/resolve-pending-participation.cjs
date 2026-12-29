@@ -111,6 +111,10 @@ function csv(text){const rows=[];let row=[],f="",q=false;for(let i=0;i<text.leng
 // ESPN box-score category and key for each supported full-game NFL market; other markets are never zero-settled.
 const NFL_ZERO_MARKETS={receptions:["receiving","receptions"],receiving_yards:["receiving","receivingYards"],receiving_targets:["receiving","receivingTargets"],
  receiving_touchdowns:["receiving","receivingTouchdowns"],rushing_attempts:["rushing","rushingAttempts"],rushing_yards:["rushing","rushingYards"],rushing_touchdowns:["rushing","rushingTouchdowns"]};
+// One ESPN statistic as an exact whole number (rushing and receiving yards can be negative), else NaN. Number() alone
+// would read null, blank text, false or [] as 0 and could make an incomplete box look reconciled.
+const wholeStat=x=>typeof x==="number"?(Number.isSafeInteger(x)?x:NaN):typeof x==="string"&&/^-?\d+$/.test(x)&&Number.isSafeInteger(Number(x))?Number(x):NaN;
+const athleteId=x=>(typeof x==="string"||typeof x==="number")&&/^[1-9]\d*$/.test(String(x))&&Number.isSafeInteger(Number(x))?String(x):null;
 // Kicking markets: a team that scored fewer than 3 points made no field goal and no extra point (an extra point needs a
 // touchdown), so every kicker of that team has 0 field goals and 0 kicking points. Checked against ESPN's final score.
 const NFL_KICKING_ZERO=new Set(["kicking_points","fg_made"]);
@@ -118,7 +122,7 @@ const ZERO_VERIFIED=new Set(["espn_category_absent_team_total_reconciled","espn_
 function verifyKickingZero(summary,{team,officialTotal}){
  const comp=summary?.header?.competitions?.[0];if(comp?.status?.type?.completed!==true)return {ok:false,reason:"nfl_zero_espn_not_final"};
  const side=(comp.competitors??[]).find(c=>canonicalTeam("NFL",c?.team?.abbreviation)===team);if(!side)return {ok:false,reason:"nfl_zero_espn_team_missing"};
- const score=Number(side.score);if(!Number.isFinite(score)||side.score===""||side.score==null)return {ok:false,reason:"nfl_zero_espn_score_unreadable"};
+ const score=wholeStat(side.score);if(!(score>=0))return {ok:false,reason:"nfl_zero_espn_score_unreadable"};
  if(score>=3)return {ok:false,reason:"nfl_zero_kicking_team_scored",teamTotal:score};
  if(officialTotal!==0)return {ok:false,reason:Number.isFinite(officialTotal)?"nfl_zero_team_total_mismatch":"nfl_zero_official_team_total_missing",teamTotal:0,officialTotal};
  return {ok:true,teamTotal:0,officialTotal:0,teamScore:score,verification:"espn_team_score_below_three_official_total_zero"};
@@ -128,13 +132,14 @@ function verifyZero(summary,{market,team,espnId,officialTotal,period}){
  if(period&&period!=="full_game")return {ok:false,reason:"nfl_zero_period_not_full_game"};
  if(NFL_KICKING_ZERO.has(market))return verifyKickingZero(summary,{team,officialTotal:Number.isFinite(officialTotal)?officialTotal:officialTotal===undefined?0:officialTotal});
  const spec=NFL_ZERO_MARKETS[market];if(!spec)return {ok:false,reason:"nfl_zero_market_unsupported"};
- if(!espnId)return {ok:false,reason:"nfl_zero_espn_identity_missing"};
+ const wanted=athleteId(espnId);if(!wanted)return {ok:false,reason:"nfl_zero_espn_identity_missing"};
  if(summary?.header?.competitions?.[0]?.status?.type?.completed!==true)return {ok:false,reason:"nfl_zero_espn_not_final"};
  const blk=(summary?.boxscore?.players??[]).find(b=>canonicalTeam("NFL",b?.team?.abbreviation)===team);if(!blk)return {ok:false,reason:"nfl_zero_espn_team_missing"};
  const cat=(blk.statistics??[]).find(c=>c?.name===spec[0]);if(!cat||!Array.isArray(cat.athletes)||!cat.athletes.length)return {ok:false,reason:"nfl_zero_espn_category_missing"};
  const i=(cat.keys??[]).indexOf(spec[1]);if(i<0)return {ok:false,reason:"nfl_zero_espn_key_missing"};
- if(cat.athletes.some(x=>String(x?.athlete?.id)===String(espnId)))return {ok:false,reason:"nfl_zero_espn_lists_player_coverage_gap"};
- const vals=cat.athletes.map(x=>Number(x?.stats?.[i]));if(!vals.every(Number.isFinite))return {ok:false,reason:"nfl_zero_espn_values_unreadable"};
+ const listed=cat.athletes.map(x=>athleteId(x?.athlete?.id));if(listed.includes(null)||new Set(listed).size!==listed.length)return {ok:false,reason:"nfl_zero_espn_athlete_ids_unreadable"};
+ if(listed.includes(wanted))return {ok:false,reason:"nfl_zero_espn_lists_player_coverage_gap"};
+ const vals=cat.athletes.map(x=>wholeStat(x?.stats?.[i]));if(!vals.every(Number.isFinite))return {ok:false,reason:"nfl_zero_espn_values_unreadable"};
  const teamTotal=vals.reduce((a,b)=>a+b,0);
  if(!Number.isFinite(officialTotal))return {ok:false,reason:"nfl_zero_official_team_total_missing",teamTotal};
  if(teamTotal!==officialTotal)return {ok:false,reason:"nfl_zero_team_total_mismatch",teamTotal,officialTotal};

@@ -44,13 +44,15 @@ function nhl(documents,at){
  }
  return [...out.values()];
 }
+// Per team and exact name: every official id held by the cutoff, each with the first capture that established it.
 function nbaIds(documents,at){
  const m=new Map();
  for(const d of documents){
   if(d.kind!=="nba_official_web_final_history_v1"||d.officialFinalClockVerified!==true||!(dt(d.capturedAt)<=dt(at)))continue;
   for(const p of d.rows??[])if(p.identityVerified===true&&p.appeared===true&&p.player&&p.team){
    const team=canonicalTeam("NBA",p.team);if(!team)continue;
-   const k=team+"|"+norm(p.player);(m.get(k)??m.set(k,new Set()).get(k)).add(String(p.playerId));
+   const k=team+"|"+norm(p.player),ids=m.get(k)??m.set(k,new Map()).get(k),id=String(p.playerId),old=ids.get(id);
+   if(!old||dt(d.capturedAt)<dt(old))ids.set(id,d.capturedAt);
   }
  }
  return m;
@@ -72,8 +74,9 @@ async function nba(a,ids,at){
     const who=team+"|"+norm(name),found=ids.get(who);
     if(!seen.has(who)){seen.add(who);counts.listed++;if(found?.size!==1)counts.unmatched++;}
     if(found?.size!==1)continue;
-    const playerId=[...found][0],k=playerId+"|"+position,old=out.get(k);
-    if(!old||dt(r.readbackAt)<dt(old.knownAt))out.set(k,{sport:"NBA",playerId,position,knownAt:r.readbackAt});
+    // The position is known only once both the board and the player's official id are held.
+    const [playerId,identityAt]=[...found][0],knownAt=dt(identityAt)>dt(r.readbackAt)?identityAt:r.readbackAt,k=playerId+"|"+position,old=out.get(k);
+    if(!old||dt(knownAt)<dt(old.knownAt))out.set(k,{sport:"NBA",playerId,position,knownAt});
    }
   }catch{counts.unreadable++;}
  }

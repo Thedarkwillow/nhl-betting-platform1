@@ -56,6 +56,16 @@ test("NFL zero needs ESPN absence, known identity, full game and reconciled team
  a.equal(verifyZero({header:{competitions:[{status:{type:{completed:false}}}]}},o).reason,"nfl_zero_espn_not_final");
  a.equal(standing({outcome:"lower",settlement:{}}),false);a.equal(standing({outcome:"void"}),true);
 });
+test("NFL zero is refused when an ESPN value or athlete id is not exact, and signed yards still reconcile",()=>{
+ const box=(ids,vals,key="receptions")=>({header:{competitions:[{status:{type:{completed:true}}}]},boxscore:{players:[{team:{abbreviation:"BUF"},statistics:[{name:"receiving",keys:[key],athletes:ids.map((id,i)=>({athlete:{id},stats:[vals[i]]}))}]}]}});
+ const o={market:"receptions",team:"BUF",espnId:"77",officialTotal:4,period:"full_game"};
+ a.equal(verifyZero(box(["1","2"],["4","0"]),o).ok,true);a.equal(verifyZero(box([1,2],[4,0]),{...o,espnId:77}).ok,true);
+ for(const v of [null,undefined,""," ",false,[],"--","0.0",0.5,"0x0"])a.equal(verifyZero(box(["1","2"],["4",v]),o).reason,"nfl_zero_espn_values_unreadable",String(v));
+ for(const id of [null,undefined,"","0","x","1"])a.equal(verifyZero(box(["1",id],["4","0"]),o).reason,"nfl_zero_espn_athlete_ids_unreadable",String(id));
+ a.equal(verifyZero(box(["1","77"],["4","0"]),o).reason,"nfl_zero_espn_lists_player_coverage_gap");
+ a.equal(verifyZero(box(["1","2"],["4","0"]),{...o,espnId:"n/a"}).reason,"nfl_zero_espn_identity_missing");
+ a.equal(verifyZero(box(["1","2"],["12","-3"],"receivingYards"),{...o,market:"receiving_yards",officialTotal:9}).ok,true);
+});
 test("NBA: official injury report Out + absent from the official box is a void; other statuses stay pending",()=>{
  const r={sport:"NBA",eventId:"0022600300",playerId:"1",player:"Two Way",team:"HOU",startAt:"2026-12-08T00:00:00Z"};
  const g={players:[{playerId:"2"}],absences:[]};
@@ -84,7 +94,7 @@ test("NFL kicking zero only when ESPN shows the team scored under 3 and the offi
  a.equal(verifyZero(sum("3"),o).reason,"nfl_zero_kicking_team_scored");
  a.equal(verifyZero(sum("0"),{...o,officialTotal:3}).reason,"nfl_zero_team_total_mismatch");
  a.equal(verifyZero(sum("0"),{...o,officialTotal:NaN}).reason,"nfl_zero_official_team_total_missing");
- a.equal(verifyZero(sum(""),o).reason,"nfl_zero_espn_score_unreadable");
+ for(const v of [""," ",null,undefined,false,[],"-1"])a.equal(verifyZero(sum(v),o).reason,"nfl_zero_espn_score_unreadable",String(v));
  a.equal(verifyZero(sum("0",false),o).reason,"nfl_zero_espn_not_final");
  a.equal(verifyZero(sum("0"),{...o,team:"KC"}).reason,"nfl_zero_espn_team_missing");
  a.equal(verifyZero(sum("0"),{...o,period:"first_half"}).reason,"nfl_zero_period_not_full_game");

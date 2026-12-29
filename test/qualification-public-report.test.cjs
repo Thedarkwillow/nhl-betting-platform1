@@ -24,10 +24,11 @@ test("an oversized report the publisher refuses becomes publishable, with slices
  const r=report(4e6),t=Date.parse(at)+1000;a.throws(()=>validate(C.encode(r),file,t),/report size limit/);
  const before=JSON.stringify(r),p=await publicCopy(memory(),r),bytes=C.encode(p);
  a.ok(bytes.length<=C.TARGET_BYTES);a.doesNotThrow(()=>validate(bytes,file,t));a.equal(JSON.stringify(r),before);
- for(const k of ["slices","gates","rejected","byTier","qualifiedSlices","modelApproved"])a.deepEqual(p[k],r[k]);
- a.equal(p.v4V5ConfidenceAudit.groups[0].bands.length,1);a.equal(p.v4V5ConfidenceAudit.groups[1].bands,undefined);a.equal(p.v4V5ConfidenceAudit.groups[1].live.rows,4);
+ for(const k of ["gates","rejected","byTier","qualifiedSlices","modelApproved"])a.deepEqual(p[k],r[k]);
+ a.equal(p.v4V5ConfidenceAudit.groups[0].bands.length,1);a.equal(p.v4V5ConfidenceAudit.groups.length,1);a.equal(p.v4V5ConfidenceAudit.marketGroupCount,1);
+ const shared=p.calibrationResearch.sharedSliceValues;a.deepEqual(p.slices.map(s=>({...s,independentCalibration:{...shared,...s.independentCalibration}})),r.slices);
  a.equal(p.standardConfidenceBands.groups[0].candidates,5);a.equal(p.v5AdvancedResearch.resultCount,1);a.equal(p.v1V5PairedResearch.groupCount,1);a.equal(p.offeredSideTierAudit.groupCount,1);a.equal(p.offeredSideTierAudit.totals.offers,1);
- a.deepEqual(p.fullReport.omittedFromPublicCopy,C.STAGES.map(([name])=>name));
+ a.deepEqual(p.fullReport.omittedFromPublicCopy,C.STAGES.map(([name])=>name).slice(0,-1),"nothing here is below the row gate");
 });
 test("detail is removed only as far as needed",()=>{
  const r=report(1000),full=C.fullDocument(r),size=C.encode(C.compact(r,full)).length,p=C.compact(r,full,{target:size-500});
@@ -37,4 +38,22 @@ test("fails closed when slices alone do not fit or the archive readback differs"
  await a.rejects(publicCopy(memory(),report(),{target:500}),/qualification_public_size/);
  await a.rejects(publicCopy({putIfAbsent:async()=>true,read:async()=>Buffer.from("x")},report()),/immutable_readback_mismatch/);
  await a.rejects(publicCopy({putIfAbsent:async()=>{throw Error("r2_write_denied");}},report()),/r2_write_denied/);
+});
+test("repeated calibration values move to one place without loss",()=>{
+ const base={kind:"k",researchOnly:true,modelApproved:false,calibratedProbabilityApproved:false,gates:{maxEce:.05},heldOut:{rows:0},comparison:null,status:"insufficient_independent_holdout"},
+  r={...report(),calibrationResearch:{approved:false}};
+ r.slices=[{...slice(0),independentCalibration:base},{...slice(1,true),independentCalibration:{...base,heldOut:{rows:400},comparison:{ece:.02},status:"candidate"}},{...slice(2),independentCalibration:undefined}];
+ const [,fn]=C.STAGES.find(([n])=>n.startsWith("slices repeated")),before=JSON.stringify(r),p=fn(r),shared=p.calibrationResearch.sharedSliceValues;
+ a.equal(JSON.stringify(r),before);a.equal(p.calibrationResearch.approved,false);
+ a.deepEqual(p.slices[0].independentCalibration,{modelApproved:false,calibratedProbabilityApproved:false,status:"insufficient_independent_holdout"});
+ a.deepEqual(p.slices[1].independentCalibration,{modelApproved:false,calibratedProbabilityApproved:false,heldOut:{rows:400},comparison:{ece:.02},status:"candidate"});
+ for(const i of [0,1])a.deepEqual({...shared,...p.slices[i].independentCalibration},r.slices[i].independentCalibration);
+ a.equal(p.slices[2],r.slices[2]);
+});
+test("only unfrozen slices below the row gate can leave the public copy, and they are counted",()=>{
+ const r={...report(),gates:{slates:10,rows:300}};
+ r.slices=[{...slice(0),rows:5,frozen:true},{...slice(1),model:"v5",rows:5,frozen:false},{...slice(2),model:"v5",rows:300,frozen:false},{...slice(3,true),model:"v5",rows:5,frozen:false}];
+ const [,fn]=C.STAGES.at(-1),p=fn(r);
+ a.deepEqual(p.slices.map(s=>s.market),["m0","m2","m3"]);a.deepEqual(p.slicesBelowRowGate,{omitted:1,evaluated:4,rows:300,byModel:{v5:1}});
+ a.equal(fn({...r,slices:[r.slices[0]]}).slicesBelowRowGate,undefined);
 });

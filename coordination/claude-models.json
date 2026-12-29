@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-29T09:25:14Z",
+  "updatedAt": "2026-12-29T12:18:47Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -81,7 +81,7 @@
         1045,
         1060
       ],
-      "next": "2026-12-26 00:20Z: #1581 accepted. The 2026-12-25 23:23Z report has 83 slices through the gate, 30 of them on fully settled slates. 2026-12-25 21:18Z: slices now carry settledSlates, settledRows and qualifiedOnSettledSlates (informational; gate unchanged). Accept on the first paper-grade report from merged code. 2026-12-23 21:20Z: offeredSideTierAudit accepted. The 20:59Z report on merged code has status complete: 62,555 PrizePicks alternate offers, 46,850 decided over 160 games, with NHL powerPlayPoints Goblin Lower 133 decided (snapshot_and_grade) and 115 (frozen_offer_only) over two slates each. Qualified slices stay at 22, 16 beating a constant 50%. Next: re-read the side groups once a group has 10 slates; no interval is published before that.",
+      "next": "2026-12-29T12:18:47Z: public qualification report was at 6.76 of 7 MB with one stage left; three more trimming stages added. Accept on the first paper-grade report from merged code. 2026-12-26 00:20Z: #1581 accepted. The 2026-12-25 23:23Z report has 83 slices through the gate, 30 of them on fully settled slates. 2026-12-25 21:18Z: slices now carry settledSlates, settledRows and qualifiedOnSettledSlates (informational; gate unchanged). Accept on the first paper-grade report from merged code. 2026-12-23 21:20Z: offeredSideTierAudit accepted. The 20:59Z report on merged code has status complete: 62,555 PrizePicks alternate offers, 46,850 decided over 160 games, with NHL powerPlayPoints Goblin Lower 133 decided (snapshot_and_grade) and 115 (frozen_offer_only) over two slates each. Qualified slices stay at 22, 16 beating a constant 50%. Next: re-read the side groups once a group has 10 slates; no interval is published before that.",
       "task": "RP-GOBLIN-PROBABILITY-129",
       "owner": "claude-models (project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyGJvMNZYD33KAJqWCeeVkse for the timeout fix; scheduled task trig_019rJq5trUwpjECzaSsVB3a3 otherwise)"
     },
@@ -95,7 +95,7 @@
       "prs": [
         1001
       ],
-      "next": "2026-12-29: #1702 accepted. Run 52452571128 voided 2 exempt-list rows; backlog 05:59Z has 6,594 rows, all future_event.",
+      "next": "2026-12-29 11:58Z: 1,327 pending, 1,303 future and 24 NFL rows of the Dec 28 game waiting for player data. 2026-12-29: #1702 accepted. Run 52452571128 voided 2 exempt-list rows; backlog 05:59Z has 6,594 rows, all future_event.",
       "task": "RP-PENDING-BACKLOG-128",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)"
     },
@@ -1245,38 +1245,37 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-29T09:25:14Z",
-    "task": "Evaluation report runtime (reuse of repeated calculations)",
+    "at": "2026-12-29T12:18:47Z",
+    "task": "Public qualification report size",
     "paths": [
-      "src/evaluation-reuse.cjs",
-      "scripts/evaluate-challenger-v2.cjs",
-      "scripts/evaluate-challenger-v3.cjs",
-      "scripts/evaluate-challenger-v4.cjs",
-      "scripts/evaluate-challenger-v5.cjs"
+      "src/qualification-public-report.cjs",
+      "test/qualification-public-report.test.cjs"
     ],
-    "branch": "claude/project-thread-wi8tzq",
-    "lastVerified": "51 local tests pass; V3 and V4 output identical with and without reuse on real finals for one market each of NBA, NHL and NFL.",
+    "branch": "claude/project-thread-ahcoyd",
+    "lastVerified": "47 local tests pass; on the real 11:37Z report the new stages bring 6.71 MB to 5.90 MB (first stage) and restore all slices exactly.",
     "running": [
-      52460221831,
-      52487868201
+      52492074595,
+      52511175322,
+      52499834792
     ],
-    "nextSafeStep": "Read the first V2 to V5 reports on merged code. After the 03:50 PT grade, confirm the 2,343 ready NFL rows of the December 28 game settled.",
+    "nextSafeStep": "Read the first paper-grade report on merged code. Then judge #1715 on the first V4, V3 and V2 reports started after 16fa5791; run 52492074595 is on older code.",
     "previous": {
-      "at": "2026-12-29T06:19:21Z",
-      "task": "Free lineup receipts and the NHL grade file limit",
+      "at": "2026-12-29T09:25:14Z",
+      "task": "Evaluation report runtime (reuse of repeated calculations)",
       "paths": [
-        "scripts/collect-free-lineups.cjs",
-        ".github/workflows/private-nhl-prospective-grading.yml",
-        ".github/workflows/refresh-allowlisted-nhl-rankings.yml"
+        "src/evaluation-reuse.cjs",
+        "scripts/evaluate-challenger-v2.cjs",
+        "scripts/evaluate-challenger-v3.cjs",
+        "scripts/evaluate-challenger-v4.cjs",
+        "scripts/evaluate-challenger-v5.cjs"
       ],
-      "branch": "claude/project-thread-ya9o21",
-      "lastVerified": "31 local tests pass (lineup, near-game pull, rescore, grade file). #1702 and #1692 accepted.",
+      "branch": "claude/project-thread-wi8tzq",
+      "lastVerified": "51 local tests pass; V3 and V4 output identical with and without reuse on real finals for one market each of NBA, NHL and NFL.",
       "running": [
-        52446533701,
-        52407274093,
-        52459724837
+        52460221831,
+        52487868201
       ],
-      "nextSafeStep": "Read the first near-game pull on merged code, then the NHL grading and ranking refresh runs started by the merge."
+      "nextSafeStep": "Read the first V2 to V5 reports on merged code. After the 03:50 PT grade, confirm the 2,343 ready NFL rows of the December 28 game settled."
     }
   }
 }

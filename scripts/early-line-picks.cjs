@@ -129,17 +129,19 @@ async function grade(a,{now=Date.now,root=ROOT,preview=false,deps={}}={}){
  const sports=new Set(started.flatMap(([,ps])=>ps.map(p=>p.sport)));
  const history=deps.history??require("./morning-paper-research.cjs").history,participation=deps.participation??require("./resolve-pending-participation.cjs").readParticipation;
  const finals=[...sports].flatMap(sport=>history(root,iso(t),{sport})),absent=await participation(a,t,LOOKBACK_DAYS+1);
- const latest=new Map(),changed=[],counts={};
+ const latest=new Map(),byScope=new Map(),changed=[],counts={};
  for(const [k,picks] of started){
   const [slate,platform]=JSON.parse(k),graded=gradePicks(picks,new Map(picks.map(p=>[p.offerId,{playerId:p.playerId,eventId:p.eventId,startAt:p.gameStartAt}])),finals,t,absent);
   const outcomes=graded.map(g=>[g.offerId,g.outcome,g.actual??null,g.outcome==="pending"?g.pendingKind:null]).sort((x,y)=>x[0].localeCompare(y[0]));
-  for(const g of graded)counts[g.outcome]=(counts[g.outcome]??0)+1;
+  for(const g of graded){counts[g.outcome]=(counts[g.outcome]??0)+1;const s=platform+"|"+g.sport;(byScope.get(s)??byScope.set(s,[]).get(s)).push(g);}
   const old=(await series(a,n=>resultKey(slate,platform,n))).at(-1),tally=P.tally(graded);
   latest.set(k,tally);
   // Nothing to say until at least one pick is settled, and no repeat when nothing changed.
   if(!graded.every(g=>g.outcome==="pending")&&JSON.stringify(old?.outcomes)!==JSON.stringify(outcomes))changed.push({slate,platform,graded,outcomes,tally});
  }
- const out={...base,slates:started.length,changed:changed.length,outcomes:counts};
+ // Counts per platform, sport and tier, because Goblin payouts are unknown and a mixed hit rate says little.
+ const byTier={};for(const [k,g] of byScope)for(const [tier,x] of Object.entries(P.tally(g)))byTier[k+"|"+tier]=x;
+ const out={...base,slates:started.length,changed:changed.length,outcomes:counts,byTier};
  if(preview)return {...out,status:"preview"};
  for(const c of changed){
   const days=[];for(let d=LAUNCH;d<=date;d=dayBack(d,-1))days.push(d);

@@ -237,7 +237,11 @@ async function read(a,sport,at){
  // and receipt after a quarter-hour rollover. Never extend 75-minute age.
  for(let i=0;i<=6;i++){
   const k=slot(sport,new Date(dt(at)-i*Q).toISOString()),rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;
-  const r=JSON.parse(rb);if(r.kind!=="restricted_propline_lineup_receipt_v1"||!valid(r.digest)||!(dt(r.retainedAt)<=dt(at)&&dt(at)-dt(r.retainedAt)<=75*60000))continue;
+  const r=JSON.parse(rb);
+  // The same supersession rule applies to the standalone reader: a
+  // malformed receipt must not be treated as a missing or late snapshot.
+  if(!r||r.kind!=="restricted_propline_lineup_receipt_v1"||!valid(r.digest)||!Number.isFinite(dt(r.retainedAt)))throw Error("propline_lineup_receipt_invalid");
+  if(!(dt(r.retainedAt)<=dt(at)&&dt(at)-dt(r.retainedAt)<=75*60000))continue;
   const b=await a.read(k+"/"+r.digest+".json");if(!b||sha(b)!==r.digest)throw Error("propline_digest");
   const p=JSON.parse(b);if(p.kind!=="restricted_propline_lineups_v1"||p.sport!==sport||p.sourceUrl!==endpoint(sport)||!valid(p.sourceDigest)||p.positiveParticipationVerified!==false||!Array.isArray(p.rows)||!(dt(p.observedAt)<=dt(r.retainedAt)))throw Error("propline_contract");
   if(i===6){

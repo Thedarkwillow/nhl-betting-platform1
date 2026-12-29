@@ -74,9 +74,11 @@ test("invalid and stale receipt metadata remain excluded with separate counts",a
  const {a,m}=fixture(),d={};
  const l=JSON.parse(m.get(lineup+"/receipt.json"));l.retainedAt="2026-12-23T18:00:00Z";m.set(lineup+"/receipt.json",json(l));
  const i=JSON.parse(m.get(injury+"/receipt.json"));i.digest="invalid";m.set(injury+"/receipt.json",json(i));
- assert.deepEqual(await R.read(a,"NBA",at,{diagnostics:d}),[]);
+ assert.deepEqual(await R.readPrimaryLineups(a,"NBA",at,{diagnostics:d}),[]);
+ await assert.rejects(R.readInjuries(a,"NBA",at,{diagnostics:d}),/propline_injury_receipt_invalid/);
  assert.equal(d.propLineLineupReceiptStale,1);assert.equal(d.propLineInjuryReceiptInvalid,1);
- assert.equal(d.propLineLineupReceiptMissing,6);assert.equal(d.propLineInjuryReceiptMissing,6);
+ assert.equal(d.propLineLineupReceiptMissing,6);assert.equal(d.propLineInjuryReceiptMissing,undefined);
+ await assert.rejects(R.read(a,"NBA",at),/propline_injury_receipt_invalid/);
 });
 
 test("verified expected starters remain a detached projection input, withheld on corrupt injury",async()=>{
@@ -182,4 +184,29 @@ test("boundary discovery cannot admit a legacy lineup with damaged raw source ev
  m.set(k+"/raw-"+p.sourceDigest+".json",Buffer.from("corrupted"));
  assert.deepEqual((await R.read(a,"NBA",asOf)).map(x=>x.kind),["out"]);
  await assert.rejects(require("../scripts/collect-propline-lineups.cjs").read(a,"NBA",asOf),/propline_raw_digest/);
+});
+
+test("an invalid newer lineup receipt cannot revive an older starter or erase independent adverse injury",async()=>{
+ const {a,m}=fixture(),d={},latest=lineup.replace("/19/30","/19/45");
+ const receipt=JSON.parse(m.get(lineup+"/receipt.json"));m.set(latest+"/receipt.json",json({...receipt,digest:"invalid",retainedAt:"2026-12-23T19:46:00Z"}));
+ const cutoff="2026-12-23T19:50:00Z";
+ assert.deepEqual((await R.read(a,"NBA",cutoff,{diagnostics:d})).map(x=>x.kind),["out"]);
+ assert.equal(d.propLineLineupReceiptInvalid,1);assert.equal(d.propLineLineupReadFailed,1);
+ await assert.rejects(require("../scripts/collect-propline-lineups.cjs").read(a,"NBA",cutoff),/propline_lineup_receipt_invalid/);
+});
+test("an invalid newer injury receipt withholds the combined positive evidence rather than reviving older reports",async()=>{
+ const {a,m}=fixture(),d={},latest=injury.replace("/19/30","/19/45"),receipt=JSON.parse(m.get(injury+"/receipt.json"));
+ m.set(latest+"/receipt.json",json({...receipt,digest:"invalid",retainedAt:"2026-12-23T19:46:00Z"}));
+ await assert.rejects(R.read(a,"NBA","2026-12-23T19:50:00Z",{diagnostics:d}),/propline_injury_receipt_invalid/);
+ assert.equal(d.propLineInjuryReceiptInvalid,1);assert.equal(d.propLineCombinedWithheld,1);
+});
+test("a valid newer receipt retained after the original cutoff still permits the earlier as-issued receipt",async()=>{
+ const {a,m}=fixture(),d={},cutoff="2026-12-23T19:50:00Z";
+ for(const k of [lineup,injury]){
+  const receipt=JSON.parse(m.get(k+"/receipt.json"));
+  m.set(k.replace("/19/30","/19/45")+"/receipt.json",json({...receipt,retainedAt:"2026-12-23T19:51:00Z"}));
+ }
+ assert.deepEqual((await R.read(a,"NBA",cutoff,{diagnostics:d})).map(x=>x.kind),["nba_published_starter","out"]);
+ assert.equal(d.propLineLineupReceiptLate,1);assert.equal(d.propLineInjuryReceiptLate,1);
+ assert.equal((await require("../scripts/collect-propline-lineups.cjs").read(a,"NBA",cutoff)).length,1);
 });

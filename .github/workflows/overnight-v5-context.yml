@@ -4,7 +4,7 @@ name: Overnight V5 context (injuries after games, game facts)
 # protected morning windows themselves. A manual run also reads the upcoming games and the backup prices once.
 on:
   pull_request:
-    paths: ['.github/workflows/overnight-v5-context.yml','.github/workflows/sportsbook-precapture-prices.yml','scripts/v5-game-facts.cjs','scripts/v5-line-movement.cjs','scripts/sportsbook-backup-prices.cjs','scripts/context-holds.cjs','src/news-context.cjs','src/v5-game-conditions.cjs','test/v5-game-conditions.test.cjs','test/v5-game-facts.test.cjs','test/sportsbook-backup-prices.test.cjs']
+    paths: ['.github/workflows/overnight-v5-context.yml','.github/workflows/sportsbook-precapture-prices.yml','scripts/v5-game-facts.cjs','scripts/nhl-goalie-starts-archive.cjs','test/nhl-goalie-starts-archive.test.cjs','scripts/v5-line-movement.cjs','scripts/sportsbook-backup-prices.cjs','scripts/context-holds.cjs','src/news-context.cjs','src/v5-game-conditions.cjs','test/v5-game-conditions.test.cjs','test/v5-game-facts.test.cjs','test/sportsbook-backup-prices.test.cjs']
   schedule:
     - cron: '10 3,5,7,9,11 * * *'
   workflow_dispatch:
@@ -27,7 +27,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/v5-game-conditions.test.cjs test/v5-game-facts.test.cjs test/sportsbook-backup-prices.test.cjs test/context-holds.test.cjs test/news-context.test.cjs
+      - run: node --test test/v5-game-conditions.test.cjs test/v5-game-facts.test.cjs test/sportsbook-backup-prices.test.cjs test/context-holds.test.cjs test/news-context.test.cjs test/nhl-goalie-starts-archive.test.cjs
       - name: Injury reports and news after games
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
@@ -43,3 +43,6 @@ jobs:
       - name: Finished games
         if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: node scripts/v5-game-facts.cjs history
+      - name: NHL starting goalies of finished games
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: node scripts/nhl-goalie-starts-archive.cjs

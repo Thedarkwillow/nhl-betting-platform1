@@ -1,5 +1,6 @@
 "use strict";
-// Confirmed pregame lineups (retained PropLine rows, already admitted by role-propline-archive-reader) merged with the
+// Confirmed pregame lineups (retained PropLine rows, already admitted by role-propline-archive-reader, with free feeds
+// for the teams PropLine does not confirm, see scripts/collect-free-lineups.cjs) merged with the
 // held availability decision of one offer. Exact sport, game, start clock, team and player ID only. Rules:
 //  - a confirmed inactive or scratch, or a reported "out", adds an absence; it never removes one;
 //  - an existing out or doubtful status is never overturned by a lineup listing;
@@ -18,7 +19,8 @@ function index(rows,at){
   const id=String(x.playerId),p=t.players.get(id)??{};t.players.set(id,p);t.digests.add(x.digest);
   if(x.reportScope){if(x.kind==="out")p.reportedOut=true;continue;}
   if(x.providerStatus!=="confirmed")continue;
-  t.lineup=true;if(!t.retainedAt||dt(x.retainedAt)>dt(t.retainedAt))t.retainedAt=x.retainedAt;
+  // A confirmed goalie alone is not a confirmed team lineup.
+  if(x.kind!=="confirmed_goalie")t.lineup=true;if(!t.retainedAt||dt(x.retainedAt)>dt(t.retainedAt))t.retainedAt=x.retainedAt;
   if(x.kind==="out")p.scratched=true;
   if(DRESSED.has(x.kind))p.dressed=true;
   if(STARTER.has(x.kind))p.starter=true;

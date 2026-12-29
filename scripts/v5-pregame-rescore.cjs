@@ -73,7 +73,9 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),horizon=
  // Confirmed lineups, scratches and starting goalies retained before this clock (exact IDs; an unreadable source adds nothing).
  const N=require("../src/near-game-lineup-evidence.cjs"),lineupRows=[],lineupSource={};
  for(const sport of new Set(gs.map(g=>g.sport)))try{const r=await require("./role-propline-archive-reader.cjs").read(a,sport,at);lineupRows.push(...r);lineupSource[sport]=r.length?"retained":"none";}catch{lineupSource[sport]="unreadable";}
- const lineups=N.index(lineupRows,at),merged=new Map(),recent=new Map();
+ const F=require("./collect-free-lineups.cjs"),sportsHere=new Set(gs.map(g=>g.sport)),free=(await F.read(a,at).catch(()=>[])).filter(r=>sportsHere.has(r.sport)),allRows=F.fill(lineupRows,free);
+ lineupSource.freeRows=free.length;lineupSource.freeRowsUsed=allRows.length-lineupRows.length;
+ const lineups=N.index(allRows,at),merged=new Map(),recent=new Map();
  const regular=(team,id)=>{if(!recent.has(team))recent.set(team,TA.games(tix,team,at,10).map(([e])=>e));const m=tix.appear.get(id+"|"+team);return !!m&&recent.get(team).filter(e=>m.has(e)).length>=5;};
  const evidence=g=>{const k=keyOf(g);if(!merged.has(k))merged.set(k,N.merge(g,hold.get(k)??null,lineups,{regular}));return merged.get(k);};
  const decisions=g=>evidence(g).decision,sum={rows:0,abstained:0,injuryLayer:0,opponentLayer:0,underdogLayer:0,sportsbookLayer:0,missingOffer:0,identityRejected:{},changedFromV4:0,lineup:{source:lineupSource,teamConfirmed:0,opponentConfirmed:0,starter:0,newlyRuledOut:0,withAddedAbsence:0,resolvedQuestionable:0,opponentGoalieConfirmed:0},advancedCoverage:{},advancedChanged:0};

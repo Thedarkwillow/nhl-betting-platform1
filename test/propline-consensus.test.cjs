@@ -398,3 +398,23 @@ t("NBA bridge rollover preserves 15-minute evidence limit and newer empty snapsh
  a.equal((await R.readLineupEvidence(f.archive,k,at)).packet.rows.length,0);
  a.equal((await R.read(f.archive,"NBA",at)).length,0);
 });
+
+t("malformed newer odds receipt cannot revive an older still-fresh quote packet",async()=>{
+ const {e,g,o}=fixture(),rows=C.normalize([g],"NHL",[e],[],at).rows,m=new Map(),sha=b=>createHash("sha256").update(b).digest("hex"),enc=x=>Buffer.from(JSON.stringify(x));
+ const olderAt="2026-12-20T22:43:00Z",old=R.path("NHL",olderAt),newer=R.path("NHL",at),raw=enc([g]),sourceDigest=sha(raw),doc=enc({kind:"restricted_propline_sportsbook_odds_v1",sport:"NHL",sourceUrl:C.endpoint("NHL"),sourceDigest,sourceRights:"internal_modeling_only",observedAt:olderAt,rows}),digest=sha(doc);
+ const receipt={kind:"restricted_propline_sportsbook_odds_receipt_v1",digest,retainedAt:olderAt};
+ m.set(old+"/receipt.json",enc(receipt));m.set(old+"/"+digest+".json",doc);m.set(old+"/raw-"+sourceDigest+".json",raw);
+ const archive={read:async k=>m.get(k)??null};
+ // Absent or genuinely later receipts cannot supersede a historical cutoff.
+ a.equal(C.forOffer(await R.read(archive,"NHL",at),o,at)?.bookCount,3);
+ m.set(newer+"/receipt.json",enc({...receipt,retainedAt:"2026-12-20T22:46:00Z"}));
+ a.equal(C.forOffer(await R.read(archive,"NHL",at),o,at)?.bookCount,3);
+ for(const [bad,reason] of [
+  [{...receipt,kind:"unknown"},"contract"],[null,"contract"],[{...receipt,digest:"not-a-digest"},"contract"],
+  [{...receipt,digest:[digest]},"contract"],[{...receipt,retainedAt:"invalid"},"clock"],[{...receipt,retainedAt:null},"clock"]
+ ]){
+  m.set(newer+"/receipt.json",enc(bad));const counts=[];
+  await a.rejects(R.read(archive,"NHL",at,{count:x=>counts.push(x)}),new RegExp("consensus_receipt_"+reason));
+  a.ok(counts.includes("receipt_"+reason+"_invalid"));a.ok(!counts.includes("packet_verified"));
+ }
+});

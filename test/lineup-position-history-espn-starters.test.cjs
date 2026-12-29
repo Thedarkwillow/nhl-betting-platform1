@@ -157,3 +157,38 @@ test("NHL history rechecks missing immutable preview receipts at a later cut and
  a.deepEqual(await H.nhlHistorical(arc,after,opts),rows);a.equal(reads.get(receipt),2);a.equal(reads.get(packet),1);
  a.deepEqual(await H.nhlHistorical(arc,before,opts),[]);
 });
+
+function goalieMidnight(){
+ const at="2026-12-29T00:35:00Z", observedAt="2026-12-28T23:10:00Z", readbackAt="2026-12-28T23:15:00Z", startAt="2026-12-29T01:30:00Z", eventId="2026020581", playerId="1234", team="BOS", opponent="NYR";
+ const start={eventId,playerId,team,opponent,startAt,observedAt,official:true,status:"confirmed",sourceUrl:"https://www.nhl.com/news/official-starter",sourceSha256:hash};
+ const final={eventId:"2026020571",playerId,team,opponent,startAt:"2026-12-25T01:30:00Z",availableAt:"2026-12-25T05:30:00Z",official:true,sourceSha256:hash,started:true,shotsAgainst:30,saves:28};
+ const events=[{sport:"NHL",eventId,startAt,observedAt,teams:[{code:team},{code:opponent}],roster:[{playerId,team,position:"G"}]}];
+ const data=new Map(),reads=[],archive={read:async k=>{reads.push(k);return data.get(k)??null;}};
+ function packet(date,clock,starts=[start],finals=[final]){
+  const key="morning/goalie-saves-paper-v1/"+date,raw=Buffer.from(JSON.stringify({kind:"restricted_nhl_goalie_paper_evidence_v1",starts,finals})),sha256=createHash("sha256").update(raw).digest("hex");
+  data.set(key+"/receipt.json",Buffer.from(JSON.stringify({kind:"restricted_nhl_goalie_paper_receipt_v1",readbackAt:clock,sha256})));data.set(key+"/"+sha256+".json",raw);return {key,sha256};
+ }
+ return {at,observedAt,readbackAt,start,final,events,archive,data,reads,packet};
+}
+test("goalie exact current role and prior finals survive UTC rollover only when latest receipt is not yet available",async()=>{
+ const f=goalieMidnight(),p=f.packet("2026-12-28",f.readbackAt),diagnostics={},out=await H.goalieInputs(f.archive,f.at,f.events,diagnostics);
+ a.deepEqual(diagnostics,{nhlGoalieReceiptMissing:1,nhlGoalieReceiptVerified:1,nhlGoalieReceiptUtcDayOffset:1});a.equal(f.reads.length,3);
+ a.equal(out.goalieClaims.length,1);a.equal(out.goalieClaims[0].digest,p.sha256);a.equal(out.goalieHistory.length,1);a.equal(out.goalieClaims[0].retainedAt,f.readbackAt);
+ f.packet("2026-12-29","2026-12-29T00:50:00Z",[]);
+ a.equal((await H.goalieInputs(f.archive,f.at,f.events)).goalieClaims.length,1);
+ // A valid newly available packet with no positive starts is authoritative;
+ // do not resurrect a confirmation from an older packet.
+ f.packet("2026-12-29","2026-12-29T00:30:00Z",[]);
+ a.equal((await H.goalieInputs(f.archive,f.at,f.events)).goalieClaims.length,0);
+});
+test("previous UTC goalie receipt still obeys source freshness, digest, exact clocks and conflict guards",async()=>{
+ const f=goalieMidnight();f.packet("2026-12-28",f.readbackAt,[{...f.start,observedAt:"2026-12-28T19:00:00Z"}]);
+ const stale=await H.goalieInputs(f.archive,f.at,f.events);a.equal(stale.goalieClaims.length,0);a.equal(stale.goalieHistory.length,1);
+ f.packet("2026-12-28",f.readbackAt,[{...f.start,startAt:"2026-12-29T02:30:00Z"}]);a.equal((await H.goalieInputs(f.archive,f.at,f.events)).goalieClaims.length,0);
+ f.packet("2026-12-28",f.readbackAt,[f.start,{...f.start,playerId:"5678"}]);a.equal((await H.goalieInputs(f.archive,f.at,f.events)).goalieClaims.length,0);
+ const p=f.packet("2026-12-28",f.readbackAt);f.data.set(p.key+"/"+p.sha256+".json",Buffer.from("{}"));
+ await a.rejects(H.goalieInputs(f.archive,f.at,f.events),/goalie_receipt_digest/);
+ // An invalid current receipt must not cause fallback.
+ f.packet("2026-12-28",f.readbackAt);f.data.set("morning/goalie-saves-paper-v1/2026-12-29/receipt.json",Buffer.from("{}"));
+ a.deepEqual(await H.goalieInputs(f.archive,f.at,f.events),{});
+});

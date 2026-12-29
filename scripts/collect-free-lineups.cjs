@@ -43,9 +43,10 @@ function goalieRows(e,game){
   const id=byName(e,team,ps[0].athlete?.fullName??ps[0].athlete?.displayName);if(id&&/^G/i.test(listed(e,team).get(id).position??""))out.push(rowOf(e,team,id,"confirmed_goalie","starting_goalie"));}
  return out;
 }
-function nbaRows(e,team,entries){
+// The game roster gives short names only ("Booker"), so full names come from ESPN's team roster by athlete ID.
+function nbaRows(e,team,entries,athletes){
  const five=(entries??[]).filter(p=>p.starter===true);if(!team||five.length!==5||new Set(five.map(p=>String(p.playerId))).size!==5)return [];
- const ids=five.map(p=>byName(e,team,p.displayName));if(ids.some(x=>!x)||new Set(ids).size!==5)return [];
+ const names=new Map((athletes??[]).map(p=>[String(p.id),p.fullName??p.displayName])),ids=five.map(p=>byName(e,team,names.get(String(p.playerId))));if(ids.some(x=>!x)||new Set(ids).size!==5)return [];
  return ids.map(id=>rowOf(e,team,id,"nba_published_starter","starter"));
 }
 async function collect(a,{now=Date.now,fetcher=fetch,horizon=50*MIN,delayMs=150,protectedWindow=require("./challenger-pregame-snapshot.cjs").protectedWindow,
@@ -68,7 +69,9 @@ async function collect(a,{now=Date.now,fetcher=fetch,horizon=50*MIN,delayMs=150,
   if(e.sport==="NHL"){
    if(g)rows.push(...goalieRows(e,g));
    const id=encodeURIComponent(e.eventId),game=await get("nhl",NHL_API+id+"/play-by-play");if(game)rows.push(...nhlRows(e,game,await get("nhl",NHL_API+id+"/right-rail")));
-  }else if(g)for(const c of g.competitions[0].competitors){const r=await get("espn",CORE+core+"/events/"+g.id+"/competitions/"+g.id+"/competitors/"+c.id+"/roster");rows.push(...nbaRows(e,teamOf(e,c.homeAway),r?.entries));}
+  }else if(g)for(const c of g.competitions[0].competitors){const r=await get("espn",CORE+core+"/events/"+g.id+"/competitions/"+g.id+"/competitors/"+c.id+"/roster");
+   const five=(r?.entries??[]).filter(p=>p.starter===true).length;if(five===5)out.espnFives=(out.espnFives??0)+1;else continue;
+   rows.push(...nbaRows(e,teamOf(e,c.homeAway),r.entries,(await get("espn",SITE+site+"/teams/"+c.id+"/roster"))?.athletes));}
  }
  if(stopped||protectedWindow(now()))return {...out,status:"protected_window"};
  for(const s of Object.keys(out.games))out.confirmedTeams[s]=new Set(rows.filter(r=>r.sport===s&&r.kind!=="confirmed_goalie"&&!r.partial).map(r=>r.eventId+r.team)).size;

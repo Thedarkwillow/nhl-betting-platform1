@@ -41,6 +41,10 @@ Watched every two minutes before the 6:00 PM PT Suns–Warriors and 6:30 PM PT C
 
 This is one game per sport, not a rule for every arena.
 
+## NBA name matching repaired
+
+The first live NBA pull (19:08 PT, run 52434226783) had both teams confirmed on all 194 props, from PropLine. The backup matched nobody: ESPN's game roster gives short names, and the matcher needs full ones. It now takes full names from ESPN's team roster by athlete ID. A read-only run of the same code on all four of the day's games (run 52440900774) matched five starters for 8 of 8 teams; without the fix it matched 0 of 8.
+
 ## First live results after #1694
 
 - 18:06 PT pull (run 52428896165): the backup supplied the only confirmed goalie, on 21 of 35 rescored props. No earlier pull had one.

@@ -9,7 +9,8 @@ const rail={gameInfo:{homeTeam:{scratches:[{id:120},{id:121},{id:999}]},awayTeam
 const nba={sport:"NBA",eventId:"22600444",startAt:START,teams:[{code:"NYK",homeAway:"home"},{code:"BOS",homeAway:"away"}],roster:[...roster("NYK",300,12,0),...roster("BOS",400,12,0)]};
 const espn=(home,away,o={},probables={})=>({id:"9",date:"2026-12-27T01:00Z",status:{type:{state:"pre"}},competitions:[{competitors:[{id:"1",homeAway:"home",team:{abbreviation:home},probables:probables.home},{id:"2",homeAway:"away",team:{abbreviation:away},probables:probables.away}]}],...o});
 const goalie=(name,type)=>[{name:"probableStartingGoalie",status:{type},athlete:{fullName:name}}];
-const five=(team,n=5,o=0)=>Array.from({length:12},(_,i)=>({playerId:i,displayName:team+" Player "+(i+o),starter:i<n}));
+const five=(n=5)=>Array.from({length:12},(_,i)=>({playerId:9000+i,displayName:"Player",starter:i<n}));
+const athletes=(team,o=0)=>Array.from({length:12},(_,i)=>({id:String(9000+i),fullName:team+" Player "+(i+o)}));
 
 test("an NHL team counts only once it has filed exactly 20 dressed players; before that only filed scratches are used",()=>{
  const rows=F.nhlRows(nhl,game(),rail);a.equal(rows.filter(r=>r.kind==="available").length,20);a.deepEqual(rows.filter(r=>r.kind==="out").map(r=>r.playerId),["120","121"]);a.ok(rows.every(r=>r.team==="BOS"));
@@ -26,13 +27,13 @@ test("a goalie is used only when marked Confirmed and matched to one rostered go
  a.equal(F.goalieRows(nhl,espn("BOS","TB",{},{home:goalie("BOS Player 5","confirmed")})).length,0);a.equal(F.goalieRows(nhl,espn("BOS","TB",{},{home:goalie("Someone Else","confirmed")})).length,0);
 });
 test("NBA starters need exactly five marked players, all on the roster; the game must match and not have started",()=>{
- a.equal(F.nbaRows(nba,"NYK",five("NYK")).length,5);for(const n of [0,4,6])a.equal(F.nbaRows(nba,"NYK",five("NYK",n)).length,0);a.equal(F.nbaRows(nba,"NYK",five("NYK",5,9)).length,0);
+ a.equal(F.nbaRows(nba,"NYK",five(),athletes("NYK")).length,5);for(const n of [0,4,6])a.equal(F.nbaRows(nba,"NYK",five(n),athletes("NYK")).length,0);a.equal(F.nbaRows(nba,"NYK",five(),athletes("NYK",9)).length,0);a.equal(F.nbaRows(nba,"NYK",five(),[]).length,0);
  a.ok(F.espnGame(nba,[espn("NY","BOS")]));for(const x of [espn("BOS","NY"),espn("NY","BOS",{date:"2026-12-27T03:00Z"}),espn("NY","BOS",{status:{type:{state:"in"}}})])a.equal(F.espnGame(nba,[x]),null);
 });
 test("stores one read with counts only in the log, stops on a denied source and serves the newest read of a game",async()=>{
- const x=memory(),urls=[];let t=T,filed=true;const reply=u=>u.includes("/scoreboard")?{events:[u.includes("hockey")?espn("BOS","TB",{},{home:goalie("BOS Player 0","confirmed")}):espn("NY","BOS")]}:u.includes("play-by-play")?game(filed?{}:{rosterSpots:spots(6,100,23)}):u.includes("right-rail")?rail:{entries:five(u.includes("competitors/1/")?"NYK":"BOS")};
+ const x=memory(),urls=[];let t=T,filed=true;const reply=u=>u.includes("/scoreboard")?{events:[u.includes("hockey")?espn("BOS","TB",{},{home:goalie("BOS Player 0","confirmed")}):espn("NY","BOS")]}:u.includes("play-by-play")?game(filed?{}:{rosterSpots:spots(6,100,23)}):u.includes("right-rail")?rail:u.includes("/teams/")?{athletes:athletes(u.includes("/teams/1/")?"NYK":"BOS")}:{entries:five()};
  const o={now:()=>t,delayMs:0,protectedWindow:()=>false,identity:async()=>[nhl,nba,{...nba,eventId:"2",startAt:"2026-12-27T04:00:00Z"}],fetcher:async u=>{urls.push(u);return new Response(JSON.stringify(reply(u)));}};
- const r=await F.collect(x,o);a.equal(r.status,"archived");a.deepEqual(r.games,{NHL:1,NBA:1});a.deepEqual(r.confirmedTeams,{NHL:1,NBA:2});a.equal(r.goalies,1);a.equal(r.scratches,2);a.ok(!JSON.stringify(r).includes("Player"));a.equal(urls.length,6);
+ const r=await F.collect(x,o);a.equal(r.status,"archived");a.deepEqual(r.games,{NHL:1,NBA:1});a.deepEqual(r.confirmedTeams,{NHL:1,NBA:2});a.equal(r.goalies,1);a.equal(r.scratches,2);a.ok(!JSON.stringify(r).includes("Player"));a.equal(urls.length,8);a.equal(r.espnFives,2);
  const at=m=>new Date(T+m*60000).toISOString();a.equal((await F.read(x,at(1))).length,r.rows);a.equal((await F.read(x,at(-1))).length,0);a.equal((await F.read(x,at(10))).length,0);
  filed=false;t+=60000;await F.collect(x,o);a.equal((await F.read(x,at(2))).filter(q=>q.sport==="NHL"&&q.kind!=="confirmed_goalie").length,0);
  urls.length=0;const d=await F.collect(memory(),{...o,fetcher:async u=>{urls.push(u);return new Response("",{status:403});}});a.deepEqual(d.failures,{espn_http_403:1,nhl_http_403:1});a.equal(urls.length,2);

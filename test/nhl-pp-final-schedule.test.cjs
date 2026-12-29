@@ -37,3 +37,42 @@ t("different exact start clock remains quarantined, clean separate IDs retain ve
  const rows=await S.read(archive(doc(game(),other),doc(game({startTimeUTC:"2026-12-19T17:01:00Z"})),doc(game())),events,at);
  a.deepEqual(rows.map(x=>x.eventId),["2026020568"]);a.equal(rows[0].scheduleAnchor,S.anchors(at)[0]);
 });
+
+function acquisition(at,firstDoc){
+ const anchors=S.anchors(at),prefix="morning/nhl-pp-workload-v1/schedules/",m=new Map(),
+  requested=[],claimed=[],first=anchors[1];
+ // The newest prior calendar week is missing; all older weeks already have
+ // markers. These collector fixtures never read or modify their payloads.
+ for(const d of anchors.slice(2))m.set(prefix+d+"/receipt.json",Buffer.from("existing"));
+ const a={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{claimed.push(k);if(m.has(k))return false;m.set(k,b);return true;}};
+ const run=clock=>S.collect(a,clock(),{clock,protectedWindow:()=>false,
+  client:async url=>{requested.push(url);return {ok:true,arrayBuffer:async()=>Buffer.from(JSON.stringify(firstDoc))};},
+  store:async(_,k,b)=>{if(m.has(k))throw Error("duplicate immutable write");m.set(k,b);}});
+ return {run,requested,claimed,m,first,key:prefix+first+"/receipt.json"};
+}
+t("Sunday UTC rollover does not freeze a still-relevant prior local Saturday before its final evidence can mature",async()=>{
+ const early="2026-12-27T01:00:00Z",safe="2026-12-27T12:00:00Z",late=game({id:2026020568,startTimeUTC:"2026-12-26T23:30:00Z"});
+ const x=acquisition(early,doc(game(),late));
+ const held=await x.run(()=>early);
+ a.equal(held.requests,0);a.equal(held.failures.nhl_pp_schedule_week_open,1);
+ a.equal(x.claimed.length,0);a.equal(x.m.has(x.key),false);
+ const later=await x.run(()=>safe);
+ a.equal(later.requests,1);a.equal(x.claimed.length,1);a.equal(x.m.has(x.key),true);
+ a.equal((await x.run(()=>safe)).requests,0);
+});
+t("even after the nominal close, an actual live regular-season game holds the immutable week rather than freezing a partial final list",async()=>{
+ const after="2026-12-27T12:15:00Z",live=game({id:2026020568,gameState:"LIVE",startTimeUTC:"2026-12-27T06:00:00Z"});
+ const x=acquisition(after,doc(game(),live));
+ const held=await x.run(()=>after);
+ a.equal(held.requests,1);a.equal(held.failures.nhl_pp_schedule_in_progress,1);a.equal(x.m.has(x.key),false);
+ a.equal((await x.run(()=>after)).requests,0); // do not repeat this UTC-day attempt
+});
+t("closure hold for the newest prior week does not block existing bounded older-week acquisition",async()=>{
+ const at="2026-12-27T01:00:00Z",prefix="morning/nhl-pp-workload-v1/schedules/";
+ const x=acquisition(at,doc(game({startTimeUTC:"2026-12-12T17:00:00Z"})));
+ for(const d of S.anchors(at).slice(2))x.m.delete(prefix+d+"/receipt.json");
+ const result=await x.run(()=>at);
+ a.equal(result.requests,2);a.equal(result.failures.nhl_pp_schedule_week_open,1);
+ a.equal(x.claimed.length,2);a.equal(x.m.has(x.key),false);
+ a.ok(x.requested.every(url=>!url.endsWith(x.first)));
+});

@@ -44,7 +44,8 @@ function backtest(docs,{warmupShare=0.3,seed=11}={}){
   for(const g of new Set(day.map(r=>r.gameId))){const r=day.find(x=>x.gameId===g);for(const t of [r.team,r.opp])(teamDur.get(t)??teamDur.set(t,[]).get(t)).push(r.dur);ld+=r.dur;lm++;}
   i=j;
  }
- const spread=a=>a.length?{min:Math.round(Math.min(...a)*1000)/1000,max:Math.round(Math.max(...a)*1000)/1000}:null;
+ // Loop, not Math.min(...a): spreading more than about 120,000 values overflows the call stack.
+ const spread=a=>{if(!a.length)return null;let lo=a[0],hi=a[0];for(const x of a){if(x<lo)lo=x;if(x>hi)hi=x;}return {min:Math.round(lo*1000)/1000,max:Math.round(hi*1000)/1000};};
  const gain=(a,b)=>m.bootstrapGain({model:preds[a],recentAverage:preds[b]},seed);
  return {sport:"DOTA2",scope:"per map",maps:new Set(rows.map(r=>r.gameId)).size,playerMaps:rows.length,players:hist.size,dates:dates.length,skippedInsufficientHistory:skipped,
   models:Object.fromEntries(names.map(n=>[n,m.metrics(preds[n])])),contextVsBase:gain("context","model"),contextVsRecent:gain("context","recentAverage"),postDraftVsContext:gain("postDraft","context"),

@@ -66,10 +66,14 @@ const seasonsNow=t=>{const y=new Date(t).getUTCFullYear()-2010;return ["S"+y,"S"
 // Exact name -> one gol.gg id over this and last season's lists. A name held by two ids is ambiguous.
 async function golgg({client=fetch,pause=sleep,now,report,maxRequests=60}){
  const names=new Map(),clashes=new Set();report.golgg={requests:0,stopped:null,seasons:[]};let current=null;
- const get=async p=>{if(report.golgg.stopped)return null;if(report.golgg.requests>=maxRequests){report.golgg.stopped="request_budget";return null;}if(report.golgg.requests)await pause(5000);report.golgg.requests++;
-  let r;try{r=await client("https://gol.gg"+p,{headers:{"User-Agent":G.UA,Accept:"text/html"},signal:AbortSignal.timeout(45000)});}catch(e){const k="failed_"+(e?.name==="TimeoutError"?"timeout":String(e?.cause?.code??"network").toLowerCase().replace(/[^a-z0-9_]/g,""));bump(report.golgg,"failed");bump(report.golgg,k);return null;}
-  const b=Buffer.from(await r.arrayBuffer());if([401,403,429].includes(r.status)){report.golgg.stopped="http_"+r.status;return null;}if(r.status!==200){bump(report.golgg,"failed");bump(report.golgg,"http_"+r.status);return null;}
+ const once=async p=>{if(report.golgg.requests>=maxRequests){report.golgg.stopped="request_budget";return null;}if(report.golgg.requests)await pause(5000);report.golgg.requests++;
+  let r,b;try{r=await client("https://gol.gg"+p,{headers:{"User-Agent":G.UA,Accept:"text/html"},signal:AbortSignal.timeout(45000)});b=Buffer.from(await r.arrayBuffer());}
+  catch(e){bump(report.golgg,"failed_"+(e?.name==="TimeoutError"?"timeout":"network"));return "retry";}
+  if([401,403,429].includes(r.status)){report.golgg.stopped="http_"+r.status;return null;}
+  if(r.status!==200){bump(report.golgg,"http_"+r.status);return r.status>=500?"retry":null;}
   return {html:b.toString("utf8"),digest:sha(b),observedAt:now().toISOString()};};
+ // One retry for a timeout or server error (both lists failed once on Dec 26). A refusal (401, 403, 429) is never retried.
+ const get=async p=>{if(report.golgg.stopped)return null;let x=await once(p);if(x==="retry")x=await once(p);if(x&&x!=="retry")return x;if(!report.golgg.stopped)bump(report.golgg,"failed");return null;};
  for(const season of seasonsNow(now().getTime())){const pg=await get("/players/list/season-"+season+"/split-ALL/tournament-ALL/");if(!pg)continue;
   let ix;try{ix=G.playerIndex(pg.html);}catch{continue;}if(!ix.size)continue;current??=season;report.golgg.seasons.push({season,players:ix.size});
   for(const [k,p] of ix){const n=C.norm(p.name);if(p.ambiguous||names.has(n)&&names.get(n)!==p.playerId)clashes.add(n);names.set(n,p.playerId);}}
@@ -160,12 +164,12 @@ async function probe(a,{env,client=fetch,pause=sleep,now=()=>new Date(),history}
  const report={kind:"esports_lol_probe_v1",at:now().toISOString(),paidRequests:0,namesPrinted:0,written:0},t=now().getTime(),q=grid({env,client,pause,report,maxRequests:20});
  const ahead=await q.series(t,t+60*DAY),past=await q.series(t-45*DAY,t-6*3600000);
  report.schedule=ahead&&{next60Days:ahead.length,next14Days:ahead.filter(m=>dt(m.datetime)<=t+14*DAY).length,first:ahead.map(m=>m.datetime).sort()[0]??null};report.pastSeries=past?.length??null;
- const tagged=[];report.finals={checked:0,usable:0,reasons:{},games:0,playersOnCurrentRoster:0,players:0};
+ const tagged=[],played=new Set();report.finals={checked:0,usable:0,reasons:{},games:0,playersOnCurrentRoster:0,players:0};
  for(const m of (past??[]).slice(-3)){report.finals.checked++;const f=finals(await q.state(m.matchId),{bp:{matchId:m.matchId,teamId:m.team1Id,opponentId:m.team2Id}});if(!f.g){bump(report.finals.reasons,f.reason);continue;}
   report.finals.usable++;report.finals.games+=f.g.games.length;const roster=new Map([...await q.roster(m.team1Id)??[],...await q.roster(m.team2Id)??[]].map(p=>[p.id,p.tag]));
-  for(const id of new Set(f.g.players.map(p=>p.playerId))){report.finals.players++;if(roster.has(id)){report.finals.playersOnCurrentRoster++;tagged.push(roster.get(id));}}}
+  for(const id of new Set(f.g.players.map(p=>p.playerId))){report.finals.players++;if(roster.has(id)){report.finals.playersOnCurrentRoster++;tagged.push(roster.get(id));played.add(roster.get(id));}}}
  report.upcomingRosters=[];for(const m of (ahead??[]).slice(0,2))for(const id of [m.team1Id,m.team2Id]){const r=await q.roster(id);report.upcomingRosters.push(r?.length??null);tagged.push(...(r??[]).map(p=>p.tag));}
- const gg=await golgg({client,pause,now,report}),names={checked:0,matched:0,ambiguous:0,missing:0};for(const n of new Set(tagged)){names.checked++;const id=gg.id(n);names[id==="ambiguous"?"ambiguous":id===null?"missing":"matched"]++;}report.golggNames=names;
+ const gg=await golgg({client,pause,now,report}),names={checked:0,matched:0,ambiguous:0,missing:0};for(const n of new Set(tagged)){names.checked++;const id=gg.id(n);names[id==="ambiguous"?"ambiguous":id===null?"missing":"matched"]++;}names.playedRecently=played.size;names.playedRecentlyMatched=[...played].filter(n=>Number.isSafeInteger(gg.id(n))).length;report.golggNames=names;
  const h=L.gameRows((history??await archived(a)).docs);report.history={games:h.games,series:h.series,conflictingGames:h.conflictingGames,playerGames:h.rows.length};report.backtest=L.backtest(h.rows);
  return report;
 }

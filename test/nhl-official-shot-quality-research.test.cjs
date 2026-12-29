@@ -29,6 +29,17 @@ test("bounded intake reuses prior PP box receipts, readbacks immutable coordinat
  for(const k of [...s.keys()])if(k.startsWith(prefix+"/"))s.delete(k);
  const retry=await C.collect(arc,alias,opts);a.equal(retry.readbackGames,1);
  a.equal((await C.read(arc,games,clock())).length,1);
+ // Reproduce an exact SOG shortfall using a synthetic fresh intake; the
+ // existing collector reports the fixed reason and retains no normalized
+ // receipt, and the same daily attempt cannot be requested again.
+ for(const k of [...s.keys()])if(k.startsWith(prefix+"/"))s.delete(k);
+ pbp.plays[1].typeDescKey="missed-shot";
+ const totalsHeld=await C.collect(arc,games,opts);
+ a.equal(totalsHeld.readbackGames,0);
+ a.deepEqual(totalsHeld.failures,{shot_player_totals_sog_below_box:1});
+ a.equal(s.has(prefix+"/receipt.json"),false);
+ a.equal((await C.collect(arc,games,opts)).requests,0);
+ pbp.plays[1].typeDescKey="shot-on-goal";
  // Same original invalid player gate; its event-specific reason is passed
  // through the existing counts-only collector and no receipt is produced.
  for(const k of [...s.keys()])if(k.startsWith(prefix+"/"))s.delete(k);
@@ -108,4 +119,27 @@ test("temporal shot fit and holdout require complete attempt evidence, exact dup
  // Nine actual UTC days, but the offset spelling adds a tenth nominal day.
  const aliases=training.map((x,i)=>{const d=new Date(Date.UTC(2026,10,1+i%9));return {...x,startAt:i===0?"2026-10-31T19:00:00-05:00":d.toISOString(),readbackAt:new Date(d.getTime()+14400000).toISOString()};});
  a.equal(S.fit(aliases,cut),null);
+});
+
+test("counts-only shot total reason distinguishes missing and excess reconciled SOG and goals across the complete roster",()=>{
+ const cases=[
+  ["sog_below_box",f=>{f.box.playerByGameStats.awayTeam.forwards[0].sog=2}],
+  ["sog_above_box",f=>{f.box.playerByGameStats.awayTeam.forwards[0].sog=0}],
+  ["goals_below_box",f=>{f.box.playerByGameStats.awayTeam.forwards[0].goals=1}],
+  ["goals_above_box",f=>{f.box.playerByGameStats.homeTeam.forwards[0].goals=0}],
+  ["sog_below_box_sog_above_box_goals_below_box_goals_above_box",f=>{
+    f.box.playerByGameStats.homeTeam.forwards[0].sog=0;
+    f.box.playerByGameStats.homeTeam.forwards[0].goals=0;
+    f.box.playerByGameStats.awayTeam.forwards[0].sog=2;
+    f.box.playerByGameStats.awayTeam.forwards[0].goals=1;
+  }]
+ ];
+ for(const [reason,mutate] of cases){
+  const f=fixture();mutate(f);
+  a.throws(()=>S.parse(f.box,f.pbp,meta),{message:"shot_player_totals_"+reason});
+  const rows=f.box.playerByGameStats;
+  f.box.playerByGameStats={awayTeam:rows.awayTeam,homeTeam:rows.homeTeam};
+  a.throws(()=>S.parse(f.box,f.pbp,meta),{message:"shot_player_totals_"+reason});
+ }
+ const f=fixture();a.equal(S.parse(f.box,f.pbp,meta).shots.length,3);
 });

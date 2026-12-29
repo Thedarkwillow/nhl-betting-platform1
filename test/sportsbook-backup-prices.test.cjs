@@ -17,5 +17,7 @@ test("runs only on the free plan, inside the monthly reserve and outside protect
  const r=await B.run(x,o);a.equal(r.status,"captured");a.equal(r.rows,1);a.equal(calls.length,3);a.ok(!JSON.stringify(r).includes("Player"));
  const docs=await B.readDate(x,"2026-12-26");a.equal(docs[0].event.home_team,"Boston Celtics");
  a.equal((await B.run(x,{...o,usage:usage("pro")})).status,"free_plan_not_verified");a.equal((await B.run(x,{...o,usage:usage("amateur",2400)})).status,"monthly_reserve_reached");
+ a.equal((await B.run(x,{...o,paced:true,usage:usage("amateur",2100)})).status,"ahead_of_monthly_pace");a.equal(calls.length,3);
+ a.equal((await B.run(x,{...o,paced:true,withinMinutes:30,runMax:20})).status,"captured");a.match(calls[3],/startsBefore=2026-12-26T14%3A06/);calls.length=3;
  a.equal((await B.run(x,{...o,protectedWindow:()=>true})).status,"protected_window");a.equal((await B.run(x,{...o,env:{}})).status,"missing_key");a.equal(calls.length,3);
 });

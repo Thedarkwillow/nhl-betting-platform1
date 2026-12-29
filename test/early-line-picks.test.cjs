@@ -115,7 +115,7 @@ test("delivery re-checks the line, fixes the message once, and grading covers ex
  const deps={history:()=>[final(2)],participation:async()=>[]},later=T+9*H;
  a.equal((await R.grade(arc,{...at(later),deps})).status,"nothing_to_grade");
  await R.confirm(arc,it,T+11*M);a.equal((await R.prepare(arc,at(T+20*M))).items.length,0);
- const g=await R.grade(arc,{...at(later),deps});a.equal(g.status,"results_written");a.deepEqual(g.outcomes,{hit:1});
+ const g=await R.grade(arc,{...at(later),deps});a.equal(g.status,"results_written");a.deepEqual(g.outcomes,{hit:1});a.deepEqual(Object.values(g.byTier).map(x=>[x.hit,x.miss]),[[1,0]]);
  a.equal((await R.grade(arc,{...at(later+H),deps})).status,"no_change");
  const res=await R.prepare(arc,at(later));a.equal(res.items.length,1);a.equal(res.items[0].deliveryType,"earlyLineRecord");a.match(res.items[0].content,/final/);a.match(res.items[0].content,/Standard: 1-0/);
 });

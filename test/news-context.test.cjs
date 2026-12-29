@@ -5,7 +5,7 @@ test("NFL.com inactives article parsing",()=>{
  const html=`<h1>Week 13 Thursday inactives</h1><h3><strong>BEARS</strong></h3><ul><li>WR Tyler Scott</li><li>OL Kiran Amegadjie</li></ul><p>AT</p><h3>GIANTS</h3><ul><li>QB Tommy DeVito (emergency third QB)</li></ul><a href="/news/week-14-2026-sunday-inactives-early-games">x</a>`;
  const r=N.parseNflInactives(html);
  a.deepEqual(r.rows.map(x=>[x.team,x.name]),[["CHI","Tyler Scott"],["CHI","Kiran Amegadjie"],["NYG","Tommy DeVito"]]);a.equal(r.rows[2].note,"emergency third QB");
- a.deepEqual(r.teams,["CHI","NYG"]);a.deepEqual(N.inactiveLinks(html),["https://www.nfl.com/news/week-14-2026-sunday-inactives-early-games"]);
+ a.deepEqual(r.teams,["CHI","NYG"]);a.deepEqual(N.inactiveLinks('<a href="https://www.nfl.com/news/week-16-monday-night-inactives-a-at-b"><a href="https://example.com/news/x-inactives">'),["https://www.nfl.com/news/week-16-monday-night-inactives-a-at-b"]);a.deepEqual(N.inactiveLinks(html),["https://www.nfl.com/news/week-14-2026-sunday-inactives-early-games"]);
 });
 test("ESPN news: strong availability news after the freeze only",()=>{
  const arts=N.parseEspnNews({articles:[{published:"2026-12-10T20:00:00Z",headline:"Jalen Smith ruled out vs. Suns",description:"",categories:[{type:"athlete",description:"Jalen Smith"}]},

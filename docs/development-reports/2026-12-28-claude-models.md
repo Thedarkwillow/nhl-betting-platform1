@@ -14,7 +14,7 @@ First Models run since December 26 05:41 UTC; the runs in between were cut off.
 
 Gates, thresholds, row counts and frozen forecasts are unchanged. The memory limit was not raised.
 
-**Checked.** Run 52421905869 built the complete report on the real archive under the normal limit: peak 2,941 MB, 374,463 grade rows, 3,093 slices. Run 52424534872 compares every section with the old code at one fixed clock; its result is in the pull request.
+**Checked.** Run 52421905869 built the complete report on the real archive under the normal limit: peak 2,941 MB, 374,463 grade rows, 3,093 slices. Run 52424534872 then compared all 24 report sections with the old code at one fixed clock: every section is identical, and peak memory falls from 4,847 to 2,613 MB.
 
 **Not accepted yet.** Needs an ordinary paper-grade run on merged code that publishes a new report.
 

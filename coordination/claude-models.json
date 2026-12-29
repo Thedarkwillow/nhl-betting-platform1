@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-29T01:26:00Z",
+  "updatedAt": "2026-12-29T01:46:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -600,11 +600,16 @@
         ".github/workflows/sportsbook-precapture-prices.yml (two added steps)",
         "scripts/context-holds.cjs (postgame mode and left-game status)",
         "src/news-context.cjs",
-        "docs/development-reports/2026-12-26-game-conditions-and-price-backup.md"
+        "docs/development-reports/2026-12-26-game-conditions-and-price-backup.md",
+        "scripts/collect-free-lineups.cjs",
+        "test/collect-free-lineups.test.cjs",
+        "scripts/nhl-goalie-starts-archive.cjs",
+        "test/nhl-goalie-starts-archive.test.cjs",
+        "docs/development-reports/2026-12-28-free-lineup-backup.md"
       ],
       "branch": "claude/project-thread-jup5xr",
-      "note": "Owner cleared the NBA source-rights hold 2026-12-26 05:55Z. Denied NBA hosts are still not probed. Near-game lineup pull added at Willow's request 2026-12-26 06:02Z. #1604 merged 2026-12-26 06:39Z. Position defense and injury checks extended to every prop at Willow's request 06:51Z. Power-play history added at Willow's request 08:31Z. Game conditions, SportsGameOdds free-plan price backup and checks after games added at Willow's requests 08:34Z and 08:36Z. ChatGPT review after owner reported Claude weekly limit: added regression coverage for exact opponent/clock binding, DST and explicit source denial. No model approval or weights changed.",
-      "next": "Dispatch overnight-v5-context.yml once merged, measure coverage, then check the 05:35 PT pre-capture run, the 07:45 PT snapshot and PropLine after 16:00 PT. Lineup backup still open.",
+      "note": "Owner cleared the NBA source-rights hold 2026-12-26 05:55Z. Denied NBA hosts are still not probed. Near-game lineup pull added at Willow's request 2026-12-26 06:02Z. #1604 merged 2026-12-26 06:39Z. Position defense and injury checks extended to every prop at Willow's request 06:51Z. Power-play history added at Willow's request 08:31Z. Game conditions, SportsGameOdds free-plan price backup and checks after games added at Willow's requests 08:34Z and 08:36Z. ChatGPT review after owner reported Claude weekly limit: added regression coverage for exact opponent/clock binding, DST and explicit source denial. No model approval or weights changed. Resumed 2026-12-29 01:03Z after the Claude weekly limit; #1612 was reviewed and merged by ChatGPT.",
+      "next": "Merge the free lineup backup and goalie history, dispatch overnight-v5-context.yml, then check that near-game pulls run after #1690 with backup teams and goalies above 0.",
       "prs": [
         1604,
         1612
@@ -642,7 +647,7 @@
         "docs/development-reports/2026-12-26-early-line-picks.md"
       ],
       "note": "Freezes each pick with its first-seen time and line before it is sent, sends it to the existing per-platform new-prop channels with its own per-sport limit, and grades it. Everything is labelled research while no slice is independently calibrated; no gate, frozen model, frozen forecast, watchlist route or recommendations route changes. Does not touch the fixed NHL opening-line rule in SELLABLE-HIT-RATE-PLAN. ChatGPT review after owner reported Claude weekly limit: respect existing no-Demon instruction per actual side tier, prevent disabled-tier replays, correct gate and game caps to actual side tier; all 12 targeted tests pass.",
-      "next": "Implement, run the read-only preview on the PR, merge outside protected windows, then verify one live freeze, one Discord receipt and the first graded slate.",
+      "next": "Live since PR 1615 (2026-12-26). Discord sends and grading verified 2026-12-29 01:27Z: 6 slates, 100 hit, 74 miss, 7 void, 61 pending; none qualified. PR 1691 adds results by platform, sport and tier to the grade log. Keep the rule early-line-picks-v1 unchanged while results build; no job is running for this claim beyond the scheduled ones.",
       "prs": [
         1615
       ]
@@ -663,7 +668,7 @@
         "test/settlement-archive.test.cjs"
       ],
       "note": "Handoff cg-20261228-qualification-reporter-oom. No qualification report has been published since 2026-12-28T08:16Z: the job runs out of memory near 4,050 MB while its workflow stays green. Both ChatGPT patches from #1672 are applied, and the reader's reusable rows are released after loading and unread parts of archived V5 inputs are dropped from memory. Gates, rows and frozen forecasts are unchanged.",
-      "next": "Run 52421905869 built the whole report on the real archive under the normal 4 GB limit (peak 2,941 MB, 374,463 grade rows, 3,093 slices). Run 52424534872 compares every report section with the old code at one fixed clock; its result is in the pull request. Accept when an ordinary paper-grade run on merged code publishes data/model-qualification.json with a new generatedAt."
+      "next": "Run 52421905869 built the whole report on the real archive under the normal 4 GB limit (peak 2,941 MB, 374,463 grade rows, 3,093 slices). Run 52424534872 then compared all 24 report sections with the old code at one fixed clock: every section is identical, and peak memory falls from 4,847 to 2,613 MB. Accept when an ordinary paper-grade run on merged code publishes data/model-qualification.json with a new generatedAt."
     },
     {
       "task": "RP-FULL-CONTEXT-MODEL-78 / NFL-SUNDAY-0915-WINDOW-EXCEPTION / PREGAME-HOLDS-HEAP",
@@ -1194,7 +1199,7 @@
       "scripts/compact-json-file.cjs"
     ],
     "branch": "claude/project-thread-a8p014",
-    "lastVerified": "Run 52421905869 built the whole report on the real archive under the normal 4 GB limit (peak 2,941 MB, 374,463 grade rows, 3,093 slices). Run 52424534872 compares every report section with the old code at one fixed clock; its result is in the pull request. Daily snapshots of Dec 27 and 28, V2, V3, V5 and tier reports are green. Backlog 2026-12-29T00:14Z: 14,810 rows, 2 overdue.",
+    "lastVerified": "Run 52421905869 built the whole report on the real archive under the normal 4 GB limit (peak 2,941 MB, 374,463 grade rows, 3,093 slices). Run 52424534872 then compared all 24 report sections with the old code at one fixed clock: every section is identical, and peak memory falls from 4,847 to 2,613 MB. Daily snapshots of Dec 27 and 28, V2, V3, V5 and tier reports are green. Backlog 2026-12-29T00:14Z: 14,810 rows, 2 overdue.",
     "running": [
       52369344213
     ],

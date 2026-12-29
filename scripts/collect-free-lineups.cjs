@@ -7,7 +7,9 @@
 // injury reports and NFL.com inactives are already read by scripts/context-holds.cjs. Exact game, team and player
 // identity only. Restricted storage, counts only in the log. A listing is a pregame report, not proof of participation.
 const {createHash}=require("node:crypto"),{canonicalTeam}=require("../src/team-identity-registry.cjs"),{dayClock}=require("./public-morning-readiness.cjs");
-const dt=Date.parse,MIN=60000,KIND="restricted_free_lineups_v1",key=(date,i)=>"morning/free-lineups-v1/"+date+"/"+i+".json",sha=b=>createHash("sha256").update(b).digest("hex");
+const dt=Date.parse,MIN=60000,KIND="restricted_free_lineups_v2",RECEIPT="restricted_free_lineups_receipt_v2",SLOTS=200,MAX_SOURCE=8*1024*1024;
+const ROOT="morning/free-lineups-v2/",key=(date,i)=>ROOT+date+"/"+i+".json",receiptKey=(date,i)=>ROOT+date+"/"+i+".receipt.json",rawKey=digest=>ROOT+"sources/"+digest+".json";
+const sha=b=>createHash("sha256").update(b).digest("hex"),bytes=x=>Buffer.from(JSON.stringify(x)+"\n");
 const norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 const SITE="https://site.api.espn.com/apis/site/v2/sports/",CORE="https://sports.core.api.espn.com/v2/sports/",NHL_API="https://api-web.nhle.com/v1/gamecenter/";
 const PATH={NBA:["basketball/nba","basketball/leagues/nba"],NHL:["hockey/nhl","hockey/leagues/nhl"]};
@@ -49,48 +51,101 @@ function nbaRows(e,team,entries,athletes){
  const names=new Map((athletes??[]).map(p=>[String(p.id),p.fullName??p.displayName])),ids=five.map(p=>byName(e,team,names.get(String(p.playerId))));if(ids.some(x=>!x)||new Set(ids).size!==5)return [];
  return ids.map(id=>rowOf(e,team,id,"nba_published_starter","starter"));
 }
+// Which responses one event needs, and the rows they prove. Collector and reader run this same code: the collector's get
+// asks the source, the reader's get serves the retained bytes, so a stored row can always be derived again.
+const scoreboardOf=e=>"scoreboard|"+e.sport+"|"+eastern(dt(e.startAt));
+async function derive(e,get,stats={}){
+ const rows=[],from=(id,source,xs)=>xs.map(r=>({...r,sourceKind:source,sourceId:id})),[site,core]=PATH[e.sport],sb=scoreboardOf(e);
+ const g=espnGame(e,(await get(sb,"espn",SITE+site+"/scoreboard?dates="+eastern(dt(e.startAt))+"&limit=100"))?.events);
+ if(e.sport==="NHL"){
+  const id=encodeURIComponent(e.eventId),pbp="play-by-play|"+e.eventId,game=await get(pbp,"nhl",NHL_API+id+"/play-by-play");
+  const filed=game?nhlRows(e,game,await get("right-rail|"+e.eventId,"nhl",NHL_API+id+"/right-rail")):[],goalies=g?goalieRows(e,g):[];
+  // ESPN's confirmed goalie against the team's own filing: a filed scratch, or a complete list without him, is a
+  // conflict. Neither claim about that player is used.
+  const clash=new Set(goalies.filter(r=>filed.some(f=>f.team===r.team&&f.playerId===r.playerId&&f.kind==="out")||
+   filed.some(f=>f.team===r.team&&f.kind==="available")&&!filed.some(f=>f.team===r.team&&f.playerId===r.playerId&&f.kind==="available")).map(r=>r.playerId));
+  stats.conflicts=(stats.conflicts??0)+clash.size;
+  rows.push(...from(sb,"espn_scoreboard",goalies.filter(r=>!clash.has(r.playerId))),...from(pbp,"nhl_game_feed",filed.filter(r=>!clash.has(r.playerId))));
+ }else if(g)for(const c of g.competitions[0].competitors){
+  const rid="event-roster|"+g.id+"|"+c.id,r=await get(rid,"espn",CORE+core+"/events/"+g.id+"/competitions/"+g.id+"/competitors/"+c.id+"/roster");
+  const five=(r?.entries??[]).filter(p=>p.starter===true).length;if(five===5)stats.espnFives=(stats.espnFives??0)+1;else continue;
+  rows.push(...from(rid,"espn_event_roster",nbaRows(e,teamOf(e,c.homeAway),r.entries,(await get("team-roster|"+e.sport+"|"+c.id,"espn",SITE+site+"/teams/"+c.id+"/roster"))?.athletes)));}
+ return rows;
+}
+// The exact independent event and roster the rows were matched against.
+const identityOf=e=>({sport:e.sport,eventId:String(e.eventId),startAt:e.startAt,teams:e.teams.map(t=>({code:t.code,homeAway:t.homeAway})),identityObservedAt:e.observedAt??null,identityProofs:e.identityProofs??[],
+ roster:(e.roster??[]).map(p=>({playerId:String(p.playerId),name:p.name,team:p.team,position:p.position??null}))});
+async function boundedBody(r){
+ if(Number(r.headers.get("content-length"))>MAX_SOURCE)throw Error("too_large");
+ const parts=[];let n=0;for await(const c of r.body??[]){n+=c.length;if(n>MAX_SOURCE)throw Error("too_large");parts.push(Buffer.from(c));}
+ return Buffer.concat(parts);
+}
+async function store(a,k,b){await a.putIfAbsent(k,b);const got=await a.read(k);if(!got||!b.equals(got))throw Error("readback_mismatch");}
 async function collect(a,{now=Date.now,fetcher=fetch,horizon=50*MIN,delayMs=150,protectedWindow=require("./challenger-pregame-snapshot.cjs").protectedWindow,
  identity=async at=>(await require("./current-independent-identity.cjs").read(a,at)).events}={}){
- const t=now(),out={kind:"free_lineups_status_v1",status:null,requests:0,games:{},confirmedTeams:{},goalies:0,scratches:0,rows:0,failures:{}};
+ const t=now(),out={kind:"free_lineups_status_v1",status:null,requests:0,games:{},confirmedTeams:{},goalies:0,scratches:0,conflicts:0,rows:0,sources:0,failures:{}};
  if(protectedWindow(t))return {...out,status:"protected_window"};
- const events=(await identity(new Date(t).toISOString())).filter(e=>PATH[e.sport]&&dt(e.startAt)>t+15*MIN&&dt(e.startAt)<=t+horizon);
+ const events=(await identity(new Date(t).toISOString())).filter(e=>PATH[e.sport]&&dt(e.startAt)>t+15*MIN&&dt(e.startAt)<=t+horizon).map(identityOf);
  if(!events.length)return {...out,status:"no_start_soon"};
- let stopped=null;const denied=new Set();
- const get=async(source,url)=>{
+ let stopped=null;const denied=new Set(),asked=new Map(),sources=[],raws=new Map();
+ const request=async(id,source,url)=>{
   if(denied.has(source))return null;if(protectedWindow(now())){stopped="protected_window";return null;}
   if(out.requests++&&delayMs)await new Promise(r=>setTimeout(r,delayMs));
-  try{const r=await fetcher(url,{headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("http_"+r.status);return await r.json();}
-  catch(e){const k=source+"_"+(/^http_\d+$/.test(e?.message??"")?e.message:"unavailable");out.failures[k]=(out.failures[k]??0)+1;if(/http_(401|402|403|429)$/.test(k))denied.add(source);return null;}};
- const rows=[],boards=new Map();
- for(const e of events){
-  if(stopped)break;out.games[e.sport]=(out.games[e.sport]??0)+1;const [site,core]=PATH[e.sport],day=e.sport+eastern(dt(e.startAt));
-  if(!boards.has(day))boards.set(day,(await get("espn",SITE+site+"/scoreboard?dates="+eastern(dt(e.startAt))+"&limit=100"))?.events??[]);
-  const g=espnGame(e,boards.get(day));
-  if(e.sport==="NHL"){
-   if(g)rows.push(...goalieRows(e,g));
-   const id=encodeURIComponent(e.eventId),game=await get("nhl",NHL_API+id+"/play-by-play");if(game)rows.push(...nhlRows(e,game,await get("nhl",NHL_API+id+"/right-rail")));
-  }else if(g)for(const c of g.competitions[0].competitors){const r=await get("espn",CORE+core+"/events/"+g.id+"/competitions/"+g.id+"/competitors/"+c.id+"/roster");
-   const five=(r?.entries??[]).filter(p=>p.starter===true).length;if(five===5)out.espnFives=(out.espnFives??0)+1;else continue;
-   rows.push(...nbaRows(e,teamOf(e,c.homeAway),r.entries,(await get("espn",SITE+site+"/teams/"+c.id+"/roster"))?.athletes));}
- }
+  try{const r=await fetcher(url,{headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("http_"+r.status);
+   const raw=await boundedBody(r),d=JSON.parse(raw),digest=sha(raw);raws.set(digest,raw);sources.push({id,source,url,digest,bytes:raw.length,observedAt:new Date(now()).toISOString()});return d;}
+  catch(e){const k=source+"_"+(/^(http_\d+|too_large)$/.test(e?.message??"")?e.message:"unavailable");out.failures[k]=(out.failures[k]??0)+1;if(/http_(401|402|403|429)$/.test(k))denied.add(source);return null;}};
+ const get=(id,source,url)=>{if(!asked.has(id))asked.set(id,request(id,source,url));return asked.get(id);};
+ const rows=[];
+ for(const e of events){if(stopped)break;out.games[e.sport]=(out.games[e.sport]??0)+1;rows.push(...await derive(e,get,out));}
  if(stopped||protectedWindow(now()))return {...out,status:"protected_window"};
  for(const s of Object.keys(out.games))out.confirmedTeams[s]=new Set(rows.filter(r=>r.sport===s&&r.kind!=="confirmed_goalie"&&!r.partial).map(r=>r.eventId+r.team)).size;
- out.goalies=rows.filter(r=>r.kind==="confirmed_goalie").length;out.scratches=rows.filter(r=>r.kind==="out").length;out.rows=rows.length;
+ out.goalies=rows.filter(r=>r.kind==="confirmed_goalie").length;out.scratches=rows.filter(r=>r.kind==="out").length;out.rows=rows.length;out.sources=sources.length;
+ // Source bytes first, then the read, then its receipt: retainedAt is the clock after everything was read back.
  // An empty read is stored too, so a withdrawn lineup is never revived from an earlier read.
- const observedAt=new Date(now()).toISOString(),b=Buffer.from(JSON.stringify({kind:KIND,observedAt,events:events.map(e=>[e.sport,String(e.eventId)]),failures:out.failures,rows})+"\n"),{date}=dayClock(dt(observedAt));
- for(let i=0;i<200;i++)if(await a.putIfAbsent(key(date,i),b)){const got=await a.read(key(date,i));if(!got||!b.equals(got))throw Error("readback_mismatch");return {...out,status:"archived"};}
+ for(const [digest,raw] of raws)await store(a,rawKey(digest),raw);
+ const observedAt=new Date(now()).toISOString(),b=bytes({kind:KIND,observedAt,officialParticipationVerified:false,events,sources,failures:out.failures,rows}),{date}=dayClock(dt(observedAt));
+ for(let i=0;i<SLOTS;i++)if(await a.putIfAbsent(key(date,i),b)){
+  const got=await a.read(key(date,i));if(!got||!b.equals(got))throw Error("readback_mismatch");
+  const retainedAt=new Date(now()).toISOString();await store(a,receiptKey(date,i),bytes({kind:RECEIPT,digest:sha(b),sources:[...raws.keys()].sort(),retainedAt}));
+  return {...out,status:"archived"};}
  throw Error("free_lineup_slots");
 }
-// Newest stored read of each game within 75 minutes before the clock, for games starting more than 15 minutes later.
-async function read(a,at){
- const t=dt(at),newest=new Map();
- for(const date of new Set([dayClock(t-75*MIN).date,dayClock(t).date]))for(let i=0;i<200;i++){
-  const b=await a.read(key(date,i),{missingOk:true});if(!b)break;const d=JSON.parse(b);
-  if(d.kind!==KIND||!Array.isArray(d.rows)||!Array.isArray(d.events)||!(dt(d.observedAt)<=t&&t-dt(d.observedAt)<=75*MIN))continue;
-  for(const [sport,id] of d.events){const k=sport+"|"+id,o=newest.get(k);if(!o||dt(d.observedAt)>=dt(o.at))newest.set(k,{at:d.observedAt,rows:d.rows.filter(r=>r.sport===sport&&r.eventId===id&&dt(r.startAt)>t+15*MIN).map(r=>({...r,retainedAt:d.observedAt,digest:sha(b),source:"free"}))});}
- }
- return [...newest.values()].flatMap(x=>x.rows);
+// One stored read, checked end to end: receipt, clocks, digests, and every row derived again from the retained bytes.
+async function verify(a,x){
+ const {d,b,receipt}=x,need=(ok,why)=>{if(!ok)throw Error(why);};
+ need(receipt?.kind===RECEIPT&&receipt.digest===sha(b)&&Array.isArray(receipt.sources),"receipt_invalid");
+ need(d.officialParticipationVerified===false&&Array.isArray(d.sources)&&Array.isArray(d.rows),"payload_invalid");
+ need(dt(d.observedAt)<=dt(receipt.retainedAt)&&d.sources.every(s=>dt(s.observedAt)<=dt(d.observedAt)),"clock_invalid");
+ need(new Set(d.sources.map(s=>s.id)).size===d.sources.length&&JSON.stringify([...new Set(d.sources.map(s=>s.digest))].sort())===JSON.stringify(receipt.sources),"sources_invalid");
+ const kept=new Map();
+ for(const s of d.sources){const raw=/^[a-f0-9]{64}$/.test(s.digest)?await a.read(rawKey(s.digest),{missingOk:true}):null;need(raw&&raw.length===s.bytes&&sha(raw)===s.digest,"source_digest");kept.set(s.id,{...s,json:JSON.parse(raw)});}
+ const rows=[];for(const e of d.events)rows.push(...await derive(e,(id,source,url)=>{const s=kept.get(id);need(!s||s.source===source&&s.url===url,"source_identity");return s?.json??null;}));
+ need(JSON.stringify(rows)===JSON.stringify(d.rows),"rows_not_reproduced");
+ return rows.map(r=>({...r,observedAt:kept.get(r.sourceId).observedAt,sourceDigest:kept.get(r.sourceId).digest}));
 }
+// The newest read of each game observed within 75 minutes before the clock, for games starting more than 15 minutes later.
+// Only that read counts. If it is empty, unverified or damaged the game has no free lineup; an earlier read never returns.
+async function inspect(a,at){
+ const t=dt(at),found=[],newest=new Map(),checked=new Map(),diagnostics={reads:0,unreadable:0,games:{}};if(!Number.isFinite(t))throw Error("free_lineup_clock");
+ for(const date of new Set([dayClock(t-75*MIN).date,dayClock(t).date]))for(let i=0;i<SLOTS;i++){
+  const b=await a.read(key(date,i),{missingOk:true});if(!b)break;let d=null;try{d=JSON.parse(b);}catch{}
+  // Without a readable clock and game list the read could concern any game, so nothing from this archive is used.
+  if(d?.kind!==KIND||!Number.isFinite(dt(d.observedAt))||!Array.isArray(d.events)||d.events.some(e=>!PATH[e?.sport]||!e.eventId||!Number.isFinite(dt(e.startAt)))){diagnostics.unreadable++;continue;}
+  if(!(dt(d.observedAt)<=t&&t-dt(d.observedAt)<=75*MIN))continue;
+  const rb=await a.read(receiptKey(date,i),{missingOk:true});let receipt=null;try{receipt=rb&&JSON.parse(rb);}catch{}
+  found.push({d,b,receipt});diagnostics.reads++;}
+ const games=[],rows=[];if(diagnostics.unreadable)return {rows,games,diagnostics};
+ for(const x of found)for(const e of x.d.events){const k=e.sport+"|"+e.eventId,o=newest.get(k);if(!o||dt(x.d.observedAt)>=dt(o.x.d.observedAt))newest.set(k,{x,e});}
+ for(const {x,e} of newest.values()){
+  if(!(dt(e.startAt)>t+15*MIN))continue;
+  if(!checked.has(x))checked.set(x,!x.receipt?{hold:"receipt_missing"}:!(dt(x.receipt.retainedAt)<=t)?{hold:"receipt_after_clock"}:
+   await verify(a,x).then(rows=>({rows}),err=>({hold:/^[a-z_]+$/.test(err?.message??"")?err.message:"source_unreadable"})));
+  const c=checked.get(x),own=(c.rows??[]).filter(r=>r.sport===e.sport&&r.eventId===e.eventId),status=c.hold??(own.length?"verified":"empty");
+  games.push({sport:e.sport,eventId:e.eventId,startAt:e.startAt,status,retainedAt:c.hold?null:x.receipt.retainedAt});diagnostics.games[status]=(diagnostics.games[status]??0)+1;
+  rows.push(...own.map(r=>({...r,retainedAt:x.receipt.retainedAt,digest:x.receipt.digest,source:"free",officialParticipationVerified:false})));}
+ return {rows,games,diagnostics};
+}
+const read=async(a,at)=>(await inspect(a,at)).rows;
 // PropLine rows first. A team's free lineup is used only when PropLine has no confirmed lineup for that team, and a
 // free goalie only when PropLine names none, so the two sources can never contradict each other for one team.
 function fill(primary,free){
@@ -99,4 +154,4 @@ function fill(primary,free){
  const scratched=new Set(primary.filter(r=>r.kind==="out").map(r=>id(r)+r.playerId));
  return [...primary,...free.filter(r=>r.kind==="confirmed_goalie"?!goalies.has(id(r))&&!scratched.has(id(r)+r.playerId):!teams.has(id(r)))];
 }
-module.exports={collect,read,fill,nhlRows,goalieRows,nbaRows,espnGame};
+module.exports={collect,read,inspect,fill,nhlRows,goalieRows,nbaRows,espnGame};

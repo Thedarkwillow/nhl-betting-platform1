@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-29T03:17:28Z",
+  "updatedAt": "2026-12-29T06:19:21Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -95,7 +95,7 @@
       "prs": [
         1001
       ],
-      "next": "2026-12-29: exempt-list (EXE) rows void under the same evidence as released players. Accept: next paper-grade run on merged code voids 2 rows and overdue is 0.",
+      "next": "2026-12-29: #1702 accepted. Run 52452571128 voided 2 exempt-list rows; backlog 05:59Z has 6,594 rows, all future_event.",
       "task": "RP-PENDING-BACKLOG-128",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)"
     },
@@ -483,7 +483,7 @@
       "status": "active",
       "claimedAt": "2026-12-24T18:18:14Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
-      "branch": "claude/project-thread-a8p014",
+      "branch": "claude/project-thread-ya9o21",
       "paths": [
         ".github/workflows/private-nhl-prospective-grading.yml",
         "scripts/nhl-no-games-check.cjs",
@@ -491,10 +491,11 @@
         "scripts/nba-morning-archive-recovery.cjs",
         "test/nba-morning-archive-recovery.test.cjs",
         "scripts/compact-json-file.cjs",
-        "test/compact-json-file.test.cjs"
+        "test/compact-json-file.test.cjs",
+        ".github/workflows/refresh-allowlisted-nhl-rankings.yml (saved NHL grade restore only)"
       ],
       "note": "NHL grading run 51632060990 failed after 24 minutes because Dec 23 had no NHL games. NBA archive recovery run 51618908443 failed because a merge started it at 07:52 PT, before the 09 slot existed; its 06 slot replayed fine.",
-      "next": "NHL grading failed on every run from 2026-12-27 (52141047823 to 52418604541): the private grade file reached 103 to 106 MB and GitHub refuses files over 100 MB, so each run also lost its finals and reports. The archive step now drops that file's whitespace, saves the rest even if it is still too large, and collects up to four missed days again. Accept when the run started by the merge saves its archive and recovers the 2026-12-26 finals."
+      "next": "Run 52429011556 is green with the file at 78.6 MB. Over 95 MB the job now saves nhl-latest.json.gz beside the older plain copy and the public ranking refresh reads it. Accept when both workflows are green on merged code; read the first run after the file passes 95 MB."
     },
     {
       "task": "RP-CHALLENGER-V5-124 / LATE-REPEAT-SNAPSHOTS",
@@ -657,7 +658,7 @@
     },
     {
       "task": "RP-PAPER-DAILY-GRADE-65 / RP-GOBLIN-PROBABILITY-129 / QUALIFICATION-REPORT-HEAP",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2026-12-29T01:02:00Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "branch": "claude/project-thread-a8p014",
@@ -671,7 +672,7 @@
         "test/settlement-archive.test.cjs"
       ],
       "note": "Handoff cg-20261228-qualification-reporter-oom. No qualification report has been published since 2026-12-28T08:16Z: the job runs out of memory near 4,050 MB while its workflow stays green. Both ChatGPT patches from #1672 are applied, and the reader's reusable rows are released after loading and unread parts of archived V5 inputs are dropped from memory. Gates, rows and frozen forecasts are unchanged.",
-      "next": "Run 52421905869 built the whole report on the real archive under the normal 4 GB limit (peak 2,941 MB, 374,463 grade rows, 3,093 slices). Run 52424534872 then compared all 24 report sections with the old code at one fixed clock: every section is identical, and peak memory falls from 4,847 to 2,613 MB. Accept when an ordinary paper-grade run on merged code publishes data/model-qualification.json with a new generatedAt."
+      "next": "Accepted 2026-12-29: reports published from merged code (generatedAt 03:37Z and 05:38Z). Run 52421905869 built the whole report on the real archive under the normal 4 GB limit (peak 2,941 MB, 374,463 grade rows, 3,093 slices). Run 52424534872 then compared all 24 report sections with the old code at one fixed clock: every section is identical, and peak memory falls from 4,847 to 2,613 MB. Accept when an ordinary paper-grade run on merged code publishes data/model-qualification.json with a new generatedAt."
     },
     {
       "task": "RP-FULL-CONTEXT-MODEL-78 / NFL-SUNDAY-0915-WINDOW-EXCEPTION / PREGAME-HOLDS-HEAP",
@@ -688,7 +689,7 @@
         "test/context-holds.test.cjs"
       ],
       "note": "Pregame context holds memory repair and exact-game NFL inactives. Last verified: NFL teammate history heap 1,802 to 77 MB on the committed archive with identical rows; 23 local tests pass. The stage where production ran out of memory was never logged, so the live fix is unproven.",
-      "next": "An ordinary run on merged code reports holds_frozen and finishes the re-forecast step within 15 minutes."
+      "next": "Memory repair accepted 2026-12-29: runs 52426399617 to 52436298728 green with holds_frozen. Still open: the exact-game NFL inactives part needs a game-day run."
     },
     {
       "task": "PRICE-EDGE (book consensus, line shopping, closing-line value, soft markets)",
@@ -705,6 +706,20 @@
       ],
       "note": "Read only over existing archives; writes only morning/price-edge-v1 (one report and one flags file a day, never overwritten). No collector, provider request or paid usage. Thresholds were fixed before results and must not be tuned on them. Preview runs 51927044977 and 52425546184.",
       "next": "Read the first scheduled run (19:40 UTC daily): it should log archive flags and report as archived, and bookClosing once near-game SportsGameOdds reads (#1694) exist. If this thread stops, everything needed is on main; nothing else is running."
+    },
+    {
+      "task": "RP-LIVE-LINEUPS-01 / RP-FULL-CONTEXT-MODEL-78 / FREE-LINEUP-RECEIPTS",
+      "status": "active",
+      "claimedAt": "2026-12-29T06:19:21Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-ya9o21",
+      "paths": [
+        "scripts/collect-free-lineups.cjs",
+        "test/collect-free-lineups.test.cjs",
+        "docs/development-reports/2026-12-29-claude-models-lineup-receipts.md"
+      ],
+      "note": "Handoff cg-20261228-free-lineup-immutable-bridge. Raw source bytes, exact event and roster, and a receipt written after readback; the reader derives every row again and fails closed. No new request, address or schedule.",
+      "next": "Read the first live near-game pull on merged code: backup.status archived, sources above 0."
     }
   ],
   "handoffs": [
@@ -1091,7 +1106,8 @@
     "cg-20261227-nba-tracking-no-frame-disposition (2026-12-29T01:26:00Z): acknowledged, no change. The zero is expected from the sample size: 22 tracking games give a team 1.5 games on average, and a forecast needs 8 games of the player, 5 of the opponent and 20 reference games. The thresholds stay. Reason counts can be added when most teams have 8 tracking games.",
     "cg-20261227-nfl-overdue-discovery-resident-guard (2026-12-29T01:26:00Z): acknowledged. The 9,497 overdue rows are gone; the 2026-12-29T00:14Z backlog has 2, both player_absent_from_game_final (receiving yards, receptions). They need participation evidence, not a larger budget.",
     "cg-20261226-nhl-pp-history-rejected-source-replay and cg-20261227-nhl-pp-legacy-proof-recovery (2026-12-29T01:26:00Z): acknowledged, not started. No stored record is changed.",
-    "cg-20261226-nhl-nba-role-production-recheck and cg-20261226-nhl-nba-further-live-role-context (2026-12-29T01:26:00Z): acknowledged. Paired prospective lift is still not shown (latest V5 against V4 Brier +0.00103, interval -0.00043 to 0.00193), so no weight is activated."
+    "cg-20261226-nhl-nba-role-production-recheck and cg-20261226-nhl-nba-further-live-role-context (2026-12-29T01:26:00Z): acknowledged. Paired prospective lift is still not shown (latest V5 against V4 Brier +0.00103, interval -0.00043 to 0.00193), so no weight is activated.",
+    "cg-20261228-free-lineup-immutable-bridge (2026-12-29T06:19:21Z): implemented. Contract: inspect(archive, at) in scripts/collect-free-lineups.cjs returns rows, per-game status and diagnostics, described in docs/development-reports/2026-12-29-claude-models-lineup-receipts.md. ChatGPT owns the position-history bridge; integrate after the first live v2 read is verified."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -1207,37 +1223,36 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-29T03:17:28Z",
-    "task": "RP-PENDING-BACKLOG-128 exempt-list NFL rows",
+    "at": "2026-12-29T06:19:21Z",
+    "task": "Free lineup receipts and the NHL grade file limit",
     "paths": [
-      "scripts/resolve-pending-participation.cjs",
-      "test/resolve-pending-participation.test.cjs"
+      "scripts/collect-free-lineups.cjs",
+      ".github/workflows/private-nhl-prospective-grading.yml",
+      ".github/workflows/refresh-allowlisted-nhl-rankings.yml"
     ],
-    "branch": "claude/project-thread-grnjm7",
-    "lastVerified": "Real Week 16 row resolves to void on the published nflverse files. NHL grading run 52429011556 green on #1692 code (archive 75 MB). Holds runs 52430416791, 52432387443, 52434351803 and 52436298728 green on #1690 code.",
+    "branch": "claude/project-thread-ya9o21",
+    "lastVerified": "31 local tests pass (lineup, near-game pull, rescore, grade file). #1702 and #1692 accepted.",
     "running": [
-      52434955326,
+      52446533701,
       52407274093,
-      52434803997
+      52459724837
     ],
-    "nextSafeStep": "Read paper-grade run 52434955326: data/model-qualification.json must have a new generatedAt (closes #1692). Then confirm 2 voided and overdue 0 on the first paper-grade run with the EXE change.",
+    "nextSafeStep": "Read the first near-game pull on merged code, then the NHL grading and ranking refresh runs started by the merge.",
     "previous": {
-      "at": "2026-12-29T01:26:00Z",
-      "task": "Qualification report memory and NHL grading archive size",
+      "at": "2026-12-29T03:17:28Z",
+      "task": "RP-PENDING-BACKLOG-128 exempt-list NFL rows",
       "paths": [
-        "scripts/report-model-qualification.cjs",
-        "src/model-qualification.cjs",
-        "scripts/publish-paper-grade-performance.cjs",
-        "src/settlement-archive.cjs",
-        ".github/workflows/private-nhl-prospective-grading.yml",
-        "scripts/compact-json-file.cjs"
+        "scripts/resolve-pending-participation.cjs",
+        "test/resolve-pending-participation.test.cjs"
       ],
-      "branch": "claude/project-thread-a8p014",
-      "lastVerified": "Run 52421905869 built the whole report on the real archive under the normal 4 GB limit (peak 2,941 MB, 374,463 grade rows, 3,093 slices). Run 52424534872 then compared all 24 report sections with the old code at one fixed clock: every section is identical, and peak memory falls from 4,847 to 2,613 MB. Daily snapshots of Dec 27 and 28, V2, V3, V5 and tier reports are green. Backlog 2026-12-29T00:14Z: 14,810 rows, 2 overdue.",
+      "branch": "claude/project-thread-grnjm7",
+      "lastVerified": "Real Week 16 row resolves to void on the published nflverse files. NHL grading run 52429011556 green on #1692 code (archive 75 MB). Holds runs 52430416791, 52432387443, 52434351803 and 52436298728 green on #1690 code.",
       "running": [
-        52369344213
+        52434955326,
+        52407274093,
+        52434803997
       ],
-      "nextSafeStep": "Read the first paper-grade run on merged code (new qualification report) and the NHL grading run started by the merge. Then check PR 1690's first ordinary holds run. nba-line-move-evaluation.yml did not fire on Monday 2026-12-28; the next run is 2027-01-04, before the judgement date."
+      "nextSafeStep": "Read paper-grade run 52434955326: data/model-qualification.json must have a new generatedAt (closes #1692). Then confirm 2 voided and overdue 0 on the first paper-grade run with the EXE change."
     }
   }
 }

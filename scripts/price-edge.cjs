@@ -1,10 +1,11 @@
 "use strict";
 // Price-edge evaluation (research only; never a qualification input): sportsbook consensus against DFS lines, line
-// shopping, closing-line value and soft markets. Archive reads only, no provider request and no paid usage. The log and
-// the optional public file hold counts and rates, never a player, game, offer, book or price.
+// shopping, closing-line value and soft markets. No provider request and no paid usage. The log holds counts and rates,
+// never a player, game, offer, book or price. With "archive" it also keeps the day's report, and the flags on games that
+// have not started, in restricted storage: written once per Pacific day, so a flag can never be changed after its game.
 const fs=require("node:fs"),path=require("node:path"),dt=Date.parse;
 const X=require("../src/price-edge.cjs");
-const ROOT=path.join(__dirname,".."),SPORTS=["NBA","NHL","NFL"],KIND="public_price_edge_research_v1",FILE="data/price-edge-research.json";
+const ROOT=path.join(__dirname,".."),SPORTS=["NBA","NHL","NFL"],KIND="public_price_edge_research_v1",PREFIX="morning/price-edge-v1";
 const LEDGER_START="2026-12-13",LOOKBACK=21;
 const day=(d,n)=>new Date(dt(d+"T12:00:00Z")+n*86400000).toISOString().slice(0,10);
 const days=(a,b)=>{const out=[];for(let d=a;d<=b;d=day(d,1))out.push(d);return out;};
@@ -35,6 +36,13 @@ function firstPicks(xs){const by=new Map();for(const x of xs){if(!x)continue;con
 // Earliest freeze of each offer and line, so a prop frozen at 6 and 9 AM is judged once.
 function firstRows(rows){const by=new Map();for(const r of rows){const k=JSON.stringify([r.platform,r.sport,String(r.offerId),r.line]),o=by.get(k);if(!o||dt(r.asOf)<dt(o.asOf))by.set(k,r);}return [...by.values()];}
 
+// Flags on offers whose games start at least 15 minutes from now. Book-checked and "no book check" flags stay apart.
+function openFlags(rows,quotes,phi,now){
+ const open=firstRows(rows.filter(r=>r.outcome==="pending"&&SPORTS.includes(r.sport)&&dt(r.startAt)>now+900000)),p=X.price(open,quotes,phi);
+ const keep=(check,xs)=>xs.map(r=>({check,platform:r.platform,sport:r.sport,market:r.market,eventId:r.eventId,playerId:r.playerId,offerId:r.offerId,tier:r.tier,line:r.line,asOf:r.asOf,startAt:r.startAt,side:r.side,p:r.p,mult:r.mult,value:r.value,books:check==="sportsbooks"?r.book.books:0}));
+ const other=X.noBookCheck(p.unchecked,open,phi,()=>null).filter(r=>r.other!==null).map(r=>({...r,book:{p:r.other}}));
+ return {offers:open.length,flags:[...keep("sportsbooks",X.flags(p.rows)),...keep("no_book_check_other_platform",X.flags(other))]};
+}
 async function loadQuotes(a,dates,clocks){
  const P=require("./sportsbook-precapture-prices.cjs"),D=require("./report-sportsbook-discrepancy.cjs"),R=require("./read-propline-consensus.cjs"),docs=[],counts={preCaptureDocs:0,backupDocs:0,propLineClocks:clocks.length,propLineClocksWithRows:0};
  for(const d of dates){const x=await P.readDate(a,d).catch(()=>[]);counts.preCaptureDocs+=x.length;docs.push(...x);}
@@ -57,6 +65,7 @@ async function run(a,{now=Date.now(),log=()=>{}}={}){
  const done=grades.filter(r=>["higher","lower","push","tie"].includes(r.outcome)&&SPORTS.includes(r.sport));
  for(const r of done)if(r.asOf>="2026-12-20")clocks.set(r.sport+r.asOf,{sport:r.sport,at:r.asOf});
  const {quotes,counts}=await loadQuotes(a,days(from,today),[...clocks.values()]);sources.quotes=counts;log("quotes");
+ const open=openFlags(grades,quotes,phi,now);sources.openOffers=open.offers;sources.openFlags=open.flags.length;
  // 1 and 2
  const first=firstRows(done),priced=X.price(first,quotes,phi);sources.priced=priced.counts;
  const noBook=X.noBookReport(X.noBookCheck(priced.unchecked,done,phi,r=>pH(r.probability)),priced.rows);
@@ -77,18 +86,25 @@ async function run(a,{now=Date.now(),log=()=>{}}={}){
  for(const l of L){const caps=[];for(let i=1;i<20000;i++){const ix=await W.readJson(a,E.WATCH+l.title+"/index/"+i+".json");if(!ix)break;const c=await W.readJson(a,ix.captureKey);if(c)caps.push({at:ix.at,rows:c.rows.map(({projectionId,line,tier,stat,maps,eventStartsAt})=>({projectionId,line,tier,stat,maps,eventStartsAt}))});}
   esports.push(...X.esportsMoves(l.title,caps,now));}
  const soft=X.softReport([...M.rows,...esports]);log("moves");
- return {kind:KIND,generatedAt:at,researchOnly:true,modelApproved:false,paidRequests:0,rule:X.RULE,from,sources,scan,noBook,shop,closingLineValue:X.clvReport(C.rows),softMarkets:soft};
+ return {open,report:{kind:KIND,generatedAt:at,researchOnly:true,modelApproved:false,paidRequests:0,rule:X.RULE,from,sources,scan,noBook,shop,closingLineValue:X.clvReport(C.rows),softMarkets:soft}};
 }
 function validatePublic(x){
  if(x?.kind!==KIND||x.modelApproved!==false||x.researchOnly!==true||x.paidRequests!==0||/"(playerId|eventId|offerId|player|team|opponent|overPrice|underPrice|book|providerPlayerId)"/.test(JSON.stringify(x)))throw Error("price_edge_contract");return true;
 }
-module.exports={run,ledger,pick,firstPicks,firstRows,validatePublic,KIND,FILE};
+// Write once, then read back. A second run on the same day keeps the first document.
+async function keep(a,key,doc){const b=Buffer.from(JSON.stringify(doc)+"\n");if(!await a.putIfAbsent(key,b))return "already_archived";const got=await a.read(key);if(!got||!b.equals(got))throw Error("price_edge_readback");return "archived";}
+async function archive(a,{open,report},now=Date.now()){
+ const base=PREFIX+"/"+X.slateOf(dt(report.generatedAt)),flags=open.flags.filter(f=>dt(f.startAt)>now+900000);
+ return {flags:await keep(a,base+"/flags.json",{kind:"restricted_price_edge_flags_v1",generatedAt:report.generatedAt,writtenAt:new Date(now).toISOString(),rule:X.RULE,researchOnly:true,modelApproved:false,offers:open.offers,flags}),flagCount:flags.length,report:await keep(a,base+"/report.json",report)};
+}
+module.exports={run,ledger,pick,firstPicks,firstRows,openFlags,archive,validatePublic,KIND,PREFIX};
 if(require.main===module)(async()=>{
  // GitHub can start a scheduled run hours late, so the capture windows are checked here too.
- if(require("./early-line-watch.cjs").protectedWindow(Date.now())){console.log(JSON.stringify({status:"protected_window_skip",paidRequests:0}));return;}
- const t0=Date.now(),r=await run(require("./morning-board-identity-join.cjs").archiveFrom(process.env),{log:s=>console.error(s,Math.round((Date.now()-t0)/1000)+"s",Math.round(process.memoryUsage().heapUsed/1e6)+"MB")});
- validatePublic(r);const out=process.argv[2];if(out){if(out!==FILE)throw Error("invalid_output");fs.writeFileSync(out,JSON.stringify(r)+"\n");}
- const {scan,noBook,shop,closingLineValue,softMarkets,...head}=r;console.log(JSON.stringify(head));
+ const {protectedWindow}=require("./early-line-watch.cjs");
+ if(protectedWindow(Date.now())){console.log(JSON.stringify({status:"protected_window_skip",paidRequests:0}));return;}
+ const t0=Date.now(),a=require("./morning-board-identity-join.cjs").archiveFrom(process.env),x=await run(a,{log:s=>console.error(s,Math.round((Date.now()-t0)/1000)+"s",Math.round(process.memoryUsage().heapUsed/1e6)+"MB")});
+ validatePublic(x.report);const {scan,noBook,shop,closingLineValue,softMarkets,...head}=x.report;console.log(JSON.stringify(head));
  for(const [name,o] of Object.entries({scan,noBook,shop,closingLineValue}))for(const [k,v] of Object.entries(o))console.log(JSON.stringify({[name]:k,...v}));
  for(const [k,xs] of Object.entries(softMarkets))for(const v of xs)console.log(JSON.stringify({soft:k,...v}));
+ if(process.argv[2]==="archive")console.log(JSON.stringify(protectedWindow(Date.now())?{archive:"protected_window_skip"}:await archive(a,x)));
 })().catch(e=>{console.error(JSON.stringify({status:"price_edge_failed",reason:String(e?.message??"").replace(/[^A-Za-z0-9 _.:-]/g,"").slice(0,160)}));process.exitCode=1;});

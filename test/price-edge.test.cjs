@@ -89,3 +89,12 @@ test("offers without a sportsbook market are reported separately, against the ot
  const r=X.noBookReport(n,[]);assert.equal(r.PrizePicks.label,"no book check");assert.equal(r.PrizePicks.bothAgree.hit.n,1);assert.equal(r.Underdog.bothAgree.hit.n,0);
  assert.equal(X.noBookCheck(p.unchecked,[pp],phi,()=>null)[0].other,null);
 });
+test("open flags cover pending games only, keep the no-book group apart and are archived once",async()=>{
+ const now=Date.parse("2026-12-19T19:00:00Z"),quotes=[q("a",23.5,1.91,1.91),q("b",23.5,1.91,1.91)];
+ const ud=(line,x)=>row({platform:"Underdog",line,outcome:"pending",nativeOffer:{selections:[{side:"higher",payoutMultiplier:1},{side:"lower",payoutMultiplier:1}]},...x});
+ const open=S.openFlags([row({outcome:"pending"}),row({offerId:"done"}),row({offerId:"late",outcome:"pending",startAt:"2026-12-19T19:10:00Z"}),row({offerId:"n",playerId:"9",outcome:"pending"}),ud(23.5,{offerId:"m",playerId:"9"})],quotes,phi,now);
+ assert.equal(open.offers,3);assert.deepEqual(open.flags.map(f=>f.check).sort(),["no_book_check_other_platform","no_book_check_other_platform","sportsbooks"]);
+ const m=new Map(),a={putIfAbsent:async(k,b)=>m.has(k)?false:!!m.set(k,b),read:async k=>m.get(k)},x={open,report:{generatedAt:new Date(now).toISOString()}};
+ assert.equal((await S.archive(a,x,now)).flags,"archived");const first=m.get(S.PREFIX+"/2026-12-19/flags.json");
+ assert.equal((await S.archive(a,{...x,open:{offers:0,flags:[]}},now+1)).flags,"already_archived");assert.equal(m.get(S.PREFIX+"/2026-12-19/flags.json"),first);
+});

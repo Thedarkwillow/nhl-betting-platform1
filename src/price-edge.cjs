@@ -160,11 +160,12 @@ function shop(rows){
 }
 function shopReport(pairs){
  const cell=xs=>({pickSides:xs.length,sameStandardLine:xs.filter(x=>x.underdogStandard?.line===x.prizePicks.line).length,
-  betterOnPrizePicks:xs.filter(x=>x.best.platform==="PrizePicks").length,betterOnUnderdog:xs.filter(x=>x.best.platform==="Underdog").length,
+  sameValue:xs.filter(x=>Math.abs(x.underdog.value-x.prizePicks.value)<=1e-9).length,betterOnPrizePicks:xs.filter(x=>x.prizePicks.value>x.underdog.value+1e-9).length,betterOnUnderdog:xs.filter(x=>x.best.platform==="Underdog").length,
   prizePicksOnly:score(xs.map(x=>x.prizePicks)).payoutAdjusted,underdogOnly:score(xs.map(x=>x.underdog)).payoutAdjusted,shopped:score(xs.map(x=>x.best)).payoutAdjusted});
  // Both sides of every prop are in here, so an average pick returns about 50% whichever platform it uses. The gain is the
  // difference between the columns, not their level.
- return Object.fromEntries([["all",()=>true],...["NBA","NHL","NFL"].map(s=>[s,x=>x.sport===s])].map(([k,f])=>[k,cell(pairs.filter(f))]).filter(([,c])=>c.pickSides));
+ const standardLinesDiffer=x=>x.underdogStandard&&x.underdogStandard.line!==x.prizePicks.line;
+ return Object.fromEntries([["all",()=>true],["standardLinesDiffer",standardLinesDiffer],...["NBA","NHL","NFL"].map(s=>[s,x=>x.sport===s])].map(([k,f])=>[k,cell(pairs.filter(f))]).filter(([,c])=>c.pickSides));
 }
 
 // --- Line timelines from the early-line ledger -----------------------------------------------------------------------

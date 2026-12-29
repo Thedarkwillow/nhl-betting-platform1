@@ -104,3 +104,18 @@ test("reconciled team goals and SOG survive missing geometry without admitting s
  a.equal(A.summarize([bad],t).teamMatchupGames.length,0);
  a.equal(A.summarize([{...f.values[0],shootout:true}],t).teamMatchupGames.length,0);
 });
+
+test("chronological xG diagnoses missing prior fit, partial goalie evidence and insufficient player appearances separately",()=>{
+ const prior=Array.from({length:30},(_,i)=>{const g=game(i,{startAt:new Date(Date.UTC(2026,9,1+i)).toISOString()});return {...g,readbackAt:new Date(Date.parse(g.startAt)+4*3600000).toISOString(),shots:Array.from({length:100},(_,j)=>({playerId:10,goal:j%10===0?1:0,goalieId:21,distance:j%2?30:10,angle:0,highDangerGeometry:j%2===0}))};});
+ const later=(i,shots)=>game(30+i,{startAt:new Date(Date.UTC(2026,10,1+i)).toISOString(),shots});
+ const shot={playerId:10,goal:1,goalieId:21,distance:10,angle:0,highDangerGeometry:true};
+ const partial=later(0,[shot,{...shot,goalieId:null}]),full=later(1,[shot]),empty=later(2,[]);
+ const x=A.summarize([...prior,partial,full,empty],t).summary;
+ a.equal(x.chronologicalXgNoPriorFitGames,30);
+ a.equal(x.chronologicalXgPartialGoalieGames,1);
+ a.equal(x.chronologicalXgFullyScoredGames,1);
+ a.equal(x.chronologicalXgNoScorableShotsGames,1);
+ a.equal(x.chronologicalXgProfilesWith1To4Games,3);
+ a.equal(x.chronologicalXgProfiles,0);
+ a.equal(x.heldoutGames,2);
+});

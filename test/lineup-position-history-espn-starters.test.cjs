@@ -172,7 +172,7 @@ function goalieMidnight(){
 }
 test("goalie exact current role and prior finals survive UTC rollover only when latest receipt is not yet available",async()=>{
  const f=goalieMidnight(),p=f.packet("2026-12-28",f.readbackAt),diagnostics={},out=await H.goalieInputs(f.archive,f.at,f.events,diagnostics);
- a.deepEqual(diagnostics,{nhlGoalieReceiptMissing:1,nhlGoalieReceiptVerified:1,nhlGoalieReceiptUtcDayOffset:1});a.equal(f.reads.length,3);
+ a.deepEqual(diagnostics,{nhlGoalieReceiptMissing:1,nhlGoalieReceiptVerified:1,nhlGoalieReceiptUtcDayOffset:1,nhlGoalieStartRows:1,nhlGoalieOfficialProofRows:1,nhlGoalieTargets:1,nhlGoalieConfirmedTargets:1,nhlGoalieHistoryRows:1});a.equal(f.reads.length,3);
  a.equal(out.goalieClaims.length,1);a.equal(out.goalieClaims[0].digest,p.sha256);a.equal(out.goalieHistory.length,1);a.equal(out.goalieClaims[0].retainedAt,f.readbackAt);
  f.packet("2026-12-29","2026-12-29T00:50:00Z",[]);
  a.equal((await H.goalieInputs(f.archive,f.at,f.events)).goalieClaims.length,1);
@@ -191,4 +191,15 @@ test("previous UTC goalie receipt still obeys source freshness, digest, exact cl
  // An invalid current receipt must not cause fallback.
  f.packet("2026-12-28",f.readbackAt);f.data.set("morning/goalie-saves-paper-v1/2026-12-29/receipt.json",Buffer.from("{}"));
  a.deepEqual(await H.goalieInputs(f.archive,f.at,f.events),{});
+});
+
+test("goalie evidence dispositions distinguish missing, stale, conflicting and invalid receipt without changing acceptance",async()=>{
+ const f=goalieMidnight(),d={};
+ a.deepEqual(await H.goalieInputs(f.archive,f.at,f.events,d),{});a.equal(d.nhlGoalieReceiptMissing,2);
+ f.packet("2026-12-28",f.readbackAt,[{...f.start,observedAt:"2026-12-28T19:00:00Z"}]);
+ const stale={};a.equal((await H.goalieInputs(f.archive,f.at,f.events,stale)).goalieClaims.length,0);a.equal(stale.nhlGoalieNoPositiveTargets,1);a.equal(stale.nhlGoalieOfficialProofRows,1);
+ f.packet("2026-12-28",f.readbackAt,[f.start,{...f.start,playerId:"5678"}]);
+ const conflict={};a.equal((await H.goalieInputs(f.archive,f.at,f.events,conflict)).goalieClaims.length,0);a.equal(conflict.nhlGoalieConflictTargets,1);
+ const p=f.packet("2026-12-28",f.readbackAt);f.data.set(p.key+"/"+p.sha256+".json",Buffer.from("{}"));
+ const bad={};await a.rejects(H.goalieInputs(f.archive,f.at,f.events,bad),/goalie_receipt_digest/);a.equal(bad.nhlGoalieReceiptDigestInvalid,1);
 });

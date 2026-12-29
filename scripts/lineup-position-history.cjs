@@ -57,31 +57,36 @@ async function goalieInputs(a,at,events,diagnostics={}){
  // day's packet can still be the latest as-of receipt. Never revive it if a
  // current-day eligible packet exists (even an empty or invalid one).
  const t=dt(at);if(!Number.isFinite(t))return {};
+ const count=(k,n=1)=>{diagnostics[k]=(diagnostics[k]??0)+n;};
  const base="morning/goalie-saves-paper-v1/";
  let k,r,offset;
  for(let i=0;i<=1;i++){
   k=base+new Date(t-i*24*H).toISOString().slice(0,10);
   const raw=await a.read(k+"/receipt.json",{missingOk:true});
   if(!raw){diagnostics.nhlGoalieReceiptMissing=(diagnostics.nhlGoalieReceiptMissing??0)+1;continue;}
-  const candidate=JSON.parse(raw);
-  if(candidate.kind!=="restricted_nhl_goalie_paper_receipt_v1"||!digest(candidate.sha256)||!Number.isFinite(dt(candidate.readbackAt))){diagnostics.nhlGoalieReceiptInvalid=1;return {};}
+  let candidate;try{candidate=JSON.parse(raw);}catch(e){count("nhlGoalieReceiptJsonInvalid");throw e;}
+  if(candidate?.kind!=="restricted_nhl_goalie_paper_receipt_v1"||!digest(candidate.sha256)||!Number.isFinite(dt(candidate.readbackAt))){diagnostics.nhlGoalieReceiptInvalid=1;return {};}
   if(dt(candidate.readbackAt)>t){diagnostics.nhlGoalieReceiptAfterCutoff=(diagnostics.nhlGoalieReceiptAfterCutoff??0)+1;continue;}
   r=candidate;offset=i;break;
  }
  if(!r)return {};
  const b=await a.read(k+"/"+r.sha256+".json");
- if(require("./morning-board-identity-join.cjs").sha(b)!==r.sha256)throw Error("goalie_receipt_digest");
- const d=JSON.parse(b);if(d.kind!=="restricted_nhl_goalie_paper_evidence_v1"||!Array.isArray(d.finals)||!Array.isArray(d.starts)){diagnostics.nhlGoalieReceiptInvalid=1;return {};}
+ if(!b||require("./morning-board-identity-join.cjs").sha(b)!==r.sha256){count("nhlGoalieReceiptDigestInvalid");throw Error("goalie_receipt_digest");}
+ let d;try{d=JSON.parse(b);}catch(e){count("nhlGoaliePacketJsonInvalid");throw e;}if(d?.kind!=="restricted_nhl_goalie_paper_evidence_v1"||!Array.isArray(d.finals)||!Array.isArray(d.starts)){diagnostics.nhlGoalieReceiptInvalid=1;return {};}
  diagnostics.nhlGoalieReceiptVerified=1;diagnostics.nhlGoalieReceiptUtcDayOffset=offset;
  const {KIND,confirm}=require("../src/official-lineup-confirmation.cjs"),proof=d.starts.filter(x=>x.official===true&&digest(x.sourceSha256)).map(x=>({...x,kind:KIND,sport:"NHL",role:"starting_goalie",retainedAt:r.readbackAt,immutableReadbackVerified:true,explicitOfficialEventClaimVerified:true}));
+ count("nhlGoalieStartRows",d.starts.length);count("nhlGoalieOfficialProofRows",proof.length);
  const goalieClaims=[],goalieHistory=[];
  for(const e of events??[])if(e.sport==="NHL"&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)>dt(at)+900000&&e.teams?.length===2){
   for(const p of e.roster??[])if(p.position==="G"){
    const tm=p.team,op=e.teams.find(t=>t.code!==tm)?.code;
    if(!op||!e.teams.some(t=>t.code===tm))continue;
    const target={sport:"NHL",eventId:String(e.eventId),playerId:String(p.playerId),team:tm,opponent:op,startAt:e.startAt};
-   const q=confirm(target,proof,at);
-   if(q.confirmed)goalieClaims.push({...target,kind:"confirmed_goalie",reportedAt:q.observedAt,retainedAt:r.readbackAt,digest:r.sha256});
+   count("nhlGoalieTargets");const q=confirm(target,proof,at);
+   if(q.confirmed){count("nhlGoalieConfirmedTargets");goalieClaims.push({...target,kind:"confirmed_goalie",reportedAt:q.observedAt,retainedAt:r.readbackAt,digest:r.sha256});}
+   else if(["conflicting_official_confirmation","conflicting_goalie_starters"].includes(q.reason))count("nhlGoalieConflictTargets");
+   else if(q.reason==="no_current_positive_confirmation")count("nhlGoalieNoPositiveTargets");
+   else count("nhlGoalieInvalidTargets");
   }
  }
  const m=new Map();
@@ -91,7 +96,7 @@ async function goalieInputs(a,at,events,diagnostics={}){
   const k=JSON.stringify([x.eventId,x.team]),v={...x,retainedAt:r.readbackAt,digest:r.sha256};
   m.set(k,m.has(k)?null:v);
  }
- goalieHistory.push(...[...m.values()].filter(Boolean));return {goalieClaims,goalieHistory};
+ goalieHistory.push(...[...m.values()].filter(Boolean));count("nhlGoalieHistoryRows",goalieHistory.length);return {goalieClaims,goalieHistory};
 }
 
 function marketRows(sport,rp){

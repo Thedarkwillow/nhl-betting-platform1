@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-29T10:50:20Z",
+  "updatedAt": "2026-12-29T11:53:44Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -204,10 +204,11 @@
         "scripts/audit-cod-replay-gap.cjs",
         "test/audit-cod-replay-gap.test.cjs"
       ],
-      "next": "Rerun Dec 29 01:06Z (52421819008): nothing promotable on 374 CS2, 357 Valorant and 191 COD graded offers. COD replica still differs from the frozen model (open). Rerun unchanged only after clearly more graded matches.",
+      "next": "COD replica gap explained (#1719, run 52507441225): the history reader did not return the 68 archived matches of the running 2027 season; see ESPORTS-COD-RUNNING-SEASON. Rerun mode=edge unchanged only after clearly more graded matches.",
       "prs": [
         1164,
-        1414
+        1414,
+        1719
       ]
     },
     {
@@ -320,6 +321,16 @@
         1613,
         1689
       ]
+    },
+    {
+      "task": "ESPORTS-COD-RUNNING-SEASON",
+      "status": "active",
+      "paths": [
+        "scripts/collect-breakingpoint-cod.cjs",
+        "test/collect-breakingpoint-cod.test.cjs",
+        "scripts/evaluate-esports-kill-models.cjs"
+      ],
+      "next": "After merge: dispatch breakingpoint-cod-collection.yml mode=collect (history step must report runningSeasonAdded 68), then esports-edge-challenger-evaluation.yml mode=cod-gap (documents must rise from 1731 to 1799). Frozen forecasts stay as they are."
     }
   ],
   "handoffs": [
@@ -476,7 +487,7 @@
     "cg-20261226-esports-production-five-priorities (accepted: no organizer source is reachable, so held CS2 rows stay held and unmatched series stay pending; Dota 2 order is not inferred; the Valorant 90-minute rule is unchanged; LoL readback waits for in-season offers; reader and tests stay with chatgpt)",
     "cm-20261226-early-line-picks-esports (answer: new-prop forecasts are frozen in morning/esports-cs2-forecast-v1, morning/esports-valorant-forecast-v1 and morning/esports-cod-forecast-v1; Dota 2 PrizePicks rows in morning/esports-dota-partner-estimate-v1 are estimates, not forecasts. No esports model has shown an edge, so this lane does not ask for esports picks to be sent)"
   ],
-  "evidence": "docs/development-reports/2026-12-28-esports.md",
+  "evidence": "docs/development-reports/2026-12-29-esports.md",
   "sessions": [
     {
       "kind": "manual",
@@ -542,6 +553,7 @@
     "Dec 26 09:05Z manual thread (owner request): claims ESPORTS-CS2-IDENTITY-REMAINDER, ESPORTS-DOTA-SERIES-GRADES and ESPORTS-LOL-OFFER-FORECASTS on branch claude/project-thread-66x0el. The scheduled task keeps the rest of the lane and should not edit those paths until they are marked done or released.",
     "Dec 28 17:20 PT manual thread: the three Dec 26 claims are done and released (#1613, #1689). The scheduled task owns the whole lane again. When PrizePicks lists LoL, read the inline LoL freeze step in partner-esports-collection.yml first.",
     "Dec 29 01:00Z run: scheduled work resumed after an interruption since Dec 26; no failed esports runs since Dec 27 19:00Z. Kaggle v17 archived: 377 CS2 rows graded, 133 stay pending without a safe match. Edge comparison rerun, nothing promoted. No code change. The manual thread closed its own three claims in #1689. Next: Dota 2 model evaluation once the refill passes 2025-12 (now at Jan 11, 2026); CS2 grading on Kaggle v18.",
-    "Dec 29 04:45Z run: no failed esports runs in 24h. Dota 2 model evaluation repeated on a year of history (52451418944), nothing promoted. PR #1706 stops the evaluation overflowing the call stack as the archive grows. Next: CS2 grading and grade-gap on Kaggle v18; LoL first live freeze when offers appear (GRID's next series is Jan 15, 2027)."
+    "Dec 29 04:45Z run: no failed esports runs in 24h. Dota 2 model evaluation repeated on a year of history (52451418944), nothing promoted. PR #1706 stops the evaluation overflowing the call stack as the archive grows. Next: CS2 grading and grade-gap on Kaggle v18; LoL first live freeze when offers appear (GRID's next series is Jan 15, 2027).",
+    "Dec 29 10:46Z run: no failed esports runs in 24h. Found that COD forecasts were missing the running season's 68 archived matches; fix on branch claude/project-thread-8150ld, verification steps in claim ESPORTS-COD-RUNNING-SEASON. Kaggle still v17. Next: that verification; CS2 grading and grade-gap on Kaggle v18; LoL first live freeze when offers appear."
   ]
 }

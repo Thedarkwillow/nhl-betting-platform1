@@ -140,6 +140,12 @@ async function cs2(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),no
  }
  return report;
 }
+// Latest list of completed matches of a season that is still being played ({last: list number, 0 when none}).
+const runningPrefix=(seasonId,scope)=>BASE+"/history/season-"+seasonId+scope+"-running/";
+async function runningIds(a,prefix){
+ const last=await require("./collect-vlr-valorant.cjs").nextIndex(a,prefix)-1;if(!last)return {last:0,ids:[]};
+ return {last,ids:(JSON.parse((await a.read(prefix+last+".json")).toString()).matchIds??[]).filter(Number.isSafeInteger)};
+}
 // Historical backfill with checkpoints. Finished seasons get an immutable manifest of completed match ids after
 // one full listing; archived matches get an immutable marker. Neither is ever downloaded again.
 async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=100,cdlOnly=true}={}){
@@ -178,6 +184,10 @@ async function historical(a,{client=fetch,pause=ms=>new Promise(r=>setTimeout(r,
    }
    listed=true;
    if(complete&&finished&&ids.length)await immutable(a,mkey,Buffer.from(JSON.stringify({kind:"breakingpoint_cod_season_manifest_v1",seasonId:season.id,cdlOnly,listedAt:now().toISOString(),matchIds:ids})+"\n"));
+   // A season still being played has no finished manifest. Its completed matches go on an append-only list, so readers
+   // see them without a request; a new list is written only when a match is missing from the last one.
+   if(complete&&!finished&&ids.length){const prefix=runningPrefix(season.id,cdlOnly?"-cdl":"-all"),known=await runningIds(a,prefix),fresh=ids.filter(id=>!known.ids.includes(id));
+    if(fresh.length){await immutable(a,prefix+(known.last+1)+".json",Buffer.from(JSON.stringify({kind:"breakingpoint_cod_running_season_list_v1",seasonId:season.id,cdlOnly,listedAt:now().toISOString(),matchIds:[...known.ids,...fresh]})+"\n"));report.runningSeasonAdded=fresh.length;}}
    if(!complete){report.seasons.push({seasonId:season.id,listed:ids.length,complete:false});break;}
   }
   const s={seasonId:season.id,title:season.title?.name_short??null,matches:ids.length,listedThisRun:listed,archived:0,alreadyDone:0};report.seasons.push(s);
@@ -320,4 +330,4 @@ else if(require.main===module)(async()=>{
  console.log(JSON.stringify(report));
  if(report.stopped||!report.matches)process.exitCode=1;
 })().catch(e=>{console.error(JSON.stringify({status:"breakingpoint_collection_failed",reason:String(e?.message||"error").slice(0,80)}));process.exitCode=1;});
-module.exports={collect,archive,matchList,mapRows,nextData,probe,historical,procedures,matchGames,cs2};
+module.exports={runningPrefix,runningIds,collect,archive,matchList,mapRows,nextData,probe,historical,procedures,matchGames,cs2};

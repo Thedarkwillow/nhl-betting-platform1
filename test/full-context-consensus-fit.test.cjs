@@ -649,3 +649,16 @@ test("ordinary grade target rotation revisits four older observation ages withou
  assert.equal(FF.targetDate(Date.parse("2027-01-01T00:30:00Z")),"2026-12-31");
  assert.equal(FF.targetDate(Date.parse("2027-01-01T20:45:00Z")),"2026-12-18");
 });
+
+test("overdue NFL exact base-player candidates distinguish missing participation, stat and receipt proof without assigning outcomes",()=>{
+ const at="2026-12-29T03:00:00Z",startAt="2026-12-28T12:00:00Z",base={sport:"NFL",platform:"PrizePicks",tier:"standard",side:"Higher",market:"receiving_yards",startAt,packetDigest:"f",receiptDigest:"r",playerId:"private-player",team:"AAA",opponent:"BBB"};
+ const labels=["no_opportunity","no_stat","clock_format","wrong_team","late","unverified_source","eligible","duplicate_candidate"];
+ const obs=labels.map(eventId=>({...base,eventId,offerId:eventId}));
+ const entry=(eventId,patch={},docPatch={},entryPatch={})=>({sport:"NFL",digest:"a".repeat(64),commit:"b".repeat(40),committedAt:"2026-12-28T20:00:00Z",doc:{kind:"nflverse_public_native_history_v1",attribution:{url:"https://github.com/nflverse/nflverse-data",licenseUrl:"https://creativecommons.org/licenses/by/4.0/"},observedAt:"2026-12-28T19:00:00Z",games:[{gameId:eventId,startAt,home:"AAA",away:"BBB",completedScoreObserved:true}],playerRows:[{gameId:eventId,gameStartAt:startAt,playerId:base.playerId,team:"AAA",opponent:"BBB",stats:{targets:1,receiving_yards:7},...patch}],...docPatch},...entryPatch});
+ const entries=[entry(labels[0],{stats:{targets:0,receptions:0,receiving_yards:0}}),entry(labels[1],{stats:{targets:1}}),entry(labels[2],{gameStartAt:"2026-12-28T12:00:00+00:00"}),entry(labels[3],{team:"CCC"}),entry(labels[4],{},{observedAt:"2026-12-28T21:00:00Z"}),entry(labels[5],{},{attribution:null}),entry(labels[6]),entry(labels[7],{stats:{targets:0}}),entry(labels[7],{stats:{targets:1}})];
+ const q=A.olderFinalCandidates(obs,{rows:[],quarantinedBindings:new Set()},at,entries);
+ assert.equal(q.totals.basePlayerCandidateWithoutGrade,8);
+ assert.deepEqual(q.nflMarketProof.totals,{observations:8,sourceContractUnverified:1,finalClockUnverified:1,teamUnverified:1,sourceBindingRepresentationMismatch:1,positiveOpportunityMissing:1,marketValueUnverified:2,sourceFactEligibleButMissing:1});
+ assert.deepEqual(q.nflMarketProof.byGroup['["PrizePicks","NFL","standard","receiving_yards","Higher"]'],q.nflMarketProof.totals);
+ assert.ok(!JSON.stringify(q).includes("private-player"));assert.ok(!JSON.stringify(q).includes("duplicate_candidate"));
+});

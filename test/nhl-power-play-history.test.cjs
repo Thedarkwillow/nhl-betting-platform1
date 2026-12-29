@@ -50,6 +50,20 @@ test("a rejected raw triple is retained with its digest and replayed without ano
  a.equal(next.requests,0);a.equal(next.fromRetained,1);a.equal(next.failureDetails.shootout_fifth_goals_nonempty,1);
  const audit=await H.audit(x,g,{at:"2026-12-21T22:00:00Z"});a.equal(audit.rawRejected,1);a.equal(audit.failureDetails.shootout_fifth_goals_nonempty,1);a.equal(audit.requests,0);
 });
+test("a goalie credit rejection reports only its bounded proof reason in collection, replay and audit, and stays rejected",async()=>{
+ // A home goalie assist whose official Event Summary assist cell holds text that is not a number.
+ const g=H.targets(finals,at),s=sources(),box=JSON.parse(s.box),landing=JSON.parse(s.landing),detail="goal_assist_same_team_goalie_box";
+ box.playerByGameStats.homeTeam.goalies=[{playerId:235,sweaterNumber:35,name:{default:"P. Goalie"},position:"G",toi:"60:00"}];
+ landing.summary.scoring[0].goals[0]={playerId:202,teamAbbrev:{default:"NYR"},strength:"ev",assists:[{playerId:235}]};
+ box.awayTeam.score=landing.awayTeam.score=0;box.homeTeam.score=landing.homeTeam.score=1;
+ const cells=["35","G","GOALIE, PLAYER",0,"PRIVATE-VALUE","",0,"","","60:00","1","60:00","00:00","00:00","60:00",...Array(10).fill("")].map(x=>"<td>"+x+"</td>").join("");
+ const html=s.event.toString("utf8"),i=html.lastIndexOf("<tr><td>TEAM TOTALS"),bad={event:Buffer.from(html.slice(0,i)+"<tr>"+cells+"</tr>"+html.slice(i)),box:Buffer.from(JSON.stringify(box)),landing:Buffer.from(JSON.stringify(landing))};
+ let reason;a.throws(()=>H.parseGame(bad,g[0]),e=>{reason=e.proofDetail;return e.message==="nhl_pp_goal_identity_roster"&&e.failureDetail===detail;});a.match(reason,/^goalie_[a-z_]+$/);
+ const x=memory(),first=await H.collect(x,g,opts(bad)),later="2026-12-21T22:00:00Z",keys=[...x.m.keys()].sort();
+ const replay=await H.collect(x,g,opts(bad,{clock:()=>later,client:async()=>{throw Error("unexpected_provider_call");}})),v=await H.audit(x,g,{at:later});
+ for(const r of [first,replay,v]){a.deepEqual(r.failures,{nhl_pp_goal_identity_roster:1});a.deepEqual(r.failureDetails,{[detail]:1});a.deepEqual(r.failureProofDetails,{[reason]:1});a.equal(JSON.stringify(r).includes("PRIVATE-VALUE"),false);}
+ a.equal(first.stored+replay.stored,0);a.equal(replay.requests+v.requests,0);a.equal(v.rawRejected,1);a.deepEqual([...x.m.keys()].sort(),keys);a.equal(x.m.has(H.gameKey(id)),false);
+});
 test("audit replays the exact stored game and reports a tampered raw source without a provider request",async()=>{
  const x=memory(),g=H.targets(finals,at),s=sources();await H.collect(x,g,opts(s));
  const v=await H.audit(x,g,{at});a.equal(v.storedVerified,1);a.equal(v.requests,0);

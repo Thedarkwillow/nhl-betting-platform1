@@ -61,9 +61,9 @@ async function directRetained(a,g,at){
  const r=JSON.parse(b);if(r.kind!=="nhl_pp_history_raw_receipt_v1"||!sameScope(r,g)||!validClock(r.observedAt,g,at))throw Error("nhl_pp_history_raw_receipt");
  return {raw:await rawRead(a,directKey(g.eventId),r.digests),digests:r.digests,knownAt:r.observedAt};
 }
-const countFailure=(out,e)=>{const code=/^[a-z_0-9]+$/.test(e?.message??"")?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;P.countFailureDetail(out.failureDetails,e);return code;};
+const countFailure=(out,e)=>{const code=/^[a-z_0-9]+$/.test(e?.message??"")?e.message:"source_failed";out.failures[code]=(out.failures[code]??0)+1;P.countFailureDetail(out.failureDetails,e,out.failureProofDetails);return code;};
 async function collect(a,games,{clock=()=>new Date().toISOString(),client=fetch,store=require("./morning-board-identity-join.cjs").immutable,protectedWindow=require("./challenger-pregame-snapshot.cjs").protectedWindow,maxGames=400,maxRequests=1200,delayMs=1000}={}){
- const out={kind:"nhl_power_play_history_run_v1",games:games.length,already:0,specialTeams:0,attemptedToday:0,stored:0,fromRetained:0,requests:0,failures:{},failureDetails:{},stoppedBy:null};
+ const out={kind:"nhl_power_play_history_run_v1",games:games.length,already:0,specialTeams:0,attemptedToday:0,stored:0,fromRetained:0,requests:0,failures:{},failureDetails:{},failureProofDetails:{},stoppedBy:null};
  const urls=require("./collect-nhl-power-play-workload.cjs").urls;let attempted=0;
  for(const g of games){
   if(protectedWindow(dt(clock()))){out.stoppedBy="protected_window";break;}
@@ -98,7 +98,7 @@ async function collect(a,games,{clock=()=>new Date().toISOString(),client=fetch,
 // Archive-only audit/validation. Only the explicit main validation mode writes exact digest-bound proof receipts.
 // The default audit never writes, and neither mode calls a provider or rewrites prior games.
 async function audit(a,games,{at,protectedWindow=()=>false,clock=()=>new Date().toISOString(),persist=false,store=require("./morning-board-identity-join.cjs").immutable}={}){
- const out={kind:"nhl_pp_history_raw_audit_v1",games:games.length,storedVerified:0,storedHeld:0,proofsWritten:0,proofsAlready:0,specialTeamsPresent:0,rawEligible:0,rawRejected:0,rawUnavailable:0,requests:0,failures:{},failureDetails:{},stoppedBy:null};
+ const out={kind:"nhl_pp_history_raw_audit_v1",games:games.length,storedVerified:0,storedHeld:0,proofsWritten:0,proofsAlready:0,specialTeamsPresent:0,rawEligible:0,rawRejected:0,rawUnavailable:0,requests:0,failures:{},failureDetails:{},failureProofDetails:{},stoppedBy:null};
  if(!Number.isFinite(dt(at)))throw Error("nhl_pp_history_audit_clock");
  for(let i=0;i<games.length;i+=8){if(protectedWindow(dt(clock()))){out.stoppedBy="protected_window";break;}
   await Promise.all(games.slice(i,i+8).map(async g=>{let stored=false,b,d,exactRaw=false;try{

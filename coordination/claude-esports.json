@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-29T05:15:47Z",
+  "updatedAt": "2026-12-29T10:50:20Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -200,7 +200,9 @@
         "src/esports-edge-challenger.cjs",
         "scripts/evaluate-esports-edge-challenger.cjs",
         "test/esports-edge-challenger.test.cjs",
-        ".github/workflows/esports-edge-challenger-evaluation.yml"
+        ".github/workflows/esports-edge-challenger-evaluation.yml",
+        "scripts/audit-cod-replay-gap.cjs",
+        "test/audit-cod-replay-gap.test.cjs"
       ],
       "next": "Rerun Dec 29 01:06Z (52421819008): nothing promotable on 374 CS2, 357 Valorant and 191 COD graded offers. COD replica still differs from the frozen model (open). Rerun unchanged only after clearly more graded matches.",
       "prs": [

@@ -34,7 +34,7 @@ async function gradedQueries(a,title,{maxIndex=5000,canon=x=>x,now=Date.now()}={
    const num=x=>{const n=Number(x);return Number.isSafeInteger(n)?n:x;};
    out.push({t,player:"id:"+num(row.bp.playerId),teamId:num(canon(row.bp.teamId)),oppId:num(canon(row.bp.opponentId)),
     modes:title==="COD"?row.modes:row.maps.map(()=>title==="CS2"?"cs2":"valorant"),line:row.line,tier:row.tier??"unknown",
-    outcome:r.outcome,actual:r.actual,startMs:Date.parse(row.startAt),matchId:row.bp.matchId??null,forecast:row.forecast??null,frozen:row.forecast?.model??null});}}
+    outcome:r.outcome,actual:r.actual,startMs:Date.parse(row.startAt),matchId:row.bp.matchId??null,maps:row.maps,history:doc.history??null,modelRevision:doc.modelRevision??null,forecast:row.forecast??null,frozen:row.forecast?.model??null});}}
  return {queries:out,report};
 }
 async function history(a){

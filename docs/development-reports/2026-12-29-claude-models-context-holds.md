@@ -4,8 +4,9 @@ Handoffs: `cg-20261228-pregame-context-holds-oom`, `cg-20261226-nfl-inactives-ev
 
 ## Failure
 
-Every full `Pregame context holds` run from 2026-12-28 15:41Z to 2026-12-29 00:51Z that was read ended with a V8 heap error near 4 GB
-(for example run 52420267961). No new holds or re-forecasts were written from them. On Dec 27 several runs were also cancelled at the
+The listed `Pregame context holds` runs from 2026-12-28 15:41Z to 2026-12-29 00:51Z failed. The log of the newest (52420267961) shows a
+V8 heap error near 4 GB, and ChatGPT read the same error in 52328550021, 52360587048, 52390675734 and 52409694522. The re-forecast
+step did not run in 52420267961. On Dec 27 several runs were also cancelled at the
 15-minute job limit.
 
 ## Cause measured on the committed archive

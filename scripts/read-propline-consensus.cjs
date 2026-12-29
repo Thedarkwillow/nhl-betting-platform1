@@ -2,23 +2,33 @@
 const {createHash}=require("node:crypto"),C=require("../src/propline-consensus.cjs"),dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex"),hash=x=>/^[a-f0-9]{64}$/.test(x??"");
 const Q=15*60000;
 const path=(s,t)=>"morning/propline-sportsbook-odds-v1/"+s+"/"+new Date(Math.floor(dt(t)/Q)*Q).toISOString().slice(0,16).replace("T","/").replace(":","/");
-// Only the already-claimed corresponding quarter-hour lineup slot. Read
-// the receipt, normalized packet and raw source bytes; never fetch again.
-// Expected lineup status establishes no player participation proof.
+// Probe the corresponding claimed quarter-hour lineup slot, or the immediately
+// preceding slot if the current receipt is absent or was retained after the
+// cutoff. Collection is sequential and may cross a claim boundary. Both clocks
+// still must be within 15 minutes; invalid or empty current evidence never
+// falls back. Read only retained bytes; expected lineups prove no participation.
 async function readLineupEvidence(a,oddsSlot,at){
- const k=oddsSlot.replace("/propline-sportsbook-odds-v1/","/propline-lineups-v1/");
- if(k===oddsSlot||!k.startsWith("morning/propline-lineups-v1/NBA/"))return null;
+ const m=/^morning\/propline-sportsbook-odds-v1\/NBA\/(\d{4}-\d\d-\d\d)\/(\d\d)\/(\d\d)$/.exec(oddsSlot);
+ if(!m||!Number.isFinite(dt(at)))return null;
+ const slotAt=dt(m[1]+"T"+m[2]+":"+m[3]+":00Z");
+ if(!Number.isFinite(slotAt)||path("NBA",new Date(slotAt).toISOString())!==oddsSlot)return null;
  try{
-  const rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)return null;
-  const receipt=JSON.parse(rb);
-  if(receipt.kind!=="restricted_propline_lineup_receipt_v1"||!hash(receipt.digest)||!(dt(receipt.retainedAt)<=dt(at)&&dt(at)-dt(receipt.retainedAt)<=Q))return null;
-  const b=await a.read(k+"/"+receipt.digest+".json",{missingOk:true});if(!b||sha(b)!==receipt.digest)return null;
-  const packet=JSON.parse(b);
-  if(packet.kind!=="restricted_propline_lineups_v1"||packet.sport!=="NBA"||packet.sourceUrl!=="https://api.prop-line.com/v1/sports/basketball_nba/lineups"||packet.sourceRights!=="internal_modeling_only"||packet.positiveParticipationVerified!==false||
-   !hash(packet.sourceDigest)||!Array.isArray(packet.rows)||!(dt(packet.observedAt)<=dt(receipt.retainedAt)&&dt(at)-dt(packet.observedAt)<=Q))return null;
-  const raw=await a.read(k+"/raw-"+packet.sourceDigest+".json",{missingOk:true});if(!raw||sha(raw)!==packet.sourceDigest)return null;
-  return {receipt,packet,raw:JSON.parse(raw)};
+  for(let i=0;i<=1;i++){
+   const k=path("NBA",new Date(slotAt-i*Q).toISOString()).replace("/propline-sportsbook-odds-v1/","/propline-lineups-v1/");
+   const rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;
+   const receipt=JSON.parse(rb);
+   if(receipt.kind!=="restricted_propline_lineup_receipt_v1"||!hash(receipt.digest)||!Number.isFinite(dt(receipt.retainedAt)))return null;
+   if(dt(receipt.retainedAt)>dt(at))continue;
+   if(dt(at)-dt(receipt.retainedAt)>Q)return null;
+   const b=await a.read(k+"/"+receipt.digest+".json",{missingOk:true});if(!b||sha(b)!==receipt.digest)return null;
+   const packet=JSON.parse(b);
+   if(packet.kind!=="restricted_propline_lineups_v1"||packet.sport!=="NBA"||packet.sourceUrl!=="https://api.prop-line.com/v1/sports/basketball_nba/lineups"||packet.sourceRights!=="internal_modeling_only"||packet.positiveParticipationVerified!==false||
+    !hash(packet.sourceDigest)||!Array.isArray(packet.rows)||!(dt(packet.observedAt)<=dt(receipt.retainedAt)&&dt(at)-dt(packet.observedAt)<=Q))return null;
+   const raw=await a.read(k+"/raw-"+packet.sourceDigest+".json",{missingOk:true});if(!raw||sha(raw)!==packet.sourceDigest)return null;
+   return {receipt,packet,raw:JSON.parse(raw)};
+  }
  }catch{return null;}
+ return null;
 }
 async function read(a,sport,at,{count=()=>{}}={}){
  // Claims start before the provider response. Probe one preceding slot

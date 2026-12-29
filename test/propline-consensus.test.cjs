@@ -226,14 +226,15 @@ function nbaClockBridgeFixture(){
  const lineup={sport:"basketball_nba",games:[{event_id:412345,source_game_id:"0022600123",game_date:"2026-12-20",teams:[{team:"Home Name",team_abbr:"HOM",home:true,status:"expected",updated_at:fresh,players:[]},{team:"Away Name",team_abbr:"AWY",home:false,status:"expected",updated_at:fresh,players:[{player_name:"Test Skater",player_id:"nba:1620000",role:"starter",status:"expected",since:fresh}]}]}]};
  return {ee,gg,lineup};
 }
-async function collectClockBridge(change=()=>{}){
+async function collectClockBridge(change=()=>{},{crossBoundary=false}={}){
  const {ee,gg,lineup}=nbaClockBridgeFixture(),e={ee,gg,lineup};change(e);
- const map=new Map(),archive={read:async k=>map.get(k)??null,putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
+ let now=crossBoundary?"2026-12-20T22:44:55Z":at;
+ const map=new Map(),archive={read:async k=>map.get(k)??null,putIfAbsent:async(k,b)=>{if(map.has(k))return false;map.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");if(crossBoundary&&k.includes("/propline-lineups-v1/NBA/")&&k.endsWith("/receipt.json"))now=at;};
  const calls=[],client=async url=>{
   calls.push(String(url));const used=calls.length,headers={"x-daily-limit":"1000","x-daily-used":String(used),"x-daily-remaining":String(1000-used),"x-daily-reset":String(Date.parse("2026-12-21T00:00:00Z")/1000)};
   return new Response(JSON.stringify(url.endsWith("/sports")?[]:url.endsWith("/lineups")?e.lineup:[e.gg]),{headers});
  };
- const Q=require("../scripts/collect-propline-lineups.cjs"),opts={clock:()=>at,key:"fixture",identity:async()=>[e.ee],nfl:async()=>[],store,client,autoBootstrap:true,includeInjuries:false,includeOdds:true,includeShotZones:false};
+ const Q=require("../scripts/collect-propline-lineups.cjs"),opts={clock:()=>now,key:"fixture",identity:async()=>[e.ee],nfl:async()=>[],store,client,autoBootstrap:true,includeInjuries:false,includeOdds:true,includeShotZones:false};
  const r=await Q.collect(archive,opts);
  return {r,map,archive,calls,opts,e,Q};
 }
@@ -353,4 +354,47 @@ t("quote outcome details preserve exact identity holds and market breakdown",()=
  const {e,g}=fixture();for(const b of g.bookmakers)for(const o of b.markets[0].outcomes)o.player_id="nhl:999";
  const r=C.normalize([g],"NHL",[e],[],at);a.equal(r.rows.length,0);a.equal(r.diagnostics.byMarket.powerPlayPoints.exact_player_identity_unmatched,6);a.equal(r.diagnostics.byMarket.powerPlayPoints.player_identity_roster_id_missing,6);
  a.ok(!JSON.stringify(r.diagnostics).includes("Test Skater"));
+});
+
+t("NBA exact-ID odds clock bridge survives lineup/odds claim rollover without another provider request",async()=>{
+ const f=await collectClockBridge(()=>{},{crossBoundary:true});
+ a.equal(f.r.requests,3);a.equal(f.r.paidRequests,0);
+ a.equal(f.r.odds.NBA.rows,3);
+ a.equal(f.r.odds.NBA.diagnostics.counts.event_nba_lineup_id_clock_bridge,1);
+ const k=R.path("NBA",at),prior=R.path("NBA","2026-12-20T22:44:55Z").replace("propline-sportsbook-odds-v1","propline-lineups-v1");
+ const r=JSON.parse(f.map.get(prior+"/receipt.json"));
+ a.equal((await R.readLineupEvidence(f.archive,k,at))?.receipt.digest,r.digest);
+ const quotes=await R.read(f.archive,"NBA",at);
+ a.equal(quotes.length,3);a.equal(quotes[0].providerClockBridge.lineupDigest,r.digest);
+ a.equal(C.forOffer(quotes,{sport:"NBA",eventId:f.e.ee.eventId,playerId:"1620000",team:"AWY",market:"points",line:.5,startAt:game},at)?.bookCount,3);
+ // A valid newer locator that was not retained by the original observation
+ // cannot replace the evidence used at that observation.
+ const newer=k.replace("propline-sportsbook-odds-v1","propline-lineups-v1");
+ f.map.set(newer+"/receipt.json",Buffer.from(JSON.stringify({...r,retainedAt:"2026-12-20T22:45:01Z"})));
+ a.equal((await R.read(f.archive,"NBA",at)).length,3);
+ // A malformed receipt is not an absence and cannot authorize older fallback.
+ f.map.set(newer+"/receipt.json",Buffer.from("invalid"));
+ a.equal((await R.read(f.archive,"NBA",at)).length,0);
+ f.map.delete(newer+"/receipt.json");
+ const rawKey=[...f.map.keys()].find(key=>key.startsWith(prior+"/raw-"));
+ f.map.set(rawKey,Buffer.from("tampered"));
+ a.equal((await R.read(f.archive,"NBA",at)).length,0);
+});
+
+t("NBA bridge rollover preserves 15-minute evidence limit and newer empty snapshot",async()=>{
+ const f=await collectClockBridge(()=>{},{crossBoundary:true}),k=R.path("NBA",at);
+ const prior=R.path("NBA","2026-12-20T22:44:55Z").replace("propline-sportsbook-odds-v1","propline-lineups-v1"),newer=k.replace("propline-sportsbook-odds-v1","propline-lineups-v1");
+ const b=f.map.get(prior+"/receipt.json"),r=JSON.parse(b),packet=JSON.parse(f.map.get(prior+"/"+r.digest+".json"));
+ const sha=x=>createHash("sha256").update(x).digest("hex"),enc=x=>Buffer.from(JSON.stringify(x));
+ const old=enc({...packet,observedAt:"2026-12-20T22:29:59Z"}),oldDigest=sha(old);
+ f.map.set(prior+"/"+oldDigest+".json",old);f.map.set(prior+"/receipt.json",enc({...r,digest:oldDigest}));
+ a.equal(await R.readLineupEvidence(f.archive,k,at),null);
+ f.map.set(prior+"/receipt.json",b);
+ // Exact same-slot verified empty report is authoritative, even while the
+ // preceding locator is fresh. It cannot be replaced by older lineup rows.
+ const empty=enc({...packet,rows:[],observedAt:at}),emptyDigest=sha(empty);
+ f.map.set(newer+"/receipt.json",enc({...r,digest:emptyDigest,retainedAt:at}));f.map.set(newer+"/"+emptyDigest+".json",empty);
+ f.map.set(newer+"/raw-"+packet.sourceDigest+".json",f.map.get(prior+"/raw-"+packet.sourceDigest+".json"));
+ a.equal((await R.readLineupEvidence(f.archive,k,at)).packet.rows.length,0);
+ a.equal((await R.read(f.archive,"NBA",at)).length,0);
 });

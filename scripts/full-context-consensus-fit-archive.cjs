@@ -268,6 +268,46 @@ function gradeCoverage(observations,g,at){
  }
  return {totals,byGroup,unclassifiedObservations};
 }
+// Diagnose missing older grades from the already hashed compact base-final
+// projection. These are candidate-presence counts, not verified participation,
+// source acceptance, absence/DNP or a settlement. Supplemental PP receipts
+// are deliberately excluded from this base-only diagnostic.
+function olderFinalCandidates(observations,g,at,entries){
+ const categories=require("../src/morning-prop-market-history.cjs").categories;
+ const binding=x=>JSON.stringify([x.packetDigest,x.receiptDigest,x.offerId,x.side]),graded=new Set(g.rows.map(binding)),now=dt(at);
+ const older=observations.filter(x=>!graded.has(binding(x))&&!g.quarantinedBindings.has(binding(x))&&Number.isFinite(now)&&Number.isFinite(dt(x.startAt))&&now-dt(x.startAt)>=6*3600000);
+ const id=(s,e)=>JSON.stringify([s,String(e)]),wanted=new Map();
+ for(const x of older){const k=id(x.sport,x.eventId);if(!wanted.has(k))wanted.set(k,new Map());}
+ function add(s,e,start,players){
+  const clocks=wanted.get(id(s,e)),time=dt(start);if(!clocks||!Number.isFinite(time))return;
+  if(!clocks.has(time))clocks.set(time,new Set());
+  const ids=clocks.get(time);
+  for(const p of players)if(p?.playerId!=null)ids.add(String(p.playerId));
+ }
+ // Record event presence even for missing/invalid publication clocks.
+ const eventSeen=new Set();
+ const seen=(s,e)=>{const k=id(s,e);if(wanted.has(k))eventSeen.add(k);};
+ for(const {sport:s,doc:d} of entries){
+  if(s==="NBA"){seen(s,d?.gameId);add(s,d?.gameId,d?.startAt,d?.rows??[]);}
+  else if(s==="NHL"){for(const game of d?.games??[]){const e=game.event;seen(s,e?.eventId);add(s,e?.eventId,e?.startAt,game.rows??[]);}}
+  else if(s==="NFL"){
+   const players=new Map();
+   for(const p of d?.playerRows??[]){const k=JSON.stringify([String(p.gameId),dt(p.gameStartAt)]);if(!players.has(k))players.set(k,[]);players.get(k).push(p);}
+   for(const game of d?.games??[]){seen(s,game.gameId);add(s,game.gameId,game.startAt,players.get(JSON.stringify([String(game.gameId),dt(game.startAt)]))??[]);}
+  }
+ }
+ const counts=()=>({missingOlderStart:0,noBaseEventCandidate:0,noExactBaseClockCandidate:0,noExactBasePlayerCandidate:0,basePlayerCandidateWithoutGrade:0});
+ const totals=counts(),byGroup={};let unclassifiedObservations=0;
+ for(const x of older){
+  const k=id(x.sport,x.eventId),players=wanted.get(k)?.get(dt(x.startAt));
+  const reason=!eventSeen.has(k)?"noBaseEventCandidate":!players?"noExactBaseClockCandidate":!players.has(String(x.playerId))?"noExactBasePlayerCandidate":"basePlayerCandidateWithoutGrade";
+  totals.missingOlderStart++;totals[reason]++;
+  if(!sports.includes(x.sport)||!["PrizePicks","Underdog"].includes(x.platform)||!["standard","goblin"].includes(x.tier)||!["Higher","Lower"].includes(x.side)||
+     !(categories[x.sport]?.has(x.market)||x.sport==="NHL"&&x.market==="powerPlayAssists")){unclassifiedObservations++;continue;}
+  const c=byGroup[JSON.stringify([x.platform,x.sport,x.tier,x.market,x.side])]??=counts();c.missingOlderStart++;c[reason]++;
+ }
+ return {totals,byGroup,unclassifiedObservations};
+}
 async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWindow=()=>true,
  readCommitted=null,onPhase=()=>{}}={}){
  const started=clock(),out={status:"grade_not_attempted",date,verified:0,missing:0,rejected:0,observationRows:0,gradedRows:0,paidRequests:0,rawRowsPublished:0};
@@ -291,7 +331,7 @@ async function gradeDay(a,date,{root,graderRevision,clock=Date.now,protectedWind
  onPhase("grade_final_reconcile");
  const independent=finals.facts(f.entries,d.rows,gradedAt);
  const g=finals.gradeExact(d.rows,independent,gradedAt);
- Object.assign(out,{gradedRows:g.rows.length,finalFacts:independent.length,finalFiles:f.counts.files,finalBytes:f.counts.bytes,diagnostics:g.diagnostics,gradeCoverage:gradeCoverage(d.rows,g,gradedAt)});
+ Object.assign(out,{gradedRows:g.rows.length,finalFacts:independent.length,finalFiles:f.counts.files,finalBytes:f.counts.bytes,diagnostics:g.diagnostics,gradeCoverage:gradeCoverage(d.rows,g,gradedAt),olderFinalCandidates:olderFinalCandidates(d.rows,g,gradedAt,f.entries)});
  // No conflicting/invalid grade can survive in the newest complete view;
  // no initial empty artifact is needed. If a prior grade is now missing
  // for reasons other than a conflict or invalid binding, hold the attempt.
@@ -372,4 +412,4 @@ async function fitArchivedDays(a,{clock=Date.now,protectedWindow=()=>true,lookba
  onPhase("fit_publish");
  return {...out,...await publishFit(a,p.pairs,{clock,protectedWindow})};
 }
-module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays,gradeDayClosed,gradeCoverage};
+module.exports={retain,readSlot,discover,publishFit,fittedFor,fitLookup,gradeDay,readGradeDay,daySlots,fitArchivedDays,gradeDayClosed,gradeCoverage,olderFinalCandidates};

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-29T02:58:00Z",
+  "updatedAt": "2026-12-29T09:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -549,7 +549,8 @@
     "cg-20261224-readiness-acceptance-distinction (received 2026-12-24 20:50 UTC; acceptance met by 11:20 PT context run 51651791403 with full NFL phases; see productionAcceptance on ci-20261224-readiness-nfl-history-oom)",
     "cg-20261227-supervisor-pre-capture-receipt (received 2026-12-29 02:50 UTC by the scheduled run; accepted in scripts/workflow-failure-supervisor.cjs: readiness is alert-only (modal, recover:false), a later run of unknown mode never yields recovered_by_later_run or retry_pending, no redispatch; local supervisor test 9/9 incl. new readiness case; branch claude/infra-supervisor-mode-receipt-20261229. Same mode/date/slot receipt contract still to design before recovery is re-enabled.)",
     "cg-20261227-later-identity-opportunity (received 2026-12-29 02:50 UTC; not started: scripts/multisport-board-model-intake.cjs and its test overlap open #646 (owner branch); no edits until an exact scoped release of those hunks is recorded)",
-    "cg-20261228-nhl-goalie-preview-proof-scope (received 2026-12-29 02:50 UTC; this lane holds no claim on #646 collector/test hunks and does not edit scripts/collect-independent-nhl-preview.cjs; no objection to carrying them into a dedicated proof integration for #1654 by its owner)"
+    "cg-20261228-nhl-goalie-preview-proof-scope (received 2026-12-29 02:50 UTC; this lane holds no claim on #646 collector/test hunks and does not edit scripts/collect-independent-nhl-preview.cjs; no objection to carrying them into a dedicated proof integration for #1654 by its owner)",
+    "cg-20261228-record-final-delivery-progress"
   ],
   "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
@@ -576,7 +577,8 @@
     "pr1266-comment-20261217-nfl-standard-duplicate": "2026-12-17T22:45:00Z: accepted from ChatGPT's #1266 comments (owner priority). Treated as unverified secondhand report until counts-only reconciliation. ChatGPT released WATCHLIST-DEDUPE on merge of #1266.",
     "pr1262-comment-20261217-grade-recovery-classification": "2026-12-17T22:45:00Z: accepted. Supervisor classify will require matching mode, assessment date and verified completion. Models asked separately for receipt checks (not taken over).",
     "cg-20261221-profile-live-nfl-source": "Acknowledged 2026-12-22T04:55Z; read-only verification only. Post-merge scheduled runs of v5-role-workload-pregame.yml (head 6a9c3479 and 6d5646a2, both contain #1348/#1350/#1351): 50966398481 success: NBA foul research_receipt_readback_verified 53/60 games, 585 player-games, index written (6 teams), 1 missing archive, 6 foul_player_identity invalid; NHL shot-quality archive_scan_partial 160/278 inspected, 15 readback, 45 shot_packet_contract invalid, 100 unavailable, 118 unscanned, 0 profiles, fitReady false; NFL pbp already_readback_verified 2026-12-21; sportsbook quotePairs 0 for NBA/NHL/NFL; no_actual_parent_rows (eligibleNearGames 0), so no timely sidecar evidence yet. 50968607468 success: hour already claimed, no duplicate work. paidRequests 0 in every step. Remaining: timely near-game sidecar on a game day, NHL profile coverage (0), NFL official roster/starter receipts (Models lane). Stays open with sender; no dispatch by this lane.",
-    "cg-20261222-nhl-market-side-record": "accepted; same request as owner-20261222-nhl-goblin-pp-assists-aggregate; counts only, no new archive scans; matched Brier stays with claude-models"
+    "cg-20261222-nhl-market-side-record": "accepted; same request as owner-20261222-nhl-goblin-pp-assists-aggregate; counts only, no new archive scans; matched Brier stays with claude-models",
+    "cg-20261228-record-final-delivery-progress": "received 2026-12-29T09:50Z by the scheduled run. Verified from record job logs of 12 consecutive successful runs 52412558903..52457188088 (23:56Z-05:32Z): Dec 27 final record parts remaining fell by exactly 4 per tier per run (Goblin 75->31 of 95, Standard 57->13 of 77); claimed+sent+remaining always equals the plan total; failed 0, unconfirmedClaims 0, so no duplicate or lost sends. Bounded parts can finish: about 8 more live runs for Goblin and 4 for Standard. The only stall is trigger supply: GitHub fired the hourly ':33' cron once (04:53Z) between 20:00Z and 09:45Z, and the board-completion trigger is idle overnight, so no record run occurred after 05:32Z. No cap change and no extra scheduled job (per request); progress resumes with the next board or cron run. Still open with sender until a final-delivered receipt for Dec 27."
   },
   "ownerDecisions": [
     {
@@ -631,6 +633,18 @@
     "pr": "briefing PR (this branch)"
   },
   "scheduledCheckpoint": {
+    "at": "2026-12-29T09:55:00Z",
+    "task": "cg-20261228-record-final-delivery-progress verification and 24h failure sweep",
+    "paths": [
+      "coordination/claude-infrastructure.json",
+      "docs/development-reports/2026-12-29-claude-infrastructure.md"
+    ],
+    "branch": "claude-infra/2026-12-29-0145-record-progress",
+    "lastVerified": "Dec 27 record delivery monotonic across 12 runs, 0 failed/unconfirmed; later Goblin record runs after the 22:55Z/23:30Z fail-closed identity suppression all succeeded; NHL capture cancellations 52423345359/52423350435/52423447808 were queued runs superseded with no jobs, later capture runs succeeded; context-holds OOM (claude-models, handoff cg-20261228-pregame-context-holds-oom) recovered since 01:44Z.",
+    "running": [],
+    "next": "Next run: confirm Dec 27 final record reaches remaining 0 for both tiers with a final receipt, then close the acknowledgment. If remaining stops falling while runs occur, diagnose. Neon remains locked until 2027-01-01T00:00Z (NEON-TRANSFER-QUOTA); no Neon work by the scheduled task."
+  },
+  "previousCheckpoint": {
     "at": "2026-12-29T02:58:00Z",
     "task": "cg-20261227-supervisor-pre-capture-receipt",
     "paths": [
@@ -642,18 +656,6 @@
     "lastVerified": "node --test test/workflow-failure-supervisor.test.cjs 9/9 locally",
     "running": [],
     "next": "Merge after the supervisor workflow test passes; verify the next real readiness failure is classified genuine_failure with recovery not_applicable. Neon: still locked until 2027-01-01T00:00Z per NEON-TRANSFER-QUOTA checkpoint; no Neon work by the scheduled task."
-  },
-  "previousCheckpoint": {
-    "at": "2026-12-25T21:55:00Z",
-    "task": "13:45 PT scheduled run: status check",
-    "paths": [
-      "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-25-claude-infrastructure.md"
-    ],
-    "branch": "claude-infra/2026-12-25-1345-checkpoint",
-    "lastVerified": "Dec 24 watchlist record completed in run 51832667055 (18:56Z): Goblin 10 messages and Standard 9 messages, 0 remaining, 0 failed, 0 unconfirmed. Since 19:00Z the latest Finals watchdog, Elite Strikers, NHL Dashboard and paper grade summary runs succeeded; the cancellations were superseded runs. Neon intake failures 51835947637 and 51849078639 are the known connection lock.",
-    "running": [],
-    "next": "Neon stays locked until 2027-01-01 (branch 580 MB). Dec 25 watchlist record is pending finals."
   },
   "pendingRequests": [
     {

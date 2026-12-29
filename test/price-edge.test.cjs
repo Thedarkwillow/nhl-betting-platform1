@@ -104,3 +104,8 @@ test("a sportsbook close needs two books read shortly before the start",()=>{
  assert.deepEqual(X.bookClose([pick],[q("a",23.5,1.91,1.91),q("b",23.5,1.91,1.91)],phi),{});
  assert.deepEqual(X.bookClose([pick],qs.map(x=>({...x,observedAt:"2026-12-20T03:01:00Z"})),phi),{});
 });
+test("numbered documents are read in order up to the first gap",async()=>{
+ const docs=n=>async i=>i<=n&&i!==30?{i}:null;
+ assert.deepEqual((await S.series(docs(25),1)).map(x=>x.i),Array.from({length:25},(_,i)=>i+1));
+ assert.equal((await S.series(docs(40),0)).length,30);assert.deepEqual(await S.series(async()=>null,0),[]);
+});

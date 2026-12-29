@@ -6,10 +6,12 @@
 const fs=require("node:fs"),path=require("node:path"),dt=Date.parse;
 const X=require("../src/price-edge.cjs");
 const ROOT=path.join(__dirname,".."),SPORTS=["NBA","NHL","NFL"],KIND="public_price_edge_research_v1",PREFIX="morning/price-edge-v1";
-const LEDGER_START="2026-12-13",LOOKBACK=21;
+const LEDGER_START="2026-12-13",LEDGER_DAYS=30,LOOKBACK=21,MAX_INDEX=20000;
 const day=(d,n)=>new Date(dt(d+"T12:00:00Z")+n*86400000).toISOString().slice(0,10);
 const days=(a,b)=>{const out=[];for(let d=a;d<=b;d=day(d,1))out.push(d);return out;};
 async function pool(xs,n,f){const out=new Array(xs.length);let i=0;await Promise.all(Array.from({length:Math.min(n,xs.length)},async()=>{while(i<xs.length){const j=i++;out[j]=await f(xs[j]);}}));return out;}
+// Numbered archive documents from `first` until the first missing one, read a few at a time and returned in order.
+async function series(read,first,{chunk=12}={}){const out=[];for(let i=first;i<MAX_INDEX;i+=chunk){const xs=await Promise.all(Array.from({length:chunk},(_,j)=>read(i+j))),end=xs.findIndex(x=>!x);out.push(...(end<0?xs:xs.slice(0,end)));if(end>=0)break;}return out;}
 const pH=p=>{const h=Number(p?.higher),l=Number(p?.lower);return h+l>0?h/(h+l):null;};
 
 // Ledger events trimmed to what the timelines read. The 2026-12-14 first poll followed an unlabelled ~23 h gap.
@@ -59,7 +61,7 @@ async function run(a,{now=Date.now(),log=()=>{}}={}){
  const finals=history(ROOT,at,{}),phi=X.dispersion(finals,from+"T08:00:00Z");sources.finals=finals.length;sources.dispersionMarkets=phi.size;log("finals");
  // Quotes before grades: their identity cache is released first.
  const clocks=new Map();
- const ledgerDays=days(LEDGER_START,today),base=await W.readJson(a,W.baseKey(LEDGER_START)),docsByDay=await pool(ledgerDays,6,async d=>[d,await W.readEvents(a,d)]);
+ const ledgerFrom=[LEDGER_START,day(today,-LEDGER_DAYS)].sort().at(-1),ledgerDays=days(ledgerFrom,today),base=await W.readJson(a,W.baseKey(ledgerFrom)),docsByDay=await pool(ledgerDays,6,async d=>[d,await W.readEvents(a,d)]);
  const {events,polls}=ledger(base,docsByDay),T=X.timelines(events,polls);sources.ledgerEvents=events.length;log("ledger");
  const {rows:grades}=await load(a,{lookbackDays:LOOKBACK,now:()=>new Date(now)});sources.grades=grades.length;log("grades");
  const done=grades.filter(r=>["higher","lower","push","tie"].includes(r.outcome)&&SPORTS.includes(r.sport));
@@ -74,16 +76,17 @@ async function run(a,{now=Date.now(),log=()=>{}}={}){
  // the early-line lane. Outcomes come only from grades and official finals.
  const picks=done.map(r=>pick(r,pH(r.probability),"baseline")),graded=new Map(done.map(r=>[offerClock(r),r]));
  for(const d of days(from,today))for(const s of await readSnapshots(a,d))for(const x of s.rows??[]){const g=graded.get(offerClock(x));if(!g||x.secondarySource||!(dt(s.readbackAt)<dt(x.startAt)))continue;for(const m of ["v1","v2","v3","v4","v5"])picks.push(pick(g,x.pHigher?.[m],m));}
- const final=new Map();for(const h of finals)if(dt(h.startAt)>=dt(LEDGER_START)){const k=X.propKey(h);final.set(k,final.has(k)&&final.get(k)!==h.value?null:h.value);}
- for(const d of ledgerDays)for(let i=0;i<5000;i++){const x=await W.readJson(a,W.PREFIX+"/"+d+"/scores/index/"+i+".json");if(!x)break;
-  for(const r of (await W.readJson(a,x.key))?.rows??[]){const v=r.playerId?final.get(X.propKey(r)):null;if(v==null||!(dt(r.asOf)<dt(r.startAt)))continue;
+ const final=new Map();for(const h of finals)if(dt(h.startAt)>=dt(ledgerFrom)){const k=X.propKey(h);final.set(k,final.has(k)&&final.get(k)!==h.value?null:h.value);}
+ for(const d of ledgerDays)for(const doc of await series(async i=>{const x=await W.readJson(a,W.PREFIX+"/"+d+"/scores/index/"+i+".json");return x&&(await W.readJson(a,x.key)??{rows:[]});},0)){
+  for(const r of doc.rows??[]){const v=r.playerId?final.get(X.propKey(r)):null;if(v==null||!(dt(r.asOf)<dt(r.startAt)))continue;
    const o=T.offers.get(r.platform+"|"+r.offerId);if(!o)continue;const row={...r,outcome:v>r.line?"higher":v<r.line?"lower":"push"};
    for(const m of ["v1","v4"])picks.push(pick(row,r.pHigher?.[m],"drop_"+m));}}
  const frozen=firstPicks(picks),C=X.clv(frozen,T,phi),bookClosing=X.bookClose(frozen,quotes,phi);sources.clv=C.counts;log("clv");
  // 4
  const M=X.moves(T,now),esports=[];sources.moves=M.counts;
  const E=require("./esports-new-prop-watch.cjs"),L=require("./collect-partner-esports.cjs").LEAGUES;
- for(const l of L){const caps=[];for(let i=1;i<20000;i++){const ix=await W.readJson(a,E.WATCH+l.title+"/index/"+i+".json");if(!ix)break;const c=await W.readJson(a,ix.captureKey);if(c)caps.push({at:ix.at,rows:c.rows.map(({projectionId,line,tier,stat,maps,eventStartsAt})=>({projectionId,line,tier,stat,maps,eventStartsAt}))});}
+ for(const l of L){const caps=await series(async i=>{const ix=await W.readJson(a,E.WATCH+l.title+"/index/"+i+".json");if(!ix)return null;const c=await W.readJson(a,ix.captureKey);
+   return {at:ix.at,rows:(c?.rows??[]).map(({projectionId,line,tier,stat,maps,eventStartsAt})=>({projectionId,line,tier,stat,maps,eventStartsAt}))};},1);
   esports.push(...X.esportsMoves(l.title,caps,now));}
  const soft=X.softReport([...M.rows,...esports]);log("moves");
  return {open,report:{kind:KIND,generatedAt:at,researchOnly:true,modelApproved:false,paidRequests:0,rule:X.RULE,from,sources,scan,noBook,shop,closingLineValue:X.clvReport(C.rows),bookClosing,softMarkets:soft}};
@@ -97,7 +100,7 @@ async function archive(a,{open,report},now=Date.now()){
  const base=PREFIX+"/"+X.slateOf(dt(report.generatedAt)),flags=open.flags.filter(f=>dt(f.startAt)>now+900000);
  return {flags:await keep(a,base+"/flags.json",{kind:"restricted_price_edge_flags_v1",generatedAt:report.generatedAt,writtenAt:new Date(now).toISOString(),rule:X.RULE,researchOnly:true,modelApproved:false,offers:open.offers,flags}),flagCount:flags.length,report:await keep(a,base+"/report.json",report)};
 }
-module.exports={run,ledger,pick,firstPicks,firstRows,openFlags,archive,validatePublic,KIND,PREFIX};
+module.exports={run,ledger,pick,firstPicks,firstRows,openFlags,archive,series,validatePublic,KIND,PREFIX};
 if(require.main===module)(async()=>{
  // GitHub can start a scheduled run hours late, so the capture windows are checked here too.
  const {protectedWindow}=require("./early-line-watch.cjs");

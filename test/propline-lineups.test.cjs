@@ -475,3 +475,22 @@ test("provider and native roster player IDs must not coerce containers into an e
  q.nfl[0].doc.games[0].espnEventId=[q.nfl[0].doc.games[0].espnEventId];
  assert.equal(S.normalize(q.doc,"NFL",[q.e],q.nfl,at).rows.length,0);
 });
+
+test("NHL confirmed goalie requires the unique source starter claim before roster filtering",()=>{
+ const fixture=nhl(),t=fixture.doc.games[0].teams[0];
+ for(const conflicting of [
+  {player_id:"nhl:999",player_name:"Unmatched Goalie",position:"G",role:"starting_goalie",status:"confirmed",since},
+  {player_id:"nhl:998",player_name:"Unmatched Goalie",position:"G",role:"starter",status:"confirmed",since},
+  {...t.players[0],player_id:"nhl:997",player_name:"Unmatched",position:undefined}
+ ]){
+  const x=structuredClone(fixture);x.doc.games[0].teams[0].players.push(conflicting);
+  const q=S.normalize(x.doc,"NHL",[x.e],[],at);
+  assert.equal(q.rows.filter(r=>r.team==="AAA"&&r.kind==="confirmed_goalie").length,0);
+  assert.equal(q.rows.filter(r=>r.team==="BBB"&&r.kind==="confirmed_goalie").length,1);
+  assert.ok(q.rows.some(r=>r.team==="AAA"&&r.providerRole==="active"&&r.positivePregameRosterVerified===true));
+  assert.ok(q.rows.every(r=>r.positiveParticipationVerified===false));
+  assert.equal(q.diagnostics.counts.nhl_goalie_source_claim_ambiguous_or_unverified,1);
+ }
+ const clean=structuredClone(fixture);clean.doc.games[0].teams[0].players.push({player_id:"nhl:999",player_name:"Backup Goalie",position:"G",role:"starter",status:"expected",since});
+ assert.equal(S.normalize(clean.doc,"NHL",[clean.e],[],at).rows.filter(r=>r.kind==="confirmed_goalie").length,2);
+});

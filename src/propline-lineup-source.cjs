@@ -119,6 +119,11 @@ function normalize(doc,sport,events,nfl,at){
    const five=entries.filter(x=>x.p.role==="starter"&&x.p.status==="confirmed");
    const completeFive=sport==="NBA"&&t.status==="confirmed"&&five.length===5&&t.players.filter(x=>x.role==="starter").length===5&&new Set(five.map(x=>x.player.playerId)).size===5;
    const goalie=entries.filter(x=>["starting_goalie","starter"].includes(x.p.role)&&x.p.status==="confirmed"&&String(x.player.position).toUpperCase()==="G");
+   // A competing explicit source goalie claim must not disappear merely
+   // because its roster identity or clock failed downstream normalization.
+   const sourceGoalies=sport==="NHL"&&t.status==="confirmed"?t.players.filter(p=>p.status==="confirmed"&&(p.role==="starting_goalie"||p.role==="starter"&&(String(p.position??"").toUpperCase()==="G"||goalie.some(x=>x.p===p)))):[];
+   const uniqueGoalie=goalie.length===1&&sourceGoalies.length===1&&sourceGoalies[0]===goalie[0].p;
+   if(sourceGoalies.length&&!uniqueGoalie)count("nhl_goalie_source_claim_ambiguous_or_unverified");
    for(const {p,player} of entries){
     const confirmed=t.status==="confirmed"&&p.status==="confirmed",pos=String(player.position??"").toUpperCase();
     let kind=null,role=null;
@@ -130,7 +135,7 @@ function normalize(doc,sport,events,nfl,at){
     if(confirmed&&sport==="NBA"&&completeFive&&p.role==="starter"){kind="nba_published_starter";role="starter";}
     if(confirmed&&sport==="NBA"&&completeFive&&p.role==="bench"){kind="nba_not_listed_starter";role="nonstarter";}
     if(confirmed&&sport==="NFL"&&p.role==="starter"&&pos&&((pos==="QB")===(String(p.position??"").toUpperCase()==="QB"))){kind=pos==="QB"?"announced_qb":"announced_starter";}
-    if(confirmed&&sport==="NHL"&&goalie.length===1&&goalie[0].player===player){kind="confirmed_goalie";}
+    if(confirmed&&sport==="NHL"&&uniqueGoalie&&goalie[0].player===player){kind="confirmed_goalie";}
     if(!kind&&rosterAvailable)kind="available";
     rows.push({sport,eventId:id,startAt:e.startAt,team:tm,playerId:String(player.playerId),position:player.position??null,providerRole:p.role,providerStatus:confirmed?"confirmed":"expected",kind,role,positivePregameRosterVerified:rosterAvailable,positiveParticipationVerified:false,reportedAt:p.since,observedAt:at,sourceGameId:String(g.source_game_id),identityDigests:e.identityProofs,...(match.nfl?{nflIdentityDigest:match.nfl.digest}:{})});
    }

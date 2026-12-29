@@ -5,13 +5,14 @@ const {archiveFrom}=require("./morning-board-identity-join.cjs");
 const {readGrades,finalsAsOfEachFreeze,attachSpecialTeams}=require("./evaluate-model-challengers.cjs");
 const {history}=require("./morning-paper-research.cjs");
 const {evaluateV2,validatePublic,V2_FILES}=require("../src/challenger-v2-evaluation.cjs");
+const {withReuse}=require("../src/evaluation-reuse.cjs");
 async function run(a,{now=()=>new Date(),lookbackDays=45,root=path.join(__dirname,"..")}={}){
  const t=Date.parse(now().toISOString()),at=new Date(t).toISOString();
  const {grades,docs}=await readGrades(a,t,lookbackDays);if(!docs)throw Error("no_settlement_archive");
  const finals=finalsAsOfEachFreeze(root,grades,at,history);await attachSpecialTeams(a,finals,at);
  const sha=require("node:crypto").createHash("sha256").update(Buffer.concat(V2_FILES.map(f=>fs.readFileSync(path.join(root,f))))).digest("hex").slice(0,16);
  const reg=JSON.parse(fs.readFileSync(path.join(root,"config/challenger-v2-reserve.json"),"utf8"));
- const out=evaluateV2(grades,finals,{generatedAt:at,reserve:{opensFrom:reg.opensFrom,frozenRevision:reg.frozenRevision,currentRevision:sha}});
+ const out=withReuse(()=>evaluateV2(grades,finals,{generatedAt:at,reserve:{opensFrom:reg.opensFrom,frozenRevision:reg.frozenRevision,currentRevision:sha}}));
  out.sources={settlementDocuments:docs,lookbackDays,officialFinals:finals.length};
  validatePublic(out);return out;
 }

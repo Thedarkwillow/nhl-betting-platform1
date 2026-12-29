@@ -1,10 +1,11 @@
 "use strict";
 // Loads archived BreakingPoint COD and CS2 match documents and publishes the aggregate kill-model backtest.
-// COD: finished-season manifests list completed match ids; each id's done-v2 marker names its archived document.
+// COD: finished-season manifests and the running season's list give completed match ids; each id's done-v2 marker names its archived document.
 // CS2: one owner-permitted listing request gives completed match ids; each id's done marker names its document.
 // Reads only the restricted archive plus at most one paced listing request; writes aggregate metrics only.
 const fs=require("node:fs");
 const {archiveFrom}=require("./morning-board-identity-join.cjs");
+const BP=require("./collect-breakingpoint-cod.cjs");
 const {evaluate,validatePublic}=require("../src/esports-kill-model.cjs");
 const BASE="morning/esports-breakingpoint-cod-v1",CS2_BASE=BASE.replace("cod","cs2");
 const ORIGIN="https://www.breakingpoint.gg";
@@ -27,7 +28,9 @@ async function codDocs(a,{seasons=Array.from({length:16},(_,i)=>2015+i)}={}){
  const ids=new Set();
  await pool(seasons,8,async s=>{
   for(const v of ["-cdl","-all"]){const m=await a.read(BASE+"/history/season-"+s+v+"-manifest-v2.json",{missingOk:true});
-   if(m){report.seasonsWithManifest++;for(const id of JSON.parse(m.toString()).matchIds??[])if(Number.isSafeInteger(id))ids.add(id);}}
+   if(m){report.seasonsWithManifest++;for(const id of JSON.parse(m.toString()).matchIds??[])if(Number.isSafeInteger(id))ids.add(id);continue;}
+   // No finished manifest: the season may still be running, with its own append-only list.
+   const r=await BP.runningIds(a,BP.runningPrefix(s,v));if(r.last){report.runningSeasons=(report.runningSeasons??0)+1;for(const id of r.ids)ids.add(id);}}
  });
  report.matchIds=ids.size;
  return {docs:await docsFor(a,[...ids],id=>BASE+"/history/done-v2/"+id+".json",report),report};

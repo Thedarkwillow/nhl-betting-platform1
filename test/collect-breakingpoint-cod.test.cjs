@@ -95,3 +95,24 @@ test("CS2 placeholder player stats (all zero on scored maps) are dropped, never 
  a.equal(g.games[0].playerStatsStatus,"not_populated_by_source");a.equal(g.games[1].playerStatsStatus,"populated");
  a.equal(g.players.filter(r=>r.gameNum===1).length,0);a.equal(g.players.filter(r=>r.gameNum===2).length,10);a.ok(g.players.every(r=>r.kills>0));
 });
+
+test("a season still being played is listed append-only, and the model history reads its matches",async()=>{
+ const {historical}=require("../scripts/collect-breakingpoint-cod.cjs"),{codDocs}=require("../scripts/evaluate-esports-kill-models.cjs");
+ const store=new Map(),a={putIfAbsent:async(k,b)=>{if(!store.has(k))store.set(k,b);},read:async k=>store.get(k)??null};
+ const listing={...listPP,allSeasons:[{id:2027,league_id:1,end_date:"2027-08-01",title:{name_short:"MW4"}}],
+  trpcState:{json:{queries:[...listPP.trpcState.json.queries,{queryKey:[["cached","matches","fetchMatchesPage"],{input:{seasonId:2027,status:"upcoming_live",cdlOnly:true,teamIds:[]}}],state:{data:{}}}]}}};
+ let completed=[1,2],broken=false;const res=(st,body)=>({status:st,arrayBuffer:async()=>Buffer.from(body)});
+ const client=async u=>{const url=new URL(u);
+  if(url.pathname==="/matches")return res(200,page(listing));
+  if(url.pathname.endsWith("fetchMatchesPage"))return broken?res(500,""):res(200,JSON.stringify({result:{data:{json:{data:completed.map(id=>({id,status:"complete",winner_id:10})),nextCursor:null}}}}));
+  const id=JSON.parse(url.searchParams.get("input")).json.matchId;
+  return res(200,JSON.stringify({result:{data:{json:{id,team_1_id:10,team_2_id:20,games:[{game_num:1,mode_id:1,map_id:5,player_stats:[{player_id:100,team_id:10,player_tag:"X",kills:30,deaths:22}]}]}}}}));};
+ const opts={client,pause:async()=>{},now:()=>new Date("2026-12-14T03:00:00Z")},lists=()=>[...store.keys()].filter(k=>k.includes("-running/")).length;
+ const r=await historical(a,opts);assert.equal(r.runningSeasonAdded,2);assert.equal(lists(),1);
+ assert.equal([...store.keys()].some(k=>k.includes("manifest")),false);
+ let h=await codDocs(a);assert.deepEqual([h.docs.map(d=>d.match.matchId).sort(),h.report.runningSeasons,h.report.seasonsWithManifest],[[1,2],1,0]);
+ await historical(a,opts);assert.equal(lists(),1,"unchanged list is not written again");
+ broken=true;await historical(a,opts);assert.equal(lists(),1,"an incomplete listing writes nothing");
+ broken=false;completed=[2,3];await historical(a,opts);assert.equal(lists(),2);
+ h=await codDocs(a);assert.deepEqual(h.docs.map(d=>d.match.matchId).sort(),[1,2,3]);
+});

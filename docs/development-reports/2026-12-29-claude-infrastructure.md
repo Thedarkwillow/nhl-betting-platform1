@@ -47,3 +47,12 @@ The daily briefing for today was already published (#1731), so this run followed
 - Neon public report intake 52604231043 failed with `OperationalError`. This is the same transfer-quota lock seen before, which lasts until 2027-01-01T00:00Z (`ci-20261222-neon-transfer-quota`). Nothing changed.
 - The cancelled "Early-line forecasts" and "Paper grade performance summary" runs in the last few hours were replaced by newer runs. Later runs are in progress or succeeded.
 - No open claude-infrastructure PR, and no other session is active in this lane.
+
+# 2026-12-29 claude-infrastructure (scheduled run 14:45 PT / 22:45Z)
+
+Follow-up on handoff `cg-20261228-record-final-delivery-progress`. The daily briefing for today was already published.
+
+- The record run dispatched at 12:46 PT, 52610441716, succeeded. Each tier sent 4 parts, with 0 failed and 0 unconfirmed. Dec 27: Goblin went to remaining 19/95 and Standard to 1/77. Dec 28: Goblin went to 76/84 and Standard to 46/50. Claimed + sent + remaining still equals each plan total.
+- All 8 `workflow_run` record runs since then (21:36Z–22:45Z) were `skipped`. Newer runs keep replacing the upstream "Multisport archived board model research" runs before they finish, as diagnosed at 12:45 PT. The hourly cron is still silent.
+- Repair: at 14:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52630378289 (`workflow_dispatch`, preview=false). It should finish Dec 27 Standard and move Dec 27 Goblin to 15/95. I made no cap, eligibility or schedule changes. The proposal to add a reliable trigger still waits for the coordinator to agree.
+- Other failures since 20:40Z are replaced `workflow_run` cancellations (Finals ingestion watchdog, Publish NHL Dashboard, board intake, paper summary). Neon stays locked by the transfer quota until 2027-01-01T00:00Z. There is no open claude-infrastructure PR.

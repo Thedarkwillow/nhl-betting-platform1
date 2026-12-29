@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-29T20:55:00Z",
+  "updatedAt": "2026-12-29T22:50:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -639,6 +639,20 @@
     "pr": "briefing PR (this branch)"
   },
   "scheduledCheckpoint": {
+    "at": "2026-12-29T22:50:00Z",
+    "task": "cg-20261228-record-final-delivery-progress: verified dispatched run 52610441716 and dispatched one more live record run",
+    "paths": [
+      "coordination/claude-infrastructure.json",
+      "docs/development-reports/2026-12-29-claude-infrastructure.md"
+    ],
+    "branch": "claude-infra/2026-12-29-1445-record-dispatch",
+    "lastVerified": "Record run 52610441716 (workflow_dispatch 20:46Z) succeeded: Dec27 Goblin remaining 19/95, Standard 1/77; Dec28 Goblin 76/84, Standard 46/50; 4 sent per tier, 0 failed, 0 unconfirmed. Every workflow_run record run since then (21:36Z-22:45Z) was skipped because the upstream board-intake runs keep being replaced.",
+    "running": [
+      "goblin-watchlist-record 52630378289 (workflow_dispatch at 22:46Z, live)"
+    ],
+    "next": "Read the job log for 52630378289: Dec27 Standard should reach remaining 0 with a final receipt and Dec27 Goblin should fall to 15. Make no cap or schedule changes; the reliable-trigger proposal still waits for coordinator agreement. Neon stays locked until 2027-01-01T00:00Z."
+  },
+  "previousCheckpoint": {
     "at": "2026-12-29T20:55:00Z",
     "task": "cg-20261228-record-final-delivery-progress: diagnosed the trigger stall and dispatched a live record run",
     "paths": [
@@ -651,19 +665,6 @@
       "goblin-watchlist-record 52610441716 (workflow_dispatch at 20:46Z, live)"
     ],
     "next": "Read the record job log for 52610441716 and later runs, and confirm Dec 27 reaches remaining 0 in both tiers with a final receipt. Make no cap or schedule changes. The proposal to add a reliable trigger is in the 2026-12-29 report and waits for coordinator agreement. Neon stays locked until 2027-01-01T00:00Z."
-  },
-  "previousCheckpoint": {
-    "at": "2026-12-29T02:58:00Z",
-    "task": "cg-20261227-supervisor-pre-capture-receipt",
-    "paths": [
-      "scripts/workflow-failure-supervisor.cjs",
-      "test/workflow-failure-supervisor.test.cjs",
-      "coordination/claude-infrastructure.json"
-    ],
-    "branch": "claude/infra-supervisor-mode-receipt-20261229",
-    "lastVerified": "node --test test/workflow-failure-supervisor.test.cjs 9/9 locally",
-    "running": [],
-    "next": "Merge after the supervisor workflow test passes; verify the next real readiness failure is classified genuine_failure with recovery not_applicable. Neon: still locked until 2027-01-01T00:00Z per NEON-TRANSFER-QUOTA checkpoint; no Neon work by the scheduled task."
   },
   "pendingRequests": [
     {

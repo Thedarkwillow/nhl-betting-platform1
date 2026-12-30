@@ -91,30 +91,31 @@ function goalieShiftCandidates(pbp,box,landing,shifts){
  }
  return out;
 }
-// Retain only one bounded exact PP-goal candidate per ordinary run, using
-// bytes already returned by authorized requests. This is a held research
-// packet, not complete strength reconciliation or a special-teams game.
-const candidateBase=id=>{if(!/^\d{4}02\d{4}$/.test(String(id)))throw Error("goalie_candidate_identity");return BASE+"/goalie-candidates/"+id;};
+// Retain only one bounded held-goal bundle per ordinary run, using bytes
+// already returned by authorized requests. Verified PP candidates and
+// unverified goal-strength diagnostics use distinct namespaces/contracts.
+// Neither is complete strength reconciliation or a special-teams game.
+const candidateBase=(id,diagnostic=false)=>{if(!/^\d{4}02\d{4}$/.test(String(id)))throw Error("goalie_candidate_identity");return BASE+(diagnostic?"/goalie-strength-diagnostics/":"/goalie-candidates/")+id;};
 const candidateNames=n=>["pbp",...Array.from({length:n},(_,i)=>"shift"+i),"event","box","landing"];
-function replayGoalieCandidate(id,data,at){
+function replayGoalieCandidate(id,data,at,diagnostic=false){
  const pbp=JSON.parse(data.pbp),expected=toiExpected(pbp,id);
  if(!expected||!(Date.parse(expected.startAt)<Date.parse(at)))throw Error("goalie_candidate_identity");
  const pages=candidateNames(Object.keys(data).length-4).filter(k=>k.startsWith("shift")).map(k=>JSON.parse(data[k]));
  const shifts=validateShiftPages(pages,Number(id)).filter(r=>r.typeCode===517);
  const rec=reconstruct(pbp,shifts);
  try{verifiedSummary(data,pbp,expected,rec,shifts);}catch(e){
-  if(e.proofDetail==="goalie_blank_total_pp_blank"&&e.goalieShiftCandidates?.exact_goalie_shift_and_goal_pp>0)return e.goalieShiftCandidates;
+  if(e.proofDetail==="goalie_blank_total_pp_blank"&&(diagnostic?e.goalieShiftCandidates?.goal_strength_unverified>0:e.goalieShiftCandidates?.exact_goalie_shift_and_goal_pp>0))return e.goalieShiftCandidates;
  }
  throw Error("goalie_candidate_replay");
 }
 // This reader proves only the exact still-held candidate, not a complete
 // workload. Never expose source contents or use it as a game archive.
-async function readGoalieCandidate(archive,id,at){
- const base=candidateBase(id),rb=await archive.read(base+"/receipt.json",{missingOk:true});
+async function readHeldGoalieBundle(archive,id,at,diagnostic=false){
+ const base=candidateBase(id,diagnostic),rb=await archive.read(base+"/receipt.json",{missingOk:true});
  if(!rb)return null;
  if(!Buffer.isBuffer(rb)||rb.length>8192)throw Error("goalie_candidate_receipt");
  const r=JSON.parse(rb),names=Object.keys(r.sources??{}),count=names.length-4;
- if(r.kind!=="nhl_goalie_shift_candidate_v1"||r.gameId!==String(id)||r.candidateOnly!==true||r.qualified!==false||count<1||count>10||
+ if(r.kind!==(diagnostic?"nhl_goalie_strength_diagnostic_v1":"nhl_goalie_shift_candidate_v1")||(diagnostic?r.diagnosticOnly!==true:r.diagnosticOnly!==undefined)||r.gameId!==String(id)||r.candidateOnly!==true||r.qualified!==false||count<1||count>10||
    JSON.stringify(names)!==JSON.stringify(candidateNames(count))||!digestOk(r.bundleDigest)||sha(Buffer.from(JSON.stringify(r.sources)))!==r.bundleDigest||
    !(Date.parse(r.observedAt)<=Date.parse(r.readbackAt)&&Date.parse(r.readbackAt)<=Date.parse(at))||
    names.some(k=>!digestOk(r.sources[k]?.sha256)||!Number.isSafeInteger(r.sources[k]?.bytes)||r.sources[k].bytes<1||r.sources[k].bytes>2e6)||
@@ -122,24 +123,28 @@ async function readGoalieCandidate(archive,id,at){
  const data={};
  for(const k of names){const x=r.sources[k],b=await archive.read(base+"/"+k+"-"+x.sha256);
   if(!Buffer.isBuffer(b)||b.length!==x.bytes||sha(b)!==x.sha256)throw Error("goalie_candidate_digest");data[k]=b;}
- return {bundleDigest:r.bundleDigest,candidateOnly:true,qualified:false,counts:replayGoalieCandidate(id,data,r.observedAt)};
+ return {bundleDigest:r.bundleDigest,candidateOnly:true,qualified:false,...(diagnostic?{diagnosticOnly:true}:{}),counts:replayGoalieCandidate(id,data,r.observedAt,diagnostic)};
 }
-async function retainGoalieCandidate(archive,id,pbpBytes,shiftBytes,summary,now){
+// One distinct diagnostic namespace for the actually observed strength
+// mismatch. No diagnostic packet is admissible as a verified PP candidate.
+const readGoalieCandidate=(archive,id,at)=>readHeldGoalieBundle(archive,id,at,false);
+const readGoalieStrengthDiagnostic=(archive,id,at)=>readHeldGoalieBundle(archive,id,at,true);
+async function retainGoalieCandidate(archive,id,pbpBytes,shiftBytes,summary,now,diagnostic=false){
  const data={pbp:pbpBytes,...Object.fromEntries(shiftBytes.map((b,i)=>["shift"+i,b])),event:summary.event,box:summary.box,landing:summary.landing};
- const entries=Object.entries(data),base=candidateBase(id);
+ const entries=Object.entries(data),base=candidateBase(id,diagnostic);
  if(!shiftBytes.length||shiftBytes.length>10||entries.some(([,b])=>!Buffer.isBuffer(b)||!b.length||b.length>2e6)||entries.reduce((n,[,b])=>n+b.length,0)>8e6)throw Error("goalie_candidate_size");
  const sources=Object.fromEntries(entries.map(([k,b])=>[k,{sha256:sha(b),bytes:b.length}])),bundleDigest=sha(Buffer.from(JSON.stringify(sources)));
- const kind="nhl_goalie_shift_candidate_v1",receiptKey=base+"/receipt.json",observedAt=now();
+ const kind=diagnostic?"nhl_goalie_strength_diagnostic_v1":"nhl_goalie_shift_candidate_v1",receiptKey=base+"/receipt.json",observedAt=now();
  if(!Number.isFinite(Date.parse(observedAt)))throw Error("goalie_candidate_clock");
- replayGoalieCandidate(id,data,observedAt);
+ replayGoalieCandidate(id,data,observedAt,diagnostic);
  // First immutable per-game candidate wins. Do not store another variant or
  // repeat writes when the existing receipt is corrupt or conflicts.
- const existing=await readGoalieCandidate(archive,id,observedAt);
+ const existing=await readHeldGoalieBundle(archive,id,observedAt,diagnostic);
  if(existing){if(existing.bundleDigest!==bundleDigest)throw Error("goalie_candidate_conflict");return "reused";}
  for(const [name,b] of entries)await immutable(archive,base+"/"+name+"-"+sources[name].sha256,b);
  const readbackAt=now();
  if(!(Date.parse(observedAt)<=Date.parse(readbackAt)))throw Error("goalie_candidate_clock");
- await immutable(archive,receiptKey,Buffer.from(JSON.stringify({kind,gameId:String(id),candidateOnly:true,qualified:false,sources,bundleDigest,observedAt,readbackAt})+"\n"));
+ await immutable(archive,receiptKey,Buffer.from(JSON.stringify({kind,gameId:String(id),candidateOnly:true,qualified:false,...(diagnostic?{diagnosticOnly:true}:{}),sources,bundleDigest,observedAt,readbackAt})+"\n"));
  return "stored";
 }
 function verifiedSummary(raw,pbp,expected,rec,shifts){
@@ -191,7 +196,7 @@ const SEASON_GAMES=1312,FINAL=new Set(["FINAL","OFF"]);
 const gameKey=id=>BASE+"/"+id+".json";
 async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=40,maxRequests=200,delayMs=2500,now=()=>new Date().toISOString()}){
  const out={kind:"nhl_special_teams_archive_run_v1",stored:0,alreadyArchived:0,notFinal:0,shiftsNotPublished:0,recentlyUnpublishedSkipped:0,seasonsSkippedForUnpublishedShifts:[],failures:{},requests:0,stoppedBy:null,perSeason:{},
-  requestsByStage:{},failuresByStage:{},officialToiFallback:{attempted:0,verified:0,retainedSources:0,liveSources:0,failures:{},failureDetails:{},failureProofDetails:{},goalieShiftCandidates:{},goalieProofRetained:0,goalieProofReused:0,goalieProofRetentionFailed:0},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
+  requestsByStage:{},failuresByStage:{},officialToiFallback:{attempted:0,verified:0,retainedSources:0,liveSources:0,failures:{},failureDetails:{},failureProofDetails:{},goalieShiftCandidates:{},goalieProofRetained:0,goalieProofReused:0,goalieProofRetentionFailed:0,goalieStrengthDiagnosticRetained:0,goalieStrengthDiagnosticReused:0,goalieStrengthDiagnosticRetentionFailed:0},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
  // Unpublished shifts and HTTP 400 have different evidence. A 400 is not proof a game or stat is absent.
  const RETRY_DAYS=3,UNPUBLISHED_STREAK=10,BAD_REQUEST_LIMIT=3,BAD_REQUEST_MS=72*3600000,day=d=>String(d).slice(0,10);
  const sourceStages=new Set(["pbp","shifts","official_toi"]);
@@ -270,8 +275,9 @@ async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],ma
       rc=proof.reconciliation;officialTotalsSource="nhl_verified_event_summary";
       officialTotalsEvidence={digests,...(existing?{receiptDigest:existing.receiptDigest,receiptReadbackAt:existing.readbackAt}:{}),source:existing?"retained_verified_pp_workload":"official_event_summary_box_landing"};
       diag.verified++;diag[existing?"retainedSources":"liveSources"]++;failure("official_toi","http_400");
-     }catch(f){const k=/^[a-z0-9_]+$/.test(f.message)?f.message:"fallback_unverified";diag.failures[k]=(diag.failures[k]??0)+1;require("../src/nhl-power-play-evidence.cjs").countFailureDetail(diag.failureDetails,f,diag.failureProofDetails);for(const [k,v] of Object.entries(f.goalieShiftCandidates??{}))diag.goalieShiftCandidates[k]=(diag.goalieShiftCandidates[k]??0)+v;if(!out.stoppedBy&&raw&&f.goalieShiftCandidates?.exact_goalie_shift_and_goal_pp>0&&diag.goalieProofRetained+diag.goalieProofReused+diag.goalieProofRetentionFailed===0){
-       try{const disposition=await retainGoalieCandidate(archive,id,pbpBytes,shiftBytes,raw,now);diag[disposition==="stored"?"goalieProofRetained":"goalieProofReused"]++;}catch{diag.goalieProofRetentionFailed++;}
+     }catch(f){const k=/^[a-z0-9_]+$/.test(f.message)?f.message:"fallback_unverified";diag.failures[k]=(diag.failures[k]??0)+1;require("../src/nhl-power-play-evidence.cjs").countFailureDetail(diag.failureDetails,f,diag.failureProofDetails);for(const [k,v] of Object.entries(f.goalieShiftCandidates??{}))diag.goalieShiftCandidates[k]=(diag.goalieShiftCandidates[k]??0)+v;if(!out.stoppedBy&&raw&&(f.goalieShiftCandidates?.exact_goalie_shift_and_goal_pp>0||f.goalieShiftCandidates?.goal_strength_unverified>0)&&diag.goalieProofRetained+diag.goalieProofReused+diag.goalieProofRetentionFailed+diag.goalieStrengthDiagnosticRetained+diag.goalieStrengthDiagnosticReused+diag.goalieStrengthDiagnosticRetentionFailed===0){
+       const diagnostic=!(f.goalieShiftCandidates?.exact_goalie_shift_and_goal_pp>0),prefix=diagnostic?"goalieStrengthDiagnostic":"goalieProof";
+       try{const disposition=await retainGoalieCandidate(archive,id,pbpBytes,shiftBytes,raw,now,diagnostic);diag[prefix+(disposition==="stored"?"Retained":"Reused")]++;}catch{diag[prefix+"RetentionFailed"]++;}
       }if(out.stoppedBy)throw f;throw e;}
     }
     stage="archive";const bytes=Buffer.from(JSON.stringify({kind:"nhl_special_teams_game_v1",gameId:String(id),observedAt:now(),source:officialTotalsSource==="nhl_skater_timeonice"?"official NHL play-by-play, shiftcharts and skater timeonice":"official NHL play-by-play, shiftcharts and exact verified Event Summary",...rec,reconciliation:rc,officialTotalsSource,...(officialTotalsEvidence?{officialTotalsEvidence}:{})})+"\n");
@@ -321,5 +327,5 @@ if(require.main===module&&process.argv[2]==="archive"){
   if(outFile){const b=Buffer.from(JSON.stringify(r));fs.writeFileSync(outFile,b);}
   console.log(JSON.stringify({...summarize(r),digest:sha(Buffer.from(JSON.stringify(r)))}));}).catch(()=>{console.error("special-teams collection unavailable");process.exitCode=1;});
 }
-module.exports={readGoalieCandidate,goalieShiftCandidates,runArchive,gameKey,run,reconstruct,reconcileOfficial,summarize,gameIds,probe};
+module.exports={readGoalieCandidate,readGoalieStrengthDiagnostic,goalieShiftCandidates,runArchive,gameKey,run,reconstruct,reconcileOfficial,summarize,gameIds,probe};
 

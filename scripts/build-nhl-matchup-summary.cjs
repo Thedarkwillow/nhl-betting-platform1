@@ -3,10 +3,13 @@ const fs=require('node:fs'),{createHash}=require('node:crypto');
 const teams={1:'NJD',2:'NYI',3:'NYR',4:'PHI',5:'PIT',6:'BOS',7:'BUF',8:'MTL',9:'OTT',10:'TOR',12:'CAR',13:'FLA',14:'TBL',15:'WSH',16:'CHI',17:'DET',18:'NSH',19:'STL',20:'CGY',21:'COL',22:'EDM',23:'VAN',24:'ANA',25:'DAL',26:'LAK',28:'SJS',29:'CBJ',30:'MIN',52:'WPG',54:'VGK',55:'SEA',68:'UTA'};
 function parse(raw,observedAt){
  const d=JSON.parse(raw),seen=new Set();
- if(d.total!==32||d.data?.length!==32||!Number.isFinite(Date.parse(observedAt)))throw Error('Incomplete NHL team summary');
+ if(d?.total!==32||!Array.isArray(d.data)||d.data.length!==32||!Number.isFinite(Date.parse(observedAt)))throw Error('Incomplete NHL team summary');
  const rows=d.data.map(r=>{
-  const a=teams[r.teamId],g=r.gamesPlayed,fo=r.goalsFor,fa=r.goalsAgainst,sf=r.shotsForPerGame,sa=r.shotsAgainstPerGame;
-  if(!a||seen.has(a)||r.seasonId!==20262027||!Number.isInteger(g)||g<5||g>82||
+  if(!r||typeof r!=="object"||Array.isArray(r))throw Error('Invalid NHL official team summary row');
+  const id=r.teamId;
+  const exactId=Number.isSafeInteger(id)&&id>0||typeof id==="string"&&/^[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id));
+  const a=exactId&&Object.hasOwn(teams,id)?teams[id]:null,g=r.gamesPlayed,fo=r.goalsFor,fa=r.goalsAgainst,sf=r.shotsForPerGame,sa=r.shotsAgainstPerGame;
+  if(!a||seen.has(a)||r.seasonId!==20262027||(r.gameTypeId!==undefined&&r.gameTypeId!==2&&r.gameTypeId!=="2")||!Number.isInteger(g)||g<5||g>82||
     ![fo,fa].every(n=>Number.isSafeInteger(n)&&n>=0)||![sf,sa,r.goalsForPerGame,r.goalsAgainstPerGame].every(n=>Number.isFinite(n)&&n>=0)||
     Math.abs(r.goalsForPerGame-fo/g)>.001||Math.abs(r.goalsAgainstPerGame-fa/g)>.001||
     ![r.powerPlayPct,r.penaltyKillPct].every(n=>Number.isFinite(n)&&n>=0&&n<=1))throw Error('Invalid NHL official team summary row');

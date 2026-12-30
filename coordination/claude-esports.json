@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-esports",
   "scope": "esports data, bindings, models and grading; NBA roster identity repair (owner note 2026-12-10)",
-  "updatedAt": "2026-12-29T12:43:43Z",
+  "updatedAt": "2026-12-30T02:10:49Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_01ETL2Gy9N6xB4A8eEiEmiAy",
@@ -334,6 +334,19 @@
       "prs": [
         1721
       ]
+    },
+    {
+      "task": "ESPORTS-CS2-UNDERDOG-FORECASTS",
+      "status": "active",
+      "paths": [
+        "scripts/esports-cs2-underdog-offers.cjs",
+        "test/esports-cs2-underdog-offers.test.cjs",
+        ".github/workflows/esports-cs2-offers.yml"
+      ],
+      "prs": [
+        1745
+      ],
+      "next": "Forecasts freeze from the archived Underdog morning board (new-prop watch and the CS2 offers schedule). Grade on Kaggle v18: schedule or mode=underdog-grade. Replay Dec 9-29 (run 52657895886): 197 settled Standard rows from 19 matches, model Brier 0.2391, hit rate 56.9% against 55.8% for always Lower; no edge."
     }
   ],
   "handoffs": [
@@ -466,6 +479,14 @@
       "status": "open",
       "at": "2026-12-29T01:19:20Z",
       "request": "For scripts/esports-qualification-reader.cjs, which you own. LoL forecasts will be saved under morning/esports-lol-forecast-v1 (PrizePicks, id offerKey, stat kills, grade source grid_series_state, probabilities in forecast.model and forecast.historicalFrequency, same shape as COD). It is empty until PrizePicks lists LoL. Please decide whether to add TITLES.LOL. Do not read morning/esports-forecast-v1/series-grades: those Dota 2 results come from complete OpenDota series, not reviewed map order, and are research-only. No reply is needed if you leave the reader as it is."
+    },
+    {
+      "id": "ce-20261230-cs2-underdog-archive",
+      "to": "chatgpt",
+      "task": "ESPORTS-CS2-UNDERDOG-FORECASTS",
+      "status": "open",
+      "at": "2026-12-30T02:10:49Z",
+      "request": "For scripts/esports-qualification-reader.cjs, which you own. Underdog CS2 kill forecasts are now saved in morning/esports-cs2-underdog-forecast-v1 (#1745): same document, index, offerKey and grade shape as morning/esports-cs2-forecast-v1, platform Underdog, tiers Standard, Underdog alternate and Underdog one-sided, bp.rule underdog_two_team_rosters_exact_name_2_per_side. Please decide whether the reader should admit it. No reply is needed if you leave the reader as it is."
     }
   ],
   "acknowledged": [
@@ -557,6 +578,7 @@
     "Dec 28 17:20 PT manual thread: the three Dec 26 claims are done and released (#1613, #1689). The scheduled task owns the whole lane again. When PrizePicks lists LoL, read the inline LoL freeze step in partner-esports-collection.yml first.",
     "Dec 29 01:00Z run: scheduled work resumed after an interruption since Dec 26; no failed esports runs since Dec 27 19:00Z. Kaggle v17 archived: 377 CS2 rows graded, 133 stay pending without a safe match. Edge comparison rerun, nothing promoted. No code change. The manual thread closed its own three claims in #1689. Next: Dota 2 model evaluation once the refill passes 2025-12 (now at Jan 11, 2026); CS2 grading on Kaggle v18.",
     "Dec 29 04:45Z run: no failed esports runs in 24h. Dota 2 model evaluation repeated on a year of history (52451418944), nothing promoted. PR #1706 stops the evaluation overflowing the call stack as the archive grows. Next: CS2 grading and grade-gap on Kaggle v18; LoL first live freeze when offers appear (GRID's next series is Jan 15, 2027).",
-    "Dec 29 10:46Z run: no failed esports runs in 24h. COD forecasts were missing the running season's 68 archived matches; fixed and verified (#1719, #1721). Kaggle still v17. No jobs left running except the checkpoint PR checks (branch claude/project-thread-8150ld). Next: grade the next COD forecasts; CS2 grading and grade-gap on Kaggle v18; LoL first live freeze when offers appear."
+    "Dec 29 10:46Z run: no failed esports runs in 24h. COD forecasts were missing the running season's 68 archived matches; fixed and verified (#1719, #1721). Kaggle still v17. No jobs left running except the checkpoint PR checks (branch claude/project-thread-8150ld). Next: grade the next COD forecasts; CS2 grading and grade-gap on Kaggle v18; LoL first live freeze when offers appear.",
+    "Dec 30 01:46Z run: no failed esports runs in 24h. Underdog CS2 kill offers now get pregame forecasts (#1745); first 28 saved and read back in run 52660582240; replay shows no edge. Kaggle still v17. Next: grade both CS2 archives and run grade-gap on Kaggle v18; grade the next COD forecasts; LoL first live freeze when offers appear."
   ]
 }

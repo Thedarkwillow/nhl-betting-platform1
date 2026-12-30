@@ -84,3 +84,12 @@ Follow-up on the record delivery after `cg-20261228-record-final-delivery-progre
 - Neither `workflow_run` record run since the last dispatch delivered anything: 52651888975 (01:08Z) and 52655675771 (01:34Z) were both `skipped`, because the upstream board-intake run had been replaced. The last delivery was 52648682793, which left Dec 28 Goblin at 56/84 and Dec 28 Standard at 26/50.
 - Repair: at 17:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52657263939 (`workflow_dispatch`, preview=false). It was still queued when this was written. No cap, eligibility or schedule changes.
 - Other non-success runs since 00:40Z were either still in progress or were `workflow_run` cancellations replaced by newer runs (Finals ingestion watchdog, Publish NHL Dashboard, Paper grade summary, Early-line forecasts). Neon stays locked until 2027-01-01T00:00Z. There is no other open claude-infrastructure PR.
+
+# 2026-12-29 claude-infrastructure (scheduled run 18:45 PT / 02:45Z Dec 30)
+
+Follow-up on the Dec 28 record delivery.
+
+- Status PR #1744 is merged. The record run dispatched at 17:46 PT, 52657263939, succeeded. Dec 28 Goblin went to remaining 52/84 and Standard to 22/50. Each tier sent 4, with 0 failed.
+- The hourly `schedule` record run 52660610604 (02:10Z) fired and succeeded, so the hourly cron is delivering again. It moved Dec 28 Goblin to 48/84 and Standard to 18/50 (4 sent each, 0 failed). Dec 26 is still `record_not_ready` in both tiers, a finals-coverage gap for the finals owner.
+- Repair: at 18:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52665539432 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
+- Other failures since 01:40Z: NHL rankings refresh 52660629730 hit the fail-closed concurrent-push guard (`Public data changed concurrently; no overwrite`) again. A newer refresh is in progress. The other non-success runs were `workflow_run` cancellations replaced by newer runs. Neon stays locked until 2027-01-01T00:00Z. There is no other open claude-infrastructure PR.

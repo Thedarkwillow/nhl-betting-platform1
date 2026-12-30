@@ -76,3 +76,11 @@ Follow-up on handoff `cg-20261228-record-final-delivery-progress`.
 - Repair: at 16:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52648682793 (`workflow_dispatch`, preview=false). It should finish Dec 27 Goblin. No cap, eligibility or schedule changes.
 - Other failures since 23:40Z are cancellations replaced by newer runs (Early-line forecasts, Full regression suite, NBA lineup backup, near-game lineup pull, V5 role context). Neon stays locked until 2027-01-01T00:00Z. There is no other open claude-infrastructure PR.
 - Result: run 52648682793 succeeded. **Dec 27 Goblin is final**: remaining 0/95 (3 sent, 0 failed) with `record_final_confirmed`. With Dec 27 Standard already final, the Dec 27 final record is delivered for both tiers, which is the acceptance evidence for `cg-20261228-record-final-delivery-progress`; the sender can close it. Dec 28 Goblin is at 56/84 and Standard at 26/50.
+
+# 2026-12-29 claude-infrastructure (scheduled run 17:45 PT / 01:45Z Dec 30)
+
+Follow-up on the record delivery after `cg-20261228-record-final-delivery-progress` (the Dec 27 final record was delivered for both tiers).
+
+- Neither `workflow_run` record run since the last dispatch delivered anything: 52651888975 (01:08Z) and 52655675771 (01:34Z) were both `skipped`, because the upstream board-intake run had been replaced. The last delivery was 52648682793, which left Dec 28 Goblin at 56/84 and Dec 28 Standard at 26/50.
+- Repair: at 17:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52657263939 (`workflow_dispatch`, preview=false). It was still queued when this was written. No cap, eligibility or schedule changes.
+- Other non-success runs since 00:40Z were either still in progress or were `workflow_run` cancellations replaced by newer runs (Finals ingestion watchdog, Publish NHL Dashboard, Paper grade summary, Early-line forecasts). Neon stays locked until 2027-01-01T00:00Z. There is no other open claude-infrastructure PR.

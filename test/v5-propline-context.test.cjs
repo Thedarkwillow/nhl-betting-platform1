@@ -49,3 +49,21 @@ t("a verified newer empty odds snapshot cannot revive the boundary quote",async(
  f.put(at,at,[],at);
  a.equal((await V.lookup(f.archive,[o])).forOffer(o),null);
 });
+
+t("equivalent offer clocks consume one capped archive lookup and retain the next distinct cutoff",async()=>{
+ const f=fixture();f.put("2026-12-20T22:30:00Z","2026-12-20T22:43:00Z");
+ const equivalent={...o,asOf:"2026-12-20T14:45:00-08:00"},older={...o,asOf:"2026-12-20T22:44:00Z"};
+ const result=await V.lookup(f.archive,[o,equivalent,older],g=>g.asOf,{limit:2});
+ a.equal(result.diagnostics.candidateClocks,2);a.equal(result.diagnostics.omittedByLimit,0);a.equal(result.diagnostics.requested,2);
+ for(const offer of [o,equivalent,older])a.equal(result.forOffer(offer)?.bookCount,2);
+ a.equal(result.forOffer(equivalent).observedAt,equivalent.asOf);
+});
+
+t("verified receipts distinguish exact offer rejection stages without changing matching",async()=>{
+ const f=fixture();f.put(at,at);
+ const result=await V.lookup(f.archive,[o]);
+ a.equal(result.forOffer(o).bookCount,2);
+ for(const change of [{eventId:"other"},{playerId:"wrong"},{market:"assists"},{line:1.5},{period:"first_period"},{startAt:"2026-12-21T03:00:00Z"}])a.equal(result.forOffer({...o,...change}),null);
+ a.deepEqual(result.diagnostics.offerStages.NHL,{matched:1,event_unmatched:1,player_team_unmatched:1,market_unmatched:1,line_unmatched:1,offer_contract:1,clock_or_receipt_unverified:1});
+ a.equal(result.diagnostics.offerChecks.NHL.exact_quote_unmatched,6);
+});

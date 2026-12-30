@@ -1418,10 +1418,9 @@
     ],
     "branch": "claude/project-thread-cpl4hx",
     "lastVerified": "Real-archive in-memory replay 52842170319: 23 of 26 targets accepted, 35 player rows withheld. Local tests pass.",
-    "running": [
-      52815460509
-    ],
-    "nextSafeStep": "Read the first shot-zone intake on merged code, V4 report 52815460509, and the first 06 or 09 PT NBA freeze with trackingShotZoneCoverage.",
+    "running": [],
+    "accepted": "#1741 V4 half: full V4 report 52815460509 finished on code with #1741 (report job success 2026-12-30T21:21Z).",
+    "nextSafeStep": "Read the first shot-zone intake on merged code and the first 06 or 09 PT NBA freeze with trackingShotZoneCoverage.",
     "previous": {
       "at": "2026-12-30T18:45:07Z",
       "task": "NBA tracking shot-zone rejection counts",

@@ -42,4 +42,4 @@ Acceptance: the first intake run on merged code (12:55 or 20:55 PT) reports abou
 - `scripts/esports-qualification-reader.cjs` and its test are released to ChatGPT (cg-20261230-cs2-ud-coverage-reader).
 - Five watchlist picks (December 26 and 28) show no final, though the forecast backlog has none overdue. Handed to Infrastructure
   (cm-20261230-watchlist-five-overdue).
-- V4 report 52815460509 (#1741, V4 half) has four of five parts done and is still running.
+- V4 report 52815460509 finished at 21:21 UTC on code with #1741, so both halves of #1741 are accepted.

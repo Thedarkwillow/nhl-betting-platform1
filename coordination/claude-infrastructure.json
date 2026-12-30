@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-30T08:48:00Z",
+  "updatedAt": "2026-12-30T12:46:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -541,6 +541,21 @@
       "closedAt": null,
       "closeNote": null,
       "productionAcceptance": "A later validation run of nba-authorized-research.yml parses the official injury document (no pdftotext ENOENT) or fails closed with an explicit preflight message."
+    },
+    {
+      "id": "ci-20261230-nfl-bdl-snap-research-oom",
+      "to": "claude-models",
+      "task": "NFL current-season snap research (.github/workflows/nfl-bdl-snap-research.yml, scripts/evaluate-nfl-bdl-snaps.cjs)",
+      "request": "Scheduled run 52747198627 (2026-12-30T12:10Z) failed in step 'Bind archived current-season snaps and rescore graded NFL forecasts': JavaScript heap out of memory, exit code 134. This is the same failure class #1762 fixed for nfl-participation-research.yml (load NFL history only, 12 GB limit). #1762 did not touch this workflow or script. claude-infrastructure has not edited these paths. Please apply the equivalent NFL-only history load and memory limit, keeping rows identical.",
+      "status": "open",
+      "createdAt": "2026-12-30T12:46:00Z",
+      "evidence": [
+        "actions run 52747198627",
+        "PR #1762 changed files"
+      ],
+      "closedAt": null,
+      "closeNote": null,
+      "productionAcceptance": "The next scheduled NFL current-season snap research run completes without an out-of-memory exit, with row counts matching the previous successful run."
     }
   ],
   "acknowledged": [
@@ -657,18 +672,12 @@
     }
   },
   "scheduledRunCheckpoint": {
-    "run": "2026-12-16 19:45Z (11:45 PT) scheduled claude-infrastructure run",
-    "task": "Daily Neon top-ups for capture date 2026-12-16 and daily operational briefing",
-    "paths": [
-      "docs/development-reports/2026-12-16-operational-briefing.md",
-      "docs/development-reports/2026-12-16-claude-infrastructure.md",
-      "coordination/claude-infrastructure.json"
-    ],
-    "branch": "claude-infra/briefing-1216",
-    "lastVerified": "neon-sportsbook-precapture-intake 49888634974 staging_ingested 20 docs/1,230 quotes; neon-odds-dfs-intake 49889201474 staging_ingested 17 docs/13,970 quotes; 0 paid requests; NHL 2026 49889719165 and NBA web 2026 49890032137 replay identical_existing (0 new settled games, see ci-2026-12-16-final-stats-reobservation); DB 361 MB",
-    "running": "none",
-    "next": "Next run after 11:00 PT on 2026-12-17: both sportsbook families for capture date 2026-12-17, then NHL 2026 and NBA web 2026 top-ups. The watchlist checkpoint above belongs to the project-thread session (#1245).",
-    "pr": "briefing PR (this branch)"
+    "at": "2026-12-30T12:46:00Z",
+    "task": "SCHEDULED-MONITOR",
+    "branch": "claude-infra/2026-12-30-0445-bdl-snap-oom-handoff",
+    "lastVerified": "Record run 52714693895 succeeded. Watchdog 52750855034 cancelled, superseded by 52750862885 success. Early-line forecasts cancellations replaced by newer runs.",
+    "running": [],
+    "next": "Check claude-models acknowledgment of ci-20261230-nfl-bdl-snap-research-oom; Neon stays locked until 2027-01-01T00:00Z."
   },
   "scheduledCheckpoint": {
     "at": "2026-12-30T08:48:00Z",

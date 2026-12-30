@@ -102,18 +102,31 @@ test("production shot intake uses the retained reconciled history and requests n
  const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{sha}=require("../scripts/morning-board-identity-join.cjs"),{collect}=require("../scripts/nba-shot-zone-paper.cjs");
  const root=fs.mkdtempSync(path.join(os.tmpdir(),"shots-")),dir=path.join(root,"research/pickfinder-public-validation-v1/nba-final-history"),now="2026-12-20T21:00:00.000Z",startAt="2026-12-18T00:00:00Z";fs.mkdirSync(dir,{recursive:true});
  const m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,v)=>!m.has(k)&&!!m.set(k,v)},H="morning/nba-espn-history-v1/";
- const add=(gameId,change=x=>x)=>{
-  const official=Buffer.from(JSON.stringify({kind:"nba_official_web_final_history_v1",gameId,startAt,capturedAt:"2026-12-18T06:00:00Z",officialFinalClockVerified:true,scheduleEvidence:{independentResponseSha256:digest},sourceUrl:"https://www.nba.com/game/was-vs-orl-00"+gameId+"/box-score",rows:[]}));
+ const add=(gameId,change=x=>x,officialRows=x=>x)=>{
+  const players=["ORL","WAS"].flatMap((team,j)=>Array.from({length:5},(_,i)=>({playerId:String(gameId%100*100+j*10+i),team,zones:i?[[2,1],[0,0],[0,0],[1,1],[0,0]]:null,fga:i?3:0,fgm:i?2:0,tpa:i?1:0,ftm:1,pts:i?6:1,tpm:i?1:0})));
+  const rows=officialRows(players.map(p=>({playerId:Number(p.playerId),team:p.team,appeared:true,points:p.pts,threePointersMade:p.tpm,fieldGoalsAttempted:p.fga,fieldGoalsMade:p.fgm,threePointersAttempted:p.tpa,freeThrowsMade:p.ftm})));
+  const official=Buffer.from(JSON.stringify({kind:"nba_official_web_final_history_v1",gameId,startAt,capturedAt:"2026-12-18T06:00:00Z",officialFinalClockVerified:true,scheduleEvidence:{independentResponseSha256:digest},sourceUrl:"https://www.nba.com/game/was-vs-orl-00"+gameId+"/box-score",rows}));
   fs.writeFileSync(path.join(dir,sha(official)+".json"),official);
-  const players=["ORL","WAS"].flatMap((team,j)=>Array.from({length:5},(_,i)=>({playerId:String(gameId%100*100+j*10+i),team,zones:i?[[2,1],[0,0],[0,0],[1,1],[0,0]]:null,ftm:1,pts:i?6:1,tpm:i?1:0})));
   const b=Buffer.from(JSON.stringify(change({kind:"nba_espn_reconciled_game_v1",gameId:String(gameId),startAt,home:"ORL",away:"WAS",observedAt:"2026-12-18T10:00:00Z",responseSha256:digest,shotFrame:{status:"verified"},players})));
   const k=H+"games/2026-12/"+gameId+"-"+sha(b).slice(0,16)+".json";m.set(k,b);m.set(H+"done/"+gameId+".json",Buffer.from(JSON.stringify({key:k})));
  };
  add(22600401);add(22600402,d=>({...d,shotFrame:{status:"unverified_zones_withheld"}}));add(22600403,d=>{d.players[1].pts=9;return d;});
+ // A chart one attempt over or short of the box, or a box that disagrees with the official one, loses that row only.
+ const six=d=>{d.players.push({...structuredClone(d.players[1]),playerId:"9001",team:"ORL"});return d;},sixOfficial=r=>[...r,{...r[1],playerId:9001}];
+ add(22600404,d=>{six(d).players[1].zones[4][0]=1;return d;},sixOfficial);
+ add(22600405,d=>{six(d).players[1].zones[0][0]=1;d.players[1].zones[0][1]=1;return d;},sixOfficial);
+ add(22600406,six,r=>sixOfficial(r).map((x,i)=>i===1?{...x,fieldGoalsAttempted:4}:x));
+ // Roster disagreements and unreadable records reject their own game and nothing else.
+ add(22600407,x=>x,r=>r.slice(1));add(22600408,d=>{d.players[2].playerId=d.players[1].playerId;return d;});
+ add(22600409);m.set(H+"done/22600409.json",Buffer.from("{"));
+ add(22600410);{const b=Buffer.from("{"),k=H+"games/2026-12/22600410-"+sha(b).slice(0,16)+".json";m.set(k,b);m.set(H+"done/22600410.json",Buffer.from(JSON.stringify({key:k})));}
+ // A box with attempts but no chart is missing evidence, not a zero.
+ add(22600411,d=>{six(d).players[1].zones=null;return d;},sixOfficial);
  try{
-  const r=await collect(archive,{now:()=>now,root});a.equal(r.status,"restricted_shot_packet_readback_verified");a.equal(r.games,1);a.equal(r.sourceRequests,0);
-  a.deepEqual(r.rejected,{history_scope_or_frame:1,invalid_shot_zone_totals:1});
+  const r=await collect(archive,{now:()=>now,root});a.equal(r.status,"restricted_shot_packet_readback_verified");a.equal(r.games,5);a.equal(r.sourceRequests,0);
+  a.deepEqual(r.rejected,{history_scope_or_frame:1,history_box:1,history_roster:2,history_marker:1,history_document:1});a.deepEqual(r.withheld,{games:4,playerRows:4});
   const got=await readPackets(archive,"2026-12-20T22:00:00Z");a.equal(got[0].games[0].eventId,"0022600401");a.equal(got[0].games[0].rows.length,10);
+  for(const g of got[0].games.slice(1)){a.equal(g.rows.length,10);a.equal(g.withheldRows,1);a.ok(!g.rows.some(x=>x.playerId===String(Number(g.eventId)%100*100+1)));}
   a.equal((await collect(archive,{now:()=>now,root})).status,"existing_shot_packet_no_refetch");
   a.equal((await collect(archive,{now:()=>now,root,slot:"midday"})).status,"no_new_verified_games");
  }finally{fs.rmSync(root,{recursive:true,force:true});}

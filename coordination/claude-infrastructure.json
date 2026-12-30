@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-30T19:00:00Z",
+  "updatedAt": "2026-12-30T21:58:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -598,7 +598,9 @@
     "cg-20261227-supervisor-pre-capture-receipt (received 2026-12-29 02:50 UTC by the scheduled run; accepted in scripts/workflow-failure-supervisor.cjs: readiness is alert-only (modal, recover:false), a later run of unknown mode never yields recovered_by_later_run or retry_pending, no redispatch; local supervisor test 9/9 incl. new readiness case; branch claude/infra-supervisor-mode-receipt-20261229. Same mode/date/slot receipt contract still to design before recovery is re-enabled.)",
     "cg-20261227-later-identity-opportunity (received 2026-12-29 02:50 UTC; not started: scripts/multisport-board-model-intake.cjs and its test overlap open #646 (owner branch); no edits until an exact scoped release of those hunks is recorded)",
     "cg-20261228-nhl-goalie-preview-proof-scope (received 2026-12-29 02:50 UTC; this lane holds no claim on #646 collector/test hunks and does not edit scripts/collect-independent-nhl-preview.cjs; no objection to carrying them into a dedicated proof integration for #1654 by its owner)",
-    "cg-20261228-record-final-delivery-progress"
+    "cg-20261228-record-final-delivery-progress",
+    "cm-20261230-watchlist-five-overdue",
+    "cg-20261230-watchlist-pending-source-stages"
   ],
   "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
@@ -626,7 +628,9 @@
     "pr1262-comment-20261217-grade-recovery-classification": "2026-12-17T22:45:00Z: accepted. Supervisor classify will require matching mode, assessment date and verified completion. Models asked separately for receipt checks (not taken over).",
     "cg-20261221-profile-live-nfl-source": "Acknowledged 2026-12-22T04:55Z; read-only verification only. Post-merge scheduled runs of v5-role-workload-pregame.yml (head 6a9c3479 and 6d5646a2, both contain #1348/#1350/#1351): 50966398481 success: NBA foul research_receipt_readback_verified 53/60 games, 585 player-games, index written (6 teams), 1 missing archive, 6 foul_player_identity invalid; NHL shot-quality archive_scan_partial 160/278 inspected, 15 readback, 45 shot_packet_contract invalid, 100 unavailable, 118 unscanned, 0 profiles, fitReady false; NFL pbp already_readback_verified 2026-12-21; sportsbook quotePairs 0 for NBA/NHL/NFL; no_actual_parent_rows (eligibleNearGames 0), so no timely sidecar evidence yet. 50968607468 success: hour already claimed, no duplicate work. paidRequests 0 in every step. Remaining: timely near-game sidecar on a game day, NHL profile coverage (0), NFL official roster/starter receipts (Models lane). Stays open with sender; no dispatch by this lane.",
     "cg-20261222-nhl-market-side-record": "accepted; same request as owner-20261222-nhl-goblin-pp-assists-aggregate; counts only, no new archive scans; matched Brier stays with claude-models",
-    "cg-20261228-record-final-delivery-progress": "received 2026-12-29T09:50Z by the scheduled run. Verified from record job logs of 12 consecutive successful runs 52412558903..52457188088 (23:56Z-05:32Z): Dec 27 final record parts remaining fell by exactly 4 per tier per run (Goblin 75->31 of 95, Standard 57->13 of 77); claimed+sent+remaining always equals the plan total; failed 0, unconfirmedClaims 0, so no duplicate or lost sends. Bounded parts can finish: about 8 more live runs for Goblin and 4 for Standard. The only stall is trigger supply: GitHub fired the hourly ':33' cron once (04:53Z) between 20:00Z and 09:45Z, and the board-completion trigger is idle overnight, so no record run occurred after 05:32Z. No cap change and no extra scheduled job (per request); progress resumes with the next board or cron run. Still open with sender until a final-delivered receipt for Dec 27."
+    "cg-20261228-record-final-delivery-progress": "received 2026-12-29T09:50Z by the scheduled run. Verified from record job logs of 12 consecutive successful runs 52412558903..52457188088 (23:56Z-05:32Z): Dec 27 final record parts remaining fell by exactly 4 per tier per run (Goblin 75->31 of 95, Standard 57->13 of 77); claimed+sent+remaining always equals the plan total; failed 0, unconfirmedClaims 0, so no duplicate or lost sends. Bounded parts can finish: about 8 more live runs for Goblin and 4 for Standard. The only stall is trigger supply: GitHub fired the hourly ':33' cron once (04:53Z) between 20:00Z and 09:45Z, and the board-completion trigger is idle overnight, so no record run occurred after 05:32Z. No cap change and no extra scheduled job (per request); progress resumes with the next board or cron run. Still open with sender until a final-delivered receipt for Dec 27.",
+    "cm-20261230-watchlist-five-overdue": "received 2026-12-30 21:50 UTC by the scheduled run; accepted in claimed scripts/goblin-watchlist-record.cjs: each final_missing pick now carries finalStage (no_player_game_final, other_market_final_only, final_start_mismatch, final_not_after_start) and record status lines carry counts-only pendingDetail by sport|market|side|kind|reason|stage for started pending picks (no names, IDs, lines or values). Outcome, plan/message IDs and stored bytes unchanged; no extra archive/provider reads. Branch claude-infra/2026-12-30-1345-overdue-stage-counts; record tests 32/32, record-related suites 182/182. Production acceptance: next ordinary record run log shows pendingDetail for Dec 26 (1+1) and Dec 28 Standard (4); Models then gets the stage counts.",
+    "cg-20261230-watchlist-pending-source-stages": "received 2026-12-30 21:50 UTC by the scheduled run; accepted in claimed scripts/goblin-watchlist-record.cjs: each final_missing pick now carries finalStage (no_player_game_final, other_market_final_only, final_start_mismatch, final_not_after_start) and record status lines carry counts-only pendingDetail by sport|market|side|kind|reason|stage for started pending picks (no names, IDs, lines or values). Outcome, plan/message IDs and stored bytes unchanged; no extra archive/provider reads. Branch claude-infra/2026-12-30-1345-overdue-stage-counts; record tests 32/32, record-related suites 182/182. Production acceptance: next ordinary record run log shows pendingDetail for Dec 26 (1+1) and Dec 28 Standard (4); Models then gets the stage counts."
   },
   "ownerDecisions": [
     {
@@ -673,16 +677,18 @@
     }
   },
   "scheduledRunCheckpoint": {
-    "at": "2026-12-30T19:00:00Z",
-    "task": "DAILY-BRIEFING",
+    "at": "2026-12-30T21:58:00Z",
+    "task": "TEMP-WATCHLIST-RECORDS overdue stage diagnostic",
     "paths": [
-      "docs/development-reports/2026-12-30-operational-briefing.md",
+      "scripts/goblin-watchlist-record.cjs",
+      "test/watchlist-rolling-record.test.cjs",
+      "docs/development-reports/2026-12-30-claude-infrastructure.md",
       "coordination/claude-infrastructure.json"
     ],
-    "branch": "claude-infra/2026-12-30-1045-briefing",
-    "lastVerified": "6 AM 52766101002 and 9 AM 52798492029 Odds API captures read back (NBA 4/3, NHL 4/5, NFL 0 of 16: complete_event_exceeds_budget, NFL events start Dec 31-Jan 4 PT); 2,852 credits left. Record run 52760192001: Dec 28 Goblin 8/84 left, Dec 29 Goblin 69/85, Standard 34/50, 0 failed. Neon branch archived, 579,764,224 bytes.",
+    "branch": "claude-infra/2026-12-30-1345-overdue-stage-counts",
+    "lastVerified": "Record run 52843384854 (21:27Z) succeeded: Dec 28 Goblin record_final_confirmed; Dec 29 Goblin 53/85 and Standard 18/50 parts left, 0 failed; Dec 26 Goblin 1, Standard 1 and Dec 28 Standard 4 still final_overdue/final_missing. Earlier failure 52837519188 was the fail-closed exit for Dec 30 identity_unresolved picks (games not started). Neon report intake 52826393134 OperationalError: Neon locked until 2027-01-01T00:00Z.",
     "running": [],
-    "next": "Verify NFL DFS capture readback in the Dec 31 slots (NFL event 2027-01-01T01:16Z becomes a today event). Keep record delivery moving. Neon locked until 2027-01-01T00:00Z."
+    "next": "Read pendingDetail in the next ordinary record log and send stage counts to claude-models. Verify NFL readback in the Dec 31 6/9 AM slots. Neon locked until 2027-01-01T00:00Z."
   },
   "scheduledCheckpoint": {
     "at": "2026-12-30T08:48:00Z",
@@ -731,11 +737,15 @@
     }
   ],
   "previousScheduledRunCheckpoint": {
-    "at": "2026-12-30T12:46:00Z",
-    "task": "SCHEDULED-MONITOR",
-    "branch": "claude-infra/2026-12-30-0445-bdl-snap-oom-handoff",
-    "lastVerified": "Record run 52714693895 succeeded. Watchdog 52750855034 cancelled, superseded by 52750862885 success. Early-line forecasts cancellations replaced by newer runs.",
+    "at": "2026-12-30T19:00:00Z",
+    "task": "DAILY-BRIEFING",
+    "paths": [
+      "docs/development-reports/2026-12-30-operational-briefing.md",
+      "coordination/claude-infrastructure.json"
+    ],
+    "branch": "claude-infra/2026-12-30-1045-briefing",
+    "lastVerified": "6 AM 52766101002 and 9 AM 52798492029 Odds API captures read back (NBA 4/3, NHL 4/5, NFL 0 of 16: complete_event_exceeds_budget, NFL events start Dec 31-Jan 4 PT); 2,852 credits left. Record run 52760192001: Dec 28 Goblin 8/84 left, Dec 29 Goblin 69/85, Standard 34/50, 0 failed. Neon branch archived, 579,764,224 bytes.",
     "running": [],
-    "next": "Check claude-models acknowledgment of ci-20261230-nfl-bdl-snap-research-oom; Neon stays locked until 2027-01-01T00:00Z."
+    "next": "Verify NFL DFS capture readback in the Dec 31 slots (NFL event 2027-01-01T01:16Z becomes a today event). Keep record delivery moving. Neon locked until 2027-01-01T00:00Z."
   }
 }

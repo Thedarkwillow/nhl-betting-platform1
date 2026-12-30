@@ -407,3 +407,16 @@ test("a confirmed post-final update is also protected from changed outcome on th
  a.equal((await R.readState(arch,date,"goblin")).final,true);
  a.equal((await R.readState(arch,date,"goblin")).reported.size,3);
 });
+test("pending detail counts final stages without changing outcomes",()=>{
+ const now=Date.parse("2026-12-16T07:00:00Z");
+ const finals=[fin("p1",12),{...fin("p2",3),market:"rebounds"},{...fin("p3",9),startAt:late}];
+ const g=R.gradePicks([m("1"),m("2"),m("3"),m("5")],ids,finals,now);
+ a.deepEqual(g.map(x=>x.outcome),["hit","pending","pending","pending"]);
+ a.deepEqual(g.map(x=>x.finalStage??null),[null,"other_market_final_only","final_start_mismatch",null]);
+ a.deepEqual(R.pendingDetail(g),{"NBA|points|Higher|final_overdue|final_missing|other_market_final_only":1,
+  "NBA|points|Higher|final_overdue|final_missing|final_start_mismatch":1,"NBA|points|Higher|grading_error|identity_unresolved|-":1});
+ const none=R.gradePicks([m("2")],ids,[],now);
+ a.equal(none[0].finalStage,"no_player_game_final");
+ const detail=JSON.stringify(R.pendingDetail(none));
+ a.ok(!/Fixture|p2|10\.5/.test(detail));
+});

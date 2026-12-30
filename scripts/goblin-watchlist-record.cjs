@@ -124,10 +124,25 @@ function gradePicks(picks,identities,finals,now,participation=[]){
   if(!f||dt(f.startAt)!==dt(p.gameStartAt)||!(dt(f.availableAt)>dt(f.startAt))){
    const z=!f&&Number.isFinite(p.line)?zeros.get(key([p.sport,p.market,String(id.playerId),String(id.eventId)])):null;
    if(z&&dt(z.startAt)===dt(p.gameStartAt))return grade(p,0,{settledBy:"verified_zero"});
-   return {...p,outcome:"pending",reason:"final_missing",
+   // finalStage (counts-only diagnostic, handoffs cg-20261230-watchlist-pending-source-stages and
+   // cm-20261230-watchlist-five-overdue): why no exact final could be used. Never changes the outcome.
+   const finalStage=f?(dt(f.startAt)!==dt(p.gameStartAt)?"final_start_mismatch":"final_not_after_start")
+    :appeared.has(game)?"other_market_final_only":"no_player_game_final";
+   return {...p,outcome:"pending",reason:"final_missing",finalStage,
    pendingKind:notStarted?"not_started":now-dt(p.gameStartAt)<AWAIT_FINAL_MS?"awaiting_final":"final_overdue"};}
   return grade(p,f.value);
  });
+}
+// Counts only, for started picks that are still pending: sport, market, side, kind, reason and finalStage.
+// No player names, IDs, lines, values or archive keys.
+function pendingDetail(graded){
+ const out={};
+ for(const g of graded){
+  if(g.outcome!=="pending"||g.pendingKind==="not_started")continue;
+  const k=[g.sport??"unknown",g.market??"unknown",g.side??"unknown",g.pendingKind??"grading_error",g.reason??"unknown",g.finalStage??"-"].join("|");
+  out[k]=(out[k]??0)+1;
+ }
+ return out;
 }
 // Owner request (PR #1387 comment 7947987804, handoff cg-20261222-nhl-market-side-record): counts only for NHL
 // full-game power play points, assists and power play assists, by posted tier, market, exact line and posted side,
@@ -358,7 +373,7 @@ async function build(a,date,now,deps,{phase=()=>{},stop=()=>false,identityStats=
   const legacy=state.done===0&&p.mode!==null&&await legacyPartial(a,date,tier,deps);
   if(legacy&&p.mode!=="final")p={mode:null,fresh:[],legacyPartial:true};
   const revised=p.mode==="final"&&(state.done>0||legacy);
-  out.push({tier,date,picks:picks.length,counts,pendingReasons:reasons,settledBy,pendingKinds:kinds,mode:p.mode,fresh:p.fresh.length,ready:p.mode!==null,
+  out.push({tier,date,picks:picks.length,counts,pendingReasons:reasons,settledBy,pendingKinds:kinds,pendingDetail:pendingDetail(graded),mode:p.mode,fresh:p.fresh.length,ready:p.mode!==null,
    state:{plans:state.plans,done:state.done,final:state.final},open:state.open,plan:p,priorFinalUnverified,
    items:p.mode?recordItems(date,graded,tier,{mode:p.mode,fresh:p.fresh,revised}):[],graded});
  }
@@ -430,7 +445,7 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Inf
   for(const r of records){
   if(r.closed){closedDates.add(date);continue;}
   if(!r.priorFinalUnverified){marketSideAdd(marketSide,date,r.tier,r.graded);gradedDates.add(date);}
-  const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,settledBy:r.settledBy,pendingKinds:r.pendingKinds,mode:r.mode,newlySettled:r.fresh,ready:r.ready,reports:r.state,...(r.plan?.legacyPartial?{legacyPartial:true}:{})};
+  const summary={tier:r.tier,date,picks:r.picks,counts:r.counts,pendingReasons:r.pendingReasons,settledBy:r.settledBy,pendingKinds:r.pendingKinds,...(r.pendingDetail&&Object.keys(r.pendingDetail).length?{pendingDetail:r.pendingDetail}:{}),mode:r.mode,newlySettled:r.fresh,ready:r.ready,reports:r.state,...(r.plan?.legacyPartial?{legacyPartial:true}:{})};
   // Preview: print the planned record (owner-authorized derived names) without posting anything.
   if(preview){emit({status:"record_preview",...summary,text:r.items.map(it=>it.content)});continue;}
   if(!verified(r.tier)){emit(({status:"record_channel_unverified",...summary}));continue;}
@@ -457,7 +472,7 @@ async function run(a,now,deps,{send,verified=()=>true,preview=false,deadline=Inf
  }
  return log;
 }
-module.exports={participationIndex,readManifests,run,marketSideAdd,marketSideSummary,wilson,priorityOrder,deliveryStatus,recordPosts,readPosts,gradePicks,recordItems,ready,plan,readState,savePlan,markDone,pickKey,build,resolveIdentities,openDates,PREFIX,REPORTS};
+module.exports={participationIndex,pendingDetail,readManifests,run,marketSideAdd,marketSideSummary,wilson,priorityOrder,deliveryStatus,recordPosts,readPosts,gradePicks,recordItems,ready,plan,readState,savePlan,markDone,pickKey,build,resolveIdentities,openDates,PREFIX,REPORTS};
 if(require.main===module)(async()=>{
  const D=require("./discord-bot-destinations.cjs"),{protectedWindow}=require("./elite-strikers-discord-outbound.cjs");
  const now=Date.now();

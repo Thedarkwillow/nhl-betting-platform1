@@ -202,6 +202,7 @@ async function pullOrRead(a,date,slot,sport,{manual,clock=now,fetcher=fetchLeagu
 // Counts-only freeze holds (e.g. NHL saves offers withheld without a confirmed starter), keyed by frame object so the
 // frame bytes and the storeFrame call stay unchanged.
 const freezeHolds=new WeakMap();
+const trackingCoverage=new WeakMap();
 const SUMMARY_KIND="morning_paper_freeze_summary_v1";
 async function storeFrame(a,base,f,clock){
  if(!f.rows.length)return {status:"no_eligible_forecasts",frozenRows:0,excluded:f.states};
@@ -211,7 +212,7 @@ async function storeFrame(a,base,f,clock){
  if(!sameSlot(readbackAt,f.date,f.slot)||!f.rows.every(r=>dt(readbackAt)<dt(r.startAt)-900000&&nativeOfferValid(r,readbackAt)))
   return {status:"pregame_readback_not_verified",frozenRows:0};
  await immutable(a,base+"/receipt.json",bytes({kind:"morning_paper_freeze_receipt_v1",digest,readbackAt,rows:f.rows.length}));
- const counts=freezeCounts(f),holds=freezeHolds.get(f)??null;
+ const tracked=trackingCoverage.get(f),counts={...freezeCounts(f),...(tracked?{trackingShotZoneCoverage:tracked}:{})},holds=freezeHolds.get(f)??null;
  // Sidecar so later wakes for the same slot can report the frozen counts. Optional: the receipt above is the proof.
  let summaryStatus="summary_retained";
  try{await immutable(a,base+"/summary.json",bytes({kind:SUMMARY_KIND,digest,readbackAt,rows:f.rows.length,...counts,...(holds?{holds}:{})}));}
@@ -313,8 +314,9 @@ async function makeFreeze(a,env,clock=now){
    for(const row of f.rows)if(goalieRows.has(row.offerId)&&row.market==="saves")row.positionShadow=goalieRows.get(row.offerId);
    let shotZoneStatus,trackingShotZoneStatus;
    if(sport==="NBA"&&f.rows.some(r=>["points","threePointersMade"].includes(r.market)))try{
-    const packets=await shotPaper.readPackets(a,s.obs),shot=shotPaper.prepare(packets,s.obs),tracking=shotPaper.prepareTracking(packets,s.obs);
-    for(const r of f.rows){const x=shot(r),y=tracking(r);if(x)r.shotZoneShadow=x;if(y)r.trackingShotZoneShadow=y;}
+    const packets=await shotPaper.readPackets(a,s.obs),shot=shotPaper.prepare(packets,s.obs);
+    for(const r of f.rows){const x=shot(r);if(x)r.shotZoneShadow=x;}
+    trackingCoverage.set(f,shotPaper.attachTracking(f.rows,packets,s.obs));
     trackingShotZoneStatus=f.rows.some(r=>r.trackingShotZoneShadow)?"tracking_shot_zone_shadow_attached":"insufficient_verified_tracking_zone_sample";
     shotZoneStatus=!packets.length?"verified_shot_packet_unavailable_as_of_board":f.rows.some(r=>r.shotZoneShadow)?
       "shot_zone_shadow_attached":"insufficient_reconciled_shot_matchup_sample";

@@ -156,8 +156,22 @@ function prepare(packets,at,diagnostics=null){
  // tracking zones are a separate prospective challenger, never mixed.
  return prepareFrame(packets.map(p=>({...p,games:p.games.filter(g=>g.coordinateFrame!=="propline_nba_tracking_zones_v1")})),at,diagnostics,false);
 }
-function prepareTracking(packets,at){
- return prepareFrame(packets.map(p=>({...p,games:p.games.filter(g=>g.coordinateFrame==="propline_nba_tracking_zones_v1")})),at,null,true);
+function prepareTracking(packets,at,diagnostics=null){
+ return prepareFrame(packets.map(p=>({...p,games:p.games.filter(g=>g.coordinateFrame==="propline_nba_tracking_zones_v1")})),at,diagnostics,true);
+}
+// Attach the tracking forecast to each frozen row and count, per tier, why the others have none. Counts only: a
+// rejected row is still rejected, and no threshold or probability depends on them.
+function attachTracking(rows,packets,at){
+ const missed={},forecast=prepareTracking(packets,at,missed),byTier={};
+ for(const row of rows){
+  if(row.sport!=="NBA"||row.period!=="full_game"||!["points","threePointersMade"].includes(row.market))continue;
+  const t=byTier[row.tier??"unclassified"]??={offers:0,attached:0,rejected:{}};t.offers++;
+  for(const k of Object.keys(missed))delete missed[k];
+  const x=forecast(row);
+  if(x){row.trackingShotZoneShadow=x;t.attached++;continue;}
+  const reason=Object.keys(missed)[0]??"offer_contract_unsupported";t.rejected[reason]=(t.rejected[reason]??0)+1;
+ }
+ return {...forecast.sample,byTier};
 }
 function prepareFrame(packets,at,diagnostics=null,tracking=false){
  const miss=k=>{if(diagnostics)diagnostics[k]=(diagnostics[k]??0)+1;return null;};
@@ -174,7 +188,7 @@ function prepareFrame(packets,at,diagnostics=null,tracking=false){
  }
  const verified=[...games.values()].filter(g=>!conflicts.has(g.eventId)).sort((a,b)=>dt(b.startAt)-dt(a.startAt));
  const total=(a,i)=>a.reduce((s,r)=>[s[0]+r.zones[i][0],s[1]+r.zones[i][1]],[0,0]);
- return o=>{
+ const forecast=o=>{
   if(o.sport!=="NBA"||o.period!=="full_game"||!["points","threePointersMade"].includes(o.market)||
    !Number.isFinite(o.line)||!(dt(o.startAt)>dt(at)))return null;
   const past=verified.filter(g=>Number(g.eventId)!==Number(o.eventId));
@@ -201,6 +215,12 @@ function prepareFrame(packets,at,diagnostics=null,tracking=false){
    probability:scaleMass(origin,o.line,1),
    ...(tracking?{neutralProbability:scaleMass(own.map(r=>({value:r.zones.reduce((s,z,i)=>s+z[1]*weights[i],o.market==="points"?r.ft:0)})),o.line,1)}:{})};
  };
+ // How much verified evidence this frame holds, so a zero can be told apart from a missing archive.
+ const perPlayer=new Map(),perTeam=new Map(),most=m=>Math.max(0,...m.values());
+ for(const g of verified){for(const t of [g.home,g.away])perTeam.set(t,(perTeam.get(t)??0)+1);for(const r of g.rows){const k=r.team+"|"+r.playerId;perPlayer.set(k,(perPlayer.get(k)??0)+1);}}
+ forecast.sample={verifiedGames:verified.length,conflictingGames:conflicts.size,mostPlayerGames:most(perPlayer),playersWithEnoughGames:[...perPlayer.values()].filter(v=>v>=8).length,
+  mostTeamGames:most(perTeam),teamsWithEnoughGames:[...perTeam.values()].filter(v=>v>=5).length};
+ return forecast;
 }
 async function fetchBytes(url){
  const {execFile}=require("node:child_process"),{promisify}=require("node:util");
@@ -345,5 +365,5 @@ if(require.main===module)(async()=>{
  const message=/^(no_independent_box_reconciled_games|r2_[a-z_]+|invalid_shot_[a-z_]+)$/.test(e.message)?e.message:"shot_intake_unverified";
  console.error(JSON.stringify({status:message,rawRowsPublished:0,paidRequests:0}));process.exitCode=1;
 });
-module.exports={REV,Z,zone,reconcile,reconcileCdn,validate,persist,readPackets,prepare,prepareTracking,collect,prioritize,retained,fetchBytes};
+module.exports={REV,Z,zone,reconcile,reconcileCdn,validate,persist,readPackets,prepare,prepareTracking,attachTracking,collect,prioritize,retained,fetchBytes};
 

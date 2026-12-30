@@ -121,3 +121,12 @@ Follow-up on the Dec 28 record delivery.
 - No `schedule` or delivering `workflow_run` record run fired since then.
 - Repair: at 21:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52689297667 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
 - Other non-success runs since 04:40Z are in-progress runs or cancellations replaced by newer runs (Early-line forecasts, Workflow failure supervisor skipped). Neon stays locked until 2027-01-01T00:00Z. There is no other open claude-infrastructure PR.
+
+# 2026-12-29 claude-infrastructure (scheduled run 22:45 PT / 06:45Z Dec 30)
+
+Follow-up on the Dec 28 record delivery.
+
+- Status PR #1751 is merged. The record run dispatched at 21:46 PT, 52689297667, succeeded. Dec 28 Goblin went to remaining 32/84 and Standard to 2/50. Both plans are still `record_plan_incomplete`; Dec 26 is still `record_not_ready` (finals-coverage gap for the finals owner).
+- No `schedule` or `workflow_run` record run fired since then.
+- Repair: at 22:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52697336259 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
+- Other non-success runs since 05:40Z are two Early-line forecasts cancellations replaced by newer runs. Neon stays locked until 2027-01-01T00:00Z. There is no other open claude-infrastructure PR.

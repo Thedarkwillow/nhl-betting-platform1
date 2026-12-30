@@ -4,15 +4,17 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2026-12-30",
   "pacificDate": "2026-12-30",
-  "observedAtUTC": "2026-12-30T20:41:23.698Z",
+  "observedAtUTC": "2026-12-30T22:48:03.227Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
       "gameId": 2026020637,
       "startTimeUTC": "2026-12-30T21:00:00Z",
-      "state": "PRE",
+      "state": "LIVE",
       "away": "WSH",
-      "home": "NYI"
+      "home": "NYI",
+      "awayScore": 1,
+      "homeScore": 2
     },
     {
       "gameId": 2026020638,

@@ -8,8 +8,8 @@ The shot-zone intake checked made shots, threes and points against the box score
 compared all 490 retained current-season games with their own box scores (no source request):
 
 - 485 games have a verified coordinate frame. 183 of them have at least one player whose chart does not add up.
-- The errors are small: 224 of 10,691 player charts (2.1%), nearly all by one attempt. 154 charts have one attempt too many, 70 too few.
-- 132 of the 406 games already in packets have such a player (153 charts of 8,921). Their made shots and points are exact.
+- The errors are small: 234 of 10,691 player charts (2.2%). 154 have one attempt too many, 70 too few, the rest differ only in threes.
+- 132 of the 406 games already in packets have such a player (158 charts of 8,921). Their made shots and points are exact.
 - 23 newer games were rejected whole, because one or two players had a made shot missing.
 
 Most extra attempts are threes. Late-period heaves, which the league no longer charges to the player, would explain them. That is a guess;
@@ -25,14 +25,14 @@ the retained documents do not keep the play text.
 - A corrupt marker or document rejects its own game. Before, it stopped the run. Archive transport errors still stop it.
 
 The handoff proposed rejecting the whole game. Withholding the row drops the same bad evidence and keeps the exact rows of the other players.
-Rejecting whole games would lose 183 of 485 games for 224 rows.
+Rejecting whole games would lose 183 of 485 games for 234 rows.
 
 In-memory replay 52842170319 on the real archive: 23 of 26 targets are accepted (465 player charts, 35 rows withheld), 3 have no history
 archive. Verified games in the 60-day window go from 377 to 400.
 
 ## Limits
 
-- Packets already stored are immutable and keep their 153 inexact charts. They do not hold the box attempts, so readers cannot filter them.
+- Packets already stored are immutable and keep their 158 inexact charts. They do not hold the box attempts, so readers cannot filter them.
 - Frozen files, thresholds, frozen forecasts and qualification gates are unchanged. V5 shot-zone evidence grows from the next forecast on.
 
 Acceptance: the first intake run on merged code (12:55 or 20:55 PT) reports about 23 games and a `withheld` count.

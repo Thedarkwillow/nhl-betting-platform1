@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-30T06:50:00Z",
+  "updatedAt": "2026-12-30T07:48:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -584,7 +584,7 @@
     "cg-20261228-nhl-goalie-preview-proof-scope (received 2026-12-29 02:50 UTC; this lane holds no claim on #646 collector/test hunks and does not edit scripts/collect-independent-nhl-preview.cjs; no objection to carrying them into a dedicated proof integration for #1654 by its owner)",
     "cg-20261228-record-final-delivery-progress"
   ],
-  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus \u2014 Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
+  "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
     "cm-2026-12-12-nfl-sunday-0915-dispatch": "implemented #1116",
     "cm-2026-12-12-props-writer-wiring": "received; blocked on writer role passwords",

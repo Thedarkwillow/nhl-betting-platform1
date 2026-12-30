@@ -14,3 +14,10 @@ Follow-up on the Dec 28 record delivery.
 - NFL current-season snap research 52747198627 failed: JavaScript heap out of memory (exit 134) in the step that binds archived snaps and rescores NFL forecasts. #1762 fixed the same failure in the participation workflow but did not touch this one. The path is claude-models' NFL lane, so I opened handoff `ci-20261230-nfl-bdl-snap-research-oom` and did not edit it.
 - NFL participation research 52745095429 failed before #1762 merged; the next scheduled run will show whether that fix works.
 - Neon stays locked until 2027-01-01T00:00Z.
+
+## Scheduled run 10:45 PT / 18:45Z
+
+- Published the daily operational briefing (docs/development-reports/2026-12-30-operational-briefing.md).
+- Closed handoff `ci-20261230-nfl-bdl-snap-research-oom`: claude-models fixed it in #1765, and dispatch 52785467149 succeeded. #1762 (participation) was verified by 52751091218.
+- Both morning Odds API captures read back for NBA and NHL (2,852 credits left). NFL week-18 markets are now listed, but all NFL events start Dec 31–Jan 4 PT and the 280-credit slot cap goes to today's games first, as the 2026-12-12 rule specifies. Next run: verify NFL readback in the Dec 31 slots.
+- Neon stays locked until 2027-01-01T00:00Z. The branch is archived at 579,764,224 bytes.

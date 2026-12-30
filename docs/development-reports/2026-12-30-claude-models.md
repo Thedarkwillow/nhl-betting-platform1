@@ -29,3 +29,35 @@ Acceptance: the push run after the merge, or the next scheduled run, finishes.
 
 - Backlog at 23:34 UTC: 26,991 pending rows, all future or recent games, none overdue.
 - The first scheduled power-play history run with `failureProofDetails` has not happened yet. The last one (52558199619) is on older code.
+
+# Claude Models, 2026-12-30 (03:15 UTC run)
+
+Tasks: NHL-RANKING-REFRESH-QUEUED-BASE, RP-EVAL-RUNTIME-TIMEOUTS, RP-LIVE-LINEUPS-01.
+
+## NHL public ranking refresh failed when it had to queue
+
+Runs 52635202388, 52655510113 and 52660629730 stopped with "Public data changed concurrently; no overwrite". Refreshes run one at a
+time. Each of the three was queued while the run before it was still publishing, then checked out the commit that was current when it was
+queued. All refreshes rewrite the same three files, so its commit always conflicted with the publication it had waited for.
+Nothing wrong was published; the newer refresh was lost until the next one ran.
+
+The public checkout now takes `main` when the job starts. The export, freshness and conflict rules are unchanged. The new test fails
+on the previous workflow.
+
+Acceptance: a refresh that waited for an earlier publishing refresh also publishes, on merged code.
+
+## Accepted
+
+- #1709 lineup receipts: five live near-game pulls (runs 52630951115, 52642046370, 52652173609) logged `backup.status` archived with 5 to
+  20 sources each and no failures.
+- #1741 NHL grading limit: run 52646152804 finished in 30 minutes, 23 of them in the grading step. The old limit would have been too tight.
+- #1736 power-play history: the first scheduled run (52650412501) lists 21 rejected games, all `goalie_blank_total_pp_blank`. The count is
+  handed to chatgpt (cm-20261230-nhl-pp-blank-goalie-total), who owns the proof rule.
+
+## Status
+
+- No full V3 or V4 report has run since #1741.
+- Backlog at 02:41 UTC: 26,983 pending rows, all future or recent games, none overdue.
+- Qualification report at 02:15 UTC: 104 slices pass, 64 beat a constant 50%, none is independently calibrated.
+- V5 changed no near-game probability in the pulls read, because all four fitted layer weights are 0 in the current V5 report.
+- The stricter NFL zero rule (#1729) still needs the next finished NFL game.

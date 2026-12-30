@@ -125,6 +125,10 @@ function parseInjuryLayout(txt){
  }
  return {rows,notSubmitted};
 }
+function pdfText(bytes){
+ try{return execFileSync("pdftotext",["-layout","-","-"],{input:bytes,encoding:"utf8",timeout:20000,maxBuffer:4*1024*1024});}
+ catch(e){if(e.code==="ENOENT")throw Error("preflight_pdftotext_missing: install poppler-utils; report not read");throw e;}
+}
 async function collectInjuryDocument(index,client=fetch){
  if(!index)return null;
  const t=Date.now(),options=index.links.map(url=>({url,publishedAt:reportClock(url)})).filter(x=>x.publishedAt&&Date.parse(x.publishedAt)<=t&&t-Date.parse(x.publishedAt)<=6*3600000).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
@@ -132,7 +136,7 @@ async function collectInjuryDocument(index,client=fetch){
  const x=options[0],r=await client(x.url,{redirect:"error",signal:AbortSignal.timeout(20000)});
  if(!r.ok)throw Error("NBA injury PDF unavailable");
  const bytes=Buffer.from(await r.arrayBuffer());if(bytes.length>4*1024*1024||bytes.subarray(0,4).toString()!=="%PDF")throw Error("invalid NBA injury PDF");
- const txt=execFileSync("pdftotext",["-layout","-","-"],{input:bytes,encoding:"utf8",timeout:20000,maxBuffer:4*1024*1024});
+ const txt=pdfText(bytes);
  const parsed=parseInjuryLayout(txt);if(!parsed.rows.length&&!parsed.notSubmitted.length)throw Error("NBA report schema unverified");
  const at=now(),doc={kind:"nba_official_injury_report_observed_v1",capturedAt:at,reportPublishedAt:x.publishedAt,sourceDocumentUrl:x.url,sha256:createHash("sha256").update(bytes).digest("hex"),...parsed,positiveParticipationVerified:false,firstGitPregameVerificationPending:true};
  save("injury-reports/"+stamp(at)+".json",doc);return doc;

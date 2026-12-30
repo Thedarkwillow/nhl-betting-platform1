@@ -298,6 +298,40 @@ test("ordinary fallback audits the blank goalie PP clock without accepting a hel
  const r=await runArchive({archive,client:fallbackClient(f,seen),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});
  assert.deepEqual(r.officialToiFallback.failureProofDetails,{goalie_blank_total_pp_blank:1});
  assert.deepEqual(r.officialToiFallback.goalieShiftCandidates,{exact_goalie_shift_and_goal_pp:1});
+ assert.equal(r.officialToiFallback.goalieProofRetained,1);
+ const key=[...archive.m.keys()].find(k=>k.includes("/goalie-candidates/")&&k.endsWith("/receipt.json"));
+ assert.ok(key);const receipt=JSON.parse(archive.m.get(key));assert.equal(receipt.candidateOnly,true);assert.equal(receipt.qualified,false);
+ const base=key.slice(0,-"/receipt.json".length);
+ const {createHash}=require("node:crypto");
+ for(const [name,source] of Object.entries(receipt.sources)){const bytes=archive.m.get(base+"/"+name+"-"+source.sha256);assert.equal(bytes.length,source.bytes);assert.equal(createHash("sha256").update(bytes).digest("hex"),source.sha256);}
+ assert.deepEqual(JSON.parse(archive.m.get(base+"/pbp-"+receipt.sources.pbp.sha256)),f.pbp);
+ assert.deepEqual(JSON.parse(archive.m.get(base+"/shift0-"+receipt.sources.shift0.sha256)),f.shifts);
+ assert.equal(Object.keys(receipt.sources).length,5);
+ assert.ok(archive.m.get(base+"/pbp-"+receipt.sources.pbp.sha256).equals(Buffer.from(JSON.stringify(f.pbp))));
+ const {readGoalieCandidate}=require("../scripts/collect-nhl-special-teams.cjs");
+ assert.deepEqual((await readGoalieCandidate(archive,f.game.id,"2026-12-22T12:01:00Z")).counts,{exact_goalie_shift_and_goal_pp:1});
+ await assert.rejects(readGoalieCandidate(archive,f.game.id,"2026-12-22T11:59:59Z"),/goalie_candidate_receipt/);
+ const pbpKey=base+"/pbp-"+receipt.sources.pbp.sha256,bytes=archive.m.get(pbpKey);
+ archive.m.set(pbpKey,Buffer.from("corrupt"));await assert.rejects(readGoalieCandidate(archive,f.game.id,"2026-12-22T12:01:00Z"),/goalie_candidate_digest/);archive.m.set(pbpKey,bytes);
+ const before=archive.m.size,receiptBytes=archive.m.get(key);
+ const replay=await runArchive({archive,client:fallbackClient(f,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-26T12:00:00Z"});
+ assert.equal(replay.officialToiFallback.goalieProofReused,1);assert.equal(replay.officialToiFallback.goalieProofRetained,0);assert.equal(replay.stored,0);assert.equal(replay.requests,6);
+ assert.equal(archive.m.get(key),receiptBytes);assert.equal(archive.m.size,before+1);
+ const changed=structuredClone(f);changed.pbp.extraSourceMetadata="new bytes";
+ const beforeConflict=archive.m.size;
+ const conflict=await runArchive({archive,client:fallbackClient(changed,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-30T12:00:00Z"});
+ assert.equal(conflict.officialToiFallback.goalieProofRetentionFailed,1);assert.equal(conflict.officialToiFallback.goalieProofReused,0);assert.equal(conflict.stored,0);assert.equal(conflict.requests,6);
+ assert.equal(archive.m.get(key),receiptBytes);assert.equal(archive.m.size,beforeConflict+1);
+ const wrong=JSON.parse(receiptBytes);wrong.qualified=true;archive.m.set(key,Buffer.from(JSON.stringify(wrong)));
+ await assert.rejects(readGoalieCandidate(archive,f.game.id,"2026-12-30T12:01:00Z"),/goalie_candidate_receipt/);archive.m.set(key,receiptBytes);
+
+
+ const damaged=fakeArchive(),priorRead=damaged.read;
+ damaged.read=async(k,o)=>k.includes("/goalie-candidates/")&&k.includes("/pbp-")&&damaged.m.has(k)?Buffer.from("corruption"):priorRead(k,o);
+ const rejected=await runArchive({archive:damaged,client:fallbackClient(f,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});
+ assert.equal(rejected.officialToiFallback.goalieProofRetained,0);assert.equal(rejected.officialToiFallback.goalieProofRetentionFailed,1);
+ assert.equal(rejected.stored,0);assert.equal(rejected.http400MarkersVerified,1);assert.equal(rejected.requests,6);
+ assert.ok(![...damaged.m.keys()].some(k=>k.includes("/goalie-candidates/")&&k.endsWith("/receipt.json")));
  assert.equal(r.stored,0);assert.equal(r.requests,6);assert.equal(seen.length,6);
  assert.equal(r.http400MarkersVerified,1);assert.equal(archive.m.has(gameKey(f.game.id)),false);
  assert.ok(!JSON.stringify(r).includes("G. Keeper"));

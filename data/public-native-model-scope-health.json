@@ -1,6 +1,6 @@
 {
   "kind": "public_native_model_scope_validation_v1",
-  "generatedAt": "2026-12-29T22:01:24.663664+00:00",
+  "generatedAt": "2026-12-30T09:59:34.446657+00:00",
   "nfl": {
     "inputPlayerGames": 53210,
     "conflictingPlayerGames": 30,
@@ -166,9 +166,9 @@
           "shrunk": 0.3787313929549242
         },
         "evaluationMAE": {
-          "last5": 0.3741613133476083,
-          "last10": 0.3665576175747489,
-          "ewma": 0.3701597870878828,
+          "last5": 0.3741613133476082,
+          "last10": 0.36655761757474903,
+          "ewma": 0.37015978708788283,
           "shrunk": 0.3676290856868834
         },
         "minimumEvidenceMet": true

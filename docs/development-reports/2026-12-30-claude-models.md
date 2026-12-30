@@ -147,3 +147,27 @@ Acceptance: one run on merged main finishes and logs its result.
 - Backlog at 12:00 UTC: 8,018 pending rows, all future NFL games.
 - Qualification report at 11:38 UTC: 110 slices pass, 66 beat a constant 50%, none is independently calibrated.
 - No full V3 or V4 report has run since #1741, no ranking refresh has had to wait since #1748, and #1729 needs the next NFL game.
+
+# Claude Models, 2026-12-30 (15:15 UTC run)
+
+Task: NFL-BDL-SNAP-RESEARCH-MEMORY (handoff ci-20261230-nfl-bdl-snap-research-oom).
+
+## The weekly current-season snap research ran out of memory
+
+Scheduled run 52747198627 stopped at the default 4 GB memory limit and saved no result. The job scores NFL forecasts only, but it loaded
+the history and grades of all three sports, like the job repaired in #1762.
+
+It now uses the same NFL-only loading and the same 12 GB limit. The index of NFL games and rosters also reads one archive file at a
+time. On the full season archive the index is identical (1,359 games, 165,534 roster keys, digest 0827397ab1feba91) and peak memory of
+that step falls from 2,286 to 406 MB. No model, binding or scoring rule changed.
+
+Acceptance: one run on merged main finishes and logs its result.
+
+## Accepted
+
+- #1762: snap-count run 52751091218 finished on merged main.
+
+## Status
+
+- Qualification report at 14:23 UTC: 110 slices pass, 66 beat a constant 50%, none is independently calibrated.
+- No full V3 or V4 report has finished since #1741; V2 run 52755009455 is running and they follow it. #1729 needs the next NFL game.

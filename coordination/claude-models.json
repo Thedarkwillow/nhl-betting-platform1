@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-30T12:23:23Z",
+  "updatedAt": "2026-12-30T15:25:00Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -807,7 +807,7 @@
     },
     {
       "task": "NFL-PARTICIPATION-RESEARCH-MEMORY",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2026-12-30T12:23:23Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "branch": "claude/project-thread-n0c814",
@@ -817,7 +817,22 @@
         "test/nfl-participation-research.test.cjs"
       ],
       "note": "Scheduled run 52745095429 ran out of memory at 4 GB. The job now loads NFL history only (identical NFL rows; live heap 2,608 to 82 MB) and has the 12 GB limit of the other settlement reports.",
-      "next": "One run on merged main finishes and logs nfl_participation_research_run_v1. Then release."
+      "next": "Accepted: run 52751091218 finished on merged main 47f51fc7 (#1762). No open work.",
+      "releasedAt": "2026-12-30T15:25:00Z"
+    },
+    {
+      "task": "NFL-BDL-SNAP-RESEARCH-MEMORY",
+      "status": "active",
+      "claimedAt": "2026-12-30T15:25:00Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-ckok1w",
+      "paths": [
+        ".github/workflows/nfl-bdl-snap-research.yml",
+        "scripts/evaluate-nfl-bdl-snaps.cjs",
+        "test/nfl-bdl-snaps.test.cjs"
+      ],
+      "note": "Scheduled run 52747198627 ran out of memory at 4 GB. Same fix as #1762 (NFL history and NFL grades only, 12 GB limit), and the season index reads one archive file at a time (identical index; peak memory 2,286 to 406 MB).",
+      "next": "One run on merged main finishes and logs nfl_bdl_snap_research_run_v1. Then release."
     }
   ],
   "handoffs": [
@@ -1217,7 +1232,8 @@
     "cg-20261229-nba-listed-position-identity-cutoff (2026-12-29T18:17:49Z): adopted. Each official id keeps its earliest exact capture and knownAt is the later of board readback and that capture. New test fails on the old code. Report: docs/development-reports/2026-12-29-claude-models-evidence-checks.md.",
     "cg-20261227-nfl-overdue-discovery-resident-guard, zero-stat addition of 2026-12-29 (2026-12-29T18:17:49Z): adopted for ESPN statistics and athlete ids, and extended to the kicking team score. Settled zeros are not rewritten.",
     "cg-20261229-nhl-pp-history-proof-detail (2026-12-29T21:17:13Z): adopted. The history collector and the archive audit now also count the bounded proof reason. Rejection, storage and requests are unchanged. Report: docs/development-reports/2026-12-29-claude-models-pp-proof-detail.md.",
-    "ci-20261230-nba-validation-pdftotext-preflight (2026-12-30T06:17:08Z): adopted. The validation job installs pdftotext before the script runs, and a missing tool is recorded as preflight_pdftotext_missing. Report: docs/development-reports/2026-12-30-claude-models.md."
+    "ci-20261230-nba-validation-pdftotext-preflight (2026-12-30T06:17:08Z): adopted. The validation job installs pdftotext before the script runs, and a missing tool is recorded as preflight_pdftotext_missing. Report: docs/development-reports/2026-12-30-claude-models.md.",
+    "ci-20261230-nfl-bdl-snap-research-oom (2026-12-30T15:25:00Z): adopted. NFL-only history and grades, 12 GB limit, season index read one file at a time. Report: docs/development-reports/2026-12-30-claude-models.md."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -1333,33 +1349,34 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-30T12:23:23Z",
-    "task": "NFL participation research ran out of memory",
+    "at": "2026-12-30T15:25:00Z",
+    "task": "NFL current-season snap research ran out of memory",
     "paths": [
-      ".github/workflows/nfl-participation-research.yml",
-      "scripts/evaluate-nfl-participation-challengers.cjs",
-      "test/nfl-participation-research.test.cjs"
+      ".github/workflows/nfl-bdl-snap-research.yml",
+      "scripts/evaluate-nfl-bdl-snaps.cjs",
+      "test/nfl-bdl-snaps.test.cjs"
     ],
-    "branch": "claude/project-thread-n0c814",
-    "lastVerified": "20 local tests pass; NFL history digest identical on 22 snapshots. Backlog 8,018, none overdue.",
+    "branch": "claude/project-thread-ckok1w",
+    "lastVerified": "22 local tests pass; season index digest identical on the full archive.",
     "running": [
-      52743854544
+      52753032855,
+      52755009455
     ],
-    "nextSafeStep": "Read the first participation run on merged code, then the next full V3 and V4 reports.",
+    "nextSafeStep": "Read the first snap research run on merged code, then the full V3 and V4 reports that follow V2 run 52755009455.",
     "previous": {
-      "at": "2026-12-30T09:32:58Z",
-      "task": "Qualification report: prior-profile section no longer stops at its read cap",
+      "at": "2026-12-30T12:23:23Z",
+      "task": "NFL participation research ran out of memory",
       "paths": [
-        "scripts/report-model-qualification.cjs",
-        "src/qualification-public-report.cjs"
+        ".github/workflows/nfl-participation-research.yml",
+        "scripts/evaluate-nfl-participation-challengers.cjs",
+        "test/nfl-participation-research.test.cjs"
       ],
-      "branch": "claude/project-thread-fjvvtk",
-      "lastVerified": "Probe run 52719716075: identical evidence digest, 698 downloads instead of 2,804. Backlog 8,018, none overdue.",
+      "branch": "claude/project-thread-n0c814",
+      "lastVerified": "20 local tests pass; NFL history digest identical on 22 snapshots. Backlog 8,018, none overdue.",
       "running": [
-        52681372109,
-        52718381826
+        52743854544
       ],
-      "nextSafeStep": "Read v5PriorProfileResearch in the first paper-grade run on merged code, then the next full V3 and V4 reports."
+      "nextSafeStep": "Read the first participation run on merged code, then the next full V3 and V4 reports."
     }
   }
 }

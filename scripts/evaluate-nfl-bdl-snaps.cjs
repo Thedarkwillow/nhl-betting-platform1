@@ -6,17 +6,18 @@
 const path=require("node:path");
 const {scan}=require("./bdl-history-archive.cjs"),multi=require("../src/bdl-multisport-history.cjs");
 const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
-const {history}=require("./morning-paper-research.cjs");
 const {evaluate}=require("../src/model-challenger-evaluation.cjs");
-const {readGrades,finalsAsOfEachFreeze}=require("./evaluate-model-challengers.cjs");
+const {finalsAsOfEachFreeze}=require("./evaluate-model-challengers.cjs");
+const {nflGrades,nflHistory}=require("./evaluate-nfl-participation-challengers.cjs");
 const {canonicalTeam}=require("../src/team-identity-registry.cjs");
 const {list,readVerified}=require("./evaluate-playing-time.cjs");
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b/g,"").replace(/[^a-z]/g,"");
 function nflverseIndex(root){
  // The shared loader verifies repository-relative paths.
  const rel=path.relative(process.cwd(),path.join(root,"research/pickfinder-public-nfl-v1/season"))||".";
- const v=readVerified(list(rel)),games=new Map(),roster=new Map();
- for(const {doc:d} of v.docs){if(d.kind!=="nflverse_public_native_history_v1")continue;
+ const games=new Map(),roster=new Map();
+ // One file at a time: the season archive is over 1.5 GB, too much to hold parsed at once.
+ for(const f of list(rel))for(const {doc:d} of readVerified([f]).docs){if(d.kind!=="nflverse_public_native_history_v1")continue;
   for(const g of d.games??[]){const k=[d.season,g.week,canonicalTeam("NFL",g.home),canonicalTeam("NFL",g.away)].join("|");games.set(k,g.gameId);}
   for(const r of d.rosters??[]){if(!r.gsisId||!r.name)continue;const k=[r.season,r.week,canonicalTeam("NFL",r.team),norm(r.name)].join("|");
    const s=roster.get(k)??new Set();s.add(r.gsisId);roster.set(k,s);}}
@@ -47,10 +48,10 @@ function bindSnaps(rows,ix){
 async function run(a,{now=()=>new Date(),root=path.join(__dirname,"..")}={}){
  const at=now().toISOString(),snaps=await collectSnaps(a),ix=nflverseIndex(root),{map,reasons,unboundGames}=bindSnaps(snaps,ix);
  const sampleIndexKeys=[...ix.games.keys()].filter(k=>k.startsWith("2026|13|")).slice(0,6);
- const {grades,docs}=await readGrades(a,Date.parse(at),45);if(!docs)throw Error("no_settlement_archive");
- const finals=finalsAsOfEachFreeze(root,grades,at,history);let attached=0;
+ const {grades,clocks,docs}=await nflGrades(a,at);if(!docs)throw Error("no_settlement_archive");
+ const finals=finalsAsOfEachFreeze(root,clocks,at,nflHistory);let attached=0;
  for(const v of finals){if(v.sport!=="NFL")continue;const s=map.get(v.eventId+"|"+v.playerId);if(s){v.snaps=s;attached++;}}
- const e=evaluate(grades.filter(g=>g?.sport==="NFL"),finals,{generatedAt:at});
+ const e=evaluate(grades,finals,{generatedAt:at});
  const doc={kind:"restricted_nfl_bdl_snap_research_v1",generatedAt:at,source:"BDL NFL snaps endpoint (archived, owner-authorized subscription)",publication:"restricted; aggregate metrics only",
   bindingRule:"games: season, week, canonical home and away; players: normalized name, canonical team, season, week against nflverse rosters, unique",archivedSnapRows:snaps.length,bindings:reasons,finalsWithSnaps:attached,evaluation:e};
  const digest=await immutable(a,"morning/nfl-bdl-snap-research-v1/"+at.slice(0,16).replace(/:/g,"")+".json",Buffer.from(JSON.stringify(doc)+"\n"));

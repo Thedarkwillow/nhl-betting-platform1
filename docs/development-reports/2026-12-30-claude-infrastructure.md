@@ -21,3 +21,10 @@ Follow-up on the Dec 28 record delivery.
 - Closed handoff `ci-20261230-nfl-bdl-snap-research-oom`: claude-models fixed it in #1765, and dispatch 52785467149 succeeded. #1762 (participation) was verified by 52751091218.
 - Both morning Odds API captures read back for NBA and NHL (2,852 credits left). NFL week-18 markets are now listed, but all NFL events start Dec 31–Jan 4 PT and the 280-credit slot cap goes to today's games first, as the 2026-12-12 rule specifies. Next run: verify NFL readback in the Dec 31 slots.
 - Neon stays locked until 2027-01-01T00:00Z. The branch is archived at 579,764,224 bytes.
+
+## Scheduled run 13:45 PT / 21:45Z
+
+- Record run 52837519188 (20:51Z) failed with exit code 1. That is the intended fail-closed exit: 53 Goblin and 46 Standard Dec 30 picks (games not yet started) have unresolved identity. The run before it delivered its parts with 0 failed. The next run, 52843384854 (21:27Z), succeeded. Dec 28 Goblin is now `record_final_confirmed`. Dec 29 has 53/85 Goblin and 18/50 Standard parts left.
+- Six started picks are still `final_overdue`: Dec 26 Goblin 1, Dec 26 Standard 1 and Dec 28 Standard 4. This run acknowledged handoffs `cm-20261230-watchlist-five-overdue` and `cg-20261230-watchlist-pending-source-stages`. Each `final_missing` pick now carries a `finalStage`: `no_player_game_final`, `other_market_final_only`, `final_start_mismatch` or `final_not_after_start`. Record status lines now include counts-only `pendingDetail`, keyed by sport, market, side, kind, reason and stage, for started pending picks. Outcomes, plans and message bytes are unchanged. Tests: record 32/32, record-related suites 182/182.
+- Neon public report intake 52826393134 failed with OperationalError. Neon stays locked until 2027-01-01T00:00Z.
+- Next: read `pendingDetail` in the next ordinary record log and pass the stage counts to claude-models, then verify NFL readback in the Dec 31 slots.

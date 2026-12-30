@@ -144,3 +144,41 @@ for(const [name,options,field] of [
  ["without a final grade",{missingGrade:true},"missingGrade"],
  ["without comparator",{row:{forecast:{model:{pHigher:.6,pLower:.3}}}},"missingBaseline"]
 ])test("LoL holds "+name,async()=>{const r=await E.run(lolFixture(options),{now});a.equal(r.coverage.LOL[field],1);a.equal(r.coverage.LOL.matched,0);a.ok(r.slices.every(s=>s.sport!=="LOL"));});
+
+function cs2UdFixture({row={},doc={},grade=null,missingBoard=false,badBoard=false,readback="2026-12-11T16:01:00Z",duplicate=false,badDigest=false}={}){
+ const base="morning/esports-cs2-underdog-forecast-v1",boardBase="morning/2026-12-11/06/underdog-native/scheduled",store=new Map(),bytes=x=>Buffer.from(JSON.stringify(x)+"\n"),set=(k,x)=>store.set(k,bytes(x));
+ const observedAt="2026-12-11T14:07:00Z",sourceDigest="b".repeat(64),source="https://api.underdogfantasy.com/v1/over_under_lines";
+ const native={offerId:"offer-1",providerGameId:"event-1",providerEventId:"event-1",providerPlayerId:"player-1",native:{sourceMarket:"kills_on_maps_1_2",displayMarket:"Kills on Maps 1+2",player:"fixture",startAt:start,threshold:"10.5",lineType:"balanced",updatedAt:"2026-12-11T14:00:00Z",matchup:{sides:["Fixture A","Fixture B"]},sides:[{id:"h",side:"higher",payoutMultiplier:1},{id:"l",side:"lower",payoutMultiplier:1}]}};
+ const b={kind:"restricted_underdog_native_research_v1",sport:"CS2",platform:"Underdog",source,date:"2026-12-11",slot:"06",trigger:"schedule",at:observedAt,httpDate:observedAt,sourceDigest,researchOnly:true,appAvailabilityVerified:false,rows:[native]};
+ const rawBoard=bytes(b),boardSha256=hash(rawBoard);
+ if(!missingBoard){set(boardBase+"/CS2-receipt.json",{kind:"underdog_scheduled_esports_observation_v1",sport:"CS2",date:"2026-12-11",slot:"06",at:observedAt,readbackAt:"2026-12-11T14:07:05Z",rows:1,archiveDigest:boardSha256,sourceDigest});store.set(boardBase+"/CS2-"+boardSha256+".json",badBoard?Buffer.concat([rawBoard,Buffer.from(" ")]):rawBoard);}
+ const offerKey=hash(["CS2","Underdog",native.offerId,10.5].join("|")).slice(0,32),offer={offerKey,offerId:native.offerId,providerGameId:native.providerEventId,providerPlayerId:native.providerPlayerId,tier:"Standard",variant:{lineType:"balanced",multipliers:{higher:1,lower:1}},market:"kills",stat:"kills",maps:[1,2],line:10.5,startAt:start,lineUpdatedAt:native.native.updatedAt,capturedAt:observedAt,bp:{source:"kaggle:ektarr/counter-strike-pro-matches",rule:"underdog_two_team_rosters_exact_name_2_per_side",labelsMatched:2,playerId:"11",teamId:"1",opponentId:"2",datasetVersion:17},forecast:{model:{pHigher:.6,pLower:.3},historicalFrequency:{pHigher:.5,pLower:.5}},...row};
+ const d={kind:"restricted_esports_pregame_forecast_v1",sport:"CS2",platform:"Underdog",source,boardSha256,boardObservedAt:observedAt,forecastAt:at,modelRevision:"c".repeat(64),rows:[offer],...doc},raw=bytes(d),key=base+"/2026-12-11/CS2-"+(badDigest?"0".repeat(24):hash(raw).slice(0,24))+".json";
+ store.set(key,raw);set(base+"/index/1.json",{key,at:readback});if(duplicate)set(base+"/index/2.json",{key,at:readback});
+ if(grade)set(base+"/grades/"+hash(key).slice(0,32)+".json",{kind:"restricted_esports_grade_v1",sport:"CS2",forecastKey:key,gradedAt:"2026-12-11T23:00:00Z",results:[{offerKey,status:"graded",source:"kaggle:ektarr/counter-strike-pro-matches",matchId:9,datasetVersion:18,resolvedAt:"2026-12-11T23:00:00Z",actual:12,outcome:"higher",teamIdentity:{changedTeamId:false},...grade}]});
+ return {read:async k=>store.get(k)??null};
+}
+test("CS2 Underdog immutable original lane is reported separately but roster-only binding never becomes a scored exact event",async()=>{
+ const r=await E.run(cs2UdFixture({grade:{},duplicate:true}),{now}),c=r.coverage.CS2.underdog;
+ a.equal(r.coverage.CS2.rows,0);a.equal(c.documents,1);a.equal(c.rows,1);a.equal(c.duplicateDocuments,1);a.equal(c.originalOfferVerified,1);a.equal(c.unverifiedDecidedGrade,1);a.equal(c.eventAndOrderedMapProofMissing,1);a.equal(c.byTier.Standard,1);a.equal(c.matched,0);a.equal(r.slices.length,0);
+});
+test("CS2 Underdog distinguishes missing final receipt from unverified original source and late forecast",async()=>{
+ const r=await E.run(cs2UdFixture(),{now}),c=r.coverage.CS2.underdog;a.equal(c.originalOfferVerified,1);a.equal(c.missingGrade,1);a.equal(c.eventAndOrderedMapProofMissing,1);
+ for(const opts of [{missingBoard:true},{badBoard:true},{row:{line:11.5}},{row:{tier:"Underdog alternate"}},{row:{providerPlayerId:"wrong"}},{row:{maps:[2,1]}},{row:{startAt:"2026-12-11T19:01:00Z"}},{row:{variant:{lineType:"balanced",multipliers:{higher:1}}}}]){
+  const x=await E.run(cs2UdFixture(opts),{now});a.equal(x.coverage.CS2.underdog.originalOfferUnverified,1);a.equal(x.coverage.CS2.underdog.eventAndOrderedMapProofMissing,0);a.equal(x.slices.length,0);
+ }
+ const late=await E.run(cs2UdFixture({readback:"2026-12-11T18:55:00Z"}),{now});a.equal(late.coverage.CS2.underdog.late,1);a.equal(late.coverage.CS2.underdog.originalOfferVerified,0);
+});
+test("CS2 Underdog rejects malformed archive or full revision and invalid grade evidence without touching PrizePicks",async()=>{
+ for(const opts of [{badDigest:true},{doc:{modelRevision:"c".repeat(16)}}]){const r=await E.run(cs2UdFixture(opts),{now});a.equal(r.coverage.CS2.underdog.invalidEvidence,1);a.equal(r.slices.length,0);}
+ const r=await E.run(cs2UdFixture({grade:{outcome:"lower"}}),{now});a.equal(r.coverage.CS2.underdog.invalidGradeEvidence,1);a.equal(r.coverage.CS2.underdog.unverifiedDecidedGrade,0);a.equal(r.slices.length,0);
+});
+
+test("CS2 Underdog malformed immutable entries are isolated from later valid documents and all scored slices",async()=>{
+ const arc=cs2UdFixture(),base="morning/esports-cs2-underdog-forecast-v1",orig=await arc.read(base+"/index/1.json"),bytes=Buffer.from("null"),key=base+"/2026-12-11/CS2-"+hash(bytes).slice(0,24)+".json";
+ const malformed=new Map([[base+"/index/1.json",Buffer.from("null")],[base+"/index/2.json",Buffer.from(JSON.stringify({key,at:"2026-12-11T16:01:00Z"}))],[key,bytes],[base+"/index/3.json",orig]]);
+ const r=await E.run({read:async k=>malformed.has(k)?malformed.get(k):arc.read(k)},{now});
+ a.equal(r.coverage.CS2.underdog.invalidEvidence,2);a.equal(r.coverage.CS2.underdog.originalOfferVerified,1);a.equal(r.slices.length,0);
+ const gradeArc=cs2UdFixture({grade:{}}),ix=JSON.parse(await gradeArc.read(base+"/index/1.json")),gk=base+"/grades/"+hash(ix.key).slice(0,32)+".json",g=JSON.parse(await gradeArc.read(gk));g.results.push(null);
+ const x=await E.run({read:async k=>k===gk?Buffer.from(JSON.stringify(g)):gradeArc.read(k)},{now});a.equal(x.coverage.CS2.underdog.invalidGradeEvidence,1);a.equal(x.coverage.CS2.underdog.unverifiedDecidedGrade,0);a.equal(x.slices.length,0);
+});

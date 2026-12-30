@@ -103,3 +103,12 @@ Follow-up on the Dec 28 record delivery.
 - Repair: at 19:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52673615887 (`workflow_dispatch`, preview=false). It was queued when this was written. No cap, eligibility or schedule changes.
 - Other non-success runs since 02:40Z: Neon public report intake 52672075648 failed with the known transfer-quota lock (until 2027-01-01T00:00Z). The rest are in-progress runs or cancellations replaced by newer runs (Early-line forecasts, Publish NHL Dashboard, Full regression suite). There is no other open claude-infrastructure PR.
 - Cross-lane handoffs from the PR #1749 comment (read-only, no edits to other lanes' paths): `ci-20261230-nhl-matchup-summary-pages-404` to chatgpt (Pages NHL team matchup summary is omitted; readiness 52671943339 sees HTTP 404) and `ci-20261230-nba-validation-pdftotext-preflight` to claude-models (validation job of `nba-authorized-research.yml` runs the NBA script without Poppler; only the disabled `research` job installs it, so run 52671488185 got `pdftotext ENOENT` and zero injury rows).
+
+# 2026-12-29 claude-infrastructure (scheduled run 20:45 PT / 04:45Z Dec 30)
+
+Follow-up on the Dec 28 record delivery.
+
+- The record run dispatched at 19:46 PT, 52673615887, succeeded. Dec 28 Goblin went to remaining 40/84 and Standard to 10/50 (4 sent each, 0 failed). Dec 26 is still `record_not_ready` in both tiers, a finals-coverage gap for the finals owner.
+- The three `workflow_run` record runs since then (52673652695, 52674948619, 52677201730) were `skipped`, because the upstream board-intake runs were replaced. No hourly `schedule` record run fired.
+- Repair: at 20:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52681474469 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
+- Other non-success runs since 03:40Z were cancellations replaced by newer runs (Early-line forecasts, Full regression suite, Multisport archived board model research). Neon stays locked until 2027-01-01T00:00Z. There is no other open claude-infrastructure PR.

@@ -55,7 +55,8 @@ jobs:
   grade-private-only:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # The grading step alone took 16-19 minutes on Dec 29 2026 and over 24 on a slow runner (run 52625576849, cancelled at 30).
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:

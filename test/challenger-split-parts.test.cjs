@@ -85,11 +85,13 @@ test("input digest covers every section, row order and row boundaries",()=>{
  for(const c of [{...i,header:{x:2}},{...i,grades:[{a:2},{a:1}]},{...i,grades:[{a:1}],finals:[{a:2}]},{...i,nfl:[]}])a.notEqual(P.inputDigest(c),d);
  const many=Array.from({length:4001},(_,k)=>({k})),m=P.inputDigest({r:many});many[4000].k=-1;a.notEqual(P.inputDigest({r:many}),m);
 });
-test("prepare, part and merge: later archive writes stay out, changed inputs and code stop the run",async()=>{
+// "shared" is the production archive: settlement documents are read through sharedRange, never through read().
+for(const mode of ["whole","shared"])test("prepare, part and merge ("+mode+" reads): later archive writes stay out, changed inputs and code stop the run",async()=>{
  const {grades,finals}=league({players:4,games:60}),key="morning/paper-cal-v1/assessments/2026-12-19.json",store=new Map();
  const doc=g=>Buffer.from(JSON.stringify({kind:"restricted_morning_paper_settlement_v1",grades:g})+"\n");
  store.set(key,doc(grades));
  const arch={async read(k,{missingOk=false}={}){if(store.has(k))return store.get(k);if(missingOk)return null;throw Error("r2_read_denied");},async readRange(k){return store.get(k)??null;}};
+ if(mode==="shared")arch.sharedRange=async(k,from,to)=>{const b=store.get(k);return b?{bytes:b.subarray(from,Math.min(to+1,b.length)),total:b.length,release(){}}:null;};
  // Real settlement reads and scoring; only the committed finals (absent from this fixture) are supplied directly.
  const {readGrades}=require("../scripts/evaluate-model-challengers.cjs"),script={evaluateInputs:V.v3.evaluateInputs,
   async loadInputs(x,{now}){const at=now().toISOString(),{grades:g,docs}=await readGrades(x,Date.parse(at),45);

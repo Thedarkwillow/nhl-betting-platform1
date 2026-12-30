@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-29T21:17:13Z",
+  "updatedAt": "2026-12-30T00:18:05Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -725,7 +725,7 @@
     },
     {
       "task": "RP-EVAL-RUNTIME-TIMEOUTS / EVALUATION-REUSE",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2026-12-29T09:25:14Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "branch": "claude/project-thread-wi8tzq",
@@ -744,6 +744,21 @@
       ],
       "note": "V4 report run 52369344213 used 334 of 355 minutes. Opponent factors and training rows were computed again for every ablation group; the report now reuses them. Frozen files unchanged.",
       "next": "2026-12-29: #1715 accepted. Slowest V4 part 124 min (run 52588375386) against 334 min (52369344213); slowest V3 part 108 min (52588295815). V2 published. No further runtime work needed now."
+    },
+    {
+      "task": "RP-EVAL-RUNTIME-TIMEOUTS / SPLIT-PIN-SHARED-READS, RP-PAPER-DAILY-GRADE-65 / NHL-GRADING-LIMIT",
+      "status": "active",
+      "claimedAt": "2026-12-30T00:18:05Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-dypi62",
+      "paths": [
+        "src/challenger-split-parts.cjs",
+        "test/challenger-split-parts.test.cjs",
+        ".github/workflows/private-nhl-prospective-grading.yml (job limit only)",
+        "docs/development-reports/2026-12-30-claude-models.md"
+      ],
+      "note": "V4 run 52609206078 stopped because a settlement archived after prepare was visible to the scoring jobs through sharedRange. NHL grading run 52625576849 was cancelled at 30 minutes; limit now 75.",
+      "next": "Read the next full V3 and V4 reports and the next NHL grading run on merged code."
     }
   ],
   "handoffs": [
@@ -1250,38 +1265,35 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-29T21:17:13Z",
-    "task": "NHL power-play history: count the proof reason of rejected games",
+    "at": "2026-12-30T00:18:05Z",
+    "task": "V3/V4 split report pin and NHL grading limit",
     "paths": [
-      "scripts/nhl-power-play-history.cjs",
-      "test/nhl-power-play-history.test.cjs"
+      "src/challenger-split-parts.cjs",
+      "test/challenger-split-parts.test.cjs",
+      ".github/workflows/private-nhl-prospective-grading.yml"
     ],
-    "branch": "claude/project-thread-s63pv9",
-    "lastVerified": "56 related local tests pass. #1715, #1724 and the #1729 position dating are accepted on production runs.",
+    "branch": "claude/project-thread-dypi62",
+    "lastVerified": "63 related local tests pass; the new shared-read case fails on the previous code.",
     "running": [
-      52609206078,
-      52605821969,
-      52609115891
+      52618612881,
+      52635249477
     ],
-    "nextSafeStep": "Read failureProofDetails in the first scheduled NHL power-play history run on merged code and pass the counts to chatgpt.",
+    "nextSafeStep": "Confirm the next full V3 and V4 reports publish and the NHL grading run finishes on merged code. Then read failureProofDetails in the first scheduled power-play history run.",
     "previous": {
-      "at": "2026-12-29T18:17:49Z",
-      "task": "Stricter NFL zero settlement and NBA position timing",
+      "at": "2026-12-29T21:17:13Z",
+      "task": "NHL power-play history: count the proof reason of rejected games",
       "paths": [
-        "scripts/resolve-pending-participation.cjs",
-        "test/resolve-pending-participation.test.cjs",
-        "scripts/v5-player-positions-archive.cjs",
-        "test/v5-player-positions.test.cjs"
+        "scripts/nhl-power-play-history.cjs",
+        "test/nhl-power-play-history.test.cjs"
       ],
-      "branch": "claude/project-thread-lkwowd",
-      "lastVerified": "64 related local tests pass; both new tests fail on the previous code. Dec 29 07:45 PT snapshot accepted (52555816756, 15,208 of 15,208 rows).",
+      "branch": "claude/project-thread-s63pv9",
+      "lastVerified": "56 related local tests pass. #1715, #1724 and the #1729 position dating are accepted on production runs.",
       "running": [
-        52555023525,
-        52555131190,
-        52555008670,
-        52579087960
+        52609206078,
+        52605821969,
+        52609115891
       ],
-      "nextSafeStep": "Read the first paper-grade run, V5 report and 07:45 PT snapshot on merged code, then the first full V4 report after 16fa5791."
+      "nextSafeStep": "Read failureProofDetails in the first scheduled NHL power-play history run on merged code and pass the counts to chatgpt."
     }
   }
 }

@@ -63,12 +63,16 @@ function inputDigest(input){
 // The jobs load the archive at different moments. prepare records which keys did not exist yet; the part jobs treat
 // those keys as still absent, so a document archived in between cannot enter one split only. Keys are kept as hashes.
 const keyHash=k=>createHash("sha256").update(String(k)).digest("hex").slice(0,16);
+// Every read method is wrapped: settlement reads use sharedRange when the archive has it, so a method left out here lets
+// a settlement archived after prepare into the part jobs.
+const READS=["read","readRange","sharedRange"];
+const wrapReads=(a,wrap)=>({...a,...Object.fromEntries(READS.filter(m=>typeof a[m]==="function").map(m=>[m,wrap(a[m].bind(a))]))});
 function recordAbsent(a){
- const absent=new Set(),note=(k,v)=>{if(v===null)absent.add(keyHash(k));return v;};
- return {archive:{...a,read:async(k,o)=>note(k,await a.read(k,o)),...(a.readRange?{readRange:async(k,...r)=>note(k,await a.readRange(k,...r))}:{})},absent:()=>[...absent].sort()};
+ const absent=new Set();
+ return {archive:wrapReads(a,read=>async(k,...r)=>{const v=await read(k,...r);if(v===null)absent.add(keyHash(k));return v;}),absent:()=>[...absent].sort()};
 }
 function replayAbsent(a,hashes){
  const absent=new Set(hashes);
- return {...a,read:async(k,o)=>absent.has(keyHash(k))?null:a.read(k,o),...(a.readRange?{readRange:async(k,...r)=>absent.has(keyHash(k))?null:a.readRange(k,...r)}:{})};
+ return wrapReads(a,read=>async(k,...r)=>absent.has(keyHash(k))?null:read(k,...r));
 }
 module.exports={PHASES,phaseOptions,joinShares,merge,inputDigest,recordAbsent,replayAbsent};

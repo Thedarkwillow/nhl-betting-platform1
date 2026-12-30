@@ -24,11 +24,13 @@ function teamMap(games){
 function scope(games,asOf){
  const map=new Map(),conflicts=new Set();
  for(const g of games){
-  if(!/^\d{4}02\d{4}$/.test(g?.eventId??'')||!(dt(g.startAt)<dt(asOf)))continue;
+  if(typeof g?.eventId!=='string'||!/^\d{4}02\d{4}$/.test(g.eventId)||!(dt(g.startAt)<dt(asOf)))continue;
   const old=map.get(g.eventId);
   const teamScope=ts=>JSON.stringify(ts.map(t=>typeof t==="object"&&t!==null?[t.id??null,t.code??null]:[null,t]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
   if(old&&(dt(old.startAt)!==dt(g.startAt)||Array.isArray(old.teams)&&Array.isArray(g.teams)&&teamScope(old.teams)!==teamScope(g.teams)))conflicts.add(g.eventId);
-  else if(!old)map.set(g.eventId,g);
+  // A clock-only row cannot erase later explicit teams. Retain the stronger
+  // exact scope so a third, conflicting explicit roster never slips through.
+  else if(!old||!Array.isArray(old.teams)&&Array.isArray(g.teams))map.set(g.eventId,g);
  }
  return {games:[...map.values()].filter(g=>!conflicts.has(g.eventId)).sort((a,b)=>dt(b.startAt)-dt(a.startAt)||a.eventId.localeCompare(b.eventId)),conflicts:conflicts.size};
 }

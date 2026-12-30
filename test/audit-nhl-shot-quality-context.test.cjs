@@ -119,3 +119,18 @@ test("chronological xG diagnoses missing prior fit, partial goalie evidence and 
  a.equal(x.chronologicalXgProfiles,0);
  a.equal(x.heldoutGames,2);
 });
+
+test("a clock-only scope cannot hide later conflicting independently supplied team scopes",()=>{
+ const g=game(0),clockOnly={...g,teams:undefined},conflicting={...g,teams:[{id:1,code:"BOS"},{id:3,code:"BUF"}]};
+ for(const ordered of [[clockOnly,g,conflicting],[g,clockOnly,conflicting],[conflicting,clockOnly,g],[clockOnly,conflicting,g]]){
+  const x=A.scope(ordered,t);
+  a.equal(x.conflicts,1);a.deepEqual(x.games,[]);
+ }
+ for(const ordered of [[clockOnly,g],[g,clockOnly]])a.deepEqual(A.scope(ordered,t).games[0].teams,g.teams);
+});
+
+test("mixed non-string event identities never enter the exact shot audit scope",()=>{
+ const g=game(0),h=game(1);
+ const x=A.scope([g,{...g,eventId:Number(g.eventId)},h,{...h,eventId:[h.eventId]}],t);
+ a.equal(x.conflicts,0);a.deepEqual(x.games,[h,g]);
+});

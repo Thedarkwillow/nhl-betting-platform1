@@ -1,6 +1,6 @@
 {
   "kind": "public_native_model_scope_validation_v1",
-  "generatedAt": "2026-12-30T09:59:34.446657+00:00",
+  "generatedAt": "2026-12-30T21:46:38.390588+00:00",
   "nfl": {
     "inputPlayerGames": 53210,
     "conflictingPlayerGames": 30,

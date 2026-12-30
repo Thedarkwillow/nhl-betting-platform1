@@ -1,7 +1,7 @@
 name: Esports new prop watch
 on:
   pull_request:
-    paths: ['.github/workflows/esports-new-prop-watch.yml','scripts/esports-new-prop-watch.cjs','test/esports-new-prop-watch.test.cjs','scripts/esports-dota-bindings.cjs','scripts/esports-dota-partner-forecasts.cjs','test/esports-dota-partner-forecasts.test.cjs','scripts/audit-dota-partner-pairings.cjs','test/audit-dota-partner-pairings.test.cjs']
+    paths: ['.github/workflows/esports-new-prop-watch.yml','scripts/esports-new-prop-watch.cjs','test/esports-new-prop-watch.test.cjs','scripts/esports-cs2-underdog-offers.cjs','test/esports-cs2-underdog-offers.test.cjs','scripts/esports-dota-bindings.cjs','scripts/esports-dota-partner-forecasts.cjs','test/esports-dota-partner-forecasts.test.cjs','scripts/audit-dota-partner-pairings.cjs','test/audit-dota-partner-pairings.test.cjs']
   workflow_dispatch:
     inputs:
       mode:
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/esports-new-prop-watch.test.cjs test/collect-partner-esports.test.cjs test/esports-dota-bindings.test.cjs test/esports-dota-partner-forecasts.test.cjs test/audit-dota-partner-pairings.test.cjs
+      - run: node --test test/esports-new-prop-watch.test.cjs test/collect-partner-esports.test.cjs test/esports-dota-bindings.test.cjs test/esports-dota-partner-forecasts.test.cjs test/audit-dota-partner-pairings.test.cjs test/esports-cs2-underdog-offers.test.cjs
   watch:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -145,3 +145,12 @@ jobs:
           key=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const r=(d.results||[]).find(x=>x.title==="LOL"&&x.key&&(x.firstSeen>0||x.baseline));process.stdout.write(r?r.key:"")' "$RUNNER_TEMP/watch.json")
           if [ -z "$key" ]; then echo "No LoL capture in this run"; exit 0; fi
           node scripts/esports-lol-offers.cjs freeze "$key"
+      - name: Freeze pregame forecasts for CS2 offers of today's archived Underdog board, counts only
+        # No provider request: reads the archived morning board. A board already worked through ends after a few reads.
+        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'summary' || inputs.mode == 'dota-audit')) }}
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/esports-cs2-underdog-offers.cjs freeze

@@ -23,13 +23,31 @@ function pairedCohort(snaps,rows,{audit=P.audit,...heap}={}){
 }
 // Prior-profile factor research (#1357): reuses the loaded snapshots and grades and reads only the restricted feature
 // sidecars, from the first possible capture day and under a read cap. The reader fails closed at the cap.
-const PROFILE_FIRST_DAY="2026-12-21",PROFILE_MAX_READS=2000;
+// Every capture replays the same hourly team indexes and digest-named packets, and none of those keys is ever rewritten, so
+// one report downloads each once. PROFILE_MAX_READS bounds real downloads; PROFILE_MAX_REQUESTS is the reader's own cap,
+// which also counts requests answered from this copy.
+const PROFILE_FIRST_DAY="2026-12-21",PROFILE_MAX_READS=2000,PROFILE_MAX_REQUESTS=12000,PROFILE_KEPT_BYTES=32e6;
+function readOnce(a,{maxReads=PROFILE_MAX_READS,keptBytes=PROFILE_KEPT_BYTES}={}){
+ const kept=new Map(),stats={downloads:0};let bytes=0;
+ return {stats,read:async(key,options)=>{
+  if(kept.has(key)){const b=kept.get(key);kept.delete(key);kept.set(key,b);if(b===null&&!options?.missingOk)throw Error("r2_read_denied");return b;}
+  if(stats.downloads>=maxReads)throw Error("profile_fit_read_budget");
+  stats.downloads++;const b=await a.read(key,options)??null,size=b?.length??0;
+  if(size<=keptBytes){
+   kept.set(key,b);bytes+=size;
+   // Oldest use first; a known-missing key costs nothing and stays.
+   if(bytes>keptBytes)for(const [k,v] of kept){if(bytes<=keptBytes)break;if(v===null||k===key)continue;kept.delete(k);bytes-=v.length;}
+  }
+  return b;
+ }};
+}
 async function profileResearch(a,snaps,rows,t,{reader=require("./v5-prior-profile-fit-research.cjs").run,...heap}={}){
- const {ok,availableHeapMiB}=researchHeap(heap),held=status=>({kind:"v5_prior_profile_factor_research_v1",researchOnly:true,modelApproved:false,status,availableHeapMiB,maxReads:PROFILE_MAX_READS,results:[]});
+ const {ok,availableHeapMiB}=researchHeap(heap),held=status=>({kind:"v5_prior_profile_factor_research_v1",researchOnly:true,modelApproved:false,status,availableHeapMiB,maxReads:PROFILE_MAX_REQUESTS,maxDownloads:PROFILE_MAX_READS,results:[]});
  const days=Math.min(46,Math.floor(t/86400000)-Date.parse(PROFILE_FIRST_DAY)/86400000+1);
  if(days<1)return held("before_first_capture");
  if(!ok)return held("skipped_insufficient_heap");
- try{return {...await reader(a,snaps,rows,{now:t,days,maxReads:PROFILE_MAX_READS}),availableHeapMiB,maxReads:PROFILE_MAX_READS};}catch{return held("profile_research_failed");}
+ const once=readOnce(a);
+ try{return {...await reader(once,snaps,rows,{now:t,days,maxReads:PROFILE_MAX_REQUESTS}),availableHeapMiB,maxReads:PROFILE_MAX_REQUESTS,downloads:once.stats.downloads,maxDownloads:PROFILE_MAX_READS};}catch{return held("profile_research_failed");}
 }
 // As-issued advanced-context candidates (#1362) on the same loaded snapshots (rescores included) and grades. No archive
 // read, no live weight; the audit itself holds when its row or factor budget is exceeded.
@@ -106,7 +124,7 @@ async function publicCopy(a,report,options){
  const full=C.fullDocument(report);await immutable(a,full.key,full.bytes);
  return C.compact(report,full,options);
 }
-module.exports={run,trimSnapshot,publicCopy,pairedCohort,offeredSideAudit,profileResearch,advancedResearch};
+module.exports={run,trimSnapshot,publicCopy,pairedCohort,offeredSideAudit,profileResearch,readOnce,advancedResearch};
 if(require.main===module)(async()=>{const out=process.argv[2];if(out!=="data/model-qualification.json")throw Error("invalid_output");
  const archive=archiveFrom(process.env),r=await run(archive,{phase:reportPhase});reportPhase("identifier_check");if(/"(playerId|eventId|offerId|player)"/.test(JSON.stringify(r)))throw Error("qualification_contract");
  reportPhase("immutable_full_report_start");const published=await publicCopy(archive,r);reportPhase("public_encode_start");const publicBytes=C.encode(published);fs.writeFileSync(out,publicBytes);

@@ -74,10 +74,30 @@ t("team matchup collector diagnostics classify failed intake without more reques
  }
  a.equal((await run(async()=>Buffer.from("not JSON"))).reason,"source_json_invalid");
  a.equal((await run(async()=>Buffer.from("{}"))).reason,"packet_validation_rejected");
- let n=0;const mem=onlyNHL(),raw=Buffer.from(JSON.stringify({kind:"nhl_official_matchup_summary_v1",season:"2026–27",digest:d,observedAt:known,rows:Array.from({length:32},(_,i)=>[String.fromCharCode(65+Math.floor(i/26),65+i%26),10,30,30,300,300,20,20])}));
+ let n=0;const mem=onlyNHL(),raw=Buffer.from(JSON.stringify({kind:"nhl_official_matchup_summary_v1",season:"2026–27",digest:d,observedAt:known,rows:nhlRows()}));
  const fetch=async()=>{n++;return raw;};
  a.equal((await run(fetch,mem)).status,"matchup_input_readback_verified");
  a.equal((await run(fetch,mem)).status,"existing_matchup_packet");a.equal(n,1);
  const denied={...onlyNHL(),read:async()=>{throw Error("fixture")}};
  a.equal((await run(fetch,denied)).reason,"archive_receipt_lookup_failed");a.equal(n,1);
+});
+
+const officialNhlTeams=["NJD","NYI","NYR","PHI","PIT","BOS","BUF","MTL","OTT","TOR","CAR","FLA","TBL","WSH","CHI","DET","NSH","STL","CGY","COL","EDM","VAN","ANA","DAL","LAK","SJS","CBJ","MIN","WPG","VGK","SEA","UTA"];
+const nhlRows=()=>officialNhlTeams.map(c=>[c,10,30,30,300,300,20,20]);
+const nhlDoc=rows=>({kind:"nhl_official_matchup_summary_v1",season:"2026–27",digest:d,observedAt:known,rows});
+t("NHL matchup summary cannot substitute a balanced but unknown club or impossible season count",()=>{
+ a.equal(m.normalized("NHL",[nhlDoc(nhlRows())],at).teamRows.length,32);
+ for(const patch of [r=>r[0][0]="ZZZ",r=>r[0][0]=["NJD"],r=>r[0][1]=83,r=>r[0][1]=11]){
+  const rows=nhlRows();patch(rows);
+  a.throws(()=>m.normalized("NHL",[nhlDoc(rows)],at),/invalid_or_stale_team_summary/);
+ }
+});
+t("NHL matchup archive revalidates exact complete league scope even with correct digest",async()=>{
+ const {createHash}=require("node:crypto"),mem=memory(),base="morning/team-workload-matchup-v1/"+at.slice(0,10)+"/NHL";
+ const rows=nhlRows();rows[0][0]="ZZZ";
+ const packet=Buffer.from(JSON.stringify({kind:"restricted_team_workload_matchup_v1",sport:"NHL",observedAt:known,sources:[d],data:{sourceAt:known,teamRows:rows}})+"\n");
+ const key=createHash("sha256").update(packet).digest("hex");
+ await mem.putIfAbsent(base+"/"+key+".json",packet);
+ await mem.putIfAbsent(base+"/receipt.json",Buffer.from(JSON.stringify({kind:"team_workload_matchup_receipt_v1",key,readbackAt:known})));
+ await a.rejects(m.readPacket(mem,"NHL",at),/invalid_or_stale_team_summary/);
 });

@@ -1,6 +1,7 @@
 "use strict";
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const {scaleMass}=require("../src/morning-prop-market-history.cjs");
+const {validNhlTeamRows}=require("./build-nhl-matchup-summary.cjs");
 const {execFile}=require("node:child_process"),run=require("node:util").promisify(execFile);
 const REV="verified_team_workload_matchup_shadow_v1",dt=Date.parse,now=()=>new Date().toISOString();
 const H=3600000,D=24*H,club=t=>/^[A-Z]{2,4}$/.test(t??""),digest=x=>/^[a-f0-9]{64}$/.test(x??"");
@@ -22,7 +23,7 @@ function standings(s,d,at){
  const nba=s==="NBA", len=nba?4:8, count=nba?30:32,
  expected=nba?"nba_standings_scoring_v1":"nhl_official_matchup_summary_v1";
  if(d?.kind!==expected||d.season!=="2026–27"||!digest(d.digest)||!known(d,at)||!Array.isArray(d.rows)||d.rows.length!==count||
-  new Set(d.rows.map(r=>r[0])).size!==count||d.rows.some(r=>r.length!==len||!club(r[0])||!r.slice(1,nba?4:6).every(n)||r[1]<5||
+  (!nba&&!validNhlTeamRows(d.rows))||new Set(d.rows.map(r=>r[0])).size!==count||d.rows.some(r=>r.length!==len||!club(r[0])||!r.slice(1,nba?4:6).every(n)||r[1]<5||
    (!nba&&!r.slice(6).every(x=>Number.isFinite(x)&&x>=0&&x<=100)))||
   sum(d.rows,r=>r[2])!==sum(d.rows,r=>r[3])||(!nba&&sum(d.rows,r=>r[4])!==sum(d.rows,r=>r[5])))throw Error("invalid_or_stale_team_summary");
  return {teamRows:d.rows,sourceAt:d.observedAt};
@@ -94,6 +95,7 @@ async function readPacket(a,s,at){
   if(p.kind!=="restricted_team_workload_matchup_v1"||p.sport!==s||p.sources?.length!==files[s].length||!p.sources.every(digest)||
    p.observedAt.slice(0,10)!==day.slice(0,10)||!(dt(p.data?.sourceAt)<=dt(p.observedAt)&&dt(p.observedAt)<=dt(r.readbackAt)))throw Error("invalid_matchup_scope");
   if(dt(at)-dt(p.data.sourceAt)>48*H)continue;
+  if(s==="NHL"&&!validNhlTeamRows(p.data.teamRows))throw Error("invalid_or_stale_team_summary");
   return {...p,readbackAt:r.readbackAt,receipt:r.key};
  }
  return null;

@@ -6,3 +6,11 @@ Follow-up on the Dec 28 record delivery.
 - No `schedule` or delivering `workflow_run` record run fired since then.
 - Repair: at 00:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52714693895 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
 - Other non-success runs in the last 24 hours are Early-line forecasts cancellations replaced by newer runs. Neon stays locked until 2027-01-01T00:00Z. There is no other open claude-infrastructure PR.
+
+## Scheduled run 04:45 PT / 12:45Z
+
+- Record run 52714693895 (dispatched 00:46 PT) succeeded.
+- Finals ingestion watchdog 52750855034 was cancelled and superseded by 52750862885, which succeeded.
+- NFL current-season snap research 52747198627 failed: JavaScript heap out of memory (exit 134) in the step that binds archived snaps and rescores NFL forecasts. #1762 fixed the same failure in the participation workflow but did not touch this one. The path is claude-models' NFL lane, so I opened handoff `ci-20261230-nfl-bdl-snap-research-oom` and did not edit it.
+- NFL participation research 52745095429 failed before #1762 merged; the next scheduled run will show whether that fix works.
+- Neon stays locked until 2027-01-01T00:00Z.

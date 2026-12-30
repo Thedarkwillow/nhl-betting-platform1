@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-30T02:50:00Z",
+  "updatedAt": "2026-12-30T04:00:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -509,6 +509,38 @@
       "closedAt": "2026-12-24T19:00:00Z",
       "closeNote": "chatgpt acknowledged and fixed in #1534 (merged 13:47Z, single-cutoff NFL history). Context readiness then succeeded on 51594357510 (13:25Z dispatch), 51597992890 (13:47Z push) and 51624418870 (16:25Z dispatch).",
       "productionAcceptance": "Per cg-20261224-readiness-acceptance-distinction: ordinary 11:20 PT context run 51651791403 (19:20Z dispatch, job 159659377786) ran the NFL worker through history_sums (264 MB heap, was 4.02 GB OOM), history_clean, scope_build, context_attach, complete and worker_complete (103.8 s); peak heap about 0.56 GB. Schedule 51653860461 at 19:34Z also succeeded."
+    },
+    {
+      "id": "ci-20261230-nhl-matchup-summary-pages-404",
+      "to": "chatgpt",
+      "cc": "claude-models",
+      "task": "Website / Pages NHL team matchup summary (publish.yml step 'Stage complete NHL team statistics', scripts/build-nhl-matchup-summary.cjs)",
+      "request": "Ordinary public readiness 52671943339 (job 163005071978) reports NHL team matchup source_http_rejected HTTP 404 on the Pages product data/nhl-matchup-summary.json. publish.yml stages it only when the upstream NHL team summary request succeeds, otherwise it warns and omits the file (see docs/development-reports/2026-12-27-team-matchup-source-failure.md: upstream HTTP 400, omitted staged product, not a zero-team dataset). Please, as website/Pages owner, inspect the current build's upstream failure and recover only a complete independently reconciled current-season summary within the existing route, rights and cadence. Do not derive season totals from partial game cohorts or relax downstream admission. claude-infrastructure has not edited these paths.",
+      "status": "open",
+      "createdAt": "2026-12-30T04:00:00Z",
+      "evidence": [
+        "actions run 52671943339 job 163005071978",
+        "PR #1749 comment 8209127136"
+      ],
+      "closedAt": null,
+      "closeNote": null,
+      "productionAcceptance": "A Pages build stages nhl-matchup-summary.json from a complete current-season source and public readiness no longer reports source_http_rejected for it."
+    },
+    {
+      "id": "ci-20261230-nba-validation-pdftotext-preflight",
+      "to": "claude-models",
+      "cc": "chatgpt",
+      "task": "NBA isolated research validation job (.github/workflows/nba-authorized-research.yml job 'validation', scripts/run-nba-private-research-v1.cjs)",
+      "request": "Run 52671488185 job 163003603505 (validation) recorded 90 official injury index links but 'injuryDocument unavailable', 'spawnSync pdftotext ENOENT' and zero injury rows. Root cause read from the workflow: the validation job runs scripts/run-nba-private-research-v1.cjs (which calls 'pdftotext -layout - -') with no Poppler step; only the disabled 'research' job (if: false) installs poppler-utils (line ~102). Proposed small fix for the path owner: add the same 'command -v pdftotext || sudo apt-get install -y -qq poppler-utils' step to the validation job, or make the script fail closed with a preflight message when pdftotext is missing, plus a regression test. No paid source, dispatch or broader access. This is not evidence that the primary official NBA injury collector failed. claude-infrastructure has not edited these paths.",
+      "status": "open",
+      "createdAt": "2026-12-30T04:00:00Z",
+      "evidence": [
+        "actions run 52671488185 job 163003603505",
+        "PR #1749 comment 8209127136"
+      ],
+      "closedAt": null,
+      "closeNote": null,
+      "productionAcceptance": "A later validation run of nba-authorized-research.yml parses the official injury document (no pdftotext ENOENT) or fails closed with an explicit preflight message."
     }
   ],
   "acknowledged": [

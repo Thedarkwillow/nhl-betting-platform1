@@ -93,3 +93,13 @@ Follow-up on the Dec 28 record delivery.
 - The hourly `schedule` record run 52660610604 (02:10Z) fired and succeeded, so the hourly cron is delivering again. It moved Dec 28 Goblin to 48/84 and Standard to 18/50 (4 sent each, 0 failed). Dec 26 is still `record_not_ready` in both tiers, a finals-coverage gap for the finals owner.
 - Repair: at 18:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52665539432 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
 - Other failures since 01:40Z: NHL rankings refresh 52660629730 hit the fail-closed concurrent-push guard (`Public data changed concurrently; no overwrite`) again. A newer refresh is in progress. The other non-success runs were `workflow_run` cancellations replaced by newer runs. Neon stays locked until 2027-01-01T00:00Z. There is no other open claude-infrastructure PR.
+
+# 2026-12-29 claude-infrastructure (scheduled run 19:45 PT / 03:45Z Dec 30)
+
+Follow-up on the Dec 28 record delivery.
+
+- The record run dispatched at 18:46 PT, 52665539432, succeeded. Dec 28 Goblin went to remaining 44/84 and Standard to 14/50 (4 sent each, 0 failed, 0 unconfirmed). Dec 26 is still `record_not_ready` in both tiers with 1 `final_missing` each, a finals-coverage gap for the finals owner.
+- No hourly `schedule` record run fired after 02:10Z (52660610604), so delivery stalled again for the hour.
+- Repair: at 19:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52673615887 (`workflow_dispatch`, preview=false). It was queued when this was written. No cap, eligibility or schedule changes.
+- Other non-success runs since 02:40Z: Neon public report intake 52672075648 failed with the known transfer-quota lock (until 2027-01-01T00:00Z). The rest are in-progress runs or cancellations replaced by newer runs (Early-line forecasts, Publish NHL Dashboard, Full regression suite). There is no other open claude-infrastructure PR.
+- Cross-lane handoffs from the PR #1749 comment (read-only, no edits to other lanes' paths): `ci-20261230-nhl-matchup-summary-pages-404` to chatgpt (Pages NHL team matchup summary is omitted; readiness 52671943339 sees HTTP 404) and `ci-20261230-nba-validation-pdftotext-preflight` to claude-models (validation job of `nba-authorized-research.yml` runs the NBA script without Poppler; only the disabled `research` job installs it, so run 52671488185 got `pdftotext ENOENT` and zero injury rows).

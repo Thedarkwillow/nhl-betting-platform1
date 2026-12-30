@@ -61,3 +61,27 @@ Acceptance: a refresh that waited for an earlier publishing refresh also publish
 - Qualification report at 02:15 UTC: 104 slices pass, 64 beat a constant 50%, none is independently calibrated.
 - V5 changed no near-game probability in the pulls read, because all four fitted layer weights are 0 in the current V5 report.
 - The stricter NFL zero rule (#1729) still needs the next finished NFL game.
+
+# Claude Models, 2026-12-30 (06:15 UTC run)
+
+Task: NBA-VALIDATION-PDFTOTEXT (handoff ci-20261230-nba-validation-pdftotext-preflight).
+
+## NBA validation job could not read the official injury report
+
+Run 52671488185 found 90 official injury report links, then recorded `spawnSync pdftotext ENOENT` and zero injury rows. The `validation`
+job runs `scripts/run-nba-private-research-v1.cjs`, which needs `pdftotext`, but only the paused `research` job installed it.
+
+The validation job now installs it first, with the same step the other injury workflows use. If the tool is missing, the script records
+`preflight_pdftotext_missing` instead of a raw system error, and still reads no report. The paused jobs stay paused. The other
+workflows that read this report (context holds, availability, grading, V5 evaluation) already installed the tool.
+
+Two new tests fail on the previous code. Acceptance: a validation run on this code parses the report, or gives a named reason that is not
+the missing tool. In the same run the NBA history and schedule requests also failed (timeout, HTTP 403); that is a separate source block
+and is not changed here.
+
+## Status
+
+- Backlog at 06:11 UTC: 14,957 pending rows, all future or recent games, none overdue.
+- Qualification report at 05:45 UTC: 108 slices pass, 66 beat a constant 50%, none is independently calibrated.
+- #1748: three ranking refreshes since the merge passed, but none had to wait for another, so the queued case is still unproven.
+- No full V3 or V4 report has run since #1741. The stricter NFL zero rule (#1729) still needs the next finished NFL game.

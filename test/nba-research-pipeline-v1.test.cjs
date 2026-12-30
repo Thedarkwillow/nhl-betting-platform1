@@ -59,3 +59,16 @@ test("NBA public structured schedule requires exact official game, date and tip"
  assert.throws(()=>officialPageSchedule(html([g]),"2026-11-25",now));
  assert.throws(()=>officialPageSchedule(html([g,{...g,gameStatus:2}]),"2026-11-24",now));
 });
+test("injury report without pdftotext stops with a named preflight reason",async()=>{
+ const {collectInjuryDocument}=require("../scripts/run-nba-private-research-v1.cjs"),et=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(Date.now()-3600000));
+ const [date,clock]=et.split(" "),[h,m]=clock.split(":").map(Number),name=date+"_"+String(h%12||12).padStart(2,"0")+"_"+String(m).padStart(2,"0")+(h<12?"AM":"PM");
+ const url="https://ak-static.cms.nba.com/referee/injury/Injury-Report_"+name+".pdf",client=async()=>({ok:true,arrayBuffer:async()=>Buffer.from("%PDF-1.4 fixture")}),old=process.env.PATH;
+ process.env.PATH="/nonexistent";
+ try{await assert.rejects(collectInjuryDocument({links:[url]},client),/preflight_pdftotext_missing/);}finally{process.env.PATH=old;}
+});
+test("every workflow job that runs the NBA research script installs pdftotext first",()=>{
+ const fs=require("node:fs"),path=require("node:path"),y=fs.readFileSync(path.join(__dirname,"../.github/workflows/nba-authorized-research.yml"),"utf8");
+ const jobs=y.slice(y.indexOf("\njobs:")).split(/\n(?=  [a-z_]+:\n)/).filter(j=>j.includes("scripts/run-nba-private-research-v1.cjs"));
+ assert.equal(jobs.length,2);
+ for(const j of jobs){const i=j.indexOf("command -v pdftotext");assert.ok(i>0&&i<j.indexOf("scripts/run-nba-private-research-v1.cjs"));}
+});

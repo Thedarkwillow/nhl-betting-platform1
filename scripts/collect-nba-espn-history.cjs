@@ -63,6 +63,24 @@ function zoneOf(x,y,v){// ESPN feet: basket at (25,1); same mapping as the exist
  if(v===3)return Math.abs(xl)>=210&&yl<=140?"corner3":"other3";
  return dist<=4?"rim":Math.abs(xl)<=85&&yl<=145?"paint":"midrange";
 }
+// Coordinate agreement establishes the frame, not its completeness. Report
+// exact box reconciliation separately so partial charts never masquerade as
+// complete observations. This diagnostic does not change retained rows.
+function chartCompleteness(players,frameOk){
+ const c={status:"unverified_coordinate_frame",appearingPlayers:players.length,completePlayers:0,missingChart:0,invalidChart:0,attemptsMismatch:0,makesMismatch:0,threeAttemptsMismatch:0,threeMakesMismatch:0,pointsMismatch:0};
+ if(!frameOk)return c;
+ for(const p of players){
+  if(![p.fga,p.fgm,p.tpa,p.tpm,p.ftm,p.pts].every(x=>Number.isSafeInteger(x)&&x>=0)){c.invalidChart++;continue;}
+  if(p.zones==null&&[p.fga,p.fgm,p.tpa,p.tpm].some(x=>x!==0)){c.missingChart++;continue;}
+  const z=p.zones??ZONES.map(()=>[0,0]);
+  if(!Array.isArray(z)||z.length!==5||!z.every(v=>Array.isArray(v)&&v.length===2&&v.every(x=>Number.isSafeInteger(x)&&x>=0)&&v[1]<=v[0])){c.invalidChart++;continue;}
+  const sum=(i,j)=>z.slice(i).reduce((a,v)=>a+v[j],0);
+  const failures={attemptsMismatch:sum(0,0)!==p.fga,makesMismatch:sum(0,1)!==p.fgm,threeAttemptsMismatch:sum(3,0)!==p.tpa,threeMakesMismatch:sum(3,1)!==p.tpm,pointsMismatch:p.ftm+2*sum(0,1)+sum(3,1)!==p.pts};
+  for(const [k,v] of Object.entries(failures))c[k]+=Number(v);
+  if(!Object.values(failures).some(Boolean))c.completePlayers++;
+ }
+ c.status=players.length>0&&c.completePlayers===players.length?"complete_box_reconciled":"incomplete_box_reconciliation";return c;
+}
 // Targets: archived official boxes (one per game), newest first.
 function targets(root){
  const games=new Map();
@@ -190,11 +208,11 @@ function reconcileGame(summary,target){
   if(Object.hasOwn(foulTeamCodes,String(k)))foulTeamCodes[String(k)]=null;else foulTeamCodes[String(k)]=tm;
  }}
  const foulDrawEvidence=require("../src/nba-explicit-foul-draws.cjs").inspect(summary.plays,players,foulSourceNames,foulTeamCodes);
- return {players,absences,teams,derived,foulDrawEvidence,shotFrame:{measured,within,shots,status:frameOk?"verified":"unverified_zones_withheld"}};
+ return {players,absences,teams,derived,foulDrawEvidence,shotFrame:{measured,within,shots,status:frameOk?"verified":"unverified_zones_withheld",chartCompleteness:chartCompleteness(players,frameOk)}};
 }
 
 async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=200,minGap=1500}={}){
- const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,minuteRejectDetails:{},minuteHeldDetails:{},reconcileAttemptsHeld:0,reconcileAttemptUnverified:0,reconcileRejectDetails:{},reconcileHeldDetails:{},scoreboardRejects:{},scoreboardClockAttemptsHeld:0,scoreboardClockAttemptUnverified:0,byMonth:{},zonesVerified:0,explicitFoulDrawGames:0,completeFoulDrawGames:0,explicitFoulDrawEvents:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
+ const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,minuteRejectDetails:{},minuteHeldDetails:{},reconcileAttemptsHeld:0,reconcileAttemptUnverified:0,reconcileRejectDetails:{},reconcileHeldDetails:{},scoreboardRejects:{},scoreboardClockAttemptsHeld:0,scoreboardClockAttemptUnverified:0,byMonth:{},zonesVerified:0,chartCompleteness:{complete_box_reconciled:0,incomplete_box_reconciliation:0,unverified_coordinate_frame:0},chartRejectDetails:{},explicitFoulDrawGames:0,completeFoulDrawGames:0,explicitFoulDrawEvents:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
  const get=async url=>{if(report.requests>=maxRequests){report.stopped="request_cap";return null;}if(report.requests)await pause(minGap);report.requests++;
   const r=await client(url,{headers:{Accept:"application/json","User-Agent":"nhl-betting-platform1-research/1.0"},signal:AbortSignal.timeout(30000)});
   if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200)return {status:r.status};const b=Buffer.from(await r.arrayBuffer());return {status:200,bytes:b};};
@@ -274,10 +292,11 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
   await immutable(a,key,bytes);await immutable(a,BASE+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:doc.players.length,absences:doc.absences.length,zones:doc.shotFrame.status})+"\n"));
   if(doc.foulDrawEvidence?.events.length){report.explicitFoulDrawGames++;report.explicitFoulDrawEvents+=doc.foulDrawEvidence.events.length;if(doc.foulDrawEvidence.status==="complete_box_reconciled")report.completeFoulDrawGames++;}
   report.archived++;report.byMonth[t.startAt.slice(0,7)]=(report.byMonth[t.startAt.slice(0,7)]??0)+1;report.absencesRecorded+=doc.absences.length;if(doc.shotFrame.status==="verified")report.zonesVerified++;
+  const c=doc.shotFrame.chartCompleteness;report.chartCompleteness[c.status]++;for(const k of ["missingChart","invalidChart","attemptsMismatch","makesMismatch","threeAttemptsMismatch","threeMakesMismatch","pointsMismatch"])if(c[k])report.chartRejectDetails[k]=(report.chartRejectDetails[k]??0)+c[k];
  }
  return report;
 }
 if(require.main===module)collect(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_cap")process.exitCode=1;})
  .catch(e=>{console.error(JSON.stringify({status:"nba_espn_history_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={reconcileGame,targets,collect,zoneOf,etDate,canon,BASE,exactCompetition,exactScoreboardEvent,exactSummary};
+module.exports={reconcileGame,chartCompleteness,targets,collect,zoneOf,etDate,canon,BASE,exactCompetition,exactScoreboardEvent,exactSummary};
 

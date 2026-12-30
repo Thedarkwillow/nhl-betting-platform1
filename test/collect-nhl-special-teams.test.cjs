@@ -262,3 +262,43 @@ test("official TOI fallback exposes only the allowlisted goalie proof substage o
  assert.deepEqual(r.officialToiFallback.failureProofDetails,{goalie_summary_scoring_columns:1});
  assert.ok(!JSON.stringify(r).includes("G. Keeper"));
 });
+
+test("credited goalie shift proof distinguishes an exact contemporaneous PP goal from wrong team, clock and overlapping intervals",()=>{
+ const {goalieShiftCandidates}=require("../scripts/collect-nhl-special-teams.cjs");
+ const f=fullToiFallbackFixture(),id=f.game.id,gid=99,team=1,goal=f.pbp.plays.find(p=>p.typeDescKey==="goal");
+ f.game.playerByGameStats.awayTeam.goalies=[{playerId:gid,position:"G",toi:"20:00"}];
+ f.pbp.rosterSpots.push({playerId:gid,teamId:team,positionCode:"G"});
+ Object.assign(goal,{situationCode:"1541",details:{...goal.details,assist1PlayerId:gid}});
+ Object.assign(f.landing.summary.scoring[0],{periodDescriptor:{number:1,periodType:"REG"}});
+ Object.assign(f.landing.summary.scoring[0].goals[0],{timeInPeriod:"10:00",strength:"pp",assists:[{playerId:gid}]});
+ const row={id:gid,gameId:id,playerId:gid,teamId:team,period:1,typeCode:517,startTime:"00:00",endTime:"20:00",duration:"20:00"};
+ const read=(p=f.pbp,b=f.game,l=f.landing,sh=[row])=>goalieShiftCandidates(p,b,l,sh);
+ assert.deepEqual(read(),{exact_goalie_shift_and_goal_pp:1});
+ assert.deepEqual(read(f.pbp,f.game,f.landing,[{...row,teamId:2}]),{goalie_shift_invalid:1});
+ assert.deepEqual(read(f.pbp,f.game,f.landing,[row,{...row,id:100}]),{goalie_shift_invalid:1});
+ const late=structuredClone(f.landing);late.summary.scoring[0].goals[0].timeInPeriod="10:01";
+ assert.deepEqual(read(f.pbp,f.game,late),{goal_event_unmatched:1});
+ const bad=structuredClone(f.pbp);bad.plays.find(p=>p.typeDescKey==="goal").situationCode="1441";
+ assert.deepEqual(read(bad),{goal_strength_unverified:1});
+ const noIce=structuredClone(f.game);noIce.playerByGameStats.awayTeam.goalies[0].toi="19:59";
+ assert.deepEqual(read(f.pbp,noIce),{goalie_box_total_unmatched:1});
+});
+
+test("ordinary fallback audits the blank goalie PP clock without accepting a held game or adding requests",async()=>{
+ const f=fullToiFallbackFixture(),archive=fakeArchive(),seen=[],gid=501;
+ f.game.playerByGameStats.awayTeam.goalies=[{playerId:gid,sweaterNumber:30,name:{default:"G. Keeper"},position:"G",toi:"20:00"}];
+ f.pbp.rosterSpots.push({playerId:gid,teamId:1,positionCode:"G"});
+ const g=f.pbp.plays.find(p=>p.typeDescKey==="goal");g.situationCode="1541";g.details.assist1PlayerId=gid;
+ f.landing.summary.scoring[0].periodDescriptor={number:1,periodType:"REG"};
+ Object.assign(f.landing.summary.scoring[0].goals[0],{timeInPeriod:"10:00",strength:"pp",assists:[{playerId:gid}]});
+ f.shifts.data.push({id:gid,gameId:f.game.id,playerId:gid,teamId:1,period:1,typeCode:517,startTime:"00:00",endTime:"20:00",duration:"20:00"});f.shifts.total++;
+ f.html=f.html.replace('Test AAA</td></tr>','Test AAA</td><td>G</td><td>A</td><td>P</td></tr>');
+ const row=[30,"G","KEEPER, GOALIE",0,1,1,0,"","","","1","20:00","","00:00","18:00",...Array(10).fill("")];
+ f.html=f.html.replace('<tr><td>TEAM TOTALS</td></tr>',"<tr>"+row.map(x=>"<td>"+x+"</td>").join("")+"</tr><tr><td>TEAM TOTALS</td></tr>");
+ const r=await runArchive({archive,client:fallbackClient(f,seen),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});
+ assert.deepEqual(r.officialToiFallback.failureProofDetails,{goalie_blank_total_pp_blank:1});
+ assert.deepEqual(r.officialToiFallback.goalieShiftCandidates,{exact_goalie_shift_and_goal_pp:1});
+ assert.equal(r.stored,0);assert.equal(r.requests,6);assert.equal(seen.length,6);
+ assert.equal(r.http400MarkersVerified,1);assert.equal(archive.m.has(gameKey(f.game.id)),false);
+ assert.ok(!JSON.stringify(r).includes("G. Keeper"));
+});

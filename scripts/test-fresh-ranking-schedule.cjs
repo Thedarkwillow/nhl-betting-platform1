@@ -23,3 +23,9 @@ test("freshness alignment never bypasses the public allowlist or source expiry",
  assert.match(y,/originalPlatformAvailabilityVerified:false/);
  assert.doesNotMatch(y,/\bPRIZEPICKSAPI_KEY\b|\bUNDERDOG_API_KEY\b|\bODDS_API_KEY\b/);
 });
+test("a queued refresh starts from the newest main, so it cannot conflict with the run before it",()=>{
+ const y=read("refresh-allowlisted-nhl-rankings.yml");
+ assert.match(y,/concurrency:\n  group: refresh-allowlisted-nhl-rankings\n  cancel-in-progress: false/);
+ const checkout=y.match(/- uses: actions\/checkout@v4\n        with:\n          path: public\n[\s\S]*?(?=\n      - )/)?.[0]??"";
+ assert.match(checkout,/\n          ref: main\n/);
+});

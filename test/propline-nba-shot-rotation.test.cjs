@@ -65,6 +65,18 @@ test("tracking shot-zone opponent adjustment is compared to the same neutral est
  a.equal(result.length,1);a.equal(result[0].paired.decisionCount,1);a.equal(result[0].status,"insufficient_independent_sample");a.equal(result[0].approved,false);
  a.equal(evaluate([{...graded,trackingShotZoneShadow:{...x,knownThrough:"2026-12-21T04:00:00Z"}}],null).defensiveMatchupValidation.shotZoneTracking.length,0);
 
+ // Per-tier counts say why a row has no tracking forecast, and leave the forecast itself unchanged.
+ const rows=[{...offer,tier:"standard"},{...offer,tier:"goblin",playerId:"999"},{...offer,tier:"goblin",opponent:"XXX"},{...offer,tier:"demon",market:"assists"},{...offer,tier:"demon",startAt:at}];
+ const seen=P.attachTracking(rows,[p],at);
+ a.deepEqual(rows[0].trackingShotZoneShadow,x);a.ok(rows.slice(1).every(r=>!r.trackingShotZoneShadow));
+ a.deepEqual(seen,{verifiedGames:35,conflictingGames:0,mostPlayerGames:8,playersWithEnoughGames:1,mostTeamGames:30,teamsWithEnoughGames:4,byTier:{standard:{offers:1,attached:1,rejected:{}},
+  goblin:{offers:2,attached:0,rejected:{insufficient_player_games:1,insufficient_opponent_games:1}},demon:{offers:1,attached:0,rejected:{offer_contract_unsupported:1}}}});
+ const few=P.attachTracking([{...offer,tier:"standard"}],[{...p,games:games.slice(0,15)}],at);
+ a.deepEqual(few.byTier.standard.rejected,{insufficient_reference_games:1});
+ const thin={...p,games:games.map(g=>({...g,rows:g.rows.map(r=>({...r,zones:r.playerId==="111"?r.zones.map(()=>[1,0]):r.zones}))}))};
+ a.deepEqual(P.attachTracking([{...offer,tier:"standard"}],[thin],at).byTier.standard.rejected,{insufficient_zone_attempts:1});
+ a.deepEqual(P.attachTracking([{...offer,tier:"standard"}],[],at),{verifiedGames:0,conflictingGames:0,mostPlayerGames:0,playersWithEnoughGames:0,mostTeamGames:0,teamsWithEnoughGames:0,byTier:{standard:{offers:1,attached:0,rejected:{insufficient_player_games:1}}}});
+
  const legacy={...p,games:p.games.slice(8).map(g=>({...g,coordinateFrame:"geometric"}))};
  a.equal(P.prepare([{...p,games:p.games.slice(0,8)},legacy],at)(offer),null);
 });

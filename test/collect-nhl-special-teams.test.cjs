@@ -326,6 +326,31 @@ test("ordinary fallback audits the blank goalie PP clock without accepting a hel
  await assert.rejects(readGoalieCandidate(archive,f.game.id,"2026-12-30T12:01:00Z"),/goalie_candidate_receipt/);archive.m.set(key,receiptBytes);
 
 
+ // The newly observed ordinary goal-strength rejection retains only a
+ // diagnostic bundle, not the separately verified PP candidate.
+ const held=structuredClone(f),heldArchive=fakeArchive(),heldCalls=[];
+ held.pbp.plays.find(p=>p.typeDescKey==="goal").situationCode="1441";
+ const heldRun=await runArchive({archive:heldArchive,client:fallbackClient(held,heldCalls),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});
+ assert.deepEqual(heldRun.officialToiFallback.goalieShiftCandidates,{goal_strength_unverified:1});
+ assert.equal(heldRun.officialToiFallback.goalieStrengthDiagnosticRetained,1);
+ assert.equal(heldRun.officialToiFallback.goalieProofRetained,0);
+ assert.equal(heldRun.stored,0);assert.equal(heldRun.requests,6);assert.equal(heldCalls.length,6);
+ assert.equal(heldRun.http400MarkersVerified,1);assert.equal(heldArchive.m.has(gameKey(f.game.id)),false);
+ assert.equal(await readGoalieCandidate(heldArchive,f.game.id,"2026-12-22T12:01:00Z"),null);
+ const {readGoalieStrengthDiagnostic}=require("../scripts/collect-nhl-special-teams.cjs");
+ const hd=await readGoalieStrengthDiagnostic(heldArchive,f.game.id,"2026-12-22T12:01:00Z");
+ assert.deepEqual(hd.counts,{goal_strength_unverified:1});assert.equal(hd.diagnosticOnly,true);assert.equal(hd.qualified,false);
+ const hkey=[...heldArchive.m.keys()].find(k=>k.includes("/goalie-strength-diagnostics/")&&k.endsWith("/receipt.json"));
+ assert.ok(hkey);const hb=heldArchive.m.get(hkey),hdoc=JSON.parse(hb);
+ assert.equal(hdoc.diagnosticOnly,true);assert.equal(hdoc.kind,"nhl_goalie_strength_diagnostic_v1");
+ const hp=hkey.slice(0,-"/receipt.json".length)+"/landing-"+hdoc.sources.landing.sha256;
+ const valid=heldArchive.m.get(hp);heldArchive.m.set(hp,Buffer.from("tampered"));
+ await assert.rejects(readGoalieStrengthDiagnostic(heldArchive,f.game.id,"2026-12-22T12:01:00Z"),/goalie_candidate_digest/);
+ heldArchive.m.set(hp,valid);
+ const heldRepeat=await runArchive({archive:heldArchive,client:fallbackClient(held,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-26T12:00:00Z"});
+ assert.equal(heldRepeat.stored,0);assert.equal(heldRepeat.officialToiFallback.goalieStrengthDiagnosticReused,1);assert.equal(heldArchive.m.get(hkey),hb);
+ await assert.rejects(readGoalieStrengthDiagnostic(heldArchive,f.game.id,"2026-12-21T12:01:00Z"),/goalie_candidate_receipt/);
+
  const damaged=fakeArchive(),priorRead=damaged.read;
  damaged.read=async(k,o)=>k.includes("/goalie-candidates/")&&k.includes("/pbp-")&&damaged.m.has(k)?Buffer.from("corruption"):priorRead(k,o);
  const rejected=await runArchive({archive:damaged,client:fallbackClient(f,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});

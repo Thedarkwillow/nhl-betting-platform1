@@ -327,3 +327,20 @@ test("complete chart uses all positive attempts and makes; missing coordinate fr
  const missingMiss=m.chartCompleteness([{...exact,zones:[[3,2],[0,0],[0,0],[2,1],[0,0]]}],true);
  a.equal(missingMiss.attemptsMismatch,1);a.equal(missingMiss.makesMismatch,0);a.equal(missingMiss.completePlayers,0);
 });
+
+test("shot diagnostics partition accepted and skipped plays without changing chart acceptance",()=>{
+ const target=signatureFixture(),s=summary(target);s.boxscore.players[0].statistics[0].athletes[0].stats[1]="8-8";
+ const base=m.reconcileGame(s,target),p=s.plays[0],miss={...p,id:"new-miss",pointsAttempted:3,scoringPlay:false,coordinate:{x:25,y:40},text:"39-foot shot",clock:{displayValue:"0:02.5"},period:{number:2}};
+ s.plays.push({...p,id:"no-shooter",participants:[]},{...p},{...p,id:"bad-value",pointsAttempted:1},{...p,id:"no-coord",coordinate:{}},{...p,id:"outside",coordinate:{x:51,y:1}},{...p,id:"flag",scoringPlay:null},{...p,id:"distance",coordinate:{x:25,y:2}},{...p,id:"ft",text:"Free throw"},{...p,id:"other",shootingPlay:false},miss,{...miss,id:"bad-clock",clock:{displayValue:"unknown"}},{...miss,id:"late-fourth",period:{number:4}});
+ const g=m.reconcileGame(s,target),d=g.shotFrame.playDiagnostics;
+ a.equal(d.shootingPlays,base.shotFrame.shots+11);
+ for(const k of ["freeThrow","shooterUnmatched","duplicateId","unsupportedAttemptValue","coordinateMissingOrInvalid","coordinateOutsideFrame","scoringFlagUnverified","shotValueDistanceMismatch"])a.equal(d.skipped[k],1,k);
+ a.equal(d.shootingPlays,d.accepted+Object.values(d.skipped).reduce((x,y)=>x+y,0));
+ a.equal(d.accepted,g.shotFrame.shots);a.equal(d.acceptedLongMissedThreeClockUnknown,1);
+ a.equal(d.acceptedLateLongMissedThree,2);a.equal(d.acceptedLateLongMissedThreeFirstThreePeriods,1);
+ a.equal(g.shotFrame.shots,base.shotFrame.shots+3);a.equal(g.shotFrame.status,"verified");
+ // Extra missed shot counts are research diagnostics, not a rule to remove any accepted attempt.
+ a.ok(g.players[0].zones.flat().reduce((x,y)=>x+y,0)>base.players[0].zones.flat().reduce((x,y)=>x+y,0));
+ a.equal(d.surplusAttemptPlayerCharts,1);a.equal(d.surplusChartsWithLateLongMissedThree,1);a.equal(d.lateLongMissedThreeOnSurplusCharts,2);
+ a.ok(!JSON.stringify(d).includes("new-miss"));a.ok(!JSON.stringify(d).includes("1000"));
+});

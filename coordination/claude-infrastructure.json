@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-30T07:48:00Z",
+  "updatedAt": "2026-12-30T08:48:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -671,6 +671,20 @@
     "pr": "briefing PR (this branch)"
   },
   "scheduledCheckpoint": {
+    "at": "2026-12-30T08:48:00Z",
+    "task": "Record delivery follow-up: keep Dec 28 final record moving",
+    "paths": [
+      "coordination/claude-infrastructure.json",
+      "docs/development-reports/2026-12-30-claude-infrastructure.md"
+    ],
+    "branch": "claude-infra/2026-12-30-0045-record",
+    "lastVerified": "Record run 52705723569 succeeded: Dec 28 Goblin remaining 24/84 (4 sent, 0 failed), record_delivery_partial / record_plan_incomplete; Dec 26 still record_not_ready (final_missing 1 per tier).",
+    "running": [
+      "52714693895 (workflow_dispatch, preview=false, dispatched 00:46 PT)"
+    ],
+    "next": "Next run: read back 52714693895; dispatch one more live record run only outside protected windows (05:50-07:40, 08:50-10:40 PT) if Dec 28 Goblin remaining > 0. Neon locked until 2027-01-01T00:00Z."
+  },
+  "previousCheckpoint": {
     "at": "2026-12-30T06:50:00Z",
     "task": "Record delivery follow-up: keep Dec 28 final record moving",
     "paths": [
@@ -684,20 +698,6 @@
     ],
     "next": "Next scheduled run: read 52697336259 log (expect Goblin 28/84, Standard 0/50 with record_final_confirmed for Dec28 Standard). Dispatch one more live record run only if none delivered since. Do not dispatch inside 05:50-07:40 or 08:50-10:40 PT. No cap, eligibility or schedule changes. Neon locked until 2027-01-01T00:00Z.",
     "pr": "status-only PR from this branch"
-  },
-  "previousCheckpoint": {
-    "at": "2026-12-30T00:50:00Z",
-    "task": "cg-20261228-record-final-delivery-progress: verified dispatched run 52639622765 and dispatched one more live record run",
-    "paths": [
-      "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-29-claude-infrastructure.md"
-    ],
-    "branch": "claude-infra/2026-12-29-1645-record-dispatch",
-    "lastVerified": "Record run 52639622765 (workflow_dispatch 23:46Z) succeeded: Dec27 Goblin remaining 3/95; Dec28 Goblin 60/84, Standard 30/50; 4 sent per tier, 0 failed. workflow_run record run 52639409665 (23:44Z) skipped (upstream board intake replaced).",
-    "running": [
-      "goblin-watchlist-record 52648682793 (workflow_dispatch at 00:46Z, live)"
-    ],
-    "next": "Read the job log for 52648682793: Dec27 Goblin should reach remaining 0 with record_final_confirmed; then close the acknowledgment of cg-20261228-record-final-delivery-progress. Dec28 needs ~8 more runs (Standard plan provisional, 4 final_missing). No cap or schedule changes; reliable-trigger proposal still waits for coordinator agreement. Neon locked until 2027-01-01T00:00Z."
   },
   "pendingRequests": [
     {

@@ -650,7 +650,8 @@
     "running": [
       "goblin-watchlist-record 52665539432 (workflow_dispatch 02:46Z, live, queued at commit time)"
     ],
-    "next": "Next scheduled run: read the 52665539432 log for Dec28 remaining counts (expect Goblin 44/84, Standard 14/50). The hourly schedule trigger is firing again, so dispatch an extra live record run only if no record run delivered since the previous check. No cap, eligibility or schedule changes. Neon locked until 2027-01-01T00:00Z."
+    "next": "Next scheduled run: merge #1747 once its checks pass (status-only; this session ended, so it is not active work). Then read the 52665539432 log for Dec28 remaining counts (expect Goblin 44/84, Standard 14/50). The hourly schedule trigger is firing again, so dispatch an extra live record run only if no record run delivered since the previous check. No cap, eligibility or schedule changes. Neon locked until 2027-01-01T00:00Z.",
+    "pr": "#1747 (status-only; checks were queued behind runner backlog when this session ended)"
   },
   "previousCheckpoint": {
     "at": "2026-12-30T00:50:00Z",

@@ -1,13 +1,16 @@
 name: Esports CS2 offer forecasts and grading
 # PrizePicks partner CS2 offers bound to Kaggle CS2 players: pregame freeze after each partner capture (see
-# partner-esports-collection.yml) and grading from later Kaggle dataset versions. Counts and aggregate scores only.
+# partner-esports-collection.yml) and grading from later Kaggle dataset versions. The CS2 kill offers of the archived
+# Underdog morning boards use the same history and grader, in their own archive. Counts and aggregate scores only.
 on:
   pull_request:
-    paths: ['.github/workflows/esports-cs2-offers.yml','scripts/esports-cs2-offers.cjs','scripts/collect-kaggle-cs2.cjs','src/esports-cod-offers.cjs','src/esports-kill-model.cjs','src/esports-cs2-team-identity.cjs','test/esports-cs2-offers.test.cjs','test/esports-cs2-team-identity.test.cjs']
+    paths: ['.github/workflows/esports-cs2-offers.yml','scripts/esports-cs2-offers.cjs','scripts/esports-cs2-underdog-offers.cjs','test/esports-cs2-underdog-offers.test.cjs','scripts/collect-kaggle-cs2.cjs','src/esports-cod-offers.cjs','src/esports-kill-model.cjs','src/esports-cs2-team-identity.cjs','test/esports-cs2-offers.test.cjs','test/esports-cs2-team-identity.test.cjs']
   workflow_dispatch:
     inputs:
-      mode: {description: 'grade, grade-dry, freeze or dry (freeze/dry use the latest capture unless key is set)', required: false, default: 'grade'}
+      mode: {description: 'grade, grade-dry, freeze or dry (freeze/dry use the latest capture unless key is set); underdog-freeze, underdog-grade or underdog-replay (read-only, needs from and to)', required: false, default: 'grade'}
       key: {description: 'Partner CS2 capture key (optional)', required: false, default: 'latest'}
+      from: {description: 'underdog-replay only: first Pacific date', required: false, default: ''}
+      to: {description: 'underdog-replay only: last Pacific date (at most 31 days)', required: false, default: ''}
   schedule:
     # Hourly at :57 UTC: freeze the latest capture (picks published close to the start are used when they appear), then
     # grade. The protected 05:50-07:40 and 08:50-10:40 Pacific windows are skipped below.
@@ -28,7 +31,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/esports-cs2-offers.test.cjs test/esports-cs2-team-identity.test.cjs test/collect-kaggle-cs2.test.cjs test/esports-kill-model.test.cjs
+      - run: node --test test/esports-cs2-offers.test.cjs test/esports-cs2-underdog-offers.test.cjs test/esports-cs2-team-identity.test.cjs test/collect-kaggle-cs2.test.cjs test/esports-kill-model.test.cjs
   run:
     needs: test
     # Pull requests from this repository run a read-only dry run (no writes) against the latest capture.
@@ -56,11 +59,16 @@ jobs:
           EVENT: ${{ github.event_name }}
           MODE: ${{ inputs.mode }}
           KEY: ${{ inputs.key }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
         run: |
-          if [ "$EVENT" = pull_request ]; then node scripts/esports-cs2-offers.cjs freeze latest --dry; node scripts/esports-cs2-offers.cjs grade --dry; exit 0; fi
-          if [ "$EVENT" = schedule ]; then node scripts/esports-cs2-offers.cjs freeze latest || echo 'freeze failed'; node scripts/esports-cs2-offers.cjs grade; exit 0; fi
+          if [ "$EVENT" = pull_request ]; then node scripts/esports-cs2-offers.cjs freeze latest --dry; node scripts/esports-cs2-offers.cjs grade --dry; node scripts/esports-cs2-underdog-offers.cjs freeze --dry; node scripts/esports-cs2-underdog-offers.cjs replay "$(TZ=America/Los_Angeles date -d '20 days ago' +%F)" "$(TZ=America/Los_Angeles date +%F)"; exit 0; fi
+          if [ "$EVENT" = schedule ]; then node scripts/esports-cs2-offers.cjs freeze latest || echo 'freeze failed'; node scripts/esports-cs2-underdog-offers.cjs freeze || echo 'underdog freeze failed'; node scripts/esports-cs2-offers.cjs grade; node scripts/esports-cs2-underdog-offers.cjs grade; exit 0; fi
           if [ -z "$MODE" ] || [ "$MODE" = grade ]; then node scripts/esports-cs2-offers.cjs grade; exit 0; fi
           if [ "$MODE" = grade-dry ]; then node scripts/esports-cs2-offers.cjs grade --dry; exit 0; fi
           if [ "$MODE" = dry ]; then node scripts/esports-cs2-offers.cjs freeze "${KEY:-latest}" --dry; exit 0; fi
           if [ "$MODE" = freeze ]; then node scripts/esports-cs2-offers.cjs freeze "${KEY:-latest}"; exit 0; fi
+          if [ "$MODE" = underdog-freeze ]; then node scripts/esports-cs2-underdog-offers.cjs freeze; exit 0; fi
+          if [ "$MODE" = underdog-grade ]; then node scripts/esports-cs2-underdog-offers.cjs grade; exit 0; fi
+          if [ "$MODE" = underdog-replay ]; then node scripts/esports-cs2-underdog-offers.cjs replay "$FROM" "$TO"; exit 0; fi
           echo "unknown mode"; exit 1

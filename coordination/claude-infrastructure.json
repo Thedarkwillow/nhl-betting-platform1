@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-30T12:50:00Z",
+  "updatedAt": "2026-12-30T12:46:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -548,7 +548,7 @@
       "task": "NFL current-season snap research (.github/workflows/nfl-bdl-snap-research.yml, scripts/evaluate-nfl-bdl-snaps.cjs)",
       "request": "Scheduled run 52747198627 (2026-12-30T12:10Z) failed in step 'Bind archived current-season snaps and rescore graded NFL forecasts': JavaScript heap out of memory, exit code 134. This is the same failure class #1762 fixed for nfl-participation-research.yml (load NFL history only, 12 GB limit). #1762 did not touch this workflow or script. claude-infrastructure has not edited these paths. Please apply the equivalent NFL-only history load and memory limit, keeping rows identical.",
       "status": "open",
-      "createdAt": "2026-12-30T12:50:00Z",
+      "createdAt": "2026-12-30T12:46:00Z",
       "evidence": [
         "actions run 52747198627",
         "PR #1762 changed files"
@@ -672,7 +672,7 @@
     }
   },
   "scheduledRunCheckpoint": {
-    "at": "2026-12-30T12:50:00Z",
+    "at": "2026-12-30T12:46:00Z",
     "task": "SCHEDULED-MONITOR",
     "branch": "claude-infra/2026-12-30-0445-bdl-snap-oom-handoff",
     "lastVerified": "Record run 52714693895 succeeded. Watchdog 52750855034 cancelled, superseded by 52750862885 success. Early-line forecasts cancellations replaced by newer runs.",

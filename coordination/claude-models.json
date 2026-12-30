@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-30T06:17:08Z",
+  "updatedAt": "2026-12-30T09:32:58Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -774,16 +774,33 @@
       "next": "A run that waited for an earlier publishing run also publishes on merged code. Then release."
     },
     {
-      "status": "active",
+      "status": "released",
       "paths": [
         ".github/workflows/nba-authorized-research.yml (validation job only)",
         "scripts/run-nba-private-research-v1.cjs (injury report text step only)",
         "test/nba-research-pipeline-v1.test.cjs"
       ],
-      "prs": [],
-      "next": "A validation run on merged code reads the official injury report without the missing-tool error. Then release.",
+      "prs": [
+        1753
+      ],
+      "next": "Accepted: PR run 52693378372 read the official injury report (42 rows).",
       "task": "NBA-VALIDATION-PDFTOTEXT",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)"
+    },
+    {
+      "task": "PRIOR-PROFILE-READ-CAP (RP-QUALIFICATION-ARTIFACT-130 / RP-CHALLENGER-V5-124)",
+      "status": "active",
+      "claimedAt": "2026-12-30T09:32:58Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-fjvvtk",
+      "paths": [
+        "scripts/report-model-qualification.cjs (prior-profile section only)",
+        "src/qualification-public-report.cjs",
+        "test/publish-paper-grade-performance.test.cjs",
+        "test/qualification-public-report.test.cjs"
+      ],
+      "note": "v5PriorProfileResearch was held at its 2,000-read cap. Each archived key is now downloaded once: 2,804 reads need 698 downloads, with identical evidence (probe run 52719716075). ChatGPT's reader files are unchanged.",
+      "next": "First paper-grade run on merged code publishes v5PriorProfileResearch with status research_evaluated. Then release."
     }
   ],
   "handoffs": [
@@ -1299,36 +1316,35 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-30T06:17:08Z",
-    "task": "NBA validation job installs pdftotext for the official injury report",
+    "at": "2026-12-30T09:32:58Z",
+    "task": "Qualification report: prior-profile section no longer stops at its read cap",
     "paths": [
-      ".github/workflows/nba-authorized-research.yml (validation job only)",
-      "scripts/run-nba-private-research-v1.cjs (injury report text step only)",
-      "test/nba-research-pipeline-v1.test.cjs"
+      "scripts/report-model-qualification.cjs",
+      "src/qualification-public-report.cjs"
     ],
-    "branch": "claude/project-thread-zzqwro",
-    "lastVerified": "20 local tests pass; both new tests fail on the previous code. Backlog 14,957, none overdue.",
+    "branch": "claude/project-thread-fjvvtk",
+    "lastVerified": "Probe run 52719716075: identical evidence digest, 698 downloads instead of 2,804. Backlog 8,018, none overdue.",
     "running": [
       52681372109,
-      52688832555,
-      52691592066
+      52718381826
     ],
-    "nextSafeStep": "Read injuryDocument in the next validation run, then the next full V3 and V4 reports.",
+    "nextSafeStep": "Read v5PriorProfileResearch in the first paper-grade run on merged code, then the next full V3 and V4 reports.",
     "previous": {
-      "at": "2026-12-30T03:17:36Z",
-      "task": "NHL public ranking refresh: queued runs start from the newest main",
+      "at": "2026-12-30T06:17:08Z",
+      "task": "NBA validation job installs pdftotext for the official injury report",
       "paths": [
-        ".github/workflows/refresh-allowlisted-nhl-rankings.yml",
-        "scripts/test-fresh-ranking-schedule.cjs"
+        ".github/workflows/nba-authorized-research.yml (validation job only)",
+        "scripts/run-nba-private-research-v1.cjs (injury report text step only)",
+        "test/nba-research-pipeline-v1.test.cjs"
       ],
-      "branch": "claude/project-thread-5wahy6",
-      "lastVerified": "8 local tests pass; the new test fails on the previous workflow. Lineup receipts (#1709) and the NHL grading limit (#1741) accepted on production runs.",
+      "branch": "claude/project-thread-zzqwro",
+      "lastVerified": "20 local tests pass; both new tests fail on the previous code. Backlog 14,957, none overdue.",
       "running": [
-        52650500909,
-        52644951406,
-        52661365354
+        52681372109,
+        52688832555,
+        52691592066
       ],
-      "nextSafeStep": "Confirm a queued ranking refresh publishes on merged code, then read the next full V3 and V4 reports."
+      "nextSafeStep": "Read injuryDocument in the next validation run, then the next full V3 and V4 reports."
     }
   }
 }

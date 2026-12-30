@@ -85,3 +85,39 @@ and is not changed here.
 - Qualification report at 05:45 UTC: 108 slices pass, 66 beat a constant 50%, none is independently calibrated.
 - #1748: three ranking refreshes since the merge passed, but none had to wait for another, so the queued case is still unproven.
 - No full V3 or V4 report has run since #1741. The stricter NFL zero rule (#1729) still needs the next finished NFL game.
+
+# Claude Models, 2026-12-30 (09:15 UTC run)
+
+Task: RP-QUALIFICATION-ARTIFACT-130 / RP-CHALLENGER-V5-124, PRIOR-PROFILE-READ-CAP.
+
+## The prior-profile section of the qualification report always stopped at its read cap
+
+In the published reports checked from 04:27 to 09:07 UTC, `v5PriorProfileResearch` was `held_incomplete_or_invalid_source_read` with reason
+`read_budget`: 2,001 reads, no results. The full evidence now needs 2,804 reads, and it grows with every capture. The same team
+indexes and packets were being downloaded again for each capture.
+
+The report now downloads each of those keys once (they are never rewritten) and keeps at most 32 MB of them. The limit of 2,000
+applies to real downloads; the reader's own limit is 12,000 requests. Both still fail closed. If the public report grows too large,
+the results of this section can be left out of the public copy, as other research sections already are.
+
+Read-only probe run 52719716075 on the real archive, report clock 2026-12-30T08:47:40Z:
+
+| | Downloads | Documents | Verified rows | Evidence digest |
+|---|---|---|---|---|
+| Previous reading, limit raised | 2,804 | 145 | 70,311 | d21eab54115e389c |
+| New reading | 698 | 145 | 70,311 | d21eab54115e389c |
+
+No model, forecast, gate or production weight changed. The results are research only.
+
+Acceptance: the first paper-grade run on merged code publishes `v5PriorProfileResearch` with status `research_evaluated`.
+
+## Accepted
+
+- #1753: the NBA validation job read the official injury report on PR run 52693378372 (42 rows).
+
+## Status
+
+- Backlog at 08:16 UTC: 8,018 pending rows, all future NFL games, none overdue.
+- Qualification report at 08:47 UTC: 110 slices pass, 66 beat a constant 50%, none is independently calibrated.
+- No full V3 or V4 report has run since #1741, no ranking refresh has had to wait since #1748, and the stricter NFL zero rule (#1729)
+  still needs the next finished NFL game.

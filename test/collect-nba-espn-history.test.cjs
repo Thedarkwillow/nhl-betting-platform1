@@ -308,3 +308,22 @@ test("source minute precision survives archive replay at the original exact tole
  a.throws(()=>F.reconcile(d,corrected,at),e=>e.message==="foul_player_identity_minutes_mismatch"&&e.minuteReplayDetail==="exact_source_outside_tolerance");
  a.throws(()=>m.reconcileGame(s,corrected),/espn_box_totals/);
 });
+test("geometric coordinate coverage is not a complete player shot chart",()=>{
+ const t=signatureFixture(),g=m.reconcileGame(summary(t),t);
+ a.equal(g.shotFrame.status,"verified");
+ const c=g.shotFrame.chartCompleteness;
+ a.equal(c.status,"incomplete_box_reconciliation");a.equal(c.appearingPlayers,4);
+ a.ok(c.attemptsMismatch>0);a.ok(c.makesMismatch>0);a.ok(c.threeAttemptsMismatch>0);a.ok(c.threeMakesMismatch>0);
+ a.equal(c.completePlayers,0);a.ok(g.derived.possessions>0);
+});
+test("complete chart uses all positive attempts and makes; missing coordinate frame remains unknown",()=>{
+ const t=signatureFixture(),g=m.reconcileGame(summary(t,{frameNoise:true}),t);
+ a.equal(g.shotFrame.chartCompleteness.status,"unverified_coordinate_frame");
+ a.equal(g.shotFrame.chartCompleteness.completePlayers,0);
+ const exact={fga:6,fgm:3,tpa:2,tpm:1,ftm:1,pts:8,zones:[[4,2],[0,0],[0,0],[2,1],[0,0]]};
+ const zero={fga:0,fgm:0,tpa:0,tpm:0,ftm:2,pts:2,zones:null};
+ const c=m.chartCompleteness([exact,zero],true);a.equal(c.status,"complete_box_reconciled");a.equal(c.completePlayers,2);
+ const missing=m.chartCompleteness([{...exact,zones:null}],true);a.equal(missing.status,"incomplete_box_reconciliation");a.equal(missing.missingChart,1);
+ const missingMiss=m.chartCompleteness([{...exact,zones:[[3,2],[0,0],[0,0],[2,1],[0,0]]}],true);
+ a.equal(missingMiss.attemptsMismatch,1);a.equal(missingMiss.makesMismatch,0);a.equal(missingMiss.completePlayers,0);
+});

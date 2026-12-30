@@ -66,3 +66,12 @@ Follow-up on handoff `cg-20261228-record-final-delivery-progress`.
 - The Dec 28 Standard plan is still provisional, with 4 picks `final_missing`. Dec 26 is `record_not_ready` with 1 overdue final in each tier. These are finals-coverage gaps for the finals owner, not delivery faults.
 - Repair: at 15:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52639622765 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
 - Other failures since 22:40Z: NHL rankings refresh 52635202388 hit the fail-closed concurrent-push guard (`Public data changed concurrently; no overwrite`) once again. Neon is still locked until 2027-01-01T00:00Z. There is no open claude-infrastructure PR.
+
+# 2026-12-29 claude-infrastructure (scheduled run 16:45 PT / 00:45Z Dec 30)
+
+Follow-up on handoff `cg-20261228-record-final-delivery-progress`.
+
+- The record run dispatched at 15:46 PT, 52639622765, succeeded. Dec 27 Goblin went to remaining 3/95; Dec 28 Goblin to 60/84 and Dec 28 Standard to 30/50. Each tier sent 4, with 0 failed. Dec 27 Standard stays final (`record_final_confirmed`).
+- The `workflow_run` record run 52639409665 (23:44Z) was `skipped`, for the same reason as before: the upstream board-intake run had been replaced.
+- Repair: at 16:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52648682793 (`workflow_dispatch`, preview=false). It should finish Dec 27 Goblin. No cap, eligibility or schedule changes.
+- Other failures since 23:40Z are cancellations replaced by newer runs (Early-line forecasts, Full regression suite, NBA lineup backup, near-game lineup pull, V5 role context). Neon stays locked until 2027-01-01T00:00Z. There is no other open claude-infrastructure PR.

@@ -263,31 +263,48 @@ function prioritize(targets,packets,events,at){
 // The owner cleared the NBA source-rights hold on December 25, 2026 (Pacific). Charts come from the ESPN games already
 // retained and reconciled to the official box (scripts/collect-nba-espn-history.cjs), so no source is requested here and
 // the NBA hosts that answered 403 are not probed again.
+// A verified coordinate frame does not make every chart complete. A player's row is kept only when the chart adds up to
+// that player's own box (attempts, makes, threes and points) and the box agrees with the official final; otherwise only
+// that row is withheld, never filled in. A roster that differs from the official final rejects the whole game.
 function retainedGame(d,t){
  if(d?.kind!=="nba_espn_reconciled_game_v1"||String(d.gameId).padStart(10,"0")!==t.id||dt(d.startAt)!==dt(t.doc.startAt)||d.home!==t.home||d.away!==t.away||
-  d.shotFrame?.status!=="verified"||!digest(d.responseSha256)||!Array.isArray(d.players))return null;
+  d.shotFrame?.status!=="verified"||!digest(d.responseSha256)||!Array.isArray(d.players))throw Error("history_scope_or_frame");
+ const {chartCompleteness}=require("./collect-nba-espn-history.cjs"),official=new Map(),rows=[],seen=new Set();let withheldRows=0;
+ for(const r of t.doc.rows??[])if(r.appeared===true){const k=String(r.playerId);if(official.has(k))throw Error("history_roster");official.set(k,r);}
+ if(official.size!==d.players.length)throw Error("history_roster");
+ for(const p of d.players){
+  const k=String(p?.playerId),r=official.get(k);
+  if(!r||seen.has(k)||r.team!==p.team||![t.home,t.away].includes(p.team))throw Error("history_roster");
+  seen.add(k);
+  if(r.points!==p.pts||r.threePointersMade!==p.tpm)throw Error("history_box");
+  const exact=chartCompleteness([p],true).completePlayers===1&&
+   [[r.fieldGoalsAttempted,p.fga],[r.fieldGoalsMade,p.fgm],[r.threePointersAttempted,p.tpa],[r.freeThrowsMade,p.ftm]].every(([o,e])=>o===undefined||o===null||o===e);
+  if(!exact){withheldRows++;continue;}
+  rows.push({playerId:k,team:p.team,opponent:p.team===t.home?t.away:t.home,zones:p.zones??blank(),ft:p.ftm,points:p.pts,threes:p.tpm});
+ }
  return {eventId:t.id,startAt:new Date(dt(d.startAt)).toISOString(),home:t.home,away:t.away,officialDigest:sha(t.raw),independentDigest:d.responseSha256,
-  source:"ESPN reconciled history archive",coordinateFrame:"espn_halfcourt_checked_shot_distances_v1",
-  rows:d.players.map(p=>({playerId:String(p.playerId),team:p.team,opponent:p.team===t.home?t.away:t.home,zones:p.zones??blank(),ft:p.ftm,points:p.pts,threes:p.tpm}))};
+  source:"ESPN reconciled history archive",coordinateFrame:"espn_halfcourt_checked_shot_distances_v1",withheldRows,rows};
 }
 async function collectRetained(archive,{now,root,slot}){
  const t=now(),out={sourceRequests:0,paidRequests:0,rawRowsPublished:0};
  if(await archive.read(base(t,slot)+"/receipt.json",{missingOk:true}))return {...out,status:"existing_shot_packet_no_refetch"};
  const previous=new Set((await readPackets(archive,t)).flatMap(p=>p.games.filter(g=>g.coordinateFrame!=="propline_nba_tracking_zones_v1").map(g=>g.eventId)));
- const targets=retained(root,t).filter(x=>!previous.has(x.id)&&dt(x.doc.startAt)<dt(t)&&dt(t)-dt(x.doc.startAt)<=60*86400000).slice(0,200),games=[],rejected={};
+ const targets=retained(root,t).filter(x=>!previous.has(x.id)&&dt(x.doc.startAt)<dt(t)&&dt(t)-dt(x.doc.startAt)<=60*86400000).slice(0,200),games=[],rejected={},withheld={games:0,playerRows:0};
  const reject=k=>{rejected[k]=(rejected[k]??0)+1;};
  for(let i=0;i<targets.length;i+=8)for(const g of await Promise.all(targets.slice(i,i+8).map(async x=>{
   const m=await archive.read("morning/nba-espn-history-v1/done/"+Number(x.id)+".json",{missingOk:true});if(!m){reject("not_in_history_archive");return null;}
-  const k=JSON.parse(m).key;if(typeof k!=="string"||!k.startsWith("morning/nba-espn-history-v1/")){reject("history_marker");return null;}
+  // One unreadable record rejects its own game only; archive transport errors still stop the run.
+  let k,d;try{k=JSON.parse(m).key;}catch{}if(typeof k!=="string"||!k.startsWith("morning/nba-espn-history-v1/")){reject("history_marker");return null;}
   const b=await archive.read(k,{missingOk:true});if(!b||!k.endsWith("-"+sha(b).slice(0,16)+".json")){reject("history_digest");return null;}
-  const d=JSON.parse(b);if(!(dt(d.observedAt)<=dt(t))){reject("history_clock");return null;}
-  const g=retainedGame(d,x);if(!g){reject("history_scope_or_frame");return null;}
-  // A chart that misses a shot does not add up to the official box and is left out.
-  try{validate({kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:t,games:[g]});}catch(e){reject(/^[a-z_]+$/.test(e.message)?e.message:"unverified_game");return null;}
+  try{d=JSON.parse(b);}catch{reject("history_document");return null;}
+  if(!(dt(d?.observedAt)<=dt(t))){reject("history_clock");return null;}
+  let g;try{g=retainedGame(d,x);validate({kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:t,games:[g]});}
+  catch(e){reject(/^[a-z_]+$/.test(e.message)?e.message:"unverified_game");return null;}
+  if(g.withheldRows){withheld.games++;withheld.playerRows+=g.withheldRows;}
   return g;
  })))if(g)games.push(g);
- if(!games.length)return {...out,status:"no_new_verified_games",targets:targets.length,rejected};
- return {...out,...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:t,games},now,slot),targets:targets.length,rejected,slot};
+ if(!games.length)return {...out,status:"no_new_verified_games",targets:targets.length,rejected,withheld};
+ return {...out,...await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:t,games},now,slot),targets:targets.length,rejected,withheld,slot};
 }
 async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT,slot="daily"}={}){
  if(fetcher===fetchBytes)return collectRetained(archive,{now,root,slot});

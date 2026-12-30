@@ -63,10 +63,41 @@ function toiExpected(pbp,id){
   pbp.awayTeam.id===pbp.homeTeam.id||!Array.isArray(pbp.rosterSpots))return null;
  return {eventId:String(id),startAt:pbp.startTimeUTC,teams};
 }
+// Counts-only feasibility audit for credited goalies when Event Summary omits
+// strength clocks. A matching event and shift is NOT a workload packet;
+// full source retention/replay and independent credit totals remain required.
+function goalieShiftCandidates(pbp,box,landing,shifts){
+ const out={},add=k=>{out[k]=(out[k]??0)+1;};
+ if(!Number.isSafeInteger(pbp?.id)||!/^\d{4}02\d{4}$/.test(String(pbp.id))||!toiExpected(pbp,pbp.id)||[box,landing].some(d=>!d||String(d.id)!==String(pbp.id)||!FINAL.has(d.gameState)||Date.parse(d.startTimeUTC)!==Date.parse(pbp.startTimeUTC)||d.gameDate!==pbp.gameDate||["awayTeam","homeTeam"].some(k=>d[k]?.id!==pbp[k]?.id||d[k]?.abbrev!==pbp[k]?.abbrev||d[k]?.score!==pbp[k]?.score))){add("goalie_game_identity_unverified");return out;}
+ const goalies=new Map();
+ for(const side of ["away","home"])for(const g of box.playerByGameStats?.[side+"Team"]?.goalies??[]){const a=goalies.get(g.playerId)??[];a.push({g,side});goalies.set(g.playerId,a);}
+ for(const period of landing.summary?.scoring??[])for(const goal of period.goals??[]){
+  const ids=[goal.playerId,...(goal.assists??[]).map(a=>a.playerId)];
+  const kind=period.periodDescriptor?.periodType,n=period.periodDescriptor?.number;
+  if(!(kind==="REG"&&[1,2,3].includes(n)||kind==="OT"&&n===4))continue;
+  for(const id of ids.filter(x=>goalies.has(x))){
+   const choices=goalies.get(id),who=choices[0],tm=pbp[who.side+"Team"],roster=pbp.rosterSpots.filter(x=>x.playerId===id);
+   if(choices.length!==1||!Number.isSafeInteger(id)||ids.filter(x=>x===id).length!==1||who.g.position!==undefined&&who.g.position!=="G"||roster.length!==1||roster[0].teamId!==tm.id||roster[0].positionCode!=="G"||goal.teamAbbrev?.default!==tm.abbrev){add("goalie_identity_unverified");continue;}
+   const t=seconds(goal.timeInPeriod),matching=pbp.plays.filter(x=>x.typeDescKey==="goal"&&x.periodDescriptor?.number===n&&x.periodDescriptor.periodType===period.periodDescriptor.periodType&&seconds(x.timeInPeriod)===t&&t!==null&&t<=(n===4?300:1200)&&x.details?.eventOwnerTeamId===tm.id&&JSON.stringify([x.details.scoringPlayerId,x.details.assist1PlayerId,x.details.assist2PlayerId].filter(v=>v!==undefined&&v!==null))===JSON.stringify(ids));
+   if(matching.length!==1){add("goal_event_unmatched");continue;}
+   const code=matching[0].situationCode,sign=who.side==="home"?1:-1;
+   if(!/^1[3-6][3-6]1$/.test(code??"")||({pp:1,sh:-1,ev:0}[goal.strength])!==Math.sign((Number(code[2])-Number(code[1]))*sign)){add("goal_strength_unverified");continue;}
+   const ss=shifts.filter(x=>x.playerId===id).map(x=>({...x,a:seconds(x.startTime),b:seconds(x.endTime),d:seconds(x.duration)})).sort((a,b)=>a.period-b.period||a.a-b.a);
+   if(!ss.length||new Set(ss.map(x=>x.id)).size!==ss.length||ss.some((x,i)=>!Number.isSafeInteger(x.id)||x.id<=0||x.gameId!==pbp.id||x.typeCode!==517||x.teamId!==tm.id||!Number.isInteger(x.period)||x.period<1||x.period>4||x.a===null||x.b===null||x.b<=x.a||x.b>(x.period===4?300:1200)||x.b-x.a!==x.d||i>0&&ss[i-1].period===x.period&&ss[i-1].b>x.a)){add("goalie_shift_invalid");continue;}
+   if(seconds(who.g.toi)!==ss.reduce((sum,x)=>sum+x.d,0)){add("goalie_box_total_unmatched");continue;}
+   if(!ss.some(x=>x.period===n&&x.a<t&&t<x.b)){add("goalie_shift_at_goal_unverified");continue;}
+   add("exact_goalie_shift_and_goal_"+goal.strength);
+  }
+ }
+ return out;
+}
 function verifiedSummary(raw,pbp,expected,rec,shifts){
  const P=require("../src/nhl-power-play-evidence.cjs"),box=JSON.parse(raw.box),landing=JSON.parse(raw.landing);
  if([box,landing].some(x=>x.gameDate!==pbp.gameDate||["awayTeam","homeTeam"].some(k=>x[k]?.abbrev!==pbp[k].abbrev||x[k]?.score!==pbp[k].score)))throw Error("fallback_game_identity");
- const rows=P.parse(raw.event.toString("utf8"),box,landing,expected);
+ let rows;try{rows=P.parse(raw.event.toString("utf8"),box,landing,expected);}catch(e){
+  if(e.proofDetail==="goalie_blank_total_pp_blank")try{e.goalieShiftCandidates=goalieShiftCandidates(pbp,box,landing,shifts);}catch{e.goalieShiftCandidates={goalie_shift_audit_unverified:1};}
+  throw e;
+ }
  const skaters=rec.players.filter(x=>x.pos!=="G"),roster=new Map();
  for(const r of pbp.rosterSpots){if(roster.has(r.playerId))throw Error("fallback_duplicate_roster");roster.set(r.playerId,r);}
  const sideById=new Map([[pbp.awayTeam.id,pbp.awayTeam.abbrev],[pbp.homeTeam.id,pbp.homeTeam.abbrev]]);
@@ -109,7 +140,7 @@ const SEASON_GAMES=1312,FINAL=new Set(["FINAL","OFF"]);
 const gameKey=id=>BASE+"/"+id+".json";
 async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=40,maxRequests=200,delayMs=2500,now=()=>new Date().toISOString()}){
  const out={kind:"nhl_special_teams_archive_run_v1",stored:0,alreadyArchived:0,notFinal:0,shiftsNotPublished:0,recentlyUnpublishedSkipped:0,seasonsSkippedForUnpublishedShifts:[],failures:{},requests:0,stoppedBy:null,perSeason:{},
-  requestsByStage:{},failuresByStage:{},officialToiFallback:{attempted:0,verified:0,retainedSources:0,liveSources:0,failures:{},failureDetails:{},failureProofDetails:{}},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
+  requestsByStage:{},failuresByStage:{},officialToiFallback:{attempted:0,verified:0,retainedSources:0,liveSources:0,failures:{},failureDetails:{},failureProofDetails:{},goalieShiftCandidates:{}},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
  // Unpublished shifts and HTTP 400 have different evidence. A 400 is not proof a game or stat is absent.
  const RETRY_DAYS=3,UNPUBLISHED_STREAK=10,BAD_REQUEST_LIMIT=3,BAD_REQUEST_MS=72*3600000,day=d=>String(d).slice(0,10);
  const sourceStages=new Set(["pbp","shifts","official_toi"]);
@@ -188,7 +219,7 @@ async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],ma
       rc=proof.reconciliation;officialTotalsSource="nhl_verified_event_summary";
       officialTotalsEvidence={digests,...(existing?{receiptDigest:existing.receiptDigest,receiptReadbackAt:existing.readbackAt}:{}),source:existing?"retained_verified_pp_workload":"official_event_summary_box_landing"};
       diag.verified++;diag[existing?"retainedSources":"liveSources"]++;failure("official_toi","http_400");
-     }catch(f){const k=/^[a-z0-9_]+$/.test(f.message)?f.message:"fallback_unverified";diag.failures[k]=(diag.failures[k]??0)+1;require("../src/nhl-power-play-evidence.cjs").countFailureDetail(diag.failureDetails,f,diag.failureProofDetails);if(out.stoppedBy)throw f;throw e;}
+     }catch(f){const k=/^[a-z0-9_]+$/.test(f.message)?f.message:"fallback_unverified";diag.failures[k]=(diag.failures[k]??0)+1;require("../src/nhl-power-play-evidence.cjs").countFailureDetail(diag.failureDetails,f,diag.failureProofDetails);for(const [k,v] of Object.entries(f.goalieShiftCandidates??{}))diag.goalieShiftCandidates[k]=(diag.goalieShiftCandidates[k]??0)+v;if(out.stoppedBy)throw f;throw e;}
     }
     stage="archive";const bytes=Buffer.from(JSON.stringify({kind:"nhl_special_teams_game_v1",gameId:String(id),observedAt:now(),source:officialTotalsSource==="nhl_skater_timeonice"?"official NHL play-by-play, shiftcharts and skater timeonice":"official NHL play-by-play, shiftcharts and exact verified Event Summary",...rec,reconciliation:rc,officialTotalsSource,...(officialTotalsEvidence?{officialTotalsEvidence}:{})})+"\n");
     await immutable(archive,gameKey(id),bytes);out.stored++;ps.stored++;
@@ -237,5 +268,5 @@ if(require.main===module&&process.argv[2]==="archive"){
   if(outFile){const b=Buffer.from(JSON.stringify(r));fs.writeFileSync(outFile,b);}
   console.log(JSON.stringify({...summarize(r),digest:sha(Buffer.from(JSON.stringify(r)))}));}).catch(()=>{console.error("special-teams collection unavailable");process.exitCode=1;});
 }
-module.exports={runArchive,gameKey,run,reconstruct,reconcileOfficial,summarize,gameIds,probe};
+module.exports={goalieShiftCandidates,runArchive,gameKey,run,reconstruct,reconcileOfficial,summarize,gameIds,probe};
 

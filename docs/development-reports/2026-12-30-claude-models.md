@@ -121,3 +121,29 @@ Acceptance: the first paper-grade run on merged code publishes `v5PriorProfileRe
 - Qualification report at 08:47 UTC: 110 slices pass, 66 beat a constant 50%, none is independently calibrated.
 - No full V3 or V4 report has run since #1741, no ranking refresh has had to wait since #1748, and the stricter NFL zero rule (#1729)
   still needs the next finished NFL game.
+
+# Claude Models, 2026-12-30 (12:15 UTC run)
+
+Task: NFL-PARTICIPATION-RESEARCH-MEMORY.
+
+## The weekly NFL snap-count research ran out of memory
+
+Scheduled run 52745095429 stopped at the default 4 GB memory limit and saved no result. The job scores NFL forecasts only, but it loaded
+the history and grades of all three sports.
+
+It now releases other sports' grades after the read and loads NFL history only, without keeping the source files. All sports' freeze
+clocks still choose the history snapshots, because they decide when each final counts as available. On repository data with 22 daily
+snapshots the 259,830 NFL rows are identical (same digest), and memory held afterwards falls from 2,608 to 82 MB. Settlement grades
+were not in that test. The job also gets the 12 GB limit the other settlement reports use. No model or scoring rule changed.
+
+Acceptance: one run on merged main finishes and logs its result.
+
+## Accepted
+
+- #1758: paper-grade run 52731937575 published the prior-profile section with status `research_evaluated` (2,804 reads, 70,311 rows).
+
+## Status
+
+- Backlog at 12:00 UTC: 8,018 pending rows, all future NFL games.
+- Qualification report at 11:38 UTC: 110 slices pass, 66 beat a constant 50%, none is independently calibrated.
+- No full V3 or V4 report has run since #1741, no ranking refresh has had to wait since #1748, and #1729 needs the next NFL game.

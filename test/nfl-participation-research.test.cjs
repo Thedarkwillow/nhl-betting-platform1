@@ -32,3 +32,15 @@ test("availability is the later of the verified upload clock and kickoff plus 7 
  a.equal(attachSnaps(f,agg),2);a.equal(f[0].snaps.availableAt,"2026-02-15T00:00:00.000Z");a.equal(f[1].snaps.availableAt,"2025-10-19T17:00:00.000Z");a.equal(f[2].snaps,undefined);
  a.equal(f[0].snaps.season,2025);
 });
+test("only NFL rows are kept, but every sport's freeze clock still selects history snapshots",async()=>{
+ const {nflGrades}=require("../scripts/evaluate-nfl-participation-challengers.cjs");
+ const rows=[{sport:"NBA",asOf:"2026-12-10T14:00:00Z",line:1},{sport:"NFL",asOf:"2026-12-10T17:00:00Z",line:2},null];
+ const got=await nflGrades({},"2026-12-11T00:00:00.000Z",async(_,t,days)=>{a.equal(t,Date.parse("2026-12-11T00:00:00Z"));a.equal(days,45);return {grades:rows,docs:3};});
+ a.equal(got.docs,3);a.deepEqual(got.grades,[rows[1]]);
+ a.deepEqual(got.clocks.map(c=>c.asOf),["2026-12-10T14:00:00Z","2026-12-10T17:00:00Z",undefined]);
+});
+test("the NFL-only history equals the NFL rows of the full history",()=>{
+ const {nflHistory}=require("../scripts/evaluate-nfl-participation-challengers.cjs"),{history}=require("../scripts/morning-paper-research.cjs");
+ const root=path.join(__dirname,".."),at="2026-12-01T12:00:00.000Z",got=nflHistory(root,at,{context:true});
+ a.ok(got.length>0);a.deepEqual(got,history(root,at,{context:true}).filter(v=>v.sport==="NFL"));
+});

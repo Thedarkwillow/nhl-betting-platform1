@@ -44,6 +44,8 @@ jobs:
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           GH_TOKEN: ${{ github.token }}
+          # Same limit as the other settlement-archive reports; the default is about 4 GB.
+          NODE_OPTIONS: --max-old-space-size=12288
         run: |
           set -euo pipefail
           d="$RUNNER_TEMP/ftn"; mkdir -p "$d"; trap 'rm -rf "$d"' EXIT

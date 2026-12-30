@@ -104,6 +104,68 @@ function reconcile(t,score,playRaw,statsRaw,at){
  if(!T.validate(game))throw Error("invalid_tracking_metrics");
  P.validate({kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:at,games:[game]});return game;
 }
+// Select within the existing daily source budget. The model needs distinct
+// same-team player appearances (8), opponent games (5), and reference
+// games (20), not a league-wide average team count. These are *collection
+// priorities* only, not projected participation or a model score.
+function selectTrackingTargets(targets,packets,events,at,cap=8){
+ const t0=dt(at),season=String(Number(at.slice(0,4))-(Number(at.slice(5,7))<8?1:0)).slice(-2);
+ const hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ const eligible=(id,start)=>typeof id==="string"&&/^002\d{7}$/.test(id)&&id.slice(3,5)===season&&dt(start)<t0&&t0-dt(start)<=60*86400000;
+ const key=(team,id)=>JSON.stringify([team,id]),games=new Map(),conflicts=new Set(),seen=new Set(),teams=new Map(),players=new Map();
+ const inc=(m,k)=>m.set(k,(m.get(k)??0)+1);
+ for(const p of packets){
+  if(!hash(p.sha256)||!(dt(p.observedAt)<=dt(p.readbackAt)&&dt(p.readbackAt)<=t0))continue;
+  for(const g of p.games){
+   if(g.coordinateFrame!==F||!eligible(g.eventId,g.startAt))continue;
+   seen.add(g.eventId);
+   const old=games.get(g.eventId),identity=x=>JSON.stringify([x.home,x.away,dt(x.startAt),x.rows]);
+   if(old&&identity(old)!==identity(g))conflicts.add(g.eventId);else if(!old)games.set(g.eventId,g);
+  }
+ }
+ for(const [id,g] of games)if(!conflicts.has(id)){
+  for(const team of [g.home,g.away])inc(teams,team);
+  for(const k of new Set(g.rows.map(r=>key(r.team,r.playerId))))inc(players,k);
+ }
+ const near=new Set(),roster=new Set();
+ for(const e of events){
+  if(e.sport!=="NBA"||typeof e.eventId!=="string"||!Array.isArray(e.teams)||e.teams.length!==2||
+   e.teams[0].code===e.teams[1].code||e.teams.filter(t=>t.homeAway==="home").length!==1||e.teams.filter(t=>t.homeAway==="away").length!==1||
+   !Array.isArray(e.identityProofs)||new Set(e.identityProofs).size<2||!e.identityProofs.every(hash)||
+   !(dt(e.observedAt)<=t0&&t0-dt(e.observedAt)<=36*3600000&&dt(e.startAt)>t0+900000&&dt(e.startAt)<=t0+24*3600000)||!Array.isArray(e.roster))continue;
+  const clubs=new Set(e.teams.map(t=>t.code));for(const club of clubs)near.add(club);
+  for(const p of e.roster)if(clubs.has(p.team)&&providerEventId(p.playerId)!==null)roster.add(key(p.team,providerEventId(p.playerId)));
+ }
+ const pool=new Map();
+ for(const t of targets)if(eligible(t.id,t.doc.startAt)&&!seen.has(t.id)&&!pool.has(t.id))pool.set(t.id,t);
+ const remaining=[...pool.values()],out=[];
+ const limit=Number.isSafeInteger(cap)?Math.max(0,Math.min(8,cap)):0;
+ // With no timely independently verified near-slate roster, retain the
+ // existing league/team selection instead of inventing player identity.
+ const stats={eligibleUnretained:remaining.length,verifiedTrackingGames:games.size-conflicts.size,conflictingTrackingGames:conflicts.size,rosterPlayers:roster.size,rosterPriorityTargets:0};
+ if(!roster.size)return {...stats,targets:P.prioritize(remaining,packets,events,at).slice(0,limit)};
+ const candidatePlayers=t=>new Set((t.doc.rows??[]).flatMap(r=>{
+  const tm=r.home===true?t.home:r.home===false?t.away:null,opp=tm===t.home?t.away:t.home,id=providerEventId(r.playerId),k=key(tm,id);
+  return tm!==null&&id!==null&&r.team===tm&&r.opponent===opp&&r.appeared===true&&r.identityVerified===true&&r.officialGameFinalVerified===true&&r.minutes>0&&roster.has(k)?[k]:[];
+ }));
+ const candidates=remaining.map(t=>({t,players:candidatePlayers(t)}));
+ while(candidates.length&&out.length<limit){
+  const ref=out.length===7&&near.size>0;
+  const score=x=>{
+   const gain=[...x.players].reduce((sum,k)=>{const count=players.get(k)??0;return sum+(count<8?1+count:0);},0);
+   const teamGain=[x.t.home,x.t.away].reduce((sum,tm)=>sum+(near.has(tm)?4:1)*(Math.max(0,5-(teams.get(tm)??0))+1),0);
+   return {gain,teamGain,reference:ref&&![x.t.home,x.t.away].some(tm=>near.has(tm))?1:0};
+  };
+  candidates.sort((a,b)=>{const x=score(a),y=score(b);return y.reference-x.reference||(ref?0:y.gain-x.gain)||y.teamGain-x.teamGain||dt(b.t.doc.startAt)-dt(a.t.doc.startAt)||a.t.id.localeCompare(b.t.id);});
+  const next=candidates.shift();if(score(next).gain>0)stats.rosterPriorityTargets++;
+  out.push(next.t);
+  // Hypothetical progress only for ranking the remaining bounded batch;
+  // the actual verified readback and model sample remain untouched.
+  for(const k of next.players)inc(players,k);
+  for(const tm of [next.t.home,next.t.away])inc(teams,tm);
+ }
+ return {...stats,targets:out};
+}
 async function collect(archive,{request,store,clock,events=[],root=require("./build-current-prop-nfl-rush-context.cjs").ROOT,protectedWindow=()=>false,cap=8}){
  const at=clock(),report={status:"source_attempts_completed",games:0,rejected:{},rejectionDetails:{},paidRequests:0,rawRowsPublished:0};
  if(protectedWindow(at))return {...report,status:"protected_window_skip"};
@@ -138,7 +200,7 @@ async function collect(archive,{request,store,clock,events=[],root=require("./bu
  Object.assign(report,{retainedFinals:retained.length,retainedInside30d:inside.length});
  if(!inside.length)return {...report,status:"no_verified_retained_final_targets",targets:0};
  const past=await P.readPackets(archive,at),trackingPast=past.map(p=>({...p,games:p.games.filter(g=>g.coordinateFrame===F)}));
- if(!P.prioritize(inside,trackingPast,events,at).length)return {...report,status:"no_verified_retained_final_targets",targets:0};
+ if(!selectTrackingTargets(inside,trackingPast,events,at,cap).targets.length)return {...report,status:"no_verified_retained_final_targets",targets:0};
  // One source discovery per UTC day, no repeated source calls after a
  // completed or ambiguous batch. All HTTP uses caller's shared quota ledger.
  if(protectedWindow(clock()))return {...report,status:"protected_window_skip"};
@@ -152,9 +214,8 @@ async function collect(archive,{request,store,clock,events=[],root=require("./bu
  // zone packet must not prevent a new official tracking-zone observation.
  const diagnostics={};
  const matched=inside.filter(t=>scoreMatch(scores,t,k=>{diagnostics[k]=(diagnostics[k]??0)+1;}));
- const prioritized=P.prioritize(matched,trackingPast,events,at);
- Object.assign(report,{retainedFinals:retained.length,retainedInside30d:inside.length,sourceScores:scores.length,matchedFinals:matched.length,eligibleUnretained:prioritized.length,scoreMatchDiagnostics:diagnostics});
- const targets=prioritized.slice(0,cap);
+ const selection=selectTrackingTargets(matched,trackingPast,events,at,cap),{targets,...selectionCounts}=selection;
+ Object.assign(report,{retainedFinals:retained.length,retainedInside30d:inside.length,sourceScores:scores.length,matchedFinals:matched.length,...selectionCounts,scoreMatchDiagnostics:diagnostics});
  report.targets=targets.length;const games=[];
  for(const t of targets){
   if(protectedWindow(clock()))break;
@@ -181,4 +242,4 @@ async function collect(archive,{request,store,clock,events=[],root=require("./bu
 function historicalRoles(packets,at){
  return packets.flatMap(p=>dt(p.readbackAt)<=dt(at)?p.games.flatMap(g=>g.coordinateFrame===F&&g.starters?Object.entries(g.starters).map(([team,starterIds])=>({eventId:String(Number(g.eventId)),team,startAt:new Date(dt(g.startAt)).toISOString(),retainedAt:p.readbackAt,digest:p.sha256,starterIds})):[]):[]);
 }
-module.exports={F,scoreMatch,reconcile,collect,historicalRoles};
+module.exports={F,scoreMatch,reconcile,collect,historicalRoles,selectTrackingTargets};
